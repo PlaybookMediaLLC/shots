@@ -46,6 +46,7 @@ type SocialObservation struct {
 // ListSocialObservations reads at most a year for one visible set. A hard
 // limit refuses oversized reports instead of silently truncating totals.
 func (c *Configuration) ListSocialObservations(ctx context.Context, actor Actor, setID string, from, to time.Time) ([]SocialObservation, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeContentDrafts(ctx, actor, false); err != nil {
 		return nil, err
 	}
@@ -208,6 +209,7 @@ func saveSocialObservation(ctx context.Context, client *ent.Client, connection *
 // It drains bounded batches hourly, collecting once per UTC day. Failed reads
 // retry on the next hour; unavailable reads remain distinct from zero metrics.
 func (c *Configuration) CollectSocialAnalytics(ctx context.Context) (int, error) {
+	ctx = withSystemViewer(ctx, "worker:social-analytics")
 	if c.postMetrics == nil {
 		return 0, nil
 	}

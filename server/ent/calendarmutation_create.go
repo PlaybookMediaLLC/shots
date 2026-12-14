@@ -74,7 +74,9 @@ func (_c *CalendarMutationCreate) Mutation() *CalendarMutationMutation {
 
 // Save creates the CalendarMutation in the database.
 func (_c *CalendarMutationCreate) Save(ctx context.Context) (*CalendarMutation, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -101,11 +103,15 @@ func (_c *CalendarMutationCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *CalendarMutationCreate) defaults() {
+func (_c *CalendarMutationCreate) defaults() error {
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if calendarmutation.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized calendarmutation.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := calendarmutation.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.

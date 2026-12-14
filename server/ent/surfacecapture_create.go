@@ -12,6 +12,8 @@ import (
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/asset"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/productsurface"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/surfacecapture"
 )
 
@@ -151,6 +153,16 @@ func (_c *SurfaceCaptureCreate) SetID(v string) *SurfaceCaptureCreate {
 	return _c
 }
 
+// SetSurface sets the "surface" edge to the ProductSurface entity.
+func (_c *SurfaceCaptureCreate) SetSurface(v *ProductSurface) *SurfaceCaptureCreate {
+	return _c.SetSurfaceID(v.ID)
+}
+
+// SetAsset sets the "asset" edge to the Asset entity.
+func (_c *SurfaceCaptureCreate) SetAsset(v *Asset) *SurfaceCaptureCreate {
+	return _c.SetAssetID(v.ID)
+}
+
 // Mutation returns the SurfaceCaptureMutation object of the builder.
 func (_c *SurfaceCaptureCreate) Mutation() *SurfaceCaptureMutation {
 	return _c.mutation
@@ -158,7 +170,9 @@ func (_c *SurfaceCaptureCreate) Mutation() *SurfaceCaptureMutation {
 
 // Save creates the SurfaceCapture in the database.
 func (_c *SurfaceCaptureCreate) Save(ctx context.Context) (*SurfaceCapture, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -185,11 +199,15 @@ func (_c *SurfaceCaptureCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *SurfaceCaptureCreate) defaults() {
+func (_c *SurfaceCaptureCreate) defaults() error {
 	if _, ok := _c.mutation.CapturedAt(); !ok {
+		if surfacecapture.DefaultCapturedAt == nil {
+			return fmt.Errorf("ent: uninitialized surfacecapture.DefaultCapturedAt (forgotten import ent/runtime?)")
+		}
 		v := surfacecapture.DefaultCapturedAt()
 		_c.mutation.SetCapturedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -213,6 +231,12 @@ func (_c *SurfaceCaptureCreate) check() error {
 	}
 	if _, ok := _c.mutation.CapturedAt(); !ok {
 		return &ValidationError{Name: "captured_at", err: errors.New(`ent: missing required field "SurfaceCapture.captured_at"`)}
+	}
+	if len(_c.mutation.SurfaceIDs()) == 0 {
+		return &ValidationError{Name: "surface", err: errors.New(`ent: missing required edge "SurfaceCapture.surface"`)}
+	}
+	if len(_c.mutation.AssetIDs()) == 0 {
+		return &ValidationError{Name: "asset", err: errors.New(`ent: missing required edge "SurfaceCapture.asset"`)}
 	}
 	return nil
 }
@@ -254,14 +278,6 @@ func (_c *SurfaceCaptureCreate) createSpec() (*SurfaceCapture, *sqlgraph.CreateS
 		_spec.SetField(surfacecapture.FieldOrganizationID, field.TypeString, value)
 		_node.OrganizationID = value
 	}
-	if value, ok := _c.mutation.SurfaceID(); ok {
-		_spec.SetField(surfacecapture.FieldSurfaceID, field.TypeString, value)
-		_node.SurfaceID = value
-	}
-	if value, ok := _c.mutation.AssetID(); ok {
-		_spec.SetField(surfacecapture.FieldAssetID, field.TypeString, value)
-		_node.AssetID = value
-	}
 	if value, ok := _c.mutation.Source(); ok {
 		_spec.SetField(surfacecapture.FieldSource, field.TypeEnum, value)
 		_node.Source = value
@@ -293,6 +309,40 @@ func (_c *SurfaceCaptureCreate) createSpec() (*SurfaceCapture, *sqlgraph.CreateS
 	if value, ok := _c.mutation.BaselineCaptureID(); ok {
 		_spec.SetField(surfacecapture.FieldBaselineCaptureID, field.TypeString, value)
 		_node.BaselineCaptureID = &value
+	}
+	if nodes := _c.mutation.SurfaceIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   surfacecapture.SurfaceTable,
+			Columns: []string{surfacecapture.SurfaceColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(productsurface.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_node.SurfaceID = nodes[0]
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.AssetIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   surfacecapture.AssetTable,
+			Columns: []string{surfacecapture.AssetColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(asset.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_node.AssetID = nodes[0]
+		_spec.Edges = append(_spec.Edges, edge)
 	}
 	return _node, _spec
 }

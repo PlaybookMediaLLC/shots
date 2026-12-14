@@ -9,16 +9,22 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/intercept"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/product"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/publishing"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/tenantctx"
 )
 
 const organizationIDColumn = "organizationId"
 
 type principalContextKey struct{}
 
-// WithPrincipal attaches the authenticated product.Actor to ctx for GraphQL
-// resolvers and Ent tenant-scoping interceptors.
+// WithPrincipal attaches the authenticated product.Actor (and corresponding
+// tenantctx.TenantViewer) to ctx for GraphQL resolvers, Ent privacy policies,
+// and Ent tenant-scoping interceptors.
 func WithPrincipal(ctx context.Context, actor product.Actor) context.Context {
-	return context.WithValue(ctx, principalContextKey{}, actor)
+	ctx = context.WithValue(ctx, principalContextKey{}, actor)
+	if tv := actor.TenantViewer(); tv.OrganizationID != "" || tv.UserID != "" {
+		ctx = tenantctx.WithTenantViewer(ctx, tv)
+	}
+	return ctx
 }
 
 // PrincipalFromContext returns the authenticated product.Actor attached to ctx.

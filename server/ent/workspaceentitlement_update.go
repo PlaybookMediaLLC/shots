@@ -223,7 +223,9 @@ func (_u *WorkspaceEntitlementUpdate) Mutation() *WorkspaceEntitlementMutation {
 
 // Save executes the query and returns the number of nodes affected by the update operation.
 func (_u *WorkspaceEntitlementUpdate) Save(ctx context.Context) (int, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return 0, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -250,11 +252,15 @@ func (_u *WorkspaceEntitlementUpdate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *WorkspaceEntitlementUpdate) defaults() {
+func (_u *WorkspaceEntitlementUpdate) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if workspaceentitlement.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized workspaceentitlement.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := workspaceentitlement.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
@@ -558,7 +564,9 @@ func (_u *WorkspaceEntitlementUpdateOne) Select(field string, fields ...string) 
 
 // Save executes the query and returns the updated WorkspaceEntitlement entity.
 func (_u *WorkspaceEntitlementUpdateOne) Save(ctx context.Context) (*WorkspaceEntitlement, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -585,11 +593,15 @@ func (_u *WorkspaceEntitlementUpdateOne) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *WorkspaceEntitlementUpdateOne) defaults() {
+func (_u *WorkspaceEntitlementUpdateOne) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if workspaceentitlement.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized workspaceentitlement.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := workspaceentitlement.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // Modify adds a statement modifier for attaching custom logic to the UPDATE statement.

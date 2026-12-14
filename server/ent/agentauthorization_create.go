@@ -182,7 +182,9 @@ func (_c *AgentAuthorizationCreate) Mutation() *AgentAuthorizationMutation {
 
 // Save creates the AgentAuthorization in the database.
 func (_c *AgentAuthorizationCreate) Save(ctx context.Context) (*AgentAuthorization, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -209,11 +211,15 @@ func (_c *AgentAuthorizationCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *AgentAuthorizationCreate) defaults() {
+func (_c *AgentAuthorizationCreate) defaults() error {
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if agentauthorization.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized agentauthorization.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := agentauthorization.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.

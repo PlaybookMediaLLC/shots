@@ -8,7 +8,9 @@ import (
 	"strconv"
 	"time"
 
+	"entgo.io/ent"
 	"entgo.io/ent/dialect/sql"
+	"entgo.io/ent/dialect/sql/sqlgraph"
 )
 
 const (
@@ -38,8 +40,26 @@ const (
 	FieldBaselineDiffRatio = "baselineDiffRatio"
 	// FieldBaselineCaptureID holds the string denoting the baseline_capture_id field in the database.
 	FieldBaselineCaptureID = "baselineCaptureId"
+	// EdgeSurface holds the string denoting the surface edge name in mutations.
+	EdgeSurface = "surface"
+	// EdgeAsset holds the string denoting the asset edge name in mutations.
+	EdgeAsset = "asset"
 	// Table holds the table name of the surfacecapture in the database.
 	Table = "surface_capture"
+	// SurfaceTable is the table that holds the surface relation/edge.
+	SurfaceTable = "surface_capture"
+	// SurfaceInverseTable is the table name for the ProductSurface entity.
+	// It exists in this package in order to avoid circular dependency with the "productsurface" package.
+	SurfaceInverseTable = "product_surface"
+	// SurfaceColumn is the table column denoting the surface relation/edge.
+	SurfaceColumn = "surfaceId"
+	// AssetTable is the table that holds the asset relation/edge.
+	AssetTable = "surface_capture"
+	// AssetInverseTable is the table name for the Asset entity.
+	// It exists in this package in order to avoid circular dependency with the "asset" package.
+	AssetInverseTable = "asset"
+	// AssetColumn is the table column denoting the asset relation/edge.
+	AssetColumn = "assetId"
 )
 
 // Columns holds all SQL columns for surfacecapture fields.
@@ -68,7 +88,14 @@ func ValidColumn(column string) bool {
 	return false
 }
 
+// Note that the variables below are initialized by the runtime
+// package on the initialization of the application. Therefore,
+// it should be imported in the main as follows:
+//
+//	import _ "github.com/PlaybookMediaLLC/screenshot-studio/services/ent/runtime"
 var (
+	Hooks  [1]ent.Hook
+	Policy ent.Policy
 	// DefaultCapturedAt holds the default value on creation for the "captured_at" field.
 	DefaultCapturedAt func() time.Time
 )
@@ -159,6 +186,34 @@ func ByBaselineDiffRatio(opts ...sql.OrderTermOption) OrderOption {
 // ByBaselineCaptureID orders the results by the baseline_capture_id field.
 func ByBaselineCaptureID(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldBaselineCaptureID, opts...).ToFunc()
+}
+
+// BySurfaceField orders the results by surface field.
+func BySurfaceField(field string, opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newSurfaceStep(), sql.OrderByField(field, opts...))
+	}
+}
+
+// ByAssetField orders the results by asset field.
+func ByAssetField(field string, opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newAssetStep(), sql.OrderByField(field, opts...))
+	}
+}
+func newSurfaceStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(SurfaceInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.M2O, true, SurfaceTable, SurfaceColumn),
+	)
+}
+func newAssetStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(AssetInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.M2O, true, AssetTable, AssetColumn),
+	)
 }
 
 // MarshalGQL implements graphql.Marshaler interface.

@@ -68,7 +68,9 @@ func (_c *PlatformDraftImportCreate) Mutation() *PlatformDraftImportMutation {
 
 // Save creates the PlatformDraftImport in the database.
 func (_c *PlatformDraftImportCreate) Save(ctx context.Context) (*PlatformDraftImport, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -95,11 +97,15 @@ func (_c *PlatformDraftImportCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *PlatformDraftImportCreate) defaults() {
+func (_c *PlatformDraftImportCreate) defaults() error {
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if platformdraftimport.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized platformdraftimport.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := platformdraftimport.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.

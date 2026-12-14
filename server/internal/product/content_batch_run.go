@@ -134,6 +134,7 @@ type BatchSubmitInput struct {
 // or switch workspace, as a post they queued would, until they lose their account,
 // role or membership: those refuse the rest of the run.
 func (c *Configuration) SubmitContentBatch(ctx context.Context, actor Actor, batchID string, input BatchSubmitInput) (*BatchRunRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeDecision(ctx, actor, "owner", "admin", "publisher"); err != nil {
 		return nil, err
 	}
@@ -382,6 +383,7 @@ func (c *Configuration) settleBatchRunItemAt(ctx context.Context, batchID, runID
 // item; their session is not, because they already asked. A definite refusal is
 // that item's outcome and the run goes on.
 func (c *Configuration) ScheduleNextBatchRunItem(ctx context.Context, organizationID, runID string) (*BatchRunStep, error) {
+	ctx = ensureOrgViewer(ctx, organizationID)
 	run, err := c.client.ContentBatchRun.Query().Where(contentbatchrun.ID(runID), contentbatchrun.OrganizationID(organizationID),
 		contentbatchrun.Kind(batchRunSubmit)).Only(ctx)
 	if err != nil {
@@ -438,6 +440,7 @@ func (c *Configuration) ScheduleNextBatchRunItem(ctx context.Context, organizati
 // MarkBatchRunItemUnconfirmed settles the next item when retries found no answer,
 // so one stuck item does not stop the rest. A later schedule of it replays.
 func (c *Configuration) MarkBatchRunItemUnconfirmed(ctx context.Context, organizationID, runID string) error {
+	ctx = ensureOrgViewer(ctx, organizationID)
 	run, err := c.client.ContentBatchRun.Query().Where(contentbatchrun.ID(runID), contentbatchrun.OrganizationID(organizationID)).
 		Select(contentbatchrun.FieldBatchID).Only(ctx)
 	if ent.IsNotFound(err) {
@@ -466,6 +469,7 @@ type BatchRenderInput struct {
 // CreateContentBatchRender freezes concepts for a browser to render, and retires
 // any earlier render of the batch, so a tab left open cannot attach an old video.
 func (c *Configuration) CreateContentBatchRender(ctx context.Context, actor Actor, batchID string, input BatchRenderInput) (*BatchRunRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeContentDrafts(ctx, actor, true); err != nil {
 		return nil, err
 	}
@@ -553,6 +557,7 @@ type BatchRenderReport struct {
 // ReportContentBatchRender records one video and attaches it to its item, in one
 // transaction, only if the concept is still what was frozen. A retry replays.
 func (c *Configuration) ReportContentBatchRender(ctx context.Context, actor Actor, batchID, runID, itemID string, report BatchRenderReport) (*BatchRunRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeContentDrafts(ctx, actor, true); err != nil {
 		return nil, err
 	}
@@ -654,6 +659,7 @@ func (c *Configuration) batchRun(ctx context.Context, actor Actor, batchID, runI
 
 // GetContentBatchRun reads a run of a batch the actor may see.
 func (c *Configuration) GetContentBatchRun(ctx context.Context, actor Actor, batchID, runID string) (*BatchRunRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeContentDrafts(ctx, actor, false); err != nil {
 		return nil, err
 	}

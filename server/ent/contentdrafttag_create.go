@@ -13,6 +13,7 @@ import (
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/contentdrafttag"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/socialset"
 )
 
 // ContentDraftTagCreate is the builder for creating a ContentDraftTag entity.
@@ -75,6 +76,11 @@ func (_c *ContentDraftTagCreate) SetID(v string) *ContentDraftTagCreate {
 	return _c
 }
 
+// SetSocialSet sets the "social_set" edge to the SocialSet entity.
+func (_c *ContentDraftTagCreate) SetSocialSet(v *SocialSet) *ContentDraftTagCreate {
+	return _c.SetSocialSetID(v.ID)
+}
+
 // Mutation returns the ContentDraftTagMutation object of the builder.
 func (_c *ContentDraftTagCreate) Mutation() *ContentDraftTagMutation {
 	return _c.mutation
@@ -82,7 +88,9 @@ func (_c *ContentDraftTagCreate) Mutation() *ContentDraftTagMutation {
 
 // Save creates the ContentDraftTag in the database.
 func (_c *ContentDraftTagCreate) Save(ctx context.Context) (*ContentDraftTag, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -109,15 +117,19 @@ func (_c *ContentDraftTagCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *ContentDraftTagCreate) defaults() {
+func (_c *ContentDraftTagCreate) defaults() error {
 	if _, ok := _c.mutation.Color(); !ok {
 		v := contentdrafttag.DefaultColor
 		_c.mutation.SetColor(v)
 	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if contentdrafttag.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized contentdrafttag.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := contentdrafttag.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -136,6 +148,9 @@ func (_c *ContentDraftTagCreate) check() error {
 	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
 		return &ValidationError{Name: "created_at", err: errors.New(`ent: missing required field "ContentDraftTag.created_at"`)}
+	}
+	if len(_c.mutation.SocialSetIDs()) == 0 {
+		return &ValidationError{Name: "social_set", err: errors.New(`ent: missing required edge "ContentDraftTag.social_set"`)}
 	}
 	return nil
 }
@@ -177,10 +192,6 @@ func (_c *ContentDraftTagCreate) createSpec() (*ContentDraftTag, *sqlgraph.Creat
 		_spec.SetField(contentdrafttag.FieldOrganizationID, field.TypeString, value)
 		_node.OrganizationID = value
 	}
-	if value, ok := _c.mutation.SocialSetID(); ok {
-		_spec.SetField(contentdrafttag.FieldSocialSetID, field.TypeString, value)
-		_node.SocialSetID = value
-	}
 	if value, ok := _c.mutation.Name(); ok {
 		_spec.SetField(contentdrafttag.FieldName, field.TypeString, value)
 		_node.Name = value
@@ -192,6 +203,23 @@ func (_c *ContentDraftTagCreate) createSpec() (*ContentDraftTag, *sqlgraph.Creat
 	if value, ok := _c.mutation.CreatedAt(); ok {
 		_spec.SetField(contentdrafttag.FieldCreatedAt, field.TypeTime, value)
 		_node.CreatedAt = value
+	}
+	if nodes := _c.mutation.SocialSetIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   contentdrafttag.SocialSetTable,
+			Columns: []string{contentdrafttag.SocialSetColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(socialset.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_node.SocialSetID = nodes[0]
+		_spec.Edges = append(_spec.Edges, edge)
 	}
 	return _node, _spec
 }

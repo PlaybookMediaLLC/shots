@@ -11,16 +11,18 @@ import (
 	"time"
 	"unicode/utf8"
 
-	entsql "entgo.io/ent/dialect/sql"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/asset"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/channelconnection"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/contentbatch"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/contentbatchitem"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/contentdraft"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/organization"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/scheduledpost"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/schema"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/brand"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/database"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/database/modifiers"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/socialidentity"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/thread"
 	"github.com/lucsky/cuid"
@@ -150,6 +152,7 @@ func batchRecord(row *ent.ContentBatch, set *ent.SocialSet, count int) ContentBa
 
 // CreateContentBatch starts a batch in a set the actor may write to.
 func (c *Configuration) CreateContentBatch(ctx context.Context, actor Actor, input ContentBatchInput) (*ContentBatchRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeContentDrafts(ctx, actor, true); err != nil {
 		return nil, err
 	}
@@ -173,6 +176,7 @@ func (c *Configuration) CreateContentBatch(ctx context.Context, actor Actor, inp
 
 // ListContentBatches lists the open batches in sets the actor may see.
 func (c *Configuration) ListContentBatches(ctx context.Context, actor Actor) ([]ContentBatchRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeContentDrafts(ctx, actor, false); err != nil {
 		return nil, err
 	}
@@ -199,17 +203,22 @@ func (c *Configuration) ListContentBatches(ctx context.Context, actor Actor) ([]
 		batchIDs = append(batchIDs, row.ID)
 	}
 	counts := make(map[string]int, len(rows))
-	if err := c.client.PlatformQuery(ctx, `SELECT "batchId", COUNT(*)::int FROM content_batch_item WHERE "organizationId"=$1 AND "batchId"=ANY($2) GROUP BY "batchId"`,
-		[]any{actor.OrganizationID, batchIDs}, func(row entsql.ColumnScanner) error {
-			var batchID string
-			var count int
-			if err := row.Scan(&batchID, &count); err != nil {
-				return err
-			}
-			counts[batchID] = count
-			return nil
-		}); err != nil {
+	var countRows []struct {
+		BatchID string `sql:"batchId"`
+		Count   int    `sql:"count"`
+	}
+	if err := c.client.ContentBatchItem.Query().
+		Where(
+			contentbatchitem.OrganizationID(actor.OrganizationID),
+			contentbatchitem.BatchIDIn(batchIDs...),
+		).
+		GroupBy(contentbatchitem.FieldBatchID).
+		Aggregate(ent.Count()).
+		Scan(ctx, &countRows); err != nil {
 		return nil, err
+	}
+	for _, row := range countRows {
+		counts[row.BatchID] = row.Count
 	}
 	records := make([]ContentBatchRecord, 0, len(rows))
 	for _, row := range rows {
@@ -240,6 +249,7 @@ func visibleBatch(ctx context.Context, client *ent.Client, actor Actor, id strin
 // GetContentBatch reads a batch with every item, its media, its draft and the
 // draft's scheduled posts.
 func (c *Configuration) GetContentBatch(ctx context.Context, actor Actor, id string) (*ContentBatchRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeContentDrafts(ctx, actor, false); err != nil {
 		return nil, err
 	}
@@ -775,130 +785,134 @@ func checkBatchChannelsPreloaded(p *batchItemPreload, ids []string) ([]string, e
 // (same import key and content) returns as it is; the same key with other
 // content is refused. A batch holds at most contentBatchItemLimit items.
 func (c *Configuration) AddContentBatchItems(ctx context.Context, actor Actor, batchID string, items []ContentBatchItemInput) (*ContentBatchRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeContentDrafts(ctx, actor, true); err != nil {
 		return nil, err
 	}
 	if len(items) == 0 || len(items) > contentBatchItemLimit {
 		return nil, invalid(fmt.Sprintf("Add 1 to %d items.", contentBatchItemLimit))
 	}
-	tx, err := c.client.Tx(ctx)
-	if err != nil {
-		return nil, err
-	}
-	defer tx.Rollback()
-	row, set, err := visibleBatch(ctx, tx.Client(), actor, batchID)
-	if err != nil {
-		return nil, err
-	}
-	if row.ArchivedAt != nil {
-		return nil, conflict("This batch is closed. Start a new batch.")
-	}
-	// Item writers take turns on the batch so the count and positions hold.
-	if _, err := tx.PlatformExec(ctx, `SELECT id FROM content_batch WHERE id=$1 FOR UPDATE`, row.ID); err != nil {
-		return nil, err
-	}
-	existing, err := tx.ContentBatchItem.Query().Where(contentbatchitem.BatchID(row.ID)).All(ctx)
-	if err != nil {
-		return nil, err
-	}
-	byKey := map[string]*ent.ContentBatchItem{}
-	position := 0
-	for _, item := range existing {
-		byKey[item.ImportKey] = item
-		position = max(position, item.Position+1)
-	}
-	var (
-		assetIDs   []string
-		channelIDs []string
-		seenAsset  = map[string]struct{}{}
-		seenChan   = map[string]struct{}{}
-	)
-	for _, input := range items {
-		collectBatchAssetIDs(input.Media, input.Grid, &assetIDs, seenAsset)
-		for _, chID := range input.ChannelConnectionIDs {
-			if contentDraftRefPattern.MatchString(chID) {
-				if _, ok := seenChan[chID]; !ok {
-					seenChan[chID] = struct{}{}
-					channelIDs = append(channelIDs, chID)
+	var lockedBatchID string
+	err := database.WithTx(ctx, c.client, func(tx *ent.Tx) error {
+		row, set, err := visibleBatch(ctx, tx.Client(), actor, batchID)
+		if err != nil {
+			return err
+		}
+		if row.ArchivedAt != nil {
+			return conflict("This batch is closed. Start a new batch.")
+		}
+		// Item writers take turns on the batch so the count and positions hold.
+		if _, err := tx.ContentBatch.Query().
+			Where(contentbatch.ID(row.ID), contentbatch.OrganizationID(actor.OrganizationID)).
+			ForUpdate().
+			IDs(ctx); err != nil {
+			return err
+		}
+		existing, err := tx.ContentBatchItem.Query().Where(contentbatchitem.BatchID(row.ID)).All(ctx)
+		if err != nil {
+			return err
+		}
+		byKey := map[string]*ent.ContentBatchItem{}
+		position := 0
+		for _, item := range existing {
+			byKey[item.ImportKey] = item
+			position = max(position, item.Position+1)
+		}
+		var (
+			assetIDs   []string
+			channelIDs []string
+			seenAsset  = map[string]struct{}{}
+			seenChan   = map[string]struct{}{}
+		)
+		for _, input := range items {
+			collectBatchAssetIDs(input.Media, input.Grid, &assetIDs, seenAsset)
+			for _, chID := range input.ChannelConnectionIDs {
+				if contentDraftRefPattern.MatchString(chID) {
+					if _, ok := seenChan[chID]; !ok {
+						seenChan[chID] = struct{}{}
+						channelIDs = append(channelIDs, chID)
+					}
 				}
 			}
 		}
-	}
-	preload, err := loadBatchItemPreload(ctx, tx.Client(), actor.OrganizationID, set.ID, assetIDs, channelIDs)
+		preload, err := loadBatchItemPreload(ctx, tx.Client(), actor.OrganizationID, set.ID, assetIDs, channelIDs)
+		if err != nil {
+			return err
+		}
+		builders := make([]*ent.ContentBatchItemCreate, 0, len(items))
+		addedFingerprints := make(map[string]string, len(items))
+		for _, input := range items {
+			if len(input.ImportKey) < 16 || len(input.ImportKey) > 128 || strings.TrimSpace(input.ImportKey) != input.ImportKey {
+				return invalid("Each item needs an import key of 16 to 128 characters.")
+			}
+			fingerprint := batchItemFingerprint(input)
+			if found := byKey[input.ImportKey]; found != nil {
+				if found.Fingerprint != fingerprint {
+					return conflict("An item key was already used for a different item. Reload the batch.")
+				}
+				continue
+			}
+			if prevFP, dup := addedFingerprints[input.ImportKey]; dup {
+				if prevFP != fingerprint {
+					return conflict("An item key was already used for a different item. Reload the batch.")
+				}
+				continue
+			}
+			if utf8.RuneCountInString(input.SourceKey) > 255 || !utf8.ValidString(input.SourceKey) {
+				return invalid("Each item's source name is at most 255 characters.")
+			}
+			if _, err := contentDraftText(input.Caption); err != nil {
+				return err
+			}
+			if err := checkBatchMediaPreloaded(preload, input.Media, true); err != nil {
+				return err
+			}
+			if err := checkBatchTiming(input.Timing); err != nil {
+				return err
+			}
+			if input.Grid != nil {
+				if err := checkBatchGridPreloaded(preload, input.Grid); err != nil {
+					return err
+				}
+			}
+			channels := []string{}
+			if len(input.ChannelConnectionIDs) > 0 {
+				if channels, err = checkBatchChannelsPreloaded(preload, input.ChannelConnectionIDs); err != nil {
+					return err
+				}
+			}
+			media := input.Media
+			if media == nil {
+				media = []schema.BatchMedia{}
+			}
+			create := tx.ContentBatchItem.Create().SetID(cuid.New()).SetBatchID(row.ID).SetOrganizationID(actor.OrganizationID).
+				SetImportKey(input.ImportKey).SetFingerprint(fingerprint).SetSourceKey(input.SourceKey).SetPosition(position).SetCaption(input.Caption).
+				SetMedia(media).SetChannelConnectionIds(channels).SetTiming(input.Timing)
+			if input.Grid != nil {
+				create.SetGrid(input.Grid)
+			}
+			builders = append(builders, create)
+			addedFingerprints[input.ImportKey] = fingerprint
+			position++
+		}
+		if len(existing)+len(builders) > contentBatchItemLimit {
+			return invalid(fmt.Sprintf("A batch holds up to %d posts. Start another batch for the rest.", contentBatchItemLimit))
+		}
+		if len(builders) > 0 {
+			if _, err := tx.ContentBatchItem.CreateBulk(builders...).Save(ctx); err != nil {
+				return err
+			}
+			if err := tx.ContentBatch.UpdateOneID(row.ID).Exec(ctx); err != nil {
+				return err
+			}
+		}
+		lockedBatchID = row.ID
+		return nil
+	})
 	if err != nil {
 		return nil, err
 	}
-	builders := make([]*ent.ContentBatchItemCreate, 0, len(items))
-	addedFingerprints := make(map[string]string, len(items))
-	for _, input := range items {
-		if len(input.ImportKey) < 16 || len(input.ImportKey) > 128 || strings.TrimSpace(input.ImportKey) != input.ImportKey {
-			return nil, invalid("Each item needs an import key of 16 to 128 characters.")
-		}
-		fingerprint := batchItemFingerprint(input)
-		if found := byKey[input.ImportKey]; found != nil {
-			if found.Fingerprint != fingerprint {
-				return nil, conflict("An item key was already used for a different item. Reload the batch.")
-			}
-			continue
-		}
-		if prevFP, dup := addedFingerprints[input.ImportKey]; dup {
-			if prevFP != fingerprint {
-				return nil, conflict("An item key was already used for a different item. Reload the batch.")
-			}
-			continue
-		}
-		if utf8.RuneCountInString(input.SourceKey) > 255 || !utf8.ValidString(input.SourceKey) {
-			return nil, invalid("Each item's source name is at most 255 characters.")
-		}
-		if _, err := contentDraftText(input.Caption); err != nil {
-			return nil, err
-		}
-		if err := checkBatchMediaPreloaded(preload, input.Media, true); err != nil {
-			return nil, err
-		}
-		if err := checkBatchTiming(input.Timing); err != nil {
-			return nil, err
-		}
-		if input.Grid != nil {
-			if err := checkBatchGridPreloaded(preload, input.Grid); err != nil {
-				return nil, err
-			}
-		}
-		channels := []string{}
-		if len(input.ChannelConnectionIDs) > 0 {
-			if channels, err = checkBatchChannelsPreloaded(preload, input.ChannelConnectionIDs); err != nil {
-				return nil, err
-			}
-		}
-		media := input.Media
-		if media == nil {
-			media = []schema.BatchMedia{}
-		}
-		create := tx.ContentBatchItem.Create().SetID(cuid.New()).SetBatchID(row.ID).SetOrganizationID(actor.OrganizationID).
-			SetImportKey(input.ImportKey).SetFingerprint(fingerprint).SetSourceKey(input.SourceKey).SetPosition(position).SetCaption(input.Caption).
-			SetMedia(media).SetChannelConnectionIds(channels).SetTiming(input.Timing)
-		if input.Grid != nil {
-			create.SetGrid(input.Grid)
-		}
-		builders = append(builders, create)
-		addedFingerprints[input.ImportKey] = fingerprint
-		position++
-	}
-	if len(existing)+len(builders) > contentBatchItemLimit {
-		return nil, invalid(fmt.Sprintf("A batch holds up to %d posts. Start another batch for the rest.", contentBatchItemLimit))
-	}
-	if len(builders) > 0 {
-		if _, err := tx.ContentBatchItem.CreateBulk(builders...).Save(ctx); err != nil {
-			return nil, err
-		}
-		if err := tx.ContentBatch.UpdateOneID(row.ID).Exec(ctx); err != nil {
-			return nil, err
-		}
-	}
-	if err := tx.Commit(); err != nil {
-		return nil, err
-	}
-	return c.GetContentBatch(ctx, actor, row.ID)
+	return c.GetContentBatch(ctx, actor, lockedBatchID)
 }
 
 // batchItem loads an item of a batch the actor may see, for writing.
@@ -907,7 +921,10 @@ func (c *Configuration) batchItem(ctx context.Context, tx *ent.Tx, actor Actor, 
 	if err != nil {
 		return nil, nil, nil, err
 	}
-	if _, err := tx.PlatformExec(ctx, `SELECT id FROM content_batch WHERE id=$1 FOR UPDATE`, row.ID); err != nil {
+	if _, err := tx.ContentBatch.Query().
+		Where(contentbatch.ID(row.ID), contentbatch.OrganizationID(actor.OrganizationID)).
+		ForUpdate().
+		IDs(ctx); err != nil {
 		return nil, nil, nil, err
 	}
 	row, set, err = visibleBatch(ctx, tx.Client(), actor, row.ID)
@@ -926,11 +943,14 @@ func lockedBatchItem(ctx context.Context, tx *ent.Tx, actor Actor, batchID, item
 	if !contentDraftRefPattern.MatchString(itemID) {
 		return nil, notFound("Item not found.")
 	}
-	if _, err := tx.PlatformExec(ctx, `SELECT id FROM content_batch_item WHERE id=$1 AND "batchId"=$2 FOR UPDATE`, itemID, batchID); err != nil {
-		return nil, err
-	}
-	item, err := tx.ContentBatchItem.Query().Where(contentbatchitem.ID(itemID), contentbatchitem.BatchID(batchID),
-		contentbatchitem.OrganizationID(actor.OrganizationID)).Only(ctx)
+	item, err := tx.ContentBatchItem.Query().
+		Where(
+			contentbatchitem.ID(itemID),
+			contentbatchitem.BatchID(batchID),
+			contentbatchitem.OrganizationID(actor.OrganizationID),
+		).
+		ForUpdate().
+		Only(ctx)
 	if ent.IsNotFound(err) {
 		return nil, notFound("Item not found.")
 	}
@@ -938,7 +958,7 @@ func lockedBatchItem(ctx context.Context, tx *ent.Tx, actor Actor, batchID, item
 }
 
 // lockedBatchItems locks and loads multiple items of a batch in sorted ID order
-// using two batched statements instead of 2*N sequential queries.
+// in a single FOR UPDATE statement instead of 2*N sequential queries.
 func lockedBatchItems(ctx context.Context, tx *ent.Tx, actor Actor, batchID string, sortedIDs []string) (map[string]*ent.ContentBatchItem, error) {
 	for _, id := range sortedIDs {
 		if !contentDraftRefPattern.MatchString(id) {
@@ -948,12 +968,15 @@ func lockedBatchItems(ctx context.Context, tx *ent.Tx, actor Actor, batchID stri
 	if len(sortedIDs) == 0 {
 		return map[string]*ent.ContentBatchItem{}, nil
 	}
-	if _, err := tx.PlatformExec(ctx, `SELECT id FROM content_batch_item WHERE id = ANY($1::text[]) AND "batchId"=$2 ORDER BY id FOR UPDATE`,
-		"{"+strings.Join(sortedIDs, ",")+"}", batchID); err != nil {
-		return nil, err
-	}
-	rows, err := tx.ContentBatchItem.Query().Where(contentbatchitem.IDIn(sortedIDs...), contentbatchitem.BatchID(batchID),
-		contentbatchitem.OrganizationID(actor.OrganizationID)).All(ctx)
+	rows, err := tx.ContentBatchItem.Query().
+		Where(
+			contentbatchitem.IDIn(sortedIDs...),
+			contentbatchitem.BatchID(batchID),
+			contentbatchitem.OrganizationID(actor.OrganizationID),
+		).
+		Order(ent.Asc(contentbatchitem.FieldID)).
+		ForUpdate().
+		All(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -969,25 +992,20 @@ func lockedBatchItems(ctx context.Context, tx *ent.Tx, actor Actor, batchID stri
 
 // UpdateContentBatchItem changes a staged item, or a drafted item's time and order.
 func (c *Configuration) UpdateContentBatchItem(ctx context.Context, actor Actor, batchID, itemID string, input ContentBatchItemUpdate) (*ContentBatchItemRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeContentDrafts(ctx, actor, true); err != nil {
 		return nil, err
 	}
-	tx, err := c.client.Tx(ctx)
-	if err != nil {
-		return nil, err
-	}
-	defer tx.Rollback()
-	row, set, item, err := c.batchItem(ctx, tx, actor, batchID, itemID)
-	if err != nil {
-		return nil, err
-	}
-	if err := applyBatchItemUpdate(ctx, tx, actor, set, item, input, nil); err != nil {
-		return nil, err
-	}
-	if err := tx.ContentBatch.UpdateOneID(row.ID).Exec(ctx); err != nil {
-		return nil, err
-	}
-	if err := tx.Commit(); err != nil {
+	if err := database.WithTx(ctx, c.client, func(tx *ent.Tx) error {
+		row, set, item, err := c.batchItem(ctx, tx, actor, batchID, itemID)
+		if err != nil {
+			return err
+		}
+		if err := applyBatchItemUpdate(ctx, tx, actor, set, item, input, nil); err != nil {
+			return err
+		}
+		return tx.ContentBatch.UpdateOneID(row.ID).Exec(ctx)
+	}); err != nil {
 		return nil, err
 	}
 	return c.batchItemRecord(ctx, actor, batchID, itemID)
@@ -1078,6 +1096,7 @@ type ContentBatchItemPatch struct {
 // UpdateContentBatchItems applies a bulk caption, account or time change as one
 // operation: any refused item refuses them all, so no item is left half applied.
 func (c *Configuration) UpdateContentBatchItems(ctx context.Context, actor Actor, batchID string, patches []ContentBatchItemPatch) (*ContentBatchRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeContentDrafts(ctx, actor, true); err != nil {
 		return nil, err
 	}
@@ -1114,45 +1133,47 @@ func (c *Configuration) UpdateContentBatchItems(ctx context.Context, actor Actor
 			}
 		}
 	}
-	tx, err := c.client.Tx(ctx)
-	if err != nil {
-		return nil, err
-	}
-	defer tx.Rollback()
-	row, set, err := visibleBatch(ctx, tx.Client(), actor, batchID)
-	if err != nil {
-		return nil, err
-	}
-	if _, err := tx.PlatformExec(ctx, `SELECT id FROM content_batch WHERE id=$1 FOR UPDATE`, row.ID); err != nil {
-		return nil, err
-	}
-	row, set, err = visibleBatch(ctx, tx.Client(), actor, row.ID)
-	if err != nil {
-		return nil, err
-	}
-	if row.ArchivedAt != nil {
-		return nil, conflict("This batch is closed. Start a new batch.")
-	}
-	itemsByID, err := lockedBatchItems(ctx, tx, actor, row.ID, sortedIDs)
-	if err != nil {
-		return nil, err
-	}
-	preload, err := loadBatchItemPreload(ctx, tx.Client(), actor.OrganizationID, set.ID, assetIDs, channelIDs)
-	if err != nil {
-		return nil, err
-	}
-	for _, patch := range ordered {
-		if err := applyBatchItemUpdate(ctx, tx, actor, set, itemsByID[patch.ItemID], patch.ContentBatchItemUpdate, preload); err != nil {
-			return nil, err
+	var lockedBatchID string
+	if err := database.WithTx(ctx, c.client, func(tx *ent.Tx) error {
+		row, _, err := visibleBatch(ctx, tx.Client(), actor, batchID)
+		if err != nil {
+			return err
 		}
-	}
-	if err := tx.ContentBatch.UpdateOneID(row.ID).Exec(ctx); err != nil {
+		if _, err := tx.ContentBatch.Query().
+			Where(contentbatch.ID(row.ID), contentbatch.OrganizationID(actor.OrganizationID)).
+			ForUpdate().
+			IDs(ctx); err != nil {
+			return err
+		}
+		row, set, err := visibleBatch(ctx, tx.Client(), actor, row.ID)
+		if err != nil {
+			return err
+		}
+		if row.ArchivedAt != nil {
+			return conflict("This batch is closed. Start a new batch.")
+		}
+		itemsByID, err := lockedBatchItems(ctx, tx, actor, row.ID, sortedIDs)
+		if err != nil {
+			return err
+		}
+		preload, err := loadBatchItemPreload(ctx, tx.Client(), actor.OrganizationID, set.ID, assetIDs, channelIDs)
+		if err != nil {
+			return err
+		}
+		for _, patch := range ordered {
+			if err := applyBatchItemUpdate(ctx, tx, actor, set, itemsByID[patch.ItemID], patch.ContentBatchItemUpdate, preload); err != nil {
+				return err
+			}
+		}
+		if err := tx.ContentBatch.UpdateOneID(row.ID).Exec(ctx); err != nil {
+			return err
+		}
+		lockedBatchID = row.ID
+		return nil
+	}); err != nil {
 		return nil, err
 	}
-	if err := tx.Commit(); err != nil {
-		return nil, err
-	}
-	return c.GetContentBatch(ctx, actor, row.ID)
+	return c.GetContentBatch(ctx, actor, lockedBatchID)
 }
 
 func (c *Configuration) batchItemRecord(ctx context.Context, actor Actor, batchID, itemID string) (*ContentBatchItemRecord, error) {
@@ -1172,29 +1193,25 @@ func (c *Configuration) batchItemRecord(ctx context.Context, actor Actor, batchI
 
 // RemoveContentBatchItem takes an item out of its batch. A draft it made stays in Write.
 func (c *Configuration) RemoveContentBatchItem(ctx context.Context, actor Actor, batchID, itemID string) error {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeContentDrafts(ctx, actor, true); err != nil {
 		return err
 	}
-	tx, err := c.client.Tx(ctx)
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback()
-	row, _, item, err := c.batchItem(ctx, tx, actor, batchID, itemID)
-	if err != nil {
-		return err
-	}
-	if err := tx.ContentBatchItem.DeleteOneID(item.ID).Exec(ctx); err != nil {
-		return err
-	}
-	if err := tx.ContentBatch.UpdateOneID(row.ID).Exec(ctx); err != nil {
-		return err
-	}
-	return tx.Commit()
+	return database.WithTx(ctx, c.client, func(tx *ent.Tx) error {
+		row, _, item, err := c.batchItem(ctx, tx, actor, batchID, itemID)
+		if err != nil {
+			return err
+		}
+		if err := tx.ContentBatchItem.DeleteOneID(item.ID).Exec(ctx); err != nil {
+			return err
+		}
+		return tx.ContentBatch.UpdateOneID(row.ID).Exec(ctx)
+	})
 }
 
 // ArchiveContentBatch closes a batch; its drafts and posts are unaffected.
 func (c *Configuration) ArchiveContentBatch(ctx context.Context, actor Actor, batchID string) error {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeContentDrafts(ctx, actor, true); err != nil {
 		return err
 	}
@@ -1214,54 +1231,56 @@ func (c *Configuration) ArchiveContentBatch(ctx context.Context, actor Actor, ba
 // either lands before the save reads the item or waits and finds the draft.
 // The item is its own receipt, so once its draft is deleted it can be saved again.
 func (c *Configuration) CreateContentBatchItemDraft(ctx context.Context, actor Actor, batchID, itemID string, input ContentDraftInput) (*ContentBatchItemRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeContentDrafts(ctx, actor, true); err != nil {
 		return nil, err
 	}
-	tx, err := c.client.Tx(ctx)
-	if err != nil {
-		return nil, err
-	}
-	defer tx.Rollback()
-	if input.ReleaseID != "" {
-		if _, err := tx.PlatformExec(ctx, `SELECT id FROM organization WHERE id=$1 FOR KEY SHARE`, actor.OrganizationID); err != nil {
-			return nil, err
-		}
-	}
-	row, _, item, err := c.batchItem(ctx, tx, actor, batchID, itemID)
-	if err != nil {
-		return nil, err
-	}
-	if item.DraftID == nil {
-		if item.Grid != nil && len(item.Media) == 0 {
-			return nil, conflict("Render this video before saving it as a draft.")
-		}
-		assets := []string{}
-		for _, media := range item.Media {
-			if media.AssetID == "" {
-				return nil, conflict("Finish uploading this item's files, or select them again, before saving it as a draft.")
+	if err := database.WithTx(ctx, c.client, func(tx *ent.Tx) error {
+		if input.ReleaseID != "" {
+			if _, err := tx.Organization.Query().
+				Where(organization.ID(actor.OrganizationID)).
+				Select(organization.FieldID).
+				Modify(modifiers.ForKeyShare()).
+				Strings(ctx); err != nil {
+				return err
 			}
-			assets = append(assets, media.AssetID)
 		}
-		if err := checkBatchMedia(ctx, tx.Client(), actor.OrganizationID, item.Media, false); err != nil {
-			return nil, err
-		}
-		if input.AssetIDs != nil && !slices.Equal(input.AssetIDs, assets) {
-			return nil, invalid("The draft's attachments must be the item's, in order.")
-		}
-		if input.PlainText != item.Caption {
-			return nil, conflict("This item changed while it was being saved. Reload the batch and save it again.")
-		}
-		input.ImportKey, input.RequestKey, input.SocialSetID, input.AssetIDs = "", "", row.SocialSetID, assets
-		input.ChannelConnectionIDs = item.ChannelConnectionIds
-		draft, err := c.createContentDraft(ctx, tx, actor, input)
+		row, _, item, err := c.batchItem(ctx, tx, actor, batchID, itemID)
 		if err != nil {
-			return nil, err
+			return err
 		}
-		if err := tx.ContentBatchItem.UpdateOneID(item.ID).SetDraftID(draft.ID).Exec(ctx); err != nil {
-			return nil, err
+		if item.DraftID == nil {
+			if item.Grid != nil && len(item.Media) == 0 {
+				return conflict("Render this video before saving it as a draft.")
+			}
+			assets := []string{}
+			for _, media := range item.Media {
+				if media.AssetID == "" {
+					return conflict("Finish uploading this item's files, or select them again, before saving it as a draft.")
+				}
+				assets = append(assets, media.AssetID)
+			}
+			if err := checkBatchMedia(ctx, tx.Client(), actor.OrganizationID, item.Media, false); err != nil {
+				return err
+			}
+			if input.AssetIDs != nil && !slices.Equal(input.AssetIDs, assets) {
+				return invalid("The draft's attachments must be the item's, in order.")
+			}
+			if input.PlainText != item.Caption {
+				return conflict("This item changed while it was being saved. Reload the batch and save it again.")
+			}
+			input.ImportKey, input.RequestKey, input.SocialSetID, input.AssetIDs = "", "", row.SocialSetID, assets
+			input.ChannelConnectionIDs = item.ChannelConnectionIds
+			draft, err := c.createContentDraft(ctx, tx, actor, input)
+			if err != nil {
+				return err
+			}
+			if err := tx.ContentBatchItem.UpdateOneID(item.ID).SetDraftID(draft.ID).Exec(ctx); err != nil {
+				return err
+			}
 		}
-	}
-	if err := tx.Commit(); err != nil {
+		return nil
+	}); err != nil {
 		return nil, err
 	}
 	return c.batchItemRecord(ctx, actor, batchID, itemID)
@@ -1291,6 +1310,7 @@ type BatchValidationResult struct {
 // resolved in its zone so a skipped or repeated hour is named per item; the
 // queue's slots are rechecked when each item is scheduled.
 func (c *Configuration) ValidateContentBatch(ctx context.Context, actor Actor, batchID string, rows []BatchValidationRow) ([]BatchValidationResult, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	ctx = withDraftCountBudget(ctx) // one check for each target of each row
 	if err := c.authorizeDecision(ctx, actor, "owner", "admin", "publisher"); err != nil {
 		return nil, err

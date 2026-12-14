@@ -104,7 +104,9 @@ func (_c *PlatformFounderHubSettingsCreate) Mutation() *PlatformFounderHubSettin
 
 // Save creates the PlatformFounderHubSettings in the database.
 func (_c *PlatformFounderHubSettingsCreate) Save(ctx context.Context) (*PlatformFounderHubSettings, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -131,7 +133,7 @@ func (_c *PlatformFounderHubSettingsCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *PlatformFounderHubSettingsCreate) defaults() {
+func (_c *PlatformFounderHubSettingsCreate) defaults() error {
 	if _, ok := _c.mutation.DeviceID(); !ok {
 		v := platformfounderhubsettings.DefaultDeviceID
 		_c.mutation.SetDeviceID(v)
@@ -149,9 +151,13 @@ func (_c *PlatformFounderHubSettingsCreate) defaults() {
 		_c.mutation.SetVersion(v)
 	}
 	if _, ok := _c.mutation.UpdatedAt(); !ok {
+		if platformfounderhubsettings.DefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized platformfounderhubsettings.DefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := platformfounderhubsettings.DefaultUpdatedAt()
 		_c.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.

@@ -9,6 +9,8 @@ import (
 	"errors"
 	"os"
 	"strings"
+
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/tenantctx"
 )
 
 var (
@@ -40,14 +42,26 @@ func (c *Connector) VerifyMetaCallback(provider, signedRequest string) (string, 
 	return signedRequestUser(signedRequest, secret)
 }
 
+func withMetaForgetViewer(ctx context.Context) context.Context {
+	reqID := ""
+	if v, ok := tenantctx.FromContext(ctx); ok {
+		reqID = v.RequestID()
+	}
+	return tenantctx.WithIncludeSoftDeleted(tenantctx.WithSystemViewer(ctx, tenantctx.SystemViewer{
+		Reason:    "social:meta-forget-account",
+		RequestID: reqID,
+		Source:    "socialconnect.meta_callbacks",
+	}))
+}
+
 // ProviderAccountIntegrationIDs finds the account's integrations in every organization.
 func (c *Connector) ProviderAccountIntegrationIDs(ctx context.Context, provider, accountID string) ([]string, error) {
-	return c.integrations.ProviderAccountIntegrationIDs(ctx, provider, accountID)
+	return c.integrations.ProviderAccountIntegrationIDs(withMetaForgetViewer(ctx), provider, accountID)
 }
 
 // ForgetProviderAccount erases the account's stored tokens and profile.
 func (c *Connector) ForgetProviderAccount(ctx context.Context, provider, accountID string) error {
-	return c.integrations.ForgetProviderAccount(ctx, provider, accountID)
+	return c.integrations.ForgetProviderAccount(withMetaForgetViewer(ctx), provider, accountID)
 }
 
 // signedRequestUser checks Meta's <signature>.<payload> format: an HMAC-SHA256

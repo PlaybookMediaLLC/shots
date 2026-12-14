@@ -13,6 +13,7 @@ import (
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/contentdraftfinisher"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/socialset"
 )
 
 // ContentDraftFinisherCreate is the builder for creating a ContentDraftFinisher entity.
@@ -95,6 +96,11 @@ func (_c *ContentDraftFinisherCreate) SetID(v string) *ContentDraftFinisherCreat
 	return _c
 }
 
+// SetSocialSet sets the "social_set" edge to the SocialSet entity.
+func (_c *ContentDraftFinisherCreate) SetSocialSet(v *SocialSet) *ContentDraftFinisherCreate {
+	return _c.SetSocialSetID(v.ID)
+}
+
 // Mutation returns the ContentDraftFinisherMutation object of the builder.
 func (_c *ContentDraftFinisherCreate) Mutation() *ContentDraftFinisherMutation {
 	return _c.mutation
@@ -102,7 +108,9 @@ func (_c *ContentDraftFinisherCreate) Mutation() *ContentDraftFinisherMutation {
 
 // Save creates the ContentDraftFinisher in the database.
 func (_c *ContentDraftFinisherCreate) Save(ctx context.Context) (*ContentDraftFinisher, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -129,19 +137,26 @@ func (_c *ContentDraftFinisherCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *ContentDraftFinisherCreate) defaults() {
+func (_c *ContentDraftFinisherCreate) defaults() error {
 	if _, ok := _c.mutation.QuoteFirstPost(); !ok {
 		v := contentdraftfinisher.DefaultQuoteFirstPost
 		_c.mutation.SetQuoteFirstPost(v)
 	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if contentdraftfinisher.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized contentdraftfinisher.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := contentdraftfinisher.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
 	if _, ok := _c.mutation.UpdatedAt(); !ok {
+		if contentdraftfinisher.DefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized contentdraftfinisher.DefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := contentdraftfinisher.DefaultUpdatedAt()
 		_c.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -166,6 +181,9 @@ func (_c *ContentDraftFinisherCreate) check() error {
 	}
 	if _, ok := _c.mutation.UpdatedAt(); !ok {
 		return &ValidationError{Name: "updated_at", err: errors.New(`ent: missing required field "ContentDraftFinisher.updated_at"`)}
+	}
+	if len(_c.mutation.SocialSetIDs()) == 0 {
+		return &ValidationError{Name: "social_set", err: errors.New(`ent: missing required edge "ContentDraftFinisher.social_set"`)}
 	}
 	return nil
 }
@@ -207,10 +225,6 @@ func (_c *ContentDraftFinisherCreate) createSpec() (*ContentDraftFinisher, *sqlg
 		_spec.SetField(contentdraftfinisher.FieldOrganizationID, field.TypeString, value)
 		_node.OrganizationID = value
 	}
-	if value, ok := _c.mutation.SocialSetID(); ok {
-		_spec.SetField(contentdraftfinisher.FieldSocialSetID, field.TypeString, value)
-		_node.SocialSetID = value
-	}
 	if value, ok := _c.mutation.Name(); ok {
 		_spec.SetField(contentdraftfinisher.FieldName, field.TypeString, value)
 		_node.Name = value
@@ -230,6 +244,23 @@ func (_c *ContentDraftFinisherCreate) createSpec() (*ContentDraftFinisher, *sqlg
 	if value, ok := _c.mutation.UpdatedAt(); ok {
 		_spec.SetField(contentdraftfinisher.FieldUpdatedAt, field.TypeTime, value)
 		_node.UpdatedAt = value
+	}
+	if nodes := _c.mutation.SocialSetIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   contentdraftfinisher.SocialSetTable,
+			Columns: []string{contentdraftfinisher.SocialSetColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(socialset.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_node.SocialSetID = nodes[0]
+		_spec.Edges = append(_spec.Edges, edge)
 	}
 	return _node, _spec
 }

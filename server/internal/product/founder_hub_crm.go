@@ -133,6 +133,7 @@ func (c *Configuration) founderHubCRMRequireManage(profile *FounderHubProfile, w
 }
 
 func (c *Configuration) ListFounderHubCRMConnections(ctx context.Context, actor Actor) ([]FounderHubCRMConnection, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	profile, _, err := c.founderHubCRMUser(ctx, actor)
 	if err != nil {
 		return nil, err
@@ -144,6 +145,7 @@ func (c *Configuration) ListFounderHubCRMConnections(ctx context.Context, actor 
 }
 
 func (c *Configuration) CreateFounderHubCRMConnectSession(ctx context.Context, actor Actor, input FounderHubCRMConnectInput) (*FounderHubCRMConnectSession, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if c.founderHubNango == nil {
 		return nil, ErrStorageUnavailable
 	}
@@ -175,6 +177,7 @@ func (c *Configuration) CreateFounderHubCRMConnectSession(ctx context.Context, a
 }
 
 func (c *Configuration) DeleteFounderHubCRMConnection(ctx context.Context, actor Actor, provider, connectionID string) error {
+	ctx = ensureActorViewer(ctx, actor)
 	if c.founderHubNango == nil {
 		return ErrStorageUnavailable
 	}
@@ -204,6 +207,7 @@ func (c *Configuration) DeleteFounderHubCRMConnection(ctx context.Context, actor
 }
 
 func (c *Configuration) RegisterFounderHubCRMConnection(ctx context.Context, actor Actor, input FounderHubCRMRegisterInput) error {
+	ctx = ensureActorViewer(ctx, actor)
 	if c.founderHubNango == nil || c.founderHubClient == nil {
 		return ErrStorageUnavailable
 	}

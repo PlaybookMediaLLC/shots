@@ -6,6 +6,7 @@ import (
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/entsql"
 	"entgo.io/ent/schema"
+	"entgo.io/ent/schema/edge"
 	"entgo.io/ent/schema/field"
 	"entgo.io/ent/schema/index"
 )
@@ -38,6 +39,13 @@ func (ProductSurface) Fields() []ent.Field {
 		field.Time("updated_at").StorageKey("updatedAt").Default(time.Now).UpdateDefault(time.Now),
 	}
 }
+func (ProductSurface) Edges() []ent.Edge {
+	return []ent.Edge{
+		edge.To("releases", Release.Type),
+		edge.To("campaigns", Campaign.Type),
+		edge.To("captures", SurfaceCapture.Type),
+	}
+}
 func (ProductSurface) Indexes() []ent.Index {
 	return []ent.Index{index.Fields("organization_id", "name").Unique(), index.Fields("organization_id", "slug").Unique(),
 		index.Fields("organization_id", "created_at")}
@@ -68,6 +76,12 @@ func (SurfaceCapture) Fields() []ent.Field {
 		field.String("phash").StorageKey("phash").Optional().Nillable().Immutable(),
 		field.Float("baseline_diff_ratio").StorageKey("baselineDiffRatio").Optional().Nillable().Immutable(),
 		field.String("baseline_capture_id").StorageKey("baselineCaptureId").Optional().Nillable().Immutable(),
+	}
+}
+func (SurfaceCapture) Edges() []ent.Edge {
+	return []ent.Edge{
+		edge.From("surface", ProductSurface.Type).Ref("captures").Field("surface_id").Unique().Required().Immutable(),
+		edge.From("asset", Asset.Type).Ref("surface_captures").Field("asset_id").Unique().Required().Immutable(),
 	}
 }
 func (SurfaceCapture) Indexes() []ent.Index {

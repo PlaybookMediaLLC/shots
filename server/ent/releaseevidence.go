@@ -9,6 +9,8 @@ import (
 
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/sql"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/evidenceversion"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/release"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/releaseevidence"
 )
 
@@ -28,8 +30,46 @@ type ReleaseEvidence struct {
 	// AttachedByUserID holds the value of the "attached_by_user_id" field.
 	AttachedByUserID string `json:"attached_by_user_id,omitempty"`
 	// CreatedAt holds the value of the "created_at" field.
-	CreatedAt    time.Time `json:"created_at,omitempty"`
+	CreatedAt time.Time `json:"created_at,omitempty"`
+	// Edges holds the relations/edges for other nodes in the graph.
+	// The values are being populated by the ReleaseEvidenceQuery when eager-loading is set.
+	Edges        ReleaseEvidenceEdges `json:"edges"`
 	selectValues sql.SelectValues
+}
+
+// ReleaseEvidenceEdges holds the relations/edges for other nodes in the graph.
+type ReleaseEvidenceEdges struct {
+	// Release holds the value of the release edge.
+	Release *Release `json:"release,omitempty"`
+	// EvidenceVersion holds the value of the evidence_version edge.
+	EvidenceVersion *EvidenceVersion `json:"evidence_version,omitempty"`
+	// loadedTypes holds the information for reporting if a
+	// type was loaded (or requested) in eager-loading or not.
+	loadedTypes [2]bool
+	// totalCount holds the count of the edges above.
+	totalCount [1]map[string]int
+}
+
+// ReleaseOrErr returns the Release value or an error if the edge
+// was not loaded in eager-loading, or loaded but was not found.
+func (e ReleaseEvidenceEdges) ReleaseOrErr() (*Release, error) {
+	if e.Release != nil {
+		return e.Release, nil
+	} else if e.loadedTypes[0] {
+		return nil, &NotFoundError{label: release.Label}
+	}
+	return nil, &NotLoadedError{edge: "release"}
+}
+
+// EvidenceVersionOrErr returns the EvidenceVersion value or an error if the edge
+// was not loaded in eager-loading, or loaded but was not found.
+func (e ReleaseEvidenceEdges) EvidenceVersionOrErr() (*EvidenceVersion, error) {
+	if e.EvidenceVersion != nil {
+		return e.EvidenceVersion, nil
+	} else if e.loadedTypes[1] {
+		return nil, &NotFoundError{label: evidenceversion.Label}
+	}
+	return nil, &NotLoadedError{edge: "evidence_version"}
 }
 
 // scanValues returns the types for scanning values from sql.Rows.
@@ -109,6 +149,16 @@ func (_m *ReleaseEvidence) assignValues(columns []string, values []any) error {
 // This includes values selected through modifiers, order, etc.
 func (_m *ReleaseEvidence) Value(name string) (ent.Value, error) {
 	return _m.selectValues.Get(name)
+}
+
+// QueryRelease queries the "release" edge of the ReleaseEvidence entity.
+func (_m *ReleaseEvidence) QueryRelease() *ReleaseQuery {
+	return NewReleaseEvidenceClient(_m.config).QueryRelease(_m)
+}
+
+// QueryEvidenceVersion queries the "evidence_version" edge of the ReleaseEvidence entity.
+func (_m *ReleaseEvidence) QueryEvidenceVersion() *EvidenceVersionQuery {
+	return NewReleaseEvidenceClient(_m.config).QueryEvidenceVersion(_m)
 }
 
 // Update returns a builder for updating this ReleaseEvidence.

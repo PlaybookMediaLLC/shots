@@ -9,6 +9,7 @@ import (
 
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/sql"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/auditlog"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/auditoutbox"
 )
 
@@ -20,8 +21,44 @@ type AuditOutbox struct {
 	// AuditLogID holds the value of the "audit_log_id" field.
 	AuditLogID string `json:"audit_log_id,omitempty"`
 	// CreatedAt holds the value of the "created_at" field.
-	CreatedAt    time.Time `json:"created_at,omitempty"`
+	CreatedAt time.Time `json:"created_at,omitempty"`
+	// Edges holds the relations/edges for other nodes in the graph.
+	// The values are being populated by the AuditOutboxQuery when eager-loading is set.
+	Edges        AuditOutboxEdges `json:"edges"`
 	selectValues sql.SelectValues
+}
+
+// AuditOutboxEdges holds the relations/edges for other nodes in the graph.
+type AuditOutboxEdges struct {
+	// AuditLog holds the value of the audit_log edge.
+	AuditLog *AuditLog `json:"audit_log,omitempty"`
+	// Deliveries holds the value of the deliveries edge.
+	Deliveries []*AuditDrainDelivery `json:"deliveries,omitempty"`
+	// loadedTypes holds the information for reporting if a
+	// type was loaded (or requested) in eager-loading or not.
+	loadedTypes [2]bool
+
+	namedDeliveries map[string][]*AuditDrainDelivery
+}
+
+// AuditLogOrErr returns the AuditLog value or an error if the edge
+// was not loaded in eager-loading, or loaded but was not found.
+func (e AuditOutboxEdges) AuditLogOrErr() (*AuditLog, error) {
+	if e.AuditLog != nil {
+		return e.AuditLog, nil
+	} else if e.loadedTypes[0] {
+		return nil, &NotFoundError{label: auditlog.Label}
+	}
+	return nil, &NotLoadedError{edge: "audit_log"}
+}
+
+// DeliveriesOrErr returns the Deliveries value or an error if the edge
+// was not loaded in eager-loading.
+func (e AuditOutboxEdges) DeliveriesOrErr() ([]*AuditDrainDelivery, error) {
+	if e.loadedTypes[1] {
+		return e.Deliveries, nil
+	}
+	return nil, &NotLoadedError{edge: "deliveries"}
 }
 
 // scanValues returns the types for scanning values from sql.Rows.
@@ -79,6 +116,16 @@ func (_m *AuditOutbox) Value(name string) (ent.Value, error) {
 	return _m.selectValues.Get(name)
 }
 
+// QueryAuditLog queries the "audit_log" edge of the AuditOutbox entity.
+func (_m *AuditOutbox) QueryAuditLog() *AuditLogQuery {
+	return NewAuditOutboxClient(_m.config).QueryAuditLog(_m)
+}
+
+// QueryDeliveries queries the "deliveries" edge of the AuditOutbox entity.
+func (_m *AuditOutbox) QueryDeliveries() *AuditDrainDeliveryQuery {
+	return NewAuditOutboxClient(_m.config).QueryDeliveries(_m)
+}
+
 // Update returns a builder for updating this AuditOutbox.
 // Note that you need to call AuditOutbox.Unwrap() before calling this method if this AuditOutbox
 // was returned from a transaction, and the transaction was committed or rolled back.
@@ -109,6 +156,30 @@ func (_m *AuditOutbox) String() string {
 	builder.WriteString(_m.CreatedAt.Format(time.ANSIC))
 	builder.WriteByte(')')
 	return builder.String()
+}
+
+// NamedDeliveries returns the Deliveries named value or an error if the edge was not
+// loaded in eager-loading with this name.
+func (_m *AuditOutbox) NamedDeliveries(name string) ([]*AuditDrainDelivery, error) {
+	if _m.Edges.namedDeliveries == nil {
+		return nil, &NotLoadedError{edge: name}
+	}
+	nodes, ok := _m.Edges.namedDeliveries[name]
+	if !ok {
+		return nil, &NotLoadedError{edge: name}
+	}
+	return nodes, nil
+}
+
+func (_m *AuditOutbox) appendNamedDeliveries(name string, edges ...*AuditDrainDelivery) {
+	if _m.Edges.namedDeliveries == nil {
+		_m.Edges.namedDeliveries = make(map[string][]*AuditDrainDelivery)
+	}
+	if len(edges) == 0 {
+		_m.Edges.namedDeliveries[name] = []*AuditDrainDelivery{}
+	} else {
+		_m.Edges.namedDeliveries[name] = append(_m.Edges.namedDeliveries[name], edges...)
+	}
 }
 
 // AuditOutboxes is a parsable slice of AuditOutbox.

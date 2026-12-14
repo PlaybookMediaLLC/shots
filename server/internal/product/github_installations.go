@@ -73,6 +73,7 @@ func (c *Configuration) authorizeGitHubAdmin(ctx context.Context, actor Actor) e
 // workspace. The returned state ties GitHub's return trip to this user,
 // session, and workspace, and can be used once within the hour.
 func (c *Configuration) StartGitHubInstall(ctx context.Context, actor Actor) (string, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeGitHubAdmin(ctx, actor); err != nil {
 		return "", err
 	}
@@ -93,6 +94,7 @@ func (c *Configuration) StartGitHubInstall(ctx context.Context, actor Actor) (st
 // when it is the only one the workspace lacks; or, after that found several,
 // the installation the user picked from the ones the code verified.
 func (c *Configuration) CompleteGitHubInstall(ctx context.Context, actor Actor, state, code string, installationID int64) (*GitHubInstallationLink, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeGitHubAdmin(ctx, actor); err != nil {
 		return nil, err
 	}
@@ -228,6 +230,7 @@ func installationLink(link *ent.WorkspaceGitHubInstallation, row *ent.GitHubInst
 
 // ListGitHubInstallations lists the installations a workspace has linked.
 func (c *Configuration) ListGitHubInstallations(ctx context.Context, organizationID string) ([]GitHubInstallationLink, error) {
+	ctx = ensureOrgViewer(ctx, organizationID)
 	links, err := c.client.WorkspaceGitHubInstallation.Query().
 		Where(workspacegithubinstallation.OrganizationID(organizationID)).
 		Order(ent.Asc(workspacegithubinstallation.FieldCreatedAt)).All(ctx)
@@ -274,6 +277,7 @@ func (c *Configuration) linkedInstallation(ctx context.Context, organizationID, 
 
 // GitHubRepositories lists what a linked, active installation can read.
 func (c *Configuration) GitHubRepositories(ctx context.Context, actor Actor, linkID string) ([]githubapp.Repository, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if c.github == nil {
 		return nil, ErrGitHubUnavailable
 	}
@@ -297,6 +301,7 @@ func (c *Configuration) GitHubRepositories(ctx context.Context, actor Actor, lin
 // UnlinkGitHubInstallation removes an installation from a workspace and
 // archives the workspace's sources it delivered. Other workspaces keep theirs.
 func (c *Configuration) UnlinkGitHubInstallation(ctx context.Context, actor Actor, linkID string) error {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeGitHubAdmin(ctx, actor); err != nil {
 		return err
 	}
@@ -356,6 +361,7 @@ func (c *Configuration) currentGitHubInstallation(ctx context.Context, installat
 // it writes nothing when GitHub cannot be read. It never links a workspace:
 // only a verified install does that.
 func (c *Configuration) RecordGitHubInstallation(ctx context.Context, installation githubapp.Installation) error {
+	ctx = withSystemViewer(ctx, "webhook:github-installation")
 	current, err := c.currentGitHubInstallation(ctx, installation.ID)
 	if err != nil {
 		return err
@@ -386,6 +392,7 @@ const (
 // status GitHub reports now is recorded, since the event may be old. Only a
 // suspension, which restores nothing, applies when GitHub cannot be read.
 func (c *Configuration) SetGitHubInstallationStatus(ctx context.Context, installationID int64, status GitHubInstallationStatus) (int, error) {
+	ctx = withSystemViewer(ctx, "webhook:github-installation-status")
 	if status != GitHubInstallationDeleted {
 		current, err := c.currentGitHubInstallation(ctx, installationID)
 		switch {
@@ -453,6 +460,7 @@ func (c *Configuration) SetGitHubInstallationStatus(ctx context.Context, install
 // RemoveGitHubRepositories archives every workspace's sources for repositories
 // an installation can no longer read.
 func (c *Configuration) RemoveGitHubRepositories(ctx context.Context, installationID int64, repositoryIDs []string) (int, error) {
+	ctx = withSystemViewer(ctx, "webhook:github-remove-repos")
 	if len(repositoryIDs) == 0 {
 		return 0, nil
 	}
@@ -581,6 +589,7 @@ func archiveGitHubSources(ctx context.Context, tx *ent.Tx, installationRowID str
 // an installation delivers, for fanning one App webhook out. A workspace that
 // unlinked the installation, or a suspended one, receives nothing.
 func (c *Configuration) GitHubSources(ctx context.Context, installationID int64, repositoryID string) ([]*WebhookSource, error) {
+	ctx = withSystemViewer(ctx, "webhook:github-sources")
 	sources, _, err := c.gitHubSourcesWithFrontend(ctx, installationID, repositoryID)
 	return sources, err
 }

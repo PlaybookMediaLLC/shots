@@ -4,6 +4,7 @@ package ent
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"math"
 
@@ -330,6 +331,12 @@ func (_q *PlatformOAuthRefreshTokenQuery) prepareQuery(ctx context.Context) erro
 			return err
 		}
 		_q.sql = prev
+	}
+	if platformoauthrefreshtoken.Policy == nil {
+		return errors.New("ent: uninitialized platformoauthrefreshtoken.Policy (forgotten import ent/runtime?)")
+	}
+	if err := platformoauthrefreshtoken.Policy.EvalQuery(ctx, _q); err != nil {
+		return err
 	}
 	return nil
 }

@@ -104,7 +104,9 @@ func (_c *ReleaseLineageCreate) Mutation() *ReleaseLineageMutation {
 
 // Save creates the ReleaseLineage in the database.
 func (_c *ReleaseLineageCreate) Save(ctx context.Context) (*ReleaseLineage, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -131,11 +133,15 @@ func (_c *ReleaseLineageCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *ReleaseLineageCreate) defaults() {
+func (_c *ReleaseLineageCreate) defaults() error {
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if releaselineage.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized releaselineage.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := releaselineage.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.

@@ -11,6 +11,7 @@ import (
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/sql"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/schema"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/voicenote"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/voicetranscriptrevision"
 )
 
@@ -42,8 +43,31 @@ type VoiceTranscriptRevision struct {
 	// CreatedByUserID holds the value of the "created_by_user_id" field.
 	CreatedByUserID string `json:"created_by_user_id,omitempty"`
 	// CreatedAt holds the value of the "created_at" field.
-	CreatedAt    time.Time `json:"created_at,omitempty"`
+	CreatedAt time.Time `json:"created_at,omitempty"`
+	// Edges holds the relations/edges for other nodes in the graph.
+	// The values are being populated by the VoiceTranscriptRevisionQuery when eager-loading is set.
+	Edges        VoiceTranscriptRevisionEdges `json:"edges"`
 	selectValues sql.SelectValues
+}
+
+// VoiceTranscriptRevisionEdges holds the relations/edges for other nodes in the graph.
+type VoiceTranscriptRevisionEdges struct {
+	// Note holds the value of the note edge.
+	Note *VoiceNote `json:"note,omitempty"`
+	// loadedTypes holds the information for reporting if a
+	// type was loaded (or requested) in eager-loading or not.
+	loadedTypes [1]bool
+}
+
+// NoteOrErr returns the Note value or an error if the edge
+// was not loaded in eager-loading, or loaded but was not found.
+func (e VoiceTranscriptRevisionEdges) NoteOrErr() (*VoiceNote, error) {
+	if e.Note != nil {
+		return e.Note, nil
+	} else if e.loadedTypes[0] {
+		return nil, &NotFoundError{label: voicenote.Label}
+	}
+	return nil, &NotLoadedError{edge: "note"}
 }
 
 // scanValues returns the types for scanning values from sql.Rows.
@@ -167,6 +191,11 @@ func (_m *VoiceTranscriptRevision) assignValues(columns []string, values []any) 
 // This includes values selected through modifiers, order, etc.
 func (_m *VoiceTranscriptRevision) Value(name string) (ent.Value, error) {
 	return _m.selectValues.Get(name)
+}
+
+// QueryNote queries the "note" edge of the VoiceTranscriptRevision entity.
+func (_m *VoiceTranscriptRevision) QueryNote() *VoiceNoteQuery {
+	return NewVoiceTranscriptRevisionClient(_m.config).QueryNote(_m)
 }
 
 // Update returns a builder for updating this VoiceTranscriptRevision.

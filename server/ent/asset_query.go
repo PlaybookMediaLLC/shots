@@ -5,6 +5,7 @@ package ent
 import (
 	"context"
 	"database/sql/driver"
+	"errors"
 	"fmt"
 	"math"
 
@@ -14,21 +15,30 @@ import (
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/asset"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/campaignasset"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/creativevariant"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/predicate"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/scheduledpost"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/surfacecapture"
 )
 
 // AssetQuery is the builder for querying Asset entities.
 type AssetQuery struct {
 	config
-	ctx               *QueryContext
-	order             []asset.OrderOption
-	inters            []Interceptor
-	predicates        []predicate.Asset
-	withVariants      *CreativeVariantQuery
-	loadTotal         []func(context.Context, []*Asset) error
-	modifiers         []func(*sql.Selector)
-	withNamedVariants map[string]*CreativeVariantQuery
+	ctx                      *QueryContext
+	order                    []asset.OrderOption
+	inters                   []Interceptor
+	predicates               []predicate.Asset
+	withVariants             *CreativeVariantQuery
+	withCampaignAssets       *CampaignAssetQuery
+	withSurfaceCaptures      *SurfaceCaptureQuery
+	withScheduledPosts       *ScheduledPostQuery
+	loadTotal                []func(context.Context, []*Asset) error
+	modifiers                []func(*sql.Selector)
+	withNamedVariants        map[string]*CreativeVariantQuery
+	withNamedCampaignAssets  map[string]*CampaignAssetQuery
+	withNamedSurfaceCaptures map[string]*SurfaceCaptureQuery
+	withNamedScheduledPosts  map[string]*ScheduledPostQuery
 	// intermediate query (i.e. traversal path).
 	sql  *sql.Selector
 	path func(context.Context) (*sql.Selector, error)
@@ -80,6 +90,72 @@ func (_q *AssetQuery) QueryVariants() *CreativeVariantQuery {
 			sqlgraph.From(asset.Table, asset.FieldID, selector),
 			sqlgraph.To(creativevariant.Table, creativevariant.FieldID),
 			sqlgraph.Edge(sqlgraph.O2M, true, asset.VariantsTable, asset.VariantsColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QueryCampaignAssets chains the current query on the "campaign_assets" edge.
+func (_q *AssetQuery) QueryCampaignAssets() *CampaignAssetQuery {
+	query := (&CampaignAssetClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(asset.Table, asset.FieldID, selector),
+			sqlgraph.To(campaignasset.Table, campaignasset.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, asset.CampaignAssetsTable, asset.CampaignAssetsColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QuerySurfaceCaptures chains the current query on the "surface_captures" edge.
+func (_q *AssetQuery) QuerySurfaceCaptures() *SurfaceCaptureQuery {
+	query := (&SurfaceCaptureClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(asset.Table, asset.FieldID, selector),
+			sqlgraph.To(surfacecapture.Table, surfacecapture.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, asset.SurfaceCapturesTable, asset.SurfaceCapturesColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QueryScheduledPosts chains the current query on the "scheduled_posts" edge.
+func (_q *AssetQuery) QueryScheduledPosts() *ScheduledPostQuery {
+	query := (&ScheduledPostClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(asset.Table, asset.FieldID, selector),
+			sqlgraph.To(scheduledpost.Table, scheduledpost.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, asset.ScheduledPostsTable, asset.ScheduledPostsColumn),
 		)
 		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
 		return fromU, nil
@@ -274,12 +350,15 @@ func (_q *AssetQuery) Clone() *AssetQuery {
 		return nil
 	}
 	return &AssetQuery{
-		config:       _q.config,
-		ctx:          _q.ctx.Clone(),
-		order:        append([]asset.OrderOption{}, _q.order...),
-		inters:       append([]Interceptor{}, _q.inters...),
-		predicates:   append([]predicate.Asset{}, _q.predicates...),
-		withVariants: _q.withVariants.Clone(),
+		config:              _q.config,
+		ctx:                 _q.ctx.Clone(),
+		order:               append([]asset.OrderOption{}, _q.order...),
+		inters:              append([]Interceptor{}, _q.inters...),
+		predicates:          append([]predicate.Asset{}, _q.predicates...),
+		withVariants:        _q.withVariants.Clone(),
+		withCampaignAssets:  _q.withCampaignAssets.Clone(),
+		withSurfaceCaptures: _q.withSurfaceCaptures.Clone(),
+		withScheduledPosts:  _q.withScheduledPosts.Clone(),
 		// clone intermediate query.
 		sql:       _q.sql.Clone(),
 		path:      _q.path,
@@ -295,6 +374,39 @@ func (_q *AssetQuery) WithVariants(opts ...func(*CreativeVariantQuery)) *AssetQu
 		opt(query)
 	}
 	_q.withVariants = query
+	return _q
+}
+
+// WithCampaignAssets tells the query-builder to eager-load the nodes that are connected to
+// the "campaign_assets" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *AssetQuery) WithCampaignAssets(opts ...func(*CampaignAssetQuery)) *AssetQuery {
+	query := (&CampaignAssetClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withCampaignAssets = query
+	return _q
+}
+
+// WithSurfaceCaptures tells the query-builder to eager-load the nodes that are connected to
+// the "surface_captures" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *AssetQuery) WithSurfaceCaptures(opts ...func(*SurfaceCaptureQuery)) *AssetQuery {
+	query := (&SurfaceCaptureClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withSurfaceCaptures = query
+	return _q
+}
+
+// WithScheduledPosts tells the query-builder to eager-load the nodes that are connected to
+// the "scheduled_posts" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *AssetQuery) WithScheduledPosts(opts ...func(*ScheduledPostQuery)) *AssetQuery {
+	query := (&ScheduledPostClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withScheduledPosts = query
 	return _q
 }
 
@@ -369,6 +481,12 @@ func (_q *AssetQuery) prepareQuery(ctx context.Context) error {
 		}
 		_q.sql = prev
 	}
+	if asset.Policy == nil {
+		return errors.New("ent: uninitialized asset.Policy (forgotten import ent/runtime?)")
+	}
+	if err := asset.Policy.EvalQuery(ctx, _q); err != nil {
+		return err
+	}
 	return nil
 }
 
@@ -376,8 +494,11 @@ func (_q *AssetQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Asset,
 	var (
 		nodes       = []*Asset{}
 		_spec       = _q.querySpec()
-		loadedTypes = [1]bool{
+		loadedTypes = [4]bool{
 			_q.withVariants != nil,
+			_q.withCampaignAssets != nil,
+			_q.withSurfaceCaptures != nil,
+			_q.withScheduledPosts != nil,
 		}
 	)
 	_spec.ScanValues = func(columns []string) ([]any, error) {
@@ -408,10 +529,52 @@ func (_q *AssetQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Asset,
 			return nil, err
 		}
 	}
+	if query := _q.withCampaignAssets; query != nil {
+		if err := _q.loadCampaignAssets(ctx, query, nodes,
+			func(n *Asset) { n.Edges.CampaignAssets = []*CampaignAsset{} },
+			func(n *Asset, e *CampaignAsset) { n.Edges.CampaignAssets = append(n.Edges.CampaignAssets, e) }); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withSurfaceCaptures; query != nil {
+		if err := _q.loadSurfaceCaptures(ctx, query, nodes,
+			func(n *Asset) { n.Edges.SurfaceCaptures = []*SurfaceCapture{} },
+			func(n *Asset, e *SurfaceCapture) { n.Edges.SurfaceCaptures = append(n.Edges.SurfaceCaptures, e) }); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withScheduledPosts; query != nil {
+		if err := _q.loadScheduledPosts(ctx, query, nodes,
+			func(n *Asset) { n.Edges.ScheduledPosts = []*ScheduledPost{} },
+			func(n *Asset, e *ScheduledPost) { n.Edges.ScheduledPosts = append(n.Edges.ScheduledPosts, e) }); err != nil {
+			return nil, err
+		}
+	}
 	for name, query := range _q.withNamedVariants {
 		if err := _q.loadVariants(ctx, query, nodes,
 			func(n *Asset) { n.appendNamedVariants(name) },
 			func(n *Asset, e *CreativeVariant) { n.appendNamedVariants(name, e) }); err != nil {
+			return nil, err
+		}
+	}
+	for name, query := range _q.withNamedCampaignAssets {
+		if err := _q.loadCampaignAssets(ctx, query, nodes,
+			func(n *Asset) { n.appendNamedCampaignAssets(name) },
+			func(n *Asset, e *CampaignAsset) { n.appendNamedCampaignAssets(name, e) }); err != nil {
+			return nil, err
+		}
+	}
+	for name, query := range _q.withNamedSurfaceCaptures {
+		if err := _q.loadSurfaceCaptures(ctx, query, nodes,
+			func(n *Asset) { n.appendNamedSurfaceCaptures(name) },
+			func(n *Asset, e *SurfaceCapture) { n.appendNamedSurfaceCaptures(name, e) }); err != nil {
+			return nil, err
+		}
+	}
+	for name, query := range _q.withNamedScheduledPosts {
+		if err := _q.loadScheduledPosts(ctx, query, nodes,
+			func(n *Asset) { n.appendNamedScheduledPosts(name) },
+			func(n *Asset, e *ScheduledPost) { n.appendNamedScheduledPosts(name, e) }); err != nil {
 			return nil, err
 		}
 	}
@@ -448,6 +611,99 @@ func (_q *AssetQuery) loadVariants(ctx context.Context, query *CreativeVariantQu
 		node, ok := nodeids[fk]
 		if !ok {
 			return fmt.Errorf(`unexpected referenced foreign-key "source_asset_id" returned %v for node %v`, fk, n.ID)
+		}
+		assign(node, n)
+	}
+	return nil
+}
+func (_q *AssetQuery) loadCampaignAssets(ctx context.Context, query *CampaignAssetQuery, nodes []*Asset, init func(*Asset), assign func(*Asset, *CampaignAsset)) error {
+	fks := make([]driver.Value, 0, len(nodes))
+	nodeids := make(map[string]*Asset)
+	for i := range nodes {
+		fks = append(fks, nodes[i].ID)
+		nodeids[nodes[i].ID] = nodes[i]
+		if init != nil {
+			init(nodes[i])
+		}
+	}
+	if len(query.ctx.Fields) > 0 {
+		query.ctx.AppendFieldOnce(campaignasset.FieldAssetID)
+	}
+	query.Where(predicate.CampaignAsset(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(asset.CampaignAssetsColumn), fks...))
+	}))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		fk := n.AssetID
+		node, ok := nodeids[fk]
+		if !ok {
+			return fmt.Errorf(`unexpected referenced foreign-key "asset_id" returned %v for node %v`, fk, n.ID)
+		}
+		assign(node, n)
+	}
+	return nil
+}
+func (_q *AssetQuery) loadSurfaceCaptures(ctx context.Context, query *SurfaceCaptureQuery, nodes []*Asset, init func(*Asset), assign func(*Asset, *SurfaceCapture)) error {
+	fks := make([]driver.Value, 0, len(nodes))
+	nodeids := make(map[string]*Asset)
+	for i := range nodes {
+		fks = append(fks, nodes[i].ID)
+		nodeids[nodes[i].ID] = nodes[i]
+		if init != nil {
+			init(nodes[i])
+		}
+	}
+	if len(query.ctx.Fields) > 0 {
+		query.ctx.AppendFieldOnce(surfacecapture.FieldAssetID)
+	}
+	query.Where(predicate.SurfaceCapture(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(asset.SurfaceCapturesColumn), fks...))
+	}))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		fk := n.AssetID
+		node, ok := nodeids[fk]
+		if !ok {
+			return fmt.Errorf(`unexpected referenced foreign-key "asset_id" returned %v for node %v`, fk, n.ID)
+		}
+		assign(node, n)
+	}
+	return nil
+}
+func (_q *AssetQuery) loadScheduledPosts(ctx context.Context, query *ScheduledPostQuery, nodes []*Asset, init func(*Asset), assign func(*Asset, *ScheduledPost)) error {
+	fks := make([]driver.Value, 0, len(nodes))
+	nodeids := make(map[string]*Asset)
+	for i := range nodes {
+		fks = append(fks, nodes[i].ID)
+		nodeids[nodes[i].ID] = nodes[i]
+		if init != nil {
+			init(nodes[i])
+		}
+	}
+	if len(query.ctx.Fields) > 0 {
+		query.ctx.AppendFieldOnce(scheduledpost.FieldAssetID)
+	}
+	query.Where(predicate.ScheduledPost(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(asset.ScheduledPostsColumn), fks...))
+	}))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		fk := n.AssetID
+		if fk == nil {
+			return fmt.Errorf(`foreign-key "asset_id" is nil for node %v`, n.ID)
+		}
+		node, ok := nodeids[*fk]
+		if !ok {
+			return fmt.Errorf(`unexpected referenced foreign-key "asset_id" returned %v for node %v`, *fk, n.ID)
 		}
 		assign(node, n)
 	}
@@ -584,6 +840,48 @@ func (_q *AssetQuery) WithNamedVariants(name string, opts ...func(*CreativeVaria
 		_q.withNamedVariants = make(map[string]*CreativeVariantQuery)
 	}
 	_q.withNamedVariants[name] = query
+	return _q
+}
+
+// WithNamedCampaignAssets tells the query-builder to eager-load the nodes that are connected to the "campaign_assets"
+// edge with the given name. The optional arguments are used to configure the query builder of the edge.
+func (_q *AssetQuery) WithNamedCampaignAssets(name string, opts ...func(*CampaignAssetQuery)) *AssetQuery {
+	query := (&CampaignAssetClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	if _q.withNamedCampaignAssets == nil {
+		_q.withNamedCampaignAssets = make(map[string]*CampaignAssetQuery)
+	}
+	_q.withNamedCampaignAssets[name] = query
+	return _q
+}
+
+// WithNamedSurfaceCaptures tells the query-builder to eager-load the nodes that are connected to the "surface_captures"
+// edge with the given name. The optional arguments are used to configure the query builder of the edge.
+func (_q *AssetQuery) WithNamedSurfaceCaptures(name string, opts ...func(*SurfaceCaptureQuery)) *AssetQuery {
+	query := (&SurfaceCaptureClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	if _q.withNamedSurfaceCaptures == nil {
+		_q.withNamedSurfaceCaptures = make(map[string]*SurfaceCaptureQuery)
+	}
+	_q.withNamedSurfaceCaptures[name] = query
+	return _q
+}
+
+// WithNamedScheduledPosts tells the query-builder to eager-load the nodes that are connected to the "scheduled_posts"
+// edge with the given name. The optional arguments are used to configure the query builder of the edge.
+func (_q *AssetQuery) WithNamedScheduledPosts(name string, opts ...func(*ScheduledPostQuery)) *AssetQuery {
+	query := (&ScheduledPostClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	if _q.withNamedScheduledPosts == nil {
+		_q.withNamedScheduledPosts = make(map[string]*ScheduledPostQuery)
+	}
+	_q.withNamedScheduledPosts[name] = query
 	return _q
 }
 

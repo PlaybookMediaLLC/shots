@@ -241,7 +241,9 @@ func (_u *WeeklyDigestConfigUpdate) Mutation() *WeeklyDigestConfigMutation {
 
 // Save executes the query and returns the number of nodes affected by the update operation.
 func (_u *WeeklyDigestConfigUpdate) Save(ctx context.Context) (int, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return 0, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -268,11 +270,15 @@ func (_u *WeeklyDigestConfigUpdate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *WeeklyDigestConfigUpdate) defaults() {
+func (_u *WeeklyDigestConfigUpdate) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if weeklydigestconfig.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized weeklydigestconfig.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := weeklydigestconfig.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -613,7 +619,9 @@ func (_u *WeeklyDigestConfigUpdateOne) Select(field string, fields ...string) *W
 
 // Save executes the query and returns the updated WeeklyDigestConfig entity.
 func (_u *WeeklyDigestConfigUpdateOne) Save(ctx context.Context) (*WeeklyDigestConfig, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -640,11 +648,15 @@ func (_u *WeeklyDigestConfigUpdateOne) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *WeeklyDigestConfigUpdateOne) defaults() {
+func (_u *WeeklyDigestConfigUpdateOne) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if weeklydigestconfig.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized weeklydigestconfig.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := weeklydigestconfig.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.

@@ -97,7 +97,9 @@ func (_u *PostDeletionUpdate) Mutation() *PostDeletionMutation {
 
 // Save executes the query and returns the number of nodes affected by the update operation.
 func (_u *PostDeletionUpdate) Save(ctx context.Context) (int, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return 0, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -124,11 +126,15 @@ func (_u *PostDeletionUpdate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *PostDeletionUpdate) defaults() {
+func (_u *PostDeletionUpdate) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if postdeletion.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized postdeletion.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := postdeletion.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -280,7 +286,9 @@ func (_u *PostDeletionUpdateOne) Select(field string, fields ...string) *PostDel
 
 // Save executes the query and returns the updated PostDeletion entity.
 func (_u *PostDeletionUpdateOne) Save(ctx context.Context) (*PostDeletion, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -307,11 +315,15 @@ func (_u *PostDeletionUpdateOne) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *PostDeletionUpdateOne) defaults() {
+func (_u *PostDeletionUpdateOne) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if postdeletion.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized postdeletion.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := postdeletion.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.

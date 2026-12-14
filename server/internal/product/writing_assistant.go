@@ -214,6 +214,7 @@ func (c *Configuration) authorizeWriting(ctx context.Context, actor Actor) error
 // workspace AI switch on and something to learn from: a sample or a style
 // guide.
 func (c *Configuration) UpdateWritingAssistant(ctx context.Context, actor Actor, setID string, input WritingAssistantUpdate) (*SocialSetRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeWriting(ctx, actor); err != nil {
 		return nil, err
 	}
@@ -295,6 +296,7 @@ func writingSampleRecord(row *ent.SocialSetWritingSample) WritingSampleRecord {
 
 // ListWritingSamples lists a set's samples, newest first.
 func (c *Configuration) ListWritingSamples(ctx context.Context, actor Actor, setID string) ([]WritingSampleRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeContentDrafts(ctx, actor, false); err != nil {
 		return nil, err
 	}
@@ -318,6 +320,7 @@ func (c *Configuration) ListWritingSamples(ctx context.Context, actor Actor, set
 // AddWritingSample adds a sample to a set. A draft can be imported only from
 // the same set, so no private draft of another set is ever read.
 func (c *Configuration) AddWritingSample(ctx context.Context, actor Actor, setID string, input WritingSampleInput) (*WritingSampleRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeWriting(ctx, actor); err != nil {
 		return nil, err
 	}
@@ -376,6 +379,7 @@ func (c *Configuration) AddWritingSample(ctx context.Context, actor Actor, setID
 
 // DeleteWritingSample removes one sample.
 func (c *Configuration) DeleteWritingSample(ctx context.Context, actor Actor, setID, sampleID string) error {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeWriting(ctx, actor); err != nil {
 		return err
 	}
@@ -565,6 +569,7 @@ func (c *Configuration) writingContextOf(ctx context.Context, actor Actor, set *
 
 // DraftWritingContext is the context AI help uses for a draft on a channel.
 func (c *Configuration) DraftWritingContext(ctx context.Context, actor Actor, draftID, channel string) (*WritingContext, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeContentDrafts(ctx, actor, true); err != nil {
 		return nil, err
 	}
@@ -585,6 +590,7 @@ func (c *Configuration) DraftWritingContext(ctx context.Context, actor Actor, dr
 // copy written before a draft exists (the editor's captions) sounds like the
 // set rather than generic marketing.
 func (c *Configuration) SocialSetWritingContext(ctx context.Context, actor Actor, setID, channel string) (*WritingContext, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeContentDrafts(ctx, actor, true); err != nil {
 		return nil, err
 	}
@@ -628,6 +634,7 @@ type PublicProfile struct {
 // profile is off, or that was deleted, returns not found, so turning the
 // profile off takes effect on the very next request.
 func (c *Configuration) GetPublicProfile(ctx context.Context, slug string) (*PublicProfile, error) {
+	ctx = withSystemViewer(ctx, "product:public-profile")
 	if len(slug) != 24 || strings.Trim(slug, "0123456789abcdef") != "" {
 		return nil, notFound("Profile not found.")
 	}
@@ -697,6 +704,7 @@ func (c *Configuration) GetPublicProfile(ctx context.Context, slug string) (*Pub
 // audience when the set has both publicProfile and publicEmailCapture enabled.
 // It never resurrects a previously unsubscribed email address.
 func (c *Configuration) SubscribePublicProfile(ctx context.Context, slug, rawEmail string, rawName *string) (*AudienceAddition, error) {
+	ctx = withSystemViewer(ctx, "product:public-profile-subscribe")
 	if len(slug) != 24 || strings.Trim(slug, "0123456789abcdef") != "" {
 		return nil, notFound("Profile not found.")
 	}

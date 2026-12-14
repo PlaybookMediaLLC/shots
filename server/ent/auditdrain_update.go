@@ -12,6 +12,7 @@ import (
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/auditdrain"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/auditdraindelivery"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/predicate"
 )
 
@@ -105,14 +106,52 @@ func (_u *AuditDrainUpdate) SetUpdatedAt(v time.Time) *AuditDrainUpdate {
 	return _u
 }
 
+// AddDeliveryIDs adds the "deliveries" edge to the AuditDrainDelivery entity by IDs.
+func (_u *AuditDrainUpdate) AddDeliveryIDs(ids ...string) *AuditDrainUpdate {
+	_u.mutation.AddDeliveryIDs(ids...)
+	return _u
+}
+
+// AddDeliveries adds the "deliveries" edges to the AuditDrainDelivery entity.
+func (_u *AuditDrainUpdate) AddDeliveries(v ...*AuditDrainDelivery) *AuditDrainUpdate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddDeliveryIDs(ids...)
+}
+
 // Mutation returns the AuditDrainMutation object of the builder.
 func (_u *AuditDrainUpdate) Mutation() *AuditDrainMutation {
 	return _u.mutation
 }
 
+// ClearDeliveries clears all "deliveries" edges to the AuditDrainDelivery entity.
+func (_u *AuditDrainUpdate) ClearDeliveries() *AuditDrainUpdate {
+	_u.mutation.ClearDeliveries()
+	return _u
+}
+
+// RemoveDeliveryIDs removes the "deliveries" edge to AuditDrainDelivery entities by IDs.
+func (_u *AuditDrainUpdate) RemoveDeliveryIDs(ids ...string) *AuditDrainUpdate {
+	_u.mutation.RemoveDeliveryIDs(ids...)
+	return _u
+}
+
+// RemoveDeliveries removes "deliveries" edges to AuditDrainDelivery entities.
+func (_u *AuditDrainUpdate) RemoveDeliveries(v ...*AuditDrainDelivery) *AuditDrainUpdate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveDeliveryIDs(ids...)
+}
+
 // Save executes the query and returns the number of nodes affected by the update operation.
 func (_u *AuditDrainUpdate) Save(ctx context.Context) (int, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return 0, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -139,11 +178,15 @@ func (_u *AuditDrainUpdate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *AuditDrainUpdate) defaults() {
+func (_u *AuditDrainUpdate) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if auditdrain.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized auditdrain.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := auditdrain.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -191,6 +234,51 @@ func (_u *AuditDrainUpdate) sqlSave(ctx context.Context) (_node int, err error) 
 	}
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(auditdrain.FieldUpdatedAt, field.TypeTime, value)
+	}
+	if _u.mutation.DeliveriesCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   auditdrain.DeliveriesTable,
+			Columns: []string{auditdrain.DeliveriesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(auditdraindelivery.FieldID, field.TypeString),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedDeliveriesIDs(); len(nodes) > 0 && !_u.mutation.DeliveriesCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   auditdrain.DeliveriesTable,
+			Columns: []string{auditdrain.DeliveriesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(auditdraindelivery.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.DeliveriesIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   auditdrain.DeliveriesTable,
+			Columns: []string{auditdrain.DeliveriesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(auditdraindelivery.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
 	}
 	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
@@ -290,9 +378,45 @@ func (_u *AuditDrainUpdateOne) SetUpdatedAt(v time.Time) *AuditDrainUpdateOne {
 	return _u
 }
 
+// AddDeliveryIDs adds the "deliveries" edge to the AuditDrainDelivery entity by IDs.
+func (_u *AuditDrainUpdateOne) AddDeliveryIDs(ids ...string) *AuditDrainUpdateOne {
+	_u.mutation.AddDeliveryIDs(ids...)
+	return _u
+}
+
+// AddDeliveries adds the "deliveries" edges to the AuditDrainDelivery entity.
+func (_u *AuditDrainUpdateOne) AddDeliveries(v ...*AuditDrainDelivery) *AuditDrainUpdateOne {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddDeliveryIDs(ids...)
+}
+
 // Mutation returns the AuditDrainMutation object of the builder.
 func (_u *AuditDrainUpdateOne) Mutation() *AuditDrainMutation {
 	return _u.mutation
+}
+
+// ClearDeliveries clears all "deliveries" edges to the AuditDrainDelivery entity.
+func (_u *AuditDrainUpdateOne) ClearDeliveries() *AuditDrainUpdateOne {
+	_u.mutation.ClearDeliveries()
+	return _u
+}
+
+// RemoveDeliveryIDs removes the "deliveries" edge to AuditDrainDelivery entities by IDs.
+func (_u *AuditDrainUpdateOne) RemoveDeliveryIDs(ids ...string) *AuditDrainUpdateOne {
+	_u.mutation.RemoveDeliveryIDs(ids...)
+	return _u
+}
+
+// RemoveDeliveries removes "deliveries" edges to AuditDrainDelivery entities.
+func (_u *AuditDrainUpdateOne) RemoveDeliveries(v ...*AuditDrainDelivery) *AuditDrainUpdateOne {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveDeliveryIDs(ids...)
 }
 
 // Where appends a list predicates to the AuditDrainUpdate builder.
@@ -310,7 +434,9 @@ func (_u *AuditDrainUpdateOne) Select(field string, fields ...string) *AuditDrai
 
 // Save executes the query and returns the updated AuditDrain entity.
 func (_u *AuditDrainUpdateOne) Save(ctx context.Context) (*AuditDrain, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -337,11 +463,15 @@ func (_u *AuditDrainUpdateOne) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *AuditDrainUpdateOne) defaults() {
+func (_u *AuditDrainUpdateOne) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if auditdrain.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized auditdrain.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := auditdrain.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -406,6 +536,51 @@ func (_u *AuditDrainUpdateOne) sqlSave(ctx context.Context) (_node *AuditDrain, 
 	}
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(auditdrain.FieldUpdatedAt, field.TypeTime, value)
+	}
+	if _u.mutation.DeliveriesCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   auditdrain.DeliveriesTable,
+			Columns: []string{auditdrain.DeliveriesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(auditdraindelivery.FieldID, field.TypeString),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedDeliveriesIDs(); len(nodes) > 0 && !_u.mutation.DeliveriesCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   auditdrain.DeliveriesTable,
+			Columns: []string{auditdrain.DeliveriesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(auditdraindelivery.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.DeliveriesIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   auditdrain.DeliveriesTable,
+			Columns: []string{auditdrain.DeliveriesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(auditdraindelivery.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
 	}
 	_spec.AddModifiers(_u.modifiers...)
 	_node = &AuditDrain{config: _u.config}

@@ -74,6 +74,7 @@ var ErrNotEligible = errors.New("tenant resource is no longer eligible for dispa
 // HandleOutboxEvent does a product event's side effect. It reports false for
 // an event it does not own. Each handler is safe to run again after a crash.
 func (c *Configuration) HandleOutboxEvent(ctx context.Context, eventID, organizationID, eventType, aggregateID string) (bool, error) {
+	ctx = withSystemViewer(ctx, "worker:outbox-event")
 	switch eventType {
 	case EventKitPrepare:
 		if c.kitDispatcher != nil {
@@ -571,6 +572,7 @@ const maxCapturedSurfaces = 10
 // receipts; on the final attempt (retryTransient == false), failures are
 // recorded on the surface and DeploymentEvent is finalized.
 func (c *Configuration) RunDeploymentCapture(ctx context.Context, organizationID, deploymentID string, retryTransient bool) error {
+	ctx = ensureOrgViewer(ctx, organizationID)
 	return c.captureDeployment(ctx, organizationID, deploymentID, retryTransient)
 }
 

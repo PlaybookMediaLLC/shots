@@ -1,13 +1,13 @@
 package schema
 
 import (
-	"time"
-
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/entsql"
 	"entgo.io/ent/schema"
+	"entgo.io/ent/schema/edge"
 	"entgo.io/ent/schema/field"
 	"entgo.io/ent/schema/index"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/schema/mixin"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/draftdoc"
 )
 
@@ -21,10 +21,16 @@ func (ContentDraft) Annotations() []schema.Annotation {
 	return []schema.Annotation{entsql.Annotation{Table: "content_draft"}}
 }
 
+func (ContentDraft) Mixin() []ent.Mixin {
+	return []ent.Mixin{
+		mixin.TenantMixin{},
+		mixin.TimeMixin{},
+	}
+}
+
 func (ContentDraft) Fields() []ent.Field {
 	return []ent.Field{
 		field.String("id").StorageKey("id").Immutable(),
-		field.String("organization_id").StorageKey("organizationId").Immutable(),
 		field.String("title").StorageKey("title"),
 		// Plate JSON: the editor's value, a list of block nodes.
 		field.JSON("body", []any{}).StorageKey("body"),
@@ -97,8 +103,17 @@ func (ContentDraft) Fields() []ent.Field {
 		field.Bytes("collab_state").StorageKey("collabState").Optional().Nillable(),
 		field.String("created_by_user_id").StorageKey("createdByUserId").Optional().Nillable(),
 		field.String("updated_by_user_id").StorageKey("updatedByUserId").Optional().Nillable(),
-		field.Time("created_at").StorageKey("createdAt").Default(time.Now).Immutable(),
-		field.Time("updated_at").StorageKey("updatedAt").Default(time.Now).UpdateDefault(time.Now),
+	}
+}
+
+func (ContentDraft) Edges() []ent.Edge {
+	return []ent.Edge{
+		edge.From("social_set", SocialSet.Type).Ref("content_drafts").Field("social_set_id").Unique(),
+		edge.From("campaign", Campaign.Type).Ref("content_drafts").Field("campaign_id").Unique().Immutable(),
+		edge.From("release", Release.Type).Ref("content_drafts").Field("release_id").Unique().Immutable(),
+		edge.From("campaign_post", CampaignPost.Type).Ref("content_drafts").Field("campaign_post_id").Unique().Immutable(),
+		edge.To("revisions", ContentDraftRevision.Type),
+		edge.To("scheduled_posts", ScheduledPost.Type),
 	}
 }
 

@@ -7,8 +7,10 @@ import (
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/entsql"
 	"entgo.io/ent/schema"
+	"entgo.io/ent/schema/edge"
 	"entgo.io/ent/schema/field"
 	"entgo.io/ent/schema/index"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/schema/mixin"
 )
 
 // Campaign is the canonical product campaign in the shared public schema.
@@ -22,10 +24,15 @@ func (Campaign) Annotations() []schema.Annotation {
 	}
 }
 
+func (Campaign) Mixin() []ent.Mixin {
+	return []ent.Mixin{
+		mixin.TenantMixin{},
+	}
+}
+
 func (Campaign) Fields() []ent.Field {
 	return []ent.Field{
 		field.String("id").StorageKey("id").Immutable(),
-		field.String("organization_id").StorageKey("organizationId").Immutable(),
 		field.String("name").StorageKey("name"),
 		field.String("objective").StorageKey("objective"),
 		field.String("audience").StorageKey("audience").Optional().Nillable(),
@@ -39,6 +46,17 @@ func (Campaign) Fields() []ent.Field {
 		field.String("idempotency_key").StorageKey("idempotencyKey").Optional().Nillable().Immutable(),
 		field.Time("created_at").StorageKey("createdAt").Default(time.Now).Immutable().Annotations(entgql.OrderField("CREATED_AT")),
 		field.Time("updated_at").StorageKey("updatedAt").Default(time.Now).UpdateDefault(time.Now),
+	}
+}
+
+func (Campaign) Edges() []ent.Edge {
+	return []ent.Edge{
+		edge.From("release", Release.Type).Ref("campaigns").Field("release_id").Unique().Annotations(entgql.Skip(entgql.SkipAll)),
+		edge.From("product_surface", ProductSurface.Type).Ref("campaigns").Field("product_surface_id").Unique(),
+		edge.To("angles", ContentAngle.Type),
+		edge.To("posts", CampaignPost.Type),
+		edge.To("assets", CampaignAsset.Type),
+		edge.To("content_drafts", ContentDraft.Type),
 	}
 }
 
@@ -70,6 +88,13 @@ func (ContentAngle) Fields() []ent.Field {
 	}
 }
 
+func (ContentAngle) Edges() []ent.Edge {
+	return []ent.Edge{
+		edge.From("campaign", Campaign.Type).Ref("angles").Field("campaign_id").Unique().Required().Immutable(),
+		edge.To("posts", CampaignPost.Type),
+	}
+}
+
 func (ContentAngle) Indexes() []ent.Index {
 	return []ent.Index{
 		index.Fields("campaign_id", "position").Unique(),
@@ -95,6 +120,13 @@ func (CampaignAsset) Fields() []ent.Field {
 		field.String("variant_label").StorageKey("variantLabel").Optional().Nillable(),
 		field.Int("plan_version").StorageKey("planVersion").Optional().Nillable(),
 		field.Time("created_at").StorageKey("createdAt").Default(time.Now).Immutable(),
+	}
+}
+
+func (CampaignAsset) Edges() []ent.Edge {
+	return []ent.Edge{
+		edge.From("campaign", Campaign.Type).Ref("assets").Field("campaign_id").Unique().Required().Immutable(),
+		edge.From("asset", Asset.Type).Ref("campaign_assets").Field("asset_id").Unique().Required().Immutable(),
 	}
 }
 

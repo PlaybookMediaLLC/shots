@@ -77,7 +77,9 @@ func (_u *AuditRetentionPolicyUpdate) Mutation() *AuditRetentionPolicyMutation {
 
 // Save executes the query and returns the number of nodes affected by the update operation.
 func (_u *AuditRetentionPolicyUpdate) Save(ctx context.Context) (int, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return 0, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -104,11 +106,15 @@ func (_u *AuditRetentionPolicyUpdate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *AuditRetentionPolicyUpdate) defaults() {
+func (_u *AuditRetentionPolicyUpdate) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if auditretentionpolicy.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized auditretentionpolicy.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := auditretentionpolicy.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
@@ -221,7 +227,9 @@ func (_u *AuditRetentionPolicyUpdateOne) Select(field string, fields ...string) 
 
 // Save executes the query and returns the updated AuditRetentionPolicy entity.
 func (_u *AuditRetentionPolicyUpdateOne) Save(ctx context.Context) (*AuditRetentionPolicy, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -248,11 +256,15 @@ func (_u *AuditRetentionPolicyUpdateOne) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *AuditRetentionPolicyUpdateOne) defaults() {
+func (_u *AuditRetentionPolicyUpdateOne) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if auditretentionpolicy.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized auditretentionpolicy.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := auditretentionpolicy.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // Modify adds a statement modifier for attaching custom logic to the UPDATE statement.

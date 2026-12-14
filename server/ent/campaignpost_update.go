@@ -13,7 +13,11 @@ import (
 	"entgo.io/ent/dialect/sql/sqljson"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/campaignpost"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/contentangle"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/contentdraft"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/creativevariant"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/predicate"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/scheduledpost"
 )
 
 // CampaignPostUpdate is the builder for updating CampaignPost entities.
@@ -364,14 +368,85 @@ func (_u *CampaignPostUpdate) SetUpdatedAt(v time.Time) *CampaignPostUpdate {
 	return _u
 }
 
+// SetAngle sets the "angle" edge to the ContentAngle entity.
+func (_u *CampaignPostUpdate) SetAngle(v *ContentAngle) *CampaignPostUpdate {
+	return _u.SetAngleID(v.ID)
+}
+
+// SetCreativeVariant sets the "creative_variant" edge to the CreativeVariant entity.
+func (_u *CampaignPostUpdate) SetCreativeVariant(v *CreativeVariant) *CampaignPostUpdate {
+	return _u.SetCreativeVariantID(v.ID)
+}
+
+// SetScheduledPost sets the "scheduled_post" edge to the ScheduledPost entity.
+func (_u *CampaignPostUpdate) SetScheduledPost(v *ScheduledPost) *CampaignPostUpdate {
+	return _u.SetScheduledPostID(v.ID)
+}
+
+// AddContentDraftIDs adds the "content_drafts" edge to the ContentDraft entity by IDs.
+func (_u *CampaignPostUpdate) AddContentDraftIDs(ids ...string) *CampaignPostUpdate {
+	_u.mutation.AddContentDraftIDs(ids...)
+	return _u
+}
+
+// AddContentDrafts adds the "content_drafts" edges to the ContentDraft entity.
+func (_u *CampaignPostUpdate) AddContentDrafts(v ...*ContentDraft) *CampaignPostUpdate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddContentDraftIDs(ids...)
+}
+
 // Mutation returns the CampaignPostMutation object of the builder.
 func (_u *CampaignPostUpdate) Mutation() *CampaignPostMutation {
 	return _u.mutation
 }
 
+// ClearAngle clears the "angle" edge to the ContentAngle entity.
+func (_u *CampaignPostUpdate) ClearAngle() *CampaignPostUpdate {
+	_u.mutation.ClearAngle()
+	return _u
+}
+
+// ClearCreativeVariant clears the "creative_variant" edge to the CreativeVariant entity.
+func (_u *CampaignPostUpdate) ClearCreativeVariant() *CampaignPostUpdate {
+	_u.mutation.ClearCreativeVariant()
+	return _u
+}
+
+// ClearScheduledPost clears the "scheduled_post" edge to the ScheduledPost entity.
+func (_u *CampaignPostUpdate) ClearScheduledPost() *CampaignPostUpdate {
+	_u.mutation.ClearScheduledPost()
+	return _u
+}
+
+// ClearContentDrafts clears all "content_drafts" edges to the ContentDraft entity.
+func (_u *CampaignPostUpdate) ClearContentDrafts() *CampaignPostUpdate {
+	_u.mutation.ClearContentDrafts()
+	return _u
+}
+
+// RemoveContentDraftIDs removes the "content_drafts" edge to ContentDraft entities by IDs.
+func (_u *CampaignPostUpdate) RemoveContentDraftIDs(ids ...string) *CampaignPostUpdate {
+	_u.mutation.RemoveContentDraftIDs(ids...)
+	return _u
+}
+
+// RemoveContentDrafts removes "content_drafts" edges to ContentDraft entities.
+func (_u *CampaignPostUpdate) RemoveContentDrafts(v ...*ContentDraft) *CampaignPostUpdate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveContentDraftIDs(ids...)
+}
+
 // Save executes the query and returns the number of nodes affected by the update operation.
 func (_u *CampaignPostUpdate) Save(ctx context.Context) (int, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return 0, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -398,11 +473,15 @@ func (_u *CampaignPostUpdate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *CampaignPostUpdate) defaults() {
+func (_u *CampaignPostUpdate) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if campaignpost.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized campaignpost.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := campaignpost.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -411,6 +490,9 @@ func (_u *CampaignPostUpdate) check() error {
 		if err := campaignpost.StatusValidator(v); err != nil {
 			return &ValidationError{Name: "status", err: fmt.Errorf(`ent: validator failed for field "CampaignPost.status": %w`, err)}
 		}
+	}
+	if _u.mutation.CampaignCleared() && len(_u.mutation.CampaignIDs()) > 0 {
+		return errors.New(`ent: clearing a required unique edge "CampaignPost.campaign"`)
 	}
 	return nil
 }
@@ -432,12 +514,6 @@ func (_u *CampaignPostUpdate) sqlSave(ctx context.Context) (_node int, err error
 				ps[i](selector)
 			}
 		}
-	}
-	if value, ok := _u.mutation.AngleID(); ok {
-		_spec.SetField(campaignpost.FieldAngleID, field.TypeString, value)
-	}
-	if _u.mutation.AngleIDCleared() {
-		_spec.ClearField(campaignpost.FieldAngleID, field.TypeString)
 	}
 	if value, ok := _u.mutation.Channel(); ok {
 		_spec.SetField(campaignpost.FieldChannel, field.TypeString, value)
@@ -522,20 +598,140 @@ func (_u *CampaignPostUpdate) sqlSave(ctx context.Context) (_node int, err error
 	if _u.mutation.ScheduledAtCleared() {
 		_spec.ClearField(campaignpost.FieldScheduledAt, field.TypeTime)
 	}
-	if value, ok := _u.mutation.CreativeVariantID(); ok {
-		_spec.SetField(campaignpost.FieldCreativeVariantID, field.TypeString, value)
-	}
-	if _u.mutation.CreativeVariantIDCleared() {
-		_spec.ClearField(campaignpost.FieldCreativeVariantID, field.TypeString)
-	}
-	if value, ok := _u.mutation.ScheduledPostID(); ok {
-		_spec.SetField(campaignpost.FieldScheduledPostID, field.TypeString, value)
-	}
-	if _u.mutation.ScheduledPostIDCleared() {
-		_spec.ClearField(campaignpost.FieldScheduledPostID, field.TypeString)
-	}
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(campaignpost.FieldUpdatedAt, field.TypeTime, value)
+	}
+	if _u.mutation.AngleCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   campaignpost.AngleTable,
+			Columns: []string{campaignpost.AngleColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(contentangle.FieldID, field.TypeString),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.AngleIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   campaignpost.AngleTable,
+			Columns: []string{campaignpost.AngleColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(contentangle.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.CreativeVariantCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   campaignpost.CreativeVariantTable,
+			Columns: []string{campaignpost.CreativeVariantColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(creativevariant.FieldID, field.TypeString),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.CreativeVariantIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   campaignpost.CreativeVariantTable,
+			Columns: []string{campaignpost.CreativeVariantColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(creativevariant.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.ScheduledPostCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2O,
+			Inverse: true,
+			Table:   campaignpost.ScheduledPostTable,
+			Columns: []string{campaignpost.ScheduledPostColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(scheduledpost.FieldID, field.TypeString),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.ScheduledPostIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2O,
+			Inverse: true,
+			Table:   campaignpost.ScheduledPostTable,
+			Columns: []string{campaignpost.ScheduledPostColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(scheduledpost.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.ContentDraftsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   campaignpost.ContentDraftsTable,
+			Columns: []string{campaignpost.ContentDraftsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(contentdraft.FieldID, field.TypeString),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedContentDraftsIDs(); len(nodes) > 0 && !_u.mutation.ContentDraftsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   campaignpost.ContentDraftsTable,
+			Columns: []string{campaignpost.ContentDraftsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(contentdraft.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.ContentDraftsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   campaignpost.ContentDraftsTable,
+			Columns: []string{campaignpost.ContentDraftsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(contentdraft.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
 	}
 	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
@@ -893,9 +1089,78 @@ func (_u *CampaignPostUpdateOne) SetUpdatedAt(v time.Time) *CampaignPostUpdateOn
 	return _u
 }
 
+// SetAngle sets the "angle" edge to the ContentAngle entity.
+func (_u *CampaignPostUpdateOne) SetAngle(v *ContentAngle) *CampaignPostUpdateOne {
+	return _u.SetAngleID(v.ID)
+}
+
+// SetCreativeVariant sets the "creative_variant" edge to the CreativeVariant entity.
+func (_u *CampaignPostUpdateOne) SetCreativeVariant(v *CreativeVariant) *CampaignPostUpdateOne {
+	return _u.SetCreativeVariantID(v.ID)
+}
+
+// SetScheduledPost sets the "scheduled_post" edge to the ScheduledPost entity.
+func (_u *CampaignPostUpdateOne) SetScheduledPost(v *ScheduledPost) *CampaignPostUpdateOne {
+	return _u.SetScheduledPostID(v.ID)
+}
+
+// AddContentDraftIDs adds the "content_drafts" edge to the ContentDraft entity by IDs.
+func (_u *CampaignPostUpdateOne) AddContentDraftIDs(ids ...string) *CampaignPostUpdateOne {
+	_u.mutation.AddContentDraftIDs(ids...)
+	return _u
+}
+
+// AddContentDrafts adds the "content_drafts" edges to the ContentDraft entity.
+func (_u *CampaignPostUpdateOne) AddContentDrafts(v ...*ContentDraft) *CampaignPostUpdateOne {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddContentDraftIDs(ids...)
+}
+
 // Mutation returns the CampaignPostMutation object of the builder.
 func (_u *CampaignPostUpdateOne) Mutation() *CampaignPostMutation {
 	return _u.mutation
+}
+
+// ClearAngle clears the "angle" edge to the ContentAngle entity.
+func (_u *CampaignPostUpdateOne) ClearAngle() *CampaignPostUpdateOne {
+	_u.mutation.ClearAngle()
+	return _u
+}
+
+// ClearCreativeVariant clears the "creative_variant" edge to the CreativeVariant entity.
+func (_u *CampaignPostUpdateOne) ClearCreativeVariant() *CampaignPostUpdateOne {
+	_u.mutation.ClearCreativeVariant()
+	return _u
+}
+
+// ClearScheduledPost clears the "scheduled_post" edge to the ScheduledPost entity.
+func (_u *CampaignPostUpdateOne) ClearScheduledPost() *CampaignPostUpdateOne {
+	_u.mutation.ClearScheduledPost()
+	return _u
+}
+
+// ClearContentDrafts clears all "content_drafts" edges to the ContentDraft entity.
+func (_u *CampaignPostUpdateOne) ClearContentDrafts() *CampaignPostUpdateOne {
+	_u.mutation.ClearContentDrafts()
+	return _u
+}
+
+// RemoveContentDraftIDs removes the "content_drafts" edge to ContentDraft entities by IDs.
+func (_u *CampaignPostUpdateOne) RemoveContentDraftIDs(ids ...string) *CampaignPostUpdateOne {
+	_u.mutation.RemoveContentDraftIDs(ids...)
+	return _u
+}
+
+// RemoveContentDrafts removes "content_drafts" edges to ContentDraft entities.
+func (_u *CampaignPostUpdateOne) RemoveContentDrafts(v ...*ContentDraft) *CampaignPostUpdateOne {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveContentDraftIDs(ids...)
 }
 
 // Where appends a list predicates to the CampaignPostUpdate builder.
@@ -913,7 +1178,9 @@ func (_u *CampaignPostUpdateOne) Select(field string, fields ...string) *Campaig
 
 // Save executes the query and returns the updated CampaignPost entity.
 func (_u *CampaignPostUpdateOne) Save(ctx context.Context) (*CampaignPost, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -940,11 +1207,15 @@ func (_u *CampaignPostUpdateOne) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *CampaignPostUpdateOne) defaults() {
+func (_u *CampaignPostUpdateOne) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if campaignpost.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized campaignpost.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := campaignpost.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -953,6 +1224,9 @@ func (_u *CampaignPostUpdateOne) check() error {
 		if err := campaignpost.StatusValidator(v); err != nil {
 			return &ValidationError{Name: "status", err: fmt.Errorf(`ent: validator failed for field "CampaignPost.status": %w`, err)}
 		}
+	}
+	if _u.mutation.CampaignCleared() && len(_u.mutation.CampaignIDs()) > 0 {
+		return errors.New(`ent: clearing a required unique edge "CampaignPost.campaign"`)
 	}
 	return nil
 }
@@ -991,12 +1265,6 @@ func (_u *CampaignPostUpdateOne) sqlSave(ctx context.Context) (_node *CampaignPo
 				ps[i](selector)
 			}
 		}
-	}
-	if value, ok := _u.mutation.AngleID(); ok {
-		_spec.SetField(campaignpost.FieldAngleID, field.TypeString, value)
-	}
-	if _u.mutation.AngleIDCleared() {
-		_spec.ClearField(campaignpost.FieldAngleID, field.TypeString)
 	}
 	if value, ok := _u.mutation.Channel(); ok {
 		_spec.SetField(campaignpost.FieldChannel, field.TypeString, value)
@@ -1081,20 +1349,140 @@ func (_u *CampaignPostUpdateOne) sqlSave(ctx context.Context) (_node *CampaignPo
 	if _u.mutation.ScheduledAtCleared() {
 		_spec.ClearField(campaignpost.FieldScheduledAt, field.TypeTime)
 	}
-	if value, ok := _u.mutation.CreativeVariantID(); ok {
-		_spec.SetField(campaignpost.FieldCreativeVariantID, field.TypeString, value)
-	}
-	if _u.mutation.CreativeVariantIDCleared() {
-		_spec.ClearField(campaignpost.FieldCreativeVariantID, field.TypeString)
-	}
-	if value, ok := _u.mutation.ScheduledPostID(); ok {
-		_spec.SetField(campaignpost.FieldScheduledPostID, field.TypeString, value)
-	}
-	if _u.mutation.ScheduledPostIDCleared() {
-		_spec.ClearField(campaignpost.FieldScheduledPostID, field.TypeString)
-	}
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(campaignpost.FieldUpdatedAt, field.TypeTime, value)
+	}
+	if _u.mutation.AngleCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   campaignpost.AngleTable,
+			Columns: []string{campaignpost.AngleColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(contentangle.FieldID, field.TypeString),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.AngleIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   campaignpost.AngleTable,
+			Columns: []string{campaignpost.AngleColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(contentangle.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.CreativeVariantCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   campaignpost.CreativeVariantTable,
+			Columns: []string{campaignpost.CreativeVariantColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(creativevariant.FieldID, field.TypeString),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.CreativeVariantIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   campaignpost.CreativeVariantTable,
+			Columns: []string{campaignpost.CreativeVariantColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(creativevariant.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.ScheduledPostCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2O,
+			Inverse: true,
+			Table:   campaignpost.ScheduledPostTable,
+			Columns: []string{campaignpost.ScheduledPostColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(scheduledpost.FieldID, field.TypeString),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.ScheduledPostIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2O,
+			Inverse: true,
+			Table:   campaignpost.ScheduledPostTable,
+			Columns: []string{campaignpost.ScheduledPostColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(scheduledpost.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.ContentDraftsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   campaignpost.ContentDraftsTable,
+			Columns: []string{campaignpost.ContentDraftsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(contentdraft.FieldID, field.TypeString),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedContentDraftsIDs(); len(nodes) > 0 && !_u.mutation.ContentDraftsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   campaignpost.ContentDraftsTable,
+			Columns: []string{campaignpost.ContentDraftsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(contentdraft.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.ContentDraftsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   campaignpost.ContentDraftsTable,
+			Columns: []string{campaignpost.ContentDraftsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(contentdraft.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
 	}
 	_spec.AddModifiers(_u.modifiers...)
 	_node = &CampaignPost{config: _u.config}

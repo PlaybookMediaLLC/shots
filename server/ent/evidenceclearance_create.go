@@ -13,6 +13,7 @@ import (
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/evidenceclearance"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/evidenceversion"
 )
 
 // EvidenceClearanceCreate is the builder for creating a EvidenceClearance entity.
@@ -79,6 +80,11 @@ func (_c *EvidenceClearanceCreate) SetID(v string) *EvidenceClearanceCreate {
 	return _c
 }
 
+// SetEvidenceVersion sets the "evidence_version" edge to the EvidenceVersion entity.
+func (_c *EvidenceClearanceCreate) SetEvidenceVersion(v *EvidenceVersion) *EvidenceClearanceCreate {
+	return _c.SetEvidenceVersionID(v.ID)
+}
+
 // Mutation returns the EvidenceClearanceMutation object of the builder.
 func (_c *EvidenceClearanceCreate) Mutation() *EvidenceClearanceMutation {
 	return _c.mutation
@@ -86,7 +92,9 @@ func (_c *EvidenceClearanceCreate) Mutation() *EvidenceClearanceMutation {
 
 // Save creates the EvidenceClearance in the database.
 func (_c *EvidenceClearanceCreate) Save(ctx context.Context) (*EvidenceClearance, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -113,11 +121,15 @@ func (_c *EvidenceClearanceCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *EvidenceClearanceCreate) defaults() {
+func (_c *EvidenceClearanceCreate) defaults() error {
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if evidenceclearance.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized evidenceclearance.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := evidenceclearance.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -142,6 +154,9 @@ func (_c *EvidenceClearanceCreate) check() error {
 	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
 		return &ValidationError{Name: "created_at", err: errors.New(`ent: missing required field "EvidenceClearance.created_at"`)}
+	}
+	if len(_c.mutation.EvidenceVersionIDs()) == 0 {
+		return &ValidationError{Name: "evidence_version", err: errors.New(`ent: missing required edge "EvidenceClearance.evidence_version"`)}
 	}
 	return nil
 }
@@ -183,10 +198,6 @@ func (_c *EvidenceClearanceCreate) createSpec() (*EvidenceClearance, *sqlgraph.C
 		_spec.SetField(evidenceclearance.FieldOrganizationID, field.TypeString, value)
 		_node.OrganizationID = value
 	}
-	if value, ok := _c.mutation.EvidenceVersionID(); ok {
-		_spec.SetField(evidenceclearance.FieldEvidenceVersionID, field.TypeString, value)
-		_node.EvidenceVersionID = value
-	}
 	if value, ok := _c.mutation.AudienceIds(); ok {
 		_spec.SetField(evidenceclearance.FieldAudienceIds, field.TypeJSON, value)
 		_node.AudienceIds = value
@@ -206,6 +217,23 @@ func (_c *EvidenceClearanceCreate) createSpec() (*EvidenceClearance, *sqlgraph.C
 	if value, ok := _c.mutation.CreatedAt(); ok {
 		_spec.SetField(evidenceclearance.FieldCreatedAt, field.TypeTime, value)
 		_node.CreatedAt = value
+	}
+	if nodes := _c.mutation.EvidenceVersionIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   evidenceclearance.EvidenceVersionTable,
+			Columns: []string{evidenceclearance.EvidenceVersionColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(evidenceversion.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_node.EvidenceVersionID = nodes[0]
+		_spec.Edges = append(_spec.Edges, edge)
 	}
 	return _node, _spec
 }

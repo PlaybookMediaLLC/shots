@@ -11,6 +11,7 @@ import (
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/campaignpost"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/predicate"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/publicationattempt"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/scheduledpost"
@@ -267,6 +268,25 @@ func (_u *ScheduledPostUpdate) AddAttempts(v ...*PublicationAttempt) *ScheduledP
 	return _u.AddAttemptIDs(ids...)
 }
 
+// SetCampaignPostID sets the "campaign_post" edge to the CampaignPost entity by ID.
+func (_u *ScheduledPostUpdate) SetCampaignPostID(id string) *ScheduledPostUpdate {
+	_u.mutation.SetCampaignPostID(id)
+	return _u
+}
+
+// SetNillableCampaignPostID sets the "campaign_post" edge to the CampaignPost entity by ID if the given value is not nil.
+func (_u *ScheduledPostUpdate) SetNillableCampaignPostID(id *string) *ScheduledPostUpdate {
+	if id != nil {
+		_u = _u.SetCampaignPostID(*id)
+	}
+	return _u
+}
+
+// SetCampaignPost sets the "campaign_post" edge to the CampaignPost entity.
+func (_u *ScheduledPostUpdate) SetCampaignPost(v *CampaignPost) *ScheduledPostUpdate {
+	return _u.SetCampaignPostID(v.ID)
+}
+
 // Mutation returns the ScheduledPostMutation object of the builder.
 func (_u *ScheduledPostUpdate) Mutation() *ScheduledPostMutation {
 	return _u.mutation
@@ -293,9 +313,17 @@ func (_u *ScheduledPostUpdate) RemoveAttempts(v ...*PublicationAttempt) *Schedul
 	return _u.RemoveAttemptIDs(ids...)
 }
 
+// ClearCampaignPost clears the "campaign_post" edge to the CampaignPost entity.
+func (_u *ScheduledPostUpdate) ClearCampaignPost() *ScheduledPostUpdate {
+	_u.mutation.ClearCampaignPost()
+	return _u
+}
+
 // Save executes the query and returns the number of nodes affected by the update operation.
 func (_u *ScheduledPostUpdate) Save(ctx context.Context) (int, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return 0, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -322,11 +350,15 @@ func (_u *ScheduledPostUpdate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *ScheduledPostUpdate) defaults() {
+func (_u *ScheduledPostUpdate) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if scheduledpost.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized scheduledpost.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := scheduledpost.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -359,15 +391,6 @@ func (_u *ScheduledPostUpdate) sqlSave(ctx context.Context) (_node int, err erro
 				ps[i](selector)
 			}
 		}
-	}
-	if _u.mutation.VariantIDCleared() {
-		_spec.ClearField(scheduledpost.FieldVariantID, field.TypeString)
-	}
-	if _u.mutation.ContentDraftIDCleared() {
-		_spec.ClearField(scheduledpost.FieldContentDraftID, field.TypeString)
-	}
-	if _u.mutation.AssetIDCleared() {
-		_spec.ClearField(scheduledpost.FieldAssetID, field.TypeString)
 	}
 	if _u.mutation.AssetIdsCleared() {
 		_spec.ClearField(scheduledpost.FieldAssetIds, field.TypeJSON)
@@ -437,9 +460,6 @@ func (_u *ScheduledPostUpdate) sqlSave(ctx context.Context) (_node int, err erro
 	}
 	if _u.mutation.TriggerRunIDCleared() {
 		_spec.ClearField(scheduledpost.FieldTriggerRunID, field.TypeString)
-	}
-	if _u.mutation.SocialSetIDCleared() {
-		_spec.ClearField(scheduledpost.FieldSocialSetID, field.TypeString)
 	}
 	if _u.mutation.ScheduleModeCleared() {
 		_spec.ClearField(scheduledpost.FieldScheduleMode, field.TypeEnum)
@@ -521,6 +541,35 @@ func (_u *ScheduledPostUpdate) sqlSave(ctx context.Context) (_node int, err erro
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(publicationattempt.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.CampaignPostCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2O,
+			Inverse: false,
+			Table:   scheduledpost.CampaignPostTable,
+			Columns: []string{scheduledpost.CampaignPostColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(campaignpost.FieldID, field.TypeString),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.CampaignPostIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2O,
+			Inverse: false,
+			Table:   scheduledpost.CampaignPostTable,
+			Columns: []string{scheduledpost.CampaignPostColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(campaignpost.FieldID, field.TypeString),
 			},
 		}
 		for _, k := range nodes {
@@ -786,6 +835,25 @@ func (_u *ScheduledPostUpdateOne) AddAttempts(v ...*PublicationAttempt) *Schedul
 	return _u.AddAttemptIDs(ids...)
 }
 
+// SetCampaignPostID sets the "campaign_post" edge to the CampaignPost entity by ID.
+func (_u *ScheduledPostUpdateOne) SetCampaignPostID(id string) *ScheduledPostUpdateOne {
+	_u.mutation.SetCampaignPostID(id)
+	return _u
+}
+
+// SetNillableCampaignPostID sets the "campaign_post" edge to the CampaignPost entity by ID if the given value is not nil.
+func (_u *ScheduledPostUpdateOne) SetNillableCampaignPostID(id *string) *ScheduledPostUpdateOne {
+	if id != nil {
+		_u = _u.SetCampaignPostID(*id)
+	}
+	return _u
+}
+
+// SetCampaignPost sets the "campaign_post" edge to the CampaignPost entity.
+func (_u *ScheduledPostUpdateOne) SetCampaignPost(v *CampaignPost) *ScheduledPostUpdateOne {
+	return _u.SetCampaignPostID(v.ID)
+}
+
 // Mutation returns the ScheduledPostMutation object of the builder.
 func (_u *ScheduledPostUpdateOne) Mutation() *ScheduledPostMutation {
 	return _u.mutation
@@ -812,6 +880,12 @@ func (_u *ScheduledPostUpdateOne) RemoveAttempts(v ...*PublicationAttempt) *Sche
 	return _u.RemoveAttemptIDs(ids...)
 }
 
+// ClearCampaignPost clears the "campaign_post" edge to the CampaignPost entity.
+func (_u *ScheduledPostUpdateOne) ClearCampaignPost() *ScheduledPostUpdateOne {
+	_u.mutation.ClearCampaignPost()
+	return _u
+}
+
 // Where appends a list predicates to the ScheduledPostUpdate builder.
 func (_u *ScheduledPostUpdateOne) Where(ps ...predicate.ScheduledPost) *ScheduledPostUpdateOne {
 	_u.mutation.Where(ps...)
@@ -827,7 +901,9 @@ func (_u *ScheduledPostUpdateOne) Select(field string, fields ...string) *Schedu
 
 // Save executes the query and returns the updated ScheduledPost entity.
 func (_u *ScheduledPostUpdateOne) Save(ctx context.Context) (*ScheduledPost, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -854,11 +930,15 @@ func (_u *ScheduledPostUpdateOne) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *ScheduledPostUpdateOne) defaults() {
+func (_u *ScheduledPostUpdateOne) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if scheduledpost.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized scheduledpost.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := scheduledpost.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -908,15 +988,6 @@ func (_u *ScheduledPostUpdateOne) sqlSave(ctx context.Context) (_node *Scheduled
 				ps[i](selector)
 			}
 		}
-	}
-	if _u.mutation.VariantIDCleared() {
-		_spec.ClearField(scheduledpost.FieldVariantID, field.TypeString)
-	}
-	if _u.mutation.ContentDraftIDCleared() {
-		_spec.ClearField(scheduledpost.FieldContentDraftID, field.TypeString)
-	}
-	if _u.mutation.AssetIDCleared() {
-		_spec.ClearField(scheduledpost.FieldAssetID, field.TypeString)
 	}
 	if _u.mutation.AssetIdsCleared() {
 		_spec.ClearField(scheduledpost.FieldAssetIds, field.TypeJSON)
@@ -986,9 +1057,6 @@ func (_u *ScheduledPostUpdateOne) sqlSave(ctx context.Context) (_node *Scheduled
 	}
 	if _u.mutation.TriggerRunIDCleared() {
 		_spec.ClearField(scheduledpost.FieldTriggerRunID, field.TypeString)
-	}
-	if _u.mutation.SocialSetIDCleared() {
-		_spec.ClearField(scheduledpost.FieldSocialSetID, field.TypeString)
 	}
 	if _u.mutation.ScheduleModeCleared() {
 		_spec.ClearField(scheduledpost.FieldScheduleMode, field.TypeEnum)
@@ -1070,6 +1138,35 @@ func (_u *ScheduledPostUpdateOne) sqlSave(ctx context.Context) (_node *Scheduled
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(publicationattempt.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.CampaignPostCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2O,
+			Inverse: false,
+			Table:   scheduledpost.CampaignPostTable,
+			Columns: []string{scheduledpost.CampaignPostColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(campaignpost.FieldID, field.TypeString),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.CampaignPostIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2O,
+			Inverse: false,
+			Table:   scheduledpost.CampaignPostTable,
+			Columns: []string{scheduledpost.CampaignPostColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(campaignpost.FieldID, field.TypeString),
 			},
 		}
 		for _, k := range nodes {

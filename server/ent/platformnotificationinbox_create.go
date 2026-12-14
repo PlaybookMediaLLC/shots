@@ -140,7 +140,9 @@ func (_c *PlatformNotificationInboxCreate) Mutation() *PlatformNotificationInbox
 
 // Save creates the PlatformNotificationInbox in the database.
 func (_c *PlatformNotificationInboxCreate) Save(ctx context.Context) (*PlatformNotificationInbox, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -167,15 +169,19 @@ func (_c *PlatformNotificationInboxCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *PlatformNotificationInboxCreate) defaults() {
+func (_c *PlatformNotificationInboxCreate) defaults() error {
 	if _, ok := _c.mutation.Category(); !ok {
 		v := platformnotificationinbox.DefaultCategory
 		_c.mutation.SetCategory(v)
 	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if platformnotificationinbox.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized platformnotificationinbox.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := platformnotificationinbox.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.

@@ -87,7 +87,9 @@ func (_c *ReleaseAutomationVersionCreate) Mutation() *ReleaseAutomationVersionMu
 
 // Save creates the ReleaseAutomationVersion in the database.
 func (_c *ReleaseAutomationVersionCreate) Save(ctx context.Context) (*ReleaseAutomationVersion, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -114,11 +116,15 @@ func (_c *ReleaseAutomationVersionCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *ReleaseAutomationVersionCreate) defaults() {
+func (_c *ReleaseAutomationVersionCreate) defaults() error {
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if releaseautomationversion.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized releaseautomationversion.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := releaseautomationversion.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.

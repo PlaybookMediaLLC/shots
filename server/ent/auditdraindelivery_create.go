@@ -12,7 +12,9 @@ import (
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/auditdrain"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/auditdraindelivery"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/auditoutbox"
 )
 
 // AuditDrainDeliveryCreate is the builder for creating a AuditDrainDelivery entity.
@@ -111,6 +113,16 @@ func (_c *AuditDrainDeliveryCreate) SetID(v string) *AuditDrainDeliveryCreate {
 	return _c
 }
 
+// SetDrain sets the "drain" edge to the AuditDrain entity.
+func (_c *AuditDrainDeliveryCreate) SetDrain(v *AuditDrain) *AuditDrainDeliveryCreate {
+	return _c.SetDrainID(v.ID)
+}
+
+// SetOutbox sets the "outbox" edge to the AuditOutbox entity.
+func (_c *AuditDrainDeliveryCreate) SetOutbox(v *AuditOutbox) *AuditDrainDeliveryCreate {
+	return _c.SetOutboxID(v.ID)
+}
+
 // Mutation returns the AuditDrainDeliveryMutation object of the builder.
 func (_c *AuditDrainDeliveryCreate) Mutation() *AuditDrainDeliveryMutation {
 	return _c.mutation
@@ -118,7 +130,9 @@ func (_c *AuditDrainDeliveryCreate) Mutation() *AuditDrainDeliveryMutation {
 
 // Save creates the AuditDrainDelivery in the database.
 func (_c *AuditDrainDeliveryCreate) Save(ctx context.Context) (*AuditDrainDelivery, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -145,7 +159,7 @@ func (_c *AuditDrainDeliveryCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *AuditDrainDeliveryCreate) defaults() {
+func (_c *AuditDrainDeliveryCreate) defaults() error {
 	if _, ok := _c.mutation.Status(); !ok {
 		v := auditdraindelivery.DefaultStatus
 		_c.mutation.SetStatus(v)
@@ -155,17 +169,27 @@ func (_c *AuditDrainDeliveryCreate) defaults() {
 		_c.mutation.SetAttemptCount(v)
 	}
 	if _, ok := _c.mutation.NextAttemptAt(); !ok {
+		if auditdraindelivery.DefaultNextAttemptAt == nil {
+			return fmt.Errorf("ent: uninitialized auditdraindelivery.DefaultNextAttemptAt (forgotten import ent/runtime?)")
+		}
 		v := auditdraindelivery.DefaultNextAttemptAt()
 		_c.mutation.SetNextAttemptAt(v)
 	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if auditdraindelivery.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized auditdraindelivery.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := auditdraindelivery.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
 	if _, ok := _c.mutation.UpdatedAt(); !ok {
+		if auditdraindelivery.DefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized auditdraindelivery.DefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := auditdraindelivery.DefaultUpdatedAt()
 		_c.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -195,6 +219,12 @@ func (_c *AuditDrainDeliveryCreate) check() error {
 	}
 	if _, ok := _c.mutation.UpdatedAt(); !ok {
 		return &ValidationError{Name: "updated_at", err: errors.New(`ent: missing required field "AuditDrainDelivery.updated_at"`)}
+	}
+	if len(_c.mutation.DrainIDs()) == 0 {
+		return &ValidationError{Name: "drain", err: errors.New(`ent: missing required edge "AuditDrainDelivery.drain"`)}
+	}
+	if len(_c.mutation.OutboxIDs()) == 0 {
+		return &ValidationError{Name: "outbox", err: errors.New(`ent: missing required edge "AuditDrainDelivery.outbox"`)}
 	}
 	return nil
 }
@@ -232,14 +262,6 @@ func (_c *AuditDrainDeliveryCreate) createSpec() (*AuditDrainDelivery, *sqlgraph
 		_node.ID = id
 		_spec.ID.Value = id
 	}
-	if value, ok := _c.mutation.DrainID(); ok {
-		_spec.SetField(auditdraindelivery.FieldDrainID, field.TypeString, value)
-		_node.DrainID = value
-	}
-	if value, ok := _c.mutation.OutboxID(); ok {
-		_spec.SetField(auditdraindelivery.FieldOutboxID, field.TypeString, value)
-		_node.OutboxID = value
-	}
 	if value, ok := _c.mutation.Status(); ok {
 		_spec.SetField(auditdraindelivery.FieldStatus, field.TypeEnum, value)
 		_node.Status = value
@@ -259,6 +281,40 @@ func (_c *AuditDrainDeliveryCreate) createSpec() (*AuditDrainDelivery, *sqlgraph
 	if value, ok := _c.mutation.UpdatedAt(); ok {
 		_spec.SetField(auditdraindelivery.FieldUpdatedAt, field.TypeTime, value)
 		_node.UpdatedAt = value
+	}
+	if nodes := _c.mutation.DrainIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   auditdraindelivery.DrainTable,
+			Columns: []string{auditdraindelivery.DrainColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(auditdrain.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_node.DrainID = nodes[0]
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.OutboxIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   auditdraindelivery.OutboxTable,
+			Columns: []string{auditdraindelivery.OutboxColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(auditoutbox.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_node.OutboxID = nodes[0]
+		_spec.Edges = append(_spec.Edges, edge)
 	}
 	return _node, _spec
 }

@@ -4,6 +4,7 @@ package ent
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"math"
 
@@ -12,19 +13,23 @@ import (
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/asset"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/predicate"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/productsurface"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/surfacecapture"
 )
 
 // SurfaceCaptureQuery is the builder for querying SurfaceCapture entities.
 type SurfaceCaptureQuery struct {
 	config
-	ctx        *QueryContext
-	order      []surfacecapture.OrderOption
-	inters     []Interceptor
-	predicates []predicate.SurfaceCapture
-	loadTotal  []func(context.Context, []*SurfaceCapture) error
-	modifiers  []func(*sql.Selector)
+	ctx         *QueryContext
+	order       []surfacecapture.OrderOption
+	inters      []Interceptor
+	predicates  []predicate.SurfaceCapture
+	withSurface *ProductSurfaceQuery
+	withAsset   *AssetQuery
+	loadTotal   []func(context.Context, []*SurfaceCapture) error
+	modifiers   []func(*sql.Selector)
 	// intermediate query (i.e. traversal path).
 	sql  *sql.Selector
 	path func(context.Context) (*sql.Selector, error)
@@ -59,6 +64,50 @@ func (_q *SurfaceCaptureQuery) Unique(unique bool) *SurfaceCaptureQuery {
 func (_q *SurfaceCaptureQuery) Order(o ...surfacecapture.OrderOption) *SurfaceCaptureQuery {
 	_q.order = append(_q.order, o...)
 	return _q
+}
+
+// QuerySurface chains the current query on the "surface" edge.
+func (_q *SurfaceCaptureQuery) QuerySurface() *ProductSurfaceQuery {
+	query := (&ProductSurfaceClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(surfacecapture.Table, surfacecapture.FieldID, selector),
+			sqlgraph.To(productsurface.Table, productsurface.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, surfacecapture.SurfaceTable, surfacecapture.SurfaceColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QueryAsset chains the current query on the "asset" edge.
+func (_q *SurfaceCaptureQuery) QueryAsset() *AssetQuery {
+	query := (&AssetClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(surfacecapture.Table, surfacecapture.FieldID, selector),
+			sqlgraph.To(asset.Table, asset.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, surfacecapture.AssetTable, surfacecapture.AssetColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
 }
 
 // First returns the first SurfaceCapture entity from the query.
@@ -248,16 +297,40 @@ func (_q *SurfaceCaptureQuery) Clone() *SurfaceCaptureQuery {
 		return nil
 	}
 	return &SurfaceCaptureQuery{
-		config:     _q.config,
-		ctx:        _q.ctx.Clone(),
-		order:      append([]surfacecapture.OrderOption{}, _q.order...),
-		inters:     append([]Interceptor{}, _q.inters...),
-		predicates: append([]predicate.SurfaceCapture{}, _q.predicates...),
+		config:      _q.config,
+		ctx:         _q.ctx.Clone(),
+		order:       append([]surfacecapture.OrderOption{}, _q.order...),
+		inters:      append([]Interceptor{}, _q.inters...),
+		predicates:  append([]predicate.SurfaceCapture{}, _q.predicates...),
+		withSurface: _q.withSurface.Clone(),
+		withAsset:   _q.withAsset.Clone(),
 		// clone intermediate query.
 		sql:       _q.sql.Clone(),
 		path:      _q.path,
 		modifiers: append([]func(*sql.Selector){}, _q.modifiers...),
 	}
+}
+
+// WithSurface tells the query-builder to eager-load the nodes that are connected to
+// the "surface" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *SurfaceCaptureQuery) WithSurface(opts ...func(*ProductSurfaceQuery)) *SurfaceCaptureQuery {
+	query := (&ProductSurfaceClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withSurface = query
+	return _q
+}
+
+// WithAsset tells the query-builder to eager-load the nodes that are connected to
+// the "asset" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *SurfaceCaptureQuery) WithAsset(opts ...func(*AssetQuery)) *SurfaceCaptureQuery {
+	query := (&AssetClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withAsset = query
+	return _q
 }
 
 // GroupBy is used to group vertices by one or more fields/columns.
@@ -331,13 +404,23 @@ func (_q *SurfaceCaptureQuery) prepareQuery(ctx context.Context) error {
 		}
 		_q.sql = prev
 	}
+	if surfacecapture.Policy == nil {
+		return errors.New("ent: uninitialized surfacecapture.Policy (forgotten import ent/runtime?)")
+	}
+	if err := surfacecapture.Policy.EvalQuery(ctx, _q); err != nil {
+		return err
+	}
 	return nil
 }
 
 func (_q *SurfaceCaptureQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*SurfaceCapture, error) {
 	var (
-		nodes = []*SurfaceCapture{}
-		_spec = _q.querySpec()
+		nodes       = []*SurfaceCapture{}
+		_spec       = _q.querySpec()
+		loadedTypes = [2]bool{
+			_q.withSurface != nil,
+			_q.withAsset != nil,
+		}
 	)
 	_spec.ScanValues = func(columns []string) ([]any, error) {
 		return (*SurfaceCapture).scanValues(nil, columns)
@@ -345,6 +428,7 @@ func (_q *SurfaceCaptureQuery) sqlAll(ctx context.Context, hooks ...queryHook) (
 	_spec.Assign = func(columns []string, values []any) error {
 		node := &SurfaceCapture{config: _q.config}
 		nodes = append(nodes, node)
+		node.Edges.loadedTypes = loadedTypes
 		return node.assignValues(columns, values)
 	}
 	if len(_q.modifiers) > 0 {
@@ -359,12 +443,83 @@ func (_q *SurfaceCaptureQuery) sqlAll(ctx context.Context, hooks ...queryHook) (
 	if len(nodes) == 0 {
 		return nodes, nil
 	}
+	if query := _q.withSurface; query != nil {
+		if err := _q.loadSurface(ctx, query, nodes, nil,
+			func(n *SurfaceCapture, e *ProductSurface) { n.Edges.Surface = e }); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withAsset; query != nil {
+		if err := _q.loadAsset(ctx, query, nodes, nil,
+			func(n *SurfaceCapture, e *Asset) { n.Edges.Asset = e }); err != nil {
+			return nil, err
+		}
+	}
 	for i := range _q.loadTotal {
 		if err := _q.loadTotal[i](ctx, nodes); err != nil {
 			return nil, err
 		}
 	}
 	return nodes, nil
+}
+
+func (_q *SurfaceCaptureQuery) loadSurface(ctx context.Context, query *ProductSurfaceQuery, nodes []*SurfaceCapture, init func(*SurfaceCapture), assign func(*SurfaceCapture, *ProductSurface)) error {
+	ids := make([]string, 0, len(nodes))
+	nodeids := make(map[string][]*SurfaceCapture)
+	for i := range nodes {
+		fk := nodes[i].SurfaceID
+		if _, ok := nodeids[fk]; !ok {
+			ids = append(ids, fk)
+		}
+		nodeids[fk] = append(nodeids[fk], nodes[i])
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	query.Where(productsurface.IDIn(ids...))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		nodes, ok := nodeids[n.ID]
+		if !ok {
+			return fmt.Errorf(`unexpected foreign-key "surface_id" returned %v`, n.ID)
+		}
+		for i := range nodes {
+			assign(nodes[i], n)
+		}
+	}
+	return nil
+}
+func (_q *SurfaceCaptureQuery) loadAsset(ctx context.Context, query *AssetQuery, nodes []*SurfaceCapture, init func(*SurfaceCapture), assign func(*SurfaceCapture, *Asset)) error {
+	ids := make([]string, 0, len(nodes))
+	nodeids := make(map[string][]*SurfaceCapture)
+	for i := range nodes {
+		fk := nodes[i].AssetID
+		if _, ok := nodeids[fk]; !ok {
+			ids = append(ids, fk)
+		}
+		nodeids[fk] = append(nodeids[fk], nodes[i])
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	query.Where(asset.IDIn(ids...))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		nodes, ok := nodeids[n.ID]
+		if !ok {
+			return fmt.Errorf(`unexpected foreign-key "asset_id" returned %v`, n.ID)
+		}
+		for i := range nodes {
+			assign(nodes[i], n)
+		}
+	}
+	return nil
 }
 
 func (_q *SurfaceCaptureQuery) sqlCount(ctx context.Context) (int, error) {
@@ -394,6 +549,12 @@ func (_q *SurfaceCaptureQuery) querySpec() *sqlgraph.QuerySpec {
 			if fields[i] != surfacecapture.FieldID {
 				_spec.Node.Columns = append(_spec.Node.Columns, fields[i])
 			}
+		}
+		if _q.withSurface != nil {
+			_spec.Node.AddColumnOnce(surfacecapture.FieldSurfaceID)
+		}
+		if _q.withAsset != nil {
+			_spec.Node.AddColumnOnce(surfacecapture.FieldAssetID)
 		}
 	}
 	if ps := _q.predicates; len(ps) > 0 {

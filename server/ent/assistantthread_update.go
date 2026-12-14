@@ -70,7 +70,9 @@ func (_u *AssistantThreadUpdate) Mutation() *AssistantThreadMutation {
 
 // Save executes the query and returns the number of nodes affected by the update operation.
 func (_u *AssistantThreadUpdate) Save(ctx context.Context) (int, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return 0, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -97,11 +99,15 @@ func (_u *AssistantThreadUpdate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *AssistantThreadUpdate) defaults() {
+func (_u *AssistantThreadUpdate) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if assistantthread.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized assistantthread.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := assistantthread.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
@@ -207,7 +213,9 @@ func (_u *AssistantThreadUpdateOne) Select(field string, fields ...string) *Assi
 
 // Save executes the query and returns the updated AssistantThread entity.
 func (_u *AssistantThreadUpdateOne) Save(ctx context.Context) (*AssistantThread, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -234,11 +242,15 @@ func (_u *AssistantThreadUpdateOne) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *AssistantThreadUpdateOne) defaults() {
+func (_u *AssistantThreadUpdateOne) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if assistantthread.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized assistantthread.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := assistantthread.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // Modify adds a statement modifier for attaching custom logic to the UPDATE statement.

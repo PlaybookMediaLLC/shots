@@ -132,6 +132,7 @@ type CreateOnboardingRunInput struct {
 // active run already holds (created is false then). It needs owner or admin,
 // the onboarding feature, and fewer than three runs this hour.
 func (c *Configuration) CreateOnboardingRun(ctx context.Context, actor Actor, input CreateOnboardingRunInput) (*OnboardingRunRecord, bool, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeRoles(ctx, actor, "owner", "admin"); err != nil {
 		return nil, false, err
 	}
@@ -235,6 +236,7 @@ func (c *Configuration) appendAudit(ctx context.Context, actor Actor, action, en
 
 // GetOnboardingRun returns one of the workspace's runs; any member may read it.
 func (c *Configuration) GetOnboardingRun(ctx context.Context, actor Actor, id string) (*OnboardingRunRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.AuthorizeRead(ctx, actor); err != nil {
 		return nil, err
 	}
@@ -250,6 +252,7 @@ func (c *Configuration) GetOnboardingRun(ctx context.Context, actor Actor, id st
 
 // LatestOnboardingRun is the workspace's newest run, or nil before its first.
 func (c *Configuration) LatestOnboardingRun(ctx context.Context, actor Actor) (*OnboardingRunRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.AuthorizeRead(ctx, actor); err != nil {
 		return nil, err
 	}
@@ -288,6 +291,7 @@ var onboardingStatuses = []string{OnboardingQueued, OnboardingRunning, Onboardin
 // UpdateOnboardingRun applies a stage's report to the run row. Concurrent
 // reports retry against the row they read, so none is lost.
 func (c *Configuration) UpdateOnboardingRun(ctx context.Context, actor Actor, id string, update OnboardingRunUpdate) (*OnboardingRunRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeRoles(ctx, actor, "owner", "admin"); err != nil {
 		return nil, err
 	}
@@ -310,6 +314,7 @@ func (c *Configuration) UpdateOnboardingRun(ctx context.Context, actor Actor, id
 // cancelled run reads cancelled. It writes only that run's row, matched on
 // its workspace, and is never exposed to a caller.
 func (c *Configuration) FinishOnboardingRun(ctx context.Context, organizationID, id string, update OnboardingRunUpdate) (*OnboardingRunRecord, error) {
+	ctx = ensureOrgViewer(ctx, organizationID)
 	if update.Status != nil && !slices.Contains(onboardingStatuses, *update.Status) || update.Progress < 0 || update.Progress > 100 {
 		return nil, ErrInvalidInput
 	}
@@ -387,6 +392,7 @@ func clampRunes(value string, limit int) string {
 // RecentOnboardingDiscovery is the page list the newest run for url found
 // within the cache age, so a quick re-run reads no sitemap.
 func (c *Configuration) RecentOnboardingDiscovery(ctx context.Context, actor Actor, target string) ([]string, bool, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.AuthorizeRead(ctx, actor); err != nil {
 		return nil, false, err
 	}
@@ -407,6 +413,7 @@ func (c *Configuration) RecentOnboardingDiscovery(ctx context.Context, actor Act
 // it: a member still owner or admin, or an API key still enabled. The session
 // that started the run may have ended; the member's access is what counts.
 func (c *Configuration) AuthorizeOnboardingApply(ctx context.Context, started Actor) error {
+	ctx = ensureActorViewer(ctx, started)
 	switch started.Kind {
 	case "", "session":
 		if err := c.auth.AuthorizeWorkspace(ctx, started.OrganizationID); err != nil {
@@ -462,6 +469,7 @@ func ContentHash(text string) string {
 
 // GetPageKnowledge returns the stored page for url, or nil.
 func (c *Configuration) GetPageKnowledge(ctx context.Context, actor Actor, pageURL string) (*PageKnowledgeRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.AuthorizeRead(ctx, actor); err != nil {
 		return nil, err
 	}
@@ -477,6 +485,7 @@ func (c *Configuration) GetPageKnowledge(ctx context.Context, actor Actor, pageU
 
 // ListPageKnowledge returns the workspace's stored pages, newest read first.
 func (c *Configuration) ListPageKnowledge(ctx context.Context, actor Actor) ([]PageKnowledgeRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.AuthorizeRead(ctx, actor); err != nil {
 		return nil, err
 	}
@@ -512,6 +521,7 @@ const maxPageKnowledgeText = 200_000
 // SavePageKnowledge upserts a page on (workspace, url). Changed reports a new
 // page or new content; an unchanged hash is what lets a re-run skip it.
 func (c *Configuration) SavePageKnowledge(ctx context.Context, actor Actor, input SavePageKnowledgeInput) (*PageKnowledgeRecord, bool, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeRoles(ctx, actor, "owner", "admin"); err != nil {
 		return nil, false, err
 	}
@@ -576,6 +586,7 @@ type BrandProfileSeed struct {
 // it when there is none. Unlike UpsertBrandProfile it never replaces a value,
 // so nothing a person wrote is lost.
 func (c *Configuration) SeedBrandProfile(ctx context.Context, actor Actor, seed BrandProfileSeed) error {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeRoles(ctx, actor, "owner", "admin"); err != nil {
 		return err
 	}

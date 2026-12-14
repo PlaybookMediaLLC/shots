@@ -65,6 +65,21 @@ func IDContainsFold(id string) predicate.OAuthAuthorization {
 	return predicate.OAuthAuthorization(sql.FieldContainsFold(FieldID, id))
 }
 
+// OrganizationID applies equality check predicate on the "organization_id" field. It's identical to OrganizationIDEQ.
+func OrganizationID(v string) predicate.OAuthAuthorization {
+	return predicate.OAuthAuthorization(sql.FieldEQ(FieldOrganizationID, v))
+}
+
+// CreatedAt applies equality check predicate on the "created_at" field. It's identical to CreatedAtEQ.
+func CreatedAt(v time.Time) predicate.OAuthAuthorization {
+	return predicate.OAuthAuthorization(sql.FieldEQ(FieldCreatedAt, v))
+}
+
+// UpdatedAt applies equality check predicate on the "updated_at" field. It's identical to UpdatedAtEQ.
+func UpdatedAt(v time.Time) predicate.OAuthAuthorization {
+	return predicate.OAuthAuthorization(sql.FieldEQ(FieldUpdatedAt, v))
+}
+
 // OauthAppID applies equality check predicate on the "oauth_app_id" field. It's identical to OauthAppIDEQ.
 func OauthAppID(v string) predicate.OAuthAuthorization {
 	return predicate.OAuthAuthorization(sql.FieldEQ(FieldOauthAppID, v))
@@ -73,11 +88,6 @@ func OauthAppID(v string) predicate.OAuthAuthorization {
 // UserID applies equality check predicate on the "user_id" field. It's identical to UserIDEQ.
 func UserID(v string) predicate.OAuthAuthorization {
 	return predicate.OAuthAuthorization(sql.FieldEQ(FieldUserID, v))
-}
-
-// OrganizationID applies equality check predicate on the "organization_id" field. It's identical to OrganizationIDEQ.
-func OrganizationID(v string) predicate.OAuthAuthorization {
-	return predicate.OAuthAuthorization(sql.FieldEQ(FieldOrganizationID, v))
 }
 
 // AccessToken applies equality check predicate on the "access_token" field. It's identical to AccessTokenEQ.
@@ -115,14 +125,149 @@ func RevokedAt(v time.Time) predicate.OAuthAuthorization {
 	return predicate.OAuthAuthorization(sql.FieldEQ(FieldRevokedAt, v))
 }
 
-// CreatedAt applies equality check predicate on the "created_at" field. It's identical to CreatedAtEQ.
-func CreatedAt(v time.Time) predicate.OAuthAuthorization {
+// OrganizationIDEQ applies the EQ predicate on the "organization_id" field.
+func OrganizationIDEQ(v string) predicate.OAuthAuthorization {
+	return predicate.OAuthAuthorization(sql.FieldEQ(FieldOrganizationID, v))
+}
+
+// OrganizationIDNEQ applies the NEQ predicate on the "organization_id" field.
+func OrganizationIDNEQ(v string) predicate.OAuthAuthorization {
+	return predicate.OAuthAuthorization(sql.FieldNEQ(FieldOrganizationID, v))
+}
+
+// OrganizationIDIn applies the In predicate on the "organization_id" field.
+func OrganizationIDIn(vs ...string) predicate.OAuthAuthorization {
+	return predicate.OAuthAuthorization(sql.FieldIn(FieldOrganizationID, vs...))
+}
+
+// OrganizationIDNotIn applies the NotIn predicate on the "organization_id" field.
+func OrganizationIDNotIn(vs ...string) predicate.OAuthAuthorization {
+	return predicate.OAuthAuthorization(sql.FieldNotIn(FieldOrganizationID, vs...))
+}
+
+// OrganizationIDGT applies the GT predicate on the "organization_id" field.
+func OrganizationIDGT(v string) predicate.OAuthAuthorization {
+	return predicate.OAuthAuthorization(sql.FieldGT(FieldOrganizationID, v))
+}
+
+// OrganizationIDGTE applies the GTE predicate on the "organization_id" field.
+func OrganizationIDGTE(v string) predicate.OAuthAuthorization {
+	return predicate.OAuthAuthorization(sql.FieldGTE(FieldOrganizationID, v))
+}
+
+// OrganizationIDLT applies the LT predicate on the "organization_id" field.
+func OrganizationIDLT(v string) predicate.OAuthAuthorization {
+	return predicate.OAuthAuthorization(sql.FieldLT(FieldOrganizationID, v))
+}
+
+// OrganizationIDLTE applies the LTE predicate on the "organization_id" field.
+func OrganizationIDLTE(v string) predicate.OAuthAuthorization {
+	return predicate.OAuthAuthorization(sql.FieldLTE(FieldOrganizationID, v))
+}
+
+// OrganizationIDContains applies the Contains predicate on the "organization_id" field.
+func OrganizationIDContains(v string) predicate.OAuthAuthorization {
+	return predicate.OAuthAuthorization(sql.FieldContains(FieldOrganizationID, v))
+}
+
+// OrganizationIDHasPrefix applies the HasPrefix predicate on the "organization_id" field.
+func OrganizationIDHasPrefix(v string) predicate.OAuthAuthorization {
+	return predicate.OAuthAuthorization(sql.FieldHasPrefix(FieldOrganizationID, v))
+}
+
+// OrganizationIDHasSuffix applies the HasSuffix predicate on the "organization_id" field.
+func OrganizationIDHasSuffix(v string) predicate.OAuthAuthorization {
+	return predicate.OAuthAuthorization(sql.FieldHasSuffix(FieldOrganizationID, v))
+}
+
+// OrganizationIDEqualFold applies the EqualFold predicate on the "organization_id" field.
+func OrganizationIDEqualFold(v string) predicate.OAuthAuthorization {
+	return predicate.OAuthAuthorization(sql.FieldEqualFold(FieldOrganizationID, v))
+}
+
+// OrganizationIDContainsFold applies the ContainsFold predicate on the "organization_id" field.
+func OrganizationIDContainsFold(v string) predicate.OAuthAuthorization {
+	return predicate.OAuthAuthorization(sql.FieldContainsFold(FieldOrganizationID, v))
+}
+
+// CreatedAtEQ applies the EQ predicate on the "created_at" field.
+func CreatedAtEQ(v time.Time) predicate.OAuthAuthorization {
 	return predicate.OAuthAuthorization(sql.FieldEQ(FieldCreatedAt, v))
 }
 
-// UpdatedAt applies equality check predicate on the "updated_at" field. It's identical to UpdatedAtEQ.
-func UpdatedAt(v time.Time) predicate.OAuthAuthorization {
+// CreatedAtNEQ applies the NEQ predicate on the "created_at" field.
+func CreatedAtNEQ(v time.Time) predicate.OAuthAuthorization {
+	return predicate.OAuthAuthorization(sql.FieldNEQ(FieldCreatedAt, v))
+}
+
+// CreatedAtIn applies the In predicate on the "created_at" field.
+func CreatedAtIn(vs ...time.Time) predicate.OAuthAuthorization {
+	return predicate.OAuthAuthorization(sql.FieldIn(FieldCreatedAt, vs...))
+}
+
+// CreatedAtNotIn applies the NotIn predicate on the "created_at" field.
+func CreatedAtNotIn(vs ...time.Time) predicate.OAuthAuthorization {
+	return predicate.OAuthAuthorization(sql.FieldNotIn(FieldCreatedAt, vs...))
+}
+
+// CreatedAtGT applies the GT predicate on the "created_at" field.
+func CreatedAtGT(v time.Time) predicate.OAuthAuthorization {
+	return predicate.OAuthAuthorization(sql.FieldGT(FieldCreatedAt, v))
+}
+
+// CreatedAtGTE applies the GTE predicate on the "created_at" field.
+func CreatedAtGTE(v time.Time) predicate.OAuthAuthorization {
+	return predicate.OAuthAuthorization(sql.FieldGTE(FieldCreatedAt, v))
+}
+
+// CreatedAtLT applies the LT predicate on the "created_at" field.
+func CreatedAtLT(v time.Time) predicate.OAuthAuthorization {
+	return predicate.OAuthAuthorization(sql.FieldLT(FieldCreatedAt, v))
+}
+
+// CreatedAtLTE applies the LTE predicate on the "created_at" field.
+func CreatedAtLTE(v time.Time) predicate.OAuthAuthorization {
+	return predicate.OAuthAuthorization(sql.FieldLTE(FieldCreatedAt, v))
+}
+
+// UpdatedAtEQ applies the EQ predicate on the "updated_at" field.
+func UpdatedAtEQ(v time.Time) predicate.OAuthAuthorization {
 	return predicate.OAuthAuthorization(sql.FieldEQ(FieldUpdatedAt, v))
+}
+
+// UpdatedAtNEQ applies the NEQ predicate on the "updated_at" field.
+func UpdatedAtNEQ(v time.Time) predicate.OAuthAuthorization {
+	return predicate.OAuthAuthorization(sql.FieldNEQ(FieldUpdatedAt, v))
+}
+
+// UpdatedAtIn applies the In predicate on the "updated_at" field.
+func UpdatedAtIn(vs ...time.Time) predicate.OAuthAuthorization {
+	return predicate.OAuthAuthorization(sql.FieldIn(FieldUpdatedAt, vs...))
+}
+
+// UpdatedAtNotIn applies the NotIn predicate on the "updated_at" field.
+func UpdatedAtNotIn(vs ...time.Time) predicate.OAuthAuthorization {
+	return predicate.OAuthAuthorization(sql.FieldNotIn(FieldUpdatedAt, vs...))
+}
+
+// UpdatedAtGT applies the GT predicate on the "updated_at" field.
+func UpdatedAtGT(v time.Time) predicate.OAuthAuthorization {
+	return predicate.OAuthAuthorization(sql.FieldGT(FieldUpdatedAt, v))
+}
+
+// UpdatedAtGTE applies the GTE predicate on the "updated_at" field.
+func UpdatedAtGTE(v time.Time) predicate.OAuthAuthorization {
+	return predicate.OAuthAuthorization(sql.FieldGTE(FieldUpdatedAt, v))
+}
+
+// UpdatedAtLT applies the LT predicate on the "updated_at" field.
+func UpdatedAtLT(v time.Time) predicate.OAuthAuthorization {
+	return predicate.OAuthAuthorization(sql.FieldLT(FieldUpdatedAt, v))
+}
+
+// UpdatedAtLTE applies the LTE predicate on the "updated_at" field.
+func UpdatedAtLTE(v time.Time) predicate.OAuthAuthorization {
+	return predicate.OAuthAuthorization(sql.FieldLTE(FieldUpdatedAt, v))
 }
 
 // OauthAppIDEQ applies the EQ predicate on the "oauth_app_id" field.
@@ -253,71 +398,6 @@ func UserIDEqualFold(v string) predicate.OAuthAuthorization {
 // UserIDContainsFold applies the ContainsFold predicate on the "user_id" field.
 func UserIDContainsFold(v string) predicate.OAuthAuthorization {
 	return predicate.OAuthAuthorization(sql.FieldContainsFold(FieldUserID, v))
-}
-
-// OrganizationIDEQ applies the EQ predicate on the "organization_id" field.
-func OrganizationIDEQ(v string) predicate.OAuthAuthorization {
-	return predicate.OAuthAuthorization(sql.FieldEQ(FieldOrganizationID, v))
-}
-
-// OrganizationIDNEQ applies the NEQ predicate on the "organization_id" field.
-func OrganizationIDNEQ(v string) predicate.OAuthAuthorization {
-	return predicate.OAuthAuthorization(sql.FieldNEQ(FieldOrganizationID, v))
-}
-
-// OrganizationIDIn applies the In predicate on the "organization_id" field.
-func OrganizationIDIn(vs ...string) predicate.OAuthAuthorization {
-	return predicate.OAuthAuthorization(sql.FieldIn(FieldOrganizationID, vs...))
-}
-
-// OrganizationIDNotIn applies the NotIn predicate on the "organization_id" field.
-func OrganizationIDNotIn(vs ...string) predicate.OAuthAuthorization {
-	return predicate.OAuthAuthorization(sql.FieldNotIn(FieldOrganizationID, vs...))
-}
-
-// OrganizationIDGT applies the GT predicate on the "organization_id" field.
-func OrganizationIDGT(v string) predicate.OAuthAuthorization {
-	return predicate.OAuthAuthorization(sql.FieldGT(FieldOrganizationID, v))
-}
-
-// OrganizationIDGTE applies the GTE predicate on the "organization_id" field.
-func OrganizationIDGTE(v string) predicate.OAuthAuthorization {
-	return predicate.OAuthAuthorization(sql.FieldGTE(FieldOrganizationID, v))
-}
-
-// OrganizationIDLT applies the LT predicate on the "organization_id" field.
-func OrganizationIDLT(v string) predicate.OAuthAuthorization {
-	return predicate.OAuthAuthorization(sql.FieldLT(FieldOrganizationID, v))
-}
-
-// OrganizationIDLTE applies the LTE predicate on the "organization_id" field.
-func OrganizationIDLTE(v string) predicate.OAuthAuthorization {
-	return predicate.OAuthAuthorization(sql.FieldLTE(FieldOrganizationID, v))
-}
-
-// OrganizationIDContains applies the Contains predicate on the "organization_id" field.
-func OrganizationIDContains(v string) predicate.OAuthAuthorization {
-	return predicate.OAuthAuthorization(sql.FieldContains(FieldOrganizationID, v))
-}
-
-// OrganizationIDHasPrefix applies the HasPrefix predicate on the "organization_id" field.
-func OrganizationIDHasPrefix(v string) predicate.OAuthAuthorization {
-	return predicate.OAuthAuthorization(sql.FieldHasPrefix(FieldOrganizationID, v))
-}
-
-// OrganizationIDHasSuffix applies the HasSuffix predicate on the "organization_id" field.
-func OrganizationIDHasSuffix(v string) predicate.OAuthAuthorization {
-	return predicate.OAuthAuthorization(sql.FieldHasSuffix(FieldOrganizationID, v))
-}
-
-// OrganizationIDEqualFold applies the EqualFold predicate on the "organization_id" field.
-func OrganizationIDEqualFold(v string) predicate.OAuthAuthorization {
-	return predicate.OAuthAuthorization(sql.FieldEqualFold(FieldOrganizationID, v))
-}
-
-// OrganizationIDContainsFold applies the ContainsFold predicate on the "organization_id" field.
-func OrganizationIDContainsFold(v string) predicate.OAuthAuthorization {
-	return predicate.OAuthAuthorization(sql.FieldContainsFold(FieldOrganizationID, v))
 }
 
 // AccessTokenEQ applies the EQ predicate on the "access_token" field.
@@ -793,86 +873,6 @@ func RevokedAtIsNil() predicate.OAuthAuthorization {
 // RevokedAtNotNil applies the NotNil predicate on the "revoked_at" field.
 func RevokedAtNotNil() predicate.OAuthAuthorization {
 	return predicate.OAuthAuthorization(sql.FieldNotNull(FieldRevokedAt))
-}
-
-// CreatedAtEQ applies the EQ predicate on the "created_at" field.
-func CreatedAtEQ(v time.Time) predicate.OAuthAuthorization {
-	return predicate.OAuthAuthorization(sql.FieldEQ(FieldCreatedAt, v))
-}
-
-// CreatedAtNEQ applies the NEQ predicate on the "created_at" field.
-func CreatedAtNEQ(v time.Time) predicate.OAuthAuthorization {
-	return predicate.OAuthAuthorization(sql.FieldNEQ(FieldCreatedAt, v))
-}
-
-// CreatedAtIn applies the In predicate on the "created_at" field.
-func CreatedAtIn(vs ...time.Time) predicate.OAuthAuthorization {
-	return predicate.OAuthAuthorization(sql.FieldIn(FieldCreatedAt, vs...))
-}
-
-// CreatedAtNotIn applies the NotIn predicate on the "created_at" field.
-func CreatedAtNotIn(vs ...time.Time) predicate.OAuthAuthorization {
-	return predicate.OAuthAuthorization(sql.FieldNotIn(FieldCreatedAt, vs...))
-}
-
-// CreatedAtGT applies the GT predicate on the "created_at" field.
-func CreatedAtGT(v time.Time) predicate.OAuthAuthorization {
-	return predicate.OAuthAuthorization(sql.FieldGT(FieldCreatedAt, v))
-}
-
-// CreatedAtGTE applies the GTE predicate on the "created_at" field.
-func CreatedAtGTE(v time.Time) predicate.OAuthAuthorization {
-	return predicate.OAuthAuthorization(sql.FieldGTE(FieldCreatedAt, v))
-}
-
-// CreatedAtLT applies the LT predicate on the "created_at" field.
-func CreatedAtLT(v time.Time) predicate.OAuthAuthorization {
-	return predicate.OAuthAuthorization(sql.FieldLT(FieldCreatedAt, v))
-}
-
-// CreatedAtLTE applies the LTE predicate on the "created_at" field.
-func CreatedAtLTE(v time.Time) predicate.OAuthAuthorization {
-	return predicate.OAuthAuthorization(sql.FieldLTE(FieldCreatedAt, v))
-}
-
-// UpdatedAtEQ applies the EQ predicate on the "updated_at" field.
-func UpdatedAtEQ(v time.Time) predicate.OAuthAuthorization {
-	return predicate.OAuthAuthorization(sql.FieldEQ(FieldUpdatedAt, v))
-}
-
-// UpdatedAtNEQ applies the NEQ predicate on the "updated_at" field.
-func UpdatedAtNEQ(v time.Time) predicate.OAuthAuthorization {
-	return predicate.OAuthAuthorization(sql.FieldNEQ(FieldUpdatedAt, v))
-}
-
-// UpdatedAtIn applies the In predicate on the "updated_at" field.
-func UpdatedAtIn(vs ...time.Time) predicate.OAuthAuthorization {
-	return predicate.OAuthAuthorization(sql.FieldIn(FieldUpdatedAt, vs...))
-}
-
-// UpdatedAtNotIn applies the NotIn predicate on the "updated_at" field.
-func UpdatedAtNotIn(vs ...time.Time) predicate.OAuthAuthorization {
-	return predicate.OAuthAuthorization(sql.FieldNotIn(FieldUpdatedAt, vs...))
-}
-
-// UpdatedAtGT applies the GT predicate on the "updated_at" field.
-func UpdatedAtGT(v time.Time) predicate.OAuthAuthorization {
-	return predicate.OAuthAuthorization(sql.FieldGT(FieldUpdatedAt, v))
-}
-
-// UpdatedAtGTE applies the GTE predicate on the "updated_at" field.
-func UpdatedAtGTE(v time.Time) predicate.OAuthAuthorization {
-	return predicate.OAuthAuthorization(sql.FieldGTE(FieldUpdatedAt, v))
-}
-
-// UpdatedAtLT applies the LT predicate on the "updated_at" field.
-func UpdatedAtLT(v time.Time) predicate.OAuthAuthorization {
-	return predicate.OAuthAuthorization(sql.FieldLT(FieldUpdatedAt, v))
-}
-
-// UpdatedAtLTE applies the LTE predicate on the "updated_at" field.
-func UpdatedAtLTE(v time.Time) predicate.OAuthAuthorization {
-	return predicate.OAuthAuthorization(sql.FieldLTE(FieldUpdatedAt, v))
 }
 
 // HasOauthApp applies the HasEdge predicate on the "oauthApp" edge.

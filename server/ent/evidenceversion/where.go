@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"entgo.io/ent/dialect/sql"
+	"entgo.io/ent/dialect/sql/sqlgraph"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/predicate"
 )
 
@@ -1512,6 +1513,98 @@ func CreatedAtLT(v time.Time) predicate.EvidenceVersion {
 // CreatedAtLTE applies the LTE predicate on the "created_at" field.
 func CreatedAtLTE(v time.Time) predicate.EvidenceVersion {
 	return predicate.EvidenceVersion(sql.FieldLTE(FieldCreatedAt, v))
+}
+
+// HasSource applies the HasEdge predicate on the "source" edge.
+func HasSource() predicate.EvidenceVersion {
+	return predicate.EvidenceVersion(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, SourceTable, SourceColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasSourceWith applies the HasEdge predicate on the "source" edge with a given conditions (other predicates).
+func HasSourceWith(preds ...predicate.EvidenceSource) predicate.EvidenceVersion {
+	return predicate.EvidenceVersion(func(s *sql.Selector) {
+		step := newSourceStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
+}
+
+// HasReleaseLinks applies the HasEdge predicate on the "release_links" edge.
+func HasReleaseLinks() predicate.EvidenceVersion {
+	return predicate.EvidenceVersion(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, ReleaseLinksTable, ReleaseLinksColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasReleaseLinksWith applies the HasEdge predicate on the "release_links" edge with a given conditions (other predicates).
+func HasReleaseLinksWith(preds ...predicate.ReleaseEvidence) predicate.EvidenceVersion {
+	return predicate.EvidenceVersion(func(s *sql.Selector) {
+		step := newReleaseLinksStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
+}
+
+// HasClearances applies the HasEdge predicate on the "clearances" edge.
+func HasClearances() predicate.EvidenceVersion {
+	return predicate.EvidenceVersion(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, ClearancesTable, ClearancesColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasClearancesWith applies the HasEdge predicate on the "clearances" edge with a given conditions (other predicates).
+func HasClearancesWith(preds ...predicate.EvidenceClearance) predicate.EvidenceVersion {
+	return predicate.EvidenceVersion(func(s *sql.Selector) {
+		step := newClearancesStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
+}
+
+// HasClaimSupports applies the HasEdge predicate on the "claim_supports" edge.
+func HasClaimSupports() predicate.EvidenceVersion {
+	return predicate.EvidenceVersion(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, ClaimSupportsTable, ClaimSupportsColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasClaimSupportsWith applies the HasEdge predicate on the "claim_supports" edge with a given conditions (other predicates).
+func HasClaimSupportsWith(preds ...predicate.ClaimSupport) predicate.EvidenceVersion {
+	return predicate.EvidenceVersion(func(s *sql.Selector) {
+		step := newClaimSupportsStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
 }
 
 // And groups predicates with the AND operator between them.

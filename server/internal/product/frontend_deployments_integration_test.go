@@ -61,7 +61,7 @@ func frontendSignature(body []byte) string {
 }
 func frontendAlerts(t *testing.T, w *testWorkspace) int {
 	t.Helper()
-	return w.db.Client.OutboxEvent.Query().Where(outboxevent.OrganizationID(w.org), outboxevent.TypeHasPrefix("activity.frontend.")).CountX(w.ctx)
+	return w.db.Client.OutboxEvent.Query().Where(outboxevent.OrganizationID(w.org), outboxevent.TypeHasPrefix("activity.frontend.")).CountX(testFixtureCtx(w.ctx))
 }
 
 func TestFrontendWorkflowEventSelectsRepositoryAndActionBranches(t *testing.T) {
@@ -134,12 +134,12 @@ func TestFrontendInactiveWorkflowPreservesEvidenceAndAlerts(t *testing.T) {
 						t.Fatal(err)
 					}
 					if pending {
-						if err := f.repo.acceptFrontendObservation(f.ctx, f.org, s.ID, check, false); err != nil {
+						if err := f.repo.acceptFrontendObservation(testFixtureCtx(f.ctx), f.org, s.ID, check, false); err != nil {
 							t.Fatal(err)
 						}
 					}
 				}
-				activation := f.db.Client.FrontendActivation.Query().Where(frontendactivation.SourceID(s.ID)).OnlyX(f.ctx)
+				activation := f.db.Client.FrontendActivation.Query().Where(frontendactivation.SourceID(s.ID)).OnlyX(testFixtureCtx(f.ctx))
 				if activation.Decision.State != "matched" || activation.Policy.WorkflowVersionID != *active.ActiveVersionID {
 					t.Fatalf("lost activation or pinned policy: %+v", activation)
 				}
@@ -147,7 +147,7 @@ func TestFrontendInactiveWorkflowPreservesEvidenceAndAlerts(t *testing.T) {
 				if pending {
 					wantObservations++
 				}
-				if n := f.db.Client.FrontendObservation.Query().Where(frontendobservation.SourceID(s.ID)).CountX(f.ctx); n != wantObservations {
+				if n := f.db.Client.FrontendObservation.Query().Where(frontendobservation.SourceID(s.ID)).CountX(testFixtureCtx(f.ctx)); n != wantObservations {
 					t.Fatalf("observations=%d, want %d", n, wantObservations)
 				}
 				if n := frontendAlerts(t, f.testWorkspace); n != 1 {
@@ -157,7 +157,7 @@ func TestFrontendInactiveWorkflowPreservesEvidenceAndAlerts(t *testing.T) {
 				if err != nil || len(history) != 0 {
 					t.Fatalf("inactive workflow started: %+v %v", history, err)
 				}
-				if n := f.db.Client.OutboxEvent.Query().Where(outboxevent.OrganizationID(f.org), outboxevent.Type(EventReleaseAutomationDispatch)).CountX(f.ctx); n != 0 {
+				if n := f.db.Client.OutboxEvent.Query().Where(outboxevent.OrganizationID(f.org), outboxevent.Type(EventReleaseAutomationDispatch)).CountX(testFixtureCtx(f.ctx)); n != 0 {
 					t.Fatalf("inactive workflow dispatches=%d", n)
 				}
 			})
@@ -169,7 +169,7 @@ func TestFrontendPromotedChecksConcurrentDeliveryAndReceipts(t *testing.T) {
 	w, s := frontendTestSource(t)
 	policy := frontendPolicy()
 	policy.Checks = []fd.CheckRule{{Source: "github_check", Name: "frontend-tests", AppID: "44", Scope: "commit", Passing: []string{"success"}, MaxAgeSeconds: 3600}}
-	w.db.Client.FrontendSource.UpdateOneID(s.ID).SetPolicy(policy).ExecX(w.ctx)
+	w.db.Client.FrontendSource.UpdateOneID(s.ID).SetPolicy(policy).ExecX(testFixtureCtx(w.ctx))
 	at := time.Now().UTC()
 	body := frontendVercel("deployment.promoted", "promotion1", "deploy1", at)
 	var group sync.WaitGroup
@@ -192,7 +192,7 @@ func TestFrontendPromotedChecksConcurrentDeliveryAndReceipts(t *testing.T) {
 		t.Fatal("alert before required checks")
 	}
 	check := fd.Observation{Provider: "vercel", Kind: "checks.observed", Key: "check-result-1", OccurredAt: at, Checks: []fd.Check{{Source: "github_check", Name: "frontend-tests", AppID: "44", ID: "c1", RepositoryID: "1001", Revision: "revision1", Status: "completed", Conclusion: "success", OccurredAt: at}}}
-	if err := w.repo.acceptFrontendObservation(w.ctx, w.org, s.ID, check, false); err != nil {
+	if err := w.repo.acceptFrontendObservation(testFixtureCtx(w.ctx), w.org, s.ID, check, false); err != nil {
 		t.Fatal(err)
 	}
 	// A new process sees durable uniqueness and does not resend the success.
@@ -287,7 +287,7 @@ func TestFrontendBaselineRuleEditsSignaturesAndTenantIsolation(t *testing.T) {
 	if frontendAlerts(t, w) != 0 {
 		t.Fatal("rule edit replayed historical event")
 	}
-	if n := w.db.Client.FrontendObservation.Query().Where(frontendobservation.OrganizationID(w.org)).CountX(w.ctx); n != 1 {
+	if n := w.db.Client.FrontendObservation.Query().Where(frontendobservation.OrganizationID(w.org)).CountX(testFixtureCtx(w.ctx)); n != 1 {
 		t.Fatalf("history duplicated %d", n)
 	}
 	bad := []byte(`{"id":"event","type":"deployment.promoted","payload":{"project":{"id":"wrong"}}}`)
@@ -311,7 +311,7 @@ func TestFrontendOutOfOrderChecksAndSameRevisionRedeployment(t *testing.T) {
 	if n := frontendAlerts(t, w); n != 2 {
 		t.Fatalf("stale or same-SHA handling: %d alerts", n)
 	}
-	if n := w.db.Client.FrontendActivation.Query().Where(frontendactivation.OrganizationID(w.org)).CountX(w.ctx); n != 3 {
+	if n := w.db.Client.FrontendActivation.Query().Where(frontendactivation.OrganizationID(w.org)).CountX(testFixtureCtx(w.ctx)); n != 3 {
 		t.Fatalf("lost distinct deployment: %d", n)
 	}
 }
@@ -342,7 +342,7 @@ func TestFrontendGitHubAndHostUseOneAuthoritativeSource(t *testing.T) {
 	if frontendAlerts(t, f.testWorkspace) != 1 {
 		t.Fatal("missing authoritative success")
 	}
-	if n := f.db.Client.FrontendObservation.Query().Where(frontendobservation.SourceID(s.ID)).CountX(f.ctx); n != 2 {
+	if n := f.db.Client.FrontendObservation.Query().Where(frontendobservation.SourceID(s.ID)).CountX(testFixtureCtx(f.ctx)); n != 2 {
 		t.Fatalf("both observations not retained: %d", n)
 	}
 }
@@ -351,16 +351,16 @@ func TestFrontendPausedEvidenceAndConflictingChecksStayQuiet(t *testing.T) {
 	w, s := frontendTestSource(t)
 	p := frontendPolicy()
 	p.Checks = []fd.CheckRule{{Source: "github_check", Name: "ci", AppID: "44", Scope: "commit", Passing: []string{"success"}, MaxAgeSeconds: 3600}}
-	w.db.Client.FrontendSource.UpdateOneID(s.ID).SetPolicy(p).SetEnabled(false).ExecX(w.ctx)
+	w.db.Client.FrontendSource.UpdateOneID(s.ID).SetPolicy(p).SetEnabled(false).ExecX(testFixtureCtx(w.ctx))
 	at := time.Now().UTC()
 	body := frontendVercel("deployment.promoted", "paused-event", "paused-deploy", at)
 	if err := w.repo.AcceptFrontendWebhook(w.ctx, s.ID, frontendSignature(body), body); err != nil {
 		t.Fatal(err)
 	}
-	w.db.Client.FrontendSource.UpdateOneID(s.ID).SetEnabled(true).ExecX(w.ctx)
+	w.db.Client.FrontendSource.UpdateOneID(s.ID).SetEnabled(true).ExecX(testFixtureCtx(w.ctx))
 	check := fd.Check{Source: "github_check", Name: "ci", AppID: "44", ID: "one", RepositoryID: "1001", Revision: "revision1", Status: "completed", Conclusion: "success", OccurredAt: at}
 	observed := fd.Observation{Provider: "vercel", Key: "late-check", Kind: "checks.observed", OccurredAt: at, Checks: []fd.Check{check}}
-	if err := w.repo.acceptFrontendObservation(w.ctx, w.org, s.ID, observed, false); err != nil {
+	if err := w.repo.acceptFrontendObservation(testFixtureCtx(w.ctx), w.org, s.ID, observed, false); err != nil {
 		t.Fatal(err)
 	}
 	if frontendAlerts(t, w) != 0 {

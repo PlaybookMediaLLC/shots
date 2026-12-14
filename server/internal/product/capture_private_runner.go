@@ -258,6 +258,7 @@ func (c *Configuration) preparePrivateCapture(ctx context.Context, claim *captur
 // The staging object is deleted ONLY once a terminal outcome is committed (retErr == nil)
 // so retryable activity errors never destroy the uploaded screenshot.
 func (c *Configuration) CompletePrivateCaptureAttempt(ctx context.Context, org, jobID string, dispatch PrivateCaptureDispatch, res privaterunner.Result) (outcome *CaptureJobOutcome, retErr error) {
+	ctx = ensureOrgViewer(ctx, org)
 	cleanup := context.WithoutCancel(ctx)
 	if dispatch.StagingObjKey != "" && c.objects != nil {
 		defer func() {
@@ -429,6 +430,7 @@ func isPrivateProbeHost(cleanURL, hostname string) bool {
 // detect Vercel Deployment Protection, Cloudflare Access, WAF challenges, or
 // private/firewalled VPC hosts so onboarding pre-fills the right settings.
 func (c *Configuration) ProbeCaptureURL(ctx context.Context, actor Actor, rawURL string) (*CaptureProbeResult, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeAutomationAdmin(ctx, actor); err != nil {
 		return nil, err
 	}
@@ -518,6 +520,7 @@ type BatchDiscoveredSurfacesResult struct {
 // authenticated connection into linked ProductSurface + DRAFT CaptureRecipe
 // rows in one transaction (zero manual DevTools CSS selectors).
 func (c *Configuration) BatchCreateDiscoveredSurfaces(ctx context.Context, actor Actor, connectionID string, routes []BatchDiscoveredRouteInput) (*BatchDiscoveredSurfacesResult, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeAutomationAdmin(ctx, actor); err != nil {
 		return nil, err
 	}
@@ -649,6 +652,7 @@ type MotionClipRequestResult struct {
 // rendering via MotionClipOrchestratorWorkflow on the isolated video-worker
 // queue from a verified CaptureJob's frames and focus box.
 func (c *Configuration) RequestCaptureMotionClip(ctx context.Context, actor Actor, jobID string) (*MotionClipRequestResult, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeRoles(ctx, actor, launchEditRoles...); err != nil {
 		return nil, err
 	}
@@ -800,6 +804,7 @@ func (c *Configuration) RequestCaptureMotionClip(ctx context.Context, actor Acto
 // CompleteMotionClipAsset transitions a motion clip Asset from PENDING to UPLOADED
 // (or FAILED) after the isolated video-worker finishes rendering and uploading.
 func (c *Configuration) CompleteMotionClipAsset(ctx context.Context, org, assetID string, sizeBytes int64, ready bool) error {
+	ctx = ensureOrgViewer(ctx, org)
 	upd := c.client.Asset.Update().Where(asset.ID(assetID), asset.OrganizationID(org))
 	if ready {
 		upd.SetStatus(asset.StatusUPLOADED).SetBytes(int(max(int64(0), sizeBytes)))

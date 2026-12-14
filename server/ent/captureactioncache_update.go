@@ -117,7 +117,9 @@ func (_u *CaptureActionCacheUpdate) Mutation() *CaptureActionCacheMutation {
 
 // Save executes the query and returns the number of nodes affected by the update operation.
 func (_u *CaptureActionCacheUpdate) Save(ctx context.Context) (int, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return 0, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -144,11 +146,15 @@ func (_u *CaptureActionCacheUpdate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *CaptureActionCacheUpdate) defaults() {
+func (_u *CaptureActionCacheUpdate) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if captureactioncache.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized captureactioncache.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := captureactioncache.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
@@ -317,7 +323,9 @@ func (_u *CaptureActionCacheUpdateOne) Select(field string, fields ...string) *C
 
 // Save executes the query and returns the updated CaptureActionCache entity.
 func (_u *CaptureActionCacheUpdateOne) Save(ctx context.Context) (*CaptureActionCache, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -344,11 +352,15 @@ func (_u *CaptureActionCacheUpdateOne) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *CaptureActionCacheUpdateOne) defaults() {
+func (_u *CaptureActionCacheUpdateOne) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if captureactioncache.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized captureactioncache.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := captureactioncache.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // Modify adds a statement modifier for attaching custom logic to the UPDATE statement.

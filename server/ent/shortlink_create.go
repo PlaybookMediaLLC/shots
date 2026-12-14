@@ -180,7 +180,9 @@ func (_c *ShortLinkCreate) Mutation() *ShortLinkMutation {
 
 // Save creates the ShortLink in the database.
 func (_c *ShortLinkCreate) Save(ctx context.Context) (*ShortLink, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -207,15 +209,19 @@ func (_c *ShortLinkCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *ShortLinkCreate) defaults() {
+func (_c *ShortLinkCreate) defaults() error {
 	if _, ok := _c.mutation.ClickCount(); !ok {
 		v := shortlink.DefaultClickCount
 		_c.mutation.SetClickCount(v)
 	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if shortlink.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized shortlink.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := shortlink.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.

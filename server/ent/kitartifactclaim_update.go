@@ -60,6 +60,20 @@ func (_u *KitArtifactClaimUpdate) ExecX(ctx context.Context) {
 	}
 }
 
+// check runs all checks and user-defined validators on the builder.
+func (_u *KitArtifactClaimUpdate) check() error {
+	if _u.mutation.ArtifactRevisionCleared() && len(_u.mutation.ArtifactRevisionIDs()) > 0 {
+		return errors.New(`ent: clearing a required unique edge "KitArtifactClaim.artifact_revision"`)
+	}
+	if _u.mutation.ClaimCleared() && len(_u.mutation.ClaimIDs()) > 0 {
+		return errors.New(`ent: clearing a required unique edge "KitArtifactClaim.claim"`)
+	}
+	if _u.mutation.ClaimVersionCleared() && len(_u.mutation.ClaimVersionIDs()) > 0 {
+		return errors.New(`ent: clearing a required unique edge "KitArtifactClaim.claim_version"`)
+	}
+	return nil
+}
+
 // Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
 func (_u *KitArtifactClaimUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *KitArtifactClaimUpdate {
 	_u.modifiers = append(_u.modifiers, modifiers...)
@@ -67,6 +81,9 @@ func (_u *KitArtifactClaimUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)
 }
 
 func (_u *KitArtifactClaimUpdate) sqlSave(ctx context.Context) (_node int, err error) {
+	if err := _u.check(); err != nil {
+		return _node, err
+	}
 	_spec := sqlgraph.NewUpdateSpec(kitartifactclaim.Table, kitartifactclaim.Columns, sqlgraph.NewFieldSpec(kitartifactclaim.FieldID, field.TypeString))
 	if ps := _u.mutation.predicates; len(ps) > 0 {
 		_spec.Predicate = func(selector *sql.Selector) {
@@ -74,12 +91,6 @@ func (_u *KitArtifactClaimUpdate) sqlSave(ctx context.Context) (_node int, err e
 				ps[i](selector)
 			}
 		}
-	}
-	if _u.mutation.SupportSetIDCleared() {
-		_spec.ClearField(kitartifactclaim.FieldSupportSetID, field.TypeString)
-	}
-	if _u.mutation.VerificationIDCleared() {
-		_spec.ClearField(kitartifactclaim.FieldVerificationID, field.TypeString)
 	}
 	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
@@ -148,6 +159,20 @@ func (_u *KitArtifactClaimUpdateOne) ExecX(ctx context.Context) {
 	}
 }
 
+// check runs all checks and user-defined validators on the builder.
+func (_u *KitArtifactClaimUpdateOne) check() error {
+	if _u.mutation.ArtifactRevisionCleared() && len(_u.mutation.ArtifactRevisionIDs()) > 0 {
+		return errors.New(`ent: clearing a required unique edge "KitArtifactClaim.artifact_revision"`)
+	}
+	if _u.mutation.ClaimCleared() && len(_u.mutation.ClaimIDs()) > 0 {
+		return errors.New(`ent: clearing a required unique edge "KitArtifactClaim.claim"`)
+	}
+	if _u.mutation.ClaimVersionCleared() && len(_u.mutation.ClaimVersionIDs()) > 0 {
+		return errors.New(`ent: clearing a required unique edge "KitArtifactClaim.claim_version"`)
+	}
+	return nil
+}
+
 // Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
 func (_u *KitArtifactClaimUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *KitArtifactClaimUpdateOne {
 	_u.modifiers = append(_u.modifiers, modifiers...)
@@ -155,6 +180,9 @@ func (_u *KitArtifactClaimUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuild
 }
 
 func (_u *KitArtifactClaimUpdateOne) sqlSave(ctx context.Context) (_node *KitArtifactClaim, err error) {
+	if err := _u.check(); err != nil {
+		return _node, err
+	}
 	_spec := sqlgraph.NewUpdateSpec(kitartifactclaim.Table, kitartifactclaim.Columns, sqlgraph.NewFieldSpec(kitartifactclaim.FieldID, field.TypeString))
 	id, ok := _u.mutation.ID()
 	if !ok {
@@ -179,12 +207,6 @@ func (_u *KitArtifactClaimUpdateOne) sqlSave(ctx context.Context) (_node *KitArt
 				ps[i](selector)
 			}
 		}
-	}
-	if _u.mutation.SupportSetIDCleared() {
-		_spec.ClearField(kitartifactclaim.FieldSupportSetID, field.TypeString)
-	}
-	if _u.mutation.VerificationIDCleared() {
-		_spec.ClearField(kitartifactclaim.FieldVerificationID, field.TypeString)
 	}
 	_spec.AddModifiers(_u.modifiers...)
 	_node = &KitArtifactClaim{config: _u.config}

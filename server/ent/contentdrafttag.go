@@ -10,6 +10,7 @@ import (
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/sql"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/contentdrafttag"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/socialset"
 )
 
 // ContentDraftTag is the model entity for the ContentDraftTag schema.
@@ -26,8 +27,31 @@ type ContentDraftTag struct {
 	// Color holds the value of the "color" field.
 	Color string `json:"color,omitempty"`
 	// CreatedAt holds the value of the "created_at" field.
-	CreatedAt    time.Time `json:"created_at,omitempty"`
+	CreatedAt time.Time `json:"created_at,omitempty"`
+	// Edges holds the relations/edges for other nodes in the graph.
+	// The values are being populated by the ContentDraftTagQuery when eager-loading is set.
+	Edges        ContentDraftTagEdges `json:"edges"`
 	selectValues sql.SelectValues
+}
+
+// ContentDraftTagEdges holds the relations/edges for other nodes in the graph.
+type ContentDraftTagEdges struct {
+	// SocialSet holds the value of the social_set edge.
+	SocialSet *SocialSet `json:"social_set,omitempty"`
+	// loadedTypes holds the information for reporting if a
+	// type was loaded (or requested) in eager-loading or not.
+	loadedTypes [1]bool
+}
+
+// SocialSetOrErr returns the SocialSet value or an error if the edge
+// was not loaded in eager-loading, or loaded but was not found.
+func (e ContentDraftTagEdges) SocialSetOrErr() (*SocialSet, error) {
+	if e.SocialSet != nil {
+		return e.SocialSet, nil
+	} else if e.loadedTypes[0] {
+		return nil, &NotFoundError{label: socialset.Label}
+	}
+	return nil, &NotLoadedError{edge: "social_set"}
 }
 
 // scanValues returns the types for scanning values from sql.Rows.
@@ -101,6 +125,11 @@ func (_m *ContentDraftTag) assignValues(columns []string, values []any) error {
 // This includes values selected through modifiers, order, etc.
 func (_m *ContentDraftTag) Value(name string) (ent.Value, error) {
 	return _m.selectValues.Get(name)
+}
+
+// QuerySocialSet queries the "social_set" edge of the ContentDraftTag entity.
+func (_m *ContentDraftTag) QuerySocialSet() *SocialSetQuery {
+	return NewContentDraftTagClient(_m.config).QuerySocialSet(_m)
 }
 
 // Update returns a builder for updating this ContentDraftTag.

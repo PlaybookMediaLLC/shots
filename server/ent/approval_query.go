@@ -4,6 +4,7 @@ package ent
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"math"
 
@@ -366,6 +367,12 @@ func (_q *ApprovalQuery) prepareQuery(ctx context.Context) error {
 			return err
 		}
 		_q.sql = prev
+	}
+	if approval.Policy == nil {
+		return errors.New("ent: uninitialized approval.Policy (forgotten import ent/runtime?)")
+	}
+	if err := approval.Policy.EvalQuery(ctx, _q); err != nil {
+		return err
 	}
 	return nil
 }

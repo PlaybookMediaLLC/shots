@@ -79,7 +79,9 @@ func (_c *OrderItemsCreate) Mutation() *OrderItemsMutation {
 
 // Save creates the OrderItems in the database.
 func (_c *OrderItemsCreate) Save(ctx context.Context) (*OrderItems, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -106,11 +108,15 @@ func (_c *OrderItemsCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *OrderItemsCreate) defaults() {
+func (_c *OrderItemsCreate) defaults() error {
 	if _, ok := _c.mutation.ID(); !ok {
+		if orderitems.DefaultID == nil {
+			return fmt.Errorf("ent: uninitialized orderitems.DefaultID (forgotten import ent/runtime?)")
+		}
 		v := orderitems.DefaultID()
 		_c.mutation.SetID(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.

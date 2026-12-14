@@ -8,7 +8,9 @@ import (
 	"strconv"
 	"time"
 
+	"entgo.io/ent"
 	"entgo.io/ent/dialect/sql"
+	"entgo.io/ent/dialect/sql/sqlgraph"
 )
 
 const (
@@ -48,8 +50,17 @@ const (
 	FieldCreatedAt = "createdAt"
 	// FieldUpdatedAt holds the string denoting the updated_at field in the database.
 	FieldUpdatedAt = "updatedAt"
+	// EdgeNote holds the string denoting the note edge name in mutations.
+	EdgeNote = "note"
 	// Table holds the table name of the voiceaudiorun in the database.
 	Table = "voice_audio_run"
+	// NoteTable is the table that holds the note relation/edge.
+	NoteTable = "voice_audio_run"
+	// NoteInverseTable is the table name for the VoiceNote entity.
+	// It exists in this package in order to avoid circular dependency with the "voicenote" package.
+	NoteInverseTable = "voice_note"
+	// NoteColumn is the table column denoting the note relation/edge.
+	NoteColumn = "noteId"
 )
 
 // Columns holds all SQL columns for voiceaudiorun fields.
@@ -83,7 +94,14 @@ func ValidColumn(column string) bool {
 	return false
 }
 
+// Note that the variables below are initialized by the runtime
+// package on the initialization of the application. Therefore,
+// it should be imported in the main as follows:
+//
+//	import _ "github.com/PlaybookMediaLLC/screenshot-studio/services/ent/runtime"
 var (
+	Hooks  [1]ent.Hook
+	Policy ent.Policy
 	// RunIndexValidator is a validator for the "run_index" field. It is called by the builders before save.
 	RunIndexValidator func(int) error
 	// StartOffsetMsValidator is a validator for the "start_offset_ms" field. It is called by the builders before save.
@@ -212,6 +230,20 @@ func ByCreatedAt(opts ...sql.OrderTermOption) OrderOption {
 // ByUpdatedAt orders the results by the updated_at field.
 func ByUpdatedAt(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldUpdatedAt, opts...).ToFunc()
+}
+
+// ByNoteField orders the results by note field.
+func ByNoteField(field string, opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newNoteStep(), sql.OrderByField(field, opts...))
+	}
+}
+func newNoteStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(NoteInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.M2O, true, NoteTable, NoteColumn),
+	)
 }
 
 // MarshalGQL implements graphql.Marshaler interface.

@@ -12,6 +12,8 @@ import (
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/auditdraindelivery"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/auditlog"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/auditoutbox"
 )
 
@@ -49,6 +51,26 @@ func (_c *AuditOutboxCreate) SetID(v string) *AuditOutboxCreate {
 	return _c
 }
 
+// SetAuditLog sets the "audit_log" edge to the AuditLog entity.
+func (_c *AuditOutboxCreate) SetAuditLog(v *AuditLog) *AuditOutboxCreate {
+	return _c.SetAuditLogID(v.ID)
+}
+
+// AddDeliveryIDs adds the "deliveries" edge to the AuditDrainDelivery entity by IDs.
+func (_c *AuditOutboxCreate) AddDeliveryIDs(ids ...string) *AuditOutboxCreate {
+	_c.mutation.AddDeliveryIDs(ids...)
+	return _c
+}
+
+// AddDeliveries adds the "deliveries" edges to the AuditDrainDelivery entity.
+func (_c *AuditOutboxCreate) AddDeliveries(v ...*AuditDrainDelivery) *AuditOutboxCreate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddDeliveryIDs(ids...)
+}
+
 // Mutation returns the AuditOutboxMutation object of the builder.
 func (_c *AuditOutboxCreate) Mutation() *AuditOutboxMutation {
 	return _c.mutation
@@ -56,7 +78,9 @@ func (_c *AuditOutboxCreate) Mutation() *AuditOutboxMutation {
 
 // Save creates the AuditOutbox in the database.
 func (_c *AuditOutboxCreate) Save(ctx context.Context) (*AuditOutbox, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -83,11 +107,15 @@ func (_c *AuditOutboxCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *AuditOutboxCreate) defaults() {
+func (_c *AuditOutboxCreate) defaults() error {
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if auditoutbox.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized auditoutbox.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := auditoutbox.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -97,6 +125,9 @@ func (_c *AuditOutboxCreate) check() error {
 	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
 		return &ValidationError{Name: "created_at", err: errors.New(`ent: missing required field "AuditOutbox.created_at"`)}
+	}
+	if len(_c.mutation.AuditLogIDs()) == 0 {
+		return &ValidationError{Name: "audit_log", err: errors.New(`ent: missing required edge "AuditOutbox.audit_log"`)}
 	}
 	return nil
 }
@@ -134,13 +165,42 @@ func (_c *AuditOutboxCreate) createSpec() (*AuditOutbox, *sqlgraph.CreateSpec) {
 		_node.ID = id
 		_spec.ID.Value = id
 	}
-	if value, ok := _c.mutation.AuditLogID(); ok {
-		_spec.SetField(auditoutbox.FieldAuditLogID, field.TypeString, value)
-		_node.AuditLogID = value
-	}
 	if value, ok := _c.mutation.CreatedAt(); ok {
 		_spec.SetField(auditoutbox.FieldCreatedAt, field.TypeTime, value)
 		_node.CreatedAt = value
+	}
+	if nodes := _c.mutation.AuditLogIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2O,
+			Inverse: true,
+			Table:   auditoutbox.AuditLogTable,
+			Columns: []string{auditoutbox.AuditLogColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(auditlog.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_node.AuditLogID = nodes[0]
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.DeliveriesIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   auditoutbox.DeliveriesTable,
+			Columns: []string{auditoutbox.DeliveriesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(auditdraindelivery.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
 	}
 	return _node, _spec
 }

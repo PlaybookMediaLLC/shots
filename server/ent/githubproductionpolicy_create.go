@@ -81,7 +81,9 @@ func (_c *GitHubProductionPolicyCreate) Mutation() *GitHubProductionPolicyMutati
 
 // Save creates the GitHubProductionPolicy in the database.
 func (_c *GitHubProductionPolicyCreate) Save(ctx context.Context) (*GitHubProductionPolicy, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -108,11 +110,15 @@ func (_c *GitHubProductionPolicyCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *GitHubProductionPolicyCreate) defaults() {
+func (_c *GitHubProductionPolicyCreate) defaults() error {
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if githubproductionpolicy.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized githubproductionpolicy.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := githubproductionpolicy.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.

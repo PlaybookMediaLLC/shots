@@ -26,10 +26,12 @@ import (
 	entsql "entgo.io/ent/dialect/sql"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/agentauthorization"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/product"
+	socialdatabase "github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/database"
 	social "github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/ent"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/ent/oauthapp"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/helpers"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/ids"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/tenantctx"
 )
 
 const (
@@ -47,14 +49,32 @@ type Registry struct {
 	lastPruned time.Time
 }
 
-// New reads clients through db, the shared PostgreSQL database.
+// New reads clients through db, the shared PostgreSQL database, using the
+// canonical socialdatabase.NewClient factory so runtime hooks, interceptors,
+// and fail-closed privacy policies apply consistently.
 func New(db *sql.DB) *Registry {
-	return &Registry{client: social.NewClient(social.Driver(entsql.OpenDB(dialect.Postgres, db)))}
+	return &Registry{client: socialdatabase.NewClient(entsql.OpenDB(dialect.Postgres, db))}
+}
+
+// withOAuthAppSystemViewer attaches an explicit audited SystemViewer for
+// global dynamic OAuthApp operations (which have organizationId = NULL and
+// precede workspace consent), preserving any correlation RequestID from ctx.
+func withOAuthAppSystemViewer(ctx context.Context, reason string) context.Context {
+	var requestID string
+	if v, ok := tenantctx.FromContext(ctx); ok {
+		requestID = v.RequestID()
+	}
+	return tenantctx.WithSystemViewer(ctx, tenantctx.SystemViewer{
+		Reason:    reason,
+		RequestID: requestID,
+		Source:    "agentclients",
+	})
 }
 
 // FindAgentClient returns the live client with clientID, or nil.
 func (r *Registry) FindAgentClient(ctx context.Context, clientID string) (*product.AgentClient, error) {
-	app, err := r.client.OAuthApp.Query().Where(oauthapp.ClientID(clientID), oauthapp.DeletedAtIsNil()).First(ctx)
+	sysCtx := withOAuthAppSystemViewer(ctx, "agentclients:oauth-app-lookup")
+	app, err := r.client.OAuthApp.Query().Where(oauthapp.ClientID(clientID), oauthapp.DeletedAtIsNil()).First(sysCtx)
 	if social.IsNotFound(err) {
 		return nil, nil
 	}
@@ -243,8 +263,9 @@ func (r *Registry) RegisterAgentClient(ctx context.Context, request Registration
 	if err != nil {
 		return nil, err
 	}
+	sysCtx := withOAuthAppSystemViewer(ctx, "agentclients:oauth-app-register")
 	app, err := r.client.OAuthApp.Create().SetName(out.ClientName).SetRedirectURL(redirectURIs[0]).SetRedirectUris(string(redirects)).
-		SetClientID(out.ClientID).SetNillableClientSecret(sealed).SetTokenEndpointAuthMethod(method).SetDynamic(true).Save(ctx)
+		SetClientID(out.ClientID).SetNillableClientSecret(sealed).SetTokenEndpointAuthMethod(method).SetDynamic(true).Save(sysCtx)
 	if err != nil {
 		return nil, err
 	}
@@ -290,14 +311,16 @@ func (r *Registry) pruneAbandoned(ctx context.Context) (int, error) {
 		s.Where(entsql.NotExists(entsql.Select(t.C(agentauthorization.FieldID)).From(t).
 			Where(entsql.ColumnsEQ(t.C(agentauthorization.FieldClientID), s.C(oauthapp.FieldClientID)))))
 	}
+	sysCtx := tenantctx.WithSkipSoftDelete(withOAuthAppSystemViewer(ctx, "agentclients:oauth-app-prune"))
 	return r.client.OAuthApp.Delete().Where(oauthapp.Dynamic(true), oauthapp.CreatedAtLT(time.Now().Add(-30*24*time.Hour)),
-		oauthapp.Not(oauthapp.HasAuthorizations()), oauthapp.Not(oauthapp.HasSelfHostedAuthorizations()), notConsented).Exec(ctx)
+		oauthapp.Not(oauthapp.HasAuthorizations()), oauthapp.Not(oauthapp.HasSelfHostedAuthorizations()), notConsented).Exec(sysCtx)
 }
 
 // AuthenticateAgentClient reports whether secret authenticates clientID at
 // the token endpoint. A public client proves itself with PKCE instead.
 func (r *Registry) AuthenticateAgentClient(ctx context.Context, clientID, secret string) (bool, error) {
-	app, err := r.client.OAuthApp.Query().Where(oauthapp.ClientID(clientID), oauthapp.DeletedAtIsNil()).First(ctx)
+	sysCtx := withOAuthAppSystemViewer(ctx, "agentclients:oauth-app-auth")
+	app, err := r.client.OAuthApp.Query().Where(oauthapp.ClientID(clientID), oauthapp.DeletedAtIsNil()).First(sysCtx)
 	if social.IsNotFound(err) {
 		return false, nil
 	}

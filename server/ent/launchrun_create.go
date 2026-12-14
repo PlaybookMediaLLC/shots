@@ -230,7 +230,9 @@ func (_c *LaunchRunCreate) Mutation() *LaunchRunMutation {
 
 // Save creates the LaunchRun in the database.
 func (_c *LaunchRunCreate) Save(ctx context.Context) (*LaunchRun, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -257,12 +259,15 @@ func (_c *LaunchRunCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *LaunchRunCreate) defaults() {
+func (_c *LaunchRunCreate) defaults() error {
 	if _, ok := _c.mutation.Status(); !ok {
 		v := launchrun.DefaultStatus
 		_c.mutation.SetStatus(v)
 	}
 	if _, ok := _c.mutation.StartedAt(); !ok {
+		if launchrun.DefaultStartedAt == nil {
+			return fmt.Errorf("ent: uninitialized launchrun.DefaultStartedAt (forgotten import ent/runtime?)")
+		}
 		v := launchrun.DefaultStartedAt()
 		_c.mutation.SetStartedAt(v)
 	}
@@ -282,6 +287,7 @@ func (_c *LaunchRunCreate) defaults() {
 		v := launchrun.DefaultCostCents
 		_c.mutation.SetCostCents(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.

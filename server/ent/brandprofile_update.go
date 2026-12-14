@@ -156,7 +156,9 @@ func (_u *BrandProfileUpdate) Mutation() *BrandProfileMutation {
 
 // Save executes the query and returns the number of nodes affected by the update operation.
 func (_u *BrandProfileUpdate) Save(ctx context.Context) (int, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return 0, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -183,11 +185,15 @@ func (_u *BrandProfileUpdate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *BrandProfileUpdate) defaults() {
+func (_u *BrandProfileUpdate) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if brandprofile.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized brandprofile.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := brandprofile.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
@@ -408,7 +414,9 @@ func (_u *BrandProfileUpdateOne) Select(field string, fields ...string) *BrandPr
 
 // Save executes the query and returns the updated BrandProfile entity.
 func (_u *BrandProfileUpdateOne) Save(ctx context.Context) (*BrandProfile, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -435,11 +443,15 @@ func (_u *BrandProfileUpdateOne) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *BrandProfileUpdateOne) defaults() {
+func (_u *BrandProfileUpdateOne) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if brandprofile.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized brandprofile.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := brandprofile.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // Modify adds a statement modifier for attaching custom logic to the UPDATE statement.

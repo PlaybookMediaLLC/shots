@@ -39,7 +39,7 @@ func TestDraftUpdatedWebhook(t *testing.T) {
 		t.Fatal(err)
 	}
 	query := w.db.Client.OutboxEvent.Query().Where(outboxevent.OrganizationID(w.org), outboxevent.Type("webhook.draft.updated"))
-	events, err := query.All(w.ctx)
+	events, err := query.All(testFixtureCtx(w.ctx))
 	if err != nil || len(events) != 1 {
 		t.Fatalf("events=%d: %v", len(events), err)
 	}
@@ -53,7 +53,7 @@ func TestDraftUpdatedWebhook(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	deliveries, err := w.db.Client.WebhookDelivery.Query().Where(webhookdelivery.SubscriptionID(subscription.Webhook.ID)).All(w.ctx)
+	deliveries, err := w.db.Client.WebhookDelivery.Query().Where(webhookdelivery.SubscriptionID(subscription.Webhook.ID)).All(testFixtureCtx(w.ctx))
 	if err != nil || len(deliveries) != 1 {
 		t.Fatalf("fanout duplicated edit: %d %v", len(deliveries), err)
 	}
@@ -63,7 +63,7 @@ func TestDraftUpdatedWebhook(t *testing.T) {
 	if _, err := dispatcher.Deliver(w.ctx); err != nil {
 		t.Fatal(err)
 	}
-	delivery, err := w.db.Client.WebhookDelivery.Get(w.ctx, deliveries[0].ID)
+	delivery, err := w.db.Client.WebhookDelivery.Get(testFixtureCtx(w.ctx), deliveries[0].ID)
 	if err != nil || delivery.Status != webhookdelivery.StatusDEAD || delivery.ErrorClass == nil || *delivery.ErrorClass != webhooks.ErrorResourcePrivate {
 		t.Fatalf("private delivery was not stopped: %+v %v", delivery, err)
 	}
@@ -75,7 +75,7 @@ func TestDraftUpdatedWebhook(t *testing.T) {
 	if _, err := w.repo.UpdateContentDraft(w.ctx, w.owner, draft.ID, ContentDraftUpdate{BaseVersion: current.Version, PlainText: &text}); err != nil {
 		t.Fatal(err)
 	}
-	if count, _ := query.Count(w.ctx); count != 1 {
+	if count, _ := query.Count(testFixtureCtx(w.ctx)); count != 1 {
 		t.Fatal("private content emitted a workspace event")
 	}
 }

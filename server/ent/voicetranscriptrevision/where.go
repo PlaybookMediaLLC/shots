@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"entgo.io/ent/dialect/sql"
+	"entgo.io/ent/dialect/sql/sqlgraph"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/predicate"
 )
 
@@ -772,6 +773,29 @@ func CreatedAtLT(v time.Time) predicate.VoiceTranscriptRevision {
 // CreatedAtLTE applies the LTE predicate on the "created_at" field.
 func CreatedAtLTE(v time.Time) predicate.VoiceTranscriptRevision {
 	return predicate.VoiceTranscriptRevision(sql.FieldLTE(FieldCreatedAt, v))
+}
+
+// HasNote applies the HasEdge predicate on the "note" edge.
+func HasNote() predicate.VoiceTranscriptRevision {
+	return predicate.VoiceTranscriptRevision(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, NoteTable, NoteColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasNoteWith applies the HasEdge predicate on the "note" edge with a given conditions (other predicates).
+func HasNoteWith(preds ...predicate.VoiceNote) predicate.VoiceTranscriptRevision {
+	return predicate.VoiceTranscriptRevision(func(s *sql.Selector) {
+		step := newNoteStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
 }
 
 // And groups predicates with the AND operator between them.

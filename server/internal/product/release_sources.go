@@ -14,6 +14,8 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/releasesourcebinding"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/releasesourceobservation"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/sourceapp"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/database"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/database/paging"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/publishing"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/releasefacts"
 )
@@ -141,92 +143,163 @@ func qualificationRevisionSources(ctx context.Context, client *ent.Client, org, 
 
 // Without a release filter, the inbox contains evidence still needing a source choice.
 func (c *Configuration) ListReleaseSources(ctx context.Context, actor Actor, releaseID, cursor string) (*ReleaseSourcePage, error) {
-	if releaseID != "" && !qualificationID(releaseID) || cursor != "" && !qualificationID(cursor) {
+	ctx = ensureActorViewer(ctx, actor)
+	if releaseID != "" && !qualificationID(releaseID) {
 		return nil, ErrInvalidInput
 	}
-	tx, err := c.client.BeginTx(ctx, &sql.TxOptions{Isolation: sql.LevelRepeatableRead, ReadOnly: true})
+	req, err := (paging.PageRequest{
+		Limit:        50,
+		DefaultLimit: 50,
+		MaxLimit:     50,
+		After:        cursor,
+		SortField:    releasesourcebinding.FieldID,
+		SortDir:      paging.Desc,
+	}).Normalize()
 	if err != nil {
-		return nil, err
+		return nil, ErrInvalidInput
 	}
-	defer tx.Rollback()
-	if err := NewConfiguration(tx.Client()).authorizeQualification(ctx, actor, "artifact:read"); err != nil {
-		return nil, err
-	}
-	query := tx.ReleaseSourceBinding.Query().Where(releasesourcebinding.OrganizationID(actor.OrganizationID))
-	if releaseID != "" {
-		query.Where(releasesourcebinding.CanonicalReleaseID(releaseID))
-	} else {
-		query.Where(releasesourcebinding.Or(releasesourcebinding.SelectedObservationIDIsNil(), releasesourcebinding.NeedsResolution(true), func(s *entsql.Selector) {
-			s.Where(entsql.ColumnsNEQ(s.C(releasesourcebinding.FieldSelectedChangeSequence), s.C(releasesourcebinding.FieldChangeSequence)))
-		}))
-	}
+	codec := paging.DefaultCodecFromEnv()
+	var cursorKey *paging.CursorKey
 	if cursor != "" {
-		query.Where(releasesourcebinding.IDLT(cursor))
-	}
-	rows, err := query.Order(ent.Desc(releasesourcebinding.FieldID)).Limit(51).All(ctx)
-	if err != nil {
-		return nil, err
+		decoded, err := codec.DecodeOrResolve(cursor, releasesourcebinding.FieldID, paging.Desc, func(id string) (paging.CursorKey, error) {
+			return paging.NewStringKey(id, id), nil
+		})
+		if err != nil && errors.Is(err, paging.ErrInvalidCursor) && !isVersionedCursorToken(cursor) && qualificationID(cursor) {
+			decoded = paging.Cursor{
+				SortField: releasesourcebinding.FieldID,
+				SortDir:   paging.Desc,
+				Key:       paging.NewStringKey(cursor, cursor),
+				Legacy:    true,
+			}
+			err = nil
+		}
+		if err != nil {
+			if errors.Is(err, paging.ErrInvalidCursor) {
+				return nil, ErrInvalidInput
+			}
+			return nil, err
+		}
+		if decoded.Key.Kind != paging.KindString {
+			return nil, ErrInvalidInput
+		}
+		key := decoded.Key
+		cursorKey = &key
 	}
 	result := &ReleaseSourcePage{}
-	if len(rows) > 50 {
-		rows = rows[:50]
-		result.NextCursor = &rows[len(rows)-1].ID
-	}
-	result.Items, err = releaseSourceRecords(ctx, tx.Client(), actor.OrganizationID, rows)
-	if err != nil {
+	if err := database.WithTxOptions(ctx, c.client, &sql.TxOptions{Isolation: sql.LevelRepeatableRead, ReadOnly: true}, func(tx *ent.Tx) error {
+		if err := NewConfiguration(tx.Client()).authorizeQualification(ctx, actor, "artifact:read"); err != nil {
+			return err
+		}
+		query := tx.ReleaseSourceBinding.Query().Where(releasesourcebinding.OrganizationID(actor.OrganizationID))
+		if releaseID != "" {
+			query.Where(releasesourcebinding.CanonicalReleaseID(releaseID))
+		} else {
+			query.Where(releasesourcebinding.Or(releasesourcebinding.SelectedObservationIDIsNil(), releasesourcebinding.NeedsResolution(true), func(s *entsql.Selector) {
+				s.Where(entsql.ColumnsNEQ(s.C(releasesourcebinding.FieldSelectedChangeSequence), s.C(releasesourcebinding.FieldChangeSequence)))
+			}))
+		}
+		if cursorKey != nil {
+			query.Where(paging.KeysetPredicate(releasesourcebinding.FieldID, "", paging.Desc, *cursorKey, false))
+		}
+		rows, err := query.Order(paging.OrderBy(releasesourcebinding.FieldID, "", paging.Desc, false)).Limit(req.FetchLimit()).All(ctx)
+		if err != nil {
+			return err
+		}
+		paged, err := paging.BuildPage(codec, req, rows, func(row *ent.ReleaseSourceBinding) paging.CursorKey {
+			return paging.NewStringKey(row.ID, row.ID)
+		}, nil)
+		if err != nil {
+			return err
+		}
+		result.NextCursor = paged.NextCursor
+		result.Items, err = releaseSourceRecords(ctx, tx.Client(), actor.OrganizationID, paged.Items)
+		return err
+	}); err != nil {
 		return nil, err
 	}
-	return result, tx.Commit()
+	return result, nil
 }
 
 func (c *Configuration) GetReleaseSourceHistory(ctx context.Context, actor Actor, id, cursor string) (*ReleaseSourceHistory, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if !qualificationID(id) {
 		return nil, ErrInvalidInput
 	}
-	before := int64(0)
+	req, err := (paging.PageRequest{
+		Limit:        50,
+		DefaultLimit: 50,
+		MaxLimit:     50,
+		After:        cursor,
+		SortField:    releasesourceobservation.FieldSequence,
+		SortDir:      paging.Desc,
+	}).Normalize()
+	if err != nil {
+		return nil, ErrInvalidInput
+	}
+	codec := paging.DefaultCodecFromEnv()
+	var cursorKey *paging.CursorKey
 	if cursor != "" {
-		var err error
-		before, err = strconv.ParseInt(cursor, 10, 64)
-		if err != nil || before <= 0 || strconv.FormatInt(before, 10) != cursor {
-			return nil, ErrInvalidInput
+		if isVersionedCursorToken(cursor) {
+			decoded, err := codec.Decode(cursor, releasesourceobservation.FieldSequence, paging.Desc)
+			if err != nil || decoded.Key.Kind != paging.KindInt64 || decoded.Key.Int64 <= 0 {
+				return nil, ErrInvalidInput
+			}
+			key := decoded.Key
+			cursorKey = &key
+		} else {
+			before, err := strconv.ParseInt(cursor, 10, 64)
+			if err != nil || before <= 0 || strconv.FormatInt(before, 10) != cursor {
+				return nil, ErrInvalidInput
+			}
+			key := paging.NewInt64Key(before, cursor)
+			cursorKey = &key
 		}
 	}
-	tx, err := c.client.BeginTx(ctx, &sql.TxOptions{Isolation: sql.LevelRepeatableRead, ReadOnly: true})
-	if err != nil {
+	var result *ReleaseSourceHistory
+	if err := database.WithTxOptions(ctx, c.client, &sql.TxOptions{Isolation: sql.LevelRepeatableRead, ReadOnly: true}, func(tx *ent.Tx) error {
+		if err := NewConfiguration(tx.Client()).authorizeQualification(ctx, actor, "artifact:read"); err != nil {
+			return err
+		}
+		binding, err := tx.ReleaseSourceBinding.Query().Where(releasesourcebinding.OrganizationID(actor.OrganizationID), releasesourcebinding.ID(id)).Only(ctx)
+		if ent.IsNotFound(err) {
+			return publishing.ErrNotFound
+		} else if err != nil {
+			return err
+		}
+		records, err := releaseSourceRecords(ctx, tx.Client(), actor.OrganizationID, []*ent.ReleaseSourceBinding{binding})
+		if err != nil {
+			return err
+		}
+		query := tx.ReleaseSourceObservation.Query().Where(releasesourceobservation.OrganizationID(actor.OrganizationID), releasesourceobservation.BindingID(id))
+		if cursorKey != nil {
+			query.Where(paging.KeysetPredicate(releasesourceobservation.FieldSequence, "", paging.Desc, *cursorKey, false))
+		}
+		rows, err := query.Order(paging.OrderBy(releasesourceobservation.FieldSequence, "", paging.Desc, false)).Limit(req.FetchLimit()).All(ctx)
+		if err != nil {
+			return err
+		}
+		paged, err := paging.BuildPage(codec, req, rows, func(row *ent.ReleaseSourceObservation) paging.CursorKey {
+			return paging.NewInt64Key(row.Sequence, row.ID)
+		}, nil)
+		if err != nil {
+			return err
+		}
+		result = &ReleaseSourceHistory{Source: records[0], Items: make([]ReleaseSourceObservation, 0, len(paged.Items))}
+		if paged.HasNextPage && len(paged.Items) > 0 {
+			// Preserve canonical decimal sequence cursor contract (ADR-0009 /
+			// release_source_observations_integration_test.go) while also
+			// accepting signed v1. cursors on input.
+			next := strconv.FormatInt(paged.Items[len(paged.Items)-1].Sequence, 10)
+			result.NextCursor = &next
+		}
+		for _, row := range paged.Items {
+			result.Items = append(result.Items, releaseSourceObservation(row))
+		}
+		return nil
+	}); err != nil {
 		return nil, err
 	}
-	defer tx.Rollback()
-	if err := NewConfiguration(tx.Client()).authorizeQualification(ctx, actor, "artifact:read"); err != nil {
-		return nil, err
-	}
-	binding, err := tx.ReleaseSourceBinding.Query().Where(releasesourcebinding.OrganizationID(actor.OrganizationID), releasesourcebinding.ID(id)).Only(ctx)
-	if ent.IsNotFound(err) {
-		return nil, publishing.ErrNotFound
-	} else if err != nil {
-		return nil, err
-	}
-	records, err := releaseSourceRecords(ctx, tx.Client(), actor.OrganizationID, []*ent.ReleaseSourceBinding{binding})
-	if err != nil {
-		return nil, err
-	}
-	query := tx.ReleaseSourceObservation.Query().Where(releasesourceobservation.OrganizationID(actor.OrganizationID), releasesourceobservation.BindingID(id))
-	if before > 0 {
-		query.Where(releasesourceobservation.SequenceLT(before))
-	}
-	rows, err := query.Order(ent.Desc(releasesourceobservation.FieldSequence)).Limit(51).All(ctx)
-	if err != nil {
-		return nil, err
-	}
-	result := &ReleaseSourceHistory{Source: records[0], Items: []ReleaseSourceObservation{}}
-	if len(rows) > 50 {
-		rows = rows[:50]
-		cursor := strconv.FormatInt(rows[len(rows)-1].Sequence, 10)
-		result.NextCursor = &cursor
-	}
-	for _, row := range rows {
-		result.Items = append(result.Items, releaseSourceObservation(row))
-	}
-	return result, tx.Commit()
+	return result, nil
 }
 
 func releaseSourceRecords(ctx context.Context, client *ent.Client, org string, rows []*ent.ReleaseSourceBinding) ([]ReleaseSource, error) {

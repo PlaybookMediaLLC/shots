@@ -2243,6 +2243,10 @@ func (_m *ContentDraft) GoString() string {
 	b.WriteString(", ")
 	fmt.Fprintf(&b, "OrganizationID:%#v", _m.OrganizationID)
 	b.WriteString(", ")
+	fmt.Fprintf(&b, "CreatedAt:%#v", _m.CreatedAt)
+	b.WriteString(", ")
+	fmt.Fprintf(&b, "UpdatedAt:%#v", _m.UpdatedAt)
+	b.WriteString(", ")
 	fmt.Fprintf(&b, "Title:%#v", _m.Title)
 	b.WriteString(", ")
 	fmt.Fprintf(&b, "Body:%#v", _m.Body)
@@ -2390,10 +2394,6 @@ func (_m *ContentDraft) GoString() string {
 	} else {
 		fmt.Fprintf(&b, "UpdatedByUserID:%#v", *_m.UpdatedByUserID)
 	}
-	b.WriteString(", ")
-	fmt.Fprintf(&b, "CreatedAt:%#v", _m.CreatedAt)
-	b.WriteString(", ")
-	fmt.Fprintf(&b, "UpdatedAt:%#v", _m.UpdatedAt)
 	b.WriteByte('}')
 	return b.String()
 }
@@ -9269,6 +9269,8 @@ func (_m *WorkspaceCreditGrant) GoString() string {
 	b.WriteString(", ")
 	fmt.Fprintf(&b, "OrganizationID:%#v", _m.OrganizationID)
 	b.WriteString(", ")
+	fmt.Fprintf(&b, "CreatedAt:%#v", _m.CreatedAt)
+	b.WriteString(", ")
 	fmt.Fprintf(&b, "Provider:%#v", _m.Provider)
 	b.WriteString(", ")
 	fmt.Fprintf(&b, "Reference:%#v", _m.Reference)
@@ -9276,8 +9278,6 @@ func (_m *WorkspaceCreditGrant) GoString() string {
 	fmt.Fprintf(&b, "Credits:%#v", _m.Credits)
 	b.WriteString(", ")
 	fmt.Fprintf(&b, "Remaining:%#v", _m.Remaining)
-	b.WriteString(", ")
-	fmt.Fprintf(&b, "CreatedAt:%#v", _m.CreatedAt)
 	b.WriteByte('}')
 	return b.String()
 }

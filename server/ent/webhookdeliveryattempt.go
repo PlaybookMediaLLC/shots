@@ -9,6 +9,7 @@ import (
 
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/sql"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/webhookdelivery"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/webhookdeliveryattempt"
 )
 
@@ -32,8 +33,31 @@ type WebhookDeliveryAttempt struct {
 	// ResponseStatus holds the value of the "response_status" field.
 	ResponseStatus *int `json:"response_status,omitempty"`
 	// ErrorClass holds the value of the "error_class" field.
-	ErrorClass   *string `json:"error_class,omitempty"`
+	ErrorClass *string `json:"error_class,omitempty"`
+	// Edges holds the relations/edges for other nodes in the graph.
+	// The values are being populated by the WebhookDeliveryAttemptQuery when eager-loading is set.
+	Edges        WebhookDeliveryAttemptEdges `json:"edges"`
 	selectValues sql.SelectValues
+}
+
+// WebhookDeliveryAttemptEdges holds the relations/edges for other nodes in the graph.
+type WebhookDeliveryAttemptEdges struct {
+	// Delivery holds the value of the delivery edge.
+	Delivery *WebhookDelivery `json:"delivery,omitempty"`
+	// loadedTypes holds the information for reporting if a
+	// type was loaded (or requested) in eager-loading or not.
+	loadedTypes [1]bool
+}
+
+// DeliveryOrErr returns the Delivery value or an error if the edge
+// was not loaded in eager-loading, or loaded but was not found.
+func (e WebhookDeliveryAttemptEdges) DeliveryOrErr() (*WebhookDelivery, error) {
+	if e.Delivery != nil {
+		return e.Delivery, nil
+	} else if e.loadedTypes[0] {
+		return nil, &NotFoundError{label: webhookdelivery.Label}
+	}
+	return nil, &NotLoadedError{edge: "delivery"}
 }
 
 // scanValues returns the types for scanning values from sql.Rows.
@@ -129,6 +153,11 @@ func (_m *WebhookDeliveryAttempt) assignValues(columns []string, values []any) e
 // This includes values selected through modifiers, order, etc.
 func (_m *WebhookDeliveryAttempt) Value(name string) (ent.Value, error) {
 	return _m.selectValues.Get(name)
+}
+
+// QueryDelivery queries the "delivery" edge of the WebhookDeliveryAttempt entity.
+func (_m *WebhookDeliveryAttempt) QueryDelivery() *WebhookDeliveryQuery {
+	return NewWebhookDeliveryAttemptClient(_m.config).QueryDelivery(_m)
 }
 
 // Update returns a builder for updating this WebhookDeliveryAttempt.

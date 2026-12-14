@@ -178,7 +178,9 @@ func (_c *PageKnowledgeCreate) Mutation() *PageKnowledgeMutation {
 
 // Save creates the PageKnowledge in the database.
 func (_c *PageKnowledgeCreate) Save(ctx context.Context) (*PageKnowledge, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -205,7 +207,7 @@ func (_c *PageKnowledgeCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *PageKnowledgeCreate) defaults() {
+func (_c *PageKnowledgeCreate) defaults() error {
 	if _, ok := _c.mutation.Title(); !ok {
 		v := pageknowledge.DefaultTitle
 		_c.mutation.SetTitle(v)
@@ -223,13 +225,20 @@ func (_c *PageKnowledgeCreate) defaults() {
 		_c.mutation.SetHTTPStatus(v)
 	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if pageknowledge.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized pageknowledge.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := pageknowledge.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
 	if _, ok := _c.mutation.UpdatedAt(); !ok {
+		if pageknowledge.DefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized pageknowledge.DefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := pageknowledge.DefaultUpdatedAt()
 		_c.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.

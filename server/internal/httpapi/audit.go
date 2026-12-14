@@ -26,7 +26,7 @@ func (s *Server) listAuditLogs(w http.ResponseWriter, r *http.Request) {
 		input.Limit = parsed
 	}
 	if input.Limit < 1 || input.Limit > 100 || len(input.Action) > 120 || len(input.ActorUserID) > 128 ||
-		len(input.Cursor) > 128 || len(input.EntityType) > 120 || len(input.Search) > 200 ||
+		len(input.Cursor) > maxOpaqueCursorLength || len(input.EntityType) > 120 || len(input.Search) > 200 ||
 		len(input.IPHash) > 128 || len(input.UserAgentSummary) > 300 ||
 		(input.Outcome != "" && input.Outcome != "SUCCEEDED" && input.Outcome != "FAILED" && input.Outcome != "DENIED") {
 		writeError(w, http.StatusBadRequest, "invalid audit log query")

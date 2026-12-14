@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"time"
 
+	"entgo.io/ent"
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 )
@@ -47,6 +48,8 @@ const (
 	FieldUpdatedAt = "updatedAt"
 	// EdgeScheduledPosts holds the string denoting the scheduled_posts edge name in mutations.
 	EdgeScheduledPosts = "scheduled_posts"
+	// EdgeSocialSet holds the string denoting the social_set edge name in mutations.
+	EdgeSocialSet = "social_set"
 	// Table holds the table name of the channelconnection in the database.
 	Table = "channel_connection"
 	// ScheduledPostsTable is the table that holds the scheduled_posts relation/edge.
@@ -56,6 +59,13 @@ const (
 	ScheduledPostsInverseTable = "scheduled_post"
 	// ScheduledPostsColumn is the table column denoting the scheduled_posts relation/edge.
 	ScheduledPostsColumn = "channelConnectionId"
+	// SocialSetTable is the table that holds the social_set relation/edge.
+	SocialSetTable = "channel_connection"
+	// SocialSetInverseTable is the table name for the SocialSet entity.
+	// It exists in this package in order to avoid circular dependency with the "socialset" package.
+	SocialSetInverseTable = "social_set"
+	// SocialSetColumn is the table column denoting the social_set relation/edge.
+	SocialSetColumn = "socialSetId"
 )
 
 // Columns holds all SQL columns for channelconnection fields.
@@ -87,7 +97,14 @@ func ValidColumn(column string) bool {
 	return false
 }
 
+// Note that the variables below are initialized by the runtime
+// package on the initialization of the application. Therefore,
+// it should be imported in the main as follows:
+//
+//	import _ "github.com/PlaybookMediaLLC/screenshot-studio/services/ent/runtime"
 var (
+	Hooks  [1]ent.Hook
+	Policy ent.Policy
 	// DefaultProvider holds the default value on creation for the "provider" field.
 	DefaultProvider string
 	// ExternalAccountIDValidator is a validator for the "external_account_id" field. It is called by the builders before save.
@@ -219,11 +236,25 @@ func ByScheduledPosts(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
 		sqlgraph.OrderByNeighborTerms(s, newScheduledPostsStep(), append([]sql.OrderTerm{term}, terms...)...)
 	}
 }
+
+// BySocialSetField orders the results by social_set field.
+func BySocialSetField(field string, opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newSocialSetStep(), sql.OrderByField(field, opts...))
+	}
+}
 func newScheduledPostsStep() *sqlgraph.Step {
 	return sqlgraph.NewStep(
 		sqlgraph.From(Table, FieldID),
 		sqlgraph.To(ScheduledPostsInverseTable, FieldID),
 		sqlgraph.Edge(sqlgraph.O2M, false, ScheduledPostsTable, ScheduledPostsColumn),
+	)
+}
+func newSocialSetStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(SocialSetInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.M2O, true, SocialSetTable, SocialSetColumn),
 	)
 }
 

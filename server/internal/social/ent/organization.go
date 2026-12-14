@@ -18,6 +18,12 @@ type Organization struct {
 	config `json:"-"`
 	// ID of the ent.
 	ID string `json:"id,omitempty"`
+	// CreatedAt holds the value of the "created_at" field.
+	CreatedAt time.Time `json:"created_at,omitempty"`
+	// UpdatedAt holds the value of the "updated_at" field.
+	UpdatedAt time.Time `json:"updated_at,omitempty"`
+	// DeletedAt holds the value of the "deleted_at" field.
+	DeletedAt *time.Time `json:"deleted_at,omitempty"`
 	// Name holds the value of the "name" field.
 	Name string `json:"name,omitempty"`
 	// Description holds the value of the "description" field.
@@ -28,12 +34,6 @@ type Organization struct {
 	PaymentID *string `json:"payment_id,omitempty"`
 	// StreakSince holds the value of the "streak_since" field.
 	StreakSince *time.Time `json:"streak_since,omitempty"`
-	// CreatedAt holds the value of the "created_at" field.
-	CreatedAt time.Time `json:"created_at,omitempty"`
-	// UpdatedAt holds the value of the "updated_at" field.
-	UpdatedAt time.Time `json:"updated_at,omitempty"`
-	// DeletedAt holds the value of the "deleted_at" field.
-	DeletedAt *time.Time `json:"deleted_at,omitempty"`
 	// AllowTrial holds the value of the "allow_trial" field.
 	AllowTrial bool `json:"allow_trial,omitempty"`
 	// IsTrailing holds the value of the "is_trailing" field.
@@ -98,7 +98,30 @@ type OrganizationEdges struct {
 	OauthAuthorizations []*OAuthAuthorization `json:"oauthAuthorizations,omitempty"`
 	// loadedTypes holds the information for reporting if a
 	// type was loaded (or requested) in eager-loading or not.
-	loadedTypes [24]bool
+	loadedTypes              [24]bool
+	namedAutoPost            map[string][]*AutoPost
+	namedComments            map[string][]*Comments
+	namedCredits             map[string][]*Credits
+	namedClippings           map[string][]*Clipping
+	namedCustomers           map[string][]*Customer
+	namedErrors              map[string][]*Errors
+	namedGithub              map[string][]*GitHub
+	namedIntegration         map[string][]*Integration
+	namedMedia               map[string][]*Media
+	namedBuyerOrganization   map[string][]*MessagesGroup
+	namedNotifications       map[string][]*Notifications
+	namedPlugs               map[string][]*Plugs
+	namedPost                map[string][]*Post
+	namedSubmittedPost       map[string][]*Post
+	namedSets                map[string][]*Sets
+	namedSignatures          map[string][]*Signatures
+	namedTags                map[string][]*Tags
+	namedThirdParty          map[string][]*ThirdParty
+	namedUsedCodes           map[string][]*UsedCodes
+	namedUsers               map[string][]*UserOrganization
+	namedWebhooks            map[string][]*Webhooks
+	namedOauthApp            map[string][]*OAuthApp
+	namedOauthAuthorizations map[string][]*OAuthAuthorization
 }
 
 // AutoPostOrErr returns the AutoPost value or an error if the edge
@@ -328,7 +351,7 @@ func (*Organization) scanValues(columns []string) ([]any, error) {
 			values[i] = new(sql.NullBool)
 		case organization.FieldID, organization.FieldName, organization.FieldDescription, organization.FieldAPIKey, organization.FieldPaymentID, organization.FieldShortlink:
 			values[i] = new(sql.NullString)
-		case organization.FieldStreakSince, organization.FieldCreatedAt, organization.FieldUpdatedAt, organization.FieldDeletedAt:
+		case organization.FieldCreatedAt, organization.FieldUpdatedAt, organization.FieldDeletedAt, organization.FieldStreakSince:
 			values[i] = new(sql.NullTime)
 		default:
 			values[i] = new(sql.UnknownType)
@@ -350,6 +373,25 @@ func (_m *Organization) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field id", values[i])
 			} else if value.Valid {
 				_m.ID = value.String
+			}
+		case organization.FieldCreatedAt:
+			if value, ok := values[i].(*sql.NullTime); !ok {
+				return fmt.Errorf("unexpected type %T for field created_at", values[i])
+			} else if value.Valid {
+				_m.CreatedAt = value.Time
+			}
+		case organization.FieldUpdatedAt:
+			if value, ok := values[i].(*sql.NullTime); !ok {
+				return fmt.Errorf("unexpected type %T for field updated_at", values[i])
+			} else if value.Valid {
+				_m.UpdatedAt = value.Time
+			}
+		case organization.FieldDeletedAt:
+			if value, ok := values[i].(*sql.NullTime); !ok {
+				return fmt.Errorf("unexpected type %T for field deleted_at", values[i])
+			} else if value.Valid {
+				_m.DeletedAt = new(time.Time)
+				*_m.DeletedAt = value.Time
 			}
 		case organization.FieldName:
 			if value, ok := values[i].(*sql.NullString); !ok {
@@ -384,25 +426,6 @@ func (_m *Organization) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.StreakSince = new(time.Time)
 				*_m.StreakSince = value.Time
-			}
-		case organization.FieldCreatedAt:
-			if value, ok := values[i].(*sql.NullTime); !ok {
-				return fmt.Errorf("unexpected type %T for field created_at", values[i])
-			} else if value.Valid {
-				_m.CreatedAt = value.Time
-			}
-		case organization.FieldUpdatedAt:
-			if value, ok := values[i].(*sql.NullTime); !ok {
-				return fmt.Errorf("unexpected type %T for field updated_at", values[i])
-			} else if value.Valid {
-				_m.UpdatedAt = value.Time
-			}
-		case organization.FieldDeletedAt:
-			if value, ok := values[i].(*sql.NullTime); !ok {
-				return fmt.Errorf("unexpected type %T for field deleted_at", values[i])
-			} else if value.Valid {
-				_m.DeletedAt = new(time.Time)
-				*_m.DeletedAt = value.Time
 			}
 		case organization.FieldAllowTrial:
 			if value, ok := values[i].(*sql.NullBool); !ok {
@@ -578,6 +601,17 @@ func (_m *Organization) String() string {
 	var builder strings.Builder
 	builder.WriteString("Organization(")
 	builder.WriteString(fmt.Sprintf("id=%v, ", _m.ID))
+	builder.WriteString("created_at=")
+	builder.WriteString(_m.CreatedAt.Format(time.ANSIC))
+	builder.WriteString(", ")
+	builder.WriteString("updated_at=")
+	builder.WriteString(_m.UpdatedAt.Format(time.ANSIC))
+	builder.WriteString(", ")
+	if v := _m.DeletedAt; v != nil {
+		builder.WriteString("deleted_at=")
+		builder.WriteString(v.Format(time.ANSIC))
+	}
+	builder.WriteString(", ")
 	builder.WriteString("name=")
 	builder.WriteString(_m.Name)
 	builder.WriteString(", ")
@@ -601,17 +635,6 @@ func (_m *Organization) String() string {
 		builder.WriteString(v.Format(time.ANSIC))
 	}
 	builder.WriteString(", ")
-	builder.WriteString("created_at=")
-	builder.WriteString(_m.CreatedAt.Format(time.ANSIC))
-	builder.WriteString(", ")
-	builder.WriteString("updated_at=")
-	builder.WriteString(_m.UpdatedAt.Format(time.ANSIC))
-	builder.WriteString(", ")
-	if v := _m.DeletedAt; v != nil {
-		builder.WriteString("deleted_at=")
-		builder.WriteString(v.Format(time.ANSIC))
-	}
-	builder.WriteString(", ")
 	builder.WriteString("allow_trial=")
 	builder.WriteString(fmt.Sprintf("%v", _m.AllowTrial))
 	builder.WriteString(", ")
@@ -630,14 +653,14 @@ func (_m *Organization) String() string {
 func (_m *Organization) MarshalJSON() ([]byte, error) {
 	w := newPrismaJSON()
 	w.field("id", _m.ID)
+	w.field("createdAt", _m.CreatedAt)
+	w.field("updatedAt", _m.UpdatedAt)
+	w.field("deletedAt", _m.DeletedAt)
 	w.field("name", _m.Name)
 	w.field("description", _m.Description)
 	w.field("apiKey", _m.APIKey)
 	w.field("paymentId", _m.PaymentID)
 	w.field("streakSince", _m.StreakSince)
-	w.field("createdAt", _m.CreatedAt)
-	w.field("updatedAt", _m.UpdatedAt)
-	w.field("deletedAt", _m.DeletedAt)
 	w.field("allowTrial", _m.AllowTrial)
 	w.field("isTrailing", _m.IsTrailing)
 	w.field("shortlink", _m.Shortlink)
@@ -714,6 +737,558 @@ func (_m *Organization) MarshalJSON() ([]byte, error) {
 		w.field("oauthAuthorizations", prismaList(_m.Edges.OauthAuthorizations))
 	}
 	return w.bytes()
+}
+
+// NamedAutoPost returns the AutoPost named value or an error if the edge was not
+// loaded in eager-loading with this name.
+func (_m *Organization) NamedAutoPost(name string) ([]*AutoPost, error) {
+	if _m.Edges.namedAutoPost == nil {
+		return nil, &NotLoadedError{edge: name}
+	}
+	nodes, ok := _m.Edges.namedAutoPost[name]
+	if !ok {
+		return nil, &NotLoadedError{edge: name}
+	}
+	return nodes, nil
+}
+
+func (_m *Organization) appendNamedAutoPost(name string, edges ...*AutoPost) {
+	if _m.Edges.namedAutoPost == nil {
+		_m.Edges.namedAutoPost = make(map[string][]*AutoPost)
+	}
+	if len(edges) == 0 {
+		_m.Edges.namedAutoPost[name] = []*AutoPost{}
+	} else {
+		_m.Edges.namedAutoPost[name] = append(_m.Edges.namedAutoPost[name], edges...)
+	}
+}
+
+// NamedComments returns the Comments named value or an error if the edge was not
+// loaded in eager-loading with this name.
+func (_m *Organization) NamedComments(name string) ([]*Comments, error) {
+	if _m.Edges.namedComments == nil {
+		return nil, &NotLoadedError{edge: name}
+	}
+	nodes, ok := _m.Edges.namedComments[name]
+	if !ok {
+		return nil, &NotLoadedError{edge: name}
+	}
+	return nodes, nil
+}
+
+func (_m *Organization) appendNamedComments(name string, edges ...*Comments) {
+	if _m.Edges.namedComments == nil {
+		_m.Edges.namedComments = make(map[string][]*Comments)
+	}
+	if len(edges) == 0 {
+		_m.Edges.namedComments[name] = []*Comments{}
+	} else {
+		_m.Edges.namedComments[name] = append(_m.Edges.namedComments[name], edges...)
+	}
+}
+
+// NamedCredits returns the Credits named value or an error if the edge was not
+// loaded in eager-loading with this name.
+func (_m *Organization) NamedCredits(name string) ([]*Credits, error) {
+	if _m.Edges.namedCredits == nil {
+		return nil, &NotLoadedError{edge: name}
+	}
+	nodes, ok := _m.Edges.namedCredits[name]
+	if !ok {
+		return nil, &NotLoadedError{edge: name}
+	}
+	return nodes, nil
+}
+
+func (_m *Organization) appendNamedCredits(name string, edges ...*Credits) {
+	if _m.Edges.namedCredits == nil {
+		_m.Edges.namedCredits = make(map[string][]*Credits)
+	}
+	if len(edges) == 0 {
+		_m.Edges.namedCredits[name] = []*Credits{}
+	} else {
+		_m.Edges.namedCredits[name] = append(_m.Edges.namedCredits[name], edges...)
+	}
+}
+
+// NamedClippings returns the Clippings named value or an error if the edge was not
+// loaded in eager-loading with this name.
+func (_m *Organization) NamedClippings(name string) ([]*Clipping, error) {
+	if _m.Edges.namedClippings == nil {
+		return nil, &NotLoadedError{edge: name}
+	}
+	nodes, ok := _m.Edges.namedClippings[name]
+	if !ok {
+		return nil, &NotLoadedError{edge: name}
+	}
+	return nodes, nil
+}
+
+func (_m *Organization) appendNamedClippings(name string, edges ...*Clipping) {
+	if _m.Edges.namedClippings == nil {
+		_m.Edges.namedClippings = make(map[string][]*Clipping)
+	}
+	if len(edges) == 0 {
+		_m.Edges.namedClippings[name] = []*Clipping{}
+	} else {
+		_m.Edges.namedClippings[name] = append(_m.Edges.namedClippings[name], edges...)
+	}
+}
+
+// NamedCustomers returns the Customers named value or an error if the edge was not
+// loaded in eager-loading with this name.
+func (_m *Organization) NamedCustomers(name string) ([]*Customer, error) {
+	if _m.Edges.namedCustomers == nil {
+		return nil, &NotLoadedError{edge: name}
+	}
+	nodes, ok := _m.Edges.namedCustomers[name]
+	if !ok {
+		return nil, &NotLoadedError{edge: name}
+	}
+	return nodes, nil
+}
+
+func (_m *Organization) appendNamedCustomers(name string, edges ...*Customer) {
+	if _m.Edges.namedCustomers == nil {
+		_m.Edges.namedCustomers = make(map[string][]*Customer)
+	}
+	if len(edges) == 0 {
+		_m.Edges.namedCustomers[name] = []*Customer{}
+	} else {
+		_m.Edges.namedCustomers[name] = append(_m.Edges.namedCustomers[name], edges...)
+	}
+}
+
+// NamedErrors returns the Errors named value or an error if the edge was not
+// loaded in eager-loading with this name.
+func (_m *Organization) NamedErrors(name string) ([]*Errors, error) {
+	if _m.Edges.namedErrors == nil {
+		return nil, &NotLoadedError{edge: name}
+	}
+	nodes, ok := _m.Edges.namedErrors[name]
+	if !ok {
+		return nil, &NotLoadedError{edge: name}
+	}
+	return nodes, nil
+}
+
+func (_m *Organization) appendNamedErrors(name string, edges ...*Errors) {
+	if _m.Edges.namedErrors == nil {
+		_m.Edges.namedErrors = make(map[string][]*Errors)
+	}
+	if len(edges) == 0 {
+		_m.Edges.namedErrors[name] = []*Errors{}
+	} else {
+		_m.Edges.namedErrors[name] = append(_m.Edges.namedErrors[name], edges...)
+	}
+}
+
+// NamedGithub returns the Github named value or an error if the edge was not
+// loaded in eager-loading with this name.
+func (_m *Organization) NamedGithub(name string) ([]*GitHub, error) {
+	if _m.Edges.namedGithub == nil {
+		return nil, &NotLoadedError{edge: name}
+	}
+	nodes, ok := _m.Edges.namedGithub[name]
+	if !ok {
+		return nil, &NotLoadedError{edge: name}
+	}
+	return nodes, nil
+}
+
+func (_m *Organization) appendNamedGithub(name string, edges ...*GitHub) {
+	if _m.Edges.namedGithub == nil {
+		_m.Edges.namedGithub = make(map[string][]*GitHub)
+	}
+	if len(edges) == 0 {
+		_m.Edges.namedGithub[name] = []*GitHub{}
+	} else {
+		_m.Edges.namedGithub[name] = append(_m.Edges.namedGithub[name], edges...)
+	}
+}
+
+// NamedIntegration returns the Integration named value or an error if the edge was not
+// loaded in eager-loading with this name.
+func (_m *Organization) NamedIntegration(name string) ([]*Integration, error) {
+	if _m.Edges.namedIntegration == nil {
+		return nil, &NotLoadedError{edge: name}
+	}
+	nodes, ok := _m.Edges.namedIntegration[name]
+	if !ok {
+		return nil, &NotLoadedError{edge: name}
+	}
+	return nodes, nil
+}
+
+func (_m *Organization) appendNamedIntegration(name string, edges ...*Integration) {
+	if _m.Edges.namedIntegration == nil {
+		_m.Edges.namedIntegration = make(map[string][]*Integration)
+	}
+	if len(edges) == 0 {
+		_m.Edges.namedIntegration[name] = []*Integration{}
+	} else {
+		_m.Edges.namedIntegration[name] = append(_m.Edges.namedIntegration[name], edges...)
+	}
+}
+
+// NamedMedia returns the Media named value or an error if the edge was not
+// loaded in eager-loading with this name.
+func (_m *Organization) NamedMedia(name string) ([]*Media, error) {
+	if _m.Edges.namedMedia == nil {
+		return nil, &NotLoadedError{edge: name}
+	}
+	nodes, ok := _m.Edges.namedMedia[name]
+	if !ok {
+		return nil, &NotLoadedError{edge: name}
+	}
+	return nodes, nil
+}
+
+func (_m *Organization) appendNamedMedia(name string, edges ...*Media) {
+	if _m.Edges.namedMedia == nil {
+		_m.Edges.namedMedia = make(map[string][]*Media)
+	}
+	if len(edges) == 0 {
+		_m.Edges.namedMedia[name] = []*Media{}
+	} else {
+		_m.Edges.namedMedia[name] = append(_m.Edges.namedMedia[name], edges...)
+	}
+}
+
+// NamedBuyerOrganization returns the BuyerOrganization named value or an error if the edge was not
+// loaded in eager-loading with this name.
+func (_m *Organization) NamedBuyerOrganization(name string) ([]*MessagesGroup, error) {
+	if _m.Edges.namedBuyerOrganization == nil {
+		return nil, &NotLoadedError{edge: name}
+	}
+	nodes, ok := _m.Edges.namedBuyerOrganization[name]
+	if !ok {
+		return nil, &NotLoadedError{edge: name}
+	}
+	return nodes, nil
+}
+
+func (_m *Organization) appendNamedBuyerOrganization(name string, edges ...*MessagesGroup) {
+	if _m.Edges.namedBuyerOrganization == nil {
+		_m.Edges.namedBuyerOrganization = make(map[string][]*MessagesGroup)
+	}
+	if len(edges) == 0 {
+		_m.Edges.namedBuyerOrganization[name] = []*MessagesGroup{}
+	} else {
+		_m.Edges.namedBuyerOrganization[name] = append(_m.Edges.namedBuyerOrganization[name], edges...)
+	}
+}
+
+// NamedNotifications returns the Notifications named value or an error if the edge was not
+// loaded in eager-loading with this name.
+func (_m *Organization) NamedNotifications(name string) ([]*Notifications, error) {
+	if _m.Edges.namedNotifications == nil {
+		return nil, &NotLoadedError{edge: name}
+	}
+	nodes, ok := _m.Edges.namedNotifications[name]
+	if !ok {
+		return nil, &NotLoadedError{edge: name}
+	}
+	return nodes, nil
+}
+
+func (_m *Organization) appendNamedNotifications(name string, edges ...*Notifications) {
+	if _m.Edges.namedNotifications == nil {
+		_m.Edges.namedNotifications = make(map[string][]*Notifications)
+	}
+	if len(edges) == 0 {
+		_m.Edges.namedNotifications[name] = []*Notifications{}
+	} else {
+		_m.Edges.namedNotifications[name] = append(_m.Edges.namedNotifications[name], edges...)
+	}
+}
+
+// NamedPlugs returns the Plugs named value or an error if the edge was not
+// loaded in eager-loading with this name.
+func (_m *Organization) NamedPlugs(name string) ([]*Plugs, error) {
+	if _m.Edges.namedPlugs == nil {
+		return nil, &NotLoadedError{edge: name}
+	}
+	nodes, ok := _m.Edges.namedPlugs[name]
+	if !ok {
+		return nil, &NotLoadedError{edge: name}
+	}
+	return nodes, nil
+}
+
+func (_m *Organization) appendNamedPlugs(name string, edges ...*Plugs) {
+	if _m.Edges.namedPlugs == nil {
+		_m.Edges.namedPlugs = make(map[string][]*Plugs)
+	}
+	if len(edges) == 0 {
+		_m.Edges.namedPlugs[name] = []*Plugs{}
+	} else {
+		_m.Edges.namedPlugs[name] = append(_m.Edges.namedPlugs[name], edges...)
+	}
+}
+
+// NamedPost returns the Post named value or an error if the edge was not
+// loaded in eager-loading with this name.
+func (_m *Organization) NamedPost(name string) ([]*Post, error) {
+	if _m.Edges.namedPost == nil {
+		return nil, &NotLoadedError{edge: name}
+	}
+	nodes, ok := _m.Edges.namedPost[name]
+	if !ok {
+		return nil, &NotLoadedError{edge: name}
+	}
+	return nodes, nil
+}
+
+func (_m *Organization) appendNamedPost(name string, edges ...*Post) {
+	if _m.Edges.namedPost == nil {
+		_m.Edges.namedPost = make(map[string][]*Post)
+	}
+	if len(edges) == 0 {
+		_m.Edges.namedPost[name] = []*Post{}
+	} else {
+		_m.Edges.namedPost[name] = append(_m.Edges.namedPost[name], edges...)
+	}
+}
+
+// NamedSubmittedPost returns the SubmittedPost named value or an error if the edge was not
+// loaded in eager-loading with this name.
+func (_m *Organization) NamedSubmittedPost(name string) ([]*Post, error) {
+	if _m.Edges.namedSubmittedPost == nil {
+		return nil, &NotLoadedError{edge: name}
+	}
+	nodes, ok := _m.Edges.namedSubmittedPost[name]
+	if !ok {
+		return nil, &NotLoadedError{edge: name}
+	}
+	return nodes, nil
+}
+
+func (_m *Organization) appendNamedSubmittedPost(name string, edges ...*Post) {
+	if _m.Edges.namedSubmittedPost == nil {
+		_m.Edges.namedSubmittedPost = make(map[string][]*Post)
+	}
+	if len(edges) == 0 {
+		_m.Edges.namedSubmittedPost[name] = []*Post{}
+	} else {
+		_m.Edges.namedSubmittedPost[name] = append(_m.Edges.namedSubmittedPost[name], edges...)
+	}
+}
+
+// NamedSets returns the Sets named value or an error if the edge was not
+// loaded in eager-loading with this name.
+func (_m *Organization) NamedSets(name string) ([]*Sets, error) {
+	if _m.Edges.namedSets == nil {
+		return nil, &NotLoadedError{edge: name}
+	}
+	nodes, ok := _m.Edges.namedSets[name]
+	if !ok {
+		return nil, &NotLoadedError{edge: name}
+	}
+	return nodes, nil
+}
+
+func (_m *Organization) appendNamedSets(name string, edges ...*Sets) {
+	if _m.Edges.namedSets == nil {
+		_m.Edges.namedSets = make(map[string][]*Sets)
+	}
+	if len(edges) == 0 {
+		_m.Edges.namedSets[name] = []*Sets{}
+	} else {
+		_m.Edges.namedSets[name] = append(_m.Edges.namedSets[name], edges...)
+	}
+}
+
+// NamedSignatures returns the Signatures named value or an error if the edge was not
+// loaded in eager-loading with this name.
+func (_m *Organization) NamedSignatures(name string) ([]*Signatures, error) {
+	if _m.Edges.namedSignatures == nil {
+		return nil, &NotLoadedError{edge: name}
+	}
+	nodes, ok := _m.Edges.namedSignatures[name]
+	if !ok {
+		return nil, &NotLoadedError{edge: name}
+	}
+	return nodes, nil
+}
+
+func (_m *Organization) appendNamedSignatures(name string, edges ...*Signatures) {
+	if _m.Edges.namedSignatures == nil {
+		_m.Edges.namedSignatures = make(map[string][]*Signatures)
+	}
+	if len(edges) == 0 {
+		_m.Edges.namedSignatures[name] = []*Signatures{}
+	} else {
+		_m.Edges.namedSignatures[name] = append(_m.Edges.namedSignatures[name], edges...)
+	}
+}
+
+// NamedTags returns the Tags named value or an error if the edge was not
+// loaded in eager-loading with this name.
+func (_m *Organization) NamedTags(name string) ([]*Tags, error) {
+	if _m.Edges.namedTags == nil {
+		return nil, &NotLoadedError{edge: name}
+	}
+	nodes, ok := _m.Edges.namedTags[name]
+	if !ok {
+		return nil, &NotLoadedError{edge: name}
+	}
+	return nodes, nil
+}
+
+func (_m *Organization) appendNamedTags(name string, edges ...*Tags) {
+	if _m.Edges.namedTags == nil {
+		_m.Edges.namedTags = make(map[string][]*Tags)
+	}
+	if len(edges) == 0 {
+		_m.Edges.namedTags[name] = []*Tags{}
+	} else {
+		_m.Edges.namedTags[name] = append(_m.Edges.namedTags[name], edges...)
+	}
+}
+
+// NamedThirdParty returns the ThirdParty named value or an error if the edge was not
+// loaded in eager-loading with this name.
+func (_m *Organization) NamedThirdParty(name string) ([]*ThirdParty, error) {
+	if _m.Edges.namedThirdParty == nil {
+		return nil, &NotLoadedError{edge: name}
+	}
+	nodes, ok := _m.Edges.namedThirdParty[name]
+	if !ok {
+		return nil, &NotLoadedError{edge: name}
+	}
+	return nodes, nil
+}
+
+func (_m *Organization) appendNamedThirdParty(name string, edges ...*ThirdParty) {
+	if _m.Edges.namedThirdParty == nil {
+		_m.Edges.namedThirdParty = make(map[string][]*ThirdParty)
+	}
+	if len(edges) == 0 {
+		_m.Edges.namedThirdParty[name] = []*ThirdParty{}
+	} else {
+		_m.Edges.namedThirdParty[name] = append(_m.Edges.namedThirdParty[name], edges...)
+	}
+}
+
+// NamedUsedCodes returns the UsedCodes named value or an error if the edge was not
+// loaded in eager-loading with this name.
+func (_m *Organization) NamedUsedCodes(name string) ([]*UsedCodes, error) {
+	if _m.Edges.namedUsedCodes == nil {
+		return nil, &NotLoadedError{edge: name}
+	}
+	nodes, ok := _m.Edges.namedUsedCodes[name]
+	if !ok {
+		return nil, &NotLoadedError{edge: name}
+	}
+	return nodes, nil
+}
+
+func (_m *Organization) appendNamedUsedCodes(name string, edges ...*UsedCodes) {
+	if _m.Edges.namedUsedCodes == nil {
+		_m.Edges.namedUsedCodes = make(map[string][]*UsedCodes)
+	}
+	if len(edges) == 0 {
+		_m.Edges.namedUsedCodes[name] = []*UsedCodes{}
+	} else {
+		_m.Edges.namedUsedCodes[name] = append(_m.Edges.namedUsedCodes[name], edges...)
+	}
+}
+
+// NamedUsers returns the Users named value or an error if the edge was not
+// loaded in eager-loading with this name.
+func (_m *Organization) NamedUsers(name string) ([]*UserOrganization, error) {
+	if _m.Edges.namedUsers == nil {
+		return nil, &NotLoadedError{edge: name}
+	}
+	nodes, ok := _m.Edges.namedUsers[name]
+	if !ok {
+		return nil, &NotLoadedError{edge: name}
+	}
+	return nodes, nil
+}
+
+func (_m *Organization) appendNamedUsers(name string, edges ...*UserOrganization) {
+	if _m.Edges.namedUsers == nil {
+		_m.Edges.namedUsers = make(map[string][]*UserOrganization)
+	}
+	if len(edges) == 0 {
+		_m.Edges.namedUsers[name] = []*UserOrganization{}
+	} else {
+		_m.Edges.namedUsers[name] = append(_m.Edges.namedUsers[name], edges...)
+	}
+}
+
+// NamedWebhooks returns the Webhooks named value or an error if the edge was not
+// loaded in eager-loading with this name.
+func (_m *Organization) NamedWebhooks(name string) ([]*Webhooks, error) {
+	if _m.Edges.namedWebhooks == nil {
+		return nil, &NotLoadedError{edge: name}
+	}
+	nodes, ok := _m.Edges.namedWebhooks[name]
+	if !ok {
+		return nil, &NotLoadedError{edge: name}
+	}
+	return nodes, nil
+}
+
+func (_m *Organization) appendNamedWebhooks(name string, edges ...*Webhooks) {
+	if _m.Edges.namedWebhooks == nil {
+		_m.Edges.namedWebhooks = make(map[string][]*Webhooks)
+	}
+	if len(edges) == 0 {
+		_m.Edges.namedWebhooks[name] = []*Webhooks{}
+	} else {
+		_m.Edges.namedWebhooks[name] = append(_m.Edges.namedWebhooks[name], edges...)
+	}
+}
+
+// NamedOauthApp returns the OauthApp named value or an error if the edge was not
+// loaded in eager-loading with this name.
+func (_m *Organization) NamedOauthApp(name string) ([]*OAuthApp, error) {
+	if _m.Edges.namedOauthApp == nil {
+		return nil, &NotLoadedError{edge: name}
+	}
+	nodes, ok := _m.Edges.namedOauthApp[name]
+	if !ok {
+		return nil, &NotLoadedError{edge: name}
+	}
+	return nodes, nil
+}
+
+func (_m *Organization) appendNamedOauthApp(name string, edges ...*OAuthApp) {
+	if _m.Edges.namedOauthApp == nil {
+		_m.Edges.namedOauthApp = make(map[string][]*OAuthApp)
+	}
+	if len(edges) == 0 {
+		_m.Edges.namedOauthApp[name] = []*OAuthApp{}
+	} else {
+		_m.Edges.namedOauthApp[name] = append(_m.Edges.namedOauthApp[name], edges...)
+	}
+}
+
+// NamedOauthAuthorizations returns the OauthAuthorizations named value or an error if the edge was not
+// loaded in eager-loading with this name.
+func (_m *Organization) NamedOauthAuthorizations(name string) ([]*OAuthAuthorization, error) {
+	if _m.Edges.namedOauthAuthorizations == nil {
+		return nil, &NotLoadedError{edge: name}
+	}
+	nodes, ok := _m.Edges.namedOauthAuthorizations[name]
+	if !ok {
+		return nil, &NotLoadedError{edge: name}
+	}
+	return nodes, nil
+}
+
+func (_m *Organization) appendNamedOauthAuthorizations(name string, edges ...*OAuthAuthorization) {
+	if _m.Edges.namedOauthAuthorizations == nil {
+		_m.Edges.namedOauthAuthorizations = make(map[string][]*OAuthAuthorization)
+	}
+	if len(edges) == 0 {
+		_m.Edges.namedOauthAuthorizations[name] = []*OAuthAuthorization{}
+	} else {
+		_m.Edges.namedOauthAuthorizations[name] = append(_m.Edges.namedOauthAuthorizations[name], edges...)
+	}
 }
 
 // Organizations is a parsable slice of Organization.

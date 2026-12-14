@@ -25,6 +25,7 @@ type AuditInput struct {
 }
 
 func AppendAudit(ctx context.Context, tx *ent.Tx, input AuditInput) error {
+	ctx = ensureTenantViewer(ctx, input.Organization, &input.Actor, "")
 	actorType := auditlog.ActorTypeSERVICE
 	switch input.Actor.Type {
 	case "USER":

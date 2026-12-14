@@ -34,6 +34,7 @@ import (
 	socialent "github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/ent"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/integrations"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/temporalpublishing"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/tenantctx"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/webhooks"
 	"github.com/lucsky/cuid"
 	"go.temporal.io/sdk/activity"
@@ -224,6 +225,7 @@ func TestScheduledMediaReachesTheProviderThroughTheWorker(t *testing.T) {
 		t.Skip("PUBLISHING_TEST_DATABASE_URL is not set")
 	}
 	ctx := context.Background()
+	sysCtx := tenantctx.WithSystemViewer(ctx, tenantctx.SystemViewer{Reason: "test:fixture"})
 	db, err := database.Open(ctx, databaseURL)
 	if err != nil {
 		t.Fatal(err)
@@ -373,8 +375,8 @@ func TestScheduledMediaReachesTheProviderThroughTheWorker(t *testing.T) {
 	}
 	receipt := func(post *productent.ScheduledPost, remoteID string) {
 		t.Helper()
-		current := db.Client.ScheduledPost.GetX(ctx, post.ID)
-		attempts := db.Client.PublicationAttempt.Query().Where(publicationattempt.ScheduledPostID(post.ID)).AllX(ctx)
+		current := db.Client.ScheduledPost.GetX(sysCtx, post.ID)
+		attempts := db.Client.PublicationAttempt.Query().Where(publicationattempt.ScheduledPostID(post.ID)).AllX(sysCtx)
 		if current.Status != scheduledpost.StatusPUBLISHED || current.RemotePostID == nil || *current.RemotePostID != remoteID ||
 			len(attempts) != 1 || attempts[0].Outcome == nil || *attempts[0].Outcome != publicationattempt.OutcomeSUCCEEDED ||
 			attempts[0].ProviderPostID == nil || *attempts[0].ProviderPostID != remoteID {
@@ -392,7 +394,7 @@ func TestScheduledMediaReachesTheProviderThroughTheWorker(t *testing.T) {
 	subscribe := func(t *testing.T) {
 		hook := cuid.New()
 		db.Client.WebhookSubscription.Create().SetID(hook).SetOrganizationID(org).SetName("Hook").
-			SetURL("https://hooks.example.test/shots").SetEvents([]string{webhooks.DraftPublished}).SetEncryptedSecret("unused").SaveX(ctx)
+			SetURL("https://hooks.example.test/shots").SetEvents([]string{webhooks.DraftPublished}).SetEncryptedSecret("unused").SaveX(sysCtx)
 		t.Cleanup(func() { _, _ = db.SQL.ExecContext(ctx, `DELETE FROM webhook_subscription WHERE id=$1`, hook) })
 	}
 
@@ -411,7 +413,7 @@ func TestScheduledMediaReachesTheProviderThroughTheWorker(t *testing.T) {
 			t.Fatalf("provider received %+v", got)
 		}
 		receipt(posts[0], "remote-1")
-		if key := db.Client.Asset.GetX(ctx, asset).ObjectKey; strings.Contains(db.Client.ScheduledPost.GetX(ctx, posts[0].ID).AssetIds[0], "X-Amz") || key == "" {
+		if key := db.Client.Asset.GetX(sysCtx, asset).ObjectKey; strings.Contains(db.Client.ScheduledPost.GetX(sysCtx, posts[0].ID).AssetIds[0], "X-Amz") || key == "" {
 			t.Fatal("a signed URL was stored instead of the asset")
 		}
 	})
@@ -475,7 +477,7 @@ func TestScheduledMediaReachesTheProviderThroughTheWorker(t *testing.T) {
 				options.YouTube = &postoptions.YouTubeOptions{Title: "Worker video", Privacy: "private", MadeForKids: &audience}
 			}
 			posts := schedule(platform, []string{asset}, product.ContentDraftScheduleTarget{ChannelConnectionID: connection, Caption: "Video worker proof", AssetIDs: []string{asset}, Options: options})
-			stored := db.Client.ScheduledPost.GetX(ctx, posts[0].ID)
+			stored := db.Client.ScheduledPost.GetX(sysCtx, posts[0].ID)
 			if !reflect.DeepEqual(stored.PublishOptions.TikTok, options.TikTok) || !reflect.DeepEqual(stored.PublishOptions.YouTube, options.YouTube) {
 				t.Fatal("video options not persisted")
 			}
@@ -485,7 +487,7 @@ func TestScheduledMediaReachesTheProviderThroughTheWorker(t *testing.T) {
 			if got := last(); len(got.media) != 1 || got.media[0].sha256 != digest || got.media[0].contentType != "video/mp4" {
 				t.Fatalf("wrong video bytes: %+v", got)
 			}
-			stored = db.Client.ScheduledPost.GetX(ctx, posts[0].ID)
+			stored = db.Client.ScheduledPost.GetX(sysCtx, posts[0].ID)
 			if stored.ThreadProgress.Publication == nil || stored.ThreadProgress.Publication.URL == "" {
 				t.Fatal("final URL not retained")
 			}
@@ -502,21 +504,21 @@ func TestScheduledMediaReachesTheProviderThroughTheWorker(t *testing.T) {
 		subscribe(t)
 		asset, _ := upload("hooked.png", "image/png", photo(240))
 		posts := schedule("Hooked", []string{asset}, product.ContentDraftScheduleTarget{ChannelConnectionID: linkedin, Caption: "Hooked", AssetIDs: []string{asset}})
-		draft := db.Client.ContentDraft.GetX(ctx, *posts[0].ContentDraftID)
-		tag := db.Client.ContentDraftTag.Create().SetID("tag_" + id).SetOrganizationID(org).SetSocialSetID(*draft.SocialSetID).SetName("Launch").SaveX(ctx)
-		draft = db.Client.ContentDraft.UpdateOne(draft).SetTagIds([]string{tag.ID}).SaveX(ctx)
+		draft := db.Client.ContentDraft.GetX(sysCtx, *posts[0].ContentDraftID)
+		tag := db.Client.ContentDraftTag.Create().SetID("tag_" + id).SetOrganizationID(org).SetSocialSetID(*draft.SocialSetID).SetName("Launch").SaveX(sysCtx)
+		draft = db.Client.ContentDraft.UpdateOne(draft).SetTagIds([]string{tag.ID}).SaveX(sysCtx)
 		if result := run(posts[0].ID); result.Outcome != temporalpublishing.OutcomePublished {
 			t.Fatalf("result %+v", result)
 		}
 		// A retried CompleteV2 replays Complete with the worker's partial post.
-		stored := db.Client.ScheduledPost.GetX(ctx, posts[0].ID)
-		attempt := db.Client.PublicationAttempt.Query().Where(publicationattempt.ScheduledPostID(stored.ID)).OnlyX(ctx)
+		stored := db.Client.ScheduledPost.GetX(sysCtx, posts[0].ID)
+		attempt := db.Client.PublicationAttempt.Query().Where(publicationattempt.ScheduledPostID(stored.ID)).OnlyX(sysCtx)
 		if err := repository.Complete(ctx, &productent.ScheduledPost{ID: stored.ID, OrganizationID: org}, publishing.Attempt{ID: attempt.ID},
 			*stored.RemotePostID, *stored.TriggerRunID); err != nil {
 			t.Fatal(err)
 		}
 		event, err := db.Client.OutboxEvent.Query().Where(outboxevent.OrganizationID(org), outboxevent.Type("webhook."+webhooks.DraftPublished),
-			outboxevent.AggregateID(*posts[0].ContentDraftID)).Only(ctx)
+			outboxevent.AggregateID(*posts[0].ContentDraftID)).Only(sysCtx)
 		if err != nil {
 			t.Fatalf("want one draft.published event: %v", err)
 		}
@@ -544,8 +546,8 @@ func TestScheduledMediaReachesTheProviderThroughTheWorker(t *testing.T) {
 			!reflect.DeepEqual(got.settings, map[string]any{"content_posting_method": "UPLOAD"}) {
 			t.Fatalf("provider received %+v", got)
 		}
-		current := db.Client.ScheduledPost.GetX(ctx, posts[0].ID)
-		attempts := db.Client.PublicationAttempt.Query().Where(publicationattempt.ScheduledPostID(posts[0].ID)).AllX(ctx)
+		current := db.Client.ScheduledPost.GetX(sysCtx, posts[0].ID)
+		attempts := db.Client.PublicationAttempt.Query().Where(publicationattempt.ScheduledPostID(posts[0].ID)).AllX(sysCtx)
 		if current.Status != scheduledpost.StatusSENT_TO_APP || current.PublishedAt != nil || current.RemotePostID == nil ||
 			*current.RemotePostID != "v_inbox_file~v2.7234567890123456789" || current.ThreadProgress.Publication != nil ||
 			len(attempts) != 1 || *attempts[0].Outcome != publicationattempt.OutcomeSUCCEEDED || attempts[0].RemoteURL != nil {
@@ -557,7 +559,7 @@ func TestScheduledMediaReachesTheProviderThroughTheWorker(t *testing.T) {
 			t.Fatalf("activity sent=%d published=%d err=%v", sent, published, err)
 		}
 		if n := db.Client.OutboxEvent.Query().Where(outboxevent.OrganizationID(org), outboxevent.Type("webhook."+webhooks.DraftPublished),
-			outboxevent.AggregateID(*posts[0].ContentDraftID)).CountX(ctx); n != 0 {
+			outboxevent.AggregateID(*posts[0].ContentDraftID)).CountX(sysCtx); n != 0 {
 			t.Fatalf("an app draft emitted %d draft.published events", n)
 		}
 		before := provider.calls
@@ -569,7 +571,7 @@ func TestScheduledMediaReachesTheProviderThroughTheWorker(t *testing.T) {
 		if _, err := repository.CancelScheduledPost(ctx, publishing.Actor{Organization: org, UserID: user, RequestID: owner.RequestID, Type: "USER"}, posts[0].ID); !errors.Is(err, publishing.ErrInvalidState) {
 			t.Fatalf("cancel err=%v", err)
 		}
-		draft := db.Client.ContentDraft.GetX(ctx, *posts[0].ContentDraftID)
+		draft := db.Client.ContentDraft.GetX(sysCtx, *posts[0].ContentDraftID)
 		if _, err := store.ScheduleContentDraft(ctx, owner, draft.ID, product.ScheduleContentDraftInput{Add: true, Version: draft.Version, ScheduledFor: time.Now().Add(2 * time.Minute),
 			Targets: []product.ContentDraftScheduleTarget{{ChannelConnectionID: connection, Caption: "Finish me in TikTok", AssetIDs: []string{asset}, Options: &postoptions.PublishOptions{TikTok: &postoptions.TikTokOptions{SendToApp: true}}}}}); !errors.Is(err, publishing.ErrConflict) {
 			t.Fatalf("adding the account again err=%v", err)
@@ -586,7 +588,7 @@ func TestScheduledMediaReachesTheProviderThroughTheWorker(t *testing.T) {
 		provider.mu.Unlock()
 		t.Cleanup(func() { provider.live = false })
 		run(posts[0].ID)
-		current := db.Client.ScheduledPost.GetX(ctx, posts[0].ID)
+		current := db.Client.ScheduledPost.GetX(sysCtx, posts[0].ID)
 		if current.Status != scheduledpost.StatusUNKNOWN_DELIVERY || current.PublishedAt != nil || provider.calls != 1 {
 			t.Fatalf("status=%s published=%v calls=%d", current.Status, current.PublishedAt, provider.calls)
 		}
@@ -600,8 +602,8 @@ func TestScheduledMediaReachesTheProviderThroughTheWorker(t *testing.T) {
 		provider.mu.Unlock()
 		t.Cleanup(func() { provider.fail = nil })
 		result := run(posts[0].ID)
-		current := db.Client.ScheduledPost.GetX(ctx, posts[0].ID)
-		attempts := db.Client.PublicationAttempt.Query().Where(publicationattempt.ScheduledPostID(posts[0].ID)).AllX(ctx)
+		current := db.Client.ScheduledPost.GetX(sysCtx, posts[0].ID)
+		attempts := db.Client.PublicationAttempt.Query().Where(publicationattempt.ScheduledPostID(posts[0].ID)).AllX(sysCtx)
 		if result.Outcome == temporalpublishing.OutcomePublished || current.Status != scheduledpost.StatusUNKNOWN_DELIVERY || provider.calls != 1 ||
 			len(attempts) != 1 || attempts[0].FailureCode == nil || *attempts[0].FailureCode != "UNKNOWN_DELIVERY" {
 			t.Fatalf("result=%+v status=%s calls=%d attempts=%+v", result, current.Status, provider.calls, attempts)
@@ -635,7 +637,7 @@ func TestScheduledMediaReachesTheProviderThroughTheWorker(t *testing.T) {
 		}
 		before := provider.calls
 		run(scheduled.Scheduled[0].ID)
-		if current := db.Client.ScheduledPost.GetX(ctx, scheduled.Scheduled[0].ID); current.Status != scheduledpost.StatusCANCELLED || provider.calls != before {
+		if current := db.Client.ScheduledPost.GetX(sysCtx, scheduled.Scheduled[0].ID); current.Status != scheduledpost.StatusCANCELLED || provider.calls != before {
 			t.Fatalf("status=%s provider calls=%d", current.Status, provider.calls-before)
 		}
 	})

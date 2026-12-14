@@ -4,6 +4,7 @@ package ent
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"math"
 
@@ -12,6 +13,8 @@ import (
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/evidencesource"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/kitrevision"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/kitsourcepin"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/predicate"
 )
@@ -19,12 +22,14 @@ import (
 // KitSourcePinQuery is the builder for querying KitSourcePin entities.
 type KitSourcePinQuery struct {
 	config
-	ctx        *QueryContext
-	order      []kitsourcepin.OrderOption
-	inters     []Interceptor
-	predicates []predicate.KitSourcePin
-	loadTotal  []func(context.Context, []*KitSourcePin) error
-	modifiers  []func(*sql.Selector)
+	ctx             *QueryContext
+	order           []kitsourcepin.OrderOption
+	inters          []Interceptor
+	predicates      []predicate.KitSourcePin
+	withKitRevision *KitRevisionQuery
+	withSource      *EvidenceSourceQuery
+	loadTotal       []func(context.Context, []*KitSourcePin) error
+	modifiers       []func(*sql.Selector)
 	// intermediate query (i.e. traversal path).
 	sql  *sql.Selector
 	path func(context.Context) (*sql.Selector, error)
@@ -59,6 +64,50 @@ func (_q *KitSourcePinQuery) Unique(unique bool) *KitSourcePinQuery {
 func (_q *KitSourcePinQuery) Order(o ...kitsourcepin.OrderOption) *KitSourcePinQuery {
 	_q.order = append(_q.order, o...)
 	return _q
+}
+
+// QueryKitRevision chains the current query on the "kit_revision" edge.
+func (_q *KitSourcePinQuery) QueryKitRevision() *KitRevisionQuery {
+	query := (&KitRevisionClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(kitsourcepin.Table, kitsourcepin.FieldID, selector),
+			sqlgraph.To(kitrevision.Table, kitrevision.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, kitsourcepin.KitRevisionTable, kitsourcepin.KitRevisionColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QuerySource chains the current query on the "source" edge.
+func (_q *KitSourcePinQuery) QuerySource() *EvidenceSourceQuery {
+	query := (&EvidenceSourceClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(kitsourcepin.Table, kitsourcepin.FieldID, selector),
+			sqlgraph.To(evidencesource.Table, evidencesource.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, kitsourcepin.SourceTable, kitsourcepin.SourceColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
 }
 
 // First returns the first KitSourcePin entity from the query.
@@ -248,16 +297,40 @@ func (_q *KitSourcePinQuery) Clone() *KitSourcePinQuery {
 		return nil
 	}
 	return &KitSourcePinQuery{
-		config:     _q.config,
-		ctx:        _q.ctx.Clone(),
-		order:      append([]kitsourcepin.OrderOption{}, _q.order...),
-		inters:     append([]Interceptor{}, _q.inters...),
-		predicates: append([]predicate.KitSourcePin{}, _q.predicates...),
+		config:          _q.config,
+		ctx:             _q.ctx.Clone(),
+		order:           append([]kitsourcepin.OrderOption{}, _q.order...),
+		inters:          append([]Interceptor{}, _q.inters...),
+		predicates:      append([]predicate.KitSourcePin{}, _q.predicates...),
+		withKitRevision: _q.withKitRevision.Clone(),
+		withSource:      _q.withSource.Clone(),
 		// clone intermediate query.
 		sql:       _q.sql.Clone(),
 		path:      _q.path,
 		modifiers: append([]func(*sql.Selector){}, _q.modifiers...),
 	}
+}
+
+// WithKitRevision tells the query-builder to eager-load the nodes that are connected to
+// the "kit_revision" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *KitSourcePinQuery) WithKitRevision(opts ...func(*KitRevisionQuery)) *KitSourcePinQuery {
+	query := (&KitRevisionClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withKitRevision = query
+	return _q
+}
+
+// WithSource tells the query-builder to eager-load the nodes that are connected to
+// the "source" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *KitSourcePinQuery) WithSource(opts ...func(*EvidenceSourceQuery)) *KitSourcePinQuery {
+	query := (&EvidenceSourceClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withSource = query
+	return _q
 }
 
 // GroupBy is used to group vertices by one or more fields/columns.
@@ -331,13 +404,23 @@ func (_q *KitSourcePinQuery) prepareQuery(ctx context.Context) error {
 		}
 		_q.sql = prev
 	}
+	if kitsourcepin.Policy == nil {
+		return errors.New("ent: uninitialized kitsourcepin.Policy (forgotten import ent/runtime?)")
+	}
+	if err := kitsourcepin.Policy.EvalQuery(ctx, _q); err != nil {
+		return err
+	}
 	return nil
 }
 
 func (_q *KitSourcePinQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*KitSourcePin, error) {
 	var (
-		nodes = []*KitSourcePin{}
-		_spec = _q.querySpec()
+		nodes       = []*KitSourcePin{}
+		_spec       = _q.querySpec()
+		loadedTypes = [2]bool{
+			_q.withKitRevision != nil,
+			_q.withSource != nil,
+		}
 	)
 	_spec.ScanValues = func(columns []string) ([]any, error) {
 		return (*KitSourcePin).scanValues(nil, columns)
@@ -345,6 +428,7 @@ func (_q *KitSourcePinQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]
 	_spec.Assign = func(columns []string, values []any) error {
 		node := &KitSourcePin{config: _q.config}
 		nodes = append(nodes, node)
+		node.Edges.loadedTypes = loadedTypes
 		return node.assignValues(columns, values)
 	}
 	if len(_q.modifiers) > 0 {
@@ -359,12 +443,83 @@ func (_q *KitSourcePinQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]
 	if len(nodes) == 0 {
 		return nodes, nil
 	}
+	if query := _q.withKitRevision; query != nil {
+		if err := _q.loadKitRevision(ctx, query, nodes, nil,
+			func(n *KitSourcePin, e *KitRevision) { n.Edges.KitRevision = e }); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withSource; query != nil {
+		if err := _q.loadSource(ctx, query, nodes, nil,
+			func(n *KitSourcePin, e *EvidenceSource) { n.Edges.Source = e }); err != nil {
+			return nil, err
+		}
+	}
 	for i := range _q.loadTotal {
 		if err := _q.loadTotal[i](ctx, nodes); err != nil {
 			return nil, err
 		}
 	}
 	return nodes, nil
+}
+
+func (_q *KitSourcePinQuery) loadKitRevision(ctx context.Context, query *KitRevisionQuery, nodes []*KitSourcePin, init func(*KitSourcePin), assign func(*KitSourcePin, *KitRevision)) error {
+	ids := make([]string, 0, len(nodes))
+	nodeids := make(map[string][]*KitSourcePin)
+	for i := range nodes {
+		fk := nodes[i].KitRevisionID
+		if _, ok := nodeids[fk]; !ok {
+			ids = append(ids, fk)
+		}
+		nodeids[fk] = append(nodeids[fk], nodes[i])
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	query.Where(kitrevision.IDIn(ids...))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		nodes, ok := nodeids[n.ID]
+		if !ok {
+			return fmt.Errorf(`unexpected foreign-key "kit_revision_id" returned %v`, n.ID)
+		}
+		for i := range nodes {
+			assign(nodes[i], n)
+		}
+	}
+	return nil
+}
+func (_q *KitSourcePinQuery) loadSource(ctx context.Context, query *EvidenceSourceQuery, nodes []*KitSourcePin, init func(*KitSourcePin), assign func(*KitSourcePin, *EvidenceSource)) error {
+	ids := make([]string, 0, len(nodes))
+	nodeids := make(map[string][]*KitSourcePin)
+	for i := range nodes {
+		fk := nodes[i].SourceID
+		if _, ok := nodeids[fk]; !ok {
+			ids = append(ids, fk)
+		}
+		nodeids[fk] = append(nodeids[fk], nodes[i])
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	query.Where(evidencesource.IDIn(ids...))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		nodes, ok := nodeids[n.ID]
+		if !ok {
+			return fmt.Errorf(`unexpected foreign-key "source_id" returned %v`, n.ID)
+		}
+		for i := range nodes {
+			assign(nodes[i], n)
+		}
+	}
+	return nil
 }
 
 func (_q *KitSourcePinQuery) sqlCount(ctx context.Context) (int, error) {
@@ -394,6 +549,12 @@ func (_q *KitSourcePinQuery) querySpec() *sqlgraph.QuerySpec {
 			if fields[i] != kitsourcepin.FieldID {
 				_spec.Node.Columns = append(_spec.Node.Columns, fields[i])
 			}
+		}
+		if _q.withKitRevision != nil {
+			_spec.Node.AddColumnOnce(kitsourcepin.FieldKitRevisionID)
+		}
+		if _q.withSource != nil {
+			_spec.Node.AddColumnOnce(kitsourcepin.FieldSourceID)
 		}
 	}
 	if ps := _q.predicates; len(ps) > 0 {

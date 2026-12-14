@@ -260,6 +260,7 @@ func hiddenPrivateSocialSetIDs(ctx context.Context, client *ent.Client, actor Ac
 // own: a private set's accounts are its owner's alone, and an API key sees no
 // private set (RFC 024).
 func (c *Configuration) VisibleConnections(ctx context.Context, actor Actor, connections []*ent.ChannelConnection) ([]*ent.ChannelConnection, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	hidden, err := hiddenPrivateSocialSetIDs(ctx, c.client, actor)
 	if err != nil {
 		return nil, err
@@ -665,6 +666,7 @@ func (c *Configuration) socialSetRecord(ctx context.Context, actor Actor, set *e
 // that belong to no set and, for owners and admins, private sets left behind
 // by people who left the workspace.
 func (c *Configuration) ListSocialSets(ctx context.Context, actor Actor) (*SocialSetList, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	// A session's one role read gates both the list and, below, the orphaned
 	// sets; a second check would read the session and membership again.
 	var role string
@@ -778,6 +780,7 @@ func (c *Configuration) orphanedSocialSets(ctx context.Context, organizationID s
 
 // GetSocialSet returns one set actor may see.
 func (c *Configuration) GetSocialSet(ctx context.Context, actor Actor, id string) (*SocialSetRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeContentDrafts(ctx, actor, false); err != nil {
 		return nil, err
 	}
@@ -818,6 +821,7 @@ func (c *Configuration) authorizeSocialSetManage(ctx context.Context, actor Acto
 // CreateSocialSet creates a set, shared with the workspace or private to the
 // person creating it. Its schedule starts from the workspace's time zone.
 func (c *Configuration) CreateSocialSet(ctx context.Context, actor Actor, input SocialSetInput) (*SocialSetRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeSocialSetManage(ctx, actor); err != nil {
 		return nil, err
 	}
@@ -967,6 +971,7 @@ func validEngagement(engagement schema.Engagement) (schema.Engagement, error) {
 // UpdateSocialSet saves the fields input sets. Admins and owners may change a
 // set they can see; the write is guarded by its version.
 func (c *Configuration) UpdateSocialSet(ctx context.Context, actor Actor, id string, input SocialSetUpdate) (*SocialSetRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	return c.updateSocialSet(ctx, actor, id, input, false)
 }
 
@@ -1167,6 +1172,7 @@ func (c *Configuration) updateSocialSet(ctx context.Context, actor Actor, id str
 // its owner can, as a publisher, admin or owner of the workspace; from then on
 // every member sees its accounts, schedule and drafts under their role.
 func (c *Configuration) ShareSocialSet(ctx context.Context, actor Actor, id string) (*SocialSetRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeSocialSetManage(ctx, actor); err != nil {
 		return nil, err
 	}
@@ -1297,6 +1303,7 @@ func cancelQueued(ctx context.Context, tx *ent.Tx, actor Actor, match predicate.
 // cancelled, it is disabled so nothing further publishes through it, and its
 // published posts and their receipts stay.
 func (c *Configuration) RemoveSocialSetAccount(ctx context.Context, actor Actor, setID, connectionID string) (*SocialSetRemoval, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeSocialSetManage(ctx, actor); err != nil {
 		return nil, err
 	}
@@ -1385,6 +1392,7 @@ func lockSocialSet(ctx context.Context, tx *ent.Tx, organizationID, id string) e
 
 // AssignSocialSetAccount puts an account that belongs to no set into a set.
 func (c *Configuration) AssignSocialSetAccount(ctx context.Context, actor Actor, setID, connectionID string) (*SocialSetRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeSocialSetManage(ctx, actor); err != nil {
 		return nil, err
 	}
@@ -1463,6 +1471,7 @@ func addAccountToSetDefaults(ctx context.Context, tx *ent.Tx, connection *ent.Ch
 // accounts are disabled, its drafts are archived and kept with their history,
 // and the set is soft-deleted so its published posts stay explained.
 func (c *Configuration) DeleteSocialSet(ctx context.Context, actor Actor, id, confirmation string) (*SocialSetRemoval, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if !actor.IsSession() {
 		return nil, publishing.ErrForbidden
 	}
@@ -1606,6 +1615,7 @@ func (c *Configuration) DeleteSocialSet(ctx context.Context, actor Actor, id, co
 // AuthorizeSocialSetConnection checks that actor may connect an account to
 // the set before the provider is asked; an empty ID means the default set.
 func (c *Configuration) AuthorizeSocialSetConnection(ctx context.Context, actor Actor, setID string) error {
+	ctx = ensureActorViewer(ctx, actor)
 	if setID == "" {
 		return nil
 	}
@@ -1627,6 +1637,7 @@ type CopyableSocialSet struct {
 // ListCopyableSocialSets lists sets of the actor's other workspaces that they
 // can see and manage there, which they may copy into this one.
 func (c *Configuration) ListCopyableSocialSets(ctx context.Context, actor Actor) ([]CopyableSocialSet, error) {
+	ctx = withSystemViewer(ctx, "product:social-set-copy")
 	if err := c.authorizeSocialSetManage(ctx, actor); err != nil {
 		return nil, err
 	}
@@ -1690,6 +1701,7 @@ func (c *Configuration) ListCopyableSocialSets(ctx context.Context, actor Actor)
 // cannot carry another workspace's credentials, so they are connected again
 // here. The copy starts private to the person who made it.
 func (c *Configuration) CopySocialSet(ctx context.Context, actor Actor, sourceWorkspaceID, sourceSetID string) (*SocialSetRecord, error) {
+	ctx = withSystemViewer(ctx, "product:social-set-copy")
 	if err := c.authorizeSocialSetManage(ctx, actor); err != nil {
 		return nil, err
 	}

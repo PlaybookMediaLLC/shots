@@ -8,7 +8,9 @@ import (
 	"strconv"
 	"time"
 
+	"entgo.io/ent"
 	"entgo.io/ent/dialect/sql"
+	"entgo.io/ent/dialect/sql/sqlgraph"
 )
 
 const (
@@ -44,8 +46,17 @@ const (
 	FieldFailureCode = "failureCode"
 	// FieldCreatedAt holds the string denoting the created_at field in the database.
 	FieldCreatedAt = "createdAt"
+	// EdgeKitRevision holds the string denoting the kit_revision edge name in mutations.
+	EdgeKitRevision = "kit_revision"
 	// Table holds the table name of the kitexport in the database.
 	Table = "platform_kit_export"
+	// KitRevisionTable is the table that holds the kit_revision relation/edge.
+	KitRevisionTable = "platform_kit_export"
+	// KitRevisionInverseTable is the table name for the KitRevision entity.
+	// It exists in this package in order to avoid circular dependency with the "kitrevision" package.
+	KitRevisionInverseTable = "platform_release_kit_revision"
+	// KitRevisionColumn is the table column denoting the kit_revision relation/edge.
+	KitRevisionColumn = "kitRevisionId"
 )
 
 // Columns holds all SQL columns for kitexport fields.
@@ -77,7 +88,14 @@ func ValidColumn(column string) bool {
 	return false
 }
 
+// Note that the variables below are initialized by the runtime
+// package on the initialization of the application. Therefore,
+// it should be imported in the main as follows:
+//
+//	import _ "github.com/PlaybookMediaLLC/screenshot-studio/services/ent/runtime"
 var (
+	Hooks  [1]ent.Hook
+	Policy ent.Policy
 	// DefaultExportVersion holds the default value on creation for the "export_version" field.
 	DefaultExportVersion int
 	// ExportVersionValidator is a validator for the "export_version" field. It is called by the builders before save.
@@ -185,6 +203,20 @@ func ByFailureCode(opts ...sql.OrderTermOption) OrderOption {
 // ByCreatedAt orders the results by the created_at field.
 func ByCreatedAt(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldCreatedAt, opts...).ToFunc()
+}
+
+// ByKitRevisionField orders the results by kit_revision field.
+func ByKitRevisionField(field string, opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newKitRevisionStep(), sql.OrderByField(field, opts...))
+	}
+}
+func newKitRevisionStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(KitRevisionInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.M2O, true, KitRevisionTable, KitRevisionColumn),
+	)
 }
 
 // MarshalGQL implements graphql.Marshaler interface.

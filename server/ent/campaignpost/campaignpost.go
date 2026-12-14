@@ -8,7 +8,9 @@ import (
 	"strconv"
 	"time"
 
+	"entgo.io/ent"
 	"entgo.io/ent/dialect/sql"
+	"entgo.io/ent/dialect/sql/sqlgraph"
 )
 
 const (
@@ -58,8 +60,53 @@ const (
 	FieldCreatedAt = "createdAt"
 	// FieldUpdatedAt holds the string denoting the updated_at field in the database.
 	FieldUpdatedAt = "updatedAt"
+	// EdgeCampaign holds the string denoting the campaign edge name in mutations.
+	EdgeCampaign = "campaign"
+	// EdgeAngle holds the string denoting the angle edge name in mutations.
+	EdgeAngle = "angle"
+	// EdgeCreativeVariant holds the string denoting the creative_variant edge name in mutations.
+	EdgeCreativeVariant = "creative_variant"
+	// EdgeScheduledPost holds the string denoting the scheduled_post edge name in mutations.
+	EdgeScheduledPost = "scheduled_post"
+	// EdgeContentDrafts holds the string denoting the content_drafts edge name in mutations.
+	EdgeContentDrafts = "content_drafts"
 	// Table holds the table name of the campaignpost in the database.
 	Table = "campaign_post"
+	// CampaignTable is the table that holds the campaign relation/edge.
+	CampaignTable = "campaign_post"
+	// CampaignInverseTable is the table name for the Campaign entity.
+	// It exists in this package in order to avoid circular dependency with the "campaign" package.
+	CampaignInverseTable = "campaign"
+	// CampaignColumn is the table column denoting the campaign relation/edge.
+	CampaignColumn = "campaignId"
+	// AngleTable is the table that holds the angle relation/edge.
+	AngleTable = "campaign_post"
+	// AngleInverseTable is the table name for the ContentAngle entity.
+	// It exists in this package in order to avoid circular dependency with the "contentangle" package.
+	AngleInverseTable = "content_angle"
+	// AngleColumn is the table column denoting the angle relation/edge.
+	AngleColumn = "angleId"
+	// CreativeVariantTable is the table that holds the creative_variant relation/edge.
+	CreativeVariantTable = "campaign_post"
+	// CreativeVariantInverseTable is the table name for the CreativeVariant entity.
+	// It exists in this package in order to avoid circular dependency with the "creativevariant" package.
+	CreativeVariantInverseTable = "creative_variant"
+	// CreativeVariantColumn is the table column denoting the creative_variant relation/edge.
+	CreativeVariantColumn = "creativeVariantId"
+	// ScheduledPostTable is the table that holds the scheduled_post relation/edge.
+	ScheduledPostTable = "campaign_post"
+	// ScheduledPostInverseTable is the table name for the ScheduledPost entity.
+	// It exists in this package in order to avoid circular dependency with the "scheduledpost" package.
+	ScheduledPostInverseTable = "scheduled_post"
+	// ScheduledPostColumn is the table column denoting the scheduled_post relation/edge.
+	ScheduledPostColumn = "scheduledPostId"
+	// ContentDraftsTable is the table that holds the content_drafts relation/edge.
+	ContentDraftsTable = "content_draft"
+	// ContentDraftsInverseTable is the table name for the ContentDraft entity.
+	// It exists in this package in order to avoid circular dependency with the "contentdraft" package.
+	ContentDraftsInverseTable = "content_draft"
+	// ContentDraftsColumn is the table column denoting the content_drafts relation/edge.
+	ContentDraftsColumn = "campaignPostId"
 )
 
 // Columns holds all SQL columns for campaignpost fields.
@@ -98,7 +145,14 @@ func ValidColumn(column string) bool {
 	return false
 }
 
+// Note that the variables below are initialized by the runtime
+// package on the initialization of the application. Therefore,
+// it should be imported in the main as follows:
+//
+//	import _ "github.com/PlaybookMediaLLC/screenshot-studio/services/ent/runtime"
 var (
+	Hooks  [1]ent.Hook
+	Policy ent.Policy
 	// DefaultClaims holds the default value on creation for the "claims" field.
 	DefaultClaims []map[string]interface{}
 	// DefaultCreatedAt holds the default value on creation for the "created_at" field.
@@ -243,6 +297,83 @@ func ByCreatedAt(opts ...sql.OrderTermOption) OrderOption {
 // ByUpdatedAt orders the results by the updated_at field.
 func ByUpdatedAt(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldUpdatedAt, opts...).ToFunc()
+}
+
+// ByCampaignField orders the results by campaign field.
+func ByCampaignField(field string, opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newCampaignStep(), sql.OrderByField(field, opts...))
+	}
+}
+
+// ByAngleField orders the results by angle field.
+func ByAngleField(field string, opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newAngleStep(), sql.OrderByField(field, opts...))
+	}
+}
+
+// ByCreativeVariantField orders the results by creative_variant field.
+func ByCreativeVariantField(field string, opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newCreativeVariantStep(), sql.OrderByField(field, opts...))
+	}
+}
+
+// ByScheduledPostField orders the results by scheduled_post field.
+func ByScheduledPostField(field string, opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newScheduledPostStep(), sql.OrderByField(field, opts...))
+	}
+}
+
+// ByContentDraftsCount orders the results by content_drafts count.
+func ByContentDraftsCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newContentDraftsStep(), opts...)
+	}
+}
+
+// ByContentDrafts orders the results by content_drafts terms.
+func ByContentDrafts(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newContentDraftsStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
+func newCampaignStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(CampaignInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.M2O, true, CampaignTable, CampaignColumn),
+	)
+}
+func newAngleStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(AngleInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.M2O, true, AngleTable, AngleColumn),
+	)
+}
+func newCreativeVariantStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(CreativeVariantInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.M2O, true, CreativeVariantTable, CreativeVariantColumn),
+	)
+}
+func newScheduledPostStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(ScheduledPostInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2O, true, ScheduledPostTable, ScheduledPostColumn),
+	)
+}
+func newContentDraftsStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(ContentDraftsInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, ContentDraftsTable, ContentDraftsColumn),
+	)
 }
 
 // MarshalGQL implements graphql.Marshaler interface.

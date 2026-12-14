@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"entgo.io/ent/dialect/sql"
+	"entgo.io/ent/dialect/sql/sqlgraph"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/predicate"
 )
 
@@ -177,6 +178,52 @@ func CreatedAtLT(v time.Time) predicate.AuditOutbox {
 // CreatedAtLTE applies the LTE predicate on the "created_at" field.
 func CreatedAtLTE(v time.Time) predicate.AuditOutbox {
 	return predicate.AuditOutbox(sql.FieldLTE(FieldCreatedAt, v))
+}
+
+// HasAuditLog applies the HasEdge predicate on the "audit_log" edge.
+func HasAuditLog() predicate.AuditOutbox {
+	return predicate.AuditOutbox(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.O2O, true, AuditLogTable, AuditLogColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasAuditLogWith applies the HasEdge predicate on the "audit_log" edge with a given conditions (other predicates).
+func HasAuditLogWith(preds ...predicate.AuditLog) predicate.AuditOutbox {
+	return predicate.AuditOutbox(func(s *sql.Selector) {
+		step := newAuditLogStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
+}
+
+// HasDeliveries applies the HasEdge predicate on the "deliveries" edge.
+func HasDeliveries() predicate.AuditOutbox {
+	return predicate.AuditOutbox(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, DeliveriesTable, DeliveriesColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasDeliveriesWith applies the HasEdge predicate on the "deliveries" edge with a given conditions (other predicates).
+func HasDeliveriesWith(preds ...predicate.AuditDrainDelivery) predicate.AuditOutbox {
+	return predicate.AuditOutbox(func(s *sql.Selector) {
+		step := newDeliveriesStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
 }
 
 // And groups predicates with the AND operator between them.

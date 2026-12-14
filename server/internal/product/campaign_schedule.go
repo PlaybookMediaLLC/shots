@@ -252,6 +252,7 @@ func (c *Configuration) validateScheduleCampaignPost(ctx context.Context, db *en
 
 func (c *Configuration) ScheduleCampaignPost(ctx context.Context, actor Actor, campaignID, postID string,
 	input ScheduleCampaignPostInput) (*ScheduleCampaignPostResult, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeScheduling(ctx, actor); err != nil {
 		return nil, err
 	}

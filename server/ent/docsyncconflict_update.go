@@ -333,6 +333,14 @@ func (_u *DocSyncConflictUpdate) ExecX(ctx context.Context) {
 	}
 }
 
+// check runs all checks and user-defined validators on the builder.
+func (_u *DocSyncConflictUpdate) check() error {
+	if _u.mutation.ItemCleared() && len(_u.mutation.ItemIDs()) > 0 {
+		return errors.New(`ent: clearing a required unique edge "DocSyncConflict.item"`)
+	}
+	return nil
+}
+
 // Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
 func (_u *DocSyncConflictUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *DocSyncConflictUpdate {
 	_u.modifiers = append(_u.modifiers, modifiers...)
@@ -340,6 +348,9 @@ func (_u *DocSyncConflictUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder))
 }
 
 func (_u *DocSyncConflictUpdate) sqlSave(ctx context.Context) (_node int, err error) {
+	if err := _u.check(); err != nil {
+		return _node, err
+	}
 	_spec := sqlgraph.NewUpdateSpec(docsyncconflict.Table, docsyncconflict.Columns, sqlgraph.NewFieldSpec(docsyncconflict.FieldID, field.TypeString))
 	if ps := _u.mutation.predicates; len(ps) > 0 {
 		_spec.Predicate = func(selector *sql.Selector) {
@@ -759,6 +770,14 @@ func (_u *DocSyncConflictUpdateOne) ExecX(ctx context.Context) {
 	}
 }
 
+// check runs all checks and user-defined validators on the builder.
+func (_u *DocSyncConflictUpdateOne) check() error {
+	if _u.mutation.ItemCleared() && len(_u.mutation.ItemIDs()) > 0 {
+		return errors.New(`ent: clearing a required unique edge "DocSyncConflict.item"`)
+	}
+	return nil
+}
+
 // Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
 func (_u *DocSyncConflictUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *DocSyncConflictUpdateOne {
 	_u.modifiers = append(_u.modifiers, modifiers...)
@@ -766,6 +785,9 @@ func (_u *DocSyncConflictUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilde
 }
 
 func (_u *DocSyncConflictUpdateOne) sqlSave(ctx context.Context) (_node *DocSyncConflict, err error) {
+	if err := _u.check(); err != nil {
+		return _node, err
+	}
 	_spec := sqlgraph.NewUpdateSpec(docsyncconflict.Table, docsyncconflict.Columns, sqlgraph.NewFieldSpec(docsyncconflict.FieldID, field.TypeString))
 	id, ok := _u.mutation.ID()
 	if !ok {

@@ -84,7 +84,9 @@ func (_u *ContentDraftSettingsUpdate) Mutation() *ContentDraftSettingsMutation {
 
 // Save executes the query and returns the number of nodes affected by the update operation.
 func (_u *ContentDraftSettingsUpdate) Save(ctx context.Context) (int, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return 0, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -111,11 +113,15 @@ func (_u *ContentDraftSettingsUpdate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *ContentDraftSettingsUpdate) defaults() {
+func (_u *ContentDraftSettingsUpdate) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if contentdraftsettings.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized contentdraftsettings.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := contentdraftsettings.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
@@ -238,7 +244,9 @@ func (_u *ContentDraftSettingsUpdateOne) Select(field string, fields ...string) 
 
 // Save executes the query and returns the updated ContentDraftSettings entity.
 func (_u *ContentDraftSettingsUpdateOne) Save(ctx context.Context) (*ContentDraftSettings, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -265,11 +273,15 @@ func (_u *ContentDraftSettingsUpdateOne) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *ContentDraftSettingsUpdateOne) defaults() {
+func (_u *ContentDraftSettingsUpdateOne) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if contentdraftsettings.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized contentdraftsettings.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := contentdraftsettings.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // Modify adds a statement modifier for attaching custom logic to the UPDATE statement.

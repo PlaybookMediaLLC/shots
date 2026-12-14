@@ -64,7 +64,9 @@ func (_c *TrendingLogCreate) Mutation() *TrendingLogMutation {
 
 // Save creates the TrendingLog in the database.
 func (_c *TrendingLogCreate) Save(ctx context.Context) (*TrendingLog, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -91,11 +93,15 @@ func (_c *TrendingLogCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *TrendingLogCreate) defaults() {
+func (_c *TrendingLogCreate) defaults() error {
 	if _, ok := _c.mutation.ID(); !ok {
+		if trendinglog.DefaultID == nil {
+			return fmt.Errorf("ent: uninitialized trendinglog.DefaultID (forgotten import ent/runtime?)")
+		}
 		v := trendinglog.DefaultID()
 		_c.mutation.SetID(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.

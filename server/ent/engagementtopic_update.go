@@ -123,7 +123,9 @@ func (_u *EngagementTopicUpdate) Mutation() *EngagementTopicMutation {
 
 // Save executes the query and returns the number of nodes affected by the update operation.
 func (_u *EngagementTopicUpdate) Save(ctx context.Context) (int, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return 0, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -150,11 +152,15 @@ func (_u *EngagementTopicUpdate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *EngagementTopicUpdate) defaults() {
+func (_u *EngagementTopicUpdate) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if engagementtopic.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized engagementtopic.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := engagementtopic.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
@@ -329,7 +335,9 @@ func (_u *EngagementTopicUpdateOne) Select(field string, fields ...string) *Enga
 
 // Save executes the query and returns the updated EngagementTopic entity.
 func (_u *EngagementTopicUpdateOne) Save(ctx context.Context) (*EngagementTopic, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -356,11 +364,15 @@ func (_u *EngagementTopicUpdateOne) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *EngagementTopicUpdateOne) defaults() {
+func (_u *EngagementTopicUpdateOne) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if engagementtopic.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized engagementtopic.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := engagementtopic.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // Modify adds a statement modifier for attaching custom logic to the UPDATE statement.

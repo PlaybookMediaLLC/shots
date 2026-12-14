@@ -12,7 +12,15 @@ import (
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/campaign"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/contentdraft"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/creativevariant"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/kitrevision"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/productsurface"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/release"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/releaseclaim"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/releaseevidence"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/releasekit"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/releasenotes"
 )
 
@@ -178,6 +186,120 @@ func (_c *ReleaseCreate) SetID(v string) *ReleaseCreate {
 	return _c
 }
 
+// SetProductSurface sets the "product_surface" edge to the ProductSurface entity.
+func (_c *ReleaseCreate) SetProductSurface(v *ProductSurface) *ReleaseCreate {
+	return _c.SetProductSurfaceID(v.ID)
+}
+
+// AddCampaignIDs adds the "campaigns" edge to the Campaign entity by IDs.
+func (_c *ReleaseCreate) AddCampaignIDs(ids ...string) *ReleaseCreate {
+	_c.mutation.AddCampaignIDs(ids...)
+	return _c
+}
+
+// AddCampaigns adds the "campaigns" edges to the Campaign entity.
+func (_c *ReleaseCreate) AddCampaigns(v ...*Campaign) *ReleaseCreate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddCampaignIDs(ids...)
+}
+
+// AddCreativeVariantIDs adds the "creative_variants" edge to the CreativeVariant entity by IDs.
+func (_c *ReleaseCreate) AddCreativeVariantIDs(ids ...string) *ReleaseCreate {
+	_c.mutation.AddCreativeVariantIDs(ids...)
+	return _c
+}
+
+// AddCreativeVariants adds the "creative_variants" edges to the CreativeVariant entity.
+func (_c *ReleaseCreate) AddCreativeVariants(v ...*CreativeVariant) *ReleaseCreate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddCreativeVariantIDs(ids...)
+}
+
+// AddContentDraftIDs adds the "content_drafts" edge to the ContentDraft entity by IDs.
+func (_c *ReleaseCreate) AddContentDraftIDs(ids ...string) *ReleaseCreate {
+	_c.mutation.AddContentDraftIDs(ids...)
+	return _c
+}
+
+// AddContentDrafts adds the "content_drafts" edges to the ContentDraft entity.
+func (_c *ReleaseCreate) AddContentDrafts(v ...*ContentDraft) *ReleaseCreate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddContentDraftIDs(ids...)
+}
+
+// AddEvidenceIDs adds the "evidence" edge to the ReleaseEvidence entity by IDs.
+func (_c *ReleaseCreate) AddEvidenceIDs(ids ...string) *ReleaseCreate {
+	_c.mutation.AddEvidenceIDs(ids...)
+	return _c
+}
+
+// AddEvidence adds the "evidence" edges to the ReleaseEvidence entity.
+func (_c *ReleaseCreate) AddEvidence(v ...*ReleaseEvidence) *ReleaseCreate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddEvidenceIDs(ids...)
+}
+
+// AddClaimIDs adds the "claims" edge to the ReleaseClaim entity by IDs.
+func (_c *ReleaseCreate) AddClaimIDs(ids ...string) *ReleaseCreate {
+	_c.mutation.AddClaimIDs(ids...)
+	return _c
+}
+
+// AddClaims adds the "claims" edges to the ReleaseClaim entity.
+func (_c *ReleaseCreate) AddClaims(v ...*ReleaseClaim) *ReleaseCreate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddClaimIDs(ids...)
+}
+
+// SetReleaseKitID sets the "release_kit" edge to the ReleaseKit entity by ID.
+func (_c *ReleaseCreate) SetReleaseKitID(id string) *ReleaseCreate {
+	_c.mutation.SetReleaseKitID(id)
+	return _c
+}
+
+// SetNillableReleaseKitID sets the "release_kit" edge to the ReleaseKit entity by ID if the given value is not nil.
+func (_c *ReleaseCreate) SetNillableReleaseKitID(id *string) *ReleaseCreate {
+	if id != nil {
+		_c = _c.SetReleaseKitID(*id)
+	}
+	return _c
+}
+
+// SetReleaseKit sets the "release_kit" edge to the ReleaseKit entity.
+func (_c *ReleaseCreate) SetReleaseKit(v *ReleaseKit) *ReleaseCreate {
+	return _c.SetReleaseKitID(v.ID)
+}
+
+// AddKitRevisionIDs adds the "kit_revisions" edge to the KitRevision entity by IDs.
+func (_c *ReleaseCreate) AddKitRevisionIDs(ids ...string) *ReleaseCreate {
+	_c.mutation.AddKitRevisionIDs(ids...)
+	return _c
+}
+
+// AddKitRevisions adds the "kit_revisions" edges to the KitRevision entity.
+func (_c *ReleaseCreate) AddKitRevisions(v ...*KitRevision) *ReleaseCreate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddKitRevisionIDs(ids...)
+}
+
 // Mutation returns the ReleaseMutation object of the builder.
 func (_c *ReleaseCreate) Mutation() *ReleaseMutation {
 	return _c.mutation
@@ -185,7 +307,9 @@ func (_c *ReleaseCreate) Mutation() *ReleaseMutation {
 
 // Save creates the Release in the database.
 func (_c *ReleaseCreate) Save(ctx context.Context) (*Release, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -212,7 +336,7 @@ func (_c *ReleaseCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *ReleaseCreate) defaults() {
+func (_c *ReleaseCreate) defaults() error {
 	if _, ok := _c.mutation.SourceUrls(); !ok {
 		v := release.DefaultSourceUrls
 		_c.mutation.SetSourceUrls(v)
@@ -230,13 +354,20 @@ func (_c *ReleaseCreate) defaults() {
 		_c.mutation.SetStatus(v)
 	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if release.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized release.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := release.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
 	if _, ok := _c.mutation.UpdatedAt(); !ok {
+		if release.DefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized release.DefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := release.DefaultUpdatedAt()
 		_c.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -345,10 +476,6 @@ func (_c *ReleaseCreate) createSpec() (*Release, *sqlgraph.CreateSpec) {
 		_spec.SetField(release.FieldScreenshotAssetIds, field.TypeJSON, value)
 		_node.ScreenshotAssetIds = value
 	}
-	if value, ok := _c.mutation.ProductSurfaceID(); ok {
-		_spec.SetField(release.FieldProductSurfaceID, field.TypeString, value)
-		_node.ProductSurfaceID = &value
-	}
 	if value, ok := _c.mutation.Status(); ok {
 		_spec.SetField(release.FieldStatus, field.TypeEnum, value)
 		_node.Status = value
@@ -364,6 +491,135 @@ func (_c *ReleaseCreate) createSpec() (*Release, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.UpdatedAt(); ok {
 		_spec.SetField(release.FieldUpdatedAt, field.TypeTime, value)
 		_node.UpdatedAt = value
+	}
+	if nodes := _c.mutation.ProductSurfaceIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   release.ProductSurfaceTable,
+			Columns: []string{release.ProductSurfaceColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(productsurface.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_node.ProductSurfaceID = &nodes[0]
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.CampaignsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   release.CampaignsTable,
+			Columns: []string{release.CampaignsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(campaign.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.CreativeVariantsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   release.CreativeVariantsTable,
+			Columns: []string{release.CreativeVariantsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(creativevariant.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.ContentDraftsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   release.ContentDraftsTable,
+			Columns: []string{release.ContentDraftsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(contentdraft.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.EvidenceIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   release.EvidenceTable,
+			Columns: []string{release.EvidenceColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(releaseevidence.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.ClaimsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   release.ClaimsTable,
+			Columns: []string{release.ClaimsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(releaseclaim.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.ReleaseKitIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2O,
+			Inverse: false,
+			Table:   release.ReleaseKitTable,
+			Columns: []string{release.ReleaseKitColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(releasekit.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.KitRevisionsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   release.KitRevisionsTable,
+			Columns: []string{release.KitRevisionsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(kitrevision.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
 	}
 	return _node, _spec
 }

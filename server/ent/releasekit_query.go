@@ -4,6 +4,8 @@ package ent
 
 import (
 	"context"
+	"database/sql/driver"
+	"errors"
 	"fmt"
 	"math"
 
@@ -12,19 +14,26 @@ import (
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/kitrevision"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/predicate"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/release"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/releasekit"
 )
 
 // ReleaseKitQuery is the builder for querying ReleaseKit entities.
 type ReleaseKitQuery struct {
 	config
-	ctx        *QueryContext
-	order      []releasekit.OrderOption
-	inters     []Interceptor
-	predicates []predicate.ReleaseKit
-	loadTotal  []func(context.Context, []*ReleaseKit) error
-	modifiers  []func(*sql.Selector)
+	ctx                  *QueryContext
+	order                []releasekit.OrderOption
+	inters               []Interceptor
+	predicates           []predicate.ReleaseKit
+	withRelease          *ReleaseQuery
+	withRevisions        *KitRevisionQuery
+	withCurrentRevision  *KitRevisionQuery
+	withApprovedRevision *KitRevisionQuery
+	loadTotal            []func(context.Context, []*ReleaseKit) error
+	modifiers            []func(*sql.Selector)
+	withNamedRevisions   map[string]*KitRevisionQuery
 	// intermediate query (i.e. traversal path).
 	sql  *sql.Selector
 	path func(context.Context) (*sql.Selector, error)
@@ -59,6 +68,94 @@ func (_q *ReleaseKitQuery) Unique(unique bool) *ReleaseKitQuery {
 func (_q *ReleaseKitQuery) Order(o ...releasekit.OrderOption) *ReleaseKitQuery {
 	_q.order = append(_q.order, o...)
 	return _q
+}
+
+// QueryRelease chains the current query on the "release" edge.
+func (_q *ReleaseKitQuery) QueryRelease() *ReleaseQuery {
+	query := (&ReleaseClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(releasekit.Table, releasekit.FieldID, selector),
+			sqlgraph.To(release.Table, release.FieldID),
+			sqlgraph.Edge(sqlgraph.O2O, true, releasekit.ReleaseTable, releasekit.ReleaseColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QueryRevisions chains the current query on the "revisions" edge.
+func (_q *ReleaseKitQuery) QueryRevisions() *KitRevisionQuery {
+	query := (&KitRevisionClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(releasekit.Table, releasekit.FieldID, selector),
+			sqlgraph.To(kitrevision.Table, kitrevision.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, releasekit.RevisionsTable, releasekit.RevisionsColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QueryCurrentRevision chains the current query on the "current_revision" edge.
+func (_q *ReleaseKitQuery) QueryCurrentRevision() *KitRevisionQuery {
+	query := (&KitRevisionClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(releasekit.Table, releasekit.FieldID, selector),
+			sqlgraph.To(kitrevision.Table, kitrevision.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, false, releasekit.CurrentRevisionTable, releasekit.CurrentRevisionColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QueryApprovedRevision chains the current query on the "approved_revision" edge.
+func (_q *ReleaseKitQuery) QueryApprovedRevision() *KitRevisionQuery {
+	query := (&KitRevisionClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(releasekit.Table, releasekit.FieldID, selector),
+			sqlgraph.To(kitrevision.Table, kitrevision.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, false, releasekit.ApprovedRevisionTable, releasekit.ApprovedRevisionColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
 }
 
 // First returns the first ReleaseKit entity from the query.
@@ -248,16 +345,64 @@ func (_q *ReleaseKitQuery) Clone() *ReleaseKitQuery {
 		return nil
 	}
 	return &ReleaseKitQuery{
-		config:     _q.config,
-		ctx:        _q.ctx.Clone(),
-		order:      append([]releasekit.OrderOption{}, _q.order...),
-		inters:     append([]Interceptor{}, _q.inters...),
-		predicates: append([]predicate.ReleaseKit{}, _q.predicates...),
+		config:               _q.config,
+		ctx:                  _q.ctx.Clone(),
+		order:                append([]releasekit.OrderOption{}, _q.order...),
+		inters:               append([]Interceptor{}, _q.inters...),
+		predicates:           append([]predicate.ReleaseKit{}, _q.predicates...),
+		withRelease:          _q.withRelease.Clone(),
+		withRevisions:        _q.withRevisions.Clone(),
+		withCurrentRevision:  _q.withCurrentRevision.Clone(),
+		withApprovedRevision: _q.withApprovedRevision.Clone(),
 		// clone intermediate query.
 		sql:       _q.sql.Clone(),
 		path:      _q.path,
 		modifiers: append([]func(*sql.Selector){}, _q.modifiers...),
 	}
+}
+
+// WithRelease tells the query-builder to eager-load the nodes that are connected to
+// the "release" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *ReleaseKitQuery) WithRelease(opts ...func(*ReleaseQuery)) *ReleaseKitQuery {
+	query := (&ReleaseClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withRelease = query
+	return _q
+}
+
+// WithRevisions tells the query-builder to eager-load the nodes that are connected to
+// the "revisions" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *ReleaseKitQuery) WithRevisions(opts ...func(*KitRevisionQuery)) *ReleaseKitQuery {
+	query := (&KitRevisionClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withRevisions = query
+	return _q
+}
+
+// WithCurrentRevision tells the query-builder to eager-load the nodes that are connected to
+// the "current_revision" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *ReleaseKitQuery) WithCurrentRevision(opts ...func(*KitRevisionQuery)) *ReleaseKitQuery {
+	query := (&KitRevisionClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withCurrentRevision = query
+	return _q
+}
+
+// WithApprovedRevision tells the query-builder to eager-load the nodes that are connected to
+// the "approved_revision" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *ReleaseKitQuery) WithApprovedRevision(opts ...func(*KitRevisionQuery)) *ReleaseKitQuery {
+	query := (&KitRevisionClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withApprovedRevision = query
+	return _q
 }
 
 // GroupBy is used to group vertices by one or more fields/columns.
@@ -331,13 +476,25 @@ func (_q *ReleaseKitQuery) prepareQuery(ctx context.Context) error {
 		}
 		_q.sql = prev
 	}
+	if releasekit.Policy == nil {
+		return errors.New("ent: uninitialized releasekit.Policy (forgotten import ent/runtime?)")
+	}
+	if err := releasekit.Policy.EvalQuery(ctx, _q); err != nil {
+		return err
+	}
 	return nil
 }
 
 func (_q *ReleaseKitQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*ReleaseKit, error) {
 	var (
-		nodes = []*ReleaseKit{}
-		_spec = _q.querySpec()
+		nodes       = []*ReleaseKit{}
+		_spec       = _q.querySpec()
+		loadedTypes = [4]bool{
+			_q.withRelease != nil,
+			_q.withRevisions != nil,
+			_q.withCurrentRevision != nil,
+			_q.withApprovedRevision != nil,
+		}
 	)
 	_spec.ScanValues = func(columns []string) ([]any, error) {
 		return (*ReleaseKit).scanValues(nil, columns)
@@ -345,6 +502,7 @@ func (_q *ReleaseKitQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*R
 	_spec.Assign = func(columns []string, values []any) error {
 		node := &ReleaseKit{config: _q.config}
 		nodes = append(nodes, node)
+		node.Edges.loadedTypes = loadedTypes
 		return node.assignValues(columns, values)
 	}
 	if len(_q.modifiers) > 0 {
@@ -359,12 +517,168 @@ func (_q *ReleaseKitQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*R
 	if len(nodes) == 0 {
 		return nodes, nil
 	}
+	if query := _q.withRelease; query != nil {
+		if err := _q.loadRelease(ctx, query, nodes, nil,
+			func(n *ReleaseKit, e *Release) { n.Edges.Release = e }); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withRevisions; query != nil {
+		if err := _q.loadRevisions(ctx, query, nodes,
+			func(n *ReleaseKit) { n.Edges.Revisions = []*KitRevision{} },
+			func(n *ReleaseKit, e *KitRevision) { n.Edges.Revisions = append(n.Edges.Revisions, e) }); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withCurrentRevision; query != nil {
+		if err := _q.loadCurrentRevision(ctx, query, nodes, nil,
+			func(n *ReleaseKit, e *KitRevision) { n.Edges.CurrentRevision = e }); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withApprovedRevision; query != nil {
+		if err := _q.loadApprovedRevision(ctx, query, nodes, nil,
+			func(n *ReleaseKit, e *KitRevision) { n.Edges.ApprovedRevision = e }); err != nil {
+			return nil, err
+		}
+	}
+	for name, query := range _q.withNamedRevisions {
+		if err := _q.loadRevisions(ctx, query, nodes,
+			func(n *ReleaseKit) { n.appendNamedRevisions(name) },
+			func(n *ReleaseKit, e *KitRevision) { n.appendNamedRevisions(name, e) }); err != nil {
+			return nil, err
+		}
+	}
 	for i := range _q.loadTotal {
 		if err := _q.loadTotal[i](ctx, nodes); err != nil {
 			return nil, err
 		}
 	}
 	return nodes, nil
+}
+
+func (_q *ReleaseKitQuery) loadRelease(ctx context.Context, query *ReleaseQuery, nodes []*ReleaseKit, init func(*ReleaseKit), assign func(*ReleaseKit, *Release)) error {
+	ids := make([]string, 0, len(nodes))
+	nodeids := make(map[string][]*ReleaseKit)
+	for i := range nodes {
+		fk := nodes[i].ReleaseID
+		if _, ok := nodeids[fk]; !ok {
+			ids = append(ids, fk)
+		}
+		nodeids[fk] = append(nodeids[fk], nodes[i])
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	query.Where(release.IDIn(ids...))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		nodes, ok := nodeids[n.ID]
+		if !ok {
+			return fmt.Errorf(`unexpected foreign-key "release_id" returned %v`, n.ID)
+		}
+		for i := range nodes {
+			assign(nodes[i], n)
+		}
+	}
+	return nil
+}
+func (_q *ReleaseKitQuery) loadRevisions(ctx context.Context, query *KitRevisionQuery, nodes []*ReleaseKit, init func(*ReleaseKit), assign func(*ReleaseKit, *KitRevision)) error {
+	fks := make([]driver.Value, 0, len(nodes))
+	nodeids := make(map[string]*ReleaseKit)
+	for i := range nodes {
+		fks = append(fks, nodes[i].ID)
+		nodeids[nodes[i].ID] = nodes[i]
+		if init != nil {
+			init(nodes[i])
+		}
+	}
+	if len(query.ctx.Fields) > 0 {
+		query.ctx.AppendFieldOnce(kitrevision.FieldKitID)
+	}
+	query.Where(predicate.KitRevision(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(releasekit.RevisionsColumn), fks...))
+	}))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		fk := n.KitID
+		node, ok := nodeids[fk]
+		if !ok {
+			return fmt.Errorf(`unexpected referenced foreign-key "kit_id" returned %v for node %v`, fk, n.ID)
+		}
+		assign(node, n)
+	}
+	return nil
+}
+func (_q *ReleaseKitQuery) loadCurrentRevision(ctx context.Context, query *KitRevisionQuery, nodes []*ReleaseKit, init func(*ReleaseKit), assign func(*ReleaseKit, *KitRevision)) error {
+	ids := make([]string, 0, len(nodes))
+	nodeids := make(map[string][]*ReleaseKit)
+	for i := range nodes {
+		if nodes[i].CurrentRevisionID == nil {
+			continue
+		}
+		fk := *nodes[i].CurrentRevisionID
+		if _, ok := nodeids[fk]; !ok {
+			ids = append(ids, fk)
+		}
+		nodeids[fk] = append(nodeids[fk], nodes[i])
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	query.Where(kitrevision.IDIn(ids...))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		nodes, ok := nodeids[n.ID]
+		if !ok {
+			return fmt.Errorf(`unexpected foreign-key "current_revision_id" returned %v`, n.ID)
+		}
+		for i := range nodes {
+			assign(nodes[i], n)
+		}
+	}
+	return nil
+}
+func (_q *ReleaseKitQuery) loadApprovedRevision(ctx context.Context, query *KitRevisionQuery, nodes []*ReleaseKit, init func(*ReleaseKit), assign func(*ReleaseKit, *KitRevision)) error {
+	ids := make([]string, 0, len(nodes))
+	nodeids := make(map[string][]*ReleaseKit)
+	for i := range nodes {
+		if nodes[i].ApprovedRevisionID == nil {
+			continue
+		}
+		fk := *nodes[i].ApprovedRevisionID
+		if _, ok := nodeids[fk]; !ok {
+			ids = append(ids, fk)
+		}
+		nodeids[fk] = append(nodeids[fk], nodes[i])
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	query.Where(kitrevision.IDIn(ids...))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		nodes, ok := nodeids[n.ID]
+		if !ok {
+			return fmt.Errorf(`unexpected foreign-key "approved_revision_id" returned %v`, n.ID)
+		}
+		for i := range nodes {
+			assign(nodes[i], n)
+		}
+	}
+	return nil
 }
 
 func (_q *ReleaseKitQuery) sqlCount(ctx context.Context) (int, error) {
@@ -394,6 +708,15 @@ func (_q *ReleaseKitQuery) querySpec() *sqlgraph.QuerySpec {
 			if fields[i] != releasekit.FieldID {
 				_spec.Node.Columns = append(_spec.Node.Columns, fields[i])
 			}
+		}
+		if _q.withRelease != nil {
+			_spec.Node.AddColumnOnce(releasekit.FieldReleaseID)
+		}
+		if _q.withCurrentRevision != nil {
+			_spec.Node.AddColumnOnce(releasekit.FieldCurrentRevisionID)
+		}
+		if _q.withApprovedRevision != nil {
+			_spec.Node.AddColumnOnce(releasekit.FieldApprovedRevisionID)
 		}
 	}
 	if ps := _q.predicates; len(ps) > 0 {
@@ -484,6 +807,20 @@ func (_q *ReleaseKitQuery) ForShare(opts ...sql.LockOption) *ReleaseKitQuery {
 func (_q *ReleaseKitQuery) Modify(modifiers ...func(s *sql.Selector)) *ReleaseKitSelect {
 	_q.modifiers = append(_q.modifiers, modifiers...)
 	return _q.Select()
+}
+
+// WithNamedRevisions tells the query-builder to eager-load the nodes that are connected to the "revisions"
+// edge with the given name. The optional arguments are used to configure the query builder of the edge.
+func (_q *ReleaseKitQuery) WithNamedRevisions(name string, opts ...func(*KitRevisionQuery)) *ReleaseKitQuery {
+	query := (&KitRevisionClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	if _q.withNamedRevisions == nil {
+		_q.withNamedRevisions = make(map[string]*KitRevisionQuery)
+	}
+	_q.withNamedRevisions[name] = query
+	return _q
 }
 
 // ReleaseKitGroupBy is the group-by builder for ReleaseKit entities.

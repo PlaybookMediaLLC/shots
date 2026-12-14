@@ -214,7 +214,9 @@ func (_c *DesignCreate) Mutation() *DesignMutation {
 
 // Save creates the Design in the database.
 func (_c *DesignCreate) Save(ctx context.Context) (*Design, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -241,15 +243,22 @@ func (_c *DesignCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *DesignCreate) defaults() {
+func (_c *DesignCreate) defaults() error {
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if design.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized design.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := design.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
 	if _, ok := _c.mutation.UpdatedAt(); !ok {
+		if design.DefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized design.DefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := design.DefaultUpdatedAt()
 		_c.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.

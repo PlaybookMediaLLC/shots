@@ -24,8 +24,10 @@ import (
 	entschema "entgo.io/ent/dialect/sql/schema"
 
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent"
+	_ "github.com/PlaybookMediaLLC/screenshot-studio/services/ent/runtime"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/userautomationemaillog"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/entmigrate"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/tenantctx"
 )
 
 // DefaultDir is the canonical product SQL migration directory relative to server/.
@@ -180,8 +182,12 @@ func Generate(ctx context.Context, opts Options) (string, error) {
 	}
 	drv := entschema.NewWriteDriver(dialect.Postgres, writer)
 	client := ent.NewClient(ent.Driver(drv))
+	runCtx := tenantctx.WithSystemViewer(ctx, tenantctx.SystemViewer{
+		Reason: "migratedata:" + opts.Name,
+		Source: "migratedata",
+	})
 
-	if err := opts.Run(ctx, client, writer); err != nil {
+	if err := opts.Run(runCtx, client, writer); err != nil {
 		return "", fmt.Errorf("migratedata: execute generator %q: %w", opts.Name, err)
 	}
 	if err := writer.Flush(opts.Name); err != nil {

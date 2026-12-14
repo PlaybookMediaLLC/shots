@@ -5,7 +5,9 @@ package kitmember
 import (
 	"time"
 
+	"entgo.io/ent"
 	"entgo.io/ent/dialect/sql"
+	"entgo.io/ent/dialect/sql/sqlgraph"
 )
 
 const (
@@ -29,8 +31,26 @@ const (
 	FieldDisplayOrder = "displayOrder"
 	// FieldCreatedAt holds the string denoting the created_at field in the database.
 	FieldCreatedAt = "createdAt"
+	// EdgeKitRevision holds the string denoting the kit_revision edge name in mutations.
+	EdgeKitRevision = "kit_revision"
+	// EdgeArtifactRevision holds the string denoting the artifact_revision edge name in mutations.
+	EdgeArtifactRevision = "artifact_revision"
 	// Table holds the table name of the kitmember in the database.
 	Table = "platform_kit_member"
+	// KitRevisionTable is the table that holds the kit_revision relation/edge.
+	KitRevisionTable = "platform_kit_member"
+	// KitRevisionInverseTable is the table name for the KitRevision entity.
+	// It exists in this package in order to avoid circular dependency with the "kitrevision" package.
+	KitRevisionInverseTable = "platform_release_kit_revision"
+	// KitRevisionColumn is the table column denoting the kit_revision relation/edge.
+	KitRevisionColumn = "kitRevisionId"
+	// ArtifactRevisionTable is the table that holds the artifact_revision relation/edge.
+	ArtifactRevisionTable = "platform_kit_member"
+	// ArtifactRevisionInverseTable is the table name for the KitArtifactRevision entity.
+	// It exists in this package in order to avoid circular dependency with the "kitartifactrevision" package.
+	ArtifactRevisionInverseTable = "platform_kit_artifact_revision"
+	// ArtifactRevisionColumn is the table column denoting the artifact_revision relation/edge.
+	ArtifactRevisionColumn = "artifactRevisionId"
 )
 
 // Columns holds all SQL columns for kitmember fields.
@@ -56,7 +76,14 @@ func ValidColumn(column string) bool {
 	return false
 }
 
+// Note that the variables below are initialized by the runtime
+// package on the initialization of the application. Therefore,
+// it should be imported in the main as follows:
+//
+//	import _ "github.com/PlaybookMediaLLC/screenshot-studio/services/ent/runtime"
 var (
+	Hooks  [2]ent.Hook
+	Policy ent.Policy
 	// DisplayOrderValidator is a validator for the "display_order" field. It is called by the builders before save.
 	DisplayOrderValidator func(int) error
 	// DefaultCreatedAt holds the default value on creation for the "created_at" field.
@@ -109,4 +136,32 @@ func ByDisplayOrder(opts ...sql.OrderTermOption) OrderOption {
 // ByCreatedAt orders the results by the created_at field.
 func ByCreatedAt(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldCreatedAt, opts...).ToFunc()
+}
+
+// ByKitRevisionField orders the results by kit_revision field.
+func ByKitRevisionField(field string, opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newKitRevisionStep(), sql.OrderByField(field, opts...))
+	}
+}
+
+// ByArtifactRevisionField orders the results by artifact_revision field.
+func ByArtifactRevisionField(field string, opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newArtifactRevisionStep(), sql.OrderByField(field, opts...))
+	}
+}
+func newKitRevisionStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(KitRevisionInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.M2O, true, KitRevisionTable, KitRevisionColumn),
+	)
+}
+func newArtifactRevisionStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(ArtifactRevisionInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.M2O, true, ArtifactRevisionTable, ArtifactRevisionColumn),
+	)
 }

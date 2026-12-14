@@ -18,18 +18,18 @@ type Tags struct {
 	config `json:"-"`
 	// ID of the ent.
 	ID string `json:"id,omitempty"`
-	// Name holds the value of the "name" field.
-	Name string `json:"name,omitempty"`
-	// Color holds the value of the "color" field.
-	Color string `json:"color,omitempty"`
 	// OrgID holds the value of the "org_id" field.
 	OrgID string `json:"org_id,omitempty"`
-	// DeletedAt holds the value of the "deleted_at" field.
-	DeletedAt *time.Time `json:"deleted_at,omitempty"`
 	// CreatedAt holds the value of the "created_at" field.
 	CreatedAt time.Time `json:"created_at,omitempty"`
 	// UpdatedAt holds the value of the "updated_at" field.
 	UpdatedAt time.Time `json:"updated_at,omitempty"`
+	// DeletedAt holds the value of the "deleted_at" field.
+	DeletedAt *time.Time `json:"deleted_at,omitempty"`
+	// Name holds the value of the "name" field.
+	Name string `json:"name,omitempty"`
+	// Color holds the value of the "color" field.
+	Color string `json:"color,omitempty"`
 	// Edges holds the relations/edges for other nodes in the graph.
 	// The values are being populated by the TagsQuery when eager-loading is set.
 	Edges        TagsEdges `json:"edges"`
@@ -46,7 +46,9 @@ type TagsEdges struct {
 	Posts []*TagsPosts `json:"posts,omitempty"`
 	// loadedTypes holds the information for reporting if a
 	// type was loaded (or requested) in eager-loading or not.
-	loadedTypes [3]bool
+	loadedTypes   [3]bool
+	namedPostList map[string][]*Post
+	namedPosts    map[string][]*TagsPosts
 }
 
 // OrganizationOrErr returns the Organization value or an error if the edge
@@ -83,9 +85,9 @@ func (*Tags) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case tags.FieldID, tags.FieldName, tags.FieldColor, tags.FieldOrgID:
+		case tags.FieldID, tags.FieldOrgID, tags.FieldName, tags.FieldColor:
 			values[i] = new(sql.NullString)
-		case tags.FieldDeletedAt, tags.FieldCreatedAt, tags.FieldUpdatedAt:
+		case tags.FieldCreatedAt, tags.FieldUpdatedAt, tags.FieldDeletedAt:
 			values[i] = new(sql.NullTime)
 		default:
 			values[i] = new(sql.UnknownType)
@@ -108,30 +110,11 @@ func (_m *Tags) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.ID = value.String
 			}
-		case tags.FieldName:
-			if value, ok := values[i].(*sql.NullString); !ok {
-				return fmt.Errorf("unexpected type %T for field name", values[i])
-			} else if value.Valid {
-				_m.Name = value.String
-			}
-		case tags.FieldColor:
-			if value, ok := values[i].(*sql.NullString); !ok {
-				return fmt.Errorf("unexpected type %T for field color", values[i])
-			} else if value.Valid {
-				_m.Color = value.String
-			}
 		case tags.FieldOrgID:
 			if value, ok := values[i].(*sql.NullString); !ok {
 				return fmt.Errorf("unexpected type %T for field org_id", values[i])
 			} else if value.Valid {
 				_m.OrgID = value.String
-			}
-		case tags.FieldDeletedAt:
-			if value, ok := values[i].(*sql.NullTime); !ok {
-				return fmt.Errorf("unexpected type %T for field deleted_at", values[i])
-			} else if value.Valid {
-				_m.DeletedAt = new(time.Time)
-				*_m.DeletedAt = value.Time
 			}
 		case tags.FieldCreatedAt:
 			if value, ok := values[i].(*sql.NullTime); !ok {
@@ -144,6 +127,25 @@ func (_m *Tags) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field updated_at", values[i])
 			} else if value.Valid {
 				_m.UpdatedAt = value.Time
+			}
+		case tags.FieldDeletedAt:
+			if value, ok := values[i].(*sql.NullTime); !ok {
+				return fmt.Errorf("unexpected type %T for field deleted_at", values[i])
+			} else if value.Valid {
+				_m.DeletedAt = new(time.Time)
+				*_m.DeletedAt = value.Time
+			}
+		case tags.FieldName:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field name", values[i])
+			} else if value.Valid {
+				_m.Name = value.String
+			}
+		case tags.FieldColor:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field color", values[i])
+			} else if value.Valid {
+				_m.Color = value.String
 			}
 		default:
 			_m.selectValues.Set(columns[i], values[i])
@@ -196,25 +198,25 @@ func (_m *Tags) String() string {
 	var builder strings.Builder
 	builder.WriteString("Tags(")
 	builder.WriteString(fmt.Sprintf("id=%v, ", _m.ID))
-	builder.WriteString("name=")
-	builder.WriteString(_m.Name)
-	builder.WriteString(", ")
-	builder.WriteString("color=")
-	builder.WriteString(_m.Color)
-	builder.WriteString(", ")
 	builder.WriteString("org_id=")
 	builder.WriteString(_m.OrgID)
-	builder.WriteString(", ")
-	if v := _m.DeletedAt; v != nil {
-		builder.WriteString("deleted_at=")
-		builder.WriteString(v.Format(time.ANSIC))
-	}
 	builder.WriteString(", ")
 	builder.WriteString("created_at=")
 	builder.WriteString(_m.CreatedAt.Format(time.ANSIC))
 	builder.WriteString(", ")
 	builder.WriteString("updated_at=")
 	builder.WriteString(_m.UpdatedAt.Format(time.ANSIC))
+	builder.WriteString(", ")
+	if v := _m.DeletedAt; v != nil {
+		builder.WriteString("deleted_at=")
+		builder.WriteString(v.Format(time.ANSIC))
+	}
+	builder.WriteString(", ")
+	builder.WriteString("name=")
+	builder.WriteString(_m.Name)
+	builder.WriteString(", ")
+	builder.WriteString("color=")
+	builder.WriteString(_m.Color)
 	builder.WriteByte(')')
 	return builder.String()
 }
@@ -225,12 +227,12 @@ func (_m *Tags) String() string {
 func (_m *Tags) MarshalJSON() ([]byte, error) {
 	w := newPrismaJSON()
 	w.field("id", _m.ID)
-	w.field("name", _m.Name)
-	w.field("color", _m.Color)
 	w.field("orgId", _m.OrgID)
-	w.field("deletedAt", _m.DeletedAt)
 	w.field("createdAt", _m.CreatedAt)
 	w.field("updatedAt", _m.UpdatedAt)
+	w.field("deletedAt", _m.DeletedAt)
+	w.field("name", _m.Name)
+	w.field("color", _m.Color)
 	if _m.Edges.loadedTypes[0] {
 		w.field("organization", _m.Edges.Organization)
 	}
@@ -241,6 +243,54 @@ func (_m *Tags) MarshalJSON() ([]byte, error) {
 		w.field("posts", prismaList(_m.Edges.Posts))
 	}
 	return w.bytes()
+}
+
+// NamedPostList returns the PostList named value or an error if the edge was not
+// loaded in eager-loading with this name.
+func (_m *Tags) NamedPostList(name string) ([]*Post, error) {
+	if _m.Edges.namedPostList == nil {
+		return nil, &NotLoadedError{edge: name}
+	}
+	nodes, ok := _m.Edges.namedPostList[name]
+	if !ok {
+		return nil, &NotLoadedError{edge: name}
+	}
+	return nodes, nil
+}
+
+func (_m *Tags) appendNamedPostList(name string, edges ...*Post) {
+	if _m.Edges.namedPostList == nil {
+		_m.Edges.namedPostList = make(map[string][]*Post)
+	}
+	if len(edges) == 0 {
+		_m.Edges.namedPostList[name] = []*Post{}
+	} else {
+		_m.Edges.namedPostList[name] = append(_m.Edges.namedPostList[name], edges...)
+	}
+}
+
+// NamedPosts returns the Posts named value or an error if the edge was not
+// loaded in eager-loading with this name.
+func (_m *Tags) NamedPosts(name string) ([]*TagsPosts, error) {
+	if _m.Edges.namedPosts == nil {
+		return nil, &NotLoadedError{edge: name}
+	}
+	nodes, ok := _m.Edges.namedPosts[name]
+	if !ok {
+		return nil, &NotLoadedError{edge: name}
+	}
+	return nodes, nil
+}
+
+func (_m *Tags) appendNamedPosts(name string, edges ...*TagsPosts) {
+	if _m.Edges.namedPosts == nil {
+		_m.Edges.namedPosts = make(map[string][]*TagsPosts)
+	}
+	if len(edges) == 0 {
+		_m.Edges.namedPosts[name] = []*TagsPosts{}
+	} else {
+		_m.Edges.namedPosts[name] = append(_m.Edges.namedPosts[name], edges...)
+	}
 }
 
 // TagsSlice is a parsable slice of Tags.

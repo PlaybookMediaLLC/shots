@@ -12,7 +12,10 @@ import (
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/kitartifactclaim"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/release"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/releaseclaim"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/releaseclaimversion"
 )
 
 // ReleaseClaimCreate is the builder for creating a ReleaseClaim entity.
@@ -97,6 +100,41 @@ func (_c *ReleaseClaimCreate) SetID(v string) *ReleaseClaimCreate {
 	return _c
 }
 
+// SetRelease sets the "release" edge to the Release entity.
+func (_c *ReleaseClaimCreate) SetRelease(v *Release) *ReleaseClaimCreate {
+	return _c.SetReleaseID(v.ID)
+}
+
+// AddVersionIDs adds the "versions" edge to the ReleaseClaimVersion entity by IDs.
+func (_c *ReleaseClaimCreate) AddVersionIDs(ids ...string) *ReleaseClaimCreate {
+	_c.mutation.AddVersionIDs(ids...)
+	return _c
+}
+
+// AddVersions adds the "versions" edges to the ReleaseClaimVersion entity.
+func (_c *ReleaseClaimCreate) AddVersions(v ...*ReleaseClaimVersion) *ReleaseClaimCreate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddVersionIDs(ids...)
+}
+
+// AddKitArtifactClaimIDs adds the "kit_artifact_claims" edge to the KitArtifactClaim entity by IDs.
+func (_c *ReleaseClaimCreate) AddKitArtifactClaimIDs(ids ...string) *ReleaseClaimCreate {
+	_c.mutation.AddKitArtifactClaimIDs(ids...)
+	return _c
+}
+
+// AddKitArtifactClaims adds the "kit_artifact_claims" edges to the KitArtifactClaim entity.
+func (_c *ReleaseClaimCreate) AddKitArtifactClaims(v ...*KitArtifactClaim) *ReleaseClaimCreate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddKitArtifactClaimIDs(ids...)
+}
+
 // Mutation returns the ReleaseClaimMutation object of the builder.
 func (_c *ReleaseClaimCreate) Mutation() *ReleaseClaimMutation {
 	return _c.mutation
@@ -104,7 +142,9 @@ func (_c *ReleaseClaimCreate) Mutation() *ReleaseClaimMutation {
 
 // Save creates the ReleaseClaim in the database.
 func (_c *ReleaseClaimCreate) Save(ctx context.Context) (*ReleaseClaim, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -131,11 +171,15 @@ func (_c *ReleaseClaimCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *ReleaseClaimCreate) defaults() {
+func (_c *ReleaseClaimCreate) defaults() error {
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if releaseclaim.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized releaseclaim.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := releaseclaim.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -148,6 +192,9 @@ func (_c *ReleaseClaimCreate) check() error {
 	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
 		return &ValidationError{Name: "created_at", err: errors.New(`ent: missing required field "ReleaseClaim.created_at"`)}
+	}
+	if len(_c.mutation.ReleaseIDs()) == 0 {
+		return &ValidationError{Name: "release", err: errors.New(`ent: missing required edge "ReleaseClaim.release"`)}
 	}
 	return nil
 }
@@ -189,10 +236,6 @@ func (_c *ReleaseClaimCreate) createSpec() (*ReleaseClaim, *sqlgraph.CreateSpec)
 		_spec.SetField(releaseclaim.FieldOrganizationID, field.TypeString, value)
 		_node.OrganizationID = value
 	}
-	if value, ok := _c.mutation.ReleaseID(); ok {
-		_spec.SetField(releaseclaim.FieldReleaseID, field.TypeString, value)
-		_node.ReleaseID = value
-	}
 	if value, ok := _c.mutation.CurrentVersionID(); ok {
 		_spec.SetField(releaseclaim.FieldCurrentVersionID, field.TypeString, value)
 		_node.CurrentVersionID = &value
@@ -208,6 +251,55 @@ func (_c *ReleaseClaimCreate) createSpec() (*ReleaseClaim, *sqlgraph.CreateSpec)
 	if value, ok := _c.mutation.CreatedAt(); ok {
 		_spec.SetField(releaseclaim.FieldCreatedAt, field.TypeTime, value)
 		_node.CreatedAt = value
+	}
+	if nodes := _c.mutation.ReleaseIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   releaseclaim.ReleaseTable,
+			Columns: []string{releaseclaim.ReleaseColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(release.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_node.ReleaseID = nodes[0]
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.VersionsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   releaseclaim.VersionsTable,
+			Columns: []string{releaseclaim.VersionsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(releaseclaimversion.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.KitArtifactClaimsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   releaseclaim.KitArtifactClaimsTable,
+			Columns: []string{releaseclaim.KitArtifactClaimsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(kitartifactclaim.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
 	}
 	return _node, _spec
 }

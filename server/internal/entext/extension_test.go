@@ -21,8 +21,10 @@ import (
 	"entgo.io/ent/schema/field"
 
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent"
+	_ "github.com/PlaybookMediaLLC/screenshot-studio/services/ent/runtime"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/schema/entmeta"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/entext"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/tenantctx"
 )
 
 func noopGenerator() gen.Generator {
@@ -499,8 +501,13 @@ func TestGeneratedForOrganizationAndClientDebug(t *testing.T) {
 		}),
 	)
 
+	ctx := tenantctx.WithSystemViewer(context.Background(), tenantctx.SystemViewer{
+		Reason: "entext:test",
+		Source: "entext_test",
+	})
+
 	// 1. Non-debug query with ForOrganization emits tenant predicate without debug logs.
-	if _, err := client.ChannelConnection.Query().ForOrganization("org_alpha").All(context.Background()); err != nil {
+	if _, err := client.ChannelConnection.Query().ForOrganization("org_alpha").All(ctx); err != nil {
 		t.Fatalf("ChannelConnection ForOrganization query failed: %v", err)
 	}
 	if len(drv.queries) != 1 {
@@ -525,7 +532,7 @@ func TestGeneratedForOrganizationAndClientDebug(t *testing.T) {
 	if dbgClient.Debug() != dbgClient {
 		t.Fatal("ChannelConnection.Debug().Debug() should return the same already-debugged client")
 	}
-	if _, err := dbgClient.Query().ForOrganization("org_beta").All(context.Background()); err != nil {
+	if _, err := dbgClient.Query().ForOrganization("org_beta").All(ctx); err != nil {
 		t.Fatalf("debugged ChannelConnection query failed: %v", err)
 	}
 	if len(logs) != 1 || !strings.Contains(logs[0], "org_beta") {
@@ -533,7 +540,7 @@ func TestGeneratedForOrganizationAndClientDebug(t *testing.T) {
 	}
 
 	// 3. Other entity clients on the parent client remain non-debug.
-	if _, err := client.Campaign.Query().ForOrganization("org_gamma").All(context.Background()); err != nil {
+	if _, err := client.Campaign.Query().ForOrganization("org_gamma").All(ctx); err != nil {
 		t.Fatalf("Campaign ForOrganization query failed: %v", err)
 	}
 	if len(logs) != 1 {

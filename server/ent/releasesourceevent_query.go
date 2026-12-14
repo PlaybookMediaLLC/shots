@@ -4,6 +4,7 @@ package ent
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"math"
 
@@ -330,6 +331,12 @@ func (_q *ReleaseSourceEventQuery) prepareQuery(ctx context.Context) error {
 			return err
 		}
 		_q.sql = prev
+	}
+	if releasesourceevent.Policy == nil {
+		return errors.New("ent: uninitialized releasesourceevent.Policy (forgotten import ent/runtime?)")
+	}
+	if err := releasesourceevent.Policy.EvalQuery(ctx, _q); err != nil {
+		return err
 	}
 	return nil
 }

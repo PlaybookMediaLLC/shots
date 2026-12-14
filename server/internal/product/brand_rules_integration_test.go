@@ -15,8 +15,20 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/brand"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/database"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/database/dbtest"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/tenantctx"
 	"github.com/lucsky/cuid"
 )
+
+// testFixtureCtx attaches an explicit audited SystemViewer for direct
+// db.Client.<Entity> fixture setup and assertion queries in integration tests.
+// Never pass testFixtureCtx to production Configuration methods so production
+// viewer wiring remains exercised end-to-end.
+func testFixtureCtx(ctx context.Context) context.Context {
+	if _, ok := tenantctx.FromContext(ctx); ok {
+		return ctx
+	}
+	return tenantctx.WithSystemViewer(ctx, tenantctx.SystemViewer{Reason: "test:fixture"})
+}
 
 // testWorkspace is one workspace with an owner session on the product test
 // database, removed when the test ends.
@@ -156,7 +168,7 @@ func TestProhibitedTermsBlockCopy(t *testing.T) {
 	w.exec(t, `UPDATE campaign_post SET status='APPROVED', copy='Acme who?' WHERE id=$1`, postID)
 	_, err = repo.ScheduleCampaignPost(ctx, owner, campaign.ID, postID, ScheduleCampaignPostInput{ChannelConnectionID: "connection"})
 	blocked(err, "Acme", "schedule")
-	if post := w.db.Client.CampaignPost.GetX(ctx, postID); post.Status != campaignpost.StatusAPPROVED {
+	if post := w.db.Client.CampaignPost.GetX(testFixtureCtx(ctx), postID); post.Status != campaignpost.StatusAPPROVED {
 		t.Fatalf("blocked schedule changed the post: %+v", post)
 	}
 }

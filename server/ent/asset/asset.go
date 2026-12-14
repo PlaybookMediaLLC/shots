@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"time"
 
+	"entgo.io/ent"
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 )
@@ -51,6 +52,12 @@ const (
 	FieldUpdatedAt = "updatedAt"
 	// EdgeVariants holds the string denoting the variants edge name in mutations.
 	EdgeVariants = "variants"
+	// EdgeCampaignAssets holds the string denoting the campaign_assets edge name in mutations.
+	EdgeCampaignAssets = "campaign_assets"
+	// EdgeSurfaceCaptures holds the string denoting the surface_captures edge name in mutations.
+	EdgeSurfaceCaptures = "surface_captures"
+	// EdgeScheduledPosts holds the string denoting the scheduled_posts edge name in mutations.
+	EdgeScheduledPosts = "scheduled_posts"
 	// Table holds the table name of the asset in the database.
 	Table = "asset"
 	// VariantsTable is the table that holds the variants relation/edge.
@@ -60,6 +67,27 @@ const (
 	VariantsInverseTable = "creative_variant"
 	// VariantsColumn is the table column denoting the variants relation/edge.
 	VariantsColumn = "sourceAssetId"
+	// CampaignAssetsTable is the table that holds the campaign_assets relation/edge.
+	CampaignAssetsTable = "campaign_asset"
+	// CampaignAssetsInverseTable is the table name for the CampaignAsset entity.
+	// It exists in this package in order to avoid circular dependency with the "campaignasset" package.
+	CampaignAssetsInverseTable = "campaign_asset"
+	// CampaignAssetsColumn is the table column denoting the campaign_assets relation/edge.
+	CampaignAssetsColumn = "assetId"
+	// SurfaceCapturesTable is the table that holds the surface_captures relation/edge.
+	SurfaceCapturesTable = "surface_capture"
+	// SurfaceCapturesInverseTable is the table name for the SurfaceCapture entity.
+	// It exists in this package in order to avoid circular dependency with the "surfacecapture" package.
+	SurfaceCapturesInverseTable = "surface_capture"
+	// SurfaceCapturesColumn is the table column denoting the surface_captures relation/edge.
+	SurfaceCapturesColumn = "assetId"
+	// ScheduledPostsTable is the table that holds the scheduled_posts relation/edge.
+	ScheduledPostsTable = "scheduled_post"
+	// ScheduledPostsInverseTable is the table name for the ScheduledPost entity.
+	// It exists in this package in order to avoid circular dependency with the "scheduledpost" package.
+	ScheduledPostsInverseTable = "scheduled_post"
+	// ScheduledPostsColumn is the table column denoting the scheduled_posts relation/edge.
+	ScheduledPostsColumn = "assetId"
 )
 
 // Columns holds all SQL columns for asset fields.
@@ -93,7 +121,14 @@ func ValidColumn(column string) bool {
 	return false
 }
 
+// Note that the variables below are initialized by the runtime
+// package on the initialization of the application. Therefore,
+// it should be imported in the main as follows:
+//
+//	import _ "github.com/PlaybookMediaLLC/screenshot-studio/services/ent/runtime"
 var (
+	Hooks  [1]ent.Hook
+	Policy ent.Policy
 	// DefaultCreatedAt holds the default value on creation for the "created_at" field.
 	DefaultCreatedAt func() time.Time
 	// DefaultUpdatedAt holds the default value on creation for the "updated_at" field.
@@ -231,11 +266,74 @@ func ByVariants(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
 		sqlgraph.OrderByNeighborTerms(s, newVariantsStep(), append([]sql.OrderTerm{term}, terms...)...)
 	}
 }
+
+// ByCampaignAssetsCount orders the results by campaign_assets count.
+func ByCampaignAssetsCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newCampaignAssetsStep(), opts...)
+	}
+}
+
+// ByCampaignAssets orders the results by campaign_assets terms.
+func ByCampaignAssets(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newCampaignAssetsStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
+
+// BySurfaceCapturesCount orders the results by surface_captures count.
+func BySurfaceCapturesCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newSurfaceCapturesStep(), opts...)
+	}
+}
+
+// BySurfaceCaptures orders the results by surface_captures terms.
+func BySurfaceCaptures(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newSurfaceCapturesStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
+
+// ByScheduledPostsCount orders the results by scheduled_posts count.
+func ByScheduledPostsCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newScheduledPostsStep(), opts...)
+	}
+}
+
+// ByScheduledPosts orders the results by scheduled_posts terms.
+func ByScheduledPosts(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newScheduledPostsStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
 func newVariantsStep() *sqlgraph.Step {
 	return sqlgraph.NewStep(
 		sqlgraph.From(Table, FieldID),
 		sqlgraph.To(VariantsInverseTable, FieldID),
 		sqlgraph.Edge(sqlgraph.O2M, true, VariantsTable, VariantsColumn),
+	)
+}
+func newCampaignAssetsStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(CampaignAssetsInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, CampaignAssetsTable, CampaignAssetsColumn),
+	)
+}
+func newSurfaceCapturesStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(SurfaceCapturesInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, SurfaceCapturesTable, SurfaceCapturesColumn),
+	)
+}
+func newScheduledPostsStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(ScheduledPostsInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, ScheduledPostsTable, ScheduledPostsColumn),
 	)
 }
 

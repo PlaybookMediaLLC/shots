@@ -24,6 +24,7 @@ func validLibraryName(name string) bool {
 
 // RenameCreativeTemplate renames every version of the template id belongs to.
 func (c *Configuration) RenameCreativeTemplate(ctx context.Context, actor Actor, id, name string) (*CreativeTemplateRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeRoles(ctx, actor, templateEditRoles...); err != nil {
 		return nil, err
 	}
@@ -80,6 +81,7 @@ func (c *Configuration) RenameCreativeTemplate(ctx context.Context, actor Actor,
 // ArchiveCreativeTemplate archives every version of the template id belongs
 // to. Variants that pinned a version keep it.
 func (c *Configuration) ArchiveCreativeTemplate(ctx context.Context, actor Actor, id string) error {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeRoles(ctx, actor, templateEditRoles...); err != nil {
 		return err
 	}
@@ -108,6 +110,7 @@ func (c *Configuration) ArchiveCreativeTemplate(ctx context.Context, actor Actor
 
 // RenameBrandKit renames every version of the brand kit id belongs to.
 func (c *Configuration) RenameBrandKit(ctx context.Context, actor Actor, id, name string) (*ent.BrandKit, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.Authorize(ctx, actor); err != nil {
 		return nil, err
 	}
@@ -161,6 +164,7 @@ func (c *Configuration) RenameBrandKit(ctx context.Context, actor Actor, id, nam
 // ArchiveBrandKit archives every version of the brand kit id belongs to.
 // Variants that pinned a version keep it; launches stop picking it.
 func (c *Configuration) ArchiveBrandKit(ctx context.Context, actor Actor, id string) error {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.Authorize(ctx, actor); err != nil {
 		return err
 	}

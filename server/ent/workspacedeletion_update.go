@@ -164,7 +164,9 @@ func (_u *WorkspaceDeletionUpdate) Mutation() *WorkspaceDeletionMutation {
 
 // Save executes the query and returns the number of nodes affected by the update operation.
 func (_u *WorkspaceDeletionUpdate) Save(ctx context.Context) (int, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return 0, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -191,11 +193,15 @@ func (_u *WorkspaceDeletionUpdate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *WorkspaceDeletionUpdate) defaults() {
+func (_u *WorkspaceDeletionUpdate) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if workspacedeletion.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized workspacedeletion.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := workspacedeletion.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -432,7 +438,9 @@ func (_u *WorkspaceDeletionUpdateOne) Select(field string, fields ...string) *Wo
 
 // Save executes the query and returns the updated WorkspaceDeletion entity.
 func (_u *WorkspaceDeletionUpdateOne) Save(ctx context.Context) (*WorkspaceDeletion, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -459,11 +467,15 @@ func (_u *WorkspaceDeletionUpdateOne) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *WorkspaceDeletionUpdateOne) defaults() {
+func (_u *WorkspaceDeletionUpdateOne) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if workspacedeletion.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized workspacedeletion.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := workspacedeletion.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.

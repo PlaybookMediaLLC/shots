@@ -526,7 +526,7 @@ func TestWriteWorkspace(t *testing.T) {
 		if _, err := repo.PlanContentDraft(ctx, owner, draft.ID, ContentDraftPlanInput{BaseCalendarVersion: draft.CalendarVersion, PlannedFor: &planned, TimeZone: "UTC"}); err != nil {
 			t.Fatal(err)
 		}
-		rows, err := w.db.Client.ContentDraftRevision.Query().Where(contentdraftrevision.ContentDraftID(draft.ID)).All(ctx)
+		rows, err := w.db.Client.ContentDraftRevision.Query().Where(contentdraftrevision.ContentDraftID(draft.ID)).All(testFixtureCtx(ctx))
 		if err != nil {
 			t.Fatal(err)
 		}

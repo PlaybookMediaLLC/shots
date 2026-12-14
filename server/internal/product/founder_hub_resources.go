@@ -28,6 +28,7 @@ type FounderHubShareWorkspace struct {
 }
 
 func (c *Configuration) FounderHubShareWorkspaces(ctx context.Context, actor Actor) ([]FounderHubShareWorkspace, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if !actor.IsSession() {
 		return nil, publishing.ErrForbidden
 	}
@@ -50,6 +51,7 @@ func (c *Configuration) FounderHubShareWorkspaces(ctx context.Context, actor Act
 // FounderHubResourceAction forwards shared-resource management over Founder
 // Hub's authenticated `/internal/resources` HTTP API (Separate-DB Phase 4).
 func (c *Configuration) FounderHubResourceAction(ctx context.Context, actor Actor, input FounderHubResourceAction) (json.RawMessage, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if !actor.IsSession() {
 		return nil, publishing.ErrForbidden
 	}

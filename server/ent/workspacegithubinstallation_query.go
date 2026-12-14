@@ -4,6 +4,7 @@ package ent
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"math"
 
@@ -330,6 +331,12 @@ func (_q *WorkspaceGitHubInstallationQuery) prepareQuery(ctx context.Context) er
 			return err
 		}
 		_q.sql = prev
+	}
+	if workspacegithubinstallation.Policy == nil {
+		return errors.New("ent: uninitialized workspacegithubinstallation.Policy (forgotten import ent/runtime?)")
+	}
+	if err := workspacegithubinstallation.Policy.EvalQuery(ctx, _q); err != nil {
+		return err
 	}
 	return nil
 }

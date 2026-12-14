@@ -205,7 +205,9 @@ func (_c *ReleaseAutomationCreate) Mutation() *ReleaseAutomationMutation {
 
 // Save creates the ReleaseAutomation in the database.
 func (_c *ReleaseAutomationCreate) Save(ctx context.Context) (*ReleaseAutomation, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -232,7 +234,7 @@ func (_c *ReleaseAutomationCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *ReleaseAutomationCreate) defaults() {
+func (_c *ReleaseAutomationCreate) defaults() error {
 	if _, ok := _c.mutation.Description(); !ok {
 		v := entreleaseautomation.DefaultDescription
 		_c.mutation.SetDescription(v)
@@ -262,13 +264,20 @@ func (_c *ReleaseAutomationCreate) defaults() {
 		_c.mutation.SetLayout(v)
 	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if entreleaseautomation.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized entreleaseautomation.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := entreleaseautomation.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
 	if _, ok := _c.mutation.UpdatedAt(); !ok {
+		if entreleaseautomation.DefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized entreleaseautomation.DefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := entreleaseautomation.DefaultUpdatedAt()
 		_c.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.

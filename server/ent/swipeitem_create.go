@@ -152,7 +152,9 @@ func (_c *SwipeItemCreate) Mutation() *SwipeItemMutation {
 
 // Save creates the SwipeItem in the database.
 func (_c *SwipeItemCreate) Save(ctx context.Context) (*SwipeItem, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -179,7 +181,7 @@ func (_c *SwipeItemCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *SwipeItemCreate) defaults() {
+func (_c *SwipeItemCreate) defaults() error {
 	if _, ok := _c.mutation.Title(); !ok {
 		v := swipeitem.DefaultTitle
 		_c.mutation.SetTitle(v)
@@ -189,9 +191,13 @@ func (_c *SwipeItemCreate) defaults() {
 		_c.mutation.SetTags(v)
 	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if swipeitem.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized swipeitem.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := swipeitem.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.

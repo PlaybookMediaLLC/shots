@@ -66,7 +66,7 @@ func TestAgentRunsAndConversations(t *testing.T) {
 	}
 	audited := func(action string) int {
 		t.Helper()
-		count, err := db.Client.AuditLog.Query().Where(auditlog.OrganizationID(org), auditlog.Action(action)).Count(ctx)
+		count, err := db.Client.AuditLog.Query().Where(auditlog.OrganizationID(org), auditlog.Action(action)).Count(testFixtureCtx(ctx))
 		if err != nil {
 			t.Fatal(err)
 		}

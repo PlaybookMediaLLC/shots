@@ -178,7 +178,9 @@ func (_c *DeploymentEventCreate) Mutation() *DeploymentEventMutation {
 
 // Save creates the DeploymentEvent in the database.
 func (_c *DeploymentEventCreate) Save(ctx context.Context) (*DeploymentEvent, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -205,7 +207,7 @@ func (_c *DeploymentEventCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *DeploymentEventCreate) defaults() {
+func (_c *DeploymentEventCreate) defaults() error {
 	if _, ok := _c.mutation.Status(); !ok {
 		v := deploymentevent.DefaultStatus
 		_c.mutation.SetStatus(v)
@@ -219,17 +221,27 @@ func (_c *DeploymentEventCreate) defaults() {
 		_c.mutation.SetKind(v)
 	}
 	if _, ok := _c.mutation.DeployedAt(); !ok {
+		if deploymentevent.DefaultDeployedAt == nil {
+			return fmt.Errorf("ent: uninitialized deploymentevent.DefaultDeployedAt (forgotten import ent/runtime?)")
+		}
 		v := deploymentevent.DefaultDeployedAt()
 		_c.mutation.SetDeployedAt(v)
 	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if deploymentevent.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized deploymentevent.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := deploymentevent.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
 	if _, ok := _c.mutation.UpdatedAt(); !ok {
+		if deploymentevent.DefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized deploymentevent.DefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := deploymentevent.DefaultUpdatedAt()
 		_c.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.

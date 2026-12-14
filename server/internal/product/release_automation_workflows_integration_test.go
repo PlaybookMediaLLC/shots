@@ -79,9 +79,9 @@ func TestAutomationGenerationPreservesEdits(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			post := f.db.Client.CampaignPost.Query().Where(campaignpost.OrganizationID(f.org)).OnlyX(f.ctx)
+			post := f.db.Client.CampaignPost.Query().Where(campaignpost.OrganizationID(f.org)).OnlyX(testFixtureCtx(f.ctx))
 			edit := func() {
-				current := f.db.Client.CampaignPost.GetX(f.ctx, post.ID)
+				current := f.db.Client.CampaignPost.GetX(testFixtureCtx(f.ctx), post.ID)
 				copy := "The team's reviewed description of the export update."
 				if _, err := f.repo.UpdateCampaignPost(f.ctx, f.owner, post.CampaignID, post.ID, UpdateCampaignPostInput{Copy: &copy, ExpectedCopy: &current.Copy}); err != nil {
 					t.Fatal(err)
@@ -100,7 +100,7 @@ func TestAutomationGenerationPreservesEdits(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			if got := f.db.Client.CampaignPost.GetX(f.ctx, post.ID); got.Copy != "The team's reviewed description of the export update." || got.Status != campaignpost.StatusDRAFT || model.calls != 1 {
+			if got := f.db.Client.CampaignPost.GetX(testFixtureCtx(f.ctx), post.ID); got.Copy != "The team's reviewed description of the export update." || got.Status != campaignpost.StatusDRAFT || model.calls != 1 {
 				t.Fatalf("user edit lost: copy=%q status=%s model calls=%d", got.Copy, got.Status, model.calls)
 			}
 		})
@@ -118,10 +118,10 @@ func TestAutomationGenerationPreservesDraftVersion(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			post := f.db.Client.CampaignPost.Query().Where(campaignpost.OrganizationID(f.org)).OnlyX(f.ctx)
+			post := f.db.Client.CampaignPost.Query().Where(campaignpost.OrganizationID(f.org)).OnlyX(testFixtureCtx(f.ctx))
 			if change == "legacy receipt" {
 				generation := &automation.Generation{Credits: 5, Posts: []automation.GeneratedPost{{PostID: post.ID, Copy: "Old model response."}}}
-				f.db.Client.ReleaseAutomationNode.Create().SetID("legacy" + f.id).SetOrganizationID(f.org).SetRunID(runID).SetNodeID("copy").SetActionKey("legacy" + f.id).SetStatus("running").SetGeneration(generation).SaveX(f.ctx)
+				f.db.Client.ReleaseAutomationNode.Create().SetID("legacy" + f.id).SetOrganizationID(f.org).SetRunID(runID).SetNodeID("copy").SetActionKey("legacy" + f.id).SetStatus("running").SetGeneration(generation).SaveX(testFixtureCtx(f.ctx))
 			} else {
 				model.beforeReply = func() {
 					if change == "title" {
@@ -138,7 +138,7 @@ func TestAutomationGenerationPreservesDraftVersion(t *testing.T) {
 			if _, err := f.repo.AutomationNode(f.ctx, f.org, runID, "copy", nil, 0); err != nil {
 				t.Fatal(err)
 			}
-			got := f.db.Client.CampaignPost.GetX(f.ctx, post.ID)
+			got := f.db.Client.CampaignPost.GetX(testFixtureCtx(f.ctx), post.ID)
 			if got.Copy != post.Copy || change == "title" && optionalText(got.Title) != "The team's revised title" || change == "review" && got.Status != campaignpost.StatusREADY_FOR_REVIEW {
 				t.Fatalf("changed draft version: copy=%q title=%q status=%s", got.Copy, optionalText(got.Title), got.Status)
 			}
@@ -233,7 +233,7 @@ func TestAutomationGenerationNeedsCapableWorkerAndChargesOnce(t *testing.T) {
 		t.Fatalf("model calls=%d credits=%d", model.calls, outputs.CreditsCharged)
 	}
 	// The copy is written in the one brand voice, rendered from the merged context.
-	profile, err := f.db.Client.BrandProfile.Query().Where(brandprofile.OrganizationID(f.org)).Only(f.ctx)
+	profile, err := f.db.Client.BrandProfile.Query().Where(brandprofile.OrganizationID(f.org)).Only(testFixtureCtx(f.ctx))
 	if err != nil && !ent.IsNotFound(err) {
 		t.Fatal(err)
 	}
@@ -249,7 +249,7 @@ func TestAutomationGenerationNeedsCapableWorkerAndChargesOnce(t *testing.T) {
 	if charged != 5 {
 		t.Fatalf("meter charged %d credits", charged)
 	}
-	post := f.db.Client.CampaignPost.Query().Where(campaignpost.OrganizationID(f.org), campaignpost.CampaignID(outputs.CampaignID)).OnlyX(f.ctx)
+	post := f.db.Client.CampaignPost.Query().Where(campaignpost.OrganizationID(f.org), campaignpost.CampaignID(outputs.CampaignID)).OnlyX(testFixtureCtx(f.ctx))
 	if post.Copy != "Exports now finish faster. Try them today." || post.Status != campaignpost.StatusDRAFT {
 		t.Fatalf("post=%q %s", post.Copy, post.Status)
 	}
@@ -259,8 +259,8 @@ func TestAutomationGenerationNeedsCapableWorkerAndChargesOnce(t *testing.T) {
 	if _, err := f.repo.AutomationNode(f.ctx, f.org, runID, "review", nil, 0); err != nil {
 		t.Fatal(err)
 	}
-	run := f.db.Client.ReleaseAutomationRun.GetX(f.ctx, runID)
-	if run.Outputs.CreditsCharged != 5 || f.db.Client.CampaignPost.GetX(f.ctx, post.ID).Status != campaignpost.StatusREADY_FOR_REVIEW {
+	run := f.db.Client.ReleaseAutomationRun.GetX(testFixtureCtx(f.ctx), runID)
+	if run.Outputs.CreditsCharged != 5 || f.db.Client.CampaignPost.GetX(testFixtureCtx(f.ctx), post.ID).Status != campaignpost.StatusREADY_FOR_REVIEW {
 		t.Fatalf("run outputs=%+v", run.Outputs)
 	}
 }
@@ -277,7 +277,7 @@ func TestAutomationGenerationRefusesWithoutCredits(t *testing.T) {
 	if !errors.Is(err, ErrQuotaExceeded) || !PermanentAutomationError(err) || model.calls != 0 {
 		t.Fatalf("err=%v calls=%d", err, model.calls)
 	}
-	node := f.db.Client.ReleaseAutomationNode.Query().Where(releaseautomationnode.RunID(runID), releaseautomationnode.NodeID("copy")).OnlyX(f.ctx)
+	node := f.db.Client.ReleaseAutomationNode.Query().Where(releaseautomationnode.RunID(runID), releaseautomationnode.NodeID("copy")).OnlyX(testFixtureCtx(f.ctx))
 	if node.Status != "failed" || node.FailureCode != "insufficient_credits" || node.Charged {
 		t.Fatalf("node=%+v", node)
 	}
@@ -287,7 +287,7 @@ func TestAutomationGenerationRejectsIncompleteOrInvalidCopy(t *testing.T) {
 	for _, kind := range []string{"empty", "missing", "unknown", "duplicate", "blank", "over limit"} {
 		t.Run(kind, func(t *testing.T) {
 			f, model, _ := generationFixture(t)
-			second := f.db.Client.ChannelConnection.Create().SetID("second" + f.id).SetOrganizationID(f.org).SetExternalAccountID("second-fixture").SetSecretReference("fixture-only").SetCreatedByUserID(f.owner.UserID).SaveX(f.ctx)
+			second := f.db.Client.ChannelConnection.Create().SetID("second" + f.id).SetOrganizationID(f.org).SetExternalAccountID("second-fixture").SetSecretReference("fixture-only").SetCreatedByUserID(f.owner.UserID).SaveX(testFixtureCtx(f.ctx))
 			f.graph.Nodes[3].Action.DestinationIDs = append(f.graph.Nodes[3].Action.DestinationIDs, second.ID)
 			if err := f.repo.AdvertiseReleaseAutomationExecutor(f.ctx, "ai-"+f.id, f.repo.AutomationCapabilities()...); err != nil {
 				t.Fatal(err)
@@ -296,7 +296,7 @@ func TestAutomationGenerationRejectsIncompleteOrInvalidCopy(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			before := f.db.Client.CampaignPost.Query().Where(campaignpost.OrganizationID(f.org)).AllX(f.ctx)
+			before := f.db.Client.CampaignPost.Query().Where(campaignpost.OrganizationID(f.org)).AllX(testFixtureCtx(f.ctx))
 			if len(before) != 2 {
 				t.Fatalf("expected two draft posts, got %d", len(before))
 			}
@@ -320,12 +320,12 @@ func TestAutomationGenerationRejectsIncompleteOrInvalidCopy(t *testing.T) {
 			if _, err := f.repo.AutomationNode(f.ctx, f.org, runID, "copy", nil, 0); !errors.Is(err, platformai.ErrSchema) || PermanentAutomationError(err) {
 				t.Fatalf("invalid response should fail retryably: %v", err)
 			}
-			receipt := f.db.Client.ReleaseAutomationNode.Query().Where(releaseautomationnode.RunID(runID), releaseautomationnode.NodeID("copy")).OnlyX(f.ctx)
+			receipt := f.db.Client.ReleaseAutomationNode.Query().Where(releaseautomationnode.RunID(runID), releaseautomationnode.NodeID("copy")).OnlyX(testFixtureCtx(f.ctx))
 			if receipt.Status != "failed" || receipt.FailureCode != "model_output_invalid" || receipt.Generation != nil || receipt.Charged {
 				t.Fatalf("invalid response was recorded as success: %+v", receipt)
 			}
 			for _, post := range before {
-				if got := f.db.Client.CampaignPost.GetX(f.ctx, post.ID); got.Copy != post.Copy || got.Status != campaignpost.StatusDRAFT {
+				if got := f.db.Client.CampaignPost.GetX(testFixtureCtx(f.ctx), post.ID); got.Copy != post.Copy || got.Status != campaignpost.StatusDRAFT {
 					t.Fatalf("invalid generation changed a draft: %+v", got)
 				}
 			}
@@ -334,7 +334,7 @@ func TestAutomationGenerationRejectsIncompleteOrInvalidCopy(t *testing.T) {
 				t.Fatalf("valid retry: %v", err)
 			}
 			for _, post := range before {
-				if got := f.db.Client.CampaignPost.GetX(f.ctx, post.ID); got.Copy != "Exports now finish faster. Try them today." || got.Status != campaignpost.StatusDRAFT {
+				if got := f.db.Client.CampaignPost.GetX(testFixtureCtx(f.ctx), post.ID); got.Copy != "Exports now finish faster. Try them today." || got.Status != campaignpost.StatusDRAFT {
 					t.Fatalf("valid retry did not persist a draft: %+v", got)
 				}
 			}
@@ -425,7 +425,7 @@ func TestAutomationHistoryFiltersVersionsAndNotificationsStayInTenant(t *testing
 		t.Fatal(err)
 	}
 	for kind, runID := range map[string]string{"activity.workflow.completed": firstRun, "activity.workflow.needs_attention": secondRun} {
-		events := f.db.Client.OutboxEvent.Query().Where(outboxevent.OrganizationID(f.org), outboxevent.Type(kind)).AllX(f.ctx)
+		events := f.db.Client.OutboxEvent.Query().Where(outboxevent.OrganizationID(f.org), outboxevent.Type(kind)).AllX(testFixtureCtx(f.ctx))
 		if len(events) != 1 || events[0].AggregateID != runID || events[0].AggregateType != "release_automation_run" {
 			t.Fatalf("%s events=%+v", kind, events)
 		}
@@ -438,7 +438,7 @@ func TestAutomationHistoryFiltersVersionsAndNotificationsStayInTenant(t *testing
 		overview.Definitions[0].LastRun == nil || overview.Definitions[0].LastRun.ID != secondRun {
 		t.Fatalf("counts=%+v definition=%+v", overview.RunCounts, overview.Definitions[0])
 	}
-	if n := f.db.Client.ReleaseAutomationRun.Query().Where(releaseautomationrun.OrganizationID(f.org)).CountX(f.ctx); n != 2 {
+	if n := f.db.Client.ReleaseAutomationRun.Query().Where(releaseautomationrun.OrganizationID(f.org)).CountX(testFixtureCtx(f.ctx)); n != 2 {
 		t.Fatalf("runs=%d", n)
 	}
 }
@@ -598,7 +598,7 @@ func TestAutomationTagPushReleasesBundleUnreleasedChanges(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	attached := f.db.Client.SourceChange.Query().Where(sourcechange.OrganizationID(f.org), sourcechange.ReleaseID(outputs.ReleaseID)).AllX(f.ctx)
+	attached := f.db.Client.SourceChange.Query().Where(sourcechange.OrganizationID(f.org), sourcechange.ReleaseID(outputs.ReleaseID)).AllX(testFixtureCtx(f.ctx))
 	numbers := []int{}
 	for _, change := range attached {
 		numbers = append(numbers, change.Number)
@@ -653,7 +653,7 @@ func TestAutomationMilestoneReleasesTakeAssignedPullRequests(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	attached := f.db.Client.SourceChange.Query().Where(sourcechange.OrganizationID(f.org), sourcechange.ReleaseID(outputs.ReleaseID)).AllX(f.ctx)
+	attached := f.db.Client.SourceChange.Query().Where(sourcechange.OrganizationID(f.org), sourcechange.ReleaseID(outputs.ReleaseID)).AllX(testFixtureCtx(f.ctx))
 	if len(attached) != 1 || attached[0].Number != 90 {
 		t.Fatalf("milestone release took %+v (fixture milestone holds #90, #91)", attached)
 	}
@@ -705,7 +705,7 @@ func TestAutomationRenderCreativesRendersEachCapturedChange(t *testing.T) {
 	event := &ent.ReleaseSourceEvent{Snapshot: automation.Event{Title: "Release 2.4", Notes: "Faster reports\nMore"}}
 	input := automation.Outputs{CampaignID: "campaign", CaptureAssetID: "c1", CaptureAssetIDs: []string{"c1", "c2", "c3"}, CaptureFeatures: []string{"CSV export", "", "Saved filters"}}
 	action := &automation.Action{Type: "render_creatives", TemplateIDs: []string{"layout-browser-launch", "layout-social-phone"}}
-	outputs, err := f.repo.automationRenderCreatives(f.ctx, f.org, "run", "art", event, input, action)
+	outputs, err := f.repo.automationRenderCreatives(testFixtureCtx(f.ctx), f.org, "run", "art", event, input, action)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -743,13 +743,13 @@ func TestAutomationRenderCreativesUsesTheCurrentCapture(t *testing.T) {
 	if _, err := f.repo.AutomationNode(f.ctx, f.org, runID, "art", nil, 0); !errors.Is(err, ErrCaptureMissing) || !PermanentAutomationError(err) {
 		t.Fatalf("rendered without a capture: %v", err)
 	}
-	node := f.db.Client.ReleaseAutomationNode.Query().Where(releaseautomationnode.RunID(runID), releaseautomationnode.NodeID("art")).OnlyX(f.ctx)
+	node := f.db.Client.ReleaseAutomationNode.Query().Where(releaseautomationnode.RunID(runID), releaseautomationnode.NodeID("art")).OnlyX(testFixtureCtx(f.ctx))
 	if node.FailureCode != "capture_missing" || len(renderer.requests) != 0 {
 		t.Fatalf("node=%+v requests=%d", node, len(renderer.requests))
 	}
 	surface, captureAsset := "surface"+f.id, "capture"+f.id
 	f.exec(t, `INSERT INTO product_surface (id,"organizationId",name,slug,url,"featureTags","screenshotAssetIds","createdAt","updatedAt") VALUES ($1,$2,'App','app','https://app.example.com','[]','[]',now(),now())`, surface, f.org)
-	if err := f.db.Client.Asset.Create().SetID(captureAsset).SetOrganizationID(f.org).SetObjectKey("org/" + f.org + "/capture/" + captureAsset + "/1/screen.png").SetMediaType("image/png").SetBytes(100).SetStatus(asset.StatusUPLOADED).Exec(f.ctx); err != nil {
+	if err := f.db.Client.Asset.Create().SetID(captureAsset).SetOrganizationID(f.org).SetObjectKey("org/" + f.org + "/capture/" + captureAsset + "/1/screen.png").SetMediaType("image/png").SetBytes(100).SetStatus(asset.StatusUPLOADED).Exec(testFixtureCtx(f.ctx)); err != nil {
 		t.Fatal(err)
 	}
 	f.exec(t, `INSERT INTO surface_capture (id,"organizationId","surfaceId","assetId",source,"capturedAt") VALUES ($1,$2,$3,$4,'manual',now())`, "sc"+f.id, f.org, surface, captureAsset)
@@ -770,7 +770,7 @@ func TestAutomationRenderCreativesUsesTheCurrentCapture(t *testing.T) {
 	if _, err := f.repo.AutomationNode(f.ctx, f.org, runID, "review", nil, 0); err != nil {
 		t.Fatal(err)
 	}
-	run := f.db.Client.ReleaseAutomationRun.GetX(f.ctx, runID)
+	run := f.db.Client.ReleaseAutomationRun.GetX(testFixtureCtx(f.ctx), runID)
 	if len(run.Outputs.RenderedAssetIDs) != 2 {
 		t.Fatalf("run outputs=%+v", run.Outputs)
 	}
@@ -822,7 +822,7 @@ func TestAutomationCreateCanvasLaysOutTheRelease(t *testing.T) {
 	if _, err := f.repo.AutomationNode(f.ctx, f.org, runID, "board", nil, 0); err != nil || len(canvases.requests) != 1 {
 		t.Fatalf("completed canvas repeated: %v %d", err, len(canvases.requests))
 	}
-	run := f.db.Client.ReleaseAutomationRun.GetX(f.ctx, runID)
+	run := f.db.Client.ReleaseAutomationRun.GetX(testFixtureCtx(f.ctx), runID)
 	if run.Outputs.CanvasID != outputs.CanvasID {
 		t.Fatalf("run outputs=%+v", run.Outputs)
 	}
@@ -834,7 +834,7 @@ func TestAutomationCreateCanvasLaysOutTheRelease(t *testing.T) {
 		want     []string
 	}{{nil, nil}, {[]string{"c1", "c2"}, []string{"c1", "c2"}}} {
 		input := automation.Outputs{ReleaseID: request.ReleaseID, CampaignID: outputs.CampaignID, CaptureAssetID: "c1", CaptureAssetIDs: test.captures}
-		if _, err := f.repo.automationCreateCanvas(f.ctx, f.org, runID, "board", input, board); err != nil {
+		if _, err := f.repo.automationCreateCanvas(testFixtureCtx(f.ctx), f.org, runID, "board", input, board); err != nil {
 			t.Fatal(err)
 		}
 		if sent := canvases.requests[len(canvases.requests)-1]; !slices.Equal(sent.CaptureAssetIDs, test.want) || sent.CaptureAssetID != "c1" {
@@ -845,11 +845,11 @@ func TestAutomationCreateCanvasLaysOutTheRelease(t *testing.T) {
 
 func TestAutomationCreateCanvasNeedsABuilder(t *testing.T) {
 	f := newAutomationFixture(t)
-	if _, err := f.repo.automationCreateCanvas(f.ctx, f.org, "run", "board", automation.Outputs{ReleaseID: "r"}, &automation.Action{Type: "create_canvas", RecipeIDs: []string{"social-pack"}}); !errors.Is(err, ErrAutomationCanvasesUnavailable) {
+	if _, err := f.repo.automationCreateCanvas(testFixtureCtx(f.ctx), f.org, "run", "board", automation.Outputs{ReleaseID: "r"}, &automation.Action{Type: "create_canvas", RecipeIDs: []string{"social-pack"}}); !errors.Is(err, ErrAutomationCanvasesUnavailable) {
 		t.Fatalf("built without a builder: %v", err)
 	}
 	f.repo.WithAutomationCanvases(&recordingCanvases{})
-	if _, err := f.repo.automationCreateCanvas(f.ctx, f.org, "run", "board", automation.Outputs{}, &automation.Action{Type: "create_canvas", RecipeIDs: []string{"social-pack"}}); !errors.Is(err, ErrInvalidInput) {
+	if _, err := f.repo.automationCreateCanvas(testFixtureCtx(f.ctx), f.org, "run", "board", automation.Outputs{}, &automation.Action{Type: "create_canvas", RecipeIDs: []string{"social-pack"}}); !errors.Is(err, ErrInvalidInput) {
 		t.Fatalf("built without a release: %v", err)
 	}
 }
@@ -976,7 +976,7 @@ func newCaptureFixture(t *testing.T, page string, action automation.Action) *cap
 	t.Helper()
 	f := &captureFixture{automationFixture: newAutomationFixture(t), renderer: &recordingRenderer{}, surface: "surface" + cuid.New()[:12]}
 	f.renderer.store = f.repo
-	if _, err := f.repo.defaultSocialSet(f.ctx, f.org); err != nil {
+	if _, err := f.repo.defaultSocialSet(testFixtureCtx(f.ctx), f.org); err != nil {
 		t.Fatal(err)
 	}
 	f.version.Store("")
@@ -1056,13 +1056,13 @@ func (f *captureFixture) deploy(t *testing.T, id int, environment string) string
 
 func (f *captureFixture) failureCode(t *testing.T, runID, node string) string {
 	t.Helper()
-	return f.db.Client.ReleaseAutomationNode.Query().Where(releaseautomationnode.RunID(runID), releaseautomationnode.NodeID(node)).OnlyX(f.ctx).FailureCode
+	return f.db.Client.ReleaseAutomationNode.Query().Where(releaseautomationnode.RunID(runID), releaseautomationnode.NodeID(node)).OnlyX(testFixtureCtx(f.ctx)).FailureCode
 }
 
 func TestAutomationCaptureProductProvesTheDeployment(t *testing.T) {
 	f := newCaptureFixture(t, "/app", automation.Action{VersionPath: "/api/version"})
 	runID := f.deploy(t, 700, "production")
-	deployment := f.db.Client.DeploymentEvent.Query().Where(deploymentevent.OrganizationID(f.org)).OnlyX(f.ctx)
+	deployment := f.db.Client.DeploymentEvent.Query().Where(deploymentevent.OrganizationID(f.org)).OnlyX(testFixtureCtx(f.ctx))
 
 	// No answer proves nothing; another commit means the deployment is not live.
 	// Both retry, and neither captures.
@@ -1080,7 +1080,7 @@ func TestAutomationCaptureProductProvesTheDeployment(t *testing.T) {
 	// The legacy capture ran first and may show the old page: its receipt is
 	// not this workflow's proof, though it stays in history.
 	unproven, older := "unproven"+f.id, "older"+f.id
-	if err := f.db.Client.Asset.Create().SetID(older).SetOrganizationID(f.org).SetObjectKey("org/" + f.org + "/capture/" + older + "/1/screen.png").SetMediaType("image/png").SetBytes(100).SetStatus(asset.StatusUPLOADED).Exec(f.ctx); err != nil {
+	if err := f.db.Client.Asset.Create().SetID(older).SetOrganizationID(f.org).SetObjectKey("org/" + f.org + "/capture/" + older + "/1/screen.png").SetMediaType("image/png").SetBytes(100).SetStatus(asset.StatusUPLOADED).Exec(testFixtureCtx(f.ctx)); err != nil {
 		t.Fatal(err)
 	}
 	f.exec(t, `INSERT INTO surface_capture (id,"organizationId","surfaceId","assetId",source,"sourceId","capturedAt") VALUES ($1,$2,$3,$4,'deployment',$5,now())`, unproven, f.org, f.surface, older, deployment.ID)
@@ -1091,12 +1091,12 @@ func TestAutomationCaptureProductProvesTheDeployment(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	receipt := f.db.Client.SurfaceCapture.GetX(f.ctx, outputs.CaptureID)
+	receipt := f.db.Client.SurfaceCapture.GetX(testFixtureCtx(f.ctx), outputs.CaptureID)
 	if outputs.CaptureProof != automation.CaptureProofVersion || outputs.CaptureAssetID != receipt.AssetID || receipt.AssetID == older || outputs.CampaignID == "" ||
 		receipt.ObservedRevision == nil || *receipt.ObservedRevision != deployedSHA || *receipt.SourceID != deployment.ID || receipt.OrganizationID != f.org || f.capturer.calls.Load() != 1 {
 		t.Fatalf("outputs=%+v receipt=%+v calls=%d", outputs, receipt, f.capturer.calls.Load())
 	}
-	if run := f.db.Client.ReleaseAutomationRun.GetX(f.ctx, runID); run.Outputs.CaptureID != outputs.CaptureID || run.Outputs.CaptureProof != automation.CaptureProofVersion {
+	if run := f.db.Client.ReleaseAutomationRun.GetX(testFixtureCtx(f.ctx), runID); run.Outputs.CaptureID != outputs.CaptureID || run.Outputs.CaptureProof != automation.CaptureProofVersion {
 		t.Fatalf("run outputs=%+v", run.Outputs)
 	}
 	link, err := f.repo.GetCampaignAsset(f.ctx, f.owner, outputs.CampaignID, outputs.CaptureAssetID)
@@ -1108,16 +1108,16 @@ func TestAutomationCaptureProductProvesTheDeployment(t *testing.T) {
 		t.Fatal(err)
 	}
 	// The proven image supersedes the unproven one.
-	if row := f.db.Client.SurfaceCapture.GetX(f.ctx, unproven); row.SupersededAt == nil || receipt.SupersededAt != nil {
+	if row := f.db.Client.SurfaceCapture.GetX(testFixtureCtx(f.ctx), unproven); row.SupersededAt == nil || receipt.SupersededAt != nil {
 		t.Fatalf("unproven=%+v proven=%+v", row, receipt)
 	}
 
 	// A crash after the commit: a retry reuses the receipt even though a newer
 	// commit is live by then, and takes no second screenshot.
 	f.version.Store("2222222222222222222222222222222222222222")
-	event := f.db.Client.ReleaseSourceEvent.Query().Where(releasesourceevent.OrganizationID(f.org)).OnlyX(f.ctx)
+	event := f.db.Client.ReleaseSourceEvent.Query().Where(releasesourceevent.OrganizationID(f.org)).OnlyX(testFixtureCtx(f.ctx))
 	action := automation.FindNode(f.graph, "capture").Action
-	retried, err := f.repo.automationCaptureProduct(f.ctx, f.org, nil, event, automation.Outputs{CampaignID: outputs.CampaignID}, action)
+	retried, err := f.repo.automationCaptureProduct(testFixtureCtx(f.ctx), f.org, nil, event, automation.Outputs{CampaignID: outputs.CampaignID}, action)
 	if err != nil || retried.CaptureID != outputs.CaptureID || f.capturer.calls.Load() != 1 {
 		t.Fatalf("retried=%+v err=%v calls=%d", retried, err, f.capturer.calls.Load())
 	}
@@ -1128,7 +1128,7 @@ func TestAutomationCaptureProductProvesTheDeployment(t *testing.T) {
 	// A newer image appears before the render: the render still shows this
 	// deployment's capture, not the latest.
 	manual := "manual" + f.id
-	if err := f.db.Client.Asset.Create().SetID(manual).SetOrganizationID(f.org).SetObjectKey("org/" + f.org + "/capture/" + manual + "/1/screen.png").SetMediaType("image/png").SetBytes(100).SetStatus(asset.StatusUPLOADED).Exec(f.ctx); err != nil {
+	if err := f.db.Client.Asset.Create().SetID(manual).SetOrganizationID(f.org).SetObjectKey("org/" + f.org + "/capture/" + manual + "/1/screen.png").SetMediaType("image/png").SetBytes(100).SetStatus(asset.StatusUPLOADED).Exec(testFixtureCtx(f.ctx)); err != nil {
 		t.Fatal(err)
 	}
 	f.exec(t, `UPDATE surface_capture SET "supersededAt"=now() WHERE "surfaceId"=$1 AND "supersededAt" IS NULL`, f.surface)
@@ -1149,8 +1149,8 @@ func TestAutomationCapturedCampaignCreatesEditableDraft(t *testing.T) {
 	if err := f.repo.AdvertiseReleaseAutomationExecutor(f.ctx, "copy-worker"+f.id, f.repo.AutomationCapabilities()...); err != nil {
 		t.Fatal(err)
 	}
-	set := f.db.Client.ChannelConnection.GetX(f.ctx, f.graph.Nodes[3].Action.DestinationIDs[0]).SocialSetID
-	linkedin := f.db.Client.ChannelConnection.Create().SetID(cuid.New()).SetOrganizationID(f.org).SetPlatform("linkedin").SetExternalAccountID("fixture-linkedin").SetSecretReference("fixture-only").SetCreatedByUserID(f.owner.UserID).SetNillableSocialSetID(set).SaveX(f.ctx)
+	set := f.db.Client.ChannelConnection.GetX(testFixtureCtx(f.ctx), f.graph.Nodes[3].Action.DestinationIDs[0]).SocialSetID
+	linkedin := f.db.Client.ChannelConnection.Create().SetID(cuid.New()).SetOrganizationID(f.org).SetPlatform("linkedin").SetExternalAccountID("fixture-linkedin").SetSecretReference("fixture-only").SetCreatedByUserID(f.owner.UserID).SetNillableSocialSetID(set).SaveX(testFixtureCtx(f.ctx))
 	f.graph.Nodes[3].Action.DestinationIDs = append(f.graph.Nodes[3].Action.DestinationIDs, linkedin.ID)
 	f.graph.Nodes = append(f.graph.Nodes, automation.Node{ID: "copy", Type: "action", Action: &automation.Action{Type: "generate_copy", Input: &automation.Reference{NodeID: "capture", Output: "campaignId"}, CreditLimit: 25}})
 	for i := range f.graph.Nodes {
@@ -1174,7 +1174,7 @@ func TestAutomationCapturedCampaignCreatesEditableDraft(t *testing.T) {
 			t.Fatalf("%s: %v", node, err)
 		}
 	}
-	drafts, err := f.db.Client.ContentDraft.Query().Where(contentdraft.OrganizationID(f.org), contentdraft.CampaignID(outputs.CampaignID)).All(f.ctx)
+	drafts, err := f.db.Client.ContentDraft.Query().Where(contentdraft.OrganizationID(f.org), contentdraft.CampaignID(outputs.CampaignID)).All(testFixtureCtx(f.ctx))
 	if err != nil || len(drafts) != 2 || len(outputs.DraftIDs) != 2 {
 		t.Fatalf("campaign has no editable image-attached draft: count=%d err=%v", len(drafts), err)
 	}
@@ -1186,7 +1186,7 @@ func TestAutomationCapturedCampaignCreatesEditableDraft(t *testing.T) {
 		t.Fatal("no render to attach")
 	}
 	// The render's headline is the first sentence of the generated copy.
-	first := f.db.Client.CampaignPost.GetX(f.ctx, outputs.PostIDs[0])
+	first := f.db.Client.CampaignPost.GetX(testFixtureCtx(f.ctx), outputs.PostIDs[0])
 	if got, want := f.renderer.requests[0].Headline, releasenotes.Clean(firstSentence(first.Copy), 60); got != want || got == "" {
 		t.Fatalf("headline=%q want %q", got, want)
 	}
@@ -1194,7 +1194,7 @@ func TestAutomationCapturedCampaignCreatesEditableDraft(t *testing.T) {
 		t.Fatalf("original capture unlinked: %v", err)
 	}
 	for _, draft := range drafts {
-		post := f.db.Client.CampaignPost.GetX(f.ctx, optionalText(draft.CampaignPostID))
+		post := f.db.Client.CampaignPost.GetX(testFixtureCtx(f.ctx), optionalText(draft.CampaignPostID))
 		if draft.Status != contentdraft.StatusDraft || draft.PrimaryPlatform == nil || *draft.PrimaryPlatform != post.Channel || !slices.Contains(outputs.PostIDs, post.ID) || optionalText(draft.ReleaseID) != outputs.ReleaseID || !slices.Equal(draft.AssetIds, outputs.RenderedAssetIDs[:1]) || len(draft.ChannelConnectionIds) != 1 || draft.PlainText != post.Copy {
 			t.Fatal("draft lost its platform, copy, render or release/campaign attribution")
 		}
@@ -1212,11 +1212,11 @@ func TestAutomationCapturedCampaignCreatesEditableDraft(t *testing.T) {
 	if _, err := f.repo.AutomationNode(f.ctx, f.org, runID, "review", nil, 0); err != nil {
 		t.Fatal(err)
 	}
-	after := f.db.Client.ContentDraft.Query().Where(contentdraft.OrganizationID(f.org), contentdraft.CampaignID(outputs.CampaignID)).AllX(f.ctx)
-	if len(after) != 2 || f.db.Client.ContentDraft.GetX(f.ctx, draft.ID).Title != title {
+	after := f.db.Client.ContentDraft.Query().Where(contentdraft.OrganizationID(f.org), contentdraft.CampaignID(outputs.CampaignID)).AllX(testFixtureCtx(f.ctx))
+	if len(after) != 2 || f.db.Client.ContentDraft.GetX(testFixtureCtx(f.ctx), draft.ID).Title != title {
 		t.Fatal("review recovery duplicated or overwrote an edited draft")
 	}
-	if count := f.db.Client.ScheduledPost.Query().Where(scheduledpost.OrganizationID(f.org)).CountX(f.ctx); count != 0 {
+	if count := f.db.Client.ScheduledPost.Query().Where(scheduledpost.OrganizationID(f.org)).CountX(testFixtureCtx(f.ctx)); count != 0 {
 		t.Fatal("draft creation scheduled a post")
 	}
 }
@@ -1233,9 +1233,9 @@ func TestAutomationCapturedDraftsRefuseIncompleteOrForeignInputs(t *testing.T) {
 			case "missing post after valid post":
 				outputs.PostIDs = append(outputs.PostIDs, cuid.New())
 			case "unlinked image":
-				f.db.Client.CampaignAsset.Delete().Where(campaignasset.OrganizationID(f.org), campaignasset.CampaignID(outputs.CampaignID)).ExecX(f.ctx)
+				f.db.Client.CampaignAsset.Delete().Where(campaignasset.OrganizationID(f.org), campaignasset.CampaignID(outputs.CampaignID)).ExecX(testFixtureCtx(f.ctx))
 			case "failed upload":
-				f.db.Client.Asset.UpdateOneID(outputs.CaptureAssetID).SetStatus(asset.StatusFAILED).ExecX(f.ctx)
+				f.db.Client.Asset.UpdateOneID(outputs.CaptureAssetID).SetStatus(asset.StatusFAILED).ExecX(testFixtureCtx(f.ctx))
 			case "foreign campaign", "foreign image":
 				other := newCaptureFixture(t, "/app", automation.Action{CurrentState: true})
 				foreign, err := other.repo.AutomationNode(other.ctx, other.org, other.deploy(t, 752, "production"), "capture", nil, 0)
@@ -1252,13 +1252,13 @@ func TestAutomationCapturedDraftsRefuseIncompleteOrForeignInputs(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				f.db.Client.ChannelConnection.UpdateOneID(outputs.DestinationIDs[0]).SetSocialSetID(set.ID).ExecX(f.ctx)
+				f.db.Client.ChannelConnection.UpdateOneID(outputs.DestinationIDs[0]).SetSocialSetID(set.ID).ExecX(testFixtureCtx(f.ctx))
 			}
 			actor := Actor{OrganizationID: f.org, Kind: "service", Display: "release-automation"}
-			if _, err := f.repo.automationCampaignDrafts(f.ctx, actor, outputs); err == nil {
+			if _, err := f.repo.automationCampaignDrafts(testFixtureCtx(f.ctx), actor, outputs); err == nil {
 				t.Fatal("unsafe or incomplete campaign became a draft")
 			}
-			if f.db.Client.ContentDraft.Query().Where(contentdraft.OrganizationID(f.org)).CountX(f.ctx) != 0 || f.db.Client.CalendarMutation.Query().Where(calendarmutation.OrganizationID(f.org)).CountX(f.ctx) != 0 {
+			if f.db.Client.ContentDraft.Query().Where(contentdraft.OrganizationID(f.org)).CountX(testFixtureCtx(f.ctx)) != 0 || f.db.Client.CalendarMutation.Query().Where(calendarmutation.OrganizationID(f.org)).CountX(testFixtureCtx(f.ctx)) != 0 {
 				t.Fatal("failed handoff left a partial draft or replay receipt")
 			}
 		})
@@ -1270,11 +1270,11 @@ func TestAutomationCaptureDestinationsRequireSharedSetsBeforeActivation(t *testi
 		t.Run(scenario, func(t *testing.T) {
 			f := newCaptureFixture(t, "/app", automation.Action{CurrentState: true})
 			first := f.graph.Nodes[3].Action.DestinationIDs[0]
-			originalSet := optionalText(f.db.Client.ChannelConnection.GetX(f.ctx, first).SocialSetID)
-			second := f.db.Client.ChannelConnection.Create().SetID(cuid.New()).SetOrganizationID(f.org).SetPlatform("x").SetExternalAccountID("second-x").SetSecretReference("fixture-only").SetCreatedByUserID(f.owner.UserID).SaveX(f.ctx)
+			originalSet := optionalText(f.db.Client.ChannelConnection.GetX(testFixtureCtx(f.ctx), first).SocialSetID)
+			second := f.db.Client.ChannelConnection.Create().SetID(cuid.New()).SetOrganizationID(f.org).SetPlatform("x").SetExternalAccountID("second-x").SetSecretReference("fixture-only").SetCreatedByUserID(f.owner.UserID).SaveX(testFixtureCtx(f.ctx))
 			f.graph.Nodes[3].Action.DestinationIDs = []string{second.ID}
 			if scenario == "two legacy X accounts" {
-				f.db.Client.ChannelConnection.UpdateOneID(first).ClearSocialSetID().ExecX(f.ctx)
+				f.db.Client.ChannelConnection.UpdateOneID(first).ClearSocialSetID().ExecX(testFixtureCtx(f.ctx))
 				f.graph.Nodes[3].Action.DestinationIDs = []string{first, second.ID}
 			}
 			if scenario == "private destination" {
@@ -1297,7 +1297,7 @@ func TestAutomationCaptureDestinationsRequireSharedSetsBeforeActivation(t *testi
 				return
 			}
 			// Validation does not silently migrate accounts or choose a brand.
-			if f.db.Client.ChannelConnection.GetX(f.ctx, second.ID).SocialSetID != nil {
+			if f.db.Client.ChannelConnection.GetX(testFixtureCtx(f.ctx), second.ID).SocialSetID != nil {
 				t.Fatal("activation assigned the orphan account")
 			}
 			if scenario == "two legacy X accounts" {
@@ -1331,8 +1331,8 @@ func TestAutomationCaptureDestinationsRequireSharedSetsBeforeActivation(t *testi
 func TestAutomationCaptureRechecksDestinationAssignmentsBeforeSpending(t *testing.T) {
 	f := newCaptureFixture(t, "/app", automation.Action{CurrentState: true})
 	run := f.deploy(t, 756, "production")
-	connection := f.db.Client.ChannelConnection.GetX(f.ctx, f.graph.Nodes[3].Action.DestinationIDs[0])
-	f.db.Client.ChannelConnection.UpdateOneID(connection.ID).ClearSocialSetID().ExecX(f.ctx)
+	connection := f.db.Client.ChannelConnection.GetX(testFixtureCtx(f.ctx), f.graph.Nodes[3].Action.DestinationIDs[0])
+	f.db.Client.ChannelConnection.UpdateOneID(connection.ID).ClearSocialSetID().ExecX(testFixtureCtx(f.ctx))
 	if _, err := f.repo.AutomationNode(f.ctx, f.org, run, "capture", nil, 0); !errors.Is(err, errAutomationDraftDestination) || !PermanentAutomationError(err) {
 		t.Fatalf("changed destination was not refused: %v", err)
 	}
@@ -1367,7 +1367,7 @@ func TestAutomationCapturedDraftsSerializeRecoveryWithoutAdoptingManualDrafts(t 
 	errors := make(chan error, 6)
 	for range 6 {
 		go func() {
-			output, err := f.repo.automationCampaignDrafts(f.ctx, actor, outputs)
+			output, err := f.repo.automationCampaignDrafts(testFixtureCtx(f.ctx), actor, outputs)
 			results <- output
 			errors <- err
 		}()
@@ -1385,7 +1385,7 @@ func TestAutomationCapturedDraftsSerializeRecoveryWithoutAdoptingManualDrafts(t 
 			t.Fatal("recovery duplicated a draft or adopted the team's separate draft")
 		}
 	}
-	if f.db.Client.ContentDraft.Query().Where(contentdraft.OrganizationID(f.org)).CountX(f.ctx) != 2 || f.db.Client.ContentDraft.GetX(f.ctx, manual.ID).PlainText != "Keep my words." {
+	if f.db.Client.ContentDraft.Query().Where(contentdraft.OrganizationID(f.org)).CountX(testFixtureCtx(f.ctx)) != 2 || f.db.Client.ContentDraft.GetX(testFixtureCtx(f.ctx), manual.ID).PlainText != "Keep my words." {
 		t.Fatal("concurrent recovery changed the team's draft or created duplicates")
 	}
 }
@@ -1404,7 +1404,7 @@ func TestAutomationAuthenticatedCaptureLinksOriginalAndSuppliesSafeEvidence(t *t
 		t.Fatal(err)
 	}
 	event := &ent.ReleaseSourceEvent{ID: "handoff-event", SourceAppID: w.source.ID, Snapshot: automation.Event{Family: automation.Deployed, ObjectID: "campaign-handoff"}}
-	output, err := w.repo.automationCaptureProduct(w.ctx, w.org, nil, event, automation.Outputs{
+	output, err := w.repo.automationCaptureProduct(testFixtureCtx(w.ctx), w.org, nil, event, automation.Outputs{
 		CampaignID: campaign.ID, PostIDs: []string{campaign.Posts[0].ID}, DestinationIDs: w.graph.Nodes[3].Action.DestinationIDs,
 	}, &automation.Action{RecipeID: recipe.ID})
 	if err != nil {
@@ -1413,13 +1413,13 @@ func TestAutomationAuthenticatedCaptureLinksOriginalAndSuppliesSafeEvidence(t *t
 	if link, err := w.repo.GetCampaignAsset(w.ctx, w.owner, campaign.ID, output.CaptureAssetID); err != nil || link.AssetStatus != "UPLOADED" {
 		t.Fatal("authenticated capture did not attach its original to the campaign")
 	}
-	media := w.db.Client.Asset.GetX(w.ctx, output.CaptureAssetID)
+	media := w.db.Client.Asset.GetX(testFixtureCtx(w.ctx), output.CaptureAssetID)
 	if media.CaptureID == nil {
 		t.Fatal("authenticated capture lost its attempt provenance")
 	}
 	for _, source := range []string{"https://app.example.com/dashboard?token=dummy-secret#private", "https://dummy-user:dummy-secret@app.example.com/dashboard"} {
-		w.db.Client.CaptureAttempt.UpdateOneID(*media.CaptureID).SetSourceURL(source).ExecX(w.ctx)
-		evidence, err := w.repo.automationCaptureEvidence(w.ctx, w.org, output)
+		w.db.Client.CaptureAttempt.UpdateOneID(*media.CaptureID).SetSourceURL(source).ExecX(testFixtureCtx(w.ctx))
+		evidence, err := w.repo.automationCaptureEvidence(testFixtureCtx(w.ctx), w.org, output)
 		if err != nil || strings.Contains(evidence, "dummy-") || strings.Contains(evidence, "token") || strings.Contains(evidence, "private") || !strings.Contains(evidence, `"releaseRevisionVerified":true`) {
 			t.Fatalf("capture evidence failed its secret or proof boundary: %v", err)
 		}
@@ -1428,7 +1428,7 @@ func TestAutomationAuthenticatedCaptureLinksOriginalAndSuppliesSafeEvidence(t *t
 		}
 	}
 	actor := Actor{OrganizationID: w.org, Kind: "service", Display: "release-automation"}
-	if drafts, err := w.repo.automationCampaignDrafts(w.ctx, actor, output); err != nil || len(drafts.DraftIDs) != 1 {
+	if drafts, err := w.repo.automationCampaignDrafts(testFixtureCtx(w.ctx), actor, output); err != nil || len(drafts.DraftIDs) != 1 {
 		t.Fatalf("authenticated capture did not reach an editable draft: %v", err)
 	}
 }
@@ -1440,7 +1440,7 @@ func TestAutomationCaptureProductLabelsCurrentStateAndRefusesWhatItCannotShow(t 
 		if err != nil {
 			t.Fatal(err)
 		}
-		if outputs.CaptureProof != automation.CaptureProofCurrentState || f.db.Client.SurfaceCapture.GetX(f.ctx, outputs.CaptureID).ObservedRevision != nil {
+		if outputs.CaptureProof != automation.CaptureProofCurrentState || f.db.Client.SurfaceCapture.GetX(testFixtureCtx(f.ctx), outputs.CaptureID).ObservedRevision != nil {
 			t.Fatalf("outputs=%+v", outputs)
 		}
 	})
@@ -1450,7 +1450,7 @@ func TestAutomationCaptureProductLabelsCurrentStateAndRefusesWhatItCannotShow(t 
 		if _, err := f.repo.AutomationNode(f.ctx, f.org, runID, "capture", nil, 0); !errors.Is(err, ErrCaptureRefused) || !PermanentAutomationError(err) || f.failureCode(t, runID, "capture") != "capture_refused" {
 			t.Fatalf("sign-in page: %v", err)
 		}
-		if n := f.db.Client.SurfaceCapture.Query().Where(surfacecapture.SurfaceID(f.surface)).CountX(f.ctx); n != 0 || f.capturer.calls.Load() != 0 {
+		if n := f.db.Client.SurfaceCapture.Query().Where(surfacecapture.SurfaceID(f.surface)).CountX(testFixtureCtx(f.ctx)); n != 0 || f.capturer.calls.Load() != 0 {
 			t.Fatalf("captures=%d calls=%d", n, f.capturer.calls.Load())
 		}
 	})
@@ -1463,18 +1463,18 @@ func TestAutomationCaptureProductLabelsCurrentStateAndRefusesWhatItCannotShow(t 
 	t.Run("a deployment that was not recorded has nothing to bind to", func(t *testing.T) {
 		f := newCaptureFixture(t, "/app", automation.Action{CurrentState: true})
 		runID := f.deploy(t, 740, "production")
-		f.db.Client.DeploymentEvent.Delete().Where(deploymentevent.OrganizationID(f.org)).ExecX(f.ctx)
+		f.db.Client.DeploymentEvent.Delete().Where(deploymentevent.OrganizationID(f.org)).ExecX(testFixtureCtx(f.ctx))
 		if _, err := f.repo.AutomationNode(f.ctx, f.org, runID, "capture", nil, 0); !errors.Is(err, ErrCaptureRefused) {
 			t.Fatalf("missing deployment: %v", err)
 		}
 	})
 	t.Run("a deployment cannot capture a surface in another environment", func(t *testing.T) {
 		f := newCaptureFixture(t, "/app", automation.Action{CurrentState: true})
-		f.db.Client.ProductSurface.UpdateOneID(f.surface).SetEnvironment("staging").ExecX(f.ctx)
+		f.db.Client.ProductSurface.UpdateOneID(f.surface).SetEnvironment("staging").ExecX(testFixtureCtx(f.ctx))
 		if _, err := f.repo.AutomationNode(f.ctx, f.org, f.deploy(t, 742, "production"), "capture", nil, 0); !errors.Is(err, ErrCaptureRefused) {
 			t.Fatalf("environment mismatch: %v", err)
 		}
-		if n := f.db.Client.SurfaceCapture.Query().Where(surfacecapture.SurfaceID(f.surface)).CountX(f.ctx); n != 0 || f.capturer.calls.Load() != 0 {
+		if n := f.db.Client.SurfaceCapture.Query().Where(surfacecapture.SurfaceID(f.surface)).CountX(testFixtureCtx(f.ctx)); n != 0 || f.capturer.calls.Load() != 0 {
 			t.Fatalf("captures=%d calls=%d", n, f.capturer.calls.Load())
 		}
 	})
@@ -1500,7 +1500,7 @@ func TestAutomationCaptureProductLabelsCurrentStateAndRefusesWhatItCannotShow(t 
 
 func TestAutomationStagingCaptureRetainsDeploymentAttribution(t *testing.T) {
 	f := newCaptureFixture(t, "/app", automation.Action{CurrentState: true})
-	f.db.Client.ProductSurface.UpdateOneID(f.surface).SetEnvironment("staging").ExecX(f.ctx)
+	f.db.Client.ProductSurface.UpdateOneID(f.surface).SetEnvironment("staging").ExecX(testFixtureCtx(f.ctx))
 	f.graph.Qualification.Values = []string{"staging"}
 	draft, err := f.repo.SaveReleaseAutomation(f.ctx, f.owner, SaveAutomationInput{ID: f.active.ID, SourceAppID: f.source.ID, Name: "Staging", ExpectedRevision: f.active.Revision, Graph: f.graph, Layout: map[string]automation.Position{}})
 	if err != nil {
@@ -1515,8 +1515,8 @@ func TestAutomationStagingCaptureRetainsDeploymentAttribution(t *testing.T) {
 	if err != nil {
 		t.Fatalf("configured staging capture: %v", err)
 	}
-	deployment := f.db.Client.DeploymentEvent.Query().Where(deploymentevent.OrganizationID(f.org)).OnlyX(f.ctx)
-	receipt := f.db.Client.SurfaceCapture.GetX(f.ctx, outputs.CaptureID)
+	deployment := f.db.Client.DeploymentEvent.Query().Where(deploymentevent.OrganizationID(f.org)).OnlyX(testFixtureCtx(f.ctx))
+	receipt := f.db.Client.SurfaceCapture.GetX(testFixtureCtx(f.ctx), outputs.CaptureID)
 	if deployment.Environment != "staging" || deployment.SourceAppID != f.source.ID || deployment.Sha == nil || *deployment.Sha != deployedSHA || receipt.SourceID == nil || *receipt.SourceID != deployment.ID || receipt.OrganizationID != f.org || outputs.CaptureAssetID != receipt.AssetID {
 		t.Fatalf("wrong attribution: deployment=%+v receipt=%+v outputs=%+v", deployment, receipt, outputs)
 	}
@@ -1527,7 +1527,7 @@ func TestAutomationStagingCaptureRetainsDeploymentAttribution(t *testing.T) {
 	if _, err := f.repo.AutomationNode(f.ctx, f.org, runID, "capture", nil, 0); err != nil {
 		t.Fatal(err)
 	}
-	if f.db.Client.DeploymentEvent.Query().Where(deploymentevent.OrganizationID(f.org)).CountX(f.ctx) != 1 || f.capturer.calls.Load() != 1 {
+	if f.db.Client.DeploymentEvent.Query().Where(deploymentevent.OrganizationID(f.org)).CountX(testFixtureCtx(f.ctx)) != 1 || f.capturer.calls.Load() != 1 {
 		t.Fatal("activity replay duplicated the staging deployment or capture")
 	}
 }
@@ -1537,7 +1537,7 @@ func TestAutomationPublishedCaptureSelectsSurfaceEnvironment(t *testing.T) {
 		t.Run(environment, func(t *testing.T) {
 			f := newCaptureFixture(t, "/app", automation.Action{CurrentState: true})
 			runID := f.deploy(t, 743, "production")
-			production := f.db.Client.DeploymentEvent.Query().Where(deploymentevent.OrganizationID(f.org)).OnlyX(f.ctx)
+			production := f.db.Client.DeploymentEvent.Query().Where(deploymentevent.OrganizationID(f.org)).OnlyX(testFixtureCtx(f.ctx))
 			sha := deployedSHA
 			staging, err := f.repo.IngestDeployment(f.ctx, Actor{OrganizationID: f.org, Kind: "webhook", Display: f.source.ID}, IngestDeploymentInput{
 				Environment: "staging", EventID: "staging-release", ExternalID: "744", SourceAppID: f.source.ID, SHA: &sha,
@@ -1545,13 +1545,13 @@ func TestAutomationPublishedCaptureSelectsSurfaceEnvironment(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			f.db.Client.ProductSurface.UpdateOneID(f.surface).SetEnvironment(environment).ExecX(f.ctx)
+			f.db.Client.ProductSurface.UpdateOneID(f.surface).SetEnvironment(environment).ExecX(testFixtureCtx(f.ctx))
 			f.repo.WithGitHubApp(fakeReader{commits: map[string]string{"v1": deployedSHA}})
-			event := f.db.Client.ReleaseSourceEvent.Query().Where(releasesourceevent.OrganizationID(f.org)).OnlyX(f.ctx)
+			event := f.db.Client.ReleaseSourceEvent.Query().Where(releasesourceevent.OrganizationID(f.org)).OnlyX(testFixtureCtx(f.ctx))
 			event.Snapshot.Family = automation.Published
 			event.Snapshot.Fields["release.tag"] = automation.StringValue("v1")
-			input := f.db.Client.ReleaseAutomationRun.GetX(f.ctx, runID).Outputs
-			outputs, err := f.repo.automationCaptureProduct(f.ctx, f.org, nil, event, input, automation.FindNode(f.graph, "capture").Action)
+			input := f.db.Client.ReleaseAutomationRun.GetX(testFixtureCtx(f.ctx), runID).Outputs
+			outputs, err := f.repo.automationCaptureProduct(testFixtureCtx(f.ctx), f.org, nil, event, input, automation.FindNode(f.graph, "capture").Action)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -1559,7 +1559,7 @@ func TestAutomationPublishedCaptureSelectsSurfaceEnvironment(t *testing.T) {
 			if environment == "staging" {
 				want = staging.DeploymentID
 			}
-			receipt := f.db.Client.SurfaceCapture.GetX(f.ctx, outputs.CaptureID)
+			receipt := f.db.Client.SurfaceCapture.GetX(testFixtureCtx(f.ctx), outputs.CaptureID)
 			if receipt.SourceID == nil || *receipt.SourceID != want {
 				t.Fatalf("%s capture bound to the wrong deployment: %+v", environment, receipt)
 			}

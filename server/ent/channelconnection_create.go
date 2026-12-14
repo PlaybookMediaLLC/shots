@@ -14,6 +14,7 @@ import (
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/channelconnection"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/scheduledpost"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/socialset"
 )
 
 // ChannelConnectionCreate is the builder for creating a ChannelConnection entity.
@@ -201,6 +202,11 @@ func (_c *ChannelConnectionCreate) AddScheduledPosts(v ...*ScheduledPost) *Chann
 	return _c.AddScheduledPostIDs(ids...)
 }
 
+// SetSocialSet sets the "social_set" edge to the SocialSet entity.
+func (_c *ChannelConnectionCreate) SetSocialSet(v *SocialSet) *ChannelConnectionCreate {
+	return _c.SetSocialSetID(v.ID)
+}
+
 // Mutation returns the ChannelConnectionMutation object of the builder.
 func (_c *ChannelConnectionCreate) Mutation() *ChannelConnectionMutation {
 	return _c.mutation
@@ -208,7 +214,9 @@ func (_c *ChannelConnectionCreate) Mutation() *ChannelConnectionMutation {
 
 // Save creates the ChannelConnection in the database.
 func (_c *ChannelConnectionCreate) Save(ctx context.Context) (*ChannelConnection, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -235,7 +243,7 @@ func (_c *ChannelConnectionCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *ChannelConnectionCreate) defaults() {
+func (_c *ChannelConnectionCreate) defaults() error {
 	if _, ok := _c.mutation.Provider(); !ok {
 		v := channelconnection.DefaultProvider
 		_c.mutation.SetProvider(v)
@@ -253,13 +261,20 @@ func (_c *ChannelConnectionCreate) defaults() {
 		_c.mutation.SetStatus(v)
 	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if channelconnection.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized channelconnection.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := channelconnection.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
 	if _, ok := _c.mutation.UpdatedAt(); !ok {
+		if channelconnection.DefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized channelconnection.DefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := channelconnection.DefaultUpdatedAt()
 		_c.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -385,10 +400,6 @@ func (_c *ChannelConnectionCreate) createSpec() (*ChannelConnection, *sqlgraph.C
 		_spec.SetField(channelconnection.FieldAvatarURL, field.TypeString, value)
 		_node.AvatarURL = &value
 	}
-	if value, ok := _c.mutation.SocialSetID(); ok {
-		_spec.SetField(channelconnection.FieldSocialSetID, field.TypeString, value)
-		_node.SocialSetID = &value
-	}
 	if value, ok := _c.mutation.CreatedByUserID(); ok {
 		_spec.SetField(channelconnection.FieldCreatedByUserID, field.TypeString, value)
 		_node.CreatedByUserID = value
@@ -415,6 +426,23 @@ func (_c *ChannelConnectionCreate) createSpec() (*ChannelConnection, *sqlgraph.C
 		for _, k := range nodes {
 			edge.Target.Nodes = append(edge.Target.Nodes, k)
 		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.SocialSetIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   channelconnection.SocialSetTable,
+			Columns: []string{channelconnection.SocialSetColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(socialset.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_node.SocialSetID = &nodes[0]
 		_spec.Edges = append(_spec.Edges, edge)
 	}
 	return _node, _spec

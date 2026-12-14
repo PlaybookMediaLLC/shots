@@ -198,7 +198,9 @@ func (_c *OutboxEventCreate) Mutation() *OutboxEventMutation {
 
 // Save creates the OutboxEvent in the database.
 func (_c *OutboxEventCreate) Save(ctx context.Context) (*OutboxEvent, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -225,7 +227,7 @@ func (_c *OutboxEventCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *OutboxEventCreate) defaults() {
+func (_c *OutboxEventCreate) defaults() error {
 	if _, ok := _c.mutation.NotificationVersion(); !ok {
 		v := outboxevent.DefaultNotificationVersion
 		_c.mutation.SetNotificationVersion(v)
@@ -243,9 +245,13 @@ func (_c *OutboxEventCreate) defaults() {
 		_c.mutation.SetAttempts(v)
 	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if outboxevent.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized outboxevent.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := outboxevent.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.

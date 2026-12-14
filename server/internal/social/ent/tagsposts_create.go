@@ -81,7 +81,9 @@ func (_c *TagsPostsCreate) Mutation() *TagsPostsMutation {
 
 // Save creates the TagsPosts in the database.
 func (_c *TagsPostsCreate) Save(ctx context.Context) (*TagsPosts, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -108,15 +110,22 @@ func (_c *TagsPostsCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *TagsPostsCreate) defaults() {
+func (_c *TagsPostsCreate) defaults() error {
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if tagsposts.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized tagsposts.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := tagsposts.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
 	if _, ok := _c.mutation.UpdatedAt(); !ok {
+		if tagsposts.DefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized tagsposts.DefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := tagsposts.DefaultUpdatedAt()
 		_c.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.

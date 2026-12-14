@@ -15,6 +15,7 @@ import (
 	"github.com/99designs/gqlgen/graphql/handler/transport"
 	"github.com/99designs/gqlgen/graphql/playground"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent"
+	_ "github.com/PlaybookMediaLLC/screenshot-studio/services/ent/runtime"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/graphql/generated"
 	"github.com/vektah/gqlparser/v2/ast"
 )

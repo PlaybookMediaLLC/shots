@@ -37,6 +37,7 @@ var authEventActions = map[string]bool{
 }
 
 func (c *Configuration) RecordAuthEvent(ctx context.Context, event AuthEvent) error {
+	ctx = withSystemViewer(ctx, "product:auth-event")
 	if !authEventActions[event.Action] || event.OrganizationID == "" || event.EntityID == "" || event.EntityType == "" {
 		return ErrInvalidInput
 	}
@@ -116,6 +117,7 @@ type AuditEventInput struct {
 }
 
 func (c *Configuration) AppendAuditEvent(ctx context.Context, actor Actor, input AuditEventInput) error {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.AuthorizeRead(ctx, actor); err != nil {
 		return err
 	}
@@ -147,6 +149,7 @@ func (c *Configuration) AppendAuditEvent(ctx context.Context, actor Actor, input
 // WorkspaceOperational reports whether a workspace exists and is not
 // scheduled for deletion.
 func (c *Configuration) WorkspaceOperational(ctx context.Context, organizationID string) (bool, error) {
+	ctx = ensureOrgViewer(ctx, organizationID)
 	deletion, err := c.client.WorkspaceDeletion.Query().Where(workspacedeletion.OrganizationID(organizationID)).Only(ctx)
 	if ent.IsNotFound(err) {
 		return true, nil

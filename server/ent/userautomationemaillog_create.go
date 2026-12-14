@@ -102,7 +102,9 @@ func (_c *UserAutomationEmailLogCreate) Mutation() *UserAutomationEmailLogMutati
 
 // Save creates the UserAutomationEmailLog in the database.
 func (_c *UserAutomationEmailLogCreate) Save(ctx context.Context) (*UserAutomationEmailLog, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -129,7 +131,7 @@ func (_c *UserAutomationEmailLogCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *UserAutomationEmailLogCreate) defaults() {
+func (_c *UserAutomationEmailLogCreate) defaults() error {
 	if _, ok := _c.mutation.ProviderReceipt(); !ok {
 		v := userautomationemaillog.DefaultProviderReceipt
 		_c.mutation.SetProviderReceipt(v)
@@ -139,9 +141,13 @@ func (_c *UserAutomationEmailLogCreate) defaults() {
 		_c.mutation.SetStatus(v)
 	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if userautomationemaillog.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized userautomationemaillog.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := userautomationemaillog.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.

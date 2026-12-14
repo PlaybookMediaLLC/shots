@@ -144,7 +144,9 @@ func (_u *StoreReviewUpdate) Mutation() *StoreReviewMutation {
 
 // Save executes the query and returns the number of nodes affected by the update operation.
 func (_u *StoreReviewUpdate) Save(ctx context.Context) (int, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return 0, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -171,11 +173,15 @@ func (_u *StoreReviewUpdate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *StoreReviewUpdate) defaults() {
+func (_u *StoreReviewUpdate) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if storereview.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized storereview.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := storereview.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
@@ -377,7 +383,9 @@ func (_u *StoreReviewUpdateOne) Select(field string, fields ...string) *StoreRev
 
 // Save executes the query and returns the updated StoreReview entity.
 func (_u *StoreReviewUpdateOne) Save(ctx context.Context) (*StoreReview, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -404,11 +412,15 @@ func (_u *StoreReviewUpdateOne) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *StoreReviewUpdateOne) defaults() {
+func (_u *StoreReviewUpdateOne) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if storereview.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized storereview.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := storereview.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // Modify adds a statement modifier for attaching custom logic to the UPDATE statement.

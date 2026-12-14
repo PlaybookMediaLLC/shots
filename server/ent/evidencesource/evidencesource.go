@@ -8,7 +8,9 @@ import (
 	"strconv"
 	"time"
 
+	"entgo.io/ent"
 	"entgo.io/ent/dialect/sql"
+	"entgo.io/ent/dialect/sql/sqlgraph"
 )
 
 const (
@@ -38,8 +40,35 @@ const (
 	FieldLastSuccessAt = "lastSuccessAt"
 	// FieldCreatedAt holds the string denoting the created_at field in the database.
 	FieldCreatedAt = "createdAt"
+	// EdgeVersions holds the string denoting the versions edge name in mutations.
+	EdgeVersions = "versions"
+	// EdgeCurrentVersion holds the string denoting the current_version edge name in mutations.
+	EdgeCurrentVersion = "current_version"
+	// EdgeKitSourcePins holds the string denoting the kit_source_pins edge name in mutations.
+	EdgeKitSourcePins = "kit_source_pins"
 	// Table holds the table name of the evidencesource in the database.
 	Table = "platform_evidence_source"
+	// VersionsTable is the table that holds the versions relation/edge.
+	VersionsTable = "platform_evidence_version"
+	// VersionsInverseTable is the table name for the EvidenceVersion entity.
+	// It exists in this package in order to avoid circular dependency with the "evidenceversion" package.
+	VersionsInverseTable = "platform_evidence_version"
+	// VersionsColumn is the table column denoting the versions relation/edge.
+	VersionsColumn = "sourceId"
+	// CurrentVersionTable is the table that holds the current_version relation/edge.
+	CurrentVersionTable = "platform_evidence_source"
+	// CurrentVersionInverseTable is the table name for the EvidenceVersion entity.
+	// It exists in this package in order to avoid circular dependency with the "evidenceversion" package.
+	CurrentVersionInverseTable = "platform_evidence_version"
+	// CurrentVersionColumn is the table column denoting the current_version relation/edge.
+	CurrentVersionColumn = "currentVersionId"
+	// KitSourcePinsTable is the table that holds the kit_source_pins relation/edge.
+	KitSourcePinsTable = "platform_kit_source_pin"
+	// KitSourcePinsInverseTable is the table name for the KitSourcePin entity.
+	// It exists in this package in order to avoid circular dependency with the "kitsourcepin" package.
+	KitSourcePinsInverseTable = "platform_kit_source_pin"
+	// KitSourcePinsColumn is the table column denoting the kit_source_pins relation/edge.
+	KitSourcePinsColumn = "sourceId"
 )
 
 // Columns holds all SQL columns for evidencesource fields.
@@ -68,7 +97,14 @@ func ValidColumn(column string) bool {
 	return false
 }
 
+// Note that the variables below are initialized by the runtime
+// package on the initialization of the application. Therefore,
+// it should be imported in the main as follows:
+//
+//	import _ "github.com/PlaybookMediaLLC/screenshot-studio/services/ent/runtime"
 var (
+	Hooks  [1]ent.Hook
+	Policy ent.Policy
 	// DefaultChangeSequence holds the default value on creation for the "change_sequence" field.
 	DefaultChangeSequence int64
 	// ChangeSequenceValidator is a validator for the "change_sequence" field. It is called by the builders before save.
@@ -217,6 +253,62 @@ func ByLastSuccessAt(opts ...sql.OrderTermOption) OrderOption {
 // ByCreatedAt orders the results by the created_at field.
 func ByCreatedAt(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldCreatedAt, opts...).ToFunc()
+}
+
+// ByVersionsCount orders the results by versions count.
+func ByVersionsCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newVersionsStep(), opts...)
+	}
+}
+
+// ByVersions orders the results by versions terms.
+func ByVersions(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newVersionsStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
+
+// ByCurrentVersionField orders the results by current_version field.
+func ByCurrentVersionField(field string, opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newCurrentVersionStep(), sql.OrderByField(field, opts...))
+	}
+}
+
+// ByKitSourcePinsCount orders the results by kit_source_pins count.
+func ByKitSourcePinsCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newKitSourcePinsStep(), opts...)
+	}
+}
+
+// ByKitSourcePins orders the results by kit_source_pins terms.
+func ByKitSourcePins(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newKitSourcePinsStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
+func newVersionsStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(VersionsInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, VersionsTable, VersionsColumn),
+	)
+}
+func newCurrentVersionStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(CurrentVersionInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.M2O, false, CurrentVersionTable, CurrentVersionColumn),
+	)
+}
+func newKitSourcePinsStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(KitSourcePinsInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, KitSourcePinsTable, KitSourcePinsColumn),
+	)
 }
 
 // MarshalGQL implements graphql.Marshaler interface.

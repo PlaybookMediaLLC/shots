@@ -11,6 +11,7 @@ import (
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/sql"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/channelconnection"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/socialset"
 )
 
 // ChannelConnection is the model entity for the ChannelConnection schema.
@@ -56,9 +57,11 @@ type ChannelConnection struct {
 type ChannelConnectionEdges struct {
 	// ScheduledPosts holds the value of the scheduled_posts edge.
 	ScheduledPosts []*ScheduledPost `json:"scheduled_posts,omitempty"`
+	// SocialSet holds the value of the social_set edge.
+	SocialSet *SocialSet `json:"social_set,omitempty"`
 	// loadedTypes holds the information for reporting if a
 	// type was loaded (or requested) in eager-loading or not.
-	loadedTypes [1]bool
+	loadedTypes [2]bool
 	// totalCount holds the count of the edges above.
 	totalCount [1]map[string]int
 
@@ -72,6 +75,17 @@ func (e ChannelConnectionEdges) ScheduledPostsOrErr() ([]*ScheduledPost, error) 
 		return e.ScheduledPosts, nil
 	}
 	return nil, &NotLoadedError{edge: "scheduled_posts"}
+}
+
+// SocialSetOrErr returns the SocialSet value or an error if the edge
+// was not loaded in eager-loading, or loaded but was not found.
+func (e ChannelConnectionEdges) SocialSetOrErr() (*SocialSet, error) {
+	if e.SocialSet != nil {
+		return e.SocialSet, nil
+	} else if e.loadedTypes[1] {
+		return nil, &NotFoundError{label: socialset.Label}
+	}
+	return nil, &NotLoadedError{edge: "social_set"}
 }
 
 // scanValues returns the types for scanning values from sql.Rows.
@@ -212,6 +226,11 @@ func (_m *ChannelConnection) Value(name string) (ent.Value, error) {
 // QueryScheduledPosts queries the "scheduled_posts" edge of the ChannelConnection entity.
 func (_m *ChannelConnection) QueryScheduledPosts() *ScheduledPostQuery {
 	return NewChannelConnectionClient(_m.config).QueryScheduledPosts(_m)
+}
+
+// QuerySocialSet queries the "social_set" edge of the ChannelConnection entity.
+func (_m *ChannelConnection) QuerySocialSet() *SocialSetQuery {
+	return NewChannelConnectionClient(_m.config).QuerySocialSet(_m)
 }
 
 // Update returns a builder for updating this ChannelConnection.

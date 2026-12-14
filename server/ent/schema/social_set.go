@@ -6,6 +6,7 @@ import (
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/entsql"
 	"entgo.io/ent/schema"
+	"entgo.io/ent/schema/edge"
 	"entgo.io/ent/schema/field"
 	"entgo.io/ent/schema/index"
 
@@ -120,6 +121,17 @@ func (SocialSet) Fields() []ent.Field {
 	}
 }
 
+func (SocialSet) Edges() []ent.Edge {
+	return []ent.Edge{
+		edge.To("channel_connections", ChannelConnection.Type),
+		edge.To("scheduled_posts", ScheduledPost.Type),
+		edge.To("content_drafts", ContentDraft.Type),
+		edge.To("draft_tags", ContentDraftTag.Type),
+		edge.To("draft_finishers", ContentDraftFinisher.Type),
+		edge.To("writing_samples", SocialSetWritingSample.Type),
+	}
+}
+
 func (SocialSet) Indexes() []ent.Index {
 	return []ent.Index{index.Fields("public_slug").Unique(), index.Fields("organization_id", "created_at")}
 }
@@ -145,6 +157,12 @@ func (SocialSetWritingSample) Fields() []ent.Field {
 		field.String("source_draft_id").StorageKey("sourceDraftId").Optional().Nillable().Immutable(),
 		field.String("created_by_user_id").StorageKey("createdByUserId").Optional().Nillable().Immutable(),
 		field.Time("created_at").StorageKey("createdAt").Default(time.Now).Immutable(),
+	}
+}
+
+func (SocialSetWritingSample) Edges() []ent.Edge {
+	return []ent.Edge{
+		edge.From("social_set", SocialSet.Type).Ref("writing_samples").Field("social_set_id").Unique().Required().Immutable(),
 	}
 }
 

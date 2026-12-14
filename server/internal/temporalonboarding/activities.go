@@ -20,6 +20,7 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/product"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/profile"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/publishing"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/tenantctx"
 )
 
 // Store is the product domain the activities write through, the same
@@ -113,7 +114,21 @@ func heartbeat(ctx context.Context, detail string) (stop func()) {
 // skipped without a request; a 304 or an unchanged hash is not Changed, so it
 // costs no model call. A refused or 4xx page is skipped; a 5xx or timeout is
 // returned for Temporal to retry.
+func onboardingViewerCtx(ctx context.Context, run Input) context.Context {
+	if run.OrganizationID != "" {
+		return tenantctx.WithTenantViewer(ctx, tenantctx.TenantViewer{
+			OrganizationID: run.OrganizationID,
+			UserID:         run.StartedBy.UserID,
+			ActorKind:      tenantctx.ActorKindService,
+			RequestID:      run.StartedBy.RequestID,
+			Source:         "temporalonboarding",
+		})
+	}
+	return tenantctx.WithSystemViewer(ctx, tenantctx.SystemViewer{Reason: "worker:onboarding", Source: "temporalonboarding"})
+}
+
 func (a *Activities) CrawlPage(ctx context.Context, run Input, pageURL string) (PageOutcome, error) {
+	ctx = onboardingViewerCtx(ctx, run)
 	actor, err := a.authorize(ctx, run)
 	if err != nil {
 		return PageOutcome{}, err
@@ -215,6 +230,7 @@ func (a *Activities) draft(ctx context.Context, run Input, sources []onboarding.
 // EnrichProfile reads a batch of changed pages and applies the product
 // profile they support, as an automated change that skips locked fields.
 func (a *Activities) EnrichProfile(ctx context.Context, batch BatchInput) (ModelOutcome, error) {
+	ctx = onboardingViewerCtx(ctx, batch.Run)
 	actor, err := a.authorize(ctx, batch.Run)
 	if err != nil {
 		return ModelOutcome{}, err
@@ -287,6 +303,7 @@ func unionLists(draft *product.UpsertProductProfileInput, current *product.Produ
 // Enrich runs the enrichment providers; without any it changes nothing.
 // A provider without its key or failing is skipped inside the enricher.
 func (a *Activities) Enrich(ctx context.Context, run Input) (EnrichOutcome, error) {
+	ctx = onboardingViewerCtx(ctx, run)
 	actor, err := a.authorize(ctx, run)
 	if err != nil || a.Enricher == nil {
 		return EnrichOutcome{}, err
@@ -299,6 +316,7 @@ func (a *Activities) Enrich(ctx context.Context, run Input) (EnrichOutcome, erro
 
 // DeriveICP reads the run's best pages and derives the ideal customer profile.
 func (a *Activities) DeriveICP(ctx context.Context, run Input) (ModelOutcome, error) {
+	ctx = onboardingViewerCtx(ctx, run)
 	actor, err := a.authorize(ctx, run)
 	if err != nil {
 		return ModelOutcome{}, err
@@ -378,6 +396,7 @@ func sameSite(pageURL, siteURL string) bool {
 
 // SeedBrand fills the brand profile's empty fields from the product profile.
 func (a *Activities) SeedBrand(ctx context.Context, run Input) error {
+	ctx = onboardingViewerCtx(ctx, run)
 	actor, err := a.authorize(ctx, run)
 	if err != nil {
 		return err
@@ -392,6 +411,7 @@ func (a *Activities) SeedBrand(ctx context.Context, run Input) error {
 // SeedSurfaces adds a product surface for each stored pricing, features,
 // docs, or changelog page no surface covers yet (behind a flag until RFC 018).
 func (a *Activities) SeedSurfaces(ctx context.Context, run Input) error {
+	ctx = onboardingViewerCtx(ctx, run)
 	actor, err := a.authorize(ctx, run)
 	if err != nil {
 		return err
@@ -441,12 +461,14 @@ func progressUpdate(progress Progress) product.OnboardingRunUpdate {
 
 // ReportProgress mirrors the workflow's progress onto the run row for the UI.
 func (a *Activities) ReportProgress(ctx context.Context, run Input, progress Progress) error {
+	ctx = onboardingViewerCtx(ctx, run)
 	_, err := a.Store.FinishOnboardingRun(ctx, run.OrganizationID, run.RunID, progressUpdate(progress))
 	return err
 }
 
 // FinishRun records the run's outcome and the per-run metrics.
 func (a *Activities) FinishRun(ctx context.Context, run Input, finish Finish) error {
+	ctx = onboardingViewerCtx(ctx, run)
 	update := progressUpdate(finish.Progress)
 	update.Status = &finish.Status
 	if finish.ErrorCode != "" {

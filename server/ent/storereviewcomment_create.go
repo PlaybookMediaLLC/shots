@@ -156,7 +156,9 @@ func (_c *StoreReviewCommentCreate) Mutation() *StoreReviewCommentMutation {
 
 // Save creates the StoreReviewComment in the database.
 func (_c *StoreReviewCommentCreate) Save(ctx context.Context) (*StoreReviewComment, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -183,11 +185,15 @@ func (_c *StoreReviewCommentCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *StoreReviewCommentCreate) defaults() {
+func (_c *StoreReviewCommentCreate) defaults() error {
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if storereviewcomment.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized storereviewcomment.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := storereviewcomment.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.

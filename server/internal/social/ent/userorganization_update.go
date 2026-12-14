@@ -122,7 +122,9 @@ func (_u *UserOrganizationUpdate) ClearUser() *UserOrganizationUpdate {
 
 // Save executes the query and returns the number of nodes affected by the update operation.
 func (_u *UserOrganizationUpdate) Save(ctx context.Context) (int, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return 0, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -149,11 +151,15 @@ func (_u *UserOrganizationUpdate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *UserOrganizationUpdate) defaults() {
+func (_u *UserOrganizationUpdate) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if userorganization.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized userorganization.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := userorganization.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -383,7 +389,9 @@ func (_u *UserOrganizationUpdateOne) Select(field string, fields ...string) *Use
 
 // Save executes the query and returns the updated UserOrganization entity.
 func (_u *UserOrganizationUpdateOne) Save(ctx context.Context) (*UserOrganization, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -410,11 +418,15 @@ func (_u *UserOrganizationUpdateOne) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *UserOrganizationUpdateOne) defaults() {
+func (_u *UserOrganizationUpdateOne) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if userorganization.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized userorganization.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := userorganization.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.

@@ -4,6 +4,8 @@ package ent
 
 import (
 	"context"
+	"database/sql/driver"
+	"errors"
 	"fmt"
 	"math"
 
@@ -12,19 +14,37 @@ import (
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/channelconnection"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/contentdraft"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/contentdraftfinisher"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/contentdrafttag"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/predicate"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/scheduledpost"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/socialset"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/socialsetwritingsample"
 )
 
 // SocialSetQuery is the builder for querying SocialSet entities.
 type SocialSetQuery struct {
 	config
-	ctx        *QueryContext
-	order      []socialset.OrderOption
-	inters     []Interceptor
-	predicates []predicate.SocialSet
-	loadTotal  []func(context.Context, []*SocialSet) error
-	modifiers  []func(*sql.Selector)
+	ctx                         *QueryContext
+	order                       []socialset.OrderOption
+	inters                      []Interceptor
+	predicates                  []predicate.SocialSet
+	withChannelConnections      *ChannelConnectionQuery
+	withScheduledPosts          *ScheduledPostQuery
+	withContentDrafts           *ContentDraftQuery
+	withDraftTags               *ContentDraftTagQuery
+	withDraftFinishers          *ContentDraftFinisherQuery
+	withWritingSamples          *SocialSetWritingSampleQuery
+	loadTotal                   []func(context.Context, []*SocialSet) error
+	modifiers                   []func(*sql.Selector)
+	withNamedChannelConnections map[string]*ChannelConnectionQuery
+	withNamedScheduledPosts     map[string]*ScheduledPostQuery
+	withNamedContentDrafts      map[string]*ContentDraftQuery
+	withNamedDraftTags          map[string]*ContentDraftTagQuery
+	withNamedDraftFinishers     map[string]*ContentDraftFinisherQuery
+	withNamedWritingSamples     map[string]*SocialSetWritingSampleQuery
 	// intermediate query (i.e. traversal path).
 	sql  *sql.Selector
 	path func(context.Context) (*sql.Selector, error)
@@ -59,6 +79,138 @@ func (_q *SocialSetQuery) Unique(unique bool) *SocialSetQuery {
 func (_q *SocialSetQuery) Order(o ...socialset.OrderOption) *SocialSetQuery {
 	_q.order = append(_q.order, o...)
 	return _q
+}
+
+// QueryChannelConnections chains the current query on the "channel_connections" edge.
+func (_q *SocialSetQuery) QueryChannelConnections() *ChannelConnectionQuery {
+	query := (&ChannelConnectionClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(socialset.Table, socialset.FieldID, selector),
+			sqlgraph.To(channelconnection.Table, channelconnection.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, socialset.ChannelConnectionsTable, socialset.ChannelConnectionsColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QueryScheduledPosts chains the current query on the "scheduled_posts" edge.
+func (_q *SocialSetQuery) QueryScheduledPosts() *ScheduledPostQuery {
+	query := (&ScheduledPostClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(socialset.Table, socialset.FieldID, selector),
+			sqlgraph.To(scheduledpost.Table, scheduledpost.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, socialset.ScheduledPostsTable, socialset.ScheduledPostsColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QueryContentDrafts chains the current query on the "content_drafts" edge.
+func (_q *SocialSetQuery) QueryContentDrafts() *ContentDraftQuery {
+	query := (&ContentDraftClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(socialset.Table, socialset.FieldID, selector),
+			sqlgraph.To(contentdraft.Table, contentdraft.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, socialset.ContentDraftsTable, socialset.ContentDraftsColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QueryDraftTags chains the current query on the "draft_tags" edge.
+func (_q *SocialSetQuery) QueryDraftTags() *ContentDraftTagQuery {
+	query := (&ContentDraftTagClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(socialset.Table, socialset.FieldID, selector),
+			sqlgraph.To(contentdrafttag.Table, contentdrafttag.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, socialset.DraftTagsTable, socialset.DraftTagsColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QueryDraftFinishers chains the current query on the "draft_finishers" edge.
+func (_q *SocialSetQuery) QueryDraftFinishers() *ContentDraftFinisherQuery {
+	query := (&ContentDraftFinisherClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(socialset.Table, socialset.FieldID, selector),
+			sqlgraph.To(contentdraftfinisher.Table, contentdraftfinisher.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, socialset.DraftFinishersTable, socialset.DraftFinishersColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QueryWritingSamples chains the current query on the "writing_samples" edge.
+func (_q *SocialSetQuery) QueryWritingSamples() *SocialSetWritingSampleQuery {
+	query := (&SocialSetWritingSampleClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(socialset.Table, socialset.FieldID, selector),
+			sqlgraph.To(socialsetwritingsample.Table, socialsetwritingsample.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, socialset.WritingSamplesTable, socialset.WritingSamplesColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
 }
 
 // First returns the first SocialSet entity from the query.
@@ -248,16 +400,88 @@ func (_q *SocialSetQuery) Clone() *SocialSetQuery {
 		return nil
 	}
 	return &SocialSetQuery{
-		config:     _q.config,
-		ctx:        _q.ctx.Clone(),
-		order:      append([]socialset.OrderOption{}, _q.order...),
-		inters:     append([]Interceptor{}, _q.inters...),
-		predicates: append([]predicate.SocialSet{}, _q.predicates...),
+		config:                 _q.config,
+		ctx:                    _q.ctx.Clone(),
+		order:                  append([]socialset.OrderOption{}, _q.order...),
+		inters:                 append([]Interceptor{}, _q.inters...),
+		predicates:             append([]predicate.SocialSet{}, _q.predicates...),
+		withChannelConnections: _q.withChannelConnections.Clone(),
+		withScheduledPosts:     _q.withScheduledPosts.Clone(),
+		withContentDrafts:      _q.withContentDrafts.Clone(),
+		withDraftTags:          _q.withDraftTags.Clone(),
+		withDraftFinishers:     _q.withDraftFinishers.Clone(),
+		withWritingSamples:     _q.withWritingSamples.Clone(),
 		// clone intermediate query.
 		sql:       _q.sql.Clone(),
 		path:      _q.path,
 		modifiers: append([]func(*sql.Selector){}, _q.modifiers...),
 	}
+}
+
+// WithChannelConnections tells the query-builder to eager-load the nodes that are connected to
+// the "channel_connections" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *SocialSetQuery) WithChannelConnections(opts ...func(*ChannelConnectionQuery)) *SocialSetQuery {
+	query := (&ChannelConnectionClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withChannelConnections = query
+	return _q
+}
+
+// WithScheduledPosts tells the query-builder to eager-load the nodes that are connected to
+// the "scheduled_posts" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *SocialSetQuery) WithScheduledPosts(opts ...func(*ScheduledPostQuery)) *SocialSetQuery {
+	query := (&ScheduledPostClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withScheduledPosts = query
+	return _q
+}
+
+// WithContentDrafts tells the query-builder to eager-load the nodes that are connected to
+// the "content_drafts" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *SocialSetQuery) WithContentDrafts(opts ...func(*ContentDraftQuery)) *SocialSetQuery {
+	query := (&ContentDraftClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withContentDrafts = query
+	return _q
+}
+
+// WithDraftTags tells the query-builder to eager-load the nodes that are connected to
+// the "draft_tags" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *SocialSetQuery) WithDraftTags(opts ...func(*ContentDraftTagQuery)) *SocialSetQuery {
+	query := (&ContentDraftTagClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withDraftTags = query
+	return _q
+}
+
+// WithDraftFinishers tells the query-builder to eager-load the nodes that are connected to
+// the "draft_finishers" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *SocialSetQuery) WithDraftFinishers(opts ...func(*ContentDraftFinisherQuery)) *SocialSetQuery {
+	query := (&ContentDraftFinisherClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withDraftFinishers = query
+	return _q
+}
+
+// WithWritingSamples tells the query-builder to eager-load the nodes that are connected to
+// the "writing_samples" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *SocialSetQuery) WithWritingSamples(opts ...func(*SocialSetWritingSampleQuery)) *SocialSetQuery {
+	query := (&SocialSetWritingSampleClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withWritingSamples = query
+	return _q
 }
 
 // GroupBy is used to group vertices by one or more fields/columns.
@@ -331,13 +555,27 @@ func (_q *SocialSetQuery) prepareQuery(ctx context.Context) error {
 		}
 		_q.sql = prev
 	}
+	if socialset.Policy == nil {
+		return errors.New("ent: uninitialized socialset.Policy (forgotten import ent/runtime?)")
+	}
+	if err := socialset.Policy.EvalQuery(ctx, _q); err != nil {
+		return err
+	}
 	return nil
 }
 
 func (_q *SocialSetQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*SocialSet, error) {
 	var (
-		nodes = []*SocialSet{}
-		_spec = _q.querySpec()
+		nodes       = []*SocialSet{}
+		_spec       = _q.querySpec()
+		loadedTypes = [6]bool{
+			_q.withChannelConnections != nil,
+			_q.withScheduledPosts != nil,
+			_q.withContentDrafts != nil,
+			_q.withDraftTags != nil,
+			_q.withDraftFinishers != nil,
+			_q.withWritingSamples != nil,
+		}
 	)
 	_spec.ScanValues = func(columns []string) ([]any, error) {
 		return (*SocialSet).scanValues(nil, columns)
@@ -345,6 +583,7 @@ func (_q *SocialSetQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*So
 	_spec.Assign = func(columns []string, values []any) error {
 		node := &SocialSet{config: _q.config}
 		nodes = append(nodes, node)
+		node.Edges.loadedTypes = loadedTypes
 		return node.assignValues(columns, values)
 	}
 	if len(_q.modifiers) > 0 {
@@ -359,12 +598,292 @@ func (_q *SocialSetQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*So
 	if len(nodes) == 0 {
 		return nodes, nil
 	}
+	if query := _q.withChannelConnections; query != nil {
+		if err := _q.loadChannelConnections(ctx, query, nodes,
+			func(n *SocialSet) { n.Edges.ChannelConnections = []*ChannelConnection{} },
+			func(n *SocialSet, e *ChannelConnection) {
+				n.Edges.ChannelConnections = append(n.Edges.ChannelConnections, e)
+			}); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withScheduledPosts; query != nil {
+		if err := _q.loadScheduledPosts(ctx, query, nodes,
+			func(n *SocialSet) { n.Edges.ScheduledPosts = []*ScheduledPost{} },
+			func(n *SocialSet, e *ScheduledPost) { n.Edges.ScheduledPosts = append(n.Edges.ScheduledPosts, e) }); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withContentDrafts; query != nil {
+		if err := _q.loadContentDrafts(ctx, query, nodes,
+			func(n *SocialSet) { n.Edges.ContentDrafts = []*ContentDraft{} },
+			func(n *SocialSet, e *ContentDraft) { n.Edges.ContentDrafts = append(n.Edges.ContentDrafts, e) }); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withDraftTags; query != nil {
+		if err := _q.loadDraftTags(ctx, query, nodes,
+			func(n *SocialSet) { n.Edges.DraftTags = []*ContentDraftTag{} },
+			func(n *SocialSet, e *ContentDraftTag) { n.Edges.DraftTags = append(n.Edges.DraftTags, e) }); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withDraftFinishers; query != nil {
+		if err := _q.loadDraftFinishers(ctx, query, nodes,
+			func(n *SocialSet) { n.Edges.DraftFinishers = []*ContentDraftFinisher{} },
+			func(n *SocialSet, e *ContentDraftFinisher) {
+				n.Edges.DraftFinishers = append(n.Edges.DraftFinishers, e)
+			}); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withWritingSamples; query != nil {
+		if err := _q.loadWritingSamples(ctx, query, nodes,
+			func(n *SocialSet) { n.Edges.WritingSamples = []*SocialSetWritingSample{} },
+			func(n *SocialSet, e *SocialSetWritingSample) {
+				n.Edges.WritingSamples = append(n.Edges.WritingSamples, e)
+			}); err != nil {
+			return nil, err
+		}
+	}
+	for name, query := range _q.withNamedChannelConnections {
+		if err := _q.loadChannelConnections(ctx, query, nodes,
+			func(n *SocialSet) { n.appendNamedChannelConnections(name) },
+			func(n *SocialSet, e *ChannelConnection) { n.appendNamedChannelConnections(name, e) }); err != nil {
+			return nil, err
+		}
+	}
+	for name, query := range _q.withNamedScheduledPosts {
+		if err := _q.loadScheduledPosts(ctx, query, nodes,
+			func(n *SocialSet) { n.appendNamedScheduledPosts(name) },
+			func(n *SocialSet, e *ScheduledPost) { n.appendNamedScheduledPosts(name, e) }); err != nil {
+			return nil, err
+		}
+	}
+	for name, query := range _q.withNamedContentDrafts {
+		if err := _q.loadContentDrafts(ctx, query, nodes,
+			func(n *SocialSet) { n.appendNamedContentDrafts(name) },
+			func(n *SocialSet, e *ContentDraft) { n.appendNamedContentDrafts(name, e) }); err != nil {
+			return nil, err
+		}
+	}
+	for name, query := range _q.withNamedDraftTags {
+		if err := _q.loadDraftTags(ctx, query, nodes,
+			func(n *SocialSet) { n.appendNamedDraftTags(name) },
+			func(n *SocialSet, e *ContentDraftTag) { n.appendNamedDraftTags(name, e) }); err != nil {
+			return nil, err
+		}
+	}
+	for name, query := range _q.withNamedDraftFinishers {
+		if err := _q.loadDraftFinishers(ctx, query, nodes,
+			func(n *SocialSet) { n.appendNamedDraftFinishers(name) },
+			func(n *SocialSet, e *ContentDraftFinisher) { n.appendNamedDraftFinishers(name, e) }); err != nil {
+			return nil, err
+		}
+	}
+	for name, query := range _q.withNamedWritingSamples {
+		if err := _q.loadWritingSamples(ctx, query, nodes,
+			func(n *SocialSet) { n.appendNamedWritingSamples(name) },
+			func(n *SocialSet, e *SocialSetWritingSample) { n.appendNamedWritingSamples(name, e) }); err != nil {
+			return nil, err
+		}
+	}
 	for i := range _q.loadTotal {
 		if err := _q.loadTotal[i](ctx, nodes); err != nil {
 			return nil, err
 		}
 	}
 	return nodes, nil
+}
+
+func (_q *SocialSetQuery) loadChannelConnections(ctx context.Context, query *ChannelConnectionQuery, nodes []*SocialSet, init func(*SocialSet), assign func(*SocialSet, *ChannelConnection)) error {
+	fks := make([]driver.Value, 0, len(nodes))
+	nodeids := make(map[string]*SocialSet)
+	for i := range nodes {
+		fks = append(fks, nodes[i].ID)
+		nodeids[nodes[i].ID] = nodes[i]
+		if init != nil {
+			init(nodes[i])
+		}
+	}
+	if len(query.ctx.Fields) > 0 {
+		query.ctx.AppendFieldOnce(channelconnection.FieldSocialSetID)
+	}
+	query.Where(predicate.ChannelConnection(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(socialset.ChannelConnectionsColumn), fks...))
+	}))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		fk := n.SocialSetID
+		if fk == nil {
+			return fmt.Errorf(`foreign-key "social_set_id" is nil for node %v`, n.ID)
+		}
+		node, ok := nodeids[*fk]
+		if !ok {
+			return fmt.Errorf(`unexpected referenced foreign-key "social_set_id" returned %v for node %v`, *fk, n.ID)
+		}
+		assign(node, n)
+	}
+	return nil
+}
+func (_q *SocialSetQuery) loadScheduledPosts(ctx context.Context, query *ScheduledPostQuery, nodes []*SocialSet, init func(*SocialSet), assign func(*SocialSet, *ScheduledPost)) error {
+	fks := make([]driver.Value, 0, len(nodes))
+	nodeids := make(map[string]*SocialSet)
+	for i := range nodes {
+		fks = append(fks, nodes[i].ID)
+		nodeids[nodes[i].ID] = nodes[i]
+		if init != nil {
+			init(nodes[i])
+		}
+	}
+	if len(query.ctx.Fields) > 0 {
+		query.ctx.AppendFieldOnce(scheduledpost.FieldSocialSetID)
+	}
+	query.Where(predicate.ScheduledPost(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(socialset.ScheduledPostsColumn), fks...))
+	}))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		fk := n.SocialSetID
+		if fk == nil {
+			return fmt.Errorf(`foreign-key "social_set_id" is nil for node %v`, n.ID)
+		}
+		node, ok := nodeids[*fk]
+		if !ok {
+			return fmt.Errorf(`unexpected referenced foreign-key "social_set_id" returned %v for node %v`, *fk, n.ID)
+		}
+		assign(node, n)
+	}
+	return nil
+}
+func (_q *SocialSetQuery) loadContentDrafts(ctx context.Context, query *ContentDraftQuery, nodes []*SocialSet, init func(*SocialSet), assign func(*SocialSet, *ContentDraft)) error {
+	fks := make([]driver.Value, 0, len(nodes))
+	nodeids := make(map[string]*SocialSet)
+	for i := range nodes {
+		fks = append(fks, nodes[i].ID)
+		nodeids[nodes[i].ID] = nodes[i]
+		if init != nil {
+			init(nodes[i])
+		}
+	}
+	if len(query.ctx.Fields) > 0 {
+		query.ctx.AppendFieldOnce(contentdraft.FieldSocialSetID)
+	}
+	query.Where(predicate.ContentDraft(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(socialset.ContentDraftsColumn), fks...))
+	}))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		fk := n.SocialSetID
+		if fk == nil {
+			return fmt.Errorf(`foreign-key "social_set_id" is nil for node %v`, n.ID)
+		}
+		node, ok := nodeids[*fk]
+		if !ok {
+			return fmt.Errorf(`unexpected referenced foreign-key "social_set_id" returned %v for node %v`, *fk, n.ID)
+		}
+		assign(node, n)
+	}
+	return nil
+}
+func (_q *SocialSetQuery) loadDraftTags(ctx context.Context, query *ContentDraftTagQuery, nodes []*SocialSet, init func(*SocialSet), assign func(*SocialSet, *ContentDraftTag)) error {
+	fks := make([]driver.Value, 0, len(nodes))
+	nodeids := make(map[string]*SocialSet)
+	for i := range nodes {
+		fks = append(fks, nodes[i].ID)
+		nodeids[nodes[i].ID] = nodes[i]
+		if init != nil {
+			init(nodes[i])
+		}
+	}
+	if len(query.ctx.Fields) > 0 {
+		query.ctx.AppendFieldOnce(contentdrafttag.FieldSocialSetID)
+	}
+	query.Where(predicate.ContentDraftTag(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(socialset.DraftTagsColumn), fks...))
+	}))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		fk := n.SocialSetID
+		node, ok := nodeids[fk]
+		if !ok {
+			return fmt.Errorf(`unexpected referenced foreign-key "social_set_id" returned %v for node %v`, fk, n.ID)
+		}
+		assign(node, n)
+	}
+	return nil
+}
+func (_q *SocialSetQuery) loadDraftFinishers(ctx context.Context, query *ContentDraftFinisherQuery, nodes []*SocialSet, init func(*SocialSet), assign func(*SocialSet, *ContentDraftFinisher)) error {
+	fks := make([]driver.Value, 0, len(nodes))
+	nodeids := make(map[string]*SocialSet)
+	for i := range nodes {
+		fks = append(fks, nodes[i].ID)
+		nodeids[nodes[i].ID] = nodes[i]
+		if init != nil {
+			init(nodes[i])
+		}
+	}
+	if len(query.ctx.Fields) > 0 {
+		query.ctx.AppendFieldOnce(contentdraftfinisher.FieldSocialSetID)
+	}
+	query.Where(predicate.ContentDraftFinisher(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(socialset.DraftFinishersColumn), fks...))
+	}))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		fk := n.SocialSetID
+		node, ok := nodeids[fk]
+		if !ok {
+			return fmt.Errorf(`unexpected referenced foreign-key "social_set_id" returned %v for node %v`, fk, n.ID)
+		}
+		assign(node, n)
+	}
+	return nil
+}
+func (_q *SocialSetQuery) loadWritingSamples(ctx context.Context, query *SocialSetWritingSampleQuery, nodes []*SocialSet, init func(*SocialSet), assign func(*SocialSet, *SocialSetWritingSample)) error {
+	fks := make([]driver.Value, 0, len(nodes))
+	nodeids := make(map[string]*SocialSet)
+	for i := range nodes {
+		fks = append(fks, nodes[i].ID)
+		nodeids[nodes[i].ID] = nodes[i]
+		if init != nil {
+			init(nodes[i])
+		}
+	}
+	if len(query.ctx.Fields) > 0 {
+		query.ctx.AppendFieldOnce(socialsetwritingsample.FieldSocialSetID)
+	}
+	query.Where(predicate.SocialSetWritingSample(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(socialset.WritingSamplesColumn), fks...))
+	}))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		fk := n.SocialSetID
+		node, ok := nodeids[fk]
+		if !ok {
+			return fmt.Errorf(`unexpected referenced foreign-key "social_set_id" returned %v for node %v`, fk, n.ID)
+		}
+		assign(node, n)
+	}
+	return nil
 }
 
 func (_q *SocialSetQuery) sqlCount(ctx context.Context) (int, error) {
@@ -484,6 +1003,90 @@ func (_q *SocialSetQuery) ForShare(opts ...sql.LockOption) *SocialSetQuery {
 func (_q *SocialSetQuery) Modify(modifiers ...func(s *sql.Selector)) *SocialSetSelect {
 	_q.modifiers = append(_q.modifiers, modifiers...)
 	return _q.Select()
+}
+
+// WithNamedChannelConnections tells the query-builder to eager-load the nodes that are connected to the "channel_connections"
+// edge with the given name. The optional arguments are used to configure the query builder of the edge.
+func (_q *SocialSetQuery) WithNamedChannelConnections(name string, opts ...func(*ChannelConnectionQuery)) *SocialSetQuery {
+	query := (&ChannelConnectionClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	if _q.withNamedChannelConnections == nil {
+		_q.withNamedChannelConnections = make(map[string]*ChannelConnectionQuery)
+	}
+	_q.withNamedChannelConnections[name] = query
+	return _q
+}
+
+// WithNamedScheduledPosts tells the query-builder to eager-load the nodes that are connected to the "scheduled_posts"
+// edge with the given name. The optional arguments are used to configure the query builder of the edge.
+func (_q *SocialSetQuery) WithNamedScheduledPosts(name string, opts ...func(*ScheduledPostQuery)) *SocialSetQuery {
+	query := (&ScheduledPostClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	if _q.withNamedScheduledPosts == nil {
+		_q.withNamedScheduledPosts = make(map[string]*ScheduledPostQuery)
+	}
+	_q.withNamedScheduledPosts[name] = query
+	return _q
+}
+
+// WithNamedContentDrafts tells the query-builder to eager-load the nodes that are connected to the "content_drafts"
+// edge with the given name. The optional arguments are used to configure the query builder of the edge.
+func (_q *SocialSetQuery) WithNamedContentDrafts(name string, opts ...func(*ContentDraftQuery)) *SocialSetQuery {
+	query := (&ContentDraftClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	if _q.withNamedContentDrafts == nil {
+		_q.withNamedContentDrafts = make(map[string]*ContentDraftQuery)
+	}
+	_q.withNamedContentDrafts[name] = query
+	return _q
+}
+
+// WithNamedDraftTags tells the query-builder to eager-load the nodes that are connected to the "draft_tags"
+// edge with the given name. The optional arguments are used to configure the query builder of the edge.
+func (_q *SocialSetQuery) WithNamedDraftTags(name string, opts ...func(*ContentDraftTagQuery)) *SocialSetQuery {
+	query := (&ContentDraftTagClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	if _q.withNamedDraftTags == nil {
+		_q.withNamedDraftTags = make(map[string]*ContentDraftTagQuery)
+	}
+	_q.withNamedDraftTags[name] = query
+	return _q
+}
+
+// WithNamedDraftFinishers tells the query-builder to eager-load the nodes that are connected to the "draft_finishers"
+// edge with the given name. The optional arguments are used to configure the query builder of the edge.
+func (_q *SocialSetQuery) WithNamedDraftFinishers(name string, opts ...func(*ContentDraftFinisherQuery)) *SocialSetQuery {
+	query := (&ContentDraftFinisherClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	if _q.withNamedDraftFinishers == nil {
+		_q.withNamedDraftFinishers = make(map[string]*ContentDraftFinisherQuery)
+	}
+	_q.withNamedDraftFinishers[name] = query
+	return _q
+}
+
+// WithNamedWritingSamples tells the query-builder to eager-load the nodes that are connected to the "writing_samples"
+// edge with the given name. The optional arguments are used to configure the query builder of the edge.
+func (_q *SocialSetQuery) WithNamedWritingSamples(name string, opts ...func(*SocialSetWritingSampleQuery)) *SocialSetQuery {
+	query := (&SocialSetWritingSampleClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	if _q.withNamedWritingSamples == nil {
+		_q.withNamedWritingSamples = make(map[string]*SocialSetWritingSampleQuery)
+	}
+	_q.withNamedWritingSamples[name] = query
+	return _q
 }
 
 // SocialSetGroupBy is the group-by builder for SocialSet entities.

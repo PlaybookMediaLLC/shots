@@ -12,7 +12,9 @@ import (
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/voiceaudiorun"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/voicenote"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/voicetranscriptrevision"
 )
 
 // VoiceNoteCreate is the builder for creating a VoiceNote entity.
@@ -227,6 +229,41 @@ func (_c *VoiceNoteCreate) SetID(v string) *VoiceNoteCreate {
 	return _c
 }
 
+// AddTranscriptRevisionIDs adds the "transcript_revisions" edge to the VoiceTranscriptRevision entity by IDs.
+func (_c *VoiceNoteCreate) AddTranscriptRevisionIDs(ids ...string) *VoiceNoteCreate {
+	_c.mutation.AddTranscriptRevisionIDs(ids...)
+	return _c
+}
+
+// AddTranscriptRevisions adds the "transcript_revisions" edges to the VoiceTranscriptRevision entity.
+func (_c *VoiceNoteCreate) AddTranscriptRevisions(v ...*VoiceTranscriptRevision) *VoiceNoteCreate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddTranscriptRevisionIDs(ids...)
+}
+
+// SetCurrentTranscriptRevision sets the "current_transcript_revision" edge to the VoiceTranscriptRevision entity.
+func (_c *VoiceNoteCreate) SetCurrentTranscriptRevision(v *VoiceTranscriptRevision) *VoiceNoteCreate {
+	return _c.SetCurrentTranscriptRevisionID(v.ID)
+}
+
+// AddAudioRunIDs adds the "audio_runs" edge to the VoiceAudioRun entity by IDs.
+func (_c *VoiceNoteCreate) AddAudioRunIDs(ids ...string) *VoiceNoteCreate {
+	_c.mutation.AddAudioRunIDs(ids...)
+	return _c
+}
+
+// AddAudioRuns adds the "audio_runs" edges to the VoiceAudioRun entity.
+func (_c *VoiceNoteCreate) AddAudioRuns(v ...*VoiceAudioRun) *VoiceNoteCreate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddAudioRunIDs(ids...)
+}
+
 // Mutation returns the VoiceNoteMutation object of the builder.
 func (_c *VoiceNoteCreate) Mutation() *VoiceNoteMutation {
 	return _c.mutation
@@ -234,7 +271,9 @@ func (_c *VoiceNoteCreate) Mutation() *VoiceNoteMutation {
 
 // Save creates the VoiceNote in the database.
 func (_c *VoiceNoteCreate) Save(ctx context.Context) (*VoiceNote, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -261,12 +300,15 @@ func (_c *VoiceNoteCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *VoiceNoteCreate) defaults() {
+func (_c *VoiceNoteCreate) defaults() error {
 	if _, ok := _c.mutation.Title(); !ok {
 		v := voicenote.DefaultTitle
 		_c.mutation.SetTitle(v)
 	}
 	if _, ok := _c.mutation.ReceivedAt(); !ok {
+		if voicenote.DefaultReceivedAt == nil {
+			return fmt.Errorf("ent: uninitialized voicenote.DefaultReceivedAt (forgotten import ent/runtime?)")
+		}
 		v := voicenote.DefaultReceivedAt()
 		_c.mutation.SetReceivedAt(v)
 	}
@@ -279,13 +321,20 @@ func (_c *VoiceNoteCreate) defaults() {
 		_c.mutation.SetRevision(v)
 	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if voicenote.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized voicenote.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := voicenote.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
 	if _, ok := _c.mutation.UpdatedAt(); !ok {
+		if voicenote.DefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized voicenote.DefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := voicenote.DefaultUpdatedAt()
 		_c.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -407,10 +456,6 @@ func (_c *VoiceNoteCreate) createSpec() (*VoiceNote, *sqlgraph.CreateSpec) {
 		_spec.SetField(voicenote.FieldRevision, field.TypeInt, value)
 		_node.Revision = value
 	}
-	if value, ok := _c.mutation.CurrentTranscriptRevisionID(); ok {
-		_spec.SetField(voicenote.FieldCurrentTranscriptRevisionID, field.TypeString, value)
-		_node.CurrentTranscriptRevisionID = &value
-	}
 	if value, ok := _c.mutation.DeletedAt(); ok {
 		_spec.SetField(voicenote.FieldDeletedAt, field.TypeTime, value)
 		_node.DeletedAt = &value
@@ -426,6 +471,55 @@ func (_c *VoiceNoteCreate) createSpec() (*VoiceNote, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.UpdatedAt(); ok {
 		_spec.SetField(voicenote.FieldUpdatedAt, field.TypeTime, value)
 		_node.UpdatedAt = value
+	}
+	if nodes := _c.mutation.TranscriptRevisionsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   voicenote.TranscriptRevisionsTable,
+			Columns: []string{voicenote.TranscriptRevisionsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(voicetranscriptrevision.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.CurrentTranscriptRevisionIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: false,
+			Table:   voicenote.CurrentTranscriptRevisionTable,
+			Columns: []string{voicenote.CurrentTranscriptRevisionColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(voicetranscriptrevision.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_node.CurrentTranscriptRevisionID = &nodes[0]
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.AudioRunsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   voicenote.AudioRunsTable,
+			Columns: []string{voicenote.AudioRunsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(voiceaudiorun.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
 	}
 	return _node, _spec
 }

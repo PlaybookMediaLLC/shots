@@ -11,6 +11,7 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/credentialcipher"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/ent"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/helpers"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/tenantctx"
 )
 
 var errBackfill = errors.New("social credential backfill failed; no changes in the current batch were committed")
@@ -21,6 +22,13 @@ func Run(ctx context.Context, client *ent.Client) (updated int, err error) {
 	if err := credentialcipher.ValidateKey(); err != nil {
 		return 0, err
 	}
+	if v, ok := tenantctx.FromContext(ctx); !ok || !v.IsSystem() {
+		ctx = tenantctx.WithSystemViewer(ctx, tenantctx.SystemViewer{
+			Reason: "social:credential-backfill",
+			Source: "credentialbackfill",
+		})
+	}
+	ctx = tenantctx.WithIncludeSoftDeleted(ctx)
 	after := ""
 	for {
 		last, changed, err := batch(ctx, client, after)

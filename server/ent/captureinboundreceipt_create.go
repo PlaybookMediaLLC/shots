@@ -170,7 +170,9 @@ func (_c *CaptureInboundReceiptCreate) Mutation() *CaptureInboundReceiptMutation
 
 // Save creates the CaptureInboundReceipt in the database.
 func (_c *CaptureInboundReceiptCreate) Save(ctx context.Context) (*CaptureInboundReceipt, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -197,15 +199,19 @@ func (_c *CaptureInboundReceiptCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *CaptureInboundReceiptCreate) defaults() {
+func (_c *CaptureInboundReceiptCreate) defaults() error {
 	if _, ok := _c.mutation.State(); !ok {
 		v := captureinboundreceipt.DefaultState
 		_c.mutation.SetState(v)
 	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if captureinboundreceipt.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized captureinboundreceipt.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := captureinboundreceipt.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.

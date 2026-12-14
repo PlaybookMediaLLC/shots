@@ -10,6 +10,7 @@ import (
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/kitrevision"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/predicate"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/releasekit"
 )
@@ -89,9 +90,67 @@ func (_u *ReleaseKitUpdate) AddLastVersion(v int64) *ReleaseKitUpdate {
 	return _u
 }
 
+// AddRevisionIDs adds the "revisions" edge to the KitRevision entity by IDs.
+func (_u *ReleaseKitUpdate) AddRevisionIDs(ids ...string) *ReleaseKitUpdate {
+	_u.mutation.AddRevisionIDs(ids...)
+	return _u
+}
+
+// AddRevisions adds the "revisions" edges to the KitRevision entity.
+func (_u *ReleaseKitUpdate) AddRevisions(v ...*KitRevision) *ReleaseKitUpdate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddRevisionIDs(ids...)
+}
+
+// SetCurrentRevision sets the "current_revision" edge to the KitRevision entity.
+func (_u *ReleaseKitUpdate) SetCurrentRevision(v *KitRevision) *ReleaseKitUpdate {
+	return _u.SetCurrentRevisionID(v.ID)
+}
+
+// SetApprovedRevision sets the "approved_revision" edge to the KitRevision entity.
+func (_u *ReleaseKitUpdate) SetApprovedRevision(v *KitRevision) *ReleaseKitUpdate {
+	return _u.SetApprovedRevisionID(v.ID)
+}
+
 // Mutation returns the ReleaseKitMutation object of the builder.
 func (_u *ReleaseKitUpdate) Mutation() *ReleaseKitMutation {
 	return _u.mutation
+}
+
+// ClearRevisions clears all "revisions" edges to the KitRevision entity.
+func (_u *ReleaseKitUpdate) ClearRevisions() *ReleaseKitUpdate {
+	_u.mutation.ClearRevisions()
+	return _u
+}
+
+// RemoveRevisionIDs removes the "revisions" edge to KitRevision entities by IDs.
+func (_u *ReleaseKitUpdate) RemoveRevisionIDs(ids ...string) *ReleaseKitUpdate {
+	_u.mutation.RemoveRevisionIDs(ids...)
+	return _u
+}
+
+// RemoveRevisions removes "revisions" edges to KitRevision entities.
+func (_u *ReleaseKitUpdate) RemoveRevisions(v ...*KitRevision) *ReleaseKitUpdate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveRevisionIDs(ids...)
+}
+
+// ClearCurrentRevision clears the "current_revision" edge to the KitRevision entity.
+func (_u *ReleaseKitUpdate) ClearCurrentRevision() *ReleaseKitUpdate {
+	_u.mutation.ClearCurrentRevision()
+	return _u
+}
+
+// ClearApprovedRevision clears the "approved_revision" edge to the KitRevision entity.
+func (_u *ReleaseKitUpdate) ClearApprovedRevision() *ReleaseKitUpdate {
+	_u.mutation.ClearApprovedRevision()
+	return _u
 }
 
 // Save executes the query and returns the number of nodes affected by the update operation.
@@ -128,6 +187,9 @@ func (_u *ReleaseKitUpdate) check() error {
 			return &ValidationError{Name: "last_version", err: fmt.Errorf(`ent: validator failed for field "ReleaseKit.last_version": %w`, err)}
 		}
 	}
+	if _u.mutation.ReleaseCleared() && len(_u.mutation.ReleaseIDs()) > 0 {
+		return errors.New(`ent: clearing a required unique edge "ReleaseKit.release"`)
+	}
 	return nil
 }
 
@@ -149,23 +211,114 @@ func (_u *ReleaseKitUpdate) sqlSave(ctx context.Context) (_node int, err error) 
 			}
 		}
 	}
-	if value, ok := _u.mutation.CurrentRevisionID(); ok {
-		_spec.SetField(releasekit.FieldCurrentRevisionID, field.TypeString, value)
-	}
-	if _u.mutation.CurrentRevisionIDCleared() {
-		_spec.ClearField(releasekit.FieldCurrentRevisionID, field.TypeString)
-	}
-	if value, ok := _u.mutation.ApprovedRevisionID(); ok {
-		_spec.SetField(releasekit.FieldApprovedRevisionID, field.TypeString, value)
-	}
-	if _u.mutation.ApprovedRevisionIDCleared() {
-		_spec.ClearField(releasekit.FieldApprovedRevisionID, field.TypeString)
-	}
 	if value, ok := _u.mutation.LastVersion(); ok {
 		_spec.SetField(releasekit.FieldLastVersion, field.TypeInt64, value)
 	}
 	if value, ok := _u.mutation.AddedLastVersion(); ok {
 		_spec.AddField(releasekit.FieldLastVersion, field.TypeInt64, value)
+	}
+	if _u.mutation.RevisionsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   releasekit.RevisionsTable,
+			Columns: []string{releasekit.RevisionsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(kitrevision.FieldID, field.TypeString),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedRevisionsIDs(); len(nodes) > 0 && !_u.mutation.RevisionsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   releasekit.RevisionsTable,
+			Columns: []string{releasekit.RevisionsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(kitrevision.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RevisionsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   releasekit.RevisionsTable,
+			Columns: []string{releasekit.RevisionsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(kitrevision.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.CurrentRevisionCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: false,
+			Table:   releasekit.CurrentRevisionTable,
+			Columns: []string{releasekit.CurrentRevisionColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(kitrevision.FieldID, field.TypeString),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.CurrentRevisionIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: false,
+			Table:   releasekit.CurrentRevisionTable,
+			Columns: []string{releasekit.CurrentRevisionColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(kitrevision.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.ApprovedRevisionCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: false,
+			Table:   releasekit.ApprovedRevisionTable,
+			Columns: []string{releasekit.ApprovedRevisionColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(kitrevision.FieldID, field.TypeString),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.ApprovedRevisionIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: false,
+			Table:   releasekit.ApprovedRevisionTable,
+			Columns: []string{releasekit.ApprovedRevisionColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(kitrevision.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
 	}
 	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
@@ -250,9 +403,67 @@ func (_u *ReleaseKitUpdateOne) AddLastVersion(v int64) *ReleaseKitUpdateOne {
 	return _u
 }
 
+// AddRevisionIDs adds the "revisions" edge to the KitRevision entity by IDs.
+func (_u *ReleaseKitUpdateOne) AddRevisionIDs(ids ...string) *ReleaseKitUpdateOne {
+	_u.mutation.AddRevisionIDs(ids...)
+	return _u
+}
+
+// AddRevisions adds the "revisions" edges to the KitRevision entity.
+func (_u *ReleaseKitUpdateOne) AddRevisions(v ...*KitRevision) *ReleaseKitUpdateOne {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddRevisionIDs(ids...)
+}
+
+// SetCurrentRevision sets the "current_revision" edge to the KitRevision entity.
+func (_u *ReleaseKitUpdateOne) SetCurrentRevision(v *KitRevision) *ReleaseKitUpdateOne {
+	return _u.SetCurrentRevisionID(v.ID)
+}
+
+// SetApprovedRevision sets the "approved_revision" edge to the KitRevision entity.
+func (_u *ReleaseKitUpdateOne) SetApprovedRevision(v *KitRevision) *ReleaseKitUpdateOne {
+	return _u.SetApprovedRevisionID(v.ID)
+}
+
 // Mutation returns the ReleaseKitMutation object of the builder.
 func (_u *ReleaseKitUpdateOne) Mutation() *ReleaseKitMutation {
 	return _u.mutation
+}
+
+// ClearRevisions clears all "revisions" edges to the KitRevision entity.
+func (_u *ReleaseKitUpdateOne) ClearRevisions() *ReleaseKitUpdateOne {
+	_u.mutation.ClearRevisions()
+	return _u
+}
+
+// RemoveRevisionIDs removes the "revisions" edge to KitRevision entities by IDs.
+func (_u *ReleaseKitUpdateOne) RemoveRevisionIDs(ids ...string) *ReleaseKitUpdateOne {
+	_u.mutation.RemoveRevisionIDs(ids...)
+	return _u
+}
+
+// RemoveRevisions removes "revisions" edges to KitRevision entities.
+func (_u *ReleaseKitUpdateOne) RemoveRevisions(v ...*KitRevision) *ReleaseKitUpdateOne {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveRevisionIDs(ids...)
+}
+
+// ClearCurrentRevision clears the "current_revision" edge to the KitRevision entity.
+func (_u *ReleaseKitUpdateOne) ClearCurrentRevision() *ReleaseKitUpdateOne {
+	_u.mutation.ClearCurrentRevision()
+	return _u
+}
+
+// ClearApprovedRevision clears the "approved_revision" edge to the KitRevision entity.
+func (_u *ReleaseKitUpdateOne) ClearApprovedRevision() *ReleaseKitUpdateOne {
+	_u.mutation.ClearApprovedRevision()
+	return _u
 }
 
 // Where appends a list predicates to the ReleaseKitUpdate builder.
@@ -302,6 +513,9 @@ func (_u *ReleaseKitUpdateOne) check() error {
 			return &ValidationError{Name: "last_version", err: fmt.Errorf(`ent: validator failed for field "ReleaseKit.last_version": %w`, err)}
 		}
 	}
+	if _u.mutation.ReleaseCleared() && len(_u.mutation.ReleaseIDs()) > 0 {
+		return errors.New(`ent: clearing a required unique edge "ReleaseKit.release"`)
+	}
 	return nil
 }
 
@@ -340,23 +554,114 @@ func (_u *ReleaseKitUpdateOne) sqlSave(ctx context.Context) (_node *ReleaseKit, 
 			}
 		}
 	}
-	if value, ok := _u.mutation.CurrentRevisionID(); ok {
-		_spec.SetField(releasekit.FieldCurrentRevisionID, field.TypeString, value)
-	}
-	if _u.mutation.CurrentRevisionIDCleared() {
-		_spec.ClearField(releasekit.FieldCurrentRevisionID, field.TypeString)
-	}
-	if value, ok := _u.mutation.ApprovedRevisionID(); ok {
-		_spec.SetField(releasekit.FieldApprovedRevisionID, field.TypeString, value)
-	}
-	if _u.mutation.ApprovedRevisionIDCleared() {
-		_spec.ClearField(releasekit.FieldApprovedRevisionID, field.TypeString)
-	}
 	if value, ok := _u.mutation.LastVersion(); ok {
 		_spec.SetField(releasekit.FieldLastVersion, field.TypeInt64, value)
 	}
 	if value, ok := _u.mutation.AddedLastVersion(); ok {
 		_spec.AddField(releasekit.FieldLastVersion, field.TypeInt64, value)
+	}
+	if _u.mutation.RevisionsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   releasekit.RevisionsTable,
+			Columns: []string{releasekit.RevisionsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(kitrevision.FieldID, field.TypeString),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedRevisionsIDs(); len(nodes) > 0 && !_u.mutation.RevisionsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   releasekit.RevisionsTable,
+			Columns: []string{releasekit.RevisionsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(kitrevision.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RevisionsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   releasekit.RevisionsTable,
+			Columns: []string{releasekit.RevisionsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(kitrevision.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.CurrentRevisionCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: false,
+			Table:   releasekit.CurrentRevisionTable,
+			Columns: []string{releasekit.CurrentRevisionColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(kitrevision.FieldID, field.TypeString),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.CurrentRevisionIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: false,
+			Table:   releasekit.CurrentRevisionTable,
+			Columns: []string{releasekit.CurrentRevisionColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(kitrevision.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.ApprovedRevisionCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: false,
+			Table:   releasekit.ApprovedRevisionTable,
+			Columns: []string{releasekit.ApprovedRevisionColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(kitrevision.FieldID, field.TypeString),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.ApprovedRevisionIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: false,
+			Table:   releasekit.ApprovedRevisionTable,
+			Columns: []string{releasekit.ApprovedRevisionColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(kitrevision.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
 	}
 	_spec.AddModifiers(_u.modifiers...)
 	_node = &ReleaseKit{config: _u.config}

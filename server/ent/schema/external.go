@@ -44,6 +44,9 @@ func (CreativeVariant) Edges() []ent.Edge {
 	return []ent.Edge{
 		edge.To("source_asset", Asset.Type).Field("source_asset_id").Unique().Required().Immutable().Annotations(entgql.Bind()),
 		edge.To("approval", Approval.Type).Unique().Annotations(entgql.Bind()),
+		edge.From("release", Release.Type).Ref("creative_variants").Field("release_id").Unique().Required().Immutable().Annotations(entgql.Skip(entgql.SkipAll)),
+		edge.To("campaign_posts", CampaignPost.Type),
+		edge.To("scheduled_posts", ScheduledPost.Type).Annotations(entgql.Skip(entgql.SkipAll)),
 	}
 }
 func (CreativeVariant) Indexes() []ent.Index {
@@ -123,7 +126,12 @@ func (Asset) Fields() []ent.Field {
 	}
 }
 func (Asset) Edges() []ent.Edge {
-	return []ent.Edge{edge.From("variants", CreativeVariant.Type).Ref("source_asset").Annotations(entgql.Bind())}
+	return []ent.Edge{
+		edge.From("variants", CreativeVariant.Type).Ref("source_asset").Annotations(entgql.Bind()),
+		edge.To("campaign_assets", CampaignAsset.Type),
+		edge.To("surface_captures", SurfaceCapture.Type),
+		edge.To("scheduled_posts", ScheduledPost.Type).Annotations(entgql.Skip(entgql.SkipAll)),
+	}
 }
 func (Asset) Indexes() []ent.Index {
 	return []ent.Index{index.Fields("object_key").Unique(), index.Fields("organization_id", "id").Unique(), index.Fields("organization_id", "created_at"), index.Fields("parent_asset_id")}

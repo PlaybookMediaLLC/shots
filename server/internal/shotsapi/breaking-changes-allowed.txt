@@ -220,3 +220,11 @@ POST /api/v1/posts added the new `hashnode` enum value to the `draft/platformVer
 POST /api/v1/posts added the new `hashnode` enum value to the `draft/platformVersions/versions/items/channel` response property for the response status `201`
 POST /api/v1/posts the `draft/platformVersions/versions` response property's maxItems was increased from `11` to `13` for the response status `200`
 POST /api/v1/posts the `draft/platformVersions/versions` response property's maxItems was increased from `11` to `13` for the response status `201`
+
+# Ent v0.14.5 HMAC-signed opaque keyset cursors (ADR-0009 backward compatible):
+# legacy CUID / raw-ID cursors remain accepted alongside signed `v1.` cursors up to 512 bytes.
+GET /api/v1/analytics/{id} the `query/cursor` response property's maxLength was increased from `64` to `512` for the response status `200`
+GET /api/v1/approvals for the `query` request parameter `cursor`, the maxLength was set to `512`
+GET /api/v1/approvals for the `query` request parameter `cursor`, the minLength was set to `1`
+GET /api/v1/release-sources for the `query` request parameter `cursor`, the maxLength was set to `512`
+GET /api/v1/release-sources for the `query` request parameter `cursor`, the minLength was set to `1`

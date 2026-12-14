@@ -94,7 +94,7 @@ func TestLaunchPipeline(t *testing.T) {
 	if err != nil || first.Version != 1 || first.Status != "DRAFT" || string(first.Sources) != "[]" {
 		t.Fatalf("first spec=%+v err=%v", first, err)
 	}
-	generated, err := db.Client.AuditLog.Query().Where(auditlog.OrganizationID(org), auditlog.Action("product.release_spec_generated")).Only(ctx)
+	generated, err := db.Client.AuditLog.Query().Where(auditlog.OrganizationID(org), auditlog.Action("product.release_spec_generated")).Only(testFixtureCtx(ctx))
 	if err != nil || generated.Metadata["version"] != float64(1) || generated.Metadata["steps"] != float64(2) || generated.Metadata["releaseId"] != releaseID {
 		t.Fatalf("spec audit=%+v err=%v", generated, err)
 	}
@@ -154,7 +154,7 @@ func TestLaunchPipeline(t *testing.T) {
 	_, err = repo.SaveLaunchPosts(ctx, foreign, campaignID, SaveLaunchPostsInput{Posts: posts})
 	expect(err, publishing.ErrNotFound, "foreign posts")
 	postIDs := map[string]string{}
-	for _, post := range db.Client.CampaignPost.Query().Where(campaignpost.CampaignID(campaignID)).AllX(ctx) {
+	for _, post := range db.Client.CampaignPost.Query().Where(campaignpost.CampaignID(campaignID)).AllX(testFixtureCtx(ctx)) {
 		postIDs[post.Copy] = post.ID
 		if post.AngleID == nil || post.Status != campaignpost.StatusDRAFT || post.SpecVersion == nil || *post.SpecVersion != 2 {
 			t.Fatalf("post=%+v", post)
@@ -181,13 +181,13 @@ func TestLaunchPipeline(t *testing.T) {
 	if err != nil || applied.Revision.Status != "APPLIED" || applied.Revision.DecidedAt == nil || len(applied.DesignIDs) != 0 {
 		t.Fatalf("applied=%+v err=%v", applied, err)
 	}
-	third, err := db.Client.ReleaseSpec.Query().Where(releasespec.ReleaseID(releaseID), releasespec.Version(3)).Only(ctx)
+	third, err := db.Client.ReleaseSpec.Query().Where(releasespec.ReleaseID(releaseID), releasespec.Version(3)).Only(testFixtureCtx(ctx))
 	if err != nil || third.Origin != "revision" || !strings.Contains(string(third.Content), `"New"`) ||
 		!strings.Contains(string(third.Content), `"Slow"`) || *third.ChangeSummary != "Revised summary: Say it plainly" {
 		t.Fatalf("revised spec=%+v err=%v", third, err)
 	}
 	for text, version := range map[string]int{"Revised post": 3, "Other section": 3, "Cites summary": 2} {
-		post, err := db.Client.CampaignPost.Query().Where(campaignpost.CampaignID(campaignID), campaignpost.Copy(text)).Only(ctx)
+		post, err := db.Client.CampaignPost.Query().Where(campaignpost.CampaignID(campaignID), campaignpost.Copy(text)).Only(testFixtureCtx(ctx))
 		if err != nil || *post.SpecVersion != version {
 			t.Fatalf("post %q=%+v err=%v", text, post, err)
 		}
@@ -208,7 +208,7 @@ func TestLaunchPipeline(t *testing.T) {
 		t.Fatal(err)
 	}
 	expect(repo.SetLaunchDesignCritique(ctx, foreign, designID, map[string]any{"verdict": "pass"}), publishing.ErrNotFound, "foreign critique")
-	current := db.Client.Design.GetX(ctx, designID)
+	current := db.Client.Design.GetX(testFixtureCtx(ctx), designID)
 	before, _ := json.Marshal(map[string]any{"updatedAt": current.UpdatedAt})
 	designRevision, err := repo.CreateLaunchRevision(ctx, owner, campaignID, CreateLaunchRevisionInput{Comment: "Bigger",
 		Proposal: json.RawMessage(`{"primary":{"targetType":"design","targetId":"` + designID + `","label":"Hero","before":` + string(before) + `,"after":{}},"related":[]}`)})
@@ -228,7 +228,7 @@ func TestLaunchPipeline(t *testing.T) {
 	if err != nil || len(appliedDesign.DesignIDs) != 1 || appliedDesign.DesignIDs[0] != designID {
 		t.Fatalf("applied design=%+v err=%v", appliedDesign, err)
 	}
-	if revised := db.Client.Design.GetX(ctx, designID); revised.Critique != nil || revised.RenderKey != nil || revised.Document["texts"] == nil {
+	if revised := db.Client.Design.GetX(testFixtureCtx(ctx), designID); revised.Critique != nil || revised.RenderKey != nil || revised.Document["texts"] == nil {
 		t.Fatalf("revised design=%+v", revised)
 	}
 	_, err = repo.ApplyLaunchRevision(ctx, owner, staleDesign.ID, ApplyLaunchRevisionInput{
@@ -343,7 +343,7 @@ func TestLaunchRunLease(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	running, err := db.Client.LaunchRun.Query().Where(launchrun.CampaignID(campaignID), launchrun.StatusEQ(launchrun.StatusRUNNING)).All(ctx)
+	running, err := db.Client.LaunchRun.Query().Where(launchrun.CampaignID(campaignID), launchrun.StatusEQ(launchrun.StatusRUNNING)).All(testFixtureCtx(ctx))
 	if won != 1 || err != nil || len(running) != 1 {
 		t.Fatalf("concurrent starts won=%d running=%d err=%v", won, len(running), err)
 	}

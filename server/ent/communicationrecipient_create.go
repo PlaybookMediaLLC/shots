@@ -124,7 +124,9 @@ func (_c *CommunicationRecipientCreate) Mutation() *CommunicationRecipientMutati
 
 // Save creates the CommunicationRecipient in the database.
 func (_c *CommunicationRecipientCreate) Save(ctx context.Context) (*CommunicationRecipient, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -151,11 +153,15 @@ func (_c *CommunicationRecipientCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *CommunicationRecipientCreate) defaults() {
+func (_c *CommunicationRecipientCreate) defaults() error {
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if communicationrecipient.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized communicationrecipient.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := communicationrecipient.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.

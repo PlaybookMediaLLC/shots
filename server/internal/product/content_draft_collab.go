@@ -35,6 +35,7 @@ func (c *Configuration) WithCollabEpochs(epochs collab.Epochs) *Configuration {
 // CollabEpochs reports the access counts the collaboration server polls: the
 // global count and the count of each workspace with a live session.
 func (c *Configuration) CollabEpochs(ctx context.Context, organizationIDs []string) (int64, map[string]int64, error) {
+	ctx = withSystemViewer(ctx, "httpapi:collab-epochs")
 	return c.collabEpochs.Read(ctx, organizationIDs)
 }
 
@@ -115,6 +116,7 @@ func memberAccess(ctx context.Context, client *ent.Client, organizationID, userI
 // IssueContentDraftCollabToken gives the signed-in member a token for one
 // draft: read-write with artifact:edit, read-only otherwise.
 func (c *Configuration) IssueContentDraftCollabToken(ctx context.Context, actor Actor, draftID string) (*CollabToken, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if len(c.collabKey) == 0 {
 		return nil, ErrCollabUnavailable
 	}
@@ -202,6 +204,7 @@ func (c *Configuration) collabClaims(ctx context.Context, token, documentName, d
 // current, for that document, and its user still a member. A demoted member
 // is admitted read-only.
 func (c *Configuration) AuthorizeCollab(ctx context.Context, token, documentName string) (*CollabGrant, error) {
+	ctx = withSystemViewer(ctx, "auth:collab")
 	claims, err := c.collabClaims(ctx, token, documentName, "", 0)
 	if err != nil {
 		return nil, err
@@ -220,6 +223,7 @@ func (c *Configuration) AuthorizeCollab(ctx context.Context, token, documentName
 // LoadCollabState returns the draft's stored Yjs state, or nil before the
 // first store.
 func (c *Configuration) LoadCollabState(ctx context.Context, token, draftID string) ([]byte, error) {
+	ctx = withSystemViewer(ctx, "httpapi:collab-load")
 	claims, err := c.collabClaims(ctx, token, "", draftID, collab.StoreGrace)
 	if err != nil {
 		return nil, err
@@ -245,6 +249,7 @@ func (c *Configuration) LoadCollabState(ctx context.Context, token, draftID stri
 // StoreCollabState saves the draft's Yjs state on behalf of a read-write
 // connection. The Plate body is saved separately by the editor's autosave.
 func (c *Configuration) StoreCollabState(ctx context.Context, token, draftID string, state []byte) error {
+	ctx = withSystemViewer(ctx, "httpapi:collab-store")
 	claims, err := c.collabClaims(ctx, token, "", draftID, collab.StoreGrace)
 	if err != nil {
 		return err

@@ -14,6 +14,8 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/project"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/projectversion"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/user"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/database"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/database/paging"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/publishing"
 	"github.com/lucsky/cuid"
 )
@@ -144,6 +146,7 @@ func projectActor(actor Actor) *string {
 }
 
 func (c *Configuration) CreateProject(ctx context.Context, actor Actor, name string, document map[string]any) (*ProjectRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeRoles(ctx, actor, projectEditRoles...); err != nil {
 		return nil, err
 	}
@@ -151,37 +154,37 @@ func (c *Configuration) CreateProject(ctx context.Context, actor Actor, name str
 	if err != nil {
 		return nil, err
 	}
-	tx, err := c.client.Tx(ctx)
-	if err != nil {
+	var row *ent.Project
+	if err := database.WithTx(ctx, c.client, func(tx *ent.Tx) error {
+		documentVersion, err := projectDocument(ctx, tx, actor.OrganizationID, document)
+		if err != nil {
+			return err
+		}
+		createdRow, err := tx.Project.Create().SetID(cuid.New()).SetOrganizationID(actor.OrganizationID).SetName(name).
+			SetDocument(document).SetDocumentVersion(documentVersion).SetNillableCreatedByUserID(projectActor(actor)).
+			SetNillableUpdatedByUserID(projectActor(actor)).Save(ctx)
+		if err != nil {
+			return err
+		}
+		// The starting point is in the history, and it holds off the first checkpoint.
+		created := "Project created"
+		if _, err := recordProjectVersion(ctx, tx, actor, createdRow, projectversion.KindAutosave, &created); err != nil {
+			return err
+		}
+		if err := appendConfigurationAudit(ctx, tx, actor, "product.project_created", "project", createdRow.ID, map[string]any{"name": createdRow.Name}); err != nil {
+			return err
+		}
+		row = createdRow.Unwrap()
+		return nil
+	}); err != nil {
 		return nil, err
 	}
-	defer tx.Rollback()
-	documentVersion, err := projectDocument(ctx, tx, actor.OrganizationID, document)
-	if err != nil {
-		return nil, err
-	}
-	row, err := tx.Project.Create().SetID(cuid.New()).SetOrganizationID(actor.OrganizationID).SetName(name).
-		SetDocument(document).SetDocumentVersion(documentVersion).SetNillableCreatedByUserID(projectActor(actor)).
-		SetNillableUpdatedByUserID(projectActor(actor)).Save(ctx)
-	if err != nil {
-		return nil, err
-	}
-	// The starting point is in the history, and it holds off the first checkpoint.
-	created := "Project created"
-	if _, err := recordProjectVersion(ctx, tx, actor, row, projectversion.KindAutosave, &created); err != nil {
-		return nil, err
-	}
-	if err := appendConfigurationAudit(ctx, tx, actor, "product.project_created", "project", row.ID, map[string]any{"name": row.Name}); err != nil {
-		return nil, err
-	}
-	if err := tx.Commit(); err != nil {
-		return nil, err
-	}
-	result := projectRecord(row.Unwrap())
+	result := projectRecord(row)
 	return &result, nil
 }
 
 func (c *Configuration) GetProject(ctx context.Context, actor Actor, id string) (*ProjectRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.AuthorizeRead(ctx, actor); err != nil {
 		return nil, err
 	}
@@ -201,16 +204,24 @@ type projectCursor struct {
 	Value string `json:"v"`
 }
 
-func encodeProjectCursor(row *ent.Project, sort string) string {
-	value := row.UpdatedAt.UTC().Format(time.RFC3339Nano)
-	if sort == "name" {
-		value = row.Name
+func decodeLegacyProjectCursor(raw, sort string) (paging.CursorKey, bool) {
+	var cursor projectCursor
+	decoded, err := base64.RawURLEncoding.DecodeString(raw)
+	if err != nil || json.Unmarshal(decoded, &cursor) != nil || cursor.ID == "" {
+		return paging.CursorKey{}, false
 	}
-	encoded, _ := json.Marshal(projectCursor{ID: row.ID, Value: value})
-	return base64.RawURLEncoding.EncodeToString(encoded)
+	if sort == "name" {
+		return paging.NewStringKey(cursor.Value, cursor.ID), true
+	}
+	at, err := time.Parse(time.RFC3339Nano, cursor.Value)
+	if err != nil {
+		return paging.CursorKey{}, false
+	}
+	return paging.NewTimeKey(at, cursor.ID), true
 }
 
 func (c *Configuration) ListProjects(ctx context.Context, actor Actor, query ProjectListQuery) (*ProjectPage, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.AuthorizeRead(ctx, actor); err != nil {
 		return nil, err
 	}
@@ -223,48 +234,83 @@ func (c *Configuration) ListProjects(ctx context.Context, actor Actor, query Pro
 	if query.Sort != "updated" && query.Sort != "name" {
 		return nil, invalid("Sort by updated or name.")
 	}
+	sortField := project.FieldUpdatedAt
+	sortDir := paging.Desc
+	keyFn := func(row *ent.Project) paging.CursorKey {
+		return paging.NewTimeKey(row.UpdatedAt, row.ID)
+	}
+	if query.Sort == "name" {
+		sortField = project.FieldName
+		sortDir = paging.Asc
+		keyFn = func(row *ent.Project) paging.CursorKey {
+			return paging.NewStringKey(row.Name, row.ID)
+		}
+	}
+	req, err := (paging.PageRequest{
+		Limit:        query.Limit,
+		DefaultLimit: 24,
+		MaxLimit:     100,
+		After:        query.Cursor,
+		SortField:    sortField,
+		SortDir:      sortDir,
+	}).Normalize()
+	if err != nil {
+		return nil, invalid("The page cursor is not valid.")
+	}
+	codec := paging.DefaultCodecFromEnv()
 	rows := c.client.Project.Query().Where(project.OrganizationID(actor.OrganizationID))
 	if search := strings.TrimSpace(query.Search); search != "" {
 		rows.Where(project.NameContainsFold(search))
 	}
 	if query.Cursor != "" {
-		var cursor projectCursor
-		raw, err := base64.RawURLEncoding.DecodeString(query.Cursor)
-		if err != nil || json.Unmarshal(raw, &cursor) != nil || cursor.ID == "" {
-			return nil, invalid("The page cursor is not valid.")
-		}
-		if query.Sort == "name" {
-			rows.Where(project.Or(project.NameGT(cursor.Value), project.And(project.Name(cursor.Value), project.IDGT(cursor.ID))))
-		} else {
-			at, err := time.Parse(time.RFC3339Nano, cursor.Value)
+		cursor, err := codec.DecodeOrResolve(query.Cursor, sortField, sortDir, func(id string) (paging.CursorKey, error) {
+			row, err := c.client.Project.Query().
+				Where(project.ID(id), project.OrganizationID(actor.OrganizationID)).
+				Select(project.FieldID, sortField).
+				Only(ctx)
+			if ent.IsNotFound(err) {
+				return paging.CursorKey{}, publishing.ErrNotFound
+			}
 			if err != nil {
+				return paging.CursorKey{}, err
+			}
+			return keyFn(row), nil
+		})
+		if err != nil && errors.Is(err, paging.ErrInvalidCursor) && !isVersionedCursorToken(query.Cursor) {
+			if legacyKey, ok := decodeLegacyProjectCursor(query.Cursor, query.Sort); ok {
+				cursor = paging.Cursor{SortField: sortField, SortDir: sortDir, Key: legacyKey, Legacy: true}
+				err = nil
+			}
+		}
+		if err != nil {
+			if errors.Is(err, paging.ErrInvalidCursor) {
 				return nil, invalid("The page cursor is not valid.")
 			}
-			rows.Where(project.Or(project.UpdatedAtLT(at), project.And(project.UpdatedAt(at), project.IDLT(cursor.ID))))
+			return nil, err
 		}
+		rows.Where(paging.KeysetPredicate(sortField, project.FieldID, sortDir, cursor.Key, false))
 	}
-	if query.Sort == "name" {
-		rows.Order(ent.Asc(project.FieldName), ent.Asc(project.FieldID))
-	} else {
-		rows.Order(ent.Desc(project.FieldUpdatedAt), ent.Desc(project.FieldID))
-	}
-	found, err := rows.Limit(query.Limit + 1).All(ctx)
+	rows.Order(paging.OrderBy(sortField, project.FieldID, sortDir, false))
+	found, err := rows.Limit(req.FetchLimit()).All(ctx)
 	if err != nil {
 		return nil, err
 	}
-	page := &ProjectPage{Items: make([]ProjectRecord, 0, len(found))}
-	if len(found) > query.Limit {
-		found = found[:query.Limit]
-		next := encodeProjectCursor(found[len(found)-1], query.Sort)
-		page.NextCursor = &next
+	paged, err := paging.BuildPage(codec, req, found, keyFn, nil)
+	if err != nil {
+		return nil, err
 	}
-	for _, row := range found {
+	page := &ProjectPage{
+		Items:      make([]ProjectRecord, 0, len(paged.Items)),
+		NextCursor: paged.NextCursor,
+	}
+	for _, row := range paged.Items {
 		page.Items = append(page.Items, projectRecord(row))
 	}
 	return page, nil
 }
 
 func (c *Configuration) RenameProject(ctx context.Context, actor Actor, id, name string) (*ProjectRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeRoles(ctx, actor, projectEditRoles...); err != nil {
 		return nil, err
 	}
@@ -272,30 +318,29 @@ func (c *Configuration) RenameProject(ctx context.Context, actor Actor, id, name
 	if err != nil {
 		return nil, err
 	}
-	tx, err := c.client.Tx(ctx)
-	if err != nil {
+	var row *ent.Project
+	if err := database.WithTx(ctx, c.client, func(tx *ent.Tx) error {
+		count, err := tx.Project.Update().Where(project.ID(id), project.OrganizationID(actor.OrganizationID)).
+			SetName(name).SetNillableUpdatedByUserID(projectActor(actor)).Save(ctx)
+		if err != nil {
+			return err
+		}
+		if count == 0 {
+			return publishing.ErrNotFound
+		}
+		if err := appendConfigurationAudit(ctx, tx, actor, "product.project_renamed", "project", id, map[string]any{"name": name}); err != nil {
+			return err
+		}
+		updated, err := tx.Project.Get(ctx, id)
+		if err != nil {
+			return err
+		}
+		row = updated.Unwrap()
+		return nil
+	}); err != nil {
 		return nil, err
 	}
-	defer tx.Rollback()
-	count, err := tx.Project.Update().Where(project.ID(id), project.OrganizationID(actor.OrganizationID)).
-		SetName(name).SetNillableUpdatedByUserID(projectActor(actor)).Save(ctx)
-	if err != nil {
-		return nil, err
-	}
-	if count == 0 {
-		return nil, publishing.ErrNotFound
-	}
-	if err := appendConfigurationAudit(ctx, tx, actor, "product.project_renamed", "project", id, map[string]any{"name": name}); err != nil {
-		return nil, err
-	}
-	row, err := tx.Project.Get(ctx, id)
-	if err != nil {
-		return nil, err
-	}
-	if err := tx.Commit(); err != nil {
-		return nil, err
-	}
-	result := projectRecord(row.Unwrap())
+	result := projectRecord(row)
 	return &result, nil
 }
 
@@ -378,97 +423,97 @@ func checkpointProject(ctx context.Context, tx *ent.Tx, actor Actor, row *ent.Pr
 }
 
 func (c *Configuration) UpdateProjectDocument(ctx context.Context, actor Actor, id string, input ProjectDocumentWrite) (*ProjectWriteResult, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeRoles(ctx, actor, projectEditRoles...); err != nil {
 		return nil, err
 	}
 	if input.BaseRevision < 1 {
 		return nil, invalid("baseRevision is required.")
 	}
-	tx, err := c.client.Tx(ctx)
-	if err != nil {
-		return nil, err
-	}
-	defer tx.Rollback()
-	documentVersion, err := projectDocument(ctx, tx, actor.OrganizationID, input.Document)
-	if err != nil {
-		return nil, err
-	}
-	row, err := advanceProject(ctx, tx, actor, id, input.BaseRevision, input.Document, documentVersion)
-	if err != nil {
-		return nil, err
-	}
-	checkpointed, err := checkpointProject(ctx, tx, actor, row, time.Now())
-	if err != nil {
-		return nil, err
-	}
-	// Autosave writes every few seconds; the audit trail records the
-	// checkpoints rather than every keystroke-sized write.
-	if checkpointed {
-		if err := appendConfigurationAudit(ctx, tx, actor, "product.project_checkpointed", "project", id,
-			map[string]any{"revision": row.Revision, "name": row.Name}); err != nil {
-			return nil, err
+	var result ProjectWriteResult
+	if err := database.WithTx(ctx, c.client, func(tx *ent.Tx) error {
+		documentVersion, err := projectDocument(ctx, tx, actor.OrganizationID, input.Document)
+		if err != nil {
+			return err
 		}
-	}
-	if err := tx.Commit(); err != nil {
+		row, err := advanceProject(ctx, tx, actor, id, input.BaseRevision, input.Document, documentVersion)
+		if err != nil {
+			return err
+		}
+		checkpointed, err := checkpointProject(ctx, tx, actor, row, time.Now())
+		if err != nil {
+			return err
+		}
+		// Autosave writes every few seconds; the audit trail records the
+		// checkpoints rather than every keystroke-sized write.
+		if checkpointed {
+			if err := appendConfigurationAudit(ctx, tx, actor, "product.project_checkpointed", "project", id,
+				map[string]any{"revision": row.Revision, "name": row.Name}); err != nil {
+				return err
+			}
+		}
+		result = ProjectWriteResult{Revision: row.Revision, UpdatedAt: row.UpdatedAt}
+		return nil
+	}); err != nil {
 		return nil, err
 	}
-	return &ProjectWriteResult{Revision: row.Revision, UpdatedAt: row.UpdatedAt}, nil
+	return &result, nil
 }
 
 func (c *Configuration) DuplicateProject(ctx context.Context, actor Actor, id string, name *string) (*ProjectRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeRoles(ctx, actor, projectEditRoles...); err != nil {
 		return nil, err
 	}
-	tx, err := c.client.Tx(ctx)
-	if err != nil {
-		return nil, err
-	}
-	defer tx.Rollback()
-	source, err := tx.Project.Query().Where(project.ID(id), project.OrganizationID(actor.OrganizationID)).Only(ctx)
-	if ent.IsNotFound(err) {
-		return nil, publishing.ErrNotFound
-	}
-	if err != nil {
-		return nil, err
-	}
-	var copyName string
-	if name != nil {
-		if copyName, err = projectName(*name, projectNameLimit); err != nil {
-			return nil, err
+	var row *ent.Project
+	if err := database.WithTx(ctx, c.client, func(tx *ent.Tx) error {
+		source, err := tx.Project.Query().Where(project.ID(id), project.OrganizationID(actor.OrganizationID)).Only(ctx)
+		if ent.IsNotFound(err) {
+			return publishing.ErrNotFound
 		}
-	} else {
-		// Serialize automatic naming within the workspace, including simultaneous copies.
-		if _, err := tx.PlatformExec(ctx, `SELECT id FROM organization WHERE id=$1 FOR UPDATE`, actor.OrganizationID); err != nil {
-			return nil, err
-		}
-		names, err := tx.Project.Query().Where(project.OrganizationID(actor.OrganizationID)).Select(project.FieldName).Strings(ctx)
 		if err != nil {
-			return nil, err
+			return err
 		}
-		copyName = projectCopyName(source.Name, names)
-	}
-	row, err := tx.Project.Create().SetID(cuid.New()).SetOrganizationID(actor.OrganizationID).SetName(copyName).
-		SetDocument(source.Document).SetDocumentVersion(source.DocumentVersion).
-		SetNillableCreatedByUserID(projectActor(actor)).
-		SetNillableUpdatedByUserID(projectActor(actor)).Save(ctx)
-	if err != nil {
+		var copyName string
+		if name != nil {
+			if copyName, err = projectName(*name, projectNameLimit); err != nil {
+				return err
+			}
+		} else {
+			// Serialize automatic naming within the workspace, including simultaneous copies.
+			if _, err := tx.PlatformExec(ctx, `SELECT id FROM organization WHERE id=$1 FOR UPDATE`, actor.OrganizationID); err != nil {
+				return err
+			}
+			names, err := tx.Project.Query().Where(project.OrganizationID(actor.OrganizationID)).Select(project.FieldName).Strings(ctx)
+			if err != nil {
+				return err
+			}
+			copyName = projectCopyName(source.Name, names)
+		}
+		created, err := tx.Project.Create().SetID(cuid.New()).SetOrganizationID(actor.OrganizationID).SetName(copyName).
+			SetDocument(source.Document).SetDocumentVersion(source.DocumentVersion).
+			SetNillableCreatedByUserID(projectActor(actor)).
+			SetNillableUpdatedByUserID(projectActor(actor)).Save(ctx)
+		if err != nil {
+			return err
+		}
+		origin := "Duplicated from " + source.Name
+		if utf8.RuneCountInString(origin) > projectVersionNameLimit {
+			origin = string([]rune(origin)[:projectVersionNameLimit])
+		}
+		if _, err := recordProjectVersion(ctx, tx, actor, created, projectversion.KindDuplicate, &origin); err != nil {
+			return err
+		}
+		if err := appendConfigurationAudit(ctx, tx, actor, "product.project_duplicated", "project", created.ID,
+			map[string]any{"sourceProjectId": source.ID}); err != nil {
+			return err
+		}
+		row = created.Unwrap()
+		return nil
+	}); err != nil {
 		return nil, err
 	}
-	origin := "Duplicated from " + source.Name
-	if utf8.RuneCountInString(origin) > projectVersionNameLimit {
-		origin = string([]rune(origin)[:projectVersionNameLimit])
-	}
-	if _, err := recordProjectVersion(ctx, tx, actor, row, projectversion.KindDuplicate, &origin); err != nil {
-		return nil, err
-	}
-	if err := appendConfigurationAudit(ctx, tx, actor, "product.project_duplicated", "project", row.ID,
-		map[string]any{"sourceProjectId": source.ID}); err != nil {
-		return nil, err
-	}
-	if err := tx.Commit(); err != nil {
-		return nil, err
-	}
-	result := projectRecord(row.Unwrap())
+	result := projectRecord(row)
 	return &result, nil
 }
 
@@ -494,33 +539,28 @@ func projectCopyName(source string, names []string) string {
 }
 
 func (c *Configuration) DeleteProject(ctx context.Context, actor Actor, id string) error {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeRoles(ctx, actor, projectEditRoles...); err != nil {
 		return err
 	}
-	tx, err := c.client.Tx(ctx)
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback()
-	row, err := tx.Project.Query().Where(project.ID(id), project.OrganizationID(actor.OrganizationID)).Only(ctx)
-	if ent.IsNotFound(err) {
-		return publishing.ErrNotFound
-	}
-	if err != nil {
-		return err
-	}
-	// Versions go with the project (ON DELETE CASCADE).
-	deleted, err := tx.Project.Delete().Where(project.ID(id), project.OrganizationID(actor.OrganizationID)).Exec(ctx)
-	if err != nil {
-		return err
-	}
-	if deleted == 0 {
-		return publishing.ErrNotFound
-	}
-	if err := appendConfigurationAudit(ctx, tx, actor, "product.project_deleted", "project", id, map[string]any{"name": row.Name, "lastEditedAt": row.UpdatedAt.UTC().Format(time.RFC3339Nano)}); err != nil {
-		return err
-	}
-	return tx.Commit()
+	return database.WithTx(ctx, c.client, func(tx *ent.Tx) error {
+		row, err := tx.Project.Query().Where(project.ID(id), project.OrganizationID(actor.OrganizationID)).Only(ctx)
+		if ent.IsNotFound(err) {
+			return publishing.ErrNotFound
+		}
+		if err != nil {
+			return err
+		}
+		// Versions go with the project (ON DELETE CASCADE).
+		deleted, err := tx.Project.Delete().Where(project.ID(id), project.OrganizationID(actor.OrganizationID)).Exec(ctx)
+		if err != nil {
+			return err
+		}
+		if deleted == 0 {
+			return publishing.ErrNotFound
+		}
+		return appendConfigurationAudit(ctx, tx, actor, "product.project_deleted", "project", id, map[string]any{"name": row.Name, "lastEditedAt": row.UpdatedAt.UTC().Format(time.RFC3339Nano)})
+	})
 }
 
 // requireProject finds a project of the actor's workspace, for reads of its versions.
@@ -536,6 +576,7 @@ func (c *Configuration) requireProject(ctx context.Context, actor Actor, id stri
 }
 
 func (c *Configuration) ListProjectVersions(ctx context.Context, actor Actor, projectID string) ([]ProjectVersionRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.AuthorizeRead(ctx, actor); err != nil {
 		return nil, err
 	}
@@ -593,6 +634,7 @@ func (c *Configuration) ListProjectVersions(ctx context.Context, actor Actor, pr
 }
 
 func (c *Configuration) GetProjectVersion(ctx context.Context, actor Actor, projectID, versionID string) (*ProjectVersionRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.AuthorizeRead(ctx, actor); err != nil {
 		return nil, err
 	}
@@ -610,6 +652,7 @@ func (c *Configuration) GetProjectVersion(ctx context.Context, actor Actor, proj
 
 // CreateProjectVersion names the project's current document as a version.
 func (c *Configuration) CreateProjectVersion(ctx context.Context, actor Actor, projectID, name string) (*ProjectVersionRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeRoles(ctx, actor, projectEditRoles...); err != nil {
 		return nil, err
 	}
@@ -617,30 +660,29 @@ func (c *Configuration) CreateProjectVersion(ctx context.Context, actor Actor, p
 	if err != nil {
 		return nil, err
 	}
-	tx, err := c.client.Tx(ctx)
-	if err != nil {
+	var version *ent.ProjectVersion
+	if err := database.WithTx(ctx, c.client, func(tx *ent.Tx) error {
+		row, err := tx.Project.Query().Where(project.ID(projectID), project.OrganizationID(actor.OrganizationID)).Only(ctx)
+		if ent.IsNotFound(err) {
+			return publishing.ErrNotFound
+		}
+		if err != nil {
+			return err
+		}
+		created, err := recordProjectVersion(ctx, tx, actor, row, projectversion.KindNamed, &name)
+		if err != nil {
+			return err
+		}
+		if err := appendConfigurationAudit(ctx, tx, actor, "product.project_version_created", "project", projectID,
+			map[string]any{"revision": row.Revision, "versionId": created.ID}); err != nil {
+			return err
+		}
+		version = created.Unwrap()
+		return nil
+	}); err != nil {
 		return nil, err
 	}
-	defer tx.Rollback()
-	row, err := tx.Project.Query().Where(project.ID(projectID), project.OrganizationID(actor.OrganizationID)).Only(ctx)
-	if ent.IsNotFound(err) {
-		return nil, publishing.ErrNotFound
-	}
-	if err != nil {
-		return nil, err
-	}
-	version, err := recordProjectVersion(ctx, tx, actor, row, projectversion.KindNamed, &name)
-	if err != nil {
-		return nil, err
-	}
-	if err := appendConfigurationAudit(ctx, tx, actor, "product.project_version_created", "project", projectID,
-		map[string]any{"revision": row.Revision, "versionId": version.ID}); err != nil {
-		return nil, err
-	}
-	if err := tx.Commit(); err != nil {
-		return nil, err
-	}
-	result := projectVersionRecord(version.Unwrap(), false)
+	result := projectVersionRecord(version, false)
 	return &result, nil
 }
 
@@ -648,72 +690,72 @@ func (c *Configuration) CreateProjectVersion(ctx context.Context, actor Actor, p
 // as a new revision. A current document no version holds is kept first as an
 // autosave version, so a restore never loses the work it replaces.
 func (c *Configuration) RestoreProjectVersion(ctx context.Context, actor Actor, projectID, versionID string, baseRevision int) (*ProjectRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeRoles(ctx, actor, projectEditRoles...); err != nil {
 		return nil, err
 	}
 	if baseRevision < 1 {
 		return nil, invalid("baseRevision is required.")
 	}
-	tx, err := c.client.Tx(ctx)
-	if err != nil {
-		return nil, err
-	}
-	defer tx.Rollback()
-	current, err := tx.Project.Query().Where(project.ID(projectID), project.OrganizationID(actor.OrganizationID)).Only(ctx)
-	if ent.IsNotFound(err) {
-		return nil, publishing.ErrNotFound
-	}
-	if err != nil {
-		return nil, err
-	}
-	version, err := tx.ProjectVersion.Query().Where(projectversion.ID(versionID), projectversion.ProjectID(projectID),
-		projectversion.OrganizationID(actor.OrganizationID)).Only(ctx)
-	if ent.IsNotFound(err) {
-		return nil, publishing.ErrNotFound
-	}
-	if err != nil {
-		return nil, err
-	}
-	if current.Revision != baseRevision {
-		return nil, &ProjectRevisionConflictError{Current: current.Revision}
-	}
-	kept, err := tx.ProjectVersion.Query().Where(projectversion.ProjectID(projectID),
-		projectversion.Revision(current.Revision)).Exist(ctx)
-	if err != nil {
-		return nil, err
-	}
-	if !kept {
-		before := "Before restore"
-		if _, err := recordProjectVersion(ctx, tx, actor, current, projectversion.KindAutosave, &before); err != nil {
-			return nil, err
+	var row *ent.Project
+	if err := database.WithTx(ctx, c.client, func(tx *ent.Tx) error {
+		current, err := tx.Project.Query().Where(project.ID(projectID), project.OrganizationID(actor.OrganizationID)).Only(ctx)
+		if ent.IsNotFound(err) {
+			return publishing.ErrNotFound
 		}
-	}
-	documentVersion, err := projectDocument(ctx, tx, actor.OrganizationID, version.Document)
-	if err != nil {
+		if err != nil {
+			return err
+		}
+		version, err := tx.ProjectVersion.Query().Where(projectversion.ID(versionID), projectversion.ProjectID(projectID),
+			projectversion.OrganizationID(actor.OrganizationID)).Only(ctx)
+		if ent.IsNotFound(err) {
+			return publishing.ErrNotFound
+		}
+		if err != nil {
+			return err
+		}
+		if current.Revision != baseRevision {
+			return &ProjectRevisionConflictError{Current: current.Revision}
+		}
+		kept, err := tx.ProjectVersion.Query().Where(projectversion.ProjectID(projectID),
+			projectversion.Revision(current.Revision)).Exist(ctx)
+		if err != nil {
+			return err
+		}
+		if !kept {
+			before := "Before restore"
+			if _, err := recordProjectVersion(ctx, tx, actor, current, projectversion.KindAutosave, &before); err != nil {
+				return err
+			}
+		}
+		documentVersion, err := projectDocument(ctx, tx, actor.OrganizationID, version.Document)
+		if err != nil {
+			return err
+		}
+		updated, err := advanceProject(ctx, tx, actor, projectID, baseRevision, version.Document, documentVersion)
+		if err != nil {
+			return err
+		}
+		label := version.CreatedAt.UTC().Format("Jan 2, 2006 15:04 UTC")
+		if version.Name != nil {
+			label = *version.Name
+		}
+		restored := "Restored from " + label
+		if utf8.RuneCountInString(restored) > projectVersionNameLimit {
+			restored = string([]rune(restored)[:projectVersionNameLimit])
+		}
+		if _, err := recordProjectVersion(ctx, tx, actor, updated, projectversion.KindRestore, &restored); err != nil {
+			return err
+		}
+		if err := appendConfigurationAudit(ctx, tx, actor, "product.project_version_restored", "project", projectID,
+			map[string]any{"revision": updated.Revision, "versionId": versionID}); err != nil {
+			return err
+		}
+		row = updated.Unwrap()
+		return nil
+	}); err != nil {
 		return nil, err
 	}
-	row, err := advanceProject(ctx, tx, actor, projectID, baseRevision, version.Document, documentVersion)
-	if err != nil {
-		return nil, err
-	}
-	label := version.CreatedAt.UTC().Format("Jan 2, 2006 15:04 UTC")
-	if version.Name != nil {
-		label = *version.Name
-	}
-	restored := "Restored from " + label
-	if utf8.RuneCountInString(restored) > projectVersionNameLimit {
-		restored = string([]rune(restored)[:projectVersionNameLimit])
-	}
-	if _, err := recordProjectVersion(ctx, tx, actor, row, projectversion.KindRestore, &restored); err != nil {
-		return nil, err
-	}
-	if err := appendConfigurationAudit(ctx, tx, actor, "product.project_version_restored", "project", projectID,
-		map[string]any{"revision": row.Revision, "versionId": versionID}); err != nil {
-		return nil, err
-	}
-	if err := tx.Commit(); err != nil {
-		return nil, err
-	}
-	result := projectRecord(row.Unwrap())
+	result := projectRecord(row)
 	return &result, nil
 }

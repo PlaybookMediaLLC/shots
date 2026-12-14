@@ -12,6 +12,8 @@ import (
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/kitrevision"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/release"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/releasekit"
 )
 
@@ -97,6 +99,36 @@ func (_c *ReleaseKitCreate) SetID(v string) *ReleaseKitCreate {
 	return _c
 }
 
+// SetRelease sets the "release" edge to the Release entity.
+func (_c *ReleaseKitCreate) SetRelease(v *Release) *ReleaseKitCreate {
+	return _c.SetReleaseID(v.ID)
+}
+
+// AddRevisionIDs adds the "revisions" edge to the KitRevision entity by IDs.
+func (_c *ReleaseKitCreate) AddRevisionIDs(ids ...string) *ReleaseKitCreate {
+	_c.mutation.AddRevisionIDs(ids...)
+	return _c
+}
+
+// AddRevisions adds the "revisions" edges to the KitRevision entity.
+func (_c *ReleaseKitCreate) AddRevisions(v ...*KitRevision) *ReleaseKitCreate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddRevisionIDs(ids...)
+}
+
+// SetCurrentRevision sets the "current_revision" edge to the KitRevision entity.
+func (_c *ReleaseKitCreate) SetCurrentRevision(v *KitRevision) *ReleaseKitCreate {
+	return _c.SetCurrentRevisionID(v.ID)
+}
+
+// SetApprovedRevision sets the "approved_revision" edge to the KitRevision entity.
+func (_c *ReleaseKitCreate) SetApprovedRevision(v *KitRevision) *ReleaseKitCreate {
+	return _c.SetApprovedRevisionID(v.ID)
+}
+
 // Mutation returns the ReleaseKitMutation object of the builder.
 func (_c *ReleaseKitCreate) Mutation() *ReleaseKitMutation {
 	return _c.mutation
@@ -104,7 +136,9 @@ func (_c *ReleaseKitCreate) Mutation() *ReleaseKitMutation {
 
 // Save creates the ReleaseKit in the database.
 func (_c *ReleaseKitCreate) Save(ctx context.Context) (*ReleaseKit, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -131,15 +165,19 @@ func (_c *ReleaseKitCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *ReleaseKitCreate) defaults() {
+func (_c *ReleaseKitCreate) defaults() error {
 	if _, ok := _c.mutation.LastVersion(); !ok {
 		v := releasekit.DefaultLastVersion
 		_c.mutation.SetLastVersion(v)
 	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if releasekit.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized releasekit.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := releasekit.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -160,6 +198,9 @@ func (_c *ReleaseKitCreate) check() error {
 	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
 		return &ValidationError{Name: "created_at", err: errors.New(`ent: missing required field "ReleaseKit.created_at"`)}
+	}
+	if len(_c.mutation.ReleaseIDs()) == 0 {
+		return &ValidationError{Name: "release", err: errors.New(`ent: missing required edge "ReleaseKit.release"`)}
 	}
 	return nil
 }
@@ -201,18 +242,6 @@ func (_c *ReleaseKitCreate) createSpec() (*ReleaseKit, *sqlgraph.CreateSpec) {
 		_spec.SetField(releasekit.FieldOrganizationID, field.TypeString, value)
 		_node.OrganizationID = value
 	}
-	if value, ok := _c.mutation.ReleaseID(); ok {
-		_spec.SetField(releasekit.FieldReleaseID, field.TypeString, value)
-		_node.ReleaseID = value
-	}
-	if value, ok := _c.mutation.CurrentRevisionID(); ok {
-		_spec.SetField(releasekit.FieldCurrentRevisionID, field.TypeString, value)
-		_node.CurrentRevisionID = &value
-	}
-	if value, ok := _c.mutation.ApprovedRevisionID(); ok {
-		_spec.SetField(releasekit.FieldApprovedRevisionID, field.TypeString, value)
-		_node.ApprovedRevisionID = &value
-	}
 	if value, ok := _c.mutation.LastVersion(); ok {
 		_spec.SetField(releasekit.FieldLastVersion, field.TypeInt64, value)
 		_node.LastVersion = value
@@ -220,6 +249,73 @@ func (_c *ReleaseKitCreate) createSpec() (*ReleaseKit, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.CreatedAt(); ok {
 		_spec.SetField(releasekit.FieldCreatedAt, field.TypeTime, value)
 		_node.CreatedAt = value
+	}
+	if nodes := _c.mutation.ReleaseIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2O,
+			Inverse: true,
+			Table:   releasekit.ReleaseTable,
+			Columns: []string{releasekit.ReleaseColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(release.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_node.ReleaseID = nodes[0]
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.RevisionsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   releasekit.RevisionsTable,
+			Columns: []string{releasekit.RevisionsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(kitrevision.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.CurrentRevisionIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: false,
+			Table:   releasekit.CurrentRevisionTable,
+			Columns: []string{releasekit.CurrentRevisionColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(kitrevision.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_node.CurrentRevisionID = &nodes[0]
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.ApprovedRevisionIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: false,
+			Table:   releasekit.ApprovedRevisionTable,
+			Columns: []string{releasekit.ApprovedRevisionColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(kitrevision.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_node.ApprovedRevisionID = &nodes[0]
+		_spec.Edges = append(_spec.Edges, edge)
 	}
 	return _node, _spec
 }

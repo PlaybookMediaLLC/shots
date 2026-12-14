@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"entgo.io/ent/dialect/sql"
+	"entgo.io/ent/dialect/sql/sqlgraph"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/predicate"
 )
 
@@ -1412,6 +1413,29 @@ func ResolutionStrategyEqualFold(v string) predicate.DocSyncConflict {
 // ResolutionStrategyContainsFold applies the ContainsFold predicate on the "resolution_strategy" field.
 func ResolutionStrategyContainsFold(v string) predicate.DocSyncConflict {
 	return predicate.DocSyncConflict(sql.FieldContainsFold(FieldResolutionStrategy, v))
+}
+
+// HasItem applies the HasEdge predicate on the "item" edge.
+func HasItem() predicate.DocSyncConflict {
+	return predicate.DocSyncConflict(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, ItemTable, ItemColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasItemWith applies the HasEdge predicate on the "item" edge with a given conditions (other predicates).
+func HasItemWith(preds ...predicate.DocSyncItem) predicate.DocSyncConflict {
+	return predicate.DocSyncConflict(func(s *sql.Selector) {
+		step := newItemStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
 }
 
 // And groups predicates with the AND operator between them.

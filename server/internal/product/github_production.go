@@ -81,6 +81,7 @@ func (c *Configuration) productionSource(ctx context.Context, actor Actor, id st
 	return row, err
 }
 func (c *Configuration) GetGitHubProduction(ctx context.Context, actor Actor, sourceID, cursor string) (*GitHubProductionState, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if _, err := c.productionSource(ctx, actor, sourceID); err != nil {
 		return nil, err
 	}
@@ -178,6 +179,7 @@ func (c *Configuration) GetGitHubProduction(ctx context.Context, actor Actor, so
 	return result, nil
 }
 func (c *Configuration) SaveGitHubProduction(ctx context.Context, actor Actor, sourceID string, input SaveProductionPolicyInput) (*ProductionPolicyVersion, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeAutomationAdmin(ctx, actor); err != nil {
 		return nil, err
 	}
@@ -241,6 +243,7 @@ type ProductionPreviewInput struct {
 }
 
 func (c *Configuration) PreviewGitHubProduction(ctx context.Context, actor Actor, sourceID string, input ProductionPreviewInput) (automation.ProductionDecision, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	source, err := c.productionSource(ctx, actor, sourceID)
 	if err != nil {
 		return automation.ProductionDecision{}, err
@@ -660,6 +663,7 @@ type GitHubProductionCatalog struct {
 }
 
 func (c *Configuration) GitHubProductionCatalog(ctx context.Context, actor Actor, sourceID string, runID int64, attempt int) (*GitHubProductionCatalog, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	source, err := c.productionSource(ctx, actor, sourceID)
 	if err != nil {
 		return nil, err

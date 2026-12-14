@@ -118,7 +118,9 @@ func (_c *PlatformSocialObservationCreate) Mutation() *PlatformSocialObservation
 
 // Save creates the PlatformSocialObservation in the database.
 func (_c *PlatformSocialObservationCreate) Save(ctx context.Context) (*PlatformSocialObservation, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -145,11 +147,15 @@ func (_c *PlatformSocialObservationCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *PlatformSocialObservationCreate) defaults() {
+func (_c *PlatformSocialObservationCreate) defaults() error {
 	if _, ok := _c.mutation.ObservedAt(); !ok {
+		if platformsocialobservation.DefaultObservedAt == nil {
+			return fmt.Errorf("ent: uninitialized platformsocialobservation.DefaultObservedAt (forgotten import ent/runtime?)")
+		}
 		v := platformsocialobservation.DefaultObservedAt()
 		_c.mutation.SetObservedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.

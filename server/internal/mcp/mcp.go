@@ -23,6 +23,7 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/capture"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/product"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/publishing"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/tenantctx"
 )
 
 // mounts maps each MCP endpoint to the authorization server its RFC 9728
@@ -310,7 +311,16 @@ func (s *Server) serveMCP(w http.ResponseWriter, r *http.Request, mount string) 
 		return
 	}
 	call := principal{key: key, requestID: requestID(r), client: clientName(key, r)}
-	r = r.WithContext(context.WithValue(publishing.ReplayAuthorization(r.Context(), memo), principalContextKey{}, call))
+	ctx := context.WithValue(publishing.ReplayAuthorization(r.Context(), memo), principalContextKey{}, call)
+	ctx = tenantctx.WithTenantViewer(ctx, tenantctx.TenantViewer{
+		OrganizationID: key.OrganizationID,
+		KeyID:          key.ID,
+		ActorKind:      tenantctx.ActorKindAPIKey,
+		Display:        key.Display,
+		Source:         "mcp",
+		RequestID:      call.requestID,
+	})
+	r = r.WithContext(ctx)
 	w.Header().Set("X-Request-Id", call.requestID)
 	r.Body = http.MaxBytesReader(w, r.Body, maxRequestBytes)
 	// Clients that only accept JSON still get served.

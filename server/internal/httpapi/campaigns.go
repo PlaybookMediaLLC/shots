@@ -3,12 +3,34 @@ package httpapi
 import (
 	"context"
 	"net/http"
+	"regexp"
 	"strconv"
+	"strings"
 
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/scheduledpost"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/database/paging"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/product"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/temporalpublishing"
 )
+
+const maxOpaqueCursorLength = 512
+
+var signedCursorPattern = regexp.MustCompile(`^v1\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$`)
+
+// isValidPaginationCursor admits legacy resource ID cursors (CUID/UUID) as well
+// as HMAC-signed v1 opaque keyset cursors up to maxOpaqueCursorLength bytes.
+func isValidPaginationCursor(cursor string) bool {
+	if cursor == "" {
+		return true
+	}
+	if len(cursor) > maxOpaqueCursorLength {
+		return false
+	}
+	if strings.HasPrefix(cursor, paging.CursorPrefixV1) {
+		return signedCursorPattern.MatchString(cursor)
+	}
+	return resourceIDPattern.MatchString(cursor)
+}
 
 func (s *Server) listCampaigns(w http.ResponseWriter, r *http.Request) {
 	var filters []product.CampaignListFilter
@@ -16,7 +38,7 @@ func (s *Server) listCampaigns(w http.ResponseWriter, r *http.Request) {
 	if query.Has("limit") || query.Has("cursor") || query.Has("releaseId") || query.Has("idempotencyKey") || query.Has("search") || query.Has("sort") {
 		limit, err := strconv.Atoi(query.Get("limit"))
 		if err != nil || limit < 1 || limit > 100 || len(query.Get("idempotencyKey")) > 128 ||
-			(query.Get("cursor") != "" && !resourceIDPattern.MatchString(query.Get("cursor"))) ||
+			!isValidPaginationCursor(query.Get("cursor")) ||
 			(query.Get("releaseId") != "" && !resourceIDPattern.MatchString(query.Get("releaseId"))) {
 			writeError(w, http.StatusBadRequest, "invalid campaign query")
 			return
@@ -104,7 +126,7 @@ func (s *Server) listApprovals(w http.ResponseWriter, r *http.Request) {
 		limit, err = 50, nil
 	}
 	cursor := r.URL.Query().Get("cursor")
-	if err != nil || (cursor != "" && !resourceIDPattern.MatchString(cursor)) {
+	if err != nil || !isValidPaginationCursor(cursor) {
 		writeError(w, http.StatusBadRequest, "invalid approval query")
 		return
 	}

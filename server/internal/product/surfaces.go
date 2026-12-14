@@ -202,6 +202,7 @@ type RecordSurfaceCaptureInput struct {
 // RecordSurfaceCapture records an agent, release, or manual capture. It
 // needs release:create, the role that creates and updates surfaces.
 func (c *Configuration) RecordSurfaceCapture(ctx context.Context, actor Actor, surfaceID string, input RecordSurfaceCaptureInput) (*SurfaceCaptureRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeRoles(ctx, actor, launchEditRoles...); err != nil {
 		return nil, err
 	}
@@ -249,6 +250,7 @@ func (c *Configuration) RecordSurfaceCapture(ctx context.Context, actor Actor, s
 
 // ListSurfaceCaptures returns a surface's 50 newest captures, current first.
 func (c *Configuration) ListSurfaceCaptures(ctx context.Context, actor Actor, surfaceID string) ([]SurfaceCaptureRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.AuthorizeRead(ctx, actor); err != nil {
 		return nil, err
 	}
@@ -371,6 +373,7 @@ func isHomepage(surface *ent.ProductSurface) bool {
 // match it returns the homepage, labelled as a fallback, so a caller can say
 // it found no screen rather than market the homepage as the feature.
 func (c *Configuration) FindSurfacesForFeature(ctx context.Context, actor Actor, input FindSurfacesInput) ([]SurfaceMatch, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.AuthorizeRead(ctx, actor); err != nil {
 		return nil, err
 	}

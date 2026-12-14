@@ -139,7 +139,9 @@ func (_c *MessagesGroupCreate) Mutation() *MessagesGroupMutation {
 
 // Save creates the MessagesGroup in the database.
 func (_c *MessagesGroupCreate) Save(ctx context.Context) (*MessagesGroup, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -166,19 +168,29 @@ func (_c *MessagesGroupCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *MessagesGroupCreate) defaults() {
+func (_c *MessagesGroupCreate) defaults() error {
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if messagesgroup.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized messagesgroup.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := messagesgroup.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
 	if _, ok := _c.mutation.UpdatedAt(); !ok {
+		if messagesgroup.DefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized messagesgroup.DefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := messagesgroup.DefaultUpdatedAt()
 		_c.mutation.SetUpdatedAt(v)
 	}
 	if _, ok := _c.mutation.ID(); !ok {
+		if messagesgroup.DefaultID == nil {
+			return fmt.Errorf("ent: uninitialized messagesgroup.DefaultID (forgotten import ent/runtime?)")
+		}
 		v := messagesgroup.DefaultID()
 		_c.mutation.SetID(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.

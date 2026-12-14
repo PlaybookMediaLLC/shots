@@ -5,6 +5,7 @@ package ent
 import (
 	"context"
 	"database/sql/driver"
+	"errors"
 	"fmt"
 	"math"
 
@@ -24,15 +25,18 @@ import (
 // MediaQuery is the builder for querying Media entities.
 type MediaQuery struct {
 	config
-	ctx              *QueryContext
-	order            []media.OrderOption
-	inters           []Interceptor
-	predicates       []predicate.Media
-	withOrganization *OrganizationQuery
-	withAgencies     *SocialMediaAgencyQuery
-	withUserPicture  *UserQuery
-	withOauthApps    *OAuthAppQuery
-	modifiers        []func(*sql.Selector)
+	ctx                  *QueryContext
+	order                []media.OrderOption
+	inters               []Interceptor
+	predicates           []predicate.Media
+	withOrganization     *OrganizationQuery
+	withAgencies         *SocialMediaAgencyQuery
+	withUserPicture      *UserQuery
+	withOauthApps        *OAuthAppQuery
+	modifiers            []func(*sql.Selector)
+	withNamedAgencies    map[string]*SocialMediaAgencyQuery
+	withNamedUserPicture map[string]*UserQuery
+	withNamedOauthApps   map[string]*OAuthAppQuery
 	// intermediate query (i.e. traversal path).
 	sql  *sql.Selector
 	path func(context.Context) (*sql.Selector, error)
@@ -410,12 +414,12 @@ func (_q *MediaQuery) WithOauthApps(opts ...func(*OAuthAppQuery)) *MediaQuery {
 // Example:
 //
 //	var v []struct {
-//		Name string `json:"name,omitempty"`
+//		OrganizationID string `json:"organization_id,omitempty"`
 //		Count int `json:"count,omitempty"`
 //	}
 //
 //	client.Media.Query().
-//		GroupBy(media.FieldName).
+//		GroupBy(media.FieldOrganizationID).
 //		Aggregate(ent.Count()).
 //		Scan(ctx, &v)
 func (_q *MediaQuery) GroupBy(field string, fields ...string) *MediaGroupBy {
@@ -433,11 +437,11 @@ func (_q *MediaQuery) GroupBy(field string, fields ...string) *MediaGroupBy {
 // Example:
 //
 //	var v []struct {
-//		Name string `json:"name,omitempty"`
+//		OrganizationID string `json:"organization_id,omitempty"`
 //	}
 //
 //	client.Media.Query().
-//		Select(media.FieldName).
+//		Select(media.FieldOrganizationID).
 //		Scan(ctx, &v)
 func (_q *MediaQuery) Select(fields ...string) *MediaSelect {
 	_q.ctx.Fields = append(_q.ctx.Fields, fields...)
@@ -474,6 +478,12 @@ func (_q *MediaQuery) prepareQuery(ctx context.Context) error {
 			return err
 		}
 		_q.sql = prev
+	}
+	if media.Policy == nil {
+		return errors.New("ent: uninitialized media.Policy (forgotten import ent/runtime?)")
+	}
+	if err := media.Policy.EvalQuery(ctx, _q); err != nil {
+		return err
 	}
 	return nil
 }
@@ -534,6 +544,27 @@ func (_q *MediaQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Media,
 		if err := _q.loadOauthApps(ctx, query, nodes,
 			func(n *Media) { n.Edges.OauthApps = []*OAuthApp{} },
 			func(n *Media, e *OAuthApp) { n.Edges.OauthApps = append(n.Edges.OauthApps, e) }); err != nil {
+			return nil, err
+		}
+	}
+	for name, query := range _q.withNamedAgencies {
+		if err := _q.loadAgencies(ctx, query, nodes,
+			func(n *Media) { n.appendNamedAgencies(name) },
+			func(n *Media, e *SocialMediaAgency) { n.appendNamedAgencies(name, e) }); err != nil {
+			return nil, err
+		}
+	}
+	for name, query := range _q.withNamedUserPicture {
+		if err := _q.loadUserPicture(ctx, query, nodes,
+			func(n *Media) { n.appendNamedUserPicture(name) },
+			func(n *Media, e *User) { n.appendNamedUserPicture(name, e) }); err != nil {
+			return nil, err
+		}
+	}
+	for name, query := range _q.withNamedOauthApps {
+		if err := _q.loadOauthApps(ctx, query, nodes,
+			func(n *Media) { n.appendNamedOauthApps(name) },
+			func(n *Media, e *OAuthApp) { n.appendNamedOauthApps(name, e) }); err != nil {
 			return nil, err
 		}
 	}
@@ -789,6 +820,48 @@ func (_q *MediaQuery) ForShare(opts ...sql.LockOption) *MediaQuery {
 func (_q *MediaQuery) Modify(modifiers ...func(s *sql.Selector)) *MediaSelect {
 	_q.modifiers = append(_q.modifiers, modifiers...)
 	return _q.Select()
+}
+
+// WithNamedAgencies tells the query-builder to eager-load the nodes that are connected to the "agencies"
+// edge with the given name. The optional arguments are used to configure the query builder of the edge.
+func (_q *MediaQuery) WithNamedAgencies(name string, opts ...func(*SocialMediaAgencyQuery)) *MediaQuery {
+	query := (&SocialMediaAgencyClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	if _q.withNamedAgencies == nil {
+		_q.withNamedAgencies = make(map[string]*SocialMediaAgencyQuery)
+	}
+	_q.withNamedAgencies[name] = query
+	return _q
+}
+
+// WithNamedUserPicture tells the query-builder to eager-load the nodes that are connected to the "userPicture"
+// edge with the given name. The optional arguments are used to configure the query builder of the edge.
+func (_q *MediaQuery) WithNamedUserPicture(name string, opts ...func(*UserQuery)) *MediaQuery {
+	query := (&UserClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	if _q.withNamedUserPicture == nil {
+		_q.withNamedUserPicture = make(map[string]*UserQuery)
+	}
+	_q.withNamedUserPicture[name] = query
+	return _q
+}
+
+// WithNamedOauthApps tells the query-builder to eager-load the nodes that are connected to the "oauthApps"
+// edge with the given name. The optional arguments are used to configure the query builder of the edge.
+func (_q *MediaQuery) WithNamedOauthApps(name string, opts ...func(*OAuthAppQuery)) *MediaQuery {
+	query := (&OAuthAppClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	if _q.withNamedOauthApps == nil {
+		_q.withNamedOauthApps = make(map[string]*OAuthAppQuery)
+	}
+	_q.withNamedOauthApps[name] = query
+	return _q
 }
 
 // MediaGroupBy is the group-by builder for Media entities.

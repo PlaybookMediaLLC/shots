@@ -4,6 +4,7 @@ package ent
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"math"
 
@@ -13,18 +14,20 @@ import (
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/kitreviewdecision"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/kitrevision"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/predicate"
 )
 
 // KitReviewDecisionQuery is the builder for querying KitReviewDecision entities.
 type KitReviewDecisionQuery struct {
 	config
-	ctx        *QueryContext
-	order      []kitreviewdecision.OrderOption
-	inters     []Interceptor
-	predicates []predicate.KitReviewDecision
-	loadTotal  []func(context.Context, []*KitReviewDecision) error
-	modifiers  []func(*sql.Selector)
+	ctx             *QueryContext
+	order           []kitreviewdecision.OrderOption
+	inters          []Interceptor
+	predicates      []predicate.KitReviewDecision
+	withKitRevision *KitRevisionQuery
+	loadTotal       []func(context.Context, []*KitReviewDecision) error
+	modifiers       []func(*sql.Selector)
 	// intermediate query (i.e. traversal path).
 	sql  *sql.Selector
 	path func(context.Context) (*sql.Selector, error)
@@ -59,6 +62,28 @@ func (_q *KitReviewDecisionQuery) Unique(unique bool) *KitReviewDecisionQuery {
 func (_q *KitReviewDecisionQuery) Order(o ...kitreviewdecision.OrderOption) *KitReviewDecisionQuery {
 	_q.order = append(_q.order, o...)
 	return _q
+}
+
+// QueryKitRevision chains the current query on the "kit_revision" edge.
+func (_q *KitReviewDecisionQuery) QueryKitRevision() *KitRevisionQuery {
+	query := (&KitRevisionClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(kitreviewdecision.Table, kitreviewdecision.FieldID, selector),
+			sqlgraph.To(kitrevision.Table, kitrevision.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, kitreviewdecision.KitRevisionTable, kitreviewdecision.KitRevisionColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
 }
 
 // First returns the first KitReviewDecision entity from the query.
@@ -248,16 +273,28 @@ func (_q *KitReviewDecisionQuery) Clone() *KitReviewDecisionQuery {
 		return nil
 	}
 	return &KitReviewDecisionQuery{
-		config:     _q.config,
-		ctx:        _q.ctx.Clone(),
-		order:      append([]kitreviewdecision.OrderOption{}, _q.order...),
-		inters:     append([]Interceptor{}, _q.inters...),
-		predicates: append([]predicate.KitReviewDecision{}, _q.predicates...),
+		config:          _q.config,
+		ctx:             _q.ctx.Clone(),
+		order:           append([]kitreviewdecision.OrderOption{}, _q.order...),
+		inters:          append([]Interceptor{}, _q.inters...),
+		predicates:      append([]predicate.KitReviewDecision{}, _q.predicates...),
+		withKitRevision: _q.withKitRevision.Clone(),
 		// clone intermediate query.
 		sql:       _q.sql.Clone(),
 		path:      _q.path,
 		modifiers: append([]func(*sql.Selector){}, _q.modifiers...),
 	}
+}
+
+// WithKitRevision tells the query-builder to eager-load the nodes that are connected to
+// the "kit_revision" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *KitReviewDecisionQuery) WithKitRevision(opts ...func(*KitRevisionQuery)) *KitReviewDecisionQuery {
+	query := (&KitRevisionClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withKitRevision = query
+	return _q
 }
 
 // GroupBy is used to group vertices by one or more fields/columns.
@@ -331,13 +368,22 @@ func (_q *KitReviewDecisionQuery) prepareQuery(ctx context.Context) error {
 		}
 		_q.sql = prev
 	}
+	if kitreviewdecision.Policy == nil {
+		return errors.New("ent: uninitialized kitreviewdecision.Policy (forgotten import ent/runtime?)")
+	}
+	if err := kitreviewdecision.Policy.EvalQuery(ctx, _q); err != nil {
+		return err
+	}
 	return nil
 }
 
 func (_q *KitReviewDecisionQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*KitReviewDecision, error) {
 	var (
-		nodes = []*KitReviewDecision{}
-		_spec = _q.querySpec()
+		nodes       = []*KitReviewDecision{}
+		_spec       = _q.querySpec()
+		loadedTypes = [1]bool{
+			_q.withKitRevision != nil,
+		}
 	)
 	_spec.ScanValues = func(columns []string) ([]any, error) {
 		return (*KitReviewDecision).scanValues(nil, columns)
@@ -345,6 +391,7 @@ func (_q *KitReviewDecisionQuery) sqlAll(ctx context.Context, hooks ...queryHook
 	_spec.Assign = func(columns []string, values []any) error {
 		node := &KitReviewDecision{config: _q.config}
 		nodes = append(nodes, node)
+		node.Edges.loadedTypes = loadedTypes
 		return node.assignValues(columns, values)
 	}
 	if len(_q.modifiers) > 0 {
@@ -359,12 +406,48 @@ func (_q *KitReviewDecisionQuery) sqlAll(ctx context.Context, hooks ...queryHook
 	if len(nodes) == 0 {
 		return nodes, nil
 	}
+	if query := _q.withKitRevision; query != nil {
+		if err := _q.loadKitRevision(ctx, query, nodes, nil,
+			func(n *KitReviewDecision, e *KitRevision) { n.Edges.KitRevision = e }); err != nil {
+			return nil, err
+		}
+	}
 	for i := range _q.loadTotal {
 		if err := _q.loadTotal[i](ctx, nodes); err != nil {
 			return nil, err
 		}
 	}
 	return nodes, nil
+}
+
+func (_q *KitReviewDecisionQuery) loadKitRevision(ctx context.Context, query *KitRevisionQuery, nodes []*KitReviewDecision, init func(*KitReviewDecision), assign func(*KitReviewDecision, *KitRevision)) error {
+	ids := make([]string, 0, len(nodes))
+	nodeids := make(map[string][]*KitReviewDecision)
+	for i := range nodes {
+		fk := nodes[i].KitRevisionID
+		if _, ok := nodeids[fk]; !ok {
+			ids = append(ids, fk)
+		}
+		nodeids[fk] = append(nodeids[fk], nodes[i])
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	query.Where(kitrevision.IDIn(ids...))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		nodes, ok := nodeids[n.ID]
+		if !ok {
+			return fmt.Errorf(`unexpected foreign-key "kit_revision_id" returned %v`, n.ID)
+		}
+		for i := range nodes {
+			assign(nodes[i], n)
+		}
+	}
+	return nil
 }
 
 func (_q *KitReviewDecisionQuery) sqlCount(ctx context.Context) (int, error) {
@@ -394,6 +477,9 @@ func (_q *KitReviewDecisionQuery) querySpec() *sqlgraph.QuerySpec {
 			if fields[i] != kitreviewdecision.FieldID {
 				_spec.Node.Columns = append(_spec.Node.Columns, fields[i])
 			}
+		}
+		if _q.withKitRevision != nil {
+			_spec.Node.AddColumnOnce(kitreviewdecision.FieldKitRevisionID)
 		}
 	}
 	if ps := _q.predicates; len(ps) > 0 {

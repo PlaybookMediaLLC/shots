@@ -330,7 +330,9 @@ func (_c *VoiceCommandCreate) Mutation() *VoiceCommandMutation {
 
 // Save creates the VoiceCommand in the database.
 func (_c *VoiceCommandCreate) Save(ctx context.Context) (*VoiceCommand, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -357,7 +359,7 @@ func (_c *VoiceCommandCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *VoiceCommandCreate) defaults() {
+func (_c *VoiceCommandCreate) defaults() error {
 	if _, ok := _c.mutation.Status(); !ok {
 		v := voicecommand.DefaultStatus
 		_c.mutation.SetStatus(v)
@@ -379,13 +381,20 @@ func (_c *VoiceCommandCreate) defaults() {
 		_c.mutation.SetAttempts(v)
 	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if voicecommand.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized voicecommand.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := voicecommand.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
 	if _, ok := _c.mutation.UpdatedAt(); !ok {
+		if voicecommand.DefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized voicecommand.DefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := voicecommand.DefaultUpdatedAt()
 		_c.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.

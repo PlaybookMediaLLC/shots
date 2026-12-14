@@ -169,7 +169,9 @@ func (_u *ContentBatchItemUpdate) Mutation() *ContentBatchItemMutation {
 
 // Save executes the query and returns the number of nodes affected by the update operation.
 func (_u *ContentBatchItemUpdate) Save(ctx context.Context) (int, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return 0, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -196,11 +198,15 @@ func (_u *ContentBatchItemUpdate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *ContentBatchItemUpdate) defaults() {
+func (_u *ContentBatchItemUpdate) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if contentbatchitem.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized contentbatchitem.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := contentbatchitem.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
@@ -440,7 +446,9 @@ func (_u *ContentBatchItemUpdateOne) Select(field string, fields ...string) *Con
 
 // Save executes the query and returns the updated ContentBatchItem entity.
 func (_u *ContentBatchItemUpdateOne) Save(ctx context.Context) (*ContentBatchItem, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -467,11 +475,15 @@ func (_u *ContentBatchItemUpdateOne) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *ContentBatchItemUpdateOne) defaults() {
+func (_u *ContentBatchItemUpdateOne) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if contentbatchitem.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized contentbatchitem.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := contentbatchitem.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // Modify adds a statement modifier for attaching custom logic to the UPDATE statement.

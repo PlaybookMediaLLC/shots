@@ -4,6 +4,7 @@ package ent
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"math"
 
@@ -13,18 +14,22 @@ import (
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/claimsupport"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/claimsupportset"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/evidenceversion"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/predicate"
 )
 
 // ClaimSupportQuery is the builder for querying ClaimSupport entities.
 type ClaimSupportQuery struct {
 	config
-	ctx        *QueryContext
-	order      []claimsupport.OrderOption
-	inters     []Interceptor
-	predicates []predicate.ClaimSupport
-	loadTotal  []func(context.Context, []*ClaimSupport) error
-	modifiers  []func(*sql.Selector)
+	ctx                 *QueryContext
+	order               []claimsupport.OrderOption
+	inters              []Interceptor
+	predicates          []predicate.ClaimSupport
+	withSupportSet      *ClaimSupportSetQuery
+	withEvidenceVersion *EvidenceVersionQuery
+	loadTotal           []func(context.Context, []*ClaimSupport) error
+	modifiers           []func(*sql.Selector)
 	// intermediate query (i.e. traversal path).
 	sql  *sql.Selector
 	path func(context.Context) (*sql.Selector, error)
@@ -59,6 +64,50 @@ func (_q *ClaimSupportQuery) Unique(unique bool) *ClaimSupportQuery {
 func (_q *ClaimSupportQuery) Order(o ...claimsupport.OrderOption) *ClaimSupportQuery {
 	_q.order = append(_q.order, o...)
 	return _q
+}
+
+// QuerySupportSet chains the current query on the "support_set" edge.
+func (_q *ClaimSupportQuery) QuerySupportSet() *ClaimSupportSetQuery {
+	query := (&ClaimSupportSetClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(claimsupport.Table, claimsupport.FieldID, selector),
+			sqlgraph.To(claimsupportset.Table, claimsupportset.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, claimsupport.SupportSetTable, claimsupport.SupportSetColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QueryEvidenceVersion chains the current query on the "evidence_version" edge.
+func (_q *ClaimSupportQuery) QueryEvidenceVersion() *EvidenceVersionQuery {
+	query := (&EvidenceVersionClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(claimsupport.Table, claimsupport.FieldID, selector),
+			sqlgraph.To(evidenceversion.Table, evidenceversion.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, claimsupport.EvidenceVersionTable, claimsupport.EvidenceVersionColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
 }
 
 // First returns the first ClaimSupport entity from the query.
@@ -248,16 +297,40 @@ func (_q *ClaimSupportQuery) Clone() *ClaimSupportQuery {
 		return nil
 	}
 	return &ClaimSupportQuery{
-		config:     _q.config,
-		ctx:        _q.ctx.Clone(),
-		order:      append([]claimsupport.OrderOption{}, _q.order...),
-		inters:     append([]Interceptor{}, _q.inters...),
-		predicates: append([]predicate.ClaimSupport{}, _q.predicates...),
+		config:              _q.config,
+		ctx:                 _q.ctx.Clone(),
+		order:               append([]claimsupport.OrderOption{}, _q.order...),
+		inters:              append([]Interceptor{}, _q.inters...),
+		predicates:          append([]predicate.ClaimSupport{}, _q.predicates...),
+		withSupportSet:      _q.withSupportSet.Clone(),
+		withEvidenceVersion: _q.withEvidenceVersion.Clone(),
 		// clone intermediate query.
 		sql:       _q.sql.Clone(),
 		path:      _q.path,
 		modifiers: append([]func(*sql.Selector){}, _q.modifiers...),
 	}
+}
+
+// WithSupportSet tells the query-builder to eager-load the nodes that are connected to
+// the "support_set" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *ClaimSupportQuery) WithSupportSet(opts ...func(*ClaimSupportSetQuery)) *ClaimSupportQuery {
+	query := (&ClaimSupportSetClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withSupportSet = query
+	return _q
+}
+
+// WithEvidenceVersion tells the query-builder to eager-load the nodes that are connected to
+// the "evidence_version" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *ClaimSupportQuery) WithEvidenceVersion(opts ...func(*EvidenceVersionQuery)) *ClaimSupportQuery {
+	query := (&EvidenceVersionClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withEvidenceVersion = query
+	return _q
 }
 
 // GroupBy is used to group vertices by one or more fields/columns.
@@ -331,13 +404,23 @@ func (_q *ClaimSupportQuery) prepareQuery(ctx context.Context) error {
 		}
 		_q.sql = prev
 	}
+	if claimsupport.Policy == nil {
+		return errors.New("ent: uninitialized claimsupport.Policy (forgotten import ent/runtime?)")
+	}
+	if err := claimsupport.Policy.EvalQuery(ctx, _q); err != nil {
+		return err
+	}
 	return nil
 }
 
 func (_q *ClaimSupportQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*ClaimSupport, error) {
 	var (
-		nodes = []*ClaimSupport{}
-		_spec = _q.querySpec()
+		nodes       = []*ClaimSupport{}
+		_spec       = _q.querySpec()
+		loadedTypes = [2]bool{
+			_q.withSupportSet != nil,
+			_q.withEvidenceVersion != nil,
+		}
 	)
 	_spec.ScanValues = func(columns []string) ([]any, error) {
 		return (*ClaimSupport).scanValues(nil, columns)
@@ -345,6 +428,7 @@ func (_q *ClaimSupportQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]
 	_spec.Assign = func(columns []string, values []any) error {
 		node := &ClaimSupport{config: _q.config}
 		nodes = append(nodes, node)
+		node.Edges.loadedTypes = loadedTypes
 		return node.assignValues(columns, values)
 	}
 	if len(_q.modifiers) > 0 {
@@ -359,12 +443,83 @@ func (_q *ClaimSupportQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]
 	if len(nodes) == 0 {
 		return nodes, nil
 	}
+	if query := _q.withSupportSet; query != nil {
+		if err := _q.loadSupportSet(ctx, query, nodes, nil,
+			func(n *ClaimSupport, e *ClaimSupportSet) { n.Edges.SupportSet = e }); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withEvidenceVersion; query != nil {
+		if err := _q.loadEvidenceVersion(ctx, query, nodes, nil,
+			func(n *ClaimSupport, e *EvidenceVersion) { n.Edges.EvidenceVersion = e }); err != nil {
+			return nil, err
+		}
+	}
 	for i := range _q.loadTotal {
 		if err := _q.loadTotal[i](ctx, nodes); err != nil {
 			return nil, err
 		}
 	}
 	return nodes, nil
+}
+
+func (_q *ClaimSupportQuery) loadSupportSet(ctx context.Context, query *ClaimSupportSetQuery, nodes []*ClaimSupport, init func(*ClaimSupport), assign func(*ClaimSupport, *ClaimSupportSet)) error {
+	ids := make([]string, 0, len(nodes))
+	nodeids := make(map[string][]*ClaimSupport)
+	for i := range nodes {
+		fk := nodes[i].SupportSetID
+		if _, ok := nodeids[fk]; !ok {
+			ids = append(ids, fk)
+		}
+		nodeids[fk] = append(nodeids[fk], nodes[i])
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	query.Where(claimsupportset.IDIn(ids...))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		nodes, ok := nodeids[n.ID]
+		if !ok {
+			return fmt.Errorf(`unexpected foreign-key "support_set_id" returned %v`, n.ID)
+		}
+		for i := range nodes {
+			assign(nodes[i], n)
+		}
+	}
+	return nil
+}
+func (_q *ClaimSupportQuery) loadEvidenceVersion(ctx context.Context, query *EvidenceVersionQuery, nodes []*ClaimSupport, init func(*ClaimSupport), assign func(*ClaimSupport, *EvidenceVersion)) error {
+	ids := make([]string, 0, len(nodes))
+	nodeids := make(map[string][]*ClaimSupport)
+	for i := range nodes {
+		fk := nodes[i].EvidenceVersionID
+		if _, ok := nodeids[fk]; !ok {
+			ids = append(ids, fk)
+		}
+		nodeids[fk] = append(nodeids[fk], nodes[i])
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	query.Where(evidenceversion.IDIn(ids...))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		nodes, ok := nodeids[n.ID]
+		if !ok {
+			return fmt.Errorf(`unexpected foreign-key "evidence_version_id" returned %v`, n.ID)
+		}
+		for i := range nodes {
+			assign(nodes[i], n)
+		}
+	}
+	return nil
 }
 
 func (_q *ClaimSupportQuery) sqlCount(ctx context.Context) (int, error) {
@@ -394,6 +549,12 @@ func (_q *ClaimSupportQuery) querySpec() *sqlgraph.QuerySpec {
 			if fields[i] != claimsupport.FieldID {
 				_spec.Node.Columns = append(_spec.Node.Columns, fields[i])
 			}
+		}
+		if _q.withSupportSet != nil {
+			_spec.Node.AddColumnOnce(claimsupport.FieldSupportSetID)
+		}
+		if _q.withEvidenceVersion != nil {
+			_spec.Node.AddColumnOnce(claimsupport.FieldEvidenceVersionID)
 		}
 	}
 	if ps := _q.predicates; len(ps) > 0 {

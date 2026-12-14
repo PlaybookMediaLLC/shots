@@ -116,7 +116,9 @@ func (_u *ApprovalUpdate) Mutation() *ApprovalMutation {
 
 // Save executes the query and returns the number of nodes affected by the update operation.
 func (_u *ApprovalUpdate) Save(ctx context.Context) (int, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return 0, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -143,11 +145,15 @@ func (_u *ApprovalUpdate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *ApprovalUpdate) defaults() {
+func (_u *ApprovalUpdate) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if approval.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized approval.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := approval.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -327,7 +333,9 @@ func (_u *ApprovalUpdateOne) Select(field string, fields ...string) *ApprovalUpd
 
 // Save executes the query and returns the updated Approval entity.
 func (_u *ApprovalUpdateOne) Save(ctx context.Context) (*Approval, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -354,11 +362,15 @@ func (_u *ApprovalUpdateOne) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *ApprovalUpdateOne) defaults() {
+func (_u *ApprovalUpdateOne) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if approval.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized approval.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := approval.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.

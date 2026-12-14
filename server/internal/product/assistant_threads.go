@@ -9,6 +9,7 @@ import (
 
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/assistantthread"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/database/paging"
 )
 
 const (
@@ -50,11 +51,14 @@ func (c *Configuration) ownThreads(actor Actor) *ent.AssistantThreadQuery {
 
 // ListAssistantThreads returns the person's threads, newest first.
 func (c *Configuration) ListAssistantThreads(ctx context.Context, actor Actor) ([]AssistantThreadRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizePerson(ctx, actor); err != nil {
 		return nil, err
 	}
 	// The entries stay in the database: a list shows titles only.
-	rows, err := c.ownThreads(actor).Order(ent.Desc(assistantthread.FieldUpdatedAt)).Limit(assistantThreadsKept).
+	rows, err := c.ownThreads(actor).
+		Order(paging.OrderBy(assistantthread.FieldUpdatedAt, assistantthread.FieldID, paging.Desc, false)).
+		Limit(assistantThreadsKept).
 		Select(assistantthread.FieldID, assistantthread.FieldTitle, assistantthread.FieldUpdatedAt).
 		All(ctx)
 	if err != nil {
@@ -69,6 +73,7 @@ func (c *Configuration) ListAssistantThreads(ctx context.Context, actor Actor) (
 
 // GetAssistantThread returns one of the person's threads with its entries.
 func (c *Configuration) GetAssistantThread(ctx context.Context, actor Actor, id string) (*AssistantThreadRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizePerson(ctx, actor); err != nil {
 		return nil, err
 	}
@@ -86,6 +91,7 @@ func (c *Configuration) GetAssistantThread(ctx context.Context, actor Actor, id 
 // SaveAssistantThread creates or replaces one of the person's threads, and
 // drops the oldest beyond the number kept. Another person's id is not found.
 func (c *Configuration) SaveAssistantThread(ctx context.Context, actor Actor, id string, input SaveAssistantThreadInput) (*AssistantThreadRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizePerson(ctx, actor); err != nil {
 		return nil, err
 	}
@@ -115,7 +121,14 @@ func (c *Configuration) SaveAssistantThread(ctx context.Context, actor Actor, id
 		if err != nil {
 			return nil, err
 		}
-		old, err := c.ownThreads(actor).Order(ent.Desc(assistantthread.FieldUpdatedAt)).Offset(assistantThreadsKept).IDs(ctx)
+		offset, err := paging.ValidateOffset(assistantThreadsKept, paging.MaxPageOffset)
+		if err != nil {
+			return nil, err
+		}
+		old, err := c.ownThreads(actor).
+			Order(paging.OrderBy(assistantthread.FieldUpdatedAt, assistantthread.FieldID, paging.Desc, false)).
+			Modify(paging.ApplyOffset(paging.MaxPageLimit, offset, paging.MaxPageOffset)).
+			IDs(ctx)
 		if err != nil {
 			return nil, err
 		}
@@ -130,6 +143,7 @@ func (c *Configuration) SaveAssistantThread(ctx context.Context, actor Actor, id
 
 // DeleteAssistantThread removes one of the person's threads.
 func (c *Configuration) DeleteAssistantThread(ctx context.Context, actor Actor, id string) error {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizePerson(ctx, actor); err != nil {
 		return err
 	}

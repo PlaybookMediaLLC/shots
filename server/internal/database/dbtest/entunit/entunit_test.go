@@ -27,7 +27,15 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/publishing"
 	socialenttest "github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/ent/enttest"
 	socialmigrate "github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/ent/migrate"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/tenantctx"
 )
+
+func entunitSystemCtx(ctx context.Context) context.Context {
+	return tenantctx.WithSystemViewer(ctx, tenantctx.SystemViewer{
+		Reason: "entunit:test",
+		Source: "entunit_test",
+	})
+}
 
 func TestEntunitOpenParallelIsolationAndForeignKeys(t *testing.T) {
 	t.Parallel()
@@ -40,7 +48,7 @@ func TestEntunitOpenParallelIsolationAndForeignKeys(t *testing.T) {
 				entunit.WithNamePrefix(fmt.Sprintf("worker_%d", idx)),
 				entunit.WithMigrateOptions(migrate.WithForeignKeys(true)),
 			)
-			ctx := t.Context()
+			ctx := entunitSystemCtx(t.Context())
 
 			// Recorder is reset after schema migration so counts reflect only test queries.
 			if got := u.Recorder.Count(); got != 0 {
@@ -94,7 +102,7 @@ func TestEntunitOpenWithEnttestOptionsAndHooks(t *testing.T) {
 		})
 	})
 
-	ctx := t.Context()
+	ctx := entunitSystemCtx(t.Context())
 	if _, err := client.Organization.Create().
 		SetID("org_hook_1").
 		SetName("Hooked Org").
@@ -112,7 +120,7 @@ func TestEntunitTemplatesSensitiveRedactionAndTenantInterceptor(t *testing.T) {
 	t.Parallel()
 
 	u := entunit.OpenRecorded(t, entunit.WithMigrateOptions(migrate.WithForeignKeys(true)))
-	ctx := t.Context()
+	ctx := entunitSystemCtx(t.Context())
 
 	connA, err := u.Client.ChannelConnection.Create().
 		SetID("conn_a").
@@ -165,7 +173,7 @@ func TestEntunitTemplatesSensitiveRedactionAndTenantInterceptor(t *testing.T) {
 		t.Fatalf("expected ErrUnauthorized without principal, got %v", err)
 	}
 
-	orgACtx := internalgraphql.WithPrincipal(ctx, product.Actor{OrganizationID: "org_a", UserID: "user_a"})
+	orgACtx := internalgraphql.WithPrincipal(t.Context(), product.Actor{OrganizationID: "org_a", UserID: "user_a"})
 	scopedConns, err := scopedClient.ChannelConnection.Query().All(orgACtx)
 	if err != nil {
 		t.Fatalf("scoped query for org_a: %v", err)
@@ -179,7 +187,7 @@ func TestEntunitGraphQLResolverExecution(t *testing.T) {
 	t.Parallel()
 
 	u := entunit.OpenRecorded(t, entunit.WithMigrateOptions(migrate.WithForeignKeys(true)))
-	ctx := t.Context()
+	ctx := entunitSystemCtx(t.Context())
 
 	now := time.Now().UTC().Truncate(time.Second)
 	for _, seed := range []struct {
@@ -231,7 +239,7 @@ func TestEntunitGraphQLResolverExecution(t *testing.T) {
 		}
 		req := httptest.NewRequest(http.MethodPost, "/v1/graphql", bytes.NewReader(body))
 		req.Header.Set("Content-Type", "application/json")
-		req = req.WithContext(internalgraphql.WithPrincipal(ctx, actor))
+		req = req.WithContext(internalgraphql.WithPrincipal(t.Context(), actor))
 		rec := httptest.NewRecorder()
 		srv.ServeHTTP(rec, req)
 		if rec.Code != http.StatusOK {
@@ -307,7 +315,7 @@ func TestSocialEnttestOnSQLite(t *testing.T) {
 	)
 	t.Cleanup(func() { _ = client.Close() })
 
-	ctx := t.Context()
+	ctx := entunitSystemCtx(t.Context())
 	org, err := client.Organization.Create().SetName("Social SQLite Org").Save(ctx)
 	if err != nil {
 		t.Fatalf("create social org: %v", err)

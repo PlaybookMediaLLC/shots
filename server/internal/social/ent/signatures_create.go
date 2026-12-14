@@ -110,7 +110,9 @@ func (_c *SignaturesCreate) Mutation() *SignaturesMutation {
 
 // Save creates the Signatures in the database.
 func (_c *SignaturesCreate) Save(ctx context.Context) (*Signatures, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -137,19 +139,29 @@ func (_c *SignaturesCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *SignaturesCreate) defaults() {
+func (_c *SignaturesCreate) defaults() error {
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if signatures.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized signatures.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := signatures.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
 	if _, ok := _c.mutation.UpdatedAt(); !ok {
+		if signatures.DefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized signatures.DefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := signatures.DefaultUpdatedAt()
 		_c.mutation.SetUpdatedAt(v)
 	}
 	if _, ok := _c.mutation.ID(); !ok {
+		if signatures.DefaultID == nil {
+			return fmt.Errorf("ent: uninitialized signatures.DefaultID (forgotten import ent/runtime?)")
+		}
 		v := signatures.DefaultID()
 		_c.mutation.SetID(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.

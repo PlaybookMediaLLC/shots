@@ -90,6 +90,7 @@ func (c *Configuration) draftPostWithAccess(ctx context.Context, tx *ent.Tx, act
 // live, queued, publishing, or of unknown outcome is not. Each retry has its
 // own idempotency key, so a double click retries once.
 func (c *Configuration) RetryContentDraftPost(ctx context.Context, actor Actor, postID string) (*MovedDraftPost, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	tx, err := c.client.Tx(ctx)
 	if err != nil {
 		return nil, err
@@ -186,6 +187,7 @@ type ReconcileInput struct {
 // marks it published, with the platform id read from its URL; not live marks
 // it failed, so it can be retried. Nothing is sent to the platform.
 func (c *Configuration) ReconcileContentDraftPost(ctx context.Context, actor Actor, postID string, input ReconcileInput) (*ContentDraftPost, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	tx, err := c.client.Tx(ctx)
 	if err != nil {
 		return nil, err

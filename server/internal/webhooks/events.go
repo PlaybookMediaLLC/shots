@@ -12,6 +12,7 @@ import (
 
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/socialset"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/tenantctx"
 	"github.com/lucsky/cuid"
 )
 
@@ -88,6 +89,13 @@ func NewEnvelope(workspaceID, kind string, socialSetID *string, resource Resourc
 // Emit writes the event to the outbox inside the caller's transaction, so it
 // exists if and only if the change it describes commits.
 func Emit(ctx context.Context, tx *ent.Tx, envelope Envelope) error {
+	if _, ok := tenantctx.FromContext(ctx); !ok && envelope.WorkspaceID != "" {
+		ctx = tenantctx.WithTenantViewer(ctx, tenantctx.TenantViewer{
+			OrganizationID: envelope.WorkspaceID,
+			ActorKind:      tenantctx.ActorKindService,
+			Source:         "webhooks",
+		})
+	}
 	// A workspace webhook has no private-set owner identity.
 	if envelope.SocialSetID != nil {
 		visible, err := tx.SocialSet.Query().Where(socialset.ID(*envelope.SocialSetID), socialset.OrganizationID(envelope.WorkspaceID), socialset.VisibilityEQ(socialset.VisibilityWORKSPACE)).Exist(ctx)

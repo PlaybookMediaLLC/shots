@@ -10,6 +10,7 @@ import (
 	"entgo.io/ent/schema/edge"
 	"entgo.io/ent/schema/field"
 	"entgo.io/ent/schema/index"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/schema/mixin"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/postoptions"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/thread"
 )
@@ -25,10 +26,15 @@ func (ScheduledPost) Annotations() []schema.Annotation {
 	}
 }
 
+func (ScheduledPost) Mixin() []ent.Mixin {
+	return []ent.Mixin{
+		mixin.TenantMixin{},
+	}
+}
+
 func (ScheduledPost) Fields() []ent.Field {
 	return []ent.Field{
 		field.String("id").StorageKey("id").Immutable(),
-		field.String("organization_id").StorageKey("organizationId").Immutable(),
 		// A post comes from exactly one source: a campaign's creative variant or
 		// a hand-written content draft (RFC 013). A check constraint enforces it.
 		field.String("variant_id").StorageKey("variantId").Optional().Nillable().Immutable(),
@@ -104,8 +110,31 @@ func (ScheduledPost) Edges() []ent.Edge {
 			Required().
 			Immutable().
 			Annotations(entgql.Bind()),
+		edge.From("social_set", SocialSet.Type).
+			Ref("scheduled_posts").
+			Field("social_set_id").
+			Unique().
+			Immutable(),
+		edge.From("content_draft", ContentDraft.Type).
+			Ref("scheduled_posts").
+			Field("content_draft_id").
+			Unique().
+			Immutable(),
+		edge.From("variant", CreativeVariant.Type).
+			Ref("scheduled_posts").
+			Field("variant_id").
+			Unique().
+			Immutable().
+			Annotations(entgql.Skip(entgql.SkipAll)),
+		edge.From("asset", Asset.Type).
+			Ref("scheduled_posts").
+			Field("asset_id").
+			Unique().
+			Immutable().
+			Annotations(entgql.Skip(entgql.SkipAll)),
 		edge.To("attempts", PublicationAttempt.Type).
 			Annotations(entgql.Bind()),
+		edge.To("campaign_post", CampaignPost.Type).Unique(),
 	}
 }
 

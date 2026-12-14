@@ -34,8 +34,16 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/product"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/publishing"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/temporalpublishing"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/tenantctx"
 	"github.com/lucsky/cuid"
 )
+
+func gqlTestSystemCtx() context.Context {
+	return tenantctx.WithSystemViewer(context.Background(), tenantctx.SystemViewer{
+		Reason: "graphql:integration_test",
+		Source: "graphql_test",
+	})
+}
 
 func TestMain(m *testing.M) {
 	code := m.Run()
@@ -77,7 +85,7 @@ type seededTenant struct {
 
 func seedTenant(t *testing.T, db *database.Database, label string, postCount int) *seededTenant {
 	t.Helper()
-	ctx := context.Background()
+	ctx := gqlTestSystemCtx()
 	id := label + "_" + cuid.New()
 	orgID := "org_" + id
 
@@ -635,7 +643,7 @@ func TestGraphQLAdversarialTenantIsolationAndHumanOnlyMutations(t *testing.T) {
 	if len(crossCancel.Errors) == 0 || crossCancel.Errors[0].Extensions["code"] != "NOT_FOUND" {
 		t.Fatalf("expected NOT_FOUND on cross-tenant cancelScheduledPost, got %+v", crossCancel.Errors)
 	}
-	postB := db.Client.ScheduledPost.GetX(context.Background(), tenantB.postIDs[0])
+	postB := db.Client.ScheduledPost.GetX(gqlTestSystemCtx(), tenantB.postIDs[0])
 	if postB.Status != scheduledpost.StatusSCHEDULED {
 		t.Fatalf("cross-tenant cancel mutated Tenant B post: status=%s", postB.Status)
 	}
@@ -678,7 +686,7 @@ func TestGraphQLAdversarialTenantIsolationAndHumanOnlyMutations(t *testing.T) {
 
 func TestGraphQLTransactionalMutationsAndRollback(t *testing.T) {
 	db := requireTestDB(t)
-	ctx := context.Background()
+	ctx := gqlTestSystemCtx()
 	tenant := seedTenant(t, db, "tx", 2)
 
 	sched := &spyScheduler{}
@@ -826,7 +834,7 @@ func TestGraphQLTransactionalMutationsAndRollback(t *testing.T) {
 
 func TestGraphQLNestedQueryBudgetNoNPlusOne(t *testing.T) {
 	db := requireTestDB(t)
-	ctx := context.Background()
+	ctx := gqlTestSystemCtx()
 	tenant := seedTenant(t, db, "budget", 2)
 
 	// Add a second creative variant + asset + approval so initial N = 2 for both queries.

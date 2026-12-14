@@ -4,6 +4,7 @@ package ent
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"math"
 
@@ -330,6 +331,12 @@ func (_q *OrganizationEnterpriseSettingsQuery) prepareQuery(ctx context.Context)
 			return err
 		}
 		_q.sql = prev
+	}
+	if organizationenterprisesettings.Policy == nil {
+		return errors.New("ent: uninitialized organizationenterprisesettings.Policy (forgotten import ent/runtime?)")
+	}
+	if err := organizationenterprisesettings.Policy.EvalQuery(ctx, _q); err != nil {
+		return err
 	}
 	return nil
 }

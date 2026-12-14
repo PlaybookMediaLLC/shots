@@ -49,7 +49,9 @@ type MessagesGroupEdges struct {
 	Orders []*Orders `json:"orders,omitempty"`
 	// loadedTypes holds the information for reporting if a
 	// type was loaded (or requested) in eager-loading or not.
-	loadedTypes [5]bool
+	loadedTypes   [5]bool
+	namedMessages map[string][]*Messages
+	namedOrders   map[string][]*Orders
 }
 
 // MessagesOrErr returns the Messages value or an error if the edge
@@ -269,6 +271,54 @@ func (_m *MessagesGroup) MarshalJSON() ([]byte, error) {
 		w.field("orders", prismaList(_m.Edges.Orders))
 	}
 	return w.bytes()
+}
+
+// NamedMessages returns the Messages named value or an error if the edge was not
+// loaded in eager-loading with this name.
+func (_m *MessagesGroup) NamedMessages(name string) ([]*Messages, error) {
+	if _m.Edges.namedMessages == nil {
+		return nil, &NotLoadedError{edge: name}
+	}
+	nodes, ok := _m.Edges.namedMessages[name]
+	if !ok {
+		return nil, &NotLoadedError{edge: name}
+	}
+	return nodes, nil
+}
+
+func (_m *MessagesGroup) appendNamedMessages(name string, edges ...*Messages) {
+	if _m.Edges.namedMessages == nil {
+		_m.Edges.namedMessages = make(map[string][]*Messages)
+	}
+	if len(edges) == 0 {
+		_m.Edges.namedMessages[name] = []*Messages{}
+	} else {
+		_m.Edges.namedMessages[name] = append(_m.Edges.namedMessages[name], edges...)
+	}
+}
+
+// NamedOrders returns the Orders named value or an error if the edge was not
+// loaded in eager-loading with this name.
+func (_m *MessagesGroup) NamedOrders(name string) ([]*Orders, error) {
+	if _m.Edges.namedOrders == nil {
+		return nil, &NotLoadedError{edge: name}
+	}
+	nodes, ok := _m.Edges.namedOrders[name]
+	if !ok {
+		return nil, &NotLoadedError{edge: name}
+	}
+	return nodes, nil
+}
+
+func (_m *MessagesGroup) appendNamedOrders(name string, edges ...*Orders) {
+	if _m.Edges.namedOrders == nil {
+		_m.Edges.namedOrders = make(map[string][]*Orders)
+	}
+	if len(edges) == 0 {
+		_m.Edges.namedOrders[name] = []*Orders{}
+	} else {
+		_m.Edges.namedOrders[name] = append(_m.Edges.namedOrders[name], edges...)
+	}
 }
 
 // MessagesGroups is a parsable slice of MessagesGroup.

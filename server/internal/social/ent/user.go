@@ -101,7 +101,16 @@ type UserEdges struct {
 	OauthAuthorizations []*OAuthAuthorization `json:"oauthAuthorizations,omitempty"`
 	// loadedTypes holds the information for reporting if a
 	// type was loaded (or requested) in eager-loading or not.
-	loadedTypes [11]bool
+	loadedTypes              [11]bool
+	namedComments            map[string][]*Comments
+	namedItems               map[string][]*ItemUser
+	namedGroupBuyer          map[string][]*MessagesGroup
+	namedGroupSeller         map[string][]*MessagesGroup
+	namedOrderBuyer          map[string][]*Orders
+	namedOrderSeller         map[string][]*Orders
+	namedPayoutProblems      map[string][]*PayoutProblems
+	namedOrganizations       map[string][]*UserOrganization
+	namedOauthAuthorizations map[string][]*OAuthAuthorization
 }
 
 // CommentsOrErr returns the Comments value or an error if the edge
@@ -654,6 +663,222 @@ func (_m *User) MarshalJSON() ([]byte, error) {
 		w.field("oauthAuthorizations", prismaList(_m.Edges.OauthAuthorizations))
 	}
 	return w.bytes()
+}
+
+// NamedComments returns the Comments named value or an error if the edge was not
+// loaded in eager-loading with this name.
+func (_m *User) NamedComments(name string) ([]*Comments, error) {
+	if _m.Edges.namedComments == nil {
+		return nil, &NotLoadedError{edge: name}
+	}
+	nodes, ok := _m.Edges.namedComments[name]
+	if !ok {
+		return nil, &NotLoadedError{edge: name}
+	}
+	return nodes, nil
+}
+
+func (_m *User) appendNamedComments(name string, edges ...*Comments) {
+	if _m.Edges.namedComments == nil {
+		_m.Edges.namedComments = make(map[string][]*Comments)
+	}
+	if len(edges) == 0 {
+		_m.Edges.namedComments[name] = []*Comments{}
+	} else {
+		_m.Edges.namedComments[name] = append(_m.Edges.namedComments[name], edges...)
+	}
+}
+
+// NamedItems returns the Items named value or an error if the edge was not
+// loaded in eager-loading with this name.
+func (_m *User) NamedItems(name string) ([]*ItemUser, error) {
+	if _m.Edges.namedItems == nil {
+		return nil, &NotLoadedError{edge: name}
+	}
+	nodes, ok := _m.Edges.namedItems[name]
+	if !ok {
+		return nil, &NotLoadedError{edge: name}
+	}
+	return nodes, nil
+}
+
+func (_m *User) appendNamedItems(name string, edges ...*ItemUser) {
+	if _m.Edges.namedItems == nil {
+		_m.Edges.namedItems = make(map[string][]*ItemUser)
+	}
+	if len(edges) == 0 {
+		_m.Edges.namedItems[name] = []*ItemUser{}
+	} else {
+		_m.Edges.namedItems[name] = append(_m.Edges.namedItems[name], edges...)
+	}
+}
+
+// NamedGroupBuyer returns the GroupBuyer named value or an error if the edge was not
+// loaded in eager-loading with this name.
+func (_m *User) NamedGroupBuyer(name string) ([]*MessagesGroup, error) {
+	if _m.Edges.namedGroupBuyer == nil {
+		return nil, &NotLoadedError{edge: name}
+	}
+	nodes, ok := _m.Edges.namedGroupBuyer[name]
+	if !ok {
+		return nil, &NotLoadedError{edge: name}
+	}
+	return nodes, nil
+}
+
+func (_m *User) appendNamedGroupBuyer(name string, edges ...*MessagesGroup) {
+	if _m.Edges.namedGroupBuyer == nil {
+		_m.Edges.namedGroupBuyer = make(map[string][]*MessagesGroup)
+	}
+	if len(edges) == 0 {
+		_m.Edges.namedGroupBuyer[name] = []*MessagesGroup{}
+	} else {
+		_m.Edges.namedGroupBuyer[name] = append(_m.Edges.namedGroupBuyer[name], edges...)
+	}
+}
+
+// NamedGroupSeller returns the GroupSeller named value or an error if the edge was not
+// loaded in eager-loading with this name.
+func (_m *User) NamedGroupSeller(name string) ([]*MessagesGroup, error) {
+	if _m.Edges.namedGroupSeller == nil {
+		return nil, &NotLoadedError{edge: name}
+	}
+	nodes, ok := _m.Edges.namedGroupSeller[name]
+	if !ok {
+		return nil, &NotLoadedError{edge: name}
+	}
+	return nodes, nil
+}
+
+func (_m *User) appendNamedGroupSeller(name string, edges ...*MessagesGroup) {
+	if _m.Edges.namedGroupSeller == nil {
+		_m.Edges.namedGroupSeller = make(map[string][]*MessagesGroup)
+	}
+	if len(edges) == 0 {
+		_m.Edges.namedGroupSeller[name] = []*MessagesGroup{}
+	} else {
+		_m.Edges.namedGroupSeller[name] = append(_m.Edges.namedGroupSeller[name], edges...)
+	}
+}
+
+// NamedOrderBuyer returns the OrderBuyer named value or an error if the edge was not
+// loaded in eager-loading with this name.
+func (_m *User) NamedOrderBuyer(name string) ([]*Orders, error) {
+	if _m.Edges.namedOrderBuyer == nil {
+		return nil, &NotLoadedError{edge: name}
+	}
+	nodes, ok := _m.Edges.namedOrderBuyer[name]
+	if !ok {
+		return nil, &NotLoadedError{edge: name}
+	}
+	return nodes, nil
+}
+
+func (_m *User) appendNamedOrderBuyer(name string, edges ...*Orders) {
+	if _m.Edges.namedOrderBuyer == nil {
+		_m.Edges.namedOrderBuyer = make(map[string][]*Orders)
+	}
+	if len(edges) == 0 {
+		_m.Edges.namedOrderBuyer[name] = []*Orders{}
+	} else {
+		_m.Edges.namedOrderBuyer[name] = append(_m.Edges.namedOrderBuyer[name], edges...)
+	}
+}
+
+// NamedOrderSeller returns the OrderSeller named value or an error if the edge was not
+// loaded in eager-loading with this name.
+func (_m *User) NamedOrderSeller(name string) ([]*Orders, error) {
+	if _m.Edges.namedOrderSeller == nil {
+		return nil, &NotLoadedError{edge: name}
+	}
+	nodes, ok := _m.Edges.namedOrderSeller[name]
+	if !ok {
+		return nil, &NotLoadedError{edge: name}
+	}
+	return nodes, nil
+}
+
+func (_m *User) appendNamedOrderSeller(name string, edges ...*Orders) {
+	if _m.Edges.namedOrderSeller == nil {
+		_m.Edges.namedOrderSeller = make(map[string][]*Orders)
+	}
+	if len(edges) == 0 {
+		_m.Edges.namedOrderSeller[name] = []*Orders{}
+	} else {
+		_m.Edges.namedOrderSeller[name] = append(_m.Edges.namedOrderSeller[name], edges...)
+	}
+}
+
+// NamedPayoutProblems returns the PayoutProblems named value or an error if the edge was not
+// loaded in eager-loading with this name.
+func (_m *User) NamedPayoutProblems(name string) ([]*PayoutProblems, error) {
+	if _m.Edges.namedPayoutProblems == nil {
+		return nil, &NotLoadedError{edge: name}
+	}
+	nodes, ok := _m.Edges.namedPayoutProblems[name]
+	if !ok {
+		return nil, &NotLoadedError{edge: name}
+	}
+	return nodes, nil
+}
+
+func (_m *User) appendNamedPayoutProblems(name string, edges ...*PayoutProblems) {
+	if _m.Edges.namedPayoutProblems == nil {
+		_m.Edges.namedPayoutProblems = make(map[string][]*PayoutProblems)
+	}
+	if len(edges) == 0 {
+		_m.Edges.namedPayoutProblems[name] = []*PayoutProblems{}
+	} else {
+		_m.Edges.namedPayoutProblems[name] = append(_m.Edges.namedPayoutProblems[name], edges...)
+	}
+}
+
+// NamedOrganizations returns the Organizations named value or an error if the edge was not
+// loaded in eager-loading with this name.
+func (_m *User) NamedOrganizations(name string) ([]*UserOrganization, error) {
+	if _m.Edges.namedOrganizations == nil {
+		return nil, &NotLoadedError{edge: name}
+	}
+	nodes, ok := _m.Edges.namedOrganizations[name]
+	if !ok {
+		return nil, &NotLoadedError{edge: name}
+	}
+	return nodes, nil
+}
+
+func (_m *User) appendNamedOrganizations(name string, edges ...*UserOrganization) {
+	if _m.Edges.namedOrganizations == nil {
+		_m.Edges.namedOrganizations = make(map[string][]*UserOrganization)
+	}
+	if len(edges) == 0 {
+		_m.Edges.namedOrganizations[name] = []*UserOrganization{}
+	} else {
+		_m.Edges.namedOrganizations[name] = append(_m.Edges.namedOrganizations[name], edges...)
+	}
+}
+
+// NamedOauthAuthorizations returns the OauthAuthorizations named value or an error if the edge was not
+// loaded in eager-loading with this name.
+func (_m *User) NamedOauthAuthorizations(name string) ([]*OAuthAuthorization, error) {
+	if _m.Edges.namedOauthAuthorizations == nil {
+		return nil, &NotLoadedError{edge: name}
+	}
+	nodes, ok := _m.Edges.namedOauthAuthorizations[name]
+	if !ok {
+		return nil, &NotLoadedError{edge: name}
+	}
+	return nodes, nil
+}
+
+func (_m *User) appendNamedOauthAuthorizations(name string, edges ...*OAuthAuthorization) {
+	if _m.Edges.namedOauthAuthorizations == nil {
+		_m.Edges.namedOauthAuthorizations = make(map[string][]*OAuthAuthorization)
+	}
+	if len(edges) == 0 {
+		_m.Edges.namedOauthAuthorizations[name] = []*OAuthAuthorization{}
+	} else {
+		_m.Edges.namedOauthAuthorizations[name] = append(_m.Edges.namedOauthAuthorizations[name], edges...)
+	}
 }
 
 // Users is a parsable slice of User.

@@ -122,7 +122,9 @@ func (_u *IdealCustomerProfileUpdate) Mutation() *IdealCustomerProfileMutation {
 
 // Save executes the query and returns the number of nodes affected by the update operation.
 func (_u *IdealCustomerProfileUpdate) Save(ctx context.Context) (int, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return 0, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -149,11 +151,15 @@ func (_u *IdealCustomerProfileUpdate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *IdealCustomerProfileUpdate) defaults() {
+func (_u *IdealCustomerProfileUpdate) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if idealcustomerprofile.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized idealcustomerprofile.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := idealcustomerprofile.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
@@ -351,7 +357,9 @@ func (_u *IdealCustomerProfileUpdateOne) Select(field string, fields ...string) 
 
 // Save executes the query and returns the updated IdealCustomerProfile entity.
 func (_u *IdealCustomerProfileUpdateOne) Save(ctx context.Context) (*IdealCustomerProfile, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -378,11 +386,15 @@ func (_u *IdealCustomerProfileUpdateOne) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *IdealCustomerProfileUpdateOne) defaults() {
+func (_u *IdealCustomerProfileUpdateOne) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if idealcustomerprofile.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized idealcustomerprofile.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := idealcustomerprofile.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // Modify adds a statement modifier for attaching custom logic to the UPDATE statement.

@@ -12,6 +12,7 @@ import (
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/socialset"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/socialsetwritingsample"
 )
 
@@ -95,6 +96,11 @@ func (_c *SocialSetWritingSampleCreate) SetID(v string) *SocialSetWritingSampleC
 	return _c
 }
 
+// SetSocialSet sets the "social_set" edge to the SocialSet entity.
+func (_c *SocialSetWritingSampleCreate) SetSocialSet(v *SocialSet) *SocialSetWritingSampleCreate {
+	return _c.SetSocialSetID(v.ID)
+}
+
 // Mutation returns the SocialSetWritingSampleMutation object of the builder.
 func (_c *SocialSetWritingSampleCreate) Mutation() *SocialSetWritingSampleMutation {
 	return _c.mutation
@@ -102,7 +108,9 @@ func (_c *SocialSetWritingSampleCreate) Mutation() *SocialSetWritingSampleMutati
 
 // Save creates the SocialSetWritingSample in the database.
 func (_c *SocialSetWritingSampleCreate) Save(ctx context.Context) (*SocialSetWritingSample, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -129,11 +137,15 @@ func (_c *SocialSetWritingSampleCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *SocialSetWritingSampleCreate) defaults() {
+func (_c *SocialSetWritingSampleCreate) defaults() error {
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if socialsetwritingsample.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized socialsetwritingsample.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := socialsetwritingsample.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -157,6 +169,9 @@ func (_c *SocialSetWritingSampleCreate) check() error {
 	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
 		return &ValidationError{Name: "created_at", err: errors.New(`ent: missing required field "SocialSetWritingSample.created_at"`)}
+	}
+	if len(_c.mutation.SocialSetIDs()) == 0 {
+		return &ValidationError{Name: "social_set", err: errors.New(`ent: missing required edge "SocialSetWritingSample.social_set"`)}
 	}
 	return nil
 }
@@ -198,10 +213,6 @@ func (_c *SocialSetWritingSampleCreate) createSpec() (*SocialSetWritingSample, *
 		_spec.SetField(socialsetwritingsample.FieldOrganizationID, field.TypeString, value)
 		_node.OrganizationID = value
 	}
-	if value, ok := _c.mutation.SocialSetID(); ok {
-		_spec.SetField(socialsetwritingsample.FieldSocialSetID, field.TypeString, value)
-		_node.SocialSetID = value
-	}
 	if value, ok := _c.mutation.Text(); ok {
 		_spec.SetField(socialsetwritingsample.FieldText, field.TypeString, value)
 		_node.Text = value
@@ -221,6 +232,23 @@ func (_c *SocialSetWritingSampleCreate) createSpec() (*SocialSetWritingSample, *
 	if value, ok := _c.mutation.CreatedAt(); ok {
 		_spec.SetField(socialsetwritingsample.FieldCreatedAt, field.TypeTime, value)
 		_node.CreatedAt = value
+	}
+	if nodes := _c.mutation.SocialSetIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   socialsetwritingsample.SocialSetTable,
+			Columns: []string{socialsetwritingsample.SocialSetColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(socialset.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_node.SocialSetID = nodes[0]
+		_spec.Edges = append(_spec.Edges, edge)
 	}
 	return _node, _spec
 }

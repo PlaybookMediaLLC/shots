@@ -4,6 +4,8 @@ package ent
 
 import (
 	"context"
+	"database/sql/driver"
+	"errors"
 	"fmt"
 	"math"
 
@@ -12,19 +14,35 @@ import (
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/kitexport"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/kitmember"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/kitreviewdecision"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/kitrevision"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/kitsourcepin"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/predicate"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/release"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/releasekit"
 )
 
 // KitRevisionQuery is the builder for querying KitRevision entities.
 type KitRevisionQuery struct {
 	config
-	ctx        *QueryContext
-	order      []kitrevision.OrderOption
-	inters     []Interceptor
-	predicates []predicate.KitRevision
-	loadTotal  []func(context.Context, []*KitRevision) error
-	modifiers  []func(*sql.Selector)
+	ctx                      *QueryContext
+	order                    []kitrevision.OrderOption
+	inters                   []Interceptor
+	predicates               []predicate.KitRevision
+	withKit                  *ReleaseKitQuery
+	withRelease              *ReleaseQuery
+	withMembers              *KitMemberQuery
+	withSourcePins           *KitSourcePinQuery
+	withReviewDecisions      *KitReviewDecisionQuery
+	withExports              *KitExportQuery
+	loadTotal                []func(context.Context, []*KitRevision) error
+	modifiers                []func(*sql.Selector)
+	withNamedMembers         map[string]*KitMemberQuery
+	withNamedSourcePins      map[string]*KitSourcePinQuery
+	withNamedReviewDecisions map[string]*KitReviewDecisionQuery
+	withNamedExports         map[string]*KitExportQuery
 	// intermediate query (i.e. traversal path).
 	sql  *sql.Selector
 	path func(context.Context) (*sql.Selector, error)
@@ -59,6 +77,138 @@ func (_q *KitRevisionQuery) Unique(unique bool) *KitRevisionQuery {
 func (_q *KitRevisionQuery) Order(o ...kitrevision.OrderOption) *KitRevisionQuery {
 	_q.order = append(_q.order, o...)
 	return _q
+}
+
+// QueryKit chains the current query on the "kit" edge.
+func (_q *KitRevisionQuery) QueryKit() *ReleaseKitQuery {
+	query := (&ReleaseKitClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(kitrevision.Table, kitrevision.FieldID, selector),
+			sqlgraph.To(releasekit.Table, releasekit.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, kitrevision.KitTable, kitrevision.KitColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QueryRelease chains the current query on the "release" edge.
+func (_q *KitRevisionQuery) QueryRelease() *ReleaseQuery {
+	query := (&ReleaseClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(kitrevision.Table, kitrevision.FieldID, selector),
+			sqlgraph.To(release.Table, release.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, kitrevision.ReleaseTable, kitrevision.ReleaseColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QueryMembers chains the current query on the "members" edge.
+func (_q *KitRevisionQuery) QueryMembers() *KitMemberQuery {
+	query := (&KitMemberClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(kitrevision.Table, kitrevision.FieldID, selector),
+			sqlgraph.To(kitmember.Table, kitmember.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, kitrevision.MembersTable, kitrevision.MembersColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QuerySourcePins chains the current query on the "source_pins" edge.
+func (_q *KitRevisionQuery) QuerySourcePins() *KitSourcePinQuery {
+	query := (&KitSourcePinClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(kitrevision.Table, kitrevision.FieldID, selector),
+			sqlgraph.To(kitsourcepin.Table, kitsourcepin.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, kitrevision.SourcePinsTable, kitrevision.SourcePinsColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QueryReviewDecisions chains the current query on the "review_decisions" edge.
+func (_q *KitRevisionQuery) QueryReviewDecisions() *KitReviewDecisionQuery {
+	query := (&KitReviewDecisionClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(kitrevision.Table, kitrevision.FieldID, selector),
+			sqlgraph.To(kitreviewdecision.Table, kitreviewdecision.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, kitrevision.ReviewDecisionsTable, kitrevision.ReviewDecisionsColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QueryExports chains the current query on the "exports" edge.
+func (_q *KitRevisionQuery) QueryExports() *KitExportQuery {
+	query := (&KitExportClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(kitrevision.Table, kitrevision.FieldID, selector),
+			sqlgraph.To(kitexport.Table, kitexport.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, kitrevision.ExportsTable, kitrevision.ExportsColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
 }
 
 // First returns the first KitRevision entity from the query.
@@ -248,16 +398,88 @@ func (_q *KitRevisionQuery) Clone() *KitRevisionQuery {
 		return nil
 	}
 	return &KitRevisionQuery{
-		config:     _q.config,
-		ctx:        _q.ctx.Clone(),
-		order:      append([]kitrevision.OrderOption{}, _q.order...),
-		inters:     append([]Interceptor{}, _q.inters...),
-		predicates: append([]predicate.KitRevision{}, _q.predicates...),
+		config:              _q.config,
+		ctx:                 _q.ctx.Clone(),
+		order:               append([]kitrevision.OrderOption{}, _q.order...),
+		inters:              append([]Interceptor{}, _q.inters...),
+		predicates:          append([]predicate.KitRevision{}, _q.predicates...),
+		withKit:             _q.withKit.Clone(),
+		withRelease:         _q.withRelease.Clone(),
+		withMembers:         _q.withMembers.Clone(),
+		withSourcePins:      _q.withSourcePins.Clone(),
+		withReviewDecisions: _q.withReviewDecisions.Clone(),
+		withExports:         _q.withExports.Clone(),
 		// clone intermediate query.
 		sql:       _q.sql.Clone(),
 		path:      _q.path,
 		modifiers: append([]func(*sql.Selector){}, _q.modifiers...),
 	}
+}
+
+// WithKit tells the query-builder to eager-load the nodes that are connected to
+// the "kit" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *KitRevisionQuery) WithKit(opts ...func(*ReleaseKitQuery)) *KitRevisionQuery {
+	query := (&ReleaseKitClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withKit = query
+	return _q
+}
+
+// WithRelease tells the query-builder to eager-load the nodes that are connected to
+// the "release" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *KitRevisionQuery) WithRelease(opts ...func(*ReleaseQuery)) *KitRevisionQuery {
+	query := (&ReleaseClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withRelease = query
+	return _q
+}
+
+// WithMembers tells the query-builder to eager-load the nodes that are connected to
+// the "members" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *KitRevisionQuery) WithMembers(opts ...func(*KitMemberQuery)) *KitRevisionQuery {
+	query := (&KitMemberClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withMembers = query
+	return _q
+}
+
+// WithSourcePins tells the query-builder to eager-load the nodes that are connected to
+// the "source_pins" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *KitRevisionQuery) WithSourcePins(opts ...func(*KitSourcePinQuery)) *KitRevisionQuery {
+	query := (&KitSourcePinClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withSourcePins = query
+	return _q
+}
+
+// WithReviewDecisions tells the query-builder to eager-load the nodes that are connected to
+// the "review_decisions" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *KitRevisionQuery) WithReviewDecisions(opts ...func(*KitReviewDecisionQuery)) *KitRevisionQuery {
+	query := (&KitReviewDecisionClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withReviewDecisions = query
+	return _q
+}
+
+// WithExports tells the query-builder to eager-load the nodes that are connected to
+// the "exports" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *KitRevisionQuery) WithExports(opts ...func(*KitExportQuery)) *KitRevisionQuery {
+	query := (&KitExportClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withExports = query
+	return _q
 }
 
 // GroupBy is used to group vertices by one or more fields/columns.
@@ -331,13 +553,27 @@ func (_q *KitRevisionQuery) prepareQuery(ctx context.Context) error {
 		}
 		_q.sql = prev
 	}
+	if kitrevision.Policy == nil {
+		return errors.New("ent: uninitialized kitrevision.Policy (forgotten import ent/runtime?)")
+	}
+	if err := kitrevision.Policy.EvalQuery(ctx, _q); err != nil {
+		return err
+	}
 	return nil
 }
 
 func (_q *KitRevisionQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*KitRevision, error) {
 	var (
-		nodes = []*KitRevision{}
-		_spec = _q.querySpec()
+		nodes       = []*KitRevision{}
+		_spec       = _q.querySpec()
+		loadedTypes = [6]bool{
+			_q.withKit != nil,
+			_q.withRelease != nil,
+			_q.withMembers != nil,
+			_q.withSourcePins != nil,
+			_q.withReviewDecisions != nil,
+			_q.withExports != nil,
+		}
 	)
 	_spec.ScanValues = func(columns []string) ([]any, error) {
 		return (*KitRevision).scanValues(nil, columns)
@@ -345,6 +581,7 @@ func (_q *KitRevisionQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*
 	_spec.Assign = func(columns []string, values []any) error {
 		node := &KitRevision{config: _q.config}
 		nodes = append(nodes, node)
+		node.Edges.loadedTypes = loadedTypes
 		return node.assignValues(columns, values)
 	}
 	if len(_q.modifiers) > 0 {
@@ -359,12 +596,261 @@ func (_q *KitRevisionQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*
 	if len(nodes) == 0 {
 		return nodes, nil
 	}
+	if query := _q.withKit; query != nil {
+		if err := _q.loadKit(ctx, query, nodes, nil,
+			func(n *KitRevision, e *ReleaseKit) { n.Edges.Kit = e }); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withRelease; query != nil {
+		if err := _q.loadRelease(ctx, query, nodes, nil,
+			func(n *KitRevision, e *Release) { n.Edges.Release = e }); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withMembers; query != nil {
+		if err := _q.loadMembers(ctx, query, nodes,
+			func(n *KitRevision) { n.Edges.Members = []*KitMember{} },
+			func(n *KitRevision, e *KitMember) { n.Edges.Members = append(n.Edges.Members, e) }); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withSourcePins; query != nil {
+		if err := _q.loadSourcePins(ctx, query, nodes,
+			func(n *KitRevision) { n.Edges.SourcePins = []*KitSourcePin{} },
+			func(n *KitRevision, e *KitSourcePin) { n.Edges.SourcePins = append(n.Edges.SourcePins, e) }); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withReviewDecisions; query != nil {
+		if err := _q.loadReviewDecisions(ctx, query, nodes,
+			func(n *KitRevision) { n.Edges.ReviewDecisions = []*KitReviewDecision{} },
+			func(n *KitRevision, e *KitReviewDecision) {
+				n.Edges.ReviewDecisions = append(n.Edges.ReviewDecisions, e)
+			}); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withExports; query != nil {
+		if err := _q.loadExports(ctx, query, nodes,
+			func(n *KitRevision) { n.Edges.Exports = []*KitExport{} },
+			func(n *KitRevision, e *KitExport) { n.Edges.Exports = append(n.Edges.Exports, e) }); err != nil {
+			return nil, err
+		}
+	}
+	for name, query := range _q.withNamedMembers {
+		if err := _q.loadMembers(ctx, query, nodes,
+			func(n *KitRevision) { n.appendNamedMembers(name) },
+			func(n *KitRevision, e *KitMember) { n.appendNamedMembers(name, e) }); err != nil {
+			return nil, err
+		}
+	}
+	for name, query := range _q.withNamedSourcePins {
+		if err := _q.loadSourcePins(ctx, query, nodes,
+			func(n *KitRevision) { n.appendNamedSourcePins(name) },
+			func(n *KitRevision, e *KitSourcePin) { n.appendNamedSourcePins(name, e) }); err != nil {
+			return nil, err
+		}
+	}
+	for name, query := range _q.withNamedReviewDecisions {
+		if err := _q.loadReviewDecisions(ctx, query, nodes,
+			func(n *KitRevision) { n.appendNamedReviewDecisions(name) },
+			func(n *KitRevision, e *KitReviewDecision) { n.appendNamedReviewDecisions(name, e) }); err != nil {
+			return nil, err
+		}
+	}
+	for name, query := range _q.withNamedExports {
+		if err := _q.loadExports(ctx, query, nodes,
+			func(n *KitRevision) { n.appendNamedExports(name) },
+			func(n *KitRevision, e *KitExport) { n.appendNamedExports(name, e) }); err != nil {
+			return nil, err
+		}
+	}
 	for i := range _q.loadTotal {
 		if err := _q.loadTotal[i](ctx, nodes); err != nil {
 			return nil, err
 		}
 	}
 	return nodes, nil
+}
+
+func (_q *KitRevisionQuery) loadKit(ctx context.Context, query *ReleaseKitQuery, nodes []*KitRevision, init func(*KitRevision), assign func(*KitRevision, *ReleaseKit)) error {
+	ids := make([]string, 0, len(nodes))
+	nodeids := make(map[string][]*KitRevision)
+	for i := range nodes {
+		fk := nodes[i].KitID
+		if _, ok := nodeids[fk]; !ok {
+			ids = append(ids, fk)
+		}
+		nodeids[fk] = append(nodeids[fk], nodes[i])
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	query.Where(releasekit.IDIn(ids...))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		nodes, ok := nodeids[n.ID]
+		if !ok {
+			return fmt.Errorf(`unexpected foreign-key "kit_id" returned %v`, n.ID)
+		}
+		for i := range nodes {
+			assign(nodes[i], n)
+		}
+	}
+	return nil
+}
+func (_q *KitRevisionQuery) loadRelease(ctx context.Context, query *ReleaseQuery, nodes []*KitRevision, init func(*KitRevision), assign func(*KitRevision, *Release)) error {
+	ids := make([]string, 0, len(nodes))
+	nodeids := make(map[string][]*KitRevision)
+	for i := range nodes {
+		fk := nodes[i].ReleaseID
+		if _, ok := nodeids[fk]; !ok {
+			ids = append(ids, fk)
+		}
+		nodeids[fk] = append(nodeids[fk], nodes[i])
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	query.Where(release.IDIn(ids...))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		nodes, ok := nodeids[n.ID]
+		if !ok {
+			return fmt.Errorf(`unexpected foreign-key "release_id" returned %v`, n.ID)
+		}
+		for i := range nodes {
+			assign(nodes[i], n)
+		}
+	}
+	return nil
+}
+func (_q *KitRevisionQuery) loadMembers(ctx context.Context, query *KitMemberQuery, nodes []*KitRevision, init func(*KitRevision), assign func(*KitRevision, *KitMember)) error {
+	fks := make([]driver.Value, 0, len(nodes))
+	nodeids := make(map[string]*KitRevision)
+	for i := range nodes {
+		fks = append(fks, nodes[i].ID)
+		nodeids[nodes[i].ID] = nodes[i]
+		if init != nil {
+			init(nodes[i])
+		}
+	}
+	if len(query.ctx.Fields) > 0 {
+		query.ctx.AppendFieldOnce(kitmember.FieldKitRevisionID)
+	}
+	query.Where(predicate.KitMember(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(kitrevision.MembersColumn), fks...))
+	}))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		fk := n.KitRevisionID
+		node, ok := nodeids[fk]
+		if !ok {
+			return fmt.Errorf(`unexpected referenced foreign-key "kit_revision_id" returned %v for node %v`, fk, n.ID)
+		}
+		assign(node, n)
+	}
+	return nil
+}
+func (_q *KitRevisionQuery) loadSourcePins(ctx context.Context, query *KitSourcePinQuery, nodes []*KitRevision, init func(*KitRevision), assign func(*KitRevision, *KitSourcePin)) error {
+	fks := make([]driver.Value, 0, len(nodes))
+	nodeids := make(map[string]*KitRevision)
+	for i := range nodes {
+		fks = append(fks, nodes[i].ID)
+		nodeids[nodes[i].ID] = nodes[i]
+		if init != nil {
+			init(nodes[i])
+		}
+	}
+	if len(query.ctx.Fields) > 0 {
+		query.ctx.AppendFieldOnce(kitsourcepin.FieldKitRevisionID)
+	}
+	query.Where(predicate.KitSourcePin(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(kitrevision.SourcePinsColumn), fks...))
+	}))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		fk := n.KitRevisionID
+		node, ok := nodeids[fk]
+		if !ok {
+			return fmt.Errorf(`unexpected referenced foreign-key "kit_revision_id" returned %v for node %v`, fk, n.ID)
+		}
+		assign(node, n)
+	}
+	return nil
+}
+func (_q *KitRevisionQuery) loadReviewDecisions(ctx context.Context, query *KitReviewDecisionQuery, nodes []*KitRevision, init func(*KitRevision), assign func(*KitRevision, *KitReviewDecision)) error {
+	fks := make([]driver.Value, 0, len(nodes))
+	nodeids := make(map[string]*KitRevision)
+	for i := range nodes {
+		fks = append(fks, nodes[i].ID)
+		nodeids[nodes[i].ID] = nodes[i]
+		if init != nil {
+			init(nodes[i])
+		}
+	}
+	if len(query.ctx.Fields) > 0 {
+		query.ctx.AppendFieldOnce(kitreviewdecision.FieldKitRevisionID)
+	}
+	query.Where(predicate.KitReviewDecision(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(kitrevision.ReviewDecisionsColumn), fks...))
+	}))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		fk := n.KitRevisionID
+		node, ok := nodeids[fk]
+		if !ok {
+			return fmt.Errorf(`unexpected referenced foreign-key "kit_revision_id" returned %v for node %v`, fk, n.ID)
+		}
+		assign(node, n)
+	}
+	return nil
+}
+func (_q *KitRevisionQuery) loadExports(ctx context.Context, query *KitExportQuery, nodes []*KitRevision, init func(*KitRevision), assign func(*KitRevision, *KitExport)) error {
+	fks := make([]driver.Value, 0, len(nodes))
+	nodeids := make(map[string]*KitRevision)
+	for i := range nodes {
+		fks = append(fks, nodes[i].ID)
+		nodeids[nodes[i].ID] = nodes[i]
+		if init != nil {
+			init(nodes[i])
+		}
+	}
+	if len(query.ctx.Fields) > 0 {
+		query.ctx.AppendFieldOnce(kitexport.FieldKitRevisionID)
+	}
+	query.Where(predicate.KitExport(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(kitrevision.ExportsColumn), fks...))
+	}))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		fk := n.KitRevisionID
+		node, ok := nodeids[fk]
+		if !ok {
+			return fmt.Errorf(`unexpected referenced foreign-key "kit_revision_id" returned %v for node %v`, fk, n.ID)
+		}
+		assign(node, n)
+	}
+	return nil
 }
 
 func (_q *KitRevisionQuery) sqlCount(ctx context.Context) (int, error) {
@@ -394,6 +880,12 @@ func (_q *KitRevisionQuery) querySpec() *sqlgraph.QuerySpec {
 			if fields[i] != kitrevision.FieldID {
 				_spec.Node.Columns = append(_spec.Node.Columns, fields[i])
 			}
+		}
+		if _q.withKit != nil {
+			_spec.Node.AddColumnOnce(kitrevision.FieldKitID)
+		}
+		if _q.withRelease != nil {
+			_spec.Node.AddColumnOnce(kitrevision.FieldReleaseID)
 		}
 	}
 	if ps := _q.predicates; len(ps) > 0 {
@@ -484,6 +976,62 @@ func (_q *KitRevisionQuery) ForShare(opts ...sql.LockOption) *KitRevisionQuery {
 func (_q *KitRevisionQuery) Modify(modifiers ...func(s *sql.Selector)) *KitRevisionSelect {
 	_q.modifiers = append(_q.modifiers, modifiers...)
 	return _q.Select()
+}
+
+// WithNamedMembers tells the query-builder to eager-load the nodes that are connected to the "members"
+// edge with the given name. The optional arguments are used to configure the query builder of the edge.
+func (_q *KitRevisionQuery) WithNamedMembers(name string, opts ...func(*KitMemberQuery)) *KitRevisionQuery {
+	query := (&KitMemberClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	if _q.withNamedMembers == nil {
+		_q.withNamedMembers = make(map[string]*KitMemberQuery)
+	}
+	_q.withNamedMembers[name] = query
+	return _q
+}
+
+// WithNamedSourcePins tells the query-builder to eager-load the nodes that are connected to the "source_pins"
+// edge with the given name. The optional arguments are used to configure the query builder of the edge.
+func (_q *KitRevisionQuery) WithNamedSourcePins(name string, opts ...func(*KitSourcePinQuery)) *KitRevisionQuery {
+	query := (&KitSourcePinClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	if _q.withNamedSourcePins == nil {
+		_q.withNamedSourcePins = make(map[string]*KitSourcePinQuery)
+	}
+	_q.withNamedSourcePins[name] = query
+	return _q
+}
+
+// WithNamedReviewDecisions tells the query-builder to eager-load the nodes that are connected to the "review_decisions"
+// edge with the given name. The optional arguments are used to configure the query builder of the edge.
+func (_q *KitRevisionQuery) WithNamedReviewDecisions(name string, opts ...func(*KitReviewDecisionQuery)) *KitRevisionQuery {
+	query := (&KitReviewDecisionClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	if _q.withNamedReviewDecisions == nil {
+		_q.withNamedReviewDecisions = make(map[string]*KitReviewDecisionQuery)
+	}
+	_q.withNamedReviewDecisions[name] = query
+	return _q
+}
+
+// WithNamedExports tells the query-builder to eager-load the nodes that are connected to the "exports"
+// edge with the given name. The optional arguments are used to configure the query builder of the edge.
+func (_q *KitRevisionQuery) WithNamedExports(name string, opts ...func(*KitExportQuery)) *KitRevisionQuery {
+	query := (&KitExportClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	if _q.withNamedExports == nil {
+		_q.withNamedExports = make(map[string]*KitExportQuery)
+	}
+	_q.withNamedExports[name] = query
+	return _q
 }
 
 // KitRevisionGroupBy is the group-by builder for KitRevision entities.

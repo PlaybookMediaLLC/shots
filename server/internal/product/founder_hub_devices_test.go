@@ -131,7 +131,7 @@ func TestFounderHubDeviceCommandsArePrivateAndClaimedOnlyOnce(t *testing.T) {
 	if err != nil || privateComplete.Result != privateResult.Result {
 		t.Fatal("encrypted result did not round trip", err)
 	}
-	expiring, err := w.repo.client.PlatformFounderHubDeviceCommand.Create().SetID(created.ID + "expired").SetUserID(w.owner.UserID).SetDeviceID(input.DeviceID).SetKind(input.Kind).SetArgument(input.Argument).SetExpiresAt(time.Now().Add(-time.Second)).Save(w.ctx)
+	expiring, err := w.repo.client.PlatformFounderHubDeviceCommand.Create().SetID(created.ID + "expired").SetUserID(w.owner.UserID).SetDeviceID(input.DeviceID).SetKind(input.Kind).SetArgument(input.Argument).SetExpiresAt(time.Now().Add(-time.Second)).Save(testFixtureCtx(w.ctx))
 	if err != nil {
 		t.Fatal(err)
 	}

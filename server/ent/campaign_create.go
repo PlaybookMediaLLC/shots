@@ -13,6 +13,12 @@ import (
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/campaign"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/campaignasset"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/campaignpost"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/contentangle"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/contentdraft"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/productsurface"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/release"
 )
 
 // CampaignCreate is the builder for creating a Campaign entity.
@@ -187,6 +193,76 @@ func (_c *CampaignCreate) SetID(v string) *CampaignCreate {
 	return _c
 }
 
+// SetRelease sets the "release" edge to the Release entity.
+func (_c *CampaignCreate) SetRelease(v *Release) *CampaignCreate {
+	return _c.SetReleaseID(v.ID)
+}
+
+// SetProductSurface sets the "product_surface" edge to the ProductSurface entity.
+func (_c *CampaignCreate) SetProductSurface(v *ProductSurface) *CampaignCreate {
+	return _c.SetProductSurfaceID(v.ID)
+}
+
+// AddAngleIDs adds the "angles" edge to the ContentAngle entity by IDs.
+func (_c *CampaignCreate) AddAngleIDs(ids ...string) *CampaignCreate {
+	_c.mutation.AddAngleIDs(ids...)
+	return _c
+}
+
+// AddAngles adds the "angles" edges to the ContentAngle entity.
+func (_c *CampaignCreate) AddAngles(v ...*ContentAngle) *CampaignCreate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddAngleIDs(ids...)
+}
+
+// AddPostIDs adds the "posts" edge to the CampaignPost entity by IDs.
+func (_c *CampaignCreate) AddPostIDs(ids ...string) *CampaignCreate {
+	_c.mutation.AddPostIDs(ids...)
+	return _c
+}
+
+// AddPosts adds the "posts" edges to the CampaignPost entity.
+func (_c *CampaignCreate) AddPosts(v ...*CampaignPost) *CampaignCreate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddPostIDs(ids...)
+}
+
+// AddAssetIDs adds the "assets" edge to the CampaignAsset entity by IDs.
+func (_c *CampaignCreate) AddAssetIDs(ids ...string) *CampaignCreate {
+	_c.mutation.AddAssetIDs(ids...)
+	return _c
+}
+
+// AddAssets adds the "assets" edges to the CampaignAsset entity.
+func (_c *CampaignCreate) AddAssets(v ...*CampaignAsset) *CampaignCreate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddAssetIDs(ids...)
+}
+
+// AddContentDraftIDs adds the "content_drafts" edge to the ContentDraft entity by IDs.
+func (_c *CampaignCreate) AddContentDraftIDs(ids ...string) *CampaignCreate {
+	_c.mutation.AddContentDraftIDs(ids...)
+	return _c
+}
+
+// AddContentDrafts adds the "content_drafts" edges to the ContentDraft entity.
+func (_c *CampaignCreate) AddContentDrafts(v ...*ContentDraft) *CampaignCreate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddContentDraftIDs(ids...)
+}
+
 // Mutation returns the CampaignMutation object of the builder.
 func (_c *CampaignCreate) Mutation() *CampaignMutation {
 	return _c.mutation
@@ -194,7 +270,9 @@ func (_c *CampaignCreate) Mutation() *CampaignMutation {
 
 // Save creates the Campaign in the database.
 func (_c *CampaignCreate) Save(ctx context.Context) (*Campaign, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -221,19 +299,26 @@ func (_c *CampaignCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *CampaignCreate) defaults() {
+func (_c *CampaignCreate) defaults() error {
 	if _, ok := _c.mutation.Status(); !ok {
 		v := campaign.DefaultStatus
 		_c.mutation.SetStatus(v)
 	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if campaign.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized campaign.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := campaign.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
 	if _, ok := _c.mutation.UpdatedAt(); !ok {
+		if campaign.DefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized campaign.DefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := campaign.DefaultUpdatedAt()
 		_c.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -325,14 +410,6 @@ func (_c *CampaignCreate) createSpec() (*Campaign, *sqlgraph.CreateSpec) {
 		_spec.SetField(campaign.FieldStatus, field.TypeEnum, value)
 		_node.Status = value
 	}
-	if value, ok := _c.mutation.ReleaseID(); ok {
-		_spec.SetField(campaign.FieldReleaseID, field.TypeString, value)
-		_node.ReleaseID = &value
-	}
-	if value, ok := _c.mutation.ProductSurfaceID(); ok {
-		_spec.SetField(campaign.FieldProductSurfaceID, field.TypeString, value)
-		_node.ProductSurfaceID = &value
-	}
 	if value, ok := _c.mutation.CreatedByUserID(); ok {
 		_spec.SetField(campaign.FieldCreatedByUserID, field.TypeString, value)
 		_node.CreatedByUserID = &value
@@ -348,6 +425,104 @@ func (_c *CampaignCreate) createSpec() (*Campaign, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.UpdatedAt(); ok {
 		_spec.SetField(campaign.FieldUpdatedAt, field.TypeTime, value)
 		_node.UpdatedAt = value
+	}
+	if nodes := _c.mutation.ReleaseIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   campaign.ReleaseTable,
+			Columns: []string{campaign.ReleaseColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(release.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_node.ReleaseID = &nodes[0]
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.ProductSurfaceIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   campaign.ProductSurfaceTable,
+			Columns: []string{campaign.ProductSurfaceColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(productsurface.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_node.ProductSurfaceID = &nodes[0]
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.AnglesIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   campaign.AnglesTable,
+			Columns: []string{campaign.AnglesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(contentangle.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.PostsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   campaign.PostsTable,
+			Columns: []string{campaign.PostsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(campaignpost.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.AssetsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   campaign.AssetsTable,
+			Columns: []string{campaign.AssetsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(campaignasset.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.ContentDraftsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   campaign.ContentDraftsTable,
+			Columns: []string{campaign.ContentDraftsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(contentdraft.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
 	}
 	return _node, _spec
 }

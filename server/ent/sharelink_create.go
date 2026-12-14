@@ -206,7 +206,9 @@ func (_c *ShareLinkCreate) Mutation() *ShareLinkMutation {
 
 // Save creates the ShareLink in the database.
 func (_c *ShareLinkCreate) Save(ctx context.Context) (*ShareLink, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -233,19 +235,26 @@ func (_c *ShareLinkCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *ShareLinkCreate) defaults() {
+func (_c *ShareLinkCreate) defaults() error {
 	if _, ok := _c.mutation.Access(); !ok {
 		v := sharelink.DefaultAccess
 		_c.mutation.SetAccess(v)
 	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if sharelink.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized sharelink.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := sharelink.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
 	if _, ok := _c.mutation.UpdatedAt(); !ok {
+		if sharelink.DefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized sharelink.DefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := sharelink.DefaultUpdatedAt()
 		_c.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.

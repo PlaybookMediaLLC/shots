@@ -62,7 +62,9 @@ func (_c *SocialTenantBindingCreate) Mutation() *SocialTenantBindingMutation {
 
 // Save creates the SocialTenantBinding in the database.
 func (_c *SocialTenantBindingCreate) Save(ctx context.Context) (*SocialTenantBinding, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -89,11 +91,15 @@ func (_c *SocialTenantBindingCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *SocialTenantBindingCreate) defaults() {
+func (_c *SocialTenantBindingCreate) defaults() error {
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if socialtenantbinding.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized socialtenantbinding.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := socialtenantbinding.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.

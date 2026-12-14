@@ -88,6 +88,14 @@ func (_u *ContentDraftTagUpdate) ExecX(ctx context.Context) {
 	}
 }
 
+// check runs all checks and user-defined validators on the builder.
+func (_u *ContentDraftTagUpdate) check() error {
+	if _u.mutation.SocialSetCleared() && len(_u.mutation.SocialSetIDs()) > 0 {
+		return errors.New(`ent: clearing a required unique edge "ContentDraftTag.social_set"`)
+	}
+	return nil
+}
+
 // Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
 func (_u *ContentDraftTagUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *ContentDraftTagUpdate {
 	_u.modifiers = append(_u.modifiers, modifiers...)
@@ -95,6 +103,9 @@ func (_u *ContentDraftTagUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder))
 }
 
 func (_u *ContentDraftTagUpdate) sqlSave(ctx context.Context) (_node int, err error) {
+	if err := _u.check(); err != nil {
+		return _node, err
+	}
 	_spec := sqlgraph.NewUpdateSpec(contentdrafttag.Table, contentdrafttag.Columns, sqlgraph.NewFieldSpec(contentdrafttag.FieldID, field.TypeString))
 	if ps := _u.mutation.predicates; len(ps) > 0 {
 		_spec.Predicate = func(selector *sql.Selector) {
@@ -204,6 +215,14 @@ func (_u *ContentDraftTagUpdateOne) ExecX(ctx context.Context) {
 	}
 }
 
+// check runs all checks and user-defined validators on the builder.
+func (_u *ContentDraftTagUpdateOne) check() error {
+	if _u.mutation.SocialSetCleared() && len(_u.mutation.SocialSetIDs()) > 0 {
+		return errors.New(`ent: clearing a required unique edge "ContentDraftTag.social_set"`)
+	}
+	return nil
+}
+
 // Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
 func (_u *ContentDraftTagUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *ContentDraftTagUpdateOne {
 	_u.modifiers = append(_u.modifiers, modifiers...)
@@ -211,6 +230,9 @@ func (_u *ContentDraftTagUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilde
 }
 
 func (_u *ContentDraftTagUpdateOne) sqlSave(ctx context.Context) (_node *ContentDraftTag, err error) {
+	if err := _u.check(); err != nil {
+		return _node, err
+	}
 	_spec := sqlgraph.NewUpdateSpec(contentdrafttag.Table, contentdrafttag.Columns, sqlgraph.NewFieldSpec(contentdrafttag.FieldID, field.TypeString))
 	id, ok := _u.mutation.ID()
 	if !ok {

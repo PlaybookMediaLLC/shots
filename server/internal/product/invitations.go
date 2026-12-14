@@ -84,6 +84,7 @@ func (c *Configuration) sendInvitation(ctx context.Context, detail *InvitationDe
 }
 
 func (c *Configuration) InviteMember(ctx context.Context, actor Actor, email, role string) (*InvitationDetail, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	email = strings.ToLower(strings.TrimSpace(email))
 	address, err := mail.ParseAddress(email)
 	if err != nil || address.Address != email || len(email) > 320 || !ValidAssignableRole(role) {
@@ -155,6 +156,7 @@ func (c *Configuration) InviteMember(ctx context.Context, actor Actor, email, ro
 }
 
 func (c *Configuration) ResendInvitation(ctx context.Context, actor Actor, invitationID string) (*InvitationDetail, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	tx, err := c.client.Tx(ctx)
 	if err != nil {
 		return nil, err
@@ -196,6 +198,7 @@ func (c *Configuration) ResendInvitation(ctx context.Context, actor Actor, invit
 // CancelInvitation returns the canonical canceled invitation to Better Auth.
 // Existing product callers use RevokeInvitation, which shares this transaction.
 func (c *Configuration) CancelInvitation(ctx context.Context, actor Actor, invitationID string) (*RecipientInvitation, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	tx, err := c.client.Tx(ctx)
 	if err != nil {
 		return nil, err
@@ -230,6 +233,7 @@ func (c *Configuration) CancelInvitation(ctx context.Context, actor Actor, invit
 }
 
 func (c *Configuration) RevokeInvitation(ctx context.Context, actor Actor, invitationID string) error {
+	ctx = ensureActorViewer(ctx, actor)
 	_, err := c.CancelInvitation(ctx, actor, invitationID)
 	return err
 }

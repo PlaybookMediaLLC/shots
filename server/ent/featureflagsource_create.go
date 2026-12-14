@@ -142,7 +142,9 @@ func (_c *FeatureFlagSourceCreate) Mutation() *FeatureFlagSourceMutation {
 
 // Save creates the FeatureFlagSource in the database.
 func (_c *FeatureFlagSourceCreate) Save(ctx context.Context) (*FeatureFlagSource, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -169,7 +171,7 @@ func (_c *FeatureFlagSourceCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *FeatureFlagSourceCreate) defaults() {
+func (_c *FeatureFlagSourceCreate) defaults() error {
 	if _, ok := _c.mutation.Environment(); !ok {
 		v := featureflagsource.DefaultEnvironment
 		_c.mutation.SetEnvironment(v)
@@ -179,13 +181,20 @@ func (_c *FeatureFlagSourceCreate) defaults() {
 		_c.mutation.SetEnabled(v)
 	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if featureflagsource.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized featureflagsource.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := featureflagsource.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
 	if _, ok := _c.mutation.UpdatedAt(); !ok {
+		if featureflagsource.DefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized featureflagsource.DefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := featureflagsource.DefaultUpdatedAt()
 		_c.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.

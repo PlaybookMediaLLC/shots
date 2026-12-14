@@ -160,7 +160,9 @@ func (_c *GitHubRecoveryScanCreate) Mutation() *GitHubRecoveryScanMutation {
 
 // Save creates the GitHubRecoveryScan in the database.
 func (_c *GitHubRecoveryScanCreate) Save(ctx context.Context) (*GitHubRecoveryScan, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -187,7 +189,7 @@ func (_c *GitHubRecoveryScanCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *GitHubRecoveryScanCreate) defaults() {
+func (_c *GitHubRecoveryScanCreate) defaults() error {
 	if _, ok := _c.mutation.Cursor(); !ok {
 		v := githubrecoveryscan.DefaultCursor
 		_c.mutation.SetCursor(v)
@@ -205,9 +207,13 @@ func (_c *GitHubRecoveryScanCreate) defaults() {
 		_c.mutation.SetGap(v)
 	}
 	if _, ok := _c.mutation.UpdatedAt(); !ok {
+		if githubrecoveryscan.DefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized githubrecoveryscan.DefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := githubrecoveryscan.DefaultUpdatedAt()
 		_c.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.

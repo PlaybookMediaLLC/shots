@@ -938,6 +938,29 @@ func HasScheduledPostsWith(preds ...predicate.ScheduledPost) predicate.ChannelCo
 	})
 }
 
+// HasSocialSet applies the HasEdge predicate on the "social_set" edge.
+func HasSocialSet() predicate.ChannelConnection {
+	return predicate.ChannelConnection(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, SocialSetTable, SocialSetColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasSocialSetWith applies the HasEdge predicate on the "social_set" edge with a given conditions (other predicates).
+func HasSocialSetWith(preds ...predicate.SocialSet) predicate.ChannelConnection {
+	return predicate.ChannelConnection(func(s *sql.Selector) {
+		step := newSocialSetStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
+}
+
 // And groups predicates with the AND operator between them.
 func And(predicates ...predicate.ChannelConnection) predicate.ChannelConnection {
 	return predicate.ChannelConnection(sql.AndPredicates(predicates...))

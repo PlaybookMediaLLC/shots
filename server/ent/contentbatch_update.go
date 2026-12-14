@@ -76,7 +76,9 @@ func (_u *ContentBatchUpdate) Mutation() *ContentBatchMutation {
 
 // Save executes the query and returns the number of nodes affected by the update operation.
 func (_u *ContentBatchUpdate) Save(ctx context.Context) (int, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return 0, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -103,11 +105,15 @@ func (_u *ContentBatchUpdate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *ContentBatchUpdate) defaults() {
+func (_u *ContentBatchUpdate) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if contentbatch.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized contentbatch.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := contentbatch.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
@@ -222,7 +228,9 @@ func (_u *ContentBatchUpdateOne) Select(field string, fields ...string) *Content
 
 // Save executes the query and returns the updated ContentBatch entity.
 func (_u *ContentBatchUpdateOne) Save(ctx context.Context) (*ContentBatch, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -249,11 +257,15 @@ func (_u *ContentBatchUpdateOne) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *ContentBatchUpdateOne) defaults() {
+func (_u *ContentBatchUpdateOne) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if contentbatch.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized contentbatch.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := contentbatch.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // Modify adds a statement modifier for attaching custom logic to the UPDATE statement.

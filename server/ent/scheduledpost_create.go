@@ -12,9 +12,14 @@ import (
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/asset"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/campaignpost"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/channelconnection"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/contentdraft"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/creativevariant"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/publicationattempt"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/scheduledpost"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/socialset"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/postoptions"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/thread"
 )
@@ -478,6 +483,26 @@ func (_c *ScheduledPostCreate) SetChannelConnection(v *ChannelConnection) *Sched
 	return _c.SetChannelConnectionID(v.ID)
 }
 
+// SetSocialSet sets the "social_set" edge to the SocialSet entity.
+func (_c *ScheduledPostCreate) SetSocialSet(v *SocialSet) *ScheduledPostCreate {
+	return _c.SetSocialSetID(v.ID)
+}
+
+// SetContentDraft sets the "content_draft" edge to the ContentDraft entity.
+func (_c *ScheduledPostCreate) SetContentDraft(v *ContentDraft) *ScheduledPostCreate {
+	return _c.SetContentDraftID(v.ID)
+}
+
+// SetVariant sets the "variant" edge to the CreativeVariant entity.
+func (_c *ScheduledPostCreate) SetVariant(v *CreativeVariant) *ScheduledPostCreate {
+	return _c.SetVariantID(v.ID)
+}
+
+// SetAsset sets the "asset" edge to the Asset entity.
+func (_c *ScheduledPostCreate) SetAsset(v *Asset) *ScheduledPostCreate {
+	return _c.SetAssetID(v.ID)
+}
+
 // AddAttemptIDs adds the "attempts" edge to the PublicationAttempt entity by IDs.
 func (_c *ScheduledPostCreate) AddAttemptIDs(ids ...string) *ScheduledPostCreate {
 	_c.mutation.AddAttemptIDs(ids...)
@@ -493,6 +518,25 @@ func (_c *ScheduledPostCreate) AddAttempts(v ...*PublicationAttempt) *ScheduledP
 	return _c.AddAttemptIDs(ids...)
 }
 
+// SetCampaignPostID sets the "campaign_post" edge to the CampaignPost entity by ID.
+func (_c *ScheduledPostCreate) SetCampaignPostID(id string) *ScheduledPostCreate {
+	_c.mutation.SetCampaignPostID(id)
+	return _c
+}
+
+// SetNillableCampaignPostID sets the "campaign_post" edge to the CampaignPost entity by ID if the given value is not nil.
+func (_c *ScheduledPostCreate) SetNillableCampaignPostID(id *string) *ScheduledPostCreate {
+	if id != nil {
+		_c = _c.SetCampaignPostID(*id)
+	}
+	return _c
+}
+
+// SetCampaignPost sets the "campaign_post" edge to the CampaignPost entity.
+func (_c *ScheduledPostCreate) SetCampaignPost(v *CampaignPost) *ScheduledPostCreate {
+	return _c.SetCampaignPostID(v.ID)
+}
+
 // Mutation returns the ScheduledPostMutation object of the builder.
 func (_c *ScheduledPostCreate) Mutation() *ScheduledPostMutation {
 	return _c.mutation
@@ -500,7 +544,9 @@ func (_c *ScheduledPostCreate) Mutation() *ScheduledPostMutation {
 
 // Save creates the ScheduledPost in the database.
 func (_c *ScheduledPostCreate) Save(ctx context.Context) (*ScheduledPost, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -527,7 +573,7 @@ func (_c *ScheduledPostCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *ScheduledPostCreate) defaults() {
+func (_c *ScheduledPostCreate) defaults() error {
 	if _, ok := _c.mutation.Status(); !ok {
 		v := scheduledpost.DefaultStatus
 		_c.mutation.SetStatus(v)
@@ -537,13 +583,20 @@ func (_c *ScheduledPostCreate) defaults() {
 		_c.mutation.SetXLinksStrippedCount(v)
 	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if scheduledpost.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized scheduledpost.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := scheduledpost.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
 	if _, ok := _c.mutation.UpdatedAt(); !ok {
+		if scheduledpost.DefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized scheduledpost.DefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := scheduledpost.DefaultUpdatedAt()
 		_c.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -633,18 +686,6 @@ func (_c *ScheduledPostCreate) createSpec() (*ScheduledPost, *sqlgraph.CreateSpe
 		_spec.SetField(scheduledpost.FieldOrganizationID, field.TypeString, value)
 		_node.OrganizationID = value
 	}
-	if value, ok := _c.mutation.VariantID(); ok {
-		_spec.SetField(scheduledpost.FieldVariantID, field.TypeString, value)
-		_node.VariantID = &value
-	}
-	if value, ok := _c.mutation.ContentDraftID(); ok {
-		_spec.SetField(scheduledpost.FieldContentDraftID, field.TypeString, value)
-		_node.ContentDraftID = &value
-	}
-	if value, ok := _c.mutation.AssetID(); ok {
-		_spec.SetField(scheduledpost.FieldAssetID, field.TypeString, value)
-		_node.AssetID = &value
-	}
 	if value, ok := _c.mutation.AssetIds(); ok {
 		_spec.SetField(scheduledpost.FieldAssetIds, field.TypeJSON, value)
 		_node.AssetIds = value
@@ -712,10 +753,6 @@ func (_c *ScheduledPostCreate) createSpec() (*ScheduledPost, *sqlgraph.CreateSpe
 	if value, ok := _c.mutation.TriggerRunID(); ok {
 		_spec.SetField(scheduledpost.FieldTriggerRunID, field.TypeString, value)
 		_node.TriggerRunID = &value
-	}
-	if value, ok := _c.mutation.SocialSetID(); ok {
-		_spec.SetField(scheduledpost.FieldSocialSetID, field.TypeString, value)
-		_node.SocialSetID = &value
 	}
 	if value, ok := _c.mutation.ScheduleMode(); ok {
 		_spec.SetField(scheduledpost.FieldScheduleMode, field.TypeEnum, value)
@@ -786,6 +823,74 @@ func (_c *ScheduledPostCreate) createSpec() (*ScheduledPost, *sqlgraph.CreateSpe
 		_node.ChannelConnectionID = nodes[0]
 		_spec.Edges = append(_spec.Edges, edge)
 	}
+	if nodes := _c.mutation.SocialSetIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   scheduledpost.SocialSetTable,
+			Columns: []string{scheduledpost.SocialSetColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(socialset.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_node.SocialSetID = &nodes[0]
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.ContentDraftIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   scheduledpost.ContentDraftTable,
+			Columns: []string{scheduledpost.ContentDraftColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(contentdraft.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_node.ContentDraftID = &nodes[0]
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.VariantIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   scheduledpost.VariantTable,
+			Columns: []string{scheduledpost.VariantColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(creativevariant.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_node.VariantID = &nodes[0]
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.AssetIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   scheduledpost.AssetTable,
+			Columns: []string{scheduledpost.AssetColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(asset.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_node.AssetID = &nodes[0]
+		_spec.Edges = append(_spec.Edges, edge)
+	}
 	if nodes := _c.mutation.AttemptsIDs(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{
 			Rel:     sqlgraph.O2M,
@@ -795,6 +900,22 @@ func (_c *ScheduledPostCreate) createSpec() (*ScheduledPost, *sqlgraph.CreateSpe
 			Bidi:    false,
 			Target: &sqlgraph.EdgeTarget{
 				IDSpec: sqlgraph.NewFieldSpec(publicationattempt.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.CampaignPostIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2O,
+			Inverse: false,
+			Table:   scheduledpost.CampaignPostTable,
+			Columns: []string{scheduledpost.CampaignPostColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(campaignpost.FieldID, field.TypeString),
 			},
 		}
 		for _, k := range nodes {

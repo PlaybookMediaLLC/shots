@@ -84,7 +84,9 @@ func (_u *ContentDraftFinisherUpdate) Mutation() *ContentDraftFinisherMutation {
 
 // Save executes the query and returns the number of nodes affected by the update operation.
 func (_u *ContentDraftFinisherUpdate) Save(ctx context.Context) (int, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return 0, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -111,11 +113,23 @@ func (_u *ContentDraftFinisherUpdate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *ContentDraftFinisherUpdate) defaults() {
+func (_u *ContentDraftFinisherUpdate) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if contentdraftfinisher.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized contentdraftfinisher.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := contentdraftfinisher.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
+}
+
+// check runs all checks and user-defined validators on the builder.
+func (_u *ContentDraftFinisherUpdate) check() error {
+	if _u.mutation.SocialSetCleared() && len(_u.mutation.SocialSetIDs()) > 0 {
+		return errors.New(`ent: clearing a required unique edge "ContentDraftFinisher.social_set"`)
+	}
+	return nil
 }
 
 // Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
@@ -125,6 +139,9 @@ func (_u *ContentDraftFinisherUpdate) Modify(modifiers ...func(u *sql.UpdateBuil
 }
 
 func (_u *ContentDraftFinisherUpdate) sqlSave(ctx context.Context) (_node int, err error) {
+	if err := _u.check(); err != nil {
+		return _node, err
+	}
 	_spec := sqlgraph.NewUpdateSpec(contentdraftfinisher.Table, contentdraftfinisher.Columns, sqlgraph.NewFieldSpec(contentdraftfinisher.FieldID, field.TypeString))
 	if ps := _u.mutation.predicates; len(ps) > 0 {
 		_spec.Predicate = func(selector *sql.Selector) {
@@ -235,7 +252,9 @@ func (_u *ContentDraftFinisherUpdateOne) Select(field string, fields ...string) 
 
 // Save executes the query and returns the updated ContentDraftFinisher entity.
 func (_u *ContentDraftFinisherUpdateOne) Save(ctx context.Context) (*ContentDraftFinisher, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -262,11 +281,23 @@ func (_u *ContentDraftFinisherUpdateOne) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *ContentDraftFinisherUpdateOne) defaults() {
+func (_u *ContentDraftFinisherUpdateOne) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if contentdraftfinisher.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized contentdraftfinisher.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := contentdraftfinisher.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
+}
+
+// check runs all checks and user-defined validators on the builder.
+func (_u *ContentDraftFinisherUpdateOne) check() error {
+	if _u.mutation.SocialSetCleared() && len(_u.mutation.SocialSetIDs()) > 0 {
+		return errors.New(`ent: clearing a required unique edge "ContentDraftFinisher.social_set"`)
+	}
+	return nil
 }
 
 // Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
@@ -276,6 +307,9 @@ func (_u *ContentDraftFinisherUpdateOne) Modify(modifiers ...func(u *sql.UpdateB
 }
 
 func (_u *ContentDraftFinisherUpdateOne) sqlSave(ctx context.Context) (_node *ContentDraftFinisher, err error) {
+	if err := _u.check(); err != nil {
+		return _node, err
+	}
 	_spec := sqlgraph.NewUpdateSpec(contentdraftfinisher.Table, contentdraftfinisher.Columns, sqlgraph.NewFieldSpec(contentdraftfinisher.FieldID, field.TypeString))
 	id, ok := _u.mutation.ID()
 	if !ok {

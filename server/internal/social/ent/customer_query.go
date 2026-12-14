@@ -5,6 +5,7 @@ package ent
 import (
 	"context"
 	"database/sql/driver"
+	"errors"
 	"fmt"
 	"math"
 
@@ -22,13 +23,14 @@ import (
 // CustomerQuery is the builder for querying Customer entities.
 type CustomerQuery struct {
 	config
-	ctx              *QueryContext
-	order            []customer.OrderOption
-	inters           []Interceptor
-	predicates       []predicate.Customer
-	withOrganization *OrganizationQuery
-	withIntegrations *IntegrationQuery
-	modifiers        []func(*sql.Selector)
+	ctx                   *QueryContext
+	order                 []customer.OrderOption
+	inters                []Interceptor
+	predicates            []predicate.Customer
+	withOrganization      *OrganizationQuery
+	withIntegrations      *IntegrationQuery
+	modifiers             []func(*sql.Selector)
+	withNamedIntegrations map[string]*IntegrationQuery
 	// intermediate query (i.e. traversal path).
 	sql  *sql.Selector
 	path func(context.Context) (*sql.Selector, error)
@@ -338,12 +340,12 @@ func (_q *CustomerQuery) WithIntegrations(opts ...func(*IntegrationQuery)) *Cust
 // Example:
 //
 //	var v []struct {
-//		Name string `json:"name,omitempty"`
+//		OrgID string `json:"org_id,omitempty"`
 //		Count int `json:"count,omitempty"`
 //	}
 //
 //	client.Customer.Query().
-//		GroupBy(customer.FieldName).
+//		GroupBy(customer.FieldOrgID).
 //		Aggregate(ent.Count()).
 //		Scan(ctx, &v)
 func (_q *CustomerQuery) GroupBy(field string, fields ...string) *CustomerGroupBy {
@@ -361,11 +363,11 @@ func (_q *CustomerQuery) GroupBy(field string, fields ...string) *CustomerGroupB
 // Example:
 //
 //	var v []struct {
-//		Name string `json:"name,omitempty"`
+//		OrgID string `json:"org_id,omitempty"`
 //	}
 //
 //	client.Customer.Query().
-//		Select(customer.FieldName).
+//		Select(customer.FieldOrgID).
 //		Scan(ctx, &v)
 func (_q *CustomerQuery) Select(fields ...string) *CustomerSelect {
 	_q.ctx.Fields = append(_q.ctx.Fields, fields...)
@@ -402,6 +404,12 @@ func (_q *CustomerQuery) prepareQuery(ctx context.Context) error {
 			return err
 		}
 		_q.sql = prev
+	}
+	if customer.Policy == nil {
+		return errors.New("ent: uninitialized customer.Policy (forgotten import ent/runtime?)")
+	}
+	if err := customer.Policy.EvalQuery(ctx, _q); err != nil {
+		return err
 	}
 	return nil
 }
@@ -446,6 +454,13 @@ func (_q *CustomerQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Cus
 		if err := _q.loadIntegrations(ctx, query, nodes,
 			func(n *Customer) { n.Edges.Integrations = []*Integration{} },
 			func(n *Customer, e *Integration) { n.Edges.Integrations = append(n.Edges.Integrations, e) }); err != nil {
+			return nil, err
+		}
+	}
+	for name, query := range _q.withNamedIntegrations {
+		if err := _q.loadIntegrations(ctx, query, nodes,
+			func(n *Customer) { n.appendNamedIntegrations(name) },
+			func(n *Customer, e *Integration) { n.appendNamedIntegrations(name, e) }); err != nil {
 			return nil, err
 		}
 	}
@@ -635,6 +650,20 @@ func (_q *CustomerQuery) ForShare(opts ...sql.LockOption) *CustomerQuery {
 func (_q *CustomerQuery) Modify(modifiers ...func(s *sql.Selector)) *CustomerSelect {
 	_q.modifiers = append(_q.modifiers, modifiers...)
 	return _q.Select()
+}
+
+// WithNamedIntegrations tells the query-builder to eager-load the nodes that are connected to the "integrations"
+// edge with the given name. The optional arguments are used to configure the query builder of the edge.
+func (_q *CustomerQuery) WithNamedIntegrations(name string, opts ...func(*IntegrationQuery)) *CustomerQuery {
+	query := (&IntegrationClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	if _q.withNamedIntegrations == nil {
+		_q.withNamedIntegrations = make(map[string]*IntegrationQuery)
+	}
+	_q.withNamedIntegrations[name] = query
+	return _q
 }
 
 // CustomerGroupBy is the group-by builder for Customer entities.

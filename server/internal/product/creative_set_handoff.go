@@ -38,6 +38,7 @@ func handoffID(value string) string {
 
 // Attach a delivered snapshot atomically. Replays return the same candidate; revisions never rewrite earlier candidates.
 func (c *Configuration) AttachCreativeSetDelivery(ctx context.Context, actor Actor, setID string, input CreativeSetHandoffInput) (*CreativeSetHandoffResult, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeRoles(ctx, actor, launchEditRoles...); err != nil {
 		return nil, err
 	}

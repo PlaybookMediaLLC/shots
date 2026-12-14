@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"entgo.io/ent/dialect/sql"
+	"entgo.io/ent/dialect/sql/sqlgraph"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/predicate"
 )
 
@@ -492,6 +493,29 @@ func ErrorClassEqualFold(v string) predicate.WebhookDeliveryAttempt {
 // ErrorClassContainsFold applies the ContainsFold predicate on the "error_class" field.
 func ErrorClassContainsFold(v string) predicate.WebhookDeliveryAttempt {
 	return predicate.WebhookDeliveryAttempt(sql.FieldContainsFold(FieldErrorClass, v))
+}
+
+// HasDelivery applies the HasEdge predicate on the "delivery" edge.
+func HasDelivery() predicate.WebhookDeliveryAttempt {
+	return predicate.WebhookDeliveryAttempt(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, DeliveryTable, DeliveryColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasDeliveryWith applies the HasEdge predicate on the "delivery" edge with a given conditions (other predicates).
+func HasDeliveryWith(preds ...predicate.WebhookDelivery) predicate.WebhookDeliveryAttempt {
+	return predicate.WebhookDeliveryAttempt(func(s *sql.Selector) {
+		step := newDeliveryStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
 }
 
 // And groups predicates with the AND operator between them.

@@ -72,6 +72,7 @@ type RequestKitExportInput struct {
 }
 
 func (c *Configuration) RequestKitExport(ctx context.Context, actor Actor, releaseID, revisionID, key string, input RequestKitExportInput) (*ReadinessMutation, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if !qualificationID(revisionID) || !assetHashPattern.MatchString(input.ManifestSHA256) || len(input.AudienceIDs) < 1 || len(input.AudienceIDs) > 20 || len(sortedUnique(input.AudienceIDs)) != len(input.AudienceIDs) {
 		return nil, ErrInvalidInput
 	}
@@ -130,6 +131,7 @@ func (c *Configuration) RequestKitExport(ctx context.Context, actor Actor, relea
 }
 
 func (c *Configuration) processKitExport(ctx context.Context, org, id string) error {
+	ctx = ensureOrgViewer(ctx, org)
 	ctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
 	defer cancel()
 	export, err := c.client.KitExport.Query().Where(kitexport.OrganizationID(org), kitexport.ID(id)).Only(ctx)
@@ -252,6 +254,7 @@ type KitExportRecord struct {
 // GetKitExport mints a short-lived URL only after authenticating the current
 // caller and evaluating live dependencies. Stored bytes cannot be recalled.
 func (c *Configuration) GetKitExport(ctx context.Context, actor Actor, releaseID, exportID string, download bool) (*KitExportRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if !qualificationID(releaseID) || !qualificationID(exportID) {
 		return nil, ErrInvalidInput
 	}

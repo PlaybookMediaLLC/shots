@@ -62,6 +62,7 @@ func campaignAssetLink(link *ent.CampaignAsset, media *ent.Asset) *CampaignAsset
 
 // GetCampaignAsset finds the link between a campaign and one of its assets.
 func (c *Configuration) GetCampaignAsset(ctx context.Context, actor Actor, campaignID, assetID string) (*CampaignAssetLink, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.AuthorizeRead(ctx, actor); err != nil {
 		return nil, err
 	}
@@ -87,6 +88,7 @@ func (c *Configuration) GetCampaignAsset(ctx context.Context, actor Actor, campa
 // same asset again (a re-render that reused its asset) replaces the caption
 // and provenance and keeps the kind.
 func (c *Configuration) LinkCampaignAsset(ctx context.Context, actor Actor, campaignID, assetID string, input LinkCampaignAssetInput) (*CampaignAssetLink, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeRoles(ctx, actor, launchEditRoles...); err != nil {
 		return nil, err
 	}
@@ -147,6 +149,7 @@ func (c *Configuration) LinkCampaignAsset(ctx context.Context, actor Actor, camp
 // SaveCampaignCopy adds generated angles and draft posts to a campaign. The
 // angles go after any existing ones so a second run never overwrites the first.
 func (c *Configuration) SaveCampaignCopy(ctx context.Context, actor Actor, campaignID string, input SaveCampaignCopyInput) error {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeRoles(ctx, actor, launchEditRoles...); err != nil {
 		return err
 	}
@@ -208,6 +211,7 @@ func (c *Configuration) SaveCampaignCopy(ctx context.Context, actor Actor, campa
 // ReplaceDesign edits a design in place: its document and, when given, its
 // name and A/B label.
 func (c *Configuration) ReplaceDesign(ctx context.Context, actor Actor, id string, input ReplaceDesignInput) error {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeRoles(ctx, actor, launchEditRoles...); err != nil {
 		return err
 	}

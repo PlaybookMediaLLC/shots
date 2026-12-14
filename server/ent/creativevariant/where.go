@@ -966,6 +966,75 @@ func HasApprovalWith(preds ...predicate.Approval) predicate.CreativeVariant {
 	})
 }
 
+// HasRelease applies the HasEdge predicate on the "release" edge.
+func HasRelease() predicate.CreativeVariant {
+	return predicate.CreativeVariant(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, ReleaseTable, ReleaseColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasReleaseWith applies the HasEdge predicate on the "release" edge with a given conditions (other predicates).
+func HasReleaseWith(preds ...predicate.Release) predicate.CreativeVariant {
+	return predicate.CreativeVariant(func(s *sql.Selector) {
+		step := newReleaseStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
+}
+
+// HasCampaignPosts applies the HasEdge predicate on the "campaign_posts" edge.
+func HasCampaignPosts() predicate.CreativeVariant {
+	return predicate.CreativeVariant(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, CampaignPostsTable, CampaignPostsColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasCampaignPostsWith applies the HasEdge predicate on the "campaign_posts" edge with a given conditions (other predicates).
+func HasCampaignPostsWith(preds ...predicate.CampaignPost) predicate.CreativeVariant {
+	return predicate.CreativeVariant(func(s *sql.Selector) {
+		step := newCampaignPostsStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
+}
+
+// HasScheduledPosts applies the HasEdge predicate on the "scheduled_posts" edge.
+func HasScheduledPosts() predicate.CreativeVariant {
+	return predicate.CreativeVariant(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, ScheduledPostsTable, ScheduledPostsColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasScheduledPostsWith applies the HasEdge predicate on the "scheduled_posts" edge with a given conditions (other predicates).
+func HasScheduledPostsWith(preds ...predicate.ScheduledPost) predicate.CreativeVariant {
+	return predicate.CreativeVariant(func(s *sql.Selector) {
+		step := newScheduledPostsStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
+}
+
 // And groups predicates with the AND operator between them.
 func And(predicates ...predicate.CreativeVariant) predicate.CreativeVariant {
 	return predicate.CreativeVariant(sql.AndPredicates(predicates...))

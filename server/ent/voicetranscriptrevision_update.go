@@ -109,6 +109,14 @@ func (_u *VoiceTranscriptRevisionUpdate) ExecX(ctx context.Context) {
 	}
 }
 
+// check runs all checks and user-defined validators on the builder.
+func (_u *VoiceTranscriptRevisionUpdate) check() error {
+	if _u.mutation.NoteCleared() && len(_u.mutation.NoteIDs()) > 0 {
+		return errors.New(`ent: clearing a required unique edge "VoiceTranscriptRevision.note"`)
+	}
+	return nil
+}
+
 // Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
 func (_u *VoiceTranscriptRevisionUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *VoiceTranscriptRevisionUpdate {
 	_u.modifiers = append(_u.modifiers, modifiers...)
@@ -116,6 +124,9 @@ func (_u *VoiceTranscriptRevisionUpdate) Modify(modifiers ...func(u *sql.UpdateB
 }
 
 func (_u *VoiceTranscriptRevisionUpdate) sqlSave(ctx context.Context) (_node int, err error) {
+	if err := _u.check(); err != nil {
+		return _node, err
+	}
 	_spec := sqlgraph.NewUpdateSpec(voicetranscriptrevision.Table, voicetranscriptrevision.Columns, sqlgraph.NewFieldSpec(voicetranscriptrevision.FieldID, field.TypeString))
 	if ps := _u.mutation.predicates; len(ps) > 0 {
 		_spec.Predicate = func(selector *sql.Selector) {
@@ -263,6 +274,14 @@ func (_u *VoiceTranscriptRevisionUpdateOne) ExecX(ctx context.Context) {
 	}
 }
 
+// check runs all checks and user-defined validators on the builder.
+func (_u *VoiceTranscriptRevisionUpdateOne) check() error {
+	if _u.mutation.NoteCleared() && len(_u.mutation.NoteIDs()) > 0 {
+		return errors.New(`ent: clearing a required unique edge "VoiceTranscriptRevision.note"`)
+	}
+	return nil
+}
+
 // Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
 func (_u *VoiceTranscriptRevisionUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *VoiceTranscriptRevisionUpdateOne {
 	_u.modifiers = append(_u.modifiers, modifiers...)
@@ -270,6 +289,9 @@ func (_u *VoiceTranscriptRevisionUpdateOne) Modify(modifiers ...func(u *sql.Upda
 }
 
 func (_u *VoiceTranscriptRevisionUpdateOne) sqlSave(ctx context.Context) (_node *VoiceTranscriptRevision, err error) {
+	if err := _u.check(); err != nil {
+		return _node, err
+	}
 	_spec := sqlgraph.NewUpdateSpec(voicetranscriptrevision.Table, voicetranscriptrevision.Columns, sqlgraph.NewFieldSpec(voicetranscriptrevision.FieldID, field.TypeString))
 	id, ok := _u.mutation.ID()
 	if !ok {

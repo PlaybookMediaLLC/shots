@@ -158,7 +158,9 @@ func (_c *CustomerCommunicationCreate) Mutation() *CustomerCommunicationMutation
 
 // Save creates the CustomerCommunication in the database.
 func (_c *CustomerCommunicationCreate) Save(ctx context.Context) (*CustomerCommunication, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -185,19 +187,26 @@ func (_c *CustomerCommunicationCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *CustomerCommunicationCreate) defaults() {
+func (_c *CustomerCommunicationCreate) defaults() error {
 	if _, ok := _c.mutation.Status(); !ok {
 		v := customercommunication.DefaultStatus
 		_c.mutation.SetStatus(v)
 	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if customercommunication.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized customercommunication.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := customercommunication.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
 	if _, ok := _c.mutation.UpdatedAt(); !ok {
+		if customercommunication.DefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized customercommunication.DefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := customercommunication.DefaultUpdatedAt()
 		_c.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.

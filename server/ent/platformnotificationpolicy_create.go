@@ -138,7 +138,9 @@ func (_c *PlatformNotificationPolicyCreate) Mutation() *PlatformNotificationPoli
 
 // Save creates the PlatformNotificationPolicy in the database.
 func (_c *PlatformNotificationPolicyCreate) Save(ctx context.Context) (*PlatformNotificationPolicy, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -165,7 +167,7 @@ func (_c *PlatformNotificationPolicyCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *PlatformNotificationPolicyCreate) defaults() {
+func (_c *PlatformNotificationPolicyCreate) defaults() error {
 	if _, ok := _c.mutation.Events(); !ok {
 		v := platformnotificationpolicy.DefaultEvents
 		_c.mutation.SetEvents(v)
@@ -195,13 +197,20 @@ func (_c *PlatformNotificationPolicyCreate) defaults() {
 		_c.mutation.SetSocialSetSlackChannels(v)
 	}
 	if _, ok := _c.mutation.EnabledAt(); !ok {
+		if platformnotificationpolicy.DefaultEnabledAt == nil {
+			return fmt.Errorf("ent: uninitialized platformnotificationpolicy.DefaultEnabledAt (forgotten import ent/runtime?)")
+		}
 		v := platformnotificationpolicy.DefaultEnabledAt()
 		_c.mutation.SetEnabledAt(v)
 	}
 	if _, ok := _c.mutation.UpdatedAt(); !ok {
+		if platformnotificationpolicy.DefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized platformnotificationpolicy.DefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := platformnotificationpolicy.DefaultUpdatedAt()
 		_c.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.

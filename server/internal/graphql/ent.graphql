@@ -519,8 +519,8 @@ type Campaign implements Node {
   feature: String
   messaging: String
   status: CampaignStatus!
-  releaseID: String
-  productSurfaceID: String
+  releaseID: ID
+  productSurfaceID: ID
   createdByUserID: String
   idempotencyKey: String
   createdAt: Time!
@@ -717,39 +717,39 @@ input CampaignWhereInput {
   """
   release_id field predicates
   """
-  releaseID: String
-  releaseIDNEQ: String
-  releaseIDIn: [String!]
-  releaseIDNotIn: [String!]
-  releaseIDGT: String
-  releaseIDGTE: String
-  releaseIDLT: String
-  releaseIDLTE: String
-  releaseIDContains: String
-  releaseIDHasPrefix: String
-  releaseIDHasSuffix: String
+  releaseID: ID
+  releaseIDNEQ: ID
+  releaseIDIn: [ID!]
+  releaseIDNotIn: [ID!]
+  releaseIDGT: ID
+  releaseIDGTE: ID
+  releaseIDLT: ID
+  releaseIDLTE: ID
+  releaseIDContains: ID
+  releaseIDHasPrefix: ID
+  releaseIDHasSuffix: ID
   releaseIDIsNil: Boolean
   releaseIDNotNil: Boolean
-  releaseIDEqualFold: String
-  releaseIDContainsFold: String
+  releaseIDEqualFold: ID
+  releaseIDContainsFold: ID
   """
   product_surface_id field predicates
   """
-  productSurfaceID: String
-  productSurfaceIDNEQ: String
-  productSurfaceIDIn: [String!]
-  productSurfaceIDNotIn: [String!]
-  productSurfaceIDGT: String
-  productSurfaceIDGTE: String
-  productSurfaceIDLT: String
-  productSurfaceIDLTE: String
-  productSurfaceIDContains: String
-  productSurfaceIDHasPrefix: String
-  productSurfaceIDHasSuffix: String
+  productSurfaceID: ID
+  productSurfaceIDNEQ: ID
+  productSurfaceIDIn: [ID!]
+  productSurfaceIDNotIn: [ID!]
+  productSurfaceIDGT: ID
+  productSurfaceIDGTE: ID
+  productSurfaceIDLT: ID
+  productSurfaceIDLTE: ID
+  productSurfaceIDContains: ID
+  productSurfaceIDHasPrefix: ID
+  productSurfaceIDHasSuffix: ID
   productSurfaceIDIsNil: Boolean
   productSurfaceIDNotNil: Boolean
-  productSurfaceIDEqualFold: String
-  productSurfaceIDContainsFold: String
+  productSurfaceIDEqualFold: ID
+  productSurfaceIDContainsFold: ID
   """
   created_by_user_id field predicates
   """
@@ -819,7 +819,7 @@ type ChannelConnection implements Node {
   displayName: String
   handle: String
   avatarURL: String
-  socialSetID: String
+  socialSetID: ID
   createdByUserID: String!
   createdAt: Time!
   updatedAt: Time!
@@ -1031,21 +1031,21 @@ input ChannelConnectionWhereInput {
   """
   social_set_id field predicates
   """
-  socialSetID: String
-  socialSetIDNEQ: String
-  socialSetIDIn: [String!]
-  socialSetIDNotIn: [String!]
-  socialSetIDGT: String
-  socialSetIDGTE: String
-  socialSetIDLT: String
-  socialSetIDLTE: String
-  socialSetIDContains: String
-  socialSetIDHasPrefix: String
-  socialSetIDHasSuffix: String
+  socialSetID: ID
+  socialSetIDNEQ: ID
+  socialSetIDIn: [ID!]
+  socialSetIDNotIn: [ID!]
+  socialSetIDGT: ID
+  socialSetIDGTE: ID
+  socialSetIDLT: ID
+  socialSetIDLTE: ID
+  socialSetIDContains: ID
+  socialSetIDHasPrefix: ID
+  socialSetIDHasSuffix: ID
   socialSetIDIsNil: Boolean
   socialSetIDNotNil: Boolean
-  socialSetIDEqualFold: String
-  socialSetIDContainsFold: String
+  socialSetIDEqualFold: ID
+  socialSetIDContainsFold: ID
   """
   created_by_user_id field predicates
   """
@@ -1094,7 +1094,7 @@ type CreativeVariant implements Node {
   id: ID!
   organizationID: String!
   sourceAssetID: ID!
-  releaseID: String!
+  releaseID: ID!
   brandKitID: String
   brandKitVersion: Int
   templateID: String
@@ -1222,19 +1222,19 @@ input CreativeVariantWhereInput {
   """
   release_id field predicates
   """
-  releaseID: String
-  releaseIDNEQ: String
-  releaseIDIn: [String!]
-  releaseIDNotIn: [String!]
-  releaseIDGT: String
-  releaseIDGTE: String
-  releaseIDLT: String
-  releaseIDLTE: String
-  releaseIDContains: String
-  releaseIDHasPrefix: String
-  releaseIDHasSuffix: String
-  releaseIDEqualFold: String
-  releaseIDContainsFold: String
+  releaseID: ID
+  releaseIDNEQ: ID
+  releaseIDIn: [ID!]
+  releaseIDNotIn: [ID!]
+  releaseIDGT: ID
+  releaseIDGTE: ID
+  releaseIDLT: ID
+  releaseIDLTE: ID
+  releaseIDContains: ID
+  releaseIDHasPrefix: ID
+  releaseIDHasSuffix: ID
+  releaseIDEqualFold: ID
+  releaseIDContainsFold: ID
   """
   brand_kit_id field predicates
   """
@@ -1990,7 +1990,7 @@ type Release implements Node {
   sourceUrls: [String!]!
   notes: String
   screenshotAssetIds: [String!]!
-  productSurfaceID: String
+  productSurfaceID: ID
   status: ReleaseStatus!
   createdByUserID: String
   createdAt: Time!
@@ -2181,21 +2181,21 @@ input ReleaseWhereInput {
   """
   product_surface_id field predicates
   """
-  productSurfaceID: String
-  productSurfaceIDNEQ: String
-  productSurfaceIDIn: [String!]
-  productSurfaceIDNotIn: [String!]
-  productSurfaceIDGT: String
-  productSurfaceIDGTE: String
-  productSurfaceIDLT: String
-  productSurfaceIDLTE: String
-  productSurfaceIDContains: String
-  productSurfaceIDHasPrefix: String
-  productSurfaceIDHasSuffix: String
+  productSurfaceID: ID
+  productSurfaceIDNEQ: ID
+  productSurfaceIDIn: [ID!]
+  productSurfaceIDNotIn: [ID!]
+  productSurfaceIDGT: ID
+  productSurfaceIDGTE: ID
+  productSurfaceIDLT: ID
+  productSurfaceIDLTE: ID
+  productSurfaceIDContains: ID
+  productSurfaceIDHasPrefix: ID
+  productSurfaceIDHasSuffix: ID
   productSurfaceIDIsNil: Boolean
   productSurfaceIDNotNil: Boolean
-  productSurfaceIDEqualFold: String
-  productSurfaceIDContainsFold: String
+  productSurfaceIDEqualFold: ID
+  productSurfaceIDContainsFold: ID
   """
   status field predicates
   """
@@ -2247,9 +2247,9 @@ input ReleaseWhereInput {
 type ScheduledPost implements Node {
   id: ID!
   organizationID: String!
-  variantID: String
-  contentDraftID: String
-  assetID: String
+  variantID: ID
+  contentDraftID: ID
+  assetID: ID
   assetIds: [String!]
   replyTo: String
   remotePostID: String
@@ -2260,7 +2260,7 @@ type ScheduledPost implements Node {
   scheduledFor: Time!
   status: ScheduledPostStatus!
   caption: String!
-  socialSetID: String
+  socialSetID: ID
   scheduleMode: ScheduledPostScheduleMode
   slotAt: Time
   naturalOffsetSeconds: Int
@@ -2387,57 +2387,57 @@ input ScheduledPostWhereInput {
   """
   variant_id field predicates
   """
-  variantID: String
-  variantIDNEQ: String
-  variantIDIn: [String!]
-  variantIDNotIn: [String!]
-  variantIDGT: String
-  variantIDGTE: String
-  variantIDLT: String
-  variantIDLTE: String
-  variantIDContains: String
-  variantIDHasPrefix: String
-  variantIDHasSuffix: String
+  variantID: ID
+  variantIDNEQ: ID
+  variantIDIn: [ID!]
+  variantIDNotIn: [ID!]
+  variantIDGT: ID
+  variantIDGTE: ID
+  variantIDLT: ID
+  variantIDLTE: ID
+  variantIDContains: ID
+  variantIDHasPrefix: ID
+  variantIDHasSuffix: ID
   variantIDIsNil: Boolean
   variantIDNotNil: Boolean
-  variantIDEqualFold: String
-  variantIDContainsFold: String
+  variantIDEqualFold: ID
+  variantIDContainsFold: ID
   """
   content_draft_id field predicates
   """
-  contentDraftID: String
-  contentDraftIDNEQ: String
-  contentDraftIDIn: [String!]
-  contentDraftIDNotIn: [String!]
-  contentDraftIDGT: String
-  contentDraftIDGTE: String
-  contentDraftIDLT: String
-  contentDraftIDLTE: String
-  contentDraftIDContains: String
-  contentDraftIDHasPrefix: String
-  contentDraftIDHasSuffix: String
+  contentDraftID: ID
+  contentDraftIDNEQ: ID
+  contentDraftIDIn: [ID!]
+  contentDraftIDNotIn: [ID!]
+  contentDraftIDGT: ID
+  contentDraftIDGTE: ID
+  contentDraftIDLT: ID
+  contentDraftIDLTE: ID
+  contentDraftIDContains: ID
+  contentDraftIDHasPrefix: ID
+  contentDraftIDHasSuffix: ID
   contentDraftIDIsNil: Boolean
   contentDraftIDNotNil: Boolean
-  contentDraftIDEqualFold: String
-  contentDraftIDContainsFold: String
+  contentDraftIDEqualFold: ID
+  contentDraftIDContainsFold: ID
   """
   asset_id field predicates
   """
-  assetID: String
-  assetIDNEQ: String
-  assetIDIn: [String!]
-  assetIDNotIn: [String!]
-  assetIDGT: String
-  assetIDGTE: String
-  assetIDLT: String
-  assetIDLTE: String
-  assetIDContains: String
-  assetIDHasPrefix: String
-  assetIDHasSuffix: String
+  assetID: ID
+  assetIDNEQ: ID
+  assetIDIn: [ID!]
+  assetIDNotIn: [ID!]
+  assetIDGT: ID
+  assetIDGTE: ID
+  assetIDLT: ID
+  assetIDLTE: ID
+  assetIDContains: ID
+  assetIDHasPrefix: ID
+  assetIDHasSuffix: ID
   assetIDIsNil: Boolean
   assetIDNotNil: Boolean
-  assetIDEqualFold: String
-  assetIDContainsFold: String
+  assetIDEqualFold: ID
+  assetIDContainsFold: ID
   """
   reply_to field predicates
   """
@@ -2566,21 +2566,21 @@ input ScheduledPostWhereInput {
   """
   social_set_id field predicates
   """
-  socialSetID: String
-  socialSetIDNEQ: String
-  socialSetIDIn: [String!]
-  socialSetIDNotIn: [String!]
-  socialSetIDGT: String
-  socialSetIDGTE: String
-  socialSetIDLT: String
-  socialSetIDLTE: String
-  socialSetIDContains: String
-  socialSetIDHasPrefix: String
-  socialSetIDHasSuffix: String
+  socialSetID: ID
+  socialSetIDNEQ: ID
+  socialSetIDIn: [ID!]
+  socialSetIDNotIn: [ID!]
+  socialSetIDGT: ID
+  socialSetIDGTE: ID
+  socialSetIDLT: ID
+  socialSetIDLTE: ID
+  socialSetIDContains: ID
+  socialSetIDHasPrefix: ID
+  socialSetIDHasSuffix: ID
   socialSetIDIsNil: Boolean
   socialSetIDNotNil: Boolean
-  socialSetIDEqualFold: String
-  socialSetIDContainsFold: String
+  socialSetIDEqualFold: ID
+  socialSetIDContainsFold: ID
   """
   schedule_mode field predicates
   """

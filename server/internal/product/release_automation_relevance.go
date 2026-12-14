@@ -39,6 +39,7 @@ var relevanceSchema = mustAutomationJSON(map[string]any{
 // AutomationClassify runs an AI relevance check node and returns the verdict
 // its receipt recorded. A completed receipt returns the original verdict.
 func (c *Configuration) AutomationClassify(ctx context.Context, org, id, nodeID string, attempt int) (automation.Decision, error) {
+	ctx = ensureOrgViewer(ctx, org)
 	if _, err := c.AutomationNode(ctx, org, id, nodeID, nil, attempt); err != nil {
 		return automation.Decision{}, err
 	}

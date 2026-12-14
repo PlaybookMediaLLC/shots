@@ -86,7 +86,9 @@ func (_c *ClaimPathBindingCreate) Mutation() *ClaimPathBindingMutation {
 
 // Save creates the ClaimPathBinding in the database.
 func (_c *ClaimPathBindingCreate) Save(ctx context.Context) (*ClaimPathBinding, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -113,11 +115,15 @@ func (_c *ClaimPathBindingCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *ClaimPathBindingCreate) defaults() {
+func (_c *ClaimPathBindingCreate) defaults() error {
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if claimpathbinding.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized claimpathbinding.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := claimpathbinding.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.

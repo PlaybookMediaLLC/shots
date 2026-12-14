@@ -4,6 +4,8 @@ package ent
 
 import (
 	"context"
+	"database/sql/driver"
+	"errors"
 	"fmt"
 	"math"
 
@@ -12,19 +14,33 @@ import (
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/campaign"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/campaignpost"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/contentdraft"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/contentdraftrevision"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/predicate"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/release"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/scheduledpost"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/socialset"
 )
 
 // ContentDraftQuery is the builder for querying ContentDraft entities.
 type ContentDraftQuery struct {
 	config
-	ctx        *QueryContext
-	order      []contentdraft.OrderOption
-	inters     []Interceptor
-	predicates []predicate.ContentDraft
-	loadTotal  []func(context.Context, []*ContentDraft) error
-	modifiers  []func(*sql.Selector)
+	ctx                     *QueryContext
+	order                   []contentdraft.OrderOption
+	inters                  []Interceptor
+	predicates              []predicate.ContentDraft
+	withSocialSet           *SocialSetQuery
+	withCampaign            *CampaignQuery
+	withRelease             *ReleaseQuery
+	withCampaignPost        *CampaignPostQuery
+	withRevisions           *ContentDraftRevisionQuery
+	withScheduledPosts      *ScheduledPostQuery
+	loadTotal               []func(context.Context, []*ContentDraft) error
+	modifiers               []func(*sql.Selector)
+	withNamedRevisions      map[string]*ContentDraftRevisionQuery
+	withNamedScheduledPosts map[string]*ScheduledPostQuery
 	// intermediate query (i.e. traversal path).
 	sql  *sql.Selector
 	path func(context.Context) (*sql.Selector, error)
@@ -59,6 +75,138 @@ func (_q *ContentDraftQuery) Unique(unique bool) *ContentDraftQuery {
 func (_q *ContentDraftQuery) Order(o ...contentdraft.OrderOption) *ContentDraftQuery {
 	_q.order = append(_q.order, o...)
 	return _q
+}
+
+// QuerySocialSet chains the current query on the "social_set" edge.
+func (_q *ContentDraftQuery) QuerySocialSet() *SocialSetQuery {
+	query := (&SocialSetClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(contentdraft.Table, contentdraft.FieldID, selector),
+			sqlgraph.To(socialset.Table, socialset.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, contentdraft.SocialSetTable, contentdraft.SocialSetColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QueryCampaign chains the current query on the "campaign" edge.
+func (_q *ContentDraftQuery) QueryCampaign() *CampaignQuery {
+	query := (&CampaignClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(contentdraft.Table, contentdraft.FieldID, selector),
+			sqlgraph.To(campaign.Table, campaign.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, contentdraft.CampaignTable, contentdraft.CampaignColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QueryRelease chains the current query on the "release" edge.
+func (_q *ContentDraftQuery) QueryRelease() *ReleaseQuery {
+	query := (&ReleaseClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(contentdraft.Table, contentdraft.FieldID, selector),
+			sqlgraph.To(release.Table, release.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, contentdraft.ReleaseTable, contentdraft.ReleaseColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QueryCampaignPost chains the current query on the "campaign_post" edge.
+func (_q *ContentDraftQuery) QueryCampaignPost() *CampaignPostQuery {
+	query := (&CampaignPostClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(contentdraft.Table, contentdraft.FieldID, selector),
+			sqlgraph.To(campaignpost.Table, campaignpost.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, contentdraft.CampaignPostTable, contentdraft.CampaignPostColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QueryRevisions chains the current query on the "revisions" edge.
+func (_q *ContentDraftQuery) QueryRevisions() *ContentDraftRevisionQuery {
+	query := (&ContentDraftRevisionClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(contentdraft.Table, contentdraft.FieldID, selector),
+			sqlgraph.To(contentdraftrevision.Table, contentdraftrevision.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, contentdraft.RevisionsTable, contentdraft.RevisionsColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QueryScheduledPosts chains the current query on the "scheduled_posts" edge.
+func (_q *ContentDraftQuery) QueryScheduledPosts() *ScheduledPostQuery {
+	query := (&ScheduledPostClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(contentdraft.Table, contentdraft.FieldID, selector),
+			sqlgraph.To(scheduledpost.Table, scheduledpost.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, contentdraft.ScheduledPostsTable, contentdraft.ScheduledPostsColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
 }
 
 // First returns the first ContentDraft entity from the query.
@@ -248,16 +396,88 @@ func (_q *ContentDraftQuery) Clone() *ContentDraftQuery {
 		return nil
 	}
 	return &ContentDraftQuery{
-		config:     _q.config,
-		ctx:        _q.ctx.Clone(),
-		order:      append([]contentdraft.OrderOption{}, _q.order...),
-		inters:     append([]Interceptor{}, _q.inters...),
-		predicates: append([]predicate.ContentDraft{}, _q.predicates...),
+		config:             _q.config,
+		ctx:                _q.ctx.Clone(),
+		order:              append([]contentdraft.OrderOption{}, _q.order...),
+		inters:             append([]Interceptor{}, _q.inters...),
+		predicates:         append([]predicate.ContentDraft{}, _q.predicates...),
+		withSocialSet:      _q.withSocialSet.Clone(),
+		withCampaign:       _q.withCampaign.Clone(),
+		withRelease:        _q.withRelease.Clone(),
+		withCampaignPost:   _q.withCampaignPost.Clone(),
+		withRevisions:      _q.withRevisions.Clone(),
+		withScheduledPosts: _q.withScheduledPosts.Clone(),
 		// clone intermediate query.
 		sql:       _q.sql.Clone(),
 		path:      _q.path,
 		modifiers: append([]func(*sql.Selector){}, _q.modifiers...),
 	}
+}
+
+// WithSocialSet tells the query-builder to eager-load the nodes that are connected to
+// the "social_set" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *ContentDraftQuery) WithSocialSet(opts ...func(*SocialSetQuery)) *ContentDraftQuery {
+	query := (&SocialSetClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withSocialSet = query
+	return _q
+}
+
+// WithCampaign tells the query-builder to eager-load the nodes that are connected to
+// the "campaign" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *ContentDraftQuery) WithCampaign(opts ...func(*CampaignQuery)) *ContentDraftQuery {
+	query := (&CampaignClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withCampaign = query
+	return _q
+}
+
+// WithRelease tells the query-builder to eager-load the nodes that are connected to
+// the "release" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *ContentDraftQuery) WithRelease(opts ...func(*ReleaseQuery)) *ContentDraftQuery {
+	query := (&ReleaseClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withRelease = query
+	return _q
+}
+
+// WithCampaignPost tells the query-builder to eager-load the nodes that are connected to
+// the "campaign_post" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *ContentDraftQuery) WithCampaignPost(opts ...func(*CampaignPostQuery)) *ContentDraftQuery {
+	query := (&CampaignPostClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withCampaignPost = query
+	return _q
+}
+
+// WithRevisions tells the query-builder to eager-load the nodes that are connected to
+// the "revisions" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *ContentDraftQuery) WithRevisions(opts ...func(*ContentDraftRevisionQuery)) *ContentDraftQuery {
+	query := (&ContentDraftRevisionClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withRevisions = query
+	return _q
+}
+
+// WithScheduledPosts tells the query-builder to eager-load the nodes that are connected to
+// the "scheduled_posts" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *ContentDraftQuery) WithScheduledPosts(opts ...func(*ScheduledPostQuery)) *ContentDraftQuery {
+	query := (&ScheduledPostClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withScheduledPosts = query
+	return _q
 }
 
 // GroupBy is used to group vertices by one or more fields/columns.
@@ -331,13 +551,27 @@ func (_q *ContentDraftQuery) prepareQuery(ctx context.Context) error {
 		}
 		_q.sql = prev
 	}
+	if contentdraft.Policy == nil {
+		return errors.New("ent: uninitialized contentdraft.Policy (forgotten import ent/runtime?)")
+	}
+	if err := contentdraft.Policy.EvalQuery(ctx, _q); err != nil {
+		return err
+	}
 	return nil
 }
 
 func (_q *ContentDraftQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*ContentDraft, error) {
 	var (
-		nodes = []*ContentDraft{}
-		_spec = _q.querySpec()
+		nodes       = []*ContentDraft{}
+		_spec       = _q.querySpec()
+		loadedTypes = [6]bool{
+			_q.withSocialSet != nil,
+			_q.withCampaign != nil,
+			_q.withRelease != nil,
+			_q.withCampaignPost != nil,
+			_q.withRevisions != nil,
+			_q.withScheduledPosts != nil,
+		}
 	)
 	_spec.ScanValues = func(columns []string) ([]any, error) {
 		return (*ContentDraft).scanValues(nil, columns)
@@ -345,6 +579,7 @@ func (_q *ContentDraftQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]
 	_spec.Assign = func(columns []string, values []any) error {
 		node := &ContentDraft{config: _q.config}
 		nodes = append(nodes, node)
+		node.Edges.loadedTypes = loadedTypes
 		return node.assignValues(columns, values)
 	}
 	if len(_q.modifiers) > 0 {
@@ -359,12 +594,256 @@ func (_q *ContentDraftQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]
 	if len(nodes) == 0 {
 		return nodes, nil
 	}
+	if query := _q.withSocialSet; query != nil {
+		if err := _q.loadSocialSet(ctx, query, nodes, nil,
+			func(n *ContentDraft, e *SocialSet) { n.Edges.SocialSet = e }); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withCampaign; query != nil {
+		if err := _q.loadCampaign(ctx, query, nodes, nil,
+			func(n *ContentDraft, e *Campaign) { n.Edges.Campaign = e }); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withRelease; query != nil {
+		if err := _q.loadRelease(ctx, query, nodes, nil,
+			func(n *ContentDraft, e *Release) { n.Edges.Release = e }); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withCampaignPost; query != nil {
+		if err := _q.loadCampaignPost(ctx, query, nodes, nil,
+			func(n *ContentDraft, e *CampaignPost) { n.Edges.CampaignPost = e }); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withRevisions; query != nil {
+		if err := _q.loadRevisions(ctx, query, nodes,
+			func(n *ContentDraft) { n.Edges.Revisions = []*ContentDraftRevision{} },
+			func(n *ContentDraft, e *ContentDraftRevision) { n.Edges.Revisions = append(n.Edges.Revisions, e) }); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withScheduledPosts; query != nil {
+		if err := _q.loadScheduledPosts(ctx, query, nodes,
+			func(n *ContentDraft) { n.Edges.ScheduledPosts = []*ScheduledPost{} },
+			func(n *ContentDraft, e *ScheduledPost) { n.Edges.ScheduledPosts = append(n.Edges.ScheduledPosts, e) }); err != nil {
+			return nil, err
+		}
+	}
+	for name, query := range _q.withNamedRevisions {
+		if err := _q.loadRevisions(ctx, query, nodes,
+			func(n *ContentDraft) { n.appendNamedRevisions(name) },
+			func(n *ContentDraft, e *ContentDraftRevision) { n.appendNamedRevisions(name, e) }); err != nil {
+			return nil, err
+		}
+	}
+	for name, query := range _q.withNamedScheduledPosts {
+		if err := _q.loadScheduledPosts(ctx, query, nodes,
+			func(n *ContentDraft) { n.appendNamedScheduledPosts(name) },
+			func(n *ContentDraft, e *ScheduledPost) { n.appendNamedScheduledPosts(name, e) }); err != nil {
+			return nil, err
+		}
+	}
 	for i := range _q.loadTotal {
 		if err := _q.loadTotal[i](ctx, nodes); err != nil {
 			return nil, err
 		}
 	}
 	return nodes, nil
+}
+
+func (_q *ContentDraftQuery) loadSocialSet(ctx context.Context, query *SocialSetQuery, nodes []*ContentDraft, init func(*ContentDraft), assign func(*ContentDraft, *SocialSet)) error {
+	ids := make([]string, 0, len(nodes))
+	nodeids := make(map[string][]*ContentDraft)
+	for i := range nodes {
+		if nodes[i].SocialSetID == nil {
+			continue
+		}
+		fk := *nodes[i].SocialSetID
+		if _, ok := nodeids[fk]; !ok {
+			ids = append(ids, fk)
+		}
+		nodeids[fk] = append(nodeids[fk], nodes[i])
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	query.Where(socialset.IDIn(ids...))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		nodes, ok := nodeids[n.ID]
+		if !ok {
+			return fmt.Errorf(`unexpected foreign-key "social_set_id" returned %v`, n.ID)
+		}
+		for i := range nodes {
+			assign(nodes[i], n)
+		}
+	}
+	return nil
+}
+func (_q *ContentDraftQuery) loadCampaign(ctx context.Context, query *CampaignQuery, nodes []*ContentDraft, init func(*ContentDraft), assign func(*ContentDraft, *Campaign)) error {
+	ids := make([]string, 0, len(nodes))
+	nodeids := make(map[string][]*ContentDraft)
+	for i := range nodes {
+		if nodes[i].CampaignID == nil {
+			continue
+		}
+		fk := *nodes[i].CampaignID
+		if _, ok := nodeids[fk]; !ok {
+			ids = append(ids, fk)
+		}
+		nodeids[fk] = append(nodeids[fk], nodes[i])
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	query.Where(campaign.IDIn(ids...))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		nodes, ok := nodeids[n.ID]
+		if !ok {
+			return fmt.Errorf(`unexpected foreign-key "campaign_id" returned %v`, n.ID)
+		}
+		for i := range nodes {
+			assign(nodes[i], n)
+		}
+	}
+	return nil
+}
+func (_q *ContentDraftQuery) loadRelease(ctx context.Context, query *ReleaseQuery, nodes []*ContentDraft, init func(*ContentDraft), assign func(*ContentDraft, *Release)) error {
+	ids := make([]string, 0, len(nodes))
+	nodeids := make(map[string][]*ContentDraft)
+	for i := range nodes {
+		if nodes[i].ReleaseID == nil {
+			continue
+		}
+		fk := *nodes[i].ReleaseID
+		if _, ok := nodeids[fk]; !ok {
+			ids = append(ids, fk)
+		}
+		nodeids[fk] = append(nodeids[fk], nodes[i])
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	query.Where(release.IDIn(ids...))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		nodes, ok := nodeids[n.ID]
+		if !ok {
+			return fmt.Errorf(`unexpected foreign-key "release_id" returned %v`, n.ID)
+		}
+		for i := range nodes {
+			assign(nodes[i], n)
+		}
+	}
+	return nil
+}
+func (_q *ContentDraftQuery) loadCampaignPost(ctx context.Context, query *CampaignPostQuery, nodes []*ContentDraft, init func(*ContentDraft), assign func(*ContentDraft, *CampaignPost)) error {
+	ids := make([]string, 0, len(nodes))
+	nodeids := make(map[string][]*ContentDraft)
+	for i := range nodes {
+		if nodes[i].CampaignPostID == nil {
+			continue
+		}
+		fk := *nodes[i].CampaignPostID
+		if _, ok := nodeids[fk]; !ok {
+			ids = append(ids, fk)
+		}
+		nodeids[fk] = append(nodeids[fk], nodes[i])
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	query.Where(campaignpost.IDIn(ids...))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		nodes, ok := nodeids[n.ID]
+		if !ok {
+			return fmt.Errorf(`unexpected foreign-key "campaign_post_id" returned %v`, n.ID)
+		}
+		for i := range nodes {
+			assign(nodes[i], n)
+		}
+	}
+	return nil
+}
+func (_q *ContentDraftQuery) loadRevisions(ctx context.Context, query *ContentDraftRevisionQuery, nodes []*ContentDraft, init func(*ContentDraft), assign func(*ContentDraft, *ContentDraftRevision)) error {
+	fks := make([]driver.Value, 0, len(nodes))
+	nodeids := make(map[string]*ContentDraft)
+	for i := range nodes {
+		fks = append(fks, nodes[i].ID)
+		nodeids[nodes[i].ID] = nodes[i]
+		if init != nil {
+			init(nodes[i])
+		}
+	}
+	if len(query.ctx.Fields) > 0 {
+		query.ctx.AppendFieldOnce(contentdraftrevision.FieldContentDraftID)
+	}
+	query.Where(predicate.ContentDraftRevision(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(contentdraft.RevisionsColumn), fks...))
+	}))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		fk := n.ContentDraftID
+		node, ok := nodeids[fk]
+		if !ok {
+			return fmt.Errorf(`unexpected referenced foreign-key "content_draft_id" returned %v for node %v`, fk, n.ID)
+		}
+		assign(node, n)
+	}
+	return nil
+}
+func (_q *ContentDraftQuery) loadScheduledPosts(ctx context.Context, query *ScheduledPostQuery, nodes []*ContentDraft, init func(*ContentDraft), assign func(*ContentDraft, *ScheduledPost)) error {
+	fks := make([]driver.Value, 0, len(nodes))
+	nodeids := make(map[string]*ContentDraft)
+	for i := range nodes {
+		fks = append(fks, nodes[i].ID)
+		nodeids[nodes[i].ID] = nodes[i]
+		if init != nil {
+			init(nodes[i])
+		}
+	}
+	if len(query.ctx.Fields) > 0 {
+		query.ctx.AppendFieldOnce(scheduledpost.FieldContentDraftID)
+	}
+	query.Where(predicate.ScheduledPost(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(contentdraft.ScheduledPostsColumn), fks...))
+	}))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		fk := n.ContentDraftID
+		if fk == nil {
+			return fmt.Errorf(`foreign-key "content_draft_id" is nil for node %v`, n.ID)
+		}
+		node, ok := nodeids[*fk]
+		if !ok {
+			return fmt.Errorf(`unexpected referenced foreign-key "content_draft_id" returned %v for node %v`, *fk, n.ID)
+		}
+		assign(node, n)
+	}
+	return nil
 }
 
 func (_q *ContentDraftQuery) sqlCount(ctx context.Context) (int, error) {
@@ -394,6 +873,18 @@ func (_q *ContentDraftQuery) querySpec() *sqlgraph.QuerySpec {
 			if fields[i] != contentdraft.FieldID {
 				_spec.Node.Columns = append(_spec.Node.Columns, fields[i])
 			}
+		}
+		if _q.withSocialSet != nil {
+			_spec.Node.AddColumnOnce(contentdraft.FieldSocialSetID)
+		}
+		if _q.withCampaign != nil {
+			_spec.Node.AddColumnOnce(contentdraft.FieldCampaignID)
+		}
+		if _q.withRelease != nil {
+			_spec.Node.AddColumnOnce(contentdraft.FieldReleaseID)
+		}
+		if _q.withCampaignPost != nil {
+			_spec.Node.AddColumnOnce(contentdraft.FieldCampaignPostID)
 		}
 	}
 	if ps := _q.predicates; len(ps) > 0 {
@@ -484,6 +975,34 @@ func (_q *ContentDraftQuery) ForShare(opts ...sql.LockOption) *ContentDraftQuery
 func (_q *ContentDraftQuery) Modify(modifiers ...func(s *sql.Selector)) *ContentDraftSelect {
 	_q.modifiers = append(_q.modifiers, modifiers...)
 	return _q.Select()
+}
+
+// WithNamedRevisions tells the query-builder to eager-load the nodes that are connected to the "revisions"
+// edge with the given name. The optional arguments are used to configure the query builder of the edge.
+func (_q *ContentDraftQuery) WithNamedRevisions(name string, opts ...func(*ContentDraftRevisionQuery)) *ContentDraftQuery {
+	query := (&ContentDraftRevisionClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	if _q.withNamedRevisions == nil {
+		_q.withNamedRevisions = make(map[string]*ContentDraftRevisionQuery)
+	}
+	_q.withNamedRevisions[name] = query
+	return _q
+}
+
+// WithNamedScheduledPosts tells the query-builder to eager-load the nodes that are connected to the "scheduled_posts"
+// edge with the given name. The optional arguments are used to configure the query builder of the edge.
+func (_q *ContentDraftQuery) WithNamedScheduledPosts(name string, opts ...func(*ScheduledPostQuery)) *ContentDraftQuery {
+	query := (&ScheduledPostClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	if _q.withNamedScheduledPosts == nil {
+		_q.withNamedScheduledPosts = make(map[string]*ScheduledPostQuery)
+	}
+	_q.withNamedScheduledPosts[name] = query
+	return _q
 }
 
 // ContentDraftGroupBy is the group-by builder for ContentDraft entities.

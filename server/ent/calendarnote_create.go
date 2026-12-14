@@ -94,7 +94,9 @@ func (_c *CalendarNoteCreate) Mutation() *CalendarNoteMutation {
 
 // Save creates the CalendarNote in the database.
 func (_c *CalendarNoteCreate) Save(ctx context.Context) (*CalendarNote, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -121,15 +123,22 @@ func (_c *CalendarNoteCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *CalendarNoteCreate) defaults() {
+func (_c *CalendarNoteCreate) defaults() error {
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if calendarnote.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized calendarnote.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := calendarnote.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
 	if _, ok := _c.mutation.UpdatedAt(); !ok {
+		if calendarnote.DefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized calendarnote.DefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := calendarnote.DefaultUpdatedAt()
 		_c.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.

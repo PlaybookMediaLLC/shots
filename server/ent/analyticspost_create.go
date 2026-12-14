@@ -214,7 +214,9 @@ func (_c *AnalyticsPostCreate) Mutation() *AnalyticsPostMutation {
 
 // Save creates the AnalyticsPost in the database.
 func (_c *AnalyticsPostCreate) Save(ctx context.Context) (*AnalyticsPost, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -241,7 +243,7 @@ func (_c *AnalyticsPostCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *AnalyticsPostCreate) defaults() {
+func (_c *AnalyticsPostCreate) defaults() error {
 	if _, ok := _c.mutation.ThreadPosition(); !ok {
 		v := analyticspost.DefaultThreadPosition
 		_c.mutation.SetThreadPosition(v)
@@ -259,10 +261,16 @@ func (_c *AnalyticsPostCreate) defaults() {
 		_c.mutation.SetURL(v)
 	}
 	if _, ok := _c.mutation.DiscoveredAt(); !ok {
+		if analyticspost.DefaultDiscoveredAt == nil {
+			return fmt.Errorf("ent: uninitialized analyticspost.DefaultDiscoveredAt (forgotten import ent/runtime?)")
+		}
 		v := analyticspost.DefaultDiscoveredAt()
 		_c.mutation.SetDiscoveredAt(v)
 	}
 	if _, ok := _c.mutation.NextCheckAt(); !ok {
+		if analyticspost.DefaultNextCheckAt == nil {
+			return fmt.Errorf("ent: uninitialized analyticspost.DefaultNextCheckAt (forgotten import ent/runtime?)")
+		}
 		v := analyticspost.DefaultNextCheckAt()
 		_c.mutation.SetNextCheckAt(v)
 	}
@@ -270,6 +278,7 @@ func (_c *AnalyticsPostCreate) defaults() {
 		v := analyticspost.DefaultAvailability
 		_c.mutation.SetAvailability(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.

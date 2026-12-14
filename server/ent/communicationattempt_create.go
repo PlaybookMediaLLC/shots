@@ -124,7 +124,9 @@ func (_c *CommunicationAttemptCreate) Mutation() *CommunicationAttemptMutation {
 
 // Save creates the CommunicationAttempt in the database.
 func (_c *CommunicationAttemptCreate) Save(ctx context.Context) (*CommunicationAttempt, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -151,11 +153,15 @@ func (_c *CommunicationAttemptCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *CommunicationAttemptCreate) defaults() {
+func (_c *CommunicationAttemptCreate) defaults() error {
 	if _, ok := _c.mutation.StartedAt(); !ok {
+		if communicationattempt.DefaultStartedAt == nil {
+			return fmt.Errorf("ent: uninitialized communicationattempt.DefaultStartedAt (forgotten import ent/runtime?)")
+		}
 		v := communicationattempt.DefaultStartedAt()
 		_c.mutation.SetStartedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.

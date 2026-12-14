@@ -32,6 +32,7 @@ type frontendGitHubReader interface {
 // Network reads happen outside acceptance transactions. Each observation commits
 // independently, then the checkpoint advances; a crash safely repeats the overlap.
 func (c *Configuration) PollFrontends(ctx context.Context) (int, error) {
+	ctx = withSystemViewer(ctx, "worker:poll-frontends")
 	started := time.Now().UTC()
 	var cursorTime time.Time
 	cursorID := ""

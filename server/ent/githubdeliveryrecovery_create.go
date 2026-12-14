@@ -142,7 +142,9 @@ func (_c *GitHubDeliveryRecoveryCreate) Mutation() *GitHubDeliveryRecoveryMutati
 
 // Save creates the GitHubDeliveryRecovery in the database.
 func (_c *GitHubDeliveryRecoveryCreate) Save(ctx context.Context) (*GitHubDeliveryRecovery, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -169,7 +171,7 @@ func (_c *GitHubDeliveryRecoveryCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *GitHubDeliveryRecoveryCreate) defaults() {
+func (_c *GitHubDeliveryRecoveryCreate) defaults() error {
 	if _, ok := _c.mutation.Recovery(); !ok {
 		v := githubdeliveryrecovery.DefaultRecovery
 		_c.mutation.SetRecovery(v)
@@ -183,9 +185,13 @@ func (_c *GitHubDeliveryRecoveryCreate) defaults() {
 		_c.mutation.SetStatus(v)
 	}
 	if _, ok := _c.mutation.UpdatedAt(); !ok {
+		if githubdeliveryrecovery.DefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized githubdeliveryrecovery.DefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := githubdeliveryrecovery.DefaultUpdatedAt()
 		_c.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.

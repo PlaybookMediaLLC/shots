@@ -5,7 +5,7 @@ const dateSchema = z.coerce.date()
 export const auditLogQuerySchema = z.object({
   action: z.string().min(1).max(120).optional(),
   actorUserId: z.string().min(1).max(128).optional(),
-  cursor: z.string().cuid().optional(),
+  cursor: z.string().min(1).max(512).optional(),
   endDate: dateSchema.optional(),
   entityType: z.string().min(1).max(120).optional(),
   limit: z.coerce.number().int().min(1).max(100).default(50),

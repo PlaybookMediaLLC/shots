@@ -4,6 +4,7 @@ package ent
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"math"
 
@@ -373,12 +374,12 @@ func (_q *OAuthAuthorizationQuery) WithOrganization(opts ...func(*OrganizationQu
 // Example:
 //
 //	var v []struct {
-//		OauthAppID string `json:"oauth_app_id,omitempty"`
+//		OrganizationID string `json:"organization_id,omitempty"`
 //		Count int `json:"count,omitempty"`
 //	}
 //
 //	client.OAuthAuthorization.Query().
-//		GroupBy(oauthauthorization.FieldOauthAppID).
+//		GroupBy(oauthauthorization.FieldOrganizationID).
 //		Aggregate(ent.Count()).
 //		Scan(ctx, &v)
 func (_q *OAuthAuthorizationQuery) GroupBy(field string, fields ...string) *OAuthAuthorizationGroupBy {
@@ -396,11 +397,11 @@ func (_q *OAuthAuthorizationQuery) GroupBy(field string, fields ...string) *OAut
 // Example:
 //
 //	var v []struct {
-//		OauthAppID string `json:"oauth_app_id,omitempty"`
+//		OrganizationID string `json:"organization_id,omitempty"`
 //	}
 //
 //	client.OAuthAuthorization.Query().
-//		Select(oauthauthorization.FieldOauthAppID).
+//		Select(oauthauthorization.FieldOrganizationID).
 //		Scan(ctx, &v)
 func (_q *OAuthAuthorizationQuery) Select(fields ...string) *OAuthAuthorizationSelect {
 	_q.ctx.Fields = append(_q.ctx.Fields, fields...)
@@ -437,6 +438,12 @@ func (_q *OAuthAuthorizationQuery) prepareQuery(ctx context.Context) error {
 			return err
 		}
 		_q.sql = prev
+	}
+	if oauthauthorization.Policy == nil {
+		return errors.New("ent: uninitialized oauthauthorization.Policy (forgotten import ent/runtime?)")
+	}
+	if err := oauthauthorization.Policy.EvalQuery(ctx, _q); err != nil {
+		return err
 	}
 	return nil
 }

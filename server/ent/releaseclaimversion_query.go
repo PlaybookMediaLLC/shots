@@ -4,6 +4,8 @@ package ent
 
 import (
 	"context"
+	"database/sql/driver"
+	"errors"
 	"fmt"
 	"math"
 
@@ -12,19 +14,30 @@ import (
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/claimsupportset"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/claimverification"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/kitartifactclaim"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/predicate"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/releaseclaim"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/releaseclaimversion"
 )
 
 // ReleaseClaimVersionQuery is the builder for querying ReleaseClaimVersion entities.
 type ReleaseClaimVersionQuery struct {
 	config
-	ctx        *QueryContext
-	order      []releaseclaimversion.OrderOption
-	inters     []Interceptor
-	predicates []predicate.ReleaseClaimVersion
-	loadTotal  []func(context.Context, []*ReleaseClaimVersion) error
-	modifiers  []func(*sql.Selector)
+	ctx                        *QueryContext
+	order                      []releaseclaimversion.OrderOption
+	inters                     []Interceptor
+	predicates                 []predicate.ReleaseClaimVersion
+	withClaim                  *ReleaseClaimQuery
+	withSupportSets            *ClaimSupportSetQuery
+	withVerifications          *ClaimVerificationQuery
+	withKitArtifactClaims      *KitArtifactClaimQuery
+	loadTotal                  []func(context.Context, []*ReleaseClaimVersion) error
+	modifiers                  []func(*sql.Selector)
+	withNamedSupportSets       map[string]*ClaimSupportSetQuery
+	withNamedVerifications     map[string]*ClaimVerificationQuery
+	withNamedKitArtifactClaims map[string]*KitArtifactClaimQuery
 	// intermediate query (i.e. traversal path).
 	sql  *sql.Selector
 	path func(context.Context) (*sql.Selector, error)
@@ -59,6 +72,94 @@ func (_q *ReleaseClaimVersionQuery) Unique(unique bool) *ReleaseClaimVersionQuer
 func (_q *ReleaseClaimVersionQuery) Order(o ...releaseclaimversion.OrderOption) *ReleaseClaimVersionQuery {
 	_q.order = append(_q.order, o...)
 	return _q
+}
+
+// QueryClaim chains the current query on the "claim" edge.
+func (_q *ReleaseClaimVersionQuery) QueryClaim() *ReleaseClaimQuery {
+	query := (&ReleaseClaimClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(releaseclaimversion.Table, releaseclaimversion.FieldID, selector),
+			sqlgraph.To(releaseclaim.Table, releaseclaim.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, releaseclaimversion.ClaimTable, releaseclaimversion.ClaimColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QuerySupportSets chains the current query on the "support_sets" edge.
+func (_q *ReleaseClaimVersionQuery) QuerySupportSets() *ClaimSupportSetQuery {
+	query := (&ClaimSupportSetClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(releaseclaimversion.Table, releaseclaimversion.FieldID, selector),
+			sqlgraph.To(claimsupportset.Table, claimsupportset.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, releaseclaimversion.SupportSetsTable, releaseclaimversion.SupportSetsColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QueryVerifications chains the current query on the "verifications" edge.
+func (_q *ReleaseClaimVersionQuery) QueryVerifications() *ClaimVerificationQuery {
+	query := (&ClaimVerificationClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(releaseclaimversion.Table, releaseclaimversion.FieldID, selector),
+			sqlgraph.To(claimverification.Table, claimverification.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, releaseclaimversion.VerificationsTable, releaseclaimversion.VerificationsColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QueryKitArtifactClaims chains the current query on the "kit_artifact_claims" edge.
+func (_q *ReleaseClaimVersionQuery) QueryKitArtifactClaims() *KitArtifactClaimQuery {
+	query := (&KitArtifactClaimClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(releaseclaimversion.Table, releaseclaimversion.FieldID, selector),
+			sqlgraph.To(kitartifactclaim.Table, kitartifactclaim.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, releaseclaimversion.KitArtifactClaimsTable, releaseclaimversion.KitArtifactClaimsColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
 }
 
 // First returns the first ReleaseClaimVersion entity from the query.
@@ -248,16 +349,64 @@ func (_q *ReleaseClaimVersionQuery) Clone() *ReleaseClaimVersionQuery {
 		return nil
 	}
 	return &ReleaseClaimVersionQuery{
-		config:     _q.config,
-		ctx:        _q.ctx.Clone(),
-		order:      append([]releaseclaimversion.OrderOption{}, _q.order...),
-		inters:     append([]Interceptor{}, _q.inters...),
-		predicates: append([]predicate.ReleaseClaimVersion{}, _q.predicates...),
+		config:                _q.config,
+		ctx:                   _q.ctx.Clone(),
+		order:                 append([]releaseclaimversion.OrderOption{}, _q.order...),
+		inters:                append([]Interceptor{}, _q.inters...),
+		predicates:            append([]predicate.ReleaseClaimVersion{}, _q.predicates...),
+		withClaim:             _q.withClaim.Clone(),
+		withSupportSets:       _q.withSupportSets.Clone(),
+		withVerifications:     _q.withVerifications.Clone(),
+		withKitArtifactClaims: _q.withKitArtifactClaims.Clone(),
 		// clone intermediate query.
 		sql:       _q.sql.Clone(),
 		path:      _q.path,
 		modifiers: append([]func(*sql.Selector){}, _q.modifiers...),
 	}
+}
+
+// WithClaim tells the query-builder to eager-load the nodes that are connected to
+// the "claim" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *ReleaseClaimVersionQuery) WithClaim(opts ...func(*ReleaseClaimQuery)) *ReleaseClaimVersionQuery {
+	query := (&ReleaseClaimClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withClaim = query
+	return _q
+}
+
+// WithSupportSets tells the query-builder to eager-load the nodes that are connected to
+// the "support_sets" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *ReleaseClaimVersionQuery) WithSupportSets(opts ...func(*ClaimSupportSetQuery)) *ReleaseClaimVersionQuery {
+	query := (&ClaimSupportSetClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withSupportSets = query
+	return _q
+}
+
+// WithVerifications tells the query-builder to eager-load the nodes that are connected to
+// the "verifications" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *ReleaseClaimVersionQuery) WithVerifications(opts ...func(*ClaimVerificationQuery)) *ReleaseClaimVersionQuery {
+	query := (&ClaimVerificationClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withVerifications = query
+	return _q
+}
+
+// WithKitArtifactClaims tells the query-builder to eager-load the nodes that are connected to
+// the "kit_artifact_claims" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *ReleaseClaimVersionQuery) WithKitArtifactClaims(opts ...func(*KitArtifactClaimQuery)) *ReleaseClaimVersionQuery {
+	query := (&KitArtifactClaimClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withKitArtifactClaims = query
+	return _q
 }
 
 // GroupBy is used to group vertices by one or more fields/columns.
@@ -331,13 +480,25 @@ func (_q *ReleaseClaimVersionQuery) prepareQuery(ctx context.Context) error {
 		}
 		_q.sql = prev
 	}
+	if releaseclaimversion.Policy == nil {
+		return errors.New("ent: uninitialized releaseclaimversion.Policy (forgotten import ent/runtime?)")
+	}
+	if err := releaseclaimversion.Policy.EvalQuery(ctx, _q); err != nil {
+		return err
+	}
 	return nil
 }
 
 func (_q *ReleaseClaimVersionQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*ReleaseClaimVersion, error) {
 	var (
-		nodes = []*ReleaseClaimVersion{}
-		_spec = _q.querySpec()
+		nodes       = []*ReleaseClaimVersion{}
+		_spec       = _q.querySpec()
+		loadedTypes = [4]bool{
+			_q.withClaim != nil,
+			_q.withSupportSets != nil,
+			_q.withVerifications != nil,
+			_q.withKitArtifactClaims != nil,
+		}
 	)
 	_spec.ScanValues = func(columns []string) ([]any, error) {
 		return (*ReleaseClaimVersion).scanValues(nil, columns)
@@ -345,6 +506,7 @@ func (_q *ReleaseClaimVersionQuery) sqlAll(ctx context.Context, hooks ...queryHo
 	_spec.Assign = func(columns []string, values []any) error {
 		node := &ReleaseClaimVersion{config: _q.config}
 		nodes = append(nodes, node)
+		node.Edges.loadedTypes = loadedTypes
 		return node.assignValues(columns, values)
 	}
 	if len(_q.modifiers) > 0 {
@@ -359,12 +521,184 @@ func (_q *ReleaseClaimVersionQuery) sqlAll(ctx context.Context, hooks ...queryHo
 	if len(nodes) == 0 {
 		return nodes, nil
 	}
+	if query := _q.withClaim; query != nil {
+		if err := _q.loadClaim(ctx, query, nodes, nil,
+			func(n *ReleaseClaimVersion, e *ReleaseClaim) { n.Edges.Claim = e }); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withSupportSets; query != nil {
+		if err := _q.loadSupportSets(ctx, query, nodes,
+			func(n *ReleaseClaimVersion) { n.Edges.SupportSets = []*ClaimSupportSet{} },
+			func(n *ReleaseClaimVersion, e *ClaimSupportSet) { n.Edges.SupportSets = append(n.Edges.SupportSets, e) }); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withVerifications; query != nil {
+		if err := _q.loadVerifications(ctx, query, nodes,
+			func(n *ReleaseClaimVersion) { n.Edges.Verifications = []*ClaimVerification{} },
+			func(n *ReleaseClaimVersion, e *ClaimVerification) {
+				n.Edges.Verifications = append(n.Edges.Verifications, e)
+			}); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withKitArtifactClaims; query != nil {
+		if err := _q.loadKitArtifactClaims(ctx, query, nodes,
+			func(n *ReleaseClaimVersion) { n.Edges.KitArtifactClaims = []*KitArtifactClaim{} },
+			func(n *ReleaseClaimVersion, e *KitArtifactClaim) {
+				n.Edges.KitArtifactClaims = append(n.Edges.KitArtifactClaims, e)
+			}); err != nil {
+			return nil, err
+		}
+	}
+	for name, query := range _q.withNamedSupportSets {
+		if err := _q.loadSupportSets(ctx, query, nodes,
+			func(n *ReleaseClaimVersion) { n.appendNamedSupportSets(name) },
+			func(n *ReleaseClaimVersion, e *ClaimSupportSet) { n.appendNamedSupportSets(name, e) }); err != nil {
+			return nil, err
+		}
+	}
+	for name, query := range _q.withNamedVerifications {
+		if err := _q.loadVerifications(ctx, query, nodes,
+			func(n *ReleaseClaimVersion) { n.appendNamedVerifications(name) },
+			func(n *ReleaseClaimVersion, e *ClaimVerification) { n.appendNamedVerifications(name, e) }); err != nil {
+			return nil, err
+		}
+	}
+	for name, query := range _q.withNamedKitArtifactClaims {
+		if err := _q.loadKitArtifactClaims(ctx, query, nodes,
+			func(n *ReleaseClaimVersion) { n.appendNamedKitArtifactClaims(name) },
+			func(n *ReleaseClaimVersion, e *KitArtifactClaim) { n.appendNamedKitArtifactClaims(name, e) }); err != nil {
+			return nil, err
+		}
+	}
 	for i := range _q.loadTotal {
 		if err := _q.loadTotal[i](ctx, nodes); err != nil {
 			return nil, err
 		}
 	}
 	return nodes, nil
+}
+
+func (_q *ReleaseClaimVersionQuery) loadClaim(ctx context.Context, query *ReleaseClaimQuery, nodes []*ReleaseClaimVersion, init func(*ReleaseClaimVersion), assign func(*ReleaseClaimVersion, *ReleaseClaim)) error {
+	ids := make([]string, 0, len(nodes))
+	nodeids := make(map[string][]*ReleaseClaimVersion)
+	for i := range nodes {
+		fk := nodes[i].ClaimID
+		if _, ok := nodeids[fk]; !ok {
+			ids = append(ids, fk)
+		}
+		nodeids[fk] = append(nodeids[fk], nodes[i])
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	query.Where(releaseclaim.IDIn(ids...))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		nodes, ok := nodeids[n.ID]
+		if !ok {
+			return fmt.Errorf(`unexpected foreign-key "claim_id" returned %v`, n.ID)
+		}
+		for i := range nodes {
+			assign(nodes[i], n)
+		}
+	}
+	return nil
+}
+func (_q *ReleaseClaimVersionQuery) loadSupportSets(ctx context.Context, query *ClaimSupportSetQuery, nodes []*ReleaseClaimVersion, init func(*ReleaseClaimVersion), assign func(*ReleaseClaimVersion, *ClaimSupportSet)) error {
+	fks := make([]driver.Value, 0, len(nodes))
+	nodeids := make(map[string]*ReleaseClaimVersion)
+	for i := range nodes {
+		fks = append(fks, nodes[i].ID)
+		nodeids[nodes[i].ID] = nodes[i]
+		if init != nil {
+			init(nodes[i])
+		}
+	}
+	if len(query.ctx.Fields) > 0 {
+		query.ctx.AppendFieldOnce(claimsupportset.FieldClaimVersionID)
+	}
+	query.Where(predicate.ClaimSupportSet(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(releaseclaimversion.SupportSetsColumn), fks...))
+	}))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		fk := n.ClaimVersionID
+		node, ok := nodeids[fk]
+		if !ok {
+			return fmt.Errorf(`unexpected referenced foreign-key "claim_version_id" returned %v for node %v`, fk, n.ID)
+		}
+		assign(node, n)
+	}
+	return nil
+}
+func (_q *ReleaseClaimVersionQuery) loadVerifications(ctx context.Context, query *ClaimVerificationQuery, nodes []*ReleaseClaimVersion, init func(*ReleaseClaimVersion), assign func(*ReleaseClaimVersion, *ClaimVerification)) error {
+	fks := make([]driver.Value, 0, len(nodes))
+	nodeids := make(map[string]*ReleaseClaimVersion)
+	for i := range nodes {
+		fks = append(fks, nodes[i].ID)
+		nodeids[nodes[i].ID] = nodes[i]
+		if init != nil {
+			init(nodes[i])
+		}
+	}
+	if len(query.ctx.Fields) > 0 {
+		query.ctx.AppendFieldOnce(claimverification.FieldClaimVersionID)
+	}
+	query.Where(predicate.ClaimVerification(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(releaseclaimversion.VerificationsColumn), fks...))
+	}))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		fk := n.ClaimVersionID
+		node, ok := nodeids[fk]
+		if !ok {
+			return fmt.Errorf(`unexpected referenced foreign-key "claim_version_id" returned %v for node %v`, fk, n.ID)
+		}
+		assign(node, n)
+	}
+	return nil
+}
+func (_q *ReleaseClaimVersionQuery) loadKitArtifactClaims(ctx context.Context, query *KitArtifactClaimQuery, nodes []*ReleaseClaimVersion, init func(*ReleaseClaimVersion), assign func(*ReleaseClaimVersion, *KitArtifactClaim)) error {
+	fks := make([]driver.Value, 0, len(nodes))
+	nodeids := make(map[string]*ReleaseClaimVersion)
+	for i := range nodes {
+		fks = append(fks, nodes[i].ID)
+		nodeids[nodes[i].ID] = nodes[i]
+		if init != nil {
+			init(nodes[i])
+		}
+	}
+	if len(query.ctx.Fields) > 0 {
+		query.ctx.AppendFieldOnce(kitartifactclaim.FieldClaimVersionID)
+	}
+	query.Where(predicate.KitArtifactClaim(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(releaseclaimversion.KitArtifactClaimsColumn), fks...))
+	}))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		fk := n.ClaimVersionID
+		node, ok := nodeids[fk]
+		if !ok {
+			return fmt.Errorf(`unexpected referenced foreign-key "claim_version_id" returned %v for node %v`, fk, n.ID)
+		}
+		assign(node, n)
+	}
+	return nil
 }
 
 func (_q *ReleaseClaimVersionQuery) sqlCount(ctx context.Context) (int, error) {
@@ -394,6 +728,9 @@ func (_q *ReleaseClaimVersionQuery) querySpec() *sqlgraph.QuerySpec {
 			if fields[i] != releaseclaimversion.FieldID {
 				_spec.Node.Columns = append(_spec.Node.Columns, fields[i])
 			}
+		}
+		if _q.withClaim != nil {
+			_spec.Node.AddColumnOnce(releaseclaimversion.FieldClaimID)
 		}
 	}
 	if ps := _q.predicates; len(ps) > 0 {
@@ -484,6 +821,48 @@ func (_q *ReleaseClaimVersionQuery) ForShare(opts ...sql.LockOption) *ReleaseCla
 func (_q *ReleaseClaimVersionQuery) Modify(modifiers ...func(s *sql.Selector)) *ReleaseClaimVersionSelect {
 	_q.modifiers = append(_q.modifiers, modifiers...)
 	return _q.Select()
+}
+
+// WithNamedSupportSets tells the query-builder to eager-load the nodes that are connected to the "support_sets"
+// edge with the given name. The optional arguments are used to configure the query builder of the edge.
+func (_q *ReleaseClaimVersionQuery) WithNamedSupportSets(name string, opts ...func(*ClaimSupportSetQuery)) *ReleaseClaimVersionQuery {
+	query := (&ClaimSupportSetClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	if _q.withNamedSupportSets == nil {
+		_q.withNamedSupportSets = make(map[string]*ClaimSupportSetQuery)
+	}
+	_q.withNamedSupportSets[name] = query
+	return _q
+}
+
+// WithNamedVerifications tells the query-builder to eager-load the nodes that are connected to the "verifications"
+// edge with the given name. The optional arguments are used to configure the query builder of the edge.
+func (_q *ReleaseClaimVersionQuery) WithNamedVerifications(name string, opts ...func(*ClaimVerificationQuery)) *ReleaseClaimVersionQuery {
+	query := (&ClaimVerificationClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	if _q.withNamedVerifications == nil {
+		_q.withNamedVerifications = make(map[string]*ClaimVerificationQuery)
+	}
+	_q.withNamedVerifications[name] = query
+	return _q
+}
+
+// WithNamedKitArtifactClaims tells the query-builder to eager-load the nodes that are connected to the "kit_artifact_claims"
+// edge with the given name. The optional arguments are used to configure the query builder of the edge.
+func (_q *ReleaseClaimVersionQuery) WithNamedKitArtifactClaims(name string, opts ...func(*KitArtifactClaimQuery)) *ReleaseClaimVersionQuery {
+	query := (&KitArtifactClaimClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	if _q.withNamedKitArtifactClaims == nil {
+		_q.withNamedKitArtifactClaims = make(map[string]*KitArtifactClaimQuery)
+	}
+	_q.withNamedKitArtifactClaims[name] = query
+	return _q
 }
 
 // ReleaseClaimVersionGroupBy is the group-by builder for ReleaseClaimVersion entities.

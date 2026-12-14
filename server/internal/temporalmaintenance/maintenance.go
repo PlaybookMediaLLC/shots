@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/tenantctx"
 	commonpb "go.temporal.io/api/common/v1"
 	enumspb "go.temporal.io/api/enums/v1"
 	"go.temporal.io/api/serviceerror"
@@ -80,6 +81,10 @@ func (a *Activities) Run(ctx context.Context, job string) (int, error) {
 	}
 	ctx, cancel := context.WithTimeout(ctx, 9*time.Minute)
 	defer cancel()
+	ctx = tenantctx.WithSystemViewer(ctx, tenantctx.SystemViewer{
+		Reason: "temporal:maintenance:" + job,
+		Source: "temporalmaintenance",
+	})
 	interval := a.heartbeatInterval
 	if interval <= 0 {
 		interval = defaultHeartbeatInterval

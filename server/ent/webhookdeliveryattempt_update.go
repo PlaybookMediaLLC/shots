@@ -60,6 +60,14 @@ func (_u *WebhookDeliveryAttemptUpdate) ExecX(ctx context.Context) {
 	}
 }
 
+// check runs all checks and user-defined validators on the builder.
+func (_u *WebhookDeliveryAttemptUpdate) check() error {
+	if _u.mutation.DeliveryCleared() && len(_u.mutation.DeliveryIDs()) > 0 {
+		return errors.New(`ent: clearing a required unique edge "WebhookDeliveryAttempt.delivery"`)
+	}
+	return nil
+}
+
 // Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
 func (_u *WebhookDeliveryAttemptUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *WebhookDeliveryAttemptUpdate {
 	_u.modifiers = append(_u.modifiers, modifiers...)
@@ -67,6 +75,9 @@ func (_u *WebhookDeliveryAttemptUpdate) Modify(modifiers ...func(u *sql.UpdateBu
 }
 
 func (_u *WebhookDeliveryAttemptUpdate) sqlSave(ctx context.Context) (_node int, err error) {
+	if err := _u.check(); err != nil {
+		return _node, err
+	}
 	_spec := sqlgraph.NewUpdateSpec(webhookdeliveryattempt.Table, webhookdeliveryattempt.Columns, sqlgraph.NewFieldSpec(webhookdeliveryattempt.FieldID, field.TypeString))
 	if ps := _u.mutation.predicates; len(ps) > 0 {
 		_spec.Predicate = func(selector *sql.Selector) {
@@ -148,6 +159,14 @@ func (_u *WebhookDeliveryAttemptUpdateOne) ExecX(ctx context.Context) {
 	}
 }
 
+// check runs all checks and user-defined validators on the builder.
+func (_u *WebhookDeliveryAttemptUpdateOne) check() error {
+	if _u.mutation.DeliveryCleared() && len(_u.mutation.DeliveryIDs()) > 0 {
+		return errors.New(`ent: clearing a required unique edge "WebhookDeliveryAttempt.delivery"`)
+	}
+	return nil
+}
+
 // Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
 func (_u *WebhookDeliveryAttemptUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *WebhookDeliveryAttemptUpdateOne {
 	_u.modifiers = append(_u.modifiers, modifiers...)
@@ -155,6 +174,9 @@ func (_u *WebhookDeliveryAttemptUpdateOne) Modify(modifiers ...func(u *sql.Updat
 }
 
 func (_u *WebhookDeliveryAttemptUpdateOne) sqlSave(ctx context.Context) (_node *WebhookDeliveryAttempt, err error) {
+	if err := _u.check(); err != nil {
+		return _node, err
+	}
 	_spec := sqlgraph.NewUpdateSpec(webhookdeliveryattempt.Table, webhookdeliveryattempt.Columns, sqlgraph.NewFieldSpec(webhookdeliveryattempt.FieldID, field.TypeString))
 	id, ok := _u.mutation.ID()
 	if !ok {

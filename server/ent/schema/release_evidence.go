@@ -1,13 +1,16 @@
 package schema
 
 import (
+	"time"
+
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/entsql"
 	"entgo.io/ent/schema"
+	"entgo.io/ent/schema/edge"
 	"entgo.io/ent/schema/field"
 	"entgo.io/ent/schema/index"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/schema/mixin"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/releasefacts"
-	"time"
 )
 
 type EvidenceSource struct{ ent.Schema }
@@ -30,6 +33,14 @@ func (EvidenceSource) Fields() []ent.Field {
 		field.Time("last_attempted_at").StorageKey("lastAttemptedAt").Optional().Nillable(),
 		field.Time("last_success_at").StorageKey("lastSuccessAt").Optional().Nillable(),
 		field.Time("created_at").StorageKey("createdAt").Default(time.Now).Immutable(),
+	}
+}
+
+func (EvidenceSource) Edges() []ent.Edge {
+	return []ent.Edge{
+		edge.To("versions", EvidenceVersion.Type),
+		edge.To("current_version", EvidenceVersion.Type).Field("current_version_id").Unique(),
+		edge.To("kit_source_pins", KitSourcePin.Type),
 	}
 }
 
@@ -77,6 +88,15 @@ func (EvidenceVersion) Fields() []ent.Field {
 	}
 }
 
+func (EvidenceVersion) Edges() []ent.Edge {
+	return []ent.Edge{
+		edge.From("source", EvidenceSource.Type).Ref("versions").Field("source_id").Unique().Required(),
+		edge.To("release_links", ReleaseEvidence.Type),
+		edge.To("clearances", EvidenceClearance.Type),
+		edge.To("claim_supports", ClaimSupport.Type),
+	}
+}
+
 func (EvidenceVersion) Indexes() []ent.Index {
 	return []ent.Index{
 		index.Fields("organization_id", "id").Unique(),
@@ -92,6 +112,10 @@ func (ReleaseEvidence) Annotations() []schema.Annotation {
 	return []schema.Annotation{entsql.Annotation{Table: "platform_release_evidence"}}
 }
 
+func (ReleaseEvidence) Mixin() []ent.Mixin {
+	return []ent.Mixin{mixin.ImmutableMixin{AllowDelete: true}}
+}
+
 func (ReleaseEvidence) Fields() []ent.Field {
 	return []ent.Field{
 		field.String("id").StorageKey("id").Immutable(),
@@ -101,6 +125,13 @@ func (ReleaseEvidence) Fields() []ent.Field {
 		field.String("purpose").StorageKey("purpose").Immutable(),
 		field.String("attached_by_user_id").StorageKey("attachedByUserId").Immutable(),
 		field.Time("created_at").StorageKey("createdAt").Default(time.Now).Immutable(),
+	}
+}
+
+func (ReleaseEvidence) Edges() []ent.Edge {
+	return []ent.Edge{
+		edge.From("release", Release.Type).Ref("evidence").Field("release_id").Unique().Required().Immutable(),
+		edge.From("evidence_version", EvidenceVersion.Type).Ref("release_links").Field("evidence_version_id").Unique().Required().Immutable(),
 	}
 }
 
@@ -119,6 +150,10 @@ func (EvidenceClearance) Annotations() []schema.Annotation {
 	return []schema.Annotation{entsql.Annotation{Table: "platform_evidence_clearance"}}
 }
 
+func (EvidenceClearance) Mixin() []ent.Mixin {
+	return []ent.Mixin{mixin.ImmutableMixin{AllowDelete: true}}
+}
+
 func (EvidenceClearance) Fields() []ent.Field {
 	return []ent.Field{
 		field.String("id").StorageKey("id").Immutable(),
@@ -129,6 +164,12 @@ func (EvidenceClearance) Fields() []ent.Field {
 		field.String("session_id").StorageKey("sessionId").Immutable(),
 		field.String("reason").StorageKey("reason").Immutable(),
 		field.Time("created_at").StorageKey("createdAt").Default(time.Now).Immutable(),
+	}
+}
+
+func (EvidenceClearance) Edges() []ent.Edge {
+	return []ent.Edge{
+		edge.From("evidence_version", EvidenceVersion.Type).Ref("clearances").Field("evidence_version_id").Unique().Required().Immutable(),
 	}
 }
 
@@ -157,6 +198,14 @@ func (ReleaseClaim) Fields() []ent.Field {
 	}
 }
 
+func (ReleaseClaim) Edges() []ent.Edge {
+	return []ent.Edge{
+		edge.From("release", Release.Type).Ref("claims").Field("release_id").Unique().Required(),
+		edge.To("versions", ReleaseClaimVersion.Type),
+		edge.To("kit_artifact_claims", KitArtifactClaim.Type),
+	}
+}
+
 func (ReleaseClaim) Indexes() []ent.Index {
 	return []ent.Index{
 		index.Fields("organization_id", "id").Unique(),
@@ -169,6 +218,10 @@ type ReleaseClaimVersion struct{ ent.Schema }
 
 func (ReleaseClaimVersion) Annotations() []schema.Annotation {
 	return []schema.Annotation{entsql.Annotation{Table: "platform_release_claim_version"}}
+}
+
+func (ReleaseClaimVersion) Mixin() []ent.Mixin {
+	return []ent.Mixin{mixin.ImmutableMixin{AllowDelete: true}}
 }
 
 func (ReleaseClaimVersion) Fields() []ent.Field {
@@ -188,6 +241,15 @@ func (ReleaseClaimVersion) Fields() []ent.Field {
 	}
 }
 
+func (ReleaseClaimVersion) Edges() []ent.Edge {
+	return []ent.Edge{
+		edge.From("claim", ReleaseClaim.Type).Ref("versions").Field("claim_id").Unique().Required().Immutable(),
+		edge.To("support_sets", ClaimSupportSet.Type),
+		edge.To("verifications", ClaimVerification.Type),
+		edge.To("kit_artifact_claims", KitArtifactClaim.Type),
+	}
+}
+
 func (ReleaseClaimVersion) Indexes() []ent.Index {
 	return []ent.Index{
 		index.Fields("organization_id", "id").Unique(),
@@ -201,6 +263,10 @@ type ClaimSupportSet struct{ ent.Schema }
 
 func (ClaimSupportSet) Annotations() []schema.Annotation {
 	return []schema.Annotation{entsql.Annotation{Table: "platform_claim_support_set"}}
+}
+
+func (ClaimSupportSet) Mixin() []ent.Mixin {
+	return []ent.Mixin{mixin.ImmutableMixin{AllowDelete: true}}
 }
 
 func (ClaimSupportSet) Fields() []ent.Field {
@@ -218,6 +284,15 @@ func (ClaimSupportSet) Fields() []ent.Field {
 	}
 }
 
+func (ClaimSupportSet) Edges() []ent.Edge {
+	return []ent.Edge{
+		edge.From("claim_version", ReleaseClaimVersion.Type).Ref("support_sets").Field("claim_version_id").Unique().Required().Immutable(),
+		edge.To("supports", ClaimSupport.Type),
+		edge.To("verifications", ClaimVerification.Type),
+		edge.To("kit_artifact_claims", KitArtifactClaim.Type),
+	}
+}
+
 func (ClaimSupportSet) Indexes() []ent.Index {
 	return []ent.Index{
 		index.Fields("organization_id", "id").Unique(),
@@ -231,6 +306,10 @@ type ClaimSupport struct{ ent.Schema }
 
 func (ClaimSupport) Annotations() []schema.Annotation {
 	return []schema.Annotation{entsql.Annotation{Table: "platform_claim_support"}}
+}
+
+func (ClaimSupport) Mixin() []ent.Mixin {
+	return []ent.Mixin{mixin.ImmutableMixin{AllowDelete: true}}
 }
 
 func (ClaimSupport) Fields() []ent.Field {
@@ -250,6 +329,13 @@ func (ClaimSupport) Fields() []ent.Field {
 	}
 }
 
+func (ClaimSupport) Edges() []ent.Edge {
+	return []ent.Edge{
+		edge.From("support_set", ClaimSupportSet.Type).Ref("supports").Field("support_set_id").Unique().Required().Immutable(),
+		edge.From("evidence_version", EvidenceVersion.Type).Ref("claim_supports").Field("evidence_version_id").Unique().Required().Immutable(),
+	}
+}
+
 func (ClaimSupport) Indexes() []ent.Index {
 	return []ent.Index{
 		index.Fields("organization_id", "id").Unique(),
@@ -263,6 +349,10 @@ type ClaimVerification struct{ ent.Schema }
 
 func (ClaimVerification) Annotations() []schema.Annotation {
 	return []schema.Annotation{entsql.Annotation{Table: "platform_claim_verification"}}
+}
+
+func (ClaimVerification) Mixin() []ent.Mixin {
+	return []ent.Mixin{mixin.ImmutableMixin{AllowDelete: true}}
 }
 
 func (ClaimVerification) Fields() []ent.Field {
@@ -284,6 +374,14 @@ func (ClaimVerification) Fields() []ent.Field {
 	}
 }
 
+func (ClaimVerification) Edges() []ent.Edge {
+	return []ent.Edge{
+		edge.From("claim_version", ReleaseClaimVersion.Type).Ref("verifications").Field("claim_version_id").Unique().Required().Immutable(),
+		edge.From("support_set", ClaimSupportSet.Type).Ref("verifications").Field("support_set_id").Unique().Required().Immutable(),
+		edge.To("kit_artifact_claims", KitArtifactClaim.Type),
+	}
+}
+
 func (ClaimVerification) Indexes() []ent.Index {
 	return []ent.Index{
 		index.Fields("organization_id", "id").Unique(),
@@ -297,6 +395,10 @@ type ClaimPathBinding struct{ ent.Schema }
 
 func (ClaimPathBinding) Annotations() []schema.Annotation {
 	return []schema.Annotation{entsql.Annotation{Table: "platform_claim_path_binding"}}
+}
+
+func (ClaimPathBinding) Mixin() []ent.Mixin {
+	return []ent.Mixin{mixin.ImmutableMixin{AllowDelete: true}}
 }
 
 func (ClaimPathBinding) Fields() []ent.Field {

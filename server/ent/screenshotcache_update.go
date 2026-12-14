@@ -98,7 +98,9 @@ func (_u *ScreenshotCacheUpdate) Mutation() *ScreenshotCacheMutation {
 
 // Save executes the query and returns the number of nodes affected by the update operation.
 func (_u *ScreenshotCacheUpdate) Save(ctx context.Context) (int, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return 0, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -125,11 +127,15 @@ func (_u *ScreenshotCacheUpdate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *ScreenshotCacheUpdate) defaults() {
+func (_u *ScreenshotCacheUpdate) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if screenshotcache.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized screenshotcache.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := screenshotcache.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
@@ -266,7 +272,9 @@ func (_u *ScreenshotCacheUpdateOne) Select(field string, fields ...string) *Scre
 
 // Save executes the query and returns the updated ScreenshotCache entity.
 func (_u *ScreenshotCacheUpdateOne) Save(ctx context.Context) (*ScreenshotCache, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -293,11 +301,15 @@ func (_u *ScreenshotCacheUpdateOne) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *ScreenshotCacheUpdateOne) defaults() {
+func (_u *ScreenshotCacheUpdateOne) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if screenshotcache.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized screenshotcache.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := screenshotcache.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // Modify adds a statement modifier for attaching custom logic to the UPDATE statement.

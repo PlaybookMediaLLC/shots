@@ -4,6 +4,7 @@ package ent
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"math"
 
@@ -13,6 +14,7 @@ import (
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/predicate"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/voicenote"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/voicetranscriptrevision"
 )
 
@@ -23,6 +25,7 @@ type VoiceTranscriptRevisionQuery struct {
 	order      []voicetranscriptrevision.OrderOption
 	inters     []Interceptor
 	predicates []predicate.VoiceTranscriptRevision
+	withNote   *VoiceNoteQuery
 	loadTotal  []func(context.Context, []*VoiceTranscriptRevision) error
 	modifiers  []func(*sql.Selector)
 	// intermediate query (i.e. traversal path).
@@ -59,6 +62,28 @@ func (_q *VoiceTranscriptRevisionQuery) Unique(unique bool) *VoiceTranscriptRevi
 func (_q *VoiceTranscriptRevisionQuery) Order(o ...voicetranscriptrevision.OrderOption) *VoiceTranscriptRevisionQuery {
 	_q.order = append(_q.order, o...)
 	return _q
+}
+
+// QueryNote chains the current query on the "note" edge.
+func (_q *VoiceTranscriptRevisionQuery) QueryNote() *VoiceNoteQuery {
+	query := (&VoiceNoteClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(voicetranscriptrevision.Table, voicetranscriptrevision.FieldID, selector),
+			sqlgraph.To(voicenote.Table, voicenote.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, voicetranscriptrevision.NoteTable, voicetranscriptrevision.NoteColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
 }
 
 // First returns the first VoiceTranscriptRevision entity from the query.
@@ -253,11 +278,23 @@ func (_q *VoiceTranscriptRevisionQuery) Clone() *VoiceTranscriptRevisionQuery {
 		order:      append([]voicetranscriptrevision.OrderOption{}, _q.order...),
 		inters:     append([]Interceptor{}, _q.inters...),
 		predicates: append([]predicate.VoiceTranscriptRevision{}, _q.predicates...),
+		withNote:   _q.withNote.Clone(),
 		// clone intermediate query.
 		sql:       _q.sql.Clone(),
 		path:      _q.path,
 		modifiers: append([]func(*sql.Selector){}, _q.modifiers...),
 	}
+}
+
+// WithNote tells the query-builder to eager-load the nodes that are connected to
+// the "note" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *VoiceTranscriptRevisionQuery) WithNote(opts ...func(*VoiceNoteQuery)) *VoiceTranscriptRevisionQuery {
+	query := (&VoiceNoteClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withNote = query
+	return _q
 }
 
 // GroupBy is used to group vertices by one or more fields/columns.
@@ -331,13 +368,22 @@ func (_q *VoiceTranscriptRevisionQuery) prepareQuery(ctx context.Context) error 
 		}
 		_q.sql = prev
 	}
+	if voicetranscriptrevision.Policy == nil {
+		return errors.New("ent: uninitialized voicetranscriptrevision.Policy (forgotten import ent/runtime?)")
+	}
+	if err := voicetranscriptrevision.Policy.EvalQuery(ctx, _q); err != nil {
+		return err
+	}
 	return nil
 }
 
 func (_q *VoiceTranscriptRevisionQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*VoiceTranscriptRevision, error) {
 	var (
-		nodes = []*VoiceTranscriptRevision{}
-		_spec = _q.querySpec()
+		nodes       = []*VoiceTranscriptRevision{}
+		_spec       = _q.querySpec()
+		loadedTypes = [1]bool{
+			_q.withNote != nil,
+		}
 	)
 	_spec.ScanValues = func(columns []string) ([]any, error) {
 		return (*VoiceTranscriptRevision).scanValues(nil, columns)
@@ -345,6 +391,7 @@ func (_q *VoiceTranscriptRevisionQuery) sqlAll(ctx context.Context, hooks ...que
 	_spec.Assign = func(columns []string, values []any) error {
 		node := &VoiceTranscriptRevision{config: _q.config}
 		nodes = append(nodes, node)
+		node.Edges.loadedTypes = loadedTypes
 		return node.assignValues(columns, values)
 	}
 	if len(_q.modifiers) > 0 {
@@ -359,12 +406,48 @@ func (_q *VoiceTranscriptRevisionQuery) sqlAll(ctx context.Context, hooks ...que
 	if len(nodes) == 0 {
 		return nodes, nil
 	}
+	if query := _q.withNote; query != nil {
+		if err := _q.loadNote(ctx, query, nodes, nil,
+			func(n *VoiceTranscriptRevision, e *VoiceNote) { n.Edges.Note = e }); err != nil {
+			return nil, err
+		}
+	}
 	for i := range _q.loadTotal {
 		if err := _q.loadTotal[i](ctx, nodes); err != nil {
 			return nil, err
 		}
 	}
 	return nodes, nil
+}
+
+func (_q *VoiceTranscriptRevisionQuery) loadNote(ctx context.Context, query *VoiceNoteQuery, nodes []*VoiceTranscriptRevision, init func(*VoiceTranscriptRevision), assign func(*VoiceTranscriptRevision, *VoiceNote)) error {
+	ids := make([]string, 0, len(nodes))
+	nodeids := make(map[string][]*VoiceTranscriptRevision)
+	for i := range nodes {
+		fk := nodes[i].NoteID
+		if _, ok := nodeids[fk]; !ok {
+			ids = append(ids, fk)
+		}
+		nodeids[fk] = append(nodeids[fk], nodes[i])
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	query.Where(voicenote.IDIn(ids...))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		nodes, ok := nodeids[n.ID]
+		if !ok {
+			return fmt.Errorf(`unexpected foreign-key "note_id" returned %v`, n.ID)
+		}
+		for i := range nodes {
+			assign(nodes[i], n)
+		}
+	}
+	return nil
 }
 
 func (_q *VoiceTranscriptRevisionQuery) sqlCount(ctx context.Context) (int, error) {
@@ -394,6 +477,9 @@ func (_q *VoiceTranscriptRevisionQuery) querySpec() *sqlgraph.QuerySpec {
 			if fields[i] != voicetranscriptrevision.FieldID {
 				_spec.Node.Columns = append(_spec.Node.Columns, fields[i])
 			}
+		}
+		if _q.withNote != nil {
+			_spec.Node.AddColumnOnce(voicetranscriptrevision.FieldNoteID)
 		}
 	}
 	if ps := _q.predicates; len(ps) > 0 {

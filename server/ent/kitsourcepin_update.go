@@ -60,6 +60,17 @@ func (_u *KitSourcePinUpdate) ExecX(ctx context.Context) {
 	}
 }
 
+// check runs all checks and user-defined validators on the builder.
+func (_u *KitSourcePinUpdate) check() error {
+	if _u.mutation.KitRevisionCleared() && len(_u.mutation.KitRevisionIDs()) > 0 {
+		return errors.New(`ent: clearing a required unique edge "KitSourcePin.kit_revision"`)
+	}
+	if _u.mutation.SourceCleared() && len(_u.mutation.SourceIDs()) > 0 {
+		return errors.New(`ent: clearing a required unique edge "KitSourcePin.source"`)
+	}
+	return nil
+}
+
 // Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
 func (_u *KitSourcePinUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *KitSourcePinUpdate {
 	_u.modifiers = append(_u.modifiers, modifiers...)
@@ -67,6 +78,9 @@ func (_u *KitSourcePinUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *K
 }
 
 func (_u *KitSourcePinUpdate) sqlSave(ctx context.Context) (_node int, err error) {
+	if err := _u.check(); err != nil {
+		return _node, err
+	}
 	_spec := sqlgraph.NewUpdateSpec(kitsourcepin.Table, kitsourcepin.Columns, sqlgraph.NewFieldSpec(kitsourcepin.FieldID, field.TypeString))
 	if ps := _u.mutation.predicates; len(ps) > 0 {
 		_spec.Predicate = func(selector *sql.Selector) {
@@ -142,6 +156,17 @@ func (_u *KitSourcePinUpdateOne) ExecX(ctx context.Context) {
 	}
 }
 
+// check runs all checks and user-defined validators on the builder.
+func (_u *KitSourcePinUpdateOne) check() error {
+	if _u.mutation.KitRevisionCleared() && len(_u.mutation.KitRevisionIDs()) > 0 {
+		return errors.New(`ent: clearing a required unique edge "KitSourcePin.kit_revision"`)
+	}
+	if _u.mutation.SourceCleared() && len(_u.mutation.SourceIDs()) > 0 {
+		return errors.New(`ent: clearing a required unique edge "KitSourcePin.source"`)
+	}
+	return nil
+}
+
 // Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
 func (_u *KitSourcePinUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *KitSourcePinUpdateOne {
 	_u.modifiers = append(_u.modifiers, modifiers...)
@@ -149,6 +174,9 @@ func (_u *KitSourcePinUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder))
 }
 
 func (_u *KitSourcePinUpdateOne) sqlSave(ctx context.Context) (_node *KitSourcePin, err error) {
+	if err := _u.check(); err != nil {
+		return _node, err
+	}
 	_spec := sqlgraph.NewUpdateSpec(kitsourcepin.Table, kitsourcepin.Columns, sqlgraph.NewFieldSpec(kitsourcepin.FieldID, field.TypeString))
 	id, ok := _u.mutation.ID()
 	if !ok {

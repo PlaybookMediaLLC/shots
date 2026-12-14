@@ -8,7 +8,9 @@ import (
 	"strconv"
 	"time"
 
+	"entgo.io/ent"
 	"entgo.io/ent/dialect/sql"
+	"entgo.io/ent/dialect/sql/sqlgraph"
 )
 
 const (
@@ -64,8 +66,44 @@ const (
 	FieldTombstonedAt = "tombstonedAt"
 	// FieldCreatedAt holds the string denoting the created_at field in the database.
 	FieldCreatedAt = "createdAt"
+	// EdgeSource holds the string denoting the source edge name in mutations.
+	EdgeSource = "source"
+	// EdgeReleaseLinks holds the string denoting the release_links edge name in mutations.
+	EdgeReleaseLinks = "release_links"
+	// EdgeClearances holds the string denoting the clearances edge name in mutations.
+	EdgeClearances = "clearances"
+	// EdgeClaimSupports holds the string denoting the claim_supports edge name in mutations.
+	EdgeClaimSupports = "claim_supports"
 	// Table holds the table name of the evidenceversion in the database.
 	Table = "platform_evidence_version"
+	// SourceTable is the table that holds the source relation/edge.
+	SourceTable = "platform_evidence_version"
+	// SourceInverseTable is the table name for the EvidenceSource entity.
+	// It exists in this package in order to avoid circular dependency with the "evidencesource" package.
+	SourceInverseTable = "platform_evidence_source"
+	// SourceColumn is the table column denoting the source relation/edge.
+	SourceColumn = "sourceId"
+	// ReleaseLinksTable is the table that holds the release_links relation/edge.
+	ReleaseLinksTable = "platform_release_evidence"
+	// ReleaseLinksInverseTable is the table name for the ReleaseEvidence entity.
+	// It exists in this package in order to avoid circular dependency with the "releaseevidence" package.
+	ReleaseLinksInverseTable = "platform_release_evidence"
+	// ReleaseLinksColumn is the table column denoting the release_links relation/edge.
+	ReleaseLinksColumn = "evidenceVersionId"
+	// ClearancesTable is the table that holds the clearances relation/edge.
+	ClearancesTable = "platform_evidence_clearance"
+	// ClearancesInverseTable is the table name for the EvidenceClearance entity.
+	// It exists in this package in order to avoid circular dependency with the "evidenceclearance" package.
+	ClearancesInverseTable = "platform_evidence_clearance"
+	// ClearancesColumn is the table column denoting the clearances relation/edge.
+	ClearancesColumn = "evidenceVersionId"
+	// ClaimSupportsTable is the table that holds the claim_supports relation/edge.
+	ClaimSupportsTable = "platform_claim_support"
+	// ClaimSupportsInverseTable is the table name for the ClaimSupport entity.
+	// It exists in this package in order to avoid circular dependency with the "claimsupport" package.
+	ClaimSupportsInverseTable = "platform_claim_support"
+	// ClaimSupportsColumn is the table column denoting the claim_supports relation/edge.
+	ClaimSupportsColumn = "evidenceVersionId"
 )
 
 // Columns holds all SQL columns for evidenceversion fields.
@@ -107,7 +145,14 @@ func ValidColumn(column string) bool {
 	return false
 }
 
+// Note that the variables below are initialized by the runtime
+// package on the initialization of the application. Therefore,
+// it should be imported in the main as follows:
+//
+//	import _ "github.com/PlaybookMediaLLC/screenshot-studio/services/ent/runtime"
 var (
+	Hooks  [1]ent.Hook
+	Policy ent.Policy
 	// DefaultVersion holds the default value on creation for the "version" field.
 	DefaultVersion int64
 	// VersionValidator is a validator for the "version" field. It is called by the builders before save.
@@ -307,6 +352,83 @@ func ByTombstonedAt(opts ...sql.OrderTermOption) OrderOption {
 // ByCreatedAt orders the results by the created_at field.
 func ByCreatedAt(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldCreatedAt, opts...).ToFunc()
+}
+
+// BySourceField orders the results by source field.
+func BySourceField(field string, opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newSourceStep(), sql.OrderByField(field, opts...))
+	}
+}
+
+// ByReleaseLinksCount orders the results by release_links count.
+func ByReleaseLinksCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newReleaseLinksStep(), opts...)
+	}
+}
+
+// ByReleaseLinks orders the results by release_links terms.
+func ByReleaseLinks(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newReleaseLinksStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
+
+// ByClearancesCount orders the results by clearances count.
+func ByClearancesCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newClearancesStep(), opts...)
+	}
+}
+
+// ByClearances orders the results by clearances terms.
+func ByClearances(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newClearancesStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
+
+// ByClaimSupportsCount orders the results by claim_supports count.
+func ByClaimSupportsCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newClaimSupportsStep(), opts...)
+	}
+}
+
+// ByClaimSupports orders the results by claim_supports terms.
+func ByClaimSupports(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newClaimSupportsStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
+func newSourceStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(SourceInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.M2O, true, SourceTable, SourceColumn),
+	)
+}
+func newReleaseLinksStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(ReleaseLinksInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, ReleaseLinksTable, ReleaseLinksColumn),
+	)
+}
+func newClearancesStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(ClearancesInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, ClearancesTable, ClearancesColumn),
+	)
+}
+func newClaimSupportsStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(ClaimSupportsInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, ClaimSupportsTable, ClaimSupportsColumn),
+	)
 }
 
 // MarshalGQL implements graphql.Marshaler interface.

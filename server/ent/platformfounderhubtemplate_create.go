@@ -153,7 +153,9 @@ func (_c *PlatformFounderHubTemplateCreate) Mutation() *PlatformFounderHubTempla
 
 // Save creates the PlatformFounderHubTemplate in the database.
 func (_c *PlatformFounderHubTemplateCreate) Save(ctx context.Context) (*PlatformFounderHubTemplate, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -180,7 +182,7 @@ func (_c *PlatformFounderHubTemplateCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *PlatformFounderHubTemplateCreate) defaults() {
+func (_c *PlatformFounderHubTemplateCreate) defaults() error {
 	if _, ok := _c.mutation.Pinned(); !ok {
 		v := platformfounderhubtemplate.DefaultPinned
 		_c.mutation.SetPinned(v)
@@ -194,13 +196,20 @@ func (_c *PlatformFounderHubTemplateCreate) defaults() {
 		_c.mutation.SetVersion(v)
 	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if platformfounderhubtemplate.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized platformfounderhubtemplate.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := platformfounderhubtemplate.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
 	if _, ok := _c.mutation.UpdatedAt(); !ok {
+		if platformfounderhubtemplate.DefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized platformfounderhubtemplate.DefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := platformfounderhubtemplate.DefaultUpdatedAt()
 		_c.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.

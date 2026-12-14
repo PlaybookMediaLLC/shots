@@ -90,6 +90,7 @@ func (c *Configuration) transferSet(ctx context.Context, actor Actor, id string)
 // PreviewSocialSetTransfer lists the workspaces a set can move to and what
 // moving it changes. It changes nothing.
 func (c *Configuration) PreviewSocialSetTransfer(ctx context.Context, actor Actor, id string) (*SocialSetTransferPreview, error) {
+	ctx = withSystemViewer(ctx, "product:social-set-transfer")
 	set, err := c.transferSet(ctx, actor, id)
 	if err != nil {
 		return nil, err
@@ -348,6 +349,7 @@ func movedObjectKey(key, source, destination, oldID, newID string) (string, erro
 // administers, as RFC 024 describes, at the version its preview showed. A
 // refused or failed move changes nothing, and a repeat or a race moves it once.
 func (c *Configuration) TransferSocialSet(ctx context.Context, actor Actor, id string, input SocialSetTransferInput) (*SocialSetTransferResult, error) {
+	ctx = withSystemViewer(ctx, "product:social-set-transfer")
 	set, err := c.transferSet(ctx, actor, id)
 	if err != nil {
 		return nil, err

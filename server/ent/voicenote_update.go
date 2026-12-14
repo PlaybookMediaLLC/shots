@@ -12,7 +12,9 @@ import (
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/predicate"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/voiceaudiorun"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/voicenote"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/voicetranscriptrevision"
 )
 
 // VoiceNoteUpdate is the builder for updating VoiceNote entities.
@@ -211,14 +213,99 @@ func (_u *VoiceNoteUpdate) SetUpdatedAt(v time.Time) *VoiceNoteUpdate {
 	return _u
 }
 
+// AddTranscriptRevisionIDs adds the "transcript_revisions" edge to the VoiceTranscriptRevision entity by IDs.
+func (_u *VoiceNoteUpdate) AddTranscriptRevisionIDs(ids ...string) *VoiceNoteUpdate {
+	_u.mutation.AddTranscriptRevisionIDs(ids...)
+	return _u
+}
+
+// AddTranscriptRevisions adds the "transcript_revisions" edges to the VoiceTranscriptRevision entity.
+func (_u *VoiceNoteUpdate) AddTranscriptRevisions(v ...*VoiceTranscriptRevision) *VoiceNoteUpdate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddTranscriptRevisionIDs(ids...)
+}
+
+// SetCurrentTranscriptRevision sets the "current_transcript_revision" edge to the VoiceTranscriptRevision entity.
+func (_u *VoiceNoteUpdate) SetCurrentTranscriptRevision(v *VoiceTranscriptRevision) *VoiceNoteUpdate {
+	return _u.SetCurrentTranscriptRevisionID(v.ID)
+}
+
+// AddAudioRunIDs adds the "audio_runs" edge to the VoiceAudioRun entity by IDs.
+func (_u *VoiceNoteUpdate) AddAudioRunIDs(ids ...string) *VoiceNoteUpdate {
+	_u.mutation.AddAudioRunIDs(ids...)
+	return _u
+}
+
+// AddAudioRuns adds the "audio_runs" edges to the VoiceAudioRun entity.
+func (_u *VoiceNoteUpdate) AddAudioRuns(v ...*VoiceAudioRun) *VoiceNoteUpdate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddAudioRunIDs(ids...)
+}
+
 // Mutation returns the VoiceNoteMutation object of the builder.
 func (_u *VoiceNoteUpdate) Mutation() *VoiceNoteMutation {
 	return _u.mutation
 }
 
+// ClearTranscriptRevisions clears all "transcript_revisions" edges to the VoiceTranscriptRevision entity.
+func (_u *VoiceNoteUpdate) ClearTranscriptRevisions() *VoiceNoteUpdate {
+	_u.mutation.ClearTranscriptRevisions()
+	return _u
+}
+
+// RemoveTranscriptRevisionIDs removes the "transcript_revisions" edge to VoiceTranscriptRevision entities by IDs.
+func (_u *VoiceNoteUpdate) RemoveTranscriptRevisionIDs(ids ...string) *VoiceNoteUpdate {
+	_u.mutation.RemoveTranscriptRevisionIDs(ids...)
+	return _u
+}
+
+// RemoveTranscriptRevisions removes "transcript_revisions" edges to VoiceTranscriptRevision entities.
+func (_u *VoiceNoteUpdate) RemoveTranscriptRevisions(v ...*VoiceTranscriptRevision) *VoiceNoteUpdate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveTranscriptRevisionIDs(ids...)
+}
+
+// ClearCurrentTranscriptRevision clears the "current_transcript_revision" edge to the VoiceTranscriptRevision entity.
+func (_u *VoiceNoteUpdate) ClearCurrentTranscriptRevision() *VoiceNoteUpdate {
+	_u.mutation.ClearCurrentTranscriptRevision()
+	return _u
+}
+
+// ClearAudioRuns clears all "audio_runs" edges to the VoiceAudioRun entity.
+func (_u *VoiceNoteUpdate) ClearAudioRuns() *VoiceNoteUpdate {
+	_u.mutation.ClearAudioRuns()
+	return _u
+}
+
+// RemoveAudioRunIDs removes the "audio_runs" edge to VoiceAudioRun entities by IDs.
+func (_u *VoiceNoteUpdate) RemoveAudioRunIDs(ids ...string) *VoiceNoteUpdate {
+	_u.mutation.RemoveAudioRunIDs(ids...)
+	return _u
+}
+
+// RemoveAudioRuns removes "audio_runs" edges to VoiceAudioRun entities.
+func (_u *VoiceNoteUpdate) RemoveAudioRuns(v ...*VoiceAudioRun) *VoiceNoteUpdate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveAudioRunIDs(ids...)
+}
+
 // Save executes the query and returns the number of nodes affected by the update operation.
 func (_u *VoiceNoteUpdate) Save(ctx context.Context) (int, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return 0, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -245,11 +332,15 @@ func (_u *VoiceNoteUpdate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *VoiceNoteUpdate) defaults() {
+func (_u *VoiceNoteUpdate) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if voicenote.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized voicenote.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := voicenote.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
@@ -300,12 +391,6 @@ func (_u *VoiceNoteUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	if value, ok := _u.mutation.AddedRevision(); ok {
 		_spec.AddField(voicenote.FieldRevision, field.TypeInt, value)
 	}
-	if value, ok := _u.mutation.CurrentTranscriptRevisionID(); ok {
-		_spec.SetField(voicenote.FieldCurrentTranscriptRevisionID, field.TypeString, value)
-	}
-	if _u.mutation.CurrentTranscriptRevisionIDCleared() {
-		_spec.ClearField(voicenote.FieldCurrentTranscriptRevisionID, field.TypeString)
-	}
 	if value, ok := _u.mutation.DeletedAt(); ok {
 		_spec.SetField(voicenote.FieldDeletedAt, field.TypeTime, value)
 	}
@@ -320,6 +405,125 @@ func (_u *VoiceNoteUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(voicenote.FieldUpdatedAt, field.TypeTime, value)
+	}
+	if _u.mutation.TranscriptRevisionsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   voicenote.TranscriptRevisionsTable,
+			Columns: []string{voicenote.TranscriptRevisionsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(voicetranscriptrevision.FieldID, field.TypeString),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedTranscriptRevisionsIDs(); len(nodes) > 0 && !_u.mutation.TranscriptRevisionsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   voicenote.TranscriptRevisionsTable,
+			Columns: []string{voicenote.TranscriptRevisionsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(voicetranscriptrevision.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.TranscriptRevisionsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   voicenote.TranscriptRevisionsTable,
+			Columns: []string{voicenote.TranscriptRevisionsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(voicetranscriptrevision.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.CurrentTranscriptRevisionCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: false,
+			Table:   voicenote.CurrentTranscriptRevisionTable,
+			Columns: []string{voicenote.CurrentTranscriptRevisionColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(voicetranscriptrevision.FieldID, field.TypeString),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.CurrentTranscriptRevisionIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: false,
+			Table:   voicenote.CurrentTranscriptRevisionTable,
+			Columns: []string{voicenote.CurrentTranscriptRevisionColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(voicetranscriptrevision.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.AudioRunsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   voicenote.AudioRunsTable,
+			Columns: []string{voicenote.AudioRunsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(voiceaudiorun.FieldID, field.TypeString),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedAudioRunsIDs(); len(nodes) > 0 && !_u.mutation.AudioRunsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   voicenote.AudioRunsTable,
+			Columns: []string{voicenote.AudioRunsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(voiceaudiorun.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.AudioRunsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   voicenote.AudioRunsTable,
+			Columns: []string{voicenote.AudioRunsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(voiceaudiorun.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
 	}
 	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
@@ -525,9 +729,92 @@ func (_u *VoiceNoteUpdateOne) SetUpdatedAt(v time.Time) *VoiceNoteUpdateOne {
 	return _u
 }
 
+// AddTranscriptRevisionIDs adds the "transcript_revisions" edge to the VoiceTranscriptRevision entity by IDs.
+func (_u *VoiceNoteUpdateOne) AddTranscriptRevisionIDs(ids ...string) *VoiceNoteUpdateOne {
+	_u.mutation.AddTranscriptRevisionIDs(ids...)
+	return _u
+}
+
+// AddTranscriptRevisions adds the "transcript_revisions" edges to the VoiceTranscriptRevision entity.
+func (_u *VoiceNoteUpdateOne) AddTranscriptRevisions(v ...*VoiceTranscriptRevision) *VoiceNoteUpdateOne {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddTranscriptRevisionIDs(ids...)
+}
+
+// SetCurrentTranscriptRevision sets the "current_transcript_revision" edge to the VoiceTranscriptRevision entity.
+func (_u *VoiceNoteUpdateOne) SetCurrentTranscriptRevision(v *VoiceTranscriptRevision) *VoiceNoteUpdateOne {
+	return _u.SetCurrentTranscriptRevisionID(v.ID)
+}
+
+// AddAudioRunIDs adds the "audio_runs" edge to the VoiceAudioRun entity by IDs.
+func (_u *VoiceNoteUpdateOne) AddAudioRunIDs(ids ...string) *VoiceNoteUpdateOne {
+	_u.mutation.AddAudioRunIDs(ids...)
+	return _u
+}
+
+// AddAudioRuns adds the "audio_runs" edges to the VoiceAudioRun entity.
+func (_u *VoiceNoteUpdateOne) AddAudioRuns(v ...*VoiceAudioRun) *VoiceNoteUpdateOne {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddAudioRunIDs(ids...)
+}
+
 // Mutation returns the VoiceNoteMutation object of the builder.
 func (_u *VoiceNoteUpdateOne) Mutation() *VoiceNoteMutation {
 	return _u.mutation
+}
+
+// ClearTranscriptRevisions clears all "transcript_revisions" edges to the VoiceTranscriptRevision entity.
+func (_u *VoiceNoteUpdateOne) ClearTranscriptRevisions() *VoiceNoteUpdateOne {
+	_u.mutation.ClearTranscriptRevisions()
+	return _u
+}
+
+// RemoveTranscriptRevisionIDs removes the "transcript_revisions" edge to VoiceTranscriptRevision entities by IDs.
+func (_u *VoiceNoteUpdateOne) RemoveTranscriptRevisionIDs(ids ...string) *VoiceNoteUpdateOne {
+	_u.mutation.RemoveTranscriptRevisionIDs(ids...)
+	return _u
+}
+
+// RemoveTranscriptRevisions removes "transcript_revisions" edges to VoiceTranscriptRevision entities.
+func (_u *VoiceNoteUpdateOne) RemoveTranscriptRevisions(v ...*VoiceTranscriptRevision) *VoiceNoteUpdateOne {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveTranscriptRevisionIDs(ids...)
+}
+
+// ClearCurrentTranscriptRevision clears the "current_transcript_revision" edge to the VoiceTranscriptRevision entity.
+func (_u *VoiceNoteUpdateOne) ClearCurrentTranscriptRevision() *VoiceNoteUpdateOne {
+	_u.mutation.ClearCurrentTranscriptRevision()
+	return _u
+}
+
+// ClearAudioRuns clears all "audio_runs" edges to the VoiceAudioRun entity.
+func (_u *VoiceNoteUpdateOne) ClearAudioRuns() *VoiceNoteUpdateOne {
+	_u.mutation.ClearAudioRuns()
+	return _u
+}
+
+// RemoveAudioRunIDs removes the "audio_runs" edge to VoiceAudioRun entities by IDs.
+func (_u *VoiceNoteUpdateOne) RemoveAudioRunIDs(ids ...string) *VoiceNoteUpdateOne {
+	_u.mutation.RemoveAudioRunIDs(ids...)
+	return _u
+}
+
+// RemoveAudioRuns removes "audio_runs" edges to VoiceAudioRun entities.
+func (_u *VoiceNoteUpdateOne) RemoveAudioRuns(v ...*VoiceAudioRun) *VoiceNoteUpdateOne {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveAudioRunIDs(ids...)
 }
 
 // Where appends a list predicates to the VoiceNoteUpdate builder.
@@ -545,7 +832,9 @@ func (_u *VoiceNoteUpdateOne) Select(field string, fields ...string) *VoiceNoteU
 
 // Save executes the query and returns the updated VoiceNote entity.
 func (_u *VoiceNoteUpdateOne) Save(ctx context.Context) (*VoiceNote, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -572,11 +861,15 @@ func (_u *VoiceNoteUpdateOne) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *VoiceNoteUpdateOne) defaults() {
+func (_u *VoiceNoteUpdateOne) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if voicenote.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized voicenote.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := voicenote.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
@@ -644,12 +937,6 @@ func (_u *VoiceNoteUpdateOne) sqlSave(ctx context.Context) (_node *VoiceNote, er
 	if value, ok := _u.mutation.AddedRevision(); ok {
 		_spec.AddField(voicenote.FieldRevision, field.TypeInt, value)
 	}
-	if value, ok := _u.mutation.CurrentTranscriptRevisionID(); ok {
-		_spec.SetField(voicenote.FieldCurrentTranscriptRevisionID, field.TypeString, value)
-	}
-	if _u.mutation.CurrentTranscriptRevisionIDCleared() {
-		_spec.ClearField(voicenote.FieldCurrentTranscriptRevisionID, field.TypeString)
-	}
 	if value, ok := _u.mutation.DeletedAt(); ok {
 		_spec.SetField(voicenote.FieldDeletedAt, field.TypeTime, value)
 	}
@@ -664,6 +951,125 @@ func (_u *VoiceNoteUpdateOne) sqlSave(ctx context.Context) (_node *VoiceNote, er
 	}
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(voicenote.FieldUpdatedAt, field.TypeTime, value)
+	}
+	if _u.mutation.TranscriptRevisionsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   voicenote.TranscriptRevisionsTable,
+			Columns: []string{voicenote.TranscriptRevisionsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(voicetranscriptrevision.FieldID, field.TypeString),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedTranscriptRevisionsIDs(); len(nodes) > 0 && !_u.mutation.TranscriptRevisionsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   voicenote.TranscriptRevisionsTable,
+			Columns: []string{voicenote.TranscriptRevisionsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(voicetranscriptrevision.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.TranscriptRevisionsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   voicenote.TranscriptRevisionsTable,
+			Columns: []string{voicenote.TranscriptRevisionsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(voicetranscriptrevision.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.CurrentTranscriptRevisionCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: false,
+			Table:   voicenote.CurrentTranscriptRevisionTable,
+			Columns: []string{voicenote.CurrentTranscriptRevisionColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(voicetranscriptrevision.FieldID, field.TypeString),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.CurrentTranscriptRevisionIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: false,
+			Table:   voicenote.CurrentTranscriptRevisionTable,
+			Columns: []string{voicenote.CurrentTranscriptRevisionColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(voicetranscriptrevision.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.AudioRunsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   voicenote.AudioRunsTable,
+			Columns: []string{voicenote.AudioRunsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(voiceaudiorun.FieldID, field.TypeString),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedAudioRunsIDs(); len(nodes) > 0 && !_u.mutation.AudioRunsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   voicenote.AudioRunsTable,
+			Columns: []string{voicenote.AudioRunsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(voiceaudiorun.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.AudioRunsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   voicenote.AudioRunsTable,
+			Columns: []string{voicenote.AudioRunsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(voiceaudiorun.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
 	}
 	_spec.AddModifiers(_u.modifiers...)
 	_node = &VoiceNote{config: _u.config}

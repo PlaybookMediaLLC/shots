@@ -74,7 +74,9 @@ func (_c *PlatformWorkspaceCreationCreate) Mutation() *PlatformWorkspaceCreation
 
 // Save creates the PlatformWorkspaceCreation in the database.
 func (_c *PlatformWorkspaceCreationCreate) Save(ctx context.Context) (*PlatformWorkspaceCreation, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -101,11 +103,15 @@ func (_c *PlatformWorkspaceCreationCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *PlatformWorkspaceCreationCreate) defaults() {
+func (_c *PlatformWorkspaceCreationCreate) defaults() error {
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if platformworkspacecreation.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized platformworkspacecreation.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := platformworkspacecreation.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.

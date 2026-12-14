@@ -165,7 +165,9 @@ func (_c *GrowthBriefCreate) Mutation() *GrowthBriefMutation {
 
 // Save creates the GrowthBrief in the database.
 func (_c *GrowthBriefCreate) Save(ctx context.Context) (*GrowthBrief, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -192,7 +194,7 @@ func (_c *GrowthBriefCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *GrowthBriefCreate) defaults() {
+func (_c *GrowthBriefCreate) defaults() error {
 	if _, ok := _c.mutation.PostsAnalyzed(); !ok {
 		v := growthbrief.DefaultPostsAnalyzed
 		_c.mutation.SetPostsAnalyzed(v)
@@ -222,9 +224,13 @@ func (_c *GrowthBriefCreate) defaults() {
 		_c.mutation.SetInsights(v)
 	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if growthbrief.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized growthbrief.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := growthbrief.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.

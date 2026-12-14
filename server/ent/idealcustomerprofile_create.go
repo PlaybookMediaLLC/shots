@@ -113,7 +113,9 @@ func (_c *IdealCustomerProfileCreate) Mutation() *IdealCustomerProfileMutation {
 
 // Save creates the IdealCustomerProfile in the database.
 func (_c *IdealCustomerProfileCreate) Save(ctx context.Context) (*IdealCustomerProfile, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -140,7 +142,7 @@ func (_c *IdealCustomerProfileCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *IdealCustomerProfileCreate) defaults() {
+func (_c *IdealCustomerProfileCreate) defaults() error {
 	if _, ok := _c.mutation.Personas(); !ok {
 		v := idealcustomerprofile.DefaultPersonas
 		_c.mutation.SetPersonas(v)
@@ -170,13 +172,20 @@ func (_c *IdealCustomerProfileCreate) defaults() {
 		_c.mutation.SetProvenance(v)
 	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if idealcustomerprofile.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized idealcustomerprofile.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := idealcustomerprofile.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
 	if _, ok := _c.mutation.UpdatedAt(); !ok {
+		if idealcustomerprofile.DefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized idealcustomerprofile.DefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := idealcustomerprofile.DefaultUpdatedAt()
 		_c.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.

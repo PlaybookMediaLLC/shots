@@ -13,8 +13,11 @@ import (
 	"entgo.io/ent/dialect/sql/sqljson"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/contentdraft"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/contentdraftrevision"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/predicate"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/scheduledpost"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/schema"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/socialset"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/draftdoc"
 )
 
@@ -29,6 +32,12 @@ type ContentDraftUpdate struct {
 // Where appends a list predicates to the ContentDraftUpdate builder.
 func (_u *ContentDraftUpdate) Where(ps ...predicate.ContentDraft) *ContentDraftUpdate {
 	_u.mutation.Where(ps...)
+	return _u
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (_u *ContentDraftUpdate) SetUpdatedAt(v time.Time) *ContentDraftUpdate {
+	_u.mutation.SetUpdatedAt(v)
 	return _u
 }
 
@@ -576,10 +585,39 @@ func (_u *ContentDraftUpdate) ClearUpdatedByUserID() *ContentDraftUpdate {
 	return _u
 }
 
-// SetUpdatedAt sets the "updated_at" field.
-func (_u *ContentDraftUpdate) SetUpdatedAt(v time.Time) *ContentDraftUpdate {
-	_u.mutation.SetUpdatedAt(v)
+// SetSocialSet sets the "social_set" edge to the SocialSet entity.
+func (_u *ContentDraftUpdate) SetSocialSet(v *SocialSet) *ContentDraftUpdate {
+	return _u.SetSocialSetID(v.ID)
+}
+
+// AddRevisionIDs adds the "revisions" edge to the ContentDraftRevision entity by IDs.
+func (_u *ContentDraftUpdate) AddRevisionIDs(ids ...string) *ContentDraftUpdate {
+	_u.mutation.AddRevisionIDs(ids...)
 	return _u
+}
+
+// AddRevisions adds the "revisions" edges to the ContentDraftRevision entity.
+func (_u *ContentDraftUpdate) AddRevisions(v ...*ContentDraftRevision) *ContentDraftUpdate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddRevisionIDs(ids...)
+}
+
+// AddScheduledPostIDs adds the "scheduled_posts" edge to the ScheduledPost entity by IDs.
+func (_u *ContentDraftUpdate) AddScheduledPostIDs(ids ...string) *ContentDraftUpdate {
+	_u.mutation.AddScheduledPostIDs(ids...)
+	return _u
+}
+
+// AddScheduledPosts adds the "scheduled_posts" edges to the ScheduledPost entity.
+func (_u *ContentDraftUpdate) AddScheduledPosts(v ...*ScheduledPost) *ContentDraftUpdate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddScheduledPostIDs(ids...)
 }
 
 // Mutation returns the ContentDraftMutation object of the builder.
@@ -587,9 +625,59 @@ func (_u *ContentDraftUpdate) Mutation() *ContentDraftMutation {
 	return _u.mutation
 }
 
+// ClearSocialSet clears the "social_set" edge to the SocialSet entity.
+func (_u *ContentDraftUpdate) ClearSocialSet() *ContentDraftUpdate {
+	_u.mutation.ClearSocialSet()
+	return _u
+}
+
+// ClearRevisions clears all "revisions" edges to the ContentDraftRevision entity.
+func (_u *ContentDraftUpdate) ClearRevisions() *ContentDraftUpdate {
+	_u.mutation.ClearRevisions()
+	return _u
+}
+
+// RemoveRevisionIDs removes the "revisions" edge to ContentDraftRevision entities by IDs.
+func (_u *ContentDraftUpdate) RemoveRevisionIDs(ids ...string) *ContentDraftUpdate {
+	_u.mutation.RemoveRevisionIDs(ids...)
+	return _u
+}
+
+// RemoveRevisions removes "revisions" edges to ContentDraftRevision entities.
+func (_u *ContentDraftUpdate) RemoveRevisions(v ...*ContentDraftRevision) *ContentDraftUpdate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveRevisionIDs(ids...)
+}
+
+// ClearScheduledPosts clears all "scheduled_posts" edges to the ScheduledPost entity.
+func (_u *ContentDraftUpdate) ClearScheduledPosts() *ContentDraftUpdate {
+	_u.mutation.ClearScheduledPosts()
+	return _u
+}
+
+// RemoveScheduledPostIDs removes the "scheduled_posts" edge to ScheduledPost entities by IDs.
+func (_u *ContentDraftUpdate) RemoveScheduledPostIDs(ids ...string) *ContentDraftUpdate {
+	_u.mutation.RemoveScheduledPostIDs(ids...)
+	return _u
+}
+
+// RemoveScheduledPosts removes "scheduled_posts" edges to ScheduledPost entities.
+func (_u *ContentDraftUpdate) RemoveScheduledPosts(v ...*ScheduledPost) *ContentDraftUpdate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveScheduledPostIDs(ids...)
+}
+
 // Save executes the query and returns the number of nodes affected by the update operation.
 func (_u *ContentDraftUpdate) Save(ctx context.Context) (int, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return 0, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -616,11 +704,15 @@ func (_u *ContentDraftUpdate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *ContentDraftUpdate) defaults() {
+func (_u *ContentDraftUpdate) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if contentdraft.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized contentdraft.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := contentdraft.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -660,6 +752,9 @@ func (_u *ContentDraftUpdate) sqlSave(ctx context.Context) (_node int, err error
 				ps[i](selector)
 			}
 		}
+	}
+	if value, ok := _u.mutation.UpdatedAt(); ok {
+		_spec.SetField(contentdraft.FieldUpdatedAt, field.TypeTime, value)
 	}
 	if value, ok := _u.mutation.Title(); ok {
 		_spec.SetField(contentdraft.FieldTitle, field.TypeString, value)
@@ -750,12 +845,6 @@ func (_u *ContentDraftUpdate) sqlSave(ctx context.Context) (_node int, err error
 	if value, ok := _u.mutation.AddedVersion(); ok {
 		_spec.AddField(contentdraft.FieldVersion, field.TypeInt, value)
 	}
-	if value, ok := _u.mutation.SocialSetID(); ok {
-		_spec.SetField(contentdraft.FieldSocialSetID, field.TypeString, value)
-	}
-	if _u.mutation.SocialSetIDCleared() {
-		_spec.ClearField(contentdraft.FieldSocialSetID, field.TypeString)
-	}
 	if value, ok := _u.mutation.PrimaryPlatform(); ok {
 		_spec.SetField(contentdraft.FieldPrimaryPlatform, field.TypeString, value)
 	}
@@ -827,15 +916,6 @@ func (_u *ContentDraftUpdate) sqlSave(ctx context.Context) (_node int, err error
 	if _u.mutation.SourceVoiceRevisionIDCleared() {
 		_spec.ClearField(contentdraft.FieldSourceVoiceRevisionID, field.TypeString)
 	}
-	if _u.mutation.CampaignIDCleared() {
-		_spec.ClearField(contentdraft.FieldCampaignID, field.TypeString)
-	}
-	if _u.mutation.ReleaseIDCleared() {
-		_spec.ClearField(contentdraft.FieldReleaseID, field.TypeString)
-	}
-	if _u.mutation.CampaignPostIDCleared() {
-		_spec.ClearField(contentdraft.FieldCampaignPostID, field.TypeString)
-	}
 	if value, ok := _u.mutation.CollabGeneration(); ok {
 		_spec.SetField(contentdraft.FieldCollabGeneration, field.TypeInt, value)
 	}
@@ -860,8 +940,124 @@ func (_u *ContentDraftUpdate) sqlSave(ctx context.Context) (_node int, err error
 	if _u.mutation.UpdatedByUserIDCleared() {
 		_spec.ClearField(contentdraft.FieldUpdatedByUserID, field.TypeString)
 	}
-	if value, ok := _u.mutation.UpdatedAt(); ok {
-		_spec.SetField(contentdraft.FieldUpdatedAt, field.TypeTime, value)
+	if _u.mutation.SocialSetCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   contentdraft.SocialSetTable,
+			Columns: []string{contentdraft.SocialSetColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(socialset.FieldID, field.TypeString),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.SocialSetIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   contentdraft.SocialSetTable,
+			Columns: []string{contentdraft.SocialSetColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(socialset.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.RevisionsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   contentdraft.RevisionsTable,
+			Columns: []string{contentdraft.RevisionsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(contentdraftrevision.FieldID, field.TypeString),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedRevisionsIDs(); len(nodes) > 0 && !_u.mutation.RevisionsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   contentdraft.RevisionsTable,
+			Columns: []string{contentdraft.RevisionsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(contentdraftrevision.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RevisionsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   contentdraft.RevisionsTable,
+			Columns: []string{contentdraft.RevisionsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(contentdraftrevision.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.ScheduledPostsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   contentdraft.ScheduledPostsTable,
+			Columns: []string{contentdraft.ScheduledPostsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(scheduledpost.FieldID, field.TypeString),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedScheduledPostsIDs(); len(nodes) > 0 && !_u.mutation.ScheduledPostsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   contentdraft.ScheduledPostsTable,
+			Columns: []string{contentdraft.ScheduledPostsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(scheduledpost.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.ScheduledPostsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   contentdraft.ScheduledPostsTable,
+			Columns: []string{contentdraft.ScheduledPostsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(scheduledpost.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
 	}
 	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
@@ -883,6 +1079,12 @@ type ContentDraftUpdateOne struct {
 	hooks     []Hook
 	mutation  *ContentDraftMutation
 	modifiers []func(*sql.UpdateBuilder)
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (_u *ContentDraftUpdateOne) SetUpdatedAt(v time.Time) *ContentDraftUpdateOne {
+	_u.mutation.SetUpdatedAt(v)
+	return _u
 }
 
 // SetTitle sets the "title" field.
@@ -1429,15 +1631,92 @@ func (_u *ContentDraftUpdateOne) ClearUpdatedByUserID() *ContentDraftUpdateOne {
 	return _u
 }
 
-// SetUpdatedAt sets the "updated_at" field.
-func (_u *ContentDraftUpdateOne) SetUpdatedAt(v time.Time) *ContentDraftUpdateOne {
-	_u.mutation.SetUpdatedAt(v)
+// SetSocialSet sets the "social_set" edge to the SocialSet entity.
+func (_u *ContentDraftUpdateOne) SetSocialSet(v *SocialSet) *ContentDraftUpdateOne {
+	return _u.SetSocialSetID(v.ID)
+}
+
+// AddRevisionIDs adds the "revisions" edge to the ContentDraftRevision entity by IDs.
+func (_u *ContentDraftUpdateOne) AddRevisionIDs(ids ...string) *ContentDraftUpdateOne {
+	_u.mutation.AddRevisionIDs(ids...)
 	return _u
+}
+
+// AddRevisions adds the "revisions" edges to the ContentDraftRevision entity.
+func (_u *ContentDraftUpdateOne) AddRevisions(v ...*ContentDraftRevision) *ContentDraftUpdateOne {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddRevisionIDs(ids...)
+}
+
+// AddScheduledPostIDs adds the "scheduled_posts" edge to the ScheduledPost entity by IDs.
+func (_u *ContentDraftUpdateOne) AddScheduledPostIDs(ids ...string) *ContentDraftUpdateOne {
+	_u.mutation.AddScheduledPostIDs(ids...)
+	return _u
+}
+
+// AddScheduledPosts adds the "scheduled_posts" edges to the ScheduledPost entity.
+func (_u *ContentDraftUpdateOne) AddScheduledPosts(v ...*ScheduledPost) *ContentDraftUpdateOne {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddScheduledPostIDs(ids...)
 }
 
 // Mutation returns the ContentDraftMutation object of the builder.
 func (_u *ContentDraftUpdateOne) Mutation() *ContentDraftMutation {
 	return _u.mutation
+}
+
+// ClearSocialSet clears the "social_set" edge to the SocialSet entity.
+func (_u *ContentDraftUpdateOne) ClearSocialSet() *ContentDraftUpdateOne {
+	_u.mutation.ClearSocialSet()
+	return _u
+}
+
+// ClearRevisions clears all "revisions" edges to the ContentDraftRevision entity.
+func (_u *ContentDraftUpdateOne) ClearRevisions() *ContentDraftUpdateOne {
+	_u.mutation.ClearRevisions()
+	return _u
+}
+
+// RemoveRevisionIDs removes the "revisions" edge to ContentDraftRevision entities by IDs.
+func (_u *ContentDraftUpdateOne) RemoveRevisionIDs(ids ...string) *ContentDraftUpdateOne {
+	_u.mutation.RemoveRevisionIDs(ids...)
+	return _u
+}
+
+// RemoveRevisions removes "revisions" edges to ContentDraftRevision entities.
+func (_u *ContentDraftUpdateOne) RemoveRevisions(v ...*ContentDraftRevision) *ContentDraftUpdateOne {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveRevisionIDs(ids...)
+}
+
+// ClearScheduledPosts clears all "scheduled_posts" edges to the ScheduledPost entity.
+func (_u *ContentDraftUpdateOne) ClearScheduledPosts() *ContentDraftUpdateOne {
+	_u.mutation.ClearScheduledPosts()
+	return _u
+}
+
+// RemoveScheduledPostIDs removes the "scheduled_posts" edge to ScheduledPost entities by IDs.
+func (_u *ContentDraftUpdateOne) RemoveScheduledPostIDs(ids ...string) *ContentDraftUpdateOne {
+	_u.mutation.RemoveScheduledPostIDs(ids...)
+	return _u
+}
+
+// RemoveScheduledPosts removes "scheduled_posts" edges to ScheduledPost entities.
+func (_u *ContentDraftUpdateOne) RemoveScheduledPosts(v ...*ScheduledPost) *ContentDraftUpdateOne {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveScheduledPostIDs(ids...)
 }
 
 // Where appends a list predicates to the ContentDraftUpdate builder.
@@ -1455,7 +1734,9 @@ func (_u *ContentDraftUpdateOne) Select(field string, fields ...string) *Content
 
 // Save executes the query and returns the updated ContentDraft entity.
 func (_u *ContentDraftUpdateOne) Save(ctx context.Context) (*ContentDraft, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -1482,11 +1763,15 @@ func (_u *ContentDraftUpdateOne) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *ContentDraftUpdateOne) defaults() {
+func (_u *ContentDraftUpdateOne) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if contentdraft.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized contentdraft.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := contentdraft.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -1543,6 +1828,9 @@ func (_u *ContentDraftUpdateOne) sqlSave(ctx context.Context) (_node *ContentDra
 				ps[i](selector)
 			}
 		}
+	}
+	if value, ok := _u.mutation.UpdatedAt(); ok {
+		_spec.SetField(contentdraft.FieldUpdatedAt, field.TypeTime, value)
 	}
 	if value, ok := _u.mutation.Title(); ok {
 		_spec.SetField(contentdraft.FieldTitle, field.TypeString, value)
@@ -1633,12 +1921,6 @@ func (_u *ContentDraftUpdateOne) sqlSave(ctx context.Context) (_node *ContentDra
 	if value, ok := _u.mutation.AddedVersion(); ok {
 		_spec.AddField(contentdraft.FieldVersion, field.TypeInt, value)
 	}
-	if value, ok := _u.mutation.SocialSetID(); ok {
-		_spec.SetField(contentdraft.FieldSocialSetID, field.TypeString, value)
-	}
-	if _u.mutation.SocialSetIDCleared() {
-		_spec.ClearField(contentdraft.FieldSocialSetID, field.TypeString)
-	}
 	if value, ok := _u.mutation.PrimaryPlatform(); ok {
 		_spec.SetField(contentdraft.FieldPrimaryPlatform, field.TypeString, value)
 	}
@@ -1710,15 +1992,6 @@ func (_u *ContentDraftUpdateOne) sqlSave(ctx context.Context) (_node *ContentDra
 	if _u.mutation.SourceVoiceRevisionIDCleared() {
 		_spec.ClearField(contentdraft.FieldSourceVoiceRevisionID, field.TypeString)
 	}
-	if _u.mutation.CampaignIDCleared() {
-		_spec.ClearField(contentdraft.FieldCampaignID, field.TypeString)
-	}
-	if _u.mutation.ReleaseIDCleared() {
-		_spec.ClearField(contentdraft.FieldReleaseID, field.TypeString)
-	}
-	if _u.mutation.CampaignPostIDCleared() {
-		_spec.ClearField(contentdraft.FieldCampaignPostID, field.TypeString)
-	}
 	if value, ok := _u.mutation.CollabGeneration(); ok {
 		_spec.SetField(contentdraft.FieldCollabGeneration, field.TypeInt, value)
 	}
@@ -1743,8 +2016,124 @@ func (_u *ContentDraftUpdateOne) sqlSave(ctx context.Context) (_node *ContentDra
 	if _u.mutation.UpdatedByUserIDCleared() {
 		_spec.ClearField(contentdraft.FieldUpdatedByUserID, field.TypeString)
 	}
-	if value, ok := _u.mutation.UpdatedAt(); ok {
-		_spec.SetField(contentdraft.FieldUpdatedAt, field.TypeTime, value)
+	if _u.mutation.SocialSetCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   contentdraft.SocialSetTable,
+			Columns: []string{contentdraft.SocialSetColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(socialset.FieldID, field.TypeString),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.SocialSetIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   contentdraft.SocialSetTable,
+			Columns: []string{contentdraft.SocialSetColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(socialset.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.RevisionsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   contentdraft.RevisionsTable,
+			Columns: []string{contentdraft.RevisionsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(contentdraftrevision.FieldID, field.TypeString),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedRevisionsIDs(); len(nodes) > 0 && !_u.mutation.RevisionsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   contentdraft.RevisionsTable,
+			Columns: []string{contentdraft.RevisionsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(contentdraftrevision.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RevisionsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   contentdraft.RevisionsTable,
+			Columns: []string{contentdraft.RevisionsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(contentdraftrevision.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.ScheduledPostsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   contentdraft.ScheduledPostsTable,
+			Columns: []string{contentdraft.ScheduledPostsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(scheduledpost.FieldID, field.TypeString),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedScheduledPostsIDs(); len(nodes) > 0 && !_u.mutation.ScheduledPostsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   contentdraft.ScheduledPostsTable,
+			Columns: []string{contentdraft.ScheduledPostsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(scheduledpost.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.ScheduledPostsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   contentdraft.ScheduledPostsTable,
+			Columns: []string{contentdraft.ScheduledPostsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(scheduledpost.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
 	}
 	_spec.AddModifiers(_u.modifiers...)
 	_node = &ContentDraft{config: _u.config}

@@ -12,6 +12,9 @@ import (
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/docsourceconnection"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/docsyncbinding"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/docsyncconflict"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/docsyncitem"
 )
 
@@ -399,6 +402,31 @@ func (_c *DocSyncItemCreate) SetID(v string) *DocSyncItemCreate {
 	return _c
 }
 
+// SetBinding sets the "binding" edge to the DocSyncBinding entity.
+func (_c *DocSyncItemCreate) SetBinding(v *DocSyncBinding) *DocSyncItemCreate {
+	return _c.SetBindingID(v.ID)
+}
+
+// SetConnection sets the "connection" edge to the DocSourceConnection entity.
+func (_c *DocSyncItemCreate) SetConnection(v *DocSourceConnection) *DocSyncItemCreate {
+	return _c.SetConnectionID(v.ID)
+}
+
+// AddConflictIDs adds the "conflicts" edge to the DocSyncConflict entity by IDs.
+func (_c *DocSyncItemCreate) AddConflictIDs(ids ...string) *DocSyncItemCreate {
+	_c.mutation.AddConflictIDs(ids...)
+	return _c
+}
+
+// AddConflicts adds the "conflicts" edges to the DocSyncConflict entity.
+func (_c *DocSyncItemCreate) AddConflicts(v ...*DocSyncConflict) *DocSyncItemCreate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddConflictIDs(ids...)
+}
+
 // Mutation returns the DocSyncItemMutation object of the builder.
 func (_c *DocSyncItemCreate) Mutation() *DocSyncItemMutation {
 	return _c.mutation
@@ -406,7 +434,9 @@ func (_c *DocSyncItemCreate) Mutation() *DocSyncItemMutation {
 
 // Save creates the DocSyncItem in the database.
 func (_c *DocSyncItemCreate) Save(ctx context.Context) (*DocSyncItem, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -433,7 +463,7 @@ func (_c *DocSyncItemCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *DocSyncItemCreate) defaults() {
+func (_c *DocSyncItemCreate) defaults() error {
 	if _, ok := _c.mutation.MimeType(); !ok {
 		v := docsyncitem.DefaultMimeType
 		_c.mutation.SetMimeType(v)
@@ -483,13 +513,20 @@ func (_c *DocSyncItemCreate) defaults() {
 		_c.mutation.SetRevision(v)
 	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if docsyncitem.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized docsyncitem.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := docsyncitem.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
 	if _, ok := _c.mutation.UpdatedAt(); !ok {
+		if docsyncitem.DefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized docsyncitem.DefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := docsyncitem.DefaultUpdatedAt()
 		_c.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -570,6 +607,12 @@ func (_c *DocSyncItemCreate) check() error {
 	if _, ok := _c.mutation.UpdatedAt(); !ok {
 		return &ValidationError{Name: "updated_at", err: errors.New(`ent: missing required field "DocSyncItem.updated_at"`)}
 	}
+	if len(_c.mutation.BindingIDs()) == 0 {
+		return &ValidationError{Name: "binding", err: errors.New(`ent: missing required edge "DocSyncItem.binding"`)}
+	}
+	if len(_c.mutation.ConnectionIDs()) == 0 {
+		return &ValidationError{Name: "connection", err: errors.New(`ent: missing required edge "DocSyncItem.connection"`)}
+	}
 	return nil
 }
 
@@ -613,14 +656,6 @@ func (_c *DocSyncItemCreate) createSpec() (*DocSyncItem, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.OwnerUserID(); ok {
 		_spec.SetField(docsyncitem.FieldOwnerUserID, field.TypeString, value)
 		_node.OwnerUserID = value
-	}
-	if value, ok := _c.mutation.BindingID(); ok {
-		_spec.SetField(docsyncitem.FieldBindingID, field.TypeString, value)
-		_node.BindingID = value
-	}
-	if value, ok := _c.mutation.ConnectionID(); ok {
-		_spec.SetField(docsyncitem.FieldConnectionID, field.TypeString, value)
-		_node.ConnectionID = value
 	}
 	if value, ok := _c.mutation.Provider(); ok {
 		_spec.SetField(docsyncitem.FieldProvider, field.TypeEnum, value)
@@ -729,6 +764,56 @@ func (_c *DocSyncItemCreate) createSpec() (*DocSyncItem, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.UpdatedAt(); ok {
 		_spec.SetField(docsyncitem.FieldUpdatedAt, field.TypeTime, value)
 		_node.UpdatedAt = value
+	}
+	if nodes := _c.mutation.BindingIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   docsyncitem.BindingTable,
+			Columns: []string{docsyncitem.BindingColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(docsyncbinding.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_node.BindingID = nodes[0]
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.ConnectionIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   docsyncitem.ConnectionTable,
+			Columns: []string{docsyncitem.ConnectionColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(docsourceconnection.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_node.ConnectionID = nodes[0]
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.ConflictsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   docsyncitem.ConflictsTable,
+			Columns: []string{docsyncitem.ConflictsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(docsyncconflict.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
 	}
 	return _node, _spec
 }

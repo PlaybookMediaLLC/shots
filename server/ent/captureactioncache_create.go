@@ -136,7 +136,9 @@ func (_c *CaptureActionCacheCreate) Mutation() *CaptureActionCacheMutation {
 
 // Save creates the CaptureActionCache in the database.
 func (_c *CaptureActionCacheCreate) Save(ctx context.Context) (*CaptureActionCache, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -163,7 +165,7 @@ func (_c *CaptureActionCacheCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *CaptureActionCacheCreate) defaults() {
+func (_c *CaptureActionCacheCreate) defaults() error {
 	if _, ok := _c.mutation.HitCount(); !ok {
 		v := captureactioncache.DefaultHitCount
 		_c.mutation.SetHitCount(v)
@@ -173,13 +175,20 @@ func (_c *CaptureActionCacheCreate) defaults() {
 		_c.mutation.SetHealCount(v)
 	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if captureactioncache.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized captureactioncache.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := captureactioncache.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
 	if _, ok := _c.mutation.UpdatedAt(); !ok {
+		if captureactioncache.DefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized captureactioncache.DefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := captureactioncache.DefaultUpdatedAt()
 		_c.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.

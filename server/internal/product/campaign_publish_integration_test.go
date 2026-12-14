@@ -100,7 +100,7 @@ func TestCampaignPublishing(t *testing.T) {
 	if _, err := repo.TransitionCampaignPosts(ctx, owner, campaignA, CampaignPostDecision{Decision: "approve", PostIDs: []string{linkedin, x}}); err != nil {
 		t.Fatal(err)
 	}
-	approvedPost, err := db.Client.CampaignPost.Get(ctx, linkedin)
+	approvedPost, err := db.Client.CampaignPost.Get(testFixtureCtx(ctx), linkedin)
 	if err != nil || approvedPost.ApprovedAt == nil || approvedPost.ApprovedByUserID == nil || *approvedPost.ApprovedByUserID != owner.UserID {
 		t.Fatalf("approved post=%+v err=%v", approvedPost, err)
 	}
@@ -117,10 +117,10 @@ func TestCampaignPublishing(t *testing.T) {
 	if err != nil || again.Variant.ID != variant {
 		t.Fatalf("repeat approval=%+v err=%v", again, err)
 	}
-	if n, err := db.Client.CreativeVariant.Query().Where(creativevariant.DesignID(hero)).Count(ctx); err != nil || n != 1 {
+	if n, err := db.Client.CreativeVariant.Query().Where(creativevariant.DesignID(hero)).Count(testFixtureCtx(ctx)); err != nil || n != 1 {
 		t.Fatalf("variants per render=%d err=%v", n, err)
 	}
-	if n, err := db.Client.AuditLog.Query().Where(auditlog.OrganizationID(org), auditlog.Action("product.creative_variant_approved")).Count(ctx); err != nil || n != 1 {
+	if n, err := db.Client.AuditLog.Query().Where(auditlog.OrganizationID(org), auditlog.Action("product.creative_variant_approved")).Count(testFixtureCtx(ctx)); err != nil || n != 1 {
 		t.Fatalf("approval audits=%d err=%v", n, err)
 	}
 	_, err = repo.ApproveCampaignDesign(ctx, owner, campaignA, unrendered)
@@ -212,7 +212,7 @@ func TestCampaignPublishing(t *testing.T) {
 			encoded, _ := json.Marshal(map[string]string{"copy": copy})
 			return encoded
 		}
-		if _, _, err := applyLaunchChange(ctx, tx, owner, &ent.CampaignRevision{CampaignID: campaignA},
+		if _, _, err := applyLaunchChange(testFixtureCtx(ctx), tx, owner, &ent.CampaignRevision{CampaignID: campaignA},
 			revisionChange{TargetType: "post", TargetID: post, Before: quote(before), After: quote("Ship even faster")}, nil); err != nil {
 			return err
 		}
@@ -257,7 +257,7 @@ func TestCampaignPublishing(t *testing.T) {
 		t.Fatal(err)
 	}
 	if n, err := db.Client.AuditLog.Query().Where(auditlog.OrganizationID(org), auditlog.Action("product.campaign_post_scheduled"),
-		auditlog.ActorTypeEQ(auditlog.ActorTypeSERVICE), auditlog.ActorDisplay("Coding agent"), auditlog.RequestID("agent_"+id)).Count(ctx); err != nil || n != 1 {
+		auditlog.ActorTypeEQ(auditlog.ActorTypeSERVICE), auditlog.ActorDisplay("Coding agent"), auditlog.RequestID("agent_"+id)).Count(testFixtureCtx(ctx)); err != nil || n != 1 {
 		t.Fatalf("agent schedule audits=%d err=%v", n, err)
 	}
 	if err != nil || second.ScheduledPost.ID == firstID || second.ScheduledPost.IdempotencyKey != "campaign-post:"+linkedin+":"+firstID ||
@@ -283,7 +283,7 @@ func TestCampaignPublishing(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, post := range []string{linkedin, x} {
-		row, err := db.Client.CampaignPost.Get(ctx, post)
+		row, err := db.Client.CampaignPost.Get(testFixtureCtx(ctx), post)
 		if err != nil || row.Status != campaignpost.StatusDRAFT || row.ScheduledPostID != nil || row.ApprovedAt != nil ||
 			row.ApprovedByUserID != nil || row.Copy != "Ship even faster" {
 			t.Fatalf("edited post=%+v err=%v", row, err)

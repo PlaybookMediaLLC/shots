@@ -12,6 +12,7 @@ import (
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/contentdraft"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/contentdraftrevision"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/draftdoc"
 )
@@ -128,6 +129,11 @@ func (_c *ContentDraftRevisionCreate) SetID(v string) *ContentDraftRevisionCreat
 	return _c
 }
 
+// SetContentDraft sets the "content_draft" edge to the ContentDraft entity.
+func (_c *ContentDraftRevisionCreate) SetContentDraft(v *ContentDraft) *ContentDraftRevisionCreate {
+	return _c.SetContentDraftID(v.ID)
+}
+
 // Mutation returns the ContentDraftRevisionMutation object of the builder.
 func (_c *ContentDraftRevisionCreate) Mutation() *ContentDraftRevisionMutation {
 	return _c.mutation
@@ -135,7 +141,9 @@ func (_c *ContentDraftRevisionCreate) Mutation() *ContentDraftRevisionMutation {
 
 // Save creates the ContentDraftRevision in the database.
 func (_c *ContentDraftRevisionCreate) Save(ctx context.Context) (*ContentDraftRevision, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -162,15 +170,19 @@ func (_c *ContentDraftRevisionCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *ContentDraftRevisionCreate) defaults() {
+func (_c *ContentDraftRevisionCreate) defaults() error {
 	if _, ok := _c.mutation.Reason(); !ok {
 		v := contentdraftrevision.DefaultReason
 		_c.mutation.SetReason(v)
 	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if contentdraftrevision.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized contentdraftrevision.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := contentdraftrevision.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -198,6 +210,9 @@ func (_c *ContentDraftRevisionCreate) check() error {
 	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
 		return &ValidationError{Name: "created_at", err: errors.New(`ent: missing required field "ContentDraftRevision.created_at"`)}
+	}
+	if len(_c.mutation.ContentDraftIDs()) == 0 {
+		return &ValidationError{Name: "content_draft", err: errors.New(`ent: missing required edge "ContentDraftRevision.content_draft"`)}
 	}
 	return nil
 }
@@ -239,10 +254,6 @@ func (_c *ContentDraftRevisionCreate) createSpec() (*ContentDraftRevision, *sqlg
 		_spec.SetField(contentdraftrevision.FieldOrganizationID, field.TypeString, value)
 		_node.OrganizationID = value
 	}
-	if value, ok := _c.mutation.ContentDraftID(); ok {
-		_spec.SetField(contentdraftrevision.FieldContentDraftID, field.TypeString, value)
-		_node.ContentDraftID = value
-	}
 	if value, ok := _c.mutation.Version(); ok {
 		_spec.SetField(contentdraftrevision.FieldVersion, field.TypeInt, value)
 		_node.Version = value
@@ -278,6 +289,23 @@ func (_c *ContentDraftRevisionCreate) createSpec() (*ContentDraftRevision, *sqlg
 	if value, ok := _c.mutation.CreatedAt(); ok {
 		_spec.SetField(contentdraftrevision.FieldCreatedAt, field.TypeTime, value)
 		_node.CreatedAt = value
+	}
+	if nodes := _c.mutation.ContentDraftIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   contentdraftrevision.ContentDraftTable,
+			Columns: []string{contentdraftrevision.ContentDraftColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(contentdraft.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_node.ContentDraftID = nodes[0]
+		_spec.Edges = append(_spec.Edges, edge)
 	}
 	return _node, _spec
 }

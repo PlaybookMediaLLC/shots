@@ -219,7 +219,9 @@ func (_c *GitHubObservationCreate) Mutation() *GitHubObservationMutation {
 
 // Save creates the GitHubObservation in the database.
 func (_c *GitHubObservationCreate) Save(ctx context.Context) (*GitHubObservation, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -246,7 +248,7 @@ func (_c *GitHubObservationCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *GitHubObservationCreate) defaults() {
+func (_c *GitHubObservationCreate) defaults() error {
 	if _, ok := _c.mutation.Origin(); !ok {
 		v := githubobservation.DefaultOrigin
 		_c.mutation.SetOrigin(v)
@@ -264,9 +266,13 @@ func (_c *GitHubObservationCreate) defaults() {
 		_c.mutation.SetDuplicateCount(v)
 	}
 	if _, ok := _c.mutation.ReceivedAt(); !ok {
+		if githubobservation.DefaultReceivedAt == nil {
+			return fmt.Errorf("ent: uninitialized githubobservation.DefaultReceivedAt (forgotten import ent/runtime?)")
+		}
 		v := githubobservation.DefaultReceivedAt()
 		_c.mutation.SetReceivedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.

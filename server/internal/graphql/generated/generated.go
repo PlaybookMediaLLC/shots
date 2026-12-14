@@ -2265,8 +2265,8 @@ type Campaign implements Node {
   feature: String
   messaging: String
   status: CampaignStatus!
-  releaseID: String
-  productSurfaceID: String
+  releaseID: ID
+  productSurfaceID: ID
   createdByUserID: String
   idempotencyKey: String
   createdAt: Time!
@@ -2463,39 +2463,39 @@ input CampaignWhereInput {
   """
   release_id field predicates
   """
-  releaseID: String
-  releaseIDNEQ: String
-  releaseIDIn: [String!]
-  releaseIDNotIn: [String!]
-  releaseIDGT: String
-  releaseIDGTE: String
-  releaseIDLT: String
-  releaseIDLTE: String
-  releaseIDContains: String
-  releaseIDHasPrefix: String
-  releaseIDHasSuffix: String
+  releaseID: ID
+  releaseIDNEQ: ID
+  releaseIDIn: [ID!]
+  releaseIDNotIn: [ID!]
+  releaseIDGT: ID
+  releaseIDGTE: ID
+  releaseIDLT: ID
+  releaseIDLTE: ID
+  releaseIDContains: ID
+  releaseIDHasPrefix: ID
+  releaseIDHasSuffix: ID
   releaseIDIsNil: Boolean
   releaseIDNotNil: Boolean
-  releaseIDEqualFold: String
-  releaseIDContainsFold: String
+  releaseIDEqualFold: ID
+  releaseIDContainsFold: ID
   """
   product_surface_id field predicates
   """
-  productSurfaceID: String
-  productSurfaceIDNEQ: String
-  productSurfaceIDIn: [String!]
-  productSurfaceIDNotIn: [String!]
-  productSurfaceIDGT: String
-  productSurfaceIDGTE: String
-  productSurfaceIDLT: String
-  productSurfaceIDLTE: String
-  productSurfaceIDContains: String
-  productSurfaceIDHasPrefix: String
-  productSurfaceIDHasSuffix: String
+  productSurfaceID: ID
+  productSurfaceIDNEQ: ID
+  productSurfaceIDIn: [ID!]
+  productSurfaceIDNotIn: [ID!]
+  productSurfaceIDGT: ID
+  productSurfaceIDGTE: ID
+  productSurfaceIDLT: ID
+  productSurfaceIDLTE: ID
+  productSurfaceIDContains: ID
+  productSurfaceIDHasPrefix: ID
+  productSurfaceIDHasSuffix: ID
   productSurfaceIDIsNil: Boolean
   productSurfaceIDNotNil: Boolean
-  productSurfaceIDEqualFold: String
-  productSurfaceIDContainsFold: String
+  productSurfaceIDEqualFold: ID
+  productSurfaceIDContainsFold: ID
   """
   created_by_user_id field predicates
   """
@@ -2565,7 +2565,7 @@ type ChannelConnection implements Node {
   displayName: String
   handle: String
   avatarURL: String
-  socialSetID: String
+  socialSetID: ID
   createdByUserID: String!
   createdAt: Time!
   updatedAt: Time!
@@ -2777,21 +2777,21 @@ input ChannelConnectionWhereInput {
   """
   social_set_id field predicates
   """
-  socialSetID: String
-  socialSetIDNEQ: String
-  socialSetIDIn: [String!]
-  socialSetIDNotIn: [String!]
-  socialSetIDGT: String
-  socialSetIDGTE: String
-  socialSetIDLT: String
-  socialSetIDLTE: String
-  socialSetIDContains: String
-  socialSetIDHasPrefix: String
-  socialSetIDHasSuffix: String
+  socialSetID: ID
+  socialSetIDNEQ: ID
+  socialSetIDIn: [ID!]
+  socialSetIDNotIn: [ID!]
+  socialSetIDGT: ID
+  socialSetIDGTE: ID
+  socialSetIDLT: ID
+  socialSetIDLTE: ID
+  socialSetIDContains: ID
+  socialSetIDHasPrefix: ID
+  socialSetIDHasSuffix: ID
   socialSetIDIsNil: Boolean
   socialSetIDNotNil: Boolean
-  socialSetIDEqualFold: String
-  socialSetIDContainsFold: String
+  socialSetIDEqualFold: ID
+  socialSetIDContainsFold: ID
   """
   created_by_user_id field predicates
   """
@@ -2840,7 +2840,7 @@ type CreativeVariant implements Node {
   id: ID!
   organizationID: String!
   sourceAssetID: ID!
-  releaseID: String!
+  releaseID: ID!
   brandKitID: String
   brandKitVersion: Int
   templateID: String
@@ -2968,19 +2968,19 @@ input CreativeVariantWhereInput {
   """
   release_id field predicates
   """
-  releaseID: String
-  releaseIDNEQ: String
-  releaseIDIn: [String!]
-  releaseIDNotIn: [String!]
-  releaseIDGT: String
-  releaseIDGTE: String
-  releaseIDLT: String
-  releaseIDLTE: String
-  releaseIDContains: String
-  releaseIDHasPrefix: String
-  releaseIDHasSuffix: String
-  releaseIDEqualFold: String
-  releaseIDContainsFold: String
+  releaseID: ID
+  releaseIDNEQ: ID
+  releaseIDIn: [ID!]
+  releaseIDNotIn: [ID!]
+  releaseIDGT: ID
+  releaseIDGTE: ID
+  releaseIDLT: ID
+  releaseIDLTE: ID
+  releaseIDContains: ID
+  releaseIDHasPrefix: ID
+  releaseIDHasSuffix: ID
+  releaseIDEqualFold: ID
+  releaseIDContainsFold: ID
   """
   brand_kit_id field predicates
   """
@@ -3736,7 +3736,7 @@ type Release implements Node {
   sourceUrls: [String!]!
   notes: String
   screenshotAssetIds: [String!]!
-  productSurfaceID: String
+  productSurfaceID: ID
   status: ReleaseStatus!
   createdByUserID: String
   createdAt: Time!
@@ -3927,21 +3927,21 @@ input ReleaseWhereInput {
   """
   product_surface_id field predicates
   """
-  productSurfaceID: String
-  productSurfaceIDNEQ: String
-  productSurfaceIDIn: [String!]
-  productSurfaceIDNotIn: [String!]
-  productSurfaceIDGT: String
-  productSurfaceIDGTE: String
-  productSurfaceIDLT: String
-  productSurfaceIDLTE: String
-  productSurfaceIDContains: String
-  productSurfaceIDHasPrefix: String
-  productSurfaceIDHasSuffix: String
+  productSurfaceID: ID
+  productSurfaceIDNEQ: ID
+  productSurfaceIDIn: [ID!]
+  productSurfaceIDNotIn: [ID!]
+  productSurfaceIDGT: ID
+  productSurfaceIDGTE: ID
+  productSurfaceIDLT: ID
+  productSurfaceIDLTE: ID
+  productSurfaceIDContains: ID
+  productSurfaceIDHasPrefix: ID
+  productSurfaceIDHasSuffix: ID
   productSurfaceIDIsNil: Boolean
   productSurfaceIDNotNil: Boolean
-  productSurfaceIDEqualFold: String
-  productSurfaceIDContainsFold: String
+  productSurfaceIDEqualFold: ID
+  productSurfaceIDContainsFold: ID
   """
   status field predicates
   """
@@ -3993,9 +3993,9 @@ input ReleaseWhereInput {
 type ScheduledPost implements Node {
   id: ID!
   organizationID: String!
-  variantID: String
-  contentDraftID: String
-  assetID: String
+  variantID: ID
+  contentDraftID: ID
+  assetID: ID
   assetIds: [String!]
   replyTo: String
   remotePostID: String
@@ -4006,7 +4006,7 @@ type ScheduledPost implements Node {
   scheduledFor: Time!
   status: ScheduledPostStatus!
   caption: String!
-  socialSetID: String
+  socialSetID: ID
   scheduleMode: ScheduledPostScheduleMode
   slotAt: Time
   naturalOffsetSeconds: Int
@@ -4133,57 +4133,57 @@ input ScheduledPostWhereInput {
   """
   variant_id field predicates
   """
-  variantID: String
-  variantIDNEQ: String
-  variantIDIn: [String!]
-  variantIDNotIn: [String!]
-  variantIDGT: String
-  variantIDGTE: String
-  variantIDLT: String
-  variantIDLTE: String
-  variantIDContains: String
-  variantIDHasPrefix: String
-  variantIDHasSuffix: String
+  variantID: ID
+  variantIDNEQ: ID
+  variantIDIn: [ID!]
+  variantIDNotIn: [ID!]
+  variantIDGT: ID
+  variantIDGTE: ID
+  variantIDLT: ID
+  variantIDLTE: ID
+  variantIDContains: ID
+  variantIDHasPrefix: ID
+  variantIDHasSuffix: ID
   variantIDIsNil: Boolean
   variantIDNotNil: Boolean
-  variantIDEqualFold: String
-  variantIDContainsFold: String
+  variantIDEqualFold: ID
+  variantIDContainsFold: ID
   """
   content_draft_id field predicates
   """
-  contentDraftID: String
-  contentDraftIDNEQ: String
-  contentDraftIDIn: [String!]
-  contentDraftIDNotIn: [String!]
-  contentDraftIDGT: String
-  contentDraftIDGTE: String
-  contentDraftIDLT: String
-  contentDraftIDLTE: String
-  contentDraftIDContains: String
-  contentDraftIDHasPrefix: String
-  contentDraftIDHasSuffix: String
+  contentDraftID: ID
+  contentDraftIDNEQ: ID
+  contentDraftIDIn: [ID!]
+  contentDraftIDNotIn: [ID!]
+  contentDraftIDGT: ID
+  contentDraftIDGTE: ID
+  contentDraftIDLT: ID
+  contentDraftIDLTE: ID
+  contentDraftIDContains: ID
+  contentDraftIDHasPrefix: ID
+  contentDraftIDHasSuffix: ID
   contentDraftIDIsNil: Boolean
   contentDraftIDNotNil: Boolean
-  contentDraftIDEqualFold: String
-  contentDraftIDContainsFold: String
+  contentDraftIDEqualFold: ID
+  contentDraftIDContainsFold: ID
   """
   asset_id field predicates
   """
-  assetID: String
-  assetIDNEQ: String
-  assetIDIn: [String!]
-  assetIDNotIn: [String!]
-  assetIDGT: String
-  assetIDGTE: String
-  assetIDLT: String
-  assetIDLTE: String
-  assetIDContains: String
-  assetIDHasPrefix: String
-  assetIDHasSuffix: String
+  assetID: ID
+  assetIDNEQ: ID
+  assetIDIn: [ID!]
+  assetIDNotIn: [ID!]
+  assetIDGT: ID
+  assetIDGTE: ID
+  assetIDLT: ID
+  assetIDLTE: ID
+  assetIDContains: ID
+  assetIDHasPrefix: ID
+  assetIDHasSuffix: ID
   assetIDIsNil: Boolean
   assetIDNotNil: Boolean
-  assetIDEqualFold: String
-  assetIDContainsFold: String
+  assetIDEqualFold: ID
+  assetIDContainsFold: ID
   """
   reply_to field predicates
   """
@@ -4312,21 +4312,21 @@ input ScheduledPostWhereInput {
   """
   social_set_id field predicates
   """
-  socialSetID: String
-  socialSetIDNEQ: String
-  socialSetIDIn: [String!]
-  socialSetIDNotIn: [String!]
-  socialSetIDGT: String
-  socialSetIDGTE: String
-  socialSetIDLT: String
-  socialSetIDLTE: String
-  socialSetIDContains: String
-  socialSetIDHasPrefix: String
-  socialSetIDHasSuffix: String
+  socialSetID: ID
+  socialSetIDNEQ: ID
+  socialSetIDIn: [ID!]
+  socialSetIDNotIn: [ID!]
+  socialSetIDGT: ID
+  socialSetIDGTE: ID
+  socialSetIDLT: ID
+  socialSetIDLTE: ID
+  socialSetIDContains: ID
+  socialSetIDHasPrefix: ID
+  socialSetIDHasSuffix: ID
   socialSetIDIsNil: Boolean
   socialSetIDNotNil: Boolean
-  socialSetIDEqualFold: String
-  socialSetIDContainsFold: String
+  socialSetIDEqualFold: ID
+  socialSetIDContainsFold: ID
   """
   schedule_mode field predicates
   """
@@ -6937,14 +6937,14 @@ func (ec *executionContext) _Campaign_releaseID(ctx context.Context, field graph
 		},
 		nil,
 		func(ctx context.Context, selections ast.SelectionSet, v *string) graphql.Marshaler {
-			return ec.marshalOString2ᚖstring(ctx, selections, v)
+			return ec.marshalOID2ᚖstring(ctx, selections, v)
 		},
 		true,
 		false,
 	)
 }
 func (ec *executionContext) fieldContext_Campaign_releaseID(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	return graphql.NewScalarFieldContext("Campaign", field, false, false, "String")
+	return graphql.NewScalarFieldContext("Campaign", field, false, false, "ID")
 }
 
 func (ec *executionContext) _Campaign_productSurfaceID(ctx context.Context, field graphql.CollectedField, obj *ent.Campaign) (ret graphql.Marshaler) {
@@ -6960,14 +6960,14 @@ func (ec *executionContext) _Campaign_productSurfaceID(ctx context.Context, fiel
 		},
 		nil,
 		func(ctx context.Context, selections ast.SelectionSet, v *string) graphql.Marshaler {
-			return ec.marshalOString2ᚖstring(ctx, selections, v)
+			return ec.marshalOID2ᚖstring(ctx, selections, v)
 		},
 		true,
 		false,
 	)
 }
 func (ec *executionContext) fieldContext_Campaign_productSurfaceID(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	return graphql.NewScalarFieldContext("Campaign", field, false, false, "String")
+	return graphql.NewScalarFieldContext("Campaign", field, false, false, "ID")
 }
 
 func (ec *executionContext) _Campaign_createdByUserID(ctx context.Context, field graphql.CollectedField, obj *ent.Campaign) (ret graphql.Marshaler) {
@@ -7424,14 +7424,14 @@ func (ec *executionContext) _ChannelConnection_socialSetID(ctx context.Context, 
 		},
 		nil,
 		func(ctx context.Context, selections ast.SelectionSet, v *string) graphql.Marshaler {
-			return ec.marshalOString2ᚖstring(ctx, selections, v)
+			return ec.marshalOID2ᚖstring(ctx, selections, v)
 		},
 		true,
 		false,
 	)
 }
 func (ec *executionContext) fieldContext_ChannelConnection_socialSetID(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	return graphql.NewScalarFieldContext("ChannelConnection", field, false, false, "String")
+	return graphql.NewScalarFieldContext("ChannelConnection", field, false, false, "ID")
 }
 
 func (ec *executionContext) _ChannelConnection_createdByUserID(ctx context.Context, field graphql.CollectedField, obj *ent.ChannelConnection) (ret graphql.Marshaler) {
@@ -7814,14 +7814,14 @@ func (ec *executionContext) _CreativeVariant_releaseID(ctx context.Context, fiel
 		},
 		nil,
 		func(ctx context.Context, selections ast.SelectionSet, v string) graphql.Marshaler {
-			return ec.marshalNString2string(ctx, selections, v)
+			return ec.marshalNID2string(ctx, selections, v)
 		},
 		true,
 		true,
 	)
 }
 func (ec *executionContext) fieldContext_CreativeVariant_releaseID(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	return graphql.NewScalarFieldContext("CreativeVariant", field, false, false, "String")
+	return graphql.NewScalarFieldContext("CreativeVariant", field, false, false, "ID")
 }
 
 func (ec *executionContext) _CreativeVariant_brandKitID(ctx context.Context, field graphql.CollectedField, obj *ent.CreativeVariant) (ret graphql.Marshaler) {
@@ -9780,14 +9780,14 @@ func (ec *executionContext) _Release_productSurfaceID(ctx context.Context, field
 		},
 		nil,
 		func(ctx context.Context, selections ast.SelectionSet, v *string) graphql.Marshaler {
-			return ec.marshalOString2ᚖstring(ctx, selections, v)
+			return ec.marshalOID2ᚖstring(ctx, selections, v)
 		},
 		true,
 		false,
 	)
 }
 func (ec *executionContext) fieldContext_Release_productSurfaceID(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	return graphql.NewScalarFieldContext("Release", field, false, false, "String")
+	return graphql.NewScalarFieldContext("Release", field, false, false, "ID")
 }
 
 func (ec *executionContext) _Release_status(ctx context.Context, field graphql.CollectedField, obj *ent.Release) (ret graphql.Marshaler) {
@@ -10083,14 +10083,14 @@ func (ec *executionContext) _ScheduledPost_variantID(ctx context.Context, field 
 		},
 		nil,
 		func(ctx context.Context, selections ast.SelectionSet, v *string) graphql.Marshaler {
-			return ec.marshalOString2ᚖstring(ctx, selections, v)
+			return ec.marshalOID2ᚖstring(ctx, selections, v)
 		},
 		true,
 		false,
 	)
 }
 func (ec *executionContext) fieldContext_ScheduledPost_variantID(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	return graphql.NewScalarFieldContext("ScheduledPost", field, false, false, "String")
+	return graphql.NewScalarFieldContext("ScheduledPost", field, false, false, "ID")
 }
 
 func (ec *executionContext) _ScheduledPost_contentDraftID(ctx context.Context, field graphql.CollectedField, obj *ent.ScheduledPost) (ret graphql.Marshaler) {
@@ -10106,14 +10106,14 @@ func (ec *executionContext) _ScheduledPost_contentDraftID(ctx context.Context, f
 		},
 		nil,
 		func(ctx context.Context, selections ast.SelectionSet, v *string) graphql.Marshaler {
-			return ec.marshalOString2ᚖstring(ctx, selections, v)
+			return ec.marshalOID2ᚖstring(ctx, selections, v)
 		},
 		true,
 		false,
 	)
 }
 func (ec *executionContext) fieldContext_ScheduledPost_contentDraftID(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	return graphql.NewScalarFieldContext("ScheduledPost", field, false, false, "String")
+	return graphql.NewScalarFieldContext("ScheduledPost", field, false, false, "ID")
 }
 
 func (ec *executionContext) _ScheduledPost_assetID(ctx context.Context, field graphql.CollectedField, obj *ent.ScheduledPost) (ret graphql.Marshaler) {
@@ -10129,14 +10129,14 @@ func (ec *executionContext) _ScheduledPost_assetID(ctx context.Context, field gr
 		},
 		nil,
 		func(ctx context.Context, selections ast.SelectionSet, v *string) graphql.Marshaler {
-			return ec.marshalOString2ᚖstring(ctx, selections, v)
+			return ec.marshalOID2ᚖstring(ctx, selections, v)
 		},
 		true,
 		false,
 	)
 }
 func (ec *executionContext) fieldContext_ScheduledPost_assetID(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	return graphql.NewScalarFieldContext("ScheduledPost", field, false, false, "String")
+	return graphql.NewScalarFieldContext("ScheduledPost", field, false, false, "ID")
 }
 
 func (ec *executionContext) _ScheduledPost_assetIds(ctx context.Context, field graphql.CollectedField, obj *ent.ScheduledPost) (ret graphql.Marshaler) {
@@ -10382,14 +10382,14 @@ func (ec *executionContext) _ScheduledPost_socialSetID(ctx context.Context, fiel
 		},
 		nil,
 		func(ctx context.Context, selections ast.SelectionSet, v *string) graphql.Marshaler {
-			return ec.marshalOString2ᚖstring(ctx, selections, v)
+			return ec.marshalOID2ᚖstring(ctx, selections, v)
 		},
 		true,
 		false,
 	)
 }
 func (ec *executionContext) fieldContext_ScheduledPost_socialSetID(_ context.Context, field graphql.CollectedField) (fc *graphql.FieldContext, err error) {
-	return graphql.NewScalarFieldContext("ScheduledPost", field, false, false, "String")
+	return graphql.NewScalarFieldContext("ScheduledPost", field, false, false, "ID")
 }
 
 func (ec *executionContext) _ScheduledPost_scheduleMode(ctx context.Context, field graphql.CollectedField, obj *ent.ScheduledPost) (ret graphql.Marshaler) {
@@ -14851,77 +14851,77 @@ func (ec *executionContext) unmarshalInputCampaignWhereInput(ctx context.Context
 			it.StatusNotIn = data
 		case "releaseID":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("releaseID"))
-			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			data, err := ec.unmarshalOID2ᚖstring(ctx, v)
 			if err != nil {
 				return it, err
 			}
 			it.ReleaseID = data
 		case "releaseIDNEQ":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("releaseIDNEQ"))
-			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			data, err := ec.unmarshalOID2ᚖstring(ctx, v)
 			if err != nil {
 				return it, err
 			}
 			it.ReleaseIDNEQ = data
 		case "releaseIDIn":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("releaseIDIn"))
-			data, err := ec.unmarshalOString2ᚕstringᚄ(ctx, v)
+			data, err := ec.unmarshalOID2ᚕstringᚄ(ctx, v)
 			if err != nil {
 				return it, err
 			}
 			it.ReleaseIDIn = data
 		case "releaseIDNotIn":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("releaseIDNotIn"))
-			data, err := ec.unmarshalOString2ᚕstringᚄ(ctx, v)
+			data, err := ec.unmarshalOID2ᚕstringᚄ(ctx, v)
 			if err != nil {
 				return it, err
 			}
 			it.ReleaseIDNotIn = data
 		case "releaseIDGT":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("releaseIDGT"))
-			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			data, err := ec.unmarshalOID2ᚖstring(ctx, v)
 			if err != nil {
 				return it, err
 			}
 			it.ReleaseIDGT = data
 		case "releaseIDGTE":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("releaseIDGTE"))
-			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			data, err := ec.unmarshalOID2ᚖstring(ctx, v)
 			if err != nil {
 				return it, err
 			}
 			it.ReleaseIDGTE = data
 		case "releaseIDLT":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("releaseIDLT"))
-			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			data, err := ec.unmarshalOID2ᚖstring(ctx, v)
 			if err != nil {
 				return it, err
 			}
 			it.ReleaseIDLT = data
 		case "releaseIDLTE":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("releaseIDLTE"))
-			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			data, err := ec.unmarshalOID2ᚖstring(ctx, v)
 			if err != nil {
 				return it, err
 			}
 			it.ReleaseIDLTE = data
 		case "releaseIDContains":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("releaseIDContains"))
-			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			data, err := ec.unmarshalOID2ᚖstring(ctx, v)
 			if err != nil {
 				return it, err
 			}
 			it.ReleaseIDContains = data
 		case "releaseIDHasPrefix":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("releaseIDHasPrefix"))
-			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			data, err := ec.unmarshalOID2ᚖstring(ctx, v)
 			if err != nil {
 				return it, err
 			}
 			it.ReleaseIDHasPrefix = data
 		case "releaseIDHasSuffix":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("releaseIDHasSuffix"))
-			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			data, err := ec.unmarshalOID2ᚖstring(ctx, v)
 			if err != nil {
 				return it, err
 			}
@@ -14942,91 +14942,91 @@ func (ec *executionContext) unmarshalInputCampaignWhereInput(ctx context.Context
 			it.ReleaseIDNotNil = data
 		case "releaseIDEqualFold":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("releaseIDEqualFold"))
-			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			data, err := ec.unmarshalOID2ᚖstring(ctx, v)
 			if err != nil {
 				return it, err
 			}
 			it.ReleaseIDEqualFold = data
 		case "releaseIDContainsFold":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("releaseIDContainsFold"))
-			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			data, err := ec.unmarshalOID2ᚖstring(ctx, v)
 			if err != nil {
 				return it, err
 			}
 			it.ReleaseIDContainsFold = data
 		case "productSurfaceID":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("productSurfaceID"))
-			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			data, err := ec.unmarshalOID2ᚖstring(ctx, v)
 			if err != nil {
 				return it, err
 			}
 			it.ProductSurfaceID = data
 		case "productSurfaceIDNEQ":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("productSurfaceIDNEQ"))
-			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			data, err := ec.unmarshalOID2ᚖstring(ctx, v)
 			if err != nil {
 				return it, err
 			}
 			it.ProductSurfaceIDNEQ = data
 		case "productSurfaceIDIn":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("productSurfaceIDIn"))
-			data, err := ec.unmarshalOString2ᚕstringᚄ(ctx, v)
+			data, err := ec.unmarshalOID2ᚕstringᚄ(ctx, v)
 			if err != nil {
 				return it, err
 			}
 			it.ProductSurfaceIDIn = data
 		case "productSurfaceIDNotIn":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("productSurfaceIDNotIn"))
-			data, err := ec.unmarshalOString2ᚕstringᚄ(ctx, v)
+			data, err := ec.unmarshalOID2ᚕstringᚄ(ctx, v)
 			if err != nil {
 				return it, err
 			}
 			it.ProductSurfaceIDNotIn = data
 		case "productSurfaceIDGT":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("productSurfaceIDGT"))
-			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			data, err := ec.unmarshalOID2ᚖstring(ctx, v)
 			if err != nil {
 				return it, err
 			}
 			it.ProductSurfaceIDGT = data
 		case "productSurfaceIDGTE":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("productSurfaceIDGTE"))
-			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			data, err := ec.unmarshalOID2ᚖstring(ctx, v)
 			if err != nil {
 				return it, err
 			}
 			it.ProductSurfaceIDGTE = data
 		case "productSurfaceIDLT":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("productSurfaceIDLT"))
-			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			data, err := ec.unmarshalOID2ᚖstring(ctx, v)
 			if err != nil {
 				return it, err
 			}
 			it.ProductSurfaceIDLT = data
 		case "productSurfaceIDLTE":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("productSurfaceIDLTE"))
-			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			data, err := ec.unmarshalOID2ᚖstring(ctx, v)
 			if err != nil {
 				return it, err
 			}
 			it.ProductSurfaceIDLTE = data
 		case "productSurfaceIDContains":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("productSurfaceIDContains"))
-			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			data, err := ec.unmarshalOID2ᚖstring(ctx, v)
 			if err != nil {
 				return it, err
 			}
 			it.ProductSurfaceIDContains = data
 		case "productSurfaceIDHasPrefix":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("productSurfaceIDHasPrefix"))
-			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			data, err := ec.unmarshalOID2ᚖstring(ctx, v)
 			if err != nil {
 				return it, err
 			}
 			it.ProductSurfaceIDHasPrefix = data
 		case "productSurfaceIDHasSuffix":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("productSurfaceIDHasSuffix"))
-			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			data, err := ec.unmarshalOID2ᚖstring(ctx, v)
 			if err != nil {
 				return it, err
 			}
@@ -15047,14 +15047,14 @@ func (ec *executionContext) unmarshalInputCampaignWhereInput(ctx context.Context
 			it.ProductSurfaceIDNotNil = data
 		case "productSurfaceIDEqualFold":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("productSurfaceIDEqualFold"))
-			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			data, err := ec.unmarshalOID2ᚖstring(ctx, v)
 			if err != nil {
 				return it, err
 			}
 			it.ProductSurfaceIDEqualFold = data
 		case "productSurfaceIDContainsFold":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("productSurfaceIDContainsFold"))
-			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			data, err := ec.unmarshalOID2ᚖstring(ctx, v)
 			if err != nil {
 				return it, err
 			}
@@ -16269,77 +16269,77 @@ func (ec *executionContext) unmarshalInputChannelConnectionWhereInput(ctx contex
 			it.AvatarURLContainsFold = data
 		case "socialSetID":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("socialSetID"))
-			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			data, err := ec.unmarshalOID2ᚖstring(ctx, v)
 			if err != nil {
 				return it, err
 			}
 			it.SocialSetID = data
 		case "socialSetIDNEQ":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("socialSetIDNEQ"))
-			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			data, err := ec.unmarshalOID2ᚖstring(ctx, v)
 			if err != nil {
 				return it, err
 			}
 			it.SocialSetIDNEQ = data
 		case "socialSetIDIn":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("socialSetIDIn"))
-			data, err := ec.unmarshalOString2ᚕstringᚄ(ctx, v)
+			data, err := ec.unmarshalOID2ᚕstringᚄ(ctx, v)
 			if err != nil {
 				return it, err
 			}
 			it.SocialSetIDIn = data
 		case "socialSetIDNotIn":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("socialSetIDNotIn"))
-			data, err := ec.unmarshalOString2ᚕstringᚄ(ctx, v)
+			data, err := ec.unmarshalOID2ᚕstringᚄ(ctx, v)
 			if err != nil {
 				return it, err
 			}
 			it.SocialSetIDNotIn = data
 		case "socialSetIDGT":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("socialSetIDGT"))
-			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			data, err := ec.unmarshalOID2ᚖstring(ctx, v)
 			if err != nil {
 				return it, err
 			}
 			it.SocialSetIDGT = data
 		case "socialSetIDGTE":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("socialSetIDGTE"))
-			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			data, err := ec.unmarshalOID2ᚖstring(ctx, v)
 			if err != nil {
 				return it, err
 			}
 			it.SocialSetIDGTE = data
 		case "socialSetIDLT":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("socialSetIDLT"))
-			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			data, err := ec.unmarshalOID2ᚖstring(ctx, v)
 			if err != nil {
 				return it, err
 			}
 			it.SocialSetIDLT = data
 		case "socialSetIDLTE":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("socialSetIDLTE"))
-			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			data, err := ec.unmarshalOID2ᚖstring(ctx, v)
 			if err != nil {
 				return it, err
 			}
 			it.SocialSetIDLTE = data
 		case "socialSetIDContains":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("socialSetIDContains"))
-			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			data, err := ec.unmarshalOID2ᚖstring(ctx, v)
 			if err != nil {
 				return it, err
 			}
 			it.SocialSetIDContains = data
 		case "socialSetIDHasPrefix":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("socialSetIDHasPrefix"))
-			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			data, err := ec.unmarshalOID2ᚖstring(ctx, v)
 			if err != nil {
 				return it, err
 			}
 			it.SocialSetIDHasPrefix = data
 		case "socialSetIDHasSuffix":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("socialSetIDHasSuffix"))
-			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			data, err := ec.unmarshalOID2ᚖstring(ctx, v)
 			if err != nil {
 				return it, err
 			}
@@ -16360,14 +16360,14 @@ func (ec *executionContext) unmarshalInputChannelConnectionWhereInput(ctx contex
 			it.SocialSetIDNotNil = data
 		case "socialSetIDEqualFold":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("socialSetIDEqualFold"))
-			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			data, err := ec.unmarshalOID2ᚖstring(ctx, v)
 			if err != nil {
 				return it, err
 			}
 			it.SocialSetIDEqualFold = data
 		case "socialSetIDContainsFold":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("socialSetIDContainsFold"))
-			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			data, err := ec.unmarshalOID2ᚖstring(ctx, v)
 			if err != nil {
 				return it, err
 			}
@@ -17169,91 +17169,91 @@ func (ec *executionContext) unmarshalInputCreativeVariantWhereInput(ctx context.
 			it.SourceAssetIDContainsFold = data
 		case "releaseID":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("releaseID"))
-			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			data, err := ec.unmarshalOID2ᚖstring(ctx, v)
 			if err != nil {
 				return it, err
 			}
 			it.ReleaseID = data
 		case "releaseIDNEQ":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("releaseIDNEQ"))
-			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			data, err := ec.unmarshalOID2ᚖstring(ctx, v)
 			if err != nil {
 				return it, err
 			}
 			it.ReleaseIDNEQ = data
 		case "releaseIDIn":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("releaseIDIn"))
-			data, err := ec.unmarshalOString2ᚕstringᚄ(ctx, v)
+			data, err := ec.unmarshalOID2ᚕstringᚄ(ctx, v)
 			if err != nil {
 				return it, err
 			}
 			it.ReleaseIDIn = data
 		case "releaseIDNotIn":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("releaseIDNotIn"))
-			data, err := ec.unmarshalOString2ᚕstringᚄ(ctx, v)
+			data, err := ec.unmarshalOID2ᚕstringᚄ(ctx, v)
 			if err != nil {
 				return it, err
 			}
 			it.ReleaseIDNotIn = data
 		case "releaseIDGT":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("releaseIDGT"))
-			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			data, err := ec.unmarshalOID2ᚖstring(ctx, v)
 			if err != nil {
 				return it, err
 			}
 			it.ReleaseIDGT = data
 		case "releaseIDGTE":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("releaseIDGTE"))
-			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			data, err := ec.unmarshalOID2ᚖstring(ctx, v)
 			if err != nil {
 				return it, err
 			}
 			it.ReleaseIDGTE = data
 		case "releaseIDLT":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("releaseIDLT"))
-			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			data, err := ec.unmarshalOID2ᚖstring(ctx, v)
 			if err != nil {
 				return it, err
 			}
 			it.ReleaseIDLT = data
 		case "releaseIDLTE":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("releaseIDLTE"))
-			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			data, err := ec.unmarshalOID2ᚖstring(ctx, v)
 			if err != nil {
 				return it, err
 			}
 			it.ReleaseIDLTE = data
 		case "releaseIDContains":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("releaseIDContains"))
-			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			data, err := ec.unmarshalOID2ᚖstring(ctx, v)
 			if err != nil {
 				return it, err
 			}
 			it.ReleaseIDContains = data
 		case "releaseIDHasPrefix":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("releaseIDHasPrefix"))
-			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			data, err := ec.unmarshalOID2ᚖstring(ctx, v)
 			if err != nil {
 				return it, err
 			}
 			it.ReleaseIDHasPrefix = data
 		case "releaseIDHasSuffix":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("releaseIDHasSuffix"))
-			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			data, err := ec.unmarshalOID2ᚖstring(ctx, v)
 			if err != nil {
 				return it, err
 			}
 			it.ReleaseIDHasSuffix = data
 		case "releaseIDEqualFold":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("releaseIDEqualFold"))
-			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			data, err := ec.unmarshalOID2ᚖstring(ctx, v)
 			if err != nil {
 				return it, err
 			}
 			it.ReleaseIDEqualFold = data
 		case "releaseIDContainsFold":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("releaseIDContainsFold"))
-			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			data, err := ec.unmarshalOID2ᚖstring(ctx, v)
 			if err != nil {
 				return it, err
 			}
@@ -20026,77 +20026,77 @@ func (ec *executionContext) unmarshalInputReleaseWhereInput(ctx context.Context,
 			it.NotesContainsFold = data
 		case "productSurfaceID":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("productSurfaceID"))
-			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			data, err := ec.unmarshalOID2ᚖstring(ctx, v)
 			if err != nil {
 				return it, err
 			}
 			it.ProductSurfaceID = data
 		case "productSurfaceIDNEQ":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("productSurfaceIDNEQ"))
-			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			data, err := ec.unmarshalOID2ᚖstring(ctx, v)
 			if err != nil {
 				return it, err
 			}
 			it.ProductSurfaceIDNEQ = data
 		case "productSurfaceIDIn":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("productSurfaceIDIn"))
-			data, err := ec.unmarshalOString2ᚕstringᚄ(ctx, v)
+			data, err := ec.unmarshalOID2ᚕstringᚄ(ctx, v)
 			if err != nil {
 				return it, err
 			}
 			it.ProductSurfaceIDIn = data
 		case "productSurfaceIDNotIn":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("productSurfaceIDNotIn"))
-			data, err := ec.unmarshalOString2ᚕstringᚄ(ctx, v)
+			data, err := ec.unmarshalOID2ᚕstringᚄ(ctx, v)
 			if err != nil {
 				return it, err
 			}
 			it.ProductSurfaceIDNotIn = data
 		case "productSurfaceIDGT":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("productSurfaceIDGT"))
-			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			data, err := ec.unmarshalOID2ᚖstring(ctx, v)
 			if err != nil {
 				return it, err
 			}
 			it.ProductSurfaceIDGT = data
 		case "productSurfaceIDGTE":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("productSurfaceIDGTE"))
-			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			data, err := ec.unmarshalOID2ᚖstring(ctx, v)
 			if err != nil {
 				return it, err
 			}
 			it.ProductSurfaceIDGTE = data
 		case "productSurfaceIDLT":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("productSurfaceIDLT"))
-			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			data, err := ec.unmarshalOID2ᚖstring(ctx, v)
 			if err != nil {
 				return it, err
 			}
 			it.ProductSurfaceIDLT = data
 		case "productSurfaceIDLTE":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("productSurfaceIDLTE"))
-			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			data, err := ec.unmarshalOID2ᚖstring(ctx, v)
 			if err != nil {
 				return it, err
 			}
 			it.ProductSurfaceIDLTE = data
 		case "productSurfaceIDContains":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("productSurfaceIDContains"))
-			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			data, err := ec.unmarshalOID2ᚖstring(ctx, v)
 			if err != nil {
 				return it, err
 			}
 			it.ProductSurfaceIDContains = data
 		case "productSurfaceIDHasPrefix":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("productSurfaceIDHasPrefix"))
-			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			data, err := ec.unmarshalOID2ᚖstring(ctx, v)
 			if err != nil {
 				return it, err
 			}
 			it.ProductSurfaceIDHasPrefix = data
 		case "productSurfaceIDHasSuffix":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("productSurfaceIDHasSuffix"))
-			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			data, err := ec.unmarshalOID2ᚖstring(ctx, v)
 			if err != nil {
 				return it, err
 			}
@@ -20117,14 +20117,14 @@ func (ec *executionContext) unmarshalInputReleaseWhereInput(ctx context.Context,
 			it.ProductSurfaceIDNotNil = data
 		case "productSurfaceIDEqualFold":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("productSurfaceIDEqualFold"))
-			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			data, err := ec.unmarshalOID2ᚖstring(ctx, v)
 			if err != nil {
 				return it, err
 			}
 			it.ProductSurfaceIDEqualFold = data
 		case "productSurfaceIDContainsFold":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("productSurfaceIDContainsFold"))
-			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			data, err := ec.unmarshalOID2ᚖstring(ctx, v)
 			if err != nil {
 				return it, err
 			}
@@ -20646,77 +20646,77 @@ func (ec *executionContext) unmarshalInputScheduledPostWhereInput(ctx context.Co
 			it.OrganizationIDContainsFold = data
 		case "variantID":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("variantID"))
-			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			data, err := ec.unmarshalOID2ᚖstring(ctx, v)
 			if err != nil {
 				return it, err
 			}
 			it.VariantID = data
 		case "variantIDNEQ":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("variantIDNEQ"))
-			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			data, err := ec.unmarshalOID2ᚖstring(ctx, v)
 			if err != nil {
 				return it, err
 			}
 			it.VariantIDNEQ = data
 		case "variantIDIn":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("variantIDIn"))
-			data, err := ec.unmarshalOString2ᚕstringᚄ(ctx, v)
+			data, err := ec.unmarshalOID2ᚕstringᚄ(ctx, v)
 			if err != nil {
 				return it, err
 			}
 			it.VariantIDIn = data
 		case "variantIDNotIn":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("variantIDNotIn"))
-			data, err := ec.unmarshalOString2ᚕstringᚄ(ctx, v)
+			data, err := ec.unmarshalOID2ᚕstringᚄ(ctx, v)
 			if err != nil {
 				return it, err
 			}
 			it.VariantIDNotIn = data
 		case "variantIDGT":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("variantIDGT"))
-			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			data, err := ec.unmarshalOID2ᚖstring(ctx, v)
 			if err != nil {
 				return it, err
 			}
 			it.VariantIDGT = data
 		case "variantIDGTE":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("variantIDGTE"))
-			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			data, err := ec.unmarshalOID2ᚖstring(ctx, v)
 			if err != nil {
 				return it, err
 			}
 			it.VariantIDGTE = data
 		case "variantIDLT":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("variantIDLT"))
-			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			data, err := ec.unmarshalOID2ᚖstring(ctx, v)
 			if err != nil {
 				return it, err
 			}
 			it.VariantIDLT = data
 		case "variantIDLTE":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("variantIDLTE"))
-			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			data, err := ec.unmarshalOID2ᚖstring(ctx, v)
 			if err != nil {
 				return it, err
 			}
 			it.VariantIDLTE = data
 		case "variantIDContains":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("variantIDContains"))
-			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			data, err := ec.unmarshalOID2ᚖstring(ctx, v)
 			if err != nil {
 				return it, err
 			}
 			it.VariantIDContains = data
 		case "variantIDHasPrefix":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("variantIDHasPrefix"))
-			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			data, err := ec.unmarshalOID2ᚖstring(ctx, v)
 			if err != nil {
 				return it, err
 			}
 			it.VariantIDHasPrefix = data
 		case "variantIDHasSuffix":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("variantIDHasSuffix"))
-			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			data, err := ec.unmarshalOID2ᚖstring(ctx, v)
 			if err != nil {
 				return it, err
 			}
@@ -20737,91 +20737,91 @@ func (ec *executionContext) unmarshalInputScheduledPostWhereInput(ctx context.Co
 			it.VariantIDNotNil = data
 		case "variantIDEqualFold":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("variantIDEqualFold"))
-			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			data, err := ec.unmarshalOID2ᚖstring(ctx, v)
 			if err != nil {
 				return it, err
 			}
 			it.VariantIDEqualFold = data
 		case "variantIDContainsFold":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("variantIDContainsFold"))
-			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			data, err := ec.unmarshalOID2ᚖstring(ctx, v)
 			if err != nil {
 				return it, err
 			}
 			it.VariantIDContainsFold = data
 		case "contentDraftID":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("contentDraftID"))
-			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			data, err := ec.unmarshalOID2ᚖstring(ctx, v)
 			if err != nil {
 				return it, err
 			}
 			it.ContentDraftID = data
 		case "contentDraftIDNEQ":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("contentDraftIDNEQ"))
-			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			data, err := ec.unmarshalOID2ᚖstring(ctx, v)
 			if err != nil {
 				return it, err
 			}
 			it.ContentDraftIDNEQ = data
 		case "contentDraftIDIn":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("contentDraftIDIn"))
-			data, err := ec.unmarshalOString2ᚕstringᚄ(ctx, v)
+			data, err := ec.unmarshalOID2ᚕstringᚄ(ctx, v)
 			if err != nil {
 				return it, err
 			}
 			it.ContentDraftIDIn = data
 		case "contentDraftIDNotIn":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("contentDraftIDNotIn"))
-			data, err := ec.unmarshalOString2ᚕstringᚄ(ctx, v)
+			data, err := ec.unmarshalOID2ᚕstringᚄ(ctx, v)
 			if err != nil {
 				return it, err
 			}
 			it.ContentDraftIDNotIn = data
 		case "contentDraftIDGT":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("contentDraftIDGT"))
-			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			data, err := ec.unmarshalOID2ᚖstring(ctx, v)
 			if err != nil {
 				return it, err
 			}
 			it.ContentDraftIDGT = data
 		case "contentDraftIDGTE":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("contentDraftIDGTE"))
-			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			data, err := ec.unmarshalOID2ᚖstring(ctx, v)
 			if err != nil {
 				return it, err
 			}
 			it.ContentDraftIDGTE = data
 		case "contentDraftIDLT":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("contentDraftIDLT"))
-			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			data, err := ec.unmarshalOID2ᚖstring(ctx, v)
 			if err != nil {
 				return it, err
 			}
 			it.ContentDraftIDLT = data
 		case "contentDraftIDLTE":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("contentDraftIDLTE"))
-			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			data, err := ec.unmarshalOID2ᚖstring(ctx, v)
 			if err != nil {
 				return it, err
 			}
 			it.ContentDraftIDLTE = data
 		case "contentDraftIDContains":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("contentDraftIDContains"))
-			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			data, err := ec.unmarshalOID2ᚖstring(ctx, v)
 			if err != nil {
 				return it, err
 			}
 			it.ContentDraftIDContains = data
 		case "contentDraftIDHasPrefix":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("contentDraftIDHasPrefix"))
-			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			data, err := ec.unmarshalOID2ᚖstring(ctx, v)
 			if err != nil {
 				return it, err
 			}
 			it.ContentDraftIDHasPrefix = data
 		case "contentDraftIDHasSuffix":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("contentDraftIDHasSuffix"))
-			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			data, err := ec.unmarshalOID2ᚖstring(ctx, v)
 			if err != nil {
 				return it, err
 			}
@@ -20842,91 +20842,91 @@ func (ec *executionContext) unmarshalInputScheduledPostWhereInput(ctx context.Co
 			it.ContentDraftIDNotNil = data
 		case "contentDraftIDEqualFold":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("contentDraftIDEqualFold"))
-			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			data, err := ec.unmarshalOID2ᚖstring(ctx, v)
 			if err != nil {
 				return it, err
 			}
 			it.ContentDraftIDEqualFold = data
 		case "contentDraftIDContainsFold":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("contentDraftIDContainsFold"))
-			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			data, err := ec.unmarshalOID2ᚖstring(ctx, v)
 			if err != nil {
 				return it, err
 			}
 			it.ContentDraftIDContainsFold = data
 		case "assetID":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("assetID"))
-			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			data, err := ec.unmarshalOID2ᚖstring(ctx, v)
 			if err != nil {
 				return it, err
 			}
 			it.AssetID = data
 		case "assetIDNEQ":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("assetIDNEQ"))
-			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			data, err := ec.unmarshalOID2ᚖstring(ctx, v)
 			if err != nil {
 				return it, err
 			}
 			it.AssetIDNEQ = data
 		case "assetIDIn":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("assetIDIn"))
-			data, err := ec.unmarshalOString2ᚕstringᚄ(ctx, v)
+			data, err := ec.unmarshalOID2ᚕstringᚄ(ctx, v)
 			if err != nil {
 				return it, err
 			}
 			it.AssetIDIn = data
 		case "assetIDNotIn":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("assetIDNotIn"))
-			data, err := ec.unmarshalOString2ᚕstringᚄ(ctx, v)
+			data, err := ec.unmarshalOID2ᚕstringᚄ(ctx, v)
 			if err != nil {
 				return it, err
 			}
 			it.AssetIDNotIn = data
 		case "assetIDGT":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("assetIDGT"))
-			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			data, err := ec.unmarshalOID2ᚖstring(ctx, v)
 			if err != nil {
 				return it, err
 			}
 			it.AssetIDGT = data
 		case "assetIDGTE":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("assetIDGTE"))
-			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			data, err := ec.unmarshalOID2ᚖstring(ctx, v)
 			if err != nil {
 				return it, err
 			}
 			it.AssetIDGTE = data
 		case "assetIDLT":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("assetIDLT"))
-			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			data, err := ec.unmarshalOID2ᚖstring(ctx, v)
 			if err != nil {
 				return it, err
 			}
 			it.AssetIDLT = data
 		case "assetIDLTE":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("assetIDLTE"))
-			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			data, err := ec.unmarshalOID2ᚖstring(ctx, v)
 			if err != nil {
 				return it, err
 			}
 			it.AssetIDLTE = data
 		case "assetIDContains":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("assetIDContains"))
-			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			data, err := ec.unmarshalOID2ᚖstring(ctx, v)
 			if err != nil {
 				return it, err
 			}
 			it.AssetIDContains = data
 		case "assetIDHasPrefix":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("assetIDHasPrefix"))
-			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			data, err := ec.unmarshalOID2ᚖstring(ctx, v)
 			if err != nil {
 				return it, err
 			}
 			it.AssetIDHasPrefix = data
 		case "assetIDHasSuffix":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("assetIDHasSuffix"))
-			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			data, err := ec.unmarshalOID2ᚖstring(ctx, v)
 			if err != nil {
 				return it, err
 			}
@@ -20947,14 +20947,14 @@ func (ec *executionContext) unmarshalInputScheduledPostWhereInput(ctx context.Co
 			it.AssetIDNotNil = data
 		case "assetIDEqualFold":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("assetIDEqualFold"))
-			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			data, err := ec.unmarshalOID2ᚖstring(ctx, v)
 			if err != nil {
 				return it, err
 			}
 			it.AssetIDEqualFold = data
 		case "assetIDContainsFold":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("assetIDContainsFold"))
-			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			data, err := ec.unmarshalOID2ᚖstring(ctx, v)
 			if err != nil {
 				return it, err
 			}
@@ -21647,77 +21647,77 @@ func (ec *executionContext) unmarshalInputScheduledPostWhereInput(ctx context.Co
 			it.CaptionContainsFold = data
 		case "socialSetID":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("socialSetID"))
-			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			data, err := ec.unmarshalOID2ᚖstring(ctx, v)
 			if err != nil {
 				return it, err
 			}
 			it.SocialSetID = data
 		case "socialSetIDNEQ":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("socialSetIDNEQ"))
-			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			data, err := ec.unmarshalOID2ᚖstring(ctx, v)
 			if err != nil {
 				return it, err
 			}
 			it.SocialSetIDNEQ = data
 		case "socialSetIDIn":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("socialSetIDIn"))
-			data, err := ec.unmarshalOString2ᚕstringᚄ(ctx, v)
+			data, err := ec.unmarshalOID2ᚕstringᚄ(ctx, v)
 			if err != nil {
 				return it, err
 			}
 			it.SocialSetIDIn = data
 		case "socialSetIDNotIn":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("socialSetIDNotIn"))
-			data, err := ec.unmarshalOString2ᚕstringᚄ(ctx, v)
+			data, err := ec.unmarshalOID2ᚕstringᚄ(ctx, v)
 			if err != nil {
 				return it, err
 			}
 			it.SocialSetIDNotIn = data
 		case "socialSetIDGT":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("socialSetIDGT"))
-			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			data, err := ec.unmarshalOID2ᚖstring(ctx, v)
 			if err != nil {
 				return it, err
 			}
 			it.SocialSetIDGT = data
 		case "socialSetIDGTE":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("socialSetIDGTE"))
-			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			data, err := ec.unmarshalOID2ᚖstring(ctx, v)
 			if err != nil {
 				return it, err
 			}
 			it.SocialSetIDGTE = data
 		case "socialSetIDLT":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("socialSetIDLT"))
-			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			data, err := ec.unmarshalOID2ᚖstring(ctx, v)
 			if err != nil {
 				return it, err
 			}
 			it.SocialSetIDLT = data
 		case "socialSetIDLTE":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("socialSetIDLTE"))
-			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			data, err := ec.unmarshalOID2ᚖstring(ctx, v)
 			if err != nil {
 				return it, err
 			}
 			it.SocialSetIDLTE = data
 		case "socialSetIDContains":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("socialSetIDContains"))
-			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			data, err := ec.unmarshalOID2ᚖstring(ctx, v)
 			if err != nil {
 				return it, err
 			}
 			it.SocialSetIDContains = data
 		case "socialSetIDHasPrefix":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("socialSetIDHasPrefix"))
-			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			data, err := ec.unmarshalOID2ᚖstring(ctx, v)
 			if err != nil {
 				return it, err
 			}
 			it.SocialSetIDHasPrefix = data
 		case "socialSetIDHasSuffix":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("socialSetIDHasSuffix"))
-			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			data, err := ec.unmarshalOID2ᚖstring(ctx, v)
 			if err != nil {
 				return it, err
 			}
@@ -21738,14 +21738,14 @@ func (ec *executionContext) unmarshalInputScheduledPostWhereInput(ctx context.Co
 			it.SocialSetIDNotNil = data
 		case "socialSetIDEqualFold":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("socialSetIDEqualFold"))
-			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			data, err := ec.unmarshalOID2ᚖstring(ctx, v)
 			if err != nil {
 				return it, err
 			}
 			it.SocialSetIDEqualFold = data
 		case "socialSetIDContainsFold":
 			ctx := graphql.WithPathContext(ctx, graphql.NewPathWithField("socialSetIDContainsFold"))
-			data, err := ec.unmarshalOString2ᚖstring(ctx, v)
+			data, err := ec.unmarshalOID2ᚖstring(ctx, v)
 			if err != nil {
 				return it, err
 			}

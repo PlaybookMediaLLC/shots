@@ -164,7 +164,7 @@ func TestOutboundWebhookDelivery(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if count, _ := db.Client.WebhookDelivery.Query().Where(webhookdelivery.SubscriptionID(created.Webhook.ID)).Count(ctx); count != 1 {
+	if count, _ := db.Client.WebhookDelivery.Query().Where(webhookdelivery.SubscriptionID(created.Webhook.ID)).Count(testFixtureCtx(ctx)); count != 1 {
 		t.Fatalf("fanout twice made %d deliveries", count)
 	}
 	deliver()
@@ -193,14 +193,14 @@ func TestOutboundWebhookDelivery(t *testing.T) {
 		t.Fatal(err)
 	}
 	deleted, err := db.Client.WebhookDelivery.Query().Where(webhookdelivery.SubscriptionID(created.Webhook.ID),
-		webhookdelivery.EventType(webhooks.DraftDeleted)).Only(ctx)
+		webhookdelivery.EventType(webhooks.DraftDeleted)).Only(testFixtureCtx(ctx))
 	if err != nil {
 		t.Fatal(err)
 	}
 	for attempt := 1; attempt <= webhooks.MaxAttempts; attempt++ {
 		exec(`UPDATE webhook_delivery SET "nextAttemptAt"=now() WHERE id=$1`, deleted.ID)
 		deliver()
-		row, _ := db.Client.WebhookDelivery.Get(ctx, deleted.ID)
+		row, _ := db.Client.WebhookDelivery.Get(testFixtureCtx(ctx), deleted.ID)
 		if row.Attempts != attempt || *row.ResponseStatus != 500 || *row.ErrorClass != webhooks.ErrorHTTPStatus {
 			t.Fatalf("attempt %d: %+v", attempt, row)
 		}
@@ -226,7 +226,7 @@ func TestOutboundWebhookDelivery(t *testing.T) {
 		t.Fatal(err)
 	}
 	deliver()
-	row, _ := db.Client.WebhookDelivery.Get(ctx, deleted.ID)
+	row, _ := db.Client.WebhookDelivery.Get(testFixtureCtx(ctx), deleted.ID)
 	ids := map[string]bool{}
 	for _, request := range recorder.requests[1:] {
 		ids[request["id"]] = true
@@ -324,15 +324,15 @@ func TestOperationalWebhookEmitters(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := publishing.EmitPostCompleted(w.ctx, tx, w.org, sharedPost, "published", "123456", ""); err != nil {
+	if err := publishing.EmitPostCompleted(testFixtureCtx(w.ctx), tx, w.org, sharedPost, "published", "123456", ""); err != nil {
 		_ = tx.Rollback()
 		t.Fatal(err)
 	}
-	if err := publishing.EmitPostCompleted(w.ctx, tx, w.org, mixedPost, "published", "999999", ""); err != nil {
+	if err := publishing.EmitPostCompleted(testFixtureCtx(w.ctx), tx, w.org, mixedPost, "published", "999999", ""); err != nil {
 		_ = tx.Rollback()
 		t.Fatal(err)
 	}
-	if err := publishing.EmitPostCompleted(w.ctx, tx, w.org, privateDraftPost, "published", "888888", ""); err != nil {
+	if err := publishing.EmitPostCompleted(testFixtureCtx(w.ctx), tx, w.org, privateDraftPost, "published", "888888", ""); err != nil {
 		_ = tx.Rollback()
 		t.Fatal(err)
 	}
@@ -353,7 +353,7 @@ func TestOperationalWebhookEmitters(t *testing.T) {
 		t.Fatal(err)
 	}
 	deliveries, err := w.db.Client.WebhookDelivery.Query().
-		Where(webhookdelivery.SubscriptionID(created.Webhook.ID)).All(w.ctx)
+		Where(webhookdelivery.SubscriptionID(created.Webhook.ID)).All(testFixtureCtx(w.ctx))
 	if err != nil {
 		t.Fatal(err)
 	}

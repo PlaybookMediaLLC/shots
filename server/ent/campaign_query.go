@@ -4,6 +4,8 @@ package ent
 
 import (
 	"context"
+	"database/sql/driver"
+	"errors"
 	"fmt"
 	"math"
 
@@ -13,18 +15,34 @@ import (
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/campaign"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/campaignasset"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/campaignpost"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/contentangle"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/contentdraft"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/predicate"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/productsurface"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/release"
 )
 
 // CampaignQuery is the builder for querying Campaign entities.
 type CampaignQuery struct {
 	config
-	ctx        *QueryContext
-	order      []campaign.OrderOption
-	inters     []Interceptor
-	predicates []predicate.Campaign
-	loadTotal  []func(context.Context, []*Campaign) error
-	modifiers  []func(*sql.Selector)
+	ctx                    *QueryContext
+	order                  []campaign.OrderOption
+	inters                 []Interceptor
+	predicates             []predicate.Campaign
+	withRelease            *ReleaseQuery
+	withProductSurface     *ProductSurfaceQuery
+	withAngles             *ContentAngleQuery
+	withPosts              *CampaignPostQuery
+	withAssets             *CampaignAssetQuery
+	withContentDrafts      *ContentDraftQuery
+	loadTotal              []func(context.Context, []*Campaign) error
+	modifiers              []func(*sql.Selector)
+	withNamedAngles        map[string]*ContentAngleQuery
+	withNamedPosts         map[string]*CampaignPostQuery
+	withNamedAssets        map[string]*CampaignAssetQuery
+	withNamedContentDrafts map[string]*ContentDraftQuery
 	// intermediate query (i.e. traversal path).
 	sql  *sql.Selector
 	path func(context.Context) (*sql.Selector, error)
@@ -59,6 +77,138 @@ func (_q *CampaignQuery) Unique(unique bool) *CampaignQuery {
 func (_q *CampaignQuery) Order(o ...campaign.OrderOption) *CampaignQuery {
 	_q.order = append(_q.order, o...)
 	return _q
+}
+
+// QueryRelease chains the current query on the "release" edge.
+func (_q *CampaignQuery) QueryRelease() *ReleaseQuery {
+	query := (&ReleaseClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(campaign.Table, campaign.FieldID, selector),
+			sqlgraph.To(release.Table, release.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, campaign.ReleaseTable, campaign.ReleaseColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QueryProductSurface chains the current query on the "product_surface" edge.
+func (_q *CampaignQuery) QueryProductSurface() *ProductSurfaceQuery {
+	query := (&ProductSurfaceClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(campaign.Table, campaign.FieldID, selector),
+			sqlgraph.To(productsurface.Table, productsurface.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, campaign.ProductSurfaceTable, campaign.ProductSurfaceColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QueryAngles chains the current query on the "angles" edge.
+func (_q *CampaignQuery) QueryAngles() *ContentAngleQuery {
+	query := (&ContentAngleClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(campaign.Table, campaign.FieldID, selector),
+			sqlgraph.To(contentangle.Table, contentangle.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, campaign.AnglesTable, campaign.AnglesColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QueryPosts chains the current query on the "posts" edge.
+func (_q *CampaignQuery) QueryPosts() *CampaignPostQuery {
+	query := (&CampaignPostClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(campaign.Table, campaign.FieldID, selector),
+			sqlgraph.To(campaignpost.Table, campaignpost.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, campaign.PostsTable, campaign.PostsColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QueryAssets chains the current query on the "assets" edge.
+func (_q *CampaignQuery) QueryAssets() *CampaignAssetQuery {
+	query := (&CampaignAssetClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(campaign.Table, campaign.FieldID, selector),
+			sqlgraph.To(campaignasset.Table, campaignasset.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, campaign.AssetsTable, campaign.AssetsColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QueryContentDrafts chains the current query on the "content_drafts" edge.
+func (_q *CampaignQuery) QueryContentDrafts() *ContentDraftQuery {
+	query := (&ContentDraftClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(campaign.Table, campaign.FieldID, selector),
+			sqlgraph.To(contentdraft.Table, contentdraft.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, campaign.ContentDraftsTable, campaign.ContentDraftsColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
 }
 
 // First returns the first Campaign entity from the query.
@@ -248,16 +398,88 @@ func (_q *CampaignQuery) Clone() *CampaignQuery {
 		return nil
 	}
 	return &CampaignQuery{
-		config:     _q.config,
-		ctx:        _q.ctx.Clone(),
-		order:      append([]campaign.OrderOption{}, _q.order...),
-		inters:     append([]Interceptor{}, _q.inters...),
-		predicates: append([]predicate.Campaign{}, _q.predicates...),
+		config:             _q.config,
+		ctx:                _q.ctx.Clone(),
+		order:              append([]campaign.OrderOption{}, _q.order...),
+		inters:             append([]Interceptor{}, _q.inters...),
+		predicates:         append([]predicate.Campaign{}, _q.predicates...),
+		withRelease:        _q.withRelease.Clone(),
+		withProductSurface: _q.withProductSurface.Clone(),
+		withAngles:         _q.withAngles.Clone(),
+		withPosts:          _q.withPosts.Clone(),
+		withAssets:         _q.withAssets.Clone(),
+		withContentDrafts:  _q.withContentDrafts.Clone(),
 		// clone intermediate query.
 		sql:       _q.sql.Clone(),
 		path:      _q.path,
 		modifiers: append([]func(*sql.Selector){}, _q.modifiers...),
 	}
+}
+
+// WithRelease tells the query-builder to eager-load the nodes that are connected to
+// the "release" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *CampaignQuery) WithRelease(opts ...func(*ReleaseQuery)) *CampaignQuery {
+	query := (&ReleaseClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withRelease = query
+	return _q
+}
+
+// WithProductSurface tells the query-builder to eager-load the nodes that are connected to
+// the "product_surface" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *CampaignQuery) WithProductSurface(opts ...func(*ProductSurfaceQuery)) *CampaignQuery {
+	query := (&ProductSurfaceClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withProductSurface = query
+	return _q
+}
+
+// WithAngles tells the query-builder to eager-load the nodes that are connected to
+// the "angles" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *CampaignQuery) WithAngles(opts ...func(*ContentAngleQuery)) *CampaignQuery {
+	query := (&ContentAngleClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withAngles = query
+	return _q
+}
+
+// WithPosts tells the query-builder to eager-load the nodes that are connected to
+// the "posts" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *CampaignQuery) WithPosts(opts ...func(*CampaignPostQuery)) *CampaignQuery {
+	query := (&CampaignPostClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withPosts = query
+	return _q
+}
+
+// WithAssets tells the query-builder to eager-load the nodes that are connected to
+// the "assets" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *CampaignQuery) WithAssets(opts ...func(*CampaignAssetQuery)) *CampaignQuery {
+	query := (&CampaignAssetClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withAssets = query
+	return _q
+}
+
+// WithContentDrafts tells the query-builder to eager-load the nodes that are connected to
+// the "content_drafts" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *CampaignQuery) WithContentDrafts(opts ...func(*ContentDraftQuery)) *CampaignQuery {
+	query := (&ContentDraftClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withContentDrafts = query
+	return _q
 }
 
 // GroupBy is used to group vertices by one or more fields/columns.
@@ -331,13 +553,27 @@ func (_q *CampaignQuery) prepareQuery(ctx context.Context) error {
 		}
 		_q.sql = prev
 	}
+	if campaign.Policy == nil {
+		return errors.New("ent: uninitialized campaign.Policy (forgotten import ent/runtime?)")
+	}
+	if err := campaign.Policy.EvalQuery(ctx, _q); err != nil {
+		return err
+	}
 	return nil
 }
 
 func (_q *CampaignQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Campaign, error) {
 	var (
-		nodes = []*Campaign{}
-		_spec = _q.querySpec()
+		nodes       = []*Campaign{}
+		_spec       = _q.querySpec()
+		loadedTypes = [6]bool{
+			_q.withRelease != nil,
+			_q.withProductSurface != nil,
+			_q.withAngles != nil,
+			_q.withPosts != nil,
+			_q.withAssets != nil,
+			_q.withContentDrafts != nil,
+		}
 	)
 	_spec.ScanValues = func(columns []string) ([]any, error) {
 		return (*Campaign).scanValues(nil, columns)
@@ -345,6 +581,7 @@ func (_q *CampaignQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Cam
 	_spec.Assign = func(columns []string, values []any) error {
 		node := &Campaign{config: _q.config}
 		nodes = append(nodes, node)
+		node.Edges.loadedTypes = loadedTypes
 		return node.assignValues(columns, values)
 	}
 	if len(_q.modifiers) > 0 {
@@ -359,12 +596,268 @@ func (_q *CampaignQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Cam
 	if len(nodes) == 0 {
 		return nodes, nil
 	}
+	if query := _q.withRelease; query != nil {
+		if err := _q.loadRelease(ctx, query, nodes, nil,
+			func(n *Campaign, e *Release) { n.Edges.Release = e }); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withProductSurface; query != nil {
+		if err := _q.loadProductSurface(ctx, query, nodes, nil,
+			func(n *Campaign, e *ProductSurface) { n.Edges.ProductSurface = e }); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withAngles; query != nil {
+		if err := _q.loadAngles(ctx, query, nodes,
+			func(n *Campaign) { n.Edges.Angles = []*ContentAngle{} },
+			func(n *Campaign, e *ContentAngle) { n.Edges.Angles = append(n.Edges.Angles, e) }); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withPosts; query != nil {
+		if err := _q.loadPosts(ctx, query, nodes,
+			func(n *Campaign) { n.Edges.Posts = []*CampaignPost{} },
+			func(n *Campaign, e *CampaignPost) { n.Edges.Posts = append(n.Edges.Posts, e) }); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withAssets; query != nil {
+		if err := _q.loadAssets(ctx, query, nodes,
+			func(n *Campaign) { n.Edges.Assets = []*CampaignAsset{} },
+			func(n *Campaign, e *CampaignAsset) { n.Edges.Assets = append(n.Edges.Assets, e) }); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withContentDrafts; query != nil {
+		if err := _q.loadContentDrafts(ctx, query, nodes,
+			func(n *Campaign) { n.Edges.ContentDrafts = []*ContentDraft{} },
+			func(n *Campaign, e *ContentDraft) { n.Edges.ContentDrafts = append(n.Edges.ContentDrafts, e) }); err != nil {
+			return nil, err
+		}
+	}
+	for name, query := range _q.withNamedAngles {
+		if err := _q.loadAngles(ctx, query, nodes,
+			func(n *Campaign) { n.appendNamedAngles(name) },
+			func(n *Campaign, e *ContentAngle) { n.appendNamedAngles(name, e) }); err != nil {
+			return nil, err
+		}
+	}
+	for name, query := range _q.withNamedPosts {
+		if err := _q.loadPosts(ctx, query, nodes,
+			func(n *Campaign) { n.appendNamedPosts(name) },
+			func(n *Campaign, e *CampaignPost) { n.appendNamedPosts(name, e) }); err != nil {
+			return nil, err
+		}
+	}
+	for name, query := range _q.withNamedAssets {
+		if err := _q.loadAssets(ctx, query, nodes,
+			func(n *Campaign) { n.appendNamedAssets(name) },
+			func(n *Campaign, e *CampaignAsset) { n.appendNamedAssets(name, e) }); err != nil {
+			return nil, err
+		}
+	}
+	for name, query := range _q.withNamedContentDrafts {
+		if err := _q.loadContentDrafts(ctx, query, nodes,
+			func(n *Campaign) { n.appendNamedContentDrafts(name) },
+			func(n *Campaign, e *ContentDraft) { n.appendNamedContentDrafts(name, e) }); err != nil {
+			return nil, err
+		}
+	}
 	for i := range _q.loadTotal {
 		if err := _q.loadTotal[i](ctx, nodes); err != nil {
 			return nil, err
 		}
 	}
 	return nodes, nil
+}
+
+func (_q *CampaignQuery) loadRelease(ctx context.Context, query *ReleaseQuery, nodes []*Campaign, init func(*Campaign), assign func(*Campaign, *Release)) error {
+	ids := make([]string, 0, len(nodes))
+	nodeids := make(map[string][]*Campaign)
+	for i := range nodes {
+		if nodes[i].ReleaseID == nil {
+			continue
+		}
+		fk := *nodes[i].ReleaseID
+		if _, ok := nodeids[fk]; !ok {
+			ids = append(ids, fk)
+		}
+		nodeids[fk] = append(nodeids[fk], nodes[i])
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	query.Where(release.IDIn(ids...))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		nodes, ok := nodeids[n.ID]
+		if !ok {
+			return fmt.Errorf(`unexpected foreign-key "release_id" returned %v`, n.ID)
+		}
+		for i := range nodes {
+			assign(nodes[i], n)
+		}
+	}
+	return nil
+}
+func (_q *CampaignQuery) loadProductSurface(ctx context.Context, query *ProductSurfaceQuery, nodes []*Campaign, init func(*Campaign), assign func(*Campaign, *ProductSurface)) error {
+	ids := make([]string, 0, len(nodes))
+	nodeids := make(map[string][]*Campaign)
+	for i := range nodes {
+		if nodes[i].ProductSurfaceID == nil {
+			continue
+		}
+		fk := *nodes[i].ProductSurfaceID
+		if _, ok := nodeids[fk]; !ok {
+			ids = append(ids, fk)
+		}
+		nodeids[fk] = append(nodeids[fk], nodes[i])
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	query.Where(productsurface.IDIn(ids...))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		nodes, ok := nodeids[n.ID]
+		if !ok {
+			return fmt.Errorf(`unexpected foreign-key "product_surface_id" returned %v`, n.ID)
+		}
+		for i := range nodes {
+			assign(nodes[i], n)
+		}
+	}
+	return nil
+}
+func (_q *CampaignQuery) loadAngles(ctx context.Context, query *ContentAngleQuery, nodes []*Campaign, init func(*Campaign), assign func(*Campaign, *ContentAngle)) error {
+	fks := make([]driver.Value, 0, len(nodes))
+	nodeids := make(map[string]*Campaign)
+	for i := range nodes {
+		fks = append(fks, nodes[i].ID)
+		nodeids[nodes[i].ID] = nodes[i]
+		if init != nil {
+			init(nodes[i])
+		}
+	}
+	if len(query.ctx.Fields) > 0 {
+		query.ctx.AppendFieldOnce(contentangle.FieldCampaignID)
+	}
+	query.Where(predicate.ContentAngle(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(campaign.AnglesColumn), fks...))
+	}))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		fk := n.CampaignID
+		node, ok := nodeids[fk]
+		if !ok {
+			return fmt.Errorf(`unexpected referenced foreign-key "campaign_id" returned %v for node %v`, fk, n.ID)
+		}
+		assign(node, n)
+	}
+	return nil
+}
+func (_q *CampaignQuery) loadPosts(ctx context.Context, query *CampaignPostQuery, nodes []*Campaign, init func(*Campaign), assign func(*Campaign, *CampaignPost)) error {
+	fks := make([]driver.Value, 0, len(nodes))
+	nodeids := make(map[string]*Campaign)
+	for i := range nodes {
+		fks = append(fks, nodes[i].ID)
+		nodeids[nodes[i].ID] = nodes[i]
+		if init != nil {
+			init(nodes[i])
+		}
+	}
+	if len(query.ctx.Fields) > 0 {
+		query.ctx.AppendFieldOnce(campaignpost.FieldCampaignID)
+	}
+	query.Where(predicate.CampaignPost(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(campaign.PostsColumn), fks...))
+	}))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		fk := n.CampaignID
+		node, ok := nodeids[fk]
+		if !ok {
+			return fmt.Errorf(`unexpected referenced foreign-key "campaign_id" returned %v for node %v`, fk, n.ID)
+		}
+		assign(node, n)
+	}
+	return nil
+}
+func (_q *CampaignQuery) loadAssets(ctx context.Context, query *CampaignAssetQuery, nodes []*Campaign, init func(*Campaign), assign func(*Campaign, *CampaignAsset)) error {
+	fks := make([]driver.Value, 0, len(nodes))
+	nodeids := make(map[string]*Campaign)
+	for i := range nodes {
+		fks = append(fks, nodes[i].ID)
+		nodeids[nodes[i].ID] = nodes[i]
+		if init != nil {
+			init(nodes[i])
+		}
+	}
+	if len(query.ctx.Fields) > 0 {
+		query.ctx.AppendFieldOnce(campaignasset.FieldCampaignID)
+	}
+	query.Where(predicate.CampaignAsset(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(campaign.AssetsColumn), fks...))
+	}))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		fk := n.CampaignID
+		node, ok := nodeids[fk]
+		if !ok {
+			return fmt.Errorf(`unexpected referenced foreign-key "campaign_id" returned %v for node %v`, fk, n.ID)
+		}
+		assign(node, n)
+	}
+	return nil
+}
+func (_q *CampaignQuery) loadContentDrafts(ctx context.Context, query *ContentDraftQuery, nodes []*Campaign, init func(*Campaign), assign func(*Campaign, *ContentDraft)) error {
+	fks := make([]driver.Value, 0, len(nodes))
+	nodeids := make(map[string]*Campaign)
+	for i := range nodes {
+		fks = append(fks, nodes[i].ID)
+		nodeids[nodes[i].ID] = nodes[i]
+		if init != nil {
+			init(nodes[i])
+		}
+	}
+	if len(query.ctx.Fields) > 0 {
+		query.ctx.AppendFieldOnce(contentdraft.FieldCampaignID)
+	}
+	query.Where(predicate.ContentDraft(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(campaign.ContentDraftsColumn), fks...))
+	}))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		fk := n.CampaignID
+		if fk == nil {
+			return fmt.Errorf(`foreign-key "campaign_id" is nil for node %v`, n.ID)
+		}
+		node, ok := nodeids[*fk]
+		if !ok {
+			return fmt.Errorf(`unexpected referenced foreign-key "campaign_id" returned %v for node %v`, *fk, n.ID)
+		}
+		assign(node, n)
+	}
+	return nil
 }
 
 func (_q *CampaignQuery) sqlCount(ctx context.Context) (int, error) {
@@ -394,6 +887,12 @@ func (_q *CampaignQuery) querySpec() *sqlgraph.QuerySpec {
 			if fields[i] != campaign.FieldID {
 				_spec.Node.Columns = append(_spec.Node.Columns, fields[i])
 			}
+		}
+		if _q.withRelease != nil {
+			_spec.Node.AddColumnOnce(campaign.FieldReleaseID)
+		}
+		if _q.withProductSurface != nil {
+			_spec.Node.AddColumnOnce(campaign.FieldProductSurfaceID)
 		}
 	}
 	if ps := _q.predicates; len(ps) > 0 {
@@ -484,6 +983,62 @@ func (_q *CampaignQuery) ForShare(opts ...sql.LockOption) *CampaignQuery {
 func (_q *CampaignQuery) Modify(modifiers ...func(s *sql.Selector)) *CampaignSelect {
 	_q.modifiers = append(_q.modifiers, modifiers...)
 	return _q.Select()
+}
+
+// WithNamedAngles tells the query-builder to eager-load the nodes that are connected to the "angles"
+// edge with the given name. The optional arguments are used to configure the query builder of the edge.
+func (_q *CampaignQuery) WithNamedAngles(name string, opts ...func(*ContentAngleQuery)) *CampaignQuery {
+	query := (&ContentAngleClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	if _q.withNamedAngles == nil {
+		_q.withNamedAngles = make(map[string]*ContentAngleQuery)
+	}
+	_q.withNamedAngles[name] = query
+	return _q
+}
+
+// WithNamedPosts tells the query-builder to eager-load the nodes that are connected to the "posts"
+// edge with the given name. The optional arguments are used to configure the query builder of the edge.
+func (_q *CampaignQuery) WithNamedPosts(name string, opts ...func(*CampaignPostQuery)) *CampaignQuery {
+	query := (&CampaignPostClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	if _q.withNamedPosts == nil {
+		_q.withNamedPosts = make(map[string]*CampaignPostQuery)
+	}
+	_q.withNamedPosts[name] = query
+	return _q
+}
+
+// WithNamedAssets tells the query-builder to eager-load the nodes that are connected to the "assets"
+// edge with the given name. The optional arguments are used to configure the query builder of the edge.
+func (_q *CampaignQuery) WithNamedAssets(name string, opts ...func(*CampaignAssetQuery)) *CampaignQuery {
+	query := (&CampaignAssetClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	if _q.withNamedAssets == nil {
+		_q.withNamedAssets = make(map[string]*CampaignAssetQuery)
+	}
+	_q.withNamedAssets[name] = query
+	return _q
+}
+
+// WithNamedContentDrafts tells the query-builder to eager-load the nodes that are connected to the "content_drafts"
+// edge with the given name. The optional arguments are used to configure the query builder of the edge.
+func (_q *CampaignQuery) WithNamedContentDrafts(name string, opts ...func(*ContentDraftQuery)) *CampaignQuery {
+	query := (&ContentDraftClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	if _q.withNamedContentDrafts == nil {
+		_q.withNamedContentDrafts = make(map[string]*ContentDraftQuery)
+	}
+	_q.withNamedContentDrafts[name] = query
+	return _q
 }
 
 // CampaignGroupBy is the group-by builder for Campaign entities.

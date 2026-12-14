@@ -11,6 +11,7 @@ import (
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/auditlog"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/auditoutbox"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/predicate"
 )
 
@@ -210,9 +211,34 @@ func (_u *AuditLogUpdate) SetNillableSearchText(v *string) *AuditLogUpdate {
 	return _u
 }
 
+// SetOutboxID sets the "outbox" edge to the AuditOutbox entity by ID.
+func (_u *AuditLogUpdate) SetOutboxID(id string) *AuditLogUpdate {
+	_u.mutation.SetOutboxID(id)
+	return _u
+}
+
+// SetNillableOutboxID sets the "outbox" edge to the AuditOutbox entity by ID if the given value is not nil.
+func (_u *AuditLogUpdate) SetNillableOutboxID(id *string) *AuditLogUpdate {
+	if id != nil {
+		_u = _u.SetOutboxID(*id)
+	}
+	return _u
+}
+
+// SetOutbox sets the "outbox" edge to the AuditOutbox entity.
+func (_u *AuditLogUpdate) SetOutbox(v *AuditOutbox) *AuditLogUpdate {
+	return _u.SetOutboxID(v.ID)
+}
+
 // Mutation returns the AuditLogMutation object of the builder.
 func (_u *AuditLogUpdate) Mutation() *AuditLogMutation {
 	return _u.mutation
+}
+
+// ClearOutbox clears the "outbox" edge to the AuditOutbox entity.
+func (_u *AuditLogUpdate) ClearOutbox() *AuditLogUpdate {
+	_u.mutation.ClearOutbox()
+	return _u
 }
 
 // Save executes the query and returns the number of nodes affected by the update operation.
@@ -325,6 +351,35 @@ func (_u *AuditLogUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if value, ok := _u.mutation.SearchText(); ok {
 		_spec.SetField(auditlog.FieldSearchText, field.TypeString, value)
+	}
+	if _u.mutation.OutboxCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2O,
+			Inverse: false,
+			Table:   auditlog.OutboxTable,
+			Columns: []string{auditlog.OutboxColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(auditoutbox.FieldID, field.TypeString),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.OutboxIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2O,
+			Inverse: false,
+			Table:   auditlog.OutboxTable,
+			Columns: []string{auditlog.OutboxColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(auditoutbox.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
 	}
 	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
@@ -530,9 +585,34 @@ func (_u *AuditLogUpdateOne) SetNillableSearchText(v *string) *AuditLogUpdateOne
 	return _u
 }
 
+// SetOutboxID sets the "outbox" edge to the AuditOutbox entity by ID.
+func (_u *AuditLogUpdateOne) SetOutboxID(id string) *AuditLogUpdateOne {
+	_u.mutation.SetOutboxID(id)
+	return _u
+}
+
+// SetNillableOutboxID sets the "outbox" edge to the AuditOutbox entity by ID if the given value is not nil.
+func (_u *AuditLogUpdateOne) SetNillableOutboxID(id *string) *AuditLogUpdateOne {
+	if id != nil {
+		_u = _u.SetOutboxID(*id)
+	}
+	return _u
+}
+
+// SetOutbox sets the "outbox" edge to the AuditOutbox entity.
+func (_u *AuditLogUpdateOne) SetOutbox(v *AuditOutbox) *AuditLogUpdateOne {
+	return _u.SetOutboxID(v.ID)
+}
+
 // Mutation returns the AuditLogMutation object of the builder.
 func (_u *AuditLogUpdateOne) Mutation() *AuditLogMutation {
 	return _u.mutation
+}
+
+// ClearOutbox clears the "outbox" edge to the AuditOutbox entity.
+func (_u *AuditLogUpdateOne) ClearOutbox() *AuditLogUpdateOne {
+	_u.mutation.ClearOutbox()
+	return _u
 }
 
 // Where appends a list predicates to the AuditLogUpdate builder.
@@ -675,6 +755,35 @@ func (_u *AuditLogUpdateOne) sqlSave(ctx context.Context) (_node *AuditLog, err 
 	}
 	if value, ok := _u.mutation.SearchText(); ok {
 		_spec.SetField(auditlog.FieldSearchText, field.TypeString, value)
+	}
+	if _u.mutation.OutboxCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2O,
+			Inverse: false,
+			Table:   auditlog.OutboxTable,
+			Columns: []string{auditlog.OutboxColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(auditoutbox.FieldID, field.TypeString),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.OutboxIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2O,
+			Inverse: false,
+			Table:   auditlog.OutboxTable,
+			Columns: []string{auditlog.OutboxColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(auditoutbox.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
 	}
 	_spec.AddModifiers(_u.modifiers...)
 	_node = &AuditLog{config: _u.config}

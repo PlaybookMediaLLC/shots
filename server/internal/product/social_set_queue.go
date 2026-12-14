@@ -34,6 +34,7 @@ func (c *Configuration) authorizeSocialSetQueue(ctx context.Context, actor Actor
 // UpdateSocialSetQueue exposes the queue subset of the canonical settings save.
 // Keys need a separate opt-in scope; draft:write alone grants no queue authority.
 func (c *Configuration) UpdateSocialSetQueue(ctx context.Context, actor Actor, id string, input SocialSetQueueUpdate) (*SocialSetRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if input.TimeZone == nil && input.PostingSlots == nil && input.NaturalPostingTimes == nil && input.NaturalPostingWindowMinutes == nil {
 		return nil, invalid("Choose at least one queue setting to change.")
 	}

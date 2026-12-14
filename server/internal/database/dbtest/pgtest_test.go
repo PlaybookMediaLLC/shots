@@ -15,6 +15,7 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/organization"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/database"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/tenantctx"
 )
 
 func TestMain(m *testing.M) {
@@ -461,7 +462,10 @@ func TestOpenTemplateClonedParallelIsolation(t *testing.T) {
 			t.Parallel()
 			db := OpenTemplateCloned(t, baseURL, WithNamespace("pgtest_parallel"))
 			client, rec := NewTestClient(t, db)
-			ctx := t.Context()
+			ctx := tenantctx.WithSystemViewer(t.Context(), tenantctx.SystemViewer{
+				Reason: "dbtest:pgtest_parallel",
+				Source: "pgtest_test",
+			})
 
 			var dbName string
 			if err := db.SQL.QueryRowContext(ctx, `SELECT current_database()`).Scan(&dbName); err != nil {
@@ -529,6 +533,10 @@ func TestWithRollbackTxIsolatesEntAndNestedTransactions(t *testing.T) {
 	)
 
 	WithRollbackTx(t, db, func(ctx context.Context, client *ent.Client, tx *stdsql.Tx) {
+		ctx = tenantctx.WithSystemViewer(ctx, tenantctx.SystemViewer{
+			Reason: "dbtest:pgtest_rollback",
+			Source: "pgtest_test",
+		})
 		if _, err := client.Organization.Create().
 			SetID(outerOrgID).
 			SetName("Outer").
@@ -583,9 +591,13 @@ func TestWithRollbackTxIsolatesEntAndNestedTransactions(t *testing.T) {
 	})
 
 	// After WithRollbackTx returns, every write (including committed savepoints) must be rolled back.
+	verifyCtx := tenantctx.WithSystemViewer(t.Context(), tenantctx.SystemViewer{
+		Reason: "dbtest:pgtest_rollback_verify",
+		Source: "pgtest_test",
+	})
 	persisted, err := db.Client.Organization.Query().
 		Where(organization.IDIn(outerOrgID, committedSpID, rolledBackSpID)).
-		Count(t.Context())
+		Count(verifyCtx)
 	if err != nil {
 		t.Fatalf("verify rollback count: %v", err)
 	}

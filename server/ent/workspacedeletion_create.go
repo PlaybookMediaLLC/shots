@@ -144,7 +144,9 @@ func (_c *WorkspaceDeletionCreate) Mutation() *WorkspaceDeletionMutation {
 
 // Save creates the WorkspaceDeletion in the database.
 func (_c *WorkspaceDeletionCreate) Save(ctx context.Context) (*WorkspaceDeletion, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -171,15 +173,22 @@ func (_c *WorkspaceDeletionCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *WorkspaceDeletionCreate) defaults() {
+func (_c *WorkspaceDeletionCreate) defaults() error {
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if workspacedeletion.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized workspacedeletion.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := workspacedeletion.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
 	if _, ok := _c.mutation.UpdatedAt(); !ok {
+		if workspacedeletion.DefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized workspacedeletion.DefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := workspacedeletion.DefaultUpdatedAt()
 		_c.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.

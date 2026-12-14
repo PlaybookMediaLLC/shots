@@ -64,6 +64,7 @@ type VoiceMemberSettingsInput struct {
 // GetVoiceSettings returns the workspace flags, the member's choices and the
 // server's limits and switches to any signed-in member.
 func (c *Configuration) GetVoiceSettings(ctx context.Context, actor Actor) (*VoiceSettings, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizePerson(ctx, actor); err != nil {
 		return nil, err
 	}
@@ -89,6 +90,7 @@ func (c *Configuration) GetVoiceSettings(ctx context.Context, actor Actor) (*Voi
 // UpdateVoiceWorkspaceSettings changes the workspace's voice flags. Only an
 // owner or admin, signed in, may; every change is audited.
 func (c *Configuration) UpdateVoiceWorkspaceSettings(ctx context.Context, actor Actor, input VoiceWorkspaceFlagsInput) (*VoiceSettings, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeDecision(ctx, actor, "owner", "admin"); err != nil {
 		return nil, err
 	}
@@ -144,6 +146,7 @@ func (c *Configuration) UpdateVoiceWorkspaceSettings(ctx context.Context, actor 
 // transcript text to a model, so they need the consent; withdrawing consent
 // turns them off (the table's check enforces the pair).
 func (c *Configuration) UpdateVoiceMemberSettings(ctx context.Context, actor Actor, input VoiceMemberSettingsInput) (*VoiceSettings, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizePerson(ctx, actor); err != nil {
 		return nil, err
 	}

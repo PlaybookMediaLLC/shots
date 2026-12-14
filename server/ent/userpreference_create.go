@@ -272,7 +272,9 @@ func (_c *UserPreferenceCreate) Mutation() *UserPreferenceMutation {
 
 // Save creates the UserPreference in the database.
 func (_c *UserPreferenceCreate) Save(ctx context.Context) (*UserPreference, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -299,7 +301,7 @@ func (_c *UserPreferenceCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *UserPreferenceCreate) defaults() {
+func (_c *UserPreferenceCreate) defaults() error {
 	if _, ok := _c.mutation.AccentColor(); !ok {
 		v := userpreference.DefaultAccentColor
 		_c.mutation.SetAccentColor(v)
@@ -365,9 +367,13 @@ func (_c *UserPreferenceCreate) defaults() {
 		_c.mutation.SetVersion(v)
 	}
 	if _, ok := _c.mutation.UpdatedAt(); !ok {
+		if userpreference.DefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized userpreference.DefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := userpreference.DefaultUpdatedAt()
 		_c.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.

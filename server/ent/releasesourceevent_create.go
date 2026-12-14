@@ -155,7 +155,9 @@ func (_c *ReleaseSourceEventCreate) Mutation() *ReleaseSourceEventMutation {
 
 // Save creates the ReleaseSourceEvent in the database.
 func (_c *ReleaseSourceEventCreate) Save(ctx context.Context) (*ReleaseSourceEvent, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -182,7 +184,7 @@ func (_c *ReleaseSourceEventCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *ReleaseSourceEventCreate) defaults() {
+func (_c *ReleaseSourceEventCreate) defaults() error {
 	if _, ok := _c.mutation.CollectUnmatched(); !ok {
 		v := releasesourceevent.DefaultCollectUnmatched
 		_c.mutation.SetCollectUnmatched(v)
@@ -200,9 +202,13 @@ func (_c *ReleaseSourceEventCreate) defaults() {
 		_c.mutation.SetEnrichment(v)
 	}
 	if _, ok := _c.mutation.ReceivedAt(); !ok {
+		if releasesourceevent.DefaultReceivedAt == nil {
+			return fmt.Errorf("ent: uninitialized releasesourceevent.DefaultReceivedAt (forgotten import ent/runtime?)")
+		}
 		v := releasesourceevent.DefaultReceivedAt()
 		_c.mutation.SetReceivedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.

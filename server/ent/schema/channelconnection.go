@@ -46,7 +46,10 @@ func (ChannelConnection) Fields() []ent.Field {
 }
 
 func (ChannelConnection) Edges() []ent.Edge {
-	return []ent.Edge{edge.To("scheduled_posts", ScheduledPost.Type).Annotations(entgql.Bind())}
+	return []ent.Edge{
+		edge.To("scheduled_posts", ScheduledPost.Type).Annotations(entgql.Bind()),
+		edge.From("social_set", SocialSet.Type).Ref("channel_connections").Field("social_set_id").Unique(),
+	}
 }
 
 func (ChannelConnection) Indexes() []ent.Index {

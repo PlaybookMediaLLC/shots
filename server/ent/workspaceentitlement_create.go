@@ -196,7 +196,9 @@ func (_c *WorkspaceEntitlementCreate) Mutation() *WorkspaceEntitlementMutation {
 
 // Save creates the WorkspaceEntitlement in the database.
 func (_c *WorkspaceEntitlementCreate) Save(ctx context.Context) (*WorkspaceEntitlement, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -223,7 +225,7 @@ func (_c *WorkspaceEntitlementCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *WorkspaceEntitlementCreate) defaults() {
+func (_c *WorkspaceEntitlementCreate) defaults() error {
 	if _, ok := _c.mutation.Plan(); !ok {
 		v := workspaceentitlement.DefaultPlan
 		_c.mutation.SetPlan(v)
@@ -237,13 +239,20 @@ func (_c *WorkspaceEntitlementCreate) defaults() {
 		_c.mutation.SetVersion(v)
 	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if workspaceentitlement.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized workspaceentitlement.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := workspaceentitlement.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
 	if _, ok := _c.mutation.UpdatedAt(); !ok {
+		if workspaceentitlement.DefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized workspaceentitlement.DefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := workspaceentitlement.DefaultUpdatedAt()
 		_c.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.

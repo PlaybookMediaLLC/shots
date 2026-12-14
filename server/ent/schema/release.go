@@ -7,6 +7,7 @@ import (
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/entsql"
 	"entgo.io/ent/schema"
+	"entgo.io/ent/schema/edge"
 	"entgo.io/ent/schema/field"
 	"entgo.io/ent/schema/index"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/releasenotes"
@@ -41,6 +42,19 @@ func (Release) Fields() []ent.Field {
 		field.String("created_by_user_id").StorageKey("createdByUserId").Optional().Nillable(),
 		field.Time("created_at").StorageKey("createdAt").Default(time.Now).Immutable().Annotations(entgql.OrderField("CREATED_AT")),
 		field.Time("updated_at").StorageKey("updatedAt").Default(time.Now).UpdateDefault(time.Now).Annotations(entgql.OrderField("UPDATED_AT")),
+	}
+}
+
+func (Release) Edges() []ent.Edge {
+	return []ent.Edge{
+		edge.From("product_surface", ProductSurface.Type).Ref("releases").Field("product_surface_id").Unique(),
+		edge.To("campaigns", Campaign.Type).Annotations(entgql.Skip(entgql.SkipAll)),
+		edge.To("creative_variants", CreativeVariant.Type).Annotations(entgql.Skip(entgql.SkipAll)),
+		edge.To("content_drafts", ContentDraft.Type),
+		edge.To("evidence", ReleaseEvidence.Type),
+		edge.To("claims", ReleaseClaim.Type),
+		edge.To("release_kit", ReleaseKit.Type).Unique(),
+		edge.To("kit_revisions", KitRevision.Type),
 	}
 }
 

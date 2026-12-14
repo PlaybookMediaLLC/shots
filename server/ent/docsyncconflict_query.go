@@ -4,6 +4,7 @@ package ent
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"math"
 
@@ -13,6 +14,7 @@ import (
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/docsyncconflict"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/docsyncitem"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/predicate"
 )
 
@@ -23,6 +25,7 @@ type DocSyncConflictQuery struct {
 	order      []docsyncconflict.OrderOption
 	inters     []Interceptor
 	predicates []predicate.DocSyncConflict
+	withItem   *DocSyncItemQuery
 	loadTotal  []func(context.Context, []*DocSyncConflict) error
 	modifiers  []func(*sql.Selector)
 	// intermediate query (i.e. traversal path).
@@ -59,6 +62,28 @@ func (_q *DocSyncConflictQuery) Unique(unique bool) *DocSyncConflictQuery {
 func (_q *DocSyncConflictQuery) Order(o ...docsyncconflict.OrderOption) *DocSyncConflictQuery {
 	_q.order = append(_q.order, o...)
 	return _q
+}
+
+// QueryItem chains the current query on the "item" edge.
+func (_q *DocSyncConflictQuery) QueryItem() *DocSyncItemQuery {
+	query := (&DocSyncItemClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(docsyncconflict.Table, docsyncconflict.FieldID, selector),
+			sqlgraph.To(docsyncitem.Table, docsyncitem.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, docsyncconflict.ItemTable, docsyncconflict.ItemColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
 }
 
 // First returns the first DocSyncConflict entity from the query.
@@ -253,11 +278,23 @@ func (_q *DocSyncConflictQuery) Clone() *DocSyncConflictQuery {
 		order:      append([]docsyncconflict.OrderOption{}, _q.order...),
 		inters:     append([]Interceptor{}, _q.inters...),
 		predicates: append([]predicate.DocSyncConflict{}, _q.predicates...),
+		withItem:   _q.withItem.Clone(),
 		// clone intermediate query.
 		sql:       _q.sql.Clone(),
 		path:      _q.path,
 		modifiers: append([]func(*sql.Selector){}, _q.modifiers...),
 	}
+}
+
+// WithItem tells the query-builder to eager-load the nodes that are connected to
+// the "item" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *DocSyncConflictQuery) WithItem(opts ...func(*DocSyncItemQuery)) *DocSyncConflictQuery {
+	query := (&DocSyncItemClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withItem = query
+	return _q
 }
 
 // GroupBy is used to group vertices by one or more fields/columns.
@@ -331,13 +368,22 @@ func (_q *DocSyncConflictQuery) prepareQuery(ctx context.Context) error {
 		}
 		_q.sql = prev
 	}
+	if docsyncconflict.Policy == nil {
+		return errors.New("ent: uninitialized docsyncconflict.Policy (forgotten import ent/runtime?)")
+	}
+	if err := docsyncconflict.Policy.EvalQuery(ctx, _q); err != nil {
+		return err
+	}
 	return nil
 }
 
 func (_q *DocSyncConflictQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*DocSyncConflict, error) {
 	var (
-		nodes = []*DocSyncConflict{}
-		_spec = _q.querySpec()
+		nodes       = []*DocSyncConflict{}
+		_spec       = _q.querySpec()
+		loadedTypes = [1]bool{
+			_q.withItem != nil,
+		}
 	)
 	_spec.ScanValues = func(columns []string) ([]any, error) {
 		return (*DocSyncConflict).scanValues(nil, columns)
@@ -345,6 +391,7 @@ func (_q *DocSyncConflictQuery) sqlAll(ctx context.Context, hooks ...queryHook) 
 	_spec.Assign = func(columns []string, values []any) error {
 		node := &DocSyncConflict{config: _q.config}
 		nodes = append(nodes, node)
+		node.Edges.loadedTypes = loadedTypes
 		return node.assignValues(columns, values)
 	}
 	if len(_q.modifiers) > 0 {
@@ -359,12 +406,48 @@ func (_q *DocSyncConflictQuery) sqlAll(ctx context.Context, hooks ...queryHook) 
 	if len(nodes) == 0 {
 		return nodes, nil
 	}
+	if query := _q.withItem; query != nil {
+		if err := _q.loadItem(ctx, query, nodes, nil,
+			func(n *DocSyncConflict, e *DocSyncItem) { n.Edges.Item = e }); err != nil {
+			return nil, err
+		}
+	}
 	for i := range _q.loadTotal {
 		if err := _q.loadTotal[i](ctx, nodes); err != nil {
 			return nil, err
 		}
 	}
 	return nodes, nil
+}
+
+func (_q *DocSyncConflictQuery) loadItem(ctx context.Context, query *DocSyncItemQuery, nodes []*DocSyncConflict, init func(*DocSyncConflict), assign func(*DocSyncConflict, *DocSyncItem)) error {
+	ids := make([]string, 0, len(nodes))
+	nodeids := make(map[string][]*DocSyncConflict)
+	for i := range nodes {
+		fk := nodes[i].ItemID
+		if _, ok := nodeids[fk]; !ok {
+			ids = append(ids, fk)
+		}
+		nodeids[fk] = append(nodeids[fk], nodes[i])
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	query.Where(docsyncitem.IDIn(ids...))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		nodes, ok := nodeids[n.ID]
+		if !ok {
+			return fmt.Errorf(`unexpected foreign-key "item_id" returned %v`, n.ID)
+		}
+		for i := range nodes {
+			assign(nodes[i], n)
+		}
+	}
+	return nil
 }
 
 func (_q *DocSyncConflictQuery) sqlCount(ctx context.Context) (int, error) {
@@ -394,6 +477,9 @@ func (_q *DocSyncConflictQuery) querySpec() *sqlgraph.QuerySpec {
 			if fields[i] != docsyncconflict.FieldID {
 				_spec.Node.Columns = append(_spec.Node.Columns, fields[i])
 			}
+		}
+		if _q.withItem != nil {
+			_spec.Node.AddColumnOnce(docsyncconflict.FieldItemID)
 		}
 	}
 	if ps := _q.predicates; len(ps) > 0 {

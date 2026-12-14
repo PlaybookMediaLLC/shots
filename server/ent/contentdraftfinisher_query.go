@@ -4,6 +4,7 @@ package ent
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"math"
 
@@ -14,17 +15,19 @@ import (
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/contentdraftfinisher"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/predicate"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/socialset"
 )
 
 // ContentDraftFinisherQuery is the builder for querying ContentDraftFinisher entities.
 type ContentDraftFinisherQuery struct {
 	config
-	ctx        *QueryContext
-	order      []contentdraftfinisher.OrderOption
-	inters     []Interceptor
-	predicates []predicate.ContentDraftFinisher
-	loadTotal  []func(context.Context, []*ContentDraftFinisher) error
-	modifiers  []func(*sql.Selector)
+	ctx           *QueryContext
+	order         []contentdraftfinisher.OrderOption
+	inters        []Interceptor
+	predicates    []predicate.ContentDraftFinisher
+	withSocialSet *SocialSetQuery
+	loadTotal     []func(context.Context, []*ContentDraftFinisher) error
+	modifiers     []func(*sql.Selector)
 	// intermediate query (i.e. traversal path).
 	sql  *sql.Selector
 	path func(context.Context) (*sql.Selector, error)
@@ -59,6 +62,28 @@ func (_q *ContentDraftFinisherQuery) Unique(unique bool) *ContentDraftFinisherQu
 func (_q *ContentDraftFinisherQuery) Order(o ...contentdraftfinisher.OrderOption) *ContentDraftFinisherQuery {
 	_q.order = append(_q.order, o...)
 	return _q
+}
+
+// QuerySocialSet chains the current query on the "social_set" edge.
+func (_q *ContentDraftFinisherQuery) QuerySocialSet() *SocialSetQuery {
+	query := (&SocialSetClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(contentdraftfinisher.Table, contentdraftfinisher.FieldID, selector),
+			sqlgraph.To(socialset.Table, socialset.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, contentdraftfinisher.SocialSetTable, contentdraftfinisher.SocialSetColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
 }
 
 // First returns the first ContentDraftFinisher entity from the query.
@@ -248,16 +273,28 @@ func (_q *ContentDraftFinisherQuery) Clone() *ContentDraftFinisherQuery {
 		return nil
 	}
 	return &ContentDraftFinisherQuery{
-		config:     _q.config,
-		ctx:        _q.ctx.Clone(),
-		order:      append([]contentdraftfinisher.OrderOption{}, _q.order...),
-		inters:     append([]Interceptor{}, _q.inters...),
-		predicates: append([]predicate.ContentDraftFinisher{}, _q.predicates...),
+		config:        _q.config,
+		ctx:           _q.ctx.Clone(),
+		order:         append([]contentdraftfinisher.OrderOption{}, _q.order...),
+		inters:        append([]Interceptor{}, _q.inters...),
+		predicates:    append([]predicate.ContentDraftFinisher{}, _q.predicates...),
+		withSocialSet: _q.withSocialSet.Clone(),
 		// clone intermediate query.
 		sql:       _q.sql.Clone(),
 		path:      _q.path,
 		modifiers: append([]func(*sql.Selector){}, _q.modifiers...),
 	}
+}
+
+// WithSocialSet tells the query-builder to eager-load the nodes that are connected to
+// the "social_set" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *ContentDraftFinisherQuery) WithSocialSet(opts ...func(*SocialSetQuery)) *ContentDraftFinisherQuery {
+	query := (&SocialSetClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withSocialSet = query
+	return _q
 }
 
 // GroupBy is used to group vertices by one or more fields/columns.
@@ -331,13 +368,22 @@ func (_q *ContentDraftFinisherQuery) prepareQuery(ctx context.Context) error {
 		}
 		_q.sql = prev
 	}
+	if contentdraftfinisher.Policy == nil {
+		return errors.New("ent: uninitialized contentdraftfinisher.Policy (forgotten import ent/runtime?)")
+	}
+	if err := contentdraftfinisher.Policy.EvalQuery(ctx, _q); err != nil {
+		return err
+	}
 	return nil
 }
 
 func (_q *ContentDraftFinisherQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*ContentDraftFinisher, error) {
 	var (
-		nodes = []*ContentDraftFinisher{}
-		_spec = _q.querySpec()
+		nodes       = []*ContentDraftFinisher{}
+		_spec       = _q.querySpec()
+		loadedTypes = [1]bool{
+			_q.withSocialSet != nil,
+		}
 	)
 	_spec.ScanValues = func(columns []string) ([]any, error) {
 		return (*ContentDraftFinisher).scanValues(nil, columns)
@@ -345,6 +391,7 @@ func (_q *ContentDraftFinisherQuery) sqlAll(ctx context.Context, hooks ...queryH
 	_spec.Assign = func(columns []string, values []any) error {
 		node := &ContentDraftFinisher{config: _q.config}
 		nodes = append(nodes, node)
+		node.Edges.loadedTypes = loadedTypes
 		return node.assignValues(columns, values)
 	}
 	if len(_q.modifiers) > 0 {
@@ -359,12 +406,48 @@ func (_q *ContentDraftFinisherQuery) sqlAll(ctx context.Context, hooks ...queryH
 	if len(nodes) == 0 {
 		return nodes, nil
 	}
+	if query := _q.withSocialSet; query != nil {
+		if err := _q.loadSocialSet(ctx, query, nodes, nil,
+			func(n *ContentDraftFinisher, e *SocialSet) { n.Edges.SocialSet = e }); err != nil {
+			return nil, err
+		}
+	}
 	for i := range _q.loadTotal {
 		if err := _q.loadTotal[i](ctx, nodes); err != nil {
 			return nil, err
 		}
 	}
 	return nodes, nil
+}
+
+func (_q *ContentDraftFinisherQuery) loadSocialSet(ctx context.Context, query *SocialSetQuery, nodes []*ContentDraftFinisher, init func(*ContentDraftFinisher), assign func(*ContentDraftFinisher, *SocialSet)) error {
+	ids := make([]string, 0, len(nodes))
+	nodeids := make(map[string][]*ContentDraftFinisher)
+	for i := range nodes {
+		fk := nodes[i].SocialSetID
+		if _, ok := nodeids[fk]; !ok {
+			ids = append(ids, fk)
+		}
+		nodeids[fk] = append(nodeids[fk], nodes[i])
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	query.Where(socialset.IDIn(ids...))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		nodes, ok := nodeids[n.ID]
+		if !ok {
+			return fmt.Errorf(`unexpected foreign-key "social_set_id" returned %v`, n.ID)
+		}
+		for i := range nodes {
+			assign(nodes[i], n)
+		}
+	}
+	return nil
 }
 
 func (_q *ContentDraftFinisherQuery) sqlCount(ctx context.Context) (int, error) {
@@ -394,6 +477,9 @@ func (_q *ContentDraftFinisherQuery) querySpec() *sqlgraph.QuerySpec {
 			if fields[i] != contentdraftfinisher.FieldID {
 				_spec.Node.Columns = append(_spec.Node.Columns, fields[i])
 			}
+		}
+		if _q.withSocialSet != nil {
+			_spec.Node.AddColumnOnce(contentdraftfinisher.FieldSocialSetID)
 		}
 	}
 	if ps := _q.predicates; len(ps) > 0 {

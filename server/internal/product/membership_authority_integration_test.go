@@ -148,7 +148,7 @@ func TestMembershipMutationWaitsForConcurrentDemotion(t *testing.T) {
 			if err := <-done; !errors.Is(err, publishing.ErrForbidden) {
 				t.Fatalf("stale administrator mutated membership: %v", err)
 			}
-			member, err := w.db.Client.Member.Get(ctx, target)
+			member, err := w.db.Client.Member.Get(testFixtureCtx(ctx), target)
 			if err != nil || member.Role != "viewer" {
 				t.Fatalf("denied mutation changed target: %+v %v", member, err)
 			}
@@ -181,7 +181,7 @@ func TestMembershipFinalAuditFailureRollsBackRevocation(t *testing.T) {
 			if !errors.Is(err, injected) {
 				t.Fatalf("expected rollback: %v", err)
 			}
-			member, err := w.db.Client.Member.Get(w.ctx, target)
+			member, err := w.db.Client.Member.Get(testFixtureCtx(w.ctx), target)
 			if err != nil || member.Role != "viewer" {
 				t.Fatalf("partial mutation: %+v %v", member, err)
 			}

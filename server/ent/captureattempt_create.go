@@ -306,7 +306,9 @@ func (_c *CaptureAttemptCreate) Mutation() *CaptureAttemptMutation {
 
 // Save creates the CaptureAttempt in the database.
 func (_c *CaptureAttemptCreate) Save(ctx context.Context) (*CaptureAttempt, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -333,7 +335,7 @@ func (_c *CaptureAttemptCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *CaptureAttemptCreate) defaults() {
+func (_c *CaptureAttemptCreate) defaults() error {
 	if _, ok := _c.mutation.Status(); !ok {
 		v := captureattempt.DefaultStatus
 		_c.mutation.SetStatus(v)
@@ -351,13 +353,20 @@ func (_c *CaptureAttemptCreate) defaults() {
 		_c.mutation.SetCacheHit(v)
 	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if captureattempt.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized captureattempt.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := captureattempt.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
 	if _, ok := _c.mutation.UpdatedAt(); !ok {
+		if captureattempt.DefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized captureattempt.DefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := captureattempt.DefaultUpdatedAt()
 		_c.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.

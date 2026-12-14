@@ -149,7 +149,9 @@ func (_c *EnrichmentRecordCreate) Mutation() *EnrichmentRecordMutation {
 
 // Save creates the EnrichmentRecord in the database.
 func (_c *EnrichmentRecordCreate) Save(ctx context.Context) (*EnrichmentRecord, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -176,7 +178,7 @@ func (_c *EnrichmentRecordCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *EnrichmentRecordCreate) defaults() {
+func (_c *EnrichmentRecordCreate) defaults() error {
 	if _, ok := _c.mutation.Confidence(); !ok {
 		v := enrichmentrecord.DefaultConfidence
 		_c.mutation.SetConfidence(v)
@@ -186,13 +188,20 @@ func (_c *EnrichmentRecordCreate) defaults() {
 		_c.mutation.SetCostMicros(v)
 	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if enrichmentrecord.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized enrichmentrecord.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := enrichmentrecord.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
 	if _, ok := _c.mutation.UpdatedAt(); !ok {
+		if enrichmentrecord.DefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized enrichmentrecord.DefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := enrichmentrecord.DefaultUpdatedAt()
 		_c.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.

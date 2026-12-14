@@ -176,6 +176,9 @@ func (_u *KitExportUpdate) check() error {
 			return &ValidationError{Name: "bytes", err: fmt.Errorf(`ent: validator failed for field "KitExport.bytes": %w`, err)}
 		}
 	}
+	if _u.mutation.KitRevisionCleared() && len(_u.mutation.KitRevisionIDs()) > 0 {
+		return errors.New(`ent: clearing a required unique edge "KitExport.kit_revision"`)
+	}
 	return nil
 }
 
@@ -405,6 +408,9 @@ func (_u *KitExportUpdateOne) check() error {
 		if err := kitexport.BytesValidator(v); err != nil {
 			return &ValidationError{Name: "bytes", err: fmt.Errorf(`ent: validator failed for field "KitExport.bytes": %w`, err)}
 		}
+	}
+	if _u.mutation.KitRevisionCleared() && len(_u.mutation.KitRevisionIDs()) > 0 {
+		return errors.New(`ent: clearing a required unique edge "KitExport.kit_revision"`)
 	}
 	return nil
 }

@@ -52,16 +52,17 @@ func setup(t *testing.T) (*ent.Client, *Service, *fakeIntegrations, *fakeOrgs) {
 }
 
 func addChannels(t *testing.T, client *ent.Client, org *ent.Organization, enabled, disabled int) {
+	ctx := dbtest.SystemContext("test:subscriptions")
 	for i := 0; i < enabled+disabled; i++ {
 		client.Integration.Create().SetOrganization(org).SetInternalID(fmt.Sprint(i)).SetName("c").
 			SetProviderIdentifier("x").SetType("social").SetToken("t").SetDisabled(i >= enabled).
-			ExecX(context.Background())
+			ExecX(ctx)
 	}
 }
 
 func TestCreateModifyDelete(t *testing.T) {
 	client, service, integrations, orgs := setup(t)
-	ctx := context.Background()
+	ctx := dbtest.SystemContext("test:subscriptions")
 	org := client.Organization.Create().SetName("Acme").SetPaymentID("cus_1").SetAllowTrial(true).SaveX(ctx)
 	addChannels(t, client, org, 2, 3)
 
@@ -122,7 +123,7 @@ func TestCreateModifyDelete(t *testing.T) {
 
 func TestLifetimeCodeAndOrgKeyed(t *testing.T) {
 	client, service, _, _ := setup(t)
-	ctx := context.Background()
+	ctx := dbtest.SystemContext("test:subscriptions")
 	org := client.Organization.Create().SetName("Acme").SaveX(ctx)
 
 	// A code skips the plan change and marks the subscription lifetime.
@@ -157,7 +158,7 @@ func TestLifetimeCodeAndOrgKeyed(t *testing.T) {
 
 func TestCredits(t *testing.T) {
 	client, service, _, _ := setup(t)
-	ctx := context.Background()
+	ctx := dbtest.SystemContext("test:subscriptions")
 	org := client.Organization.Create().SetName("Acme").SaveX(ctx)
 
 	free, err := service.CheckCredits(ctx, org, "")

@@ -123,7 +123,9 @@ func (_u *IntegrationConnectionUpdate) Mutation() *IntegrationConnectionMutation
 
 // Save executes the query and returns the number of nodes affected by the update operation.
 func (_u *IntegrationConnectionUpdate) Save(ctx context.Context) (int, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return 0, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -150,11 +152,15 @@ func (_u *IntegrationConnectionUpdate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *IntegrationConnectionUpdate) defaults() {
+func (_u *IntegrationConnectionUpdate) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if integrationconnection.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized integrationconnection.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := integrationconnection.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
@@ -329,7 +335,9 @@ func (_u *IntegrationConnectionUpdateOne) Select(field string, fields ...string)
 
 // Save executes the query and returns the updated IntegrationConnection entity.
 func (_u *IntegrationConnectionUpdateOne) Save(ctx context.Context) (*IntegrationConnection, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -356,11 +364,15 @@ func (_u *IntegrationConnectionUpdateOne) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *IntegrationConnectionUpdateOne) defaults() {
+func (_u *IntegrationConnectionUpdateOne) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if integrationconnection.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized integrationconnection.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := integrationconnection.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // Modify adds a statement modifier for attaching custom logic to the UPDATE statement.

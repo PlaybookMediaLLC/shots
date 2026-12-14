@@ -91,7 +91,7 @@ func TestAgentConsentAndCodeExchange(t *testing.T) {
 		t.Fatalf("minted key: %+v %v", key, err)
 	}
 	if n := w.db.Client.AuditLog.Query().Where(auditlog.OrganizationID(w.org), auditlog.ActionIn("product.agent_access_granted",
-		"product.api_key_created")).CountX(w.ctx); n != 2 {
+		"product.api_key_created")).CountX(testFixtureCtx(w.ctx)); n != 2 {
 		t.Fatalf("audit records=%d", n)
 	}
 
@@ -99,7 +99,7 @@ func TestAgentConsentAndCodeExchange(t *testing.T) {
 	if _, err := w.repo.ExchangeAgentCode(w.ctx, "pcd_claude", code.Code, "verifier-1", request.RedirectURI); !errors.Is(err, ErrInvalidGrant) {
 		t.Fatalf("replay: %v", err)
 	}
-	if enabled := w.db.Client.Apikey.Query().Where(apikey.ID(key.ID)).OnlyX(w.ctx).Enabled; enabled == nil || *enabled {
+	if enabled := w.db.Client.Apikey.Query().Where(apikey.ID(key.ID)).OnlyX(testFixtureCtx(w.ctx)).Enabled; enabled == nil || *enabled {
 		t.Fatal("the key of a replayed code is still enabled")
 	}
 	if _, err := w.repo.VerifyAPIKey(w.ctx, token.AccessToken); !errors.Is(err, publishing.ErrUnauthorized) {
@@ -166,7 +166,7 @@ func TestAgentKeysLeaveWithTheMemberWhoConsented(t *testing.T) {
 	if _, err := w.repo.ExchangeAgentCode(w.ctx, "pcd_claude", pending.Code, "verifier", request.RedirectURI); !errors.Is(err, ErrInvalidGrant) {
 		t.Fatalf("a removed member's consent minted a key: %v", err)
 	}
-	if settings := w.db.Client.Apikey.Query().Where(apikey.ID("key_settings_" + w.id)).OnlyX(w.ctx); settings.Enabled == nil || !*settings.Enabled {
+	if settings := w.db.Client.Apikey.Query().Where(apikey.ID("key_settings_" + w.id)).OnlyX(testFixtureCtx(w.ctx)); settings.Enabled == nil || !*settings.Enabled {
 		t.Fatal("removal disabled a key that belongs to the workspace")
 	}
 	// A late removal event for someone who rejoined revokes nothing.
@@ -179,7 +179,7 @@ func TestAgentKeysLeaveWithTheMemberWhoConsented(t *testing.T) {
 	if !works(rejoinedKey) {
 		t.Fatal("a late removal event revoked a current member's key")
 	}
-	if n := w.db.Client.AuditLog.Query().Where(auditlog.OrganizationID(w.org), auditlog.Action("product.agent_keys_revoked")).CountX(w.ctx); n != 3 {
+	if n := w.db.Client.AuditLog.Query().Where(auditlog.OrganizationID(w.org), auditlog.Action("product.agent_keys_revoked")).CountX(testFixtureCtx(w.ctx)); n != 3 {
 		t.Fatalf("revocation audits=%d", n)
 	}
 }
@@ -254,7 +254,7 @@ func TestRevokeAgentClientAndLastRequestAndKeyInfo(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	row := w.db.Client.Apikey.Query().Where(apikey.ID(verified.ID)).OnlyX(w.ctx)
+	row := w.db.Client.Apikey.Query().Where(apikey.ID(verified.ID)).OnlyX(testFixtureCtx(w.ctx))
 	if row.LastRequest == nil {
 		t.Fatal("VerifyAPIKey did not stamp lastRequest on first call")
 	}
@@ -262,7 +262,7 @@ func TestRevokeAgentClientAndLastRequestAndKeyInfo(t *testing.T) {
 	if _, err := w.repo.VerifyAPIKey(w.ctx, claude1); err != nil {
 		t.Fatal(err)
 	}
-	rowAfter := w.db.Client.Apikey.Query().Where(apikey.ID(verified.ID)).OnlyX(w.ctx)
+	rowAfter := w.db.Client.Apikey.Query().Where(apikey.ID(verified.ID)).OnlyX(testFixtureCtx(w.ctx))
 	if rowAfter.LastRequest == nil || !rowAfter.LastRequest.Equal(firstTouch) {
 		t.Fatalf("VerifyAPIKey overwrote lastRequest inside 5-minute debounce: %v -> %v", firstTouch, rowAfter.LastRequest)
 	}
@@ -308,13 +308,13 @@ func TestRevokeAgentClientAndLastRequestAndKeyInfo(t *testing.T) {
 	if _, err := other.repo.VerifyAPIKey(other.ctx, otherClaude.AccessToken); err != nil {
 		t.Fatalf("other workspace's pcd_claude key was revoked: %v", err)
 	}
-	if exists := w.db.Client.Apikey.Query().Where(apikey.ID("key_manual_" + w.id)).ExistX(w.ctx); !exists {
+	if exists := w.db.Client.Apikey.Query().Where(apikey.ID("key_manual_" + w.id)).ExistX(testFixtureCtx(w.ctx)); !exists {
 		t.Fatal("manual REST key was unexpectedly deleted by RevokeAgentClient")
 	}
-	if exists := w.db.Client.Apikey.Query().Where(apikey.ID("key_legacy_name_" + w.id)).ExistX(w.ctx); !exists {
+	if exists := w.db.Client.Apikey.Query().Where(apikey.ID("key_legacy_name_" + w.id)).ExistX(testFixtureCtx(w.ctx)); !exists {
 		t.Fatal("separate name-only agent group was over-revoked by clientId revoke")
 	}
-	if n := w.db.Client.AuditLog.Query().Where(auditlog.OrganizationID(w.org), auditlog.Action("product.agent_access_revoked")).CountX(w.ctx); n != 1 {
+	if n := w.db.Client.AuditLog.Query().Where(auditlog.OrganizationID(w.org), auditlog.Action("product.agent_access_revoked")).CountX(testFixtureCtx(w.ctx)); n != 1 {
 		t.Fatalf("expected 1 product.agent_access_revoked audit record, got %d", n)
 	}
 }

@@ -184,7 +184,9 @@ func (_c *PlatformEnvironmentProfileCreate) Mutation() *PlatformEnvironmentProfi
 
 // Save creates the PlatformEnvironmentProfile in the database.
 func (_c *PlatformEnvironmentProfileCreate) Save(ctx context.Context) (*PlatformEnvironmentProfile, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -211,7 +213,7 @@ func (_c *PlatformEnvironmentProfileCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *PlatformEnvironmentProfileCreate) defaults() {
+func (_c *PlatformEnvironmentProfileCreate) defaults() error {
 	if _, ok := _c.mutation.RuntimeProvider(); !ok {
 		v := platformenvironmentprofile.DefaultRuntimeProvider
 		_c.mutation.SetRuntimeProvider(v)
@@ -221,13 +223,20 @@ func (_c *PlatformEnvironmentProfileCreate) defaults() {
 		_c.mutation.SetAllowEphemeralPreviews(v)
 	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if platformenvironmentprofile.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized platformenvironmentprofile.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := platformenvironmentprofile.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
 	if _, ok := _c.mutation.UpdatedAt(); !ok {
+		if platformenvironmentprofile.DefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized platformenvironmentprofile.DefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := platformenvironmentprofile.DefaultUpdatedAt()
 		_c.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.

@@ -172,7 +172,9 @@ func (_u *ReleaseReadinessUpdate) Mutation() *ReleaseReadinessMutation {
 
 // Save executes the query and returns the number of nodes affected by the update operation.
 func (_u *ReleaseReadinessUpdate) Save(ctx context.Context) (int, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return 0, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -199,11 +201,15 @@ func (_u *ReleaseReadinessUpdate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *ReleaseReadinessUpdate) defaults() {
+func (_u *ReleaseReadinessUpdate) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if releasereadiness.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized releasereadiness.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := releasereadiness.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -455,7 +461,9 @@ func (_u *ReleaseReadinessUpdateOne) Select(field string, fields ...string) *Rel
 
 // Save executes the query and returns the updated ReleaseReadiness entity.
 func (_u *ReleaseReadinessUpdateOne) Save(ctx context.Context) (*ReleaseReadiness, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -482,11 +490,15 @@ func (_u *ReleaseReadinessUpdateOne) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *ReleaseReadinessUpdateOne) defaults() {
+func (_u *ReleaseReadinessUpdateOne) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if releasereadiness.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized releasereadiness.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := releasereadiness.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.

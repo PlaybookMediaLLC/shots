@@ -13,7 +13,9 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/schema"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/socialoauthstart"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/socialset"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/database"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/socialplatform"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/tenantctx"
 )
 
 var ErrOAuthExchangeUncertain = errors.New("authorization is already being processed or its result is unknown; check the connection before starting a new authorization")
@@ -42,7 +44,7 @@ type OAuthContext struct {
 // person. Every subsequent request rechecks access to this original workspace.
 func (r *Repository) ResolveOAuthContext(ctx context.Context, userID, sessionID, state, provider string) (*OAuthContext, error) {
 	start, err := r.client.SocialOAuthStart.Query().Where(socialoauthstart.ID(state), socialoauthstart.UserID(userID),
-		socialoauthstart.SessionID(sessionID), socialoauthstart.Provider(provider)).Only(ctx)
+		socialoauthstart.SessionID(sessionID), socialoauthstart.Provider(provider)).Only(withSystemViewer(ctx, "auth:oauth-context"))
 	if ent.IsNotFound(err) {
 		return nil, ErrNotFound
 	}
@@ -50,7 +52,8 @@ func (r *Repository) ResolveOAuthContext(ctx context.Context, userID, sessionID,
 		return nil, err
 	}
 	actor := Actor{Organization: start.OrganizationID, UserID: userID, Type: "USER"}
-	if _, err := r.OAuthStart(ctx, actor, sessionID, state, provider, nil); err != nil {
+	scopedCtx := tenantctx.WithTenantViewer(ctx, actor.TenantViewer(sessionID))
+	if _, err := r.OAuthStart(scopedCtx, actor, sessionID, state, provider, nil); err != nil {
 		return nil, err
 	}
 	path := start.ReturnPath
@@ -89,7 +92,7 @@ func (r *Repository) authorizeOAuth(ctx context.Context, actor Actor, sessionID 
 	if _, err := r.AuthorizeSession(ctx, actor.UserID, sessionID); err != nil {
 		return err
 	}
-	allowed, err := r.client.Member.Query().Where(member.OrganizationID(actor.Organization), member.UserID(actor.UserID), member.RoleIn("owner", "admin")).Exist(ctx)
+	allowed, err := r.client.Member.Query().Where(member.OrganizationID(actor.Organization), member.UserID(actor.UserID), member.RoleIn("owner", "admin")).Exist(withSystemViewer(ctx, "auth:oauth-member-check"))
 	if err != nil {
 		return err
 	}
@@ -140,23 +143,19 @@ func lockOAuthStart(ctx context.Context, tx *ent.Tx, actor Actor, sessionID, sta
 	if err := lockOAuthAuthority(ctx, tx, actor, sessionID); err != nil {
 		return nil, err
 	}
-	var found bool
-	err := tx.PlatformQuery(ctx, `SELECT state FROM social_oauth_start WHERE state=$1 AND "organizationId"=$2 AND "userId"=$3 AND "sessionId"=$4 AND provider=$5 FOR UPDATE`,
-		[]any{state, actor.Organization, actor.UserID, sessionID, provider}, func(row entsql.ColumnScanner) error {
-			var id string
-			if err := row.Scan(&id); err != nil {
-				return err
-			}
-			found = true
-			return nil
-		})
-	if err != nil {
-		return nil, err
-	}
-	if !found {
+	start, err := tx.SocialOAuthStart.Query().
+		Where(
+			socialoauthstart.ID(state),
+			socialoauthstart.OrganizationID(actor.Organization),
+			socialoauthstart.UserID(actor.UserID),
+			socialoauthstart.SessionID(sessionID),
+			socialoauthstart.Provider(provider),
+		).
+		ForUpdate().
+		Only(ctx)
+	if ent.IsNotFound(err) {
 		return nil, ErrNotFound
 	}
-	start, err := tx.SocialOAuthStart.Get(ctx, state)
 	if err != nil {
 		return nil, err
 	}
@@ -166,7 +165,10 @@ func lockOAuthStart(ctx context.Context, tx *ent.Tx, actor Actor, sessionID, sta
 	setID := oauthTargetSet(start)
 	if setID != nil {
 		// Settings edits and ownership changes take the same row lock.
-		if err := tx.PlatformQuery(ctx, `SELECT id FROM social_set WHERE id=$1 AND "organizationId"=$2 FOR UPDATE`, []any{*setID, actor.Organization}, func(row entsql.ColumnScanner) error { var id string; return row.Scan(&id) }); err != nil {
+		if _, err := tx.SocialSet.Query().
+			Where(socialset.ID(*setID), socialset.OrganizationID(actor.Organization)).
+			ForUpdate().
+			IDs(ctx); err != nil {
 			return nil, err
 		}
 	}
@@ -191,35 +193,41 @@ func oauthAttemptCurrent(start *ent.SocialOAuthStart) bool {
 // ClaimOAuthExchange allows exactly one external code exchange. A crash or
 // ambiguous provider error leaves EXCHANGING, which must never be auto-retried.
 func (r *Repository) ClaimOAuthExchange(ctx context.Context, actor Actor, sessionID, state, provider string) (*schema.SocialOAuthExchange, error) {
-	tx, err := r.client.Tx(ctx)
-	if err != nil {
-		return nil, err
-	}
-	defer tx.Rollback()
-	start, err := lockOAuthStart(ctx, tx, actor, sessionID, state, provider)
-	if err != nil {
-		return nil, err
-	}
-	switch start.ExchangeStatus {
-	case socialoauthstart.ExchangeStatusEXCHANGED, socialoauthstart.ExchangeStatusCOMPLETED:
-		if start.ExchangeReceipt.ID == "" {
-			return nil, ErrConflict
+	ctx = ensureTenantViewer(ctx, actor.Organization, &actor, sessionID)
+	var existing *schema.SocialOAuthExchange
+	err := database.WithTx(ctx, r.client, func(tx *ent.Tx) error {
+		start, err := lockOAuthStart(ctx, tx, actor, sessionID, state, provider)
+		if err != nil {
+			return err
 		}
-		receipt := start.ExchangeReceipt
-		receipt.Completed = start.ExchangeStatus == socialoauthstart.ExchangeStatusCOMPLETED
-		return &receipt, tx.Commit()
-	case socialoauthstart.ExchangeStatusEXCHANGING:
-		return nil, ErrOAuthExchangeUncertain
-	}
-	if err := tx.SocialOAuthStart.UpdateOneID(state).SetExchangeStatus(socialoauthstart.ExchangeStatusEXCHANGING).Exec(ctx); err != nil {
+		switch start.ExchangeStatus {
+		case socialoauthstart.ExchangeStatusEXCHANGED, socialoauthstart.ExchangeStatusCOMPLETED:
+			if start.ExchangeReceipt.ID == "" {
+				return ErrConflict
+			}
+			receipt := start.ExchangeReceipt
+			receipt.Completed = start.ExchangeStatus == socialoauthstart.ExchangeStatusCOMPLETED
+			existing = &receipt
+			return nil
+		case socialoauthstart.ExchangeStatusEXCHANGING:
+			return ErrOAuthExchangeUncertain
+		case socialoauthstart.ExchangeStatusPENDING:
+			// Transition PENDING -> EXCHANGING below.
+		default:
+			// Treat legacy/default state as claimable and transition to EXCHANGING below.
+		}
+		return tx.SocialOAuthStart.UpdateOneID(state).SetExchangeStatus(socialoauthstart.ExchangeStatusEXCHANGING).Exec(ctx)
+	})
+	if err != nil {
 		return nil, err
 	}
-	return nil, tx.Commit()
+	return existing, nil
 }
 
 // SaveOAuthExchange stores safe identity evidence before the product connection
 // is changed. The callback's next request can recover this result after a crash.
 func (r *Repository) SaveOAuthExchange(ctx context.Context, actor Actor, sessionID, state, provider string, result schema.SocialOAuthExchange) error {
+	ctx = ensureTenantViewer(ctx, actor.Organization, &actor, sessionID)
 	result.Completed = false
 	if result.ID == "" || len(result.ID) > 160 || len(result.Pages) > 500 {
 		return ErrConflict
@@ -232,29 +240,23 @@ func (r *Repository) SaveOAuthExchange(ctx context.Context, actor Actor, session
 			return ErrConflict
 		}
 	}
-	tx, err := r.client.Tx(ctx)
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback()
-	start, err := lockOAuthStart(ctx, tx, actor, sessionID, state, provider)
-	if err != nil {
-		return err
-	}
-	if start.ExchangeStatus != socialoauthstart.ExchangeStatusEXCHANGING {
-		return ErrConflict
-	}
-	if start.ExpectedConnectionID != nil {
-		expected, err := tx.ChannelConnection.Query().Where(channelconnection.ID(*start.ExpectedConnectionID), channelconnection.OrganizationID(actor.Organization)).Only(ctx)
+	return database.WithTx(ctx, r.client, func(tx *ent.Tx) error {
+		start, err := lockOAuthStart(ctx, tx, actor, sessionID, state, provider)
 		if err != nil {
 			return err
 		}
-		if expected.ExternalAccountID != result.ID || socialplatform.Adapter(expected.Platform) != provider {
-			return ErrOAuthIdentityMismatch
+		if start.ExchangeStatus != socialoauthstart.ExchangeStatusEXCHANGING {
+			return ErrConflict
 		}
-	}
-	if err := tx.SocialOAuthStart.UpdateOneID(state).SetExchangeReceipt(result).SetExchangeStatus(socialoauthstart.ExchangeStatusEXCHANGED).Exec(ctx); err != nil {
-		return err
-	}
-	return tx.Commit()
+		if start.ExpectedConnectionID != nil {
+			expected, err := tx.ChannelConnection.Query().Where(channelconnection.ID(*start.ExpectedConnectionID), channelconnection.OrganizationID(actor.Organization)).Only(ctx)
+			if err != nil {
+				return err
+			}
+			if expected.ExternalAccountID != result.ID || socialplatform.Adapter(expected.Platform) != provider {
+				return ErrOAuthIdentityMismatch
+			}
+		}
+		return tx.SocialOAuthStart.UpdateOneID(state).SetExchangeReceipt(result).SetExchangeStatus(socialoauthstart.ExchangeStatusEXCHANGED).Exec(ctx)
+	})
 }

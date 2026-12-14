@@ -112,11 +112,11 @@ func TestCampaignStudio(t *testing.T) {
 	if err := repo.SaveCampaignCopy(ctx, owner, campaignID, copyInput); err != nil {
 		t.Fatal(err)
 	}
-	angles, err := db.Client.ContentAngle.Query().Where(contentangle.CampaignID(campaignID)).Order(contentangle.ByPosition()).All(ctx)
+	angles, err := db.Client.ContentAngle.Query().Where(contentangle.CampaignID(campaignID)).Order(contentangle.ByPosition()).All(testFixtureCtx(ctx))
 	if err != nil || len(angles) != 3 || angles[1].Title != "Speed" || angles[1].Position != 1 || angles[2].Position != 2 {
 		t.Fatalf("angles=%+v err=%v", angles, err)
 	}
-	posts, err := db.Client.CampaignPost.Query().Where(campaignpost.CampaignID(campaignID)).All(ctx)
+	posts, err := db.Client.CampaignPost.Query().Where(campaignpost.CampaignID(campaignID)).All(testFixtureCtx(ctx))
 	if err != nil || len(posts) != 2 {
 		t.Fatalf("posts=%+v err=%v", posts, err)
 	}
@@ -126,7 +126,7 @@ func TestCampaignStudio(t *testing.T) {
 			t.Fatalf("post=%+v", post)
 		}
 	}
-	audit, err := db.Client.AuditLog.Query().Where(auditlog.OrganizationID(org), auditlog.Action("product.campaign_copy_generated")).Only(ctx)
+	audit, err := db.Client.AuditLog.Query().Where(auditlog.OrganizationID(org), auditlog.Action("product.campaign_copy_generated")).Only(testFixtureCtx(ctx))
 	if err != nil || audit.Metadata["angleCount"] != float64(2) || audit.Metadata["postCount"] != float64(2) || audit.EntityID == nil || *audit.EntityID != campaignID {
 		t.Fatalf("copy audit=%+v err=%v", audit, err)
 	}
@@ -140,7 +140,7 @@ func TestCampaignStudio(t *testing.T) {
 	if err := repo.ReplaceDesign(ctx, owner, designID, ReplaceDesignInput{Document: document, VariantLabel: text("B")}); err != nil {
 		t.Fatal(err)
 	}
-	row, err := db.Client.Design.Query().Where(design.ID(designID)).Only(ctx)
+	row, err := db.Client.Design.Query().Where(design.ID(designID)).Only(testFixtureCtx(ctx))
 	if err != nil || row.Name != "Hero" || row.VariantLabel == nil || *row.VariantLabel != "B" || row.Document["image"].(map[string]any)["src"] != "asset:"+captureID {
 		t.Fatalf("design=%+v err=%v", row, err)
 	}

@@ -50,8 +50,43 @@ type KitArtifactRevision struct {
 	// PreparedAt holds the value of the "prepared_at" field.
 	PreparedAt *time.Time `json:"prepared_at,omitempty"`
 	// CreatedAt holds the value of the "created_at" field.
-	CreatedAt    time.Time `json:"created_at,omitempty"`
+	CreatedAt time.Time `json:"created_at,omitempty"`
+	// Edges holds the relations/edges for other nodes in the graph.
+	// The values are being populated by the KitArtifactRevisionQuery when eager-loading is set.
+	Edges        KitArtifactRevisionEdges `json:"edges"`
 	selectValues sql.SelectValues
+}
+
+// KitArtifactRevisionEdges holds the relations/edges for other nodes in the graph.
+type KitArtifactRevisionEdges struct {
+	// KitMembers holds the value of the kit_members edge.
+	KitMembers []*KitMember `json:"kit_members,omitempty"`
+	// ArtifactClaims holds the value of the artifact_claims edge.
+	ArtifactClaims []*KitArtifactClaim `json:"artifact_claims,omitempty"`
+	// loadedTypes holds the information for reporting if a
+	// type was loaded (or requested) in eager-loading or not.
+	loadedTypes [2]bool
+
+	namedKitMembers     map[string][]*KitMember
+	namedArtifactClaims map[string][]*KitArtifactClaim
+}
+
+// KitMembersOrErr returns the KitMembers value or an error if the edge
+// was not loaded in eager-loading.
+func (e KitArtifactRevisionEdges) KitMembersOrErr() ([]*KitMember, error) {
+	if e.loadedTypes[0] {
+		return e.KitMembers, nil
+	}
+	return nil, &NotLoadedError{edge: "kit_members"}
+}
+
+// ArtifactClaimsOrErr returns the ArtifactClaims value or an error if the edge
+// was not loaded in eager-loading.
+func (e KitArtifactRevisionEdges) ArtifactClaimsOrErr() ([]*KitArtifactClaim, error) {
+	if e.loadedTypes[1] {
+		return e.ArtifactClaims, nil
+	}
+	return nil, &NotLoadedError{edge: "artifact_claims"}
 }
 
 // scanValues returns the types for scanning values from sql.Rows.
@@ -204,6 +239,16 @@ func (_m *KitArtifactRevision) Value(name string) (ent.Value, error) {
 	return _m.selectValues.Get(name)
 }
 
+// QueryKitMembers queries the "kit_members" edge of the KitArtifactRevision entity.
+func (_m *KitArtifactRevision) QueryKitMembers() *KitMemberQuery {
+	return NewKitArtifactRevisionClient(_m.config).QueryKitMembers(_m)
+}
+
+// QueryArtifactClaims queries the "artifact_claims" edge of the KitArtifactRevision entity.
+func (_m *KitArtifactRevision) QueryArtifactClaims() *KitArtifactClaimQuery {
+	return NewKitArtifactRevisionClient(_m.config).QueryArtifactClaims(_m)
+}
+
 // Update returns a builder for updating this KitArtifactRevision.
 // Note that you need to call KitArtifactRevision.Unwrap() before calling this method if this KitArtifactRevision
 // was returned from a transaction, and the transaction was committed or rolled back.
@@ -282,6 +327,54 @@ func (_m *KitArtifactRevision) String() string {
 	builder.WriteString(_m.CreatedAt.Format(time.ANSIC))
 	builder.WriteByte(')')
 	return builder.String()
+}
+
+// NamedKitMembers returns the KitMembers named value or an error if the edge was not
+// loaded in eager-loading with this name.
+func (_m *KitArtifactRevision) NamedKitMembers(name string) ([]*KitMember, error) {
+	if _m.Edges.namedKitMembers == nil {
+		return nil, &NotLoadedError{edge: name}
+	}
+	nodes, ok := _m.Edges.namedKitMembers[name]
+	if !ok {
+		return nil, &NotLoadedError{edge: name}
+	}
+	return nodes, nil
+}
+
+func (_m *KitArtifactRevision) appendNamedKitMembers(name string, edges ...*KitMember) {
+	if _m.Edges.namedKitMembers == nil {
+		_m.Edges.namedKitMembers = make(map[string][]*KitMember)
+	}
+	if len(edges) == 0 {
+		_m.Edges.namedKitMembers[name] = []*KitMember{}
+	} else {
+		_m.Edges.namedKitMembers[name] = append(_m.Edges.namedKitMembers[name], edges...)
+	}
+}
+
+// NamedArtifactClaims returns the ArtifactClaims named value or an error if the edge was not
+// loaded in eager-loading with this name.
+func (_m *KitArtifactRevision) NamedArtifactClaims(name string) ([]*KitArtifactClaim, error) {
+	if _m.Edges.namedArtifactClaims == nil {
+		return nil, &NotLoadedError{edge: name}
+	}
+	nodes, ok := _m.Edges.namedArtifactClaims[name]
+	if !ok {
+		return nil, &NotLoadedError{edge: name}
+	}
+	return nodes, nil
+}
+
+func (_m *KitArtifactRevision) appendNamedArtifactClaims(name string, edges ...*KitArtifactClaim) {
+	if _m.Edges.namedArtifactClaims == nil {
+		_m.Edges.namedArtifactClaims = make(map[string][]*KitArtifactClaim)
+	}
+	if len(edges) == 0 {
+		_m.Edges.namedArtifactClaims[name] = []*KitArtifactClaim{}
+	} else {
+		_m.Edges.namedArtifactClaims[name] = append(_m.Edges.namedArtifactClaims[name], edges...)
+	}
 }
 
 // KitArtifactRevisions is a parsable slice of KitArtifactRevision.

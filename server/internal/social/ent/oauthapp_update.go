@@ -53,6 +53,32 @@ func (_u *OAuthAppUpdate) ClearOrganizationID() *OAuthAppUpdate {
 	return _u
 }
 
+// SetUpdatedAt sets the "updated_at" field.
+func (_u *OAuthAppUpdate) SetUpdatedAt(v time.Time) *OAuthAppUpdate {
+	_u.mutation.SetUpdatedAt(v)
+	return _u
+}
+
+// SetDeletedAt sets the "deleted_at" field.
+func (_u *OAuthAppUpdate) SetDeletedAt(v time.Time) *OAuthAppUpdate {
+	_u.mutation.SetDeletedAt(v)
+	return _u
+}
+
+// SetNillableDeletedAt sets the "deleted_at" field if the given value is not nil.
+func (_u *OAuthAppUpdate) SetNillableDeletedAt(v *time.Time) *OAuthAppUpdate {
+	if v != nil {
+		_u.SetDeletedAt(*v)
+	}
+	return _u
+}
+
+// ClearDeletedAt clears the value of the "deleted_at" field.
+func (_u *OAuthAppUpdate) ClearDeletedAt() *OAuthAppUpdate {
+	_u.mutation.ClearDeletedAt()
+	return _u
+}
+
 // SetName sets the "name" field.
 func (_u *OAuthAppUpdate) SetName(v string) *OAuthAppUpdate {
 	_u.mutation.SetName(v)
@@ -209,32 +235,6 @@ func (_u *OAuthAppUpdate) ClearTokenEndpointAuthMethod() *OAuthAppUpdate {
 	return _u
 }
 
-// SetUpdatedAt sets the "updated_at" field.
-func (_u *OAuthAppUpdate) SetUpdatedAt(v time.Time) *OAuthAppUpdate {
-	_u.mutation.SetUpdatedAt(v)
-	return _u
-}
-
-// SetDeletedAt sets the "deleted_at" field.
-func (_u *OAuthAppUpdate) SetDeletedAt(v time.Time) *OAuthAppUpdate {
-	_u.mutation.SetDeletedAt(v)
-	return _u
-}
-
-// SetNillableDeletedAt sets the "deleted_at" field if the given value is not nil.
-func (_u *OAuthAppUpdate) SetNillableDeletedAt(v *time.Time) *OAuthAppUpdate {
-	if v != nil {
-		_u.SetDeletedAt(*v)
-	}
-	return _u
-}
-
-// ClearDeletedAt clears the value of the "deleted_at" field.
-func (_u *OAuthAppUpdate) ClearDeletedAt() *OAuthAppUpdate {
-	_u.mutation.ClearDeletedAt()
-	return _u
-}
-
 // SetOrganization sets the "organization" edge to the Organization entity.
 func (_u *OAuthAppUpdate) SetOrganization(v *Organization) *OAuthAppUpdate {
 	return _u.SetOrganizationID(v.ID)
@@ -336,7 +336,9 @@ func (_u *OAuthAppUpdate) RemoveSelfHostedAuthorizations(v ...*OAuthSelfHostedAu
 
 // Save executes the query and returns the number of nodes affected by the update operation.
 func (_u *OAuthAppUpdate) Save(ctx context.Context) (int, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return 0, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -363,11 +365,15 @@ func (_u *OAuthAppUpdate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *OAuthAppUpdate) defaults() {
+func (_u *OAuthAppUpdate) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if oauthapp.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized oauthapp.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := oauthapp.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
@@ -384,6 +390,15 @@ func (_u *OAuthAppUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 				ps[i](selector)
 			}
 		}
+	}
+	if value, ok := _u.mutation.UpdatedAt(); ok {
+		_spec.SetField(oauthapp.FieldUpdatedAt, field.TypeTime, value)
+	}
+	if value, ok := _u.mutation.DeletedAt(); ok {
+		_spec.SetField(oauthapp.FieldDeletedAt, field.TypeTime, value)
+	}
+	if _u.mutation.DeletedAtCleared() {
+		_spec.ClearField(oauthapp.FieldDeletedAt, field.TypeTime)
 	}
 	if value, ok := _u.mutation.Name(); ok {
 		_spec.SetField(oauthapp.FieldName, field.TypeString, value)
@@ -420,15 +435,6 @@ func (_u *OAuthAppUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if _u.mutation.TokenEndpointAuthMethodCleared() {
 		_spec.ClearField(oauthapp.FieldTokenEndpointAuthMethod, field.TypeString)
-	}
-	if value, ok := _u.mutation.UpdatedAt(); ok {
-		_spec.SetField(oauthapp.FieldUpdatedAt, field.TypeTime, value)
-	}
-	if value, ok := _u.mutation.DeletedAt(); ok {
-		_spec.SetField(oauthapp.FieldDeletedAt, field.TypeTime, value)
-	}
-	if _u.mutation.DeletedAtCleared() {
-		_spec.ClearField(oauthapp.FieldDeletedAt, field.TypeTime)
 	}
 	if _u.mutation.OrganizationCleared() {
 		edge := &sqlgraph.EdgeSpec{
@@ -620,6 +626,32 @@ func (_u *OAuthAppUpdateOne) ClearOrganizationID() *OAuthAppUpdateOne {
 	return _u
 }
 
+// SetUpdatedAt sets the "updated_at" field.
+func (_u *OAuthAppUpdateOne) SetUpdatedAt(v time.Time) *OAuthAppUpdateOne {
+	_u.mutation.SetUpdatedAt(v)
+	return _u
+}
+
+// SetDeletedAt sets the "deleted_at" field.
+func (_u *OAuthAppUpdateOne) SetDeletedAt(v time.Time) *OAuthAppUpdateOne {
+	_u.mutation.SetDeletedAt(v)
+	return _u
+}
+
+// SetNillableDeletedAt sets the "deleted_at" field if the given value is not nil.
+func (_u *OAuthAppUpdateOne) SetNillableDeletedAt(v *time.Time) *OAuthAppUpdateOne {
+	if v != nil {
+		_u.SetDeletedAt(*v)
+	}
+	return _u
+}
+
+// ClearDeletedAt clears the value of the "deleted_at" field.
+func (_u *OAuthAppUpdateOne) ClearDeletedAt() *OAuthAppUpdateOne {
+	_u.mutation.ClearDeletedAt()
+	return _u
+}
+
 // SetName sets the "name" field.
 func (_u *OAuthAppUpdateOne) SetName(v string) *OAuthAppUpdateOne {
 	_u.mutation.SetName(v)
@@ -776,32 +808,6 @@ func (_u *OAuthAppUpdateOne) ClearTokenEndpointAuthMethod() *OAuthAppUpdateOne {
 	return _u
 }
 
-// SetUpdatedAt sets the "updated_at" field.
-func (_u *OAuthAppUpdateOne) SetUpdatedAt(v time.Time) *OAuthAppUpdateOne {
-	_u.mutation.SetUpdatedAt(v)
-	return _u
-}
-
-// SetDeletedAt sets the "deleted_at" field.
-func (_u *OAuthAppUpdateOne) SetDeletedAt(v time.Time) *OAuthAppUpdateOne {
-	_u.mutation.SetDeletedAt(v)
-	return _u
-}
-
-// SetNillableDeletedAt sets the "deleted_at" field if the given value is not nil.
-func (_u *OAuthAppUpdateOne) SetNillableDeletedAt(v *time.Time) *OAuthAppUpdateOne {
-	if v != nil {
-		_u.SetDeletedAt(*v)
-	}
-	return _u
-}
-
-// ClearDeletedAt clears the value of the "deleted_at" field.
-func (_u *OAuthAppUpdateOne) ClearDeletedAt() *OAuthAppUpdateOne {
-	_u.mutation.ClearDeletedAt()
-	return _u
-}
-
 // SetOrganization sets the "organization" edge to the Organization entity.
 func (_u *OAuthAppUpdateOne) SetOrganization(v *Organization) *OAuthAppUpdateOne {
 	return _u.SetOrganizationID(v.ID)
@@ -916,7 +922,9 @@ func (_u *OAuthAppUpdateOne) Select(field string, fields ...string) *OAuthAppUpd
 
 // Save executes the query and returns the updated OAuthApp entity.
 func (_u *OAuthAppUpdateOne) Save(ctx context.Context) (*OAuthApp, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -943,11 +951,15 @@ func (_u *OAuthAppUpdateOne) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *OAuthAppUpdateOne) defaults() {
+func (_u *OAuthAppUpdateOne) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if oauthapp.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized oauthapp.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := oauthapp.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
@@ -981,6 +993,15 @@ func (_u *OAuthAppUpdateOne) sqlSave(ctx context.Context) (_node *OAuthApp, err 
 				ps[i](selector)
 			}
 		}
+	}
+	if value, ok := _u.mutation.UpdatedAt(); ok {
+		_spec.SetField(oauthapp.FieldUpdatedAt, field.TypeTime, value)
+	}
+	if value, ok := _u.mutation.DeletedAt(); ok {
+		_spec.SetField(oauthapp.FieldDeletedAt, field.TypeTime, value)
+	}
+	if _u.mutation.DeletedAtCleared() {
+		_spec.ClearField(oauthapp.FieldDeletedAt, field.TypeTime)
 	}
 	if value, ok := _u.mutation.Name(); ok {
 		_spec.SetField(oauthapp.FieldName, field.TypeString, value)
@@ -1017,15 +1038,6 @@ func (_u *OAuthAppUpdateOne) sqlSave(ctx context.Context) (_node *OAuthApp, err 
 	}
 	if _u.mutation.TokenEndpointAuthMethodCleared() {
 		_spec.ClearField(oauthapp.FieldTokenEndpointAuthMethod, field.TypeString)
-	}
-	if value, ok := _u.mutation.UpdatedAt(); ok {
-		_spec.SetField(oauthapp.FieldUpdatedAt, field.TypeTime, value)
-	}
-	if value, ok := _u.mutation.DeletedAt(); ok {
-		_spec.SetField(oauthapp.FieldDeletedAt, field.TypeTime, value)
-	}
-	if _u.mutation.DeletedAtCleared() {
-		_spec.ClearField(oauthapp.FieldDeletedAt, field.TypeTime)
 	}
 	if _u.mutation.OrganizationCleared() {
 		edge := &sqlgraph.EdgeSpec{

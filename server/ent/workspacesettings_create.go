@@ -230,7 +230,9 @@ func (_c *WorkspaceSettingsCreate) Mutation() *WorkspaceSettingsMutation {
 
 // Save creates the WorkspaceSettings in the database.
 func (_c *WorkspaceSettingsCreate) Save(ctx context.Context) (*WorkspaceSettings, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -257,7 +259,7 @@ func (_c *WorkspaceSettingsCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *WorkspaceSettingsCreate) defaults() {
+func (_c *WorkspaceSettingsCreate) defaults() error {
 	if _, ok := _c.mutation.Locale(); !ok {
 		v := workspacesettings.DefaultLocale
 		_c.mutation.SetLocale(v)
@@ -287,13 +289,20 @@ func (_c *WorkspaceSettingsCreate) defaults() {
 		_c.mutation.SetDisabledExperiments(v)
 	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if workspacesettings.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized workspacesettings.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := workspacesettings.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
 	if _, ok := _c.mutation.UpdatedAt(); !ok {
+		if workspacesettings.DefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized workspacesettings.DefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := workspacesettings.DefaultUpdatedAt()
 		_c.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.

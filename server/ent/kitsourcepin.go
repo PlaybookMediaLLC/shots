@@ -10,6 +10,8 @@ import (
 
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/sql"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/evidencesource"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/kitrevision"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/kitsourcepin"
 )
 
@@ -31,8 +33,44 @@ type KitSourcePin struct {
 	// EvidenceVersionIds holds the value of the "evidence_version_ids" field.
 	EvidenceVersionIds []string `json:"evidence_version_ids,omitempty"`
 	// CreatedAt holds the value of the "created_at" field.
-	CreatedAt    time.Time `json:"created_at,omitempty"`
+	CreatedAt time.Time `json:"created_at,omitempty"`
+	// Edges holds the relations/edges for other nodes in the graph.
+	// The values are being populated by the KitSourcePinQuery when eager-loading is set.
+	Edges        KitSourcePinEdges `json:"edges"`
 	selectValues sql.SelectValues
+}
+
+// KitSourcePinEdges holds the relations/edges for other nodes in the graph.
+type KitSourcePinEdges struct {
+	// KitRevision holds the value of the kit_revision edge.
+	KitRevision *KitRevision `json:"kit_revision,omitempty"`
+	// Source holds the value of the source edge.
+	Source *EvidenceSource `json:"source,omitempty"`
+	// loadedTypes holds the information for reporting if a
+	// type was loaded (or requested) in eager-loading or not.
+	loadedTypes [2]bool
+}
+
+// KitRevisionOrErr returns the KitRevision value or an error if the edge
+// was not loaded in eager-loading, or loaded but was not found.
+func (e KitSourcePinEdges) KitRevisionOrErr() (*KitRevision, error) {
+	if e.KitRevision != nil {
+		return e.KitRevision, nil
+	} else if e.loadedTypes[0] {
+		return nil, &NotFoundError{label: kitrevision.Label}
+	}
+	return nil, &NotLoadedError{edge: "kit_revision"}
+}
+
+// SourceOrErr returns the Source value or an error if the edge
+// was not loaded in eager-loading, or loaded but was not found.
+func (e KitSourcePinEdges) SourceOrErr() (*EvidenceSource, error) {
+	if e.Source != nil {
+		return e.Source, nil
+	} else if e.loadedTypes[1] {
+		return nil, &NotFoundError{label: evidencesource.Label}
+	}
+	return nil, &NotLoadedError{edge: "source"}
 }
 
 // scanValues returns the types for scanning values from sql.Rows.
@@ -124,6 +162,16 @@ func (_m *KitSourcePin) assignValues(columns []string, values []any) error {
 // This includes values selected through modifiers, order, etc.
 func (_m *KitSourcePin) Value(name string) (ent.Value, error) {
 	return _m.selectValues.Get(name)
+}
+
+// QueryKitRevision queries the "kit_revision" edge of the KitSourcePin entity.
+func (_m *KitSourcePin) QueryKitRevision() *KitRevisionQuery {
+	return NewKitSourcePinClient(_m.config).QueryKitRevision(_m)
+}
+
+// QuerySource queries the "source" edge of the KitSourcePin entity.
+func (_m *KitSourcePin) QuerySource() *EvidenceSourceQuery {
+	return NewKitSourcePinClient(_m.config).QuerySource(_m)
 }
 
 // Update returns a builder for updating this KitSourcePin.

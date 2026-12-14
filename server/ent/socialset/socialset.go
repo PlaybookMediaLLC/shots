@@ -8,7 +8,9 @@ import (
 	"strconv"
 	"time"
 
+	"entgo.io/ent"
 	"entgo.io/ent/dialect/sql"
+	"entgo.io/ent/dialect/sql/sqlgraph"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/schema"
 )
 
@@ -65,8 +67,62 @@ const (
 	FieldUpdatedAt = "updatedAt"
 	// FieldDeletedAt holds the string denoting the deleted_at field in the database.
 	FieldDeletedAt = "deletedAt"
+	// EdgeChannelConnections holds the string denoting the channel_connections edge name in mutations.
+	EdgeChannelConnections = "channel_connections"
+	// EdgeScheduledPosts holds the string denoting the scheduled_posts edge name in mutations.
+	EdgeScheduledPosts = "scheduled_posts"
+	// EdgeContentDrafts holds the string denoting the content_drafts edge name in mutations.
+	EdgeContentDrafts = "content_drafts"
+	// EdgeDraftTags holds the string denoting the draft_tags edge name in mutations.
+	EdgeDraftTags = "draft_tags"
+	// EdgeDraftFinishers holds the string denoting the draft_finishers edge name in mutations.
+	EdgeDraftFinishers = "draft_finishers"
+	// EdgeWritingSamples holds the string denoting the writing_samples edge name in mutations.
+	EdgeWritingSamples = "writing_samples"
 	// Table holds the table name of the socialset in the database.
 	Table = "social_set"
+	// ChannelConnectionsTable is the table that holds the channel_connections relation/edge.
+	ChannelConnectionsTable = "channel_connection"
+	// ChannelConnectionsInverseTable is the table name for the ChannelConnection entity.
+	// It exists in this package in order to avoid circular dependency with the "channelconnection" package.
+	ChannelConnectionsInverseTable = "channel_connection"
+	// ChannelConnectionsColumn is the table column denoting the channel_connections relation/edge.
+	ChannelConnectionsColumn = "socialSetId"
+	// ScheduledPostsTable is the table that holds the scheduled_posts relation/edge.
+	ScheduledPostsTable = "scheduled_post"
+	// ScheduledPostsInverseTable is the table name for the ScheduledPost entity.
+	// It exists in this package in order to avoid circular dependency with the "scheduledpost" package.
+	ScheduledPostsInverseTable = "scheduled_post"
+	// ScheduledPostsColumn is the table column denoting the scheduled_posts relation/edge.
+	ScheduledPostsColumn = "socialSetId"
+	// ContentDraftsTable is the table that holds the content_drafts relation/edge.
+	ContentDraftsTable = "content_draft"
+	// ContentDraftsInverseTable is the table name for the ContentDraft entity.
+	// It exists in this package in order to avoid circular dependency with the "contentdraft" package.
+	ContentDraftsInverseTable = "content_draft"
+	// ContentDraftsColumn is the table column denoting the content_drafts relation/edge.
+	ContentDraftsColumn = "socialSetId"
+	// DraftTagsTable is the table that holds the draft_tags relation/edge.
+	DraftTagsTable = "content_draft_tag"
+	// DraftTagsInverseTable is the table name for the ContentDraftTag entity.
+	// It exists in this package in order to avoid circular dependency with the "contentdrafttag" package.
+	DraftTagsInverseTable = "content_draft_tag"
+	// DraftTagsColumn is the table column denoting the draft_tags relation/edge.
+	DraftTagsColumn = "socialSetId"
+	// DraftFinishersTable is the table that holds the draft_finishers relation/edge.
+	DraftFinishersTable = "content_draft_finisher"
+	// DraftFinishersInverseTable is the table name for the ContentDraftFinisher entity.
+	// It exists in this package in order to avoid circular dependency with the "contentdraftfinisher" package.
+	DraftFinishersInverseTable = "content_draft_finisher"
+	// DraftFinishersColumn is the table column denoting the draft_finishers relation/edge.
+	DraftFinishersColumn = "socialSetId"
+	// WritingSamplesTable is the table that holds the writing_samples relation/edge.
+	WritingSamplesTable = "social_set_writing_sample"
+	// WritingSamplesInverseTable is the table name for the SocialSetWritingSample entity.
+	// It exists in this package in order to avoid circular dependency with the "socialsetwritingsample" package.
+	WritingSamplesInverseTable = "social_set_writing_sample"
+	// WritingSamplesColumn is the table column denoting the writing_samples relation/edge.
+	WritingSamplesColumn = "socialSetId"
 )
 
 // Columns holds all SQL columns for socialset fields.
@@ -108,7 +164,14 @@ func ValidColumn(column string) bool {
 	return false
 }
 
+// Note that the variables below are initialized by the runtime
+// package on the initialization of the application. Therefore,
+// it should be imported in the main as follows:
+//
+//	import _ "github.com/PlaybookMediaLLC/screenshot-studio/services/ent/runtime"
 var (
+	Hooks  [1]ent.Hook
+	Policy ent.Policy
 	// DefaultColor holds the default value on creation for the "color" field.
 	DefaultColor string
 	// DefaultTimeZone holds the default value on creation for the "time_zone" field.
@@ -275,6 +338,132 @@ func ByUpdatedAt(opts ...sql.OrderTermOption) OrderOption {
 // ByDeletedAt orders the results by the deleted_at field.
 func ByDeletedAt(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldDeletedAt, opts...).ToFunc()
+}
+
+// ByChannelConnectionsCount orders the results by channel_connections count.
+func ByChannelConnectionsCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newChannelConnectionsStep(), opts...)
+	}
+}
+
+// ByChannelConnections orders the results by channel_connections terms.
+func ByChannelConnections(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newChannelConnectionsStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
+
+// ByScheduledPostsCount orders the results by scheduled_posts count.
+func ByScheduledPostsCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newScheduledPostsStep(), opts...)
+	}
+}
+
+// ByScheduledPosts orders the results by scheduled_posts terms.
+func ByScheduledPosts(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newScheduledPostsStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
+
+// ByContentDraftsCount orders the results by content_drafts count.
+func ByContentDraftsCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newContentDraftsStep(), opts...)
+	}
+}
+
+// ByContentDrafts orders the results by content_drafts terms.
+func ByContentDrafts(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newContentDraftsStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
+
+// ByDraftTagsCount orders the results by draft_tags count.
+func ByDraftTagsCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newDraftTagsStep(), opts...)
+	}
+}
+
+// ByDraftTags orders the results by draft_tags terms.
+func ByDraftTags(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newDraftTagsStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
+
+// ByDraftFinishersCount orders the results by draft_finishers count.
+func ByDraftFinishersCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newDraftFinishersStep(), opts...)
+	}
+}
+
+// ByDraftFinishers orders the results by draft_finishers terms.
+func ByDraftFinishers(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newDraftFinishersStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
+
+// ByWritingSamplesCount orders the results by writing_samples count.
+func ByWritingSamplesCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newWritingSamplesStep(), opts...)
+	}
+}
+
+// ByWritingSamples orders the results by writing_samples terms.
+func ByWritingSamples(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newWritingSamplesStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
+func newChannelConnectionsStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(ChannelConnectionsInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, ChannelConnectionsTable, ChannelConnectionsColumn),
+	)
+}
+func newScheduledPostsStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(ScheduledPostsInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, ScheduledPostsTable, ScheduledPostsColumn),
+	)
+}
+func newContentDraftsStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(ContentDraftsInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, ContentDraftsTable, ContentDraftsColumn),
+	)
+}
+func newDraftTagsStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(DraftTagsInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, DraftTagsTable, DraftTagsColumn),
+	)
+}
+func newDraftFinishersStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(DraftFinishersInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, DraftFinishersTable, DraftFinishersColumn),
+	)
+}
+func newWritingSamplesStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(WritingSamplesInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, WritingSamplesTable, WritingSamplesColumn),
+	)
 }
 
 // MarshalGQL implements graphql.Marshaler interface.

@@ -102,7 +102,9 @@ func (_c *CreativeTemplateCreate) Mutation() *CreativeTemplateMutation {
 
 // Save creates the CreativeTemplate in the database.
 func (_c *CreativeTemplateCreate) Save(ctx context.Context) (*CreativeTemplate, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -129,19 +131,26 @@ func (_c *CreativeTemplateCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *CreativeTemplateCreate) defaults() {
+func (_c *CreativeTemplateCreate) defaults() error {
 	if _, ok := _c.mutation.Status(); !ok {
 		v := creativetemplate.DefaultStatus
 		_c.mutation.SetStatus(v)
 	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if creativetemplate.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized creativetemplate.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := creativetemplate.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
 	if _, ok := _c.mutation.UpdatedAt(); !ok {
+		if creativetemplate.DefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized creativetemplate.DefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := creativetemplate.DefaultUpdatedAt()
 		_c.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.

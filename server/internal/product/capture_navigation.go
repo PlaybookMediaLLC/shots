@@ -90,6 +90,7 @@ func (c *Configuration) captureNavigator(claim *captureClaim, navigation *browse
 	started := false
 	org := claim.job.OrganizationID
 	return func(ctx context.Context, observation browser.NavigationObservation) (browser.NavigationChoice, error) {
+		ctx = ensureOrgViewer(ctx, org)
 		var choice browser.NavigationChoice
 		if remaining <= 0 {
 			return choice, &browser.Failure{Code: browser.NavigationBudget}
@@ -146,6 +147,7 @@ func (c *Configuration) reserveExternalNavigation(claim *captureClaim, navigatio
 	}
 	org := claim.job.OrganizationID
 	return func(ctx context.Context) error {
+		ctx = ensureOrgViewer(ctx, org)
 		if c.meter == nil {
 			return &browser.Failure{Code: browser.NavigationUnconfigured}
 		}
@@ -478,6 +480,7 @@ func buildProposedRecipe(prompt, fallbackPath string, routes []map[string]string
 // ProposeCaptureRecipe synthesizes a validated zero-config AI capture recipe
 // from a single plain-English prompt and the connection's discovered routes.
 func (c *Configuration) ProposeCaptureRecipe(ctx context.Context, actor Actor, input ProposeCaptureRecipeInput) (*ProposedCaptureRecipe, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeAutomationAdmin(ctx, actor); err != nil {
 		return nil, err
 	}
@@ -564,6 +567,7 @@ type AutoCaptureResult struct {
 // proposes a zero-config AI vision recipe from plain English, then atomically
 // saves the recipe and queues its test capture job in one transaction.
 func (c *Configuration) AutoCaptureFromPrompt(ctx context.Context, actor Actor, input ProposeCaptureRecipeInput) (*AutoCaptureResult, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeAutomationAdmin(ctx, actor); err != nil {
 		return nil, err
 	}

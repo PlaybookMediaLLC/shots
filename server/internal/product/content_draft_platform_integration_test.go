@@ -170,7 +170,7 @@ func TestContentDraftPlatform(t *testing.T) {
 			t.Fatalf("moving a cancelled post err=%v", err)
 		}
 		// Calendar tag attribution follows the visible draft, not unrelated workspace tags.
-		if err := db.Client.ContentDraft.UpdateOneID(draft.ID).SetTagIds([]string{"calendar-tag"}).Exec(ctx); err != nil {
+		if err := db.Client.ContentDraft.UpdateOneID(draft.ID).SetTagIds([]string{"calendar-tag"}).Exec(testFixtureCtx(ctx)); err != nil {
 			t.Fatal(err)
 		}
 		calendar, err := repo.ListContentDraftPostsBetween(ctx, owner, at, at.Add(24*time.Hour), "")
@@ -189,7 +189,7 @@ func TestContentDraftPlatform(t *testing.T) {
 			t.Fatal(err)
 		}
 		failed := result.Posts[0].ID
-		if err := db.Client.ScheduledPost.UpdateOneID(failed).SetStatus(scheduledpost.StatusFAILED).Exec(ctx); err != nil {
+		if err := db.Client.ScheduledPost.UpdateOneID(failed).SetStatus(scheduledpost.StatusFAILED).Exec(testFixtureCtx(ctx)); err != nil {
 			t.Fatal(err)
 		}
 		shown := func() bool {
@@ -245,7 +245,7 @@ func TestContentDraftPlatform(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		count, err := db.Client.ScheduledPost.Query().Where(scheduledpost.ContentDraftID(draft.ID), scheduledpost.StatusEQ(scheduledpost.StatusSCHEDULED)).Count(ctx)
+		count, err := db.Client.ScheduledPost.Query().Where(scheduledpost.ContentDraftID(draft.ID), scheduledpost.StatusEQ(scheduledpost.StatusSCHEDULED)).Count(testFixtureCtx(ctx))
 		if err != nil || wins != 1 || count != 1 {
 			t.Fatalf("wins=%d queued=%d err=%v", wins, count, err)
 		}
@@ -302,7 +302,7 @@ func TestContentDraftPlatform(t *testing.T) {
 			if moved.Post.Caption == "Swap first" && (!moved.Post.SlotAt.Equal(two.Posts[0].ScheduledFor) || !moved.Post.ScheduledFor.Equal(two.Posts[0].ScheduledFor.Add(2*time.Minute))) {
 				t.Fatalf("lost natural time: %+v", moved.Post)
 			}
-			old, err := db.Client.ScheduledPost.Get(ctx, moved.Cancelled)
+			old, err := db.Client.ScheduledPost.Get(testFixtureCtx(ctx), moved.Cancelled)
 			if err != nil || old.Status != scheduledpost.StatusCANCELLED {
 				t.Fatalf("old commitment: %v %v", old, err)
 			}
@@ -315,7 +315,7 @@ func TestContentDraftPlatform(t *testing.T) {
 		if _, err := repo.SwapContentDraftPosts(ctx, owner, swapped[0].Post.ID, swapped[1].Post.ID); !errors.Is(err, publishing.ErrConflict) {
 			t.Fatalf("claimed swap: %v", err)
 		}
-		untouched, _ := db.Client.ScheduledPost.Get(ctx, swapped[0].Post.ID)
+		untouched, _ := db.Client.ScheduledPost.Get(testFixtureCtx(ctx), swapped[0].Post.ID)
 		if untouched.Status != scheduledpost.StatusSCHEDULED {
 			t.Fatal("failed swap changed the other post")
 		}
@@ -383,11 +383,11 @@ func TestContentDraftPlatform(t *testing.T) {
 		if results[0].Post.ID != results[1].Post.ID || results[0].Post.Caption != draft.Title || results[0].Post.ScheduledFor.After(time.Now()) || usage() != before {
 			t.Fatalf("duplicate, changed snapshot, timer or quota: %+v %+v", results[0], results[1])
 		}
-		old, _ := db.Client.ScheduledPost.Get(ctx, queued.Posts[0].ID)
+		old, _ := db.Client.ScheduledPost.Get(testFixtureCtx(ctx), queued.Posts[0].ID)
 		if old.Status != scheduledpost.StatusCANCELLED {
 			t.Fatal("old timer still executable")
 		}
-		if _, err := db.Client.ScheduledPost.UpdateOneID(results[0].Post.ID).SetStatus(scheduledpost.StatusPROCESSING).Save(ctx); err != nil {
+		if _, err := db.Client.ScheduledPost.UpdateOneID(results[0].Post.ID).SetStatus(scheduledpost.StatusPROCESSING).Save(testFixtureCtx(ctx)); err != nil {
 			t.Fatal(err)
 		}
 		replay, err := repo.PublishQueuedContentDraftPost(ctx, owner, old.ID)
@@ -401,7 +401,7 @@ func TestContentDraftPlatform(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, err := db.Client.ScheduledPost.UpdateOneID(queued.Posts[0].ID).SetStatus(scheduledpost.StatusPROCESSING).Save(ctx); err != nil {
+		if _, err := db.Client.ScheduledPost.UpdateOneID(queued.Posts[0].ID).SetStatus(scheduledpost.StatusPROCESSING).Save(testFixtureCtx(ctx)); err != nil {
 			t.Fatal(err)
 		}
 		if _, err := repo.PublishQueuedContentDraftPost(ctx, owner, queued.Posts[0].ID); !errors.Is(err, publishing.ErrConflict) {
@@ -441,7 +441,7 @@ func TestContentDraftPlatform(t *testing.T) {
 		if _, err := repo.PublishQueuedContentDraftPost(ctx, owner, queued.Posts[0].ID); !errors.Is(err, publishing.ErrConflict) {
 			t.Fatalf("revoked approval: %v", err)
 		}
-		old, _ := db.Client.ScheduledPost.Get(ctx, queued.Posts[0].ID)
+		old, _ := db.Client.ScheduledPost.Get(testFixtureCtx(ctx), queued.Posts[0].ID)
 		if old.Status != scheduledpost.StatusCANCELLED {
 			t.Fatal("review did not durably cancel the rejected snapshot")
 		}
@@ -525,7 +525,7 @@ func TestContentDraftPlatform(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		post, err := db.Client.ScheduledPost.Create().SetID(cuid.New()).SetOrganizationID(org).SetContentDraftID(draft.ID).SetChannelConnectionID(connection.ID).SetScheduledFor(time.Now()).SetPublishedAt(time.Now()).SetStatus(scheduledpost.StatusPUBLISHED).SetCaption("Published root").SetRemotePostID("123").SetIdempotencyKey("unroll:" + draft.ID).SetReplies([]thread.Reply{{Caption: "Confirmed reply"}, {Caption: "Unsent private reply"}}).SetThreadProgress(postoptions.ThreadProgress{Posted: 1, Total: 2, LastReplyID: "456"}).Save(ctx)
+		post, err := db.Client.ScheduledPost.Create().SetID(cuid.New()).SetOrganizationID(org).SetContentDraftID(draft.ID).SetChannelConnectionID(connection.ID).SetScheduledFor(time.Now()).SetPublishedAt(time.Now()).SetStatus(scheduledpost.StatusPUBLISHED).SetCaption("Published root").SetRemotePostID("123").SetIdempotencyKey("unroll:" + draft.ID).SetReplies([]thread.Reply{{Caption: "Confirmed reply"}, {Caption: "Unsent private reply"}}).SetThreadProgress(postoptions.ThreadProgress{Posted: 1, Total: 2, LastReplyID: "456"}).Save(testFixtureCtx(ctx))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -537,7 +537,7 @@ func TestContentDraftPlatform(t *testing.T) {
 		if view.Title != "Published root" {
 			t.Fatal("later draft title leaked", view.Title)
 		}
-		resumed, err := db.Client.ScheduledPost.Create().SetID(cuid.New()).SetOrganizationID(org).SetContentDraftID(draft.ID).SetChannelConnectionID(connection.ID).SetScheduledFor(time.Now()).SetPublishedAt(time.Now()).SetStatus(scheduledpost.StatusPUBLISHED).SetCaption("Resumed reply").SetRemotePostID("789").SetReplyTo("456").SetIdempotencyKey("unroll-resumed:" + draft.ID).Save(ctx)
+		resumed, err := db.Client.ScheduledPost.Create().SetID(cuid.New()).SetOrganizationID(org).SetContentDraftID(draft.ID).SetChannelConnectionID(connection.ID).SetScheduledFor(time.Now()).SetPublishedAt(time.Now()).SetStatus(scheduledpost.StatusPUBLISHED).SetCaption("Resumed reply").SetRemotePostID("789").SetReplyTo("456").SetIdempotencyKey("unroll-resumed:" + draft.ID).Save(testFixtureCtx(ctx))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -583,7 +583,7 @@ func TestContentDraftPlatform(t *testing.T) {
 			t.Fatalf("resume before live err=%v", err)
 		}
 		if _, err := db.Client.ScheduledPost.UpdateOneID(postID).SetStatus(scheduledpost.StatusPUBLISHED).SetRemotePostID("remote-1").
-			SetThreadProgress(postoptions.ThreadProgress{LastReplyID: "remote-2", Posted: 1, Total: 3}).Save(ctx); err != nil {
+			SetThreadProgress(postoptions.ThreadProgress{LastReplyID: "remote-2", Posted: 1, Total: 3}).Save(testFixtureCtx(ctx)); err != nil {
 			t.Fatal(err)
 		}
 		exec(`UPDATE scheduled_post SET "scheduledByUserId"='first-scheduler',"approvedByUserId"='thread-approver',"approvedVersion"=$2 WHERE id=$1`, postID, draft.Version)
@@ -593,7 +593,7 @@ func TestContentDraftPlatform(t *testing.T) {
 			t.Fatalf("resumed=%+v err=%v", resumed, err)
 		}
 		// The rest goes out under the original approval; the person resuming queued it.
-		rest := db.Client.ScheduledPost.GetX(ctx, resumed.Scheduled.ID)
+		rest := db.Client.ScheduledPost.GetX(testFixtureCtx(ctx), resumed.Scheduled.ID)
 		if rest.ScheduledByUserID == nil || *rest.ScheduledByUserID != owner.UserID || rest.ApprovedByUserID == nil || *rest.ApprovedByUserID != "thread-approver" ||
 			rest.ApprovedVersion == nil || *rest.ApprovedVersion != draft.Version {
 			t.Fatalf("scheduledBy=%v approvedBy=%v approvedVersion=%v", rest.ScheduledByUserID, rest.ApprovedByUserID, rest.ApprovedVersion)
@@ -618,7 +618,7 @@ func TestContentDraftPlatform(t *testing.T) {
 		}
 		for i := 0; i < 5; i++ {
 			id := cuid.New()
-			_, err := db.Client.ScheduledPost.Create().SetID(id).SetOrganizationID(org).SetContentDraftID(privateDraft.ID).SetChannelConnectionID(connection.ID).SetSocialSetID(private.ID).SetScheduledFor(time.Now().Add(-time.Hour)).SetPublishedAt(time.Now().Add(-time.Hour)).SetStatus(scheduledpost.StatusPUBLISHED).SetCaption("private").SetIdempotencyKey(id).SetMetrics(postoptions.Metrics{"likes": 900}).SetMetricsAt(time.Now()).Save(ctx)
+			_, err := db.Client.ScheduledPost.Create().SetID(id).SetOrganizationID(org).SetContentDraftID(privateDraft.ID).SetChannelConnectionID(connection.ID).SetSocialSetID(private.ID).SetScheduledFor(time.Now().Add(-time.Hour)).SetPublishedAt(time.Now().Add(-time.Hour)).SetStatus(scheduledpost.StatusPUBLISHED).SetCaption("private").SetIdempotencyKey(id).SetMetrics(postoptions.Metrics{"likes": 900}).SetMetricsAt(time.Now()).Save(testFixtureCtx(ctx))
 			if err != nil {
 				t.Fatal(err)
 			}

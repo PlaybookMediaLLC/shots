@@ -69,6 +69,7 @@ func sourceSequence(value *string) (int64, error) {
 // CreateReleaseEvidence retains bounded source bytes. Named attestations require
 // an explicit confirmation by their author; an AI origin cannot confirm itself.
 func (c *Configuration) CreateReleaseEvidence(ctx context.Context, actor Actor, releaseID, key string, input CreateReleaseEvidenceInput) (*ReadinessMutation, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if !validEvidenceInput(input) {
 		return nil, ErrInvalidInput
 	}

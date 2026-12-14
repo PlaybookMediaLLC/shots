@@ -9,6 +9,8 @@ import (
 
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/sql"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/docsourceconnection"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/docsyncbinding"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/docsyncitem"
 )
 
@@ -78,8 +80,57 @@ type DocSyncItem struct {
 	// CreatedAt holds the value of the "created_at" field.
 	CreatedAt time.Time `json:"created_at,omitempty"`
 	// UpdatedAt holds the value of the "updated_at" field.
-	UpdatedAt    time.Time `json:"updated_at,omitempty"`
+	UpdatedAt time.Time `json:"updated_at,omitempty"`
+	// Edges holds the relations/edges for other nodes in the graph.
+	// The values are being populated by the DocSyncItemQuery when eager-loading is set.
+	Edges        DocSyncItemEdges `json:"edges"`
 	selectValues sql.SelectValues
+}
+
+// DocSyncItemEdges holds the relations/edges for other nodes in the graph.
+type DocSyncItemEdges struct {
+	// Binding holds the value of the binding edge.
+	Binding *DocSyncBinding `json:"binding,omitempty"`
+	// Connection holds the value of the connection edge.
+	Connection *DocSourceConnection `json:"connection,omitempty"`
+	// Conflicts holds the value of the conflicts edge.
+	Conflicts []*DocSyncConflict `json:"conflicts,omitempty"`
+	// loadedTypes holds the information for reporting if a
+	// type was loaded (or requested) in eager-loading or not.
+	loadedTypes [3]bool
+
+	namedConflicts map[string][]*DocSyncConflict
+}
+
+// BindingOrErr returns the Binding value or an error if the edge
+// was not loaded in eager-loading, or loaded but was not found.
+func (e DocSyncItemEdges) BindingOrErr() (*DocSyncBinding, error) {
+	if e.Binding != nil {
+		return e.Binding, nil
+	} else if e.loadedTypes[0] {
+		return nil, &NotFoundError{label: docsyncbinding.Label}
+	}
+	return nil, &NotLoadedError{edge: "binding"}
+}
+
+// ConnectionOrErr returns the Connection value or an error if the edge
+// was not loaded in eager-loading, or loaded but was not found.
+func (e DocSyncItemEdges) ConnectionOrErr() (*DocSourceConnection, error) {
+	if e.Connection != nil {
+		return e.Connection, nil
+	} else if e.loadedTypes[1] {
+		return nil, &NotFoundError{label: docsourceconnection.Label}
+	}
+	return nil, &NotLoadedError{edge: "connection"}
+}
+
+// ConflictsOrErr returns the Conflicts value or an error if the edge
+// was not loaded in eager-loading.
+func (e DocSyncItemEdges) ConflictsOrErr() ([]*DocSyncConflict, error) {
+	if e.loadedTypes[2] {
+		return e.Conflicts, nil
+	}
+	return nil, &NotLoadedError{edge: "conflicts"}
 }
 
 // scanValues returns the types for scanning values from sql.Rows.
@@ -324,6 +375,21 @@ func (_m *DocSyncItem) Value(name string) (ent.Value, error) {
 	return _m.selectValues.Get(name)
 }
 
+// QueryBinding queries the "binding" edge of the DocSyncItem entity.
+func (_m *DocSyncItem) QueryBinding() *DocSyncBindingQuery {
+	return NewDocSyncItemClient(_m.config).QueryBinding(_m)
+}
+
+// QueryConnection queries the "connection" edge of the DocSyncItem entity.
+func (_m *DocSyncItem) QueryConnection() *DocSourceConnectionQuery {
+	return NewDocSyncItemClient(_m.config).QueryConnection(_m)
+}
+
+// QueryConflicts queries the "conflicts" edge of the DocSyncItem entity.
+func (_m *DocSyncItem) QueryConflicts() *DocSyncConflictQuery {
+	return NewDocSyncItemClient(_m.config).QueryConflicts(_m)
+}
+
 // Update returns a builder for updating this DocSyncItem.
 // Note that you need to call DocSyncItem.Unwrap() before calling this method if this DocSyncItem
 // was returned from a transaction, and the transaction was committed or rolled back.
@@ -459,6 +525,30 @@ func (_m *DocSyncItem) String() string {
 	builder.WriteString(_m.UpdatedAt.Format(time.ANSIC))
 	builder.WriteByte(')')
 	return builder.String()
+}
+
+// NamedConflicts returns the Conflicts named value or an error if the edge was not
+// loaded in eager-loading with this name.
+func (_m *DocSyncItem) NamedConflicts(name string) ([]*DocSyncConflict, error) {
+	if _m.Edges.namedConflicts == nil {
+		return nil, &NotLoadedError{edge: name}
+	}
+	nodes, ok := _m.Edges.namedConflicts[name]
+	if !ok {
+		return nil, &NotLoadedError{edge: name}
+	}
+	return nodes, nil
+}
+
+func (_m *DocSyncItem) appendNamedConflicts(name string, edges ...*DocSyncConflict) {
+	if _m.Edges.namedConflicts == nil {
+		_m.Edges.namedConflicts = make(map[string][]*DocSyncConflict)
+	}
+	if len(edges) == 0 {
+		_m.Edges.namedConflicts[name] = []*DocSyncConflict{}
+	} else {
+		_m.Edges.namedConflicts[name] = append(_m.Edges.namedConflicts[name], edges...)
+	}
 }
 
 // DocSyncItems is a parsable slice of DocSyncItem.

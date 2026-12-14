@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"entgo.io/ent/dialect/sql"
+	"entgo.io/ent/dialect/sql/sqlgraph"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/predicate"
 )
 
@@ -457,6 +458,29 @@ func CreatedAtLT(v time.Time) predicate.EvidenceClearance {
 // CreatedAtLTE applies the LTE predicate on the "created_at" field.
 func CreatedAtLTE(v time.Time) predicate.EvidenceClearance {
 	return predicate.EvidenceClearance(sql.FieldLTE(FieldCreatedAt, v))
+}
+
+// HasEvidenceVersion applies the HasEdge predicate on the "evidence_version" edge.
+func HasEvidenceVersion() predicate.EvidenceClearance {
+	return predicate.EvidenceClearance(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, EvidenceVersionTable, EvidenceVersionColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasEvidenceVersionWith applies the HasEdge predicate on the "evidence_version" edge with a given conditions (other predicates).
+func HasEvidenceVersionWith(preds ...predicate.EvidenceVersion) predicate.EvidenceClearance {
+	return predicate.EvidenceClearance(func(s *sql.Selector) {
+		step := newEvidenceVersionStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
 }
 
 // And groups predicates with the AND operator between them.
