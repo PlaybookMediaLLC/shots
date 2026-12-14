@@ -328,3 +328,16 @@ test('the plan job scans every diff for leaked credentials', () => {
   assert.match(job, /Scan diff for leaked credentials/)
   assert.match(job, /node dev\/secret-scan\.mjs --diff HEAD\^1/)
 })
+
+test('go-checks checks out full git history for migrate and vet without falsy 0 ternary traps', () => {
+  // Numeric 0 is falsy in GitHub Actions expressions: `cond && 0 || 1` always
+  // evaluates to 1, leaving shallow clones where `git merge-base` exits 1.
+  assert.doesNotMatch(workflow, /\$\{\{[^}]*&&\s*0\s*\|\|/)
+  const rest = workflow.slice(workflow.indexOf('\n  go-checks:\n') + 1)
+  const job = rest.slice(0, rest.search(/\n {2}[a-z][a-z0-9-]*:\n/))
+  assert.match(
+    job,
+    /fetch-depth:\s*\$\{\{\s*\(matrix\.suite == 'migrate' \|\| matrix\.suite == 'vet'\) && '0' \|\| '1'\s*\}\}/
+  )
+  assert.doesNotMatch(job, /git fetch --no-tags --depth=1/)
+})

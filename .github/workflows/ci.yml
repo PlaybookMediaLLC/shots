@@ -372,7 +372,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: ${{ (matrix.suite == 'migrate' || matrix.suite == 'vet') && 0 || 1 }}
+          # Quote '0': numeric 0 is falsy in GitHub Actions expressions, so
+          # `cond && 0 || 1` always evaluates to 1 and breaks git merge-base.
+          fetch-depth: ${{ (matrix.suite == 'migrate' || matrix.suite == 'vet') && '0' || '1' }}
       - uses: actions/setup-go@v5
         with:
           go-version-file: server/go.mod
@@ -422,6 +424,7 @@ jobs:
         if: matrix.suite == 'vet'
         env:
           PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          MERGE_GROUP_BASE_SHA: ${{ github.event.merge_group.base_sha }}
           PUSH_BEFORE: ${{ github.event.before }}
         run: |
           set -euo pipefail
@@ -429,13 +432,28 @@ jobs:
           # golangci-lint-action's `only-new-issues: true`, which calls the
           # GitHub REST PR diff API (hard-capped at 300 files and rejects
           # Ent codegen PRs with HTTP 406, silently falling back to full-repo lint).
-          if [[ "${GITHUB_EVENT_NAME}" == "pull_request" && -n "${PR_BASE_SHA}" ]]; then
-            if ! git cat-file -e "${PR_BASE_SHA}^{commit}" 2>/dev/null; then
-              git fetch --no-tags --depth=1 origin "${PR_BASE_SHA}"
+          ensure_commit() {
+            local sha="$1"
+            if [[ "$(git rev-parse --is-shallow-repository)" == "true" ]]; then
+              git fetch --no-tags --unshallow origin
             fi
+            if ! git cat-file -e "${sha}^{commit}" 2>/dev/null; then
+              git fetch --no-tags origin "${sha}"
+            fi
+          }
+          if [[ "${GITHUB_EVENT_NAME}" == "pull_request" && -n "${PR_BASE_SHA}" ]]; then
+            ensure_commit "${PR_BASE_SHA}"
             rev="$(git merge-base HEAD "${PR_BASE_SHA}")"
-          elif [[ -n "${PUSH_BEFORE}" && "${PUSH_BEFORE}" != "0000000000000000000000000000000000000000" ]] && git cat-file -e "${PUSH_BEFORE}^{commit}" 2>/dev/null; then
-            rev="${PUSH_BEFORE}"
+          elif [[ "${GITHUB_EVENT_NAME}" == "merge_group" && -n "${MERGE_GROUP_BASE_SHA}" ]]; then
+            ensure_commit "${MERGE_GROUP_BASE_SHA}"
+            rev="$(git merge-base HEAD "${MERGE_GROUP_BASE_SHA}")"
+          elif [[ -n "${PUSH_BEFORE}" && "${PUSH_BEFORE}" != "0000000000000000000000000000000000000000" ]]; then
+            ensure_commit "${PUSH_BEFORE}" || true
+            if git cat-file -e "${PUSH_BEFORE}^{commit}" 2>/dev/null; then
+              rev="$(git merge-base HEAD "${PUSH_BEFORE}")"
+            else
+              rev="$(git rev-parse HEAD~1)"
+            fi
           else
             rev="$(git rev-parse HEAD~1)"
           fi
