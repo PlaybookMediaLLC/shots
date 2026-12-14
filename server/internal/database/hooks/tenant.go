@@ -23,6 +23,12 @@ const (
 	TenantScopeSingleton
 	// TenantScopeReferenceID marks Apikey whose organization ID lives in reference_id ("referenceId").
 	TenantScopeReferenceID
+	// TenantScopeOptionalStandard marks tables whose organization_id column is
+	// optional/nillable (such as CaptureInboundReceipt for unknown/revoked
+	// inbound emails). Omitted/nil organization_id is permitted on create for
+	// non-tenant/system contexts, explicit blank "" is still rejected, and
+	// TenantViewer matching + update immutability remain enforced.
+	TenantScopeOptionalStandard
 )
 
 // TenantScope describes the tenant column and Ent mutation field lookup for an entity.
@@ -84,6 +90,12 @@ var snakeCaseOrgEntities = map[string]bool{
 	ent.TypeDocSyncItem:         true,
 }
 
+// optionalOrgEntities have an optional/nillable organization_id column that may
+// legitimately be NULL on create (for example unknown/revoked inbound emails).
+var optionalOrgEntities = map[string]bool{
+	ent.TypeCaptureInboundReceipt: true,
+}
+
 // strictOwnerScopedEntities forbid mutating or clearing owner_user_id / user_id
 // on update unconditionally (unless tenantctx.IsOrgTransfer(ctx) is active).
 var strictOwnerScopedEntities = map[string][]string{
@@ -116,6 +128,13 @@ func TenantScopeForEntity(entityType string) (TenantScope, bool) {
 			Kind:       TenantScopeReferenceID,
 			Column:     "referenceId",
 			FieldNames: []string{"referenceId", "reference_id"},
+		}, true
+	}
+	if optionalOrgEntities[entityType] {
+		return TenantScope{
+			Kind:       TenantScopeOptionalStandard,
+			Column:     "organizationId",
+			FieldNames: []string{"organizationId", "organization_id"},
 		}, true
 	}
 	if snakeCaseOrgEntities[entityType] {
@@ -209,12 +228,27 @@ func TenantBoundaryHook() entgo.Hook {
 			case op.Is(entgo.OpCreate):
 				if isTenantScoped {
 					orgID, ok := readTenantIDFromMutation(m, spec)
-					if !ok || strings.TrimSpace(orgID) == "" {
-						return nil, fmt.Errorf("%w: %s create requires non-empty %s", ErrTenantBoundary, entity, spec.Column)
-					}
-					if isTenantViewer && !isTransfer {
-						if viewer.OrganizationID() == "" || orgID != viewer.OrganizationID() {
-							return nil, fmt.Errorf("%w: %s create organization does not match active tenant viewer", ErrTenantBoundary, entity)
+					if spec.Kind == TenantScopeOptionalStandard {
+						if ok {
+							if strings.TrimSpace(orgID) == "" {
+								return nil, fmt.Errorf("%w: %s create requires non-empty %s when set", ErrTenantBoundary, entity, spec.Column)
+							}
+							if isTenantViewer && !isTransfer {
+								if viewer.OrganizationID() == "" || orgID != viewer.OrganizationID() {
+									return nil, fmt.Errorf("%w: %s create organization does not match active tenant viewer", ErrTenantBoundary, entity)
+								}
+							}
+						} else if isTenantViewer && !isTransfer {
+							return nil, fmt.Errorf("%w: %s create requires non-empty %s for tenant viewer", ErrTenantBoundary, entity, spec.Column)
+						}
+					} else {
+						if !ok || strings.TrimSpace(orgID) == "" {
+							return nil, fmt.Errorf("%w: %s create requires non-empty %s", ErrTenantBoundary, entity, spec.Column)
+						}
+						if isTenantViewer && !isTransfer {
+							if viewer.OrganizationID() == "" || orgID != viewer.OrganizationID() {
+								return nil, fmt.Errorf("%w: %s create organization does not match active tenant viewer", ErrTenantBoundary, entity)
+							}
 						}
 					}
 				}
