@@ -213,6 +213,21 @@
         "clients/apps/web/test/e2e/canvas.spec.ts",
         "clients/apps/web/test/e2e/editor-ux.spec.ts"
       ]
+    },
+    {
+      "id": "REG-16",
+      "riskId": "RISK-15",
+      "title": "Founder Hub ShotsAuth in-memory 10s session cache accepted revoked Shots sessions on /cloud/data/* and require_auth routes",
+      "discoveredDate": "2026-12-14",
+      "rootCause": "Commit e794769b85 (#836) added a 10-second process-local SessionCache to ShotsAuth::authenticate without out-of-band revocation invalidation from Shots, so /cloud/data/workspaces (shots.rs::principal) and require_auth routes (/sync/*, /v1/cloud-api/*) returned 200 after Shots session deletion.",
+      "systemicFix": "Removed the positive in-memory SessionCache from ShotsAuth::authenticate so all Founder Hub auth paths revalidate live against Shots on every request and fail closed with 401 immediately upon revocation.",
+      "goldenPaths": ["GP-01"],
+      "invariants": ["INV-02"],
+      "regressionTests": [
+        "founder-hub/crates/api-auth/src/shots.rs",
+        "founder-hub/apps/api/src/tests.rs",
+        "clients/apps/web/test/founder-hub-oauth.backend.ts"
+      ]
     }
   ]
 }

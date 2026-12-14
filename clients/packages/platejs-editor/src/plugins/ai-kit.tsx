@@ -1,19 +1,18 @@
 "use client";
 
 import { withAIBatch } from "@platejs/ai";
-import type { AIChatPluginConfig } from "@platejs/ai/react";
 import {
   AIChatPlugin,
   AIPlugin,
   applyAISuggestions,
   streamInsertChunk,
-  useChatChunk,
 } from "@platejs/ai/react";
 import { KEYS, PathApi } from "platejs";
-import { type PlateEditor, usePluginOption } from "platejs/react";
+import { type PlateEditor } from "platejs/react";
 import type React from "react";
 import { useEffect } from "react";
 import { useStickToBottom } from "use-stick-to-bottom";
+import { useOrderedChatChunk } from "./ai-chat-chunk";
 import { aiWriter, discardOwnAI, recordAISuggestions } from "./ai-ownership";
 import { AIMenu } from "../ui/ai-menu";
 import { AIAnchorElement, AILeaf } from "../ui/ai-node";
@@ -78,15 +77,15 @@ export const aiChatPlugin = AIChatPlugin.extend({
       setOptions({ contentRef, scrollRef });
     }, [contentRef, scrollRef, setOptions]);
 
-    const mode = usePluginOption(
-      { key: "aiChat" } as AIChatPluginConfig,
-      "mode"
-    );
-    const toolName = usePluginOption(AIChatPlugin, "toolName");
-
-    useChatChunk({
+    useOrderedChatChunk({
       onChunk: ({ chunk, isFirst, nodes, text }) => {
+        const mode = getOption("mode");
+        const toolName = getOption("toolName");
         if (isFirst && mode === "insert") {
+          const anchorBasePath =
+            editor.selection?.focus.path.slice(0, 1) ?? [
+              Math.max(0, editor.children.length - 1),
+            ];
           editor.tf.withoutSaving(() => {
             editor.tf.insertNodes(
               {
@@ -94,9 +93,7 @@ export const aiChatPlugin = AIChatPlugin.extend({
                 type: KEYS.aiChat,
               },
               {
-                at: PathApi.next(
-                  editor.selection?.focus.path.slice(0, 1) as number[]
-                ),
+                at: PathApi.next(anchorBasePath),
               }
             );
           });
