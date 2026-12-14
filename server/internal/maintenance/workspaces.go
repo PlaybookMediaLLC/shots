@@ -190,13 +190,22 @@ func (s *Store) purgeWorkspace(ctx context.Context, id, org string) error {
 			}
 		}
 		// Org-scoped Better Auth OAuth tokens/consents/clients (global clients have referenceId IS NULL).
-		for _, table := range []string{"oauthAccessToken", "oauthRefreshToken", "oauthConsent", "oauthClient"} {
+		oauthDeletes := []struct {
+			regclass string
+			query    string
+		}{
+			{`"oauthAccessToken"`, `DELETE FROM "oauthAccessToken" WHERE "referenceId"=$1`},
+			{`"oauthRefreshToken"`, `DELETE FROM "oauthRefreshToken" WHERE "referenceId"=$1`},
+			{`"oauthConsent"`, `DELETE FROM "oauthConsent" WHERE "referenceId"=$1`},
+			{`"oauthClient"`, `DELETE FROM "oauthClient" WHERE "referenceId"=$1`},
+		}
+		for _, target := range oauthDeletes {
 			var exists bool
-			if err := tx.QueryRowContext(ctx, `SELECT to_regclass($1) IS NOT NULL`, `"`+table+`"`).Scan(&exists); err != nil {
+			if err := tx.QueryRowContext(ctx, `SELECT to_regclass($1) IS NOT NULL`, target.regclass).Scan(&exists); err != nil {
 				return err
 			}
 			if exists {
-				if _, err := tx.ExecContext(ctx, `DELETE FROM "`+table+`" WHERE "referenceId"=$1`, org); err != nil {
+				if _, err := tx.ExecContext(ctx, target.query, org); err != nil {
 					return err
 				}
 			}

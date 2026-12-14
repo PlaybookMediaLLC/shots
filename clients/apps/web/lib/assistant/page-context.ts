@@ -54,15 +54,21 @@ export type PageContext = z.infer<typeof pageContextSchema>
 /** One item open on the page. */
 export type PageEntity = z.infer<typeof pageEntitySchema>
 
-// eslint-disable-next-line no-control-regex
-const CONTROL_CHARS = /[\u0000-\u001F\u007F-\u009F]/g
+function stripControlChars(value: string): string {
+  let out = ''
+  for (let i = 0; i < value.length; i++) {
+    const code = value.charCodeAt(i)
+    out += code <= 0x1f || (code >= 0x7f && code <= 0x9f) ? ' ' : value[i]
+  }
+  return out
+}
 
 /**
  * A line of page data: one line, without angle brackets or control chars, so a
  * name cannot close the block or pose as a new instruction.
  */
 const line = (value: string) =>
-  value.replace(CONTROL_CHARS, ' ').replace(/[<>]/g, '').replace(/\s+/g, ' ').trim()
+  stripControlChars(value).replace(/[<>]/g, '').replace(/\s+/g, ' ').trim()
 
 /** Sanitize a client-supplied active selection label before quoting it as untrusted data. */
 export function sanitizeSelection(selection: string | null | undefined): string {

@@ -82,6 +82,8 @@ export const aiChatPlugin = AIChatPlugin.extend({
         const mode = getOption("mode");
         const toolName = getOption("toolName");
         if (isFirst && mode === "insert") {
+          editor.setOption(AIChatPlugin, "_blockChunks", "");
+          editor.setOption(AIChatPlugin, "_blockPath", null);
           const anchorBasePath =
             editor.selection?.focus.path.slice(0, 1) ?? [
               Math.max(0, editor.children.length - 1),
