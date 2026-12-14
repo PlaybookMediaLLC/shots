@@ -3,8 +3,13 @@ import { headers } from 'next/headers'
 import { notFound, redirect } from 'next/navigation'
 import { PlatformShell } from '@/components/platform-shell/PlatformShell'
 import { WorkspaceSettings } from '@/components/workspace/WorkspaceSettings'
-import { findFounderHubPage } from '@/components/settings/founder-hub/pages'
-import { findSettingsSection, findSocialSetPage } from '@/components/workspace/settings-sections'
+import { FOUNDER_HUB_PAGES, findFounderHubPage } from '@/components/settings/founder-hub/pages'
+import {
+  SOCIAL_SET_PAGES,
+  findSettingsSection,
+  findSocialSetPage,
+  resolveLegacySettingsRedirect,
+} from '@/components/workspace/settings-sections'
 import { MCP_URL } from '@/lib/agents/mcp-clients'
 import { contentDraftsEnabled } from '@/lib/content-drafts/flag'
 import { getLocalizedPath, getPageAccess } from '@/lib/auth/page-access'
@@ -14,12 +19,23 @@ type WorkspacePageProps = {
   searchParams: Promise<Record<string, string | string[] | undefined>>
 }
 
-/** Release automation moved to Workflows; old links and GitHub returns keep working. */
-const MOVED_SECTIONS: Record<string, string> = { 'release-automation': '/workflows' }
-
 export async function generateMetadata({ params }: WorkspacePageProps): Promise<Metadata> {
   const { section } = await params
   const found = findSettingsSection(section?.[0])
+  if (found?.id === 'founder-hub') {
+    const subId = findFounderHubPage(section?.[1])
+    const subMeta = subId ? FOUNDER_HUB_PAGES.find((item) => item.id === subId) : undefined
+    return {
+      title: subMeta ? `${subMeta.title} · Founder Hub` : 'Founder Hub · Settings',
+    }
+  }
+  if (found?.id === 'social-sets' && section && section.length >= 2) {
+    const subSlug = findSocialSetPage(section[2])
+    const subMeta = SOCIAL_SET_PAGES.find((item) => item.slug === subSlug)
+    return {
+      title: subMeta ? `${subMeta.title} · Profiles · Settings` : 'Profiles · Settings',
+    }
+  }
   return { title: `${found?.title ?? 'Settings'} · Settings` }
 }
 
@@ -45,7 +61,7 @@ function resolveSection(segments: string[] | undefined) {
 
 export default async function WorkspacePage({ params, searchParams }: WorkspacePageProps) {
   const [{ locale, section: segments }, requestHeaders] = await Promise.all([params, headers()])
-  const moved = segments?.length === 1 ? MOVED_SECTIONS[segments[0]] : undefined
+  const moved = resolveLegacySettingsRedirect(segments)
   if (moved) {
     const query = new URLSearchParams()
     for (const [key, value] of Object.entries(await searchParams)) {

@@ -1,5 +1,6 @@
 'use client'
 
+import Link from 'next/link'
 import { type FormEvent, useCallback, useEffect, useState } from 'react'
 import { z } from 'zod'
 import { Group, Pill, Row, Section } from '@/components/platform-ui'
@@ -152,7 +153,16 @@ export function WorkspaceDeveloperSettings({ canManage }: WorkspaceDeveloperSett
     <div className="flex flex-col gap-10">
       {newKey ? <NewKeyNotice apiKey={newKey} onDismiss={() => setNewKey(null)} /> : null}
       <Section
-        description="Keys are shown once. Revoke a key when it is no longer needed. OAuth-connected AI agents live in Agents & API keys."
+        description={
+          <>
+            Keys are shown once. Revoke a key when it is no longer needed. OAuth-connected AI agents
+            live in{' '}
+            <Link className="underline underline-offset-4" href="/settings/ai-agents">
+              Agents &amp; API keys
+            </Link>
+            .
+          </>
+        }
         title="Organization API keys"
       >
         <Group>
@@ -202,7 +212,10 @@ function NewKeyNotice({ apiKey, onDismiss }: { apiKey: string; onDismiss: () => 
   }
 
   return (
-    <div className="flex flex-col gap-3 rounded-2xl bg-emerald-500/5 p-5 ring-1 ring-emerald-500/20">
+    <div
+      className="flex flex-col gap-3 rounded-2xl bg-emerald-500/5 p-5 ring-1 ring-emerald-500/20"
+      role="status"
+    >
       <p className="text-sm font-medium text-foreground">
         Copy this API key now. It cannot be shown again.
       </p>

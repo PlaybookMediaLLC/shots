@@ -125,14 +125,17 @@ test('settings search groups destinations and workspace creation lives in the wo
   await openWorkspaceSetting(page, 'General')
   const navigation = page.getByRole('navigation', { name: 'Settings sections', exact: true })
   await expect(navigation.getByText('Brand & publishing', { exact: true })).toBeVisible()
-  await expect(navigation.getByTestId('settings-more-trigger')).toHaveAttribute(
-    'aria-expanded',
-    'false'
-  )
+  const primaryLinks = navigation.locator('> div[role="group"] > a')
+  expect(await primaryLinks.count()).toBeLessThanOrEqual(12)
+  await expect(navigation.getByRole('link', { name: 'Founder Hub', exact: true })).toHaveCount(0)
+  const moreTrigger = navigation.getByTestId('settings-more-trigger')
+  await expect(moreTrigger).toContainText('Advanced & Enterprise')
+  await expect(moreTrigger).toHaveAttribute('aria-expanded', 'false')
   await expect(navigation.getByRole('link', { name: 'Create workspace' })).toHaveCount(0)
   await navigation.getByRole('searchbox', { name: 'Search settings' }).fill('billing')
   await expect(navigation.getByRole('link')).toHaveCount(1)
   await navigation.getByRole('link', { name: 'Billing', exact: true }).click()
+  await expect(page.getByRole('navigation', { name: 'Settings breadcrumb' })).toBeVisible()
   await expect(page.getByText('Links in X posts', { exact: true })).toBeVisible()
   await expect(page.getByText('Monthly allowances & credits', { exact: true })).toBeVisible()
   await expect(page.getByText(/Allowances reset .* at 00:00 UTC/)).toBeVisible()
@@ -165,35 +168,46 @@ test('a brand draft survives reload and is published only by the publish action'
   await expect(page.getByRole('button', { name: 'Publish visual brand kit' })).toBeDisabled()
 })
 
-test('an invalid publishing time cannot submit an older time', async ({ page, workspace }) => {
+test('settings deduplicate overlapping controls, use plain copy, and redirect legacy slugs', async ({
+  app,
+  page,
+}) => {
+  // General no longer duplicates AI enablement or Default publishing time; links point to canonical homes.
   await openWorkspaceSetting(page, 'General')
-  const time = page.getByLabel('Default publishing time', { exact: true })
-  await time.fill('10:30')
-  await time.blur()
-  await page.getByLabel('Description', { exact: true }).fill('Time validation regression')
-  await time.fill('nonsense')
-  await time.blur()
-  await expect(time).toHaveAttribute('aria-invalid', 'true')
-  const before = await db.row<{ defaultPublishTime: string }>(
-    'SELECT "defaultPublishTime" FROM workspace_settings WHERE "organizationId" = $1',
-    [workspace.id]
+  await expect(page.getByLabel('Default publishing time', { exact: true })).toHaveCount(0)
+  await expect(page.getByRole('checkbox', { name: 'Let AI draft campaigns' })).toHaveCount(0)
+  await expect(page.getByRole('link', { name: 'Manage queue schedule' })).toHaveAttribute(
+    'href',
+    '/settings/queue-schedule'
   )
-  await page.getByRole('button', { name: 'Save workspace' }).click()
-  await expect(time).toBeFocused()
-  expect(
-    await db.row(
-      'SELECT "defaultPublishTime" FROM workspace_settings WHERE "organizationId" = $1',
-      [workspace.id]
-    )
-  ).toEqual(before)
-  await time.fill('11:15')
-  await time.blur()
-  await page.getByRole('button', { name: 'Save workspace' }).click()
-  await expect(page.getByText('Workspace details updated.')).toBeVisible()
-  expect(
-    await db.row(
-      'SELECT "defaultPublishTime" FROM workspace_settings WHERE "organizationId" = $1',
-      [workspace.id]
-    )
-  ).toMatchObject({ defaultPublishTime: '11:15' })
+  await expect(page.getByRole('link', { name: 'Manage AI' })).toHaveAttribute(
+    'href',
+    '/settings/ai-models'
+  )
+
+  // Publishing Preferences follows Appearance time format and hides internal worker/codec jargon.
+  await openWorkspaceSetting(page, 'Preferences')
+  await expect(page.getByRole('switch', { name: '24-hour time format' })).toHaveCount(0)
+  await expect(page.getByText('Worker inactive')).toHaveCount(0)
+  await expect(page.getByText(/H\.264\/AAC/)).toHaveCount(0)
+  await expect(page.getByRole('link', { name: 'Change in Appearance' })).toHaveAttribute(
+    'href',
+    '/settings/appearance'
+  )
+
+  // AI Models uses plain-English copy instead of AES-256-GCM / unexplained BYOK jargon.
+  await openWorkspaceSetting(page, 'Models & usage')
+  await expect(page.getByText(/AES-256-GCM/)).toHaveCount(0)
+  await expect(page.getByRole('heading', { name: 'Use your own OpenRouter key' })).toBeVisible()
+
+  // Legacy slugs redirect cleanly without 404s.
+  for (const [legacy, expected] of [
+    ['/settings/preferences', /\/settings\/appearance$/],
+    ['/settings/webhooks', /\/settings\/developers$/],
+    ['/settings/team', /\/settings\/members$/],
+    ['/settings/schedule', /\/settings\/queue-schedule$/],
+  ] as const) {
+    await app.open(legacy)
+    await expect(page).toHaveURL(expected)
+  }
 })

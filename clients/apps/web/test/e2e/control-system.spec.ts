@@ -74,7 +74,8 @@ test('one time-zone picker finds a city, and times read the way they are typed',
   // The main label never shows a raw IANA name.
   await expect(zone).not.toContainText('/')
 
-  const time = page.getByLabel('Default publishing time', { exact: true })
+  await app.open('/settings/queue-schedule')
+  const time = page.getByLabel('Time to add', { exact: true })
   await time.fill('930p')
   await time.blur()
   await expect(time).toHaveValue('9:30 PM')

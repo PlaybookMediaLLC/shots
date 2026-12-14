@@ -19,6 +19,7 @@ import {
   SelectItem,
 } from '@/components/ui/select'
 import { settingsRequest, settingsErrorMessage } from '@/lib/settings/client'
+import { SettingsBreadcrumb } from './SettingsBreadcrumb'
 import { FOUNDER_HUB_PAGE_ICONS } from './founder-hub/page-icons'
 import { FOUNDER_HUB_PAGES, type FounderHubPage } from './founder-hub/pages'
 import {
@@ -256,9 +257,20 @@ function SettingsSurface({
               {currentMeta ? `${currentMeta.title} · Founder Hub` : 'Founder Hub'}
             </h1>
           ) : null}
-          <div className="flex min-w-0 items-center gap-2">
+          <div className="flex min-w-0 flex-wrap items-center gap-3">
             {!isHubMode ? (
-              <span className="text-sm font-medium">Shots Founder Hub</span>
+              <>
+                <SettingsBreadcrumb
+                  items={[
+                    { href: '/settings', label: 'Settings' },
+                    { href: '/settings/founder-hub', label: 'Shots Founder Hub' },
+                    ...(currentMeta ? [{ label: currentMeta.title }] : []),
+                  ]}
+                />
+                <ButtonLink className="h-7 shrink-0 text-xs" href="/hub" size="sm" variant="ghost">
+                  Open Founder Hub
+                </ButtonLink>
+              </>
             ) : (
               <nav
                 aria-label="Founder Hub breadcrumb"

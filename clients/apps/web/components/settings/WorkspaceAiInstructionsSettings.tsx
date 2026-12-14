@@ -97,17 +97,17 @@ export function WorkspaceAiInstructionsSettings({
   return (
     <form className="flex flex-col gap-10" onSubmit={handleSubmit}>
       <Section
-        description="Standing instructions apply automatically across Ask AI and in-editor copilots."
+        description="Standing workflow and formatting rules apply automatically across Ask AI and editor assistants."
         title="Rule precedence"
       >
         <Group>
           <Row
-            description="Prohibited claims, banned phrases, and required brand voice always win. Instructions below never override them."
+            description="Canonical workspace tone, audience, and prohibited terms always win. Instructions below never override them."
             label="1. Brand voice & prohibited terms"
             layout="inline"
           >
             <div className="flex items-center gap-2">
-              <Pill tone="green">Locked</Pill>
+              <Pill tone="green">Canonical</Pill>
               <SidebarLink
                 className="text-xs font-medium text-muted-foreground underline underline-offset-4 hover:text-foreground"
                 href="/settings/brand-kit"
@@ -117,15 +117,15 @@ export function WorkspaceAiInstructionsSettings({
             </div>
           </Row>
           <Row
-            description="Applies to every workspace member across unified Ask AI surfaces."
-            label="2. Workspace instructions"
+            description="Applies to every workspace member across Ask AI and editor assistants for formatting and workflow conventions."
+            label="2. Workspace workflow instructions"
             layout="inline"
           >
             <Pill tone="blue">Below</Pill>
           </Row>
           <Row
-            description="Per-profile tone overrides when drafting for a specific publishing identity."
-            label="3. Publishing profile style"
+            description="Optional per-profile override when drafting for a specific publishing identity."
+            label="3. Optional profile override"
             layout="inline"
           >
             <SidebarLink

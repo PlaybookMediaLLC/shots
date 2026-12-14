@@ -5,7 +5,7 @@ import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { type FormEvent, useEffect, useRef, useState } from 'react'
 import { toast } from 'sonner'
-import { Group, Pill, Row, Section } from '@/components/platform-ui'
+import { Group, Row, Section } from '@/components/platform-ui'
 import { SaveStatus, useSaveState } from '@/components/settings/controls'
 import { usePreferences } from '@/components/settings/PreferencesProvider'
 import { Alert, AlertDescription } from '@/components/ui/alert'
@@ -31,8 +31,9 @@ type PublishingPreferencesSettingsProps = {
 
 /**
  * Publishing Preferences (`/settings/publishing-preferences`):
- * - Platform Preferences: filename-as-caption (personal), 24-hour time format
- *   (personal, synced with Appearance), and server-side video processing (workspace).
+ * - Platform Preferences: filename-as-caption (personal), time-format link to
+ *   Appearance (single canonical clock setting), and server-side video
+ *   optimization (workspace).
  * - Weekly Posting Goal: workspace weekly post target with current-week progress.
  */
 export function PublishingPreferencesSettings({
@@ -47,7 +48,6 @@ export function PublishingPreferencesSettings({
   const twelveHour = useTwelveHour()
 
   const [filenameState, runFilename] = useSaveState()
-  const [clockState, runClock] = useSaveState()
   const [videoState, runVideo] = useSaveState()
 
   const initialProcessVideos = organization.workspaceSettings?.processVideosOnServer ?? true
@@ -86,7 +86,14 @@ export function PublishingPreferencesSettings({
     staleTime: 60_000,
   })
 
-  const use24Hour = prefsStatus === 'ready' && !twelveHour
+  const timeFormatSummary =
+    preferences?.timeFormat === '24h'
+      ? '24-hour (14:30)'
+      : preferences?.timeFormat === '12h'
+        ? '12-hour (2:30 PM)'
+        : twelveHour
+          ? 'Automatic (12-hour)'
+          : 'Automatic (24-hour)'
 
   const toggleProcessVideos = (checked: boolean) => {
     if (videoSaving || !canManage) return
@@ -196,42 +203,27 @@ export function PublishingPreferencesSettings({
           </Row>
 
           <Row
-            description={
-              <>
-                Display times in 24-hour format (14:30) instead of 12-hour format (2:30 PM). Syncs
-                with{' '}
-                <Link className="underline" href="/settings/appearance">
-                  Appearance
-                </Link>
-                .
-              </>
-            }
-            label={
-              <span className="flex items-center gap-2">
-                24-hour time format <SaveStatus state={clockState} />
-              </span>
-            }
+            description="Publishing calendars and queues follow your global Appearance time format."
+            label="Time format"
+            layout="inline"
           >
-            <Switch
-              aria-label="24-hour time format"
-              checked={use24Hour}
-              disabled={prefsStatus !== 'ready'}
-              onCheckedChange={(on) =>
-                void runClock(() => savePersonal({ timeFormat: on ? '24h' : '12h' }))
-              }
-            />
+            <div className="flex flex-wrap items-center justify-end gap-2.5">
+              <span className="text-sm text-muted-foreground">{timeFormatSummary}</span>
+              <Button asChild size="sm" variant="outline">
+                <Link href="/settings/appearance">Change in Appearance</Link>
+              </Button>
+            </div>
           </Row>
 
           <Row
             description={
               videoProcessingAvailable
-                ? 'Automatically normalize uploaded videos to platform-safe H.264/AAC profiles on our servers before publishing. New drafts inherit this workspace default.'
-                : 'Workspace default for server-side video normalization (H.264/AAC). Your preference is saved; server-side video transcoding is currently inactive on this deployment.'
+                ? 'Automatically optimize uploaded videos on our servers so they play reliably on every social platform. New drafts inherit this workspace default.'
+                : 'Optimize uploaded videos on our servers before publishing. Your preference is saved and applies automatically when server video optimization is available.'
             }
             label={
               <span className="flex flex-wrap items-center gap-2">
                 Process videos on our servers
-                {!videoProcessingAvailable ? <Pill>Worker inactive</Pill> : null}
                 <SaveStatus state={videoState} />
               </span>
             }
