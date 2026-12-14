@@ -161,6 +161,7 @@ func validReleaseBrief(title, benefit string, audience, description *string, url
 }
 
 func (c *Configuration) ListReleases(ctx context.Context, actor Actor, limit int, searches ...string) ([]ReleaseListItem, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.AuthorizeRead(ctx, actor); err != nil {
 		return nil, err
 	}
@@ -189,6 +190,7 @@ func (c *Configuration) ListReleases(ctx context.Context, actor Actor, limit int
 }
 
 func (c *Configuration) GetRelease(ctx context.Context, actor Actor, id string) (*ReleaseDetail, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.AuthorizeRead(ctx, actor); err != nil {
 		return nil, err
 	}
@@ -234,6 +236,7 @@ func (c *Configuration) GetRelease(ctx context.Context, actor Actor, id string) 
 }
 
 func (c *Configuration) CreateRelease(ctx context.Context, actor Actor, input CreateReleaseInput) (*ReleaseCreation, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeRoles(ctx, actor,
 		"owner", "admin", "creator"); err != nil {
 		return nil, err
@@ -333,6 +336,7 @@ func createReleaseInTx(ctx context.Context, tx *ent.Tx, actor Actor, input Creat
 }
 
 func (c *Configuration) UpdateRelease(ctx context.Context, actor Actor, id string, input UpdateReleaseInput) (*ReleaseDetail, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeRoles(ctx, actor,
 		"owner", "admin", "creator"); err != nil {
 		return nil, err

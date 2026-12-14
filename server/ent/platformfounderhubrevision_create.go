@@ -49,7 +49,9 @@ func (_c *PlatformFounderHubRevisionCreate) Mutation() *PlatformFounderHubRevisi
 
 // Save creates the PlatformFounderHubRevision in the database.
 func (_c *PlatformFounderHubRevisionCreate) Save(ctx context.Context) (*PlatformFounderHubRevision, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -76,11 +78,12 @@ func (_c *PlatformFounderHubRevisionCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *PlatformFounderHubRevisionCreate) defaults() {
+func (_c *PlatformFounderHubRevisionCreate) defaults() error {
 	if _, ok := _c.mutation.Revision(); !ok {
 		v := platformfounderhubrevision.DefaultRevision
 		_c.mutation.SetRevision(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.

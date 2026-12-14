@@ -102,7 +102,9 @@ func (_c *BrandKitCreate) Mutation() *BrandKitMutation {
 
 // Save creates the BrandKit in the database.
 func (_c *BrandKitCreate) Save(ctx context.Context) (*BrandKit, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -129,19 +131,26 @@ func (_c *BrandKitCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *BrandKitCreate) defaults() {
+func (_c *BrandKitCreate) defaults() error {
 	if _, ok := _c.mutation.Status(); !ok {
 		v := brandkit.DefaultStatus
 		_c.mutation.SetStatus(v)
 	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if brandkit.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized brandkit.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := brandkit.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
 	if _, ok := _c.mutation.UpdatedAt(); !ok {
+		if brandkit.DefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized brandkit.DefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := brandkit.DefaultUpdatedAt()
 		_c.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.

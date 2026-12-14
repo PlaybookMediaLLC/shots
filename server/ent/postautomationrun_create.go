@@ -164,7 +164,9 @@ func (_c *PostAutomationRunCreate) Mutation() *PostAutomationRunMutation {
 
 // Save creates the PostAutomationRun in the database.
 func (_c *PostAutomationRunCreate) Save(ctx context.Context) (*PostAutomationRun, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -191,7 +193,7 @@ func (_c *PostAutomationRunCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *PostAutomationRunCreate) defaults() {
+func (_c *PostAutomationRunCreate) defaults() error {
 	if _, ok := _c.mutation.Status(); !ok {
 		v := postautomationrun.DefaultStatus
 		_c.mutation.SetStatus(v)
@@ -201,13 +203,20 @@ func (_c *PostAutomationRunCreate) defaults() {
 		_c.mutation.SetAttempts(v)
 	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if postautomationrun.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized postautomationrun.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := postautomationrun.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
 	if _, ok := _c.mutation.UpdatedAt(); !ok {
+		if postautomationrun.DefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized postautomationrun.DefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := postautomationrun.DefaultUpdatedAt()
 		_c.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.

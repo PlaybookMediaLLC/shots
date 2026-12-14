@@ -4,6 +4,7 @@ package ent
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"math"
 
@@ -329,6 +330,12 @@ func (_q *PlatformSlackInstallationQuery) prepareQuery(ctx context.Context) erro
 			return err
 		}
 		_q.sql = prev
+	}
+	if platformslackinstallation.Policy == nil {
+		return errors.New("ent: uninitialized platformslackinstallation.Policy (forgotten import ent/runtime?)")
+	}
+	if err := platformslackinstallation.Policy.EvalQuery(ctx, _q); err != nil {
+		return err
 	}
 	return nil
 }

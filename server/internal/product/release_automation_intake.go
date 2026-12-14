@@ -35,6 +35,7 @@ type GitHubEventAcceptance struct {
 // All tenant receipts and dispatch intents commit atomically: a failed fan-out
 // has no partial effects, and a redelivery can safely retry the whole envelope.
 func (c *Configuration) AcceptGitHubEvent(ctx context.Context, input AcceptGitHubEventInput) (result *GitHubEventAcceptance, resultErr error) {
+	ctx = withSystemViewer(ctx, "webhook:github-event")
 	started := time.Now()
 	defer func() {
 		accepted, duplicates, status := 0, 0, "ignored"

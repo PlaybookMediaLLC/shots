@@ -122,6 +122,7 @@ type LaunchCampaign struct {
 }
 
 func (c *Configuration) GetLaunchCampaign(ctx context.Context, actor Actor, id string) (*LaunchCampaign, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.AuthorizeRead(ctx, actor); err != nil {
 		return nil, err
 	}
@@ -164,6 +165,7 @@ func (c *Configuration) GetLaunchCampaign(ctx context.Context, actor Actor, id s
 // GetLaunchBrand returns the newest active brand kit and the brand voice.
 // Any member may read them: every launch stage writes in the brand.
 func (c *Configuration) GetLaunchBrand(ctx context.Context, actor Actor) (*ent.BrandKit, *ent.BrandProfile, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.AuthorizeRead(ctx, actor); err != nil {
 		return nil, nil, err
 	}
@@ -219,6 +221,7 @@ type SaveLaunchSpecInput struct {
 
 // ListLaunchSpecs returns a release's 30 newest spec versions, newest first.
 func (c *Configuration) ListLaunchSpecs(ctx context.Context, actor Actor, releaseID string) ([]LaunchSpec, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.AuthorizeRead(ctx, actor); err != nil {
 		return nil, err
 	}
@@ -235,6 +238,7 @@ func (c *Configuration) ListLaunchSpecs(ctx context.Context, actor Actor, releas
 }
 
 func (c *Configuration) GetLaunchSpec(ctx context.Context, actor Actor, id string) (*LaunchSpec, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.AuthorizeRead(ctx, actor); err != nil {
 		return nil, err
 	}
@@ -251,6 +255,7 @@ func (c *Configuration) GetLaunchSpec(ctx context.Context, actor Actor, id strin
 
 // SaveLaunchSpec stores a new spec version for the release.
 func (c *Configuration) SaveLaunchSpec(ctx context.Context, actor Actor, releaseID string, input SaveLaunchSpecInput) (*LaunchSpec, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeRoles(ctx, actor, launchEditRoles...); err != nil {
 		return nil, err
 	}
@@ -321,6 +326,7 @@ func (c *Configuration) SaveLaunchSpec(ctx context.Context, actor Actor, release
 // ApproveLaunchSpec approves one version and supersedes the release's
 // previously approved one.
 func (c *Configuration) ApproveLaunchSpec(ctx context.Context, actor Actor, id string) (*LaunchSpec, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeDecision(ctx, actor, launchApproveRoles...); err != nil {
 		return nil, err
 	}
@@ -410,6 +416,7 @@ type SaveLaunchPlanInput struct {
 
 // ListLaunchPlans returns a campaign's 30 newest plan versions, newest first.
 func (c *Configuration) ListLaunchPlans(ctx context.Context, actor Actor, campaignID string) ([]LaunchPlan, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.AuthorizeRead(ctx, actor); err != nil {
 		return nil, err
 	}
@@ -426,6 +433,7 @@ func (c *Configuration) ListLaunchPlans(ctx context.Context, actor Actor, campai
 }
 
 func (c *Configuration) GetLaunchPlan(ctx context.Context, actor Actor, campaignID, id string) (*LaunchPlan, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.AuthorizeRead(ctx, actor); err != nil {
 		return nil, err
 	}
@@ -443,6 +451,7 @@ func (c *Configuration) GetLaunchPlan(ctx context.Context, actor Actor, campaign
 
 // SaveLaunchPlan stores a new plan version for the campaign.
 func (c *Configuration) SaveLaunchPlan(ctx context.Context, actor Actor, campaignID string, input SaveLaunchPlanInput) (*LaunchPlan, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeRoles(ctx, actor, launchEditRoles...); err != nil {
 		return nil, err
 	}
@@ -509,6 +518,7 @@ func (c *Configuration) SaveLaunchPlan(ctx context.Context, actor Actor, campaig
 // ApproveLaunchPlan approves one version and supersedes the campaign's
 // previously approved one.
 func (c *Configuration) ApproveLaunchPlan(ctx context.Context, actor Actor, id string) (*LaunchPlan, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeDecision(ctx, actor, launchApproveRoles...); err != nil {
 		return nil, err
 	}
@@ -594,6 +604,7 @@ type LaunchPostsResult struct {
 // become content angles (appended, so an earlier run's posts keep theirs)
 // and each post records its angle key, phase, and spec and plan versions.
 func (c *Configuration) SaveLaunchPosts(ctx context.Context, actor Actor, campaignID string, input SaveLaunchPostsInput) (*LaunchPostsResult, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeRoles(ctx, actor, launchEditRoles...); err != nil {
 		return nil, err
 	}
@@ -739,6 +750,7 @@ type LaunchRevisionApplied struct {
 }
 
 func (c *Configuration) CreateLaunchRevision(ctx context.Context, actor Actor, campaignID string, input CreateLaunchRevisionInput) (*LaunchRevision, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeRoles(ctx, actor, launchEditRoles...); err != nil {
 		return nil, err
 	}
@@ -778,6 +790,7 @@ func (c *Configuration) CreateLaunchRevision(ctx context.Context, actor Actor, c
 
 // ListLaunchRevisions returns a campaign's 50 newest proposals.
 func (c *Configuration) ListLaunchRevisions(ctx context.Context, actor Actor, campaignID string) ([]LaunchRevision, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.AuthorizeRead(ctx, actor); err != nil {
 		return nil, err
 	}
@@ -794,6 +807,7 @@ func (c *Configuration) ListLaunchRevisions(ctx context.Context, actor Actor, ca
 }
 
 func (c *Configuration) GetLaunchRevision(ctx context.Context, actor Actor, id string) (*LaunchRevision, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.AuthorizeRead(ctx, actor); err != nil {
 		return nil, err
 	}
@@ -837,6 +851,7 @@ func decideLaunchRevision(ctx context.Context, tx *ent.Tx, actor Actor, id strin
 // ApplyLaunchRevision applies the primary change and the chosen related
 // changes, all or nothing, and returns the designs that need a new render.
 func (c *Configuration) ApplyLaunchRevision(ctx context.Context, actor Actor, id string, input ApplyLaunchRevisionInput) (*LaunchRevisionApplied, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeRoles(ctx, actor, launchEditRoles...); err != nil {
 		return nil, err
 	}
@@ -1161,6 +1176,7 @@ func moveLaunchPosts(ctx context.Context, tx *ent.Tx, revision *ent.CampaignRevi
 }
 
 func (c *Configuration) DiscardLaunchRevision(ctx context.Context, actor Actor, id string) (*LaunchRevision, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeRoles(ctx, actor, launchEditRoles...); err != nil {
 		return nil, err
 	}
@@ -1185,6 +1201,7 @@ func (c *Configuration) DiscardLaunchRevision(ctx context.Context, actor Actor, 
 
 // SetLaunchDesignCritique stores the review of a design's latest render.
 func (c *Configuration) SetLaunchDesignCritique(ctx context.Context, actor Actor, id string, critique map[string]any) error {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeRoles(ctx, actor, launchEditRoles...); err != nil {
 		return err
 	}
@@ -1231,6 +1248,7 @@ type LaunchPreferenceExamples struct {
 // GetLaunchPreferences returns the workspace's review history, newest
 // first: approved and rejected posts and applied revisions.
 func (c *Configuration) GetLaunchPreferences(ctx context.Context, actor Actor) (*LaunchPreferenceExamples, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.AuthorizeRead(ctx, actor); err != nil {
 		return nil, err
 	}
@@ -1309,6 +1327,7 @@ type FinishLaunchRunInput struct {
 // StartLaunchRun records a background AI run. One run of each kind per
 // campaign at a time, except revisions. It needs the workspace's AI switch on.
 func (c *Configuration) StartLaunchRun(ctx context.Context, actor Actor, campaignID, kind string) (*LaunchRunRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeRoles(ctx, actor, launchEditRoles...); err != nil {
 		return nil, err
 	}
@@ -1382,6 +1401,7 @@ func (c *Configuration) startLaunchRun(ctx context.Context, actor Actor, campaig
 }
 
 func (c *Configuration) FinishLaunchRun(ctx context.Context, actor Actor, id string, input FinishLaunchRunInput) error {
+	ctx = ensureActorViewer(ctx, actor)
 	if _, err := c.authorizeLaunchRun(ctx, actor, id); err != nil {
 		return err
 	}
@@ -1423,6 +1443,7 @@ func (c *Configuration) FinishLaunchRun(ctx context.Context, actor Actor, id str
 // HeartbeatLaunchRun records that a run's worker is alive and reports whether
 // the run is still RUNNING. A worker stops when it is not.
 func (c *Configuration) HeartbeatLaunchRun(ctx context.Context, actor Actor, id string) (bool, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if _, err := c.authorizeLaunchRun(ctx, actor, id); err != nil {
 		return false, err
 	}
@@ -1442,6 +1463,7 @@ func (c *Configuration) HeartbeatLaunchRun(ctx context.Context, actor Actor, id 
 // pipeline run ends FAILED with "Cancelled.", which is what the web released
 // with SDK 0.1.13 renders.
 func (c *Configuration) CancelLaunchRun(ctx context.Context, actor Actor, id string) (bool, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if _, err := c.authorizeLaunchRun(ctx, actor, id); err != nil {
 		return false, err
 	}
@@ -1486,6 +1508,7 @@ func (c *Configuration) launchRunExists(ctx context.Context, actor Actor, id str
 }
 
 func (c *Configuration) GetLaunchRun(ctx context.Context, actor Actor, id string) (*LaunchRunRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.AuthorizeRead(ctx, actor); err != nil {
 		return nil, err
 	}
@@ -1502,6 +1525,7 @@ func (c *Configuration) GetLaunchRun(ctx context.Context, actor Actor, id string
 
 // ListLaunchRuns returns a campaign's 40 newest runs.
 func (c *Configuration) ListLaunchRuns(ctx context.Context, actor Actor, campaignID string) ([]LaunchRunRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.AuthorizeRead(ctx, actor); err != nil {
 		return nil, err
 	}

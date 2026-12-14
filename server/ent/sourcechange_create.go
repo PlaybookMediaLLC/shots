@@ -166,7 +166,9 @@ func (_c *SourceChangeCreate) Mutation() *SourceChangeMutation {
 
 // Save creates the SourceChange in the database.
 func (_c *SourceChangeCreate) Save(ctx context.Context) (*SourceChange, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -193,7 +195,7 @@ func (_c *SourceChangeCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *SourceChangeCreate) defaults() {
+func (_c *SourceChangeCreate) defaults() error {
 	if _, ok := _c.mutation.Body(); !ok {
 		v := sourcechange.DefaultBody
 		_c.mutation.SetBody(v)
@@ -211,13 +213,20 @@ func (_c *SourceChangeCreate) defaults() {
 		_c.mutation.SetImageUrls(v)
 	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if sourcechange.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized sourcechange.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := sourcechange.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
 	if _, ok := _c.mutation.UpdatedAt(); !ok {
+		if sourcechange.DefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized sourcechange.DefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := sourcechange.DefaultUpdatedAt()
 		_c.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.

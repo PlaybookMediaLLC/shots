@@ -110,7 +110,9 @@ func (_c *ContentBatchCreate) Mutation() *ContentBatchMutation {
 
 // Save creates the ContentBatch in the database.
 func (_c *ContentBatchCreate) Save(ctx context.Context) (*ContentBatch, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -137,15 +139,22 @@ func (_c *ContentBatchCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *ContentBatchCreate) defaults() {
+func (_c *ContentBatchCreate) defaults() error {
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if contentbatch.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized contentbatch.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := contentbatch.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
 	if _, ok := _c.mutation.UpdatedAt(); !ok {
+		if contentbatch.DefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized contentbatch.DefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := contentbatch.DefaultUpdatedAt()
 		_c.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.

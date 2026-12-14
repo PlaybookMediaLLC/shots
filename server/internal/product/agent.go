@@ -38,6 +38,7 @@ const launchStepSummaryMax = 16 << 10
 // AIAgentEnabled reports the workspace's AI kill switch. A workspace without
 // a settings row has the default: on.
 func (c *Configuration) AIAgentEnabled(ctx context.Context, organizationID string) (bool, error) {
+	ctx = ensureOrgViewer(ctx, organizationID)
 	if err := c.requireWorkspaceFeature(ctx, organizationID, "workspace:paid"); err != nil {
 		var gate *FeatureNotEntitledError
 		if errors.As(err, &gate) {
@@ -57,6 +58,7 @@ func (c *Configuration) AIAgentEnabled(ctx context.Context, organizationID strin
 
 // RequireAIAgent answers 403 when the workspace turned AI off.
 func (c *Configuration) RequireAIAgent(ctx context.Context, actor Actor) error {
+	ctx = ensureActorViewer(ctx, actor)
 	enabled, err := c.AIAgentEnabled(ctx, actor.OrganizationID)
 	if err != nil {
 		return err
@@ -79,6 +81,7 @@ type StartAgentRunInput struct {
 // workspace's AI switch on. With a campaign, one run of the kind per campaign
 // at a time; without one, no slot is held.
 func (c *Configuration) StartAgentRun(ctx context.Context, actor Actor, input StartAgentRunInput) (*LaunchRunRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	var err error
 	if input.Kind == "conversation" {
 		err = c.AuthorizeRead(ctx, actor)
@@ -176,6 +179,7 @@ func nullJSON(value json.RawMessage) json.RawMessage {
 // AppendLaunchRunStep records one step of a run of this workspace. The
 // caller needs the same rights as finishing or heartbeating the run.
 func (c *Configuration) AppendLaunchRunStep(ctx context.Context, actor Actor, runID string, input LaunchRunStepInput) (*LaunchRunStepRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if _, err := c.authorizeLaunchRun(ctx, actor, runID); err != nil {
 		return nil, err
 	}
@@ -225,6 +229,7 @@ func (c *Configuration) AppendLaunchRunStep(ctx context.Context, actor Actor, ru
 
 // ListLaunchRunSteps returns a run's trace in step order, up to 500 steps.
 func (c *Configuration) ListLaunchRunSteps(ctx context.Context, actor Actor, runID string) ([]LaunchRunStepRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.AuthorizeRead(ctx, actor); err != nil {
 		return nil, err
 	}

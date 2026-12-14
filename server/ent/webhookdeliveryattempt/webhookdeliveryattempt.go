@@ -63,7 +63,8 @@ func ValidColumn(column string) bool {
 //
 //	import _ "github.com/PlaybookMediaLLC/screenshot-studio/services/ent/runtime"
 var (
-	Hooks [1]ent.Hook
+	Hooks  [2]ent.Hook
+	Policy ent.Policy
 )
 
 // Outcome defines the type for the "outcome" enum field.

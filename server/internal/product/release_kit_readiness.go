@@ -96,6 +96,7 @@ type ReleaseKitDetail struct {
 }
 
 func (c *Configuration) GetReleaseKit(ctx context.Context, actor Actor, releaseID, revisionID string) (*ReleaseKitDetail, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if !qualificationID(releaseID) || (revisionID != "" && !qualificationID(revisionID)) {
 		return nil, ErrInvalidInput
 	}

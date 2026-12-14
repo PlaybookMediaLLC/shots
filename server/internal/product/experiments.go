@@ -123,6 +123,7 @@ func (c *Configuration) experimentStates(ctx context.Context, actor Actor, optIn
 
 // ListExperiments lists every experiment as the signed-in person sees it.
 func (c *Configuration) ListExperiments(ctx context.Context, actor Actor) ([]ExperimentState, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	preferences, err := c.GetUserPreferences(ctx, actor)
 	if err != nil {
 		return nil, err
@@ -191,6 +192,7 @@ func (c *Configuration) requireExperiment(ctx context.Context, actor Actor, id s
 // SetWorkspaceExperiment lets an owner or admin turn an experiment off, or
 // back on, for the whole workspace.
 func (c *Configuration) SetWorkspaceExperiment(ctx context.Context, actor Actor, id string, disabled bool) ([]ExperimentState, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if !actor.IsSession() {
 		return nil, publishing.ErrForbidden
 	}

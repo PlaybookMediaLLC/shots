@@ -42,6 +42,7 @@ type FounderHubSettingsAccount struct {
 }
 
 func (c *Configuration) GetFounderHubSettingsAccount(ctx context.Context, actor Actor) (*FounderHubSettingsAccount, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if !actor.IsSession() {
 		return nil, publishing.ErrForbidden
 	}
@@ -93,6 +94,7 @@ func founderHubSettingsRecord(row *ent.PlatformFounderHubSettings) FounderHubSet
 }
 
 func (c *Configuration) ListFounderHubSettings(ctx context.Context, actor Actor) ([]FounderHubSettings, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if !actor.IsSession() {
 		return nil, publishing.ErrForbidden
 	}
@@ -111,6 +113,7 @@ func (c *Configuration) ListFounderHubSettings(ctx context.Context, actor Actor)
 }
 
 func (c *Configuration) UpdateFounderHubSettings(ctx context.Context, actor Actor, input FounderHubSettingsUpdate) (*FounderHubSettings, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if !actor.IsSession() {
 		return nil, publishing.ErrForbidden
 	}

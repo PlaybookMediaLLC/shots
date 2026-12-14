@@ -145,7 +145,9 @@ func (_u *ReleaseDocumentUpdate) Mutation() *ReleaseDocumentMutation {
 
 // Save executes the query and returns the number of nodes affected by the update operation.
 func (_u *ReleaseDocumentUpdate) Save(ctx context.Context) (int, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return 0, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -172,11 +174,15 @@ func (_u *ReleaseDocumentUpdate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *ReleaseDocumentUpdate) defaults() {
+func (_u *ReleaseDocumentUpdate) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if releasedocument.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized releasedocument.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := releasedocument.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -391,7 +397,9 @@ func (_u *ReleaseDocumentUpdateOne) Select(field string, fields ...string) *Rele
 
 // Save executes the query and returns the updated ReleaseDocument entity.
 func (_u *ReleaseDocumentUpdateOne) Save(ctx context.Context) (*ReleaseDocument, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -418,11 +426,15 @@ func (_u *ReleaseDocumentUpdateOne) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *ReleaseDocumentUpdateOne) defaults() {
+func (_u *ReleaseDocumentUpdateOne) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if releasedocument.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized releasedocument.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := releasedocument.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.

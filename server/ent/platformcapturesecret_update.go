@@ -177,7 +177,9 @@ func (_u *PlatformCaptureSecretUpdate) Mutation() *PlatformCaptureSecretMutation
 
 // Save executes the query and returns the number of nodes affected by the update operation.
 func (_u *PlatformCaptureSecretUpdate) Save(ctx context.Context) (int, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return 0, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -204,11 +206,15 @@ func (_u *PlatformCaptureSecretUpdate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *PlatformCaptureSecretUpdate) defaults() {
+func (_u *PlatformCaptureSecretUpdate) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if platformcapturesecret.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized platformcapturesecret.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := platformcapturesecret.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -464,7 +470,9 @@ func (_u *PlatformCaptureSecretUpdateOne) Select(field string, fields ...string)
 
 // Save executes the query and returns the updated PlatformCaptureSecret entity.
 func (_u *PlatformCaptureSecretUpdateOne) Save(ctx context.Context) (*PlatformCaptureSecret, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -491,11 +499,15 @@ func (_u *PlatformCaptureSecretUpdateOne) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *PlatformCaptureSecretUpdateOne) defaults() {
+func (_u *PlatformCaptureSecretUpdateOne) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if platformcapturesecret.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized platformcapturesecret.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := platformcapturesecret.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.

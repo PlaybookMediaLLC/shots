@@ -97,7 +97,9 @@ func (_u *CreativeTemplateUpdate) Mutation() *CreativeTemplateMutation {
 
 // Save executes the query and returns the number of nodes affected by the update operation.
 func (_u *CreativeTemplateUpdate) Save(ctx context.Context) (int, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return 0, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -124,11 +126,15 @@ func (_u *CreativeTemplateUpdate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *CreativeTemplateUpdate) defaults() {
+func (_u *CreativeTemplateUpdate) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if creativetemplate.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized creativetemplate.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := creativetemplate.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -280,7 +286,9 @@ func (_u *CreativeTemplateUpdateOne) Select(field string, fields ...string) *Cre
 
 // Save executes the query and returns the updated CreativeTemplate entity.
 func (_u *CreativeTemplateUpdateOne) Save(ctx context.Context) (*CreativeTemplate, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -307,11 +315,15 @@ func (_u *CreativeTemplateUpdateOne) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *CreativeTemplateUpdateOne) defaults() {
+func (_u *CreativeTemplateUpdateOne) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if creativetemplate.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized creativetemplate.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := creativetemplate.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.

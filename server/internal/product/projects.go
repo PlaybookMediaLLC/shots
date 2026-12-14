@@ -144,6 +144,7 @@ func projectActor(actor Actor) *string {
 }
 
 func (c *Configuration) CreateProject(ctx context.Context, actor Actor, name string, document map[string]any) (*ProjectRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeRoles(ctx, actor, projectEditRoles...); err != nil {
 		return nil, err
 	}
@@ -182,6 +183,7 @@ func (c *Configuration) CreateProject(ctx context.Context, actor Actor, name str
 }
 
 func (c *Configuration) GetProject(ctx context.Context, actor Actor, id string) (*ProjectRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.AuthorizeRead(ctx, actor); err != nil {
 		return nil, err
 	}
@@ -211,6 +213,7 @@ func encodeProjectCursor(row *ent.Project, sort string) string {
 }
 
 func (c *Configuration) ListProjects(ctx context.Context, actor Actor, query ProjectListQuery) (*ProjectPage, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.AuthorizeRead(ctx, actor); err != nil {
 		return nil, err
 	}
@@ -265,6 +268,7 @@ func (c *Configuration) ListProjects(ctx context.Context, actor Actor, query Pro
 }
 
 func (c *Configuration) RenameProject(ctx context.Context, actor Actor, id, name string) (*ProjectRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeRoles(ctx, actor, projectEditRoles...); err != nil {
 		return nil, err
 	}
@@ -378,6 +382,7 @@ func checkpointProject(ctx context.Context, tx *ent.Tx, actor Actor, row *ent.Pr
 }
 
 func (c *Configuration) UpdateProjectDocument(ctx context.Context, actor Actor, id string, input ProjectDocumentWrite) (*ProjectWriteResult, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeRoles(ctx, actor, projectEditRoles...); err != nil {
 		return nil, err
 	}
@@ -416,6 +421,7 @@ func (c *Configuration) UpdateProjectDocument(ctx context.Context, actor Actor, 
 }
 
 func (c *Configuration) DuplicateProject(ctx context.Context, actor Actor, id string, name *string) (*ProjectRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeRoles(ctx, actor, projectEditRoles...); err != nil {
 		return nil, err
 	}
@@ -494,6 +500,7 @@ func projectCopyName(source string, names []string) string {
 }
 
 func (c *Configuration) DeleteProject(ctx context.Context, actor Actor, id string) error {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeRoles(ctx, actor, projectEditRoles...); err != nil {
 		return err
 	}
@@ -536,6 +543,7 @@ func (c *Configuration) requireProject(ctx context.Context, actor Actor, id stri
 }
 
 func (c *Configuration) ListProjectVersions(ctx context.Context, actor Actor, projectID string) ([]ProjectVersionRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.AuthorizeRead(ctx, actor); err != nil {
 		return nil, err
 	}
@@ -593,6 +601,7 @@ func (c *Configuration) ListProjectVersions(ctx context.Context, actor Actor, pr
 }
 
 func (c *Configuration) GetProjectVersion(ctx context.Context, actor Actor, projectID, versionID string) (*ProjectVersionRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.AuthorizeRead(ctx, actor); err != nil {
 		return nil, err
 	}
@@ -610,6 +619,7 @@ func (c *Configuration) GetProjectVersion(ctx context.Context, actor Actor, proj
 
 // CreateProjectVersion names the project's current document as a version.
 func (c *Configuration) CreateProjectVersion(ctx context.Context, actor Actor, projectID, name string) (*ProjectVersionRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeRoles(ctx, actor, projectEditRoles...); err != nil {
 		return nil, err
 	}
@@ -648,6 +658,7 @@ func (c *Configuration) CreateProjectVersion(ctx context.Context, actor Actor, p
 // as a new revision. A current document no version holds is kept first as an
 // autosave version, so a restore never loses the work it replaces.
 func (c *Configuration) RestoreProjectVersion(ctx context.Context, actor Actor, projectID, versionID string, baseRevision int) (*ProjectRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeRoles(ctx, actor, projectEditRoles...); err != nil {
 		return nil, err
 	}

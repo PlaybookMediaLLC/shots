@@ -31,6 +31,7 @@ var ErrAIKeyEncryptionUnavailable = errors.New("API key encryption is not config
 var ErrAIKeyDecryptionFailed = errors.New("The stored OpenRouter API key could not be decrypted. Re-enter it in Settings → Models & usage.")
 
 func (c *Configuration) AuthorizeSession(ctx context.Context, actor Actor) error {
+	ctx = ensureActorViewer(ctx, actor)
 	_, err := c.auth.AuthorizeSession(ctx, actor.UserID, actor.SessionID)
 	return err
 }
@@ -43,6 +44,7 @@ type ActiveAccess struct {
 }
 
 func (c *Configuration) GetActiveAccess(ctx context.Context, actor Actor) (*ActiveAccess, error) {
+	ctx = withSystemViewer(ctx, "product:active-access")
 	current, err := c.auth.AuthorizeSession(ctx, actor.UserID, actor.SessionID)
 	if err != nil {
 		return nil, err
@@ -78,6 +80,7 @@ func (c *Configuration) GetActiveAccess(ctx context.Context, actor Actor) (*Acti
 }
 
 func (c *Configuration) AuthorizeSensitive(ctx context.Context, actor Actor) error {
+	ctx = ensureActorViewer(ctx, actor)
 	if actor.OrganizationID == "" || actor.UserID == "" || actor.SessionID == "" {
 		return publishing.ErrUnauthorized
 	}
@@ -189,6 +192,7 @@ type ListedWorkspace struct {
 }
 
 func (c *Configuration) ListWorkspaces(ctx context.Context, actor Actor) ([]ListedWorkspace, error) {
+	ctx = withSystemViewer(ctx, "product:list-workspaces")
 	items := []ListedWorkspace{}
 	err := c.client.PlatformQuery(ctx, `SELECT m."organizationId", m.role, o.name, o.slug,
 		d.status, d."requestedByUserId", d."scheduledFor"
@@ -241,6 +245,7 @@ func (c *Configuration) ListWorkspaces(ctx context.Context, actor Actor) ([]List
 }
 
 func (c *Configuration) SetActiveWorkspace(ctx context.Context, actor Actor, organizationID string) error {
+	ctx = withSystemViewer(ctx, "product:set-active-workspace")
 	membership, err := c.client.Member.Query().Where(member.OrganizationID(organizationID), member.UserID(actor.UserID)).Only(ctx)
 	if ent.IsNotFound(err) {
 		return publishing.ErrNotFound
@@ -262,6 +267,7 @@ func (c *Configuration) SetActiveWorkspace(ctx context.Context, actor Actor, org
 }
 
 func (c *Configuration) GetWorkspace(ctx context.Context, organizationID string) (*Workspace, error) {
+	ctx = ensureOrgViewer(ctx, organizationID)
 	org, err := c.client.Organization.Query().Where(organization.ID(organizationID)).Only(ctx)
 	if ent.IsNotFound(err) {
 		return nil, nil
@@ -305,6 +311,7 @@ type UpdateWorkspaceInput struct {
 }
 
 func (c *Configuration) UpdateWorkspace(ctx context.Context, actor Actor, input UpdateWorkspaceInput) (*Workspace, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	name, err := NormalizeWorkspaceName(input.Name)
 	if err != nil {
 		return nil, err
@@ -527,6 +534,7 @@ func stripBYOKTiersFromDefaults(defaults map[string]any) map[string]any {
 }
 
 func (c *Configuration) UpdateWorkspaceAISettings(ctx context.Context, actor Actor, input UpdateWorkspaceAISettingsInput) (*Workspace, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	tx, err := c.client.Tx(ctx)
 	if err != nil {
 		return nil, err
@@ -627,6 +635,7 @@ func (c *Configuration) UpdateWorkspaceAISettings(ctx context.Context, actor Act
 // GetWorkspaceAIProviderKey decrypts the workspace's BYOK OpenRouter API key
 // for server-side assistant execution. Never exposed to browser clients.
 func (c *Configuration) GetWorkspaceAIProviderKey(ctx context.Context, actor Actor) (*string, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if !actor.IsSession() {
 		return nil, publishing.ErrForbidden
 	}

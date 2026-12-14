@@ -50,6 +50,7 @@ func (c *Configuration) ownThreads(actor Actor) *ent.AssistantThreadQuery {
 
 // ListAssistantThreads returns the person's threads, newest first.
 func (c *Configuration) ListAssistantThreads(ctx context.Context, actor Actor) ([]AssistantThreadRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizePerson(ctx, actor); err != nil {
 		return nil, err
 	}
@@ -69,6 +70,7 @@ func (c *Configuration) ListAssistantThreads(ctx context.Context, actor Actor) (
 
 // GetAssistantThread returns one of the person's threads with its entries.
 func (c *Configuration) GetAssistantThread(ctx context.Context, actor Actor, id string) (*AssistantThreadRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizePerson(ctx, actor); err != nil {
 		return nil, err
 	}
@@ -86,6 +88,7 @@ func (c *Configuration) GetAssistantThread(ctx context.Context, actor Actor, id 
 // SaveAssistantThread creates or replaces one of the person's threads, and
 // drops the oldest beyond the number kept. Another person's id is not found.
 func (c *Configuration) SaveAssistantThread(ctx context.Context, actor Actor, id string, input SaveAssistantThreadInput) (*AssistantThreadRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizePerson(ctx, actor); err != nil {
 		return nil, err
 	}
@@ -130,6 +133,7 @@ func (c *Configuration) SaveAssistantThread(ctx context.Context, actor Actor, id
 
 // DeleteAssistantThread removes one of the person's threads.
 func (c *Configuration) DeleteAssistantThread(ctx context.Context, actor Actor, id string) error {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizePerson(ctx, actor); err != nil {
 		return err
 	}

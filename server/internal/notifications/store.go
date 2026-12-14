@@ -18,6 +18,7 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/activity"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/publishing"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/tenantctx"
 	"github.com/lucsky/cuid"
 )
 
@@ -118,6 +119,19 @@ func New(db *sql.DB, client *ent.Client) *Service {
 }
 
 func (s *Service) Authorize(ctx context.Context, p Principal, admin bool) error {
+	if _, ok := tenantctx.FromContext(ctx); !ok && (p.OrganizationID != "" || p.UserID != "") {
+		kind := p.Kind
+		if kind == "" && p.UserID != "" {
+			kind = tenantctx.ActorKindSession
+		}
+		ctx = tenantctx.WithTenantViewer(ctx, tenantctx.TenantViewer{
+			OrganizationID: p.OrganizationID,
+			UserID:         p.UserID,
+			SessionID:      p.SessionID,
+			ActorKind:      kind,
+			Source:         "notifications",
+		})
+	}
 	if p.Kind != "" && p.Kind != "session" {
 		return publishing.ErrForbidden
 	}

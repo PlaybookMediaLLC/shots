@@ -25,6 +25,7 @@ var sha256Hex = regexp.MustCompile(`^[0-9a-f]{64}$`)
 func screenshotCacheObjectKey(hash string) string { return "screenshots/" + hash + ".png" }
 
 func (c *Configuration) PutScreenshotCacheObject(ctx context.Context, hash string, body []byte) error {
+	ctx = withSystemViewer(ctx, "product:screenshot-cache")
 	if !sha256Hex.MatchString(hash) || len(body) == 0 || len(body) > 10<<20 || http.DetectContentType(body) != "image/png" {
 		return ErrInvalidInput
 	}
@@ -38,6 +39,7 @@ func (c *Configuration) PutScreenshotCacheObject(ctx context.Context, hash strin
 }
 
 func (c *Configuration) GetScreenshotCacheObject(ctx context.Context, hash string) ([]byte, error) {
+	ctx = withSystemViewer(ctx, "product:screenshot-cache")
 	if _, err := c.GetScreenshotCache(ctx, hash); err != nil {
 		return nil, err
 	}
@@ -88,6 +90,7 @@ func screenshotCacheWhere(filter ScreenshotCacheFilter) (predicate.ScreenshotCac
 }
 
 func (c *Configuration) GetScreenshotCache(ctx context.Context, hash string) (*ScreenshotCacheEntry, error) {
+	ctx = withSystemViewer(ctx, "product:screenshot-cache")
 	if !sha256Hex.MatchString(hash) {
 		return nil, ErrInvalidInput
 	}
@@ -106,6 +109,7 @@ func (c *Configuration) GetScreenshotCache(ctx context.Context, hash string) (*S
 // as the Prisma upsert it replaces did, so re-storing never extends an
 // entry's age.
 func (c *Configuration) PutScreenshotCache(ctx context.Context, hash string, input ScreenshotCacheInput) (*ScreenshotCacheEntry, error) {
+	ctx = withSystemViewer(ctx, "product:screenshot-cache")
 	if !sha256Hex.MatchString(hash) || input.URL == "" || input.CloudinaryPublicID == "" || input.CloudinaryURL == "" {
 		return nil, ErrInvalidInput
 	}
@@ -137,6 +141,7 @@ func (c *Configuration) PutScreenshotCache(ctx context.Context, hash string, inp
 
 // DeleteScreenshotCache is idempotent: a missing entry is already deleted.
 func (c *Configuration) DeleteScreenshotCache(ctx context.Context, hash string) error {
+	ctx = withSystemViewer(ctx, "product:screenshot-cache")
 	if !sha256Hex.MatchString(hash) {
 		return ErrInvalidInput
 	}
@@ -150,6 +155,7 @@ func (c *Configuration) DeleteScreenshotCache(ctx context.Context, hash string) 
 }
 
 func (c *Configuration) ListScreenshotCache(ctx context.Context, filter ScreenshotCacheFilter) ([]ScreenshotCacheEntry, error) {
+	ctx = withSystemViewer(ctx, "product:screenshot-cache")
 	where, err := screenshotCacheWhere(filter)
 	if err != nil {
 		return nil, err
@@ -168,6 +174,7 @@ func (c *Configuration) ListScreenshotCache(ctx context.Context, filter Screensh
 // PurgeScreenshotCache removes each object before deleting its cache row,
 // chunked in batches of 100 with bounded parallel storage deletes.
 func (c *Configuration) PurgeScreenshotCache(ctx context.Context, filter ScreenshotCacheFilter) (int, error) {
+	ctx = withSystemViewer(ctx, "product:screenshot-cache")
 	where, err := screenshotCacheWhere(filter)
 	if err != nil {
 		return 0, err

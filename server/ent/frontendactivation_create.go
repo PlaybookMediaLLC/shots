@@ -127,7 +127,9 @@ func (_c *FrontendActivationCreate) Mutation() *FrontendActivationMutation {
 
 // Save creates the FrontendActivation in the database.
 func (_c *FrontendActivationCreate) Save(ctx context.Context) (*FrontendActivation, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -154,19 +156,26 @@ func (_c *FrontendActivationCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *FrontendActivationCreate) defaults() {
+func (_c *FrontendActivationCreate) defaults() error {
 	if _, ok := _c.mutation.CommitSha(); !ok {
 		v := frontendactivation.DefaultCommitSha
 		_c.mutation.SetCommitSha(v)
 	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if frontendactivation.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized frontendactivation.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := frontendactivation.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
 	if _, ok := _c.mutation.UpdatedAt(); !ok {
+		if frontendactivation.DefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized frontendactivation.DefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := frontendactivation.DefaultUpdatedAt()
 		_c.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.

@@ -135,6 +135,7 @@ func (c *Configuration) openAccountDeletion(ctx context.Context, userID string) 
 
 // GetAccountDeletion reports the person's open deletion request and blockers.
 func (c *Configuration) GetAccountDeletion(ctx context.Context, actor Actor) (*AccountDeletionStatus, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.AuthorizeSession(ctx, actor); err != nil {
 		return nil, err
 	}
@@ -153,6 +154,7 @@ func (c *Configuration) GetAccountDeletion(ctx context.Context, actor Actor) (*A
 // confirmation must be their sign-in email, the session must be fresh, and no
 // owned workspace may remain. A repeat returns the open request.
 func (c *Configuration) RequestAccountDeletion(ctx context.Context, actor Actor, confirmation string) (*AccountDeletionStatus, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.AuthorizeSession(ctx, actor); err != nil {
 		return nil, err
 	}
@@ -211,6 +213,7 @@ func (c *Configuration) RequestAccountDeletion(ctx context.Context, actor Actor,
 
 // CancelAccountDeletion withdraws the person's open request.
 func (c *Configuration) CancelAccountDeletion(ctx context.Context, actor Actor) (*AccountDeletionStatus, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.AuthorizeSession(ctx, actor); err != nil {
 		return nil, err
 	}

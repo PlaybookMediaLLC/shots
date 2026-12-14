@@ -7,7 +7,9 @@ import (
 	"time"
 
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/capture/browser"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/httpguard"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/product"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/tenantctx"
 )
 
 func extractRunnerBearerToken(r *http.Request) (string, bool) {
@@ -33,7 +35,13 @@ func PrivateRunnerHeartbeatHandler(configuration any) http.Handler {
 			writeError(w, http.StatusUnauthorized, "runner bearer token required")
 			return
 		}
-		heartbeatPrivateRunner(w, r.WithContext(context.WithValue(r.Context(), runnerTokenCtxKey{}, token)), store)
+		ctx := context.WithValue(r.Context(), runnerTokenCtxKey{}, token)
+		ctx = tenantctx.WithSystemViewer(ctx, tenantctx.SystemViewer{
+			Reason:    "httpapi:private-runner",
+			Source:    "httpapi",
+			RequestID: httpguard.RequestIDFromContext(r.Context()),
+		})
+		heartbeatPrivateRunner(w, r.WithContext(ctx), store)
 	})
 }
 
@@ -274,7 +282,13 @@ func (s *Server) authenticatePrivateRunner(next http.Handler) http.Handler {
 			writeError(w, http.StatusUnauthorized, "missing runner bearer token")
 			return
 		}
-		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), runnerTokenCtxKey{}, token)))
+		ctx := context.WithValue(r.Context(), runnerTokenCtxKey{}, token)
+		ctx = tenantctx.WithSystemViewer(ctx, tenantctx.SystemViewer{
+			Reason:    "httpapi:private-runner",
+			Source:    "httpapi",
+			RequestID: httpguard.RequestIDFromContext(r.Context()),
+		})
+		next.ServeHTTP(w, r.WithContext(ctx))
 	})
 }
 

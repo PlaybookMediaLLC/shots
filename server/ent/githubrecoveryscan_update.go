@@ -158,7 +158,9 @@ func (_u *GitHubRecoveryScanUpdate) Mutation() *GitHubRecoveryScanMutation {
 
 // Save executes the query and returns the number of nodes affected by the update operation.
 func (_u *GitHubRecoveryScanUpdate) Save(ctx context.Context) (int, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return 0, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -185,11 +187,15 @@ func (_u *GitHubRecoveryScanUpdate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *GitHubRecoveryScanUpdate) defaults() {
+func (_u *GitHubRecoveryScanUpdate) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if githubrecoveryscan.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized githubrecoveryscan.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := githubrecoveryscan.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
@@ -404,7 +410,9 @@ func (_u *GitHubRecoveryScanUpdateOne) Select(field string, fields ...string) *G
 
 // Save executes the query and returns the updated GitHubRecoveryScan entity.
 func (_u *GitHubRecoveryScanUpdateOne) Save(ctx context.Context) (*GitHubRecoveryScan, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -431,11 +439,15 @@ func (_u *GitHubRecoveryScanUpdateOne) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *GitHubRecoveryScanUpdateOne) defaults() {
+func (_u *GitHubRecoveryScanUpdateOne) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if githubrecoveryscan.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized githubrecoveryscan.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := githubrecoveryscan.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // Modify adds a statement modifier for attaching custom logic to the UPDATE statement.

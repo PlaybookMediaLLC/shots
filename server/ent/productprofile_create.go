@@ -163,7 +163,9 @@ func (_c *ProductProfileCreate) Mutation() *ProductProfileMutation {
 
 // Save creates the ProductProfile in the database.
 func (_c *ProductProfileCreate) Save(ctx context.Context) (*ProductProfile, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -190,7 +192,7 @@ func (_c *ProductProfileCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *ProductProfileCreate) defaults() {
+func (_c *ProductProfileCreate) defaults() error {
 	if _, ok := _c.mutation.Summary(); !ok {
 		v := productprofile.DefaultSummary
 		_c.mutation.SetSummary(v)
@@ -224,13 +226,20 @@ func (_c *ProductProfileCreate) defaults() {
 		_c.mutation.SetProvenance(v)
 	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if productprofile.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized productprofile.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := productprofile.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
 	if _, ok := _c.mutation.UpdatedAt(); !ok {
+		if productprofile.DefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized productprofile.DefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := productprofile.DefaultUpdatedAt()
 		_c.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.

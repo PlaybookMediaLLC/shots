@@ -44,6 +44,7 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/temporaldocsync"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/temporalonboarding"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/temporalpublishing"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/tenantctx"
 	"github.com/getsentry/sentry-go"
 	goredis "github.com/redis/go-redis/v9"
 )
@@ -68,6 +69,7 @@ func apiPoolConfig() database.PoolConfig {
 func run(ctx context.Context) error {
 	runCtx, cancel := context.WithCancel(ctx)
 	defer cancel()
+	runCtx = tenantctx.WithSystemViewer(runCtx, tenantctx.SystemViewer{Reason: "cmd:product-api", Source: "product-api"})
 
 	// First, so clients built below use the traced default transport.
 	defer telemetry.Start(runCtx, "publishing-backend")()

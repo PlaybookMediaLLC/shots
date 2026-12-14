@@ -27,6 +27,7 @@ type PageAccessSnapshot struct {
 }
 
 func (c *Configuration) PageAccess(ctx context.Context, actor Actor) (*PageAccessSnapshot, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	current, err := c.auth.AuthorizeSession(ctx, actor.UserID, actor.SessionID)
 	if err != nil {
 		return nil, err

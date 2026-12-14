@@ -4,6 +4,7 @@ package ent
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"math"
 
@@ -329,6 +330,12 @@ func (_q *ReleaseAutomationExecutorQuery) prepareQuery(ctx context.Context) erro
 			return err
 		}
 		_q.sql = prev
+	}
+	if releaseautomationexecutor.Policy == nil {
+		return errors.New("ent: uninitialized releaseautomationexecutor.Policy (forgotten import ent/runtime?)")
+	}
+	if err := releaseautomationexecutor.Policy.EvalQuery(ctx, _q); err != nil {
+		return err
 	}
 	return nil
 }

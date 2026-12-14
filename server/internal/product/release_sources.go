@@ -141,6 +141,7 @@ func qualificationRevisionSources(ctx context.Context, client *ent.Client, org, 
 
 // Without a release filter, the inbox contains evidence still needing a source choice.
 func (c *Configuration) ListReleaseSources(ctx context.Context, actor Actor, releaseID, cursor string) (*ReleaseSourcePage, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if releaseID != "" && !qualificationID(releaseID) || cursor != "" && !qualificationID(cursor) {
 		return nil, ErrInvalidInput
 	}
@@ -180,6 +181,7 @@ func (c *Configuration) ListReleaseSources(ctx context.Context, actor Actor, rel
 }
 
 func (c *Configuration) GetReleaseSourceHistory(ctx context.Context, actor Actor, id, cursor string) (*ReleaseSourceHistory, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if !qualificationID(id) {
 		return nil, ErrInvalidInput
 	}

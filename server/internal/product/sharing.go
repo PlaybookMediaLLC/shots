@@ -153,6 +153,7 @@ func (c *Configuration) uploadedAsset(ctx context.Context, tx *ent.Tx, organizat
 
 // CreateShareLink publishes an uploaded asset of the workspace.
 func (c *Configuration) CreateShareLink(ctx context.Context, actor Actor, input ShareLinkInput) (*ShareLinkRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeRoles(ctx, actor, shareEditRoles...); err != nil {
 		return nil, err
 	}
@@ -234,6 +235,7 @@ func (c *Configuration) CreateShareLink(ctx context.Context, actor Actor, input 
 
 // ListShareLinks lists the workspace's links, newest first, revoked ones included.
 func (c *Configuration) ListShareLinks(ctx context.Context, actor Actor) ([]ShareLinkRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.AuthorizeRead(ctx, actor); err != nil {
 		return nil, err
 	}
@@ -263,6 +265,7 @@ func (c *Configuration) ListShareLinks(ctx context.Context, actor Actor) ([]Shar
 
 // GetShareLink reads one of the workspace's links, revoked or not.
 func (c *Configuration) GetShareLink(ctx context.Context, actor Actor, id string) (*ShareLinkRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.AuthorizeRead(ctx, actor); err != nil {
 		return nil, err
 	}
@@ -283,6 +286,7 @@ func (c *Configuration) GetShareLink(ctx context.Context, actor Actor, id string
 
 // UpdateShareLink changes a live link's text, access, or expiry.
 func (c *Configuration) UpdateShareLink(ctx context.Context, actor Actor, id string, input ShareLinkUpdate) (*ShareLinkRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeRoles(ctx, actor, shareEditRoles...); err != nil {
 		return nil, err
 	}
@@ -357,6 +361,7 @@ func (c *Configuration) UpdateShareLink(ctx context.Context, actor Actor, id str
 
 // RevokeShareLink turns a link off for good. Revoking twice is a no-op.
 func (c *Configuration) RevokeShareLink(ctx context.Context, actor Actor, id string) error {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeRoles(ctx, actor, shareEditRoles...); err != nil {
 		return err
 	}
@@ -404,6 +409,7 @@ func (c *Configuration) liveShareLink(ctx context.Context, token string) (*ent.S
 // ResolveShareLink reads a live link by its token for the share page. An
 // unknown, revoked, or expired token is not found.
 func (c *Configuration) ResolveShareLink(ctx context.Context, token string) (*PublicShareLink, error) {
+	ctx = withSystemViewer(ctx, "product:share-link")
 	row, err := c.liveShareLink(ctx, token)
 	if err != nil {
 		return nil, err
@@ -433,6 +439,7 @@ func (c *Configuration) ResolveShareLink(ctx context.Context, token string) (*Pu
 // ("media") or poster ("poster"), and its media type. Storage serves the bytes
 // and range requests; nothing passes through the backend.
 func (c *Configuration) ShareLinkObjectURL(ctx context.Context, token, variant string) (string, string, error) {
+	ctx = withSystemViewer(ctx, "product:share-link")
 	row, err := c.liveShareLink(ctx, token)
 	if err != nil {
 		return "", "", err
@@ -522,6 +529,7 @@ func validCredentials(value string) bool {
 // SaveIntegration connects a provider account, replacing the credentials of
 // an existing connection to the same account.
 func (c *Configuration) SaveIntegration(ctx context.Context, actor Actor, input IntegrationInput) (*IntegrationRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.Authorize(ctx, actor); err != nil {
 		return nil, err
 	}
@@ -584,6 +592,7 @@ func (c *Configuration) SaveIntegration(ctx context.Context, actor Actor, input 
 
 // ListIntegrations lists the workspace's connections, without credentials.
 func (c *Configuration) ListIntegrations(ctx context.Context, actor Actor) ([]IntegrationRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.AuthorizeRead(ctx, actor); err != nil {
 		return nil, err
 	}
@@ -610,6 +619,7 @@ func (c *Configuration) integration(ctx context.Context, actor Actor, id string)
 
 // IntegrationCredentials returns a connection with its encrypted credentials, to deliver work through it.
 func (c *Configuration) IntegrationCredentials(ctx context.Context, actor Actor, id string) (*IntegrationWithCredentials, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeRoles(ctx, actor, integrationUseRoles...); err != nil {
 		return nil, err
 	}
@@ -625,6 +635,7 @@ func (c *Configuration) IntegrationCredentials(ctx context.Context, actor Actor,
 
 // UpdateIntegrationCredentials stores credentials refreshed while delivering work.
 func (c *Configuration) UpdateIntegrationCredentials(ctx context.Context, actor Actor, id string, input IntegrationCredentialsUpdate) error {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeRoles(ctx, actor, integrationUseRoles...); err != nil {
 		return err
 	}
@@ -649,6 +660,7 @@ func (c *Configuration) UpdateIntegrationCredentials(ctx context.Context, actor 
 
 // DeleteIntegration disconnects a provider account and forgets its credentials.
 func (c *Configuration) DeleteIntegration(ctx context.Context, actor Actor, id string) error {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.Authorize(ctx, actor); err != nil {
 		return err
 	}

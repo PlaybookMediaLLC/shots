@@ -158,7 +158,9 @@ func (_c *SurfaceCaptureCreate) Mutation() *SurfaceCaptureMutation {
 
 // Save creates the SurfaceCapture in the database.
 func (_c *SurfaceCaptureCreate) Save(ctx context.Context) (*SurfaceCapture, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -185,11 +187,15 @@ func (_c *SurfaceCaptureCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *SurfaceCaptureCreate) defaults() {
+func (_c *SurfaceCaptureCreate) defaults() error {
 	if _, ok := _c.mutation.CapturedAt(); !ok {
+		if surfacecapture.DefaultCapturedAt == nil {
+			return fmt.Errorf("ent: uninitialized surfacecapture.DefaultCapturedAt (forgotten import ent/runtime?)")
+		}
 		v := surfacecapture.DefaultCapturedAt()
 		_c.mutation.SetCapturedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.

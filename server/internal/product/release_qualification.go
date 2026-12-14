@@ -162,6 +162,7 @@ func qualificationEnabled(ctx context.Context, client *ent.Client, org string) (
 
 // GetReleaseQualification uses one snapshot so a concurrent decision cannot mix heads and facts.
 func (c *Configuration) GetReleaseQualification(ctx context.Context, actor Actor, id string) (*ReleaseQualificationDetail, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	tx, err := c.client.BeginTx(ctx, &sql.TxOptions{Isolation: sql.LevelRepeatableRead, ReadOnly: true})
 	if err != nil {
 		return nil, err
@@ -219,6 +220,7 @@ func (c *Configuration) GetReleaseQualification(ctx context.Context, actor Actor
 
 // GetQualificationRevision keeps prior decisions readable without changing the effective head.
 func (c *Configuration) GetQualificationRevision(ctx context.Context, actor Actor, releaseID, id string) (*QualificationRevision, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	tx, err := c.client.BeginTx(ctx, &sql.TxOptions{Isolation: sql.LevelRepeatableRead, ReadOnly: true})
 	if err != nil {
 		return nil, err
@@ -581,6 +583,7 @@ func qualificationActivity(ctx context.Context, tx *ent.Tx, actor Actor, root *e
 }
 
 func (c *Configuration) CreateQualificationRevision(ctx context.Context, actor Actor, id, key string, input CreateQualificationInput) (*releasefacts.Result, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if !validQualificationFacts(input.Facts) || !qualificationText(input.Reason, 4000) {
 		return nil, ErrInvalidInput
 	}
@@ -631,6 +634,7 @@ func reviseQualification(ctx context.Context, tx *ent.Tx, actor Actor, root *ent
 }
 
 func (c *Configuration) DecideQualification(ctx context.Context, actor Actor, id, key string, input DecideQualificationInput) (*releasefacts.Result, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if !actor.IsSession() {
 		return nil, publishing.ErrForbidden
 	}

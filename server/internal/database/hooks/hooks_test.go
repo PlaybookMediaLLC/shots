@@ -16,6 +16,7 @@ import (
 	entgo "entgo.io/ent"
 	"entgo.io/ent/dialect"
 	entsql "entgo.io/ent/dialect/sql"
+	"entgo.io/ent/privacy"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/campaign"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/campaignpost"
@@ -215,24 +216,34 @@ func TestTenantBoundaryHookCreateUpdateDeleteAndTransfer(t *testing.T) {
 	h := &stubSQLHarness{}
 	client := newStubClient(t, h)
 
-	// 1. Blank org_id rejected even without Viewer (Wave 2 compatibility).
+	// 1. Blank org_id rejected even with SystemViewer.
+	sysCtx := tenantctx.WithSystemViewer(context.Background(), tenantctx.SystemViewer{Reason: "test:hooks"})
 	_, err := client.Campaign.Create().
 		SetOrganizationID("   ").
 		SetName("Test").
 		SetObjective("Obj").
-		Save(context.Background())
+		Save(sysCtx)
 	if !errors.Is(err, hooks.ErrTenantBoundary) {
 		t.Fatalf("expected ErrTenantBoundary for blank org_id, got %v", err)
 	}
 
-	// 2. Non-empty org_id without Viewer succeeds (Wave 2 compatibility).
+	// 2. Missing Viewer fails closed at Privacy layer (Wave 3 enforcement);
+	// explicit SystemViewer succeeds.
 	_, err = client.Campaign.Create().
 		SetOrganizationID("org_a").
 		SetName("Test").
 		SetObjective("Obj").
 		Save(context.Background())
+	if !errors.Is(err, privacy.Deny) {
+		t.Fatalf("expected privacy.Deny without viewer in Wave 3, got %v", err)
+	}
+	_, err = client.Campaign.Create().
+		SetOrganizationID("org_a").
+		SetName("Test").
+		SetObjective("Obj").
+		Save(sysCtx)
 	if err != nil {
-		t.Fatalf("expected create without viewer to succeed in Wave 2, got %v", err)
+		t.Fatalf("expected create with SystemViewer to succeed, got %v", err)
 	}
 
 	// 3. Cross-org create with TenantViewer rejected.
@@ -294,7 +305,7 @@ func TestTenantBoundaryHookCreateUpdateDeleteAndTransfer(t *testing.T) {
 func TestImmutableHookAuditLogAndEvidenceEntities(t *testing.T) {
 	h := &stubSQLHarness{}
 	client := newStubClient(t, h)
-	ctx := context.Background()
+	ctx := tenantctx.WithSystemViewer(context.Background(), tenantctx.SystemViewer{Reason: "test:immutable"})
 
 	// AuditLog update unconditionally blocked before hitting DB.
 	h.reset()
@@ -343,7 +354,7 @@ func TestImmutableHookAuditLogAndEvidenceEntities(t *testing.T) {
 func TestHygieneHookCUIDBulkUTCNulAndBounds(t *testing.T) {
 	h := &stubSQLHarness{}
 	client := newStubClient(t, h)
-	ctx := context.Background()
+	ctx := tenantctx.WithSystemViewer(context.Background(), tenantctx.SystemViewer{Reason: "test:hygiene"})
 
 	// 1. Auto-generated CUID + UTC normalization + Bulk Create O(1) SQL count.
 	est := time.FixedZone("EST", -5*3600)
@@ -438,7 +449,8 @@ func TestOptimisticVersionBumpHook(t *testing.T) {
 
 	// Auto-bumps version via SQL `version = version + 1` when version not set.
 	h.reset()
-	ctx := hooks.WithExpectedVersion(context.Background(), 1)
+	baseCtx := tenantctx.WithSystemViewer(context.Background(), tenantctx.SystemViewer{Reason: "test:version-bump"})
+	ctx := hooks.WithExpectedVersion(baseCtx, 1)
 	if _, err := client.ContentDraft.UpdateOneID("draft_1").SetTitle("Updated").Save(ctx); err != nil {
 		t.Fatalf("version bump update failed: %v", err)
 	}
@@ -468,7 +480,7 @@ func TestOptimisticVersionBumpHook(t *testing.T) {
 	h.execHandler = nil
 	h.queryHandler = prevQueryHandler
 	h.reset()
-	if _, err := client.ContentDraft.UpdateOneID("draft_1").SetVersion(5).SetTitle("Explicit").Save(context.Background()); err != nil {
+	if _, err := client.ContentDraft.UpdateOneID("draft_1").SetVersion(5).SetTitle("Explicit").Save(baseCtx); err != nil {
 		t.Fatalf("explicit version update failed: %v", err)
 	}
 	stmts = h.snapshot()
@@ -482,7 +494,7 @@ func TestOptimisticVersionBumpHook(t *testing.T) {
 func TestStateTransitionHookCampaignCampaignPostAndScheduledPost(t *testing.T) {
 	h := &stubSQLHarness{}
 	client := newStubClient(t, h)
-	ctx := context.Background()
+	ctx := tenantctx.WithSystemViewer(context.Background(), tenantctx.SystemViewer{Reason: "test:transitions"})
 
 	// 1. Campaign: ARCHIVED -> APPROVED illegal; ARCHIVED content edit illegal; ARCHIVED -> DRAFT legal.
 	h.queryHandler = func(string, []sqldriver.NamedValue) ([]string, [][]sqldriver.Value, error) {
@@ -570,7 +582,7 @@ func TestSoftDeleteHookRewritesAndHonorsSkipSoftDelete(t *testing.T) {
 	fixedNow := time.Date(2026, 7, 15, 12, 0, 0, 0, time.UTC)
 	h := &stubSQLHarness{}
 	client := newStubClient(t, h, hooks.WithClock(func() time.Time { return fixedNow }))
-	ctx := context.Background()
+	ctx := tenantctx.WithSystemViewer(context.Background(), tenantctx.SystemViewer{Reason: "test:softdelete"})
 
 	// Default delete on SocialSet rewrites to UPDATE ... SET "deletedAt" = $1 WHERE ... "deletedAt" IS NULL.
 	h.reset()
@@ -676,7 +688,7 @@ func TestPostCommitAndEnqueueOutboxHooks(t *testing.T) {
 		StrictRequireTx: true,
 	}))
 
-	ctx := context.Background()
+	ctx := tenantctx.WithSystemViewer(context.Background(), tenantctx.SystemViewer{Reason: "test:postcommit"})
 
 	// 1. Rollback must NEVER invoke PostCommitHook callback!
 	tx, err := client.Tx(ctx)
@@ -725,7 +737,7 @@ func TestPostCommitAndEnqueueOutboxHooks(t *testing.T) {
 func TestOutboundURLHookAndRedaction(t *testing.T) {
 	h := &stubSQLHarness{}
 	client := newStubClient(t, h)
-	ctx := context.Background()
+	ctx := tenantctx.WithSystemViewer(context.Background(), tenantctx.SystemViewer{Reason: "test:ssrf"})
 
 	// Bad URLs rejected (SSRF, HTTP, credentials, fragment, private IP).
 	badURLs := []string{

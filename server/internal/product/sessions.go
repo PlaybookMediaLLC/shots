@@ -23,6 +23,7 @@ type RevokeAllSessionsResult struct {
 // Founder Hub), recording an audit entry in each workspace they belong to.
 // API keys cannot invoke this operation.
 func (c *Configuration) RevokeAllSessions(ctx context.Context, actor Actor) (*RevokeAllSessionsResult, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if !actor.IsSession() || actor.UserID == "" {
 		return nil, publishing.ErrForbidden
 	}

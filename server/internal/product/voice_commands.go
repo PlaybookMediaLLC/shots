@@ -476,6 +476,7 @@ func voicePostConfirmed(post *ent.ScheduledPost) voiceConfirmed {
 // records, with the card's edits, or records the post an earlier confirm
 // already scheduled from it.
 func (c *Configuration) ConfirmVoiceCommand(ctx context.Context, actor Actor, noteID string, input VoiceCommandConfirmInput) (*VoiceCommandConfirmation, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	ctx = withDraftCountBudget(ctx) // checkPost, then ScheduleContentDraft
 	if voiceSwitchedOff(voiceSwitchConfirm) {
 		return nil, forbidden("Voice commands are turned off for now.")
@@ -757,6 +758,7 @@ func (c *Configuration) voiceConfirmation(ctx context.Context, actor Actor, row 
 // parses that are due (K25), acting as each note's owner. A note that no
 // longer qualifies has its proposal withdrawn.
 func (c *Configuration) SweepVoiceCommands(ctx context.Context) (int, error) {
+	ctx = withSystemViewer(ctx, "worker:sweep-voice-commands")
 	now := time.Now()
 	expired, err := c.client.VoiceCommand.Update().Where(voicecommand.StatusEQ(voicecommand.StatusProposed),
 		voicecommand.ExpiresAtLTE(now), voicecommand.Not(voiceCommandHasPost())).SetStatus(voicecommand.StatusExpired).Save(ctx)

@@ -274,6 +274,7 @@ func EmitPostCompleted(ctx context.Context, tx *ent.Tx, organizationID, postID, 
 // event when a workspace's social channel stops renewing its credentials.
 // Private social sets and workspaces without enabled webhooks emit nothing.
 func (r *Repository) EmitConnectionNeedsReconnect(ctx context.Context, goOrganizationID, socialIntegrationID, reason string) error {
+	ctx = ensureSystemViewer(ctx, "publishing:connection-needs-reconnect")
 	if goOrganizationID == "" || socialIntegrationID == "" {
 		return nil
 	}
@@ -327,6 +328,7 @@ func (r *Repository) EmitConnectionNeedsReconnect(ctx context.Context, goOrganiz
 // PostConnectionActive reports whether the account a post went out on is
 // still active; a removed or revoked account takes no further action.
 func (r *Repository) PostConnectionActive(ctx context.Context, postID string) (bool, error) {
+	ctx = ensureSystemViewer(ctx, "publishing:post-connection-active")
 	post, err := r.client.ScheduledPost.Query().Where(scheduledpost.ID(postID)).WithChannelConnection().Only(ctx)
 	if ent.IsNotFound(err) {
 		return false, nil
@@ -340,6 +342,7 @@ func (r *Repository) PostConnectionActive(ctx context.Context, postID string) (b
 // RecordAutoAction records a live post's follow-up that went out, once per
 // post and kind, as activity for notifications.
 func (r *Repository) RecordAutoAction(ctx context.Context, postID, kind string) error {
+	ctx = ensureSystemViewer(ctx, "publishing:record-auto-action")
 	post, err := r.client.ScheduledPost.Get(ctx, postID)
 	if ent.IsNotFound(err) {
 		return nil

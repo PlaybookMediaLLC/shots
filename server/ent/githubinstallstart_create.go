@@ -80,7 +80,9 @@ func (_c *GitHubInstallStartCreate) Mutation() *GitHubInstallStartMutation {
 
 // Save creates the GitHubInstallStart in the database.
 func (_c *GitHubInstallStartCreate) Save(ctx context.Context) (*GitHubInstallStart, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -107,11 +109,15 @@ func (_c *GitHubInstallStartCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *GitHubInstallStartCreate) defaults() {
+func (_c *GitHubInstallStartCreate) defaults() error {
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if githubinstallstart.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized githubinstallstart.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := githubinstallstart.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.

@@ -92,6 +92,7 @@ func (c *Configuration) automationActions(ctx context.Context, org string, execu
 }
 
 func (c *Configuration) ReleaseAutomationOverview(ctx context.Context, actor Actor) (*AutomationOverview, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	definitions, err := c.ListReleaseAutomations(ctx, actor)
 	if err != nil {
 		return nil, err
@@ -221,6 +222,7 @@ type AutomationPreview struct {
 // PreviewReleaseAutomation uses the production validator/evaluator and only
 // reads tenant data. It never fetches GitHub or calls generation/domain actions.
 func (c *Configuration) PreviewReleaseAutomation(ctx context.Context, actor Actor, input AutomationPreviewInput) (*AutomationPreview, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeAutomationAdmin(ctx, actor); err != nil {
 		return nil, err
 	}

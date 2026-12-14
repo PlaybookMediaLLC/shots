@@ -478,6 +478,7 @@ func buildProposedRecipe(prompt, fallbackPath string, routes []map[string]string
 // ProposeCaptureRecipe synthesizes a validated zero-config AI capture recipe
 // from a single plain-English prompt and the connection's discovered routes.
 func (c *Configuration) ProposeCaptureRecipe(ctx context.Context, actor Actor, input ProposeCaptureRecipeInput) (*ProposedCaptureRecipe, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeAutomationAdmin(ctx, actor); err != nil {
 		return nil, err
 	}
@@ -564,6 +565,7 @@ type AutoCaptureResult struct {
 // proposes a zero-config AI vision recipe from plain English, then atomically
 // saves the recipe and queues its test capture job in one transaction.
 func (c *Configuration) AutoCaptureFromPrompt(ctx context.Context, actor Actor, input ProposeCaptureRecipeInput) (*AutoCaptureResult, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeAutomationAdmin(ctx, actor); err != nil {
 		return nil, err
 	}

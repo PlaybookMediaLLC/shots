@@ -67,6 +67,7 @@ type FounderHubWorkspacesPage struct {
 // GetFounderHubAccountSnapshot resolves an account snapshot by accountUserId UUID,
 // reporting `deleting` or `deleted` instead of 401 so the Hub reconciler can project it.
 func (c *Configuration) GetFounderHubAccountSnapshot(ctx context.Context, accountUserID string) (*FounderHubAccountSnapshot, error) {
+	ctx = withSystemViewer(ctx, "product:founder-hub-account-snapshot")
 	parsedID, err := uuid.Parse(accountUserID)
 	if err != nil {
 		return nil, ErrInvalidInput
@@ -123,6 +124,7 @@ func (c *Configuration) GetFounderHubAccountSnapshot(ctx context.Context, accoun
 
 // GetFounderHubWorkspaceSnapshot resolves a workspace snapshot by workspaceId UUID.
 func (c *Configuration) GetFounderHubWorkspaceSnapshot(ctx context.Context, workspaceID string) (*FounderHubWorkspaceSnapshot, error) {
+	ctx = withSystemViewer(ctx, "product:founder-hub-workspace-snapshot")
 	parsedID, err := uuid.Parse(workspaceID)
 	if err != nil {
 		return nil, ErrInvalidInput
@@ -209,6 +211,7 @@ func (c *Configuration) GetFounderHubWorkspaceSnapshot(ctx context.Context, work
 
 // ListFounderHubChanges returns ordered authority changes after `afterSeq`.
 func (c *Configuration) ListFounderHubChanges(ctx context.Context, afterSeq int64, limit int) (*FounderHubChangesPage, error) {
+	ctx = withSystemViewer(ctx, "product:founder-hub-changes")
 	if limit <= 0 {
 		limit = 200
 	}
@@ -241,6 +244,7 @@ func (c *Configuration) ListFounderHubChanges(ctx context.Context, afterSeq int6
 
 // ListFounderHubWorkspaces returns a cursor-paginated list of mapped workspace UUIDs.
 func (c *Configuration) ListFounderHubWorkspaces(ctx context.Context, afterID string, limit int) (*FounderHubWorkspacesPage, error) {
+	ctx = withSystemViewer(ctx, "product:founder-hub-workspaces")
 	if limit <= 0 {
 		limit = 200
 	}

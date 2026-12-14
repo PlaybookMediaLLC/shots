@@ -73,7 +73,8 @@ func ValidColumn(column string) bool {
 //
 //	import _ "github.com/PlaybookMediaLLC/screenshot-studio/services/ent/runtime"
 var (
-	Hooks [1]ent.Hook
+	Hooks  [2]ent.Hook
+	Policy ent.Policy
 	// DefaultVersion holds the default value on creation for the "version" field.
 	DefaultVersion int64
 	// VersionValidator is a validator for the "version" field. It is called by the builders before save.

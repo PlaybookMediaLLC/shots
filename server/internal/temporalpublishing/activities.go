@@ -12,6 +12,7 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/postoptions"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/publishing"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/socialapi"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/tenantctx"
 	"go.temporal.io/sdk/activity"
 	"go.temporal.io/sdk/temporal"
 )
@@ -58,7 +59,15 @@ var errMissedWindow = errors.New("publication missed its late window")
 // dispatcher to start again once the pause is cleared.
 var errPublishingPaused = errors.New("publishing is paused")
 
+func publishingWorkerCtx(ctx context.Context, reason string) context.Context {
+	return tenantctx.WithSystemViewer(ctx, tenantctx.SystemViewer{
+		Reason: reason,
+		Source: "temporalpublishing",
+	})
+}
+
 func (a *Activities) Prepare(ctx context.Context, input PrepareInput) (PreparedPublication, error) {
+	ctx = publishingWorkerCtx(ctx, "worker:scheduled-posts-prepare")
 	// Read on every call, not cached at startup.
 	if os.Getenv("PUBLISHING_PAUSED") == "true" {
 		slog.WarnContext(ctx, "publication held: publishing is paused", "post", input.PostID)
@@ -146,6 +155,7 @@ func withActivityHeartbeat[T any](ctx context.Context, fn func(context.Context) 
 }
 
 func (a *Activities) Publish(ctx context.Context, input PublishInput) (PublishResult, error) {
+	ctx = publishingWorkerCtx(ctx, "worker:scheduled-posts-publish")
 	return withActivityHeartbeat(ctx, func(ctx context.Context) (PublishResult, error) {
 		return a.publishV1(ctx, input)
 	})
@@ -220,6 +230,7 @@ func failureCodeFor(ctx context.Context, job PreparedPublication, err error) str
 }
 
 func (a *Activities) MarkUnknown(ctx context.Context, input MarkUnknownInput) error {
+	ctx = publishingWorkerCtx(ctx, "worker:scheduled-posts-mark-unknown")
 	if err := a.recordProgress(ctx, input.PostID, input.Progress); err != nil {
 		return nonRetryableStoreErr(err)
 	}
@@ -227,6 +238,7 @@ func (a *Activities) MarkUnknown(ctx context.Context, input MarkUnknownInput) er
 }
 
 func (a *Activities) Begin(ctx context.Context, input BeginInput) (BeginResult, error) {
+	ctx = publishingWorkerCtx(ctx, "worker:scheduled-posts-begin")
 	runID := input.RunID
 	post := &ent.ScheduledPost{
 		ID: input.Job.PostID, OrganizationID: input.Job.OrganizationID,
@@ -324,6 +336,7 @@ type connectionChecker interface {
 // nothing to do, so every one reports done. An account removed from its
 // social set since the post went out (RFC 024) takes no further action.
 func (a *Activities) RunAutoActions(ctx context.Context, input AutoActionsInput) (AutoActionsResult, error) {
+	ctx = publishingWorkerCtx(ctx, "worker:scheduled-posts-auto-actions")
 	return withActivityHeartbeat(ctx, func(ctx context.Context) (AutoActionsResult, error) {
 		return a.runAutoActions(ctx, input)
 	})
@@ -368,6 +381,7 @@ func (a *Activities) runAutoActions(ctx context.Context, input AutoActionsInput)
 }
 
 func (a *Activities) Submit(ctx context.Context, input SubmitInput) (PublishResult, error) {
+	ctx = publishingWorkerCtx(ctx, "worker:scheduled-posts-submit")
 	return withActivityHeartbeat(ctx, func(ctx context.Context) (PublishResult, error) {
 		return a.submit(ctx, input)
 	})
@@ -412,6 +426,7 @@ func (a *Activities) submit(ctx context.Context, input SubmitInput) (PublishResu
 }
 
 func (a *Activities) Check(ctx context.Context, input CheckInput) (PublishResult, error) {
+	ctx = publishingWorkerCtx(ctx, "worker:scheduled-posts-check")
 	status, err := a.provider.Status(ctx, socialapi.StatusInput{
 		PostID: input.ProviderID, SecretReference: input.Job.SecretReference,
 	})
@@ -431,6 +446,7 @@ func (a *Activities) Check(ctx context.Context, input CheckInput) (PublishResult
 }
 
 func (a *Activities) CompleteV2(ctx context.Context, input CompleteInput) error {
+	ctx = publishingWorkerCtx(ctx, "worker:scheduled-posts-complete")
 	if err := a.recordProgress(ctx, input.Job.PostID, input.Progress); err != nil {
 		return nonRetryableStoreErr(err)
 	}
@@ -443,6 +459,7 @@ func (a *Activities) CompleteV2(ctx context.Context, input CompleteInput) error 
 }
 
 func (a *Activities) FailV2(ctx context.Context, input FailInput) error {
+	ctx = publishingWorkerCtx(ctx, "worker:scheduled-posts-fail")
 	runID := input.RunID
 	post := &ent.ScheduledPost{
 		ID: input.Job.PostID, OrganizationID: input.Job.OrganizationID,

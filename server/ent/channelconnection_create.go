@@ -208,7 +208,9 @@ func (_c *ChannelConnectionCreate) Mutation() *ChannelConnectionMutation {
 
 // Save creates the ChannelConnection in the database.
 func (_c *ChannelConnectionCreate) Save(ctx context.Context) (*ChannelConnection, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -235,7 +237,7 @@ func (_c *ChannelConnectionCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *ChannelConnectionCreate) defaults() {
+func (_c *ChannelConnectionCreate) defaults() error {
 	if _, ok := _c.mutation.Provider(); !ok {
 		v := channelconnection.DefaultProvider
 		_c.mutation.SetProvider(v)
@@ -253,13 +255,20 @@ func (_c *ChannelConnectionCreate) defaults() {
 		_c.mutation.SetStatus(v)
 	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if channelconnection.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized channelconnection.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := channelconnection.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
 	if _, ok := _c.mutation.UpdatedAt(); !ok {
+		if channelconnection.DefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized channelconnection.DefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := channelconnection.DefaultUpdatedAt()
 		_c.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.

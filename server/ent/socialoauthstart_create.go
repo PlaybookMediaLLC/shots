@@ -241,7 +241,9 @@ func (_c *SocialOAuthStartCreate) Mutation() *SocialOAuthStartMutation {
 
 // Save creates the SocialOAuthStart in the database.
 func (_c *SocialOAuthStartCreate) Save(ctx context.Context) (*SocialOAuthStart, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -268,7 +270,7 @@ func (_c *SocialOAuthStartCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *SocialOAuthStartCreate) defaults() {
+func (_c *SocialOAuthStartCreate) defaults() error {
 	if _, ok := _c.mutation.Operation(); !ok {
 		v := socialoauthstart.DefaultOperation
 		_c.mutation.SetOperation(v)
@@ -286,9 +288,13 @@ func (_c *SocialOAuthStartCreate) defaults() {
 		_c.mutation.SetReturnPath(v)
 	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if socialoauthstart.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized socialoauthstart.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := socialoauthstart.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.

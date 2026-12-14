@@ -218,7 +218,9 @@ func (_u *VoiceNoteUpdate) Mutation() *VoiceNoteMutation {
 
 // Save executes the query and returns the number of nodes affected by the update operation.
 func (_u *VoiceNoteUpdate) Save(ctx context.Context) (int, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return 0, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -245,11 +247,15 @@ func (_u *VoiceNoteUpdate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *VoiceNoteUpdate) defaults() {
+func (_u *VoiceNoteUpdate) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if voicenote.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized voicenote.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := voicenote.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
@@ -545,7 +551,9 @@ func (_u *VoiceNoteUpdateOne) Select(field string, fields ...string) *VoiceNoteU
 
 // Save executes the query and returns the updated VoiceNote entity.
 func (_u *VoiceNoteUpdateOne) Save(ctx context.Context) (*VoiceNote, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -572,11 +580,15 @@ func (_u *VoiceNoteUpdateOne) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *VoiceNoteUpdateOne) defaults() {
+func (_u *VoiceNoteUpdateOne) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if voicenote.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized voicenote.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := voicenote.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // Modify adds a statement modifier for attaching custom logic to the UPDATE statement.

@@ -411,7 +411,9 @@ func (_u *DocSyncItemUpdate) Mutation() *DocSyncItemMutation {
 
 // Save executes the query and returns the number of nodes affected by the update operation.
 func (_u *DocSyncItemUpdate) Save(ctx context.Context) (int, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return 0, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -438,11 +440,15 @@ func (_u *DocSyncItemUpdate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *DocSyncItemUpdate) defaults() {
+func (_u *DocSyncItemUpdate) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if docsyncitem.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized docsyncitem.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := docsyncitem.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -989,7 +995,9 @@ func (_u *DocSyncItemUpdateOne) Select(field string, fields ...string) *DocSyncI
 
 // Save executes the query and returns the updated DocSyncItem entity.
 func (_u *DocSyncItemUpdateOne) Save(ctx context.Context) (*DocSyncItem, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -1016,11 +1024,15 @@ func (_u *DocSyncItemUpdateOne) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *DocSyncItemUpdateOne) defaults() {
+func (_u *DocSyncItemUpdateOne) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if docsyncitem.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized docsyncitem.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := docsyncitem.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.

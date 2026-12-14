@@ -213,7 +213,9 @@ func (_c *FrontendSourceCreate) Mutation() *FrontendSourceMutation {
 
 // Save creates the FrontendSource in the database.
 func (_c *FrontendSourceCreate) Save(ctx context.Context) (*FrontendSource, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -240,7 +242,7 @@ func (_c *FrontendSourceCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *FrontendSourceCreate) defaults() {
+func (_c *FrontendSourceCreate) defaults() error {
 	if _, ok := _c.mutation.GithubSourceID(); !ok {
 		v := frontendsource.DefaultGithubSourceID
 		_c.mutation.SetGithubSourceID(v)
@@ -262,10 +264,16 @@ func (_c *FrontendSourceCreate) defaults() {
 		_c.mutation.SetEncryptedSecret(v)
 	}
 	if _, ok := _c.mutation.BaselineAt(); !ok {
+		if frontendsource.DefaultBaselineAt == nil {
+			return fmt.Errorf("ent: uninitialized frontendsource.DefaultBaselineAt (forgotten import ent/runtime?)")
+		}
 		v := frontendsource.DefaultBaselineAt()
 		_c.mutation.SetBaselineAt(v)
 	}
 	if _, ok := _c.mutation.EffectiveAt(); !ok {
+		if frontendsource.DefaultEffectiveAt == nil {
+			return fmt.Errorf("ent: uninitialized frontendsource.DefaultEffectiveAt (forgotten import ent/runtime?)")
+		}
 		v := frontendsource.DefaultEffectiveAt()
 		_c.mutation.SetEffectiveAt(v)
 	}
@@ -278,9 +286,13 @@ func (_c *FrontendSourceCreate) defaults() {
 		_c.mutation.SetCheckpoint(v)
 	}
 	if _, ok := _c.mutation.UpdatedAt(); !ok {
+		if frontendsource.DefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized frontendsource.DefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := frontendsource.DefaultUpdatedAt()
 		_c.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.

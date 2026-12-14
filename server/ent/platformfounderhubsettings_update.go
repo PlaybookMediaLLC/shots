@@ -83,7 +83,9 @@ func (_u *PlatformFounderHubSettingsUpdate) Mutation() *PlatformFounderHubSettin
 
 // Save executes the query and returns the number of nodes affected by the update operation.
 func (_u *PlatformFounderHubSettingsUpdate) Save(ctx context.Context) (int, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return 0, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -110,11 +112,15 @@ func (_u *PlatformFounderHubSettingsUpdate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *PlatformFounderHubSettingsUpdate) defaults() {
+func (_u *PlatformFounderHubSettingsUpdate) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if platformfounderhubsettings.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized platformfounderhubsettings.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := platformfounderhubsettings.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
@@ -236,7 +242,9 @@ func (_u *PlatformFounderHubSettingsUpdateOne) Select(field string, fields ...st
 
 // Save executes the query and returns the updated PlatformFounderHubSettings entity.
 func (_u *PlatformFounderHubSettingsUpdateOne) Save(ctx context.Context) (*PlatformFounderHubSettings, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -263,11 +271,15 @@ func (_u *PlatformFounderHubSettingsUpdateOne) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *PlatformFounderHubSettingsUpdateOne) defaults() {
+func (_u *PlatformFounderHubSettingsUpdateOne) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if platformfounderhubsettings.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized platformfounderhubsettings.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := platformfounderhubsettings.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // Modify adds a statement modifier for attaching custom logic to the UPDATE statement.

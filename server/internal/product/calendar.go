@@ -152,6 +152,7 @@ func ensurePlanningDestinations(ctx context.Context, client *ent.Client, draft *
 
 // MutateCalendar preserves publication state on movement and rejects stale inverse moves.
 func (c *Configuration) MutateCalendar(ctx context.Context, actor Actor, input CalendarCommand) (*CalendarResult, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeContentDrafts(ctx, actor, false); err != nil {
 		return nil, err
 	}

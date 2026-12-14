@@ -14,6 +14,7 @@ import (
 
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/agentclients"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/product"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/tenantctx"
 )
 
 // Agent consent (RFC 026): the web's OAuth consent page validates a request,
@@ -113,7 +114,8 @@ func NewAgentOAuth(clients AgentClientRegistry, codes AgentCodeExchanger) http.H
 			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid_client_metadata", "error_description": "The registration request is malformed."})
 			return
 		}
-		client, err := clients.RegisterAgentClient(r.Context(), request)
+		oauthCtx := tenantctx.WithSystemViewer(r.Context(), tenantctx.SystemViewer{Reason: "httpapi:agent-oauth-register", Source: "httpapi"})
+		client, err := clients.RegisterAgentClient(oauthCtx, request)
 		var refused *agentclients.RegistrationError
 		switch {
 		case errors.As(err, &refused):
@@ -166,7 +168,8 @@ func NewAgentOAuth(clients AgentClientRegistry, codes AgentCodeExchanger) http.H
 			writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "invalid_client"})
 			return
 		}
-		authenticated, err := clients.AuthenticateAgentClient(r.Context(), clientID, secret)
+		oauthCtx := tenantctx.WithSystemViewer(r.Context(), tenantctx.SystemViewer{Reason: "httpapi:agent-oauth-token", Source: "httpapi"})
+		authenticated, err := clients.AuthenticateAgentClient(oauthCtx, clientID, secret)
 		if err != nil {
 			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "server_error"})
 			return
@@ -175,7 +178,7 @@ func NewAgentOAuth(clients AgentClientRegistry, codes AgentCodeExchanger) http.H
 			writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "invalid_client"})
 			return
 		}
-		token, err := codes.ExchangeAgentCode(r.Context(), clientID, body.Code, body.CodeVerifier, body.RedirectURI)
+		token, err := codes.ExchangeAgentCode(oauthCtx, clientID, body.Code, body.CodeVerifier, body.RedirectURI)
 		if errors.Is(err, product.ErrInvalidGrant) {
 			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid_grant"})
 			return

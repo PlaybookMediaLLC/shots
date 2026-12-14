@@ -13,6 +13,7 @@ import (
 )
 
 func (c *Configuration) RequestDeletion(ctx context.Context, actor Actor, confirmation string) (*ent.WorkspaceDeletion, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	tx, err := c.client.Tx(ctx)
 	if err != nil {
 		return nil, err
@@ -74,6 +75,7 @@ func (c *Configuration) RequestDeletion(ctx context.Context, actor Actor, confir
 }
 
 func (c *Configuration) CancelDeletion(ctx context.Context, actor Actor) (*ent.WorkspaceDeletion, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	tx, err := c.client.Tx(ctx)
 	if err != nil {
 		return nil, err

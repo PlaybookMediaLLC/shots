@@ -285,7 +285,9 @@ func (_u *CaptureEmailAuthConfigUpdate) Mutation() *CaptureEmailAuthConfigMutati
 
 // Save executes the query and returns the number of nodes affected by the update operation.
 func (_u *CaptureEmailAuthConfigUpdate) Save(ctx context.Context) (int, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return 0, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -312,11 +314,15 @@ func (_u *CaptureEmailAuthConfigUpdate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *CaptureEmailAuthConfigUpdate) defaults() {
+func (_u *CaptureEmailAuthConfigUpdate) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if captureemailauthconfig.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized captureemailauthconfig.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := captureemailauthconfig.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -719,7 +725,9 @@ func (_u *CaptureEmailAuthConfigUpdateOne) Select(field string, fields ...string
 
 // Save executes the query and returns the updated CaptureEmailAuthConfig entity.
 func (_u *CaptureEmailAuthConfigUpdateOne) Save(ctx context.Context) (*CaptureEmailAuthConfig, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -746,11 +754,15 @@ func (_u *CaptureEmailAuthConfigUpdateOne) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *CaptureEmailAuthConfigUpdateOne) defaults() {
+func (_u *CaptureEmailAuthConfigUpdateOne) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if captureemailauthconfig.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized captureemailauthconfig.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := captureemailauthconfig.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.

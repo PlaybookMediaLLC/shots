@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"entgo.io/ent/privacy"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/captureinboundreceipt"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/database/hooks"
@@ -39,14 +40,15 @@ func TestTenantBoundaryHookOptionalOrgCaptureInboundReceipt(t *testing.T) {
 			SetExpiresAt(now.Add(time.Hour))
 	}
 
-	t.Run("allows omitted organization_id without viewer", func(t *testing.T) {
+	t.Run("fails closed without viewer under Wave 3 privacy", func(t *testing.T) {
 		h := &stubSQLHarness{}
 		client := newStubClient(t, h)
-		if err := newCreate(client).Exec(context.Background()); err != nil {
-			t.Fatalf("expected omitted org_id to succeed without viewer, got %v", err)
+		err := newCreate(client).Exec(context.Background())
+		if !errors.Is(err, privacy.Deny) {
+			t.Fatalf("expected privacy.Deny without viewer, got %v", err)
 		}
-		if len(h.snapshot()) == 0 {
-			t.Fatal("expected INSERT query to reach driver")
+		if len(h.snapshot()) != 0 {
+			t.Fatalf("expected denied create not to hit driver, got %d stmts", len(h.snapshot()))
 		}
 	})
 
@@ -62,10 +64,11 @@ func TestTenantBoundaryHookOptionalOrgCaptureInboundReceipt(t *testing.T) {
 		}
 	})
 
-	t.Run("rejects explicit blank organization_id even without viewer", func(t *testing.T) {
+	t.Run("rejects explicit blank organization_id even with SystemViewer", func(t *testing.T) {
 		h := &stubSQLHarness{}
 		client := newStubClient(t, h)
-		err := newCreate(client).SetOrganizationID("   ").Exec(context.Background())
+		ctx := tenantctx.WithSystemViewer(context.Background(), tenantctx.SystemViewer{Reason: "webhook:inbound-email"})
+		err := newCreate(client).SetOrganizationID("   ").Exec(ctx)
 		if !errors.Is(err, hooks.ErrTenantBoundary) {
 			t.Fatalf("expected ErrTenantBoundary for explicit blank org_id, got %v", err)
 		}
@@ -115,15 +118,16 @@ func TestTenantBoundaryHookOptionalOrgCaptureInboundReceipt(t *testing.T) {
 	t.Run("blocks organization_id reassignment and clearing on update", func(t *testing.T) {
 		h := &stubSQLHarness{}
 		client := newStubClient(t, h)
+		ctx := tenantctx.WithSystemViewer(context.Background(), tenantctx.SystemViewer{Reason: "webhook:inbound-email"})
 		err := client.CaptureInboundReceipt.UpdateOneID("rcpt_1").
 			SetOrganizationID("org_b").
-			Exec(context.Background())
+			Exec(ctx)
 		if !errors.Is(err, hooks.ErrTenantBoundary) {
 			t.Fatalf("expected ErrTenantBoundary on org reassignment, got %v", err)
 		}
 		err = client.CaptureInboundReceipt.UpdateOneID("rcpt_1").
 			ClearOrganizationID().
-			Exec(context.Background())
+			Exec(ctx)
 		if !errors.Is(err, hooks.ErrTenantBoundary) {
 			t.Fatalf("expected ErrTenantBoundary on org clear, got %v", err)
 		}

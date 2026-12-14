@@ -232,7 +232,9 @@ func (_u *WorkspaceAddonUpdate) Mutation() *WorkspaceAddonMutation {
 
 // Save executes the query and returns the number of nodes affected by the update operation.
 func (_u *WorkspaceAddonUpdate) Save(ctx context.Context) (int, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return 0, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -259,11 +261,15 @@ func (_u *WorkspaceAddonUpdate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *WorkspaceAddonUpdate) defaults() {
+func (_u *WorkspaceAddonUpdate) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if workspaceaddon.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized workspaceaddon.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := workspaceaddon.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
@@ -576,7 +582,9 @@ func (_u *WorkspaceAddonUpdateOne) Select(field string, fields ...string) *Works
 
 // Save executes the query and returns the updated WorkspaceAddon entity.
 func (_u *WorkspaceAddonUpdateOne) Save(ctx context.Context) (*WorkspaceAddon, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -603,11 +611,15 @@ func (_u *WorkspaceAddonUpdateOne) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *WorkspaceAddonUpdateOne) defaults() {
+func (_u *WorkspaceAddonUpdateOne) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if workspaceaddon.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized workspaceaddon.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := workspaceaddon.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // Modify adds a statement modifier for attaching custom logic to the UPDATE statement.

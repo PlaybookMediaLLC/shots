@@ -94,7 +94,9 @@ func (_c *PlatformAutoDMDeliveryCreate) Mutation() *PlatformAutoDMDeliveryMutati
 
 // Save creates the PlatformAutoDMDelivery in the database.
 func (_c *PlatformAutoDMDeliveryCreate) Save(ctx context.Context) (*PlatformAutoDMDelivery, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -121,7 +123,7 @@ func (_c *PlatformAutoDMDeliveryCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *PlatformAutoDMDeliveryCreate) defaults() {
+func (_c *PlatformAutoDMDeliveryCreate) defaults() error {
 	if _, ok := _c.mutation.Status(); !ok {
 		v := platformautodmdelivery.DefaultStatus
 		_c.mutation.SetStatus(v)
@@ -130,6 +132,7 @@ func (_c *PlatformAutoDMDeliveryCreate) defaults() {
 		v := platformautodmdelivery.DefaultRemoteID
 		_c.mutation.SetRemoteID(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.

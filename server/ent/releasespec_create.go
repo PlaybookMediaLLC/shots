@@ -171,7 +171,9 @@ func (_c *ReleaseSpecCreate) Mutation() *ReleaseSpecMutation {
 
 // Save creates the ReleaseSpec in the database.
 func (_c *ReleaseSpecCreate) Save(ctx context.Context) (*ReleaseSpec, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -198,7 +200,7 @@ func (_c *ReleaseSpecCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *ReleaseSpecCreate) defaults() {
+func (_c *ReleaseSpecCreate) defaults() error {
 	if _, ok := _c.mutation.Status(); !ok {
 		v := releasespec.DefaultStatus
 		_c.mutation.SetStatus(v)
@@ -208,9 +210,13 @@ func (_c *ReleaseSpecCreate) defaults() {
 		_c.mutation.SetSources(v)
 	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if releasespec.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized releasespec.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := releasespec.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.

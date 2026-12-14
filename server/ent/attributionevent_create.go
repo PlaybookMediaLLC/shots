@@ -146,7 +146,9 @@ func (_c *AttributionEventCreate) Mutation() *AttributionEventMutation {
 
 // Save creates the AttributionEvent in the database.
 func (_c *AttributionEventCreate) Save(ctx context.Context) (*AttributionEvent, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -173,11 +175,15 @@ func (_c *AttributionEventCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *AttributionEventCreate) defaults() {
+func (_c *AttributionEventCreate) defaults() error {
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if attributionevent.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized attributionevent.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := attributionevent.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.

@@ -128,7 +128,9 @@ func (_c *IntegrationConnectionCreate) Mutation() *IntegrationConnectionMutation
 
 // Save creates the IntegrationConnection in the database.
 func (_c *IntegrationConnectionCreate) Save(ctx context.Context) (*IntegrationConnection, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -155,19 +157,26 @@ func (_c *IntegrationConnectionCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *IntegrationConnectionCreate) defaults() {
+func (_c *IntegrationConnectionCreate) defaults() error {
 	if _, ok := _c.mutation.Scopes(); !ok {
 		v := integrationconnection.DefaultScopes
 		_c.mutation.SetScopes(v)
 	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if integrationconnection.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized integrationconnection.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := integrationconnection.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
 	if _, ok := _c.mutation.UpdatedAt(); !ok {
+		if integrationconnection.DefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized integrationconnection.DefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := integrationconnection.DefaultUpdatedAt()
 		_c.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.

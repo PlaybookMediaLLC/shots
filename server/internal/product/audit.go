@@ -48,6 +48,7 @@ type AuditLogPage struct {
 }
 
 func (c *Configuration) ListAuditLogs(ctx context.Context, actor Actor, input AuditLogQuery) (*AuditLogPage, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.Authorize(ctx, actor); err != nil {
 		return nil, err
 	}

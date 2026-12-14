@@ -19,6 +19,7 @@ const oauthLifetime = time.Hour
 
 // StartOAuth records an authorization attempt and its immutable target.
 func (r *Repository) StartOAuth(ctx context.Context, actor Actor, sessionID, state, provider, secretReference string, options OAuthStartOptions) error {
+	ctx = ensureTenantViewer(ctx, actor.Organization, &actor, sessionID)
 	if err := ValidateOAuthStartOptions(options); err != nil {
 		return err
 	}
@@ -56,6 +57,7 @@ func (r *Repository) StartOAuth(ctx context.Context, actor Actor, sessionID, sta
 }
 
 func (r *Repository) OAuthStart(ctx context.Context, actor Actor, sessionID, state, provider string, integrationID *string) (*ent.SocialOAuthStart, error) {
+	ctx = ensureTenantViewer(ctx, actor.Organization, &actor, sessionID)
 	if err := r.authorizeOAuth(ctx, actor, sessionID); err != nil {
 		return nil, err
 	}
@@ -91,6 +93,7 @@ func (r *Repository) OAuthStart(ctx context.Context, actor Actor, sessionID, sta
 }
 
 func (r *Repository) RememberInstagramIntegration(ctx context.Context, actor Actor, sessionID, state, integrationID string, providers ...string) error {
+	ctx = ensureTenantViewer(ctx, actor.Organization, &actor, sessionID)
 	tx, err := r.client.Tx(ctx)
 	if err != nil {
 		return err
@@ -119,6 +122,7 @@ func (r *Repository) RememberInstagramIntegration(ctx context.Context, actor Act
 // FinishOAuth commits the connection and its replay receipt together.
 // The caller verifies the remote integration before entering this transaction.
 func (r *Repository) FinishOAuth(ctx context.Context, actor Actor, sessionID, state, provider, integrationID string) (*ent.ChannelConnection, error) {
+	ctx = ensureTenantViewer(ctx, actor.Organization, &actor, sessionID)
 	tx, err := r.client.Tx(ctx)
 	if err != nil {
 		return nil, err

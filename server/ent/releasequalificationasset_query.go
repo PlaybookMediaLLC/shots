@@ -4,6 +4,7 @@ package ent
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"math"
 
@@ -329,6 +330,12 @@ func (_q *ReleaseQualificationAssetQuery) prepareQuery(ctx context.Context) erro
 			return err
 		}
 		_q.sql = prev
+	}
+	if releasequalificationasset.Policy == nil {
+		return errors.New("ent: uninitialized releasequalificationasset.Policy (forgotten import ent/runtime?)")
+	}
+	if err := releasequalificationasset.Policy.EvalQuery(ctx, _q); err != nil {
+		return err
 	}
 	return nil
 }

@@ -12,6 +12,7 @@ import (
 
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/hubclient"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/notifications"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/tenantctx"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/webhooks"
 	"github.com/lucsky/cuid"
 )
@@ -129,6 +130,13 @@ func (s *Store) run(ctx context.Context, job string, wait bool) (int, error) {
 	handler, ok := handlers[job]
 	if !ok {
 		return 0, fmt.Errorf("unknown maintenance job")
+	}
+	ctx = tenantctx.WithSystemViewer(ctx, tenantctx.SystemViewer{
+		Reason: "maintenance:" + job,
+		Source: "maintenance",
+	})
+	if job == "audit-retention" {
+		ctx = tenantctx.WithAuditRetention(ctx)
 	}
 	if wait {
 		return s.WithLockWait(ctx, job, handler)

@@ -4,6 +4,7 @@ package ent
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"math"
 
@@ -329,6 +330,12 @@ func (_q *PlatformCreativeSetVersionQuery) prepareQuery(ctx context.Context) err
 			return err
 		}
 		_q.sql = prev
+	}
+	if platformcreativesetversion.Policy == nil {
+		return errors.New("ent: uninitialized platformcreativesetversion.Policy (forgotten import ent/runtime?)")
+	}
+	if err := platformcreativesetversion.Policy.EvalQuery(ctx, _q); err != nil {
+		return err
 	}
 	return nil
 }

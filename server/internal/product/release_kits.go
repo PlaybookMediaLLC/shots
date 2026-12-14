@@ -83,6 +83,7 @@ func validKitInput(input CreateReleaseKitInput) bool {
 // CreateReleaseKitRevision declares replacement explicitly; ordinary editor
 // autosaves leave an already frozen artifact and its approval history intact.
 func (c *Configuration) CreateReleaseKitRevision(ctx context.Context, actor Actor, releaseID, key string, input CreateReleaseKitInput) (*ReadinessMutation, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if !validKitInput(input) {
 		return nil, ErrInvalidInput
 	}

@@ -82,7 +82,9 @@ func (_c *ContentDraftTagCreate) Mutation() *ContentDraftTagMutation {
 
 // Save creates the ContentDraftTag in the database.
 func (_c *ContentDraftTagCreate) Save(ctx context.Context) (*ContentDraftTag, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -109,15 +111,19 @@ func (_c *ContentDraftTagCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *ContentDraftTagCreate) defaults() {
+func (_c *ContentDraftTagCreate) defaults() error {
 	if _, ok := _c.mutation.Color(); !ok {
 		v := contentdrafttag.DefaultColor
 		_c.mutation.SetColor(v)
 	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if contentdrafttag.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized contentdrafttag.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := contentdrafttag.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.

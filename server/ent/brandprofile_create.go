@@ -135,7 +135,9 @@ func (_c *BrandProfileCreate) Mutation() *BrandProfileMutation {
 
 // Save creates the BrandProfile in the database.
 func (_c *BrandProfileCreate) Save(ctx context.Context) (*BrandProfile, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -162,15 +164,22 @@ func (_c *BrandProfileCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *BrandProfileCreate) defaults() {
+func (_c *BrandProfileCreate) defaults() error {
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if brandprofile.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized brandprofile.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := brandprofile.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
 	if _, ok := _c.mutation.UpdatedAt(); !ok {
+		if brandprofile.DefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized brandprofile.DefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := brandprofile.DefaultUpdatedAt()
 		_c.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.

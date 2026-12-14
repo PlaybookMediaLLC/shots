@@ -135,7 +135,9 @@ func (_c *ContentDraftRevisionCreate) Mutation() *ContentDraftRevisionMutation {
 
 // Save creates the ContentDraftRevision in the database.
 func (_c *ContentDraftRevisionCreate) Save(ctx context.Context) (*ContentDraftRevision, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -162,15 +164,19 @@ func (_c *ContentDraftRevisionCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *ContentDraftRevisionCreate) defaults() {
+func (_c *ContentDraftRevisionCreate) defaults() error {
 	if _, ok := _c.mutation.Reason(); !ok {
 		v := contentdraftrevision.DefaultReason
 		_c.mutation.SetReason(v)
 	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if contentdraftrevision.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized contentdraftrevision.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := contentdraftrevision.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.

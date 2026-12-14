@@ -115,6 +115,7 @@ func (c *Configuration) authorizeAgentConsent(ctx context.Context, actor Actor) 
 // client exists, the redirect URI is one it registered, and a public client
 // sent an S256 PKCE challenge.
 func (c *Configuration) DescribeAgentClient(ctx context.Context, actor Actor, request AgentAuthorizationRequest) (*AgentConsent, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeAgentConsent(ctx, actor); err != nil {
 		return nil, err
 	}
@@ -162,6 +163,7 @@ func (c *Configuration) DescribeAgentClient(ctx context.Context, actor Actor, re
 // client exchanges, once and within ten minutes, for a workspace API key
 // holding exactly the approved scopes.
 func (c *Configuration) ApproveAgentAccess(ctx context.Context, actor Actor, request AgentAuthorizationRequest) (*AgentAuthorizationCode, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	consent, err := c.DescribeAgentClient(ctx, actor, request)
 	if err != nil {
 		return nil, err
@@ -216,6 +218,7 @@ func (c *Configuration) ApproveAgentAccess(ctx context.Context, actor Actor, req
 // token endpoint has already authenticated clientID. A code that was already
 // exchanged disables the key it produced: a replayed code means it leaked.
 func (c *Configuration) ExchangeAgentCode(ctx context.Context, clientID, code, codeVerifier, redirectURI string) (*AgentToken, error) {
+	ctx = withSystemViewer(ctx, "auth:exchange-agent-code")
 	if !strings.HasPrefix(code, agentCodePrefix) || len(code) > 128 {
 		return nil, ErrInvalidGrant
 	}
@@ -356,6 +359,7 @@ type RevokeAgentClientResult struct {
 // named client group in actor.OrganizationID, leaving manually created REST/CLI
 // API keys and unrelated agent client groups untouched.
 func (c *Configuration) RevokeAgentClient(ctx context.Context, actor Actor, input RevokeAgentClientInput) (*RevokeAgentClientResult, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeAgentConsent(ctx, actor); err != nil {
 		return nil, err
 	}

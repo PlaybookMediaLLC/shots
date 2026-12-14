@@ -187,7 +187,9 @@ func (_u *PageKnowledgeUpdate) Mutation() *PageKnowledgeMutation {
 
 // Save executes the query and returns the number of nodes affected by the update operation.
 func (_u *PageKnowledgeUpdate) Save(ctx context.Context) (int, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return 0, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -214,11 +216,15 @@ func (_u *PageKnowledgeUpdate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *PageKnowledgeUpdate) defaults() {
+func (_u *PageKnowledgeUpdate) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if pageknowledge.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized pageknowledge.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := pageknowledge.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -481,7 +487,9 @@ func (_u *PageKnowledgeUpdateOne) Select(field string, fields ...string) *PageKn
 
 // Save executes the query and returns the updated PageKnowledge entity.
 func (_u *PageKnowledgeUpdateOne) Save(ctx context.Context) (*PageKnowledge, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -508,11 +516,15 @@ func (_u *PageKnowledgeUpdateOne) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *PageKnowledgeUpdateOne) defaults() {
+func (_u *PageKnowledgeUpdateOne) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if pageknowledge.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized pageknowledge.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := pageknowledge.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.

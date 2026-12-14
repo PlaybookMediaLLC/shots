@@ -4,6 +4,7 @@ package ent
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"math"
 
@@ -329,6 +330,12 @@ func (_q *PlatformNotificationPreferenceQuery) prepareQuery(ctx context.Context)
 			return err
 		}
 		_q.sql = prev
+	}
+	if platformnotificationpreference.Policy == nil {
+		return errors.New("ent: uninitialized platformnotificationpreference.Policy (forgotten import ent/runtime?)")
+	}
+	if err := platformnotificationpreference.Policy.EvalQuery(ctx, _q); err != nil {
+		return err
 	}
 	return nil
 }

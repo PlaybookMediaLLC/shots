@@ -200,7 +200,9 @@ func (_c *EngagementOpportunityCreate) Mutation() *EngagementOpportunityMutation
 
 // Save creates the EngagementOpportunity in the database.
 func (_c *EngagementOpportunityCreate) Save(ctx context.Context) (*EngagementOpportunity, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -227,7 +229,7 @@ func (_c *EngagementOpportunityCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *EngagementOpportunityCreate) defaults() {
+func (_c *EngagementOpportunityCreate) defaults() error {
 	if _, ok := _c.mutation.AuthorHandle(); !ok {
 		v := engagementopportunity.DefaultAuthorHandle
 		_c.mutation.SetAuthorHandle(v)
@@ -249,13 +251,20 @@ func (_c *EngagementOpportunityCreate) defaults() {
 		_c.mutation.SetStatus(v)
 	}
 	if _, ok := _c.mutation.DiscoveredAt(); !ok {
+		if engagementopportunity.DefaultDiscoveredAt == nil {
+			return fmt.Errorf("ent: uninitialized engagementopportunity.DefaultDiscoveredAt (forgotten import ent/runtime?)")
+		}
 		v := engagementopportunity.DefaultDiscoveredAt()
 		_c.mutation.SetDiscoveredAt(v)
 	}
 	if _, ok := _c.mutation.UpdatedAt(); !ok {
+		if engagementopportunity.DefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized engagementopportunity.DefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := engagementopportunity.DefaultUpdatedAt()
 		_c.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.

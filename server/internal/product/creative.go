@@ -100,6 +100,7 @@ func creativeApprovalRecord(row *ent.Approval) CreativeApprovalRecord {
 }
 
 func (c *Configuration) ListCreativeTemplates(ctx context.Context, actor Actor) ([]CreativeTemplateRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.AuthorizeRead(ctx, actor); err != nil {
 		return nil, err
 	}
@@ -116,6 +117,7 @@ func (c *Configuration) ListCreativeTemplates(ctx context.Context, actor Actor) 
 }
 
 func (c *Configuration) CreateCreativeTemplate(ctx context.Context, actor Actor, input CreateCreativeTemplateInput) (*CreativeTemplateRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeRoles(ctx, actor,
 		"owner", "admin", "creator"); err != nil {
 		return nil, err
@@ -161,6 +163,7 @@ func (c *Configuration) CreateCreativeTemplate(ctx context.Context, actor Actor,
 }
 
 func (c *Configuration) CreateCreativeVariant(ctx context.Context, actor Actor, input CreateCreativeVariantInput) (*CreativeVariantRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeRoles(ctx, actor,
 		"owner", "admin", "creator"); err != nil {
 		return nil, err
@@ -238,6 +241,7 @@ func (c *Configuration) CreateCreativeVariant(ctx context.Context, actor Actor, 
 }
 
 func (c *Configuration) DecideCreativeVariant(ctx context.Context, actor Actor, id string, input CreativeApprovalInput) (*CreativeApprovalDecision, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeDecision(ctx, actor, creativeApproveRoles...); err != nil {
 		return nil, err
 	}

@@ -15,6 +15,7 @@ import (
 	"sync"
 	"time"
 
+	"entgo.io/ent/privacy"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/channelconnection"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/scheduledpost"
@@ -29,6 +30,7 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/socialapi"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/socialplatform"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/temporalpublishing"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/tenantctx"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/whitelabel"
 )
 
@@ -498,7 +500,12 @@ func (s *Server) authenticateSession(next http.Handler) http.Handler {
 func (s *Server) authenticateService(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if s.serviceAuthenticated(w, r) {
-			next.ServeHTTP(w, r)
+			ctx := tenantctx.WithSystemViewer(r.Context(), tenantctx.SystemViewer{
+				Reason:    "httpapi:service",
+				Source:    "httpapi",
+				RequestID: httpguard.RequestIDFromContext(r.Context()),
+			})
+			next.ServeHTTP(w, r.WithContext(ctx))
 		}
 	})
 }
@@ -576,7 +583,8 @@ func (s *Server) authenticateWithOptions(next http.Handler, organizationRequired
 			writeStoreError(w, err)
 			return
 		}
-		next.ServeHTTP(w, r.WithContext(publishing.ReplayAuthorization(ctx, &memo)))
+		ctx = tenantctx.WithTenantViewer(publishing.ReplayAuthorization(ctx, &memo), actor.TenantViewer())
+		next.ServeHTTP(w, r.WithContext(ctx))
 	})
 }
 
@@ -1035,6 +1043,8 @@ func writeStoreError(w http.ResponseWriter, err error) {
 		writeError(w, http.StatusUnauthorized, err.Error())
 	case errors.Is(err, publishing.ErrForbidden):
 		writeError(w, http.StatusForbidden, err.Error())
+	case errors.Is(err, privacy.Deny):
+		writeError(w, http.StatusForbidden, publishing.ErrForbidden.Error())
 	case errors.Is(err, publishing.ErrNotFound):
 		writeError(w, http.StatusNotFound, err.Error())
 	case errors.Is(err, publishing.ErrConflict), errors.Is(err, publishing.ErrInvalidState):

@@ -108,7 +108,9 @@ func (_c *PlatformCreativeSetVersionCreate) Mutation() *PlatformCreativeSetVersi
 
 // Save creates the PlatformCreativeSetVersion in the database.
 func (_c *PlatformCreativeSetVersionCreate) Save(ctx context.Context) (*PlatformCreativeSetVersion, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -135,11 +137,15 @@ func (_c *PlatformCreativeSetVersionCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *PlatformCreativeSetVersionCreate) defaults() {
+func (_c *PlatformCreativeSetVersionCreate) defaults() error {
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if platformcreativesetversion.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized platformcreativesetversion.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := platformcreativesetversion.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.

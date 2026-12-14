@@ -3,6 +3,7 @@
 package runtime
 
 import (
+	"context"
 	"encoding/json"
 	"time"
 
@@ -107,9 +108,12 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/outboxevent"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/pageknowledge"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/permissiongroup"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/permissiongroupmember"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/platformappconnection"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/platformautodmcampaign"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/platformautodmdelivery"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/platformautodmoptout"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/platformautodmrecipient"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/platformcapturesecret"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/platformcreativeset"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/platformcreativesetversion"
@@ -121,15 +125,23 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/platformfounderhubsettings"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/platformfounderhubtemplate"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/platformfounderhubuser"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/platformfounderhubworkspace"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/platformnotificationdelivery"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/platformnotificationinbox"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/platformnotificationpolicy"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/platformnotificationpreference"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/platformnotificationseenaction"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/platformoauthaccesstoken"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/platformoauthclient"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/platformoauthconsent"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/platformoauthjwk"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/platformoauthrefreshtoken"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/platformsignupsource"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/platformslackconnection"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/platformslackinstallation"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/platformslackpacing"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/platformslackpersonalconnection"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/platformsocialmention"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/platformsocialobservation"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/platformworkspacecreation"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/postautomationrun"
@@ -208,24 +220,54 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/profile"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/releaseautomation"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/releasenotes"
+
+	"entgo.io/ent"
+	"entgo.io/ent/privacy"
 )
 
 // The init function reads all schema descriptors with runtime code
 // (default values, validators, hooks and policies) and stitches it
 // to their package variables.
 func init() {
+	accountdeletionrequest.Policy = privacy.NewPolicies(schema.AccountDeletionRequest{})
+	accountdeletionrequest.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := accountdeletionrequest.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	accountdeletionrequestFields := schema.AccountDeletionRequest{}.Fields()
 	_ = accountdeletionrequestFields
 	// accountdeletionrequestDescRequestedAt is the schema descriptor for requested_at field.
 	accountdeletionrequestDescRequestedAt := accountdeletionrequestFields[3].Descriptor()
 	// accountdeletionrequest.DefaultRequestedAt holds the default value on creation for the requested_at field.
 	accountdeletionrequest.DefaultRequestedAt = accountdeletionrequestDescRequestedAt.Default.(func() time.Time)
+	agentauthorization.Policy = privacy.NewPolicies(schema.AgentAuthorization{})
+	agentauthorization.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := agentauthorization.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	agentauthorizationFields := schema.AgentAuthorization{}.Fields()
 	_ = agentauthorizationFields
 	// agentauthorizationDescCreatedAt is the schema descriptor for created_at field.
 	agentauthorizationDescCreatedAt := agentauthorizationFields[15].Descriptor()
 	// agentauthorization.DefaultCreatedAt holds the default value on creation for the created_at field.
 	agentauthorization.DefaultCreatedAt = agentauthorizationDescCreatedAt.Default.(func() time.Time)
+	analyticsaccount.Policy = privacy.NewPolicies(schema.AnalyticsAccount{})
+	analyticsaccount.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := analyticsaccount.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	analyticsaccountFields := schema.AnalyticsAccount{}.Fields()
 	_ = analyticsaccountFields
 	// analyticsaccountDescVersion is the schema descriptor for version field.
@@ -240,6 +282,15 @@ func init() {
 	analyticsaccountDescGoal := analyticsaccountFields[8].Descriptor()
 	// analyticsaccount.DefaultGoal holds the default value on creation for the goal field.
 	analyticsaccount.DefaultGoal = analyticsaccountDescGoal.Default.(map[string]interface{})
+	analyticspost.Policy = privacy.NewPolicies(schema.AnalyticsPost{})
+	analyticspost.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := analyticspost.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	analyticspostFields := schema.AnalyticsPost{}.Fields()
 	_ = analyticspostFields
 	// analyticspostDescThreadPosition is the schema descriptor for thread_position field.
@@ -266,6 +317,15 @@ func init() {
 	analyticspostDescNextCheckAt := analyticspostFields[14].Descriptor()
 	// analyticspost.DefaultNextCheckAt holds the default value on creation for the next_check_at field.
 	analyticspost.DefaultNextCheckAt = analyticspostDescNextCheckAt.Default.(func() time.Time)
+	analyticssnapshot.Policy = privacy.NewPolicies(schema.AnalyticsSnapshot{})
+	analyticssnapshot.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := analyticssnapshot.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	analyticssnapshotFields := schema.AnalyticsSnapshot{}.Fields()
 	_ = analyticssnapshotFields
 	// analyticssnapshotDescCollectedAt is the schema descriptor for collected_at field.
@@ -276,12 +336,30 @@ func init() {
 	analyticssnapshotDescAgeMinutes := analyticssnapshotFields[9].Descriptor()
 	// analyticssnapshot.DefaultAgeMinutes holds the default value on creation for the age_minutes field.
 	analyticssnapshot.DefaultAgeMinutes = analyticssnapshotDescAgeMinutes.Default.(int)
+	apikey.Policy = privacy.NewPolicies(schema.Apikey{})
+	apikey.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := apikey.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	apikeyFields := schema.Apikey{}.Fields()
 	_ = apikeyFields
 	// apikeyDescConfigID is the schema descriptor for config_id field.
 	apikeyDescConfigID := apikeyFields[1].Descriptor()
 	// apikey.DefaultConfigID holds the default value on creation for the config_id field.
 	apikey.DefaultConfigID = apikeyDescConfigID.Default.(string)
+	approval.Policy = privacy.NewPolicies(schema.Approval{})
+	approval.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := approval.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	approvalFields := schema.Approval{}.Fields()
 	_ = approvalFields
 	// approvalDescCreatedAt is the schema descriptor for created_at field.
@@ -294,6 +372,15 @@ func init() {
 	approval.DefaultUpdatedAt = approvalDescUpdatedAt.Default.(func() time.Time)
 	// approval.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
 	approval.UpdateDefaultUpdatedAt = approvalDescUpdatedAt.UpdateDefault.(func() time.Time)
+	asset.Policy = privacy.NewPolicies(schema.Asset{})
+	asset.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := asset.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	assetFields := schema.Asset{}.Fields()
 	_ = assetFields
 	// assetDescCreatedAt is the schema descriptor for created_at field.
@@ -306,6 +393,15 @@ func init() {
 	asset.DefaultUpdatedAt = assetDescUpdatedAt.Default.(func() time.Time)
 	// asset.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
 	asset.UpdateDefaultUpdatedAt = assetDescUpdatedAt.UpdateDefault.(func() time.Time)
+	assistantthread.Policy = privacy.NewPolicies(schema.AssistantThread{})
+	assistantthread.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := assistantthread.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	assistantthreadFields := schema.AssistantThread{}.Fields()
 	_ = assistantthreadFields
 	// assistantthreadDescCreatedAt is the schema descriptor for created_at field.
@@ -318,12 +414,30 @@ func init() {
 	assistantthread.DefaultUpdatedAt = assistantthreadDescUpdatedAt.Default.(func() time.Time)
 	// assistantthread.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
 	assistantthread.UpdateDefaultUpdatedAt = assistantthreadDescUpdatedAt.UpdateDefault.(func() time.Time)
+	attributionevent.Policy = privacy.NewPolicies(schema.AttributionEvent{})
+	attributionevent.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := attributionevent.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	attributioneventFields := schema.AttributionEvent{}.Fields()
 	_ = attributioneventFields
 	// attributioneventDescCreatedAt is the schema descriptor for created_at field.
 	attributioneventDescCreatedAt := attributioneventFields[9].Descriptor()
 	// attributionevent.DefaultCreatedAt holds the default value on creation for the created_at field.
 	attributionevent.DefaultCreatedAt = attributioneventDescCreatedAt.Default.(func() time.Time)
+	audiencesubscriber.Policy = privacy.NewPolicies(schema.AudienceSubscriber{})
+	audiencesubscriber.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := audiencesubscriber.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	audiencesubscriberFields := schema.AudienceSubscriber{}.Fields()
 	_ = audiencesubscriberFields
 	// audiencesubscriberDescCreatedAt is the schema descriptor for created_at field.
@@ -336,8 +450,18 @@ func init() {
 	audiencesubscriber.DefaultUpdatedAt = audiencesubscriberDescUpdatedAt.Default.(func() time.Time)
 	// audiencesubscriber.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
 	audiencesubscriber.UpdateDefaultUpdatedAt = audiencesubscriberDescUpdatedAt.UpdateDefault.(func() time.Time)
+	auditdrain.Policy = privacy.NewPolicies(schema.AuditDrain{})
+	auditdrain.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := auditdrain.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	auditdrainHooks := schema.AuditDrain{}.Hooks()
-	auditdrain.Hooks[0] = auditdrainHooks[0]
+
+	auditdrain.Hooks[1] = auditdrainHooks[0]
 	auditdrainFields := schema.AuditDrain{}.Fields()
 	_ = auditdrainFields
 	// auditdrainDescEnabled is the schema descriptor for enabled field.
@@ -354,6 +478,15 @@ func init() {
 	auditdrain.DefaultUpdatedAt = auditdrainDescUpdatedAt.Default.(func() time.Time)
 	// auditdrain.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
 	auditdrain.UpdateDefaultUpdatedAt = auditdrainDescUpdatedAt.UpdateDefault.(func() time.Time)
+	auditdraindelivery.Policy = privacy.NewPolicies(schema.AuditDrainDelivery{})
+	auditdraindelivery.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := auditdraindelivery.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	auditdraindeliveryFields := schema.AuditDrainDelivery{}.Fields()
 	_ = auditdraindeliveryFields
 	// auditdraindeliveryDescAttemptCount is the schema descriptor for attempt_count field.
@@ -375,8 +508,18 @@ func init() {
 	// auditdraindelivery.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
 	auditdraindelivery.UpdateDefaultUpdatedAt = auditdraindeliveryDescUpdatedAt.UpdateDefault.(func() time.Time)
 	auditlogMixin := schema.AuditLog{}.Mixin()
+	auditlog.Policy = privacy.NewPolicies(schema.AuditLog{})
+	auditlog.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := auditlog.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	auditlogMixinHooks0 := auditlogMixin[0].Hooks()
-	auditlog.Hooks[0] = auditlogMixinHooks0[0]
+
+	auditlog.Hooks[1] = auditlogMixinHooks0[0]
 	auditlogFields := schema.AuditLog{}.Fields()
 	_ = auditlogFields
 	// auditlogDescCreatedAt is the schema descriptor for created_at field.
@@ -387,12 +530,30 @@ func init() {
 	auditlogDescSearchText := auditlogFields[14].Descriptor()
 	// auditlog.DefaultSearchText holds the default value on creation for the search_text field.
 	auditlog.DefaultSearchText = auditlogDescSearchText.Default.(string)
+	auditoutbox.Policy = privacy.NewPolicies(schema.AuditOutbox{})
+	auditoutbox.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := auditoutbox.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	auditoutboxFields := schema.AuditOutbox{}.Fields()
 	_ = auditoutboxFields
 	// auditoutboxDescCreatedAt is the schema descriptor for created_at field.
 	auditoutboxDescCreatedAt := auditoutboxFields[2].Descriptor()
 	// auditoutbox.DefaultCreatedAt holds the default value on creation for the created_at field.
 	auditoutbox.DefaultCreatedAt = auditoutboxDescCreatedAt.Default.(func() time.Time)
+	auditretentionpolicy.Policy = privacy.NewPolicies(schema.AuditRetentionPolicy{})
+	auditretentionpolicy.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := auditretentionpolicy.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	auditretentionpolicyFields := schema.AuditRetentionPolicy{}.Fields()
 	_ = auditretentionpolicyFields
 	// auditretentionpolicyDescRetentionDays is the schema descriptor for retention_days field.
@@ -413,12 +574,30 @@ func init() {
 	auditretentionpolicy.DefaultUpdatedAt = auditretentionpolicyDescUpdatedAt.Default.(func() time.Time)
 	// auditretentionpolicy.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
 	auditretentionpolicy.UpdateDefaultUpdatedAt = auditretentionpolicyDescUpdatedAt.UpdateDefault.(func() time.Time)
+	billingentitlementevent.Policy = privacy.NewPolicies(schema.BillingEntitlementEvent{})
+	billingentitlementevent.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := billingentitlementevent.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	billingentitlementeventFields := schema.BillingEntitlementEvent{}.Fields()
 	_ = billingentitlementeventFields
 	// billingentitlementeventDescCreatedAt is the schema descriptor for created_at field.
 	billingentitlementeventDescCreatedAt := billingentitlementeventFields[6].Descriptor()
 	// billingentitlementevent.DefaultCreatedAt holds the default value on creation for the created_at field.
 	billingentitlementevent.DefaultCreatedAt = billingentitlementeventDescCreatedAt.Default.(func() time.Time)
+	brandkit.Policy = privacy.NewPolicies(schema.BrandKit{})
+	brandkit.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := brandkit.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	brandkitFields := schema.BrandKit{}.Fields()
 	_ = brandkitFields
 	// brandkitDescCreatedAt is the schema descriptor for created_at field.
@@ -431,6 +610,15 @@ func init() {
 	brandkit.DefaultUpdatedAt = brandkitDescUpdatedAt.Default.(func() time.Time)
 	// brandkit.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
 	brandkit.UpdateDefaultUpdatedAt = brandkitDescUpdatedAt.UpdateDefault.(func() time.Time)
+	brandprofile.Policy = privacy.NewPolicies(schema.BrandProfile{})
+	brandprofile.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := brandprofile.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	brandprofileFields := schema.BrandProfile{}.Fields()
 	_ = brandprofileFields
 	// brandprofileDescCreatedAt is the schema descriptor for created_at field.
@@ -443,12 +631,30 @@ func init() {
 	brandprofile.DefaultUpdatedAt = brandprofileDescUpdatedAt.Default.(func() time.Time)
 	// brandprofile.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
 	brandprofile.UpdateDefaultUpdatedAt = brandprofileDescUpdatedAt.UpdateDefault.(func() time.Time)
+	calendarmutation.Policy = privacy.NewPolicies(schema.CalendarMutation{})
+	calendarmutation.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := calendarmutation.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	calendarmutationFields := schema.CalendarMutation{}.Fields()
 	_ = calendarmutationFields
 	// calendarmutationDescCreatedAt is the schema descriptor for created_at field.
 	calendarmutationDescCreatedAt := calendarmutationFields[5].Descriptor()
 	// calendarmutation.DefaultCreatedAt holds the default value on creation for the created_at field.
 	calendarmutation.DefaultCreatedAt = calendarmutationDescCreatedAt.Default.(func() time.Time)
+	calendarnote.Policy = privacy.NewPolicies(schema.CalendarNote{})
+	calendarnote.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := calendarnote.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	calendarnoteFields := schema.CalendarNote{}.Fields()
 	_ = calendarnoteFields
 	// calendarnoteDescCreatedAt is the schema descriptor for created_at field.
@@ -462,10 +668,21 @@ func init() {
 	// calendarnote.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
 	calendarnote.UpdateDefaultUpdatedAt = calendarnoteDescUpdatedAt.UpdateDefault.(func() time.Time)
 	campaignMixin := schema.Campaign{}.Mixin()
+	campaign.Policy = privacy.NewPolicies(schema.Campaign{})
+	campaign.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := campaign.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	campaignMixinHooks0 := campaignMixin[0].Hooks()
 	campaignMixinHooks1 := campaignMixin[1].Hooks()
-	campaign.Hooks[0] = campaignMixinHooks0[0]
-	campaign.Hooks[1] = campaignMixinHooks1[0]
+
+	campaign.Hooks[1] = campaignMixinHooks0[0]
+
+	campaign.Hooks[2] = campaignMixinHooks1[0]
 	campaignMixinFields1 := campaignMixin[1].Fields()
 	_ = campaignMixinFields1
 	campaignFields := schema.Campaign{}.Fields()
@@ -480,18 +697,45 @@ func init() {
 	campaign.DefaultUpdatedAt = campaignDescUpdatedAt.Default.(func() time.Time)
 	// campaign.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
 	campaign.UpdateDefaultUpdatedAt = campaignDescUpdatedAt.UpdateDefault.(func() time.Time)
+	campaignasset.Policy = privacy.NewPolicies(schema.CampaignAsset{})
+	campaignasset.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := campaignasset.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	campaignassetFields := schema.CampaignAsset{}.Fields()
 	_ = campaignassetFields
 	// campaignassetDescCreatedAt is the schema descriptor for created_at field.
 	campaignassetDescCreatedAt := campaignassetFields[9].Descriptor()
 	// campaignasset.DefaultCreatedAt holds the default value on creation for the created_at field.
 	campaignasset.DefaultCreatedAt = campaignassetDescCreatedAt.Default.(func() time.Time)
+	campaignplan.Policy = privacy.NewPolicies(schema.CampaignPlan{})
+	campaignplan.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := campaignplan.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	campaignplanFields := schema.CampaignPlan{}.Fields()
 	_ = campaignplanFields
 	// campaignplanDescCreatedAt is the schema descriptor for created_at field.
 	campaignplanDescCreatedAt := campaignplanFields[13].Descriptor()
 	// campaignplan.DefaultCreatedAt holds the default value on creation for the created_at field.
 	campaignplan.DefaultCreatedAt = campaignplanDescCreatedAt.Default.(func() time.Time)
+	campaignpost.Policy = privacy.NewPolicies(schema.CampaignPost{})
+	campaignpost.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := campaignpost.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	campaignpostFields := schema.CampaignPost{}.Fields()
 	_ = campaignpostFields
 	// campaignpostDescClaims is the schema descriptor for claims field.
@@ -508,6 +752,15 @@ func init() {
 	campaignpost.DefaultUpdatedAt = campaignpostDescUpdatedAt.Default.(func() time.Time)
 	// campaignpost.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
 	campaignpost.UpdateDefaultUpdatedAt = campaignpostDescUpdatedAt.UpdateDefault.(func() time.Time)
+	campaignrevision.Policy = privacy.NewPolicies(schema.CampaignRevision{})
+	campaignrevision.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := campaignrevision.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	campaignrevisionFields := schema.CampaignRevision{}.Fields()
 	_ = campaignrevisionFields
 	// campaignrevisionDescCreatedAt is the schema descriptor for created_at field.
@@ -520,6 +773,15 @@ func init() {
 	campaignrevision.DefaultUpdatedAt = campaignrevisionDescUpdatedAt.Default.(func() time.Time)
 	// campaignrevision.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
 	campaignrevision.UpdateDefaultUpdatedAt = campaignrevisionDescUpdatedAt.UpdateDefault.(func() time.Time)
+	captureactioncache.Policy = privacy.NewPolicies(schema.CaptureActionCache{})
+	captureactioncache.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := captureactioncache.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	captureactioncacheFields := schema.CaptureActionCache{}.Fields()
 	_ = captureactioncacheFields
 	// captureactioncacheDescHitCount is the schema descriptor for hit_count field.
@@ -540,6 +802,15 @@ func init() {
 	captureactioncache.DefaultUpdatedAt = captureactioncacheDescUpdatedAt.Default.(func() time.Time)
 	// captureactioncache.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
 	captureactioncache.UpdateDefaultUpdatedAt = captureactioncacheDescUpdatedAt.UpdateDefault.(func() time.Time)
+	captureattempt.Policy = privacy.NewPolicies(schema.CaptureAttempt{})
+	captureattempt.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := captureattempt.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	captureattemptFields := schema.CaptureAttempt{}.Fields()
 	_ = captureattemptFields
 	// captureattemptDescFencingToken is the schema descriptor for fencing_token field.
@@ -564,6 +835,15 @@ func init() {
 	captureattempt.DefaultUpdatedAt = captureattemptDescUpdatedAt.Default.(func() time.Time)
 	// captureattempt.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
 	captureattempt.UpdateDefaultUpdatedAt = captureattemptDescUpdatedAt.UpdateDefault.(func() time.Time)
+	captureauthattempt.Policy = privacy.NewPolicies(schema.CaptureAuthAttempt{})
+	captureauthattempt.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := captureauthattempt.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	captureauthattemptFields := schema.CaptureAuthAttempt{}.Fields()
 	_ = captureauthattemptFields
 	// captureauthattemptDescFenceToken is the schema descriptor for fence_token field.
@@ -580,12 +860,30 @@ func init() {
 	captureauthattempt.DefaultUpdatedAt = captureauthattemptDescUpdatedAt.Default.(func() time.Time)
 	// captureauthattempt.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
 	captureauthattempt.UpdateDefaultUpdatedAt = captureauthattemptDescUpdatedAt.UpdateDefault.(func() time.Time)
+	captureauthrecipeversion.Policy = privacy.NewPolicies(schema.CaptureAuthRecipeVersion{})
+	captureauthrecipeversion.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := captureauthrecipeversion.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	captureauthrecipeversionFields := schema.CaptureAuthRecipeVersion{}.Fields()
 	_ = captureauthrecipeversionFields
 	// captureauthrecipeversionDescCreatedAt is the schema descriptor for created_at field.
 	captureauthrecipeversionDescCreatedAt := captureauthrecipeversionFields[8].Descriptor()
 	// captureauthrecipeversion.DefaultCreatedAt holds the default value on creation for the created_at field.
 	captureauthrecipeversion.DefaultCreatedAt = captureauthrecipeversionDescCreatedAt.Default.(func() time.Time)
+	captureemailauthconfig.Policy = privacy.NewPolicies(schema.CaptureEmailAuthConfig{})
+	captureemailauthconfig.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := captureemailauthconfig.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	captureemailauthconfigFields := schema.CaptureEmailAuthConfig{}.Fields()
 	_ = captureemailauthconfigFields
 	// captureemailauthconfigDescAutoReconnect is the schema descriptor for auto_reconnect field.
@@ -606,12 +904,30 @@ func init() {
 	captureemailauthconfig.DefaultUpdatedAt = captureemailauthconfigDescUpdatedAt.Default.(func() time.Time)
 	// captureemailauthconfig.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
 	captureemailauthconfig.UpdateDefaultUpdatedAt = captureemailauthconfigDescUpdatedAt.UpdateDefault.(func() time.Time)
+	captureinboundreceipt.Policy = privacy.NewPolicies(schema.CaptureInboundReceipt{})
+	captureinboundreceipt.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := captureinboundreceipt.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	captureinboundreceiptFields := schema.CaptureInboundReceipt{}.Fields()
 	_ = captureinboundreceiptFields
 	// captureinboundreceiptDescCreatedAt is the schema descriptor for created_at field.
 	captureinboundreceiptDescCreatedAt := captureinboundreceiptFields[13].Descriptor()
 	// captureinboundreceipt.DefaultCreatedAt holds the default value on creation for the created_at field.
 	captureinboundreceipt.DefaultCreatedAt = captureinboundreceiptDescCreatedAt.Default.(func() time.Time)
+	capturejob.Policy = privacy.NewPolicies(schema.CaptureJob{})
+	capturejob.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := capturejob.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	capturejobFields := schema.CaptureJob{}.Fields()
 	_ = capturejobFields
 	// capturejobDescAttempts is the schema descriptor for attempts field.
@@ -644,6 +960,15 @@ func init() {
 	capturejob.DefaultUpdatedAt = capturejobDescUpdatedAt.Default.(func() time.Time)
 	// capturejob.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
 	capturejob.UpdateDefaultUpdatedAt = capturejobDescUpdatedAt.UpdateDefault.(func() time.Time)
+	capturequalityreport.Policy = privacy.NewPolicies(schema.CaptureQualityReport{})
+	capturequalityreport.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := capturequalityreport.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	capturequalityreportFields := schema.CaptureQualityReport{}.Fields()
 	_ = capturequalityreportFields
 	// capturequalityreportDescPixelBlankPass is the schema descriptor for pixel_blank_pass field.
@@ -670,6 +995,15 @@ func init() {
 	capturequalityreportDescCreatedAt := capturequalityreportFields[13].Descriptor()
 	// capturequalityreport.DefaultCreatedAt holds the default value on creation for the created_at field.
 	capturequalityreport.DefaultCreatedAt = capturequalityreportDescCreatedAt.Default.(func() time.Time)
+	capturerecipe.Policy = privacy.NewPolicies(schema.CaptureRecipe{})
+	capturerecipe.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := capturerecipe.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	capturerecipeFields := schema.CaptureRecipe{}.Fields()
 	_ = capturerecipeFields
 	// capturerecipeDescCreatedAt is the schema descriptor for created_at field.
@@ -682,6 +1016,15 @@ func init() {
 	capturerecipe.DefaultUpdatedAt = capturerecipeDescUpdatedAt.Default.(func() time.Time)
 	// capturerecipe.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
 	capturerecipe.UpdateDefaultUpdatedAt = capturerecipeDescUpdatedAt.UpdateDefault.(func() time.Time)
+	channelconnection.Policy = privacy.NewPolicies(schema.ChannelConnection{})
+	channelconnection.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := channelconnection.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	channelconnectionFields := schema.ChannelConnection{}.Fields()
 	_ = channelconnectionFields
 	// channelconnectionDescProvider is the schema descriptor for provider field.
@@ -715,8 +1058,18 @@ func init() {
 	// channelconnection.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
 	channelconnection.UpdateDefaultUpdatedAt = channelconnectionDescUpdatedAt.UpdateDefault.(func() time.Time)
 	claimpathbindingMixin := schema.ClaimPathBinding{}.Mixin()
+	claimpathbinding.Policy = privacy.NewPolicies(schema.ClaimPathBinding{})
+	claimpathbinding.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := claimpathbinding.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	claimpathbindingMixinHooks0 := claimpathbindingMixin[0].Hooks()
-	claimpathbinding.Hooks[0] = claimpathbindingMixinHooks0[0]
+
+	claimpathbinding.Hooks[1] = claimpathbindingMixinHooks0[0]
 	claimpathbindingFields := schema.ClaimPathBinding{}.Fields()
 	_ = claimpathbindingFields
 	// claimpathbindingDescCreatedAt is the schema descriptor for created_at field.
@@ -724,8 +1077,18 @@ func init() {
 	// claimpathbinding.DefaultCreatedAt holds the default value on creation for the created_at field.
 	claimpathbinding.DefaultCreatedAt = claimpathbindingDescCreatedAt.Default.(func() time.Time)
 	claimsupportMixin := schema.ClaimSupport{}.Mixin()
+	claimsupport.Policy = privacy.NewPolicies(schema.ClaimSupport{})
+	claimsupport.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := claimsupport.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	claimsupportMixinHooks0 := claimsupportMixin[0].Hooks()
-	claimsupport.Hooks[0] = claimsupportMixinHooks0[0]
+
+	claimsupport.Hooks[1] = claimsupportMixinHooks0[0]
 	claimsupportFields := schema.ClaimSupport{}.Fields()
 	_ = claimsupportFields
 	// claimsupportDescExclusionReason is the schema descriptor for exclusion_reason field.
@@ -737,8 +1100,18 @@ func init() {
 	// claimsupport.DefaultCreatedAt holds the default value on creation for the created_at field.
 	claimsupport.DefaultCreatedAt = claimsupportDescCreatedAt.Default.(func() time.Time)
 	claimsupportsetMixin := schema.ClaimSupportSet{}.Mixin()
+	claimsupportset.Policy = privacy.NewPolicies(schema.ClaimSupportSet{})
+	claimsupportset.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := claimsupportset.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	claimsupportsetMixinHooks0 := claimsupportsetMixin[0].Hooks()
-	claimsupportset.Hooks[0] = claimsupportsetMixinHooks0[0]
+
+	claimsupportset.Hooks[1] = claimsupportsetMixinHooks0[0]
 	claimsupportsetFields := schema.ClaimSupportSet{}.Fields()
 	_ = claimsupportsetFields
 	// claimsupportsetDescVersion is the schema descriptor for version field.
@@ -752,26 +1125,63 @@ func init() {
 	// claimsupportset.DefaultCreatedAt holds the default value on creation for the created_at field.
 	claimsupportset.DefaultCreatedAt = claimsupportsetDescCreatedAt.Default.(func() time.Time)
 	claimverificationMixin := schema.ClaimVerification{}.Mixin()
+	claimverification.Policy = privacy.NewPolicies(schema.ClaimVerification{})
+	claimverification.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := claimverification.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	claimverificationMixinHooks0 := claimverificationMixin[0].Hooks()
-	claimverification.Hooks[0] = claimverificationMixinHooks0[0]
+
+	claimverification.Hooks[1] = claimverificationMixinHooks0[0]
 	claimverificationFields := schema.ClaimVerification{}.Fields()
 	_ = claimverificationFields
 	// claimverificationDescCreatedAt is the schema descriptor for created_at field.
 	claimverificationDescCreatedAt := claimverificationFields[13].Descriptor()
 	// claimverification.DefaultCreatedAt holds the default value on creation for the created_at field.
 	claimverification.DefaultCreatedAt = claimverificationDescCreatedAt.Default.(func() time.Time)
+	communicationattempt.Policy = privacy.NewPolicies(schema.CommunicationAttempt{})
+	communicationattempt.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := communicationattempt.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	communicationattemptFields := schema.CommunicationAttempt{}.Fields()
 	_ = communicationattemptFields
 	// communicationattemptDescStartedAt is the schema descriptor for started_at field.
 	communicationattemptDescStartedAt := communicationattemptFields[4].Descriptor()
 	// communicationattempt.DefaultStartedAt holds the default value on creation for the started_at field.
 	communicationattempt.DefaultStartedAt = communicationattemptDescStartedAt.Default.(func() time.Time)
+	communicationrecipient.Policy = privacy.NewPolicies(schema.CommunicationRecipient{})
+	communicationrecipient.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := communicationrecipient.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	communicationrecipientFields := schema.CommunicationRecipient{}.Fields()
 	_ = communicationrecipientFields
 	// communicationrecipientDescCreatedAt is the schema descriptor for created_at field.
 	communicationrecipientDescCreatedAt := communicationrecipientFields[8].Descriptor()
 	// communicationrecipient.DefaultCreatedAt holds the default value on creation for the created_at field.
 	communicationrecipient.DefaultCreatedAt = communicationrecipientDescCreatedAt.Default.(func() time.Time)
+	contentangle.Policy = privacy.NewPolicies(schema.ContentAngle{})
+	contentangle.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := contentangle.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	contentangleFields := schema.ContentAngle{}.Fields()
 	_ = contentangleFields
 	// contentangleDescCreatedAt is the schema descriptor for created_at field.
@@ -784,6 +1194,15 @@ func init() {
 	contentangle.DefaultUpdatedAt = contentangleDescUpdatedAt.Default.(func() time.Time)
 	// contentangle.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
 	contentangle.UpdateDefaultUpdatedAt = contentangleDescUpdatedAt.UpdateDefault.(func() time.Time)
+	contentbatch.Policy = privacy.NewPolicies(schema.ContentBatch{})
+	contentbatch.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := contentbatch.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	contentbatchFields := schema.ContentBatch{}.Fields()
 	_ = contentbatchFields
 	// contentbatchDescCreatedAt is the schema descriptor for created_at field.
@@ -796,6 +1215,15 @@ func init() {
 	contentbatch.DefaultUpdatedAt = contentbatchDescUpdatedAt.Default.(func() time.Time)
 	// contentbatch.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
 	contentbatch.UpdateDefaultUpdatedAt = contentbatchDescUpdatedAt.UpdateDefault.(func() time.Time)
+	contentbatchitem.Policy = privacy.NewPolicies(schema.ContentBatchItem{})
+	contentbatchitem.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := contentbatchitem.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	contentbatchitemFields := schema.ContentBatchItem{}.Fields()
 	_ = contentbatchitemFields
 	// contentbatchitemDescSourceKey is the schema descriptor for source_key field.
@@ -816,6 +1244,15 @@ func init() {
 	contentbatchitem.DefaultUpdatedAt = contentbatchitemDescUpdatedAt.Default.(func() time.Time)
 	// contentbatchitem.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
 	contentbatchitem.UpdateDefaultUpdatedAt = contentbatchitemDescUpdatedAt.UpdateDefault.(func() time.Time)
+	contentbatchrun.Policy = privacy.NewPolicies(schema.ContentBatchRun{})
+	contentbatchrun.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := contentbatchrun.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	contentbatchrunFields := schema.ContentBatchRun{}.Fields()
 	_ = contentbatchrunFields
 	// contentbatchrunDescCreatedAt is the schema descriptor for created_at field.
@@ -829,10 +1266,21 @@ func init() {
 	// contentbatchrun.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
 	contentbatchrun.UpdateDefaultUpdatedAt = contentbatchrunDescUpdatedAt.UpdateDefault.(func() time.Time)
 	contentdraftMixin := schema.ContentDraft{}.Mixin()
+	contentdraft.Policy = privacy.NewPolicies(schema.ContentDraft{})
+	contentdraft.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := contentdraft.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	contentdraftMixinHooks0 := contentdraftMixin[0].Hooks()
 	contentdraftMixinHooks1 := contentdraftMixin[1].Hooks()
-	contentdraft.Hooks[0] = contentdraftMixinHooks0[0]
-	contentdraft.Hooks[1] = contentdraftMixinHooks1[0]
+
+	contentdraft.Hooks[1] = contentdraftMixinHooks0[0]
+
+	contentdraft.Hooks[2] = contentdraftMixinHooks1[0]
 	contentdraftMixinFields1 := contentdraftMixin[1].Fields()
 	_ = contentdraftMixinFields1
 	contentdraftFields := schema.ContentDraft{}.Fields()
@@ -897,6 +1345,15 @@ func init() {
 	contentdraft.DefaultCollabGeneration = contentdraftDescCollabGeneration.Default.(int)
 	// contentdraft.CollabGenerationValidator is a validator for the "collab_generation" field. It is called by the builders before save.
 	contentdraft.CollabGenerationValidator = contentdraftDescCollabGeneration.Validators[0].(func(int) error)
+	contentdraftfinisher.Policy = privacy.NewPolicies(schema.ContentDraftFinisher{})
+	contentdraftfinisher.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := contentdraftfinisher.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	contentdraftfinisherFields := schema.ContentDraftFinisher{}.Fields()
 	_ = contentdraftfinisherFields
 	// contentdraftfinisherDescQuoteFirstPost is the schema descriptor for quote_first_post field.
@@ -913,6 +1370,15 @@ func init() {
 	contentdraftfinisher.DefaultUpdatedAt = contentdraftfinisherDescUpdatedAt.Default.(func() time.Time)
 	// contentdraftfinisher.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
 	contentdraftfinisher.UpdateDefaultUpdatedAt = contentdraftfinisherDescUpdatedAt.UpdateDefault.(func() time.Time)
+	contentdraftrevision.Policy = privacy.NewPolicies(schema.ContentDraftRevision{})
+	contentdraftrevision.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := contentdraftrevision.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	contentdraftrevisionFields := schema.ContentDraftRevision{}.Fields()
 	_ = contentdraftrevisionFields
 	// contentdraftrevisionDescReason is the schema descriptor for reason field.
@@ -923,6 +1389,15 @@ func init() {
 	contentdraftrevisionDescCreatedAt := contentdraftrevisionFields[11].Descriptor()
 	// contentdraftrevision.DefaultCreatedAt holds the default value on creation for the created_at field.
 	contentdraftrevision.DefaultCreatedAt = contentdraftrevisionDescCreatedAt.Default.(func() time.Time)
+	contentdraftsettings.Policy = privacy.NewPolicies(schema.ContentDraftSettings{})
+	contentdraftsettings.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := contentdraftsettings.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	contentdraftsettingsFields := schema.ContentDraftSettings{}.Fields()
 	_ = contentdraftsettingsFields
 	// contentdraftsettingsDescRequireApproval is the schema descriptor for require_approval field.
@@ -939,6 +1414,15 @@ func init() {
 	contentdraftsettings.DefaultUpdatedAt = contentdraftsettingsDescUpdatedAt.Default.(func() time.Time)
 	// contentdraftsettings.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
 	contentdraftsettings.UpdateDefaultUpdatedAt = contentdraftsettingsDescUpdatedAt.UpdateDefault.(func() time.Time)
+	contentdrafttag.Policy = privacy.NewPolicies(schema.ContentDraftTag{})
+	contentdrafttag.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := contentdrafttag.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	contentdrafttagFields := schema.ContentDraftTag{}.Fields()
 	_ = contentdrafttagFields
 	// contentdrafttagDescColor is the schema descriptor for color field.
@@ -949,6 +1433,15 @@ func init() {
 	contentdrafttagDescCreatedAt := contentdrafttagFields[5].Descriptor()
 	// contentdrafttag.DefaultCreatedAt holds the default value on creation for the created_at field.
 	contentdrafttag.DefaultCreatedAt = contentdrafttagDescCreatedAt.Default.(func() time.Time)
+	contentpillar.Policy = privacy.NewPolicies(schema.ContentPillar{})
+	contentpillar.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := contentpillar.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	contentpillarFields := schema.ContentPillar{}.Fields()
 	_ = contentpillarFields
 	// contentpillarDescDescription is the schema descriptor for description field.
@@ -1001,6 +1494,15 @@ func init() {
 	contentpillar.DefaultUpdatedAt = contentpillarDescUpdatedAt.Default.(func() time.Time)
 	// contentpillar.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
 	contentpillar.UpdateDefaultUpdatedAt = contentpillarDescUpdatedAt.UpdateDefault.(func() time.Time)
+	conversation.Policy = privacy.NewPolicies(schema.Conversation{})
+	conversation.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := conversation.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	conversationFields := schema.Conversation{}.Fields()
 	_ = conversationFields
 	// conversationDescCreatedAt is the schema descriptor for created_at field.
@@ -1013,12 +1515,30 @@ func init() {
 	conversation.DefaultUpdatedAt = conversationDescUpdatedAt.Default.(func() time.Time)
 	// conversation.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
 	conversation.UpdateDefaultUpdatedAt = conversationDescUpdatedAt.UpdateDefault.(func() time.Time)
+	conversationmessage.Policy = privacy.NewPolicies(schema.ConversationMessage{})
+	conversationmessage.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := conversationmessage.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	conversationmessageFields := schema.ConversationMessage{}.Fields()
 	_ = conversationmessageFields
 	// conversationmessageDescCreatedAt is the schema descriptor for created_at field.
 	conversationmessageDescCreatedAt := conversationmessageFields[9].Descriptor()
 	// conversationmessage.DefaultCreatedAt holds the default value on creation for the created_at field.
 	conversationmessage.DefaultCreatedAt = conversationmessageDescCreatedAt.Default.(func() time.Time)
+	creativetemplate.Policy = privacy.NewPolicies(schema.CreativeTemplate{})
+	creativetemplate.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := creativetemplate.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	creativetemplateFields := schema.CreativeTemplate{}.Fields()
 	_ = creativetemplateFields
 	// creativetemplateDescCreatedAt is the schema descriptor for created_at field.
@@ -1031,6 +1551,15 @@ func init() {
 	creativetemplate.DefaultUpdatedAt = creativetemplateDescUpdatedAt.Default.(func() time.Time)
 	// creativetemplate.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
 	creativetemplate.UpdateDefaultUpdatedAt = creativetemplateDescUpdatedAt.UpdateDefault.(func() time.Time)
+	creativevariant.Policy = privacy.NewPolicies(schema.CreativeVariant{})
+	creativevariant.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := creativevariant.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	creativevariantFields := schema.CreativeVariant{}.Fields()
 	_ = creativevariantFields
 	// creativevariantDescCreatedAt is the schema descriptor for created_at field.
@@ -1043,6 +1572,15 @@ func init() {
 	creativevariant.DefaultUpdatedAt = creativevariantDescUpdatedAt.Default.(func() time.Time)
 	// creativevariant.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
 	creativevariant.UpdateDefaultUpdatedAt = creativevariantDescUpdatedAt.UpdateDefault.(func() time.Time)
+	crossaccountquote.Policy = privacy.NewPolicies(schema.CrossAccountQuote{})
+	crossaccountquote.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := crossaccountquote.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	crossaccountquoteFields := schema.CrossAccountQuote{}.Fields()
 	_ = crossaccountquoteFields
 	// crossaccountquoteDescDelayMinutes is the schema descriptor for delay_minutes field.
@@ -1075,6 +1613,15 @@ func init() {
 	crossaccountquote.DefaultUpdatedAt = crossaccountquoteDescUpdatedAt.Default.(func() time.Time)
 	// crossaccountquote.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
 	crossaccountquote.UpdateDefaultUpdatedAt = crossaccountquoteDescUpdatedAt.UpdateDefault.(func() time.Time)
+	customercommunication.Policy = privacy.NewPolicies(schema.CustomerCommunication{})
+	customercommunication.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := customercommunication.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	customercommunicationFields := schema.CustomerCommunication{}.Fields()
 	_ = customercommunicationFields
 	// customercommunicationDescCreatedAt is the schema descriptor for created_at field.
@@ -1087,6 +1634,15 @@ func init() {
 	customercommunication.DefaultUpdatedAt = customercommunicationDescUpdatedAt.Default.(func() time.Time)
 	// customercommunication.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
 	customercommunication.UpdateDefaultUpdatedAt = customercommunicationDescUpdatedAt.UpdateDefault.(func() time.Time)
+	deploymentevent.Policy = privacy.NewPolicies(schema.DeploymentEvent{})
+	deploymentevent.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := deploymentevent.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	deploymenteventFields := schema.DeploymentEvent{}.Fields()
 	_ = deploymenteventFields
 	// deploymenteventDescAssetIds is the schema descriptor for asset_ids field.
@@ -1107,6 +1663,15 @@ func init() {
 	deploymentevent.DefaultUpdatedAt = deploymenteventDescUpdatedAt.Default.(func() time.Time)
 	// deploymentevent.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
 	deploymentevent.UpdateDefaultUpdatedAt = deploymenteventDescUpdatedAt.UpdateDefault.(func() time.Time)
+	design.Policy = privacy.NewPolicies(schema.Design{})
+	design.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := design.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	designFields := schema.Design{}.Fields()
 	_ = designFields
 	// designDescCreatedAt is the schema descriptor for created_at field.
@@ -1119,6 +1684,15 @@ func init() {
 	design.DefaultUpdatedAt = designDescUpdatedAt.Default.(func() time.Time)
 	// design.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
 	design.UpdateDefaultUpdatedAt = designDescUpdatedAt.UpdateDefault.(func() time.Time)
+	docsourceconnection.Policy = privacy.NewPolicies(schema.DocSourceConnection{})
+	docsourceconnection.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := docsourceconnection.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	docsourceconnectionFields := schema.DocSourceConnection{}.Fields()
 	_ = docsourceconnectionFields
 	// docsourceconnectionDescExternalEmailOrWorkspace is the schema descriptor for external_email_or_workspace field.
@@ -1149,6 +1723,15 @@ func init() {
 	docsourceconnection.DefaultUpdatedAt = docsourceconnectionDescUpdatedAt.Default.(func() time.Time)
 	// docsourceconnection.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
 	docsourceconnection.UpdateDefaultUpdatedAt = docsourceconnectionDescUpdatedAt.UpdateDefault.(func() time.Time)
+	docsyncbinding.Policy = privacy.NewPolicies(schema.DocSyncBinding{})
+	docsyncbinding.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := docsyncbinding.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	docsyncbindingFields := schema.DocSyncBinding{}.Fields()
 	_ = docsyncbindingFields
 	// docsyncbindingDescDisplayName is the schema descriptor for display_name field.
@@ -1173,6 +1756,15 @@ func init() {
 	docsyncbinding.DefaultUpdatedAt = docsyncbindingDescUpdatedAt.Default.(func() time.Time)
 	// docsyncbinding.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
 	docsyncbinding.UpdateDefaultUpdatedAt = docsyncbindingDescUpdatedAt.UpdateDefault.(func() time.Time)
+	docsyncconflict.Policy = privacy.NewPolicies(schema.DocSyncConflict{})
+	docsyncconflict.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := docsyncconflict.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	docsyncconflictFields := schema.DocSyncConflict{}.Fields()
 	_ = docsyncconflictFields
 	// docsyncconflictDescBaseMarkdown is the schema descriptor for base_markdown field.
@@ -1211,12 +1803,30 @@ func init() {
 	docsyncconflictDescDetectedAt := docsyncconflictFields[18].Descriptor()
 	// docsyncconflict.DefaultDetectedAt holds the default value on creation for the detected_at field.
 	docsyncconflict.DefaultDetectedAt = docsyncconflictDescDetectedAt.Default.(func() time.Time)
+	docsyncidempotency.Policy = privacy.NewPolicies(schema.DocSyncIdempotency{})
+	docsyncidempotency.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := docsyncidempotency.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	docsyncidempotencyFields := schema.DocSyncIdempotency{}.Fields()
 	_ = docsyncidempotencyFields
 	// docsyncidempotencyDescCreatedAt is the schema descriptor for created_at field.
 	docsyncidempotencyDescCreatedAt := docsyncidempotencyFields[10].Descriptor()
 	// docsyncidempotency.DefaultCreatedAt holds the default value on creation for the created_at field.
 	docsyncidempotency.DefaultCreatedAt = docsyncidempotencyDescCreatedAt.Default.(func() time.Time)
+	docsyncitem.Policy = privacy.NewPolicies(schema.DocSyncItem{})
+	docsyncitem.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := docsyncitem.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	docsyncitemFields := schema.DocSyncItem{}.Fields()
 	_ = docsyncitemFields
 	// docsyncitemDescMimeType is the schema descriptor for mime_type field.
@@ -1273,6 +1883,15 @@ func init() {
 	docsyncitem.DefaultUpdatedAt = docsyncitemDescUpdatedAt.Default.(func() time.Time)
 	// docsyncitem.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
 	docsyncitem.UpdateDefaultUpdatedAt = docsyncitemDescUpdatedAt.UpdateDefault.(func() time.Time)
+	engagementopportunity.Policy = privacy.NewPolicies(schema.EngagementOpportunity{})
+	engagementopportunity.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := engagementopportunity.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	engagementopportunityFields := schema.EngagementOpportunity{}.Fields()
 	_ = engagementopportunityFields
 	// engagementopportunityDescAuthorHandle is the schema descriptor for author_handle field.
@@ -1301,6 +1920,15 @@ func init() {
 	engagementopportunity.DefaultUpdatedAt = engagementopportunityDescUpdatedAt.Default.(func() time.Time)
 	// engagementopportunity.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
 	engagementopportunity.UpdateDefaultUpdatedAt = engagementopportunityDescUpdatedAt.UpdateDefault.(func() time.Time)
+	engagementtopic.Policy = privacy.NewPolicies(schema.EngagementTopic{})
+	engagementtopic.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := engagementtopic.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	engagementtopicFields := schema.EngagementTopic{}.Fields()
 	_ = engagementtopicFields
 	// engagementtopicDescSources is the schema descriptor for sources field.
@@ -1321,6 +1949,15 @@ func init() {
 	engagementtopic.DefaultUpdatedAt = engagementtopicDescUpdatedAt.Default.(func() time.Time)
 	// engagementtopic.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
 	engagementtopic.UpdateDefaultUpdatedAt = engagementtopicDescUpdatedAt.UpdateDefault.(func() time.Time)
+	enrichmentrecord.Policy = privacy.NewPolicies(schema.EnrichmentRecord{})
+	enrichmentrecord.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := enrichmentrecord.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	enrichmentrecordFields := schema.EnrichmentRecord{}.Fields()
 	_ = enrichmentrecordFields
 	// enrichmentrecordDescConfidence is the schema descriptor for confidence field.
@@ -1342,14 +1979,33 @@ func init() {
 	// enrichmentrecord.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
 	enrichmentrecord.UpdateDefaultUpdatedAt = enrichmentrecordDescUpdatedAt.UpdateDefault.(func() time.Time)
 	evidenceclearanceMixin := schema.EvidenceClearance{}.Mixin()
+	evidenceclearance.Policy = privacy.NewPolicies(schema.EvidenceClearance{})
+	evidenceclearance.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := evidenceclearance.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	evidenceclearanceMixinHooks0 := evidenceclearanceMixin[0].Hooks()
-	evidenceclearance.Hooks[0] = evidenceclearanceMixinHooks0[0]
+
+	evidenceclearance.Hooks[1] = evidenceclearanceMixinHooks0[0]
 	evidenceclearanceFields := schema.EvidenceClearance{}.Fields()
 	_ = evidenceclearanceFields
 	// evidenceclearanceDescCreatedAt is the schema descriptor for created_at field.
 	evidenceclearanceDescCreatedAt := evidenceclearanceFields[7].Descriptor()
 	// evidenceclearance.DefaultCreatedAt holds the default value on creation for the created_at field.
 	evidenceclearance.DefaultCreatedAt = evidenceclearanceDescCreatedAt.Default.(func() time.Time)
+	evidencesource.Policy = privacy.NewPolicies(schema.EvidenceSource{})
+	evidencesource.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := evidencesource.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	evidencesourceFields := schema.EvidenceSource{}.Fields()
 	_ = evidencesourceFields
 	// evidencesourceDescChangeSequence is the schema descriptor for change_sequence field.
@@ -1362,6 +2018,15 @@ func init() {
 	evidencesourceDescCreatedAt := evidencesourceFields[11].Descriptor()
 	// evidencesource.DefaultCreatedAt holds the default value on creation for the created_at field.
 	evidencesource.DefaultCreatedAt = evidencesourceDescCreatedAt.Default.(func() time.Time)
+	evidenceversion.Policy = privacy.NewPolicies(schema.EvidenceVersion{})
+	evidenceversion.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := evidenceversion.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	evidenceversionFields := schema.EvidenceVersion{}.Fields()
 	_ = evidenceversionFields
 	// evidenceversionDescVersion is the schema descriptor for version field.
@@ -1404,6 +2069,15 @@ func init() {
 	evidenceversionDescCreatedAt := evidenceversionFields[24].Descriptor()
 	// evidenceversion.DefaultCreatedAt holds the default value on creation for the created_at field.
 	evidenceversion.DefaultCreatedAt = evidenceversionDescCreatedAt.Default.(func() time.Time)
+	featureflagsource.Policy = privacy.NewPolicies(schema.FeatureFlagSource{})
+	featureflagsource.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := featureflagsource.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	featureflagsourceFields := schema.FeatureFlagSource{}.Fields()
 	_ = featureflagsourceFields
 	// featureflagsourceDescEnvironment is the schema descriptor for environment field.
@@ -1424,6 +2098,15 @@ func init() {
 	featureflagsource.DefaultUpdatedAt = featureflagsourceDescUpdatedAt.Default.(func() time.Time)
 	// featureflagsource.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
 	featureflagsource.UpdateDefaultUpdatedAt = featureflagsourceDescUpdatedAt.UpdateDefault.(func() time.Time)
+	frontendactivation.Policy = privacy.NewPolicies(schema.FrontendActivation{})
+	frontendactivation.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := frontendactivation.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	frontendactivationFields := schema.FrontendActivation{}.Fields()
 	_ = frontendactivationFields
 	// frontendactivationDescCommitSha is the schema descriptor for commit_sha field.
@@ -1438,6 +2121,15 @@ func init() {
 	frontendactivationDescUpdatedAt := frontendactivationFields[11].Descriptor()
 	// frontendactivation.DefaultUpdatedAt holds the default value on creation for the updated_at field.
 	frontendactivation.DefaultUpdatedAt = frontendactivationDescUpdatedAt.Default.(func() time.Time)
+	frontendobservation.Policy = privacy.NewPolicies(schema.FrontendObservation{})
+	frontendobservation.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := frontendobservation.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	frontendobservationFields := schema.FrontendObservation{}.Fields()
 	_ = frontendobservationFields
 	// frontendobservationDescReceivedAt is the schema descriptor for received_at field.
@@ -1448,6 +2140,15 @@ func init() {
 	frontendobservationDescProcessedAt := frontendobservationFields[11].Descriptor()
 	// frontendobservation.DefaultProcessedAt holds the default value on creation for the processed_at field.
 	frontendobservation.DefaultProcessedAt = frontendobservationDescProcessedAt.Default.(func() time.Time)
+	frontendsource.Policy = privacy.NewPolicies(schema.FrontendSource{})
+	frontendsource.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := frontendsource.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	frontendsourceFields := schema.FrontendSource{}.Fields()
 	_ = frontendsourceFields
 	// frontendsourceDescGithubSourceID is the schema descriptor for github_source_id field.
@@ -1490,6 +2191,15 @@ func init() {
 	frontendsourceDescUpdatedAt := frontendsourceFields[16].Descriptor()
 	// frontendsource.DefaultUpdatedAt holds the default value on creation for the updated_at field.
 	frontendsource.DefaultUpdatedAt = frontendsourceDescUpdatedAt.Default.(func() time.Time)
+	githubdeliveryrecovery.Policy = privacy.NewPolicies(schema.GitHubDeliveryRecovery{})
+	githubdeliveryrecovery.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := githubdeliveryrecovery.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	githubdeliveryrecoveryFields := schema.GitHubDeliveryRecovery{}.Fields()
 	_ = githubdeliveryrecoveryFields
 	// githubdeliveryrecoveryDescRecovery is the schema descriptor for recovery field.
@@ -1510,12 +2220,30 @@ func init() {
 	githubdeliveryrecovery.DefaultUpdatedAt = githubdeliveryrecoveryDescUpdatedAt.Default.(func() time.Time)
 	// githubdeliveryrecovery.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
 	githubdeliveryrecovery.UpdateDefaultUpdatedAt = githubdeliveryrecoveryDescUpdatedAt.UpdateDefault.(func() time.Time)
+	githubinstallstart.Policy = privacy.NewPolicies(schema.GitHubInstallStart{})
+	githubinstallstart.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := githubinstallstart.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	githubinstallstartFields := schema.GitHubInstallStart{}.Fields()
 	_ = githubinstallstartFields
 	// githubinstallstartDescCreatedAt is the schema descriptor for created_at field.
 	githubinstallstartDescCreatedAt := githubinstallstartFields[6].Descriptor()
 	// githubinstallstart.DefaultCreatedAt holds the default value on creation for the created_at field.
 	githubinstallstart.DefaultCreatedAt = githubinstallstartDescCreatedAt.Default.(func() time.Time)
+	githubinstallation.Policy = privacy.NewPolicies(schema.GitHubInstallation{})
+	githubinstallation.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := githubinstallation.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	githubinstallationFields := schema.GitHubInstallation{}.Fields()
 	_ = githubinstallationFields
 	// githubinstallationDescRepositorySelection is the schema descriptor for repository_selection field.
@@ -1532,6 +2260,15 @@ func init() {
 	githubinstallation.DefaultUpdatedAt = githubinstallationDescUpdatedAt.Default.(func() time.Time)
 	// githubinstallation.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
 	githubinstallation.UpdateDefaultUpdatedAt = githubinstallationDescUpdatedAt.UpdateDefault.(func() time.Time)
+	githubobservation.Policy = privacy.NewPolicies(schema.GitHubObservation{})
+	githubobservation.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := githubobservation.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	githubobservationFields := schema.GitHubObservation{}.Fields()
 	_ = githubobservationFields
 	// githubobservationDescOrigin is the schema descriptor for origin field.
@@ -1554,12 +2291,30 @@ func init() {
 	githubobservationDescReceivedAt := githubobservationFields[16].Descriptor()
 	// githubobservation.DefaultReceivedAt holds the default value on creation for the received_at field.
 	githubobservation.DefaultReceivedAt = githubobservationDescReceivedAt.Default.(func() time.Time)
+	githubproductionpolicy.Policy = privacy.NewPolicies(schema.GitHubProductionPolicy{})
+	githubproductionpolicy.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := githubproductionpolicy.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	githubproductionpolicyFields := schema.GitHubProductionPolicy{}.Fields()
 	_ = githubproductionpolicyFields
 	// githubproductionpolicyDescCreatedAt is the schema descriptor for created_at field.
 	githubproductionpolicyDescCreatedAt := githubproductionpolicyFields[6].Descriptor()
 	// githubproductionpolicy.DefaultCreatedAt holds the default value on creation for the created_at field.
 	githubproductionpolicy.DefaultCreatedAt = githubproductionpolicyDescCreatedAt.Default.(func() time.Time)
+	githubrecoveryscan.Policy = privacy.NewPolicies(schema.GitHubRecoveryScan{})
+	githubrecoveryscan.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := githubrecoveryscan.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	githubrecoveryscanFields := schema.GitHubRecoveryScan{}.Fields()
 	_ = githubrecoveryscanFields
 	// githubrecoveryscanDescCursor is the schema descriptor for cursor field.
@@ -1584,6 +2339,15 @@ func init() {
 	githubrecoveryscan.DefaultUpdatedAt = githubrecoveryscanDescUpdatedAt.Default.(func() time.Time)
 	// githubrecoveryscan.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
 	githubrecoveryscan.UpdateDefaultUpdatedAt = githubrecoveryscanDescUpdatedAt.UpdateDefault.(func() time.Time)
+	growthbrief.Policy = privacy.NewPolicies(schema.GrowthBrief{})
+	growthbrief.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := growthbrief.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	growthbriefFields := schema.GrowthBrief{}.Fields()
 	_ = growthbriefFields
 	// growthbriefDescPostsAnalyzed is the schema descriptor for posts_analyzed field.
@@ -1618,6 +2382,15 @@ func init() {
 	growthbriefDescCreatedAt := growthbriefFields[12].Descriptor()
 	// growthbrief.DefaultCreatedAt holds the default value on creation for the created_at field.
 	growthbrief.DefaultCreatedAt = growthbriefDescCreatedAt.Default.(func() time.Time)
+	idealcustomerprofile.Policy = privacy.NewPolicies(schema.IdealCustomerProfile{})
+	idealcustomerprofile.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := idealcustomerprofile.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	idealcustomerprofileFields := schema.IdealCustomerProfile{}.Fields()
 	_ = idealcustomerprofileFields
 	// idealcustomerprofileDescPersonas is the schema descriptor for personas field.
@@ -1658,6 +2431,15 @@ func init() {
 	idealcustomerprofile.DefaultUpdatedAt = idealcustomerprofileDescUpdatedAt.Default.(func() time.Time)
 	// idealcustomerprofile.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
 	idealcustomerprofile.UpdateDefaultUpdatedAt = idealcustomerprofileDescUpdatedAt.UpdateDefault.(func() time.Time)
+	integrationconnection.Policy = privacy.NewPolicies(schema.IntegrationConnection{})
+	integrationconnection.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := integrationconnection.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	integrationconnectionFields := schema.IntegrationConnection{}.Fields()
 	_ = integrationconnectionFields
 	// integrationconnectionDescScopes is the schema descriptor for scopes field.
@@ -1674,6 +2456,15 @@ func init() {
 	integrationconnection.DefaultUpdatedAt = integrationconnectionDescUpdatedAt.Default.(func() time.Time)
 	// integrationconnection.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
 	integrationconnection.UpdateDefaultUpdatedAt = integrationconnectionDescUpdatedAt.UpdateDefault.(func() time.Time)
+	invitation.Policy = privacy.NewPolicies(schema.Invitation{})
+	invitation.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := invitation.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	invitationFields := schema.Invitation{}.Fields()
 	_ = invitationFields
 	// invitationDescStatus is the schema descriptor for status field.
@@ -1685,14 +2476,33 @@ func init() {
 	// invitation.DefaultCreatedAt holds the default value on creation for the created_at field.
 	invitation.DefaultCreatedAt = invitationDescCreatedAt.Default.(func() time.Time)
 	kitartifactclaimMixin := schema.KitArtifactClaim{}.Mixin()
+	kitartifactclaim.Policy = privacy.NewPolicies(schema.KitArtifactClaim{})
+	kitartifactclaim.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := kitartifactclaim.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	kitartifactclaimMixinHooks0 := kitartifactclaimMixin[0].Hooks()
-	kitartifactclaim.Hooks[0] = kitartifactclaimMixinHooks0[0]
+
+	kitartifactclaim.Hooks[1] = kitartifactclaimMixinHooks0[0]
 	kitartifactclaimFields := schema.KitArtifactClaim{}.Fields()
 	_ = kitartifactclaimFields
 	// kitartifactclaimDescCreatedAt is the schema descriptor for created_at field.
 	kitartifactclaimDescCreatedAt := kitartifactclaimFields[9].Descriptor()
 	// kitartifactclaim.DefaultCreatedAt holds the default value on creation for the created_at field.
 	kitartifactclaim.DefaultCreatedAt = kitartifactclaimDescCreatedAt.Default.(func() time.Time)
+	kitartifactrevision.Policy = privacy.NewPolicies(schema.KitArtifactRevision{})
+	kitartifactrevision.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := kitartifactrevision.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	kitartifactrevisionFields := schema.KitArtifactRevision{}.Fields()
 	_ = kitartifactrevisionFields
 	// kitartifactrevisionDescOutputBytes is the schema descriptor for output_bytes field.
@@ -1713,6 +2523,15 @@ func init() {
 	kitartifactrevisionDescCreatedAt := kitartifactrevisionFields[16].Descriptor()
 	// kitartifactrevision.DefaultCreatedAt holds the default value on creation for the created_at field.
 	kitartifactrevision.DefaultCreatedAt = kitartifactrevisionDescCreatedAt.Default.(func() time.Time)
+	kitexport.Policy = privacy.NewPolicies(schema.KitExport{})
+	kitexport.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := kitexport.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	kitexportFields := schema.KitExport{}.Fields()
 	_ = kitexportFields
 	// kitexportDescExportVersion is the schema descriptor for export_version field.
@@ -1736,8 +2555,18 @@ func init() {
 	// kitexport.DefaultCreatedAt holds the default value on creation for the created_at field.
 	kitexport.DefaultCreatedAt = kitexportDescCreatedAt.Default.(func() time.Time)
 	kitmemberMixin := schema.KitMember{}.Mixin()
+	kitmember.Policy = privacy.NewPolicies(schema.KitMember{})
+	kitmember.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := kitmember.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	kitmemberMixinHooks0 := kitmemberMixin[0].Hooks()
-	kitmember.Hooks[0] = kitmemberMixinHooks0[0]
+
+	kitmember.Hooks[1] = kitmemberMixinHooks0[0]
 	kitmemberFields := schema.KitMember{}.Fields()
 	_ = kitmemberFields
 	// kitmemberDescDisplayOrder is the schema descriptor for display_order field.
@@ -1749,8 +2578,18 @@ func init() {
 	// kitmember.DefaultCreatedAt holds the default value on creation for the created_at field.
 	kitmember.DefaultCreatedAt = kitmemberDescCreatedAt.Default.(func() time.Time)
 	kitreviewdecisionMixin := schema.KitReviewDecision{}.Mixin()
+	kitreviewdecision.Policy = privacy.NewPolicies(schema.KitReviewDecision{})
+	kitreviewdecision.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := kitreviewdecision.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	kitreviewdecisionMixinHooks0 := kitreviewdecisionMixin[0].Hooks()
-	kitreviewdecision.Hooks[0] = kitreviewdecisionMixinHooks0[0]
+
+	kitreviewdecision.Hooks[1] = kitreviewdecisionMixinHooks0[0]
 	kitreviewdecisionFields := schema.KitReviewDecision{}.Fields()
 	_ = kitreviewdecisionFields
 	// kitreviewdecisionDescPolicyVersion is the schema descriptor for policy_version field.
@@ -1773,6 +2612,15 @@ func init() {
 	kitreviewdecisionDescCreatedAt := kitreviewdecisionFields[15].Descriptor()
 	// kitreviewdecision.DefaultCreatedAt holds the default value on creation for the created_at field.
 	kitreviewdecision.DefaultCreatedAt = kitreviewdecisionDescCreatedAt.Default.(func() time.Time)
+	kitrevision.Policy = privacy.NewPolicies(schema.KitRevision{})
+	kitrevision.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := kitrevision.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	kitrevisionFields := schema.KitRevision{}.Fields()
 	_ = kitrevisionFields
 	// kitrevisionDescVersion is the schema descriptor for version field.
@@ -1796,8 +2644,18 @@ func init() {
 	// kitrevision.DefaultCreatedAt holds the default value on creation for the created_at field.
 	kitrevision.DefaultCreatedAt = kitrevisionDescCreatedAt.Default.(func() time.Time)
 	kitsourcepinMixin := schema.KitSourcePin{}.Mixin()
+	kitsourcepin.Policy = privacy.NewPolicies(schema.KitSourcePin{})
+	kitsourcepin.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := kitsourcepin.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	kitsourcepinMixinHooks0 := kitsourcepinMixin[0].Hooks()
-	kitsourcepin.Hooks[0] = kitsourcepinMixinHooks0[0]
+
+	kitsourcepin.Hooks[1] = kitsourcepinMixinHooks0[0]
 	kitsourcepinFields := schema.KitSourcePin{}.Fields()
 	_ = kitsourcepinFields
 	// kitsourcepinDescAcknowledgedSequence is the schema descriptor for acknowledged_sequence field.
@@ -1808,6 +2666,15 @@ func init() {
 	kitsourcepinDescCreatedAt := kitsourcepinFields[7].Descriptor()
 	// kitsourcepin.DefaultCreatedAt holds the default value on creation for the created_at field.
 	kitsourcepin.DefaultCreatedAt = kitsourcepinDescCreatedAt.Default.(func() time.Time)
+	launchrun.Policy = privacy.NewPolicies(schema.LaunchRun{})
+	launchrun.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := launchrun.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	launchrunFields := schema.LaunchRun{}.Fields()
 	_ = launchrunFields
 	// launchrunDescStartedAt is the schema descriptor for started_at field.
@@ -1831,8 +2698,18 @@ func init() {
 	// launchrun.DefaultCostCents holds the default value on creation for the cost_cents field.
 	launchrun.DefaultCostCents = launchrunDescCostCents.Default.(int)
 	launchrunstepMixin := schema.LaunchRunStep{}.Mixin()
+	launchrunstep.Policy = privacy.NewPolicies(schema.LaunchRunStep{})
+	launchrunstep.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := launchrunstep.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	launchrunstepMixinHooks0 := launchrunstepMixin[0].Hooks()
-	launchrunstep.Hooks[0] = launchrunstepMixinHooks0[0]
+
+	launchrunstep.Hooks[1] = launchrunstepMixinHooks0[0]
 	launchrunstepFields := schema.LaunchRunStep{}.Fields()
 	_ = launchrunstepFields
 	// launchrunstepDescTokensIn is the schema descriptor for tokens_in field.
@@ -1851,6 +2728,15 @@ func init() {
 	launchrunstepDescCreatedAt := launchrunstepFields[14].Descriptor()
 	// launchrunstep.DefaultCreatedAt holds the default value on creation for the created_at field.
 	launchrunstep.DefaultCreatedAt = launchrunstepDescCreatedAt.Default.(func() time.Time)
+	member.Policy = privacy.NewPolicies(schema.Member{})
+	member.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := member.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	memberFields := schema.Member{}.Fields()
 	_ = memberFields
 	// memberDescRole is the schema descriptor for role field.
@@ -1861,6 +2747,15 @@ func init() {
 	memberDescCreatedAt := memberFields[4].Descriptor()
 	// member.DefaultCreatedAt holds the default value on creation for the created_at field.
 	member.DefaultCreatedAt = memberDescCreatedAt.Default.(func() time.Time)
+	onboardingrun.Policy = privacy.NewPolicies(schema.OnboardingRun{})
+	onboardingrun.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := onboardingrun.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	onboardingrunFields := schema.OnboardingRun{}.Fields()
 	_ = onboardingrunFields
 	// onboardingrunDescStage is the schema descriptor for stage field.
@@ -1929,12 +2824,30 @@ func init() {
 	onboardingrun.DefaultUpdatedAt = onboardingrunDescUpdatedAt.Default.(func() time.Time)
 	// onboardingrun.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
 	onboardingrun.UpdateDefaultUpdatedAt = onboardingrunDescUpdatedAt.UpdateDefault.(func() time.Time)
+	organization.Policy = privacy.NewPolicies(schema.Organization{})
+	organization.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := organization.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	organizationFields := schema.Organization{}.Fields()
 	_ = organizationFields
 	// organizationDescCreatedAt is the schema descriptor for created_at field.
 	organizationDescCreatedAt := organizationFields[5].Descriptor()
 	// organization.DefaultCreatedAt holds the default value on creation for the created_at field.
 	organization.DefaultCreatedAt = organizationDescCreatedAt.Default.(func() time.Time)
+	organizationenterprisesettings.Policy = privacy.NewPolicies(schema.OrganizationEnterpriseSettings{})
+	organizationenterprisesettings.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := organizationenterprisesettings.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	organizationenterprisesettingsFields := schema.OrganizationEnterpriseSettings{}.Fields()
 	_ = organizationenterprisesettingsFields
 	// organizationenterprisesettingsDescSSOEnabled is the schema descriptor for sso_enabled field.
@@ -1951,6 +2864,15 @@ func init() {
 	organizationenterprisesettings.DefaultUpdatedAt = organizationenterprisesettingsDescUpdatedAt.Default.(func() time.Time)
 	// organizationenterprisesettings.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
 	organizationenterprisesettings.UpdateDefaultUpdatedAt = organizationenterprisesettingsDescUpdatedAt.UpdateDefault.(func() time.Time)
+	outboxevent.Policy = privacy.NewPolicies(schema.OutboxEvent{})
+	outboxevent.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := outboxevent.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	outboxeventFields := schema.OutboxEvent{}.Fields()
 	_ = outboxeventFields
 	// outboxeventDescNotificationVersion is the schema descriptor for notification_version field.
@@ -1973,6 +2895,15 @@ func init() {
 	outboxeventDescCreatedAt := outboxeventFields[15].Descriptor()
 	// outboxevent.DefaultCreatedAt holds the default value on creation for the created_at field.
 	outboxevent.DefaultCreatedAt = outboxeventDescCreatedAt.Default.(func() time.Time)
+	pageknowledge.Policy = privacy.NewPolicies(schema.PageKnowledge{})
+	pageknowledge.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := pageknowledge.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	pageknowledgeFields := schema.PageKnowledge{}.Fields()
 	_ = pageknowledgeFields
 	// pageknowledgeDescTitle is the schema descriptor for title field.
@@ -1997,6 +2928,15 @@ func init() {
 	pageknowledge.DefaultUpdatedAt = pageknowledgeDescUpdatedAt.Default.(func() time.Time)
 	// pageknowledge.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
 	pageknowledge.UpdateDefaultUpdatedAt = pageknowledgeDescUpdatedAt.UpdateDefault.(func() time.Time)
+	permissiongroup.Policy = privacy.NewPolicies(schema.PermissionGroup{})
+	permissiongroup.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := permissiongroup.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	permissiongroupFields := schema.PermissionGroup{}.Fields()
 	_ = permissiongroupFields
 	// permissiongroupDescIsDefault is the schema descriptor for is_default field.
@@ -2013,6 +2953,24 @@ func init() {
 	permissiongroup.DefaultUpdatedAt = permissiongroupDescUpdatedAt.Default.(func() time.Time)
 	// permissiongroup.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
 	permissiongroup.UpdateDefaultUpdatedAt = permissiongroupDescUpdatedAt.UpdateDefault.(func() time.Time)
+	permissiongroupmember.Policy = privacy.NewPolicies(schema.PermissionGroupMember{})
+	permissiongroupmember.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := permissiongroupmember.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
+	platformappconnection.Policy = privacy.NewPolicies(schema.PlatformAppConnection{})
+	platformappconnection.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := platformappconnection.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	platformappconnectionFields := schema.PlatformAppConnection{}.Fields()
 	_ = platformappconnectionFields
 	// platformappconnectionDescGeneration is the schema descriptor for generation field.
@@ -2045,6 +3003,15 @@ func init() {
 	platformappconnection.DefaultUpdatedAt = platformappconnectionDescUpdatedAt.Default.(func() time.Time)
 	// platformappconnection.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
 	platformappconnection.UpdateDefaultUpdatedAt = platformappconnectionDescUpdatedAt.UpdateDefault.(func() time.Time)
+	platformautodmcampaign.Policy = privacy.NewPolicies(schema.PlatformAutoDMCampaign{})
+	platformautodmcampaign.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := platformautodmcampaign.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	platformautodmcampaignFields := schema.PlatformAutoDMCampaign{}.Fields()
 	_ = platformautodmcampaignFields
 	// platformautodmcampaignDescDisabled is the schema descriptor for disabled field.
@@ -2055,12 +3022,48 @@ func init() {
 	platformautodmcampaignDescSourceRemoved := platformautodmcampaignFields[7].Descriptor()
 	// platformautodmcampaign.DefaultSourceRemoved holds the default value on creation for the source_removed field.
 	platformautodmcampaign.DefaultSourceRemoved = platformautodmcampaignDescSourceRemoved.Default.(bool)
+	platformautodmdelivery.Policy = privacy.NewPolicies(schema.PlatformAutoDMDelivery{})
+	platformautodmdelivery.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := platformautodmdelivery.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	platformautodmdeliveryFields := schema.PlatformAutoDMDelivery{}.Fields()
 	_ = platformautodmdeliveryFields
 	// platformautodmdeliveryDescRemoteID is the schema descriptor for remote_id field.
 	platformautodmdeliveryDescRemoteID := platformautodmdeliveryFields[6].Descriptor()
 	// platformautodmdelivery.DefaultRemoteID holds the default value on creation for the remote_id field.
 	platformautodmdelivery.DefaultRemoteID = platformautodmdeliveryDescRemoteID.Default.(string)
+	platformautodmoptout.Policy = privacy.NewPolicies(schema.PlatformAutoDMOptOut{})
+	platformautodmoptout.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := platformautodmoptout.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
+	platformautodmrecipient.Policy = privacy.NewPolicies(schema.PlatformAutoDMRecipient{})
+	platformautodmrecipient.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := platformautodmrecipient.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
+	platformcapturesecret.Policy = privacy.NewPolicies(schema.PlatformCaptureSecret{})
+	platformcapturesecret.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := platformcapturesecret.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	platformcapturesecretFields := schema.PlatformCaptureSecret{}.Fields()
 	_ = platformcapturesecretFields
 	// platformcapturesecretDescRevision is the schema descriptor for revision field.
@@ -2077,6 +3080,15 @@ func init() {
 	platformcapturesecret.DefaultUpdatedAt = platformcapturesecretDescUpdatedAt.Default.(func() time.Time)
 	// platformcapturesecret.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
 	platformcapturesecret.UpdateDefaultUpdatedAt = platformcapturesecretDescUpdatedAt.UpdateDefault.(func() time.Time)
+	platformcreativeset.Policy = privacy.NewPolicies(schema.PlatformCreativeSet{})
+	platformcreativeset.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := platformcreativeset.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	platformcreativesetFields := schema.PlatformCreativeSet{}.Fields()
 	_ = platformcreativesetFields
 	// platformcreativesetDescRevision is the schema descriptor for revision field.
@@ -2097,18 +3109,45 @@ func init() {
 	platformcreativeset.DefaultUpdatedAt = platformcreativesetDescUpdatedAt.Default.(func() time.Time)
 	// platformcreativeset.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
 	platformcreativeset.UpdateDefaultUpdatedAt = platformcreativesetDescUpdatedAt.UpdateDefault.(func() time.Time)
+	platformcreativesetversion.Policy = privacy.NewPolicies(schema.PlatformCreativeSetVersion{})
+	platformcreativesetversion.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := platformcreativesetversion.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	platformcreativesetversionFields := schema.PlatformCreativeSetVersion{}.Fields()
 	_ = platformcreativesetversionFields
 	// platformcreativesetversionDescCreatedAt is the schema descriptor for created_at field.
 	platformcreativesetversionDescCreatedAt := platformcreativesetversionFields[8].Descriptor()
 	// platformcreativesetversion.DefaultCreatedAt holds the default value on creation for the created_at field.
 	platformcreativesetversion.DefaultCreatedAt = platformcreativesetversionDescCreatedAt.Default.(func() time.Time)
+	platformdraftimport.Policy = privacy.NewPolicies(schema.PlatformDraftImport{})
+	platformdraftimport.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := platformdraftimport.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	platformdraftimportFields := schema.PlatformDraftImport{}.Fields()
 	_ = platformdraftimportFields
 	// platformdraftimportDescCreatedAt is the schema descriptor for created_at field.
 	platformdraftimportDescCreatedAt := platformdraftimportFields[4].Descriptor()
 	// platformdraftimport.DefaultCreatedAt holds the default value on creation for the created_at field.
 	platformdraftimport.DefaultCreatedAt = platformdraftimportDescCreatedAt.Default.(func() time.Time)
+	platformenvironmentprofile.Policy = privacy.NewPolicies(schema.PlatformEnvironmentProfile{})
+	platformenvironmentprofile.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := platformenvironmentprofile.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	platformenvironmentprofileFields := schema.PlatformEnvironmentProfile{}.Fields()
 	_ = platformenvironmentprofileFields
 	// platformenvironmentprofileDescAllowEphemeralPreviews is the schema descriptor for allow_ephemeral_previews field.
@@ -2125,12 +3164,30 @@ func init() {
 	platformenvironmentprofile.DefaultUpdatedAt = platformenvironmentprofileDescUpdatedAt.Default.(func() time.Time)
 	// platformenvironmentprofile.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
 	platformenvironmentprofile.UpdateDefaultUpdatedAt = platformenvironmentprofileDescUpdatedAt.UpdateDefault.(func() time.Time)
+	platformfounderhubdevice.Policy = privacy.NewPolicies(schema.PlatformFounderHubDevice{})
+	platformfounderhubdevice.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := platformfounderhubdevice.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	platformfounderhubdeviceFields := schema.PlatformFounderHubDevice{}.Fields()
 	_ = platformfounderhubdeviceFields
 	// platformfounderhubdeviceDescReportedAt is the schema descriptor for reported_at field.
 	platformfounderhubdeviceDescReportedAt := platformfounderhubdeviceFields[5].Descriptor()
 	// platformfounderhubdevice.DefaultReportedAt holds the default value on creation for the reported_at field.
 	platformfounderhubdevice.DefaultReportedAt = platformfounderhubdeviceDescReportedAt.Default.(func() time.Time)
+	platformfounderhubdevicecommand.Policy = privacy.NewPolicies(schema.PlatformFounderHubDeviceCommand{})
+	platformfounderhubdevicecommand.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := platformfounderhubdevicecommand.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	platformfounderhubdevicecommandFields := schema.PlatformFounderHubDeviceCommand{}.Fields()
 	_ = platformfounderhubdevicecommandFields
 	// platformfounderhubdevicecommandDescStatus is the schema descriptor for status field.
@@ -2149,12 +3206,30 @@ func init() {
 	platformfounderhubdevicecommandDescCreatedAt := platformfounderhubdevicecommandFields[8].Descriptor()
 	// platformfounderhubdevicecommand.DefaultCreatedAt holds the default value on creation for the created_at field.
 	platformfounderhubdevicecommand.DefaultCreatedAt = platformfounderhubdevicecommandDescCreatedAt.Default.(func() time.Time)
+	platformfounderhubrevision.Policy = privacy.NewPolicies(schema.PlatformFounderHubRevision{})
+	platformfounderhubrevision.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := platformfounderhubrevision.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	platformfounderhubrevisionFields := schema.PlatformFounderHubRevision{}.Fields()
 	_ = platformfounderhubrevisionFields
 	// platformfounderhubrevisionDescRevision is the schema descriptor for revision field.
 	platformfounderhubrevisionDescRevision := platformfounderhubrevisionFields[1].Descriptor()
 	// platformfounderhubrevision.DefaultRevision holds the default value on creation for the revision field.
 	platformfounderhubrevision.DefaultRevision = platformfounderhubrevisionDescRevision.Default.(int64)
+	platformfounderhubsettings.Policy = privacy.NewPolicies(schema.PlatformFounderHubSettings{})
+	platformfounderhubsettings.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := platformfounderhubsettings.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	platformfounderhubsettingsFields := schema.PlatformFounderHubSettings{}.Fields()
 	_ = platformfounderhubsettingsFields
 	// platformfounderhubsettingsDescDeviceID is the schema descriptor for device_id field.
@@ -2179,6 +3254,15 @@ func init() {
 	platformfounderhubsettings.DefaultUpdatedAt = platformfounderhubsettingsDescUpdatedAt.Default.(func() time.Time)
 	// platformfounderhubsettings.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
 	platformfounderhubsettings.UpdateDefaultUpdatedAt = platformfounderhubsettingsDescUpdatedAt.UpdateDefault.(func() time.Time)
+	platformfounderhubtemplate.Policy = privacy.NewPolicies(schema.PlatformFounderHubTemplate{})
+	platformfounderhubtemplate.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := platformfounderhubtemplate.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	platformfounderhubtemplateFields := schema.PlatformFounderHubTemplate{}.Fields()
 	_ = platformfounderhubtemplateFields
 	// platformfounderhubtemplateDescPinned is the schema descriptor for pinned field.
@@ -2201,12 +3285,39 @@ func init() {
 	platformfounderhubtemplateDescUpdatedAt := platformfounderhubtemplateFields[9].Descriptor()
 	// platformfounderhubtemplate.DefaultUpdatedAt holds the default value on creation for the updated_at field.
 	platformfounderhubtemplate.DefaultUpdatedAt = platformfounderhubtemplateDescUpdatedAt.Default.(func() time.Time)
+	platformfounderhubuser.Policy = privacy.NewPolicies(schema.PlatformFounderHubUser{})
+	platformfounderhubuser.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := platformfounderhubuser.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	platformfounderhubuserFields := schema.PlatformFounderHubUser{}.Fields()
 	_ = platformfounderhubuserFields
 	// platformfounderhubuserDescTemplatesInitialized is the schema descriptor for templates_initialized field.
 	platformfounderhubuserDescTemplatesInitialized := platformfounderhubuserFields[2].Descriptor()
 	// platformfounderhubuser.DefaultTemplatesInitialized holds the default value on creation for the templates_initialized field.
 	platformfounderhubuser.DefaultTemplatesInitialized = platformfounderhubuserDescTemplatesInitialized.Default.(bool)
+	platformfounderhubworkspace.Policy = privacy.NewPolicies(schema.PlatformFounderHubWorkspace{})
+	platformfounderhubworkspace.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := platformfounderhubworkspace.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
+	platformnotificationdelivery.Policy = privacy.NewPolicies(schema.PlatformNotificationDelivery{})
+	platformnotificationdelivery.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := platformnotificationdelivery.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	platformnotificationdeliveryFields := schema.PlatformNotificationDelivery{}.Fields()
 	_ = platformnotificationdeliveryFields
 	// platformnotificationdeliveryDescStatus is the schema descriptor for status field.
@@ -2261,12 +3372,30 @@ func init() {
 	platformnotificationdeliveryDescUpdatedAt := platformnotificationdeliveryFields[20].Descriptor()
 	// platformnotificationdelivery.DefaultUpdatedAt holds the default value on creation for the updated_at field.
 	platformnotificationdelivery.DefaultUpdatedAt = platformnotificationdeliveryDescUpdatedAt.Default.(func() time.Time)
+	platformnotificationinbox.Policy = privacy.NewPolicies(schema.PlatformNotificationInbox{})
+	platformnotificationinbox.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := platformnotificationinbox.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	platformnotificationinboxFields := schema.PlatformNotificationInbox{}.Fields()
 	_ = platformnotificationinboxFields
 	// platformnotificationinboxDescCreatedAt is the schema descriptor for created_at field.
 	platformnotificationinboxDescCreatedAt := platformnotificationinboxFields[12].Descriptor()
 	// platformnotificationinbox.DefaultCreatedAt holds the default value on creation for the created_at field.
 	platformnotificationinbox.DefaultCreatedAt = platformnotificationinboxDescCreatedAt.Default.(func() time.Time)
+	platformnotificationpolicy.Policy = privacy.NewPolicies(schema.PlatformNotificationPolicy{})
+	platformnotificationpolicy.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := platformnotificationpolicy.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	platformnotificationpolicyFields := schema.PlatformNotificationPolicy{}.Fields()
 	_ = platformnotificationpolicyFields
 	// platformnotificationpolicyDescEvents is the schema descriptor for events field.
@@ -2305,6 +3434,15 @@ func init() {
 	platformnotificationpolicyDescUpdatedAt := platformnotificationpolicyFields[9].Descriptor()
 	// platformnotificationpolicy.DefaultUpdatedAt holds the default value on creation for the updated_at field.
 	platformnotificationpolicy.DefaultUpdatedAt = platformnotificationpolicyDescUpdatedAt.Default.(func() time.Time)
+	platformnotificationpreference.Policy = privacy.NewPolicies(schema.PlatformNotificationPreference{})
+	platformnotificationpreference.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := platformnotificationpreference.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	platformnotificationpreferenceFields := schema.PlatformNotificationPreference{}.Fields()
 	_ = platformnotificationpreferenceFields
 	// platformnotificationpreferenceDescEvents is the schema descriptor for events field.
@@ -2331,6 +3469,15 @@ func init() {
 	platformnotificationpreferenceDescUpdatedAt := platformnotificationpreferenceFields[8].Descriptor()
 	// platformnotificationpreference.DefaultUpdatedAt holds the default value on creation for the updated_at field.
 	platformnotificationpreference.DefaultUpdatedAt = platformnotificationpreferenceDescUpdatedAt.Default.(func() time.Time)
+	platformnotificationseenaction.Policy = privacy.NewPolicies(schema.PlatformNotificationSeenAction{})
+	platformnotificationseenaction.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := platformnotificationseenaction.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	platformnotificationseenactionFields := schema.PlatformNotificationSeenAction{}.Fields()
 	_ = platformnotificationseenactionFields
 	// platformnotificationseenactionDescRequestFingerprint is the schema descriptor for request_fingerprint field.
@@ -2345,12 +3492,75 @@ func init() {
 	platformnotificationseenactionDescCreatedAt := platformnotificationseenactionFields[6].Descriptor()
 	// platformnotificationseenaction.DefaultCreatedAt holds the default value on creation for the created_at field.
 	platformnotificationseenaction.DefaultCreatedAt = platformnotificationseenactionDescCreatedAt.Default.(func() time.Time)
+	platformoauthaccesstoken.Policy = privacy.NewPolicies(schema.PlatformOAuthAccessToken{})
+	platformoauthaccesstoken.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := platformoauthaccesstoken.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
+	platformoauthclient.Policy = privacy.NewPolicies(schema.PlatformOAuthClient{})
+	platformoauthclient.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := platformoauthclient.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
+	platformoauthconsent.Policy = privacy.NewPolicies(schema.PlatformOAuthConsent{})
+	platformoauthconsent.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := platformoauthconsent.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
+	platformoauthjwk.Policy = privacy.NewPolicies(schema.PlatformOAuthJWK{})
+	platformoauthjwk.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := platformoauthjwk.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
+	platformoauthrefreshtoken.Policy = privacy.NewPolicies(schema.PlatformOAuthRefreshToken{})
+	platformoauthrefreshtoken.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := platformoauthrefreshtoken.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
+	platformsignupsource.Policy = privacy.NewPolicies(schema.PlatformSignupSource{})
+	platformsignupsource.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := platformsignupsource.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	platformsignupsourceFields := schema.PlatformSignupSource{}.Fields()
 	_ = platformsignupsourceFields
 	// platformsignupsourceDescCreatedAt is the schema descriptor for created_at field.
 	platformsignupsourceDescCreatedAt := platformsignupsourceFields[5].Descriptor()
 	// platformsignupsource.DefaultCreatedAt holds the default value on creation for the created_at field.
 	platformsignupsource.DefaultCreatedAt = platformsignupsourceDescCreatedAt.Default.(func() time.Time)
+	platformslackconnection.Policy = privacy.NewPolicies(schema.PlatformSlackConnection{})
+	platformslackconnection.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := platformslackconnection.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	platformslackconnectionFields := schema.PlatformSlackConnection{}.Fields()
 	_ = platformslackconnectionFields
 	// platformslackconnectionDescLegacySocialID is the schema descriptor for legacy_social_id field.
@@ -2361,6 +3571,15 @@ func init() {
 	platformslackconnectionDescCreatedAt := platformslackconnectionFields[4].Descriptor()
 	// platformslackconnection.DefaultCreatedAt holds the default value on creation for the created_at field.
 	platformslackconnection.DefaultCreatedAt = platformslackconnectionDescCreatedAt.Default.(func() time.Time)
+	platformslackinstallation.Policy = privacy.NewPolicies(schema.PlatformSlackInstallation{})
+	platformslackinstallation.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := platformslackinstallation.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	platformslackinstallationFields := schema.PlatformSlackInstallation{}.Fields()
 	_ = platformslackinstallationFields
 	// platformslackinstallationDescEnterpriseID is the schema descriptor for enterprise_id field.
@@ -2383,18 +3602,63 @@ func init() {
 	platformslackinstallationDescUpdatedAt := platformslackinstallationFields[13].Descriptor()
 	// platformslackinstallation.DefaultUpdatedAt holds the default value on creation for the updated_at field.
 	platformslackinstallation.DefaultUpdatedAt = platformslackinstallationDescUpdatedAt.Default.(func() time.Time)
+	platformslackpacing.Policy = privacy.NewPolicies(schema.PlatformSlackPacing{})
+	platformslackpacing.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := platformslackpacing.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
+	platformslackpersonalconnection.Policy = privacy.NewPolicies(schema.PlatformSlackPersonalConnection{})
+	platformslackpersonalconnection.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := platformslackpersonalconnection.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	platformslackpersonalconnectionFields := schema.PlatformSlackPersonalConnection{}.Fields()
 	_ = platformslackpersonalconnectionFields
 	// platformslackpersonalconnectionDescCreatedAt is the schema descriptor for created_at field.
 	platformslackpersonalconnectionDescCreatedAt := platformslackpersonalconnectionFields[6].Descriptor()
 	// platformslackpersonalconnection.DefaultCreatedAt holds the default value on creation for the created_at field.
 	platformslackpersonalconnection.DefaultCreatedAt = platformslackpersonalconnectionDescCreatedAt.Default.(func() time.Time)
+	platformsocialmention.Policy = privacy.NewPolicies(schema.PlatformSocialMention{})
+	platformsocialmention.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := platformsocialmention.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
+	platformsocialobservation.Policy = privacy.NewPolicies(schema.PlatformSocialObservation{})
+	platformsocialobservation.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := platformsocialobservation.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	platformsocialobservationFields := schema.PlatformSocialObservation{}.Fields()
 	_ = platformsocialobservationFields
 	// platformsocialobservationDescObservedAt is the schema descriptor for observed_at field.
 	platformsocialobservationDescObservedAt := platformsocialobservationFields[8].Descriptor()
 	// platformsocialobservation.DefaultObservedAt holds the default value on creation for the observed_at field.
 	platformsocialobservation.DefaultObservedAt = platformsocialobservationDescObservedAt.Default.(func() time.Time)
+	platformworkspacecreation.Policy = privacy.NewPolicies(schema.PlatformWorkspaceCreation{})
+	platformworkspacecreation.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := platformworkspacecreation.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	platformworkspacecreationFields := schema.PlatformWorkspaceCreation{}.Fields()
 	_ = platformworkspacecreationFields
 	// platformworkspacecreationDescRequestKey is the schema descriptor for request_key field.
@@ -2409,6 +3673,15 @@ func init() {
 	platformworkspacecreationDescCreatedAt := platformworkspacecreationFields[5].Descriptor()
 	// platformworkspacecreation.DefaultCreatedAt holds the default value on creation for the created_at field.
 	platformworkspacecreation.DefaultCreatedAt = platformworkspacecreationDescCreatedAt.Default.(func() time.Time)
+	postautomationrun.Policy = privacy.NewPolicies(schema.PostAutomationRun{})
+	postautomationrun.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := postautomationrun.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	postautomationrunFields := schema.PostAutomationRun{}.Fields()
 	_ = postautomationrunFields
 	// postautomationrunDescAttempts is the schema descriptor for attempts field.
@@ -2425,6 +3698,15 @@ func init() {
 	postautomationrun.DefaultUpdatedAt = postautomationrunDescUpdatedAt.Default.(func() time.Time)
 	// postautomationrun.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
 	postautomationrun.UpdateDefaultUpdatedAt = postautomationrunDescUpdatedAt.UpdateDefault.(func() time.Time)
+	postdeletion.Policy = privacy.NewPolicies(schema.PostDeletion{})
+	postdeletion.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := postdeletion.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	postdeletionFields := schema.PostDeletion{}.Fields()
 	_ = postdeletionFields
 	// postdeletionDescAttempts is the schema descriptor for attempts field.
@@ -2441,6 +3723,15 @@ func init() {
 	postdeletion.DefaultUpdatedAt = postdeletionDescUpdatedAt.Default.(func() time.Time)
 	// postdeletion.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
 	postdeletion.UpdateDefaultUpdatedAt = postdeletionDescUpdatedAt.UpdateDefault.(func() time.Time)
+	privaterunnernode.Policy = privacy.NewPolicies(schema.PrivateRunnerNode{})
+	privaterunnernode.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := privaterunnernode.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	privaterunnernodeFields := schema.PrivateRunnerNode{}.Fields()
 	_ = privaterunnernodeFields
 	// privaterunnernodeDescCreatedAt is the schema descriptor for created_at field.
@@ -2453,6 +3744,15 @@ func init() {
 	privaterunnernode.DefaultUpdatedAt = privaterunnernodeDescUpdatedAt.Default.(func() time.Time)
 	// privaterunnernode.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
 	privaterunnernode.UpdateDefaultUpdatedAt = privaterunnernodeDescUpdatedAt.UpdateDefault.(func() time.Time)
+	productprofile.Policy = privacy.NewPolicies(schema.ProductProfile{})
+	productprofile.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := productprofile.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	productprofileFields := schema.ProductProfile{}.Fields()
 	_ = productprofileFields
 	// productprofileDescSummary is the schema descriptor for summary field.
@@ -2497,6 +3797,15 @@ func init() {
 	productprofile.DefaultUpdatedAt = productprofileDescUpdatedAt.Default.(func() time.Time)
 	// productprofile.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
 	productprofile.UpdateDefaultUpdatedAt = productprofileDescUpdatedAt.UpdateDefault.(func() time.Time)
+	productsurface.Policy = privacy.NewPolicies(schema.ProductSurface{})
+	productsurface.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := productsurface.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	productsurfaceFields := schema.ProductSurface{}.Fields()
 	_ = productsurfaceFields
 	// productsurfaceDescEnvironment is the schema descriptor for environment field.
@@ -2513,6 +3822,15 @@ func init() {
 	productsurface.DefaultUpdatedAt = productsurfaceDescUpdatedAt.Default.(func() time.Time)
 	// productsurface.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
 	productsurface.UpdateDefaultUpdatedAt = productsurfaceDescUpdatedAt.UpdateDefault.(func() time.Time)
+	project.Policy = privacy.NewPolicies(schema.Project{})
+	project.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := project.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	projectFields := schema.Project{}.Fields()
 	_ = projectFields
 	// projectDescRevision is the schema descriptor for revision field.
@@ -2529,12 +3847,30 @@ func init() {
 	project.DefaultUpdatedAt = projectDescUpdatedAt.Default.(func() time.Time)
 	// project.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
 	project.UpdateDefaultUpdatedAt = projectDescUpdatedAt.UpdateDefault.(func() time.Time)
+	projectversion.Policy = privacy.NewPolicies(schema.ProjectVersion{})
+	projectversion.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := projectversion.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	projectversionFields := schema.ProjectVersion{}.Fields()
 	_ = projectversionFields
 	// projectversionDescCreatedAt is the schema descriptor for created_at field.
 	projectversionDescCreatedAt := projectversionFields[8].Descriptor()
 	// projectversion.DefaultCreatedAt holds the default value on creation for the created_at field.
 	projectversion.DefaultCreatedAt = projectversionDescCreatedAt.Default.(func() time.Time)
+	publicationattempt.Policy = privacy.NewPolicies(schema.PublicationAttempt{})
+	publicationattempt.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := publicationattempt.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	publicationattemptFields := schema.PublicationAttempt{}.Fields()
 	_ = publicationattemptFields
 	// publicationattemptDescAttemptNumber is the schema descriptor for attempt_number field.
@@ -2553,6 +3889,15 @@ func init() {
 	publicationattemptDescXLinkQuotaConsumed := publicationattemptFields[12].Descriptor()
 	// publicationattempt.DefaultXLinkQuotaConsumed holds the default value on creation for the x_link_quota_consumed field.
 	publicationattempt.DefaultXLinkQuotaConsumed = publicationattemptDescXLinkQuotaConsumed.Default.(bool)
+	readinesscommandreceipt.Policy = privacy.NewPolicies(schema.ReadinessCommandReceipt{})
+	readinesscommandreceipt.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := readinesscommandreceipt.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	readinesscommandreceiptFields := schema.ReadinessCommandReceipt{}.Fields()
 	_ = readinesscommandreceiptFields
 	// readinesscommandreceiptDescCommandKey is the schema descriptor for command_key field.
@@ -2581,6 +3926,15 @@ func init() {
 	readinesscommandreceiptDescCreatedAt := readinesscommandreceiptFields[9].Descriptor()
 	// readinesscommandreceipt.DefaultCreatedAt holds the default value on creation for the created_at field.
 	readinesscommandreceipt.DefaultCreatedAt = readinesscommandreceiptDescCreatedAt.Default.(func() time.Time)
+	release.Policy = privacy.NewPolicies(schema.Release{})
+	release.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := release.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	releaseFields := schema.Release{}.Fields()
 	_ = releaseFields
 	// releaseDescSourceUrls is the schema descriptor for source_urls field.
@@ -2605,6 +3959,15 @@ func init() {
 	release.DefaultUpdatedAt = releaseDescUpdatedAt.Default.(func() time.Time)
 	// release.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
 	release.UpdateDefaultUpdatedAt = releaseDescUpdatedAt.UpdateDefault.(func() time.Time)
+	entreleaseautomation.Policy = privacy.NewPolicies(schema.ReleaseAutomation{})
+	entreleaseautomation.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := entreleaseautomation.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	entreleaseautomationFields := schema.ReleaseAutomation{}.Fields()
 	_ = entreleaseautomationFields
 	// entreleaseautomationDescDescription is the schema descriptor for description field.
@@ -2645,12 +4008,30 @@ func init() {
 	entreleaseautomation.DefaultUpdatedAt = entreleaseautomationDescUpdatedAt.Default.(func() time.Time)
 	// entreleaseautomation.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
 	entreleaseautomation.UpdateDefaultUpdatedAt = entreleaseautomationDescUpdatedAt.UpdateDefault.(func() time.Time)
+	releaseautomationexecutor.Policy = privacy.NewPolicies(schema.ReleaseAutomationExecutor{})
+	releaseautomationexecutor.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := releaseautomationexecutor.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	releaseautomationexecutorFields := schema.ReleaseAutomationExecutor{}.Fields()
 	_ = releaseautomationexecutorFields
 	// releaseautomationexecutorDescCapabilities is the schema descriptor for capabilities field.
 	releaseautomationexecutorDescCapabilities := releaseautomationexecutorFields[2].Descriptor()
 	// releaseautomationexecutor.DefaultCapabilities holds the default value on creation for the capabilities field.
 	releaseautomationexecutor.DefaultCapabilities = releaseautomationexecutorDescCapabilities.Default.([]string)
+	releaseautomationnode.Policy = privacy.NewPolicies(schema.ReleaseAutomationNode{})
+	releaseautomationnode.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := releaseautomationnode.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	releaseautomationnodeFields := schema.ReleaseAutomationNode{}.Fields()
 	_ = releaseautomationnodeFields
 	// releaseautomationnodeDescStatus is the schema descriptor for status field.
@@ -2677,6 +4058,15 @@ func init() {
 	releaseautomationnodeDescStartedAt := releaseautomationnodeFields[12].Descriptor()
 	// releaseautomationnode.DefaultStartedAt holds the default value on creation for the started_at field.
 	releaseautomationnode.DefaultStartedAt = releaseautomationnodeDescStartedAt.Default.(func() time.Time)
+	releaseautomationrun.Policy = privacy.NewPolicies(schema.ReleaseAutomationRun{})
+	releaseautomationrun.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := releaseautomationrun.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	releaseautomationrunFields := schema.ReleaseAutomationRun{}.Fields()
 	_ = releaseautomationrunFields
 	// releaseautomationrunDescTemporalRunID is the schema descriptor for temporal_run_id field.
@@ -2717,12 +4107,30 @@ func init() {
 	releaseautomationrun.DefaultUpdatedAt = releaseautomationrunDescUpdatedAt.Default.(func() time.Time)
 	// releaseautomationrun.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
 	releaseautomationrun.UpdateDefaultUpdatedAt = releaseautomationrunDescUpdatedAt.UpdateDefault.(func() time.Time)
+	releaseautomationversion.Policy = privacy.NewPolicies(schema.ReleaseAutomationVersion{})
+	releaseautomationversion.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := releaseautomationversion.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	releaseautomationversionFields := schema.ReleaseAutomationVersion{}.Fields()
 	_ = releaseautomationversionFields
 	// releaseautomationversionDescCreatedAt is the schema descriptor for created_at field.
 	releaseautomationversionDescCreatedAt := releaseautomationversionFields[7].Descriptor()
 	// releaseautomationversion.DefaultCreatedAt holds the default value on creation for the created_at field.
 	releaseautomationversion.DefaultCreatedAt = releaseautomationversionDescCreatedAt.Default.(func() time.Time)
+	releaseclaim.Policy = privacy.NewPolicies(schema.ReleaseClaim{})
+	releaseclaim.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := releaseclaim.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	releaseclaimFields := schema.ReleaseClaim{}.Fields()
 	_ = releaseclaimFields
 	// releaseclaimDescCreatedAt is the schema descriptor for created_at field.
@@ -2730,8 +4138,18 @@ func init() {
 	// releaseclaim.DefaultCreatedAt holds the default value on creation for the created_at field.
 	releaseclaim.DefaultCreatedAt = releaseclaimDescCreatedAt.Default.(func() time.Time)
 	releaseclaimversionMixin := schema.ReleaseClaimVersion{}.Mixin()
+	releaseclaimversion.Policy = privacy.NewPolicies(schema.ReleaseClaimVersion{})
+	releaseclaimversion.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := releaseclaimversion.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	releaseclaimversionMixinHooks0 := releaseclaimversionMixin[0].Hooks()
-	releaseclaimversion.Hooks[0] = releaseclaimversionMixinHooks0[0]
+
+	releaseclaimversion.Hooks[1] = releaseclaimversionMixinHooks0[0]
 	releaseclaimversionFields := schema.ReleaseClaimVersion{}.Fields()
 	_ = releaseclaimversionFields
 	// releaseclaimversionDescVersion is the schema descriptor for version field.
@@ -2744,6 +4162,15 @@ func init() {
 	releaseclaimversionDescCreatedAt := releaseclaimversionFields[11].Descriptor()
 	// releaseclaimversion.DefaultCreatedAt holds the default value on creation for the created_at field.
 	releaseclaimversion.DefaultCreatedAt = releaseclaimversionDescCreatedAt.Default.(func() time.Time)
+	releasedocument.Policy = privacy.NewPolicies(schema.ReleaseDocument{})
+	releasedocument.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := releasedocument.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	releasedocumentFields := schema.ReleaseDocument{}.Fields()
 	_ = releasedocumentFields
 	// releasedocumentDescCreatedAt is the schema descriptor for created_at field.
@@ -2757,14 +4184,33 @@ func init() {
 	// releasedocument.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
 	releasedocument.UpdateDefaultUpdatedAt = releasedocumentDescUpdatedAt.UpdateDefault.(func() time.Time)
 	releaseevidenceMixin := schema.ReleaseEvidence{}.Mixin()
+	releaseevidence.Policy = privacy.NewPolicies(schema.ReleaseEvidence{})
+	releaseevidence.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := releaseevidence.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	releaseevidenceMixinHooks0 := releaseevidenceMixin[0].Hooks()
-	releaseevidence.Hooks[0] = releaseevidenceMixinHooks0[0]
+
+	releaseevidence.Hooks[1] = releaseevidenceMixinHooks0[0]
 	releaseevidenceFields := schema.ReleaseEvidence{}.Fields()
 	_ = releaseevidenceFields
 	// releaseevidenceDescCreatedAt is the schema descriptor for created_at field.
 	releaseevidenceDescCreatedAt := releaseevidenceFields[6].Descriptor()
 	// releaseevidence.DefaultCreatedAt holds the default value on creation for the created_at field.
 	releaseevidence.DefaultCreatedAt = releaseevidenceDescCreatedAt.Default.(func() time.Time)
+	releasekit.Policy = privacy.NewPolicies(schema.ReleaseKit{})
+	releasekit.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := releasekit.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	releasekitFields := schema.ReleaseKit{}.Fields()
 	_ = releasekitFields
 	// releasekitDescLastVersion is the schema descriptor for last_version field.
@@ -2778,8 +4224,18 @@ func init() {
 	// releasekit.DefaultCreatedAt holds the default value on creation for the created_at field.
 	releasekit.DefaultCreatedAt = releasekitDescCreatedAt.Default.(func() time.Time)
 	releaselineageMixin := schema.ReleaseLineage{}.Mixin()
+	releaselineage.Policy = privacy.NewPolicies(schema.ReleaseLineage{})
+	releaselineage.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := releaselineage.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	releaselineageMixinHooks0 := releaselineageMixin[0].Hooks()
-	releaselineage.Hooks[0] = releaselineageMixinHooks0[0]
+
+	releaselineage.Hooks[1] = releaselineageMixinHooks0[0]
 	releaselineageFields := schema.ReleaseLineage{}.Fields()
 	_ = releaselineageFields
 	// releaselineageDescSourceRevision is the schema descriptor for source_revision field.
@@ -2813,8 +4269,27 @@ func init() {
 	// releaselineage.DefaultCreatedAt holds the default value on creation for the created_at field.
 	releaselineage.DefaultCreatedAt = releaselineageDescCreatedAt.Default.(func() time.Time)
 	releaselineagebindingMixin := schema.ReleaseLineageBinding{}.Mixin()
+	releaselineagebinding.Policy = privacy.NewPolicies(schema.ReleaseLineageBinding{})
+	releaselineagebinding.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := releaselineagebinding.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	releaselineagebindingMixinHooks0 := releaselineagebindingMixin[0].Hooks()
-	releaselineagebinding.Hooks[0] = releaselineagebindingMixinHooks0[0]
+
+	releaselineagebinding.Hooks[1] = releaselineagebindingMixinHooks0[0]
+	releasequalification.Policy = privacy.NewPolicies(schema.ReleaseQualification{})
+	releasequalification.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := releasequalification.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	releasequalificationFields := schema.ReleaseQualification{}.Fields()
 	_ = releasequalificationFields
 	// releasequalificationDescVersion is the schema descriptor for version field.
@@ -2833,12 +4308,30 @@ func init() {
 	releasequalificationDescCreatedAt := releasequalificationFields[22].Descriptor()
 	// releasequalification.DefaultCreatedAt holds the default value on creation for the created_at field.
 	releasequalification.DefaultCreatedAt = releasequalificationDescCreatedAt.Default.(func() time.Time)
+	releasequalificationasset.Policy = privacy.NewPolicies(schema.ReleaseQualificationAsset{})
+	releasequalificationasset.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := releasequalificationasset.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	releasequalificationassetFields := schema.ReleaseQualificationAsset{}.Fields()
 	_ = releasequalificationassetFields
 	// releasequalificationassetDescCreatedAt is the schema descriptor for created_at field.
 	releasequalificationassetDescCreatedAt := releasequalificationassetFields[5].Descriptor()
 	// releasequalificationasset.DefaultCreatedAt holds the default value on creation for the created_at field.
 	releasequalificationasset.DefaultCreatedAt = releasequalificationassetDescCreatedAt.Default.(func() time.Time)
+	releasequalificationdecision.Policy = privacy.NewPolicies(schema.ReleaseQualificationDecision{})
+	releasequalificationdecision.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := releasequalificationdecision.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	releasequalificationdecisionFields := schema.ReleaseQualificationDecision{}.Fields()
 	_ = releasequalificationdecisionFields
 	// releasequalificationdecisionDescCreatedAt is the schema descriptor for created_at field.
@@ -2846,14 +4339,33 @@ func init() {
 	// releasequalificationdecision.DefaultCreatedAt holds the default value on creation for the created_at field.
 	releasequalificationdecision.DefaultCreatedAt = releasequalificationdecisionDescCreatedAt.Default.(func() time.Time)
 	releasequalificationsourceMixin := schema.ReleaseQualificationSource{}.Mixin()
+	releasequalificationsource.Policy = privacy.NewPolicies(schema.ReleaseQualificationSource{})
+	releasequalificationsource.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := releasequalificationsource.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	releasequalificationsourceMixinHooks0 := releasequalificationsourceMixin[0].Hooks()
-	releasequalificationsource.Hooks[0] = releasequalificationsourceMixinHooks0[0]
+
+	releasequalificationsource.Hooks[1] = releasequalificationsourceMixinHooks0[0]
 	releasequalificationsourceFields := schema.ReleaseQualificationSource{}.Fields()
 	_ = releasequalificationsourceFields
 	// releasequalificationsourceDescCreatedAt is the schema descriptor for created_at field.
 	releasequalificationsourceDescCreatedAt := releasequalificationsourceFields[6].Descriptor()
 	// releasequalificationsource.DefaultCreatedAt holds the default value on creation for the created_at field.
 	releasequalificationsource.DefaultCreatedAt = releasequalificationsourceDescCreatedAt.Default.(func() time.Time)
+	releasereadiness.Policy = privacy.NewPolicies(schema.ReleaseReadiness{})
+	releasereadiness.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := releasereadiness.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	releasereadinessFields := schema.ReleaseReadiness{}.Fields()
 	_ = releasereadinessFields
 	// releasereadinessDescHeadRevision is the schema descriptor for head_revision field.
@@ -2876,6 +4388,15 @@ func init() {
 	releasereadiness.DefaultUpdatedAt = releasereadinessDescUpdatedAt.Default.(func() time.Time)
 	// releasereadiness.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
 	releasereadiness.UpdateDefaultUpdatedAt = releasereadinessDescUpdatedAt.UpdateDefault.(func() time.Time)
+	releasesourcebinding.Policy = privacy.NewPolicies(schema.ReleaseSourceBinding{})
+	releasesourcebinding.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := releasesourcebinding.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	releasesourcebindingFields := schema.ReleaseSourceBinding{}.Fields()
 	_ = releasesourcebindingFields
 	// releasesourcebindingDescProvider is the schema descriptor for provider field.
@@ -2950,6 +4471,15 @@ func init() {
 	releasesourcebinding.DefaultUpdatedAt = releasesourcebindingDescUpdatedAt.Default.(func() time.Time)
 	// releasesourcebinding.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
 	releasesourcebinding.UpdateDefaultUpdatedAt = releasesourcebindingDescUpdatedAt.UpdateDefault.(func() time.Time)
+	releasesourceevent.Policy = privacy.NewPolicies(schema.ReleaseSourceEvent{})
+	releasesourceevent.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := releasesourceevent.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	releasesourceeventFields := schema.ReleaseSourceEvent{}.Fields()
 	_ = releasesourceeventFields
 	// releasesourceeventDescCollectUnmatched is the schema descriptor for collect_unmatched field.
@@ -2973,8 +4503,18 @@ func init() {
 	// releasesourceevent.DefaultReceivedAt holds the default value on creation for the received_at field.
 	releasesourceevent.DefaultReceivedAt = releasesourceeventDescReceivedAt.Default.(func() time.Time)
 	releasesourceobservationMixin := schema.ReleaseSourceObservation{}.Mixin()
+	releasesourceobservation.Policy = privacy.NewPolicies(schema.ReleaseSourceObservation{})
+	releasesourceobservation.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := releasesourceobservation.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	releasesourceobservationMixinHooks0 := releasesourceobservationMixin[0].Hooks()
-	releasesourceobservation.Hooks[0] = releasesourceobservationMixinHooks0[0]
+
+	releasesourceobservation.Hooks[1] = releasesourceobservationMixinHooks0[0]
 	releasesourceobservationFields := schema.ReleaseSourceObservation{}.Fields()
 	_ = releasesourceobservationFields
 	// releasesourceobservationDescEventKey is the schema descriptor for event_key field.
@@ -3015,6 +4555,15 @@ func init() {
 	releasesourceobservationDescReceivedAt := releasesourceobservationFields[13].Descriptor()
 	// releasesourceobservation.DefaultReceivedAt holds the default value on creation for the received_at field.
 	releasesourceobservation.DefaultReceivedAt = releasesourceobservationDescReceivedAt.Default.(func() time.Time)
+	releasespec.Policy = privacy.NewPolicies(schema.ReleaseSpec{})
+	releasespec.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := releasespec.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	releasespecFields := schema.ReleaseSpec{}.Fields()
 	_ = releasespecFields
 	// releasespecDescSources is the schema descriptor for sources field.
@@ -3026,10 +4575,21 @@ func init() {
 	// releasespec.DefaultCreatedAt holds the default value on creation for the created_at field.
 	releasespec.DefaultCreatedAt = releasespecDescCreatedAt.Default.(func() time.Time)
 	scheduledpostMixin := schema.ScheduledPost{}.Mixin()
+	scheduledpost.Policy = privacy.NewPolicies(schema.ScheduledPost{})
+	scheduledpost.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := scheduledpost.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	scheduledpostMixinHooks0 := scheduledpostMixin[0].Hooks()
 	scheduledpostMixinHooks1 := scheduledpostMixin[1].Hooks()
-	scheduledpost.Hooks[0] = scheduledpostMixinHooks0[0]
-	scheduledpost.Hooks[1] = scheduledpostMixinHooks1[0]
+
+	scheduledpost.Hooks[1] = scheduledpostMixinHooks0[0]
+
+	scheduledpost.Hooks[2] = scheduledpostMixinHooks1[0]
 	scheduledpostMixinFields1 := scheduledpostMixin[1].Fields()
 	_ = scheduledpostMixinFields1
 	scheduledpostFields := schema.ScheduledPost{}.Fields()
@@ -3052,6 +4612,15 @@ func init() {
 	scheduledpostDescXLinksStrippedCount := scheduledpostFields[33].Descriptor()
 	// scheduledpost.DefaultXLinksStrippedCount holds the default value on creation for the x_links_stripped_count field.
 	scheduledpost.DefaultXLinksStrippedCount = scheduledpostDescXLinksStrippedCount.Default.(int)
+	screenshotcache.Policy = privacy.NewPolicies(schema.ScreenshotCache{})
+	screenshotcache.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := screenshotcache.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	screenshotcacheFields := schema.ScreenshotCache{}.Fields()
 	_ = screenshotcacheFields
 	// screenshotcacheDescCreatedAt is the schema descriptor for created_at field.
@@ -3064,6 +4633,15 @@ func init() {
 	screenshotcache.DefaultUpdatedAt = screenshotcacheDescUpdatedAt.Default.(func() time.Time)
 	// screenshotcache.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
 	screenshotcache.UpdateDefaultUpdatedAt = screenshotcacheDescUpdatedAt.UpdateDefault.(func() time.Time)
+	session.Policy = privacy.NewPolicies(schema.Session{})
+	session.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := session.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	sessionFields := schema.Session{}.Fields()
 	_ = sessionFields
 	// sessionDescCreatedAt is the schema descriptor for created_at field.
@@ -3076,6 +4654,15 @@ func init() {
 	session.DefaultUpdatedAt = sessionDescUpdatedAt.Default.(func() time.Time)
 	// session.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
 	session.UpdateDefaultUpdatedAt = sessionDescUpdatedAt.UpdateDefault.(func() time.Time)
+	sharelink.Policy = privacy.NewPolicies(schema.ShareLink{})
+	sharelink.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := sharelink.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	sharelinkFields := schema.ShareLink{}.Fields()
 	_ = sharelinkFields
 	// sharelinkDescCreatedAt is the schema descriptor for created_at field.
@@ -3088,6 +4675,15 @@ func init() {
 	sharelink.DefaultUpdatedAt = sharelinkDescUpdatedAt.Default.(func() time.Time)
 	// sharelink.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
 	sharelink.UpdateDefaultUpdatedAt = sharelinkDescUpdatedAt.UpdateDefault.(func() time.Time)
+	shortlink.Policy = privacy.NewPolicies(schema.ShortLink{})
+	shortlink.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := shortlink.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	shortlinkFields := schema.ShortLink{}.Fields()
 	_ = shortlinkFields
 	// shortlinkDescClickCount is the schema descriptor for click_count field.
@@ -3098,6 +4694,15 @@ func init() {
 	shortlinkDescCreatedAt := shortlinkFields[12].Descriptor()
 	// shortlink.DefaultCreatedAt holds the default value on creation for the created_at field.
 	shortlink.DefaultCreatedAt = shortlinkDescCreatedAt.Default.(func() time.Time)
+	socialinboxreply.Policy = privacy.NewPolicies(schema.SocialInboxReply{})
+	socialinboxreply.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := socialinboxreply.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	socialinboxreplyFields := schema.SocialInboxReply{}.Fields()
 	_ = socialinboxreplyFields
 	// socialinboxreplyDescParentRemotePostID is the schema descriptor for parent_remote_post_id field.
@@ -3122,6 +4727,15 @@ func init() {
 	socialinboxreply.DefaultUpdatedAt = socialinboxreplyDescUpdatedAt.Default.(func() time.Time)
 	// socialinboxreply.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
 	socialinboxreply.UpdateDefaultUpdatedAt = socialinboxreplyDescUpdatedAt.UpdateDefault.(func() time.Time)
+	socialoauthstart.Policy = privacy.NewPolicies(schema.SocialOAuthStart{})
+	socialoauthstart.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := socialoauthstart.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	socialoauthstartFields := schema.SocialOAuthStart{}.Fields()
 	_ = socialoauthstartFields
 	// socialoauthstartDescCreationVisibility is the schema descriptor for creation_visibility field.
@@ -3136,6 +4750,15 @@ func init() {
 	socialoauthstartDescCreatedAt := socialoauthstartFields[18].Descriptor()
 	// socialoauthstart.DefaultCreatedAt holds the default value on creation for the created_at field.
 	socialoauthstart.DefaultCreatedAt = socialoauthstartDescCreatedAt.Default.(func() time.Time)
+	socialset.Policy = privacy.NewPolicies(schema.SocialSet{})
+	socialset.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := socialset.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	socialsetFields := schema.SocialSet{}.Fields()
 	_ = socialsetFields
 	// socialsetDescColor is the schema descriptor for color field.
@@ -3212,18 +4835,45 @@ func init() {
 	socialset.DefaultUpdatedAt = socialsetDescUpdatedAt.Default.(func() time.Time)
 	// socialset.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
 	socialset.UpdateDefaultUpdatedAt = socialsetDescUpdatedAt.UpdateDefault.(func() time.Time)
+	socialsetwritingsample.Policy = privacy.NewPolicies(schema.SocialSetWritingSample{})
+	socialsetwritingsample.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := socialsetwritingsample.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	socialsetwritingsampleFields := schema.SocialSetWritingSample{}.Fields()
 	_ = socialsetwritingsampleFields
 	// socialsetwritingsampleDescCreatedAt is the schema descriptor for created_at field.
 	socialsetwritingsampleDescCreatedAt := socialsetwritingsampleFields[7].Descriptor()
 	// socialsetwritingsample.DefaultCreatedAt holds the default value on creation for the created_at field.
 	socialsetwritingsample.DefaultCreatedAt = socialsetwritingsampleDescCreatedAt.Default.(func() time.Time)
+	socialtenantbinding.Policy = privacy.NewPolicies(schema.SocialTenantBinding{})
+	socialtenantbinding.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := socialtenantbinding.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	socialtenantbindingFields := schema.SocialTenantBinding{}.Fields()
 	_ = socialtenantbindingFields
 	// socialtenantbindingDescCreatedAt is the schema descriptor for created_at field.
 	socialtenantbindingDescCreatedAt := socialtenantbindingFields[3].Descriptor()
 	// socialtenantbinding.DefaultCreatedAt holds the default value on creation for the created_at field.
 	socialtenantbinding.DefaultCreatedAt = socialtenantbindingDescCreatedAt.Default.(func() time.Time)
+	sourceapp.Policy = privacy.NewPolicies(schema.SourceApp{})
+	sourceapp.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := sourceapp.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	sourceappFields := schema.SourceApp{}.Fields()
 	_ = sourceappFields
 	// sourceappDescProvider is the schema descriptor for provider field.
@@ -3260,6 +4910,15 @@ func init() {
 	sourceapp.DefaultUpdatedAt = sourceappDescUpdatedAt.Default.(func() time.Time)
 	// sourceapp.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
 	sourceapp.UpdateDefaultUpdatedAt = sourceappDescUpdatedAt.UpdateDefault.(func() time.Time)
+	sourcechange.Policy = privacy.NewPolicies(schema.SourceChange{})
+	sourcechange.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := sourcechange.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	sourcechangeFields := schema.SourceChange{}.Fields()
 	_ = sourcechangeFields
 	// sourcechangeDescBody is the schema descriptor for body field.
@@ -3288,6 +4947,15 @@ func init() {
 	sourcechange.DefaultUpdatedAt = sourcechangeDescUpdatedAt.Default.(func() time.Time)
 	// sourcechange.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
 	sourcechange.UpdateDefaultUpdatedAt = sourcechangeDescUpdatedAt.UpdateDefault.(func() time.Time)
+	storepublishingcredential.Policy = privacy.NewPolicies(schema.StorePublishingCredential{})
+	storepublishingcredential.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := storepublishingcredential.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	storepublishingcredentialFields := schema.StorePublishingCredential{}.Fields()
 	_ = storepublishingcredentialFields
 	// storepublishingcredentialDescCreatedAt is the schema descriptor for created_at field.
@@ -3300,6 +4968,15 @@ func init() {
 	storepublishingcredential.DefaultUpdatedAt = storepublishingcredentialDescUpdatedAt.Default.(func() time.Time)
 	// storepublishingcredential.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
 	storepublishingcredential.UpdateDefaultUpdatedAt = storepublishingcredentialDescUpdatedAt.UpdateDefault.(func() time.Time)
+	storereview.Policy = privacy.NewPolicies(schema.StoreReview{})
+	storereview.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := storereview.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	storereviewFields := schema.StoreReview{}.Fields()
 	_ = storereviewFields
 	// storereviewDescCreatedAt is the schema descriptor for created_at field.
@@ -3312,24 +4989,60 @@ func init() {
 	storereview.DefaultUpdatedAt = storereviewDescUpdatedAt.Default.(func() time.Time)
 	// storereview.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
 	storereview.UpdateDefaultUpdatedAt = storereviewDescUpdatedAt.UpdateDefault.(func() time.Time)
+	storereviewcomment.Policy = privacy.NewPolicies(schema.StoreReviewComment{})
+	storereviewcomment.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := storereviewcomment.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	storereviewcommentFields := schema.StoreReviewComment{}.Fields()
 	_ = storereviewcommentFields
 	// storereviewcommentDescCreatedAt is the schema descriptor for created_at field.
 	storereviewcommentDescCreatedAt := storereviewcommentFields[12].Descriptor()
 	// storereviewcomment.DefaultCreatedAt holds the default value on creation for the created_at field.
 	storereviewcomment.DefaultCreatedAt = storereviewcommentDescCreatedAt.Default.(func() time.Time)
+	supportaccessgrant.Policy = privacy.NewPolicies(schema.SupportAccessGrant{})
+	supportaccessgrant.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := supportaccessgrant.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	supportaccessgrantFields := schema.SupportAccessGrant{}.Fields()
 	_ = supportaccessgrantFields
 	// supportaccessgrantDescScope is the schema descriptor for scope field.
 	supportaccessgrantDescScope := supportaccessgrantFields[3].Descriptor()
 	// supportaccessgrant.DefaultScope holds the default value on creation for the scope field.
 	supportaccessgrant.DefaultScope = supportaccessgrantDescScope.Default.(string)
+	surfacecapture.Policy = privacy.NewPolicies(schema.SurfaceCapture{})
+	surfacecapture.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := surfacecapture.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	surfacecaptureFields := schema.SurfaceCapture{}.Fields()
 	_ = surfacecaptureFields
 	// surfacecaptureDescCapturedAt is the schema descriptor for captured_at field.
 	surfacecaptureDescCapturedAt := surfacecaptureFields[6].Descriptor()
 	// surfacecapture.DefaultCapturedAt holds the default value on creation for the captured_at field.
 	surfacecapture.DefaultCapturedAt = surfacecaptureDescCapturedAt.Default.(func() time.Time)
+	swipeitem.Policy = privacy.NewPolicies(schema.SwipeItem{})
+	swipeitem.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := swipeitem.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	swipeitemFields := schema.SwipeItem{}.Fields()
 	_ = swipeitemFields
 	// swipeitemDescTitle is the schema descriptor for title field.
@@ -3344,6 +5057,15 @@ func init() {
 	swipeitemDescCreatedAt := swipeitemFields[10].Descriptor()
 	// swipeitem.DefaultCreatedAt holds the default value on creation for the created_at field.
 	swipeitem.DefaultCreatedAt = swipeitemDescCreatedAt.Default.(func() time.Time)
+	user.Policy = privacy.NewPolicies(schema.User{})
+	user.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := user.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	userFields := schema.User{}.Fields()
 	_ = userFields
 	// userDescEmailVerified is the schema descriptor for email_verified field.
@@ -3360,6 +5082,15 @@ func init() {
 	user.DefaultUpdatedAt = userDescUpdatedAt.Default.(func() time.Time)
 	// user.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
 	user.UpdateDefaultUpdatedAt = userDescUpdatedAt.UpdateDefault.(func() time.Time)
+	userautomationemaillog.Policy = privacy.NewPolicies(schema.UserAutomationEmailLog{})
+	userautomationemaillog.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := userautomationemaillog.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	userautomationemaillogFields := schema.UserAutomationEmailLog{}.Fields()
 	_ = userautomationemaillogFields
 	// userautomationemaillogDescProviderReceipt is the schema descriptor for provider_receipt field.
@@ -3374,6 +5105,15 @@ func init() {
 	userautomationemaillogDescCreatedAt := userautomationemaillogFields[7].Descriptor()
 	// userautomationemaillog.DefaultCreatedAt holds the default value on creation for the created_at field.
 	userautomationemaillog.DefaultCreatedAt = userautomationemaillogDescCreatedAt.Default.(func() time.Time)
+	userpreference.Policy = privacy.NewPolicies(schema.UserPreference{})
+	userpreference.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := userpreference.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	userpreferenceFields := schema.UserPreference{}.Fields()
 	_ = userpreferenceFields
 	// userpreferenceDescAccentColor is the schema descriptor for accent_color field.
@@ -3426,6 +5166,15 @@ func init() {
 	userpreference.DefaultUpdatedAt = userpreferenceDescUpdatedAt.Default.(func() time.Time)
 	// userpreference.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
 	userpreference.UpdateDefaultUpdatedAt = userpreferenceDescUpdatedAt.UpdateDefault.(func() time.Time)
+	videotranscodejob.Policy = privacy.NewPolicies(schema.VideoTranscodeJob{})
+	videotranscodejob.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := videotranscodejob.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	videotranscodejobFields := schema.VideoTranscodeJob{}.Fields()
 	_ = videotranscodejobFields
 	// videotranscodejobDescCreatedAt is the schema descriptor for created_at field.
@@ -3438,6 +5187,15 @@ func init() {
 	videotranscodejob.DefaultUpdatedAt = videotranscodejobDescUpdatedAt.Default.(func() time.Time)
 	// videotranscodejob.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
 	videotranscodejob.UpdateDefaultUpdatedAt = videotranscodejobDescUpdatedAt.UpdateDefault.(func() time.Time)
+	voiceaudiorun.Policy = privacy.NewPolicies(schema.VoiceAudioRun{})
+	voiceaudiorun.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := voiceaudiorun.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	voiceaudiorunFields := schema.VoiceAudioRun{}.Fields()
 	_ = voiceaudiorunFields
 	// voiceaudiorunDescRunIndex is the schema descriptor for run_index field.
@@ -3462,6 +5220,15 @@ func init() {
 	voiceaudiorun.DefaultUpdatedAt = voiceaudiorunDescUpdatedAt.Default.(func() time.Time)
 	// voiceaudiorun.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
 	voiceaudiorun.UpdateDefaultUpdatedAt = voiceaudiorunDescUpdatedAt.UpdateDefault.(func() time.Time)
+	voicecommand.Policy = privacy.NewPolicies(schema.VoiceCommand{})
+	voicecommand.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := voicecommand.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	voicecommandFields := schema.VoiceCommand{}.Fields()
 	_ = voicecommandFields
 	// voicecommandDescGuessed is the schema descriptor for guessed field.
@@ -3488,6 +5255,15 @@ func init() {
 	voicecommand.DefaultUpdatedAt = voicecommandDescUpdatedAt.Default.(func() time.Time)
 	// voicecommand.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
 	voicecommand.UpdateDefaultUpdatedAt = voicecommandDescUpdatedAt.UpdateDefault.(func() time.Time)
+	voicemembersettings.Policy = privacy.NewPolicies(schema.VoiceMemberSettings{})
+	voicemembersettings.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := voicemembersettings.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	voicemembersettingsFields := schema.VoiceMemberSettings{}.Fields()
 	_ = voicemembersettingsFields
 	// voicemembersettingsDescVoiceCommands is the schema descriptor for voice_commands field.
@@ -3500,6 +5276,15 @@ func init() {
 	voicemembersettings.DefaultUpdatedAt = voicemembersettingsDescUpdatedAt.Default.(func() time.Time)
 	// voicemembersettings.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
 	voicemembersettings.UpdateDefaultUpdatedAt = voicemembersettingsDescUpdatedAt.UpdateDefault.(func() time.Time)
+	voicenote.Policy = privacy.NewPolicies(schema.VoiceNote{})
+	voicenote.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := voicenote.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	voicenoteFields := schema.VoiceNote{}.Fields()
 	_ = voicenoteFields
 	// voicenoteDescTitle is the schema descriptor for title field.
@@ -3528,6 +5313,15 @@ func init() {
 	voicenote.DefaultUpdatedAt = voicenoteDescUpdatedAt.Default.(func() time.Time)
 	// voicenote.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
 	voicenote.UpdateDefaultUpdatedAt = voicenoteDescUpdatedAt.UpdateDefault.(func() time.Time)
+	voicesettings.Policy = privacy.NewPolicies(schema.VoiceSettings{})
+	voicesettings.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := voicesettings.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	voicesettingsFields := schema.VoiceSettings{}.Fields()
 	_ = voicesettingsFields
 	// voicesettingsDescVoiceNotes is the schema descriptor for voice_notes field.
@@ -3552,6 +5346,15 @@ func init() {
 	voicesettings.DefaultUpdatedAt = voicesettingsDescUpdatedAt.Default.(func() time.Time)
 	// voicesettings.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
 	voicesettings.UpdateDefaultUpdatedAt = voicesettingsDescUpdatedAt.UpdateDefault.(func() time.Time)
+	voicetranscriptrevision.Policy = privacy.NewPolicies(schema.VoiceTranscriptRevision{})
+	voicetranscriptrevision.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := voicetranscriptrevision.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	voicetranscriptrevisionFields := schema.VoiceTranscriptRevision{}.Fields()
 	_ = voicetranscriptrevisionFields
 	// voicetranscriptrevisionDescSegments is the schema descriptor for segments field.
@@ -3562,6 +5365,15 @@ func init() {
 	voicetranscriptrevisionDescCreatedAt := voicetranscriptrevisionFields[12].Descriptor()
 	// voicetranscriptrevision.DefaultCreatedAt holds the default value on creation for the created_at field.
 	voicetranscriptrevision.DefaultCreatedAt = voicetranscriptrevisionDescCreatedAt.Default.(func() time.Time)
+	webhookdelivery.Policy = privacy.NewPolicies(schema.WebhookDelivery{})
+	webhookdelivery.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := webhookdelivery.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	webhookdeliveryFields := schema.WebhookDelivery{}.Fields()
 	_ = webhookdeliveryFields
 	// webhookdeliveryDescAttempts is the schema descriptor for attempts field.
@@ -3587,10 +5399,30 @@ func init() {
 	// webhookdelivery.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
 	webhookdelivery.UpdateDefaultUpdatedAt = webhookdeliveryDescUpdatedAt.UpdateDefault.(func() time.Time)
 	webhookdeliveryattemptMixin := schema.WebhookDeliveryAttempt{}.Mixin()
+	webhookdeliveryattempt.Policy = privacy.NewPolicies(schema.WebhookDeliveryAttempt{})
+	webhookdeliveryattempt.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := webhookdeliveryattempt.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	webhookdeliveryattemptMixinHooks0 := webhookdeliveryattemptMixin[0].Hooks()
-	webhookdeliveryattempt.Hooks[0] = webhookdeliveryattemptMixinHooks0[0]
+
+	webhookdeliveryattempt.Hooks[1] = webhookdeliveryattemptMixinHooks0[0]
+	webhooksubscription.Policy = privacy.NewPolicies(schema.WebhookSubscription{})
+	webhooksubscription.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := webhooksubscription.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	webhooksubscriptionHooks := schema.WebhookSubscription{}.Hooks()
-	webhooksubscription.Hooks[0] = webhooksubscriptionHooks[0]
+
+	webhooksubscription.Hooks[1] = webhooksubscriptionHooks[0]
 	webhooksubscriptionFields := schema.WebhookSubscription{}.Fields()
 	_ = webhooksubscriptionFields
 	// webhooksubscriptionDescEnabled is the schema descriptor for enabled field.
@@ -3607,6 +5439,15 @@ func init() {
 	webhooksubscription.DefaultUpdatedAt = webhooksubscriptionDescUpdatedAt.Default.(func() time.Time)
 	// webhooksubscription.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
 	webhooksubscription.UpdateDefaultUpdatedAt = webhooksubscriptionDescUpdatedAt.UpdateDefault.(func() time.Time)
+	weeklydigestconfig.Policy = privacy.NewPolicies(schema.WeeklyDigestConfig{})
+	weeklydigestconfig.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := weeklydigestconfig.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	weeklydigestconfigFields := schema.WeeklyDigestConfig{}.Fields()
 	_ = weeklydigestconfigFields
 	// weeklydigestconfigDescEnabled is the schema descriptor for enabled field.
@@ -3687,6 +5528,15 @@ func init() {
 	weeklydigestconfig.DefaultUpdatedAt = weeklydigestconfigDescUpdatedAt.Default.(func() time.Time)
 	// weeklydigestconfig.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
 	weeklydigestconfig.UpdateDefaultUpdatedAt = weeklydigestconfigDescUpdatedAt.UpdateDefault.(func() time.Time)
+	weeklydigestrun.Policy = privacy.NewPolicies(schema.WeeklyDigestRun{})
+	weeklydigestrun.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := weeklydigestrun.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	weeklydigestrunFields := schema.WeeklyDigestRun{}.Fields()
 	_ = weeklydigestrunFields
 	// weeklydigestrunDescSignalCount is the schema descriptor for signal_count field.
@@ -3715,6 +5565,15 @@ func init() {
 	weeklydigestrun.DefaultUpdatedAt = weeklydigestrunDescUpdatedAt.Default.(func() time.Time)
 	// weeklydigestrun.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
 	weeklydigestrun.UpdateDefaultUpdatedAt = weeklydigestrunDescUpdatedAt.UpdateDefault.(func() time.Time)
+	workspaceaddon.Policy = privacy.NewPolicies(schema.WorkspaceAddon{})
+	workspaceaddon.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := workspaceaddon.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	workspaceaddonFields := schema.WorkspaceAddon{}.Fields()
 	_ = workspaceaddonFields
 	// workspaceaddonDescStatus is the schema descriptor for status field.
@@ -3744,12 +5603,24 @@ func init() {
 	// workspaceaddon.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
 	workspaceaddon.UpdateDefaultUpdatedAt = workspaceaddonDescUpdatedAt.UpdateDefault.(func() time.Time)
 	workspacecreditgrantMixin := schema.WorkspaceCreditGrant{}.Mixin()
+	workspacecreditgrant.Policy = privacy.NewPolicies(schema.WorkspaceCreditGrant{})
+	workspacecreditgrant.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := workspacecreditgrant.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	workspacecreditgrantMixinHooks0 := workspacecreditgrantMixin[0].Hooks()
 	workspacecreditgrantMixinHooks1 := workspacecreditgrantMixin[1].Hooks()
 	workspacecreditgrantHooks := schema.WorkspaceCreditGrant{}.Hooks()
-	workspacecreditgrant.Hooks[0] = workspacecreditgrantMixinHooks0[0]
-	workspacecreditgrant.Hooks[1] = workspacecreditgrantMixinHooks1[0]
-	workspacecreditgrant.Hooks[2] = workspacecreditgrantHooks[0]
+
+	workspacecreditgrant.Hooks[1] = workspacecreditgrantMixinHooks0[0]
+
+	workspacecreditgrant.Hooks[2] = workspacecreditgrantMixinHooks1[0]
+
+	workspacecreditgrant.Hooks[3] = workspacecreditgrantHooks[0]
 	workspacecreditgrantMixinFields1 := workspacecreditgrantMixin[1].Fields()
 	_ = workspacecreditgrantMixinFields1
 	workspacecreditgrantFields := schema.WorkspaceCreditGrant{}.Fields()
@@ -3758,6 +5629,15 @@ func init() {
 	workspacecreditgrantDescCreatedAt := workspacecreditgrantMixinFields1[0].Descriptor()
 	// workspacecreditgrant.DefaultCreatedAt holds the default value on creation for the created_at field.
 	workspacecreditgrant.DefaultCreatedAt = workspacecreditgrantDescCreatedAt.Default.(func() time.Time)
+	workspacedeletion.Policy = privacy.NewPolicies(schema.WorkspaceDeletion{})
+	workspacedeletion.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := workspacedeletion.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	workspacedeletionFields := schema.WorkspaceDeletion{}.Fields()
 	_ = workspacedeletionFields
 	// workspacedeletionDescCreatedAt is the schema descriptor for created_at field.
@@ -3770,6 +5650,15 @@ func init() {
 	workspacedeletion.DefaultUpdatedAt = workspacedeletionDescUpdatedAt.Default.(func() time.Time)
 	// workspacedeletion.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
 	workspacedeletion.UpdateDefaultUpdatedAt = workspacedeletionDescUpdatedAt.UpdateDefault.(func() time.Time)
+	workspaceentitlement.Policy = privacy.NewPolicies(schema.WorkspaceEntitlement{})
+	workspaceentitlement.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := workspaceentitlement.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	workspaceentitlementFields := schema.WorkspaceEntitlement{}.Fields()
 	_ = workspaceentitlementFields
 	// workspaceentitlementDescPlan is the schema descriptor for plan field.
@@ -3794,12 +5683,30 @@ func init() {
 	workspaceentitlement.DefaultUpdatedAt = workspaceentitlementDescUpdatedAt.Default.(func() time.Time)
 	// workspaceentitlement.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
 	workspaceentitlement.UpdateDefaultUpdatedAt = workspaceentitlementDescUpdatedAt.UpdateDefault.(func() time.Time)
+	workspacegithubinstallation.Policy = privacy.NewPolicies(schema.WorkspaceGitHubInstallation{})
+	workspacegithubinstallation.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := workspacegithubinstallation.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	workspacegithubinstallationFields := schema.WorkspaceGitHubInstallation{}.Fields()
 	_ = workspacegithubinstallationFields
 	// workspacegithubinstallationDescCreatedAt is the schema descriptor for created_at field.
 	workspacegithubinstallationDescCreatedAt := workspacegithubinstallationFields[4].Descriptor()
 	// workspacegithubinstallation.DefaultCreatedAt holds the default value on creation for the created_at field.
 	workspacegithubinstallation.DefaultCreatedAt = workspacegithubinstallationDescCreatedAt.Default.(func() time.Time)
+	workspacesettings.Policy = privacy.NewPolicies(schema.WorkspaceSettings{})
+	workspacesettings.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := workspacesettings.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	workspacesettingsFields := schema.WorkspaceSettings{}.Fields()
 	_ = workspacesettingsFields
 	// workspacesettingsDescLocale is the schema descriptor for locale field.
@@ -3840,6 +5747,15 @@ func init() {
 	workspacesettings.DefaultUpdatedAt = workspacesettingsDescUpdatedAt.Default.(func() time.Time)
 	// workspacesettings.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
 	workspacesettings.UpdateDefaultUpdatedAt = workspacesettingsDescUpdatedAt.UpdateDefault.(func() time.Time)
+	xlinkpostusage.Policy = privacy.NewPolicies(schema.XLinkPostUsage{})
+	xlinkpostusage.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := xlinkpostusage.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	xlinkpostusageFields := schema.XLinkPostUsage{}.Fields()
 	_ = xlinkpostusageFields
 	// xlinkpostusageDescLinkCount is the schema descriptor for link_count field.

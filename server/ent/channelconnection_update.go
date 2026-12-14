@@ -207,7 +207,9 @@ func (_u *ChannelConnectionUpdate) RemoveScheduledPosts(v ...*ScheduledPost) *Ch
 
 // Save executes the query and returns the number of nodes affected by the update operation.
 func (_u *ChannelConnectionUpdate) Save(ctx context.Context) (int, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return 0, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -234,11 +236,15 @@ func (_u *ChannelConnectionUpdate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *ChannelConnectionUpdate) defaults() {
+func (_u *ChannelConnectionUpdate) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if channelconnection.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized channelconnection.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := channelconnection.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -570,7 +576,9 @@ func (_u *ChannelConnectionUpdateOne) Select(field string, fields ...string) *Ch
 
 // Save executes the query and returns the updated ChannelConnection entity.
 func (_u *ChannelConnectionUpdateOne) Save(ctx context.Context) (*ChannelConnection, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -597,11 +605,15 @@ func (_u *ChannelConnectionUpdateOne) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *ChannelConnectionUpdateOne) defaults() {
+func (_u *ChannelConnectionUpdateOne) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if channelconnection.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized channelconnection.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := channelconnection.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.

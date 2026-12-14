@@ -261,7 +261,9 @@ func (_u *VoiceAudioRunUpdate) Mutation() *VoiceAudioRunMutation {
 
 // Save executes the query and returns the number of nodes affected by the update operation.
 func (_u *VoiceAudioRunUpdate) Save(ctx context.Context) (int, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return 0, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -288,11 +290,15 @@ func (_u *VoiceAudioRunUpdate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *VoiceAudioRunUpdate) defaults() {
+func (_u *VoiceAudioRunUpdate) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if voiceaudiorun.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized voiceaudiorun.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := voiceaudiorun.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -666,7 +672,9 @@ func (_u *VoiceAudioRunUpdateOne) Select(field string, fields ...string) *VoiceA
 
 // Save executes the query and returns the updated VoiceAudioRun entity.
 func (_u *VoiceAudioRunUpdateOne) Save(ctx context.Context) (*VoiceAudioRun, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -693,11 +701,15 @@ func (_u *VoiceAudioRunUpdateOne) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *VoiceAudioRunUpdateOne) defaults() {
+func (_u *VoiceAudioRunUpdateOne) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if voiceaudiorun.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized voiceaudiorun.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := voiceaudiorun.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.

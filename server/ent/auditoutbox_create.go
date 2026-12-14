@@ -56,7 +56,9 @@ func (_c *AuditOutboxCreate) Mutation() *AuditOutboxMutation {
 
 // Save creates the AuditOutbox in the database.
 func (_c *AuditOutboxCreate) Save(ctx context.Context) (*AuditOutbox, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -83,11 +85,15 @@ func (_c *AuditOutboxCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *AuditOutboxCreate) defaults() {
+func (_c *AuditOutboxCreate) defaults() error {
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if auditoutbox.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized auditoutbox.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := auditoutbox.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.

@@ -152,6 +152,7 @@ func (c *Configuration) webhookURL(ctx context.Context, raw string) (string, err
 
 // ListWebhooks lists the workspace's subscriptions, newest first.
 func (c *Configuration) ListWebhooks(ctx context.Context, actor Actor) ([]WebhookRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeWebhooks(ctx, actor); err != nil {
 		return nil, err
 	}
@@ -169,6 +170,7 @@ func (c *Configuration) ListWebhooks(ctx context.Context, actor Actor) ([]Webhoo
 
 // CreateWebhook subscribes an endpoint and returns its secret, this once.
 func (c *Configuration) CreateWebhook(ctx context.Context, actor Actor, input WebhookInput) (*WebhookWithSecret, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeWebhooks(ctx, actor); err != nil {
 		return nil, err
 	}
@@ -232,6 +234,7 @@ func (c *Configuration) ownedWebhook(ctx context.Context, client *ent.Client, ac
 
 // UpdateWebhook changes a subscription's name, URL, events or switch.
 func (c *Configuration) UpdateWebhook(ctx context.Context, actor Actor, id string, input WebhookUpdate) (*WebhookRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeWebhooks(ctx, actor); err != nil {
 		return nil, err
 	}
@@ -292,6 +295,7 @@ func (c *Configuration) UpdateWebhook(ctx context.Context, actor Actor, id strin
 // RotateWebhookSecret issues a new secret, returned this once. The previous
 // secret keeps signing for 24 hours beside it, so a receiver can switch over.
 func (c *Configuration) RotateWebhookSecret(ctx context.Context, actor Actor, id string) (*WebhookWithSecret, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeWebhooks(ctx, actor); err != nil {
 		return nil, err
 	}
@@ -331,6 +335,7 @@ func (c *Configuration) RotateWebhookSecret(ctx context.Context, actor Actor, id
 
 // DeleteWebhook removes a subscription and its delivery history.
 func (c *Configuration) DeleteWebhook(ctx context.Context, actor Actor, id string) error {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeWebhooks(ctx, actor); err != nil {
 		return err
 	}
@@ -355,6 +360,7 @@ func (c *Configuration) DeleteWebhook(ctx context.Context, actor Actor, id strin
 // TestWebhook queues a webhook.test delivery to one subscription; it goes out
 // within seconds, signed like any other event.
 func (c *Configuration) TestWebhook(ctx context.Context, actor Actor, id string) (*WebhookDeliveryRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeWebhooks(ctx, actor); err != nil {
 		return nil, err
 	}
@@ -409,6 +415,7 @@ func webhookDeliveryRecord(row *ent.WebhookDelivery, attempts []*ent.WebhookDeli
 // ListWebhookDeliveries lists a subscription's latest deliveries with their
 // attempts. It never returns the signing secret or response bodies.
 func (c *Configuration) ListWebhookDeliveries(ctx context.Context, actor Actor, id string) ([]WebhookDeliveryRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeWebhooks(ctx, actor); err != nil {
 		return nil, err
 	}
@@ -446,6 +453,7 @@ func (c *Configuration) ListWebhookDeliveries(ctx context.Context, actor Actor, 
 // event ID and body go out again, so a receiver that already has it can
 // discard the repeat.
 func (c *Configuration) RetryWebhookDelivery(ctx context.Context, actor Actor, deliveryID string) (*WebhookDeliveryRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeWebhooks(ctx, actor); err != nil {
 		return nil, err
 	}

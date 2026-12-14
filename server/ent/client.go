@@ -2101,7 +2101,8 @@ func (c *AccountDeletionRequestClient) GetX(ctx context.Context, id string) *Acc
 
 // Hooks returns the client hooks.
 func (c *AccountDeletionRequestClient) Hooks() []Hook {
-	return c.hooks.AccountDeletionRequest
+	hooks := c.hooks.AccountDeletionRequest
+	return append(hooks[:len(hooks):len(hooks)], accountdeletionrequest.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -2234,7 +2235,8 @@ func (c *AgentAuthorizationClient) GetX(ctx context.Context, id string) *AgentAu
 
 // Hooks returns the client hooks.
 func (c *AgentAuthorizationClient) Hooks() []Hook {
-	return c.hooks.AgentAuthorization
+	hooks := c.hooks.AgentAuthorization
+	return append(hooks[:len(hooks):len(hooks)], agentauthorization.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -2367,7 +2369,8 @@ func (c *AnalyticsAccountClient) GetX(ctx context.Context, id string) *Analytics
 
 // Hooks returns the client hooks.
 func (c *AnalyticsAccountClient) Hooks() []Hook {
-	return c.hooks.AnalyticsAccount
+	hooks := c.hooks.AnalyticsAccount
+	return append(hooks[:len(hooks):len(hooks)], analyticsaccount.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -2500,7 +2503,8 @@ func (c *AnalyticsPostClient) GetX(ctx context.Context, id string) *AnalyticsPos
 
 // Hooks returns the client hooks.
 func (c *AnalyticsPostClient) Hooks() []Hook {
-	return c.hooks.AnalyticsPost
+	hooks := c.hooks.AnalyticsPost
+	return append(hooks[:len(hooks):len(hooks)], analyticspost.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -2633,7 +2637,8 @@ func (c *AnalyticsSnapshotClient) GetX(ctx context.Context, id string) *Analytic
 
 // Hooks returns the client hooks.
 func (c *AnalyticsSnapshotClient) Hooks() []Hook {
-	return c.hooks.AnalyticsSnapshot
+	hooks := c.hooks.AnalyticsSnapshot
+	return append(hooks[:len(hooks):len(hooks)], analyticssnapshot.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -2766,7 +2771,8 @@ func (c *ApikeyClient) GetX(ctx context.Context, id string) *Apikey {
 
 // Hooks returns the client hooks.
 func (c *ApikeyClient) Hooks() []Hook {
-	return c.hooks.Apikey
+	hooks := c.hooks.Apikey
+	return append(hooks[:len(hooks):len(hooks)], apikey.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -2915,7 +2921,8 @@ func (c *ApprovalClient) QueryVariant(_m *Approval) *CreativeVariantQuery {
 
 // Hooks returns the client hooks.
 func (c *ApprovalClient) Hooks() []Hook {
-	return c.hooks.Approval
+	hooks := c.hooks.Approval
+	return append(hooks[:len(hooks):len(hooks)], approval.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -3064,7 +3071,8 @@ func (c *AssetClient) QueryVariants(_m *Asset) *CreativeVariantQuery {
 
 // Hooks returns the client hooks.
 func (c *AssetClient) Hooks() []Hook {
-	return c.hooks.Asset
+	hooks := c.hooks.Asset
+	return append(hooks[:len(hooks):len(hooks)], asset.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -3197,7 +3205,8 @@ func (c *AssistantThreadClient) GetX(ctx context.Context, id string) *AssistantT
 
 // Hooks returns the client hooks.
 func (c *AssistantThreadClient) Hooks() []Hook {
-	return c.hooks.AssistantThread
+	hooks := c.hooks.AssistantThread
+	return append(hooks[:len(hooks):len(hooks)], assistantthread.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -3330,7 +3339,8 @@ func (c *AttributionEventClient) GetX(ctx context.Context, id string) *Attributi
 
 // Hooks returns the client hooks.
 func (c *AttributionEventClient) Hooks() []Hook {
-	return c.hooks.AttributionEvent
+	hooks := c.hooks.AttributionEvent
+	return append(hooks[:len(hooks):len(hooks)], attributionevent.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -3463,7 +3473,8 @@ func (c *AudienceSubscriberClient) GetX(ctx context.Context, id string) *Audienc
 
 // Hooks returns the client hooks.
 func (c *AudienceSubscriberClient) Hooks() []Hook {
-	return c.hooks.AudienceSubscriber
+	hooks := c.hooks.AudienceSubscriber
+	return append(hooks[:len(hooks):len(hooks)], audiencesubscriber.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -3730,7 +3741,8 @@ func (c *AuditDrainDeliveryClient) GetX(ctx context.Context, id string) *AuditDr
 
 // Hooks returns the client hooks.
 func (c *AuditDrainDeliveryClient) Hooks() []Hook {
-	return c.hooks.AuditDrainDelivery
+	hooks := c.hooks.AuditDrainDelivery
+	return append(hooks[:len(hooks):len(hooks)], auditdraindelivery.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -3997,7 +4009,8 @@ func (c *AuditOutboxClient) GetX(ctx context.Context, id string) *AuditOutbox {
 
 // Hooks returns the client hooks.
 func (c *AuditOutboxClient) Hooks() []Hook {
-	return c.hooks.AuditOutbox
+	hooks := c.hooks.AuditOutbox
+	return append(hooks[:len(hooks):len(hooks)], auditoutbox.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -4130,7 +4143,8 @@ func (c *AuditRetentionPolicyClient) GetX(ctx context.Context, id string) *Audit
 
 // Hooks returns the client hooks.
 func (c *AuditRetentionPolicyClient) Hooks() []Hook {
-	return c.hooks.AuditRetentionPolicy
+	hooks := c.hooks.AuditRetentionPolicy
+	return append(hooks[:len(hooks):len(hooks)], auditretentionpolicy.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -4263,7 +4277,8 @@ func (c *BillingEntitlementEventClient) GetX(ctx context.Context, id string) *Bi
 
 // Hooks returns the client hooks.
 func (c *BillingEntitlementEventClient) Hooks() []Hook {
-	return c.hooks.BillingEntitlementEvent
+	hooks := c.hooks.BillingEntitlementEvent
+	return append(hooks[:len(hooks):len(hooks)], billingentitlementevent.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -4396,7 +4411,8 @@ func (c *BrandKitClient) GetX(ctx context.Context, id string) *BrandKit {
 
 // Hooks returns the client hooks.
 func (c *BrandKitClient) Hooks() []Hook {
-	return c.hooks.BrandKit
+	hooks := c.hooks.BrandKit
+	return append(hooks[:len(hooks):len(hooks)], brandkit.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -4529,7 +4545,8 @@ func (c *BrandProfileClient) GetX(ctx context.Context, id string) *BrandProfile 
 
 // Hooks returns the client hooks.
 func (c *BrandProfileClient) Hooks() []Hook {
-	return c.hooks.BrandProfile
+	hooks := c.hooks.BrandProfile
+	return append(hooks[:len(hooks):len(hooks)], brandprofile.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -4662,7 +4679,8 @@ func (c *CalendarMutationClient) GetX(ctx context.Context, id string) *CalendarM
 
 // Hooks returns the client hooks.
 func (c *CalendarMutationClient) Hooks() []Hook {
-	return c.hooks.CalendarMutation
+	hooks := c.hooks.CalendarMutation
+	return append(hooks[:len(hooks):len(hooks)], calendarmutation.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -4795,7 +4813,8 @@ func (c *CalendarNoteClient) GetX(ctx context.Context, id string) *CalendarNote 
 
 // Hooks returns the client hooks.
 func (c *CalendarNoteClient) Hooks() []Hook {
-	return c.hooks.CalendarNote
+	hooks := c.hooks.CalendarNote
+	return append(hooks[:len(hooks):len(hooks)], calendarnote.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -5062,7 +5081,8 @@ func (c *CampaignAssetClient) GetX(ctx context.Context, id string) *CampaignAsse
 
 // Hooks returns the client hooks.
 func (c *CampaignAssetClient) Hooks() []Hook {
-	return c.hooks.CampaignAsset
+	hooks := c.hooks.CampaignAsset
+	return append(hooks[:len(hooks):len(hooks)], campaignasset.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -5195,7 +5215,8 @@ func (c *CampaignPlanClient) GetX(ctx context.Context, id string) *CampaignPlan 
 
 // Hooks returns the client hooks.
 func (c *CampaignPlanClient) Hooks() []Hook {
-	return c.hooks.CampaignPlan
+	hooks := c.hooks.CampaignPlan
+	return append(hooks[:len(hooks):len(hooks)], campaignplan.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -5328,7 +5349,8 @@ func (c *CampaignPostClient) GetX(ctx context.Context, id string) *CampaignPost 
 
 // Hooks returns the client hooks.
 func (c *CampaignPostClient) Hooks() []Hook {
-	return c.hooks.CampaignPost
+	hooks := c.hooks.CampaignPost
+	return append(hooks[:len(hooks):len(hooks)], campaignpost.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -5461,7 +5483,8 @@ func (c *CampaignRevisionClient) GetX(ctx context.Context, id string) *CampaignR
 
 // Hooks returns the client hooks.
 func (c *CampaignRevisionClient) Hooks() []Hook {
-	return c.hooks.CampaignRevision
+	hooks := c.hooks.CampaignRevision
+	return append(hooks[:len(hooks):len(hooks)], campaignrevision.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -5594,7 +5617,8 @@ func (c *CaptureActionCacheClient) GetX(ctx context.Context, id string) *Capture
 
 // Hooks returns the client hooks.
 func (c *CaptureActionCacheClient) Hooks() []Hook {
-	return c.hooks.CaptureActionCache
+	hooks := c.hooks.CaptureActionCache
+	return append(hooks[:len(hooks):len(hooks)], captureactioncache.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -5727,7 +5751,8 @@ func (c *CaptureAttemptClient) GetX(ctx context.Context, id string) *CaptureAtte
 
 // Hooks returns the client hooks.
 func (c *CaptureAttemptClient) Hooks() []Hook {
-	return c.hooks.CaptureAttempt
+	hooks := c.hooks.CaptureAttempt
+	return append(hooks[:len(hooks):len(hooks)], captureattempt.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -5860,7 +5885,8 @@ func (c *CaptureAuthAttemptClient) GetX(ctx context.Context, id string) *Capture
 
 // Hooks returns the client hooks.
 func (c *CaptureAuthAttemptClient) Hooks() []Hook {
-	return c.hooks.CaptureAuthAttempt
+	hooks := c.hooks.CaptureAuthAttempt
+	return append(hooks[:len(hooks):len(hooks)], captureauthattempt.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -5993,7 +6019,8 @@ func (c *CaptureAuthRecipeVersionClient) GetX(ctx context.Context, id string) *C
 
 // Hooks returns the client hooks.
 func (c *CaptureAuthRecipeVersionClient) Hooks() []Hook {
-	return c.hooks.CaptureAuthRecipeVersion
+	hooks := c.hooks.CaptureAuthRecipeVersion
+	return append(hooks[:len(hooks):len(hooks)], captureauthrecipeversion.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -6126,7 +6153,8 @@ func (c *CaptureEmailAuthConfigClient) GetX(ctx context.Context, id string) *Cap
 
 // Hooks returns the client hooks.
 func (c *CaptureEmailAuthConfigClient) Hooks() []Hook {
-	return c.hooks.CaptureEmailAuthConfig
+	hooks := c.hooks.CaptureEmailAuthConfig
+	return append(hooks[:len(hooks):len(hooks)], captureemailauthconfig.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -6259,7 +6287,8 @@ func (c *CaptureInboundReceiptClient) GetX(ctx context.Context, id string) *Capt
 
 // Hooks returns the client hooks.
 func (c *CaptureInboundReceiptClient) Hooks() []Hook {
-	return c.hooks.CaptureInboundReceipt
+	hooks := c.hooks.CaptureInboundReceipt
+	return append(hooks[:len(hooks):len(hooks)], captureinboundreceipt.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -6392,7 +6421,8 @@ func (c *CaptureJobClient) GetX(ctx context.Context, id string) *CaptureJob {
 
 // Hooks returns the client hooks.
 func (c *CaptureJobClient) Hooks() []Hook {
-	return c.hooks.CaptureJob
+	hooks := c.hooks.CaptureJob
+	return append(hooks[:len(hooks):len(hooks)], capturejob.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -6525,7 +6555,8 @@ func (c *CaptureQualityReportClient) GetX(ctx context.Context, id string) *Captu
 
 // Hooks returns the client hooks.
 func (c *CaptureQualityReportClient) Hooks() []Hook {
-	return c.hooks.CaptureQualityReport
+	hooks := c.hooks.CaptureQualityReport
+	return append(hooks[:len(hooks):len(hooks)], capturequalityreport.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -6658,7 +6689,8 @@ func (c *CaptureRecipeClient) GetX(ctx context.Context, id string) *CaptureRecip
 
 // Hooks returns the client hooks.
 func (c *CaptureRecipeClient) Hooks() []Hook {
-	return c.hooks.CaptureRecipe
+	hooks := c.hooks.CaptureRecipe
+	return append(hooks[:len(hooks):len(hooks)], capturerecipe.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -6807,7 +6839,8 @@ func (c *ChannelConnectionClient) QueryScheduledPosts(_m *ChannelConnection) *Sc
 
 // Hooks returns the client hooks.
 func (c *ChannelConnectionClient) Hooks() []Hook {
-	return c.hooks.ChannelConnection
+	hooks := c.hooks.ChannelConnection
+	return append(hooks[:len(hooks):len(hooks)], channelconnection.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -7476,7 +7509,8 @@ func (c *CommunicationAttemptClient) GetX(ctx context.Context, id string) *Commu
 
 // Hooks returns the client hooks.
 func (c *CommunicationAttemptClient) Hooks() []Hook {
-	return c.hooks.CommunicationAttempt
+	hooks := c.hooks.CommunicationAttempt
+	return append(hooks[:len(hooks):len(hooks)], communicationattempt.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -7609,7 +7643,8 @@ func (c *CommunicationRecipientClient) GetX(ctx context.Context, id string) *Com
 
 // Hooks returns the client hooks.
 func (c *CommunicationRecipientClient) Hooks() []Hook {
-	return c.hooks.CommunicationRecipient
+	hooks := c.hooks.CommunicationRecipient
+	return append(hooks[:len(hooks):len(hooks)], communicationrecipient.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -7742,7 +7777,8 @@ func (c *ContentAngleClient) GetX(ctx context.Context, id string) *ContentAngle 
 
 // Hooks returns the client hooks.
 func (c *ContentAngleClient) Hooks() []Hook {
-	return c.hooks.ContentAngle
+	hooks := c.hooks.ContentAngle
+	return append(hooks[:len(hooks):len(hooks)], contentangle.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -7875,7 +7911,8 @@ func (c *ContentBatchClient) GetX(ctx context.Context, id string) *ContentBatch 
 
 // Hooks returns the client hooks.
 func (c *ContentBatchClient) Hooks() []Hook {
-	return c.hooks.ContentBatch
+	hooks := c.hooks.ContentBatch
+	return append(hooks[:len(hooks):len(hooks)], contentbatch.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -8008,7 +8045,8 @@ func (c *ContentBatchItemClient) GetX(ctx context.Context, id string) *ContentBa
 
 // Hooks returns the client hooks.
 func (c *ContentBatchItemClient) Hooks() []Hook {
-	return c.hooks.ContentBatchItem
+	hooks := c.hooks.ContentBatchItem
+	return append(hooks[:len(hooks):len(hooks)], contentbatchitem.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -8141,7 +8179,8 @@ func (c *ContentBatchRunClient) GetX(ctx context.Context, id string) *ContentBat
 
 // Hooks returns the client hooks.
 func (c *ContentBatchRunClient) Hooks() []Hook {
-	return c.hooks.ContentBatchRun
+	hooks := c.hooks.ContentBatchRun
+	return append(hooks[:len(hooks):len(hooks)], contentbatchrun.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -8408,7 +8447,8 @@ func (c *ContentDraftFinisherClient) GetX(ctx context.Context, id string) *Conte
 
 // Hooks returns the client hooks.
 func (c *ContentDraftFinisherClient) Hooks() []Hook {
-	return c.hooks.ContentDraftFinisher
+	hooks := c.hooks.ContentDraftFinisher
+	return append(hooks[:len(hooks):len(hooks)], contentdraftfinisher.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -8541,7 +8581,8 @@ func (c *ContentDraftRevisionClient) GetX(ctx context.Context, id string) *Conte
 
 // Hooks returns the client hooks.
 func (c *ContentDraftRevisionClient) Hooks() []Hook {
-	return c.hooks.ContentDraftRevision
+	hooks := c.hooks.ContentDraftRevision
+	return append(hooks[:len(hooks):len(hooks)], contentdraftrevision.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -8674,7 +8715,8 @@ func (c *ContentDraftSettingsClient) GetX(ctx context.Context, id string) *Conte
 
 // Hooks returns the client hooks.
 func (c *ContentDraftSettingsClient) Hooks() []Hook {
-	return c.hooks.ContentDraftSettings
+	hooks := c.hooks.ContentDraftSettings
+	return append(hooks[:len(hooks):len(hooks)], contentdraftsettings.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -8807,7 +8849,8 @@ func (c *ContentDraftTagClient) GetX(ctx context.Context, id string) *ContentDra
 
 // Hooks returns the client hooks.
 func (c *ContentDraftTagClient) Hooks() []Hook {
-	return c.hooks.ContentDraftTag
+	hooks := c.hooks.ContentDraftTag
+	return append(hooks[:len(hooks):len(hooks)], contentdrafttag.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -8940,7 +8983,8 @@ func (c *ContentPillarClient) GetX(ctx context.Context, id string) *ContentPilla
 
 // Hooks returns the client hooks.
 func (c *ContentPillarClient) Hooks() []Hook {
-	return c.hooks.ContentPillar
+	hooks := c.hooks.ContentPillar
+	return append(hooks[:len(hooks):len(hooks)], contentpillar.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -9073,7 +9117,8 @@ func (c *ConversationClient) GetX(ctx context.Context, id string) *Conversation 
 
 // Hooks returns the client hooks.
 func (c *ConversationClient) Hooks() []Hook {
-	return c.hooks.Conversation
+	hooks := c.hooks.Conversation
+	return append(hooks[:len(hooks):len(hooks)], conversation.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -9206,7 +9251,8 @@ func (c *ConversationMessageClient) GetX(ctx context.Context, id string) *Conver
 
 // Hooks returns the client hooks.
 func (c *ConversationMessageClient) Hooks() []Hook {
-	return c.hooks.ConversationMessage
+	hooks := c.hooks.ConversationMessage
+	return append(hooks[:len(hooks):len(hooks)], conversationmessage.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -9339,7 +9385,8 @@ func (c *CreativeTemplateClient) GetX(ctx context.Context, id string) *CreativeT
 
 // Hooks returns the client hooks.
 func (c *CreativeTemplateClient) Hooks() []Hook {
-	return c.hooks.CreativeTemplate
+	hooks := c.hooks.CreativeTemplate
+	return append(hooks[:len(hooks):len(hooks)], creativetemplate.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -9504,7 +9551,8 @@ func (c *CreativeVariantClient) QueryApproval(_m *CreativeVariant) *ApprovalQuer
 
 // Hooks returns the client hooks.
 func (c *CreativeVariantClient) Hooks() []Hook {
-	return c.hooks.CreativeVariant
+	hooks := c.hooks.CreativeVariant
+	return append(hooks[:len(hooks):len(hooks)], creativevariant.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -9637,7 +9685,8 @@ func (c *CrossAccountQuoteClient) GetX(ctx context.Context, id string) *CrossAcc
 
 // Hooks returns the client hooks.
 func (c *CrossAccountQuoteClient) Hooks() []Hook {
-	return c.hooks.CrossAccountQuote
+	hooks := c.hooks.CrossAccountQuote
+	return append(hooks[:len(hooks):len(hooks)], crossaccountquote.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -9770,7 +9819,8 @@ func (c *CustomerCommunicationClient) GetX(ctx context.Context, id string) *Cust
 
 // Hooks returns the client hooks.
 func (c *CustomerCommunicationClient) Hooks() []Hook {
-	return c.hooks.CustomerCommunication
+	hooks := c.hooks.CustomerCommunication
+	return append(hooks[:len(hooks):len(hooks)], customercommunication.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -9903,7 +9953,8 @@ func (c *DeploymentEventClient) GetX(ctx context.Context, id string) *Deployment
 
 // Hooks returns the client hooks.
 func (c *DeploymentEventClient) Hooks() []Hook {
-	return c.hooks.DeploymentEvent
+	hooks := c.hooks.DeploymentEvent
+	return append(hooks[:len(hooks):len(hooks)], deploymentevent.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -10036,7 +10087,8 @@ func (c *DesignClient) GetX(ctx context.Context, id string) *Design {
 
 // Hooks returns the client hooks.
 func (c *DesignClient) Hooks() []Hook {
-	return c.hooks.Design
+	hooks := c.hooks.Design
+	return append(hooks[:len(hooks):len(hooks)], design.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -10169,7 +10221,8 @@ func (c *DocSourceConnectionClient) GetX(ctx context.Context, id string) *DocSou
 
 // Hooks returns the client hooks.
 func (c *DocSourceConnectionClient) Hooks() []Hook {
-	return c.hooks.DocSourceConnection
+	hooks := c.hooks.DocSourceConnection
+	return append(hooks[:len(hooks):len(hooks)], docsourceconnection.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -10302,7 +10355,8 @@ func (c *DocSyncBindingClient) GetX(ctx context.Context, id string) *DocSyncBind
 
 // Hooks returns the client hooks.
 func (c *DocSyncBindingClient) Hooks() []Hook {
-	return c.hooks.DocSyncBinding
+	hooks := c.hooks.DocSyncBinding
+	return append(hooks[:len(hooks):len(hooks)], docsyncbinding.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -10435,7 +10489,8 @@ func (c *DocSyncConflictClient) GetX(ctx context.Context, id string) *DocSyncCon
 
 // Hooks returns the client hooks.
 func (c *DocSyncConflictClient) Hooks() []Hook {
-	return c.hooks.DocSyncConflict
+	hooks := c.hooks.DocSyncConflict
+	return append(hooks[:len(hooks):len(hooks)], docsyncconflict.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -10568,7 +10623,8 @@ func (c *DocSyncIdempotencyClient) GetX(ctx context.Context, id string) *DocSync
 
 // Hooks returns the client hooks.
 func (c *DocSyncIdempotencyClient) Hooks() []Hook {
-	return c.hooks.DocSyncIdempotency
+	hooks := c.hooks.DocSyncIdempotency
+	return append(hooks[:len(hooks):len(hooks)], docsyncidempotency.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -10701,7 +10757,8 @@ func (c *DocSyncItemClient) GetX(ctx context.Context, id string) *DocSyncItem {
 
 // Hooks returns the client hooks.
 func (c *DocSyncItemClient) Hooks() []Hook {
-	return c.hooks.DocSyncItem
+	hooks := c.hooks.DocSyncItem
+	return append(hooks[:len(hooks):len(hooks)], docsyncitem.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -10834,7 +10891,8 @@ func (c *EngagementOpportunityClient) GetX(ctx context.Context, id string) *Enga
 
 // Hooks returns the client hooks.
 func (c *EngagementOpportunityClient) Hooks() []Hook {
-	return c.hooks.EngagementOpportunity
+	hooks := c.hooks.EngagementOpportunity
+	return append(hooks[:len(hooks):len(hooks)], engagementopportunity.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -10967,7 +11025,8 @@ func (c *EngagementTopicClient) GetX(ctx context.Context, id string) *Engagement
 
 // Hooks returns the client hooks.
 func (c *EngagementTopicClient) Hooks() []Hook {
-	return c.hooks.EngagementTopic
+	hooks := c.hooks.EngagementTopic
+	return append(hooks[:len(hooks):len(hooks)], engagementtopic.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -11100,7 +11159,8 @@ func (c *EnrichmentRecordClient) GetX(ctx context.Context, id string) *Enrichmen
 
 // Hooks returns the client hooks.
 func (c *EnrichmentRecordClient) Hooks() []Hook {
-	return c.hooks.EnrichmentRecord
+	hooks := c.hooks.EnrichmentRecord
+	return append(hooks[:len(hooks):len(hooks)], enrichmentrecord.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -11367,7 +11427,8 @@ func (c *EvidenceSourceClient) GetX(ctx context.Context, id string) *EvidenceSou
 
 // Hooks returns the client hooks.
 func (c *EvidenceSourceClient) Hooks() []Hook {
-	return c.hooks.EvidenceSource
+	hooks := c.hooks.EvidenceSource
+	return append(hooks[:len(hooks):len(hooks)], evidencesource.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -11500,7 +11561,8 @@ func (c *EvidenceVersionClient) GetX(ctx context.Context, id string) *EvidenceVe
 
 // Hooks returns the client hooks.
 func (c *EvidenceVersionClient) Hooks() []Hook {
-	return c.hooks.EvidenceVersion
+	hooks := c.hooks.EvidenceVersion
+	return append(hooks[:len(hooks):len(hooks)], evidenceversion.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -11633,7 +11695,8 @@ func (c *FeatureFlagSourceClient) GetX(ctx context.Context, id string) *FeatureF
 
 // Hooks returns the client hooks.
 func (c *FeatureFlagSourceClient) Hooks() []Hook {
-	return c.hooks.FeatureFlagSource
+	hooks := c.hooks.FeatureFlagSource
+	return append(hooks[:len(hooks):len(hooks)], featureflagsource.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -11766,7 +11829,8 @@ func (c *FrontendActivationClient) GetX(ctx context.Context, id string) *Fronten
 
 // Hooks returns the client hooks.
 func (c *FrontendActivationClient) Hooks() []Hook {
-	return c.hooks.FrontendActivation
+	hooks := c.hooks.FrontendActivation
+	return append(hooks[:len(hooks):len(hooks)], frontendactivation.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -11899,7 +11963,8 @@ func (c *FrontendObservationClient) GetX(ctx context.Context, id string) *Fronte
 
 // Hooks returns the client hooks.
 func (c *FrontendObservationClient) Hooks() []Hook {
-	return c.hooks.FrontendObservation
+	hooks := c.hooks.FrontendObservation
+	return append(hooks[:len(hooks):len(hooks)], frontendobservation.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -12032,7 +12097,8 @@ func (c *FrontendSourceClient) GetX(ctx context.Context, id string) *FrontendSou
 
 // Hooks returns the client hooks.
 func (c *FrontendSourceClient) Hooks() []Hook {
-	return c.hooks.FrontendSource
+	hooks := c.hooks.FrontendSource
+	return append(hooks[:len(hooks):len(hooks)], frontendsource.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -12165,7 +12231,8 @@ func (c *GitHubDeliveryRecoveryClient) GetX(ctx context.Context, id string) *Git
 
 // Hooks returns the client hooks.
 func (c *GitHubDeliveryRecoveryClient) Hooks() []Hook {
-	return c.hooks.GitHubDeliveryRecovery
+	hooks := c.hooks.GitHubDeliveryRecovery
+	return append(hooks[:len(hooks):len(hooks)], githubdeliveryrecovery.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -12298,7 +12365,8 @@ func (c *GitHubInstallStartClient) GetX(ctx context.Context, id string) *GitHubI
 
 // Hooks returns the client hooks.
 func (c *GitHubInstallStartClient) Hooks() []Hook {
-	return c.hooks.GitHubInstallStart
+	hooks := c.hooks.GitHubInstallStart
+	return append(hooks[:len(hooks):len(hooks)], githubinstallstart.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -12431,7 +12499,8 @@ func (c *GitHubInstallationClient) GetX(ctx context.Context, id string) *GitHubI
 
 // Hooks returns the client hooks.
 func (c *GitHubInstallationClient) Hooks() []Hook {
-	return c.hooks.GitHubInstallation
+	hooks := c.hooks.GitHubInstallation
+	return append(hooks[:len(hooks):len(hooks)], githubinstallation.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -12564,7 +12633,8 @@ func (c *GitHubObservationClient) GetX(ctx context.Context, id string) *GitHubOb
 
 // Hooks returns the client hooks.
 func (c *GitHubObservationClient) Hooks() []Hook {
-	return c.hooks.GitHubObservation
+	hooks := c.hooks.GitHubObservation
+	return append(hooks[:len(hooks):len(hooks)], githubobservation.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -12697,7 +12767,8 @@ func (c *GitHubProductionPolicyClient) GetX(ctx context.Context, id string) *Git
 
 // Hooks returns the client hooks.
 func (c *GitHubProductionPolicyClient) Hooks() []Hook {
-	return c.hooks.GitHubProductionPolicy
+	hooks := c.hooks.GitHubProductionPolicy
+	return append(hooks[:len(hooks):len(hooks)], githubproductionpolicy.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -12830,7 +12901,8 @@ func (c *GitHubRecoveryScanClient) GetX(ctx context.Context, id string) *GitHubR
 
 // Hooks returns the client hooks.
 func (c *GitHubRecoveryScanClient) Hooks() []Hook {
-	return c.hooks.GitHubRecoveryScan
+	hooks := c.hooks.GitHubRecoveryScan
+	return append(hooks[:len(hooks):len(hooks)], githubrecoveryscan.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -12963,7 +13035,8 @@ func (c *GrowthBriefClient) GetX(ctx context.Context, id string) *GrowthBrief {
 
 // Hooks returns the client hooks.
 func (c *GrowthBriefClient) Hooks() []Hook {
-	return c.hooks.GrowthBrief
+	hooks := c.hooks.GrowthBrief
+	return append(hooks[:len(hooks):len(hooks)], growthbrief.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -13096,7 +13169,8 @@ func (c *IdealCustomerProfileClient) GetX(ctx context.Context, id string) *Ideal
 
 // Hooks returns the client hooks.
 func (c *IdealCustomerProfileClient) Hooks() []Hook {
-	return c.hooks.IdealCustomerProfile
+	hooks := c.hooks.IdealCustomerProfile
+	return append(hooks[:len(hooks):len(hooks)], idealcustomerprofile.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -13229,7 +13303,8 @@ func (c *IntegrationConnectionClient) GetX(ctx context.Context, id string) *Inte
 
 // Hooks returns the client hooks.
 func (c *IntegrationConnectionClient) Hooks() []Hook {
-	return c.hooks.IntegrationConnection
+	hooks := c.hooks.IntegrationConnection
+	return append(hooks[:len(hooks):len(hooks)], integrationconnection.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -13362,7 +13437,8 @@ func (c *InvitationClient) GetX(ctx context.Context, id string) *Invitation {
 
 // Hooks returns the client hooks.
 func (c *InvitationClient) Hooks() []Hook {
-	return c.hooks.Invitation
+	hooks := c.hooks.Invitation
+	return append(hooks[:len(hooks):len(hooks)], invitation.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -13629,7 +13705,8 @@ func (c *KitArtifactRevisionClient) GetX(ctx context.Context, id string) *KitArt
 
 // Hooks returns the client hooks.
 func (c *KitArtifactRevisionClient) Hooks() []Hook {
-	return c.hooks.KitArtifactRevision
+	hooks := c.hooks.KitArtifactRevision
+	return append(hooks[:len(hooks):len(hooks)], kitartifactrevision.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -13762,7 +13839,8 @@ func (c *KitExportClient) GetX(ctx context.Context, id string) *KitExport {
 
 // Hooks returns the client hooks.
 func (c *KitExportClient) Hooks() []Hook {
-	return c.hooks.KitExport
+	hooks := c.hooks.KitExport
+	return append(hooks[:len(hooks):len(hooks)], kitexport.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -14163,7 +14241,8 @@ func (c *KitRevisionClient) GetX(ctx context.Context, id string) *KitRevision {
 
 // Hooks returns the client hooks.
 func (c *KitRevisionClient) Hooks() []Hook {
-	return c.hooks.KitRevision
+	hooks := c.hooks.KitRevision
+	return append(hooks[:len(hooks):len(hooks)], kitrevision.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -14430,7 +14509,8 @@ func (c *LaunchRunClient) GetX(ctx context.Context, id string) *LaunchRun {
 
 // Hooks returns the client hooks.
 func (c *LaunchRunClient) Hooks() []Hook {
-	return c.hooks.LaunchRun
+	hooks := c.hooks.LaunchRun
+	return append(hooks[:len(hooks):len(hooks)], launchrun.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -14697,7 +14777,8 @@ func (c *MemberClient) GetX(ctx context.Context, id string) *Member {
 
 // Hooks returns the client hooks.
 func (c *MemberClient) Hooks() []Hook {
-	return c.hooks.Member
+	hooks := c.hooks.Member
+	return append(hooks[:len(hooks):len(hooks)], member.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -14830,7 +14911,8 @@ func (c *OnboardingRunClient) GetX(ctx context.Context, id string) *OnboardingRu
 
 // Hooks returns the client hooks.
 func (c *OnboardingRunClient) Hooks() []Hook {
-	return c.hooks.OnboardingRun
+	hooks := c.hooks.OnboardingRun
+	return append(hooks[:len(hooks):len(hooks)], onboardingrun.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -14963,7 +15045,8 @@ func (c *OrganizationClient) GetX(ctx context.Context, id string) *Organization 
 
 // Hooks returns the client hooks.
 func (c *OrganizationClient) Hooks() []Hook {
-	return c.hooks.Organization
+	hooks := c.hooks.Organization
+	return append(hooks[:len(hooks):len(hooks)], organization.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -15096,7 +15179,8 @@ func (c *OrganizationEnterpriseSettingsClient) GetX(ctx context.Context, id stri
 
 // Hooks returns the client hooks.
 func (c *OrganizationEnterpriseSettingsClient) Hooks() []Hook {
-	return c.hooks.OrganizationEnterpriseSettings
+	hooks := c.hooks.OrganizationEnterpriseSettings
+	return append(hooks[:len(hooks):len(hooks)], organizationenterprisesettings.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -15229,7 +15313,8 @@ func (c *OutboxEventClient) GetX(ctx context.Context, id string) *OutboxEvent {
 
 // Hooks returns the client hooks.
 func (c *OutboxEventClient) Hooks() []Hook {
-	return c.hooks.OutboxEvent
+	hooks := c.hooks.OutboxEvent
+	return append(hooks[:len(hooks):len(hooks)], outboxevent.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -15362,7 +15447,8 @@ func (c *PageKnowledgeClient) GetX(ctx context.Context, id string) *PageKnowledg
 
 // Hooks returns the client hooks.
 func (c *PageKnowledgeClient) Hooks() []Hook {
-	return c.hooks.PageKnowledge
+	hooks := c.hooks.PageKnowledge
+	return append(hooks[:len(hooks):len(hooks)], pageknowledge.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -15495,7 +15581,8 @@ func (c *PermissionGroupClient) GetX(ctx context.Context, id string) *Permission
 
 // Hooks returns the client hooks.
 func (c *PermissionGroupClient) Hooks() []Hook {
-	return c.hooks.PermissionGroup
+	hooks := c.hooks.PermissionGroup
+	return append(hooks[:len(hooks):len(hooks)], permissiongroup.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -15628,7 +15715,8 @@ func (c *PermissionGroupMemberClient) GetX(ctx context.Context, id string) *Perm
 
 // Hooks returns the client hooks.
 func (c *PermissionGroupMemberClient) Hooks() []Hook {
-	return c.hooks.PermissionGroupMember
+	hooks := c.hooks.PermissionGroupMember
+	return append(hooks[:len(hooks):len(hooks)], permissiongroupmember.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -15761,7 +15849,8 @@ func (c *PlatformAppConnectionClient) GetX(ctx context.Context, id string) *Plat
 
 // Hooks returns the client hooks.
 func (c *PlatformAppConnectionClient) Hooks() []Hook {
-	return c.hooks.PlatformAppConnection
+	hooks := c.hooks.PlatformAppConnection
+	return append(hooks[:len(hooks):len(hooks)], platformappconnection.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -15894,7 +15983,8 @@ func (c *PlatformAutoDMCampaignClient) GetX(ctx context.Context, id string) *Pla
 
 // Hooks returns the client hooks.
 func (c *PlatformAutoDMCampaignClient) Hooks() []Hook {
-	return c.hooks.PlatformAutoDMCampaign
+	hooks := c.hooks.PlatformAutoDMCampaign
+	return append(hooks[:len(hooks):len(hooks)], platformautodmcampaign.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -16027,7 +16117,8 @@ func (c *PlatformAutoDMDeliveryClient) GetX(ctx context.Context, id string) *Pla
 
 // Hooks returns the client hooks.
 func (c *PlatformAutoDMDeliveryClient) Hooks() []Hook {
-	return c.hooks.PlatformAutoDMDelivery
+	hooks := c.hooks.PlatformAutoDMDelivery
+	return append(hooks[:len(hooks):len(hooks)], platformautodmdelivery.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -16160,7 +16251,8 @@ func (c *PlatformAutoDMOptOutClient) GetX(ctx context.Context, id string) *Platf
 
 // Hooks returns the client hooks.
 func (c *PlatformAutoDMOptOutClient) Hooks() []Hook {
-	return c.hooks.PlatformAutoDMOptOut
+	hooks := c.hooks.PlatformAutoDMOptOut
+	return append(hooks[:len(hooks):len(hooks)], platformautodmoptout.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -16293,7 +16385,8 @@ func (c *PlatformAutoDMRecipientClient) GetX(ctx context.Context, id string) *Pl
 
 // Hooks returns the client hooks.
 func (c *PlatformAutoDMRecipientClient) Hooks() []Hook {
-	return c.hooks.PlatformAutoDMRecipient
+	hooks := c.hooks.PlatformAutoDMRecipient
+	return append(hooks[:len(hooks):len(hooks)], platformautodmrecipient.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -16426,7 +16519,8 @@ func (c *PlatformCaptureSecretClient) GetX(ctx context.Context, id string) *Plat
 
 // Hooks returns the client hooks.
 func (c *PlatformCaptureSecretClient) Hooks() []Hook {
-	return c.hooks.PlatformCaptureSecret
+	hooks := c.hooks.PlatformCaptureSecret
+	return append(hooks[:len(hooks):len(hooks)], platformcapturesecret.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -16559,7 +16653,8 @@ func (c *PlatformCreativeSetClient) GetX(ctx context.Context, id string) *Platfo
 
 // Hooks returns the client hooks.
 func (c *PlatformCreativeSetClient) Hooks() []Hook {
-	return c.hooks.PlatformCreativeSet
+	hooks := c.hooks.PlatformCreativeSet
+	return append(hooks[:len(hooks):len(hooks)], platformcreativeset.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -16692,7 +16787,8 @@ func (c *PlatformCreativeSetVersionClient) GetX(ctx context.Context, id string) 
 
 // Hooks returns the client hooks.
 func (c *PlatformCreativeSetVersionClient) Hooks() []Hook {
-	return c.hooks.PlatformCreativeSetVersion
+	hooks := c.hooks.PlatformCreativeSetVersion
+	return append(hooks[:len(hooks):len(hooks)], platformcreativesetversion.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -16825,7 +16921,8 @@ func (c *PlatformDraftImportClient) GetX(ctx context.Context, id string) *Platfo
 
 // Hooks returns the client hooks.
 func (c *PlatformDraftImportClient) Hooks() []Hook {
-	return c.hooks.PlatformDraftImport
+	hooks := c.hooks.PlatformDraftImport
+	return append(hooks[:len(hooks):len(hooks)], platformdraftimport.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -16958,7 +17055,8 @@ func (c *PlatformEnvironmentProfileClient) GetX(ctx context.Context, id string) 
 
 // Hooks returns the client hooks.
 func (c *PlatformEnvironmentProfileClient) Hooks() []Hook {
-	return c.hooks.PlatformEnvironmentProfile
+	hooks := c.hooks.PlatformEnvironmentProfile
+	return append(hooks[:len(hooks):len(hooks)], platformenvironmentprofile.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -17091,7 +17189,8 @@ func (c *PlatformFounderHubDeviceClient) GetX(ctx context.Context, id string) *P
 
 // Hooks returns the client hooks.
 func (c *PlatformFounderHubDeviceClient) Hooks() []Hook {
-	return c.hooks.PlatformFounderHubDevice
+	hooks := c.hooks.PlatformFounderHubDevice
+	return append(hooks[:len(hooks):len(hooks)], platformfounderhubdevice.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -17224,7 +17323,8 @@ func (c *PlatformFounderHubDeviceCommandClient) GetX(ctx context.Context, id str
 
 // Hooks returns the client hooks.
 func (c *PlatformFounderHubDeviceCommandClient) Hooks() []Hook {
-	return c.hooks.PlatformFounderHubDeviceCommand
+	hooks := c.hooks.PlatformFounderHubDeviceCommand
+	return append(hooks[:len(hooks):len(hooks)], platformfounderhubdevicecommand.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -17357,7 +17457,8 @@ func (c *PlatformFounderHubRevisionClient) GetX(ctx context.Context, id string) 
 
 // Hooks returns the client hooks.
 func (c *PlatformFounderHubRevisionClient) Hooks() []Hook {
-	return c.hooks.PlatformFounderHubRevision
+	hooks := c.hooks.PlatformFounderHubRevision
+	return append(hooks[:len(hooks):len(hooks)], platformfounderhubrevision.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -17490,7 +17591,8 @@ func (c *PlatformFounderHubSettingsClient) GetX(ctx context.Context, id string) 
 
 // Hooks returns the client hooks.
 func (c *PlatformFounderHubSettingsClient) Hooks() []Hook {
-	return c.hooks.PlatformFounderHubSettings
+	hooks := c.hooks.PlatformFounderHubSettings
+	return append(hooks[:len(hooks):len(hooks)], platformfounderhubsettings.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -17623,7 +17725,8 @@ func (c *PlatformFounderHubTemplateClient) GetX(ctx context.Context, id string) 
 
 // Hooks returns the client hooks.
 func (c *PlatformFounderHubTemplateClient) Hooks() []Hook {
-	return c.hooks.PlatformFounderHubTemplate
+	hooks := c.hooks.PlatformFounderHubTemplate
+	return append(hooks[:len(hooks):len(hooks)], platformfounderhubtemplate.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -17756,7 +17859,8 @@ func (c *PlatformFounderHubUserClient) GetX(ctx context.Context, id string) *Pla
 
 // Hooks returns the client hooks.
 func (c *PlatformFounderHubUserClient) Hooks() []Hook {
-	return c.hooks.PlatformFounderHubUser
+	hooks := c.hooks.PlatformFounderHubUser
+	return append(hooks[:len(hooks):len(hooks)], platformfounderhubuser.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -17889,7 +17993,8 @@ func (c *PlatformFounderHubWorkspaceClient) GetX(ctx context.Context, id string)
 
 // Hooks returns the client hooks.
 func (c *PlatformFounderHubWorkspaceClient) Hooks() []Hook {
-	return c.hooks.PlatformFounderHubWorkspace
+	hooks := c.hooks.PlatformFounderHubWorkspace
+	return append(hooks[:len(hooks):len(hooks)], platformfounderhubworkspace.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -18022,7 +18127,8 @@ func (c *PlatformNotificationDeliveryClient) GetX(ctx context.Context, id string
 
 // Hooks returns the client hooks.
 func (c *PlatformNotificationDeliveryClient) Hooks() []Hook {
-	return c.hooks.PlatformNotificationDelivery
+	hooks := c.hooks.PlatformNotificationDelivery
+	return append(hooks[:len(hooks):len(hooks)], platformnotificationdelivery.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -18155,7 +18261,8 @@ func (c *PlatformNotificationInboxClient) GetX(ctx context.Context, id string) *
 
 // Hooks returns the client hooks.
 func (c *PlatformNotificationInboxClient) Hooks() []Hook {
-	return c.hooks.PlatformNotificationInbox
+	hooks := c.hooks.PlatformNotificationInbox
+	return append(hooks[:len(hooks):len(hooks)], platformnotificationinbox.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -18288,7 +18395,8 @@ func (c *PlatformNotificationPolicyClient) GetX(ctx context.Context, id string) 
 
 // Hooks returns the client hooks.
 func (c *PlatformNotificationPolicyClient) Hooks() []Hook {
-	return c.hooks.PlatformNotificationPolicy
+	hooks := c.hooks.PlatformNotificationPolicy
+	return append(hooks[:len(hooks):len(hooks)], platformnotificationpolicy.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -18421,7 +18529,8 @@ func (c *PlatformNotificationPreferenceClient) GetX(ctx context.Context, id stri
 
 // Hooks returns the client hooks.
 func (c *PlatformNotificationPreferenceClient) Hooks() []Hook {
-	return c.hooks.PlatformNotificationPreference
+	hooks := c.hooks.PlatformNotificationPreference
+	return append(hooks[:len(hooks):len(hooks)], platformnotificationpreference.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -18554,7 +18663,8 @@ func (c *PlatformNotificationSeenActionClient) GetX(ctx context.Context, id stri
 
 // Hooks returns the client hooks.
 func (c *PlatformNotificationSeenActionClient) Hooks() []Hook {
-	return c.hooks.PlatformNotificationSeenAction
+	hooks := c.hooks.PlatformNotificationSeenAction
+	return append(hooks[:len(hooks):len(hooks)], platformnotificationseenaction.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -18687,7 +18797,8 @@ func (c *PlatformOAuthAccessTokenClient) GetX(ctx context.Context, id string) *P
 
 // Hooks returns the client hooks.
 func (c *PlatformOAuthAccessTokenClient) Hooks() []Hook {
-	return c.hooks.PlatformOAuthAccessToken
+	hooks := c.hooks.PlatformOAuthAccessToken
+	return append(hooks[:len(hooks):len(hooks)], platformoauthaccesstoken.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -18820,7 +18931,8 @@ func (c *PlatformOAuthClientClient) GetX(ctx context.Context, id string) *Platfo
 
 // Hooks returns the client hooks.
 func (c *PlatformOAuthClientClient) Hooks() []Hook {
-	return c.hooks.PlatformOAuthClient
+	hooks := c.hooks.PlatformOAuthClient
+	return append(hooks[:len(hooks):len(hooks)], platformoauthclient.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -18953,7 +19065,8 @@ func (c *PlatformOAuthConsentClient) GetX(ctx context.Context, id string) *Platf
 
 // Hooks returns the client hooks.
 func (c *PlatformOAuthConsentClient) Hooks() []Hook {
-	return c.hooks.PlatformOAuthConsent
+	hooks := c.hooks.PlatformOAuthConsent
+	return append(hooks[:len(hooks):len(hooks)], platformoauthconsent.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -19086,7 +19199,8 @@ func (c *PlatformOAuthJWKClient) GetX(ctx context.Context, id string) *PlatformO
 
 // Hooks returns the client hooks.
 func (c *PlatformOAuthJWKClient) Hooks() []Hook {
-	return c.hooks.PlatformOAuthJWK
+	hooks := c.hooks.PlatformOAuthJWK
+	return append(hooks[:len(hooks):len(hooks)], platformoauthjwk.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -19219,7 +19333,8 @@ func (c *PlatformOAuthRefreshTokenClient) GetX(ctx context.Context, id string) *
 
 // Hooks returns the client hooks.
 func (c *PlatformOAuthRefreshTokenClient) Hooks() []Hook {
-	return c.hooks.PlatformOAuthRefreshToken
+	hooks := c.hooks.PlatformOAuthRefreshToken
+	return append(hooks[:len(hooks):len(hooks)], platformoauthrefreshtoken.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -19352,7 +19467,8 @@ func (c *PlatformSignupSourceClient) GetX(ctx context.Context, id string) *Platf
 
 // Hooks returns the client hooks.
 func (c *PlatformSignupSourceClient) Hooks() []Hook {
-	return c.hooks.PlatformSignupSource
+	hooks := c.hooks.PlatformSignupSource
+	return append(hooks[:len(hooks):len(hooks)], platformsignupsource.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -19485,7 +19601,8 @@ func (c *PlatformSlackConnectionClient) GetX(ctx context.Context, id string) *Pl
 
 // Hooks returns the client hooks.
 func (c *PlatformSlackConnectionClient) Hooks() []Hook {
-	return c.hooks.PlatformSlackConnection
+	hooks := c.hooks.PlatformSlackConnection
+	return append(hooks[:len(hooks):len(hooks)], platformslackconnection.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -19618,7 +19735,8 @@ func (c *PlatformSlackInstallationClient) GetX(ctx context.Context, id string) *
 
 // Hooks returns the client hooks.
 func (c *PlatformSlackInstallationClient) Hooks() []Hook {
-	return c.hooks.PlatformSlackInstallation
+	hooks := c.hooks.PlatformSlackInstallation
+	return append(hooks[:len(hooks):len(hooks)], platformslackinstallation.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -19751,7 +19869,8 @@ func (c *PlatformSlackPacingClient) GetX(ctx context.Context, id string) *Platfo
 
 // Hooks returns the client hooks.
 func (c *PlatformSlackPacingClient) Hooks() []Hook {
-	return c.hooks.PlatformSlackPacing
+	hooks := c.hooks.PlatformSlackPacing
+	return append(hooks[:len(hooks):len(hooks)], platformslackpacing.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -19884,7 +20003,8 @@ func (c *PlatformSlackPersonalConnectionClient) GetX(ctx context.Context, id str
 
 // Hooks returns the client hooks.
 func (c *PlatformSlackPersonalConnectionClient) Hooks() []Hook {
-	return c.hooks.PlatformSlackPersonalConnection
+	hooks := c.hooks.PlatformSlackPersonalConnection
+	return append(hooks[:len(hooks):len(hooks)], platformslackpersonalconnection.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -20017,7 +20137,8 @@ func (c *PlatformSocialMentionClient) GetX(ctx context.Context, id string) *Plat
 
 // Hooks returns the client hooks.
 func (c *PlatformSocialMentionClient) Hooks() []Hook {
-	return c.hooks.PlatformSocialMention
+	hooks := c.hooks.PlatformSocialMention
+	return append(hooks[:len(hooks):len(hooks)], platformsocialmention.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -20150,7 +20271,8 @@ func (c *PlatformSocialObservationClient) GetX(ctx context.Context, id string) *
 
 // Hooks returns the client hooks.
 func (c *PlatformSocialObservationClient) Hooks() []Hook {
-	return c.hooks.PlatformSocialObservation
+	hooks := c.hooks.PlatformSocialObservation
+	return append(hooks[:len(hooks):len(hooks)], platformsocialobservation.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -20283,7 +20405,8 @@ func (c *PlatformWorkspaceCreationClient) GetX(ctx context.Context, id string) *
 
 // Hooks returns the client hooks.
 func (c *PlatformWorkspaceCreationClient) Hooks() []Hook {
-	return c.hooks.PlatformWorkspaceCreation
+	hooks := c.hooks.PlatformWorkspaceCreation
+	return append(hooks[:len(hooks):len(hooks)], platformworkspacecreation.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -20416,7 +20539,8 @@ func (c *PostAutomationRunClient) GetX(ctx context.Context, id string) *PostAuto
 
 // Hooks returns the client hooks.
 func (c *PostAutomationRunClient) Hooks() []Hook {
-	return c.hooks.PostAutomationRun
+	hooks := c.hooks.PostAutomationRun
+	return append(hooks[:len(hooks):len(hooks)], postautomationrun.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -20549,7 +20673,8 @@ func (c *PostDeletionClient) GetX(ctx context.Context, id string) *PostDeletion 
 
 // Hooks returns the client hooks.
 func (c *PostDeletionClient) Hooks() []Hook {
-	return c.hooks.PostDeletion
+	hooks := c.hooks.PostDeletion
+	return append(hooks[:len(hooks):len(hooks)], postdeletion.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -20682,7 +20807,8 @@ func (c *PrivateRunnerNodeClient) GetX(ctx context.Context, id string) *PrivateR
 
 // Hooks returns the client hooks.
 func (c *PrivateRunnerNodeClient) Hooks() []Hook {
-	return c.hooks.PrivateRunnerNode
+	hooks := c.hooks.PrivateRunnerNode
+	return append(hooks[:len(hooks):len(hooks)], privaterunnernode.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -20815,7 +20941,8 @@ func (c *ProductProfileClient) GetX(ctx context.Context, id string) *ProductProf
 
 // Hooks returns the client hooks.
 func (c *ProductProfileClient) Hooks() []Hook {
-	return c.hooks.ProductProfile
+	hooks := c.hooks.ProductProfile
+	return append(hooks[:len(hooks):len(hooks)], productprofile.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -20948,7 +21075,8 @@ func (c *ProductSurfaceClient) GetX(ctx context.Context, id string) *ProductSurf
 
 // Hooks returns the client hooks.
 func (c *ProductSurfaceClient) Hooks() []Hook {
-	return c.hooks.ProductSurface
+	hooks := c.hooks.ProductSurface
+	return append(hooks[:len(hooks):len(hooks)], productsurface.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -21081,7 +21209,8 @@ func (c *ProjectClient) GetX(ctx context.Context, id string) *Project {
 
 // Hooks returns the client hooks.
 func (c *ProjectClient) Hooks() []Hook {
-	return c.hooks.Project
+	hooks := c.hooks.Project
+	return append(hooks[:len(hooks):len(hooks)], project.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -21214,7 +21343,8 @@ func (c *ProjectVersionClient) GetX(ctx context.Context, id string) *ProjectVers
 
 // Hooks returns the client hooks.
 func (c *ProjectVersionClient) Hooks() []Hook {
-	return c.hooks.ProjectVersion
+	hooks := c.hooks.ProjectVersion
+	return append(hooks[:len(hooks):len(hooks)], projectversion.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -21363,7 +21493,8 @@ func (c *PublicationAttemptClient) QueryScheduledPost(_m *PublicationAttempt) *S
 
 // Hooks returns the client hooks.
 func (c *PublicationAttemptClient) Hooks() []Hook {
-	return c.hooks.PublicationAttempt
+	hooks := c.hooks.PublicationAttempt
+	return append(hooks[:len(hooks):len(hooks)], publicationattempt.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -21496,7 +21627,8 @@ func (c *ReadinessCommandReceiptClient) GetX(ctx context.Context, id string) *Re
 
 // Hooks returns the client hooks.
 func (c *ReadinessCommandReceiptClient) Hooks() []Hook {
-	return c.hooks.ReadinessCommandReceipt
+	hooks := c.hooks.ReadinessCommandReceipt
+	return append(hooks[:len(hooks):len(hooks)], readinesscommandreceipt.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -21629,7 +21761,8 @@ func (c *ReleaseClient) GetX(ctx context.Context, id string) *Release {
 
 // Hooks returns the client hooks.
 func (c *ReleaseClient) Hooks() []Hook {
-	return c.hooks.Release
+	hooks := c.hooks.Release
+	return append(hooks[:len(hooks):len(hooks)], release.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -21762,7 +21895,8 @@ func (c *ReleaseAutomationClient) GetX(ctx context.Context, id string) *ReleaseA
 
 // Hooks returns the client hooks.
 func (c *ReleaseAutomationClient) Hooks() []Hook {
-	return c.hooks.ReleaseAutomation
+	hooks := c.hooks.ReleaseAutomation
+	return append(hooks[:len(hooks):len(hooks)], entreleaseautomation.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -21895,7 +22029,8 @@ func (c *ReleaseAutomationExecutorClient) GetX(ctx context.Context, id string) *
 
 // Hooks returns the client hooks.
 func (c *ReleaseAutomationExecutorClient) Hooks() []Hook {
-	return c.hooks.ReleaseAutomationExecutor
+	hooks := c.hooks.ReleaseAutomationExecutor
+	return append(hooks[:len(hooks):len(hooks)], releaseautomationexecutor.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -22028,7 +22163,8 @@ func (c *ReleaseAutomationNodeClient) GetX(ctx context.Context, id string) *Rele
 
 // Hooks returns the client hooks.
 func (c *ReleaseAutomationNodeClient) Hooks() []Hook {
-	return c.hooks.ReleaseAutomationNode
+	hooks := c.hooks.ReleaseAutomationNode
+	return append(hooks[:len(hooks):len(hooks)], releaseautomationnode.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -22161,7 +22297,8 @@ func (c *ReleaseAutomationRunClient) GetX(ctx context.Context, id string) *Relea
 
 // Hooks returns the client hooks.
 func (c *ReleaseAutomationRunClient) Hooks() []Hook {
-	return c.hooks.ReleaseAutomationRun
+	hooks := c.hooks.ReleaseAutomationRun
+	return append(hooks[:len(hooks):len(hooks)], releaseautomationrun.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -22294,7 +22431,8 @@ func (c *ReleaseAutomationVersionClient) GetX(ctx context.Context, id string) *R
 
 // Hooks returns the client hooks.
 func (c *ReleaseAutomationVersionClient) Hooks() []Hook {
-	return c.hooks.ReleaseAutomationVersion
+	hooks := c.hooks.ReleaseAutomationVersion
+	return append(hooks[:len(hooks):len(hooks)], releaseautomationversion.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -22427,7 +22565,8 @@ func (c *ReleaseClaimClient) GetX(ctx context.Context, id string) *ReleaseClaim 
 
 // Hooks returns the client hooks.
 func (c *ReleaseClaimClient) Hooks() []Hook {
-	return c.hooks.ReleaseClaim
+	hooks := c.hooks.ReleaseClaim
+	return append(hooks[:len(hooks):len(hooks)], releaseclaim.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -22694,7 +22833,8 @@ func (c *ReleaseDocumentClient) GetX(ctx context.Context, id string) *ReleaseDoc
 
 // Hooks returns the client hooks.
 func (c *ReleaseDocumentClient) Hooks() []Hook {
-	return c.hooks.ReleaseDocument
+	hooks := c.hooks.ReleaseDocument
+	return append(hooks[:len(hooks):len(hooks)], releasedocument.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -22961,7 +23101,8 @@ func (c *ReleaseKitClient) GetX(ctx context.Context, id string) *ReleaseKit {
 
 // Hooks returns the client hooks.
 func (c *ReleaseKitClient) Hooks() []Hook {
-	return c.hooks.ReleaseKit
+	hooks := c.hooks.ReleaseKit
+	return append(hooks[:len(hooks):len(hooks)], releasekit.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -23362,7 +23503,8 @@ func (c *ReleaseQualificationClient) GetX(ctx context.Context, id string) *Relea
 
 // Hooks returns the client hooks.
 func (c *ReleaseQualificationClient) Hooks() []Hook {
-	return c.hooks.ReleaseQualification
+	hooks := c.hooks.ReleaseQualification
+	return append(hooks[:len(hooks):len(hooks)], releasequalification.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -23495,7 +23637,8 @@ func (c *ReleaseQualificationAssetClient) GetX(ctx context.Context, id string) *
 
 // Hooks returns the client hooks.
 func (c *ReleaseQualificationAssetClient) Hooks() []Hook {
-	return c.hooks.ReleaseQualificationAsset
+	hooks := c.hooks.ReleaseQualificationAsset
+	return append(hooks[:len(hooks):len(hooks)], releasequalificationasset.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -23628,7 +23771,8 @@ func (c *ReleaseQualificationDecisionClient) GetX(ctx context.Context, id string
 
 // Hooks returns the client hooks.
 func (c *ReleaseQualificationDecisionClient) Hooks() []Hook {
-	return c.hooks.ReleaseQualificationDecision
+	hooks := c.hooks.ReleaseQualificationDecision
+	return append(hooks[:len(hooks):len(hooks)], releasequalificationdecision.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -23895,7 +24039,8 @@ func (c *ReleaseReadinessClient) GetX(ctx context.Context, id string) *ReleaseRe
 
 // Hooks returns the client hooks.
 func (c *ReleaseReadinessClient) Hooks() []Hook {
-	return c.hooks.ReleaseReadiness
+	hooks := c.hooks.ReleaseReadiness
+	return append(hooks[:len(hooks):len(hooks)], releasereadiness.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -24028,7 +24173,8 @@ func (c *ReleaseSourceBindingClient) GetX(ctx context.Context, id string) *Relea
 
 // Hooks returns the client hooks.
 func (c *ReleaseSourceBindingClient) Hooks() []Hook {
-	return c.hooks.ReleaseSourceBinding
+	hooks := c.hooks.ReleaseSourceBinding
+	return append(hooks[:len(hooks):len(hooks)], releasesourcebinding.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -24161,7 +24307,8 @@ func (c *ReleaseSourceEventClient) GetX(ctx context.Context, id string) *Release
 
 // Hooks returns the client hooks.
 func (c *ReleaseSourceEventClient) Hooks() []Hook {
-	return c.hooks.ReleaseSourceEvent
+	hooks := c.hooks.ReleaseSourceEvent
+	return append(hooks[:len(hooks):len(hooks)], releasesourceevent.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -24428,7 +24575,8 @@ func (c *ReleaseSpecClient) GetX(ctx context.Context, id string) *ReleaseSpec {
 
 // Hooks returns the client hooks.
 func (c *ReleaseSpecClient) Hooks() []Hook {
-	return c.hooks.ReleaseSpec
+	hooks := c.hooks.ReleaseSpec
+	return append(hooks[:len(hooks):len(hooks)], releasespec.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -24727,7 +24875,8 @@ func (c *ScreenshotCacheClient) GetX(ctx context.Context, id string) *Screenshot
 
 // Hooks returns the client hooks.
 func (c *ScreenshotCacheClient) Hooks() []Hook {
-	return c.hooks.ScreenshotCache
+	hooks := c.hooks.ScreenshotCache
+	return append(hooks[:len(hooks):len(hooks)], screenshotcache.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -24860,7 +25009,8 @@ func (c *SessionClient) GetX(ctx context.Context, id string) *Session {
 
 // Hooks returns the client hooks.
 func (c *SessionClient) Hooks() []Hook {
-	return c.hooks.Session
+	hooks := c.hooks.Session
+	return append(hooks[:len(hooks):len(hooks)], session.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -24993,7 +25143,8 @@ func (c *ShareLinkClient) GetX(ctx context.Context, id string) *ShareLink {
 
 // Hooks returns the client hooks.
 func (c *ShareLinkClient) Hooks() []Hook {
-	return c.hooks.ShareLink
+	hooks := c.hooks.ShareLink
+	return append(hooks[:len(hooks):len(hooks)], sharelink.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -25126,7 +25277,8 @@ func (c *ShortLinkClient) GetX(ctx context.Context, id string) *ShortLink {
 
 // Hooks returns the client hooks.
 func (c *ShortLinkClient) Hooks() []Hook {
-	return c.hooks.ShortLink
+	hooks := c.hooks.ShortLink
+	return append(hooks[:len(hooks):len(hooks)], shortlink.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -25259,7 +25411,8 @@ func (c *SocialInboxReplyClient) GetX(ctx context.Context, id string) *SocialInb
 
 // Hooks returns the client hooks.
 func (c *SocialInboxReplyClient) Hooks() []Hook {
-	return c.hooks.SocialInboxReply
+	hooks := c.hooks.SocialInboxReply
+	return append(hooks[:len(hooks):len(hooks)], socialinboxreply.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -25392,7 +25545,8 @@ func (c *SocialOAuthStartClient) GetX(ctx context.Context, id string) *SocialOAu
 
 // Hooks returns the client hooks.
 func (c *SocialOAuthStartClient) Hooks() []Hook {
-	return c.hooks.SocialOAuthStart
+	hooks := c.hooks.SocialOAuthStart
+	return append(hooks[:len(hooks):len(hooks)], socialoauthstart.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -25525,7 +25679,8 @@ func (c *SocialSetClient) GetX(ctx context.Context, id string) *SocialSet {
 
 // Hooks returns the client hooks.
 func (c *SocialSetClient) Hooks() []Hook {
-	return c.hooks.SocialSet
+	hooks := c.hooks.SocialSet
+	return append(hooks[:len(hooks):len(hooks)], socialset.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -25658,7 +25813,8 @@ func (c *SocialSetWritingSampleClient) GetX(ctx context.Context, id string) *Soc
 
 // Hooks returns the client hooks.
 func (c *SocialSetWritingSampleClient) Hooks() []Hook {
-	return c.hooks.SocialSetWritingSample
+	hooks := c.hooks.SocialSetWritingSample
+	return append(hooks[:len(hooks):len(hooks)], socialsetwritingsample.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -25791,7 +25947,8 @@ func (c *SocialTenantBindingClient) GetX(ctx context.Context, id string) *Social
 
 // Hooks returns the client hooks.
 func (c *SocialTenantBindingClient) Hooks() []Hook {
-	return c.hooks.SocialTenantBinding
+	hooks := c.hooks.SocialTenantBinding
+	return append(hooks[:len(hooks):len(hooks)], socialtenantbinding.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -25924,7 +26081,8 @@ func (c *SourceAppClient) GetX(ctx context.Context, id string) *SourceApp {
 
 // Hooks returns the client hooks.
 func (c *SourceAppClient) Hooks() []Hook {
-	return c.hooks.SourceApp
+	hooks := c.hooks.SourceApp
+	return append(hooks[:len(hooks):len(hooks)], sourceapp.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -26057,7 +26215,8 @@ func (c *SourceChangeClient) GetX(ctx context.Context, id string) *SourceChange 
 
 // Hooks returns the client hooks.
 func (c *SourceChangeClient) Hooks() []Hook {
-	return c.hooks.SourceChange
+	hooks := c.hooks.SourceChange
+	return append(hooks[:len(hooks):len(hooks)], sourcechange.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -26190,7 +26349,8 @@ func (c *StorePublishingCredentialClient) GetX(ctx context.Context, id string) *
 
 // Hooks returns the client hooks.
 func (c *StorePublishingCredentialClient) Hooks() []Hook {
-	return c.hooks.StorePublishingCredential
+	hooks := c.hooks.StorePublishingCredential
+	return append(hooks[:len(hooks):len(hooks)], storepublishingcredential.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -26323,7 +26483,8 @@ func (c *StoreReviewClient) GetX(ctx context.Context, id string) *StoreReview {
 
 // Hooks returns the client hooks.
 func (c *StoreReviewClient) Hooks() []Hook {
-	return c.hooks.StoreReview
+	hooks := c.hooks.StoreReview
+	return append(hooks[:len(hooks):len(hooks)], storereview.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -26456,7 +26617,8 @@ func (c *StoreReviewCommentClient) GetX(ctx context.Context, id string) *StoreRe
 
 // Hooks returns the client hooks.
 func (c *StoreReviewCommentClient) Hooks() []Hook {
-	return c.hooks.StoreReviewComment
+	hooks := c.hooks.StoreReviewComment
+	return append(hooks[:len(hooks):len(hooks)], storereviewcomment.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -26589,7 +26751,8 @@ func (c *SupportAccessGrantClient) GetX(ctx context.Context, id string) *Support
 
 // Hooks returns the client hooks.
 func (c *SupportAccessGrantClient) Hooks() []Hook {
-	return c.hooks.SupportAccessGrant
+	hooks := c.hooks.SupportAccessGrant
+	return append(hooks[:len(hooks):len(hooks)], supportaccessgrant.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -26722,7 +26885,8 @@ func (c *SurfaceCaptureClient) GetX(ctx context.Context, id string) *SurfaceCapt
 
 // Hooks returns the client hooks.
 func (c *SurfaceCaptureClient) Hooks() []Hook {
-	return c.hooks.SurfaceCapture
+	hooks := c.hooks.SurfaceCapture
+	return append(hooks[:len(hooks):len(hooks)], surfacecapture.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -26855,7 +27019,8 @@ func (c *SwipeItemClient) GetX(ctx context.Context, id string) *SwipeItem {
 
 // Hooks returns the client hooks.
 func (c *SwipeItemClient) Hooks() []Hook {
-	return c.hooks.SwipeItem
+	hooks := c.hooks.SwipeItem
+	return append(hooks[:len(hooks):len(hooks)], swipeitem.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -26988,7 +27153,8 @@ func (c *UserClient) GetX(ctx context.Context, id string) *User {
 
 // Hooks returns the client hooks.
 func (c *UserClient) Hooks() []Hook {
-	return c.hooks.User
+	hooks := c.hooks.User
+	return append(hooks[:len(hooks):len(hooks)], user.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -27121,7 +27287,8 @@ func (c *UserAutomationEmailLogClient) GetX(ctx context.Context, id string) *Use
 
 // Hooks returns the client hooks.
 func (c *UserAutomationEmailLogClient) Hooks() []Hook {
-	return c.hooks.UserAutomationEmailLog
+	hooks := c.hooks.UserAutomationEmailLog
+	return append(hooks[:len(hooks):len(hooks)], userautomationemaillog.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -27254,7 +27421,8 @@ func (c *UserPreferenceClient) GetX(ctx context.Context, id string) *UserPrefere
 
 // Hooks returns the client hooks.
 func (c *UserPreferenceClient) Hooks() []Hook {
-	return c.hooks.UserPreference
+	hooks := c.hooks.UserPreference
+	return append(hooks[:len(hooks):len(hooks)], userpreference.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -27387,7 +27555,8 @@ func (c *VideoTranscodeJobClient) GetX(ctx context.Context, id string) *VideoTra
 
 // Hooks returns the client hooks.
 func (c *VideoTranscodeJobClient) Hooks() []Hook {
-	return c.hooks.VideoTranscodeJob
+	hooks := c.hooks.VideoTranscodeJob
+	return append(hooks[:len(hooks):len(hooks)], videotranscodejob.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -27520,7 +27689,8 @@ func (c *VoiceAudioRunClient) GetX(ctx context.Context, id string) *VoiceAudioRu
 
 // Hooks returns the client hooks.
 func (c *VoiceAudioRunClient) Hooks() []Hook {
-	return c.hooks.VoiceAudioRun
+	hooks := c.hooks.VoiceAudioRun
+	return append(hooks[:len(hooks):len(hooks)], voiceaudiorun.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -27653,7 +27823,8 @@ func (c *VoiceCommandClient) GetX(ctx context.Context, id string) *VoiceCommand 
 
 // Hooks returns the client hooks.
 func (c *VoiceCommandClient) Hooks() []Hook {
-	return c.hooks.VoiceCommand
+	hooks := c.hooks.VoiceCommand
+	return append(hooks[:len(hooks):len(hooks)], voicecommand.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -27786,7 +27957,8 @@ func (c *VoiceMemberSettingsClient) GetX(ctx context.Context, id string) *VoiceM
 
 // Hooks returns the client hooks.
 func (c *VoiceMemberSettingsClient) Hooks() []Hook {
-	return c.hooks.VoiceMemberSettings
+	hooks := c.hooks.VoiceMemberSettings
+	return append(hooks[:len(hooks):len(hooks)], voicemembersettings.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -27919,7 +28091,8 @@ func (c *VoiceNoteClient) GetX(ctx context.Context, id string) *VoiceNote {
 
 // Hooks returns the client hooks.
 func (c *VoiceNoteClient) Hooks() []Hook {
-	return c.hooks.VoiceNote
+	hooks := c.hooks.VoiceNote
+	return append(hooks[:len(hooks):len(hooks)], voicenote.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -28052,7 +28225,8 @@ func (c *VoiceSettingsClient) GetX(ctx context.Context, id string) *VoiceSetting
 
 // Hooks returns the client hooks.
 func (c *VoiceSettingsClient) Hooks() []Hook {
-	return c.hooks.VoiceSettings
+	hooks := c.hooks.VoiceSettings
+	return append(hooks[:len(hooks):len(hooks)], voicesettings.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -28185,7 +28359,8 @@ func (c *VoiceTranscriptRevisionClient) GetX(ctx context.Context, id string) *Vo
 
 // Hooks returns the client hooks.
 func (c *VoiceTranscriptRevisionClient) Hooks() []Hook {
-	return c.hooks.VoiceTranscriptRevision
+	hooks := c.hooks.VoiceTranscriptRevision
+	return append(hooks[:len(hooks):len(hooks)], voicetranscriptrevision.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -28318,7 +28493,8 @@ func (c *WebhookDeliveryClient) GetX(ctx context.Context, id string) *WebhookDel
 
 // Hooks returns the client hooks.
 func (c *WebhookDeliveryClient) Hooks() []Hook {
-	return c.hooks.WebhookDelivery
+	hooks := c.hooks.WebhookDelivery
+	return append(hooks[:len(hooks):len(hooks)], webhookdelivery.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -28719,7 +28895,8 @@ func (c *WeeklyDigestConfigClient) GetX(ctx context.Context, id string) *WeeklyD
 
 // Hooks returns the client hooks.
 func (c *WeeklyDigestConfigClient) Hooks() []Hook {
-	return c.hooks.WeeklyDigestConfig
+	hooks := c.hooks.WeeklyDigestConfig
+	return append(hooks[:len(hooks):len(hooks)], weeklydigestconfig.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -28852,7 +29029,8 @@ func (c *WeeklyDigestRunClient) GetX(ctx context.Context, id string) *WeeklyDige
 
 // Hooks returns the client hooks.
 func (c *WeeklyDigestRunClient) Hooks() []Hook {
-	return c.hooks.WeeklyDigestRun
+	hooks := c.hooks.WeeklyDigestRun
+	return append(hooks[:len(hooks):len(hooks)], weeklydigestrun.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -28985,7 +29163,8 @@ func (c *WorkspaceAddonClient) GetX(ctx context.Context, id string) *WorkspaceAd
 
 // Hooks returns the client hooks.
 func (c *WorkspaceAddonClient) Hooks() []Hook {
-	return c.hooks.WorkspaceAddon
+	hooks := c.hooks.WorkspaceAddon
+	return append(hooks[:len(hooks):len(hooks)], workspaceaddon.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -29252,7 +29431,8 @@ func (c *WorkspaceDeletionClient) GetX(ctx context.Context, id string) *Workspac
 
 // Hooks returns the client hooks.
 func (c *WorkspaceDeletionClient) Hooks() []Hook {
-	return c.hooks.WorkspaceDeletion
+	hooks := c.hooks.WorkspaceDeletion
+	return append(hooks[:len(hooks):len(hooks)], workspacedeletion.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -29385,7 +29565,8 @@ func (c *WorkspaceEntitlementClient) GetX(ctx context.Context, id string) *Works
 
 // Hooks returns the client hooks.
 func (c *WorkspaceEntitlementClient) Hooks() []Hook {
-	return c.hooks.WorkspaceEntitlement
+	hooks := c.hooks.WorkspaceEntitlement
+	return append(hooks[:len(hooks):len(hooks)], workspaceentitlement.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -29518,7 +29699,8 @@ func (c *WorkspaceGitHubInstallationClient) GetX(ctx context.Context, id string)
 
 // Hooks returns the client hooks.
 func (c *WorkspaceGitHubInstallationClient) Hooks() []Hook {
-	return c.hooks.WorkspaceGitHubInstallation
+	hooks := c.hooks.WorkspaceGitHubInstallation
+	return append(hooks[:len(hooks):len(hooks)], workspacegithubinstallation.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -29651,7 +29833,8 @@ func (c *WorkspaceSettingsClient) GetX(ctx context.Context, id string) *Workspac
 
 // Hooks returns the client hooks.
 func (c *WorkspaceSettingsClient) Hooks() []Hook {
-	return c.hooks.WorkspaceSettings
+	hooks := c.hooks.WorkspaceSettings
+	return append(hooks[:len(hooks):len(hooks)], workspacesettings.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -29784,7 +29967,8 @@ func (c *XLinkPostUsageClient) GetX(ctx context.Context, id string) *XLinkPostUs
 
 // Hooks returns the client hooks.
 func (c *XLinkPostUsageClient) Hooks() []Hook {
-	return c.hooks.XLinkPostUsage
+	hooks := c.hooks.XLinkPostUsage
+	return append(hooks[:len(hooks):len(hooks)], xlinkpostusage.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.

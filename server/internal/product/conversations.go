@@ -126,6 +126,7 @@ func conversationCampaign(ctx context.Context, tx *ent.Tx, actor Actor, id strin
 
 // CreateConversation starts a conversation; any member may.
 func (c *Configuration) CreateConversation(ctx context.Context, actor Actor, input CreateConversationInput) (*ConversationRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.AuthorizeRead(ctx, actor); err != nil {
 		return nil, err
 	}
@@ -167,6 +168,7 @@ func (c *Configuration) CreateConversation(ctx context.Context, actor Actor, inp
 // ListConversations returns the workspace's conversations, most recently
 // active first. Status defaults to ACTIVE; limit to 20, at most 100.
 func (c *Configuration) ListConversations(ctx context.Context, actor Actor, input ListConversationsInput) ([]ConversationRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.AuthorizeRead(ctx, actor); err != nil {
 		return nil, err
 	}
@@ -197,6 +199,7 @@ func (c *Configuration) ListConversations(ctx context.Context, actor Actor, inpu
 
 // GetConversation returns a conversation with its 200 newest messages.
 func (c *Configuration) GetConversation(ctx context.Context, actor Actor, id string) (*ConversationDetail, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.AuthorizeRead(ctx, actor); err != nil {
 		return nil, err
 	}
@@ -270,6 +273,7 @@ func conversationRunStepsLimitPredicate(organizationID string, runIDs []string, 
 // GetConversationView loads a conversation, its newest messages, and up to 10
 // newest referenced launch runs and their trace steps in batched queries.
 func (c *Configuration) GetConversationView(ctx context.Context, actor Actor, id string) (*ConversationView, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	detail, err := c.GetConversation(ctx, actor, id)
 	if err != nil {
 		return nil, err
@@ -344,6 +348,7 @@ func (c *Configuration) GetConversationView(ctx context.Context, actor Actor, id
 
 // AppendConversationMessage adds a message to an active conversation.
 func (c *Configuration) AppendConversationMessage(ctx context.Context, actor Actor, id string, input AppendConversationMessageInput) (*ConversationMessageRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	role, kind := conversationmessage.Role(input.Role), conversationmessage.Kind(input.Kind)
 	// asStarter: the caller may record agent output only as the cited run's starter.
 	asStarter := false
@@ -421,6 +426,7 @@ func (c *Configuration) AppendConversationMessage(ctx context.Context, actor Act
 // UpdateConversation renames, links, archives, or restores a conversation.
 // Archiving and restoring are audited.
 func (c *Configuration) UpdateConversation(ctx context.Context, actor Actor, id string, input UpdateConversationInput) (*ConversationRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.AuthorizeRead(ctx, actor); err != nil {
 		return nil, err
 	}

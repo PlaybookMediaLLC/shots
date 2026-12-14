@@ -54,7 +54,9 @@ func (_c *ReleaseAutomationExecutorCreate) Mutation() *ReleaseAutomationExecutor
 
 // Save creates the ReleaseAutomationExecutor in the database.
 func (_c *ReleaseAutomationExecutorCreate) Save(ctx context.Context) (*ReleaseAutomationExecutor, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -81,11 +83,12 @@ func (_c *ReleaseAutomationExecutorCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *ReleaseAutomationExecutorCreate) defaults() {
+func (_c *ReleaseAutomationExecutorCreate) defaults() error {
 	if _, ok := _c.mutation.Capabilities(); !ok {
 		v := releaseautomationexecutor.DefaultCapabilities
 		_c.mutation.SetCapabilities(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.

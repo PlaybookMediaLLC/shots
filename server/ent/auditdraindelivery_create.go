@@ -118,7 +118,9 @@ func (_c *AuditDrainDeliveryCreate) Mutation() *AuditDrainDeliveryMutation {
 
 // Save creates the AuditDrainDelivery in the database.
 func (_c *AuditDrainDeliveryCreate) Save(ctx context.Context) (*AuditDrainDelivery, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -145,7 +147,7 @@ func (_c *AuditDrainDeliveryCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *AuditDrainDeliveryCreate) defaults() {
+func (_c *AuditDrainDeliveryCreate) defaults() error {
 	if _, ok := _c.mutation.Status(); !ok {
 		v := auditdraindelivery.DefaultStatus
 		_c.mutation.SetStatus(v)
@@ -155,17 +157,27 @@ func (_c *AuditDrainDeliveryCreate) defaults() {
 		_c.mutation.SetAttemptCount(v)
 	}
 	if _, ok := _c.mutation.NextAttemptAt(); !ok {
+		if auditdraindelivery.DefaultNextAttemptAt == nil {
+			return fmt.Errorf("ent: uninitialized auditdraindelivery.DefaultNextAttemptAt (forgotten import ent/runtime?)")
+		}
 		v := auditdraindelivery.DefaultNextAttemptAt()
 		_c.mutation.SetNextAttemptAt(v)
 	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if auditdraindelivery.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized auditdraindelivery.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := auditdraindelivery.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
 	if _, ok := _c.mutation.UpdatedAt(); !ok {
+		if auditdraindelivery.DefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized auditdraindelivery.DefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := auditdraindelivery.DefaultUpdatedAt()
 		_c.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.

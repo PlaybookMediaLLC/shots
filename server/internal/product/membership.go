@@ -33,6 +33,7 @@ type WorkspaceMember struct {
 }
 
 func (c *Configuration) ListMembers(ctx context.Context, organizationID string) ([]WorkspaceMember, error) {
+	ctx = ensureOrgViewer(ctx, organizationID)
 	members, err := c.client.Member.Query().Where(member.OrganizationID(organizationID)).
 		Order(ent.Asc(member.FieldRole), ent.Asc(member.FieldCreatedAt)).All(ctx)
 	if err != nil {
@@ -74,6 +75,7 @@ type WorkspaceInvitation struct {
 }
 
 func (c *Configuration) ListInvitations(ctx context.Context, organizationID string) ([]WorkspaceInvitation, error) {
+	ctx = ensureOrgViewer(ctx, organizationID)
 	now := time.Now().UTC()
 	if _, err := c.client.Invitation.Update().Where(
 		invitation.OrganizationID(organizationID), invitation.Status("pending"), invitation.ExpiresAtLTE(now),
@@ -111,6 +113,7 @@ func ValidAssignableRole(role string) bool {
 }
 
 func (c *Configuration) UpdateMemberRole(ctx context.Context, actor Actor, memberID, role string) (*WorkspaceMember, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if !ValidAssignableRole(role) {
 		return nil, ErrInvalidInput
 	}
@@ -169,6 +172,7 @@ func (c *Configuration) UpdateMemberRole(ctx context.Context, actor Actor, membe
 }
 
 func (c *Configuration) RemoveMember(ctx context.Context, actor Actor, memberID string) (*WorkspaceMember, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	tx, err := c.client.Tx(ctx)
 	if err != nil {
 		return nil, err
@@ -250,6 +254,7 @@ func revokeDeparted(ctx context.Context, tx *ent.Tx, actor Actor, organizationID
 }
 
 func (c *Configuration) LeaveWorkspace(ctx context.Context, actor Actor) (*WorkspaceMember, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	tx, err := c.client.Tx(ctx)
 	if err != nil {
 		return nil, err
@@ -304,6 +309,7 @@ func (c *Configuration) LeaveWorkspace(ctx context.Context, actor Actor) (*Works
 }
 
 func (c *Configuration) TransferOwnership(ctx context.Context, actor Actor, memberID string) error {
+	ctx = ensureActorViewer(ctx, actor)
 	tx, err := c.client.Tx(ctx)
 	if err != nil {
 		return err

@@ -48,6 +48,7 @@ func founderHubTemplateRecord(row *ent.PlatformFounderHubTemplate) FounderHubTem
 }
 
 func (c *Configuration) ListFounderHubTemplates(ctx context.Context, actor Actor, cursor string, includeDeleted bool, revision string) (*FounderHubTemplatePage, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if !actor.IsSession() {
 		return nil, publishing.ErrForbidden
 	}
@@ -133,6 +134,7 @@ func (c *Configuration) initializeFounderHubTemplates(ctx context.Context, userI
 }
 
 func (c *Configuration) UpdateFounderHubTemplate(ctx context.Context, actor Actor, id string, input FounderHubTemplateUpdate) (*FounderHubTemplate, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if !actor.IsSession() {
 		return nil, publishing.ErrForbidden
 	}

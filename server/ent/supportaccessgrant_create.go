@@ -88,7 +88,9 @@ func (_c *SupportAccessGrantCreate) Mutation() *SupportAccessGrantMutation {
 
 // Save creates the SupportAccessGrant in the database.
 func (_c *SupportAccessGrantCreate) Save(ctx context.Context) (*SupportAccessGrant, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -115,11 +117,12 @@ func (_c *SupportAccessGrantCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *SupportAccessGrantCreate) defaults() {
+func (_c *SupportAccessGrantCreate) defaults() error {
 	if _, ok := _c.mutation.Scope(); !ok {
 		v := supportaccessgrant.DefaultScope
 		_c.mutation.SetScope(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.

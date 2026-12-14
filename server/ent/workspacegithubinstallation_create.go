@@ -68,7 +68,9 @@ func (_c *WorkspaceGitHubInstallationCreate) Mutation() *WorkspaceGitHubInstalla
 
 // Save creates the WorkspaceGitHubInstallation in the database.
 func (_c *WorkspaceGitHubInstallationCreate) Save(ctx context.Context) (*WorkspaceGitHubInstallation, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -95,11 +97,15 @@ func (_c *WorkspaceGitHubInstallationCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *WorkspaceGitHubInstallationCreate) defaults() {
+func (_c *WorkspaceGitHubInstallationCreate) defaults() error {
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if workspacegithubinstallation.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized workspacegithubinstallation.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := workspacegithubinstallation.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.

@@ -104,7 +104,9 @@ func (_c *AccountDeletionRequestCreate) Mutation() *AccountDeletionRequestMutati
 
 // Save creates the AccountDeletionRequest in the database.
 func (_c *AccountDeletionRequestCreate) Save(ctx context.Context) (*AccountDeletionRequest, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -131,15 +133,19 @@ func (_c *AccountDeletionRequestCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *AccountDeletionRequestCreate) defaults() {
+func (_c *AccountDeletionRequestCreate) defaults() error {
 	if _, ok := _c.mutation.Status(); !ok {
 		v := accountdeletionrequest.DefaultStatus
 		_c.mutation.SetStatus(v)
 	}
 	if _, ok := _c.mutation.RequestedAt(); !ok {
+		if accountdeletionrequest.DefaultRequestedAt == nil {
+			return fmt.Errorf("ent: uninitialized accountdeletionrequest.DefaultRequestedAt (forgotten import ent/runtime?)")
+		}
 		v := accountdeletionrequest.DefaultRequestedAt()
 		_c.mutation.SetRequestedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.

@@ -300,7 +300,9 @@ func (_c *EvidenceVersionCreate) Mutation() *EvidenceVersionMutation {
 
 // Save creates the EvidenceVersion in the database.
 func (_c *EvidenceVersionCreate) Save(ctx context.Context) (*EvidenceVersion, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -327,7 +329,7 @@ func (_c *EvidenceVersionCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *EvidenceVersionCreate) defaults() {
+func (_c *EvidenceVersionCreate) defaults() error {
 	if _, ok := _c.mutation.Version(); !ok {
 		v := evidenceversion.DefaultVersion
 		_c.mutation.SetVersion(v)
@@ -357,9 +359,13 @@ func (_c *EvidenceVersionCreate) defaults() {
 		_c.mutation.SetLimitations(v)
 	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if evidenceversion.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized evidenceversion.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := evidenceversion.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.

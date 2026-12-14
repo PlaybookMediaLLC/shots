@@ -12,6 +12,7 @@ import (
 	entgo "entgo.io/ent"
 	"entgo.io/ent/dialect"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/tenantctx"
 	"github.com/jackc/pgx/v5/pgconn"
 )
 
@@ -558,7 +559,8 @@ func TestNewClientAppliesHooksAndInterceptors(t *testing.T) {
 		})),
 	)
 
-	if _, err := client.Campaign.Query().All(context.Background()); !errors.Is(err, sentinelQueryErr) {
+	ctx := tenantctx.WithTenantViewer(context.Background(), tenantctx.TenantViewer{OrganizationID: "org_1"})
+	if _, err := client.Campaign.Query().All(ctx); !errors.Is(err, sentinelQueryErr) {
 		t.Fatalf("expected interceptor error, got %v", err)
 	}
 	if !interceptorCalled {
@@ -570,7 +572,7 @@ func TestNewClientAppliesHooksAndInterceptors(t *testing.T) {
 		SetOrganizationID("org_1").
 		SetName("Launch").
 		SetObjective("Grow").
-		Save(context.Background())
+		Save(ctx)
 	if !errors.Is(err, sentinelHookErr) {
 		t.Fatalf("expected hook error, got %v", err)
 	}

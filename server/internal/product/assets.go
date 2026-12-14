@@ -96,6 +96,7 @@ func decodeAssetCursor(value, org, kind, sort string) (*assetCursor, error) {
 }
 
 func (c *Configuration) ListAssets(ctx context.Context, actor Actor, options AssetListOptions) (*AssetPage, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.AuthorizeRead(ctx, actor); err != nil {
 		return nil, err
 	}
@@ -212,6 +213,7 @@ const (
 )
 
 func (c *Configuration) DeleteAsset(ctx context.Context, actor Actor, assetID string) (AssetDeletionResult, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeRoles(ctx, actor,
 		"owner", "admin", "creator"); err != nil {
 		return "", err

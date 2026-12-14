@@ -126,6 +126,7 @@ func automationSourceAccess(ctx context.Context, client *ent.Client, source *ent
 }
 
 func (c *Configuration) ListReleaseAutomations(ctx context.Context, actor Actor) ([]AutomationDefinition, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.AuthorizeRead(ctx, actor); err != nil {
 		return nil, err
 	}
@@ -141,6 +142,7 @@ func (c *Configuration) ListReleaseAutomations(ctx context.Context, actor Actor)
 }
 
 func (c *Configuration) SaveReleaseAutomation(ctx context.Context, actor Actor, input SaveAutomationInput) (*AutomationDefinition, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeAutomationAdmin(ctx, actor); err != nil {
 		return nil, err
 	}
@@ -274,6 +276,7 @@ type AutomationExecutor struct {
 
 // Executor availability is reported from live workers' short capability leases.
 func (c *Configuration) ReleaseAutomationExecutor(ctx context.Context) (AutomationExecutor, error) {
+	ctx = withSystemViewer(ctx, "product:release-automation-executor")
 	leases, err := c.client.ReleaseAutomationExecutor.Query().Where(releaseautomationexecutor.ExpiresAtGT(time.Now())).All(ctx)
 	result := AutomationExecutor{Capabilities: []string{}}
 	if err != nil {
@@ -335,6 +338,7 @@ func requiredCapabilities(graph automation.Graph) []string {
 }
 
 func (c *Configuration) ActivateReleaseAutomation(ctx context.Context, actor Actor, id string, revision int) (*AutomationDefinition, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeAutomationAdmin(ctx, actor); err != nil {
 		return nil, err
 	}
@@ -415,6 +419,7 @@ func (c *Configuration) ActivateReleaseAutomation(ctx context.Context, actor Act
 // AdvertiseReleaseAutomationExecutor renews a capability lease only after a
 // worker starts polling the queue. Expiry disables activation, not history.
 func (c *Configuration) AdvertiseReleaseAutomationExecutor(ctx context.Context, id string, capabilities ...string) error {
+	ctx = withSystemViewer(ctx, "worker:release-automation-executor")
 	expires := time.Now().Add(time.Minute)
 	if capabilities == nil {
 		capabilities = []string{}
@@ -444,6 +449,7 @@ func automationVersion(row *ent.ReleaseAutomationVersion) AutomationVersion {
 }
 
 func (c *Configuration) GetReleaseAutomationVersion(ctx context.Context, actor Actor, id string) (*AutomationVersion, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.AuthorizeRead(ctx, actor); err != nil {
 		return nil, err
 	}
@@ -458,6 +464,7 @@ func (c *Configuration) GetReleaseAutomationVersion(ctx context.Context, actor A
 // ListReleaseAutomationVersions returns a definition's immutable activated
 // revisions, newest first. Runs name the version they executed.
 func (c *Configuration) ListReleaseAutomationVersions(ctx context.Context, actor Actor, definitionID string) ([]AutomationVersion, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.AuthorizeRead(ctx, actor); err != nil {
 		return nil, err
 	}

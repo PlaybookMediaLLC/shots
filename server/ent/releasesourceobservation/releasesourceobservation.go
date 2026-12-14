@@ -79,7 +79,8 @@ func ValidColumn(column string) bool {
 //
 //	import _ "github.com/PlaybookMediaLLC/screenshot-studio/services/ent/runtime"
 var (
-	Hooks [1]ent.Hook
+	Hooks  [2]ent.Hook
+	Policy ent.Policy
 	// EventKeyValidator is a validator for the "event_key" field. It is called by the builders before save.
 	EventKeyValidator func(string) error
 	// ProviderEventIDValidator is a validator for the "provider_event_id" field. It is called by the builders before save.

@@ -92,6 +92,7 @@ type voiceDraftReply struct {
 // consent to remote text processing (V6), draft write permission and AI
 // credits (S18). The note is never changed.
 func (c *Configuration) CreateVoiceDraft(ctx context.Context, actor Actor, noteID string, input VoiceDraftInput) (*VoiceDraftResult, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if voiceSwitchedOff(voiceSwitchDrafts) {
 		return nil, forbidden("Drafts from voice notes are turned off for now.")
 	}

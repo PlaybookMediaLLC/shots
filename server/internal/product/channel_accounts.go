@@ -21,6 +21,7 @@ type ChannelAccountState struct {
 // workspace's connections, by connection ID. Queued means what removing the
 // account would cancel: drafts and scheduled posts.
 func (c *Configuration) ChannelAccountStates(ctx context.Context, organizationID string, connections []*ent.ChannelConnection) (map[string]ChannelAccountState, error) {
+	ctx = ensureOrgViewer(ctx, organizationID)
 	health, err := connectionHealth(ctx, c.client, organizationID, connections)
 	if err != nil {
 		return nil, err
@@ -58,6 +59,7 @@ func (c *Configuration) ChannelAccountStates(ctx context.Context, organizationID
 // and its published posts and receipts stay. An account in another person's
 // private brand is not found.
 func (c *Configuration) RemoveChannelAccount(ctx context.Context, actor Actor, connectionID string) (*SocialSetRemoval, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeDecision(ctx, actor, socialSetManageRoles...); err != nil {
 		return nil, err
 	}
@@ -96,5 +98,6 @@ func (c *Configuration) RemoveChannelAccount(ctx context.Context, actor Actor, c
 // AuthorizeChannelManage admits a signed-in owner or admin, who manage the
 // workspace's connected accounts.
 func (c *Configuration) AuthorizeChannelManage(ctx context.Context, actor Actor) error {
+	ctx = ensureActorViewer(ctx, actor)
 	return c.authorizeDecision(ctx, actor, socialSetManageRoles...)
 }

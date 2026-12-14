@@ -85,7 +85,8 @@ func ValidColumn(column string) bool {
 //
 //	import _ "github.com/PlaybookMediaLLC/screenshot-studio/services/ent/runtime"
 var (
-	Hooks [1]ent.Hook
+	Hooks  [2]ent.Hook
+	Policy ent.Policy
 	// PolicyVersionValidator is a validator for the "policy_version" field. It is called by the builders before save.
 	PolicyVersionValidator func(int) error
 	// DefaultAssertionsConfirmed holds the default value on creation for the "assertions_confirmed" field.

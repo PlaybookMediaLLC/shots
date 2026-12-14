@@ -83,7 +83,9 @@ func (_u *PermissionGroupUpdate) Mutation() *PermissionGroupMutation {
 
 // Save executes the query and returns the number of nodes affected by the update operation.
 func (_u *PermissionGroupUpdate) Save(ctx context.Context) (int, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return 0, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -110,11 +112,15 @@ func (_u *PermissionGroupUpdate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *PermissionGroupUpdate) defaults() {
+func (_u *PermissionGroupUpdate) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if permissiongroup.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized permissiongroup.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := permissiongroup.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
@@ -237,7 +243,9 @@ func (_u *PermissionGroupUpdateOne) Select(field string, fields ...string) *Perm
 
 // Save executes the query and returns the updated PermissionGroup entity.
 func (_u *PermissionGroupUpdateOne) Save(ctx context.Context) (*PermissionGroup, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -264,11 +272,15 @@ func (_u *PermissionGroupUpdateOne) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *PermissionGroupUpdateOne) defaults() {
+func (_u *PermissionGroupUpdateOne) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if permissiongroup.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized permissiongroup.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := permissiongroup.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // Modify adds a statement modifier for attaching custom logic to the UPDATE statement.

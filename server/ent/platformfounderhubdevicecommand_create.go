@@ -122,7 +122,9 @@ func (_c *PlatformFounderHubDeviceCommandCreate) Mutation() *PlatformFounderHubD
 
 // Save creates the PlatformFounderHubDeviceCommand in the database.
 func (_c *PlatformFounderHubDeviceCommandCreate) Save(ctx context.Context) (*PlatformFounderHubDeviceCommand, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -149,7 +151,7 @@ func (_c *PlatformFounderHubDeviceCommandCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *PlatformFounderHubDeviceCommandCreate) defaults() {
+func (_c *PlatformFounderHubDeviceCommandCreate) defaults() error {
 	if _, ok := _c.mutation.Status(); !ok {
 		v := platformfounderhubdevicecommand.DefaultStatus
 		_c.mutation.SetStatus(v)
@@ -163,9 +165,13 @@ func (_c *PlatformFounderHubDeviceCommandCreate) defaults() {
 		_c.mutation.SetResult(v)
 	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if platformfounderhubdevicecommand.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized platformfounderhubdevicecommand.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := platformfounderhubdevicecommand.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.

@@ -16,6 +16,7 @@ type SupportGrantAccess struct {
 }
 
 func (c *Configuration) VerifySupportGrant(ctx context.Context, actor Actor, organizationID, scope string) (*SupportGrantAccess, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if organizationID == "" || scope == "" {
 		return nil, ErrInvalidInput
 	}
@@ -37,6 +38,7 @@ func (c *Configuration) VerifySupportGrant(ctx context.Context, actor Actor, org
 }
 
 func (c *Configuration) RequireEnterpriseFeature(ctx context.Context, actor Actor, feature string) error {
+	ctx = ensureActorViewer(ctx, actor)
 	if feature != "ssoEnabled" && feature != "scimEnabled" {
 		return ErrInvalidInput
 	}

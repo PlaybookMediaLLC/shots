@@ -156,7 +156,9 @@ func (_c *WeeklyDigestRunCreate) Mutation() *WeeklyDigestRunMutation {
 
 // Save creates the WeeklyDigestRun in the database.
 func (_c *WeeklyDigestRunCreate) Save(ctx context.Context) (*WeeklyDigestRun, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -183,7 +185,7 @@ func (_c *WeeklyDigestRunCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *WeeklyDigestRunCreate) defaults() {
+func (_c *WeeklyDigestRunCreate) defaults() error {
 	if _, ok := _c.mutation.Status(); !ok {
 		v := weeklydigestrun.DefaultStatus
 		_c.mutation.SetStatus(v)
@@ -205,13 +207,20 @@ func (_c *WeeklyDigestRunCreate) defaults() {
 		_c.mutation.SetSummary(v)
 	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if weeklydigestrun.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized weeklydigestrun.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := weeklydigestrun.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
 	if _, ok := _c.mutation.UpdatedAt(); !ok {
+		if weeklydigestrun.DefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized weeklydigestrun.DefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := weeklydigestrun.DefaultUpdatedAt()
 		_c.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.

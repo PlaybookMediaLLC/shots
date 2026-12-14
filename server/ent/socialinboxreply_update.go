@@ -234,7 +234,9 @@ func (_u *SocialInboxReplyUpdate) Mutation() *SocialInboxReplyMutation {
 
 // Save executes the query and returns the number of nodes affected by the update operation.
 func (_u *SocialInboxReplyUpdate) Save(ctx context.Context) (int, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return 0, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -261,11 +263,15 @@ func (_u *SocialInboxReplyUpdate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *SocialInboxReplyUpdate) defaults() {
+func (_u *SocialInboxReplyUpdate) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if socialinboxreply.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized socialinboxreply.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := socialinboxreply.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -587,7 +593,9 @@ func (_u *SocialInboxReplyUpdateOne) Select(field string, fields ...string) *Soc
 
 // Save executes the query and returns the updated SocialInboxReply entity.
 func (_u *SocialInboxReplyUpdateOne) Save(ctx context.Context) (*SocialInboxReply, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -614,11 +622,15 @@ func (_u *SocialInboxReplyUpdateOne) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *SocialInboxReplyUpdateOne) defaults() {
+func (_u *SocialInboxReplyUpdateOne) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if socialinboxreply.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized socialinboxreply.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := socialinboxreply.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.

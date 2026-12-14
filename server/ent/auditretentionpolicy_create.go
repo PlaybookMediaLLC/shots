@@ -92,7 +92,9 @@ func (_c *AuditRetentionPolicyCreate) Mutation() *AuditRetentionPolicyMutation {
 
 // Save creates the AuditRetentionPolicy in the database.
 func (_c *AuditRetentionPolicyCreate) Save(ctx context.Context) (*AuditRetentionPolicy, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -119,7 +121,7 @@ func (_c *AuditRetentionPolicyCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *AuditRetentionPolicyCreate) defaults() {
+func (_c *AuditRetentionPolicyCreate) defaults() error {
 	if _, ok := _c.mutation.RetentionDays(); !ok {
 		v := auditretentionpolicy.DefaultRetentionDays
 		_c.mutation.SetRetentionDays(v)
@@ -129,13 +131,20 @@ func (_c *AuditRetentionPolicyCreate) defaults() {
 		_c.mutation.SetLegalHold(v)
 	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if auditretentionpolicy.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized auditretentionpolicy.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := auditretentionpolicy.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
 	if _, ok := _c.mutation.UpdatedAt(); !ok {
+		if auditretentionpolicy.DefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized auditretentionpolicy.DefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := auditretentionpolicy.DefaultUpdatedAt()
 		_c.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.

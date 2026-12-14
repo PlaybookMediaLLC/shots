@@ -292,7 +292,9 @@ func (_c *DocSyncConflictCreate) Mutation() *DocSyncConflictMutation {
 
 // Save creates the DocSyncConflict in the database.
 func (_c *DocSyncConflictCreate) Save(ctx context.Context) (*DocSyncConflict, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -319,7 +321,7 @@ func (_c *DocSyncConflictCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *DocSyncConflictCreate) defaults() {
+func (_c *DocSyncConflictCreate) defaults() error {
 	if _, ok := _c.mutation.BaseMarkdown(); !ok {
 		v := docsyncconflict.DefaultBaseMarkdown
 		_c.mutation.SetBaseMarkdown(v)
@@ -353,9 +355,13 @@ func (_c *DocSyncConflictCreate) defaults() {
 		_c.mutation.SetAutoMergeAvailable(v)
 	}
 	if _, ok := _c.mutation.DetectedAt(); !ok {
+		if docsyncconflict.DefaultDetectedAt == nil {
+			return fmt.Errorf("ent: uninitialized docsyncconflict.DefaultDetectedAt (forgotten import ent/runtime?)")
+		}
 		v := docsyncconflict.DefaultDetectedAt()
 		_c.mutation.SetDetectedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.

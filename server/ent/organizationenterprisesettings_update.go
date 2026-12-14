@@ -91,7 +91,9 @@ func (_u *OrganizationEnterpriseSettingsUpdate) Mutation() *OrganizationEnterpri
 
 // Save executes the query and returns the number of nodes affected by the update operation.
 func (_u *OrganizationEnterpriseSettingsUpdate) Save(ctx context.Context) (int, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return 0, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -118,11 +120,15 @@ func (_u *OrganizationEnterpriseSettingsUpdate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *OrganizationEnterpriseSettingsUpdate) defaults() {
+func (_u *OrganizationEnterpriseSettingsUpdate) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if organizationenterprisesettings.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized organizationenterprisesettings.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := organizationenterprisesettings.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
@@ -251,7 +257,9 @@ func (_u *OrganizationEnterpriseSettingsUpdateOne) Select(field string, fields .
 
 // Save executes the query and returns the updated OrganizationEnterpriseSettings entity.
 func (_u *OrganizationEnterpriseSettingsUpdateOne) Save(ctx context.Context) (*OrganizationEnterpriseSettings, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -278,11 +286,15 @@ func (_u *OrganizationEnterpriseSettingsUpdateOne) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *OrganizationEnterpriseSettingsUpdateOne) defaults() {
+func (_u *OrganizationEnterpriseSettingsUpdateOne) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if organizationenterprisesettings.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized organizationenterprisesettings.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := organizationenterprisesettings.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // Modify adds a statement modifier for attaching custom logic to the UPDATE statement.

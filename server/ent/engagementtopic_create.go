@@ -124,7 +124,9 @@ func (_c *EngagementTopicCreate) Mutation() *EngagementTopicMutation {
 
 // Save creates the EngagementTopic in the database.
 func (_c *EngagementTopicCreate) Save(ctx context.Context) (*EngagementTopic, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -151,7 +153,7 @@ func (_c *EngagementTopicCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *EngagementTopicCreate) defaults() {
+func (_c *EngagementTopicCreate) defaults() error {
 	if _, ok := _c.mutation.Sources(); !ok {
 		v := engagementtopic.DefaultSources
 		_c.mutation.SetSources(v)
@@ -161,13 +163,20 @@ func (_c *EngagementTopicCreate) defaults() {
 		_c.mutation.SetActive(v)
 	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if engagementtopic.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized engagementtopic.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := engagementtopic.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
 	if _, ok := _c.mutation.UpdatedAt(); !ok {
+		if engagementtopic.DefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized engagementtopic.DefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := engagementtopic.DefaultUpdatedAt()
 		_c.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.

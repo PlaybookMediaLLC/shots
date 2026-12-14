@@ -218,7 +218,9 @@ func (_c *DocSyncBindingCreate) Mutation() *DocSyncBindingMutation {
 
 // Save creates the DocSyncBinding in the database.
 func (_c *DocSyncBindingCreate) Save(ctx context.Context) (*DocSyncBinding, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -245,7 +247,7 @@ func (_c *DocSyncBindingCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *DocSyncBindingCreate) defaults() {
+func (_c *DocSyncBindingCreate) defaults() error {
 	if _, ok := _c.mutation.DisplayName(); !ok {
 		v := docsyncbinding.DefaultDisplayName
 		_c.mutation.SetDisplayName(v)
@@ -271,13 +273,20 @@ func (_c *DocSyncBindingCreate) defaults() {
 		_c.mutation.SetStatus(v)
 	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if docsyncbinding.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized docsyncbinding.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := docsyncbinding.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
 	if _, ok := _c.mutation.UpdatedAt(); !ok {
+		if docsyncbinding.DefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized docsyncbinding.DefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := docsyncbinding.DefaultUpdatedAt()
 		_c.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.

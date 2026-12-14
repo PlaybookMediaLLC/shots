@@ -104,7 +104,9 @@ func (_c *ReleaseClaimCreate) Mutation() *ReleaseClaimMutation {
 
 // Save creates the ReleaseClaim in the database.
 func (_c *ReleaseClaimCreate) Save(ctx context.Context) (*ReleaseClaim, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -131,11 +133,15 @@ func (_c *ReleaseClaimCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *ReleaseClaimCreate) defaults() {
+func (_c *ReleaseClaimCreate) defaults() error {
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if releaseclaim.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized releaseclaim.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := releaseclaim.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.

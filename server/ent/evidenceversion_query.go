@@ -4,6 +4,7 @@ package ent
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"math"
 
@@ -329,6 +330,12 @@ func (_q *EvidenceVersionQuery) prepareQuery(ctx context.Context) error {
 			return err
 		}
 		_q.sql = prev
+	}
+	if evidenceversion.Policy == nil {
+		return errors.New("ent: uninitialized evidenceversion.Policy (forgotten import ent/runtime?)")
+	}
+	if err := evidenceversion.Policy.EvalQuery(ctx, _q); err != nil {
+		return err
 	}
 	return nil
 }

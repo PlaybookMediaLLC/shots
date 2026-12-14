@@ -111,7 +111,7 @@ func newStubClient(t *testing.T, h *stubQueryHarness, opts ...interceptors.Optio
 func TestSoftDeleteInterceptorFiltersAndHonorsIncludeSoftDeleted(t *testing.T) {
 	h := &stubQueryHarness{}
 	client := newStubClient(t, h)
-	ctx := context.Background()
+	ctx := tenantctx.WithSystemViewer(context.Background(), tenantctx.SystemViewer{Reason: "test:softdelete"})
 
 	// SocialSet query appends `"deletedAt" IS NULL`.
 	h.reset()
@@ -159,7 +159,7 @@ func TestSoftDeleteInterceptorFiltersAndHonorsIncludeSoftDeleted(t *testing.T) {
 func TestDefaultLimitInterceptorCapsUnboundedAllWithoutBreakingOtherOps(t *testing.T) {
 	h := &stubQueryHarness{}
 	client := newStubClient(t, h)
-	ctx := context.Background()
+	ctx := tenantctx.WithSystemViewer(context.Background(), tenantctx.SystemViewer{Reason: "test:default-limit"})
 
 	// 1. Unbounded All() gets LIMIT 500.
 	h.reset()
@@ -405,7 +405,7 @@ func TestReadOnlyGuardInterceptorAndConcurrency(t *testing.T) {
 		AllowDiagnosticPaths: true,
 	}))
 
-	ctx := context.Background()
+	ctx := tenantctx.WithSystemViewer(context.Background(), tenantctx.SystemViewer{Reason: "test:readonly-guard"})
 
 	// Normal mode succeeds.
 	if _, err := client.Campaign.Query().All(ctx); err != nil {

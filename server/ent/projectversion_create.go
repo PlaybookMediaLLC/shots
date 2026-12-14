@@ -108,7 +108,9 @@ func (_c *ProjectVersionCreate) Mutation() *ProjectVersionMutation {
 
 // Save creates the ProjectVersion in the database.
 func (_c *ProjectVersionCreate) Save(ctx context.Context) (*ProjectVersion, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -135,11 +137,15 @@ func (_c *ProjectVersionCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *ProjectVersionCreate) defaults() {
+func (_c *ProjectVersionCreate) defaults() error {
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if projectversion.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized projectversion.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := projectversion.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.

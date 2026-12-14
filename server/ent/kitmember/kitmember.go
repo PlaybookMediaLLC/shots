@@ -63,7 +63,8 @@ func ValidColumn(column string) bool {
 //
 //	import _ "github.com/PlaybookMediaLLC/screenshot-studio/services/ent/runtime"
 var (
-	Hooks [1]ent.Hook
+	Hooks  [2]ent.Hook
+	Policy ent.Policy
 	// DisplayOrderValidator is a validator for the "display_order" field. It is called by the builders before save.
 	DisplayOrderValidator func(int) error
 	// DefaultCreatedAt holds the default value on creation for the "created_at" field.

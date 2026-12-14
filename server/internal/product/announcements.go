@@ -101,6 +101,7 @@ func announcement(row *ent.CustomerCommunication) Announcement {
 }
 
 func (c *Configuration) ListAnnouncements(ctx context.Context, actor Actor, limit int) ([]AnnouncementListItem, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeRoles(ctx, actor, announcementRoles...); err != nil {
 		return nil, err
 	}
@@ -174,6 +175,7 @@ func (c *Configuration) audienceReach(ctx context.Context, org string) (int, err
 }
 
 func (c *Configuration) GetAudienceReach(ctx context.Context, actor Actor) (int, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeRoles(ctx, actor, announcementRoles...); err != nil {
 		return 0, err
 	}
@@ -185,6 +187,7 @@ func (c *Configuration) GetAudienceReach(ctx context.Context, actor Actor) (int,
 // and empty audiences are refused; a repeated idempotency key returns the
 // original announcement.
 func (c *Configuration) ScheduleAnnouncement(ctx context.Context, actor Actor, input ScheduleAnnouncementInput) (*AnnouncementSchedule, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeDecision(ctx, actor, announcementRoles...); err != nil {
 		return nil, err
 	}
@@ -292,6 +295,7 @@ type ScheduleBroadcastInput struct {
 // broadcast. Preserves publish:manage decision auth, non-empty audience checks,
 // idempotency, QuotaEmails charging/refund, and audit logging with zero orphans.
 func (c *Configuration) ScheduleEmailBroadcast(ctx context.Context, actor Actor, input ScheduleBroadcastInput) (*AnnouncementSchedule, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeDecision(ctx, actor, announcementRoles...); err != nil {
 		return nil, err
 	}
@@ -405,6 +409,7 @@ func (c *Configuration) ScheduleEmailBroadcast(ctx context.Context, actor Actor,
 // did. Once delivery claims it the messages may already be with the provider,
 // so a later cancel would report a stop that did not happen.
 func (c *Configuration) CancelAnnouncement(ctx context.Context, actor Actor, id string) (bool, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeDecision(ctx, actor, announcementRoles...); err != nil {
 		return false, err
 	}
@@ -428,6 +433,7 @@ func (c *Configuration) CancelAnnouncement(ctx context.Context, actor Actor, id 
 }
 
 func (c *Configuration) ListAudienceSubscribers(ctx context.Context, actor Actor, includeUnsubscribed bool, limit int) ([]AudienceSubscriberRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeRoles(ctx, actor, announcementRoles...); err != nil {
 		return nil, err
 	}
@@ -455,6 +461,7 @@ func (c *Configuration) ListAudienceSubscribers(ctx context.Context, actor Actor
 // re-importing a list must not resurrect consent for someone who unsubscribed.
 // Addresses are lowercased so case variants cannot bypass an unsubscribe.
 func (c *Configuration) AddAudienceSubscribers(ctx context.Context, actor Actor, subscribers []AudienceSubscriberInput) (*AudienceAddition, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeRoles(ctx, actor, announcementRoles...); err != nil {
 		return nil, err
 	}
@@ -531,6 +538,7 @@ func (c *Configuration) AddAudienceSubscribers(ctx context.Context, actor Actor,
 // recorded even while a deletion is pending (and could still be cancelled).
 // Idempotent: a repeat keeps the original timestamp and writes no audit.
 func (c *Configuration) UnsubscribeAudienceMember(ctx context.Context, actor Actor, email string) error {
+	ctx = ensureActorViewer(ctx, actor)
 	if actor.Kind != "service" || actor.OrganizationID == "" {
 		return publishing.ErrForbidden
 	}

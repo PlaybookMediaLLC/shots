@@ -178,7 +178,9 @@ func (_c *CaptureQualityReportCreate) Mutation() *CaptureQualityReportMutation {
 
 // Save creates the CaptureQualityReport in the database.
 func (_c *CaptureQualityReportCreate) Save(ctx context.Context) (*CaptureQualityReport, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -205,7 +207,7 @@ func (_c *CaptureQualityReportCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *CaptureQualityReportCreate) defaults() {
+func (_c *CaptureQualityReportCreate) defaults() error {
 	if _, ok := _c.mutation.PixelBlankPass(); !ok {
 		v := capturequalityreport.DefaultPixelBlankPass
 		_c.mutation.SetPixelBlankPass(v)
@@ -227,9 +229,13 @@ func (_c *CaptureQualityReportCreate) defaults() {
 		_c.mutation.SetPassed(v)
 	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if capturequalityreport.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized capturequalityreport.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := capturequalityreport.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.

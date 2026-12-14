@@ -120,7 +120,9 @@ func (_c *VoiceSettingsCreate) Mutation() *VoiceSettingsMutation {
 
 // Save creates the VoiceSettings in the database.
 func (_c *VoiceSettingsCreate) Save(ctx context.Context) (*VoiceSettings, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -147,7 +149,7 @@ func (_c *VoiceSettingsCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *VoiceSettingsCreate) defaults() {
+func (_c *VoiceSettingsCreate) defaults() error {
 	if _, ok := _c.mutation.VoiceNotes(); !ok {
 		v := voicesettings.DefaultVoiceNotes
 		_c.mutation.SetVoiceNotes(v)
@@ -165,9 +167,13 @@ func (_c *VoiceSettingsCreate) defaults() {
 		_c.mutation.SetVoiceCommands(v)
 	}
 	if _, ok := _c.mutation.UpdatedAt(); !ok {
+		if voicesettings.DefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized voicesettings.DefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := voicesettings.DefaultUpdatedAt()
 		_c.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.

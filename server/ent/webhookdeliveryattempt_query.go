@@ -4,6 +4,7 @@ package ent
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"math"
 
@@ -329,6 +330,12 @@ func (_q *WebhookDeliveryAttemptQuery) prepareQuery(ctx context.Context) error {
 			return err
 		}
 		_q.sql = prev
+	}
+	if webhookdeliveryattempt.Policy == nil {
+		return errors.New("ent: uninitialized webhookdeliveryattempt.Policy (forgotten import ent/runtime?)")
+	}
+	if err := webhookdeliveryattempt.Policy.EvalQuery(ctx, _q); err != nil {
+		return err
 	}
 	return nil
 }

@@ -166,7 +166,9 @@ func (_c *EvidenceSourceCreate) Mutation() *EvidenceSourceMutation {
 
 // Save creates the EvidenceSource in the database.
 func (_c *EvidenceSourceCreate) Save(ctx context.Context) (*EvidenceSource, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -193,7 +195,7 @@ func (_c *EvidenceSourceCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *EvidenceSourceCreate) defaults() {
+func (_c *EvidenceSourceCreate) defaults() error {
 	if _, ok := _c.mutation.AccessClass(); !ok {
 		v := evidencesource.DefaultAccessClass
 		_c.mutation.SetAccessClass(v)
@@ -207,9 +209,13 @@ func (_c *EvidenceSourceCreate) defaults() {
 		_c.mutation.SetChangeSequence(v)
 	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if evidencesource.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized evidencesource.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := evidencesource.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.

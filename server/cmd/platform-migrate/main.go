@@ -10,6 +10,7 @@ import (
 
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/authstore"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/database"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/tenantctx"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/platformmigrations"
 )
 
@@ -17,6 +18,7 @@ func main() {
 	flag.Parse()
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 	defer cancel()
+	ctx = tenantctx.WithSystemViewer(ctx, tenantctx.SystemViewer{Reason: "cmd:platform-migrate", Source: "platform-migrate"})
 	migratePool := database.PoolConfig{
 		MaxOpenConns:     2,
 		MaxIdleConns:     1,

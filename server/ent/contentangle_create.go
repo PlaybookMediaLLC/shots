@@ -94,7 +94,9 @@ func (_c *ContentAngleCreate) Mutation() *ContentAngleMutation {
 
 // Save creates the ContentAngle in the database.
 func (_c *ContentAngleCreate) Save(ctx context.Context) (*ContentAngle, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -121,15 +123,22 @@ func (_c *ContentAngleCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *ContentAngleCreate) defaults() {
+func (_c *ContentAngleCreate) defaults() error {
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if contentangle.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized contentangle.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := contentangle.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
 	if _, ok := _c.mutation.UpdatedAt(); !ok {
+		if contentangle.DefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized contentangle.DefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := contentangle.DefaultUpdatedAt()
 		_c.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.

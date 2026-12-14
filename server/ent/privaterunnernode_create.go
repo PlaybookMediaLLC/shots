@@ -162,7 +162,9 @@ func (_c *PrivateRunnerNodeCreate) Mutation() *PrivateRunnerNodeMutation {
 
 // Save creates the PrivateRunnerNode in the database.
 func (_c *PrivateRunnerNodeCreate) Save(ctx context.Context) (*PrivateRunnerNode, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -189,19 +191,26 @@ func (_c *PrivateRunnerNodeCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *PrivateRunnerNodeCreate) defaults() {
+func (_c *PrivateRunnerNodeCreate) defaults() error {
 	if _, ok := _c.mutation.Status(); !ok {
 		v := privaterunnernode.DefaultStatus
 		_c.mutation.SetStatus(v)
 	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if privaterunnernode.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized privaterunnernode.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := privaterunnernode.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
 	if _, ok := _c.mutation.UpdatedAt(); !ok {
+		if privaterunnernode.DefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized privaterunnernode.DefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := privaterunnernode.DefaultUpdatedAt()
 		_c.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.

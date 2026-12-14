@@ -314,7 +314,9 @@ func (_u *CaptureJobUpdate) Mutation() *CaptureJobMutation {
 
 // Save executes the query and returns the number of nodes affected by the update operation.
 func (_u *CaptureJobUpdate) Save(ctx context.Context) (int, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return 0, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -341,11 +343,15 @@ func (_u *CaptureJobUpdate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *CaptureJobUpdate) defaults() {
+func (_u *CaptureJobUpdate) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if capturejob.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized capturejob.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := capturejob.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -813,7 +819,9 @@ func (_u *CaptureJobUpdateOne) Select(field string, fields ...string) *CaptureJo
 
 // Save executes the query and returns the updated CaptureJob entity.
 func (_u *CaptureJobUpdateOne) Save(ctx context.Context) (*CaptureJob, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -840,11 +848,15 @@ func (_u *CaptureJobUpdateOne) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *CaptureJobUpdateOne) defaults() {
+func (_u *CaptureJobUpdateOne) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if capturejob.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized capturejob.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := capturejob.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.

@@ -77,6 +77,7 @@ func EmailAuthWorkflow(ctx workflow.Context, input Input) error {
 
 // RequestAuth starts a browser and asks the app for one sign-in email.
 func (a *Activities) RequestAuth(ctx context.Context, input Input) (*product.CaptureAuthStep, error) {
+	ctx = captureViewerContext(ctx, input.OrganizationID)
 	defer keepAlive(ctx)()
 	step, err := a.Store.RequestCaptureAuthChallenge(ctx, input.OrganizationID, input.ID)
 	return step, safeAuthError(err)
@@ -84,6 +85,7 @@ func (a *Activities) RequestAuth(ctx context.Context, input Input) (*product.Cap
 
 // CheckAuth reads the attempt's durable state.
 func (a *Activities) CheckAuth(ctx context.Context, input Input) (*product.CaptureAuthStep, error) {
+	ctx = captureViewerContext(ctx, input.OrganizationID)
 	step, err := a.Store.CheckCaptureAuthAttempt(ctx, input.OrganizationID, input.ID)
 	return step, safeAuthError(err)
 }
@@ -91,6 +93,7 @@ func (a *Activities) CheckAuth(ctx context.Context, input Input) (*product.Captu
 // ApplyAuth consumes the email and commits a verified session. It returns
 // no value, so nothing it read can reach workflow history.
 func (a *Activities) ApplyAuth(ctx context.Context, input Input) error {
+	ctx = captureViewerContext(ctx, input.OrganizationID)
 	defer keepAlive(ctx)()
 	return safeAuthError(a.Store.ApplyCaptureAuthChallenge(ctx, input.OrganizationID, input.ID))
 }

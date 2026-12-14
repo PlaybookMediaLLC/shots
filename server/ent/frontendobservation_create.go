@@ -119,7 +119,9 @@ func (_c *FrontendObservationCreate) Mutation() *FrontendObservationMutation {
 
 // Save creates the FrontendObservation in the database.
 func (_c *FrontendObservationCreate) Save(ctx context.Context) (*FrontendObservation, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -146,15 +148,22 @@ func (_c *FrontendObservationCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *FrontendObservationCreate) defaults() {
+func (_c *FrontendObservationCreate) defaults() error {
 	if _, ok := _c.mutation.ReceivedAt(); !ok {
+		if frontendobservation.DefaultReceivedAt == nil {
+			return fmt.Errorf("ent: uninitialized frontendobservation.DefaultReceivedAt (forgotten import ent/runtime?)")
+		}
 		v := frontendobservation.DefaultReceivedAt()
 		_c.mutation.SetReceivedAt(v)
 	}
 	if _, ok := _c.mutation.ProcessedAt(); !ok {
+		if frontendobservation.DefaultProcessedAt == nil {
+			return fmt.Errorf("ent: uninitialized frontendobservation.DefaultProcessedAt (forgotten import ent/runtime?)")
+		}
 		v := frontendobservation.DefaultProcessedAt()
 		_c.mutation.SetProcessedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.

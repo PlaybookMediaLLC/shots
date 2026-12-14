@@ -292,7 +292,9 @@ func (_u *DocSourceConnectionUpdate) Mutation() *DocSourceConnectionMutation {
 
 // Save executes the query and returns the number of nodes affected by the update operation.
 func (_u *DocSourceConnectionUpdate) Save(ctx context.Context) (int, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return 0, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -319,11 +321,15 @@ func (_u *DocSourceConnectionUpdate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *DocSourceConnectionUpdate) defaults() {
+func (_u *DocSourceConnectionUpdate) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if docsourceconnection.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized docsourceconnection.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := docsourceconnection.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -733,7 +739,9 @@ func (_u *DocSourceConnectionUpdateOne) Select(field string, fields ...string) *
 
 // Save executes the query and returns the updated DocSourceConnection entity.
 func (_u *DocSourceConnectionUpdateOne) Save(ctx context.Context) (*DocSourceConnection, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -760,11 +768,15 @@ func (_u *DocSourceConnectionUpdateOne) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *DocSourceConnectionUpdateOne) defaults() {
+func (_u *DocSourceConnectionUpdateOne) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if docsourceconnection.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized docsourceconnection.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := docsourceconnection.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.

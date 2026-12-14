@@ -39,11 +39,13 @@ type Repository struct{ client *ent.Client }
 func NewRepository(client *ent.Client) *Repository { return &Repository{client: client} }
 
 func (r *Repository) Ping(ctx context.Context) error {
+	ctx = ensureSystemViewer(ctx, "publishing:ping")
 	_, err := r.client.ChannelConnection.Query().Limit(1).IDs(ctx)
 	return err
 }
 
 func (r *Repository) Binding(ctx context.Context, organizationID string) (*ent.SocialTenantBinding, error) {
+	ctx = ensureTenantViewer(ctx, organizationID, nil, "")
 	binding, err := r.client.SocialTenantBinding.Query().Where(socialtenantbinding.ID(organizationID)).Only(ctx)
 	if ent.IsNotFound(err) {
 		return nil, ErrNotFound
@@ -52,6 +54,7 @@ func (r *Repository) Binding(ctx context.Context, organizationID string) (*ent.S
 }
 
 func (r *Repository) CreateConnection(ctx context.Context, actor Actor, input CreateConnectionInput) (*ent.ChannelConnection, error) {
+	ctx = ensureTenantViewer(ctx, actor.Organization, &actor, "")
 	tx, err := r.client.Tx(ctx)
 	if err != nil {
 		return nil, err
@@ -107,6 +110,7 @@ func (r *Repository) CreateConnection(ctx context.Context, actor Actor, input Cr
 
 // SetConnectionProfile records how the account shows on its platform.
 func (r *Repository) SetConnectionProfile(ctx context.Context, id, name, handle, avatar string) (*ent.ChannelConnection, error) {
+	ctx = ensureSystemViewer(ctx, "publishing:set-connection-profile")
 	update := r.client.ChannelConnection.UpdateOneID(id)
 	if name != "" {
 		update.SetDisplayName(name)
@@ -121,6 +125,7 @@ func (r *Repository) SetConnectionProfile(ctx context.Context, id, name, handle,
 }
 
 func (r *Repository) ListConnections(ctx context.Context, organizationID string) ([]*ent.ChannelConnection, error) {
+	ctx = ensureTenantViewer(ctx, organizationID, nil, "")
 	return r.client.ChannelConnection.Query().
 		Where(channelconnection.OrganizationID(organizationID)).
 		Order(ent.Desc(channelconnection.FieldCreatedAt)).
@@ -128,6 +133,7 @@ func (r *Repository) ListConnections(ctx context.Context, organizationID string)
 }
 
 func (r *Repository) CreateScheduledPost(ctx context.Context, actor Actor, input CreateScheduledPostInput) (CreateScheduledPostResult, error) {
+	ctx = ensureTenantViewer(ctx, actor.Organization, &actor, "")
 	existing, err := r.client.ScheduledPost.Query().Where(
 		scheduledpost.OrganizationID(actor.Organization),
 		scheduledpost.ChannelConnectionID(input.ChannelConnectionID),
@@ -290,12 +296,14 @@ func (r *Repository) isEligible(ctx context.Context, organizationID, variantID, 
 // IsEligible rechecks the approved variant and active destination before a
 // product campaign atomically links its post to a canonical scheduled post.
 func (r *Repository) IsEligible(ctx context.Context, organizationID, variantID, connectionID string) (bool, error) {
+	ctx = ensureTenantViewer(ctx, organizationID, nil, "")
 	return r.isEligible(ctx, organizationID, variantID, connectionID)
 }
 
 // ListScheduledPosts reads the schedule, newest first, as viewer may see it:
 // a person sees their own private sets; an API key (viewer "") sees none.
 func (r *Repository) ListScheduledPosts(ctx context.Context, organizationID, viewer string, limit int) ([]*ent.ScheduledPost, error) {
+	ctx = ensureTenantViewer(ctx, organizationID, nil, "")
 	query := r.client.ScheduledPost.Query().Where(scheduledpost.OrganizationID(organizationID))
 	if err := keepVisiblePosts(ctx, r.client, query, organizationID, viewer); err != nil {
 		return nil, err
@@ -328,6 +336,7 @@ func (r *Repository) ListRecoverablePosts(ctx context.Context, since, dueBefore 
 }
 
 func (r *Repository) ListRecoverablePostsAfter(ctx context.Context, since, dueBefore, afterScheduled time.Time, afterID string, limit int) ([]RecoverablePost, error) {
+	ctx = ensureSystemViewer(ctx, "publishing:list-recoverable-posts")
 	query := r.client.ScheduledPost.Query().Where(
 		scheduledpost.StatusEQ(scheduledpost.StatusSCHEDULED),
 		scheduledpost.ScheduledForGTE(since),
@@ -358,6 +367,7 @@ func (r *Repository) ListRecoverablePostsAfter(ctx context.Context, since, dueBe
 }
 
 func (r *Repository) CancelScheduledPost(ctx context.Context, actor Actor, id string) (*ent.ScheduledPost, error) {
+	ctx = ensureTenantViewer(ctx, actor.Organization, &actor, "")
 	tx, err := r.client.Tx(ctx)
 	if err != nil {
 		return nil, err
@@ -441,6 +451,7 @@ func reopenCancelledDraft(ctx context.Context, tx *ent.Tx, post *ent.ScheduledPo
 }
 
 func (r *Repository) Claim(ctx context.Context, id, runID string, now time.Time) (bool, error) {
+	ctx = ensureSystemViewer(ctx, "publishing:claim-post")
 	count, err := r.client.ScheduledPost.Update().Where(
 		scheduledpost.ID(id),
 		scheduledpost.StatusEQ(scheduledpost.StatusSCHEDULED),
@@ -458,6 +469,7 @@ func (r *Repository) Claim(ctx context.Context, id, runID string, now time.Time)
 
 // PostScheduledFor is when a post is due, read again just before it is sent.
 func (r *Repository) PostScheduledFor(ctx context.Context, organizationID, id string) (time.Time, error) {
+	ctx = ensureTenantViewer(ctx, organizationID, nil, "")
 	post, err := r.client.ScheduledPost.Query().Where(
 		scheduledpost.ID(id), scheduledpost.OrganizationID(organizationID),
 	).Select(scheduledpost.FieldScheduledFor).Only(ctx)
@@ -468,6 +480,7 @@ func (r *Repository) PostScheduledFor(ctx context.Context, organizationID, id st
 }
 
 func (r *Repository) LoadPublishJob(ctx context.Context, id, runID string) (PublishJob, error) {
+	ctx = ensureSystemViewer(ctx, "publishing:load-publish-job")
 	post, err := r.client.ScheduledPost.Query().Where(
 		scheduledpost.ID(id),
 		scheduledpost.StatusEQ(scheduledpost.StatusPROCESSING),
@@ -723,6 +736,7 @@ func (r *Repository) loadDraftPublishJob(ctx context.Context, post *ent.Schedule
 
 // RecordThread keeps how far a published post's thread got.
 func (r *Repository) RecordThread(ctx context.Context, postID string, progress postoptions.ThreadProgress) error {
+	ctx = ensureSystemViewer(ctx, "publishing:record-thread")
 	return r.client.ScheduledPost.UpdateOneID(postID).SetThreadProgress(progress).Exec(ctx)
 }
 
@@ -791,6 +805,7 @@ func (r *Repository) workspaceActive(ctx context.Context, organizationID string)
 }
 
 func (r *Repository) StartAttempt(ctx context.Context, post *ent.ScheduledPost, runID string, attemptNumber int) (Attempt, error) {
+	ctx = ensureSystemViewer(ctx, "publishing:start-attempt")
 	tx, err := r.client.Tx(ctx)
 	if err != nil {
 		return Attempt{}, err
@@ -842,6 +857,7 @@ func (r *Repository) StartAttempt(ctx context.Context, post *ent.ScheduledPost, 
 // FailUnknown records that the provider may have published the post. It
 // closes the post's open attempt, whose number may follow an earlier run's.
 func (r *Repository) FailUnknown(ctx context.Context, postID, runID string, _ int, providerMessage string) error {
+	ctx = ensureSystemViewer(ctx, "publishing:fail-unknown")
 	tx, err := r.client.Tx(ctx)
 	if err != nil {
 		return err
@@ -902,6 +918,7 @@ func (r *Repository) FailUnknown(ctx context.Context, postID, runID string, _ in
 }
 
 func (r *Repository) Complete(ctx context.Context, post *ent.ScheduledPost, attempt Attempt, providerPostID, runID string) error {
+	ctx = ensureSystemViewer(ctx, "publishing:complete-post")
 	tx, err := r.client.Tx(ctx)
 	if err != nil {
 		return err
@@ -1110,6 +1127,7 @@ func schedulePendingCrossAccountQuotes(ctx context.Context, tx *ent.Tx, live *en
 }
 
 func (r *Repository) Fail(ctx context.Context, post *ent.ScheduledPost, attempt Attempt, failureCode string, retryAt *time.Time, runID string) error {
+	ctx = ensureSystemViewer(ctx, "publishing:fail-post")
 	tx, err := r.client.Tx(ctx)
 	if err != nil {
 		return err
@@ -1194,6 +1212,7 @@ func (r *Repository) Fail(ctx context.Context, post *ent.ScheduledPost, attempt 
 // CancelIneligible cancels a claimed post that may no longer publish; reason
 // is one of the Failure codes, kept on the post for the person to act on.
 func (r *Repository) CancelIneligible(ctx context.Context, post *ent.ScheduledPost, reason, runID string) error {
+	ctx = ensureSystemViewer(ctx, "publishing:cancel-ineligible")
 	tx, err := r.client.Tx(ctx)
 	if err != nil {
 		return err
@@ -1233,6 +1252,7 @@ func (r *Repository) CancelIneligible(ctx context.Context, post *ent.ScheduledPo
 // media is gone, or it missed its late publication window. Nothing reached
 // the provider, so a person may retry or reschedule it.
 func (r *Repository) FailUnsent(ctx context.Context, post *ent.ScheduledPost, code, runID string) error {
+	ctx = ensureSystemViewer(ctx, "publishing:fail-unsent")
 	tx, err := r.client.Tx(ctx)
 	if err != nil {
 		return err
@@ -1280,6 +1300,7 @@ func (r *Repository) FailUnsent(ctx context.Context, post *ent.ScheduledPost, co
 // sample is random, so posts whose workflows still run (and are skipped)
 // cannot keep the sweep from reaching the rest.
 func (r *Repository) ListStalledPosts(ctx context.Context, before time.Time, limit int) ([]StalledPost, error) {
+	ctx = ensureSystemViewer(ctx, "publishing:list-stalled-posts")
 	posts, err := r.client.ScheduledPost.Query().Where(scheduledpost.StatusEQ(scheduledpost.StatusPROCESSING),
 		scheduledpost.UpdatedAtLT(before), scheduledpost.TriggerRunIDNotNil()).
 		Select(scheduledpost.FieldID, scheduledpost.FieldOrganizationID, scheduledpost.FieldTriggerRunID).
@@ -1300,6 +1321,7 @@ func (r *Repository) ListStalledPosts(ctx context.Context, before time.Time, lim
 // without one nothing was sent, so it is queued again for the dispatcher.
 // It reports "unknown_delivery", "requeued", or "" when the post moved on.
 func (r *Repository) ReleaseStalled(ctx context.Context, postID, runID string) (string, error) {
+	ctx = ensureSystemViewer(ctx, "publishing:release-stalled")
 	tx, err := r.client.Tx(ctx)
 	if err != nil {
 		return "", err
@@ -1390,6 +1412,7 @@ func IsSecretReference(value string) bool {
 // recorded and returns every one's status by key; a replayed plan keeps the
 // receipts it finds.
 func (r *Repository) PlanAutomations(ctx context.Context, organizationID, postID string, receipts []AutomationReceipt) (map[string]string, error) {
+	ctx = ensureTenantViewer(ctx, organizationID, nil, "")
 	tx, err := r.client.Tx(ctx)
 	if err != nil {
 		return nil, err
@@ -1445,6 +1468,7 @@ func (r *Repository) PlanAutomations(ctx context.Context, organizationID, postID
 // AutomationReceipt is a follow-up's status and what it posted; a missing
 // receipt reads as skipped, so a step without one never acts.
 func (r *Repository) AutomationReceipt(ctx context.Context, postID, key string) (string, string, error) {
+	ctx = ensureSystemViewer(ctx, "publishing:automation-receipt")
 	row, err := r.client.PostAutomationRun.Query().
 		Where(postautomationrun.ScheduledPostID(postID), postautomationrun.Key(key)).Only(ctx)
 	if ent.IsNotFound(err) {
@@ -1466,6 +1490,7 @@ func (r *Repository) AutomationReceipt(ctx context.Context, postID, key string) 
 // recorded done even if it was cancelled while in flight: the receipt says
 // what is on the platform.
 func (r *Repository) RecordAutomation(ctx context.Context, postID, key, status, remoteID, failureCode, providerMessage string) (bool, error) {
+	ctx = ensureSystemViewer(ctx, "publishing:record-automation")
 	open := []postautomationrun.Status{postautomationrun.StatusPending}
 	if status == string(postautomationrun.StatusDone) {
 		open = append(open, postautomationrun.StatusCancelled)
@@ -1489,6 +1514,7 @@ func (r *Repository) RecordAutomation(ctx context.Context, postID, key, status, 
 // RecordXLinkOutcome records stripped-link counts on the scheduled post and
 // its open publication attempt, plus whether an X link add-on slot was used.
 func (r *Repository) RecordXLinkOutcome(ctx context.Context, scheduledPostID string, linksStripped int, quotaConsumed bool) error {
+	ctx = ensureSystemViewer(ctx, "publishing:record-x-link-outcome")
 	if scheduledPostID == "" || (linksStripped <= 0 && !quotaConsumed) {
 		return nil
 	}

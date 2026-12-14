@@ -156,7 +156,9 @@ func (_c *CrossAccountQuoteCreate) Mutation() *CrossAccountQuoteMutation {
 
 // Save creates the CrossAccountQuote in the database.
 func (_c *CrossAccountQuoteCreate) Save(ctx context.Context) (*CrossAccountQuote, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -183,7 +185,7 @@ func (_c *CrossAccountQuoteCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *CrossAccountQuoteCreate) defaults() {
+func (_c *CrossAccountQuoteCreate) defaults() error {
 	if _, ok := _c.mutation.DelayMinutes(); !ok {
 		v := crossaccountquote.DefaultDelayMinutes
 		_c.mutation.SetDelayMinutes(v)
@@ -193,13 +195,20 @@ func (_c *CrossAccountQuoteCreate) defaults() {
 		_c.mutation.SetStatus(v)
 	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if crossaccountquote.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized crossaccountquote.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := crossaccountquote.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
 	if _, ok := _c.mutation.UpdatedAt(); !ok {
+		if crossaccountquote.DefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized crossaccountquote.DefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := crossaccountquote.DefaultUpdatedAt()
 		_c.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.

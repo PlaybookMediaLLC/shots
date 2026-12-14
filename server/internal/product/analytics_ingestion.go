@@ -23,6 +23,7 @@ import (
 // RefreshAnalytics is a rate-bounded read from the provider. Publishing permission is
 // required because these calls consume provider quota. It never creates publishing jobs.
 func (c *Configuration) RefreshAnalytics(ctx context.Context, actor Actor, id string) error {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeDecision(ctx, actor, "owner", "admin", "publisher"); err != nil {
 		return err
 	}
@@ -36,6 +37,7 @@ func (c *Configuration) RefreshAnalytics(ctx context.Context, actor Actor, id st
 // CollectDueAnalytics is run by the existing Temporal maintenance worker. A database
 // lease bounds concurrency across replicas, retries, and manual refreshes.
 func (c *Configuration) CollectDueAnalytics(ctx context.Context) (int, error) {
+	ctx = withSystemViewer(ctx, "worker:collect-due-analytics")
 	ctx, cancel := context.WithTimeout(ctx, 8*time.Minute)
 	defer cancel()
 	if c.analytics == nil || c.postMetrics == nil {

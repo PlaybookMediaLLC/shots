@@ -156,6 +156,7 @@ func creativeSetActor(actor Actor) *string {
 }
 
 func (c *Configuration) CreateCreativeSet(ctx context.Context, actor Actor, id, name string, document map[string]any) (*CreativeSetRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	kind := creativeSetKind(document)
 	if err := c.requireCreativeCreation(ctx, actor, kind); err != nil {
 		return nil, err
@@ -230,6 +231,7 @@ func (c *Configuration) CreateCreativeSet(ctx context.Context, actor Actor, id, 
 }
 
 func (c *Configuration) GetCreativeSet(ctx context.Context, actor Actor, id string) (*CreativeSetRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.AuthorizeRead(ctx, actor); err != nil {
 		return nil, err
 	}
@@ -259,6 +261,7 @@ func encodeCreativeSetCursor(row *ent.PlatformCreativeSet, sort string) string {
 }
 
 func (c *Configuration) ListCreativeSets(ctx context.Context, actor Actor, query CreativeSetListQuery) (*CreativeSetPage, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.AuthorizeRead(ctx, actor); err != nil {
 		return nil, err
 	}
@@ -320,6 +323,7 @@ func (c *Configuration) ListCreativeSets(ctx context.Context, actor Actor, query
 }
 
 func (c *Configuration) RenameCreativeSet(ctx context.Context, actor Actor, id, name string) (*CreativeSetRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeRoles(ctx, actor, creativeSetEditRoles...); err != nil {
 		return nil, err
 	}
@@ -439,6 +443,7 @@ func checkpointCreativeSet(ctx context.Context, tx *ent.Tx, actor Actor, row *en
 }
 
 func (c *Configuration) UpdateCreativeSetDocument(ctx context.Context, actor Actor, id string, input CreativeSetDocumentWrite) (*CreativeSetWriteResult, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeRoles(ctx, actor, creativeSetEditRoles...); err != nil {
 		return nil, err
 	}
@@ -483,6 +488,7 @@ func (c *Configuration) UpdateCreativeSetDocument(ctx context.Context, actor Act
 }
 
 func (c *Configuration) DuplicateCreativeSet(ctx context.Context, actor Actor, id string, name *string) (*CreativeSetRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeRoles(ctx, actor, creativeSetEditRoles...); err != nil {
 		return nil, err
 	}
@@ -537,6 +543,7 @@ func (c *Configuration) DuplicateCreativeSet(ctx context.Context, actor Actor, i
 }
 
 func (c *Configuration) ArchiveCreativeSet(ctx context.Context, actor Actor, id string, state ...bool) error {
+	ctx = ensureActorViewer(ctx, actor)
 	archived := len(state) == 0 || state[0]
 	if err := c.authorizeRoles(ctx, actor, creativeSetEditRoles...); err != nil {
 		return err
@@ -583,6 +590,7 @@ func (c *Configuration) requireCreativeSet(ctx context.Context, actor Actor, id 
 }
 
 func (c *Configuration) ListCreativeSetVersions(ctx context.Context, actor Actor, creativeSetID string) ([]CreativeSetVersionRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.AuthorizeRead(ctx, actor); err != nil {
 		return nil, err
 	}
@@ -640,6 +648,7 @@ func (c *Configuration) ListCreativeSetVersions(ctx context.Context, actor Actor
 }
 
 func (c *Configuration) GetCreativeSetVersion(ctx context.Context, actor Actor, creativeSetID, versionID string) (*CreativeSetVersionRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.AuthorizeRead(ctx, actor); err != nil {
 		return nil, err
 	}
@@ -657,6 +666,7 @@ func (c *Configuration) GetCreativeSetVersion(ctx context.Context, actor Actor, 
 
 // CreateCreativeSetVersion names the creativeSet's current document as a version.
 func (c *Configuration) CreateCreativeSetVersion(ctx context.Context, actor Actor, creativeSetID, name string, baseRevision ...int) (*CreativeSetVersionRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeRoles(ctx, actor, creativeSetEditRoles...); err != nil {
 		return nil, err
 	}
@@ -712,6 +722,7 @@ func (c *Configuration) CreateCreativeSetVersion(ctx context.Context, actor Acto
 // as a new revision. A current document no version holds is kept first as an
 // autosave version, so a restore never loses the work it replaces.
 func (c *Configuration) RestoreCreativeSetVersion(ctx context.Context, actor Actor, creativeSetID, versionID string, baseRevision int) (*CreativeSetRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeRoles(ctx, actor, creativeSetEditRoles...); err != nil {
 		return nil, err
 	}

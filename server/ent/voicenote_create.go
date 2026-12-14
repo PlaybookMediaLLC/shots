@@ -234,7 +234,9 @@ func (_c *VoiceNoteCreate) Mutation() *VoiceNoteMutation {
 
 // Save creates the VoiceNote in the database.
 func (_c *VoiceNoteCreate) Save(ctx context.Context) (*VoiceNote, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -261,12 +263,15 @@ func (_c *VoiceNoteCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *VoiceNoteCreate) defaults() {
+func (_c *VoiceNoteCreate) defaults() error {
 	if _, ok := _c.mutation.Title(); !ok {
 		v := voicenote.DefaultTitle
 		_c.mutation.SetTitle(v)
 	}
 	if _, ok := _c.mutation.ReceivedAt(); !ok {
+		if voicenote.DefaultReceivedAt == nil {
+			return fmt.Errorf("ent: uninitialized voicenote.DefaultReceivedAt (forgotten import ent/runtime?)")
+		}
 		v := voicenote.DefaultReceivedAt()
 		_c.mutation.SetReceivedAt(v)
 	}
@@ -279,13 +284,20 @@ func (_c *VoiceNoteCreate) defaults() {
 		_c.mutation.SetRevision(v)
 	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if voicenote.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized voicenote.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := voicenote.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
 	if _, ok := _c.mutation.UpdatedAt(); !ok {
+		if voicenote.DefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized voicenote.DefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := voicenote.DefaultUpdatedAt()
 		_c.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.

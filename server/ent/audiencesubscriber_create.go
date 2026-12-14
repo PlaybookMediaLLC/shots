@@ -132,7 +132,9 @@ func (_c *AudienceSubscriberCreate) Mutation() *AudienceSubscriberMutation {
 
 // Save creates the AudienceSubscriber in the database.
 func (_c *AudienceSubscriberCreate) Save(ctx context.Context) (*AudienceSubscriber, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -159,15 +161,22 @@ func (_c *AudienceSubscriberCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *AudienceSubscriberCreate) defaults() {
+func (_c *AudienceSubscriberCreate) defaults() error {
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if audiencesubscriber.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized audiencesubscriber.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := audiencesubscriber.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
 	if _, ok := _c.mutation.UpdatedAt(); !ok {
+		if audiencesubscriber.DefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized audiencesubscriber.DefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := audiencesubscriber.DefaultUpdatedAt()
 		_c.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.

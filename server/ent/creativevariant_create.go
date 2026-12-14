@@ -202,7 +202,9 @@ func (_c *CreativeVariantCreate) Mutation() *CreativeVariantMutation {
 
 // Save creates the CreativeVariant in the database.
 func (_c *CreativeVariantCreate) Save(ctx context.Context) (*CreativeVariant, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -229,15 +231,22 @@ func (_c *CreativeVariantCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *CreativeVariantCreate) defaults() {
+func (_c *CreativeVariantCreate) defaults() error {
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if creativevariant.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized creativevariant.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := creativevariant.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
 	if _, ok := _c.mutation.UpdatedAt(); !ok {
+		if creativevariant.DefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized creativevariant.DefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := creativevariant.DefaultUpdatedAt()
 		_c.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.

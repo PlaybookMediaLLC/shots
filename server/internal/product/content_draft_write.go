@@ -49,6 +49,7 @@ type ContentDraftPropertiesInput struct {
 // UpdateContentDraftProperties pins, tags or annotates a draft. Tags are
 // added and removed by id, so two people tagging at once both count.
 func (c *Configuration) UpdateContentDraftProperties(ctx context.Context, actor Actor, id string, input ContentDraftPropertiesInput) (*ContentDraftRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeContentDrafts(ctx, actor, true); err != nil {
 		return nil, err
 	}
@@ -155,6 +156,7 @@ type ContentDraftPlanInput struct {
 // scheduled post, so a planned draft cannot publish when its time passes.
 // The plan is kept as a backup, like a schedule.
 func (c *Configuration) PlanContentDraft(ctx context.Context, actor Actor, id string, input ContentDraftPlanInput) (*ContentDraftRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeContentDrafts(ctx, actor, true); err != nil {
 		return nil, err
 	}
@@ -367,11 +369,13 @@ func copiedTitle(title, mark string) string {
 
 // DuplicateContentDraft copies a draft within its social set.
 func (c *Configuration) DuplicateContentDraft(ctx context.Context, actor Actor, id string) (*ContentDraftCopyResult, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	return c.DuplicateContentDraftWithKey(ctx, actor, id, "")
 }
 
 // DuplicateContentDraftWithKey makes retries of a published-content reuse safe.
 func (c *Configuration) DuplicateContentDraftWithKey(ctx context.Context, actor Actor, id, key string) (*ContentDraftCopyResult, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeContentDrafts(ctx, actor, true); err != nil {
 		return nil, err
 	}
@@ -420,6 +424,7 @@ func (c *Configuration) DuplicateContentDraftWithKey(ctx context.Context, actor 
 // write in. Destinations become the set's accounts on the same platforms;
 // tags are matched by name or dropped, as asked.
 func (c *Configuration) CopyContentDraftToSet(ctx context.Context, actor Actor, id string, input ContentDraftCopyInput) (*ContentDraftCopyResult, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeContentDrafts(ctx, actor, true); err != nil {
 		return nil, err
 	}
@@ -487,6 +492,7 @@ func (c *Configuration) CopyContentDraftToSet(ctx context.Context, actor Actor, 
 // RecoverContentDraftRevision makes a new draft from a backup. The source
 // draft is left exactly as it is, and the new one has no publication state.
 func (c *Configuration) RecoverContentDraftRevision(ctx context.Context, actor Actor, draftID, revisionID string) (*ContentDraftCopyResult, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeContentDrafts(ctx, actor, true); err != nil {
 		return nil, err
 	}
@@ -620,6 +626,7 @@ var activityMetadataKeys = []string{"action", "cancelledPostIds", "changed", "cl
 // first (by time, then id). cursor is the previous page's NextCursor, or empty.
 // Reading a draft writes nothing, so viewing is never activity.
 func (c *Configuration) ListContentDraftActivity(ctx context.Context, actor Actor, draftID, cursor string) (*ContentDraftActivityPage, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeContentDrafts(ctx, actor, false); err != nil {
 		return nil, err
 	}
@@ -736,6 +743,7 @@ func (c *Configuration) visibleSet(ctx context.Context, actor Actor, setID strin
 
 // ListContentDraftTags lists a set's tags, oldest first.
 func (c *Configuration) ListContentDraftTags(ctx context.Context, actor Actor, setID string) ([]ContentDraftTagRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeContentDrafts(ctx, actor, false); err != nil {
 		return nil, err
 	}
@@ -775,6 +783,7 @@ func tagFields(input ContentDraftTagInput, create bool) (string, string, error) 
 
 // CreateContentDraftTag adds a tag to a set; names are unique within a set.
 func (c *Configuration) CreateContentDraftTag(ctx context.Context, actor Actor, setID string, input ContentDraftTagInput) (*ContentDraftTagRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeContentDrafts(ctx, actor, true); err != nil {
 		return nil, err
 	}
@@ -809,6 +818,7 @@ func (c *Configuration) CreateContentDraftTag(ctx context.Context, actor Actor, 
 
 // UpdateContentDraftTag renames or recolours a set's tag.
 func (c *Configuration) UpdateContentDraftTag(ctx context.Context, actor Actor, setID, tagID string, input ContentDraftTagInput) (*ContentDraftTagRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeContentDrafts(ctx, actor, true); err != nil {
 		return nil, err
 	}
@@ -847,6 +857,7 @@ func (c *Configuration) UpdateContentDraftTag(ctx context.Context, actor Actor, 
 
 // DeleteContentDraftTag removes a tag and takes it off the set's drafts.
 func (c *Configuration) DeleteContentDraftTag(ctx context.Context, actor Actor, setID, tagID string) error {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeContentDrafts(ctx, actor, true); err != nil {
 		return err
 	}
@@ -899,6 +910,7 @@ func finisherRecord(row *ent.ContentDraftFinisher) ContentDraftFinisherRecord {
 
 // ListContentDraftFinishers lists a set's finishers, oldest first.
 func (c *Configuration) ListContentDraftFinishers(ctx context.Context, actor Actor, setID string) ([]ContentDraftFinisherRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeContentDrafts(ctx, actor, false); err != nil {
 		return nil, err
 	}
@@ -936,6 +948,7 @@ func finisherFields(input ContentDraftFinisherInput, create bool) error {
 
 // CreateContentDraftFinisher adds a finisher to a set.
 func (c *Configuration) CreateContentDraftFinisher(ctx context.Context, actor Actor, setID string, input ContentDraftFinisherInput) (*ContentDraftFinisherRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeContentDrafts(ctx, actor, true); err != nil {
 		return nil, err
 	}
@@ -960,6 +973,7 @@ func (c *Configuration) CreateContentDraftFinisher(ctx context.Context, actor Ac
 
 // UpdateContentDraftFinisher edits a set's finisher.
 func (c *Configuration) UpdateContentDraftFinisher(ctx context.Context, actor Actor, setID, finisherID string, input ContentDraftFinisherInput) (*ContentDraftFinisherRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeContentDrafts(ctx, actor, true); err != nil {
 		return nil, err
 	}
@@ -997,6 +1011,7 @@ func (c *Configuration) UpdateContentDraftFinisher(ctx context.Context, actor Ac
 
 // DeleteContentDraftFinisher removes a set's finisher.
 func (c *Configuration) DeleteContentDraftFinisher(ctx context.Context, actor Actor, setID, finisherID string) error {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeContentDrafts(ctx, actor, true); err != nil {
 		return err
 	}

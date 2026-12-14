@@ -189,7 +189,9 @@ func (_c *KitArtifactRevisionCreate) Mutation() *KitArtifactRevisionMutation {
 
 // Save creates the KitArtifactRevision in the database.
 func (_c *KitArtifactRevisionCreate) Save(ctx context.Context) (*KitArtifactRevision, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -216,7 +218,7 @@ func (_c *KitArtifactRevisionCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *KitArtifactRevisionCreate) defaults() {
+func (_c *KitArtifactRevisionCreate) defaults() error {
 	if _, ok := _c.mutation.OutputBytes(); !ok {
 		v := kitartifactrevision.DefaultOutputBytes
 		_c.mutation.SetOutputBytes(v)
@@ -230,9 +232,13 @@ func (_c *KitArtifactRevisionCreate) defaults() {
 		_c.mutation.SetRendererVersion(v)
 	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if kitartifactrevision.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized kitartifactrevision.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := kitartifactrevision.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.

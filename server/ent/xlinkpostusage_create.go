@@ -102,7 +102,9 @@ func (_c *XLinkPostUsageCreate) Mutation() *XLinkPostUsageMutation {
 
 // Save creates the XLinkPostUsage in the database.
 func (_c *XLinkPostUsageCreate) Save(ctx context.Context) (*XLinkPostUsage, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -129,11 +131,15 @@ func (_c *XLinkPostUsageCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *XLinkPostUsageCreate) defaults() {
+func (_c *XLinkPostUsageCreate) defaults() error {
 	if _, ok := _c.mutation.ConsumedAt(); !ok {
+		if xlinkpostusage.DefaultConsumedAt == nil {
+			return fmt.Errorf("ent: uninitialized xlinkpostusage.DefaultConsumedAt (forgotten import ent/runtime?)")
+		}
 		v := xlinkpostusage.DefaultConsumedAt()
 		_c.mutation.SetConsumedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.

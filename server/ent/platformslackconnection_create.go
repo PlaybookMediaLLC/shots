@@ -76,7 +76,9 @@ func (_c *PlatformSlackConnectionCreate) Mutation() *PlatformSlackConnectionMuta
 
 // Save creates the PlatformSlackConnection in the database.
 func (_c *PlatformSlackConnectionCreate) Save(ctx context.Context) (*PlatformSlackConnection, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -103,15 +105,19 @@ func (_c *PlatformSlackConnectionCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *PlatformSlackConnectionCreate) defaults() {
+func (_c *PlatformSlackConnectionCreate) defaults() error {
 	if _, ok := _c.mutation.LegacySocialID(); !ok {
 		v := platformslackconnection.DefaultLegacySocialID
 		_c.mutation.SetLegacySocialID(v)
 	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if platformslackconnection.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized platformslackconnection.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := platformslackconnection.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.

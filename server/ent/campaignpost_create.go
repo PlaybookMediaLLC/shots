@@ -282,7 +282,9 @@ func (_c *CampaignPostCreate) Mutation() *CampaignPostMutation {
 
 // Save creates the CampaignPost in the database.
 func (_c *CampaignPostCreate) Save(ctx context.Context) (*CampaignPost, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -309,19 +311,26 @@ func (_c *CampaignPostCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *CampaignPostCreate) defaults() {
+func (_c *CampaignPostCreate) defaults() error {
 	if _, ok := _c.mutation.Claims(); !ok {
 		v := campaignpost.DefaultClaims
 		_c.mutation.SetClaims(v)
 	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if campaignpost.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized campaignpost.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := campaignpost.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
 	if _, ok := _c.mutation.UpdatedAt(); !ok {
+		if campaignpost.DefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized campaignpost.DefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := campaignpost.DefaultUpdatedAt()
 		_c.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.

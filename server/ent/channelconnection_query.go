@@ -5,6 +5,7 @@ package ent
 import (
 	"context"
 	"database/sql/driver"
+	"errors"
 	"fmt"
 	"math"
 
@@ -367,6 +368,12 @@ func (_q *ChannelConnectionQuery) prepareQuery(ctx context.Context) error {
 			return err
 		}
 		_q.sql = prev
+	}
+	if channelconnection.Policy == nil {
+		return errors.New("ent: uninitialized channelconnection.Policy (forgotten import ent/runtime?)")
+	}
+	if err := channelconnection.Policy.EvalQuery(ctx, _q); err != nil {
+		return err
 	}
 	return nil
 }

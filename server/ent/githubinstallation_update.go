@@ -98,7 +98,9 @@ func (_u *GitHubInstallationUpdate) Mutation() *GitHubInstallationMutation {
 
 // Save executes the query and returns the number of nodes affected by the update operation.
 func (_u *GitHubInstallationUpdate) Save(ctx context.Context) (int, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return 0, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -125,11 +127,15 @@ func (_u *GitHubInstallationUpdate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *GitHubInstallationUpdate) defaults() {
+func (_u *GitHubInstallationUpdate) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if githubinstallation.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized githubinstallation.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := githubinstallation.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -279,7 +285,9 @@ func (_u *GitHubInstallationUpdateOne) Select(field string, fields ...string) *G
 
 // Save executes the query and returns the updated GitHubInstallation entity.
 func (_u *GitHubInstallationUpdateOne) Save(ctx context.Context) (*GitHubInstallation, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -306,11 +314,15 @@ func (_u *GitHubInstallationUpdateOne) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *GitHubInstallationUpdateOne) defaults() {
+func (_u *GitHubInstallationUpdateOne) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if githubinstallation.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized githubinstallation.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := githubinstallation.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.

@@ -179,7 +179,9 @@ func (_c *ReleaseAutomationNodeCreate) Mutation() *ReleaseAutomationNodeMutation
 
 // Save creates the ReleaseAutomationNode in the database.
 func (_c *ReleaseAutomationNodeCreate) Save(ctx context.Context) (*ReleaseAutomationNode, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -206,7 +208,7 @@ func (_c *ReleaseAutomationNodeCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *ReleaseAutomationNodeCreate) defaults() {
+func (_c *ReleaseAutomationNodeCreate) defaults() error {
 	if _, ok := _c.mutation.Status(); !ok {
 		v := releaseautomationnode.DefaultStatus
 		_c.mutation.SetStatus(v)
@@ -228,9 +230,13 @@ func (_c *ReleaseAutomationNodeCreate) defaults() {
 		_c.mutation.SetCharged(v)
 	}
 	if _, ok := _c.mutation.StartedAt(); !ok {
+		if releaseautomationnode.DefaultStartedAt == nil {
+			return fmt.Errorf("ent: uninitialized releaseautomationnode.DefaultStartedAt (forgotten import ent/runtime?)")
+		}
 		v := releaseautomationnode.DefaultStartedAt()
 		_c.mutation.SetStartedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.

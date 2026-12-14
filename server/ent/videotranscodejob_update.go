@@ -163,7 +163,9 @@ func (_u *VideoTranscodeJobUpdate) Mutation() *VideoTranscodeJobMutation {
 
 // Save executes the query and returns the number of nodes affected by the update operation.
 func (_u *VideoTranscodeJobUpdate) Save(ctx context.Context) (int, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return 0, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -190,11 +192,15 @@ func (_u *VideoTranscodeJobUpdate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *VideoTranscodeJobUpdate) defaults() {
+func (_u *VideoTranscodeJobUpdate) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if videotranscodejob.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized videotranscodejob.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := videotranscodejob.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -433,7 +439,9 @@ func (_u *VideoTranscodeJobUpdateOne) Select(field string, fields ...string) *Vi
 
 // Save executes the query and returns the updated VideoTranscodeJob entity.
 func (_u *VideoTranscodeJobUpdateOne) Save(ctx context.Context) (*VideoTranscodeJob, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -460,11 +468,15 @@ func (_u *VideoTranscodeJobUpdateOne) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *VideoTranscodeJobUpdateOne) defaults() {
+func (_u *VideoTranscodeJobUpdateOne) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if videotranscodejob.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized videotranscodejob.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := videotranscodejob.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.

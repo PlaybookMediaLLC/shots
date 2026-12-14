@@ -159,6 +159,7 @@ func (c *Configuration) WithAuthStore(store *authstore.Store) *Configuration {
 }
 
 func (c *Configuration) ExecuteAuthStore(ctx context.Context, request authstore.Request) (*authstore.Result, error) {
+	ctx = withSystemViewer(ctx, "auth:auth-store")
 	if c.authStore == nil {
 		return nil, ErrStorageUnavailable
 	}
@@ -193,10 +194,12 @@ func (c *Configuration) WithObjectStore(objects AssetObjectStore) *Configuration
 }
 
 func (c *Configuration) Authorize(ctx context.Context, actor Actor) error {
+	ctx = ensureActorViewer(ctx, actor)
 	return c.authorizeRoles(ctx, actor, "owner", "admin")
 }
 
 func (c *Configuration) AuthorizeRead(ctx context.Context, actor Actor) error {
+	ctx = ensureActorViewer(ctx, actor)
 	return c.authorizeRoles(ctx, actor, readRoles...)
 }
 
@@ -238,11 +241,13 @@ type CreateBrandKitInput struct {
 }
 
 func (c *Configuration) ListBrandKits(ctx context.Context, organizationID string) ([]*ent.BrandKit, error) {
+	ctx = ensureOrgViewer(ctx, organizationID)
 	return c.client.BrandKit.Query().Where(brandkit.OrganizationID(organizationID)).
 		Order(ent.Asc(brandkit.FieldName), ent.Desc(brandkit.FieldVersion)).Limit(200).All(ctx)
 }
 
 func (c *Configuration) CreateBrandKit(ctx context.Context, actor Actor, input CreateBrandKitInput) (*ent.BrandKit, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	definition, logoAssetID, err := normalizeBrandKitDefinition(input.Definition)
 	if err != nil {
 		return nil, err
@@ -303,6 +308,7 @@ func (c *Configuration) CreateBrandKit(ctx context.Context, actor Actor, input C
 }
 
 func (c *Configuration) GetBrandProfile(ctx context.Context, organizationID string) (*ent.BrandProfile, error) {
+	ctx = ensureOrgViewer(ctx, organizationID)
 	profile, err := c.client.BrandProfile.Query().Where(brandprofile.OrganizationID(organizationID)).Only(ctx)
 	if ent.IsNotFound(err) {
 		return nil, nil
@@ -323,6 +329,7 @@ type UpsertBrandProfileInput struct {
 }
 
 func (c *Configuration) UpsertBrandProfile(ctx context.Context, actor Actor, input UpsertBrandProfileInput) (*ent.BrandProfile, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	terms, err := brand.NormalizeTerms(input.ProhibitedTerms)
 	if err != nil {
 		return nil, invalid("Each prohibited term needs 1 to 100 characters, a reason of at most 300, and a match mode of word or phrase.")
@@ -403,6 +410,7 @@ type UpdateSourceAppInput struct {
 }
 
 func (c *Configuration) CreateSourceApp(ctx context.Context, actor Actor, input CreateSourceAppInput) (*ent.SourceApp, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.requireWorkspaceFeature(ctx, actor.OrganizationID, "source-app:create"); err != nil {
 		return nil, err
 	}
@@ -480,6 +488,7 @@ func (c *Configuration) CreateSourceApp(ctx context.Context, actor Actor, input 
 
 // UpdateSourceApp changes a workspace source's webhook rules.
 func (c *Configuration) UpdateSourceApp(ctx context.Context, actor Actor, sourceAppID string, input UpdateSourceAppInput) (*ent.SourceApp, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	tx, err := c.client.Tx(ctx)
 	if err != nil {
 		return nil, err
@@ -573,11 +582,13 @@ func normalizeCodePathGlobs(raw []string) ([]string, error) {
 }
 
 func (c *Configuration) ListProductSurfaces(ctx context.Context, organizationID string) ([]*ent.ProductSurface, error) {
+	ctx = ensureOrgViewer(ctx, organizationID)
 	return c.client.ProductSurface.Query().Where(productsurface.OrganizationID(organizationID)).
 		Order(ent.Asc(productsurface.FieldName)).Limit(500).All(ctx)
 }
 
 func (c *Configuration) CreateProductSurface(ctx context.Context, actor Actor, input CreateProductSurfaceInput) (*ent.ProductSurface, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	globs, err := normalizeCodePathGlobs(input.CodePathGlobs)
 	if err != nil {
 		return nil, err
@@ -613,6 +624,7 @@ func (c *Configuration) CreateProductSurface(ctx context.Context, actor Actor, i
 }
 
 func (c *Configuration) UpdateProductSurface(ctx context.Context, actor Actor, surfaceID string, input UpdateProductSurfaceInput) (*ent.ProductSurface, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	var normalizedGlobs []string
 	if input.CodePathGlobs != nil {
 		var gErr error
@@ -672,6 +684,7 @@ func (c *Configuration) UpdateProductSurface(ctx context.Context, actor Actor, s
 }
 
 func (c *Configuration) DeleteProductSurface(ctx context.Context, actor Actor, surfaceID string) error {
+	ctx = ensureActorViewer(ctx, actor)
 	tx, err := c.client.Tx(ctx)
 	if err != nil {
 		return err

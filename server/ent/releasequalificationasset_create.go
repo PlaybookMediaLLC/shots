@@ -74,7 +74,9 @@ func (_c *ReleaseQualificationAssetCreate) Mutation() *ReleaseQualificationAsset
 
 // Save creates the ReleaseQualificationAsset in the database.
 func (_c *ReleaseQualificationAssetCreate) Save(ctx context.Context) (*ReleaseQualificationAsset, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -101,11 +103,15 @@ func (_c *ReleaseQualificationAssetCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *ReleaseQualificationAssetCreate) defaults() {
+func (_c *ReleaseQualificationAssetCreate) defaults() error {
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if releasequalificationasset.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized releasequalificationasset.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := releasequalificationasset.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.

@@ -190,6 +190,7 @@ type CampaignListPage struct {
 }
 
 func (c *Configuration) ListCampaigns(ctx context.Context, actor Actor, filters ...CampaignListFilter) ([]CampaignItem, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	page, err := c.listCampaigns(ctx, actor, filters...)
 	if err != nil {
 		return nil, err
@@ -200,6 +201,7 @@ func (c *Configuration) ListCampaigns(ctx context.Context, actor Actor, filters 
 // ListCampaignsPage returns one bounded page of campaigns plus nextCursor when
 // more rows follow.
 func (c *Configuration) ListCampaignsPage(ctx context.Context, actor Actor, filter CampaignListFilter) (*CampaignListPage, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	return c.listCampaigns(ctx, actor, filter)
 }
 
@@ -292,6 +294,7 @@ func (c *Configuration) listCampaigns(ctx context.Context, actor Actor, filters 
 }
 
 func (c *Configuration) GetCampaign(ctx context.Context, actor Actor, id string) (*CampaignDetail, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.AuthorizeRead(ctx, actor); err != nil {
 		return nil, err
 	}
@@ -439,6 +442,7 @@ func validCampaignCreate(input CreateCampaignInput) bool {
 }
 
 func (c *Configuration) CreateCampaign(ctx context.Context, actor Actor, input CreateCampaignInput) (*CampaignDetail, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeRoles(ctx, actor,
 		"owner", "admin", "creator"); err != nil {
 		return nil, err
@@ -621,6 +625,7 @@ type UpdateCampaignPostInput struct {
 // live post cannot change, prohibited terms are refused, and an edit made
 // against older copy is a conflict. It needs release:create.
 func (c *Configuration) UpdateCampaignPost(ctx context.Context, actor Actor, campaignID, postID string, input UpdateCampaignPostInput) (*CampaignPostItem, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeRoles(ctx, actor, launchEditRoles...); err != nil {
 		return nil, err
 	}

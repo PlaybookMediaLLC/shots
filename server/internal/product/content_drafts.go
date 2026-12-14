@@ -664,6 +664,7 @@ func (c *Configuration) draftTagIDs(ctx context.Context, tx *ent.Tx, actor Actor
 }
 
 func (c *Configuration) CreateContentDraft(ctx context.Context, actor Actor, input ContentDraftInput) (*ContentDraftRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeContentDrafts(ctx, actor, true); err != nil {
 		return nil, err
 	}
@@ -946,6 +947,7 @@ func (c *Configuration) createContentDraft(ctx context.Context, tx *ent.Tx, acto
 }
 
 func (c *Configuration) GetContentDraft(ctx context.Context, actor Actor, id string) (*ContentDraftRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeContentDrafts(ctx, actor, false); err != nil {
 		return nil, err
 	}
@@ -1292,6 +1294,7 @@ func (c *Configuration) draftListFilters(ctx context.Context, actor Actor, query
 }
 
 func (c *Configuration) ListContentDrafts(ctx context.Context, actor Actor, query ContentDraftListQuery) (*ContentDraftPage, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeContentDrafts(ctx, actor, false); err != nil {
 		return nil, err
 	}
@@ -1722,6 +1725,7 @@ func (c *Configuration) applyContentDraftUpdate(ctx context.Context, tx *ent.Tx,
 }
 
 func (c *Configuration) UpdateContentDraft(ctx context.Context, actor Actor, id string, input ContentDraftUpdate) (*ContentDraftRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeContentDrafts(ctx, actor, true); err != nil {
 		return nil, err
 	}
@@ -1849,11 +1853,13 @@ func contentDraftMiss(ctx context.Context, tx *ent.Tx, actor Actor, id string) e
 }
 
 func (c *Configuration) DeleteContentDraft(ctx context.Context, actor Actor, id string) error {
+	ctx = ensureActorViewer(ctx, actor)
 	return c.DeleteContentDraftAtVersion(ctx, actor, id, 0, 0)
 }
 
 // DeleteContentDraftAtVersion rejects stale calendar detail panels before deleting content.
 func (c *Configuration) DeleteContentDraftAtVersion(ctx context.Context, actor Actor, id string, version, calendarVersion int) error {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeContentDrafts(ctx, actor, true); err != nil {
 		return err
 	}

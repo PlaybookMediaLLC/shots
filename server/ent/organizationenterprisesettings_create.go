@@ -93,7 +93,9 @@ func (_c *OrganizationEnterpriseSettingsCreate) Mutation() *OrganizationEnterpri
 
 // Save creates the OrganizationEnterpriseSettings in the database.
 func (_c *OrganizationEnterpriseSettingsCreate) Save(ctx context.Context) (*OrganizationEnterpriseSettings, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -120,7 +122,7 @@ func (_c *OrganizationEnterpriseSettingsCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *OrganizationEnterpriseSettingsCreate) defaults() {
+func (_c *OrganizationEnterpriseSettingsCreate) defaults() error {
 	if _, ok := _c.mutation.SSOEnabled(); !ok {
 		v := organizationenterprisesettings.DefaultSSOEnabled
 		_c.mutation.SetSSOEnabled(v)
@@ -130,9 +132,13 @@ func (_c *OrganizationEnterpriseSettingsCreate) defaults() {
 		_c.mutation.SetScimEnabled(v)
 	}
 	if _, ok := _c.mutation.UpdatedAt(); !ok {
+		if organizationenterprisesettings.DefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized organizationenterprisesettings.DefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := organizationenterprisesettings.DefaultUpdatedAt()
 		_c.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.

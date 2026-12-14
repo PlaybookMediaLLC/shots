@@ -24,6 +24,7 @@ type LinkReleaseEvidenceInput struct {
 
 // One retained snapshot can support several releases through explicit bindings.
 func (c *Configuration) LinkReleaseEvidence(ctx context.Context, actor Actor, releaseID, key string, input LinkReleaseEvidenceInput) (*ReadinessMutation, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if !qualificationID(input.EvidenceVersionID) || !boundedEvidenceText(input.Purpose, 1000) {
 		return nil, ErrInvalidInput
 	}
@@ -69,6 +70,7 @@ type ChangeEvidenceAccessInput struct {
 }
 
 func (c *Configuration) ChangeEvidenceAccess(ctx context.Context, actor Actor, releaseID, key string, input ChangeEvidenceAccessInput) (*ReadinessMutation, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if !qualificationID(input.EvidenceVersionID) || !slices.Contains([]string{"CLEAR_FOR_AUDIENCE", "REVOKE_CLEARANCE", "WITHDRAW", "TOMBSTONE"}, input.Action) || !boundedEvidenceText(input.Reason, 8192) || input.AudienceIDs == nil || len(input.AudienceIDs) > 20 || len(sortedUnique(input.AudienceIDs)) != len(input.AudienceIDs) {
 		return nil, ErrInvalidInput
 	}

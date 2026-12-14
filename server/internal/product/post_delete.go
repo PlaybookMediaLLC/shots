@@ -43,6 +43,7 @@ type DeletionRequest struct {
 // people who may publish it, or a key with post:delete), records the audit
 // entry, and starts the workflow that deletes it from its platform.
 func (c *Configuration) DeleteContentDraftPost(ctx context.Context, actor Actor, postID string) (*DeletionRequest, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if c.postDeletions == nil {
 		return nil, ErrPostDeletionNotStarted
 	}

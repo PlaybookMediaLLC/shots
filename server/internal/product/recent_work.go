@@ -51,6 +51,7 @@ func mergeRecentWork(projects, canvases []RecentWorkItem, limit int) []RecentWor
 // ListRecentWork returns the workspace's most recently updated screenshots and
 // canvases without fetching their document columns.
 func (c *Configuration) ListRecentWork(ctx context.Context, actor Actor, limit int) (*RecentWorkPage, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.AuthorizeRead(ctx, actor); err != nil {
 		return nil, err
 	}

@@ -256,6 +256,7 @@ type AnalyticsSettingsInput struct {
 }
 
 func (c *Configuration) UpdateAnalyticsSettings(ctx context.Context, actor Actor, id string, input AnalyticsSettingsInput) (*AnalyticsSettings, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeDecision(ctx, actor, "owner", "admin", "publisher"); err != nil {
 		return nil, err
 	}
@@ -324,6 +325,7 @@ func (c *Configuration) UpdateAnalyticsSettings(ctx context.Context, actor Actor
 
 // RecordAnalyticsSnapshot deduplicates retries, preserves corrections and separates raw counters from rates.
 func (c *Configuration) RecordAnalyticsSnapshot(ctx context.Context, organizationID, connectionID, kind, subjectID string, at, collected time.Time, counters map[string]float64, age int) error {
+	ctx = ensureOrgViewer(ctx, organizationID)
 	if !oneOf(kind, "account", "post") || at.IsZero() || at.After(collected.Add(time.Minute)) {
 		return invalid("Invalid analytics observation.")
 	}
@@ -469,6 +471,7 @@ func followerMetric(snaps []*ent.AnalyticsSnapshot, from, to time.Time, zone *ti
 
 // GetAnalytics reads one authoritative query snapshot. Account switches cannot share a cache key.
 func (c *Configuration) GetAnalytics(ctx context.Context, actor Actor, id string, q AnalyticsQuery) (*AnalyticsReport, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	connection, err := c.analyticsConnection(ctx, actor, id)
 	if err != nil {
 		return nil, err
@@ -784,6 +787,7 @@ func mustDate(value string, zone *time.Location) time.Time {
 
 // GetPublicAnalytics checks revocation on every request; callers must send no-store.
 func (c *Configuration) GetPublicAnalytics(ctx context.Context, token string, q AnalyticsQuery) (*AnalyticsReport, error) {
+	ctx = withSystemViewer(ctx, "product:public-analytics")
 	if len(token) != 32 {
 		return nil, publishing.ErrNotFound
 	}

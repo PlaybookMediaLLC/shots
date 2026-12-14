@@ -60,7 +60,8 @@ func ValidColumn(column string) bool {
 //
 //	import _ "github.com/PlaybookMediaLLC/screenshot-studio/services/ent/runtime"
 var (
-	Hooks [1]ent.Hook
+	Hooks  [2]ent.Hook
+	Policy ent.Policy
 	// AcknowledgedSequenceValidator is a validator for the "acknowledged_sequence" field. It is called by the builders before save.
 	AcknowledgedSequenceValidator func(int64) error
 	// DefaultCreatedAt holds the default value on creation for the "created_at" field.

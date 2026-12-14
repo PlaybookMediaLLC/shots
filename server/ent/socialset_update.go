@@ -370,7 +370,9 @@ func (_u *SocialSetUpdate) Mutation() *SocialSetMutation {
 
 // Save executes the query and returns the number of nodes affected by the update operation.
 func (_u *SocialSetUpdate) Save(ctx context.Context) (int, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return 0, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -397,11 +399,15 @@ func (_u *SocialSetUpdate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *SocialSetUpdate) defaults() {
+func (_u *SocialSetUpdate) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if socialset.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized socialset.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := socialset.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -908,7 +914,9 @@ func (_u *SocialSetUpdateOne) Select(field string, fields ...string) *SocialSetU
 
 // Save executes the query and returns the updated SocialSet entity.
 func (_u *SocialSetUpdateOne) Save(ctx context.Context) (*SocialSet, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -935,11 +943,15 @@ func (_u *SocialSetUpdateOne) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *SocialSetUpdateOne) defaults() {
+func (_u *SocialSetUpdateOne) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if socialset.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized socialset.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := socialset.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.

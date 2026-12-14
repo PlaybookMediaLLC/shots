@@ -14,6 +14,7 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/socialoauthstart"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/socialset"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/socialplatform"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/tenantctx"
 )
 
 var ErrOAuthExchangeUncertain = errors.New("authorization is already being processed or its result is unknown; check the connection before starting a new authorization")
@@ -42,7 +43,7 @@ type OAuthContext struct {
 // person. Every subsequent request rechecks access to this original workspace.
 func (r *Repository) ResolveOAuthContext(ctx context.Context, userID, sessionID, state, provider string) (*OAuthContext, error) {
 	start, err := r.client.SocialOAuthStart.Query().Where(socialoauthstart.ID(state), socialoauthstart.UserID(userID),
-		socialoauthstart.SessionID(sessionID), socialoauthstart.Provider(provider)).Only(ctx)
+		socialoauthstart.SessionID(sessionID), socialoauthstart.Provider(provider)).Only(withSystemViewer(ctx, "auth:oauth-context"))
 	if ent.IsNotFound(err) {
 		return nil, ErrNotFound
 	}
@@ -50,7 +51,8 @@ func (r *Repository) ResolveOAuthContext(ctx context.Context, userID, sessionID,
 		return nil, err
 	}
 	actor := Actor{Organization: start.OrganizationID, UserID: userID, Type: "USER"}
-	if _, err := r.OAuthStart(ctx, actor, sessionID, state, provider, nil); err != nil {
+	scopedCtx := tenantctx.WithTenantViewer(ctx, actor.TenantViewer(sessionID))
+	if _, err := r.OAuthStart(scopedCtx, actor, sessionID, state, provider, nil); err != nil {
 		return nil, err
 	}
 	path := start.ReturnPath
@@ -89,7 +91,7 @@ func (r *Repository) authorizeOAuth(ctx context.Context, actor Actor, sessionID 
 	if _, err := r.AuthorizeSession(ctx, actor.UserID, sessionID); err != nil {
 		return err
 	}
-	allowed, err := r.client.Member.Query().Where(member.OrganizationID(actor.Organization), member.UserID(actor.UserID), member.RoleIn("owner", "admin")).Exist(ctx)
+	allowed, err := r.client.Member.Query().Where(member.OrganizationID(actor.Organization), member.UserID(actor.UserID), member.RoleIn("owner", "admin")).Exist(withSystemViewer(ctx, "auth:oauth-member-check"))
 	if err != nil {
 		return err
 	}
@@ -191,6 +193,7 @@ func oauthAttemptCurrent(start *ent.SocialOAuthStart) bool {
 // ClaimOAuthExchange allows exactly one external code exchange. A crash or
 // ambiguous provider error leaves EXCHANGING, which must never be auto-retried.
 func (r *Repository) ClaimOAuthExchange(ctx context.Context, actor Actor, sessionID, state, provider string) (*schema.SocialOAuthExchange, error) {
+	ctx = ensureTenantViewer(ctx, actor.Organization, &actor, sessionID)
 	tx, err := r.client.Tx(ctx)
 	if err != nil {
 		return nil, err
@@ -220,6 +223,7 @@ func (r *Repository) ClaimOAuthExchange(ctx context.Context, actor Actor, sessio
 // SaveOAuthExchange stores safe identity evidence before the product connection
 // is changed. The callback's next request can recover this result after a crash.
 func (r *Repository) SaveOAuthExchange(ctx context.Context, actor Actor, sessionID, state, provider string, result schema.SocialOAuthExchange) error {
+	ctx = ensureTenantViewer(ctx, actor.Organization, &actor, sessionID)
 	result.Completed = false
 	if result.ID == "" || len(result.ID) > 160 || len(result.Pages) > 500 {
 		return ErrConflict

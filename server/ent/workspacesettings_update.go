@@ -258,7 +258,9 @@ func (_u *WorkspaceSettingsUpdate) Mutation() *WorkspaceSettingsMutation {
 
 // Save executes the query and returns the number of nodes affected by the update operation.
 func (_u *WorkspaceSettingsUpdate) Save(ctx context.Context) (int, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return 0, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -285,11 +287,15 @@ func (_u *WorkspaceSettingsUpdate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *WorkspaceSettingsUpdate) defaults() {
+func (_u *WorkspaceSettingsUpdate) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if workspacesettings.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized workspacesettings.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := workspacesettings.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
@@ -638,7 +644,9 @@ func (_u *WorkspaceSettingsUpdateOne) Select(field string, fields ...string) *Wo
 
 // Save executes the query and returns the updated WorkspaceSettings entity.
 func (_u *WorkspaceSettingsUpdateOne) Save(ctx context.Context) (*WorkspaceSettings, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -665,11 +673,15 @@ func (_u *WorkspaceSettingsUpdateOne) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *WorkspaceSettingsUpdateOne) defaults() {
+func (_u *WorkspaceSettingsUpdateOne) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if workspacesettings.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized workspacesettings.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := workspacesettings.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // Modify adds a statement modifier for attaching custom logic to the UPDATE statement.

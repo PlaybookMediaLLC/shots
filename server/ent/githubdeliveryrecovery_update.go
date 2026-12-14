@@ -132,7 +132,9 @@ func (_u *GitHubDeliveryRecoveryUpdate) Mutation() *GitHubDeliveryRecoveryMutati
 
 // Save executes the query and returns the number of nodes affected by the update operation.
 func (_u *GitHubDeliveryRecoveryUpdate) Save(ctx context.Context) (int, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return 0, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -159,11 +161,15 @@ func (_u *GitHubDeliveryRecoveryUpdate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *GitHubDeliveryRecoveryUpdate) defaults() {
+func (_u *GitHubDeliveryRecoveryUpdate) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if githubdeliveryrecovery.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized githubdeliveryrecovery.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := githubdeliveryrecovery.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
@@ -346,7 +352,9 @@ func (_u *GitHubDeliveryRecoveryUpdateOne) Select(field string, fields ...string
 
 // Save executes the query and returns the updated GitHubDeliveryRecovery entity.
 func (_u *GitHubDeliveryRecoveryUpdateOne) Save(ctx context.Context) (*GitHubDeliveryRecovery, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -373,11 +381,15 @@ func (_u *GitHubDeliveryRecoveryUpdateOne) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *GitHubDeliveryRecoveryUpdateOne) defaults() {
+func (_u *GitHubDeliveryRecoveryUpdateOne) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if githubdeliveryrecovery.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized githubdeliveryrecovery.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := githubdeliveryrecovery.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // Modify adds a statement modifier for attaching custom logic to the UPDATE statement.

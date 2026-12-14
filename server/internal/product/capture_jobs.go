@@ -391,6 +391,7 @@ type CaptureJobRequest struct {
 // RequestCaptureJob runs a recipe now. A test may use a draft and never replaces
 // the surface's current image; any other capture needs an active recipe.
 func (c *Configuration) RequestCaptureJob(ctx context.Context, actor Actor, recipeID string, request CaptureJobRequest) (*CaptureJobRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if (request.Source != "" && request.Source != "manual" && request.Source != "agent") || (request.SourceID != nil && (*request.SourceID == "" || utf8.RuneCountInString(*request.SourceID) > 128)) {
 		return nil, ErrInvalidInput
 	}
@@ -503,6 +504,7 @@ func captureDeploymentKey(deploymentID, recipeID string, generation int) string 
 
 // ListCaptureJobs shows recent jobs to any member.
 func (c *Configuration) ListCaptureJobs(ctx context.Context, actor Actor) ([]CaptureJobRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.AuthorizeRead(ctx, actor); err != nil {
 		return nil, err
 	}
@@ -519,6 +521,7 @@ func (c *Configuration) ListCaptureJobs(ctx context.Context, actor Actor) ([]Cap
 
 // GetCaptureJob reads one job in the workspace.
 func (c *Configuration) GetCaptureJob(ctx context.Context, actor Actor, id string) (*CaptureJobRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.AuthorizeRead(ctx, actor); err != nil {
 		return nil, err
 	}
@@ -538,6 +541,7 @@ func (c *Configuration) GetCaptureJob(ctx context.Context, actor Actor, id strin
 
 // CancelCaptureJob stops a job; a result arriving later cannot commit.
 func (c *Configuration) CancelCaptureJob(ctx context.Context, actor Actor, id string) error {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeAutomationAdmin(ctx, actor); err != nil {
 		return err
 	}
@@ -932,6 +936,7 @@ type captureQualityMeta struct {
 // RunCaptureJob performs one attempt: claim, browse, store, commit. Browser
 // execution may repeat after a crash; the guarantee is one committed output.
 func (c *Configuration) RunCaptureJob(ctx context.Context, org, id string) (*CaptureJobOutcome, error) {
+	ctx = ensureOrgViewer(ctx, org)
 	if !c.CaptureAvailable() {
 		return nil, ErrAuthenticatedCaptureUnavailable
 	}
@@ -1520,6 +1525,7 @@ func (c *Configuration) closeCaptureAttempt(ctx context.Context, attempt *ent.Ca
 // sign-ins past their window, and fails jobs past their deadline. It is safe to
 // run on every worker: each close is idempotent.
 func (c *Configuration) ReclaimCaptureResources(ctx context.Context) error {
+	ctx = withSystemViewer(ctx, "worker:reclaim-capture")
 	now := time.Now().UTC()
 	if err := c.ReclaimCaptureAuthResources(ctx); err != nil {
 		return err

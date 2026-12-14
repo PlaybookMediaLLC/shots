@@ -170,7 +170,9 @@ func (_u *ProductProfileUpdate) Mutation() *ProductProfileMutation {
 
 // Save executes the query and returns the number of nodes affected by the update operation.
 func (_u *ProductProfileUpdate) Save(ctx context.Context) (int, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return 0, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -197,11 +199,15 @@ func (_u *ProductProfileUpdate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *ProductProfileUpdate) defaults() {
+func (_u *ProductProfileUpdate) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if productprofile.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized productprofile.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := productprofile.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
@@ -441,7 +447,9 @@ func (_u *ProductProfileUpdateOne) Select(field string, fields ...string) *Produ
 
 // Save executes the query and returns the updated ProductProfile entity.
 func (_u *ProductProfileUpdateOne) Save(ctx context.Context) (*ProductProfile, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -468,11 +476,15 @@ func (_u *ProductProfileUpdateOne) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *ProductProfileUpdateOne) defaults() {
+func (_u *ProductProfileUpdateOne) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if productprofile.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized productprofile.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := productprofile.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // Modify adds a statement modifier for attaching custom logic to the UPDATE statement.

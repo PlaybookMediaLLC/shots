@@ -494,7 +494,9 @@ func (_c *PlatformAppConnectionCreate) Mutation() *PlatformAppConnectionMutation
 
 // Save creates the PlatformAppConnection in the database.
 func (_c *PlatformAppConnectionCreate) Save(ctx context.Context) (*PlatformAppConnection, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -521,7 +523,7 @@ func (_c *PlatformAppConnectionCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *PlatformAppConnectionCreate) defaults() {
+func (_c *PlatformAppConnectionCreate) defaults() error {
 	if _, ok := _c.mutation.Status(); !ok {
 		v := platformappconnection.DefaultStatus
 		_c.mutation.SetStatus(v)
@@ -547,13 +549,20 @@ func (_c *PlatformAppConnectionCreate) defaults() {
 		_c.mutation.SetAuthStrategy(v)
 	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if platformappconnection.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized platformappconnection.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := platformappconnection.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
 	if _, ok := _c.mutation.UpdatedAt(); !ok {
+		if platformappconnection.DefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized platformappconnection.DefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := platformappconnection.DefaultUpdatedAt()
 		_c.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.

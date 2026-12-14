@@ -4,6 +4,7 @@ package ent
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"math"
 
@@ -329,6 +330,12 @@ func (_q *PlatformFounderHubWorkspaceQuery) prepareQuery(ctx context.Context) er
 			return err
 		}
 		_q.sql = prev
+	}
+	if platformfounderhubworkspace.Policy == nil {
+		return errors.New("ent: uninitialized platformfounderhubworkspace.Policy (forgotten import ent/runtime?)")
+	}
+	if err := platformfounderhubworkspace.Policy.EvalQuery(ctx, _q); err != nil {
+		return err
 	}
 	return nil
 }

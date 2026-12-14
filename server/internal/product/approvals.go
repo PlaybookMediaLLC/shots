@@ -32,6 +32,7 @@ type ApprovalPage struct {
 // cursor is the last post ID of the previous page. Reading the queue needs any
 // role; deciding stays with a person (TransitionCampaignPosts).
 func (c *Configuration) ListPendingApprovals(ctx context.Context, actor Actor, limit int, cursor string) (*ApprovalPage, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.AuthorizeRead(ctx, actor); err != nil {
 		return nil, err
 	}

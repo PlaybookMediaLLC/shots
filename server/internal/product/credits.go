@@ -32,6 +32,7 @@ type CreditGrantResult struct {
 // GrantWorkspaceCredits adds a purchased credit pack once per provider
 // reference; a replay changes nothing and answers with the current balance.
 func (c *Configuration) GrantWorkspaceCredits(ctx context.Context, input CreditGrantInput) (*CreditGrantResult, error) {
+	ctx = withSystemViewer(ctx, "billing:grant-credits")
 	if input.Credits <= 0 || input.Credits > maxQuotaAmount(QuotaAICredits) ||
 		input.OrganizationID == "" || len(input.OrganizationID) > 128 ||
 		input.Provider == "" || len(input.Provider) > 80 || input.Reference == "" || len(input.Reference) > 255 {

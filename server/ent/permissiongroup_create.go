@@ -96,7 +96,9 @@ func (_c *PermissionGroupCreate) Mutation() *PermissionGroupMutation {
 
 // Save creates the PermissionGroup in the database.
 func (_c *PermissionGroupCreate) Save(ctx context.Context) (*PermissionGroup, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -123,19 +125,26 @@ func (_c *PermissionGroupCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *PermissionGroupCreate) defaults() {
+func (_c *PermissionGroupCreate) defaults() error {
 	if _, ok := _c.mutation.IsDefault(); !ok {
 		v := permissiongroup.DefaultIsDefault
 		_c.mutation.SetIsDefault(v)
 	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if permissiongroup.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized permissiongroup.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := permissiongroup.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
 	if _, ok := _c.mutation.UpdatedAt(); !ok {
+		if permissiongroup.DefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized permissiongroup.DefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := permissiongroup.DefaultUpdatedAt()
 		_c.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.

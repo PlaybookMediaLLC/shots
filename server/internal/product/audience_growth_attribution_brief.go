@@ -204,6 +204,7 @@ func validateHTTPURL(raw string) (*url.URL, error) {
 
 // ListShortLinks lists tracked short links for the workspace.
 func (c *Configuration) ListShortLinks(ctx context.Context, actor Actor, limit int) ([]ShortLinkRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeContentDrafts(ctx, actor, false); err != nil {
 		return nil, err
 	}
@@ -226,6 +227,7 @@ func (c *Configuration) ListShortLinks(ctx context.Context, actor Actor, limit i
 // CreateShortLink creates a workspace-scoped tracked redirect link, automatically
 // appending any provided UTM query parameters onto the validated destination URL.
 func (c *Configuration) CreateShortLink(ctx context.Context, actor Actor, input CreateShortLinkInput) (*ShortLinkRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeContentDrafts(ctx, actor, true); err != nil {
 		return nil, err
 	}
@@ -314,6 +316,7 @@ func (c *Configuration) CreateShortLink(ctx context.Context, actor Actor, input 
 // ResolveShortLinkClick looks up a public short link code, increments its click count
 // atomically, and returns the validated destination URL.
 func (c *Configuration) ResolveShortLinkClick(ctx context.Context, code string) (string, error) {
+	ctx = withSystemViewer(ctx, "product:short-link-click")
 	code = strings.TrimSpace(code)
 	if len(code) < 4 || len(code) > 32 {
 		return "", notFound("Short link not found.")
@@ -338,6 +341,7 @@ func (c *Configuration) ResolveShortLinkClick(ctx context.Context, code string) 
 // RecordAttributionEvent stores a public signup/conversion attribution signal
 // (from the embeddable "Where did you hear about us?" widget or signup webhook).
 func (c *Configuration) RecordAttributionEvent(ctx context.Context, orgID string, input AttributionEventInput) error {
+	ctx = ensureOrgViewer(ctx, orgID)
 	orgID = strings.TrimSpace(orgID)
 	if orgID == "" || len(orgID) > 64 {
 		return notFound("Workspace not found.")
@@ -377,6 +381,7 @@ func (c *Configuration) RecordAttributionEvent(ctx context.Context, orgID string
 // GetAttributionSummary returns SQL-aggregated clicks by platform, attributed signups by source,
 // and the top 10 tracked links for the workspace.
 func (c *Configuration) GetAttributionSummary(ctx context.Context, actor Actor, days int) (*AttributionSummary, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeContentDrafts(ctx, actor, false); err != nil {
 		return nil, err
 	}
@@ -462,6 +467,7 @@ func growthBriefRecord(row *ent.GrowthBrief) GrowthBriefRecord {
 
 // ListGrowthBriefs lists recent inspectable weekly growth briefs for a social set.
 func (c *Configuration) ListGrowthBriefs(ctx context.Context, actor Actor, setID string, limit int) ([]GrowthBriefRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeContentDrafts(ctx, actor, false); err != nil {
 		return nil, err
 	}
@@ -489,6 +495,7 @@ func (c *Configuration) ListGrowthBriefs(ctx context.Context, actor Actor, setID
 // GenerateGrowthBrief synthesizes an inspectable, evidence-backed weekly growth brief
 // from published ScheduledPosts, imported AnalyticsPosts, and tracked attribution data.
 func (c *Configuration) GenerateGrowthBrief(ctx context.Context, actor Actor, setID string, days int) (*GrowthBriefRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeContentDrafts(ctx, actor, true); err != nil {
 		return nil, err
 	}
@@ -750,6 +757,7 @@ func (c *Configuration) GenerateGrowthBrief(ctx context.Context, actor Actor, se
 // ApplyGrowthInsight appends an insight's suggested rule directly to the social set's
 // Writing Assistant MemoryRules and marks the insight as applied inside a locked transaction.
 func (c *Configuration) ApplyGrowthInsight(ctx context.Context, actor Actor, setID, briefID, insightID string) (*GrowthBriefRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeWriting(ctx, actor); err != nil {
 		return nil, err
 	}

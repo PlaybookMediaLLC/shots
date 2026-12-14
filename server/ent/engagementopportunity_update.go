@@ -221,7 +221,9 @@ func (_u *EngagementOpportunityUpdate) Mutation() *EngagementOpportunityMutation
 
 // Save executes the query and returns the number of nodes affected by the update operation.
 func (_u *EngagementOpportunityUpdate) Save(ctx context.Context) (int, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return 0, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -248,11 +250,15 @@ func (_u *EngagementOpportunityUpdate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *EngagementOpportunityUpdate) defaults() {
+func (_u *EngagementOpportunityUpdate) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if engagementopportunity.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized engagementopportunity.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := engagementopportunity.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -558,7 +564,9 @@ func (_u *EngagementOpportunityUpdateOne) Select(field string, fields ...string)
 
 // Save executes the query and returns the updated EngagementOpportunity entity.
 func (_u *EngagementOpportunityUpdateOne) Save(ctx context.Context) (*EngagementOpportunity, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -585,11 +593,15 @@ func (_u *EngagementOpportunityUpdateOne) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *EngagementOpportunityUpdateOne) defaults() {
+func (_u *EngagementOpportunityUpdateOne) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if engagementopportunity.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized engagementopportunity.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := engagementopportunity.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.

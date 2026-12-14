@@ -81,6 +81,7 @@ func frontendRecord(s *ent.FrontendSource, name string) FrontendSourceRecord {
 }
 
 func (c *Configuration) FrontendSources(ctx context.Context, actor Actor) ([]FrontendSourceRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.AuthorizeRead(ctx, actor); err != nil {
 		return nil, err
 	}
@@ -120,6 +121,7 @@ func isWebhookOnlyFrontendProvider(provider string) bool {
 }
 
 func (c *Configuration) SaveFrontendSource(ctx context.Context, actor Actor, in FrontendSourceInput) (*FrontendSourceRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeAutomationAdmin(ctx, actor); err != nil {
 		return nil, err
 	}
@@ -269,6 +271,7 @@ func (c *Configuration) SaveFrontendSource(ctx context.Context, actor Actor, in 
 }
 
 func (c *Configuration) FrontendHistory(ctx context.Context, actor Actor, sourceID string) ([]FrontendEvidenceRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.AuthorizeRead(ctx, actor); err != nil {
 		return nil, err
 	}
@@ -309,6 +312,7 @@ func (c *Configuration) FrontendHistory(ctx context.Context, actor Actor, source
 // AcceptFrontendWebhook authenticates before parsing, then commits evidence and
 // alert/workflow intents before acknowledging. Secrets never reach the facade.
 func (c *Configuration) AcceptFrontendWebhook(ctx context.Context, id, signature string, body []byte) error {
+	ctx = withSystemViewer(ctx, "webhook:frontend-deployment")
 	s, err := c.client.FrontendSource.Get(ctx, id)
 	if ent.IsNotFound(err) {
 		return publishing.ErrNotFound

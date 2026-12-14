@@ -150,6 +150,7 @@ func batchRecord(row *ent.ContentBatch, set *ent.SocialSet, count int) ContentBa
 
 // CreateContentBatch starts a batch in a set the actor may write to.
 func (c *Configuration) CreateContentBatch(ctx context.Context, actor Actor, input ContentBatchInput) (*ContentBatchRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeContentDrafts(ctx, actor, true); err != nil {
 		return nil, err
 	}
@@ -173,6 +174,7 @@ func (c *Configuration) CreateContentBatch(ctx context.Context, actor Actor, inp
 
 // ListContentBatches lists the open batches in sets the actor may see.
 func (c *Configuration) ListContentBatches(ctx context.Context, actor Actor) ([]ContentBatchRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeContentDrafts(ctx, actor, false); err != nil {
 		return nil, err
 	}
@@ -240,6 +242,7 @@ func visibleBatch(ctx context.Context, client *ent.Client, actor Actor, id strin
 // GetContentBatch reads a batch with every item, its media, its draft and the
 // draft's scheduled posts.
 func (c *Configuration) GetContentBatch(ctx context.Context, actor Actor, id string) (*ContentBatchRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeContentDrafts(ctx, actor, false); err != nil {
 		return nil, err
 	}
@@ -775,6 +778,7 @@ func checkBatchChannelsPreloaded(p *batchItemPreload, ids []string) ([]string, e
 // (same import key and content) returns as it is; the same key with other
 // content is refused. A batch holds at most contentBatchItemLimit items.
 func (c *Configuration) AddContentBatchItems(ctx context.Context, actor Actor, batchID string, items []ContentBatchItemInput) (*ContentBatchRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeContentDrafts(ctx, actor, true); err != nil {
 		return nil, err
 	}
@@ -969,6 +973,7 @@ func lockedBatchItems(ctx context.Context, tx *ent.Tx, actor Actor, batchID stri
 
 // UpdateContentBatchItem changes a staged item, or a drafted item's time and order.
 func (c *Configuration) UpdateContentBatchItem(ctx context.Context, actor Actor, batchID, itemID string, input ContentBatchItemUpdate) (*ContentBatchItemRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeContentDrafts(ctx, actor, true); err != nil {
 		return nil, err
 	}
@@ -1078,6 +1083,7 @@ type ContentBatchItemPatch struct {
 // UpdateContentBatchItems applies a bulk caption, account or time change as one
 // operation: any refused item refuses them all, so no item is left half applied.
 func (c *Configuration) UpdateContentBatchItems(ctx context.Context, actor Actor, batchID string, patches []ContentBatchItemPatch) (*ContentBatchRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeContentDrafts(ctx, actor, true); err != nil {
 		return nil, err
 	}
@@ -1172,6 +1178,7 @@ func (c *Configuration) batchItemRecord(ctx context.Context, actor Actor, batchI
 
 // RemoveContentBatchItem takes an item out of its batch. A draft it made stays in Write.
 func (c *Configuration) RemoveContentBatchItem(ctx context.Context, actor Actor, batchID, itemID string) error {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeContentDrafts(ctx, actor, true); err != nil {
 		return err
 	}
@@ -1195,6 +1202,7 @@ func (c *Configuration) RemoveContentBatchItem(ctx context.Context, actor Actor,
 
 // ArchiveContentBatch closes a batch; its drafts and posts are unaffected.
 func (c *Configuration) ArchiveContentBatch(ctx context.Context, actor Actor, batchID string) error {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeContentDrafts(ctx, actor, true); err != nil {
 		return err
 	}
@@ -1214,6 +1222,7 @@ func (c *Configuration) ArchiveContentBatch(ctx context.Context, actor Actor, ba
 // either lands before the save reads the item or waits and finds the draft.
 // The item is its own receipt, so once its draft is deleted it can be saved again.
 func (c *Configuration) CreateContentBatchItemDraft(ctx context.Context, actor Actor, batchID, itemID string, input ContentDraftInput) (*ContentBatchItemRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeContentDrafts(ctx, actor, true); err != nil {
 		return nil, err
 	}
@@ -1291,6 +1300,7 @@ type BatchValidationResult struct {
 // resolved in its zone so a skipped or repeated hour is named per item; the
 // queue's slots are rechecked when each item is scheduled.
 func (c *Configuration) ValidateContentBatch(ctx context.Context, actor Actor, batchID string, rows []BatchValidationRow) ([]BatchValidationResult, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	ctx = withDraftCountBudget(ctx) // one check for each target of each row
 	if err := c.authorizeDecision(ctx, actor, "owner", "admin", "publisher"); err != nil {
 		return nil, err

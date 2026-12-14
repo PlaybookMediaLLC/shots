@@ -232,6 +232,7 @@ func (c *Configuration) voiceConflicts(ctx context.Context, organizationID strin
 // ListVoiceNoteIndex returns every note of the member in this workspace,
 // tombstones included, for the phone to compare with its own list.
 func (c *Configuration) ListVoiceNoteIndex(ctx context.Context, actor Actor) ([]VoiceNoteIndexEntry, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.openVoiceNotes(ctx, actor); err != nil {
 		return nil, err
 	}
@@ -251,6 +252,7 @@ func (c *Configuration) ListVoiceNoteIndex(ctx context.Context, actor Actor) ([]
 // ListVoiceNotes is the member's inbox: live notes, newest received first
 // (S14: the server's clock, not the phone's).
 func (c *Configuration) ListVoiceNotes(ctx context.Context, actor Actor, query VoiceNoteListQuery) (*VoiceNotePage, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.openVoiceNotes(ctx, actor); err != nil {
 		return nil, err
 	}
@@ -346,6 +348,7 @@ func (c *Configuration) requireVoiceProject(ctx context.Context, actor Actor, id
 // returns the stored note, whatever it carries now (S1); a deleted note
 // answers 409 and is never recreated (S7, S8). created is false on a replay.
 func (c *Configuration) CreateVoiceNote(ctx context.Context, actor Actor, input CreateVoiceNoteInput) (*VoiceNoteDetail, bool, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.openVoiceNotes(ctx, actor); err != nil {
 		return nil, false, err
 	}
@@ -407,6 +410,7 @@ func (c *Configuration) CreateVoiceNote(ctx context.Context, actor Actor, input 
 
 // GetVoiceNote returns the member's note, or its tombstone.
 func (c *Configuration) GetVoiceNote(ctx context.Context, actor Actor, id string) (*VoiceNoteDetail, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	row, err := c.ownedVoiceNote(ctx, actor, id)
 	if err != nil {
 		return nil, err
@@ -421,6 +425,7 @@ func (c *Configuration) GetVoiceNote(ctx context.Context, actor Actor, id string
 // the last writer wins, and a replay whose values already match changes
 // nothing, not even the revision.
 func (c *Configuration) UpdateVoiceNote(ctx context.Context, actor Actor, id string, input UpdateVoiceNoteInput) (*VoiceNoteDetail, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if _, err := c.liveVoiceNote(ctx, actor, id); err != nil {
 		return nil, err
 	}
@@ -477,6 +482,7 @@ func (c *Configuration) UpdateVoiceNote(ctx context.Context, actor Actor, id str
 // DeleteVoiceNote deletes the member's note: it always succeeds for its
 // owner, replays included, and wins over any older change (plan 5.2).
 func (c *Configuration) DeleteVoiceNote(ctx context.Context, actor Actor, id string) error {
+	ctx = ensureActorViewer(ctx, actor)
 	row, err := c.ownedVoiceNote(ctx, actor, id)
 	if err != nil {
 		return err

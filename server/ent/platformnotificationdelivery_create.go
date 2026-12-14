@@ -276,7 +276,9 @@ func (_c *PlatformNotificationDeliveryCreate) Mutation() *PlatformNotificationDe
 
 // Save creates the PlatformNotificationDelivery in the database.
 func (_c *PlatformNotificationDeliveryCreate) Save(ctx context.Context) (*PlatformNotificationDelivery, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -303,7 +305,7 @@ func (_c *PlatformNotificationDeliveryCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *PlatformNotificationDeliveryCreate) defaults() {
+func (_c *PlatformNotificationDeliveryCreate) defaults() error {
 	if _, ok := _c.mutation.Status(); !ok {
 		v := platformnotificationdelivery.DefaultStatus
 		_c.mutation.SetStatus(v)
@@ -329,6 +331,9 @@ func (_c *PlatformNotificationDeliveryCreate) defaults() {
 		_c.mutation.SetAttempts(v)
 	}
 	if _, ok := _c.mutation.NextAttemptAt(); !ok {
+		if platformnotificationdelivery.DefaultNextAttemptAt == nil {
+			return fmt.Errorf("ent: uninitialized platformnotificationdelivery.DefaultNextAttemptAt (forgotten import ent/runtime?)")
+		}
 		v := platformnotificationdelivery.DefaultNextAttemptAt()
 		_c.mutation.SetNextAttemptAt(v)
 	}
@@ -349,13 +354,20 @@ func (_c *PlatformNotificationDeliveryCreate) defaults() {
 		_c.mutation.SetEncryptedPayload(v)
 	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if platformnotificationdelivery.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized platformnotificationdelivery.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := platformnotificationdelivery.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
 	if _, ok := _c.mutation.UpdatedAt(); !ok {
+		if platformnotificationdelivery.DefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized platformnotificationdelivery.DefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := platformnotificationdelivery.DefaultUpdatedAt()
 		_c.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.

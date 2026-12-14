@@ -16,6 +16,7 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/socialset"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/database"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/socialidentity"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/tenantctx"
 	"github.com/lucsky/cuid"
 )
 
@@ -31,7 +32,7 @@ func TestOAuthReceiptsKeepOriginalContextAndIdentity(t *testing.T) {
 	if url == "" {
 		t.Skip("PUBLISHING_TEST_DATABASE_URL is not set")
 	}
-	ctx := context.Background()
+	ctx := tenantctx.WithSystemViewer(context.Background(), tenantctx.SystemViewer{Reason: "test:oauth-receipts-integration"})
 	db, err := database.Open(ctx, url)
 	if err != nil {
 		t.Fatal(err)

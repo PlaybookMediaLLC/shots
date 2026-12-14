@@ -333,7 +333,9 @@ func (_c *SocialSetCreate) Mutation() *SocialSetMutation {
 
 // Save creates the SocialSet in the database.
 func (_c *SocialSetCreate) Save(ctx context.Context) (*SocialSet, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -360,7 +362,7 @@ func (_c *SocialSetCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *SocialSetCreate) defaults() {
+func (_c *SocialSetCreate) defaults() error {
 	if _, ok := _c.mutation.Color(); !ok {
 		v := socialset.DefaultColor
 		_c.mutation.SetColor(v)
@@ -414,13 +416,20 @@ func (_c *SocialSetCreate) defaults() {
 		_c.mutation.SetVersion(v)
 	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if socialset.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized socialset.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := socialset.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
 	if _, ok := _c.mutation.UpdatedAt(); !ok {
+		if socialset.DefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized socialset.DefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := socialset.DefaultUpdatedAt()
 		_c.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
