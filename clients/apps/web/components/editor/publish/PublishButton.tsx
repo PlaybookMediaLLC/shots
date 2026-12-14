@@ -194,9 +194,9 @@ export function PublishButton({
           variant="custom"
         >
           <PaperPlaneTiltIcon size={15} />
-          {/* Named in full from xl up, like Export Video, so the header fits a laptop. */}
+          {/* Named in full from lg up so the label stays visible on 1024px and 1280px laptops. */}
           {!compact ? (
-            <span className="hidden xl:inline">{busy ? 'Opening…' : 'Publish'}</span>
+            <span className="hidden lg:inline">{busy ? 'Opening…' : 'Publish'}</span>
           ) : null}
         </Button>
       </PopoverTrigger>

@@ -154,6 +154,8 @@ export function SelectionInspector() {
           </Button>
         ) : null}
       </div>
+      {/* Platform AI layer trigger docks here so no floating chip collides with canvas controls. */}
+      <div className="empty:hidden" id="editor-inspector-ai-slot" />
       {kind === 'element' && id ? (
         <ElementInspector id={id} />
       ) : kind === 'text' ? (

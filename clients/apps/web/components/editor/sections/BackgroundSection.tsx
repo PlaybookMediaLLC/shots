@@ -119,6 +119,25 @@ function HexColorField({
   );
 }
 
+export const CURATED_IMAGE_CATEGORY_LIMIT = 8;
+export const CURATED_MAGIC_GRADIENT_LIMIT = 12;
+export const CURATED_CLASSIC_GRADIENT_LIMIT = 12;
+export const CURATED_MESH_GRADIENT_LIMIT = 6;
+
+export function selectCuratedKeys<T extends string>(
+  allKeys: readonly T[],
+  limit: number,
+  activeKey: T | null,
+  expanded: boolean,
+): T[] {
+  if (expanded || allKeys.length <= limit) return [...allKeys];
+  const slice = allKeys.slice(0, limit);
+  if (activeKey && allKeys.includes(activeKey) && !slice.includes(activeKey)) {
+    return [...slice.slice(0, Math.max(0, limit - 1)), activeKey];
+  }
+  return slice;
+}
+
 export function BackgroundSection() {
   const {
     backgroundConfig,
@@ -139,6 +158,10 @@ export function BackgroundSection() {
   const responsiveDimensions = useResponsiveCanvasDimensions();
   const [bgUploadError, setBgUploadError] = React.useState<string | null>(null);
   const [customColor, setCustomColor] = React.useState('#7dd4ad');
+  const [showAllMagic, setShowAllMagic] = React.useState(false);
+  const [showAllClassic, setShowAllClassic] = React.useState(false);
+  const [showAllMesh, setShowAllMesh] = React.useState(false);
+  const [expandedCategories, setExpandedCategories] = React.useState<Record<string, boolean>>({});
   const customGradient = React.useMemo(() => {
     const fallback = { from: '#090A0C', to: '#F43F5E', angle: 145 };
     if (backgroundConfig.type !== 'gradient') return fallback;
@@ -248,9 +271,53 @@ export function BackgroundSection() {
     (overlay) => typeof overlay.src === 'string' && overlay.src.includes('overlay-shadow')
   );
 
+  const allMagicKeys = React.useMemo(
+    () => Object.keys(magicGradients) as MagicGradientKey[],
+    []
+  );
+  const allClassicKeys = React.useMemo(
+    () => Object.keys(gradientColors) as GradientKey[],
+    []
+  );
+  const allMeshKeys = React.useMemo(
+    () => Object.keys(meshGradients) as MeshGradientKey[],
+    []
+  );
+
+  const activeMagicKey =
+    typeof backgroundConfig.value === 'string' && backgroundConfig.value.startsWith('magic:')
+      ? (backgroundConfig.value.slice('magic:'.length) as MagicGradientKey)
+      : null;
+  const activeClassicKey =
+    typeof backgroundConfig.value === 'string' && backgroundConfig.value in gradientColors
+      ? (backgroundConfig.value as GradientKey)
+      : null;
+  const activeMeshKey =
+    typeof backgroundConfig.value === 'string' && backgroundConfig.value.startsWith('mesh:')
+      ? (backgroundConfig.value.slice('mesh:'.length) as MeshGradientKey)
+      : null;
+
+  const visibleMagicKeys = selectCuratedKeys(
+    allMagicKeys,
+    CURATED_MAGIC_GRADIENT_LIMIT,
+    activeMagicKey,
+    showAllMagic
+  );
+  const visibleClassicKeys = selectCuratedKeys(
+    allClassicKeys,
+    CURATED_CLASSIC_GRADIENT_LIMIT,
+    activeClassicKey,
+    showAllClassic
+  );
+  const visibleMeshKeys = selectCuratedKeys(
+    allMeshKeys,
+    CURATED_MESH_GRADIENT_LIMIT,
+    activeMeshKey,
+    showAllMesh
+  );
+
   const shuffleMagicGradient = () => {
-    const keys = Object.keys(magicGradients) as MagicGradientKey[];
-    const randomKey = keys[Math.floor(Math.random() * keys.length)];
+    const randomKey = allMagicKeys[Math.floor(Math.random() * allMagicKeys.length)];
     setBackgroundConfig({ ...backgroundConfig, type: 'gradient', value: `magic:${randomKey}` });
   };
 
@@ -299,11 +366,11 @@ export function BackgroundSection() {
       </SectionWrapper>
 
       <SectionWrapper title="Custom Background" defaultOpen={true}>
-        <div className="grid grid-cols-3 gap-2 p-1">
+        <div className="grid grid-cols-3 gap-1.5 py-1">
           <div
             {...getBgRootProps()}
             className={cn(
-              'flex flex-col items-center justify-center gap-1.5 py-2.5 rounded-md border cursor-pointer transition-all',
+              'flex min-w-0 flex-col items-center justify-center gap-1.5 rounded-md border px-1 py-2.5 cursor-pointer transition-all',
               customBgType === 'image'
                 ? 'border-foreground/30 bg-foreground/[0.08] ring-1 ring-foreground/15'
                 : 'border-foreground/10 bg-foreground/[0.04] hover:bg-foreground/[0.06] hover:border-foreground/20'
@@ -316,7 +383,7 @@ export function BackgroundSection() {
             )}>
               <Image01Icon size={14} className={customBgType === 'image' ? "text-foreground" : "text-muted-foreground"} />
             </div>
-            <span className={cn("text-[0.625rem] font-medium", customBgType === 'image' ? "text-foreground" : "text-muted-foreground")}>Image</span>
+            <span className={cn("max-w-full truncate text-xs font-medium", customBgType === 'image' ? "text-foreground" : "text-muted-foreground")}>Image</span>
           </div>
 
           <ColorPicker
@@ -326,7 +393,7 @@ export function BackgroundSection() {
               setBackgroundConfig({ ...backgroundConfig, type: 'solid', value: newColor });
             }}
             className={cn(
-              'flex flex-col items-center justify-center gap-1.5 py-2.5 h-auto rounded-md',
+              'flex min-w-0 flex-col items-center justify-center gap-1.5 px-1 py-2.5 h-auto rounded-md',
               customBgType === 'color'
                 ? 'border-foreground/30 bg-foreground/[0.08] ring-1 ring-foreground/15'
                 : 'border-foreground/10 bg-foreground/[0.04] hover:bg-foreground/[0.06] hover:border-foreground/20'
@@ -338,7 +405,7 @@ export function BackgroundSection() {
               setBackgroundConfig({ ...backgroundConfig, type: 'solid', value: 'transparent' });
             }}
             className={cn(
-              'flex flex-col items-center justify-center gap-1.5 py-2.5 rounded-md border transition-all',
+              'flex min-w-0 flex-col items-center justify-center gap-1.5 rounded-md border px-1 py-2.5 transition-all',
               customBgType === 'transparent'
                 ? 'border-foreground/30 bg-foreground/[0.08] ring-1 ring-foreground/15'
                 : 'border-foreground/10 bg-foreground/[0.04] hover:bg-foreground/[0.06] hover:border-foreground/20'
@@ -355,7 +422,7 @@ export function BackgroundSection() {
                 }}
               />
             </div>
-            <span className={cn("text-[0.625rem] font-medium", customBgType === 'transparent' ? "text-foreground" : "text-muted-foreground")}>Transparent</span>
+            <span className={cn("max-w-full truncate text-xs font-medium tracking-tight", customBgType === 'transparent' ? "text-foreground" : "text-muted-foreground")}>Transparent</span>
           </Button>
         </div>
         {bgUploadError && <p className="text-xs text-destructive mt-2">{bgUploadError}</p>}
@@ -381,36 +448,56 @@ export function BackgroundSection() {
         )}
       </SectionWrapper>
 
-      {availableCategories.map((category) => (
-        <SectionWrapper
-          key={category}
-          title={BACKGROUND_CATEGORY_LABELS[category] || category}
-          defaultOpen={category === availableCategories[0]}
-        >
-          <div className="grid grid-cols-4 gap-2 p-1">
-            {(backgroundCategories[category] || []).map((imagePath: string, idx: number) => (
-              <Button variant="custom" size={null}
-                key={`${category}-${idx}`}
-                onClick={() => {
-                  setBackgroundConfig({ ...backgroundConfig, type: 'image', value: imagePath });
-                }}
-                className={cn(
-                  'aspect-square rounded-md overflow-hidden border transition-all hover:scale-105 relative',
-                  backgroundConfig.value === imagePath
-                    ? 'border-foreground/30 ring-1 ring-foreground/20'
-                    : 'border-foreground/10 hover:border-foreground/20'
-                )}
-              >
-                <CachedImage
-                  src={getBackgroundThumbnailUrl(imagePath)}
-                  alt={`${category} ${idx + 1}`}
-                  className="w-full h-full object-cover"
-                />
-              </Button>
-            ))}
-          </div>
-        </SectionWrapper>
-      ))}
+      {availableCategories.map((category) => {
+        const allImages = backgroundCategories[category] || [];
+        const isExpanded = Boolean(expandedCategories[category]);
+        const visibleImages = isExpanded ? allImages : allImages.slice(0, CURATED_IMAGE_CATEGORY_LIMIT);
+        return (
+          <SectionWrapper
+            key={category}
+            title={BACKGROUND_CATEGORY_LABELS[category] || category}
+            defaultOpen={false}
+          >
+            <div className="space-y-2">
+              <div className="grid grid-cols-4 gap-2 p-1">
+                {visibleImages.map((imagePath: string, idx: number) => (
+                  <Button variant="custom" size={null}
+                    key={`${category}-${idx}`}
+                    onClick={() => {
+                      setBackgroundConfig({ ...backgroundConfig, type: 'image', value: imagePath });
+                    }}
+                    className={cn(
+                      'aspect-square rounded-md overflow-hidden border transition-all hover:scale-105 relative',
+                      backgroundConfig.value === imagePath
+                        ? 'border-foreground/30 ring-1 ring-foreground/20'
+                        : 'border-foreground/10 hover:border-foreground/20'
+                    )}
+                  >
+                    <CachedImage
+                      src={getBackgroundThumbnailUrl(imagePath)}
+                      alt={`${category} ${idx + 1}`}
+                      className="w-full h-full object-cover"
+                    />
+                  </Button>
+                ))}
+              </div>
+              {allImages.length > CURATED_IMAGE_CATEGORY_LIMIT ? (
+                <Button
+                  variant="custom"
+                  size={null}
+                  type="button"
+                  onClick={() =>
+                    setExpandedCategories((current) => ({ ...current, [category]: !isExpanded }))
+                  }
+                  className="flex h-8 w-full items-center justify-center rounded-md border border-foreground/10 bg-foreground/[0.03] text-xs font-medium text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground"
+                >
+                  {isExpanded ? 'Show fewer' : `Show all ${allImages.length}`}
+                </Button>
+              ) : null}
+            </div>
+          </SectionWrapper>
+        );
+      })}
 
       <SectionWrapper
         title="Magic Gradients"
@@ -421,19 +508,16 @@ export function BackgroundSection() {
               e.stopPropagation();
               shuffleMagicGradient();
             }}
-            className="py-0.5 bg-foreground/[0.04] hover:bg-foreground/[0.08] cursor-pointer border border-foreground/10 rounded-md transition-colors flex text-[0.625rem] text-muted-foreground space-x-1 px-2 items-center"
+            className="h-8 bg-foreground/[0.04] hover:bg-foreground/[0.08] cursor-pointer border border-foreground/10 rounded-md transition-colors flex text-xs text-muted-foreground space-x-1 px-2 items-center"
           >
-            <span>SHUFFLE</span>
+            <span>Shuffle</span>
             <ShuffleIcon size={12} />
           </Button>
         }
       >
-        <div className="overflow-x-auto">
-          <div
-            className="grid grid-flow-col auto-cols-min gap-2 w-max"
-            style={{ gridTemplateRows: 'repeat(4, 1fr)', gridAutoFlow: 'column' }}
-          >
-            {(Object.keys(magicGradients) as MagicGradientKey[]).map((key, idx) => (
+        <div className="space-y-2.5">
+          <div className="grid grid-cols-4 gap-2 p-1">
+            {visibleMagicKeys.map((key) => (
               <Button variant="custom" size={null}
                 key={`magic-${key}`}
                 aria-label={`Magic gradient ${key.replace(/[_-]/g, ' ')}`}
@@ -442,63 +526,89 @@ export function BackgroundSection() {
                   setBackgroundConfig({ ...backgroundConfig, type: 'gradient', value: `magic:${key}` });
                 }}
                 className={cn(
-                  'block h-8 w-8 shrink-0 cursor-pointer transition-all duration-200 border border-foreground/10 hover:scale-105',
+                  'aspect-square min-h-8 w-full cursor-pointer transition-all duration-200 border border-foreground/10 hover:scale-105',
                   backgroundConfig.value === `magic:${key}`
-                    ? 'rounded-full scale-110 ring-1 ring-foreground/40'
+                    ? 'rounded-full scale-105 ring-1 ring-foreground/40'
                     : 'rounded-md'
                 )}
                 style={{
                   background: magicGradients[key],
-                  gridArea: `${(idx % 4) + 1} / ${Math.floor(idx / 4) + 1}`,
                 }}
               />
             ))}
           </div>
+          {allMagicKeys.length > CURATED_MAGIC_GRADIENT_LIMIT ? (
+            <Button
+              variant="custom"
+              size={null}
+              type="button"
+              onClick={() => setShowAllMagic((current) => !current)}
+              className="flex h-8 w-full items-center justify-center rounded-md border border-foreground/10 bg-foreground/[0.03] text-xs font-medium text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground"
+            >
+              {showAllMagic
+                ? 'Show fewer magic gradients'
+                : `Show all ${allMagicKeys.length} magic gradients`}
+            </Button>
+          ) : null}
         </div>
       </SectionWrapper>
 
       <SectionWrapper title="Gradients" defaultOpen={false}>
-        <div className="mb-3 grid grid-cols-2 gap-2 px-1">
-          <HexColorField
-            label="From"
-            value={customGradient.from}
-            onChange={(from) => updateCustomGradient({ from })}
-          />
-          <HexColorField
-            label="To"
-            value={customGradient.to}
-            onChange={(to) => updateCustomGradient({ to })}
-          />
-        </div>
-        <div className="overflow-x-auto">
-          <div
-            className="grid grid-flow-col auto-cols-min gap-2 w-max"
-            style={{ gridTemplateRows: 'repeat(4, 1fr)', gridAutoFlow: 'column' }}
-          >
-            {(Object.keys(gradientColors) as GradientKey[]).map((key, idx) => (
-              <Button variant="custom" size={null}
-                key={`classic-${key}`}
-                aria-label={`Gradient ${key.replace(/[_-]/g, ' ')}`}
-                aria-pressed={backgroundConfig.value === key}
-                onClick={() => {
-                  setBackgroundConfig({ ...backgroundConfig, type: 'gradient', value: key });
-                }}
-                className={cn(
-                  'block h-8 w-8 shrink-0 cursor-pointer transition-all duration-200 border border-foreground/10 hover:scale-105',
-                  backgroundConfig.value === key
-                    ? 'rounded-full scale-110 ring-1 ring-foreground/40'
-                    : 'rounded-md'
-                )}
-                style={{
-                  background: gradientColors[key],
-                  gridArea: `${(idx % 4) + 1} / ${Math.floor(idx / 4) + 1}`,
-                }}
-              />
-            ))}
-            {(Object.keys(meshGradients) as MeshGradientKey[]).map((key, idx) => {
-              const classicCount = Object.keys(gradientColors).length;
-              const colOffset = Math.ceil(classicCount / 4);
-              return (
+        <div className="space-y-3">
+          <div className="grid grid-cols-2 gap-2 px-1">
+            <HexColorField
+              label="From"
+              value={customGradient.from}
+              onChange={(from) => updateCustomGradient({ from })}
+            />
+            <HexColorField
+              label="To"
+              value={customGradient.to}
+              onChange={(to) => updateCustomGradient({ to })}
+            />
+          </div>
+
+          <div className="space-y-2">
+            <div className="grid grid-cols-4 gap-2 p-1">
+              {visibleClassicKeys.map((key) => (
+                <Button variant="custom" size={null}
+                  key={`classic-${key}`}
+                  aria-label={`Gradient ${key.replace(/[_-]/g, ' ')}`}
+                  aria-pressed={backgroundConfig.value === key}
+                  onClick={() => {
+                    setBackgroundConfig({ ...backgroundConfig, type: 'gradient', value: key });
+                  }}
+                  className={cn(
+                    'aspect-square min-h-8 w-full cursor-pointer transition-all duration-200 border border-foreground/10 hover:scale-105',
+                    backgroundConfig.value === key
+                      ? 'rounded-full scale-105 ring-1 ring-foreground/40'
+                      : 'rounded-md'
+                  )}
+                  style={{
+                    background: gradientColors[key],
+                  }}
+                />
+              ))}
+            </div>
+            {allClassicKeys.length > CURATED_CLASSIC_GRADIENT_LIMIT ? (
+              <Button
+                variant="custom"
+                size={null}
+                type="button"
+                onClick={() => setShowAllClassic((current) => !current)}
+                className="flex h-8 w-full items-center justify-center rounded-md border border-foreground/10 bg-foreground/[0.03] text-xs font-medium text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground"
+              >
+                {showAllClassic
+                  ? 'Show fewer gradients'
+                  : `Show all ${allClassicKeys.length} gradients`}
+              </Button>
+            ) : null}
+          </div>
+
+          <div className="space-y-2 pt-1">
+            <p className="px-1 text-xs font-medium text-muted-foreground">Mesh gradients</p>
+            <div className="grid grid-cols-4 gap-2 p-1">
+              {visibleMeshKeys.map((key) => (
                 <Button variant="custom" size={null}
                   key={`mesh-${key}`}
                   aria-label={`Mesh gradient ${key.replace(/[_-]/g, ' ')}`}
@@ -507,18 +617,30 @@ export function BackgroundSection() {
                     setBackgroundConfig({ ...backgroundConfig, type: 'gradient', value: `mesh:${key}` });
                   }}
                   className={cn(
-                    'block h-8 w-8 shrink-0 cursor-pointer transition-all duration-200 border border-foreground/10 hover:scale-105',
+                    'aspect-square min-h-8 w-full cursor-pointer transition-all duration-200 border border-foreground/10 hover:scale-105',
                     backgroundConfig.value === `mesh:${key}`
-                      ? 'rounded-full scale-110 ring-1 ring-foreground/40'
+                      ? 'rounded-full scale-105 ring-1 ring-foreground/40'
                       : 'rounded-md'
                   )}
                   style={{
                     background: meshGradients[key],
-                    gridArea: `${(idx % 4) + 1} / ${Math.floor(idx / 4) + 1 + colOffset}`,
                   }}
                 />
-              );
-            })}
+              ))}
+            </div>
+            {allMeshKeys.length > CURATED_MESH_GRADIENT_LIMIT ? (
+              <Button
+                variant="custom"
+                size={null}
+                type="button"
+                onClick={() => setShowAllMesh((current) => !current)}
+                className="flex h-8 w-full items-center justify-center rounded-md border border-foreground/10 bg-foreground/[0.03] text-xs font-medium text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground"
+              >
+                {showAllMesh
+                  ? 'Show fewer mesh gradients'
+                  : `Show all ${allMeshKeys.length} mesh gradients`}
+              </Button>
+            ) : null}
           </div>
         </div>
       </SectionWrapper>

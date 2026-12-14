@@ -45,7 +45,8 @@ import { MagicWandIcon as MagicWand01Icon } from '@phosphor-icons/react/dist/ssr
 import { KeyboardIcon as KeyboardIcon } from '@phosphor-icons/react/dist/ssr/Keyboard'
 import { DotsThreeIcon as MoreHorizontalIcon } from '@phosphor-icons/react/dist/ssr/DotsThree'
 import { selectScreenshot, useImageStore } from '@/lib/store'
-import { useCanvasGuides } from '@/lib/store/canvas-guides'
+import { type SafeZone, safeZoneSchema, useCanvasGuides } from '@/lib/store/canvas-guides'
+import { SAFE_ZONES } from '@/lib/editor/snapping'
 import { useShallow } from 'zustand/react/shallow'
 import { useExport } from '@/hooks/useExport'
 import { shouldIgnoreEditorShortcut } from '@/lib/editor-shortcuts'
@@ -129,9 +130,12 @@ export function EditorHeader() {
   const [exportSettings] = useExportSettings()
   const addSlideInputRef = React.useRef<HTMLInputElement>(null)
   const moreButton = React.useRef<HTMLButtonElement>(null)
+  const viewButton = React.useRef<HTMLButtonElement>(null)
   const [shortcutsOpen, setShortcutsOpen] = React.useState(false)
-  const { setGuides, showThirds, snapping } = useCanvasGuides(
+  const { guidesInExport, safeZone, setGuides, showThirds, snapping } = useCanvasGuides(
     useShallow((state) => ({
+      guidesInExport: state.guidesInExport,
+      safeZone: state.safeZone,
       setGuides: state.setGuides,
       showThirds: state.showThirds,
       snapping: state.snapping,
@@ -189,6 +193,8 @@ export function EditorHeader() {
     (editorMode === 'device' && hasVisibleMockups(mockups))
 
   const hasContent = useImageStore(hasEditorContent)
+  const activeSafeZoneLabel = safeZone === 'none' ? null : SAFE_ZONES[safeZone].label
+  const hasActiveGuides = showRulers || showGrid || showThirds || safeZone !== 'none'
 
   // Undo/redo state
   const [canUndo, setCanUndo] = React.useState(false)
@@ -239,6 +245,7 @@ export function EditorHeader() {
   return (
     <>
       <header
+        data-testid="editor-header"
         className={cn(
           '@container/editor-header grid shrink-0 items-center gap-2 border-b border-foreground/[0.06] bg-background',
           isMobile
@@ -248,46 +255,68 @@ export function EditorHeader() {
       >
         {/* A container, so its labels give way to icons when the toolbar leaves little room. */}
         <div className="@container/editor-start flex min-w-0 items-center gap-1 overflow-hidden justify-self-stretch">
-          {/* On desktop the logo lives in the sidebar rail. */}
+          {/* On desktop the logo lives in the sidebar rail and Templates lives in the left Design panel. */}
           {isMobile ? (
-            <Link
-              aria-label="Shots"
-              className="grid size-8 shrink-0 place-items-center rounded-lg transition-opacity hover:opacity-80 [[data-platform-shell]_&]:hidden"
-              href="/"
-            >
-              <Image
-                alt=""
-                className="size-6 rounded-md"
-                height={24}
-                src={publicImageUrl('/logo-mark.png')}
-                width={24}
-              />
-            </Link>
+            <>
+              <Link
+                aria-label="Shots"
+                className="grid size-8 shrink-0 place-items-center rounded-lg transition-opacity hover:opacity-80 [[data-platform-shell]_&]:hidden"
+                href="/"
+              >
+                <Image
+                  alt=""
+                  className="size-6 rounded-md"
+                  height={24}
+                  src={publicImageUrl('/logo-mark.png')}
+                  width={24}
+                />
+              </Link>
+              <Button
+                variant="custom"
+                size={null}
+                aria-expanded={showTemplates}
+                aria-label="Templates"
+                className={cn(
+                  'inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg px-2.5 text-[0.8125rem] font-medium',
+                  'transition-colors duration-150',
+                  showTemplates
+                    ? 'bg-foreground/[0.08] text-foreground'
+                    : 'text-muted-foreground hover:bg-foreground/[0.06] hover:text-foreground'
+                )}
+                id="editor-templates-trigger"
+                onClick={() => setShowTemplates(!showTemplates)}
+                type="button"
+              >
+                <MagicWand01Icon className="shrink-0" size={15} />
+              </Button>
+            </>
           ) : null}
-          <Button
-            variant="custom"
-            size={null}
-            aria-expanded={showTemplates}
-            aria-label="Templates"
-            className={cn(
-              'inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg px-2.5 text-[0.8125rem] font-medium',
-              'transition-colors duration-150',
-              showTemplates
-                ? 'bg-foreground/[0.08] text-foreground'
-                : 'text-muted-foreground hover:bg-foreground/[0.06] hover:text-foreground'
-            )}
-            id="editor-templates-trigger"
-            onClick={() => setShowTemplates(!showTemplates)}
-            type="button"
-          >
-            <MagicWand01Icon className="shrink-0" size={15} />
-            {!isMobile ? <span className="@max-[8rem]/editor-start:hidden">Templates</span> : null}
-          </Button>
-          {!isMobile ? <ToolDivider /> : null}
           <ProjectMenu compact={isMobile} />
         </div>
 
-        {/* One floating toolbar: history, guides, and canvas size. */}
+        {/* Hidden file input stays mounted for adding/replacing slides from header or More menu. */}
+        <Input
+          ref={addSlideInputRef}
+          accept="image/png,image/jpeg,image/webp"
+          aria-label="Add slides"
+          className="hidden"
+          multiple
+          onChange={async (e) => {
+            const files = Array.from(e.target.files ?? [])
+            e.target.value = ''
+            try {
+              const result = await importImages(files, true)
+              for (const rejected of result.rejected) toast.error(rejected.reason)
+            } catch (error) {
+              toast.error(
+                error instanceof Error ? error.message : 'The image could not be imported.'
+              )
+            }
+          }}
+          type="file"
+        />
+
+        {/* One floating toolbar: history, canvas size, and View aids. */}
         <div
           className={cn(
             'flex items-center justify-self-center rounded-xl border border-foreground/[0.06] bg-foreground/[0.03] p-0.5',
@@ -344,13 +373,14 @@ export function EditorHeader() {
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <Button
+                    ref={viewButton}
                     variant="custom"
                     size={null}
                     data-testid="editor-view-menu"
                     className={cn(
                       'inline-flex h-8 shrink-0 cursor-pointer items-center gap-1 rounded-lg px-2.5 text-xs font-medium text-muted-foreground',
                       'transition-colors duration-150 hover:bg-foreground/[0.06] hover:text-foreground data-[state=open]:bg-foreground/[0.08] data-[state=open]:text-foreground',
-                      (showRulers || showGrid || showThirds) && 'text-foreground'
+                      hasActiveGuides && 'text-foreground'
                     )}
                     type="button"
                   >
@@ -358,7 +388,7 @@ export function EditorHeader() {
                     <CaretDownIcon aria-hidden="true" size={12} />
                   </Button>
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align="center" className="w-52" sideOffset={8}>
+                <DropdownMenuContent align="center" className="w-56" sideOffset={8}>
                   <DropdownMenuLabel className="text-xs">Canvas aids</DropdownMenuLabel>
                   <DropdownMenuCheckboxItem
                     checked={showRulers}
@@ -368,30 +398,28 @@ export function EditorHeader() {
                   >
                     Rulers
                   </DropdownMenuCheckboxItem>
-                  {showRulers ? (
-                    <DropdownMenuSub>
-                      <DropdownMenuSubTrigger className="text-xs">
-                        Ruler interval · {rulerInterval}px
-                      </DropdownMenuSubTrigger>
-                      <DropdownMenuSubContent className="w-32">
-                        <DropdownMenuRadioGroup
-                          onValueChange={(value) => setRulerInterval(Number(value))}
-                          value={String(rulerInterval)}
-                        >
-                          {RULER_INTERVALS.map((interval) => (
-                            <DropdownMenuRadioItem
-                              key={interval}
-                              className="font-mono text-xs tabular-nums"
-                              onSelect={(event) => event.preventDefault()}
-                              value={String(interval)}
-                            >
-                              {interval}px
-                            </DropdownMenuRadioItem>
-                          ))}
-                        </DropdownMenuRadioGroup>
-                      </DropdownMenuSubContent>
-                    </DropdownMenuSub>
-                  ) : null}
+                  <DropdownMenuSub>
+                    <DropdownMenuSubTrigger className="text-xs">
+                      Ruler interval · {rulerInterval}px
+                    </DropdownMenuSubTrigger>
+                    <DropdownMenuSubContent className="w-32">
+                      <DropdownMenuRadioGroup
+                        onValueChange={(value) => setRulerInterval(Number(value))}
+                        value={String(rulerInterval)}
+                      >
+                        {RULER_INTERVALS.map((interval) => (
+                          <DropdownMenuRadioItem
+                            key={interval}
+                            className="font-mono text-xs tabular-nums"
+                            onSelect={(event) => event.preventDefault()}
+                            value={String(interval)}
+                          >
+                            {interval}px
+                          </DropdownMenuRadioItem>
+                        ))}
+                      </DropdownMenuRadioGroup>
+                    </DropdownMenuSubContent>
+                  </DropdownMenuSub>
                   <DropdownMenuCheckboxItem
                     checked={showGrid}
                     className="text-xs"
@@ -416,144 +444,156 @@ export function EditorHeader() {
                   >
                     Rule of thirds
                   </DropdownMenuCheckboxItem>
+                  <DropdownMenuSub>
+                    <DropdownMenuSubTrigger className="text-xs">
+                      {activeSafeZoneLabel ? `Safe zone · ${activeSafeZoneLabel}` : 'Safe zone'}
+                    </DropdownMenuSubTrigger>
+                    <DropdownMenuSubContent className="w-48">
+                      <DropdownMenuRadioGroup
+                        onValueChange={(value) =>
+                          setGuides({ safeZone: safeZoneSchema.parse(value) })
+                        }
+                        value={safeZone}
+                      >
+                        <DropdownMenuRadioItem
+                          className="text-xs"
+                          onSelect={(event) => event.preventDefault()}
+                          value={safeZoneSchema.enum.none}
+                        >
+                          None
+                        </DropdownMenuRadioItem>
+                        {(Object.keys(SAFE_ZONES) as Exclude<SafeZone, 'none'>[]).map((zone) => (
+                          <DropdownMenuRadioItem
+                            key={zone}
+                            className="text-xs"
+                            onSelect={(event) => event.preventDefault()}
+                            value={zone}
+                          >
+                            {SAFE_ZONES[zone].label}
+                          </DropdownMenuRadioItem>
+                        ))}
+                      </DropdownMenuRadioGroup>
+                    </DropdownMenuSubContent>
+                  </DropdownMenuSub>
+                  <DropdownMenuCheckboxItem
+                    checked={guidesInExport}
+                    className="text-xs"
+                    onCheckedChange={(next) => setGuides({ guidesInExport: next })}
+                    onSelect={(event) => event.preventDefault()}
+                  >
+                    Include guides in exports
+                  </DropdownMenuCheckboxItem>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem className="text-xs" onSelect={() => setShortcutsOpen(true)}>
+                    <KeyboardIcon size={15} />
+                    Keyboard shortcuts
+                  </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
             </>
           ) : null}
 
-          {!isMobile || !hasImage ? (
+          {hasContent && !hasImage ? (
             <div className="inline-flex shrink-0 items-center">
               {!isMobile ? <ToolDivider /> : null}
-              <Input
-                ref={addSlideInputRef}
-                accept="image/png,image/jpeg,image/webp"
-                aria-label="Add slides"
-                className="hidden"
-                multiple
-                onChange={async (e) => {
-                  const files = Array.from(e.target.files ?? [])
-                  e.target.value = ''
-                  try {
-                    const result = await importImages(files, true)
-                    for (const rejected of result.rejected) toast.error(rejected.reason)
-                  } catch (error) {
-                    toast.error(
-                      error instanceof Error ? error.message : 'The image could not be imported.'
-                    )
-                  }
-                }}
-                type="file"
-              />
               <Button
                 variant="custom"
                 size={null}
                 type="button"
                 onClick={() => addSlideInputRef.current?.click()}
-                className={cn(
-                  'inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium leading-none transition-colors hover:bg-foreground/[0.06] hover:text-foreground',
-                  hasImage ? 'text-muted-foreground' : 'text-foreground'
-                )}
-                aria-label={hasImage ? 'Add slide from image' : undefined}
-                title={hasImage ? 'Add slide from image' : undefined}
+                className="inline-flex h-8 cursor-pointer items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium leading-none text-foreground transition-colors hover:bg-foreground/[0.06]"
               >
                 <Add01Icon size={14} />
-                {/* Icon only in a narrow header, so Templates and Save keep their place. */}
-                <span className={hasImage ? '@max-[68rem]/editor-header:hidden' : undefined}>
-                  {hasImage ? 'Add slide from image…' : 'Upload image…'}
-                </span>
+                <span>Upload image…</span>
               </Button>
             </div>
           ) : null}
         </div>
 
         <div className="flex items-center gap-1 justify-self-end">
-          <ToolButton
-            disabled={!hasContent || exportBusy || isCopying}
-            label="Copy image to clipboard"
-            onClick={() => copyImage()}
-          >
-            <Copy01Icon size={15} />
-          </ToolButton>
-          {!isMobile ? <ToolDivider /> : null}
+          {hasContent ? (
+            <>
+              <ShareButton
+                compact={isMobile}
+                disabled={false}
+                onOpenChange={setShareOpen}
+                open={shareOpen}
+                render={renderExportBlob}
+              />
 
-          <ShareButton
-            compact={isMobile}
-            disabled={!hasContent}
-            onOpenChange={setShareOpen}
-            open={shareOpen}
-            render={renderExportBlob}
-          />
-
-          <PublishButton compact={isMobile} disabled={!hasContent} />
+              <PublishButton compact={isMobile} disabled={false} />
+            </>
+          ) : null}
 
           {/* The AI copilot, which fork code renders here without this file knowing it. */}
           <span className="contents" id="editor-header-slot" />
 
-          <Popover onOpenChange={exportBusy ? undefined : setExportOpen} open={exportOpen}>
-            <PopoverTrigger asChild>
-              <Button
-                variant="custom"
-                size={null}
-                aria-label="Export"
-                className={cn(
-                  'inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg bg-foreground text-[0.8125rem] font-medium text-background',
-                  'shadow-sm transition-[opacity,transform] duration-150 hover:opacity-90 active:scale-[0.98]',
-                  'disabled:pointer-events-none disabled:bg-foreground/[0.07] disabled:text-muted-foreground disabled:opacity-100 disabled:shadow-none',
-                  isMobile ? 'px-2' : 'px-3'
-                )}
-                disabled={!hasContent}
-                type="button"
-              >
-                <Download04Icon size={15} />
-                {!isMobile ? (
-                  <span>
-                    Export
-                    {exportSettings.transparent &&
-                    formatHasControl(exportSettings.format, 'transparency')
-                      ? ' · Transparent'
-                      : ''}
-                  </span>
-                ) : null}
-              </Button>
-            </PopoverTrigger>
-            <PopoverContent
-              align="end"
-              className="w-[340px] p-0"
-              collisionPadding={16}
-              onPointerDownOutside={exportBusy ? (e) => e.preventDefault() : undefined}
-              sideOffset={10}
-            >
-              <ExportPanel
-                embed={
-                  <Button
-                    variant="custom"
-                    size={null}
-                    className="flex w-full cursor-pointer items-center gap-2.5 rounded-md border border-foreground/[0.08] p-2.5 text-left text-xs transition-colors hover:bg-foreground/[0.04]"
-                    onClick={() => {
-                      setExportOpen(false)
-                      setShareOpen(true)
-                    }}
-                    type="button"
-                  >
+          {hasContent ? (
+            <Popover onOpenChange={exportBusy ? undefined : setExportOpen} open={exportOpen}>
+              <PopoverTrigger asChild>
+                <Button
+                  variant="custom"
+                  size={null}
+                  aria-label="Export"
+                  className={cn(
+                    'inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg bg-foreground text-[0.8125rem] font-medium text-background',
+                    'shadow-sm transition-[opacity,transform] duration-150 hover:opacity-90 active:scale-[0.98]',
+                    'disabled:pointer-events-none disabled:bg-foreground/[0.07] disabled:text-muted-foreground disabled:opacity-100 disabled:shadow-none',
+                    isMobile ? 'px-2' : 'px-3'
+                  )}
+                  type="button"
+                >
+                  <Download04Icon size={15} />
+                  {!isMobile ? (
                     <span>
-                      <span className="block font-medium text-foreground">
-                        Embed or share a link
-                      </span>
-                      <span className="block text-muted-foreground">
-                        Publish this design, then copy an iframe, HTML, or Markdown embed.
-                      </span>
+                      Export
+                      {exportSettings.transparent &&
+                      formatHasControl(exportSettings.format, 'transparency')
+                        ? ' · Transparent'
+                        : ''}
                     </span>
-                  </Button>
-                }
-                onBusyChange={setExportBusy}
-                onExported={() => setExportOpen(false)}
-                onOpenBatch={() => {
-                  setExportOpen(false)
-                  setBatchOpen(true)
-                }}
-              />
-            </PopoverContent>
-          </Popover>
+                  ) : null}
+                </Button>
+              </PopoverTrigger>
+              <PopoverContent
+                align="end"
+                className="w-[340px] p-0"
+                collisionPadding={16}
+                onPointerDownOutside={exportBusy ? (e) => e.preventDefault() : undefined}
+                sideOffset={10}
+              >
+                <ExportPanel
+                  embed={
+                    <Button
+                      variant="custom"
+                      size={null}
+                      className="flex w-full cursor-pointer items-center gap-2.5 rounded-md border border-foreground/[0.08] p-2.5 text-left text-xs transition-colors hover:bg-foreground/[0.04]"
+                      onClick={() => {
+                        setExportOpen(false)
+                        setShareOpen(true)
+                      }}
+                      type="button"
+                    >
+                      <span>
+                        <span className="block font-medium text-foreground">
+                          Embed or share a link
+                        </span>
+                        <span className="block text-muted-foreground">
+                          Publish this design, then copy an iframe, HTML, or Markdown embed.
+                        </span>
+                      </span>
+                    </Button>
+                  }
+                  onBusyChange={setExportBusy}
+                  onExported={() => setExportOpen(false)}
+                  onOpenBatch={() => {
+                    setExportOpen(false)
+                    setBatchOpen(true)
+                  }}
+                />
+              </PopoverContent>
+            </Popover>
+          ) : null}
 
           <DropdownMenu>
             <Tooltip>
@@ -574,10 +614,33 @@ export function EditorHeader() {
               <TooltipContent side="bottom">More</TooltipContent>
             </Tooltip>
             <DropdownMenuContent align="end" className="w-56" sideOffset={8}>
-              <DropdownMenuItem onSelect={() => setShortcutsOpen(true)}>
-                <KeyboardIcon size={15} />
-                Keyboard shortcuts
-              </DropdownMenuItem>
+              {isMobile ? (
+                <DropdownMenuItem onSelect={() => setShortcutsOpen(true)}>
+                  <KeyboardIcon size={15} />
+                  Keyboard shortcuts
+                </DropdownMenuItem>
+              ) : null}
+              {hasContent ? (
+                <DropdownMenuItem
+                  disabled={exportBusy || isCopying}
+                  onSelect={() => copyImage()}
+                >
+                  <Copy01Icon size={15} />
+                  Copy image to clipboard
+                </DropdownMenuItem>
+              ) : null}
+              {hasImage ? (
+                <DropdownMenuItem onSelect={() => addSlideInputRef.current?.click()}>
+                  <Add01Icon size={15} />
+                  Add slide from image…
+                </DropdownMenuItem>
+              ) : null}
+              {!hasContent ? (
+                <DropdownMenuItem onSelect={() => addSlideInputRef.current?.click()}>
+                  <Add01Icon size={15} />
+                  Upload image…
+                </DropdownMenuItem>
+              ) : null}
               {hasImage && showVideoExport ? (
                 <DropdownMenuItem onSelect={() => setExportSlideshowOpen(true)}>
                   <Video01Icon size={15} />
@@ -636,7 +699,7 @@ export function EditorHeader() {
       <KeyboardShortcutsDialog
         open={shortcutsOpen}
         onOpenChange={setShortcutsOpen}
-        returnFocusRef={moreButton}
+        returnFocusRef={isMobile ? moreButton : viewButton}
       />
 
       <CopyProgressDialog open={isCopying} progress={copyProgress} />

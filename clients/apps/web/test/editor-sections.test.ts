@@ -1,9 +1,19 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { dirname, resolve } from 'node:path';
 import test from 'node:test';
+import { fileURLToPath } from 'node:url';
 import React from 'react';
 import { jsx } from 'react/jsx-runtime';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { Button } from '../components/ui/button';
+import {
+  CURATED_CLASSIC_GRADIENT_LIMIT,
+  CURATED_IMAGE_CATEGORY_LIMIT,
+  CURATED_MAGIC_GRADIENT_LIMIT,
+  CURATED_MESH_GRADIENT_LIMIT,
+  selectCuratedKeys,
+} from '../components/editor/sections/BackgroundSection';
 import { ExportPresetsSection } from '../components/editor/sections/ExportPresetsSection';
 import { SectionWrapper } from '../components/editor/sections/SectionWrapper';
 import { EXPORT_SIZE_PRESETS } from '../lib/export/sizes';
@@ -145,7 +155,17 @@ test('hasEditorContent detects empty-canvas creations and slides, and editor nav
   assert.equal(resolveNavigationLayout('expanded', 'compact', 'page'), 'compact');
 });
 
-test('SectionWrapper supports controlled open state and omits collapsed children from markup', () => {
+test('SectionWrapper defaults to collapsed, supports controlled open state, and omits collapsed children from markup', () => {
+  const defaultClosed = renderToStaticMarkup(
+    jsx(SectionWrapper, {
+      title: 'Draw & Markup',
+      children: jsx('span', { children: 'Markup body' }),
+    })
+  );
+  assert.match(defaultClosed, /aria-expanded="false"/);
+  assert.match(defaultClosed, /hidden=""/);
+  assert.doesNotMatch(defaultClosed, /Markup body/);
+
   const closed = renderToStaticMarkup(
     jsx(SectionWrapper, {
       title: 'Visual brand kits',
@@ -166,4 +186,49 @@ test('SectionWrapper supports controlled open state and omits collapsed children
   );
   assert.match(opened, /aria-expanded="true"/);
   assert.match(opened, /Kit body/);
+});
+
+test('selectCuratedKeys caps initial background swatches while keeping active selections visible and expanding cleanly', () => {
+  assert.equal(CURATED_MAGIC_GRADIENT_LIMIT, 12);
+  assert.equal(CURATED_CLASSIC_GRADIENT_LIMIT, 12);
+  assert.equal(CURATED_MESH_GRADIENT_LIMIT, 6);
+  assert.equal(CURATED_IMAGE_CATEGORY_LIMIT, 8);
+
+  const keys = Array.from({ length: 30 }, (_, index) => `grad_${index}`);
+  const initial = selectCuratedKeys(keys, 12, null, false);
+  assert.equal(initial.length, 12);
+  assert.deepEqual(initial, keys.slice(0, 12));
+
+  const withHiddenActive = selectCuratedKeys(keys, 12, 'grad_25', false);
+  assert.equal(withHiddenActive.length, 12);
+  assert.ok(withHiddenActive.includes('grad_25'));
+
+  const expanded = selectCuratedKeys(keys, 12, null, true);
+  assert.equal(expanded.length, 30);
+});
+
+test('UX-4 editor declutter contracts stay intact across shell scale, Publish label, View menu, and docked AI trigger', () => {
+  const webRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+  const shellCss = readFileSync(resolve(webRoot, 'components/platform-shell/platform-shell.css'), 'utf8');
+  assert.doesNotMatch(shellCss, /font-size:\s*80%/);
+
+  const publishButton = readFileSync(
+    resolve(webRoot, 'components/editor/publish/PublishButton.tsx'),
+    'utf8'
+  );
+  assert.match(publishButton, /hidden lg:inline/);
+  assert.doesNotMatch(publishButton, /hidden xl:inline/);
+
+  const platformLayer = readFileSync(
+    resolve(webRoot, 'components/editor-ai/EditorPlatformLayer.tsx'),
+    'utf8'
+  );
+  assert.match(platformLayer, /editor-inspector-ai-slot/);
+  assert.doesNotMatch(platformLayer, /fixed bottom-20/);
+
+  const header = readFileSync(resolve(webRoot, 'components/editor/EditorHeader.tsx'), 'utf8');
+  assert.match(header, /Safe zone/);
+  assert.match(header, /Include guides in exports/);
+  assert.match(header, /Ruler interval/);
+  assert.doesNotMatch(header, /invisible w-16/);
 });
