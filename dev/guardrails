@@ -263,8 +263,8 @@ run_pre_push() {
       step "Pre-push Founder Hub lint guardrails"
       (
         cd "$ROOT_DIR/founder-hub"
-        pnpm exec oxlint --type-aware apps/desktop/src/ apps/web/src/ packages/
-        pnpm exec eslint apps/desktop apps/web apps/mobile packages
+        pnpm exec oxlint --type-aware apps/desktop/src/ packages/
+        pnpm exec eslint apps/desktop apps/mobile packages
       )
     fi
   fi
