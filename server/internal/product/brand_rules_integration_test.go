@@ -8,6 +8,9 @@ import (
 	"strings"
 	"testing"
 
+	"entgo.io/ent/dialect"
+	entsql "entgo.io/ent/dialect/sql"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/campaignpost"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/brand"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/database"
@@ -32,8 +35,46 @@ func newTestWorkspace(t *testing.T) *testWorkspace {
 	if url == "" {
 		t.Skip("PUBLISHING_TEST_DATABASE_URL is not set")
 	}
+	shared := dbtest.OpenSharedPool(t, url)
+	// Wrap the shared *sql.DB in a per-test *ent.Client so tests that register
+	// Ent hooks or interceptors (e.g. AuditLog.Use, Intercept) cannot leak into
+	// subsequent tests while still reusing the single process-wide pool.
+	isolated := &database.Database{
+		Client: ent.NewClient(ent.Driver(entsql.OpenDB(dialect.Postgres, shared.SQL))),
+		SQL:    shared.SQL,
+	}
+	return newTestWorkspaceWithDB(t, isolated)
+}
+
+// newDedicatedTestWorkspace opens a per-test database pool that is closed on
+// t.Cleanup. Tests that mutate pool settings (such as SetMaxOpenConns(1)) MUST
+// use this helper so they never starve the process-shared pool used by other
+// integration tests in the package.
+func newDedicatedTestWorkspace(t *testing.T) *testWorkspace {
+	t.Helper()
+	url := os.Getenv("PUBLISHING_TEST_DATABASE_URL")
+	if url == "" {
+		t.Skip("PUBLISHING_TEST_DATABASE_URL is not set")
+	}
+	if _, err := dbtest.ValidateTestDatabaseURL(url); err != nil {
+		t.Fatal(err)
+	}
 	ctx := context.Background()
-	db := dbtest.OpenSharedPool(t, url)
+	db, err := database.Open(ctx, url)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = db.Close() })
+	var name string
+	if err := db.SQL.QueryRowContext(ctx, `SELECT current_database()`).Scan(&name); err != nil || !strings.Contains(strings.ToLower(name), "test") {
+		t.Fatalf("refusing database %q: %v", name, err)
+	}
+	return newTestWorkspaceWithDB(t, db)
+}
+
+func newTestWorkspaceWithDB(t *testing.T, db *database.Database) *testWorkspace {
+	t.Helper()
+	ctx := context.Background()
 	id := cuid.New()
 	w := &testWorkspace{ctx: ctx, db: db, repo: NewConfiguration(db.Client), id: id, org: "org_" + id}
 	w.addMember(t, "owner", "owner")

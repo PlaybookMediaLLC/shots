@@ -12,7 +12,7 @@ import (
 )
 
 func TestMembershipCommandsRecheckCurrentAuthority(t *testing.T) {
-	w := newTestWorkspace(t)
+	w := newDedicatedTestWorkspace(t)
 	foreign := newTestWorkspace(t)
 	w.addMember(t, "admin", "admin")
 	w.addMember(t, "viewer", "viewer")

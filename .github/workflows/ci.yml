@@ -417,14 +417,36 @@ jobs:
       # On the committed tree: the generate leg fails if generation changes it.
       - if: matrix.suite == 'vet'
         run: make vet
+      - name: Resolve git base revision for golangci-lint
+        id: golangci-base
+        if: matrix.suite == 'vet'
+        env:
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
+        run: |
+          set -euo pipefail
+          # Compute the base rev from local git history instead of
+          # golangci-lint-action's `only-new-issues: true`, which calls the
+          # GitHub REST PR diff API (hard-capped at 300 files and rejects
+          # Ent codegen PRs with HTTP 406, silently falling back to full-repo lint).
+          if [[ "${GITHUB_EVENT_NAME}" == "pull_request" && -n "${PR_BASE_SHA}" ]]; then
+            if ! git cat-file -e "${PR_BASE_SHA}^{commit}" 2>/dev/null; then
+              git fetch --no-tags --depth=1 origin "${PR_BASE_SHA}"
+            fi
+            rev="$(git merge-base HEAD "${PR_BASE_SHA}")"
+          elif [[ -n "${PUSH_BEFORE}" && "${PUSH_BEFORE}" != "0000000000000000000000000000000000000000" ]] && git cat-file -e "${PUSH_BEFORE}^{commit}" 2>/dev/null; then
+            rev="${PUSH_BEFORE}"
+          else
+            rev="$(git rev-parse HEAD~1)"
+          fi
+          echo "rev=${rev}" >> "$GITHUB_OUTPUT"
       - name: Lint new and modified Go code with golangci-lint
         if: matrix.suite == 'vet'
         uses: golangci/golangci-lint-action@v7
         with:
           version: v2.12.2
           working-directory: server
-          only-new-issues: true
-          args: --timeout=5m
+          args: --timeout=5m --new-from-rev=${{ steps.golangci-base.outputs.rev }}
       - name: Install pinned Ariga Atlas Community CLI
         if: matrix.suite == 'migrate'
         run: |

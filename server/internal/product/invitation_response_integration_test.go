@@ -290,7 +290,7 @@ func TestInvitationConcurrentCreationReservesLastSeat(t *testing.T) {
 }
 
 func TestInvitationRechecksIdentityAndInviterAuthority(t *testing.T) {
-	w := newTestWorkspace(t)
+	w := newDedicatedTestWorkspace(t)
 	w.repo.WithInvitationMailer(&recordingInvitationMailer{})
 	subscribe(t, w.ctx, w.repo, w.org, "business")
 	recipient, item := inviteRecipient(t, w, "identity")

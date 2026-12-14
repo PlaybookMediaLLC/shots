@@ -813,6 +813,11 @@ var defaultSharedPools = newSharedPoolRegistry(openVerifiedSharedPool)
 // reusing one pool across all tests in the package without closing it on
 // individual test cleanup. dsn must target a database whose name contains
 // "test". Safe for concurrent use across t.Parallel() tests.
+//
+// Callers must not mutate pool-level settings (such as SetMaxOpenConns),
+// register process-wide hooks/interceptors on Client, or close the returned
+// pool; wrap SQL in a per-test ent.Client for hooks or open a dedicated pool
+// when custom pool limits are required.
 func OpenSharedPool(t testing.TB, dsn string, opts ...SharedPoolOption) *database.Database {
 	t.Helper()
 	var cfg sharedPoolConfig
