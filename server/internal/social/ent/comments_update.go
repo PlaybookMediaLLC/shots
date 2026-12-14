@@ -341,7 +341,9 @@ func (_u *CommentsUpdate) RemoveReplies(v ...*Comments) *CommentsUpdate {
 
 // Save executes the query and returns the number of nodes affected by the update operation.
 func (_u *CommentsUpdate) Save(ctx context.Context) (int, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return 0, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -368,11 +370,15 @@ func (_u *CommentsUpdate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *CommentsUpdate) defaults() {
+func (_u *CommentsUpdate) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if comments.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized comments.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := comments.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -957,7 +963,9 @@ func (_u *CommentsUpdateOne) Select(field string, fields ...string) *CommentsUpd
 
 // Save executes the query and returns the updated Comments entity.
 func (_u *CommentsUpdateOne) Save(ctx context.Context) (*Comments, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -984,11 +992,15 @@ func (_u *CommentsUpdateOne) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *CommentsUpdateOne) defaults() {
+func (_u *CommentsUpdateOne) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if comments.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized comments.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := comments.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.

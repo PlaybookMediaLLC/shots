@@ -116,7 +116,9 @@ func (_c *StarCreate) Mutation() *StarMutation {
 
 // Save creates the Star in the database.
 func (_c *StarCreate) Save(ctx context.Context) (*Star, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -143,23 +145,36 @@ func (_c *StarCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *StarCreate) defaults() {
+func (_c *StarCreate) defaults() error {
 	if _, ok := _c.mutation.Date(); !ok {
+		if star.DefaultDate == nil {
+			return fmt.Errorf("ent: uninitialized star.DefaultDate (forgotten import ent/runtime?)")
+		}
 		v := star.DefaultDate()
 		_c.mutation.SetDate(v)
 	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if star.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized star.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := star.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
 	if _, ok := _c.mutation.UpdatedAt(); !ok {
+		if star.DefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized star.DefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := star.DefaultUpdatedAt()
 		_c.mutation.SetUpdatedAt(v)
 	}
 	if _, ok := _c.mutation.ID(); !ok {
+		if star.DefaultID == nil {
+			return fmt.Errorf("ent: uninitialized star.DefaultID (forgotten import ent/runtime?)")
+		}
 		v := star.DefaultID()
 		_c.mutation.SetID(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.

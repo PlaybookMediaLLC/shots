@@ -18,6 +18,7 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/integrations/social/x"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/temporalx"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/socialapi"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/tenantctx"
 	"github.com/lucsky/cuid"
 )
 
@@ -34,6 +35,7 @@ func TestRefusedOrLapsedCredentialsAskTheWorkspaceToReconnect(t *testing.T) {
 		t.Setenv("PLATFORM_SOCIAL_ENCRYPTION_KEY", "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=")
 	}
 	ctx := context.Background()
+	sysCtx := tenantctx.WithSystemViewer(ctx, tenantctx.SystemViewer{Reason: "test:reconnect", Source: "tenantpublishing_test"})
 	db, err := socialdatabase.Open(ctx, databaseURL)
 	if err != nil {
 		t.Fatal(err)
@@ -102,7 +104,7 @@ func TestRefusedOrLapsedCredentialsAskTheWorkspaceToReconnect(t *testing.T) {
 			native := "remote-" + cuid.New()
 			channel := db.Client.Integration.Create().SetOrganizationID(boundOrg).SetName(tc.name).SetType("social").
 				SetProviderIdentifier("linkedin").SetInternalID(native).SetToken("private-token").
-				SetRefreshToken(tc.refreshToken).SetTokenExpiration(time.Now().Add(tc.expiresIn)).SaveX(ctx)
+				SetRefreshToken(tc.refreshToken).SetTokenExpiration(time.Now().Add(tc.expiresIn)).SaveX(sysCtx)
 			fake := &fakePoster{err: tc.providerErr, expectedNativeID: native}
 			var provider poster = fake
 			if tc.appCheck != nil {
@@ -111,7 +113,7 @@ func TestRefusedOrLapsedCredentialsAskTheWorkspaceToReconnect(t *testing.T) {
 			lookup := &reconnectingLookup{EntIntegrationLookup: EntIntegrationLookup{Client: db.Client}}
 			if tc.reconnected {
 				// A person reconnects between the publisher's last read and the refusal.
-				lookup.afterSecond = func() { db.Client.Integration.UpdateOneID(channel.ID).SetToken("reconnected").ExecX(ctx) }
+				lookup.afterSecond = func() { db.Client.Integration.UpdateOneID(channel.ID).SetToken("reconnected").ExecX(sysCtx) }
 			}
 			p := &Publisher{
 				bindings:     fakeBindings{&productent.SocialTenantBinding{GoOrganizationID: boundOrg, SecretReference: "SOCIAL_API_KEY"}},
@@ -141,7 +143,7 @@ func TestRefusedOrLapsedCredentialsAskTheWorkspaceToReconnect(t *testing.T) {
 				(!strings.Contains(refused.ProviderMessage, "unauthorized") || strings.Contains(refused.ProviderMessage, "Reconnect")) {
 				t.Fatalf("provider message=%q", refused.ProviderMessage)
 			}
-			flagged := db.Client.Integration.GetX(ctx, channel.ID).RefreshNeeded
+			flagged := db.Client.Integration.GetX(sysCtx, channel.ID).RefreshNeeded
 			if flagged != tc.wantFlag || fake.calls != tc.wantProvider || reconnectEvents()-before != tc.wantNewEvents {
 				t.Fatalf("flagged=%v provider calls=%d events=%d", flagged, fake.calls, reconnectEvents()-before)
 			}

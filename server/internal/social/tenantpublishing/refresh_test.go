@@ -12,6 +12,7 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/ent/integration"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/integrations"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/integrations/social"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/tenantctx"
 	"github.com/lucsky/cuid"
 )
 
@@ -40,6 +41,7 @@ func TestRefreshSocialTokensRenewsDueChannelsAndFlagsRevokedOnes(t *testing.T) {
 				t.Setenv("PLATFORM_SOCIAL_ENCRYPTION_KEY", "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=")
 			}
 			ctx := context.Background()
+			sysCtx := tenantctx.WithSystemViewer(ctx, tenantctx.SystemViewer{Reason: "test:refresh", Source: "tenantpublishing_test"})
 			db, err := socialdatabase.Open(ctx, databaseURL)
 			if err != nil {
 				t.Fatal(err)
@@ -73,7 +75,7 @@ func TestRefreshSocialTokensRenewsDueChannelsAndFlagsRevokedOnes(t *testing.T) {
 			channel := func(org, refresh string, expires time.Duration) string {
 				return db.Client.Integration.Create().SetOrganizationID(org).SetName(refresh).SetType("social").
 					SetProviderIdentifier(provider).SetInternalID(refresh + id).SetToken("old").SetRefreshToken(&refresh).
-					SetTokenExpiration(now.Add(expires)).SaveX(ctx).ID
+					SetTokenExpiration(now.Add(expires)).SaveX(sysCtx).ID
 			}
 			// The revoked channel expires first, so its failure precedes the due one.
 			revoked := channel(boundOrg, "revoked", time.Minute)
@@ -98,7 +100,7 @@ func TestRefreshSocialTokensRenewsDueChannelsAndFlagsRevokedOnes(t *testing.T) {
 			}
 
 			rows := map[string]bool{}
-			for _, row := range db.Client.Integration.Query().Where(integration.IDIn(revoked, due, later, unbound)).AllX(ctx) {
+			for _, row := range db.Client.Integration.Query().Where(integration.IDIn(revoked, due, later, unbound)).AllX(sysCtx) {
 				rows[row.ID] = true
 				switch row.ID {
 				case revoked:

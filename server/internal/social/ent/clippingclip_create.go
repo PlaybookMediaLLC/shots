@@ -206,7 +206,9 @@ func (_c *ClippingClipCreate) Mutation() *ClippingClipMutation {
 
 // Save creates the ClippingClip in the database.
 func (_c *ClippingClipCreate) Save(ctx context.Context) (*ClippingClip, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -233,23 +235,33 @@ func (_c *ClippingClipCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *ClippingClipCreate) defaults() {
+func (_c *ClippingClipCreate) defaults() error {
 	if _, ok := _c.mutation.Status(); !ok {
 		v := clippingclip.DefaultStatus
 		_c.mutation.SetStatus(v)
 	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if clippingclip.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized clippingclip.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := clippingclip.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
 	if _, ok := _c.mutation.UpdatedAt(); !ok {
+		if clippingclip.DefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized clippingclip.DefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := clippingclip.DefaultUpdatedAt()
 		_c.mutation.SetUpdatedAt(v)
 	}
 	if _, ok := _c.mutation.ID(); !ok {
+		if clippingclip.DefaultID == nil {
+			return fmt.Errorf("ent: uninitialized clippingclip.DefaultID (forgotten import ent/runtime?)")
+		}
 		v := clippingclip.DefaultID()
 		_c.mutation.SetID(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.

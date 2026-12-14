@@ -11,11 +11,16 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/credentialcipher"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/database"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/database/credentialbackfill"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/tenantctx"
 )
 
 func main() {
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+	ctx = tenantctx.WithSystemViewer(ctx, tenantctx.SystemViewer{
+		Reason: "social:credential-backfill",
+		Source: "cmd/social-credentials",
+	})
 	if err := credentialcipher.ValidateKey(); err != nil {
 		slog.Error("Social credential encryption key is unavailable")
 		os.Exit(1)

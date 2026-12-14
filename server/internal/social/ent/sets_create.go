@@ -96,7 +96,9 @@ func (_c *SetsCreate) Mutation() *SetsMutation {
 
 // Save creates the Sets in the database.
 func (_c *SetsCreate) Save(ctx context.Context) (*Sets, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -123,19 +125,29 @@ func (_c *SetsCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *SetsCreate) defaults() {
+func (_c *SetsCreate) defaults() error {
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if sets.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized sets.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := sets.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
 	if _, ok := _c.mutation.UpdatedAt(); !ok {
+		if sets.DefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized sets.DefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := sets.DefaultUpdatedAt()
 		_c.mutation.SetUpdatedAt(v)
 	}
 	if _, ok := _c.mutation.ID(); !ok {
+		if sets.DefaultID == nil {
+			return fmt.Errorf("ent: uninitialized sets.DefaultID (forgotten import ent/runtime?)")
+		}
 		v := sets.DefaultID()
 		_c.mutation.SetID(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.

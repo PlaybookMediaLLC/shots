@@ -2,8 +2,11 @@ package interceptors
 
 import (
 	"context"
+	"fmt"
+	"strings"
 
 	"entgo.io/ent/dialect/sql"
+	"entgo.io/ent/privacy"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/database/hooks"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/ent"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/ent/intercept"
@@ -13,21 +16,24 @@ import (
 // TenantTraversalInterceptor returns an intercept.TraverseFunc that constrains
 // every root query, graph traversal hop, and eager load on organization-scoped
 // social entities (both organization_id/"organizationId" and org_id/"orgId",
-// plus Organization.id) whenever a TenantViewer with a non-empty
-// SocialOrganizationID is present in ctx.
+// plus Organization.id) whenever a TenantViewer is present in ctx.
 //
-// SystemViewer contexts (background maintenance/refresh/backfill) and Wave 2
-// contexts without a viewer are passed through unchanged (Wave 3 adds
-// fail-closed missing-viewer privacy rules).
+// Fail-closed invariant (#31/#34): a TenantViewer with an empty
+// SocialOrganizationID (even when platform OrganizationID is populated) is
+// rejected with tenantctx.ErrMissingSocialOrganizationID instead of passing
+// through unscoped.
+//
+// SystemViewer contexts (background maintenance/refresh/backfill) are passed
+// through unchanged; missing-viewer contexts are denied by schema privacy rules.
 func TenantTraversalInterceptor() ent.Interceptor {
 	return intercept.TraverseFunc(func(ctx context.Context, q intercept.Query) error {
 		viewer, ok := tenantctx.FromContext(ctx)
 		if !ok || !viewer.IsTenant() {
 			return nil
 		}
-		socialOrgID := viewer.SocialOrganizationID()
+		socialOrgID := strings.TrimSpace(viewer.SocialOrganizationID())
 		if socialOrgID == "" {
-			return nil
+			return fmt.Errorf("%w: %w: %s", privacy.Deny, tenantctx.ErrMissingSocialOrganizationID, q.Type())
 		}
 
 		entity := q.Type()

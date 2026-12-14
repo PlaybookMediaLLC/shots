@@ -118,6 +118,13 @@ func newTestClient(drv dialect.Driver, ics ...ent.Interceptor) *ent.Client {
 	return c
 }
 
+func sysCtx() context.Context {
+	return tenantctx.WithSystemViewer(context.Background(), tenantctx.SystemViewer{
+		Reason: "test:social-interceptors",
+		Source: "interceptors_test",
+	})
+}
+
 func TestSoftDeleteInterceptorFiltersRootTraversalsAndEagerLoads(t *testing.T) {
 	t.Parallel()
 
@@ -125,7 +132,7 @@ func TestSoftDeleteInterceptorFiltersRootTraversalsAndEagerLoads(t *testing.T) {
 		drv := &mockDriver{}
 		client := newTestClient(drv, interceptors.SoftDeleteInterceptor())
 
-		if _, err := client.Post.Query().All(context.Background()); err != nil {
+		if _, err := client.Post.Query().All(sysCtx()); err != nil {
 			t.Fatalf("query failed: %v", err)
 		}
 		if len(drv.queries) != 1 || !strings.Contains(drv.queries[0].query, `"deletedAt" IS NULL`) {
@@ -133,7 +140,7 @@ func TestSoftDeleteInterceptorFiltersRootTraversalsAndEagerLoads(t *testing.T) {
 		}
 
 		// WithIncludeSoftDeleted bypasses deletedAt IS NULL.
-		ctx := tenantctx.WithIncludeSoftDeleted(context.Background())
+		ctx := tenantctx.WithIncludeSoftDeleted(sysCtx())
 		if _, err := client.Post.Query().All(ctx); err != nil {
 			t.Fatalf("include soft-deleted query failed: %v", err)
 		}
@@ -157,7 +164,7 @@ func TestSoftDeleteInterceptorFiltersRootTraversalsAndEagerLoads(t *testing.T) {
 		client := newTestClient(drv, interceptors.SoftDeleteInterceptor())
 
 		// Graph traversal: Organization -> Integration -> Posts (all three soft-deletable).
-		if _, err := client.Organization.Query().QueryIntegration().QueryPosts().All(context.Background()); err != nil {
+		if _, err := client.Organization.Query().QueryIntegration().QueryPosts().All(sysCtx()); err != nil {
 			t.Fatalf("traversal query failed: %v", err)
 		}
 		if len(drv.queries) != 1 {
@@ -169,7 +176,7 @@ func TestSoftDeleteInterceptorFiltersRootTraversalsAndEagerLoads(t *testing.T) {
 
 		// Eager load: Post -> WithIntegration().
 		drv.queries = nil
-		if _, err := client.Post.Query().WithIntegration().All(context.Background()); err != nil {
+		if _, err := client.Post.Query().WithIntegration().All(sysCtx()); err != nil {
 			t.Fatalf("eager-load query failed: %v", err)
 		}
 		if len(drv.queries) < 2 {
@@ -186,7 +193,7 @@ func TestSoftDeleteInterceptorFiltersRootTraversalsAndEagerLoads(t *testing.T) {
 		drv := &mockDriver{}
 		client := newTestClient(drv, interceptors.SoftDeleteInterceptor())
 
-		if _, err := client.Credits.Query().All(context.Background()); err != nil {
+		if _, err := client.Credits.Query().All(sysCtx()); err != nil {
 			t.Fatalf("credits query failed: %v", err)
 		}
 		if strings.Contains(drv.queries[0].query, `"deletedAt"`) {
@@ -212,7 +219,7 @@ func TestDefaultLimitInterceptorCapsOnlyUnboundedAllQueries(t *testing.T) {
 	client := newTestClient(drv, interceptors.DefaultLimitInterceptor())
 
 	// 1. Unbounded All -> capped at LIMIT 500.
-	if _, err := client.Post.Query().All(context.Background()); err != nil {
+	if _, err := client.Post.Query().All(sysCtx()); err != nil {
 		t.Fatalf("unbounded All failed: %v", err)
 	}
 	if !strings.Contains(drv.queries[0].query, "LIMIT 500") {
@@ -220,7 +227,7 @@ func TestDefaultLimitInterceptorCapsOnlyUnboundedAllQueries(t *testing.T) {
 	}
 
 	// 2. Explicit Limit(25) -> preserved.
-	if _, err := client.Post.Query().Limit(25).All(context.Background()); err != nil {
+	if _, err := client.Post.Query().Limit(25).All(sysCtx()); err != nil {
 		t.Fatalf("explicit limit All failed: %v", err)
 	}
 	if !strings.Contains(drv.queries[1].query, "LIMIT 25") {
@@ -228,7 +235,7 @@ func TestDefaultLimitInterceptorCapsOnlyUnboundedAllQueries(t *testing.T) {
 	}
 
 	// 3. AllowUnboundedQuery -> no LIMIT injected.
-	unboundedCtx := tenantctx.WithAllowUnboundedQuery(context.Background())
+	unboundedCtx := tenantctx.WithAllowUnboundedQuery(sysCtx())
 	if _, err := client.Post.Query().All(unboundedCtx); err != nil {
 		t.Fatalf("AllowUnboundedQuery All failed: %v", err)
 	}
@@ -237,7 +244,7 @@ func TestDefaultLimitInterceptorCapsOnlyUnboundedAllQueries(t *testing.T) {
 	}
 
 	// 4. Count -> NEVER gets LIMIT 500.
-	if _, err := client.Post.Query().Count(context.Background()); err != nil {
+	if _, err := client.Post.Query().Count(sysCtx()); err != nil {
 		t.Fatalf("Count failed: %v", err)
 	}
 	if strings.Contains(drv.queries[3].query, "LIMIT 500") {
@@ -245,7 +252,7 @@ func TestDefaultLimitInterceptorCapsOnlyUnboundedAllQueries(t *testing.T) {
 	}
 
 	// 5. Exist -> keeps LIMIT 1, never LIMIT 500.
-	if _, err := client.Post.Query().Exist(context.Background()); err != nil {
+	if _, err := client.Post.Query().Exist(sysCtx()); err != nil {
 		t.Fatalf("Exist failed: %v", err)
 	}
 	if strings.Contains(drv.queries[4].query, "LIMIT 500") || !strings.Contains(drv.queries[4].query, "LIMIT 1") {
@@ -253,7 +260,7 @@ func TestDefaultLimitInterceptorCapsOnlyUnboundedAllQueries(t *testing.T) {
 	}
 
 	// 6. Only -> keeps LIMIT 2, never LIMIT 500.
-	if _, err := client.Post.Query().Only(context.Background()); err != nil {
+	if _, err := client.Post.Query().Only(sysCtx()); err != nil {
 		t.Fatalf("Only failed: %v", err)
 	}
 	if strings.Contains(drv.queries[5].query, "LIMIT 500") || !strings.Contains(drv.queries[5].query, "LIMIT 2") {
@@ -261,7 +268,7 @@ func TestDefaultLimitInterceptorCapsOnlyUnboundedAllQueries(t *testing.T) {
 	}
 
 	// 7. First -> keeps LIMIT 1, never LIMIT 500.
-	if _, err := client.Post.Query().First(context.Background()); err != nil {
+	if _, err := client.Post.Query().First(sysCtx()); err != nil {
 		t.Fatalf("First failed: %v", err)
 	}
 	if strings.Contains(drv.queries[6].query, "LIMIT 500") || !strings.Contains(drv.queries[6].query, "LIMIT 1") {
@@ -273,7 +280,7 @@ func TestDefaultLimitInterceptorCapsOnlyUnboundedAllQueries(t *testing.T) {
 		State string `json:"state"`
 		Count int    `json:"count"`
 	}
-	if err := client.Post.Query().GroupBy(post.FieldState).Aggregate(ent.Count()).Scan(context.Background(), &agg); err != nil {
+	if err := client.Post.Query().GroupBy(post.FieldState).Aggregate(ent.Count()).Scan(sysCtx(), &agg); err != nil {
 		t.Fatalf("GroupBy Aggregate failed: %v", err)
 	}
 	if strings.Contains(drv.queries[7].query, "LIMIT 500") {
@@ -374,7 +381,7 @@ func TestTenantTraversalInterceptorFiltersOrgIDShortOrgIDAndTraversals(t *testin
 	if _, err := client.Integration.Query().All(ctxA); err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(drv.queries[0].query, `"organizationId" = $1`) || len(drv.queries[0].args) != 1 || drv.queries[0].args[0] != "soc_A" {
+	if !strings.Contains(drv.queries[0].query, `"organizationId" = $1`) || len(drv.queries[0].args) == 0 || drv.queries[0].args[0] != "soc_A" {
 		t.Errorf("expected organizationId = soc_A filter, got sql=%s args=%v", drv.queries[0].query, drv.queries[0].args)
 	}
 
@@ -382,7 +389,7 @@ func TestTenantTraversalInterceptorFiltersOrgIDShortOrgIDAndTraversals(t *testin
 	if _, err := client.Tags.Query().All(ctxA); err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(drv.queries[1].query, `"orgId" = $1`) || len(drv.queries[1].args) != 1 || drv.queries[1].args[0] != "soc_A" {
+	if !strings.Contains(drv.queries[1].query, `"orgId" = $1`) || len(drv.queries[1].args) == 0 || drv.queries[1].args[0] != "soc_A" {
 		t.Errorf("expected orgId = soc_A filter on Tags, got sql=%s args=%v", drv.queries[1].query, drv.queries[1].args)
 	}
 
@@ -390,7 +397,7 @@ func TestTenantTraversalInterceptorFiltersOrgIDShortOrgIDAndTraversals(t *testin
 	if _, err := client.Organization.Query().All(ctxA); err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(drv.queries[2].query, `"id" = $1`) || len(drv.queries[2].args) != 1 || drv.queries[2].args[0] != "soc_A" {
+	if !strings.Contains(drv.queries[2].query, `"id" = $1`) || len(drv.queries[2].args) == 0 || drv.queries[2].args[0] != "soc_A" {
 		t.Errorf("expected id = soc_A filter on Organization, got sql=%s args=%v", drv.queries[2].query, drv.queries[2].args)
 	}
 
@@ -417,6 +424,19 @@ func TestTenantTraversalInterceptorFiltersOrgIDShortOrgIDAndTraversals(t *testin
 	if strings.Contains(drv.queries[0].query, "WHERE") {
 		t.Errorf("SystemViewer should not be constrained by tenant WHERE filter: %s", drv.queries[0].query)
 	}
+
+	// 6. TenantViewer with empty SocialOrganizationID (even with platform OrganizationID set) fails closed (#34).
+	drv.queries = nil
+	emptySocialCtx := tenantctx.WithTenantViewer(context.Background(), tenantctx.TenantViewer{
+		OrganizationID:       "plat_A",
+		SocialOrganizationID: "",
+	})
+	if _, err := client.Integration.Query().All(emptySocialCtx); !errors.Is(err, tenantctx.ErrMissingSocialOrganizationID) {
+		t.Fatalf("expected ErrMissingSocialOrganizationID for empty SocialOrganizationID, got %v", err)
+	}
+	if len(drv.queries) != 0 {
+		t.Fatalf("expected zero SQL queries on empty SocialOrganizationID, got %d", len(drv.queries))
+	}
 }
 
 func TestReadOnlyGuardInterceptorEnforcesMaintenanceAndDiagnosticPaths(t *testing.T) {
@@ -434,12 +454,12 @@ func TestReadOnlyGuardInterceptorEnforcesMaintenanceAndDiagnosticPaths(t *testin
 	))
 
 	// Normal mode succeeds.
-	if _, err := client.Organization.Query().All(context.Background()); err != nil {
+	if _, err := client.Organization.Query().All(sysCtx()); err != nil {
 		t.Fatalf("expected query to succeed in normal mode, got %v", err)
 	}
 
 	// Context maintenance pause blocks query.
-	pausedCtx := interceptors.WithMaintenancePaused(context.Background(), "PUBLISHING_PAUSED")
+	pausedCtx := interceptors.WithMaintenancePaused(sysCtx(), "PUBLISHING_PAUSED")
 	if _, err := client.Organization.Query().All(pausedCtx); !errors.Is(err, interceptors.ErrMaintenancePaused) {
 		t.Fatalf("expected ErrMaintenancePaused, got %v", err)
 	}
@@ -452,7 +472,7 @@ func TestReadOnlyGuardInterceptorEnforcesMaintenanceAndDiagnosticPaths(t *testin
 
 	// Dynamic client-level maintenance checker blocks query.
 	paused = true
-	if _, err := client.Organization.Query().All(context.Background()); !errors.Is(err, interceptors.ErrMaintenancePaused) {
+	if _, err := client.Organization.Query().All(sysCtx()); !errors.Is(err, interceptors.ErrMaintenancePaused) {
 		t.Fatalf("expected ErrMaintenancePaused from client checker, got %v", err)
 	}
 
@@ -461,7 +481,7 @@ func TestReadOnlyGuardInterceptorEnforcesMaintenanceAndDiagnosticPaths(t *testin
 		interceptors.WithGuardMaintenanceChecker(func(context.Context) (bool, string) { return true, "MAINTENANCE_PAUSED" }),
 		interceptors.WithGuardAllowReadsInMaintenance(true),
 	))
-	if _, err := allowClient.Organization.Query().All(context.Background()); err != nil {
+	if _, err := allowClient.Organization.Query().All(sysCtx()); err != nil {
 		t.Fatalf("expected query to succeed with AllowReadsInMaintenance, got %v", err)
 	}
 }

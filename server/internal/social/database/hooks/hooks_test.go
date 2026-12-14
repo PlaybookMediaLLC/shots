@@ -218,6 +218,13 @@ func newTestClient(drv dialect.Driver, hks ...ent.Hook) *ent.Client {
 	return c
 }
 
+func sysCtx() context.Context {
+	return tenantctx.WithSystemViewer(context.Background(), tenantctx.SystemViewer{
+		Reason: "test:social-hooks",
+		Source: "hooks_test",
+	})
+}
+
 func setTestEncryptionKey(t *testing.T) {
 	t.Helper()
 	t.Setenv("PLATFORM_SOCIAL_ENCRYPTION_KEY", base64.StdEncoding.EncodeToString(bytes.Repeat([]byte{7}, 32)))
@@ -322,7 +329,7 @@ func TestObservabilityHookSanitizesSensitiveValuesInErrors(t *testing.T) {
 		SetProviderIdentifier("x").
 		SetType("social").
 		SetToken(secretToken).
-		Save(context.Background())
+		Save(sysCtx())
 	if err == nil {
 		t.Fatal("expected error from driver")
 	}
@@ -422,10 +429,10 @@ func TestTenantGuardHookEnforcesOrgIDAndShortOrgIDAndBlocksCrossOrgReassignment(
 		}
 		client := newTestClient(drv, hooks.TenantGuardHook())
 
-		// Reassigning soc_A -> soc_B without OrgTransfer is blocked (even without viewer).
+		// Reassigning soc_A -> soc_B without OrgTransfer is blocked (even for SystemViewer).
 		_, err := client.Integration.UpdateOneID("int_1").
 			SetOrganizationID("soc_B").
-			Save(context.Background())
+			Save(sysCtx())
 		if !errors.Is(err, hooks.ErrCrossOrgReassignment) {
 			t.Fatalf("expected ErrCrossOrgReassignment, got %v", err)
 		}
@@ -434,13 +441,13 @@ func TestTenantGuardHookEnforcesOrgIDAndShortOrgIDAndBlocksCrossOrgReassignment(
 		_, err = client.Integration.UpdateOneID("int_1").
 			SetOrganizationID("soc_A").
 			SetName("Renamed").
-			Save(context.Background())
+			Save(sysCtx())
 		if err != nil {
 			t.Fatalf("expected same-org update to succeed, got %v", err)
 		}
 
 		// Explicit OrgTransfer permits cross-org move.
-		transferCtx := tenantctx.WithOrgTransfer(context.Background())
+		transferCtx := tenantctx.WithOrgTransfer(sysCtx())
 		_, err = client.Integration.UpdateOneID("int_1").
 			SetOrganizationID("soc_B").
 			Save(transferCtx)
@@ -462,6 +469,30 @@ func TestTenantGuardHookEnforcesOrgIDAndShortOrgIDAndBlocksCrossOrgReassignment(
 		}
 		if len(drv.execs) != 1 || !strings.Contains(drv.execs[0].query, `"orgId"`) {
 			t.Fatalf("expected delete SQL to be scoped by orgId, got: %+v", drv.execs)
+		}
+	})
+
+	t.Run("fails closed when TenantViewer has empty SocialOrganizationID even with platform OrganizationID", func(t *testing.T) {
+		drv := &mockDriver{}
+		client := newTestClient(drv, hooks.TenantGuardHook())
+
+		emptySocialCtx := tenantctx.WithTenantViewer(context.Background(), tenantctx.TenantViewer{
+			OrganizationID:       "plat_A",
+			SocialOrganizationID: "",
+		})
+		_, err := client.Integration.Create().
+			SetOrganizationID("plat_A").
+			SetInternalID("ext_1").
+			SetName("X").
+			SetProviderIdentifier("x").
+			SetType("social").
+			SetToken("tok").
+			Save(emptySocialCtx)
+		if !errors.Is(err, tenantctx.ErrMissingSocialOrganizationID) {
+			t.Fatalf("expected ErrMissingSocialOrganizationID, got %v", err)
+		}
+		if len(drv.execs) != 0 {
+			t.Fatalf("expected zero SQL execs on empty SocialOrganizationID, got %d", len(drv.execs))
 		}
 	})
 }
@@ -501,7 +532,7 @@ func TestInputHygieneHookIDGenerationUTCNormalizationAndNULRejection(t *testing.
 			SetProviderIdentifier("x").
 			SetType("social").
 			SetToken("tok").
-			Save(context.Background())
+			Save(sysCtx())
 		if err != nil {
 			t.Fatalf("integration create: %v", err)
 		}
@@ -513,7 +544,7 @@ func TestInputHygieneHookIDGenerationUTCNormalizationAndNULRejection(t *testing.
 			SetOrganizationID("soc_1").
 			SetName("wh").
 			SetURL("https://hooks.example.com/events").
-			Save(context.Background())
+			Save(sysCtx())
 		if err != nil {
 			t.Fatalf("webhook create: %v", err)
 		}
@@ -526,7 +557,7 @@ func TestInputHygieneHookIDGenerationUTCNormalizationAndNULRejection(t *testing.
 			SetOrganizationID("soc_1").
 			SetName("wh2").
 			SetURL("https://hooks.example.com/events2").
-			Save(context.Background())
+			Save(sysCtx())
 		if err != nil {
 			t.Fatalf("webhook create explicit id: %v", err)
 		}
@@ -561,7 +592,7 @@ func TestInputHygieneHookIDGenerationUTCNormalizationAndNULRejection(t *testing.
 			SetGroup("g1").
 			SetCreatedAt(nonUTC).
 			SetPublishDate(nonUTC).
-			Save(context.Background())
+			Save(sysCtx())
 		if err != nil {
 			t.Fatalf("post create: %v", err)
 		}
@@ -658,7 +689,7 @@ func TestIntegrationLifecycleHookGuardsIdentityAndActiveTokenClearing(t *testing
 		// Active non-disabled integration -> clearing/blanking token MUST fail.
 		_, err := client.Integration.UpdateOneID("int_1").
 			SetToken("").
-			Save(context.Background())
+			Save(sysCtx())
 		if !errors.Is(err, hooks.ErrTokenRequired) {
 			t.Fatalf("expected ErrTokenRequired on active integration, got %v", err)
 		}
@@ -669,7 +700,7 @@ func TestIntegrationLifecycleHookGuardsIdentityAndActiveTokenClearing(t *testing
 		err = client.Integration.UpdateOneID("int_1").
 			SetDisabled(true).
 			SetToken("").
-			Exec(context.Background())
+			Exec(sysCtx())
 		if err != nil {
 			t.Fatalf("expected blanking token while disabling to succeed, got %v", err)
 		}
@@ -682,7 +713,7 @@ func TestIntegrationLifecycleHookGuardsIdentityAndActiveTokenClearing(t *testing
 		drv.queries = nil
 		err = client.Integration.UpdateOneID("int_1").
 			SetToken("").
-			Exec(context.Background())
+			Exec(sysCtx())
 		if err != nil {
 			t.Fatalf("expected blanking token on already-disabled integration to succeed, got %v", err)
 		}
@@ -695,7 +726,7 @@ func TestIntegrationLifecycleHookGuardsIdentityAndActiveTokenClearing(t *testing
 		drv.queries = nil
 		err = client.Integration.UpdateOneID("int_1").
 			SetName("New Name").
-			Exec(context.Background())
+			Exec(sysCtx())
 		if err != nil {
 			t.Fatalf("expected unrelated update to succeed, got %v", err)
 		}
@@ -718,7 +749,7 @@ func TestIntegrationLifecycleHookGuardsIdentityAndActiveTokenClearing(t *testing
 			SetType("social").
 			SetToken(plainToken).
 			SetRefreshToken(&plainRefresh).
-			Save(context.Background())
+			Save(sysCtx())
 		if err != nil {
 			t.Fatalf("create failed: %v", err)
 		}
@@ -758,7 +789,7 @@ func TestSoftDeleteHookRewritesDeleteUnlessSkipSoftDelete(t *testing.T) {
 		drv := &mockDriver{}
 		client := newTestClient(drv, hooks.SoftDeleteHook(hooks.WithSoftDeleteClock(func() time.Time { return fixedNow })))
 
-		if err := client.Post.DeleteOneID("post_1").Exec(context.Background()); err != nil {
+		if err := client.Post.DeleteOneID("post_1").Exec(sysCtx()); err != nil {
 			t.Fatalf("soft delete failed: %v", err)
 		}
 		if len(drv.execs) != 1 {
@@ -777,7 +808,7 @@ func TestSoftDeleteHookRewritesDeleteUnlessSkipSoftDelete(t *testing.T) {
 		drv := &mockDriver{}
 		client := newTestClient(drv, hooks.SoftDeleteHook(hooks.WithSoftDeleteClock(func() time.Time { return fixedNow })))
 
-		ctx := tenantctx.WithSkipSoftDelete(context.Background())
+		ctx := tenantctx.WithSkipSoftDelete(sysCtx())
 		if err := client.Post.DeleteOneID("post_1").Exec(ctx); err != nil {
 			t.Fatalf("hard delete failed: %v", err)
 		}
@@ -786,19 +817,19 @@ func TestSoftDeleteHookRewritesDeleteUnlessSkipSoftDelete(t *testing.T) {
 		}
 	})
 
-	t.Run("tenant-scoped option preserves hard delete without viewer and soft-deletes with TenantViewer", func(t *testing.T) {
+	t.Run("tenant-scoped option preserves hard delete for SystemViewer and soft-deletes with TenantViewer", func(t *testing.T) {
 		drv := &mockDriver{}
 		client := newTestClient(drv, hooks.SoftDeleteHook(
 			hooks.WithSoftDeleteClock(func() time.Time { return fixedNow }),
 			hooks.WithSoftDeleteTenantScopedEntities(ent.TypeIntegration),
 		))
 
-		// Without TenantViewer -> hard DELETE (Wave 2 legacy compatibility).
-		if err := client.Integration.DeleteOneID("int_1").Exec(context.Background()); err != nil {
-			t.Fatalf("legacy delete failed: %v", err)
+		// With SystemViewer (not TenantViewer) -> hard DELETE when tenant-scoped option is enabled.
+		if err := client.Integration.DeleteOneID("int_1").Exec(sysCtx()); err != nil {
+			t.Fatalf("system delete failed: %v", err)
 		}
 		if !strings.HasPrefix(drv.execs[0].query, `DELETE FROM "Integration"`) {
-			t.Fatalf("expected hard DELETE without viewer, got: %s", drv.execs[0].query)
+			t.Fatalf("expected hard DELETE with SystemViewer, got: %s", drv.execs[0].query)
 		}
 
 		// With TenantViewer -> soft DELETE.
@@ -950,7 +981,7 @@ func TestAfterCommitHookRunsOnlyAfterCommitAndNeverOnRollback(t *testing.T) {
 	}))
 
 	// 1. Standalone mutation -> runs immediately after success.
-	if _, err := client.Organization.Create().SetName("Acme").Save(context.Background()); err != nil {
+	if _, err := client.Organization.Create().SetName("Acme").Save(sysCtx()); err != nil {
 		t.Fatalf("standalone create: %v", err)
 	}
 	if len(calls) != 1 || calls[0] != "Organization:OpCreate" {
@@ -958,11 +989,11 @@ func TestAfterCommitHookRunsOnlyAfterCommitAndNeverOnRollback(t *testing.T) {
 	}
 
 	// 2. Rolled-back transaction -> NEVER runs.
-	tx1, err := client.Tx(context.Background())
+	tx1, err := client.Tx(sysCtx())
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := tx1.Organization.Create().SetName("RolledBack").Save(context.Background()); err != nil {
+	if _, err := tx1.Organization.Create().SetName("RolledBack").Save(sysCtx()); err != nil {
 		t.Fatal(err)
 	}
 	if len(calls) != 1 {
@@ -976,11 +1007,11 @@ func TestAfterCommitHookRunsOnlyAfterCommitAndNeverOnRollback(t *testing.T) {
 	}
 
 	// 3. Committed transaction -> fires strictly after commit.
-	tx2, err := client.Tx(context.Background())
+	tx2, err := client.Tx(sysCtx())
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := tx2.Organization.Create().SetName("Committed").Save(context.Background()); err != nil {
+	if _, err := tx2.Organization.Create().SetName("Committed").Save(sysCtx()); err != nil {
 		t.Fatal(err)
 	}
 	if len(calls) != 1 {
@@ -995,11 +1026,11 @@ func TestAfterCommitHookRunsOnlyAfterCommitAndNeverOnRollback(t *testing.T) {
 
 	// 4. Failed commit -> NEVER runs.
 	drv.commitErr = errors.New("commit failed")
-	tx3, err := client.Tx(context.Background())
+	tx3, err := client.Tx(sysCtx())
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := tx3.Organization.Create().SetName("FailedCommit").Save(context.Background()); err != nil {
+	if _, err := tx3.Organization.Create().SetName("FailedCommit").Save(sysCtx()); err != nil {
 		t.Fatal(err)
 	}
 	if err := tx3.Commit(); err == nil {
@@ -1042,7 +1073,7 @@ func TestSSRFValidationHookBlocksPrivateTargetsAndPreservesEncryptedCustomDetail
 		SetOrganizationID("soc_1").
 		SetName("good").
 		SetURL("https://hooks.example.com/webhooks/shots").
-		Save(context.Background()); err != nil {
+		Save(sysCtx()); err != nil {
 		t.Fatalf("expected public HTTPS webhook to succeed, got %v", err)
 	}
 
@@ -1078,7 +1109,7 @@ func TestSSRFValidationHookBlocksPrivateTargetsAndPreservesEncryptedCustomDetail
 			SetType("social").
 			SetToken("tok").
 			SetCustomInstanceDetails(okDetails).
-			Save(context.Background())
+			Save(sysCtx())
 		if err != nil {
 			t.Errorf("expected custom_instance_details %q to be allowed, got %v", okDetails, err)
 		}
@@ -1090,7 +1121,7 @@ func TestSSRFValidationHookBlocksPrivateTargetsAndPreservesEncryptedCustomDetail
 		SetOrganizationID("soc_1").
 		SetName("httptest").
 		SetURL("http://127.0.0.1:8080/hook").
-		Save(context.Background()); err != nil {
+		Save(sysCtx()); err != nil {
 		t.Fatalf("expected loopback URL to pass with AllowLoopback, got %v", err)
 	}
 	if _, err := loopbackClient.Webhooks.Create().
@@ -1117,19 +1148,19 @@ func TestReadOnlyMutationHookBlocksWritesInReadOnlyOrMaintenanceMode(t *testing.
 	))
 
 	// Normal mode succeeds.
-	if _, err := client.Organization.Create().SetName("Acme").Save(context.Background()); err != nil {
+	if _, err := client.Organization.Create().SetName("Acme").Save(sysCtx()); err != nil {
 		t.Fatalf("expected write to succeed in normal mode, got %v", err)
 	}
 
 	// Context WithReadOnly blocks write.
-	roCtx := hooks.WithReadOnly(context.Background(), "diagnostic snapshot")
+	roCtx := hooks.WithReadOnly(sysCtx(), "diagnostic snapshot")
 	if _, err := client.Organization.Create().SetName("Blocked").Save(roCtx); !errors.Is(err, hooks.ErrReadOnlyMutation) {
 		t.Fatalf("expected ErrReadOnlyMutation for WithReadOnly ctx, got %v", err)
 	}
 
 	// Client-level maintenance checker blocks write.
 	paused = true
-	if _, err := client.Organization.Create().SetName("Blocked2").Save(context.Background()); !errors.Is(err, hooks.ErrReadOnlyMutation) {
+	if _, err := client.Organization.Create().SetName("Blocked2").Save(sysCtx()); !errors.Is(err, hooks.ErrReadOnlyMutation) {
 		t.Fatalf("expected ErrReadOnlyMutation when maintenance paused, got %v", err)
 	}
 }

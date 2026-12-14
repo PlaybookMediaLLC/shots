@@ -538,7 +538,9 @@ func (_c *UserCreate) Mutation() *UserMutation {
 
 // Save creates the User in the database.
 func (_c *UserCreate) Save(ctx context.Context) (*User, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -565,7 +567,7 @@ func (_c *UserCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *UserCreate) defaults() {
+func (_c *UserCreate) defaults() error {
 	if _, ok := _c.mutation.IsSuperAdmin(); !ok {
 		v := user.DefaultIsSuperAdmin
 		_c.mutation.SetIsSuperAdmin(v)
@@ -575,14 +577,23 @@ func (_c *UserCreate) defaults() {
 		_c.mutation.SetAudience(v)
 	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if user.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized user.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := user.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
 	if _, ok := _c.mutation.UpdatedAt(); !ok {
+		if user.DefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized user.DefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := user.DefaultUpdatedAt()
 		_c.mutation.SetUpdatedAt(v)
 	}
 	if _, ok := _c.mutation.LastReadNotifications(); !ok {
+		if user.DefaultLastReadNotifications == nil {
+			return fmt.Errorf("ent: uninitialized user.DefaultLastReadNotifications (forgotten import ent/runtime?)")
+		}
 		v := user.DefaultLastReadNotifications()
 		_c.mutation.SetLastReadNotifications(v)
 	}
@@ -595,6 +606,9 @@ func (_c *UserCreate) defaults() {
 		_c.mutation.SetConnectedAccount(v)
 	}
 	if _, ok := _c.mutation.LastOnline(); !ok {
+		if user.DefaultLastOnline == nil {
+			return fmt.Errorf("ent: uninitialized user.DefaultLastOnline (forgotten import ent/runtime?)")
+		}
 		v := user.DefaultLastOnline()
 		_c.mutation.SetLastOnline(v)
 	}
@@ -611,9 +625,13 @@ func (_c *UserCreate) defaults() {
 		_c.mutation.SetSendStreakEmails(v)
 	}
 	if _, ok := _c.mutation.ID(); !ok {
+		if user.DefaultID == nil {
+			return fmt.Errorf("ent: uninitialized user.DefaultID (forgotten import ent/runtime?)")
+		}
 		v := user.DefaultID()
 		_c.mutation.SetID(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.

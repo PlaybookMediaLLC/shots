@@ -3,6 +3,7 @@
 package runtime
 
 import (
+	"context"
 	"time"
 
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/ent/announcement"
@@ -16,6 +17,7 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/ent/exisingplugdata"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/ent/github"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/ent/integration"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/ent/integrationswebhooks"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/ent/itemuser"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/ent/media"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/ent/messages"
@@ -47,6 +49,8 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/ent/userorganization"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/ent/webhooks"
 
+	"entgo.io/ent"
+	"entgo.io/ent/privacy"
 	"entgo.io/ent/schema/field"
 )
 
@@ -54,6 +58,15 @@ import (
 // (default values, validators, hooks and policies) and stitches it
 // to their package variables.
 func init() {
+	announcement.Policy = privacy.NewPolicies(schema.Announcement{})
+	announcement.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := announcement.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	announcementFields := schema.Announcement{}.Fields()
 	_ = announcementFields
 	// announcementDescCreatedAt is the schema descriptor for created_at field.
@@ -64,6 +77,15 @@ func init() {
 	announcementDescID := announcementFields[0].Descriptor()
 	// announcement.DefaultID holds the default value on creation for the id field.
 	announcement.DefaultID = announcementDescID.Default.(func() string)
+	autopost.Policy = privacy.NewPolicies(schema.AutoPost{})
+	autopost.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := autopost.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	autopostFields := schema.AutoPost{}.Fields()
 	_ = autopostFields
 	// autopostDescCreatedAt is the schema descriptor for created_at field.
@@ -80,6 +102,15 @@ func init() {
 	autopostDescID := autopostFields[0].Descriptor()
 	// autopost.DefaultID holds the default value on creation for the id field.
 	autopost.DefaultID = autopostDescID.Default.(func() string)
+	clipping.Policy = privacy.NewPolicies(schema.Clipping{})
+	clipping.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := clipping.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	clippingFields := schema.Clipping{}.Fields()
 	_ = clippingFields
 	// clippingDescStatus is the schema descriptor for status field.
@@ -108,6 +139,15 @@ func init() {
 	clippingDescID := clippingFields[0].Descriptor()
 	// clipping.DefaultID holds the default value on creation for the id field.
 	clipping.DefaultID = clippingDescID.Default.(func() string)
+	clippingclip.Policy = privacy.NewPolicies(schema.ClippingClip{})
+	clippingclip.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := clippingclip.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	clippingclipFields := schema.ClippingClip{}.Fields()
 	_ = clippingclipFields
 	// clippingclipDescStatus is the schema descriptor for status field.
@@ -128,6 +168,15 @@ func init() {
 	clippingclipDescID := clippingclipFields[0].Descriptor()
 	// clippingclip.DefaultID holds the default value on creation for the id field.
 	clippingclip.DefaultID = clippingclipDescID.Default.(func() string)
+	comments.Policy = privacy.NewPolicies(schema.Comments{})
+	comments.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := comments.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	commentsFields := schema.Comments{}.Fields()
 	_ = commentsFields
 	// commentsDescCreatedAt is the schema descriptor for created_at field.
@@ -144,6 +193,15 @@ func init() {
 	commentsDescID := commentsFields[0].Descriptor()
 	// comments.DefaultID holds the default value on creation for the id field.
 	comments.DefaultID = commentsDescID.Default.(func() string)
+	credits.Policy = privacy.NewPolicies(schema.Credits{})
+	credits.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := credits.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	creditsFields := schema.Credits{}.Fields()
 	_ = creditsFields
 	// creditsDescCreatedAt is the schema descriptor for created_at field.
@@ -165,12 +223,24 @@ func init() {
 	// credits.DefaultID holds the default value on creation for the id field.
 	credits.DefaultID = creditsDescID.Default.(func() string)
 	customerMixin := schema.Customer{}.Mixin()
+	customer.Policy = privacy.NewPolicies(schema.Customer{})
+	customer.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := customer.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	customerMixinHooks0 := customerMixin[0].Hooks()
 	customerMixinHooks1 := customerMixin[1].Hooks()
 	customerMixinHooks2 := customerMixin[2].Hooks()
-	customer.Hooks[0] = customerMixinHooks0[0]
-	customer.Hooks[1] = customerMixinHooks1[0]
-	customer.Hooks[2] = customerMixinHooks2[0]
+
+	customer.Hooks[1] = customerMixinHooks0[0]
+
+	customer.Hooks[2] = customerMixinHooks1[0]
+
+	customer.Hooks[3] = customerMixinHooks2[0]
 	customerMixinFields1 := customerMixin[1].Fields()
 	_ = customerMixinFields1
 	customerFields := schema.Customer{}.Fields()
@@ -189,6 +259,15 @@ func init() {
 	customerDescID := customerFields[0].Descriptor()
 	// customer.DefaultID holds the default value on creation for the id field.
 	customer.DefaultID = customerDescID.Default.(func() string)
+	enterrors.Policy = privacy.NewPolicies(schema.Errors{})
+	enterrors.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := enterrors.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	enterrorsFields := schema.Errors{}.Fields()
 	_ = enterrorsFields
 	// enterrorsDescCreatedAt is the schema descriptor for created_at field.
@@ -209,12 +288,30 @@ func init() {
 	enterrorsDescID := enterrorsFields[0].Descriptor()
 	// enterrors.DefaultID holds the default value on creation for the id field.
 	enterrors.DefaultID = enterrorsDescID.Default.(func() string)
+	exisingplugdata.Policy = privacy.NewPolicies(schema.ExisingPlugData{})
+	exisingplugdata.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := exisingplugdata.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	exisingplugdataFields := schema.ExisingPlugData{}.Fields()
 	_ = exisingplugdataFields
 	// exisingplugdataDescID is the schema descriptor for id field.
 	exisingplugdataDescID := exisingplugdataFields[0].Descriptor()
 	// exisingplugdata.DefaultID holds the default value on creation for the id field.
 	exisingplugdata.DefaultID = exisingplugdataDescID.Default.(func() string)
+	github.Policy = privacy.NewPolicies(schema.GitHub{})
+	github.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := github.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	githubFields := schema.GitHub{}.Fields()
 	_ = githubFields
 	// githubDescCreatedAt is the schema descriptor for created_at field.
@@ -232,12 +329,24 @@ func init() {
 	// github.DefaultID holds the default value on creation for the id field.
 	github.DefaultID = githubDescID.Default.(func() string)
 	integrationMixin := schema.Integration{}.Mixin()
+	integration.Policy = privacy.NewPolicies(schema.Integration{})
+	integration.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := integration.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	integrationMixinHooks0 := integrationMixin[0].Hooks()
 	integrationMixinHooks1 := integrationMixin[1].Hooks()
 	integrationMixinHooks2 := integrationMixin[2].Hooks()
-	integration.Hooks[0] = integrationMixinHooks0[0]
-	integration.Hooks[1] = integrationMixinHooks1[0]
-	integration.Hooks[2] = integrationMixinHooks2[0]
+
+	integration.Hooks[1] = integrationMixinHooks0[0]
+
+	integration.Hooks[2] = integrationMixinHooks1[0]
+
+	integration.Hooks[3] = integrationMixinHooks2[0]
 	integrationMixinFields1 := integrationMixin[1].Fields()
 	_ = integrationMixinFields1
 	integrationFields := schema.Integration{}.Fields()
@@ -282,6 +391,24 @@ func init() {
 	integrationDescID := integrationFields[0].Descriptor()
 	// integration.DefaultID holds the default value on creation for the id field.
 	integration.DefaultID = integrationDescID.Default.(func() string)
+	integrationswebhooks.Policy = privacy.NewPolicies(schema.IntegrationsWebhooks{})
+	integrationswebhooks.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := integrationswebhooks.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
+	itemuser.Policy = privacy.NewPolicies(schema.ItemUser{})
+	itemuser.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := itemuser.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	itemuserFields := schema.ItemUser{}.Fields()
 	_ = itemuserFields
 	// itemuserDescID is the schema descriptor for id field.
@@ -289,12 +416,24 @@ func init() {
 	// itemuser.DefaultID holds the default value on creation for the id field.
 	itemuser.DefaultID = itemuserDescID.Default.(func() string)
 	mediaMixin := schema.Media{}.Mixin()
+	media.Policy = privacy.NewPolicies(schema.Media{})
+	media.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := media.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	mediaMixinHooks0 := mediaMixin[0].Hooks()
 	mediaMixinHooks1 := mediaMixin[1].Hooks()
 	mediaMixinHooks2 := mediaMixin[2].Hooks()
-	media.Hooks[0] = mediaMixinHooks0[0]
-	media.Hooks[1] = mediaMixinHooks1[0]
-	media.Hooks[2] = mediaMixinHooks2[0]
+
+	media.Hooks[1] = mediaMixinHooks0[0]
+
+	media.Hooks[2] = mediaMixinHooks1[0]
+
+	media.Hooks[3] = mediaMixinHooks2[0]
 	mediaMixinFields1 := mediaMixin[1].Fields()
 	_ = mediaMixinFields1
 	mediaFields := schema.Media{}.Fields()
@@ -325,6 +464,15 @@ func init() {
 	mediaDescID := mediaFields[0].Descriptor()
 	// media.DefaultID holds the default value on creation for the id field.
 	media.DefaultID = mediaDescID.Default.(func() string)
+	messages.Policy = privacy.NewPolicies(schema.Messages{})
+	messages.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := messages.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	messagesFields := schema.Messages{}.Fields()
 	_ = messagesFields
 	// messagesDescCreatedAt is the schema descriptor for created_at field.
@@ -341,6 +489,15 @@ func init() {
 	messagesDescID := messagesFields[0].Descriptor()
 	// messages.DefaultID holds the default value on creation for the id field.
 	messages.DefaultID = messagesDescID.Default.(func() string)
+	messagesgroup.Policy = privacy.NewPolicies(schema.MessagesGroup{})
+	messagesgroup.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := messagesgroup.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	messagesgroupFields := schema.MessagesGroup{}.Fields()
 	_ = messagesgroupFields
 	// messagesgroupDescCreatedAt is the schema descriptor for created_at field.
@@ -357,6 +514,15 @@ func init() {
 	messagesgroupDescID := messagesgroupFields[0].Descriptor()
 	// messagesgroup.DefaultID holds the default value on creation for the id field.
 	messagesgroup.DefaultID = messagesgroupDescID.Default.(func() string)
+	notifications.Policy = privacy.NewPolicies(schema.Notifications{})
+	notifications.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := notifications.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	notificationsFields := schema.Notifications{}.Fields()
 	_ = notificationsFields
 	// notificationsDescCreatedAt is the schema descriptor for created_at field.
@@ -374,12 +540,24 @@ func init() {
 	// notifications.DefaultID holds the default value on creation for the id field.
 	notifications.DefaultID = notificationsDescID.Default.(func() string)
 	oauthappMixin := schema.OAuthApp{}.Mixin()
+	oauthapp.Policy = privacy.NewPolicies(schema.OAuthApp{})
+	oauthapp.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := oauthapp.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	oauthappMixinHooks0 := oauthappMixin[0].Hooks()
 	oauthappMixinHooks1 := oauthappMixin[1].Hooks()
 	oauthappMixinHooks2 := oauthappMixin[2].Hooks()
-	oauthapp.Hooks[0] = oauthappMixinHooks0[0]
-	oauthapp.Hooks[1] = oauthappMixinHooks1[0]
-	oauthapp.Hooks[2] = oauthappMixinHooks2[0]
+
+	oauthapp.Hooks[1] = oauthappMixinHooks0[0]
+
+	oauthapp.Hooks[2] = oauthappMixinHooks1[0]
+
+	oauthapp.Hooks[3] = oauthappMixinHooks2[0]
 	oauthappMixinFields1 := oauthappMixin[1].Fields()
 	_ = oauthappMixinFields1
 	oauthappFields := schema.OAuthApp{}.Fields()
@@ -403,10 +581,21 @@ func init() {
 	// oauthapp.DefaultID holds the default value on creation for the id field.
 	oauthapp.DefaultID = oauthappDescID.Default.(func() string)
 	oauthauthorizationMixin := schema.OAuthAuthorization{}.Mixin()
+	oauthauthorization.Policy = privacy.NewPolicies(schema.OAuthAuthorization{})
+	oauthauthorization.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := oauthauthorization.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	oauthauthorizationMixinHooks0 := oauthauthorizationMixin[0].Hooks()
 	oauthauthorizationMixinHooks1 := oauthauthorizationMixin[1].Hooks()
-	oauthauthorization.Hooks[0] = oauthauthorizationMixinHooks0[0]
-	oauthauthorization.Hooks[1] = oauthauthorizationMixinHooks1[0]
+
+	oauthauthorization.Hooks[1] = oauthauthorizationMixinHooks0[0]
+
+	oauthauthorization.Hooks[2] = oauthauthorizationMixinHooks1[0]
 	oauthauthorizationMixinFields1 := oauthauthorizationMixin[1].Fields()
 	_ = oauthauthorizationMixinFields1
 	oauthauthorizationFields := schema.OAuthAuthorization{}.Fields()
@@ -425,6 +614,15 @@ func init() {
 	oauthauthorizationDescID := oauthauthorizationFields[0].Descriptor()
 	// oauthauthorization.DefaultID holds the default value on creation for the id field.
 	oauthauthorization.DefaultID = oauthauthorizationDescID.Default.(func() string)
+	oauthselfhostedauthorization.Policy = privacy.NewPolicies(schema.OAuthSelfHostedAuthorization{})
+	oauthselfhostedauthorization.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := oauthselfhostedauthorization.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	oauthselfhostedauthorizationFields := schema.OAuthSelfHostedAuthorization{}.Fields()
 	_ = oauthselfhostedauthorizationFields
 	// oauthselfhostedauthorizationDescCreatedAt is the schema descriptor for created_at field.
@@ -441,12 +639,30 @@ func init() {
 	oauthselfhostedauthorizationDescID := oauthselfhostedauthorizationFields[0].Descriptor()
 	// oauthselfhostedauthorization.DefaultID holds the default value on creation for the id field.
 	oauthselfhostedauthorization.DefaultID = oauthselfhostedauthorizationDescID.Default.(func() string)
+	orderitems.Policy = privacy.NewPolicies(schema.OrderItems{})
+	orderitems.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := orderitems.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	orderitemsFields := schema.OrderItems{}.Fields()
 	_ = orderitemsFields
 	// orderitemsDescID is the schema descriptor for id field.
 	orderitemsDescID := orderitemsFields[0].Descriptor()
 	// orderitems.DefaultID holds the default value on creation for the id field.
 	orderitems.DefaultID = orderitemsDescID.Default.(func() string)
+	orders.Policy = privacy.NewPolicies(schema.Orders{})
+	orders.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := orders.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	ordersFields := schema.Orders{}.Fields()
 	_ = ordersFields
 	// ordersDescCreatedAt is the schema descriptor for created_at field.
@@ -464,10 +680,21 @@ func init() {
 	// orders.DefaultID holds the default value on creation for the id field.
 	orders.DefaultID = ordersDescID.Default.(func() string)
 	organizationMixin := schema.Organization{}.Mixin()
+	organization.Policy = privacy.NewPolicies(schema.Organization{})
+	organization.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := organization.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	organizationMixinHooks0 := organizationMixin[0].Hooks()
 	organizationMixinHooks1 := organizationMixin[1].Hooks()
-	organization.Hooks[0] = organizationMixinHooks0[0]
-	organization.Hooks[1] = organizationMixinHooks1[0]
+
+	organization.Hooks[1] = organizationMixinHooks0[0]
+
+	organization.Hooks[2] = organizationMixinHooks1[0]
 	organizationMixinFields0 := organizationMixin[0].Fields()
 	_ = organizationMixinFields0
 	organizationFields := schema.Organization{}.Fields()
@@ -494,6 +721,15 @@ func init() {
 	organizationDescID := organizationFields[0].Descriptor()
 	// organization.DefaultID holds the default value on creation for the id field.
 	organization.DefaultID = organizationDescID.Default.(func() string)
+	payoutproblems.Policy = privacy.NewPolicies(schema.PayoutProblems{})
+	payoutproblems.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := payoutproblems.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	payoutproblemsFields := schema.PayoutProblems{}.Fields()
 	_ = payoutproblemsFields
 	// payoutproblemsDescCreatedAt is the schema descriptor for created_at field.
@@ -510,6 +746,15 @@ func init() {
 	payoutproblemsDescID := payoutproblemsFields[0].Descriptor()
 	// payoutproblems.DefaultID holds the default value on creation for the id field.
 	payoutproblems.DefaultID = payoutproblemsDescID.Default.(func() string)
+	plugs.Policy = privacy.NewPolicies(schema.Plugs{})
+	plugs.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := plugs.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	plugsFields := schema.Plugs{}.Fields()
 	_ = plugsFields
 	// plugsDescActivated is the schema descriptor for activated field.
@@ -520,6 +765,15 @@ func init() {
 	plugsDescID := plugsFields[0].Descriptor()
 	// plugs.DefaultID holds the default value on creation for the id field.
 	plugs.DefaultID = plugsDescID.Default.(func() string)
+	popularposts.Policy = privacy.NewPolicies(schema.PopularPosts{})
+	popularposts.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := popularposts.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	popularpostsFields := schema.PopularPosts{}.Fields()
 	_ = popularpostsFields
 	// popularpostsDescCreatedAt is the schema descriptor for created_at field.
@@ -537,12 +791,24 @@ func init() {
 	// popularposts.DefaultID holds the default value on creation for the id field.
 	popularposts.DefaultID = popularpostsDescID.Default.(func() string)
 	postMixin := schema.Post{}.Mixin()
+	post.Policy = privacy.NewPolicies(schema.Post{})
+	post.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := post.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	postMixinHooks0 := postMixin[0].Hooks()
 	postMixinHooks1 := postMixin[1].Hooks()
 	postMixinHooks2 := postMixin[2].Hooks()
-	post.Hooks[0] = postMixinHooks0[0]
-	post.Hooks[1] = postMixinHooks1[0]
-	post.Hooks[2] = postMixinHooks2[0]
+
+	post.Hooks[1] = postMixinHooks0[0]
+
+	post.Hooks[2] = postMixinHooks1[0]
+
+	post.Hooks[3] = postMixinHooks2[0]
 	postMixinFields1 := postMixin[1].Fields()
 	_ = postMixinFields1
 	postFields := schema.Post{}.Fields()
@@ -565,6 +831,15 @@ func init() {
 	postDescID := postFields[0].Descriptor()
 	// post.DefaultID holds the default value on creation for the id field.
 	post.DefaultID = postDescID.Default.(func() string)
+	sets.Policy = privacy.NewPolicies(schema.Sets{})
+	sets.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := sets.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	setsFields := schema.Sets{}.Fields()
 	_ = setsFields
 	// setsDescCreatedAt is the schema descriptor for created_at field.
@@ -581,6 +856,15 @@ func init() {
 	setsDescID := setsFields[0].Descriptor()
 	// sets.DefaultID holds the default value on creation for the id field.
 	sets.DefaultID = setsDescID.Default.(func() string)
+	signatures.Policy = privacy.NewPolicies(schema.Signatures{})
+	signatures.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := signatures.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	signaturesFields := schema.Signatures{}.Fields()
 	_ = signaturesFields
 	// signaturesDescCreatedAt is the schema descriptor for created_at field.
@@ -597,6 +881,15 @@ func init() {
 	signaturesDescID := signaturesFields[0].Descriptor()
 	// signatures.DefaultID holds the default value on creation for the id field.
 	signatures.DefaultID = signaturesDescID.Default.(func() string)
+	socialmediaagency.Policy = privacy.NewPolicies(schema.SocialMediaAgency{})
+	socialmediaagency.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := socialmediaagency.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	socialmediaagencyFields := schema.SocialMediaAgency{}.Fields()
 	_ = socialmediaagencyFields
 	// socialmediaagencyDescApproved is the schema descriptor for approved field.
@@ -617,6 +910,15 @@ func init() {
 	socialmediaagencyDescID := socialmediaagencyFields[0].Descriptor()
 	// socialmediaagency.DefaultID holds the default value on creation for the id field.
 	socialmediaagency.DefaultID = socialmediaagencyDescID.Default.(func() string)
+	star.Policy = privacy.NewPolicies(schema.Star{})
+	star.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := star.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	starFields := schema.Star{}.Fields()
 	_ = starFields
 	// starDescDate is the schema descriptor for date field.
@@ -637,6 +939,15 @@ func init() {
 	starDescID := starFields[0].Descriptor()
 	// star.DefaultID holds the default value on creation for the id field.
 	star.DefaultID = starDescID.Default.(func() string)
+	subscription.Policy = privacy.NewPolicies(schema.Subscription{})
+	subscription.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := subscription.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	subscriptionFields := schema.Subscription{}.Fields()
 	_ = subscriptionFields
 	// subscriptionDescProvider is the schema descriptor for provider field.
@@ -662,12 +973,24 @@ func init() {
 	// subscription.DefaultID holds the default value on creation for the id field.
 	subscription.DefaultID = subscriptionDescID.Default.(func() string)
 	tagsMixin := schema.Tags{}.Mixin()
+	tags.Policy = privacy.NewPolicies(schema.Tags{})
+	tags.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := tags.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	tagsMixinHooks0 := tagsMixin[0].Hooks()
 	tagsMixinHooks1 := tagsMixin[1].Hooks()
 	tagsMixinHooks2 := tagsMixin[2].Hooks()
-	tags.Hooks[0] = tagsMixinHooks0[0]
-	tags.Hooks[1] = tagsMixinHooks1[0]
-	tags.Hooks[2] = tagsMixinHooks2[0]
+
+	tags.Hooks[1] = tagsMixinHooks0[0]
+
+	tags.Hooks[2] = tagsMixinHooks1[0]
+
+	tags.Hooks[3] = tagsMixinHooks2[0]
 	tagsMixinFields1 := tagsMixin[1].Fields()
 	_ = tagsMixinFields1
 	tagsFields := schema.Tags{}.Fields()
@@ -686,6 +1009,15 @@ func init() {
 	tagsDescID := tagsFields[0].Descriptor()
 	// tags.DefaultID holds the default value on creation for the id field.
 	tags.DefaultID = tagsDescID.Default.(func() string)
+	tagsposts.Policy = privacy.NewPolicies(schema.TagsPosts{})
+	tagsposts.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := tagsposts.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	tagspostsFields := schema.TagsPosts{}.Fields()
 	_ = tagspostsFields
 	// tagspostsDescCreatedAt is the schema descriptor for created_at field.
@@ -698,6 +1030,15 @@ func init() {
 	tagsposts.DefaultUpdatedAt = tagspostsDescUpdatedAt.Default.(func() time.Time)
 	// tagsposts.UpdateDefaultUpdatedAt holds the default value on update for the updated_at field.
 	tagsposts.UpdateDefaultUpdatedAt = tagspostsDescUpdatedAt.UpdateDefault.(func() time.Time)
+	thirdparty.Policy = privacy.NewPolicies(schema.ThirdParty{})
+	thirdparty.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := thirdparty.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	thirdpartyFields := schema.ThirdParty{}.Fields()
 	_ = thirdpartyFields
 	// thirdpartyDescCreatedAt is the schema descriptor for created_at field.
@@ -714,6 +1055,15 @@ func init() {
 	thirdpartyDescID := thirdpartyFields[0].Descriptor()
 	// thirdparty.DefaultID holds the default value on creation for the id field.
 	thirdparty.DefaultID = thirdpartyDescID.Default.(func() string)
+	trending.Policy = privacy.NewPolicies(schema.Trending{})
+	trending.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := trending.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	trendingFields := schema.Trending{}.Fields()
 	_ = trendingFields
 	// trendingDescCreatedAt is the schema descriptor for created_at field.
@@ -730,6 +1080,15 @@ func init() {
 	trendingDescID := trendingFields[0].Descriptor()
 	// trending.DefaultID holds the default value on creation for the id field.
 	trending.DefaultID = trendingDescID.Default.(func() string)
+	trendinglog.Policy = privacy.NewPolicies(schema.TrendingLog{})
+	trendinglog.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := trendinglog.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	trendinglogFields := schema.TrendingLog{}.Fields()
 	_ = trendinglogFields
 	// trendinglogDescID is the schema descriptor for id field.
@@ -737,10 +1096,21 @@ func init() {
 	// trendinglog.DefaultID holds the default value on creation for the id field.
 	trendinglog.DefaultID = trendinglogDescID.Default.(func() string)
 	usedcodesMixin := schema.UsedCodes{}.Mixin()
+	usedcodes.Policy = privacy.NewPolicies(schema.UsedCodes{})
+	usedcodes.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := usedcodes.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	usedcodesMixinHooks0 := usedcodesMixin[0].Hooks()
 	usedcodesMixinHooks1 := usedcodesMixin[1].Hooks()
-	usedcodes.Hooks[0] = usedcodesMixinHooks0[0]
-	usedcodes.Hooks[1] = usedcodesMixinHooks1[0]
+
+	usedcodes.Hooks[1] = usedcodesMixinHooks0[0]
+
+	usedcodes.Hooks[2] = usedcodesMixinHooks1[0]
 	usedcodesMixinFields1 := usedcodesMixin[1].Fields()
 	_ = usedcodesMixinFields1
 	usedcodesFields := schema.UsedCodes{}.Fields()
@@ -759,6 +1129,15 @@ func init() {
 	usedcodesDescID := usedcodesFields[0].Descriptor()
 	// usedcodes.DefaultID holds the default value on creation for the id field.
 	usedcodes.DefaultID = usedcodesDescID.Default.(func() string)
+	user.Policy = privacy.NewPolicies(schema.User{})
+	user.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := user.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	userFields := schema.User{}.Fields()
 	_ = userFields
 	// userDescIsSuperAdmin is the schema descriptor for is_super_admin field.
@@ -811,6 +1190,15 @@ func init() {
 	userDescID := userFields[0].Descriptor()
 	// user.DefaultID holds the default value on creation for the id field.
 	user.DefaultID = userDescID.Default.(func() string)
+	userorganization.Policy = privacy.NewPolicies(schema.UserOrganization{})
+	userorganization.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := userorganization.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	userorganizationFields := schema.UserOrganization{}.Fields()
 	_ = userorganizationFields
 	// userorganizationDescDisabled is the schema descriptor for disabled field.
@@ -832,12 +1220,24 @@ func init() {
 	// userorganization.DefaultID holds the default value on creation for the id field.
 	userorganization.DefaultID = userorganizationDescID.Default.(func() string)
 	webhooksMixin := schema.Webhooks{}.Mixin()
+	webhooks.Policy = privacy.NewPolicies(schema.Webhooks{})
+	webhooks.Hooks[0] = func(next ent.Mutator) ent.Mutator {
+		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			if err := webhooks.Policy.EvalMutation(ctx, m); err != nil {
+				return nil, err
+			}
+			return next.Mutate(ctx, m)
+		})
+	}
 	webhooksMixinHooks0 := webhooksMixin[0].Hooks()
 	webhooksMixinHooks1 := webhooksMixin[1].Hooks()
 	webhooksMixinHooks2 := webhooksMixin[2].Hooks()
-	webhooks.Hooks[0] = webhooksMixinHooks0[0]
-	webhooks.Hooks[1] = webhooksMixinHooks1[0]
-	webhooks.Hooks[2] = webhooksMixinHooks2[0]
+
+	webhooks.Hooks[1] = webhooksMixinHooks0[0]
+
+	webhooks.Hooks[2] = webhooksMixinHooks1[0]
+
+	webhooks.Hooks[3] = webhooksMixinHooks2[0]
 	webhooksMixinFields1 := webhooksMixin[1].Fields()
 	_ = webhooksMixinFields1
 	webhooksFields := schema.Webhooks{}.Fields()

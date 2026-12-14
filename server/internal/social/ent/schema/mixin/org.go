@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"entgo.io/ent"
+	"entgo.io/ent/privacy"
 	"entgo.io/ent/schema/field"
 	"entgo.io/ent/schema/mixin"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/tenantctx"
@@ -129,7 +130,10 @@ func (m SocialOrgMixin) Hooks() []ent.Hook {
 				viewer, hasViewer := tenantctx.FromContext(ctx)
 				viewerSocialOrg := ""
 				if hasViewer && viewer.IsTenant() {
-					viewerSocialOrg = viewer.SocialOrganizationID()
+					viewerSocialOrg = strings.TrimSpace(viewer.SocialOrganizationID())
+					if viewerSocialOrg == "" {
+						return nil, fmt.Errorf("%w: %w: %s", privacy.Deny, tenantctx.ErrMissingSocialOrganizationID, mut.Type())
+					}
 				}
 
 				switch {

@@ -15,8 +15,32 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/database"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/ent"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/migrations"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/tenantctx"
 	"github.com/lucsky/cuid"
 )
+
+// SystemContext returns a context carrying an audited SystemViewer for test
+// fixtures and cross-org repository setup.
+func SystemContext(reason string) context.Context {
+	if strings.TrimSpace(reason) == "" {
+		reason = "social:dbtest"
+	}
+	return tenantctx.WithSystemViewer(context.Background(), tenantctx.SystemViewer{
+		Reason: reason,
+		Source: "dbtest",
+	})
+}
+
+// TenantContext returns a context carrying a TenantViewer scoped to the given
+// social organization ID (goOrganizationId).
+func TenantContext(socialOrgID string) context.Context {
+	return tenantctx.WithTenantViewer(context.Background(), tenantctx.TenantViewer{
+		SocialOrganizationID: socialOrgID,
+		ActorKind:            tenantctx.ActorKindSession,
+		UserID:               "dbtest-user",
+		Source:               "dbtest",
+	})
+}
 
 func init() {
 	// Set once before test workers start; rewriting time.Local during gRPC polling races.

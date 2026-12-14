@@ -8,11 +8,14 @@ import (
 	"entgo.io/ent/schema/edge"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/ent/schema/mixin"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/ent/schema/policy"
 )
 
 type Organization struct{ ent.Schema }
 
 func (Organization) Annotations() []schema.Annotation { return table("Organization") }
+
+func (Organization) Policy() ent.Policy { return policy.OrganizationPolicy() }
 
 func (Organization) Mixin() []ent.Mixin {
 	return []ent.Mixin{
@@ -68,6 +71,8 @@ type User struct{ ent.Schema }
 
 func (User) Annotations() []schema.Annotation { return table("User") }
 
+func (User) Policy() ent.Policy { return policy.UserPolicy() }
+
 func (User) Fields() []ent.Field {
 	return []ent.Field{
 		uuidID(),
@@ -119,6 +124,8 @@ type UsedCodes struct{ ent.Schema }
 
 func (UsedCodes) Annotations() []schema.Annotation { return table("UsedCodes") }
 
+func (UsedCodes) Policy() ent.Policy { return policy.ShortOrgScopedPolicy() }
+
 func (UsedCodes) Mixin() []ent.Mixin {
 	return []ent.Mixin{
 		mixin.NewShortOrgMixin(),
@@ -139,6 +146,8 @@ func (UsedCodes) Edges() []ent.Edge {
 type UserOrganization struct{ ent.Schema }
 
 func (UserOrganization) Annotations() []schema.Annotation { return table("UserOrganization") }
+
+func (UserOrganization) Policy() ent.Policy { return policy.OrgScopedPolicy() }
 
 func (UserOrganization) Fields() []ent.Field {
 	return []ent.Field{
@@ -163,6 +172,8 @@ type GitHub struct{ ent.Schema }
 
 func (GitHub) Annotations() []schema.Annotation { return table("GitHub") }
 
+func (GitHub) Policy() ent.Policy { return policy.OrgScopedPolicy() }
+
 func (GitHub) Fields() []ent.Field {
 	return []ent.Field{
 		uuidID(), optStr("login", "login"), optStr("name", "name"), secret("token", "token"),
@@ -180,6 +191,8 @@ type Trending struct{ ent.Schema }
 
 func (Trending) Annotations() []schema.Annotation { return table("Trending") }
 
+func (Trending) Policy() ent.Policy { return policy.SystemOnlyPolicy() }
+
 func (Trending) Fields() []ent.Field {
 	return []ent.Field{
 		uuidID(), str("trending_list", "trendingList"), optStr("language", "language"), str("hash", "hash"),
@@ -191,6 +204,8 @@ type TrendingLog struct{ ent.Schema }
 
 func (TrendingLog) Annotations() []schema.Annotation { return table("TrendingLog") }
 
+func (TrendingLog) Policy() ent.Policy { return policy.SystemOnlyPolicy() }
+
 func (TrendingLog) Fields() []ent.Field {
 	return []ent.Field{uuidID(), optStr("language", "language"), field.Time("date").StorageKey("date")}
 }
@@ -198,6 +213,8 @@ func (TrendingLog) Fields() []ent.Field {
 type ItemUser struct{ ent.Schema }
 
 func (ItemUser) Annotations() []schema.Annotation { return table("ItemUser") }
+
+func (ItemUser) Policy() ent.Policy { return policy.SystemOnlyPolicy() }
 
 func (ItemUser) Fields() []ent.Field {
 	return []ent.Field{uuidID(), str("user_id", "userId"), str("key", "key")}
@@ -210,6 +227,8 @@ func (ItemUser) Edges() []ent.Edge {
 type Star struct{ ent.Schema }
 
 func (Star) Annotations() []schema.Annotation { return table("Star") }
+
+func (Star) Policy() ent.Policy { return policy.SystemOnlyPolicy() }
 
 func (Star) Fields() []ent.Field {
 	return []ent.Field{
@@ -229,6 +248,8 @@ type Credits struct{ ent.Schema }
 
 func (Credits) Annotations() []schema.Annotation { return table("Credits") }
 
+func (Credits) Policy() ent.Policy { return policy.OrgScopedPolicy() }
+
 func (Credits) Fields() []ent.Field {
 	return []ent.Field{
 		uuidID(), str("organization_id", "organizationId"), field.Int("credits").StorageKey("credits"),
@@ -245,6 +266,8 @@ func (Credits) Edges() []ent.Edge {
 type Subscription struct{ ent.Schema }
 
 func (Subscription) Annotations() []schema.Annotation { return table("Subscription") }
+
+func (Subscription) Policy() ent.Policy { return policy.OrgScopedPolicy() }
 
 func (Subscription) Fields() []ent.Field {
 	return []ent.Field{
@@ -273,6 +296,8 @@ type Customer struct{ ent.Schema }
 
 func (Customer) Annotations() []schema.Annotation { return table("Customer") }
 
+func (Customer) Policy() ent.Policy { return policy.ShortOrgScopedPolicy() }
+
 func (Customer) Mixin() []ent.Mixin {
 	return []ent.Mixin{
 		mixin.NewShortOrgMixin(),
@@ -295,6 +320,8 @@ func (Customer) Edges() []ent.Edge {
 type Announcement struct{ ent.Schema }
 
 func (Announcement) Annotations() []schema.Annotation { return table("Announcement") }
+
+func (Announcement) Policy() ent.Policy { return policy.SystemOnlyPolicy() }
 
 func (Announcement) Fields() []ent.Field {
 	return []ent.Field{

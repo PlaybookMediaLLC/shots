@@ -166,7 +166,9 @@ func (_c *AutoPostCreate) Mutation() *AutoPostMutation {
 
 // Save creates the AutoPost in the database.
 func (_c *AutoPostCreate) Save(ctx context.Context) (*AutoPost, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -193,19 +195,29 @@ func (_c *AutoPostCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *AutoPostCreate) defaults() {
+func (_c *AutoPostCreate) defaults() error {
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if autopost.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized autopost.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := autopost.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
 	if _, ok := _c.mutation.UpdatedAt(); !ok {
+		if autopost.DefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized autopost.DefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := autopost.DefaultUpdatedAt()
 		_c.mutation.SetUpdatedAt(v)
 	}
 	if _, ok := _c.mutation.ID(); !ok {
+		if autopost.DefaultID == nil {
+			return fmt.Errorf("ent: uninitialized autopost.DefaultID (forgotten import ent/runtime?)")
+		}
 		v := autopost.DefaultID()
 		_c.mutation.SetID(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.

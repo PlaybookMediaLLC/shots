@@ -149,12 +149,13 @@ func TestNewClientAppliesHooksInterceptorsAndPrismaJSON(t *testing.T) {
 		})),
 	)
 
-	_, err := client.Organization.Create().SetName("Acme").Save(context.Background())
+	sysCtx := tenantctx.WithSystemViewer(context.Background(), tenantctx.SystemViewer{Reason: "test:social-db"})
+	_, err := client.Organization.Create().SetName("Acme").Save(sysCtx)
 	if !errors.Is(err, hookErr) || !hookCalled {
 		t.Fatalf("expected hook to execute and return %v, got err=%v called=%v", hookErr, err, hookCalled)
 	}
 
-	_, err = client.Organization.Query().All(context.Background())
+	_, err = client.Organization.Query().All(sysCtx)
 	if !errors.Is(err, interceptErr) || !interceptorCalled {
 		t.Fatalf("expected interceptor to execute and return %v, got err=%v called=%v", interceptErr, err, interceptorCalled)
 	}

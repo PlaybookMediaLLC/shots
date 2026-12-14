@@ -5,6 +5,7 @@ package ent
 import (
 	"context"
 	"database/sql/driver"
+	"errors"
 	"fmt"
 	"math"
 
@@ -477,6 +478,12 @@ func (_q *MediaQuery) prepareQuery(ctx context.Context) error {
 			return err
 		}
 		_q.sql = prev
+	}
+	if media.Policy == nil {
+		return errors.New("ent: uninitialized media.Policy (forgotten import ent/runtime?)")
+	}
+	if err := media.Policy.EvalQuery(ctx, _q); err != nil {
+		return err
 	}
 	return nil
 }

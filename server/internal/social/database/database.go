@@ -91,20 +91,11 @@ func WithDebug() ClientOption {
 // test harnesses). Runtime observability, input hygiene, tenant boundary,
 // Integration lifecycle, SSRF validation, soft-delete, security audit, default
 // limit, and read-only guard middleware are wired here so every client executes
-// the exact same pipeline.
-//
-// During Wave 2 rollout, soft-delete rewriting/filtering on Integration and
-// Subscription is scoped to TenantViewer contexts so legacy repository/backfill
-// flows that hard-delete or inspect soft-deleted tombstones continue working
-// unchanged until Wave 3 adds explicit SystemViewer/IncludeSoftDeleted markers.
+// the exact same pipeline consistently for both TenantViewer and SystemViewer.
 func DefaultClientOptions() []ClientOption {
 	return []ClientOption{
-		WithHooks(hooks.DefaultHooks(
-			hooks.WithSoftDeleteTenantScopedOnly(ent.TypeIntegration, ent.TypeSubscription),
-		)...),
-		WithInterceptors(interceptors.DefaultInterceptors(
-			interceptors.WithSoftDeleteTenantScopedOnly(ent.TypeIntegration, ent.TypeSubscription),
-		)...),
+		WithHooks(hooks.DefaultHooks()...),
+		WithInterceptors(interceptors.DefaultInterceptors()...),
 	}
 }
 

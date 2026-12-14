@@ -6,11 +6,14 @@ import (
 	"entgo.io/ent/schema/edge"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/ent/schema/mixin"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/ent/schema/policy"
 )
 
 type Tags struct{ ent.Schema }
 
 func (Tags) Annotations() []schema.Annotation { return table("Tags") }
+
+func (Tags) Policy() ent.Policy { return policy.ShortOrgScopedPolicy() }
 
 func (Tags) Mixin() []ent.Mixin {
 	return []ent.Mixin{
@@ -40,6 +43,13 @@ func (TagsPosts) Annotations() []schema.Annotation {
 	return append(table("TagsPosts"), field.ID("post_id", "tag_id"))
 }
 
+func (TagsPosts) Policy() ent.Policy {
+	return policy.ParentEdgesPolicy(
+		policy.EdgeScope{Edge: "post", Field: policy.FieldOrganizationID},
+		policy.EdgeScope{Edge: "tag", Field: policy.FieldOrgID},
+	)
+}
+
 func (TagsPosts) Fields() []ent.Field {
 	return []ent.Field{str("post_id", "postId"), str("tag_id", "tagId"), createdAt(), updatedAt()}
 }
@@ -54,6 +64,8 @@ func (TagsPosts) Edges() []ent.Edge {
 type Media struct{ ent.Schema }
 
 func (Media) Annotations() []schema.Annotation { return table("Media") }
+
+func (Media) Policy() ent.Policy { return policy.OrgScopedPolicy() }
 
 func (Media) Mixin() []ent.Mixin {
 	return []ent.Mixin{
@@ -92,6 +104,8 @@ type SocialMediaAgency struct{ ent.Schema }
 
 func (SocialMediaAgency) Annotations() []schema.Annotation { return table("SocialMediaAgency") }
 
+func (SocialMediaAgency) Policy() ent.Policy { return policy.SystemOnlyPolicy() }
+
 func (SocialMediaAgency) Fields() []ent.Field {
 	return []ent.Field{
 		uuidID(),
@@ -129,6 +143,8 @@ type Clipping struct{ ent.Schema }
 
 func (Clipping) Annotations() []schema.Annotation { return table("Clipping") }
 
+func (Clipping) Policy() ent.Policy { return policy.OrgScopedPolicy() }
+
 func (Clipping) Fields() []ent.Field {
 	return []ent.Field{
 		uuidID(),
@@ -160,6 +176,10 @@ type ClippingClip struct{ ent.Schema }
 
 func (ClippingClip) Annotations() []schema.Annotation { return table("ClippingClip") }
 
+func (ClippingClip) Policy() ent.Policy {
+	return policy.ParentEdgePolicy("clipping", policy.FieldOrganizationID)
+}
+
 func (ClippingClip) Fields() []ent.Field {
 	return []ent.Field{
 		uuidID(),
@@ -190,6 +210,8 @@ type Signatures struct{ ent.Schema }
 
 func (Signatures) Annotations() []schema.Annotation { return table("Signatures") }
 
+func (Signatures) Policy() ent.Policy { return policy.OrgScopedPolicy() }
+
 func (Signatures) Fields() []ent.Field {
 	return []ent.Field{
 		uuidID(), str("organization_id", "organizationId"), str("content", "content"),
@@ -206,6 +228,8 @@ func (Signatures) Edges() []ent.Edge {
 type Comments struct{ ent.Schema }
 
 func (Comments) Annotations() []schema.Annotation { return table("Comments") }
+
+func (Comments) Policy() ent.Policy { return policy.OrgScopedPolicy() }
 
 func (Comments) Fields() []ent.Field {
 	return []ent.Field{
@@ -238,6 +262,8 @@ func (Comments) Edges() []ent.Edge {
 type Post struct{ ent.Schema }
 
 func (Post) Annotations() []schema.Annotation { return table("Post") }
+
+func (Post) Policy() ent.Policy { return policy.OrgScopedPolicy() }
 
 func (Post) Mixin() []ent.Mixin {
 	return []ent.Mixin{
@@ -293,6 +319,8 @@ type Notifications struct{ ent.Schema }
 
 func (Notifications) Annotations() []schema.Annotation { return table("Notifications") }
 
+func (Notifications) Policy() ent.Policy { return policy.OrgScopedPolicy() }
+
 func (Notifications) Fields() []ent.Field {
 	return []ent.Field{
 		uuidID(), str("organization_id", "organizationId"), str("content", "content"), optStr("link", "link"),
@@ -310,6 +338,8 @@ type PopularPosts struct{ ent.Schema }
 
 func (PopularPosts) Annotations() []schema.Annotation { return table("PopularPosts") }
 
+func (PopularPosts) Policy() ent.Policy { return policy.SystemOnlyPolicy() }
+
 func (PopularPosts) Fields() []ent.Field {
 	return []ent.Field{
 		uuidID(), str("category", "category"), str("topic", "topic"), str("content", "content"),
@@ -320,6 +350,8 @@ func (PopularPosts) Fields() []ent.Field {
 type AutoPost struct{ ent.Schema }
 
 func (AutoPost) Annotations() []schema.Annotation { return table("AutoPost") }
+
+func (AutoPost) Policy() ent.Policy { return policy.OrgScopedPolicy() }
 
 func (AutoPost) Fields() []ent.Field {
 	return []ent.Field{
@@ -351,6 +383,8 @@ type Sets struct{ ent.Schema }
 
 func (Sets) Annotations() []schema.Annotation { return table("Sets") }
 
+func (Sets) Policy() ent.Policy { return policy.OrgScopedPolicy() }
+
 func (Sets) Fields() []ent.Field {
 	return []ent.Field{
 		uuidID(), str("organization_id", "organizationId"), str("name", "name"), str("content", "content"),
@@ -367,6 +401,8 @@ func (Sets) Edges() []ent.Edge {
 type Errors struct{ ent.Schema }
 
 func (Errors) Annotations() []schema.Annotation { return table("Errors") }
+
+func (Errors) Policy() ent.Policy { return policy.OrgScopedPolicy() }
 
 func (Errors) Fields() []ent.Field {
 	return []ent.Field{

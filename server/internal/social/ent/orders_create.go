@@ -175,7 +175,9 @@ func (_c *OrdersCreate) Mutation() *OrdersMutation {
 
 // Save creates the Orders in the database.
 func (_c *OrdersCreate) Save(ctx context.Context) (*Orders, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -202,19 +204,29 @@ func (_c *OrdersCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *OrdersCreate) defaults() {
+func (_c *OrdersCreate) defaults() error {
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if orders.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized orders.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := orders.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
 	if _, ok := _c.mutation.UpdatedAt(); !ok {
+		if orders.DefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized orders.DefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := orders.DefaultUpdatedAt()
 		_c.mutation.SetUpdatedAt(v)
 	}
 	if _, ok := _c.mutation.ID(); !ok {
+		if orders.DefaultID == nil {
+			return fmt.Errorf("ent: uninitialized orders.DefaultID (forgotten import ent/runtime?)")
+		}
 		v := orders.DefaultID()
 		_c.mutation.SetID(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.

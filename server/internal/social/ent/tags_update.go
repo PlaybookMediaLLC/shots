@@ -281,7 +281,7 @@ func (_u *TagsUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 			},
 		}
 		createE := &TagsPostsCreate{config: _u.config, mutation: newTagsPostsMutation(_u.config, OpCreate)}
-		createE.defaults()
+		_ = createE.defaults()
 		_, specE := createE.createSpec()
 		edge.Target.Fields = specE.Fields
 		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
@@ -301,7 +301,7 @@ func (_u *TagsUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 			edge.Target.Nodes = append(edge.Target.Nodes, k)
 		}
 		createE := &TagsPostsCreate{config: _u.config, mutation: newTagsPostsMutation(_u.config, OpCreate)}
-		createE.defaults()
+		_ = createE.defaults()
 		_, specE := createE.createSpec()
 		edge.Target.Fields = specE.Fields
 		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
@@ -321,7 +321,7 @@ func (_u *TagsUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 			edge.Target.Nodes = append(edge.Target.Nodes, k)
 		}
 		createE := &TagsPostsCreate{config: _u.config, mutation: newTagsPostsMutation(_u.config, OpCreate)}
-		createE.defaults()
+		_ = createE.defaults()
 		_, specE := createE.createSpec()
 		edge.Target.Fields = specE.Fields
 		_spec.Edges.Add = append(_spec.Edges.Add, edge)
@@ -628,7 +628,7 @@ func (_u *TagsUpdateOne) sqlSave(ctx context.Context) (_node *Tags, err error) {
 			},
 		}
 		createE := &TagsPostsCreate{config: _u.config, mutation: newTagsPostsMutation(_u.config, OpCreate)}
-		createE.defaults()
+		_ = createE.defaults()
 		_, specE := createE.createSpec()
 		edge.Target.Fields = specE.Fields
 		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
@@ -648,7 +648,7 @@ func (_u *TagsUpdateOne) sqlSave(ctx context.Context) (_node *Tags, err error) {
 			edge.Target.Nodes = append(edge.Target.Nodes, k)
 		}
 		createE := &TagsPostsCreate{config: _u.config, mutation: newTagsPostsMutation(_u.config, OpCreate)}
-		createE.defaults()
+		_ = createE.defaults()
 		_, specE := createE.createSpec()
 		edge.Target.Fields = specE.Fields
 		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
@@ -668,7 +668,7 @@ func (_u *TagsUpdateOne) sqlSave(ctx context.Context) (_node *Tags, err error) {
 			edge.Target.Nodes = append(edge.Target.Nodes, k)
 		}
 		createE := &TagsPostsCreate{config: _u.config, mutation: newTagsPostsMutation(_u.config, OpCreate)}
-		createE.defaults()
+		_ = createE.defaults()
 		_, specE := createE.createSpec()
 		edge.Target.Fields = specE.Fields
 		_spec.Edges.Add = append(_spec.Edges.Add, edge)

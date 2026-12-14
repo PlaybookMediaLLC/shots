@@ -157,15 +157,16 @@ func TestExchangeRejectsStateFromAnotherOrganization(t *testing.T) {
 
 func TestListingAndVerificationStayInTheTenantOrganization(t *testing.T) {
 	client := dbtest.Open(t)
+	setupCtx := dbtest.SystemContext("test:socialconnect")
 	ctx := context.Background()
-	orgA := client.Organization.Create().SetName("A").SaveX(ctx)
-	orgB := client.Organization.Create().SetName("B").SaveX(ctx)
+	orgA := client.Organization.Create().SetName("A").SaveX(setupCtx)
+	orgB := client.Organization.Create().SetName("B").SaveX(setupCtx)
 	own := client.Integration.Create().SetOrganization(orgA).SetInternalID("a1").SetName("Alpha").SetProfile("@alpha").
-		SetProviderIdentifier("linkedin").SetType("social").SetToken("token-a").SaveX(ctx)
+		SetProviderIdentifier("linkedin").SetType("social").SetToken("token-a").SaveX(setupCtx)
 	other := client.Integration.Create().SetOrganization(orgB).SetInternalID("b1").SetName("Beta").
-		SetProviderIdentifier("linkedin").SetType("social").SetToken("token-b").SaveX(ctx)
+		SetProviderIdentifier("linkedin").SetType("social").SetToken("token-b").SaveX(setupCtx)
 	otherX := client.Integration.Create().SetOrganization(orgB).SetInternalID("b2").SetName("Beta X").
-		SetProviderIdentifier("x").SetType("social").SetToken("token-bx").SaveX(ctx)
+		SetProviderIdentifier("x").SetType("social").SetToken("token-bx").SaveX(setupCtx)
 	manager := integrations.NewManager(nil)
 	connector := &Connector{
 		tenants: fakeTenants{references: map[string]string{"SOCIAL_KEY_A": orgA.ID}}, manager: manager,

@@ -93,7 +93,9 @@ func (_c *PlugsCreate) Mutation() *PlugsMutation {
 
 // Save creates the Plugs in the database.
 func (_c *PlugsCreate) Save(ctx context.Context) (*Plugs, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -120,15 +122,19 @@ func (_c *PlugsCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *PlugsCreate) defaults() {
+func (_c *PlugsCreate) defaults() error {
 	if _, ok := _c.mutation.Activated(); !ok {
 		v := plugs.DefaultActivated
 		_c.mutation.SetActivated(v)
 	}
 	if _, ok := _c.mutation.ID(); !ok {
+		if plugs.DefaultID == nil {
+			return fmt.Errorf("ent: uninitialized plugs.DefaultID (forgotten import ent/runtime?)")
+		}
 		v := plugs.DefaultID()
 		_c.mutation.SetID(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.

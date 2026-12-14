@@ -8,6 +8,7 @@ import (
 
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/ent"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/integrations"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/tenantctx"
 )
 
 func waitSignal(t *testing.T, signal <-chan struct{}) {
@@ -81,7 +82,7 @@ func TestRefreshCannotReviveOrOverwriteChangedAccount(t *testing.T) {
 				case "same-token reconnect":
 					u.SetToken("old").SetUpdatedAt(before.UpdatedAt.Add(time.Second)).ExecX(f.ctx)
 				case "hard deleted":
-					f.client.Integration.DeleteOneID(before.ID).ExecX(f.ctx)
+					f.client.Integration.DeleteOneID(before.ID).ExecX(tenantctx.WithSkipSoftDelete(f.ctx))
 				}
 				close(release)
 				if err := waitRefresh(t, done); !errors.Is(err, ErrRefreshChanged) {
@@ -90,7 +91,7 @@ func TestRefreshCannotReviveOrOverwriteChangedAccount(t *testing.T) {
 				if len(f.notifications.sent) != 0 {
 					t.Fatal("stale failure sent a reconnect notification")
 				}
-				stored, err := f.client.Integration.Get(f.ctx, before.ID)
+				stored, err := f.client.Integration.Get(tenantctx.WithIncludeSoftDeleted(f.ctx), before.ID)
 				if change == "hard deleted" {
 					if !ent.IsNotFound(err) {
 						t.Fatal("deleted connection was recreated")
@@ -196,13 +197,13 @@ func TestRefreshLinkedAccountsPreserveRevocationAndWorkspaceScope(t *testing.T) 
 		t.Fatal(err)
 	}
 	for _, row := range []*ent.Integration{root, active} {
-		stored := f.client.Integration.GetX(f.ctx, row.ID)
+		stored := f.client.Integration.GetX(tenantctx.WithIncludeSoftDeleted(f.ctx), row.ID)
 		if stored.Token != "rotated" || stored.RefreshToken == nil || *stored.RefreshToken != *row.RefreshToken {
 			t.Fatal("valid linked account did not rotate or lost its omitted refresh token")
 		}
 	}
 	for _, row := range []*ent.Integration{removed, foreign, provider} {
-		if f.client.Integration.GetX(f.ctx, row.ID).Token != "child-old" {
+		if f.client.Integration.GetX(tenantctx.WithIncludeSoftDeleted(f.ctx), row.ID).Token != "child-old" {
 			t.Fatal("propagation overwrote a removed, foreign, or unrelated account")
 		}
 	}
@@ -242,7 +243,7 @@ func TestRefreshSweepUsesConditionalCompletion(t *testing.T) {
 	if err := f.service.RefreshTokens(f.ctx); err != nil {
 		t.Fatal(err)
 	}
-	stored := f.client.Integration.GetX(f.ctx, row.ID)
+	stored := f.client.Integration.GetX(tenantctx.WithIncludeSoftDeleted(f.ctx), row.ID)
 	if stored.DeletedAt == nil || stored.Token != "old" {
 		t.Fatal("periodic refresh revived a removed account")
 	}
@@ -273,7 +274,7 @@ func TestRefreshSweepContinuesAfterIndividualFailures(t *testing.T) {
 		if calls[name] != 1 {
 			t.Fatalf("%s refresh calls=%d", name, calls[name])
 		}
-		stored := f.client.Integration.GetX(f.ctx, row.ID)
+		stored := f.client.Integration.GetX(tenantctx.WithIncludeSoftDeleted(f.ctx), row.ID)
 		if name == "healthy" && stored.Token != "renewed" {
 			t.Fatal("healthy account was starved")
 		}

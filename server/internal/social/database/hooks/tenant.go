@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"entgo.io/ent/dialect/sql"
+	"entgo.io/ent/privacy"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/ent"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/tenantctx"
 )
@@ -80,13 +81,22 @@ type wherePMutation interface {
 func TenantGuardHook() ent.Hook {
 	return func(next ent.Mutator) ent.Mutator {
 		return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+			viewer, hasViewer := tenantctx.FromContext(ctx)
+			viewerSocialOrg := ""
+			if hasViewer && viewer.IsTenant() {
+				viewerSocialOrg = strings.TrimSpace(viewer.SocialOrganizationID())
+				if viewerSocialOrg == "" {
+					return nil, fmt.Errorf("%w: %w: %s", privacy.Deny, tenantctx.ErrMissingSocialOrganizationID, m.Type())
+				}
+			}
+
 			spec, ok := orgSpecForEntity(m.Type())
 			if !ok {
 				// Organization entity itself: scope updates/deletes when TenantViewer is present.
 				if m.Type() == ent.TypeOrganization && m.Op().Is(ent.OpUpdate|ent.OpUpdateOne|ent.OpDelete|ent.OpDeleteOne) {
-					if v, has := tenantctx.FromContext(ctx); has && v.IsTenant() && v.SocialOrganizationID() != "" {
+					if viewerSocialOrg != "" {
 						if wp, canScope := m.(wherePMutation); canScope {
-							orgID := v.SocialOrganizationID()
+							orgID := viewerSocialOrg
 							wp.WhereP(func(s *sql.Selector) {
 								s.Where(sql.EQ(s.C("id"), orgID))
 							})
@@ -97,11 +107,6 @@ func TenantGuardHook() ent.Hook {
 			}
 
 			op := m.Op()
-			viewer, hasViewer := tenantctx.FromContext(ctx)
-			viewerSocialOrg := ""
-			if hasViewer && viewer.IsTenant() {
-				viewerSocialOrg = viewer.SocialOrganizationID()
-			}
 
 			switch {
 			case op.Is(ent.OpCreate):

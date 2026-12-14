@@ -35,6 +35,7 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/upload"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/socialapi"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/socialidentity"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/tenantctx"
 )
 
 // Tenants resolves social organizations from the product's tenant bindings.
@@ -140,6 +141,24 @@ func Open(ctx context.Context, databaseURL string, product *productent.Client) (
 
 var errMismatch = socialapi.NewError(http.StatusConflict, false, "social organization does not match this workspace")
 
+// withSocialTenantViewer attaches or enriches a TenantViewer with the resolved
+// social organization ID (goOrganizationId from social_tenant_binding).
+// Existing SystemViewer contexts are preserved unchanged.
+func withSocialTenantViewer(ctx context.Context, socialOrgID string) context.Context {
+	v, ok := tenantctx.FromContext(ctx)
+	if ok && v.IsSystem() {
+		return ctx
+	}
+	if ok && v.IsTenant() {
+		return tenantctx.WithSocialOrganizationID(ctx, socialOrgID)
+	}
+	return tenantctx.WithTenantViewer(ctx, tenantctx.TenantViewer{
+		SocialOrganizationID: socialOrgID,
+		ActorKind:            tenantctx.ActorKindService,
+		Source:               "socialconnect",
+	})
+}
+
 // showsHidden reports whether organization belongs to a workspace exempt from
 // HIDDEN_PROVIDERS. A failed lookup keeps the provider hidden.
 func (c *Connector) showsHidden(ctx context.Context, organization string) bool {
@@ -172,7 +191,7 @@ func (c *Connector) stateOrganization(ctx context.Context, state string) (*ent.O
 	if err != nil || stored == "" || stored != expected {
 		return nil, errMismatch
 	}
-	org, err := c.organizations.GetOrgByID(ctx, stored)
+	org, err := c.organizations.GetOrgByID(withSocialTenantViewer(ctx, stored), stored)
 	if err != nil {
 		return nil, err
 	}
@@ -282,7 +301,7 @@ func (c *Connector) BeginBluesky(ctx context.Context, input socialapi.BeginBlues
 	}
 	refresh := ""
 	if input.ExpectedDestinationID != "" {
-		account, err := c.identity(ctx, organization, input.ExpectedDestinationID)
+		account, err := c.identity(withSocialTenantViewer(ctx, organization), organization, input.ExpectedDestinationID)
 		if err != nil {
 			return "", err
 		}
@@ -333,6 +352,7 @@ func (c *Connector) ExchangeOAuth(ctx context.Context, name, code, state string)
 	if err != nil {
 		return fail, err
 	}
+	ctx = withSocialTenantViewer(ctx, org.ID)
 	// Consume before touching any provider or per-attempt credential state.
 	codeVerifier, _, err := c.store.Take(ctx, "login:"+state)
 	if err != nil {
@@ -540,6 +560,7 @@ func (c *Connector) SelectInstagramPage(ctx context.Context, integrationID, acco
 	if err != nil {
 		return err
 	}
+	ctx = withSocialTenantViewer(ctx, org.ID)
 	data, err := json.Marshal(map[string]string{"id": accountID, "page": pageID, "pageId": pageID, "state": state})
 	if err != nil {
 		return err
@@ -586,7 +607,7 @@ func (c *Connector) verifiedIdentity(ctx context.Context, input socialapi.Verify
 	if err != nil {
 		return nil, err
 	}
-	account, err := c.identity(ctx, organization, input.DestinationID)
+	account, err := c.identity(withSocialTenantViewer(ctx, organization), organization, input.DestinationID)
 	if err != nil {
 		return nil, err
 	}
@@ -623,7 +644,7 @@ func (c *Connector) VerifyDestination(ctx context.Context, input socialapi.Verif
 	if err != nil {
 		return err
 	}
-	found, err := c.integrations.HasActiveIntegration(ctx, organization, input.DestinationID, input.Platform)
+	found, err := c.integrations.HasActiveIntegration(withSocialTenantViewer(ctx, organization), organization, input.DestinationID, input.Platform)
 	if err != nil {
 		return err
 	}
@@ -639,7 +660,7 @@ func (c *Connector) Profiles(ctx context.Context, secretReference string) (map[s
 	if err != nil || organization == "" {
 		return nil, errMismatch
 	}
-	list, err := c.integrations.GetIntegrationProfiles(ctx, organization)
+	list, err := c.integrations.GetIntegrationProfiles(withSocialTenantViewer(ctx, organization), organization)
 	if err != nil {
 		return nil, err
 	}

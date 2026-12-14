@@ -103,7 +103,9 @@ func (_u *CreditsUpdate) ClearOrganization() *CreditsUpdate {
 
 // Save executes the query and returns the number of nodes affected by the update operation.
 func (_u *CreditsUpdate) Save(ctx context.Context) (int, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return 0, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -130,11 +132,15 @@ func (_u *CreditsUpdate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *CreditsUpdate) defaults() {
+func (_u *CreditsUpdate) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if credits.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized credits.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := credits.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -312,7 +318,9 @@ func (_u *CreditsUpdateOne) Select(field string, fields ...string) *CreditsUpdat
 
 // Save executes the query and returns the updated Credits entity.
 func (_u *CreditsUpdateOne) Save(ctx context.Context) (*Credits, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -339,11 +347,15 @@ func (_u *CreditsUpdateOne) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *CreditsUpdateOne) defaults() {
+func (_u *CreditsUpdateOne) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if credits.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized credits.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := credits.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
