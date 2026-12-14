@@ -1,5 +1,5 @@
+import type { z } from 'zod'
 import {
-  calendarNoteSchema,
   deleteCalendarNoteContract,
   updateCalendarNoteContract,
 } from '@/lib/api/contracts/calendar-notes'
@@ -13,7 +13,9 @@ export const PATCH = route(updateCalendarNoteContract, {
   auth: memberAccess(updateCalendarNoteContract.access),
   handler: async ({ access, body, params }) => {
     if (!contentDraftsEnabled()) return errorResponse(404, 'Content workspace is unavailable.')
-    return calendarNoteSchema.parse(await backendSDK(access).updateCalendarNote(params.id, body))
+    return (await backendSDK(access).updateCalendarNote(params.id, body)) as z.input<
+      typeof updateCalendarNoteContract.output
+    >
   },
 })
 

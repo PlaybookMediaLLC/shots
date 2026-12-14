@@ -76,8 +76,8 @@
           }
         ],
         "x-shots-entitlement": {
-          "feature": "workspace:use",
-          "minimumPlan": "free"
+          "feature": "workspace:paid",
+          "minimumPlan": "founder_hub"
         },
         "requestBody": {
           "required": true,
@@ -248,8 +248,8 @@
           }
         ],
         "x-shots-entitlement": {
-          "feature": "workspace:use",
-          "minimumPlan": "free"
+          "feature": "workspace:paid",
+          "minimumPlan": "founder_hub"
         },
         "requestBody": {
           "required": true,
@@ -382,8 +382,8 @@
           }
         ],
         "x-shots-entitlement": {
-          "feature": "workspace:use",
-          "minimumPlan": "free"
+          "feature": "workspace:paid",
+          "minimumPlan": "founder_hub"
         },
         "parameters": [
           {
@@ -470,8 +470,8 @@
           }
         ],
         "x-shots-entitlement": {
-          "feature": "workspace:use",
-          "minimumPlan": "free"
+          "feature": "workspace:paid",
+          "minimumPlan": "founder_hub"
         },
         "parameters": [
           {
@@ -14333,7 +14333,7 @@
         "security": [
           {
             "workspaceApiKey": [
-              "artifact:read"
+              "asset:write"
             ]
           },
           {

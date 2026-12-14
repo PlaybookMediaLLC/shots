@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { TRPCError } from '@trpc/server'
-import { ZodError } from 'zod'
+import { z, ZodError } from 'zod'
 import { getDomainTRPCError, platformErrorCode } from '@/lib/trpc/errors'
+import { createCallerFactory, publicProcedure, router } from '@/lib/trpc/init'
 import { WorkspaceError } from '@/lib/workspace/errors'
 import { BackendSDKError } from 'screenshot-studio-backend-sdk'
 
@@ -122,4 +123,72 @@ test('a plan refusal carries its platform code to the browser, as REST does', ()
   assert.equal(platformErrorCode(refused!), 'workspace_feature_not_entitled')
   // A plain tRPC error has no domain cause, so no platform code.
   assert.equal(platformErrorCode(new TRPCError({ code: 'FORBIDDEN' })), null)
+})
+
+test('domainErrorMiddleware preserves explicit TRPCError code and message when wrapping a cause', async () => {
+  const testRouter = router({
+    explicitConflict: publicProcedure.query(() => {
+      throw new TRPCError({
+        cause: new BackendSDKError('raw backend conflict message', 409, { code: 'conflict' }),
+        code: 'CONFLICT',
+        message: 'Friendly capture conflict explanation.',
+      })
+    }),
+    explicitUnavailable: publicProcedure.query(() => {
+      throw new TRPCError({
+        cause: new ZodError([]),
+        code: 'SERVICE_UNAVAILABLE',
+        message: 'Billing is temporarily unavailable.',
+      })
+    }),
+    rawDomain: publicProcedure.query(() => {
+      throw new BackendSDKError('Workspace feature not entitled.', 403, {
+        code: 'workspace_feature_not_entitled',
+        currentPlan: 'free',
+        feature: 'workspace:use',
+        requiredPlan: 'pro',
+      })
+    }),
+    validatedInput: publicProcedure
+      .input(z.object({ count: z.number().int() }))
+      .query(({ input }) => input),
+    validatedOutput: publicProcedure.output(z.object({ id: z.string() })).query(() => ({
+      id: 123 as unknown as string,
+    })),
+  })
+  const caller = createCallerFactory(testRouter)({ headers: new Headers() })
+
+  await assert.rejects(
+    () => caller.explicitConflict(),
+    (error: unknown) =>
+      error instanceof TRPCError &&
+      error.code === 'CONFLICT' &&
+      error.message === 'Friendly capture conflict explanation.' &&
+      error.cause instanceof BackendSDKError
+  )
+  await assert.rejects(
+    () => caller.explicitUnavailable(),
+    (error: unknown) =>
+      error instanceof TRPCError &&
+      error.code === 'SERVICE_UNAVAILABLE' &&
+      error.message === 'Billing is temporarily unavailable.'
+  )
+  await assert.rejects(
+    () => caller.rawDomain(),
+    (error: unknown) =>
+      error instanceof TRPCError &&
+      error.code === 'FORBIDDEN' &&
+      platformErrorCode(error) === 'workspace_feature_not_entitled'
+  )
+  await assert.rejects(
+    () => caller.validatedInput({ count: 'bad' as unknown as number }),
+    (error: unknown) =>
+      error instanceof TRPCError &&
+      error.code === 'BAD_REQUEST' &&
+      error.message === 'Invalid request.'
+  )
+  await assert.rejects(
+    () => caller.validatedOutput(),
+    (error: unknown) => error instanceof TRPCError && error.code === 'INTERNAL_SERVER_ERROR'
+  )
 })

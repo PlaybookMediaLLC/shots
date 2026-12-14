@@ -75,19 +75,42 @@ function parseDom(root: HTMLElement): RichText {
   return normalizeSpans(spans)
 }
 
-function textOffset(root: HTMLElement, container: Node, offset: number): number {
-  if (container.nodeType !== Node.TEXT_NODE) {
-    let total = 0
-    const children = Array.from(container.childNodes).slice(0, offset)
-    for (const child of children) total += child.textContent?.length ?? 0
-    return total + (container === root ? 0 : textOffset(root, container, 0))
-  }
-  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
+export function textOffset(root: HTMLElement, container: Node, offset: number): number {
   let total = 0
-  while (walker.nextNode()) {
-    if (walker.currentNode === container) return total + offset
-    total += walker.currentNode.textContent?.length ?? 0
+  let found = false
+  const visit = (node: Node, first: boolean): void => {
+    if (found) return
+    const isElement = node.nodeType === Node.ELEMENT_NODE
+    const tag = isElement ? (node as HTMLElement).tagName : ''
+    if (isElement && node !== root && (tag === 'DIV' || tag === 'P') && !first) {
+      total += 1
+    }
+    if (node === container) {
+      if (node.nodeType === Node.TEXT_NODE) {
+        total += Math.min(offset, node.textContent?.length ?? 0)
+      } else {
+        const children = Array.from(node.childNodes)
+        const limit = Math.min(offset, children.length)
+        for (let index = 0; index < limit; index += 1) {
+          visit(children[index]!, index === 0)
+          if (found) return
+        }
+      }
+      found = true
+      return
+    }
+    if (node.nodeType === Node.TEXT_NODE) {
+      total += node.textContent?.length ?? 0
+      return
+    }
+    if (!isElement) return
+    if (tag === 'BR') {
+      total += 1
+      return
+    }
+    Array.from(node.childNodes).forEach((child, index) => visit(child, index === 0))
   }
+  visit(root, true)
   return total
 }
 

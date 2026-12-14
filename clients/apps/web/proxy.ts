@@ -45,6 +45,12 @@ export async function proxy(request: NextRequest): Promise<Response> {
   )
   if (moved) return NextResponse.redirect(moved, 308)
 
+  const gate =
+    request.method === 'GET' || request.method === 'HEAD'
+      ? await productPageRedirect(request, getPageAccess)
+      : null
+  if (gate) return NextResponse.redirect(gate, 307)
+
   // Next standalone currently re-enters Proxy for internal rewrites. next-intl
   // marks its first pass with this header, so let that internal default-locale
   // path reach the app instead of canonicalizing it back into a 307 loop.
@@ -73,12 +79,6 @@ export async function proxy(request: NextRequest): Promise<Response> {
       },
     })
   }
-
-  const gate =
-    request.method === 'GET' || request.method === 'HEAD'
-      ? await productPageRedirect(request, getPageAccess)
-      : null
-  if (gate) return NextResponse.redirect(gate, 307)
 
   const response = handleI18nRouting(request)
   appendVaryAccept(response.headers)

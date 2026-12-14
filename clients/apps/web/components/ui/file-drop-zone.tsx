@@ -67,7 +67,7 @@ export function FileDropZone({
   const rejected = rejectionMessage(fileRejections, maxSize)
 
   return (
-    <div className={cn('grid gap-1.5', className)}>
+    <div className={cn('grid gap-1.5', className)} data-local-dropzone="">
       <div
         {...getRootProps({
           className: cn(

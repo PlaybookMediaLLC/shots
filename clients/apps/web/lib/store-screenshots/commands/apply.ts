@@ -486,13 +486,18 @@ function applyCopySuggestion(document: StoreDocument, suggestionId: string, now:
 function applyInner(document: StoreDocument, command: Command, now: number): StoreDocument {
   switch (command.type) {
     case 'slides.add': {
+      const assets = { ...document.assets }
+      command.assets.forEach((asset) => (assets[asset.id] = asset))
+      if (command.replace) {
+        const slides = command.slides.slice(0, MAX_PROJECT_SLIDES)
+        if (slides.length === 0) return document
+        return { ...document, slides, assets, panoramas: [] }
+      }
       const room = MAX_PROJECT_SLIDES - document.slides.length
       if (room <= 0) return document
       const added = command.slides.slice(0, room)
       const index = Math.min(command.index ?? document.slides.length, document.slides.length)
       const slides = [...document.slides.slice(0, index), ...added, ...document.slides.slice(index)]
-      const assets = { ...document.assets }
-      command.assets.forEach((asset) => (assets[asset.id] = asset))
       return { ...document, slides, assets }
     }
     case 'slides.duplicate': {

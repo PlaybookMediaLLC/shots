@@ -485,7 +485,7 @@ function StudioHero({
       if (dragDepthRef.current === 0) setDragging(false)
     }
     const onDrop = (event: DragEvent) => {
-      if (!hasFiles(event) || isOverlayActive(sectionRef.current)) {
+      if (event.defaultPrevented || !hasFiles(event) || isOverlayActive(sectionRef.current)) {
         resetDrag()
         return
       }
@@ -496,7 +496,7 @@ function StudioHero({
       if (file) openImageInEditor(file)
     }
     const onPaste = (event: ClipboardEvent) => {
-      if (isEditableElement(event.target) || isOverlayActive(sectionRef.current)) {
+      if (event.defaultPrevented || isEditableElement(event.target) || isOverlayActive(sectionRef.current)) {
         return
       }
       const imageItem = Array.from(event.clipboardData?.items ?? []).find((item) =>
@@ -514,7 +514,7 @@ function StudioHero({
     window.addEventListener('drop', onDrop)
     window.addEventListener('dragend', resetDrag)
     window.addEventListener('blur', resetDrag)
-    window.addEventListener('paste', onPaste)
+    document.addEventListener('paste', onPaste)
     return () => {
       resetDrag()
       window.removeEventListener('dragenter', onDragEnter)
@@ -523,7 +523,7 @@ function StudioHero({
       window.removeEventListener('drop', onDrop)
       window.removeEventListener('dragend', resetDrag)
       window.removeEventListener('blur', resetDrag)
-      window.removeEventListener('paste', onPaste)
+      document.removeEventListener('paste', onPaste)
     }
   }, [canEdit, openImageInEditor])
 
@@ -539,6 +539,7 @@ function StudioHero({
     <section
       aria-label="Start something new"
       className="flex w-full min-w-0 flex-col gap-7"
+      data-local-dropzone=""
       data-testid="studio-home-hero"
       ref={sectionRef}
     >

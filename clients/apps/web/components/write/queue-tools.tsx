@@ -35,6 +35,7 @@ import {
   type QueueWarning,
   shiftedTimes,
   spacedTimes,
+  unscheduleTargets,
 } from '@/lib/write/queue-actions'
 import { resolveLocalTime, wallTime } from '@/lib/write/zoned-time'
 
@@ -57,10 +58,13 @@ const STEPS = [
  * reported; the rest still move.
  */
 export function QueueBulkBar({
+  allRows,
   onDone,
   rows,
   zone,
 }: {
+  /** All queued rows in the set, used to disclose every destination affected per draft. */
+  allRows?: QueueRow[]
   /** Reload the queue and clear the selection. */
   onDone: () => void
   /** The selected rows, all of them scheduled posts. */
@@ -116,29 +120,31 @@ export function QueueBulkBar({
     else toast.success(done)
     onDone()
   }
+  const unschedule = unscheduleTargets(rows, allRows)
   const sendBack = async () => {
     setBusy(true)
-    let failed = 0
-    for (const row of rows) {
+    let failedPosts = 0
+    for (const target of unschedule.targets) {
       try {
-        const draft = await draftsApi.get(row.draftId)
+        const draft = await draftsApi.get(target.draftId)
         await writeApi.unschedule({
           at: null,
           calendarVersion: draft.calendarVersion,
           draftId: draft.id,
-          postId: row.id,
+          postId: target.postId,
           timeZone: zone,
           version: draft.version,
         })
       } catch {
-        failed += 1
+        failedPosts += target.affectedCount
       }
     }
     setBusy(false)
-    if (failed) toast.error(`${failed} of ${rows.length} posts stayed queued.`)
+    if (failedPosts)
+      toast.error(`${failedPosts} of ${unschedule.affectedCount} posts stayed queued.`)
     else
       toast.success(
-        `${rows.length} ${rows.length === 1 ? 'post is' : 'posts are'} back in drafts, keeping their time as a plan.`
+        `${unschedule.affectedCount} ${unschedule.affectedCount === 1 ? 'post is' : 'posts are'} back in drafts, keeping their time as a plan.`
       )
     onDone()
   }
@@ -254,9 +260,13 @@ export function QueueBulkBar({
           <AlertDialogContent>
             <AlertDialogHeader>
               <AlertDialogTitle>
-                Take {rows.length} {rows.length === 1 ? 'post' : 'posts'} out of the queue?
+                Take {unschedule.affectedCount}{' '}
+                {unschedule.affectedCount === 1 ? 'post' : 'posts'} out of the queue?
               </AlertDialogTitle>
               <AlertDialogDescription>
+                {unschedule.extraCount > 0
+                  ? `Unscheduling affects whole drafts: this also removes ${unschedule.extraCount} other queued ${unschedule.extraCount === 1 ? 'destination' : 'destinations'} on the same ${unschedule.targets.length === 1 ? 'draft' : 'drafts'}. `
+                  : ''}
                 They stop publishing by themselves and keep their time as a plan on the calendar, so
                 you can change their text or platforms and schedule them again.
               </AlertDialogDescription>

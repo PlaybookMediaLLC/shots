@@ -100,3 +100,103 @@ test('request() schema option rejects malformed backend JSON with 502 BackendSDK
     (err: unknown) => err instanceof BackendSDKError && err.status === 502
   )
 })
+
+test('request() maps invalid 2xx JSON body to 502 BackendSDKError preserving cause', async () => {
+  const fetcher: typeof fetch = async () =>
+    new Response('<html>502 Bad Gateway</html>', {
+      status: 200,
+      headers: { 'content-type': 'text/html' },
+    })
+  const sdk = new ScreenshotStudioBackendSDK('http://127.0.0.1:8080', 'tok', SCOPE, fetcher)
+
+  await assert.rejects(
+    () => sdk.listScheduledPosts(5),
+    (err: unknown) =>
+      err instanceof BackendSDKError && err.status === 502 && err.cause instanceof SyntaxError
+  )
+})
+
+test('request() maps body read timeouts to 504 and stream disconnects to 503 for json and bytes', async () => {
+  const makeTimeoutError = () => {
+    const err = new Error('The operation was aborted due to timeout')
+    err.name = 'TimeoutError'
+    return err
+  }
+  const jsonTimeoutFetcher: typeof fetch = async () =>
+    ({
+      ok: true,
+      status: 200,
+      json: async () => {
+        throw makeTimeoutError()
+      },
+    }) as unknown as Response
+  const bytesTimeoutFetcher: typeof fetch = async () =>
+    ({
+      ok: true,
+      status: 200,
+      arrayBuffer: async () => {
+        throw makeTimeoutError()
+      },
+    }) as unknown as Response
+  const jsonDisconnectFetcher: typeof fetch = async () =>
+    ({
+      ok: true,
+      status: 200,
+      json: async () => {
+        throw new TypeError('terminated')
+      },
+    }) as unknown as Response
+  const bytesDisconnectFetcher: typeof fetch = async () =>
+    ({
+      ok: true,
+      status: 200,
+      arrayBuffer: async () => {
+        throw new TypeError('terminated')
+      },
+    }) as unknown as Response
+
+  const callRequest = (sdk: ScreenshotStudioBackendSDK) =>
+    (
+      sdk as unknown as {
+        request: <T>(path: string, init?: { responseType?: 'bytes' | 'json' }) => Promise<T>
+      }
+    ).request.bind(sdk)
+
+  await assert.rejects(
+    () =>
+      callRequest(
+        new ScreenshotStudioBackendSDK('http://127.0.0.1:8080', 'tok', SCOPE, jsonTimeoutFetcher)
+      )('v1/x'),
+    (err: unknown) => err instanceof BackendSDKError && err.status === 504
+  )
+  await assert.rejects(
+    () =>
+      callRequest(
+        new ScreenshotStudioBackendSDK('http://127.0.0.1:8080', 'tok', SCOPE, bytesTimeoutFetcher)
+      )('v1/x', {
+        responseType: 'bytes',
+      }),
+    (err: unknown) => err instanceof BackendSDKError && err.status === 504
+  )
+  await assert.rejects(
+    () =>
+      callRequest(
+        new ScreenshotStudioBackendSDK('http://127.0.0.1:8080', 'tok', SCOPE, jsonDisconnectFetcher)
+      )('v1/x'),
+    (err: unknown) => err instanceof BackendSDKError && err.status === 503
+  )
+  await assert.rejects(
+    () =>
+      callRequest(
+        new ScreenshotStudioBackendSDK(
+          'http://127.0.0.1:8080',
+          'tok',
+          SCOPE,
+          bytesDisconnectFetcher
+        )
+      )('v1/x', {
+        responseType: 'bytes',
+      }),
+    (err: unknown) => err instanceof BackendSDKError && err.status === 503
+  )
+})

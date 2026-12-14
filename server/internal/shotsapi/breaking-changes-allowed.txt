@@ -228,3 +228,8 @@ GET /api/v1/approvals for the `query` request parameter `cursor`, the maxLength 
 GET /api/v1/approvals for the `query` request parameter `cursor`, the minLength was set to `1`
 GET /api/v1/release-sources for the `query` request parameter `cursor`, the maxLength was set to `512`
 GET /api/v1/release-sources for the `query` request parameter `cursor`, the minLength was set to `1`
+
+# Security fix ([R7A-2]): POST /api/v1/code-projects/{projectId}/render renders PNGs
+# and persists new workspace assets, so it requires write scope `asset:write` (and
+# `artifact:edit`) rather than read-only `artifact:read`.
+POST /api/v1/code-projects/{projectId}/render the security scope `asset:write` was added to the endpoint's security scheme `workspaceApiKey`

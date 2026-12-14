@@ -11,151 +11,275 @@ import {
   requireSensitiveOrganizationPermission,
   type OrganizationAccess,
 } from './access'
+import {
+  ENTERPRISE_ROUTES,
+  ORGANIZATION_GET_PERMISSIONS,
+  type EnterpriseAction,
+  type EnterpriseEntityType,
+  type EnterpriseFeature,
+  type EnterpriseRoute,
+  type OrganizationTarget,
+} from './guard-policy'
 import type { Permission } from './permissions'
-import { auth } from './server'
-
-type EnterpriseFeature = 'scimEnabled' | 'ssoEnabled'
+import { extractSsoProviderUrls, parseSafeSsoUrl } from './sso-url'
 
 type EnterpriseAuthRequest = {
   access: OrganizationAccess
-  action:
-    | 'identity.scim_connection_removed'
-    | 'identity.scim_token_created'
-    | 'identity.sso_configured'
-    | 'identity.sso_removed'
-  entityType: 'scim_provider' | 'sso_provider'
+  action: EnterpriseAction
+  entityType: EnterpriseEntityType
 }
 
 const requestBodySchema = z.object({
+  keyId: z.string().min(1).optional(),
   organizationId: z.string().min(1).optional(),
+  organizationSlug: z.string().min(1).optional(),
   providerId: z.string().min(1).optional(),
+  referenceId: z.string().min(1).optional(),
 })
 
-function getEnterpriseRoute(pathname: string):
-  | (Omit<EnterpriseAuthRequest, 'access'> & {
-      feature: EnterpriseFeature
-    })
-  | null {
-  if (pathname === '/api/auth/scim/generate-token') {
-    return {
-      action: 'identity.scim_token_created',
-      entityType: 'scim_provider',
-      feature: 'scimEnabled',
-    }
-  }
-  if (pathname === '/api/auth/scim/delete-provider-connection') {
-    return {
-      action: 'identity.scim_connection_removed',
-      entityType: 'scim_provider',
-      feature: 'scimEnabled',
-    }
-  }
-  if (pathname === '/api/auth/sso/delete-provider') {
-    return { action: 'identity.sso_removed', entityType: 'sso_provider', feature: 'ssoEnabled' }
-  }
-  if (
-    [
-      '/api/auth/sso/register',
-      '/api/auth/sso/request-domain-verification',
-      '/api/auth/sso/update-provider',
-      '/api/auth/sso/verify-domain',
-    ].includes(pathname)
-  ) {
-    return { action: 'identity.sso_configured', entityType: 'sso_provider', feature: 'ssoEnabled' }
-  }
-
-  return null
+export type AuthGuardDependencies = {
+  findApiKeyOrganizationId: (keyId: string) => Promise<string | undefined>
+  findOrganizationIdBySlug: (slug: string) => Promise<string | undefined>
+  findProviderOrganizationId: (
+    providerId: string,
+    feature: EnterpriseFeature
+  ) => Promise<string | undefined>
+  requireActivePermission: typeof requireActiveOrganizationPermission
+  requireEnterprise: typeof requireEnterpriseFeature
+  requirePermission: typeof requireOrganizationPermission
+  requireSensitivePermission: typeof requireSensitiveOrganizationPermission
 }
 
-async function getRequestBody(request: Request): Promise<z.infer<typeof requestBodySchema>> {
-  try {
-    return requestBodySchema.parse(await request.clone().json())
-  } catch {
-    return {}
-  }
-}
-
-async function getProviderOrganizationId(
-  providerId: string,
-  feature: EnterpriseFeature
+async function lookupAuthStoreString(
+  model: string,
+  field: string,
+  value: string,
+  selectField: string
 ): Promise<string | undefined> {
   const { row } = await serviceBackend().authStore({
-    model: feature === 'ssoEnabled' ? 'ssoProvider' : 'scimProvider',
+    model,
     op: 'findOne',
-    select: ['organizationId'],
-    where: [{ field: 'providerId', value: providerId }],
+    select: [selectField],
+    where: [{ field, value }],
   })
-  return typeof row?.organizationId === 'string' ? row.organizationId : undefined
+  const found = row?.[selectField]
+  return typeof found === 'string' && found.length > 0 ? found : undefined
 }
 
-async function getActiveOrganizationId(headers: Headers): Promise<string | undefined> {
-  return (await auth.api.getSession({ headers }))?.session.activeOrganizationId ?? undefined
+const defaultDeps: AuthGuardDependencies = {
+  findApiKeyOrganizationId: (keyId) => lookupAuthStoreString('apikey', 'id', keyId, 'referenceId'),
+  findOrganizationIdBySlug: (slug) => lookupAuthStoreString('organization', 'slug', slug, 'id'),
+  findProviderOrganizationId: (providerId, feature) =>
+    lookupAuthStoreString(
+      feature === 'ssoEnabled' ? 'ssoProvider' : 'scimProvider',
+      'providerId',
+      providerId,
+      'organizationId'
+    ),
+  requireActivePermission: requireActiveOrganizationPermission,
+  requireEnterprise: requireEnterpriseFeature,
+  requirePermission: requireOrganizationPermission,
+  requireSensitivePermission: requireSensitiveOrganizationPermission,
 }
 
-async function getOrganizationId(
-  headers: Headers,
-  body: z.infer<typeof requestBodySchema>,
-  feature: EnterpriseFeature
-): Promise<string | undefined> {
-  if (body.organizationId) {
-    return body.organizationId
-  }
-  if (body.providerId) {
-    return getProviderOrganizationId(body.providerId, feature)
-  }
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value)
+}
 
-  return getActiveOrganizationId(headers)
+/** Rejects SSO provider payloads containing non-HTTPS redirect endpoints. */
+export function assertSafeSsoProviderPayload(
+  rawBody: unknown,
+  allowHttp = process.env.NODE_ENV !== 'production'
+): void {
+  if (!isRecord(rawBody)) throw new AuthorizationError('Invalid request body.', 403)
+  for (const candidate of extractSsoProviderUrls(rawBody)) {
+    if (!parseSafeSsoUrl(candidate, allowHttp)) {
+      throw new AuthorizationError('SSO identity provider URLs must use HTTPS.', 403)
+    }
+  }
+}
+
+async function readParsedJsonBody(
+  request: Request
+): Promise<{ body: z.infer<typeof requestBodySchema>; raw: Record<string, unknown> }> {
+  let raw: unknown
+  try {
+    raw = await request.clone().json()
+  } catch {
+    throw new AuthorizationError('Invalid request body.', 403)
+  }
+  if (!isRecord(raw)) throw new AuthorizationError('Invalid request body.', 403)
+  const parsed = requestBodySchema.safeParse(raw)
+  if (!parsed.success) throw new AuthorizationError('Invalid request body.', 403)
+  return { body: parsed.data, raw }
 }
 
 /**
- * Better Auth endpoints that change workspace state without reaching a route
- * or the backend. Their callers in the app go through tRPC, which checks these
- * same permissions; here a direct request gets the same answer, including the
- * member's permission group.
+ * Resolves the target organization for Better Auth organization endpoints.
+ * Better Auth prioritizes `organizationSlug` over `organizationId`, so slug is
+ * resolved first and any conflicting `organizationId` is rejected fail-closed.
  */
-const AUTH_ENDPOINT_PERMISSIONS: Readonly<Record<string, Permission>> = {
-  '/api/auth/api-key/create': 'brand:manage',
-  '/api/auth/api-key/delete': 'brand:manage',
-  '/api/auth/api-key/update': 'brand:manage',
-  '/api/auth/organization/update': 'workspace:update',
+export async function resolveRequestedOrganizationTarget(
+  input: { organizationId?: string; organizationSlug?: string },
+  findOrganizationIdBySlug: (
+    slug: string
+  ) => Promise<string | undefined> = defaultDeps.findOrganizationIdBySlug
+): Promise<OrganizationTarget> {
+  const slug = input.organizationSlug?.trim()
+  const orgId = input.organizationId?.trim()
+  if (slug) {
+    const resolvedBySlug = await findOrganizationIdBySlug(slug)
+    if (!resolvedBySlug) throw new AuthorizationError('Organization not found.', 403)
+    if (orgId && orgId !== resolvedBySlug) {
+      throw new AuthorizationError('Organization identifier mismatch.', 403)
+    }
+    return { kind: 'organization', organizationId: resolvedBySlug }
+  }
+  return orgId ? { kind: 'organization', organizationId: orgId } : { kind: 'active' }
 }
 
-/** Refuses a direct request to one of those endpoints without the permission. */
-export async function authorizeAuthEndpointPermission(request: Request): Promise<void> {
-  const permission = AUTH_ENDPOINT_PERMISSIONS[new URL(request.url).pathname]
-  if (!permission || request.method !== 'POST') return
-  const { organizationId } = await getRequestBody(request)
-  await (organizationId
-    ? requireOrganizationPermission(request.headers, organizationId, permission)
-    : requireActiveOrganizationPermission(request.headers, permission))
+async function enforcePermissions(
+  headers: Headers,
+  target: OrganizationTarget,
+  requiredPermissions: readonly Permission[],
+  deps: AuthGuardDependencies
+): Promise<void> {
+  for (const permission of requiredPermissions) {
+    await (target.kind === 'organization'
+      ? deps.requirePermission(headers, target.organizationId, permission)
+      : deps.requireActivePermission(headers, permission))
+  }
+}
+
+function resolveOptionalOrgTarget(
+  organizationId: string | undefined,
+  referenceId: string | undefined
+): OrganizationTarget {
+  const org = organizationId?.trim() || undefined
+  const ref = referenceId?.trim() || undefined
+  if (org && ref && org !== ref) {
+    throw new AuthorizationError('Organization identifier mismatch.', 403)
+  }
+  const resolved = org ?? ref
+  return resolved ? { kind: 'organization', organizationId: resolved } : { kind: 'active' }
+}
+
+async function authorizeApiKeyById(
+  headers: Headers,
+  keyId: string | undefined,
+  deps: AuthGuardDependencies
+): Promise<void> {
+  const normalized = keyId?.trim()
+  if (!normalized) throw new AuthorizationError('A valid API key ID is required.', 403)
+  const organizationId = await deps.findApiKeyOrganizationId(normalized)
+  if (!organizationId) throw new AuthorizationError('API key not found.', 403)
+  await deps.requirePermission(headers, organizationId, 'brand:manage')
+}
+
+async function authorizeGetAuthEndpoint(
+  request: Request,
+  url: URL,
+  deps: AuthGuardDependencies
+): Promise<void> {
+  const orgPermissions = ORGANIZATION_GET_PERMISSIONS[url.pathname]
+  if (orgPermissions) {
+    const target = await resolveRequestedOrganizationTarget(
+      {
+        organizationId: url.searchParams.get('organizationId') ?? undefined,
+        organizationSlug: url.searchParams.get('organizationSlug') ?? undefined,
+      },
+      deps.findOrganizationIdBySlug
+    )
+    await enforcePermissions(request.headers, target, orgPermissions, deps)
+    return
+  }
+  if (url.pathname === '/api/auth/api-key/list') {
+    const target = resolveOptionalOrgTarget(
+      url.searchParams.get('organizationId') ?? undefined,
+      url.searchParams.get('referenceId') ?? undefined
+    )
+    await enforcePermissions(request.headers, target, ['brand:manage'], deps)
+    return
+  }
+  if (url.pathname === '/api/auth/api-key/get') {
+    const keyId = url.searchParams.get('id') ?? url.searchParams.get('keyId') ?? undefined
+    await authorizeApiKeyById(request.headers, keyId, deps)
+  }
+}
+
+async function authorizePostAuthEndpoint(
+  request: Request,
+  pathname: string,
+  deps: AuthGuardDependencies
+): Promise<void> {
+  if (pathname === '/api/auth/api-key/create') {
+    const { body } = await readParsedJsonBody(request)
+    const target = resolveOptionalOrgTarget(body.organizationId, body.referenceId)
+    await enforcePermissions(request.headers, target, ['brand:manage'], deps)
+    return
+  }
+  if (pathname === '/api/auth/api-key/delete' || pathname === '/api/auth/api-key/update') {
+    const { body } = await readParsedJsonBody(request)
+    await authorizeApiKeyById(request.headers, body.keyId, deps)
+    return
+  }
+  if (pathname === '/api/auth/organization/update') {
+    const { body } = await readParsedJsonBody(request)
+    const target = await resolveRequestedOrganizationTarget(
+      { organizationId: body.organizationId, organizationSlug: body.organizationSlug },
+      deps.findOrganizationIdBySlug
+    )
+    await enforcePermissions(request.headers, target, ['workspace:update'], deps)
+  }
+}
+
+/** Refuses direct Better Auth requests without the matching workspace permission. */
+export async function authorizeAuthEndpointPermission(
+  request: Request,
+  deps: AuthGuardDependencies = defaultDeps
+): Promise<void> {
+  const url = new URL(request.url)
+  if (request.method === 'GET') await authorizeGetAuthEndpoint(request, url, deps)
+  else if (request.method === 'POST') await authorizePostAuthEndpoint(request, url.pathname, deps)
+}
+
+async function resolveEnterpriseOrganizationId(
+  route: EnterpriseRoute,
+  body: z.infer<typeof requestBodySchema>,
+  deps: AuthGuardDependencies
+): Promise<string> {
+  if (route.scopeMode === 'create') {
+    if (!body.organizationId) {
+      throw new AuthorizationError('An explicit organizationId is required.', 403)
+    }
+    return body.organizationId
+  }
+  if (!body.providerId) throw new AuthorizationError('A valid providerId is required.', 403)
+  const organizationId = await deps.findProviderOrganizationId(body.providerId, route.feature)
+  if (!organizationId) throw new AuthorizationError('Enterprise identity provider not found.', 403)
+  if (body.organizationId && body.organizationId !== organizationId) {
+    throw new AuthorizationError('Organization mismatch for enterprise identity provider.', 403)
+  }
+  return organizationId
 }
 
 export async function authorizeEnterpriseAuthRequest(
-  request: Request
+  request: Request,
+  deps: AuthGuardDependencies = defaultDeps
 ): Promise<EnterpriseAuthRequest | null> {
-  const route = getEnterpriseRoute(new URL(request.url).pathname)
-  if (!route || request.method !== 'POST') {
-    return null
-  }
+  const route = ENTERPRISE_ROUTES[new URL(request.url).pathname]
+  if (!route || request.method !== 'POST') return null
 
-  const organizationId = await getOrganizationId(
-    request.headers,
-    await getRequestBody(request),
-    route.feature
-  )
-  if (!organizationId) {
-    throw new AuthorizationError(
-      'An active organization is required for enterprise identity management.',
-      403
-    )
-  }
+  const { body, raw } = await readParsedJsonBody(request)
+  if (route.validateSsoPayload) assertSafeSsoProviderPayload(raw)
 
-  const access = await requireSensitiveOrganizationPermission(
+  const organizationId = await resolveEnterpriseOrganizationId(route, body, deps)
+  const access = await deps.requireSensitivePermission(
     request.headers,
     organizationId,
     'identity:manage'
   )
-  await requireEnterpriseFeature(access, route.feature)
+  await deps.requireEnterprise(access, route.feature)
   return { access, action: route.action, entityType: route.entityType }
 }
 

@@ -266,6 +266,7 @@ export class RevisionedSession<D> {
       if (!result) throw new Error('Saving did not complete.')
       this.saved = sent
       // Upload completion can overlap another edit. Resolve URLs without replacing that edit.
+      const beforeNormalize = this.history.document
       this.history.normalizeAssets((original) =>
         this.kind.resolveUploads(original, uploaded, snapshot)
       )
@@ -276,7 +277,7 @@ export class RevisionedSession<D> {
       this.emit({
         revision: result.revision,
         status: clean ? 'saved' : 'unsaved',
-        loadEpoch: this.state.loadEpoch + Number(!same(merged, current)),
+        loadEpoch: this.state.loadEpoch + Number(!same(merged, beforeNormalize)),
       })
       await this.recovery
       if (same(this.history.document, this.saved)) {

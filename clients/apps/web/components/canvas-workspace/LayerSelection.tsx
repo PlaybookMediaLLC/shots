@@ -180,10 +180,12 @@ export function LayerSelection({
       event.preventDefault()
       event.stopPropagation()
     }
+    let stopActivePointer: (() => void) | null = null
     /** Move the given layers with the pointer, then store the move as one edit. */
     const drag = (start: PointerEvent, refs: LayerRef[]) => {
       const stage = activeStage()
       if (!stage) return
+      stopActivePointer?.()
       const bounds = stage.getBoundingClientRect()
       const canvas = stage.querySelector<HTMLElement>('[data-html-canvas]') ?? stage
       const inner = canvas.getBoundingClientRect().width / (canvas.offsetWidth || 1) || 1
@@ -199,22 +201,34 @@ export function LayerSelection({
         if (Math.hypot(dx, dy) < 3) return
         for (const node of nodes) node.style.translate = `${dx / inner}px ${dy / inner}px`
       }
-      const up = async () => {
+      const detach = () => {
         window.removeEventListener('pointermove', move)
         window.removeEventListener('pointerup', up)
-        window.removeEventListener('pointercancel', up)
+        window.removeEventListener('pointercancel', cancel)
+        window.removeEventListener('blur', cancel)
+        if (stopActivePointer === cancel) stopActivePointer = null
+      }
+      const cancel = () => {
+        detach()
+        for (const node of nodes) node.style.translate = ''
+      }
+      const up = async () => {
+        detach()
         if (Math.hypot(dx, dy) >= 3) await actions.move(refs, dx / bounds.width, dy / bounds.height)
         for (const node of nodes) node.style.translate = ''
       }
+      stopActivePointer = cancel
       window.addEventListener('pointermove', move)
       window.addEventListener('pointerup', up)
-      window.addEventListener('pointercancel', up)
+      window.addEventListener('pointercancel', cancel)
+      window.addEventListener('blur', cancel)
     }
     /** Select every layer a Shift-drag marquee touches. */
     const select = (start: PointerEvent) => {
       const stage = activeStage()
       const toLocal = local()
       if (!stage || !toLocal) return
+      stopActivePointer?.()
       const additive = useCanvasUi.getState().layers
       const rectFrom = (event: PointerEvent) => ({
         left: Math.min(start.clientX, event.clientX),
@@ -226,9 +240,19 @@ export function LayerSelection({
         const rect = rectFrom(event)
         setMarquee(toLocal(rect.left, rect.top, rect.right - rect.left, rect.bottom - rect.top))
       }
-      const up = (event: PointerEvent) => {
+      const detach = () => {
         window.removeEventListener('pointermove', move)
         window.removeEventListener('pointerup', up)
+        window.removeEventListener('pointercancel', cancel)
+        window.removeEventListener('blur', cancel)
+        if (stopActivePointer === cancel) stopActivePointer = null
+      }
+      const cancel = () => {
+        detach()
+        setMarquee(null)
+      }
+      const up = (event: PointerEvent) => {
+        detach()
         setMarquee(null)
         const rect = rectFrom(event)
         if (rect.right - rect.left < 3 && rect.bottom - rect.top < 3) return
@@ -243,8 +267,11 @@ export function LayerSelection({
           .map(({ ref }) => ref)
         useCanvasUi.getState().selectLayers([...additive, ...touched.flatMap(expand)])
       }
+      stopActivePointer = cancel
       window.addEventListener('pointermove', move)
       window.addEventListener('pointerup', up)
+      window.addEventListener('pointercancel', cancel)
+      window.addEventListener('blur', cancel)
     }
     /** A layer, or its whole group when the group is not entered. */
     const expand = (ref: LayerRef): LayerRef[] => {
@@ -333,6 +360,7 @@ export function LayerSelection({
     container.addEventListener('pointerdown', down, true)
     container.addEventListener('dblclick', doubleClick, true)
     return () => {
+      stopActivePointer?.()
       container.removeEventListener('pointerdown', down, true)
       container.removeEventListener('dblclick', doubleClick, true)
     }

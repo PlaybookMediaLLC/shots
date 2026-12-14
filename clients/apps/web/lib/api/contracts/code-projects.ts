@@ -98,9 +98,9 @@ export const renderedCodeSchema = z.object({
 /** `POST /api/v1/code-projects/{projectId}/render` */
 export const renderCodeProjectContract = defineContract({
   access: {
-    apiKeyScope: 'artifact:read',
+    apiKeyScope: 'asset:write',
     feature: 'workspace:paid',
-    permission: 'artifact:read',
+    permission: 'artifact:edit',
     quota: 'api:write:minute',
   },
   body: renderCodeProjectBodySchema,

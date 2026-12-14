@@ -1,6 +1,6 @@
 'use client'
 
-import { createContext, useContext, type ReactNode } from 'react'
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { z } from 'zod'
 import {
@@ -42,6 +42,14 @@ export function FounderHubSettingsProvider({
 }) {
   const client = useQueryClient()
   const queryKey = ['founder-hub-settings', userId]
+  const [optimistic, setOptimistic] = useState<SettingValues>({})
+  const keySeqRef = useRef<Partial<Record<SettingKey, number>>>({})
+
+  useEffect(() => {
+    setOptimistic({})
+    keySeqRef.current = {}
+  }, [userId, deviceId])
+
   const mutation = useMutation({
     scope: { id: `founder-hub-settings:${userId}` },
     mutationFn: async ({
@@ -66,7 +74,10 @@ export function FounderHubSettingsProvider({
           )
         )
         if (!Object.keys(patch).length) continue
-        const profile = profiles.find((item) => item.deviceId === id)
+        const latestProfiles =
+          client.getQueryData<z.infer<typeof founderHubSettingsSchema>>(queryKey)?.profiles ??
+          profiles
+        const profile = latestProfiles.find((item) => item.deviceId === id)
         const saved = await settingsRequest(
           '/api/founder-hub/settings',
           founderHubSettingsProfileSchema,
@@ -96,15 +107,37 @@ export function FounderHubSettingsProvider({
     {},
     ...data.profiles
       .filter((profile) => profile.deviceId === '' || profile.deviceId === deviceId)
-      .map((profile) => profile.values)
+      .map((profile) => profile.values),
+    optimistic
   ) as SettingValues
   const stored = { values, hasValues: new Set(Object.keys(values) as SettingKey[]) }
   const save = (next: SettingValues) => {
-    // A queued edit must retain the version the person actually saw.
-    return mutation.mutateAsync({ values: next, profiles: data.profiles, deviceId }).then(
-      () => true,
-      () => false
-    )
+    const seqs: Partial<Record<SettingKey, number>> = {}
+    for (const key of Object.keys(next) as SettingKey[]) {
+      const seq = (keySeqRef.current[key] ?? 0) + 1
+      keySeqRef.current[key] = seq
+      seqs[key] = seq
+    }
+    setOptimistic((previous) => ({ ...previous, ...next }))
+    return mutation
+      .mutateAsync({ values: next, profiles: data.profiles, deviceId })
+      .then(
+        () => true,
+        () => false
+      )
+      .finally(() => {
+        setOptimistic((previous) => {
+          const remaining = { ...previous }
+          let changed = false
+          for (const [key, seq] of Object.entries(seqs) as [SettingKey, number][]) {
+            if (keySeqRef.current[key] === seq && key in remaining) {
+              delete remaining[key]
+              changed = true
+            }
+          }
+          return changed ? remaining : previous
+        })
+      })
   }
   return (
     <Context.Provider value={{ stored, save, deviceId, userId, account: data.account }}>
@@ -114,11 +147,7 @@ export function FounderHubSettingsProvider({
           values and try again.
         </p>
       )}
-      <fieldset
-        disabled={mutation.isPending}
-        aria-busy={mutation.isPending}
-        className="h-full min-h-0 min-w-0 border-0 p-0"
-      >
+      <fieldset aria-busy={mutation.isPending} className="h-full min-h-0 min-w-0 border-0 p-0">
         {children}
       </fieldset>
     </Context.Provider>

@@ -317,8 +317,8 @@ async function remove(request: Extract<WorkerRequest, { type: "remove" }>) {
   }
 }
 
-async function restyle({ id, edgeStyle }: Extract<WorkerRequest, { type: "restyle" }>) {
-  if (!latest || latest.id !== id) {
+async function restyle({ id, cutoutId, edgeStyle }: Extract<WorkerRequest, { type: "restyle" }>) {
+  if (!latest || latest.id !== cutoutId) {
     throw new BackgroundRemovalError("segmentation-failed", "That cutout has expired. Process the image again.");
   }
   const startedAt = performance.now();
@@ -327,6 +327,7 @@ async function restyle({ id, edgeStyle }: Extract<WorkerRequest, { type: "restyl
   send({
     type: "result",
     id,
+    cutoutId,
     blob,
     width: current.bitmap.width,
     height: current.bitmap.height,

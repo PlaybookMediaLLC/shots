@@ -39,10 +39,13 @@ export function createMeterMiddleware(
     wrapStream: async ({ doStream }) => {
       const record = await meter.admit()
       const result = await doStream()
+      let charged = false
       const stream = tapStreamUsage(
         result.stream as unknown as Parameters<typeof tapStreamUsage>[0],
         (terminal) => {
+          if (charged) return
           if (terminal.usage === undefined && terminal.providerMetadata === undefined) return
+          charged = true
           void record(callCostUsd(priceId, terminal.usage, terminal.providerMetadata))
         }
       )

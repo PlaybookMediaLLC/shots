@@ -55,7 +55,7 @@ export class BackgroundRemovalError extends Error {
 
 export type WorkerRequest =
   | { type: "remove"; id: string; file: Blob; edgeStyle: EdgeStyle; backend: Backend }
-  | { type: "restyle"; id: string; edgeStyle: EdgeStyle }
+  | { type: "restyle"; id: string; cutoutId: string; edgeStyle: EdgeStyle }
   | { type: "preload"; backend: Backend }
   | { type: "abort"; id: string };
 
@@ -65,6 +65,8 @@ export type WorkerResponse =
   | {
       type: "result";
       id: string;
+      /** Cutout identifier retained for subsequent restyle() calls (defaults to `id` for remove). */
+      cutoutId?: string;
       blob: Blob;
       width: number;
       height: number;

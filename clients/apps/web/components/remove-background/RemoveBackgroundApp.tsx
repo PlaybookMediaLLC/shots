@@ -145,6 +145,9 @@ export function RemoveBackgroundApp() {
   const abortRef = React.useRef<AbortController | null>(null);
   const dragDepthRef = React.useRef(0);
   const urlsRef = React.useRef<string[]>([]);
+  const mountedRef = React.useRef(true);
+  const restyleRunRef = React.useRef(0);
+  const activeCutoutRef = React.useRef<{ id: string; resultUrl: string } | null>(null);
 
   const trackUrl = React.useCallback((blob: Blob) => {
     const url = URL.createObjectURL(blob);
@@ -176,7 +179,11 @@ export function RemoveBackgroundApp() {
   }, []);
 
   React.useEffect(() => {
+    mountedRef.current = true;
     return () => {
+      mountedRef.current = false;
+      restyleRunRef.current += 1;
+      activeCutoutRef.current = null;
       abortRef.current?.abort();
       releaseUrls();
     };
@@ -186,6 +193,9 @@ export function RemoveBackgroundApp() {
     async (file: File) => {
       const problem = checkFile(file);
       if (problem) {
+        restyleRunRef.current += 1;
+        activeCutoutRef.current = null;
+        setRestyling(false);
         setPhase({
           kind: 'error',
           message:
@@ -197,6 +207,9 @@ export function RemoveBackgroundApp() {
       }
 
       abortRef.current?.abort();
+      restyleRunRef.current += 1;
+      activeCutoutRef.current = null;
+      setRestyling(false);
       releaseUrls();
       const controller = new AbortController();
       abortRef.current = controller;
@@ -213,14 +226,19 @@ export function RemoveBackgroundApp() {
               current.kind === 'working' && current.file === file ? { ...current, progress } : current
             ),
         });
-        setPhase({ kind: 'done', file, sourceUrl, result, resultUrl: trackUrl(result.blob) });
+        if (!mountedRef.current || controller.signal.aborted) return;
+        const resultUrl = trackUrl(result.blob);
+        activeCutoutRef.current = { id: result.id, resultUrl };
+        setPhase({ kind: 'done', file, sourceUrl, result, resultUrl });
         setStatus((current) =>
           current.kind === 'ready'
             ? { ...current, cached: true, gpu: result.backend === 'webgpu' }
             : current
         );
       } catch (error) {
+        if (!mountedRef.current || controller.signal.aborted) return;
         if (error instanceof BackgroundRemovalError && error.code === 'aborted') return;
+        activeCutoutRef.current = null;
         setPhase({ kind: 'error', message: errorMessage(error) });
       } finally {
         if (abortRef.current === controller) abortRef.current = null;
@@ -232,11 +250,17 @@ export function RemoveBackgroundApp() {
   const cancel = React.useCallback(() => {
     abortRef.current?.abort();
     abortRef.current = null;
+    restyleRunRef.current += 1;
+    activeCutoutRef.current = null;
+    setRestyling(false);
     releaseUrls();
     setPhase({ kind: 'idle' });
   }, [releaseUrls]);
 
   const reset = React.useCallback(() => {
+    restyleRunRef.current += 1;
+    activeCutoutRef.current = null;
+    setRestyling(false);
     releaseUrls();
     setPhase({ kind: 'idle' });
   }, [releaseUrls]);
@@ -247,22 +271,42 @@ export function RemoveBackgroundApp() {
       setEdgeStyle(nextStyle);
       if (phase.kind !== 'done' || phase.result.edgeStyle === nextStyle) return;
 
+      const runId = ++restyleRunRef.current;
+      const targetCutoutId = phase.result.id;
       setRestyling(true);
       try {
-        const result = await backgroundRemover.restyle(phase.result.id, nextStyle);
-        const previousUrl = phase.resultUrl;
+        const result = await backgroundRemover.restyle(targetCutoutId, nextStyle);
+        if (
+          !mountedRef.current ||
+          restyleRunRef.current !== runId ||
+          activeCutoutRef.current?.id !== targetCutoutId
+        ) {
+          return;
+        }
+        const previousUrl = activeCutoutRef.current.resultUrl;
         const resultUrl = trackUrl(result.blob);
+        activeCutoutRef.current = { id: result.id, resultUrl };
         setPhase((current) =>
-          current.kind === 'done' && current.result.id === result.id
+          current.kind === 'done' && current.result.id === targetCutoutId
             ? { ...current, result, resultUrl }
             : current
         );
         URL.revokeObjectURL(previousUrl);
         urlsRef.current = urlsRef.current.filter((url) => url !== previousUrl);
       } catch (error) {
+        if (
+          !mountedRef.current ||
+          restyleRunRef.current !== runId ||
+          activeCutoutRef.current?.id !== targetCutoutId
+        ) {
+          return;
+        }
+        activeCutoutRef.current = null;
         setPhase({ kind: 'error', message: errorMessage(error) });
       } finally {
-        setRestyling(false);
+        if (mountedRef.current && restyleRunRef.current === runId) {
+          setRestyling(false);
+        }
       }
     },
     [phase, trackUrl]

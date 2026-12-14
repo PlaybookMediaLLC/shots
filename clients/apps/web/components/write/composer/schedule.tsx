@@ -57,7 +57,9 @@ import { mediaProblems } from '@/lib/write/media-rules'
 import { platformRefusal } from '@/lib/write/platform-rules'
 import { readComposing, rememberScheduled } from '@/lib/write/composing-session'
 import { nextSeriesTime } from '@/lib/write/series-time'
+import { addDays } from '@/lib/settings/zoned-time'
 import {
+  atNineInZone,
   committedMessage,
   offsetLabel,
   readWhen,
@@ -293,9 +295,7 @@ export function ScheduleDock({
             initialTime && /^([01]\d|2[0-3]):[0-5]\d$/.test(initialTime) ? initialTime : '09:00',
         }
       : null
-  const [day, setDay] = React.useState(
-    fromSlot?.day ?? dayIn(new Date(Date.now() + 86_400_000), zone)
-  )
+  const [day, setDay] = React.useState(fromSlot?.day ?? addDays(dayIn(new Date(), zone), 1))
   const [time, setTime] = React.useState(fromSlot?.time ?? '09:00')
   const [typed, setTyped] = React.useState('')
   const [timeValid, setTimeValid] = React.useState(true)
@@ -522,9 +522,7 @@ export function ScheduleDialog({
   React.useEffect(() => setLocalZone(browserTimeZone()), [])
   const now = new Date()
   const [day, setDay] = React.useState(() =>
-    initialDay && /^\d{4}-\d{2}-\d{2}$/.test(initialDay)
-      ? initialDay
-      : dayIn(new Date(now.getTime() + 86_400_000), zone)
+    initialDay && /^\d{4}-\d{2}-\d{2}$/.test(initialDay) ? initialDay : addDays(dayIn(now, zone), 1)
   )
   const [time, setTime] = React.useState(
     initialTime && /^([01]\d|2[0-3]):[0-5]\d$/.test(initialTime) ? initialTime : '09:00'
@@ -1178,13 +1176,7 @@ function nextQuarter(at: Date): Date {
 
 /** 9:00 in a zone, some days from today. */
 function atNine(days: number, zone: string): Date {
-  const day = dayIn(new Date(Date.now() + days * 86_400_000), zone)
-  const resolved = resolveLocalTime(`${day}T09:00`, zone)
-  return resolved.kind === 'exact'
-    ? resolved.at
-    : resolved.kind === 'ambiguous'
-      ? resolved.earlier
-      : new Date(Date.now() + days * 86_400_000)
+  return atNineInZone(days, zone)
 }
 
 /** Days until next Monday in a zone (7 on a Monday). */

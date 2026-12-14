@@ -2,10 +2,11 @@ import 'server-only'
 
 import type { OrganizationAccess, SessionAccess } from '@/lib/auth/access'
 import { backendSDK, serviceBackend } from '@/lib/backend/sdk'
-import type {
-  WorkspaceDeletion as BackendWorkspaceDeletion,
-  WorkspaceInvitationDetail as BackendWorkspaceInvitationDetail,
-  WorkspaceSettings as BackendWorkspaceSettings,
+import {
+  BackendSDKError,
+  type WorkspaceDeletion as BackendWorkspaceDeletion,
+  type WorkspaceInvitationDetail as BackendWorkspaceInvitationDetail,
+  type WorkspaceSettings as BackendWorkspaceSettings,
 } from 'screenshot-studio-backend-sdk'
 import { normalizeOrganizationRole } from '@/lib/auth/permissions'
 import { parseWorkspaceAiDefaults } from '@/lib/ai/models/tiers'
@@ -117,6 +118,13 @@ export async function getWeeklyGoalProgress(
   return backendSDK(access).getWeeklyGoalProgress(weekStart)
 }
 
+function fallbackOnForbidden<T>(fallback: T) {
+  return (error: unknown): T => {
+    if (error instanceof BackendSDKError && error.status === 403) return fallback
+    throw error
+  }
+}
+
 /**
  * Computes workspace readiness steps, active AI model defaults, and pinnable
  * context items (brand kits, product surfaces, campaigns) in one parallel read.
@@ -126,11 +134,17 @@ export async function getWorkspaceReadiness(access: OrganizationAccess) {
   const [workspaceRes, product, brand, storedKits, surfaces, campaigns, apiKeyRows] =
     await Promise.all([
       sdk.getWorkspace(),
-      getProductProfile(access).catch(() => null),
-      getBrandProfile(access).catch(() => null),
-      listBrandKits(access).catch((): Awaited<ReturnType<typeof listBrandKits>> => []),
-      listProductSurfaces(access).catch((): Awaited<ReturnType<typeof listProductSurfaces>> => []),
-      listCampaigns(access, { limit: 12 }).catch((): Awaited<ReturnType<typeof listCampaigns>> => []),
+      getProductProfile(access).catch(fallbackOnForbidden(null)),
+      getBrandProfile(access).catch(fallbackOnForbidden(null)),
+      listBrandKits(access).catch(
+        fallbackOnForbidden<Awaited<ReturnType<typeof listBrandKits>>>([])
+      ),
+      listProductSurfaces(access).catch(
+        fallbackOnForbidden<Awaited<ReturnType<typeof listProductSurfaces>>>([])
+      ),
+      listCampaigns(access, { limit: 12 }).catch(
+        fallbackOnForbidden<Awaited<ReturnType<typeof listCampaigns>>>([])
+      ),
       serviceBackend()
         .authStore({
           model: 'apikey',
@@ -138,8 +152,7 @@ export async function getWorkspaceReadiness(access: OrganizationAccess) {
           select: ['enabled', 'id'],
           where: [{ field: 'referenceId', value: access.organizationId }],
         })
-        .then((res) => (res.rows ?? []) as { enabled: boolean | null; id: string }[])
-        .catch((): { enabled: boolean | null; id: string }[] => []),
+        .then((res) => (res.rows ?? []) as { enabled: boolean | null; id: string }[]),
     ])
 
   const parsedKits = brandKitLibrary(
@@ -154,8 +167,7 @@ export async function getWorkspaceReadiness(access: OrganizationAccess) {
   )
   const hasBrandKit = parsedKits.length > 0
   const hasSurfaces = surfaces.length > 0
-  const hasAgentOrCampaign =
-    campaigns.length > 0 || apiKeyRows.some((key) => key.enabled !== false)
+  const hasAgentOrCampaign = campaigns.length > 0 || apiKeyRows.some((key) => key.enabled !== false)
 
   const steps = [
     {

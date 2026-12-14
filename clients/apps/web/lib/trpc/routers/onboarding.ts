@@ -50,7 +50,7 @@ export const onboardingRouter = router({
       enrichment: await listOnboardingEnrichment(ctx.access, input.runId),
     })),
   /** Create the product surface, release brief, and campaign the first posts come from. */
-  startCampaign: organizationProcedure('brand:manage')
+  startCampaign: organizationProcedure('brand:manage', ['workspace:use', 'campaign:workflow'])
     .input(z.object({ pages: z.array(productProfileValuesSchema.shape.url).max(10).default([]) }))
     .mutation(async ({ ctx, input }) => startFirstCampaign(ctx.access, input.pages)),
 })

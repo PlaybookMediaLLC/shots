@@ -80,6 +80,25 @@ const list = (value: string) =>
     .map((item) => item.trim())
     .filter(Boolean)
 
+type StyleGuideListKey = 'endings' | 'memoryRules' | 'openings' | 'prohibitedPhrases' | 'terminology'
+
+function rawListsFrom(source: StyleGuide): Record<StyleGuideListKey, string> {
+  return {
+    endings: lines(source.endings),
+    memoryRules: lines(source.memoryRules ?? []),
+    openings: lines(source.openings),
+    prohibitedPhrases: lines(source.prohibitedPhrases),
+    terminology: lines(source.terminology),
+  }
+}
+
+function canonicalStyleGuide(source: StyleGuide): StyleGuide {
+  return {
+    ...source,
+    memoryRules: source.memoryRules ?? [],
+  }
+}
+
 function Lifecycle({ canWrite, set }: { canWrite: boolean; set: SocialSetRecord }) {
   const scope = useSocialSetScope()
   const store = useStoreSocialSet()
@@ -177,15 +196,33 @@ function StyleGuideForm({ canWrite, set }: { canWrite: boolean; set: SocialSetRe
     },
   })
   const [guide, setGuide] = useState<StyleGuide>(set.writingAssistant.styleGuide)
-  const previousGuide = useRef(JSON.stringify(set.writingAssistant.styleGuide))
+  const [rawLists, setRawLists] = useState<Record<StyleGuideListKey, string>>(() =>
+    rawListsFrom(set.writingAssistant.styleGuide)
+  )
+  const previousGuide = useRef(JSON.stringify(canonicalStyleGuide(set.writingAssistant.styleGuide)))
+  const normalizedGuide: StyleGuide = {
+    ...guide,
+    endings: list(rawLists.endings),
+    memoryRules: list(rawLists.memoryRules),
+    openings: list(rawLists.openings),
+    prohibitedPhrases: list(rawLists.prohibitedPhrases),
+    terminology: list(rawLists.terminology),
+  }
+  const normalizedGuideRef = useRef(normalizedGuide)
+  useEffect(() => {
+    normalizedGuideRef.current = normalizedGuide
+  })
   useEffect(() => {
     const previous = previousGuide.current
-    previousGuide.current = JSON.stringify(set.writingAssistant.styleGuide)
-    setGuide((current) =>
-      JSON.stringify(current) === previous ? set.writingAssistant.styleGuide : current
-    )
+    previousGuide.current = JSON.stringify(canonicalStyleGuide(set.writingAssistant.styleGuide))
+    if (JSON.stringify(canonicalStyleGuide(normalizedGuideRef.current)) === previous) {
+      setGuide(set.writingAssistant.styleGuide)
+      setRawLists(rawListsFrom(set.writingAssistant.styleGuide))
+    }
   }, [set.writingAssistant.styleGuide])
-  const dirty = JSON.stringify(guide) !== JSON.stringify(set.writingAssistant.styleGuide)
+  const dirty =
+    JSON.stringify(canonicalStyleGuide(normalizedGuide)) !==
+    JSON.stringify(canonicalStyleGuide(set.writingAssistant.styleGuide))
   useUnsavedSettings(dirty)
   const inherited = (key: 'audience' | 'tone' | 'formatting') =>
     key === 'formatting'
@@ -201,7 +238,12 @@ function StyleGuideForm({ canWrite, set }: { canWrite: boolean; set: SocialSetRe
       size="sm"
       variant="ghost"
       disabled={!canWrite || state === 'saving'}
-      onClick={() => setGuide({ ...guide, [key]: value })}
+      onClick={() => {
+        setGuide({ ...guide, [key]: value })
+        if (key in rawLists) {
+          setRawLists((current) => ({ ...current, [key as StyleGuideListKey]: '' }))
+        }
+      }}
     >
       Reset to workspace default
     </Button>
@@ -237,9 +279,11 @@ function StyleGuideForm({ canWrite, set }: { canWrite: boolean; set: SocialSetRe
       <Textarea
         id={`style-${set.id}-${key}`}
         disabled={!canWrite || state === 'saving'}
-        onChange={(event) => setGuide({ ...guide, [key]: list(event.target.value) })}
+        onChange={(event) =>
+          setRawLists((current) => ({ ...current, [key]: event.target.value }))
+        }
         rows={3}
-        value={lines(guide[key])}
+        value={rawLists[key]}
       />
       <span className="text-xs text-muted-foreground">
         Workspace default:{' '}
@@ -275,11 +319,12 @@ function StyleGuideForm({ canWrite, set }: { canWrite: boolean; set: SocialSetRe
                 `/api/v1/social-sets/${encodeURIComponent(set.id)}/writing-assistant`,
                 socialSetSchema,
                 {
-                  body: { baseVersion: set.version, styleGuide: guide },
+                  body: { baseVersion: set.version, styleGuide: normalizedGuide },
                   method: 'PUT',
                 }
               )
               setGuide(next.writingAssistant.styleGuide)
+              setRawLists(rawListsFrom(next.writingAssistant.styleGuide))
               await store(next)
               return { ok: true }
             } catch (error) {
@@ -311,11 +356,11 @@ function StyleGuideForm({ canWrite, set }: { canWrite: boolean; set: SocialSetRe
             disabled={!canWrite}
             id={`style-${set.id}-memory-rules`}
             onChange={(event) =>
-              setGuide({ ...guide, memoryRules: list(event.target.value) })
+              setRawLists((current) => ({ ...current, memoryRules: event.target.value }))
             }
             placeholder="One reusable rule per line (e.g. Never use exclamation marks; keep hooks under 12 words)."
             rows={3}
-            value={lines(guide.memoryRules ?? [])}
+            value={rawLists.memoryRules}
           />
           <span className="text-xs text-muted-foreground">
             Applied automatically on every AI rewrite, 4-angle hook, and weekly digest batch.

@@ -41,7 +41,7 @@ export interface Environment {
   gpu: boolean;
 }
 
-class BackgroundRemovalClient {
+export class BackgroundRemovalClient {
   private workerPromise: Promise<Worker> | null = null;
   private waiting = new Map<string, Waiting>();
   private sequence = 0;
@@ -91,6 +91,7 @@ class BackgroundRemovalClient {
   async remove(file: Blob, options: RemoveOptions): Promise<RemovalResult> {
     if (options.signal?.aborted) throw abortedError();
     const [worker, backend] = await Promise.all([this.worker(), this.preferredBackend()]);
+    if (options.signal?.aborted) throw abortedError();
     const id = `cutout-${++this.sequence}-${Date.now()}`;
 
     return new Promise<RemovalResult>((resolve, reject) => {
@@ -119,11 +120,12 @@ class BackgroundRemovalClient {
   }
 
   /** Recomposites the latest cutout with another edge style, without segmenting again. */
-  async restyle(id: string, edgeStyle: EdgeStyle): Promise<RemovalResult> {
+  async restyle(cutoutId: string, edgeStyle: EdgeStyle): Promise<RemovalResult> {
     const worker = await this.worker();
+    const id = `restyle-${++this.sequence}-${Date.now()}`;
     return new Promise<RemovalResult>((resolve, reject) => {
       this.waiting.set(id, { resolve, reject });
-      this.post(worker, { type: "restyle", id, edgeStyle });
+      this.post(worker, { type: "restyle", id, cutoutId, edgeStyle });
     });
   }
 
@@ -227,8 +229,8 @@ class BackgroundRemovalClient {
         const entry = this.waiting.get(message.id);
         if (!entry) return;
         this.waiting.delete(message.id);
-        const { type: _type, ...result } = message;
-        entry.resolve(result);
+        const { type: _type, cutoutId, ...rest } = message;
+        entry.resolve({ ...rest, id: cutoutId ?? rest.id });
         break;
       }
       case "failure": {

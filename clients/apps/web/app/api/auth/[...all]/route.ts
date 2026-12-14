@@ -9,6 +9,7 @@ import {
   authorizeAuthEndpointPermission,
   authorizeEnterpriseAuthRequest,
   logEnterpriseAuthRequest,
+  resolveRequestedOrganizationTarget,
 } from '@/lib/auth/enterprise-guard'
 import { auth } from '@/lib/auth/server'
 import {
@@ -84,15 +85,9 @@ async function resolveRequestedOrganizationId(
   input: OrganizationRequestInput,
   activeOrganizationId: string | null | undefined
 ): Promise<string | null> {
-  if (input.organizationId !== undefined) return input.organizationId
-  if (input.organizationSlug !== undefined) {
-    const { row } = await serviceBackend().authStore({
-      model: 'organization',
-      op: 'findOne',
-      select: ['id'],
-      where: [{ field: 'slug', value: input.organizationSlug }],
-    })
-    return typeof row?.id === 'string' ? row.id : null
+  const target = await resolveRequestedOrganizationTarget(input)
+  if (target.kind === 'organization') {
+    return target.organizationId
   }
   return activeOrganizationId ?? null
 }

@@ -22,6 +22,7 @@ interface StreamTapState {
   latestUsage?: unknown
   cancelled: boolean
   released: boolean
+  reported: boolean
 }
 
 interface StreamReader<T> {
@@ -58,11 +59,19 @@ const releaseReader = (state: StreamTapState): void => {
   state.reader.releaseLock()
 }
 
+const reportOnce = (state: StreamTapState, terminal: TerminalObservation): void => {
+  if (state.reported) {
+    return
+  }
+  state.reported = true
+  state.report(terminal)
+}
+
 const closeStream = (
   state: StreamTapState,
   controller: ReadableStreamDefaultController<StreamPart>
 ): void => {
-  state.report({ outcome: 'error', usage: state.latestUsage })
+  reportOnce(state, { outcome: 'error', usage: state.latestUsage })
   releaseReader(state)
   if (!state.cancelled) {
     controller.close()
@@ -72,14 +81,14 @@ const closeStream = (
 const reportPart = (state: StreamTapState, part: StreamPart): void => {
   state.latestUsage = part.usage ?? usageFromError(part.error) ?? state.latestUsage
   if (part.type === 'finish') {
-    state.report({
+    reportOnce(state, {
       outcome: 'finish',
       usage: state.latestUsage,
       finishReason: part.finishReason,
       providerMetadata: part.providerMetadata,
     })
   } else if (part.type === 'error') {
-    state.report({ outcome: errorOutcome(part.error), usage: state.latestUsage })
+    reportOnce(state, { outcome: errorOutcome(part.error), usage: state.latestUsage })
   }
 }
 
@@ -88,7 +97,7 @@ const reportReadError = (
   controller: ReadableStreamDefaultController<StreamPart>,
   error: unknown
 ): void => {
-  state.report({
+  reportOnce(state, {
     outcome: errorOutcome(error),
     usage: usageFromError(error) ?? state.latestUsage,
   })
@@ -117,7 +126,7 @@ const forwardNextPart = async (
 
 const cancelStream = async (state: StreamTapState, reason: unknown): Promise<void> => {
   state.cancelled = true
-  state.report({
+  reportOnce(state, {
     outcome: 'cancel',
     usage: usageFromError(reason) ?? state.latestUsage,
   })
@@ -137,6 +146,7 @@ export const tapStreamUsage = (
     report,
     cancelled: false,
     released: false,
+    reported: false,
   }
   return new ReadableStream({
     pull: (controller) => forwardNextPart(state, controller),

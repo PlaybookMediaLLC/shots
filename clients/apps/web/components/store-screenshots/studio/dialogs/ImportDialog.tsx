@@ -67,6 +67,11 @@ export function ImportDialog({ open, onOpenChange, initialFiles }: DialogProps &
   const abortRef = React.useRef<AbortController | null>(null)
   const inputRef = React.useRef<HTMLInputElement>(null)
   const consumedFilesRef = React.useRef<File[] | null>(null)
+  const itemsRef = React.useRef<Item[]>([])
+  const mountedRef = React.useRef(true)
+  React.useEffect(() => {
+    itemsRef.current = items
+  }, [items])
   const onlySamples = document.slides.every((slide) => slide.layers.every((layer) => layer.type !== 'device' || !layer.assetId || layer.assetId.startsWith('public:')))
   const replacing = onlySamples && replaceSamples
   const room = MAX_PROJECT_SLIDES - (replacing ? 0 : document.slides.length)
@@ -75,7 +80,20 @@ export function ImportDialog({ open, onOpenChange, initialFiles }: DialogProps &
     const next = await Promise.all(
       files.map(async (file) => ({ id: crypto.randomUUID(), file, url: URL.createObjectURL(file), problem: await check(file) }))
     )
+    if (!mountedRef.current) {
+      next.forEach((item) => URL.revokeObjectURL(item.url))
+      return
+    }
     setItems((current) => [...current, ...next])
+  }, [])
+
+  React.useEffect(() => {
+    mountedRef.current = true
+    return () => {
+      mountedRef.current = false
+      abortRef.current?.abort()
+      itemsRef.current.forEach((item) => URL.revokeObjectURL(item.url))
+    }
   }, [])
 
   React.useEffect(() => {
@@ -130,9 +148,10 @@ export function ImportDialog({ open, onOpenChange, initialFiles }: DialogProps &
       )
     )
     const state = api.getState()
-    const commands = [{ type: 'slides.add' as const, slides, assets: report.assets }]
-    const removing = replacing ? state.document.slides.map((slide) => slide.id) : []
-    state.dispatchMany(removing.length ? [...commands, { type: 'slides.delete' as const, slideIds: removing }] : commands, `Import ${slides.length} screenshots`)
+    state.dispatchMany(
+      [{ type: 'slides.add' as const, slides, assets: report.assets, replace: replacing }],
+      `Import ${slides.length} screenshots`
+    )
     state.activateSlide(slides[0].id)
     setProgress(null)
     if (report.failures.length) {
@@ -153,6 +172,7 @@ export function ImportDialog({ open, onOpenChange, initialFiles }: DialogProps &
         <div
           role="button"
           tabIndex={0}
+          data-local-dropzone=""
           aria-label="Choose screenshots or drop them here"
           onClick={() => inputRef.current?.click()}
           onKeyDown={(event) => {

@@ -7,6 +7,7 @@ import {
   queueWarnings,
   shiftedTimes,
   spacedTimes,
+  unscheduleTargets,
   type QueueRow,
 } from '@/lib/write/queue-actions'
 
@@ -141,4 +142,32 @@ test('two posts to one account too close together are flagged once', () => {
   )
   assert.equal(warnings.length, 1)
   assert.deepEqual(warnings[0].ids.sort(), ['a', 'b'])
+})
+
+test('unscheduleTargets deduplicates by draftId and counts unselected queued destinations', () => {
+  const allQueue = [
+    row({ id: 'post-x', draftId: 'draft-1', accountIds: ['x'], at: at(16) }),
+    row({ id: 'post-li', draftId: 'draft-1', accountIds: ['li'], at: at(16) }),
+    row({ id: 'post-ig', draftId: 'draft-2', accountIds: ['ig'], at: at(18) }),
+    row({ id: 'planned-1', draftId: 'draft-1', kind: 'planned', at: at(20) }),
+  ]
+
+  // Selecting 1 of 2 destinations on draft-1 discloses the extra unselected destination.
+  const oneSelected = unscheduleTargets([allQueue[0]], allQueue)
+  assert.equal(oneSelected.targets.length, 1)
+  assert.equal(oneSelected.targets[0].draftId, 'draft-1')
+  assert.equal(oneSelected.affectedCount, 2)
+  assert.equal(oneSelected.extraCount, 1)
+
+  // Selecting both destinations on draft-1 deduplicates to a single unschedule call and 0 extra.
+  const bothSelected = unscheduleTargets([allQueue[0], allQueue[1]], allQueue)
+  assert.equal(bothSelected.targets.length, 1)
+  assert.equal(bothSelected.affectedCount, 2)
+  assert.equal(bothSelected.extraCount, 0)
+
+  // Selecting one post from draft-1 and one from draft-2 produces 2 calls and 3 affected posts.
+  const mixed = unscheduleTargets([allQueue[0], allQueue[2]], allQueue)
+  assert.equal(mixed.targets.length, 2)
+  assert.equal(mixed.affectedCount, 3)
+  assert.equal(mixed.extraCount, 1)
 })
