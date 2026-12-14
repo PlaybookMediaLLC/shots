@@ -6,6 +6,8 @@ import (
 	sqldriver "database/sql/driver"
 	"encoding/json"
 	"errors"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"reflect"
 	"strings"
@@ -24,12 +26,18 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/docsourceconnection"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/docsyncbinding"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/docsyncitem"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/platformoauthaccesstoken"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/platformoauthclient"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/platformoauthconsent"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/platformoauthrefreshtoken"
 	_ "github.com/PlaybookMediaLLC/screenshot-studio/services/ent/runtime"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/voiceaudiorun"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/voicenote"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/voicetranscriptrevision"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/workspacesettings"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/database"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/database/hooks"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/hubclient"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/tenantctx"
 	"github.com/lucsky/cuid"
 )
@@ -206,15 +214,51 @@ func TestPlatformPrivacyAdversarial_UnitWithRealEntClient(t *testing.T) {
 		Save(ctxOrgA); !errors.Is(err, privacy.Deny) {
 		t.Fatalf("cross-user AssistantThread create: expected privacy.Deny, got %v", err)
 	}
+	if _, err := client.VoiceAudioRun.Create().
+		SetID("vr1").SetOrganizationID("org_b").SetNoteID("vn1").SetRunIndex(0).SetStartOffsetMs(0).
+		SetContentType("audio/mp4").SetBytes(1024).SetSha256("abc").SetObjectKey("voice/k").
+		Save(ctxOrgA); !errors.Is(err, privacy.Deny) {
+		t.Fatalf("cross-org VoiceAudioRun create: expected privacy.Deny, got %v", err)
+	}
 
 	// 4. API key cannot approve/reject Approval rows (human-only approval decision).
 	if _, err := client.Approval.UpdateOneID("app_1").SetStatus(approval.StatusAPPROVED).Save(ctxAPIKeyA); !errors.Is(err, privacy.Deny) {
 		t.Fatalf("API key Approval APPROVED update: expected privacy.Deny, got %v", err)
 	}
 
-	// 5. SystemOnlyPolicy (PlatformOAuthJWK) denies TenantViewer.
+	// 5. Hardened OAuth policies:
+	//    - PlatformOAuthJWK & PlatformOAuthClient are SystemOnlyPolicy (deny all TenantViewers).
+	//    - PlatformOAuthAccessToken, PlatformOAuthRefreshToken, PlatformOAuthConsent are UserScopedPolicy
+	//      (deny API keys and deny cross-user creates).
 	if _, err := client.PlatformOAuthJWK.Query().All(ctxOrgA); !errors.Is(err, privacy.Deny) {
 		t.Fatalf("TenantViewer PlatformOAuthJWK query: expected privacy.Deny, got %v", err)
+	}
+	if _, err := client.PlatformOAuthClient.Query().All(ctxOrgA); !errors.Is(err, privacy.Deny) {
+		t.Fatalf("session TenantViewer PlatformOAuthClient query: expected privacy.Deny, got %v", err)
+	}
+	if _, err := client.PlatformOAuthClient.Query().All(ctxAPIKeyA); !errors.Is(err, privacy.Deny) {
+		t.Fatalf("API key PlatformOAuthClient query: expected privacy.Deny, got %v", err)
+	}
+	if _, err := client.PlatformOAuthClient.Create().SetID("oc1").SetClientID("cid1").SetRedirectUris("[]").Save(ctxOrgA); !errors.Is(err, privacy.Deny) {
+		t.Fatalf("session TenantViewer PlatformOAuthClient create: expected privacy.Deny, got %v", err)
+	}
+	if _, err := client.PlatformOAuthAccessToken.Query().All(ctxAPIKeyA); !errors.Is(err, privacy.Deny) {
+		t.Fatalf("API key PlatformOAuthAccessToken query: expected privacy.Deny, got %v", err)
+	}
+	if _, err := client.PlatformOAuthRefreshToken.Query().All(ctxAPIKeyA); !errors.Is(err, privacy.Deny) {
+		t.Fatalf("API key PlatformOAuthRefreshToken query: expected privacy.Deny, got %v", err)
+	}
+	if _, err := client.PlatformOAuthConsent.Query().All(ctxAPIKeyA); !errors.Is(err, privacy.Deny) {
+		t.Fatalf("API key PlatformOAuthConsent query: expected privacy.Deny, got %v", err)
+	}
+	if _, err := client.PlatformOAuthAccessToken.Create().SetID("oat1").SetToken("tok1").SetClientID("cid1").SetSessionID("s1").SetUserID("user_2").SetExpiresAt(time.Now().UTC()).SetCreatedAt(time.Now().UTC()).SetScopes("[]").Save(ctxOrgA); !errors.Is(err, privacy.Deny) {
+		t.Fatalf("cross-user PlatformOAuthAccessToken create: expected privacy.Deny, got %v", err)
+	}
+	if _, err := client.PlatformOAuthRefreshToken.Create().SetID("ort1").SetToken("rtok1").SetClientID("cid1").SetSessionID("s1").SetUserID("user_2").SetExpiresAt(time.Now().UTC()).SetCreatedAt(time.Now().UTC()).SetScopes("[]").Save(ctxOrgA); !errors.Is(err, privacy.Deny) {
+		t.Fatalf("cross-user PlatformOAuthRefreshToken create: expected privacy.Deny, got %v", err)
+	}
+	if _, err := client.PlatformOAuthConsent.Create().SetID("ocon1").SetClientID("cid1").SetUserID("user_2").SetScopes("[]").SetCreatedAt(time.Now().UTC()).SetUpdatedAt(time.Now().UTC()).Save(ctxOrgA); !errors.Is(err, privacy.Deny) {
+		t.Fatalf("cross-user PlatformOAuthConsent create: expected privacy.Deny, got %v", err)
 	}
 
 	// 6. Immutable updates and non-retention AuditLog deletes denied EVEN for SystemViewer!
@@ -284,9 +328,14 @@ func TestPlatformPrivacyAdversarial_LivePostgres(t *testing.T) {
 		}
 	}
 	t.Cleanup(func() {
+		_, _ = db.SQL.ExecContext(baseCtx, `DELETE FROM "oauthAccessToken" WHERE "userId" IN ($1,$2)`, user1, user2)
+		_, _ = db.SQL.ExecContext(baseCtx, `DELETE FROM "oauthRefreshToken" WHERE "userId" IN ($1,$2)`, user1, user2)
+		_, _ = db.SQL.ExecContext(baseCtx, `DELETE FROM "oauthConsent" WHERE "userId" IN ($1,$2)`, user1, user2)
+		_, _ = db.SQL.ExecContext(baseCtx, `DELETE FROM "oauthClient" WHERE id = $1`, "priv_oc_"+id)
 		_, _ = db.SQL.ExecContext(baseCtx, `DELETE FROM doc_sync_item WHERE organization_id IN ($1,$2)`, orgA, orgB)
 		_, _ = db.SQL.ExecContext(baseCtx, `DELETE FROM doc_sync_binding WHERE organization_id IN ($1,$2)`, orgA, orgB)
 		_, _ = db.SQL.ExecContext(baseCtx, `DELETE FROM doc_source_connection WHERE organization_id IN ($1,$2)`, orgA, orgB)
+		_, _ = db.SQL.ExecContext(baseCtx, `DELETE FROM voice_audio_run WHERE "organizationId" IN ($1,$2)`, orgA, orgB)
 		_, _ = db.SQL.ExecContext(baseCtx, `DELETE FROM voice_transcript_revision WHERE "organizationId" IN ($1,$2)`, orgA, orgB)
 		_, _ = db.SQL.ExecContext(baseCtx, `DELETE FROM voice_note WHERE "organizationId" IN ($1,$2)`, orgA, orgB)
 		_, _ = db.SQL.ExecContext(baseCtx, `DELETE FROM assistant_thread WHERE "organizationId" IN ($1,$2)`, orgA, orgB)
@@ -322,6 +371,17 @@ func TestPlatformPrivacyAdversarial_LivePostgres(t *testing.T) {
 	revU1 := c.VoiceTranscriptRevision.Create().SetID("priv_vr1_" + id).SetOrganizationID(orgA).SetNoteID(noteU1.ID).SetClientRevisionID("cr1_" + id).SetOrigin(voicetranscriptrevision.OriginOnDevice).SetText("u1 transcript").SetCreatedByUserID(user1).SaveX(sysCtx)
 	revU2 := c.VoiceTranscriptRevision.Create().SetID("priv_vr2_" + id).SetOrganizationID(orgA).SetNoteID(noteU2.ID).SetClientRevisionID("cr2_" + id).SetOrigin(voicetranscriptrevision.OriginOnDevice).SetText("u2 secret transcript").SetCreatedByUserID(user2).SaveX(sysCtx)
 
+	runU1 := c.VoiceAudioRun.Create().SetID("priv_var1_" + id).SetOrganizationID(orgA).SetNoteID(noteU1.ID).SetRunIndex(0).SetStartOffsetMs(0).SetContentType("audio/mp4").SetBytes(1024).SetSha256(strings.Repeat("a", 64)).SetObjectKey("voice/priv1_" + id + ".m4a").SaveX(sysCtx)
+	runU2 := c.VoiceAudioRun.Create().SetID("priv_var2_" + id).SetOrganizationID(orgA).SetNoteID(noteU2.ID).SetRunIndex(0).SetStartOffsetMs(0).SetContentType("audio/mp4").SetBytes(2048).SetSha256(strings.Repeat("b", 64)).SetObjectKey("voice/priv2_" + id + ".m4a").SaveX(sysCtx)
+
+	oauthClient := c.PlatformOAuthClient.Create().SetID("priv_oc_" + id).SetClientID("priv_cid_" + id).SetClientSecret("super-secret-" + id).SetRedirectUris(`["https://example.test/cb"]`).SaveX(sysCtx)
+	consentU1 := c.PlatformOAuthConsent.Create().SetID("priv_ocon1_" + id).SetClientID(oauthClient.ClientID).SetUserID(user1).SetScopes(`["founder-hub"]`).SetCreatedAt(now).SetUpdatedAt(now).SaveX(sysCtx)
+	consentU2 := c.PlatformOAuthConsent.Create().SetID("priv_ocon2_" + id).SetClientID(oauthClient.ClientID).SetUserID(user2).SetScopes(`["founder-hub"]`).SetCreatedAt(now).SetUpdatedAt(now).SaveX(sysCtx)
+	refreshU1 := c.PlatformOAuthRefreshToken.Create().SetID("priv_ort1_" + id).SetToken("priv_rt1_" + id).SetClientID(oauthClient.ClientID).SetSessionID(sess1).SetUserID(user1).SetExpiresAt(now.Add(time.Hour)).SetCreatedAt(now).SetScopes(`["offline_access"]`).SaveX(sysCtx)
+	refreshU2 := c.PlatformOAuthRefreshToken.Create().SetID("priv_ort2_" + id).SetToken("priv_rt2_" + id).SetClientID(oauthClient.ClientID).SetSessionID(sess2).SetUserID(user2).SetExpiresAt(now.Add(time.Hour)).SetCreatedAt(now).SetScopes(`["offline_access"]`).SaveX(sysCtx)
+	accessU1 := c.PlatformOAuthAccessToken.Create().SetID("priv_oat1_" + id).SetToken("priv_at1_" + id).SetClientID(oauthClient.ClientID).SetSessionID(sess1).SetUserID(user1).SetExpiresAt(now.Add(time.Hour)).SetCreatedAt(now).SetScopes(`["founder-hub"]`).SaveX(sysCtx)
+	accessU2 := c.PlatformOAuthAccessToken.Create().SetID("priv_oat2_" + id).SetToken("priv_at2_" + id).SetClientID(oauthClient.ClientID).SetSessionID(sess2).SetUserID(user2).SetExpiresAt(now.Add(time.Hour)).SetCreatedAt(now).SetScopes(`["founder-hub"]`).SaveX(sysCtx)
+
 	connU1 := c.DocSourceConnection.Create().SetID("priv_dc1_" + id).SetOrganizationID(orgA).SetOwnerUserID(user1).SetMemberID(mem1).SetProvider(docsourceconnection.ProviderNOTION).SetExternalAccountID("ext1_" + id).SetExternalEmailOrWorkspace("u1@ws").SetDisplayName("U1 Notion").SetEncryptedCredentials("sealed1").SaveX(sysCtx)
 	connU2 := c.DocSourceConnection.Create().SetID("priv_dc2_" + id).SetOrganizationID(orgA).SetOwnerUserID(user2).SetMemberID(mem2).SetProvider(docsourceconnection.ProviderNOTION).SetExternalAccountID("ext2_" + id).SetExternalEmailOrWorkspace("u2@ws").SetDisplayName("U2 Notion").SetEncryptedCredentials("sealed2").SaveX(sysCtx)
 	bindU1 := c.DocSyncBinding.Create().SetID("priv_db1_" + id).SetOrganizationID(orgA).SetOwnerUserID(user1).SetConnectionID(connU1.ID).SetProvider(docsyncbinding.ProviderNOTION).SetExternalContainerID("root1_" + id).SetContainerKind(docsyncbinding.ContainerKindNOTION_DATABASE).SetDanteFolderID("fld1_" + id).SaveX(sysCtx)
@@ -343,6 +403,11 @@ func TestPlatformPrivacyAdversarial_LivePostgres(t *testing.T) {
 	viewerOrgAAPIKey := tenantctx.WithTenantViewer(baseCtx, tenantctx.TenantViewer{
 		OrganizationID: orgA,
 		KeyID:          keyA.ID,
+		ActorKind:      tenantctx.ActorKindAPIKey,
+	})
+	viewerOrgBAPIKey := tenantctx.WithTenantViewer(baseCtx, tenantctx.TenantViewer{
+		OrganizationID: orgB,
+		KeyID:          keyB.ID,
 		ActorKind:      tenantctx.ActorKindAPIKey,
 	})
 	emptySysCtx := tenantctx.WithSystemViewer(baseCtx, tenantctx.SystemViewer{Reason: ""})
@@ -405,6 +470,9 @@ func TestPlatformPrivacyAdversarial_LivePostgres(t *testing.T) {
 	if _, err := c.VoiceNote.Query().Where(voicenote.ID(noteU1.ID)).All(viewerOrgAAPIKey); !errors.Is(err, privacy.Deny) {
 		t.Fatalf("API key VoiceNote query: expected privacy.Deny, got %v", err)
 	}
+	if _, err := c.VoiceAudioRun.Query().Where(voiceaudiorun.ID(runU1.ID)).All(viewerOrgAAPIKey); !errors.Is(err, privacy.Deny) {
+		t.Fatalf("API key VoiceAudioRun query: expected privacy.Deny, got %v", err)
+	}
 	if _, err := c.DocSyncItem.Query().Where(docsyncitem.ID(itemU1.ID)).All(viewerOrgAAPIKey); !errors.Is(err, privacy.Deny) {
 		t.Fatalf("API key DocSyncItem query: expected privacy.Deny, got %v", err)
 	}
@@ -422,6 +490,24 @@ func TestPlatformPrivacyAdversarial_LivePostgres(t *testing.T) {
 	}
 	if c.VoiceNote.GetX(sysCtx, noteU2.ID).Title != "U2 Private Note" {
 		t.Fatalf("User2 VoiceNote was mutated!")
+	}
+
+	// VoiceAudioRun enforces per-user owner isolation via parent note edge!
+	runs, err := c.VoiceAudioRun.Query().Where(voiceaudiorun.IDIn(runU1.ID, runU2.ID)).All(viewerOrgAUser1)
+	if err != nil || len(runs) != 1 || runs[0].ID != runU1.ID {
+		t.Fatalf("User1 VoiceAudioRun query leaked User2 audio run: rows=%+v err=%v", runs, err)
+	}
+	if _, err := c.VoiceAudioRun.Get(viewerOrgAUser1, runU2.ID); !ent.IsNotFound(err) {
+		t.Fatalf("User1 VoiceAudioRun.Get(User2): expected NotFound, got %v", err)
+	}
+	if _, err := c.VoiceAudioRun.UpdateOneID(runU2.ID).SetStatus(voiceaudiorun.StatusFailed).Save(viewerOrgAUser1); !ent.IsNotFound(err) {
+		t.Fatalf("User1 updating User2 VoiceAudioRun: expected NotFound, got %v", err)
+	}
+	if err := c.VoiceAudioRun.DeleteOneID(runU2.ID).Exec(viewerOrgAUser1); !ent.IsNotFound(err) {
+		t.Fatalf("User1 deleting User2 VoiceAudioRun: expected NotFound, got %v", err)
+	}
+	if c.VoiceAudioRun.GetX(sysCtx, runU2.ID).Status != voiceaudiorun.StatusPending {
+		t.Fatalf("User2 VoiceAudioRun was mutated!")
 	}
 
 	revs, err := c.VoiceTranscriptRevision.Query().Where(voicetranscriptrevision.IDIn(revU1.ID, revU2.ID)).All(viewerOrgAUser1)
@@ -445,6 +531,62 @@ func TestPlatformPrivacyAdversarial_LivePostgres(t *testing.T) {
 		t.Fatalf("User1 deleting User2 AssistantThread: expected NotFound, got %v", err)
 	}
 
+	// --- Assertion 4b: Hardened OAuth tokens/consent (UserScopedPolicy) & client (SystemOnlyPolicy) ---
+	// Cross-org API key (Org B) and same-org API key (Org A) are denied on ALL OAuth tables.
+	for _, apiViewer := range []context.Context{viewerOrgAAPIKey, viewerOrgBAPIKey} {
+		if _, err := c.PlatformOAuthAccessToken.Query().Where(platformoauthaccesstoken.ID(accessU1.ID)).All(apiViewer); !errors.Is(err, privacy.Deny) {
+			t.Fatalf("API key PlatformOAuthAccessToken query: expected privacy.Deny, got %v", err)
+		}
+		if _, err := c.PlatformOAuthRefreshToken.Query().Where(platformoauthrefreshtoken.ID(refreshU1.ID)).All(apiViewer); !errors.Is(err, privacy.Deny) {
+			t.Fatalf("API key PlatformOAuthRefreshToken query: expected privacy.Deny, got %v", err)
+		}
+		if _, err := c.PlatformOAuthConsent.Query().Where(platformoauthconsent.ID(consentU1.ID)).All(apiViewer); !errors.Is(err, privacy.Deny) {
+			t.Fatalf("API key PlatformOAuthConsent query: expected privacy.Deny, got %v", err)
+		}
+		if _, err := c.PlatformOAuthClient.Query().Where(platformoauthclient.ID(oauthClient.ID)).All(apiViewer); !errors.Is(err, privacy.Deny) {
+			t.Fatalf("API key PlatformOAuthClient query: expected privacy.Deny, got %v", err)
+		}
+		if err := c.PlatformOAuthAccessToken.DeleteOneID(accessU1.ID).Exec(apiViewer); !errors.Is(err, privacy.Deny) {
+			t.Fatalf("API key PlatformOAuthAccessToken delete: expected privacy.Deny, got %v", err)
+		}
+	}
+	// Human session User1 cannot read or mutate PlatformOAuthClient (SystemOnlyPolicy).
+	if _, err := c.PlatformOAuthClient.Query().Where(platformoauthclient.ID(oauthClient.ID)).All(viewerOrgAUser1); !errors.Is(err, privacy.Deny) {
+		t.Fatalf("session User1 PlatformOAuthClient query: expected privacy.Deny, got %v", err)
+	}
+	if _, err := c.PlatformOAuthClient.UpdateOneID(oauthClient.ID).SetDisabled(true).Save(viewerOrgAUser1); !errors.Is(err, privacy.Deny) {
+		t.Fatalf("session User1 PlatformOAuthClient update: expected privacy.Deny, got %v", err)
+	}
+	// SystemViewer CAN read PlatformOAuthClient.
+	if gotClient, err := c.PlatformOAuthClient.Get(sysCtx, oauthClient.ID); err != nil || gotClient.ClientID != oauthClient.ClientID {
+		t.Fatalf("SystemViewer PlatformOAuthClient.Get failed: got=%+v err=%v", gotClient, err)
+	}
+	// Human session User1 sees ONLY their own OAuth tokens/consent and cannot mutate User2's rows.
+	gotAccess, err := c.PlatformOAuthAccessToken.Query().Where(platformoauthaccesstoken.IDIn(accessU1.ID, accessU2.ID)).All(viewerOrgAUser1)
+	if err != nil || len(gotAccess) != 1 || gotAccess[0].ID != accessU1.ID {
+		t.Fatalf("User1 PlatformOAuthAccessToken leaked User2 token: rows=%+v err=%v", gotAccess, err)
+	}
+	if err := c.PlatformOAuthAccessToken.DeleteOneID(accessU2.ID).Exec(viewerOrgAUser1); !ent.IsNotFound(err) {
+		t.Fatalf("User1 deleting User2 PlatformOAuthAccessToken: expected NotFound, got %v", err)
+	}
+	gotRefresh, err := c.PlatformOAuthRefreshToken.Query().Where(platformoauthrefreshtoken.IDIn(refreshU1.ID, refreshU2.ID)).All(viewerOrgAUser1)
+	if err != nil || len(gotRefresh) != 1 || gotRefresh[0].ID != refreshU1.ID {
+		t.Fatalf("User1 PlatformOAuthRefreshToken leaked User2 token: rows=%+v err=%v", gotRefresh, err)
+	}
+	if _, err := c.PlatformOAuthRefreshToken.UpdateOneID(refreshU2.ID).SetRevoked(now).Save(viewerOrgAUser1); !ent.IsNotFound(err) {
+		t.Fatalf("User1 revoking User2 PlatformOAuthRefreshToken: expected NotFound, got %v", err)
+	}
+	if c.PlatformOAuthRefreshToken.GetX(sysCtx, refreshU2.ID).Revoked != nil {
+		t.Fatalf("User2 PlatformOAuthRefreshToken was mutated!")
+	}
+	gotConsents, err := c.PlatformOAuthConsent.Query().Where(platformoauthconsent.IDIn(consentU1.ID, consentU2.ID)).All(viewerOrgAUser1)
+	if err != nil || len(gotConsents) != 1 || gotConsents[0].ID != consentU1.ID {
+		t.Fatalf("User1 PlatformOAuthConsent leaked User2 consent: rows=%+v err=%v", gotConsents, err)
+	}
+	if err := c.PlatformOAuthConsent.DeleteOneID(consentU2.ID).Exec(viewerOrgAUser1); !ent.IsNotFound(err) {
+		t.Fatalf("User1 deleting User2 PlatformOAuthConsent: expected NotFound, got %v", err)
+	}
+
 	// --- Assertion 5: SystemViewer allowed across orgs, immutable AuditLog still protected ---
 	allBoth, err := c.Campaign.Query().Where(campaign.IDIn(campA.ID, campB.ID)).All(sysCtx)
 	if err != nil || len(allBoth) != 2 {
@@ -455,5 +597,122 @@ func TestPlatformPrivacyAdversarial_LivePostgres(t *testing.T) {
 	}
 	if err := c.AuditLog.DeleteOneID(auditA.ID).Exec(sysCtx); err == nil {
 		t.Fatalf("SystemViewer AuditLog delete without retention should be denied")
+	}
+}
+
+// TestPlatformPrivacyMultiWorkspaceAndZeroWorkspace_LivePostgres proves that
+// RequestAccountDeletion, CancelAccountDeletion, and RevokeAllSessions work
+// across multiple workspaces (recording audit entries in every org the user
+// belongs to) AND for zero-workspace users (OrganizationID == "").
+func TestPlatformPrivacyMultiWorkspaceAndZeroWorkspace_LivePostgres(t *testing.T) {
+	databaseURL := os.Getenv("PUBLISHING_TEST_DATABASE_URL")
+	if databaseURL == "" {
+		t.Skip("PUBLISHING_TEST_DATABASE_URL is not set")
+	}
+
+	baseCtx := context.Background()
+	db, err := database.Open(baseCtx, databaseURL)
+	if err != nil {
+		t.Fatalf("open test database: %v", err)
+	}
+	t.Cleanup(func() { _ = db.Close() })
+
+	var dbName string
+	if err := db.SQL.QueryRowContext(baseCtx, `SELECT current_database()`).Scan(&dbName); err != nil || !strings.Contains(dbName, "test") {
+		t.Fatalf("refusing non-test database %q: %v", dbName, err)
+	}
+
+	sysCtx := tenantctx.WithSystemViewer(baseCtx, tenantctx.SystemViewer{
+		Reason: "test:multi-zero-workspace-seed",
+		Source: "test",
+	})
+	id := cuid.New()
+	orgA, orgB := "mw_org_a_"+id, "mw_org_b_"+id
+	multiUser, zeroUser := "mw_multi_"+id, "mw_zero_"+id
+	multiSess, zeroSess := "mw_msess_"+id, "mw_zsess_"+id
+	multiEmail, zeroEmail := "mw-multi-"+id+"@example.test", "mw-zero-"+id+"@example.test"
+
+	for _, stmt := range []struct {
+		q    string
+		args []any
+	}{
+		{`INSERT INTO "user" (id,name,email,"emailVerified","createdAt","updatedAt") VALUES ($1,'Multi User',$2,true,now(),now())`, []any{multiUser, multiEmail}},
+		{`INSERT INTO "user" (id,name,email,"emailVerified","createdAt","updatedAt") VALUES ($1,'Zero User',$2,true,now(),now())`, []any{zeroUser, zeroEmail}},
+		{`INSERT INTO organization (id,name,slug,"createdAt") VALUES ($1,'MW Org A',$2,now())`, []any{orgA, "mw-orga-" + id}},
+		{`INSERT INTO organization (id,name,slug,"createdAt") VALUES ($1,'MW Org B',$2,now())`, []any{orgB, "mw-orgb-" + id}},
+		{`INSERT INTO session (id,"expiresAt",token,"createdAt","updatedAt","userId","activeOrganizationId") VALUES ($1,now()+interval '1 hour',$2,now(),now(),$3,$4)`, []any{multiSess, "mw_mtok_" + id, multiUser, orgA}},
+		{`INSERT INTO session (id,"expiresAt",token,"createdAt","updatedAt","userId") VALUES ($1,now()+interval '1 hour',$2,now(),now(),$3)`, []any{zeroSess, "mw_ztok_" + id, zeroUser}},
+		{`INSERT INTO member (id,"organizationId","userId",role,"createdAt") VALUES ($1,$2,$3,'member',now())`, []any{"mw_ma_" + id, orgA, multiUser}},
+		{`INSERT INTO member (id,"organizationId","userId",role,"createdAt") VALUES ($1,$2,$3,'member',now())`, []any{"mw_mb_" + id, orgB, multiUser}},
+	} {
+		if _, err := db.SQL.ExecContext(baseCtx, stmt.q, stmt.args...); err != nil {
+			t.Fatalf("seed fixture: %v", err)
+		}
+	}
+	t.Cleanup(func() {
+		if tx, err := db.SQL.BeginTx(baseCtx, nil); err == nil {
+			_, _ = tx.ExecContext(baseCtx, `SET LOCAL shots.audit_retention = 'on'`)
+			_, _ = tx.ExecContext(baseCtx, `DELETE FROM audit_log WHERE "organizationId" IN ($1,$2)`, orgA, orgB)
+			_ = tx.Commit()
+		}
+		_, _ = db.SQL.ExecContext(baseCtx, `DELETE FROM account_deletion_request WHERE "userId" IN ($1,$2)`, multiUser, zeroUser)
+		_, _ = db.SQL.ExecContext(baseCtx, `DELETE FROM organization WHERE id IN ($1,$2)`, orgA, orgB)
+		_, _ = db.SQL.ExecContext(baseCtx, `DELETE FROM "user" WHERE id IN ($1,$2)`, multiUser, zeroUser)
+	})
+
+	hubSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"blockers":[]}`))
+	}))
+	t.Cleanup(hubSrv.Close)
+	hubClient, err := hubclient.New(hubSrv.URL, strings.Repeat("t", 32), nil)
+	if err != nil {
+		t.Fatalf("create hub client: %v", err)
+	}
+	repo := NewConfiguration(db.Client).WithFounderHubClient(hubClient)
+	multiActor := Actor{Kind: "session", OrganizationID: orgA, UserID: multiUser, SessionID: multiSess}
+	zeroActor := Actor{Kind: "session", OrganizationID: "", UserID: zeroUser, SessionID: zeroSess}
+
+	// 1. Multi-workspace user: RequestAccountDeletion + CancelAccountDeletion + RevokeAllSessions
+	//    must succeed and write audit entries in BOTH orgA and orgB.
+	if _, err := repo.RequestAccountDeletion(baseCtx, multiActor, multiEmail); err != nil {
+		t.Fatalf("multi-workspace RequestAccountDeletion: %v", err)
+	}
+	if _, err := repo.CancelAccountDeletion(baseCtx, multiActor); err != nil {
+		t.Fatalf("multi-workspace CancelAccountDeletion: %v", err)
+	}
+	res, err := repo.RevokeAllSessions(baseCtx, multiActor)
+	if err != nil {
+		t.Fatalf("multi-workspace RevokeAllSessions: %v", err)
+	}
+	if res.RevokedSessions != 1 {
+		t.Fatalf("expected 1 revoked session for multi-workspace user, got %+v", res)
+	}
+	for _, action := range []string{"product.account_deletion_requested", "product.account_deletion_cancelled", "product.sessions_revoked_all"} {
+		for _, orgID := range []string{orgA, orgB} {
+			count, err := db.Client.AuditLog.Query().Where(
+				auditlog.OrganizationID(orgID),
+				auditlog.Action(action),
+			).Count(sysCtx)
+			if err != nil || count < 1 {
+				t.Fatalf("expected audit log %q in org %s, got count=%d err=%v", action, orgID, count, err)
+			}
+		}
+	}
+
+	// 2. Zero-workspace user (OrganizationID == ""): RequestAccountDeletion + CancelAccountDeletion + RevokeAllSessions
+	//    must succeed cleanly without tenant policy errors.
+	if _, err := repo.RequestAccountDeletion(baseCtx, zeroActor, zeroEmail); err != nil {
+		t.Fatalf("zero-workspace RequestAccountDeletion: %v", err)
+	}
+	if _, err := repo.CancelAccountDeletion(baseCtx, zeroActor); err != nil {
+		t.Fatalf("zero-workspace CancelAccountDeletion: %v", err)
+	}
+	zeroRes, err := repo.RevokeAllSessions(baseCtx, zeroActor)
+	if err != nil {
+		t.Fatalf("zero-workspace RevokeAllSessions: %v", err)
+	}
+	if zeroRes.RevokedSessions != 1 {
+		t.Fatalf("expected 1 revoked session for zero-workspace user, got %+v", zeroRes)
 	}
 }

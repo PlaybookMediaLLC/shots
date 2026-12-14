@@ -29,14 +29,17 @@ import (
 )
 
 func tamperSignedCursor(token string) string {
-	if len(token) == 0 {
+	if len(token) < 2 {
 		return "v1.tampered.sig"
 	}
-	last := token[len(token)-1]
-	if last == 'A' {
-		return token[:len(token)-1] + "B"
+	// Mutate the second-to-last base64url character (never the final character,
+	// whose bottom 2 bits are ignored padding bits for 32-byte HMAC-SHA256).
+	idx := len(token) - 2
+	ch := byte('A')
+	if token[idx] == 'A' {
+		ch = 'B'
 	}
-	return token[:len(token)-1] + "A"
+	return token[:idx] + string(ch) + token[idx+1:]
 }
 
 func TestPagingMigrationAuditLogsStatelessAndLegacy(t *testing.T) {

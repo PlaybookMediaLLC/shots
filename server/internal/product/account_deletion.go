@@ -248,7 +248,8 @@ func (c *Configuration) CancelAccountDeletion(ctx context.Context, actor Actor) 
 }
 
 func appendAccountDeletionAudit(ctx context.Context, tx *ent.Tx, actor Actor, action, requestID string, metadata ...map[string]any) error {
-	memberships, err := tx.Member.Query().Where(member.UserID(actor.UserID)).All(ctx)
+	auditCtx := withSystemViewer(ctx, "product:account-deletion-audit")
+	memberships, err := tx.Member.Query().Where(member.UserID(actor.UserID)).All(auditCtx)
 	if err != nil {
 		return err
 	}
@@ -256,7 +257,7 @@ func appendAccountDeletionAudit(ctx context.Context, tx *ent.Tx, actor Actor, ac
 	for _, membership := range memberships {
 		scoped := actor
 		scoped.OrganizationID = membership.OrganizationID
-		if err := appendConfigurationAudit(ctx, tx, scoped, action, "account_deletion_request", requestID, metadata...); err != nil {
+		if err := appendConfigurationAudit(auditCtx, tx, scoped, action, "account_deletion_request", requestID, metadata...); err != nil {
 			return err
 		}
 	}

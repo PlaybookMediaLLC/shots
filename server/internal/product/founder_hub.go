@@ -156,7 +156,8 @@ func (c *Configuration) authorizeFounderHubGrant(ctx context.Context, actor Acto
 		}
 		return current, nil
 	}
-	client, err := c.client.PlatformOAuthClient.Query().Where(platformoauthclient.ClientID(clientID)).Only(ctx)
+	clientCtx := withSystemViewer(ctx, "product:oauth-client-lookup")
+	client, err := c.client.PlatformOAuthClient.Query().Where(platformoauthclient.ClientID(clientID)).Only(clientCtx)
 	if ent.IsNotFound(err) {
 		return nil, publishing.ErrUnauthorized
 	}

@@ -245,7 +245,7 @@ func TestSourceObservationAuthorityLockOrdering(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer intake.Rollback()
-	source, err := lockAutomationSource(ctx, intake, f.org, f.source.ID)
+	source, err := lockAutomationSource(testFixtureCtx(ctx), intake, f.org, f.source.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -260,9 +260,9 @@ func TestSourceObservationAuthorityLockOrdering(t *testing.T) {
 	}
 	done := make(chan error, 1)
 	go func() {
-		_, err := workspaceplan.LockWorkspace(ctx, command, f.org)
+		_, err := workspaceplan.LockWorkspace(testFixtureCtx(ctx), command, f.org)
 		if err == nil {
-			_, err = lockAutomationSource(ctx, command, f.org, f.source.ID)
+			_, err = lockAutomationSource(testFixtureCtx(ctx), command, f.org, f.source.ID)
 		}
 		if err == nil {
 			err = command.Commit()
@@ -291,7 +291,7 @@ func TestSourceObservationAuthorityLockOrdering(t *testing.T) {
 	}
 	at := time.Now().UTC()
 	event := automation.Event{Family: automation.Merged, SemanticKey: "pr:1001:20", RepositoryID: "1001", Number: 20, ObjectID: "9020", OccurredAt: at, SourceUpdatedAt: &at, Origin: "live", Title: "Retained under authority contention"}
-	if err := retainGitHubReleaseSource(ctx, intake, source, "authority-race", event); err != nil {
+	if err := retainGitHubReleaseSource(testFixtureCtx(ctx), intake, source, "authority-race", event); err != nil {
 		t.Fatal(err)
 	}
 	if err := intake.Commit(); err != nil {

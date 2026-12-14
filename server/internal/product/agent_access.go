@@ -16,10 +16,10 @@ import (
 	"time"
 	"unicode/utf8"
 
+	entsql "entgo.io/ent/dialect/sql"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/agentauthorization"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/apikey"
-	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/member"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/organization"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/workspacedeletion"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/database"
@@ -264,14 +264,12 @@ func (c *Configuration) ExchangeAgentCode(ctx context.Context, clientID, code, c
 		}
 		// The consenting member may have left or been demoted since: their consent leaves with their authority.
 		// The row lock orders this exchange with a removal or demotion.
-		memberIDs, err := tx.Member.Query().
-			Where(member.OrganizationID(grant.OrganizationID), member.UserID(grant.UserID), member.RoleIn("owner", "admin")).
-			ForShare().
-			IDs(ctx)
-		if err != nil {
+		current := false
+		if err := tx.PlatformQuery(ctx, `SELECT id FROM member WHERE "organizationId"=$1 AND "userId"=$2 AND role IN ('owner', 'admin') FOR SHARE`, []any{grant.OrganizationID, grant.UserID},
+			func(row entsql.ColumnScanner) error { current = true; var id string; return row.Scan(&id) }); err != nil {
 			return err
 		}
-		if len(memberIDs) == 0 {
+		if !current {
 			return ErrInvalidGrant
 		}
 		// Do not mint new agent keys while workspace deletion is pending, processing, or purged,

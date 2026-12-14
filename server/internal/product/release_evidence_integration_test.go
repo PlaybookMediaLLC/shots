@@ -48,7 +48,7 @@ func TestReleaseEvidenceReadRedactionClearanceAndErasure(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, key, err := mintAPIKey(w.ctx, tx, w.org, "Evidence reader", []string{"artifact:read"}, nil, agentKeyMetadata{})
+	_, key, err := mintAPIKey(testFixtureCtx(w.ctx), tx, w.org, "Evidence reader", []string{"artifact:read"}, nil, agentKeyMetadata{})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -316,6 +316,91 @@ func EnforceOwnerOnlyMutationRule(orgCol, ownerCol string) privacy.MutationRule 
 	})
 }
 
+// FilterOwnerViaEdgeQueryRule enforces both organization scoping and per-user
+// owner scoping via a required parent edge (e.g. VoiceAudioRun -> note ->
+// VoiceNote.ownerUserId) for CASA Tier 2 private child schemas (session viewer
+// required, zero extra DB round-trips).
+func FilterOwnerViaEdgeQueryRule(orgCol, edgeName, parentOwnerCol string) privacy.QueryRule {
+	return queryRuleFunc(func(ctx context.Context, q ent.Query) error {
+		v, ok := tenantctx.FromContext(ctx)
+		if !ok || !v.IsSession() {
+			return denyDecision(ctx, "human session viewer required")
+		}
+		orgID := v.OrganizationID()
+		userID := v.UserID()
+		if orgID == "" || userID == "" {
+			return denyDecision(ctx, "session viewer missing organization_id or user_id")
+		}
+		f, ok := extractFilter(q)
+		if !ok {
+			return privacy.Denyf("policy: query %T does not expose entql Filter", q)
+		}
+		f.Where(entql.And(
+			entql.FieldEQ(orgCol, orgID),
+			entql.HasEdgeWith(edgeName, entql.And(
+				entql.FieldEQ(orgCol, orgID),
+				entql.FieldEQ(parentOwnerCol, userID),
+			)),
+		))
+		return privacy.Allow
+	})
+}
+
+// EnforceOwnerViaEdgeMutationRule enforces organization scoping and per-user
+// parent-edge owner isolation on mutations for CASA Tier 2 private child
+// schemas (session required):
+//   - OpCreate: requires IsSession() and verifies orgCol == viewer.OrganizationID().
+//   - OpUpdate/OpUpdateOne/OpDelete/OpDeleteOne: rejects reassigning/clearing
+//     orgCol or mutating the parent edge, and injects orgCol == orgID AND
+//     HasEdgeWith(edgeName, orgCol == orgID && parentOwnerCol == userID).
+func EnforceOwnerViaEdgeMutationRule(orgCol, edgeName, parentOwnerCol string) privacy.MutationRule {
+	return privacy.MutationRuleFunc(func(ctx context.Context, m ent.Mutation) error {
+		v, ok := tenantctx.FromContext(ctx)
+		if !ok || !v.IsSession() {
+			return denyDecision(ctx, "human session viewer required")
+		}
+		orgID := v.OrganizationID()
+		userID := v.UserID()
+		if orgID == "" || userID == "" {
+			return denyDecision(ctx, "session viewer missing organization_id or user_id")
+		}
+		op := m.Op()
+		switch {
+		case op.Is(ent.OpCreate):
+			gotOrg, okOrg := readMutationStringField(m, orgCol)
+			if !okOrg || strings.TrimSpace(gotOrg) == "" || gotOrg != orgID {
+				return privacy.Denyf("policy: %s create organization mismatch", m.Type())
+			}
+			return privacy.Allow
+
+		case op.Is(ent.OpUpdate | ent.OpUpdateOne | ent.OpDelete | ent.OpDeleteOne):
+			if op.Is(ent.OpUpdate | ent.OpUpdateOne) {
+				if _, set := m.Field(orgCol); set || m.FieldCleared(orgCol) {
+					return privacy.Denyf("policy: %s cannot reassign or clear %s", m.Type(), orgCol)
+				}
+				if m.EdgeCleared(edgeName) || len(m.AddedIDs(edgeName)) > 0 || len(m.RemovedIDs(edgeName)) > 0 {
+					return privacy.Denyf("policy: %s cannot reassign or clear edge %s", m.Type(), edgeName)
+				}
+			}
+			f, ok := extractFilter(m)
+			if !ok {
+				return privacy.Denyf("policy: mutation %T does not expose entql Filter", m)
+			}
+			f.Where(entql.And(
+				entql.FieldEQ(orgCol, orgID),
+				entql.HasEdgeWith(edgeName, entql.And(
+					entql.FieldEQ(orgCol, orgID),
+					entql.FieldEQ(parentOwnerCol, userID),
+				)),
+			))
+			return privacy.Allow
+
+		default:
+			return privacy.Denyf("policy: unsupported mutation op %s on %s", op, m.Type())
+		}
+	})
+}
+
 // FilterUserScopedQueryRule scopes per-user global schemas (without an
 // organization column) to the signed-in human session's UserID.
 func FilterUserScopedQueryRule(userCol string) privacy.QueryRule {
@@ -552,6 +637,34 @@ func OwnerOnlyPolicy(orgCol, ownerCol string) ent.Policy {
 			AllowIfSystemViewer(),
 			RequireSessionRule(),
 			EnforceOwnerOnlyMutationRule(orgCol, ownerCol),
+			privacy.AlwaysDenyRule(),
+		},
+	}
+}
+
+// OwnerViaEdgePolicy builds a fail-closed privacy policy for CASA Tier 2
+// per-user private child schemas whose owner lives on a required parent edge
+// (such as VoiceAudioRun -> note -> VoiceNote.ownerUserId):
+//   - Refuses missing viewers (fail closed)
+//   - Allows audited SystemViewer
+//   - Refuses non-session TenantViewers (API keys, webhooks, support, service)
+//   - Scopes query/update/delete by orgCol AND HasEdgeWith(edgeName, orgCol && parentOwnerCol)
+//   - Enforces IsSession() + orgCol match on create
+//   - Ends with privacy.AlwaysDenyRule()
+func OwnerViaEdgePolicy(orgCol, edgeName, parentOwnerCol string) ent.Policy {
+	return privacy.Policy{
+		Query: privacy.QueryPolicy{
+			DenyIfNoViewer(),
+			AllowIfSystemViewer(),
+			RequireSessionRule(),
+			FilterOwnerViaEdgeQueryRule(orgCol, edgeName, parentOwnerCol),
+			privacy.AlwaysDenyRule(),
+		},
+		Mutation: privacy.MutationPolicy{
+			DenyIfNoViewer(),
+			AllowIfSystemViewer(),
+			RequireSessionRule(),
+			EnforceOwnerViaEdgeMutationRule(orgCol, edgeName, parentOwnerCol),
 			privacy.AlwaysDenyRule(),
 		},
 	}

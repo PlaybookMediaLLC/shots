@@ -32,23 +32,29 @@ func (q *fakeQuery) Filter() *fakeFilter { return q.filter }
 
 // fakeMutation implements ent.Mutation and exposes Filter() *fakeFilter and ID().
 type fakeMutation struct {
-	op       ent.Op
-	typ      string
-	id       string
-	hasID    bool
-	fields   map[string]ent.Value
-	cleared  map[string]bool
-	filter   *fakeFilter
-	noFilter bool
+	op           ent.Op
+	typ          string
+	id           string
+	hasID        bool
+	fields       map[string]ent.Value
+	cleared      map[string]bool
+	addedEdges   map[string][]ent.Value
+	removedEdges map[string][]ent.Value
+	clearedEdges map[string]bool
+	filter       *fakeFilter
+	noFilter     bool
 }
 
 func newFakeMutation(op ent.Op, typ string) *fakeMutation {
 	return &fakeMutation{
-		op:      op,
-		typ:     typ,
-		fields:  map[string]ent.Value{},
-		cleared: map[string]bool{},
-		filter:  &fakeFilter{},
+		op:           op,
+		typ:          typ,
+		fields:       map[string]ent.Value{},
+		cleared:      map[string]bool{},
+		addedEdges:   map[string][]ent.Value{},
+		removedEdges: map[string][]ent.Value{},
+		clearedEdges: map[string]bool{},
+		filter:       &fakeFilter{},
 	}
 }
 
@@ -85,14 +91,32 @@ func (m *fakeMutation) FieldCleared(name string) bool                       { re
 func (m *fakeMutation) ClearField(name string) error                        { m.cleared[name] = true; return nil }
 func (m *fakeMutation) ResetField(name string) error                        { delete(m.fields, name); return nil }
 func (m *fakeMutation) OldField(context.Context, string) (ent.Value, error) { return nil, nil }
-func (m *fakeMutation) AddedEdges() []string                                { return nil }
-func (m *fakeMutation) AddedIDs(string) []ent.Value                         { return nil }
-func (m *fakeMutation) RemovedEdges() []string                              { return nil }
-func (m *fakeMutation) RemovedIDs(string) []ent.Value                       { return nil }
-func (m *fakeMutation) ClearedEdges() []string                              { return nil }
-func (m *fakeMutation) EdgeCleared(string) bool                             { return false }
-func (m *fakeMutation) ClearEdge(string) error                              { return nil }
-func (m *fakeMutation) ResetEdge(string) error                              { return nil }
+func (m *fakeMutation) AddedEdges() []string {
+	out := make([]string, 0, len(m.addedEdges))
+	for k := range m.addedEdges {
+		out = append(out, k)
+	}
+	return out
+}
+func (m *fakeMutation) AddedIDs(name string) []ent.Value { return m.addedEdges[name] }
+func (m *fakeMutation) RemovedEdges() []string {
+	out := make([]string, 0, len(m.removedEdges))
+	for k := range m.removedEdges {
+		out = append(out, k)
+	}
+	return out
+}
+func (m *fakeMutation) RemovedIDs(name string) []ent.Value { return m.removedEdges[name] }
+func (m *fakeMutation) ClearedEdges() []string {
+	out := make([]string, 0, len(m.clearedEdges))
+	for k := range m.clearedEdges {
+		out = append(out, k)
+	}
+	return out
+}
+func (m *fakeMutation) EdgeCleared(name string) bool { return m.clearedEdges[name] }
+func (m *fakeMutation) ClearEdge(name string) error  { m.clearedEdges[name] = true; return nil }
+func (m *fakeMutation) ResetEdge(name string) error  { delete(m.addedEdges, name); return nil }
 
 func assertAllow(t *testing.T, err error, desc string) {
 	t.Helper()
@@ -278,6 +302,92 @@ func TestOwnerOnlyPolicy_CASATier2(t *testing.T) {
 	// SystemViewer with valid reason -> Allowed (for background sync/cleanup workers).
 	sysCtx := tenantctx.WithSystemViewer(context.Background(), tenantctx.SystemViewer{Reason: "worker:docsync"})
 	assertAllow(t, pol.EvalQuery(sysCtx, newFakeQuery()), "system query on CASA Tier 2")
+}
+
+func TestOwnerViaEdgePolicy_VoiceAudioRun(t *testing.T) {
+	pol := OwnerViaEdgePolicy("organizationId", "note", "ownerUserId")
+
+	// Missing viewer -> Deny.
+	assertDeny(t, pol.EvalQuery(context.Background(), newFakeQuery()), "owner-via-edge missing viewer")
+	mCreate := newFakeMutation(ent.OpCreate, "VoiceAudioRun")
+	mCreate.fields["organizationId"] = "org_a"
+	assertDeny(t, pol.EvalMutation(context.Background(), mCreate), "owner-via-edge missing viewer create")
+
+	// API key viewer -> Deny on query & mutation!
+	apiKeyCtx := tenantctx.WithTenantViewer(context.Background(), tenantctx.TenantViewer{
+		OrganizationID: "org_a",
+		ActorKind:      tenantctx.ActorKindAPIKey,
+		KeyID:          "key_1",
+		UserID:         "user_1",
+	})
+	assertDeny(t, pol.EvalQuery(apiKeyCtx, newFakeQuery()), "api key query on VoiceAudioRun")
+	assertDeny(t, pol.EvalMutation(apiKeyCtx, mCreate), "api key create on VoiceAudioRun")
+
+	// Support grant viewer -> Deny!
+	supportCtx := tenantctx.WithTenantViewer(context.Background(), tenantctx.TenantViewer{
+		OrganizationID: "org_a",
+		ActorKind:      tenantctx.ActorKindSupport,
+		GrantID:        "grant_1",
+		UserID:         "user_1",
+	})
+	assertDeny(t, pol.EvalQuery(supportCtx, newFakeQuery()), "support query on VoiceAudioRun")
+
+	// Human session viewer(org_a, user_1) -> Allowed with org + parent edge owner predicate!
+	sessionCtx := tenantctx.WithTenantViewer(context.Background(), tenantctx.TenantViewer{
+		OrganizationID: "org_a",
+		UserID:         "user_1",
+		SessionID:      "sess_1",
+		ActorKind:      tenantctx.ActorKindSession,
+	})
+	wantPred := `organizationId == "org_a" && has_edge(note, organizationId == "org_a" && ownerUserId == "user_1")`
+	q := newFakeQuery()
+	assertAllow(t, pol.EvalQuery(sessionCtx, q), "human session VoiceAudioRun query")
+	if len(q.filter.predicates) != 1 || q.filter.predicates[0].String() != wantPred {
+		t.Fatalf("unexpected VoiceAudioRun query predicate:\n got: %v\nwant: %s", q.filter.predicates, wantPred)
+	}
+
+	// Create for own org -> Allow; create for another org -> Deny; create blank org -> Deny.
+	assertAllow(t, pol.EvalMutation(sessionCtx, mCreate), "session create VoiceAudioRun in org_a")
+
+	mOtherOrg := newFakeMutation(ent.OpCreate, "VoiceAudioRun")
+	mOtherOrg.fields["organizationId"] = "org_b"
+	assertDeny(t, pol.EvalMutation(sessionCtx, mOtherOrg), "session create VoiceAudioRun in org_b")
+
+	assertDeny(t, pol.EvalMutation(sessionCtx, newFakeMutation(ent.OpCreate, "VoiceAudioRun")), "session create VoiceAudioRun missing org")
+
+	// Update & Delete inject BOTH org and parent-edge owner predicate.
+	mUpd := newFakeMutation(ent.OpUpdateOne, "VoiceAudioRun")
+	assertAllow(t, pol.EvalMutation(sessionCtx, mUpd), "session update VoiceAudioRun")
+	if len(mUpd.filter.predicates) != 1 || mUpd.filter.predicates[0].String() != wantPred {
+		t.Fatalf("unexpected VoiceAudioRun update predicate:\n got: %v\nwant: %s", mUpd.filter.predicates, wantPred)
+	}
+
+	mDel := newFakeMutation(ent.OpDeleteOne, "VoiceAudioRun")
+	assertAllow(t, pol.EvalMutation(sessionCtx, mDel), "session delete VoiceAudioRun")
+	if len(mDel.filter.predicates) != 1 || mDel.filter.predicates[0].String() != wantPred {
+		t.Fatalf("unexpected VoiceAudioRun delete predicate:\n got: %v\nwant: %s", mDel.filter.predicates, wantPred)
+	}
+
+	// Reassigning organizationId or mutating parent note edge on update -> Deny.
+	mReassignOrg := newFakeMutation(ent.OpUpdateOne, "VoiceAudioRun")
+	mReassignOrg.fields["organizationId"] = "org_b"
+	assertDeny(t, pol.EvalMutation(sessionCtx, mReassignOrg), "reassign organizationId on VoiceAudioRun")
+
+	mClearEdge := newFakeMutation(ent.OpUpdateOne, "VoiceAudioRun")
+	mClearEdge.clearedEdges["note"] = true
+	assertDeny(t, pol.EvalMutation(sessionCtx, mClearEdge), "clear note edge on VoiceAudioRun")
+
+	mReassignEdge := newFakeMutation(ent.OpUpdateOne, "VoiceAudioRun")
+	mReassignEdge.addedEdges["note"] = []ent.Value{"note_other"}
+	assertDeny(t, pol.EvalMutation(sessionCtx, mReassignEdge), "reassign note edge on VoiceAudioRun")
+
+	// SystemViewer with valid reason -> Allowed with 0 injected predicates.
+	sysCtx := tenantctx.WithSystemViewer(context.Background(), tenantctx.SystemViewer{Reason: "worker:sweep-voice"})
+	qSys := newFakeQuery()
+	assertAllow(t, pol.EvalQuery(sysCtx, qSys), "system query on VoiceAudioRun")
+	if len(qSys.filter.predicates) != 0 {
+		t.Fatalf("expected 0 predicates for system VoiceAudioRun query, got %v", qSys.filter.predicates)
+	}
 }
 
 func TestImmutableAndAuditLogPolicies(t *testing.T) {

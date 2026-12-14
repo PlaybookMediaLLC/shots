@@ -55,7 +55,9 @@ func (DocSyncIdempotency) Policy() ent.Policy {
 func (DocSyncItem) Policy() ent.Policy {
 	return policy.OwnerOnlyPolicy("organization_id", "owner_user_id")
 }
-func (VoiceAudioRun) Policy() ent.Policy { return policy.SessionOnlyTenantPolicy("organizationId") }
+func (VoiceAudioRun) Policy() ent.Policy {
+	return policy.OwnerViaEdgePolicy("organizationId", "note", "ownerUserId")
+}
 func (VoiceCommand) Policy() ent.Policy {
 	return policy.OwnerOnlyPolicy("organizationId", "ownerUserId")
 }
@@ -94,7 +96,7 @@ func (WorkspaceSettings) Policy() ent.Policy { return policy.TenantSingletonPoli
 // API keys (tenant-scoped via referenceId) (1).
 func (Apikey) Policy() ent.Policy { return policy.ApikeyPolicy() }
 
-// Per-user global schemas (session-only + userId) (8).
+// Per-user global schemas (session-only + userId) (11).
 func (AccountDeletionRequest) Policy() ent.Policy   { return policy.UserScopedPolicy("userId", false) }
 func (PlatformFounderHubDevice) Policy() ent.Policy { return policy.UserScopedPolicy("userId", false) }
 func (PlatformFounderHubDeviceCommand) Policy() ent.Policy {
@@ -106,17 +108,21 @@ func (PlatformFounderHubSettings) Policy() ent.Policy {
 func (PlatformFounderHubTemplate) Policy() ent.Policy {
 	return policy.UserScopedPolicy("userId", false)
 }
-func (PlatformFounderHubUser) Policy() ent.Policy { return policy.UserScopedPolicy("userId", true) }
-func (Session) Policy() ent.Policy                { return policy.UserScopedPolicy("userId", false) }
-func (UserPreference) Policy() ent.Policy         { return policy.UserScopedPolicy("userId", true) }
+func (PlatformFounderHubUser) Policy() ent.Policy    { return policy.UserScopedPolicy("userId", true) }
+func (PlatformOAuthAccessToken) Policy() ent.Policy  { return policy.UserScopedPolicy("userId", false) }
+func (PlatformOAuthConsent) Policy() ent.Policy      { return policy.UserScopedPolicy("userId", false) }
+func (PlatformOAuthRefreshToken) Policy() ent.Policy { return policy.UserScopedPolicy("userId", false) }
+func (Session) Policy() ent.Policy                   { return policy.UserScopedPolicy("userId", false) }
+func (UserPreference) Policy() ent.Policy            { return policy.UserScopedPolicy("userId", true) }
 
 // User identity schema (1).
 func (User) Policy() ent.Policy { return policy.UserIdentityPolicy() }
 
-// System-only cryptographic schemas (1).
-func (PlatformOAuthJWK) Policy() ent.Policy { return policy.SystemOnlyPolicy() }
+// System-only cryptographic & OAuth client schemas (2).
+func (PlatformOAuthClient) Policy() ent.Policy { return policy.SystemOnlyPolicy() }
+func (PlatformOAuthJWK) Policy() ent.Policy    { return policy.SystemOnlyPolicy() }
 
-// Authenticated global, join, and infrastructure schemas (15).
+// Authenticated global, join, and infrastructure schemas (11).
 func (AuditDrainDelivery) Policy() ent.Policy         { return policy.AuthenticatedGlobalPolicy() }
 func (AuditOutbox) Policy() ent.Policy                { return policy.AuthenticatedGlobalPolicy() }
 func (GitHubDeliveryRecovery) Policy() ent.Policy     { return policy.AuthenticatedGlobalPolicy() }
@@ -124,10 +130,6 @@ func (GitHubInstallation) Policy() ent.Policy         { return policy.Authentica
 func (PermissionGroupMember) Policy() ent.Policy      { return policy.AuthenticatedGlobalPolicy() }
 func (PlatformAutoDMOptOut) Policy() ent.Policy       { return policy.AuthenticatedGlobalPolicy() }
 func (PlatformFounderHubRevision) Policy() ent.Policy { return policy.AuthenticatedGlobalPolicy() }
-func (PlatformOAuthAccessToken) Policy() ent.Policy   { return policy.AuthenticatedGlobalPolicy() }
-func (PlatformOAuthClient) Policy() ent.Policy        { return policy.AuthenticatedGlobalPolicy() }
-func (PlatformOAuthConsent) Policy() ent.Policy       { return policy.AuthenticatedGlobalPolicy() }
-func (PlatformOAuthRefreshToken) Policy() ent.Policy  { return policy.AuthenticatedGlobalPolicy() }
 func (PlatformSlackInstallation) Policy() ent.Policy  { return policy.AuthenticatedGlobalPolicy() }
 func (PlatformSlackPacing) Policy() ent.Policy        { return policy.AuthenticatedGlobalPolicy() }
 func (ReleaseAutomationExecutor) Policy() ent.Policy  { return policy.AuthenticatedGlobalPolicy() }

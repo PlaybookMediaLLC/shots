@@ -691,6 +691,7 @@ func (c *Configuration) CreateContentDraft(ctx context.Context, actor Actor, inp
 // createContentDraft creates a draft in tx, so a caller can hold its own locks
 // until the draft commits. The caller has authorized the actor.
 func (c *Configuration) createContentDraft(ctx context.Context, tx *ent.Tx, actor Actor, input ContentDraftInput) (*ContentDraftRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	title, err := contentDraftTitle(input.Title)
 	if err != nil {
 		return nil, err

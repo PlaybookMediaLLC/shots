@@ -131,6 +131,7 @@ func (c *Configuration) RequestKitExport(ctx context.Context, actor Actor, relea
 }
 
 func (c *Configuration) processKitExport(ctx context.Context, org, id string) error {
+	ctx = ensureOrgViewer(ctx, org)
 	ctx, cancel := context.WithTimeout(ctx, 2*time.Minute)
 	defer cancel()
 	export, err := c.client.KitExport.Query().Where(kitexport.OrganizationID(org), kitexport.ID(id)).Only(ctx)

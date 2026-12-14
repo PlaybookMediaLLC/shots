@@ -159,7 +159,7 @@ func TestSocialCapacityCommitsUnderWorkspaceLock(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer tx.Rollback()
-	if _, err := workspaceplan.LockWorkspace(ctx, tx, w.org); err != nil {
+	if _, err := workspaceplan.LockWorkspace(testFixtureCtx(ctx), tx, w.org); err != nil {
 		t.Fatal(err)
 	}
 	if err := tx.WorkspaceEntitlement.UpdateOneID(w.org).SetStatus("suspended").Exec(testFixtureCtx(ctx)); err != nil {

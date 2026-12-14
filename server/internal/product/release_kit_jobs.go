@@ -155,6 +155,7 @@ func (c *Configuration) kitJobTransaction(ctx context.Context, org, releaseID, r
 }
 
 func (c *Configuration) processKitPreparation(ctx context.Context, org, id string) error {
+	ctx = ensureOrgViewer(ctx, org)
 	ctx, cancel := context.WithTimeout(ctx, 4*time.Minute)
 	defer cancel()
 	revision, err := c.client.KitRevision.Query().Where(kitrevision.OrganizationID(org), kitrevision.ID(id)).Only(ctx)

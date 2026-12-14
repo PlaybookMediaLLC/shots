@@ -59,10 +59,11 @@ func (c *Configuration) RevokeAllSessions(ctx context.Context, actor Actor) (*Re
 		return nil, err
 	}
 
+	auditCtx := withSystemViewer(ctx, "product:sessions-revoke-all-audit")
 	memberships, err := tx.Member.Query().
 		Where(member.UserID(actor.UserID)).
 		Order(ent.Asc(member.FieldOrganizationID)).
-		All(ctx)
+		All(auditCtx)
 	if err != nil {
 		return nil, err
 	}
@@ -73,7 +74,7 @@ func (c *Configuration) RevokeAllSessions(ctx context.Context, actor Actor) (*Re
 	for _, membership := range memberships {
 		scoped := actor
 		scoped.OrganizationID = membership.OrganizationID
-		if err := appendConfigurationAudit(ctx, tx, scoped, "product.sessions_revoked_all", "user", actor.UserID, meta); err != nil {
+		if err := appendConfigurationAudit(auditCtx, tx, scoped, "product.sessions_revoked_all", "user", actor.UserID, meta); err != nil {
 			return nil, err
 		}
 	}

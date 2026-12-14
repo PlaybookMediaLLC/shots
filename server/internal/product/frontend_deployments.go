@@ -343,6 +343,7 @@ func (c *Configuration) AcceptFrontendWebhook(ctx context.Context, id, signature
 }
 
 func (c *Configuration) acceptFrontendObservation(ctx context.Context, org, id string, o fd.Observation, historical bool) error {
+	ctx = ensureOrgViewer(ctx, org)
 	for attempt := 0; attempt < 3; attempt++ {
 		err := c.frontendObservationTx(ctx, org, id, o, historical)
 		if ent.IsConstraintError(err) {
