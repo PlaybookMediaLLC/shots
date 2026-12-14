@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"time"
 
+	"entgo.io/ent/dialect"
+	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/analyticsaccount"
@@ -18,6 +20,7 @@ type AnalyticsAccountCreate struct {
 	config
 	mutation *AnalyticsAccountMutation
 	hooks    []Hook
+	conflict []sql.ConflictOption
 }
 
 // SetOrganizationID sets the "organization_id" field.
@@ -228,6 +231,7 @@ func (_c *AnalyticsAccountCreate) createSpec() (*AnalyticsAccount, *sqlgraph.Cre
 		_node = &AnalyticsAccount{config: _c.config}
 		_spec = sqlgraph.NewCreateSpec(analyticsaccount.Table, sqlgraph.NewFieldSpec(analyticsaccount.FieldID, field.TypeString))
 	)
+	_spec.OnConflict = _c.conflict
 	if id, ok := _c.mutation.ID(); ok {
 		_node.ID = id
 		_spec.ID.Value = id
@@ -267,11 +271,384 @@ func (_c *AnalyticsAccountCreate) createSpec() (*AnalyticsAccount, *sqlgraph.Cre
 	return _node, _spec
 }
 
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.AnalyticsAccount.Create().
+//		SetOrganizationID(v).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.AnalyticsAccountUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *AnalyticsAccountCreate) OnConflict(opts ...sql.ConflictOption) *AnalyticsAccountUpsertOne {
+	_c.conflict = opts
+	return &AnalyticsAccountUpsertOne{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.AnalyticsAccount.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *AnalyticsAccountCreate) OnConflictColumns(columns ...string) *AnalyticsAccountUpsertOne {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &AnalyticsAccountUpsertOne{
+		create: _c,
+	}
+}
+
+type (
+	// AnalyticsAccountUpsertOne is the builder for "upsert"-ing
+	//  one AnalyticsAccount node.
+	AnalyticsAccountUpsertOne struct {
+		create *AnalyticsAccountCreate
+	}
+
+	// AnalyticsAccountUpsert is the "OnConflict" setter.
+	AnalyticsAccountUpsert struct {
+		*sql.UpdateSet
+	}
+)
+
+// SetVersion sets the "version" field.
+func (u *AnalyticsAccountUpsert) SetVersion(v int) *AnalyticsAccountUpsert {
+	u.Set(analyticsaccount.FieldVersion, v)
+	return u
+}
+
+// UpdateVersion sets the "version" field to the value that was provided on create.
+func (u *AnalyticsAccountUpsert) UpdateVersion() *AnalyticsAccountUpsert {
+	u.SetExcluded(analyticsaccount.FieldVersion)
+	return u
+}
+
+// AddVersion adds v to the "version" field.
+func (u *AnalyticsAccountUpsert) AddVersion(v int) *AnalyticsAccountUpsert {
+	u.Add(analyticsaccount.FieldVersion, v)
+	return u
+}
+
+// SetAvailability sets the "availability" field.
+func (u *AnalyticsAccountUpsert) SetAvailability(v analyticsaccount.Availability) *AnalyticsAccountUpsert {
+	u.Set(analyticsaccount.FieldAvailability, v)
+	return u
+}
+
+// UpdateAvailability sets the "availability" field to the value that was provided on create.
+func (u *AnalyticsAccountUpsert) UpdateAvailability() *AnalyticsAccountUpsert {
+	u.SetExcluded(analyticsaccount.FieldAvailability)
+	return u
+}
+
+// SetCheckedAt sets the "checked_at" field.
+func (u *AnalyticsAccountUpsert) SetCheckedAt(v time.Time) *AnalyticsAccountUpsert {
+	u.Set(analyticsaccount.FieldCheckedAt, v)
+	return u
+}
+
+// UpdateCheckedAt sets the "checked_at" field to the value that was provided on create.
+func (u *AnalyticsAccountUpsert) UpdateCheckedAt() *AnalyticsAccountUpsert {
+	u.SetExcluded(analyticsaccount.FieldCheckedAt)
+	return u
+}
+
+// ClearCheckedAt clears the value of the "checked_at" field.
+func (u *AnalyticsAccountUpsert) ClearCheckedAt() *AnalyticsAccountUpsert {
+	u.SetNull(analyticsaccount.FieldCheckedAt)
+	return u
+}
+
+// SetNextCheckAt sets the "next_check_at" field.
+func (u *AnalyticsAccountUpsert) SetNextCheckAt(v time.Time) *AnalyticsAccountUpsert {
+	u.Set(analyticsaccount.FieldNextCheckAt, v)
+	return u
+}
+
+// UpdateNextCheckAt sets the "next_check_at" field to the value that was provided on create.
+func (u *AnalyticsAccountUpsert) UpdateNextCheckAt() *AnalyticsAccountUpsert {
+	u.SetExcluded(analyticsaccount.FieldNextCheckAt)
+	return u
+}
+
+// SetLeaseUntil sets the "lease_until" field.
+func (u *AnalyticsAccountUpsert) SetLeaseUntil(v time.Time) *AnalyticsAccountUpsert {
+	u.Set(analyticsaccount.FieldLeaseUntil, v)
+	return u
+}
+
+// UpdateLeaseUntil sets the "lease_until" field to the value that was provided on create.
+func (u *AnalyticsAccountUpsert) UpdateLeaseUntil() *AnalyticsAccountUpsert {
+	u.SetExcluded(analyticsaccount.FieldLeaseUntil)
+	return u
+}
+
+// ClearLeaseUntil clears the value of the "lease_until" field.
+func (u *AnalyticsAccountUpsert) ClearLeaseUntil() *AnalyticsAccountUpsert {
+	u.SetNull(analyticsaccount.FieldLeaseUntil)
+	return u
+}
+
+// SetPublicToken sets the "public_token" field.
+func (u *AnalyticsAccountUpsert) SetPublicToken(v string) *AnalyticsAccountUpsert {
+	u.Set(analyticsaccount.FieldPublicToken, v)
+	return u
+}
+
+// UpdatePublicToken sets the "public_token" field to the value that was provided on create.
+func (u *AnalyticsAccountUpsert) UpdatePublicToken() *AnalyticsAccountUpsert {
+	u.SetExcluded(analyticsaccount.FieldPublicToken)
+	return u
+}
+
+// ClearPublicToken clears the value of the "public_token" field.
+func (u *AnalyticsAccountUpsert) ClearPublicToken() *AnalyticsAccountUpsert {
+	u.SetNull(analyticsaccount.FieldPublicToken)
+	return u
+}
+
+// SetGoal sets the "goal" field.
+func (u *AnalyticsAccountUpsert) SetGoal(v map[string]interface{}) *AnalyticsAccountUpsert {
+	u.Set(analyticsaccount.FieldGoal, v)
+	return u
+}
+
+// UpdateGoal sets the "goal" field to the value that was provided on create.
+func (u *AnalyticsAccountUpsert) UpdateGoal() *AnalyticsAccountUpsert {
+	u.SetExcluded(analyticsaccount.FieldGoal)
+	return u
+}
+
+// UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
+// Using this option is equivalent to using:
+//
+//	client.AnalyticsAccount.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(analyticsaccount.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *AnalyticsAccountUpsertOne) UpdateNewValues() *AnalyticsAccountUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		if _, exists := u.create.mutation.ID(); exists {
+			s.SetIgnore(analyticsaccount.FieldID)
+		}
+		if _, exists := u.create.mutation.OrganizationID(); exists {
+			s.SetIgnore(analyticsaccount.FieldOrganizationID)
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.AnalyticsAccount.Create().
+//	    OnConflict(sql.ResolveWithIgnore()).
+//	    Exec(ctx)
+func (u *AnalyticsAccountUpsertOne) Ignore() *AnalyticsAccountUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *AnalyticsAccountUpsertOne) DoNothing() *AnalyticsAccountUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the AnalyticsAccountCreate.OnConflict
+// documentation for more info.
+func (u *AnalyticsAccountUpsertOne) Update(set func(*AnalyticsAccountUpsert)) *AnalyticsAccountUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&AnalyticsAccountUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetVersion sets the "version" field.
+func (u *AnalyticsAccountUpsertOne) SetVersion(v int) *AnalyticsAccountUpsertOne {
+	return u.Update(func(s *AnalyticsAccountUpsert) {
+		s.SetVersion(v)
+	})
+}
+
+// AddVersion adds v to the "version" field.
+func (u *AnalyticsAccountUpsertOne) AddVersion(v int) *AnalyticsAccountUpsertOne {
+	return u.Update(func(s *AnalyticsAccountUpsert) {
+		s.AddVersion(v)
+	})
+}
+
+// UpdateVersion sets the "version" field to the value that was provided on create.
+func (u *AnalyticsAccountUpsertOne) UpdateVersion() *AnalyticsAccountUpsertOne {
+	return u.Update(func(s *AnalyticsAccountUpsert) {
+		s.UpdateVersion()
+	})
+}
+
+// SetAvailability sets the "availability" field.
+func (u *AnalyticsAccountUpsertOne) SetAvailability(v analyticsaccount.Availability) *AnalyticsAccountUpsertOne {
+	return u.Update(func(s *AnalyticsAccountUpsert) {
+		s.SetAvailability(v)
+	})
+}
+
+// UpdateAvailability sets the "availability" field to the value that was provided on create.
+func (u *AnalyticsAccountUpsertOne) UpdateAvailability() *AnalyticsAccountUpsertOne {
+	return u.Update(func(s *AnalyticsAccountUpsert) {
+		s.UpdateAvailability()
+	})
+}
+
+// SetCheckedAt sets the "checked_at" field.
+func (u *AnalyticsAccountUpsertOne) SetCheckedAt(v time.Time) *AnalyticsAccountUpsertOne {
+	return u.Update(func(s *AnalyticsAccountUpsert) {
+		s.SetCheckedAt(v)
+	})
+}
+
+// UpdateCheckedAt sets the "checked_at" field to the value that was provided on create.
+func (u *AnalyticsAccountUpsertOne) UpdateCheckedAt() *AnalyticsAccountUpsertOne {
+	return u.Update(func(s *AnalyticsAccountUpsert) {
+		s.UpdateCheckedAt()
+	})
+}
+
+// ClearCheckedAt clears the value of the "checked_at" field.
+func (u *AnalyticsAccountUpsertOne) ClearCheckedAt() *AnalyticsAccountUpsertOne {
+	return u.Update(func(s *AnalyticsAccountUpsert) {
+		s.ClearCheckedAt()
+	})
+}
+
+// SetNextCheckAt sets the "next_check_at" field.
+func (u *AnalyticsAccountUpsertOne) SetNextCheckAt(v time.Time) *AnalyticsAccountUpsertOne {
+	return u.Update(func(s *AnalyticsAccountUpsert) {
+		s.SetNextCheckAt(v)
+	})
+}
+
+// UpdateNextCheckAt sets the "next_check_at" field to the value that was provided on create.
+func (u *AnalyticsAccountUpsertOne) UpdateNextCheckAt() *AnalyticsAccountUpsertOne {
+	return u.Update(func(s *AnalyticsAccountUpsert) {
+		s.UpdateNextCheckAt()
+	})
+}
+
+// SetLeaseUntil sets the "lease_until" field.
+func (u *AnalyticsAccountUpsertOne) SetLeaseUntil(v time.Time) *AnalyticsAccountUpsertOne {
+	return u.Update(func(s *AnalyticsAccountUpsert) {
+		s.SetLeaseUntil(v)
+	})
+}
+
+// UpdateLeaseUntil sets the "lease_until" field to the value that was provided on create.
+func (u *AnalyticsAccountUpsertOne) UpdateLeaseUntil() *AnalyticsAccountUpsertOne {
+	return u.Update(func(s *AnalyticsAccountUpsert) {
+		s.UpdateLeaseUntil()
+	})
+}
+
+// ClearLeaseUntil clears the value of the "lease_until" field.
+func (u *AnalyticsAccountUpsertOne) ClearLeaseUntil() *AnalyticsAccountUpsertOne {
+	return u.Update(func(s *AnalyticsAccountUpsert) {
+		s.ClearLeaseUntil()
+	})
+}
+
+// SetPublicToken sets the "public_token" field.
+func (u *AnalyticsAccountUpsertOne) SetPublicToken(v string) *AnalyticsAccountUpsertOne {
+	return u.Update(func(s *AnalyticsAccountUpsert) {
+		s.SetPublicToken(v)
+	})
+}
+
+// UpdatePublicToken sets the "public_token" field to the value that was provided on create.
+func (u *AnalyticsAccountUpsertOne) UpdatePublicToken() *AnalyticsAccountUpsertOne {
+	return u.Update(func(s *AnalyticsAccountUpsert) {
+		s.UpdatePublicToken()
+	})
+}
+
+// ClearPublicToken clears the value of the "public_token" field.
+func (u *AnalyticsAccountUpsertOne) ClearPublicToken() *AnalyticsAccountUpsertOne {
+	return u.Update(func(s *AnalyticsAccountUpsert) {
+		s.ClearPublicToken()
+	})
+}
+
+// SetGoal sets the "goal" field.
+func (u *AnalyticsAccountUpsertOne) SetGoal(v map[string]interface{}) *AnalyticsAccountUpsertOne {
+	return u.Update(func(s *AnalyticsAccountUpsert) {
+		s.SetGoal(v)
+	})
+}
+
+// UpdateGoal sets the "goal" field to the value that was provided on create.
+func (u *AnalyticsAccountUpsertOne) UpdateGoal() *AnalyticsAccountUpsertOne {
+	return u.Update(func(s *AnalyticsAccountUpsert) {
+		s.UpdateGoal()
+	})
+}
+
+// Exec executes the query.
+func (u *AnalyticsAccountUpsertOne) Exec(ctx context.Context) error {
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for AnalyticsAccountCreate.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *AnalyticsAccountUpsertOne) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// Exec executes the UPSERT query and returns the inserted/updated ID.
+func (u *AnalyticsAccountUpsertOne) ID(ctx context.Context) (id string, err error) {
+	if u.create.driver.Dialect() == dialect.MySQL {
+		// In case of "ON CONFLICT", there is no way to get back non-numeric ID
+		// fields from the database since MySQL does not support the RETURNING clause.
+		return id, errors.New("ent: AnalyticsAccountUpsertOne.ID is not supported by MySQL driver. Use AnalyticsAccountUpsertOne.Exec instead")
+	}
+	node, err := u.create.Save(ctx)
+	if err != nil {
+		return id, err
+	}
+	return node.ID, nil
+}
+
+// IDX is like ID, but panics if an error occurs.
+func (u *AnalyticsAccountUpsertOne) IDX(ctx context.Context) string {
+	id, err := u.ID(ctx)
+	if err != nil {
+		panic(err)
+	}
+	return id
+}
+
 // AnalyticsAccountCreateBulk is the builder for creating many AnalyticsAccount entities in bulk.
 type AnalyticsAccountCreateBulk struct {
 	config
 	err      error
 	builders []*AnalyticsAccountCreate
+	conflict []sql.ConflictOption
 }
 
 // Save creates the AnalyticsAccount entities in the database.
@@ -301,6 +678,7 @@ func (_c *AnalyticsAccountCreateBulk) Save(ctx context.Context) ([]*AnalyticsAcc
 					_, err = mutators[i+1].Mutate(root, _c.builders[i+1].mutation)
 				} else {
 					spec := &sqlgraph.BatchCreateSpec{Nodes: specs}
+					spec.OnConflict = _c.conflict
 					// Invoke the actual operation on the latest mutation in the chain.
 					if err = sqlgraph.BatchCreate(ctx, _c.driver, spec); err != nil {
 						if sqlgraph.IsConstraintError(err) {
@@ -347,6 +725,249 @@ func (_c *AnalyticsAccountCreateBulk) Exec(ctx context.Context) error {
 // ExecX is like Exec, but panics if an error occurs.
 func (_c *AnalyticsAccountCreateBulk) ExecX(ctx context.Context) {
 	if err := _c.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.AnalyticsAccount.CreateBulk(builders...).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.AnalyticsAccountUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *AnalyticsAccountCreateBulk) OnConflict(opts ...sql.ConflictOption) *AnalyticsAccountUpsertBulk {
+	_c.conflict = opts
+	return &AnalyticsAccountUpsertBulk{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.AnalyticsAccount.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *AnalyticsAccountCreateBulk) OnConflictColumns(columns ...string) *AnalyticsAccountUpsertBulk {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &AnalyticsAccountUpsertBulk{
+		create: _c,
+	}
+}
+
+// AnalyticsAccountUpsertBulk is the builder for "upsert"-ing
+// a bulk of AnalyticsAccount nodes.
+type AnalyticsAccountUpsertBulk struct {
+	create *AnalyticsAccountCreateBulk
+}
+
+// UpdateNewValues updates the mutable fields using the new values that
+// were set on create. Using this option is equivalent to using:
+//
+//	client.AnalyticsAccount.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(analyticsaccount.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *AnalyticsAccountUpsertBulk) UpdateNewValues() *AnalyticsAccountUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		for _, b := range u.create.builders {
+			if _, exists := b.mutation.ID(); exists {
+				s.SetIgnore(analyticsaccount.FieldID)
+			}
+			if _, exists := b.mutation.OrganizationID(); exists {
+				s.SetIgnore(analyticsaccount.FieldOrganizationID)
+			}
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.AnalyticsAccount.Create().
+//		OnConflict(sql.ResolveWithIgnore()).
+//		Exec(ctx)
+func (u *AnalyticsAccountUpsertBulk) Ignore() *AnalyticsAccountUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *AnalyticsAccountUpsertBulk) DoNothing() *AnalyticsAccountUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the AnalyticsAccountCreateBulk.OnConflict
+// documentation for more info.
+func (u *AnalyticsAccountUpsertBulk) Update(set func(*AnalyticsAccountUpsert)) *AnalyticsAccountUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&AnalyticsAccountUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetVersion sets the "version" field.
+func (u *AnalyticsAccountUpsertBulk) SetVersion(v int) *AnalyticsAccountUpsertBulk {
+	return u.Update(func(s *AnalyticsAccountUpsert) {
+		s.SetVersion(v)
+	})
+}
+
+// AddVersion adds v to the "version" field.
+func (u *AnalyticsAccountUpsertBulk) AddVersion(v int) *AnalyticsAccountUpsertBulk {
+	return u.Update(func(s *AnalyticsAccountUpsert) {
+		s.AddVersion(v)
+	})
+}
+
+// UpdateVersion sets the "version" field to the value that was provided on create.
+func (u *AnalyticsAccountUpsertBulk) UpdateVersion() *AnalyticsAccountUpsertBulk {
+	return u.Update(func(s *AnalyticsAccountUpsert) {
+		s.UpdateVersion()
+	})
+}
+
+// SetAvailability sets the "availability" field.
+func (u *AnalyticsAccountUpsertBulk) SetAvailability(v analyticsaccount.Availability) *AnalyticsAccountUpsertBulk {
+	return u.Update(func(s *AnalyticsAccountUpsert) {
+		s.SetAvailability(v)
+	})
+}
+
+// UpdateAvailability sets the "availability" field to the value that was provided on create.
+func (u *AnalyticsAccountUpsertBulk) UpdateAvailability() *AnalyticsAccountUpsertBulk {
+	return u.Update(func(s *AnalyticsAccountUpsert) {
+		s.UpdateAvailability()
+	})
+}
+
+// SetCheckedAt sets the "checked_at" field.
+func (u *AnalyticsAccountUpsertBulk) SetCheckedAt(v time.Time) *AnalyticsAccountUpsertBulk {
+	return u.Update(func(s *AnalyticsAccountUpsert) {
+		s.SetCheckedAt(v)
+	})
+}
+
+// UpdateCheckedAt sets the "checked_at" field to the value that was provided on create.
+func (u *AnalyticsAccountUpsertBulk) UpdateCheckedAt() *AnalyticsAccountUpsertBulk {
+	return u.Update(func(s *AnalyticsAccountUpsert) {
+		s.UpdateCheckedAt()
+	})
+}
+
+// ClearCheckedAt clears the value of the "checked_at" field.
+func (u *AnalyticsAccountUpsertBulk) ClearCheckedAt() *AnalyticsAccountUpsertBulk {
+	return u.Update(func(s *AnalyticsAccountUpsert) {
+		s.ClearCheckedAt()
+	})
+}
+
+// SetNextCheckAt sets the "next_check_at" field.
+func (u *AnalyticsAccountUpsertBulk) SetNextCheckAt(v time.Time) *AnalyticsAccountUpsertBulk {
+	return u.Update(func(s *AnalyticsAccountUpsert) {
+		s.SetNextCheckAt(v)
+	})
+}
+
+// UpdateNextCheckAt sets the "next_check_at" field to the value that was provided on create.
+func (u *AnalyticsAccountUpsertBulk) UpdateNextCheckAt() *AnalyticsAccountUpsertBulk {
+	return u.Update(func(s *AnalyticsAccountUpsert) {
+		s.UpdateNextCheckAt()
+	})
+}
+
+// SetLeaseUntil sets the "lease_until" field.
+func (u *AnalyticsAccountUpsertBulk) SetLeaseUntil(v time.Time) *AnalyticsAccountUpsertBulk {
+	return u.Update(func(s *AnalyticsAccountUpsert) {
+		s.SetLeaseUntil(v)
+	})
+}
+
+// UpdateLeaseUntil sets the "lease_until" field to the value that was provided on create.
+func (u *AnalyticsAccountUpsertBulk) UpdateLeaseUntil() *AnalyticsAccountUpsertBulk {
+	return u.Update(func(s *AnalyticsAccountUpsert) {
+		s.UpdateLeaseUntil()
+	})
+}
+
+// ClearLeaseUntil clears the value of the "lease_until" field.
+func (u *AnalyticsAccountUpsertBulk) ClearLeaseUntil() *AnalyticsAccountUpsertBulk {
+	return u.Update(func(s *AnalyticsAccountUpsert) {
+		s.ClearLeaseUntil()
+	})
+}
+
+// SetPublicToken sets the "public_token" field.
+func (u *AnalyticsAccountUpsertBulk) SetPublicToken(v string) *AnalyticsAccountUpsertBulk {
+	return u.Update(func(s *AnalyticsAccountUpsert) {
+		s.SetPublicToken(v)
+	})
+}
+
+// UpdatePublicToken sets the "public_token" field to the value that was provided on create.
+func (u *AnalyticsAccountUpsertBulk) UpdatePublicToken() *AnalyticsAccountUpsertBulk {
+	return u.Update(func(s *AnalyticsAccountUpsert) {
+		s.UpdatePublicToken()
+	})
+}
+
+// ClearPublicToken clears the value of the "public_token" field.
+func (u *AnalyticsAccountUpsertBulk) ClearPublicToken() *AnalyticsAccountUpsertBulk {
+	return u.Update(func(s *AnalyticsAccountUpsert) {
+		s.ClearPublicToken()
+	})
+}
+
+// SetGoal sets the "goal" field.
+func (u *AnalyticsAccountUpsertBulk) SetGoal(v map[string]interface{}) *AnalyticsAccountUpsertBulk {
+	return u.Update(func(s *AnalyticsAccountUpsert) {
+		s.SetGoal(v)
+	})
+}
+
+// UpdateGoal sets the "goal" field to the value that was provided on create.
+func (u *AnalyticsAccountUpsertBulk) UpdateGoal() *AnalyticsAccountUpsertBulk {
+	return u.Update(func(s *AnalyticsAccountUpsert) {
+		s.UpdateGoal()
+	})
+}
+
+// Exec executes the query.
+func (u *AnalyticsAccountUpsertBulk) Exec(ctx context.Context) error {
+	if u.create.err != nil {
+		return u.create.err
+	}
+	for i, b := range u.create.builders {
+		if len(b.conflict) != 0 {
+			return fmt.Errorf("ent: OnConflict was set for builder %d. Set it on the AnalyticsAccountCreateBulk instead", i)
+		}
+	}
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for AnalyticsAccountCreateBulk.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *AnalyticsAccountUpsertBulk) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
 		panic(err)
 	}
 }

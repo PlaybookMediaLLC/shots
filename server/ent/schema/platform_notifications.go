@@ -1,12 +1,15 @@
 package schema
 
 import (
+	"time"
+
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/entsql"
 	"entgo.io/ent/schema"
 	"entgo.io/ent/schema/field"
 	"entgo.io/ent/schema/index"
-	"time"
+
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/schema/entmeta"
 )
 
 type PlatformNotificationPolicy struct{ ent.Schema }
@@ -15,7 +18,7 @@ func (PlatformNotificationPolicy) Annotations() []schema.Annotation {
 	return []schema.Annotation{entsql.Annotation{Table: "platform_notification_policy"}}
 }
 func (PlatformNotificationPolicy) Fields() []ent.Field {
-	return []ent.Field{field.String("id").StorageKey("organizationId"),
+	return []ent.Field{field.String("id").StorageKey("organizationId").Immutable(),
 		field.JSON("events", map[string]any{}).Default(map[string]any{}),
 		field.JSON("availability", map[string]bool{}).Default(map[string]bool{"inApp": true, "email": true, "slack": true}),
 		field.Int("generation").Default(1),
@@ -33,7 +36,7 @@ func (PlatformNotificationPreference) Annotations() []schema.Annotation {
 	return []schema.Annotation{entsql.Annotation{Table: "platform_notification_preference"}}
 }
 func (PlatformNotificationPreference) Fields() []ent.Field {
-	return []ent.Field{field.String("id"),
+	return []ent.Field{field.String("id").Immutable(),
 		field.String("organization_id").StorageKey("organizationId"),
 		field.String("user_id").StorageKey("userId"),
 		field.JSON("events", map[string]any{}).Default(map[string]any{}),
@@ -55,7 +58,7 @@ func (PlatformNotificationInbox) Annotations() []schema.Annotation {
 	return []schema.Annotation{entsql.Annotation{Table: "platform_notification_inbox"}}
 }
 func (PlatformNotificationInbox) Fields() []ent.Field {
-	return []ent.Field{field.String("id"),
+	return []ent.Field{field.String("id").Immutable(),
 		field.String("organization_id").StorageKey("organizationId"),
 		field.String("user_id").StorageKey("userId"),
 		field.String("event_id"),
@@ -80,7 +83,7 @@ func (PlatformNotificationDelivery) Annotations() []schema.Annotation {
 	return []schema.Annotation{entsql.Annotation{Table: "platform_notification_delivery"}}
 }
 func (PlatformNotificationDelivery) Fields() []ent.Field {
-	return []ent.Field{field.String("id"),
+	return []ent.Field{field.String("id").Immutable(),
 		field.String("organization_id").StorageKey("organizationId"),
 		field.String("event_id"),
 		field.String("kind"),
@@ -90,7 +93,7 @@ func (PlatformNotificationDelivery) Fields() []ent.Field {
 		field.Int("policy_generation").Default(1),
 		field.Int("preference_generation").Default(1),
 		field.String("connection_id").Default(""),
-		field.String("claim_token").Default(""),
+		field.String("claim_token").Default("").Annotations(entmeta.ExemptSensitive("worker claim lease identifier, not a credential")),
 		field.Time("claimed_at").Optional().Nillable(),
 		field.Time("send_started_at").Optional().Nillable(),
 		field.Int("attempts").Default(0),
@@ -112,7 +115,7 @@ func (PlatformNotificationSeenAction) Annotations() []schema.Annotation {
 	return []schema.Annotation{entsql.Annotation{Table: "platform_notification_seen_action"}}
 }
 func (PlatformNotificationSeenAction) Fields() []ent.Field {
-	return []ent.Field{field.String("id"),
+	return []ent.Field{field.String("id").Immutable(),
 		field.String("organization_id").StorageKey("organizationId"),
 		field.String("user_id").StorageKey("userId"),
 		field.String("request_key"),
@@ -131,7 +134,7 @@ func (PlatformSlackInstallation) Annotations() []schema.Annotation {
 	return []schema.Annotation{entsql.Annotation{Table: "platform_slack_installation"}}
 }
 func (PlatformSlackInstallation) Fields() []ent.Field {
-	return []ent.Field{field.String("id"),
+	return []ent.Field{field.String("id").Immutable(),
 		field.String("app_id"),
 		field.String("team_id"),
 		field.String("enterprise_id").Default(""),
@@ -157,7 +160,7 @@ func (PlatformSlackConnection) Annotations() []schema.Annotation {
 	return []schema.Annotation{entsql.Annotation{Table: "platform_slack_connection"}}
 }
 func (PlatformSlackConnection) Fields() []ent.Field {
-	return []ent.Field{field.String("id"),
+	return []ent.Field{field.String("id").Immutable(),
 		field.String("organization_id").StorageKey("organizationId"),
 		field.String("installation_id"),
 		field.String("legacy_social_id").Default(""),
@@ -174,7 +177,7 @@ func (PlatformSlackPacing) Annotations() []schema.Annotation {
 	return []schema.Annotation{entsql.Annotation{Table: "platform_slack_pacing"}}
 }
 func (PlatformSlackPacing) Fields() []ent.Field {
-	return []ent.Field{field.String("id"), field.String("installation_id"), field.String("channel_id"), field.Time("next_at")}
+	return []ent.Field{field.String("id").Immutable(), field.String("installation_id"), field.String("channel_id"), field.Time("next_at")}
 }
 
 // PlatformSlackPersonalConnection binds one authorizing Slack user to a current member.
@@ -184,7 +187,7 @@ func (PlatformSlackPersonalConnection) Annotations() []schema.Annotation {
 	return []schema.Annotation{entsql.Annotation{Table: "platform_slack_personal_connection"}}
 }
 func (PlatformSlackPersonalConnection) Fields() []ent.Field {
-	return []ent.Field{field.String("id"), field.String("organization_id").StorageKey("organizationId"), field.String("user_id").StorageKey("userId"), field.String("member_id"), field.String("installation_id"), field.String("slack_user_id"), field.Time("created_at").Default(time.Now)}
+	return []ent.Field{field.String("id").Immutable(), field.String("organization_id").StorageKey("organizationId"), field.String("user_id").StorageKey("userId"), field.String("member_id"), field.String("installation_id"), field.String("slack_user_id"), field.Time("created_at").Default(time.Now)}
 }
 func (PlatformSlackPersonalConnection) Indexes() []ent.Index {
 	return []ent.Index{index.Fields("organization_id", "user_id").Unique(), index.Fields("installation_id")}

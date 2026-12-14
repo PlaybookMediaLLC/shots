@@ -20,8 +20,9 @@ import (
 // ContentBatchRunUpdate is the builder for updating ContentBatchRun entities.
 type ContentBatchRunUpdate struct {
 	config
-	hooks    []Hook
-	mutation *ContentBatchRunMutation
+	hooks     []Hook
+	mutation  *ContentBatchRunMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the ContentBatchRunUpdate builder.
@@ -103,6 +104,12 @@ func (_u *ContentBatchRunUpdate) defaults() {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *ContentBatchRunUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *ContentBatchRunUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *ContentBatchRunUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	_spec := sqlgraph.NewUpdateSpec(contentbatchrun.Table, contentbatchrun.Columns, sqlgraph.NewFieldSpec(contentbatchrun.FieldID, field.TypeString))
 	if ps := _u.mutation.predicates; len(ps) > 0 {
@@ -129,6 +136,7 @@ func (_u *ContentBatchRunUpdate) sqlSave(ctx context.Context) (_node int, err er
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(contentbatchrun.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{contentbatchrun.Label}
@@ -144,9 +152,10 @@ func (_u *ContentBatchRunUpdate) sqlSave(ctx context.Context) (_node int, err er
 // ContentBatchRunUpdateOne is the builder for updating a single ContentBatchRun entity.
 type ContentBatchRunUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *ContentBatchRunMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *ContentBatchRunMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // SetStatus sets the "status" field.
@@ -235,6 +244,12 @@ func (_u *ContentBatchRunUpdateOne) defaults() {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *ContentBatchRunUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *ContentBatchRunUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *ContentBatchRunUpdateOne) sqlSave(ctx context.Context) (_node *ContentBatchRun, err error) {
 	_spec := sqlgraph.NewUpdateSpec(contentbatchrun.Table, contentbatchrun.Columns, sqlgraph.NewFieldSpec(contentbatchrun.FieldID, field.TypeString))
 	id, ok := _u.mutation.ID()
@@ -278,6 +293,7 @@ func (_u *ContentBatchRunUpdateOne) sqlSave(ctx context.Context) (_node *Content
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(contentbatchrun.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &ContentBatchRun{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

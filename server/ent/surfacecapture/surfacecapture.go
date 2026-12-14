@@ -4,6 +4,8 @@ package surfacecapture
 
 import (
 	"fmt"
+	"io"
+	"strconv"
 	"time"
 
 	"entgo.io/ent/dialect/sql"
@@ -157,4 +159,22 @@ func ByBaselineDiffRatio(opts ...sql.OrderTermOption) OrderOption {
 // ByBaselineCaptureID orders the results by the baseline_capture_id field.
 func ByBaselineCaptureID(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldBaselineCaptureID, opts...).ToFunc()
+}
+
+// MarshalGQL implements graphql.Marshaler interface.
+func (e Source) MarshalGQL(w io.Writer) {
+	io.WriteString(w, strconv.Quote(e.String()))
+}
+
+// UnmarshalGQL implements graphql.Unmarshaler interface.
+func (e *Source) UnmarshalGQL(val interface{}) error {
+	str, ok := val.(string)
+	if !ok {
+		return fmt.Errorf("enum %T must be a string", val)
+	}
+	*e = Source(str)
+	if err := SourceValidator(*e); err != nil {
+		return fmt.Errorf("%s is not a valid Source", str)
+	}
+	return nil
 }

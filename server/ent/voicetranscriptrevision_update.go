@@ -20,8 +20,9 @@ import (
 // VoiceTranscriptRevisionUpdate is the builder for updating VoiceTranscriptRevision entities.
 type VoiceTranscriptRevisionUpdate struct {
 	config
-	hooks    []Hook
-	mutation *VoiceTranscriptRevisionMutation
+	hooks     []Hook
+	mutation  *VoiceTranscriptRevisionMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the VoiceTranscriptRevisionUpdate builder.
@@ -108,6 +109,12 @@ func (_u *VoiceTranscriptRevisionUpdate) ExecX(ctx context.Context) {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *VoiceTranscriptRevisionUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *VoiceTranscriptRevisionUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *VoiceTranscriptRevisionUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	_spec := sqlgraph.NewUpdateSpec(voicetranscriptrevision.Table, voicetranscriptrevision.Columns, sqlgraph.NewFieldSpec(voicetranscriptrevision.FieldID, field.TypeString))
 	if ps := _u.mutation.predicates; len(ps) > 0 {
@@ -143,6 +150,7 @@ func (_u *VoiceTranscriptRevisionUpdate) sqlSave(ctx context.Context) (_node int
 	if _u.mutation.RedactedAtCleared() {
 		_spec.ClearField(voicetranscriptrevision.FieldRedactedAt, field.TypeTime)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{voicetranscriptrevision.Label}
@@ -158,9 +166,10 @@ func (_u *VoiceTranscriptRevisionUpdate) sqlSave(ctx context.Context) (_node int
 // VoiceTranscriptRevisionUpdateOne is the builder for updating a single VoiceTranscriptRevision entity.
 type VoiceTranscriptRevisionUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *VoiceTranscriptRevisionMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *VoiceTranscriptRevisionMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // SetText sets the "text" field.
@@ -254,6 +263,12 @@ func (_u *VoiceTranscriptRevisionUpdateOne) ExecX(ctx context.Context) {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *VoiceTranscriptRevisionUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *VoiceTranscriptRevisionUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *VoiceTranscriptRevisionUpdateOne) sqlSave(ctx context.Context) (_node *VoiceTranscriptRevision, err error) {
 	_spec := sqlgraph.NewUpdateSpec(voicetranscriptrevision.Table, voicetranscriptrevision.Columns, sqlgraph.NewFieldSpec(voicetranscriptrevision.FieldID, field.TypeString))
 	id, ok := _u.mutation.ID()
@@ -306,6 +321,7 @@ func (_u *VoiceTranscriptRevisionUpdateOne) sqlSave(ctx context.Context) (_node 
 	if _u.mutation.RedactedAtCleared() {
 		_spec.ClearField(voicetranscriptrevision.FieldRedactedAt, field.TypeTime)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &VoiceTranscriptRevision{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

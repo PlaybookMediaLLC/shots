@@ -18,8 +18,9 @@ import (
 // WorkspaceAddonUpdate is the builder for updating WorkspaceAddon entities.
 type WorkspaceAddonUpdate struct {
 	config
-	hooks    []Hook
-	mutation *WorkspaceAddonMutation
+	hooks     []Hook
+	mutation  *WorkspaceAddonMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the WorkspaceAddonUpdate builder.
@@ -265,6 +266,12 @@ func (_u *WorkspaceAddonUpdate) defaults() {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *WorkspaceAddonUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *WorkspaceAddonUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *WorkspaceAddonUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	_spec := sqlgraph.NewUpdateSpec(workspaceaddon.Table, workspaceaddon.Columns, sqlgraph.NewFieldSpec(workspaceaddon.FieldID, field.TypeString))
 	if ps := _u.mutation.predicates; len(ps) > 0 {
@@ -331,6 +338,7 @@ func (_u *WorkspaceAddonUpdate) sqlSave(ctx context.Context) (_node int, err err
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(workspaceaddon.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{workspaceaddon.Label}
@@ -346,9 +354,10 @@ func (_u *WorkspaceAddonUpdate) sqlSave(ctx context.Context) (_node int, err err
 // WorkspaceAddonUpdateOne is the builder for updating a single WorkspaceAddon entity.
 type WorkspaceAddonUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *WorkspaceAddonMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *WorkspaceAddonMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // SetStatus sets the "status" field.
@@ -601,6 +610,12 @@ func (_u *WorkspaceAddonUpdateOne) defaults() {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *WorkspaceAddonUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *WorkspaceAddonUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *WorkspaceAddonUpdateOne) sqlSave(ctx context.Context) (_node *WorkspaceAddon, err error) {
 	_spec := sqlgraph.NewUpdateSpec(workspaceaddon.Table, workspaceaddon.Columns, sqlgraph.NewFieldSpec(workspaceaddon.FieldID, field.TypeString))
 	id, ok := _u.mutation.ID()
@@ -684,6 +699,7 @@ func (_u *WorkspaceAddonUpdateOne) sqlSave(ctx context.Context) (_node *Workspac
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(workspaceaddon.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &WorkspaceAddon{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

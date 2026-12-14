@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"time"
 
+	"entgo.io/ent/dialect"
+	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/sourcechange"
@@ -18,6 +20,7 @@ type SourceChangeCreate struct {
 	config
 	mutation *SourceChangeMutation
 	hooks    []Hook
+	conflict []sql.ConflictOption
 }
 
 // SetOrganizationID sets the "organization_id" field.
@@ -289,6 +292,7 @@ func (_c *SourceChangeCreate) createSpec() (*SourceChange, *sqlgraph.CreateSpec)
 		_node = &SourceChange{config: _c.config}
 		_spec = sqlgraph.NewCreateSpec(sourcechange.Table, sqlgraph.NewFieldSpec(sourcechange.FieldID, field.TypeString))
 	)
+	_spec.OnConflict = _c.conflict
 	if id, ok := _c.mutation.ID(); ok {
 		_node.ID = id
 		_spec.ID.Value = id
@@ -356,11 +360,448 @@ func (_c *SourceChangeCreate) createSpec() (*SourceChange, *sqlgraph.CreateSpec)
 	return _node, _spec
 }
 
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.SourceChange.Create().
+//		SetOrganizationID(v).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.SourceChangeUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *SourceChangeCreate) OnConflict(opts ...sql.ConflictOption) *SourceChangeUpsertOne {
+	_c.conflict = opts
+	return &SourceChangeUpsertOne{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.SourceChange.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *SourceChangeCreate) OnConflictColumns(columns ...string) *SourceChangeUpsertOne {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &SourceChangeUpsertOne{
+		create: _c,
+	}
+}
+
+type (
+	// SourceChangeUpsertOne is the builder for "upsert"-ing
+	//  one SourceChange node.
+	SourceChangeUpsertOne struct {
+		create *SourceChangeCreate
+	}
+
+	// SourceChangeUpsert is the "OnConflict" setter.
+	SourceChangeUpsert struct {
+		*sql.UpdateSet
+	}
+)
+
+// SetTitle sets the "title" field.
+func (u *SourceChangeUpsert) SetTitle(v string) *SourceChangeUpsert {
+	u.Set(sourcechange.FieldTitle, v)
+	return u
+}
+
+// UpdateTitle sets the "title" field to the value that was provided on create.
+func (u *SourceChangeUpsert) UpdateTitle() *SourceChangeUpsert {
+	u.SetExcluded(sourcechange.FieldTitle)
+	return u
+}
+
+// SetBody sets the "body" field.
+func (u *SourceChangeUpsert) SetBody(v string) *SourceChangeUpsert {
+	u.Set(sourcechange.FieldBody, v)
+	return u
+}
+
+// UpdateBody sets the "body" field to the value that was provided on create.
+func (u *SourceChangeUpsert) UpdateBody() *SourceChangeUpsert {
+	u.SetExcluded(sourcechange.FieldBody)
+	return u
+}
+
+// SetURL sets the "url" field.
+func (u *SourceChangeUpsert) SetURL(v string) *SourceChangeUpsert {
+	u.Set(sourcechange.FieldURL, v)
+	return u
+}
+
+// UpdateURL sets the "url" field to the value that was provided on create.
+func (u *SourceChangeUpsert) UpdateURL() *SourceChangeUpsert {
+	u.SetExcluded(sourcechange.FieldURL)
+	return u
+}
+
+// SetAuthorLogin sets the "author_login" field.
+func (u *SourceChangeUpsert) SetAuthorLogin(v string) *SourceChangeUpsert {
+	u.Set(sourcechange.FieldAuthorLogin, v)
+	return u
+}
+
+// UpdateAuthorLogin sets the "author_login" field to the value that was provided on create.
+func (u *SourceChangeUpsert) UpdateAuthorLogin() *SourceChangeUpsert {
+	u.SetExcluded(sourcechange.FieldAuthorLogin)
+	return u
+}
+
+// ClearAuthorLogin clears the value of the "author_login" field.
+func (u *SourceChangeUpsert) ClearAuthorLogin() *SourceChangeUpsert {
+	u.SetNull(sourcechange.FieldAuthorLogin)
+	return u
+}
+
+// SetLabels sets the "labels" field.
+func (u *SourceChangeUpsert) SetLabels(v []string) *SourceChangeUpsert {
+	u.Set(sourcechange.FieldLabels, v)
+	return u
+}
+
+// UpdateLabels sets the "labels" field to the value that was provided on create.
+func (u *SourceChangeUpsert) UpdateLabels() *SourceChangeUpsert {
+	u.SetExcluded(sourcechange.FieldLabels)
+	return u
+}
+
+// SetFiles sets the "files" field.
+func (u *SourceChangeUpsert) SetFiles(v []string) *SourceChangeUpsert {
+	u.Set(sourcechange.FieldFiles, v)
+	return u
+}
+
+// UpdateFiles sets the "files" field to the value that was provided on create.
+func (u *SourceChangeUpsert) UpdateFiles() *SourceChangeUpsert {
+	u.SetExcluded(sourcechange.FieldFiles)
+	return u
+}
+
+// SetImageUrls sets the "image_urls" field.
+func (u *SourceChangeUpsert) SetImageUrls(v []string) *SourceChangeUpsert {
+	u.Set(sourcechange.FieldImageUrls, v)
+	return u
+}
+
+// UpdateImageUrls sets the "image_urls" field to the value that was provided on create.
+func (u *SourceChangeUpsert) UpdateImageUrls() *SourceChangeUpsert {
+	u.SetExcluded(sourcechange.FieldImageUrls)
+	return u
+}
+
+// SetMergedAt sets the "merged_at" field.
+func (u *SourceChangeUpsert) SetMergedAt(v time.Time) *SourceChangeUpsert {
+	u.Set(sourcechange.FieldMergedAt, v)
+	return u
+}
+
+// UpdateMergedAt sets the "merged_at" field to the value that was provided on create.
+func (u *SourceChangeUpsert) UpdateMergedAt() *SourceChangeUpsert {
+	u.SetExcluded(sourcechange.FieldMergedAt)
+	return u
+}
+
+// SetReleaseID sets the "release_id" field.
+func (u *SourceChangeUpsert) SetReleaseID(v string) *SourceChangeUpsert {
+	u.Set(sourcechange.FieldReleaseID, v)
+	return u
+}
+
+// UpdateReleaseID sets the "release_id" field to the value that was provided on create.
+func (u *SourceChangeUpsert) UpdateReleaseID() *SourceChangeUpsert {
+	u.SetExcluded(sourcechange.FieldReleaseID)
+	return u
+}
+
+// ClearReleaseID clears the value of the "release_id" field.
+func (u *SourceChangeUpsert) ClearReleaseID() *SourceChangeUpsert {
+	u.SetNull(sourcechange.FieldReleaseID)
+	return u
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *SourceChangeUpsert) SetUpdatedAt(v time.Time) *SourceChangeUpsert {
+	u.Set(sourcechange.FieldUpdatedAt, v)
+	return u
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *SourceChangeUpsert) UpdateUpdatedAt() *SourceChangeUpsert {
+	u.SetExcluded(sourcechange.FieldUpdatedAt)
+	return u
+}
+
+// UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
+// Using this option is equivalent to using:
+//
+//	client.SourceChange.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(sourcechange.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *SourceChangeUpsertOne) UpdateNewValues() *SourceChangeUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		if _, exists := u.create.mutation.ID(); exists {
+			s.SetIgnore(sourcechange.FieldID)
+		}
+		if _, exists := u.create.mutation.OrganizationID(); exists {
+			s.SetIgnore(sourcechange.FieldOrganizationID)
+		}
+		if _, exists := u.create.mutation.SourceAppID(); exists {
+			s.SetIgnore(sourcechange.FieldSourceAppID)
+		}
+		if _, exists := u.create.mutation.RepositoryID(); exists {
+			s.SetIgnore(sourcechange.FieldRepositoryID)
+		}
+		if _, exists := u.create.mutation.Number(); exists {
+			s.SetIgnore(sourcechange.FieldNumber)
+		}
+		if _, exists := u.create.mutation.CreatedAt(); exists {
+			s.SetIgnore(sourcechange.FieldCreatedAt)
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.SourceChange.Create().
+//	    OnConflict(sql.ResolveWithIgnore()).
+//	    Exec(ctx)
+func (u *SourceChangeUpsertOne) Ignore() *SourceChangeUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *SourceChangeUpsertOne) DoNothing() *SourceChangeUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the SourceChangeCreate.OnConflict
+// documentation for more info.
+func (u *SourceChangeUpsertOne) Update(set func(*SourceChangeUpsert)) *SourceChangeUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&SourceChangeUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetTitle sets the "title" field.
+func (u *SourceChangeUpsertOne) SetTitle(v string) *SourceChangeUpsertOne {
+	return u.Update(func(s *SourceChangeUpsert) {
+		s.SetTitle(v)
+	})
+}
+
+// UpdateTitle sets the "title" field to the value that was provided on create.
+func (u *SourceChangeUpsertOne) UpdateTitle() *SourceChangeUpsertOne {
+	return u.Update(func(s *SourceChangeUpsert) {
+		s.UpdateTitle()
+	})
+}
+
+// SetBody sets the "body" field.
+func (u *SourceChangeUpsertOne) SetBody(v string) *SourceChangeUpsertOne {
+	return u.Update(func(s *SourceChangeUpsert) {
+		s.SetBody(v)
+	})
+}
+
+// UpdateBody sets the "body" field to the value that was provided on create.
+func (u *SourceChangeUpsertOne) UpdateBody() *SourceChangeUpsertOne {
+	return u.Update(func(s *SourceChangeUpsert) {
+		s.UpdateBody()
+	})
+}
+
+// SetURL sets the "url" field.
+func (u *SourceChangeUpsertOne) SetURL(v string) *SourceChangeUpsertOne {
+	return u.Update(func(s *SourceChangeUpsert) {
+		s.SetURL(v)
+	})
+}
+
+// UpdateURL sets the "url" field to the value that was provided on create.
+func (u *SourceChangeUpsertOne) UpdateURL() *SourceChangeUpsertOne {
+	return u.Update(func(s *SourceChangeUpsert) {
+		s.UpdateURL()
+	})
+}
+
+// SetAuthorLogin sets the "author_login" field.
+func (u *SourceChangeUpsertOne) SetAuthorLogin(v string) *SourceChangeUpsertOne {
+	return u.Update(func(s *SourceChangeUpsert) {
+		s.SetAuthorLogin(v)
+	})
+}
+
+// UpdateAuthorLogin sets the "author_login" field to the value that was provided on create.
+func (u *SourceChangeUpsertOne) UpdateAuthorLogin() *SourceChangeUpsertOne {
+	return u.Update(func(s *SourceChangeUpsert) {
+		s.UpdateAuthorLogin()
+	})
+}
+
+// ClearAuthorLogin clears the value of the "author_login" field.
+func (u *SourceChangeUpsertOne) ClearAuthorLogin() *SourceChangeUpsertOne {
+	return u.Update(func(s *SourceChangeUpsert) {
+		s.ClearAuthorLogin()
+	})
+}
+
+// SetLabels sets the "labels" field.
+func (u *SourceChangeUpsertOne) SetLabels(v []string) *SourceChangeUpsertOne {
+	return u.Update(func(s *SourceChangeUpsert) {
+		s.SetLabels(v)
+	})
+}
+
+// UpdateLabels sets the "labels" field to the value that was provided on create.
+func (u *SourceChangeUpsertOne) UpdateLabels() *SourceChangeUpsertOne {
+	return u.Update(func(s *SourceChangeUpsert) {
+		s.UpdateLabels()
+	})
+}
+
+// SetFiles sets the "files" field.
+func (u *SourceChangeUpsertOne) SetFiles(v []string) *SourceChangeUpsertOne {
+	return u.Update(func(s *SourceChangeUpsert) {
+		s.SetFiles(v)
+	})
+}
+
+// UpdateFiles sets the "files" field to the value that was provided on create.
+func (u *SourceChangeUpsertOne) UpdateFiles() *SourceChangeUpsertOne {
+	return u.Update(func(s *SourceChangeUpsert) {
+		s.UpdateFiles()
+	})
+}
+
+// SetImageUrls sets the "image_urls" field.
+func (u *SourceChangeUpsertOne) SetImageUrls(v []string) *SourceChangeUpsertOne {
+	return u.Update(func(s *SourceChangeUpsert) {
+		s.SetImageUrls(v)
+	})
+}
+
+// UpdateImageUrls sets the "image_urls" field to the value that was provided on create.
+func (u *SourceChangeUpsertOne) UpdateImageUrls() *SourceChangeUpsertOne {
+	return u.Update(func(s *SourceChangeUpsert) {
+		s.UpdateImageUrls()
+	})
+}
+
+// SetMergedAt sets the "merged_at" field.
+func (u *SourceChangeUpsertOne) SetMergedAt(v time.Time) *SourceChangeUpsertOne {
+	return u.Update(func(s *SourceChangeUpsert) {
+		s.SetMergedAt(v)
+	})
+}
+
+// UpdateMergedAt sets the "merged_at" field to the value that was provided on create.
+func (u *SourceChangeUpsertOne) UpdateMergedAt() *SourceChangeUpsertOne {
+	return u.Update(func(s *SourceChangeUpsert) {
+		s.UpdateMergedAt()
+	})
+}
+
+// SetReleaseID sets the "release_id" field.
+func (u *SourceChangeUpsertOne) SetReleaseID(v string) *SourceChangeUpsertOne {
+	return u.Update(func(s *SourceChangeUpsert) {
+		s.SetReleaseID(v)
+	})
+}
+
+// UpdateReleaseID sets the "release_id" field to the value that was provided on create.
+func (u *SourceChangeUpsertOne) UpdateReleaseID() *SourceChangeUpsertOne {
+	return u.Update(func(s *SourceChangeUpsert) {
+		s.UpdateReleaseID()
+	})
+}
+
+// ClearReleaseID clears the value of the "release_id" field.
+func (u *SourceChangeUpsertOne) ClearReleaseID() *SourceChangeUpsertOne {
+	return u.Update(func(s *SourceChangeUpsert) {
+		s.ClearReleaseID()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *SourceChangeUpsertOne) SetUpdatedAt(v time.Time) *SourceChangeUpsertOne {
+	return u.Update(func(s *SourceChangeUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *SourceChangeUpsertOne) UpdateUpdatedAt() *SourceChangeUpsertOne {
+	return u.Update(func(s *SourceChangeUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *SourceChangeUpsertOne) Exec(ctx context.Context) error {
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for SourceChangeCreate.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *SourceChangeUpsertOne) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// Exec executes the UPSERT query and returns the inserted/updated ID.
+func (u *SourceChangeUpsertOne) ID(ctx context.Context) (id string, err error) {
+	if u.create.driver.Dialect() == dialect.MySQL {
+		// In case of "ON CONFLICT", there is no way to get back non-numeric ID
+		// fields from the database since MySQL does not support the RETURNING clause.
+		return id, errors.New("ent: SourceChangeUpsertOne.ID is not supported by MySQL driver. Use SourceChangeUpsertOne.Exec instead")
+	}
+	node, err := u.create.Save(ctx)
+	if err != nil {
+		return id, err
+	}
+	return node.ID, nil
+}
+
+// IDX is like ID, but panics if an error occurs.
+func (u *SourceChangeUpsertOne) IDX(ctx context.Context) string {
+	id, err := u.ID(ctx)
+	if err != nil {
+		panic(err)
+	}
+	return id
+}
+
 // SourceChangeCreateBulk is the builder for creating many SourceChange entities in bulk.
 type SourceChangeCreateBulk struct {
 	config
 	err      error
 	builders []*SourceChangeCreate
+	conflict []sql.ConflictOption
 }
 
 // Save creates the SourceChange entities in the database.
@@ -390,6 +831,7 @@ func (_c *SourceChangeCreateBulk) Save(ctx context.Context) ([]*SourceChange, er
 					_, err = mutators[i+1].Mutate(root, _c.builders[i+1].mutation)
 				} else {
 					spec := &sqlgraph.BatchCreateSpec{Nodes: specs}
+					spec.OnConflict = _c.conflict
 					// Invoke the actual operation on the latest mutation in the chain.
 					if err = sqlgraph.BatchCreate(ctx, _c.driver, spec); err != nil {
 						if sqlgraph.IsConstraintError(err) {
@@ -436,6 +878,289 @@ func (_c *SourceChangeCreateBulk) Exec(ctx context.Context) error {
 // ExecX is like Exec, but panics if an error occurs.
 func (_c *SourceChangeCreateBulk) ExecX(ctx context.Context) {
 	if err := _c.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.SourceChange.CreateBulk(builders...).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.SourceChangeUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *SourceChangeCreateBulk) OnConflict(opts ...sql.ConflictOption) *SourceChangeUpsertBulk {
+	_c.conflict = opts
+	return &SourceChangeUpsertBulk{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.SourceChange.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *SourceChangeCreateBulk) OnConflictColumns(columns ...string) *SourceChangeUpsertBulk {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &SourceChangeUpsertBulk{
+		create: _c,
+	}
+}
+
+// SourceChangeUpsertBulk is the builder for "upsert"-ing
+// a bulk of SourceChange nodes.
+type SourceChangeUpsertBulk struct {
+	create *SourceChangeCreateBulk
+}
+
+// UpdateNewValues updates the mutable fields using the new values that
+// were set on create. Using this option is equivalent to using:
+//
+//	client.SourceChange.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(sourcechange.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *SourceChangeUpsertBulk) UpdateNewValues() *SourceChangeUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		for _, b := range u.create.builders {
+			if _, exists := b.mutation.ID(); exists {
+				s.SetIgnore(sourcechange.FieldID)
+			}
+			if _, exists := b.mutation.OrganizationID(); exists {
+				s.SetIgnore(sourcechange.FieldOrganizationID)
+			}
+			if _, exists := b.mutation.SourceAppID(); exists {
+				s.SetIgnore(sourcechange.FieldSourceAppID)
+			}
+			if _, exists := b.mutation.RepositoryID(); exists {
+				s.SetIgnore(sourcechange.FieldRepositoryID)
+			}
+			if _, exists := b.mutation.Number(); exists {
+				s.SetIgnore(sourcechange.FieldNumber)
+			}
+			if _, exists := b.mutation.CreatedAt(); exists {
+				s.SetIgnore(sourcechange.FieldCreatedAt)
+			}
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.SourceChange.Create().
+//		OnConflict(sql.ResolveWithIgnore()).
+//		Exec(ctx)
+func (u *SourceChangeUpsertBulk) Ignore() *SourceChangeUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *SourceChangeUpsertBulk) DoNothing() *SourceChangeUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the SourceChangeCreateBulk.OnConflict
+// documentation for more info.
+func (u *SourceChangeUpsertBulk) Update(set func(*SourceChangeUpsert)) *SourceChangeUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&SourceChangeUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetTitle sets the "title" field.
+func (u *SourceChangeUpsertBulk) SetTitle(v string) *SourceChangeUpsertBulk {
+	return u.Update(func(s *SourceChangeUpsert) {
+		s.SetTitle(v)
+	})
+}
+
+// UpdateTitle sets the "title" field to the value that was provided on create.
+func (u *SourceChangeUpsertBulk) UpdateTitle() *SourceChangeUpsertBulk {
+	return u.Update(func(s *SourceChangeUpsert) {
+		s.UpdateTitle()
+	})
+}
+
+// SetBody sets the "body" field.
+func (u *SourceChangeUpsertBulk) SetBody(v string) *SourceChangeUpsertBulk {
+	return u.Update(func(s *SourceChangeUpsert) {
+		s.SetBody(v)
+	})
+}
+
+// UpdateBody sets the "body" field to the value that was provided on create.
+func (u *SourceChangeUpsertBulk) UpdateBody() *SourceChangeUpsertBulk {
+	return u.Update(func(s *SourceChangeUpsert) {
+		s.UpdateBody()
+	})
+}
+
+// SetURL sets the "url" field.
+func (u *SourceChangeUpsertBulk) SetURL(v string) *SourceChangeUpsertBulk {
+	return u.Update(func(s *SourceChangeUpsert) {
+		s.SetURL(v)
+	})
+}
+
+// UpdateURL sets the "url" field to the value that was provided on create.
+func (u *SourceChangeUpsertBulk) UpdateURL() *SourceChangeUpsertBulk {
+	return u.Update(func(s *SourceChangeUpsert) {
+		s.UpdateURL()
+	})
+}
+
+// SetAuthorLogin sets the "author_login" field.
+func (u *SourceChangeUpsertBulk) SetAuthorLogin(v string) *SourceChangeUpsertBulk {
+	return u.Update(func(s *SourceChangeUpsert) {
+		s.SetAuthorLogin(v)
+	})
+}
+
+// UpdateAuthorLogin sets the "author_login" field to the value that was provided on create.
+func (u *SourceChangeUpsertBulk) UpdateAuthorLogin() *SourceChangeUpsertBulk {
+	return u.Update(func(s *SourceChangeUpsert) {
+		s.UpdateAuthorLogin()
+	})
+}
+
+// ClearAuthorLogin clears the value of the "author_login" field.
+func (u *SourceChangeUpsertBulk) ClearAuthorLogin() *SourceChangeUpsertBulk {
+	return u.Update(func(s *SourceChangeUpsert) {
+		s.ClearAuthorLogin()
+	})
+}
+
+// SetLabels sets the "labels" field.
+func (u *SourceChangeUpsertBulk) SetLabels(v []string) *SourceChangeUpsertBulk {
+	return u.Update(func(s *SourceChangeUpsert) {
+		s.SetLabels(v)
+	})
+}
+
+// UpdateLabels sets the "labels" field to the value that was provided on create.
+func (u *SourceChangeUpsertBulk) UpdateLabels() *SourceChangeUpsertBulk {
+	return u.Update(func(s *SourceChangeUpsert) {
+		s.UpdateLabels()
+	})
+}
+
+// SetFiles sets the "files" field.
+func (u *SourceChangeUpsertBulk) SetFiles(v []string) *SourceChangeUpsertBulk {
+	return u.Update(func(s *SourceChangeUpsert) {
+		s.SetFiles(v)
+	})
+}
+
+// UpdateFiles sets the "files" field to the value that was provided on create.
+func (u *SourceChangeUpsertBulk) UpdateFiles() *SourceChangeUpsertBulk {
+	return u.Update(func(s *SourceChangeUpsert) {
+		s.UpdateFiles()
+	})
+}
+
+// SetImageUrls sets the "image_urls" field.
+func (u *SourceChangeUpsertBulk) SetImageUrls(v []string) *SourceChangeUpsertBulk {
+	return u.Update(func(s *SourceChangeUpsert) {
+		s.SetImageUrls(v)
+	})
+}
+
+// UpdateImageUrls sets the "image_urls" field to the value that was provided on create.
+func (u *SourceChangeUpsertBulk) UpdateImageUrls() *SourceChangeUpsertBulk {
+	return u.Update(func(s *SourceChangeUpsert) {
+		s.UpdateImageUrls()
+	})
+}
+
+// SetMergedAt sets the "merged_at" field.
+func (u *SourceChangeUpsertBulk) SetMergedAt(v time.Time) *SourceChangeUpsertBulk {
+	return u.Update(func(s *SourceChangeUpsert) {
+		s.SetMergedAt(v)
+	})
+}
+
+// UpdateMergedAt sets the "merged_at" field to the value that was provided on create.
+func (u *SourceChangeUpsertBulk) UpdateMergedAt() *SourceChangeUpsertBulk {
+	return u.Update(func(s *SourceChangeUpsert) {
+		s.UpdateMergedAt()
+	})
+}
+
+// SetReleaseID sets the "release_id" field.
+func (u *SourceChangeUpsertBulk) SetReleaseID(v string) *SourceChangeUpsertBulk {
+	return u.Update(func(s *SourceChangeUpsert) {
+		s.SetReleaseID(v)
+	})
+}
+
+// UpdateReleaseID sets the "release_id" field to the value that was provided on create.
+func (u *SourceChangeUpsertBulk) UpdateReleaseID() *SourceChangeUpsertBulk {
+	return u.Update(func(s *SourceChangeUpsert) {
+		s.UpdateReleaseID()
+	})
+}
+
+// ClearReleaseID clears the value of the "release_id" field.
+func (u *SourceChangeUpsertBulk) ClearReleaseID() *SourceChangeUpsertBulk {
+	return u.Update(func(s *SourceChangeUpsert) {
+		s.ClearReleaseID()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *SourceChangeUpsertBulk) SetUpdatedAt(v time.Time) *SourceChangeUpsertBulk {
+	return u.Update(func(s *SourceChangeUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *SourceChangeUpsertBulk) UpdateUpdatedAt() *SourceChangeUpsertBulk {
+	return u.Update(func(s *SourceChangeUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *SourceChangeUpsertBulk) Exec(ctx context.Context) error {
+	if u.create.err != nil {
+		return u.create.err
+	}
+	for i, b := range u.create.builders {
+		if len(b.conflict) != 0 {
+			return fmt.Errorf("ent: OnConflict was set for builder %d. Set it on the SourceChangeCreateBulk instead", i)
+		}
+	}
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for SourceChangeCreateBulk.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *SourceChangeUpsertBulk) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
 		panic(err)
 	}
 }

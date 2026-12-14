@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"time"
 
+	"entgo.io/ent/dialect"
+	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/schema"
@@ -19,6 +21,7 @@ type SocialOAuthStartCreate struct {
 	config
 	mutation *SocialOAuthStartMutation
 	hooks    []Hook
+	conflict []sql.ConflictOption
 }
 
 // SetOrganizationID sets the "organization_id" field.
@@ -364,6 +367,7 @@ func (_c *SocialOAuthStartCreate) createSpec() (*SocialOAuthStart, *sqlgraph.Cre
 		_node = &SocialOAuthStart{config: _c.config}
 		_spec = sqlgraph.NewCreateSpec(socialoauthstart.Table, sqlgraph.NewFieldSpec(socialoauthstart.FieldID, field.TypeString))
 	)
+	_spec.OnConflict = _c.conflict
 	if id, ok := _c.mutation.ID(); ok {
 		_node.ID = id
 		_spec.ID.Value = id
@@ -443,11 +447,404 @@ func (_c *SocialOAuthStartCreate) createSpec() (*SocialOAuthStart, *sqlgraph.Cre
 	return _node, _spec
 }
 
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.SocialOAuthStart.Create().
+//		SetOrganizationID(v).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.SocialOAuthStartUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *SocialOAuthStartCreate) OnConflict(opts ...sql.ConflictOption) *SocialOAuthStartUpsertOne {
+	_c.conflict = opts
+	return &SocialOAuthStartUpsertOne{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.SocialOAuthStart.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *SocialOAuthStartCreate) OnConflictColumns(columns ...string) *SocialOAuthStartUpsertOne {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &SocialOAuthStartUpsertOne{
+		create: _c,
+	}
+}
+
+type (
+	// SocialOAuthStartUpsertOne is the builder for "upsert"-ing
+	//  one SocialOAuthStart node.
+	SocialOAuthStartUpsertOne struct {
+		create *SocialOAuthStartCreate
+	}
+
+	// SocialOAuthStartUpsert is the "OnConflict" setter.
+	SocialOAuthStartUpsert struct {
+		*sql.UpdateSet
+	}
+)
+
+// SetIntegrationID sets the "integration_id" field.
+func (u *SocialOAuthStartUpsert) SetIntegrationID(v string) *SocialOAuthStartUpsert {
+	u.Set(socialoauthstart.FieldIntegrationID, v)
+	return u
+}
+
+// UpdateIntegrationID sets the "integration_id" field to the value that was provided on create.
+func (u *SocialOAuthStartUpsert) UpdateIntegrationID() *SocialOAuthStartUpsert {
+	u.SetExcluded(socialoauthstart.FieldIntegrationID)
+	return u
+}
+
+// ClearIntegrationID clears the value of the "integration_id" field.
+func (u *SocialOAuthStartUpsert) ClearIntegrationID() *SocialOAuthStartUpsert {
+	u.SetNull(socialoauthstart.FieldIntegrationID)
+	return u
+}
+
+// SetCreatedSocialSetID sets the "created_social_set_id" field.
+func (u *SocialOAuthStartUpsert) SetCreatedSocialSetID(v string) *SocialOAuthStartUpsert {
+	u.Set(socialoauthstart.FieldCreatedSocialSetID, v)
+	return u
+}
+
+// UpdateCreatedSocialSetID sets the "created_social_set_id" field to the value that was provided on create.
+func (u *SocialOAuthStartUpsert) UpdateCreatedSocialSetID() *SocialOAuthStartUpsert {
+	u.SetExcluded(socialoauthstart.FieldCreatedSocialSetID)
+	return u
+}
+
+// ClearCreatedSocialSetID clears the value of the "created_social_set_id" field.
+func (u *SocialOAuthStartUpsert) ClearCreatedSocialSetID() *SocialOAuthStartUpsert {
+	u.SetNull(socialoauthstart.FieldCreatedSocialSetID)
+	return u
+}
+
+// SetExchangeStatus sets the "exchange_status" field.
+func (u *SocialOAuthStartUpsert) SetExchangeStatus(v socialoauthstart.ExchangeStatus) *SocialOAuthStartUpsert {
+	u.Set(socialoauthstart.FieldExchangeStatus, v)
+	return u
+}
+
+// UpdateExchangeStatus sets the "exchange_status" field to the value that was provided on create.
+func (u *SocialOAuthStartUpsert) UpdateExchangeStatus() *SocialOAuthStartUpsert {
+	u.SetExcluded(socialoauthstart.FieldExchangeStatus)
+	return u
+}
+
+// SetExchangeReceipt sets the "exchange_receipt" field.
+func (u *SocialOAuthStartUpsert) SetExchangeReceipt(v schema.SocialOAuthExchange) *SocialOAuthStartUpsert {
+	u.Set(socialoauthstart.FieldExchangeReceipt, v)
+	return u
+}
+
+// UpdateExchangeReceipt sets the "exchange_receipt" field to the value that was provided on create.
+func (u *SocialOAuthStartUpsert) UpdateExchangeReceipt() *SocialOAuthStartUpsert {
+	u.SetExcluded(socialoauthstart.FieldExchangeReceipt)
+	return u
+}
+
+// ClearExchangeReceipt clears the value of the "exchange_receipt" field.
+func (u *SocialOAuthStartUpsert) ClearExchangeReceipt() *SocialOAuthStartUpsert {
+	u.SetNull(socialoauthstart.FieldExchangeReceipt)
+	return u
+}
+
+// SetCompletedConnectionID sets the "completed_connection_id" field.
+func (u *SocialOAuthStartUpsert) SetCompletedConnectionID(v string) *SocialOAuthStartUpsert {
+	u.Set(socialoauthstart.FieldCompletedConnectionID, v)
+	return u
+}
+
+// UpdateCompletedConnectionID sets the "completed_connection_id" field to the value that was provided on create.
+func (u *SocialOAuthStartUpsert) UpdateCompletedConnectionID() *SocialOAuthStartUpsert {
+	u.SetExcluded(socialoauthstart.FieldCompletedConnectionID)
+	return u
+}
+
+// ClearCompletedConnectionID clears the value of the "completed_connection_id" field.
+func (u *SocialOAuthStartUpsert) ClearCompletedConnectionID() *SocialOAuthStartUpsert {
+	u.SetNull(socialoauthstart.FieldCompletedConnectionID)
+	return u
+}
+
+// SetCompletedAt sets the "completed_at" field.
+func (u *SocialOAuthStartUpsert) SetCompletedAt(v time.Time) *SocialOAuthStartUpsert {
+	u.Set(socialoauthstart.FieldCompletedAt, v)
+	return u
+}
+
+// UpdateCompletedAt sets the "completed_at" field to the value that was provided on create.
+func (u *SocialOAuthStartUpsert) UpdateCompletedAt() *SocialOAuthStartUpsert {
+	u.SetExcluded(socialoauthstart.FieldCompletedAt)
+	return u
+}
+
+// ClearCompletedAt clears the value of the "completed_at" field.
+func (u *SocialOAuthStartUpsert) ClearCompletedAt() *SocialOAuthStartUpsert {
+	u.SetNull(socialoauthstart.FieldCompletedAt)
+	return u
+}
+
+// UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
+// Using this option is equivalent to using:
+//
+//	client.SocialOAuthStart.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(socialoauthstart.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *SocialOAuthStartUpsertOne) UpdateNewValues() *SocialOAuthStartUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		if _, exists := u.create.mutation.ID(); exists {
+			s.SetIgnore(socialoauthstart.FieldID)
+		}
+		if _, exists := u.create.mutation.OrganizationID(); exists {
+			s.SetIgnore(socialoauthstart.FieldOrganizationID)
+		}
+		if _, exists := u.create.mutation.UserID(); exists {
+			s.SetIgnore(socialoauthstart.FieldUserID)
+		}
+		if _, exists := u.create.mutation.SessionID(); exists {
+			s.SetIgnore(socialoauthstart.FieldSessionID)
+		}
+		if _, exists := u.create.mutation.Provider(); exists {
+			s.SetIgnore(socialoauthstart.FieldProvider)
+		}
+		if _, exists := u.create.mutation.SecretReference(); exists {
+			s.SetIgnore(socialoauthstart.FieldSecretReference)
+		}
+		if _, exists := u.create.mutation.SocialSetID(); exists {
+			s.SetIgnore(socialoauthstart.FieldSocialSetID)
+		}
+		if _, exists := u.create.mutation.Operation(); exists {
+			s.SetIgnore(socialoauthstart.FieldOperation)
+		}
+		if _, exists := u.create.mutation.CreationVisibility(); exists {
+			s.SetIgnore(socialoauthstart.FieldCreationVisibility)
+		}
+		if _, exists := u.create.mutation.ExpectedConnectionID(); exists {
+			s.SetIgnore(socialoauthstart.FieldExpectedConnectionID)
+		}
+		if _, exists := u.create.mutation.ReturnPath(); exists {
+			s.SetIgnore(socialoauthstart.FieldReturnPath)
+		}
+		if _, exists := u.create.mutation.ExpiresAt(); exists {
+			s.SetIgnore(socialoauthstart.FieldExpiresAt)
+		}
+		if _, exists := u.create.mutation.CreatedAt(); exists {
+			s.SetIgnore(socialoauthstart.FieldCreatedAt)
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.SocialOAuthStart.Create().
+//	    OnConflict(sql.ResolveWithIgnore()).
+//	    Exec(ctx)
+func (u *SocialOAuthStartUpsertOne) Ignore() *SocialOAuthStartUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *SocialOAuthStartUpsertOne) DoNothing() *SocialOAuthStartUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the SocialOAuthStartCreate.OnConflict
+// documentation for more info.
+func (u *SocialOAuthStartUpsertOne) Update(set func(*SocialOAuthStartUpsert)) *SocialOAuthStartUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&SocialOAuthStartUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetIntegrationID sets the "integration_id" field.
+func (u *SocialOAuthStartUpsertOne) SetIntegrationID(v string) *SocialOAuthStartUpsertOne {
+	return u.Update(func(s *SocialOAuthStartUpsert) {
+		s.SetIntegrationID(v)
+	})
+}
+
+// UpdateIntegrationID sets the "integration_id" field to the value that was provided on create.
+func (u *SocialOAuthStartUpsertOne) UpdateIntegrationID() *SocialOAuthStartUpsertOne {
+	return u.Update(func(s *SocialOAuthStartUpsert) {
+		s.UpdateIntegrationID()
+	})
+}
+
+// ClearIntegrationID clears the value of the "integration_id" field.
+func (u *SocialOAuthStartUpsertOne) ClearIntegrationID() *SocialOAuthStartUpsertOne {
+	return u.Update(func(s *SocialOAuthStartUpsert) {
+		s.ClearIntegrationID()
+	})
+}
+
+// SetCreatedSocialSetID sets the "created_social_set_id" field.
+func (u *SocialOAuthStartUpsertOne) SetCreatedSocialSetID(v string) *SocialOAuthStartUpsertOne {
+	return u.Update(func(s *SocialOAuthStartUpsert) {
+		s.SetCreatedSocialSetID(v)
+	})
+}
+
+// UpdateCreatedSocialSetID sets the "created_social_set_id" field to the value that was provided on create.
+func (u *SocialOAuthStartUpsertOne) UpdateCreatedSocialSetID() *SocialOAuthStartUpsertOne {
+	return u.Update(func(s *SocialOAuthStartUpsert) {
+		s.UpdateCreatedSocialSetID()
+	})
+}
+
+// ClearCreatedSocialSetID clears the value of the "created_social_set_id" field.
+func (u *SocialOAuthStartUpsertOne) ClearCreatedSocialSetID() *SocialOAuthStartUpsertOne {
+	return u.Update(func(s *SocialOAuthStartUpsert) {
+		s.ClearCreatedSocialSetID()
+	})
+}
+
+// SetExchangeStatus sets the "exchange_status" field.
+func (u *SocialOAuthStartUpsertOne) SetExchangeStatus(v socialoauthstart.ExchangeStatus) *SocialOAuthStartUpsertOne {
+	return u.Update(func(s *SocialOAuthStartUpsert) {
+		s.SetExchangeStatus(v)
+	})
+}
+
+// UpdateExchangeStatus sets the "exchange_status" field to the value that was provided on create.
+func (u *SocialOAuthStartUpsertOne) UpdateExchangeStatus() *SocialOAuthStartUpsertOne {
+	return u.Update(func(s *SocialOAuthStartUpsert) {
+		s.UpdateExchangeStatus()
+	})
+}
+
+// SetExchangeReceipt sets the "exchange_receipt" field.
+func (u *SocialOAuthStartUpsertOne) SetExchangeReceipt(v schema.SocialOAuthExchange) *SocialOAuthStartUpsertOne {
+	return u.Update(func(s *SocialOAuthStartUpsert) {
+		s.SetExchangeReceipt(v)
+	})
+}
+
+// UpdateExchangeReceipt sets the "exchange_receipt" field to the value that was provided on create.
+func (u *SocialOAuthStartUpsertOne) UpdateExchangeReceipt() *SocialOAuthStartUpsertOne {
+	return u.Update(func(s *SocialOAuthStartUpsert) {
+		s.UpdateExchangeReceipt()
+	})
+}
+
+// ClearExchangeReceipt clears the value of the "exchange_receipt" field.
+func (u *SocialOAuthStartUpsertOne) ClearExchangeReceipt() *SocialOAuthStartUpsertOne {
+	return u.Update(func(s *SocialOAuthStartUpsert) {
+		s.ClearExchangeReceipt()
+	})
+}
+
+// SetCompletedConnectionID sets the "completed_connection_id" field.
+func (u *SocialOAuthStartUpsertOne) SetCompletedConnectionID(v string) *SocialOAuthStartUpsertOne {
+	return u.Update(func(s *SocialOAuthStartUpsert) {
+		s.SetCompletedConnectionID(v)
+	})
+}
+
+// UpdateCompletedConnectionID sets the "completed_connection_id" field to the value that was provided on create.
+func (u *SocialOAuthStartUpsertOne) UpdateCompletedConnectionID() *SocialOAuthStartUpsertOne {
+	return u.Update(func(s *SocialOAuthStartUpsert) {
+		s.UpdateCompletedConnectionID()
+	})
+}
+
+// ClearCompletedConnectionID clears the value of the "completed_connection_id" field.
+func (u *SocialOAuthStartUpsertOne) ClearCompletedConnectionID() *SocialOAuthStartUpsertOne {
+	return u.Update(func(s *SocialOAuthStartUpsert) {
+		s.ClearCompletedConnectionID()
+	})
+}
+
+// SetCompletedAt sets the "completed_at" field.
+func (u *SocialOAuthStartUpsertOne) SetCompletedAt(v time.Time) *SocialOAuthStartUpsertOne {
+	return u.Update(func(s *SocialOAuthStartUpsert) {
+		s.SetCompletedAt(v)
+	})
+}
+
+// UpdateCompletedAt sets the "completed_at" field to the value that was provided on create.
+func (u *SocialOAuthStartUpsertOne) UpdateCompletedAt() *SocialOAuthStartUpsertOne {
+	return u.Update(func(s *SocialOAuthStartUpsert) {
+		s.UpdateCompletedAt()
+	})
+}
+
+// ClearCompletedAt clears the value of the "completed_at" field.
+func (u *SocialOAuthStartUpsertOne) ClearCompletedAt() *SocialOAuthStartUpsertOne {
+	return u.Update(func(s *SocialOAuthStartUpsert) {
+		s.ClearCompletedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *SocialOAuthStartUpsertOne) Exec(ctx context.Context) error {
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for SocialOAuthStartCreate.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *SocialOAuthStartUpsertOne) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// Exec executes the UPSERT query and returns the inserted/updated ID.
+func (u *SocialOAuthStartUpsertOne) ID(ctx context.Context) (id string, err error) {
+	if u.create.driver.Dialect() == dialect.MySQL {
+		// In case of "ON CONFLICT", there is no way to get back non-numeric ID
+		// fields from the database since MySQL does not support the RETURNING clause.
+		return id, errors.New("ent: SocialOAuthStartUpsertOne.ID is not supported by MySQL driver. Use SocialOAuthStartUpsertOne.Exec instead")
+	}
+	node, err := u.create.Save(ctx)
+	if err != nil {
+		return id, err
+	}
+	return node.ID, nil
+}
+
+// IDX is like ID, but panics if an error occurs.
+func (u *SocialOAuthStartUpsertOne) IDX(ctx context.Context) string {
+	id, err := u.ID(ctx)
+	if err != nil {
+		panic(err)
+	}
+	return id
+}
+
 // SocialOAuthStartCreateBulk is the builder for creating many SocialOAuthStart entities in bulk.
 type SocialOAuthStartCreateBulk struct {
 	config
 	err      error
 	builders []*SocialOAuthStartCreate
+	conflict []sql.ConflictOption
 }
 
 // Save creates the SocialOAuthStart entities in the database.
@@ -477,6 +874,7 @@ func (_c *SocialOAuthStartCreateBulk) Save(ctx context.Context) ([]*SocialOAuthS
 					_, err = mutators[i+1].Mutate(root, _c.builders[i+1].mutation)
 				} else {
 					spec := &sqlgraph.BatchCreateSpec{Nodes: specs}
+					spec.OnConflict = _c.conflict
 					// Invoke the actual operation on the latest mutation in the chain.
 					if err = sqlgraph.BatchCreate(ctx, _c.driver, spec); err != nil {
 						if sqlgraph.IsConstraintError(err) {
@@ -523,6 +921,275 @@ func (_c *SocialOAuthStartCreateBulk) Exec(ctx context.Context) error {
 // ExecX is like Exec, but panics if an error occurs.
 func (_c *SocialOAuthStartCreateBulk) ExecX(ctx context.Context) {
 	if err := _c.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.SocialOAuthStart.CreateBulk(builders...).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.SocialOAuthStartUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *SocialOAuthStartCreateBulk) OnConflict(opts ...sql.ConflictOption) *SocialOAuthStartUpsertBulk {
+	_c.conflict = opts
+	return &SocialOAuthStartUpsertBulk{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.SocialOAuthStart.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *SocialOAuthStartCreateBulk) OnConflictColumns(columns ...string) *SocialOAuthStartUpsertBulk {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &SocialOAuthStartUpsertBulk{
+		create: _c,
+	}
+}
+
+// SocialOAuthStartUpsertBulk is the builder for "upsert"-ing
+// a bulk of SocialOAuthStart nodes.
+type SocialOAuthStartUpsertBulk struct {
+	create *SocialOAuthStartCreateBulk
+}
+
+// UpdateNewValues updates the mutable fields using the new values that
+// were set on create. Using this option is equivalent to using:
+//
+//	client.SocialOAuthStart.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(socialoauthstart.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *SocialOAuthStartUpsertBulk) UpdateNewValues() *SocialOAuthStartUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		for _, b := range u.create.builders {
+			if _, exists := b.mutation.ID(); exists {
+				s.SetIgnore(socialoauthstart.FieldID)
+			}
+			if _, exists := b.mutation.OrganizationID(); exists {
+				s.SetIgnore(socialoauthstart.FieldOrganizationID)
+			}
+			if _, exists := b.mutation.UserID(); exists {
+				s.SetIgnore(socialoauthstart.FieldUserID)
+			}
+			if _, exists := b.mutation.SessionID(); exists {
+				s.SetIgnore(socialoauthstart.FieldSessionID)
+			}
+			if _, exists := b.mutation.Provider(); exists {
+				s.SetIgnore(socialoauthstart.FieldProvider)
+			}
+			if _, exists := b.mutation.SecretReference(); exists {
+				s.SetIgnore(socialoauthstart.FieldSecretReference)
+			}
+			if _, exists := b.mutation.SocialSetID(); exists {
+				s.SetIgnore(socialoauthstart.FieldSocialSetID)
+			}
+			if _, exists := b.mutation.Operation(); exists {
+				s.SetIgnore(socialoauthstart.FieldOperation)
+			}
+			if _, exists := b.mutation.CreationVisibility(); exists {
+				s.SetIgnore(socialoauthstart.FieldCreationVisibility)
+			}
+			if _, exists := b.mutation.ExpectedConnectionID(); exists {
+				s.SetIgnore(socialoauthstart.FieldExpectedConnectionID)
+			}
+			if _, exists := b.mutation.ReturnPath(); exists {
+				s.SetIgnore(socialoauthstart.FieldReturnPath)
+			}
+			if _, exists := b.mutation.ExpiresAt(); exists {
+				s.SetIgnore(socialoauthstart.FieldExpiresAt)
+			}
+			if _, exists := b.mutation.CreatedAt(); exists {
+				s.SetIgnore(socialoauthstart.FieldCreatedAt)
+			}
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.SocialOAuthStart.Create().
+//		OnConflict(sql.ResolveWithIgnore()).
+//		Exec(ctx)
+func (u *SocialOAuthStartUpsertBulk) Ignore() *SocialOAuthStartUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *SocialOAuthStartUpsertBulk) DoNothing() *SocialOAuthStartUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the SocialOAuthStartCreateBulk.OnConflict
+// documentation for more info.
+func (u *SocialOAuthStartUpsertBulk) Update(set func(*SocialOAuthStartUpsert)) *SocialOAuthStartUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&SocialOAuthStartUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetIntegrationID sets the "integration_id" field.
+func (u *SocialOAuthStartUpsertBulk) SetIntegrationID(v string) *SocialOAuthStartUpsertBulk {
+	return u.Update(func(s *SocialOAuthStartUpsert) {
+		s.SetIntegrationID(v)
+	})
+}
+
+// UpdateIntegrationID sets the "integration_id" field to the value that was provided on create.
+func (u *SocialOAuthStartUpsertBulk) UpdateIntegrationID() *SocialOAuthStartUpsertBulk {
+	return u.Update(func(s *SocialOAuthStartUpsert) {
+		s.UpdateIntegrationID()
+	})
+}
+
+// ClearIntegrationID clears the value of the "integration_id" field.
+func (u *SocialOAuthStartUpsertBulk) ClearIntegrationID() *SocialOAuthStartUpsertBulk {
+	return u.Update(func(s *SocialOAuthStartUpsert) {
+		s.ClearIntegrationID()
+	})
+}
+
+// SetCreatedSocialSetID sets the "created_social_set_id" field.
+func (u *SocialOAuthStartUpsertBulk) SetCreatedSocialSetID(v string) *SocialOAuthStartUpsertBulk {
+	return u.Update(func(s *SocialOAuthStartUpsert) {
+		s.SetCreatedSocialSetID(v)
+	})
+}
+
+// UpdateCreatedSocialSetID sets the "created_social_set_id" field to the value that was provided on create.
+func (u *SocialOAuthStartUpsertBulk) UpdateCreatedSocialSetID() *SocialOAuthStartUpsertBulk {
+	return u.Update(func(s *SocialOAuthStartUpsert) {
+		s.UpdateCreatedSocialSetID()
+	})
+}
+
+// ClearCreatedSocialSetID clears the value of the "created_social_set_id" field.
+func (u *SocialOAuthStartUpsertBulk) ClearCreatedSocialSetID() *SocialOAuthStartUpsertBulk {
+	return u.Update(func(s *SocialOAuthStartUpsert) {
+		s.ClearCreatedSocialSetID()
+	})
+}
+
+// SetExchangeStatus sets the "exchange_status" field.
+func (u *SocialOAuthStartUpsertBulk) SetExchangeStatus(v socialoauthstart.ExchangeStatus) *SocialOAuthStartUpsertBulk {
+	return u.Update(func(s *SocialOAuthStartUpsert) {
+		s.SetExchangeStatus(v)
+	})
+}
+
+// UpdateExchangeStatus sets the "exchange_status" field to the value that was provided on create.
+func (u *SocialOAuthStartUpsertBulk) UpdateExchangeStatus() *SocialOAuthStartUpsertBulk {
+	return u.Update(func(s *SocialOAuthStartUpsert) {
+		s.UpdateExchangeStatus()
+	})
+}
+
+// SetExchangeReceipt sets the "exchange_receipt" field.
+func (u *SocialOAuthStartUpsertBulk) SetExchangeReceipt(v schema.SocialOAuthExchange) *SocialOAuthStartUpsertBulk {
+	return u.Update(func(s *SocialOAuthStartUpsert) {
+		s.SetExchangeReceipt(v)
+	})
+}
+
+// UpdateExchangeReceipt sets the "exchange_receipt" field to the value that was provided on create.
+func (u *SocialOAuthStartUpsertBulk) UpdateExchangeReceipt() *SocialOAuthStartUpsertBulk {
+	return u.Update(func(s *SocialOAuthStartUpsert) {
+		s.UpdateExchangeReceipt()
+	})
+}
+
+// ClearExchangeReceipt clears the value of the "exchange_receipt" field.
+func (u *SocialOAuthStartUpsertBulk) ClearExchangeReceipt() *SocialOAuthStartUpsertBulk {
+	return u.Update(func(s *SocialOAuthStartUpsert) {
+		s.ClearExchangeReceipt()
+	})
+}
+
+// SetCompletedConnectionID sets the "completed_connection_id" field.
+func (u *SocialOAuthStartUpsertBulk) SetCompletedConnectionID(v string) *SocialOAuthStartUpsertBulk {
+	return u.Update(func(s *SocialOAuthStartUpsert) {
+		s.SetCompletedConnectionID(v)
+	})
+}
+
+// UpdateCompletedConnectionID sets the "completed_connection_id" field to the value that was provided on create.
+func (u *SocialOAuthStartUpsertBulk) UpdateCompletedConnectionID() *SocialOAuthStartUpsertBulk {
+	return u.Update(func(s *SocialOAuthStartUpsert) {
+		s.UpdateCompletedConnectionID()
+	})
+}
+
+// ClearCompletedConnectionID clears the value of the "completed_connection_id" field.
+func (u *SocialOAuthStartUpsertBulk) ClearCompletedConnectionID() *SocialOAuthStartUpsertBulk {
+	return u.Update(func(s *SocialOAuthStartUpsert) {
+		s.ClearCompletedConnectionID()
+	})
+}
+
+// SetCompletedAt sets the "completed_at" field.
+func (u *SocialOAuthStartUpsertBulk) SetCompletedAt(v time.Time) *SocialOAuthStartUpsertBulk {
+	return u.Update(func(s *SocialOAuthStartUpsert) {
+		s.SetCompletedAt(v)
+	})
+}
+
+// UpdateCompletedAt sets the "completed_at" field to the value that was provided on create.
+func (u *SocialOAuthStartUpsertBulk) UpdateCompletedAt() *SocialOAuthStartUpsertBulk {
+	return u.Update(func(s *SocialOAuthStartUpsert) {
+		s.UpdateCompletedAt()
+	})
+}
+
+// ClearCompletedAt clears the value of the "completed_at" field.
+func (u *SocialOAuthStartUpsertBulk) ClearCompletedAt() *SocialOAuthStartUpsertBulk {
+	return u.Update(func(s *SocialOAuthStartUpsert) {
+		s.ClearCompletedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *SocialOAuthStartUpsertBulk) Exec(ctx context.Context) error {
+	if u.create.err != nil {
+		return u.create.err
+	}
+	for i, b := range u.create.builders {
+		if len(b.conflict) != 0 {
+			return fmt.Errorf("ent: OnConflict was set for builder %d. Set it on the SocialOAuthStartCreateBulk instead", i)
+		}
+	}
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for SocialOAuthStartCreateBulk.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *SocialOAuthStartUpsertBulk) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
 		panic(err)
 	}
 }

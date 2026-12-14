@@ -17,8 +17,9 @@ import (
 // KitMemberUpdate is the builder for updating KitMember entities.
 type KitMemberUpdate struct {
 	config
-	hooks    []Hook
-	mutation *KitMemberMutation
+	hooks     []Hook
+	mutation  *KitMemberMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the KitMemberUpdate builder.
@@ -59,6 +60,12 @@ func (_u *KitMemberUpdate) ExecX(ctx context.Context) {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *KitMemberUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *KitMemberUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *KitMemberUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	_spec := sqlgraph.NewUpdateSpec(kitmember.Table, kitmember.Columns, sqlgraph.NewFieldSpec(kitmember.FieldID, field.TypeString))
 	if ps := _u.mutation.predicates; len(ps) > 0 {
@@ -68,6 +75,7 @@ func (_u *KitMemberUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 			}
 		}
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{kitmember.Label}
@@ -83,9 +91,10 @@ func (_u *KitMemberUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 // KitMemberUpdateOne is the builder for updating a single KitMember entity.
 type KitMemberUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *KitMemberMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *KitMemberMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Mutation returns the KitMemberMutation object of the builder.
@@ -133,6 +142,12 @@ func (_u *KitMemberUpdateOne) ExecX(ctx context.Context) {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *KitMemberUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *KitMemberUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *KitMemberUpdateOne) sqlSave(ctx context.Context) (_node *KitMember, err error) {
 	_spec := sqlgraph.NewUpdateSpec(kitmember.Table, kitmember.Columns, sqlgraph.NewFieldSpec(kitmember.FieldID, field.TypeString))
 	id, ok := _u.mutation.ID()
@@ -159,6 +174,7 @@ func (_u *KitMemberUpdateOne) sqlSave(ctx context.Context) (_node *KitMember, er
 			}
 		}
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &KitMember{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

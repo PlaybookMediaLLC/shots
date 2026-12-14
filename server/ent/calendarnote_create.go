@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"time"
 
+	"entgo.io/ent/dialect"
+	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/calendarnote"
@@ -18,6 +20,7 @@ type CalendarNoteCreate struct {
 	config
 	mutation *CalendarNoteMutation
 	hooks    []Hook
+	conflict []sql.ConflictOption
 }
 
 // SetOrganizationID sets the "organization_id" field.
@@ -188,6 +191,7 @@ func (_c *CalendarNoteCreate) createSpec() (*CalendarNote, *sqlgraph.CreateSpec)
 		_node = &CalendarNote{config: _c.config}
 		_spec = sqlgraph.NewCreateSpec(calendarnote.Table, sqlgraph.NewFieldSpec(calendarnote.FieldID, field.TypeString))
 	)
+	_spec.OnConflict = _c.conflict
 	if id, ok := _c.mutation.ID(); ok {
 		_node.ID = id
 		_spec.ID.Value = id
@@ -223,11 +227,237 @@ func (_c *CalendarNoteCreate) createSpec() (*CalendarNote, *sqlgraph.CreateSpec)
 	return _node, _spec
 }
 
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.CalendarNote.Create().
+//		SetOrganizationID(v).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.CalendarNoteUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *CalendarNoteCreate) OnConflict(opts ...sql.ConflictOption) *CalendarNoteUpsertOne {
+	_c.conflict = opts
+	return &CalendarNoteUpsertOne{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.CalendarNote.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *CalendarNoteCreate) OnConflictColumns(columns ...string) *CalendarNoteUpsertOne {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &CalendarNoteUpsertOne{
+		create: _c,
+	}
+}
+
+type (
+	// CalendarNoteUpsertOne is the builder for "upsert"-ing
+	//  one CalendarNote node.
+	CalendarNoteUpsertOne struct {
+		create *CalendarNoteCreate
+	}
+
+	// CalendarNoteUpsert is the "OnConflict" setter.
+	CalendarNoteUpsert struct {
+		*sql.UpdateSet
+	}
+)
+
+// SetTitle sets the "title" field.
+func (u *CalendarNoteUpsert) SetTitle(v string) *CalendarNoteUpsert {
+	u.Set(calendarnote.FieldTitle, v)
+	return u
+}
+
+// UpdateTitle sets the "title" field to the value that was provided on create.
+func (u *CalendarNoteUpsert) UpdateTitle() *CalendarNoteUpsert {
+	u.SetExcluded(calendarnote.FieldTitle)
+	return u
+}
+
+// SetColor sets the "color" field.
+func (u *CalendarNoteUpsert) SetColor(v calendarnote.Color) *CalendarNoteUpsert {
+	u.Set(calendarnote.FieldColor, v)
+	return u
+}
+
+// UpdateColor sets the "color" field to the value that was provided on create.
+func (u *CalendarNoteUpsert) UpdateColor() *CalendarNoteUpsert {
+	u.SetExcluded(calendarnote.FieldColor)
+	return u
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *CalendarNoteUpsert) SetUpdatedAt(v time.Time) *CalendarNoteUpsert {
+	u.Set(calendarnote.FieldUpdatedAt, v)
+	return u
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *CalendarNoteUpsert) UpdateUpdatedAt() *CalendarNoteUpsert {
+	u.SetExcluded(calendarnote.FieldUpdatedAt)
+	return u
+}
+
+// UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
+// Using this option is equivalent to using:
+//
+//	client.CalendarNote.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(calendarnote.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *CalendarNoteUpsertOne) UpdateNewValues() *CalendarNoteUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		if _, exists := u.create.mutation.ID(); exists {
+			s.SetIgnore(calendarnote.FieldID)
+		}
+		if _, exists := u.create.mutation.OrganizationID(); exists {
+			s.SetIgnore(calendarnote.FieldOrganizationID)
+		}
+		if _, exists := u.create.mutation.Day(); exists {
+			s.SetIgnore(calendarnote.FieldDay)
+		}
+		if _, exists := u.create.mutation.CreatedByUserID(); exists {
+			s.SetIgnore(calendarnote.FieldCreatedByUserID)
+		}
+		if _, exists := u.create.mutation.CreatedAt(); exists {
+			s.SetIgnore(calendarnote.FieldCreatedAt)
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.CalendarNote.Create().
+//	    OnConflict(sql.ResolveWithIgnore()).
+//	    Exec(ctx)
+func (u *CalendarNoteUpsertOne) Ignore() *CalendarNoteUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *CalendarNoteUpsertOne) DoNothing() *CalendarNoteUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the CalendarNoteCreate.OnConflict
+// documentation for more info.
+func (u *CalendarNoteUpsertOne) Update(set func(*CalendarNoteUpsert)) *CalendarNoteUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&CalendarNoteUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetTitle sets the "title" field.
+func (u *CalendarNoteUpsertOne) SetTitle(v string) *CalendarNoteUpsertOne {
+	return u.Update(func(s *CalendarNoteUpsert) {
+		s.SetTitle(v)
+	})
+}
+
+// UpdateTitle sets the "title" field to the value that was provided on create.
+func (u *CalendarNoteUpsertOne) UpdateTitle() *CalendarNoteUpsertOne {
+	return u.Update(func(s *CalendarNoteUpsert) {
+		s.UpdateTitle()
+	})
+}
+
+// SetColor sets the "color" field.
+func (u *CalendarNoteUpsertOne) SetColor(v calendarnote.Color) *CalendarNoteUpsertOne {
+	return u.Update(func(s *CalendarNoteUpsert) {
+		s.SetColor(v)
+	})
+}
+
+// UpdateColor sets the "color" field to the value that was provided on create.
+func (u *CalendarNoteUpsertOne) UpdateColor() *CalendarNoteUpsertOne {
+	return u.Update(func(s *CalendarNoteUpsert) {
+		s.UpdateColor()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *CalendarNoteUpsertOne) SetUpdatedAt(v time.Time) *CalendarNoteUpsertOne {
+	return u.Update(func(s *CalendarNoteUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *CalendarNoteUpsertOne) UpdateUpdatedAt() *CalendarNoteUpsertOne {
+	return u.Update(func(s *CalendarNoteUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *CalendarNoteUpsertOne) Exec(ctx context.Context) error {
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for CalendarNoteCreate.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *CalendarNoteUpsertOne) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// Exec executes the UPSERT query and returns the inserted/updated ID.
+func (u *CalendarNoteUpsertOne) ID(ctx context.Context) (id string, err error) {
+	if u.create.driver.Dialect() == dialect.MySQL {
+		// In case of "ON CONFLICT", there is no way to get back non-numeric ID
+		// fields from the database since MySQL does not support the RETURNING clause.
+		return id, errors.New("ent: CalendarNoteUpsertOne.ID is not supported by MySQL driver. Use CalendarNoteUpsertOne.Exec instead")
+	}
+	node, err := u.create.Save(ctx)
+	if err != nil {
+		return id, err
+	}
+	return node.ID, nil
+}
+
+// IDX is like ID, but panics if an error occurs.
+func (u *CalendarNoteUpsertOne) IDX(ctx context.Context) string {
+	id, err := u.ID(ctx)
+	if err != nil {
+		panic(err)
+	}
+	return id
+}
+
 // CalendarNoteCreateBulk is the builder for creating many CalendarNote entities in bulk.
 type CalendarNoteCreateBulk struct {
 	config
 	err      error
 	builders []*CalendarNoteCreate
+	conflict []sql.ConflictOption
 }
 
 // Save creates the CalendarNote entities in the database.
@@ -257,6 +487,7 @@ func (_c *CalendarNoteCreateBulk) Save(ctx context.Context) ([]*CalendarNote, er
 					_, err = mutators[i+1].Mutate(root, _c.builders[i+1].mutation)
 				} else {
 					spec := &sqlgraph.BatchCreateSpec{Nodes: specs}
+					spec.OnConflict = _c.conflict
 					// Invoke the actual operation on the latest mutation in the chain.
 					if err = sqlgraph.BatchCreate(ctx, _c.driver, spec); err != nil {
 						if sqlgraph.IsConstraintError(err) {
@@ -303,6 +534,174 @@ func (_c *CalendarNoteCreateBulk) Exec(ctx context.Context) error {
 // ExecX is like Exec, but panics if an error occurs.
 func (_c *CalendarNoteCreateBulk) ExecX(ctx context.Context) {
 	if err := _c.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.CalendarNote.CreateBulk(builders...).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.CalendarNoteUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *CalendarNoteCreateBulk) OnConflict(opts ...sql.ConflictOption) *CalendarNoteUpsertBulk {
+	_c.conflict = opts
+	return &CalendarNoteUpsertBulk{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.CalendarNote.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *CalendarNoteCreateBulk) OnConflictColumns(columns ...string) *CalendarNoteUpsertBulk {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &CalendarNoteUpsertBulk{
+		create: _c,
+	}
+}
+
+// CalendarNoteUpsertBulk is the builder for "upsert"-ing
+// a bulk of CalendarNote nodes.
+type CalendarNoteUpsertBulk struct {
+	create *CalendarNoteCreateBulk
+}
+
+// UpdateNewValues updates the mutable fields using the new values that
+// were set on create. Using this option is equivalent to using:
+//
+//	client.CalendarNote.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(calendarnote.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *CalendarNoteUpsertBulk) UpdateNewValues() *CalendarNoteUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		for _, b := range u.create.builders {
+			if _, exists := b.mutation.ID(); exists {
+				s.SetIgnore(calendarnote.FieldID)
+			}
+			if _, exists := b.mutation.OrganizationID(); exists {
+				s.SetIgnore(calendarnote.FieldOrganizationID)
+			}
+			if _, exists := b.mutation.Day(); exists {
+				s.SetIgnore(calendarnote.FieldDay)
+			}
+			if _, exists := b.mutation.CreatedByUserID(); exists {
+				s.SetIgnore(calendarnote.FieldCreatedByUserID)
+			}
+			if _, exists := b.mutation.CreatedAt(); exists {
+				s.SetIgnore(calendarnote.FieldCreatedAt)
+			}
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.CalendarNote.Create().
+//		OnConflict(sql.ResolveWithIgnore()).
+//		Exec(ctx)
+func (u *CalendarNoteUpsertBulk) Ignore() *CalendarNoteUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *CalendarNoteUpsertBulk) DoNothing() *CalendarNoteUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the CalendarNoteCreateBulk.OnConflict
+// documentation for more info.
+func (u *CalendarNoteUpsertBulk) Update(set func(*CalendarNoteUpsert)) *CalendarNoteUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&CalendarNoteUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetTitle sets the "title" field.
+func (u *CalendarNoteUpsertBulk) SetTitle(v string) *CalendarNoteUpsertBulk {
+	return u.Update(func(s *CalendarNoteUpsert) {
+		s.SetTitle(v)
+	})
+}
+
+// UpdateTitle sets the "title" field to the value that was provided on create.
+func (u *CalendarNoteUpsertBulk) UpdateTitle() *CalendarNoteUpsertBulk {
+	return u.Update(func(s *CalendarNoteUpsert) {
+		s.UpdateTitle()
+	})
+}
+
+// SetColor sets the "color" field.
+func (u *CalendarNoteUpsertBulk) SetColor(v calendarnote.Color) *CalendarNoteUpsertBulk {
+	return u.Update(func(s *CalendarNoteUpsert) {
+		s.SetColor(v)
+	})
+}
+
+// UpdateColor sets the "color" field to the value that was provided on create.
+func (u *CalendarNoteUpsertBulk) UpdateColor() *CalendarNoteUpsertBulk {
+	return u.Update(func(s *CalendarNoteUpsert) {
+		s.UpdateColor()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *CalendarNoteUpsertBulk) SetUpdatedAt(v time.Time) *CalendarNoteUpsertBulk {
+	return u.Update(func(s *CalendarNoteUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *CalendarNoteUpsertBulk) UpdateUpdatedAt() *CalendarNoteUpsertBulk {
+	return u.Update(func(s *CalendarNoteUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *CalendarNoteUpsertBulk) Exec(ctx context.Context) error {
+	if u.create.err != nil {
+		return u.create.err
+	}
+	for i, b := range u.create.builders {
+		if len(b.conflict) != 0 {
+			return fmt.Errorf("ent: OnConflict was set for builder %d. Set it on the CalendarNoteCreateBulk instead", i)
+		}
+	}
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for CalendarNoteCreateBulk.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *CalendarNoteUpsertBulk) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
 		panic(err)
 	}
 }

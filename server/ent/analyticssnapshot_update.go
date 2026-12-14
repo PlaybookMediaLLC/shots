@@ -17,8 +17,9 @@ import (
 // AnalyticsSnapshotUpdate is the builder for updating AnalyticsSnapshot entities.
 type AnalyticsSnapshotUpdate struct {
 	config
-	hooks    []Hook
-	mutation *AnalyticsSnapshotMutation
+	hooks     []Hook
+	mutation  *AnalyticsSnapshotMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the AnalyticsSnapshotUpdate builder.
@@ -59,6 +60,12 @@ func (_u *AnalyticsSnapshotUpdate) ExecX(ctx context.Context) {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *AnalyticsSnapshotUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *AnalyticsSnapshotUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *AnalyticsSnapshotUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	_spec := sqlgraph.NewUpdateSpec(analyticssnapshot.Table, analyticssnapshot.Columns, sqlgraph.NewFieldSpec(analyticssnapshot.FieldID, field.TypeString))
 	if ps := _u.mutation.predicates; len(ps) > 0 {
@@ -68,6 +75,7 @@ func (_u *AnalyticsSnapshotUpdate) sqlSave(ctx context.Context) (_node int, err 
 			}
 		}
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{analyticssnapshot.Label}
@@ -83,9 +91,10 @@ func (_u *AnalyticsSnapshotUpdate) sqlSave(ctx context.Context) (_node int, err 
 // AnalyticsSnapshotUpdateOne is the builder for updating a single AnalyticsSnapshot entity.
 type AnalyticsSnapshotUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *AnalyticsSnapshotMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *AnalyticsSnapshotMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Mutation returns the AnalyticsSnapshotMutation object of the builder.
@@ -133,6 +142,12 @@ func (_u *AnalyticsSnapshotUpdateOne) ExecX(ctx context.Context) {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *AnalyticsSnapshotUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *AnalyticsSnapshotUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *AnalyticsSnapshotUpdateOne) sqlSave(ctx context.Context) (_node *AnalyticsSnapshot, err error) {
 	_spec := sqlgraph.NewUpdateSpec(analyticssnapshot.Table, analyticssnapshot.Columns, sqlgraph.NewFieldSpec(analyticssnapshot.FieldID, field.TypeString))
 	id, ok := _u.mutation.ID()
@@ -159,6 +174,7 @@ func (_u *AnalyticsSnapshotUpdateOne) sqlSave(ctx context.Context) (_node *Analy
 			}
 		}
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &AnalyticsSnapshot{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

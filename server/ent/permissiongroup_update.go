@@ -19,8 +19,9 @@ import (
 // PermissionGroupUpdate is the builder for updating PermissionGroup entities.
 type PermissionGroupUpdate struct {
 	config
-	hooks    []Hook
-	mutation *PermissionGroupMutation
+	hooks     []Hook
+	mutation  *PermissionGroupMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the PermissionGroupUpdate builder.
@@ -116,6 +117,12 @@ func (_u *PermissionGroupUpdate) defaults() {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *PermissionGroupUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *PermissionGroupUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *PermissionGroupUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	_spec := sqlgraph.NewUpdateSpec(permissiongroup.Table, permissiongroup.Columns, sqlgraph.NewFieldSpec(permissiongroup.FieldID, field.TypeString))
 	if ps := _u.mutation.predicates; len(ps) > 0 {
@@ -142,6 +149,7 @@ func (_u *PermissionGroupUpdate) sqlSave(ctx context.Context) (_node int, err er
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(permissiongroup.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{permissiongroup.Label}
@@ -157,9 +165,10 @@ func (_u *PermissionGroupUpdate) sqlSave(ctx context.Context) (_node int, err er
 // PermissionGroupUpdateOne is the builder for updating a single PermissionGroup entity.
 type PermissionGroupUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *PermissionGroupMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *PermissionGroupMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // SetName sets the "name" field.
@@ -262,6 +271,12 @@ func (_u *PermissionGroupUpdateOne) defaults() {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *PermissionGroupUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *PermissionGroupUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *PermissionGroupUpdateOne) sqlSave(ctx context.Context) (_node *PermissionGroup, err error) {
 	_spec := sqlgraph.NewUpdateSpec(permissiongroup.Table, permissiongroup.Columns, sqlgraph.NewFieldSpec(permissiongroup.FieldID, field.TypeString))
 	id, ok := _u.mutation.ID()
@@ -305,6 +320,7 @@ func (_u *PermissionGroupUpdateOne) sqlSave(ctx context.Context) (_node *Permiss
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(permissiongroup.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &PermissionGroup{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

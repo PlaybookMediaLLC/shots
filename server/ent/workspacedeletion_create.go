@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"time"
 
+	"entgo.io/ent/dialect"
+	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/workspacedeletion"
@@ -18,6 +20,7 @@ type WorkspaceDeletionCreate struct {
 	config
 	mutation *WorkspaceDeletionMutation
 	hooks    []Hook
+	conflict []sql.ConflictOption
 }
 
 // SetOrganizationID sets the "organization_id" field.
@@ -235,6 +238,7 @@ func (_c *WorkspaceDeletionCreate) createSpec() (*WorkspaceDeletion, *sqlgraph.C
 		_node = &WorkspaceDeletion{config: _c.config}
 		_spec = sqlgraph.NewCreateSpec(workspacedeletion.Table, sqlgraph.NewFieldSpec(workspacedeletion.FieldID, field.TypeString))
 	)
+	_spec.OnConflict = _c.conflict
 	if id, ok := _c.mutation.ID(); ok {
 		_node.ID = id
 		_spec.ID.Value = id
@@ -282,11 +286,413 @@ func (_c *WorkspaceDeletionCreate) createSpec() (*WorkspaceDeletion, *sqlgraph.C
 	return _node, _spec
 }
 
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.WorkspaceDeletion.Create().
+//		SetOrganizationID(v).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.WorkspaceDeletionUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *WorkspaceDeletionCreate) OnConflict(opts ...sql.ConflictOption) *WorkspaceDeletionUpsertOne {
+	_c.conflict = opts
+	return &WorkspaceDeletionUpsertOne{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.WorkspaceDeletion.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *WorkspaceDeletionCreate) OnConflictColumns(columns ...string) *WorkspaceDeletionUpsertOne {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &WorkspaceDeletionUpsertOne{
+		create: _c,
+	}
+}
+
+type (
+	// WorkspaceDeletionUpsertOne is the builder for "upsert"-ing
+	//  one WorkspaceDeletion node.
+	WorkspaceDeletionUpsertOne struct {
+		create *WorkspaceDeletionCreate
+	}
+
+	// WorkspaceDeletionUpsert is the "OnConflict" setter.
+	WorkspaceDeletionUpsert struct {
+		*sql.UpdateSet
+	}
+)
+
+// SetStatus sets the "status" field.
+func (u *WorkspaceDeletionUpsert) SetStatus(v workspacedeletion.Status) *WorkspaceDeletionUpsert {
+	u.Set(workspacedeletion.FieldStatus, v)
+	return u
+}
+
+// UpdateStatus sets the "status" field to the value that was provided on create.
+func (u *WorkspaceDeletionUpsert) UpdateStatus() *WorkspaceDeletionUpsert {
+	u.SetExcluded(workspacedeletion.FieldStatus)
+	return u
+}
+
+// SetRequestedByUserID sets the "requested_by_user_id" field.
+func (u *WorkspaceDeletionUpsert) SetRequestedByUserID(v string) *WorkspaceDeletionUpsert {
+	u.Set(workspacedeletion.FieldRequestedByUserID, v)
+	return u
+}
+
+// UpdateRequestedByUserID sets the "requested_by_user_id" field to the value that was provided on create.
+func (u *WorkspaceDeletionUpsert) UpdateRequestedByUserID() *WorkspaceDeletionUpsert {
+	u.SetExcluded(workspacedeletion.FieldRequestedByUserID)
+	return u
+}
+
+// SetScheduledFor sets the "scheduled_for" field.
+func (u *WorkspaceDeletionUpsert) SetScheduledFor(v time.Time) *WorkspaceDeletionUpsert {
+	u.Set(workspacedeletion.FieldScheduledFor, v)
+	return u
+}
+
+// UpdateScheduledFor sets the "scheduled_for" field to the value that was provided on create.
+func (u *WorkspaceDeletionUpsert) UpdateScheduledFor() *WorkspaceDeletionUpsert {
+	u.SetExcluded(workspacedeletion.FieldScheduledFor)
+	return u
+}
+
+// SetProcessingAt sets the "processing_at" field.
+func (u *WorkspaceDeletionUpsert) SetProcessingAt(v time.Time) *WorkspaceDeletionUpsert {
+	u.Set(workspacedeletion.FieldProcessingAt, v)
+	return u
+}
+
+// UpdateProcessingAt sets the "processing_at" field to the value that was provided on create.
+func (u *WorkspaceDeletionUpsert) UpdateProcessingAt() *WorkspaceDeletionUpsert {
+	u.SetExcluded(workspacedeletion.FieldProcessingAt)
+	return u
+}
+
+// ClearProcessingAt clears the value of the "processing_at" field.
+func (u *WorkspaceDeletionUpsert) ClearProcessingAt() *WorkspaceDeletionUpsert {
+	u.SetNull(workspacedeletion.FieldProcessingAt)
+	return u
+}
+
+// SetCancelledAt sets the "cancelled_at" field.
+func (u *WorkspaceDeletionUpsert) SetCancelledAt(v time.Time) *WorkspaceDeletionUpsert {
+	u.Set(workspacedeletion.FieldCancelledAt, v)
+	return u
+}
+
+// UpdateCancelledAt sets the "cancelled_at" field to the value that was provided on create.
+func (u *WorkspaceDeletionUpsert) UpdateCancelledAt() *WorkspaceDeletionUpsert {
+	u.SetExcluded(workspacedeletion.FieldCancelledAt)
+	return u
+}
+
+// ClearCancelledAt clears the value of the "cancelled_at" field.
+func (u *WorkspaceDeletionUpsert) ClearCancelledAt() *WorkspaceDeletionUpsert {
+	u.SetNull(workspacedeletion.FieldCancelledAt)
+	return u
+}
+
+// SetPurgedAt sets the "purged_at" field.
+func (u *WorkspaceDeletionUpsert) SetPurgedAt(v time.Time) *WorkspaceDeletionUpsert {
+	u.Set(workspacedeletion.FieldPurgedAt, v)
+	return u
+}
+
+// UpdatePurgedAt sets the "purged_at" field to the value that was provided on create.
+func (u *WorkspaceDeletionUpsert) UpdatePurgedAt() *WorkspaceDeletionUpsert {
+	u.SetExcluded(workspacedeletion.FieldPurgedAt)
+	return u
+}
+
+// ClearPurgedAt clears the value of the "purged_at" field.
+func (u *WorkspaceDeletionUpsert) ClearPurgedAt() *WorkspaceDeletionUpsert {
+	u.SetNull(workspacedeletion.FieldPurgedAt)
+	return u
+}
+
+// SetLastError sets the "last_error" field.
+func (u *WorkspaceDeletionUpsert) SetLastError(v string) *WorkspaceDeletionUpsert {
+	u.Set(workspacedeletion.FieldLastError, v)
+	return u
+}
+
+// UpdateLastError sets the "last_error" field to the value that was provided on create.
+func (u *WorkspaceDeletionUpsert) UpdateLastError() *WorkspaceDeletionUpsert {
+	u.SetExcluded(workspacedeletion.FieldLastError)
+	return u
+}
+
+// ClearLastError clears the value of the "last_error" field.
+func (u *WorkspaceDeletionUpsert) ClearLastError() *WorkspaceDeletionUpsert {
+	u.SetNull(workspacedeletion.FieldLastError)
+	return u
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *WorkspaceDeletionUpsert) SetUpdatedAt(v time.Time) *WorkspaceDeletionUpsert {
+	u.Set(workspacedeletion.FieldUpdatedAt, v)
+	return u
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *WorkspaceDeletionUpsert) UpdateUpdatedAt() *WorkspaceDeletionUpsert {
+	u.SetExcluded(workspacedeletion.FieldUpdatedAt)
+	return u
+}
+
+// UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
+// Using this option is equivalent to using:
+//
+//	client.WorkspaceDeletion.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(workspacedeletion.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *WorkspaceDeletionUpsertOne) UpdateNewValues() *WorkspaceDeletionUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		if _, exists := u.create.mutation.ID(); exists {
+			s.SetIgnore(workspacedeletion.FieldID)
+		}
+		if _, exists := u.create.mutation.OrganizationID(); exists {
+			s.SetIgnore(workspacedeletion.FieldOrganizationID)
+		}
+		if _, exists := u.create.mutation.CreatedAt(); exists {
+			s.SetIgnore(workspacedeletion.FieldCreatedAt)
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.WorkspaceDeletion.Create().
+//	    OnConflict(sql.ResolveWithIgnore()).
+//	    Exec(ctx)
+func (u *WorkspaceDeletionUpsertOne) Ignore() *WorkspaceDeletionUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *WorkspaceDeletionUpsertOne) DoNothing() *WorkspaceDeletionUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the WorkspaceDeletionCreate.OnConflict
+// documentation for more info.
+func (u *WorkspaceDeletionUpsertOne) Update(set func(*WorkspaceDeletionUpsert)) *WorkspaceDeletionUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&WorkspaceDeletionUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetStatus sets the "status" field.
+func (u *WorkspaceDeletionUpsertOne) SetStatus(v workspacedeletion.Status) *WorkspaceDeletionUpsertOne {
+	return u.Update(func(s *WorkspaceDeletionUpsert) {
+		s.SetStatus(v)
+	})
+}
+
+// UpdateStatus sets the "status" field to the value that was provided on create.
+func (u *WorkspaceDeletionUpsertOne) UpdateStatus() *WorkspaceDeletionUpsertOne {
+	return u.Update(func(s *WorkspaceDeletionUpsert) {
+		s.UpdateStatus()
+	})
+}
+
+// SetRequestedByUserID sets the "requested_by_user_id" field.
+func (u *WorkspaceDeletionUpsertOne) SetRequestedByUserID(v string) *WorkspaceDeletionUpsertOne {
+	return u.Update(func(s *WorkspaceDeletionUpsert) {
+		s.SetRequestedByUserID(v)
+	})
+}
+
+// UpdateRequestedByUserID sets the "requested_by_user_id" field to the value that was provided on create.
+func (u *WorkspaceDeletionUpsertOne) UpdateRequestedByUserID() *WorkspaceDeletionUpsertOne {
+	return u.Update(func(s *WorkspaceDeletionUpsert) {
+		s.UpdateRequestedByUserID()
+	})
+}
+
+// SetScheduledFor sets the "scheduled_for" field.
+func (u *WorkspaceDeletionUpsertOne) SetScheduledFor(v time.Time) *WorkspaceDeletionUpsertOne {
+	return u.Update(func(s *WorkspaceDeletionUpsert) {
+		s.SetScheduledFor(v)
+	})
+}
+
+// UpdateScheduledFor sets the "scheduled_for" field to the value that was provided on create.
+func (u *WorkspaceDeletionUpsertOne) UpdateScheduledFor() *WorkspaceDeletionUpsertOne {
+	return u.Update(func(s *WorkspaceDeletionUpsert) {
+		s.UpdateScheduledFor()
+	})
+}
+
+// SetProcessingAt sets the "processing_at" field.
+func (u *WorkspaceDeletionUpsertOne) SetProcessingAt(v time.Time) *WorkspaceDeletionUpsertOne {
+	return u.Update(func(s *WorkspaceDeletionUpsert) {
+		s.SetProcessingAt(v)
+	})
+}
+
+// UpdateProcessingAt sets the "processing_at" field to the value that was provided on create.
+func (u *WorkspaceDeletionUpsertOne) UpdateProcessingAt() *WorkspaceDeletionUpsertOne {
+	return u.Update(func(s *WorkspaceDeletionUpsert) {
+		s.UpdateProcessingAt()
+	})
+}
+
+// ClearProcessingAt clears the value of the "processing_at" field.
+func (u *WorkspaceDeletionUpsertOne) ClearProcessingAt() *WorkspaceDeletionUpsertOne {
+	return u.Update(func(s *WorkspaceDeletionUpsert) {
+		s.ClearProcessingAt()
+	})
+}
+
+// SetCancelledAt sets the "cancelled_at" field.
+func (u *WorkspaceDeletionUpsertOne) SetCancelledAt(v time.Time) *WorkspaceDeletionUpsertOne {
+	return u.Update(func(s *WorkspaceDeletionUpsert) {
+		s.SetCancelledAt(v)
+	})
+}
+
+// UpdateCancelledAt sets the "cancelled_at" field to the value that was provided on create.
+func (u *WorkspaceDeletionUpsertOne) UpdateCancelledAt() *WorkspaceDeletionUpsertOne {
+	return u.Update(func(s *WorkspaceDeletionUpsert) {
+		s.UpdateCancelledAt()
+	})
+}
+
+// ClearCancelledAt clears the value of the "cancelled_at" field.
+func (u *WorkspaceDeletionUpsertOne) ClearCancelledAt() *WorkspaceDeletionUpsertOne {
+	return u.Update(func(s *WorkspaceDeletionUpsert) {
+		s.ClearCancelledAt()
+	})
+}
+
+// SetPurgedAt sets the "purged_at" field.
+func (u *WorkspaceDeletionUpsertOne) SetPurgedAt(v time.Time) *WorkspaceDeletionUpsertOne {
+	return u.Update(func(s *WorkspaceDeletionUpsert) {
+		s.SetPurgedAt(v)
+	})
+}
+
+// UpdatePurgedAt sets the "purged_at" field to the value that was provided on create.
+func (u *WorkspaceDeletionUpsertOne) UpdatePurgedAt() *WorkspaceDeletionUpsertOne {
+	return u.Update(func(s *WorkspaceDeletionUpsert) {
+		s.UpdatePurgedAt()
+	})
+}
+
+// ClearPurgedAt clears the value of the "purged_at" field.
+func (u *WorkspaceDeletionUpsertOne) ClearPurgedAt() *WorkspaceDeletionUpsertOne {
+	return u.Update(func(s *WorkspaceDeletionUpsert) {
+		s.ClearPurgedAt()
+	})
+}
+
+// SetLastError sets the "last_error" field.
+func (u *WorkspaceDeletionUpsertOne) SetLastError(v string) *WorkspaceDeletionUpsertOne {
+	return u.Update(func(s *WorkspaceDeletionUpsert) {
+		s.SetLastError(v)
+	})
+}
+
+// UpdateLastError sets the "last_error" field to the value that was provided on create.
+func (u *WorkspaceDeletionUpsertOne) UpdateLastError() *WorkspaceDeletionUpsertOne {
+	return u.Update(func(s *WorkspaceDeletionUpsert) {
+		s.UpdateLastError()
+	})
+}
+
+// ClearLastError clears the value of the "last_error" field.
+func (u *WorkspaceDeletionUpsertOne) ClearLastError() *WorkspaceDeletionUpsertOne {
+	return u.Update(func(s *WorkspaceDeletionUpsert) {
+		s.ClearLastError()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *WorkspaceDeletionUpsertOne) SetUpdatedAt(v time.Time) *WorkspaceDeletionUpsertOne {
+	return u.Update(func(s *WorkspaceDeletionUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *WorkspaceDeletionUpsertOne) UpdateUpdatedAt() *WorkspaceDeletionUpsertOne {
+	return u.Update(func(s *WorkspaceDeletionUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *WorkspaceDeletionUpsertOne) Exec(ctx context.Context) error {
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for WorkspaceDeletionCreate.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *WorkspaceDeletionUpsertOne) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// Exec executes the UPSERT query and returns the inserted/updated ID.
+func (u *WorkspaceDeletionUpsertOne) ID(ctx context.Context) (id string, err error) {
+	if u.create.driver.Dialect() == dialect.MySQL {
+		// In case of "ON CONFLICT", there is no way to get back non-numeric ID
+		// fields from the database since MySQL does not support the RETURNING clause.
+		return id, errors.New("ent: WorkspaceDeletionUpsertOne.ID is not supported by MySQL driver. Use WorkspaceDeletionUpsertOne.Exec instead")
+	}
+	node, err := u.create.Save(ctx)
+	if err != nil {
+		return id, err
+	}
+	return node.ID, nil
+}
+
+// IDX is like ID, but panics if an error occurs.
+func (u *WorkspaceDeletionUpsertOne) IDX(ctx context.Context) string {
+	id, err := u.ID(ctx)
+	if err != nil {
+		panic(err)
+	}
+	return id
+}
+
 // WorkspaceDeletionCreateBulk is the builder for creating many WorkspaceDeletion entities in bulk.
 type WorkspaceDeletionCreateBulk struct {
 	config
 	err      error
 	builders []*WorkspaceDeletionCreate
+	conflict []sql.ConflictOption
 }
 
 // Save creates the WorkspaceDeletion entities in the database.
@@ -316,6 +722,7 @@ func (_c *WorkspaceDeletionCreateBulk) Save(ctx context.Context) ([]*WorkspaceDe
 					_, err = mutators[i+1].Mutate(root, _c.builders[i+1].mutation)
 				} else {
 					spec := &sqlgraph.BatchCreateSpec{Nodes: specs}
+					spec.OnConflict = _c.conflict
 					// Invoke the actual operation on the latest mutation in the chain.
 					if err = sqlgraph.BatchCreate(ctx, _c.driver, spec); err != nil {
 						if sqlgraph.IsConstraintError(err) {
@@ -362,6 +769,266 @@ func (_c *WorkspaceDeletionCreateBulk) Exec(ctx context.Context) error {
 // ExecX is like Exec, but panics if an error occurs.
 func (_c *WorkspaceDeletionCreateBulk) ExecX(ctx context.Context) {
 	if err := _c.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.WorkspaceDeletion.CreateBulk(builders...).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.WorkspaceDeletionUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *WorkspaceDeletionCreateBulk) OnConflict(opts ...sql.ConflictOption) *WorkspaceDeletionUpsertBulk {
+	_c.conflict = opts
+	return &WorkspaceDeletionUpsertBulk{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.WorkspaceDeletion.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *WorkspaceDeletionCreateBulk) OnConflictColumns(columns ...string) *WorkspaceDeletionUpsertBulk {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &WorkspaceDeletionUpsertBulk{
+		create: _c,
+	}
+}
+
+// WorkspaceDeletionUpsertBulk is the builder for "upsert"-ing
+// a bulk of WorkspaceDeletion nodes.
+type WorkspaceDeletionUpsertBulk struct {
+	create *WorkspaceDeletionCreateBulk
+}
+
+// UpdateNewValues updates the mutable fields using the new values that
+// were set on create. Using this option is equivalent to using:
+//
+//	client.WorkspaceDeletion.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(workspacedeletion.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *WorkspaceDeletionUpsertBulk) UpdateNewValues() *WorkspaceDeletionUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		for _, b := range u.create.builders {
+			if _, exists := b.mutation.ID(); exists {
+				s.SetIgnore(workspacedeletion.FieldID)
+			}
+			if _, exists := b.mutation.OrganizationID(); exists {
+				s.SetIgnore(workspacedeletion.FieldOrganizationID)
+			}
+			if _, exists := b.mutation.CreatedAt(); exists {
+				s.SetIgnore(workspacedeletion.FieldCreatedAt)
+			}
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.WorkspaceDeletion.Create().
+//		OnConflict(sql.ResolveWithIgnore()).
+//		Exec(ctx)
+func (u *WorkspaceDeletionUpsertBulk) Ignore() *WorkspaceDeletionUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *WorkspaceDeletionUpsertBulk) DoNothing() *WorkspaceDeletionUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the WorkspaceDeletionCreateBulk.OnConflict
+// documentation for more info.
+func (u *WorkspaceDeletionUpsertBulk) Update(set func(*WorkspaceDeletionUpsert)) *WorkspaceDeletionUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&WorkspaceDeletionUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetStatus sets the "status" field.
+func (u *WorkspaceDeletionUpsertBulk) SetStatus(v workspacedeletion.Status) *WorkspaceDeletionUpsertBulk {
+	return u.Update(func(s *WorkspaceDeletionUpsert) {
+		s.SetStatus(v)
+	})
+}
+
+// UpdateStatus sets the "status" field to the value that was provided on create.
+func (u *WorkspaceDeletionUpsertBulk) UpdateStatus() *WorkspaceDeletionUpsertBulk {
+	return u.Update(func(s *WorkspaceDeletionUpsert) {
+		s.UpdateStatus()
+	})
+}
+
+// SetRequestedByUserID sets the "requested_by_user_id" field.
+func (u *WorkspaceDeletionUpsertBulk) SetRequestedByUserID(v string) *WorkspaceDeletionUpsertBulk {
+	return u.Update(func(s *WorkspaceDeletionUpsert) {
+		s.SetRequestedByUserID(v)
+	})
+}
+
+// UpdateRequestedByUserID sets the "requested_by_user_id" field to the value that was provided on create.
+func (u *WorkspaceDeletionUpsertBulk) UpdateRequestedByUserID() *WorkspaceDeletionUpsertBulk {
+	return u.Update(func(s *WorkspaceDeletionUpsert) {
+		s.UpdateRequestedByUserID()
+	})
+}
+
+// SetScheduledFor sets the "scheduled_for" field.
+func (u *WorkspaceDeletionUpsertBulk) SetScheduledFor(v time.Time) *WorkspaceDeletionUpsertBulk {
+	return u.Update(func(s *WorkspaceDeletionUpsert) {
+		s.SetScheduledFor(v)
+	})
+}
+
+// UpdateScheduledFor sets the "scheduled_for" field to the value that was provided on create.
+func (u *WorkspaceDeletionUpsertBulk) UpdateScheduledFor() *WorkspaceDeletionUpsertBulk {
+	return u.Update(func(s *WorkspaceDeletionUpsert) {
+		s.UpdateScheduledFor()
+	})
+}
+
+// SetProcessingAt sets the "processing_at" field.
+func (u *WorkspaceDeletionUpsertBulk) SetProcessingAt(v time.Time) *WorkspaceDeletionUpsertBulk {
+	return u.Update(func(s *WorkspaceDeletionUpsert) {
+		s.SetProcessingAt(v)
+	})
+}
+
+// UpdateProcessingAt sets the "processing_at" field to the value that was provided on create.
+func (u *WorkspaceDeletionUpsertBulk) UpdateProcessingAt() *WorkspaceDeletionUpsertBulk {
+	return u.Update(func(s *WorkspaceDeletionUpsert) {
+		s.UpdateProcessingAt()
+	})
+}
+
+// ClearProcessingAt clears the value of the "processing_at" field.
+func (u *WorkspaceDeletionUpsertBulk) ClearProcessingAt() *WorkspaceDeletionUpsertBulk {
+	return u.Update(func(s *WorkspaceDeletionUpsert) {
+		s.ClearProcessingAt()
+	})
+}
+
+// SetCancelledAt sets the "cancelled_at" field.
+func (u *WorkspaceDeletionUpsertBulk) SetCancelledAt(v time.Time) *WorkspaceDeletionUpsertBulk {
+	return u.Update(func(s *WorkspaceDeletionUpsert) {
+		s.SetCancelledAt(v)
+	})
+}
+
+// UpdateCancelledAt sets the "cancelled_at" field to the value that was provided on create.
+func (u *WorkspaceDeletionUpsertBulk) UpdateCancelledAt() *WorkspaceDeletionUpsertBulk {
+	return u.Update(func(s *WorkspaceDeletionUpsert) {
+		s.UpdateCancelledAt()
+	})
+}
+
+// ClearCancelledAt clears the value of the "cancelled_at" field.
+func (u *WorkspaceDeletionUpsertBulk) ClearCancelledAt() *WorkspaceDeletionUpsertBulk {
+	return u.Update(func(s *WorkspaceDeletionUpsert) {
+		s.ClearCancelledAt()
+	})
+}
+
+// SetPurgedAt sets the "purged_at" field.
+func (u *WorkspaceDeletionUpsertBulk) SetPurgedAt(v time.Time) *WorkspaceDeletionUpsertBulk {
+	return u.Update(func(s *WorkspaceDeletionUpsert) {
+		s.SetPurgedAt(v)
+	})
+}
+
+// UpdatePurgedAt sets the "purged_at" field to the value that was provided on create.
+func (u *WorkspaceDeletionUpsertBulk) UpdatePurgedAt() *WorkspaceDeletionUpsertBulk {
+	return u.Update(func(s *WorkspaceDeletionUpsert) {
+		s.UpdatePurgedAt()
+	})
+}
+
+// ClearPurgedAt clears the value of the "purged_at" field.
+func (u *WorkspaceDeletionUpsertBulk) ClearPurgedAt() *WorkspaceDeletionUpsertBulk {
+	return u.Update(func(s *WorkspaceDeletionUpsert) {
+		s.ClearPurgedAt()
+	})
+}
+
+// SetLastError sets the "last_error" field.
+func (u *WorkspaceDeletionUpsertBulk) SetLastError(v string) *WorkspaceDeletionUpsertBulk {
+	return u.Update(func(s *WorkspaceDeletionUpsert) {
+		s.SetLastError(v)
+	})
+}
+
+// UpdateLastError sets the "last_error" field to the value that was provided on create.
+func (u *WorkspaceDeletionUpsertBulk) UpdateLastError() *WorkspaceDeletionUpsertBulk {
+	return u.Update(func(s *WorkspaceDeletionUpsert) {
+		s.UpdateLastError()
+	})
+}
+
+// ClearLastError clears the value of the "last_error" field.
+func (u *WorkspaceDeletionUpsertBulk) ClearLastError() *WorkspaceDeletionUpsertBulk {
+	return u.Update(func(s *WorkspaceDeletionUpsert) {
+		s.ClearLastError()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *WorkspaceDeletionUpsertBulk) SetUpdatedAt(v time.Time) *WorkspaceDeletionUpsertBulk {
+	return u.Update(func(s *WorkspaceDeletionUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *WorkspaceDeletionUpsertBulk) UpdateUpdatedAt() *WorkspaceDeletionUpsertBulk {
+	return u.Update(func(s *WorkspaceDeletionUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *WorkspaceDeletionUpsertBulk) Exec(ctx context.Context) error {
+	if u.create.err != nil {
+		return u.create.err
+	}
+	for i, b := range u.create.builders {
+		if len(b.conflict) != 0 {
+			return fmt.Errorf("ent: OnConflict was set for builder %d. Set it on the WorkspaceDeletionCreateBulk instead", i)
+		}
+	}
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for WorkspaceDeletionCreateBulk.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *WorkspaceDeletionUpsertBulk) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
 		panic(err)
 	}
 }

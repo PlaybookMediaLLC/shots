@@ -20,8 +20,9 @@ import (
 // ReleaseSpecUpdate is the builder for updating ReleaseSpec entities.
 type ReleaseSpecUpdate struct {
 	config
-	hooks    []Hook
-	mutation *ReleaseSpecMutation
+	hooks     []Hook
+	mutation  *ReleaseSpecMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the ReleaseSpecUpdate builder.
@@ -224,6 +225,12 @@ func (_u *ReleaseSpecUpdate) check() error {
 	return nil
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *ReleaseSpecUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *ReleaseSpecUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *ReleaseSpecUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	if err := _u.check(); err != nil {
 		return _node, err
@@ -288,6 +295,7 @@ func (_u *ReleaseSpecUpdate) sqlSave(ctx context.Context) (_node int, err error)
 	if _u.mutation.ApprovedAtCleared() {
 		_spec.ClearField(releasespec.FieldApprovedAt, field.TypeTime)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{releasespec.Label}
@@ -303,9 +311,10 @@ func (_u *ReleaseSpecUpdate) sqlSave(ctx context.Context) (_node int, err error)
 // ReleaseSpecUpdateOne is the builder for updating a single ReleaseSpec entity.
 type ReleaseSpecUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *ReleaseSpecMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *ReleaseSpecMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // SetStatus sets the "status" field.
@@ -515,6 +524,12 @@ func (_u *ReleaseSpecUpdateOne) check() error {
 	return nil
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *ReleaseSpecUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *ReleaseSpecUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *ReleaseSpecUpdateOne) sqlSave(ctx context.Context) (_node *ReleaseSpec, err error) {
 	if err := _u.check(); err != nil {
 		return _node, err
@@ -596,6 +611,7 @@ func (_u *ReleaseSpecUpdateOne) sqlSave(ctx context.Context) (_node *ReleaseSpec
 	if _u.mutation.ApprovedAtCleared() {
 		_spec.ClearField(releasespec.FieldApprovedAt, field.TypeTime)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &ReleaseSpec{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

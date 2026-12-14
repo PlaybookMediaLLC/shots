@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"time"
 
+	"entgo.io/ent/dialect"
+	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/releasequalificationasset"
@@ -18,6 +20,7 @@ type ReleaseQualificationAssetCreate struct {
 	config
 	mutation *ReleaseQualificationAssetMutation
 	hooks    []Hook
+	conflict []sql.ConflictOption
 }
 
 // SetOrganizationID sets the "organization_id" field.
@@ -153,6 +156,7 @@ func (_c *ReleaseQualificationAssetCreate) createSpec() (*ReleaseQualificationAs
 		_node = &ReleaseQualificationAsset{config: _c.config}
 		_spec = sqlgraph.NewCreateSpec(releasequalificationasset.Table, sqlgraph.NewFieldSpec(releasequalificationasset.FieldID, field.TypeString))
 	)
+	_spec.OnConflict = _c.conflict
 	if id, ok := _c.mutation.ID(); ok {
 		_node.ID = id
 		_spec.ID.Value = id
@@ -180,11 +184,162 @@ func (_c *ReleaseQualificationAssetCreate) createSpec() (*ReleaseQualificationAs
 	return _node, _spec
 }
 
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.ReleaseQualificationAsset.Create().
+//		SetOrganizationID(v).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.ReleaseQualificationAssetUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *ReleaseQualificationAssetCreate) OnConflict(opts ...sql.ConflictOption) *ReleaseQualificationAssetUpsertOne {
+	_c.conflict = opts
+	return &ReleaseQualificationAssetUpsertOne{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.ReleaseQualificationAsset.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *ReleaseQualificationAssetCreate) OnConflictColumns(columns ...string) *ReleaseQualificationAssetUpsertOne {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &ReleaseQualificationAssetUpsertOne{
+		create: _c,
+	}
+}
+
+type (
+	// ReleaseQualificationAssetUpsertOne is the builder for "upsert"-ing
+	//  one ReleaseQualificationAsset node.
+	ReleaseQualificationAssetUpsertOne struct {
+		create *ReleaseQualificationAssetCreate
+	}
+
+	// ReleaseQualificationAssetUpsert is the "OnConflict" setter.
+	ReleaseQualificationAssetUpsert struct {
+		*sql.UpdateSet
+	}
+)
+
+// UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
+// Using this option is equivalent to using:
+//
+//	client.ReleaseQualificationAsset.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(releasequalificationasset.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *ReleaseQualificationAssetUpsertOne) UpdateNewValues() *ReleaseQualificationAssetUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		if _, exists := u.create.mutation.ID(); exists {
+			s.SetIgnore(releasequalificationasset.FieldID)
+		}
+		if _, exists := u.create.mutation.OrganizationID(); exists {
+			s.SetIgnore(releasequalificationasset.FieldOrganizationID)
+		}
+		if _, exists := u.create.mutation.ReleaseID(); exists {
+			s.SetIgnore(releasequalificationasset.FieldReleaseID)
+		}
+		if _, exists := u.create.mutation.QualificationRevisionID(); exists {
+			s.SetIgnore(releasequalificationasset.FieldQualificationRevisionID)
+		}
+		if _, exists := u.create.mutation.AssetID(); exists {
+			s.SetIgnore(releasequalificationasset.FieldAssetID)
+		}
+		if _, exists := u.create.mutation.CreatedAt(); exists {
+			s.SetIgnore(releasequalificationasset.FieldCreatedAt)
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.ReleaseQualificationAsset.Create().
+//	    OnConflict(sql.ResolveWithIgnore()).
+//	    Exec(ctx)
+func (u *ReleaseQualificationAssetUpsertOne) Ignore() *ReleaseQualificationAssetUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *ReleaseQualificationAssetUpsertOne) DoNothing() *ReleaseQualificationAssetUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the ReleaseQualificationAssetCreate.OnConflict
+// documentation for more info.
+func (u *ReleaseQualificationAssetUpsertOne) Update(set func(*ReleaseQualificationAssetUpsert)) *ReleaseQualificationAssetUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&ReleaseQualificationAssetUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// Exec executes the query.
+func (u *ReleaseQualificationAssetUpsertOne) Exec(ctx context.Context) error {
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for ReleaseQualificationAssetCreate.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *ReleaseQualificationAssetUpsertOne) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// Exec executes the UPSERT query and returns the inserted/updated ID.
+func (u *ReleaseQualificationAssetUpsertOne) ID(ctx context.Context) (id string, err error) {
+	if u.create.driver.Dialect() == dialect.MySQL {
+		// In case of "ON CONFLICT", there is no way to get back non-numeric ID
+		// fields from the database since MySQL does not support the RETURNING clause.
+		return id, errors.New("ent: ReleaseQualificationAssetUpsertOne.ID is not supported by MySQL driver. Use ReleaseQualificationAssetUpsertOne.Exec instead")
+	}
+	node, err := u.create.Save(ctx)
+	if err != nil {
+		return id, err
+	}
+	return node.ID, nil
+}
+
+// IDX is like ID, but panics if an error occurs.
+func (u *ReleaseQualificationAssetUpsertOne) IDX(ctx context.Context) string {
+	id, err := u.ID(ctx)
+	if err != nil {
+		panic(err)
+	}
+	return id
+}
+
 // ReleaseQualificationAssetCreateBulk is the builder for creating many ReleaseQualificationAsset entities in bulk.
 type ReleaseQualificationAssetCreateBulk struct {
 	config
 	err      error
 	builders []*ReleaseQualificationAssetCreate
+	conflict []sql.ConflictOption
 }
 
 // Save creates the ReleaseQualificationAsset entities in the database.
@@ -214,6 +369,7 @@ func (_c *ReleaseQualificationAssetCreateBulk) Save(ctx context.Context) ([]*Rel
 					_, err = mutators[i+1].Mutate(root, _c.builders[i+1].mutation)
 				} else {
 					spec := &sqlgraph.BatchCreateSpec{Nodes: specs}
+					spec.OnConflict = _c.conflict
 					// Invoke the actual operation on the latest mutation in the chain.
 					if err = sqlgraph.BatchCreate(ctx, _c.driver, spec); err != nil {
 						if sqlgraph.IsConstraintError(err) {
@@ -260,6 +416,135 @@ func (_c *ReleaseQualificationAssetCreateBulk) Exec(ctx context.Context) error {
 // ExecX is like Exec, but panics if an error occurs.
 func (_c *ReleaseQualificationAssetCreateBulk) ExecX(ctx context.Context) {
 	if err := _c.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.ReleaseQualificationAsset.CreateBulk(builders...).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.ReleaseQualificationAssetUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *ReleaseQualificationAssetCreateBulk) OnConflict(opts ...sql.ConflictOption) *ReleaseQualificationAssetUpsertBulk {
+	_c.conflict = opts
+	return &ReleaseQualificationAssetUpsertBulk{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.ReleaseQualificationAsset.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *ReleaseQualificationAssetCreateBulk) OnConflictColumns(columns ...string) *ReleaseQualificationAssetUpsertBulk {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &ReleaseQualificationAssetUpsertBulk{
+		create: _c,
+	}
+}
+
+// ReleaseQualificationAssetUpsertBulk is the builder for "upsert"-ing
+// a bulk of ReleaseQualificationAsset nodes.
+type ReleaseQualificationAssetUpsertBulk struct {
+	create *ReleaseQualificationAssetCreateBulk
+}
+
+// UpdateNewValues updates the mutable fields using the new values that
+// were set on create. Using this option is equivalent to using:
+//
+//	client.ReleaseQualificationAsset.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(releasequalificationasset.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *ReleaseQualificationAssetUpsertBulk) UpdateNewValues() *ReleaseQualificationAssetUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		for _, b := range u.create.builders {
+			if _, exists := b.mutation.ID(); exists {
+				s.SetIgnore(releasequalificationasset.FieldID)
+			}
+			if _, exists := b.mutation.OrganizationID(); exists {
+				s.SetIgnore(releasequalificationasset.FieldOrganizationID)
+			}
+			if _, exists := b.mutation.ReleaseID(); exists {
+				s.SetIgnore(releasequalificationasset.FieldReleaseID)
+			}
+			if _, exists := b.mutation.QualificationRevisionID(); exists {
+				s.SetIgnore(releasequalificationasset.FieldQualificationRevisionID)
+			}
+			if _, exists := b.mutation.AssetID(); exists {
+				s.SetIgnore(releasequalificationasset.FieldAssetID)
+			}
+			if _, exists := b.mutation.CreatedAt(); exists {
+				s.SetIgnore(releasequalificationasset.FieldCreatedAt)
+			}
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.ReleaseQualificationAsset.Create().
+//		OnConflict(sql.ResolveWithIgnore()).
+//		Exec(ctx)
+func (u *ReleaseQualificationAssetUpsertBulk) Ignore() *ReleaseQualificationAssetUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *ReleaseQualificationAssetUpsertBulk) DoNothing() *ReleaseQualificationAssetUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the ReleaseQualificationAssetCreateBulk.OnConflict
+// documentation for more info.
+func (u *ReleaseQualificationAssetUpsertBulk) Update(set func(*ReleaseQualificationAssetUpsert)) *ReleaseQualificationAssetUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&ReleaseQualificationAssetUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// Exec executes the query.
+func (u *ReleaseQualificationAssetUpsertBulk) Exec(ctx context.Context) error {
+	if u.create.err != nil {
+		return u.create.err
+	}
+	for i, b := range u.create.builders {
+		if len(b.conflict) != 0 {
+			return fmt.Errorf("ent: OnConflict was set for builder %d. Set it on the ReleaseQualificationAssetCreateBulk instead", i)
+		}
+	}
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for ReleaseQualificationAssetCreateBulk.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *ReleaseQualificationAssetUpsertBulk) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
 		panic(err)
 	}
 }

@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"time"
 
+	"entgo.io/ent/dialect"
+	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/evidencesource"
@@ -18,6 +20,7 @@ type EvidenceSourceCreate struct {
 	config
 	mutation *EvidenceSourceMutation
 	hooks    []Hook
+	conflict []sql.ConflictOption
 }
 
 // SetOrganizationID sets the "organization_id" field.
@@ -283,6 +286,7 @@ func (_c *EvidenceSourceCreate) createSpec() (*EvidenceSource, *sqlgraph.CreateS
 		_node = &EvidenceSource{config: _c.config}
 		_spec = sqlgraph.NewCreateSpec(evidencesource.Table, sqlgraph.NewFieldSpec(evidencesource.FieldID, field.TypeString))
 	)
+	_spec.OnConflict = _c.conflict
 	if id, ok := _c.mutation.ID(); ok {
 		_node.ID = id
 		_spec.ID.Value = id
@@ -334,11 +338,429 @@ func (_c *EvidenceSourceCreate) createSpec() (*EvidenceSource, *sqlgraph.CreateS
 	return _node, _spec
 }
 
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.EvidenceSource.Create().
+//		SetOrganizationID(v).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.EvidenceSourceUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *EvidenceSourceCreate) OnConflict(opts ...sql.ConflictOption) *EvidenceSourceUpsertOne {
+	_c.conflict = opts
+	return &EvidenceSourceUpsertOne{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.EvidenceSource.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *EvidenceSourceCreate) OnConflictColumns(columns ...string) *EvidenceSourceUpsertOne {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &EvidenceSourceUpsertOne{
+		create: _c,
+	}
+}
+
+type (
+	// EvidenceSourceUpsertOne is the builder for "upsert"-ing
+	//  one EvidenceSource node.
+	EvidenceSourceUpsertOne struct {
+		create *EvidenceSourceCreate
+	}
+
+	// EvidenceSourceUpsert is the "OnConflict" setter.
+	EvidenceSourceUpsert struct {
+		*sql.UpdateSet
+	}
+)
+
+// SetKind sets the "kind" field.
+func (u *EvidenceSourceUpsert) SetKind(v evidencesource.Kind) *EvidenceSourceUpsert {
+	u.Set(evidencesource.FieldKind, v)
+	return u
+}
+
+// UpdateKind sets the "kind" field to the value that was provided on create.
+func (u *EvidenceSourceUpsert) UpdateKind() *EvidenceSourceUpsert {
+	u.SetExcluded(evidencesource.FieldKind)
+	return u
+}
+
+// SetAccessClass sets the "access_class" field.
+func (u *EvidenceSourceUpsert) SetAccessClass(v evidencesource.AccessClass) *EvidenceSourceUpsert {
+	u.Set(evidencesource.FieldAccessClass, v)
+	return u
+}
+
+// UpdateAccessClass sets the "access_class" field to the value that was provided on create.
+func (u *EvidenceSourceUpsert) UpdateAccessClass() *EvidenceSourceUpsert {
+	u.SetExcluded(evidencesource.FieldAccessClass)
+	return u
+}
+
+// SetAvailability sets the "availability" field.
+func (u *EvidenceSourceUpsert) SetAvailability(v evidencesource.Availability) *EvidenceSourceUpsert {
+	u.Set(evidencesource.FieldAvailability, v)
+	return u
+}
+
+// UpdateAvailability sets the "availability" field to the value that was provided on create.
+func (u *EvidenceSourceUpsert) UpdateAvailability() *EvidenceSourceUpsert {
+	u.SetExcluded(evidencesource.FieldAvailability)
+	return u
+}
+
+// SetChangeSequence sets the "change_sequence" field.
+func (u *EvidenceSourceUpsert) SetChangeSequence(v int64) *EvidenceSourceUpsert {
+	u.Set(evidencesource.FieldChangeSequence, v)
+	return u
+}
+
+// UpdateChangeSequence sets the "change_sequence" field to the value that was provided on create.
+func (u *EvidenceSourceUpsert) UpdateChangeSequence() *EvidenceSourceUpsert {
+	u.SetExcluded(evidencesource.FieldChangeSequence)
+	return u
+}
+
+// AddChangeSequence adds v to the "change_sequence" field.
+func (u *EvidenceSourceUpsert) AddChangeSequence(v int64) *EvidenceSourceUpsert {
+	u.Add(evidencesource.FieldChangeSequence, v)
+	return u
+}
+
+// SetCurrentVersionID sets the "current_version_id" field.
+func (u *EvidenceSourceUpsert) SetCurrentVersionID(v string) *EvidenceSourceUpsert {
+	u.Set(evidencesource.FieldCurrentVersionID, v)
+	return u
+}
+
+// UpdateCurrentVersionID sets the "current_version_id" field to the value that was provided on create.
+func (u *EvidenceSourceUpsert) UpdateCurrentVersionID() *EvidenceSourceUpsert {
+	u.SetExcluded(evidencesource.FieldCurrentVersionID)
+	return u
+}
+
+// ClearCurrentVersionID clears the value of the "current_version_id" field.
+func (u *EvidenceSourceUpsert) ClearCurrentVersionID() *EvidenceSourceUpsert {
+	u.SetNull(evidencesource.FieldCurrentVersionID)
+	return u
+}
+
+// SetSourceBindingID sets the "source_binding_id" field.
+func (u *EvidenceSourceUpsert) SetSourceBindingID(v string) *EvidenceSourceUpsert {
+	u.Set(evidencesource.FieldSourceBindingID, v)
+	return u
+}
+
+// UpdateSourceBindingID sets the "source_binding_id" field to the value that was provided on create.
+func (u *EvidenceSourceUpsert) UpdateSourceBindingID() *EvidenceSourceUpsert {
+	u.SetExcluded(evidencesource.FieldSourceBindingID)
+	return u
+}
+
+// ClearSourceBindingID clears the value of the "source_binding_id" field.
+func (u *EvidenceSourceUpsert) ClearSourceBindingID() *EvidenceSourceUpsert {
+	u.SetNull(evidencesource.FieldSourceBindingID)
+	return u
+}
+
+// SetLastAttemptedAt sets the "last_attempted_at" field.
+func (u *EvidenceSourceUpsert) SetLastAttemptedAt(v time.Time) *EvidenceSourceUpsert {
+	u.Set(evidencesource.FieldLastAttemptedAt, v)
+	return u
+}
+
+// UpdateLastAttemptedAt sets the "last_attempted_at" field to the value that was provided on create.
+func (u *EvidenceSourceUpsert) UpdateLastAttemptedAt() *EvidenceSourceUpsert {
+	u.SetExcluded(evidencesource.FieldLastAttemptedAt)
+	return u
+}
+
+// ClearLastAttemptedAt clears the value of the "last_attempted_at" field.
+func (u *EvidenceSourceUpsert) ClearLastAttemptedAt() *EvidenceSourceUpsert {
+	u.SetNull(evidencesource.FieldLastAttemptedAt)
+	return u
+}
+
+// SetLastSuccessAt sets the "last_success_at" field.
+func (u *EvidenceSourceUpsert) SetLastSuccessAt(v time.Time) *EvidenceSourceUpsert {
+	u.Set(evidencesource.FieldLastSuccessAt, v)
+	return u
+}
+
+// UpdateLastSuccessAt sets the "last_success_at" field to the value that was provided on create.
+func (u *EvidenceSourceUpsert) UpdateLastSuccessAt() *EvidenceSourceUpsert {
+	u.SetExcluded(evidencesource.FieldLastSuccessAt)
+	return u
+}
+
+// ClearLastSuccessAt clears the value of the "last_success_at" field.
+func (u *EvidenceSourceUpsert) ClearLastSuccessAt() *EvidenceSourceUpsert {
+	u.SetNull(evidencesource.FieldLastSuccessAt)
+	return u
+}
+
+// UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
+// Using this option is equivalent to using:
+//
+//	client.EvidenceSource.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(evidencesource.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *EvidenceSourceUpsertOne) UpdateNewValues() *EvidenceSourceUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		if _, exists := u.create.mutation.ID(); exists {
+			s.SetIgnore(evidencesource.FieldID)
+		}
+		if _, exists := u.create.mutation.OrganizationID(); exists {
+			s.SetIgnore(evidencesource.FieldOrganizationID)
+		}
+		if _, exists := u.create.mutation.IdentitySha256(); exists {
+			s.SetIgnore(evidencesource.FieldIdentitySha256)
+		}
+		if _, exists := u.create.mutation.CreatedAt(); exists {
+			s.SetIgnore(evidencesource.FieldCreatedAt)
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.EvidenceSource.Create().
+//	    OnConflict(sql.ResolveWithIgnore()).
+//	    Exec(ctx)
+func (u *EvidenceSourceUpsertOne) Ignore() *EvidenceSourceUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *EvidenceSourceUpsertOne) DoNothing() *EvidenceSourceUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the EvidenceSourceCreate.OnConflict
+// documentation for more info.
+func (u *EvidenceSourceUpsertOne) Update(set func(*EvidenceSourceUpsert)) *EvidenceSourceUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&EvidenceSourceUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetKind sets the "kind" field.
+func (u *EvidenceSourceUpsertOne) SetKind(v evidencesource.Kind) *EvidenceSourceUpsertOne {
+	return u.Update(func(s *EvidenceSourceUpsert) {
+		s.SetKind(v)
+	})
+}
+
+// UpdateKind sets the "kind" field to the value that was provided on create.
+func (u *EvidenceSourceUpsertOne) UpdateKind() *EvidenceSourceUpsertOne {
+	return u.Update(func(s *EvidenceSourceUpsert) {
+		s.UpdateKind()
+	})
+}
+
+// SetAccessClass sets the "access_class" field.
+func (u *EvidenceSourceUpsertOne) SetAccessClass(v evidencesource.AccessClass) *EvidenceSourceUpsertOne {
+	return u.Update(func(s *EvidenceSourceUpsert) {
+		s.SetAccessClass(v)
+	})
+}
+
+// UpdateAccessClass sets the "access_class" field to the value that was provided on create.
+func (u *EvidenceSourceUpsertOne) UpdateAccessClass() *EvidenceSourceUpsertOne {
+	return u.Update(func(s *EvidenceSourceUpsert) {
+		s.UpdateAccessClass()
+	})
+}
+
+// SetAvailability sets the "availability" field.
+func (u *EvidenceSourceUpsertOne) SetAvailability(v evidencesource.Availability) *EvidenceSourceUpsertOne {
+	return u.Update(func(s *EvidenceSourceUpsert) {
+		s.SetAvailability(v)
+	})
+}
+
+// UpdateAvailability sets the "availability" field to the value that was provided on create.
+func (u *EvidenceSourceUpsertOne) UpdateAvailability() *EvidenceSourceUpsertOne {
+	return u.Update(func(s *EvidenceSourceUpsert) {
+		s.UpdateAvailability()
+	})
+}
+
+// SetChangeSequence sets the "change_sequence" field.
+func (u *EvidenceSourceUpsertOne) SetChangeSequence(v int64) *EvidenceSourceUpsertOne {
+	return u.Update(func(s *EvidenceSourceUpsert) {
+		s.SetChangeSequence(v)
+	})
+}
+
+// AddChangeSequence adds v to the "change_sequence" field.
+func (u *EvidenceSourceUpsertOne) AddChangeSequence(v int64) *EvidenceSourceUpsertOne {
+	return u.Update(func(s *EvidenceSourceUpsert) {
+		s.AddChangeSequence(v)
+	})
+}
+
+// UpdateChangeSequence sets the "change_sequence" field to the value that was provided on create.
+func (u *EvidenceSourceUpsertOne) UpdateChangeSequence() *EvidenceSourceUpsertOne {
+	return u.Update(func(s *EvidenceSourceUpsert) {
+		s.UpdateChangeSequence()
+	})
+}
+
+// SetCurrentVersionID sets the "current_version_id" field.
+func (u *EvidenceSourceUpsertOne) SetCurrentVersionID(v string) *EvidenceSourceUpsertOne {
+	return u.Update(func(s *EvidenceSourceUpsert) {
+		s.SetCurrentVersionID(v)
+	})
+}
+
+// UpdateCurrentVersionID sets the "current_version_id" field to the value that was provided on create.
+func (u *EvidenceSourceUpsertOne) UpdateCurrentVersionID() *EvidenceSourceUpsertOne {
+	return u.Update(func(s *EvidenceSourceUpsert) {
+		s.UpdateCurrentVersionID()
+	})
+}
+
+// ClearCurrentVersionID clears the value of the "current_version_id" field.
+func (u *EvidenceSourceUpsertOne) ClearCurrentVersionID() *EvidenceSourceUpsertOne {
+	return u.Update(func(s *EvidenceSourceUpsert) {
+		s.ClearCurrentVersionID()
+	})
+}
+
+// SetSourceBindingID sets the "source_binding_id" field.
+func (u *EvidenceSourceUpsertOne) SetSourceBindingID(v string) *EvidenceSourceUpsertOne {
+	return u.Update(func(s *EvidenceSourceUpsert) {
+		s.SetSourceBindingID(v)
+	})
+}
+
+// UpdateSourceBindingID sets the "source_binding_id" field to the value that was provided on create.
+func (u *EvidenceSourceUpsertOne) UpdateSourceBindingID() *EvidenceSourceUpsertOne {
+	return u.Update(func(s *EvidenceSourceUpsert) {
+		s.UpdateSourceBindingID()
+	})
+}
+
+// ClearSourceBindingID clears the value of the "source_binding_id" field.
+func (u *EvidenceSourceUpsertOne) ClearSourceBindingID() *EvidenceSourceUpsertOne {
+	return u.Update(func(s *EvidenceSourceUpsert) {
+		s.ClearSourceBindingID()
+	})
+}
+
+// SetLastAttemptedAt sets the "last_attempted_at" field.
+func (u *EvidenceSourceUpsertOne) SetLastAttemptedAt(v time.Time) *EvidenceSourceUpsertOne {
+	return u.Update(func(s *EvidenceSourceUpsert) {
+		s.SetLastAttemptedAt(v)
+	})
+}
+
+// UpdateLastAttemptedAt sets the "last_attempted_at" field to the value that was provided on create.
+func (u *EvidenceSourceUpsertOne) UpdateLastAttemptedAt() *EvidenceSourceUpsertOne {
+	return u.Update(func(s *EvidenceSourceUpsert) {
+		s.UpdateLastAttemptedAt()
+	})
+}
+
+// ClearLastAttemptedAt clears the value of the "last_attempted_at" field.
+func (u *EvidenceSourceUpsertOne) ClearLastAttemptedAt() *EvidenceSourceUpsertOne {
+	return u.Update(func(s *EvidenceSourceUpsert) {
+		s.ClearLastAttemptedAt()
+	})
+}
+
+// SetLastSuccessAt sets the "last_success_at" field.
+func (u *EvidenceSourceUpsertOne) SetLastSuccessAt(v time.Time) *EvidenceSourceUpsertOne {
+	return u.Update(func(s *EvidenceSourceUpsert) {
+		s.SetLastSuccessAt(v)
+	})
+}
+
+// UpdateLastSuccessAt sets the "last_success_at" field to the value that was provided on create.
+func (u *EvidenceSourceUpsertOne) UpdateLastSuccessAt() *EvidenceSourceUpsertOne {
+	return u.Update(func(s *EvidenceSourceUpsert) {
+		s.UpdateLastSuccessAt()
+	})
+}
+
+// ClearLastSuccessAt clears the value of the "last_success_at" field.
+func (u *EvidenceSourceUpsertOne) ClearLastSuccessAt() *EvidenceSourceUpsertOne {
+	return u.Update(func(s *EvidenceSourceUpsert) {
+		s.ClearLastSuccessAt()
+	})
+}
+
+// Exec executes the query.
+func (u *EvidenceSourceUpsertOne) Exec(ctx context.Context) error {
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for EvidenceSourceCreate.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *EvidenceSourceUpsertOne) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// Exec executes the UPSERT query and returns the inserted/updated ID.
+func (u *EvidenceSourceUpsertOne) ID(ctx context.Context) (id string, err error) {
+	if u.create.driver.Dialect() == dialect.MySQL {
+		// In case of "ON CONFLICT", there is no way to get back non-numeric ID
+		// fields from the database since MySQL does not support the RETURNING clause.
+		return id, errors.New("ent: EvidenceSourceUpsertOne.ID is not supported by MySQL driver. Use EvidenceSourceUpsertOne.Exec instead")
+	}
+	node, err := u.create.Save(ctx)
+	if err != nil {
+		return id, err
+	}
+	return node.ID, nil
+}
+
+// IDX is like ID, but panics if an error occurs.
+func (u *EvidenceSourceUpsertOne) IDX(ctx context.Context) string {
+	id, err := u.ID(ctx)
+	if err != nil {
+		panic(err)
+	}
+	return id
+}
+
 // EvidenceSourceCreateBulk is the builder for creating many EvidenceSource entities in bulk.
 type EvidenceSourceCreateBulk struct {
 	config
 	err      error
 	builders []*EvidenceSourceCreate
+	conflict []sql.ConflictOption
 }
 
 // Save creates the EvidenceSource entities in the database.
@@ -368,6 +790,7 @@ func (_c *EvidenceSourceCreateBulk) Save(ctx context.Context) ([]*EvidenceSource
 					_, err = mutators[i+1].Mutate(root, _c.builders[i+1].mutation)
 				} else {
 					spec := &sqlgraph.BatchCreateSpec{Nodes: specs}
+					spec.OnConflict = _c.conflict
 					// Invoke the actual operation on the latest mutation in the chain.
 					if err = sqlgraph.BatchCreate(ctx, _c.driver, spec); err != nil {
 						if sqlgraph.IsConstraintError(err) {
@@ -414,6 +837,276 @@ func (_c *EvidenceSourceCreateBulk) Exec(ctx context.Context) error {
 // ExecX is like Exec, but panics if an error occurs.
 func (_c *EvidenceSourceCreateBulk) ExecX(ctx context.Context) {
 	if err := _c.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.EvidenceSource.CreateBulk(builders...).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.EvidenceSourceUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *EvidenceSourceCreateBulk) OnConflict(opts ...sql.ConflictOption) *EvidenceSourceUpsertBulk {
+	_c.conflict = opts
+	return &EvidenceSourceUpsertBulk{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.EvidenceSource.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *EvidenceSourceCreateBulk) OnConflictColumns(columns ...string) *EvidenceSourceUpsertBulk {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &EvidenceSourceUpsertBulk{
+		create: _c,
+	}
+}
+
+// EvidenceSourceUpsertBulk is the builder for "upsert"-ing
+// a bulk of EvidenceSource nodes.
+type EvidenceSourceUpsertBulk struct {
+	create *EvidenceSourceCreateBulk
+}
+
+// UpdateNewValues updates the mutable fields using the new values that
+// were set on create. Using this option is equivalent to using:
+//
+//	client.EvidenceSource.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(evidencesource.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *EvidenceSourceUpsertBulk) UpdateNewValues() *EvidenceSourceUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		for _, b := range u.create.builders {
+			if _, exists := b.mutation.ID(); exists {
+				s.SetIgnore(evidencesource.FieldID)
+			}
+			if _, exists := b.mutation.OrganizationID(); exists {
+				s.SetIgnore(evidencesource.FieldOrganizationID)
+			}
+			if _, exists := b.mutation.IdentitySha256(); exists {
+				s.SetIgnore(evidencesource.FieldIdentitySha256)
+			}
+			if _, exists := b.mutation.CreatedAt(); exists {
+				s.SetIgnore(evidencesource.FieldCreatedAt)
+			}
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.EvidenceSource.Create().
+//		OnConflict(sql.ResolveWithIgnore()).
+//		Exec(ctx)
+func (u *EvidenceSourceUpsertBulk) Ignore() *EvidenceSourceUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *EvidenceSourceUpsertBulk) DoNothing() *EvidenceSourceUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the EvidenceSourceCreateBulk.OnConflict
+// documentation for more info.
+func (u *EvidenceSourceUpsertBulk) Update(set func(*EvidenceSourceUpsert)) *EvidenceSourceUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&EvidenceSourceUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetKind sets the "kind" field.
+func (u *EvidenceSourceUpsertBulk) SetKind(v evidencesource.Kind) *EvidenceSourceUpsertBulk {
+	return u.Update(func(s *EvidenceSourceUpsert) {
+		s.SetKind(v)
+	})
+}
+
+// UpdateKind sets the "kind" field to the value that was provided on create.
+func (u *EvidenceSourceUpsertBulk) UpdateKind() *EvidenceSourceUpsertBulk {
+	return u.Update(func(s *EvidenceSourceUpsert) {
+		s.UpdateKind()
+	})
+}
+
+// SetAccessClass sets the "access_class" field.
+func (u *EvidenceSourceUpsertBulk) SetAccessClass(v evidencesource.AccessClass) *EvidenceSourceUpsertBulk {
+	return u.Update(func(s *EvidenceSourceUpsert) {
+		s.SetAccessClass(v)
+	})
+}
+
+// UpdateAccessClass sets the "access_class" field to the value that was provided on create.
+func (u *EvidenceSourceUpsertBulk) UpdateAccessClass() *EvidenceSourceUpsertBulk {
+	return u.Update(func(s *EvidenceSourceUpsert) {
+		s.UpdateAccessClass()
+	})
+}
+
+// SetAvailability sets the "availability" field.
+func (u *EvidenceSourceUpsertBulk) SetAvailability(v evidencesource.Availability) *EvidenceSourceUpsertBulk {
+	return u.Update(func(s *EvidenceSourceUpsert) {
+		s.SetAvailability(v)
+	})
+}
+
+// UpdateAvailability sets the "availability" field to the value that was provided on create.
+func (u *EvidenceSourceUpsertBulk) UpdateAvailability() *EvidenceSourceUpsertBulk {
+	return u.Update(func(s *EvidenceSourceUpsert) {
+		s.UpdateAvailability()
+	})
+}
+
+// SetChangeSequence sets the "change_sequence" field.
+func (u *EvidenceSourceUpsertBulk) SetChangeSequence(v int64) *EvidenceSourceUpsertBulk {
+	return u.Update(func(s *EvidenceSourceUpsert) {
+		s.SetChangeSequence(v)
+	})
+}
+
+// AddChangeSequence adds v to the "change_sequence" field.
+func (u *EvidenceSourceUpsertBulk) AddChangeSequence(v int64) *EvidenceSourceUpsertBulk {
+	return u.Update(func(s *EvidenceSourceUpsert) {
+		s.AddChangeSequence(v)
+	})
+}
+
+// UpdateChangeSequence sets the "change_sequence" field to the value that was provided on create.
+func (u *EvidenceSourceUpsertBulk) UpdateChangeSequence() *EvidenceSourceUpsertBulk {
+	return u.Update(func(s *EvidenceSourceUpsert) {
+		s.UpdateChangeSequence()
+	})
+}
+
+// SetCurrentVersionID sets the "current_version_id" field.
+func (u *EvidenceSourceUpsertBulk) SetCurrentVersionID(v string) *EvidenceSourceUpsertBulk {
+	return u.Update(func(s *EvidenceSourceUpsert) {
+		s.SetCurrentVersionID(v)
+	})
+}
+
+// UpdateCurrentVersionID sets the "current_version_id" field to the value that was provided on create.
+func (u *EvidenceSourceUpsertBulk) UpdateCurrentVersionID() *EvidenceSourceUpsertBulk {
+	return u.Update(func(s *EvidenceSourceUpsert) {
+		s.UpdateCurrentVersionID()
+	})
+}
+
+// ClearCurrentVersionID clears the value of the "current_version_id" field.
+func (u *EvidenceSourceUpsertBulk) ClearCurrentVersionID() *EvidenceSourceUpsertBulk {
+	return u.Update(func(s *EvidenceSourceUpsert) {
+		s.ClearCurrentVersionID()
+	})
+}
+
+// SetSourceBindingID sets the "source_binding_id" field.
+func (u *EvidenceSourceUpsertBulk) SetSourceBindingID(v string) *EvidenceSourceUpsertBulk {
+	return u.Update(func(s *EvidenceSourceUpsert) {
+		s.SetSourceBindingID(v)
+	})
+}
+
+// UpdateSourceBindingID sets the "source_binding_id" field to the value that was provided on create.
+func (u *EvidenceSourceUpsertBulk) UpdateSourceBindingID() *EvidenceSourceUpsertBulk {
+	return u.Update(func(s *EvidenceSourceUpsert) {
+		s.UpdateSourceBindingID()
+	})
+}
+
+// ClearSourceBindingID clears the value of the "source_binding_id" field.
+func (u *EvidenceSourceUpsertBulk) ClearSourceBindingID() *EvidenceSourceUpsertBulk {
+	return u.Update(func(s *EvidenceSourceUpsert) {
+		s.ClearSourceBindingID()
+	})
+}
+
+// SetLastAttemptedAt sets the "last_attempted_at" field.
+func (u *EvidenceSourceUpsertBulk) SetLastAttemptedAt(v time.Time) *EvidenceSourceUpsertBulk {
+	return u.Update(func(s *EvidenceSourceUpsert) {
+		s.SetLastAttemptedAt(v)
+	})
+}
+
+// UpdateLastAttemptedAt sets the "last_attempted_at" field to the value that was provided on create.
+func (u *EvidenceSourceUpsertBulk) UpdateLastAttemptedAt() *EvidenceSourceUpsertBulk {
+	return u.Update(func(s *EvidenceSourceUpsert) {
+		s.UpdateLastAttemptedAt()
+	})
+}
+
+// ClearLastAttemptedAt clears the value of the "last_attempted_at" field.
+func (u *EvidenceSourceUpsertBulk) ClearLastAttemptedAt() *EvidenceSourceUpsertBulk {
+	return u.Update(func(s *EvidenceSourceUpsert) {
+		s.ClearLastAttemptedAt()
+	})
+}
+
+// SetLastSuccessAt sets the "last_success_at" field.
+func (u *EvidenceSourceUpsertBulk) SetLastSuccessAt(v time.Time) *EvidenceSourceUpsertBulk {
+	return u.Update(func(s *EvidenceSourceUpsert) {
+		s.SetLastSuccessAt(v)
+	})
+}
+
+// UpdateLastSuccessAt sets the "last_success_at" field to the value that was provided on create.
+func (u *EvidenceSourceUpsertBulk) UpdateLastSuccessAt() *EvidenceSourceUpsertBulk {
+	return u.Update(func(s *EvidenceSourceUpsert) {
+		s.UpdateLastSuccessAt()
+	})
+}
+
+// ClearLastSuccessAt clears the value of the "last_success_at" field.
+func (u *EvidenceSourceUpsertBulk) ClearLastSuccessAt() *EvidenceSourceUpsertBulk {
+	return u.Update(func(s *EvidenceSourceUpsert) {
+		s.ClearLastSuccessAt()
+	})
+}
+
+// Exec executes the query.
+func (u *EvidenceSourceUpsertBulk) Exec(ctx context.Context) error {
+	if u.create.err != nil {
+		return u.create.err
+	}
+	for i, b := range u.create.builders {
+		if len(b.conflict) != 0 {
+			return fmt.Errorf("ent: OnConflict was set for builder %d. Set it on the EvidenceSourceCreateBulk instead", i)
+		}
+	}
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for EvidenceSourceCreateBulk.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *EvidenceSourceUpsertBulk) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
 		panic(err)
 	}
 }

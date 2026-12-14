@@ -8,6 +8,8 @@ import (
 	"entgo.io/ent/schema"
 	"entgo.io/ent/schema/field"
 	"entgo.io/ent/schema/index"
+
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/schema/entmeta"
 )
 
 // VoiceNote is a member's private recording (docs/plans/voice-capture-and-evidence-plan.md
@@ -68,7 +70,10 @@ type VoiceSegment struct {
 }
 
 func (VoiceTranscriptRevision) Annotations() []schema.Annotation {
-	return []schema.Annotation{entsql.Annotation{Table: "voice_transcript_revision"}}
+	return []schema.Annotation{
+		entsql.Annotation{Table: "voice_transcript_revision"},
+		entmeta.TenantIndexExempt("child transcript revisions are indexed by (noteId, clientRevisionId) and (noteId, createdAt)"),
+	}
 }
 
 func (VoiceTranscriptRevision) Fields() []ent.Field {
@@ -102,7 +107,10 @@ func (VoiceTranscriptRevision) Indexes() []ent.Index {
 type VoiceAudioRun struct{ ent.Schema }
 
 func (VoiceAudioRun) Annotations() []schema.Annotation {
-	return []schema.Annotation{entsql.Annotation{Table: "voice_audio_run"}}
+	return []schema.Annotation{
+		entsql.Annotation{Table: "voice_audio_run"},
+		entmeta.TenantIndexExempt("child audio runs are indexed by unique (noteId, runIndex) under a tenant-owned voice note"),
+	}
 }
 
 func (VoiceAudioRun) Fields() []ent.Field {

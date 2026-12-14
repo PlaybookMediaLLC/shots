@@ -9,6 +9,8 @@ import (
 	"entgo.io/ent/schema"
 	"entgo.io/ent/schema/field"
 	"entgo.io/ent/schema/index"
+
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/schema/entmeta"
 )
 
 // ContentBatch is a set of separate posts prepared together (RFC 042 bulk
@@ -86,7 +88,10 @@ type BatchTiming struct {
 type ContentBatchItem struct{ ent.Schema }
 
 func (ContentBatchItem) Annotations() []schema.Annotation {
-	return []schema.Annotation{entsql.Annotation{Table: "content_batch_item"}}
+	return []schema.Annotation{
+		entsql.Annotation{Table: "content_batch_item"},
+		entmeta.TenantIndexExempt("child batch items are indexed by (batchId, importKey), (batchId, position), and unique draftId"),
+	}
 }
 
 func (ContentBatchItem) Fields() []ent.Field {
@@ -140,7 +145,10 @@ type BatchRunItem struct {
 type ContentBatchRun struct{ ent.Schema }
 
 func (ContentBatchRun) Annotations() []schema.Annotation {
-	return []schema.Annotation{entsql.Annotation{Table: "content_batch_run"}}
+	return []schema.Annotation{
+		entsql.Annotation{Table: "content_batch_run"},
+		entmeta.TenantIndexExempt("child batch runs are indexed by (batchId, requestKey) and (batchId, kind, createdAt)"),
+	}
 }
 
 func (ContentBatchRun) Fields() []ent.Field {

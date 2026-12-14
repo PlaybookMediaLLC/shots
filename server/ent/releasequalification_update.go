@@ -17,8 +17,9 @@ import (
 // ReleaseQualificationUpdate is the builder for updating ReleaseQualification entities.
 type ReleaseQualificationUpdate struct {
 	config
-	hooks    []Hook
-	mutation *ReleaseQualificationMutation
+	hooks     []Hook
+	mutation  *ReleaseQualificationMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the ReleaseQualificationUpdate builder.
@@ -57,6 +58,12 @@ func (_u *ReleaseQualificationUpdate) ExecX(ctx context.Context) {
 	if err := _u.Exec(ctx); err != nil {
 		panic(err)
 	}
+}
+
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *ReleaseQualificationUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *ReleaseQualificationUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
 }
 
 func (_u *ReleaseQualificationUpdate) sqlSave(ctx context.Context) (_node int, err error) {
@@ -101,6 +108,7 @@ func (_u *ReleaseQualificationUpdate) sqlSave(ctx context.Context) (_node int, e
 	if _u.mutation.HumanBriefAuthorUserIDCleared() {
 		_spec.ClearField(releasequalification.FieldHumanBriefAuthorUserID, field.TypeString)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{releasequalification.Label}
@@ -116,9 +124,10 @@ func (_u *ReleaseQualificationUpdate) sqlSave(ctx context.Context) (_node int, e
 // ReleaseQualificationUpdateOne is the builder for updating a single ReleaseQualification entity.
 type ReleaseQualificationUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *ReleaseQualificationMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *ReleaseQualificationMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Mutation returns the ReleaseQualificationMutation object of the builder.
@@ -164,6 +173,12 @@ func (_u *ReleaseQualificationUpdateOne) ExecX(ctx context.Context) {
 	if err := _u.Exec(ctx); err != nil {
 		panic(err)
 	}
+}
+
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *ReleaseQualificationUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *ReleaseQualificationUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
 }
 
 func (_u *ReleaseQualificationUpdateOne) sqlSave(ctx context.Context) (_node *ReleaseQualification, err error) {
@@ -225,6 +240,7 @@ func (_u *ReleaseQualificationUpdateOne) sqlSave(ctx context.Context) (_node *Re
 	if _u.mutation.HumanBriefAuthorUserIDCleared() {
 		_spec.ClearField(releasequalification.FieldHumanBriefAuthorUserID, field.TypeString)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &ReleaseQualification{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

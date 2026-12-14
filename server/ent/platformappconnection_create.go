@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"time"
 
+	"entgo.io/ent/dialect"
+	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/platformappconnection"
@@ -18,6 +20,7 @@ type PlatformAppConnectionCreate struct {
 	config
 	mutation *PlatformAppConnectionMutation
 	hooks    []Hook
+	conflict []sql.ConflictOption
 }
 
 // SetOrganizationID sets the "organization_id" field.
@@ -645,6 +648,7 @@ func (_c *PlatformAppConnectionCreate) createSpec() (*PlatformAppConnection, *sq
 		_node = &PlatformAppConnection{config: _c.config}
 		_spec = sqlgraph.NewCreateSpec(platformappconnection.Table, sqlgraph.NewFieldSpec(platformappconnection.FieldID, field.TypeString))
 	)
+	_spec.OnConflict = _c.conflict
 	if id, ok := _c.mutation.ID(); ok {
 		_node.ID = id
 		_spec.ID.Value = id
@@ -808,11 +812,1404 @@ func (_c *PlatformAppConnectionCreate) createSpec() (*PlatformAppConnection, *sq
 	return _node, _spec
 }
 
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.PlatformAppConnection.Create().
+//		SetOrganizationID(v).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.PlatformAppConnectionUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *PlatformAppConnectionCreate) OnConflict(opts ...sql.ConflictOption) *PlatformAppConnectionUpsertOne {
+	_c.conflict = opts
+	return &PlatformAppConnectionUpsertOne{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.PlatformAppConnection.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *PlatformAppConnectionCreate) OnConflictColumns(columns ...string) *PlatformAppConnectionUpsertOne {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &PlatformAppConnectionUpsertOne{
+		create: _c,
+	}
+}
+
+type (
+	// PlatformAppConnectionUpsertOne is the builder for "upsert"-ing
+	//  one PlatformAppConnection node.
+	PlatformAppConnectionUpsertOne struct {
+		create *PlatformAppConnectionCreate
+	}
+
+	// PlatformAppConnectionUpsert is the "OnConflict" setter.
+	PlatformAppConnectionUpsert struct {
+		*sql.UpdateSet
+	}
+)
+
+// SetSourceAppID sets the "source_app_id" field.
+func (u *PlatformAppConnectionUpsert) SetSourceAppID(v string) *PlatformAppConnectionUpsert {
+	u.Set(platformappconnection.FieldSourceAppID, v)
+	return u
+}
+
+// UpdateSourceAppID sets the "source_app_id" field to the value that was provided on create.
+func (u *PlatformAppConnectionUpsert) UpdateSourceAppID() *PlatformAppConnectionUpsert {
+	u.SetExcluded(platformappconnection.FieldSourceAppID)
+	return u
+}
+
+// ClearSourceAppID clears the value of the "source_app_id" field.
+func (u *PlatformAppConnectionUpsert) ClearSourceAppID() *PlatformAppConnectionUpsert {
+	u.SetNull(platformappconnection.FieldSourceAppID)
+	return u
+}
+
+// SetName sets the "name" field.
+func (u *PlatformAppConnectionUpsert) SetName(v string) *PlatformAppConnectionUpsert {
+	u.Set(platformappconnection.FieldName, v)
+	return u
+}
+
+// UpdateName sets the "name" field to the value that was provided on create.
+func (u *PlatformAppConnectionUpsert) UpdateName() *PlatformAppConnectionUpsert {
+	u.SetExcluded(platformappconnection.FieldName)
+	return u
+}
+
+// SetEnvironment sets the "environment" field.
+func (u *PlatformAppConnectionUpsert) SetEnvironment(v string) *PlatformAppConnectionUpsert {
+	u.Set(platformappconnection.FieldEnvironment, v)
+	return u
+}
+
+// UpdateEnvironment sets the "environment" field to the value that was provided on create.
+func (u *PlatformAppConnectionUpsert) UpdateEnvironment() *PlatformAppConnectionUpsert {
+	u.SetExcluded(platformappconnection.FieldEnvironment)
+	return u
+}
+
+// SetOrigin sets the "origin" field.
+func (u *PlatformAppConnectionUpsert) SetOrigin(v string) *PlatformAppConnectionUpsert {
+	u.Set(platformappconnection.FieldOrigin, v)
+	return u
+}
+
+// UpdateOrigin sets the "origin" field to the value that was provided on create.
+func (u *PlatformAppConnectionUpsert) UpdateOrigin() *PlatformAppConnectionUpsert {
+	u.SetExcluded(platformappconnection.FieldOrigin)
+	return u
+}
+
+// SetHosts sets the "hosts" field.
+func (u *PlatformAppConnectionUpsert) SetHosts(v []string) *PlatformAppConnectionUpsert {
+	u.Set(platformappconnection.FieldHosts, v)
+	return u
+}
+
+// UpdateHosts sets the "hosts" field to the value that was provided on create.
+func (u *PlatformAppConnectionUpsert) UpdateHosts() *PlatformAppConnectionUpsert {
+	u.SetExcluded(platformappconnection.FieldHosts)
+	return u
+}
+
+// SetLoginHosts sets the "login_hosts" field.
+func (u *PlatformAppConnectionUpsert) SetLoginHosts(v []string) *PlatformAppConnectionUpsert {
+	u.Set(platformappconnection.FieldLoginHosts, v)
+	return u
+}
+
+// UpdateLoginHosts sets the "login_hosts" field to the value that was provided on create.
+func (u *PlatformAppConnectionUpsert) UpdateLoginHosts() *PlatformAppConnectionUpsert {
+	u.SetExcluded(platformappconnection.FieldLoginHosts)
+	return u
+}
+
+// SetProtectedPath sets the "protected_path" field.
+func (u *PlatformAppConnectionUpsert) SetProtectedPath(v string) *PlatformAppConnectionUpsert {
+	u.Set(platformappconnection.FieldProtectedPath, v)
+	return u
+}
+
+// UpdateProtectedPath sets the "protected_path" field to the value that was provided on create.
+func (u *PlatformAppConnectionUpsert) UpdateProtectedPath() *PlatformAppConnectionUpsert {
+	u.SetExcluded(platformappconnection.FieldProtectedPath)
+	return u
+}
+
+// SetIdentitySelector sets the "identity_selector" field.
+func (u *PlatformAppConnectionUpsert) SetIdentitySelector(v string) *PlatformAppConnectionUpsert {
+	u.Set(platformappconnection.FieldIdentitySelector, v)
+	return u
+}
+
+// UpdateIdentitySelector sets the "identity_selector" field to the value that was provided on create.
+func (u *PlatformAppConnectionUpsert) UpdateIdentitySelector() *PlatformAppConnectionUpsert {
+	u.SetExcluded(platformappconnection.FieldIdentitySelector)
+	return u
+}
+
+// SetExpectedAccount sets the "expected_account" field.
+func (u *PlatformAppConnectionUpsert) SetExpectedAccount(v string) *PlatformAppConnectionUpsert {
+	u.Set(platformappconnection.FieldExpectedAccount, v)
+	return u
+}
+
+// UpdateExpectedAccount sets the "expected_account" field to the value that was provided on create.
+func (u *PlatformAppConnectionUpsert) UpdateExpectedAccount() *PlatformAppConnectionUpsert {
+	u.SetExcluded(platformappconnection.FieldExpectedAccount)
+	return u
+}
+
+// SetStatus sets the "status" field.
+func (u *PlatformAppConnectionUpsert) SetStatus(v platformappconnection.Status) *PlatformAppConnectionUpsert {
+	u.Set(platformappconnection.FieldStatus, v)
+	return u
+}
+
+// UpdateStatus sets the "status" field to the value that was provided on create.
+func (u *PlatformAppConnectionUpsert) UpdateStatus() *PlatformAppConnectionUpsert {
+	u.SetExcluded(platformappconnection.FieldStatus)
+	return u
+}
+
+// SetStateCiphertext sets the "state_ciphertext" field.
+func (u *PlatformAppConnectionUpsert) SetStateCiphertext(v string) *PlatformAppConnectionUpsert {
+	u.Set(platformappconnection.FieldStateCiphertext, v)
+	return u
+}
+
+// UpdateStateCiphertext sets the "state_ciphertext" field to the value that was provided on create.
+func (u *PlatformAppConnectionUpsert) UpdateStateCiphertext() *PlatformAppConnectionUpsert {
+	u.SetExcluded(platformappconnection.FieldStateCiphertext)
+	return u
+}
+
+// ClearStateCiphertext clears the value of the "state_ciphertext" field.
+func (u *PlatformAppConnectionUpsert) ClearStateCiphertext() *PlatformAppConnectionUpsert {
+	u.SetNull(platformappconnection.FieldStateCiphertext)
+	return u
+}
+
+// SetGeneration sets the "generation" field.
+func (u *PlatformAppConnectionUpsert) SetGeneration(v int) *PlatformAppConnectionUpsert {
+	u.Set(platformappconnection.FieldGeneration, v)
+	return u
+}
+
+// UpdateGeneration sets the "generation" field to the value that was provided on create.
+func (u *PlatformAppConnectionUpsert) UpdateGeneration() *PlatformAppConnectionUpsert {
+	u.SetExcluded(platformappconnection.FieldGeneration)
+	return u
+}
+
+// AddGeneration adds v to the "generation" field.
+func (u *PlatformAppConnectionUpsert) AddGeneration(v int) *PlatformAppConnectionUpsert {
+	u.Add(platformappconnection.FieldGeneration, v)
+	return u
+}
+
+// SetStateRevision sets the "state_revision" field.
+func (u *PlatformAppConnectionUpsert) SetStateRevision(v int) *PlatformAppConnectionUpsert {
+	u.Set(platformappconnection.FieldStateRevision, v)
+	return u
+}
+
+// UpdateStateRevision sets the "state_revision" field to the value that was provided on create.
+func (u *PlatformAppConnectionUpsert) UpdateStateRevision() *PlatformAppConnectionUpsert {
+	u.SetExcluded(platformappconnection.FieldStateRevision)
+	return u
+}
+
+// AddStateRevision adds v to the "state_revision" field.
+func (u *PlatformAppConnectionUpsert) AddStateRevision(v int) *PlatformAppConnectionUpsert {
+	u.Add(platformappconnection.FieldStateRevision, v)
+	return u
+}
+
+// SetValidatedAt sets the "validated_at" field.
+func (u *PlatformAppConnectionUpsert) SetValidatedAt(v time.Time) *PlatformAppConnectionUpsert {
+	u.Set(platformappconnection.FieldValidatedAt, v)
+	return u
+}
+
+// UpdateValidatedAt sets the "validated_at" field to the value that was provided on create.
+func (u *PlatformAppConnectionUpsert) UpdateValidatedAt() *PlatformAppConnectionUpsert {
+	u.SetExcluded(platformappconnection.FieldValidatedAt)
+	return u
+}
+
+// ClearValidatedAt clears the value of the "validated_at" field.
+func (u *PlatformAppConnectionUpsert) ClearValidatedAt() *PlatformAppConnectionUpsert {
+	u.SetNull(platformappconnection.FieldValidatedAt)
+	return u
+}
+
+// SetStateExpiresAt sets the "state_expires_at" field.
+func (u *PlatformAppConnectionUpsert) SetStateExpiresAt(v time.Time) *PlatformAppConnectionUpsert {
+	u.Set(platformappconnection.FieldStateExpiresAt, v)
+	return u
+}
+
+// UpdateStateExpiresAt sets the "state_expires_at" field to the value that was provided on create.
+func (u *PlatformAppConnectionUpsert) UpdateStateExpiresAt() *PlatformAppConnectionUpsert {
+	u.SetExcluded(platformappconnection.FieldStateExpiresAt)
+	return u
+}
+
+// ClearStateExpiresAt clears the value of the "state_expires_at" field.
+func (u *PlatformAppConnectionUpsert) ClearStateExpiresAt() *PlatformAppConnectionUpsert {
+	u.SetNull(platformappconnection.FieldStateExpiresAt)
+	return u
+}
+
+// SetConnectIntentID sets the "connect_intent_id" field.
+func (u *PlatformAppConnectionUpsert) SetConnectIntentID(v string) *PlatformAppConnectionUpsert {
+	u.Set(platformappconnection.FieldConnectIntentID, v)
+	return u
+}
+
+// UpdateConnectIntentID sets the "connect_intent_id" field to the value that was provided on create.
+func (u *PlatformAppConnectionUpsert) UpdateConnectIntentID() *PlatformAppConnectionUpsert {
+	u.SetExcluded(platformappconnection.FieldConnectIntentID)
+	return u
+}
+
+// ClearConnectIntentID clears the value of the "connect_intent_id" field.
+func (u *PlatformAppConnectionUpsert) ClearConnectIntentID() *PlatformAppConnectionUpsert {
+	u.SetNull(platformappconnection.FieldConnectIntentID)
+	return u
+}
+
+// SetConnectUserID sets the "connect_user_id" field.
+func (u *PlatformAppConnectionUpsert) SetConnectUserID(v string) *PlatformAppConnectionUpsert {
+	u.Set(platformappconnection.FieldConnectUserID, v)
+	return u
+}
+
+// UpdateConnectUserID sets the "connect_user_id" field to the value that was provided on create.
+func (u *PlatformAppConnectionUpsert) UpdateConnectUserID() *PlatformAppConnectionUpsert {
+	u.SetExcluded(platformappconnection.FieldConnectUserID)
+	return u
+}
+
+// ClearConnectUserID clears the value of the "connect_user_id" field.
+func (u *PlatformAppConnectionUpsert) ClearConnectUserID() *PlatformAppConnectionUpsert {
+	u.SetNull(platformappconnection.FieldConnectUserID)
+	return u
+}
+
+// SetConnectSessionID sets the "connect_session_id" field.
+func (u *PlatformAppConnectionUpsert) SetConnectSessionID(v string) *PlatformAppConnectionUpsert {
+	u.Set(platformappconnection.FieldConnectSessionID, v)
+	return u
+}
+
+// UpdateConnectSessionID sets the "connect_session_id" field to the value that was provided on create.
+func (u *PlatformAppConnectionUpsert) UpdateConnectSessionID() *PlatformAppConnectionUpsert {
+	u.SetExcluded(platformappconnection.FieldConnectSessionID)
+	return u
+}
+
+// ClearConnectSessionID clears the value of the "connect_session_id" field.
+func (u *PlatformAppConnectionUpsert) ClearConnectSessionID() *PlatformAppConnectionUpsert {
+	u.SetNull(platformappconnection.FieldConnectSessionID)
+	return u
+}
+
+// SetConnectExpiresAt sets the "connect_expires_at" field.
+func (u *PlatformAppConnectionUpsert) SetConnectExpiresAt(v time.Time) *PlatformAppConnectionUpsert {
+	u.Set(platformappconnection.FieldConnectExpiresAt, v)
+	return u
+}
+
+// UpdateConnectExpiresAt sets the "connect_expires_at" field to the value that was provided on create.
+func (u *PlatformAppConnectionUpsert) UpdateConnectExpiresAt() *PlatformAppConnectionUpsert {
+	u.SetExcluded(platformappconnection.FieldConnectExpiresAt)
+	return u
+}
+
+// ClearConnectExpiresAt clears the value of the "connect_expires_at" field.
+func (u *PlatformAppConnectionUpsert) ClearConnectExpiresAt() *PlatformAppConnectionUpsert {
+	u.SetNull(platformappconnection.FieldConnectExpiresAt)
+	return u
+}
+
+// SetConnectPhase sets the "connect_phase" field.
+func (u *PlatformAppConnectionUpsert) SetConnectPhase(v string) *PlatformAppConnectionUpsert {
+	u.Set(platformappconnection.FieldConnectPhase, v)
+	return u
+}
+
+// UpdateConnectPhase sets the "connect_phase" field to the value that was provided on create.
+func (u *PlatformAppConnectionUpsert) UpdateConnectPhase() *PlatformAppConnectionUpsert {
+	u.SetExcluded(platformappconnection.FieldConnectPhase)
+	return u
+}
+
+// ClearConnectPhase clears the value of the "connect_phase" field.
+func (u *PlatformAppConnectionUpsert) ClearConnectPhase() *PlatformAppConnectionUpsert {
+	u.SetNull(platformappconnection.FieldConnectPhase)
+	return u
+}
+
+// SetFailureCode sets the "failure_code" field.
+func (u *PlatformAppConnectionUpsert) SetFailureCode(v string) *PlatformAppConnectionUpsert {
+	u.Set(platformappconnection.FieldFailureCode, v)
+	return u
+}
+
+// UpdateFailureCode sets the "failure_code" field to the value that was provided on create.
+func (u *PlatformAppConnectionUpsert) UpdateFailureCode() *PlatformAppConnectionUpsert {
+	u.SetExcluded(platformappconnection.FieldFailureCode)
+	return u
+}
+
+// ClearFailureCode clears the value of the "failure_code" field.
+func (u *PlatformAppConnectionUpsert) ClearFailureCode() *PlatformAppConnectionUpsert {
+	u.SetNull(platformappconnection.FieldFailureCode)
+	return u
+}
+
+// SetLeaseJobID sets the "lease_job_id" field.
+func (u *PlatformAppConnectionUpsert) SetLeaseJobID(v string) *PlatformAppConnectionUpsert {
+	u.Set(platformappconnection.FieldLeaseJobID, v)
+	return u
+}
+
+// UpdateLeaseJobID sets the "lease_job_id" field to the value that was provided on create.
+func (u *PlatformAppConnectionUpsert) UpdateLeaseJobID() *PlatformAppConnectionUpsert {
+	u.SetExcluded(platformappconnection.FieldLeaseJobID)
+	return u
+}
+
+// ClearLeaseJobID clears the value of the "lease_job_id" field.
+func (u *PlatformAppConnectionUpsert) ClearLeaseJobID() *PlatformAppConnectionUpsert {
+	u.SetNull(platformappconnection.FieldLeaseJobID)
+	return u
+}
+
+// SetLeaseToken sets the "lease_token" field.
+func (u *PlatformAppConnectionUpsert) SetLeaseToken(v int64) *PlatformAppConnectionUpsert {
+	u.Set(platformappconnection.FieldLeaseToken, v)
+	return u
+}
+
+// UpdateLeaseToken sets the "lease_token" field to the value that was provided on create.
+func (u *PlatformAppConnectionUpsert) UpdateLeaseToken() *PlatformAppConnectionUpsert {
+	u.SetExcluded(platformappconnection.FieldLeaseToken)
+	return u
+}
+
+// AddLeaseToken adds v to the "lease_token" field.
+func (u *PlatformAppConnectionUpsert) AddLeaseToken(v int64) *PlatformAppConnectionUpsert {
+	u.Add(platformappconnection.FieldLeaseToken, v)
+	return u
+}
+
+// SetLeaseExpiresAt sets the "lease_expires_at" field.
+func (u *PlatformAppConnectionUpsert) SetLeaseExpiresAt(v time.Time) *PlatformAppConnectionUpsert {
+	u.Set(platformappconnection.FieldLeaseExpiresAt, v)
+	return u
+}
+
+// UpdateLeaseExpiresAt sets the "lease_expires_at" field to the value that was provided on create.
+func (u *PlatformAppConnectionUpsert) UpdateLeaseExpiresAt() *PlatformAppConnectionUpsert {
+	u.SetExcluded(platformappconnection.FieldLeaseExpiresAt)
+	return u
+}
+
+// ClearLeaseExpiresAt clears the value of the "lease_expires_at" field.
+func (u *PlatformAppConnectionUpsert) ClearLeaseExpiresAt() *PlatformAppConnectionUpsert {
+	u.SetNull(platformappconnection.FieldLeaseExpiresAt)
+	return u
+}
+
+// SetDiscoveredRoutes sets the "discovered_routes" field.
+func (u *PlatformAppConnectionUpsert) SetDiscoveredRoutes(v []map[string]string) *PlatformAppConnectionUpsert {
+	u.Set(platformappconnection.FieldDiscoveredRoutes, v)
+	return u
+}
+
+// UpdateDiscoveredRoutes sets the "discovered_routes" field to the value that was provided on create.
+func (u *PlatformAppConnectionUpsert) UpdateDiscoveredRoutes() *PlatformAppConnectionUpsert {
+	u.SetExcluded(platformappconnection.FieldDiscoveredRoutes)
+	return u
+}
+
+// ClearDiscoveredRoutes clears the value of the "discovered_routes" field.
+func (u *PlatformAppConnectionUpsert) ClearDiscoveredRoutes() *PlatformAppConnectionUpsert {
+	u.SetNull(platformappconnection.FieldDiscoveredRoutes)
+	return u
+}
+
+// SetBootstrapURL sets the "bootstrap_url" field.
+func (u *PlatformAppConnectionUpsert) SetBootstrapURL(v string) *PlatformAppConnectionUpsert {
+	u.Set(platformappconnection.FieldBootstrapURL, v)
+	return u
+}
+
+// UpdateBootstrapURL sets the "bootstrap_url" field to the value that was provided on create.
+func (u *PlatformAppConnectionUpsert) UpdateBootstrapURL() *PlatformAppConnectionUpsert {
+	u.SetExcluded(platformappconnection.FieldBootstrapURL)
+	return u
+}
+
+// ClearBootstrapURL clears the value of the "bootstrap_url" field.
+func (u *PlatformAppConnectionUpsert) ClearBootstrapURL() *PlatformAppConnectionUpsert {
+	u.SetNull(platformappconnection.FieldBootstrapURL)
+	return u
+}
+
+// SetBootstrapSecretCiphertext sets the "bootstrap_secret_ciphertext" field.
+func (u *PlatformAppConnectionUpsert) SetBootstrapSecretCiphertext(v string) *PlatformAppConnectionUpsert {
+	u.Set(platformappconnection.FieldBootstrapSecretCiphertext, v)
+	return u
+}
+
+// UpdateBootstrapSecretCiphertext sets the "bootstrap_secret_ciphertext" field to the value that was provided on create.
+func (u *PlatformAppConnectionUpsert) UpdateBootstrapSecretCiphertext() *PlatformAppConnectionUpsert {
+	u.SetExcluded(platformappconnection.FieldBootstrapSecretCiphertext)
+	return u
+}
+
+// ClearBootstrapSecretCiphertext clears the value of the "bootstrap_secret_ciphertext" field.
+func (u *PlatformAppConnectionUpsert) ClearBootstrapSecretCiphertext() *PlatformAppConnectionUpsert {
+	u.SetNull(platformappconnection.FieldBootstrapSecretCiphertext)
+	return u
+}
+
+// SetRevokedAt sets the "revoked_at" field.
+func (u *PlatformAppConnectionUpsert) SetRevokedAt(v time.Time) *PlatformAppConnectionUpsert {
+	u.Set(platformappconnection.FieldRevokedAt, v)
+	return u
+}
+
+// UpdateRevokedAt sets the "revoked_at" field to the value that was provided on create.
+func (u *PlatformAppConnectionUpsert) UpdateRevokedAt() *PlatformAppConnectionUpsert {
+	u.SetExcluded(platformappconnection.FieldRevokedAt)
+	return u
+}
+
+// ClearRevokedAt clears the value of the "revoked_at" field.
+func (u *PlatformAppConnectionUpsert) ClearRevokedAt() *PlatformAppConnectionUpsert {
+	u.SetNull(platformappconnection.FieldRevokedAt)
+	return u
+}
+
+// SetLastAutoAuthenticatedAt sets the "last_auto_authenticated_at" field.
+func (u *PlatformAppConnectionUpsert) SetLastAutoAuthenticatedAt(v time.Time) *PlatformAppConnectionUpsert {
+	u.Set(platformappconnection.FieldLastAutoAuthenticatedAt, v)
+	return u
+}
+
+// UpdateLastAutoAuthenticatedAt sets the "last_auto_authenticated_at" field to the value that was provided on create.
+func (u *PlatformAppConnectionUpsert) UpdateLastAutoAuthenticatedAt() *PlatformAppConnectionUpsert {
+	u.SetExcluded(platformappconnection.FieldLastAutoAuthenticatedAt)
+	return u
+}
+
+// ClearLastAutoAuthenticatedAt clears the value of the "last_auto_authenticated_at" field.
+func (u *PlatformAppConnectionUpsert) ClearLastAutoAuthenticatedAt() *PlatformAppConnectionUpsert {
+	u.SetNull(platformappconnection.FieldLastAutoAuthenticatedAt)
+	return u
+}
+
+// SetEnvironmentProfileID sets the "environment_profile_id" field.
+func (u *PlatformAppConnectionUpsert) SetEnvironmentProfileID(v string) *PlatformAppConnectionUpsert {
+	u.Set(platformappconnection.FieldEnvironmentProfileID, v)
+	return u
+}
+
+// UpdateEnvironmentProfileID sets the "environment_profile_id" field to the value that was provided on create.
+func (u *PlatformAppConnectionUpsert) UpdateEnvironmentProfileID() *PlatformAppConnectionUpsert {
+	u.SetExcluded(platformappconnection.FieldEnvironmentProfileID)
+	return u
+}
+
+// ClearEnvironmentProfileID clears the value of the "environment_profile_id" field.
+func (u *PlatformAppConnectionUpsert) ClearEnvironmentProfileID() *PlatformAppConnectionUpsert {
+	u.SetNull(platformappconnection.FieldEnvironmentProfileID)
+	return u
+}
+
+// SetRuntimeProvider sets the "runtime_provider" field.
+func (u *PlatformAppConnectionUpsert) SetRuntimeProvider(v string) *PlatformAppConnectionUpsert {
+	u.Set(platformappconnection.FieldRuntimeProvider, v)
+	return u
+}
+
+// UpdateRuntimeProvider sets the "runtime_provider" field to the value that was provided on create.
+func (u *PlatformAppConnectionUpsert) UpdateRuntimeProvider() *PlatformAppConnectionUpsert {
+	u.SetExcluded(platformappconnection.FieldRuntimeProvider)
+	return u
+}
+
+// SetBrowserbaseContextID sets the "browserbase_context_id" field.
+func (u *PlatformAppConnectionUpsert) SetBrowserbaseContextID(v string) *PlatformAppConnectionUpsert {
+	u.Set(platformappconnection.FieldBrowserbaseContextID, v)
+	return u
+}
+
+// UpdateBrowserbaseContextID sets the "browserbase_context_id" field to the value that was provided on create.
+func (u *PlatformAppConnectionUpsert) UpdateBrowserbaseContextID() *PlatformAppConnectionUpsert {
+	u.SetExcluded(platformappconnection.FieldBrowserbaseContextID)
+	return u
+}
+
+// ClearBrowserbaseContextID clears the value of the "browserbase_context_id" field.
+func (u *PlatformAppConnectionUpsert) ClearBrowserbaseContextID() *PlatformAppConnectionUpsert {
+	u.SetNull(platformappconnection.FieldBrowserbaseContextID)
+	return u
+}
+
+// SetAccessHeadersCiphertext sets the "access_headers_ciphertext" field.
+func (u *PlatformAppConnectionUpsert) SetAccessHeadersCiphertext(v string) *PlatformAppConnectionUpsert {
+	u.Set(platformappconnection.FieldAccessHeadersCiphertext, v)
+	return u
+}
+
+// UpdateAccessHeadersCiphertext sets the "access_headers_ciphertext" field to the value that was provided on create.
+func (u *PlatformAppConnectionUpsert) UpdateAccessHeadersCiphertext() *PlatformAppConnectionUpsert {
+	u.SetExcluded(platformappconnection.FieldAccessHeadersCiphertext)
+	return u
+}
+
+// ClearAccessHeadersCiphertext clears the value of the "access_headers_ciphertext" field.
+func (u *PlatformAppConnectionUpsert) ClearAccessHeadersCiphertext() *PlatformAppConnectionUpsert {
+	u.SetNull(platformappconnection.FieldAccessHeadersCiphertext)
+	return u
+}
+
+// SetAuthStrategy sets the "auth_strategy" field.
+func (u *PlatformAppConnectionUpsert) SetAuthStrategy(v string) *PlatformAppConnectionUpsert {
+	u.Set(platformappconnection.FieldAuthStrategy, v)
+	return u
+}
+
+// UpdateAuthStrategy sets the "auth_strategy" field to the value that was provided on create.
+func (u *PlatformAppConnectionUpsert) UpdateAuthStrategy() *PlatformAppConnectionUpsert {
+	u.SetExcluded(platformappconnection.FieldAuthStrategy)
+	return u
+}
+
+// SetKmsKeyID sets the "kms_key_id" field.
+func (u *PlatformAppConnectionUpsert) SetKmsKeyID(v string) *PlatformAppConnectionUpsert {
+	u.Set(platformappconnection.FieldKmsKeyID, v)
+	return u
+}
+
+// UpdateKmsKeyID sets the "kms_key_id" field to the value that was provided on create.
+func (u *PlatformAppConnectionUpsert) UpdateKmsKeyID() *PlatformAppConnectionUpsert {
+	u.SetExcluded(platformappconnection.FieldKmsKeyID)
+	return u
+}
+
+// ClearKmsKeyID clears the value of the "kms_key_id" field.
+func (u *PlatformAppConnectionUpsert) ClearKmsKeyID() *PlatformAppConnectionUpsert {
+	u.SetNull(platformappconnection.FieldKmsKeyID)
+	return u
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *PlatformAppConnectionUpsert) SetUpdatedAt(v time.Time) *PlatformAppConnectionUpsert {
+	u.Set(platformappconnection.FieldUpdatedAt, v)
+	return u
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *PlatformAppConnectionUpsert) UpdateUpdatedAt() *PlatformAppConnectionUpsert {
+	u.SetExcluded(platformappconnection.FieldUpdatedAt)
+	return u
+}
+
+// UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
+// Using this option is equivalent to using:
+//
+//	client.PlatformAppConnection.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(platformappconnection.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *PlatformAppConnectionUpsertOne) UpdateNewValues() *PlatformAppConnectionUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		if _, exists := u.create.mutation.ID(); exists {
+			s.SetIgnore(platformappconnection.FieldID)
+		}
+		if _, exists := u.create.mutation.OrganizationID(); exists {
+			s.SetIgnore(platformappconnection.FieldOrganizationID)
+		}
+		if _, exists := u.create.mutation.CreatedByUserID(); exists {
+			s.SetIgnore(platformappconnection.FieldCreatedByUserID)
+		}
+		if _, exists := u.create.mutation.CreatedAt(); exists {
+			s.SetIgnore(platformappconnection.FieldCreatedAt)
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.PlatformAppConnection.Create().
+//	    OnConflict(sql.ResolveWithIgnore()).
+//	    Exec(ctx)
+func (u *PlatformAppConnectionUpsertOne) Ignore() *PlatformAppConnectionUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *PlatformAppConnectionUpsertOne) DoNothing() *PlatformAppConnectionUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the PlatformAppConnectionCreate.OnConflict
+// documentation for more info.
+func (u *PlatformAppConnectionUpsertOne) Update(set func(*PlatformAppConnectionUpsert)) *PlatformAppConnectionUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&PlatformAppConnectionUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetSourceAppID sets the "source_app_id" field.
+func (u *PlatformAppConnectionUpsertOne) SetSourceAppID(v string) *PlatformAppConnectionUpsertOne {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.SetSourceAppID(v)
+	})
+}
+
+// UpdateSourceAppID sets the "source_app_id" field to the value that was provided on create.
+func (u *PlatformAppConnectionUpsertOne) UpdateSourceAppID() *PlatformAppConnectionUpsertOne {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.UpdateSourceAppID()
+	})
+}
+
+// ClearSourceAppID clears the value of the "source_app_id" field.
+func (u *PlatformAppConnectionUpsertOne) ClearSourceAppID() *PlatformAppConnectionUpsertOne {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.ClearSourceAppID()
+	})
+}
+
+// SetName sets the "name" field.
+func (u *PlatformAppConnectionUpsertOne) SetName(v string) *PlatformAppConnectionUpsertOne {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.SetName(v)
+	})
+}
+
+// UpdateName sets the "name" field to the value that was provided on create.
+func (u *PlatformAppConnectionUpsertOne) UpdateName() *PlatformAppConnectionUpsertOne {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.UpdateName()
+	})
+}
+
+// SetEnvironment sets the "environment" field.
+func (u *PlatformAppConnectionUpsertOne) SetEnvironment(v string) *PlatformAppConnectionUpsertOne {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.SetEnvironment(v)
+	})
+}
+
+// UpdateEnvironment sets the "environment" field to the value that was provided on create.
+func (u *PlatformAppConnectionUpsertOne) UpdateEnvironment() *PlatformAppConnectionUpsertOne {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.UpdateEnvironment()
+	})
+}
+
+// SetOrigin sets the "origin" field.
+func (u *PlatformAppConnectionUpsertOne) SetOrigin(v string) *PlatformAppConnectionUpsertOne {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.SetOrigin(v)
+	})
+}
+
+// UpdateOrigin sets the "origin" field to the value that was provided on create.
+func (u *PlatformAppConnectionUpsertOne) UpdateOrigin() *PlatformAppConnectionUpsertOne {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.UpdateOrigin()
+	})
+}
+
+// SetHosts sets the "hosts" field.
+func (u *PlatformAppConnectionUpsertOne) SetHosts(v []string) *PlatformAppConnectionUpsertOne {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.SetHosts(v)
+	})
+}
+
+// UpdateHosts sets the "hosts" field to the value that was provided on create.
+func (u *PlatformAppConnectionUpsertOne) UpdateHosts() *PlatformAppConnectionUpsertOne {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.UpdateHosts()
+	})
+}
+
+// SetLoginHosts sets the "login_hosts" field.
+func (u *PlatformAppConnectionUpsertOne) SetLoginHosts(v []string) *PlatformAppConnectionUpsertOne {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.SetLoginHosts(v)
+	})
+}
+
+// UpdateLoginHosts sets the "login_hosts" field to the value that was provided on create.
+func (u *PlatformAppConnectionUpsertOne) UpdateLoginHosts() *PlatformAppConnectionUpsertOne {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.UpdateLoginHosts()
+	})
+}
+
+// SetProtectedPath sets the "protected_path" field.
+func (u *PlatformAppConnectionUpsertOne) SetProtectedPath(v string) *PlatformAppConnectionUpsertOne {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.SetProtectedPath(v)
+	})
+}
+
+// UpdateProtectedPath sets the "protected_path" field to the value that was provided on create.
+func (u *PlatformAppConnectionUpsertOne) UpdateProtectedPath() *PlatformAppConnectionUpsertOne {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.UpdateProtectedPath()
+	})
+}
+
+// SetIdentitySelector sets the "identity_selector" field.
+func (u *PlatformAppConnectionUpsertOne) SetIdentitySelector(v string) *PlatformAppConnectionUpsertOne {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.SetIdentitySelector(v)
+	})
+}
+
+// UpdateIdentitySelector sets the "identity_selector" field to the value that was provided on create.
+func (u *PlatformAppConnectionUpsertOne) UpdateIdentitySelector() *PlatformAppConnectionUpsertOne {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.UpdateIdentitySelector()
+	})
+}
+
+// SetExpectedAccount sets the "expected_account" field.
+func (u *PlatformAppConnectionUpsertOne) SetExpectedAccount(v string) *PlatformAppConnectionUpsertOne {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.SetExpectedAccount(v)
+	})
+}
+
+// UpdateExpectedAccount sets the "expected_account" field to the value that was provided on create.
+func (u *PlatformAppConnectionUpsertOne) UpdateExpectedAccount() *PlatformAppConnectionUpsertOne {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.UpdateExpectedAccount()
+	})
+}
+
+// SetStatus sets the "status" field.
+func (u *PlatformAppConnectionUpsertOne) SetStatus(v platformappconnection.Status) *PlatformAppConnectionUpsertOne {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.SetStatus(v)
+	})
+}
+
+// UpdateStatus sets the "status" field to the value that was provided on create.
+func (u *PlatformAppConnectionUpsertOne) UpdateStatus() *PlatformAppConnectionUpsertOne {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.UpdateStatus()
+	})
+}
+
+// SetStateCiphertext sets the "state_ciphertext" field.
+func (u *PlatformAppConnectionUpsertOne) SetStateCiphertext(v string) *PlatformAppConnectionUpsertOne {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.SetStateCiphertext(v)
+	})
+}
+
+// UpdateStateCiphertext sets the "state_ciphertext" field to the value that was provided on create.
+func (u *PlatformAppConnectionUpsertOne) UpdateStateCiphertext() *PlatformAppConnectionUpsertOne {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.UpdateStateCiphertext()
+	})
+}
+
+// ClearStateCiphertext clears the value of the "state_ciphertext" field.
+func (u *PlatformAppConnectionUpsertOne) ClearStateCiphertext() *PlatformAppConnectionUpsertOne {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.ClearStateCiphertext()
+	})
+}
+
+// SetGeneration sets the "generation" field.
+func (u *PlatformAppConnectionUpsertOne) SetGeneration(v int) *PlatformAppConnectionUpsertOne {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.SetGeneration(v)
+	})
+}
+
+// AddGeneration adds v to the "generation" field.
+func (u *PlatformAppConnectionUpsertOne) AddGeneration(v int) *PlatformAppConnectionUpsertOne {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.AddGeneration(v)
+	})
+}
+
+// UpdateGeneration sets the "generation" field to the value that was provided on create.
+func (u *PlatformAppConnectionUpsertOne) UpdateGeneration() *PlatformAppConnectionUpsertOne {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.UpdateGeneration()
+	})
+}
+
+// SetStateRevision sets the "state_revision" field.
+func (u *PlatformAppConnectionUpsertOne) SetStateRevision(v int) *PlatformAppConnectionUpsertOne {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.SetStateRevision(v)
+	})
+}
+
+// AddStateRevision adds v to the "state_revision" field.
+func (u *PlatformAppConnectionUpsertOne) AddStateRevision(v int) *PlatformAppConnectionUpsertOne {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.AddStateRevision(v)
+	})
+}
+
+// UpdateStateRevision sets the "state_revision" field to the value that was provided on create.
+func (u *PlatformAppConnectionUpsertOne) UpdateStateRevision() *PlatformAppConnectionUpsertOne {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.UpdateStateRevision()
+	})
+}
+
+// SetValidatedAt sets the "validated_at" field.
+func (u *PlatformAppConnectionUpsertOne) SetValidatedAt(v time.Time) *PlatformAppConnectionUpsertOne {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.SetValidatedAt(v)
+	})
+}
+
+// UpdateValidatedAt sets the "validated_at" field to the value that was provided on create.
+func (u *PlatformAppConnectionUpsertOne) UpdateValidatedAt() *PlatformAppConnectionUpsertOne {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.UpdateValidatedAt()
+	})
+}
+
+// ClearValidatedAt clears the value of the "validated_at" field.
+func (u *PlatformAppConnectionUpsertOne) ClearValidatedAt() *PlatformAppConnectionUpsertOne {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.ClearValidatedAt()
+	})
+}
+
+// SetStateExpiresAt sets the "state_expires_at" field.
+func (u *PlatformAppConnectionUpsertOne) SetStateExpiresAt(v time.Time) *PlatformAppConnectionUpsertOne {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.SetStateExpiresAt(v)
+	})
+}
+
+// UpdateStateExpiresAt sets the "state_expires_at" field to the value that was provided on create.
+func (u *PlatformAppConnectionUpsertOne) UpdateStateExpiresAt() *PlatformAppConnectionUpsertOne {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.UpdateStateExpiresAt()
+	})
+}
+
+// ClearStateExpiresAt clears the value of the "state_expires_at" field.
+func (u *PlatformAppConnectionUpsertOne) ClearStateExpiresAt() *PlatformAppConnectionUpsertOne {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.ClearStateExpiresAt()
+	})
+}
+
+// SetConnectIntentID sets the "connect_intent_id" field.
+func (u *PlatformAppConnectionUpsertOne) SetConnectIntentID(v string) *PlatformAppConnectionUpsertOne {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.SetConnectIntentID(v)
+	})
+}
+
+// UpdateConnectIntentID sets the "connect_intent_id" field to the value that was provided on create.
+func (u *PlatformAppConnectionUpsertOne) UpdateConnectIntentID() *PlatformAppConnectionUpsertOne {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.UpdateConnectIntentID()
+	})
+}
+
+// ClearConnectIntentID clears the value of the "connect_intent_id" field.
+func (u *PlatformAppConnectionUpsertOne) ClearConnectIntentID() *PlatformAppConnectionUpsertOne {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.ClearConnectIntentID()
+	})
+}
+
+// SetConnectUserID sets the "connect_user_id" field.
+func (u *PlatformAppConnectionUpsertOne) SetConnectUserID(v string) *PlatformAppConnectionUpsertOne {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.SetConnectUserID(v)
+	})
+}
+
+// UpdateConnectUserID sets the "connect_user_id" field to the value that was provided on create.
+func (u *PlatformAppConnectionUpsertOne) UpdateConnectUserID() *PlatformAppConnectionUpsertOne {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.UpdateConnectUserID()
+	})
+}
+
+// ClearConnectUserID clears the value of the "connect_user_id" field.
+func (u *PlatformAppConnectionUpsertOne) ClearConnectUserID() *PlatformAppConnectionUpsertOne {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.ClearConnectUserID()
+	})
+}
+
+// SetConnectSessionID sets the "connect_session_id" field.
+func (u *PlatformAppConnectionUpsertOne) SetConnectSessionID(v string) *PlatformAppConnectionUpsertOne {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.SetConnectSessionID(v)
+	})
+}
+
+// UpdateConnectSessionID sets the "connect_session_id" field to the value that was provided on create.
+func (u *PlatformAppConnectionUpsertOne) UpdateConnectSessionID() *PlatformAppConnectionUpsertOne {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.UpdateConnectSessionID()
+	})
+}
+
+// ClearConnectSessionID clears the value of the "connect_session_id" field.
+func (u *PlatformAppConnectionUpsertOne) ClearConnectSessionID() *PlatformAppConnectionUpsertOne {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.ClearConnectSessionID()
+	})
+}
+
+// SetConnectExpiresAt sets the "connect_expires_at" field.
+func (u *PlatformAppConnectionUpsertOne) SetConnectExpiresAt(v time.Time) *PlatformAppConnectionUpsertOne {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.SetConnectExpiresAt(v)
+	})
+}
+
+// UpdateConnectExpiresAt sets the "connect_expires_at" field to the value that was provided on create.
+func (u *PlatformAppConnectionUpsertOne) UpdateConnectExpiresAt() *PlatformAppConnectionUpsertOne {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.UpdateConnectExpiresAt()
+	})
+}
+
+// ClearConnectExpiresAt clears the value of the "connect_expires_at" field.
+func (u *PlatformAppConnectionUpsertOne) ClearConnectExpiresAt() *PlatformAppConnectionUpsertOne {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.ClearConnectExpiresAt()
+	})
+}
+
+// SetConnectPhase sets the "connect_phase" field.
+func (u *PlatformAppConnectionUpsertOne) SetConnectPhase(v string) *PlatformAppConnectionUpsertOne {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.SetConnectPhase(v)
+	})
+}
+
+// UpdateConnectPhase sets the "connect_phase" field to the value that was provided on create.
+func (u *PlatformAppConnectionUpsertOne) UpdateConnectPhase() *PlatformAppConnectionUpsertOne {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.UpdateConnectPhase()
+	})
+}
+
+// ClearConnectPhase clears the value of the "connect_phase" field.
+func (u *PlatformAppConnectionUpsertOne) ClearConnectPhase() *PlatformAppConnectionUpsertOne {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.ClearConnectPhase()
+	})
+}
+
+// SetFailureCode sets the "failure_code" field.
+func (u *PlatformAppConnectionUpsertOne) SetFailureCode(v string) *PlatformAppConnectionUpsertOne {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.SetFailureCode(v)
+	})
+}
+
+// UpdateFailureCode sets the "failure_code" field to the value that was provided on create.
+func (u *PlatformAppConnectionUpsertOne) UpdateFailureCode() *PlatformAppConnectionUpsertOne {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.UpdateFailureCode()
+	})
+}
+
+// ClearFailureCode clears the value of the "failure_code" field.
+func (u *PlatformAppConnectionUpsertOne) ClearFailureCode() *PlatformAppConnectionUpsertOne {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.ClearFailureCode()
+	})
+}
+
+// SetLeaseJobID sets the "lease_job_id" field.
+func (u *PlatformAppConnectionUpsertOne) SetLeaseJobID(v string) *PlatformAppConnectionUpsertOne {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.SetLeaseJobID(v)
+	})
+}
+
+// UpdateLeaseJobID sets the "lease_job_id" field to the value that was provided on create.
+func (u *PlatformAppConnectionUpsertOne) UpdateLeaseJobID() *PlatformAppConnectionUpsertOne {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.UpdateLeaseJobID()
+	})
+}
+
+// ClearLeaseJobID clears the value of the "lease_job_id" field.
+func (u *PlatformAppConnectionUpsertOne) ClearLeaseJobID() *PlatformAppConnectionUpsertOne {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.ClearLeaseJobID()
+	})
+}
+
+// SetLeaseToken sets the "lease_token" field.
+func (u *PlatformAppConnectionUpsertOne) SetLeaseToken(v int64) *PlatformAppConnectionUpsertOne {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.SetLeaseToken(v)
+	})
+}
+
+// AddLeaseToken adds v to the "lease_token" field.
+func (u *PlatformAppConnectionUpsertOne) AddLeaseToken(v int64) *PlatformAppConnectionUpsertOne {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.AddLeaseToken(v)
+	})
+}
+
+// UpdateLeaseToken sets the "lease_token" field to the value that was provided on create.
+func (u *PlatformAppConnectionUpsertOne) UpdateLeaseToken() *PlatformAppConnectionUpsertOne {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.UpdateLeaseToken()
+	})
+}
+
+// SetLeaseExpiresAt sets the "lease_expires_at" field.
+func (u *PlatformAppConnectionUpsertOne) SetLeaseExpiresAt(v time.Time) *PlatformAppConnectionUpsertOne {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.SetLeaseExpiresAt(v)
+	})
+}
+
+// UpdateLeaseExpiresAt sets the "lease_expires_at" field to the value that was provided on create.
+func (u *PlatformAppConnectionUpsertOne) UpdateLeaseExpiresAt() *PlatformAppConnectionUpsertOne {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.UpdateLeaseExpiresAt()
+	})
+}
+
+// ClearLeaseExpiresAt clears the value of the "lease_expires_at" field.
+func (u *PlatformAppConnectionUpsertOne) ClearLeaseExpiresAt() *PlatformAppConnectionUpsertOne {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.ClearLeaseExpiresAt()
+	})
+}
+
+// SetDiscoveredRoutes sets the "discovered_routes" field.
+func (u *PlatformAppConnectionUpsertOne) SetDiscoveredRoutes(v []map[string]string) *PlatformAppConnectionUpsertOne {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.SetDiscoveredRoutes(v)
+	})
+}
+
+// UpdateDiscoveredRoutes sets the "discovered_routes" field to the value that was provided on create.
+func (u *PlatformAppConnectionUpsertOne) UpdateDiscoveredRoutes() *PlatformAppConnectionUpsertOne {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.UpdateDiscoveredRoutes()
+	})
+}
+
+// ClearDiscoveredRoutes clears the value of the "discovered_routes" field.
+func (u *PlatformAppConnectionUpsertOne) ClearDiscoveredRoutes() *PlatformAppConnectionUpsertOne {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.ClearDiscoveredRoutes()
+	})
+}
+
+// SetBootstrapURL sets the "bootstrap_url" field.
+func (u *PlatformAppConnectionUpsertOne) SetBootstrapURL(v string) *PlatformAppConnectionUpsertOne {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.SetBootstrapURL(v)
+	})
+}
+
+// UpdateBootstrapURL sets the "bootstrap_url" field to the value that was provided on create.
+func (u *PlatformAppConnectionUpsertOne) UpdateBootstrapURL() *PlatformAppConnectionUpsertOne {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.UpdateBootstrapURL()
+	})
+}
+
+// ClearBootstrapURL clears the value of the "bootstrap_url" field.
+func (u *PlatformAppConnectionUpsertOne) ClearBootstrapURL() *PlatformAppConnectionUpsertOne {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.ClearBootstrapURL()
+	})
+}
+
+// SetBootstrapSecretCiphertext sets the "bootstrap_secret_ciphertext" field.
+func (u *PlatformAppConnectionUpsertOne) SetBootstrapSecretCiphertext(v string) *PlatformAppConnectionUpsertOne {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.SetBootstrapSecretCiphertext(v)
+	})
+}
+
+// UpdateBootstrapSecretCiphertext sets the "bootstrap_secret_ciphertext" field to the value that was provided on create.
+func (u *PlatformAppConnectionUpsertOne) UpdateBootstrapSecretCiphertext() *PlatformAppConnectionUpsertOne {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.UpdateBootstrapSecretCiphertext()
+	})
+}
+
+// ClearBootstrapSecretCiphertext clears the value of the "bootstrap_secret_ciphertext" field.
+func (u *PlatformAppConnectionUpsertOne) ClearBootstrapSecretCiphertext() *PlatformAppConnectionUpsertOne {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.ClearBootstrapSecretCiphertext()
+	})
+}
+
+// SetRevokedAt sets the "revoked_at" field.
+func (u *PlatformAppConnectionUpsertOne) SetRevokedAt(v time.Time) *PlatformAppConnectionUpsertOne {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.SetRevokedAt(v)
+	})
+}
+
+// UpdateRevokedAt sets the "revoked_at" field to the value that was provided on create.
+func (u *PlatformAppConnectionUpsertOne) UpdateRevokedAt() *PlatformAppConnectionUpsertOne {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.UpdateRevokedAt()
+	})
+}
+
+// ClearRevokedAt clears the value of the "revoked_at" field.
+func (u *PlatformAppConnectionUpsertOne) ClearRevokedAt() *PlatformAppConnectionUpsertOne {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.ClearRevokedAt()
+	})
+}
+
+// SetLastAutoAuthenticatedAt sets the "last_auto_authenticated_at" field.
+func (u *PlatformAppConnectionUpsertOne) SetLastAutoAuthenticatedAt(v time.Time) *PlatformAppConnectionUpsertOne {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.SetLastAutoAuthenticatedAt(v)
+	})
+}
+
+// UpdateLastAutoAuthenticatedAt sets the "last_auto_authenticated_at" field to the value that was provided on create.
+func (u *PlatformAppConnectionUpsertOne) UpdateLastAutoAuthenticatedAt() *PlatformAppConnectionUpsertOne {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.UpdateLastAutoAuthenticatedAt()
+	})
+}
+
+// ClearLastAutoAuthenticatedAt clears the value of the "last_auto_authenticated_at" field.
+func (u *PlatformAppConnectionUpsertOne) ClearLastAutoAuthenticatedAt() *PlatformAppConnectionUpsertOne {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.ClearLastAutoAuthenticatedAt()
+	})
+}
+
+// SetEnvironmentProfileID sets the "environment_profile_id" field.
+func (u *PlatformAppConnectionUpsertOne) SetEnvironmentProfileID(v string) *PlatformAppConnectionUpsertOne {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.SetEnvironmentProfileID(v)
+	})
+}
+
+// UpdateEnvironmentProfileID sets the "environment_profile_id" field to the value that was provided on create.
+func (u *PlatformAppConnectionUpsertOne) UpdateEnvironmentProfileID() *PlatformAppConnectionUpsertOne {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.UpdateEnvironmentProfileID()
+	})
+}
+
+// ClearEnvironmentProfileID clears the value of the "environment_profile_id" field.
+func (u *PlatformAppConnectionUpsertOne) ClearEnvironmentProfileID() *PlatformAppConnectionUpsertOne {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.ClearEnvironmentProfileID()
+	})
+}
+
+// SetRuntimeProvider sets the "runtime_provider" field.
+func (u *PlatformAppConnectionUpsertOne) SetRuntimeProvider(v string) *PlatformAppConnectionUpsertOne {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.SetRuntimeProvider(v)
+	})
+}
+
+// UpdateRuntimeProvider sets the "runtime_provider" field to the value that was provided on create.
+func (u *PlatformAppConnectionUpsertOne) UpdateRuntimeProvider() *PlatformAppConnectionUpsertOne {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.UpdateRuntimeProvider()
+	})
+}
+
+// SetBrowserbaseContextID sets the "browserbase_context_id" field.
+func (u *PlatformAppConnectionUpsertOne) SetBrowserbaseContextID(v string) *PlatformAppConnectionUpsertOne {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.SetBrowserbaseContextID(v)
+	})
+}
+
+// UpdateBrowserbaseContextID sets the "browserbase_context_id" field to the value that was provided on create.
+func (u *PlatformAppConnectionUpsertOne) UpdateBrowserbaseContextID() *PlatformAppConnectionUpsertOne {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.UpdateBrowserbaseContextID()
+	})
+}
+
+// ClearBrowserbaseContextID clears the value of the "browserbase_context_id" field.
+func (u *PlatformAppConnectionUpsertOne) ClearBrowserbaseContextID() *PlatformAppConnectionUpsertOne {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.ClearBrowserbaseContextID()
+	})
+}
+
+// SetAccessHeadersCiphertext sets the "access_headers_ciphertext" field.
+func (u *PlatformAppConnectionUpsertOne) SetAccessHeadersCiphertext(v string) *PlatformAppConnectionUpsertOne {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.SetAccessHeadersCiphertext(v)
+	})
+}
+
+// UpdateAccessHeadersCiphertext sets the "access_headers_ciphertext" field to the value that was provided on create.
+func (u *PlatformAppConnectionUpsertOne) UpdateAccessHeadersCiphertext() *PlatformAppConnectionUpsertOne {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.UpdateAccessHeadersCiphertext()
+	})
+}
+
+// ClearAccessHeadersCiphertext clears the value of the "access_headers_ciphertext" field.
+func (u *PlatformAppConnectionUpsertOne) ClearAccessHeadersCiphertext() *PlatformAppConnectionUpsertOne {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.ClearAccessHeadersCiphertext()
+	})
+}
+
+// SetAuthStrategy sets the "auth_strategy" field.
+func (u *PlatformAppConnectionUpsertOne) SetAuthStrategy(v string) *PlatformAppConnectionUpsertOne {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.SetAuthStrategy(v)
+	})
+}
+
+// UpdateAuthStrategy sets the "auth_strategy" field to the value that was provided on create.
+func (u *PlatformAppConnectionUpsertOne) UpdateAuthStrategy() *PlatformAppConnectionUpsertOne {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.UpdateAuthStrategy()
+	})
+}
+
+// SetKmsKeyID sets the "kms_key_id" field.
+func (u *PlatformAppConnectionUpsertOne) SetKmsKeyID(v string) *PlatformAppConnectionUpsertOne {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.SetKmsKeyID(v)
+	})
+}
+
+// UpdateKmsKeyID sets the "kms_key_id" field to the value that was provided on create.
+func (u *PlatformAppConnectionUpsertOne) UpdateKmsKeyID() *PlatformAppConnectionUpsertOne {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.UpdateKmsKeyID()
+	})
+}
+
+// ClearKmsKeyID clears the value of the "kms_key_id" field.
+func (u *PlatformAppConnectionUpsertOne) ClearKmsKeyID() *PlatformAppConnectionUpsertOne {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.ClearKmsKeyID()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *PlatformAppConnectionUpsertOne) SetUpdatedAt(v time.Time) *PlatformAppConnectionUpsertOne {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *PlatformAppConnectionUpsertOne) UpdateUpdatedAt() *PlatformAppConnectionUpsertOne {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *PlatformAppConnectionUpsertOne) Exec(ctx context.Context) error {
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for PlatformAppConnectionCreate.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *PlatformAppConnectionUpsertOne) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// Exec executes the UPSERT query and returns the inserted/updated ID.
+func (u *PlatformAppConnectionUpsertOne) ID(ctx context.Context) (id string, err error) {
+	if u.create.driver.Dialect() == dialect.MySQL {
+		// In case of "ON CONFLICT", there is no way to get back non-numeric ID
+		// fields from the database since MySQL does not support the RETURNING clause.
+		return id, errors.New("ent: PlatformAppConnectionUpsertOne.ID is not supported by MySQL driver. Use PlatformAppConnectionUpsertOne.Exec instead")
+	}
+	node, err := u.create.Save(ctx)
+	if err != nil {
+		return id, err
+	}
+	return node.ID, nil
+}
+
+// IDX is like ID, but panics if an error occurs.
+func (u *PlatformAppConnectionUpsertOne) IDX(ctx context.Context) string {
+	id, err := u.ID(ctx)
+	if err != nil {
+		panic(err)
+	}
+	return id
+}
+
 // PlatformAppConnectionCreateBulk is the builder for creating many PlatformAppConnection entities in bulk.
 type PlatformAppConnectionCreateBulk struct {
 	config
 	err      error
 	builders []*PlatformAppConnectionCreate
+	conflict []sql.ConflictOption
 }
 
 // Save creates the PlatformAppConnection entities in the database.
@@ -842,6 +2239,7 @@ func (_c *PlatformAppConnectionCreateBulk) Save(ctx context.Context) ([]*Platfor
 					_, err = mutators[i+1].Mutate(root, _c.builders[i+1].mutation)
 				} else {
 					spec := &sqlgraph.BatchCreateSpec{Nodes: specs}
+					spec.OnConflict = _c.conflict
 					// Invoke the actual operation on the latest mutation in the chain.
 					if err = sqlgraph.BatchCreate(ctx, _c.driver, spec); err != nil {
 						if sqlgraph.IsConstraintError(err) {
@@ -888,6 +2286,801 @@ func (_c *PlatformAppConnectionCreateBulk) Exec(ctx context.Context) error {
 // ExecX is like Exec, but panics if an error occurs.
 func (_c *PlatformAppConnectionCreateBulk) ExecX(ctx context.Context) {
 	if err := _c.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.PlatformAppConnection.CreateBulk(builders...).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.PlatformAppConnectionUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *PlatformAppConnectionCreateBulk) OnConflict(opts ...sql.ConflictOption) *PlatformAppConnectionUpsertBulk {
+	_c.conflict = opts
+	return &PlatformAppConnectionUpsertBulk{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.PlatformAppConnection.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *PlatformAppConnectionCreateBulk) OnConflictColumns(columns ...string) *PlatformAppConnectionUpsertBulk {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &PlatformAppConnectionUpsertBulk{
+		create: _c,
+	}
+}
+
+// PlatformAppConnectionUpsertBulk is the builder for "upsert"-ing
+// a bulk of PlatformAppConnection nodes.
+type PlatformAppConnectionUpsertBulk struct {
+	create *PlatformAppConnectionCreateBulk
+}
+
+// UpdateNewValues updates the mutable fields using the new values that
+// were set on create. Using this option is equivalent to using:
+//
+//	client.PlatformAppConnection.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(platformappconnection.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *PlatformAppConnectionUpsertBulk) UpdateNewValues() *PlatformAppConnectionUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		for _, b := range u.create.builders {
+			if _, exists := b.mutation.ID(); exists {
+				s.SetIgnore(platformappconnection.FieldID)
+			}
+			if _, exists := b.mutation.OrganizationID(); exists {
+				s.SetIgnore(platformappconnection.FieldOrganizationID)
+			}
+			if _, exists := b.mutation.CreatedByUserID(); exists {
+				s.SetIgnore(platformappconnection.FieldCreatedByUserID)
+			}
+			if _, exists := b.mutation.CreatedAt(); exists {
+				s.SetIgnore(platformappconnection.FieldCreatedAt)
+			}
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.PlatformAppConnection.Create().
+//		OnConflict(sql.ResolveWithIgnore()).
+//		Exec(ctx)
+func (u *PlatformAppConnectionUpsertBulk) Ignore() *PlatformAppConnectionUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *PlatformAppConnectionUpsertBulk) DoNothing() *PlatformAppConnectionUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the PlatformAppConnectionCreateBulk.OnConflict
+// documentation for more info.
+func (u *PlatformAppConnectionUpsertBulk) Update(set func(*PlatformAppConnectionUpsert)) *PlatformAppConnectionUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&PlatformAppConnectionUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetSourceAppID sets the "source_app_id" field.
+func (u *PlatformAppConnectionUpsertBulk) SetSourceAppID(v string) *PlatformAppConnectionUpsertBulk {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.SetSourceAppID(v)
+	})
+}
+
+// UpdateSourceAppID sets the "source_app_id" field to the value that was provided on create.
+func (u *PlatformAppConnectionUpsertBulk) UpdateSourceAppID() *PlatformAppConnectionUpsertBulk {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.UpdateSourceAppID()
+	})
+}
+
+// ClearSourceAppID clears the value of the "source_app_id" field.
+func (u *PlatformAppConnectionUpsertBulk) ClearSourceAppID() *PlatformAppConnectionUpsertBulk {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.ClearSourceAppID()
+	})
+}
+
+// SetName sets the "name" field.
+func (u *PlatformAppConnectionUpsertBulk) SetName(v string) *PlatformAppConnectionUpsertBulk {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.SetName(v)
+	})
+}
+
+// UpdateName sets the "name" field to the value that was provided on create.
+func (u *PlatformAppConnectionUpsertBulk) UpdateName() *PlatformAppConnectionUpsertBulk {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.UpdateName()
+	})
+}
+
+// SetEnvironment sets the "environment" field.
+func (u *PlatformAppConnectionUpsertBulk) SetEnvironment(v string) *PlatformAppConnectionUpsertBulk {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.SetEnvironment(v)
+	})
+}
+
+// UpdateEnvironment sets the "environment" field to the value that was provided on create.
+func (u *PlatformAppConnectionUpsertBulk) UpdateEnvironment() *PlatformAppConnectionUpsertBulk {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.UpdateEnvironment()
+	})
+}
+
+// SetOrigin sets the "origin" field.
+func (u *PlatformAppConnectionUpsertBulk) SetOrigin(v string) *PlatformAppConnectionUpsertBulk {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.SetOrigin(v)
+	})
+}
+
+// UpdateOrigin sets the "origin" field to the value that was provided on create.
+func (u *PlatformAppConnectionUpsertBulk) UpdateOrigin() *PlatformAppConnectionUpsertBulk {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.UpdateOrigin()
+	})
+}
+
+// SetHosts sets the "hosts" field.
+func (u *PlatformAppConnectionUpsertBulk) SetHosts(v []string) *PlatformAppConnectionUpsertBulk {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.SetHosts(v)
+	})
+}
+
+// UpdateHosts sets the "hosts" field to the value that was provided on create.
+func (u *PlatformAppConnectionUpsertBulk) UpdateHosts() *PlatformAppConnectionUpsertBulk {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.UpdateHosts()
+	})
+}
+
+// SetLoginHosts sets the "login_hosts" field.
+func (u *PlatformAppConnectionUpsertBulk) SetLoginHosts(v []string) *PlatformAppConnectionUpsertBulk {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.SetLoginHosts(v)
+	})
+}
+
+// UpdateLoginHosts sets the "login_hosts" field to the value that was provided on create.
+func (u *PlatformAppConnectionUpsertBulk) UpdateLoginHosts() *PlatformAppConnectionUpsertBulk {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.UpdateLoginHosts()
+	})
+}
+
+// SetProtectedPath sets the "protected_path" field.
+func (u *PlatformAppConnectionUpsertBulk) SetProtectedPath(v string) *PlatformAppConnectionUpsertBulk {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.SetProtectedPath(v)
+	})
+}
+
+// UpdateProtectedPath sets the "protected_path" field to the value that was provided on create.
+func (u *PlatformAppConnectionUpsertBulk) UpdateProtectedPath() *PlatformAppConnectionUpsertBulk {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.UpdateProtectedPath()
+	})
+}
+
+// SetIdentitySelector sets the "identity_selector" field.
+func (u *PlatformAppConnectionUpsertBulk) SetIdentitySelector(v string) *PlatformAppConnectionUpsertBulk {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.SetIdentitySelector(v)
+	})
+}
+
+// UpdateIdentitySelector sets the "identity_selector" field to the value that was provided on create.
+func (u *PlatformAppConnectionUpsertBulk) UpdateIdentitySelector() *PlatformAppConnectionUpsertBulk {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.UpdateIdentitySelector()
+	})
+}
+
+// SetExpectedAccount sets the "expected_account" field.
+func (u *PlatformAppConnectionUpsertBulk) SetExpectedAccount(v string) *PlatformAppConnectionUpsertBulk {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.SetExpectedAccount(v)
+	})
+}
+
+// UpdateExpectedAccount sets the "expected_account" field to the value that was provided on create.
+func (u *PlatformAppConnectionUpsertBulk) UpdateExpectedAccount() *PlatformAppConnectionUpsertBulk {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.UpdateExpectedAccount()
+	})
+}
+
+// SetStatus sets the "status" field.
+func (u *PlatformAppConnectionUpsertBulk) SetStatus(v platformappconnection.Status) *PlatformAppConnectionUpsertBulk {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.SetStatus(v)
+	})
+}
+
+// UpdateStatus sets the "status" field to the value that was provided on create.
+func (u *PlatformAppConnectionUpsertBulk) UpdateStatus() *PlatformAppConnectionUpsertBulk {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.UpdateStatus()
+	})
+}
+
+// SetStateCiphertext sets the "state_ciphertext" field.
+func (u *PlatformAppConnectionUpsertBulk) SetStateCiphertext(v string) *PlatformAppConnectionUpsertBulk {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.SetStateCiphertext(v)
+	})
+}
+
+// UpdateStateCiphertext sets the "state_ciphertext" field to the value that was provided on create.
+func (u *PlatformAppConnectionUpsertBulk) UpdateStateCiphertext() *PlatformAppConnectionUpsertBulk {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.UpdateStateCiphertext()
+	})
+}
+
+// ClearStateCiphertext clears the value of the "state_ciphertext" field.
+func (u *PlatformAppConnectionUpsertBulk) ClearStateCiphertext() *PlatformAppConnectionUpsertBulk {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.ClearStateCiphertext()
+	})
+}
+
+// SetGeneration sets the "generation" field.
+func (u *PlatformAppConnectionUpsertBulk) SetGeneration(v int) *PlatformAppConnectionUpsertBulk {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.SetGeneration(v)
+	})
+}
+
+// AddGeneration adds v to the "generation" field.
+func (u *PlatformAppConnectionUpsertBulk) AddGeneration(v int) *PlatformAppConnectionUpsertBulk {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.AddGeneration(v)
+	})
+}
+
+// UpdateGeneration sets the "generation" field to the value that was provided on create.
+func (u *PlatformAppConnectionUpsertBulk) UpdateGeneration() *PlatformAppConnectionUpsertBulk {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.UpdateGeneration()
+	})
+}
+
+// SetStateRevision sets the "state_revision" field.
+func (u *PlatformAppConnectionUpsertBulk) SetStateRevision(v int) *PlatformAppConnectionUpsertBulk {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.SetStateRevision(v)
+	})
+}
+
+// AddStateRevision adds v to the "state_revision" field.
+func (u *PlatformAppConnectionUpsertBulk) AddStateRevision(v int) *PlatformAppConnectionUpsertBulk {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.AddStateRevision(v)
+	})
+}
+
+// UpdateStateRevision sets the "state_revision" field to the value that was provided on create.
+func (u *PlatformAppConnectionUpsertBulk) UpdateStateRevision() *PlatformAppConnectionUpsertBulk {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.UpdateStateRevision()
+	})
+}
+
+// SetValidatedAt sets the "validated_at" field.
+func (u *PlatformAppConnectionUpsertBulk) SetValidatedAt(v time.Time) *PlatformAppConnectionUpsertBulk {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.SetValidatedAt(v)
+	})
+}
+
+// UpdateValidatedAt sets the "validated_at" field to the value that was provided on create.
+func (u *PlatformAppConnectionUpsertBulk) UpdateValidatedAt() *PlatformAppConnectionUpsertBulk {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.UpdateValidatedAt()
+	})
+}
+
+// ClearValidatedAt clears the value of the "validated_at" field.
+func (u *PlatformAppConnectionUpsertBulk) ClearValidatedAt() *PlatformAppConnectionUpsertBulk {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.ClearValidatedAt()
+	})
+}
+
+// SetStateExpiresAt sets the "state_expires_at" field.
+func (u *PlatformAppConnectionUpsertBulk) SetStateExpiresAt(v time.Time) *PlatformAppConnectionUpsertBulk {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.SetStateExpiresAt(v)
+	})
+}
+
+// UpdateStateExpiresAt sets the "state_expires_at" field to the value that was provided on create.
+func (u *PlatformAppConnectionUpsertBulk) UpdateStateExpiresAt() *PlatformAppConnectionUpsertBulk {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.UpdateStateExpiresAt()
+	})
+}
+
+// ClearStateExpiresAt clears the value of the "state_expires_at" field.
+func (u *PlatformAppConnectionUpsertBulk) ClearStateExpiresAt() *PlatformAppConnectionUpsertBulk {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.ClearStateExpiresAt()
+	})
+}
+
+// SetConnectIntentID sets the "connect_intent_id" field.
+func (u *PlatformAppConnectionUpsertBulk) SetConnectIntentID(v string) *PlatformAppConnectionUpsertBulk {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.SetConnectIntentID(v)
+	})
+}
+
+// UpdateConnectIntentID sets the "connect_intent_id" field to the value that was provided on create.
+func (u *PlatformAppConnectionUpsertBulk) UpdateConnectIntentID() *PlatformAppConnectionUpsertBulk {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.UpdateConnectIntentID()
+	})
+}
+
+// ClearConnectIntentID clears the value of the "connect_intent_id" field.
+func (u *PlatformAppConnectionUpsertBulk) ClearConnectIntentID() *PlatformAppConnectionUpsertBulk {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.ClearConnectIntentID()
+	})
+}
+
+// SetConnectUserID sets the "connect_user_id" field.
+func (u *PlatformAppConnectionUpsertBulk) SetConnectUserID(v string) *PlatformAppConnectionUpsertBulk {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.SetConnectUserID(v)
+	})
+}
+
+// UpdateConnectUserID sets the "connect_user_id" field to the value that was provided on create.
+func (u *PlatformAppConnectionUpsertBulk) UpdateConnectUserID() *PlatformAppConnectionUpsertBulk {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.UpdateConnectUserID()
+	})
+}
+
+// ClearConnectUserID clears the value of the "connect_user_id" field.
+func (u *PlatformAppConnectionUpsertBulk) ClearConnectUserID() *PlatformAppConnectionUpsertBulk {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.ClearConnectUserID()
+	})
+}
+
+// SetConnectSessionID sets the "connect_session_id" field.
+func (u *PlatformAppConnectionUpsertBulk) SetConnectSessionID(v string) *PlatformAppConnectionUpsertBulk {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.SetConnectSessionID(v)
+	})
+}
+
+// UpdateConnectSessionID sets the "connect_session_id" field to the value that was provided on create.
+func (u *PlatformAppConnectionUpsertBulk) UpdateConnectSessionID() *PlatformAppConnectionUpsertBulk {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.UpdateConnectSessionID()
+	})
+}
+
+// ClearConnectSessionID clears the value of the "connect_session_id" field.
+func (u *PlatformAppConnectionUpsertBulk) ClearConnectSessionID() *PlatformAppConnectionUpsertBulk {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.ClearConnectSessionID()
+	})
+}
+
+// SetConnectExpiresAt sets the "connect_expires_at" field.
+func (u *PlatformAppConnectionUpsertBulk) SetConnectExpiresAt(v time.Time) *PlatformAppConnectionUpsertBulk {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.SetConnectExpiresAt(v)
+	})
+}
+
+// UpdateConnectExpiresAt sets the "connect_expires_at" field to the value that was provided on create.
+func (u *PlatformAppConnectionUpsertBulk) UpdateConnectExpiresAt() *PlatformAppConnectionUpsertBulk {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.UpdateConnectExpiresAt()
+	})
+}
+
+// ClearConnectExpiresAt clears the value of the "connect_expires_at" field.
+func (u *PlatformAppConnectionUpsertBulk) ClearConnectExpiresAt() *PlatformAppConnectionUpsertBulk {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.ClearConnectExpiresAt()
+	})
+}
+
+// SetConnectPhase sets the "connect_phase" field.
+func (u *PlatformAppConnectionUpsertBulk) SetConnectPhase(v string) *PlatformAppConnectionUpsertBulk {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.SetConnectPhase(v)
+	})
+}
+
+// UpdateConnectPhase sets the "connect_phase" field to the value that was provided on create.
+func (u *PlatformAppConnectionUpsertBulk) UpdateConnectPhase() *PlatformAppConnectionUpsertBulk {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.UpdateConnectPhase()
+	})
+}
+
+// ClearConnectPhase clears the value of the "connect_phase" field.
+func (u *PlatformAppConnectionUpsertBulk) ClearConnectPhase() *PlatformAppConnectionUpsertBulk {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.ClearConnectPhase()
+	})
+}
+
+// SetFailureCode sets the "failure_code" field.
+func (u *PlatformAppConnectionUpsertBulk) SetFailureCode(v string) *PlatformAppConnectionUpsertBulk {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.SetFailureCode(v)
+	})
+}
+
+// UpdateFailureCode sets the "failure_code" field to the value that was provided on create.
+func (u *PlatformAppConnectionUpsertBulk) UpdateFailureCode() *PlatformAppConnectionUpsertBulk {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.UpdateFailureCode()
+	})
+}
+
+// ClearFailureCode clears the value of the "failure_code" field.
+func (u *PlatformAppConnectionUpsertBulk) ClearFailureCode() *PlatformAppConnectionUpsertBulk {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.ClearFailureCode()
+	})
+}
+
+// SetLeaseJobID sets the "lease_job_id" field.
+func (u *PlatformAppConnectionUpsertBulk) SetLeaseJobID(v string) *PlatformAppConnectionUpsertBulk {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.SetLeaseJobID(v)
+	})
+}
+
+// UpdateLeaseJobID sets the "lease_job_id" field to the value that was provided on create.
+func (u *PlatformAppConnectionUpsertBulk) UpdateLeaseJobID() *PlatformAppConnectionUpsertBulk {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.UpdateLeaseJobID()
+	})
+}
+
+// ClearLeaseJobID clears the value of the "lease_job_id" field.
+func (u *PlatformAppConnectionUpsertBulk) ClearLeaseJobID() *PlatformAppConnectionUpsertBulk {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.ClearLeaseJobID()
+	})
+}
+
+// SetLeaseToken sets the "lease_token" field.
+func (u *PlatformAppConnectionUpsertBulk) SetLeaseToken(v int64) *PlatformAppConnectionUpsertBulk {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.SetLeaseToken(v)
+	})
+}
+
+// AddLeaseToken adds v to the "lease_token" field.
+func (u *PlatformAppConnectionUpsertBulk) AddLeaseToken(v int64) *PlatformAppConnectionUpsertBulk {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.AddLeaseToken(v)
+	})
+}
+
+// UpdateLeaseToken sets the "lease_token" field to the value that was provided on create.
+func (u *PlatformAppConnectionUpsertBulk) UpdateLeaseToken() *PlatformAppConnectionUpsertBulk {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.UpdateLeaseToken()
+	})
+}
+
+// SetLeaseExpiresAt sets the "lease_expires_at" field.
+func (u *PlatformAppConnectionUpsertBulk) SetLeaseExpiresAt(v time.Time) *PlatformAppConnectionUpsertBulk {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.SetLeaseExpiresAt(v)
+	})
+}
+
+// UpdateLeaseExpiresAt sets the "lease_expires_at" field to the value that was provided on create.
+func (u *PlatformAppConnectionUpsertBulk) UpdateLeaseExpiresAt() *PlatformAppConnectionUpsertBulk {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.UpdateLeaseExpiresAt()
+	})
+}
+
+// ClearLeaseExpiresAt clears the value of the "lease_expires_at" field.
+func (u *PlatformAppConnectionUpsertBulk) ClearLeaseExpiresAt() *PlatformAppConnectionUpsertBulk {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.ClearLeaseExpiresAt()
+	})
+}
+
+// SetDiscoveredRoutes sets the "discovered_routes" field.
+func (u *PlatformAppConnectionUpsertBulk) SetDiscoveredRoutes(v []map[string]string) *PlatformAppConnectionUpsertBulk {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.SetDiscoveredRoutes(v)
+	})
+}
+
+// UpdateDiscoveredRoutes sets the "discovered_routes" field to the value that was provided on create.
+func (u *PlatformAppConnectionUpsertBulk) UpdateDiscoveredRoutes() *PlatformAppConnectionUpsertBulk {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.UpdateDiscoveredRoutes()
+	})
+}
+
+// ClearDiscoveredRoutes clears the value of the "discovered_routes" field.
+func (u *PlatformAppConnectionUpsertBulk) ClearDiscoveredRoutes() *PlatformAppConnectionUpsertBulk {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.ClearDiscoveredRoutes()
+	})
+}
+
+// SetBootstrapURL sets the "bootstrap_url" field.
+func (u *PlatformAppConnectionUpsertBulk) SetBootstrapURL(v string) *PlatformAppConnectionUpsertBulk {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.SetBootstrapURL(v)
+	})
+}
+
+// UpdateBootstrapURL sets the "bootstrap_url" field to the value that was provided on create.
+func (u *PlatformAppConnectionUpsertBulk) UpdateBootstrapURL() *PlatformAppConnectionUpsertBulk {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.UpdateBootstrapURL()
+	})
+}
+
+// ClearBootstrapURL clears the value of the "bootstrap_url" field.
+func (u *PlatformAppConnectionUpsertBulk) ClearBootstrapURL() *PlatformAppConnectionUpsertBulk {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.ClearBootstrapURL()
+	})
+}
+
+// SetBootstrapSecretCiphertext sets the "bootstrap_secret_ciphertext" field.
+func (u *PlatformAppConnectionUpsertBulk) SetBootstrapSecretCiphertext(v string) *PlatformAppConnectionUpsertBulk {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.SetBootstrapSecretCiphertext(v)
+	})
+}
+
+// UpdateBootstrapSecretCiphertext sets the "bootstrap_secret_ciphertext" field to the value that was provided on create.
+func (u *PlatformAppConnectionUpsertBulk) UpdateBootstrapSecretCiphertext() *PlatformAppConnectionUpsertBulk {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.UpdateBootstrapSecretCiphertext()
+	})
+}
+
+// ClearBootstrapSecretCiphertext clears the value of the "bootstrap_secret_ciphertext" field.
+func (u *PlatformAppConnectionUpsertBulk) ClearBootstrapSecretCiphertext() *PlatformAppConnectionUpsertBulk {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.ClearBootstrapSecretCiphertext()
+	})
+}
+
+// SetRevokedAt sets the "revoked_at" field.
+func (u *PlatformAppConnectionUpsertBulk) SetRevokedAt(v time.Time) *PlatformAppConnectionUpsertBulk {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.SetRevokedAt(v)
+	})
+}
+
+// UpdateRevokedAt sets the "revoked_at" field to the value that was provided on create.
+func (u *PlatformAppConnectionUpsertBulk) UpdateRevokedAt() *PlatformAppConnectionUpsertBulk {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.UpdateRevokedAt()
+	})
+}
+
+// ClearRevokedAt clears the value of the "revoked_at" field.
+func (u *PlatformAppConnectionUpsertBulk) ClearRevokedAt() *PlatformAppConnectionUpsertBulk {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.ClearRevokedAt()
+	})
+}
+
+// SetLastAutoAuthenticatedAt sets the "last_auto_authenticated_at" field.
+func (u *PlatformAppConnectionUpsertBulk) SetLastAutoAuthenticatedAt(v time.Time) *PlatformAppConnectionUpsertBulk {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.SetLastAutoAuthenticatedAt(v)
+	})
+}
+
+// UpdateLastAutoAuthenticatedAt sets the "last_auto_authenticated_at" field to the value that was provided on create.
+func (u *PlatformAppConnectionUpsertBulk) UpdateLastAutoAuthenticatedAt() *PlatformAppConnectionUpsertBulk {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.UpdateLastAutoAuthenticatedAt()
+	})
+}
+
+// ClearLastAutoAuthenticatedAt clears the value of the "last_auto_authenticated_at" field.
+func (u *PlatformAppConnectionUpsertBulk) ClearLastAutoAuthenticatedAt() *PlatformAppConnectionUpsertBulk {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.ClearLastAutoAuthenticatedAt()
+	})
+}
+
+// SetEnvironmentProfileID sets the "environment_profile_id" field.
+func (u *PlatformAppConnectionUpsertBulk) SetEnvironmentProfileID(v string) *PlatformAppConnectionUpsertBulk {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.SetEnvironmentProfileID(v)
+	})
+}
+
+// UpdateEnvironmentProfileID sets the "environment_profile_id" field to the value that was provided on create.
+func (u *PlatformAppConnectionUpsertBulk) UpdateEnvironmentProfileID() *PlatformAppConnectionUpsertBulk {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.UpdateEnvironmentProfileID()
+	})
+}
+
+// ClearEnvironmentProfileID clears the value of the "environment_profile_id" field.
+func (u *PlatformAppConnectionUpsertBulk) ClearEnvironmentProfileID() *PlatformAppConnectionUpsertBulk {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.ClearEnvironmentProfileID()
+	})
+}
+
+// SetRuntimeProvider sets the "runtime_provider" field.
+func (u *PlatformAppConnectionUpsertBulk) SetRuntimeProvider(v string) *PlatformAppConnectionUpsertBulk {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.SetRuntimeProvider(v)
+	})
+}
+
+// UpdateRuntimeProvider sets the "runtime_provider" field to the value that was provided on create.
+func (u *PlatformAppConnectionUpsertBulk) UpdateRuntimeProvider() *PlatformAppConnectionUpsertBulk {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.UpdateRuntimeProvider()
+	})
+}
+
+// SetBrowserbaseContextID sets the "browserbase_context_id" field.
+func (u *PlatformAppConnectionUpsertBulk) SetBrowserbaseContextID(v string) *PlatformAppConnectionUpsertBulk {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.SetBrowserbaseContextID(v)
+	})
+}
+
+// UpdateBrowserbaseContextID sets the "browserbase_context_id" field to the value that was provided on create.
+func (u *PlatformAppConnectionUpsertBulk) UpdateBrowserbaseContextID() *PlatformAppConnectionUpsertBulk {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.UpdateBrowserbaseContextID()
+	})
+}
+
+// ClearBrowserbaseContextID clears the value of the "browserbase_context_id" field.
+func (u *PlatformAppConnectionUpsertBulk) ClearBrowserbaseContextID() *PlatformAppConnectionUpsertBulk {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.ClearBrowserbaseContextID()
+	})
+}
+
+// SetAccessHeadersCiphertext sets the "access_headers_ciphertext" field.
+func (u *PlatformAppConnectionUpsertBulk) SetAccessHeadersCiphertext(v string) *PlatformAppConnectionUpsertBulk {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.SetAccessHeadersCiphertext(v)
+	})
+}
+
+// UpdateAccessHeadersCiphertext sets the "access_headers_ciphertext" field to the value that was provided on create.
+func (u *PlatformAppConnectionUpsertBulk) UpdateAccessHeadersCiphertext() *PlatformAppConnectionUpsertBulk {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.UpdateAccessHeadersCiphertext()
+	})
+}
+
+// ClearAccessHeadersCiphertext clears the value of the "access_headers_ciphertext" field.
+func (u *PlatformAppConnectionUpsertBulk) ClearAccessHeadersCiphertext() *PlatformAppConnectionUpsertBulk {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.ClearAccessHeadersCiphertext()
+	})
+}
+
+// SetAuthStrategy sets the "auth_strategy" field.
+func (u *PlatformAppConnectionUpsertBulk) SetAuthStrategy(v string) *PlatformAppConnectionUpsertBulk {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.SetAuthStrategy(v)
+	})
+}
+
+// UpdateAuthStrategy sets the "auth_strategy" field to the value that was provided on create.
+func (u *PlatformAppConnectionUpsertBulk) UpdateAuthStrategy() *PlatformAppConnectionUpsertBulk {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.UpdateAuthStrategy()
+	})
+}
+
+// SetKmsKeyID sets the "kms_key_id" field.
+func (u *PlatformAppConnectionUpsertBulk) SetKmsKeyID(v string) *PlatformAppConnectionUpsertBulk {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.SetKmsKeyID(v)
+	})
+}
+
+// UpdateKmsKeyID sets the "kms_key_id" field to the value that was provided on create.
+func (u *PlatformAppConnectionUpsertBulk) UpdateKmsKeyID() *PlatformAppConnectionUpsertBulk {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.UpdateKmsKeyID()
+	})
+}
+
+// ClearKmsKeyID clears the value of the "kms_key_id" field.
+func (u *PlatformAppConnectionUpsertBulk) ClearKmsKeyID() *PlatformAppConnectionUpsertBulk {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.ClearKmsKeyID()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *PlatformAppConnectionUpsertBulk) SetUpdatedAt(v time.Time) *PlatformAppConnectionUpsertBulk {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *PlatformAppConnectionUpsertBulk) UpdateUpdatedAt() *PlatformAppConnectionUpsertBulk {
+	return u.Update(func(s *PlatformAppConnectionUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *PlatformAppConnectionUpsertBulk) Exec(ctx context.Context) error {
+	if u.create.err != nil {
+		return u.create.err
+	}
+	for i, b := range u.create.builders {
+		if len(b.conflict) != 0 {
+			return fmt.Errorf("ent: OnConflict was set for builder %d. Set it on the PlatformAppConnectionCreateBulk instead", i)
+		}
+	}
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for PlatformAppConnectionCreateBulk.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *PlatformAppConnectionUpsertBulk) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
 		panic(err)
 	}
 }

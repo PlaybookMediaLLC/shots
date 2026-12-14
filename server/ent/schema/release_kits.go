@@ -8,6 +8,7 @@ import (
 	"entgo.io/ent/schema"
 	"entgo.io/ent/schema/field"
 	"entgo.io/ent/schema/index"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/schema/entmeta"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/releasekits"
 )
 
@@ -170,7 +171,7 @@ func (KitReviewDecision) Fields() []ent.Field {
 		field.Enum("review_type").StorageKey("reviewType").Values("CONTENT_COVERAGE", "FINAL_APPROVAL").Immutable(),
 		field.Enum("decision").Values("APPROVE", "REJECT", "WITHDRAW").Immutable(),
 		field.String("manifest_sha256").StorageKey("manifestSha256").Immutable(),
-		field.String("dependency_token").StorageKey("dependencyToken").Immutable(),
+		field.String("dependency_token").StorageKey("dependencyToken").Immutable().Annotations(entmeta.ExemptSensitive("deterministic artifact dependency fingerprint, not a credential")),
 		field.Int("policy_version").StorageKey("policyVersion").Positive().Immutable(),
 		field.String("human_user_id").StorageKey("humanUserId").Immutable(),
 		field.String("session_id").StorageKey("sessionId").Immutable(),

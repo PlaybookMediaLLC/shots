@@ -8,6 +8,8 @@ import (
 	"entgo.io/ent/schema"
 	"entgo.io/ent/schema/field"
 	"entgo.io/ent/schema/index"
+
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/schema/entmeta"
 )
 
 // AgentAuthorization is a member's consent for an AI agent, an OAuth client of
@@ -37,7 +39,7 @@ func (AgentAuthorization) Fields() []ent.Field {
 		field.Int("key_expires_in_days").StorageKey("keyExpiresInDays").Optional().Nillable().Immutable(),
 		field.Time("expires_at").StorageKey("expiresAt").Immutable(),
 		field.Time("exchanged_at").StorageKey("exchangedAt").Optional().Nillable(),
-		field.String("api_key_id").StorageKey("apiKeyId").Optional().Nillable(),
+		field.String("api_key_id").StorageKey("apiKeyId").Optional().Nillable().Annotations(entmeta.ExemptSensitive("foreign key ID referencing apikey.id, not key material")),
 		field.Time("created_at").StorageKey("createdAt").Default(time.Now).Immutable(),
 	}
 }

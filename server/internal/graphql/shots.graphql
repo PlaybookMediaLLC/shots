@@ -1,0 +1,72 @@
+# Custom Shots internal GraphQL mutations (delegated to domain services).
+
+# Declared in hand-written schema so entgql codegen is byte-for-byte idempotent
+# across repeated runs when gqlgen.yml loads both ent.graphql and shots.graphql.
+scalar Time
+
+input CreateCampaignAngleInput {
+  title: String!
+  hook: String!
+}
+
+input CreateCampaignPostInput {
+  angleIndex: Int
+  channel: String!
+  copy: String!
+  callToAction: String
+}
+
+input CreateCampaignInput {
+  name: String!
+  objective: String!
+  audience: String
+  feature: String
+  messaging: String
+  releaseId: ID
+  productSurfaceId: ID
+  idempotencyKey: String
+  angles: [CreateCampaignAngleInput!]
+  posts: [CreateCampaignPostInput!]
+}
+
+type CreateCampaignPayload {
+  campaign: Campaign!
+  created: Boolean!
+}
+
+enum CreativeApprovalDecisionStatus {
+  APPROVED
+  REJECTED
+}
+
+input DecideCreativeVariantInput {
+  status: CreativeApprovalDecisionStatus!
+  reason: String
+}
+
+type DecideCreativeVariantPayload {
+  approval: Approval!
+  variant: CreativeVariant!
+}
+
+type Mutation {
+  """
+  Cancel a scheduled post that has not started publishing. Delegates RBAC,
+  API-key post:schedule scope validation, state transitions, and audit logging
+  to internal/product + internal/publishing inside the GraphQL transaction.
+  """
+  cancelScheduledPost(id: ID!): ScheduledPost!
+
+  """
+  Create a campaign via internal/product (enforcing RBAC, idempotency replay,
+  brand prohibited-terms checks, release/surface ownership, and audit logging)
+  inside the GraphQL transaction.
+  """
+  createCampaign(input: CreateCampaignInput!): CreateCampaignPayload!
+
+  """
+  Record a human-only approval or rejection decision on a creative variant via
+  internal/product. API keys and non-session principals are rejected.
+  """
+  decideCreativeVariant(id: ID!, input: DecideCreativeVariantInput!): DecideCreativeVariantPayload!
+}

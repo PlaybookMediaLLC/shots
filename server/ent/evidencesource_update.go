@@ -18,8 +18,9 @@ import (
 // EvidenceSourceUpdate is the builder for updating EvidenceSource entities.
 type EvidenceSourceUpdate struct {
 	config
-	hooks    []Hook
-	mutation *EvidenceSourceMutation
+	hooks     []Hook
+	mutation  *EvidenceSourceMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the EvidenceSourceUpdate builder.
@@ -228,6 +229,12 @@ func (_u *EvidenceSourceUpdate) check() error {
 	return nil
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *EvidenceSourceUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *EvidenceSourceUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *EvidenceSourceUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	if err := _u.check(); err != nil {
 		return _node, err
@@ -279,6 +286,7 @@ func (_u *EvidenceSourceUpdate) sqlSave(ctx context.Context) (_node int, err err
 	if _u.mutation.LastSuccessAtCleared() {
 		_spec.ClearField(evidencesource.FieldLastSuccessAt, field.TypeTime)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{evidencesource.Label}
@@ -294,9 +302,10 @@ func (_u *EvidenceSourceUpdate) sqlSave(ctx context.Context) (_node int, err err
 // EvidenceSourceUpdateOne is the builder for updating a single EvidenceSource entity.
 type EvidenceSourceUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *EvidenceSourceMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *EvidenceSourceMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // SetKind sets the "kind" field.
@@ -512,6 +521,12 @@ func (_u *EvidenceSourceUpdateOne) check() error {
 	return nil
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *EvidenceSourceUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *EvidenceSourceUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *EvidenceSourceUpdateOne) sqlSave(ctx context.Context) (_node *EvidenceSource, err error) {
 	if err := _u.check(); err != nil {
 		return _node, err
@@ -580,6 +595,7 @@ func (_u *EvidenceSourceUpdateOne) sqlSave(ctx context.Context) (_node *Evidence
 	if _u.mutation.LastSuccessAtCleared() {
 		_spec.ClearField(evidencesource.FieldLastSuccessAt, field.TypeTime)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &EvidenceSource{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

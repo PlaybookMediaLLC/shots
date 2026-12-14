@@ -1,4 +1,23 @@
-.PHONY: generate fmt fmt-check test race vet lint check build ci-check
+.PHONY: generate fmt fmt-check test race vet lint check build ci-check \
+	migrate-diff migrate-inspect migrate-hash migrate-validate migrate-lint migrate-drift migrate-data-new migrate-data-gen
+
+ATLAS ?= atlas
+DEV_URL ?= $(ATLAS_DEV_URL)
+SOCIAL_DEV_URL ?= $(DEV_URL)
+ATLAS_ENV ?= local
+ATLAS_SOCIAL_ENV ?= social_local
+ATLAS_LINT_ENV ?= ci
+ATLAS_SOCIAL_LINT_ENV ?= social_ci
+GIT_BASE ?= origin/develop
+NAME ?=
+FUNC ?=
+LATEST ?=
+MIGRATE_ARGS ?=
+
+define ensure_ariga_atlas
+	@command -v "$(ATLAS)" >/dev/null 2>&1 || { echo "Ariga Atlas CLI not found (ATLAS=$(ATLAS)). Install from https://atlasgo.io or pass ATLAS=$$(go env GOPATH)/bin/atlas" >&2; exit 1; }
+	@"$(ATLAS)" version 2>&1 | grep -q 'atlasgo\.io' || { echo "$(ATLAS) is not Ariga Atlas (e.g. MongoDB atlascli detected). Pass ATLAS=$$(go env GOPATH)/bin/atlas" >&2; exit 1; }
+endef
 
 # The packages whose tests run under the race detector. This list is the one
 # source of truth: CI runs `make race`, so a package added here is covered
@@ -6,13 +25,18 @@
 # it had grown to sixteen packages while this file still named seven — a data
 # race in any of the other nine passed `make check` and failed in CI.
 RACE_PACKAGES := \
+	./ent/migrate/migratedata \
 	./internal/agentclients \
 	./internal/authstore \
 	./internal/collab \
 	./internal/database \
 	./internal/database/dbtest \
+	./internal/database/dbtest/entunit \
 	./internal/docsync \
 	./internal/enrichment \
+	./internal/entext \
+	./internal/entmigrate \
+	./internal/graphql \
 	./internal/httpapi \
 	./internal/httpguard \
 	./internal/maintenance \
@@ -43,7 +67,7 @@ RACE_PACKAGES := \
 RACE_PATH_PATTERN := $(subst $(subst ,, ),|,$(patsubst ./%,%,$(RACE_PACKAGES)))
 
 generate:
-	go generate ./ent ./internal/social/ent ./internal/frontenddeploy/vercelapi
+	go generate ./ent ./internal/social/ent ./internal/graphql ./internal/frontenddeploy/vercelapi
 
 fmt:
 	gofmt -w .
@@ -103,7 +127,7 @@ lint:
 	golangci-lint run ./...
 
 check: generate fmt-check test race vet
-	git diff --exit-code -- ent internal/social/ent internal/frontenddeploy/vercelapi/client.gen.go
+	git diff --exit-code -- ent internal/social/ent internal/graphql platformmigrations/sql/atlas.sum internal/social/migrations/atlas.sum internal/frontenddeploy/vercelapi/client.gen.go
 	# `go generate` runs with -mod=mod, which may rewrite the module graph.
 	# An unreviewed dependency change is a supply-chain change.
 	git diff --exit-code -- go.mod go.sum
@@ -114,3 +138,47 @@ build:
 # Everything the `go-checks` CI job runs that does not need a database.
 # Kept here so a contributor can reproduce the job with one command.
 ci-check: fmt-check vet
+
+# Versioned SQL migration and Atlas helpers (ADR-0006, Community Edition only).
+migrate-diff:
+	@test -n "$(NAME)" || { echo "Usage: make migrate-diff NAME=<slug> DEV_URL=postgres://... [MIGRATE_ARGS='--rename t:a:b']" >&2; exit 2; }
+	go run ./ent/migrate/main.go diff $(if $(DEV_URL),--dev-url "$(DEV_URL)") $(MIGRATE_ARGS) "$(NAME)"
+
+migrate-inspect:
+	go run ./ent/migrate/main.go inspect $(if $(DEV_URL),--dev-url "$(DEV_URL)") $(MIGRATE_ARGS)
+
+migrate-hash:
+	go run ./ent/migrate/main.go hash --dir platformmigrations/sql
+	go run ./ent/migrate/main.go hash --dir internal/social/migrations
+
+migrate-validate:
+	$(ensure_ariga_atlas)
+ifneq ($(strip $(DEV_URL)),)
+	"$(ATLAS)" migrate validate --env "$(ATLAS_ENV)" --dev-url "$(DEV_URL)"
+	"$(ATLAS)" migrate validate --env "$(ATLAS_SOCIAL_ENV)" --dev-url "$(SOCIAL_DEV_URL)"
+else
+	"$(ATLAS)" migrate validate --dir file://platformmigrations/sql
+	"$(ATLAS)" migrate validate --dir file://internal/social/migrations
+endif
+
+migrate-lint:
+	$(ensure_ariga_atlas)
+	"$(ATLAS)" migrate lint --env "$(ATLAS_LINT_ENV)" $(if $(DEV_URL),--dev-url "$(DEV_URL)") $(if $(LATEST),--latest "$(LATEST)",--git-base "$(GIT_BASE)")
+	"$(ATLAS)" migrate lint --env "$(ATLAS_SOCIAL_LINT_ENV)" $(if $(SOCIAL_DEV_URL),--dev-url "$(SOCIAL_DEV_URL)") $(if $(LATEST),--latest "$(LATEST)",--git-base "$(GIT_BASE)")
+
+migrate-drift:
+	go run ./ent/migrate/main.go drift $(if $(DEV_URL),--dev-url "$(DEV_URL)") $(MIGRATE_ARGS)
+
+migrate-data-new:
+	@test -n "$(NAME)" || { echo "Usage: make migrate-data-new NAME=<slug>" >&2; exit 2; }
+	go run ./ent/migrate/main.go data-new $(MIGRATE_ARGS) "$(NAME)"
+
+migrate-data-gen:
+ifneq ($(strip $(FUNC)),)
+	go run ./ent/migrate/main.go data-gen $(MIGRATE_ARGS) "$(FUNC)"
+else
+	@echo "Usage: make migrate-data-gen FUNC=<generator_name>" >&2
+	@echo "Registered generators:" >&2
+	@go run ./ent/migrate/main.go data-gen --list >&2
+	@exit 2
+endif

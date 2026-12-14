@@ -19,8 +19,9 @@ import (
 // StoreReviewUpdate is the builder for updating StoreReview entities.
 type StoreReviewUpdate struct {
 	config
-	hooks    []Hook
-	mutation *StoreReviewMutation
+	hooks     []Hook
+	mutation  *StoreReviewMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the StoreReviewUpdate builder.
@@ -177,6 +178,12 @@ func (_u *StoreReviewUpdate) defaults() {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *StoreReviewUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *StoreReviewUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *StoreReviewUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	_spec := sqlgraph.NewUpdateSpec(storereview.Table, storereview.Columns, sqlgraph.NewFieldSpec(storereview.FieldID, field.TypeString))
 	if ps := _u.mutation.predicates; len(ps) > 0 {
@@ -221,6 +228,7 @@ func (_u *StoreReviewUpdate) sqlSave(ctx context.Context) (_node int, err error)
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(storereview.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{storereview.Label}
@@ -236,9 +244,10 @@ func (_u *StoreReviewUpdate) sqlSave(ctx context.Context) (_node int, err error)
 // StoreReviewUpdateOne is the builder for updating a single StoreReview entity.
 type StoreReviewUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *StoreReviewMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *StoreReviewMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // SetName sets the "name" field.
@@ -402,6 +411,12 @@ func (_u *StoreReviewUpdateOne) defaults() {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *StoreReviewUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *StoreReviewUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *StoreReviewUpdateOne) sqlSave(ctx context.Context) (_node *StoreReview, err error) {
 	_spec := sqlgraph.NewUpdateSpec(storereview.Table, storereview.Columns, sqlgraph.NewFieldSpec(storereview.FieldID, field.TypeString))
 	id, ok := _u.mutation.ID()
@@ -463,6 +478,7 @@ func (_u *StoreReviewUpdateOne) sqlSave(ctx context.Context) (_node *StoreReview
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(storereview.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &StoreReview{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

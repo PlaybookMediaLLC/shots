@@ -19,8 +19,9 @@ import (
 // SourceAppUpdate is the builder for updating SourceApp entities.
 type SourceAppUpdate struct {
 	config
-	hooks    []Hook
-	mutation *SourceAppMutation
+	hooks     []Hook
+	mutation  *SourceAppMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the SourceAppUpdate builder.
@@ -308,6 +309,12 @@ func (_u *SourceAppUpdate) check() error {
 	return nil
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *SourceAppUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *SourceAppUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *SourceAppUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	if err := _u.check(); err != nil {
 		return _node, err
@@ -390,6 +397,7 @@ func (_u *SourceAppUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(sourceapp.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{sourceapp.Label}
@@ -405,9 +413,10 @@ func (_u *SourceAppUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 // SourceAppUpdateOne is the builder for updating a single SourceApp entity.
 type SourceAppUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *SourceAppMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *SourceAppMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // SetPlatformOwnerUserID sets the "platform_owner_user_id" field.
@@ -702,6 +711,12 @@ func (_u *SourceAppUpdateOne) check() error {
 	return nil
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *SourceAppUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *SourceAppUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *SourceAppUpdateOne) sqlSave(ctx context.Context) (_node *SourceApp, err error) {
 	if err := _u.check(); err != nil {
 		return _node, err
@@ -801,6 +816,7 @@ func (_u *SourceAppUpdateOne) sqlSave(ctx context.Context) (_node *SourceApp, er
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(sourceapp.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &SourceApp{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

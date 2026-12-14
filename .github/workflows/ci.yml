@@ -316,9 +316,10 @@ jobs:
           retention-days: 1
           if-no-files-found: error
 
-  # Five legs side by side: code generation, vet, the tests in two shards, and
-  # the race-detector tests. Run one after another they took a median 11.5
-  # minutes, and every server pull request waited on the sum.
+  # Six legs side by side: code generation, vet + golangci-lint, Atlas/Ent
+  # migration integrity, the tests in two shards, and the race-detector tests.
+  # Run one after another they took a median 11.5 minutes, and every server
+  # pull request waited on the sum.
   go-checks:
     name: Go checks (${{ matrix.suite }})
     needs: plan
@@ -328,7 +329,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [generate, vet, test-1, test-2, race]
+        suite: [generate, vet, migrate, test-1, test-2, race]
     env:
       # The restored build cache also holds test results, and the database
       # tests read a schema that CI migrates from SQL outside their binaries:
@@ -344,7 +345,7 @@ jobs:
     services:
       postgres:
         # An empty image starts no container: generate and vet need no database.
-        image: ${{ (matrix.suite == 'test-1' || matrix.suite == 'test-2' || matrix.suite == 'race') && 'postgres:16-bookworm' || '' }}
+        image: ${{ (matrix.suite == 'migrate' || matrix.suite == 'test-1' || matrix.suite == 'test-2' || matrix.suite == 'race') && 'postgres:16-bookworm' || '' }}
         env:
           POSTGRES_DB: publishing_acceptance
           POSTGRES_PASSWORD: postgres
@@ -370,6 +371,8 @@ jobs:
         working-directory: server
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: ${{ (matrix.suite == 'migrate' || matrix.suite == 'vet') && 0 || 1 }}
       - uses: actions/setup-go@v5
         with:
           go-version-file: server/go.mod
@@ -402,9 +405,9 @@ jobs:
       # to sixteen packages while the Makefile still named seven.
       - if: matrix.suite == 'generate'
         run: make generate
-      - name: Verify generated clients are current
+      - name: Verify generated clients, GraphQL, and atlas.sum checksums are current
         if: matrix.suite == 'generate'
-        run: git diff --exit-code -- ent internal/social/ent internal/frontenddeploy/vercelapi/client.gen.go
+        run: git diff --exit-code -- ent internal/social/ent internal/graphql platformmigrations/sql/atlas.sum internal/social/migrations/atlas.sum internal/frontenddeploy/vercelapi/client.gen.go
       - name: Verify the module graph is unchanged
         if: matrix.suite == 'generate'
         run: git diff --exit-code -- go.mod go.sum
@@ -414,6 +417,43 @@ jobs:
       # On the committed tree: the generate leg fails if generation changes it.
       - if: matrix.suite == 'vet'
         run: make vet
+      - name: Lint new and modified Go code with golangci-lint
+        if: matrix.suite == 'vet'
+        uses: golangci/golangci-lint-action@v7
+        with:
+          version: v2.12.2
+          working-directory: server
+          only-new-issues: true
+          args: --timeout=5m
+      - name: Install pinned Ariga Atlas Community CLI
+        if: matrix.suite == 'migrate'
+        run: |
+          set -euo pipefail
+          curl -fsSL https://release.ariga.io/atlas/atlas-community-linux-amd64-v1.3.0 -o "$RUNNER_TEMP/atlas"
+          echo "10d7913e3dce43ab99b8d71534a4cbadaf11a16dc293adf3b91d10e83a0ac70b  $RUNNER_TEMP/atlas" | sha256sum -c -
+          chmod +x "$RUNNER_TEMP/atlas"
+          sudo mv "$RUNNER_TEMP/atlas" /usr/local/bin/atlas
+          atlas version
+      - name: Validate and lint SQL migrations with Atlas and check Ent schema drift
+        if: matrix.suite == 'migrate'
+        run: |
+          set -euo pipefail
+          # Atlas Community's dev-DB cleaner does not drop PL/pgSQL functions
+          # (e.g. audit_log_append_only), so give each invocation a clean DB.
+          for db in atlas_validate_ci atlas_validate_social atlas_lint_ci atlas_lint_social atlas_drift_dev; do
+            psql postgresql://postgres:postgres@127.0.0.1:5432/publishing_acceptance -c "CREATE DATABASE ${db}"
+          done
+          atlas_url() {
+            printf 'postgres://postgres:postgres@127.0.0.1:5432/%s?sslmode=disable&search_path=public' "$1"
+          }
+          atlas migrate validate --env ci --dev-url "$(atlas_url atlas_validate_ci)"
+          atlas migrate validate --env social_ci --dev-url "$(atlas_url atlas_validate_social)"
+          if ! git rev-parse --verify --quiet origin/develop >/dev/null; then
+            git fetch --no-tags origin develop:refs/remotes/origin/develop
+          fi
+          atlas migrate lint --env ci --dev-url "$(atlas_url atlas_lint_ci)" --git-base origin/develop
+          atlas migrate lint --env social_ci --dev-url "$(atlas_url atlas_lint_social)" --git-base origin/develop
+          go run ./ent/migrate/main.go drift --dev-url 'postgresql://postgres:postgres@127.0.0.1:5432/atlas_drift_dev?sslmode=disable'
       # psql ships with the runner image.
       - name: Create the social and platform migration test databases
         if: matrix.suite == 'test-1' || matrix.suite == 'test-2' || matrix.suite == 'race'

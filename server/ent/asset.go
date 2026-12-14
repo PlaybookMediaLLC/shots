@@ -62,6 +62,10 @@ type AssetEdges struct {
 	// loadedTypes holds the information for reporting if a
 	// type was loaded (or requested) in eager-loading or not.
 	loadedTypes [1]bool
+	// totalCount holds the count of the edges above.
+	totalCount [1]map[string]int
+
+	namedVariants map[string][]*CreativeVariant
 }
 
 // VariantsOrErr returns the Variants value or an error if the edge
@@ -318,6 +322,30 @@ func (_m *Asset) String() string {
 	builder.WriteString(_m.UpdatedAt.Format(time.ANSIC))
 	builder.WriteByte(')')
 	return builder.String()
+}
+
+// NamedVariants returns the Variants named value or an error if the edge was not
+// loaded in eager-loading with this name.
+func (_m *Asset) NamedVariants(name string) ([]*CreativeVariant, error) {
+	if _m.Edges.namedVariants == nil {
+		return nil, &NotLoadedError{edge: name}
+	}
+	nodes, ok := _m.Edges.namedVariants[name]
+	if !ok {
+		return nil, &NotLoadedError{edge: name}
+	}
+	return nodes, nil
+}
+
+func (_m *Asset) appendNamedVariants(name string, edges ...*CreativeVariant) {
+	if _m.Edges.namedVariants == nil {
+		_m.Edges.namedVariants = make(map[string][]*CreativeVariant)
+	}
+	if len(edges) == 0 {
+		_m.Edges.namedVariants[name] = []*CreativeVariant{}
+	} else {
+		_m.Edges.namedVariants[name] = append(_m.Edges.namedVariants[name], edges...)
+	}
 }
 
 // Assets is a parsable slice of Asset.

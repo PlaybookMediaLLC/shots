@@ -43,7 +43,7 @@ func (ContentDraft) Fields() []ent.Field {
 		field.String("reviewed_by_user_id").StorageKey("reviewedByUserId").Optional().Nillable(),
 		field.String("review_note").StorageKey("reviewNote").Optional().Nillable(),
 		// A read-and-comment link for people outside the workspace: on while set.
-		field.String("share_token").StorageKey("shareToken").Optional().Nillable(),
+		field.String("share_token").StorageKey("shareToken").Optional().Nillable().Sensitive(),
 		// Comments left through that link: name, text and when.
 		field.JSON("guest_comments", []map[string]string{}).StorageKey("guestComments").Default([]map[string]string{}),
 		field.Int("calendar_version").StorageKey("calendarVersion").Default(1),

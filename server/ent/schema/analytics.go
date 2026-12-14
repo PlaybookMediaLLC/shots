@@ -85,7 +85,7 @@ func (AnalyticsAccount) Fields() []ent.Field {
 		field.Time("checked_at").StorageKey("checkedAt").Optional().Nillable(),
 		field.Time("next_check_at").StorageKey("nextCheckAt").Default(time.Now),
 		field.Time("lease_until").StorageKey("leaseUntil").Optional().Nillable(),
-		field.String("public_token").StorageKey("publicToken").Optional().Nillable().Unique(),
+		field.String("public_token").StorageKey("publicToken").Optional().Nillable().Unique().Sensitive(),
 		field.JSON("goal", map[string]any{}).Default(map[string]any{}),
 	}
 }

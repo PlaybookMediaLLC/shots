@@ -18,8 +18,9 @@ import (
 // AgentAuthorizationUpdate is the builder for updating AgentAuthorization entities.
 type AgentAuthorizationUpdate struct {
 	config
-	hooks    []Hook
-	mutation *AgentAuthorizationMutation
+	hooks     []Hook
+	mutation  *AgentAuthorizationMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the AgentAuthorizationUpdate builder.
@@ -100,6 +101,12 @@ func (_u *AgentAuthorizationUpdate) ExecX(ctx context.Context) {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *AgentAuthorizationUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *AgentAuthorizationUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *AgentAuthorizationUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	_spec := sqlgraph.NewUpdateSpec(agentauthorization.Table, agentauthorization.Columns, sqlgraph.NewFieldSpec(agentauthorization.FieldID, field.TypeString))
 	if ps := _u.mutation.predicates; len(ps) > 0 {
@@ -133,6 +140,7 @@ func (_u *AgentAuthorizationUpdate) sqlSave(ctx context.Context) (_node int, err
 	if _u.mutation.APIKeyIDCleared() {
 		_spec.ClearField(agentauthorization.FieldAPIKeyID, field.TypeString)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{agentauthorization.Label}
@@ -148,9 +156,10 @@ func (_u *AgentAuthorizationUpdate) sqlSave(ctx context.Context) (_node int, err
 // AgentAuthorizationUpdateOne is the builder for updating a single AgentAuthorization entity.
 type AgentAuthorizationUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *AgentAuthorizationMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *AgentAuthorizationMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // SetExchangedAt sets the "exchanged_at" field.
@@ -238,6 +247,12 @@ func (_u *AgentAuthorizationUpdateOne) ExecX(ctx context.Context) {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *AgentAuthorizationUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *AgentAuthorizationUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *AgentAuthorizationUpdateOne) sqlSave(ctx context.Context) (_node *AgentAuthorization, err error) {
 	_spec := sqlgraph.NewUpdateSpec(agentauthorization.Table, agentauthorization.Columns, sqlgraph.NewFieldSpec(agentauthorization.FieldID, field.TypeString))
 	id, ok := _u.mutation.ID()
@@ -288,6 +303,7 @@ func (_u *AgentAuthorizationUpdateOne) sqlSave(ctx context.Context) (_node *Agen
 	if _u.mutation.APIKeyIDCleared() {
 		_spec.ClearField(agentauthorization.FieldAPIKeyID, field.TypeString)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &AgentAuthorization{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

@@ -13,12 +13,16 @@ backend image runs the API and worker together in production.
 | `cmd/combined` | The production entry point. It starts the two processes above in one container and serves the MCP server on `:3000`. |
 | `cmd/platform-migrate` | The one migration command for the product and social SQL. |
 | `cmd/social-migrate` | The social SQL only, for isolated social tests. |
-| `internal/httpapi` | The product API's HTTP handlers. |
+| `internal/httpapi` | The product API's HTTP handlers (including internal `POST /v1/graphql`). |
 | `internal/<domain>` | The product domain packages. |
+| `internal/graphql` | Internal `entgql` + `gqlgen` GraphQL schema, tenant interceptors, Relay node codec, transactional mutations, and query limits. |
+| `internal/entext` | Programmatic Ent codegen guardrails extension (`ShotsGuardrailsExtension`) and schema manifest generator. |
+| `internal/entmigrate` | Atlas/Ent versioned migration diff hooks, ADR-0006 zero-downtime guard, offline plan writer, and pure-Go `atlas.sum` verifier. |
+| `internal/database/dbtest` | PostgreSQL template-cloned DB harness, shared pool, rollback-tx savepoints, failure-only SQL logs, and `QueryBudget` N+1 assertions. |
 | `internal/socialconnect` | Channel connections (OAuth start and exchange, identity checks) in process. |
 | `internal/social` | The social provider adapters and integration storage the API and worker use. |
-| `ent`, `internal/social/ent` | The product and social Ent clients. |
-| `platformmigrations`, `internal/social/migrations` | The reviewed product and social SQL. |
+| `ent`, `internal/social/ent` | The product and social Ent clients (`ent/entc.go`, `ent/template/`, `ent/migrate/main.go`, `ent/migrate/migratedata/`). |
+| `platformmigrations`, `internal/social/migrations`, `atlas.hcl` | The reviewed product and social SQL, `atlas.sum` checksums, upgrade test harness, and Atlas Community config. |
 
 `Dockerfile` builds one image for every environment. Production runs its
 default entry point, `/combined-backend`. Compose and kind run one binary for
@@ -94,6 +98,49 @@ The Ent projections for `creative_variant`, `approval`, `asset`,
 `workspace_deletion`, and the audit tables intentionally contain only fields the
 publishing services read or write.
 
+### Programmatic Ent codegen (`ent/entc.go`, `ent/template/`, `internal/entext`)
+
+- `ent/entc.go` drives product Ent codegen programmatically with
+  `entext.NewShotsGuardrailsExtension` (`internal/entext`) and `entgql.NewExtension`.
+  `internal/social/ent/entc.go` generates the isolated social client with
+  `FeatureVersionedMigration`.
+- `ShotsGuardrailsExtension` validates schema conventions (using
+  `ent/schema/entmeta` annotations), loads external templates from `ent/template/`
+  (`tenant_scope.tmpl` for `.ForOrganization(...)`, `stringer_redacted.tmpl`
+  for `GoString()` sensitive-field redaction, `debug_client.tmpl` for per-client
+  debug logging, and `helper/`), and emits `ent/schema_manifest_gen.go`
+  exposing `ent.OwnedTables()`.
+
+### Versioned migrations, Atlas & data migrations (`internal/entmigrate`, `atlas.hcl`, `ent/migrate/`)
+
+- `internal/entmigrate` provides Atlas/Ent diff hooks (`FilterOwnedTablesDiffHook`,
+  `RenameColumnDiffHook`, `ZeroDowntimeGuardDiffHook`, `PlanWriterApplyHook`)
+  and pure-Go `atlas.sum` integrity hashing/verification (`VerifyDirChecksum`,
+  `WriteDirChecksum`).
+- `atlas.hcl` configures PostgreSQL 16 environments (`local`, `ci`,
+  `social_local`, `social_ci`) using Atlas Community Edition only (no
+  `ATLAS_CLOUD_TOKEN`). No-transaction SQL files carry both
+  `-- +migrate no-transaction` (line 1) and `-- atlas:txmode none`.
+- `ent/migrate/main.go` and `ent/migrate/migratedata/` power the Makefile targets:
+  - `make migrate-diff NAME=<slug> DEV_URL=postgres://...` — generates a
+    versioned migration via `ModeReplay` + ADR-0006 hooks and verifies `atlas.sum`.
+  - `make migrate-inspect [DEV_URL=...]` — offline or live dry-run SQL dump without
+    writing files or executing DDL.
+  - `make migrate-drift DEV_URL=postgres://...` — replays product + social SQL into
+    a clean Postgres 16 DB and verifies all tables against `ent.OwnedTables()`,
+    social Ent tables, and the documented SQL-only allowlist.
+  - `make migrate-hash` — recomputes `platformmigrations/sql/atlas.sum` and
+    `internal/social/migrations/atlas.sum` in pure Go.
+  - `make migrate-validate [DEV_URL=...]` / `make migrate-lint [DEV_URL=...]` —
+    runs Ariga Atlas checksum/replay validation and ADR-0006 migration linting
+    (pass `ATLAS=$(go env GOPATH)/bin/atlas` if MongoDB `atlascli` is earlier on `PATH`).
+  - `make migrate-data-new NAME=<slug>` / `make migrate-data-gen FUNC=<name>` —
+    scaffolds a manual SQL stub or runs a typed `migratedata` generator via
+    `schema.DirWriter` + `schema.NewWriteDriver(dialect.Postgres, ...)`.
+- `platformmigrations/upgrade_harness_test.go` provides `ApplyUpTo` and
+  `RunDataMigrationTest` so upgrade/backfill tests run under
+  `PLATFORM_MIGRATION_TEST_DATABASE_URL` against isolated per-test databases.
+
 ## API
 
 The backend listens on `:8080` by default:
@@ -105,12 +152,35 @@ The backend listens on `:8080` by default:
 | `GET` / `POST` | `/v1/channel-connections` | List or create social destinations |
 | `GET` / `POST` | `/v1/scheduled-posts` | List or create scheduled posts |
 | `POST` | `/v1/scheduled-posts/{id}/cancel` | Cancel an unpublished post |
+| `POST` | `/v1/graphql` | Internal tenant-scoped GraphQL endpoint (`entgql` + `gqlgen`) |
 
 Service requests use `Authorization: Bearer $PUBLISHING_SERVICE_TOKEN` and
 `X-Session-ID` with scoped organization, user, and request headers. The backend
 validates the session and membership through Ent. The web server calls this
 service through `clients/packages/screenshot-studio-backend-sdk`; browser code uses
 the existing same-origin tRPC facade and never receives the service token.
+
+### Internal GraphQL (`POST /v1/graphql`, `internal/graphql`)
+
+- **Internal-only boundary:** `POST /v1/graphql` is mounted strictly on `:8080`
+  behind `authenticateProduct` with a 1 MiB body limit (never on `PUBLIC_PORT`
+  `:3000`). GET queries, subscriptions, and Playground are disabled; introspection
+  is disabled by default (opt-in via `GRAPHQL_ENABLE_INTROSPECTION=true`).
+- **Opt-in default-deny exposure:** `defaultDenyEntGQLHook()` in `ent/entc.go`
+  marks every non-opted-in Ent schema `entgql.Skip(entgql.SkipAll)` and strips
+  `.Sensitive()` fields and edges to non-opted-in types. Only the 8 curated
+  entities (`ScheduledPost`, `ChannelConnection`, `PublicationAttempt`,
+  `CreativeVariant`, `Approval`, `Asset`, `Campaign`, `Release`) are exposed;
+  auth, session, OAuth, API key, billing secret, and `internal/social/ent`
+  models are never exposed.
+- **Tenant isolation, limits & transactional mutations:** `internal/graphql`
+  enforces typed Relay Global IDs (`globalid.go`), fail-closed
+  `TenantReadInterceptor` / `TenantMutationInterceptor` (`tenant.go`),
+  complexity/depth/pagination caps (`limits.go`: complexity 200, depth 8, max
+  page size 100), safe domain error mapping via `internal/product/user_errors.go`
+  (`errors.go`), and atomic `entgql.Transactioner` mutations (`tx.go`, with
+  PostgreSQL `SAVEPOINT` support) delegating `cancelScheduledPost`,
+  `createCampaign`, and `decideCreativeVariant` to existing domain services.
 
 The orchestrator listens on `:8081` only for `/healthz` and `/readyz`.
 
@@ -161,6 +231,30 @@ make generate
 make check
 make build
 ```
+
+### Database testing harness (`internal/database/dbtest`)
+
+- **Real PostgreSQL 16 tests (`dbtest/pgtest.go`):**
+  - `dbtest.OpenTemplateCloned(t, baseURL)` + `dbtest.CleanupTemplates()`
+    applies `platformmigrations.Apply` once per test binary into a disposable
+    template database (never `Schema.Create`, requiring `"test"` in the target
+    DB name) and clones per-test isolated databases via
+    `CREATE DATABASE ... TEMPLATE ...`.
+  - `dbtest.OpenSharedPool(t, dsn)` + `dbtest.CloseSharedPools()` shares a
+    singleflight pool across tests that isolate via per-workspace cleanup.
+  - `dbtest.NewTestClient(t, db)` composes `QueryRecorder` (`QueryBudget` O(1)
+    N+1 assertions) and `FailureLogBuffer` (flushing SQL logs to `t.Log` only
+    on test failure or `DBTEST_LOG_SQL=1`).
+  - `dbtest.WithRollbackTx(t, db, fn)` wraps a test in an outer rolled-back
+    transaction with nested `SAVEPOINT` support for `client.Tx` / `BeginTx`.
+  - `internal/social/database/dbtest` provides the same template-cloning pattern
+    for isolated social tests without importing product `ent` (ADR-0002).
+- **Zero-Docker SQLite unit tests (`internal/database/dbtest/entunit`):**
+  Test-only helper wrapping `ent/enttest` over pure-Go SQLite strictly for
+  sub-second unit tests of Ent hooks, interceptors, templates, and GraphQL
+  resolvers. Production binaries (`cmd/...`) never import SQLite, and real
+  PostgreSQL 16 remains mandatory for migrations, SQL constraints, `EXPLAIN`,
+  locks, and tenant-isolation integration tests.
 
 `./dev/social-gate` (from the repository root) is the end-to-end check: it runs
 the web, backend, Temporal worker, private RustFS, and a fake social provider,

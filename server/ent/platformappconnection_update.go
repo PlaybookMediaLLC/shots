@@ -19,8 +19,9 @@ import (
 // PlatformAppConnectionUpdate is the builder for updating PlatformAppConnection entities.
 type PlatformAppConnectionUpdate struct {
 	config
-	hooks    []Hook
-	mutation *PlatformAppConnectionMutation
+	hooks     []Hook
+	mutation  *PlatformAppConnectionMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the PlatformAppConnectionUpdate builder.
@@ -717,6 +718,12 @@ func (_u *PlatformAppConnectionUpdate) check() error {
 	return nil
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *PlatformAppConnectionUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *PlatformAppConnectionUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *PlatformAppConnectionUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	if err := _u.check(); err != nil {
 		return _node, err
@@ -924,6 +931,7 @@ func (_u *PlatformAppConnectionUpdate) sqlSave(ctx context.Context) (_node int, 
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(platformappconnection.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{platformappconnection.Label}
@@ -939,9 +947,10 @@ func (_u *PlatformAppConnectionUpdate) sqlSave(ctx context.Context) (_node int, 
 // PlatformAppConnectionUpdateOne is the builder for updating a single PlatformAppConnection entity.
 type PlatformAppConnectionUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *PlatformAppConnectionMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *PlatformAppConnectionMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // SetSourceAppID sets the "source_app_id" field.
@@ -1645,6 +1654,12 @@ func (_u *PlatformAppConnectionUpdateOne) check() error {
 	return nil
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *PlatformAppConnectionUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *PlatformAppConnectionUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *PlatformAppConnectionUpdateOne) sqlSave(ctx context.Context) (_node *PlatformAppConnection, err error) {
 	if err := _u.check(); err != nil {
 		return _node, err
@@ -1869,6 +1884,7 @@ func (_u *PlatformAppConnectionUpdateOne) sqlSave(ctx context.Context) (_node *P
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(platformappconnection.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &PlatformAppConnection{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

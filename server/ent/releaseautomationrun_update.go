@@ -19,8 +19,9 @@ import (
 // ReleaseAutomationRunUpdate is the builder for updating ReleaseAutomationRun entities.
 type ReleaseAutomationRunUpdate struct {
 	config
-	hooks    []Hook
-	mutation *ReleaseAutomationRunMutation
+	hooks     []Hook
+	mutation  *ReleaseAutomationRunMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the ReleaseAutomationRunUpdate builder.
@@ -261,6 +262,12 @@ func (_u *ReleaseAutomationRunUpdate) defaults() {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *ReleaseAutomationRunUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *ReleaseAutomationRunUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *ReleaseAutomationRunUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	_spec := sqlgraph.NewUpdateSpec(releaseautomationrun.Table, releaseautomationrun.Columns, sqlgraph.NewFieldSpec(releaseautomationrun.FieldID, field.TypeString))
 	if ps := _u.mutation.predicates; len(ps) > 0 {
@@ -321,6 +328,7 @@ func (_u *ReleaseAutomationRunUpdate) sqlSave(ctx context.Context) (_node int, e
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(releaseautomationrun.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{releaseautomationrun.Label}
@@ -336,9 +344,10 @@ func (_u *ReleaseAutomationRunUpdate) sqlSave(ctx context.Context) (_node int, e
 // ReleaseAutomationRunUpdateOne is the builder for updating a single ReleaseAutomationRun entity.
 type ReleaseAutomationRunUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *ReleaseAutomationRunMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *ReleaseAutomationRunMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // SetDefinitionID sets the "definition_id" field.
@@ -586,6 +595,12 @@ func (_u *ReleaseAutomationRunUpdateOne) defaults() {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *ReleaseAutomationRunUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *ReleaseAutomationRunUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *ReleaseAutomationRunUpdateOne) sqlSave(ctx context.Context) (_node *ReleaseAutomationRun, err error) {
 	_spec := sqlgraph.NewUpdateSpec(releaseautomationrun.Table, releaseautomationrun.Columns, sqlgraph.NewFieldSpec(releaseautomationrun.FieldID, field.TypeString))
 	id, ok := _u.mutation.ID()
@@ -663,6 +678,7 @@ func (_u *ReleaseAutomationRunUpdateOne) sqlSave(ctx context.Context) (_node *Re
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(releaseautomationrun.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &ReleaseAutomationRun{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

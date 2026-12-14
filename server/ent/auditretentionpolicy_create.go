@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"time"
 
+	"entgo.io/ent/dialect"
+	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/auditretentionpolicy"
@@ -18,6 +20,7 @@ type AuditRetentionPolicyCreate struct {
 	config
 	mutation *AuditRetentionPolicyMutation
 	hooks    []Hook
+	conflict []sql.ConflictOption
 }
 
 // SetRetentionDays sets the "retention_days" field.
@@ -180,6 +183,7 @@ func (_c *AuditRetentionPolicyCreate) createSpec() (*AuditRetentionPolicy, *sqlg
 		_node = &AuditRetentionPolicy{config: _c.config}
 		_spec = sqlgraph.NewCreateSpec(auditretentionpolicy.Table, sqlgraph.NewFieldSpec(auditretentionpolicy.FieldID, field.TypeString))
 	)
+	_spec.OnConflict = _c.conflict
 	if id, ok := _c.mutation.ID(); ok {
 		_node.ID = id
 		_spec.ID.Value = id
@@ -203,11 +207,241 @@ func (_c *AuditRetentionPolicyCreate) createSpec() (*AuditRetentionPolicy, *sqlg
 	return _node, _spec
 }
 
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.AuditRetentionPolicy.Create().
+//		SetRetentionDays(v).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.AuditRetentionPolicyUpsert) {
+//			SetRetentionDays(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *AuditRetentionPolicyCreate) OnConflict(opts ...sql.ConflictOption) *AuditRetentionPolicyUpsertOne {
+	_c.conflict = opts
+	return &AuditRetentionPolicyUpsertOne{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.AuditRetentionPolicy.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *AuditRetentionPolicyCreate) OnConflictColumns(columns ...string) *AuditRetentionPolicyUpsertOne {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &AuditRetentionPolicyUpsertOne{
+		create: _c,
+	}
+}
+
+type (
+	// AuditRetentionPolicyUpsertOne is the builder for "upsert"-ing
+	//  one AuditRetentionPolicy node.
+	AuditRetentionPolicyUpsertOne struct {
+		create *AuditRetentionPolicyCreate
+	}
+
+	// AuditRetentionPolicyUpsert is the "OnConflict" setter.
+	AuditRetentionPolicyUpsert struct {
+		*sql.UpdateSet
+	}
+)
+
+// SetRetentionDays sets the "retention_days" field.
+func (u *AuditRetentionPolicyUpsert) SetRetentionDays(v int) *AuditRetentionPolicyUpsert {
+	u.Set(auditretentionpolicy.FieldRetentionDays, v)
+	return u
+}
+
+// UpdateRetentionDays sets the "retention_days" field to the value that was provided on create.
+func (u *AuditRetentionPolicyUpsert) UpdateRetentionDays() *AuditRetentionPolicyUpsert {
+	u.SetExcluded(auditretentionpolicy.FieldRetentionDays)
+	return u
+}
+
+// AddRetentionDays adds v to the "retention_days" field.
+func (u *AuditRetentionPolicyUpsert) AddRetentionDays(v int) *AuditRetentionPolicyUpsert {
+	u.Add(auditretentionpolicy.FieldRetentionDays, v)
+	return u
+}
+
+// SetLegalHold sets the "legal_hold" field.
+func (u *AuditRetentionPolicyUpsert) SetLegalHold(v bool) *AuditRetentionPolicyUpsert {
+	u.Set(auditretentionpolicy.FieldLegalHold, v)
+	return u
+}
+
+// UpdateLegalHold sets the "legal_hold" field to the value that was provided on create.
+func (u *AuditRetentionPolicyUpsert) UpdateLegalHold() *AuditRetentionPolicyUpsert {
+	u.SetExcluded(auditretentionpolicy.FieldLegalHold)
+	return u
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *AuditRetentionPolicyUpsert) SetUpdatedAt(v time.Time) *AuditRetentionPolicyUpsert {
+	u.Set(auditretentionpolicy.FieldUpdatedAt, v)
+	return u
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *AuditRetentionPolicyUpsert) UpdateUpdatedAt() *AuditRetentionPolicyUpsert {
+	u.SetExcluded(auditretentionpolicy.FieldUpdatedAt)
+	return u
+}
+
+// UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
+// Using this option is equivalent to using:
+//
+//	client.AuditRetentionPolicy.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(auditretentionpolicy.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *AuditRetentionPolicyUpsertOne) UpdateNewValues() *AuditRetentionPolicyUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		if _, exists := u.create.mutation.ID(); exists {
+			s.SetIgnore(auditretentionpolicy.FieldID)
+		}
+		if _, exists := u.create.mutation.CreatedAt(); exists {
+			s.SetIgnore(auditretentionpolicy.FieldCreatedAt)
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.AuditRetentionPolicy.Create().
+//	    OnConflict(sql.ResolveWithIgnore()).
+//	    Exec(ctx)
+func (u *AuditRetentionPolicyUpsertOne) Ignore() *AuditRetentionPolicyUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *AuditRetentionPolicyUpsertOne) DoNothing() *AuditRetentionPolicyUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the AuditRetentionPolicyCreate.OnConflict
+// documentation for more info.
+func (u *AuditRetentionPolicyUpsertOne) Update(set func(*AuditRetentionPolicyUpsert)) *AuditRetentionPolicyUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&AuditRetentionPolicyUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetRetentionDays sets the "retention_days" field.
+func (u *AuditRetentionPolicyUpsertOne) SetRetentionDays(v int) *AuditRetentionPolicyUpsertOne {
+	return u.Update(func(s *AuditRetentionPolicyUpsert) {
+		s.SetRetentionDays(v)
+	})
+}
+
+// AddRetentionDays adds v to the "retention_days" field.
+func (u *AuditRetentionPolicyUpsertOne) AddRetentionDays(v int) *AuditRetentionPolicyUpsertOne {
+	return u.Update(func(s *AuditRetentionPolicyUpsert) {
+		s.AddRetentionDays(v)
+	})
+}
+
+// UpdateRetentionDays sets the "retention_days" field to the value that was provided on create.
+func (u *AuditRetentionPolicyUpsertOne) UpdateRetentionDays() *AuditRetentionPolicyUpsertOne {
+	return u.Update(func(s *AuditRetentionPolicyUpsert) {
+		s.UpdateRetentionDays()
+	})
+}
+
+// SetLegalHold sets the "legal_hold" field.
+func (u *AuditRetentionPolicyUpsertOne) SetLegalHold(v bool) *AuditRetentionPolicyUpsertOne {
+	return u.Update(func(s *AuditRetentionPolicyUpsert) {
+		s.SetLegalHold(v)
+	})
+}
+
+// UpdateLegalHold sets the "legal_hold" field to the value that was provided on create.
+func (u *AuditRetentionPolicyUpsertOne) UpdateLegalHold() *AuditRetentionPolicyUpsertOne {
+	return u.Update(func(s *AuditRetentionPolicyUpsert) {
+		s.UpdateLegalHold()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *AuditRetentionPolicyUpsertOne) SetUpdatedAt(v time.Time) *AuditRetentionPolicyUpsertOne {
+	return u.Update(func(s *AuditRetentionPolicyUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *AuditRetentionPolicyUpsertOne) UpdateUpdatedAt() *AuditRetentionPolicyUpsertOne {
+	return u.Update(func(s *AuditRetentionPolicyUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *AuditRetentionPolicyUpsertOne) Exec(ctx context.Context) error {
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for AuditRetentionPolicyCreate.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *AuditRetentionPolicyUpsertOne) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// Exec executes the UPSERT query and returns the inserted/updated ID.
+func (u *AuditRetentionPolicyUpsertOne) ID(ctx context.Context) (id string, err error) {
+	if u.create.driver.Dialect() == dialect.MySQL {
+		// In case of "ON CONFLICT", there is no way to get back non-numeric ID
+		// fields from the database since MySQL does not support the RETURNING clause.
+		return id, errors.New("ent: AuditRetentionPolicyUpsertOne.ID is not supported by MySQL driver. Use AuditRetentionPolicyUpsertOne.Exec instead")
+	}
+	node, err := u.create.Save(ctx)
+	if err != nil {
+		return id, err
+	}
+	return node.ID, nil
+}
+
+// IDX is like ID, but panics if an error occurs.
+func (u *AuditRetentionPolicyUpsertOne) IDX(ctx context.Context) string {
+	id, err := u.ID(ctx)
+	if err != nil {
+		panic(err)
+	}
+	return id
+}
+
 // AuditRetentionPolicyCreateBulk is the builder for creating many AuditRetentionPolicy entities in bulk.
 type AuditRetentionPolicyCreateBulk struct {
 	config
 	err      error
 	builders []*AuditRetentionPolicyCreate
+	conflict []sql.ConflictOption
 }
 
 // Save creates the AuditRetentionPolicy entities in the database.
@@ -237,6 +471,7 @@ func (_c *AuditRetentionPolicyCreateBulk) Save(ctx context.Context) ([]*AuditRet
 					_, err = mutators[i+1].Mutate(root, _c.builders[i+1].mutation)
 				} else {
 					spec := &sqlgraph.BatchCreateSpec{Nodes: specs}
+					spec.OnConflict = _c.conflict
 					// Invoke the actual operation on the latest mutation in the chain.
 					if err = sqlgraph.BatchCreate(ctx, _c.driver, spec); err != nil {
 						if sqlgraph.IsConstraintError(err) {
@@ -283,6 +518,172 @@ func (_c *AuditRetentionPolicyCreateBulk) Exec(ctx context.Context) error {
 // ExecX is like Exec, but panics if an error occurs.
 func (_c *AuditRetentionPolicyCreateBulk) ExecX(ctx context.Context) {
 	if err := _c.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.AuditRetentionPolicy.CreateBulk(builders...).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.AuditRetentionPolicyUpsert) {
+//			SetRetentionDays(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *AuditRetentionPolicyCreateBulk) OnConflict(opts ...sql.ConflictOption) *AuditRetentionPolicyUpsertBulk {
+	_c.conflict = opts
+	return &AuditRetentionPolicyUpsertBulk{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.AuditRetentionPolicy.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *AuditRetentionPolicyCreateBulk) OnConflictColumns(columns ...string) *AuditRetentionPolicyUpsertBulk {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &AuditRetentionPolicyUpsertBulk{
+		create: _c,
+	}
+}
+
+// AuditRetentionPolicyUpsertBulk is the builder for "upsert"-ing
+// a bulk of AuditRetentionPolicy nodes.
+type AuditRetentionPolicyUpsertBulk struct {
+	create *AuditRetentionPolicyCreateBulk
+}
+
+// UpdateNewValues updates the mutable fields using the new values that
+// were set on create. Using this option is equivalent to using:
+//
+//	client.AuditRetentionPolicy.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(auditretentionpolicy.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *AuditRetentionPolicyUpsertBulk) UpdateNewValues() *AuditRetentionPolicyUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		for _, b := range u.create.builders {
+			if _, exists := b.mutation.ID(); exists {
+				s.SetIgnore(auditretentionpolicy.FieldID)
+			}
+			if _, exists := b.mutation.CreatedAt(); exists {
+				s.SetIgnore(auditretentionpolicy.FieldCreatedAt)
+			}
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.AuditRetentionPolicy.Create().
+//		OnConflict(sql.ResolveWithIgnore()).
+//		Exec(ctx)
+func (u *AuditRetentionPolicyUpsertBulk) Ignore() *AuditRetentionPolicyUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *AuditRetentionPolicyUpsertBulk) DoNothing() *AuditRetentionPolicyUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the AuditRetentionPolicyCreateBulk.OnConflict
+// documentation for more info.
+func (u *AuditRetentionPolicyUpsertBulk) Update(set func(*AuditRetentionPolicyUpsert)) *AuditRetentionPolicyUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&AuditRetentionPolicyUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetRetentionDays sets the "retention_days" field.
+func (u *AuditRetentionPolicyUpsertBulk) SetRetentionDays(v int) *AuditRetentionPolicyUpsertBulk {
+	return u.Update(func(s *AuditRetentionPolicyUpsert) {
+		s.SetRetentionDays(v)
+	})
+}
+
+// AddRetentionDays adds v to the "retention_days" field.
+func (u *AuditRetentionPolicyUpsertBulk) AddRetentionDays(v int) *AuditRetentionPolicyUpsertBulk {
+	return u.Update(func(s *AuditRetentionPolicyUpsert) {
+		s.AddRetentionDays(v)
+	})
+}
+
+// UpdateRetentionDays sets the "retention_days" field to the value that was provided on create.
+func (u *AuditRetentionPolicyUpsertBulk) UpdateRetentionDays() *AuditRetentionPolicyUpsertBulk {
+	return u.Update(func(s *AuditRetentionPolicyUpsert) {
+		s.UpdateRetentionDays()
+	})
+}
+
+// SetLegalHold sets the "legal_hold" field.
+func (u *AuditRetentionPolicyUpsertBulk) SetLegalHold(v bool) *AuditRetentionPolicyUpsertBulk {
+	return u.Update(func(s *AuditRetentionPolicyUpsert) {
+		s.SetLegalHold(v)
+	})
+}
+
+// UpdateLegalHold sets the "legal_hold" field to the value that was provided on create.
+func (u *AuditRetentionPolicyUpsertBulk) UpdateLegalHold() *AuditRetentionPolicyUpsertBulk {
+	return u.Update(func(s *AuditRetentionPolicyUpsert) {
+		s.UpdateLegalHold()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *AuditRetentionPolicyUpsertBulk) SetUpdatedAt(v time.Time) *AuditRetentionPolicyUpsertBulk {
+	return u.Update(func(s *AuditRetentionPolicyUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *AuditRetentionPolicyUpsertBulk) UpdateUpdatedAt() *AuditRetentionPolicyUpsertBulk {
+	return u.Update(func(s *AuditRetentionPolicyUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *AuditRetentionPolicyUpsertBulk) Exec(ctx context.Context) error {
+	if u.create.err != nil {
+		return u.create.err
+	}
+	for i, b := range u.create.builders {
+		if len(b.conflict) != 0 {
+			return fmt.Errorf("ent: OnConflict was set for builder %d. Set it on the AuditRetentionPolicyCreateBulk instead", i)
+		}
+	}
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for AuditRetentionPolicyCreateBulk.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *AuditRetentionPolicyUpsertBulk) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
 		panic(err)
 	}
 }

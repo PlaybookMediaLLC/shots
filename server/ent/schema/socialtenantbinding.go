@@ -22,7 +22,7 @@ func (SocialTenantBinding) Fields() []ent.Field {
 	return []ent.Field{
 		field.String("id").StorageKey("organizationId").Immutable(),
 		field.String("go_organization_id").StorageKey("goOrganizationId").Immutable(),
-		field.String("secret_reference").StorageKey("secretReference").Immutable(),
+		field.String("secret_reference").StorageKey("secretReference").Immutable().Sensitive(),
 		field.Time("created_at").StorageKey("createdAt").Default(time.Now).Immutable(),
 	}
 }

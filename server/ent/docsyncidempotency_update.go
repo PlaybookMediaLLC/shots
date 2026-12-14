@@ -18,8 +18,9 @@ import (
 // DocSyncIdempotencyUpdate is the builder for updating DocSyncIdempotency entities.
 type DocSyncIdempotencyUpdate struct {
 	config
-	hooks    []Hook
-	mutation *DocSyncIdempotencyMutation
+	hooks     []Hook
+	mutation  *DocSyncIdempotencyMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the DocSyncIdempotencyUpdate builder.
@@ -109,6 +110,12 @@ func (_u *DocSyncIdempotencyUpdate) ExecX(ctx context.Context) {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *DocSyncIdempotencyUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *DocSyncIdempotencyUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *DocSyncIdempotencyUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	_spec := sqlgraph.NewUpdateSpec(docsyncidempotency.Table, docsyncidempotency.Columns, sqlgraph.NewFieldSpec(docsyncidempotency.FieldID, field.TypeString))
 	if ps := _u.mutation.predicates; len(ps) > 0 {
@@ -130,6 +137,7 @@ func (_u *DocSyncIdempotencyUpdate) sqlSave(ctx context.Context) (_node int, err
 	if value, ok := _u.mutation.ExpiresAt(); ok {
 		_spec.SetField(docsyncidempotency.FieldExpiresAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{docsyncidempotency.Label}
@@ -145,9 +153,10 @@ func (_u *DocSyncIdempotencyUpdate) sqlSave(ctx context.Context) (_node int, err
 // DocSyncIdempotencyUpdateOne is the builder for updating a single DocSyncIdempotency entity.
 type DocSyncIdempotencyUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *DocSyncIdempotencyMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *DocSyncIdempotencyMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // SetStatusCode sets the "status_code" field.
@@ -244,6 +253,12 @@ func (_u *DocSyncIdempotencyUpdateOne) ExecX(ctx context.Context) {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *DocSyncIdempotencyUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *DocSyncIdempotencyUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *DocSyncIdempotencyUpdateOne) sqlSave(ctx context.Context) (_node *DocSyncIdempotency, err error) {
 	_spec := sqlgraph.NewUpdateSpec(docsyncidempotency.Table, docsyncidempotency.Columns, sqlgraph.NewFieldSpec(docsyncidempotency.FieldID, field.TypeString))
 	id, ok := _u.mutation.ID()
@@ -282,6 +297,7 @@ func (_u *DocSyncIdempotencyUpdateOne) sqlSave(ctx context.Context) (_node *DocS
 	if value, ok := _u.mutation.ExpiresAt(); ok {
 		_spec.SetField(docsyncidempotency.FieldExpiresAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &DocSyncIdempotency{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

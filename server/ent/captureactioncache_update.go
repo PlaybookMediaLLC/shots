@@ -19,8 +19,9 @@ import (
 // CaptureActionCacheUpdate is the builder for updating CaptureActionCache entities.
 type CaptureActionCacheUpdate struct {
 	config
-	hooks    []Hook
-	mutation *CaptureActionCacheMutation
+	hooks     []Hook
+	mutation  *CaptureActionCacheMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the CaptureActionCacheUpdate builder.
@@ -150,6 +151,12 @@ func (_u *CaptureActionCacheUpdate) defaults() {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *CaptureActionCacheUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *CaptureActionCacheUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *CaptureActionCacheUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	_spec := sqlgraph.NewUpdateSpec(captureactioncache.Table, captureactioncache.Columns, sqlgraph.NewFieldSpec(captureactioncache.FieldID, field.TypeString))
 	if ps := _u.mutation.predicates; len(ps) > 0 {
@@ -188,6 +195,7 @@ func (_u *CaptureActionCacheUpdate) sqlSave(ctx context.Context) (_node int, err
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(captureactioncache.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{captureactioncache.Label}
@@ -203,9 +211,10 @@ func (_u *CaptureActionCacheUpdate) sqlSave(ctx context.Context) (_node int, err
 // CaptureActionCacheUpdateOne is the builder for updating a single CaptureActionCache entity.
 type CaptureActionCacheUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *CaptureActionCacheMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *CaptureActionCacheMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // SetCompiledSteps sets the "compiled_steps" field.
@@ -342,6 +351,12 @@ func (_u *CaptureActionCacheUpdateOne) defaults() {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *CaptureActionCacheUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *CaptureActionCacheUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *CaptureActionCacheUpdateOne) sqlSave(ctx context.Context) (_node *CaptureActionCache, err error) {
 	_spec := sqlgraph.NewUpdateSpec(captureactioncache.Table, captureactioncache.Columns, sqlgraph.NewFieldSpec(captureactioncache.FieldID, field.TypeString))
 	id, ok := _u.mutation.ID()
@@ -397,6 +412,7 @@ func (_u *CaptureActionCacheUpdateOne) sqlSave(ctx context.Context) (_node *Capt
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(captureactioncache.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &CaptureActionCache{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

@@ -8,6 +8,8 @@ import (
 	"entgo.io/ent/schema"
 	"entgo.io/ent/schema/field"
 	"entgo.io/ent/schema/index"
+
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/schema/entmeta"
 )
 
 // These identity models project the existing Better Auth rows while the web
@@ -134,7 +136,7 @@ func (WorkspaceSettings) Fields() []ent.Field {
 		// AES-256-GCM sealed OpenRouter BYOK API key enabling Balanced/Deep model tiers.
 		field.Text("ai_provider_key_encrypted").StorageKey("aiProviderKeyEncrypted").Optional().Nillable().Sensitive(),
 		// Masked display hint for the saved BYOK key (e.g. "sk-or-…a9f2").
-		field.String("ai_provider_key_hint").StorageKey("aiProviderKeyHint").Optional().Nillable(),
+		field.String("ai_provider_key_hint").StorageKey("aiProviderKeyHint").Optional().Nillable().Annotations(entmeta.ExemptSensitive("masked display hint (e.g. sk-or-...a9f2), not raw key material")),
 		// Manual release qualification is enabled explicitly for a workspace.
 		field.Bool("release_readiness_enabled").StorageKey("releaseReadinessEnabled").Default(false),
 		// Optional weekly post target (1..1000) for workspace publishing goals.

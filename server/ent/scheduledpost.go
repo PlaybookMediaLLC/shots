@@ -108,6 +108,10 @@ type ScheduledPostEdges struct {
 	// loadedTypes holds the information for reporting if a
 	// type was loaded (or requested) in eager-loading or not.
 	loadedTypes [2]bool
+	// totalCount holds the count of the edges above.
+	totalCount [2]map[string]int
+
+	namedAttempts map[string][]*PublicationAttempt
 }
 
 // ChannelConnectionOrErr returns the ChannelConnection value or an error if the edge
@@ -609,6 +613,30 @@ func (_m *ScheduledPost) String() string {
 	builder.WriteString(_m.UpdatedAt.Format(time.ANSIC))
 	builder.WriteByte(')')
 	return builder.String()
+}
+
+// NamedAttempts returns the Attempts named value or an error if the edge was not
+// loaded in eager-loading with this name.
+func (_m *ScheduledPost) NamedAttempts(name string) ([]*PublicationAttempt, error) {
+	if _m.Edges.namedAttempts == nil {
+		return nil, &NotLoadedError{edge: name}
+	}
+	nodes, ok := _m.Edges.namedAttempts[name]
+	if !ok {
+		return nil, &NotLoadedError{edge: name}
+	}
+	return nodes, nil
+}
+
+func (_m *ScheduledPost) appendNamedAttempts(name string, edges ...*PublicationAttempt) {
+	if _m.Edges.namedAttempts == nil {
+		_m.Edges.namedAttempts = make(map[string][]*PublicationAttempt)
+	}
+	if len(edges) == 0 {
+		_m.Edges.namedAttempts[name] = []*PublicationAttempt{}
+	} else {
+		_m.Edges.namedAttempts[name] = append(_m.Edges.namedAttempts[name], edges...)
+	}
 }
 
 // ScheduledPosts is a parsable slice of ScheduledPost.

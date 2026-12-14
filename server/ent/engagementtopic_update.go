@@ -19,8 +19,9 @@ import (
 // EngagementTopicUpdate is the builder for updating EngagementTopic entities.
 type EngagementTopicUpdate struct {
 	config
-	hooks    []Hook
-	mutation *EngagementTopicMutation
+	hooks     []Hook
+	mutation  *EngagementTopicMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the EngagementTopicUpdate builder.
@@ -156,6 +157,12 @@ func (_u *EngagementTopicUpdate) defaults() {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *EngagementTopicUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *EngagementTopicUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *EngagementTopicUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	_spec := sqlgraph.NewUpdateSpec(engagementtopic.Table, engagementtopic.Columns, sqlgraph.NewFieldSpec(engagementtopic.FieldID, field.TypeString))
 	if ps := _u.mutation.predicates; len(ps) > 0 {
@@ -194,6 +201,7 @@ func (_u *EngagementTopicUpdate) sqlSave(ctx context.Context) (_node int, err er
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(engagementtopic.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{engagementtopic.Label}
@@ -209,9 +217,10 @@ func (_u *EngagementTopicUpdate) sqlSave(ctx context.Context) (_node int, err er
 // EngagementTopicUpdateOne is the builder for updating a single EngagementTopic entity.
 type EngagementTopicUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *EngagementTopicMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *EngagementTopicMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // SetSocialSetID sets the "social_set_id" field.
@@ -354,6 +363,12 @@ func (_u *EngagementTopicUpdateOne) defaults() {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *EngagementTopicUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *EngagementTopicUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *EngagementTopicUpdateOne) sqlSave(ctx context.Context) (_node *EngagementTopic, err error) {
 	_spec := sqlgraph.NewUpdateSpec(engagementtopic.Table, engagementtopic.Columns, sqlgraph.NewFieldSpec(engagementtopic.FieldID, field.TypeString))
 	id, ok := _u.mutation.ID()
@@ -409,6 +424,7 @@ func (_u *EngagementTopicUpdateOne) sqlSave(ctx context.Context) (_node *Engagem
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(engagementtopic.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &EngagementTopic{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

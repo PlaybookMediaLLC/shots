@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"time"
 
+	"entgo.io/ent/dialect"
+	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/docsyncitem"
@@ -18,6 +20,7 @@ type DocSyncItemCreate struct {
 	config
 	mutation *DocSyncItemMutation
 	hooks    []Hook
+	conflict []sql.ConflictOption
 }
 
 // SetOrganizationID sets the "organization_id" field.
@@ -598,6 +601,7 @@ func (_c *DocSyncItemCreate) createSpec() (*DocSyncItem, *sqlgraph.CreateSpec) {
 		_node = &DocSyncItem{config: _c.config}
 		_spec = sqlgraph.NewCreateSpec(docsyncitem.Table, sqlgraph.NewFieldSpec(docsyncitem.FieldID, field.TypeString))
 	)
+	_spec.OnConflict = _c.conflict
 	if id, ok := _c.mutation.ID(); ok {
 		_node.ID = id
 		_spec.ID.Value = id
@@ -729,11 +733,899 @@ func (_c *DocSyncItemCreate) createSpec() (*DocSyncItem, *sqlgraph.CreateSpec) {
 	return _node, _spec
 }
 
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.DocSyncItem.Create().
+//		SetOrganizationID(v).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.DocSyncItemUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *DocSyncItemCreate) OnConflict(opts ...sql.ConflictOption) *DocSyncItemUpsertOne {
+	_c.conflict = opts
+	return &DocSyncItemUpsertOne{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.DocSyncItem.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *DocSyncItemCreate) OnConflictColumns(columns ...string) *DocSyncItemUpsertOne {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &DocSyncItemUpsertOne{
+		create: _c,
+	}
+}
+
+type (
+	// DocSyncItemUpsertOne is the builder for "upsert"-ing
+	//  one DocSyncItem node.
+	DocSyncItemUpsertOne struct {
+		create *DocSyncItemCreate
+	}
+
+	// DocSyncItemUpsert is the "OnConflict" setter.
+	DocSyncItemUpsert struct {
+		*sql.UpdateSet
+	}
+)
+
+// SetExternalParentID sets the "external_parent_id" field.
+func (u *DocSyncItemUpsert) SetExternalParentID(v string) *DocSyncItemUpsert {
+	u.Set(docsyncitem.FieldExternalParentID, v)
+	return u
+}
+
+// UpdateExternalParentID sets the "external_parent_id" field to the value that was provided on create.
+func (u *DocSyncItemUpsert) UpdateExternalParentID() *DocSyncItemUpsert {
+	u.SetExcluded(docsyncitem.FieldExternalParentID)
+	return u
+}
+
+// ClearExternalParentID clears the value of the "external_parent_id" field.
+func (u *DocSyncItemUpsert) ClearExternalParentID() *DocSyncItemUpsert {
+	u.SetNull(docsyncitem.FieldExternalParentID)
+	return u
+}
+
+// SetExternalURL sets the "external_url" field.
+func (u *DocSyncItemUpsert) SetExternalURL(v string) *DocSyncItemUpsert {
+	u.Set(docsyncitem.FieldExternalURL, v)
+	return u
+}
+
+// UpdateExternalURL sets the "external_url" field to the value that was provided on create.
+func (u *DocSyncItemUpsert) UpdateExternalURL() *DocSyncItemUpsert {
+	u.SetExcluded(docsyncitem.FieldExternalURL)
+	return u
+}
+
+// ClearExternalURL clears the value of the "external_url" field.
+func (u *DocSyncItemUpsert) ClearExternalURL() *DocSyncItemUpsert {
+	u.SetNull(docsyncitem.FieldExternalURL)
+	return u
+}
+
+// SetMimeType sets the "mime_type" field.
+func (u *DocSyncItemUpsert) SetMimeType(v string) *DocSyncItemUpsert {
+	u.Set(docsyncitem.FieldMimeType, v)
+	return u
+}
+
+// UpdateMimeType sets the "mime_type" field to the value that was provided on create.
+func (u *DocSyncItemUpsert) UpdateMimeType() *DocSyncItemUpsert {
+	u.SetExcluded(docsyncitem.FieldMimeType)
+	return u
+}
+
+// SetWritable sets the "writable" field.
+func (u *DocSyncItemUpsert) SetWritable(v bool) *DocSyncItemUpsert {
+	u.Set(docsyncitem.FieldWritable, v)
+	return u
+}
+
+// UpdateWritable sets the "writable" field to the value that was provided on create.
+func (u *DocSyncItemUpsert) UpdateWritable() *DocSyncItemUpsert {
+	u.SetExcluded(docsyncitem.FieldWritable)
+	return u
+}
+
+// SetReadOnlyReason sets the "read_only_reason" field.
+func (u *DocSyncItemUpsert) SetReadOnlyReason(v string) *DocSyncItemUpsert {
+	u.Set(docsyncitem.FieldReadOnlyReason, v)
+	return u
+}
+
+// UpdateReadOnlyReason sets the "read_only_reason" field to the value that was provided on create.
+func (u *DocSyncItemUpsert) UpdateReadOnlyReason() *DocSyncItemUpsert {
+	u.SetExcluded(docsyncitem.FieldReadOnlyReason)
+	return u
+}
+
+// ClearReadOnlyReason clears the value of the "read_only_reason" field.
+func (u *DocSyncItemUpsert) ClearReadOnlyReason() *DocSyncItemUpsert {
+	u.SetNull(docsyncitem.FieldReadOnlyReason)
+	return u
+}
+
+// SetDanteFolderID sets the "dante_folder_id" field.
+func (u *DocSyncItemUpsert) SetDanteFolderID(v string) *DocSyncItemUpsert {
+	u.Set(docsyncitem.FieldDanteFolderID, v)
+	return u
+}
+
+// UpdateDanteFolderID sets the "dante_folder_id" field to the value that was provided on create.
+func (u *DocSyncItemUpsert) UpdateDanteFolderID() *DocSyncItemUpsert {
+	u.SetExcluded(docsyncitem.FieldDanteFolderID)
+	return u
+}
+
+// SetSubfolderName sets the "subfolder_name" field.
+func (u *DocSyncItemUpsert) SetSubfolderName(v string) *DocSyncItemUpsert {
+	u.Set(docsyncitem.FieldSubfolderName, v)
+	return u
+}
+
+// UpdateSubfolderName sets the "subfolder_name" field to the value that was provided on create.
+func (u *DocSyncItemUpsert) UpdateSubfolderName() *DocSyncItemUpsert {
+	u.SetExcluded(docsyncitem.FieldSubfolderName)
+	return u
+}
+
+// SetTitle sets the "title" field.
+func (u *DocSyncItemUpsert) SetTitle(v string) *DocSyncItemUpsert {
+	u.Set(docsyncitem.FieldTitle, v)
+	return u
+}
+
+// UpdateTitle sets the "title" field to the value that was provided on create.
+func (u *DocSyncItemUpsert) UpdateTitle() *DocSyncItemUpsert {
+	u.SetExcluded(docsyncitem.FieldTitle)
+	return u
+}
+
+// SetBaseMarkdown sets the "base_markdown" field.
+func (u *DocSyncItemUpsert) SetBaseMarkdown(v string) *DocSyncItemUpsert {
+	u.Set(docsyncitem.FieldBaseMarkdown, v)
+	return u
+}
+
+// UpdateBaseMarkdown sets the "base_markdown" field to the value that was provided on create.
+func (u *DocSyncItemUpsert) UpdateBaseMarkdown() *DocSyncItemUpsert {
+	u.SetExcluded(docsyncitem.FieldBaseMarkdown)
+	return u
+}
+
+// SetBaseObjectKey sets the "base_object_key" field.
+func (u *DocSyncItemUpsert) SetBaseObjectKey(v string) *DocSyncItemUpsert {
+	u.Set(docsyncitem.FieldBaseObjectKey, v)
+	return u
+}
+
+// UpdateBaseObjectKey sets the "base_object_key" field to the value that was provided on create.
+func (u *DocSyncItemUpsert) UpdateBaseObjectKey() *DocSyncItemUpsert {
+	u.SetExcluded(docsyncitem.FieldBaseObjectKey)
+	return u
+}
+
+// ClearBaseObjectKey clears the value of the "base_object_key" field.
+func (u *DocSyncItemUpsert) ClearBaseObjectKey() *DocSyncItemUpsert {
+	u.SetNull(docsyncitem.FieldBaseObjectKey)
+	return u
+}
+
+// SetBaseSha256 sets the "base_sha256" field.
+func (u *DocSyncItemUpsert) SetBaseSha256(v string) *DocSyncItemUpsert {
+	u.Set(docsyncitem.FieldBaseSha256, v)
+	return u
+}
+
+// UpdateBaseSha256 sets the "base_sha256" field to the value that was provided on create.
+func (u *DocSyncItemUpsert) UpdateBaseSha256() *DocSyncItemUpsert {
+	u.SetExcluded(docsyncitem.FieldBaseSha256)
+	return u
+}
+
+// SetBaseRemoteVersion sets the "base_remote_version" field.
+func (u *DocSyncItemUpsert) SetBaseRemoteVersion(v string) *DocSyncItemUpsert {
+	u.Set(docsyncitem.FieldBaseRemoteVersion, v)
+	return u
+}
+
+// UpdateBaseRemoteVersion sets the "base_remote_version" field to the value that was provided on create.
+func (u *DocSyncItemUpsert) UpdateBaseRemoteVersion() *DocSyncItemUpsert {
+	u.SetExcluded(docsyncitem.FieldBaseRemoteVersion)
+	return u
+}
+
+// SetRemoteMarkdown sets the "remote_markdown" field.
+func (u *DocSyncItemUpsert) SetRemoteMarkdown(v string) *DocSyncItemUpsert {
+	u.Set(docsyncitem.FieldRemoteMarkdown, v)
+	return u
+}
+
+// UpdateRemoteMarkdown sets the "remote_markdown" field to the value that was provided on create.
+func (u *DocSyncItemUpsert) UpdateRemoteMarkdown() *DocSyncItemUpsert {
+	u.SetExcluded(docsyncitem.FieldRemoteMarkdown)
+	return u
+}
+
+// SetRemoteObjectKey sets the "remote_object_key" field.
+func (u *DocSyncItemUpsert) SetRemoteObjectKey(v string) *DocSyncItemUpsert {
+	u.Set(docsyncitem.FieldRemoteObjectKey, v)
+	return u
+}
+
+// UpdateRemoteObjectKey sets the "remote_object_key" field to the value that was provided on create.
+func (u *DocSyncItemUpsert) UpdateRemoteObjectKey() *DocSyncItemUpsert {
+	u.SetExcluded(docsyncitem.FieldRemoteObjectKey)
+	return u
+}
+
+// ClearRemoteObjectKey clears the value of the "remote_object_key" field.
+func (u *DocSyncItemUpsert) ClearRemoteObjectKey() *DocSyncItemUpsert {
+	u.SetNull(docsyncitem.FieldRemoteObjectKey)
+	return u
+}
+
+// SetRemoteSha256 sets the "remote_sha256" field.
+func (u *DocSyncItemUpsert) SetRemoteSha256(v string) *DocSyncItemUpsert {
+	u.Set(docsyncitem.FieldRemoteSha256, v)
+	return u
+}
+
+// UpdateRemoteSha256 sets the "remote_sha256" field to the value that was provided on create.
+func (u *DocSyncItemUpsert) UpdateRemoteSha256() *DocSyncItemUpsert {
+	u.SetExcluded(docsyncitem.FieldRemoteSha256)
+	return u
+}
+
+// SetRemoteVersion sets the "remote_version" field.
+func (u *DocSyncItemUpsert) SetRemoteVersion(v string) *DocSyncItemUpsert {
+	u.Set(docsyncitem.FieldRemoteVersion, v)
+	return u
+}
+
+// UpdateRemoteVersion sets the "remote_version" field to the value that was provided on create.
+func (u *DocSyncItemUpsert) UpdateRemoteVersion() *DocSyncItemUpsert {
+	u.SetExcluded(docsyncitem.FieldRemoteVersion)
+	return u
+}
+
+// SetRemoteUpdatedAt sets the "remote_updated_at" field.
+func (u *DocSyncItemUpsert) SetRemoteUpdatedAt(v time.Time) *DocSyncItemUpsert {
+	u.Set(docsyncitem.FieldRemoteUpdatedAt, v)
+	return u
+}
+
+// UpdateRemoteUpdatedAt sets the "remote_updated_at" field to the value that was provided on create.
+func (u *DocSyncItemUpsert) UpdateRemoteUpdatedAt() *DocSyncItemUpsert {
+	u.SetExcluded(docsyncitem.FieldRemoteUpdatedAt)
+	return u
+}
+
+// ClearRemoteUpdatedAt clears the value of the "remote_updated_at" field.
+func (u *DocSyncItemUpsert) ClearRemoteUpdatedAt() *DocSyncItemUpsert {
+	u.SetNull(docsyncitem.FieldRemoteUpdatedAt)
+	return u
+}
+
+// SetLastPushedSha256 sets the "last_pushed_sha256" field.
+func (u *DocSyncItemUpsert) SetLastPushedSha256(v string) *DocSyncItemUpsert {
+	u.Set(docsyncitem.FieldLastPushedSha256, v)
+	return u
+}
+
+// UpdateLastPushedSha256 sets the "last_pushed_sha256" field to the value that was provided on create.
+func (u *DocSyncItemUpsert) UpdateLastPushedSha256() *DocSyncItemUpsert {
+	u.SetExcluded(docsyncitem.FieldLastPushedSha256)
+	return u
+}
+
+// ClearLastPushedSha256 clears the value of the "last_pushed_sha256" field.
+func (u *DocSyncItemUpsert) ClearLastPushedSha256() *DocSyncItemUpsert {
+	u.SetNull(docsyncitem.FieldLastPushedSha256)
+	return u
+}
+
+// SetLastPushedRemoteVersion sets the "last_pushed_remote_version" field.
+func (u *DocSyncItemUpsert) SetLastPushedRemoteVersion(v string) *DocSyncItemUpsert {
+	u.Set(docsyncitem.FieldLastPushedRemoteVersion, v)
+	return u
+}
+
+// UpdateLastPushedRemoteVersion sets the "last_pushed_remote_version" field to the value that was provided on create.
+func (u *DocSyncItemUpsert) UpdateLastPushedRemoteVersion() *DocSyncItemUpsert {
+	u.SetExcluded(docsyncitem.FieldLastPushedRemoteVersion)
+	return u
+}
+
+// ClearLastPushedRemoteVersion clears the value of the "last_pushed_remote_version" field.
+func (u *DocSyncItemUpsert) ClearLastPushedRemoteVersion() *DocSyncItemUpsert {
+	u.SetNull(docsyncitem.FieldLastPushedRemoteVersion)
+	return u
+}
+
+// SetSyncState sets the "sync_state" field.
+func (u *DocSyncItemUpsert) SetSyncState(v docsyncitem.SyncState) *DocSyncItemUpsert {
+	u.Set(docsyncitem.FieldSyncState, v)
+	return u
+}
+
+// UpdateSyncState sets the "sync_state" field to the value that was provided on create.
+func (u *DocSyncItemUpsert) UpdateSyncState() *DocSyncItemUpsert {
+	u.SetExcluded(docsyncitem.FieldSyncState)
+	return u
+}
+
+// SetRevision sets the "revision" field.
+func (u *DocSyncItemUpsert) SetRevision(v int64) *DocSyncItemUpsert {
+	u.Set(docsyncitem.FieldRevision, v)
+	return u
+}
+
+// UpdateRevision sets the "revision" field to the value that was provided on create.
+func (u *DocSyncItemUpsert) UpdateRevision() *DocSyncItemUpsert {
+	u.SetExcluded(docsyncitem.FieldRevision)
+	return u
+}
+
+// AddRevision adds v to the "revision" field.
+func (u *DocSyncItemUpsert) AddRevision(v int64) *DocSyncItemUpsert {
+	u.Add(docsyncitem.FieldRevision, v)
+	return u
+}
+
+// SetDeletedAt sets the "deleted_at" field.
+func (u *DocSyncItemUpsert) SetDeletedAt(v time.Time) *DocSyncItemUpsert {
+	u.Set(docsyncitem.FieldDeletedAt, v)
+	return u
+}
+
+// UpdateDeletedAt sets the "deleted_at" field to the value that was provided on create.
+func (u *DocSyncItemUpsert) UpdateDeletedAt() *DocSyncItemUpsert {
+	u.SetExcluded(docsyncitem.FieldDeletedAt)
+	return u
+}
+
+// ClearDeletedAt clears the value of the "deleted_at" field.
+func (u *DocSyncItemUpsert) ClearDeletedAt() *DocSyncItemUpsert {
+	u.SetNull(docsyncitem.FieldDeletedAt)
+	return u
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *DocSyncItemUpsert) SetUpdatedAt(v time.Time) *DocSyncItemUpsert {
+	u.Set(docsyncitem.FieldUpdatedAt, v)
+	return u
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *DocSyncItemUpsert) UpdateUpdatedAt() *DocSyncItemUpsert {
+	u.SetExcluded(docsyncitem.FieldUpdatedAt)
+	return u
+}
+
+// UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
+// Using this option is equivalent to using:
+//
+//	client.DocSyncItem.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(docsyncitem.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *DocSyncItemUpsertOne) UpdateNewValues() *DocSyncItemUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		if _, exists := u.create.mutation.ID(); exists {
+			s.SetIgnore(docsyncitem.FieldID)
+		}
+		if _, exists := u.create.mutation.OrganizationID(); exists {
+			s.SetIgnore(docsyncitem.FieldOrganizationID)
+		}
+		if _, exists := u.create.mutation.OwnerUserID(); exists {
+			s.SetIgnore(docsyncitem.FieldOwnerUserID)
+		}
+		if _, exists := u.create.mutation.BindingID(); exists {
+			s.SetIgnore(docsyncitem.FieldBindingID)
+		}
+		if _, exists := u.create.mutation.ConnectionID(); exists {
+			s.SetIgnore(docsyncitem.FieldConnectionID)
+		}
+		if _, exists := u.create.mutation.Provider(); exists {
+			s.SetIgnore(docsyncitem.FieldProvider)
+		}
+		if _, exists := u.create.mutation.ExternalItemID(); exists {
+			s.SetIgnore(docsyncitem.FieldExternalItemID)
+		}
+		if _, exists := u.create.mutation.DanteScriptID(); exists {
+			s.SetIgnore(docsyncitem.FieldDanteScriptID)
+		}
+		if _, exists := u.create.mutation.CreatedAt(); exists {
+			s.SetIgnore(docsyncitem.FieldCreatedAt)
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.DocSyncItem.Create().
+//	    OnConflict(sql.ResolveWithIgnore()).
+//	    Exec(ctx)
+func (u *DocSyncItemUpsertOne) Ignore() *DocSyncItemUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *DocSyncItemUpsertOne) DoNothing() *DocSyncItemUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the DocSyncItemCreate.OnConflict
+// documentation for more info.
+func (u *DocSyncItemUpsertOne) Update(set func(*DocSyncItemUpsert)) *DocSyncItemUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&DocSyncItemUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetExternalParentID sets the "external_parent_id" field.
+func (u *DocSyncItemUpsertOne) SetExternalParentID(v string) *DocSyncItemUpsertOne {
+	return u.Update(func(s *DocSyncItemUpsert) {
+		s.SetExternalParentID(v)
+	})
+}
+
+// UpdateExternalParentID sets the "external_parent_id" field to the value that was provided on create.
+func (u *DocSyncItemUpsertOne) UpdateExternalParentID() *DocSyncItemUpsertOne {
+	return u.Update(func(s *DocSyncItemUpsert) {
+		s.UpdateExternalParentID()
+	})
+}
+
+// ClearExternalParentID clears the value of the "external_parent_id" field.
+func (u *DocSyncItemUpsertOne) ClearExternalParentID() *DocSyncItemUpsertOne {
+	return u.Update(func(s *DocSyncItemUpsert) {
+		s.ClearExternalParentID()
+	})
+}
+
+// SetExternalURL sets the "external_url" field.
+func (u *DocSyncItemUpsertOne) SetExternalURL(v string) *DocSyncItemUpsertOne {
+	return u.Update(func(s *DocSyncItemUpsert) {
+		s.SetExternalURL(v)
+	})
+}
+
+// UpdateExternalURL sets the "external_url" field to the value that was provided on create.
+func (u *DocSyncItemUpsertOne) UpdateExternalURL() *DocSyncItemUpsertOne {
+	return u.Update(func(s *DocSyncItemUpsert) {
+		s.UpdateExternalURL()
+	})
+}
+
+// ClearExternalURL clears the value of the "external_url" field.
+func (u *DocSyncItemUpsertOne) ClearExternalURL() *DocSyncItemUpsertOne {
+	return u.Update(func(s *DocSyncItemUpsert) {
+		s.ClearExternalURL()
+	})
+}
+
+// SetMimeType sets the "mime_type" field.
+func (u *DocSyncItemUpsertOne) SetMimeType(v string) *DocSyncItemUpsertOne {
+	return u.Update(func(s *DocSyncItemUpsert) {
+		s.SetMimeType(v)
+	})
+}
+
+// UpdateMimeType sets the "mime_type" field to the value that was provided on create.
+func (u *DocSyncItemUpsertOne) UpdateMimeType() *DocSyncItemUpsertOne {
+	return u.Update(func(s *DocSyncItemUpsert) {
+		s.UpdateMimeType()
+	})
+}
+
+// SetWritable sets the "writable" field.
+func (u *DocSyncItemUpsertOne) SetWritable(v bool) *DocSyncItemUpsertOne {
+	return u.Update(func(s *DocSyncItemUpsert) {
+		s.SetWritable(v)
+	})
+}
+
+// UpdateWritable sets the "writable" field to the value that was provided on create.
+func (u *DocSyncItemUpsertOne) UpdateWritable() *DocSyncItemUpsertOne {
+	return u.Update(func(s *DocSyncItemUpsert) {
+		s.UpdateWritable()
+	})
+}
+
+// SetReadOnlyReason sets the "read_only_reason" field.
+func (u *DocSyncItemUpsertOne) SetReadOnlyReason(v string) *DocSyncItemUpsertOne {
+	return u.Update(func(s *DocSyncItemUpsert) {
+		s.SetReadOnlyReason(v)
+	})
+}
+
+// UpdateReadOnlyReason sets the "read_only_reason" field to the value that was provided on create.
+func (u *DocSyncItemUpsertOne) UpdateReadOnlyReason() *DocSyncItemUpsertOne {
+	return u.Update(func(s *DocSyncItemUpsert) {
+		s.UpdateReadOnlyReason()
+	})
+}
+
+// ClearReadOnlyReason clears the value of the "read_only_reason" field.
+func (u *DocSyncItemUpsertOne) ClearReadOnlyReason() *DocSyncItemUpsertOne {
+	return u.Update(func(s *DocSyncItemUpsert) {
+		s.ClearReadOnlyReason()
+	})
+}
+
+// SetDanteFolderID sets the "dante_folder_id" field.
+func (u *DocSyncItemUpsertOne) SetDanteFolderID(v string) *DocSyncItemUpsertOne {
+	return u.Update(func(s *DocSyncItemUpsert) {
+		s.SetDanteFolderID(v)
+	})
+}
+
+// UpdateDanteFolderID sets the "dante_folder_id" field to the value that was provided on create.
+func (u *DocSyncItemUpsertOne) UpdateDanteFolderID() *DocSyncItemUpsertOne {
+	return u.Update(func(s *DocSyncItemUpsert) {
+		s.UpdateDanteFolderID()
+	})
+}
+
+// SetSubfolderName sets the "subfolder_name" field.
+func (u *DocSyncItemUpsertOne) SetSubfolderName(v string) *DocSyncItemUpsertOne {
+	return u.Update(func(s *DocSyncItemUpsert) {
+		s.SetSubfolderName(v)
+	})
+}
+
+// UpdateSubfolderName sets the "subfolder_name" field to the value that was provided on create.
+func (u *DocSyncItemUpsertOne) UpdateSubfolderName() *DocSyncItemUpsertOne {
+	return u.Update(func(s *DocSyncItemUpsert) {
+		s.UpdateSubfolderName()
+	})
+}
+
+// SetTitle sets the "title" field.
+func (u *DocSyncItemUpsertOne) SetTitle(v string) *DocSyncItemUpsertOne {
+	return u.Update(func(s *DocSyncItemUpsert) {
+		s.SetTitle(v)
+	})
+}
+
+// UpdateTitle sets the "title" field to the value that was provided on create.
+func (u *DocSyncItemUpsertOne) UpdateTitle() *DocSyncItemUpsertOne {
+	return u.Update(func(s *DocSyncItemUpsert) {
+		s.UpdateTitle()
+	})
+}
+
+// SetBaseMarkdown sets the "base_markdown" field.
+func (u *DocSyncItemUpsertOne) SetBaseMarkdown(v string) *DocSyncItemUpsertOne {
+	return u.Update(func(s *DocSyncItemUpsert) {
+		s.SetBaseMarkdown(v)
+	})
+}
+
+// UpdateBaseMarkdown sets the "base_markdown" field to the value that was provided on create.
+func (u *DocSyncItemUpsertOne) UpdateBaseMarkdown() *DocSyncItemUpsertOne {
+	return u.Update(func(s *DocSyncItemUpsert) {
+		s.UpdateBaseMarkdown()
+	})
+}
+
+// SetBaseObjectKey sets the "base_object_key" field.
+func (u *DocSyncItemUpsertOne) SetBaseObjectKey(v string) *DocSyncItemUpsertOne {
+	return u.Update(func(s *DocSyncItemUpsert) {
+		s.SetBaseObjectKey(v)
+	})
+}
+
+// UpdateBaseObjectKey sets the "base_object_key" field to the value that was provided on create.
+func (u *DocSyncItemUpsertOne) UpdateBaseObjectKey() *DocSyncItemUpsertOne {
+	return u.Update(func(s *DocSyncItemUpsert) {
+		s.UpdateBaseObjectKey()
+	})
+}
+
+// ClearBaseObjectKey clears the value of the "base_object_key" field.
+func (u *DocSyncItemUpsertOne) ClearBaseObjectKey() *DocSyncItemUpsertOne {
+	return u.Update(func(s *DocSyncItemUpsert) {
+		s.ClearBaseObjectKey()
+	})
+}
+
+// SetBaseSha256 sets the "base_sha256" field.
+func (u *DocSyncItemUpsertOne) SetBaseSha256(v string) *DocSyncItemUpsertOne {
+	return u.Update(func(s *DocSyncItemUpsert) {
+		s.SetBaseSha256(v)
+	})
+}
+
+// UpdateBaseSha256 sets the "base_sha256" field to the value that was provided on create.
+func (u *DocSyncItemUpsertOne) UpdateBaseSha256() *DocSyncItemUpsertOne {
+	return u.Update(func(s *DocSyncItemUpsert) {
+		s.UpdateBaseSha256()
+	})
+}
+
+// SetBaseRemoteVersion sets the "base_remote_version" field.
+func (u *DocSyncItemUpsertOne) SetBaseRemoteVersion(v string) *DocSyncItemUpsertOne {
+	return u.Update(func(s *DocSyncItemUpsert) {
+		s.SetBaseRemoteVersion(v)
+	})
+}
+
+// UpdateBaseRemoteVersion sets the "base_remote_version" field to the value that was provided on create.
+func (u *DocSyncItemUpsertOne) UpdateBaseRemoteVersion() *DocSyncItemUpsertOne {
+	return u.Update(func(s *DocSyncItemUpsert) {
+		s.UpdateBaseRemoteVersion()
+	})
+}
+
+// SetRemoteMarkdown sets the "remote_markdown" field.
+func (u *DocSyncItemUpsertOne) SetRemoteMarkdown(v string) *DocSyncItemUpsertOne {
+	return u.Update(func(s *DocSyncItemUpsert) {
+		s.SetRemoteMarkdown(v)
+	})
+}
+
+// UpdateRemoteMarkdown sets the "remote_markdown" field to the value that was provided on create.
+func (u *DocSyncItemUpsertOne) UpdateRemoteMarkdown() *DocSyncItemUpsertOne {
+	return u.Update(func(s *DocSyncItemUpsert) {
+		s.UpdateRemoteMarkdown()
+	})
+}
+
+// SetRemoteObjectKey sets the "remote_object_key" field.
+func (u *DocSyncItemUpsertOne) SetRemoteObjectKey(v string) *DocSyncItemUpsertOne {
+	return u.Update(func(s *DocSyncItemUpsert) {
+		s.SetRemoteObjectKey(v)
+	})
+}
+
+// UpdateRemoteObjectKey sets the "remote_object_key" field to the value that was provided on create.
+func (u *DocSyncItemUpsertOne) UpdateRemoteObjectKey() *DocSyncItemUpsertOne {
+	return u.Update(func(s *DocSyncItemUpsert) {
+		s.UpdateRemoteObjectKey()
+	})
+}
+
+// ClearRemoteObjectKey clears the value of the "remote_object_key" field.
+func (u *DocSyncItemUpsertOne) ClearRemoteObjectKey() *DocSyncItemUpsertOne {
+	return u.Update(func(s *DocSyncItemUpsert) {
+		s.ClearRemoteObjectKey()
+	})
+}
+
+// SetRemoteSha256 sets the "remote_sha256" field.
+func (u *DocSyncItemUpsertOne) SetRemoteSha256(v string) *DocSyncItemUpsertOne {
+	return u.Update(func(s *DocSyncItemUpsert) {
+		s.SetRemoteSha256(v)
+	})
+}
+
+// UpdateRemoteSha256 sets the "remote_sha256" field to the value that was provided on create.
+func (u *DocSyncItemUpsertOne) UpdateRemoteSha256() *DocSyncItemUpsertOne {
+	return u.Update(func(s *DocSyncItemUpsert) {
+		s.UpdateRemoteSha256()
+	})
+}
+
+// SetRemoteVersion sets the "remote_version" field.
+func (u *DocSyncItemUpsertOne) SetRemoteVersion(v string) *DocSyncItemUpsertOne {
+	return u.Update(func(s *DocSyncItemUpsert) {
+		s.SetRemoteVersion(v)
+	})
+}
+
+// UpdateRemoteVersion sets the "remote_version" field to the value that was provided on create.
+func (u *DocSyncItemUpsertOne) UpdateRemoteVersion() *DocSyncItemUpsertOne {
+	return u.Update(func(s *DocSyncItemUpsert) {
+		s.UpdateRemoteVersion()
+	})
+}
+
+// SetRemoteUpdatedAt sets the "remote_updated_at" field.
+func (u *DocSyncItemUpsertOne) SetRemoteUpdatedAt(v time.Time) *DocSyncItemUpsertOne {
+	return u.Update(func(s *DocSyncItemUpsert) {
+		s.SetRemoteUpdatedAt(v)
+	})
+}
+
+// UpdateRemoteUpdatedAt sets the "remote_updated_at" field to the value that was provided on create.
+func (u *DocSyncItemUpsertOne) UpdateRemoteUpdatedAt() *DocSyncItemUpsertOne {
+	return u.Update(func(s *DocSyncItemUpsert) {
+		s.UpdateRemoteUpdatedAt()
+	})
+}
+
+// ClearRemoteUpdatedAt clears the value of the "remote_updated_at" field.
+func (u *DocSyncItemUpsertOne) ClearRemoteUpdatedAt() *DocSyncItemUpsertOne {
+	return u.Update(func(s *DocSyncItemUpsert) {
+		s.ClearRemoteUpdatedAt()
+	})
+}
+
+// SetLastPushedSha256 sets the "last_pushed_sha256" field.
+func (u *DocSyncItemUpsertOne) SetLastPushedSha256(v string) *DocSyncItemUpsertOne {
+	return u.Update(func(s *DocSyncItemUpsert) {
+		s.SetLastPushedSha256(v)
+	})
+}
+
+// UpdateLastPushedSha256 sets the "last_pushed_sha256" field to the value that was provided on create.
+func (u *DocSyncItemUpsertOne) UpdateLastPushedSha256() *DocSyncItemUpsertOne {
+	return u.Update(func(s *DocSyncItemUpsert) {
+		s.UpdateLastPushedSha256()
+	})
+}
+
+// ClearLastPushedSha256 clears the value of the "last_pushed_sha256" field.
+func (u *DocSyncItemUpsertOne) ClearLastPushedSha256() *DocSyncItemUpsertOne {
+	return u.Update(func(s *DocSyncItemUpsert) {
+		s.ClearLastPushedSha256()
+	})
+}
+
+// SetLastPushedRemoteVersion sets the "last_pushed_remote_version" field.
+func (u *DocSyncItemUpsertOne) SetLastPushedRemoteVersion(v string) *DocSyncItemUpsertOne {
+	return u.Update(func(s *DocSyncItemUpsert) {
+		s.SetLastPushedRemoteVersion(v)
+	})
+}
+
+// UpdateLastPushedRemoteVersion sets the "last_pushed_remote_version" field to the value that was provided on create.
+func (u *DocSyncItemUpsertOne) UpdateLastPushedRemoteVersion() *DocSyncItemUpsertOne {
+	return u.Update(func(s *DocSyncItemUpsert) {
+		s.UpdateLastPushedRemoteVersion()
+	})
+}
+
+// ClearLastPushedRemoteVersion clears the value of the "last_pushed_remote_version" field.
+func (u *DocSyncItemUpsertOne) ClearLastPushedRemoteVersion() *DocSyncItemUpsertOne {
+	return u.Update(func(s *DocSyncItemUpsert) {
+		s.ClearLastPushedRemoteVersion()
+	})
+}
+
+// SetSyncState sets the "sync_state" field.
+func (u *DocSyncItemUpsertOne) SetSyncState(v docsyncitem.SyncState) *DocSyncItemUpsertOne {
+	return u.Update(func(s *DocSyncItemUpsert) {
+		s.SetSyncState(v)
+	})
+}
+
+// UpdateSyncState sets the "sync_state" field to the value that was provided on create.
+func (u *DocSyncItemUpsertOne) UpdateSyncState() *DocSyncItemUpsertOne {
+	return u.Update(func(s *DocSyncItemUpsert) {
+		s.UpdateSyncState()
+	})
+}
+
+// SetRevision sets the "revision" field.
+func (u *DocSyncItemUpsertOne) SetRevision(v int64) *DocSyncItemUpsertOne {
+	return u.Update(func(s *DocSyncItemUpsert) {
+		s.SetRevision(v)
+	})
+}
+
+// AddRevision adds v to the "revision" field.
+func (u *DocSyncItemUpsertOne) AddRevision(v int64) *DocSyncItemUpsertOne {
+	return u.Update(func(s *DocSyncItemUpsert) {
+		s.AddRevision(v)
+	})
+}
+
+// UpdateRevision sets the "revision" field to the value that was provided on create.
+func (u *DocSyncItemUpsertOne) UpdateRevision() *DocSyncItemUpsertOne {
+	return u.Update(func(s *DocSyncItemUpsert) {
+		s.UpdateRevision()
+	})
+}
+
+// SetDeletedAt sets the "deleted_at" field.
+func (u *DocSyncItemUpsertOne) SetDeletedAt(v time.Time) *DocSyncItemUpsertOne {
+	return u.Update(func(s *DocSyncItemUpsert) {
+		s.SetDeletedAt(v)
+	})
+}
+
+// UpdateDeletedAt sets the "deleted_at" field to the value that was provided on create.
+func (u *DocSyncItemUpsertOne) UpdateDeletedAt() *DocSyncItemUpsertOne {
+	return u.Update(func(s *DocSyncItemUpsert) {
+		s.UpdateDeletedAt()
+	})
+}
+
+// ClearDeletedAt clears the value of the "deleted_at" field.
+func (u *DocSyncItemUpsertOne) ClearDeletedAt() *DocSyncItemUpsertOne {
+	return u.Update(func(s *DocSyncItemUpsert) {
+		s.ClearDeletedAt()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *DocSyncItemUpsertOne) SetUpdatedAt(v time.Time) *DocSyncItemUpsertOne {
+	return u.Update(func(s *DocSyncItemUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *DocSyncItemUpsertOne) UpdateUpdatedAt() *DocSyncItemUpsertOne {
+	return u.Update(func(s *DocSyncItemUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *DocSyncItemUpsertOne) Exec(ctx context.Context) error {
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for DocSyncItemCreate.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *DocSyncItemUpsertOne) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// Exec executes the UPSERT query and returns the inserted/updated ID.
+func (u *DocSyncItemUpsertOne) ID(ctx context.Context) (id string, err error) {
+	if u.create.driver.Dialect() == dialect.MySQL {
+		// In case of "ON CONFLICT", there is no way to get back non-numeric ID
+		// fields from the database since MySQL does not support the RETURNING clause.
+		return id, errors.New("ent: DocSyncItemUpsertOne.ID is not supported by MySQL driver. Use DocSyncItemUpsertOne.Exec instead")
+	}
+	node, err := u.create.Save(ctx)
+	if err != nil {
+		return id, err
+	}
+	return node.ID, nil
+}
+
+// IDX is like ID, but panics if an error occurs.
+func (u *DocSyncItemUpsertOne) IDX(ctx context.Context) string {
+	id, err := u.ID(ctx)
+	if err != nil {
+		panic(err)
+	}
+	return id
+}
+
 // DocSyncItemCreateBulk is the builder for creating many DocSyncItem entities in bulk.
 type DocSyncItemCreateBulk struct {
 	config
 	err      error
 	builders []*DocSyncItemCreate
+	conflict []sql.ConflictOption
 }
 
 // Save creates the DocSyncItem entities in the database.
@@ -763,6 +1655,7 @@ func (_c *DocSyncItemCreateBulk) Save(ctx context.Context) ([]*DocSyncItem, erro
 					_, err = mutators[i+1].Mutate(root, _c.builders[i+1].mutation)
 				} else {
 					spec := &sqlgraph.BatchCreateSpec{Nodes: specs}
+					spec.OnConflict = _c.conflict
 					// Invoke the actual operation on the latest mutation in the chain.
 					if err = sqlgraph.BatchCreate(ctx, _c.driver, spec); err != nil {
 						if sqlgraph.IsConstraintError(err) {
@@ -809,6 +1702,536 @@ func (_c *DocSyncItemCreateBulk) Exec(ctx context.Context) error {
 // ExecX is like Exec, but panics if an error occurs.
 func (_c *DocSyncItemCreateBulk) ExecX(ctx context.Context) {
 	if err := _c.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.DocSyncItem.CreateBulk(builders...).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.DocSyncItemUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *DocSyncItemCreateBulk) OnConflict(opts ...sql.ConflictOption) *DocSyncItemUpsertBulk {
+	_c.conflict = opts
+	return &DocSyncItemUpsertBulk{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.DocSyncItem.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *DocSyncItemCreateBulk) OnConflictColumns(columns ...string) *DocSyncItemUpsertBulk {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &DocSyncItemUpsertBulk{
+		create: _c,
+	}
+}
+
+// DocSyncItemUpsertBulk is the builder for "upsert"-ing
+// a bulk of DocSyncItem nodes.
+type DocSyncItemUpsertBulk struct {
+	create *DocSyncItemCreateBulk
+}
+
+// UpdateNewValues updates the mutable fields using the new values that
+// were set on create. Using this option is equivalent to using:
+//
+//	client.DocSyncItem.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(docsyncitem.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *DocSyncItemUpsertBulk) UpdateNewValues() *DocSyncItemUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		for _, b := range u.create.builders {
+			if _, exists := b.mutation.ID(); exists {
+				s.SetIgnore(docsyncitem.FieldID)
+			}
+			if _, exists := b.mutation.OrganizationID(); exists {
+				s.SetIgnore(docsyncitem.FieldOrganizationID)
+			}
+			if _, exists := b.mutation.OwnerUserID(); exists {
+				s.SetIgnore(docsyncitem.FieldOwnerUserID)
+			}
+			if _, exists := b.mutation.BindingID(); exists {
+				s.SetIgnore(docsyncitem.FieldBindingID)
+			}
+			if _, exists := b.mutation.ConnectionID(); exists {
+				s.SetIgnore(docsyncitem.FieldConnectionID)
+			}
+			if _, exists := b.mutation.Provider(); exists {
+				s.SetIgnore(docsyncitem.FieldProvider)
+			}
+			if _, exists := b.mutation.ExternalItemID(); exists {
+				s.SetIgnore(docsyncitem.FieldExternalItemID)
+			}
+			if _, exists := b.mutation.DanteScriptID(); exists {
+				s.SetIgnore(docsyncitem.FieldDanteScriptID)
+			}
+			if _, exists := b.mutation.CreatedAt(); exists {
+				s.SetIgnore(docsyncitem.FieldCreatedAt)
+			}
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.DocSyncItem.Create().
+//		OnConflict(sql.ResolveWithIgnore()).
+//		Exec(ctx)
+func (u *DocSyncItemUpsertBulk) Ignore() *DocSyncItemUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *DocSyncItemUpsertBulk) DoNothing() *DocSyncItemUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the DocSyncItemCreateBulk.OnConflict
+// documentation for more info.
+func (u *DocSyncItemUpsertBulk) Update(set func(*DocSyncItemUpsert)) *DocSyncItemUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&DocSyncItemUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetExternalParentID sets the "external_parent_id" field.
+func (u *DocSyncItemUpsertBulk) SetExternalParentID(v string) *DocSyncItemUpsertBulk {
+	return u.Update(func(s *DocSyncItemUpsert) {
+		s.SetExternalParentID(v)
+	})
+}
+
+// UpdateExternalParentID sets the "external_parent_id" field to the value that was provided on create.
+func (u *DocSyncItemUpsertBulk) UpdateExternalParentID() *DocSyncItemUpsertBulk {
+	return u.Update(func(s *DocSyncItemUpsert) {
+		s.UpdateExternalParentID()
+	})
+}
+
+// ClearExternalParentID clears the value of the "external_parent_id" field.
+func (u *DocSyncItemUpsertBulk) ClearExternalParentID() *DocSyncItemUpsertBulk {
+	return u.Update(func(s *DocSyncItemUpsert) {
+		s.ClearExternalParentID()
+	})
+}
+
+// SetExternalURL sets the "external_url" field.
+func (u *DocSyncItemUpsertBulk) SetExternalURL(v string) *DocSyncItemUpsertBulk {
+	return u.Update(func(s *DocSyncItemUpsert) {
+		s.SetExternalURL(v)
+	})
+}
+
+// UpdateExternalURL sets the "external_url" field to the value that was provided on create.
+func (u *DocSyncItemUpsertBulk) UpdateExternalURL() *DocSyncItemUpsertBulk {
+	return u.Update(func(s *DocSyncItemUpsert) {
+		s.UpdateExternalURL()
+	})
+}
+
+// ClearExternalURL clears the value of the "external_url" field.
+func (u *DocSyncItemUpsertBulk) ClearExternalURL() *DocSyncItemUpsertBulk {
+	return u.Update(func(s *DocSyncItemUpsert) {
+		s.ClearExternalURL()
+	})
+}
+
+// SetMimeType sets the "mime_type" field.
+func (u *DocSyncItemUpsertBulk) SetMimeType(v string) *DocSyncItemUpsertBulk {
+	return u.Update(func(s *DocSyncItemUpsert) {
+		s.SetMimeType(v)
+	})
+}
+
+// UpdateMimeType sets the "mime_type" field to the value that was provided on create.
+func (u *DocSyncItemUpsertBulk) UpdateMimeType() *DocSyncItemUpsertBulk {
+	return u.Update(func(s *DocSyncItemUpsert) {
+		s.UpdateMimeType()
+	})
+}
+
+// SetWritable sets the "writable" field.
+func (u *DocSyncItemUpsertBulk) SetWritable(v bool) *DocSyncItemUpsertBulk {
+	return u.Update(func(s *DocSyncItemUpsert) {
+		s.SetWritable(v)
+	})
+}
+
+// UpdateWritable sets the "writable" field to the value that was provided on create.
+func (u *DocSyncItemUpsertBulk) UpdateWritable() *DocSyncItemUpsertBulk {
+	return u.Update(func(s *DocSyncItemUpsert) {
+		s.UpdateWritable()
+	})
+}
+
+// SetReadOnlyReason sets the "read_only_reason" field.
+func (u *DocSyncItemUpsertBulk) SetReadOnlyReason(v string) *DocSyncItemUpsertBulk {
+	return u.Update(func(s *DocSyncItemUpsert) {
+		s.SetReadOnlyReason(v)
+	})
+}
+
+// UpdateReadOnlyReason sets the "read_only_reason" field to the value that was provided on create.
+func (u *DocSyncItemUpsertBulk) UpdateReadOnlyReason() *DocSyncItemUpsertBulk {
+	return u.Update(func(s *DocSyncItemUpsert) {
+		s.UpdateReadOnlyReason()
+	})
+}
+
+// ClearReadOnlyReason clears the value of the "read_only_reason" field.
+func (u *DocSyncItemUpsertBulk) ClearReadOnlyReason() *DocSyncItemUpsertBulk {
+	return u.Update(func(s *DocSyncItemUpsert) {
+		s.ClearReadOnlyReason()
+	})
+}
+
+// SetDanteFolderID sets the "dante_folder_id" field.
+func (u *DocSyncItemUpsertBulk) SetDanteFolderID(v string) *DocSyncItemUpsertBulk {
+	return u.Update(func(s *DocSyncItemUpsert) {
+		s.SetDanteFolderID(v)
+	})
+}
+
+// UpdateDanteFolderID sets the "dante_folder_id" field to the value that was provided on create.
+func (u *DocSyncItemUpsertBulk) UpdateDanteFolderID() *DocSyncItemUpsertBulk {
+	return u.Update(func(s *DocSyncItemUpsert) {
+		s.UpdateDanteFolderID()
+	})
+}
+
+// SetSubfolderName sets the "subfolder_name" field.
+func (u *DocSyncItemUpsertBulk) SetSubfolderName(v string) *DocSyncItemUpsertBulk {
+	return u.Update(func(s *DocSyncItemUpsert) {
+		s.SetSubfolderName(v)
+	})
+}
+
+// UpdateSubfolderName sets the "subfolder_name" field to the value that was provided on create.
+func (u *DocSyncItemUpsertBulk) UpdateSubfolderName() *DocSyncItemUpsertBulk {
+	return u.Update(func(s *DocSyncItemUpsert) {
+		s.UpdateSubfolderName()
+	})
+}
+
+// SetTitle sets the "title" field.
+func (u *DocSyncItemUpsertBulk) SetTitle(v string) *DocSyncItemUpsertBulk {
+	return u.Update(func(s *DocSyncItemUpsert) {
+		s.SetTitle(v)
+	})
+}
+
+// UpdateTitle sets the "title" field to the value that was provided on create.
+func (u *DocSyncItemUpsertBulk) UpdateTitle() *DocSyncItemUpsertBulk {
+	return u.Update(func(s *DocSyncItemUpsert) {
+		s.UpdateTitle()
+	})
+}
+
+// SetBaseMarkdown sets the "base_markdown" field.
+func (u *DocSyncItemUpsertBulk) SetBaseMarkdown(v string) *DocSyncItemUpsertBulk {
+	return u.Update(func(s *DocSyncItemUpsert) {
+		s.SetBaseMarkdown(v)
+	})
+}
+
+// UpdateBaseMarkdown sets the "base_markdown" field to the value that was provided on create.
+func (u *DocSyncItemUpsertBulk) UpdateBaseMarkdown() *DocSyncItemUpsertBulk {
+	return u.Update(func(s *DocSyncItemUpsert) {
+		s.UpdateBaseMarkdown()
+	})
+}
+
+// SetBaseObjectKey sets the "base_object_key" field.
+func (u *DocSyncItemUpsertBulk) SetBaseObjectKey(v string) *DocSyncItemUpsertBulk {
+	return u.Update(func(s *DocSyncItemUpsert) {
+		s.SetBaseObjectKey(v)
+	})
+}
+
+// UpdateBaseObjectKey sets the "base_object_key" field to the value that was provided on create.
+func (u *DocSyncItemUpsertBulk) UpdateBaseObjectKey() *DocSyncItemUpsertBulk {
+	return u.Update(func(s *DocSyncItemUpsert) {
+		s.UpdateBaseObjectKey()
+	})
+}
+
+// ClearBaseObjectKey clears the value of the "base_object_key" field.
+func (u *DocSyncItemUpsertBulk) ClearBaseObjectKey() *DocSyncItemUpsertBulk {
+	return u.Update(func(s *DocSyncItemUpsert) {
+		s.ClearBaseObjectKey()
+	})
+}
+
+// SetBaseSha256 sets the "base_sha256" field.
+func (u *DocSyncItemUpsertBulk) SetBaseSha256(v string) *DocSyncItemUpsertBulk {
+	return u.Update(func(s *DocSyncItemUpsert) {
+		s.SetBaseSha256(v)
+	})
+}
+
+// UpdateBaseSha256 sets the "base_sha256" field to the value that was provided on create.
+func (u *DocSyncItemUpsertBulk) UpdateBaseSha256() *DocSyncItemUpsertBulk {
+	return u.Update(func(s *DocSyncItemUpsert) {
+		s.UpdateBaseSha256()
+	})
+}
+
+// SetBaseRemoteVersion sets the "base_remote_version" field.
+func (u *DocSyncItemUpsertBulk) SetBaseRemoteVersion(v string) *DocSyncItemUpsertBulk {
+	return u.Update(func(s *DocSyncItemUpsert) {
+		s.SetBaseRemoteVersion(v)
+	})
+}
+
+// UpdateBaseRemoteVersion sets the "base_remote_version" field to the value that was provided on create.
+func (u *DocSyncItemUpsertBulk) UpdateBaseRemoteVersion() *DocSyncItemUpsertBulk {
+	return u.Update(func(s *DocSyncItemUpsert) {
+		s.UpdateBaseRemoteVersion()
+	})
+}
+
+// SetRemoteMarkdown sets the "remote_markdown" field.
+func (u *DocSyncItemUpsertBulk) SetRemoteMarkdown(v string) *DocSyncItemUpsertBulk {
+	return u.Update(func(s *DocSyncItemUpsert) {
+		s.SetRemoteMarkdown(v)
+	})
+}
+
+// UpdateRemoteMarkdown sets the "remote_markdown" field to the value that was provided on create.
+func (u *DocSyncItemUpsertBulk) UpdateRemoteMarkdown() *DocSyncItemUpsertBulk {
+	return u.Update(func(s *DocSyncItemUpsert) {
+		s.UpdateRemoteMarkdown()
+	})
+}
+
+// SetRemoteObjectKey sets the "remote_object_key" field.
+func (u *DocSyncItemUpsertBulk) SetRemoteObjectKey(v string) *DocSyncItemUpsertBulk {
+	return u.Update(func(s *DocSyncItemUpsert) {
+		s.SetRemoteObjectKey(v)
+	})
+}
+
+// UpdateRemoteObjectKey sets the "remote_object_key" field to the value that was provided on create.
+func (u *DocSyncItemUpsertBulk) UpdateRemoteObjectKey() *DocSyncItemUpsertBulk {
+	return u.Update(func(s *DocSyncItemUpsert) {
+		s.UpdateRemoteObjectKey()
+	})
+}
+
+// ClearRemoteObjectKey clears the value of the "remote_object_key" field.
+func (u *DocSyncItemUpsertBulk) ClearRemoteObjectKey() *DocSyncItemUpsertBulk {
+	return u.Update(func(s *DocSyncItemUpsert) {
+		s.ClearRemoteObjectKey()
+	})
+}
+
+// SetRemoteSha256 sets the "remote_sha256" field.
+func (u *DocSyncItemUpsertBulk) SetRemoteSha256(v string) *DocSyncItemUpsertBulk {
+	return u.Update(func(s *DocSyncItemUpsert) {
+		s.SetRemoteSha256(v)
+	})
+}
+
+// UpdateRemoteSha256 sets the "remote_sha256" field to the value that was provided on create.
+func (u *DocSyncItemUpsertBulk) UpdateRemoteSha256() *DocSyncItemUpsertBulk {
+	return u.Update(func(s *DocSyncItemUpsert) {
+		s.UpdateRemoteSha256()
+	})
+}
+
+// SetRemoteVersion sets the "remote_version" field.
+func (u *DocSyncItemUpsertBulk) SetRemoteVersion(v string) *DocSyncItemUpsertBulk {
+	return u.Update(func(s *DocSyncItemUpsert) {
+		s.SetRemoteVersion(v)
+	})
+}
+
+// UpdateRemoteVersion sets the "remote_version" field to the value that was provided on create.
+func (u *DocSyncItemUpsertBulk) UpdateRemoteVersion() *DocSyncItemUpsertBulk {
+	return u.Update(func(s *DocSyncItemUpsert) {
+		s.UpdateRemoteVersion()
+	})
+}
+
+// SetRemoteUpdatedAt sets the "remote_updated_at" field.
+func (u *DocSyncItemUpsertBulk) SetRemoteUpdatedAt(v time.Time) *DocSyncItemUpsertBulk {
+	return u.Update(func(s *DocSyncItemUpsert) {
+		s.SetRemoteUpdatedAt(v)
+	})
+}
+
+// UpdateRemoteUpdatedAt sets the "remote_updated_at" field to the value that was provided on create.
+func (u *DocSyncItemUpsertBulk) UpdateRemoteUpdatedAt() *DocSyncItemUpsertBulk {
+	return u.Update(func(s *DocSyncItemUpsert) {
+		s.UpdateRemoteUpdatedAt()
+	})
+}
+
+// ClearRemoteUpdatedAt clears the value of the "remote_updated_at" field.
+func (u *DocSyncItemUpsertBulk) ClearRemoteUpdatedAt() *DocSyncItemUpsertBulk {
+	return u.Update(func(s *DocSyncItemUpsert) {
+		s.ClearRemoteUpdatedAt()
+	})
+}
+
+// SetLastPushedSha256 sets the "last_pushed_sha256" field.
+func (u *DocSyncItemUpsertBulk) SetLastPushedSha256(v string) *DocSyncItemUpsertBulk {
+	return u.Update(func(s *DocSyncItemUpsert) {
+		s.SetLastPushedSha256(v)
+	})
+}
+
+// UpdateLastPushedSha256 sets the "last_pushed_sha256" field to the value that was provided on create.
+func (u *DocSyncItemUpsertBulk) UpdateLastPushedSha256() *DocSyncItemUpsertBulk {
+	return u.Update(func(s *DocSyncItemUpsert) {
+		s.UpdateLastPushedSha256()
+	})
+}
+
+// ClearLastPushedSha256 clears the value of the "last_pushed_sha256" field.
+func (u *DocSyncItemUpsertBulk) ClearLastPushedSha256() *DocSyncItemUpsertBulk {
+	return u.Update(func(s *DocSyncItemUpsert) {
+		s.ClearLastPushedSha256()
+	})
+}
+
+// SetLastPushedRemoteVersion sets the "last_pushed_remote_version" field.
+func (u *DocSyncItemUpsertBulk) SetLastPushedRemoteVersion(v string) *DocSyncItemUpsertBulk {
+	return u.Update(func(s *DocSyncItemUpsert) {
+		s.SetLastPushedRemoteVersion(v)
+	})
+}
+
+// UpdateLastPushedRemoteVersion sets the "last_pushed_remote_version" field to the value that was provided on create.
+func (u *DocSyncItemUpsertBulk) UpdateLastPushedRemoteVersion() *DocSyncItemUpsertBulk {
+	return u.Update(func(s *DocSyncItemUpsert) {
+		s.UpdateLastPushedRemoteVersion()
+	})
+}
+
+// ClearLastPushedRemoteVersion clears the value of the "last_pushed_remote_version" field.
+func (u *DocSyncItemUpsertBulk) ClearLastPushedRemoteVersion() *DocSyncItemUpsertBulk {
+	return u.Update(func(s *DocSyncItemUpsert) {
+		s.ClearLastPushedRemoteVersion()
+	})
+}
+
+// SetSyncState sets the "sync_state" field.
+func (u *DocSyncItemUpsertBulk) SetSyncState(v docsyncitem.SyncState) *DocSyncItemUpsertBulk {
+	return u.Update(func(s *DocSyncItemUpsert) {
+		s.SetSyncState(v)
+	})
+}
+
+// UpdateSyncState sets the "sync_state" field to the value that was provided on create.
+func (u *DocSyncItemUpsertBulk) UpdateSyncState() *DocSyncItemUpsertBulk {
+	return u.Update(func(s *DocSyncItemUpsert) {
+		s.UpdateSyncState()
+	})
+}
+
+// SetRevision sets the "revision" field.
+func (u *DocSyncItemUpsertBulk) SetRevision(v int64) *DocSyncItemUpsertBulk {
+	return u.Update(func(s *DocSyncItemUpsert) {
+		s.SetRevision(v)
+	})
+}
+
+// AddRevision adds v to the "revision" field.
+func (u *DocSyncItemUpsertBulk) AddRevision(v int64) *DocSyncItemUpsertBulk {
+	return u.Update(func(s *DocSyncItemUpsert) {
+		s.AddRevision(v)
+	})
+}
+
+// UpdateRevision sets the "revision" field to the value that was provided on create.
+func (u *DocSyncItemUpsertBulk) UpdateRevision() *DocSyncItemUpsertBulk {
+	return u.Update(func(s *DocSyncItemUpsert) {
+		s.UpdateRevision()
+	})
+}
+
+// SetDeletedAt sets the "deleted_at" field.
+func (u *DocSyncItemUpsertBulk) SetDeletedAt(v time.Time) *DocSyncItemUpsertBulk {
+	return u.Update(func(s *DocSyncItemUpsert) {
+		s.SetDeletedAt(v)
+	})
+}
+
+// UpdateDeletedAt sets the "deleted_at" field to the value that was provided on create.
+func (u *DocSyncItemUpsertBulk) UpdateDeletedAt() *DocSyncItemUpsertBulk {
+	return u.Update(func(s *DocSyncItemUpsert) {
+		s.UpdateDeletedAt()
+	})
+}
+
+// ClearDeletedAt clears the value of the "deleted_at" field.
+func (u *DocSyncItemUpsertBulk) ClearDeletedAt() *DocSyncItemUpsertBulk {
+	return u.Update(func(s *DocSyncItemUpsert) {
+		s.ClearDeletedAt()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *DocSyncItemUpsertBulk) SetUpdatedAt(v time.Time) *DocSyncItemUpsertBulk {
+	return u.Update(func(s *DocSyncItemUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *DocSyncItemUpsertBulk) UpdateUpdatedAt() *DocSyncItemUpsertBulk {
+	return u.Update(func(s *DocSyncItemUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *DocSyncItemUpsertBulk) Exec(ctx context.Context) error {
+	if u.create.err != nil {
+		return u.create.err
+	}
+	for i, b := range u.create.builders {
+		if len(b.conflict) != 0 {
+			return fmt.Errorf("ent: OnConflict was set for builder %d. Set it on the DocSyncItemCreateBulk instead", i)
+		}
+	}
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for DocSyncItemCreateBulk.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *DocSyncItemUpsertBulk) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
 		panic(err)
 	}
 }

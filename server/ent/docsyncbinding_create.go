@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"time"
 
+	"entgo.io/ent/dialect"
+	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/docsyncbinding"
@@ -18,6 +20,7 @@ type DocSyncBindingCreate struct {
 	config
 	mutation *DocSyncBindingMutation
 	hooks    []Hook
+	conflict []sql.ConflictOption
 }
 
 // SetOrganizationID sets the "organization_id" field.
@@ -380,6 +383,7 @@ func (_c *DocSyncBindingCreate) createSpec() (*DocSyncBinding, *sqlgraph.CreateS
 		_node = &DocSyncBinding{config: _c.config}
 		_spec = sqlgraph.NewCreateSpec(docsyncbinding.Table, sqlgraph.NewFieldSpec(docsyncbinding.FieldID, field.TypeString))
 	)
+	_spec.OnConflict = _c.conflict
 	if id, ok := _c.mutation.ID(); ok {
 		_node.ID = id
 		_spec.ID.Value = id
@@ -455,11 +459,431 @@ func (_c *DocSyncBindingCreate) createSpec() (*DocSyncBinding, *sqlgraph.CreateS
 	return _node, _spec
 }
 
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.DocSyncBinding.Create().
+//		SetOrganizationID(v).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.DocSyncBindingUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *DocSyncBindingCreate) OnConflict(opts ...sql.ConflictOption) *DocSyncBindingUpsertOne {
+	_c.conflict = opts
+	return &DocSyncBindingUpsertOne{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.DocSyncBinding.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *DocSyncBindingCreate) OnConflictColumns(columns ...string) *DocSyncBindingUpsertOne {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &DocSyncBindingUpsertOne{
+		create: _c,
+	}
+}
+
+type (
+	// DocSyncBindingUpsertOne is the builder for "upsert"-ing
+	//  one DocSyncBinding node.
+	DocSyncBindingUpsertOne struct {
+		create *DocSyncBindingCreate
+	}
+
+	// DocSyncBindingUpsert is the "OnConflict" setter.
+	DocSyncBindingUpsert struct {
+		*sql.UpdateSet
+	}
+)
+
+// SetDisplayName sets the "display_name" field.
+func (u *DocSyncBindingUpsert) SetDisplayName(v string) *DocSyncBindingUpsert {
+	u.Set(docsyncbinding.FieldDisplayName, v)
+	return u
+}
+
+// UpdateDisplayName sets the "display_name" field to the value that was provided on create.
+func (u *DocSyncBindingUpsert) UpdateDisplayName() *DocSyncBindingUpsert {
+	u.SetExcluded(docsyncbinding.FieldDisplayName)
+	return u
+}
+
+// SetIncludeSubfolders sets the "include_subfolders" field.
+func (u *DocSyncBindingUpsert) SetIncludeSubfolders(v bool) *DocSyncBindingUpsert {
+	u.Set(docsyncbinding.FieldIncludeSubfolders, v)
+	return u
+}
+
+// UpdateIncludeSubfolders sets the "include_subfolders" field to the value that was provided on create.
+func (u *DocSyncBindingUpsert) UpdateIncludeSubfolders() *DocSyncBindingUpsert {
+	u.SetExcluded(docsyncbinding.FieldIncludeSubfolders)
+	return u
+}
+
+// SetSubfolderStrategy sets the "subfolder_strategy" field.
+func (u *DocSyncBindingUpsert) SetSubfolderStrategy(v docsyncbinding.SubfolderStrategy) *DocSyncBindingUpsert {
+	u.Set(docsyncbinding.FieldSubfolderStrategy, v)
+	return u
+}
+
+// UpdateSubfolderStrategy sets the "subfolder_strategy" field to the value that was provided on create.
+func (u *DocSyncBindingUpsert) UpdateSubfolderStrategy() *DocSyncBindingUpsert {
+	u.SetExcluded(docsyncbinding.FieldSubfolderStrategy)
+	return u
+}
+
+// SetWriteBackEnabled sets the "write_back_enabled" field.
+func (u *DocSyncBindingUpsert) SetWriteBackEnabled(v bool) *DocSyncBindingUpsert {
+	u.Set(docsyncbinding.FieldWriteBackEnabled, v)
+	return u
+}
+
+// UpdateWriteBackEnabled sets the "write_back_enabled" field to the value that was provided on create.
+func (u *DocSyncBindingUpsert) UpdateWriteBackEnabled() *DocSyncBindingUpsert {
+	u.SetExcluded(docsyncbinding.FieldWriteBackEnabled)
+	return u
+}
+
+// SetDefaultDriveNewDocFormat sets the "default_drive_new_doc_format" field.
+func (u *DocSyncBindingUpsert) SetDefaultDriveNewDocFormat(v docsyncbinding.DefaultDriveNewDocFormat) *DocSyncBindingUpsert {
+	u.Set(docsyncbinding.FieldDefaultDriveNewDocFormat, v)
+	return u
+}
+
+// UpdateDefaultDriveNewDocFormat sets the "default_drive_new_doc_format" field to the value that was provided on create.
+func (u *DocSyncBindingUpsert) UpdateDefaultDriveNewDocFormat() *DocSyncBindingUpsert {
+	u.SetExcluded(docsyncbinding.FieldDefaultDriveNewDocFormat)
+	return u
+}
+
+// SetStatus sets the "status" field.
+func (u *DocSyncBindingUpsert) SetStatus(v docsyncbinding.Status) *DocSyncBindingUpsert {
+	u.Set(docsyncbinding.FieldStatus, v)
+	return u
+}
+
+// UpdateStatus sets the "status" field to the value that was provided on create.
+func (u *DocSyncBindingUpsert) UpdateStatus() *DocSyncBindingUpsert {
+	u.SetExcluded(docsyncbinding.FieldStatus)
+	return u
+}
+
+// SetLastSyncedAt sets the "last_synced_at" field.
+func (u *DocSyncBindingUpsert) SetLastSyncedAt(v time.Time) *DocSyncBindingUpsert {
+	u.Set(docsyncbinding.FieldLastSyncedAt, v)
+	return u
+}
+
+// UpdateLastSyncedAt sets the "last_synced_at" field to the value that was provided on create.
+func (u *DocSyncBindingUpsert) UpdateLastSyncedAt() *DocSyncBindingUpsert {
+	u.SetExcluded(docsyncbinding.FieldLastSyncedAt)
+	return u
+}
+
+// ClearLastSyncedAt clears the value of the "last_synced_at" field.
+func (u *DocSyncBindingUpsert) ClearLastSyncedAt() *DocSyncBindingUpsert {
+	u.SetNull(docsyncbinding.FieldLastSyncedAt)
+	return u
+}
+
+// SetLastErrorCode sets the "last_error_code" field.
+func (u *DocSyncBindingUpsert) SetLastErrorCode(v string) *DocSyncBindingUpsert {
+	u.Set(docsyncbinding.FieldLastErrorCode, v)
+	return u
+}
+
+// UpdateLastErrorCode sets the "last_error_code" field to the value that was provided on create.
+func (u *DocSyncBindingUpsert) UpdateLastErrorCode() *DocSyncBindingUpsert {
+	u.SetExcluded(docsyncbinding.FieldLastErrorCode)
+	return u
+}
+
+// ClearLastErrorCode clears the value of the "last_error_code" field.
+func (u *DocSyncBindingUpsert) ClearLastErrorCode() *DocSyncBindingUpsert {
+	u.SetNull(docsyncbinding.FieldLastErrorCode)
+	return u
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *DocSyncBindingUpsert) SetUpdatedAt(v time.Time) *DocSyncBindingUpsert {
+	u.Set(docsyncbinding.FieldUpdatedAt, v)
+	return u
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *DocSyncBindingUpsert) UpdateUpdatedAt() *DocSyncBindingUpsert {
+	u.SetExcluded(docsyncbinding.FieldUpdatedAt)
+	return u
+}
+
+// UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
+// Using this option is equivalent to using:
+//
+//	client.DocSyncBinding.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(docsyncbinding.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *DocSyncBindingUpsertOne) UpdateNewValues() *DocSyncBindingUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		if _, exists := u.create.mutation.ID(); exists {
+			s.SetIgnore(docsyncbinding.FieldID)
+		}
+		if _, exists := u.create.mutation.OrganizationID(); exists {
+			s.SetIgnore(docsyncbinding.FieldOrganizationID)
+		}
+		if _, exists := u.create.mutation.OwnerUserID(); exists {
+			s.SetIgnore(docsyncbinding.FieldOwnerUserID)
+		}
+		if _, exists := u.create.mutation.ConnectionID(); exists {
+			s.SetIgnore(docsyncbinding.FieldConnectionID)
+		}
+		if _, exists := u.create.mutation.Provider(); exists {
+			s.SetIgnore(docsyncbinding.FieldProvider)
+		}
+		if _, exists := u.create.mutation.ExternalContainerID(); exists {
+			s.SetIgnore(docsyncbinding.FieldExternalContainerID)
+		}
+		if _, exists := u.create.mutation.ContainerKind(); exists {
+			s.SetIgnore(docsyncbinding.FieldContainerKind)
+		}
+		if _, exists := u.create.mutation.DanteFolderID(); exists {
+			s.SetIgnore(docsyncbinding.FieldDanteFolderID)
+		}
+		if _, exists := u.create.mutation.CreatedAt(); exists {
+			s.SetIgnore(docsyncbinding.FieldCreatedAt)
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.DocSyncBinding.Create().
+//	    OnConflict(sql.ResolveWithIgnore()).
+//	    Exec(ctx)
+func (u *DocSyncBindingUpsertOne) Ignore() *DocSyncBindingUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *DocSyncBindingUpsertOne) DoNothing() *DocSyncBindingUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the DocSyncBindingCreate.OnConflict
+// documentation for more info.
+func (u *DocSyncBindingUpsertOne) Update(set func(*DocSyncBindingUpsert)) *DocSyncBindingUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&DocSyncBindingUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetDisplayName sets the "display_name" field.
+func (u *DocSyncBindingUpsertOne) SetDisplayName(v string) *DocSyncBindingUpsertOne {
+	return u.Update(func(s *DocSyncBindingUpsert) {
+		s.SetDisplayName(v)
+	})
+}
+
+// UpdateDisplayName sets the "display_name" field to the value that was provided on create.
+func (u *DocSyncBindingUpsertOne) UpdateDisplayName() *DocSyncBindingUpsertOne {
+	return u.Update(func(s *DocSyncBindingUpsert) {
+		s.UpdateDisplayName()
+	})
+}
+
+// SetIncludeSubfolders sets the "include_subfolders" field.
+func (u *DocSyncBindingUpsertOne) SetIncludeSubfolders(v bool) *DocSyncBindingUpsertOne {
+	return u.Update(func(s *DocSyncBindingUpsert) {
+		s.SetIncludeSubfolders(v)
+	})
+}
+
+// UpdateIncludeSubfolders sets the "include_subfolders" field to the value that was provided on create.
+func (u *DocSyncBindingUpsertOne) UpdateIncludeSubfolders() *DocSyncBindingUpsertOne {
+	return u.Update(func(s *DocSyncBindingUpsert) {
+		s.UpdateIncludeSubfolders()
+	})
+}
+
+// SetSubfolderStrategy sets the "subfolder_strategy" field.
+func (u *DocSyncBindingUpsertOne) SetSubfolderStrategy(v docsyncbinding.SubfolderStrategy) *DocSyncBindingUpsertOne {
+	return u.Update(func(s *DocSyncBindingUpsert) {
+		s.SetSubfolderStrategy(v)
+	})
+}
+
+// UpdateSubfolderStrategy sets the "subfolder_strategy" field to the value that was provided on create.
+func (u *DocSyncBindingUpsertOne) UpdateSubfolderStrategy() *DocSyncBindingUpsertOne {
+	return u.Update(func(s *DocSyncBindingUpsert) {
+		s.UpdateSubfolderStrategy()
+	})
+}
+
+// SetWriteBackEnabled sets the "write_back_enabled" field.
+func (u *DocSyncBindingUpsertOne) SetWriteBackEnabled(v bool) *DocSyncBindingUpsertOne {
+	return u.Update(func(s *DocSyncBindingUpsert) {
+		s.SetWriteBackEnabled(v)
+	})
+}
+
+// UpdateWriteBackEnabled sets the "write_back_enabled" field to the value that was provided on create.
+func (u *DocSyncBindingUpsertOne) UpdateWriteBackEnabled() *DocSyncBindingUpsertOne {
+	return u.Update(func(s *DocSyncBindingUpsert) {
+		s.UpdateWriteBackEnabled()
+	})
+}
+
+// SetDefaultDriveNewDocFormat sets the "default_drive_new_doc_format" field.
+func (u *DocSyncBindingUpsertOne) SetDefaultDriveNewDocFormat(v docsyncbinding.DefaultDriveNewDocFormat) *DocSyncBindingUpsertOne {
+	return u.Update(func(s *DocSyncBindingUpsert) {
+		s.SetDefaultDriveNewDocFormat(v)
+	})
+}
+
+// UpdateDefaultDriveNewDocFormat sets the "default_drive_new_doc_format" field to the value that was provided on create.
+func (u *DocSyncBindingUpsertOne) UpdateDefaultDriveNewDocFormat() *DocSyncBindingUpsertOne {
+	return u.Update(func(s *DocSyncBindingUpsert) {
+		s.UpdateDefaultDriveNewDocFormat()
+	})
+}
+
+// SetStatus sets the "status" field.
+func (u *DocSyncBindingUpsertOne) SetStatus(v docsyncbinding.Status) *DocSyncBindingUpsertOne {
+	return u.Update(func(s *DocSyncBindingUpsert) {
+		s.SetStatus(v)
+	})
+}
+
+// UpdateStatus sets the "status" field to the value that was provided on create.
+func (u *DocSyncBindingUpsertOne) UpdateStatus() *DocSyncBindingUpsertOne {
+	return u.Update(func(s *DocSyncBindingUpsert) {
+		s.UpdateStatus()
+	})
+}
+
+// SetLastSyncedAt sets the "last_synced_at" field.
+func (u *DocSyncBindingUpsertOne) SetLastSyncedAt(v time.Time) *DocSyncBindingUpsertOne {
+	return u.Update(func(s *DocSyncBindingUpsert) {
+		s.SetLastSyncedAt(v)
+	})
+}
+
+// UpdateLastSyncedAt sets the "last_synced_at" field to the value that was provided on create.
+func (u *DocSyncBindingUpsertOne) UpdateLastSyncedAt() *DocSyncBindingUpsertOne {
+	return u.Update(func(s *DocSyncBindingUpsert) {
+		s.UpdateLastSyncedAt()
+	})
+}
+
+// ClearLastSyncedAt clears the value of the "last_synced_at" field.
+func (u *DocSyncBindingUpsertOne) ClearLastSyncedAt() *DocSyncBindingUpsertOne {
+	return u.Update(func(s *DocSyncBindingUpsert) {
+		s.ClearLastSyncedAt()
+	})
+}
+
+// SetLastErrorCode sets the "last_error_code" field.
+func (u *DocSyncBindingUpsertOne) SetLastErrorCode(v string) *DocSyncBindingUpsertOne {
+	return u.Update(func(s *DocSyncBindingUpsert) {
+		s.SetLastErrorCode(v)
+	})
+}
+
+// UpdateLastErrorCode sets the "last_error_code" field to the value that was provided on create.
+func (u *DocSyncBindingUpsertOne) UpdateLastErrorCode() *DocSyncBindingUpsertOne {
+	return u.Update(func(s *DocSyncBindingUpsert) {
+		s.UpdateLastErrorCode()
+	})
+}
+
+// ClearLastErrorCode clears the value of the "last_error_code" field.
+func (u *DocSyncBindingUpsertOne) ClearLastErrorCode() *DocSyncBindingUpsertOne {
+	return u.Update(func(s *DocSyncBindingUpsert) {
+		s.ClearLastErrorCode()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *DocSyncBindingUpsertOne) SetUpdatedAt(v time.Time) *DocSyncBindingUpsertOne {
+	return u.Update(func(s *DocSyncBindingUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *DocSyncBindingUpsertOne) UpdateUpdatedAt() *DocSyncBindingUpsertOne {
+	return u.Update(func(s *DocSyncBindingUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *DocSyncBindingUpsertOne) Exec(ctx context.Context) error {
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for DocSyncBindingCreate.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *DocSyncBindingUpsertOne) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// Exec executes the UPSERT query and returns the inserted/updated ID.
+func (u *DocSyncBindingUpsertOne) ID(ctx context.Context) (id string, err error) {
+	if u.create.driver.Dialect() == dialect.MySQL {
+		// In case of "ON CONFLICT", there is no way to get back non-numeric ID
+		// fields from the database since MySQL does not support the RETURNING clause.
+		return id, errors.New("ent: DocSyncBindingUpsertOne.ID is not supported by MySQL driver. Use DocSyncBindingUpsertOne.Exec instead")
+	}
+	node, err := u.create.Save(ctx)
+	if err != nil {
+		return id, err
+	}
+	return node.ID, nil
+}
+
+// IDX is like ID, but panics if an error occurs.
+func (u *DocSyncBindingUpsertOne) IDX(ctx context.Context) string {
+	id, err := u.ID(ctx)
+	if err != nil {
+		panic(err)
+	}
+	return id
+}
+
 // DocSyncBindingCreateBulk is the builder for creating many DocSyncBinding entities in bulk.
 type DocSyncBindingCreateBulk struct {
 	config
 	err      error
 	builders []*DocSyncBindingCreate
+	conflict []sql.ConflictOption
 }
 
 // Save creates the DocSyncBinding entities in the database.
@@ -489,6 +913,7 @@ func (_c *DocSyncBindingCreateBulk) Save(ctx context.Context) ([]*DocSyncBinding
 					_, err = mutators[i+1].Mutate(root, _c.builders[i+1].mutation)
 				} else {
 					spec := &sqlgraph.BatchCreateSpec{Nodes: specs}
+					spec.OnConflict = _c.conflict
 					// Invoke the actual operation on the latest mutation in the chain.
 					if err = sqlgraph.BatchCreate(ctx, _c.driver, spec); err != nil {
 						if sqlgraph.IsConstraintError(err) {
@@ -535,6 +960,284 @@ func (_c *DocSyncBindingCreateBulk) Exec(ctx context.Context) error {
 // ExecX is like Exec, but panics if an error occurs.
 func (_c *DocSyncBindingCreateBulk) ExecX(ctx context.Context) {
 	if err := _c.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.DocSyncBinding.CreateBulk(builders...).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.DocSyncBindingUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *DocSyncBindingCreateBulk) OnConflict(opts ...sql.ConflictOption) *DocSyncBindingUpsertBulk {
+	_c.conflict = opts
+	return &DocSyncBindingUpsertBulk{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.DocSyncBinding.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *DocSyncBindingCreateBulk) OnConflictColumns(columns ...string) *DocSyncBindingUpsertBulk {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &DocSyncBindingUpsertBulk{
+		create: _c,
+	}
+}
+
+// DocSyncBindingUpsertBulk is the builder for "upsert"-ing
+// a bulk of DocSyncBinding nodes.
+type DocSyncBindingUpsertBulk struct {
+	create *DocSyncBindingCreateBulk
+}
+
+// UpdateNewValues updates the mutable fields using the new values that
+// were set on create. Using this option is equivalent to using:
+//
+//	client.DocSyncBinding.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(docsyncbinding.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *DocSyncBindingUpsertBulk) UpdateNewValues() *DocSyncBindingUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		for _, b := range u.create.builders {
+			if _, exists := b.mutation.ID(); exists {
+				s.SetIgnore(docsyncbinding.FieldID)
+			}
+			if _, exists := b.mutation.OrganizationID(); exists {
+				s.SetIgnore(docsyncbinding.FieldOrganizationID)
+			}
+			if _, exists := b.mutation.OwnerUserID(); exists {
+				s.SetIgnore(docsyncbinding.FieldOwnerUserID)
+			}
+			if _, exists := b.mutation.ConnectionID(); exists {
+				s.SetIgnore(docsyncbinding.FieldConnectionID)
+			}
+			if _, exists := b.mutation.Provider(); exists {
+				s.SetIgnore(docsyncbinding.FieldProvider)
+			}
+			if _, exists := b.mutation.ExternalContainerID(); exists {
+				s.SetIgnore(docsyncbinding.FieldExternalContainerID)
+			}
+			if _, exists := b.mutation.ContainerKind(); exists {
+				s.SetIgnore(docsyncbinding.FieldContainerKind)
+			}
+			if _, exists := b.mutation.DanteFolderID(); exists {
+				s.SetIgnore(docsyncbinding.FieldDanteFolderID)
+			}
+			if _, exists := b.mutation.CreatedAt(); exists {
+				s.SetIgnore(docsyncbinding.FieldCreatedAt)
+			}
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.DocSyncBinding.Create().
+//		OnConflict(sql.ResolveWithIgnore()).
+//		Exec(ctx)
+func (u *DocSyncBindingUpsertBulk) Ignore() *DocSyncBindingUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *DocSyncBindingUpsertBulk) DoNothing() *DocSyncBindingUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the DocSyncBindingCreateBulk.OnConflict
+// documentation for more info.
+func (u *DocSyncBindingUpsertBulk) Update(set func(*DocSyncBindingUpsert)) *DocSyncBindingUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&DocSyncBindingUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetDisplayName sets the "display_name" field.
+func (u *DocSyncBindingUpsertBulk) SetDisplayName(v string) *DocSyncBindingUpsertBulk {
+	return u.Update(func(s *DocSyncBindingUpsert) {
+		s.SetDisplayName(v)
+	})
+}
+
+// UpdateDisplayName sets the "display_name" field to the value that was provided on create.
+func (u *DocSyncBindingUpsertBulk) UpdateDisplayName() *DocSyncBindingUpsertBulk {
+	return u.Update(func(s *DocSyncBindingUpsert) {
+		s.UpdateDisplayName()
+	})
+}
+
+// SetIncludeSubfolders sets the "include_subfolders" field.
+func (u *DocSyncBindingUpsertBulk) SetIncludeSubfolders(v bool) *DocSyncBindingUpsertBulk {
+	return u.Update(func(s *DocSyncBindingUpsert) {
+		s.SetIncludeSubfolders(v)
+	})
+}
+
+// UpdateIncludeSubfolders sets the "include_subfolders" field to the value that was provided on create.
+func (u *DocSyncBindingUpsertBulk) UpdateIncludeSubfolders() *DocSyncBindingUpsertBulk {
+	return u.Update(func(s *DocSyncBindingUpsert) {
+		s.UpdateIncludeSubfolders()
+	})
+}
+
+// SetSubfolderStrategy sets the "subfolder_strategy" field.
+func (u *DocSyncBindingUpsertBulk) SetSubfolderStrategy(v docsyncbinding.SubfolderStrategy) *DocSyncBindingUpsertBulk {
+	return u.Update(func(s *DocSyncBindingUpsert) {
+		s.SetSubfolderStrategy(v)
+	})
+}
+
+// UpdateSubfolderStrategy sets the "subfolder_strategy" field to the value that was provided on create.
+func (u *DocSyncBindingUpsertBulk) UpdateSubfolderStrategy() *DocSyncBindingUpsertBulk {
+	return u.Update(func(s *DocSyncBindingUpsert) {
+		s.UpdateSubfolderStrategy()
+	})
+}
+
+// SetWriteBackEnabled sets the "write_back_enabled" field.
+func (u *DocSyncBindingUpsertBulk) SetWriteBackEnabled(v bool) *DocSyncBindingUpsertBulk {
+	return u.Update(func(s *DocSyncBindingUpsert) {
+		s.SetWriteBackEnabled(v)
+	})
+}
+
+// UpdateWriteBackEnabled sets the "write_back_enabled" field to the value that was provided on create.
+func (u *DocSyncBindingUpsertBulk) UpdateWriteBackEnabled() *DocSyncBindingUpsertBulk {
+	return u.Update(func(s *DocSyncBindingUpsert) {
+		s.UpdateWriteBackEnabled()
+	})
+}
+
+// SetDefaultDriveNewDocFormat sets the "default_drive_new_doc_format" field.
+func (u *DocSyncBindingUpsertBulk) SetDefaultDriveNewDocFormat(v docsyncbinding.DefaultDriveNewDocFormat) *DocSyncBindingUpsertBulk {
+	return u.Update(func(s *DocSyncBindingUpsert) {
+		s.SetDefaultDriveNewDocFormat(v)
+	})
+}
+
+// UpdateDefaultDriveNewDocFormat sets the "default_drive_new_doc_format" field to the value that was provided on create.
+func (u *DocSyncBindingUpsertBulk) UpdateDefaultDriveNewDocFormat() *DocSyncBindingUpsertBulk {
+	return u.Update(func(s *DocSyncBindingUpsert) {
+		s.UpdateDefaultDriveNewDocFormat()
+	})
+}
+
+// SetStatus sets the "status" field.
+func (u *DocSyncBindingUpsertBulk) SetStatus(v docsyncbinding.Status) *DocSyncBindingUpsertBulk {
+	return u.Update(func(s *DocSyncBindingUpsert) {
+		s.SetStatus(v)
+	})
+}
+
+// UpdateStatus sets the "status" field to the value that was provided on create.
+func (u *DocSyncBindingUpsertBulk) UpdateStatus() *DocSyncBindingUpsertBulk {
+	return u.Update(func(s *DocSyncBindingUpsert) {
+		s.UpdateStatus()
+	})
+}
+
+// SetLastSyncedAt sets the "last_synced_at" field.
+func (u *DocSyncBindingUpsertBulk) SetLastSyncedAt(v time.Time) *DocSyncBindingUpsertBulk {
+	return u.Update(func(s *DocSyncBindingUpsert) {
+		s.SetLastSyncedAt(v)
+	})
+}
+
+// UpdateLastSyncedAt sets the "last_synced_at" field to the value that was provided on create.
+func (u *DocSyncBindingUpsertBulk) UpdateLastSyncedAt() *DocSyncBindingUpsertBulk {
+	return u.Update(func(s *DocSyncBindingUpsert) {
+		s.UpdateLastSyncedAt()
+	})
+}
+
+// ClearLastSyncedAt clears the value of the "last_synced_at" field.
+func (u *DocSyncBindingUpsertBulk) ClearLastSyncedAt() *DocSyncBindingUpsertBulk {
+	return u.Update(func(s *DocSyncBindingUpsert) {
+		s.ClearLastSyncedAt()
+	})
+}
+
+// SetLastErrorCode sets the "last_error_code" field.
+func (u *DocSyncBindingUpsertBulk) SetLastErrorCode(v string) *DocSyncBindingUpsertBulk {
+	return u.Update(func(s *DocSyncBindingUpsert) {
+		s.SetLastErrorCode(v)
+	})
+}
+
+// UpdateLastErrorCode sets the "last_error_code" field to the value that was provided on create.
+func (u *DocSyncBindingUpsertBulk) UpdateLastErrorCode() *DocSyncBindingUpsertBulk {
+	return u.Update(func(s *DocSyncBindingUpsert) {
+		s.UpdateLastErrorCode()
+	})
+}
+
+// ClearLastErrorCode clears the value of the "last_error_code" field.
+func (u *DocSyncBindingUpsertBulk) ClearLastErrorCode() *DocSyncBindingUpsertBulk {
+	return u.Update(func(s *DocSyncBindingUpsert) {
+		s.ClearLastErrorCode()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *DocSyncBindingUpsertBulk) SetUpdatedAt(v time.Time) *DocSyncBindingUpsertBulk {
+	return u.Update(func(s *DocSyncBindingUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *DocSyncBindingUpsertBulk) UpdateUpdatedAt() *DocSyncBindingUpsertBulk {
+	return u.Update(func(s *DocSyncBindingUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *DocSyncBindingUpsertBulk) Exec(ctx context.Context) error {
+	if u.create.err != nil {
+		return u.create.err
+	}
+	for i, b := range u.create.builders {
+		if len(b.conflict) != 0 {
+			return fmt.Errorf("ent: OnConflict was set for builder %d. Set it on the DocSyncBindingCreateBulk instead", i)
+		}
+	}
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for DocSyncBindingCreateBulk.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *DocSyncBindingUpsertBulk) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
 		panic(err)
 	}
 }

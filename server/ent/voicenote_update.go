@@ -18,8 +18,9 @@ import (
 // VoiceNoteUpdate is the builder for updating VoiceNote entities.
 type VoiceNoteUpdate struct {
 	config
-	hooks    []Hook
-	mutation *VoiceNoteMutation
+	hooks     []Hook
+	mutation  *VoiceNoteMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the VoiceNoteUpdate builder.
@@ -251,6 +252,12 @@ func (_u *VoiceNoteUpdate) defaults() {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *VoiceNoteUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *VoiceNoteUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *VoiceNoteUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	_spec := sqlgraph.NewUpdateSpec(voicenote.Table, voicenote.Columns, sqlgraph.NewFieldSpec(voicenote.FieldID, field.TypeString))
 	if ps := _u.mutation.predicates; len(ps) > 0 {
@@ -314,6 +321,7 @@ func (_u *VoiceNoteUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(voicenote.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{voicenote.Label}
@@ -329,9 +337,10 @@ func (_u *VoiceNoteUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 // VoiceNoteUpdateOne is the builder for updating a single VoiceNote entity.
 type VoiceNoteUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *VoiceNoteMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *VoiceNoteMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // SetTitle sets the "title" field.
@@ -570,6 +579,12 @@ func (_u *VoiceNoteUpdateOne) defaults() {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *VoiceNoteUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *VoiceNoteUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *VoiceNoteUpdateOne) sqlSave(ctx context.Context) (_node *VoiceNote, err error) {
 	_spec := sqlgraph.NewUpdateSpec(voicenote.Table, voicenote.Columns, sqlgraph.NewFieldSpec(voicenote.FieldID, field.TypeString))
 	id, ok := _u.mutation.ID()
@@ -650,6 +665,7 @@ func (_u *VoiceNoteUpdateOne) sqlSave(ctx context.Context) (_node *VoiceNote, er
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(voicenote.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &VoiceNote{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

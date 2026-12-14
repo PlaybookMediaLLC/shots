@@ -17,8 +17,9 @@ import (
 // PlatformFounderHubUserUpdate is the builder for updating PlatformFounderHubUser entities.
 type PlatformFounderHubUserUpdate struct {
 	config
-	hooks    []Hook
-	mutation *PlatformFounderHubUserMutation
+	hooks     []Hook
+	mutation  *PlatformFounderHubUserMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the PlatformFounderHubUserUpdate builder.
@@ -73,6 +74,12 @@ func (_u *PlatformFounderHubUserUpdate) ExecX(ctx context.Context) {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *PlatformFounderHubUserUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *PlatformFounderHubUserUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *PlatformFounderHubUserUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	_spec := sqlgraph.NewUpdateSpec(platformfounderhubuser.Table, platformfounderhubuser.Columns, sqlgraph.NewFieldSpec(platformfounderhubuser.FieldID, field.TypeString))
 	if ps := _u.mutation.predicates; len(ps) > 0 {
@@ -85,6 +92,7 @@ func (_u *PlatformFounderHubUserUpdate) sqlSave(ctx context.Context) (_node int,
 	if value, ok := _u.mutation.TemplatesInitialized(); ok {
 		_spec.SetField(platformfounderhubuser.FieldTemplatesInitialized, field.TypeBool, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{platformfounderhubuser.Label}
@@ -100,9 +108,10 @@ func (_u *PlatformFounderHubUserUpdate) sqlSave(ctx context.Context) (_node int,
 // PlatformFounderHubUserUpdateOne is the builder for updating a single PlatformFounderHubUser entity.
 type PlatformFounderHubUserUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *PlatformFounderHubUserMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *PlatformFounderHubUserMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // SetTemplatesInitialized sets the "templates_initialized" field.
@@ -164,6 +173,12 @@ func (_u *PlatformFounderHubUserUpdateOne) ExecX(ctx context.Context) {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *PlatformFounderHubUserUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *PlatformFounderHubUserUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *PlatformFounderHubUserUpdateOne) sqlSave(ctx context.Context) (_node *PlatformFounderHubUser, err error) {
 	_spec := sqlgraph.NewUpdateSpec(platformfounderhubuser.Table, platformfounderhubuser.Columns, sqlgraph.NewFieldSpec(platformfounderhubuser.FieldID, field.TypeString))
 	id, ok := _u.mutation.ID()
@@ -193,6 +208,7 @@ func (_u *PlatformFounderHubUserUpdateOne) sqlSave(ctx context.Context) (_node *
 	if value, ok := _u.mutation.TemplatesInitialized(); ok {
 		_spec.SetField(platformfounderhubuser.FieldTemplatesInitialized, field.TypeBool, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &PlatformFounderHubUser{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

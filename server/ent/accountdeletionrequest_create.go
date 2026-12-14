@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"time"
 
+	"entgo.io/ent/dialect"
+	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/accountdeletionrequest"
@@ -18,6 +20,7 @@ type AccountDeletionRequestCreate struct {
 	config
 	mutation *AccountDeletionRequestMutation
 	hooks    []Hook
+	conflict []sql.ConflictOption
 }
 
 // SetUserID sets the "user_id" field.
@@ -189,6 +192,7 @@ func (_c *AccountDeletionRequestCreate) createSpec() (*AccountDeletionRequest, *
 		_node = &AccountDeletionRequest{config: _c.config}
 		_spec = sqlgraph.NewCreateSpec(accountdeletionrequest.Table, sqlgraph.NewFieldSpec(accountdeletionrequest.FieldID, field.TypeString))
 	)
+	_spec.OnConflict = _c.conflict
 	if id, ok := _c.mutation.ID(); ok {
 		_node.ID = id
 		_spec.ID.Value = id
@@ -220,11 +224,260 @@ func (_c *AccountDeletionRequestCreate) createSpec() (*AccountDeletionRequest, *
 	return _node, _spec
 }
 
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.AccountDeletionRequest.Create().
+//		SetUserID(v).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.AccountDeletionRequestUpsert) {
+//			SetUserID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *AccountDeletionRequestCreate) OnConflict(opts ...sql.ConflictOption) *AccountDeletionRequestUpsertOne {
+	_c.conflict = opts
+	return &AccountDeletionRequestUpsertOne{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.AccountDeletionRequest.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *AccountDeletionRequestCreate) OnConflictColumns(columns ...string) *AccountDeletionRequestUpsertOne {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &AccountDeletionRequestUpsertOne{
+		create: _c,
+	}
+}
+
+type (
+	// AccountDeletionRequestUpsertOne is the builder for "upsert"-ing
+	//  one AccountDeletionRequest node.
+	AccountDeletionRequestUpsertOne struct {
+		create *AccountDeletionRequestCreate
+	}
+
+	// AccountDeletionRequestUpsert is the "OnConflict" setter.
+	AccountDeletionRequestUpsert struct {
+		*sql.UpdateSet
+	}
+)
+
+// SetStatus sets the "status" field.
+func (u *AccountDeletionRequestUpsert) SetStatus(v accountdeletionrequest.Status) *AccountDeletionRequestUpsert {
+	u.Set(accountdeletionrequest.FieldStatus, v)
+	return u
+}
+
+// UpdateStatus sets the "status" field to the value that was provided on create.
+func (u *AccountDeletionRequestUpsert) UpdateStatus() *AccountDeletionRequestUpsert {
+	u.SetExcluded(accountdeletionrequest.FieldStatus)
+	return u
+}
+
+// SetCancelledAt sets the "cancelled_at" field.
+func (u *AccountDeletionRequestUpsert) SetCancelledAt(v time.Time) *AccountDeletionRequestUpsert {
+	u.Set(accountdeletionrequest.FieldCancelledAt, v)
+	return u
+}
+
+// UpdateCancelledAt sets the "cancelled_at" field to the value that was provided on create.
+func (u *AccountDeletionRequestUpsert) UpdateCancelledAt() *AccountDeletionRequestUpsert {
+	u.SetExcluded(accountdeletionrequest.FieldCancelledAt)
+	return u
+}
+
+// ClearCancelledAt clears the value of the "cancelled_at" field.
+func (u *AccountDeletionRequestUpsert) ClearCancelledAt() *AccountDeletionRequestUpsert {
+	u.SetNull(accountdeletionrequest.FieldCancelledAt)
+	return u
+}
+
+// SetCompletedAt sets the "completed_at" field.
+func (u *AccountDeletionRequestUpsert) SetCompletedAt(v time.Time) *AccountDeletionRequestUpsert {
+	u.Set(accountdeletionrequest.FieldCompletedAt, v)
+	return u
+}
+
+// UpdateCompletedAt sets the "completed_at" field to the value that was provided on create.
+func (u *AccountDeletionRequestUpsert) UpdateCompletedAt() *AccountDeletionRequestUpsert {
+	u.SetExcluded(accountdeletionrequest.FieldCompletedAt)
+	return u
+}
+
+// ClearCompletedAt clears the value of the "completed_at" field.
+func (u *AccountDeletionRequestUpsert) ClearCompletedAt() *AccountDeletionRequestUpsert {
+	u.SetNull(accountdeletionrequest.FieldCompletedAt)
+	return u
+}
+
+// UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
+// Using this option is equivalent to using:
+//
+//	client.AccountDeletionRequest.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(accountdeletionrequest.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *AccountDeletionRequestUpsertOne) UpdateNewValues() *AccountDeletionRequestUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		if _, exists := u.create.mutation.ID(); exists {
+			s.SetIgnore(accountdeletionrequest.FieldID)
+		}
+		if _, exists := u.create.mutation.UserID(); exists {
+			s.SetIgnore(accountdeletionrequest.FieldUserID)
+		}
+		if _, exists := u.create.mutation.RequestedAt(); exists {
+			s.SetIgnore(accountdeletionrequest.FieldRequestedAt)
+		}
+		if _, exists := u.create.mutation.ExecuteAfter(); exists {
+			s.SetIgnore(accountdeletionrequest.FieldExecuteAfter)
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.AccountDeletionRequest.Create().
+//	    OnConflict(sql.ResolveWithIgnore()).
+//	    Exec(ctx)
+func (u *AccountDeletionRequestUpsertOne) Ignore() *AccountDeletionRequestUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *AccountDeletionRequestUpsertOne) DoNothing() *AccountDeletionRequestUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the AccountDeletionRequestCreate.OnConflict
+// documentation for more info.
+func (u *AccountDeletionRequestUpsertOne) Update(set func(*AccountDeletionRequestUpsert)) *AccountDeletionRequestUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&AccountDeletionRequestUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetStatus sets the "status" field.
+func (u *AccountDeletionRequestUpsertOne) SetStatus(v accountdeletionrequest.Status) *AccountDeletionRequestUpsertOne {
+	return u.Update(func(s *AccountDeletionRequestUpsert) {
+		s.SetStatus(v)
+	})
+}
+
+// UpdateStatus sets the "status" field to the value that was provided on create.
+func (u *AccountDeletionRequestUpsertOne) UpdateStatus() *AccountDeletionRequestUpsertOne {
+	return u.Update(func(s *AccountDeletionRequestUpsert) {
+		s.UpdateStatus()
+	})
+}
+
+// SetCancelledAt sets the "cancelled_at" field.
+func (u *AccountDeletionRequestUpsertOne) SetCancelledAt(v time.Time) *AccountDeletionRequestUpsertOne {
+	return u.Update(func(s *AccountDeletionRequestUpsert) {
+		s.SetCancelledAt(v)
+	})
+}
+
+// UpdateCancelledAt sets the "cancelled_at" field to the value that was provided on create.
+func (u *AccountDeletionRequestUpsertOne) UpdateCancelledAt() *AccountDeletionRequestUpsertOne {
+	return u.Update(func(s *AccountDeletionRequestUpsert) {
+		s.UpdateCancelledAt()
+	})
+}
+
+// ClearCancelledAt clears the value of the "cancelled_at" field.
+func (u *AccountDeletionRequestUpsertOne) ClearCancelledAt() *AccountDeletionRequestUpsertOne {
+	return u.Update(func(s *AccountDeletionRequestUpsert) {
+		s.ClearCancelledAt()
+	})
+}
+
+// SetCompletedAt sets the "completed_at" field.
+func (u *AccountDeletionRequestUpsertOne) SetCompletedAt(v time.Time) *AccountDeletionRequestUpsertOne {
+	return u.Update(func(s *AccountDeletionRequestUpsert) {
+		s.SetCompletedAt(v)
+	})
+}
+
+// UpdateCompletedAt sets the "completed_at" field to the value that was provided on create.
+func (u *AccountDeletionRequestUpsertOne) UpdateCompletedAt() *AccountDeletionRequestUpsertOne {
+	return u.Update(func(s *AccountDeletionRequestUpsert) {
+		s.UpdateCompletedAt()
+	})
+}
+
+// ClearCompletedAt clears the value of the "completed_at" field.
+func (u *AccountDeletionRequestUpsertOne) ClearCompletedAt() *AccountDeletionRequestUpsertOne {
+	return u.Update(func(s *AccountDeletionRequestUpsert) {
+		s.ClearCompletedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *AccountDeletionRequestUpsertOne) Exec(ctx context.Context) error {
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for AccountDeletionRequestCreate.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *AccountDeletionRequestUpsertOne) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// Exec executes the UPSERT query and returns the inserted/updated ID.
+func (u *AccountDeletionRequestUpsertOne) ID(ctx context.Context) (id string, err error) {
+	if u.create.driver.Dialect() == dialect.MySQL {
+		// In case of "ON CONFLICT", there is no way to get back non-numeric ID
+		// fields from the database since MySQL does not support the RETURNING clause.
+		return id, errors.New("ent: AccountDeletionRequestUpsertOne.ID is not supported by MySQL driver. Use AccountDeletionRequestUpsertOne.Exec instead")
+	}
+	node, err := u.create.Save(ctx)
+	if err != nil {
+		return id, err
+	}
+	return node.ID, nil
+}
+
+// IDX is like ID, but panics if an error occurs.
+func (u *AccountDeletionRequestUpsertOne) IDX(ctx context.Context) string {
+	id, err := u.ID(ctx)
+	if err != nil {
+		panic(err)
+	}
+	return id
+}
+
 // AccountDeletionRequestCreateBulk is the builder for creating many AccountDeletionRequest entities in bulk.
 type AccountDeletionRequestCreateBulk struct {
 	config
 	err      error
 	builders []*AccountDeletionRequestCreate
+	conflict []sql.ConflictOption
 }
 
 // Save creates the AccountDeletionRequest entities in the database.
@@ -254,6 +507,7 @@ func (_c *AccountDeletionRequestCreateBulk) Save(ctx context.Context) ([]*Accoun
 					_, err = mutators[i+1].Mutate(root, _c.builders[i+1].mutation)
 				} else {
 					spec := &sqlgraph.BatchCreateSpec{Nodes: specs}
+					spec.OnConflict = _c.conflict
 					// Invoke the actual operation on the latest mutation in the chain.
 					if err = sqlgraph.BatchCreate(ctx, _c.driver, spec); err != nil {
 						if sqlgraph.IsConstraintError(err) {
@@ -300,6 +554,185 @@ func (_c *AccountDeletionRequestCreateBulk) Exec(ctx context.Context) error {
 // ExecX is like Exec, but panics if an error occurs.
 func (_c *AccountDeletionRequestCreateBulk) ExecX(ctx context.Context) {
 	if err := _c.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.AccountDeletionRequest.CreateBulk(builders...).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.AccountDeletionRequestUpsert) {
+//			SetUserID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *AccountDeletionRequestCreateBulk) OnConflict(opts ...sql.ConflictOption) *AccountDeletionRequestUpsertBulk {
+	_c.conflict = opts
+	return &AccountDeletionRequestUpsertBulk{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.AccountDeletionRequest.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *AccountDeletionRequestCreateBulk) OnConflictColumns(columns ...string) *AccountDeletionRequestUpsertBulk {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &AccountDeletionRequestUpsertBulk{
+		create: _c,
+	}
+}
+
+// AccountDeletionRequestUpsertBulk is the builder for "upsert"-ing
+// a bulk of AccountDeletionRequest nodes.
+type AccountDeletionRequestUpsertBulk struct {
+	create *AccountDeletionRequestCreateBulk
+}
+
+// UpdateNewValues updates the mutable fields using the new values that
+// were set on create. Using this option is equivalent to using:
+//
+//	client.AccountDeletionRequest.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(accountdeletionrequest.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *AccountDeletionRequestUpsertBulk) UpdateNewValues() *AccountDeletionRequestUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		for _, b := range u.create.builders {
+			if _, exists := b.mutation.ID(); exists {
+				s.SetIgnore(accountdeletionrequest.FieldID)
+			}
+			if _, exists := b.mutation.UserID(); exists {
+				s.SetIgnore(accountdeletionrequest.FieldUserID)
+			}
+			if _, exists := b.mutation.RequestedAt(); exists {
+				s.SetIgnore(accountdeletionrequest.FieldRequestedAt)
+			}
+			if _, exists := b.mutation.ExecuteAfter(); exists {
+				s.SetIgnore(accountdeletionrequest.FieldExecuteAfter)
+			}
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.AccountDeletionRequest.Create().
+//		OnConflict(sql.ResolveWithIgnore()).
+//		Exec(ctx)
+func (u *AccountDeletionRequestUpsertBulk) Ignore() *AccountDeletionRequestUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *AccountDeletionRequestUpsertBulk) DoNothing() *AccountDeletionRequestUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the AccountDeletionRequestCreateBulk.OnConflict
+// documentation for more info.
+func (u *AccountDeletionRequestUpsertBulk) Update(set func(*AccountDeletionRequestUpsert)) *AccountDeletionRequestUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&AccountDeletionRequestUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetStatus sets the "status" field.
+func (u *AccountDeletionRequestUpsertBulk) SetStatus(v accountdeletionrequest.Status) *AccountDeletionRequestUpsertBulk {
+	return u.Update(func(s *AccountDeletionRequestUpsert) {
+		s.SetStatus(v)
+	})
+}
+
+// UpdateStatus sets the "status" field to the value that was provided on create.
+func (u *AccountDeletionRequestUpsertBulk) UpdateStatus() *AccountDeletionRequestUpsertBulk {
+	return u.Update(func(s *AccountDeletionRequestUpsert) {
+		s.UpdateStatus()
+	})
+}
+
+// SetCancelledAt sets the "cancelled_at" field.
+func (u *AccountDeletionRequestUpsertBulk) SetCancelledAt(v time.Time) *AccountDeletionRequestUpsertBulk {
+	return u.Update(func(s *AccountDeletionRequestUpsert) {
+		s.SetCancelledAt(v)
+	})
+}
+
+// UpdateCancelledAt sets the "cancelled_at" field to the value that was provided on create.
+func (u *AccountDeletionRequestUpsertBulk) UpdateCancelledAt() *AccountDeletionRequestUpsertBulk {
+	return u.Update(func(s *AccountDeletionRequestUpsert) {
+		s.UpdateCancelledAt()
+	})
+}
+
+// ClearCancelledAt clears the value of the "cancelled_at" field.
+func (u *AccountDeletionRequestUpsertBulk) ClearCancelledAt() *AccountDeletionRequestUpsertBulk {
+	return u.Update(func(s *AccountDeletionRequestUpsert) {
+		s.ClearCancelledAt()
+	})
+}
+
+// SetCompletedAt sets the "completed_at" field.
+func (u *AccountDeletionRequestUpsertBulk) SetCompletedAt(v time.Time) *AccountDeletionRequestUpsertBulk {
+	return u.Update(func(s *AccountDeletionRequestUpsert) {
+		s.SetCompletedAt(v)
+	})
+}
+
+// UpdateCompletedAt sets the "completed_at" field to the value that was provided on create.
+func (u *AccountDeletionRequestUpsertBulk) UpdateCompletedAt() *AccountDeletionRequestUpsertBulk {
+	return u.Update(func(s *AccountDeletionRequestUpsert) {
+		s.UpdateCompletedAt()
+	})
+}
+
+// ClearCompletedAt clears the value of the "completed_at" field.
+func (u *AccountDeletionRequestUpsertBulk) ClearCompletedAt() *AccountDeletionRequestUpsertBulk {
+	return u.Update(func(s *AccountDeletionRequestUpsert) {
+		s.ClearCompletedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *AccountDeletionRequestUpsertBulk) Exec(ctx context.Context) error {
+	if u.create.err != nil {
+		return u.create.err
+	}
+	for i, b := range u.create.builders {
+		if len(b.conflict) != 0 {
+			return fmt.Errorf("ent: OnConflict was set for builder %d. Set it on the AccountDeletionRequestCreateBulk instead", i)
+		}
+	}
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for AccountDeletionRequestCreateBulk.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *AccountDeletionRequestUpsertBulk) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
 		panic(err)
 	}
 }

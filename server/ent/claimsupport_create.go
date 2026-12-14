@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"time"
 
+	"entgo.io/ent/dialect"
+	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/claimsupport"
@@ -19,6 +21,7 @@ type ClaimSupportCreate struct {
 	config
 	mutation *ClaimSupportMutation
 	hooks    []Hook
+	conflict []sql.ConflictOption
 }
 
 // SetOrganizationID sets the "organization_id" field.
@@ -225,6 +228,7 @@ func (_c *ClaimSupportCreate) createSpec() (*ClaimSupport, *sqlgraph.CreateSpec)
 		_node = &ClaimSupport{config: _c.config}
 		_spec = sqlgraph.NewCreateSpec(claimsupport.Table, sqlgraph.NewFieldSpec(claimsupport.FieldID, field.TypeString))
 	)
+	_spec.OnConflict = _c.conflict
 	if id, ok := _c.mutation.ID(); ok {
 		_node.ID = id
 		_spec.ID.Value = id
@@ -276,11 +280,180 @@ func (_c *ClaimSupportCreate) createSpec() (*ClaimSupport, *sqlgraph.CreateSpec)
 	return _node, _spec
 }
 
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.ClaimSupport.Create().
+//		SetOrganizationID(v).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.ClaimSupportUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *ClaimSupportCreate) OnConflict(opts ...sql.ConflictOption) *ClaimSupportUpsertOne {
+	_c.conflict = opts
+	return &ClaimSupportUpsertOne{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.ClaimSupport.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *ClaimSupportCreate) OnConflictColumns(columns ...string) *ClaimSupportUpsertOne {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &ClaimSupportUpsertOne{
+		create: _c,
+	}
+}
+
+type (
+	// ClaimSupportUpsertOne is the builder for "upsert"-ing
+	//  one ClaimSupport node.
+	ClaimSupportUpsertOne struct {
+		create *ClaimSupportCreate
+	}
+
+	// ClaimSupportUpsert is the "OnConflict" setter.
+	ClaimSupportUpsert struct {
+		*sql.UpdateSet
+	}
+)
+
+// UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
+// Using this option is equivalent to using:
+//
+//	client.ClaimSupport.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(claimsupport.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *ClaimSupportUpsertOne) UpdateNewValues() *ClaimSupportUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		if _, exists := u.create.mutation.ID(); exists {
+			s.SetIgnore(claimsupport.FieldID)
+		}
+		if _, exists := u.create.mutation.OrganizationID(); exists {
+			s.SetIgnore(claimsupport.FieldOrganizationID)
+		}
+		if _, exists := u.create.mutation.ReleaseID(); exists {
+			s.SetIgnore(claimsupport.FieldReleaseID)
+		}
+		if _, exists := u.create.mutation.ClaimID(); exists {
+			s.SetIgnore(claimsupport.FieldClaimID)
+		}
+		if _, exists := u.create.mutation.ClaimVersionID(); exists {
+			s.SetIgnore(claimsupport.FieldClaimVersionID)
+		}
+		if _, exists := u.create.mutation.SupportSetID(); exists {
+			s.SetIgnore(claimsupport.FieldSupportSetID)
+		}
+		if _, exists := u.create.mutation.EvidenceVersionID(); exists {
+			s.SetIgnore(claimsupport.FieldEvidenceVersionID)
+		}
+		if _, exists := u.create.mutation.Relation(); exists {
+			s.SetIgnore(claimsupport.FieldRelation)
+		}
+		if _, exists := u.create.mutation.Selector(); exists {
+			s.SetIgnore(claimsupport.FieldSelector)
+		}
+		if _, exists := u.create.mutation.SelectorSha256(); exists {
+			s.SetIgnore(claimsupport.FieldSelectorSha256)
+		}
+		if _, exists := u.create.mutation.ExclusionReason(); exists {
+			s.SetIgnore(claimsupport.FieldExclusionReason)
+		}
+		if _, exists := u.create.mutation.CreatedAt(); exists {
+			s.SetIgnore(claimsupport.FieldCreatedAt)
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.ClaimSupport.Create().
+//	    OnConflict(sql.ResolveWithIgnore()).
+//	    Exec(ctx)
+func (u *ClaimSupportUpsertOne) Ignore() *ClaimSupportUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *ClaimSupportUpsertOne) DoNothing() *ClaimSupportUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the ClaimSupportCreate.OnConflict
+// documentation for more info.
+func (u *ClaimSupportUpsertOne) Update(set func(*ClaimSupportUpsert)) *ClaimSupportUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&ClaimSupportUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// Exec executes the query.
+func (u *ClaimSupportUpsertOne) Exec(ctx context.Context) error {
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for ClaimSupportCreate.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *ClaimSupportUpsertOne) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// Exec executes the UPSERT query and returns the inserted/updated ID.
+func (u *ClaimSupportUpsertOne) ID(ctx context.Context) (id string, err error) {
+	if u.create.driver.Dialect() == dialect.MySQL {
+		// In case of "ON CONFLICT", there is no way to get back non-numeric ID
+		// fields from the database since MySQL does not support the RETURNING clause.
+		return id, errors.New("ent: ClaimSupportUpsertOne.ID is not supported by MySQL driver. Use ClaimSupportUpsertOne.Exec instead")
+	}
+	node, err := u.create.Save(ctx)
+	if err != nil {
+		return id, err
+	}
+	return node.ID, nil
+}
+
+// IDX is like ID, but panics if an error occurs.
+func (u *ClaimSupportUpsertOne) IDX(ctx context.Context) string {
+	id, err := u.ID(ctx)
+	if err != nil {
+		panic(err)
+	}
+	return id
+}
+
 // ClaimSupportCreateBulk is the builder for creating many ClaimSupport entities in bulk.
 type ClaimSupportCreateBulk struct {
 	config
 	err      error
 	builders []*ClaimSupportCreate
+	conflict []sql.ConflictOption
 }
 
 // Save creates the ClaimSupport entities in the database.
@@ -310,6 +483,7 @@ func (_c *ClaimSupportCreateBulk) Save(ctx context.Context) ([]*ClaimSupport, er
 					_, err = mutators[i+1].Mutate(root, _c.builders[i+1].mutation)
 				} else {
 					spec := &sqlgraph.BatchCreateSpec{Nodes: specs}
+					spec.OnConflict = _c.conflict
 					// Invoke the actual operation on the latest mutation in the chain.
 					if err = sqlgraph.BatchCreate(ctx, _c.driver, spec); err != nil {
 						if sqlgraph.IsConstraintError(err) {
@@ -356,6 +530,153 @@ func (_c *ClaimSupportCreateBulk) Exec(ctx context.Context) error {
 // ExecX is like Exec, but panics if an error occurs.
 func (_c *ClaimSupportCreateBulk) ExecX(ctx context.Context) {
 	if err := _c.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.ClaimSupport.CreateBulk(builders...).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.ClaimSupportUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *ClaimSupportCreateBulk) OnConflict(opts ...sql.ConflictOption) *ClaimSupportUpsertBulk {
+	_c.conflict = opts
+	return &ClaimSupportUpsertBulk{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.ClaimSupport.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *ClaimSupportCreateBulk) OnConflictColumns(columns ...string) *ClaimSupportUpsertBulk {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &ClaimSupportUpsertBulk{
+		create: _c,
+	}
+}
+
+// ClaimSupportUpsertBulk is the builder for "upsert"-ing
+// a bulk of ClaimSupport nodes.
+type ClaimSupportUpsertBulk struct {
+	create *ClaimSupportCreateBulk
+}
+
+// UpdateNewValues updates the mutable fields using the new values that
+// were set on create. Using this option is equivalent to using:
+//
+//	client.ClaimSupport.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(claimsupport.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *ClaimSupportUpsertBulk) UpdateNewValues() *ClaimSupportUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		for _, b := range u.create.builders {
+			if _, exists := b.mutation.ID(); exists {
+				s.SetIgnore(claimsupport.FieldID)
+			}
+			if _, exists := b.mutation.OrganizationID(); exists {
+				s.SetIgnore(claimsupport.FieldOrganizationID)
+			}
+			if _, exists := b.mutation.ReleaseID(); exists {
+				s.SetIgnore(claimsupport.FieldReleaseID)
+			}
+			if _, exists := b.mutation.ClaimID(); exists {
+				s.SetIgnore(claimsupport.FieldClaimID)
+			}
+			if _, exists := b.mutation.ClaimVersionID(); exists {
+				s.SetIgnore(claimsupport.FieldClaimVersionID)
+			}
+			if _, exists := b.mutation.SupportSetID(); exists {
+				s.SetIgnore(claimsupport.FieldSupportSetID)
+			}
+			if _, exists := b.mutation.EvidenceVersionID(); exists {
+				s.SetIgnore(claimsupport.FieldEvidenceVersionID)
+			}
+			if _, exists := b.mutation.Relation(); exists {
+				s.SetIgnore(claimsupport.FieldRelation)
+			}
+			if _, exists := b.mutation.Selector(); exists {
+				s.SetIgnore(claimsupport.FieldSelector)
+			}
+			if _, exists := b.mutation.SelectorSha256(); exists {
+				s.SetIgnore(claimsupport.FieldSelectorSha256)
+			}
+			if _, exists := b.mutation.ExclusionReason(); exists {
+				s.SetIgnore(claimsupport.FieldExclusionReason)
+			}
+			if _, exists := b.mutation.CreatedAt(); exists {
+				s.SetIgnore(claimsupport.FieldCreatedAt)
+			}
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.ClaimSupport.Create().
+//		OnConflict(sql.ResolveWithIgnore()).
+//		Exec(ctx)
+func (u *ClaimSupportUpsertBulk) Ignore() *ClaimSupportUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *ClaimSupportUpsertBulk) DoNothing() *ClaimSupportUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the ClaimSupportCreateBulk.OnConflict
+// documentation for more info.
+func (u *ClaimSupportUpsertBulk) Update(set func(*ClaimSupportUpsert)) *ClaimSupportUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&ClaimSupportUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// Exec executes the query.
+func (u *ClaimSupportUpsertBulk) Exec(ctx context.Context) error {
+	if u.create.err != nil {
+		return u.create.err
+	}
+	for i, b := range u.create.builders {
+		if len(b.conflict) != 0 {
+			return fmt.Errorf("ent: OnConflict was set for builder %d. Set it on the ClaimSupportCreateBulk instead", i)
+		}
+	}
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for ClaimSupportCreateBulk.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *ClaimSupportUpsertBulk) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
 		panic(err)
 	}
 }

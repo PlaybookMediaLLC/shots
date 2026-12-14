@@ -4,10 +4,13 @@ import (
 	"context"
 	"os"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
+	"ariga.io/atlas/sql/migrate"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/database"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/entmigrate"
 	socialmigrations "github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/migrations"
 )
 
@@ -52,6 +55,104 @@ func TestNoTransactionMigrationStatementSplitting(t *testing.T) {
 	got := splitStatements(tricky)
 	if len(got) != 2 {
 		t.Fatalf("expected 2 statements from tricky SQL, got %d: %#v", len(got), got)
+	}
+}
+
+func TestDualNoTransactionDirectives(t *testing.T) {
+	positive := []struct {
+		name   string
+		script string
+	}{
+		{"legacy line 1", "-- +migrate no-transaction\nCREATE INDEX CONCURRENTLY IF NOT EXISTS idx_a ON t(c);"},
+		{"atlas line 1", "-- atlas:txmode none\n\nCREATE INDEX CONCURRENTLY IF NOT EXISTS idx_a ON t(c);"},
+		{"dual directives", "-- +migrate no-transaction\n-- atlas:txmode none\n\nCREATE INDEX CONCURRENTLY IF NOT EXISTS idx_a ON t(c);"},
+		{"comment before atlas directive", "-- header comment\n-- atlas:txmode none\n\nCREATE INDEX CONCURRENTLY IF NOT EXISTS idx_a ON t(c);"},
+		{"bom and crlf", "\uFEFF\r\n-- description\r\n-- atlas:txmode none\r\n\r\nCREATE INDEX CONCURRENTLY IF NOT EXISTS idx_a ON t(c);"},
+	}
+	for _, tc := range positive {
+		if !isNoTransaction(tc.script) {
+			t.Errorf("%s: expected IsNoTransaction=true", tc.name)
+		}
+	}
+
+	negative := []struct {
+		name   string
+		script string
+	}{
+		{"plain ddl", "CREATE TABLE t (id text PRIMARY KEY);"},
+		{"atlas directive after sql", "CREATE TABLE t (id text PRIMARY KEY);\n-- atlas:txmode none\n"},
+		{"legacy directive after sql", "SELECT 1;\n-- +migrate no-transaction\n"},
+		{"unrelated atlas directive", "-- atlas:txmode file\n\nSELECT 1;"},
+	}
+	for _, tc := range negative {
+		if isNoTransaction(tc.script) {
+			t.Errorf("%s: expected IsNoTransaction=false", tc.name)
+		}
+	}
+
+	// Safety linter must accept -- atlas:txmode none for CONCURRENTLY and reject tx control under it.
+	future := "20261214090000_dual_directive_test.sql"
+	if got := lintMigrationSQL(future, "-- atlas:txmode none\n\nCREATE INDEX CONCURRENTLY IF NOT EXISTS idx_a ON \"asset\" (\"updatedAt\");"); len(got) != 0 {
+		t.Fatalf("expected -- atlas:txmode none CONCURRENTLY migration to pass linter, got %v", got)
+	}
+	if got := lintMigrationSQL(future, "-- atlas:txmode none\n\nBEGIN;\nCREATE INDEX CONCURRENTLY IF NOT EXISTS idx_a ON \"asset\" (\"updatedAt\");\nCOMMIT;"); len(got) == 0 {
+		t.Fatal("expected transaction control under -- atlas:txmode none to fail linter")
+	}
+
+	// Every embedded no-transaction migration must declare Atlas's file-level
+	// `-- atlas:txmode none` directive (separated from SQL by a blank line) so
+	// both Go runners and Atlas CLI replay agree on transaction mode.
+	checkDir := func(label string, readFile func(string) ([]byte, error), names []string) {
+		t.Helper()
+		for _, name := range names {
+			raw, err := readFile(name)
+			if err != nil {
+				t.Fatalf("%s/%s: %v", label, name, err)
+			}
+			if !isNoTransaction(string(raw)) {
+				continue
+			}
+			directives := migrate.NewLocalFile(name, raw).Directive("txmode")
+			if !slices.Contains(directives, "none") {
+				t.Errorf("%s/%s declares no-transaction but is missing file-level `-- atlas:txmode none` directive (separated from SQL by a blank line); got txmode=%v", label, name, directives)
+			}
+		}
+	}
+
+	productEntries, err := files.ReadDir("sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var productNames []string
+	for _, e := range productEntries {
+		if strings.HasSuffix(e.Name(), ".sql") {
+			productNames = append(productNames, e.Name())
+		}
+	}
+	checkDir("platformmigrations/sql", func(name string) ([]byte, error) {
+		return files.ReadFile("sql/" + name)
+	}, productNames)
+
+	socialFS := socialmigrations.Files()
+	socialEntries, err := socialFS.ReadDir(".")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var socialNames []string
+	for _, e := range socialEntries {
+		if strings.HasSuffix(e.Name(), ".sql") {
+			socialNames = append(socialNames, e.Name())
+		}
+	}
+	checkDir("internal/social/migrations", socialFS.ReadFile, socialNames)
+}
+
+func TestAtlasSumIntegrity(t *testing.T) {
+	if err := entmigrate.VerifyDirChecksum("sql"); err != nil {
+		t.Fatalf("platformmigrations/sql atlas.sum out of sync (regenerate with `atlas migrate hash --env local` or entmigrate.WriteDirChecksum): %v", err)
+	}
+	if err := entmigrate.VerifyDirChecksum("../internal/social/migrations"); err != nil {
+		t.Fatalf("internal/social/migrations atlas.sum out of sync (regenerate with `atlas migrate hash --env social_local` or entmigrate.WriteDirChecksum): %v", err)
 	}
 }
 

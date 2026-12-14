@@ -19,8 +19,9 @@ import (
 // GitHubObservationUpdate is the builder for updating GitHubObservation entities.
 type GitHubObservationUpdate struct {
 	config
-	hooks    []Hook
-	mutation *GitHubObservationMutation
+	hooks     []Hook
+	mutation  *GitHubObservationMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the GitHubObservationUpdate builder.
@@ -162,6 +163,12 @@ func (_u *GitHubObservationUpdate) ExecX(ctx context.Context) {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *GitHubObservationUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *GitHubObservationUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *GitHubObservationUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	_spec := sqlgraph.NewUpdateSpec(githubobservation.Table, githubobservation.Columns, sqlgraph.NewFieldSpec(githubobservation.FieldID, field.TypeString))
 	if ps := _u.mutation.predicates; len(ps) > 0 {
@@ -210,6 +217,7 @@ func (_u *GitHubObservationUpdate) sqlSave(ctx context.Context) (_node int, err 
 	if _u.mutation.ProcessedAtCleared() {
 		_spec.ClearField(githubobservation.FieldProcessedAt, field.TypeTime)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{githubobservation.Label}
@@ -225,9 +233,10 @@ func (_u *GitHubObservationUpdate) sqlSave(ctx context.Context) (_node int, err 
 // GitHubObservationUpdateOne is the builder for updating a single GitHubObservation entity.
 type GitHubObservationUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *GitHubObservationMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *GitHubObservationMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // SetEnrichment sets the "enrichment" field.
@@ -376,6 +385,12 @@ func (_u *GitHubObservationUpdateOne) ExecX(ctx context.Context) {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *GitHubObservationUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *GitHubObservationUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *GitHubObservationUpdateOne) sqlSave(ctx context.Context) (_node *GitHubObservation, err error) {
 	_spec := sqlgraph.NewUpdateSpec(githubobservation.Table, githubobservation.Columns, sqlgraph.NewFieldSpec(githubobservation.FieldID, field.TypeString))
 	id, ok := _u.mutation.ID()
@@ -441,6 +456,7 @@ func (_u *GitHubObservationUpdateOne) sqlSave(ctx context.Context) (_node *GitHu
 	if _u.mutation.ProcessedAtCleared() {
 		_spec.ClearField(githubobservation.FieldProcessedAt, field.TypeTime)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &GitHubObservation{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

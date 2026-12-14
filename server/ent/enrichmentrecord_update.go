@@ -20,8 +20,9 @@ import (
 // EnrichmentRecordUpdate is the builder for updating EnrichmentRecord entities.
 type EnrichmentRecordUpdate struct {
 	config
-	hooks    []Hook
-	mutation *EnrichmentRecordMutation
+	hooks     []Hook
+	mutation  *EnrichmentRecordMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the EnrichmentRecordUpdate builder.
@@ -179,6 +180,12 @@ func (_u *EnrichmentRecordUpdate) defaults() {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *EnrichmentRecordUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *EnrichmentRecordUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *EnrichmentRecordUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	_spec := sqlgraph.NewUpdateSpec(enrichmentrecord.Table, enrichmentrecord.Columns, sqlgraph.NewFieldSpec(enrichmentrecord.FieldID, field.TypeString))
 	if ps := _u.mutation.predicates; len(ps) > 0 {
@@ -223,6 +230,7 @@ func (_u *EnrichmentRecordUpdate) sqlSave(ctx context.Context) (_node int, err e
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(enrichmentrecord.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{enrichmentrecord.Label}
@@ -238,9 +246,10 @@ func (_u *EnrichmentRecordUpdate) sqlSave(ctx context.Context) (_node int, err e
 // EnrichmentRecordUpdateOne is the builder for updating a single EnrichmentRecord entity.
 type EnrichmentRecordUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *EnrichmentRecordMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *EnrichmentRecordMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // SetValue sets the "value" field.
@@ -405,6 +414,12 @@ func (_u *EnrichmentRecordUpdateOne) defaults() {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *EnrichmentRecordUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *EnrichmentRecordUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *EnrichmentRecordUpdateOne) sqlSave(ctx context.Context) (_node *EnrichmentRecord, err error) {
 	_spec := sqlgraph.NewUpdateSpec(enrichmentrecord.Table, enrichmentrecord.Columns, sqlgraph.NewFieldSpec(enrichmentrecord.FieldID, field.TypeString))
 	id, ok := _u.mutation.ID()
@@ -466,6 +481,7 @@ func (_u *EnrichmentRecordUpdateOne) sqlSave(ctx context.Context) (_node *Enrich
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(enrichmentrecord.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &EnrichmentRecord{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

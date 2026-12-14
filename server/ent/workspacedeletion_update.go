@@ -18,8 +18,9 @@ import (
 // WorkspaceDeletionUpdate is the builder for updating WorkspaceDeletion entities.
 type WorkspaceDeletionUpdate struct {
 	config
-	hooks    []Hook
-	mutation *WorkspaceDeletionMutation
+	hooks     []Hook
+	mutation  *WorkspaceDeletionMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the WorkspaceDeletionUpdate builder.
@@ -207,6 +208,12 @@ func (_u *WorkspaceDeletionUpdate) check() error {
 	return nil
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *WorkspaceDeletionUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *WorkspaceDeletionUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *WorkspaceDeletionUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	if err := _u.check(); err != nil {
 		return _node, err
@@ -255,6 +262,7 @@ func (_u *WorkspaceDeletionUpdate) sqlSave(ctx context.Context) (_node int, err 
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(workspacedeletion.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{workspacedeletion.Label}
@@ -270,9 +278,10 @@ func (_u *WorkspaceDeletionUpdate) sqlSave(ctx context.Context) (_node int, err 
 // WorkspaceDeletionUpdateOne is the builder for updating a single WorkspaceDeletion entity.
 type WorkspaceDeletionUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *WorkspaceDeletionMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *WorkspaceDeletionMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // SetStatus sets the "status" field.
@@ -467,6 +476,12 @@ func (_u *WorkspaceDeletionUpdateOne) check() error {
 	return nil
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *WorkspaceDeletionUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *WorkspaceDeletionUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *WorkspaceDeletionUpdateOne) sqlSave(ctx context.Context) (_node *WorkspaceDeletion, err error) {
 	if err := _u.check(); err != nil {
 		return _node, err
@@ -532,6 +547,7 @@ func (_u *WorkspaceDeletionUpdateOne) sqlSave(ctx context.Context) (_node *Works
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(workspacedeletion.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &WorkspaceDeletion{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

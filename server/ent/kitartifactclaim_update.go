@@ -17,8 +17,9 @@ import (
 // KitArtifactClaimUpdate is the builder for updating KitArtifactClaim entities.
 type KitArtifactClaimUpdate struct {
 	config
-	hooks    []Hook
-	mutation *KitArtifactClaimMutation
+	hooks     []Hook
+	mutation  *KitArtifactClaimMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the KitArtifactClaimUpdate builder.
@@ -59,6 +60,12 @@ func (_u *KitArtifactClaimUpdate) ExecX(ctx context.Context) {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *KitArtifactClaimUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *KitArtifactClaimUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *KitArtifactClaimUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	_spec := sqlgraph.NewUpdateSpec(kitartifactclaim.Table, kitartifactclaim.Columns, sqlgraph.NewFieldSpec(kitartifactclaim.FieldID, field.TypeString))
 	if ps := _u.mutation.predicates; len(ps) > 0 {
@@ -74,6 +81,7 @@ func (_u *KitArtifactClaimUpdate) sqlSave(ctx context.Context) (_node int, err e
 	if _u.mutation.VerificationIDCleared() {
 		_spec.ClearField(kitartifactclaim.FieldVerificationID, field.TypeString)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{kitartifactclaim.Label}
@@ -89,9 +97,10 @@ func (_u *KitArtifactClaimUpdate) sqlSave(ctx context.Context) (_node int, err e
 // KitArtifactClaimUpdateOne is the builder for updating a single KitArtifactClaim entity.
 type KitArtifactClaimUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *KitArtifactClaimMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *KitArtifactClaimMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Mutation returns the KitArtifactClaimMutation object of the builder.
@@ -139,6 +148,12 @@ func (_u *KitArtifactClaimUpdateOne) ExecX(ctx context.Context) {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *KitArtifactClaimUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *KitArtifactClaimUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *KitArtifactClaimUpdateOne) sqlSave(ctx context.Context) (_node *KitArtifactClaim, err error) {
 	_spec := sqlgraph.NewUpdateSpec(kitartifactclaim.Table, kitartifactclaim.Columns, sqlgraph.NewFieldSpec(kitartifactclaim.FieldID, field.TypeString))
 	id, ok := _u.mutation.ID()
@@ -171,6 +186,7 @@ func (_u *KitArtifactClaimUpdateOne) sqlSave(ctx context.Context) (_node *KitArt
 	if _u.mutation.VerificationIDCleared() {
 		_spec.ClearField(kitartifactclaim.FieldVerificationID, field.TypeString)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &KitArtifactClaim{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

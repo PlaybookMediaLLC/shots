@@ -19,8 +19,9 @@ import (
 // ReleaseReadinessUpdate is the builder for updating ReleaseReadiness entities.
 type ReleaseReadinessUpdate struct {
 	config
-	hooks    []Hook
-	mutation *ReleaseReadinessMutation
+	hooks     []Hook
+	mutation  *ReleaseReadinessMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the ReleaseReadinessUpdate builder.
@@ -220,6 +221,12 @@ func (_u *ReleaseReadinessUpdate) check() error {
 	return nil
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *ReleaseReadinessUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *ReleaseReadinessUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *ReleaseReadinessUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	if err := _u.check(); err != nil {
 		return _node, err
@@ -271,6 +278,7 @@ func (_u *ReleaseReadinessUpdate) sqlSave(ctx context.Context) (_node int, err e
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(releasereadiness.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{releasereadiness.Label}
@@ -286,9 +294,10 @@ func (_u *ReleaseReadinessUpdate) sqlSave(ctx context.Context) (_node int, err e
 // ReleaseReadinessUpdateOne is the builder for updating a single ReleaseReadiness entity.
 type ReleaseReadinessUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *ReleaseReadinessMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *ReleaseReadinessMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // SetHeadRevision sets the "head_revision" field.
@@ -495,6 +504,12 @@ func (_u *ReleaseReadinessUpdateOne) check() error {
 	return nil
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *ReleaseReadinessUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *ReleaseReadinessUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *ReleaseReadinessUpdateOne) sqlSave(ctx context.Context) (_node *ReleaseReadiness, err error) {
 	if err := _u.check(); err != nil {
 		return _node, err
@@ -563,6 +578,7 @@ func (_u *ReleaseReadinessUpdateOne) sqlSave(ctx context.Context) (_node *Releas
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(releasereadiness.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &ReleaseReadiness{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

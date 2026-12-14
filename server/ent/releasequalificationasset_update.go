@@ -17,8 +17,9 @@ import (
 // ReleaseQualificationAssetUpdate is the builder for updating ReleaseQualificationAsset entities.
 type ReleaseQualificationAssetUpdate struct {
 	config
-	hooks    []Hook
-	mutation *ReleaseQualificationAssetMutation
+	hooks     []Hook
+	mutation  *ReleaseQualificationAssetMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the ReleaseQualificationAssetUpdate builder.
@@ -59,6 +60,12 @@ func (_u *ReleaseQualificationAssetUpdate) ExecX(ctx context.Context) {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *ReleaseQualificationAssetUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *ReleaseQualificationAssetUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *ReleaseQualificationAssetUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	_spec := sqlgraph.NewUpdateSpec(releasequalificationasset.Table, releasequalificationasset.Columns, sqlgraph.NewFieldSpec(releasequalificationasset.FieldID, field.TypeString))
 	if ps := _u.mutation.predicates; len(ps) > 0 {
@@ -68,6 +75,7 @@ func (_u *ReleaseQualificationAssetUpdate) sqlSave(ctx context.Context) (_node i
 			}
 		}
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{releasequalificationasset.Label}
@@ -83,9 +91,10 @@ func (_u *ReleaseQualificationAssetUpdate) sqlSave(ctx context.Context) (_node i
 // ReleaseQualificationAssetUpdateOne is the builder for updating a single ReleaseQualificationAsset entity.
 type ReleaseQualificationAssetUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *ReleaseQualificationAssetMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *ReleaseQualificationAssetMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Mutation returns the ReleaseQualificationAssetMutation object of the builder.
@@ -133,6 +142,12 @@ func (_u *ReleaseQualificationAssetUpdateOne) ExecX(ctx context.Context) {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *ReleaseQualificationAssetUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *ReleaseQualificationAssetUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *ReleaseQualificationAssetUpdateOne) sqlSave(ctx context.Context) (_node *ReleaseQualificationAsset, err error) {
 	_spec := sqlgraph.NewUpdateSpec(releasequalificationasset.Table, releasequalificationasset.Columns, sqlgraph.NewFieldSpec(releasequalificationasset.FieldID, field.TypeString))
 	id, ok := _u.mutation.ID()
@@ -159,6 +174,7 @@ func (_u *ReleaseQualificationAssetUpdateOne) sqlSave(ctx context.Context) (_nod
 			}
 		}
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &ReleaseQualificationAsset{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

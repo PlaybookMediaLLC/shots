@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"time"
 
+	"entgo.io/ent/dialect"
+	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/weeklydigestconfig"
@@ -18,6 +20,7 @@ type WeeklyDigestConfigCreate struct {
 	config
 	mutation *WeeklyDigestConfigMutation
 	hooks    []Hook
+	conflict []sql.ConflictOption
 }
 
 // SetOrganizationID sets the "organization_id" field.
@@ -389,6 +392,7 @@ func (_c *WeeklyDigestConfigCreate) createSpec() (*WeeklyDigestConfig, *sqlgraph
 		_node = &WeeklyDigestConfig{config: _c.config}
 		_spec = sqlgraph.NewCreateSpec(weeklydigestconfig.Table, sqlgraph.NewFieldSpec(weeklydigestconfig.FieldID, field.TypeString))
 	)
+	_spec.OnConflict = _c.conflict
 	if id, ok := _c.mutation.ID(); ok {
 		_node.ID = id
 		_spec.ID.Value = id
@@ -460,11 +464,559 @@ func (_c *WeeklyDigestConfigCreate) createSpec() (*WeeklyDigestConfig, *sqlgraph
 	return _node, _spec
 }
 
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.WeeklyDigestConfig.Create().
+//		SetOrganizationID(v).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.WeeklyDigestConfigUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *WeeklyDigestConfigCreate) OnConflict(opts ...sql.ConflictOption) *WeeklyDigestConfigUpsertOne {
+	_c.conflict = opts
+	return &WeeklyDigestConfigUpsertOne{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.WeeklyDigestConfig.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *WeeklyDigestConfigCreate) OnConflictColumns(columns ...string) *WeeklyDigestConfigUpsertOne {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &WeeklyDigestConfigUpsertOne{
+		create: _c,
+	}
+}
+
+type (
+	// WeeklyDigestConfigUpsertOne is the builder for "upsert"-ing
+	//  one WeeklyDigestConfig node.
+	WeeklyDigestConfigUpsertOne struct {
+		create *WeeklyDigestConfigCreate
+	}
+
+	// WeeklyDigestConfigUpsert is the "OnConflict" setter.
+	WeeklyDigestConfigUpsert struct {
+		*sql.UpdateSet
+	}
+)
+
+// SetEnabled sets the "enabled" field.
+func (u *WeeklyDigestConfigUpsert) SetEnabled(v bool) *WeeklyDigestConfigUpsert {
+	u.Set(weeklydigestconfig.FieldEnabled, v)
+	return u
+}
+
+// UpdateEnabled sets the "enabled" field to the value that was provided on create.
+func (u *WeeklyDigestConfigUpsert) UpdateEnabled() *WeeklyDigestConfigUpsert {
+	u.SetExcluded(weeklydigestconfig.FieldEnabled)
+	return u
+}
+
+// SetDayOfWeek sets the "day_of_week" field.
+func (u *WeeklyDigestConfigUpsert) SetDayOfWeek(v int) *WeeklyDigestConfigUpsert {
+	u.Set(weeklydigestconfig.FieldDayOfWeek, v)
+	return u
+}
+
+// UpdateDayOfWeek sets the "day_of_week" field to the value that was provided on create.
+func (u *WeeklyDigestConfigUpsert) UpdateDayOfWeek() *WeeklyDigestConfigUpsert {
+	u.SetExcluded(weeklydigestconfig.FieldDayOfWeek)
+	return u
+}
+
+// AddDayOfWeek adds v to the "day_of_week" field.
+func (u *WeeklyDigestConfigUpsert) AddDayOfWeek(v int) *WeeklyDigestConfigUpsert {
+	u.Add(weeklydigestconfig.FieldDayOfWeek, v)
+	return u
+}
+
+// SetLocalTime sets the "local_time" field.
+func (u *WeeklyDigestConfigUpsert) SetLocalTime(v string) *WeeklyDigestConfigUpsert {
+	u.Set(weeklydigestconfig.FieldLocalTime, v)
+	return u
+}
+
+// UpdateLocalTime sets the "local_time" field to the value that was provided on create.
+func (u *WeeklyDigestConfigUpsert) UpdateLocalTime() *WeeklyDigestConfigUpsert {
+	u.SetExcluded(weeklydigestconfig.FieldLocalTime)
+	return u
+}
+
+// SetTimeZone sets the "time_zone" field.
+func (u *WeeklyDigestConfigUpsert) SetTimeZone(v string) *WeeklyDigestConfigUpsert {
+	u.Set(weeklydigestconfig.FieldTimeZone, v)
+	return u
+}
+
+// UpdateTimeZone sets the "time_zone" field to the value that was provided on create.
+func (u *WeeklyDigestConfigUpsert) UpdateTimeZone() *WeeklyDigestConfigUpsert {
+	u.SetExcluded(weeklydigestconfig.FieldTimeZone)
+	return u
+}
+
+// SetPostsPerWeek sets the "posts_per_week" field.
+func (u *WeeklyDigestConfigUpsert) SetPostsPerWeek(v int) *WeeklyDigestConfigUpsert {
+	u.Set(weeklydigestconfig.FieldPostsPerWeek, v)
+	return u
+}
+
+// UpdatePostsPerWeek sets the "posts_per_week" field to the value that was provided on create.
+func (u *WeeklyDigestConfigUpsert) UpdatePostsPerWeek() *WeeklyDigestConfigUpsert {
+	u.SetExcluded(weeklydigestconfig.FieldPostsPerWeek)
+	return u
+}
+
+// AddPostsPerWeek adds v to the "posts_per_week" field.
+func (u *WeeklyDigestConfigUpsert) AddPostsPerWeek(v int) *WeeklyDigestConfigUpsert {
+	u.Add(weeklydigestconfig.FieldPostsPerWeek, v)
+	return u
+}
+
+// SetChannels sets the "channels" field.
+func (u *WeeklyDigestConfigUpsert) SetChannels(v []string) *WeeklyDigestConfigUpsert {
+	u.Set(weeklydigestconfig.FieldChannels, v)
+	return u
+}
+
+// UpdateChannels sets the "channels" field to the value that was provided on create.
+func (u *WeeklyDigestConfigUpsert) UpdateChannels() *WeeklyDigestConfigUpsert {
+	u.SetExcluded(weeklydigestconfig.FieldChannels)
+	return u
+}
+
+// SetIncludeGithubPrs sets the "include_github_prs" field.
+func (u *WeeklyDigestConfigUpsert) SetIncludeGithubPrs(v bool) *WeeklyDigestConfigUpsert {
+	u.Set(weeklydigestconfig.FieldIncludeGithubPrs, v)
+	return u
+}
+
+// UpdateIncludeGithubPrs sets the "include_github_prs" field to the value that was provided on create.
+func (u *WeeklyDigestConfigUpsert) UpdateIncludeGithubPrs() *WeeklyDigestConfigUpsert {
+	u.SetExcluded(weeklydigestconfig.FieldIncludeGithubPrs)
+	return u
+}
+
+// SetIncludeVoiceNotes sets the "include_voice_notes" field.
+func (u *WeeklyDigestConfigUpsert) SetIncludeVoiceNotes(v bool) *WeeklyDigestConfigUpsert {
+	u.Set(weeklydigestconfig.FieldIncludeVoiceNotes, v)
+	return u
+}
+
+// UpdateIncludeVoiceNotes sets the "include_voice_notes" field to the value that was provided on create.
+func (u *WeeklyDigestConfigUpsert) UpdateIncludeVoiceNotes() *WeeklyDigestConfigUpsert {
+	u.SetExcluded(weeklydigestconfig.FieldIncludeVoiceNotes)
+	return u
+}
+
+// SetIncludeReleases sets the "include_releases" field.
+func (u *WeeklyDigestConfigUpsert) SetIncludeReleases(v bool) *WeeklyDigestConfigUpsert {
+	u.Set(weeklydigestconfig.FieldIncludeReleases, v)
+	return u
+}
+
+// UpdateIncludeReleases sets the "include_releases" field to the value that was provided on create.
+func (u *WeeklyDigestConfigUpsert) UpdateIncludeReleases() *WeeklyDigestConfigUpsert {
+	u.SetExcluded(weeklydigestconfig.FieldIncludeReleases)
+	return u
+}
+
+// SetPausedUntil sets the "paused_until" field.
+func (u *WeeklyDigestConfigUpsert) SetPausedUntil(v time.Time) *WeeklyDigestConfigUpsert {
+	u.Set(weeklydigestconfig.FieldPausedUntil, v)
+	return u
+}
+
+// UpdatePausedUntil sets the "paused_until" field to the value that was provided on create.
+func (u *WeeklyDigestConfigUpsert) UpdatePausedUntil() *WeeklyDigestConfigUpsert {
+	u.SetExcluded(weeklydigestconfig.FieldPausedUntil)
+	return u
+}
+
+// ClearPausedUntil clears the value of the "paused_until" field.
+func (u *WeeklyDigestConfigUpsert) ClearPausedUntil() *WeeklyDigestConfigUpsert {
+	u.SetNull(weeklydigestconfig.FieldPausedUntil)
+	return u
+}
+
+// SetLastRunAt sets the "last_run_at" field.
+func (u *WeeklyDigestConfigUpsert) SetLastRunAt(v time.Time) *WeeklyDigestConfigUpsert {
+	u.Set(weeklydigestconfig.FieldLastRunAt, v)
+	return u
+}
+
+// UpdateLastRunAt sets the "last_run_at" field to the value that was provided on create.
+func (u *WeeklyDigestConfigUpsert) UpdateLastRunAt() *WeeklyDigestConfigUpsert {
+	u.SetExcluded(weeklydigestconfig.FieldLastRunAt)
+	return u
+}
+
+// ClearLastRunAt clears the value of the "last_run_at" field.
+func (u *WeeklyDigestConfigUpsert) ClearLastRunAt() *WeeklyDigestConfigUpsert {
+	u.SetNull(weeklydigestconfig.FieldLastRunAt)
+	return u
+}
+
+// SetNextRunAt sets the "next_run_at" field.
+func (u *WeeklyDigestConfigUpsert) SetNextRunAt(v time.Time) *WeeklyDigestConfigUpsert {
+	u.Set(weeklydigestconfig.FieldNextRunAt, v)
+	return u
+}
+
+// UpdateNextRunAt sets the "next_run_at" field to the value that was provided on create.
+func (u *WeeklyDigestConfigUpsert) UpdateNextRunAt() *WeeklyDigestConfigUpsert {
+	u.SetExcluded(weeklydigestconfig.FieldNextRunAt)
+	return u
+}
+
+// ClearNextRunAt clears the value of the "next_run_at" field.
+func (u *WeeklyDigestConfigUpsert) ClearNextRunAt() *WeeklyDigestConfigUpsert {
+	u.SetNull(weeklydigestconfig.FieldNextRunAt)
+	return u
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *WeeklyDigestConfigUpsert) SetUpdatedAt(v time.Time) *WeeklyDigestConfigUpsert {
+	u.Set(weeklydigestconfig.FieldUpdatedAt, v)
+	return u
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *WeeklyDigestConfigUpsert) UpdateUpdatedAt() *WeeklyDigestConfigUpsert {
+	u.SetExcluded(weeklydigestconfig.FieldUpdatedAt)
+	return u
+}
+
+// UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
+// Using this option is equivalent to using:
+//
+//	client.WeeklyDigestConfig.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(weeklydigestconfig.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *WeeklyDigestConfigUpsertOne) UpdateNewValues() *WeeklyDigestConfigUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		if _, exists := u.create.mutation.ID(); exists {
+			s.SetIgnore(weeklydigestconfig.FieldID)
+		}
+		if _, exists := u.create.mutation.OrganizationID(); exists {
+			s.SetIgnore(weeklydigestconfig.FieldOrganizationID)
+		}
+		if _, exists := u.create.mutation.SocialSetID(); exists {
+			s.SetIgnore(weeklydigestconfig.FieldSocialSetID)
+		}
+		if _, exists := u.create.mutation.CreatedAt(); exists {
+			s.SetIgnore(weeklydigestconfig.FieldCreatedAt)
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.WeeklyDigestConfig.Create().
+//	    OnConflict(sql.ResolveWithIgnore()).
+//	    Exec(ctx)
+func (u *WeeklyDigestConfigUpsertOne) Ignore() *WeeklyDigestConfigUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *WeeklyDigestConfigUpsertOne) DoNothing() *WeeklyDigestConfigUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the WeeklyDigestConfigCreate.OnConflict
+// documentation for more info.
+func (u *WeeklyDigestConfigUpsertOne) Update(set func(*WeeklyDigestConfigUpsert)) *WeeklyDigestConfigUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&WeeklyDigestConfigUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetEnabled sets the "enabled" field.
+func (u *WeeklyDigestConfigUpsertOne) SetEnabled(v bool) *WeeklyDigestConfigUpsertOne {
+	return u.Update(func(s *WeeklyDigestConfigUpsert) {
+		s.SetEnabled(v)
+	})
+}
+
+// UpdateEnabled sets the "enabled" field to the value that was provided on create.
+func (u *WeeklyDigestConfigUpsertOne) UpdateEnabled() *WeeklyDigestConfigUpsertOne {
+	return u.Update(func(s *WeeklyDigestConfigUpsert) {
+		s.UpdateEnabled()
+	})
+}
+
+// SetDayOfWeek sets the "day_of_week" field.
+func (u *WeeklyDigestConfigUpsertOne) SetDayOfWeek(v int) *WeeklyDigestConfigUpsertOne {
+	return u.Update(func(s *WeeklyDigestConfigUpsert) {
+		s.SetDayOfWeek(v)
+	})
+}
+
+// AddDayOfWeek adds v to the "day_of_week" field.
+func (u *WeeklyDigestConfigUpsertOne) AddDayOfWeek(v int) *WeeklyDigestConfigUpsertOne {
+	return u.Update(func(s *WeeklyDigestConfigUpsert) {
+		s.AddDayOfWeek(v)
+	})
+}
+
+// UpdateDayOfWeek sets the "day_of_week" field to the value that was provided on create.
+func (u *WeeklyDigestConfigUpsertOne) UpdateDayOfWeek() *WeeklyDigestConfigUpsertOne {
+	return u.Update(func(s *WeeklyDigestConfigUpsert) {
+		s.UpdateDayOfWeek()
+	})
+}
+
+// SetLocalTime sets the "local_time" field.
+func (u *WeeklyDigestConfigUpsertOne) SetLocalTime(v string) *WeeklyDigestConfigUpsertOne {
+	return u.Update(func(s *WeeklyDigestConfigUpsert) {
+		s.SetLocalTime(v)
+	})
+}
+
+// UpdateLocalTime sets the "local_time" field to the value that was provided on create.
+func (u *WeeklyDigestConfigUpsertOne) UpdateLocalTime() *WeeklyDigestConfigUpsertOne {
+	return u.Update(func(s *WeeklyDigestConfigUpsert) {
+		s.UpdateLocalTime()
+	})
+}
+
+// SetTimeZone sets the "time_zone" field.
+func (u *WeeklyDigestConfigUpsertOne) SetTimeZone(v string) *WeeklyDigestConfigUpsertOne {
+	return u.Update(func(s *WeeklyDigestConfigUpsert) {
+		s.SetTimeZone(v)
+	})
+}
+
+// UpdateTimeZone sets the "time_zone" field to the value that was provided on create.
+func (u *WeeklyDigestConfigUpsertOne) UpdateTimeZone() *WeeklyDigestConfigUpsertOne {
+	return u.Update(func(s *WeeklyDigestConfigUpsert) {
+		s.UpdateTimeZone()
+	})
+}
+
+// SetPostsPerWeek sets the "posts_per_week" field.
+func (u *WeeklyDigestConfigUpsertOne) SetPostsPerWeek(v int) *WeeklyDigestConfigUpsertOne {
+	return u.Update(func(s *WeeklyDigestConfigUpsert) {
+		s.SetPostsPerWeek(v)
+	})
+}
+
+// AddPostsPerWeek adds v to the "posts_per_week" field.
+func (u *WeeklyDigestConfigUpsertOne) AddPostsPerWeek(v int) *WeeklyDigestConfigUpsertOne {
+	return u.Update(func(s *WeeklyDigestConfigUpsert) {
+		s.AddPostsPerWeek(v)
+	})
+}
+
+// UpdatePostsPerWeek sets the "posts_per_week" field to the value that was provided on create.
+func (u *WeeklyDigestConfigUpsertOne) UpdatePostsPerWeek() *WeeklyDigestConfigUpsertOne {
+	return u.Update(func(s *WeeklyDigestConfigUpsert) {
+		s.UpdatePostsPerWeek()
+	})
+}
+
+// SetChannels sets the "channels" field.
+func (u *WeeklyDigestConfigUpsertOne) SetChannels(v []string) *WeeklyDigestConfigUpsertOne {
+	return u.Update(func(s *WeeklyDigestConfigUpsert) {
+		s.SetChannels(v)
+	})
+}
+
+// UpdateChannels sets the "channels" field to the value that was provided on create.
+func (u *WeeklyDigestConfigUpsertOne) UpdateChannels() *WeeklyDigestConfigUpsertOne {
+	return u.Update(func(s *WeeklyDigestConfigUpsert) {
+		s.UpdateChannels()
+	})
+}
+
+// SetIncludeGithubPrs sets the "include_github_prs" field.
+func (u *WeeklyDigestConfigUpsertOne) SetIncludeGithubPrs(v bool) *WeeklyDigestConfigUpsertOne {
+	return u.Update(func(s *WeeklyDigestConfigUpsert) {
+		s.SetIncludeGithubPrs(v)
+	})
+}
+
+// UpdateIncludeGithubPrs sets the "include_github_prs" field to the value that was provided on create.
+func (u *WeeklyDigestConfigUpsertOne) UpdateIncludeGithubPrs() *WeeklyDigestConfigUpsertOne {
+	return u.Update(func(s *WeeklyDigestConfigUpsert) {
+		s.UpdateIncludeGithubPrs()
+	})
+}
+
+// SetIncludeVoiceNotes sets the "include_voice_notes" field.
+func (u *WeeklyDigestConfigUpsertOne) SetIncludeVoiceNotes(v bool) *WeeklyDigestConfigUpsertOne {
+	return u.Update(func(s *WeeklyDigestConfigUpsert) {
+		s.SetIncludeVoiceNotes(v)
+	})
+}
+
+// UpdateIncludeVoiceNotes sets the "include_voice_notes" field to the value that was provided on create.
+func (u *WeeklyDigestConfigUpsertOne) UpdateIncludeVoiceNotes() *WeeklyDigestConfigUpsertOne {
+	return u.Update(func(s *WeeklyDigestConfigUpsert) {
+		s.UpdateIncludeVoiceNotes()
+	})
+}
+
+// SetIncludeReleases sets the "include_releases" field.
+func (u *WeeklyDigestConfigUpsertOne) SetIncludeReleases(v bool) *WeeklyDigestConfigUpsertOne {
+	return u.Update(func(s *WeeklyDigestConfigUpsert) {
+		s.SetIncludeReleases(v)
+	})
+}
+
+// UpdateIncludeReleases sets the "include_releases" field to the value that was provided on create.
+func (u *WeeklyDigestConfigUpsertOne) UpdateIncludeReleases() *WeeklyDigestConfigUpsertOne {
+	return u.Update(func(s *WeeklyDigestConfigUpsert) {
+		s.UpdateIncludeReleases()
+	})
+}
+
+// SetPausedUntil sets the "paused_until" field.
+func (u *WeeklyDigestConfigUpsertOne) SetPausedUntil(v time.Time) *WeeklyDigestConfigUpsertOne {
+	return u.Update(func(s *WeeklyDigestConfigUpsert) {
+		s.SetPausedUntil(v)
+	})
+}
+
+// UpdatePausedUntil sets the "paused_until" field to the value that was provided on create.
+func (u *WeeklyDigestConfigUpsertOne) UpdatePausedUntil() *WeeklyDigestConfigUpsertOne {
+	return u.Update(func(s *WeeklyDigestConfigUpsert) {
+		s.UpdatePausedUntil()
+	})
+}
+
+// ClearPausedUntil clears the value of the "paused_until" field.
+func (u *WeeklyDigestConfigUpsertOne) ClearPausedUntil() *WeeklyDigestConfigUpsertOne {
+	return u.Update(func(s *WeeklyDigestConfigUpsert) {
+		s.ClearPausedUntil()
+	})
+}
+
+// SetLastRunAt sets the "last_run_at" field.
+func (u *WeeklyDigestConfigUpsertOne) SetLastRunAt(v time.Time) *WeeklyDigestConfigUpsertOne {
+	return u.Update(func(s *WeeklyDigestConfigUpsert) {
+		s.SetLastRunAt(v)
+	})
+}
+
+// UpdateLastRunAt sets the "last_run_at" field to the value that was provided on create.
+func (u *WeeklyDigestConfigUpsertOne) UpdateLastRunAt() *WeeklyDigestConfigUpsertOne {
+	return u.Update(func(s *WeeklyDigestConfigUpsert) {
+		s.UpdateLastRunAt()
+	})
+}
+
+// ClearLastRunAt clears the value of the "last_run_at" field.
+func (u *WeeklyDigestConfigUpsertOne) ClearLastRunAt() *WeeklyDigestConfigUpsertOne {
+	return u.Update(func(s *WeeklyDigestConfigUpsert) {
+		s.ClearLastRunAt()
+	})
+}
+
+// SetNextRunAt sets the "next_run_at" field.
+func (u *WeeklyDigestConfigUpsertOne) SetNextRunAt(v time.Time) *WeeklyDigestConfigUpsertOne {
+	return u.Update(func(s *WeeklyDigestConfigUpsert) {
+		s.SetNextRunAt(v)
+	})
+}
+
+// UpdateNextRunAt sets the "next_run_at" field to the value that was provided on create.
+func (u *WeeklyDigestConfigUpsertOne) UpdateNextRunAt() *WeeklyDigestConfigUpsertOne {
+	return u.Update(func(s *WeeklyDigestConfigUpsert) {
+		s.UpdateNextRunAt()
+	})
+}
+
+// ClearNextRunAt clears the value of the "next_run_at" field.
+func (u *WeeklyDigestConfigUpsertOne) ClearNextRunAt() *WeeklyDigestConfigUpsertOne {
+	return u.Update(func(s *WeeklyDigestConfigUpsert) {
+		s.ClearNextRunAt()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *WeeklyDigestConfigUpsertOne) SetUpdatedAt(v time.Time) *WeeklyDigestConfigUpsertOne {
+	return u.Update(func(s *WeeklyDigestConfigUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *WeeklyDigestConfigUpsertOne) UpdateUpdatedAt() *WeeklyDigestConfigUpsertOne {
+	return u.Update(func(s *WeeklyDigestConfigUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *WeeklyDigestConfigUpsertOne) Exec(ctx context.Context) error {
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for WeeklyDigestConfigCreate.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *WeeklyDigestConfigUpsertOne) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// Exec executes the UPSERT query and returns the inserted/updated ID.
+func (u *WeeklyDigestConfigUpsertOne) ID(ctx context.Context) (id string, err error) {
+	if u.create.driver.Dialect() == dialect.MySQL {
+		// In case of "ON CONFLICT", there is no way to get back non-numeric ID
+		// fields from the database since MySQL does not support the RETURNING clause.
+		return id, errors.New("ent: WeeklyDigestConfigUpsertOne.ID is not supported by MySQL driver. Use WeeklyDigestConfigUpsertOne.Exec instead")
+	}
+	node, err := u.create.Save(ctx)
+	if err != nil {
+		return id, err
+	}
+	return node.ID, nil
+}
+
+// IDX is like ID, but panics if an error occurs.
+func (u *WeeklyDigestConfigUpsertOne) IDX(ctx context.Context) string {
+	id, err := u.ID(ctx)
+	if err != nil {
+		panic(err)
+	}
+	return id
+}
+
 // WeeklyDigestConfigCreateBulk is the builder for creating many WeeklyDigestConfig entities in bulk.
 type WeeklyDigestConfigCreateBulk struct {
 	config
 	err      error
 	builders []*WeeklyDigestConfigCreate
+	conflict []sql.ConflictOption
 }
 
 // Save creates the WeeklyDigestConfig entities in the database.
@@ -494,6 +1046,7 @@ func (_c *WeeklyDigestConfigCreateBulk) Save(ctx context.Context) ([]*WeeklyDige
 					_, err = mutators[i+1].Mutate(root, _c.builders[i+1].mutation)
 				} else {
 					spec := &sqlgraph.BatchCreateSpec{Nodes: specs}
+					spec.OnConflict = _c.conflict
 					// Invoke the actual operation on the latest mutation in the chain.
 					if err = sqlgraph.BatchCreate(ctx, _c.driver, spec); err != nil {
 						if sqlgraph.IsConstraintError(err) {
@@ -540,6 +1093,346 @@ func (_c *WeeklyDigestConfigCreateBulk) Exec(ctx context.Context) error {
 // ExecX is like Exec, but panics if an error occurs.
 func (_c *WeeklyDigestConfigCreateBulk) ExecX(ctx context.Context) {
 	if err := _c.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.WeeklyDigestConfig.CreateBulk(builders...).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.WeeklyDigestConfigUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *WeeklyDigestConfigCreateBulk) OnConflict(opts ...sql.ConflictOption) *WeeklyDigestConfigUpsertBulk {
+	_c.conflict = opts
+	return &WeeklyDigestConfigUpsertBulk{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.WeeklyDigestConfig.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *WeeklyDigestConfigCreateBulk) OnConflictColumns(columns ...string) *WeeklyDigestConfigUpsertBulk {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &WeeklyDigestConfigUpsertBulk{
+		create: _c,
+	}
+}
+
+// WeeklyDigestConfigUpsertBulk is the builder for "upsert"-ing
+// a bulk of WeeklyDigestConfig nodes.
+type WeeklyDigestConfigUpsertBulk struct {
+	create *WeeklyDigestConfigCreateBulk
+}
+
+// UpdateNewValues updates the mutable fields using the new values that
+// were set on create. Using this option is equivalent to using:
+//
+//	client.WeeklyDigestConfig.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(weeklydigestconfig.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *WeeklyDigestConfigUpsertBulk) UpdateNewValues() *WeeklyDigestConfigUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		for _, b := range u.create.builders {
+			if _, exists := b.mutation.ID(); exists {
+				s.SetIgnore(weeklydigestconfig.FieldID)
+			}
+			if _, exists := b.mutation.OrganizationID(); exists {
+				s.SetIgnore(weeklydigestconfig.FieldOrganizationID)
+			}
+			if _, exists := b.mutation.SocialSetID(); exists {
+				s.SetIgnore(weeklydigestconfig.FieldSocialSetID)
+			}
+			if _, exists := b.mutation.CreatedAt(); exists {
+				s.SetIgnore(weeklydigestconfig.FieldCreatedAt)
+			}
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.WeeklyDigestConfig.Create().
+//		OnConflict(sql.ResolveWithIgnore()).
+//		Exec(ctx)
+func (u *WeeklyDigestConfigUpsertBulk) Ignore() *WeeklyDigestConfigUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *WeeklyDigestConfigUpsertBulk) DoNothing() *WeeklyDigestConfigUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the WeeklyDigestConfigCreateBulk.OnConflict
+// documentation for more info.
+func (u *WeeklyDigestConfigUpsertBulk) Update(set func(*WeeklyDigestConfigUpsert)) *WeeklyDigestConfigUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&WeeklyDigestConfigUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetEnabled sets the "enabled" field.
+func (u *WeeklyDigestConfigUpsertBulk) SetEnabled(v bool) *WeeklyDigestConfigUpsertBulk {
+	return u.Update(func(s *WeeklyDigestConfigUpsert) {
+		s.SetEnabled(v)
+	})
+}
+
+// UpdateEnabled sets the "enabled" field to the value that was provided on create.
+func (u *WeeklyDigestConfigUpsertBulk) UpdateEnabled() *WeeklyDigestConfigUpsertBulk {
+	return u.Update(func(s *WeeklyDigestConfigUpsert) {
+		s.UpdateEnabled()
+	})
+}
+
+// SetDayOfWeek sets the "day_of_week" field.
+func (u *WeeklyDigestConfigUpsertBulk) SetDayOfWeek(v int) *WeeklyDigestConfigUpsertBulk {
+	return u.Update(func(s *WeeklyDigestConfigUpsert) {
+		s.SetDayOfWeek(v)
+	})
+}
+
+// AddDayOfWeek adds v to the "day_of_week" field.
+func (u *WeeklyDigestConfigUpsertBulk) AddDayOfWeek(v int) *WeeklyDigestConfigUpsertBulk {
+	return u.Update(func(s *WeeklyDigestConfigUpsert) {
+		s.AddDayOfWeek(v)
+	})
+}
+
+// UpdateDayOfWeek sets the "day_of_week" field to the value that was provided on create.
+func (u *WeeklyDigestConfigUpsertBulk) UpdateDayOfWeek() *WeeklyDigestConfigUpsertBulk {
+	return u.Update(func(s *WeeklyDigestConfigUpsert) {
+		s.UpdateDayOfWeek()
+	})
+}
+
+// SetLocalTime sets the "local_time" field.
+func (u *WeeklyDigestConfigUpsertBulk) SetLocalTime(v string) *WeeklyDigestConfigUpsertBulk {
+	return u.Update(func(s *WeeklyDigestConfigUpsert) {
+		s.SetLocalTime(v)
+	})
+}
+
+// UpdateLocalTime sets the "local_time" field to the value that was provided on create.
+func (u *WeeklyDigestConfigUpsertBulk) UpdateLocalTime() *WeeklyDigestConfigUpsertBulk {
+	return u.Update(func(s *WeeklyDigestConfigUpsert) {
+		s.UpdateLocalTime()
+	})
+}
+
+// SetTimeZone sets the "time_zone" field.
+func (u *WeeklyDigestConfigUpsertBulk) SetTimeZone(v string) *WeeklyDigestConfigUpsertBulk {
+	return u.Update(func(s *WeeklyDigestConfigUpsert) {
+		s.SetTimeZone(v)
+	})
+}
+
+// UpdateTimeZone sets the "time_zone" field to the value that was provided on create.
+func (u *WeeklyDigestConfigUpsertBulk) UpdateTimeZone() *WeeklyDigestConfigUpsertBulk {
+	return u.Update(func(s *WeeklyDigestConfigUpsert) {
+		s.UpdateTimeZone()
+	})
+}
+
+// SetPostsPerWeek sets the "posts_per_week" field.
+func (u *WeeklyDigestConfigUpsertBulk) SetPostsPerWeek(v int) *WeeklyDigestConfigUpsertBulk {
+	return u.Update(func(s *WeeklyDigestConfigUpsert) {
+		s.SetPostsPerWeek(v)
+	})
+}
+
+// AddPostsPerWeek adds v to the "posts_per_week" field.
+func (u *WeeklyDigestConfigUpsertBulk) AddPostsPerWeek(v int) *WeeklyDigestConfigUpsertBulk {
+	return u.Update(func(s *WeeklyDigestConfigUpsert) {
+		s.AddPostsPerWeek(v)
+	})
+}
+
+// UpdatePostsPerWeek sets the "posts_per_week" field to the value that was provided on create.
+func (u *WeeklyDigestConfigUpsertBulk) UpdatePostsPerWeek() *WeeklyDigestConfigUpsertBulk {
+	return u.Update(func(s *WeeklyDigestConfigUpsert) {
+		s.UpdatePostsPerWeek()
+	})
+}
+
+// SetChannels sets the "channels" field.
+func (u *WeeklyDigestConfigUpsertBulk) SetChannels(v []string) *WeeklyDigestConfigUpsertBulk {
+	return u.Update(func(s *WeeklyDigestConfigUpsert) {
+		s.SetChannels(v)
+	})
+}
+
+// UpdateChannels sets the "channels" field to the value that was provided on create.
+func (u *WeeklyDigestConfigUpsertBulk) UpdateChannels() *WeeklyDigestConfigUpsertBulk {
+	return u.Update(func(s *WeeklyDigestConfigUpsert) {
+		s.UpdateChannels()
+	})
+}
+
+// SetIncludeGithubPrs sets the "include_github_prs" field.
+func (u *WeeklyDigestConfigUpsertBulk) SetIncludeGithubPrs(v bool) *WeeklyDigestConfigUpsertBulk {
+	return u.Update(func(s *WeeklyDigestConfigUpsert) {
+		s.SetIncludeGithubPrs(v)
+	})
+}
+
+// UpdateIncludeGithubPrs sets the "include_github_prs" field to the value that was provided on create.
+func (u *WeeklyDigestConfigUpsertBulk) UpdateIncludeGithubPrs() *WeeklyDigestConfigUpsertBulk {
+	return u.Update(func(s *WeeklyDigestConfigUpsert) {
+		s.UpdateIncludeGithubPrs()
+	})
+}
+
+// SetIncludeVoiceNotes sets the "include_voice_notes" field.
+func (u *WeeklyDigestConfigUpsertBulk) SetIncludeVoiceNotes(v bool) *WeeklyDigestConfigUpsertBulk {
+	return u.Update(func(s *WeeklyDigestConfigUpsert) {
+		s.SetIncludeVoiceNotes(v)
+	})
+}
+
+// UpdateIncludeVoiceNotes sets the "include_voice_notes" field to the value that was provided on create.
+func (u *WeeklyDigestConfigUpsertBulk) UpdateIncludeVoiceNotes() *WeeklyDigestConfigUpsertBulk {
+	return u.Update(func(s *WeeklyDigestConfigUpsert) {
+		s.UpdateIncludeVoiceNotes()
+	})
+}
+
+// SetIncludeReleases sets the "include_releases" field.
+func (u *WeeklyDigestConfigUpsertBulk) SetIncludeReleases(v bool) *WeeklyDigestConfigUpsertBulk {
+	return u.Update(func(s *WeeklyDigestConfigUpsert) {
+		s.SetIncludeReleases(v)
+	})
+}
+
+// UpdateIncludeReleases sets the "include_releases" field to the value that was provided on create.
+func (u *WeeklyDigestConfigUpsertBulk) UpdateIncludeReleases() *WeeklyDigestConfigUpsertBulk {
+	return u.Update(func(s *WeeklyDigestConfigUpsert) {
+		s.UpdateIncludeReleases()
+	})
+}
+
+// SetPausedUntil sets the "paused_until" field.
+func (u *WeeklyDigestConfigUpsertBulk) SetPausedUntil(v time.Time) *WeeklyDigestConfigUpsertBulk {
+	return u.Update(func(s *WeeklyDigestConfigUpsert) {
+		s.SetPausedUntil(v)
+	})
+}
+
+// UpdatePausedUntil sets the "paused_until" field to the value that was provided on create.
+func (u *WeeklyDigestConfigUpsertBulk) UpdatePausedUntil() *WeeklyDigestConfigUpsertBulk {
+	return u.Update(func(s *WeeklyDigestConfigUpsert) {
+		s.UpdatePausedUntil()
+	})
+}
+
+// ClearPausedUntil clears the value of the "paused_until" field.
+func (u *WeeklyDigestConfigUpsertBulk) ClearPausedUntil() *WeeklyDigestConfigUpsertBulk {
+	return u.Update(func(s *WeeklyDigestConfigUpsert) {
+		s.ClearPausedUntil()
+	})
+}
+
+// SetLastRunAt sets the "last_run_at" field.
+func (u *WeeklyDigestConfigUpsertBulk) SetLastRunAt(v time.Time) *WeeklyDigestConfigUpsertBulk {
+	return u.Update(func(s *WeeklyDigestConfigUpsert) {
+		s.SetLastRunAt(v)
+	})
+}
+
+// UpdateLastRunAt sets the "last_run_at" field to the value that was provided on create.
+func (u *WeeklyDigestConfigUpsertBulk) UpdateLastRunAt() *WeeklyDigestConfigUpsertBulk {
+	return u.Update(func(s *WeeklyDigestConfigUpsert) {
+		s.UpdateLastRunAt()
+	})
+}
+
+// ClearLastRunAt clears the value of the "last_run_at" field.
+func (u *WeeklyDigestConfigUpsertBulk) ClearLastRunAt() *WeeklyDigestConfigUpsertBulk {
+	return u.Update(func(s *WeeklyDigestConfigUpsert) {
+		s.ClearLastRunAt()
+	})
+}
+
+// SetNextRunAt sets the "next_run_at" field.
+func (u *WeeklyDigestConfigUpsertBulk) SetNextRunAt(v time.Time) *WeeklyDigestConfigUpsertBulk {
+	return u.Update(func(s *WeeklyDigestConfigUpsert) {
+		s.SetNextRunAt(v)
+	})
+}
+
+// UpdateNextRunAt sets the "next_run_at" field to the value that was provided on create.
+func (u *WeeklyDigestConfigUpsertBulk) UpdateNextRunAt() *WeeklyDigestConfigUpsertBulk {
+	return u.Update(func(s *WeeklyDigestConfigUpsert) {
+		s.UpdateNextRunAt()
+	})
+}
+
+// ClearNextRunAt clears the value of the "next_run_at" field.
+func (u *WeeklyDigestConfigUpsertBulk) ClearNextRunAt() *WeeklyDigestConfigUpsertBulk {
+	return u.Update(func(s *WeeklyDigestConfigUpsert) {
+		s.ClearNextRunAt()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *WeeklyDigestConfigUpsertBulk) SetUpdatedAt(v time.Time) *WeeklyDigestConfigUpsertBulk {
+	return u.Update(func(s *WeeklyDigestConfigUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *WeeklyDigestConfigUpsertBulk) UpdateUpdatedAt() *WeeklyDigestConfigUpsertBulk {
+	return u.Update(func(s *WeeklyDigestConfigUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *WeeklyDigestConfigUpsertBulk) Exec(ctx context.Context) error {
+	if u.create.err != nil {
+		return u.create.err
+	}
+	for i, b := range u.create.builders {
+		if len(b.conflict) != 0 {
+			return fmt.Errorf("ent: OnConflict was set for builder %d. Set it on the WeeklyDigestConfigCreateBulk instead", i)
+		}
+	}
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for WeeklyDigestConfigCreateBulk.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *WeeklyDigestConfigUpsertBulk) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
 		panic(err)
 	}
 }

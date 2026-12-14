@@ -17,8 +17,9 @@ import (
 // SocialSetWritingSampleUpdate is the builder for updating SocialSetWritingSample entities.
 type SocialSetWritingSampleUpdate struct {
 	config
-	hooks    []Hook
-	mutation *SocialSetWritingSampleMutation
+	hooks     []Hook
+	mutation  *SocialSetWritingSampleMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the SocialSetWritingSampleUpdate builder.
@@ -59,6 +60,12 @@ func (_u *SocialSetWritingSampleUpdate) ExecX(ctx context.Context) {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *SocialSetWritingSampleUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *SocialSetWritingSampleUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *SocialSetWritingSampleUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	_spec := sqlgraph.NewUpdateSpec(socialsetwritingsample.Table, socialsetwritingsample.Columns, sqlgraph.NewFieldSpec(socialsetwritingsample.FieldID, field.TypeString))
 	if ps := _u.mutation.predicates; len(ps) > 0 {
@@ -74,6 +81,7 @@ func (_u *SocialSetWritingSampleUpdate) sqlSave(ctx context.Context) (_node int,
 	if _u.mutation.CreatedByUserIDCleared() {
 		_spec.ClearField(socialsetwritingsample.FieldCreatedByUserID, field.TypeString)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{socialsetwritingsample.Label}
@@ -89,9 +97,10 @@ func (_u *SocialSetWritingSampleUpdate) sqlSave(ctx context.Context) (_node int,
 // SocialSetWritingSampleUpdateOne is the builder for updating a single SocialSetWritingSample entity.
 type SocialSetWritingSampleUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *SocialSetWritingSampleMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *SocialSetWritingSampleMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Mutation returns the SocialSetWritingSampleMutation object of the builder.
@@ -139,6 +148,12 @@ func (_u *SocialSetWritingSampleUpdateOne) ExecX(ctx context.Context) {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *SocialSetWritingSampleUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *SocialSetWritingSampleUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *SocialSetWritingSampleUpdateOne) sqlSave(ctx context.Context) (_node *SocialSetWritingSample, err error) {
 	_spec := sqlgraph.NewUpdateSpec(socialsetwritingsample.Table, socialsetwritingsample.Columns, sqlgraph.NewFieldSpec(socialsetwritingsample.FieldID, field.TypeString))
 	id, ok := _u.mutation.ID()
@@ -171,6 +186,7 @@ func (_u *SocialSetWritingSampleUpdateOne) sqlSave(ctx context.Context) (_node *
 	if _u.mutation.CreatedByUserIDCleared() {
 		_spec.ClearField(socialsetwritingsample.FieldCreatedByUserID, field.TypeString)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &SocialSetWritingSample{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

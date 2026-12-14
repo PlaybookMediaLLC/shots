@@ -18,8 +18,9 @@ import (
 // CommunicationRecipientUpdate is the builder for updating CommunicationRecipient entities.
 type CommunicationRecipientUpdate struct {
 	config
-	hooks    []Hook
-	mutation *CommunicationRecipientMutation
+	hooks     []Hook
+	mutation  *CommunicationRecipientMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the CommunicationRecipientUpdate builder.
@@ -154,6 +155,12 @@ func (_u *CommunicationRecipientUpdate) ExecX(ctx context.Context) {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *CommunicationRecipientUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *CommunicationRecipientUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *CommunicationRecipientUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	_spec := sqlgraph.NewUpdateSpec(communicationrecipient.Table, communicationrecipient.Columns, sqlgraph.NewFieldSpec(communicationrecipient.FieldID, field.TypeString))
 	if ps := _u.mutation.predicates; len(ps) > 0 {
@@ -190,6 +197,7 @@ func (_u *CommunicationRecipientUpdate) sqlSave(ctx context.Context) (_node int,
 	if _u.mutation.FailureCodeCleared() {
 		_spec.ClearField(communicationrecipient.FieldFailureCode, field.TypeString)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{communicationrecipient.Label}
@@ -205,9 +213,10 @@ func (_u *CommunicationRecipientUpdate) sqlSave(ctx context.Context) (_node int,
 // CommunicationRecipientUpdateOne is the builder for updating a single CommunicationRecipient entity.
 type CommunicationRecipientUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *CommunicationRecipientMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *CommunicationRecipientMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // SetSubscriberID sets the "subscriber_id" field.
@@ -349,6 +358,12 @@ func (_u *CommunicationRecipientUpdateOne) ExecX(ctx context.Context) {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *CommunicationRecipientUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *CommunicationRecipientUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *CommunicationRecipientUpdateOne) sqlSave(ctx context.Context) (_node *CommunicationRecipient, err error) {
 	_spec := sqlgraph.NewUpdateSpec(communicationrecipient.Table, communicationrecipient.Columns, sqlgraph.NewFieldSpec(communicationrecipient.FieldID, field.TypeString))
 	id, ok := _u.mutation.ID()
@@ -402,6 +417,7 @@ func (_u *CommunicationRecipientUpdateOne) sqlSave(ctx context.Context) (_node *
 	if _u.mutation.FailureCodeCleared() {
 		_spec.ClearField(communicationrecipient.FieldFailureCode, field.TypeString)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &CommunicationRecipient{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

@@ -17,8 +17,9 @@ import (
 // KitReviewDecisionUpdate is the builder for updating KitReviewDecision entities.
 type KitReviewDecisionUpdate struct {
 	config
-	hooks    []Hook
-	mutation *KitReviewDecisionMutation
+	hooks     []Hook
+	mutation  *KitReviewDecisionMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the KitReviewDecisionUpdate builder.
@@ -59,6 +60,12 @@ func (_u *KitReviewDecisionUpdate) ExecX(ctx context.Context) {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *KitReviewDecisionUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *KitReviewDecisionUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *KitReviewDecisionUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	_spec := sqlgraph.NewUpdateSpec(kitreviewdecision.Table, kitreviewdecision.Columns, sqlgraph.NewFieldSpec(kitreviewdecision.FieldID, field.TypeString))
 	if ps := _u.mutation.predicates; len(ps) > 0 {
@@ -68,6 +75,7 @@ func (_u *KitReviewDecisionUpdate) sqlSave(ctx context.Context) (_node int, err 
 			}
 		}
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{kitreviewdecision.Label}
@@ -83,9 +91,10 @@ func (_u *KitReviewDecisionUpdate) sqlSave(ctx context.Context) (_node int, err 
 // KitReviewDecisionUpdateOne is the builder for updating a single KitReviewDecision entity.
 type KitReviewDecisionUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *KitReviewDecisionMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *KitReviewDecisionMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Mutation returns the KitReviewDecisionMutation object of the builder.
@@ -133,6 +142,12 @@ func (_u *KitReviewDecisionUpdateOne) ExecX(ctx context.Context) {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *KitReviewDecisionUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *KitReviewDecisionUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *KitReviewDecisionUpdateOne) sqlSave(ctx context.Context) (_node *KitReviewDecision, err error) {
 	_spec := sqlgraph.NewUpdateSpec(kitreviewdecision.Table, kitreviewdecision.Columns, sqlgraph.NewFieldSpec(kitreviewdecision.FieldID, field.TypeString))
 	id, ok := _u.mutation.ID()
@@ -159,6 +174,7 @@ func (_u *KitReviewDecisionUpdateOne) sqlSave(ctx context.Context) (_node *KitRe
 			}
 		}
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &KitReviewDecision{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

@@ -6,6 +6,8 @@ import (
 	"entgo.io/ent/schema"
 	"entgo.io/ent/schema/field"
 	"entgo.io/ent/schema/index"
+
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/schema/entmeta"
 )
 
 // These models mirror the durable, disabled-by-default Auto-DM ledger. Claims
@@ -17,7 +19,7 @@ func (PlatformAutoDMCampaign) Annotations() []schema.Annotation {
 }
 func (PlatformAutoDMCampaign) Fields() []ent.Field {
 	return []ent.Field{
-		field.String("id"), field.String("organization_id").StorageKey("organizationId"), field.String("account_id"), field.String("post_id"), field.JSON("snapshot", map[string]any{}), field.Time("published_at"), field.Bool("disabled").Default(false), field.Bool("source_removed").Default(false),
+		field.String("id").Immutable(), field.String("organization_id").StorageKey("organizationId"), field.String("account_id"), field.String("post_id"), field.JSON("snapshot", map[string]any{}), field.Time("published_at"), field.Bool("disabled").Default(false), field.Bool("source_removed").Default(false),
 	}
 }
 func (PlatformAutoDMCampaign) Indexes() []ent.Index {
@@ -27,11 +29,14 @@ func (PlatformAutoDMCampaign) Indexes() []ent.Index {
 type PlatformAutoDMRecipient struct{ ent.Schema }
 
 func (PlatformAutoDMRecipient) Annotations() []schema.Annotation {
-	return []schema.Annotation{entsql.Annotation{Table: "platform_auto_dm_recipient"}}
+	return []schema.Annotation{
+		entsql.Annotation{Table: "platform_auto_dm_recipient"},
+		entmeta.TenantIndexExempt("child ledger rows are indexed by unique (campaign_id, recipient_id) under a tenant-owned campaign"),
+	}
 }
 func (PlatformAutoDMRecipient) Fields() []ent.Field {
 	return []ent.Field{
-		field.String("id"), field.String("organization_id").StorageKey("organizationId"), field.String("account_id"), field.String("campaign_id"), field.String("recipient_id"), field.JSON("snapshot", map[string]any{}), field.Time("observed_at"),
+		field.String("id").Immutable(), field.String("organization_id").StorageKey("organizationId"), field.String("account_id"), field.String("campaign_id"), field.String("recipient_id"), field.JSON("snapshot", map[string]any{}), field.Time("observed_at"),
 	}
 }
 func (PlatformAutoDMRecipient) Indexes() []ent.Index {
@@ -45,7 +50,7 @@ func (PlatformAutoDMOptOut) Annotations() []schema.Annotation {
 }
 func (PlatformAutoDMOptOut) Fields() []ent.Field {
 	return []ent.Field{
-		field.String("id"), field.String("account_id"), field.String("recipient_id"), field.String("evidence_id"), field.Time("observed_at"),
+		field.String("id").Immutable(), field.String("account_id"), field.String("recipient_id"), field.String("evidence_id"), field.Time("observed_at"),
 	}
 }
 func (PlatformAutoDMOptOut) Indexes() []ent.Index {
@@ -55,11 +60,14 @@ func (PlatformAutoDMOptOut) Indexes() []ent.Index {
 type PlatformAutoDMDelivery struct{ ent.Schema }
 
 func (PlatformAutoDMDelivery) Annotations() []schema.Annotation {
-	return []schema.Annotation{entsql.Annotation{Table: "platform_auto_dm_delivery"}}
+	return []schema.Annotation{
+		entsql.Annotation{Table: "platform_auto_dm_delivery"},
+		entmeta.TenantIndexExempt("delivery ledger rows are indexed by unique (campaign_id, recipient_id) and (account_id, created_at)"),
+	}
 }
 func (PlatformAutoDMDelivery) Fields() []ent.Field {
 	return []ent.Field{
-		field.String("id"), field.String("organization_id").StorageKey("organizationId"), field.String("account_id"), field.String("campaign_id"), field.String("recipient_id"), field.Enum("status").Values("reserved", "sent", "unknown").Default("reserved"), field.String("remote_id").Default(""), field.Time("created_at"),
+		field.String("id").Immutable(), field.String("organization_id").StorageKey("organizationId"), field.String("account_id"), field.String("campaign_id"), field.String("recipient_id"), field.Enum("status").Values("reserved", "sent", "unknown").Default("reserved"), field.String("remote_id").Default(""), field.Time("created_at"),
 	}
 }
 func (PlatformAutoDMDelivery) Indexes() []ent.Index {

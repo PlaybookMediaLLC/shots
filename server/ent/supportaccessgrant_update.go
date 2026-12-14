@@ -18,8 +18,9 @@ import (
 // SupportAccessGrantUpdate is the builder for updating SupportAccessGrant entities.
 type SupportAccessGrantUpdate struct {
 	config
-	hooks    []Hook
-	mutation *SupportAccessGrantMutation
+	hooks     []Hook
+	mutation  *SupportAccessGrantMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the SupportAccessGrantUpdate builder.
@@ -122,6 +123,12 @@ func (_u *SupportAccessGrantUpdate) ExecX(ctx context.Context) {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *SupportAccessGrantUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *SupportAccessGrantUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *SupportAccessGrantUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	_spec := sqlgraph.NewUpdateSpec(supportaccessgrant.Table, supportaccessgrant.Columns, sqlgraph.NewFieldSpec(supportaccessgrant.FieldID, field.TypeString))
 	if ps := _u.mutation.predicates; len(ps) > 0 {
@@ -146,6 +153,7 @@ func (_u *SupportAccessGrantUpdate) sqlSave(ctx context.Context) (_node int, err
 	if _u.mutation.RevokedAtCleared() {
 		_spec.ClearField(supportaccessgrant.FieldRevokedAt, field.TypeTime)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{supportaccessgrant.Label}
@@ -161,9 +169,10 @@ func (_u *SupportAccessGrantUpdate) sqlSave(ctx context.Context) (_node int, err
 // SupportAccessGrantUpdateOne is the builder for updating a single SupportAccessGrant entity.
 type SupportAccessGrantUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *SupportAccessGrantMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *SupportAccessGrantMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // SetScope sets the "scope" field.
@@ -273,6 +282,12 @@ func (_u *SupportAccessGrantUpdateOne) ExecX(ctx context.Context) {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *SupportAccessGrantUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *SupportAccessGrantUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *SupportAccessGrantUpdateOne) sqlSave(ctx context.Context) (_node *SupportAccessGrant, err error) {
 	_spec := sqlgraph.NewUpdateSpec(supportaccessgrant.Table, supportaccessgrant.Columns, sqlgraph.NewFieldSpec(supportaccessgrant.FieldID, field.TypeString))
 	id, ok := _u.mutation.ID()
@@ -314,6 +329,7 @@ func (_u *SupportAccessGrantUpdateOne) sqlSave(ctx context.Context) (_node *Supp
 	if _u.mutation.RevokedAtCleared() {
 		_spec.ClearField(supportaccessgrant.FieldRevokedAt, field.TypeTime)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &SupportAccessGrant{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

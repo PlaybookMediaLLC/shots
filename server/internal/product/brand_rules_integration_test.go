@@ -11,6 +11,7 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/campaignpost"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/brand"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/database"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/database/dbtest"
 	"github.com/lucsky/cuid"
 )
 
@@ -32,15 +33,7 @@ func newTestWorkspace(t *testing.T) *testWorkspace {
 		t.Skip("PUBLISHING_TEST_DATABASE_URL is not set")
 	}
 	ctx := context.Background()
-	db, err := database.Open(ctx, url)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = db.Close() })
-	var name string
-	if err := db.SQL.QueryRowContext(ctx, `SELECT current_database()`).Scan(&name); err != nil || !strings.Contains(name, "test") {
-		t.Fatalf("refusing database %q: %v", name, err)
-	}
+	db := dbtest.OpenSharedPool(t, url)
 	id := cuid.New()
 	w := &testWorkspace{ctx: ctx, db: db, repo: NewConfiguration(db.Client), id: id, org: "org_" + id}
 	w.addMember(t, "owner", "owner")

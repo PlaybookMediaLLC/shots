@@ -8,6 +8,8 @@ import (
 	"entgo.io/ent/schema"
 	"entgo.io/ent/schema/field"
 	"entgo.io/ent/schema/index"
+
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/schema/entmeta"
 )
 
 // AuditLog is the shared enterprise audit record projection.
@@ -46,7 +48,10 @@ func (AuditLog) Indexes() []ent.Index {
 type AuditDrain struct{ ent.Schema }
 
 func (AuditDrain) Annotations() []schema.Annotation {
-	return []schema.Annotation{entsql.Annotation{Table: "audit_drain"}}
+	return []schema.Annotation{
+		entsql.Annotation{Table: "audit_drain"},
+		entmeta.TenantIndexExempt("low-cardinality workspace drain configuration table managed by reviewed SQL migrations"),
+	}
 }
 func (AuditDrain) Fields() []ent.Field {
 	return []ent.Field{

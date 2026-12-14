@@ -8,13 +8,18 @@ import (
 	"entgo.io/ent/schema"
 	"entgo.io/ent/schema/field"
 	"entgo.io/ent/schema/index"
+
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/schema/entmeta"
 )
 
 // ContentDraftTag labels drafts within one social set (RFC 025).
 type ContentDraftTag struct{ ent.Schema }
 
 func (ContentDraftTag) Annotations() []schema.Annotation {
-	return []schema.Annotation{entsql.Annotation{Table: "content_draft_tag"}}
+	return []schema.Annotation{
+		entsql.Annotation{Table: "content_draft_tag"},
+		entmeta.TenantIndexExempt("child tag rows are indexed by (socialSetId, createdAt) under a tenant-owned social set"),
+	}
 }
 
 func (ContentDraftTag) Fields() []ent.Field {
@@ -37,7 +42,10 @@ func (ContentDraftTag) Indexes() []ent.Index {
 type ContentDraftFinisher struct{ ent.Schema }
 
 func (ContentDraftFinisher) Annotations() []schema.Annotation {
-	return []schema.Annotation{entsql.Annotation{Table: "content_draft_finisher"}}
+	return []schema.Annotation{
+		entsql.Annotation{Table: "content_draft_finisher"},
+		entmeta.TenantIndexExempt("child finisher rows are indexed by (socialSetId, createdAt) under a tenant-owned social set"),
+	}
 }
 
 func (ContentDraftFinisher) Fields() []ent.Field {

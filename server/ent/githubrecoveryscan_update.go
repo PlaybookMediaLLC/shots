@@ -18,8 +18,9 @@ import (
 // GitHubRecoveryScanUpdate is the builder for updating GitHubRecoveryScan entities.
 type GitHubRecoveryScanUpdate struct {
 	config
-	hooks    []Hook
-	mutation *GitHubRecoveryScanMutation
+	hooks     []Hook
+	mutation  *GitHubRecoveryScanMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the GitHubRecoveryScanUpdate builder.
@@ -191,6 +192,12 @@ func (_u *GitHubRecoveryScanUpdate) defaults() {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *GitHubRecoveryScanUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *GitHubRecoveryScanUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *GitHubRecoveryScanUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	_spec := sqlgraph.NewUpdateSpec(githubrecoveryscan.Table, githubrecoveryscan.Columns, sqlgraph.NewFieldSpec(githubrecoveryscan.FieldID, field.TypeString))
 	if ps := _u.mutation.predicates; len(ps) > 0 {
@@ -233,6 +240,7 @@ func (_u *GitHubRecoveryScanUpdate) sqlSave(ctx context.Context) (_node int, err
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(githubrecoveryscan.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{githubrecoveryscan.Label}
@@ -248,9 +256,10 @@ func (_u *GitHubRecoveryScanUpdate) sqlSave(ctx context.Context) (_node int, err
 // GitHubRecoveryScanUpdateOne is the builder for updating a single GitHubRecoveryScan entity.
 type GitHubRecoveryScanUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *GitHubRecoveryScanMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *GitHubRecoveryScanMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // SetCursor sets the "cursor" field.
@@ -429,6 +438,12 @@ func (_u *GitHubRecoveryScanUpdateOne) defaults() {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *GitHubRecoveryScanUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *GitHubRecoveryScanUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *GitHubRecoveryScanUpdateOne) sqlSave(ctx context.Context) (_node *GitHubRecoveryScan, err error) {
 	_spec := sqlgraph.NewUpdateSpec(githubrecoveryscan.Table, githubrecoveryscan.Columns, sqlgraph.NewFieldSpec(githubrecoveryscan.FieldID, field.TypeString))
 	id, ok := _u.mutation.ID()
@@ -488,6 +503,7 @@ func (_u *GitHubRecoveryScanUpdateOne) sqlSave(ctx context.Context) (_node *GitH
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(githubrecoveryscan.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &GitHubRecoveryScan{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

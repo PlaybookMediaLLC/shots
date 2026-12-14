@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"time"
 
+	"entgo.io/ent/dialect"
+	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/channelconnection"
@@ -22,6 +24,7 @@ type ScheduledPostCreate struct {
 	config
 	mutation *ScheduledPostMutation
 	hooks    []Hook
+	conflict []sql.ConflictOption
 }
 
 // SetOrganizationID sets the "organization_id" field.
@@ -621,6 +624,7 @@ func (_c *ScheduledPostCreate) createSpec() (*ScheduledPost, *sqlgraph.CreateSpe
 		_node = &ScheduledPost{config: _c.config}
 		_spec = sqlgraph.NewCreateSpec(scheduledpost.Table, sqlgraph.NewFieldSpec(scheduledpost.FieldID, field.TypeString))
 	)
+	_spec.OnConflict = _c.conflict
 	if id, ok := _c.mutation.ID(); ok {
 		_node.ID = id
 		_spec.ID.Value = id
@@ -801,11 +805,671 @@ func (_c *ScheduledPostCreate) createSpec() (*ScheduledPost, *sqlgraph.CreateSpe
 	return _node, _spec
 }
 
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.ScheduledPost.Create().
+//		SetOrganizationID(v).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.ScheduledPostUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *ScheduledPostCreate) OnConflict(opts ...sql.ConflictOption) *ScheduledPostUpsertOne {
+	_c.conflict = opts
+	return &ScheduledPostUpsertOne{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.ScheduledPost.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *ScheduledPostCreate) OnConflictColumns(columns ...string) *ScheduledPostUpsertOne {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &ScheduledPostUpsertOne{
+		create: _c,
+	}
+}
+
+type (
+	// ScheduledPostUpsertOne is the builder for "upsert"-ing
+	//  one ScheduledPost node.
+	ScheduledPostUpsertOne struct {
+		create *ScheduledPostCreate
+	}
+
+	// ScheduledPostUpsert is the "OnConflict" setter.
+	ScheduledPostUpsert struct {
+		*sql.UpdateSet
+	}
+)
+
+// SetThreadProgress sets the "thread_progress" field.
+func (u *ScheduledPostUpsert) SetThreadProgress(v postoptions.ThreadProgress) *ScheduledPostUpsert {
+	u.Set(scheduledpost.FieldThreadProgress, v)
+	return u
+}
+
+// UpdateThreadProgress sets the "thread_progress" field to the value that was provided on create.
+func (u *ScheduledPostUpsert) UpdateThreadProgress() *ScheduledPostUpsert {
+	u.SetExcluded(scheduledpost.FieldThreadProgress)
+	return u
+}
+
+// ClearThreadProgress clears the value of the "thread_progress" field.
+func (u *ScheduledPostUpsert) ClearThreadProgress() *ScheduledPostUpsert {
+	u.SetNull(scheduledpost.FieldThreadProgress)
+	return u
+}
+
+// SetRemotePostID sets the "remote_post_id" field.
+func (u *ScheduledPostUpsert) SetRemotePostID(v string) *ScheduledPostUpsert {
+	u.Set(scheduledpost.FieldRemotePostID, v)
+	return u
+}
+
+// UpdateRemotePostID sets the "remote_post_id" field to the value that was provided on create.
+func (u *ScheduledPostUpsert) UpdateRemotePostID() *ScheduledPostUpsert {
+	u.SetExcluded(scheduledpost.FieldRemotePostID)
+	return u
+}
+
+// ClearRemotePostID clears the value of the "remote_post_id" field.
+func (u *ScheduledPostUpsert) ClearRemotePostID() *ScheduledPostUpsert {
+	u.SetNull(scheduledpost.FieldRemotePostID)
+	return u
+}
+
+// SetMetrics sets the "metrics" field.
+func (u *ScheduledPostUpsert) SetMetrics(v postoptions.Metrics) *ScheduledPostUpsert {
+	u.Set(scheduledpost.FieldMetrics, v)
+	return u
+}
+
+// UpdateMetrics sets the "metrics" field to the value that was provided on create.
+func (u *ScheduledPostUpsert) UpdateMetrics() *ScheduledPostUpsert {
+	u.SetExcluded(scheduledpost.FieldMetrics)
+	return u
+}
+
+// ClearMetrics clears the value of the "metrics" field.
+func (u *ScheduledPostUpsert) ClearMetrics() *ScheduledPostUpsert {
+	u.SetNull(scheduledpost.FieldMetrics)
+	return u
+}
+
+// SetPublishedAt sets the "published_at" field.
+func (u *ScheduledPostUpsert) SetPublishedAt(v time.Time) *ScheduledPostUpsert {
+	u.Set(scheduledpost.FieldPublishedAt, v)
+	return u
+}
+
+// UpdatePublishedAt sets the "published_at" field to the value that was provided on create.
+func (u *ScheduledPostUpsert) UpdatePublishedAt() *ScheduledPostUpsert {
+	u.SetExcluded(scheduledpost.FieldPublishedAt)
+	return u
+}
+
+// ClearPublishedAt clears the value of the "published_at" field.
+func (u *ScheduledPostUpsert) ClearPublishedAt() *ScheduledPostUpsert {
+	u.SetNull(scheduledpost.FieldPublishedAt)
+	return u
+}
+
+// SetDeletedAt sets the "deleted_at" field.
+func (u *ScheduledPostUpsert) SetDeletedAt(v time.Time) *ScheduledPostUpsert {
+	u.Set(scheduledpost.FieldDeletedAt, v)
+	return u
+}
+
+// UpdateDeletedAt sets the "deleted_at" field to the value that was provided on create.
+func (u *ScheduledPostUpsert) UpdateDeletedAt() *ScheduledPostUpsert {
+	u.SetExcluded(scheduledpost.FieldDeletedAt)
+	return u
+}
+
+// ClearDeletedAt clears the value of the "deleted_at" field.
+func (u *ScheduledPostUpsert) ClearDeletedAt() *ScheduledPostUpsert {
+	u.SetNull(scheduledpost.FieldDeletedAt)
+	return u
+}
+
+// SetMetricsAt sets the "metrics_at" field.
+func (u *ScheduledPostUpsert) SetMetricsAt(v time.Time) *ScheduledPostUpsert {
+	u.Set(scheduledpost.FieldMetricsAt, v)
+	return u
+}
+
+// UpdateMetricsAt sets the "metrics_at" field to the value that was provided on create.
+func (u *ScheduledPostUpsert) UpdateMetricsAt() *ScheduledPostUpsert {
+	u.SetExcluded(scheduledpost.FieldMetricsAt)
+	return u
+}
+
+// ClearMetricsAt clears the value of the "metrics_at" field.
+func (u *ScheduledPostUpsert) ClearMetricsAt() *ScheduledPostUpsert {
+	u.SetNull(scheduledpost.FieldMetricsAt)
+	return u
+}
+
+// SetScheduledFor sets the "scheduled_for" field.
+func (u *ScheduledPostUpsert) SetScheduledFor(v time.Time) *ScheduledPostUpsert {
+	u.Set(scheduledpost.FieldScheduledFor, v)
+	return u
+}
+
+// UpdateScheduledFor sets the "scheduled_for" field to the value that was provided on create.
+func (u *ScheduledPostUpsert) UpdateScheduledFor() *ScheduledPostUpsert {
+	u.SetExcluded(scheduledpost.FieldScheduledFor)
+	return u
+}
+
+// SetStatus sets the "status" field.
+func (u *ScheduledPostUpsert) SetStatus(v scheduledpost.Status) *ScheduledPostUpsert {
+	u.Set(scheduledpost.FieldStatus, v)
+	return u
+}
+
+// UpdateStatus sets the "status" field to the value that was provided on create.
+func (u *ScheduledPostUpsert) UpdateStatus() *ScheduledPostUpsert {
+	u.SetExcluded(scheduledpost.FieldStatus)
+	return u
+}
+
+// SetCaption sets the "caption" field.
+func (u *ScheduledPostUpsert) SetCaption(v string) *ScheduledPostUpsert {
+	u.Set(scheduledpost.FieldCaption, v)
+	return u
+}
+
+// UpdateCaption sets the "caption" field to the value that was provided on create.
+func (u *ScheduledPostUpsert) UpdateCaption() *ScheduledPostUpsert {
+	u.SetExcluded(scheduledpost.FieldCaption)
+	return u
+}
+
+// SetTriggerRunID sets the "trigger_run_id" field.
+func (u *ScheduledPostUpsert) SetTriggerRunID(v string) *ScheduledPostUpsert {
+	u.Set(scheduledpost.FieldTriggerRunID, v)
+	return u
+}
+
+// UpdateTriggerRunID sets the "trigger_run_id" field to the value that was provided on create.
+func (u *ScheduledPostUpsert) UpdateTriggerRunID() *ScheduledPostUpsert {
+	u.SetExcluded(scheduledpost.FieldTriggerRunID)
+	return u
+}
+
+// ClearTriggerRunID clears the value of the "trigger_run_id" field.
+func (u *ScheduledPostUpsert) ClearTriggerRunID() *ScheduledPostUpsert {
+	u.SetNull(scheduledpost.FieldTriggerRunID)
+	return u
+}
+
+// SetFailureCode sets the "failure_code" field.
+func (u *ScheduledPostUpsert) SetFailureCode(v string) *ScheduledPostUpsert {
+	u.Set(scheduledpost.FieldFailureCode, v)
+	return u
+}
+
+// UpdateFailureCode sets the "failure_code" field to the value that was provided on create.
+func (u *ScheduledPostUpsert) UpdateFailureCode() *ScheduledPostUpsert {
+	u.SetExcluded(scheduledpost.FieldFailureCode)
+	return u
+}
+
+// ClearFailureCode clears the value of the "failure_code" field.
+func (u *ScheduledPostUpsert) ClearFailureCode() *ScheduledPostUpsert {
+	u.SetNull(scheduledpost.FieldFailureCode)
+	return u
+}
+
+// SetXLinksStrippedCount sets the "x_links_stripped_count" field.
+func (u *ScheduledPostUpsert) SetXLinksStrippedCount(v int) *ScheduledPostUpsert {
+	u.Set(scheduledpost.FieldXLinksStrippedCount, v)
+	return u
+}
+
+// UpdateXLinksStrippedCount sets the "x_links_stripped_count" field to the value that was provided on create.
+func (u *ScheduledPostUpsert) UpdateXLinksStrippedCount() *ScheduledPostUpsert {
+	u.SetExcluded(scheduledpost.FieldXLinksStrippedCount)
+	return u
+}
+
+// AddXLinksStrippedCount adds v to the "x_links_stripped_count" field.
+func (u *ScheduledPostUpsert) AddXLinksStrippedCount(v int) *ScheduledPostUpsert {
+	u.Add(scheduledpost.FieldXLinksStrippedCount, v)
+	return u
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *ScheduledPostUpsert) SetUpdatedAt(v time.Time) *ScheduledPostUpsert {
+	u.Set(scheduledpost.FieldUpdatedAt, v)
+	return u
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *ScheduledPostUpsert) UpdateUpdatedAt() *ScheduledPostUpsert {
+	u.SetExcluded(scheduledpost.FieldUpdatedAt)
+	return u
+}
+
+// UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
+// Using this option is equivalent to using:
+//
+//	client.ScheduledPost.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(scheduledpost.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *ScheduledPostUpsertOne) UpdateNewValues() *ScheduledPostUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		if _, exists := u.create.mutation.ID(); exists {
+			s.SetIgnore(scheduledpost.FieldID)
+		}
+		if _, exists := u.create.mutation.OrganizationID(); exists {
+			s.SetIgnore(scheduledpost.FieldOrganizationID)
+		}
+		if _, exists := u.create.mutation.VariantID(); exists {
+			s.SetIgnore(scheduledpost.FieldVariantID)
+		}
+		if _, exists := u.create.mutation.ContentDraftID(); exists {
+			s.SetIgnore(scheduledpost.FieldContentDraftID)
+		}
+		if _, exists := u.create.mutation.AssetID(); exists {
+			s.SetIgnore(scheduledpost.FieldAssetID)
+		}
+		if _, exists := u.create.mutation.AssetIds(); exists {
+			s.SetIgnore(scheduledpost.FieldAssetIds)
+		}
+		if _, exists := u.create.mutation.Replies(); exists {
+			s.SetIgnore(scheduledpost.FieldReplies)
+		}
+		if _, exists := u.create.mutation.ReplyTo(); exists {
+			s.SetIgnore(scheduledpost.FieldReplyTo)
+		}
+		if _, exists := u.create.mutation.AutoActions(); exists {
+			s.SetIgnore(scheduledpost.FieldAutoActions)
+		}
+		if _, exists := u.create.mutation.Poll(); exists {
+			s.SetIgnore(scheduledpost.FieldPoll)
+		}
+		if _, exists := u.create.mutation.PublishOptions(); exists {
+			s.SetIgnore(scheduledpost.FieldPublishOptions)
+		}
+		if _, exists := u.create.mutation.ChannelConnectionID(); exists {
+			s.SetIgnore(scheduledpost.FieldChannelConnectionID)
+		}
+		if _, exists := u.create.mutation.IdempotencyKey(); exists {
+			s.SetIgnore(scheduledpost.FieldIdempotencyKey)
+		}
+		if _, exists := u.create.mutation.SocialSetID(); exists {
+			s.SetIgnore(scheduledpost.FieldSocialSetID)
+		}
+		if _, exists := u.create.mutation.ScheduleMode(); exists {
+			s.SetIgnore(scheduledpost.FieldScheduleMode)
+		}
+		if _, exists := u.create.mutation.SlotAt(); exists {
+			s.SetIgnore(scheduledpost.FieldSlotAt)
+		}
+		if _, exists := u.create.mutation.NaturalOffsetSeconds(); exists {
+			s.SetIgnore(scheduledpost.FieldNaturalOffsetSeconds)
+		}
+		if _, exists := u.create.mutation.ScheduleTimeZone(); exists {
+			s.SetIgnore(scheduledpost.FieldScheduleTimeZone)
+		}
+		if _, exists := u.create.mutation.ScheduleIntent(); exists {
+			s.SetIgnore(scheduledpost.FieldScheduleIntent)
+		}
+		if _, exists := u.create.mutation.PublishGroupID(); exists {
+			s.SetIgnore(scheduledpost.FieldPublishGroupID)
+		}
+		if _, exists := u.create.mutation.ScheduledByUserID(); exists {
+			s.SetIgnore(scheduledpost.FieldScheduledByUserID)
+		}
+		if _, exists := u.create.mutation.ApprovedByUserID(); exists {
+			s.SetIgnore(scheduledpost.FieldApprovedByUserID)
+		}
+		if _, exists := u.create.mutation.ApprovedVersion(); exists {
+			s.SetIgnore(scheduledpost.FieldApprovedVersion)
+		}
+		if _, exists := u.create.mutation.CreatedAt(); exists {
+			s.SetIgnore(scheduledpost.FieldCreatedAt)
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.ScheduledPost.Create().
+//	    OnConflict(sql.ResolveWithIgnore()).
+//	    Exec(ctx)
+func (u *ScheduledPostUpsertOne) Ignore() *ScheduledPostUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *ScheduledPostUpsertOne) DoNothing() *ScheduledPostUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the ScheduledPostCreate.OnConflict
+// documentation for more info.
+func (u *ScheduledPostUpsertOne) Update(set func(*ScheduledPostUpsert)) *ScheduledPostUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&ScheduledPostUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetThreadProgress sets the "thread_progress" field.
+func (u *ScheduledPostUpsertOne) SetThreadProgress(v postoptions.ThreadProgress) *ScheduledPostUpsertOne {
+	return u.Update(func(s *ScheduledPostUpsert) {
+		s.SetThreadProgress(v)
+	})
+}
+
+// UpdateThreadProgress sets the "thread_progress" field to the value that was provided on create.
+func (u *ScheduledPostUpsertOne) UpdateThreadProgress() *ScheduledPostUpsertOne {
+	return u.Update(func(s *ScheduledPostUpsert) {
+		s.UpdateThreadProgress()
+	})
+}
+
+// ClearThreadProgress clears the value of the "thread_progress" field.
+func (u *ScheduledPostUpsertOne) ClearThreadProgress() *ScheduledPostUpsertOne {
+	return u.Update(func(s *ScheduledPostUpsert) {
+		s.ClearThreadProgress()
+	})
+}
+
+// SetRemotePostID sets the "remote_post_id" field.
+func (u *ScheduledPostUpsertOne) SetRemotePostID(v string) *ScheduledPostUpsertOne {
+	return u.Update(func(s *ScheduledPostUpsert) {
+		s.SetRemotePostID(v)
+	})
+}
+
+// UpdateRemotePostID sets the "remote_post_id" field to the value that was provided on create.
+func (u *ScheduledPostUpsertOne) UpdateRemotePostID() *ScheduledPostUpsertOne {
+	return u.Update(func(s *ScheduledPostUpsert) {
+		s.UpdateRemotePostID()
+	})
+}
+
+// ClearRemotePostID clears the value of the "remote_post_id" field.
+func (u *ScheduledPostUpsertOne) ClearRemotePostID() *ScheduledPostUpsertOne {
+	return u.Update(func(s *ScheduledPostUpsert) {
+		s.ClearRemotePostID()
+	})
+}
+
+// SetMetrics sets the "metrics" field.
+func (u *ScheduledPostUpsertOne) SetMetrics(v postoptions.Metrics) *ScheduledPostUpsertOne {
+	return u.Update(func(s *ScheduledPostUpsert) {
+		s.SetMetrics(v)
+	})
+}
+
+// UpdateMetrics sets the "metrics" field to the value that was provided on create.
+func (u *ScheduledPostUpsertOne) UpdateMetrics() *ScheduledPostUpsertOne {
+	return u.Update(func(s *ScheduledPostUpsert) {
+		s.UpdateMetrics()
+	})
+}
+
+// ClearMetrics clears the value of the "metrics" field.
+func (u *ScheduledPostUpsertOne) ClearMetrics() *ScheduledPostUpsertOne {
+	return u.Update(func(s *ScheduledPostUpsert) {
+		s.ClearMetrics()
+	})
+}
+
+// SetPublishedAt sets the "published_at" field.
+func (u *ScheduledPostUpsertOne) SetPublishedAt(v time.Time) *ScheduledPostUpsertOne {
+	return u.Update(func(s *ScheduledPostUpsert) {
+		s.SetPublishedAt(v)
+	})
+}
+
+// UpdatePublishedAt sets the "published_at" field to the value that was provided on create.
+func (u *ScheduledPostUpsertOne) UpdatePublishedAt() *ScheduledPostUpsertOne {
+	return u.Update(func(s *ScheduledPostUpsert) {
+		s.UpdatePublishedAt()
+	})
+}
+
+// ClearPublishedAt clears the value of the "published_at" field.
+func (u *ScheduledPostUpsertOne) ClearPublishedAt() *ScheduledPostUpsertOne {
+	return u.Update(func(s *ScheduledPostUpsert) {
+		s.ClearPublishedAt()
+	})
+}
+
+// SetDeletedAt sets the "deleted_at" field.
+func (u *ScheduledPostUpsertOne) SetDeletedAt(v time.Time) *ScheduledPostUpsertOne {
+	return u.Update(func(s *ScheduledPostUpsert) {
+		s.SetDeletedAt(v)
+	})
+}
+
+// UpdateDeletedAt sets the "deleted_at" field to the value that was provided on create.
+func (u *ScheduledPostUpsertOne) UpdateDeletedAt() *ScheduledPostUpsertOne {
+	return u.Update(func(s *ScheduledPostUpsert) {
+		s.UpdateDeletedAt()
+	})
+}
+
+// ClearDeletedAt clears the value of the "deleted_at" field.
+func (u *ScheduledPostUpsertOne) ClearDeletedAt() *ScheduledPostUpsertOne {
+	return u.Update(func(s *ScheduledPostUpsert) {
+		s.ClearDeletedAt()
+	})
+}
+
+// SetMetricsAt sets the "metrics_at" field.
+func (u *ScheduledPostUpsertOne) SetMetricsAt(v time.Time) *ScheduledPostUpsertOne {
+	return u.Update(func(s *ScheduledPostUpsert) {
+		s.SetMetricsAt(v)
+	})
+}
+
+// UpdateMetricsAt sets the "metrics_at" field to the value that was provided on create.
+func (u *ScheduledPostUpsertOne) UpdateMetricsAt() *ScheduledPostUpsertOne {
+	return u.Update(func(s *ScheduledPostUpsert) {
+		s.UpdateMetricsAt()
+	})
+}
+
+// ClearMetricsAt clears the value of the "metrics_at" field.
+func (u *ScheduledPostUpsertOne) ClearMetricsAt() *ScheduledPostUpsertOne {
+	return u.Update(func(s *ScheduledPostUpsert) {
+		s.ClearMetricsAt()
+	})
+}
+
+// SetScheduledFor sets the "scheduled_for" field.
+func (u *ScheduledPostUpsertOne) SetScheduledFor(v time.Time) *ScheduledPostUpsertOne {
+	return u.Update(func(s *ScheduledPostUpsert) {
+		s.SetScheduledFor(v)
+	})
+}
+
+// UpdateScheduledFor sets the "scheduled_for" field to the value that was provided on create.
+func (u *ScheduledPostUpsertOne) UpdateScheduledFor() *ScheduledPostUpsertOne {
+	return u.Update(func(s *ScheduledPostUpsert) {
+		s.UpdateScheduledFor()
+	})
+}
+
+// SetStatus sets the "status" field.
+func (u *ScheduledPostUpsertOne) SetStatus(v scheduledpost.Status) *ScheduledPostUpsertOne {
+	return u.Update(func(s *ScheduledPostUpsert) {
+		s.SetStatus(v)
+	})
+}
+
+// UpdateStatus sets the "status" field to the value that was provided on create.
+func (u *ScheduledPostUpsertOne) UpdateStatus() *ScheduledPostUpsertOne {
+	return u.Update(func(s *ScheduledPostUpsert) {
+		s.UpdateStatus()
+	})
+}
+
+// SetCaption sets the "caption" field.
+func (u *ScheduledPostUpsertOne) SetCaption(v string) *ScheduledPostUpsertOne {
+	return u.Update(func(s *ScheduledPostUpsert) {
+		s.SetCaption(v)
+	})
+}
+
+// UpdateCaption sets the "caption" field to the value that was provided on create.
+func (u *ScheduledPostUpsertOne) UpdateCaption() *ScheduledPostUpsertOne {
+	return u.Update(func(s *ScheduledPostUpsert) {
+		s.UpdateCaption()
+	})
+}
+
+// SetTriggerRunID sets the "trigger_run_id" field.
+func (u *ScheduledPostUpsertOne) SetTriggerRunID(v string) *ScheduledPostUpsertOne {
+	return u.Update(func(s *ScheduledPostUpsert) {
+		s.SetTriggerRunID(v)
+	})
+}
+
+// UpdateTriggerRunID sets the "trigger_run_id" field to the value that was provided on create.
+func (u *ScheduledPostUpsertOne) UpdateTriggerRunID() *ScheduledPostUpsertOne {
+	return u.Update(func(s *ScheduledPostUpsert) {
+		s.UpdateTriggerRunID()
+	})
+}
+
+// ClearTriggerRunID clears the value of the "trigger_run_id" field.
+func (u *ScheduledPostUpsertOne) ClearTriggerRunID() *ScheduledPostUpsertOne {
+	return u.Update(func(s *ScheduledPostUpsert) {
+		s.ClearTriggerRunID()
+	})
+}
+
+// SetFailureCode sets the "failure_code" field.
+func (u *ScheduledPostUpsertOne) SetFailureCode(v string) *ScheduledPostUpsertOne {
+	return u.Update(func(s *ScheduledPostUpsert) {
+		s.SetFailureCode(v)
+	})
+}
+
+// UpdateFailureCode sets the "failure_code" field to the value that was provided on create.
+func (u *ScheduledPostUpsertOne) UpdateFailureCode() *ScheduledPostUpsertOne {
+	return u.Update(func(s *ScheduledPostUpsert) {
+		s.UpdateFailureCode()
+	})
+}
+
+// ClearFailureCode clears the value of the "failure_code" field.
+func (u *ScheduledPostUpsertOne) ClearFailureCode() *ScheduledPostUpsertOne {
+	return u.Update(func(s *ScheduledPostUpsert) {
+		s.ClearFailureCode()
+	})
+}
+
+// SetXLinksStrippedCount sets the "x_links_stripped_count" field.
+func (u *ScheduledPostUpsertOne) SetXLinksStrippedCount(v int) *ScheduledPostUpsertOne {
+	return u.Update(func(s *ScheduledPostUpsert) {
+		s.SetXLinksStrippedCount(v)
+	})
+}
+
+// AddXLinksStrippedCount adds v to the "x_links_stripped_count" field.
+func (u *ScheduledPostUpsertOne) AddXLinksStrippedCount(v int) *ScheduledPostUpsertOne {
+	return u.Update(func(s *ScheduledPostUpsert) {
+		s.AddXLinksStrippedCount(v)
+	})
+}
+
+// UpdateXLinksStrippedCount sets the "x_links_stripped_count" field to the value that was provided on create.
+func (u *ScheduledPostUpsertOne) UpdateXLinksStrippedCount() *ScheduledPostUpsertOne {
+	return u.Update(func(s *ScheduledPostUpsert) {
+		s.UpdateXLinksStrippedCount()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *ScheduledPostUpsertOne) SetUpdatedAt(v time.Time) *ScheduledPostUpsertOne {
+	return u.Update(func(s *ScheduledPostUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *ScheduledPostUpsertOne) UpdateUpdatedAt() *ScheduledPostUpsertOne {
+	return u.Update(func(s *ScheduledPostUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *ScheduledPostUpsertOne) Exec(ctx context.Context) error {
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for ScheduledPostCreate.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *ScheduledPostUpsertOne) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// Exec executes the UPSERT query and returns the inserted/updated ID.
+func (u *ScheduledPostUpsertOne) ID(ctx context.Context) (id string, err error) {
+	if u.create.driver.Dialect() == dialect.MySQL {
+		// In case of "ON CONFLICT", there is no way to get back non-numeric ID
+		// fields from the database since MySQL does not support the RETURNING clause.
+		return id, errors.New("ent: ScheduledPostUpsertOne.ID is not supported by MySQL driver. Use ScheduledPostUpsertOne.Exec instead")
+	}
+	node, err := u.create.Save(ctx)
+	if err != nil {
+		return id, err
+	}
+	return node.ID, nil
+}
+
+// IDX is like ID, but panics if an error occurs.
+func (u *ScheduledPostUpsertOne) IDX(ctx context.Context) string {
+	id, err := u.ID(ctx)
+	if err != nil {
+		panic(err)
+	}
+	return id
+}
+
 // ScheduledPostCreateBulk is the builder for creating many ScheduledPost entities in bulk.
 type ScheduledPostCreateBulk struct {
 	config
 	err      error
 	builders []*ScheduledPostCreate
+	conflict []sql.ConflictOption
 }
 
 // Save creates the ScheduledPost entities in the database.
@@ -835,6 +1499,7 @@ func (_c *ScheduledPostCreateBulk) Save(ctx context.Context) ([]*ScheduledPost, 
 					_, err = mutators[i+1].Mutate(root, _c.builders[i+1].mutation)
 				} else {
 					spec := &sqlgraph.BatchCreateSpec{Nodes: specs}
+					spec.OnConflict = _c.conflict
 					// Invoke the actual operation on the latest mutation in the chain.
 					if err = sqlgraph.BatchCreate(ctx, _c.driver, spec); err != nil {
 						if sqlgraph.IsConstraintError(err) {
@@ -881,6 +1546,434 @@ func (_c *ScheduledPostCreateBulk) Exec(ctx context.Context) error {
 // ExecX is like Exec, but panics if an error occurs.
 func (_c *ScheduledPostCreateBulk) ExecX(ctx context.Context) {
 	if err := _c.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.ScheduledPost.CreateBulk(builders...).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.ScheduledPostUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *ScheduledPostCreateBulk) OnConflict(opts ...sql.ConflictOption) *ScheduledPostUpsertBulk {
+	_c.conflict = opts
+	return &ScheduledPostUpsertBulk{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.ScheduledPost.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *ScheduledPostCreateBulk) OnConflictColumns(columns ...string) *ScheduledPostUpsertBulk {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &ScheduledPostUpsertBulk{
+		create: _c,
+	}
+}
+
+// ScheduledPostUpsertBulk is the builder for "upsert"-ing
+// a bulk of ScheduledPost nodes.
+type ScheduledPostUpsertBulk struct {
+	create *ScheduledPostCreateBulk
+}
+
+// UpdateNewValues updates the mutable fields using the new values that
+// were set on create. Using this option is equivalent to using:
+//
+//	client.ScheduledPost.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(scheduledpost.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *ScheduledPostUpsertBulk) UpdateNewValues() *ScheduledPostUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		for _, b := range u.create.builders {
+			if _, exists := b.mutation.ID(); exists {
+				s.SetIgnore(scheduledpost.FieldID)
+			}
+			if _, exists := b.mutation.OrganizationID(); exists {
+				s.SetIgnore(scheduledpost.FieldOrganizationID)
+			}
+			if _, exists := b.mutation.VariantID(); exists {
+				s.SetIgnore(scheduledpost.FieldVariantID)
+			}
+			if _, exists := b.mutation.ContentDraftID(); exists {
+				s.SetIgnore(scheduledpost.FieldContentDraftID)
+			}
+			if _, exists := b.mutation.AssetID(); exists {
+				s.SetIgnore(scheduledpost.FieldAssetID)
+			}
+			if _, exists := b.mutation.AssetIds(); exists {
+				s.SetIgnore(scheduledpost.FieldAssetIds)
+			}
+			if _, exists := b.mutation.Replies(); exists {
+				s.SetIgnore(scheduledpost.FieldReplies)
+			}
+			if _, exists := b.mutation.ReplyTo(); exists {
+				s.SetIgnore(scheduledpost.FieldReplyTo)
+			}
+			if _, exists := b.mutation.AutoActions(); exists {
+				s.SetIgnore(scheduledpost.FieldAutoActions)
+			}
+			if _, exists := b.mutation.Poll(); exists {
+				s.SetIgnore(scheduledpost.FieldPoll)
+			}
+			if _, exists := b.mutation.PublishOptions(); exists {
+				s.SetIgnore(scheduledpost.FieldPublishOptions)
+			}
+			if _, exists := b.mutation.ChannelConnectionID(); exists {
+				s.SetIgnore(scheduledpost.FieldChannelConnectionID)
+			}
+			if _, exists := b.mutation.IdempotencyKey(); exists {
+				s.SetIgnore(scheduledpost.FieldIdempotencyKey)
+			}
+			if _, exists := b.mutation.SocialSetID(); exists {
+				s.SetIgnore(scheduledpost.FieldSocialSetID)
+			}
+			if _, exists := b.mutation.ScheduleMode(); exists {
+				s.SetIgnore(scheduledpost.FieldScheduleMode)
+			}
+			if _, exists := b.mutation.SlotAt(); exists {
+				s.SetIgnore(scheduledpost.FieldSlotAt)
+			}
+			if _, exists := b.mutation.NaturalOffsetSeconds(); exists {
+				s.SetIgnore(scheduledpost.FieldNaturalOffsetSeconds)
+			}
+			if _, exists := b.mutation.ScheduleTimeZone(); exists {
+				s.SetIgnore(scheduledpost.FieldScheduleTimeZone)
+			}
+			if _, exists := b.mutation.ScheduleIntent(); exists {
+				s.SetIgnore(scheduledpost.FieldScheduleIntent)
+			}
+			if _, exists := b.mutation.PublishGroupID(); exists {
+				s.SetIgnore(scheduledpost.FieldPublishGroupID)
+			}
+			if _, exists := b.mutation.ScheduledByUserID(); exists {
+				s.SetIgnore(scheduledpost.FieldScheduledByUserID)
+			}
+			if _, exists := b.mutation.ApprovedByUserID(); exists {
+				s.SetIgnore(scheduledpost.FieldApprovedByUserID)
+			}
+			if _, exists := b.mutation.ApprovedVersion(); exists {
+				s.SetIgnore(scheduledpost.FieldApprovedVersion)
+			}
+			if _, exists := b.mutation.CreatedAt(); exists {
+				s.SetIgnore(scheduledpost.FieldCreatedAt)
+			}
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.ScheduledPost.Create().
+//		OnConflict(sql.ResolveWithIgnore()).
+//		Exec(ctx)
+func (u *ScheduledPostUpsertBulk) Ignore() *ScheduledPostUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *ScheduledPostUpsertBulk) DoNothing() *ScheduledPostUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the ScheduledPostCreateBulk.OnConflict
+// documentation for more info.
+func (u *ScheduledPostUpsertBulk) Update(set func(*ScheduledPostUpsert)) *ScheduledPostUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&ScheduledPostUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetThreadProgress sets the "thread_progress" field.
+func (u *ScheduledPostUpsertBulk) SetThreadProgress(v postoptions.ThreadProgress) *ScheduledPostUpsertBulk {
+	return u.Update(func(s *ScheduledPostUpsert) {
+		s.SetThreadProgress(v)
+	})
+}
+
+// UpdateThreadProgress sets the "thread_progress" field to the value that was provided on create.
+func (u *ScheduledPostUpsertBulk) UpdateThreadProgress() *ScheduledPostUpsertBulk {
+	return u.Update(func(s *ScheduledPostUpsert) {
+		s.UpdateThreadProgress()
+	})
+}
+
+// ClearThreadProgress clears the value of the "thread_progress" field.
+func (u *ScheduledPostUpsertBulk) ClearThreadProgress() *ScheduledPostUpsertBulk {
+	return u.Update(func(s *ScheduledPostUpsert) {
+		s.ClearThreadProgress()
+	})
+}
+
+// SetRemotePostID sets the "remote_post_id" field.
+func (u *ScheduledPostUpsertBulk) SetRemotePostID(v string) *ScheduledPostUpsertBulk {
+	return u.Update(func(s *ScheduledPostUpsert) {
+		s.SetRemotePostID(v)
+	})
+}
+
+// UpdateRemotePostID sets the "remote_post_id" field to the value that was provided on create.
+func (u *ScheduledPostUpsertBulk) UpdateRemotePostID() *ScheduledPostUpsertBulk {
+	return u.Update(func(s *ScheduledPostUpsert) {
+		s.UpdateRemotePostID()
+	})
+}
+
+// ClearRemotePostID clears the value of the "remote_post_id" field.
+func (u *ScheduledPostUpsertBulk) ClearRemotePostID() *ScheduledPostUpsertBulk {
+	return u.Update(func(s *ScheduledPostUpsert) {
+		s.ClearRemotePostID()
+	})
+}
+
+// SetMetrics sets the "metrics" field.
+func (u *ScheduledPostUpsertBulk) SetMetrics(v postoptions.Metrics) *ScheduledPostUpsertBulk {
+	return u.Update(func(s *ScheduledPostUpsert) {
+		s.SetMetrics(v)
+	})
+}
+
+// UpdateMetrics sets the "metrics" field to the value that was provided on create.
+func (u *ScheduledPostUpsertBulk) UpdateMetrics() *ScheduledPostUpsertBulk {
+	return u.Update(func(s *ScheduledPostUpsert) {
+		s.UpdateMetrics()
+	})
+}
+
+// ClearMetrics clears the value of the "metrics" field.
+func (u *ScheduledPostUpsertBulk) ClearMetrics() *ScheduledPostUpsertBulk {
+	return u.Update(func(s *ScheduledPostUpsert) {
+		s.ClearMetrics()
+	})
+}
+
+// SetPublishedAt sets the "published_at" field.
+func (u *ScheduledPostUpsertBulk) SetPublishedAt(v time.Time) *ScheduledPostUpsertBulk {
+	return u.Update(func(s *ScheduledPostUpsert) {
+		s.SetPublishedAt(v)
+	})
+}
+
+// UpdatePublishedAt sets the "published_at" field to the value that was provided on create.
+func (u *ScheduledPostUpsertBulk) UpdatePublishedAt() *ScheduledPostUpsertBulk {
+	return u.Update(func(s *ScheduledPostUpsert) {
+		s.UpdatePublishedAt()
+	})
+}
+
+// ClearPublishedAt clears the value of the "published_at" field.
+func (u *ScheduledPostUpsertBulk) ClearPublishedAt() *ScheduledPostUpsertBulk {
+	return u.Update(func(s *ScheduledPostUpsert) {
+		s.ClearPublishedAt()
+	})
+}
+
+// SetDeletedAt sets the "deleted_at" field.
+func (u *ScheduledPostUpsertBulk) SetDeletedAt(v time.Time) *ScheduledPostUpsertBulk {
+	return u.Update(func(s *ScheduledPostUpsert) {
+		s.SetDeletedAt(v)
+	})
+}
+
+// UpdateDeletedAt sets the "deleted_at" field to the value that was provided on create.
+func (u *ScheduledPostUpsertBulk) UpdateDeletedAt() *ScheduledPostUpsertBulk {
+	return u.Update(func(s *ScheduledPostUpsert) {
+		s.UpdateDeletedAt()
+	})
+}
+
+// ClearDeletedAt clears the value of the "deleted_at" field.
+func (u *ScheduledPostUpsertBulk) ClearDeletedAt() *ScheduledPostUpsertBulk {
+	return u.Update(func(s *ScheduledPostUpsert) {
+		s.ClearDeletedAt()
+	})
+}
+
+// SetMetricsAt sets the "metrics_at" field.
+func (u *ScheduledPostUpsertBulk) SetMetricsAt(v time.Time) *ScheduledPostUpsertBulk {
+	return u.Update(func(s *ScheduledPostUpsert) {
+		s.SetMetricsAt(v)
+	})
+}
+
+// UpdateMetricsAt sets the "metrics_at" field to the value that was provided on create.
+func (u *ScheduledPostUpsertBulk) UpdateMetricsAt() *ScheduledPostUpsertBulk {
+	return u.Update(func(s *ScheduledPostUpsert) {
+		s.UpdateMetricsAt()
+	})
+}
+
+// ClearMetricsAt clears the value of the "metrics_at" field.
+func (u *ScheduledPostUpsertBulk) ClearMetricsAt() *ScheduledPostUpsertBulk {
+	return u.Update(func(s *ScheduledPostUpsert) {
+		s.ClearMetricsAt()
+	})
+}
+
+// SetScheduledFor sets the "scheduled_for" field.
+func (u *ScheduledPostUpsertBulk) SetScheduledFor(v time.Time) *ScheduledPostUpsertBulk {
+	return u.Update(func(s *ScheduledPostUpsert) {
+		s.SetScheduledFor(v)
+	})
+}
+
+// UpdateScheduledFor sets the "scheduled_for" field to the value that was provided on create.
+func (u *ScheduledPostUpsertBulk) UpdateScheduledFor() *ScheduledPostUpsertBulk {
+	return u.Update(func(s *ScheduledPostUpsert) {
+		s.UpdateScheduledFor()
+	})
+}
+
+// SetStatus sets the "status" field.
+func (u *ScheduledPostUpsertBulk) SetStatus(v scheduledpost.Status) *ScheduledPostUpsertBulk {
+	return u.Update(func(s *ScheduledPostUpsert) {
+		s.SetStatus(v)
+	})
+}
+
+// UpdateStatus sets the "status" field to the value that was provided on create.
+func (u *ScheduledPostUpsertBulk) UpdateStatus() *ScheduledPostUpsertBulk {
+	return u.Update(func(s *ScheduledPostUpsert) {
+		s.UpdateStatus()
+	})
+}
+
+// SetCaption sets the "caption" field.
+func (u *ScheduledPostUpsertBulk) SetCaption(v string) *ScheduledPostUpsertBulk {
+	return u.Update(func(s *ScheduledPostUpsert) {
+		s.SetCaption(v)
+	})
+}
+
+// UpdateCaption sets the "caption" field to the value that was provided on create.
+func (u *ScheduledPostUpsertBulk) UpdateCaption() *ScheduledPostUpsertBulk {
+	return u.Update(func(s *ScheduledPostUpsert) {
+		s.UpdateCaption()
+	})
+}
+
+// SetTriggerRunID sets the "trigger_run_id" field.
+func (u *ScheduledPostUpsertBulk) SetTriggerRunID(v string) *ScheduledPostUpsertBulk {
+	return u.Update(func(s *ScheduledPostUpsert) {
+		s.SetTriggerRunID(v)
+	})
+}
+
+// UpdateTriggerRunID sets the "trigger_run_id" field to the value that was provided on create.
+func (u *ScheduledPostUpsertBulk) UpdateTriggerRunID() *ScheduledPostUpsertBulk {
+	return u.Update(func(s *ScheduledPostUpsert) {
+		s.UpdateTriggerRunID()
+	})
+}
+
+// ClearTriggerRunID clears the value of the "trigger_run_id" field.
+func (u *ScheduledPostUpsertBulk) ClearTriggerRunID() *ScheduledPostUpsertBulk {
+	return u.Update(func(s *ScheduledPostUpsert) {
+		s.ClearTriggerRunID()
+	})
+}
+
+// SetFailureCode sets the "failure_code" field.
+func (u *ScheduledPostUpsertBulk) SetFailureCode(v string) *ScheduledPostUpsertBulk {
+	return u.Update(func(s *ScheduledPostUpsert) {
+		s.SetFailureCode(v)
+	})
+}
+
+// UpdateFailureCode sets the "failure_code" field to the value that was provided on create.
+func (u *ScheduledPostUpsertBulk) UpdateFailureCode() *ScheduledPostUpsertBulk {
+	return u.Update(func(s *ScheduledPostUpsert) {
+		s.UpdateFailureCode()
+	})
+}
+
+// ClearFailureCode clears the value of the "failure_code" field.
+func (u *ScheduledPostUpsertBulk) ClearFailureCode() *ScheduledPostUpsertBulk {
+	return u.Update(func(s *ScheduledPostUpsert) {
+		s.ClearFailureCode()
+	})
+}
+
+// SetXLinksStrippedCount sets the "x_links_stripped_count" field.
+func (u *ScheduledPostUpsertBulk) SetXLinksStrippedCount(v int) *ScheduledPostUpsertBulk {
+	return u.Update(func(s *ScheduledPostUpsert) {
+		s.SetXLinksStrippedCount(v)
+	})
+}
+
+// AddXLinksStrippedCount adds v to the "x_links_stripped_count" field.
+func (u *ScheduledPostUpsertBulk) AddXLinksStrippedCount(v int) *ScheduledPostUpsertBulk {
+	return u.Update(func(s *ScheduledPostUpsert) {
+		s.AddXLinksStrippedCount(v)
+	})
+}
+
+// UpdateXLinksStrippedCount sets the "x_links_stripped_count" field to the value that was provided on create.
+func (u *ScheduledPostUpsertBulk) UpdateXLinksStrippedCount() *ScheduledPostUpsertBulk {
+	return u.Update(func(s *ScheduledPostUpsert) {
+		s.UpdateXLinksStrippedCount()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *ScheduledPostUpsertBulk) SetUpdatedAt(v time.Time) *ScheduledPostUpsertBulk {
+	return u.Update(func(s *ScheduledPostUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *ScheduledPostUpsertBulk) UpdateUpdatedAt() *ScheduledPostUpsertBulk {
+	return u.Update(func(s *ScheduledPostUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *ScheduledPostUpsertBulk) Exec(ctx context.Context) error {
+	if u.create.err != nil {
+		return u.create.err
+	}
+	for i, b := range u.create.builders {
+		if len(b.conflict) != 0 {
+			return fmt.Errorf("ent: OnConflict was set for builder %d. Set it on the ScheduledPostCreateBulk instead", i)
+		}
+	}
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for ScheduledPostCreateBulk.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *ScheduledPostUpsertBulk) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
 		panic(err)
 	}
 }

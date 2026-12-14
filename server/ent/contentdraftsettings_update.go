@@ -20,8 +20,9 @@ import (
 // ContentDraftSettingsUpdate is the builder for updating ContentDraftSettings entities.
 type ContentDraftSettingsUpdate struct {
 	config
-	hooks    []Hook
-	mutation *ContentDraftSettingsMutation
+	hooks     []Hook
+	mutation  *ContentDraftSettingsMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the ContentDraftSettingsUpdate builder.
@@ -117,6 +118,12 @@ func (_u *ContentDraftSettingsUpdate) defaults() {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *ContentDraftSettingsUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *ContentDraftSettingsUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *ContentDraftSettingsUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	_spec := sqlgraph.NewUpdateSpec(contentdraftsettings.Table, contentdraftsettings.Columns, sqlgraph.NewFieldSpec(contentdraftsettings.FieldID, field.TypeString))
 	if ps := _u.mutation.predicates; len(ps) > 0 {
@@ -143,6 +150,7 @@ func (_u *ContentDraftSettingsUpdate) sqlSave(ctx context.Context) (_node int, e
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(contentdraftsettings.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{contentdraftsettings.Label}
@@ -158,9 +166,10 @@ func (_u *ContentDraftSettingsUpdate) sqlSave(ctx context.Context) (_node int, e
 // ContentDraftSettingsUpdateOne is the builder for updating a single ContentDraftSettings entity.
 type ContentDraftSettingsUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *ContentDraftSettingsMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *ContentDraftSettingsMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // SetPostingSlots sets the "posting_slots" field.
@@ -263,6 +272,12 @@ func (_u *ContentDraftSettingsUpdateOne) defaults() {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *ContentDraftSettingsUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *ContentDraftSettingsUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *ContentDraftSettingsUpdateOne) sqlSave(ctx context.Context) (_node *ContentDraftSettings, err error) {
 	_spec := sqlgraph.NewUpdateSpec(contentdraftsettings.Table, contentdraftsettings.Columns, sqlgraph.NewFieldSpec(contentdraftsettings.FieldID, field.TypeString))
 	id, ok := _u.mutation.ID()
@@ -306,6 +321,7 @@ func (_u *ContentDraftSettingsUpdateOne) sqlSave(ctx context.Context) (_node *Co
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(contentdraftsettings.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &ContentDraftSettings{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

@@ -17,8 +17,9 @@ import (
 // PlatformFounderHubWorkspaceUpdate is the builder for updating PlatformFounderHubWorkspace entities.
 type PlatformFounderHubWorkspaceUpdate struct {
 	config
-	hooks    []Hook
-	mutation *PlatformFounderHubWorkspaceMutation
+	hooks     []Hook
+	mutation  *PlatformFounderHubWorkspaceMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the PlatformFounderHubWorkspaceUpdate builder.
@@ -59,6 +60,12 @@ func (_u *PlatformFounderHubWorkspaceUpdate) ExecX(ctx context.Context) {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *PlatformFounderHubWorkspaceUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *PlatformFounderHubWorkspaceUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *PlatformFounderHubWorkspaceUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	_spec := sqlgraph.NewUpdateSpec(platformfounderhubworkspace.Table, platformfounderhubworkspace.Columns, sqlgraph.NewFieldSpec(platformfounderhubworkspace.FieldID, field.TypeString))
 	if ps := _u.mutation.predicates; len(ps) > 0 {
@@ -68,6 +75,7 @@ func (_u *PlatformFounderHubWorkspaceUpdate) sqlSave(ctx context.Context) (_node
 			}
 		}
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{platformfounderhubworkspace.Label}
@@ -83,9 +91,10 @@ func (_u *PlatformFounderHubWorkspaceUpdate) sqlSave(ctx context.Context) (_node
 // PlatformFounderHubWorkspaceUpdateOne is the builder for updating a single PlatformFounderHubWorkspace entity.
 type PlatformFounderHubWorkspaceUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *PlatformFounderHubWorkspaceMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *PlatformFounderHubWorkspaceMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Mutation returns the PlatformFounderHubWorkspaceMutation object of the builder.
@@ -133,6 +142,12 @@ func (_u *PlatformFounderHubWorkspaceUpdateOne) ExecX(ctx context.Context) {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *PlatformFounderHubWorkspaceUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *PlatformFounderHubWorkspaceUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *PlatformFounderHubWorkspaceUpdateOne) sqlSave(ctx context.Context) (_node *PlatformFounderHubWorkspace, err error) {
 	_spec := sqlgraph.NewUpdateSpec(platformfounderhubworkspace.Table, platformfounderhubworkspace.Columns, sqlgraph.NewFieldSpec(platformfounderhubworkspace.FieldID, field.TypeString))
 	id, ok := _u.mutation.ID()
@@ -159,6 +174,7 @@ func (_u *PlatformFounderHubWorkspaceUpdateOne) sqlSave(ctx context.Context) (_n
 			}
 		}
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &PlatformFounderHubWorkspace{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

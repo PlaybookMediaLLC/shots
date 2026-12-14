@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"time"
 
+	"entgo.io/ent/dialect"
+	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/screenshotcache"
@@ -18,6 +20,7 @@ type ScreenshotCacheCreate struct {
 	config
 	mutation *ScreenshotCacheMutation
 	hooks    []Hook
+	conflict []sql.ConflictOption
 }
 
 // SetURLHash sets the "url_hash" field.
@@ -174,6 +177,7 @@ func (_c *ScreenshotCacheCreate) createSpec() (*ScreenshotCache, *sqlgraph.Creat
 		_node = &ScreenshotCache{config: _c.config}
 		_spec = sqlgraph.NewCreateSpec(screenshotcache.Table, sqlgraph.NewFieldSpec(screenshotcache.FieldID, field.TypeString))
 	)
+	_spec.OnConflict = _c.conflict
 	if id, ok := _c.mutation.ID(); ok {
 		_node.ID = id
 		_spec.ID.Value = id
@@ -205,11 +209,280 @@ func (_c *ScreenshotCacheCreate) createSpec() (*ScreenshotCache, *sqlgraph.Creat
 	return _node, _spec
 }
 
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.ScreenshotCache.Create().
+//		SetURLHash(v).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.ScreenshotCacheUpsert) {
+//			SetURLHash(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *ScreenshotCacheCreate) OnConflict(opts ...sql.ConflictOption) *ScreenshotCacheUpsertOne {
+	_c.conflict = opts
+	return &ScreenshotCacheUpsertOne{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.ScreenshotCache.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *ScreenshotCacheCreate) OnConflictColumns(columns ...string) *ScreenshotCacheUpsertOne {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &ScreenshotCacheUpsertOne{
+		create: _c,
+	}
+}
+
+type (
+	// ScreenshotCacheUpsertOne is the builder for "upsert"-ing
+	//  one ScreenshotCache node.
+	ScreenshotCacheUpsertOne struct {
+		create *ScreenshotCacheCreate
+	}
+
+	// ScreenshotCacheUpsert is the "OnConflict" setter.
+	ScreenshotCacheUpsert struct {
+		*sql.UpdateSet
+	}
+)
+
+// SetURLHash sets the "url_hash" field.
+func (u *ScreenshotCacheUpsert) SetURLHash(v string) *ScreenshotCacheUpsert {
+	u.Set(screenshotcache.FieldURLHash, v)
+	return u
+}
+
+// UpdateURLHash sets the "url_hash" field to the value that was provided on create.
+func (u *ScreenshotCacheUpsert) UpdateURLHash() *ScreenshotCacheUpsert {
+	u.SetExcluded(screenshotcache.FieldURLHash)
+	return u
+}
+
+// SetURL sets the "url" field.
+func (u *ScreenshotCacheUpsert) SetURL(v string) *ScreenshotCacheUpsert {
+	u.Set(screenshotcache.FieldURL, v)
+	return u
+}
+
+// UpdateURL sets the "url" field to the value that was provided on create.
+func (u *ScreenshotCacheUpsert) UpdateURL() *ScreenshotCacheUpsert {
+	u.SetExcluded(screenshotcache.FieldURL)
+	return u
+}
+
+// SetCloudinaryPublicID sets the "cloudinary_public_id" field.
+func (u *ScreenshotCacheUpsert) SetCloudinaryPublicID(v string) *ScreenshotCacheUpsert {
+	u.Set(screenshotcache.FieldCloudinaryPublicID, v)
+	return u
+}
+
+// UpdateCloudinaryPublicID sets the "cloudinary_public_id" field to the value that was provided on create.
+func (u *ScreenshotCacheUpsert) UpdateCloudinaryPublicID() *ScreenshotCacheUpsert {
+	u.SetExcluded(screenshotcache.FieldCloudinaryPublicID)
+	return u
+}
+
+// SetCloudinaryURL sets the "cloudinary_url" field.
+func (u *ScreenshotCacheUpsert) SetCloudinaryURL(v string) *ScreenshotCacheUpsert {
+	u.Set(screenshotcache.FieldCloudinaryURL, v)
+	return u
+}
+
+// UpdateCloudinaryURL sets the "cloudinary_url" field to the value that was provided on create.
+func (u *ScreenshotCacheUpsert) UpdateCloudinaryURL() *ScreenshotCacheUpsert {
+	u.SetExcluded(screenshotcache.FieldCloudinaryURL)
+	return u
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *ScreenshotCacheUpsert) SetUpdatedAt(v time.Time) *ScreenshotCacheUpsert {
+	u.Set(screenshotcache.FieldUpdatedAt, v)
+	return u
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *ScreenshotCacheUpsert) UpdateUpdatedAt() *ScreenshotCacheUpsert {
+	u.SetExcluded(screenshotcache.FieldUpdatedAt)
+	return u
+}
+
+// UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
+// Using this option is equivalent to using:
+//
+//	client.ScreenshotCache.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(screenshotcache.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *ScreenshotCacheUpsertOne) UpdateNewValues() *ScreenshotCacheUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		if _, exists := u.create.mutation.ID(); exists {
+			s.SetIgnore(screenshotcache.FieldID)
+		}
+		if _, exists := u.create.mutation.CreatedAt(); exists {
+			s.SetIgnore(screenshotcache.FieldCreatedAt)
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.ScreenshotCache.Create().
+//	    OnConflict(sql.ResolveWithIgnore()).
+//	    Exec(ctx)
+func (u *ScreenshotCacheUpsertOne) Ignore() *ScreenshotCacheUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *ScreenshotCacheUpsertOne) DoNothing() *ScreenshotCacheUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the ScreenshotCacheCreate.OnConflict
+// documentation for more info.
+func (u *ScreenshotCacheUpsertOne) Update(set func(*ScreenshotCacheUpsert)) *ScreenshotCacheUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&ScreenshotCacheUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetURLHash sets the "url_hash" field.
+func (u *ScreenshotCacheUpsertOne) SetURLHash(v string) *ScreenshotCacheUpsertOne {
+	return u.Update(func(s *ScreenshotCacheUpsert) {
+		s.SetURLHash(v)
+	})
+}
+
+// UpdateURLHash sets the "url_hash" field to the value that was provided on create.
+func (u *ScreenshotCacheUpsertOne) UpdateURLHash() *ScreenshotCacheUpsertOne {
+	return u.Update(func(s *ScreenshotCacheUpsert) {
+		s.UpdateURLHash()
+	})
+}
+
+// SetURL sets the "url" field.
+func (u *ScreenshotCacheUpsertOne) SetURL(v string) *ScreenshotCacheUpsertOne {
+	return u.Update(func(s *ScreenshotCacheUpsert) {
+		s.SetURL(v)
+	})
+}
+
+// UpdateURL sets the "url" field to the value that was provided on create.
+func (u *ScreenshotCacheUpsertOne) UpdateURL() *ScreenshotCacheUpsertOne {
+	return u.Update(func(s *ScreenshotCacheUpsert) {
+		s.UpdateURL()
+	})
+}
+
+// SetCloudinaryPublicID sets the "cloudinary_public_id" field.
+func (u *ScreenshotCacheUpsertOne) SetCloudinaryPublicID(v string) *ScreenshotCacheUpsertOne {
+	return u.Update(func(s *ScreenshotCacheUpsert) {
+		s.SetCloudinaryPublicID(v)
+	})
+}
+
+// UpdateCloudinaryPublicID sets the "cloudinary_public_id" field to the value that was provided on create.
+func (u *ScreenshotCacheUpsertOne) UpdateCloudinaryPublicID() *ScreenshotCacheUpsertOne {
+	return u.Update(func(s *ScreenshotCacheUpsert) {
+		s.UpdateCloudinaryPublicID()
+	})
+}
+
+// SetCloudinaryURL sets the "cloudinary_url" field.
+func (u *ScreenshotCacheUpsertOne) SetCloudinaryURL(v string) *ScreenshotCacheUpsertOne {
+	return u.Update(func(s *ScreenshotCacheUpsert) {
+		s.SetCloudinaryURL(v)
+	})
+}
+
+// UpdateCloudinaryURL sets the "cloudinary_url" field to the value that was provided on create.
+func (u *ScreenshotCacheUpsertOne) UpdateCloudinaryURL() *ScreenshotCacheUpsertOne {
+	return u.Update(func(s *ScreenshotCacheUpsert) {
+		s.UpdateCloudinaryURL()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *ScreenshotCacheUpsertOne) SetUpdatedAt(v time.Time) *ScreenshotCacheUpsertOne {
+	return u.Update(func(s *ScreenshotCacheUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *ScreenshotCacheUpsertOne) UpdateUpdatedAt() *ScreenshotCacheUpsertOne {
+	return u.Update(func(s *ScreenshotCacheUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *ScreenshotCacheUpsertOne) Exec(ctx context.Context) error {
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for ScreenshotCacheCreate.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *ScreenshotCacheUpsertOne) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// Exec executes the UPSERT query and returns the inserted/updated ID.
+func (u *ScreenshotCacheUpsertOne) ID(ctx context.Context) (id string, err error) {
+	if u.create.driver.Dialect() == dialect.MySQL {
+		// In case of "ON CONFLICT", there is no way to get back non-numeric ID
+		// fields from the database since MySQL does not support the RETURNING clause.
+		return id, errors.New("ent: ScreenshotCacheUpsertOne.ID is not supported by MySQL driver. Use ScreenshotCacheUpsertOne.Exec instead")
+	}
+	node, err := u.create.Save(ctx)
+	if err != nil {
+		return id, err
+	}
+	return node.ID, nil
+}
+
+// IDX is like ID, but panics if an error occurs.
+func (u *ScreenshotCacheUpsertOne) IDX(ctx context.Context) string {
+	id, err := u.ID(ctx)
+	if err != nil {
+		panic(err)
+	}
+	return id
+}
+
 // ScreenshotCacheCreateBulk is the builder for creating many ScreenshotCache entities in bulk.
 type ScreenshotCacheCreateBulk struct {
 	config
 	err      error
 	builders []*ScreenshotCacheCreate
+	conflict []sql.ConflictOption
 }
 
 // Save creates the ScreenshotCache entities in the database.
@@ -239,6 +512,7 @@ func (_c *ScreenshotCacheCreateBulk) Save(ctx context.Context) ([]*ScreenshotCac
 					_, err = mutators[i+1].Mutate(root, _c.builders[i+1].mutation)
 				} else {
 					spec := &sqlgraph.BatchCreateSpec{Nodes: specs}
+					spec.OnConflict = _c.conflict
 					// Invoke the actual operation on the latest mutation in the chain.
 					if err = sqlgraph.BatchCreate(ctx, _c.driver, spec); err != nil {
 						if sqlgraph.IsConstraintError(err) {
@@ -285,6 +559,193 @@ func (_c *ScreenshotCacheCreateBulk) Exec(ctx context.Context) error {
 // ExecX is like Exec, but panics if an error occurs.
 func (_c *ScreenshotCacheCreateBulk) ExecX(ctx context.Context) {
 	if err := _c.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.ScreenshotCache.CreateBulk(builders...).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.ScreenshotCacheUpsert) {
+//			SetURLHash(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *ScreenshotCacheCreateBulk) OnConflict(opts ...sql.ConflictOption) *ScreenshotCacheUpsertBulk {
+	_c.conflict = opts
+	return &ScreenshotCacheUpsertBulk{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.ScreenshotCache.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *ScreenshotCacheCreateBulk) OnConflictColumns(columns ...string) *ScreenshotCacheUpsertBulk {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &ScreenshotCacheUpsertBulk{
+		create: _c,
+	}
+}
+
+// ScreenshotCacheUpsertBulk is the builder for "upsert"-ing
+// a bulk of ScreenshotCache nodes.
+type ScreenshotCacheUpsertBulk struct {
+	create *ScreenshotCacheCreateBulk
+}
+
+// UpdateNewValues updates the mutable fields using the new values that
+// were set on create. Using this option is equivalent to using:
+//
+//	client.ScreenshotCache.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(screenshotcache.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *ScreenshotCacheUpsertBulk) UpdateNewValues() *ScreenshotCacheUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		for _, b := range u.create.builders {
+			if _, exists := b.mutation.ID(); exists {
+				s.SetIgnore(screenshotcache.FieldID)
+			}
+			if _, exists := b.mutation.CreatedAt(); exists {
+				s.SetIgnore(screenshotcache.FieldCreatedAt)
+			}
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.ScreenshotCache.Create().
+//		OnConflict(sql.ResolveWithIgnore()).
+//		Exec(ctx)
+func (u *ScreenshotCacheUpsertBulk) Ignore() *ScreenshotCacheUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *ScreenshotCacheUpsertBulk) DoNothing() *ScreenshotCacheUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the ScreenshotCacheCreateBulk.OnConflict
+// documentation for more info.
+func (u *ScreenshotCacheUpsertBulk) Update(set func(*ScreenshotCacheUpsert)) *ScreenshotCacheUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&ScreenshotCacheUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetURLHash sets the "url_hash" field.
+func (u *ScreenshotCacheUpsertBulk) SetURLHash(v string) *ScreenshotCacheUpsertBulk {
+	return u.Update(func(s *ScreenshotCacheUpsert) {
+		s.SetURLHash(v)
+	})
+}
+
+// UpdateURLHash sets the "url_hash" field to the value that was provided on create.
+func (u *ScreenshotCacheUpsertBulk) UpdateURLHash() *ScreenshotCacheUpsertBulk {
+	return u.Update(func(s *ScreenshotCacheUpsert) {
+		s.UpdateURLHash()
+	})
+}
+
+// SetURL sets the "url" field.
+func (u *ScreenshotCacheUpsertBulk) SetURL(v string) *ScreenshotCacheUpsertBulk {
+	return u.Update(func(s *ScreenshotCacheUpsert) {
+		s.SetURL(v)
+	})
+}
+
+// UpdateURL sets the "url" field to the value that was provided on create.
+func (u *ScreenshotCacheUpsertBulk) UpdateURL() *ScreenshotCacheUpsertBulk {
+	return u.Update(func(s *ScreenshotCacheUpsert) {
+		s.UpdateURL()
+	})
+}
+
+// SetCloudinaryPublicID sets the "cloudinary_public_id" field.
+func (u *ScreenshotCacheUpsertBulk) SetCloudinaryPublicID(v string) *ScreenshotCacheUpsertBulk {
+	return u.Update(func(s *ScreenshotCacheUpsert) {
+		s.SetCloudinaryPublicID(v)
+	})
+}
+
+// UpdateCloudinaryPublicID sets the "cloudinary_public_id" field to the value that was provided on create.
+func (u *ScreenshotCacheUpsertBulk) UpdateCloudinaryPublicID() *ScreenshotCacheUpsertBulk {
+	return u.Update(func(s *ScreenshotCacheUpsert) {
+		s.UpdateCloudinaryPublicID()
+	})
+}
+
+// SetCloudinaryURL sets the "cloudinary_url" field.
+func (u *ScreenshotCacheUpsertBulk) SetCloudinaryURL(v string) *ScreenshotCacheUpsertBulk {
+	return u.Update(func(s *ScreenshotCacheUpsert) {
+		s.SetCloudinaryURL(v)
+	})
+}
+
+// UpdateCloudinaryURL sets the "cloudinary_url" field to the value that was provided on create.
+func (u *ScreenshotCacheUpsertBulk) UpdateCloudinaryURL() *ScreenshotCacheUpsertBulk {
+	return u.Update(func(s *ScreenshotCacheUpsert) {
+		s.UpdateCloudinaryURL()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *ScreenshotCacheUpsertBulk) SetUpdatedAt(v time.Time) *ScreenshotCacheUpsertBulk {
+	return u.Update(func(s *ScreenshotCacheUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *ScreenshotCacheUpsertBulk) UpdateUpdatedAt() *ScreenshotCacheUpsertBulk {
+	return u.Update(func(s *ScreenshotCacheUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *ScreenshotCacheUpsertBulk) Exec(ctx context.Context) error {
+	if u.create.err != nil {
+		return u.create.err
+	}
+	for i, b := range u.create.builders {
+		if len(b.conflict) != 0 {
+			return fmt.Errorf("ent: OnConflict was set for builder %d. Set it on the ScreenshotCacheCreateBulk instead", i)
+		}
+	}
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for ScreenshotCacheCreateBulk.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *ScreenshotCacheUpsertBulk) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
 		panic(err)
 	}
 }

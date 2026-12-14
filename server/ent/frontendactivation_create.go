@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"time"
 
+	"entgo.io/ent/dialect"
+	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/frontendactivation"
@@ -19,6 +21,7 @@ type FrontendActivationCreate struct {
 	config
 	mutation *FrontendActivationMutation
 	hooks    []Hook
+	conflict []sql.ConflictOption
 }
 
 // SetOrganizationID sets the "organization_id" field.
@@ -232,6 +235,7 @@ func (_c *FrontendActivationCreate) createSpec() (*FrontendActivation, *sqlgraph
 		_node = &FrontendActivation{config: _c.config}
 		_spec = sqlgraph.NewCreateSpec(frontendactivation.Table, sqlgraph.NewFieldSpec(frontendactivation.FieldID, field.TypeString))
 	)
+	_spec.OnConflict = _c.conflict
 	if id, ok := _c.mutation.ID(); ok {
 		_node.ID = id
 		_spec.ID.Value = id
@@ -283,11 +287,272 @@ func (_c *FrontendActivationCreate) createSpec() (*FrontendActivation, *sqlgraph
 	return _node, _spec
 }
 
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.FrontendActivation.Create().
+//		SetOrganizationID(v).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.FrontendActivationUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *FrontendActivationCreate) OnConflict(opts ...sql.ConflictOption) *FrontendActivationUpsertOne {
+	_c.conflict = opts
+	return &FrontendActivationUpsertOne{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.FrontendActivation.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *FrontendActivationCreate) OnConflictColumns(columns ...string) *FrontendActivationUpsertOne {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &FrontendActivationUpsertOne{
+		create: _c,
+	}
+}
+
+type (
+	// FrontendActivationUpsertOne is the builder for "upsert"-ing
+	//  one FrontendActivation node.
+	FrontendActivationUpsertOne struct {
+		create *FrontendActivationCreate
+	}
+
+	// FrontendActivationUpsert is the "OnConflict" setter.
+	FrontendActivationUpsert struct {
+		*sql.UpdateSet
+	}
+)
+
+// SetCommitSha sets the "commit_sha" field.
+func (u *FrontendActivationUpsert) SetCommitSha(v string) *FrontendActivationUpsert {
+	u.Set(frontendactivation.FieldCommitSha, v)
+	return u
+}
+
+// UpdateCommitSha sets the "commit_sha" field to the value that was provided on create.
+func (u *FrontendActivationUpsert) UpdateCommitSha() *FrontendActivationUpsert {
+	u.SetExcluded(frontendactivation.FieldCommitSha)
+	return u
+}
+
+// SetSnapshot sets the "snapshot" field.
+func (u *FrontendActivationUpsert) SetSnapshot(v frontenddeploy.Observation) *FrontendActivationUpsert {
+	u.Set(frontendactivation.FieldSnapshot, v)
+	return u
+}
+
+// UpdateSnapshot sets the "snapshot" field to the value that was provided on create.
+func (u *FrontendActivationUpsert) UpdateSnapshot() *FrontendActivationUpsert {
+	u.SetExcluded(frontendactivation.FieldSnapshot)
+	return u
+}
+
+// SetDecision sets the "decision" field.
+func (u *FrontendActivationUpsert) SetDecision(v frontenddeploy.Decision) *FrontendActivationUpsert {
+	u.Set(frontendactivation.FieldDecision, v)
+	return u
+}
+
+// UpdateDecision sets the "decision" field to the value that was provided on create.
+func (u *FrontendActivationUpsert) UpdateDecision() *FrontendActivationUpsert {
+	u.SetExcluded(frontendactivation.FieldDecision)
+	return u
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *FrontendActivationUpsert) SetUpdatedAt(v time.Time) *FrontendActivationUpsert {
+	u.Set(frontendactivation.FieldUpdatedAt, v)
+	return u
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *FrontendActivationUpsert) UpdateUpdatedAt() *FrontendActivationUpsert {
+	u.SetExcluded(frontendactivation.FieldUpdatedAt)
+	return u
+}
+
+// UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
+// Using this option is equivalent to using:
+//
+//	client.FrontendActivation.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(frontendactivation.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *FrontendActivationUpsertOne) UpdateNewValues() *FrontendActivationUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		if _, exists := u.create.mutation.ID(); exists {
+			s.SetIgnore(frontendactivation.FieldID)
+		}
+		if _, exists := u.create.mutation.OrganizationID(); exists {
+			s.SetIgnore(frontendactivation.FieldOrganizationID)
+		}
+		if _, exists := u.create.mutation.SourceID(); exists {
+			s.SetIgnore(frontendactivation.FieldSourceID)
+		}
+		if _, exists := u.create.mutation.ActivationKey(); exists {
+			s.SetIgnore(frontendactivation.FieldActivationKey)
+		}
+		if _, exists := u.create.mutation.Policy(); exists {
+			s.SetIgnore(frontendactivation.FieldPolicy)
+		}
+		if _, exists := u.create.mutation.PolicyVersion(); exists {
+			s.SetIgnore(frontendactivation.FieldPolicyVersion)
+		}
+		if _, exists := u.create.mutation.Historical(); exists {
+			s.SetIgnore(frontendactivation.FieldHistorical)
+		}
+		if _, exists := u.create.mutation.CreatedAt(); exists {
+			s.SetIgnore(frontendactivation.FieldCreatedAt)
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.FrontendActivation.Create().
+//	    OnConflict(sql.ResolveWithIgnore()).
+//	    Exec(ctx)
+func (u *FrontendActivationUpsertOne) Ignore() *FrontendActivationUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *FrontendActivationUpsertOne) DoNothing() *FrontendActivationUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the FrontendActivationCreate.OnConflict
+// documentation for more info.
+func (u *FrontendActivationUpsertOne) Update(set func(*FrontendActivationUpsert)) *FrontendActivationUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&FrontendActivationUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetCommitSha sets the "commit_sha" field.
+func (u *FrontendActivationUpsertOne) SetCommitSha(v string) *FrontendActivationUpsertOne {
+	return u.Update(func(s *FrontendActivationUpsert) {
+		s.SetCommitSha(v)
+	})
+}
+
+// UpdateCommitSha sets the "commit_sha" field to the value that was provided on create.
+func (u *FrontendActivationUpsertOne) UpdateCommitSha() *FrontendActivationUpsertOne {
+	return u.Update(func(s *FrontendActivationUpsert) {
+		s.UpdateCommitSha()
+	})
+}
+
+// SetSnapshot sets the "snapshot" field.
+func (u *FrontendActivationUpsertOne) SetSnapshot(v frontenddeploy.Observation) *FrontendActivationUpsertOne {
+	return u.Update(func(s *FrontendActivationUpsert) {
+		s.SetSnapshot(v)
+	})
+}
+
+// UpdateSnapshot sets the "snapshot" field to the value that was provided on create.
+func (u *FrontendActivationUpsertOne) UpdateSnapshot() *FrontendActivationUpsertOne {
+	return u.Update(func(s *FrontendActivationUpsert) {
+		s.UpdateSnapshot()
+	})
+}
+
+// SetDecision sets the "decision" field.
+func (u *FrontendActivationUpsertOne) SetDecision(v frontenddeploy.Decision) *FrontendActivationUpsertOne {
+	return u.Update(func(s *FrontendActivationUpsert) {
+		s.SetDecision(v)
+	})
+}
+
+// UpdateDecision sets the "decision" field to the value that was provided on create.
+func (u *FrontendActivationUpsertOne) UpdateDecision() *FrontendActivationUpsertOne {
+	return u.Update(func(s *FrontendActivationUpsert) {
+		s.UpdateDecision()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *FrontendActivationUpsertOne) SetUpdatedAt(v time.Time) *FrontendActivationUpsertOne {
+	return u.Update(func(s *FrontendActivationUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *FrontendActivationUpsertOne) UpdateUpdatedAt() *FrontendActivationUpsertOne {
+	return u.Update(func(s *FrontendActivationUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *FrontendActivationUpsertOne) Exec(ctx context.Context) error {
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for FrontendActivationCreate.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *FrontendActivationUpsertOne) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// Exec executes the UPSERT query and returns the inserted/updated ID.
+func (u *FrontendActivationUpsertOne) ID(ctx context.Context) (id string, err error) {
+	if u.create.driver.Dialect() == dialect.MySQL {
+		// In case of "ON CONFLICT", there is no way to get back non-numeric ID
+		// fields from the database since MySQL does not support the RETURNING clause.
+		return id, errors.New("ent: FrontendActivationUpsertOne.ID is not supported by MySQL driver. Use FrontendActivationUpsertOne.Exec instead")
+	}
+	node, err := u.create.Save(ctx)
+	if err != nil {
+		return id, err
+	}
+	return node.ID, nil
+}
+
+// IDX is like ID, but panics if an error occurs.
+func (u *FrontendActivationUpsertOne) IDX(ctx context.Context) string {
+	id, err := u.ID(ctx)
+	if err != nil {
+		panic(err)
+	}
+	return id
+}
+
 // FrontendActivationCreateBulk is the builder for creating many FrontendActivation entities in bulk.
 type FrontendActivationCreateBulk struct {
 	config
 	err      error
 	builders []*FrontendActivationCreate
+	conflict []sql.ConflictOption
 }
 
 // Save creates the FrontendActivation entities in the database.
@@ -317,6 +582,7 @@ func (_c *FrontendActivationCreateBulk) Save(ctx context.Context) ([]*FrontendAc
 					_, err = mutators[i+1].Mutate(root, _c.builders[i+1].mutation)
 				} else {
 					spec := &sqlgraph.BatchCreateSpec{Nodes: specs}
+					spec.OnConflict = _c.conflict
 					// Invoke the actual operation on the latest mutation in the chain.
 					if err = sqlgraph.BatchCreate(ctx, _c.driver, spec); err != nil {
 						if sqlgraph.IsConstraintError(err) {
@@ -363,6 +629,197 @@ func (_c *FrontendActivationCreateBulk) Exec(ctx context.Context) error {
 // ExecX is like Exec, but panics if an error occurs.
 func (_c *FrontendActivationCreateBulk) ExecX(ctx context.Context) {
 	if err := _c.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.FrontendActivation.CreateBulk(builders...).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.FrontendActivationUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *FrontendActivationCreateBulk) OnConflict(opts ...sql.ConflictOption) *FrontendActivationUpsertBulk {
+	_c.conflict = opts
+	return &FrontendActivationUpsertBulk{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.FrontendActivation.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *FrontendActivationCreateBulk) OnConflictColumns(columns ...string) *FrontendActivationUpsertBulk {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &FrontendActivationUpsertBulk{
+		create: _c,
+	}
+}
+
+// FrontendActivationUpsertBulk is the builder for "upsert"-ing
+// a bulk of FrontendActivation nodes.
+type FrontendActivationUpsertBulk struct {
+	create *FrontendActivationCreateBulk
+}
+
+// UpdateNewValues updates the mutable fields using the new values that
+// were set on create. Using this option is equivalent to using:
+//
+//	client.FrontendActivation.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(frontendactivation.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *FrontendActivationUpsertBulk) UpdateNewValues() *FrontendActivationUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		for _, b := range u.create.builders {
+			if _, exists := b.mutation.ID(); exists {
+				s.SetIgnore(frontendactivation.FieldID)
+			}
+			if _, exists := b.mutation.OrganizationID(); exists {
+				s.SetIgnore(frontendactivation.FieldOrganizationID)
+			}
+			if _, exists := b.mutation.SourceID(); exists {
+				s.SetIgnore(frontendactivation.FieldSourceID)
+			}
+			if _, exists := b.mutation.ActivationKey(); exists {
+				s.SetIgnore(frontendactivation.FieldActivationKey)
+			}
+			if _, exists := b.mutation.Policy(); exists {
+				s.SetIgnore(frontendactivation.FieldPolicy)
+			}
+			if _, exists := b.mutation.PolicyVersion(); exists {
+				s.SetIgnore(frontendactivation.FieldPolicyVersion)
+			}
+			if _, exists := b.mutation.Historical(); exists {
+				s.SetIgnore(frontendactivation.FieldHistorical)
+			}
+			if _, exists := b.mutation.CreatedAt(); exists {
+				s.SetIgnore(frontendactivation.FieldCreatedAt)
+			}
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.FrontendActivation.Create().
+//		OnConflict(sql.ResolveWithIgnore()).
+//		Exec(ctx)
+func (u *FrontendActivationUpsertBulk) Ignore() *FrontendActivationUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *FrontendActivationUpsertBulk) DoNothing() *FrontendActivationUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the FrontendActivationCreateBulk.OnConflict
+// documentation for more info.
+func (u *FrontendActivationUpsertBulk) Update(set func(*FrontendActivationUpsert)) *FrontendActivationUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&FrontendActivationUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetCommitSha sets the "commit_sha" field.
+func (u *FrontendActivationUpsertBulk) SetCommitSha(v string) *FrontendActivationUpsertBulk {
+	return u.Update(func(s *FrontendActivationUpsert) {
+		s.SetCommitSha(v)
+	})
+}
+
+// UpdateCommitSha sets the "commit_sha" field to the value that was provided on create.
+func (u *FrontendActivationUpsertBulk) UpdateCommitSha() *FrontendActivationUpsertBulk {
+	return u.Update(func(s *FrontendActivationUpsert) {
+		s.UpdateCommitSha()
+	})
+}
+
+// SetSnapshot sets the "snapshot" field.
+func (u *FrontendActivationUpsertBulk) SetSnapshot(v frontenddeploy.Observation) *FrontendActivationUpsertBulk {
+	return u.Update(func(s *FrontendActivationUpsert) {
+		s.SetSnapshot(v)
+	})
+}
+
+// UpdateSnapshot sets the "snapshot" field to the value that was provided on create.
+func (u *FrontendActivationUpsertBulk) UpdateSnapshot() *FrontendActivationUpsertBulk {
+	return u.Update(func(s *FrontendActivationUpsert) {
+		s.UpdateSnapshot()
+	})
+}
+
+// SetDecision sets the "decision" field.
+func (u *FrontendActivationUpsertBulk) SetDecision(v frontenddeploy.Decision) *FrontendActivationUpsertBulk {
+	return u.Update(func(s *FrontendActivationUpsert) {
+		s.SetDecision(v)
+	})
+}
+
+// UpdateDecision sets the "decision" field to the value that was provided on create.
+func (u *FrontendActivationUpsertBulk) UpdateDecision() *FrontendActivationUpsertBulk {
+	return u.Update(func(s *FrontendActivationUpsert) {
+		s.UpdateDecision()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *FrontendActivationUpsertBulk) SetUpdatedAt(v time.Time) *FrontendActivationUpsertBulk {
+	return u.Update(func(s *FrontendActivationUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *FrontendActivationUpsertBulk) UpdateUpdatedAt() *FrontendActivationUpsertBulk {
+	return u.Update(func(s *FrontendActivationUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *FrontendActivationUpsertBulk) Exec(ctx context.Context) error {
+	if u.create.err != nil {
+		return u.create.err
+	}
+	for i, b := range u.create.builders {
+		if len(b.conflict) != 0 {
+			return fmt.Errorf("ent: OnConflict was set for builder %d. Set it on the FrontendActivationCreateBulk instead", i)
+		}
+	}
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for FrontendActivationCreateBulk.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *FrontendActivationUpsertBulk) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
 		panic(err)
 	}
 }

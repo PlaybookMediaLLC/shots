@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"time"
 
+	"entgo.io/ent/dialect"
+	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/kitrevision"
@@ -19,6 +21,7 @@ type KitRevisionCreate struct {
 	config
 	mutation *KitRevisionMutation
 	hooks    []Hook
+	conflict []sql.ConflictOption
 }
 
 // SetOrganizationID sets the "organization_id" field.
@@ -312,6 +315,7 @@ func (_c *KitRevisionCreate) createSpec() (*KitRevision, *sqlgraph.CreateSpec) {
 		_node = &KitRevision{config: _c.config}
 		_spec = sqlgraph.NewCreateSpec(kitrevision.Table, sqlgraph.NewFieldSpec(kitrevision.FieldID, field.TypeString))
 	)
+	_spec.OnConflict = _c.conflict
 	if id, ok := _c.mutation.ID(); ok {
 		_node.ID = id
 		_spec.ID.Value = id
@@ -379,11 +383,379 @@ func (_c *KitRevisionCreate) createSpec() (*KitRevision, *sqlgraph.CreateSpec) {
 	return _node, _spec
 }
 
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.KitRevision.Create().
+//		SetOrganizationID(v).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.KitRevisionUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *KitRevisionCreate) OnConflict(opts ...sql.ConflictOption) *KitRevisionUpsertOne {
+	_c.conflict = opts
+	return &KitRevisionUpsertOne{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.KitRevision.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *KitRevisionCreate) OnConflictColumns(columns ...string) *KitRevisionUpsertOne {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &KitRevisionUpsertOne{
+		create: _c,
+	}
+}
+
+type (
+	// KitRevisionUpsertOne is the builder for "upsert"-ing
+	//  one KitRevision node.
+	KitRevisionUpsertOne struct {
+		create *KitRevisionCreate
+	}
+
+	// KitRevisionUpsert is the "OnConflict" setter.
+	KitRevisionUpsert struct {
+		*sql.UpdateSet
+	}
+)
+
+// SetState sets the "state" field.
+func (u *KitRevisionUpsert) SetState(v kitrevision.State) *KitRevisionUpsert {
+	u.Set(kitrevision.FieldState, v)
+	return u
+}
+
+// UpdateState sets the "state" field to the value that was provided on create.
+func (u *KitRevisionUpsert) UpdateState() *KitRevisionUpsert {
+	u.SetExcluded(kitrevision.FieldState)
+	return u
+}
+
+// SetManifest sets the "manifest" field.
+func (u *KitRevisionUpsert) SetManifest(v releasekits.Manifest) *KitRevisionUpsert {
+	u.Set(kitrevision.FieldManifest, v)
+	return u
+}
+
+// UpdateManifest sets the "manifest" field to the value that was provided on create.
+func (u *KitRevisionUpsert) UpdateManifest() *KitRevisionUpsert {
+	u.SetExcluded(kitrevision.FieldManifest)
+	return u
+}
+
+// SetManifestSha256 sets the "manifest_sha256" field.
+func (u *KitRevisionUpsert) SetManifestSha256(v string) *KitRevisionUpsert {
+	u.Set(kitrevision.FieldManifestSha256, v)
+	return u
+}
+
+// UpdateManifestSha256 sets the "manifest_sha256" field to the value that was provided on create.
+func (u *KitRevisionUpsert) UpdateManifestSha256() *KitRevisionUpsert {
+	u.SetExcluded(kitrevision.FieldManifestSha256)
+	return u
+}
+
+// SetManifestCanonical sets the "manifest_canonical" field.
+func (u *KitRevisionUpsert) SetManifestCanonical(v string) *KitRevisionUpsert {
+	u.Set(kitrevision.FieldManifestCanonical, v)
+	return u
+}
+
+// UpdateManifestCanonical sets the "manifest_canonical" field to the value that was provided on create.
+func (u *KitRevisionUpsert) UpdateManifestCanonical() *KitRevisionUpsert {
+	u.SetExcluded(kitrevision.FieldManifestCanonical)
+	return u
+}
+
+// SetPreparationJobID sets the "preparation_job_id" field.
+func (u *KitRevisionUpsert) SetPreparationJobID(v string) *KitRevisionUpsert {
+	u.Set(kitrevision.FieldPreparationJobID, v)
+	return u
+}
+
+// UpdatePreparationJobID sets the "preparation_job_id" field to the value that was provided on create.
+func (u *KitRevisionUpsert) UpdatePreparationJobID() *KitRevisionUpsert {
+	u.SetExcluded(kitrevision.FieldPreparationJobID)
+	return u
+}
+
+// ClearPreparationJobID clears the value of the "preparation_job_id" field.
+func (u *KitRevisionUpsert) ClearPreparationJobID() *KitRevisionUpsert {
+	u.SetNull(kitrevision.FieldPreparationJobID)
+	return u
+}
+
+// SetFailureCode sets the "failure_code" field.
+func (u *KitRevisionUpsert) SetFailureCode(v string) *KitRevisionUpsert {
+	u.Set(kitrevision.FieldFailureCode, v)
+	return u
+}
+
+// UpdateFailureCode sets the "failure_code" field to the value that was provided on create.
+func (u *KitRevisionUpsert) UpdateFailureCode() *KitRevisionUpsert {
+	u.SetExcluded(kitrevision.FieldFailureCode)
+	return u
+}
+
+// SetPreparedAt sets the "prepared_at" field.
+func (u *KitRevisionUpsert) SetPreparedAt(v time.Time) *KitRevisionUpsert {
+	u.Set(kitrevision.FieldPreparedAt, v)
+	return u
+}
+
+// UpdatePreparedAt sets the "prepared_at" field to the value that was provided on create.
+func (u *KitRevisionUpsert) UpdatePreparedAt() *KitRevisionUpsert {
+	u.SetExcluded(kitrevision.FieldPreparedAt)
+	return u
+}
+
+// ClearPreparedAt clears the value of the "prepared_at" field.
+func (u *KitRevisionUpsert) ClearPreparedAt() *KitRevisionUpsert {
+	u.SetNull(kitrevision.FieldPreparedAt)
+	return u
+}
+
+// UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
+// Using this option is equivalent to using:
+//
+//	client.KitRevision.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(kitrevision.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *KitRevisionUpsertOne) UpdateNewValues() *KitRevisionUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		if _, exists := u.create.mutation.ID(); exists {
+			s.SetIgnore(kitrevision.FieldID)
+		}
+		if _, exists := u.create.mutation.OrganizationID(); exists {
+			s.SetIgnore(kitrevision.FieldOrganizationID)
+		}
+		if _, exists := u.create.mutation.ReleaseID(); exists {
+			s.SetIgnore(kitrevision.FieldReleaseID)
+		}
+		if _, exists := u.create.mutation.KitID(); exists {
+			s.SetIgnore(kitrevision.FieldKitID)
+		}
+		if _, exists := u.create.mutation.Version(); exists {
+			s.SetIgnore(kitrevision.FieldVersion)
+		}
+		if _, exists := u.create.mutation.QualificationRevisionID(); exists {
+			s.SetIgnore(kitrevision.FieldQualificationRevisionID)
+		}
+		if _, exists := u.create.mutation.ApproverUserID(); exists {
+			s.SetIgnore(kitrevision.FieldApproverUserID)
+		}
+		if _, exists := u.create.mutation.RequestedByUserID(); exists {
+			s.SetIgnore(kitrevision.FieldRequestedByUserID)
+		}
+		if _, exists := u.create.mutation.CreatedAt(); exists {
+			s.SetIgnore(kitrevision.FieldCreatedAt)
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.KitRevision.Create().
+//	    OnConflict(sql.ResolveWithIgnore()).
+//	    Exec(ctx)
+func (u *KitRevisionUpsertOne) Ignore() *KitRevisionUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *KitRevisionUpsertOne) DoNothing() *KitRevisionUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the KitRevisionCreate.OnConflict
+// documentation for more info.
+func (u *KitRevisionUpsertOne) Update(set func(*KitRevisionUpsert)) *KitRevisionUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&KitRevisionUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetState sets the "state" field.
+func (u *KitRevisionUpsertOne) SetState(v kitrevision.State) *KitRevisionUpsertOne {
+	return u.Update(func(s *KitRevisionUpsert) {
+		s.SetState(v)
+	})
+}
+
+// UpdateState sets the "state" field to the value that was provided on create.
+func (u *KitRevisionUpsertOne) UpdateState() *KitRevisionUpsertOne {
+	return u.Update(func(s *KitRevisionUpsert) {
+		s.UpdateState()
+	})
+}
+
+// SetManifest sets the "manifest" field.
+func (u *KitRevisionUpsertOne) SetManifest(v releasekits.Manifest) *KitRevisionUpsertOne {
+	return u.Update(func(s *KitRevisionUpsert) {
+		s.SetManifest(v)
+	})
+}
+
+// UpdateManifest sets the "manifest" field to the value that was provided on create.
+func (u *KitRevisionUpsertOne) UpdateManifest() *KitRevisionUpsertOne {
+	return u.Update(func(s *KitRevisionUpsert) {
+		s.UpdateManifest()
+	})
+}
+
+// SetManifestSha256 sets the "manifest_sha256" field.
+func (u *KitRevisionUpsertOne) SetManifestSha256(v string) *KitRevisionUpsertOne {
+	return u.Update(func(s *KitRevisionUpsert) {
+		s.SetManifestSha256(v)
+	})
+}
+
+// UpdateManifestSha256 sets the "manifest_sha256" field to the value that was provided on create.
+func (u *KitRevisionUpsertOne) UpdateManifestSha256() *KitRevisionUpsertOne {
+	return u.Update(func(s *KitRevisionUpsert) {
+		s.UpdateManifestSha256()
+	})
+}
+
+// SetManifestCanonical sets the "manifest_canonical" field.
+func (u *KitRevisionUpsertOne) SetManifestCanonical(v string) *KitRevisionUpsertOne {
+	return u.Update(func(s *KitRevisionUpsert) {
+		s.SetManifestCanonical(v)
+	})
+}
+
+// UpdateManifestCanonical sets the "manifest_canonical" field to the value that was provided on create.
+func (u *KitRevisionUpsertOne) UpdateManifestCanonical() *KitRevisionUpsertOne {
+	return u.Update(func(s *KitRevisionUpsert) {
+		s.UpdateManifestCanonical()
+	})
+}
+
+// SetPreparationJobID sets the "preparation_job_id" field.
+func (u *KitRevisionUpsertOne) SetPreparationJobID(v string) *KitRevisionUpsertOne {
+	return u.Update(func(s *KitRevisionUpsert) {
+		s.SetPreparationJobID(v)
+	})
+}
+
+// UpdatePreparationJobID sets the "preparation_job_id" field to the value that was provided on create.
+func (u *KitRevisionUpsertOne) UpdatePreparationJobID() *KitRevisionUpsertOne {
+	return u.Update(func(s *KitRevisionUpsert) {
+		s.UpdatePreparationJobID()
+	})
+}
+
+// ClearPreparationJobID clears the value of the "preparation_job_id" field.
+func (u *KitRevisionUpsertOne) ClearPreparationJobID() *KitRevisionUpsertOne {
+	return u.Update(func(s *KitRevisionUpsert) {
+		s.ClearPreparationJobID()
+	})
+}
+
+// SetFailureCode sets the "failure_code" field.
+func (u *KitRevisionUpsertOne) SetFailureCode(v string) *KitRevisionUpsertOne {
+	return u.Update(func(s *KitRevisionUpsert) {
+		s.SetFailureCode(v)
+	})
+}
+
+// UpdateFailureCode sets the "failure_code" field to the value that was provided on create.
+func (u *KitRevisionUpsertOne) UpdateFailureCode() *KitRevisionUpsertOne {
+	return u.Update(func(s *KitRevisionUpsert) {
+		s.UpdateFailureCode()
+	})
+}
+
+// SetPreparedAt sets the "prepared_at" field.
+func (u *KitRevisionUpsertOne) SetPreparedAt(v time.Time) *KitRevisionUpsertOne {
+	return u.Update(func(s *KitRevisionUpsert) {
+		s.SetPreparedAt(v)
+	})
+}
+
+// UpdatePreparedAt sets the "prepared_at" field to the value that was provided on create.
+func (u *KitRevisionUpsertOne) UpdatePreparedAt() *KitRevisionUpsertOne {
+	return u.Update(func(s *KitRevisionUpsert) {
+		s.UpdatePreparedAt()
+	})
+}
+
+// ClearPreparedAt clears the value of the "prepared_at" field.
+func (u *KitRevisionUpsertOne) ClearPreparedAt() *KitRevisionUpsertOne {
+	return u.Update(func(s *KitRevisionUpsert) {
+		s.ClearPreparedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *KitRevisionUpsertOne) Exec(ctx context.Context) error {
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for KitRevisionCreate.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *KitRevisionUpsertOne) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// Exec executes the UPSERT query and returns the inserted/updated ID.
+func (u *KitRevisionUpsertOne) ID(ctx context.Context) (id string, err error) {
+	if u.create.driver.Dialect() == dialect.MySQL {
+		// In case of "ON CONFLICT", there is no way to get back non-numeric ID
+		// fields from the database since MySQL does not support the RETURNING clause.
+		return id, errors.New("ent: KitRevisionUpsertOne.ID is not supported by MySQL driver. Use KitRevisionUpsertOne.Exec instead")
+	}
+	node, err := u.create.Save(ctx)
+	if err != nil {
+		return id, err
+	}
+	return node.ID, nil
+}
+
+// IDX is like ID, but panics if an error occurs.
+func (u *KitRevisionUpsertOne) IDX(ctx context.Context) string {
+	id, err := u.ID(ctx)
+	if err != nil {
+		panic(err)
+	}
+	return id
+}
+
 // KitRevisionCreateBulk is the builder for creating many KitRevision entities in bulk.
 type KitRevisionCreateBulk struct {
 	config
 	err      error
 	builders []*KitRevisionCreate
+	conflict []sql.ConflictOption
 }
 
 // Save creates the KitRevision entities in the database.
@@ -413,6 +785,7 @@ func (_c *KitRevisionCreateBulk) Save(ctx context.Context) ([]*KitRevision, erro
 					_, err = mutators[i+1].Mutate(root, _c.builders[i+1].mutation)
 				} else {
 					spec := &sqlgraph.BatchCreateSpec{Nodes: specs}
+					spec.OnConflict = _c.conflict
 					// Invoke the actual operation on the latest mutation in the chain.
 					if err = sqlgraph.BatchCreate(ctx, _c.driver, spec); err != nil {
 						if sqlgraph.IsConstraintError(err) {
@@ -459,6 +832,256 @@ func (_c *KitRevisionCreateBulk) Exec(ctx context.Context) error {
 // ExecX is like Exec, but panics if an error occurs.
 func (_c *KitRevisionCreateBulk) ExecX(ctx context.Context) {
 	if err := _c.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.KitRevision.CreateBulk(builders...).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.KitRevisionUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *KitRevisionCreateBulk) OnConflict(opts ...sql.ConflictOption) *KitRevisionUpsertBulk {
+	_c.conflict = opts
+	return &KitRevisionUpsertBulk{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.KitRevision.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *KitRevisionCreateBulk) OnConflictColumns(columns ...string) *KitRevisionUpsertBulk {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &KitRevisionUpsertBulk{
+		create: _c,
+	}
+}
+
+// KitRevisionUpsertBulk is the builder for "upsert"-ing
+// a bulk of KitRevision nodes.
+type KitRevisionUpsertBulk struct {
+	create *KitRevisionCreateBulk
+}
+
+// UpdateNewValues updates the mutable fields using the new values that
+// were set on create. Using this option is equivalent to using:
+//
+//	client.KitRevision.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(kitrevision.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *KitRevisionUpsertBulk) UpdateNewValues() *KitRevisionUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		for _, b := range u.create.builders {
+			if _, exists := b.mutation.ID(); exists {
+				s.SetIgnore(kitrevision.FieldID)
+			}
+			if _, exists := b.mutation.OrganizationID(); exists {
+				s.SetIgnore(kitrevision.FieldOrganizationID)
+			}
+			if _, exists := b.mutation.ReleaseID(); exists {
+				s.SetIgnore(kitrevision.FieldReleaseID)
+			}
+			if _, exists := b.mutation.KitID(); exists {
+				s.SetIgnore(kitrevision.FieldKitID)
+			}
+			if _, exists := b.mutation.Version(); exists {
+				s.SetIgnore(kitrevision.FieldVersion)
+			}
+			if _, exists := b.mutation.QualificationRevisionID(); exists {
+				s.SetIgnore(kitrevision.FieldQualificationRevisionID)
+			}
+			if _, exists := b.mutation.ApproverUserID(); exists {
+				s.SetIgnore(kitrevision.FieldApproverUserID)
+			}
+			if _, exists := b.mutation.RequestedByUserID(); exists {
+				s.SetIgnore(kitrevision.FieldRequestedByUserID)
+			}
+			if _, exists := b.mutation.CreatedAt(); exists {
+				s.SetIgnore(kitrevision.FieldCreatedAt)
+			}
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.KitRevision.Create().
+//		OnConflict(sql.ResolveWithIgnore()).
+//		Exec(ctx)
+func (u *KitRevisionUpsertBulk) Ignore() *KitRevisionUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *KitRevisionUpsertBulk) DoNothing() *KitRevisionUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the KitRevisionCreateBulk.OnConflict
+// documentation for more info.
+func (u *KitRevisionUpsertBulk) Update(set func(*KitRevisionUpsert)) *KitRevisionUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&KitRevisionUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetState sets the "state" field.
+func (u *KitRevisionUpsertBulk) SetState(v kitrevision.State) *KitRevisionUpsertBulk {
+	return u.Update(func(s *KitRevisionUpsert) {
+		s.SetState(v)
+	})
+}
+
+// UpdateState sets the "state" field to the value that was provided on create.
+func (u *KitRevisionUpsertBulk) UpdateState() *KitRevisionUpsertBulk {
+	return u.Update(func(s *KitRevisionUpsert) {
+		s.UpdateState()
+	})
+}
+
+// SetManifest sets the "manifest" field.
+func (u *KitRevisionUpsertBulk) SetManifest(v releasekits.Manifest) *KitRevisionUpsertBulk {
+	return u.Update(func(s *KitRevisionUpsert) {
+		s.SetManifest(v)
+	})
+}
+
+// UpdateManifest sets the "manifest" field to the value that was provided on create.
+func (u *KitRevisionUpsertBulk) UpdateManifest() *KitRevisionUpsertBulk {
+	return u.Update(func(s *KitRevisionUpsert) {
+		s.UpdateManifest()
+	})
+}
+
+// SetManifestSha256 sets the "manifest_sha256" field.
+func (u *KitRevisionUpsertBulk) SetManifestSha256(v string) *KitRevisionUpsertBulk {
+	return u.Update(func(s *KitRevisionUpsert) {
+		s.SetManifestSha256(v)
+	})
+}
+
+// UpdateManifestSha256 sets the "manifest_sha256" field to the value that was provided on create.
+func (u *KitRevisionUpsertBulk) UpdateManifestSha256() *KitRevisionUpsertBulk {
+	return u.Update(func(s *KitRevisionUpsert) {
+		s.UpdateManifestSha256()
+	})
+}
+
+// SetManifestCanonical sets the "manifest_canonical" field.
+func (u *KitRevisionUpsertBulk) SetManifestCanonical(v string) *KitRevisionUpsertBulk {
+	return u.Update(func(s *KitRevisionUpsert) {
+		s.SetManifestCanonical(v)
+	})
+}
+
+// UpdateManifestCanonical sets the "manifest_canonical" field to the value that was provided on create.
+func (u *KitRevisionUpsertBulk) UpdateManifestCanonical() *KitRevisionUpsertBulk {
+	return u.Update(func(s *KitRevisionUpsert) {
+		s.UpdateManifestCanonical()
+	})
+}
+
+// SetPreparationJobID sets the "preparation_job_id" field.
+func (u *KitRevisionUpsertBulk) SetPreparationJobID(v string) *KitRevisionUpsertBulk {
+	return u.Update(func(s *KitRevisionUpsert) {
+		s.SetPreparationJobID(v)
+	})
+}
+
+// UpdatePreparationJobID sets the "preparation_job_id" field to the value that was provided on create.
+func (u *KitRevisionUpsertBulk) UpdatePreparationJobID() *KitRevisionUpsertBulk {
+	return u.Update(func(s *KitRevisionUpsert) {
+		s.UpdatePreparationJobID()
+	})
+}
+
+// ClearPreparationJobID clears the value of the "preparation_job_id" field.
+func (u *KitRevisionUpsertBulk) ClearPreparationJobID() *KitRevisionUpsertBulk {
+	return u.Update(func(s *KitRevisionUpsert) {
+		s.ClearPreparationJobID()
+	})
+}
+
+// SetFailureCode sets the "failure_code" field.
+func (u *KitRevisionUpsertBulk) SetFailureCode(v string) *KitRevisionUpsertBulk {
+	return u.Update(func(s *KitRevisionUpsert) {
+		s.SetFailureCode(v)
+	})
+}
+
+// UpdateFailureCode sets the "failure_code" field to the value that was provided on create.
+func (u *KitRevisionUpsertBulk) UpdateFailureCode() *KitRevisionUpsertBulk {
+	return u.Update(func(s *KitRevisionUpsert) {
+		s.UpdateFailureCode()
+	})
+}
+
+// SetPreparedAt sets the "prepared_at" field.
+func (u *KitRevisionUpsertBulk) SetPreparedAt(v time.Time) *KitRevisionUpsertBulk {
+	return u.Update(func(s *KitRevisionUpsert) {
+		s.SetPreparedAt(v)
+	})
+}
+
+// UpdatePreparedAt sets the "prepared_at" field to the value that was provided on create.
+func (u *KitRevisionUpsertBulk) UpdatePreparedAt() *KitRevisionUpsertBulk {
+	return u.Update(func(s *KitRevisionUpsert) {
+		s.UpdatePreparedAt()
+	})
+}
+
+// ClearPreparedAt clears the value of the "prepared_at" field.
+func (u *KitRevisionUpsertBulk) ClearPreparedAt() *KitRevisionUpsertBulk {
+	return u.Update(func(s *KitRevisionUpsert) {
+		s.ClearPreparedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *KitRevisionUpsertBulk) Exec(ctx context.Context) error {
+	if u.create.err != nil {
+		return u.create.err
+	}
+	for i, b := range u.create.builders {
+		if len(b.conflict) != 0 {
+			return fmt.Errorf("ent: OnConflict was set for builder %d. Set it on the KitRevisionCreateBulk instead", i)
+		}
+	}
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for KitRevisionCreateBulk.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *KitRevisionUpsertBulk) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
 		panic(err)
 	}
 }

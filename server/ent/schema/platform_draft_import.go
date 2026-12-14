@@ -1,11 +1,14 @@
 package schema
 
 import (
+	"time"
+
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/entsql"
 	"entgo.io/ent/schema"
 	"entgo.io/ent/schema/field"
-	"time"
+
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/schema/entmeta"
 )
 
 // PlatformDraftImport retains an actor-bound creation receipt even if its
@@ -13,7 +16,10 @@ import (
 type PlatformDraftImport struct{ ent.Schema }
 
 func (PlatformDraftImport) Annotations() []schema.Annotation {
-	return []schema.Annotation{entsql.Annotation{Table: "platform_draft_import"}}
+	return []schema.Annotation{
+		entsql.Annotation{Table: "platform_draft_import"},
+		entmeta.TenantIndexExempt("idempotency receipts are looked up directly by deterministic primary key id"),
+	}
 }
 func (PlatformDraftImport) Fields() []ent.Field {
 	return []ent.Field{

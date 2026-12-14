@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"time"
 
+	"entgo.io/ent/dialect"
+	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/campaignasset"
@@ -18,6 +20,7 @@ type CampaignAssetCreate struct {
 	config
 	mutation *CampaignAssetMutation
 	hooks    []Hook
+	conflict []sql.ConflictOption
 }
 
 // SetOrganizationID sets the "organization_id" field.
@@ -209,6 +212,7 @@ func (_c *CampaignAssetCreate) createSpec() (*CampaignAsset, *sqlgraph.CreateSpe
 		_node = &CampaignAsset{config: _c.config}
 		_spec = sqlgraph.NewCreateSpec(campaignasset.Table, sqlgraph.NewFieldSpec(campaignasset.FieldID, field.TypeString))
 	)
+	_spec.OnConflict = _c.conflict
 	if id, ok := _c.mutation.ID(); ok {
 		_node.ID = id
 		_spec.ID.Value = id
@@ -252,11 +256,354 @@ func (_c *CampaignAssetCreate) createSpec() (*CampaignAsset, *sqlgraph.CreateSpe
 	return _node, _spec
 }
 
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.CampaignAsset.Create().
+//		SetOrganizationID(v).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.CampaignAssetUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *CampaignAssetCreate) OnConflict(opts ...sql.ConflictOption) *CampaignAssetUpsertOne {
+	_c.conflict = opts
+	return &CampaignAssetUpsertOne{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.CampaignAsset.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *CampaignAssetCreate) OnConflictColumns(columns ...string) *CampaignAssetUpsertOne {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &CampaignAssetUpsertOne{
+		create: _c,
+	}
+}
+
+type (
+	// CampaignAssetUpsertOne is the builder for "upsert"-ing
+	//  one CampaignAsset node.
+	CampaignAssetUpsertOne struct {
+		create *CampaignAssetCreate
+	}
+
+	// CampaignAssetUpsert is the "OnConflict" setter.
+	CampaignAssetUpsert struct {
+		*sql.UpdateSet
+	}
+)
+
+// SetKind sets the "kind" field.
+func (u *CampaignAssetUpsert) SetKind(v string) *CampaignAssetUpsert {
+	u.Set(campaignasset.FieldKind, v)
+	return u
+}
+
+// UpdateKind sets the "kind" field to the value that was provided on create.
+func (u *CampaignAssetUpsert) UpdateKind() *CampaignAssetUpsert {
+	u.SetExcluded(campaignasset.FieldKind)
+	return u
+}
+
+// SetCaption sets the "caption" field.
+func (u *CampaignAssetUpsert) SetCaption(v string) *CampaignAssetUpsert {
+	u.Set(campaignasset.FieldCaption, v)
+	return u
+}
+
+// UpdateCaption sets the "caption" field to the value that was provided on create.
+func (u *CampaignAssetUpsert) UpdateCaption() *CampaignAssetUpsert {
+	u.SetExcluded(campaignasset.FieldCaption)
+	return u
+}
+
+// ClearCaption clears the value of the "caption" field.
+func (u *CampaignAssetUpsert) ClearCaption() *CampaignAssetUpsert {
+	u.SetNull(campaignasset.FieldCaption)
+	return u
+}
+
+// SetPlanAssetKey sets the "plan_asset_key" field.
+func (u *CampaignAssetUpsert) SetPlanAssetKey(v string) *CampaignAssetUpsert {
+	u.Set(campaignasset.FieldPlanAssetKey, v)
+	return u
+}
+
+// UpdatePlanAssetKey sets the "plan_asset_key" field to the value that was provided on create.
+func (u *CampaignAssetUpsert) UpdatePlanAssetKey() *CampaignAssetUpsert {
+	u.SetExcluded(campaignasset.FieldPlanAssetKey)
+	return u
+}
+
+// ClearPlanAssetKey clears the value of the "plan_asset_key" field.
+func (u *CampaignAssetUpsert) ClearPlanAssetKey() *CampaignAssetUpsert {
+	u.SetNull(campaignasset.FieldPlanAssetKey)
+	return u
+}
+
+// SetVariantLabel sets the "variant_label" field.
+func (u *CampaignAssetUpsert) SetVariantLabel(v string) *CampaignAssetUpsert {
+	u.Set(campaignasset.FieldVariantLabel, v)
+	return u
+}
+
+// UpdateVariantLabel sets the "variant_label" field to the value that was provided on create.
+func (u *CampaignAssetUpsert) UpdateVariantLabel() *CampaignAssetUpsert {
+	u.SetExcluded(campaignasset.FieldVariantLabel)
+	return u
+}
+
+// ClearVariantLabel clears the value of the "variant_label" field.
+func (u *CampaignAssetUpsert) ClearVariantLabel() *CampaignAssetUpsert {
+	u.SetNull(campaignasset.FieldVariantLabel)
+	return u
+}
+
+// SetPlanVersion sets the "plan_version" field.
+func (u *CampaignAssetUpsert) SetPlanVersion(v int) *CampaignAssetUpsert {
+	u.Set(campaignasset.FieldPlanVersion, v)
+	return u
+}
+
+// UpdatePlanVersion sets the "plan_version" field to the value that was provided on create.
+func (u *CampaignAssetUpsert) UpdatePlanVersion() *CampaignAssetUpsert {
+	u.SetExcluded(campaignasset.FieldPlanVersion)
+	return u
+}
+
+// AddPlanVersion adds v to the "plan_version" field.
+func (u *CampaignAssetUpsert) AddPlanVersion(v int) *CampaignAssetUpsert {
+	u.Add(campaignasset.FieldPlanVersion, v)
+	return u
+}
+
+// ClearPlanVersion clears the value of the "plan_version" field.
+func (u *CampaignAssetUpsert) ClearPlanVersion() *CampaignAssetUpsert {
+	u.SetNull(campaignasset.FieldPlanVersion)
+	return u
+}
+
+// UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
+// Using this option is equivalent to using:
+//
+//	client.CampaignAsset.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(campaignasset.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *CampaignAssetUpsertOne) UpdateNewValues() *CampaignAssetUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		if _, exists := u.create.mutation.ID(); exists {
+			s.SetIgnore(campaignasset.FieldID)
+		}
+		if _, exists := u.create.mutation.OrganizationID(); exists {
+			s.SetIgnore(campaignasset.FieldOrganizationID)
+		}
+		if _, exists := u.create.mutation.CampaignID(); exists {
+			s.SetIgnore(campaignasset.FieldCampaignID)
+		}
+		if _, exists := u.create.mutation.AssetID(); exists {
+			s.SetIgnore(campaignasset.FieldAssetID)
+		}
+		if _, exists := u.create.mutation.CreatedAt(); exists {
+			s.SetIgnore(campaignasset.FieldCreatedAt)
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.CampaignAsset.Create().
+//	    OnConflict(sql.ResolveWithIgnore()).
+//	    Exec(ctx)
+func (u *CampaignAssetUpsertOne) Ignore() *CampaignAssetUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *CampaignAssetUpsertOne) DoNothing() *CampaignAssetUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the CampaignAssetCreate.OnConflict
+// documentation for more info.
+func (u *CampaignAssetUpsertOne) Update(set func(*CampaignAssetUpsert)) *CampaignAssetUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&CampaignAssetUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetKind sets the "kind" field.
+func (u *CampaignAssetUpsertOne) SetKind(v string) *CampaignAssetUpsertOne {
+	return u.Update(func(s *CampaignAssetUpsert) {
+		s.SetKind(v)
+	})
+}
+
+// UpdateKind sets the "kind" field to the value that was provided on create.
+func (u *CampaignAssetUpsertOne) UpdateKind() *CampaignAssetUpsertOne {
+	return u.Update(func(s *CampaignAssetUpsert) {
+		s.UpdateKind()
+	})
+}
+
+// SetCaption sets the "caption" field.
+func (u *CampaignAssetUpsertOne) SetCaption(v string) *CampaignAssetUpsertOne {
+	return u.Update(func(s *CampaignAssetUpsert) {
+		s.SetCaption(v)
+	})
+}
+
+// UpdateCaption sets the "caption" field to the value that was provided on create.
+func (u *CampaignAssetUpsertOne) UpdateCaption() *CampaignAssetUpsertOne {
+	return u.Update(func(s *CampaignAssetUpsert) {
+		s.UpdateCaption()
+	})
+}
+
+// ClearCaption clears the value of the "caption" field.
+func (u *CampaignAssetUpsertOne) ClearCaption() *CampaignAssetUpsertOne {
+	return u.Update(func(s *CampaignAssetUpsert) {
+		s.ClearCaption()
+	})
+}
+
+// SetPlanAssetKey sets the "plan_asset_key" field.
+func (u *CampaignAssetUpsertOne) SetPlanAssetKey(v string) *CampaignAssetUpsertOne {
+	return u.Update(func(s *CampaignAssetUpsert) {
+		s.SetPlanAssetKey(v)
+	})
+}
+
+// UpdatePlanAssetKey sets the "plan_asset_key" field to the value that was provided on create.
+func (u *CampaignAssetUpsertOne) UpdatePlanAssetKey() *CampaignAssetUpsertOne {
+	return u.Update(func(s *CampaignAssetUpsert) {
+		s.UpdatePlanAssetKey()
+	})
+}
+
+// ClearPlanAssetKey clears the value of the "plan_asset_key" field.
+func (u *CampaignAssetUpsertOne) ClearPlanAssetKey() *CampaignAssetUpsertOne {
+	return u.Update(func(s *CampaignAssetUpsert) {
+		s.ClearPlanAssetKey()
+	})
+}
+
+// SetVariantLabel sets the "variant_label" field.
+func (u *CampaignAssetUpsertOne) SetVariantLabel(v string) *CampaignAssetUpsertOne {
+	return u.Update(func(s *CampaignAssetUpsert) {
+		s.SetVariantLabel(v)
+	})
+}
+
+// UpdateVariantLabel sets the "variant_label" field to the value that was provided on create.
+func (u *CampaignAssetUpsertOne) UpdateVariantLabel() *CampaignAssetUpsertOne {
+	return u.Update(func(s *CampaignAssetUpsert) {
+		s.UpdateVariantLabel()
+	})
+}
+
+// ClearVariantLabel clears the value of the "variant_label" field.
+func (u *CampaignAssetUpsertOne) ClearVariantLabel() *CampaignAssetUpsertOne {
+	return u.Update(func(s *CampaignAssetUpsert) {
+		s.ClearVariantLabel()
+	})
+}
+
+// SetPlanVersion sets the "plan_version" field.
+func (u *CampaignAssetUpsertOne) SetPlanVersion(v int) *CampaignAssetUpsertOne {
+	return u.Update(func(s *CampaignAssetUpsert) {
+		s.SetPlanVersion(v)
+	})
+}
+
+// AddPlanVersion adds v to the "plan_version" field.
+func (u *CampaignAssetUpsertOne) AddPlanVersion(v int) *CampaignAssetUpsertOne {
+	return u.Update(func(s *CampaignAssetUpsert) {
+		s.AddPlanVersion(v)
+	})
+}
+
+// UpdatePlanVersion sets the "plan_version" field to the value that was provided on create.
+func (u *CampaignAssetUpsertOne) UpdatePlanVersion() *CampaignAssetUpsertOne {
+	return u.Update(func(s *CampaignAssetUpsert) {
+		s.UpdatePlanVersion()
+	})
+}
+
+// ClearPlanVersion clears the value of the "plan_version" field.
+func (u *CampaignAssetUpsertOne) ClearPlanVersion() *CampaignAssetUpsertOne {
+	return u.Update(func(s *CampaignAssetUpsert) {
+		s.ClearPlanVersion()
+	})
+}
+
+// Exec executes the query.
+func (u *CampaignAssetUpsertOne) Exec(ctx context.Context) error {
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for CampaignAssetCreate.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *CampaignAssetUpsertOne) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// Exec executes the UPSERT query and returns the inserted/updated ID.
+func (u *CampaignAssetUpsertOne) ID(ctx context.Context) (id string, err error) {
+	if u.create.driver.Dialect() == dialect.MySQL {
+		// In case of "ON CONFLICT", there is no way to get back non-numeric ID
+		// fields from the database since MySQL does not support the RETURNING clause.
+		return id, errors.New("ent: CampaignAssetUpsertOne.ID is not supported by MySQL driver. Use CampaignAssetUpsertOne.Exec instead")
+	}
+	node, err := u.create.Save(ctx)
+	if err != nil {
+		return id, err
+	}
+	return node.ID, nil
+}
+
+// IDX is like ID, but panics if an error occurs.
+func (u *CampaignAssetUpsertOne) IDX(ctx context.Context) string {
+	id, err := u.ID(ctx)
+	if err != nil {
+		panic(err)
+	}
+	return id
+}
+
 // CampaignAssetCreateBulk is the builder for creating many CampaignAsset entities in bulk.
 type CampaignAssetCreateBulk struct {
 	config
 	err      error
 	builders []*CampaignAssetCreate
+	conflict []sql.ConflictOption
 }
 
 // Save creates the CampaignAsset entities in the database.
@@ -286,6 +633,7 @@ func (_c *CampaignAssetCreateBulk) Save(ctx context.Context) ([]*CampaignAsset, 
 					_, err = mutators[i+1].Mutate(root, _c.builders[i+1].mutation)
 				} else {
 					spec := &sqlgraph.BatchCreateSpec{Nodes: specs}
+					spec.OnConflict = _c.conflict
 					// Invoke the actual operation on the latest mutation in the chain.
 					if err = sqlgraph.BatchCreate(ctx, _c.driver, spec); err != nil {
 						if sqlgraph.IsConstraintError(err) {
@@ -332,6 +680,237 @@ func (_c *CampaignAssetCreateBulk) Exec(ctx context.Context) error {
 // ExecX is like Exec, but panics if an error occurs.
 func (_c *CampaignAssetCreateBulk) ExecX(ctx context.Context) {
 	if err := _c.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.CampaignAsset.CreateBulk(builders...).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.CampaignAssetUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *CampaignAssetCreateBulk) OnConflict(opts ...sql.ConflictOption) *CampaignAssetUpsertBulk {
+	_c.conflict = opts
+	return &CampaignAssetUpsertBulk{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.CampaignAsset.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *CampaignAssetCreateBulk) OnConflictColumns(columns ...string) *CampaignAssetUpsertBulk {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &CampaignAssetUpsertBulk{
+		create: _c,
+	}
+}
+
+// CampaignAssetUpsertBulk is the builder for "upsert"-ing
+// a bulk of CampaignAsset nodes.
+type CampaignAssetUpsertBulk struct {
+	create *CampaignAssetCreateBulk
+}
+
+// UpdateNewValues updates the mutable fields using the new values that
+// were set on create. Using this option is equivalent to using:
+//
+//	client.CampaignAsset.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(campaignasset.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *CampaignAssetUpsertBulk) UpdateNewValues() *CampaignAssetUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		for _, b := range u.create.builders {
+			if _, exists := b.mutation.ID(); exists {
+				s.SetIgnore(campaignasset.FieldID)
+			}
+			if _, exists := b.mutation.OrganizationID(); exists {
+				s.SetIgnore(campaignasset.FieldOrganizationID)
+			}
+			if _, exists := b.mutation.CampaignID(); exists {
+				s.SetIgnore(campaignasset.FieldCampaignID)
+			}
+			if _, exists := b.mutation.AssetID(); exists {
+				s.SetIgnore(campaignasset.FieldAssetID)
+			}
+			if _, exists := b.mutation.CreatedAt(); exists {
+				s.SetIgnore(campaignasset.FieldCreatedAt)
+			}
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.CampaignAsset.Create().
+//		OnConflict(sql.ResolveWithIgnore()).
+//		Exec(ctx)
+func (u *CampaignAssetUpsertBulk) Ignore() *CampaignAssetUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *CampaignAssetUpsertBulk) DoNothing() *CampaignAssetUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the CampaignAssetCreateBulk.OnConflict
+// documentation for more info.
+func (u *CampaignAssetUpsertBulk) Update(set func(*CampaignAssetUpsert)) *CampaignAssetUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&CampaignAssetUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetKind sets the "kind" field.
+func (u *CampaignAssetUpsertBulk) SetKind(v string) *CampaignAssetUpsertBulk {
+	return u.Update(func(s *CampaignAssetUpsert) {
+		s.SetKind(v)
+	})
+}
+
+// UpdateKind sets the "kind" field to the value that was provided on create.
+func (u *CampaignAssetUpsertBulk) UpdateKind() *CampaignAssetUpsertBulk {
+	return u.Update(func(s *CampaignAssetUpsert) {
+		s.UpdateKind()
+	})
+}
+
+// SetCaption sets the "caption" field.
+func (u *CampaignAssetUpsertBulk) SetCaption(v string) *CampaignAssetUpsertBulk {
+	return u.Update(func(s *CampaignAssetUpsert) {
+		s.SetCaption(v)
+	})
+}
+
+// UpdateCaption sets the "caption" field to the value that was provided on create.
+func (u *CampaignAssetUpsertBulk) UpdateCaption() *CampaignAssetUpsertBulk {
+	return u.Update(func(s *CampaignAssetUpsert) {
+		s.UpdateCaption()
+	})
+}
+
+// ClearCaption clears the value of the "caption" field.
+func (u *CampaignAssetUpsertBulk) ClearCaption() *CampaignAssetUpsertBulk {
+	return u.Update(func(s *CampaignAssetUpsert) {
+		s.ClearCaption()
+	})
+}
+
+// SetPlanAssetKey sets the "plan_asset_key" field.
+func (u *CampaignAssetUpsertBulk) SetPlanAssetKey(v string) *CampaignAssetUpsertBulk {
+	return u.Update(func(s *CampaignAssetUpsert) {
+		s.SetPlanAssetKey(v)
+	})
+}
+
+// UpdatePlanAssetKey sets the "plan_asset_key" field to the value that was provided on create.
+func (u *CampaignAssetUpsertBulk) UpdatePlanAssetKey() *CampaignAssetUpsertBulk {
+	return u.Update(func(s *CampaignAssetUpsert) {
+		s.UpdatePlanAssetKey()
+	})
+}
+
+// ClearPlanAssetKey clears the value of the "plan_asset_key" field.
+func (u *CampaignAssetUpsertBulk) ClearPlanAssetKey() *CampaignAssetUpsertBulk {
+	return u.Update(func(s *CampaignAssetUpsert) {
+		s.ClearPlanAssetKey()
+	})
+}
+
+// SetVariantLabel sets the "variant_label" field.
+func (u *CampaignAssetUpsertBulk) SetVariantLabel(v string) *CampaignAssetUpsertBulk {
+	return u.Update(func(s *CampaignAssetUpsert) {
+		s.SetVariantLabel(v)
+	})
+}
+
+// UpdateVariantLabel sets the "variant_label" field to the value that was provided on create.
+func (u *CampaignAssetUpsertBulk) UpdateVariantLabel() *CampaignAssetUpsertBulk {
+	return u.Update(func(s *CampaignAssetUpsert) {
+		s.UpdateVariantLabel()
+	})
+}
+
+// ClearVariantLabel clears the value of the "variant_label" field.
+func (u *CampaignAssetUpsertBulk) ClearVariantLabel() *CampaignAssetUpsertBulk {
+	return u.Update(func(s *CampaignAssetUpsert) {
+		s.ClearVariantLabel()
+	})
+}
+
+// SetPlanVersion sets the "plan_version" field.
+func (u *CampaignAssetUpsertBulk) SetPlanVersion(v int) *CampaignAssetUpsertBulk {
+	return u.Update(func(s *CampaignAssetUpsert) {
+		s.SetPlanVersion(v)
+	})
+}
+
+// AddPlanVersion adds v to the "plan_version" field.
+func (u *CampaignAssetUpsertBulk) AddPlanVersion(v int) *CampaignAssetUpsertBulk {
+	return u.Update(func(s *CampaignAssetUpsert) {
+		s.AddPlanVersion(v)
+	})
+}
+
+// UpdatePlanVersion sets the "plan_version" field to the value that was provided on create.
+func (u *CampaignAssetUpsertBulk) UpdatePlanVersion() *CampaignAssetUpsertBulk {
+	return u.Update(func(s *CampaignAssetUpsert) {
+		s.UpdatePlanVersion()
+	})
+}
+
+// ClearPlanVersion clears the value of the "plan_version" field.
+func (u *CampaignAssetUpsertBulk) ClearPlanVersion() *CampaignAssetUpsertBulk {
+	return u.Update(func(s *CampaignAssetUpsert) {
+		s.ClearPlanVersion()
+	})
+}
+
+// Exec executes the query.
+func (u *CampaignAssetUpsertBulk) Exec(ctx context.Context) error {
+	if u.create.err != nil {
+		return u.create.err
+	}
+	for i, b := range u.create.builders {
+		if len(b.conflict) != 0 {
+			return fmt.Errorf("ent: OnConflict was set for builder %d. Set it on the CampaignAssetCreateBulk instead", i)
+		}
+	}
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for CampaignAssetCreateBulk.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *CampaignAssetUpsertBulk) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
 		panic(err)
 	}
 }

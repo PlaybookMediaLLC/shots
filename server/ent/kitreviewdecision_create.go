@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"time"
 
+	"entgo.io/ent/dialect"
+	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/kitreviewdecision"
@@ -18,6 +20,7 @@ type KitReviewDecisionCreate struct {
 	config
 	mutation *KitReviewDecisionMutation
 	hooks    []Hook
+	conflict []sql.ConflictOption
 }
 
 // SetOrganizationID sets the "organization_id" field.
@@ -294,6 +297,7 @@ func (_c *KitReviewDecisionCreate) createSpec() (*KitReviewDecision, *sqlgraph.C
 		_node = &KitReviewDecision{config: _c.config}
 		_spec = sqlgraph.NewCreateSpec(kitreviewdecision.Table, sqlgraph.NewFieldSpec(kitreviewdecision.FieldID, field.TypeString))
 	)
+	_spec.OnConflict = _c.conflict
 	if id, ok := _c.mutation.ID(); ok {
 		_node.ID = id
 		_spec.ID.Value = id
@@ -361,11 +365,192 @@ func (_c *KitReviewDecisionCreate) createSpec() (*KitReviewDecision, *sqlgraph.C
 	return _node, _spec
 }
 
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.KitReviewDecision.Create().
+//		SetOrganizationID(v).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.KitReviewDecisionUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *KitReviewDecisionCreate) OnConflict(opts ...sql.ConflictOption) *KitReviewDecisionUpsertOne {
+	_c.conflict = opts
+	return &KitReviewDecisionUpsertOne{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.KitReviewDecision.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *KitReviewDecisionCreate) OnConflictColumns(columns ...string) *KitReviewDecisionUpsertOne {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &KitReviewDecisionUpsertOne{
+		create: _c,
+	}
+}
+
+type (
+	// KitReviewDecisionUpsertOne is the builder for "upsert"-ing
+	//  one KitReviewDecision node.
+	KitReviewDecisionUpsertOne struct {
+		create *KitReviewDecisionCreate
+	}
+
+	// KitReviewDecisionUpsert is the "OnConflict" setter.
+	KitReviewDecisionUpsert struct {
+		*sql.UpdateSet
+	}
+)
+
+// UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
+// Using this option is equivalent to using:
+//
+//	client.KitReviewDecision.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(kitreviewdecision.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *KitReviewDecisionUpsertOne) UpdateNewValues() *KitReviewDecisionUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		if _, exists := u.create.mutation.ID(); exists {
+			s.SetIgnore(kitreviewdecision.FieldID)
+		}
+		if _, exists := u.create.mutation.OrganizationID(); exists {
+			s.SetIgnore(kitreviewdecision.FieldOrganizationID)
+		}
+		if _, exists := u.create.mutation.ReleaseID(); exists {
+			s.SetIgnore(kitreviewdecision.FieldReleaseID)
+		}
+		if _, exists := u.create.mutation.KitRevisionID(); exists {
+			s.SetIgnore(kitreviewdecision.FieldKitRevisionID)
+		}
+		if _, exists := u.create.mutation.ReviewType(); exists {
+			s.SetIgnore(kitreviewdecision.FieldReviewType)
+		}
+		if _, exists := u.create.mutation.Decision(); exists {
+			s.SetIgnore(kitreviewdecision.FieldDecision)
+		}
+		if _, exists := u.create.mutation.ManifestSha256(); exists {
+			s.SetIgnore(kitreviewdecision.FieldManifestSha256)
+		}
+		if _, exists := u.create.mutation.DependencyToken(); exists {
+			s.SetIgnore(kitreviewdecision.FieldDependencyToken)
+		}
+		if _, exists := u.create.mutation.PolicyVersion(); exists {
+			s.SetIgnore(kitreviewdecision.FieldPolicyVersion)
+		}
+		if _, exists := u.create.mutation.HumanUserID(); exists {
+			s.SetIgnore(kitreviewdecision.FieldHumanUserID)
+		}
+		if _, exists := u.create.mutation.SessionID(); exists {
+			s.SetIgnore(kitreviewdecision.FieldSessionID)
+		}
+		if _, exists := u.create.mutation.Reason(); exists {
+			s.SetIgnore(kitreviewdecision.FieldReason)
+		}
+		if _, exists := u.create.mutation.AssertionsConfirmed(); exists {
+			s.SetIgnore(kitreviewdecision.FieldAssertionsConfirmed)
+		}
+		if _, exists := u.create.mutation.ScreenshotsConfirmed(); exists {
+			s.SetIgnore(kitreviewdecision.FieldScreenshotsConfirmed)
+		}
+		if _, exists := u.create.mutation.AudienceConfirmed(); exists {
+			s.SetIgnore(kitreviewdecision.FieldAudienceConfirmed)
+		}
+		if _, exists := u.create.mutation.CreatedAt(); exists {
+			s.SetIgnore(kitreviewdecision.FieldCreatedAt)
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.KitReviewDecision.Create().
+//	    OnConflict(sql.ResolveWithIgnore()).
+//	    Exec(ctx)
+func (u *KitReviewDecisionUpsertOne) Ignore() *KitReviewDecisionUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *KitReviewDecisionUpsertOne) DoNothing() *KitReviewDecisionUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the KitReviewDecisionCreate.OnConflict
+// documentation for more info.
+func (u *KitReviewDecisionUpsertOne) Update(set func(*KitReviewDecisionUpsert)) *KitReviewDecisionUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&KitReviewDecisionUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// Exec executes the query.
+func (u *KitReviewDecisionUpsertOne) Exec(ctx context.Context) error {
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for KitReviewDecisionCreate.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *KitReviewDecisionUpsertOne) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// Exec executes the UPSERT query and returns the inserted/updated ID.
+func (u *KitReviewDecisionUpsertOne) ID(ctx context.Context) (id string, err error) {
+	if u.create.driver.Dialect() == dialect.MySQL {
+		// In case of "ON CONFLICT", there is no way to get back non-numeric ID
+		// fields from the database since MySQL does not support the RETURNING clause.
+		return id, errors.New("ent: KitReviewDecisionUpsertOne.ID is not supported by MySQL driver. Use KitReviewDecisionUpsertOne.Exec instead")
+	}
+	node, err := u.create.Save(ctx)
+	if err != nil {
+		return id, err
+	}
+	return node.ID, nil
+}
+
+// IDX is like ID, but panics if an error occurs.
+func (u *KitReviewDecisionUpsertOne) IDX(ctx context.Context) string {
+	id, err := u.ID(ctx)
+	if err != nil {
+		panic(err)
+	}
+	return id
+}
+
 // KitReviewDecisionCreateBulk is the builder for creating many KitReviewDecision entities in bulk.
 type KitReviewDecisionCreateBulk struct {
 	config
 	err      error
 	builders []*KitReviewDecisionCreate
+	conflict []sql.ConflictOption
 }
 
 // Save creates the KitReviewDecision entities in the database.
@@ -395,6 +580,7 @@ func (_c *KitReviewDecisionCreateBulk) Save(ctx context.Context) ([]*KitReviewDe
 					_, err = mutators[i+1].Mutate(root, _c.builders[i+1].mutation)
 				} else {
 					spec := &sqlgraph.BatchCreateSpec{Nodes: specs}
+					spec.OnConflict = _c.conflict
 					// Invoke the actual operation on the latest mutation in the chain.
 					if err = sqlgraph.BatchCreate(ctx, _c.driver, spec); err != nil {
 						if sqlgraph.IsConstraintError(err) {
@@ -441,6 +627,165 @@ func (_c *KitReviewDecisionCreateBulk) Exec(ctx context.Context) error {
 // ExecX is like Exec, but panics if an error occurs.
 func (_c *KitReviewDecisionCreateBulk) ExecX(ctx context.Context) {
 	if err := _c.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.KitReviewDecision.CreateBulk(builders...).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.KitReviewDecisionUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *KitReviewDecisionCreateBulk) OnConflict(opts ...sql.ConflictOption) *KitReviewDecisionUpsertBulk {
+	_c.conflict = opts
+	return &KitReviewDecisionUpsertBulk{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.KitReviewDecision.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *KitReviewDecisionCreateBulk) OnConflictColumns(columns ...string) *KitReviewDecisionUpsertBulk {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &KitReviewDecisionUpsertBulk{
+		create: _c,
+	}
+}
+
+// KitReviewDecisionUpsertBulk is the builder for "upsert"-ing
+// a bulk of KitReviewDecision nodes.
+type KitReviewDecisionUpsertBulk struct {
+	create *KitReviewDecisionCreateBulk
+}
+
+// UpdateNewValues updates the mutable fields using the new values that
+// were set on create. Using this option is equivalent to using:
+//
+//	client.KitReviewDecision.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(kitreviewdecision.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *KitReviewDecisionUpsertBulk) UpdateNewValues() *KitReviewDecisionUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		for _, b := range u.create.builders {
+			if _, exists := b.mutation.ID(); exists {
+				s.SetIgnore(kitreviewdecision.FieldID)
+			}
+			if _, exists := b.mutation.OrganizationID(); exists {
+				s.SetIgnore(kitreviewdecision.FieldOrganizationID)
+			}
+			if _, exists := b.mutation.ReleaseID(); exists {
+				s.SetIgnore(kitreviewdecision.FieldReleaseID)
+			}
+			if _, exists := b.mutation.KitRevisionID(); exists {
+				s.SetIgnore(kitreviewdecision.FieldKitRevisionID)
+			}
+			if _, exists := b.mutation.ReviewType(); exists {
+				s.SetIgnore(kitreviewdecision.FieldReviewType)
+			}
+			if _, exists := b.mutation.Decision(); exists {
+				s.SetIgnore(kitreviewdecision.FieldDecision)
+			}
+			if _, exists := b.mutation.ManifestSha256(); exists {
+				s.SetIgnore(kitreviewdecision.FieldManifestSha256)
+			}
+			if _, exists := b.mutation.DependencyToken(); exists {
+				s.SetIgnore(kitreviewdecision.FieldDependencyToken)
+			}
+			if _, exists := b.mutation.PolicyVersion(); exists {
+				s.SetIgnore(kitreviewdecision.FieldPolicyVersion)
+			}
+			if _, exists := b.mutation.HumanUserID(); exists {
+				s.SetIgnore(kitreviewdecision.FieldHumanUserID)
+			}
+			if _, exists := b.mutation.SessionID(); exists {
+				s.SetIgnore(kitreviewdecision.FieldSessionID)
+			}
+			if _, exists := b.mutation.Reason(); exists {
+				s.SetIgnore(kitreviewdecision.FieldReason)
+			}
+			if _, exists := b.mutation.AssertionsConfirmed(); exists {
+				s.SetIgnore(kitreviewdecision.FieldAssertionsConfirmed)
+			}
+			if _, exists := b.mutation.ScreenshotsConfirmed(); exists {
+				s.SetIgnore(kitreviewdecision.FieldScreenshotsConfirmed)
+			}
+			if _, exists := b.mutation.AudienceConfirmed(); exists {
+				s.SetIgnore(kitreviewdecision.FieldAudienceConfirmed)
+			}
+			if _, exists := b.mutation.CreatedAt(); exists {
+				s.SetIgnore(kitreviewdecision.FieldCreatedAt)
+			}
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.KitReviewDecision.Create().
+//		OnConflict(sql.ResolveWithIgnore()).
+//		Exec(ctx)
+func (u *KitReviewDecisionUpsertBulk) Ignore() *KitReviewDecisionUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *KitReviewDecisionUpsertBulk) DoNothing() *KitReviewDecisionUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the KitReviewDecisionCreateBulk.OnConflict
+// documentation for more info.
+func (u *KitReviewDecisionUpsertBulk) Update(set func(*KitReviewDecisionUpsert)) *KitReviewDecisionUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&KitReviewDecisionUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// Exec executes the query.
+func (u *KitReviewDecisionUpsertBulk) Exec(ctx context.Context) error {
+	if u.create.err != nil {
+		return u.create.err
+	}
+	for i, b := range u.create.builders {
+		if len(b.conflict) != 0 {
+			return fmt.Errorf("ent: OnConflict was set for builder %d. Set it on the KitReviewDecisionCreateBulk instead", i)
+		}
+	}
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for KitReviewDecisionCreateBulk.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *KitReviewDecisionUpsertBulk) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
 		panic(err)
 	}
 }

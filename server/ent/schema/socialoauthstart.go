@@ -3,6 +3,7 @@ package schema
 import (
 	"time"
 
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/schema/entmeta"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/socialidentity"
 
 	"entgo.io/ent"
@@ -17,7 +18,10 @@ import (
 type SocialOAuthStart struct{ ent.Schema }
 
 func (SocialOAuthStart) Annotations() []schema.Annotation {
-	return []schema.Annotation{entsql.Annotation{Table: "social_oauth_start"}}
+	return []schema.Annotation{
+		entsql.Annotation{Table: "social_oauth_start"},
+		entmeta.TenantIndexExempt("ephemeral OAuth state rows are looked up by primary key id and swept by expiresAt"),
+	}
 }
 
 func (SocialOAuthStart) Fields() []ent.Field {

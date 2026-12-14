@@ -17,8 +17,9 @@ import (
 // WebhookDeliveryAttemptUpdate is the builder for updating WebhookDeliveryAttempt entities.
 type WebhookDeliveryAttemptUpdate struct {
 	config
-	hooks    []Hook
-	mutation *WebhookDeliveryAttemptMutation
+	hooks     []Hook
+	mutation  *WebhookDeliveryAttemptMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the WebhookDeliveryAttemptUpdate builder.
@@ -59,6 +60,12 @@ func (_u *WebhookDeliveryAttemptUpdate) ExecX(ctx context.Context) {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *WebhookDeliveryAttemptUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *WebhookDeliveryAttemptUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *WebhookDeliveryAttemptUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	_spec := sqlgraph.NewUpdateSpec(webhookdeliveryattempt.Table, webhookdeliveryattempt.Columns, sqlgraph.NewFieldSpec(webhookdeliveryattempt.FieldID, field.TypeString))
 	if ps := _u.mutation.predicates; len(ps) > 0 {
@@ -74,6 +81,7 @@ func (_u *WebhookDeliveryAttemptUpdate) sqlSave(ctx context.Context) (_node int,
 	if _u.mutation.ErrorClassCleared() {
 		_spec.ClearField(webhookdeliveryattempt.FieldErrorClass, field.TypeString)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{webhookdeliveryattempt.Label}
@@ -89,9 +97,10 @@ func (_u *WebhookDeliveryAttemptUpdate) sqlSave(ctx context.Context) (_node int,
 // WebhookDeliveryAttemptUpdateOne is the builder for updating a single WebhookDeliveryAttempt entity.
 type WebhookDeliveryAttemptUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *WebhookDeliveryAttemptMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *WebhookDeliveryAttemptMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Mutation returns the WebhookDeliveryAttemptMutation object of the builder.
@@ -139,6 +148,12 @@ func (_u *WebhookDeliveryAttemptUpdateOne) ExecX(ctx context.Context) {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *WebhookDeliveryAttemptUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *WebhookDeliveryAttemptUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *WebhookDeliveryAttemptUpdateOne) sqlSave(ctx context.Context) (_node *WebhookDeliveryAttempt, err error) {
 	_spec := sqlgraph.NewUpdateSpec(webhookdeliveryattempt.Table, webhookdeliveryattempt.Columns, sqlgraph.NewFieldSpec(webhookdeliveryattempt.FieldID, field.TypeString))
 	id, ok := _u.mutation.ID()
@@ -171,6 +186,7 @@ func (_u *WebhookDeliveryAttemptUpdateOne) sqlSave(ctx context.Context) (_node *
 	if _u.mutation.ErrorClassCleared() {
 		_spec.ClearField(webhookdeliveryattempt.FieldErrorClass, field.TypeString)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &WebhookDeliveryAttempt{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

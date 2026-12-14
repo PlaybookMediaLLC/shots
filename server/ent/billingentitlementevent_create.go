@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"time"
 
+	"entgo.io/ent/dialect"
+	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/billingentitlementevent"
@@ -18,6 +20,7 @@ type BillingEntitlementEventCreate struct {
 	config
 	mutation *BillingEntitlementEventMutation
 	hooks    []Hook
+	conflict []sql.ConflictOption
 }
 
 // SetOrganizationID sets the "organization_id" field.
@@ -162,6 +165,7 @@ func (_c *BillingEntitlementEventCreate) createSpec() (*BillingEntitlementEvent,
 		_node = &BillingEntitlementEvent{config: _c.config}
 		_spec = sqlgraph.NewCreateSpec(billingentitlementevent.Table, sqlgraph.NewFieldSpec(billingentitlementevent.FieldID, field.TypeString))
 	)
+	_spec.OnConflict = _c.conflict
 	if id, ok := _c.mutation.ID(); ok {
 		_node.ID = id
 		_spec.ID.Value = id
@@ -193,11 +197,270 @@ func (_c *BillingEntitlementEventCreate) createSpec() (*BillingEntitlementEvent,
 	return _node, _spec
 }
 
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.BillingEntitlementEvent.Create().
+//		SetOrganizationID(v).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.BillingEntitlementEventUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *BillingEntitlementEventCreate) OnConflict(opts ...sql.ConflictOption) *BillingEntitlementEventUpsertOne {
+	_c.conflict = opts
+	return &BillingEntitlementEventUpsertOne{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.BillingEntitlementEvent.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *BillingEntitlementEventCreate) OnConflictColumns(columns ...string) *BillingEntitlementEventUpsertOne {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &BillingEntitlementEventUpsertOne{
+		create: _c,
+	}
+}
+
+type (
+	// BillingEntitlementEventUpsertOne is the builder for "upsert"-ing
+	//  one BillingEntitlementEvent node.
+	BillingEntitlementEventUpsertOne struct {
+		create *BillingEntitlementEventCreate
+	}
+
+	// BillingEntitlementEventUpsert is the "OnConflict" setter.
+	BillingEntitlementEventUpsert struct {
+		*sql.UpdateSet
+	}
+)
+
+// SetProvider sets the "provider" field.
+func (u *BillingEntitlementEventUpsert) SetProvider(v string) *BillingEntitlementEventUpsert {
+	u.Set(billingentitlementevent.FieldProvider, v)
+	return u
+}
+
+// UpdateProvider sets the "provider" field to the value that was provided on create.
+func (u *BillingEntitlementEventUpsert) UpdateProvider() *BillingEntitlementEventUpsert {
+	u.SetExcluded(billingentitlementevent.FieldProvider)
+	return u
+}
+
+// SetEventID sets the "event_id" field.
+func (u *BillingEntitlementEventUpsert) SetEventID(v string) *BillingEntitlementEventUpsert {
+	u.Set(billingentitlementevent.FieldEventID, v)
+	return u
+}
+
+// UpdateEventID sets the "event_id" field to the value that was provided on create.
+func (u *BillingEntitlementEventUpsert) UpdateEventID() *BillingEntitlementEventUpsert {
+	u.SetExcluded(billingentitlementevent.FieldEventID)
+	return u
+}
+
+// SetEventType sets the "event_type" field.
+func (u *BillingEntitlementEventUpsert) SetEventType(v string) *BillingEntitlementEventUpsert {
+	u.Set(billingentitlementevent.FieldEventType, v)
+	return u
+}
+
+// UpdateEventType sets the "event_type" field to the value that was provided on create.
+func (u *BillingEntitlementEventUpsert) UpdateEventType() *BillingEntitlementEventUpsert {
+	u.SetExcluded(billingentitlementevent.FieldEventType)
+	return u
+}
+
+// SetEntitlementVersion sets the "entitlement_version" field.
+func (u *BillingEntitlementEventUpsert) SetEntitlementVersion(v int) *BillingEntitlementEventUpsert {
+	u.Set(billingentitlementevent.FieldEntitlementVersion, v)
+	return u
+}
+
+// UpdateEntitlementVersion sets the "entitlement_version" field to the value that was provided on create.
+func (u *BillingEntitlementEventUpsert) UpdateEntitlementVersion() *BillingEntitlementEventUpsert {
+	u.SetExcluded(billingentitlementevent.FieldEntitlementVersion)
+	return u
+}
+
+// AddEntitlementVersion adds v to the "entitlement_version" field.
+func (u *BillingEntitlementEventUpsert) AddEntitlementVersion(v int) *BillingEntitlementEventUpsert {
+	u.Add(billingentitlementevent.FieldEntitlementVersion, v)
+	return u
+}
+
+// UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
+// Using this option is equivalent to using:
+//
+//	client.BillingEntitlementEvent.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(billingentitlementevent.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *BillingEntitlementEventUpsertOne) UpdateNewValues() *BillingEntitlementEventUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		if _, exists := u.create.mutation.ID(); exists {
+			s.SetIgnore(billingentitlementevent.FieldID)
+		}
+		if _, exists := u.create.mutation.OrganizationID(); exists {
+			s.SetIgnore(billingentitlementevent.FieldOrganizationID)
+		}
+		if _, exists := u.create.mutation.CreatedAt(); exists {
+			s.SetIgnore(billingentitlementevent.FieldCreatedAt)
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.BillingEntitlementEvent.Create().
+//	    OnConflict(sql.ResolveWithIgnore()).
+//	    Exec(ctx)
+func (u *BillingEntitlementEventUpsertOne) Ignore() *BillingEntitlementEventUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *BillingEntitlementEventUpsertOne) DoNothing() *BillingEntitlementEventUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the BillingEntitlementEventCreate.OnConflict
+// documentation for more info.
+func (u *BillingEntitlementEventUpsertOne) Update(set func(*BillingEntitlementEventUpsert)) *BillingEntitlementEventUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&BillingEntitlementEventUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetProvider sets the "provider" field.
+func (u *BillingEntitlementEventUpsertOne) SetProvider(v string) *BillingEntitlementEventUpsertOne {
+	return u.Update(func(s *BillingEntitlementEventUpsert) {
+		s.SetProvider(v)
+	})
+}
+
+// UpdateProvider sets the "provider" field to the value that was provided on create.
+func (u *BillingEntitlementEventUpsertOne) UpdateProvider() *BillingEntitlementEventUpsertOne {
+	return u.Update(func(s *BillingEntitlementEventUpsert) {
+		s.UpdateProvider()
+	})
+}
+
+// SetEventID sets the "event_id" field.
+func (u *BillingEntitlementEventUpsertOne) SetEventID(v string) *BillingEntitlementEventUpsertOne {
+	return u.Update(func(s *BillingEntitlementEventUpsert) {
+		s.SetEventID(v)
+	})
+}
+
+// UpdateEventID sets the "event_id" field to the value that was provided on create.
+func (u *BillingEntitlementEventUpsertOne) UpdateEventID() *BillingEntitlementEventUpsertOne {
+	return u.Update(func(s *BillingEntitlementEventUpsert) {
+		s.UpdateEventID()
+	})
+}
+
+// SetEventType sets the "event_type" field.
+func (u *BillingEntitlementEventUpsertOne) SetEventType(v string) *BillingEntitlementEventUpsertOne {
+	return u.Update(func(s *BillingEntitlementEventUpsert) {
+		s.SetEventType(v)
+	})
+}
+
+// UpdateEventType sets the "event_type" field to the value that was provided on create.
+func (u *BillingEntitlementEventUpsertOne) UpdateEventType() *BillingEntitlementEventUpsertOne {
+	return u.Update(func(s *BillingEntitlementEventUpsert) {
+		s.UpdateEventType()
+	})
+}
+
+// SetEntitlementVersion sets the "entitlement_version" field.
+func (u *BillingEntitlementEventUpsertOne) SetEntitlementVersion(v int) *BillingEntitlementEventUpsertOne {
+	return u.Update(func(s *BillingEntitlementEventUpsert) {
+		s.SetEntitlementVersion(v)
+	})
+}
+
+// AddEntitlementVersion adds v to the "entitlement_version" field.
+func (u *BillingEntitlementEventUpsertOne) AddEntitlementVersion(v int) *BillingEntitlementEventUpsertOne {
+	return u.Update(func(s *BillingEntitlementEventUpsert) {
+		s.AddEntitlementVersion(v)
+	})
+}
+
+// UpdateEntitlementVersion sets the "entitlement_version" field to the value that was provided on create.
+func (u *BillingEntitlementEventUpsertOne) UpdateEntitlementVersion() *BillingEntitlementEventUpsertOne {
+	return u.Update(func(s *BillingEntitlementEventUpsert) {
+		s.UpdateEntitlementVersion()
+	})
+}
+
+// Exec executes the query.
+func (u *BillingEntitlementEventUpsertOne) Exec(ctx context.Context) error {
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for BillingEntitlementEventCreate.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *BillingEntitlementEventUpsertOne) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// Exec executes the UPSERT query and returns the inserted/updated ID.
+func (u *BillingEntitlementEventUpsertOne) ID(ctx context.Context) (id string, err error) {
+	if u.create.driver.Dialect() == dialect.MySQL {
+		// In case of "ON CONFLICT", there is no way to get back non-numeric ID
+		// fields from the database since MySQL does not support the RETURNING clause.
+		return id, errors.New("ent: BillingEntitlementEventUpsertOne.ID is not supported by MySQL driver. Use BillingEntitlementEventUpsertOne.Exec instead")
+	}
+	node, err := u.create.Save(ctx)
+	if err != nil {
+		return id, err
+	}
+	return node.ID, nil
+}
+
+// IDX is like ID, but panics if an error occurs.
+func (u *BillingEntitlementEventUpsertOne) IDX(ctx context.Context) string {
+	id, err := u.ID(ctx)
+	if err != nil {
+		panic(err)
+	}
+	return id
+}
+
 // BillingEntitlementEventCreateBulk is the builder for creating many BillingEntitlementEvent entities in bulk.
 type BillingEntitlementEventCreateBulk struct {
 	config
 	err      error
 	builders []*BillingEntitlementEventCreate
+	conflict []sql.ConflictOption
 }
 
 // Save creates the BillingEntitlementEvent entities in the database.
@@ -227,6 +490,7 @@ func (_c *BillingEntitlementEventCreateBulk) Save(ctx context.Context) ([]*Billi
 					_, err = mutators[i+1].Mutate(root, _c.builders[i+1].mutation)
 				} else {
 					spec := &sqlgraph.BatchCreateSpec{Nodes: specs}
+					spec.OnConflict = _c.conflict
 					// Invoke the actual operation on the latest mutation in the chain.
 					if err = sqlgraph.BatchCreate(ctx, _c.driver, spec); err != nil {
 						if sqlgraph.IsConstraintError(err) {
@@ -273,6 +537,189 @@ func (_c *BillingEntitlementEventCreateBulk) Exec(ctx context.Context) error {
 // ExecX is like Exec, but panics if an error occurs.
 func (_c *BillingEntitlementEventCreateBulk) ExecX(ctx context.Context) {
 	if err := _c.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.BillingEntitlementEvent.CreateBulk(builders...).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.BillingEntitlementEventUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *BillingEntitlementEventCreateBulk) OnConflict(opts ...sql.ConflictOption) *BillingEntitlementEventUpsertBulk {
+	_c.conflict = opts
+	return &BillingEntitlementEventUpsertBulk{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.BillingEntitlementEvent.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *BillingEntitlementEventCreateBulk) OnConflictColumns(columns ...string) *BillingEntitlementEventUpsertBulk {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &BillingEntitlementEventUpsertBulk{
+		create: _c,
+	}
+}
+
+// BillingEntitlementEventUpsertBulk is the builder for "upsert"-ing
+// a bulk of BillingEntitlementEvent nodes.
+type BillingEntitlementEventUpsertBulk struct {
+	create *BillingEntitlementEventCreateBulk
+}
+
+// UpdateNewValues updates the mutable fields using the new values that
+// were set on create. Using this option is equivalent to using:
+//
+//	client.BillingEntitlementEvent.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(billingentitlementevent.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *BillingEntitlementEventUpsertBulk) UpdateNewValues() *BillingEntitlementEventUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		for _, b := range u.create.builders {
+			if _, exists := b.mutation.ID(); exists {
+				s.SetIgnore(billingentitlementevent.FieldID)
+			}
+			if _, exists := b.mutation.OrganizationID(); exists {
+				s.SetIgnore(billingentitlementevent.FieldOrganizationID)
+			}
+			if _, exists := b.mutation.CreatedAt(); exists {
+				s.SetIgnore(billingentitlementevent.FieldCreatedAt)
+			}
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.BillingEntitlementEvent.Create().
+//		OnConflict(sql.ResolveWithIgnore()).
+//		Exec(ctx)
+func (u *BillingEntitlementEventUpsertBulk) Ignore() *BillingEntitlementEventUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *BillingEntitlementEventUpsertBulk) DoNothing() *BillingEntitlementEventUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the BillingEntitlementEventCreateBulk.OnConflict
+// documentation for more info.
+func (u *BillingEntitlementEventUpsertBulk) Update(set func(*BillingEntitlementEventUpsert)) *BillingEntitlementEventUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&BillingEntitlementEventUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetProvider sets the "provider" field.
+func (u *BillingEntitlementEventUpsertBulk) SetProvider(v string) *BillingEntitlementEventUpsertBulk {
+	return u.Update(func(s *BillingEntitlementEventUpsert) {
+		s.SetProvider(v)
+	})
+}
+
+// UpdateProvider sets the "provider" field to the value that was provided on create.
+func (u *BillingEntitlementEventUpsertBulk) UpdateProvider() *BillingEntitlementEventUpsertBulk {
+	return u.Update(func(s *BillingEntitlementEventUpsert) {
+		s.UpdateProvider()
+	})
+}
+
+// SetEventID sets the "event_id" field.
+func (u *BillingEntitlementEventUpsertBulk) SetEventID(v string) *BillingEntitlementEventUpsertBulk {
+	return u.Update(func(s *BillingEntitlementEventUpsert) {
+		s.SetEventID(v)
+	})
+}
+
+// UpdateEventID sets the "event_id" field to the value that was provided on create.
+func (u *BillingEntitlementEventUpsertBulk) UpdateEventID() *BillingEntitlementEventUpsertBulk {
+	return u.Update(func(s *BillingEntitlementEventUpsert) {
+		s.UpdateEventID()
+	})
+}
+
+// SetEventType sets the "event_type" field.
+func (u *BillingEntitlementEventUpsertBulk) SetEventType(v string) *BillingEntitlementEventUpsertBulk {
+	return u.Update(func(s *BillingEntitlementEventUpsert) {
+		s.SetEventType(v)
+	})
+}
+
+// UpdateEventType sets the "event_type" field to the value that was provided on create.
+func (u *BillingEntitlementEventUpsertBulk) UpdateEventType() *BillingEntitlementEventUpsertBulk {
+	return u.Update(func(s *BillingEntitlementEventUpsert) {
+		s.UpdateEventType()
+	})
+}
+
+// SetEntitlementVersion sets the "entitlement_version" field.
+func (u *BillingEntitlementEventUpsertBulk) SetEntitlementVersion(v int) *BillingEntitlementEventUpsertBulk {
+	return u.Update(func(s *BillingEntitlementEventUpsert) {
+		s.SetEntitlementVersion(v)
+	})
+}
+
+// AddEntitlementVersion adds v to the "entitlement_version" field.
+func (u *BillingEntitlementEventUpsertBulk) AddEntitlementVersion(v int) *BillingEntitlementEventUpsertBulk {
+	return u.Update(func(s *BillingEntitlementEventUpsert) {
+		s.AddEntitlementVersion(v)
+	})
+}
+
+// UpdateEntitlementVersion sets the "entitlement_version" field to the value that was provided on create.
+func (u *BillingEntitlementEventUpsertBulk) UpdateEntitlementVersion() *BillingEntitlementEventUpsertBulk {
+	return u.Update(func(s *BillingEntitlementEventUpsert) {
+		s.UpdateEntitlementVersion()
+	})
+}
+
+// Exec executes the query.
+func (u *BillingEntitlementEventUpsertBulk) Exec(ctx context.Context) error {
+	if u.create.err != nil {
+		return u.create.err
+	}
+	for i, b := range u.create.builders {
+		if len(b.conflict) != 0 {
+			return fmt.Errorf("ent: OnConflict was set for builder %d. Set it on the BillingEntitlementEventCreateBulk instead", i)
+		}
+	}
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for BillingEntitlementEventCreateBulk.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *BillingEntitlementEventUpsertBulk) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
 		panic(err)
 	}
 }
