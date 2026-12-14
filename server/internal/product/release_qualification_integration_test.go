@@ -82,9 +82,9 @@ func TestQualificationManualDecisionAndReplay(t *testing.T) {
 		t.Fatalf("decision replay: %+v %v", replay, err)
 	}
 	for label, count := range map[string]int{
-		"facts":     w.db.Client.ReleaseQualification.Query().Where(releasequalification.OrganizationID(w.org)).CountX(w.ctx),
-		"decisions": w.db.Client.ReleaseQualificationDecision.Query().Where(releasequalificationdecision.OrganizationID(w.org)).CountX(w.ctx),
-		"events":    w.db.Client.OutboxEvent.Query().Where(outboxevent.OrganizationID(w.org), outboxevent.Type("activity.release.qualification_changed")).CountX(w.ctx),
+		"facts":     w.db.Client.ReleaseQualification.Query().Where(releasequalification.OrganizationID(w.org)).CountX(testFixtureCtx(w.ctx)),
+		"decisions": w.db.Client.ReleaseQualificationDecision.Query().Where(releasequalificationdecision.OrganizationID(w.org)).CountX(testFixtureCtx(w.ctx)),
+		"events":    w.db.Client.OutboxEvent.Query().Where(outboxevent.OrganizationID(w.org), outboxevent.Type("activity.release.qualification_changed")).CountX(testFixtureCtx(w.ctx)),
 	} {
 		want := 1
 		if label == "events" {
@@ -223,10 +223,10 @@ func TestQualificationConcurrentDecisionsHaveOneWinner(t *testing.T) {
 	if wins != 1 || conflicts != 1 {
 		t.Fatalf("wins=%d conflicts=%d", wins, conflicts)
 	}
-	if n := w.db.Client.ReleaseQualificationDecision.Query().Where(releasequalificationdecision.OrganizationID(w.org)).CountX(w.ctx); n != 1 {
+	if n := w.db.Client.ReleaseQualificationDecision.Query().Where(releasequalificationdecision.OrganizationID(w.org)).CountX(testFixtureCtx(w.ctx)); n != 1 {
 		t.Fatalf("decisions=%d", n)
 	}
-	if n := w.db.Client.OutboxEvent.Query().Where(outboxevent.OrganizationID(w.org), outboxevent.Type("activity.release.qualification_changed")).CountX(w.ctx); n != 2 {
+	if n := w.db.Client.OutboxEvent.Query().Where(outboxevent.OrganizationID(w.org), outboxevent.Type("activity.release.qualification_changed")).CountX(testFixtureCtx(w.ctx)); n != 2 {
 		t.Fatalf("events=%d", n)
 	}
 }
@@ -389,9 +389,9 @@ func TestQualificationAssignedReviewerWithdrawsAndReopens(t *testing.T) {
 			_, err = w.repo.DecideQualification(w.ctx, reviewer, id, "already-open", reopen)
 			requireQualificationFailure(t, err, "REVISION_CONFLICT")
 			for label, count := range map[string]int{
-				"facts":     w.db.Client.ReleaseQualification.Query().Where(releasequalification.OrganizationID(w.org)).CountX(w.ctx),
-				"decisions": w.db.Client.ReleaseQualificationDecision.Query().Where(releasequalificationdecision.OrganizationID(w.org)).CountX(w.ctx),
-				"events":    w.db.Client.OutboxEvent.Query().Where(outboxevent.OrganizationID(w.org), outboxevent.Type("activity.release.qualification_changed")).CountX(w.ctx),
+				"facts":     w.db.Client.ReleaseQualification.Query().Where(releasequalification.OrganizationID(w.org)).CountX(testFixtureCtx(w.ctx)),
+				"decisions": w.db.Client.ReleaseQualificationDecision.Query().Where(releasequalificationdecision.OrganizationID(w.org)).CountX(testFixtureCtx(w.ctx)),
+				"events":    w.db.Client.OutboxEvent.Query().Where(outboxevent.OrganizationID(w.org), outboxevent.Type("activity.release.qualification_changed")).CountX(testFixtureCtx(w.ctx)),
 			} {
 				want := 3
 				if label == "decisions" {

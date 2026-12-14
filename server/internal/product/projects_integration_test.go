@@ -139,7 +139,7 @@ func TestProjects(t *testing.T) {
 		for index := 0; index < projectAutosaveLimit+5; index++ {
 			if err := db.Client.ProjectVersion.Create().SetID(cuid.New()).SetProjectID(created.ID).SetOrganizationID(org).
 				SetRevision(2).SetKind(projectversion.KindAutosave).SetDocument(projectTestDocument("old")).
-				SetCreatedAt(time.Now().Add(-time.Duration(index+20) * time.Minute)).Exec(ctx); err != nil {
+				SetCreatedAt(time.Now().Add(-time.Duration(index+20) * time.Minute)).Exec(testFixtureCtx(ctx)); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -148,7 +148,7 @@ func TestProjects(t *testing.T) {
 			t.Fatalf("saved=%+v err=%v", saved, err)
 		}
 		autosaves, err := db.Client.ProjectVersion.Query().Where(projectversion.ProjectID(created.ID),
-			projectversion.KindEQ(projectversion.KindAutosave)).All(ctx)
+			projectversion.KindEQ(projectversion.KindAutosave)).All(testFixtureCtx(ctx))
 		if err != nil || len(autosaves) != projectAutosaveLimit {
 			t.Fatalf("autosaves=%d err=%v", len(autosaves), err)
 		}
@@ -159,7 +159,7 @@ func TestProjects(t *testing.T) {
 		if !newest {
 			t.Fatal("the new checkpoint was pruned")
 		}
-		if kept, err := db.Client.ProjectVersion.Query().Where(projectversion.ID(named.ID)).Exist(ctx); err != nil || !kept {
+		if kept, err := db.Client.ProjectVersion.Query().Where(projectversion.ID(named.ID)).Exist(testFixtureCtx(ctx)); err != nil || !kept {
 			t.Fatalf("named version pruned: kept=%v err=%v", kept, err)
 		}
 		// A write right after a checkpoint records none.
@@ -167,7 +167,7 @@ func TestProjects(t *testing.T) {
 			t.Fatal(err)
 		}
 		if count, err := db.Client.ProjectVersion.Query().Where(projectversion.ProjectID(created.ID),
-			projectversion.KindEQ(projectversion.KindAutosave)).Count(ctx); err != nil || count != projectAutosaveLimit {
+			projectversion.KindEQ(projectversion.KindAutosave)).Count(testFixtureCtx(ctx)); err != nil || count != projectAutosaveLimit {
 			t.Fatalf("autosaves after a quick write=%d err=%v", count, err)
 		}
 	})
@@ -282,7 +282,7 @@ func TestProjects(t *testing.T) {
 		if _, err := repo.GetProject(ctx, actor, copied.ID); !errors.Is(err, publishing.ErrNotFound) {
 			t.Fatalf("deleted project err=%v", err)
 		}
-		if orphans, err := db.Client.ProjectVersion.Query().Where(projectversion.ProjectID(copied.ID)).Count(ctx); err != nil || orphans != 0 {
+		if orphans, err := db.Client.ProjectVersion.Query().Where(projectversion.ProjectID(copied.ID)).Count(testFixtureCtx(ctx)); err != nil || orphans != 0 {
 			t.Fatalf("versions outlived their project: %d err=%v", orphans, err)
 		}
 	})

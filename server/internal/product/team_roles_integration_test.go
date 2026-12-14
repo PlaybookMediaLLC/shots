@@ -195,7 +195,7 @@ func TestTeamCollaborationRoles(t *testing.T) {
 		if err != nil || len(result.Posts) != 1 {
 			t.Fatalf("schedule approved draft: %+v %v", result, err)
 		}
-		post, err := w.db.Client.ScheduledPost.Get(ctx, result.Posts[0].ID)
+		post, err := w.db.Client.ScheduledPost.Get(testFixtureCtx(ctx), result.Posts[0].ID)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -241,7 +241,7 @@ func TestTeamCollaborationRoles(t *testing.T) {
 			t.Fatalf("an update was lost: %+v %v", settings, err)
 		}
 		audits := w.db.Client.AuditLog.Query().Where(auditlog.OrganizationID(w.org), auditlog.Action("product.content_draft_settings_updated"),
-			auditlog.ActorUserID(admin.UserID)).AllX(ctx)
+			auditlog.ActorUserID(admin.UserID)).AllX(testFixtureCtx(ctx))
 		final := 0
 		for _, audit := range audits {
 			after, _ := audit.Metadata["after"].(map[string]any)

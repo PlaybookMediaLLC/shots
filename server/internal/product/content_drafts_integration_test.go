@@ -199,7 +199,7 @@ func TestContentDraftListFiltersByAccountAndTime(t *testing.T) {
 		id := cuid.New()
 		if _, err := w.db.Client.ScheduledPost.Create().SetID(id).SetOrganizationID(w.org).SetContentDraftID(draftID).
 			SetChannelConnectionID(connection).SetSocialSetID(set.ID).SetScheduledFor(at).SetStatus(status).
-			SetCaption("post").SetIdempotencyKey(id).Save(ctx); err != nil {
+			SetCaption("post").SetIdempotencyKey(id).Save(testFixtureCtx(ctx)); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -212,7 +212,7 @@ func TestContentDraftListFiltersByAccountAndTime(t *testing.T) {
 	post(cancelled, x, day, scheduledpost.StatusCANCELLED)
 	intended := draft("Never scheduled, meant for X", x)
 	planned := draft("Planned for today, meant for LinkedIn", linkedin)
-	if _, err := w.db.Client.ContentDraft.UpdateOneID(planned).SetPlannedFor(day).Save(ctx); err != nil {
+	if _, err := w.db.Client.ContentDraft.UpdateOneID(planned).SetPlannedFor(day).Save(testFixtureCtx(ctx)); err != nil {
 		t.Fatal(err)
 	}
 
@@ -318,7 +318,7 @@ func TestContentDraftListTimeFilterMatchesCalendarDay(t *testing.T) {
 	slot := time.Date(2026, 11, 4, 23, 50, 0, 0, zone).UTC()
 	post, err := w.db.Client.ScheduledPost.Create().SetID(cuid.New()).SetOrganizationID(w.org).SetContentDraftID(draft.ID).
 		SetChannelConnectionID(x).SetSocialSetID(set.ID).SetSlotAt(slot).SetScheduledFor(slot).
-		SetStatus(scheduledpost.StatusSCHEDULED).SetCaption("post").SetIdempotencyKey(cuid.New()).Save(ctx)
+		SetStatus(scheduledpost.StatusSCHEDULED).SetCaption("post").SetIdempotencyKey(cuid.New()).Save(testFixtureCtx(ctx))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -364,7 +364,7 @@ func TestContentDraftListTimeFilterMatchesCalendarDay(t *testing.T) {
 
 	// Once it goes out, the calendar dates it by publishedAt, and so does the filter.
 	if _, err := w.db.Client.ScheduledPost.UpdateOneID(post.ID).SetStatus(scheduledpost.StatusPUBLISHED).
-		SetPublishedAt(retryAt.Add(time.Minute)).Save(ctx); err != nil {
+		SetPublishedAt(retryAt.Add(time.Minute)).Save(testFixtureCtx(ctx)); err != nil {
 		t.Fatal(err)
 	}
 	for name, c := range map[string]struct {
@@ -421,7 +421,7 @@ func TestContentDraftLifecycleViewsCountsAndScheduledSort(t *testing.T) {
 		if status == scheduledpost.StatusPUBLISHED {
 			create.SetPublishedAt(at)
 		}
-		if _, err := create.Save(ctx); err != nil {
+		if _, err := create.Save(testFixtureCtx(ctx)); err != nil {
 			t.Fatal(err)
 		}
 	}

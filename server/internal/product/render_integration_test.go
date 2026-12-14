@@ -50,7 +50,7 @@ func TestRenderReads(t *testing.T) {
 		width, height := 1200, 630
 		if err := db.Client.Asset.Create().SetID(assetID).SetOrganizationID(owner).
 			SetObjectKey("org/" + owner + "/export/" + assetID + "/1/design.png").SetMediaType("image/png").
-			SetBytes(1).SetStatus(status).SetWidth(width).SetHeight(height).SetSha256("sha-" + assetID).Exec(ctx); err != nil {
+			SetBytes(1).SetStatus(status).SetWidth(width).SetHeight(height).SetSha256("sha-" + assetID).Exec(testFixtureCtx(ctx)); err != nil {
 			t.Fatal(err)
 		}
 		return assetID
@@ -101,7 +101,7 @@ func TestRenderReads(t *testing.T) {
 		if entry.rendered != nil {
 			create.SetRenderedAssetID(*entry.rendered)
 		}
-		if err := create.Exec(ctx); err != nil {
+		if err := create.Exec(testFixtureCtx(ctx)); err != nil {
 			t.Fatal(err)
 		}
 	}

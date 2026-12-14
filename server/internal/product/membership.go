@@ -213,7 +213,8 @@ func (c *Configuration) RemoveMember(ctx context.Context, actor Actor, memberID 
 	if count != 1 {
 		return nil, conflict("Member role changed. Please retry.")
 	}
-	if _, err := tx.Session.Delete().Where(session.ActiveOrganizationID(actor.OrganizationID), session.UserID(current.UserID)).Exec(ctx); err != nil {
+	sessionRevokeCtx := withSystemViewer(ctx, "product:member-remove-session-revoke")
+	if _, err := tx.Session.Delete().Where(session.ActiveOrganizationID(actor.OrganizationID), session.UserID(current.UserID)).Exec(sessionRevokeCtx); err != nil {
 		return nil, err
 	}
 	if err := revokeDeparted(ctx, tx, actor, current.OrganizationID, current.UserID, current.ID); err != nil {

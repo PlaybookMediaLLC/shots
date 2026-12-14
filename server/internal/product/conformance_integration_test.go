@@ -50,7 +50,7 @@ func TestConformanceGrantWorkspaceCreditsWritesAuditLogAndIsIdempotent(t *testin
 			auditlog.OrganizationID(w.org),
 			auditlog.Action("billing.credits_granted"),
 		).
-		All(w.ctx)
+		All(testFixtureCtx(w.ctx))
 	if err != nil {
 		t.Fatalf("query audit logs: %v", err)
 	}
@@ -81,7 +81,7 @@ func TestConformanceRequestDeletionRefusesActiveOrProcessingDeletion(t *testing.
 	// Move to PROCESSING (point of no return) and verify RequestDeletion still refuses.
 	if err := w.repo.client.WorkspaceDeletion.UpdateOneID(del.ID).
 		SetStatus(workspacedeletion.StatusPROCESSING).
-		Exec(w.ctx); err != nil {
+		Exec(testFixtureCtx(w.ctx)); err != nil {
 		t.Fatalf("set PROCESSING: %v", err)
 	}
 	if _, err := w.repo.RequestDeletion(w.ctx, w.owner, "Workspace"); !errors.Is(err, publishing.ErrConflict) {
@@ -164,7 +164,7 @@ func TestConformanceArchivedReleaseRejectsUpdate(t *testing.T) {
 	for _, status := range []release.Status{release.StatusARCHIVED, release.StatusCANCELLED} {
 		if err := w.repo.client.Release.UpdateOneID(created.Release.ID).
 			SetStatus(status).
-			Exec(w.ctx); err != nil {
+			Exec(testFixtureCtx(w.ctx)); err != nil {
 			t.Fatalf("set release status %s: %v", status, err)
 		}
 		mutated := "Mutated After " + string(status)
@@ -190,7 +190,7 @@ func TestConformanceApprovalsExcludeArchivedCampaignsAndReviseResetsReview(t *te
 		SetName("Archived Campaign").
 		SetObjective("Launch").
 		SetStatus(campaign.StatusARCHIVED).
-		Save(w.ctx)
+		Save(testFixtureCtx(w.ctx))
 	if err != nil {
 		t.Fatalf("create archived campaign: %v", err)
 	}
@@ -200,7 +200,7 @@ func TestConformanceApprovalsExcludeArchivedCampaignsAndReviseResetsReview(t *te
 		SetName("Active Campaign").
 		SetObjective("Launch").
 		SetStatus(campaign.StatusDRAFT).
-		Save(w.ctx)
+		Save(testFixtureCtx(w.ctx))
 	if err != nil {
 		t.Fatalf("create active campaign: %v", err)
 	}
@@ -213,7 +213,7 @@ func TestConformanceApprovalsExcludeArchivedCampaignsAndReviseResetsReview(t *te
 			SetChannel("x").
 			SetCopy("Archived copy").
 			SetStatus(campaignpost.StatusREADY_FOR_REVIEW).
-			Save(w.ctx); err != nil {
+			Save(testFixtureCtx(w.ctx)); err != nil {
 			t.Fatalf("create archived post %s: %v", id, err)
 		}
 	}
@@ -224,7 +224,7 @@ func TestConformanceApprovalsExcludeArchivedCampaignsAndReviseResetsReview(t *te
 		SetChannel("x").
 		SetCopy("Original review copy").
 		SetStatus(campaignpost.StatusREADY_FOR_REVIEW).
-		Save(w.ctx)
+		Save(testFixtureCtx(w.ctx))
 	if err != nil {
 		t.Fatalf("create active post: %v", err)
 	}
@@ -248,13 +248,13 @@ func TestConformanceApprovalsExcludeArchivedCampaignsAndReviseResetsReview(t *te
 	}
 	defer tx.Rollback()
 	newCopy := "Updated post copy"
-	if err := revisePost(w.ctx, tx, activePost, "Original review copy", publishing.ErrConflict, postRevision{Copy: &newCopy}); err != nil {
+	if err := revisePost(testFixtureCtx(w.ctx), tx, activePost, "Original review copy", publishing.ErrConflict, postRevision{Copy: &newCopy}); err != nil {
 		t.Fatalf("revisePost: %v", err)
 	}
 	if err := tx.Commit(); err != nil {
 		t.Fatalf("commit revisePost: %v", err)
 	}
-	reloaded, err := w.repo.client.CampaignPost.Get(w.ctx, activePost.ID)
+	reloaded, err := w.repo.client.CampaignPost.Get(testFixtureCtx(w.ctx), activePost.ID)
 	if err != nil {
 		t.Fatalf("reload revised post: %v", err)
 	}

@@ -564,7 +564,7 @@ func (c *Configuration) PrepareXLinkSend(ctx context.Context, orgID string, sche
 }
 
 func (c *Configuration) refundXLinkUsage(usageID string) {
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	ctx, cancel := context.WithTimeout(withSystemViewer(context.Background(), "product:x-links-refund"), 5*time.Second)
 	defer cancel()
 	if err := c.client.XLinkPostUsage.UpdateOneID(usageID).SetRefundedAt(time.Now().UTC()).Exec(ctx); err != nil {
 		slog.Error("x_link_post_usage refund failed", "usageId", usageID, "error", err)

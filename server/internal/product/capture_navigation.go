@@ -90,6 +90,7 @@ func (c *Configuration) captureNavigator(claim *captureClaim, navigation *browse
 	started := false
 	org := claim.job.OrganizationID
 	return func(ctx context.Context, observation browser.NavigationObservation) (browser.NavigationChoice, error) {
+		ctx = ensureOrgViewer(ctx, org)
 		var choice browser.NavigationChoice
 		if remaining <= 0 {
 			return choice, &browser.Failure{Code: browser.NavigationBudget}
@@ -146,6 +147,7 @@ func (c *Configuration) reserveExternalNavigation(claim *captureClaim, navigatio
 	}
 	org := claim.job.OrganizationID
 	return func(ctx context.Context) error {
+		ctx = ensureOrgViewer(ctx, org)
 		if c.meter == nil {
 			return &browser.Failure{Code: browser.NavigationUnconfigured}
 		}

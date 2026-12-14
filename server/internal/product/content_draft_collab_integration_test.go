@@ -115,7 +115,7 @@ func TestContentDraftCollaboration(t *testing.T) {
 	t.Run("Story Set credentials are scoped and presence-only", func(t *testing.T) {
 		t.Setenv("PLATFORM_CREATIVE_SETS", "enabled")
 		assetID := uuid.NewString()
-		if err := db.Client.Asset.Create().SetID(assetID).SetOrganizationID(org).SetObjectKey("org/" + org + "/input/" + assetID + "/1/screen.png").SetMediaType("image/png").SetBytes(100).SetStatus(asset.StatusUPLOADED).Exec(ctx); err != nil {
+		if err := db.Client.Asset.Create().SetID(assetID).SetOrganizationID(org).SetObjectKey("org/" + org + "/input/" + assetID + "/1/screen.png").SetMediaType("image/png").SetBytes(100).SetStatus(asset.StatusUPLOADED).Exec(testFixtureCtx(ctx)); err != nil {
 			t.Fatal(err)
 		}
 		set, err := repo.CreateCreativeSet(ctx, owner, cuid.New(), "Shared story", creativeSetFixture(assetID))

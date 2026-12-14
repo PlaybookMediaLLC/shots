@@ -7,6 +7,7 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/workspaceentitlement"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/publishing"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/tenantctx"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/whitelabel"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/workspaceroles"
 )
@@ -56,6 +57,9 @@ func (c *Configuration) PageAccess(ctx context.Context, actor Actor) (*PageAcces
 		return result, nil
 	}
 	actor.OrganizationID = result.Active.ID
+	// Rebind Viewer to the session's verified active workspace (ignoring any
+	// stale or caller-supplied OrganizationID header).
+	ctx = tenantctx.WithTenantViewer(ctx, actor.TenantViewer())
 	// The session check and ListWorkspaces already read this request's session,
 	// membership and deletion state, so only AuthorizeRead's role gate remains.
 	if !workspaceroles.Allows(result.Active.Role, readRoles...) {

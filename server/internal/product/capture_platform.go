@@ -1590,7 +1590,7 @@ func (c *Configuration) RunCaptureVaultRecovery(ctx context.Context, org, connec
 			return err
 		}
 		defer func() {
-			relCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			relCtx, cancel := context.WithTimeout(withSystemViewer(context.Background(), "product:capture-lease-release"), 5*time.Second)
 			defer cancel()
 			_ = c.client.PlatformAppConnection.Update().Where(
 				platformappconnection.ID(row.ID),

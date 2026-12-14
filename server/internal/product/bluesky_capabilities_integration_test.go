@@ -45,7 +45,7 @@ func TestBlueskyScheduleChecksOriginalContentAndProof(t *testing.T) {
 		if strings.HasPrefix(mime, "video/") {
 			create = create.SetDurationMs(10_000)
 		}
-		if err := create.Exec(w.ctx); err != nil {
+		if err := create.Exec(testFixtureCtx(w.ctx)); err != nil {
 			t.Fatal(err)
 		}
 		return id
@@ -113,12 +113,12 @@ func TestBlueskyScheduleChecksOriginalContentAndProof(t *testing.T) {
 			if (err == nil) != valid {
 				t.Fatalf("valid=%v err=%v", valid, err)
 			}
-			count, queryErr := w.db.Client.ScheduledPost.Query().Where(scheduledpost.ContentDraftID(draft.ID)).Count(w.ctx)
+			count, queryErr := w.db.Client.ScheduledPost.Query().Where(scheduledpost.ContentDraftID(draft.ID)).Count(testFixtureCtx(w.ctx))
 			if queryErr != nil || !valid && count != 0 || valid && count != 1 {
 				t.Fatalf("scheduled records=%d: %v", count, queryErr)
 			}
 			if !valid {
-				row, err := w.db.Client.ContentDraft.Get(w.ctx, draft.ID)
+				row, err := w.db.Client.ContentDraft.Get(testFixtureCtx(w.ctx), draft.ID)
 				if err != nil || row.Version != draft.Version || row.PlainText != "Preserved" {
 					t.Fatalf("rejection changed draft: %v", err)
 				}

@@ -1128,6 +1128,7 @@ func (c *Configuration) prepareDraftMedia(ctx context.Context, actor Actor, inpu
 
 func (c *Configuration) ScheduleContentDraft(ctx context.Context, actor Actor, draftID string,
 	input ScheduleContentDraftInput) (*ScheduleContentDraftResult, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeDecision(ctx, actor, "owner", "admin", "publisher"); err != nil {
 		return nil, err
 	}

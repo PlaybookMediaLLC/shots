@@ -23,11 +23,12 @@ func (c *Configuration) VerifySupportGrant(ctx context.Context, actor Actor, org
 	if err := c.AuthorizeSession(ctx, actor); err != nil {
 		return nil, err
 	}
+	grantCtx := withSystemViewer(ctx, "product:verify-support-grant")
 	grant, err := c.client.SupportAccessGrant.Query().Where(
 		supportaccessgrant.OrganizationID(organizationID), supportaccessgrant.UserID(actor.UserID),
 		supportaccessgrant.Scope(scope), supportaccessgrant.ExpiresAtGT(time.Now().UTC()),
 		supportaccessgrant.RevokedAtIsNil(),
-	).Order(ent.Desc(supportaccessgrant.FieldExpiresAt)).First(ctx)
+	).Order(ent.Desc(supportaccessgrant.FieldExpiresAt)).First(grantCtx)
 	if ent.IsNotFound(err) {
 		return nil, publishing.ErrForbidden
 	}

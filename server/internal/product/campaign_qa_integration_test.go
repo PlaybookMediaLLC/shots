@@ -210,7 +210,7 @@ func TestCampaignReviewLimitsAndArchive(t *testing.T) {
 	if !errors.Is(err, publishing.ErrConflict) {
 		t.Fatalf("bulk submit accepted long copy: %v", err)
 	}
-	count, err := w.db.Client.CampaignPost.Query().Where(campaignpost.CampaignID(created.ID), campaignpost.StatusEQ(campaignpost.StatusDRAFT)).Count(w.ctx)
+	count, err := w.db.Client.CampaignPost.Query().Where(campaignpost.CampaignID(created.ID), campaignpost.StatusEQ(campaignpost.StatusDRAFT)).Count(testFixtureCtx(w.ctx))
 	if err != nil || count != 2 {
 		t.Fatalf("bulk review was not atomic: %d %v", count, err)
 	}

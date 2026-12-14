@@ -48,14 +48,14 @@ func TestReviewNotificationsAndMachineSubmit(t *testing.T) {
 	dispatch := func(kind string) {
 		t.Helper()
 		events := w.db.Client.OutboxEvent.Query().Where(outboxevent.OrganizationID(w.org), outboxevent.Type(kind),
-			outboxevent.DeliveredAtIsNil()).AllX(ctx)
+			outboxevent.DeliveredAtIsNil()).AllX(testFixtureCtx(ctx))
 		if len(events) != 1 {
 			t.Fatalf("%s events=%d", kind, len(events))
 		}
 		if handled, err := repo.HandleOutboxEvent(ctx, events[0].ID, w.org, kind, events[0].AggregateID); !handled || err != nil {
 			t.Fatalf("handle %s: handled=%v err=%v", kind, handled, err)
 		}
-		w.db.Client.OutboxEvent.UpdateOneID(events[0].ID).SetDeliveredAt(events[0].CreatedAt).ExecX(ctx)
+		w.db.Client.OutboxEvent.UpdateOneID(events[0].ID).SetDeliveredAt(events[0].CreatedAt).ExecX(testFixtureCtx(ctx))
 		for batch := 0; batch < 100; batch++ {
 			if err := notify.Process(ctx); err != nil {
 				t.Fatal(err)

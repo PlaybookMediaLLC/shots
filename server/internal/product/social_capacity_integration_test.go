@@ -106,28 +106,28 @@ func TestSocialCapacityCommitsUnderWorkspaceLock(t *testing.T) {
 	if succeeded != 1 || rejected != 9 {
 		t.Fatalf("last-slot race: succeeded=%d rejected=%d", succeeded, rejected)
 	}
-	if count, err := w.db.Client.ChannelConnection.Query().Where(channelconnection.OrganizationID(w.org), channelconnection.StatusEQ(channelconnection.StatusACTIVE)).Count(ctx); err != nil || count != proChannels {
+	if count, err := w.db.Client.ChannelConnection.Query().Where(channelconnection.OrganizationID(w.org), channelconnection.StatusEQ(channelconnection.StatusACTIVE)).Count(testFixtureCtx(ctx)); err != nil || count != proChannels {
 		t.Fatalf("active connections=%d %v", count, err)
 	}
-	if count, err := w.db.Client.AuditLog.Query().Where(auditlog.OrganizationID(w.org), auditlog.Action("post.connection_created")).Count(ctx); err != nil || count != proChannels {
+	if count, err := w.db.Client.AuditLog.Query().Where(auditlog.OrganizationID(w.org), auditlog.Action("post.connection_created")).Count(testFixtureCtx(ctx)); err != nil || count != proChannels {
 		t.Fatalf("connection audit count=%d %v", count, err)
 	}
 	for _, item := range candidates {
 		if item.state == "" {
 			continue
 		}
-		attempt, err := w.db.Client.SocialOAuthStart.Get(ctx, item.state)
+		attempt, err := w.db.Client.SocialOAuthStart.Get(testFixtureCtx(ctx), item.state)
 		if err != nil {
 			t.Fatal(err)
 		}
-		count, err := w.db.Client.ChannelConnection.Query().Where(channelconnection.OrganizationID(w.org), channelconnection.ExternalAccountID(item.external)).Count(ctx)
+		count, err := w.db.Client.ChannelConnection.Query().Where(channelconnection.OrganizationID(w.org), channelconnection.ExternalAccountID(item.external)).Count(testFixtureCtx(ctx))
 		if err != nil || (count == 0 && attempt.ExchangeStatus != socialoauthstart.ExchangeStatusEXCHANGED) {
 			t.Fatalf("failed commitment consumed OAuth receipt: %+v %v", attempt, err)
 		}
 	}
 
 	// A removed account has to obtain capacity again, even if its identity is known.
-	if err := w.db.Client.ChannelConnection.UpdateOneID(base.ID).SetStatus(channelconnection.StatusDISABLED).Exec(ctx); err != nil {
+	if err := w.db.Client.ChannelConnection.UpdateOneID(base.ID).SetStatus(channelconnection.StatusDISABLED).Exec(testFixtureCtx(ctx)); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := create("replacement-"+w.id, makeSet()); err != nil {
@@ -141,14 +141,14 @@ func TestSocialCapacityCommitsUnderWorkspaceLock(t *testing.T) {
 	if _, err := repo.FinishOAuth(ctx, actor, w.owner.SessionID, state, "x", base.ExternalAccountID); !errors.As(err, &atLimit) {
 		t.Fatalf("restoration bypassed capacity: %v", err)
 	}
-	unchanged, err := w.db.Client.ChannelConnection.Get(ctx, base.ID)
+	unchanged, err := w.db.Client.ChannelConnection.Get(testFixtureCtx(ctx), base.ID)
 	if err != nil || unchanged.Status != channelconnection.StatusDISABLED {
 		t.Fatalf("failed restore changed account: %+v %v", unchanged, err)
 	}
 
 	// Billing and connection writes use the same lock. A callback waiting on a
 	// suspension must see that suspension before it commits its connection.
-	if err := w.db.Client.ChannelConnection.UpdateOneID(base.ID).SetStatus(channelconnection.StatusACTIVE).Exec(ctx); err != nil {
+	if err := w.db.Client.ChannelConnection.UpdateOneID(base.ID).SetStatus(channelconnection.StatusACTIVE).Exec(testFixtureCtx(ctx)); err != nil {
 		t.Fatal(err)
 	}
 	if err := w.repo.RequireChannel(ctx, w.org, base.ExternalAccountID); err != nil {
@@ -162,7 +162,7 @@ func TestSocialCapacityCommitsUnderWorkspaceLock(t *testing.T) {
 	if _, err := workspaceplan.LockWorkspace(ctx, tx, w.org); err != nil {
 		t.Fatal(err)
 	}
-	if err := tx.WorkspaceEntitlement.UpdateOneID(w.org).SetStatus("suspended").Exec(ctx); err != nil {
+	if err := tx.WorkspaceEntitlement.UpdateOneID(w.org).SetStatus("suspended").Exec(testFixtureCtx(ctx)); err != nil {
 		t.Fatal(err)
 	}
 	waiting := make(chan error, 1)
@@ -194,7 +194,7 @@ func TestSocialCapacityDoesNotReuseAnotherProvidersSlot(t *testing.T) {
 		}
 		if err := w.db.Client.ChannelConnection.Create().SetID(cuid.New()).SetOrganizationID(w.org).
 			SetProvider("other-provider").SetExternalAccountID(id).SetPlatform("x").
-			SetSecretReference("SOCIAL_API_KEY").SetCreatedByUserID(w.owner.UserID).Exec(w.ctx); err != nil {
+			SetSecretReference("SOCIAL_API_KEY").SetCreatedByUserID(w.owner.UserID).Exec(testFixtureCtx(w.ctx)); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -236,7 +236,7 @@ func TestChannelCapacityCountsActiveAccountsAgainstThePlan(t *testing.T) {
 		t.Fatalf("pro capacity counts active accounts only: %+v", capacity)
 	}
 
-	if err := w.db.Client.WorkspaceEntitlement.UpdateOneID(w.org).SetPlan("enterprise").Exec(ctx); err != nil {
+	if err := w.db.Client.WorkspaceEntitlement.UpdateOneID(w.org).SetPlan("enterprise").Exec(testFixtureCtx(ctx)); err != nil {
 		t.Fatal(err)
 	}
 	capacity, err = repo.GetChannelCapacity(ctx, owner)

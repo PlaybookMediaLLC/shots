@@ -240,7 +240,7 @@ func TestWritePublishing(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		stored, err := w.db.Client.ScheduledPost.Query().Where(scheduledpost.IDIn(ok.Posts[0].ID, ok.Posts[1].ID)).All(ctx)
+		stored, err := w.db.Client.ScheduledPost.Query().Where(scheduledpost.IDIn(ok.Posts[0].ID, ok.Posts[1].ID)).All(testFixtureCtx(ctx))
 		if err != nil || len(stored) != 2 {
 			t.Fatal(err)
 		}
@@ -461,11 +461,11 @@ func TestWritePublishing(t *testing.T) {
 			t.Fatalf("a URL from elsewhere: %v", err)
 		}
 		w.db.Client.WebhookSubscription.Create().SetID("hook_" + w.org).SetOrganizationID(w.org).SetName("Hook").
-			SetURL("https://hooks.example.test/shots").SetEvents([]string{webhooks.DraftPublished}).SetEncryptedSecret("unused").SaveX(ctx)
+			SetURL("https://hooks.example.test/shots").SetEvents([]string{webhooks.DraftPublished}).SetEncryptedSecret("unused").SaveX(testFixtureCtx(ctx))
 		t.Cleanup(func() { w.exec(t, `DELETE FROM webhook_subscription WHERE id=$1`, "hook_"+w.org) })
 		published := func(draftID string) []*ent.OutboxEvent {
 			return w.db.Client.OutboxEvent.Query().Where(outboxevent.OrganizationID(w.org),
-				outboxevent.Type("webhook."+webhooks.DraftPublished), outboxevent.AggregateID(draftID)).AllX(ctx)
+				outboxevent.Type("webhook."+webhooks.DraftPublished), outboxevent.AggregateID(draftID)).AllX(testFixtureCtx(ctx))
 		}
 		live, err := repo.ReconcileContentDraftPost(ctx, owner, unknown, ReconcileInput{Live: true,
 			URL: "https://www.linkedin.com/feed/update/urn:li:share:7100000000000000000/"})
@@ -511,7 +511,7 @@ func TestWritePublishing(t *testing.T) {
 		if post, _ := data["post"].(map[string]any); post["id"] != retriedAgain.Post.ID || post["remotePostId"] != nil || post["url"] != nil {
 			t.Fatalf("event data %+v", data)
 		}
-		if n, err := w.db.Client.ScheduledPost.Query().Where(scheduledpost.ContentDraftID(d.ID)).Count(ctx); err != nil || n != 4 {
+		if n, err := w.db.Client.ScheduledPost.Query().Where(scheduledpost.ContentDraftID(d.ID)).Count(testFixtureCtx(ctx)); err != nil || n != 4 {
 			t.Fatalf("the draft has %d posts, want the two and two retries: %v", n, err)
 		}
 	})
@@ -532,7 +532,7 @@ func TestWritePublishing(t *testing.T) {
 		} {
 			t.Run(item.platform, func(t *testing.T) {
 				connection := connect(item.platform, "reconcile-"+item.platform+"-"+w.id, nil)
-				if err := w.db.Client.ChannelConnection.UpdateOneID(connection).SetHandle("@canary").Exec(ctx); err != nil {
+				if err := w.db.Client.ChannelConnection.UpdateOneID(connection).SetHandle("@canary").Exec(testFixtureCtx(ctx)); err != nil {
 					t.Fatal(err)
 				}
 				d := draft(ContentDraftInput{})
@@ -540,7 +540,7 @@ func TestWritePublishing(t *testing.T) {
 					SetContentDraftID(d.ID).SetChannelConnectionID(connection).SetScheduledFor(time.Now().UTC()).
 					SetStatus(scheduledpost.StatusUNKNOWN_DELIVERY).SetCaption("Reconciliation canary").SetIdempotencyKey(cuid.New()).
 					SetFailureCode(publishing.FailureUnknownDelivery).SetPublishOptions(item.options).
-					SetThreadProgress(postoptions.ThreadProgress{Total: 1}).Save(ctx)
+					SetThreadProgress(postoptions.ThreadProgress{Total: 1}).Save(testFixtureCtx(ctx))
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -556,7 +556,7 @@ func TestWritePublishing(t *testing.T) {
 				if err != nil || live.Status != "PUBLISHED" || live.URL == nil || *live.URL != item.canonicalURL || live.FailureCode != nil {
 					t.Fatalf("live=%+v err=%v", live, err)
 				}
-				stored, err := w.db.Client.ScheduledPost.Get(ctx, post.ID)
+				stored, err := w.db.Client.ScheduledPost.Get(testFixtureCtx(ctx), post.ID)
 				if err != nil {
 					t.Fatal(err)
 				}
@@ -570,7 +570,7 @@ func TestWritePublishing(t *testing.T) {
 				if _, err := repo.RetryContentDraftPost(ctx, owner, post.ID); !errors.Is(err, publishing.ErrConflict) {
 					t.Fatalf("reconciled video retried: %v", err)
 				}
-				if count := w.db.Client.ScheduledPost.Query().Where(scheduledpost.ContentDraftID(d.ID)).CountX(ctx); count != 1 {
+				if count := w.db.Client.ScheduledPost.Query().Where(scheduledpost.ContentDraftID(d.ID)).CountX(testFixtureCtx(ctx)); count != 1 {
 					t.Fatalf("created %d posts", count)
 				}
 			})
@@ -610,12 +610,12 @@ func TestWritePublishing(t *testing.T) {
 			t.Run(item.platform, func(t *testing.T) {
 				connection := connect(item.platform, "link-"+item.platform+"-"+w.id, nil)
 				if item.handle != "" {
-					w.db.Client.ChannelConnection.UpdateOneID(connection).SetHandle(item.handle).ExecX(ctx)
+					w.db.Client.ChannelConnection.UpdateOneID(connection).SetHandle(item.handle).ExecX(testFixtureCtx(ctx))
 				}
 				post := w.db.Client.ScheduledPost.Create().SetID(cuid.New()).SetOrganizationID(w.org).
 					SetContentDraftID(draft(ContentDraftInput{}).ID).SetChannelConnectionID(connection).
 					SetScheduledFor(time.Now().UTC()).SetStatus(scheduledpost.StatusUNKNOWN_DELIVERY).SetCaption("Link canary").
-					SetIdempotencyKey(cuid.New()).SetFailureCode(publishing.FailureUnknownDelivery).SaveX(ctx)
+					SetIdempotencyKey(cuid.New()).SetFailureCode(publishing.FailureUnknownDelivery).SaveX(testFixtureCtx(ctx))
 				for _, bad := range item.invalid {
 					if _, err := repo.ReconcileContentDraftPost(ctx, owner, post.ID, ReconcileInput{Live: true, URL: bad}); !errors.Is(err, ErrInvalidInput) {
 						t.Fatalf("accepted %q: %v", bad, err)
@@ -625,7 +625,7 @@ func TestWritePublishing(t *testing.T) {
 				if err != nil || item.liveURL != "" && (live.URL == nil || *live.URL != item.liveURL) {
 					t.Fatalf("live=%+v err=%v", live, err)
 				}
-				if stored := w.db.Client.ScheduledPost.GetX(ctx, post.ID); stored.RemotePostID == nil || *stored.RemotePostID != item.remoteID {
+				if stored := w.db.Client.ScheduledPost.GetX(testFixtureCtx(ctx), post.ID); stored.RemotePostID == nil || *stored.RemotePostID != item.remoteID {
 					t.Fatalf("stored remote id %v, want %q", stored.RemotePostID, item.remoteID)
 				}
 			})
@@ -678,7 +678,7 @@ func TestWritePublishing(t *testing.T) {
 		if _, e = repo.RetryContentDraftPost(ctx, owner, failedID); e != nil {
 			t.Fatal(e)
 		}
-		count, e := w.db.Client.ScheduledPost.Query().Where(scheduledpost.ContentDraftID(d.ID), scheduledpost.ChannelConnectionID(x), scheduledpost.StatusEQ(scheduledpost.StatusPUBLISHED), scheduledpost.RemotePostID("confirmed-x-receipt")).Count(ctx)
+		count, e := w.db.Client.ScheduledPost.Query().Where(scheduledpost.ContentDraftID(d.ID), scheduledpost.ChannelConnectionID(x), scheduledpost.StatusEQ(scheduledpost.StatusPUBLISHED), scheduledpost.RemotePostID("confirmed-x-receipt")).Count(testFixtureCtx(ctx))
 		if e != nil || count != 1 {
 			t.Fatalf("successful publication changed count=%d %v", count, e)
 		}
@@ -838,7 +838,7 @@ func TestWritePublishing(t *testing.T) {
 			t.Fatal(err)
 		}
 		postID := result.Posts[0].ID
-		stored, err := w.db.Client.ScheduledPost.Get(ctx, postID)
+		stored, err := w.db.Client.ScheduledPost.Get(testFixtureCtx(ctx), postID)
 		if err != nil || len(stored.AutoActions.Retweets) != 2 || stored.AutoActions.PlugMetric != "reposts" {
 			t.Fatalf("stored=%+v err=%v", stored.AutoActions, err)
 		}
@@ -893,7 +893,7 @@ func TestWritePublishing(t *testing.T) {
 		if ok, err := store.RecordAutomation(ctx, postID, "unretweet:0", "failed", "", "http_403", "LinkedIn rejected the request (HTTP 403): ACCESS_DENIED token=secret-value"); !ok || err != nil {
 			t.Fatalf("record refusal: %v %v", ok, err)
 		}
-		refusal, err := w.db.Client.PostAutomationRun.Query().Where(postautomationrun.ScheduledPostID(postID), postautomationrun.Key("unretweet:0")).Only(ctx)
+		refusal, err := w.db.Client.PostAutomationRun.Query().Where(postautomationrun.ScheduledPostID(postID), postautomationrun.Key("unretweet:0")).Only(testFixtureCtx(ctx))
 		if err != nil || refusal.ProviderMessage == nil || !strings.Contains(*refusal.ProviderMessage, "ACCESS_DENIED") || strings.Contains(*refusal.ProviderMessage, "secret-value") {
 			t.Fatalf("stored refusal=%+v err=%v", refusal, err)
 		}

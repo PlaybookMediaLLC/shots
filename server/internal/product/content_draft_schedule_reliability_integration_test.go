@@ -156,7 +156,7 @@ func TestContentDraftScheduleReliability(t *testing.T) {
 			t.Fatalf("loser err=%#v; want a conflict naming the next free slot", errs[lost])
 		}
 		loser := []*ContentDraftRecord{mine, rival}[lost]
-		if n, _ := db.Client.ScheduledPost.Query().Where(scheduledpost.ContentDraftID(loser.ID)).Count(ctx); n != 0 {
+		if n, _ := db.Client.ScheduledPost.Query().Where(scheduledpost.ContentDraftID(loser.ID)).Count(testFixtureCtx(ctx)); n != 0 {
 			t.Fatalf("the losing request scheduled %d posts", n)
 		}
 	})
@@ -230,7 +230,7 @@ func TestContentDraftScheduleReliability(t *testing.T) {
 				created++
 			}
 		}
-		if n, _ := db.Client.ScheduledPost.Query().Where(scheduledpost.ContentDraftID(draft.ID)).Count(ctx); created != 1 || n != 2 {
+		if n, _ := db.Client.ScheduledPost.Query().Where(scheduledpost.ContentDraftID(draft.ID)).Count(testFixtureCtx(ctx)); created != 1 || n != 2 {
 			t.Fatalf("created=%d posts=%d", created, n)
 		}
 	})
@@ -248,7 +248,7 @@ func TestContentDraftScheduleReliability(t *testing.T) {
 			drafts[index] = newDraft(fmt.Sprintf("Batch %02d", index))
 		}
 		archived := newDraft("Batch archived")
-		if err := db.Client.ContentDraft.UpdateOneID(archived.ID).SetStatus("archived").Exec(ctx); err != nil {
+		if err := db.Client.ContentDraft.UpdateOneID(archived.ID).SetStatus("archived").Exec(testFixtureCtx(ctx)); err != nil {
 			t.Fatal(err)
 		}
 		// Validation rejects the archived draft before anything is scheduled.
@@ -303,7 +303,7 @@ func TestContentDraftScheduleReliability(t *testing.T) {
 		for _, draft := range drafts {
 			ids = append(ids, draft.ID)
 		}
-		posts, err := db.Client.ScheduledPost.Query().Where(scheduledpost.ContentDraftIDIn(ids...)).All(ctx)
+		posts, err := db.Client.ScheduledPost.Query().Where(scheduledpost.ContentDraftIDIn(ids...)).All(testFixtureCtx(ctx))
 		if err != nil || len(posts) != 50 {
 			t.Fatalf("posts=%d err=%v", len(posts), err)
 		}
@@ -374,7 +374,7 @@ func TestContentDraftScheduleReliability(t *testing.T) {
 				t.Fatalf("rejected snapshot publish now after %s: %v", action, err)
 			}
 		}
-		post, err := db.Client.ScheduledPost.Get(ctx, id)
+		post, err := db.Client.ScheduledPost.Get(testFixtureCtx(ctx), id)
 		if err != nil || post.Status != scheduledpost.StatusCANCELLED || post.FailureCode == nil || *post.FailureCode != publishing.FailureChangesRequested {
 			t.Fatalf("rejected post=%+v err=%v", post, err)
 		}
@@ -451,7 +451,7 @@ func TestContentDraftScheduleReliability(t *testing.T) {
 		if _, err := repo.ReviewContentDraft(ctx, owner, draft.ID, ContentDraftReviewInput{Version: queued.Draft.Version, Action: "changes"}); err != nil {
 			t.Fatal(err)
 		}
-		post, err := db.Client.ScheduledPost.Get(ctx, queued.Posts[0].ID)
+		post, err := db.Client.ScheduledPost.Get(testFixtureCtx(ctx), queued.Posts[0].ID)
 		if err != nil || post.Status != scheduledpost.StatusCANCELLED {
 			t.Fatalf("repeat rejection: post=%+v err=%v", post, err)
 		}
@@ -594,30 +594,30 @@ func TestContentDraftScheduleReliability(t *testing.T) {
 			t.Fatal(err)
 		}
 		draft := newDraft("Set voice")
-		row, err := db.Client.ContentDraft.Get(ctx, draft.ID)
+		row, err := db.Client.ContentDraft.Get(testFixtureCtx(ctx), draft.ID)
 		if err != nil {
 			t.Fatal(err)
 		}
-		previousSet := db.Client.ChannelConnection.GetX(ctx, xChannel).SocialSetID
+		previousSet := db.Client.ChannelConnection.GetX(testFixtureCtx(ctx), xChannel).SocialSetID
 		tx, err := db.Client.Tx(ctx)
 		if err != nil {
 			t.Fatal(err)
 		}
-		set, err := repo.draftSocialSet(ctx, tx, row)
+		set, err := repo.draftSocialSet(testFixtureCtx(ctx), tx, row)
 		_ = tx.Rollback()
 		if err != nil {
 			t.Fatal(err)
 		}
 		voice := schema.WritingAssistant{Status: "configured", StyleGuide: schema.StyleGuide{ProhibitedPhrases: []string{"synergy"}}}
-		if err := db.Client.SocialSet.UpdateOneID(set.ID).SetWritingAssistant(voice).Exec(ctx); err != nil {
+		if err := db.Client.SocialSet.UpdateOneID(set.ID).SetWritingAssistant(voice).Exec(testFixtureCtx(ctx)); err != nil {
 			t.Fatal(err)
 		}
-		if err := db.Client.ChannelConnection.UpdateOneID(xChannel).SetSocialSetID(set.ID).Exec(ctx); err != nil {
+		if err := db.Client.ChannelConnection.UpdateOneID(xChannel).SetSocialSetID(set.ID).Exec(testFixtureCtx(ctx)); err != nil {
 			t.Fatal(err)
 		}
 		defer func() {
-			_ = db.Client.SocialSet.UpdateOneID(set.ID).SetWritingAssistant(schema.WritingAssistant{}).Exec(ctx)
-			_ = db.Client.ChannelConnection.UpdateOneID(xChannel).SetNillableSocialSetID(previousSet).Exec(ctx)
+			_ = db.Client.SocialSet.UpdateOneID(set.ID).SetWritingAssistant(schema.WritingAssistant{}).Exec(testFixtureCtx(ctx))
+			_ = db.Client.ChannelConnection.UpdateOneID(xChannel).SetNillableSocialSetID(previousSet).Exec(testFixtureCtx(ctx))
 		}()
 		refused := func(path string, err error) {
 			t.Helper()
@@ -639,13 +639,13 @@ func TestContentDraftScheduleReliability(t *testing.T) {
 			IdempotencyKey: "set-voice-variant-" + id, ScheduledFor: time.Now().Add(202 * time.Hour), VariantID: "variant_" + id})
 		refused("scheduled-posts", err)
 		// A content draft goes through its own scheduling, which checks approval and sends the stored text.
-		before, err := db.Client.ScheduledPost.Query().Where(scheduledpost.OrganizationID(org)).Count(ctx)
+		before, err := db.Client.ScheduledPost.Query().Where(scheduledpost.OrganizationID(org)).Count(testFixtureCtx(ctx))
 		if err != nil {
 			t.Fatal(err)
 		}
 		_, err = repo.CreateScheduledPost(ctx, owner, publishing.CreateScheduledPostInput{Caption: "Unreviewed text", ChannelConnectionID: xChannel,
 			IdempotencyKey: "set-voice-draft-" + id, ScheduledFor: time.Now().Add(203 * time.Hour), ContentDraftID: draft.ID})
-		after, countErr := db.Client.ScheduledPost.Query().Where(scheduledpost.OrganizationID(org)).Count(ctx)
+		after, countErr := db.Client.ScheduledPost.Query().Where(scheduledpost.OrganizationID(org)).Count(testFixtureCtx(ctx))
 		if !errors.Is(err, publishing.ErrConflict) || countErr != nil || after != before {
 			t.Fatalf("a draft through scheduled-posts err=%v posts %d→%d", err, before, after)
 		}

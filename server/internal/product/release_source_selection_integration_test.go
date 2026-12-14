@@ -108,9 +108,9 @@ func TestSourceSelectionInstallationRevocationLockOrdering(t *testing.T) {
 	if !errors.As(err, &unavailable) || unavailable.Reason != "SOURCE_UNAVAILABLE" {
 		t.Fatalf("selection must observe committed revocation, not time out or deadlock: %v", err)
 	}
-	if f.db.Client.SourceApp.GetX(f.ctx, f.source.ID).Status != sourceapp.StatusARCHIVED ||
-		f.db.Client.Release.Query().Where(release.OrganizationID(f.org)).CountX(f.ctx) != 0 ||
-		f.db.Client.ReadinessCommandReceipt.Query().Where(readinesscommandreceipt.OrganizationID(f.org)).CountX(f.ctx) != 0 {
+	if f.db.Client.SourceApp.GetX(testFixtureCtx(f.ctx), f.source.ID).Status != sourceapp.StatusARCHIVED ||
+		f.db.Client.Release.Query().Where(release.OrganizationID(f.org)).CountX(testFixtureCtx(f.ctx)) != 0 ||
+		f.db.Client.ReadinessCommandReceipt.Query().Where(readinesscommandreceipt.OrganizationID(f.org)).CountX(testFixtureCtx(f.ctx)) != 0 {
 		t.Fatal("revocation or rejected selection left inconsistent state")
 	}
 }
@@ -122,10 +122,10 @@ func sourceSelectionFixture(t *testing.T) (*automationFixture, SelectReleaseSour
 	at := time.Now().UTC().Round(time.Microsecond)
 	event := automation.Event{Family: automation.Merged, SemanticKey: "pr:1001:51", RepositoryID: "1001", RepositoryName: "acme/app", Number: 51, ObjectID: "9051", Title: "Source facts",
 		Origin: "live", ObservationOnly: true, OccurredAt: at, SourceUpdatedAt: &at, URL: "https://github.com/acme/app/pull/51", Fields: map[string]automation.Value{"pr.base": automation.StringValue("main")}}
-	if _, err := f.repo.acceptGitHubEvent(f.ctx, "selection-source", event, []*WebhookSource{webhookSource(f.source)}, nil); err != nil {
+	if _, err := f.repo.acceptGitHubEvent(testFixtureCtx(f.ctx), "selection-source", event, []*WebhookSource{webhookSource(f.source)}, nil); err != nil {
 		t.Fatal(err)
 	}
-	b := f.db.Client.ReleaseSourceBinding.Query().Where(releasesourcebinding.OrganizationID(f.org)).OnlyX(f.ctx)
+	b := f.db.Client.ReleaseSourceBinding.Query().Where(releasesourcebinding.OrganizationID(f.org)).OnlyX(testFixtureCtx(f.ctx))
 	return f, SelectReleaseSourcesInput{ExpectedRevision: "0", NewRelease: &ReleaseSourceBrief{Title: "Human release title", BenefitStatement: "Human description of the change"},
 		Sources: []ReleaseSourceChoice{{BindingID: b.ID, ObservationID: *b.CurrentObservationID, ExpectedSequence: "1"}}}, event
 }
@@ -148,14 +148,14 @@ func TestSourceSelectionCreatesAndReplaysWithoutQualifying(t *testing.T) {
 	if err != nil || root.State != "NEEDS_FACTS" || root.Current != nil || !root.NeedsReview || root.FirstQualifiedAt != nil {
 		t.Fatalf("source choice invented qualification: %+v %v", root, err)
 	}
-	row := f.db.Client.Release.GetX(f.ctx, result.ReleaseID)
+	row := f.db.Client.Release.GetX(testFixtureCtx(f.ctx), result.ReleaseID)
 	if row.Title != input.NewRelease.Title || row.BenefitStatement != input.NewRelease.BenefitStatement {
 		t.Fatal("source facts replaced the human brief")
 	}
-	if n := f.db.Client.ReleaseQualificationDecision.Query().Where(releasequalificationdecision.OrganizationID(f.org)).CountX(f.ctx); n != 0 {
+	if n := f.db.Client.ReleaseQualificationDecision.Query().Where(releasequalificationdecision.OrganizationID(f.org)).CountX(testFixtureCtx(f.ctx)); n != 0 {
 		t.Fatalf("source selection made %d human decisions", n)
 	}
-	if n := f.db.Client.OutboxEvent.Query().Where(outboxevent.OrganizationID(f.org), outboxevent.Type(EventReleaseAutomationDispatch)).CountX(f.ctx); n != 0 {
+	if n := f.db.Client.OutboxEvent.Query().Where(outboxevent.OrganizationID(f.org), outboxevent.Type(EventReleaseAutomationDispatch)).CountX(testFixtureCtx(f.ctx)); n != 0 {
 		t.Fatalf("source selection dispatched %d workflows", n)
 	}
 	page, err := f.repo.ListReleaseSources(f.ctx, f.owner, "", "")
@@ -164,7 +164,7 @@ func TestSourceSelectionCreatesAndReplaysWithoutQualifying(t *testing.T) {
 	}
 	at := event.SourceUpdatedAt.Add(time.Hour)
 	event.SourceUpdatedAt, event.Title = &at, "New provider facts"
-	if _, err := f.repo.acceptGitHubEvent(f.ctx, "source-updated", event, []*WebhookSource{webhookSource(f.source)}, nil); err != nil {
+	if _, err := f.repo.acceptGitHubEvent(testFixtureCtx(f.ctx), "source-updated", event, []*WebhookSource{webhookSource(f.source)}, nil); err != nil {
 		t.Fatal(err)
 	}
 	page, err = f.repo.ListReleaseSources(f.ctx, f.owner, "", "")
@@ -180,10 +180,10 @@ func TestSourceSelectionCreatesAndReplaysWithoutQualifying(t *testing.T) {
 	if err != nil || updated.ReleaseID != result.ReleaseID || updated.Revision != "2" {
 		t.Fatalf("source refresh: %+v %v", updated, err)
 	}
-	if n := f.db.Client.Release.Query().Where(release.OrganizationID(f.org)).CountX(f.ctx); n != 1 {
+	if n := f.db.Client.Release.Query().Where(release.OrganizationID(f.org)).CountX(testFixtureCtx(f.ctx)); n != 1 {
 		t.Fatalf("source refresh created %d releases", n)
 	}
-	row = f.db.Client.Release.GetX(f.ctx, result.ReleaseID)
+	row = f.db.Client.Release.GetX(testFixtureCtx(f.ctx), result.ReleaseID)
 	if row.Title != "Human release title" || row.BenefitStatement != "Human description of the change" {
 		t.Fatal("source refresh overwrote the release brief")
 	}
@@ -245,8 +245,8 @@ func TestSourceSelectionConcurrentCommandsHaveOneCandidate(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			if created != 1 || f.db.Client.Release.Query().Where(release.OrganizationID(f.org)).CountX(f.ctx) != 1 ||
-				f.db.Client.ReadinessCommandReceipt.Query().Where(readinesscommandreceipt.OrganizationID(f.org), readinesscommandreceipt.Operation("source.select")).CountX(f.ctx) != 1 {
+			if created != 1 || f.db.Client.Release.Query().Where(release.OrganizationID(f.org)).CountX(testFixtureCtx(f.ctx)) != 1 ||
+				f.db.Client.ReadinessCommandReceipt.Query().Where(readinesscommandreceipt.OrganizationID(f.org), readinesscommandreceipt.Operation("source.select")).CountX(testFixtureCtx(f.ctx)) != 1 {
 				t.Fatalf("concurrent selection duplicated candidates or receipts: created=%d", created)
 			}
 		})
@@ -281,7 +281,7 @@ func TestSourceSelectionAuthorityAndAtomicFailure(t *testing.T) {
 	if _, err := f.repo.SelectReleaseSources(f.ctx, f.owner, "foreign-observation", invalid); !errors.Is(err, publishing.ErrNotFound) {
 		t.Fatalf("foreign observation accepted: %v", err)
 	}
-	if n := f.db.Client.Release.Query().Where(release.OrganizationID(f.org)).CountX(f.ctx); n != 0 {
+	if n := f.db.Client.Release.Query().Where(release.OrganizationID(f.org)).CountX(testFixtureCtx(f.ctx)); n != 0 {
 		t.Fatalf("rejected commands orphaned %d releases", n)
 	}
 	key := postKey(t, f.testWorkspace, "source-create", `{"release":["create"]}`)
@@ -297,7 +297,7 @@ func TestSourceSelectionAuthorityAndAtomicFailure(t *testing.T) {
 	if _, err := f.repo.SelectReleaseSources(f.ctx, f.owner, "human-source-choice", input); err != nil {
 		t.Fatal(err)
 	}
-	f.db.Client.SourceApp.UpdateOneID(f.source.ID).SetStatus(sourceapp.StatusARCHIVED).ExecX(f.ctx)
+	f.db.Client.SourceApp.UpdateOneID(f.source.ID).SetStatus(sourceapp.StatusARCHIVED).ExecX(testFixtureCtx(f.ctx))
 	if _, err := f.repo.SelectReleaseSources(f.ctx, f.owner, "human-source-choice", input); !errors.Is(err, publishing.ErrForbidden) {
 		t.Fatalf("revoked source replay: %v", err)
 	}
@@ -326,8 +326,8 @@ func TestSourceSelectionReusesExplicitAutomationAssociation(t *testing.T) {
 	if err != nil || selected.ReleaseID != legacy.ReleaseID {
 		t.Fatalf("attach existing release: %+v %v", selected, err)
 	}
-	row := f.db.Client.Release.GetX(f.ctx, legacy.ReleaseID)
-	if row.Title != "Existing automated release" || f.db.Client.Release.Query().Where(release.OrganizationID(f.org)).CountX(f.ctx) != 1 {
+	row := f.db.Client.Release.GetX(testFixtureCtx(f.ctx), legacy.ReleaseID)
+	if row.Title != "Existing automated release" || f.db.Client.Release.Query().Where(release.OrganizationID(f.org)).CountX(testFixtureCtx(f.ctx)) != 1 {
 		t.Fatal("selection duplicated or rewrote an existing release")
 	}
 }
@@ -350,8 +350,8 @@ func TestSourceSelectionLaterAutomationReusesCandidate(t *testing.T) {
 			t.Fatalf("automation replay lost the selected release: %+v %v", replay, err)
 		}
 	}
-	row := f.db.Client.Release.GetX(f.ctx, selected.ReleaseID)
-	if row.Title != input.NewRelease.Title || row.BenefitStatement != input.NewRelease.BenefitStatement || f.db.Client.Release.Query().Where(release.OrganizationID(f.org)).CountX(f.ctx) != 1 {
+	row := f.db.Client.Release.GetX(testFixtureCtx(f.ctx), selected.ReleaseID)
+	if row.Title != input.NewRelease.Title || row.BenefitStatement != input.NewRelease.BenefitStatement || f.db.Client.Release.Query().Where(release.OrganizationID(f.org)).CountX(testFixtureCtx(f.ctx)) != 1 {
 		t.Fatal("automation rewrote or duplicated the human release")
 	}
 }
@@ -368,7 +368,7 @@ func TestSourceSelectionLateCollectorKeepsCandidate(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	change := f.db.Client.SourceChange.Query().Where(sourcechange.OrganizationID(f.org), sourcechange.ID(result.ChangeID)).OnlyX(f.ctx)
+	change := f.db.Client.SourceChange.Query().Where(sourcechange.OrganizationID(f.org), sourcechange.ID(result.ChangeID)).OnlyX(testFixtureCtx(f.ctx))
 	if change.ReleaseID == nil || *change.ReleaseID != selected.ReleaseID {
 		t.Fatalf("late collector lost selected association: %+v", change.ReleaseID)
 	}
@@ -380,7 +380,7 @@ func TestSourceSelectionClaimsCollectedPullRequests(t *testing.T) {
 	for _, number := range []int{52, 53} {
 		next := event
 		next.Number, next.ObjectID, next.SemanticKey = number, fmt.Sprintf("90%d", number), fmt.Sprintf("pr:1001:%d", number)
-		if _, err := f.repo.acceptGitHubEvent(f.ctx, fmt.Sprintf("selection-source-%d", number), next, []*WebhookSource{webhookSource(f.source)}, nil); err != nil {
+		if _, err := f.repo.acceptGitHubEvent(testFixtureCtx(f.ctx), fmt.Sprintf("selection-source-%d", number), next, []*WebhookSource{webhookSource(f.source)}, nil); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -394,14 +394,14 @@ func TestSourceSelectionClaimsCollectedPullRequests(t *testing.T) {
 		}
 		changes[number] = collected.ChangeID
 	}
-	second := f.db.Client.ReleaseSourceBinding.Query().Where(releasesourcebinding.OrganizationID(f.org), releasesourcebinding.ProviderObjectID("52")).OnlyX(f.ctx)
+	second := f.db.Client.ReleaseSourceBinding.Query().Where(releasesourcebinding.OrganizationID(f.org), releasesourcebinding.ProviderObjectID("52")).OnlyX(testFixtureCtx(f.ctx))
 	input.Sources = append(input.Sources, ReleaseSourceChoice{BindingID: second.ID, ObservationID: *second.CurrentObservationID, ExpectedSequence: "1"})
 	selected, err := f.repo.SelectReleaseSources(f.ctx, f.owner, "choose-after-collector", input)
 	if err != nil {
 		t.Fatal(err)
 	}
 	for number, want := range map[int]*string{51: &selected.ReleaseID, 52: &selected.ReleaseID, 53: nil} {
-		got := f.db.Client.SourceChange.GetX(f.ctx, changes[number]).ReleaseID
+		got := f.db.Client.SourceChange.GetX(testFixtureCtx(f.ctx), changes[number]).ReleaseID
 		if (want == nil) != (got == nil) || want != nil && *got != *want {
 			t.Fatalf("pull request %d release = %v, want %v", number, got, want)
 		}
@@ -420,23 +420,23 @@ func TestSourceSelectionFrontendAutomationKeepsProjectIdentity(t *testing.T) {
 		t.Fatal(err)
 	}
 	at := time.Now().UTC().Round(time.Microsecond)
-	if err := f.repo.acceptFrontendObservation(f.ctx, f.org, s.ID, fd.Observation{Provider: "vercel", AccountID: "team1", ProjectID: "prj_web", Key: "ready", ProviderEventID: "ready", DeploymentID: "deployment1", RepositoryID: "1001", Environment: "production", Revision: "revision1", OccurredAt: at, Status: "ready", Build: "succeeded", Production: "active"}, false); err != nil {
+	if err := f.repo.acceptFrontendObservation(testFixtureCtx(f.ctx), f.org, s.ID, fd.Observation{Provider: "vercel", AccountID: "team1", ProjectID: "prj_web", Key: "ready", ProviderEventID: "ready", DeploymentID: "deployment1", RepositoryID: "1001", Environment: "production", Revision: "revision1", OccurredAt: at, Status: "ready", Build: "succeeded", Production: "active"}, false); err != nil {
 		t.Fatal(err)
 	}
-	binding := f.db.Client.ReleaseSourceBinding.Query().Where(releasesourcebinding.OrganizationID(f.org)).OnlyX(f.ctx)
+	binding := f.db.Client.ReleaseSourceBinding.Query().Where(releasesourcebinding.OrganizationID(f.org)).OnlyX(testFixtureCtx(f.ctx))
 	input := SelectReleaseSourcesInput{ExpectedRevision: "0", NewRelease: &ReleaseSourceBrief{Title: "Human deployment", BenefitStatement: "Human release context"}, Sources: []ReleaseSourceChoice{{BindingID: binding.ID, ObservationID: *binding.CurrentObservationID, ExpectedSequence: "1"}}}
 	selected, err := f.repo.SelectReleaseSources(f.ctx, f.owner, "choose-deployment", input)
 	if err != nil {
 		t.Fatal(err)
 	}
-	activation := f.db.Client.FrontendActivation.Query().Where(frontendactivation.OrganizationID(f.org), frontendactivation.SourceID(s.ID)).OnlyX(f.ctx)
+	activation := f.db.Client.FrontendActivation.Query().Where(frontendactivation.OrganizationID(f.org), frontendactivation.SourceID(s.ID)).OnlyX(testFixtureCtx(f.ctx))
 	event := frontendWorkflowEvent(activation)
 	ingest := IngestSourceReleaseInput{SourceAppID: f.source.ID, EventID: event.SemanticKey, RepositoryID: &event.RepositoryID, RepositoryName: ptr("acme/app"), Title: "Automation title", BenefitStatement: "Automation context", automationAssociation: &sourceReleaseAssociation{Cutoff: at}}
 	result, err := f.repo.IngestSourceRelease(f.ctx, Actor{Kind: "service", OrganizationID: f.org}, ingest)
 	if err != nil || result.ReleaseID != selected.ReleaseID {
 		t.Fatalf("frontend automation duplicated selected deployment: %+v %v", result, err)
 	}
-	if row := f.db.Client.Release.GetX(f.ctx, selected.ReleaseID); row.Title != input.NewRelease.Title || row.BenefitStatement != input.NewRelease.BenefitStatement {
+	if row := f.db.Client.Release.GetX(testFixtureCtx(f.ctx), selected.ReleaseID); row.Title != input.NewRelease.Title || row.BenefitStatement != input.NewRelease.BenefitStatement {
 		t.Fatal("frontend automation replaced human facts")
 	}
 }
@@ -460,7 +460,7 @@ func TestSourceSelectionNewEvidenceKeepsQualificationUnresolved(t *testing.T) {
 	}
 	at := event.SourceUpdatedAt.Add(time.Hour)
 	event.SourceUpdatedAt, event.Title = &at, "New provider evidence"
-	if _, err := f.repo.acceptGitHubEvent(f.ctx, "updated-after-decision", event, []*WebhookSource{webhookSource(f.source)}, nil); err != nil {
+	if _, err := f.repo.acceptGitHubEvent(testFixtureCtx(f.ctx), "updated-after-decision", event, []*WebhookSource{webhookSource(f.source)}, nil); err != nil {
 		t.Fatal(err)
 	}
 	detail, err := f.repo.GetReleaseQualification(f.ctx, f.owner, selected.ReleaseID)
@@ -509,7 +509,7 @@ func TestSourceSelectionNewEvidenceKeepsQualificationUnresolved(t *testing.T) {
 	if err != nil || old.Sources[0].Observation.Snapshot.Title != "Source facts" {
 		t.Fatalf("selection rewrote pinned history: %+v %v", old, err)
 	}
-	f.db.Client.SourceApp.UpdateOneID(f.source.ID).SetStatus(sourceapp.StatusARCHIVED).ExecX(f.ctx)
+	f.db.Client.SourceApp.UpdateOneID(f.source.ID).SetStatus(sourceapp.StatusARCHIVED).ExecX(testFixtureCtx(f.ctx))
 	detail, err = f.repo.GetReleaseQualification(f.ctx, f.owner, selected.ReleaseID)
 	if err != nil || !detail.NeedsReview || detail.State == "QUALIFIED" {
 		t.Fatalf("revoked source left qualification effective: %+v %v", detail, err)
@@ -544,7 +544,7 @@ func TestSourceSelectionObservationRacingDecisionCannotLeaveStaleQualification(t
 			}()
 			go func() {
 				<-start
-				_, err := f.repo.acceptGitHubEvent(f.ctx, "observation-during-review", event, []*WebhookSource{webhookSource(f.source)}, nil)
+				_, err := f.repo.acceptGitHubEvent(testFixtureCtx(f.ctx), "observation-during-review", event, []*WebhookSource{webhookSource(f.source)}, nil)
 				intakeResult <- err
 			}()
 			close(start)
@@ -570,20 +570,20 @@ func TestSourceSelectionLimitAndAssociationConflictAreAtomic(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer tx.Rollback()
-	locked, err := lockAutomationSource(f.ctx, tx, f.org, f.source.ID)
+	locked, err := lockAutomationSource(testFixtureCtx(f.ctx), tx, f.org, f.source.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
 	for i := 100; i < 300; i++ {
 		event.Number, event.SemanticKey = i, fmt.Sprintf("pr:1001:%d", i)
-		if err := retainGitHubReleaseSource(f.ctx, tx, locked, fmt.Sprintf("source-%d", i), event); err != nil {
+		if err := retainGitHubReleaseSource(testFixtureCtx(f.ctx), tx, locked, fmt.Sprintf("source-%d", i), event); err != nil {
 			t.Fatal(err)
 		}
 	}
 	if err := tx.Commit(); err != nil {
 		t.Fatal(err)
 	}
-	bindings := f.db.Client.ReleaseSourceBinding.Query().Where(releasesourcebinding.OrganizationID(f.org)).AllX(f.ctx)
+	bindings := f.db.Client.ReleaseSourceBinding.Query().Where(releasesourcebinding.OrganizationID(f.org)).AllX(testFixtureCtx(f.ctx))
 	input.Sources = []ReleaseSourceChoice{}
 	for _, binding := range bindings[:200] {
 		input.Sources = append(input.Sources, ReleaseSourceChoice{BindingID: binding.ID, ObservationID: *binding.CurrentObservationID, ExpectedSequence: "1"})
@@ -600,10 +600,10 @@ func TestSourceSelectionLimitAndAssociationConflictAreAtomic(t *testing.T) {
 	if !errors.As(err, &selectionError) || selectionError.Reason != "SOURCE_LIMIT" {
 		t.Fatalf("201 aggregate sources accepted: %v", err)
 	}
-	if n := f.db.Client.ReleaseSourceBinding.Query().Where(releasesourcebinding.OrganizationID(f.org), releasesourcebinding.CanonicalReleaseID(result.ReleaseID)).CountX(f.ctx); n != 200 {
+	if n := f.db.Client.ReleaseSourceBinding.Query().Where(releasesourcebinding.OrganizationID(f.org), releasesourcebinding.CanonicalReleaseID(result.ReleaseID)).CountX(testFixtureCtx(f.ctx)); n != 200 {
 		t.Fatalf("failed selection changed aggregate sources: %d", n)
 	}
-	for _, row := range f.db.Client.ReleaseSourceBinding.Query().Where(releasesourcebinding.OrganizationID(f.org), releasesourcebinding.CanonicalReleaseID(result.ReleaseID)).AllX(f.ctx) {
+	for _, row := range f.db.Client.ReleaseSourceBinding.Query().Where(releasesourcebinding.OrganizationID(f.org), releasesourcebinding.CanonicalReleaseID(result.ReleaseID)).AllX(testFixtureCtx(f.ctx)) {
 		if row.SelectedObservationID == nil || *row.SelectedObservationID != *row.CurrentObservationID || row.SelectedChangeSequence != row.ChangeSequence || row.NeedsResolution || !row.UpdatedAt.After(selectedAt) {
 			t.Fatalf("selection not recorded on every source: %+v", row)
 		}
@@ -631,7 +631,7 @@ func TestSourceSelectionLimitAndAssociationConflictAreAtomic(t *testing.T) {
 	if !errors.As(err, &selectionError) || selectionError.Reason != "SOURCE_ASSOCIATION_CONFLICT" {
 		t.Fatalf("automation silently merged %s and %s: %v", result.ReleaseID, other.ReleaseID, err)
 	}
-	if n := f.db.Client.Release.Query().Where(release.OrganizationID(f.org)).CountX(f.ctx); n != 2 {
+	if n := f.db.Client.Release.Query().Where(release.OrganizationID(f.org)).CountX(testFixtureCtx(f.ctx)); n != 2 {
 		t.Fatalf("association conflict created %d releases", n)
 	}
 }

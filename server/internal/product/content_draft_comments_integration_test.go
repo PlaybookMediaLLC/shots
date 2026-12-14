@@ -65,7 +65,7 @@ func TestMemberCommentsPreserveContentAndAuthority(t *testing.T) {
 		t.Fatalf("canonical comment: %+v %v", threads, err)
 	}
 	for _, kind := range []string{"comment.created", "comment.on_your_draft", "member.mentioned"} {
-		count, err := repo.client.OutboxEvent.Query().Where(outboxevent.OrganizationID(w.org), outboxevent.AggregateID(draft.ID), outboxevent.Type("activity."+kind)).Count(ctx)
+		count, err := repo.client.OutboxEvent.Query().Where(outboxevent.OrganizationID(w.org), outboxevent.AggregateID(draft.ID), outboxevent.Type("activity."+kind)).Count(testFixtureCtx(ctx))
 		if err != nil || count != 1 {
 			t.Fatalf("%s events=%d err=%v", kind, count, err)
 		}

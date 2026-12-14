@@ -47,7 +47,7 @@ func TestCampaignVisualBecomesPublishDraft(t *testing.T) {
 	}
 	// The export is attached, so the campaign's asset board shows what was published.
 	link, err := w.db.Client.CampaignAsset.Query().Where(campaignasset.CampaignID(campaign.ID),
-		campaignasset.AssetID(export)).Only(w.ctx)
+		campaignasset.AssetID(export)).Only(testFixtureCtx(w.ctx))
 	if err != nil || link.Kind != editorExportAssetKind || link.Caption == nil || *link.Caption != caption {
 		t.Fatalf("export was not attached to the campaign: %+v %v", link, err)
 	}
@@ -61,7 +61,7 @@ func TestCampaignVisualBecomesPublishDraft(t *testing.T) {
 	if err != nil || again.ID != draft.ID {
 		t.Fatalf("retry made a second draft: %v %v", again, err)
 	}
-	count, err := w.db.Client.ContentDraft.Query().Where(contentdraft.CampaignID(campaign.ID)).Count(w.ctx)
+	count, err := w.db.Client.ContentDraft.Query().Where(contentdraft.CampaignID(campaign.ID)).Count(testFixtureCtx(w.ctx))
 	if err != nil || count != 1 {
 		t.Fatalf("expected one campaign draft, got %d (%v)", count, err)
 	}
@@ -76,7 +76,7 @@ func TestCampaignVisualBecomesPublishDraft(t *testing.T) {
 		t.Fatal(err)
 	}
 	links, err := w.db.Client.CampaignAsset.Query().Where(campaignasset.CampaignID(campaign.ID),
-		campaignasset.AssetID(export)).All(w.ctx)
+		campaignasset.AssetID(export)).All(testFixtureCtx(w.ctx))
 	if err != nil || len(links) != 1 || links[0].Caption == nil || *links[0].Caption != newer {
 		t.Fatalf("re-publishing did not keep one current link: %+v %v", links, err)
 	}
@@ -113,7 +113,7 @@ func TestCampaignVisualBecomesPublishDraft(t *testing.T) {
 	if _, err := w.repo.CreateCampaignPublishDraft(w.ctx, w.owner, campaign.ID, missing); !errors.Is(err, publishing.ErrNotFound) {
 		t.Fatalf("unknown asset accepted: %v", err)
 	}
-	count, err = w.db.Client.ContentDraft.Query().Where(contentdraft.CampaignID(campaign.ID)).Count(w.ctx)
+	count, err = w.db.Client.ContentDraft.Query().Where(contentdraft.CampaignID(campaign.ID)).Count(testFixtureCtx(w.ctx))
 	// Only the two deliberate posts exist; every refusal above rolled back.
 	if err != nil || count != 2 {
 		t.Fatalf("a refused handoff left a draft: %d (%v)", count, err)

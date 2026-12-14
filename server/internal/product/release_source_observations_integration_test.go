@@ -52,7 +52,7 @@ func TestSourceObservationGitHubHistoryOrderingAndReplay(t *testing.T) {
 		}
 	}
 	binding := func() *ent.ReleaseSourceBinding {
-		return f.db.Client.ReleaseSourceBinding.Query().Where(releasesourcebinding.OrganizationID(f.org)).OnlyX(f.ctx)
+		return f.db.Client.ReleaseSourceBinding.Query().Where(releasesourcebinding.OrganizationID(f.org)).OnlyX(testFixtureCtx(f.ctx))
 	}
 	accept("backfill:" + f.source.ID)
 	accept("backfill:" + f.source.ID)
@@ -60,7 +60,7 @@ func TestSourceObservationGitHubHistoryOrderingAndReplay(t *testing.T) {
 	if first.LastEventSequence != 1 || first.CanonicalReleaseID != nil {
 		t.Fatalf("backfill created duplicate evidence or candidate: %+v", first)
 	}
-	old := f.db.Client.ReleaseSourceObservation.GetX(f.ctx, *first.CurrentObservationID)
+	old := f.db.Client.ReleaseSourceObservation.GetX(testFixtureCtx(f.ctx), *first.CurrentObservationID)
 	if old.ProviderEventID != nil || old.Origin != releasesourceobservation.OriginHISTORICAL || old.SourceUpdatedAt == nil || !old.SourceUpdatedAt.Equal(updated.Round(time.Microsecond)) {
 		t.Fatalf("lost backfill provenance: %+v", old)
 	}
@@ -93,16 +93,16 @@ func TestSourceObservationGitHubHistoryOrderingAndReplay(t *testing.T) {
 	if _, err := f.repo.acceptGitHubEvent(f.ctx, "unknown-version", event, sources, nil); !errors.Is(err, publishing.ErrConflict) {
 		t.Fatalf("delivery collision accepted: %v", err)
 	}
-	if n := f.db.Client.ReleaseSourceObservation.Query().Where(releasesourceobservation.OrganizationID(f.org)).CountX(f.ctx); n != 5 {
+	if n := f.db.Client.ReleaseSourceObservation.Query().Where(releasesourceobservation.OrganizationID(f.org)).CountX(testFixtureCtx(f.ctx)); n != 5 {
 		t.Fatalf("retained observations=%d", n)
 	}
-	if n := f.db.Client.Release.Query().Where(release.OrganizationID(f.org)).CountX(f.ctx); n != 0 {
+	if n := f.db.Client.Release.Query().Where(release.OrganizationID(f.org)).CountX(testFixtureCtx(f.ctx)); n != 0 {
 		t.Fatalf("source retention created %d releases", n)
 	}
-	if n := f.db.Client.OutboxEvent.Query().Where(outboxevent.OrganizationID(f.org), outboxevent.Type(EventReleaseAutomationDispatch)).CountX(f.ctx); n != 0 {
+	if n := f.db.Client.OutboxEvent.Query().Where(outboxevent.OrganizationID(f.org), outboxevent.Type(EventReleaseAutomationDispatch)).CountX(testFixtureCtx(f.ctx)); n != 0 {
 		t.Fatalf("historical/duplicate evidence dispatched %d workflows", n)
 	}
-	f.db.Client.SourceApp.UpdateOneID(f.source.ID).SetStatus(sourceapp.StatusARCHIVED).ExecX(f.ctx)
+	f.db.Client.SourceApp.UpdateOneID(f.source.ID).SetStatus(sourceapp.StatusARCHIVED).ExecX(testFixtureCtx(f.ctx))
 	if _, err := f.repo.acceptGitHubEvent(f.ctx, "after-revocation", event, sources, nil); !errors.Is(err, publishing.ErrInvalidState) {
 		t.Fatalf("archived source accepted: %v", err)
 	}
@@ -132,7 +132,7 @@ func TestSourceObservationConcurrentDeliveriesAndOptIn(t *testing.T) {
 	if _, err := f.repo.acceptGitHubEvent(f.ctx, "disabled", event, sources, nil); err != nil {
 		t.Fatal(err)
 	}
-	if n := f.db.Client.ReleaseSourceBinding.Query().Where(releasesourcebinding.OrganizationID(f.org)).CountX(f.ctx); n != 0 {
+	if n := f.db.Client.ReleaseSourceBinding.Query().Where(releasesourcebinding.OrganizationID(f.org)).CountX(testFixtureCtx(f.ctx)); n != 0 {
 		t.Fatal("unselected workspace opted in")
 	}
 	enableSourceSelection(t, f.testWorkspace)
@@ -153,11 +153,11 @@ func TestSourceObservationConcurrentDeliveriesAndOptIn(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	b := f.db.Client.ReleaseSourceBinding.Query().Where(releasesourcebinding.OrganizationID(f.org)).OnlyX(f.ctx)
+	b := f.db.Client.ReleaseSourceBinding.Query().Where(releasesourcebinding.OrganizationID(f.org)).OnlyX(testFixtureCtx(f.ctx))
 	if b.LastEventSequence != 12 || b.ChangeSequence != 1 || b.NeedsResolution {
 		t.Fatalf("concurrent deliveries lost evidence or fabricated changes: %+v", b)
 	}
-	if n := f.db.Client.ReleaseSourceObservation.Query().Where(releasesourceobservation.OrganizationID(f.org)).CountX(f.ctx); n != 12 {
+	if n := f.db.Client.ReleaseSourceObservation.Query().Where(releasesourceobservation.OrganizationID(f.org)).CountX(testFixtureCtx(f.ctx)); n != 12 {
 		t.Fatalf("concurrent observations=%d", n)
 	}
 	for i := 12; i < 52; i++ {
@@ -196,11 +196,11 @@ func TestSourceObservationEditedPRDoesNotDispatchAutomation(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	b := f.db.Client.ReleaseSourceBinding.Query().Where(releasesourcebinding.OrganizationID(f.org)).OnlyX(f.ctx)
+	b := f.db.Client.ReleaseSourceBinding.Query().Where(releasesourcebinding.OrganizationID(f.org)).OnlyX(testFixtureCtx(f.ctx))
 	if b.LastEventSequence != 1 || b.ProviderObjectID != "12" || b.CanonicalReleaseID != nil {
 		t.Fatalf("edited PR identity or replay: %+v", b)
 	}
-	if n := f.db.Client.OutboxEvent.Query().Where(outboxevent.OrganizationID(f.org), outboxevent.Type(EventReleaseAutomationDispatch)).CountX(f.ctx); n != 0 {
+	if n := f.db.Client.OutboxEvent.Query().Where(outboxevent.OrganizationID(f.org), outboxevent.Type(EventReleaseAutomationDispatch)).CountX(testFixtureCtx(f.ctx)); n != 0 {
 		t.Fatalf("edited PR dispatched %d workflows", n)
 	}
 }
@@ -218,11 +218,11 @@ func TestSourceObservationFrontendRetainsUpdatesBeforeLegacyDedup(t *testing.T) 
 	}
 	accept()
 	accept()
-	first := w.db.Client.ReleaseSourceBinding.Query().Where(releasesourcebinding.OrganizationID(w.org)).OnlyX(w.ctx)
+	first := w.db.Client.ReleaseSourceBinding.Query().Where(releasesourcebinding.OrganizationID(w.org)).OnlyX(testFixtureCtx(w.ctx))
 	o.Key, o.ProviderEventID, o.OccurredAt, o.Status = "older", "provider-older", at.Add(-time.Minute), "building"
 	o.RepositoryID = ""
 	accept()
-	b := w.db.Client.ReleaseSourceBinding.Query().Where(releasesourcebinding.OrganizationID(w.org)).OnlyX(w.ctx)
+	b := w.db.Client.ReleaseSourceBinding.Query().Where(releasesourcebinding.OrganizationID(w.org)).OnlyX(testFixtureCtx(w.ctx))
 	if b.LastEventSequence != 2 || b.ChangeSequence != 1 || *b.CurrentObservationID != *first.CurrentObservationID {
 		t.Fatalf("frontend ordering or identity: %+v", b)
 	}
@@ -230,7 +230,7 @@ func TestSourceObservationFrontendRetainsUpdatesBeforeLegacyDedup(t *testing.T) 
 	if err := w.repo.acceptFrontendObservation(w.ctx, w.org, source.ID, o, false); !errors.Is(err, publishing.ErrConflict) {
 		t.Fatalf("legacy dedup hid a delivery collision: %v", err)
 	}
-	if n := w.db.Client.ReleaseSourceObservation.Query().Where(releasesourceobservation.OrganizationID(w.org)).CountX(w.ctx); n != 2 {
+	if n := w.db.Client.ReleaseSourceObservation.Query().Where(releasesourceobservation.OrganizationID(w.org)).CountX(testFixtureCtx(w.ctx)); n != 2 {
 		t.Fatalf("frontend observations=%d", n)
 	}
 }

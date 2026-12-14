@@ -165,7 +165,7 @@ func (w *emailAuthWorld) deliver(t *testing.T, eventID, emailID, to, from string
 
 func (w *emailAuthWorld) attempt(t *testing.T, id string) *ent.CaptureAuthAttempt {
 	t.Helper()
-	return w.db.Client.CaptureAuthAttempt.GetX(w.ctx, id)
+	return w.db.Client.CaptureAuthAttempt.GetX(testFixtureCtx(w.ctx), id)
 }
 
 // runAttempt plays the workflow: request, the email arrives, check, apply.
@@ -195,7 +195,7 @@ func TestEmailAuthTestSignsInAndRecordsNoSecrets(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if n := w.db.Client.OutboxEvent.Query().Where(outboxevent.OrganizationID(w.org), outboxevent.Type(EventCaptureAuthDispatch), outboxevent.AggregateID(attempt.ID)).CountX(w.ctx); n != 1 {
+	if n := w.db.Client.OutboxEvent.Query().Where(outboxevent.OrganizationID(w.org), outboxevent.Type(EventCaptureAuthDispatch), outboxevent.AggregateID(attempt.ID)).CountX(testFixtureCtx(w.ctx)); n != 1 {
 		t.Fatalf("dispatch events=%d", n)
 	}
 	w.runAttempt(t, attempt.ID, record.TestEmail)
@@ -206,7 +206,7 @@ func TestEmailAuthTestSignsInAndRecordsNoSecrets(t *testing.T) {
 	if len(w.email.links) != 1 || w.email.links[0] != "<redacted>" || w.email.requested != 1 {
 		t.Fatalf("links=%v requested=%d", w.email.links, w.email.requested)
 	}
-	conn := w.db.Client.PlatformAppConnection.GetX(w.ctx, connection.ID)
+	conn := w.db.Client.PlatformAppConnection.GetX(testFixtureCtx(w.ctx), connection.ID)
 	if conn.Status != platformappconnection.StatusREADY || conn.StateCiphertext == nil || conn.ValidatedAt == nil || conn.LastAutoAuthenticatedAt == nil {
 		t.Fatalf("connection %+v", conn)
 	}
@@ -227,7 +227,7 @@ func TestEmailAuthTestSignsInAndRecordsNoSecrets(t *testing.T) {
 	if leaked != 0 {
 		t.Fatalf("%d rows hold a secret or an address", leaked)
 	}
-	if n := w.db.Client.AuditLog.Query().Where(auditlog.Action("product.capture_connection_email_authenticated"), auditlog.OrganizationID(w.org)).CountX(w.ctx); n != 1 {
+	if n := w.db.Client.AuditLog.Query().Where(auditlog.Action("product.capture_connection_email_authenticated"), auditlog.OrganizationID(w.org)).CountX(testFixtureCtx(w.ctx)); n != 1 {
 		t.Fatalf("audit entries=%d", n)
 	}
 }
@@ -247,7 +247,7 @@ func TestEmailAuthAutomaticRecoveryRenewsWithoutExtendingTheHumanCap(t *testing.
 	// The person authorized 29 days ago; the saved session then lapsed.
 	authorized := time.Now().UTC().Add(-29 * 24 * time.Hour)
 	w.exec(t, `UPDATE platform_app_connection SET "validatedAt"=$1 WHERE id=$2`, authorized, connection.ID)
-	if c := w.db.Client.PlatformAppConnection.GetX(w.ctx, connection.ID); c.Status != platformappconnection.StatusREADY {
+	if c := w.db.Client.PlatformAppConnection.GetX(testFixtureCtx(w.ctx), connection.ID); c.Status != platformappconnection.StatusREADY {
 		t.Fatalf("connection %s before the recipe", c.Status)
 	}
 	recipe := w.recipe(t, connection.ID)
@@ -262,11 +262,11 @@ func TestEmailAuthAutomaticRecoveryRenewsWithoutExtendingTheHumanCap(t *testing.
 	}
 	job := w.request(t, recipe.ID)
 	w.run(t, job.ID)
-	parked := w.db.Client.CaptureJob.GetX(w.ctx, job.ID)
+	parked := w.db.Client.CaptureJob.GetX(testFixtureCtx(w.ctx), job.ID)
 	if parked.Phase != capturejob.PhaseNEEDS_AUTH {
 		t.Fatalf("job phase %s", parked.Phase)
 	}
-	recovery, err := w.db.Client.CaptureAuthAttempt.Query().Where(captureauthattempt.ConnectionID(connection.ID), captureauthattempt.ModeEQ(captureauthattempt.ModeAUTO_RECOVER)).Only(w.ctx)
+	recovery, err := w.db.Client.CaptureAuthAttempt.Query().Where(captureauthattempt.ConnectionID(connection.ID), captureauthattempt.ModeEQ(captureauthattempt.ModeAUTO_RECOVER)).Only(testFixtureCtx(w.ctx))
 	if err != nil {
 		t.Fatalf("recovery attempt: %v", err)
 	}
@@ -276,18 +276,18 @@ func TestEmailAuthAutomaticRecoveryRenewsWithoutExtendingTheHumanCap(t *testing.
 	// A second parked job shares the one attempt.
 	second := w.request(t, recipe.ID)
 	w.run(t, second.ID)
-	if n := w.db.Client.CaptureAuthAttempt.Query().Where(captureauthattempt.ConnectionID(connection.ID), captureauthattempt.ModeEQ(captureauthattempt.ModeAUTO_RECOVER)).CountX(w.ctx); n != 1 {
+	if n := w.db.Client.CaptureAuthAttempt.Query().Where(captureauthattempt.ConnectionID(connection.ID), captureauthattempt.ModeEQ(captureauthattempt.ModeAUTO_RECOVER)).CountX(testFixtureCtx(w.ctx)); n != 1 {
 		t.Fatalf("recovery attempts=%d", n)
 	}
 	w.runAttempt(t, recovery.ID, record.TestEmail)
-	conn := w.db.Client.PlatformAppConnection.GetX(w.ctx, connection.ID)
+	conn := w.db.Client.PlatformAppConnection.GetX(testFixtureCtx(w.ctx), connection.ID)
 	if conn.Status != platformappconnection.StatusREADY || !conn.ValidatedAt.Equal(authorized.Truncate(time.Millisecond)) && conn.ValidatedAt.Sub(authorized).Abs() > time.Millisecond {
 		t.Fatalf("validatedAt moved: %v, want %v", conn.ValidatedAt, authorized)
 	}
 	if limit := authorized.Add(30 * 24 * time.Hour); conn.StateExpiresAt == nil || conn.StateExpiresAt.After(limit.Add(time.Second)) {
 		t.Fatalf("state expires %v, past the human cap %v", conn.StateExpiresAt, limit)
 	}
-	resumed := w.db.Client.CaptureJob.GetX(w.ctx, job.ID)
+	resumed := w.db.Client.CaptureJob.GetX(testFixtureCtx(w.ctx), job.ID)
 	if resumed.Phase != capturejob.PhaseQUEUED || resumed.ConnectionGeneration != conn.Generation {
 		t.Fatalf("parked job not resumed: %s gen %d/%d", resumed.Phase, resumed.ConnectionGeneration, conn.Generation)
 	}
@@ -295,7 +295,7 @@ func TestEmailAuthAutomaticRecoveryRenewsWithoutExtendingTheHumanCap(t *testing.
 	w.exec(t, `UPDATE platform_app_connection SET "validatedAt"=$1, status='NEEDS_AUTH', "stateCiphertext"=NULL WHERE id=$2`, time.Now().Add(-31*24*time.Hour), connection.ID)
 	late := w.request(t, recipe.ID)
 	w.run(t, late.ID)
-	if n := w.db.Client.CaptureAuthAttempt.Query().Where(captureauthattempt.ConnectionID(connection.ID), captureauthattempt.ModeEQ(captureauthattempt.ModeAUTO_RECOVER)).CountX(w.ctx); n != 1 {
+	if n := w.db.Client.CaptureAuthAttempt.Query().Where(captureauthattempt.ConnectionID(connection.ID), captureauthattempt.ModeEQ(captureauthattempt.ModeAUTO_RECOVER)).CountX(testFixtureCtx(w.ctx)); n != 1 {
 		t.Fatalf("an attempt started past the human cap: %d", n)
 	}
 }
@@ -336,7 +336,7 @@ func TestEmailAuthWebhookIsIdempotentAndIgnoresStrangers(t *testing.T) {
 			t.Fatalf("retry %v: %+v %v", retry, again, err)
 		}
 	}
-	if n := w.db.Client.OutboxEvent.Query().Where(outboxevent.Type(EventCaptureAuthEmail), outboxevent.AggregateID(attempt.ID)).CountX(w.ctx); n != 1 {
+	if n := w.db.Client.OutboxEvent.Query().Where(outboxevent.Type(EventCaptureAuthEmail), outboxevent.AggregateID(attempt.ID)).CountX(testFixtureCtx(w.ctx)); n != 1 {
 		t.Fatalf("wake events=%d", n)
 	}
 	// A second plausible email before the first is used: neither is chosen.
@@ -350,7 +350,7 @@ func TestEmailAuthWebhookIsIdempotentAndIgnoresStrangers(t *testing.T) {
 	if err := w.repo.ApplyCaptureAuthChallenge(w.ctx, w.org, attempt.ID); err != nil || len(w.email.links) != 0 || w.inbox.reads != 0 {
 		t.Fatalf("an ambiguous attempt applied a challenge: %v links=%d reads=%d", err, len(w.email.links), w.inbox.reads)
 	}
-	if n := w.db.Client.CaptureInboundReceipt.Query().Where(captureinboundreceipt.StateEQ(captureinboundreceipt.StateIGNORED), captureinboundreceipt.ProviderEventIDHasPrefix(w.id)).CountX(w.ctx); n < 4 {
+	if n := w.db.Client.CaptureInboundReceipt.Query().Where(captureinboundreceipt.StateEQ(captureinboundreceipt.StateIGNORED), captureinboundreceipt.ProviderEventIDHasPrefix(w.id)).CountX(testFixtureCtx(w.ctx)); n < 4 {
 		t.Fatalf("ignored receipts=%d", n)
 	}
 }
@@ -514,7 +514,7 @@ func TestEmailAuthFailedApplyOrRestoreSavesNothing(t *testing.T) {
 			if row.State == captureauthattempt.StateSUCCEEDED || row.FailureCode == nil {
 				t.Fatalf("attempt %s %v", row.State, row.FailureCode)
 			}
-			conn := w.db.Client.PlatformAppConnection.GetX(w.ctx, connection.ID)
+			conn := w.db.Client.PlatformAppConnection.GetX(testFixtureCtx(w.ctx), connection.ID)
 			if conn.Status == platformappconnection.StatusREADY || conn.StateCiphertext != nil || w.browser.open() != 0 {
 				t.Fatalf("connection %s state=%v open=%d", conn.Status, conn.StateCiphertext != nil, w.browser.open())
 			}
@@ -544,7 +544,7 @@ func TestEmailAuthRevokeDuringApplySavesNothing(t *testing.T) {
 		revoked = true
 	}
 	w.runAttempt(t, attempt.ID, record.TestEmail)
-	conn := w.db.Client.PlatformAppConnection.GetX(w.ctx, connection.ID)
+	conn := w.db.Client.PlatformAppConnection.GetX(testFixtureCtx(w.ctx), connection.ID)
 	if !revoked || conn.Status != platformappconnection.StatusREVOKED || conn.StateCiphertext != nil {
 		t.Fatalf("connection %s state=%v", conn.Status, conn.StateCiphertext != nil)
 	}
@@ -662,7 +662,7 @@ func TestEmailAuthTestsNeverRenewTheHumanCapAndOptInEndsWithItsOwner(t *testing.
 		t.Fatal(err)
 	}
 	w.runAttempt(t, second.ID, record.TestEmail)
-	if conn := w.db.Client.PlatformAppConnection.GetX(w.ctx, connection.ID); conn.ValidatedAt.Sub(anchor).Abs() > time.Millisecond {
+	if conn := w.db.Client.PlatformAppConnection.GetX(testFixtureCtx(w.ctx), connection.ID); conn.ValidatedAt.Sub(anchor).Abs() > time.Millisecond {
 		t.Fatalf("a test moved the human anchor to %v", conn.ValidatedAt)
 	}
 	setup, _ := w.repo.GetCaptureEmailAuth(w.ctx, w.owner, connection.ID)
@@ -672,12 +672,12 @@ func TestEmailAuthTestsNeverRenewTheHumanCapAndOptInEndsWithItsOwner(t *testing.
 	// The approving owner is demoted: no automatic attempt starts.
 	w.exec(t, `UPDATE member SET role='member' WHERE "organizationId"=$1 AND "userId"=$2`, w.org, w.owner.UserID)
 	w.exec(t, `UPDATE platform_app_connection SET status='NEEDS_AUTH', "stateCiphertext"=NULL WHERE id=$1`, connection.ID)
-	conn := w.db.Client.PlatformAppConnection.GetX(w.ctx, connection.ID)
+	conn := w.db.Client.PlatformAppConnection.GetX(testFixtureCtx(w.ctx), connection.ID)
 	tx, err := w.db.Client.Tx(w.ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
-	attempt, code, err := w.repo.admitAuthAttempt(w.ctx, tx, conn, w.db.Client.CaptureEmailAuthConfig.GetX(w.ctx, setup.ID), captureauthattempt.ModeAUTO_RECOVER, nil, nil)
+	attempt, code, err := w.repo.admitAuthAttempt(testFixtureCtx(w.ctx), tx, conn, w.db.Client.CaptureEmailAuthConfig.GetX(testFixtureCtx(w.ctx), setup.ID), captureauthattempt.ModeAUTO_RECOVER, nil, nil)
 	_ = tx.Rollback()
 	if err != nil || attempt != nil || code != authPolicyReview {
 		t.Fatalf("admitted after the owner left: %v %q %v", attempt, code, err)

@@ -194,7 +194,7 @@ func TestConfigurationUsesOneTenantScopedEntDatabase(t *testing.T) {
 	if _, err := repo.ConsumeWorkspaceQuota(ctx, actor, QuotaAICredits, 471); !errors.Is(err, ErrQuotaExceeded) {
 		t.Fatalf("a call past the pack err=%v", err)
 	}
-	if balance, err := repo.creditBalance(ctx, orgID); err != nil || balance != 0 {
+	if balance, err := repo.creditBalance(testFixtureCtx(ctx), orgID); err != nil || balance != 0 {
 		t.Fatalf("pack balance after overrun=%d err=%v", balance, err)
 	}
 	if _, err := repo.GrantWorkspaceCredits(ctx, CreditGrantInput{Credits: 500, OrganizationID: "missing_" + id, Provider: "stripe", Reference: "cs_missing_" + id}); !errors.Is(err, publishing.ErrNotFound) {

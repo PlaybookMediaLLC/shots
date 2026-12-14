@@ -110,7 +110,7 @@ func TestUnverifiedSocialCredentialsCannotSchedule(t *testing.T) {
 		if err != nil || current.Version != draft.Version || current.PlainText != "Unchanged" {
 			t.Fatalf("failed verification changed draft: %+v %v", current, err)
 		}
-		count, err := w.db.Client.ScheduledPost.Query().Where(scheduledpost.ContentDraftID(draft.ID)).Count(ctx)
+		count, err := w.db.Client.ScheduledPost.Query().Where(scheduledpost.ContentDraftID(draft.ID)).Count(testFixtureCtx(ctx))
 		if err != nil || count != 0 {
 			t.Fatalf("failed verification created %d posts: %v", count, err)
 		}
@@ -156,10 +156,10 @@ func TestUnverifiedSocialCredentialsCannotSchedule(t *testing.T) {
 	}
 	w.exec(t, `UPDATE "Integration" SET "deletedAt"=NULL WHERE id=$1`, external)
 	// Known product removal wins even if provider state is healthy.
-	if err := w.db.Client.ChannelConnection.UpdateOneID(connection.ID).SetStatus(channelconnection.StatusDISABLED).Exec(ctx); err != nil {
+	if err := w.db.Client.ChannelConnection.UpdateOneID(connection.ID).SetStatus(channelconnection.StatusDISABLED).Exec(testFixtureCtx(ctx)); err != nil {
 		t.Fatal(err)
 	}
-	removed, err := w.db.Client.ChannelConnection.Get(ctx, connection.ID)
+	removed, err := w.db.Client.ChannelConnection.Get(testFixtureCtx(ctx), connection.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -170,7 +170,7 @@ func TestUnverifiedSocialCredentialsCannotSchedule(t *testing.T) {
 	if err := schedule(); !errors.Is(err, publishing.ErrConflict) {
 		t.Fatalf("removed account scheduled: %v", err)
 	}
-	if err := w.db.Client.ChannelConnection.UpdateOneID(connection.ID).SetStatus(channelconnection.StatusACTIVE).Exec(ctx); err != nil {
+	if err := w.db.Client.ChannelConnection.UpdateOneID(connection.ID).SetStatus(channelconnection.StatusACTIVE).Exec(testFixtureCtx(ctx)); err != nil {
 		t.Fatal(err)
 	}
 	set, err := repo.GetSocialSet(ctx, owner, *connection.SocialSetID)

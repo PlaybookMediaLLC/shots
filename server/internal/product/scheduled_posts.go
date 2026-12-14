@@ -119,6 +119,7 @@ func requireSharedAccount(ctx context.Context, client *ent.Client, actor Actor, 
 // and this path would skip both (plan F1).
 func (c *Configuration) CreateScheduledPost(ctx context.Context, actor Actor,
 	input publishing.CreateScheduledPostInput) (publishing.CreateScheduledPostResult, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	input.Caption = strings.TrimSpace(input.Caption)
 	if input.IdempotencyKey == "" {
 		// No key: name the request by its content, so a retry replays instead of posting twice.

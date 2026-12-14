@@ -164,7 +164,7 @@ type captureWorld struct {
 func newCaptureWorld(t *testing.T) *captureWorld {
 	t.Helper()
 	f := newAutomationFixture(t)
-	if _, err := f.repo.defaultSocialSet(f.ctx, f.org); err != nil {
+	if _, err := f.repo.defaultSocialSet(testFixtureCtx(f.ctx), f.org); err != nil {
 		t.Fatal(err)
 	}
 	keys, err := sessionstate.NewKeys(bytes.Repeat([]byte{7}, 32))
@@ -246,7 +246,7 @@ func (w *captureWorld) deployment(t *testing.T, external, sha string) *CaptureJo
 	if _, err := w.repo.HandleOutboxEvent(w.ctx, "unused", w.org, EventDeploymentSucceeded, result.DeploymentID); err != nil {
 		t.Fatal(err)
 	}
-	row, err := w.db.Client.CaptureJob.Query().Where(capturejob.OrganizationID(w.org), capturejob.DeploymentEventID(result.DeploymentID)).Only(w.ctx)
+	row, err := w.db.Client.CaptureJob.Query().Where(capturejob.OrganizationID(w.org), capturejob.DeploymentEventID(result.DeploymentID)).Only(testFixtureCtx(w.ctx))
 	if err != nil {
 		t.Fatalf("deployment job: %v", err)
 	}
@@ -336,7 +336,7 @@ func TestCaptureNavigationPersistsProvenanceAndBillsOnlyExecutedAttempts(t *test
 	if saved.Phase != "SUCCEEDED" || saved.AssetID == nil {
 		t.Fatalf("capture outcome: %+v", saved)
 	}
-	attempt := w.db.Client.CaptureAttempt.Query().Where(captureattempt.CaptureJobID(job.ID)).OnlyX(w.ctx)
+	attempt := w.db.Client.CaptureAttempt.Query().Where(captureattempt.CaptureJobID(job.ID)).OnlyX(testFixtureCtx(w.ctx))
 	if attempt.SourceURL != "https://app.example.com/reports" {
 		t.Fatalf("source URL=%q", attempt.SourceURL)
 	}
@@ -344,11 +344,11 @@ func TestCaptureNavigationPersistsProvenanceAndBillsOnlyExecutedAttempts(t *test
 	if path := saved.NavigationActions; len(path) != 1 || path[0]["kind"] != "link" || path[0]["path"] != "/reports" {
 		t.Fatalf("navigation path=%v", path)
 	}
-	media := w.db.Client.Asset.GetX(w.ctx, *saved.AssetID)
+	media := w.db.Client.Asset.GetX(testFixtureCtx(w.ctx), *saved.AssetID)
 	if media.CaptureID == nil || *media.CaptureID != attempt.ID {
 		t.Fatal("original image lost capture provenance")
 	}
-	audit := w.db.Client.AuditLog.Query().Where(auditlog.OrganizationID(w.org), auditlog.Action("product.capture_navigation_completed")).OnlyX(w.ctx)
+	audit := w.db.Client.AuditLog.Query().Where(auditlog.OrganizationID(w.org), auditlog.Action("product.capture_navigation_completed")).OnlyX(testFixtureCtx(w.ctx))
 	if audit.Metadata["assetId"] != media.ID || audit.Metadata["captureJobId"] != job.ID || audit.Metadata["path"] != "/reports" {
 		t.Fatal("navigation evidence was not persisted")
 	}
@@ -464,14 +464,14 @@ func TestCaptureNavigationRecoversBeforeFirstModelAttempt(t *testing.T) {
 			t.Fatal("allocation failure stopped recovery")
 		}
 	}
-	if model.calls != 0 || w.db.Client.CaptureJob.GetX(w.ctx, job.ID).NavigationAttempts != 0 {
+	if model.calls != 0 || w.db.Client.CaptureJob.GetX(testFixtureCtx(w.ctx), job.ID).NavigationAttempts != 0 {
 		t.Fatal("allocation failure consumed model attempts")
 	}
 	w.browser.allocateErr = nil
 	if outcome := w.run(t, job.ID); !outcome.Done || w.job(t, job.ID).Phase != "SUCCEEDED" {
 		t.Fatal("capture did not recover")
 	}
-	if model.calls != 1 || w.db.Client.CaptureJob.GetX(w.ctx, job.ID).NavigationAttempts != 1 || w.browser.open() != 0 {
+	if model.calls != 1 || w.db.Client.CaptureJob.GetX(testFixtureCtx(w.ctx), job.ID).NavigationAttempts != 1 || w.browser.open() != 0 {
 		t.Fatal("recovery lost model attempt accounting or browser cleanup")
 	}
 }
@@ -519,7 +519,7 @@ func TestCaptureConnectJourneyProvesAFreshSession(t *testing.T) {
 	if err := w.repo.FinishCaptureConnect(w.ctx, w.owner, connection.ID, start.IntentID); err != nil {
 		t.Fatal(err)
 	}
-	row := w.db.Client.PlatformAppConnection.GetX(w.ctx, connection.ID)
+	row := w.db.Client.PlatformAppConnection.GetX(testFixtureCtx(w.ctx), connection.ID)
 	if row.Status == platformappconnection.StatusREADY {
 		t.Fatal("Done made the connection ready")
 	}
@@ -530,7 +530,7 @@ func TestCaptureConnectJourneyProvesAFreshSession(t *testing.T) {
 	if err := w.repo.CompleteCaptureConnection(w.ctx, w.org, connection.ID); err != nil {
 		t.Fatal(err)
 	}
-	row = w.db.Client.PlatformAppConnection.GetX(w.ctx, connection.ID)
+	row = w.db.Client.PlatformAppConnection.GetX(testFixtureCtx(w.ctx), connection.ID)
 	if row.Status != platformappconnection.StatusREADY || row.StateCiphertext == nil || row.ValidatedAt == nil || row.StateExpiresAt == nil || row.ConnectSessionID != nil || row.ConnectIntentID != nil {
 		t.Fatalf("after validation: %+v", row)
 	}
@@ -555,7 +555,7 @@ func TestCaptureConnectJourneyProvesAFreshSession(t *testing.T) {
 	w.browser.verify = &browser.Failure{Code: browser.WrongAccount}
 	second := w.connection2(t)
 	w.signIn(t, second.ID)
-	failed := w.db.Client.PlatformAppConnection.GetX(w.ctx, second.ID)
+	failed := w.db.Client.PlatformAppConnection.GetX(testFixtureCtx(w.ctx), second.ID)
 	if failed.Status == platformappconnection.StatusREADY || failed.StateCiphertext != nil || failed.FailureCode == nil || *failed.FailureCode != "wrong_account" {
 		t.Fatalf("failed validation: %+v", failed)
 	}
@@ -574,7 +574,7 @@ func TestCaptureConnectionMayNameTheAccountByTextAlone(t *testing.T) {
 	if err != nil || record.IdentitySelector != "" {
 		t.Fatalf("record=%+v err=%v", record, err)
 	}
-	if captureTarget(w.db.Client.PlatformAppConnection.GetX(w.ctx, record.ID)).Validate() != nil {
+	if captureTarget(w.db.Client.PlatformAppConnection.GetX(testFixtureCtx(w.ctx), record.ID)).Validate() != nil {
 		t.Fatal("the stored connection cannot run")
 	}
 	input.Name, input.ExpectedAccount = "Too short", "de"
@@ -602,7 +602,7 @@ func TestCaptureSignInFailuresIdentifyTheStage(t *testing.T) {
 			connection := w.connection(t)
 			w.browser.exported, w.browser.verify = tc.export, tc.verify
 			w.signIn(t, connection.ID)
-			row := w.db.Client.PlatformAppConnection.GetX(w.ctx, connection.ID)
+			row := w.db.Client.PlatformAppConnection.GetX(testFixtureCtx(w.ctx), connection.ID)
 			if row.Status != platformappconnection.StatusNEEDS_AUTH || row.FailureCode == nil || *row.FailureCode != string(tc.code) || row.StateCiphertext != nil || row.ConnectSessionID != nil || w.browser.open() != 0 {
 				t.Fatalf("status=%s code=%v state=%t session=%v open=%d", row.Status, row.FailureCode, row.StateCiphertext != nil, row.ConnectSessionID, w.browser.open())
 			}
@@ -617,20 +617,20 @@ func TestCaptureRefreshKeepsTheSameSignInAndDeadline(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	w.db.Client.PlatformAppConnection.UpdateOneID(connection.ID).SetConnectExpiresAt(time.Now().Add(time.Minute)).ExecX(w.ctx)
-	before := w.db.Client.PlatformAppConnection.GetX(w.ctx, connection.ID)
+	w.db.Client.PlatformAppConnection.UpdateOneID(connection.ID).SetConnectExpiresAt(time.Now().Add(time.Minute)).ExecX(testFixtureCtx(w.ctx))
+	before := w.db.Client.PlatformAppConnection.GetX(testFixtureCtx(w.ctx), connection.ID)
 	refresh, err := w.repo.RefreshCaptureConnect(w.ctx, w.owner, connection.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
-	after := w.db.Client.PlatformAppConnection.GetX(w.ctx, connection.ID)
+	after := w.db.Client.PlatformAppConnection.GetX(testFixtureCtx(w.ctx), connection.ID)
 	if refresh.IntentID != start.IntentID || refresh.LiveViewURL == start.LiveViewURL || !refresh.ExpiresAt.Equal(*before.ConnectExpiresAt) || !after.ConnectExpiresAt.Equal(*before.ConnectExpiresAt) || *after.ConnectSessionID != *before.ConnectSessionID || len(w.browser.allocated) != 1 || w.browser.open() != 1 {
 		t.Fatal("refresh replaced or extended the sign-in")
 	}
 	if w.browser.viewSessions[1] != *before.ConnectSessionID || w.browser.viewWindows[1] > time.Minute || w.browser.viewWindows[1] <= 0 {
 		t.Fatalf("viewer did not use the existing session and remaining deadline: %v", w.browser.viewWindows)
 	}
-	audits := w.db.Client.AuditLog.Query().Where(auditlog.OrganizationID(w.org), auditlog.Action("product.capture_connect_view_refreshed")).AllX(w.ctx)
+	audits := w.db.Client.AuditLog.Query().Where(auditlog.OrganizationID(w.org), auditlog.Action("product.capture_connect_view_refreshed")).AllX(testFixtureCtx(w.ctx))
 	if len(audits) != 1 {
 		t.Fatalf("refresh audit count=%d", len(audits))
 	}
@@ -664,7 +664,7 @@ func TestCaptureRefreshRefusesExpiredOrReplacedSignIn(t *testing.T) {
 				default:
 					u.SetConnectExpiresAt(time.Now().Add(-time.Minute))
 				}
-				u.ExecX(w.ctx)
+				u.ExecX(testFixtureCtx(w.ctx))
 			}
 			if stage == "before" {
 				change()
@@ -724,7 +724,7 @@ func TestCaptureHandoffBelongsToTheUserWhoStartedIt(t *testing.T) {
 	if err := w.repo.ReclaimCaptureResources(w.ctx); err != nil {
 		t.Fatal(err)
 	}
-	if row := w.db.Client.PlatformAppConnection.GetX(w.ctx, connection.ID); w.browser.open() != 0 || row.ConnectSessionID != nil || row.FailureCode == nil || *row.FailureCode != "connect_expired" {
+	if row := w.db.Client.PlatformAppConnection.GetX(testFixtureCtx(w.ctx), connection.ID); w.browser.open() != 0 || row.ConnectSessionID != nil || row.FailureCode == nil || *row.FailureCode != "connect_expired" {
 		t.Fatalf("expired sign-in: open=%d row=%+v", w.browser.open(), row)
 	}
 }
@@ -815,7 +815,7 @@ func TestCaptureDeploymentJobIsOneCanonicalResult(t *testing.T) {
 		t.Fatalf("job=%+v", job)
 	}
 	// Dispatch carries only IDs.
-	dispatch := w.db.Client.OutboxEvent.Query().Where(outboxevent.OrganizationID(w.org), outboxevent.Type(EventCaptureJobDispatch), outboxevent.AggregateID(job.ID)).OnlyX(w.ctx)
+	dispatch := w.db.Client.OutboxEvent.Query().Where(outboxevent.OrganizationID(w.org), outboxevent.Type(EventCaptureJobDispatch), outboxevent.AggregateID(job.ID)).OnlyX(testFixtureCtx(w.ctx))
 	if len(dispatch.Payload) != 1 || dispatch.Payload["id"] != job.ID {
 		t.Fatalf("payload=%v", dispatch.Payload)
 	}
@@ -827,7 +827,7 @@ func TestCaptureDeploymentJobIsOneCanonicalResult(t *testing.T) {
 	if _, err := w.repo.HandleOutboxEvent(w.ctx, "unused", w.org, EventDeploymentSucceeded, result.DeploymentID); err != nil {
 		t.Fatal(err)
 	}
-	if n := w.db.Client.CaptureJob.Query().Where(capturejob.OrganizationID(w.org), capturejob.KindEQ(capturejob.KindDeployment)).CountX(w.ctx); n != 1 {
+	if n := w.db.Client.CaptureJob.Query().Where(capturejob.OrganizationID(w.org), capturejob.KindEQ(capturejob.KindDeployment)).CountX(testFixtureCtx(w.ctx)); n != 1 {
 		t.Fatalf("jobs=%d", n)
 	}
 	before := w.browser.runs.Load()
@@ -838,7 +838,7 @@ func TestCaptureDeploymentJobIsOneCanonicalResult(t *testing.T) {
 	if done.Phase != "SUCCEEDED" || done.SurfaceCaptureID == nil || done.AssetID == nil || done.FailureCode != nil {
 		t.Fatalf("done=%+v", done)
 	}
-	receipt := w.db.Client.SurfaceCapture.GetX(w.ctx, *done.SurfaceCaptureID)
+	receipt := w.db.Client.SurfaceCapture.GetX(testFixtureCtx(w.ctx), *done.SurfaceCaptureID)
 	if receipt.Source != surfacecapture.SourceDeployment || receipt.ObservedRevision == nil || *receipt.ObservedRevision != sha || receipt.AssetID != *done.AssetID || receipt.SupersededAt != nil {
 		t.Fatalf("receipt=%+v", receipt)
 	}
@@ -846,19 +846,19 @@ func TestCaptureDeploymentJobIsOneCanonicalResult(t *testing.T) {
 	if outcome := w.run(t, job.ID); !outcome.Done || w.browser.runs.Load() != before+1 {
 		t.Fatalf("repeat ran the browser: %+v runs=%d", outcome, w.browser.runs.Load())
 	}
-	if n := w.db.Client.SurfaceCapture.Query().Where(surfacecapture.SurfaceID(w.surface)).CountX(w.ctx); n != 1 {
+	if n := w.db.Client.SurfaceCapture.Query().Where(surfacecapture.SurfaceID(w.surface)).CountX(testFixtureCtx(w.ctx)); n != 1 {
 		t.Fatalf("captures=%d", n)
 	}
 	// Every browser this job opened is closed.
 	if w.browser.open() != 0 {
 		t.Fatalf("open browsers=%d", w.browser.open())
 	}
-	attempt := w.db.Client.CaptureAttempt.Query().Where(captureattempt.CaptureJobID(job.ID)).OnlyX(w.ctx)
+	attempt := w.db.Client.CaptureAttempt.Query().Where(captureattempt.CaptureJobID(job.ID)).OnlyX(testFixtureCtx(w.ctx))
 	if attempt.BrowserClosedAt == nil || attempt.Status != captureattempt.StatusSUCCEEDED || attempt.ObservedRevision == nil {
 		t.Fatalf("attempt=%+v", attempt)
 	}
 	// Public capture never touches a page a job owns.
-	if row := w.db.Client.DeploymentEvent.Query().Where(deploymentevent.ID(*done.DeploymentEventID)).OnlyX(w.ctx); row.Status != deploymentevent.StatusSKIPPED || *row.FailureCode != "deployment_url_missing" {
+	if row := w.db.Client.DeploymentEvent.Query().Where(deploymentevent.ID(*done.DeploymentEventID)).OnlyX(testFixtureCtx(w.ctx)); row.Status != deploymentevent.StatusSKIPPED || *row.FailureCode != "deployment_url_missing" {
 		t.Fatalf("deployment=%+v", row)
 	}
 }
@@ -889,17 +889,17 @@ func TestCaptureReleaseBeforeDeploymentWaitsAndNeverRecordsOldUI(t *testing.T) {
 	if waiting.Phase != "WAITING_DEPLOYMENT" || *waiting.FailureCode != "waiting_for_deployment" || waiting.SurfaceCaptureID != nil {
 		t.Fatalf("waiting=%+v", waiting)
 	}
-	if n := w.db.Client.SurfaceCapture.Query().Where(surfacecapture.SurfaceID(w.surface)).CountX(w.ctx); n != 0 {
+	if n := w.db.Client.SurfaceCapture.Query().Where(surfacecapture.SurfaceID(w.surface)).CountX(testFixtureCtx(w.ctx)); n != 0 {
 		t.Fatal("old UI was recorded")
 	}
 	// The wait holds no lease and no browser.
-	if row := w.db.Client.PlatformAppConnection.GetX(w.ctx, *job.ConnectionID); row.LeaseJobID != nil || w.browser.open() != 0 {
+	if row := w.db.Client.PlatformAppConnection.GetX(testFixtureCtx(w.ctx), *job.ConnectionID); row.LeaseJobID != nil || w.browser.open() != 0 {
 		t.Fatalf("lease=%v open=%d", row.LeaseJobID, w.browser.open())
 	}
 	for range 2 {
 		w.run(t, job.ID)
 	}
-	if model.calls != 0 || w.db.Client.CaptureJob.GetX(w.ctx, job.ID).NavigationAttempts != 0 {
+	if model.calls != 0 || w.db.Client.CaptureJob.GetX(testFixtureCtx(w.ctx), job.ID).NavigationAttempts != 0 {
 		t.Fatal("deployment waits consumed model attempts")
 	}
 	live = true
@@ -921,7 +921,7 @@ func TestCaptureReleaseBeforeDeploymentWaitsAndNeverRecordsOldUI(t *testing.T) {
 	if _, err := w.repo.HandleOutboxEvent(w.ctx, "unused", w.org, EventDeploymentSucceeded, result.DeploymentID); err != nil {
 		t.Fatal(err)
 	}
-	unproven := w.db.Client.CaptureJob.Query().Where(capturejob.DeploymentEventID(result.DeploymentID)).OnlyX(w.ctx)
+	unproven := w.db.Client.CaptureJob.Query().Where(capturejob.DeploymentEventID(result.DeploymentID)).OnlyX(testFixtureCtx(w.ctx))
 	if unproven.Phase != capturejob.PhaseFAILED || *unproven.FailureCode != "deployment_unverified" {
 		t.Fatalf("unproven=%+v", unproven)
 	}
@@ -932,7 +932,9 @@ func TestCaptureReleaseBeforeDeploymentWaitsAndNeverRecordsOldUI(t *testing.T) {
 func TestCaptureRenewsTheSessionWithinItsCap(t *testing.T) {
 	w := newCaptureWorld(t)
 	connection, recipe := w.ready(t)
-	expiry := func() time.Time { return *w.db.Client.PlatformAppConnection.GetX(w.ctx, connection.ID).StateExpiresAt }
+	expiry := func() time.Time {
+		return *w.db.Client.PlatformAppConnection.GetX(testFixtureCtx(w.ctx), connection.ID).StateExpiresAt
+	}
 	near := func(got, want time.Time) bool { return got.Sub(want).Abs() < time.Minute }
 	set := func(signedIn, expires time.Duration) {
 		w.exec(t, `UPDATE platform_app_connection SET "validatedAt"=now()+$2::interval, "stateExpiresAt"=now()+$3::interval WHERE id=$1`,
@@ -967,7 +969,7 @@ func TestCaptureExpiredSessionParksTheJobUntilAPersonReconnects(t *testing.T) {
 	w := newCaptureWorld(t)
 	connection, _ := w.ready(t)
 	job := w.deployment(t, "auth-1", "abcdef1234567890")
-	generation := w.db.Client.PlatformAppConnection.GetX(w.ctx, connection.ID).Generation
+	generation := w.db.Client.PlatformAppConnection.GetX(testFixtureCtx(w.ctx), connection.ID).Generation
 	normal := w.browser.run
 	w.browser.run = func(browser.RunInput) (*browser.RunResult, error) {
 		return nil, &browser.Failure{Code: browser.NeedsAuth}
@@ -976,16 +978,16 @@ func TestCaptureExpiredSessionParksTheJobUntilAPersonReconnects(t *testing.T) {
 		t.Fatalf("outcome=%+v", outcome)
 	}
 	parked := w.job(t, job.ID)
-	row := w.db.Client.PlatformAppConnection.GetX(w.ctx, connection.ID)
+	row := w.db.Client.PlatformAppConnection.GetX(testFixtureCtx(w.ctx), connection.ID)
 	if parked.Phase != "NEEDS_AUTH" || parked.SurfaceCaptureID != nil || row.Status != platformappconnection.StatusNEEDS_AUTH || row.LeaseJobID != nil || w.browser.open() != 0 {
 		t.Fatalf("parked=%+v row=%+v open=%d", parked, row, w.browser.open())
 	}
 	// No login screenshot was accepted, and no browser or lease waits for the person.
-	if n := w.db.Client.SurfaceCapture.Query().Where(surfacecapture.SurfaceID(w.surface)).CountX(w.ctx); n != 0 {
+	if n := w.db.Client.SurfaceCapture.Query().Where(surfacecapture.SurfaceID(w.surface)).CountX(testFixtureCtx(w.ctx)); n != 0 {
 		t.Fatal("a login screen was recorded")
 	}
 	// The person who must sign in hears about it, by email unless they opted out.
-	if n := w.db.Client.OutboxEvent.Query().Where(outboxevent.OrganizationID(w.org), outboxevent.Type("activity.capture.needs_auth")).CountX(w.ctx); n != 1 {
+	if n := w.db.Client.OutboxEvent.Query().Where(outboxevent.OrganizationID(w.org), outboxevent.Type("activity.capture.needs_auth")).CountX(testFixtureCtx(w.ctx)); n != 1 {
 		t.Fatalf("needs-auth notifications=%d", n)
 	}
 	// Running again without a person does nothing, and tells no one twice.
@@ -993,19 +995,19 @@ func TestCaptureExpiredSessionParksTheJobUntilAPersonReconnects(t *testing.T) {
 	if outcome := w.run(t, job.ID); !outcome.Done || w.browser.runs.Load() != runs {
 		t.Fatalf("a parked job ran: %+v", outcome)
 	}
-	if n := w.db.Client.OutboxEvent.Query().Where(outboxevent.OrganizationID(w.org), outboxevent.Type("activity.capture.needs_auth")).CountX(w.ctx); n != 1 {
+	if n := w.db.Client.OutboxEvent.Query().Where(outboxevent.OrganizationID(w.org), outboxevent.Type("activity.capture.needs_auth")).CountX(testFixtureCtx(w.ctx)); n != 1 {
 		t.Fatalf("needs-auth notifications after a rerun=%d", n)
 	}
 	// A reconnect resumes the same authorized job under a new generation, through
 	// a new workflow.
 	w.browser.run = normal
 	w.signIn(t, connection.ID)
-	row = w.db.Client.PlatformAppConnection.GetX(w.ctx, connection.ID)
-	resumed := w.db.Client.CaptureJob.GetX(w.ctx, job.ID)
+	row = w.db.Client.PlatformAppConnection.GetX(testFixtureCtx(w.ctx), connection.ID)
+	resumed := w.db.Client.CaptureJob.GetX(testFixtureCtx(w.ctx), job.ID)
 	if row.Generation != generation+1 || row.Status != platformappconnection.StatusREADY || resumed.Phase != capturejob.PhaseQUEUED || resumed.ConnectionGeneration != row.Generation || resumed.ResumeCount != 1 {
 		t.Fatalf("row=%+v resumed=%+v", row, resumed)
 	}
-	if n := w.db.Client.OutboxEvent.Query().Where(outboxevent.Type(EventCaptureJobDispatch), outboxevent.AggregateID(job.ID)).CountX(w.ctx); n != 2 {
+	if n := w.db.Client.OutboxEvent.Query().Where(outboxevent.Type(EventCaptureJobDispatch), outboxevent.AggregateID(job.ID)).CountX(testFixtureCtx(w.ctx)); n != 2 {
 		t.Fatalf("dispatches=%d", n)
 	}
 	if outcome := w.run(t, job.ID); !outcome.Done || w.job(t, job.ID).Phase != "SUCCEEDED" {
@@ -1018,7 +1020,7 @@ func TestCaptureExpiredSessionParksTheJobUntilAPersonReconnects(t *testing.T) {
 	if outcome := w.run(t, next.ID); !outcome.Done || w.browser.runs.Load() != runs || w.job(t, next.ID).Phase != "NEEDS_AUTH" {
 		t.Fatalf("expired state ran: %+v", outcome)
 	}
-	if row := w.db.Client.PlatformAppConnection.GetX(w.ctx, connection.ID); row.StateCiphertext != nil || row.Status != platformappconnection.StatusNEEDS_AUTH {
+	if row := w.db.Client.PlatformAppConnection.GetX(testFixtureCtx(w.ctx), connection.ID); row.StateCiphertext != nil || row.Status != platformappconnection.StatusNEEDS_AUTH {
 		t.Fatalf("expired state kept: %+v", row)
 	}
 }
@@ -1039,7 +1041,7 @@ func TestCaptureRevocationStopsQueuedAndInFlightWork(t *testing.T) {
 		t.Fatalf("outcome=%+v", outcome)
 	}
 	w.browser.during = nil
-	row := w.db.Client.PlatformAppConnection.GetX(w.ctx, connection.ID)
+	row := w.db.Client.PlatformAppConnection.GetX(testFixtureCtx(w.ctx), connection.ID)
 	if row.Status != platformappconnection.StatusREVOKED || row.StateCiphertext != nil || row.ValidatedAt != nil {
 		t.Fatalf("revoked=%+v", row)
 	}
@@ -1049,7 +1051,7 @@ func TestCaptureRevocationStopsQueuedAndInFlightWork(t *testing.T) {
 			t.Fatalf("job=%+v", job)
 		}
 	}
-	if n := w.db.Client.SurfaceCapture.Query().Where(surfacecapture.SurfaceID(w.surface)).CountX(w.ctx); n != 0 {
+	if n := w.db.Client.SurfaceCapture.Query().Where(surfacecapture.SurfaceID(w.surface)).CountX(testFixtureCtx(w.ctx)); n != 0 {
 		t.Fatal("a result committed after revocation")
 	}
 	if w.browser.open() != 0 {
@@ -1066,7 +1068,7 @@ func TestCaptureRevocationStopsQueuedAndInFlightWork(t *testing.T) {
 	if err := w.repo.CompleteCaptureConnection(w.ctx, w.org, connection.ID); err != nil {
 		t.Fatal(err)
 	}
-	if row := w.db.Client.PlatformAppConnection.GetX(w.ctx, connection.ID); row.Status != platformappconnection.StatusREVOKED {
+	if row := w.db.Client.PlatformAppConnection.GetX(testFixtureCtx(w.ctx), connection.ID); row.Status != platformappconnection.StatusREVOKED {
 		t.Fatalf("restored: %+v", row)
 	}
 }
@@ -1079,7 +1081,7 @@ func TestCaptureCancellationAndEligibilityStopACommit(t *testing.T) {
 			}
 		},
 		"source archived": func(w *captureWorld, _ *CaptureJobRecord) {
-			w.db.Client.SourceApp.UpdateOneID(w.source.ID).SetStatus("ARCHIVED").ExecX(w.ctx)
+			w.db.Client.SourceApp.UpdateOneID(w.source.ID).SetStatus("ARCHIVED").ExecX(testFixtureCtx(w.ctx))
 		},
 		"recipe archived": func(w *captureWorld, job *CaptureJobRecord) {
 			if err := w.repo.ArchiveCaptureRecipe(w.ctx, w.owner, job.RecipeID); err != nil {
@@ -1099,11 +1101,11 @@ func TestCaptureCancellationAndEligibilityStopACommit(t *testing.T) {
 			if after.Phase != "CANCELLED" || after.SurfaceCaptureID != nil {
 				t.Fatalf("after=%+v", after)
 			}
-			if n := w.db.Client.SurfaceCapture.Query().Where(surfacecapture.SurfaceID(w.surface)).CountX(w.ctx); n != 0 {
+			if n := w.db.Client.SurfaceCapture.Query().Where(surfacecapture.SurfaceID(w.surface)).CountX(testFixtureCtx(w.ctx)); n != 0 {
 				t.Fatal("a result committed after eligibility was lost")
 			}
 			// A lost attempt frees the lease at once, so the next job need not wait.
-			if row := w.db.Client.PlatformAppConnection.GetX(w.ctx, *job.ConnectionID); row.LeaseJobID != nil {
+			if row := w.db.Client.PlatformAppConnection.GetX(testFixtureCtx(w.ctx), *job.ConnectionID); row.LeaseJobID != nil {
 				t.Fatalf("lease still held: %+v", row)
 			}
 		})
@@ -1136,11 +1138,11 @@ func TestCaptureFencingStopsAnExpiredAttemptOverwritingANewerOne(t *testing.T) {
 	if newer == nil || !newer.Done {
 		t.Fatalf("newer=%+v", newer)
 	}
-	attempts := w.db.Client.CaptureAttempt.Query().Where(captureattempt.CaptureJobID(job.ID)).Order(captureattempt.ByAttemptNumber()).AllX(w.ctx)
+	attempts := w.db.Client.CaptureAttempt.Query().Where(captureattempt.CaptureJobID(job.ID)).Order(captureattempt.ByAttemptNumber()).AllX(testFixtureCtx(w.ctx))
 	if len(attempts) != 2 || attempts[0].Status != captureattempt.StatusFAILED || *attempts[0].FailureCode != "fenced" || attempts[1].Status != captureattempt.StatusSUCCEEDED {
 		t.Fatalf("attempts=%+v", attempts)
 	}
-	if n := w.db.Client.SurfaceCapture.Query().Where(surfacecapture.SurfaceID(w.surface)).CountX(w.ctx); n != 1 {
+	if n := w.db.Client.SurfaceCapture.Query().Where(surfacecapture.SurfaceID(w.surface)).CountX(testFixtureCtx(w.ctx)); n != 1 {
 		t.Fatalf("captures=%d", n)
 	}
 }
@@ -1156,7 +1158,7 @@ func TestCaptureFencingRefusesAnOlderAttemptWhileANewerOneRuns(t *testing.T) {
 		w.browser.during = nil
 		w.exec(t, `UPDATE platform_app_connection SET "leaseExpiresAt"=now()-interval '1 minute' WHERE id=$1`, connection.ID)
 		w.exec(t, `UPDATE capture SET "startedAt"=now()-interval '10 minutes' WHERE "captureJobId"=$1`, job.ID)
-		claim, outcome, err := w.repo.claimCaptureJob(w.ctx, w.org, job.ID)
+		claim, outcome, err := w.repo.claimCaptureJob(testFixtureCtx(w.ctx), w.org, job.ID)
 		if err != nil || outcome != nil {
 			t.Errorf("newer claim: %+v %v", outcome, err)
 		}
@@ -1165,19 +1167,19 @@ func TestCaptureFencingRefusesAnOlderAttemptWhileANewerOneRuns(t *testing.T) {
 	if outcome := w.run(t, job.ID); !outcome.Done {
 		t.Fatalf("older attempt: %+v", outcome)
 	}
-	attempts := w.db.Client.CaptureAttempt.Query().Where(captureattempt.CaptureJobID(job.ID)).Order(captureattempt.ByAttemptNumber()).AllX(w.ctx)
+	attempts := w.db.Client.CaptureAttempt.Query().Where(captureattempt.CaptureJobID(job.ID)).Order(captureattempt.ByAttemptNumber()).AllX(testFixtureCtx(w.ctx))
 	if len(attempts) != 2 || attempts[0].Status != captureattempt.StatusFAILED || *attempts[0].FailureCode != "fenced" || attempts[1].Status != captureattempt.StatusRUNNING {
 		t.Fatalf("attempts=%+v", attempts)
 	}
-	if n := w.db.Client.SurfaceCapture.Query().Where(surfacecapture.SurfaceID(w.surface)).CountX(w.ctx); n != 0 || w.job(t, job.ID).Phase != "RUNNING" {
+	if n := w.db.Client.SurfaceCapture.Query().Where(surfacecapture.SurfaceID(w.surface)).CountX(testFixtureCtx(w.ctx)); n != 0 || w.job(t, job.ID).Phase != "RUNNING" {
 		t.Fatalf("the older attempt wrote a result: captures=%d job=%+v", n, w.job(t, job.ID))
 	}
 	// The newer attempt still holds the lease, and it commits.
-	row := w.db.Client.PlatformAppConnection.GetX(w.ctx, connection.ID)
+	row := w.db.Client.PlatformAppConnection.GetX(testFixtureCtx(w.ctx), connection.ID)
 	if row.LeaseJobID == nil || row.LeaseToken != newer.token {
 		t.Fatalf("the older attempt touched the newer lease: %+v", row)
 	}
-	if outcome, err := w.repo.commitCapture(w.ctx, newer, nil, *attempts[0].AssetID, nil, attempts[0].ObservedRevision, false, nil); err != nil || !outcome.Done {
+	if outcome, err := w.repo.commitCapture(testFixtureCtx(w.ctx), newer, nil, *attempts[0].AssetID, nil, attempts[0].ObservedRevision, false, nil); err != nil || !outcome.Done {
 		t.Fatalf("newer commit: %+v %v", outcome, err)
 	}
 	if w.job(t, job.ID).Phase != "SUCCEEDED" {
@@ -1198,11 +1200,11 @@ func TestCaptureStaleGenerationRefusesAResult(t *testing.T) {
 		t.Fatalf("outcome=%+v", outcome)
 	}
 	after := w.job(t, job.ID)
-	row := w.db.Client.PlatformAppConnection.GetX(w.ctx, connection.ID)
+	row := w.db.Client.PlatformAppConnection.GetX(testFixtureCtx(w.ctx), connection.ID)
 	if after.Phase != "FAILED" || *after.FailureCode != "stale_authorization" || after.SurfaceCaptureID != nil || row.LeaseJobID != nil {
 		t.Fatalf("after=%+v lease=%v", after, row.LeaseJobID)
 	}
-	if n := w.db.Client.SurfaceCapture.Query().Where(surfacecapture.SurfaceID(w.surface)).CountX(w.ctx); n != 0 {
+	if n := w.db.Client.SurfaceCapture.Query().Where(surfacecapture.SurfaceID(w.surface)).CountX(testFixtureCtx(w.ctx)); n != 0 {
 		t.Fatal("a result committed under stale authorization")
 	}
 }
@@ -1227,7 +1229,7 @@ func TestCaptureCrashesReconcileToOneResult(t *testing.T) {
 		if after.Phase != "SUCCEEDED" || *after.AssetID != *done.AssetID || w.browser.runs.Load() != runs {
 			t.Fatalf("after=%+v runs=%d, want the stored image reused", after, w.browser.runs.Load())
 		}
-		if n := w.db.Client.SurfaceCapture.Query().Where(surfacecapture.SurfaceID(w.surface)).CountX(w.ctx); n != 1 {
+		if n := w.db.Client.SurfaceCapture.Query().Where(surfacecapture.SurfaceID(w.surface)).CountX(testFixtureCtx(w.ctx)); n != 1 {
 			t.Fatalf("captures=%d", n)
 		}
 	})
@@ -1248,7 +1250,7 @@ func TestCaptureCrashesReconcileToOneResult(t *testing.T) {
 		if w.browser.open() != 0 {
 			t.Fatalf("the abandoned browser is open: %d", w.browser.open())
 		}
-		if row := w.db.Client.CaptureAttempt.GetX(w.ctx, "leak"+w.id); row.BrowserClosedAt == nil {
+		if row := w.db.Client.CaptureAttempt.GetX(testFixtureCtx(w.ctx), "leak"+w.id); row.BrowserClosedAt == nil {
 			t.Fatal("the reclaim was not recorded")
 		}
 	})
@@ -1283,11 +1285,11 @@ func TestCaptureOutOfOrderDeploymentsKeepTheNewerImage(t *testing.T) {
 	if first.AssetID == nil || second.AssetID == nil || *first.AssetID == *second.AssetID {
 		t.Fatalf("older=%+v newer=%+v", first, second)
 	}
-	current := w.db.Client.SurfaceCapture.Query().Where(surfacecapture.SurfaceID(w.surface), surfacecapture.SupersededAtIsNil()).OnlyX(w.ctx)
+	current := w.db.Client.SurfaceCapture.Query().Where(surfacecapture.SurfaceID(w.surface), surfacecapture.SupersededAtIsNil()).OnlyX(testFixtureCtx(w.ctx))
 	if current.ID != *second.SurfaceCaptureID {
 		t.Fatalf("the older deployment kept the current image: %+v", current)
 	}
-	if row := w.db.Client.SurfaceCapture.GetX(w.ctx, *first.SurfaceCaptureID); row.SupersededAt == nil {
+	if row := w.db.Client.SurfaceCapture.GetX(testFixtureCtx(w.ctx), *first.SurfaceCaptureID); row.SupersededAt == nil {
 		t.Fatalf("older=%+v", row)
 	}
 	// A deployment the provider made before both, delivered last, is ordered by
@@ -1303,15 +1305,15 @@ func TestCaptureOutOfOrderDeploymentsKeepTheNewerImage(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer tx.Rollback()
-	surface := tx.ProductSurface.GetX(w.ctx, w.surface)
-	receipt, err := recordCapture(w.ctx, tx, Actor{OrganizationID: w.org, Kind: "service"}, surface, *first.AssetID, surfacecapture.SourceDeployment, &late.DeploymentID, &sha)
+	surface := tx.ProductSurface.GetX(testFixtureCtx(w.ctx), w.surface)
+	receipt, err := recordCapture(testFixtureCtx(w.ctx), tx, Actor{OrganizationID: w.org, Kind: "service"}, surface, *first.AssetID, surfacecapture.SourceDeployment, &late.DeploymentID, &sha)
 	if err != nil || receipt.SupersededAt == nil {
 		t.Fatalf("a late older deployment became current: %+v %v", receipt, err)
 	}
 	if err := tx.Commit(); err != nil {
 		t.Fatal(err)
 	}
-	if now := w.db.Client.SurfaceCapture.Query().Where(surfacecapture.SurfaceID(w.surface), surfacecapture.SupersededAtIsNil()).OnlyX(w.ctx); now.ID != current.ID {
+	if now := w.db.Client.SurfaceCapture.Query().Where(surfacecapture.SurfaceID(w.surface), surfacecapture.SupersededAtIsNil()).OnlyX(testFixtureCtx(w.ctx)); now.ID != current.ID {
 		t.Fatalf("current=%+v", now)
 	}
 }
@@ -1342,11 +1344,11 @@ func TestCaptureProtectsSharedCapacityAndRotatesState(t *testing.T) {
 		result.State = rotated
 		return result, err
 	}
-	revision := w.db.Client.PlatformAppConnection.GetX(w.ctx, connection.ID).StateRevision
+	revision := w.db.Client.PlatformAppConnection.GetX(testFixtureCtx(w.ctx), connection.ID).StateRevision
 	if outcome := w.run(t, second.ID); !outcome.Done {
 		t.Fatalf("second=%+v", outcome)
 	}
-	row := w.db.Client.PlatformAppConnection.GetX(w.ctx, connection.ID)
+	row := w.db.Client.PlatformAppConnection.GetX(testFixtureCtx(w.ctx), connection.ID)
 	if row.StateRevision != revision+1 || strings.Contains(*row.StateCiphertext, "rotated-secret") {
 		t.Fatalf("row revision=%d", row.StateRevision)
 	}
@@ -1362,7 +1364,7 @@ func TestCaptureProtectsSharedCapacityAndRotatesState(t *testing.T) {
 	w.repo.WithAuthenticatedCapture(w.browser, newest)
 	fourth := w.deployment(t, "cap-4", "4444444444444444")
 	w.run(t, fourth.ID)
-	row = w.db.Client.PlatformAppConnection.GetX(w.ctx, connection.ID)
+	row = w.db.Client.PlatformAppConnection.GetX(testFixtureCtx(w.ctx), connection.ID)
 	onlyNew, _ := sessionstate.NewKeys(bytes.Repeat([]byte{8}, 32))
 	if _, stale, err := onlyNew.Open(*row.StateCiphertext, sessionstate.Binding{Organization: w.org, Connection: connection.ID, Environment: "production", Generation: row.Generation}); err != nil || stale {
 		t.Fatalf("not re-encrypted: stale=%v err=%v", stale, err)
@@ -1392,7 +1394,7 @@ func TestCaptureSafeFailuresAndTestsNeverClaimASuccess(t *testing.T) {
 			if after.Phase != "FAILED" || *after.FailureCode != string(code) || after.SurfaceCaptureID != nil {
 				t.Fatalf("after=%+v", after)
 			}
-			surface := w.db.Client.ProductSurface.GetX(w.ctx, w.surface)
+			surface := w.db.Client.ProductSurface.GetX(testFixtureCtx(w.ctx), w.surface)
 			if surface.LastCaptureFailureCode == nil || *surface.LastCaptureFailureCode != string(code) {
 				t.Fatalf("surface=%+v", surface)
 			}
@@ -1417,7 +1419,7 @@ func TestCaptureSafeFailuresAndTestsNeverClaimASuccess(t *testing.T) {
 		if after := w.job(t, job.ID); after.Phase != "SUCCEEDED" || after.AssetID == nil || after.SurfaceCaptureID != nil {
 			t.Fatalf("after=%+v", after)
 		}
-		if n := w.db.Client.SurfaceCapture.Query().Where(surfacecapture.SurfaceID(w.surface)).CountX(w.ctx); n != 0 {
+		if n := w.db.Client.SurfaceCapture.Query().Where(surfacecapture.SurfaceID(w.surface)).CountX(testFixtureCtx(w.ctx)); n != 0 {
 			t.Fatal("a test replaced the current image")
 		}
 		active, err := w.repo.ActivateCaptureRecipe(w.ctx, w.owner, recipe.ID)
@@ -1482,16 +1484,16 @@ func TestCaptureWorkflowActionWaitsForItsExactResult(t *testing.T) {
 	if _, err := w.repo.AutomationNode(w.ctx, w.org, runID, "capture", nil, 0); !errors.Is(err, ErrCapturePending) || PermanentAutomationError(err) {
 		t.Fatalf("pending: %v", err)
 	}
-	job := w.db.Client.CaptureJob.Query().Where(capturejob.OrganizationID(w.org), capturejob.KindEQ(capturejob.KindDeployment)).OnlyX(w.ctx)
+	job := w.db.Client.CaptureJob.Query().Where(capturejob.OrganizationID(w.org), capturejob.KindEQ(capturejob.KindDeployment)).OnlyX(testFixtureCtx(w.ctx))
 	if job.ExpectedRevision == nil || *job.ExpectedRevision != sha {
 		t.Fatalf("job=%+v", job)
 	}
 	// The legacy trigger for the same deployment finds the same job.
-	deployment := w.db.Client.DeploymentEvent.Query().Where(deploymentevent.OrganizationID(w.org)).OnlyX(w.ctx)
+	deployment := w.db.Client.DeploymentEvent.Query().Where(deploymentevent.OrganizationID(w.org)).OnlyX(testFixtureCtx(w.ctx))
 	if _, err := w.repo.HandleOutboxEvent(w.ctx, "unused", w.org, EventDeploymentSucceeded, deployment.ID); err != nil {
 		t.Fatal(err)
 	}
-	if n := w.db.Client.CaptureJob.Query().Where(capturejob.OrganizationID(w.org), capturejob.KindEQ(capturejob.KindDeployment)).CountX(w.ctx); n != 1 {
+	if n := w.db.Client.CaptureJob.Query().Where(capturejob.OrganizationID(w.org), capturejob.KindEQ(capturejob.KindDeployment)).CountX(testFixtureCtx(w.ctx)); n != 1 {
 		t.Fatalf("two jobs for one deployment: %d", n)
 	}
 	if outcome := w.run(t, job.ID); !outcome.Done {
@@ -1501,7 +1503,7 @@ func TestCaptureWorkflowActionWaitsForItsExactResult(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	finished := w.db.Client.CaptureJob.GetX(w.ctx, job.ID)
+	finished := w.db.Client.CaptureJob.GetX(testFixtureCtx(w.ctx), job.ID)
 	if outputs.CaptureProof != automation.CaptureProofVersion || outputs.CaptureID != *finished.SurfaceCaptureID || outputs.CaptureAssetID != *finished.AssetID {
 		t.Fatalf("outputs=%+v job=%+v", outputs, finished)
 	}
@@ -1545,26 +1547,26 @@ func TestCaptureReleaseEligibilityBeforeLimit(t *testing.T) {
 	for i := 0; i < maxCaptureCandidates; i++ {
 		w.db.Client.CaptureRecipe.Create().SetID(fmt.Sprintf("a%d%s", i, w.id)).SetOrganizationID(w.org).
 			SetName(fmt.Sprintf("A%02d", i)).SetVersion(1).SetStatus("ACTIVE").SetDefinition(unproven).
-			SetSurfaceID(w.surface).SetAppConnectionID(conn.ID).SaveX(w.ctx)
+			SetSurfaceID(w.surface).SetAppConnectionID(conn.ID).SaveX(testFixtureCtx(w.ctx))
 	}
 	event := &ent.ReleaseSourceEvent{SourceAppID: w.source.ID}
-	candidates, err := w.repo.releaseCaptureCandidates(w.ctx, w.org, event, false)
+	candidates, err := w.repo.releaseCaptureCandidates(testFixtureCtx(w.ctx), w.org, event, false)
 	if err != nil || len(candidates) != 1 || candidates[0].ID != eligible.ID {
 		t.Fatalf("versioned recipe hidden behind current-state recipes: %+v, %v", candidates, err)
 	}
-	candidates, err = w.repo.releaseCaptureCandidates(w.ctx, w.org, event, true)
+	candidates, err = w.repo.releaseCaptureCandidates(testFixtureCtx(w.ctx), w.org, event, true)
 	if err != nil || len(candidates) != maxCaptureCandidates || candidates[0].Name != "A00" {
 		t.Fatalf("explicit current state: %+v, %v", candidates, err)
 	}
 	// Even after a full page of eligible rows, a changed surface takes priority.
 	for i := 0; i < maxCaptureCandidates; i++ {
-		w.db.Client.CaptureRecipe.Create().SetID(fmt.Sprintf("b%d%s", i, w.id)).SetOrganizationID(w.org).SetName(fmt.Sprintf("B%02d", i)).SetVersion(1).SetStatus("ACTIVE").SetDefinition(eligible.Definition).SetSurfaceID(w.surface).SetAppConnectionID(conn.ID).SaveX(w.ctx)
+		w.db.Client.CaptureRecipe.Create().SetID(fmt.Sprintf("b%d%s", i, w.id)).SetOrganizationID(w.org).SetName(fmt.Sprintf("B%02d", i)).SetVersion(1).SetStatus("ACTIVE").SetDefinition(eligible.Definition).SetSurfaceID(w.surface).SetAppConnectionID(conn.ID).SaveX(testFixtureCtx(w.ctx))
 	}
 	surfaceID := "reports" + w.id
-	w.db.Client.ProductSurface.Create().SetID(surfaceID).SetOrganizationID(w.org).SetName("Reports").SetSlug("reports").SetURL("https://app.example.com/reports").SetCodePathGlobs([]string{"frontend/analytics/**"}).SetFeatureTags([]string{}).SetScreenshotAssetIds([]string{}).SaveX(w.ctx)
-	w.db.Client.CaptureRecipe.Create().SetID("z" + w.id).SetOrganizationID(w.org).SetName("Zulu").SetVersion(1).SetStatus("ACTIVE").SetDefinition(eligible.Definition).SetSurfaceID(surfaceID).SetAppConnectionID(conn.ID).SaveX(w.ctx)
+	w.db.Client.ProductSurface.Create().SetID(surfaceID).SetOrganizationID(w.org).SetName("Reports").SetSlug("reports").SetURL("https://app.example.com/reports").SetCodePathGlobs([]string{"frontend/analytics/**"}).SetFeatureTags([]string{}).SetScreenshotAssetIds([]string{}).SaveX(testFixtureCtx(w.ctx))
+	w.db.Client.CaptureRecipe.Create().SetID("z" + w.id).SetOrganizationID(w.org).SetName("Zulu").SetVersion(1).SetStatus("ACTIVE").SetDefinition(eligible.Definition).SetSurfaceID(surfaceID).SetAppConnectionID(conn.ID).SaveX(testFixtureCtx(w.ctx))
 	event.Enrichment = map[string]automation.Value{"pr.files": {Values: []string{"frontend/analytics/charts/month.tsx"}}}
-	candidates, err = w.repo.releaseCaptureCandidates(w.ctx, w.org, event, false)
+	candidates, err = w.repo.releaseCaptureCandidates(testFixtureCtx(w.ctx), w.org, event, false)
 	if err != nil || len(candidates) != maxCaptureCandidates || candidates[0].Name != "Zulu" || candidates[1].Name != "B00" {
 		t.Fatalf("changed screen missing from first page: %+v %v", candidates, err)
 	}
@@ -1573,17 +1575,17 @@ func TestCaptureReleaseEligibilityBeforeLimit(t *testing.T) {
 func TestCaptureLegacyRunnerFailuresAreRedacted(t *testing.T) {
 	w := newCaptureWorld(t)
 	_, recipe := w.ready(t)
-	job := w.db.Client.CaptureJob.Query().Where(capturejob.OrganizationID(w.org), capturejob.RecipeID(recipe.ID)).OnlyX(w.ctx)
+	job := w.db.Client.CaptureJob.Query().Where(capturejob.OrganizationID(w.org), capturejob.RecipeID(recipe.ID)).OnlyX(testFixtureCtx(w.ctx))
 	const legacy = "https://private.example/report?signature=fixture"
 	w.db.Client.CaptureAttempt.Update().Where(captureattempt.OrganizationID(w.org), captureattempt.CaptureJobID(job.ID)).
-		SetProvider("private_runner:fixture").SetStatus(captureattempt.StatusFAILED).SetFailureCode(legacy).SaveX(w.ctx)
-	job.Update().SetPhase(capturejob.PhaseFAILED).SetStatus(capturejob.StatusFAILED).SetFailureCode(legacy).SaveX(w.ctx)
+		SetProvider("private_runner:fixture").SetStatus(captureattempt.StatusFAILED).SetFailureCode(legacy).SaveX(testFixtureCtx(w.ctx))
+	job.Update().SetPhase(capturejob.PhaseFAILED).SetStatus(capturejob.StatusFAILED).SetFailureCode(legacy).SaveX(testFixtureCtx(w.ctx))
 	got := w.job(t, job.ID)
 	if got.FailureCode != nil || len(got.AttemptHistory) != 1 || got.AttemptHistory[0].FailureCode != nil || got.AttemptHistory[0].Provider != browser.RuntimePrivateRunner {
 		t.Fatal("legacy diagnostics leaked or the runtime was lost")
 	}
 
-	job.Update().SetPhase(capturejob.PhaseCANCELLED).SetStatus(capturejob.StatusCANCELLED).SetFailureCode(captureSuperseded).SaveX(w.ctx)
+	job.Update().SetPhase(capturejob.PhaseCANCELLED).SetStatus(capturejob.StatusCANCELLED).SetFailureCode(captureSuperseded).SaveX(testFixtureCtx(w.ctx))
 	list, err := w.repo.ListCaptureJobs(w.ctx, w.owner)
 	if err != nil || len(list) != 1 || list[0].FailureCode == nil || *list[0].FailureCode != captureSuperseded ||
 		len(list[0].AttemptHistory) != 1 || list[0].AttemptHistory[0].FailureCode != nil {
@@ -1721,7 +1723,7 @@ func TestCaptureReleaseMatchChoosesPagesAndSteersNavigation(t *testing.T) {
 	if model.plans != 1 || !strings.Contains(model.planPrompt, `<release trust="untrusted">`) || !strings.Contains(model.planPrompt, recipe.ID) || !strings.Contains(model.planPrompt, "Open the reports area") {
 		t.Fatalf("plans=%d prompt=%q", model.plans, model.planPrompt)
 	}
-	steered := w.db.Client.CaptureJob.Query().Where(capturejob.OrganizationID(w.org), capturejob.ObjectiveEvidenceNotNil()).OnlyX(w.ctx)
+	steered := w.db.Client.CaptureJob.Query().Where(capturejob.OrganizationID(w.org), capturejob.ObjectiveEvidenceNotNil()).OnlyX(testFixtureCtx(w.ctx))
 	if *steered.ObjectiveEvidence != feature || steered.ExpectedRevision == nil || *steered.ExpectedRevision != sha || steered.RecipeID != recipe.ID {
 		t.Fatalf("steered=%+v", steered)
 	}
@@ -1738,11 +1740,11 @@ func TestCaptureReleaseMatchChoosesPagesAndSteersNavigation(t *testing.T) {
 	if err := json.Unmarshal([]byte(model.navigationPrompt), &prompt); err != nil || prompt.Change != feature {
 		t.Fatalf("navigation was not steered: %q", model.navigationPrompt)
 	}
-	finished := w.db.Client.CaptureJob.GetX(w.ctx, steered.ID)
+	finished := w.db.Client.CaptureJob.GetX(testFixtureCtx(w.ctx), steered.ID)
 	if finished.Phase != capturejob.PhaseSUCCEEDED || finished.AssetID == nil || finished.SurfaceCaptureID != nil {
 		t.Fatalf("finished=%+v", finished)
 	}
-	if n := w.db.Client.SurfaceCapture.Query().Where(surfacecapture.SurfaceID(w.surface), surfacecapture.SourceEQ(surfacecapture.SourceDeployment)).CountX(w.ctx); n != 0 {
+	if n := w.db.Client.SurfaceCapture.Query().Where(surfacecapture.SurfaceID(w.surface), surfacecapture.SourceEQ(surfacecapture.SourceDeployment)).CountX(testFixtureCtx(w.ctx)); n != 0 {
 		t.Fatal("a steered capture replaced the page's deployment history")
 	}
 	outputs, err := w.repo.AutomationNode(w.ctx, w.org, runID, "capture", nil, 0)
@@ -1760,10 +1762,10 @@ func TestCaptureReleaseMatchChoosesPagesAndSteersNavigation(t *testing.T) {
 		t.Fatalf("plans=%d", model.plans)
 	}
 	// The run reports the captured change, and copy can describe the steered image.
-	if run := w.db.Client.ReleaseAutomationRun.GetX(w.ctx, runID); !slices.Equal(run.Outputs.CaptureFeatures, []string{feature}) || run.Outputs.CaptureAssetID != *finished.AssetID {
+	if run := w.db.Client.ReleaseAutomationRun.GetX(testFixtureCtx(w.ctx), runID); !slices.Equal(run.Outputs.CaptureFeatures, []string{feature}) || run.Outputs.CaptureAssetID != *finished.AssetID {
 		t.Fatalf("run outputs=%+v", run.Outputs)
 	}
-	evidence, err := w.repo.automationCaptureEvidence(w.ctx, w.org, outputs)
+	evidence, err := w.repo.automationCaptureEvidence(testFixtureCtx(w.ctx), w.org, outputs)
 	if err != nil || !strings.Contains(evidence, `"surface":"App"`) || !strings.Contains(evidence, `"releaseRevisionVerified":true`) {
 		t.Fatalf("evidence=%q err=%v", evidence, err)
 	}
@@ -1773,7 +1775,7 @@ func TestCaptureReleaseMatchChoosesPagesAndSteersNavigation(t *testing.T) {
 		t.Fatalf("review=%+v err=%v", review, err)
 	}
 	for _, id := range review.DraftIDs {
-		if draft := w.db.Client.ContentDraft.GetX(w.ctx, id); !slices.Equal(draft.AssetIds, []string{*finished.AssetID}) {
+		if draft := w.db.Client.ContentDraft.GetX(testFixtureCtx(w.ctx), id); !slices.Equal(draft.AssetIds, []string{*finished.AssetID}) {
 			t.Fatalf("draft media=%v", draft.AssetIds)
 		}
 	}
@@ -1886,7 +1888,7 @@ func TestCaptureReleaseMatchCombinesSeveralPages(t *testing.T) {
 	if _, err := w.repo.AutomationNode(w.ctx, w.org, runID, "capture", nil, 0); !errors.Is(err, ErrCapturePending) {
 		t.Fatalf("pending: %v", err)
 	}
-	jobs := w.db.Client.CaptureJob.Query().Where(capturejob.OrganizationID(w.org), capturejob.ObjectiveEvidenceNotNil()).AllX(w.ctx)
+	jobs := w.db.Client.CaptureJob.Query().Where(capturejob.OrganizationID(w.org), capturejob.ObjectiveEvidenceNotNil()).AllX(testFixtureCtx(w.ctx))
 	if len(jobs) != 3 {
 		t.Fatalf("steered jobs=%d", len(jobs))
 	}
@@ -1913,7 +1915,7 @@ func TestCaptureReleaseMatchCombinesSeveralPages(t *testing.T) {
 		t.Fatalf("outputs=%+v", outputs)
 	}
 	for i, id := range []string{dashboard.ID, billing.ID} {
-		if job := w.db.Client.CaptureJob.GetX(w.ctx, byRecipe[id].ID); job.AssetID == nil || *job.AssetID != outputs.CaptureAssetIDs[i] {
+		if job := w.db.Client.CaptureJob.GetX(testFixtureCtx(w.ctx), byRecipe[id].ID); job.AssetID == nil || *job.AssetID != outputs.CaptureAssetIDs[i] {
 			t.Fatalf("capture %d is not its recipe's image", i)
 		}
 		if _, err := w.repo.GetCampaignAsset(w.ctx, w.owner, outputs.CampaignID, outputs.CaptureAssetIDs[i]); err != nil {
@@ -1921,7 +1923,7 @@ func TestCaptureReleaseMatchCombinesSeveralPages(t *testing.T) {
 		}
 	}
 	// The failed page flags nothing on its product page: the deployment's own job owns that.
-	if code := w.db.Client.ProductSurface.GetX(w.ctx, *byRecipe[reports.ID].SurfaceID).LastCaptureFailureCode; code != nil {
+	if code := w.db.Client.ProductSurface.GetX(testFixtureCtx(w.ctx), *byRecipe[reports.ID].SurfaceID).LastCaptureFailureCode; code != nil {
 		t.Fatalf("a steered failure flagged the page: %s", *code)
 	}
 }
@@ -1952,7 +1954,7 @@ func TestCaptureReleaseWaitsForItsTagsDeployment(t *testing.T) {
 	if _, err := w.repo.AutomationNode(w.ctx, w.org, runID, "capture", nil, 0); !errors.Is(err, ErrDeploymentNotLive) || PermanentAutomationError(err) {
 		t.Fatalf("before deployment: %v", err)
 	}
-	if n := w.db.Client.CaptureJob.Query().Where(capturejob.OrganizationID(w.org), capturejob.KindEQ(capturejob.KindDeployment)).CountX(w.ctx); n != 0 {
+	if n := w.db.Client.CaptureJob.Query().Where(capturejob.OrganizationID(w.org), capturejob.KindEQ(capturejob.KindDeployment)).CountX(testFixtureCtx(w.ctx)); n != 0 {
 		t.Fatalf("jobs before deployment=%d", n)
 	}
 	// A deployment of another commit changes nothing.
@@ -1965,7 +1967,7 @@ func TestCaptureReleaseWaitsForItsTagsDeployment(t *testing.T) {
 	if _, err := w.repo.AutomationNode(w.ctx, w.org, runID, "capture", nil, 0); !errors.Is(err, ErrCapturePending) {
 		t.Fatalf("pending: %v", err)
 	}
-	if n := w.db.Client.CaptureJob.Query().Where(capturejob.OrganizationID(w.org), capturejob.DeploymentEventID(*job.DeploymentEventID)).CountX(w.ctx); n != 1 {
+	if n := w.db.Client.CaptureJob.Query().Where(capturejob.OrganizationID(w.org), capturejob.DeploymentEventID(*job.DeploymentEventID)).CountX(testFixtureCtx(w.ctx)); n != 1 {
 		t.Fatalf("jobs for the deployment=%d", n)
 	}
 	w.run(t, job.ID)
@@ -1976,7 +1978,7 @@ func TestCaptureReleaseWaitsForItsTagsDeployment(t *testing.T) {
 	if outputs.CaptureProof != automation.CaptureProofVersion || outputs.CaptureAssetID != *w.job(t, job.ID).AssetID {
 		t.Fatalf("outputs=%+v", outputs)
 	}
-	if row := w.db.Client.SurfaceCapture.GetX(w.ctx, outputs.CaptureID); *row.ObservedRevision != sha {
+	if row := w.db.Client.SurfaceCapture.GetX(testFixtureCtx(w.ctx), outputs.CaptureID); *row.ObservedRevision != sha {
 		t.Fatalf("receipt=%+v", row)
 	}
 }
@@ -2036,27 +2038,27 @@ func TestCaptureActionRefusesWhatItCannotProve(t *testing.T) {
 	event := &ent.ReleaseSourceEvent{SourceAppID: w.source.ID, Snapshot: automation.Event{Family: automation.Deployed, ObjectID: "action"}}
 	input := automation.Outputs{CampaignID: "campaign"}
 	attempt := func(action automation.Action) (automation.Outputs, error) {
-		return w.repo.automationAuthenticatedCapture(w.ctx, w.org, "", event, input, &action)
+		return w.repo.automationAuthenticatedCapture(testFixtureCtx(w.ctx), w.org, "", event, input, &action)
 	}
 	if _, err := attempt(automation.Action{RecipeID: recipe.ID}); !errors.Is(err, ErrCapturePending) {
 		t.Fatalf("pending: %v", err)
 	}
 	// Another source's real deployment cannot use this connection's account.
-	other := w.db.Client.SourceApp.Create().SetID("othersource" + w.id).SetOrganizationID(w.org).SetName("other/app").SetProvider("generic").SetAllowedHosts([]string{}).SetStatus("ACTIVE").SaveX(w.ctx)
+	other := w.db.Client.SourceApp.Create().SetID("othersource" + w.id).SetOrganizationID(w.org).SetName("other/app").SetProvider("generic").SetAllowedHosts([]string{}).SetStatus("ACTIVE").SaveX(testFixtureCtx(w.ctx))
 	sha := "abcdef1234567890"
 	if _, err := w.repo.IngestDeployment(w.ctx, Actor{OrganizationID: w.org, Kind: "webhook", Display: other.ID}, IngestDeploymentInput{Environment: "production", EventID: "o", ExternalID: "foreign", SourceAppID: other.ID, SHA: &sha}); err != nil {
 		t.Fatal(err)
 	}
 	foreign := &ent.ReleaseSourceEvent{SourceAppID: other.ID, Snapshot: automation.Event{Family: automation.Deployed, ObjectID: "foreign"}}
-	if _, err := w.repo.automationAuthenticatedCapture(w.ctx, w.org, "", foreign, input, &automation.Action{RecipeID: recipe.ID}); !errors.Is(err, ErrCaptureRefused) {
+	if _, err := w.repo.automationAuthenticatedCapture(testFixtureCtx(w.ctx), w.org, "", foreign, input, &automation.Action{RecipeID: recipe.ID}); !errors.Is(err, ErrCaptureRefused) {
 		t.Fatalf("foreign source: %v", err)
 	}
-	if n := w.db.Client.CaptureJob.Query().Where(capturejob.OrganizationID(w.org), capturejob.KindEQ(capturejob.KindDeployment)).CountX(w.ctx); n != 1 {
+	if n := w.db.Client.CaptureJob.Query().Where(capturejob.OrganizationID(w.org), capturejob.KindEQ(capturejob.KindDeployment)).CountX(testFixtureCtx(w.ctx)); n != 1 {
 		t.Fatalf("a foreign deployment admitted a job: %d", n)
 	}
 	// A deployment that was never recorded has nothing to bind to.
 	missing := &ent.ReleaseSourceEvent{SourceAppID: w.source.ID, Snapshot: automation.Event{Family: automation.Deployed, ObjectID: "never"}}
-	if _, err := w.repo.automationAuthenticatedCapture(w.ctx, w.org, "", missing, input, &automation.Action{RecipeID: recipe.ID}); !errors.Is(err, ErrCaptureRefused) {
+	if _, err := w.repo.automationAuthenticatedCapture(testFixtureCtx(w.ctx), w.org, "", missing, input, &automation.Action{RecipeID: recipe.ID}); !errors.Is(err, ErrCaptureRefused) {
 		t.Fatalf("no deployment: %v", err)
 	}
 	// An owner activating a newer tested version moves the workflow onto it, while
@@ -2071,13 +2073,13 @@ func TestCaptureActionRefusesWhatItCannotProve(t *testing.T) {
 	if _, err := w.repo.ActivateCaptureRecipe(w.ctx, w.owner, next.ID); err != nil {
 		t.Fatal(err)
 	}
-	if err := w.repo.automationResources(w.ctx, w.org, automation.Graph{Nodes: []automation.Node{{Action: &automation.Action{Type: "capture_product", RecipeID: recipe.ID}}}}); err != nil {
+	if err := w.repo.automationResources(testFixtureCtx(w.ctx), w.org, automation.Graph{Nodes: []automation.Node{{Action: &automation.Action{Type: "capture_product", RecipeID: recipe.ID}}}}); err != nil {
 		t.Fatalf("a workflow naming the replaced version stopped: %v", err)
 	}
 	if _, err := attempt(automation.Action{RecipeID: recipe.ID}); !errors.Is(err, ErrCapturePending) {
 		t.Fatalf("after a newer version: %v", err)
 	}
-	moved := w.db.Client.CaptureJob.Query().Where(capturejob.OrganizationID(w.org), capturejob.DeploymentEventID(*job.DeploymentEventID), capturejob.RecipeID(next.ID)).OnlyX(w.ctx)
+	moved := w.db.Client.CaptureJob.Query().Where(capturejob.OrganizationID(w.org), capturejob.DeploymentEventID(*job.DeploymentEventID), capturejob.RecipeID(next.ID)).OnlyX(testFixtureCtx(w.ctx))
 	if moved.RecipeVersion != next.Version {
 		t.Fatalf("moved=%+v", moved)
 	}
@@ -2088,7 +2090,7 @@ func TestCaptureActionRefusesWhatItCannotProve(t *testing.T) {
 	if _, err := attempt(automation.Action{RecipeID: recipe.ID}); !errors.Is(err, ErrCaptureRefused) {
 		t.Fatalf("archived: %v", err)
 	}
-	if err := w.repo.automationResources(w.ctx, w.org, automation.Graph{Nodes: []automation.Node{{Action: &automation.Action{Type: "capture_product", RecipeID: recipe.ID}}}}); !errors.Is(err, publishing.ErrNotFound) {
+	if err := w.repo.automationResources(testFixtureCtx(w.ctx), w.org, automation.Graph{Nodes: []automation.Node{{Action: &automation.Action{Type: "capture_product", RecipeID: recipe.ID}}}}); !errors.Is(err, publishing.ErrNotFound) {
 		t.Fatalf("archived resources: %v", err)
 	}
 	// A recipe without version proof runs only with the explicit current-state choice.
@@ -2110,7 +2112,7 @@ func TestCaptureActionRefusesWhatItCannotProve(t *testing.T) {
 	if _, err := attempt(automation.Action{RecipeID: unproven.ID, CurrentState: true}); !errors.Is(err, ErrCapturePending) {
 		t.Fatalf("explicit current state: %v", err)
 	}
-	labeled := w.db.Client.CaptureJob.Query().Where(capturejob.DeploymentEventID(*job.DeploymentEventID), capturejob.RecipeID(unproven.ID)).OnlyX(w.ctx)
+	labeled := w.db.Client.CaptureJob.Query().Where(capturejob.DeploymentEventID(*job.DeploymentEventID), capturejob.RecipeID(unproven.ID)).OnlyX(testFixtureCtx(w.ctx))
 	w.run(t, labeled.ID)
 	outputs, err := attempt(automation.Action{RecipeID: unproven.ID, CurrentState: true})
 	if err != nil || outputs.CaptureProof != automation.CaptureProofCurrentState {
@@ -2129,7 +2131,7 @@ func TestCaptureJobRecordsWhoAskedForIt(t *testing.T) {
 	}
 	w.run(t, job.ID)
 	done := w.job(t, job.ID)
-	receipt := w.db.Client.SurfaceCapture.GetX(w.ctx, *done.SurfaceCaptureID)
+	receipt := w.db.Client.SurfaceCapture.GetX(testFixtureCtx(w.ctx), *done.SurfaceCaptureID)
 	if done.Kind != "agent" || receipt.Source != surfacecapture.SourceAgent || receipt.SourceID == nil || *receipt.SourceID != run {
 		t.Fatalf("done=%+v receipt=%+v", done, receipt)
 	}
@@ -2159,7 +2161,7 @@ func TestCaptureSecretsStayOutOfEverythingVisible(t *testing.T) {
 	job := w.deployment(t, "secret", "abcdef1234567890")
 	w.run(t, job.ID)
 	forbidden := []string{captureSecret, "dummy-live-view", start.IntentID, base64.StdEncoding.EncodeToString([]byte(captureSecret))}
-	row := w.db.Client.PlatformAppConnection.GetX(w.ctx, connection.ID)
+	row := w.db.Client.PlatformAppConnection.GetX(testFixtureCtx(w.ctx), connection.ID)
 	if row.StateCiphertext != nil {
 		forbidden = append(forbidden, *row.StateCiphertext)
 	}
@@ -2228,8 +2230,8 @@ func TestCaptureRedeploysAndRollbacksAreNotReleases(t *testing.T) {
 		if _, err := w.repo.AcceptGitHubEvent(w.ctx, AcceptGitHubEventInput{DeliveryID: delivery, EventName: "deployment_status", Body: []byte(body)}); err != nil {
 			t.Fatal(err)
 		}
-		event := w.db.Client.ReleaseSourceEvent.Query().Where(releasesourceevent.OrganizationID(w.org), releasesourceevent.DeliveryID(delivery)).OnlyX(w.ctx)
-		run := w.db.Client.ReleaseAutomationRun.Query().Where(releaseautomationrun.OrganizationID(w.org), releaseautomationrun.EventID(event.ID)).OnlyX(w.ctx)
+		event := w.db.Client.ReleaseSourceEvent.Query().Where(releasesourceevent.OrganizationID(w.org), releasesourceevent.DeliveryID(delivery)).OnlyX(testFixtureCtx(w.ctx))
+		run := w.db.Client.ReleaseAutomationRun.Query().Where(releaseautomationrun.OrganizationID(w.org), releaseautomationrun.EventID(event.ID)).OnlyX(testFixtureCtx(w.ctx))
 		if _, err := w.repo.LoadReleaseAutomation(w.ctx, w.org, run.ID, 0); err != nil {
 			t.Fatal(err)
 		}
@@ -2237,7 +2239,7 @@ func TestCaptureRedeploysAndRollbacksAreNotReleases(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		row := w.db.Client.DeploymentEvent.Query().Where(deploymentevent.OrganizationID(w.org), deploymentevent.ExternalID(strconv.Itoa(id))).OnlyX(w.ctx)
+		row := w.db.Client.DeploymentEvent.Query().Where(deploymentevent.OrganizationID(w.org), deploymentevent.ExternalID(strconv.Itoa(id))).OnlyX(testFixtureCtx(w.ctx))
 		if string(row.Kind) != kind {
 			t.Fatalf("collected %s, stored %+v", kind, row)
 		}
@@ -2248,11 +2250,11 @@ func TestCaptureRedeploysAndRollbacksAreNotReleases(t *testing.T) {
 	}
 	capture := func(row *ent.DeploymentEvent) *ent.CaptureJob {
 		t.Helper()
-		job := w.db.Client.CaptureJob.Query().Where(capturejob.DeploymentEventID(row.ID)).OnlyX(w.ctx)
+		job := w.db.Client.CaptureJob.Query().Where(capturejob.DeploymentEventID(row.ID)).OnlyX(testFixtureCtx(w.ctx))
 		if outcome := w.run(t, job.ID); !outcome.Done {
 			t.Fatalf("outcome=%+v", outcome)
 		}
-		return w.db.Client.CaptureJob.GetX(w.ctx, job.ID)
+		return w.db.Client.CaptureJob.GetX(testFixtureCtx(w.ctx), job.ID)
 	}
 	shaA, shaB := "aaaaaaaaaaaaaaaa", "bbbbbbbbbbbbbbbb"
 	for i, sha := range []string{shaA, shaB} {
@@ -2267,7 +2269,7 @@ func TestCaptureRedeploysAndRollbacksAreNotReleases(t *testing.T) {
 		t.Fatalf("third=%s", kind)
 	}
 	rolledBack := capture(back)
-	current := w.db.Client.SurfaceCapture.Query().Where(surfacecapture.SurfaceID(w.surface), surfacecapture.SupersededAtIsNil()).OnlyX(w.ctx)
+	current := w.db.Client.SurfaceCapture.Query().Where(surfacecapture.SurfaceID(w.surface), surfacecapture.SupersededAtIsNil()).OnlyX(testFixtureCtx(w.ctx))
 	if rolledBack.Phase != capturejob.PhaseSUCCEEDED || current.ID != *rolledBack.SurfaceCaptureID || *current.SourceID != back.ID || *current.ObservedRevision != shaA {
 		t.Fatalf("rollback capture=%+v current=%+v", rolledBack, current)
 	}
@@ -2277,7 +2279,7 @@ func TestCaptureRedeploysAndRollbacksAreNotReleases(t *testing.T) {
 	if kind != "redeploy" {
 		t.Fatalf("fourth=%s", kind)
 	}
-	if n := w.db.Client.CaptureJob.Query().Where(capturejob.DeploymentEventID(again.ID)).CountX(w.ctx); n != 0 || w.browser.runs.Load() != runs || len(w.browser.allocated) != allocated {
+	if n := w.db.Client.CaptureJob.Query().Where(capturejob.DeploymentEventID(again.ID)).CountX(testFixtureCtx(w.ctx)); n != 0 || w.browser.runs.Load() != runs || len(w.browser.allocated) != allocated {
 		t.Fatalf("a captured redeploy admitted %d jobs, runs=%d", n, w.browser.runs.Load())
 	}
 	// Another environment of the repository compares only with its own deployments.
@@ -2328,7 +2330,7 @@ func TestCaptureDeploymentReactivationIsItsOwnDeployment(t *testing.T) {
 	// A provider clock a day ahead is capped at arrival: the deployment after it
 	// is not superseded, and a redelivery finds its row.
 	ahead := ingest("dpl_ahead", nil, 25*60)
-	if row := f.db.Client.DeploymentEvent.GetX(f.ctx, ahead.DeploymentID); !ahead.Created || row.DeployedAt.After(time.Now()) {
+	if row := f.db.Client.DeploymentEvent.GetX(testFixtureCtx(f.ctx), ahead.DeploymentID); !ahead.Created || row.DeployedAt.After(time.Now()) {
 		t.Fatalf("ahead=%+v deployedAt=%s", ahead, row.DeployedAt)
 	}
 	next, err := f.repo.IngestDeployment(f.ctx, Actor{OrganizationID: f.org, Kind: "webhook", Display: f.source.ID}, IngestDeploymentInput{Environment: "production",
@@ -2336,7 +2338,7 @@ func TestCaptureDeploymentReactivationIsItsOwnDeployment(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if superseded, err := deploymentSuperseded(f.ctx, f.db.Client, f.db.Client.DeploymentEvent.GetX(f.ctx, next.DeploymentID)); err != nil || superseded {
+	if superseded, err := deploymentSuperseded(testFixtureCtx(f.ctx), f.db.Client, f.db.Client.DeploymentEvent.GetX(testFixtureCtx(f.ctx), next.DeploymentID)); err != nil || superseded {
 		t.Fatalf("a future deployment time superseded the next deployment: %v %v", superseded, err)
 	}
 	if again := ingest("dpl_ahead", nil, 25*60); again.Created || again.DeploymentID != ahead.DeploymentID {
@@ -2398,14 +2400,14 @@ func TestCaptureSupersededDeploymentJobsAreCancelled(t *testing.T) {
 	if _, err := w.repo.HandleOutboxEvent(w.ctx, "unused", w.org, EventDeploymentSucceeded, late.DeploymentID); err != nil {
 		t.Fatal(err)
 	}
-	lateJob := w.db.Client.CaptureJob.Query().Where(capturejob.DeploymentEventID(late.DeploymentID)).OnlyX(w.ctx)
+	lateJob := w.db.Client.CaptureJob.Query().Where(capturejob.DeploymentEventID(late.DeploymentID)).OnlyX(testFixtureCtx(w.ctx))
 	if lateJob.Phase != capturejob.PhaseCANCELLED || *lateJob.FailureCode != "superseded" {
 		t.Fatalf("late=%+v", lateJob)
 	}
-	if n := w.db.Client.OutboxEvent.Query().Where(outboxevent.Type(EventCaptureJobDispatch), outboxevent.AggregateID(lateJob.ID)).CountX(w.ctx); n != 0 {
+	if n := w.db.Client.OutboxEvent.Query().Where(outboxevent.Type(EventCaptureJobDispatch), outboxevent.AggregateID(lateJob.ID)).CountX(testFixtureCtx(w.ctx)); n != 0 {
 		t.Fatalf("a superseded job was dispatched %d times", n)
 	}
-	if row := w.db.Client.DeploymentEvent.GetX(w.ctx, late.DeploymentID); row.Status != deploymentevent.StatusSKIPPED || *row.FailureCode != "superseded" {
+	if row := w.db.Client.DeploymentEvent.GetX(testFixtureCtx(w.ctx), late.DeploymentID); row.Status != deploymentevent.StatusSKIPPED || *row.FailureCode != "superseded" {
 		t.Fatalf("late deployment=%+v", row)
 	}
 	if job := w.job(t, d.ID); job.Phase != "QUEUED" {
@@ -2425,7 +2427,7 @@ func TestCaptureActionEndsWhenItsDeploymentIsSuperseded(t *testing.T) {
 	input := automation.Outputs{CampaignID: "campaign"}
 	attempt := func(object string) error {
 		event := &ent.ReleaseSourceEvent{ID: "event-" + object, SourceAppID: w.source.ID, Snapshot: automation.Event{Family: automation.Deployed, ObjectID: object}}
-		_, err := w.repo.automationAuthenticatedCapture(w.ctx, w.org, "", event, input, &automation.Action{RecipeID: recipe.ID})
+		_, err := w.repo.automationAuthenticatedCapture(testFixtureCtx(w.ctx), w.org, "", event, input, &automation.Action{RecipeID: recipe.ID})
 		return err
 	}
 	if err := attempt("run-1"); !errors.Is(err, ErrCapturePending) {
@@ -2484,14 +2486,14 @@ func TestCaptureActionUsesOnlyItsEnvironmentsConnection(t *testing.T) {
 	input := automation.Outputs{CampaignID: "campaign"}
 	attempt := func(snapshot automation.Event, recipeID string) error {
 		event := &ent.ReleaseSourceEvent{ID: "event" + w.id, SourceAppID: w.source.ID, Snapshot: snapshot}
-		_, err := w.repo.automationAuthenticatedCapture(w.ctx, w.org, "", event, input, &automation.Action{RecipeID: recipeID})
+		_, err := w.repo.automationAuthenticatedCapture(testFixtureCtx(w.ctx), w.org, "", event, input, &automation.Action{RecipeID: recipeID})
 		return err
 	}
 	deployed := automation.Event{Family: automation.Deployed, ObjectID: "env-prod"}
 	if err := attempt(deployed, recipe.ID); !errors.Is(err, ErrCaptureRefused) {
 		t.Fatalf("staging connection for production: %v", err)
 	}
-	if n := w.db.Client.CaptureJob.Query().Where(capturejob.RecipeID(recipe.ID), capturejob.KindEQ(capturejob.KindDeployment)).CountX(w.ctx); n != 0 {
+	if n := w.db.Client.CaptureJob.Query().Where(capturejob.RecipeID(recipe.ID), capturejob.KindEQ(capturejob.KindDeployment)).CountX(testFixtureCtx(w.ctx)); n != 0 {
 		t.Fatalf("a staging job was admitted for production: %d", n)
 	}
 	if err := attempt(deployed, production.ID); !errors.Is(err, ErrCapturePending) {
@@ -2508,8 +2510,8 @@ func TestCaptureActionUsesOnlyItsEnvironmentsConnection(t *testing.T) {
 	if err := attempt(released, recipe.ID); !errors.Is(err, ErrCapturePending) {
 		t.Fatalf("staging release: %v", err)
 	}
-	job := w.db.Client.CaptureJob.Query().Where(capturejob.RecipeID(recipe.ID), capturejob.KindEQ(capturejob.KindDeployment)).OnlyX(w.ctx)
-	if row := w.db.Client.DeploymentEvent.GetX(w.ctx, *job.DeploymentEventID); row.Environment != "staging" {
+	job := w.db.Client.CaptureJob.Query().Where(capturejob.RecipeID(recipe.ID), capturejob.KindEQ(capturejob.KindDeployment)).OnlyX(testFixtureCtx(w.ctx))
+	if row := w.db.Client.DeploymentEvent.GetX(testFixtureCtx(w.ctx), *job.DeploymentEventID); row.Environment != "staging" {
 		t.Fatalf("job deployment=%+v", row)
 	}
 }
@@ -2549,7 +2551,7 @@ func TestCaptureConcurrentClaimsTakeOneWorkspaceSlot(t *testing.T) {
 			go func() {
 				defer group.Done()
 				<-start
-				claims[i], outcomes[i], errs[i] = w.repo.claimCaptureJob(w.ctx, w.org, id)
+				claims[i], outcomes[i], errs[i] = w.repo.claimCaptureJob(testFixtureCtx(w.ctx), w.org, id)
 			}()
 		}
 		close(start)
@@ -2569,9 +2571,9 @@ func TestCaptureConcurrentClaimsTakeOneWorkspaceSlot(t *testing.T) {
 			t.Fatalf("round %d: %d claims took the workspace's one slot", round, claimed)
 		}
 		// End the round: the attempt finishes and both jobs stop.
-		w.db.Client.CaptureAttempt.Update().Where(captureattempt.CaptureJobIDIn(jobs...)).SetStatus(captureattempt.StatusFAILED).ExecX(w.ctx)
-		w.db.Client.CaptureJob.Update().Where(capturejob.IDIn(jobs...)).SetPhase(capturejob.PhaseCANCELLED).SetStatus(capturejob.StatusCANCELLED).ExecX(w.ctx)
-		w.db.Client.PlatformAppConnection.Update().Where(platformappconnection.OrganizationID(w.org)).ClearLeaseJobID().ClearLeaseExpiresAt().ExecX(w.ctx)
+		w.db.Client.CaptureAttempt.Update().Where(captureattempt.CaptureJobIDIn(jobs...)).SetStatus(captureattempt.StatusFAILED).ExecX(testFixtureCtx(w.ctx))
+		w.db.Client.CaptureJob.Update().Where(capturejob.IDIn(jobs...)).SetPhase(capturejob.PhaseCANCELLED).SetStatus(capturejob.StatusCANCELLED).ExecX(testFixtureCtx(w.ctx))
+		w.db.Client.PlatformAppConnection.Update().Where(platformappconnection.OrganizationID(w.org)).ClearLeaseJobID().ClearLeaseExpiresAt().ExecX(testFixtureCtx(w.ctx))
 	}
 }
 
@@ -2634,7 +2636,7 @@ func TestCapturePhase3ProposeAutoAndMultiShotPersistence(t *testing.T) {
 	w.db.Client.PlatformAppConnection.UpdateOneID(conn.ID).SetDiscoveredRoutes([]map[string]string{
 		{"path": "/dashboard", "label": "Dashboard"},
 		{"path": "/analytics", "label": "Analytics"},
-	}).ExecX(w.ctx)
+	}).ExecX(testFixtureCtx(w.ctx))
 
 	// 1. ProposeCaptureRecipe builds a validated zero-config vision recipe from plain English.
 	proposed, err := w.repo.ProposeCaptureRecipe(w.ctx, w.owner, ProposeCaptureRecipeInput{
@@ -2710,10 +2712,10 @@ func TestCapturePhase3ProposeAutoAndMultiShotPersistence(t *testing.T) {
 		t.Fatalf("expected AI-detected focusBox w=0.6, got %+v", done.FocusBox)
 	}
 	// Primary asset receives the AI FocusBox; intermediate sequence assets must NOT inherit it.
-	if primaryBox, _, _ := w.repo.captureRenderContext(w.ctx, w.org, *done.AssetID); len(primaryBox) == 0 || primaryBox["w"] != 0.6 {
+	if primaryBox, _, _ := w.repo.captureRenderContext(testFixtureCtx(w.ctx), w.org, *done.AssetID); len(primaryBox) == 0 || primaryBox["w"] != 0.6 {
 		t.Fatalf("primary asset focusBox=%+v", primaryBox)
 	}
-	if interBox, _, _ := w.repo.captureRenderContext(w.ctx, w.org, done.SequenceAssetIDs[0]); interBox != nil {
+	if interBox, _, _ := w.repo.captureRenderContext(testFixtureCtx(w.ctx), w.org, done.SequenceAssetIDs[0]); interBox != nil {
 		t.Fatalf("intermediate sequence asset should not inherit final FocusBox, got %+v", interBox)
 	}
 

@@ -296,7 +296,7 @@ func TestSocialSetsPlatform(t *testing.T) {
 			PostingSlots: &evening, TimeZone: ptr("Europe/Paris")}); err != nil {
 			t.Fatal(err)
 		}
-		post, err := db.Client.ScheduledPost.Get(ctx, queued.ID)
+		post, err := db.Client.ScheduledPost.Get(testFixtureCtx(ctx), queued.ID)
 		if err != nil || !post.ScheduledFor.Equal(queued.ScheduledFor) {
 			t.Fatalf("changing the template moved a scheduled post: %v err=%v", post, err)
 		}
@@ -362,13 +362,13 @@ func TestSocialSetsPlatform(t *testing.T) {
 		}
 		// Its accounts are listed for its owner alone, never for an API key.
 		connect("threads", &private.ID)
-		all, err := db.Client.ChannelConnection.Query().Where(channelconnection.OrganizationID(org)).All(ctx)
+		all, err := db.Client.ChannelConnection.Query().Where(channelconnection.OrganizationID(org)).All(testFixtureCtx(ctx))
 		if err != nil {
 			t.Fatal(err)
 		}
 		exec(`UPDATE channel_connection SET "socialSetId"=NULL WHERE id=$1`, ids["linkedin"])
 		defer exec(`UPDATE channel_connection SET "socialSetId"=$2 WHERE id=$1`, ids["linkedin"], defaultSet.ID)
-		all, err = db.Client.ChannelConnection.Query().Where(channelconnection.OrganizationID(org)).All(ctx)
+		all, err = db.Client.ChannelConnection.Query().Where(channelconnection.OrganizationID(org)).All(testFixtureCtx(ctx))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -417,7 +417,7 @@ func TestSocialSetsPlatform(t *testing.T) {
 	})
 
 	t.Run("the Channels page counts queued posts and removes an account in no brand", func(t *testing.T) {
-		connections, err := db.Client.ChannelConnection.Query().Where(channelconnection.OrganizationID(org)).All(ctx)
+		connections, err := db.Client.ChannelConnection.Query().Where(channelconnection.OrganizationID(org)).All(testFixtureCtx(ctx))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -428,7 +428,7 @@ func TestSocialSetsPlatform(t *testing.T) {
 		// The brand already has an X account, so a second one joins no brand.
 		connect("x", nil)
 		spare, err := db.Client.ChannelConnection.Query().Where(channelconnection.OrganizationID(org),
-			channelconnection.SocialSetIDIsNil(), channelconnection.StatusEQ(channelconnection.StatusACTIVE)).Only(ctx)
+			channelconnection.SocialSetIDIsNil(), channelconnection.StatusEQ(channelconnection.StatusACTIVE)).Only(testFixtureCtx(ctx))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -439,7 +439,7 @@ func TestSocialSetsPlatform(t *testing.T) {
 		if err != nil || len(removal.CancelledPostIDs) != 0 {
 			t.Fatalf("removal=%+v err=%v", removal, err)
 		}
-		if removed, _ := db.Client.ChannelConnection.Get(ctx, spare.ID); removed.Status != channelconnection.StatusDISABLED {
+		if removed, _ := db.Client.ChannelConnection.Get(testFixtureCtx(ctx), spare.ID); removed.Status != channelconnection.StatusDISABLED {
 			t.Fatalf("the removed account is %s", removed.Status)
 		}
 		if _, err := repo.RemoveChannelAccount(ctx, admin, spare.ID); !errors.Is(err, publishing.ErrNotFound) {
@@ -452,8 +452,8 @@ func TestSocialSetsPlatform(t *testing.T) {
 		if err != nil || len(removal.CancelledPostIDs) < 5 {
 			t.Fatalf("removal=%+v err=%v", removal, err)
 		}
-		post, _ := db.Client.ScheduledPost.Get(ctx, queued.ID)
-		connection, _ := db.Client.ChannelConnection.Get(ctx, ids["x"])
+		post, _ := db.Client.ScheduledPost.Get(testFixtureCtx(ctx), queued.ID)
+		connection, _ := db.Client.ChannelConnection.Get(testFixtureCtx(ctx), ids["x"])
 		if post.Status != scheduledpost.StatusCANCELLED || connection.Status != channelconnection.StatusDISABLED {
 			t.Fatalf("post=%s connection=%s", post.Status, connection.Status)
 		}
@@ -465,13 +465,13 @@ func TestSocialSetsPlatform(t *testing.T) {
 	})
 
 	t.Run("a provider callback revokes an account without waiting for a post", func(t *testing.T) {
-		connection, err := db.Client.ChannelConnection.Get(ctx, ids["linkedin"])
+		connection, err := db.Client.ChannelConnection.Get(testFixtureCtx(ctx), ids["linkedin"])
 		if err != nil {
 			t.Fatal(err)
 		}
 		// Posts the previous removal cancelled give this account a queue.
 		queued, err := db.Client.ScheduledPost.Query().Where(scheduledpost.ChannelConnectionID(ids["x"]),
-			scheduledpost.StatusEQ(scheduledpost.StatusCANCELLED)).Limit(3).All(ctx)
+			scheduledpost.StatusEQ(scheduledpost.StatusCANCELLED)).Limit(3).All(testFixtureCtx(ctx))
 		if err != nil || len(queued) != 3 {
 			t.Fatalf("queued=%d err=%v", len(queued), err)
 		}
@@ -480,44 +480,44 @@ func TestSocialSetsPlatform(t *testing.T) {
 		}
 		// A member's removal refuses this; the provider's request cannot wait for it.
 		publishingPost := queued[0].ID
-		if err := db.Client.ScheduledPost.UpdateOneID(publishingPost).SetStatus(scheduledpost.StatusPROCESSING).Exec(ctx); err != nil {
+		if err := db.Client.ScheduledPost.UpdateOneID(publishingPost).SetStatus(scheduledpost.StatusPROCESSING).Exec(testFixtureCtx(ctx)); err != nil {
 			t.Fatal(err)
 		}
 		connect("x", nil)
 		other, err := db.Client.ChannelConnection.Query().Where(channelconnection.OrganizationID(org),
-			channelconnection.StatusEQ(channelconnection.StatusACTIVE), channelconnection.IDNEQ(connection.ID)).First(ctx)
+			channelconnection.StatusEQ(channelconnection.StatusACTIVE), channelconnection.IDNEQ(connection.ID)).First(testFixtureCtx(ctx))
 		if err != nil {
 			t.Fatal(err)
 		}
 		seedAnalytics := func(id string) {
 			t.Helper()
-			if exists, _ := db.Client.AnalyticsAccount.Query().Where(analyticsaccount.ID(id)).Exist(ctx); !exists {
-				db.Client.AnalyticsAccount.Create().SetID(id).SetOrganizationID(org).ExecX(ctx)
+			if exists, _ := db.Client.AnalyticsAccount.Query().Where(analyticsaccount.ID(id)).Exist(testFixtureCtx(ctx)); !exists {
+				db.Client.AnalyticsAccount.Create().SetID(id).SetOrganizationID(org).ExecX(testFixtureCtx(ctx))
 			}
 			db.Client.AnalyticsSnapshot.Create().SetID(cuid.New()).SetOrganizationID(org).SetConnectionID(id).SetSubjectID(id).
 				SetKind(analyticssnapshot.KindAccount).SetObservedAt(time.Now()).SetCounters(map[string]float64{"followers": 1}).
-				SetPayloadHash(cuid.New()).ExecX(ctx)
+				SetPayloadHash(cuid.New()).ExecX(testFixtureCtx(ctx))
 			db.Client.AnalyticsPost.Create().SetID(cuid.New()).SetOrganizationID(org).SetConnectionID(id).SetRemoteID(cuid.New()).
-				SetPublishedAt(time.Now()).ExecX(ctx)
+				SetPublishedAt(time.Now()).ExecX(testFixtureCtx(ctx))
 			db.Client.PlatformSocialObservation.Create().SetID(cuid.New()).SetOrganizationID(org).SetSocialSetID(defaultSet.ID).
 				SetConnectionID(id).SetSubjectID(id).SetKind(platformsocialobservation.KindAccount).SetPlatform("linkedin").
-				SetDay(time.Now()).SetStatus(platformsocialobservation.StatusAvailable).ExecX(ctx)
+				SetDay(time.Now()).SetStatus(platformsocialobservation.StatusAvailable).ExecX(testFixtureCtx(ctx))
 		}
 		seedAnalytics(connection.ID)
 		seedAnalytics(other.ID)
 		analyticsRows := func(id string) int {
 			t.Helper()
-			accounts := db.Client.AnalyticsAccount.Query().Where(analyticsaccount.ID(id)).CountX(ctx)
-			snapshots := db.Client.AnalyticsSnapshot.Query().Where(analyticssnapshot.ConnectionID(id)).CountX(ctx)
-			posts := db.Client.AnalyticsPost.Query().Where(analyticspost.ConnectionID(id)).CountX(ctx)
-			observations := db.Client.PlatformSocialObservation.Query().Where(platformsocialobservation.ConnectionID(id)).CountX(ctx)
+			accounts := db.Client.AnalyticsAccount.Query().Where(analyticsaccount.ID(id)).CountX(testFixtureCtx(ctx))
+			snapshots := db.Client.AnalyticsSnapshot.Query().Where(analyticssnapshot.ConnectionID(id)).CountX(testFixtureCtx(ctx))
+			posts := db.Client.AnalyticsPost.Query().Where(analyticspost.ConnectionID(id)).CountX(testFixtureCtx(ctx))
+			observations := db.Client.PlatformSocialObservation.Query().Where(platformsocialobservation.ConnectionID(id)).CountX(testFixtureCtx(ctx))
 			return accounts + snapshots + posts + observations
 		}
 		cancelled, err := repo.RevokeProviderConnections(ctx, []string{connection.ExternalAccountID}, "CONFIRM-CODE")
 		if err != nil || len(cancelled) != len(queued)-1 || slices.Contains(cancelled, publishingPost) {
 			t.Fatalf("cancelled=%v of %d err=%v", cancelled, len(queued), err)
 		}
-		revoked, err := db.Client.ChannelConnection.Get(ctx, connection.ID)
+		revoked, err := db.Client.ChannelConnection.Get(testFixtureCtx(ctx), connection.ID)
 		if err != nil || revoked.Status != channelconnection.StatusREVOKED || revoked.DisplayName != nil ||
 			revoked.Handle != nil || revoked.AvatarURL != nil {
 			t.Fatalf("revoked=%+v err=%v", revoked, err)
@@ -525,26 +525,26 @@ func TestSocialSetsPlatform(t *testing.T) {
 		if left, kept := analyticsRows(connection.ID), analyticsRows(other.ID); left != 0 || kept != 4 {
 			t.Fatalf("analytics left on the revoked account=%d, on the other account=%d", left, kept)
 		}
-		if post, _ := db.Client.ScheduledPost.Get(ctx, publishingPost); post.Status != scheduledpost.StatusPROCESSING {
+		if post, _ := db.Client.ScheduledPost.Get(testFixtureCtx(ctx), publishingPost); post.Status != scheduledpost.StatusPROCESSING {
 			t.Fatalf("the publishing post became %s", post.Status)
 		}
-		if untouched, _ := db.Client.ChannelConnection.Get(ctx, other.ID); untouched.Status != channelconnection.StatusACTIVE {
+		if untouched, _ := db.Client.ChannelConnection.Get(testFixtureCtx(ctx), other.ID); untouched.Status != channelconnection.StatusACTIVE {
 			t.Fatalf("another account became %s", untouched.Status)
 		}
 		if connection.SocialSetID != nil {
-			set, err := db.Client.SocialSet.Get(ctx, *connection.SocialSetID)
+			set, err := db.Client.SocialSet.Get(testFixtureCtx(ctx), *connection.SocialSetID)
 			if err != nil || slices.Contains(set.DefaultPlatforms, connection.Platform) {
 				t.Fatalf("defaults=%v err=%v", set.DefaultPlatforms, err)
 			}
 		}
-		logged, err := db.Client.AuditLog.Query().Where(auditlog.Action("product.channel_account_revoked"), auditlog.EntityID(connection.ID)).Only(ctx)
+		logged, err := db.Client.AuditLog.Query().Where(auditlog.Action("product.channel_account_revoked"), auditlog.EntityID(connection.ID)).Only(testFixtureCtx(ctx))
 		if err != nil || logged.Metadata["confirmationCode"] != "CONFIRM-CODE" || logged.Metadata["actorSource"] != "callback" {
 			t.Fatalf("audit=%+v err=%v", logged, err)
 		}
 		if again, err := repo.RevokeProviderConnections(ctx, []string{connection.ExternalAccountID}, "SECOND"); err != nil || len(again) != 0 {
 			t.Fatalf("a retry did more work: %v err=%v", again, err)
 		}
-		if err := db.Client.ScheduledPost.UpdateOneID(publishingPost).SetStatus(scheduledpost.StatusCANCELLED).Exec(ctx); err != nil {
+		if err := db.Client.ScheduledPost.UpdateOneID(publishingPost).SetStatus(scheduledpost.StatusCANCELLED).Exec(testFixtureCtx(ctx)); err != nil {
 			t.Fatal(err)
 		}
 	})
@@ -763,7 +763,7 @@ func TestMoveConnectedAccountBetweenProfiles(t *testing.T) {
 			if err := <-done; !errors.Is(err, publishing.ErrForbidden) {
 				t.Fatalf("revoked admin moved the account: %v", err)
 			}
-			connection := w.db.Client.ChannelConnection.GetX(ctx, account)
+			connection := w.db.Client.ChannelConnection.GetX(testFixtureCtx(ctx), account)
 			unchanged, err := repo.GetSocialSet(ctx, owner, source.ID)
 			if err != nil || *connection.SocialSetID != source.ID || !slices.Contains(unchanged.DefaultPlatforms, "linkedin") {
 				t.Fatalf("denied move changed defaults: %+v %v", unchanged, err)
@@ -871,7 +871,7 @@ func TestMoveConnectedAccountBetweenProfiles(t *testing.T) {
 	if err := move(owner, destination.ID); err != nil {
 		t.Fatalf("replay=%v", err)
 	}
-	connection, err := w.db.Client.ChannelConnection.Get(ctx, account)
+	connection, err := w.db.Client.ChannelConnection.Get(testFixtureCtx(ctx), account)
 	if err != nil || connection.Status != channelconnection.StatusACTIVE || connection.SecretReference != "test-only" || *connection.SocialSetID != destination.ID {
 		t.Fatalf("connection=%+v err=%v", connection, err)
 	}
@@ -883,11 +883,11 @@ func TestMoveConnectedAccountBetweenProfiles(t *testing.T) {
 	if err != nil || stored.SocialSetID == nil || *stored.SocialSetID != source.ID {
 		t.Fatalf("draft=%+v err=%v", stored, err)
 	}
-	published, err := w.db.Client.ScheduledPost.Get(ctx, post)
+	published, err := w.db.Client.ScheduledPost.Get(testFixtureCtx(ctx), post)
 	if err != nil || *published.SocialSetID != source.ID || published.Status != scheduledpost.StatusPUBLISHED {
 		t.Fatalf("post=%+v err=%v", published, err)
 	}
-	audits, err := w.db.Client.AuditLog.Query().Where(auditlog.OrganizationID(w.org), auditlog.Action("product.social_set_account_moved")).Count(ctx)
+	audits, err := w.db.Client.AuditLog.Query().Where(auditlog.OrganizationID(w.org), auditlog.Action("product.social_set_account_moved")).Count(testFixtureCtx(ctx))
 	if err != nil || audits != 1 {
 		t.Fatalf("audit count=%d err=%v", audits, err)
 	}
