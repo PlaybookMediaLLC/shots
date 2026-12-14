@@ -1,0 +1,28 @@
+Closes #812
+
+## Summary
+- **Calm empty canvas (`<= 20` controls):** Preserved `EditorLayout` empty-inspector hiding and compact outer rail; updated `DesignTabContent` (`panel-tabs.tsx`) to render a focused `EmptyDesignStart` (`Templates`, `+ Add Text`, collapsed `Quick Presets`) when `!hasContent` while keeping `PresetLibrarySection` open across screenshot replacement. Measured empty `/editor`: **17** total editor controls, **3** header controls, **0** disabled header buttons, **0** Inspector panels.
+- **Collapsed-by-default progressive disclosure (`<= 35` controls/tab):** Set `SectionWrapper` default to `defaultOpen = false` and audited callers across `Design`, `Frame`, `BG`, `Edit`, and `Motion` (`QuickTemplatesSection`, `BrandSection`, `TextSection`, `PresetLibrarySection`, `MotionPanel`, `MediaSections`) so only the top 2–3 essential sections open per tab and header action controls (`Add`, `New`, `Save`, `Templates`) use `32px` (`h-8`) / `12px` (`text-xs`) targets. Measured loaded: **24** Compose controls, **25** Inspector controls.
+- **Curated `BG` tab (`BackgroundSection.tsx`):** Capped initial render to curated picks (`12` Magic Gradients, `12` Classic, `6` Mesh, `8` per image category) via `selectCuratedKeys` (keeping the active selection visible) with explicit `"Show all …"` expanders; tightened `Custom Background` 3-col tiles so `"Transparent"` never overflows its border at 16px root scale. Measured `BG` tab: **12** Magic swatches + `Show all` visible (**33** total controls).
+- **Consolidated `EditorHeader` (`<= 10` controls) & visible `Publish` label:** Consolidated `Rulers`, `Ruler interval`, `Grid`, `Snap while dragging`, `Rule of thirds`, `Safe zone`, `Include guides in exports`, and `Keyboard shortcuts` into the `View` menu (eliminating the `invisible w-16` 64px dead gap and duplicate `More` shortcut entry), added `data-testid="editor-header"`, and changed `PublishButton.tsx:199` from `hidden xl:inline` → `hidden lg:inline`. Measured loaded header: **9** controls, `"Publish"` label visible at `1280×800` (`45×19.5px`).
+- **Docked AI trigger & native 16px desktop scale:** Replaced the `fixed bottom-20` floating `Ask AI about this layer` chip with `#editor-inspector-ai-slot` portal (re-syncing cleanly across Inspector tab switches via `useEditorPanels`); removed the `font-size: 80%` desktop root scale hack in `platform-shell.css` and wrapped text color swatches (`text-overlay-controls.tsx`) for **0px** horizontal overflow at `1280×800` & `1440×900`.
+- **Preserved `#832`/`#836` behavior:** Kept `EditorLayout` empty-inspector hiding, compact editor sidebar rail, and `EditorHeader` `View` menu structure intact with zero Wave 1 file collisions.
+
+## Before & After Screenshots
+| Surface | Before (`develop`) | After (this PR) |
+| --- | --- | --- |
+| Empty `/editor` at `1280×800` (`17` total controls, `3` header controls, `0` Inspector panels) | ![before editor desktop](https://raw.githubusercontent.com/PlaybookMediaLLC/shots/pr-assets/milestone-4-screenshots/before/03-editor-desktop.png) | ![after empty editor 1280](https://raw.githubusercontent.com/PlaybookMediaLLC/shots/pr-assets/milestone-4-screenshots/ux-4/empty-editor-1280x800.png) |
+| Loaded `/editor` at `1280×800` (collapsed-by-default panels, visible `"Publish"` label, `9` header controls) | ![before editor desktop](https://raw.githubusercontent.com/PlaybookMediaLLC/shots/pr-assets/milestone-4-screenshots/before/03-editor-desktop.png) | ![after loaded editor 1280](https://raw.githubusercontent.com/PlaybookMediaLLC/shots/pr-assets/milestone-4-screenshots/ux-4/loaded-editor-1280x800.png) |
+| Loaded `/editor` at `1440×900` with consolidated `View` menu open | *(scattered guide/shortcut controls)* | ![after view menu 1440](https://raw.githubusercontent.com/PlaybookMediaLLC/shots/pr-assets/milestone-4-screenshots/ux-4/loaded-editor-view-menu-1440x900.png) |
+| `BG` tab at `1280×800` (curated picks + `"Show all"` expander instead of 235+ swatches) | *(235+ swatches rendered open)* | ![after bg tab curated](https://raw.githubusercontent.com/PlaybookMediaLLC/shots/pr-assets/milestone-4-screenshots/ux-4/bg-tab-curated-1280x800.png) |
+| Bottom of canvas at `1280×800` (docked AI trigger, zero floating-chip collision over `Animate`) | *(floating `fixed bottom-20` AI chip)* | ![after bottom canvas no collision](https://raw.githubusercontent.com/PlaybookMediaLLC/shots/pr-assets/milestone-4-screenshots/ux-4/bottom-canvas-no-collision-1280x800.png) |
+
+## Verification
+- Branch: `feat/ux-4-editor-declutter` @ `f9f72723ab` (19 files changed, 897 insertions, 351 deletions)
+- `node verification/change-impact.mjs --files ...` → Tier 1 (19 files, 0 golden paths)
+- `npm run build:sdk`, `npm run format:check`, `eslint --max-warnings=0` (all 19 changed TS/TSX files), `npm run typecheck` (all 5 workspaces) → PASS (0 errors, 0 warnings)
+- `npx tsx --test test/editor-sections.test.ts` (in `clients/apps/web`) → PASS (8/8)
+- `npm run test:server` → PASS (138/138)
+- `make verify-golden-paths` → PASS (Registry 14/16/4/15/194, Arch 2878 files 0 violations, SMT 5/5, Formal 4/4 + 4/4 defective, Integrity 103/0, Self-tests 23/23)
+- Live authenticated headless Chromium verification (`1280×800` and `1440×900`): `rootFontSize=16`, `emptyScrollWidth1280=1280`, `loadedScrollWidth1280=1280`, `loadedScrollWidth1440=1440`, `inspectorHorizontalOverflowPx=0`, `pageErrorCount=0`, `fixedBottomAiChips=0`, `publishLabelVisibleAt1280=true`; updated `editor-ux.spec.ts`, `editor-adversarial.spec.ts`, and `editor-live-regressions.spec.ts` (full Docker E2E suite not executed in lightweight-mock VM).
+- Note: Demo video intentionally omitted per Milestone 4 instruction; before/after screenshots embedded above.
