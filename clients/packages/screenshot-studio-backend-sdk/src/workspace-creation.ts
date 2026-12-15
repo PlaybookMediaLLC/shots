@@ -29,8 +29,12 @@ export const workspaceCreationLogoSchema = z
   .url({ protocol: /^https?$/ })
   .max(2048)
   .refine((value) => {
-    const url = new URL(value)
-    return !url.username && !url.password
+    try {
+      const url = new URL(value)
+      return !url.username && !url.password
+    } catch {
+      return false
+    }
   }, 'Logo URLs must not contain credentials.')
 
 /** Where a workspace's creator heard about Shots, as the backend's platform_signup_source stores it. */

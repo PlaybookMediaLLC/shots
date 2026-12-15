@@ -172,17 +172,33 @@ export function FontPicker({ label, value, onChange }: { label: string; value: s
                   value={family}
                   onChange={(event) => setFamily(event.target.value)}
                   placeholder="e.g. Noto Sans JP"
-                  list={`${id}-suggestions`}
                   className="h-8 min-w-0 flex-1 rounded-md border border-foreground/10 bg-foreground/[0.035] px-2 text-xs outline-none"
                 />
-                <datalist id={`${id}-suggestions`}>
-                  {SUGGESTED_GOOGLE_FONTS.map((name) => (
-                    <SelectItem key={name} value={name} />
-                  ))}
-                </datalist>
                 <Button variant="custom" size={null} type="submit" disabled={busy || !family.trim()} className="h-8 rounded-md bg-foreground px-2.5 text-[0.6875rem] text-background disabled:opacity-40">
                   Add
                 </Button>
+              </div>
+              <div className="flex flex-wrap gap-1" role="group" aria-label="Suggested Google Fonts">
+                {SUGGESTED_GOOGLE_FONTS.filter(
+                  (name) => !family.trim() || name.toLowerCase().includes(family.trim().toLowerCase())
+                )
+                  .slice(0, 6)
+                  .map((name) => (
+                    <Button
+                      key={name}
+                      variant="custom"
+                      size={null}
+                      type="button"
+                      disabled={busy}
+                      onClick={() => {
+                        setFamily(name)
+                        void addGoogle(name)
+                      }}
+                      className="rounded-md border border-foreground/10 bg-foreground/[0.03] px-1.5 py-0.5 text-[0.625rem] text-foreground/80 hover:bg-foreground/[0.08] disabled:opacity-40"
+                    >
+                      {name}
+                    </Button>
+                  ))}
               </div>
               <p className="text-[0.625rem] leading-snug text-muted-foreground">Noto fonts cover Japanese, Korean, Chinese, Arabic, Hebrew, and other scripts.</p>
             </form>

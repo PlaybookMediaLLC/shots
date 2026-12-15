@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"time"
 
+	"entgo.io/ent/dialect"
+	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/socialinboxreply"
@@ -18,6 +20,7 @@ type SocialInboxReplyCreate struct {
 	config
 	mutation *SocialInboxReplyMutation
 	hooks    []Hook
+	conflict []sql.ConflictOption
 }
 
 // SetOrganizationID sets the "organization_id" field.
@@ -203,7 +206,9 @@ func (_c *SocialInboxReplyCreate) Mutation() *SocialInboxReplyMutation {
 
 // Save creates the SocialInboxReply in the database.
 func (_c *SocialInboxReplyCreate) Save(ctx context.Context) (*SocialInboxReply, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -230,7 +235,7 @@ func (_c *SocialInboxReplyCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *SocialInboxReplyCreate) defaults() {
+func (_c *SocialInboxReplyCreate) defaults() error {
 	if _, ok := _c.mutation.ParentRemotePostID(); !ok {
 		v := socialinboxreply.DefaultParentRemotePostID
 		_c.mutation.SetParentRemotePostID(v)
@@ -248,13 +253,20 @@ func (_c *SocialInboxReplyCreate) defaults() {
 		_c.mutation.SetStatus(v)
 	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if socialinboxreply.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized socialinboxreply.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := socialinboxreply.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
 	if _, ok := _c.mutation.UpdatedAt(); !ok {
+		if socialinboxreply.DefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized socialinboxreply.DefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := socialinboxreply.DefaultUpdatedAt()
 		_c.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -328,6 +340,7 @@ func (_c *SocialInboxReplyCreate) createSpec() (*SocialInboxReply, *sqlgraph.Cre
 		_node = &SocialInboxReply{config: _c.config}
 		_spec = sqlgraph.NewCreateSpec(socialinboxreply.Table, sqlgraph.NewFieldSpec(socialinboxreply.FieldID, field.TypeString))
 	)
+	_spec.OnConflict = _c.conflict
 	if id, ok := _c.mutation.ID(); ok {
 		_node.ID = id
 		_spec.ID.Value = id
@@ -395,11 +408,543 @@ func (_c *SocialInboxReplyCreate) createSpec() (*SocialInboxReply, *sqlgraph.Cre
 	return _node, _spec
 }
 
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.SocialInboxReply.Create().
+//		SetOrganizationID(v).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.SocialInboxReplyUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *SocialInboxReplyCreate) OnConflict(opts ...sql.ConflictOption) *SocialInboxReplyUpsertOne {
+	_c.conflict = opts
+	return &SocialInboxReplyUpsertOne{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.SocialInboxReply.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *SocialInboxReplyCreate) OnConflictColumns(columns ...string) *SocialInboxReplyUpsertOne {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &SocialInboxReplyUpsertOne{
+		create: _c,
+	}
+}
+
+type (
+	// SocialInboxReplyUpsertOne is the builder for "upsert"-ing
+	//  one SocialInboxReply node.
+	SocialInboxReplyUpsertOne struct {
+		create *SocialInboxReplyCreate
+	}
+
+	// SocialInboxReplyUpsert is the "OnConflict" setter.
+	SocialInboxReplyUpsert struct {
+		*sql.UpdateSet
+	}
+)
+
+// SetSocialSetID sets the "social_set_id" field.
+func (u *SocialInboxReplyUpsert) SetSocialSetID(v string) *SocialInboxReplyUpsert {
+	u.Set(socialinboxreply.FieldSocialSetID, v)
+	return u
+}
+
+// UpdateSocialSetID sets the "social_set_id" field to the value that was provided on create.
+func (u *SocialInboxReplyUpsert) UpdateSocialSetID() *SocialInboxReplyUpsert {
+	u.SetExcluded(socialinboxreply.FieldSocialSetID)
+	return u
+}
+
+// ClearSocialSetID clears the value of the "social_set_id" field.
+func (u *SocialInboxReplyUpsert) ClearSocialSetID() *SocialInboxReplyUpsert {
+	u.SetNull(socialinboxreply.FieldSocialSetID)
+	return u
+}
+
+// SetScheduledPostID sets the "scheduled_post_id" field.
+func (u *SocialInboxReplyUpsert) SetScheduledPostID(v string) *SocialInboxReplyUpsert {
+	u.Set(socialinboxreply.FieldScheduledPostID, v)
+	return u
+}
+
+// UpdateScheduledPostID sets the "scheduled_post_id" field to the value that was provided on create.
+func (u *SocialInboxReplyUpsert) UpdateScheduledPostID() *SocialInboxReplyUpsert {
+	u.SetExcluded(socialinboxreply.FieldScheduledPostID)
+	return u
+}
+
+// ClearScheduledPostID clears the value of the "scheduled_post_id" field.
+func (u *SocialInboxReplyUpsert) ClearScheduledPostID() *SocialInboxReplyUpsert {
+	u.SetNull(socialinboxreply.FieldScheduledPostID)
+	return u
+}
+
+// SetChannelConnectionID sets the "channel_connection_id" field.
+func (u *SocialInboxReplyUpsert) SetChannelConnectionID(v string) *SocialInboxReplyUpsert {
+	u.Set(socialinboxreply.FieldChannelConnectionID, v)
+	return u
+}
+
+// UpdateChannelConnectionID sets the "channel_connection_id" field to the value that was provided on create.
+func (u *SocialInboxReplyUpsert) UpdateChannelConnectionID() *SocialInboxReplyUpsert {
+	u.SetExcluded(socialinboxreply.FieldChannelConnectionID)
+	return u
+}
+
+// SetPlatform sets the "platform" field.
+func (u *SocialInboxReplyUpsert) SetPlatform(v string) *SocialInboxReplyUpsert {
+	u.Set(socialinboxreply.FieldPlatform, v)
+	return u
+}
+
+// UpdatePlatform sets the "platform" field to the value that was provided on create.
+func (u *SocialInboxReplyUpsert) UpdatePlatform() *SocialInboxReplyUpsert {
+	u.SetExcluded(socialinboxreply.FieldPlatform)
+	return u
+}
+
+// SetRemoteCommentID sets the "remote_comment_id" field.
+func (u *SocialInboxReplyUpsert) SetRemoteCommentID(v string) *SocialInboxReplyUpsert {
+	u.Set(socialinboxreply.FieldRemoteCommentID, v)
+	return u
+}
+
+// UpdateRemoteCommentID sets the "remote_comment_id" field to the value that was provided on create.
+func (u *SocialInboxReplyUpsert) UpdateRemoteCommentID() *SocialInboxReplyUpsert {
+	u.SetExcluded(socialinboxreply.FieldRemoteCommentID)
+	return u
+}
+
+// SetParentRemotePostID sets the "parent_remote_post_id" field.
+func (u *SocialInboxReplyUpsert) SetParentRemotePostID(v string) *SocialInboxReplyUpsert {
+	u.Set(socialinboxreply.FieldParentRemotePostID, v)
+	return u
+}
+
+// UpdateParentRemotePostID sets the "parent_remote_post_id" field to the value that was provided on create.
+func (u *SocialInboxReplyUpsert) UpdateParentRemotePostID() *SocialInboxReplyUpsert {
+	u.SetExcluded(socialinboxreply.FieldParentRemotePostID)
+	return u
+}
+
+// SetAuthorHandle sets the "author_handle" field.
+func (u *SocialInboxReplyUpsert) SetAuthorHandle(v string) *SocialInboxReplyUpsert {
+	u.Set(socialinboxreply.FieldAuthorHandle, v)
+	return u
+}
+
+// UpdateAuthorHandle sets the "author_handle" field to the value that was provided on create.
+func (u *SocialInboxReplyUpsert) UpdateAuthorHandle() *SocialInboxReplyUpsert {
+	u.SetExcluded(socialinboxreply.FieldAuthorHandle)
+	return u
+}
+
+// SetAuthorName sets the "author_name" field.
+func (u *SocialInboxReplyUpsert) SetAuthorName(v string) *SocialInboxReplyUpsert {
+	u.Set(socialinboxreply.FieldAuthorName, v)
+	return u
+}
+
+// UpdateAuthorName sets the "author_name" field to the value that was provided on create.
+func (u *SocialInboxReplyUpsert) UpdateAuthorName() *SocialInboxReplyUpsert {
+	u.SetExcluded(socialinboxreply.FieldAuthorName)
+	return u
+}
+
+// SetBody sets the "body" field.
+func (u *SocialInboxReplyUpsert) SetBody(v string) *SocialInboxReplyUpsert {
+	u.Set(socialinboxreply.FieldBody, v)
+	return u
+}
+
+// UpdateBody sets the "body" field to the value that was provided on create.
+func (u *SocialInboxReplyUpsert) UpdateBody() *SocialInboxReplyUpsert {
+	u.SetExcluded(socialinboxreply.FieldBody)
+	return u
+}
+
+// SetRemoteURL sets the "remote_url" field.
+func (u *SocialInboxReplyUpsert) SetRemoteURL(v string) *SocialInboxReplyUpsert {
+	u.Set(socialinboxreply.FieldRemoteURL, v)
+	return u
+}
+
+// UpdateRemoteURL sets the "remote_url" field to the value that was provided on create.
+func (u *SocialInboxReplyUpsert) UpdateRemoteURL() *SocialInboxReplyUpsert {
+	u.SetExcluded(socialinboxreply.FieldRemoteURL)
+	return u
+}
+
+// ClearRemoteURL clears the value of the "remote_url" field.
+func (u *SocialInboxReplyUpsert) ClearRemoteURL() *SocialInboxReplyUpsert {
+	u.SetNull(socialinboxreply.FieldRemoteURL)
+	return u
+}
+
+// SetStatus sets the "status" field.
+func (u *SocialInboxReplyUpsert) SetStatus(v socialinboxreply.Status) *SocialInboxReplyUpsert {
+	u.Set(socialinboxreply.FieldStatus, v)
+	return u
+}
+
+// UpdateStatus sets the "status" field to the value that was provided on create.
+func (u *SocialInboxReplyUpsert) UpdateStatus() *SocialInboxReplyUpsert {
+	u.SetExcluded(socialinboxreply.FieldStatus)
+	return u
+}
+
+// SetRepliedAt sets the "replied_at" field.
+func (u *SocialInboxReplyUpsert) SetRepliedAt(v time.Time) *SocialInboxReplyUpsert {
+	u.Set(socialinboxreply.FieldRepliedAt, v)
+	return u
+}
+
+// UpdateRepliedAt sets the "replied_at" field to the value that was provided on create.
+func (u *SocialInboxReplyUpsert) UpdateRepliedAt() *SocialInboxReplyUpsert {
+	u.SetExcluded(socialinboxreply.FieldRepliedAt)
+	return u
+}
+
+// ClearRepliedAt clears the value of the "replied_at" field.
+func (u *SocialInboxReplyUpsert) ClearRepliedAt() *SocialInboxReplyUpsert {
+	u.SetNull(socialinboxreply.FieldRepliedAt)
+	return u
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *SocialInboxReplyUpsert) SetUpdatedAt(v time.Time) *SocialInboxReplyUpsert {
+	u.Set(socialinboxreply.FieldUpdatedAt, v)
+	return u
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *SocialInboxReplyUpsert) UpdateUpdatedAt() *SocialInboxReplyUpsert {
+	u.SetExcluded(socialinboxreply.FieldUpdatedAt)
+	return u
+}
+
+// UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
+// Using this option is equivalent to using:
+//
+//	client.SocialInboxReply.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(socialinboxreply.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *SocialInboxReplyUpsertOne) UpdateNewValues() *SocialInboxReplyUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		if _, exists := u.create.mutation.ID(); exists {
+			s.SetIgnore(socialinboxreply.FieldID)
+		}
+		if _, exists := u.create.mutation.OrganizationID(); exists {
+			s.SetIgnore(socialinboxreply.FieldOrganizationID)
+		}
+		if _, exists := u.create.mutation.CreatedAt(); exists {
+			s.SetIgnore(socialinboxreply.FieldCreatedAt)
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.SocialInboxReply.Create().
+//	    OnConflict(sql.ResolveWithIgnore()).
+//	    Exec(ctx)
+func (u *SocialInboxReplyUpsertOne) Ignore() *SocialInboxReplyUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *SocialInboxReplyUpsertOne) DoNothing() *SocialInboxReplyUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the SocialInboxReplyCreate.OnConflict
+// documentation for more info.
+func (u *SocialInboxReplyUpsertOne) Update(set func(*SocialInboxReplyUpsert)) *SocialInboxReplyUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&SocialInboxReplyUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetSocialSetID sets the "social_set_id" field.
+func (u *SocialInboxReplyUpsertOne) SetSocialSetID(v string) *SocialInboxReplyUpsertOne {
+	return u.Update(func(s *SocialInboxReplyUpsert) {
+		s.SetSocialSetID(v)
+	})
+}
+
+// UpdateSocialSetID sets the "social_set_id" field to the value that was provided on create.
+func (u *SocialInboxReplyUpsertOne) UpdateSocialSetID() *SocialInboxReplyUpsertOne {
+	return u.Update(func(s *SocialInboxReplyUpsert) {
+		s.UpdateSocialSetID()
+	})
+}
+
+// ClearSocialSetID clears the value of the "social_set_id" field.
+func (u *SocialInboxReplyUpsertOne) ClearSocialSetID() *SocialInboxReplyUpsertOne {
+	return u.Update(func(s *SocialInboxReplyUpsert) {
+		s.ClearSocialSetID()
+	})
+}
+
+// SetScheduledPostID sets the "scheduled_post_id" field.
+func (u *SocialInboxReplyUpsertOne) SetScheduledPostID(v string) *SocialInboxReplyUpsertOne {
+	return u.Update(func(s *SocialInboxReplyUpsert) {
+		s.SetScheduledPostID(v)
+	})
+}
+
+// UpdateScheduledPostID sets the "scheduled_post_id" field to the value that was provided on create.
+func (u *SocialInboxReplyUpsertOne) UpdateScheduledPostID() *SocialInboxReplyUpsertOne {
+	return u.Update(func(s *SocialInboxReplyUpsert) {
+		s.UpdateScheduledPostID()
+	})
+}
+
+// ClearScheduledPostID clears the value of the "scheduled_post_id" field.
+func (u *SocialInboxReplyUpsertOne) ClearScheduledPostID() *SocialInboxReplyUpsertOne {
+	return u.Update(func(s *SocialInboxReplyUpsert) {
+		s.ClearScheduledPostID()
+	})
+}
+
+// SetChannelConnectionID sets the "channel_connection_id" field.
+func (u *SocialInboxReplyUpsertOne) SetChannelConnectionID(v string) *SocialInboxReplyUpsertOne {
+	return u.Update(func(s *SocialInboxReplyUpsert) {
+		s.SetChannelConnectionID(v)
+	})
+}
+
+// UpdateChannelConnectionID sets the "channel_connection_id" field to the value that was provided on create.
+func (u *SocialInboxReplyUpsertOne) UpdateChannelConnectionID() *SocialInboxReplyUpsertOne {
+	return u.Update(func(s *SocialInboxReplyUpsert) {
+		s.UpdateChannelConnectionID()
+	})
+}
+
+// SetPlatform sets the "platform" field.
+func (u *SocialInboxReplyUpsertOne) SetPlatform(v string) *SocialInboxReplyUpsertOne {
+	return u.Update(func(s *SocialInboxReplyUpsert) {
+		s.SetPlatform(v)
+	})
+}
+
+// UpdatePlatform sets the "platform" field to the value that was provided on create.
+func (u *SocialInboxReplyUpsertOne) UpdatePlatform() *SocialInboxReplyUpsertOne {
+	return u.Update(func(s *SocialInboxReplyUpsert) {
+		s.UpdatePlatform()
+	})
+}
+
+// SetRemoteCommentID sets the "remote_comment_id" field.
+func (u *SocialInboxReplyUpsertOne) SetRemoteCommentID(v string) *SocialInboxReplyUpsertOne {
+	return u.Update(func(s *SocialInboxReplyUpsert) {
+		s.SetRemoteCommentID(v)
+	})
+}
+
+// UpdateRemoteCommentID sets the "remote_comment_id" field to the value that was provided on create.
+func (u *SocialInboxReplyUpsertOne) UpdateRemoteCommentID() *SocialInboxReplyUpsertOne {
+	return u.Update(func(s *SocialInboxReplyUpsert) {
+		s.UpdateRemoteCommentID()
+	})
+}
+
+// SetParentRemotePostID sets the "parent_remote_post_id" field.
+func (u *SocialInboxReplyUpsertOne) SetParentRemotePostID(v string) *SocialInboxReplyUpsertOne {
+	return u.Update(func(s *SocialInboxReplyUpsert) {
+		s.SetParentRemotePostID(v)
+	})
+}
+
+// UpdateParentRemotePostID sets the "parent_remote_post_id" field to the value that was provided on create.
+func (u *SocialInboxReplyUpsertOne) UpdateParentRemotePostID() *SocialInboxReplyUpsertOne {
+	return u.Update(func(s *SocialInboxReplyUpsert) {
+		s.UpdateParentRemotePostID()
+	})
+}
+
+// SetAuthorHandle sets the "author_handle" field.
+func (u *SocialInboxReplyUpsertOne) SetAuthorHandle(v string) *SocialInboxReplyUpsertOne {
+	return u.Update(func(s *SocialInboxReplyUpsert) {
+		s.SetAuthorHandle(v)
+	})
+}
+
+// UpdateAuthorHandle sets the "author_handle" field to the value that was provided on create.
+func (u *SocialInboxReplyUpsertOne) UpdateAuthorHandle() *SocialInboxReplyUpsertOne {
+	return u.Update(func(s *SocialInboxReplyUpsert) {
+		s.UpdateAuthorHandle()
+	})
+}
+
+// SetAuthorName sets the "author_name" field.
+func (u *SocialInboxReplyUpsertOne) SetAuthorName(v string) *SocialInboxReplyUpsertOne {
+	return u.Update(func(s *SocialInboxReplyUpsert) {
+		s.SetAuthorName(v)
+	})
+}
+
+// UpdateAuthorName sets the "author_name" field to the value that was provided on create.
+func (u *SocialInboxReplyUpsertOne) UpdateAuthorName() *SocialInboxReplyUpsertOne {
+	return u.Update(func(s *SocialInboxReplyUpsert) {
+		s.UpdateAuthorName()
+	})
+}
+
+// SetBody sets the "body" field.
+func (u *SocialInboxReplyUpsertOne) SetBody(v string) *SocialInboxReplyUpsertOne {
+	return u.Update(func(s *SocialInboxReplyUpsert) {
+		s.SetBody(v)
+	})
+}
+
+// UpdateBody sets the "body" field to the value that was provided on create.
+func (u *SocialInboxReplyUpsertOne) UpdateBody() *SocialInboxReplyUpsertOne {
+	return u.Update(func(s *SocialInboxReplyUpsert) {
+		s.UpdateBody()
+	})
+}
+
+// SetRemoteURL sets the "remote_url" field.
+func (u *SocialInboxReplyUpsertOne) SetRemoteURL(v string) *SocialInboxReplyUpsertOne {
+	return u.Update(func(s *SocialInboxReplyUpsert) {
+		s.SetRemoteURL(v)
+	})
+}
+
+// UpdateRemoteURL sets the "remote_url" field to the value that was provided on create.
+func (u *SocialInboxReplyUpsertOne) UpdateRemoteURL() *SocialInboxReplyUpsertOne {
+	return u.Update(func(s *SocialInboxReplyUpsert) {
+		s.UpdateRemoteURL()
+	})
+}
+
+// ClearRemoteURL clears the value of the "remote_url" field.
+func (u *SocialInboxReplyUpsertOne) ClearRemoteURL() *SocialInboxReplyUpsertOne {
+	return u.Update(func(s *SocialInboxReplyUpsert) {
+		s.ClearRemoteURL()
+	})
+}
+
+// SetStatus sets the "status" field.
+func (u *SocialInboxReplyUpsertOne) SetStatus(v socialinboxreply.Status) *SocialInboxReplyUpsertOne {
+	return u.Update(func(s *SocialInboxReplyUpsert) {
+		s.SetStatus(v)
+	})
+}
+
+// UpdateStatus sets the "status" field to the value that was provided on create.
+func (u *SocialInboxReplyUpsertOne) UpdateStatus() *SocialInboxReplyUpsertOne {
+	return u.Update(func(s *SocialInboxReplyUpsert) {
+		s.UpdateStatus()
+	})
+}
+
+// SetRepliedAt sets the "replied_at" field.
+func (u *SocialInboxReplyUpsertOne) SetRepliedAt(v time.Time) *SocialInboxReplyUpsertOne {
+	return u.Update(func(s *SocialInboxReplyUpsert) {
+		s.SetRepliedAt(v)
+	})
+}
+
+// UpdateRepliedAt sets the "replied_at" field to the value that was provided on create.
+func (u *SocialInboxReplyUpsertOne) UpdateRepliedAt() *SocialInboxReplyUpsertOne {
+	return u.Update(func(s *SocialInboxReplyUpsert) {
+		s.UpdateRepliedAt()
+	})
+}
+
+// ClearRepliedAt clears the value of the "replied_at" field.
+func (u *SocialInboxReplyUpsertOne) ClearRepliedAt() *SocialInboxReplyUpsertOne {
+	return u.Update(func(s *SocialInboxReplyUpsert) {
+		s.ClearRepliedAt()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *SocialInboxReplyUpsertOne) SetUpdatedAt(v time.Time) *SocialInboxReplyUpsertOne {
+	return u.Update(func(s *SocialInboxReplyUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *SocialInboxReplyUpsertOne) UpdateUpdatedAt() *SocialInboxReplyUpsertOne {
+	return u.Update(func(s *SocialInboxReplyUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *SocialInboxReplyUpsertOne) Exec(ctx context.Context) error {
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for SocialInboxReplyCreate.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *SocialInboxReplyUpsertOne) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// Exec executes the UPSERT query and returns the inserted/updated ID.
+func (u *SocialInboxReplyUpsertOne) ID(ctx context.Context) (id string, err error) {
+	if u.create.driver.Dialect() == dialect.MySQL {
+		// In case of "ON CONFLICT", there is no way to get back non-numeric ID
+		// fields from the database since MySQL does not support the RETURNING clause.
+		return id, errors.New("ent: SocialInboxReplyUpsertOne.ID is not supported by MySQL driver. Use SocialInboxReplyUpsertOne.Exec instead")
+	}
+	node, err := u.create.Save(ctx)
+	if err != nil {
+		return id, err
+	}
+	return node.ID, nil
+}
+
+// IDX is like ID, but panics if an error occurs.
+func (u *SocialInboxReplyUpsertOne) IDX(ctx context.Context) string {
+	id, err := u.ID(ctx)
+	if err != nil {
+		panic(err)
+	}
+	return id
+}
+
 // SocialInboxReplyCreateBulk is the builder for creating many SocialInboxReply entities in bulk.
 type SocialInboxReplyCreateBulk struct {
 	config
 	err      error
 	builders []*SocialInboxReplyCreate
+	conflict []sql.ConflictOption
 }
 
 // Save creates the SocialInboxReply entities in the database.
@@ -429,6 +974,7 @@ func (_c *SocialInboxReplyCreateBulk) Save(ctx context.Context) ([]*SocialInboxR
 					_, err = mutators[i+1].Mutate(root, _c.builders[i+1].mutation)
 				} else {
 					spec := &sqlgraph.BatchCreateSpec{Nodes: specs}
+					spec.OnConflict = _c.conflict
 					// Invoke the actual operation on the latest mutation in the chain.
 					if err = sqlgraph.BatchCreate(ctx, _c.driver, spec); err != nil {
 						if sqlgraph.IsConstraintError(err) {
@@ -475,6 +1021,336 @@ func (_c *SocialInboxReplyCreateBulk) Exec(ctx context.Context) error {
 // ExecX is like Exec, but panics if an error occurs.
 func (_c *SocialInboxReplyCreateBulk) ExecX(ctx context.Context) {
 	if err := _c.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.SocialInboxReply.CreateBulk(builders...).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.SocialInboxReplyUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *SocialInboxReplyCreateBulk) OnConflict(opts ...sql.ConflictOption) *SocialInboxReplyUpsertBulk {
+	_c.conflict = opts
+	return &SocialInboxReplyUpsertBulk{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.SocialInboxReply.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *SocialInboxReplyCreateBulk) OnConflictColumns(columns ...string) *SocialInboxReplyUpsertBulk {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &SocialInboxReplyUpsertBulk{
+		create: _c,
+	}
+}
+
+// SocialInboxReplyUpsertBulk is the builder for "upsert"-ing
+// a bulk of SocialInboxReply nodes.
+type SocialInboxReplyUpsertBulk struct {
+	create *SocialInboxReplyCreateBulk
+}
+
+// UpdateNewValues updates the mutable fields using the new values that
+// were set on create. Using this option is equivalent to using:
+//
+//	client.SocialInboxReply.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(socialinboxreply.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *SocialInboxReplyUpsertBulk) UpdateNewValues() *SocialInboxReplyUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		for _, b := range u.create.builders {
+			if _, exists := b.mutation.ID(); exists {
+				s.SetIgnore(socialinboxreply.FieldID)
+			}
+			if _, exists := b.mutation.OrganizationID(); exists {
+				s.SetIgnore(socialinboxreply.FieldOrganizationID)
+			}
+			if _, exists := b.mutation.CreatedAt(); exists {
+				s.SetIgnore(socialinboxreply.FieldCreatedAt)
+			}
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.SocialInboxReply.Create().
+//		OnConflict(sql.ResolveWithIgnore()).
+//		Exec(ctx)
+func (u *SocialInboxReplyUpsertBulk) Ignore() *SocialInboxReplyUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *SocialInboxReplyUpsertBulk) DoNothing() *SocialInboxReplyUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the SocialInboxReplyCreateBulk.OnConflict
+// documentation for more info.
+func (u *SocialInboxReplyUpsertBulk) Update(set func(*SocialInboxReplyUpsert)) *SocialInboxReplyUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&SocialInboxReplyUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetSocialSetID sets the "social_set_id" field.
+func (u *SocialInboxReplyUpsertBulk) SetSocialSetID(v string) *SocialInboxReplyUpsertBulk {
+	return u.Update(func(s *SocialInboxReplyUpsert) {
+		s.SetSocialSetID(v)
+	})
+}
+
+// UpdateSocialSetID sets the "social_set_id" field to the value that was provided on create.
+func (u *SocialInboxReplyUpsertBulk) UpdateSocialSetID() *SocialInboxReplyUpsertBulk {
+	return u.Update(func(s *SocialInboxReplyUpsert) {
+		s.UpdateSocialSetID()
+	})
+}
+
+// ClearSocialSetID clears the value of the "social_set_id" field.
+func (u *SocialInboxReplyUpsertBulk) ClearSocialSetID() *SocialInboxReplyUpsertBulk {
+	return u.Update(func(s *SocialInboxReplyUpsert) {
+		s.ClearSocialSetID()
+	})
+}
+
+// SetScheduledPostID sets the "scheduled_post_id" field.
+func (u *SocialInboxReplyUpsertBulk) SetScheduledPostID(v string) *SocialInboxReplyUpsertBulk {
+	return u.Update(func(s *SocialInboxReplyUpsert) {
+		s.SetScheduledPostID(v)
+	})
+}
+
+// UpdateScheduledPostID sets the "scheduled_post_id" field to the value that was provided on create.
+func (u *SocialInboxReplyUpsertBulk) UpdateScheduledPostID() *SocialInboxReplyUpsertBulk {
+	return u.Update(func(s *SocialInboxReplyUpsert) {
+		s.UpdateScheduledPostID()
+	})
+}
+
+// ClearScheduledPostID clears the value of the "scheduled_post_id" field.
+func (u *SocialInboxReplyUpsertBulk) ClearScheduledPostID() *SocialInboxReplyUpsertBulk {
+	return u.Update(func(s *SocialInboxReplyUpsert) {
+		s.ClearScheduledPostID()
+	})
+}
+
+// SetChannelConnectionID sets the "channel_connection_id" field.
+func (u *SocialInboxReplyUpsertBulk) SetChannelConnectionID(v string) *SocialInboxReplyUpsertBulk {
+	return u.Update(func(s *SocialInboxReplyUpsert) {
+		s.SetChannelConnectionID(v)
+	})
+}
+
+// UpdateChannelConnectionID sets the "channel_connection_id" field to the value that was provided on create.
+func (u *SocialInboxReplyUpsertBulk) UpdateChannelConnectionID() *SocialInboxReplyUpsertBulk {
+	return u.Update(func(s *SocialInboxReplyUpsert) {
+		s.UpdateChannelConnectionID()
+	})
+}
+
+// SetPlatform sets the "platform" field.
+func (u *SocialInboxReplyUpsertBulk) SetPlatform(v string) *SocialInboxReplyUpsertBulk {
+	return u.Update(func(s *SocialInboxReplyUpsert) {
+		s.SetPlatform(v)
+	})
+}
+
+// UpdatePlatform sets the "platform" field to the value that was provided on create.
+func (u *SocialInboxReplyUpsertBulk) UpdatePlatform() *SocialInboxReplyUpsertBulk {
+	return u.Update(func(s *SocialInboxReplyUpsert) {
+		s.UpdatePlatform()
+	})
+}
+
+// SetRemoteCommentID sets the "remote_comment_id" field.
+func (u *SocialInboxReplyUpsertBulk) SetRemoteCommentID(v string) *SocialInboxReplyUpsertBulk {
+	return u.Update(func(s *SocialInboxReplyUpsert) {
+		s.SetRemoteCommentID(v)
+	})
+}
+
+// UpdateRemoteCommentID sets the "remote_comment_id" field to the value that was provided on create.
+func (u *SocialInboxReplyUpsertBulk) UpdateRemoteCommentID() *SocialInboxReplyUpsertBulk {
+	return u.Update(func(s *SocialInboxReplyUpsert) {
+		s.UpdateRemoteCommentID()
+	})
+}
+
+// SetParentRemotePostID sets the "parent_remote_post_id" field.
+func (u *SocialInboxReplyUpsertBulk) SetParentRemotePostID(v string) *SocialInboxReplyUpsertBulk {
+	return u.Update(func(s *SocialInboxReplyUpsert) {
+		s.SetParentRemotePostID(v)
+	})
+}
+
+// UpdateParentRemotePostID sets the "parent_remote_post_id" field to the value that was provided on create.
+func (u *SocialInboxReplyUpsertBulk) UpdateParentRemotePostID() *SocialInboxReplyUpsertBulk {
+	return u.Update(func(s *SocialInboxReplyUpsert) {
+		s.UpdateParentRemotePostID()
+	})
+}
+
+// SetAuthorHandle sets the "author_handle" field.
+func (u *SocialInboxReplyUpsertBulk) SetAuthorHandle(v string) *SocialInboxReplyUpsertBulk {
+	return u.Update(func(s *SocialInboxReplyUpsert) {
+		s.SetAuthorHandle(v)
+	})
+}
+
+// UpdateAuthorHandle sets the "author_handle" field to the value that was provided on create.
+func (u *SocialInboxReplyUpsertBulk) UpdateAuthorHandle() *SocialInboxReplyUpsertBulk {
+	return u.Update(func(s *SocialInboxReplyUpsert) {
+		s.UpdateAuthorHandle()
+	})
+}
+
+// SetAuthorName sets the "author_name" field.
+func (u *SocialInboxReplyUpsertBulk) SetAuthorName(v string) *SocialInboxReplyUpsertBulk {
+	return u.Update(func(s *SocialInboxReplyUpsert) {
+		s.SetAuthorName(v)
+	})
+}
+
+// UpdateAuthorName sets the "author_name" field to the value that was provided on create.
+func (u *SocialInboxReplyUpsertBulk) UpdateAuthorName() *SocialInboxReplyUpsertBulk {
+	return u.Update(func(s *SocialInboxReplyUpsert) {
+		s.UpdateAuthorName()
+	})
+}
+
+// SetBody sets the "body" field.
+func (u *SocialInboxReplyUpsertBulk) SetBody(v string) *SocialInboxReplyUpsertBulk {
+	return u.Update(func(s *SocialInboxReplyUpsert) {
+		s.SetBody(v)
+	})
+}
+
+// UpdateBody sets the "body" field to the value that was provided on create.
+func (u *SocialInboxReplyUpsertBulk) UpdateBody() *SocialInboxReplyUpsertBulk {
+	return u.Update(func(s *SocialInboxReplyUpsert) {
+		s.UpdateBody()
+	})
+}
+
+// SetRemoteURL sets the "remote_url" field.
+func (u *SocialInboxReplyUpsertBulk) SetRemoteURL(v string) *SocialInboxReplyUpsertBulk {
+	return u.Update(func(s *SocialInboxReplyUpsert) {
+		s.SetRemoteURL(v)
+	})
+}
+
+// UpdateRemoteURL sets the "remote_url" field to the value that was provided on create.
+func (u *SocialInboxReplyUpsertBulk) UpdateRemoteURL() *SocialInboxReplyUpsertBulk {
+	return u.Update(func(s *SocialInboxReplyUpsert) {
+		s.UpdateRemoteURL()
+	})
+}
+
+// ClearRemoteURL clears the value of the "remote_url" field.
+func (u *SocialInboxReplyUpsertBulk) ClearRemoteURL() *SocialInboxReplyUpsertBulk {
+	return u.Update(func(s *SocialInboxReplyUpsert) {
+		s.ClearRemoteURL()
+	})
+}
+
+// SetStatus sets the "status" field.
+func (u *SocialInboxReplyUpsertBulk) SetStatus(v socialinboxreply.Status) *SocialInboxReplyUpsertBulk {
+	return u.Update(func(s *SocialInboxReplyUpsert) {
+		s.SetStatus(v)
+	})
+}
+
+// UpdateStatus sets the "status" field to the value that was provided on create.
+func (u *SocialInboxReplyUpsertBulk) UpdateStatus() *SocialInboxReplyUpsertBulk {
+	return u.Update(func(s *SocialInboxReplyUpsert) {
+		s.UpdateStatus()
+	})
+}
+
+// SetRepliedAt sets the "replied_at" field.
+func (u *SocialInboxReplyUpsertBulk) SetRepliedAt(v time.Time) *SocialInboxReplyUpsertBulk {
+	return u.Update(func(s *SocialInboxReplyUpsert) {
+		s.SetRepliedAt(v)
+	})
+}
+
+// UpdateRepliedAt sets the "replied_at" field to the value that was provided on create.
+func (u *SocialInboxReplyUpsertBulk) UpdateRepliedAt() *SocialInboxReplyUpsertBulk {
+	return u.Update(func(s *SocialInboxReplyUpsert) {
+		s.UpdateRepliedAt()
+	})
+}
+
+// ClearRepliedAt clears the value of the "replied_at" field.
+func (u *SocialInboxReplyUpsertBulk) ClearRepliedAt() *SocialInboxReplyUpsertBulk {
+	return u.Update(func(s *SocialInboxReplyUpsert) {
+		s.ClearRepliedAt()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *SocialInboxReplyUpsertBulk) SetUpdatedAt(v time.Time) *SocialInboxReplyUpsertBulk {
+	return u.Update(func(s *SocialInboxReplyUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *SocialInboxReplyUpsertBulk) UpdateUpdatedAt() *SocialInboxReplyUpsertBulk {
+	return u.Update(func(s *SocialInboxReplyUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *SocialInboxReplyUpsertBulk) Exec(ctx context.Context) error {
+	if u.create.err != nil {
+		return u.create.err
+	}
+	for i, b := range u.create.builders {
+		if len(b.conflict) != 0 {
+			return fmt.Errorf("ent: OnConflict was set for builder %d. Set it on the SocialInboxReplyCreateBulk instead", i)
+		}
+	}
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for SocialInboxReplyCreateBulk.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *SocialInboxReplyUpsertBulk) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
 		panic(err)
 	}
 }

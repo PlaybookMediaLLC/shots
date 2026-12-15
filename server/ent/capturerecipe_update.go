@@ -18,8 +18,9 @@ import (
 // CaptureRecipeUpdate is the builder for updating CaptureRecipe entities.
 type CaptureRecipeUpdate struct {
 	config
-	hooks    []Hook
-	mutation *CaptureRecipeMutation
+	hooks     []Hook
+	mutation  *CaptureRecipeMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the CaptureRecipeUpdate builder.
@@ -75,7 +76,9 @@ func (_u *CaptureRecipeUpdate) Mutation() *CaptureRecipeMutation {
 
 // Save executes the query and returns the number of nodes affected by the update operation.
 func (_u *CaptureRecipeUpdate) Save(ctx context.Context) (int, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return 0, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -102,11 +105,15 @@ func (_u *CaptureRecipeUpdate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *CaptureRecipeUpdate) defaults() {
+func (_u *CaptureRecipeUpdate) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if capturerecipe.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized capturerecipe.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := capturerecipe.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -117,6 +124,12 @@ func (_u *CaptureRecipeUpdate) check() error {
 		}
 	}
 	return nil
+}
+
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *CaptureRecipeUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *CaptureRecipeUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
 }
 
 func (_u *CaptureRecipeUpdate) sqlSave(ctx context.Context) (_node int, err error) {
@@ -158,6 +171,7 @@ func (_u *CaptureRecipeUpdate) sqlSave(ctx context.Context) (_node int, err erro
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(capturerecipe.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{capturerecipe.Label}
@@ -173,9 +187,10 @@ func (_u *CaptureRecipeUpdate) sqlSave(ctx context.Context) (_node int, err erro
 // CaptureRecipeUpdateOne is the builder for updating a single CaptureRecipe entity.
 type CaptureRecipeUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *CaptureRecipeMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *CaptureRecipeMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // SetStatus sets the "status" field.
@@ -238,7 +253,9 @@ func (_u *CaptureRecipeUpdateOne) Select(field string, fields ...string) *Captur
 
 // Save executes the query and returns the updated CaptureRecipe entity.
 func (_u *CaptureRecipeUpdateOne) Save(ctx context.Context) (*CaptureRecipe, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -265,11 +282,15 @@ func (_u *CaptureRecipeUpdateOne) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *CaptureRecipeUpdateOne) defaults() {
+func (_u *CaptureRecipeUpdateOne) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if capturerecipe.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized capturerecipe.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := capturerecipe.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -280,6 +301,12 @@ func (_u *CaptureRecipeUpdateOne) check() error {
 		}
 	}
 	return nil
+}
+
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *CaptureRecipeUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *CaptureRecipeUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
 }
 
 func (_u *CaptureRecipeUpdateOne) sqlSave(ctx context.Context) (_node *CaptureRecipe, err error) {
@@ -338,6 +365,7 @@ func (_u *CaptureRecipeUpdateOne) sqlSave(ctx context.Context) (_node *CaptureRe
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(capturerecipe.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &CaptureRecipe{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

@@ -17,8 +17,9 @@ import (
 // CampaignAssetUpdate is the builder for updating CampaignAsset entities.
 type CampaignAssetUpdate struct {
 	config
-	hooks    []Hook
-	mutation *CampaignAssetMutation
+	hooks     []Hook
+	mutation  *CampaignAssetMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the CampaignAssetUpdate builder.
@@ -160,7 +161,27 @@ func (_u *CampaignAssetUpdate) ExecX(ctx context.Context) {
 	}
 }
 
+// check runs all checks and user-defined validators on the builder.
+func (_u *CampaignAssetUpdate) check() error {
+	if _u.mutation.CampaignCleared() && len(_u.mutation.CampaignIDs()) > 0 {
+		return errors.New(`ent: clearing a required unique edge "CampaignAsset.campaign"`)
+	}
+	if _u.mutation.AssetCleared() && len(_u.mutation.AssetIDs()) > 0 {
+		return errors.New(`ent: clearing a required unique edge "CampaignAsset.asset"`)
+	}
+	return nil
+}
+
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *CampaignAssetUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *CampaignAssetUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *CampaignAssetUpdate) sqlSave(ctx context.Context) (_node int, err error) {
+	if err := _u.check(); err != nil {
+		return _node, err
+	}
 	_spec := sqlgraph.NewUpdateSpec(campaignasset.Table, campaignasset.Columns, sqlgraph.NewFieldSpec(campaignasset.FieldID, field.TypeString))
 	if ps := _u.mutation.predicates; len(ps) > 0 {
 		_spec.Predicate = func(selector *sql.Selector) {
@@ -199,6 +220,7 @@ func (_u *CampaignAssetUpdate) sqlSave(ctx context.Context) (_node int, err erro
 	if _u.mutation.PlanVersionCleared() {
 		_spec.ClearField(campaignasset.FieldPlanVersion, field.TypeInt)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{campaignasset.Label}
@@ -214,9 +236,10 @@ func (_u *CampaignAssetUpdate) sqlSave(ctx context.Context) (_node int, err erro
 // CampaignAssetUpdateOne is the builder for updating a single CampaignAsset entity.
 type CampaignAssetUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *CampaignAssetMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *CampaignAssetMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // SetKind sets the "kind" field.
@@ -365,7 +388,27 @@ func (_u *CampaignAssetUpdateOne) ExecX(ctx context.Context) {
 	}
 }
 
+// check runs all checks and user-defined validators on the builder.
+func (_u *CampaignAssetUpdateOne) check() error {
+	if _u.mutation.CampaignCleared() && len(_u.mutation.CampaignIDs()) > 0 {
+		return errors.New(`ent: clearing a required unique edge "CampaignAsset.campaign"`)
+	}
+	if _u.mutation.AssetCleared() && len(_u.mutation.AssetIDs()) > 0 {
+		return errors.New(`ent: clearing a required unique edge "CampaignAsset.asset"`)
+	}
+	return nil
+}
+
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *CampaignAssetUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *CampaignAssetUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *CampaignAssetUpdateOne) sqlSave(ctx context.Context) (_node *CampaignAsset, err error) {
+	if err := _u.check(); err != nil {
+		return _node, err
+	}
 	_spec := sqlgraph.NewUpdateSpec(campaignasset.Table, campaignasset.Columns, sqlgraph.NewFieldSpec(campaignasset.FieldID, field.TypeString))
 	id, ok := _u.mutation.ID()
 	if !ok {
@@ -421,6 +464,7 @@ func (_u *CampaignAssetUpdateOne) sqlSave(ctx context.Context) (_node *CampaignA
 	if _u.mutation.PlanVersionCleared() {
 		_spec.ClearField(campaignasset.FieldPlanVersion, field.TypeInt)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &CampaignAsset{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

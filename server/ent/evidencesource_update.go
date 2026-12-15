@@ -12,14 +12,17 @@ import (
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/evidencesource"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/evidenceversion"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/kitsourcepin"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/predicate"
 )
 
 // EvidenceSourceUpdate is the builder for updating EvidenceSource entities.
 type EvidenceSourceUpdate struct {
 	config
-	hooks    []Hook
-	mutation *EvidenceSourceMutation
+	hooks     []Hook
+	mutation  *EvidenceSourceMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the EvidenceSourceUpdate builder.
@@ -171,9 +174,92 @@ func (_u *EvidenceSourceUpdate) ClearLastSuccessAt() *EvidenceSourceUpdate {
 	return _u
 }
 
+// AddVersionIDs adds the "versions" edge to the EvidenceVersion entity by IDs.
+func (_u *EvidenceSourceUpdate) AddVersionIDs(ids ...string) *EvidenceSourceUpdate {
+	_u.mutation.AddVersionIDs(ids...)
+	return _u
+}
+
+// AddVersions adds the "versions" edges to the EvidenceVersion entity.
+func (_u *EvidenceSourceUpdate) AddVersions(v ...*EvidenceVersion) *EvidenceSourceUpdate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddVersionIDs(ids...)
+}
+
+// SetCurrentVersion sets the "current_version" edge to the EvidenceVersion entity.
+func (_u *EvidenceSourceUpdate) SetCurrentVersion(v *EvidenceVersion) *EvidenceSourceUpdate {
+	return _u.SetCurrentVersionID(v.ID)
+}
+
+// AddKitSourcePinIDs adds the "kit_source_pins" edge to the KitSourcePin entity by IDs.
+func (_u *EvidenceSourceUpdate) AddKitSourcePinIDs(ids ...string) *EvidenceSourceUpdate {
+	_u.mutation.AddKitSourcePinIDs(ids...)
+	return _u
+}
+
+// AddKitSourcePins adds the "kit_source_pins" edges to the KitSourcePin entity.
+func (_u *EvidenceSourceUpdate) AddKitSourcePins(v ...*KitSourcePin) *EvidenceSourceUpdate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddKitSourcePinIDs(ids...)
+}
+
 // Mutation returns the EvidenceSourceMutation object of the builder.
 func (_u *EvidenceSourceUpdate) Mutation() *EvidenceSourceMutation {
 	return _u.mutation
+}
+
+// ClearVersions clears all "versions" edges to the EvidenceVersion entity.
+func (_u *EvidenceSourceUpdate) ClearVersions() *EvidenceSourceUpdate {
+	_u.mutation.ClearVersions()
+	return _u
+}
+
+// RemoveVersionIDs removes the "versions" edge to EvidenceVersion entities by IDs.
+func (_u *EvidenceSourceUpdate) RemoveVersionIDs(ids ...string) *EvidenceSourceUpdate {
+	_u.mutation.RemoveVersionIDs(ids...)
+	return _u
+}
+
+// RemoveVersions removes "versions" edges to EvidenceVersion entities.
+func (_u *EvidenceSourceUpdate) RemoveVersions(v ...*EvidenceVersion) *EvidenceSourceUpdate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveVersionIDs(ids...)
+}
+
+// ClearCurrentVersion clears the "current_version" edge to the EvidenceVersion entity.
+func (_u *EvidenceSourceUpdate) ClearCurrentVersion() *EvidenceSourceUpdate {
+	_u.mutation.ClearCurrentVersion()
+	return _u
+}
+
+// ClearKitSourcePins clears all "kit_source_pins" edges to the KitSourcePin entity.
+func (_u *EvidenceSourceUpdate) ClearKitSourcePins() *EvidenceSourceUpdate {
+	_u.mutation.ClearKitSourcePins()
+	return _u
+}
+
+// RemoveKitSourcePinIDs removes the "kit_source_pins" edge to KitSourcePin entities by IDs.
+func (_u *EvidenceSourceUpdate) RemoveKitSourcePinIDs(ids ...string) *EvidenceSourceUpdate {
+	_u.mutation.RemoveKitSourcePinIDs(ids...)
+	return _u
+}
+
+// RemoveKitSourcePins removes "kit_source_pins" edges to KitSourcePin entities.
+func (_u *EvidenceSourceUpdate) RemoveKitSourcePins(v ...*KitSourcePin) *EvidenceSourceUpdate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveKitSourcePinIDs(ids...)
 }
 
 // Save executes the query and returns the number of nodes affected by the update operation.
@@ -228,6 +314,12 @@ func (_u *EvidenceSourceUpdate) check() error {
 	return nil
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *EvidenceSourceUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *EvidenceSourceUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *EvidenceSourceUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	if err := _u.check(); err != nil {
 		return _node, err
@@ -255,12 +347,6 @@ func (_u *EvidenceSourceUpdate) sqlSave(ctx context.Context) (_node int, err err
 	if value, ok := _u.mutation.AddedChangeSequence(); ok {
 		_spec.AddField(evidencesource.FieldChangeSequence, field.TypeInt64, value)
 	}
-	if value, ok := _u.mutation.CurrentVersionID(); ok {
-		_spec.SetField(evidencesource.FieldCurrentVersionID, field.TypeString, value)
-	}
-	if _u.mutation.CurrentVersionIDCleared() {
-		_spec.ClearField(evidencesource.FieldCurrentVersionID, field.TypeString)
-	}
 	if value, ok := _u.mutation.SourceBindingID(); ok {
 		_spec.SetField(evidencesource.FieldSourceBindingID, field.TypeString, value)
 	}
@@ -279,6 +365,126 @@ func (_u *EvidenceSourceUpdate) sqlSave(ctx context.Context) (_node int, err err
 	if _u.mutation.LastSuccessAtCleared() {
 		_spec.ClearField(evidencesource.FieldLastSuccessAt, field.TypeTime)
 	}
+	if _u.mutation.VersionsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   evidencesource.VersionsTable,
+			Columns: []string{evidencesource.VersionsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(evidenceversion.FieldID, field.TypeString),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedVersionsIDs(); len(nodes) > 0 && !_u.mutation.VersionsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   evidencesource.VersionsTable,
+			Columns: []string{evidencesource.VersionsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(evidenceversion.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.VersionsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   evidencesource.VersionsTable,
+			Columns: []string{evidencesource.VersionsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(evidenceversion.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.CurrentVersionCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: false,
+			Table:   evidencesource.CurrentVersionTable,
+			Columns: []string{evidencesource.CurrentVersionColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(evidenceversion.FieldID, field.TypeString),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.CurrentVersionIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: false,
+			Table:   evidencesource.CurrentVersionTable,
+			Columns: []string{evidencesource.CurrentVersionColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(evidenceversion.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.KitSourcePinsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   evidencesource.KitSourcePinsTable,
+			Columns: []string{evidencesource.KitSourcePinsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(kitsourcepin.FieldID, field.TypeString),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedKitSourcePinsIDs(); len(nodes) > 0 && !_u.mutation.KitSourcePinsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   evidencesource.KitSourcePinsTable,
+			Columns: []string{evidencesource.KitSourcePinsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(kitsourcepin.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.KitSourcePinsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   evidencesource.KitSourcePinsTable,
+			Columns: []string{evidencesource.KitSourcePinsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(kitsourcepin.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{evidencesource.Label}
@@ -294,9 +500,10 @@ func (_u *EvidenceSourceUpdate) sqlSave(ctx context.Context) (_node int, err err
 // EvidenceSourceUpdateOne is the builder for updating a single EvidenceSource entity.
 type EvidenceSourceUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *EvidenceSourceMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *EvidenceSourceMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // SetKind sets the "kind" field.
@@ -442,9 +649,92 @@ func (_u *EvidenceSourceUpdateOne) ClearLastSuccessAt() *EvidenceSourceUpdateOne
 	return _u
 }
 
+// AddVersionIDs adds the "versions" edge to the EvidenceVersion entity by IDs.
+func (_u *EvidenceSourceUpdateOne) AddVersionIDs(ids ...string) *EvidenceSourceUpdateOne {
+	_u.mutation.AddVersionIDs(ids...)
+	return _u
+}
+
+// AddVersions adds the "versions" edges to the EvidenceVersion entity.
+func (_u *EvidenceSourceUpdateOne) AddVersions(v ...*EvidenceVersion) *EvidenceSourceUpdateOne {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddVersionIDs(ids...)
+}
+
+// SetCurrentVersion sets the "current_version" edge to the EvidenceVersion entity.
+func (_u *EvidenceSourceUpdateOne) SetCurrentVersion(v *EvidenceVersion) *EvidenceSourceUpdateOne {
+	return _u.SetCurrentVersionID(v.ID)
+}
+
+// AddKitSourcePinIDs adds the "kit_source_pins" edge to the KitSourcePin entity by IDs.
+func (_u *EvidenceSourceUpdateOne) AddKitSourcePinIDs(ids ...string) *EvidenceSourceUpdateOne {
+	_u.mutation.AddKitSourcePinIDs(ids...)
+	return _u
+}
+
+// AddKitSourcePins adds the "kit_source_pins" edges to the KitSourcePin entity.
+func (_u *EvidenceSourceUpdateOne) AddKitSourcePins(v ...*KitSourcePin) *EvidenceSourceUpdateOne {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddKitSourcePinIDs(ids...)
+}
+
 // Mutation returns the EvidenceSourceMutation object of the builder.
 func (_u *EvidenceSourceUpdateOne) Mutation() *EvidenceSourceMutation {
 	return _u.mutation
+}
+
+// ClearVersions clears all "versions" edges to the EvidenceVersion entity.
+func (_u *EvidenceSourceUpdateOne) ClearVersions() *EvidenceSourceUpdateOne {
+	_u.mutation.ClearVersions()
+	return _u
+}
+
+// RemoveVersionIDs removes the "versions" edge to EvidenceVersion entities by IDs.
+func (_u *EvidenceSourceUpdateOne) RemoveVersionIDs(ids ...string) *EvidenceSourceUpdateOne {
+	_u.mutation.RemoveVersionIDs(ids...)
+	return _u
+}
+
+// RemoveVersions removes "versions" edges to EvidenceVersion entities.
+func (_u *EvidenceSourceUpdateOne) RemoveVersions(v ...*EvidenceVersion) *EvidenceSourceUpdateOne {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveVersionIDs(ids...)
+}
+
+// ClearCurrentVersion clears the "current_version" edge to the EvidenceVersion entity.
+func (_u *EvidenceSourceUpdateOne) ClearCurrentVersion() *EvidenceSourceUpdateOne {
+	_u.mutation.ClearCurrentVersion()
+	return _u
+}
+
+// ClearKitSourcePins clears all "kit_source_pins" edges to the KitSourcePin entity.
+func (_u *EvidenceSourceUpdateOne) ClearKitSourcePins() *EvidenceSourceUpdateOne {
+	_u.mutation.ClearKitSourcePins()
+	return _u
+}
+
+// RemoveKitSourcePinIDs removes the "kit_source_pins" edge to KitSourcePin entities by IDs.
+func (_u *EvidenceSourceUpdateOne) RemoveKitSourcePinIDs(ids ...string) *EvidenceSourceUpdateOne {
+	_u.mutation.RemoveKitSourcePinIDs(ids...)
+	return _u
+}
+
+// RemoveKitSourcePins removes "kit_source_pins" edges to KitSourcePin entities.
+func (_u *EvidenceSourceUpdateOne) RemoveKitSourcePins(v ...*KitSourcePin) *EvidenceSourceUpdateOne {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveKitSourcePinIDs(ids...)
 }
 
 // Where appends a list predicates to the EvidenceSourceUpdate builder.
@@ -512,6 +802,12 @@ func (_u *EvidenceSourceUpdateOne) check() error {
 	return nil
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *EvidenceSourceUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *EvidenceSourceUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *EvidenceSourceUpdateOne) sqlSave(ctx context.Context) (_node *EvidenceSource, err error) {
 	if err := _u.check(); err != nil {
 		return _node, err
@@ -556,12 +852,6 @@ func (_u *EvidenceSourceUpdateOne) sqlSave(ctx context.Context) (_node *Evidence
 	if value, ok := _u.mutation.AddedChangeSequence(); ok {
 		_spec.AddField(evidencesource.FieldChangeSequence, field.TypeInt64, value)
 	}
-	if value, ok := _u.mutation.CurrentVersionID(); ok {
-		_spec.SetField(evidencesource.FieldCurrentVersionID, field.TypeString, value)
-	}
-	if _u.mutation.CurrentVersionIDCleared() {
-		_spec.ClearField(evidencesource.FieldCurrentVersionID, field.TypeString)
-	}
 	if value, ok := _u.mutation.SourceBindingID(); ok {
 		_spec.SetField(evidencesource.FieldSourceBindingID, field.TypeString, value)
 	}
@@ -580,6 +870,126 @@ func (_u *EvidenceSourceUpdateOne) sqlSave(ctx context.Context) (_node *Evidence
 	if _u.mutation.LastSuccessAtCleared() {
 		_spec.ClearField(evidencesource.FieldLastSuccessAt, field.TypeTime)
 	}
+	if _u.mutation.VersionsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   evidencesource.VersionsTable,
+			Columns: []string{evidencesource.VersionsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(evidenceversion.FieldID, field.TypeString),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedVersionsIDs(); len(nodes) > 0 && !_u.mutation.VersionsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   evidencesource.VersionsTable,
+			Columns: []string{evidencesource.VersionsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(evidenceversion.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.VersionsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   evidencesource.VersionsTable,
+			Columns: []string{evidencesource.VersionsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(evidenceversion.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.CurrentVersionCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: false,
+			Table:   evidencesource.CurrentVersionTable,
+			Columns: []string{evidencesource.CurrentVersionColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(evidenceversion.FieldID, field.TypeString),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.CurrentVersionIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: false,
+			Table:   evidencesource.CurrentVersionTable,
+			Columns: []string{evidencesource.CurrentVersionColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(evidenceversion.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.KitSourcePinsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   evidencesource.KitSourcePinsTable,
+			Columns: []string{evidencesource.KitSourcePinsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(kitsourcepin.FieldID, field.TypeString),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedKitSourcePinsIDs(); len(nodes) > 0 && !_u.mutation.KitSourcePinsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   evidencesource.KitSourcePinsTable,
+			Columns: []string{evidencesource.KitSourcePinsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(kitsourcepin.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.KitSourcePinsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   evidencesource.KitSourcePinsTable,
+			Columns: []string{evidencesource.KitSourcePinsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(kitsourcepin.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &EvidenceSource{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

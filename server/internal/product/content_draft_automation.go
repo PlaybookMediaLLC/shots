@@ -52,6 +52,7 @@ func (c *Configuration) postAutomations(ctx context.Context, posts ...*ent.Sched
 // ran) still takes it down, so cancelling never leaves an automatic repost
 // up for good. Steps after this read their cancelled receipt and do nothing.
 func (c *Configuration) CancelContentDraftPostAutomations(ctx context.Context, actor Actor, postID string) (*ContentDraftPost, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	tx, err := c.client.Tx(ctx)
 	if err != nil {
 		return nil, err

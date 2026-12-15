@@ -122,6 +122,7 @@ func validWorkspaceMetadata(value any, depth int) bool {
 // CreateWorkspace commits the organization, owner, settings, audit, and retry
 // receipt together. Callers may preserve their current editor's workspace.
 func (c *Configuration) CreateWorkspace(ctx context.Context, actor Actor, input CreateWorkspaceInput) (*Workspace, error) {
+	ctx = withSystemViewer(ctx, "product:create-workspace")
 	if !actor.IsSession() {
 		return nil, publishing.ErrForbidden
 	}

@@ -11,6 +11,7 @@ import (
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/sql"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/channelconnection"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/socialset"
 )
 
 // ChannelConnection is the model entity for the ChannelConnection schema.
@@ -29,7 +30,7 @@ type ChannelConnection struct {
 	// ProviderSettings holds the value of the "provider_settings" field.
 	ProviderSettings map[string]interface{} `json:"provider_settings,omitempty"`
 	// SecretReference holds the value of the "secret_reference" field.
-	SecretReference string `json:"secret_reference,omitempty"`
+	SecretReference string `json:"-"`
 	// Status holds the value of the "status" field.
 	Status channelconnection.Status `json:"status,omitempty"`
 	// DisplayName holds the value of the "display_name" field.
@@ -56,9 +57,15 @@ type ChannelConnection struct {
 type ChannelConnectionEdges struct {
 	// ScheduledPosts holds the value of the scheduled_posts edge.
 	ScheduledPosts []*ScheduledPost `json:"scheduled_posts,omitempty"`
+	// SocialSet holds the value of the social_set edge.
+	SocialSet *SocialSet `json:"social_set,omitempty"`
 	// loadedTypes holds the information for reporting if a
 	// type was loaded (or requested) in eager-loading or not.
-	loadedTypes [1]bool
+	loadedTypes [2]bool
+	// totalCount holds the count of the edges above.
+	totalCount [1]map[string]int
+
+	namedScheduledPosts map[string][]*ScheduledPost
 }
 
 // ScheduledPostsOrErr returns the ScheduledPosts value or an error if the edge
@@ -68,6 +75,17 @@ func (e ChannelConnectionEdges) ScheduledPostsOrErr() ([]*ScheduledPost, error) 
 		return e.ScheduledPosts, nil
 	}
 	return nil, &NotLoadedError{edge: "scheduled_posts"}
+}
+
+// SocialSetOrErr returns the SocialSet value or an error if the edge
+// was not loaded in eager-loading, or loaded but was not found.
+func (e ChannelConnectionEdges) SocialSetOrErr() (*SocialSet, error) {
+	if e.SocialSet != nil {
+		return e.SocialSet, nil
+	} else if e.loadedTypes[1] {
+		return nil, &NotFoundError{label: socialset.Label}
+	}
+	return nil, &NotLoadedError{edge: "social_set"}
 }
 
 // scanValues returns the types for scanning values from sql.Rows.
@@ -210,6 +228,11 @@ func (_m *ChannelConnection) QueryScheduledPosts() *ScheduledPostQuery {
 	return NewChannelConnectionClient(_m.config).QueryScheduledPosts(_m)
 }
 
+// QuerySocialSet queries the "social_set" edge of the ChannelConnection entity.
+func (_m *ChannelConnection) QuerySocialSet() *SocialSetQuery {
+	return NewChannelConnectionClient(_m.config).QuerySocialSet(_m)
+}
+
 // Update returns a builder for updating this ChannelConnection.
 // Note that you need to call ChannelConnection.Unwrap() before calling this method if this ChannelConnection
 // was returned from a transaction, and the transaction was committed or rolled back.
@@ -248,8 +271,7 @@ func (_m *ChannelConnection) String() string {
 	builder.WriteString("provider_settings=")
 	builder.WriteString(fmt.Sprintf("%v", _m.ProviderSettings))
 	builder.WriteString(", ")
-	builder.WriteString("secret_reference=")
-	builder.WriteString(_m.SecretReference)
+	builder.WriteString("secret_reference=<sensitive>")
 	builder.WriteString(", ")
 	builder.WriteString("status=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Status))
@@ -284,6 +306,30 @@ func (_m *ChannelConnection) String() string {
 	builder.WriteString(_m.UpdatedAt.Format(time.ANSIC))
 	builder.WriteByte(')')
 	return builder.String()
+}
+
+// NamedScheduledPosts returns the ScheduledPosts named value or an error if the edge was not
+// loaded in eager-loading with this name.
+func (_m *ChannelConnection) NamedScheduledPosts(name string) ([]*ScheduledPost, error) {
+	if _m.Edges.namedScheduledPosts == nil {
+		return nil, &NotLoadedError{edge: name}
+	}
+	nodes, ok := _m.Edges.namedScheduledPosts[name]
+	if !ok {
+		return nil, &NotLoadedError{edge: name}
+	}
+	return nodes, nil
+}
+
+func (_m *ChannelConnection) appendNamedScheduledPosts(name string, edges ...*ScheduledPost) {
+	if _m.Edges.namedScheduledPosts == nil {
+		_m.Edges.namedScheduledPosts = make(map[string][]*ScheduledPost)
+	}
+	if len(edges) == 0 {
+		_m.Edges.namedScheduledPosts[name] = []*ScheduledPost{}
+	} else {
+		_m.Edges.namedScheduledPosts[name] = append(_m.Edges.namedScheduledPosts[name], edges...)
+	}
 }
 
 // ChannelConnections is a parsable slice of ChannelConnection.

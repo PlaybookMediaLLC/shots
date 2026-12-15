@@ -4,9 +4,13 @@ package auditlog
 
 import (
 	"fmt"
+	"io"
+	"strconv"
 	"time"
 
+	"entgo.io/ent"
 	"entgo.io/ent/dialect/sql"
+	"entgo.io/ent/dialect/sql/sqlgraph"
 )
 
 const (
@@ -42,8 +46,17 @@ const (
 	FieldMetadata = "metadata"
 	// FieldSearchText holds the string denoting the search_text field in the database.
 	FieldSearchText = "searchText"
+	// EdgeOutbox holds the string denoting the outbox edge name in mutations.
+	EdgeOutbox = "outbox"
 	// Table holds the table name of the auditlog in the database.
 	Table = "audit_log"
+	// OutboxTable is the table that holds the outbox relation/edge.
+	OutboxTable = "audit_outbox"
+	// OutboxInverseTable is the table name for the AuditOutbox entity.
+	// It exists in this package in order to avoid circular dependency with the "auditoutbox" package.
+	OutboxInverseTable = "audit_outbox"
+	// OutboxColumn is the table column denoting the outbox relation/edge.
+	OutboxColumn = "auditLogId"
 )
 
 // Columns holds all SQL columns for auditlog fields.
@@ -75,7 +88,14 @@ func ValidColumn(column string) bool {
 	return false
 }
 
+// Note that the variables below are initialized by the runtime
+// package on the initialization of the application. Therefore,
+// it should be imported in the main as follows:
+//
+//	import _ "github.com/PlaybookMediaLLC/screenshot-studio/services/ent/runtime"
 var (
+	Hooks  [2]ent.Hook
+	Policy ent.Policy
 	// DefaultCreatedAt holds the default value on creation for the "created_at" field.
 	DefaultCreatedAt func() time.Time
 	// DefaultSearchText holds the default value on creation for the "search_text" field.
@@ -205,4 +225,54 @@ func ByUserAgentSummary(opts ...sql.OrderTermOption) OrderOption {
 // BySearchText orders the results by the search_text field.
 func BySearchText(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldSearchText, opts...).ToFunc()
+}
+
+// ByOutboxField orders the results by outbox field.
+func ByOutboxField(field string, opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newOutboxStep(), sql.OrderByField(field, opts...))
+	}
+}
+func newOutboxStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(OutboxInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2O, false, OutboxTable, OutboxColumn),
+	)
+}
+
+// MarshalGQL implements graphql.Marshaler interface.
+func (e ActorType) MarshalGQL(w io.Writer) {
+	io.WriteString(w, strconv.Quote(e.String()))
+}
+
+// UnmarshalGQL implements graphql.Unmarshaler interface.
+func (e *ActorType) UnmarshalGQL(val interface{}) error {
+	str, ok := val.(string)
+	if !ok {
+		return fmt.Errorf("enum %T must be a string", val)
+	}
+	*e = ActorType(str)
+	if err := ActorTypeValidator(*e); err != nil {
+		return fmt.Errorf("%s is not a valid ActorType", str)
+	}
+	return nil
+}
+
+// MarshalGQL implements graphql.Marshaler interface.
+func (e Outcome) MarshalGQL(w io.Writer) {
+	io.WriteString(w, strconv.Quote(e.String()))
+}
+
+// UnmarshalGQL implements graphql.Unmarshaler interface.
+func (e *Outcome) UnmarshalGQL(val interface{}) error {
+	str, ok := val.(string)
+	if !ok {
+		return fmt.Errorf("enum %T must be a string", val)
+	}
+	*e = Outcome(str)
+	if err := OutcomeValidator(*e); err != nil {
+		return fmt.Errorf("%s is not a valid Outcome", str)
+	}
+	return nil
 }

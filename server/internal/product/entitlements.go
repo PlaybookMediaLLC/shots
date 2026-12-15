@@ -85,6 +85,7 @@ func (c *Configuration) entitlementSummary(ctx context.Context, actor Actor) (*E
 // GetEntitlementSummary is the workspace's plan, standing, features, add-ons, and
 // purchased credit balance, for the Billing settings page.
 func (c *Configuration) GetEntitlementSummary(ctx context.Context, actor Actor) (*EntitlementSummary, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	summary, err := c.entitlementSummary(ctx, actor)
 	if err != nil {
 		return nil, err
@@ -101,6 +102,7 @@ func (c *Configuration) GetEntitlementSummary(ctx context.Context, actor Actor) 
 }
 
 func (c *Configuration) GetFeatureDecision(ctx context.Context, actor Actor, feature string) (*FeatureDecision, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	requiredPlan, ok := minimumFeaturePlan[feature]
 	if !ok {
 		return nil, ErrInvalidInput
@@ -115,6 +117,7 @@ func (c *Configuration) GetFeatureDecision(ctx context.Context, actor Actor, fea
 // GetFeatureDecisions evaluates multiple plan features against a single
 // WorkspaceEntitlement read (AIP-231 BatchGet).
 func (c *Configuration) GetFeatureDecisions(ctx context.Context, actor Actor, features []string) (map[string]*FeatureDecision, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if len(features) == 0 || len(features) > 50 {
 		return nil, ErrInvalidInput
 	}
@@ -142,6 +145,7 @@ func (c *Configuration) GetFeatureDecisions(ctx context.Context, actor Actor, fe
 // single WorkspaceEntitlement lookup, returning FeatureNotEntitledError for the
 // first disallowed feature in order.
 func (c *Configuration) CheckFeatures(ctx context.Context, actor Actor, features ...string) error {
+	ctx = ensureActorViewer(ctx, actor)
 	for _, feature := range features {
 		if _, ok := minimumFeaturePlan[feature]; !ok {
 			return ErrInvalidInput

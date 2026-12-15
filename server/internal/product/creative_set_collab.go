@@ -10,6 +10,7 @@ import (
 
 // IssueCreativeSetCollabToken admits a workspace member to presence; revision-checked document writes remain authoritative.
 func (c *Configuration) IssueCreativeSetCollabToken(ctx context.Context, actor Actor, id string) (*CollabToken, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if len(c.collabKey) == 0 {
 		return nil, ErrCollabUnavailable
 	}

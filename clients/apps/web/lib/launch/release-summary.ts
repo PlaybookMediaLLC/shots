@@ -32,14 +32,16 @@ export function releaseSummary(input: {
   }
   const summary = spec.content.summary
   if (!summary.text.trim()) return null
-  // A spec no one approved, or a summary resting on a source that could not
+  // A spec no one approved, an uncited summary, or a summary resting on a source that could not
   // be read or was flagged as an injection attempt, stays unverified.
-  const sound = summary.sources
-    .filter((ref) => ref !== 'brief')
-    .every((ref) => {
-      const source = spec.sources.find((item) => item.id === ref)
-      return source !== undefined && source.status === 'ok' && !source.flagged
-    })
+  const sound =
+    summary.sources.length > 0 &&
+    summary.sources
+      .filter((ref) => ref !== 'brief')
+      .every((ref) => {
+        const source = spec.sources.find((item) => item.id === ref)
+        return source !== undefined && source.status === 'ok' && !source.flagged
+      })
   return { source: 'spec', text: summary.text, verified: Boolean(spec.approvedAt) && sound }
 }
 

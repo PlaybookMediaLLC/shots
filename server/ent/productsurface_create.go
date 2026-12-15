@@ -8,9 +8,14 @@ import (
 	"fmt"
 	"time"
 
+	"entgo.io/ent/dialect"
+	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/campaign"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/productsurface"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/release"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/surfacecapture"
 )
 
 // ProductSurfaceCreate is the builder for creating a ProductSurface entity.
@@ -18,6 +23,7 @@ type ProductSurfaceCreate struct {
 	config
 	mutation *ProductSurfaceMutation
 	hooks    []Hook
+	conflict []sql.ConflictOption
 }
 
 // SetOrganizationID sets the "organization_id" field.
@@ -180,6 +186,51 @@ func (_c *ProductSurfaceCreate) SetID(v string) *ProductSurfaceCreate {
 	return _c
 }
 
+// AddReleaseIDs adds the "releases" edge to the Release entity by IDs.
+func (_c *ProductSurfaceCreate) AddReleaseIDs(ids ...string) *ProductSurfaceCreate {
+	_c.mutation.AddReleaseIDs(ids...)
+	return _c
+}
+
+// AddReleases adds the "releases" edges to the Release entity.
+func (_c *ProductSurfaceCreate) AddReleases(v ...*Release) *ProductSurfaceCreate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddReleaseIDs(ids...)
+}
+
+// AddCampaignIDs adds the "campaigns" edge to the Campaign entity by IDs.
+func (_c *ProductSurfaceCreate) AddCampaignIDs(ids ...string) *ProductSurfaceCreate {
+	_c.mutation.AddCampaignIDs(ids...)
+	return _c
+}
+
+// AddCampaigns adds the "campaigns" edges to the Campaign entity.
+func (_c *ProductSurfaceCreate) AddCampaigns(v ...*Campaign) *ProductSurfaceCreate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddCampaignIDs(ids...)
+}
+
+// AddCaptureIDs adds the "captures" edge to the SurfaceCapture entity by IDs.
+func (_c *ProductSurfaceCreate) AddCaptureIDs(ids ...string) *ProductSurfaceCreate {
+	_c.mutation.AddCaptureIDs(ids...)
+	return _c
+}
+
+// AddCaptures adds the "captures" edges to the SurfaceCapture entity.
+func (_c *ProductSurfaceCreate) AddCaptures(v ...*SurfaceCapture) *ProductSurfaceCreate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddCaptureIDs(ids...)
+}
+
 // Mutation returns the ProductSurfaceMutation object of the builder.
 func (_c *ProductSurfaceCreate) Mutation() *ProductSurfaceMutation {
 	return _c.mutation
@@ -187,7 +238,9 @@ func (_c *ProductSurfaceCreate) Mutation() *ProductSurfaceMutation {
 
 // Save creates the ProductSurface in the database.
 func (_c *ProductSurfaceCreate) Save(ctx context.Context) (*ProductSurface, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -214,19 +267,26 @@ func (_c *ProductSurfaceCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *ProductSurfaceCreate) defaults() {
+func (_c *ProductSurfaceCreate) defaults() error {
 	if _, ok := _c.mutation.Environment(); !ok {
 		v := productsurface.DefaultEnvironment
 		_c.mutation.SetEnvironment(v)
 	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if productsurface.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized productsurface.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := productsurface.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
 	if _, ok := _c.mutation.UpdatedAt(); !ok {
+		if productsurface.DefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized productsurface.DefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := productsurface.DefaultUpdatedAt()
 		_c.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -289,6 +349,7 @@ func (_c *ProductSurfaceCreate) createSpec() (*ProductSurface, *sqlgraph.CreateS
 		_node = &ProductSurface{config: _c.config}
 		_spec = sqlgraph.NewCreateSpec(productsurface.Table, sqlgraph.NewFieldSpec(productsurface.FieldID, field.TypeString))
 	)
+	_spec.OnConflict = _c.conflict
 	if id, ok := _c.mutation.ID(); ok {
 		_node.ID = id
 		_spec.ID.Value = id
@@ -353,7 +414,589 @@ func (_c *ProductSurfaceCreate) createSpec() (*ProductSurface, *sqlgraph.CreateS
 		_spec.SetField(productsurface.FieldUpdatedAt, field.TypeTime, value)
 		_node.UpdatedAt = value
 	}
+	if nodes := _c.mutation.ReleasesIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   productsurface.ReleasesTable,
+			Columns: []string{productsurface.ReleasesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(release.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.CampaignsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   productsurface.CampaignsTable,
+			Columns: []string{productsurface.CampaignsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(campaign.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.CapturesIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   productsurface.CapturesTable,
+			Columns: []string{productsurface.CapturesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(surfacecapture.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
 	return _node, _spec
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.ProductSurface.Create().
+//		SetOrganizationID(v).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.ProductSurfaceUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *ProductSurfaceCreate) OnConflict(opts ...sql.ConflictOption) *ProductSurfaceUpsertOne {
+	_c.conflict = opts
+	return &ProductSurfaceUpsertOne{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.ProductSurface.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *ProductSurfaceCreate) OnConflictColumns(columns ...string) *ProductSurfaceUpsertOne {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &ProductSurfaceUpsertOne{
+		create: _c,
+	}
+}
+
+type (
+	// ProductSurfaceUpsertOne is the builder for "upsert"-ing
+	//  one ProductSurface node.
+	ProductSurfaceUpsertOne struct {
+		create *ProductSurfaceCreate
+	}
+
+	// ProductSurfaceUpsert is the "OnConflict" setter.
+	ProductSurfaceUpsert struct {
+		*sql.UpdateSet
+	}
+)
+
+// SetPlatformOwnerUserID sets the "platform_owner_user_id" field.
+func (u *ProductSurfaceUpsert) SetPlatformOwnerUserID(v string) *ProductSurfaceUpsert {
+	u.Set(productsurface.FieldPlatformOwnerUserID, v)
+	return u
+}
+
+// UpdatePlatformOwnerUserID sets the "platform_owner_user_id" field to the value that was provided on create.
+func (u *ProductSurfaceUpsert) UpdatePlatformOwnerUserID() *ProductSurfaceUpsert {
+	u.SetExcluded(productsurface.FieldPlatformOwnerUserID)
+	return u
+}
+
+// ClearPlatformOwnerUserID clears the value of the "platform_owner_user_id" field.
+func (u *ProductSurfaceUpsert) ClearPlatformOwnerUserID() *ProductSurfaceUpsert {
+	u.SetNull(productsurface.FieldPlatformOwnerUserID)
+	return u
+}
+
+// SetName sets the "name" field.
+func (u *ProductSurfaceUpsert) SetName(v string) *ProductSurfaceUpsert {
+	u.Set(productsurface.FieldName, v)
+	return u
+}
+
+// UpdateName sets the "name" field to the value that was provided on create.
+func (u *ProductSurfaceUpsert) UpdateName() *ProductSurfaceUpsert {
+	u.SetExcluded(productsurface.FieldName)
+	return u
+}
+
+// SetURL sets the "url" field.
+func (u *ProductSurfaceUpsert) SetURL(v string) *ProductSurfaceUpsert {
+	u.Set(productsurface.FieldURL, v)
+	return u
+}
+
+// UpdateURL sets the "url" field to the value that was provided on create.
+func (u *ProductSurfaceUpsert) UpdateURL() *ProductSurfaceUpsert {
+	u.SetExcluded(productsurface.FieldURL)
+	return u
+}
+
+// SetEnvironment sets the "environment" field.
+func (u *ProductSurfaceUpsert) SetEnvironment(v string) *ProductSurfaceUpsert {
+	u.Set(productsurface.FieldEnvironment, v)
+	return u
+}
+
+// UpdateEnvironment sets the "environment" field to the value that was provided on create.
+func (u *ProductSurfaceUpsert) UpdateEnvironment() *ProductSurfaceUpsert {
+	u.SetExcluded(productsurface.FieldEnvironment)
+	return u
+}
+
+// SetEnvironmentProfileID sets the "environment_profile_id" field.
+func (u *ProductSurfaceUpsert) SetEnvironmentProfileID(v string) *ProductSurfaceUpsert {
+	u.Set(productsurface.FieldEnvironmentProfileID, v)
+	return u
+}
+
+// UpdateEnvironmentProfileID sets the "environment_profile_id" field to the value that was provided on create.
+func (u *ProductSurfaceUpsert) UpdateEnvironmentProfileID() *ProductSurfaceUpsert {
+	u.SetExcluded(productsurface.FieldEnvironmentProfileID)
+	return u
+}
+
+// ClearEnvironmentProfileID clears the value of the "environment_profile_id" field.
+func (u *ProductSurfaceUpsert) ClearEnvironmentProfileID() *ProductSurfaceUpsert {
+	u.SetNull(productsurface.FieldEnvironmentProfileID)
+	return u
+}
+
+// SetCodePathGlobs sets the "code_path_globs" field.
+func (u *ProductSurfaceUpsert) SetCodePathGlobs(v []string) *ProductSurfaceUpsert {
+	u.Set(productsurface.FieldCodePathGlobs, v)
+	return u
+}
+
+// UpdateCodePathGlobs sets the "code_path_globs" field to the value that was provided on create.
+func (u *ProductSurfaceUpsert) UpdateCodePathGlobs() *ProductSurfaceUpsert {
+	u.SetExcluded(productsurface.FieldCodePathGlobs)
+	return u
+}
+
+// ClearCodePathGlobs clears the value of the "code_path_globs" field.
+func (u *ProductSurfaceUpsert) ClearCodePathGlobs() *ProductSurfaceUpsert {
+	u.SetNull(productsurface.FieldCodePathGlobs)
+	return u
+}
+
+// SetDescription sets the "description" field.
+func (u *ProductSurfaceUpsert) SetDescription(v string) *ProductSurfaceUpsert {
+	u.Set(productsurface.FieldDescription, v)
+	return u
+}
+
+// UpdateDescription sets the "description" field to the value that was provided on create.
+func (u *ProductSurfaceUpsert) UpdateDescription() *ProductSurfaceUpsert {
+	u.SetExcluded(productsurface.FieldDescription)
+	return u
+}
+
+// ClearDescription clears the value of the "description" field.
+func (u *ProductSurfaceUpsert) ClearDescription() *ProductSurfaceUpsert {
+	u.SetNull(productsurface.FieldDescription)
+	return u
+}
+
+// SetFeatureTags sets the "feature_tags" field.
+func (u *ProductSurfaceUpsert) SetFeatureTags(v []string) *ProductSurfaceUpsert {
+	u.Set(productsurface.FieldFeatureTags, v)
+	return u
+}
+
+// UpdateFeatureTags sets the "feature_tags" field to the value that was provided on create.
+func (u *ProductSurfaceUpsert) UpdateFeatureTags() *ProductSurfaceUpsert {
+	u.SetExcluded(productsurface.FieldFeatureTags)
+	return u
+}
+
+// SetScreenshotAssetIds sets the "screenshot_asset_ids" field.
+func (u *ProductSurfaceUpsert) SetScreenshotAssetIds(v []string) *ProductSurfaceUpsert {
+	u.Set(productsurface.FieldScreenshotAssetIds, v)
+	return u
+}
+
+// UpdateScreenshotAssetIds sets the "screenshot_asset_ids" field to the value that was provided on create.
+func (u *ProductSurfaceUpsert) UpdateScreenshotAssetIds() *ProductSurfaceUpsert {
+	u.SetExcluded(productsurface.FieldScreenshotAssetIds)
+	return u
+}
+
+// SetLastCapturedAt sets the "last_captured_at" field.
+func (u *ProductSurfaceUpsert) SetLastCapturedAt(v time.Time) *ProductSurfaceUpsert {
+	u.Set(productsurface.FieldLastCapturedAt, v)
+	return u
+}
+
+// UpdateLastCapturedAt sets the "last_captured_at" field to the value that was provided on create.
+func (u *ProductSurfaceUpsert) UpdateLastCapturedAt() *ProductSurfaceUpsert {
+	u.SetExcluded(productsurface.FieldLastCapturedAt)
+	return u
+}
+
+// ClearLastCapturedAt clears the value of the "last_captured_at" field.
+func (u *ProductSurfaceUpsert) ClearLastCapturedAt() *ProductSurfaceUpsert {
+	u.SetNull(productsurface.FieldLastCapturedAt)
+	return u
+}
+
+// SetLastCaptureFailureCode sets the "last_capture_failure_code" field.
+func (u *ProductSurfaceUpsert) SetLastCaptureFailureCode(v string) *ProductSurfaceUpsert {
+	u.Set(productsurface.FieldLastCaptureFailureCode, v)
+	return u
+}
+
+// UpdateLastCaptureFailureCode sets the "last_capture_failure_code" field to the value that was provided on create.
+func (u *ProductSurfaceUpsert) UpdateLastCaptureFailureCode() *ProductSurfaceUpsert {
+	u.SetExcluded(productsurface.FieldLastCaptureFailureCode)
+	return u
+}
+
+// ClearLastCaptureFailureCode clears the value of the "last_capture_failure_code" field.
+func (u *ProductSurfaceUpsert) ClearLastCaptureFailureCode() *ProductSurfaceUpsert {
+	u.SetNull(productsurface.FieldLastCaptureFailureCode)
+	return u
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *ProductSurfaceUpsert) SetUpdatedAt(v time.Time) *ProductSurfaceUpsert {
+	u.Set(productsurface.FieldUpdatedAt, v)
+	return u
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *ProductSurfaceUpsert) UpdateUpdatedAt() *ProductSurfaceUpsert {
+	u.SetExcluded(productsurface.FieldUpdatedAt)
+	return u
+}
+
+// UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
+// Using this option is equivalent to using:
+//
+//	client.ProductSurface.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(productsurface.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *ProductSurfaceUpsertOne) UpdateNewValues() *ProductSurfaceUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		if _, exists := u.create.mutation.ID(); exists {
+			s.SetIgnore(productsurface.FieldID)
+		}
+		if _, exists := u.create.mutation.OrganizationID(); exists {
+			s.SetIgnore(productsurface.FieldOrganizationID)
+		}
+		if _, exists := u.create.mutation.Slug(); exists {
+			s.SetIgnore(productsurface.FieldSlug)
+		}
+		if _, exists := u.create.mutation.CreatedAt(); exists {
+			s.SetIgnore(productsurface.FieldCreatedAt)
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.ProductSurface.Create().
+//	    OnConflict(sql.ResolveWithIgnore()).
+//	    Exec(ctx)
+func (u *ProductSurfaceUpsertOne) Ignore() *ProductSurfaceUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *ProductSurfaceUpsertOne) DoNothing() *ProductSurfaceUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the ProductSurfaceCreate.OnConflict
+// documentation for more info.
+func (u *ProductSurfaceUpsertOne) Update(set func(*ProductSurfaceUpsert)) *ProductSurfaceUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&ProductSurfaceUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetPlatformOwnerUserID sets the "platform_owner_user_id" field.
+func (u *ProductSurfaceUpsertOne) SetPlatformOwnerUserID(v string) *ProductSurfaceUpsertOne {
+	return u.Update(func(s *ProductSurfaceUpsert) {
+		s.SetPlatformOwnerUserID(v)
+	})
+}
+
+// UpdatePlatformOwnerUserID sets the "platform_owner_user_id" field to the value that was provided on create.
+func (u *ProductSurfaceUpsertOne) UpdatePlatformOwnerUserID() *ProductSurfaceUpsertOne {
+	return u.Update(func(s *ProductSurfaceUpsert) {
+		s.UpdatePlatformOwnerUserID()
+	})
+}
+
+// ClearPlatformOwnerUserID clears the value of the "platform_owner_user_id" field.
+func (u *ProductSurfaceUpsertOne) ClearPlatformOwnerUserID() *ProductSurfaceUpsertOne {
+	return u.Update(func(s *ProductSurfaceUpsert) {
+		s.ClearPlatformOwnerUserID()
+	})
+}
+
+// SetName sets the "name" field.
+func (u *ProductSurfaceUpsertOne) SetName(v string) *ProductSurfaceUpsertOne {
+	return u.Update(func(s *ProductSurfaceUpsert) {
+		s.SetName(v)
+	})
+}
+
+// UpdateName sets the "name" field to the value that was provided on create.
+func (u *ProductSurfaceUpsertOne) UpdateName() *ProductSurfaceUpsertOne {
+	return u.Update(func(s *ProductSurfaceUpsert) {
+		s.UpdateName()
+	})
+}
+
+// SetURL sets the "url" field.
+func (u *ProductSurfaceUpsertOne) SetURL(v string) *ProductSurfaceUpsertOne {
+	return u.Update(func(s *ProductSurfaceUpsert) {
+		s.SetURL(v)
+	})
+}
+
+// UpdateURL sets the "url" field to the value that was provided on create.
+func (u *ProductSurfaceUpsertOne) UpdateURL() *ProductSurfaceUpsertOne {
+	return u.Update(func(s *ProductSurfaceUpsert) {
+		s.UpdateURL()
+	})
+}
+
+// SetEnvironment sets the "environment" field.
+func (u *ProductSurfaceUpsertOne) SetEnvironment(v string) *ProductSurfaceUpsertOne {
+	return u.Update(func(s *ProductSurfaceUpsert) {
+		s.SetEnvironment(v)
+	})
+}
+
+// UpdateEnvironment sets the "environment" field to the value that was provided on create.
+func (u *ProductSurfaceUpsertOne) UpdateEnvironment() *ProductSurfaceUpsertOne {
+	return u.Update(func(s *ProductSurfaceUpsert) {
+		s.UpdateEnvironment()
+	})
+}
+
+// SetEnvironmentProfileID sets the "environment_profile_id" field.
+func (u *ProductSurfaceUpsertOne) SetEnvironmentProfileID(v string) *ProductSurfaceUpsertOne {
+	return u.Update(func(s *ProductSurfaceUpsert) {
+		s.SetEnvironmentProfileID(v)
+	})
+}
+
+// UpdateEnvironmentProfileID sets the "environment_profile_id" field to the value that was provided on create.
+func (u *ProductSurfaceUpsertOne) UpdateEnvironmentProfileID() *ProductSurfaceUpsertOne {
+	return u.Update(func(s *ProductSurfaceUpsert) {
+		s.UpdateEnvironmentProfileID()
+	})
+}
+
+// ClearEnvironmentProfileID clears the value of the "environment_profile_id" field.
+func (u *ProductSurfaceUpsertOne) ClearEnvironmentProfileID() *ProductSurfaceUpsertOne {
+	return u.Update(func(s *ProductSurfaceUpsert) {
+		s.ClearEnvironmentProfileID()
+	})
+}
+
+// SetCodePathGlobs sets the "code_path_globs" field.
+func (u *ProductSurfaceUpsertOne) SetCodePathGlobs(v []string) *ProductSurfaceUpsertOne {
+	return u.Update(func(s *ProductSurfaceUpsert) {
+		s.SetCodePathGlobs(v)
+	})
+}
+
+// UpdateCodePathGlobs sets the "code_path_globs" field to the value that was provided on create.
+func (u *ProductSurfaceUpsertOne) UpdateCodePathGlobs() *ProductSurfaceUpsertOne {
+	return u.Update(func(s *ProductSurfaceUpsert) {
+		s.UpdateCodePathGlobs()
+	})
+}
+
+// ClearCodePathGlobs clears the value of the "code_path_globs" field.
+func (u *ProductSurfaceUpsertOne) ClearCodePathGlobs() *ProductSurfaceUpsertOne {
+	return u.Update(func(s *ProductSurfaceUpsert) {
+		s.ClearCodePathGlobs()
+	})
+}
+
+// SetDescription sets the "description" field.
+func (u *ProductSurfaceUpsertOne) SetDescription(v string) *ProductSurfaceUpsertOne {
+	return u.Update(func(s *ProductSurfaceUpsert) {
+		s.SetDescription(v)
+	})
+}
+
+// UpdateDescription sets the "description" field to the value that was provided on create.
+func (u *ProductSurfaceUpsertOne) UpdateDescription() *ProductSurfaceUpsertOne {
+	return u.Update(func(s *ProductSurfaceUpsert) {
+		s.UpdateDescription()
+	})
+}
+
+// ClearDescription clears the value of the "description" field.
+func (u *ProductSurfaceUpsertOne) ClearDescription() *ProductSurfaceUpsertOne {
+	return u.Update(func(s *ProductSurfaceUpsert) {
+		s.ClearDescription()
+	})
+}
+
+// SetFeatureTags sets the "feature_tags" field.
+func (u *ProductSurfaceUpsertOne) SetFeatureTags(v []string) *ProductSurfaceUpsertOne {
+	return u.Update(func(s *ProductSurfaceUpsert) {
+		s.SetFeatureTags(v)
+	})
+}
+
+// UpdateFeatureTags sets the "feature_tags" field to the value that was provided on create.
+func (u *ProductSurfaceUpsertOne) UpdateFeatureTags() *ProductSurfaceUpsertOne {
+	return u.Update(func(s *ProductSurfaceUpsert) {
+		s.UpdateFeatureTags()
+	})
+}
+
+// SetScreenshotAssetIds sets the "screenshot_asset_ids" field.
+func (u *ProductSurfaceUpsertOne) SetScreenshotAssetIds(v []string) *ProductSurfaceUpsertOne {
+	return u.Update(func(s *ProductSurfaceUpsert) {
+		s.SetScreenshotAssetIds(v)
+	})
+}
+
+// UpdateScreenshotAssetIds sets the "screenshot_asset_ids" field to the value that was provided on create.
+func (u *ProductSurfaceUpsertOne) UpdateScreenshotAssetIds() *ProductSurfaceUpsertOne {
+	return u.Update(func(s *ProductSurfaceUpsert) {
+		s.UpdateScreenshotAssetIds()
+	})
+}
+
+// SetLastCapturedAt sets the "last_captured_at" field.
+func (u *ProductSurfaceUpsertOne) SetLastCapturedAt(v time.Time) *ProductSurfaceUpsertOne {
+	return u.Update(func(s *ProductSurfaceUpsert) {
+		s.SetLastCapturedAt(v)
+	})
+}
+
+// UpdateLastCapturedAt sets the "last_captured_at" field to the value that was provided on create.
+func (u *ProductSurfaceUpsertOne) UpdateLastCapturedAt() *ProductSurfaceUpsertOne {
+	return u.Update(func(s *ProductSurfaceUpsert) {
+		s.UpdateLastCapturedAt()
+	})
+}
+
+// ClearLastCapturedAt clears the value of the "last_captured_at" field.
+func (u *ProductSurfaceUpsertOne) ClearLastCapturedAt() *ProductSurfaceUpsertOne {
+	return u.Update(func(s *ProductSurfaceUpsert) {
+		s.ClearLastCapturedAt()
+	})
+}
+
+// SetLastCaptureFailureCode sets the "last_capture_failure_code" field.
+func (u *ProductSurfaceUpsertOne) SetLastCaptureFailureCode(v string) *ProductSurfaceUpsertOne {
+	return u.Update(func(s *ProductSurfaceUpsert) {
+		s.SetLastCaptureFailureCode(v)
+	})
+}
+
+// UpdateLastCaptureFailureCode sets the "last_capture_failure_code" field to the value that was provided on create.
+func (u *ProductSurfaceUpsertOne) UpdateLastCaptureFailureCode() *ProductSurfaceUpsertOne {
+	return u.Update(func(s *ProductSurfaceUpsert) {
+		s.UpdateLastCaptureFailureCode()
+	})
+}
+
+// ClearLastCaptureFailureCode clears the value of the "last_capture_failure_code" field.
+func (u *ProductSurfaceUpsertOne) ClearLastCaptureFailureCode() *ProductSurfaceUpsertOne {
+	return u.Update(func(s *ProductSurfaceUpsert) {
+		s.ClearLastCaptureFailureCode()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *ProductSurfaceUpsertOne) SetUpdatedAt(v time.Time) *ProductSurfaceUpsertOne {
+	return u.Update(func(s *ProductSurfaceUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *ProductSurfaceUpsertOne) UpdateUpdatedAt() *ProductSurfaceUpsertOne {
+	return u.Update(func(s *ProductSurfaceUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *ProductSurfaceUpsertOne) Exec(ctx context.Context) error {
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for ProductSurfaceCreate.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *ProductSurfaceUpsertOne) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// Exec executes the UPSERT query and returns the inserted/updated ID.
+func (u *ProductSurfaceUpsertOne) ID(ctx context.Context) (id string, err error) {
+	if u.create.driver.Dialect() == dialect.MySQL {
+		// In case of "ON CONFLICT", there is no way to get back non-numeric ID
+		// fields from the database since MySQL does not support the RETURNING clause.
+		return id, errors.New("ent: ProductSurfaceUpsertOne.ID is not supported by MySQL driver. Use ProductSurfaceUpsertOne.Exec instead")
+	}
+	node, err := u.create.Save(ctx)
+	if err != nil {
+		return id, err
+	}
+	return node.ID, nil
+}
+
+// IDX is like ID, but panics if an error occurs.
+func (u *ProductSurfaceUpsertOne) IDX(ctx context.Context) string {
+	id, err := u.ID(ctx)
+	if err != nil {
+		panic(err)
+	}
+	return id
 }
 
 // ProductSurfaceCreateBulk is the builder for creating many ProductSurface entities in bulk.
@@ -361,6 +1004,7 @@ type ProductSurfaceCreateBulk struct {
 	config
 	err      error
 	builders []*ProductSurfaceCreate
+	conflict []sql.ConflictOption
 }
 
 // Save creates the ProductSurface entities in the database.
@@ -390,6 +1034,7 @@ func (_c *ProductSurfaceCreateBulk) Save(ctx context.Context) ([]*ProductSurface
 					_, err = mutators[i+1].Mutate(root, _c.builders[i+1].mutation)
 				} else {
 					spec := &sqlgraph.BatchCreateSpec{Nodes: specs}
+					spec.OnConflict = _c.conflict
 					// Invoke the actual operation on the latest mutation in the chain.
 					if err = sqlgraph.BatchCreate(ctx, _c.driver, spec); err != nil {
 						if sqlgraph.IsConstraintError(err) {
@@ -436,6 +1081,339 @@ func (_c *ProductSurfaceCreateBulk) Exec(ctx context.Context) error {
 // ExecX is like Exec, but panics if an error occurs.
 func (_c *ProductSurfaceCreateBulk) ExecX(ctx context.Context) {
 	if err := _c.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.ProductSurface.CreateBulk(builders...).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.ProductSurfaceUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *ProductSurfaceCreateBulk) OnConflict(opts ...sql.ConflictOption) *ProductSurfaceUpsertBulk {
+	_c.conflict = opts
+	return &ProductSurfaceUpsertBulk{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.ProductSurface.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *ProductSurfaceCreateBulk) OnConflictColumns(columns ...string) *ProductSurfaceUpsertBulk {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &ProductSurfaceUpsertBulk{
+		create: _c,
+	}
+}
+
+// ProductSurfaceUpsertBulk is the builder for "upsert"-ing
+// a bulk of ProductSurface nodes.
+type ProductSurfaceUpsertBulk struct {
+	create *ProductSurfaceCreateBulk
+}
+
+// UpdateNewValues updates the mutable fields using the new values that
+// were set on create. Using this option is equivalent to using:
+//
+//	client.ProductSurface.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(productsurface.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *ProductSurfaceUpsertBulk) UpdateNewValues() *ProductSurfaceUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		for _, b := range u.create.builders {
+			if _, exists := b.mutation.ID(); exists {
+				s.SetIgnore(productsurface.FieldID)
+			}
+			if _, exists := b.mutation.OrganizationID(); exists {
+				s.SetIgnore(productsurface.FieldOrganizationID)
+			}
+			if _, exists := b.mutation.Slug(); exists {
+				s.SetIgnore(productsurface.FieldSlug)
+			}
+			if _, exists := b.mutation.CreatedAt(); exists {
+				s.SetIgnore(productsurface.FieldCreatedAt)
+			}
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.ProductSurface.Create().
+//		OnConflict(sql.ResolveWithIgnore()).
+//		Exec(ctx)
+func (u *ProductSurfaceUpsertBulk) Ignore() *ProductSurfaceUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *ProductSurfaceUpsertBulk) DoNothing() *ProductSurfaceUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the ProductSurfaceCreateBulk.OnConflict
+// documentation for more info.
+func (u *ProductSurfaceUpsertBulk) Update(set func(*ProductSurfaceUpsert)) *ProductSurfaceUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&ProductSurfaceUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetPlatformOwnerUserID sets the "platform_owner_user_id" field.
+func (u *ProductSurfaceUpsertBulk) SetPlatformOwnerUserID(v string) *ProductSurfaceUpsertBulk {
+	return u.Update(func(s *ProductSurfaceUpsert) {
+		s.SetPlatformOwnerUserID(v)
+	})
+}
+
+// UpdatePlatformOwnerUserID sets the "platform_owner_user_id" field to the value that was provided on create.
+func (u *ProductSurfaceUpsertBulk) UpdatePlatformOwnerUserID() *ProductSurfaceUpsertBulk {
+	return u.Update(func(s *ProductSurfaceUpsert) {
+		s.UpdatePlatformOwnerUserID()
+	})
+}
+
+// ClearPlatformOwnerUserID clears the value of the "platform_owner_user_id" field.
+func (u *ProductSurfaceUpsertBulk) ClearPlatformOwnerUserID() *ProductSurfaceUpsertBulk {
+	return u.Update(func(s *ProductSurfaceUpsert) {
+		s.ClearPlatformOwnerUserID()
+	})
+}
+
+// SetName sets the "name" field.
+func (u *ProductSurfaceUpsertBulk) SetName(v string) *ProductSurfaceUpsertBulk {
+	return u.Update(func(s *ProductSurfaceUpsert) {
+		s.SetName(v)
+	})
+}
+
+// UpdateName sets the "name" field to the value that was provided on create.
+func (u *ProductSurfaceUpsertBulk) UpdateName() *ProductSurfaceUpsertBulk {
+	return u.Update(func(s *ProductSurfaceUpsert) {
+		s.UpdateName()
+	})
+}
+
+// SetURL sets the "url" field.
+func (u *ProductSurfaceUpsertBulk) SetURL(v string) *ProductSurfaceUpsertBulk {
+	return u.Update(func(s *ProductSurfaceUpsert) {
+		s.SetURL(v)
+	})
+}
+
+// UpdateURL sets the "url" field to the value that was provided on create.
+func (u *ProductSurfaceUpsertBulk) UpdateURL() *ProductSurfaceUpsertBulk {
+	return u.Update(func(s *ProductSurfaceUpsert) {
+		s.UpdateURL()
+	})
+}
+
+// SetEnvironment sets the "environment" field.
+func (u *ProductSurfaceUpsertBulk) SetEnvironment(v string) *ProductSurfaceUpsertBulk {
+	return u.Update(func(s *ProductSurfaceUpsert) {
+		s.SetEnvironment(v)
+	})
+}
+
+// UpdateEnvironment sets the "environment" field to the value that was provided on create.
+func (u *ProductSurfaceUpsertBulk) UpdateEnvironment() *ProductSurfaceUpsertBulk {
+	return u.Update(func(s *ProductSurfaceUpsert) {
+		s.UpdateEnvironment()
+	})
+}
+
+// SetEnvironmentProfileID sets the "environment_profile_id" field.
+func (u *ProductSurfaceUpsertBulk) SetEnvironmentProfileID(v string) *ProductSurfaceUpsertBulk {
+	return u.Update(func(s *ProductSurfaceUpsert) {
+		s.SetEnvironmentProfileID(v)
+	})
+}
+
+// UpdateEnvironmentProfileID sets the "environment_profile_id" field to the value that was provided on create.
+func (u *ProductSurfaceUpsertBulk) UpdateEnvironmentProfileID() *ProductSurfaceUpsertBulk {
+	return u.Update(func(s *ProductSurfaceUpsert) {
+		s.UpdateEnvironmentProfileID()
+	})
+}
+
+// ClearEnvironmentProfileID clears the value of the "environment_profile_id" field.
+func (u *ProductSurfaceUpsertBulk) ClearEnvironmentProfileID() *ProductSurfaceUpsertBulk {
+	return u.Update(func(s *ProductSurfaceUpsert) {
+		s.ClearEnvironmentProfileID()
+	})
+}
+
+// SetCodePathGlobs sets the "code_path_globs" field.
+func (u *ProductSurfaceUpsertBulk) SetCodePathGlobs(v []string) *ProductSurfaceUpsertBulk {
+	return u.Update(func(s *ProductSurfaceUpsert) {
+		s.SetCodePathGlobs(v)
+	})
+}
+
+// UpdateCodePathGlobs sets the "code_path_globs" field to the value that was provided on create.
+func (u *ProductSurfaceUpsertBulk) UpdateCodePathGlobs() *ProductSurfaceUpsertBulk {
+	return u.Update(func(s *ProductSurfaceUpsert) {
+		s.UpdateCodePathGlobs()
+	})
+}
+
+// ClearCodePathGlobs clears the value of the "code_path_globs" field.
+func (u *ProductSurfaceUpsertBulk) ClearCodePathGlobs() *ProductSurfaceUpsertBulk {
+	return u.Update(func(s *ProductSurfaceUpsert) {
+		s.ClearCodePathGlobs()
+	})
+}
+
+// SetDescription sets the "description" field.
+func (u *ProductSurfaceUpsertBulk) SetDescription(v string) *ProductSurfaceUpsertBulk {
+	return u.Update(func(s *ProductSurfaceUpsert) {
+		s.SetDescription(v)
+	})
+}
+
+// UpdateDescription sets the "description" field to the value that was provided on create.
+func (u *ProductSurfaceUpsertBulk) UpdateDescription() *ProductSurfaceUpsertBulk {
+	return u.Update(func(s *ProductSurfaceUpsert) {
+		s.UpdateDescription()
+	})
+}
+
+// ClearDescription clears the value of the "description" field.
+func (u *ProductSurfaceUpsertBulk) ClearDescription() *ProductSurfaceUpsertBulk {
+	return u.Update(func(s *ProductSurfaceUpsert) {
+		s.ClearDescription()
+	})
+}
+
+// SetFeatureTags sets the "feature_tags" field.
+func (u *ProductSurfaceUpsertBulk) SetFeatureTags(v []string) *ProductSurfaceUpsertBulk {
+	return u.Update(func(s *ProductSurfaceUpsert) {
+		s.SetFeatureTags(v)
+	})
+}
+
+// UpdateFeatureTags sets the "feature_tags" field to the value that was provided on create.
+func (u *ProductSurfaceUpsertBulk) UpdateFeatureTags() *ProductSurfaceUpsertBulk {
+	return u.Update(func(s *ProductSurfaceUpsert) {
+		s.UpdateFeatureTags()
+	})
+}
+
+// SetScreenshotAssetIds sets the "screenshot_asset_ids" field.
+func (u *ProductSurfaceUpsertBulk) SetScreenshotAssetIds(v []string) *ProductSurfaceUpsertBulk {
+	return u.Update(func(s *ProductSurfaceUpsert) {
+		s.SetScreenshotAssetIds(v)
+	})
+}
+
+// UpdateScreenshotAssetIds sets the "screenshot_asset_ids" field to the value that was provided on create.
+func (u *ProductSurfaceUpsertBulk) UpdateScreenshotAssetIds() *ProductSurfaceUpsertBulk {
+	return u.Update(func(s *ProductSurfaceUpsert) {
+		s.UpdateScreenshotAssetIds()
+	})
+}
+
+// SetLastCapturedAt sets the "last_captured_at" field.
+func (u *ProductSurfaceUpsertBulk) SetLastCapturedAt(v time.Time) *ProductSurfaceUpsertBulk {
+	return u.Update(func(s *ProductSurfaceUpsert) {
+		s.SetLastCapturedAt(v)
+	})
+}
+
+// UpdateLastCapturedAt sets the "last_captured_at" field to the value that was provided on create.
+func (u *ProductSurfaceUpsertBulk) UpdateLastCapturedAt() *ProductSurfaceUpsertBulk {
+	return u.Update(func(s *ProductSurfaceUpsert) {
+		s.UpdateLastCapturedAt()
+	})
+}
+
+// ClearLastCapturedAt clears the value of the "last_captured_at" field.
+func (u *ProductSurfaceUpsertBulk) ClearLastCapturedAt() *ProductSurfaceUpsertBulk {
+	return u.Update(func(s *ProductSurfaceUpsert) {
+		s.ClearLastCapturedAt()
+	})
+}
+
+// SetLastCaptureFailureCode sets the "last_capture_failure_code" field.
+func (u *ProductSurfaceUpsertBulk) SetLastCaptureFailureCode(v string) *ProductSurfaceUpsertBulk {
+	return u.Update(func(s *ProductSurfaceUpsert) {
+		s.SetLastCaptureFailureCode(v)
+	})
+}
+
+// UpdateLastCaptureFailureCode sets the "last_capture_failure_code" field to the value that was provided on create.
+func (u *ProductSurfaceUpsertBulk) UpdateLastCaptureFailureCode() *ProductSurfaceUpsertBulk {
+	return u.Update(func(s *ProductSurfaceUpsert) {
+		s.UpdateLastCaptureFailureCode()
+	})
+}
+
+// ClearLastCaptureFailureCode clears the value of the "last_capture_failure_code" field.
+func (u *ProductSurfaceUpsertBulk) ClearLastCaptureFailureCode() *ProductSurfaceUpsertBulk {
+	return u.Update(func(s *ProductSurfaceUpsert) {
+		s.ClearLastCaptureFailureCode()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *ProductSurfaceUpsertBulk) SetUpdatedAt(v time.Time) *ProductSurfaceUpsertBulk {
+	return u.Update(func(s *ProductSurfaceUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *ProductSurfaceUpsertBulk) UpdateUpdatedAt() *ProductSurfaceUpsertBulk {
+	return u.Update(func(s *ProductSurfaceUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *ProductSurfaceUpsertBulk) Exec(ctx context.Context) error {
+	if u.create.err != nil {
+		return u.create.err
+	}
+	for i, b := range u.create.builders {
+		if len(b.conflict) != 0 {
+			return fmt.Errorf("ent: OnConflict was set for builder %d. Set it on the ProductSurfaceCreateBulk instead", i)
+		}
+	}
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for ProductSurfaceCreateBulk.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *ProductSurfaceUpsertBulk) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
 		panic(err)
 	}
 }

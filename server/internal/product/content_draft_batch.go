@@ -70,6 +70,7 @@ func spreadTimes(input DraftBatchTimesInput, zone string, now time.Time) ([]time
 // PreviewDraftBatchTimes uses the same queue allocator and zone resolver as
 // individual scheduling. Queue instants must be rechecked when committed.
 func (c *Configuration) PreviewDraftBatchTimes(ctx context.Context, actor Actor, input DraftBatchTimesInput) ([]time.Time, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeContentDrafts(ctx, actor, false); err != nil {
 		return nil, err
 	}
@@ -100,6 +101,7 @@ func (c *Configuration) PreviewDraftBatchTimes(ctx context.Context, actor Actor,
 // ValidateContentDraftSchedule checks a batch row without quota charges,
 // revisions, queue mutations or provider writes. Scheduling rechecks all gates.
 func (c *Configuration) ValidateContentDraftSchedule(ctx context.Context, actor Actor, id string, input ScheduleContentDraftInput) error {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeDecision(ctx, actor, "owner", "admin", "publisher"); err != nil {
 		return err
 	}

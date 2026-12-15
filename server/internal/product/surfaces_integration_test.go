@@ -26,7 +26,7 @@ func TestSurfaceCapturesAndFeatureLookup(t *testing.T) {
 	approvals := create("Invoice approvals", "https://acme.test/invoices/approvals", "approvals")
 	create("Billing!", "https://acme.test/billing")
 	second := create("Billing?", "https://acme.test/billing/plans")
-	if row := w.db.Client.ProductSurface.GetX(ctx, second); row.Slug != "billing-2" {
+	if row := w.db.Client.ProductSurface.GetX(testFixtureCtx(ctx), second); row.Slug != "billing-2" {
 		t.Fatalf("second billing slug=%q", row.Slug)
 	}
 

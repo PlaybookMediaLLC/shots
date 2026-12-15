@@ -20,8 +20,9 @@ import (
 // IdealCustomerProfileUpdate is the builder for updating IdealCustomerProfile entities.
 type IdealCustomerProfileUpdate struct {
 	config
-	hooks    []Hook
-	mutation *IdealCustomerProfileMutation
+	hooks     []Hook
+	mutation  *IdealCustomerProfileMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the IdealCustomerProfileUpdate builder.
@@ -121,7 +122,9 @@ func (_u *IdealCustomerProfileUpdate) Mutation() *IdealCustomerProfileMutation {
 
 // Save executes the query and returns the number of nodes affected by the update operation.
 func (_u *IdealCustomerProfileUpdate) Save(ctx context.Context) (int, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return 0, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -148,11 +151,21 @@ func (_u *IdealCustomerProfileUpdate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *IdealCustomerProfileUpdate) defaults() {
+func (_u *IdealCustomerProfileUpdate) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if idealcustomerprofile.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized idealcustomerprofile.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := idealcustomerprofile.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
+}
+
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *IdealCustomerProfileUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *IdealCustomerProfileUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
 }
 
 func (_u *IdealCustomerProfileUpdate) sqlSave(ctx context.Context) (_node int, err error) {
@@ -218,6 +231,7 @@ func (_u *IdealCustomerProfileUpdate) sqlSave(ctx context.Context) (_node int, e
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(idealcustomerprofile.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{idealcustomerprofile.Label}
@@ -233,9 +247,10 @@ func (_u *IdealCustomerProfileUpdate) sqlSave(ctx context.Context) (_node int, e
 // IdealCustomerProfileUpdateOne is the builder for updating a single IdealCustomerProfile entity.
 type IdealCustomerProfileUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *IdealCustomerProfileMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *IdealCustomerProfileMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // SetPersonas sets the "personas" field.
@@ -342,7 +357,9 @@ func (_u *IdealCustomerProfileUpdateOne) Select(field string, fields ...string) 
 
 // Save executes the query and returns the updated IdealCustomerProfile entity.
 func (_u *IdealCustomerProfileUpdateOne) Save(ctx context.Context) (*IdealCustomerProfile, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -369,11 +386,21 @@ func (_u *IdealCustomerProfileUpdateOne) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *IdealCustomerProfileUpdateOne) defaults() {
+func (_u *IdealCustomerProfileUpdateOne) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if idealcustomerprofile.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized idealcustomerprofile.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := idealcustomerprofile.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
+}
+
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *IdealCustomerProfileUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *IdealCustomerProfileUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
 }
 
 func (_u *IdealCustomerProfileUpdateOne) sqlSave(ctx context.Context) (_node *IdealCustomerProfile, err error) {
@@ -456,6 +483,7 @@ func (_u *IdealCustomerProfileUpdateOne) sqlSave(ctx context.Context) (_node *Id
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(idealcustomerprofile.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &IdealCustomerProfile{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

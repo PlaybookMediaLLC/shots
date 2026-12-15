@@ -120,7 +120,7 @@ func newVoiceCommandFixture(t *testing.T) *voiceCommandFixture {
 	for _, organization := range []string{f.org, f.other} {
 		f.exec(`INSERT INTO organization (id,name,slug,"createdAt") VALUES ($1,$1,$1,now())`, organization)
 		subscribe(t, ctx, f.repo, organization, "pro")
-		if _, err := f.repo.defaultSocialSet(ctx, organization); err != nil {
+		if _, err := f.repo.defaultSocialSet(testFixtureCtx(ctx), organization); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -176,11 +176,11 @@ func (f *voiceCommandFixture) enable(actor Actor, workspace, member bool) {
 	f.exec(`DELETE FROM voice_settings WHERE "organizationId"=$1`, actor.OrganizationID)
 	f.exec(`DELETE FROM voice_member_settings WHERE "organizationId"=$1 AND "userId"=$2`, actor.OrganizationID, actor.UserID)
 	if err := f.db.Client.VoiceSettings.Create().SetID(actor.OrganizationID).SetVoiceNotes(true).SetVoiceCommands(workspace).SetDraftGeneration(workspace).
-		Exec(f.ctx); err != nil {
+		Exec(testFixtureCtx(f.ctx)); err != nil {
 		f.t.Fatal(err)
 	}
 	if err := f.db.Client.VoiceMemberSettings.Create().SetID(cuid.New()).SetOrganizationID(actor.OrganizationID).SetUserID(actor.UserID).
-		SetRemoteTextConsentAt(time.Now()).SetVoiceCommands(member).Exec(f.ctx); err != nil {
+		SetRemoteTextConsentAt(time.Now()).SetVoiceCommands(member).Exec(testFixtureCtx(f.ctx)); err != nil {
 		f.t.Fatal(err)
 	}
 }
@@ -198,7 +198,7 @@ func (f *voiceCommandFixture) bareNote(actor Actor, recordedAt time.Time, zone s
 	f.t.Helper()
 	noteID := cuid.New()
 	if _, err := f.db.Client.VoiceNote.Create().SetID(noteID).SetOrganizationID(actor.OrganizationID).SetOwnerUserID(actor.UserID).
-		SetClientNoteID(noteID).SetTitle("Walk and talk").SetRecordedAt(recordedAt).SetRecordedTimeZone(zone).Save(f.ctx); err != nil {
+		SetClientNoteID(noteID).SetTitle("Walk and talk").SetRecordedAt(recordedAt).SetRecordedTimeZone(zone).Save(testFixtureCtx(f.ctx)); err != nil {
 		f.t.Fatal(err)
 	}
 	return noteID
@@ -238,7 +238,7 @@ func (f *voiceCommandFixture) setAndRestore(t *testing.T, change, restore string
 func (f *voiceCommandFixture) revise(actor Actor, noteID, revisionID, transcript string) {
 	f.t.Helper()
 	if _, err := f.db.Client.VoiceTranscriptRevision.Create().SetID(revisionID).SetOrganizationID(actor.OrganizationID).SetNoteID(noteID).
-		SetClientRevisionID(revisionID).SetOrigin("user_edit").SetText(transcript).SetCreatedByUserID(actor.UserID).Save(f.ctx); err != nil {
+		SetClientRevisionID(revisionID).SetOrigin("user_edit").SetText(transcript).SetCreatedByUserID(actor.UserID).Save(testFixtureCtx(f.ctx)); err != nil {
 		f.t.Fatal(err)
 	}
 	f.exec(`UPDATE voice_note SET "currentTranscriptRevisionId"=$1 WHERE id=$2`, revisionID, noteID)
@@ -253,7 +253,7 @@ func (f *voiceCommandFixture) tweet(platformai.Request) (string, error) {
 
 func (f *voiceCommandFixture) command(noteID string) *ent.VoiceCommand {
 	f.t.Helper()
-	row, err := f.db.Client.VoiceCommand.Query().Where(voicecommand.NoteID(noteID)).Only(f.ctx)
+	row, err := f.db.Client.VoiceCommand.Query().Where(voicecommand.NoteID(noteID)).Only(testFixtureCtx(f.ctx))
 	if err != nil {
 		f.t.Fatal(err)
 	}
@@ -262,7 +262,7 @@ func (f *voiceCommandFixture) command(noteID string) *ent.VoiceCommand {
 
 func (f *voiceCommandFixture) propose(actor Actor, noteID, revisionID string) *VoiceCommand {
 	f.t.Helper()
-	command, err := f.repo.proposeVoiceCommand(f.ctx, actor, noteID, revisionID)
+	command, err := f.repo.proposeVoiceCommand(testFixtureCtx(f.ctx), actor, noteID, revisionID)
 	if err != nil {
 		f.t.Fatal(err)
 	}
@@ -275,7 +275,7 @@ func (f *voiceCommandFixture) confirmInput() VoiceCommandConfirmInput {
 
 func (f *voiceCommandFixture) drafts(revisionID string) []*ent.ContentDraft {
 	f.t.Helper()
-	rows, err := f.db.Client.ContentDraft.Query().Where(contentdraft.SourceVoiceRevisionID(revisionID)).All(f.ctx)
+	rows, err := f.db.Client.ContentDraft.Query().Where(contentdraft.SourceVoiceRevisionID(revisionID)).All(testFixtureCtx(f.ctx))
 	if err != nil {
 		f.t.Fatal(err)
 	}
@@ -284,7 +284,7 @@ func (f *voiceCommandFixture) drafts(revisionID string) []*ent.ContentDraft {
 
 func (f *voiceCommandFixture) posts(draftID string) int {
 	f.t.Helper()
-	n, err := f.db.Client.ScheduledPost.Query().Where(scheduledpost.ContentDraftID(draftID), scheduledpost.StatusNEQ(scheduledpost.StatusCANCELLED)).Count(f.ctx)
+	n, err := f.db.Client.ScheduledPost.Query().Where(scheduledpost.ContentDraftID(draftID), scheduledpost.StatusNEQ(scheduledpost.StatusCANCELLED)).Count(testFixtureCtx(f.ctx))
 	if err != nil {
 		f.t.Fatal(err)
 	}
@@ -326,7 +326,7 @@ func TestVoiceCommandProposals(t *testing.T) {
 			t.Fatalf("replay=%+v calls=%d", again, f.model.count())
 		}
 		// Another member never sees it, even in the same workspace.
-		if view, err := f.repo.voiceCommandFor(f.ctx, f.creator, noteID); err != nil || view != nil {
+		if view, err := f.repo.voiceCommandFor(testFixtureCtx(f.ctx), f.creator, noteID); err != nil || view != nil {
 			t.Fatalf("other member view=%+v err=%v", view, err)
 		}
 	})
@@ -412,14 +412,14 @@ func TestVoiceCommandProposals(t *testing.T) {
 			t.Fatal(err)
 		}
 		defer tx.Rollback()
-		if _, err := lockVoiceNote(f.ctx, tx, noteID); err != nil {
+		if _, err := lockVoiceNote(testFixtureCtx(f.ctx), tx, noteID); err != nil {
 			t.Fatal(err)
 		}
 		var command *VoiceCommand
 		done := make(chan error, 1)
 		go func() {
 			var err error
-			command, err = f.repo.proposeVoiceCommand(f.ctx, f.owner, noteID, revisionID)
+			command, err = f.repo.proposeVoiceCommand(testFixtureCtx(f.ctx), f.owner, noteID, revisionID)
 			done <- err
 		}()
 		f.waitForLockWaiter(t)
@@ -432,7 +432,7 @@ func TestVoiceCommandProposals(t *testing.T) {
 		if err := <-done; err != nil || command != nil || f.model.count() != 0 {
 			t.Fatalf("command=%+v err=%v calls=%d", command, err, f.model.count())
 		}
-		if exists, err := f.db.Client.VoiceCommand.Query().Where(voicecommand.NoteID(noteID)).Exist(f.ctx); err != nil || exists {
+		if exists, err := f.db.Client.VoiceCommand.Query().Where(voicecommand.NoteID(noteID)).Exist(testFixtureCtx(f.ctx)); err != nil || exists {
 			t.Fatalf("a deleted note got a command row: %v %v", exists, err)
 		}
 	})
@@ -488,7 +488,7 @@ func TestVoiceCommandProposals(t *testing.T) {
 			noteID, revisionID := f.note(f.owner, voiceTweet)
 			if _, err := f.db.Client.VoiceCommand.Create().SetID(cuid.New()).SetOrganizationID(f.org).SetOwnerUserID(f.owner.UserID).
 				SetNoteID(noteID).SetTranscriptRevisionID(revisionID).SetTimeZone("UTC").SetStatus(voicecommand.StatusWithdrawn).
-				SetParsedAt(time.Now()).Save(f.ctx); err != nil {
+				SetParsedAt(time.Now()).Save(testFixtureCtx(f.ctx)); err != nil {
 				t.Fatal(err)
 			}
 		}
@@ -540,7 +540,7 @@ func TestVoiceCommandProposals(t *testing.T) {
 		if _, err := f.repo.SweepVoiceCommands(f.ctx); err != nil {
 			t.Fatal(err)
 		}
-		view, err := f.repo.voiceCommandFor(f.ctx, f.owner, exhausted)
+		view, err := f.repo.voiceCommandFor(testFixtureCtx(f.ctx), f.owner, exhausted)
 		if err != nil || view == nil || view.Status != "failed" || view.Notice == nil || !strings.Contains(*view.Notice, "could not understand") {
 			t.Fatalf("exhausted view=%+v err=%v", view, err)
 		}
@@ -580,7 +580,7 @@ func TestVoiceCommandConfirm(t *testing.T) {
 		if len(drafts) != 1 || drafts[0].ID != *first.ContentDraftID || drafts[0].PlainText != "Entrepreneurship is hard." || f.posts(drafts[0].ID) != 1 {
 			t.Fatalf("drafts=%+v", drafts)
 		}
-		post, err := f.db.Client.ScheduledPost.Get(f.ctx, *first.ScheduledPostID)
+		post, err := f.db.Client.ScheduledPost.Get(testFixtureCtx(f.ctx), *first.ScheduledPostID)
 		if err != nil || post.Caption != "Entrepreneurship is hard." || post.ChannelConnectionID != f.xChannel ||
 			post.ScheduledFor.UTC().Format("2006-01-02T15:04") != f.when {
 			t.Fatalf("post=%+v err=%v", post, err)
@@ -590,7 +590,7 @@ func TestVoiceCommandConfirm(t *testing.T) {
 			t.Fatalf("again=%+v err=%v", again, err)
 		}
 		audits, err := f.db.Client.AuditLog.Query().Where(auditlog.OrganizationID(f.org), auditlog.Action("product.voice_command_confirmed"),
-			auditlog.EntityType("voice_note"), auditlog.EntityID(noteID)).Count(f.ctx)
+			auditlog.EntityType("voice_note"), auditlog.EntityID(noteID)).Count(testFixtureCtx(f.ctx))
 		if err != nil || audits != 1 {
 			t.Fatalf("audits=%d err=%v", audits, err)
 		}
@@ -777,7 +777,7 @@ func TestVoiceCommandConfirm(t *testing.T) {
 		if err := f.repo.DeleteVoiceNote(f.ctx, f.owner, noteID); err != nil {
 			t.Fatal(err)
 		}
-		post, err := f.db.Client.ScheduledPost.Get(f.ctx, *result.ScheduledPostID)
+		post, err := f.db.Client.ScheduledPost.Get(testFixtureCtx(f.ctx), *result.ScheduledPostID)
 		if err != nil || post.Status != scheduledpost.StatusSCHEDULED || post.Caption != "Entrepreneurship is hard." {
 			t.Fatalf("post=%+v err=%v", post, err)
 		}
@@ -854,11 +854,11 @@ func TestVoiceCommandConfirmRecovers(t *testing.T) {
 		if err != nil || result.Outcome != "scheduled" || result.ContentDraftID == nil || *result.ContentDraftID != drafts[0].ID || result.ScheduledPostID == nil {
 			t.Fatalf("retry=%+v err=%v", result, err)
 		}
-		draft, err := f.db.Client.ContentDraft.Get(f.ctx, drafts[0].ID)
+		draft, err := f.db.Client.ContentDraft.Get(testFixtureCtx(f.ctx), drafts[0].ID)
 		if err != nil || draft.PlainText != retry.Text || !slices.Equal(draft.ChannelConnectionIds, []string{linkedin}) {
 			t.Fatalf("draft=%+v err=%v", draft, err)
 		}
-		post, err := f.db.Client.ScheduledPost.Get(f.ctx, *result.ScheduledPostID)
+		post, err := f.db.Client.ScheduledPost.Get(testFixtureCtx(f.ctx), *result.ScheduledPostID)
 		if err != nil || post.Caption != retry.Text || post.ChannelConnectionID != linkedin || len(f.drafts(revisionID)) != 1 || f.posts(draft.ID) != 1 {
 			t.Fatalf("post=%+v err=%v drafts=%d", post, err, len(f.drafts(revisionID)))
 		}
@@ -956,7 +956,7 @@ func TestVoiceCommandConfirmRecovers(t *testing.T) {
 			t.Fatalf("resent=%+v err=%v", resent, err)
 		}
 		audits, err := f.db.Client.AuditLog.Query().Where(auditlog.OrganizationID(f.org), auditlog.Action("product.voice_command_confirmed"),
-			auditlog.EntityID(noteID)).Count(f.ctx)
+			auditlog.EntityID(noteID)).Count(testFixtureCtx(f.ctx))
 		if err != nil || audits != 1 {
 			t.Fatalf("audits=%d err=%v", audits, err)
 		}

@@ -6,8 +6,10 @@ import (
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/entsql"
 	"entgo.io/ent/schema"
+	"entgo.io/ent/schema/edge"
 	"entgo.io/ent/schema/field"
 	"entgo.io/ent/schema/index"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/schema/entmeta"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/draftdoc"
 )
 
@@ -18,7 +20,10 @@ import (
 type ContentDraftRevision struct{ ent.Schema }
 
 func (ContentDraftRevision) Annotations() []schema.Annotation {
-	return []schema.Annotation{entsql.Annotation{Table: "content_draft_revision"}}
+	return []schema.Annotation{
+		entsql.Annotation{Table: "content_draft_revision"},
+		entmeta.TenantIndexExempt("child draft revisions are indexed by (contentDraftId, createdAt) under a tenant-owned content draft"),
+	}
 }
 
 func (ContentDraftRevision) Fields() []ent.Field {
@@ -37,6 +42,12 @@ func (ContentDraftRevision) Fields() []ent.Field {
 		field.String("reason").StorageKey("reason").Default("edit").Immutable(),
 		field.String("created_by_user_id").StorageKey("createdByUserId").Optional().Nillable().Immutable(),
 		field.Time("created_at").StorageKey("createdAt").Default(time.Now).Immutable(),
+	}
+}
+
+func (ContentDraftRevision) Edges() []ent.Edge {
+	return []ent.Edge{
+		edge.From("content_draft", ContentDraft.Type).Ref("revisions").Field("content_draft_id").Unique().Required().Immutable(),
 	}
 }
 

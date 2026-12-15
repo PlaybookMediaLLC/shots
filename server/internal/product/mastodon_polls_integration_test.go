@@ -53,7 +53,7 @@ func TestMastodonPollSchedulingChecksVerifiedServerLimits(t *testing.T) {
 			if len(result.Posts) != 1 {
 				t.Fatalf("posts: %+v", result)
 			}
-			stored, err := w.db.Client.ScheduledPost.Get(w.ctx, result.Posts[0].ID)
+			stored, err := w.db.Client.ScheduledPost.Get(testFixtureCtx(w.ctx), result.Posts[0].ID)
 			if err != nil {
 				t.Fatal(err)
 			}

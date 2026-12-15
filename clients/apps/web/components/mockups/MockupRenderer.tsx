@@ -41,6 +41,7 @@ function MockupRenderer({ mockup, canvasWidth, canvasHeight, zIndex }: MockupRen
   const setSelectedDeviceId = useDeviceUIStore((state) => state.setSelectedDeviceId);
   const setEditingScreenDeviceId = useDeviceUIStore((state) => state.setEditingScreenDeviceId);
   const cropStartRef = useRef<{ x: number; y: number; offsetX: number; offsetY: number } | null>(null);
+  const cropCleanupRef = useRef<(() => void) | null>(null);
   const rotateStartRef = useRef<{ centerX: number; centerY: number; startAngle: number; startRotation: number } | null>(null);
   const screenFileInputRef = useRef<HTMLInputElement | null>(null);
   const moveableRef = useRef<Moveable | null>(null);
@@ -167,10 +168,17 @@ function MockupRenderer({ mockup, canvasWidth, canvasHeight, zIndex }: MockupRen
     });
   }, [mockup.id, mockup.rotation, updateMockup]);
 
+  useEffect(() => {
+    return () => {
+      cropCleanupRef.current?.();
+    };
+  }, []);
+
   const handleCropPointerDown = useCallback((event: React.PointerEvent<HTMLDivElement>): void => {
     if (!isEditingScreen) return;
     event.preventDefault();
     event.stopPropagation();
+    cropCleanupRef.current?.();
     cropStartRef.current = {
       x: event.clientX,
       y: event.clientY,
@@ -191,13 +199,19 @@ function MockupRenderer({ mockup, canvasWidth, canvasHeight, zIndex }: MockupRen
         },
       });
     };
-    const handleUp = (): void => {
+    const handleEnd = (): void => {
       cropStartRef.current = null;
+      cropCleanupRef.current = null;
       window.removeEventListener("pointermove", handleMove);
-      window.removeEventListener("pointerup", handleUp);
+      window.removeEventListener("pointerup", handleEnd);
+      window.removeEventListener("pointercancel", handleEnd);
+      window.removeEventListener("blur", handleEnd);
     };
+    cropCleanupRef.current = handleEnd;
     window.addEventListener("pointermove", handleMove);
-    window.addEventListener("pointerup", handleUp);
+    window.addEventListener("pointerup", handleEnd);
+    window.addEventListener("pointercancel", handleEnd);
+    window.addEventListener("blur", handleEnd);
   }, [height, isEditingScreen, mockup.id, mockup.screen, updateMockup, width]);
 
   const openScreenPicker = useCallback((): void => {

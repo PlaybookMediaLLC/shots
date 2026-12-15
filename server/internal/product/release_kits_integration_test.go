@@ -146,7 +146,7 @@ func TestReleaseKitReviewRejectReviseApproveExportAndSourceFence(t *testing.T) {
 	if _, _, err := w.repo.ReadAssetDownload(w.ctx, exported.ID, token, "wrong-purpose"); !errors.Is(err, publishing.ErrUnauthorized) {
 		t.Fatalf("kit grant used as asset=%v", err)
 	}
-	stored := w.db.Client.KitExport.GetX(w.ctx, exported.ID)
+	stored := w.db.Client.KitExport.GetX(testFixtureCtx(w.ctx), exported.ID)
 	original := bytes.Clone(objects.files[*stored.ObjectKey])
 	puts := objects.puts
 	if err := w.repo.processKitExport(w.ctx, w.org, exported.ID); err != nil {
@@ -210,7 +210,7 @@ func TestReleaseKitClearanceRevocationBlocksApprovedExport(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	set := w.db.Client.ClaimSupportSet.GetX(w.ctx, updated.ID)
+	set := w.db.Client.ClaimSupportSet.GetX(testFixtureCtx(w.ctx), updated.ID)
 	if _, err := w.repo.VerifyReleaseClaim(w.ctx, w.owner, id, claim.ID, "verify-cleared", VerifyReleaseClaimInput{ExpectedRevision: "8", ClaimVersionID: claim.VersionID, ClaimSHA256: claim.SHA256, SupportSetID: set.ID, SupportSHA256: set.SupportSha256, Decision: "SUPPORTED", Reason: "Verified the cleared evidence and its exact qualifiers."}); err != nil {
 		t.Fatal(err)
 	}
@@ -323,7 +323,7 @@ func TestReleaseKitAuthorityPartialRenderAndTenantBoundary(t *testing.T) {
 	if err := w.repo.processKitPreparation(w.ctx, w.org, failed.ID); err != nil {
 		t.Fatal(err)
 	}
-	row := w.db.Client.KitRevision.GetX(w.ctx, failed.ID)
+	row := w.db.Client.KitRevision.GetX(testFixtureCtx(w.ctx), failed.ID)
 	if row.State != kitrevision.StateFAILED || row.ManifestSha256 != "" {
 		t.Fatalf("failure silently ready: %+v", row)
 	}
@@ -350,7 +350,7 @@ func TestReleaseKitFreezesCurrentSavedDraftAndRejectsConcurrentSave(t *testing.T
 		t.Fatal(err)
 	}
 	current := []any{map[string]any{"id": "fact", "type": "p", "children": []any{map[string]any{"text": "Current saved facts"}}}}
-	if err := w.db.Client.ContentDraft.UpdateOneID(draft.ID).SetBody(current).SetPlainText("Current saved facts").SetVersion(2).Exec(w.ctx); err != nil {
+	if err := w.db.Client.ContentDraft.UpdateOneID(draft.ID).SetBody(current).SetPlainText("Current saved facts").SetVersion(2).Exec(testFixtureCtx(w.ctx)); err != nil {
 		t.Fatal(err)
 	}
 	input.Artifacts = input.Artifacts[:1]
@@ -368,16 +368,16 @@ func TestReleaseKitFreezesCurrentSavedDraftAndRejectsConcurrentSave(t *testing.T
 		w.exec(t, `INSERT INTO asset(id,"organizationId","objectKey","mediaType",bytes,sha256,status,"updatedAt") VALUES($1,$2,$3,'image/png',$4,$5,'UPLOADED',now())`, assetID, w.org, key, len(assetBody), releasefacts.ByteHash(assetBody))
 		objects.files[key] = assetBody
 	}
-	if err := w.db.Client.ContentDraft.UpdateOneID(draft.ID).SetAssetIds(append(assetIDs, assetIDs[0])).Exec(w.ctx); err != nil {
+	if err := w.db.Client.ContentDraft.UpdateOneID(draft.ID).SetAssetIds(append(assetIDs, assetIDs[0])).Exec(testFixtureCtx(w.ctx)); err != nil {
 		t.Fatal(err)
 	}
-	if err := w.db.Client.Asset.UpdateOneID(assetIDs[1]).SetStatus(asset.StatusPENDING).Exec(w.ctx); err != nil {
+	if err := w.db.Client.Asset.UpdateOneID(assetIDs[1]).SetStatus(asset.StatusPENDING).Exec(testFixtureCtx(w.ctx)); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := w.repo.CreateReleaseKitRevision(w.ctx, w.owner, id, "unfinished-assets", input); !errors.Is(err, publishing.ErrNotFound) {
 		t.Fatalf("partial asset set=%v", err)
 	}
-	if err := w.db.Client.Asset.UpdateOneID(assetIDs[1]).SetStatus(asset.StatusUPLOADED).Exec(w.ctx); err != nil {
+	if err := w.db.Client.Asset.UpdateOneID(assetIDs[1]).SetStatus(asset.StatusUPLOADED).Exec(testFixtureCtx(w.ctx)); err != nil {
 		t.Fatal(err)
 	}
 	created, err := w.repo.CreateReleaseKitRevision(w.ctx, w.owner, id, "current-draft", input)
@@ -395,14 +395,14 @@ func TestReleaseKitFreezesCurrentSavedDraftAndRejectsConcurrentSave(t *testing.T
 	if !strings.Contains(string(detail.Artifacts[0].Document), "Current saved facts") || strings.Contains(string(detail.Artifacts[0].Document), "Earlier draft") {
 		t.Fatalf("snapshot missed current autosave: %s", detail.Artifacts[0].Document)
 	}
-	if err := w.db.Client.ContentDraft.UpdateOneID(draft.ID).SetVersion(3).Exec(w.ctx); err != nil {
+	if err := w.db.Client.ContentDraft.UpdateOneID(draft.ID).SetVersion(3).Exec(testFixtureCtx(w.ctx)); err != nil {
 		t.Fatal(err)
 	}
 	prepare := PrepareReleaseKitInput{ExpectedRevision: detail.Readiness.AggregateRevision, Snapshots: []KitSnapshotExpectation{{ArtifactRevisionID: detail.Artifacts[0].ID, SnapshotSHA256: detail.Artifacts[0].SnapshotSHA256}}}
 	if _, err := w.repo.PrepareReleaseKit(w.ctx, w.owner, id, created.ID, "racing-save", prepare); !errors.Is(err, publishing.ErrConflict) {
 		t.Fatalf("editor save race=%v", err)
 	}
-	if err := w.db.Client.ContentDraft.UpdateOneID(draft.ID).SetVersion(2).Exec(w.ctx); err != nil {
+	if err := w.db.Client.ContentDraft.UpdateOneID(draft.ID).SetVersion(2).Exec(testFixtureCtx(w.ctx)); err != nil {
 		t.Fatal(err)
 	}
 	renderer := &kitDraftRenderer{}
@@ -419,7 +419,7 @@ func TestReleaseKitFreezesCurrentSavedDraftAndRejectsConcurrentSave(t *testing.T
 			t.Fatalf("asset pin lost retained identity: %+v", pin)
 		}
 	}
-	if err := w.db.Client.ContentDraft.UpdateOneID(draft.ID).SetVersion(3).SetPlainText("Unrelated scratch edit").Exec(w.ctx); err != nil {
+	if err := w.db.Client.ContentDraft.UpdateOneID(draft.ID).SetVersion(3).SetPlainText("Unrelated scratch edit").Exec(testFixtureCtx(w.ctx)); err != nil {
 		t.Fatal(err)
 	}
 	after, err := w.repo.GetReleaseKit(w.ctx, w.owner, id, created.ID)
@@ -470,7 +470,7 @@ func TestReleaseKitPartialPreparationRetainsCleanupReferencesAndNeverApproves(t 
 	if after.State != "FAILED" || after.Readiness.CanApprove || after.Readiness.CanExportApproved || !after.Artifacts[0].Prepared || after.Artifacts[1].Prepared {
 		t.Fatalf("partial output accepted: %+v", after)
 	}
-	row := w.db.Client.KitArtifactRevision.GetX(w.ctx, after.Artifacts[1].ID)
+	row := w.db.Client.KitArtifactRevision.GetX(testFixtureCtx(w.ctx), after.Artifacts[1].ID)
 	if row.OutputKey == nil {
 		t.Fatal("failed PUT lost its cleanup reference")
 	}
@@ -541,7 +541,7 @@ func TestReleaseKitApprovalSerializesWithSourceChangeAndRevocation(t *testing.T)
 			case <-time.After(5 * time.Second):
 				t.Fatal("approval did not finish")
 			}
-			current := w.db.Client.KitRevision.GetX(w.ctx, detail.ID)
+			current := w.db.Client.KitRevision.GetX(testFixtureCtx(w.ctx), detail.ID)
 			if current.State != kitrevision.StateREVIEWABLE {
 				t.Fatalf("racing source/authority change approved: %s", current.State)
 			}
@@ -587,7 +587,7 @@ func TestReleaseKitCreativeSnapshotPinsSelectedSavedOutput(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	row := w.db.Client.KitArtifactRevision.GetX(w.ctx, detail.Artifacts[0].ID)
+	row := w.db.Client.KitArtifactRevision.GetX(testFixtureCtx(w.ctx), detail.Artifacts[0].ID)
 	if row.Snapshot.OutputID != "wide" || row.Snapshot.Revision != "1" || len(row.Snapshot.Assets) != 1 || row.Snapshot.Assets[0].SHA256 != strings.Repeat("a", 64) {
 		t.Fatalf("snapshot=%+v", row.Snapshot)
 	}

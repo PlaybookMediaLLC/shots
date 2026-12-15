@@ -32,6 +32,26 @@ func (_u *OAuthAuthorizationUpdate) Where(ps ...predicate.OAuthAuthorization) *O
 	return _u
 }
 
+// SetOrganizationID sets the "organization_id" field.
+func (_u *OAuthAuthorizationUpdate) SetOrganizationID(v string) *OAuthAuthorizationUpdate {
+	_u.mutation.SetOrganizationID(v)
+	return _u
+}
+
+// SetNillableOrganizationID sets the "organization_id" field if the given value is not nil.
+func (_u *OAuthAuthorizationUpdate) SetNillableOrganizationID(v *string) *OAuthAuthorizationUpdate {
+	if v != nil {
+		_u.SetOrganizationID(*v)
+	}
+	return _u
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (_u *OAuthAuthorizationUpdate) SetUpdatedAt(v time.Time) *OAuthAuthorizationUpdate {
+	_u.mutation.SetUpdatedAt(v)
+	return _u
+}
+
 // SetOauthAppID sets the "oauth_app_id" field.
 func (_u *OAuthAuthorizationUpdate) SetOauthAppID(v string) *OAuthAuthorizationUpdate {
 	_u.mutation.SetOauthAppID(v)
@@ -56,20 +76,6 @@ func (_u *OAuthAuthorizationUpdate) SetUserID(v string) *OAuthAuthorizationUpdat
 func (_u *OAuthAuthorizationUpdate) SetNillableUserID(v *string) *OAuthAuthorizationUpdate {
 	if v != nil {
 		_u.SetUserID(*v)
-	}
-	return _u
-}
-
-// SetOrganizationID sets the "organization_id" field.
-func (_u *OAuthAuthorizationUpdate) SetOrganizationID(v string) *OAuthAuthorizationUpdate {
-	_u.mutation.SetOrganizationID(v)
-	return _u
-}
-
-// SetNillableOrganizationID sets the "organization_id" field if the given value is not nil.
-func (_u *OAuthAuthorizationUpdate) SetNillableOrganizationID(v *string) *OAuthAuthorizationUpdate {
-	if v != nil {
-		_u.SetOrganizationID(*v)
 	}
 	return _u
 }
@@ -214,12 +220,6 @@ func (_u *OAuthAuthorizationUpdate) ClearRevokedAt() *OAuthAuthorizationUpdate {
 	return _u
 }
 
-// SetUpdatedAt sets the "updated_at" field.
-func (_u *OAuthAuthorizationUpdate) SetUpdatedAt(v time.Time) *OAuthAuthorizationUpdate {
-	_u.mutation.SetUpdatedAt(v)
-	return _u
-}
-
 // SetOauthApp sets the "oauthApp" edge to the OAuthApp entity.
 func (_u *OAuthAuthorizationUpdate) SetOauthApp(v *OAuthApp) *OAuthAuthorizationUpdate {
 	return _u.SetOauthAppID(v.ID)
@@ -260,7 +260,9 @@ func (_u *OAuthAuthorizationUpdate) ClearOrganization() *OAuthAuthorizationUpdat
 
 // Save executes the query and returns the number of nodes affected by the update operation.
 func (_u *OAuthAuthorizationUpdate) Save(ctx context.Context) (int, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return 0, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -287,11 +289,15 @@ func (_u *OAuthAuthorizationUpdate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *OAuthAuthorizationUpdate) defaults() {
+func (_u *OAuthAuthorizationUpdate) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if oauthauthorization.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized oauthauthorization.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := oauthauthorization.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -325,6 +331,9 @@ func (_u *OAuthAuthorizationUpdate) sqlSave(ctx context.Context) (_node int, err
 				ps[i](selector)
 			}
 		}
+	}
+	if value, ok := _u.mutation.UpdatedAt(); ok {
+		_spec.SetField(oauthauthorization.FieldUpdatedAt, field.TypeTime, value)
 	}
 	if value, ok := _u.mutation.AccessToken(); ok {
 		_spec.SetField(oauthauthorization.FieldAccessToken, field.TypeString, value)
@@ -367,9 +376,6 @@ func (_u *OAuthAuthorizationUpdate) sqlSave(ctx context.Context) (_node int, err
 	}
 	if _u.mutation.RevokedAtCleared() {
 		_spec.ClearField(oauthauthorization.FieldRevokedAt, field.TypeTime)
-	}
-	if value, ok := _u.mutation.UpdatedAt(); ok {
-		_spec.SetField(oauthauthorization.FieldUpdatedAt, field.TypeTime, value)
 	}
 	if _u.mutation.OauthAppCleared() {
 		edge := &sqlgraph.EdgeSpec{
@@ -480,6 +486,26 @@ type OAuthAuthorizationUpdateOne struct {
 	modifiers []func(*sql.UpdateBuilder)
 }
 
+// SetOrganizationID sets the "organization_id" field.
+func (_u *OAuthAuthorizationUpdateOne) SetOrganizationID(v string) *OAuthAuthorizationUpdateOne {
+	_u.mutation.SetOrganizationID(v)
+	return _u
+}
+
+// SetNillableOrganizationID sets the "organization_id" field if the given value is not nil.
+func (_u *OAuthAuthorizationUpdateOne) SetNillableOrganizationID(v *string) *OAuthAuthorizationUpdateOne {
+	if v != nil {
+		_u.SetOrganizationID(*v)
+	}
+	return _u
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (_u *OAuthAuthorizationUpdateOne) SetUpdatedAt(v time.Time) *OAuthAuthorizationUpdateOne {
+	_u.mutation.SetUpdatedAt(v)
+	return _u
+}
+
 // SetOauthAppID sets the "oauth_app_id" field.
 func (_u *OAuthAuthorizationUpdateOne) SetOauthAppID(v string) *OAuthAuthorizationUpdateOne {
 	_u.mutation.SetOauthAppID(v)
@@ -504,20 +530,6 @@ func (_u *OAuthAuthorizationUpdateOne) SetUserID(v string) *OAuthAuthorizationUp
 func (_u *OAuthAuthorizationUpdateOne) SetNillableUserID(v *string) *OAuthAuthorizationUpdateOne {
 	if v != nil {
 		_u.SetUserID(*v)
-	}
-	return _u
-}
-
-// SetOrganizationID sets the "organization_id" field.
-func (_u *OAuthAuthorizationUpdateOne) SetOrganizationID(v string) *OAuthAuthorizationUpdateOne {
-	_u.mutation.SetOrganizationID(v)
-	return _u
-}
-
-// SetNillableOrganizationID sets the "organization_id" field if the given value is not nil.
-func (_u *OAuthAuthorizationUpdateOne) SetNillableOrganizationID(v *string) *OAuthAuthorizationUpdateOne {
-	if v != nil {
-		_u.SetOrganizationID(*v)
 	}
 	return _u
 }
@@ -662,12 +674,6 @@ func (_u *OAuthAuthorizationUpdateOne) ClearRevokedAt() *OAuthAuthorizationUpdat
 	return _u
 }
 
-// SetUpdatedAt sets the "updated_at" field.
-func (_u *OAuthAuthorizationUpdateOne) SetUpdatedAt(v time.Time) *OAuthAuthorizationUpdateOne {
-	_u.mutation.SetUpdatedAt(v)
-	return _u
-}
-
 // SetOauthApp sets the "oauthApp" edge to the OAuthApp entity.
 func (_u *OAuthAuthorizationUpdateOne) SetOauthApp(v *OAuthApp) *OAuthAuthorizationUpdateOne {
 	return _u.SetOauthAppID(v.ID)
@@ -721,7 +727,9 @@ func (_u *OAuthAuthorizationUpdateOne) Select(field string, fields ...string) *O
 
 // Save executes the query and returns the updated OAuthAuthorization entity.
 func (_u *OAuthAuthorizationUpdateOne) Save(ctx context.Context) (*OAuthAuthorization, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -748,11 +756,15 @@ func (_u *OAuthAuthorizationUpdateOne) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *OAuthAuthorizationUpdateOne) defaults() {
+func (_u *OAuthAuthorizationUpdateOne) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if oauthauthorization.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized oauthauthorization.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := oauthauthorization.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -804,6 +816,9 @@ func (_u *OAuthAuthorizationUpdateOne) sqlSave(ctx context.Context) (_node *OAut
 			}
 		}
 	}
+	if value, ok := _u.mutation.UpdatedAt(); ok {
+		_spec.SetField(oauthauthorization.FieldUpdatedAt, field.TypeTime, value)
+	}
 	if value, ok := _u.mutation.AccessToken(); ok {
 		_spec.SetField(oauthauthorization.FieldAccessToken, field.TypeString, value)
 	}
@@ -845,9 +860,6 @@ func (_u *OAuthAuthorizationUpdateOne) sqlSave(ctx context.Context) (_node *OAut
 	}
 	if _u.mutation.RevokedAtCleared() {
 		_spec.ClearField(oauthauthorization.FieldRevokedAt, field.TypeTime)
-	}
-	if value, ok := _u.mutation.UpdatedAt(); ok {
-		_spec.SetField(oauthauthorization.FieldUpdatedAt, field.TypeTime, value)
 	}
 	if _u.mutation.OauthAppCleared() {
 		edge := &sqlgraph.EdgeSpec{

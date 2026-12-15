@@ -8,9 +8,12 @@ import (
 	"fmt"
 	"time"
 
+	"entgo.io/ent/dialect"
+	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/contentdrafttag"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/socialset"
 )
 
 // ContentDraftTagCreate is the builder for creating a ContentDraftTag entity.
@@ -18,6 +21,7 @@ type ContentDraftTagCreate struct {
 	config
 	mutation *ContentDraftTagMutation
 	hooks    []Hook
+	conflict []sql.ConflictOption
 }
 
 // SetOrganizationID sets the "organization_id" field.
@@ -72,6 +76,11 @@ func (_c *ContentDraftTagCreate) SetID(v string) *ContentDraftTagCreate {
 	return _c
 }
 
+// SetSocialSet sets the "social_set" edge to the SocialSet entity.
+func (_c *ContentDraftTagCreate) SetSocialSet(v *SocialSet) *ContentDraftTagCreate {
+	return _c.SetSocialSetID(v.ID)
+}
+
 // Mutation returns the ContentDraftTagMutation object of the builder.
 func (_c *ContentDraftTagCreate) Mutation() *ContentDraftTagMutation {
 	return _c.mutation
@@ -79,7 +88,9 @@ func (_c *ContentDraftTagCreate) Mutation() *ContentDraftTagMutation {
 
 // Save creates the ContentDraftTag in the database.
 func (_c *ContentDraftTagCreate) Save(ctx context.Context) (*ContentDraftTag, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -106,15 +117,19 @@ func (_c *ContentDraftTagCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *ContentDraftTagCreate) defaults() {
+func (_c *ContentDraftTagCreate) defaults() error {
 	if _, ok := _c.mutation.Color(); !ok {
 		v := contentdrafttag.DefaultColor
 		_c.mutation.SetColor(v)
 	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if contentdrafttag.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized contentdrafttag.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := contentdrafttag.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -133,6 +148,9 @@ func (_c *ContentDraftTagCreate) check() error {
 	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
 		return &ValidationError{Name: "created_at", err: errors.New(`ent: missing required field "ContentDraftTag.created_at"`)}
+	}
+	if len(_c.mutation.SocialSetIDs()) == 0 {
+		return &ValidationError{Name: "social_set", err: errors.New(`ent: missing required edge "ContentDraftTag.social_set"`)}
 	}
 	return nil
 }
@@ -165,6 +183,7 @@ func (_c *ContentDraftTagCreate) createSpec() (*ContentDraftTag, *sqlgraph.Creat
 		_node = &ContentDraftTag{config: _c.config}
 		_spec = sqlgraph.NewCreateSpec(contentdrafttag.Table, sqlgraph.NewFieldSpec(contentdrafttag.FieldID, field.TypeString))
 	)
+	_spec.OnConflict = _c.conflict
 	if id, ok := _c.mutation.ID(); ok {
 		_node.ID = id
 		_spec.ID.Value = id
@@ -172,10 +191,6 @@ func (_c *ContentDraftTagCreate) createSpec() (*ContentDraftTag, *sqlgraph.Creat
 	if value, ok := _c.mutation.OrganizationID(); ok {
 		_spec.SetField(contentdrafttag.FieldOrganizationID, field.TypeString, value)
 		_node.OrganizationID = value
-	}
-	if value, ok := _c.mutation.SocialSetID(); ok {
-		_spec.SetField(contentdrafttag.FieldSocialSetID, field.TypeString, value)
-		_node.SocialSetID = value
 	}
 	if value, ok := _c.mutation.Name(); ok {
 		_spec.SetField(contentdrafttag.FieldName, field.TypeString, value)
@@ -189,7 +204,220 @@ func (_c *ContentDraftTagCreate) createSpec() (*ContentDraftTag, *sqlgraph.Creat
 		_spec.SetField(contentdrafttag.FieldCreatedAt, field.TypeTime, value)
 		_node.CreatedAt = value
 	}
+	if nodes := _c.mutation.SocialSetIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   contentdrafttag.SocialSetTable,
+			Columns: []string{contentdrafttag.SocialSetColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(socialset.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_node.SocialSetID = nodes[0]
+		_spec.Edges = append(_spec.Edges, edge)
+	}
 	return _node, _spec
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.ContentDraftTag.Create().
+//		SetOrganizationID(v).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.ContentDraftTagUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *ContentDraftTagCreate) OnConflict(opts ...sql.ConflictOption) *ContentDraftTagUpsertOne {
+	_c.conflict = opts
+	return &ContentDraftTagUpsertOne{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.ContentDraftTag.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *ContentDraftTagCreate) OnConflictColumns(columns ...string) *ContentDraftTagUpsertOne {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &ContentDraftTagUpsertOne{
+		create: _c,
+	}
+}
+
+type (
+	// ContentDraftTagUpsertOne is the builder for "upsert"-ing
+	//  one ContentDraftTag node.
+	ContentDraftTagUpsertOne struct {
+		create *ContentDraftTagCreate
+	}
+
+	// ContentDraftTagUpsert is the "OnConflict" setter.
+	ContentDraftTagUpsert struct {
+		*sql.UpdateSet
+	}
+)
+
+// SetName sets the "name" field.
+func (u *ContentDraftTagUpsert) SetName(v string) *ContentDraftTagUpsert {
+	u.Set(contentdrafttag.FieldName, v)
+	return u
+}
+
+// UpdateName sets the "name" field to the value that was provided on create.
+func (u *ContentDraftTagUpsert) UpdateName() *ContentDraftTagUpsert {
+	u.SetExcluded(contentdrafttag.FieldName)
+	return u
+}
+
+// SetColor sets the "color" field.
+func (u *ContentDraftTagUpsert) SetColor(v string) *ContentDraftTagUpsert {
+	u.Set(contentdrafttag.FieldColor, v)
+	return u
+}
+
+// UpdateColor sets the "color" field to the value that was provided on create.
+func (u *ContentDraftTagUpsert) UpdateColor() *ContentDraftTagUpsert {
+	u.SetExcluded(contentdrafttag.FieldColor)
+	return u
+}
+
+// UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
+// Using this option is equivalent to using:
+//
+//	client.ContentDraftTag.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(contentdrafttag.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *ContentDraftTagUpsertOne) UpdateNewValues() *ContentDraftTagUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		if _, exists := u.create.mutation.ID(); exists {
+			s.SetIgnore(contentdrafttag.FieldID)
+		}
+		if _, exists := u.create.mutation.OrganizationID(); exists {
+			s.SetIgnore(contentdrafttag.FieldOrganizationID)
+		}
+		if _, exists := u.create.mutation.SocialSetID(); exists {
+			s.SetIgnore(contentdrafttag.FieldSocialSetID)
+		}
+		if _, exists := u.create.mutation.CreatedAt(); exists {
+			s.SetIgnore(contentdrafttag.FieldCreatedAt)
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.ContentDraftTag.Create().
+//	    OnConflict(sql.ResolveWithIgnore()).
+//	    Exec(ctx)
+func (u *ContentDraftTagUpsertOne) Ignore() *ContentDraftTagUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *ContentDraftTagUpsertOne) DoNothing() *ContentDraftTagUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the ContentDraftTagCreate.OnConflict
+// documentation for more info.
+func (u *ContentDraftTagUpsertOne) Update(set func(*ContentDraftTagUpsert)) *ContentDraftTagUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&ContentDraftTagUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetName sets the "name" field.
+func (u *ContentDraftTagUpsertOne) SetName(v string) *ContentDraftTagUpsertOne {
+	return u.Update(func(s *ContentDraftTagUpsert) {
+		s.SetName(v)
+	})
+}
+
+// UpdateName sets the "name" field to the value that was provided on create.
+func (u *ContentDraftTagUpsertOne) UpdateName() *ContentDraftTagUpsertOne {
+	return u.Update(func(s *ContentDraftTagUpsert) {
+		s.UpdateName()
+	})
+}
+
+// SetColor sets the "color" field.
+func (u *ContentDraftTagUpsertOne) SetColor(v string) *ContentDraftTagUpsertOne {
+	return u.Update(func(s *ContentDraftTagUpsert) {
+		s.SetColor(v)
+	})
+}
+
+// UpdateColor sets the "color" field to the value that was provided on create.
+func (u *ContentDraftTagUpsertOne) UpdateColor() *ContentDraftTagUpsertOne {
+	return u.Update(func(s *ContentDraftTagUpsert) {
+		s.UpdateColor()
+	})
+}
+
+// Exec executes the query.
+func (u *ContentDraftTagUpsertOne) Exec(ctx context.Context) error {
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for ContentDraftTagCreate.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *ContentDraftTagUpsertOne) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// Exec executes the UPSERT query and returns the inserted/updated ID.
+func (u *ContentDraftTagUpsertOne) ID(ctx context.Context) (id string, err error) {
+	if u.create.driver.Dialect() == dialect.MySQL {
+		// In case of "ON CONFLICT", there is no way to get back non-numeric ID
+		// fields from the database since MySQL does not support the RETURNING clause.
+		return id, errors.New("ent: ContentDraftTagUpsertOne.ID is not supported by MySQL driver. Use ContentDraftTagUpsertOne.Exec instead")
+	}
+	node, err := u.create.Save(ctx)
+	if err != nil {
+		return id, err
+	}
+	return node.ID, nil
+}
+
+// IDX is like ID, but panics if an error occurs.
+func (u *ContentDraftTagUpsertOne) IDX(ctx context.Context) string {
+	id, err := u.ID(ctx)
+	if err != nil {
+		panic(err)
+	}
+	return id
 }
 
 // ContentDraftTagCreateBulk is the builder for creating many ContentDraftTag entities in bulk.
@@ -197,6 +425,7 @@ type ContentDraftTagCreateBulk struct {
 	config
 	err      error
 	builders []*ContentDraftTagCreate
+	conflict []sql.ConflictOption
 }
 
 // Save creates the ContentDraftTag entities in the database.
@@ -226,6 +455,7 @@ func (_c *ContentDraftTagCreateBulk) Save(ctx context.Context) ([]*ContentDraftT
 					_, err = mutators[i+1].Mutate(root, _c.builders[i+1].mutation)
 				} else {
 					spec := &sqlgraph.BatchCreateSpec{Nodes: specs}
+					spec.OnConflict = _c.conflict
 					// Invoke the actual operation on the latest mutation in the chain.
 					if err = sqlgraph.BatchCreate(ctx, _c.driver, spec); err != nil {
 						if sqlgraph.IsConstraintError(err) {
@@ -272,6 +502,157 @@ func (_c *ContentDraftTagCreateBulk) Exec(ctx context.Context) error {
 // ExecX is like Exec, but panics if an error occurs.
 func (_c *ContentDraftTagCreateBulk) ExecX(ctx context.Context) {
 	if err := _c.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.ContentDraftTag.CreateBulk(builders...).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.ContentDraftTagUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *ContentDraftTagCreateBulk) OnConflict(opts ...sql.ConflictOption) *ContentDraftTagUpsertBulk {
+	_c.conflict = opts
+	return &ContentDraftTagUpsertBulk{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.ContentDraftTag.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *ContentDraftTagCreateBulk) OnConflictColumns(columns ...string) *ContentDraftTagUpsertBulk {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &ContentDraftTagUpsertBulk{
+		create: _c,
+	}
+}
+
+// ContentDraftTagUpsertBulk is the builder for "upsert"-ing
+// a bulk of ContentDraftTag nodes.
+type ContentDraftTagUpsertBulk struct {
+	create *ContentDraftTagCreateBulk
+}
+
+// UpdateNewValues updates the mutable fields using the new values that
+// were set on create. Using this option is equivalent to using:
+//
+//	client.ContentDraftTag.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(contentdrafttag.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *ContentDraftTagUpsertBulk) UpdateNewValues() *ContentDraftTagUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		for _, b := range u.create.builders {
+			if _, exists := b.mutation.ID(); exists {
+				s.SetIgnore(contentdrafttag.FieldID)
+			}
+			if _, exists := b.mutation.OrganizationID(); exists {
+				s.SetIgnore(contentdrafttag.FieldOrganizationID)
+			}
+			if _, exists := b.mutation.SocialSetID(); exists {
+				s.SetIgnore(contentdrafttag.FieldSocialSetID)
+			}
+			if _, exists := b.mutation.CreatedAt(); exists {
+				s.SetIgnore(contentdrafttag.FieldCreatedAt)
+			}
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.ContentDraftTag.Create().
+//		OnConflict(sql.ResolveWithIgnore()).
+//		Exec(ctx)
+func (u *ContentDraftTagUpsertBulk) Ignore() *ContentDraftTagUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *ContentDraftTagUpsertBulk) DoNothing() *ContentDraftTagUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the ContentDraftTagCreateBulk.OnConflict
+// documentation for more info.
+func (u *ContentDraftTagUpsertBulk) Update(set func(*ContentDraftTagUpsert)) *ContentDraftTagUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&ContentDraftTagUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetName sets the "name" field.
+func (u *ContentDraftTagUpsertBulk) SetName(v string) *ContentDraftTagUpsertBulk {
+	return u.Update(func(s *ContentDraftTagUpsert) {
+		s.SetName(v)
+	})
+}
+
+// UpdateName sets the "name" field to the value that was provided on create.
+func (u *ContentDraftTagUpsertBulk) UpdateName() *ContentDraftTagUpsertBulk {
+	return u.Update(func(s *ContentDraftTagUpsert) {
+		s.UpdateName()
+	})
+}
+
+// SetColor sets the "color" field.
+func (u *ContentDraftTagUpsertBulk) SetColor(v string) *ContentDraftTagUpsertBulk {
+	return u.Update(func(s *ContentDraftTagUpsert) {
+		s.SetColor(v)
+	})
+}
+
+// UpdateColor sets the "color" field to the value that was provided on create.
+func (u *ContentDraftTagUpsertBulk) UpdateColor() *ContentDraftTagUpsertBulk {
+	return u.Update(func(s *ContentDraftTagUpsert) {
+		s.UpdateColor()
+	})
+}
+
+// Exec executes the query.
+func (u *ContentDraftTagUpsertBulk) Exec(ctx context.Context) error {
+	if u.create.err != nil {
+		return u.create.err
+	}
+	for i, b := range u.create.builders {
+		if len(b.conflict) != 0 {
+			return fmt.Errorf("ent: OnConflict was set for builder %d. Set it on the ContentDraftTagCreateBulk instead", i)
+		}
+	}
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for ContentDraftTagCreateBulk.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *ContentDraftTagUpsertBulk) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
 		panic(err)
 	}
 }

@@ -51,8 +51,12 @@ export const kitRenderRequestSchema = z.strictObject({
         .url()
         .max(4096)
         .refine((value) => {
-          const { protocol } = new URL(value)
-          return protocol === 'http:' || protocol === 'https:'
+          try {
+            const { protocol } = new URL(value)
+            return protocol === 'http:' || protocol === 'https:'
+          } catch {
+            return false
+          }
         }, 'Signed asset URLs must use http or https.')
     )
     .optional(),

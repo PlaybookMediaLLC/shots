@@ -142,7 +142,9 @@ func (_u *GitHubUpdate) ClearOrganization() *GitHubUpdate {
 
 // Save executes the query and returns the number of nodes affected by the update operation.
 func (_u *GitHubUpdate) Save(ctx context.Context) (int, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return 0, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -169,11 +171,15 @@ func (_u *GitHubUpdate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *GitHubUpdate) defaults() {
+func (_u *GitHubUpdate) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if github.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized github.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := github.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -402,7 +408,9 @@ func (_u *GitHubUpdateOne) Select(field string, fields ...string) *GitHubUpdateO
 
 // Save executes the query and returns the updated GitHub entity.
 func (_u *GitHubUpdateOne) Save(ctx context.Context) (*GitHub, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -429,11 +437,15 @@ func (_u *GitHubUpdateOne) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *GitHubUpdateOne) defaults() {
+func (_u *GitHubUpdateOne) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if github.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized github.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := github.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.

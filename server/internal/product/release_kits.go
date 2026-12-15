@@ -83,6 +83,7 @@ func validKitInput(input CreateReleaseKitInput) bool {
 // CreateReleaseKitRevision declares replacement explicitly; ordinary editor
 // autosaves leave an already frozen artifact and its approval history intact.
 func (c *Configuration) CreateReleaseKitRevision(ctx context.Context, actor Actor, releaseID, key string, input CreateReleaseKitInput) (*ReadinessMutation, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if !validKitInput(input) {
 		return nil, ErrInvalidInput
 	}
@@ -102,7 +103,7 @@ func (c *Configuration) CreateReleaseKitRevision(ctx context.Context, actor Acto
 				kitartifactclaim.OrganizationID(actor.OrganizationID),
 				kitartifactclaim.ReleaseID(releaseID),
 				kitartifactclaim.ArtifactRevisionIDIn(sortedUnique(existingArtifactIDs)...),
-			).All(ctx)
+			).Select(kitartifactclaim.FieldID, kitartifactclaim.FieldSupportSetID).All(ctx)
 			if err != nil {
 				return err
 			}
@@ -113,7 +114,11 @@ func (c *Configuration) CreateReleaseKitRevision(ctx context.Context, actor Acto
 			}
 		}
 		if len(ids) > 0 {
-			claims, err := tx.ReleaseClaim.Query().Where(releaseclaim.OrganizationID(actor.OrganizationID), releaseclaim.ReleaseID(releaseID), releaseclaim.CurrentVersionIDIn(sortedUnique(ids)...)).All(ctx)
+			claims, err := tx.ReleaseClaim.Query().Where(
+				releaseclaim.OrganizationID(actor.OrganizationID),
+				releaseclaim.ReleaseID(releaseID),
+				releaseclaim.CurrentVersionIDIn(sortedUnique(ids)...),
+			).Select(releaseclaim.FieldID, releaseclaim.FieldCurrentSupportSetID).All(ctx)
 			if err != nil {
 				return err
 			}
@@ -223,7 +228,10 @@ func lockKitSupportSets(ctx context.Context, tx *ent.Tx, org, releaseID string, 
 	if len(unique) == 0 {
 		return nil
 	}
-	sets, err := tx.ClaimSupportSet.Query().Where(claimsupportset.OrganizationID(org), claimsupportset.ReleaseID(releaseID), claimsupportset.IDIn(unique...)).All(ctx)
+	sets, err := tx.ClaimSupportSet.Query().
+		Where(claimsupportset.OrganizationID(org), claimsupportset.ReleaseID(releaseID), claimsupportset.IDIn(unique...)).
+		Select(claimsupportset.FieldID, claimsupportset.FieldSourcePins).
+		All(ctx)
 	if err != nil {
 		return err
 	}
@@ -244,7 +252,10 @@ func kitSourceClosure(ctx context.Context, tx *ent.Tx, org, releaseID, revisionI
 	if len(uniqueSetIDs) == 0 {
 		return []releasekits.SourcePin{}, nil
 	}
-	sets, err := tx.ClaimSupportSet.Query().Where(claimsupportset.OrganizationID(org), claimsupportset.ReleaseID(releaseID), claimsupportset.IDIn(uniqueSetIDs...)).All(ctx)
+	sets, err := tx.ClaimSupportSet.Query().
+		Where(claimsupportset.OrganizationID(org), claimsupportset.ReleaseID(releaseID), claimsupportset.IDIn(uniqueSetIDs...)).
+		Select(claimsupportset.FieldID, claimsupportset.FieldSourcePins).
+		All(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -319,40 +330,32 @@ func snapshotKitArtifact(ctx context.Context, tx *ent.Tx, actor Actor, releaseID
 		for i, link := range input.Claims {
 			versionIDs[i] = link.ClaimVersionID
 		}
-		versionRows, err := tx.ReleaseClaimVersion.Query().Where(
-			releaseclaimversion.OrganizationID(actor.OrganizationID),
-			releaseclaimversion.ReleaseID(releaseID),
-			releaseclaimversion.IDIn(sortedUnique(versionIDs)...),
-		).All(ctx)
+		versionRows, err := tx.ReleaseClaimVersion.Query().
+			Where(
+				releaseclaimversion.OrganizationID(actor.OrganizationID),
+				releaseclaimversion.ReleaseID(releaseID),
+				releaseclaimversion.IDIn(sortedUnique(versionIDs)...),
+			).
+			WithClaim(func(q *ent.ReleaseClaimQuery) {
+				q.Where(
+					releaseclaim.OrganizationID(actor.OrganizationID),
+					releaseclaim.ReleaseID(releaseID),
+				)
+			}).
+			All(ctx)
 		if err != nil {
 			return nil, err
 		}
 		versionByID := make(map[string]*ent.ReleaseClaimVersion, len(versionRows))
-		claimIDs := make([]string, 0, len(versionRows))
 		for _, v := range versionRows {
 			versionByID[v.ID] = v
-			claimIDs = append(claimIDs, v.ClaimID)
-		}
-		claimByID := make(map[string]*ent.ReleaseClaim, len(claimIDs))
-		if len(claimIDs) > 0 {
-			claimRows, err := tx.ReleaseClaim.Query().Where(
-				releaseclaim.OrganizationID(actor.OrganizationID),
-				releaseclaim.ReleaseID(releaseID),
-				releaseclaim.IDIn(sortedUnique(claimIDs)...),
-			).All(ctx)
-			if err != nil {
-				return nil, err
-			}
-			for _, c := range claimRows {
-				claimByID[c.ID] = c
-			}
 		}
 		for _, link := range input.Claims {
 			version := versionByID[link.ClaimVersionID]
 			if version == nil {
 				return nil, publishing.ErrNotFound
 			}
-			claim := claimByID[version.ClaimID]
+			claim := version.Edges.Claim
 			if claim == nil {
 				return nil, publishing.ErrNotFound
 			}

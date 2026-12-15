@@ -64,7 +64,7 @@ func TestMediaScheduling(t *testing.T) {
 
 	t.Run("uploads record a video's length, display size and codecs", func(t *testing.T) {
 		for id, want := range map[string]string{video: "240x426 4000ms avc1,mp4a", movie: "180x320 2500ms avc1"} {
-			row := w.db.Client.Asset.GetX(ctx, id)
+			row := w.db.Client.Asset.GetX(testFixtureCtx(ctx), id)
 			got := fmt.Sprintf("%dx%d %dms %s", *row.Width, *row.Height, *row.DurationMs/100*100, *row.Codecs)
 			if got != want {
 				t.Fatalf("%s: %s, want %s", row.MediaType, got, want)
@@ -79,7 +79,7 @@ func TestMediaScheduling(t *testing.T) {
 		if _, err := repo.CompleteAssetUpload(ctx, owner, signed.Asset.ID, nil); !errors.Is(err, ErrInvalidInput) {
 			t.Fatalf("renamed image accepted as a movie: %v", err)
 		}
-		if row := w.db.Client.Asset.GetX(ctx, signed.Asset.ID); row.Status != asset.StatusFAILED {
+		if row := w.db.Client.Asset.GetX(testFixtureCtx(ctx), signed.Asset.ID); row.Status != asset.StatusFAILED {
 			t.Fatalf("refused upload status %s", row.Status)
 		}
 	})
@@ -119,7 +119,7 @@ func TestMediaScheduling(t *testing.T) {
 	}
 	posts := func(draftID string) []string {
 		t.Helper()
-		rows, err := w.db.Client.ScheduledPost.Query().Where(scheduledpost.ContentDraftID(draftID)).Order(scheduledpost.ByCreatedAt()).All(ctx)
+		rows, err := w.db.Client.ScheduledPost.Query().Where(scheduledpost.ContentDraftID(draftID)).Order(scheduledpost.ByCreatedAt()).All(testFixtureCtx(ctx))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -151,7 +151,7 @@ func TestMediaScheduling(t *testing.T) {
 		if _, err := schedule(carousel, ScheduleContentDraftInput{Targets: []ContentDraftScheduleTarget{target(threads, "Mixed", photo, movie)}}); err != nil {
 			t.Fatalf("Threads mixed carousel: %v", err)
 		}
-		post := w.db.Client.ScheduledPost.Query().Where(scheduledpost.ContentDraftID(carousel.ID)).OnlyX(ctx)
+		post := w.db.Client.ScheduledPost.Query().Where(scheduledpost.ContentDraftID(carousel.ID)).OnlyX(testFixtureCtx(ctx))
 		if strings.Join(post.AssetIds, ",") != photo+","+movie {
 			t.Fatalf("attachment order %v", post.AssetIds)
 		}
@@ -184,7 +184,7 @@ func TestMediaScheduling(t *testing.T) {
 		if _, err := schedule(draft("Legacy", legacy), ScheduleContentDraftInput{Targets: []ContentDraftScheduleTarget{target(linkedin, "Legacy", legacy)}}); err != nil {
 			t.Fatal(err)
 		}
-		if row := w.db.Client.Asset.GetX(ctx, legacy); row.DurationMs == nil || *row.DurationMs != 3000 {
+		if row := w.db.Client.Asset.GetX(testFixtureCtx(ctx), legacy); row.DurationMs == nil || *row.DurationMs != 3000 {
 			t.Fatalf("legacy length not recorded: %v", row.DurationMs)
 		}
 	})
@@ -214,7 +214,7 @@ func TestMediaScheduling(t *testing.T) {
 		if charged != 1 {
 			t.Fatalf("add charged %d posts", charged)
 		}
-		if ids := w.db.Client.ContentDraft.GetX(ctx, d.ID).ChannelConnectionIds; len(ids) != 2 {
+		if ids := w.db.Client.ContentDraft.GetX(testFixtureCtx(ctx), d.ID).ChannelConnectionIds; len(ids) != 2 {
 			t.Fatalf("draft channels %v", ids)
 		}
 		again, err := schedule(d, ScheduleContentDraftInput{Add: true, Version: added.Draft.Version, Targets: []ContentDraftScheduleTarget{target(x, "On X twice", photo)}})
@@ -291,7 +291,7 @@ func TestMediaScheduling(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		post := w.db.Client.ScheduledPost.GetX(ctx, result.Posts[0].ID)
+		post := w.db.Client.ScheduledPost.GetX(testFixtureCtx(ctx), result.Posts[0].ID)
 		if *post.ScheduleTimeZone != "America/New_York" || !post.SlotAt.Equal(time.Date(year, time.November, november.Day(), 6, 30, 0, 0, time.UTC)) {
 			t.Fatalf("zone=%v slot=%v", *post.ScheduleTimeZone, post.SlotAt)
 		}
@@ -300,7 +300,7 @@ func TestMediaScheduling(t *testing.T) {
 		if _, err := repo.UpdateContentDraft(ctx, owner, d.ID, ContentDraftUpdate{BaseVersion: result.Draft.Version, Title: &title}); err != nil {
 			t.Fatal(err)
 		}
-		if after := w.db.Client.ScheduledPost.GetX(ctx, post.ID); !after.ScheduledFor.Equal(post.ScheduledFor) || after.Status != scheduledpost.StatusSCHEDULED || after.Caption != "Zoned" {
+		if after := w.db.Client.ScheduledPost.GetX(testFixtureCtx(ctx), post.ID); !after.ScheduledFor.Equal(post.ScheduledFor) || after.Status != scheduledpost.StatusSCHEDULED || after.Caption != "Zoned" {
 			t.Fatalf("edit changed the queued post: %+v", after)
 		}
 	})
@@ -402,7 +402,7 @@ func TestMediaScheduling(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		post := w.db.Client.ScheduledPost.GetX(ctx, result.Posts[0].ID)
+		post := w.db.Client.ScheduledPost.GetX(testFixtureCtx(ctx), result.Posts[0].ID)
 		if post.Caption != "" || post.PublishOptions.Instagram == nil || !post.PublishOptions.Instagram.Story() {
 			t.Fatalf("story post = caption %q options %+v", post.Caption, post.PublishOptions.Instagram)
 		}
@@ -417,7 +417,7 @@ func TestMediaScheduling(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if ids := w.db.Client.ScheduledPost.GetX(ctx, full.Posts[0].ID).AssetIds; len(ids) != 1 || ids[0] != portrait {
+		if ids := w.db.Client.ScheduledPost.GetX(testFixtureCtx(ctx), full.Posts[0].ID).AssetIds; len(ids) != 1 || ids[0] != portrait {
 			t.Fatalf("the story was resized: %v", ids)
 		}
 		// Facebook Login accounts stay blocked, story or not.

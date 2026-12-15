@@ -6,15 +6,21 @@ import (
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/entsql"
 	"entgo.io/ent/schema"
+	"entgo.io/ent/schema/edge"
 	"entgo.io/ent/schema/field"
 	"entgo.io/ent/schema/index"
+
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/schema/entmeta"
 )
 
 // ContentDraftTag labels drafts within one social set (RFC 025).
 type ContentDraftTag struct{ ent.Schema }
 
 func (ContentDraftTag) Annotations() []schema.Annotation {
-	return []schema.Annotation{entsql.Annotation{Table: "content_draft_tag"}}
+	return []schema.Annotation{
+		entsql.Annotation{Table: "content_draft_tag"},
+		entmeta.TenantIndexExempt("child tag rows are indexed by (socialSetId, createdAt) under a tenant-owned social set"),
+	}
 }
 
 func (ContentDraftTag) Fields() []ent.Field {
@@ -28,6 +34,12 @@ func (ContentDraftTag) Fields() []ent.Field {
 	}
 }
 
+func (ContentDraftTag) Edges() []ent.Edge {
+	return []ent.Edge{
+		edge.From("social_set", SocialSet.Type).Ref("draft_tags").Field("social_set_id").Unique().Required().Immutable(),
+	}
+}
+
 func (ContentDraftTag) Indexes() []ent.Index {
 	return []ent.Index{index.Fields("social_set_id", "created_at")}
 }
@@ -37,7 +49,10 @@ func (ContentDraftTag) Indexes() []ent.Index {
 type ContentDraftFinisher struct{ ent.Schema }
 
 func (ContentDraftFinisher) Annotations() []schema.Annotation {
-	return []schema.Annotation{entsql.Annotation{Table: "content_draft_finisher"}}
+	return []schema.Annotation{
+		entsql.Annotation{Table: "content_draft_finisher"},
+		entmeta.TenantIndexExempt("child finisher rows are indexed by (socialSetId, createdAt) under a tenant-owned social set"),
+	}
 }
 
 func (ContentDraftFinisher) Fields() []ent.Field {
@@ -50,6 +65,12 @@ func (ContentDraftFinisher) Fields() []ent.Field {
 		field.Bool("quote_first_post").StorageKey("quoteFirstPost").Default(false),
 		field.Time("created_at").StorageKey("createdAt").Default(time.Now).Immutable(),
 		field.Time("updated_at").StorageKey("updatedAt").Default(time.Now).UpdateDefault(time.Now),
+	}
+}
+
+func (ContentDraftFinisher) Edges() []ent.Edge {
+	return []ent.Edge{
+		edge.From("social_set", SocialSet.Type).Ref("draft_finishers").Field("social_set_id").Unique().Required().Immutable(),
 	}
 }
 

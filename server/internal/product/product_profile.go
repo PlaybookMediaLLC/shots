@@ -162,6 +162,7 @@ func normalizeProductProfileInput(input *UpsertProductProfileInput) error {
 
 // GetProductProfile returns the workspace's profile, or nil before one exists.
 func (c *Configuration) GetProductProfile(ctx context.Context, actor Actor) (*ProductProfileRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.AuthorizeRead(ctx, actor); err != nil {
 		return nil, err
 	}
@@ -179,6 +180,7 @@ func (c *Configuration) GetProductProfile(ctx context.Context, actor Actor) (*Pr
 // (owner or admin). A manual change locks each field it changes; an
 // automated change skips locked fields and audits the skip.
 func (c *Configuration) UpsertProductProfile(ctx context.Context, actor Actor, input UpsertProductProfileInput) (*ProductProfileRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeRoles(ctx, actor, "owner", "admin"); err != nil {
 		return nil, err
 	}

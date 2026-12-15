@@ -8,11 +8,12 @@ import type { WritingContext } from 'screenshot-studio-backend-sdk'
  * it through this one function, so they cannot drift into different voices.
  */
 
-const FENCE = /<\/?(?:sample|writing_context)>/gi
+/** Escape every `<` so no tag or attribute variant can close a fence or open a fake block. */
+const escapeFence = (value: string): string => value.replaceAll('<', '‹')
 
-/** The context with every fence tag removed from the writer's text. */
+/** The context with every `<` escaped from the writer's text. */
 function defused(context: WritingContext): WritingContext {
-  const clean = (value: string) => value.replace(FENCE, '')
+  const clean = escapeFence
   return {
     ...context,
     audience: clean(context.audience),
@@ -38,7 +39,7 @@ function defused(context: WritingContext): WritingContext {
 
 /** Text a writer supplied, fenced so the model reads it as data. */
 function quoted(label: string, values: string[]): string {
-  const items = values.map((value) => value.replace(FENCE, '').trim()).filter(Boolean)
+  const items = values.map((value) => escapeFence(value).trim()).filter(Boolean)
   return items.length > 0
     ? `${label}:\n${items.map((item) => `<sample>${item}</sample>`).join('\n')}`
     : ''
@@ -63,12 +64,12 @@ export function voiceInstructions(raw: WritingContext | null): string {
     if (context.voiceDna.medianWords && context.voiceDna.medianWords > 0)
       dnaParts.push(`typical length ~${context.voiceDna.medianWords} words`)
     if (context.voiceDna.punctuationStyle)
-      dnaParts.push(context.voiceDna.punctuationStyle.replace(FENCE, ''))
+      dnaParts.push(escapeFence(context.voiceDna.punctuationStyle))
     if (context.voiceDna.perspectiveRatio)
-      dnaParts.push(`perspective ${context.voiceDna.perspectiveRatio.replace(FENCE, '')}`)
+      dnaParts.push(`perspective ${escapeFence(context.voiceDna.perspectiveRatio)}`)
     if (context.voiceDna.rhetoricalFrames?.length)
       dnaParts.push(
-        `frames: ${context.voiceDna.rhetoricalFrames.map((f) => f.replace(FENCE, '')).join('; ')}`
+        `frames: ${context.voiceDna.rhetoricalFrames.map((f) => escapeFence(f)).join('; ')}`
       )
   }
   const lines = [

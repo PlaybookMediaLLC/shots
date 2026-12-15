@@ -35,7 +35,13 @@ const logoSchema = z
   .trim()
   .url()
   .max(2_000)
-  .refine((value) => new URL(value).protocol === 'https:', 'Use an HTTPS logo URL.')
+  .refine((value) => {
+    try {
+      return new URL(value).protocol === 'https:'
+    } catch {
+      return false
+    }
+  }, 'Use an HTTPS logo URL.')
 
 export const workspaceUpdateSchema = z.object({
   /** The AI kill switch; the backend lets only owners and admins change it. */

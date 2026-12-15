@@ -32,11 +32,11 @@ export type ModelRole = (typeof MODEL_ROLES)[number]
  * Plain constants applied at the read site, so they cannot be skipped.
  */
 export const DEFAULT_MODEL_IDS: Record<ModelRole, string> = {
-  // Audio input is required. The general writing models only accept text/images.
-  transcription: 'google/gemini-2.5-flash',
-  // Claude Sonnet 5.5 for customer-facing drafting (metered per credit at $0.01/cr);
-  // Haiku 5.5 for high-volume fast/deep/nano extraction and tool turns.
-  deep: 'anthropic/claude-haiku-5.5',
+  // Audio input + ZDR is required. The general writing models only accept text/images.
+  transcription: 'google/gemini-3.1-flash-lite',
+  // Claude Sonnet 5.5 for deep multi-step reasoning and customer-facing drafting;
+  // Haiku 5.5 for high-volume fast/nano extraction and tool turns.
+  deep: 'anthropic/claude-sonnet-5.5',
   drafting: 'anthropic/claude-sonnet-5.5',
   fast: 'anthropic/claude-haiku-5.5',
   nano: 'anthropic/claude-haiku-5.5',

@@ -66,6 +66,7 @@ type FounderHubAuthorization struct {
 
 // Frequent device polls need live grant checks, not every workspace member's identity.
 func (c *Configuration) AuthorizeFounderHubSession(ctx context.Context, actor Actor) (*FounderHubAuthorization, error) {
+	ctx = withSystemViewer(ctx, "auth:founder-hub-session")
 	current, err := c.authorizeFounderHubGrant(ctx, actor, "shots-founder-hub", "")
 	if err != nil {
 		return nil, err
@@ -75,15 +76,18 @@ func (c *Configuration) AuthorizeFounderHubSession(ctx context.Context, actor Ac
 
 // Founder Hub credentials are usable only while their Shots session and OAuth grant live.
 func (c *Configuration) GetFounderHubSession(ctx context.Context, actor Actor) (*FounderHubSession, error) {
+	ctx = withSystemViewer(ctx, "auth:founder-hub-session")
 	return c.founderHubSession(ctx, actor, "shots-founder-hub", "")
 }
 
 // Opaque API keys have no short JWT expiry, so a revoked refresh grant cannot authorize them.
 func (c *Configuration) GetFounderHubKeySession(ctx context.Context, actor Actor) (*FounderHubSession, error) {
+	ctx = withSystemViewer(ctx, "auth:founder-hub-session")
 	return c.founderHubSession(ctx, actor, "shots-founder-hub", "founder-hub")
 }
 
 func (c *Configuration) GetFounderHubConnectorSession(ctx context.Context, actor Actor, clientID string) (*FounderHubSession, error) {
+	ctx = withSystemViewer(ctx, "auth:founder-hub-session")
 	if clientID == "" || clientID == "shots-founder-hub" || len(clientID) > 160 {
 		return nil, publishing.ErrUnauthorized
 	}
@@ -152,7 +156,8 @@ func (c *Configuration) authorizeFounderHubGrant(ctx context.Context, actor Acto
 		}
 		return current, nil
 	}
-	client, err := c.client.PlatformOAuthClient.Query().Where(platformoauthclient.ClientID(clientID)).Only(ctx)
+	clientCtx := withSystemViewer(ctx, "product:oauth-client-lookup")
+	client, err := c.client.PlatformOAuthClient.Query().Where(platformoauthclient.ClientID(clientID)).Only(clientCtx)
 	if ent.IsNotFound(err) {
 		return nil, publishing.ErrUnauthorized
 	}
@@ -200,6 +205,7 @@ func founderHubHasScope(value, scope string) bool {
 
 // Private authority snapshot used by the issuer and trusted Founder Hub gateway.
 func (c *Configuration) GetFounderHubProfile(ctx context.Context, userID string) (*FounderHubProfile, error) {
+	ctx = withSystemViewer(ctx, "product:founder-hub-profile")
 	tx, err := c.client.BeginTx(ctx, &sql.TxOptions{Isolation: sql.LevelRepeatableRead, ReadOnly: true})
 	if err != nil {
 		return nil, err
@@ -519,6 +525,7 @@ func founderHubPermissions(role string, denied []string) []string {
 }
 
 func (c *Configuration) RevokeFounderHubSession(ctx context.Context, actor Actor) error {
+	ctx = withSystemViewer(ctx, "auth:founder-hub-session")
 	if err := c.AuthorizeSession(ctx, actor); err != nil {
 		return err
 	}

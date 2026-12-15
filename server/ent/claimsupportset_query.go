@@ -4,24 +4,40 @@ package ent
 
 import (
 	"context"
+	"database/sql/driver"
+	"errors"
 	"fmt"
 	"math"
 
 	"entgo.io/ent"
+	"entgo.io/ent/dialect"
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/claimsupport"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/claimsupportset"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/claimverification"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/kitartifactclaim"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/predicate"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/releaseclaimversion"
 )
 
 // ClaimSupportSetQuery is the builder for querying ClaimSupportSet entities.
 type ClaimSupportSetQuery struct {
 	config
-	ctx        *QueryContext
-	order      []claimsupportset.OrderOption
-	inters     []Interceptor
-	predicates []predicate.ClaimSupportSet
+	ctx                        *QueryContext
+	order                      []claimsupportset.OrderOption
+	inters                     []Interceptor
+	predicates                 []predicate.ClaimSupportSet
+	withClaimVersion           *ReleaseClaimVersionQuery
+	withSupports               *ClaimSupportQuery
+	withVerifications          *ClaimVerificationQuery
+	withKitArtifactClaims      *KitArtifactClaimQuery
+	loadTotal                  []func(context.Context, []*ClaimSupportSet) error
+	modifiers                  []func(*sql.Selector)
+	withNamedSupports          map[string]*ClaimSupportQuery
+	withNamedVerifications     map[string]*ClaimVerificationQuery
+	withNamedKitArtifactClaims map[string]*KitArtifactClaimQuery
 	// intermediate query (i.e. traversal path).
 	sql  *sql.Selector
 	path func(context.Context) (*sql.Selector, error)
@@ -56,6 +72,94 @@ func (_q *ClaimSupportSetQuery) Unique(unique bool) *ClaimSupportSetQuery {
 func (_q *ClaimSupportSetQuery) Order(o ...claimsupportset.OrderOption) *ClaimSupportSetQuery {
 	_q.order = append(_q.order, o...)
 	return _q
+}
+
+// QueryClaimVersion chains the current query on the "claim_version" edge.
+func (_q *ClaimSupportSetQuery) QueryClaimVersion() *ReleaseClaimVersionQuery {
+	query := (&ReleaseClaimVersionClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(claimsupportset.Table, claimsupportset.FieldID, selector),
+			sqlgraph.To(releaseclaimversion.Table, releaseclaimversion.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, claimsupportset.ClaimVersionTable, claimsupportset.ClaimVersionColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QuerySupports chains the current query on the "supports" edge.
+func (_q *ClaimSupportSetQuery) QuerySupports() *ClaimSupportQuery {
+	query := (&ClaimSupportClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(claimsupportset.Table, claimsupportset.FieldID, selector),
+			sqlgraph.To(claimsupport.Table, claimsupport.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, claimsupportset.SupportsTable, claimsupportset.SupportsColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QueryVerifications chains the current query on the "verifications" edge.
+func (_q *ClaimSupportSetQuery) QueryVerifications() *ClaimVerificationQuery {
+	query := (&ClaimVerificationClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(claimsupportset.Table, claimsupportset.FieldID, selector),
+			sqlgraph.To(claimverification.Table, claimverification.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, claimsupportset.VerificationsTable, claimsupportset.VerificationsColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QueryKitArtifactClaims chains the current query on the "kit_artifact_claims" edge.
+func (_q *ClaimSupportSetQuery) QueryKitArtifactClaims() *KitArtifactClaimQuery {
+	query := (&KitArtifactClaimClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(claimsupportset.Table, claimsupportset.FieldID, selector),
+			sqlgraph.To(kitartifactclaim.Table, kitartifactclaim.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, claimsupportset.KitArtifactClaimsTable, claimsupportset.KitArtifactClaimsColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
 }
 
 // First returns the first ClaimSupportSet entity from the query.
@@ -245,15 +349,64 @@ func (_q *ClaimSupportSetQuery) Clone() *ClaimSupportSetQuery {
 		return nil
 	}
 	return &ClaimSupportSetQuery{
-		config:     _q.config,
-		ctx:        _q.ctx.Clone(),
-		order:      append([]claimsupportset.OrderOption{}, _q.order...),
-		inters:     append([]Interceptor{}, _q.inters...),
-		predicates: append([]predicate.ClaimSupportSet{}, _q.predicates...),
+		config:                _q.config,
+		ctx:                   _q.ctx.Clone(),
+		order:                 append([]claimsupportset.OrderOption{}, _q.order...),
+		inters:                append([]Interceptor{}, _q.inters...),
+		predicates:            append([]predicate.ClaimSupportSet{}, _q.predicates...),
+		withClaimVersion:      _q.withClaimVersion.Clone(),
+		withSupports:          _q.withSupports.Clone(),
+		withVerifications:     _q.withVerifications.Clone(),
+		withKitArtifactClaims: _q.withKitArtifactClaims.Clone(),
 		// clone intermediate query.
-		sql:  _q.sql.Clone(),
-		path: _q.path,
+		sql:       _q.sql.Clone(),
+		path:      _q.path,
+		modifiers: append([]func(*sql.Selector){}, _q.modifiers...),
 	}
+}
+
+// WithClaimVersion tells the query-builder to eager-load the nodes that are connected to
+// the "claim_version" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *ClaimSupportSetQuery) WithClaimVersion(opts ...func(*ReleaseClaimVersionQuery)) *ClaimSupportSetQuery {
+	query := (&ReleaseClaimVersionClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withClaimVersion = query
+	return _q
+}
+
+// WithSupports tells the query-builder to eager-load the nodes that are connected to
+// the "supports" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *ClaimSupportSetQuery) WithSupports(opts ...func(*ClaimSupportQuery)) *ClaimSupportSetQuery {
+	query := (&ClaimSupportClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withSupports = query
+	return _q
+}
+
+// WithVerifications tells the query-builder to eager-load the nodes that are connected to
+// the "verifications" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *ClaimSupportSetQuery) WithVerifications(opts ...func(*ClaimVerificationQuery)) *ClaimSupportSetQuery {
+	query := (&ClaimVerificationClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withVerifications = query
+	return _q
+}
+
+// WithKitArtifactClaims tells the query-builder to eager-load the nodes that are connected to
+// the "kit_artifact_claims" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *ClaimSupportSetQuery) WithKitArtifactClaims(opts ...func(*KitArtifactClaimQuery)) *ClaimSupportSetQuery {
+	query := (&KitArtifactClaimClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withKitArtifactClaims = query
+	return _q
 }
 
 // GroupBy is used to group vertices by one or more fields/columns.
@@ -327,13 +480,25 @@ func (_q *ClaimSupportSetQuery) prepareQuery(ctx context.Context) error {
 		}
 		_q.sql = prev
 	}
+	if claimsupportset.Policy == nil {
+		return errors.New("ent: uninitialized claimsupportset.Policy (forgotten import ent/runtime?)")
+	}
+	if err := claimsupportset.Policy.EvalQuery(ctx, _q); err != nil {
+		return err
+	}
 	return nil
 }
 
 func (_q *ClaimSupportSetQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*ClaimSupportSet, error) {
 	var (
-		nodes = []*ClaimSupportSet{}
-		_spec = _q.querySpec()
+		nodes       = []*ClaimSupportSet{}
+		_spec       = _q.querySpec()
+		loadedTypes = [4]bool{
+			_q.withClaimVersion != nil,
+			_q.withSupports != nil,
+			_q.withVerifications != nil,
+			_q.withKitArtifactClaims != nil,
+		}
 	)
 	_spec.ScanValues = func(columns []string) ([]any, error) {
 		return (*ClaimSupportSet).scanValues(nil, columns)
@@ -341,7 +506,11 @@ func (_q *ClaimSupportSetQuery) sqlAll(ctx context.Context, hooks ...queryHook) 
 	_spec.Assign = func(columns []string, values []any) error {
 		node := &ClaimSupportSet{config: _q.config}
 		nodes = append(nodes, node)
+		node.Edges.loadedTypes = loadedTypes
 		return node.assignValues(columns, values)
+	}
+	if len(_q.modifiers) > 0 {
+		_spec.Modifiers = _q.modifiers
 	}
 	for i := range hooks {
 		hooks[i](ctx, _spec)
@@ -352,11 +521,194 @@ func (_q *ClaimSupportSetQuery) sqlAll(ctx context.Context, hooks ...queryHook) 
 	if len(nodes) == 0 {
 		return nodes, nil
 	}
+	if query := _q.withClaimVersion; query != nil {
+		if err := _q.loadClaimVersion(ctx, query, nodes, nil,
+			func(n *ClaimSupportSet, e *ReleaseClaimVersion) { n.Edges.ClaimVersion = e }); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withSupports; query != nil {
+		if err := _q.loadSupports(ctx, query, nodes,
+			func(n *ClaimSupportSet) { n.Edges.Supports = []*ClaimSupport{} },
+			func(n *ClaimSupportSet, e *ClaimSupport) { n.Edges.Supports = append(n.Edges.Supports, e) }); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withVerifications; query != nil {
+		if err := _q.loadVerifications(ctx, query, nodes,
+			func(n *ClaimSupportSet) { n.Edges.Verifications = []*ClaimVerification{} },
+			func(n *ClaimSupportSet, e *ClaimVerification) {
+				n.Edges.Verifications = append(n.Edges.Verifications, e)
+			}); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withKitArtifactClaims; query != nil {
+		if err := _q.loadKitArtifactClaims(ctx, query, nodes,
+			func(n *ClaimSupportSet) { n.Edges.KitArtifactClaims = []*KitArtifactClaim{} },
+			func(n *ClaimSupportSet, e *KitArtifactClaim) {
+				n.Edges.KitArtifactClaims = append(n.Edges.KitArtifactClaims, e)
+			}); err != nil {
+			return nil, err
+		}
+	}
+	for name, query := range _q.withNamedSupports {
+		if err := _q.loadSupports(ctx, query, nodes,
+			func(n *ClaimSupportSet) { n.appendNamedSupports(name) },
+			func(n *ClaimSupportSet, e *ClaimSupport) { n.appendNamedSupports(name, e) }); err != nil {
+			return nil, err
+		}
+	}
+	for name, query := range _q.withNamedVerifications {
+		if err := _q.loadVerifications(ctx, query, nodes,
+			func(n *ClaimSupportSet) { n.appendNamedVerifications(name) },
+			func(n *ClaimSupportSet, e *ClaimVerification) { n.appendNamedVerifications(name, e) }); err != nil {
+			return nil, err
+		}
+	}
+	for name, query := range _q.withNamedKitArtifactClaims {
+		if err := _q.loadKitArtifactClaims(ctx, query, nodes,
+			func(n *ClaimSupportSet) { n.appendNamedKitArtifactClaims(name) },
+			func(n *ClaimSupportSet, e *KitArtifactClaim) { n.appendNamedKitArtifactClaims(name, e) }); err != nil {
+			return nil, err
+		}
+	}
+	for i := range _q.loadTotal {
+		if err := _q.loadTotal[i](ctx, nodes); err != nil {
+			return nil, err
+		}
+	}
 	return nodes, nil
+}
+
+func (_q *ClaimSupportSetQuery) loadClaimVersion(ctx context.Context, query *ReleaseClaimVersionQuery, nodes []*ClaimSupportSet, init func(*ClaimSupportSet), assign func(*ClaimSupportSet, *ReleaseClaimVersion)) error {
+	ids := make([]string, 0, len(nodes))
+	nodeids := make(map[string][]*ClaimSupportSet)
+	for i := range nodes {
+		fk := nodes[i].ClaimVersionID
+		if _, ok := nodeids[fk]; !ok {
+			ids = append(ids, fk)
+		}
+		nodeids[fk] = append(nodeids[fk], nodes[i])
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	query.Where(releaseclaimversion.IDIn(ids...))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		nodes, ok := nodeids[n.ID]
+		if !ok {
+			return fmt.Errorf(`unexpected foreign-key "claim_version_id" returned %v`, n.ID)
+		}
+		for i := range nodes {
+			assign(nodes[i], n)
+		}
+	}
+	return nil
+}
+func (_q *ClaimSupportSetQuery) loadSupports(ctx context.Context, query *ClaimSupportQuery, nodes []*ClaimSupportSet, init func(*ClaimSupportSet), assign func(*ClaimSupportSet, *ClaimSupport)) error {
+	fks := make([]driver.Value, 0, len(nodes))
+	nodeids := make(map[string]*ClaimSupportSet)
+	for i := range nodes {
+		fks = append(fks, nodes[i].ID)
+		nodeids[nodes[i].ID] = nodes[i]
+		if init != nil {
+			init(nodes[i])
+		}
+	}
+	if len(query.ctx.Fields) > 0 {
+		query.ctx.AppendFieldOnce(claimsupport.FieldSupportSetID)
+	}
+	query.Where(predicate.ClaimSupport(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(claimsupportset.SupportsColumn), fks...))
+	}))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		fk := n.SupportSetID
+		node, ok := nodeids[fk]
+		if !ok {
+			return fmt.Errorf(`unexpected referenced foreign-key "support_set_id" returned %v for node %v`, fk, n.ID)
+		}
+		assign(node, n)
+	}
+	return nil
+}
+func (_q *ClaimSupportSetQuery) loadVerifications(ctx context.Context, query *ClaimVerificationQuery, nodes []*ClaimSupportSet, init func(*ClaimSupportSet), assign func(*ClaimSupportSet, *ClaimVerification)) error {
+	fks := make([]driver.Value, 0, len(nodes))
+	nodeids := make(map[string]*ClaimSupportSet)
+	for i := range nodes {
+		fks = append(fks, nodes[i].ID)
+		nodeids[nodes[i].ID] = nodes[i]
+		if init != nil {
+			init(nodes[i])
+		}
+	}
+	if len(query.ctx.Fields) > 0 {
+		query.ctx.AppendFieldOnce(claimverification.FieldSupportSetID)
+	}
+	query.Where(predicate.ClaimVerification(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(claimsupportset.VerificationsColumn), fks...))
+	}))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		fk := n.SupportSetID
+		node, ok := nodeids[fk]
+		if !ok {
+			return fmt.Errorf(`unexpected referenced foreign-key "support_set_id" returned %v for node %v`, fk, n.ID)
+		}
+		assign(node, n)
+	}
+	return nil
+}
+func (_q *ClaimSupportSetQuery) loadKitArtifactClaims(ctx context.Context, query *KitArtifactClaimQuery, nodes []*ClaimSupportSet, init func(*ClaimSupportSet), assign func(*ClaimSupportSet, *KitArtifactClaim)) error {
+	fks := make([]driver.Value, 0, len(nodes))
+	nodeids := make(map[string]*ClaimSupportSet)
+	for i := range nodes {
+		fks = append(fks, nodes[i].ID)
+		nodeids[nodes[i].ID] = nodes[i]
+		if init != nil {
+			init(nodes[i])
+		}
+	}
+	if len(query.ctx.Fields) > 0 {
+		query.ctx.AppendFieldOnce(kitartifactclaim.FieldSupportSetID)
+	}
+	query.Where(predicate.KitArtifactClaim(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(claimsupportset.KitArtifactClaimsColumn), fks...))
+	}))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		fk := n.SupportSetID
+		if fk == nil {
+			return fmt.Errorf(`foreign-key "support_set_id" is nil for node %v`, n.ID)
+		}
+		node, ok := nodeids[*fk]
+		if !ok {
+			return fmt.Errorf(`unexpected referenced foreign-key "support_set_id" returned %v for node %v`, *fk, n.ID)
+		}
+		assign(node, n)
+	}
+	return nil
 }
 
 func (_q *ClaimSupportSetQuery) sqlCount(ctx context.Context) (int, error) {
 	_spec := _q.querySpec()
+	if len(_q.modifiers) > 0 {
+		_spec.Modifiers = _q.modifiers
+	}
 	_spec.Node.Columns = _q.ctx.Fields
 	if len(_q.ctx.Fields) > 0 {
 		_spec.Unique = _q.ctx.Unique != nil && *_q.ctx.Unique
@@ -379,6 +731,9 @@ func (_q *ClaimSupportSetQuery) querySpec() *sqlgraph.QuerySpec {
 			if fields[i] != claimsupportset.FieldID {
 				_spec.Node.Columns = append(_spec.Node.Columns, fields[i])
 			}
+		}
+		if _q.withClaimVersion != nil {
+			_spec.Node.AddColumnOnce(claimsupportset.FieldClaimVersionID)
 		}
 	}
 	if ps := _q.predicates; len(ps) > 0 {
@@ -419,6 +774,9 @@ func (_q *ClaimSupportSetQuery) sqlQuery(ctx context.Context) *sql.Selector {
 	if _q.ctx.Unique != nil && *_q.ctx.Unique {
 		selector.Distinct()
 	}
+	for _, m := range _q.modifiers {
+		m(selector)
+	}
 	for _, p := range _q.predicates {
 		p(selector)
 	}
@@ -434,6 +792,80 @@ func (_q *ClaimSupportSetQuery) sqlQuery(ctx context.Context) *sql.Selector {
 		selector.Limit(*limit)
 	}
 	return selector
+}
+
+// ForUpdate locks the selected rows against concurrent updates, and prevent them from being
+// updated, deleted or "selected ... for update" by other sessions, until the transaction is
+// either committed or rolled-back.
+func (_q *ClaimSupportSetQuery) ForUpdate(opts ...sql.LockOption) *ClaimSupportSetQuery {
+	if _q.driver.Dialect() == dialect.Postgres {
+		_q.Unique(false)
+	}
+	_q.modifiers = append(_q.modifiers, func(s *sql.Selector) {
+		s.ForUpdate(opts...)
+	})
+	return _q
+}
+
+// ForShare behaves similarly to ForUpdate, except that it acquires a shared mode lock
+// on any rows that are read. Other sessions can read the rows, but cannot modify them
+// until your transaction commits.
+func (_q *ClaimSupportSetQuery) ForShare(opts ...sql.LockOption) *ClaimSupportSetQuery {
+	if _q.driver.Dialect() == dialect.Postgres {
+		_q.Unique(false)
+	}
+	_q.modifiers = append(_q.modifiers, func(s *sql.Selector) {
+		s.ForShare(opts...)
+	})
+	return _q
+}
+
+// Modify adds a query modifier for attaching custom logic to queries.
+func (_q *ClaimSupportSetQuery) Modify(modifiers ...func(s *sql.Selector)) *ClaimSupportSetSelect {
+	_q.modifiers = append(_q.modifiers, modifiers...)
+	return _q.Select()
+}
+
+// WithNamedSupports tells the query-builder to eager-load the nodes that are connected to the "supports"
+// edge with the given name. The optional arguments are used to configure the query builder of the edge.
+func (_q *ClaimSupportSetQuery) WithNamedSupports(name string, opts ...func(*ClaimSupportQuery)) *ClaimSupportSetQuery {
+	query := (&ClaimSupportClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	if _q.withNamedSupports == nil {
+		_q.withNamedSupports = make(map[string]*ClaimSupportQuery)
+	}
+	_q.withNamedSupports[name] = query
+	return _q
+}
+
+// WithNamedVerifications tells the query-builder to eager-load the nodes that are connected to the "verifications"
+// edge with the given name. The optional arguments are used to configure the query builder of the edge.
+func (_q *ClaimSupportSetQuery) WithNamedVerifications(name string, opts ...func(*ClaimVerificationQuery)) *ClaimSupportSetQuery {
+	query := (&ClaimVerificationClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	if _q.withNamedVerifications == nil {
+		_q.withNamedVerifications = make(map[string]*ClaimVerificationQuery)
+	}
+	_q.withNamedVerifications[name] = query
+	return _q
+}
+
+// WithNamedKitArtifactClaims tells the query-builder to eager-load the nodes that are connected to the "kit_artifact_claims"
+// edge with the given name. The optional arguments are used to configure the query builder of the edge.
+func (_q *ClaimSupportSetQuery) WithNamedKitArtifactClaims(name string, opts ...func(*KitArtifactClaimQuery)) *ClaimSupportSetQuery {
+	query := (&KitArtifactClaimClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	if _q.withNamedKitArtifactClaims == nil {
+		_q.withNamedKitArtifactClaims = make(map[string]*KitArtifactClaimQuery)
+	}
+	_q.withNamedKitArtifactClaims[name] = query
+	return _q
 }
 
 // ClaimSupportSetGroupBy is the group-by builder for ClaimSupportSet entities.
@@ -524,4 +956,10 @@ func (_s *ClaimSupportSetSelect) sqlScan(ctx context.Context, root *ClaimSupport
 	}
 	defer rows.Close()
 	return sql.ScanSlice(rows, v)
+}
+
+// Modify adds a query modifier for attaching custom logic to queries.
+func (_s *ClaimSupportSetSelect) Modify(modifiers ...func(s *sql.Selector)) *ClaimSupportSetSelect {
+	_s.modifiers = append(_s.modifiers, modifiers...)
+	return _s
 }

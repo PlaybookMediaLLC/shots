@@ -25,35 +25,9 @@ type WebhooksCreate struct {
 	conflict []sql.ConflictOption
 }
 
-// SetName sets the "name" field.
-func (_c *WebhooksCreate) SetName(v string) *WebhooksCreate {
-	_c.mutation.SetName(v)
-	return _c
-}
-
 // SetOrganizationID sets the "organization_id" field.
 func (_c *WebhooksCreate) SetOrganizationID(v string) *WebhooksCreate {
 	_c.mutation.SetOrganizationID(v)
-	return _c
-}
-
-// SetURL sets the "url" field.
-func (_c *WebhooksCreate) SetURL(v string) *WebhooksCreate {
-	_c.mutation.SetURL(v)
-	return _c
-}
-
-// SetDeletedAt sets the "deleted_at" field.
-func (_c *WebhooksCreate) SetDeletedAt(v time.Time) *WebhooksCreate {
-	_c.mutation.SetDeletedAt(v)
-	return _c
-}
-
-// SetNillableDeletedAt sets the "deleted_at" field if the given value is not nil.
-func (_c *WebhooksCreate) SetNillableDeletedAt(v *time.Time) *WebhooksCreate {
-	if v != nil {
-		_c.SetDeletedAt(*v)
-	}
 	return _c
 }
 
@@ -82,6 +56,32 @@ func (_c *WebhooksCreate) SetNillableUpdatedAt(v *time.Time) *WebhooksCreate {
 	if v != nil {
 		_c.SetUpdatedAt(*v)
 	}
+	return _c
+}
+
+// SetDeletedAt sets the "deleted_at" field.
+func (_c *WebhooksCreate) SetDeletedAt(v time.Time) *WebhooksCreate {
+	_c.mutation.SetDeletedAt(v)
+	return _c
+}
+
+// SetNillableDeletedAt sets the "deleted_at" field if the given value is not nil.
+func (_c *WebhooksCreate) SetNillableDeletedAt(v *time.Time) *WebhooksCreate {
+	if v != nil {
+		_c.SetDeletedAt(*v)
+	}
+	return _c
+}
+
+// SetName sets the "name" field.
+func (_c *WebhooksCreate) SetName(v string) *WebhooksCreate {
+	_c.mutation.SetName(v)
+	return _c
+}
+
+// SetURL sets the "url" field.
+func (_c *WebhooksCreate) SetURL(v string) *WebhooksCreate {
+	_c.mutation.SetURL(v)
 	return _c
 }
 
@@ -126,7 +126,9 @@ func (_c *WebhooksCreate) Mutation() *WebhooksMutation {
 
 // Save creates the Webhooks in the database.
 func (_c *WebhooksCreate) Save(ctx context.Context) (*Webhooks, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -153,37 +155,47 @@ func (_c *WebhooksCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *WebhooksCreate) defaults() {
+func (_c *WebhooksCreate) defaults() error {
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if webhooks.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized webhooks.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := webhooks.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
 	if _, ok := _c.mutation.UpdatedAt(); !ok {
+		if webhooks.DefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized webhooks.DefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := webhooks.DefaultUpdatedAt()
 		_c.mutation.SetUpdatedAt(v)
 	}
 	if _, ok := _c.mutation.ID(); !ok {
+		if webhooks.DefaultID == nil {
+			return fmt.Errorf("ent: uninitialized webhooks.DefaultID (forgotten import ent/runtime?)")
+		}
 		v := webhooks.DefaultID()
 		_c.mutation.SetID(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
 func (_c *WebhooksCreate) check() error {
-	if _, ok := _c.mutation.Name(); !ok {
-		return &ValidationError{Name: "name", err: errors.New(`ent: missing required field "Webhooks.name"`)}
-	}
 	if _, ok := _c.mutation.OrganizationID(); !ok {
 		return &ValidationError{Name: "organization_id", err: errors.New(`ent: missing required field "Webhooks.organization_id"`)}
-	}
-	if _, ok := _c.mutation.URL(); !ok {
-		return &ValidationError{Name: "url", err: errors.New(`ent: missing required field "Webhooks.url"`)}
 	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
 		return &ValidationError{Name: "created_at", err: errors.New(`ent: missing required field "Webhooks.created_at"`)}
 	}
 	if _, ok := _c.mutation.UpdatedAt(); !ok {
 		return &ValidationError{Name: "updated_at", err: errors.New(`ent: missing required field "Webhooks.updated_at"`)}
+	}
+	if _, ok := _c.mutation.Name(); !ok {
+		return &ValidationError{Name: "name", err: errors.New(`ent: missing required field "Webhooks.name"`)}
+	}
+	if _, ok := _c.mutation.URL(); !ok {
+		return &ValidationError{Name: "url", err: errors.New(`ent: missing required field "Webhooks.url"`)}
 	}
 	if len(_c.mutation.OrganizationIDs()) == 0 {
 		return &ValidationError{Name: "organization", err: errors.New(`ent: missing required edge "Webhooks.organization"`)}
@@ -224,18 +236,6 @@ func (_c *WebhooksCreate) createSpec() (*Webhooks, *sqlgraph.CreateSpec) {
 		_node.ID = id
 		_spec.ID.Value = id
 	}
-	if value, ok := _c.mutation.Name(); ok {
-		_spec.SetField(webhooks.FieldName, field.TypeString, value)
-		_node.Name = value
-	}
-	if value, ok := _c.mutation.URL(); ok {
-		_spec.SetField(webhooks.FieldURL, field.TypeString, value)
-		_node.URL = value
-	}
-	if value, ok := _c.mutation.DeletedAt(); ok {
-		_spec.SetField(webhooks.FieldDeletedAt, field.TypeTime, value)
-		_node.DeletedAt = &value
-	}
 	if value, ok := _c.mutation.CreatedAt(); ok {
 		_spec.SetField(webhooks.FieldCreatedAt, field.TypeTime, value)
 		_node.CreatedAt = value
@@ -243,6 +243,18 @@ func (_c *WebhooksCreate) createSpec() (*Webhooks, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.UpdatedAt(); ok {
 		_spec.SetField(webhooks.FieldUpdatedAt, field.TypeTime, value)
 		_node.UpdatedAt = value
+	}
+	if value, ok := _c.mutation.DeletedAt(); ok {
+		_spec.SetField(webhooks.FieldDeletedAt, field.TypeTime, value)
+		_node.DeletedAt = &value
+	}
+	if value, ok := _c.mutation.Name(); ok {
+		_spec.SetField(webhooks.FieldName, field.TypeString, value)
+		_node.Name = value
+	}
+	if value, ok := _c.mutation.URL(); ok {
+		_spec.SetField(webhooks.FieldURL, field.TypeString, value)
+		_node.URL = value
 	}
 	if nodes := _c.mutation.IntegrationListIDs(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{
@@ -284,7 +296,7 @@ func (_c *WebhooksCreate) createSpec() (*Webhooks, *sqlgraph.CreateSpec) {
 // of the `INSERT` statement. For example:
 //
 //	client.Webhooks.Create().
-//		SetName(v).
+//		SetOrganizationID(v).
 //		OnConflict(
 //			// Update the row with the new values
 //			// the was proposed for insertion.
@@ -293,7 +305,7 @@ func (_c *WebhooksCreate) createSpec() (*Webhooks, *sqlgraph.CreateSpec) {
 //		// Override some of the fields with custom
 //		// update values.
 //		Update(func(u *ent.WebhooksUpsert) {
-//			SetName(v+v).
+//			SetOrganizationID(v+v).
 //		}).
 //		Exec(ctx)
 func (_c *WebhooksCreate) OnConflict(opts ...sql.ConflictOption) *WebhooksUpsertOne {
@@ -329,18 +341,6 @@ type (
 	}
 )
 
-// SetName sets the "name" field.
-func (u *WebhooksUpsert) SetName(v string) *WebhooksUpsert {
-	u.Set(webhooks.FieldName, v)
-	return u
-}
-
-// UpdateName sets the "name" field to the value that was provided on create.
-func (u *WebhooksUpsert) UpdateName() *WebhooksUpsert {
-	u.SetExcluded(webhooks.FieldName)
-	return u
-}
-
 // SetOrganizationID sets the "organization_id" field.
 func (u *WebhooksUpsert) SetOrganizationID(v string) *WebhooksUpsert {
 	u.Set(webhooks.FieldOrganizationID, v)
@@ -353,15 +353,15 @@ func (u *WebhooksUpsert) UpdateOrganizationID() *WebhooksUpsert {
 	return u
 }
 
-// SetURL sets the "url" field.
-func (u *WebhooksUpsert) SetURL(v string) *WebhooksUpsert {
-	u.Set(webhooks.FieldURL, v)
+// SetUpdatedAt sets the "updated_at" field.
+func (u *WebhooksUpsert) SetUpdatedAt(v time.Time) *WebhooksUpsert {
+	u.Set(webhooks.FieldUpdatedAt, v)
 	return u
 }
 
-// UpdateURL sets the "url" field to the value that was provided on create.
-func (u *WebhooksUpsert) UpdateURL() *WebhooksUpsert {
-	u.SetExcluded(webhooks.FieldURL)
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *WebhooksUpsert) UpdateUpdatedAt() *WebhooksUpsert {
+	u.SetExcluded(webhooks.FieldUpdatedAt)
 	return u
 }
 
@@ -383,15 +383,27 @@ func (u *WebhooksUpsert) ClearDeletedAt() *WebhooksUpsert {
 	return u
 }
 
-// SetUpdatedAt sets the "updated_at" field.
-func (u *WebhooksUpsert) SetUpdatedAt(v time.Time) *WebhooksUpsert {
-	u.Set(webhooks.FieldUpdatedAt, v)
+// SetName sets the "name" field.
+func (u *WebhooksUpsert) SetName(v string) *WebhooksUpsert {
+	u.Set(webhooks.FieldName, v)
 	return u
 }
 
-// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
-func (u *WebhooksUpsert) UpdateUpdatedAt() *WebhooksUpsert {
-	u.SetExcluded(webhooks.FieldUpdatedAt)
+// UpdateName sets the "name" field to the value that was provided on create.
+func (u *WebhooksUpsert) UpdateName() *WebhooksUpsert {
+	u.SetExcluded(webhooks.FieldName)
+	return u
+}
+
+// SetURL sets the "url" field.
+func (u *WebhooksUpsert) SetURL(v string) *WebhooksUpsert {
+	u.Set(webhooks.FieldURL, v)
+	return u
+}
+
+// UpdateURL sets the "url" field to the value that was provided on create.
+func (u *WebhooksUpsert) UpdateURL() *WebhooksUpsert {
+	u.SetExcluded(webhooks.FieldURL)
 	return u
 }
 
@@ -446,20 +458,6 @@ func (u *WebhooksUpsertOne) Update(set func(*WebhooksUpsert)) *WebhooksUpsertOne
 	return u
 }
 
-// SetName sets the "name" field.
-func (u *WebhooksUpsertOne) SetName(v string) *WebhooksUpsertOne {
-	return u.Update(func(s *WebhooksUpsert) {
-		s.SetName(v)
-	})
-}
-
-// UpdateName sets the "name" field to the value that was provided on create.
-func (u *WebhooksUpsertOne) UpdateName() *WebhooksUpsertOne {
-	return u.Update(func(s *WebhooksUpsert) {
-		s.UpdateName()
-	})
-}
-
 // SetOrganizationID sets the "organization_id" field.
 func (u *WebhooksUpsertOne) SetOrganizationID(v string) *WebhooksUpsertOne {
 	return u.Update(func(s *WebhooksUpsert) {
@@ -474,17 +472,17 @@ func (u *WebhooksUpsertOne) UpdateOrganizationID() *WebhooksUpsertOne {
 	})
 }
 
-// SetURL sets the "url" field.
-func (u *WebhooksUpsertOne) SetURL(v string) *WebhooksUpsertOne {
+// SetUpdatedAt sets the "updated_at" field.
+func (u *WebhooksUpsertOne) SetUpdatedAt(v time.Time) *WebhooksUpsertOne {
 	return u.Update(func(s *WebhooksUpsert) {
-		s.SetURL(v)
+		s.SetUpdatedAt(v)
 	})
 }
 
-// UpdateURL sets the "url" field to the value that was provided on create.
-func (u *WebhooksUpsertOne) UpdateURL() *WebhooksUpsertOne {
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *WebhooksUpsertOne) UpdateUpdatedAt() *WebhooksUpsertOne {
 	return u.Update(func(s *WebhooksUpsert) {
-		s.UpdateURL()
+		s.UpdateUpdatedAt()
 	})
 }
 
@@ -509,17 +507,31 @@ func (u *WebhooksUpsertOne) ClearDeletedAt() *WebhooksUpsertOne {
 	})
 }
 
-// SetUpdatedAt sets the "updated_at" field.
-func (u *WebhooksUpsertOne) SetUpdatedAt(v time.Time) *WebhooksUpsertOne {
+// SetName sets the "name" field.
+func (u *WebhooksUpsertOne) SetName(v string) *WebhooksUpsertOne {
 	return u.Update(func(s *WebhooksUpsert) {
-		s.SetUpdatedAt(v)
+		s.SetName(v)
 	})
 }
 
-// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
-func (u *WebhooksUpsertOne) UpdateUpdatedAt() *WebhooksUpsertOne {
+// UpdateName sets the "name" field to the value that was provided on create.
+func (u *WebhooksUpsertOne) UpdateName() *WebhooksUpsertOne {
 	return u.Update(func(s *WebhooksUpsert) {
-		s.UpdateUpdatedAt()
+		s.UpdateName()
+	})
+}
+
+// SetURL sets the "url" field.
+func (u *WebhooksUpsertOne) SetURL(v string) *WebhooksUpsertOne {
+	return u.Update(func(s *WebhooksUpsert) {
+		s.SetURL(v)
+	})
+}
+
+// UpdateURL sets the "url" field to the value that was provided on create.
+func (u *WebhooksUpsertOne) UpdateURL() *WebhooksUpsertOne {
+	return u.Update(func(s *WebhooksUpsert) {
+		s.UpdateURL()
 	})
 }
 
@@ -659,7 +671,7 @@ func (_c *WebhooksCreateBulk) ExecX(ctx context.Context) {
 //		// Override some of the fields with custom
 //		// update values.
 //		Update(func(u *ent.WebhooksUpsert) {
-//			SetName(v+v).
+//			SetOrganizationID(v+v).
 //		}).
 //		Exec(ctx)
 func (_c *WebhooksCreateBulk) OnConflict(opts ...sql.ConflictOption) *WebhooksUpsertBulk {
@@ -741,20 +753,6 @@ func (u *WebhooksUpsertBulk) Update(set func(*WebhooksUpsert)) *WebhooksUpsertBu
 	return u
 }
 
-// SetName sets the "name" field.
-func (u *WebhooksUpsertBulk) SetName(v string) *WebhooksUpsertBulk {
-	return u.Update(func(s *WebhooksUpsert) {
-		s.SetName(v)
-	})
-}
-
-// UpdateName sets the "name" field to the value that was provided on create.
-func (u *WebhooksUpsertBulk) UpdateName() *WebhooksUpsertBulk {
-	return u.Update(func(s *WebhooksUpsert) {
-		s.UpdateName()
-	})
-}
-
 // SetOrganizationID sets the "organization_id" field.
 func (u *WebhooksUpsertBulk) SetOrganizationID(v string) *WebhooksUpsertBulk {
 	return u.Update(func(s *WebhooksUpsert) {
@@ -769,17 +767,17 @@ func (u *WebhooksUpsertBulk) UpdateOrganizationID() *WebhooksUpsertBulk {
 	})
 }
 
-// SetURL sets the "url" field.
-func (u *WebhooksUpsertBulk) SetURL(v string) *WebhooksUpsertBulk {
+// SetUpdatedAt sets the "updated_at" field.
+func (u *WebhooksUpsertBulk) SetUpdatedAt(v time.Time) *WebhooksUpsertBulk {
 	return u.Update(func(s *WebhooksUpsert) {
-		s.SetURL(v)
+		s.SetUpdatedAt(v)
 	})
 }
 
-// UpdateURL sets the "url" field to the value that was provided on create.
-func (u *WebhooksUpsertBulk) UpdateURL() *WebhooksUpsertBulk {
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *WebhooksUpsertBulk) UpdateUpdatedAt() *WebhooksUpsertBulk {
 	return u.Update(func(s *WebhooksUpsert) {
-		s.UpdateURL()
+		s.UpdateUpdatedAt()
 	})
 }
 
@@ -804,17 +802,31 @@ func (u *WebhooksUpsertBulk) ClearDeletedAt() *WebhooksUpsertBulk {
 	})
 }
 
-// SetUpdatedAt sets the "updated_at" field.
-func (u *WebhooksUpsertBulk) SetUpdatedAt(v time.Time) *WebhooksUpsertBulk {
+// SetName sets the "name" field.
+func (u *WebhooksUpsertBulk) SetName(v string) *WebhooksUpsertBulk {
 	return u.Update(func(s *WebhooksUpsert) {
-		s.SetUpdatedAt(v)
+		s.SetName(v)
 	})
 }
 
-// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
-func (u *WebhooksUpsertBulk) UpdateUpdatedAt() *WebhooksUpsertBulk {
+// UpdateName sets the "name" field to the value that was provided on create.
+func (u *WebhooksUpsertBulk) UpdateName() *WebhooksUpsertBulk {
 	return u.Update(func(s *WebhooksUpsert) {
-		s.UpdateUpdatedAt()
+		s.UpdateName()
+	})
+}
+
+// SetURL sets the "url" field.
+func (u *WebhooksUpsertBulk) SetURL(v string) *WebhooksUpsertBulk {
+	return u.Update(func(s *WebhooksUpsert) {
+		s.SetURL(v)
+	})
+}
+
+// UpdateURL sets the "url" field to the value that was provided on create.
+func (u *WebhooksUpsertBulk) UpdateURL() *WebhooksUpsertBulk {
+	return u.Update(func(s *WebhooksUpsert) {
+		s.UpdateURL()
 	})
 }
 

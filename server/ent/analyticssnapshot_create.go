@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"time"
 
+	"entgo.io/ent/dialect"
+	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/analyticssnapshot"
@@ -18,6 +20,7 @@ type AnalyticsSnapshotCreate struct {
 	config
 	mutation *AnalyticsSnapshotMutation
 	hooks    []Hook
+	conflict []sql.ConflictOption
 }
 
 // SetOrganizationID sets the "organization_id" field.
@@ -103,7 +106,9 @@ func (_c *AnalyticsSnapshotCreate) Mutation() *AnalyticsSnapshotMutation {
 
 // Save creates the AnalyticsSnapshot in the database.
 func (_c *AnalyticsSnapshotCreate) Save(ctx context.Context) (*AnalyticsSnapshot, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -130,8 +135,11 @@ func (_c *AnalyticsSnapshotCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *AnalyticsSnapshotCreate) defaults() {
+func (_c *AnalyticsSnapshotCreate) defaults() error {
 	if _, ok := _c.mutation.CollectedAt(); !ok {
+		if analyticssnapshot.DefaultCollectedAt == nil {
+			return fmt.Errorf("ent: uninitialized analyticssnapshot.DefaultCollectedAt (forgotten import ent/runtime?)")
+		}
 		v := analyticssnapshot.DefaultCollectedAt()
 		_c.mutation.SetCollectedAt(v)
 	}
@@ -139,6 +147,7 @@ func (_c *AnalyticsSnapshotCreate) defaults() {
 		v := analyticssnapshot.DefaultAgeMinutes
 		_c.mutation.SetAgeMinutes(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -206,6 +215,7 @@ func (_c *AnalyticsSnapshotCreate) createSpec() (*AnalyticsSnapshot, *sqlgraph.C
 		_node = &AnalyticsSnapshot{config: _c.config}
 		_spec = sqlgraph.NewCreateSpec(analyticssnapshot.Table, sqlgraph.NewFieldSpec(analyticssnapshot.FieldID, field.TypeString))
 	)
+	_spec.OnConflict = _c.conflict
 	if id, ok := _c.mutation.ID(); ok {
 		_node.ID = id
 		_spec.ID.Value = id
@@ -249,11 +259,174 @@ func (_c *AnalyticsSnapshotCreate) createSpec() (*AnalyticsSnapshot, *sqlgraph.C
 	return _node, _spec
 }
 
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.AnalyticsSnapshot.Create().
+//		SetOrganizationID(v).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.AnalyticsSnapshotUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *AnalyticsSnapshotCreate) OnConflict(opts ...sql.ConflictOption) *AnalyticsSnapshotUpsertOne {
+	_c.conflict = opts
+	return &AnalyticsSnapshotUpsertOne{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.AnalyticsSnapshot.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *AnalyticsSnapshotCreate) OnConflictColumns(columns ...string) *AnalyticsSnapshotUpsertOne {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &AnalyticsSnapshotUpsertOne{
+		create: _c,
+	}
+}
+
+type (
+	// AnalyticsSnapshotUpsertOne is the builder for "upsert"-ing
+	//  one AnalyticsSnapshot node.
+	AnalyticsSnapshotUpsertOne struct {
+		create *AnalyticsSnapshotCreate
+	}
+
+	// AnalyticsSnapshotUpsert is the "OnConflict" setter.
+	AnalyticsSnapshotUpsert struct {
+		*sql.UpdateSet
+	}
+)
+
+// UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
+// Using this option is equivalent to using:
+//
+//	client.AnalyticsSnapshot.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(analyticssnapshot.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *AnalyticsSnapshotUpsertOne) UpdateNewValues() *AnalyticsSnapshotUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		if _, exists := u.create.mutation.ID(); exists {
+			s.SetIgnore(analyticssnapshot.FieldID)
+		}
+		if _, exists := u.create.mutation.OrganizationID(); exists {
+			s.SetIgnore(analyticssnapshot.FieldOrganizationID)
+		}
+		if _, exists := u.create.mutation.ConnectionID(); exists {
+			s.SetIgnore(analyticssnapshot.FieldConnectionID)
+		}
+		if _, exists := u.create.mutation.SubjectID(); exists {
+			s.SetIgnore(analyticssnapshot.FieldSubjectID)
+		}
+		if _, exists := u.create.mutation.Kind(); exists {
+			s.SetIgnore(analyticssnapshot.FieldKind)
+		}
+		if _, exists := u.create.mutation.ObservedAt(); exists {
+			s.SetIgnore(analyticssnapshot.FieldObservedAt)
+		}
+		if _, exists := u.create.mutation.CollectedAt(); exists {
+			s.SetIgnore(analyticssnapshot.FieldCollectedAt)
+		}
+		if _, exists := u.create.mutation.Counters(); exists {
+			s.SetIgnore(analyticssnapshot.FieldCounters)
+		}
+		if _, exists := u.create.mutation.PayloadHash(); exists {
+			s.SetIgnore(analyticssnapshot.FieldPayloadHash)
+		}
+		if _, exists := u.create.mutation.AgeMinutes(); exists {
+			s.SetIgnore(analyticssnapshot.FieldAgeMinutes)
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.AnalyticsSnapshot.Create().
+//	    OnConflict(sql.ResolveWithIgnore()).
+//	    Exec(ctx)
+func (u *AnalyticsSnapshotUpsertOne) Ignore() *AnalyticsSnapshotUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *AnalyticsSnapshotUpsertOne) DoNothing() *AnalyticsSnapshotUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the AnalyticsSnapshotCreate.OnConflict
+// documentation for more info.
+func (u *AnalyticsSnapshotUpsertOne) Update(set func(*AnalyticsSnapshotUpsert)) *AnalyticsSnapshotUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&AnalyticsSnapshotUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// Exec executes the query.
+func (u *AnalyticsSnapshotUpsertOne) Exec(ctx context.Context) error {
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for AnalyticsSnapshotCreate.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *AnalyticsSnapshotUpsertOne) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// Exec executes the UPSERT query and returns the inserted/updated ID.
+func (u *AnalyticsSnapshotUpsertOne) ID(ctx context.Context) (id string, err error) {
+	if u.create.driver.Dialect() == dialect.MySQL {
+		// In case of "ON CONFLICT", there is no way to get back non-numeric ID
+		// fields from the database since MySQL does not support the RETURNING clause.
+		return id, errors.New("ent: AnalyticsSnapshotUpsertOne.ID is not supported by MySQL driver. Use AnalyticsSnapshotUpsertOne.Exec instead")
+	}
+	node, err := u.create.Save(ctx)
+	if err != nil {
+		return id, err
+	}
+	return node.ID, nil
+}
+
+// IDX is like ID, but panics if an error occurs.
+func (u *AnalyticsSnapshotUpsertOne) IDX(ctx context.Context) string {
+	id, err := u.ID(ctx)
+	if err != nil {
+		panic(err)
+	}
+	return id
+}
+
 // AnalyticsSnapshotCreateBulk is the builder for creating many AnalyticsSnapshot entities in bulk.
 type AnalyticsSnapshotCreateBulk struct {
 	config
 	err      error
 	builders []*AnalyticsSnapshotCreate
+	conflict []sql.ConflictOption
 }
 
 // Save creates the AnalyticsSnapshot entities in the database.
@@ -283,6 +456,7 @@ func (_c *AnalyticsSnapshotCreateBulk) Save(ctx context.Context) ([]*AnalyticsSn
 					_, err = mutators[i+1].Mutate(root, _c.builders[i+1].mutation)
 				} else {
 					spec := &sqlgraph.BatchCreateSpec{Nodes: specs}
+					spec.OnConflict = _c.conflict
 					// Invoke the actual operation on the latest mutation in the chain.
 					if err = sqlgraph.BatchCreate(ctx, _c.driver, spec); err != nil {
 						if sqlgraph.IsConstraintError(err) {
@@ -329,6 +503,147 @@ func (_c *AnalyticsSnapshotCreateBulk) Exec(ctx context.Context) error {
 // ExecX is like Exec, but panics if an error occurs.
 func (_c *AnalyticsSnapshotCreateBulk) ExecX(ctx context.Context) {
 	if err := _c.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.AnalyticsSnapshot.CreateBulk(builders...).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.AnalyticsSnapshotUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *AnalyticsSnapshotCreateBulk) OnConflict(opts ...sql.ConflictOption) *AnalyticsSnapshotUpsertBulk {
+	_c.conflict = opts
+	return &AnalyticsSnapshotUpsertBulk{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.AnalyticsSnapshot.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *AnalyticsSnapshotCreateBulk) OnConflictColumns(columns ...string) *AnalyticsSnapshotUpsertBulk {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &AnalyticsSnapshotUpsertBulk{
+		create: _c,
+	}
+}
+
+// AnalyticsSnapshotUpsertBulk is the builder for "upsert"-ing
+// a bulk of AnalyticsSnapshot nodes.
+type AnalyticsSnapshotUpsertBulk struct {
+	create *AnalyticsSnapshotCreateBulk
+}
+
+// UpdateNewValues updates the mutable fields using the new values that
+// were set on create. Using this option is equivalent to using:
+//
+//	client.AnalyticsSnapshot.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(analyticssnapshot.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *AnalyticsSnapshotUpsertBulk) UpdateNewValues() *AnalyticsSnapshotUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		for _, b := range u.create.builders {
+			if _, exists := b.mutation.ID(); exists {
+				s.SetIgnore(analyticssnapshot.FieldID)
+			}
+			if _, exists := b.mutation.OrganizationID(); exists {
+				s.SetIgnore(analyticssnapshot.FieldOrganizationID)
+			}
+			if _, exists := b.mutation.ConnectionID(); exists {
+				s.SetIgnore(analyticssnapshot.FieldConnectionID)
+			}
+			if _, exists := b.mutation.SubjectID(); exists {
+				s.SetIgnore(analyticssnapshot.FieldSubjectID)
+			}
+			if _, exists := b.mutation.Kind(); exists {
+				s.SetIgnore(analyticssnapshot.FieldKind)
+			}
+			if _, exists := b.mutation.ObservedAt(); exists {
+				s.SetIgnore(analyticssnapshot.FieldObservedAt)
+			}
+			if _, exists := b.mutation.CollectedAt(); exists {
+				s.SetIgnore(analyticssnapshot.FieldCollectedAt)
+			}
+			if _, exists := b.mutation.Counters(); exists {
+				s.SetIgnore(analyticssnapshot.FieldCounters)
+			}
+			if _, exists := b.mutation.PayloadHash(); exists {
+				s.SetIgnore(analyticssnapshot.FieldPayloadHash)
+			}
+			if _, exists := b.mutation.AgeMinutes(); exists {
+				s.SetIgnore(analyticssnapshot.FieldAgeMinutes)
+			}
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.AnalyticsSnapshot.Create().
+//		OnConflict(sql.ResolveWithIgnore()).
+//		Exec(ctx)
+func (u *AnalyticsSnapshotUpsertBulk) Ignore() *AnalyticsSnapshotUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *AnalyticsSnapshotUpsertBulk) DoNothing() *AnalyticsSnapshotUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the AnalyticsSnapshotCreateBulk.OnConflict
+// documentation for more info.
+func (u *AnalyticsSnapshotUpsertBulk) Update(set func(*AnalyticsSnapshotUpsert)) *AnalyticsSnapshotUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&AnalyticsSnapshotUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// Exec executes the query.
+func (u *AnalyticsSnapshotUpsertBulk) Exec(ctx context.Context) error {
+	if u.create.err != nil {
+		return u.create.err
+	}
+	for i, b := range u.create.builders {
+		if len(b.conflict) != 0 {
+			return fmt.Errorf("ent: OnConflict was set for builder %d. Set it on the AnalyticsSnapshotCreateBulk instead", i)
+		}
+	}
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for AnalyticsSnapshotCreateBulk.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *AnalyticsSnapshotUpsertBulk) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
 		panic(err)
 	}
 }

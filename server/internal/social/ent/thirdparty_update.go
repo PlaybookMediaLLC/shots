@@ -144,7 +144,9 @@ func (_u *ThirdPartyUpdate) ClearOrganization() *ThirdPartyUpdate {
 
 // Save executes the query and returns the number of nodes affected by the update operation.
 func (_u *ThirdPartyUpdate) Save(ctx context.Context) (int, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return 0, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -171,11 +173,15 @@ func (_u *ThirdPartyUpdate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *ThirdPartyUpdate) defaults() {
+func (_u *ThirdPartyUpdate) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if thirdparty.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized thirdparty.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := thirdparty.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -403,7 +409,9 @@ func (_u *ThirdPartyUpdateOne) Select(field string, fields ...string) *ThirdPart
 
 // Save executes the query and returns the updated ThirdParty entity.
 func (_u *ThirdPartyUpdateOne) Save(ctx context.Context) (*ThirdParty, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -430,11 +438,15 @@ func (_u *ThirdPartyUpdateOne) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *ThirdPartyUpdateOne) defaults() {
+func (_u *ThirdPartyUpdateOne) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if thirdparty.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized thirdparty.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := thirdparty.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.

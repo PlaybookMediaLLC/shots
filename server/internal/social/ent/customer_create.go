@@ -25,12 +25,6 @@ type CustomerCreate struct {
 	conflict []sql.ConflictOption
 }
 
-// SetName sets the "name" field.
-func (_c *CustomerCreate) SetName(v string) *CustomerCreate {
-	_c.mutation.SetName(v)
-	return _c
-}
-
 // SetOrgID sets the "org_id" field.
 func (_c *CustomerCreate) SetOrgID(v string) *CustomerCreate {
 	_c.mutation.SetOrgID(v)
@@ -76,6 +70,12 @@ func (_c *CustomerCreate) SetNillableDeletedAt(v *time.Time) *CustomerCreate {
 	if v != nil {
 		_c.SetDeletedAt(*v)
 	}
+	return _c
+}
+
+// SetName sets the "name" field.
+func (_c *CustomerCreate) SetName(v string) *CustomerCreate {
+	_c.mutation.SetName(v)
 	return _c
 }
 
@@ -126,7 +126,9 @@ func (_c *CustomerCreate) Mutation() *CustomerMutation {
 
 // Save creates the Customer in the database.
 func (_c *CustomerCreate) Save(ctx context.Context) (*Customer, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -153,26 +155,33 @@ func (_c *CustomerCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *CustomerCreate) defaults() {
+func (_c *CustomerCreate) defaults() error {
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if customer.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized customer.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := customer.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
 	if _, ok := _c.mutation.UpdatedAt(); !ok {
+		if customer.DefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized customer.DefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := customer.DefaultUpdatedAt()
 		_c.mutation.SetUpdatedAt(v)
 	}
 	if _, ok := _c.mutation.ID(); !ok {
+		if customer.DefaultID == nil {
+			return fmt.Errorf("ent: uninitialized customer.DefaultID (forgotten import ent/runtime?)")
+		}
 		v := customer.DefaultID()
 		_c.mutation.SetID(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
 func (_c *CustomerCreate) check() error {
-	if _, ok := _c.mutation.Name(); !ok {
-		return &ValidationError{Name: "name", err: errors.New(`ent: missing required field "Customer.name"`)}
-	}
 	if _, ok := _c.mutation.OrgID(); !ok {
 		return &ValidationError{Name: "org_id", err: errors.New(`ent: missing required field "Customer.org_id"`)}
 	}
@@ -181,6 +190,9 @@ func (_c *CustomerCreate) check() error {
 	}
 	if _, ok := _c.mutation.UpdatedAt(); !ok {
 		return &ValidationError{Name: "updated_at", err: errors.New(`ent: missing required field "Customer.updated_at"`)}
+	}
+	if _, ok := _c.mutation.Name(); !ok {
+		return &ValidationError{Name: "name", err: errors.New(`ent: missing required field "Customer.name"`)}
 	}
 	if len(_c.mutation.OrganizationIDs()) == 0 {
 		return &ValidationError{Name: "organization", err: errors.New(`ent: missing required edge "Customer.organization"`)}
@@ -221,10 +233,6 @@ func (_c *CustomerCreate) createSpec() (*Customer, *sqlgraph.CreateSpec) {
 		_node.ID = id
 		_spec.ID.Value = id
 	}
-	if value, ok := _c.mutation.Name(); ok {
-		_spec.SetField(customer.FieldName, field.TypeString, value)
-		_node.Name = value
-	}
 	if value, ok := _c.mutation.CreatedAt(); ok {
 		_spec.SetField(customer.FieldCreatedAt, field.TypeTime, value)
 		_node.CreatedAt = value
@@ -236,6 +244,10 @@ func (_c *CustomerCreate) createSpec() (*Customer, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.DeletedAt(); ok {
 		_spec.SetField(customer.FieldDeletedAt, field.TypeTime, value)
 		_node.DeletedAt = &value
+	}
+	if value, ok := _c.mutation.Name(); ok {
+		_spec.SetField(customer.FieldName, field.TypeString, value)
+		_node.Name = value
 	}
 	if nodes := _c.mutation.OrganizationIDs(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{
@@ -277,7 +289,7 @@ func (_c *CustomerCreate) createSpec() (*Customer, *sqlgraph.CreateSpec) {
 // of the `INSERT` statement. For example:
 //
 //	client.Customer.Create().
-//		SetName(v).
+//		SetOrgID(v).
 //		OnConflict(
 //			// Update the row with the new values
 //			// the was proposed for insertion.
@@ -286,7 +298,7 @@ func (_c *CustomerCreate) createSpec() (*Customer, *sqlgraph.CreateSpec) {
 //		// Override some of the fields with custom
 //		// update values.
 //		Update(func(u *ent.CustomerUpsert) {
-//			SetName(v+v).
+//			SetOrgID(v+v).
 //		}).
 //		Exec(ctx)
 func (_c *CustomerCreate) OnConflict(opts ...sql.ConflictOption) *CustomerUpsertOne {
@@ -321,18 +333,6 @@ type (
 		*sql.UpdateSet
 	}
 )
-
-// SetName sets the "name" field.
-func (u *CustomerUpsert) SetName(v string) *CustomerUpsert {
-	u.Set(customer.FieldName, v)
-	return u
-}
-
-// UpdateName sets the "name" field to the value that was provided on create.
-func (u *CustomerUpsert) UpdateName() *CustomerUpsert {
-	u.SetExcluded(customer.FieldName)
-	return u
-}
 
 // SetOrgID sets the "org_id" field.
 func (u *CustomerUpsert) SetOrgID(v string) *CustomerUpsert {
@@ -373,6 +373,18 @@ func (u *CustomerUpsert) UpdateDeletedAt() *CustomerUpsert {
 // ClearDeletedAt clears the value of the "deleted_at" field.
 func (u *CustomerUpsert) ClearDeletedAt() *CustomerUpsert {
 	u.SetNull(customer.FieldDeletedAt)
+	return u
+}
+
+// SetName sets the "name" field.
+func (u *CustomerUpsert) SetName(v string) *CustomerUpsert {
+	u.Set(customer.FieldName, v)
+	return u
+}
+
+// UpdateName sets the "name" field to the value that was provided on create.
+func (u *CustomerUpsert) UpdateName() *CustomerUpsert {
+	u.SetExcluded(customer.FieldName)
 	return u
 }
 
@@ -427,20 +439,6 @@ func (u *CustomerUpsertOne) Update(set func(*CustomerUpsert)) *CustomerUpsertOne
 	return u
 }
 
-// SetName sets the "name" field.
-func (u *CustomerUpsertOne) SetName(v string) *CustomerUpsertOne {
-	return u.Update(func(s *CustomerUpsert) {
-		s.SetName(v)
-	})
-}
-
-// UpdateName sets the "name" field to the value that was provided on create.
-func (u *CustomerUpsertOne) UpdateName() *CustomerUpsertOne {
-	return u.Update(func(s *CustomerUpsert) {
-		s.UpdateName()
-	})
-}
-
 // SetOrgID sets the "org_id" field.
 func (u *CustomerUpsertOne) SetOrgID(v string) *CustomerUpsertOne {
 	return u.Update(func(s *CustomerUpsert) {
@@ -487,6 +485,20 @@ func (u *CustomerUpsertOne) UpdateDeletedAt() *CustomerUpsertOne {
 func (u *CustomerUpsertOne) ClearDeletedAt() *CustomerUpsertOne {
 	return u.Update(func(s *CustomerUpsert) {
 		s.ClearDeletedAt()
+	})
+}
+
+// SetName sets the "name" field.
+func (u *CustomerUpsertOne) SetName(v string) *CustomerUpsertOne {
+	return u.Update(func(s *CustomerUpsert) {
+		s.SetName(v)
+	})
+}
+
+// UpdateName sets the "name" field to the value that was provided on create.
+func (u *CustomerUpsertOne) UpdateName() *CustomerUpsertOne {
+	return u.Update(func(s *CustomerUpsert) {
+		s.UpdateName()
 	})
 }
 
@@ -626,7 +638,7 @@ func (_c *CustomerCreateBulk) ExecX(ctx context.Context) {
 //		// Override some of the fields with custom
 //		// update values.
 //		Update(func(u *ent.CustomerUpsert) {
-//			SetName(v+v).
+//			SetOrgID(v+v).
 //		}).
 //		Exec(ctx)
 func (_c *CustomerCreateBulk) OnConflict(opts ...sql.ConflictOption) *CustomerUpsertBulk {
@@ -708,20 +720,6 @@ func (u *CustomerUpsertBulk) Update(set func(*CustomerUpsert)) *CustomerUpsertBu
 	return u
 }
 
-// SetName sets the "name" field.
-func (u *CustomerUpsertBulk) SetName(v string) *CustomerUpsertBulk {
-	return u.Update(func(s *CustomerUpsert) {
-		s.SetName(v)
-	})
-}
-
-// UpdateName sets the "name" field to the value that was provided on create.
-func (u *CustomerUpsertBulk) UpdateName() *CustomerUpsertBulk {
-	return u.Update(func(s *CustomerUpsert) {
-		s.UpdateName()
-	})
-}
-
 // SetOrgID sets the "org_id" field.
 func (u *CustomerUpsertBulk) SetOrgID(v string) *CustomerUpsertBulk {
 	return u.Update(func(s *CustomerUpsert) {
@@ -768,6 +766,20 @@ func (u *CustomerUpsertBulk) UpdateDeletedAt() *CustomerUpsertBulk {
 func (u *CustomerUpsertBulk) ClearDeletedAt() *CustomerUpsertBulk {
 	return u.Update(func(s *CustomerUpsert) {
 		s.ClearDeletedAt()
+	})
+}
+
+// SetName sets the "name" field.
+func (u *CustomerUpsertBulk) SetName(v string) *CustomerUpsertBulk {
+	return u.Update(func(s *CustomerUpsert) {
+		s.SetName(v)
+	})
+}
+
+// UpdateName sets the "name" field to the value that was provided on create.
+func (u *CustomerUpsertBulk) UpdateName() *CustomerUpsertBulk {
+	return u.Update(func(s *CustomerUpsert) {
+		s.UpdateName()
 	})
 }
 

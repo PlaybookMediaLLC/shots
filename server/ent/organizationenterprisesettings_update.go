@@ -19,8 +19,9 @@ import (
 // OrganizationEnterpriseSettingsUpdate is the builder for updating OrganizationEnterpriseSettings entities.
 type OrganizationEnterpriseSettingsUpdate struct {
 	config
-	hooks    []Hook
-	mutation *OrganizationEnterpriseSettingsMutation
+	hooks     []Hook
+	mutation  *OrganizationEnterpriseSettingsMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the OrganizationEnterpriseSettingsUpdate builder.
@@ -90,7 +91,9 @@ func (_u *OrganizationEnterpriseSettingsUpdate) Mutation() *OrganizationEnterpri
 
 // Save executes the query and returns the number of nodes affected by the update operation.
 func (_u *OrganizationEnterpriseSettingsUpdate) Save(ctx context.Context) (int, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return 0, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -117,11 +120,21 @@ func (_u *OrganizationEnterpriseSettingsUpdate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *OrganizationEnterpriseSettingsUpdate) defaults() {
+func (_u *OrganizationEnterpriseSettingsUpdate) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if organizationenterprisesettings.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized organizationenterprisesettings.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := organizationenterprisesettings.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
+}
+
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *OrganizationEnterpriseSettingsUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *OrganizationEnterpriseSettingsUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
 }
 
 func (_u *OrganizationEnterpriseSettingsUpdate) sqlSave(ctx context.Context) (_node int, err error) {
@@ -148,6 +161,7 @@ func (_u *OrganizationEnterpriseSettingsUpdate) sqlSave(ctx context.Context) (_n
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(organizationenterprisesettings.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{organizationenterprisesettings.Label}
@@ -163,9 +177,10 @@ func (_u *OrganizationEnterpriseSettingsUpdate) sqlSave(ctx context.Context) (_n
 // OrganizationEnterpriseSettingsUpdateOne is the builder for updating a single OrganizationEnterpriseSettings entity.
 type OrganizationEnterpriseSettingsUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *OrganizationEnterpriseSettingsMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *OrganizationEnterpriseSettingsMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // SetSSOEnabled sets the "sso_enabled" field.
@@ -242,7 +257,9 @@ func (_u *OrganizationEnterpriseSettingsUpdateOne) Select(field string, fields .
 
 // Save executes the query and returns the updated OrganizationEnterpriseSettings entity.
 func (_u *OrganizationEnterpriseSettingsUpdateOne) Save(ctx context.Context) (*OrganizationEnterpriseSettings, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -269,11 +286,21 @@ func (_u *OrganizationEnterpriseSettingsUpdateOne) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *OrganizationEnterpriseSettingsUpdateOne) defaults() {
+func (_u *OrganizationEnterpriseSettingsUpdateOne) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if organizationenterprisesettings.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized organizationenterprisesettings.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := organizationenterprisesettings.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
+}
+
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *OrganizationEnterpriseSettingsUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *OrganizationEnterpriseSettingsUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
 }
 
 func (_u *OrganizationEnterpriseSettingsUpdateOne) sqlSave(ctx context.Context) (_node *OrganizationEnterpriseSettings, err error) {
@@ -317,6 +344,7 @@ func (_u *OrganizationEnterpriseSettingsUpdateOne) sqlSave(ctx context.Context) 
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(organizationenterprisesettings.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &OrganizationEnterpriseSettings{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

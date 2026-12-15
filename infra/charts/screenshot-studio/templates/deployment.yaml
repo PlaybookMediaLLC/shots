@@ -101,6 +101,83 @@ spec:
             - name: FOUNDER_HUB_WEB_ORIGIN
               value: {{ . | quote }}
             {{- end }}
+            {{- if .Values.config.aiModelFast }}
+            - name: PLATFORM_AI_MODEL_FAST
+              value: {{ .Values.config.aiModelFast | quote }}
+            {{- else if .Values.existingSecret }}
+            - name: PLATFORM_AI_MODEL_FAST
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.existingSecret }}
+                  key: PLATFORM_AI_MODEL_FAST
+                  optional: true
+            {{- end }}
+            {{- if .Values.config.aiModelDrafting }}
+            - name: PLATFORM_AI_MODEL_DRAFTING
+              value: {{ .Values.config.aiModelDrafting | quote }}
+            {{- else if .Values.existingSecret }}
+            - name: PLATFORM_AI_MODEL_DRAFTING
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.existingSecret }}
+                  key: PLATFORM_AI_MODEL_DRAFTING
+                  optional: true
+            {{- end }}
+            {{- if .Values.config.aiModelDeep }}
+            - name: PLATFORM_AI_MODEL_DEEP
+              value: {{ .Values.config.aiModelDeep | quote }}
+            {{- else if .Values.existingSecret }}
+            - name: PLATFORM_AI_MODEL_DEEP
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.existingSecret }}
+                  key: PLATFORM_AI_MODEL_DEEP
+                  optional: true
+            {{- end }}
+            {{- if .Values.config.aiModelNano }}
+            - name: PLATFORM_AI_MODEL_NANO
+              value: {{ .Values.config.aiModelNano | quote }}
+            {{- else if .Values.existingSecret }}
+            - name: PLATFORM_AI_MODEL_NANO
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.existingSecret }}
+                  key: PLATFORM_AI_MODEL_NANO
+                  optional: true
+            {{- end }}
+            {{- if .Values.config.aiModelTranscription }}
+            - name: PLATFORM_AI_MODEL_TRANSCRIPTION
+              value: {{ .Values.config.aiModelTranscription | quote }}
+            {{- else if .Values.existingSecret }}
+            - name: PLATFORM_AI_MODEL_TRANSCRIPTION
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.existingSecret }}
+                  key: PLATFORM_AI_MODEL_TRANSCRIPTION
+                  optional: true
+            {{- end }}
+            {{- if .Values.config.aiImageModel }}
+            - name: PLATFORM_AI_IMAGE_MODEL
+              value: {{ .Values.config.aiImageModel | quote }}
+            {{- else if .Values.existingSecret }}
+            - name: PLATFORM_AI_IMAGE_MODEL
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.existingSecret }}
+                  key: PLATFORM_AI_IMAGE_MODEL
+                  optional: true
+            {{- end }}
+            {{- if .Values.config.openuiAutofixBaseUrl }}
+            - name: OPENUI_AUTOFIX_BASE_URL
+              value: {{ .Values.config.openuiAutofixBaseUrl | quote }}
+            {{- else if .Values.existingSecret }}
+            - name: OPENUI_AUTOFIX_BASE_URL
+              valueFrom:
+                secretKeyRef:
+                  name: {{ .Values.existingSecret }}
+                  key: OPENUI_AUTOFIX_BASE_URL
+                  optional: true
+            {{- end }}
             {{- with .Values.existingSecret }}
             - name: PUBLISHING_SERVICE_TOKEN
               valueFrom:
@@ -179,6 +256,24 @@ spec:
                 secretKeyRef:
                   name: {{ . }}
                   key: PLATFORM_WORKFLOW_RENDER_KEY
+                  optional: true
+            - name: OPENROUTER_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ . }}
+                  key: OPENROUTER_API_KEY
+                  optional: true
+            - name: OPENUI_GATEWAY_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ . }}
+                  key: OPENUI_GATEWAY_API_KEY
+                  optional: true
+            - name: THESYS_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: {{ . }}
+                  key: THESYS_API_KEY
                   optional: true
             {{- end }}
           {{- with .Values.startupProbe }}

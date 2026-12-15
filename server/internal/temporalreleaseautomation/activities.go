@@ -8,6 +8,7 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/githubapp"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/product"
 	automation "github.com/PlaybookMediaLLC/screenshot-studio/services/internal/releaseautomation"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/tenantctx"
 	"go.temporal.io/sdk/activity"
 	"go.temporal.io/sdk/temporal"
 )
@@ -46,7 +47,19 @@ func activityError(err error) error {
 	return temporal.NewApplicationError("Release automation activity failed", "ReleaseAutomationInfrastructure")
 }
 
+func releaseAutomationViewerCtx(ctx context.Context, orgID string) context.Context {
+	if orgID != "" {
+		return tenantctx.WithTenantViewer(ctx, tenantctx.TenantViewer{
+			OrganizationID: orgID,
+			ActorKind:      tenantctx.ActorKindService,
+			Source:         "temporalreleaseautomation",
+		})
+	}
+	return tenantctx.WithSystemViewer(ctx, tenantctx.SystemViewer{Reason: "worker:release-automation", Source: "temporalreleaseautomation"})
+}
+
 func (a *Activities) Load(ctx context.Context, input Input) (*product.AutomationRunInput, error) {
+	ctx = releaseAutomationViewerCtx(ctx, input.OrganizationID)
 	defer startHeartbeat(ctx)()
 	result, err := a.Store.LoadReleaseAutomation(ctx, input.OrganizationID, input.RunID, input.Attempt)
 	return result, activityError(err)
@@ -78,44 +91,53 @@ func startHeartbeat(ctx context.Context) func() {
 }
 
 func (a *Activities) Enrich(ctx context.Context, input Input) (automation.Event, error) {
+	ctx = releaseAutomationViewerCtx(ctx, input.OrganizationID)
 	defer startHeartbeat(ctx)()
 	result, err := a.Store.EnrichReleaseAutomation(ctx, input.OrganizationID, input.RunID, input.Attempt)
 	return result, activityError(err)
 }
 func (a *Activities) Select(ctx context.Context, input Selection) error {
+	ctx = releaseAutomationViewerCtx(ctx, input.Run.OrganizationID)
 	defer startHeartbeat(ctx)()
 	return activityError(a.Store.SelectReleaseAutomation(ctx, input.Run.OrganizationID, input.Run.RunID, input.VersionID, input.Run.Attempt))
 }
 func (a *Activities) Node(ctx context.Context, input NodeInput) (automation.Outputs, error) {
+	ctx = releaseAutomationViewerCtx(ctx, input.Run.OrganizationID)
 	defer startHeartbeat(ctx)()
 	result, err := a.Store.AutomationNode(ctx, input.Run.OrganizationID, input.Run.RunID, input.NodeID, input.Decision, input.Run.Attempt)
 	return result, activityError(err)
 }
 func (a *Activities) Classify(ctx context.Context, input NodeInput) (automation.Decision, error) {
+	ctx = releaseAutomationViewerCtx(ctx, input.Run.OrganizationID)
 	defer startHeartbeat(ctx)()
 	result, err := a.Store.AutomationClassify(ctx, input.Run.OrganizationID, input.Run.RunID, input.NodeID, input.Run.Attempt)
 	return result, activityError(err)
 }
 func (a *Activities) Legacy(ctx context.Context, input Input) error {
+	ctx = releaseAutomationViewerCtx(ctx, input.OrganizationID)
 	defer startHeartbeat(ctx)()
 	return activityError(a.Store.RunLegacyReleaseEvent(ctx, input.OrganizationID, input.RunID, input.Attempt))
 }
 func (a *Activities) Collect(ctx context.Context, input Input) (string, error) {
+	ctx = releaseAutomationViewerCtx(ctx, input.OrganizationID)
 	defer startHeartbeat(ctx)()
 	kind, err := a.Store.CollectAutomationChange(ctx, input.OrganizationID, input.RunID, input.Attempt)
 	return kind, activityError(err)
 }
 func (a *Activities) Finish(ctx context.Context, input Finish) error {
+	ctx = releaseAutomationViewerCtx(ctx, input.Run.OrganizationID)
 	defer startHeartbeat(ctx)()
 	return activityError(a.Store.FinishReleaseAutomation(ctx, input.Run.OrganizationID, input.Run.RunID, input.Status, input.Code, input.Reason, input.Run.Attempt))
 }
 
 func (a *Activities) PrepareKit(ctx context.Context, input KitInput) error {
+	ctx = releaseAutomationViewerCtx(ctx, input.OrganizationID)
 	defer startHeartbeat(ctx)()
 	return activityError(a.Store.ProcessKitPreparation(ctx, input.OrganizationID, input.ID))
 }
 
 func (a *Activities) ExportKit(ctx context.Context, input KitInput) error {
+	ctx = releaseAutomationViewerCtx(ctx, input.OrganizationID)
 	defer startHeartbeat(ctx)()
 	return activityError(a.Store.ProcessKitExport(ctx, input.OrganizationID, input.ID))
 }

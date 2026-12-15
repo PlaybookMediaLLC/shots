@@ -12,7 +12,7 @@ import type { ExportFormat, QualityPreset } from './types';
 
 export interface SharpProcessingResult {
   blob: Blob;
-  dataURL: string;
+  dataURL?: string;
   fileSize: number;
 }
 
@@ -88,15 +88,15 @@ export async function processWithSharp(
   canvas: HTMLCanvasElement,
   format: ExportFormat,
   qualityPreset: QualityPreset,
-  options?: { skipApi?: boolean; onProgress?: (percent: number) => void }
+  options?: { skipApi?: boolean; createObjectUrl?: boolean; onProgress?: (percent: number) => void }
 ): Promise<SharpProcessingResult> {
-  const { skipApi = false, onProgress } = options ?? {};
+  const { skipApi = false, createObjectUrl = false, onProgress } = options ?? {};
 
   // Skip API for clipboard or when explicitly requested — just use browser encoding
   if (skipApi) {
     const quality = format !== 'png' ? FALLBACK_QUALITY[format][qualityPreset] : undefined;
     const blob = await canvasToBlob(canvas, getMimeType(format), quality);
-    const dataURL = URL.createObjectURL(blob);
+    const dataURL = createObjectUrl ? URL.createObjectURL(blob) : undefined;
     return { blob, dataURL, fileSize: blob.size };
   }
 
@@ -158,8 +158,8 @@ export async function processWithSharp(
     onProgress?.(90);
   }
 
-  // Step 3: Create object URL for download
-  const dataURL = URL.createObjectURL(blob);
+  // Step 3: Only allocate an object URL when the caller opts in (callers must revoke it).
+  const dataURL = createObjectUrl ? URL.createObjectURL(blob) : undefined;
 
   return { blob, dataURL, fileSize: blob.size };
 }

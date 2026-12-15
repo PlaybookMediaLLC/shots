@@ -19,8 +19,9 @@ import (
 // PlatformSlackInstallationUpdate is the builder for updating PlatformSlackInstallation entities.
 type PlatformSlackInstallationUpdate struct {
 	config
-	hooks    []Hook
-	mutation *PlatformSlackInstallationMutation
+	hooks     []Hook
+	mutation  *PlatformSlackInstallationMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the PlatformSlackInstallationUpdate builder.
@@ -259,6 +260,12 @@ func (_u *PlatformSlackInstallationUpdate) ExecX(ctx context.Context) {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *PlatformSlackInstallationUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *PlatformSlackInstallationUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *PlatformSlackInstallationUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	_spec := sqlgraph.NewUpdateSpec(platformslackinstallation.Table, platformslackinstallation.Columns, sqlgraph.NewFieldSpec(platformslackinstallation.FieldID, field.TypeString))
 	if ps := _u.mutation.predicates; len(ps) > 0 {
@@ -321,6 +328,7 @@ func (_u *PlatformSlackInstallationUpdate) sqlSave(ctx context.Context) (_node i
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(platformslackinstallation.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{platformslackinstallation.Label}
@@ -336,9 +344,10 @@ func (_u *PlatformSlackInstallationUpdate) sqlSave(ctx context.Context) (_node i
 // PlatformSlackInstallationUpdateOne is the builder for updating a single PlatformSlackInstallation entity.
 type PlatformSlackInstallationUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *PlatformSlackInstallationMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *PlatformSlackInstallationMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // SetAppID sets the "app_id" field.
@@ -584,6 +593,12 @@ func (_u *PlatformSlackInstallationUpdateOne) ExecX(ctx context.Context) {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *PlatformSlackInstallationUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *PlatformSlackInstallationUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *PlatformSlackInstallationUpdateOne) sqlSave(ctx context.Context) (_node *PlatformSlackInstallation, err error) {
 	_spec := sqlgraph.NewUpdateSpec(platformslackinstallation.Table, platformslackinstallation.Columns, sqlgraph.NewFieldSpec(platformslackinstallation.FieldID, field.TypeString))
 	id, ok := _u.mutation.ID()
@@ -663,6 +678,7 @@ func (_u *PlatformSlackInstallationUpdateOne) sqlSave(ctx context.Context) (_nod
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(platformslackinstallation.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &PlatformSlackInstallation{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

@@ -8,11 +8,11 @@ import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
+import { hasMotionContent } from '@/lib/animation/motion-schema'
 import { getAspectRatioPreset } from '@/lib/aspect-ratio-utils'
 import { trackFunnelEvent } from '@/lib/analytics'
 import { authClient, useHydratedSession } from '@/lib/auth/client'
 import { DraftRequestError, draftsApi } from '@/lib/content-drafts/client'
-import { hasMotionContent } from '@/lib/animation/motion-schema'
 import { canExportMotion } from '@/lib/editor/canvas-content'
 import { safeBaseName } from '@/lib/export/naming'
 import { useExportSettings } from '@/lib/export/use-export-settings'
@@ -79,7 +79,10 @@ export function PublishButton({
         state.timeline.tracks.length > 0 ||
         state.animationClips.length > 0 ||
         hasMotionContent(state.motion),
-      hasTimeline: state.timeline.tracks.length > 0,
+      hasTimeline:
+        state.timeline.tracks.length > 0 ||
+        state.animationClips.length > 0 ||
+        hasMotionContent(state.motion),
       imageName: state.imageName,
       selectedAspectRatio: state.selectedAspectRatio,
       slideCount: state.slides.length,
@@ -171,7 +174,7 @@ export function PublishButton({
           name: safeBaseName(design.imageName ?? ''),
           onProgress,
           projectId: useProjectSession.getState().projectId ?? undefined,
-          scope: workspaceId,
+          scope: workspace ?? '',
           settings,
           trpcClient,
         })

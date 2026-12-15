@@ -76,3 +76,166 @@ test("forwardOnly clamps and never moves backwards", () => {
   assert.equal(report(1.5), 1);
   assert.equal(report(-1), 1);
 });
+
+test("BackgroundRemovalClient supports dispose(), idle termination, unique concurrent restyle IDs, and post-startup abort (AI-28)", async () => {
+  const { BackgroundRemovalClient } = await import("../lib/background-removal/client");
+
+  const posted: Array<Record<string, unknown>> = [];
+  let terminated = 0;
+
+  class FakeWorker {
+    onmessage: ((event: MessageEvent) => void) | null = null;
+    onerror: ((event: unknown) => void) | null = null;
+    constructor() {
+      queueMicrotask(() => this.onmessage?.({ data: { type: "ready" } } as MessageEvent));
+    }
+    postMessage(msg: Record<string, unknown>) {
+      posted.push(msg);
+      if (msg.type === "restyle") {
+        // Respond asynchronously so concurrent restyle calls stay in-flight simultaneously.
+        setTimeout(() => {
+          this.onmessage?.({
+            data: {
+              type: "result",
+              id: msg.id,
+              cutoutId: msg.cutoutId,
+              blob: new Blob(["png"]),
+              width: 10,
+              height: 10,
+              backend: "wasm",
+              edgeStyle: msg.edgeStyle,
+              elapsedMs: 1,
+            },
+          } as MessageEvent);
+        }, 5);
+      }
+    }
+    terminate() {
+      terminated += 1;
+    }
+  }
+
+  const prevGlobals = {
+    window: (globalThis as Record<string, unknown>).window,
+    Worker: (globalThis as Record<string, unknown>).Worker,
+    OffscreenCanvas: (globalThis as Record<string, unknown>).OffscreenCanvas,
+  };
+  (globalThis as Record<string, unknown>).window = globalThis;
+  (globalThis as Record<string, unknown>).Worker = FakeWorker;
+  (globalThis as Record<string, unknown>).OffscreenCanvas = class {};
+
+  try {
+    const client = new BackgroundRemovalClient({
+      createWorker: () => new FakeWorker() as unknown as Worker,
+      idleTerminateMs: 30,
+    });
+
+    // Concurrent restyle calls must get distinct request IDs and both resolve with the cutoutId.
+    const [r1, r2] = await Promise.all([
+      client.restyle("cutout-1", "crisp"),
+      client.restyle("cutout-1", "soft"),
+    ]);
+    assert.equal(r1.id, "cutout-1");
+    assert.equal(r2.id, "cutout-1");
+    assert.equal(r1.edgeStyle, "crisp");
+    assert.equal(r2.edgeStyle, "soft");
+    assert.notEqual(posted[0]?.id, posted[1]?.id);
+
+    // Idle termination releases the worker automatically after idleTerminateMs.
+    await new Promise((resolve) => setTimeout(resolve, 60));
+    assert.equal(terminated, 1);
+
+    // Explicit dispose() terminates an active worker immediately.
+    await client.restyle("cutout-1", "crisp");
+    client.dispose();
+    assert.equal(terminated, 2);
+
+    // Aborting during worker startup must reject without posting a remove message.
+    const ac = new AbortController();
+    const slowClient = new BackgroundRemovalClient({
+      createWorker: () => {
+        const w = new FakeWorker();
+        queueMicrotask(() => ac.abort());
+        return w as unknown as Worker;
+      },
+      idleTerminateMs: 0,
+    });
+    const beforeCount = posted.length;
+    await assert.rejects(
+      () => slowClient.remove(new Blob(["img"]), { edgeStyle: "crisp", signal: ac.signal }),
+      (err: unknown) => err instanceof Error && (err as { code?: string }).code === "aborted"
+    );
+    assert.equal(posted.length, beforeCount);
+    slowClient.dispose();
+
+    // dispose() during startup rejects callers immediately and ignores late "ready" from the
+    // stale worker epoch without overwriting a newly started worker.
+    const createdWorkers: Array<{
+      emitReady: () => void;
+      onmessage: ((event: MessageEvent) => void) | null;
+      onerror: ((event: unknown) => void) | null;
+      postMessage: (msg: Record<string, unknown>) => void;
+      terminate: () => void;
+      terminated: boolean;
+    }> = [];
+    const epochClient = new BackgroundRemovalClient({
+      createWorker: () => {
+        const w = {
+          onmessage: null as ((event: MessageEvent) => void) | null,
+          onerror: null as ((event: unknown) => void) | null,
+          terminated: false,
+          emitReady() {
+            this.onmessage?.({ data: { type: "ready" } } as MessageEvent);
+          },
+          postMessage(msg: Record<string, unknown>) {
+            if (msg.type === "restyle") {
+              queueMicrotask(() => {
+                this.onmessage?.({
+                  data: {
+                    type: "result",
+                    id: msg.id,
+                    cutoutId: msg.cutoutId,
+                    blob: new Blob(["png"]),
+                    width: 10,
+                    height: 10,
+                    backend: "wasm",
+                    edgeStyle: msg.edgeStyle,
+                    elapsedMs: 1,
+                  },
+                } as MessageEvent);
+              });
+            }
+          },
+          terminate() {
+            this.terminated = true;
+          },
+        };
+        createdWorkers.push(w);
+        return w as unknown as Worker;
+      },
+      idleTerminateMs: 0,
+    });
+    const firstCall = epochClient.restyle("cutout-stale", "crisp");
+    assert.equal(createdWorkers.length, 1);
+    epochClient.dispose();
+    await assert.rejects(
+      () => firstCall,
+      (err: unknown) => err instanceof Error && (err as { code?: string }).code === "aborted"
+    );
+    assert.equal(createdWorkers[0]?.terminated, true);
+
+    // Start a fresh worker, then simulate a late "ready" from the disposed first worker.
+    const secondCall = epochClient.restyle("cutout-fresh", "soft");
+    assert.equal(createdWorkers.length, 2);
+    createdWorkers[0]!.emitReady();
+    createdWorkers[1]!.emitReady();
+    const freshResult = await secondCall;
+    assert.equal(freshResult.id, "cutout-fresh");
+    assert.equal(freshResult.edgeStyle, "soft");
+    epochClient.dispose();
+  } finally {
+    (globalThis as Record<string, unknown>).window = prevGlobals.window;
+    (globalThis as Record<string, unknown>).Worker = prevGlobals.Worker;
+    (globalThis as Record<string, unknown>).OffscreenCanvas = prevGlobals.OffscreenCanvas;
+  }
+});

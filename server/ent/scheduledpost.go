@@ -10,8 +10,13 @@ import (
 
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/sql"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/asset"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/campaignpost"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/channelconnection"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/contentdraft"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/creativevariant"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/scheduledpost"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/socialset"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/postoptions"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/thread"
 )
@@ -103,11 +108,25 @@ type ScheduledPost struct {
 type ScheduledPostEdges struct {
 	// ChannelConnection holds the value of the channel_connection edge.
 	ChannelConnection *ChannelConnection `json:"channel_connection,omitempty"`
+	// SocialSet holds the value of the social_set edge.
+	SocialSet *SocialSet `json:"social_set,omitempty"`
+	// ContentDraft holds the value of the content_draft edge.
+	ContentDraft *ContentDraft `json:"content_draft,omitempty"`
+	// Variant holds the value of the variant edge.
+	Variant *CreativeVariant `json:"variant,omitempty"`
+	// Asset holds the value of the asset edge.
+	Asset *Asset `json:"asset,omitempty"`
 	// Attempts holds the value of the attempts edge.
 	Attempts []*PublicationAttempt `json:"attempts,omitempty"`
+	// CampaignPost holds the value of the campaign_post edge.
+	CampaignPost *CampaignPost `json:"campaign_post,omitempty"`
 	// loadedTypes holds the information for reporting if a
 	// type was loaded (or requested) in eager-loading or not.
-	loadedTypes [2]bool
+	loadedTypes [7]bool
+	// totalCount holds the count of the edges above.
+	totalCount [2]map[string]int
+
+	namedAttempts map[string][]*PublicationAttempt
 }
 
 // ChannelConnectionOrErr returns the ChannelConnection value or an error if the edge
@@ -121,13 +140,68 @@ func (e ScheduledPostEdges) ChannelConnectionOrErr() (*ChannelConnection, error)
 	return nil, &NotLoadedError{edge: "channel_connection"}
 }
 
+// SocialSetOrErr returns the SocialSet value or an error if the edge
+// was not loaded in eager-loading, or loaded but was not found.
+func (e ScheduledPostEdges) SocialSetOrErr() (*SocialSet, error) {
+	if e.SocialSet != nil {
+		return e.SocialSet, nil
+	} else if e.loadedTypes[1] {
+		return nil, &NotFoundError{label: socialset.Label}
+	}
+	return nil, &NotLoadedError{edge: "social_set"}
+}
+
+// ContentDraftOrErr returns the ContentDraft value or an error if the edge
+// was not loaded in eager-loading, or loaded but was not found.
+func (e ScheduledPostEdges) ContentDraftOrErr() (*ContentDraft, error) {
+	if e.ContentDraft != nil {
+		return e.ContentDraft, nil
+	} else if e.loadedTypes[2] {
+		return nil, &NotFoundError{label: contentdraft.Label}
+	}
+	return nil, &NotLoadedError{edge: "content_draft"}
+}
+
+// VariantOrErr returns the Variant value or an error if the edge
+// was not loaded in eager-loading, or loaded but was not found.
+func (e ScheduledPostEdges) VariantOrErr() (*CreativeVariant, error) {
+	if e.Variant != nil {
+		return e.Variant, nil
+	} else if e.loadedTypes[3] {
+		return nil, &NotFoundError{label: creativevariant.Label}
+	}
+	return nil, &NotLoadedError{edge: "variant"}
+}
+
+// AssetOrErr returns the Asset value or an error if the edge
+// was not loaded in eager-loading, or loaded but was not found.
+func (e ScheduledPostEdges) AssetOrErr() (*Asset, error) {
+	if e.Asset != nil {
+		return e.Asset, nil
+	} else if e.loadedTypes[4] {
+		return nil, &NotFoundError{label: asset.Label}
+	}
+	return nil, &NotLoadedError{edge: "asset"}
+}
+
 // AttemptsOrErr returns the Attempts value or an error if the edge
 // was not loaded in eager-loading.
 func (e ScheduledPostEdges) AttemptsOrErr() ([]*PublicationAttempt, error) {
-	if e.loadedTypes[1] {
+	if e.loadedTypes[5] {
 		return e.Attempts, nil
 	}
 	return nil, &NotLoadedError{edge: "attempts"}
+}
+
+// CampaignPostOrErr returns the CampaignPost value or an error if the edge
+// was not loaded in eager-loading, or loaded but was not found.
+func (e ScheduledPostEdges) CampaignPostOrErr() (*CampaignPost, error) {
+	if e.CampaignPost != nil {
+		return e.CampaignPost, nil
+	} else if e.loadedTypes[6] {
+		return nil, &NotFoundError{label: campaignpost.Label}
+	}
+	return nil, &NotLoadedError{edge: "campaign_post"}
 }
 
 // scanValues returns the types for scanning values from sql.Rows.
@@ -432,9 +506,34 @@ func (_m *ScheduledPost) QueryChannelConnection() *ChannelConnectionQuery {
 	return NewScheduledPostClient(_m.config).QueryChannelConnection(_m)
 }
 
+// QuerySocialSet queries the "social_set" edge of the ScheduledPost entity.
+func (_m *ScheduledPost) QuerySocialSet() *SocialSetQuery {
+	return NewScheduledPostClient(_m.config).QuerySocialSet(_m)
+}
+
+// QueryContentDraft queries the "content_draft" edge of the ScheduledPost entity.
+func (_m *ScheduledPost) QueryContentDraft() *ContentDraftQuery {
+	return NewScheduledPostClient(_m.config).QueryContentDraft(_m)
+}
+
+// QueryVariant queries the "variant" edge of the ScheduledPost entity.
+func (_m *ScheduledPost) QueryVariant() *CreativeVariantQuery {
+	return NewScheduledPostClient(_m.config).QueryVariant(_m)
+}
+
+// QueryAsset queries the "asset" edge of the ScheduledPost entity.
+func (_m *ScheduledPost) QueryAsset() *AssetQuery {
+	return NewScheduledPostClient(_m.config).QueryAsset(_m)
+}
+
 // QueryAttempts queries the "attempts" edge of the ScheduledPost entity.
 func (_m *ScheduledPost) QueryAttempts() *PublicationAttemptQuery {
 	return NewScheduledPostClient(_m.config).QueryAttempts(_m)
+}
+
+// QueryCampaignPost queries the "campaign_post" edge of the ScheduledPost entity.
+func (_m *ScheduledPost) QueryCampaignPost() *CampaignPostQuery {
+	return NewScheduledPostClient(_m.config).QueryCampaignPost(_m)
 }
 
 // Update returns a builder for updating this ScheduledPost.
@@ -609,6 +708,30 @@ func (_m *ScheduledPost) String() string {
 	builder.WriteString(_m.UpdatedAt.Format(time.ANSIC))
 	builder.WriteByte(')')
 	return builder.String()
+}
+
+// NamedAttempts returns the Attempts named value or an error if the edge was not
+// loaded in eager-loading with this name.
+func (_m *ScheduledPost) NamedAttempts(name string) ([]*PublicationAttempt, error) {
+	if _m.Edges.namedAttempts == nil {
+		return nil, &NotLoadedError{edge: name}
+	}
+	nodes, ok := _m.Edges.namedAttempts[name]
+	if !ok {
+		return nil, &NotLoadedError{edge: name}
+	}
+	return nodes, nil
+}
+
+func (_m *ScheduledPost) appendNamedAttempts(name string, edges ...*PublicationAttempt) {
+	if _m.Edges.namedAttempts == nil {
+		_m.Edges.namedAttempts = make(map[string][]*PublicationAttempt)
+	}
+	if len(edges) == 0 {
+		_m.Edges.namedAttempts[name] = []*PublicationAttempt{}
+	} else {
+		_m.Edges.namedAttempts[name] = append(_m.Edges.namedAttempts[name], edges...)
+	}
 }
 
 // ScheduledPosts is a parsable slice of ScheduledPost.

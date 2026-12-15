@@ -19,8 +19,9 @@ import (
 // SourceChangeUpdate is the builder for updating SourceChange entities.
 type SourceChangeUpdate struct {
 	config
-	hooks    []Hook
-	mutation *SourceChangeMutation
+	hooks     []Hook
+	mutation  *SourceChangeMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the SourceChangeUpdate builder.
@@ -174,7 +175,9 @@ func (_u *SourceChangeUpdate) Mutation() *SourceChangeMutation {
 
 // Save executes the query and returns the number of nodes affected by the update operation.
 func (_u *SourceChangeUpdate) Save(ctx context.Context) (int, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return 0, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -201,11 +204,21 @@ func (_u *SourceChangeUpdate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *SourceChangeUpdate) defaults() {
+func (_u *SourceChangeUpdate) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if sourcechange.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized sourcechange.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := sourcechange.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
+}
+
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *SourceChangeUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *SourceChangeUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
 }
 
 func (_u *SourceChangeUpdate) sqlSave(ctx context.Context) (_node int, err error) {
@@ -268,6 +281,7 @@ func (_u *SourceChangeUpdate) sqlSave(ctx context.Context) (_node int, err error
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(sourcechange.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{sourcechange.Label}
@@ -283,9 +297,10 @@ func (_u *SourceChangeUpdate) sqlSave(ctx context.Context) (_node int, err error
 // SourceChangeUpdateOne is the builder for updating a single SourceChange entity.
 type SourceChangeUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *SourceChangeMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *SourceChangeMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // SetTitle sets the "title" field.
@@ -446,7 +461,9 @@ func (_u *SourceChangeUpdateOne) Select(field string, fields ...string) *SourceC
 
 // Save executes the query and returns the updated SourceChange entity.
 func (_u *SourceChangeUpdateOne) Save(ctx context.Context) (*SourceChange, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -473,11 +490,21 @@ func (_u *SourceChangeUpdateOne) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *SourceChangeUpdateOne) defaults() {
+func (_u *SourceChangeUpdateOne) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if sourcechange.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized sourcechange.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := sourcechange.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
+}
+
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *SourceChangeUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *SourceChangeUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
 }
 
 func (_u *SourceChangeUpdateOne) sqlSave(ctx context.Context) (_node *SourceChange, err error) {
@@ -557,6 +584,7 @@ func (_u *SourceChangeUpdateOne) sqlSave(ctx context.Context) (_node *SourceChan
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(sourcechange.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &SourceChange{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

@@ -49,7 +49,7 @@ func TestShareLinksAndIntegrations(t *testing.T) {
 		assetID := uuid.NewString()
 		if _, err := db.Client.Asset.Create().SetID(assetID).SetOrganizationID(organization).
 			SetObjectKey("tests/" + assetID).SetMediaType(mediaType).SetBytes(10).
-			SetStatus(asset.Status(status)).Save(ctx); err != nil {
+			SetStatus(asset.Status(status)).Save(testFixtureCtx(ctx)); err != nil {
 			t.Fatal(err)
 		}
 		return assetID

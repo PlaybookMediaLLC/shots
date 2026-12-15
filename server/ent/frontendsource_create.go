@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"time"
 
+	"entgo.io/ent/dialect"
+	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/frontendsource"
@@ -19,6 +21,7 @@ type FrontendSourceCreate struct {
 	config
 	mutation *FrontendSourceMutation
 	hooks    []Hook
+	conflict []sql.ConflictOption
 }
 
 // SetOrganizationID sets the "organization_id" field.
@@ -210,7 +213,9 @@ func (_c *FrontendSourceCreate) Mutation() *FrontendSourceMutation {
 
 // Save creates the FrontendSource in the database.
 func (_c *FrontendSourceCreate) Save(ctx context.Context) (*FrontendSource, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -237,7 +242,7 @@ func (_c *FrontendSourceCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *FrontendSourceCreate) defaults() {
+func (_c *FrontendSourceCreate) defaults() error {
 	if _, ok := _c.mutation.GithubSourceID(); !ok {
 		v := frontendsource.DefaultGithubSourceID
 		_c.mutation.SetGithubSourceID(v)
@@ -259,10 +264,16 @@ func (_c *FrontendSourceCreate) defaults() {
 		_c.mutation.SetEncryptedSecret(v)
 	}
 	if _, ok := _c.mutation.BaselineAt(); !ok {
+		if frontendsource.DefaultBaselineAt == nil {
+			return fmt.Errorf("ent: uninitialized frontendsource.DefaultBaselineAt (forgotten import ent/runtime?)")
+		}
 		v := frontendsource.DefaultBaselineAt()
 		_c.mutation.SetBaselineAt(v)
 	}
 	if _, ok := _c.mutation.EffectiveAt(); !ok {
+		if frontendsource.DefaultEffectiveAt == nil {
+			return fmt.Errorf("ent: uninitialized frontendsource.DefaultEffectiveAt (forgotten import ent/runtime?)")
+		}
 		v := frontendsource.DefaultEffectiveAt()
 		_c.mutation.SetEffectiveAt(v)
 	}
@@ -275,9 +286,13 @@ func (_c *FrontendSourceCreate) defaults() {
 		_c.mutation.SetCheckpoint(v)
 	}
 	if _, ok := _c.mutation.UpdatedAt(); !ok {
+		if frontendsource.DefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized frontendsource.DefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := frontendsource.DefaultUpdatedAt()
 		_c.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -358,6 +373,7 @@ func (_c *FrontendSourceCreate) createSpec() (*FrontendSource, *sqlgraph.CreateS
 		_node = &FrontendSource{config: _c.config}
 		_spec = sqlgraph.NewCreateSpec(frontendsource.Table, sqlgraph.NewFieldSpec(frontendsource.FieldID, field.TypeString))
 	)
+	_spec.OnConflict = _c.conflict
 	if id, ok := _c.mutation.ID(); ok {
 		_node.ID = id
 		_spec.ID.Value = id
@@ -429,11 +445,474 @@ func (_c *FrontendSourceCreate) createSpec() (*FrontendSource, *sqlgraph.CreateS
 	return _node, _spec
 }
 
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.FrontendSource.Create().
+//		SetOrganizationID(v).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.FrontendSourceUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *FrontendSourceCreate) OnConflict(opts ...sql.ConflictOption) *FrontendSourceUpsertOne {
+	_c.conflict = opts
+	return &FrontendSourceUpsertOne{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.FrontendSource.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *FrontendSourceCreate) OnConflictColumns(columns ...string) *FrontendSourceUpsertOne {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &FrontendSourceUpsertOne{
+		create: _c,
+	}
+}
+
+type (
+	// FrontendSourceUpsertOne is the builder for "upsert"-ing
+	//  one FrontendSource node.
+	FrontendSourceUpsertOne struct {
+		create *FrontendSourceCreate
+	}
+
+	// FrontendSourceUpsert is the "OnConflict" setter.
+	FrontendSourceUpsert struct {
+		*sql.UpdateSet
+	}
+)
+
+// SetGithubSourceID sets the "github_source_id" field.
+func (u *FrontendSourceUpsert) SetGithubSourceID(v string) *FrontendSourceUpsert {
+	u.Set(frontendsource.FieldGithubSourceID, v)
+	return u
+}
+
+// UpdateGithubSourceID sets the "github_source_id" field to the value that was provided on create.
+func (u *FrontendSourceUpsert) UpdateGithubSourceID() *FrontendSourceUpsert {
+	u.SetExcluded(frontendsource.FieldGithubSourceID)
+	return u
+}
+
+// SetPolicy sets the "policy" field.
+func (u *FrontendSourceUpsert) SetPolicy(v frontenddeploy.Policy) *FrontendSourceUpsert {
+	u.Set(frontendsource.FieldPolicy, v)
+	return u
+}
+
+// UpdatePolicy sets the "policy" field to the value that was provided on create.
+func (u *FrontendSourceUpsert) UpdatePolicy() *FrontendSourceUpsert {
+	u.SetExcluded(frontendsource.FieldPolicy)
+	return u
+}
+
+// SetRevision sets the "revision" field.
+func (u *FrontendSourceUpsert) SetRevision(v int) *FrontendSourceUpsert {
+	u.Set(frontendsource.FieldRevision, v)
+	return u
+}
+
+// UpdateRevision sets the "revision" field to the value that was provided on create.
+func (u *FrontendSourceUpsert) UpdateRevision() *FrontendSourceUpsert {
+	u.SetExcluded(frontendsource.FieldRevision)
+	return u
+}
+
+// AddRevision adds v to the "revision" field.
+func (u *FrontendSourceUpsert) AddRevision(v int) *FrontendSourceUpsert {
+	u.Add(frontendsource.FieldRevision, v)
+	return u
+}
+
+// SetEnabled sets the "enabled" field.
+func (u *FrontendSourceUpsert) SetEnabled(v bool) *FrontendSourceUpsert {
+	u.Set(frontendsource.FieldEnabled, v)
+	return u
+}
+
+// UpdateEnabled sets the "enabled" field to the value that was provided on create.
+func (u *FrontendSourceUpsert) UpdateEnabled() *FrontendSourceUpsert {
+	u.SetExcluded(frontendsource.FieldEnabled)
+	return u
+}
+
+// SetEncryptedToken sets the "encrypted_token" field.
+func (u *FrontendSourceUpsert) SetEncryptedToken(v string) *FrontendSourceUpsert {
+	u.Set(frontendsource.FieldEncryptedToken, v)
+	return u
+}
+
+// UpdateEncryptedToken sets the "encrypted_token" field to the value that was provided on create.
+func (u *FrontendSourceUpsert) UpdateEncryptedToken() *FrontendSourceUpsert {
+	u.SetExcluded(frontendsource.FieldEncryptedToken)
+	return u
+}
+
+// SetEncryptedSecret sets the "encrypted_secret" field.
+func (u *FrontendSourceUpsert) SetEncryptedSecret(v string) *FrontendSourceUpsert {
+	u.Set(frontendsource.FieldEncryptedSecret, v)
+	return u
+}
+
+// UpdateEncryptedSecret sets the "encrypted_secret" field to the value that was provided on create.
+func (u *FrontendSourceUpsert) UpdateEncryptedSecret() *FrontendSourceUpsert {
+	u.SetExcluded(frontendsource.FieldEncryptedSecret)
+	return u
+}
+
+// SetEffectiveAt sets the "effective_at" field.
+func (u *FrontendSourceUpsert) SetEffectiveAt(v time.Time) *FrontendSourceUpsert {
+	u.Set(frontendsource.FieldEffectiveAt, v)
+	return u
+}
+
+// UpdateEffectiveAt sets the "effective_at" field to the value that was provided on create.
+func (u *FrontendSourceUpsert) UpdateEffectiveAt() *FrontendSourceUpsert {
+	u.SetExcluded(frontendsource.FieldEffectiveAt)
+	return u
+}
+
+// SetLastPollAt sets the "last_poll_at" field.
+func (u *FrontendSourceUpsert) SetLastPollAt(v time.Time) *FrontendSourceUpsert {
+	u.Set(frontendsource.FieldLastPollAt, v)
+	return u
+}
+
+// UpdateLastPollAt sets the "last_poll_at" field to the value that was provided on create.
+func (u *FrontendSourceUpsert) UpdateLastPollAt() *FrontendSourceUpsert {
+	u.SetExcluded(frontendsource.FieldLastPollAt)
+	return u
+}
+
+// ClearLastPollAt clears the value of the "last_poll_at" field.
+func (u *FrontendSourceUpsert) ClearLastPollAt() *FrontendSourceUpsert {
+	u.SetNull(frontendsource.FieldLastPollAt)
+	return u
+}
+
+// SetHealth sets the "health" field.
+func (u *FrontendSourceUpsert) SetHealth(v string) *FrontendSourceUpsert {
+	u.Set(frontendsource.FieldHealth, v)
+	return u
+}
+
+// UpdateHealth sets the "health" field to the value that was provided on create.
+func (u *FrontendSourceUpsert) UpdateHealth() *FrontendSourceUpsert {
+	u.SetExcluded(frontendsource.FieldHealth)
+	return u
+}
+
+// SetCheckpoint sets the "checkpoint" field.
+func (u *FrontendSourceUpsert) SetCheckpoint(v map[string]string) *FrontendSourceUpsert {
+	u.Set(frontendsource.FieldCheckpoint, v)
+	return u
+}
+
+// UpdateCheckpoint sets the "checkpoint" field to the value that was provided on create.
+func (u *FrontendSourceUpsert) UpdateCheckpoint() *FrontendSourceUpsert {
+	u.SetExcluded(frontendsource.FieldCheckpoint)
+	return u
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *FrontendSourceUpsert) SetUpdatedAt(v time.Time) *FrontendSourceUpsert {
+	u.Set(frontendsource.FieldUpdatedAt, v)
+	return u
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *FrontendSourceUpsert) UpdateUpdatedAt() *FrontendSourceUpsert {
+	u.SetExcluded(frontendsource.FieldUpdatedAt)
+	return u
+}
+
+// UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
+// Using this option is equivalent to using:
+//
+//	client.FrontendSource.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(frontendsource.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *FrontendSourceUpsertOne) UpdateNewValues() *FrontendSourceUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		if _, exists := u.create.mutation.ID(); exists {
+			s.SetIgnore(frontendsource.FieldID)
+		}
+		if _, exists := u.create.mutation.OrganizationID(); exists {
+			s.SetIgnore(frontendsource.FieldOrganizationID)
+		}
+		if _, exists := u.create.mutation.Provider(); exists {
+			s.SetIgnore(frontendsource.FieldProvider)
+		}
+		if _, exists := u.create.mutation.AccountID(); exists {
+			s.SetIgnore(frontendsource.FieldAccountID)
+		}
+		if _, exists := u.create.mutation.ProjectID(); exists {
+			s.SetIgnore(frontendsource.FieldProjectID)
+		}
+		if _, exists := u.create.mutation.BaselineAt(); exists {
+			s.SetIgnore(frontendsource.FieldBaselineAt)
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.FrontendSource.Create().
+//	    OnConflict(sql.ResolveWithIgnore()).
+//	    Exec(ctx)
+func (u *FrontendSourceUpsertOne) Ignore() *FrontendSourceUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *FrontendSourceUpsertOne) DoNothing() *FrontendSourceUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the FrontendSourceCreate.OnConflict
+// documentation for more info.
+func (u *FrontendSourceUpsertOne) Update(set func(*FrontendSourceUpsert)) *FrontendSourceUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&FrontendSourceUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetGithubSourceID sets the "github_source_id" field.
+func (u *FrontendSourceUpsertOne) SetGithubSourceID(v string) *FrontendSourceUpsertOne {
+	return u.Update(func(s *FrontendSourceUpsert) {
+		s.SetGithubSourceID(v)
+	})
+}
+
+// UpdateGithubSourceID sets the "github_source_id" field to the value that was provided on create.
+func (u *FrontendSourceUpsertOne) UpdateGithubSourceID() *FrontendSourceUpsertOne {
+	return u.Update(func(s *FrontendSourceUpsert) {
+		s.UpdateGithubSourceID()
+	})
+}
+
+// SetPolicy sets the "policy" field.
+func (u *FrontendSourceUpsertOne) SetPolicy(v frontenddeploy.Policy) *FrontendSourceUpsertOne {
+	return u.Update(func(s *FrontendSourceUpsert) {
+		s.SetPolicy(v)
+	})
+}
+
+// UpdatePolicy sets the "policy" field to the value that was provided on create.
+func (u *FrontendSourceUpsertOne) UpdatePolicy() *FrontendSourceUpsertOne {
+	return u.Update(func(s *FrontendSourceUpsert) {
+		s.UpdatePolicy()
+	})
+}
+
+// SetRevision sets the "revision" field.
+func (u *FrontendSourceUpsertOne) SetRevision(v int) *FrontendSourceUpsertOne {
+	return u.Update(func(s *FrontendSourceUpsert) {
+		s.SetRevision(v)
+	})
+}
+
+// AddRevision adds v to the "revision" field.
+func (u *FrontendSourceUpsertOne) AddRevision(v int) *FrontendSourceUpsertOne {
+	return u.Update(func(s *FrontendSourceUpsert) {
+		s.AddRevision(v)
+	})
+}
+
+// UpdateRevision sets the "revision" field to the value that was provided on create.
+func (u *FrontendSourceUpsertOne) UpdateRevision() *FrontendSourceUpsertOne {
+	return u.Update(func(s *FrontendSourceUpsert) {
+		s.UpdateRevision()
+	})
+}
+
+// SetEnabled sets the "enabled" field.
+func (u *FrontendSourceUpsertOne) SetEnabled(v bool) *FrontendSourceUpsertOne {
+	return u.Update(func(s *FrontendSourceUpsert) {
+		s.SetEnabled(v)
+	})
+}
+
+// UpdateEnabled sets the "enabled" field to the value that was provided on create.
+func (u *FrontendSourceUpsertOne) UpdateEnabled() *FrontendSourceUpsertOne {
+	return u.Update(func(s *FrontendSourceUpsert) {
+		s.UpdateEnabled()
+	})
+}
+
+// SetEncryptedToken sets the "encrypted_token" field.
+func (u *FrontendSourceUpsertOne) SetEncryptedToken(v string) *FrontendSourceUpsertOne {
+	return u.Update(func(s *FrontendSourceUpsert) {
+		s.SetEncryptedToken(v)
+	})
+}
+
+// UpdateEncryptedToken sets the "encrypted_token" field to the value that was provided on create.
+func (u *FrontendSourceUpsertOne) UpdateEncryptedToken() *FrontendSourceUpsertOne {
+	return u.Update(func(s *FrontendSourceUpsert) {
+		s.UpdateEncryptedToken()
+	})
+}
+
+// SetEncryptedSecret sets the "encrypted_secret" field.
+func (u *FrontendSourceUpsertOne) SetEncryptedSecret(v string) *FrontendSourceUpsertOne {
+	return u.Update(func(s *FrontendSourceUpsert) {
+		s.SetEncryptedSecret(v)
+	})
+}
+
+// UpdateEncryptedSecret sets the "encrypted_secret" field to the value that was provided on create.
+func (u *FrontendSourceUpsertOne) UpdateEncryptedSecret() *FrontendSourceUpsertOne {
+	return u.Update(func(s *FrontendSourceUpsert) {
+		s.UpdateEncryptedSecret()
+	})
+}
+
+// SetEffectiveAt sets the "effective_at" field.
+func (u *FrontendSourceUpsertOne) SetEffectiveAt(v time.Time) *FrontendSourceUpsertOne {
+	return u.Update(func(s *FrontendSourceUpsert) {
+		s.SetEffectiveAt(v)
+	})
+}
+
+// UpdateEffectiveAt sets the "effective_at" field to the value that was provided on create.
+func (u *FrontendSourceUpsertOne) UpdateEffectiveAt() *FrontendSourceUpsertOne {
+	return u.Update(func(s *FrontendSourceUpsert) {
+		s.UpdateEffectiveAt()
+	})
+}
+
+// SetLastPollAt sets the "last_poll_at" field.
+func (u *FrontendSourceUpsertOne) SetLastPollAt(v time.Time) *FrontendSourceUpsertOne {
+	return u.Update(func(s *FrontendSourceUpsert) {
+		s.SetLastPollAt(v)
+	})
+}
+
+// UpdateLastPollAt sets the "last_poll_at" field to the value that was provided on create.
+func (u *FrontendSourceUpsertOne) UpdateLastPollAt() *FrontendSourceUpsertOne {
+	return u.Update(func(s *FrontendSourceUpsert) {
+		s.UpdateLastPollAt()
+	})
+}
+
+// ClearLastPollAt clears the value of the "last_poll_at" field.
+func (u *FrontendSourceUpsertOne) ClearLastPollAt() *FrontendSourceUpsertOne {
+	return u.Update(func(s *FrontendSourceUpsert) {
+		s.ClearLastPollAt()
+	})
+}
+
+// SetHealth sets the "health" field.
+func (u *FrontendSourceUpsertOne) SetHealth(v string) *FrontendSourceUpsertOne {
+	return u.Update(func(s *FrontendSourceUpsert) {
+		s.SetHealth(v)
+	})
+}
+
+// UpdateHealth sets the "health" field to the value that was provided on create.
+func (u *FrontendSourceUpsertOne) UpdateHealth() *FrontendSourceUpsertOne {
+	return u.Update(func(s *FrontendSourceUpsert) {
+		s.UpdateHealth()
+	})
+}
+
+// SetCheckpoint sets the "checkpoint" field.
+func (u *FrontendSourceUpsertOne) SetCheckpoint(v map[string]string) *FrontendSourceUpsertOne {
+	return u.Update(func(s *FrontendSourceUpsert) {
+		s.SetCheckpoint(v)
+	})
+}
+
+// UpdateCheckpoint sets the "checkpoint" field to the value that was provided on create.
+func (u *FrontendSourceUpsertOne) UpdateCheckpoint() *FrontendSourceUpsertOne {
+	return u.Update(func(s *FrontendSourceUpsert) {
+		s.UpdateCheckpoint()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *FrontendSourceUpsertOne) SetUpdatedAt(v time.Time) *FrontendSourceUpsertOne {
+	return u.Update(func(s *FrontendSourceUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *FrontendSourceUpsertOne) UpdateUpdatedAt() *FrontendSourceUpsertOne {
+	return u.Update(func(s *FrontendSourceUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *FrontendSourceUpsertOne) Exec(ctx context.Context) error {
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for FrontendSourceCreate.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *FrontendSourceUpsertOne) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// Exec executes the UPSERT query and returns the inserted/updated ID.
+func (u *FrontendSourceUpsertOne) ID(ctx context.Context) (id string, err error) {
+	if u.create.driver.Dialect() == dialect.MySQL {
+		// In case of "ON CONFLICT", there is no way to get back non-numeric ID
+		// fields from the database since MySQL does not support the RETURNING clause.
+		return id, errors.New("ent: FrontendSourceUpsertOne.ID is not supported by MySQL driver. Use FrontendSourceUpsertOne.Exec instead")
+	}
+	node, err := u.create.Save(ctx)
+	if err != nil {
+		return id, err
+	}
+	return node.ID, nil
+}
+
+// IDX is like ID, but panics if an error occurs.
+func (u *FrontendSourceUpsertOne) IDX(ctx context.Context) string {
+	id, err := u.ID(ctx)
+	if err != nil {
+		panic(err)
+	}
+	return id
+}
+
 // FrontendSourceCreateBulk is the builder for creating many FrontendSource entities in bulk.
 type FrontendSourceCreateBulk struct {
 	config
 	err      error
 	builders []*FrontendSourceCreate
+	conflict []sql.ConflictOption
 }
 
 // Save creates the FrontendSource entities in the database.
@@ -463,6 +942,7 @@ func (_c *FrontendSourceCreateBulk) Save(ctx context.Context) ([]*FrontendSource
 					_, err = mutators[i+1].Mutate(root, _c.builders[i+1].mutation)
 				} else {
 					spec := &sqlgraph.BatchCreateSpec{Nodes: specs}
+					spec.OnConflict = _c.conflict
 					// Invoke the actual operation on the latest mutation in the chain.
 					if err = sqlgraph.BatchCreate(ctx, _c.driver, spec); err != nil {
 						if sqlgraph.IsConstraintError(err) {
@@ -509,6 +989,303 @@ func (_c *FrontendSourceCreateBulk) Exec(ctx context.Context) error {
 // ExecX is like Exec, but panics if an error occurs.
 func (_c *FrontendSourceCreateBulk) ExecX(ctx context.Context) {
 	if err := _c.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.FrontendSource.CreateBulk(builders...).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.FrontendSourceUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *FrontendSourceCreateBulk) OnConflict(opts ...sql.ConflictOption) *FrontendSourceUpsertBulk {
+	_c.conflict = opts
+	return &FrontendSourceUpsertBulk{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.FrontendSource.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *FrontendSourceCreateBulk) OnConflictColumns(columns ...string) *FrontendSourceUpsertBulk {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &FrontendSourceUpsertBulk{
+		create: _c,
+	}
+}
+
+// FrontendSourceUpsertBulk is the builder for "upsert"-ing
+// a bulk of FrontendSource nodes.
+type FrontendSourceUpsertBulk struct {
+	create *FrontendSourceCreateBulk
+}
+
+// UpdateNewValues updates the mutable fields using the new values that
+// were set on create. Using this option is equivalent to using:
+//
+//	client.FrontendSource.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(frontendsource.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *FrontendSourceUpsertBulk) UpdateNewValues() *FrontendSourceUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		for _, b := range u.create.builders {
+			if _, exists := b.mutation.ID(); exists {
+				s.SetIgnore(frontendsource.FieldID)
+			}
+			if _, exists := b.mutation.OrganizationID(); exists {
+				s.SetIgnore(frontendsource.FieldOrganizationID)
+			}
+			if _, exists := b.mutation.Provider(); exists {
+				s.SetIgnore(frontendsource.FieldProvider)
+			}
+			if _, exists := b.mutation.AccountID(); exists {
+				s.SetIgnore(frontendsource.FieldAccountID)
+			}
+			if _, exists := b.mutation.ProjectID(); exists {
+				s.SetIgnore(frontendsource.FieldProjectID)
+			}
+			if _, exists := b.mutation.BaselineAt(); exists {
+				s.SetIgnore(frontendsource.FieldBaselineAt)
+			}
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.FrontendSource.Create().
+//		OnConflict(sql.ResolveWithIgnore()).
+//		Exec(ctx)
+func (u *FrontendSourceUpsertBulk) Ignore() *FrontendSourceUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *FrontendSourceUpsertBulk) DoNothing() *FrontendSourceUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the FrontendSourceCreateBulk.OnConflict
+// documentation for more info.
+func (u *FrontendSourceUpsertBulk) Update(set func(*FrontendSourceUpsert)) *FrontendSourceUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&FrontendSourceUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetGithubSourceID sets the "github_source_id" field.
+func (u *FrontendSourceUpsertBulk) SetGithubSourceID(v string) *FrontendSourceUpsertBulk {
+	return u.Update(func(s *FrontendSourceUpsert) {
+		s.SetGithubSourceID(v)
+	})
+}
+
+// UpdateGithubSourceID sets the "github_source_id" field to the value that was provided on create.
+func (u *FrontendSourceUpsertBulk) UpdateGithubSourceID() *FrontendSourceUpsertBulk {
+	return u.Update(func(s *FrontendSourceUpsert) {
+		s.UpdateGithubSourceID()
+	})
+}
+
+// SetPolicy sets the "policy" field.
+func (u *FrontendSourceUpsertBulk) SetPolicy(v frontenddeploy.Policy) *FrontendSourceUpsertBulk {
+	return u.Update(func(s *FrontendSourceUpsert) {
+		s.SetPolicy(v)
+	})
+}
+
+// UpdatePolicy sets the "policy" field to the value that was provided on create.
+func (u *FrontendSourceUpsertBulk) UpdatePolicy() *FrontendSourceUpsertBulk {
+	return u.Update(func(s *FrontendSourceUpsert) {
+		s.UpdatePolicy()
+	})
+}
+
+// SetRevision sets the "revision" field.
+func (u *FrontendSourceUpsertBulk) SetRevision(v int) *FrontendSourceUpsertBulk {
+	return u.Update(func(s *FrontendSourceUpsert) {
+		s.SetRevision(v)
+	})
+}
+
+// AddRevision adds v to the "revision" field.
+func (u *FrontendSourceUpsertBulk) AddRevision(v int) *FrontendSourceUpsertBulk {
+	return u.Update(func(s *FrontendSourceUpsert) {
+		s.AddRevision(v)
+	})
+}
+
+// UpdateRevision sets the "revision" field to the value that was provided on create.
+func (u *FrontendSourceUpsertBulk) UpdateRevision() *FrontendSourceUpsertBulk {
+	return u.Update(func(s *FrontendSourceUpsert) {
+		s.UpdateRevision()
+	})
+}
+
+// SetEnabled sets the "enabled" field.
+func (u *FrontendSourceUpsertBulk) SetEnabled(v bool) *FrontendSourceUpsertBulk {
+	return u.Update(func(s *FrontendSourceUpsert) {
+		s.SetEnabled(v)
+	})
+}
+
+// UpdateEnabled sets the "enabled" field to the value that was provided on create.
+func (u *FrontendSourceUpsertBulk) UpdateEnabled() *FrontendSourceUpsertBulk {
+	return u.Update(func(s *FrontendSourceUpsert) {
+		s.UpdateEnabled()
+	})
+}
+
+// SetEncryptedToken sets the "encrypted_token" field.
+func (u *FrontendSourceUpsertBulk) SetEncryptedToken(v string) *FrontendSourceUpsertBulk {
+	return u.Update(func(s *FrontendSourceUpsert) {
+		s.SetEncryptedToken(v)
+	})
+}
+
+// UpdateEncryptedToken sets the "encrypted_token" field to the value that was provided on create.
+func (u *FrontendSourceUpsertBulk) UpdateEncryptedToken() *FrontendSourceUpsertBulk {
+	return u.Update(func(s *FrontendSourceUpsert) {
+		s.UpdateEncryptedToken()
+	})
+}
+
+// SetEncryptedSecret sets the "encrypted_secret" field.
+func (u *FrontendSourceUpsertBulk) SetEncryptedSecret(v string) *FrontendSourceUpsertBulk {
+	return u.Update(func(s *FrontendSourceUpsert) {
+		s.SetEncryptedSecret(v)
+	})
+}
+
+// UpdateEncryptedSecret sets the "encrypted_secret" field to the value that was provided on create.
+func (u *FrontendSourceUpsertBulk) UpdateEncryptedSecret() *FrontendSourceUpsertBulk {
+	return u.Update(func(s *FrontendSourceUpsert) {
+		s.UpdateEncryptedSecret()
+	})
+}
+
+// SetEffectiveAt sets the "effective_at" field.
+func (u *FrontendSourceUpsertBulk) SetEffectiveAt(v time.Time) *FrontendSourceUpsertBulk {
+	return u.Update(func(s *FrontendSourceUpsert) {
+		s.SetEffectiveAt(v)
+	})
+}
+
+// UpdateEffectiveAt sets the "effective_at" field to the value that was provided on create.
+func (u *FrontendSourceUpsertBulk) UpdateEffectiveAt() *FrontendSourceUpsertBulk {
+	return u.Update(func(s *FrontendSourceUpsert) {
+		s.UpdateEffectiveAt()
+	})
+}
+
+// SetLastPollAt sets the "last_poll_at" field.
+func (u *FrontendSourceUpsertBulk) SetLastPollAt(v time.Time) *FrontendSourceUpsertBulk {
+	return u.Update(func(s *FrontendSourceUpsert) {
+		s.SetLastPollAt(v)
+	})
+}
+
+// UpdateLastPollAt sets the "last_poll_at" field to the value that was provided on create.
+func (u *FrontendSourceUpsertBulk) UpdateLastPollAt() *FrontendSourceUpsertBulk {
+	return u.Update(func(s *FrontendSourceUpsert) {
+		s.UpdateLastPollAt()
+	})
+}
+
+// ClearLastPollAt clears the value of the "last_poll_at" field.
+func (u *FrontendSourceUpsertBulk) ClearLastPollAt() *FrontendSourceUpsertBulk {
+	return u.Update(func(s *FrontendSourceUpsert) {
+		s.ClearLastPollAt()
+	})
+}
+
+// SetHealth sets the "health" field.
+func (u *FrontendSourceUpsertBulk) SetHealth(v string) *FrontendSourceUpsertBulk {
+	return u.Update(func(s *FrontendSourceUpsert) {
+		s.SetHealth(v)
+	})
+}
+
+// UpdateHealth sets the "health" field to the value that was provided on create.
+func (u *FrontendSourceUpsertBulk) UpdateHealth() *FrontendSourceUpsertBulk {
+	return u.Update(func(s *FrontendSourceUpsert) {
+		s.UpdateHealth()
+	})
+}
+
+// SetCheckpoint sets the "checkpoint" field.
+func (u *FrontendSourceUpsertBulk) SetCheckpoint(v map[string]string) *FrontendSourceUpsertBulk {
+	return u.Update(func(s *FrontendSourceUpsert) {
+		s.SetCheckpoint(v)
+	})
+}
+
+// UpdateCheckpoint sets the "checkpoint" field to the value that was provided on create.
+func (u *FrontendSourceUpsertBulk) UpdateCheckpoint() *FrontendSourceUpsertBulk {
+	return u.Update(func(s *FrontendSourceUpsert) {
+		s.UpdateCheckpoint()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *FrontendSourceUpsertBulk) SetUpdatedAt(v time.Time) *FrontendSourceUpsertBulk {
+	return u.Update(func(s *FrontendSourceUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *FrontendSourceUpsertBulk) UpdateUpdatedAt() *FrontendSourceUpsertBulk {
+	return u.Update(func(s *FrontendSourceUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *FrontendSourceUpsertBulk) Exec(ctx context.Context) error {
+	if u.create.err != nil {
+		return u.create.err
+	}
+	for i, b := range u.create.builders {
+		if len(b.conflict) != 0 {
+			return fmt.Errorf("ent: OnConflict was set for builder %d. Set it on the FrontendSourceCreateBulk instead", i)
+		}
+	}
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for FrontendSourceCreateBulk.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *FrontendSourceUpsertBulk) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
 		panic(err)
 	}
 }

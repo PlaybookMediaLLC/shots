@@ -122,6 +122,7 @@ func permissionsOf(scopes []string) string {
 // expired key, or one whose workspace is being deleted, is ErrUnauthorized
 // or ErrForbidden, exactly as the REST API refuses it.
 func (c *Configuration) VerifyAPIKey(ctx context.Context, key string) (*AgentKey, error) {
+	ctx = withSystemViewer(ctx, "auth:verify-api-key")
 	if !strings.HasPrefix(key, apiKeyPrefix) || len(key) > 256 {
 		return nil, publishing.ErrUnauthorized
 	}
@@ -194,6 +195,7 @@ func (c *Configuration) touchAPIKeyLastRequest(ctx context.Context, row *ent.Api
 // its workspace. Session callers are refused because this endpoint describes
 // an API key credential.
 func (c *Configuration) GetCurrentAPIKeyInfo(ctx context.Context, actor Actor) (*CurrentAPIKeyInfo, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if actor.Kind != "api_key" || actor.KeyID == "" {
 		return nil, publishing.ErrForbidden
 	}

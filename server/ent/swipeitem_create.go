@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"time"
 
+	"entgo.io/ent/dialect"
+	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/swipeitem"
@@ -18,6 +20,7 @@ type SwipeItemCreate struct {
 	config
 	mutation *SwipeItemMutation
 	hooks    []Hook
+	conflict []sql.ConflictOption
 }
 
 // SetOrganizationID sets the "organization_id" field.
@@ -149,7 +152,9 @@ func (_c *SwipeItemCreate) Mutation() *SwipeItemMutation {
 
 // Save creates the SwipeItem in the database.
 func (_c *SwipeItemCreate) Save(ctx context.Context) (*SwipeItem, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -176,7 +181,7 @@ func (_c *SwipeItemCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *SwipeItemCreate) defaults() {
+func (_c *SwipeItemCreate) defaults() error {
 	if _, ok := _c.mutation.Title(); !ok {
 		v := swipeitem.DefaultTitle
 		_c.mutation.SetTitle(v)
@@ -186,9 +191,13 @@ func (_c *SwipeItemCreate) defaults() {
 		_c.mutation.SetTags(v)
 	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if swipeitem.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized swipeitem.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := swipeitem.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -239,6 +248,7 @@ func (_c *SwipeItemCreate) createSpec() (*SwipeItem, *sqlgraph.CreateSpec) {
 		_node = &SwipeItem{config: _c.config}
 		_spec = sqlgraph.NewCreateSpec(swipeitem.Table, sqlgraph.NewFieldSpec(swipeitem.FieldID, field.TypeString))
 	)
+	_spec.OnConflict = _c.conflict
 	if id, ok := _c.mutation.ID(); ok {
 		_node.ID = id
 		_spec.ID.Value = id
@@ -286,11 +296,390 @@ func (_c *SwipeItemCreate) createSpec() (*SwipeItem, *sqlgraph.CreateSpec) {
 	return _node, _spec
 }
 
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.SwipeItem.Create().
+//		SetOrganizationID(v).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.SwipeItemUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *SwipeItemCreate) OnConflict(opts ...sql.ConflictOption) *SwipeItemUpsertOne {
+	_c.conflict = opts
+	return &SwipeItemUpsertOne{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.SwipeItem.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *SwipeItemCreate) OnConflictColumns(columns ...string) *SwipeItemUpsertOne {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &SwipeItemUpsertOne{
+		create: _c,
+	}
+}
+
+type (
+	// SwipeItemUpsertOne is the builder for "upsert"-ing
+	//  one SwipeItem node.
+	SwipeItemUpsertOne struct {
+		create *SwipeItemCreate
+	}
+
+	// SwipeItemUpsert is the "OnConflict" setter.
+	SwipeItemUpsert struct {
+		*sql.UpdateSet
+	}
+)
+
+// SetSocialSetID sets the "social_set_id" field.
+func (u *SwipeItemUpsert) SetSocialSetID(v string) *SwipeItemUpsert {
+	u.Set(swipeitem.FieldSocialSetID, v)
+	return u
+}
+
+// UpdateSocialSetID sets the "social_set_id" field to the value that was provided on create.
+func (u *SwipeItemUpsert) UpdateSocialSetID() *SwipeItemUpsert {
+	u.SetExcluded(swipeitem.FieldSocialSetID)
+	return u
+}
+
+// ClearSocialSetID clears the value of the "social_set_id" field.
+func (u *SwipeItemUpsert) ClearSocialSetID() *SwipeItemUpsert {
+	u.SetNull(swipeitem.FieldSocialSetID)
+	return u
+}
+
+// SetTitle sets the "title" field.
+func (u *SwipeItemUpsert) SetTitle(v string) *SwipeItemUpsert {
+	u.Set(swipeitem.FieldTitle, v)
+	return u
+}
+
+// UpdateTitle sets the "title" field to the value that was provided on create.
+func (u *SwipeItemUpsert) UpdateTitle() *SwipeItemUpsert {
+	u.SetExcluded(swipeitem.FieldTitle)
+	return u
+}
+
+// SetBody sets the "body" field.
+func (u *SwipeItemUpsert) SetBody(v string) *SwipeItemUpsert {
+	u.Set(swipeitem.FieldBody, v)
+	return u
+}
+
+// UpdateBody sets the "body" field to the value that was provided on create.
+func (u *SwipeItemUpsert) UpdateBody() *SwipeItemUpsert {
+	u.SetExcluded(swipeitem.FieldBody)
+	return u
+}
+
+// SetSourceURL sets the "source_url" field.
+func (u *SwipeItemUpsert) SetSourceURL(v string) *SwipeItemUpsert {
+	u.Set(swipeitem.FieldSourceURL, v)
+	return u
+}
+
+// UpdateSourceURL sets the "source_url" field to the value that was provided on create.
+func (u *SwipeItemUpsert) UpdateSourceURL() *SwipeItemUpsert {
+	u.SetExcluded(swipeitem.FieldSourceURL)
+	return u
+}
+
+// ClearSourceURL clears the value of the "source_url" field.
+func (u *SwipeItemUpsert) ClearSourceURL() *SwipeItemUpsert {
+	u.SetNull(swipeitem.FieldSourceURL)
+	return u
+}
+
+// SetSourcePlatform sets the "source_platform" field.
+func (u *SwipeItemUpsert) SetSourcePlatform(v string) *SwipeItemUpsert {
+	u.Set(swipeitem.FieldSourcePlatform, v)
+	return u
+}
+
+// UpdateSourcePlatform sets the "source_platform" field to the value that was provided on create.
+func (u *SwipeItemUpsert) UpdateSourcePlatform() *SwipeItemUpsert {
+	u.SetExcluded(swipeitem.FieldSourcePlatform)
+	return u
+}
+
+// ClearSourcePlatform clears the value of the "source_platform" field.
+func (u *SwipeItemUpsert) ClearSourcePlatform() *SwipeItemUpsert {
+	u.SetNull(swipeitem.FieldSourcePlatform)
+	return u
+}
+
+// SetAuthorHandle sets the "author_handle" field.
+func (u *SwipeItemUpsert) SetAuthorHandle(v string) *SwipeItemUpsert {
+	u.Set(swipeitem.FieldAuthorHandle, v)
+	return u
+}
+
+// UpdateAuthorHandle sets the "author_handle" field to the value that was provided on create.
+func (u *SwipeItemUpsert) UpdateAuthorHandle() *SwipeItemUpsert {
+	u.SetExcluded(swipeitem.FieldAuthorHandle)
+	return u
+}
+
+// ClearAuthorHandle clears the value of the "author_handle" field.
+func (u *SwipeItemUpsert) ClearAuthorHandle() *SwipeItemUpsert {
+	u.SetNull(swipeitem.FieldAuthorHandle)
+	return u
+}
+
+// SetTags sets the "tags" field.
+func (u *SwipeItemUpsert) SetTags(v []string) *SwipeItemUpsert {
+	u.Set(swipeitem.FieldTags, v)
+	return u
+}
+
+// UpdateTags sets the "tags" field to the value that was provided on create.
+func (u *SwipeItemUpsert) UpdateTags() *SwipeItemUpsert {
+	u.SetExcluded(swipeitem.FieldTags)
+	return u
+}
+
+// UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
+// Using this option is equivalent to using:
+//
+//	client.SwipeItem.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(swipeitem.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *SwipeItemUpsertOne) UpdateNewValues() *SwipeItemUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		if _, exists := u.create.mutation.ID(); exists {
+			s.SetIgnore(swipeitem.FieldID)
+		}
+		if _, exists := u.create.mutation.OrganizationID(); exists {
+			s.SetIgnore(swipeitem.FieldOrganizationID)
+		}
+		if _, exists := u.create.mutation.CreatedByUserID(); exists {
+			s.SetIgnore(swipeitem.FieldCreatedByUserID)
+		}
+		if _, exists := u.create.mutation.CreatedAt(); exists {
+			s.SetIgnore(swipeitem.FieldCreatedAt)
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.SwipeItem.Create().
+//	    OnConflict(sql.ResolveWithIgnore()).
+//	    Exec(ctx)
+func (u *SwipeItemUpsertOne) Ignore() *SwipeItemUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *SwipeItemUpsertOne) DoNothing() *SwipeItemUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the SwipeItemCreate.OnConflict
+// documentation for more info.
+func (u *SwipeItemUpsertOne) Update(set func(*SwipeItemUpsert)) *SwipeItemUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&SwipeItemUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetSocialSetID sets the "social_set_id" field.
+func (u *SwipeItemUpsertOne) SetSocialSetID(v string) *SwipeItemUpsertOne {
+	return u.Update(func(s *SwipeItemUpsert) {
+		s.SetSocialSetID(v)
+	})
+}
+
+// UpdateSocialSetID sets the "social_set_id" field to the value that was provided on create.
+func (u *SwipeItemUpsertOne) UpdateSocialSetID() *SwipeItemUpsertOne {
+	return u.Update(func(s *SwipeItemUpsert) {
+		s.UpdateSocialSetID()
+	})
+}
+
+// ClearSocialSetID clears the value of the "social_set_id" field.
+func (u *SwipeItemUpsertOne) ClearSocialSetID() *SwipeItemUpsertOne {
+	return u.Update(func(s *SwipeItemUpsert) {
+		s.ClearSocialSetID()
+	})
+}
+
+// SetTitle sets the "title" field.
+func (u *SwipeItemUpsertOne) SetTitle(v string) *SwipeItemUpsertOne {
+	return u.Update(func(s *SwipeItemUpsert) {
+		s.SetTitle(v)
+	})
+}
+
+// UpdateTitle sets the "title" field to the value that was provided on create.
+func (u *SwipeItemUpsertOne) UpdateTitle() *SwipeItemUpsertOne {
+	return u.Update(func(s *SwipeItemUpsert) {
+		s.UpdateTitle()
+	})
+}
+
+// SetBody sets the "body" field.
+func (u *SwipeItemUpsertOne) SetBody(v string) *SwipeItemUpsertOne {
+	return u.Update(func(s *SwipeItemUpsert) {
+		s.SetBody(v)
+	})
+}
+
+// UpdateBody sets the "body" field to the value that was provided on create.
+func (u *SwipeItemUpsertOne) UpdateBody() *SwipeItemUpsertOne {
+	return u.Update(func(s *SwipeItemUpsert) {
+		s.UpdateBody()
+	})
+}
+
+// SetSourceURL sets the "source_url" field.
+func (u *SwipeItemUpsertOne) SetSourceURL(v string) *SwipeItemUpsertOne {
+	return u.Update(func(s *SwipeItemUpsert) {
+		s.SetSourceURL(v)
+	})
+}
+
+// UpdateSourceURL sets the "source_url" field to the value that was provided on create.
+func (u *SwipeItemUpsertOne) UpdateSourceURL() *SwipeItemUpsertOne {
+	return u.Update(func(s *SwipeItemUpsert) {
+		s.UpdateSourceURL()
+	})
+}
+
+// ClearSourceURL clears the value of the "source_url" field.
+func (u *SwipeItemUpsertOne) ClearSourceURL() *SwipeItemUpsertOne {
+	return u.Update(func(s *SwipeItemUpsert) {
+		s.ClearSourceURL()
+	})
+}
+
+// SetSourcePlatform sets the "source_platform" field.
+func (u *SwipeItemUpsertOne) SetSourcePlatform(v string) *SwipeItemUpsertOne {
+	return u.Update(func(s *SwipeItemUpsert) {
+		s.SetSourcePlatform(v)
+	})
+}
+
+// UpdateSourcePlatform sets the "source_platform" field to the value that was provided on create.
+func (u *SwipeItemUpsertOne) UpdateSourcePlatform() *SwipeItemUpsertOne {
+	return u.Update(func(s *SwipeItemUpsert) {
+		s.UpdateSourcePlatform()
+	})
+}
+
+// ClearSourcePlatform clears the value of the "source_platform" field.
+func (u *SwipeItemUpsertOne) ClearSourcePlatform() *SwipeItemUpsertOne {
+	return u.Update(func(s *SwipeItemUpsert) {
+		s.ClearSourcePlatform()
+	})
+}
+
+// SetAuthorHandle sets the "author_handle" field.
+func (u *SwipeItemUpsertOne) SetAuthorHandle(v string) *SwipeItemUpsertOne {
+	return u.Update(func(s *SwipeItemUpsert) {
+		s.SetAuthorHandle(v)
+	})
+}
+
+// UpdateAuthorHandle sets the "author_handle" field to the value that was provided on create.
+func (u *SwipeItemUpsertOne) UpdateAuthorHandle() *SwipeItemUpsertOne {
+	return u.Update(func(s *SwipeItemUpsert) {
+		s.UpdateAuthorHandle()
+	})
+}
+
+// ClearAuthorHandle clears the value of the "author_handle" field.
+func (u *SwipeItemUpsertOne) ClearAuthorHandle() *SwipeItemUpsertOne {
+	return u.Update(func(s *SwipeItemUpsert) {
+		s.ClearAuthorHandle()
+	})
+}
+
+// SetTags sets the "tags" field.
+func (u *SwipeItemUpsertOne) SetTags(v []string) *SwipeItemUpsertOne {
+	return u.Update(func(s *SwipeItemUpsert) {
+		s.SetTags(v)
+	})
+}
+
+// UpdateTags sets the "tags" field to the value that was provided on create.
+func (u *SwipeItemUpsertOne) UpdateTags() *SwipeItemUpsertOne {
+	return u.Update(func(s *SwipeItemUpsert) {
+		s.UpdateTags()
+	})
+}
+
+// Exec executes the query.
+func (u *SwipeItemUpsertOne) Exec(ctx context.Context) error {
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for SwipeItemCreate.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *SwipeItemUpsertOne) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// Exec executes the UPSERT query and returns the inserted/updated ID.
+func (u *SwipeItemUpsertOne) ID(ctx context.Context) (id string, err error) {
+	if u.create.driver.Dialect() == dialect.MySQL {
+		// In case of "ON CONFLICT", there is no way to get back non-numeric ID
+		// fields from the database since MySQL does not support the RETURNING clause.
+		return id, errors.New("ent: SwipeItemUpsertOne.ID is not supported by MySQL driver. Use SwipeItemUpsertOne.Exec instead")
+	}
+	node, err := u.create.Save(ctx)
+	if err != nil {
+		return id, err
+	}
+	return node.ID, nil
+}
+
+// IDX is like ID, but panics if an error occurs.
+func (u *SwipeItemUpsertOne) IDX(ctx context.Context) string {
+	id, err := u.ID(ctx)
+	if err != nil {
+		panic(err)
+	}
+	return id
+}
+
 // SwipeItemCreateBulk is the builder for creating many SwipeItem entities in bulk.
 type SwipeItemCreateBulk struct {
 	config
 	err      error
 	builders []*SwipeItemCreate
+	conflict []sql.ConflictOption
 }
 
 // Save creates the SwipeItem entities in the database.
@@ -320,6 +709,7 @@ func (_c *SwipeItemCreateBulk) Save(ctx context.Context) ([]*SwipeItem, error) {
 					_, err = mutators[i+1].Mutate(root, _c.builders[i+1].mutation)
 				} else {
 					spec := &sqlgraph.BatchCreateSpec{Nodes: specs}
+					spec.OnConflict = _c.conflict
 					// Invoke the actual operation on the latest mutation in the chain.
 					if err = sqlgraph.BatchCreate(ctx, _c.driver, spec); err != nil {
 						if sqlgraph.IsConstraintError(err) {
@@ -366,6 +756,255 @@ func (_c *SwipeItemCreateBulk) Exec(ctx context.Context) error {
 // ExecX is like Exec, but panics if an error occurs.
 func (_c *SwipeItemCreateBulk) ExecX(ctx context.Context) {
 	if err := _c.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.SwipeItem.CreateBulk(builders...).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.SwipeItemUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *SwipeItemCreateBulk) OnConflict(opts ...sql.ConflictOption) *SwipeItemUpsertBulk {
+	_c.conflict = opts
+	return &SwipeItemUpsertBulk{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.SwipeItem.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *SwipeItemCreateBulk) OnConflictColumns(columns ...string) *SwipeItemUpsertBulk {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &SwipeItemUpsertBulk{
+		create: _c,
+	}
+}
+
+// SwipeItemUpsertBulk is the builder for "upsert"-ing
+// a bulk of SwipeItem nodes.
+type SwipeItemUpsertBulk struct {
+	create *SwipeItemCreateBulk
+}
+
+// UpdateNewValues updates the mutable fields using the new values that
+// were set on create. Using this option is equivalent to using:
+//
+//	client.SwipeItem.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(swipeitem.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *SwipeItemUpsertBulk) UpdateNewValues() *SwipeItemUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		for _, b := range u.create.builders {
+			if _, exists := b.mutation.ID(); exists {
+				s.SetIgnore(swipeitem.FieldID)
+			}
+			if _, exists := b.mutation.OrganizationID(); exists {
+				s.SetIgnore(swipeitem.FieldOrganizationID)
+			}
+			if _, exists := b.mutation.CreatedByUserID(); exists {
+				s.SetIgnore(swipeitem.FieldCreatedByUserID)
+			}
+			if _, exists := b.mutation.CreatedAt(); exists {
+				s.SetIgnore(swipeitem.FieldCreatedAt)
+			}
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.SwipeItem.Create().
+//		OnConflict(sql.ResolveWithIgnore()).
+//		Exec(ctx)
+func (u *SwipeItemUpsertBulk) Ignore() *SwipeItemUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *SwipeItemUpsertBulk) DoNothing() *SwipeItemUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the SwipeItemCreateBulk.OnConflict
+// documentation for more info.
+func (u *SwipeItemUpsertBulk) Update(set func(*SwipeItemUpsert)) *SwipeItemUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&SwipeItemUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetSocialSetID sets the "social_set_id" field.
+func (u *SwipeItemUpsertBulk) SetSocialSetID(v string) *SwipeItemUpsertBulk {
+	return u.Update(func(s *SwipeItemUpsert) {
+		s.SetSocialSetID(v)
+	})
+}
+
+// UpdateSocialSetID sets the "social_set_id" field to the value that was provided on create.
+func (u *SwipeItemUpsertBulk) UpdateSocialSetID() *SwipeItemUpsertBulk {
+	return u.Update(func(s *SwipeItemUpsert) {
+		s.UpdateSocialSetID()
+	})
+}
+
+// ClearSocialSetID clears the value of the "social_set_id" field.
+func (u *SwipeItemUpsertBulk) ClearSocialSetID() *SwipeItemUpsertBulk {
+	return u.Update(func(s *SwipeItemUpsert) {
+		s.ClearSocialSetID()
+	})
+}
+
+// SetTitle sets the "title" field.
+func (u *SwipeItemUpsertBulk) SetTitle(v string) *SwipeItemUpsertBulk {
+	return u.Update(func(s *SwipeItemUpsert) {
+		s.SetTitle(v)
+	})
+}
+
+// UpdateTitle sets the "title" field to the value that was provided on create.
+func (u *SwipeItemUpsertBulk) UpdateTitle() *SwipeItemUpsertBulk {
+	return u.Update(func(s *SwipeItemUpsert) {
+		s.UpdateTitle()
+	})
+}
+
+// SetBody sets the "body" field.
+func (u *SwipeItemUpsertBulk) SetBody(v string) *SwipeItemUpsertBulk {
+	return u.Update(func(s *SwipeItemUpsert) {
+		s.SetBody(v)
+	})
+}
+
+// UpdateBody sets the "body" field to the value that was provided on create.
+func (u *SwipeItemUpsertBulk) UpdateBody() *SwipeItemUpsertBulk {
+	return u.Update(func(s *SwipeItemUpsert) {
+		s.UpdateBody()
+	})
+}
+
+// SetSourceURL sets the "source_url" field.
+func (u *SwipeItemUpsertBulk) SetSourceURL(v string) *SwipeItemUpsertBulk {
+	return u.Update(func(s *SwipeItemUpsert) {
+		s.SetSourceURL(v)
+	})
+}
+
+// UpdateSourceURL sets the "source_url" field to the value that was provided on create.
+func (u *SwipeItemUpsertBulk) UpdateSourceURL() *SwipeItemUpsertBulk {
+	return u.Update(func(s *SwipeItemUpsert) {
+		s.UpdateSourceURL()
+	})
+}
+
+// ClearSourceURL clears the value of the "source_url" field.
+func (u *SwipeItemUpsertBulk) ClearSourceURL() *SwipeItemUpsertBulk {
+	return u.Update(func(s *SwipeItemUpsert) {
+		s.ClearSourceURL()
+	})
+}
+
+// SetSourcePlatform sets the "source_platform" field.
+func (u *SwipeItemUpsertBulk) SetSourcePlatform(v string) *SwipeItemUpsertBulk {
+	return u.Update(func(s *SwipeItemUpsert) {
+		s.SetSourcePlatform(v)
+	})
+}
+
+// UpdateSourcePlatform sets the "source_platform" field to the value that was provided on create.
+func (u *SwipeItemUpsertBulk) UpdateSourcePlatform() *SwipeItemUpsertBulk {
+	return u.Update(func(s *SwipeItemUpsert) {
+		s.UpdateSourcePlatform()
+	})
+}
+
+// ClearSourcePlatform clears the value of the "source_platform" field.
+func (u *SwipeItemUpsertBulk) ClearSourcePlatform() *SwipeItemUpsertBulk {
+	return u.Update(func(s *SwipeItemUpsert) {
+		s.ClearSourcePlatform()
+	})
+}
+
+// SetAuthorHandle sets the "author_handle" field.
+func (u *SwipeItemUpsertBulk) SetAuthorHandle(v string) *SwipeItemUpsertBulk {
+	return u.Update(func(s *SwipeItemUpsert) {
+		s.SetAuthorHandle(v)
+	})
+}
+
+// UpdateAuthorHandle sets the "author_handle" field to the value that was provided on create.
+func (u *SwipeItemUpsertBulk) UpdateAuthorHandle() *SwipeItemUpsertBulk {
+	return u.Update(func(s *SwipeItemUpsert) {
+		s.UpdateAuthorHandle()
+	})
+}
+
+// ClearAuthorHandle clears the value of the "author_handle" field.
+func (u *SwipeItemUpsertBulk) ClearAuthorHandle() *SwipeItemUpsertBulk {
+	return u.Update(func(s *SwipeItemUpsert) {
+		s.ClearAuthorHandle()
+	})
+}
+
+// SetTags sets the "tags" field.
+func (u *SwipeItemUpsertBulk) SetTags(v []string) *SwipeItemUpsertBulk {
+	return u.Update(func(s *SwipeItemUpsert) {
+		s.SetTags(v)
+	})
+}
+
+// UpdateTags sets the "tags" field to the value that was provided on create.
+func (u *SwipeItemUpsertBulk) UpdateTags() *SwipeItemUpsertBulk {
+	return u.Update(func(s *SwipeItemUpsert) {
+		s.UpdateTags()
+	})
+}
+
+// Exec executes the query.
+func (u *SwipeItemUpsertBulk) Exec(ctx context.Context) error {
+	if u.create.err != nil {
+		return u.create.err
+	}
+	for i, b := range u.create.builders {
+		if len(b.conflict) != 0 {
+			return fmt.Errorf("ent: OnConflict was set for builder %d. Set it on the SwipeItemCreateBulk instead", i)
+		}
+	}
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for SwipeItemCreateBulk.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *SwipeItemUpsertBulk) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
 		panic(err)
 	}
 }

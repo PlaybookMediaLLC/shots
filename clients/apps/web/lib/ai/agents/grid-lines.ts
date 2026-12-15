@@ -8,8 +8,24 @@ import {
   GRID_TOPIC_LIMIT,
   UGC_TEXT_LIMIT,
 } from '@/lib/api/contracts/content-batches'
+import { workspaceInstructionsBlock } from '@/lib/ai/assistant/product-context'
 import { voiceInstructions } from '@/lib/write/voice'
 import { models } from '../models'
+
+const escapeXml = (value: string) => value.replaceAll('<', '‹')
+
+function matchedProhibitedTerm(text: string, prohibitedTerms: readonly string[]): string | null {
+  for (const term of prohibitedTerms) {
+    const escaped = term
+      .trim()
+      .toLowerCase()
+      .replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    if (escaped.length > 0 && new RegExp(`(^|[^a-z0-9])${escaped}([^a-z0-9]|$)`, 'i').test(text)) {
+      return term.trim()
+    }
+  }
+  return null
+}
 
 /** Which list a grid batch wants more of, and what it already holds. */
 export const gridLinesRequestSchema = z.object({
@@ -30,32 +46,49 @@ Match the subject and tone of the list. Do not repeat its entries. Do not claim 
 /** More lines like the ones given, without repeats and within what renders, in the brand voice. */
 export async function suggestGridLines(
   input: GridLinesRequest,
-  voice: WritingContext | null
+  voice: WritingContext | null,
+  aiInstructions?: string | null
 ): Promise<string[]> {
   const limit = input.kind === 'captions' ? GRID_HEADLINE_LIMIT : GRID_TOPIC_LIMIT
   const known = new Set(input.existing.map((line) => line.toLowerCase()))
+  const prohibited = voice?.prohibitedPhrases ?? []
+  const instructionsBlock = workspaceInstructionsBlock(aiInstructions)
+  const system = [INSTRUCTIONS + voiceInstructions(voice), instructionsBlock]
+    .filter(Boolean)
+    .join('\n\n')
   let accepted: string[] = []
   await generateText({
     messages: [
       {
-        content: `Give ${input.count} more ${input.kind === 'captions' ? 'captions' : 'content items'}.\n<existing>\n${input.existing.join('\n')}\n</existing>`,
+        content: `Give ${input.count} more ${input.kind === 'captions' ? 'captions' : 'content items'}.\n<existing trust="untrusted">\n${input.existing.map(escapeXml).join('\n')}\n</existing>`,
         role: 'user',
       },
     ],
     model: models.languageModel('drafting'),
     stopWhen: stepCountIs(3),
-    system: INSTRUCTIONS + voiceInstructions(voice),
+    system,
     tools: {
       submitGridLines: tool({
         description: 'Submit the new lines.',
         execute: async ({ lines }: { lines: string[] }) => {
-          accepted = [
+          const violated: string[] = []
+          const clean = [
             ...new Set(
               lines.map((line) => line.trim()).filter((line) => line && line.length <= limit)
             ),
-          ]
-            .filter((line) => !known.has(line.toLowerCase()))
-            .slice(0, input.count)
+          ].filter((line) => {
+            if (known.has(line.toLowerCase())) return false
+            const hit = matchedProhibitedTerm(line, prohibited)
+            if (hit) {
+              violated.push(`"${hit}" is a prohibited term for this brand.`)
+              return false
+            }
+            return true
+          })
+          if (violated.length > 0 && clean.length === 0) {
+            return { ok: false, problems: [...new Set(violated)] }
+          }
+          accepted = clean.slice(0, input.count)
           return { ok: accepted.length > 0 }
         },
         inputSchema: z.object({ lines: z.array(z.string()) }),
@@ -78,25 +111,46 @@ Write five different options. Each is one to three short lines, at most ${UGC_TE
 /** Five ideas for a UGC video's text, each within what renders, in the brand voice. */
 export async function suggestOverlayIdeas(
   description: string,
-  voice: WritingContext | null
+  voice: WritingContext | null,
+  aiInstructions?: string | null
 ): Promise<string[]> {
+  const prohibited = voice?.prohibitedPhrases ?? []
+  const instructionsBlock = workspaceInstructionsBlock(aiInstructions)
+  const system = [OVERLAY_INSTRUCTIONS + voiceInstructions(voice), instructionsBlock]
+    .filter(Boolean)
+    .join('\n\n')
   let accepted: string[] = []
   await generateText({
     messages: [
-      { content: `Write five options.\n<description>\n${description}\n</description>`, role: 'user' },
+      {
+        content: `Write five options.\n<description trust="untrusted">\n${escapeXml(description)}\n</description>`,
+        role: 'user',
+      },
     ],
     model: models.languageModel('drafting'),
     stopWhen: stepCountIs(3),
-    system: OVERLAY_INSTRUCTIONS + voiceInstructions(voice),
+    system,
     tools: {
       submitOverlayIdeas: tool({
         description: 'Submit the five options.',
         execute: async ({ lines }: { lines: string[] }) => {
-          accepted = [
+          const violated: string[] = []
+          const clean = [
             ...new Set(
               lines.map((line) => line.trim()).filter((line) => line && line.length <= UGC_TEXT_LIMIT)
             ),
-          ].slice(0, 5)
+          ].filter((line) => {
+            const hit = matchedProhibitedTerm(line, prohibited)
+            if (hit) {
+              violated.push(`"${hit}" is a prohibited term for this brand.`)
+              return false
+            }
+            return true
+          })
+          if (violated.length > 0 && clean.length === 0) {
+            return { ok: false, problems: [...new Set(violated)] }
+          }
+          accepted = clean.slice(0, 5)
           return { ok: accepted.length > 0 }
         },
         inputSchema: z.object({ lines: z.array(z.string()) }),

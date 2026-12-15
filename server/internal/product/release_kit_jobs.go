@@ -38,11 +38,13 @@ func (c *Configuration) WithKitDispatcher(dispatcher KitDispatcher) *Configurati
 
 // ProcessKitPreparation executes a release-kit preparation job.
 func (c *Configuration) ProcessKitPreparation(ctx context.Context, org, id string) error {
+	ctx = ensureOrgViewer(ctx, org)
 	return c.processKitPreparation(ctx, org, id)
 }
 
 // ProcessKitExport executes a release-kit export bundle build.
 func (c *Configuration) ProcessKitExport(ctx context.Context, org, id string) error {
+	ctx = ensureOrgViewer(ctx, org)
 	return c.processKitExport(ctx, org, id)
 }
 
@@ -153,6 +155,7 @@ func (c *Configuration) kitJobTransaction(ctx context.Context, org, releaseID, r
 }
 
 func (c *Configuration) processKitPreparation(ctx context.Context, org, id string) error {
+	ctx = ensureOrgViewer(ctx, org)
 	ctx, cancel := context.WithTimeout(ctx, 4*time.Minute)
 	defer cancel()
 	revision, err := c.client.KitRevision.Query().Where(kitrevision.OrganizationID(org), kitrevision.ID(id)).Only(ctx)

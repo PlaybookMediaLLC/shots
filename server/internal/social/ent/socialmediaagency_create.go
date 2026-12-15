@@ -276,7 +276,9 @@ func (_c *SocialMediaAgencyCreate) Mutation() *SocialMediaAgencyMutation {
 
 // Save creates the SocialMediaAgency in the database.
 func (_c *SocialMediaAgencyCreate) Save(ctx context.Context) (*SocialMediaAgency, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -303,23 +305,33 @@ func (_c *SocialMediaAgencyCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *SocialMediaAgencyCreate) defaults() {
+func (_c *SocialMediaAgencyCreate) defaults() error {
 	if _, ok := _c.mutation.Approved(); !ok {
 		v := socialmediaagency.DefaultApproved
 		_c.mutation.SetApproved(v)
 	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if socialmediaagency.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized socialmediaagency.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := socialmediaagency.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
 	if _, ok := _c.mutation.UpdatedAt(); !ok {
+		if socialmediaagency.DefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized socialmediaagency.DefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := socialmediaagency.DefaultUpdatedAt()
 		_c.mutation.SetUpdatedAt(v)
 	}
 	if _, ok := _c.mutation.ID(); !ok {
+		if socialmediaagency.DefaultID == nil {
+			return fmt.Errorf("ent: uninitialized socialmediaagency.DefaultID (forgotten import ent/runtime?)")
+		}
 		v := socialmediaagency.DefaultID()
 		_c.mutation.SetID(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.

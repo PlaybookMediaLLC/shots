@@ -47,3 +47,12 @@ export function testHooksAllowed(): boolean {
   if (process.env.PLATFORM_E2E_HOOKS !== '1') return false
   return isLoopbackOrigin(process.env.BETTER_AUTH_URL ?? process.env.NEXT_PUBLIC_APP_URL)
 }
+
+/**
+ * The browser-side counterpart of rule 3: whether the page itself is served
+ * from a loopback origin. Browser bundles cannot read `PLATFORM_E2E_HOOKS`, so
+ * client code may relax a check only for a page no deployed environment serves.
+ */
+export function servedFromLoopbackOrigin(): boolean {
+  return typeof window !== 'undefined' && isLoopbackOrigin(window.location.origin)
+}

@@ -46,6 +46,7 @@ type founderHubReferralSummary struct {
 // FounderHubReferralSummary reads referral program state from Shots-owned
 // `platform_referral_link` and `platform_referral_claim` tables.
 func (c *Configuration) FounderHubReferralSummary(ctx context.Context, actor Actor) (json.RawMessage, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if !actor.IsSession() {
 		return nil, publishing.ErrForbidden
 	}
@@ -134,6 +135,7 @@ func (c *Configuration) FounderHubReferralSummary(ctx context.Context, actor Act
 
 // ClaimFounderHubReferral records a one-time referral claim in Shots' database.
 func (c *Configuration) ClaimFounderHubReferral(ctx context.Context, actor Actor, code string) (*FounderHubReferralClaim, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if !actor.IsSession() {
 		return nil, publishing.ErrForbidden
 	}

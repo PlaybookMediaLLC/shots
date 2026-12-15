@@ -1,7 +1,7 @@
 # Subprocessors (draft)
 
 > **DRAFT — requires counsel review.** Not legal advice. Do not publish. Shots has no subprocessor
-> page today. Code baseline: commit `bad06b3e`.
+> page today. Updated for AI & capture subprocessor audit (2026-12-14).
 
 ## Summary
 
@@ -30,20 +30,26 @@ Last changed `[[DATE]]`.
 
 | Subprocessor                            | What it does for Shots                                    | Personal data it receives                                       | Location                    | DPA           |
 | --------------------------------------- | --------------------------------------------------------- | --------------------------------------------------------------- | --------------------------- | ------------- |
-| DigitalOcean, LLC                       | Hosts the web application and the backend                 | All data that the service processes                             | United States (New York)    | `[[CONFIRM]]` |
-| PlanetScale, Inc.                       | Runs the main database and its backups                    | All stored account and workspace data                           | `[[REGION: PlanetScale]]`   | `[[CONFIRM]]` |
-| Cloudflare, Inc.                        | Stores files (R2) and renders designs (Browser Rendering) | Uploaded files, rendered images, design content                 | `[[REGION: Cloudflare R2]]` | `[[CONFIRM]]` |
-| Upstash, Inc.                           | Runs Redis for rate limits, usage meters, and caches      | Hashed client addresses, workspace IDs, usage counts            | `[[REGION: Upstash]]`       | `[[CONFIRM]]` |
-| Temporal Technologies, Inc.             | Runs scheduled publishing and maintenance workflows       | Record IDs and workflow state                                   | United States (AWS US East) | `[[CONFIRM]]` |
-| Resend, Inc.                            | Sends account, invitation, and announcement email         | Email addresses, names, message content                         | `[[REGION: Resend]]`        | `[[CONFIRM]]` |
-| Stripe, Inc.                            | Takes payments and runs the billing portal                | Billing contact, payment method, plan, invoices                 | `[[REGION: Stripe]]`        | `[[CONFIRM]]` |
-| OpenRouter, Inc.                        | Routes AI requests to model providers                     | Prompts, workspace context, website text, canvas images         | `[[REGION: OpenRouter]]`    | `[[CONFIRM]]` |
-| Anthropic, PBC (through OpenRouter)     | Runs the default text models                              | The same data as OpenRouter, for each request                   | `[[REGION: Anthropic]]`     | `[[CONFIRM]]` |
-| Google LLC (through OpenRouter)         | Runs the default image model                              | Image prompts and reference images                              | `[[REGION: Google]]`        | `[[CONFIRM]]` |
-| PostHog, Inc.                           | Product analytics                                         | Pseudonymous ID, page views, clicks, product events, IP address | United States               | `[[CONFIRM]]` |
-| Microlink                               | Captures screenshots and reads link previews              | The web addresses that you submit                               | `[[REGION: Microlink]]`     | `[[CONFIRM]]` |
-| Infisical, Inc.                         | Stores deployment secrets                                 | Service credentials. No customer personal data is expected.     | `[[REGION: Infisical]]`     | `[[CONFIRM]]` |
-| `[[CONFIRM: support mailbox provider]]` | Receives email to our support address                     | Email content and contact details                               | `[[REGION]]`                | `[[CONFIRM]]` |
+| DigitalOcean, LLC                       | Hosts the web application and the backend                                                     | All data that the service processes                                                                              | United States (New York)         | `[[CONFIRM]]` |
+| PlanetScale, Inc.                       | Runs the main PostgreSQL database and its backups                                             | All stored account and workspace data                                                                            | `[[REGION: PlanetScale]]`        | `[[CONFIRM]]` |
+| Cloudflare, Inc.                        | Stores files (R2), renders designs, and runs authenticated product capture (Browser Rendering) | Uploaded files, rendered images, design content, authenticated customer app pages and capture cookies            | `[[REGION: Cloudflare]]`         | `[[CONFIRM]]` |
+| Upstash, Inc.                           | Runs Redis for rate limits, usage meters, and caches                                          | Hashed client addresses, workspace IDs, usage counts                                                             | `[[REGION: Upstash]]`            | `[[CONFIRM]]` |
+| Temporal Technologies, Inc.             | Runs scheduled publishing, onboarding, capture, and maintenance workflows                     | Record IDs and workflow state                                                                                    | United States (AWS US East)      | `[[CONFIRM]]` |
+| Resend, Inc.                            | Sends account, invitation, and announcement email; receives inbound capture auth email        | Email addresses, names, message content, capture verification emails                                             | `[[REGION: Resend]]`             | `[[CONFIRM]]` |
+| Stripe, Inc.                            | Takes payments and runs the billing portal                                                    | Billing contact, payment method, plan, invoices                                                                  | `[[REGION: Stripe]]`             | `[[CONFIRM]]` |
+| OpenRouter, Inc.                        | Routes AI text, image, and audio requests with `data_collection: deny` and `zdr: true`        | Prompts, workspace context, website text, canvas/capture images, voice/video audio for transcription             | `[[REGION: OpenRouter]]`         | `[[CONFIRM]]` |
+| Anthropic, PBC (through OpenRouter)     | Runs the default text and vision models (ZDR endpoints)                                       | Prompts, workspace context, website text, screenshots/canvas images                                              | `[[REGION: Anthropic]]`          | `[[CONFIRM]]` |
+| Google LLC (through OpenRouter)         | Runs the default image generation and Gemini audio transcription models (ZDR endpoints)       | Image prompts, reference images, audio recordings for transcription                                              | `[[REGION: Google]]`             | `[[CONFIRM]]` |
+| Thesys (OpenUI Autofix)                 | Repairs malformed OpenUI structured output syntax when enabled (bypassed for BYOK workspaces) | OpenUI schema, validation errors, and malformed OpenUI block only (excludes raw user prompt text)                | `[[REGION: Thesys]]`             | `[[CONFIRM]]` |
+| Exa Labs, Inc.                          | Runs optional product and market enrichment searches during workspace onboarding              | Product name, website domain, and public URLs                                                                    | `[[REGION: Exa]]`                | `[[CONFIRM]]` |
+| Browserbase, Inc.                       | Optional enterprise authenticated product capture browser runtime (`logSession: false`)       | Authenticated customer application pages, capture cookies, and persistent browser contexts when enabled          | `[[REGION: Browserbase]]`        | `[[CONFIRM]]` |
+| External Capture Agent Sidecar          | Optional authenticated browser navigation sidecar (`PLATFORM_CAPTURE_AGENT_URL`, HTTPS/HMAC)  | Decrypted customer capture session state, access headers, and target application pages when enabled              | `[[REGION: Capture Sidecar]]`    | `[[CONFIRM]]` |
+| PostHog, Inc.                           | Product analytics                                                                             | Pseudonymous ID, page views, clicks, product events, IP address                                                  | United States                    | `[[CONFIRM]]` |
+| Axiom, Inc.                             | OpenTelemetry trace and metrics observability (`OTEL_EXPORTER_OTLP_*`)                        | Service traces, span attributes, request IDs, and operational metrics                                            | `[[REGION: Axiom]]`              | `[[CONFIRM]]` |
+| Functional Software, Inc. (Sentry)      | Application error tracking and crash diagnostics (`PLATFORM_SENTRY_DSN`)                      | Error stack traces, request metadata, and diagnostic context                                                     | `[[REGION: Sentry]]`             | `[[CONFIRM]]` |
+| Microlink                               | Captures public screenshots and reads link previews                                           | The public web addresses that you submit                                                                         | `[[REGION: Microlink]]`          | `[[CONFIRM]]` |
+| Infisical, Inc.                         | Stores deployment secrets                                                                     | Service credentials. No customer personal data is expected.                                                      | `[[REGION: Infisical]]`          | `[[CONFIRM]]` |
+| `[[CONFIRM: support mailbox provider]]` | Receives email to our support address                                                         | Email content and contact details                                                                                | `[[REGION]]`                     | `[[CONFIRM]]` |
 
 ### Independent third parties on our website
 
@@ -58,12 +64,13 @@ These companies act as independent controllers. They are not our subprocessors.
 Your browser downloads these files directly. The provider receives your IP address and a standard
 file request. It does not receive your files.
 
-| Provider     | When                                    |
-| ------------ | --------------------------------------- |
-| Hugging Face | First use of background removal         |
-| unpkg        | First video export or video compression |
-| jsDelivr     | First use of the redaction scan         |
-| Google Fonts | When the editor shows a Google font     |
+| Provider                        | When                                                     |
+| ------------------------------- | -------------------------------------------------------- |
+| Hugging Face                    | First use of browser-local background removal            |
+| unpkg                           | First browser video export or video compression          |
+| jsDelivr                        | First use of browser-local OCR redaction scan (WASM)     |
+| Tesseract CDN (`projectnaptha`) | First use of browser-local OCR redaction scan (tessdata) |
+| Google Fonts                    | When the editor shows a Google font                      |
 
 ⚑ Product change P14 can remove these rows by serving the files from our own domain.
 

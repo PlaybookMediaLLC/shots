@@ -8,6 +8,8 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/tenantctx"
 )
 
 const (
@@ -89,7 +91,14 @@ func (s *Service) withAuth(next func(http.ResponseWriter, *http.Request, Princip
 			writeDocSyncError(w, err)
 			return
 		}
-		next(w, r, p)
+		ctx := tenantctx.WithTenantViewer(r.Context(), tenantctx.TenantViewer{
+			OrganizationID: p.OrganizationID,
+			UserID:         p.UserID,
+			SessionID:      p.SessionID,
+			ActorKind:      tenantctx.ActorKindSession,
+			Source:         "docsync",
+		})
+		next(w, r.WithContext(ctx), p)
 	}
 }
 

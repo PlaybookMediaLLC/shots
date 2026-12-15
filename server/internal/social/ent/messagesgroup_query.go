@@ -5,6 +5,7 @@ package ent
 import (
 	"context"
 	"database/sql/driver"
+	"errors"
 	"fmt"
 	"math"
 
@@ -34,6 +35,8 @@ type MessagesGroupQuery struct {
 	withSeller            *UserQuery
 	withOrders            *OrdersQuery
 	modifiers             []func(*sql.Selector)
+	withNamedMessages     map[string]*MessagesQuery
+	withNamedOrders       map[string]*OrdersQuery
 	// intermediate query (i.e. traversal path).
 	sql  *sql.Selector
 	path func(context.Context) (*sql.Selector, error)
@@ -510,6 +513,12 @@ func (_q *MessagesGroupQuery) prepareQuery(ctx context.Context) error {
 		}
 		_q.sql = prev
 	}
+	if messagesgroup.Policy == nil {
+		return errors.New("ent: uninitialized messagesgroup.Policy (forgotten import ent/runtime?)")
+	}
+	if err := messagesgroup.Policy.EvalQuery(ctx, _q); err != nil {
+		return err
+	}
 	return nil
 }
 
@@ -575,6 +584,20 @@ func (_q *MessagesGroupQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([
 		if err := _q.loadOrders(ctx, query, nodes,
 			func(n *MessagesGroup) { n.Edges.Orders = []*Orders{} },
 			func(n *MessagesGroup, e *Orders) { n.Edges.Orders = append(n.Edges.Orders, e) }); err != nil {
+			return nil, err
+		}
+	}
+	for name, query := range _q.withNamedMessages {
+		if err := _q.loadMessages(ctx, query, nodes,
+			func(n *MessagesGroup) { n.appendNamedMessages(name) },
+			func(n *MessagesGroup, e *Messages) { n.appendNamedMessages(name, e) }); err != nil {
+			return nil, err
+		}
+	}
+	for name, query := range _q.withNamedOrders {
+		if err := _q.loadOrders(ctx, query, nodes,
+			func(n *MessagesGroup) { n.appendNamedOrders(name) },
+			func(n *MessagesGroup, e *Orders) { n.appendNamedOrders(name, e) }); err != nil {
 			return nil, err
 		}
 	}
@@ -855,6 +878,34 @@ func (_q *MessagesGroupQuery) ForShare(opts ...sql.LockOption) *MessagesGroupQue
 func (_q *MessagesGroupQuery) Modify(modifiers ...func(s *sql.Selector)) *MessagesGroupSelect {
 	_q.modifiers = append(_q.modifiers, modifiers...)
 	return _q.Select()
+}
+
+// WithNamedMessages tells the query-builder to eager-load the nodes that are connected to the "messages"
+// edge with the given name. The optional arguments are used to configure the query builder of the edge.
+func (_q *MessagesGroupQuery) WithNamedMessages(name string, opts ...func(*MessagesQuery)) *MessagesGroupQuery {
+	query := (&MessagesClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	if _q.withNamedMessages == nil {
+		_q.withNamedMessages = make(map[string]*MessagesQuery)
+	}
+	_q.withNamedMessages[name] = query
+	return _q
+}
+
+// WithNamedOrders tells the query-builder to eager-load the nodes that are connected to the "orders"
+// edge with the given name. The optional arguments are used to configure the query builder of the edge.
+func (_q *MessagesGroupQuery) WithNamedOrders(name string, opts ...func(*OrdersQuery)) *MessagesGroupQuery {
+	query := (&OrdersClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	if _q.withNamedOrders == nil {
+		_q.withNamedOrders = make(map[string]*OrdersQuery)
+	}
+	_q.withNamedOrders[name] = query
+	return _q
 }
 
 // MessagesGroupGroupBy is the group-by builder for MessagesGroup entities.

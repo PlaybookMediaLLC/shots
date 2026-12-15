@@ -10,6 +10,7 @@ import (
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/sql"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/voicenote"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/voicetranscriptrevision"
 )
 
 // VoiceNote is the model entity for the VoiceNote schema.
@@ -50,8 +51,56 @@ type VoiceNote struct {
 	// CreatedAt holds the value of the "created_at" field.
 	CreatedAt time.Time `json:"created_at,omitempty"`
 	// UpdatedAt holds the value of the "updated_at" field.
-	UpdatedAt    time.Time `json:"updated_at,omitempty"`
+	UpdatedAt time.Time `json:"updated_at,omitempty"`
+	// Edges holds the relations/edges for other nodes in the graph.
+	// The values are being populated by the VoiceNoteQuery when eager-loading is set.
+	Edges        VoiceNoteEdges `json:"edges"`
 	selectValues sql.SelectValues
+}
+
+// VoiceNoteEdges holds the relations/edges for other nodes in the graph.
+type VoiceNoteEdges struct {
+	// TranscriptRevisions holds the value of the transcript_revisions edge.
+	TranscriptRevisions []*VoiceTranscriptRevision `json:"transcript_revisions,omitempty"`
+	// CurrentTranscriptRevision holds the value of the current_transcript_revision edge.
+	CurrentTranscriptRevision *VoiceTranscriptRevision `json:"current_transcript_revision,omitempty"`
+	// AudioRuns holds the value of the audio_runs edge.
+	AudioRuns []*VoiceAudioRun `json:"audio_runs,omitempty"`
+	// loadedTypes holds the information for reporting if a
+	// type was loaded (or requested) in eager-loading or not.
+	loadedTypes [3]bool
+
+	namedTranscriptRevisions map[string][]*VoiceTranscriptRevision
+	namedAudioRuns           map[string][]*VoiceAudioRun
+}
+
+// TranscriptRevisionsOrErr returns the TranscriptRevisions value or an error if the edge
+// was not loaded in eager-loading.
+func (e VoiceNoteEdges) TranscriptRevisionsOrErr() ([]*VoiceTranscriptRevision, error) {
+	if e.loadedTypes[0] {
+		return e.TranscriptRevisions, nil
+	}
+	return nil, &NotLoadedError{edge: "transcript_revisions"}
+}
+
+// CurrentTranscriptRevisionOrErr returns the CurrentTranscriptRevision value or an error if the edge
+// was not loaded in eager-loading, or loaded but was not found.
+func (e VoiceNoteEdges) CurrentTranscriptRevisionOrErr() (*VoiceTranscriptRevision, error) {
+	if e.CurrentTranscriptRevision != nil {
+		return e.CurrentTranscriptRevision, nil
+	} else if e.loadedTypes[1] {
+		return nil, &NotFoundError{label: voicetranscriptrevision.Label}
+	}
+	return nil, &NotLoadedError{edge: "current_transcript_revision"}
+}
+
+// AudioRunsOrErr returns the AudioRuns value or an error if the edge
+// was not loaded in eager-loading.
+func (e VoiceNoteEdges) AudioRunsOrErr() ([]*VoiceAudioRun, error) {
+	if e.loadedTypes[2] {
+		return e.AudioRuns, nil
+	}
+	return nil, &NotLoadedError{edge: "audio_runs"}
 }
 
 // scanValues returns the types for scanning values from sql.Rows.
@@ -209,6 +258,21 @@ func (_m *VoiceNote) Value(name string) (ent.Value, error) {
 	return _m.selectValues.Get(name)
 }
 
+// QueryTranscriptRevisions queries the "transcript_revisions" edge of the VoiceNote entity.
+func (_m *VoiceNote) QueryTranscriptRevisions() *VoiceTranscriptRevisionQuery {
+	return NewVoiceNoteClient(_m.config).QueryTranscriptRevisions(_m)
+}
+
+// QueryCurrentTranscriptRevision queries the "current_transcript_revision" edge of the VoiceNote entity.
+func (_m *VoiceNote) QueryCurrentTranscriptRevision() *VoiceTranscriptRevisionQuery {
+	return NewVoiceNoteClient(_m.config).QueryCurrentTranscriptRevision(_m)
+}
+
+// QueryAudioRuns queries the "audio_runs" edge of the VoiceNote entity.
+func (_m *VoiceNote) QueryAudioRuns() *VoiceAudioRunQuery {
+	return NewVoiceNoteClient(_m.config).QueryAudioRuns(_m)
+}
+
 // Update returns a builder for updating this VoiceNote.
 // Note that you need to call VoiceNote.Unwrap() before calling this method if this VoiceNote
 // was returned from a transaction, and the transaction was committed or rolled back.
@@ -296,6 +360,54 @@ func (_m *VoiceNote) String() string {
 	builder.WriteString(_m.UpdatedAt.Format(time.ANSIC))
 	builder.WriteByte(')')
 	return builder.String()
+}
+
+// NamedTranscriptRevisions returns the TranscriptRevisions named value or an error if the edge was not
+// loaded in eager-loading with this name.
+func (_m *VoiceNote) NamedTranscriptRevisions(name string) ([]*VoiceTranscriptRevision, error) {
+	if _m.Edges.namedTranscriptRevisions == nil {
+		return nil, &NotLoadedError{edge: name}
+	}
+	nodes, ok := _m.Edges.namedTranscriptRevisions[name]
+	if !ok {
+		return nil, &NotLoadedError{edge: name}
+	}
+	return nodes, nil
+}
+
+func (_m *VoiceNote) appendNamedTranscriptRevisions(name string, edges ...*VoiceTranscriptRevision) {
+	if _m.Edges.namedTranscriptRevisions == nil {
+		_m.Edges.namedTranscriptRevisions = make(map[string][]*VoiceTranscriptRevision)
+	}
+	if len(edges) == 0 {
+		_m.Edges.namedTranscriptRevisions[name] = []*VoiceTranscriptRevision{}
+	} else {
+		_m.Edges.namedTranscriptRevisions[name] = append(_m.Edges.namedTranscriptRevisions[name], edges...)
+	}
+}
+
+// NamedAudioRuns returns the AudioRuns named value or an error if the edge was not
+// loaded in eager-loading with this name.
+func (_m *VoiceNote) NamedAudioRuns(name string) ([]*VoiceAudioRun, error) {
+	if _m.Edges.namedAudioRuns == nil {
+		return nil, &NotLoadedError{edge: name}
+	}
+	nodes, ok := _m.Edges.namedAudioRuns[name]
+	if !ok {
+		return nil, &NotLoadedError{edge: name}
+	}
+	return nodes, nil
+}
+
+func (_m *VoiceNote) appendNamedAudioRuns(name string, edges ...*VoiceAudioRun) {
+	if _m.Edges.namedAudioRuns == nil {
+		_m.Edges.namedAudioRuns = make(map[string][]*VoiceAudioRun)
+	}
+	if len(edges) == 0 {
+		_m.Edges.namedAudioRuns[name] = []*VoiceAudioRun{}
+	} else {
+		_m.Edges.namedAudioRuns[name] = append(_m.Edges.namedAudioRuns[name], edges...)
+	}
 }
 
 // VoiceNotes is a parsable slice of VoiceNote.

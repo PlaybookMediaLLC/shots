@@ -46,6 +46,7 @@ func founderHubCommandRecord(row *ent.PlatformFounderHubDeviceCommand) FounderHu
 }
 
 func (c *Configuration) ListFounderHubDevices(ctx context.Context, actor Actor) ([]FounderHubDevice, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if !actor.IsSession() {
 		return nil, publishing.ErrForbidden
 	}
@@ -64,6 +65,7 @@ func (c *Configuration) ListFounderHubDevices(ctx context.Context, actor Actor) 
 }
 
 func (c *Configuration) ReportFounderHubDevice(ctx context.Context, actor Actor, input FounderHubDeviceReportInput) ([]FounderHubDeviceCommand, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if !actor.IsSession() {
 		return nil, publishing.ErrForbidden
 	}
@@ -142,6 +144,7 @@ func (c *Configuration) ReportFounderHubDevice(ctx context.Context, actor Actor,
 }
 
 func (c *Configuration) CreateFounderHubDeviceCommand(ctx context.Context, actor Actor, input founderhub.DeviceCommandInput) (*FounderHubDeviceCommand, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if !actor.IsSession() {
 		return nil, publishing.ErrForbidden
 	}
@@ -221,6 +224,7 @@ func (c *Configuration) CreateFounderHubDeviceCommand(ctx context.Context, actor
 }
 
 func (c *Configuration) GetFounderHubDeviceCommand(ctx context.Context, actor Actor, id string) (*FounderHubDeviceCommand, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if !actor.IsSession() {
 		return nil, publishing.ErrForbidden
 	}
@@ -239,6 +243,7 @@ func (c *Configuration) GetFounderHubDeviceCommand(ctx context.Context, actor Ac
 }
 
 func (c *Configuration) FinishFounderHubDeviceCommand(ctx context.Context, actor Actor, id string, input FounderHubDeviceCommandResult) (*FounderHubDeviceCommand, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if !actor.IsSession() {
 		return nil, publishing.ErrForbidden
 	}

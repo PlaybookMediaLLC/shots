@@ -9,7 +9,9 @@ import (
 
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/sql"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/kitartifactrevision"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/kitmember"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/kitrevision"
 )
 
 // KitMember is the model entity for the KitMember schema.
@@ -32,8 +34,44 @@ type KitMember struct {
 	// DisplayOrder holds the value of the "display_order" field.
 	DisplayOrder int `json:"display_order,omitempty"`
 	// CreatedAt holds the value of the "created_at" field.
-	CreatedAt    time.Time `json:"created_at,omitempty"`
+	CreatedAt time.Time `json:"created_at,omitempty"`
+	// Edges holds the relations/edges for other nodes in the graph.
+	// The values are being populated by the KitMemberQuery when eager-loading is set.
+	Edges        KitMemberEdges `json:"edges"`
 	selectValues sql.SelectValues
+}
+
+// KitMemberEdges holds the relations/edges for other nodes in the graph.
+type KitMemberEdges struct {
+	// KitRevision holds the value of the kit_revision edge.
+	KitRevision *KitRevision `json:"kit_revision,omitempty"`
+	// ArtifactRevision holds the value of the artifact_revision edge.
+	ArtifactRevision *KitArtifactRevision `json:"artifact_revision,omitempty"`
+	// loadedTypes holds the information for reporting if a
+	// type was loaded (or requested) in eager-loading or not.
+	loadedTypes [2]bool
+}
+
+// KitRevisionOrErr returns the KitRevision value or an error if the edge
+// was not loaded in eager-loading, or loaded but was not found.
+func (e KitMemberEdges) KitRevisionOrErr() (*KitRevision, error) {
+	if e.KitRevision != nil {
+		return e.KitRevision, nil
+	} else if e.loadedTypes[0] {
+		return nil, &NotFoundError{label: kitrevision.Label}
+	}
+	return nil, &NotLoadedError{edge: "kit_revision"}
+}
+
+// ArtifactRevisionOrErr returns the ArtifactRevision value or an error if the edge
+// was not loaded in eager-loading, or loaded but was not found.
+func (e KitMemberEdges) ArtifactRevisionOrErr() (*KitArtifactRevision, error) {
+	if e.ArtifactRevision != nil {
+		return e.ArtifactRevision, nil
+	} else if e.loadedTypes[1] {
+		return nil, &NotFoundError{label: kitartifactrevision.Label}
+	}
+	return nil, &NotLoadedError{edge: "artifact_revision"}
 }
 
 // scanValues returns the types for scanning values from sql.Rows.
@@ -127,6 +165,16 @@ func (_m *KitMember) assignValues(columns []string, values []any) error {
 // This includes values selected through modifiers, order, etc.
 func (_m *KitMember) Value(name string) (ent.Value, error) {
 	return _m.selectValues.Get(name)
+}
+
+// QueryKitRevision queries the "kit_revision" edge of the KitMember entity.
+func (_m *KitMember) QueryKitRevision() *KitRevisionQuery {
+	return NewKitMemberClient(_m.config).QueryKitRevision(_m)
+}
+
+// QueryArtifactRevision queries the "artifact_revision" edge of the KitMember entity.
+func (_m *KitMember) QueryArtifactRevision() *KitArtifactRevisionQuery {
+	return NewKitMemberClient(_m.config).QueryArtifactRevision(_m)
 }
 
 // Update returns a builder for updating this KitMember.

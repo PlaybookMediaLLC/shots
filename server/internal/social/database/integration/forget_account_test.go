@@ -4,6 +4,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/tenantctx"
 )
 
 func TestForgetProviderAccountErasesEveryWorkspacesCredentials(t *testing.T) {
@@ -36,8 +38,9 @@ func TestForgetProviderAccountErasesEveryWorkspacesCredentials(t *testing.T) {
 	if err := repo.ForgetProviderAccount(f.ctx, "threads", "178414"); err != nil {
 		t.Fatal(err)
 	}
+	includeDeleted := tenantctx.WithIncludeSoftDeleted(f.ctx)
 	for _, id := range []string{active, foreign, removed} {
-		row := f.client.Integration.GetX(f.ctx, id)
+		row := f.client.Integration.GetX(includeDeleted, id)
 		if strings.Contains(row.Token, "token") || row.RefreshToken != nil && strings.Contains(*row.RefreshToken, "token") ||
 			row.InternalID == "178414" || row.Name == "Alice" || row.Picture != nil || row.Profile != nil && *row.Profile == "alice" {
 			t.Errorf("%s kept account data: %+v", id, row)
@@ -46,11 +49,11 @@ func TestForgetProviderAccountErasesEveryWorkspacesCredentials(t *testing.T) {
 			t.Errorf("%s was left active", id)
 		}
 	}
-	if row := f.client.Integration.GetX(f.ctx, removed); row.DeletedAt == nil || !row.DeletedAt.Equal(removedAt) {
+	if row := f.client.Integration.GetX(includeDeleted, removed); row.DeletedAt == nil || !row.DeletedAt.Equal(removedAt) {
 		t.Errorf("the original removal time was lost: %v", row.DeletedAt)
 	}
 	for id, token := range map[string]string{sameID: "instagram-token", otherAccount: "other-token"} {
-		if row := f.client.Integration.GetX(f.ctx, id); row.Token != token || row.DeletedAt != nil {
+		if row := f.client.Integration.GetX(includeDeleted, id); row.Token != token || row.DeletedAt != nil {
 			t.Errorf("%s was changed: token=%q deleted=%v", id, row.Token, row.DeletedAt)
 		}
 	}

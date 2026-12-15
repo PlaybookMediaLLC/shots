@@ -10,6 +10,7 @@ import {
   platformLine,
 } from '@/lib/captions/channels'
 import type { DesignDocument } from '@/lib/design/document'
+import { workspaceInstructionsBlock } from '@/lib/ai/assistant/product-context'
 import { voiceInstructions } from '@/lib/write/voice'
 import { models } from '../models'
 import { CAPTIONS_INSTRUCTIONS } from '../prompts/captions'
@@ -34,6 +35,7 @@ const submission = z.object({
  * of both, which are enforced on every submission.
  */
 export async function writeCopy(input: {
+  aiInstructions?: string | null
   channels: readonly CaptionChannel[]
   /** The set's platform guidance per channel, so each caption follows its own. */
   guidance?: Partial<Record<CaptionChannel, string>>
@@ -43,17 +45,30 @@ export async function writeCopy(input: {
   /** The brand voice; null only when the workspace has no brand profile. */
   voice: WritingContext | null
 }): Promise<WrittenCopy> {
+  const escapeXml = (value: string) => value.replaceAll('<', '‹')
   let accepted: WrittenCopy | null = null
   const prohibited = input.voice?.prohibitedPhrases ?? []
-  const visibleText = input.document.texts.map((text) => text.text).filter(Boolean)
+  const visibleText = input.document.texts.map((text) => escapeXml(text.text)).filter(Boolean)
   const context = [
     `<channels>${input.channels.join(',')}</channels>`,
     ...input.channels.map((channel) => platformLine(channel, input.guidance?.[channel])),
-    `<visible-text>${visibleText.length ? visibleText.join(' | ') : '(none)'}</visible-text>`,
-    input.notes ? `<notes>${input.notes}</notes>` : '',
+    `<visible-text trust="untrusted">${visibleText.length ? visibleText.join(' | ') : '(none)'}</visible-text>`,
+    input.notes ? `<notes trust="untrusted">${escapeXml(input.notes)}</notes>` : '',
   ]
     .filter(Boolean)
     .join('\n')
+  const instructionsBlock = workspaceInstructionsBlock(input.aiInstructions)
+  const system = [
+    CAPTIONS_INSTRUCTIONS +
+      voiceInstructions(
+        input.voice && Object.keys(input.guidance ?? {}).length > 0
+          ? { ...input.voice, platformGuidance: '' }
+          : (input.voice ?? null)
+      ),
+    instructionsBlock,
+  ]
+    .filter(Boolean)
+    .join('\n\n')
   await generateText({
     messages: [
       {
@@ -67,13 +82,7 @@ export async function writeCopy(input: {
     model: models.languageModel('drafting'),
     stopWhen: stepCountIs(4),
     // Per-channel guidance sits on each platform line, so the shared voice drops its own.
-    system:
-      CAPTIONS_INSTRUCTIONS +
-      voiceInstructions(
-        input.voice && Object.keys(input.guidance ?? {}).length > 0
-          ? { ...input.voice, platformGuidance: '' }
-          : (input.voice ?? null)
-      ),
+    system,
     tools: {
       submitCaptions: tool({
         description: 'Submit the alt text and one caption per requested platform.',

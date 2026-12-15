@@ -63,17 +63,22 @@ function failureMessage(error: unknown): string {
   return 'The AI step failed. Try again in a moment.'
 }
 
+/** Wall-clock ceiling inside a 300s route so hung LLM sockets cannot hold the lease forever. */
+export const MAX_LAUNCH_RUN_MS = 4.5 * 60_000
+
 /**
- * Heartbeats a running run until the returned function is called, and aborts
- * `abort` once the backend reports the run cancelled or expired.
+ * Heartbeats a running run immediately and on each interval until the returned
+ * function is called, and aborts `abort` once the backend reports the run
+ * cancelled/expired or when the wall-clock ceiling is reached.
  */
 export function keepRunAlive(
   tenant: TenantContext,
   runId: string,
-  abort: AbortController
+  abort: AbortController,
+  maxDurationMs = MAX_LAUNCH_RUN_MS
 ): () => void {
   const backend = backendSDK(tenant)
-  const heartbeat = setInterval(() => {
+  const beat = () => {
     backend
       .heartbeatLaunchRun(runId)
       .then(({ running }) => {
@@ -81,8 +86,20 @@ export function keepRunAlive(
       })
       // A missed beat is retried on the next tick; the lease outlasts several.
       .catch(() => undefined)
-  }, HEARTBEAT_MS)
-  return () => clearInterval(heartbeat)
+  }
+  // Populate heartbeatAt immediately so an early crash uses the 2-minute lease
+  // instead of falling back to the 20-minute legacy stale window.
+  beat()
+  const heartbeat = setInterval(beat, HEARTBEAT_MS)
+  heartbeat.unref?.()
+  const deadline = setTimeout(() => {
+    abort.abort(new DOMException('Run timed out.', 'TimeoutError'))
+  }, maxDurationMs)
+  deadline.unref?.()
+  return () => {
+    clearInterval(heartbeat)
+    clearTimeout(deadline)
+  }
 }
 
 export async function startLaunchRun(

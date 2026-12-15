@@ -331,7 +331,7 @@ export function useExport(selectedAspectRatio: string) {
       setTimeout(() => {
         document.body.removeChild(link)
         URL.revokeObjectURL(url)
-        if (result.dataURL.startsWith('blob:')) URL.revokeObjectURL(result.dataURL)
+        if (result.dataURL?.startsWith('blob:')) URL.revokeObjectURL(result.dataURL)
       }, 100)
 
       // Done

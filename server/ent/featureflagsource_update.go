@@ -19,8 +19,9 @@ import (
 // FeatureFlagSourceUpdate is the builder for updating FeatureFlagSource entities.
 type FeatureFlagSourceUpdate struct {
 	config
-	hooks    []Hook
-	mutation *FeatureFlagSourceMutation
+	hooks     []Hook
+	mutation  *FeatureFlagSourceMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the FeatureFlagSourceUpdate builder.
@@ -150,7 +151,9 @@ func (_u *FeatureFlagSourceUpdate) Mutation() *FeatureFlagSourceMutation {
 
 // Save executes the query and returns the number of nodes affected by the update operation.
 func (_u *FeatureFlagSourceUpdate) Save(ctx context.Context) (int, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return 0, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -177,11 +180,15 @@ func (_u *FeatureFlagSourceUpdate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *FeatureFlagSourceUpdate) defaults() {
+func (_u *FeatureFlagSourceUpdate) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if featureflagsource.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized featureflagsource.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := featureflagsource.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -192,6 +199,12 @@ func (_u *FeatureFlagSourceUpdate) check() error {
 		}
 	}
 	return nil
+}
+
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *FeatureFlagSourceUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *FeatureFlagSourceUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
 }
 
 func (_u *FeatureFlagSourceUpdate) sqlSave(ctx context.Context) (_node int, err error) {
@@ -241,6 +254,7 @@ func (_u *FeatureFlagSourceUpdate) sqlSave(ctx context.Context) (_node int, err 
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(featureflagsource.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{featureflagsource.Label}
@@ -256,9 +270,10 @@ func (_u *FeatureFlagSourceUpdate) sqlSave(ctx context.Context) (_node int, err 
 // FeatureFlagSourceUpdateOne is the builder for updating a single FeatureFlagSource entity.
 type FeatureFlagSourceUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *FeatureFlagSourceMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *FeatureFlagSourceMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // SetSourceAppID sets the "source_app_id" field.
@@ -395,7 +410,9 @@ func (_u *FeatureFlagSourceUpdateOne) Select(field string, fields ...string) *Fe
 
 // Save executes the query and returns the updated FeatureFlagSource entity.
 func (_u *FeatureFlagSourceUpdateOne) Save(ctx context.Context) (*FeatureFlagSource, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -422,11 +439,15 @@ func (_u *FeatureFlagSourceUpdateOne) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *FeatureFlagSourceUpdateOne) defaults() {
+func (_u *FeatureFlagSourceUpdateOne) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if featureflagsource.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized featureflagsource.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := featureflagsource.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -437,6 +458,12 @@ func (_u *FeatureFlagSourceUpdateOne) check() error {
 		}
 	}
 	return nil
+}
+
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *FeatureFlagSourceUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *FeatureFlagSourceUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
 }
 
 func (_u *FeatureFlagSourceUpdateOne) sqlSave(ctx context.Context) (_node *FeatureFlagSource, err error) {
@@ -503,6 +530,7 @@ func (_u *FeatureFlagSourceUpdateOne) sqlSave(ctx context.Context) (_node *Featu
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(featureflagsource.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &FeatureFlagSource{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

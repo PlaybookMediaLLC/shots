@@ -55,6 +55,7 @@ export function ToolDropzone({
     return (
       <Button variant="custom" size={null}
         type="button"
+        data-local-dropzone=""
         onClick={open}
         {...getRootProps({
           className: cn(
@@ -72,6 +73,7 @@ export function ToolDropzone({
 
   return (
     <div
+      data-local-dropzone=""
       {...getRootProps({
         className: DROP_CARD_CLASS,
         role: "button",

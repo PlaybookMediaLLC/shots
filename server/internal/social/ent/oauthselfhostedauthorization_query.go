@@ -4,6 +4,7 @@ package ent
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"math"
 
@@ -365,6 +366,12 @@ func (_q *OAuthSelfHostedAuthorizationQuery) prepareQuery(ctx context.Context) e
 			return err
 		}
 		_q.sql = prev
+	}
+	if oauthselfhostedauthorization.Policy == nil {
+		return errors.New("ent: uninitialized oauthselfhostedauthorization.Policy (forgotten import ent/runtime?)")
+	}
+	if err := oauthselfhostedauthorization.Policy.EvalQuery(ctx, _q); err != nil {
+		return err
 	}
 	return nil
 }

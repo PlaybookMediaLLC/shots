@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"time"
 
+	"entgo.io/ent/dialect"
+	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/voicesettings"
@@ -18,6 +20,7 @@ type VoiceSettingsCreate struct {
 	config
 	mutation *VoiceSettingsMutation
 	hooks    []Hook
+	conflict []sql.ConflictOption
 }
 
 // SetVoiceNotes sets the "voice_notes" field.
@@ -117,7 +120,9 @@ func (_c *VoiceSettingsCreate) Mutation() *VoiceSettingsMutation {
 
 // Save creates the VoiceSettings in the database.
 func (_c *VoiceSettingsCreate) Save(ctx context.Context) (*VoiceSettings, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -144,7 +149,7 @@ func (_c *VoiceSettingsCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *VoiceSettingsCreate) defaults() {
+func (_c *VoiceSettingsCreate) defaults() error {
 	if _, ok := _c.mutation.VoiceNotes(); !ok {
 		v := voicesettings.DefaultVoiceNotes
 		_c.mutation.SetVoiceNotes(v)
@@ -162,9 +167,13 @@ func (_c *VoiceSettingsCreate) defaults() {
 		_c.mutation.SetVoiceCommands(v)
 	}
 	if _, ok := _c.mutation.UpdatedAt(); !ok {
+		if voicesettings.DefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized voicesettings.DefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := voicesettings.DefaultUpdatedAt()
 		_c.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -215,6 +224,7 @@ func (_c *VoiceSettingsCreate) createSpec() (*VoiceSettings, *sqlgraph.CreateSpe
 		_node = &VoiceSettings{config: _c.config}
 		_spec = sqlgraph.NewCreateSpec(voicesettings.Table, sqlgraph.NewFieldSpec(voicesettings.FieldID, field.TypeString))
 	)
+	_spec.OnConflict = _c.conflict
 	if id, ok := _c.mutation.ID(); ok {
 		_node.ID = id
 		_spec.ID.Value = id
@@ -246,11 +256,316 @@ func (_c *VoiceSettingsCreate) createSpec() (*VoiceSettings, *sqlgraph.CreateSpe
 	return _node, _spec
 }
 
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.VoiceSettings.Create().
+//		SetVoiceNotes(v).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.VoiceSettingsUpsert) {
+//			SetVoiceNotes(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *VoiceSettingsCreate) OnConflict(opts ...sql.ConflictOption) *VoiceSettingsUpsertOne {
+	_c.conflict = opts
+	return &VoiceSettingsUpsertOne{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.VoiceSettings.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *VoiceSettingsCreate) OnConflictColumns(columns ...string) *VoiceSettingsUpsertOne {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &VoiceSettingsUpsertOne{
+		create: _c,
+	}
+}
+
+type (
+	// VoiceSettingsUpsertOne is the builder for "upsert"-ing
+	//  one VoiceSettings node.
+	VoiceSettingsUpsertOne struct {
+		create *VoiceSettingsCreate
+	}
+
+	// VoiceSettingsUpsert is the "OnConflict" setter.
+	VoiceSettingsUpsert struct {
+		*sql.UpdateSet
+	}
+)
+
+// SetVoiceNotes sets the "voice_notes" field.
+func (u *VoiceSettingsUpsert) SetVoiceNotes(v bool) *VoiceSettingsUpsert {
+	u.Set(voicesettings.FieldVoiceNotes, v)
+	return u
+}
+
+// UpdateVoiceNotes sets the "voice_notes" field to the value that was provided on create.
+func (u *VoiceSettingsUpsert) UpdateVoiceNotes() *VoiceSettingsUpsert {
+	u.SetExcluded(voicesettings.FieldVoiceNotes)
+	return u
+}
+
+// SetAudioUpload sets the "audio_upload" field.
+func (u *VoiceSettingsUpsert) SetAudioUpload(v bool) *VoiceSettingsUpsert {
+	u.Set(voicesettings.FieldAudioUpload, v)
+	return u
+}
+
+// UpdateAudioUpload sets the "audio_upload" field to the value that was provided on create.
+func (u *VoiceSettingsUpsert) UpdateAudioUpload() *VoiceSettingsUpsert {
+	u.SetExcluded(voicesettings.FieldAudioUpload)
+	return u
+}
+
+// SetDraftGeneration sets the "draft_generation" field.
+func (u *VoiceSettingsUpsert) SetDraftGeneration(v bool) *VoiceSettingsUpsert {
+	u.Set(voicesettings.FieldDraftGeneration, v)
+	return u
+}
+
+// UpdateDraftGeneration sets the "draft_generation" field to the value that was provided on create.
+func (u *VoiceSettingsUpsert) UpdateDraftGeneration() *VoiceSettingsUpsert {
+	u.SetExcluded(voicesettings.FieldDraftGeneration)
+	return u
+}
+
+// SetVoiceCommands sets the "voice_commands" field.
+func (u *VoiceSettingsUpsert) SetVoiceCommands(v bool) *VoiceSettingsUpsert {
+	u.Set(voicesettings.FieldVoiceCommands, v)
+	return u
+}
+
+// UpdateVoiceCommands sets the "voice_commands" field to the value that was provided on create.
+func (u *VoiceSettingsUpsert) UpdateVoiceCommands() *VoiceSettingsUpsert {
+	u.SetExcluded(voicesettings.FieldVoiceCommands)
+	return u
+}
+
+// SetUpdatedByUserID sets the "updated_by_user_id" field.
+func (u *VoiceSettingsUpsert) SetUpdatedByUserID(v string) *VoiceSettingsUpsert {
+	u.Set(voicesettings.FieldUpdatedByUserID, v)
+	return u
+}
+
+// UpdateUpdatedByUserID sets the "updated_by_user_id" field to the value that was provided on create.
+func (u *VoiceSettingsUpsert) UpdateUpdatedByUserID() *VoiceSettingsUpsert {
+	u.SetExcluded(voicesettings.FieldUpdatedByUserID)
+	return u
+}
+
+// ClearUpdatedByUserID clears the value of the "updated_by_user_id" field.
+func (u *VoiceSettingsUpsert) ClearUpdatedByUserID() *VoiceSettingsUpsert {
+	u.SetNull(voicesettings.FieldUpdatedByUserID)
+	return u
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *VoiceSettingsUpsert) SetUpdatedAt(v time.Time) *VoiceSettingsUpsert {
+	u.Set(voicesettings.FieldUpdatedAt, v)
+	return u
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *VoiceSettingsUpsert) UpdateUpdatedAt() *VoiceSettingsUpsert {
+	u.SetExcluded(voicesettings.FieldUpdatedAt)
+	return u
+}
+
+// UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
+// Using this option is equivalent to using:
+//
+//	client.VoiceSettings.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(voicesettings.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *VoiceSettingsUpsertOne) UpdateNewValues() *VoiceSettingsUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		if _, exists := u.create.mutation.ID(); exists {
+			s.SetIgnore(voicesettings.FieldID)
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.VoiceSettings.Create().
+//	    OnConflict(sql.ResolveWithIgnore()).
+//	    Exec(ctx)
+func (u *VoiceSettingsUpsertOne) Ignore() *VoiceSettingsUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *VoiceSettingsUpsertOne) DoNothing() *VoiceSettingsUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the VoiceSettingsCreate.OnConflict
+// documentation for more info.
+func (u *VoiceSettingsUpsertOne) Update(set func(*VoiceSettingsUpsert)) *VoiceSettingsUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&VoiceSettingsUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetVoiceNotes sets the "voice_notes" field.
+func (u *VoiceSettingsUpsertOne) SetVoiceNotes(v bool) *VoiceSettingsUpsertOne {
+	return u.Update(func(s *VoiceSettingsUpsert) {
+		s.SetVoiceNotes(v)
+	})
+}
+
+// UpdateVoiceNotes sets the "voice_notes" field to the value that was provided on create.
+func (u *VoiceSettingsUpsertOne) UpdateVoiceNotes() *VoiceSettingsUpsertOne {
+	return u.Update(func(s *VoiceSettingsUpsert) {
+		s.UpdateVoiceNotes()
+	})
+}
+
+// SetAudioUpload sets the "audio_upload" field.
+func (u *VoiceSettingsUpsertOne) SetAudioUpload(v bool) *VoiceSettingsUpsertOne {
+	return u.Update(func(s *VoiceSettingsUpsert) {
+		s.SetAudioUpload(v)
+	})
+}
+
+// UpdateAudioUpload sets the "audio_upload" field to the value that was provided on create.
+func (u *VoiceSettingsUpsertOne) UpdateAudioUpload() *VoiceSettingsUpsertOne {
+	return u.Update(func(s *VoiceSettingsUpsert) {
+		s.UpdateAudioUpload()
+	})
+}
+
+// SetDraftGeneration sets the "draft_generation" field.
+func (u *VoiceSettingsUpsertOne) SetDraftGeneration(v bool) *VoiceSettingsUpsertOne {
+	return u.Update(func(s *VoiceSettingsUpsert) {
+		s.SetDraftGeneration(v)
+	})
+}
+
+// UpdateDraftGeneration sets the "draft_generation" field to the value that was provided on create.
+func (u *VoiceSettingsUpsertOne) UpdateDraftGeneration() *VoiceSettingsUpsertOne {
+	return u.Update(func(s *VoiceSettingsUpsert) {
+		s.UpdateDraftGeneration()
+	})
+}
+
+// SetVoiceCommands sets the "voice_commands" field.
+func (u *VoiceSettingsUpsertOne) SetVoiceCommands(v bool) *VoiceSettingsUpsertOne {
+	return u.Update(func(s *VoiceSettingsUpsert) {
+		s.SetVoiceCommands(v)
+	})
+}
+
+// UpdateVoiceCommands sets the "voice_commands" field to the value that was provided on create.
+func (u *VoiceSettingsUpsertOne) UpdateVoiceCommands() *VoiceSettingsUpsertOne {
+	return u.Update(func(s *VoiceSettingsUpsert) {
+		s.UpdateVoiceCommands()
+	})
+}
+
+// SetUpdatedByUserID sets the "updated_by_user_id" field.
+func (u *VoiceSettingsUpsertOne) SetUpdatedByUserID(v string) *VoiceSettingsUpsertOne {
+	return u.Update(func(s *VoiceSettingsUpsert) {
+		s.SetUpdatedByUserID(v)
+	})
+}
+
+// UpdateUpdatedByUserID sets the "updated_by_user_id" field to the value that was provided on create.
+func (u *VoiceSettingsUpsertOne) UpdateUpdatedByUserID() *VoiceSettingsUpsertOne {
+	return u.Update(func(s *VoiceSettingsUpsert) {
+		s.UpdateUpdatedByUserID()
+	})
+}
+
+// ClearUpdatedByUserID clears the value of the "updated_by_user_id" field.
+func (u *VoiceSettingsUpsertOne) ClearUpdatedByUserID() *VoiceSettingsUpsertOne {
+	return u.Update(func(s *VoiceSettingsUpsert) {
+		s.ClearUpdatedByUserID()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *VoiceSettingsUpsertOne) SetUpdatedAt(v time.Time) *VoiceSettingsUpsertOne {
+	return u.Update(func(s *VoiceSettingsUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *VoiceSettingsUpsertOne) UpdateUpdatedAt() *VoiceSettingsUpsertOne {
+	return u.Update(func(s *VoiceSettingsUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *VoiceSettingsUpsertOne) Exec(ctx context.Context) error {
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for VoiceSettingsCreate.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *VoiceSettingsUpsertOne) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// Exec executes the UPSERT query and returns the inserted/updated ID.
+func (u *VoiceSettingsUpsertOne) ID(ctx context.Context) (id string, err error) {
+	if u.create.driver.Dialect() == dialect.MySQL {
+		// In case of "ON CONFLICT", there is no way to get back non-numeric ID
+		// fields from the database since MySQL does not support the RETURNING clause.
+		return id, errors.New("ent: VoiceSettingsUpsertOne.ID is not supported by MySQL driver. Use VoiceSettingsUpsertOne.Exec instead")
+	}
+	node, err := u.create.Save(ctx)
+	if err != nil {
+		return id, err
+	}
+	return node.ID, nil
+}
+
+// IDX is like ID, but panics if an error occurs.
+func (u *VoiceSettingsUpsertOne) IDX(ctx context.Context) string {
+	id, err := u.ID(ctx)
+	if err != nil {
+		panic(err)
+	}
+	return id
+}
+
 // VoiceSettingsCreateBulk is the builder for creating many VoiceSettings entities in bulk.
 type VoiceSettingsCreateBulk struct {
 	config
 	err      error
 	builders []*VoiceSettingsCreate
+	conflict []sql.ConflictOption
 }
 
 // Save creates the VoiceSettings entities in the database.
@@ -280,6 +595,7 @@ func (_c *VoiceSettingsCreateBulk) Save(ctx context.Context) ([]*VoiceSettings, 
 					_, err = mutators[i+1].Mutate(root, _c.builders[i+1].mutation)
 				} else {
 					spec := &sqlgraph.BatchCreateSpec{Nodes: specs}
+					spec.OnConflict = _c.conflict
 					// Invoke the actual operation on the latest mutation in the chain.
 					if err = sqlgraph.BatchCreate(ctx, _c.driver, spec); err != nil {
 						if sqlgraph.IsConstraintError(err) {
@@ -326,6 +642,211 @@ func (_c *VoiceSettingsCreateBulk) Exec(ctx context.Context) error {
 // ExecX is like Exec, but panics if an error occurs.
 func (_c *VoiceSettingsCreateBulk) ExecX(ctx context.Context) {
 	if err := _c.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.VoiceSettings.CreateBulk(builders...).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.VoiceSettingsUpsert) {
+//			SetVoiceNotes(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *VoiceSettingsCreateBulk) OnConflict(opts ...sql.ConflictOption) *VoiceSettingsUpsertBulk {
+	_c.conflict = opts
+	return &VoiceSettingsUpsertBulk{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.VoiceSettings.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *VoiceSettingsCreateBulk) OnConflictColumns(columns ...string) *VoiceSettingsUpsertBulk {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &VoiceSettingsUpsertBulk{
+		create: _c,
+	}
+}
+
+// VoiceSettingsUpsertBulk is the builder for "upsert"-ing
+// a bulk of VoiceSettings nodes.
+type VoiceSettingsUpsertBulk struct {
+	create *VoiceSettingsCreateBulk
+}
+
+// UpdateNewValues updates the mutable fields using the new values that
+// were set on create. Using this option is equivalent to using:
+//
+//	client.VoiceSettings.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(voicesettings.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *VoiceSettingsUpsertBulk) UpdateNewValues() *VoiceSettingsUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		for _, b := range u.create.builders {
+			if _, exists := b.mutation.ID(); exists {
+				s.SetIgnore(voicesettings.FieldID)
+			}
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.VoiceSettings.Create().
+//		OnConflict(sql.ResolveWithIgnore()).
+//		Exec(ctx)
+func (u *VoiceSettingsUpsertBulk) Ignore() *VoiceSettingsUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *VoiceSettingsUpsertBulk) DoNothing() *VoiceSettingsUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the VoiceSettingsCreateBulk.OnConflict
+// documentation for more info.
+func (u *VoiceSettingsUpsertBulk) Update(set func(*VoiceSettingsUpsert)) *VoiceSettingsUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&VoiceSettingsUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetVoiceNotes sets the "voice_notes" field.
+func (u *VoiceSettingsUpsertBulk) SetVoiceNotes(v bool) *VoiceSettingsUpsertBulk {
+	return u.Update(func(s *VoiceSettingsUpsert) {
+		s.SetVoiceNotes(v)
+	})
+}
+
+// UpdateVoiceNotes sets the "voice_notes" field to the value that was provided on create.
+func (u *VoiceSettingsUpsertBulk) UpdateVoiceNotes() *VoiceSettingsUpsertBulk {
+	return u.Update(func(s *VoiceSettingsUpsert) {
+		s.UpdateVoiceNotes()
+	})
+}
+
+// SetAudioUpload sets the "audio_upload" field.
+func (u *VoiceSettingsUpsertBulk) SetAudioUpload(v bool) *VoiceSettingsUpsertBulk {
+	return u.Update(func(s *VoiceSettingsUpsert) {
+		s.SetAudioUpload(v)
+	})
+}
+
+// UpdateAudioUpload sets the "audio_upload" field to the value that was provided on create.
+func (u *VoiceSettingsUpsertBulk) UpdateAudioUpload() *VoiceSettingsUpsertBulk {
+	return u.Update(func(s *VoiceSettingsUpsert) {
+		s.UpdateAudioUpload()
+	})
+}
+
+// SetDraftGeneration sets the "draft_generation" field.
+func (u *VoiceSettingsUpsertBulk) SetDraftGeneration(v bool) *VoiceSettingsUpsertBulk {
+	return u.Update(func(s *VoiceSettingsUpsert) {
+		s.SetDraftGeneration(v)
+	})
+}
+
+// UpdateDraftGeneration sets the "draft_generation" field to the value that was provided on create.
+func (u *VoiceSettingsUpsertBulk) UpdateDraftGeneration() *VoiceSettingsUpsertBulk {
+	return u.Update(func(s *VoiceSettingsUpsert) {
+		s.UpdateDraftGeneration()
+	})
+}
+
+// SetVoiceCommands sets the "voice_commands" field.
+func (u *VoiceSettingsUpsertBulk) SetVoiceCommands(v bool) *VoiceSettingsUpsertBulk {
+	return u.Update(func(s *VoiceSettingsUpsert) {
+		s.SetVoiceCommands(v)
+	})
+}
+
+// UpdateVoiceCommands sets the "voice_commands" field to the value that was provided on create.
+func (u *VoiceSettingsUpsertBulk) UpdateVoiceCommands() *VoiceSettingsUpsertBulk {
+	return u.Update(func(s *VoiceSettingsUpsert) {
+		s.UpdateVoiceCommands()
+	})
+}
+
+// SetUpdatedByUserID sets the "updated_by_user_id" field.
+func (u *VoiceSettingsUpsertBulk) SetUpdatedByUserID(v string) *VoiceSettingsUpsertBulk {
+	return u.Update(func(s *VoiceSettingsUpsert) {
+		s.SetUpdatedByUserID(v)
+	})
+}
+
+// UpdateUpdatedByUserID sets the "updated_by_user_id" field to the value that was provided on create.
+func (u *VoiceSettingsUpsertBulk) UpdateUpdatedByUserID() *VoiceSettingsUpsertBulk {
+	return u.Update(func(s *VoiceSettingsUpsert) {
+		s.UpdateUpdatedByUserID()
+	})
+}
+
+// ClearUpdatedByUserID clears the value of the "updated_by_user_id" field.
+func (u *VoiceSettingsUpsertBulk) ClearUpdatedByUserID() *VoiceSettingsUpsertBulk {
+	return u.Update(func(s *VoiceSettingsUpsert) {
+		s.ClearUpdatedByUserID()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *VoiceSettingsUpsertBulk) SetUpdatedAt(v time.Time) *VoiceSettingsUpsertBulk {
+	return u.Update(func(s *VoiceSettingsUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *VoiceSettingsUpsertBulk) UpdateUpdatedAt() *VoiceSettingsUpsertBulk {
+	return u.Update(func(s *VoiceSettingsUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *VoiceSettingsUpsertBulk) Exec(ctx context.Context) error {
+	if u.create.err != nil {
+		return u.create.err
+	}
+	for i, b := range u.create.builders {
+		if len(b.conflict) != 0 {
+			return fmt.Errorf("ent: OnConflict was set for builder %d. Set it on the VoiceSettingsCreateBulk instead", i)
+		}
+	}
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for VoiceSettingsCreateBulk.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *VoiceSettingsUpsertBulk) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
 		panic(err)
 	}
 }

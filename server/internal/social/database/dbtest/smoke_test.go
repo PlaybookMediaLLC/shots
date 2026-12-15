@@ -1,7 +1,6 @@
 package dbtest_test
 
 import (
-	"context"
 	"encoding/json"
 	"strings"
 	"testing"
@@ -16,7 +15,7 @@ import (
 // serialize the way Prisma does.
 func TestEntMatchesPrismaSchema(t *testing.T) {
 	client := dbtest.Open(t)
-	ctx := context.Background()
+	ctx := dbtest.SystemContext("dbtest:smoke")
 	org := client.Organization.Create().SetName("Acme").SaveX(ctx)
 	user := client.User.Create().SetEmail("a@b.c").SetProviderName("LOCAL").SetTimezone(0).SetPassword("secret").SaveX(ctx)
 	client.UserOrganization.Create().SetOrganization(org).SetUser(user).SetRole("ADMIN").SaveX(ctx)
@@ -26,7 +25,7 @@ func TestEntMatchesPrismaSchema(t *testing.T) {
 	p := client.Post.Create().SetOrganization(org).SetIntegration(integration).SetContent("hi").SetGroup("g").
 		SetPublishDate(time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)).SaveX(ctx)
 	client.TagsPosts.Create().SetPostID(p.ID).SetTagID(tag.ID).SaveX(ctx)
-	webhook := client.Webhooks.Create().SetName("w").SetURL("https://x").SetOrganization(org).SaveX(ctx)
+	webhook := client.Webhooks.Create().SetName("w").SetURL("https://hooks.example.com").SetOrganization(org).SaveX(ctx)
 	client.IntegrationsWebhooks.Create().SetIntegrationID(integration.ID).SetWebhookID(webhook.ID).SaveX(ctx)
 
 	loaded := client.Post.Query().Where(post.ID(p.ID)).WithIntegration().WithTags(func(q *ent.TagsPostsQuery) { q.WithTag() }).OnlyX(ctx)

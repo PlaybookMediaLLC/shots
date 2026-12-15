@@ -5,7 +5,9 @@ package voicenote
 import (
 	"time"
 
+	"entgo.io/ent"
 	"entgo.io/ent/dialect/sql"
+	"entgo.io/ent/dialect/sql/sqlgraph"
 )
 
 const (
@@ -47,8 +49,35 @@ const (
 	FieldCreatedAt = "createdAt"
 	// FieldUpdatedAt holds the string denoting the updated_at field in the database.
 	FieldUpdatedAt = "updatedAt"
+	// EdgeTranscriptRevisions holds the string denoting the transcript_revisions edge name in mutations.
+	EdgeTranscriptRevisions = "transcript_revisions"
+	// EdgeCurrentTranscriptRevision holds the string denoting the current_transcript_revision edge name in mutations.
+	EdgeCurrentTranscriptRevision = "current_transcript_revision"
+	// EdgeAudioRuns holds the string denoting the audio_runs edge name in mutations.
+	EdgeAudioRuns = "audio_runs"
 	// Table holds the table name of the voicenote in the database.
 	Table = "voice_note"
+	// TranscriptRevisionsTable is the table that holds the transcript_revisions relation/edge.
+	TranscriptRevisionsTable = "voice_transcript_revision"
+	// TranscriptRevisionsInverseTable is the table name for the VoiceTranscriptRevision entity.
+	// It exists in this package in order to avoid circular dependency with the "voicetranscriptrevision" package.
+	TranscriptRevisionsInverseTable = "voice_transcript_revision"
+	// TranscriptRevisionsColumn is the table column denoting the transcript_revisions relation/edge.
+	TranscriptRevisionsColumn = "noteId"
+	// CurrentTranscriptRevisionTable is the table that holds the current_transcript_revision relation/edge.
+	CurrentTranscriptRevisionTable = "voice_note"
+	// CurrentTranscriptRevisionInverseTable is the table name for the VoiceTranscriptRevision entity.
+	// It exists in this package in order to avoid circular dependency with the "voicetranscriptrevision" package.
+	CurrentTranscriptRevisionInverseTable = "voice_transcript_revision"
+	// CurrentTranscriptRevisionColumn is the table column denoting the current_transcript_revision relation/edge.
+	CurrentTranscriptRevisionColumn = "currentTranscriptRevisionId"
+	// AudioRunsTable is the table that holds the audio_runs relation/edge.
+	AudioRunsTable = "voice_audio_run"
+	// AudioRunsInverseTable is the table name for the VoiceAudioRun entity.
+	// It exists in this package in order to avoid circular dependency with the "voiceaudiorun" package.
+	AudioRunsInverseTable = "voice_audio_run"
+	// AudioRunsColumn is the table column denoting the audio_runs relation/edge.
+	AudioRunsColumn = "noteId"
 )
 
 // Columns holds all SQL columns for voicenote fields.
@@ -83,7 +112,14 @@ func ValidColumn(column string) bool {
 	return false
 }
 
+// Note that the variables below are initialized by the runtime
+// package on the initialization of the application. Therefore,
+// it should be imported in the main as follows:
+//
+//	import _ "github.com/PlaybookMediaLLC/screenshot-studio/services/ent/runtime"
 var (
+	Hooks  [1]ent.Hook
+	Policy ent.Policy
 	// DefaultTitle holds the default value on creation for the "title" field.
 	DefaultTitle string
 	// DefaultReceivedAt holds the default value on creation for the "received_at" field.
@@ -191,4 +227,60 @@ func ByCreatedAt(opts ...sql.OrderTermOption) OrderOption {
 // ByUpdatedAt orders the results by the updated_at field.
 func ByUpdatedAt(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldUpdatedAt, opts...).ToFunc()
+}
+
+// ByTranscriptRevisionsCount orders the results by transcript_revisions count.
+func ByTranscriptRevisionsCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newTranscriptRevisionsStep(), opts...)
+	}
+}
+
+// ByTranscriptRevisions orders the results by transcript_revisions terms.
+func ByTranscriptRevisions(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newTranscriptRevisionsStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
+
+// ByCurrentTranscriptRevisionField orders the results by current_transcript_revision field.
+func ByCurrentTranscriptRevisionField(field string, opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newCurrentTranscriptRevisionStep(), sql.OrderByField(field, opts...))
+	}
+}
+
+// ByAudioRunsCount orders the results by audio_runs count.
+func ByAudioRunsCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newAudioRunsStep(), opts...)
+	}
+}
+
+// ByAudioRuns orders the results by audio_runs terms.
+func ByAudioRuns(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newAudioRunsStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
+func newTranscriptRevisionsStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(TranscriptRevisionsInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, TranscriptRevisionsTable, TranscriptRevisionsColumn),
+	)
+}
+func newCurrentTranscriptRevisionStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(CurrentTranscriptRevisionInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.M2O, false, CurrentTranscriptRevisionTable, CurrentTranscriptRevisionColumn),
+	)
+}
+func newAudioRunsStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(AudioRunsInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, AudioRunsTable, AudioRunsColumn),
+	)
 }

@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"time"
 
+	"entgo.io/ent/dialect"
+	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/communicationrecipient"
@@ -18,6 +20,7 @@ type CommunicationRecipientCreate struct {
 	config
 	mutation *CommunicationRecipientMutation
 	hooks    []Hook
+	conflict []sql.ConflictOption
 }
 
 // SetOrganizationID sets the "organization_id" field.
@@ -121,7 +124,9 @@ func (_c *CommunicationRecipientCreate) Mutation() *CommunicationRecipientMutati
 
 // Save creates the CommunicationRecipient in the database.
 func (_c *CommunicationRecipientCreate) Save(ctx context.Context) (*CommunicationRecipient, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -148,11 +153,15 @@ func (_c *CommunicationRecipientCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *CommunicationRecipientCreate) defaults() {
+func (_c *CommunicationRecipientCreate) defaults() error {
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if communicationrecipient.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized communicationrecipient.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := communicationrecipient.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -200,6 +209,7 @@ func (_c *CommunicationRecipientCreate) createSpec() (*CommunicationRecipient, *
 		_node = &CommunicationRecipient{config: _c.config}
 		_spec = sqlgraph.NewCreateSpec(communicationrecipient.Table, sqlgraph.NewFieldSpec(communicationrecipient.FieldID, field.TypeString))
 	)
+	_spec.OnConflict = _c.conflict
 	if id, ok := _c.mutation.ID(); ok {
 		_node.ID = id
 		_spec.ID.Value = id
@@ -239,11 +249,338 @@ func (_c *CommunicationRecipientCreate) createSpec() (*CommunicationRecipient, *
 	return _node, _spec
 }
 
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.CommunicationRecipient.Create().
+//		SetOrganizationID(v).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.CommunicationRecipientUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *CommunicationRecipientCreate) OnConflict(opts ...sql.ConflictOption) *CommunicationRecipientUpsertOne {
+	_c.conflict = opts
+	return &CommunicationRecipientUpsertOne{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.CommunicationRecipient.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *CommunicationRecipientCreate) OnConflictColumns(columns ...string) *CommunicationRecipientUpsertOne {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &CommunicationRecipientUpsertOne{
+		create: _c,
+	}
+}
+
+type (
+	// CommunicationRecipientUpsertOne is the builder for "upsert"-ing
+	//  one CommunicationRecipient node.
+	CommunicationRecipientUpsertOne struct {
+		create *CommunicationRecipientCreate
+	}
+
+	// CommunicationRecipientUpsert is the "OnConflict" setter.
+	CommunicationRecipientUpsert struct {
+		*sql.UpdateSet
+	}
+)
+
+// SetSubscriberID sets the "subscriber_id" field.
+func (u *CommunicationRecipientUpsert) SetSubscriberID(v string) *CommunicationRecipientUpsert {
+	u.Set(communicationrecipient.FieldSubscriberID, v)
+	return u
+}
+
+// UpdateSubscriberID sets the "subscriber_id" field to the value that was provided on create.
+func (u *CommunicationRecipientUpsert) UpdateSubscriberID() *CommunicationRecipientUpsert {
+	u.SetExcluded(communicationrecipient.FieldSubscriberID)
+	return u
+}
+
+// ClearSubscriberID clears the value of the "subscriber_id" field.
+func (u *CommunicationRecipientUpsert) ClearSubscriberID() *CommunicationRecipientUpsert {
+	u.SetNull(communicationrecipient.FieldSubscriberID)
+	return u
+}
+
+// SetEmail sets the "email" field.
+func (u *CommunicationRecipientUpsert) SetEmail(v string) *CommunicationRecipientUpsert {
+	u.Set(communicationrecipient.FieldEmail, v)
+	return u
+}
+
+// UpdateEmail sets the "email" field to the value that was provided on create.
+func (u *CommunicationRecipientUpsert) UpdateEmail() *CommunicationRecipientUpsert {
+	u.SetExcluded(communicationrecipient.FieldEmail)
+	return u
+}
+
+// SetDeliveredAt sets the "delivered_at" field.
+func (u *CommunicationRecipientUpsert) SetDeliveredAt(v time.Time) *CommunicationRecipientUpsert {
+	u.Set(communicationrecipient.FieldDeliveredAt, v)
+	return u
+}
+
+// UpdateDeliveredAt sets the "delivered_at" field to the value that was provided on create.
+func (u *CommunicationRecipientUpsert) UpdateDeliveredAt() *CommunicationRecipientUpsert {
+	u.SetExcluded(communicationrecipient.FieldDeliveredAt)
+	return u
+}
+
+// ClearDeliveredAt clears the value of the "delivered_at" field.
+func (u *CommunicationRecipientUpsert) ClearDeliveredAt() *CommunicationRecipientUpsert {
+	u.SetNull(communicationrecipient.FieldDeliveredAt)
+	return u
+}
+
+// SetProviderMessageID sets the "provider_message_id" field.
+func (u *CommunicationRecipientUpsert) SetProviderMessageID(v string) *CommunicationRecipientUpsert {
+	u.Set(communicationrecipient.FieldProviderMessageID, v)
+	return u
+}
+
+// UpdateProviderMessageID sets the "provider_message_id" field to the value that was provided on create.
+func (u *CommunicationRecipientUpsert) UpdateProviderMessageID() *CommunicationRecipientUpsert {
+	u.SetExcluded(communicationrecipient.FieldProviderMessageID)
+	return u
+}
+
+// ClearProviderMessageID clears the value of the "provider_message_id" field.
+func (u *CommunicationRecipientUpsert) ClearProviderMessageID() *CommunicationRecipientUpsert {
+	u.SetNull(communicationrecipient.FieldProviderMessageID)
+	return u
+}
+
+// SetFailureCode sets the "failure_code" field.
+func (u *CommunicationRecipientUpsert) SetFailureCode(v string) *CommunicationRecipientUpsert {
+	u.Set(communicationrecipient.FieldFailureCode, v)
+	return u
+}
+
+// UpdateFailureCode sets the "failure_code" field to the value that was provided on create.
+func (u *CommunicationRecipientUpsert) UpdateFailureCode() *CommunicationRecipientUpsert {
+	u.SetExcluded(communicationrecipient.FieldFailureCode)
+	return u
+}
+
+// ClearFailureCode clears the value of the "failure_code" field.
+func (u *CommunicationRecipientUpsert) ClearFailureCode() *CommunicationRecipientUpsert {
+	u.SetNull(communicationrecipient.FieldFailureCode)
+	return u
+}
+
+// UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
+// Using this option is equivalent to using:
+//
+//	client.CommunicationRecipient.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(communicationrecipient.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *CommunicationRecipientUpsertOne) UpdateNewValues() *CommunicationRecipientUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		if _, exists := u.create.mutation.ID(); exists {
+			s.SetIgnore(communicationrecipient.FieldID)
+		}
+		if _, exists := u.create.mutation.OrganizationID(); exists {
+			s.SetIgnore(communicationrecipient.FieldOrganizationID)
+		}
+		if _, exists := u.create.mutation.CustomerCommunicationID(); exists {
+			s.SetIgnore(communicationrecipient.FieldCustomerCommunicationID)
+		}
+		if _, exists := u.create.mutation.CreatedAt(); exists {
+			s.SetIgnore(communicationrecipient.FieldCreatedAt)
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.CommunicationRecipient.Create().
+//	    OnConflict(sql.ResolveWithIgnore()).
+//	    Exec(ctx)
+func (u *CommunicationRecipientUpsertOne) Ignore() *CommunicationRecipientUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *CommunicationRecipientUpsertOne) DoNothing() *CommunicationRecipientUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the CommunicationRecipientCreate.OnConflict
+// documentation for more info.
+func (u *CommunicationRecipientUpsertOne) Update(set func(*CommunicationRecipientUpsert)) *CommunicationRecipientUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&CommunicationRecipientUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetSubscriberID sets the "subscriber_id" field.
+func (u *CommunicationRecipientUpsertOne) SetSubscriberID(v string) *CommunicationRecipientUpsertOne {
+	return u.Update(func(s *CommunicationRecipientUpsert) {
+		s.SetSubscriberID(v)
+	})
+}
+
+// UpdateSubscriberID sets the "subscriber_id" field to the value that was provided on create.
+func (u *CommunicationRecipientUpsertOne) UpdateSubscriberID() *CommunicationRecipientUpsertOne {
+	return u.Update(func(s *CommunicationRecipientUpsert) {
+		s.UpdateSubscriberID()
+	})
+}
+
+// ClearSubscriberID clears the value of the "subscriber_id" field.
+func (u *CommunicationRecipientUpsertOne) ClearSubscriberID() *CommunicationRecipientUpsertOne {
+	return u.Update(func(s *CommunicationRecipientUpsert) {
+		s.ClearSubscriberID()
+	})
+}
+
+// SetEmail sets the "email" field.
+func (u *CommunicationRecipientUpsertOne) SetEmail(v string) *CommunicationRecipientUpsertOne {
+	return u.Update(func(s *CommunicationRecipientUpsert) {
+		s.SetEmail(v)
+	})
+}
+
+// UpdateEmail sets the "email" field to the value that was provided on create.
+func (u *CommunicationRecipientUpsertOne) UpdateEmail() *CommunicationRecipientUpsertOne {
+	return u.Update(func(s *CommunicationRecipientUpsert) {
+		s.UpdateEmail()
+	})
+}
+
+// SetDeliveredAt sets the "delivered_at" field.
+func (u *CommunicationRecipientUpsertOne) SetDeliveredAt(v time.Time) *CommunicationRecipientUpsertOne {
+	return u.Update(func(s *CommunicationRecipientUpsert) {
+		s.SetDeliveredAt(v)
+	})
+}
+
+// UpdateDeliveredAt sets the "delivered_at" field to the value that was provided on create.
+func (u *CommunicationRecipientUpsertOne) UpdateDeliveredAt() *CommunicationRecipientUpsertOne {
+	return u.Update(func(s *CommunicationRecipientUpsert) {
+		s.UpdateDeliveredAt()
+	})
+}
+
+// ClearDeliveredAt clears the value of the "delivered_at" field.
+func (u *CommunicationRecipientUpsertOne) ClearDeliveredAt() *CommunicationRecipientUpsertOne {
+	return u.Update(func(s *CommunicationRecipientUpsert) {
+		s.ClearDeliveredAt()
+	})
+}
+
+// SetProviderMessageID sets the "provider_message_id" field.
+func (u *CommunicationRecipientUpsertOne) SetProviderMessageID(v string) *CommunicationRecipientUpsertOne {
+	return u.Update(func(s *CommunicationRecipientUpsert) {
+		s.SetProviderMessageID(v)
+	})
+}
+
+// UpdateProviderMessageID sets the "provider_message_id" field to the value that was provided on create.
+func (u *CommunicationRecipientUpsertOne) UpdateProviderMessageID() *CommunicationRecipientUpsertOne {
+	return u.Update(func(s *CommunicationRecipientUpsert) {
+		s.UpdateProviderMessageID()
+	})
+}
+
+// ClearProviderMessageID clears the value of the "provider_message_id" field.
+func (u *CommunicationRecipientUpsertOne) ClearProviderMessageID() *CommunicationRecipientUpsertOne {
+	return u.Update(func(s *CommunicationRecipientUpsert) {
+		s.ClearProviderMessageID()
+	})
+}
+
+// SetFailureCode sets the "failure_code" field.
+func (u *CommunicationRecipientUpsertOne) SetFailureCode(v string) *CommunicationRecipientUpsertOne {
+	return u.Update(func(s *CommunicationRecipientUpsert) {
+		s.SetFailureCode(v)
+	})
+}
+
+// UpdateFailureCode sets the "failure_code" field to the value that was provided on create.
+func (u *CommunicationRecipientUpsertOne) UpdateFailureCode() *CommunicationRecipientUpsertOne {
+	return u.Update(func(s *CommunicationRecipientUpsert) {
+		s.UpdateFailureCode()
+	})
+}
+
+// ClearFailureCode clears the value of the "failure_code" field.
+func (u *CommunicationRecipientUpsertOne) ClearFailureCode() *CommunicationRecipientUpsertOne {
+	return u.Update(func(s *CommunicationRecipientUpsert) {
+		s.ClearFailureCode()
+	})
+}
+
+// Exec executes the query.
+func (u *CommunicationRecipientUpsertOne) Exec(ctx context.Context) error {
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for CommunicationRecipientCreate.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *CommunicationRecipientUpsertOne) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// Exec executes the UPSERT query and returns the inserted/updated ID.
+func (u *CommunicationRecipientUpsertOne) ID(ctx context.Context) (id string, err error) {
+	if u.create.driver.Dialect() == dialect.MySQL {
+		// In case of "ON CONFLICT", there is no way to get back non-numeric ID
+		// fields from the database since MySQL does not support the RETURNING clause.
+		return id, errors.New("ent: CommunicationRecipientUpsertOne.ID is not supported by MySQL driver. Use CommunicationRecipientUpsertOne.Exec instead")
+	}
+	node, err := u.create.Save(ctx)
+	if err != nil {
+		return id, err
+	}
+	return node.ID, nil
+}
+
+// IDX is like ID, but panics if an error occurs.
+func (u *CommunicationRecipientUpsertOne) IDX(ctx context.Context) string {
+	id, err := u.ID(ctx)
+	if err != nil {
+		panic(err)
+	}
+	return id
+}
+
 // CommunicationRecipientCreateBulk is the builder for creating many CommunicationRecipient entities in bulk.
 type CommunicationRecipientCreateBulk struct {
 	config
 	err      error
 	builders []*CommunicationRecipientCreate
+	conflict []sql.ConflictOption
 }
 
 // Save creates the CommunicationRecipient entities in the database.
@@ -273,6 +610,7 @@ func (_c *CommunicationRecipientCreateBulk) Save(ctx context.Context) ([]*Commun
 					_, err = mutators[i+1].Mutate(root, _c.builders[i+1].mutation)
 				} else {
 					spec := &sqlgraph.BatchCreateSpec{Nodes: specs}
+					spec.OnConflict = _c.conflict
 					// Invoke the actual operation on the latest mutation in the chain.
 					if err = sqlgraph.BatchCreate(ctx, _c.driver, spec); err != nil {
 						if sqlgraph.IsConstraintError(err) {
@@ -319,6 +657,227 @@ func (_c *CommunicationRecipientCreateBulk) Exec(ctx context.Context) error {
 // ExecX is like Exec, but panics if an error occurs.
 func (_c *CommunicationRecipientCreateBulk) ExecX(ctx context.Context) {
 	if err := _c.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.CommunicationRecipient.CreateBulk(builders...).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.CommunicationRecipientUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *CommunicationRecipientCreateBulk) OnConflict(opts ...sql.ConflictOption) *CommunicationRecipientUpsertBulk {
+	_c.conflict = opts
+	return &CommunicationRecipientUpsertBulk{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.CommunicationRecipient.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *CommunicationRecipientCreateBulk) OnConflictColumns(columns ...string) *CommunicationRecipientUpsertBulk {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &CommunicationRecipientUpsertBulk{
+		create: _c,
+	}
+}
+
+// CommunicationRecipientUpsertBulk is the builder for "upsert"-ing
+// a bulk of CommunicationRecipient nodes.
+type CommunicationRecipientUpsertBulk struct {
+	create *CommunicationRecipientCreateBulk
+}
+
+// UpdateNewValues updates the mutable fields using the new values that
+// were set on create. Using this option is equivalent to using:
+//
+//	client.CommunicationRecipient.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(communicationrecipient.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *CommunicationRecipientUpsertBulk) UpdateNewValues() *CommunicationRecipientUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		for _, b := range u.create.builders {
+			if _, exists := b.mutation.ID(); exists {
+				s.SetIgnore(communicationrecipient.FieldID)
+			}
+			if _, exists := b.mutation.OrganizationID(); exists {
+				s.SetIgnore(communicationrecipient.FieldOrganizationID)
+			}
+			if _, exists := b.mutation.CustomerCommunicationID(); exists {
+				s.SetIgnore(communicationrecipient.FieldCustomerCommunicationID)
+			}
+			if _, exists := b.mutation.CreatedAt(); exists {
+				s.SetIgnore(communicationrecipient.FieldCreatedAt)
+			}
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.CommunicationRecipient.Create().
+//		OnConflict(sql.ResolveWithIgnore()).
+//		Exec(ctx)
+func (u *CommunicationRecipientUpsertBulk) Ignore() *CommunicationRecipientUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *CommunicationRecipientUpsertBulk) DoNothing() *CommunicationRecipientUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the CommunicationRecipientCreateBulk.OnConflict
+// documentation for more info.
+func (u *CommunicationRecipientUpsertBulk) Update(set func(*CommunicationRecipientUpsert)) *CommunicationRecipientUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&CommunicationRecipientUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetSubscriberID sets the "subscriber_id" field.
+func (u *CommunicationRecipientUpsertBulk) SetSubscriberID(v string) *CommunicationRecipientUpsertBulk {
+	return u.Update(func(s *CommunicationRecipientUpsert) {
+		s.SetSubscriberID(v)
+	})
+}
+
+// UpdateSubscriberID sets the "subscriber_id" field to the value that was provided on create.
+func (u *CommunicationRecipientUpsertBulk) UpdateSubscriberID() *CommunicationRecipientUpsertBulk {
+	return u.Update(func(s *CommunicationRecipientUpsert) {
+		s.UpdateSubscriberID()
+	})
+}
+
+// ClearSubscriberID clears the value of the "subscriber_id" field.
+func (u *CommunicationRecipientUpsertBulk) ClearSubscriberID() *CommunicationRecipientUpsertBulk {
+	return u.Update(func(s *CommunicationRecipientUpsert) {
+		s.ClearSubscriberID()
+	})
+}
+
+// SetEmail sets the "email" field.
+func (u *CommunicationRecipientUpsertBulk) SetEmail(v string) *CommunicationRecipientUpsertBulk {
+	return u.Update(func(s *CommunicationRecipientUpsert) {
+		s.SetEmail(v)
+	})
+}
+
+// UpdateEmail sets the "email" field to the value that was provided on create.
+func (u *CommunicationRecipientUpsertBulk) UpdateEmail() *CommunicationRecipientUpsertBulk {
+	return u.Update(func(s *CommunicationRecipientUpsert) {
+		s.UpdateEmail()
+	})
+}
+
+// SetDeliveredAt sets the "delivered_at" field.
+func (u *CommunicationRecipientUpsertBulk) SetDeliveredAt(v time.Time) *CommunicationRecipientUpsertBulk {
+	return u.Update(func(s *CommunicationRecipientUpsert) {
+		s.SetDeliveredAt(v)
+	})
+}
+
+// UpdateDeliveredAt sets the "delivered_at" field to the value that was provided on create.
+func (u *CommunicationRecipientUpsertBulk) UpdateDeliveredAt() *CommunicationRecipientUpsertBulk {
+	return u.Update(func(s *CommunicationRecipientUpsert) {
+		s.UpdateDeliveredAt()
+	})
+}
+
+// ClearDeliveredAt clears the value of the "delivered_at" field.
+func (u *CommunicationRecipientUpsertBulk) ClearDeliveredAt() *CommunicationRecipientUpsertBulk {
+	return u.Update(func(s *CommunicationRecipientUpsert) {
+		s.ClearDeliveredAt()
+	})
+}
+
+// SetProviderMessageID sets the "provider_message_id" field.
+func (u *CommunicationRecipientUpsertBulk) SetProviderMessageID(v string) *CommunicationRecipientUpsertBulk {
+	return u.Update(func(s *CommunicationRecipientUpsert) {
+		s.SetProviderMessageID(v)
+	})
+}
+
+// UpdateProviderMessageID sets the "provider_message_id" field to the value that was provided on create.
+func (u *CommunicationRecipientUpsertBulk) UpdateProviderMessageID() *CommunicationRecipientUpsertBulk {
+	return u.Update(func(s *CommunicationRecipientUpsert) {
+		s.UpdateProviderMessageID()
+	})
+}
+
+// ClearProviderMessageID clears the value of the "provider_message_id" field.
+func (u *CommunicationRecipientUpsertBulk) ClearProviderMessageID() *CommunicationRecipientUpsertBulk {
+	return u.Update(func(s *CommunicationRecipientUpsert) {
+		s.ClearProviderMessageID()
+	})
+}
+
+// SetFailureCode sets the "failure_code" field.
+func (u *CommunicationRecipientUpsertBulk) SetFailureCode(v string) *CommunicationRecipientUpsertBulk {
+	return u.Update(func(s *CommunicationRecipientUpsert) {
+		s.SetFailureCode(v)
+	})
+}
+
+// UpdateFailureCode sets the "failure_code" field to the value that was provided on create.
+func (u *CommunicationRecipientUpsertBulk) UpdateFailureCode() *CommunicationRecipientUpsertBulk {
+	return u.Update(func(s *CommunicationRecipientUpsert) {
+		s.UpdateFailureCode()
+	})
+}
+
+// ClearFailureCode clears the value of the "failure_code" field.
+func (u *CommunicationRecipientUpsertBulk) ClearFailureCode() *CommunicationRecipientUpsertBulk {
+	return u.Update(func(s *CommunicationRecipientUpsert) {
+		s.ClearFailureCode()
+	})
+}
+
+// Exec executes the query.
+func (u *CommunicationRecipientUpsertBulk) Exec(ctx context.Context) error {
+	if u.create.err != nil {
+		return u.create.err
+	}
+	for i, b := range u.create.builders {
+		if len(b.conflict) != 0 {
+			return fmt.Errorf("ent: OnConflict was set for builder %d. Set it on the CommunicationRecipientCreateBulk instead", i)
+		}
+	}
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for CommunicationRecipientCreateBulk.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *CommunicationRecipientUpsertBulk) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
 		panic(err)
 	}
 }

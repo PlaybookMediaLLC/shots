@@ -17,8 +17,9 @@ import (
 // PlatformCreativeSetVersionUpdate is the builder for updating PlatformCreativeSetVersion entities.
 type PlatformCreativeSetVersionUpdate struct {
 	config
-	hooks    []Hook
-	mutation *PlatformCreativeSetVersionMutation
+	hooks     []Hook
+	mutation  *PlatformCreativeSetVersionMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the PlatformCreativeSetVersionUpdate builder.
@@ -79,6 +80,12 @@ func (_u *PlatformCreativeSetVersionUpdate) ExecX(ctx context.Context) {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *PlatformCreativeSetVersionUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *PlatformCreativeSetVersionUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *PlatformCreativeSetVersionUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	_spec := sqlgraph.NewUpdateSpec(platformcreativesetversion.Table, platformcreativesetversion.Columns, sqlgraph.NewFieldSpec(platformcreativesetversion.FieldID, field.TypeString))
 	if ps := _u.mutation.predicates; len(ps) > 0 {
@@ -97,6 +104,7 @@ func (_u *PlatformCreativeSetVersionUpdate) sqlSave(ctx context.Context) (_node 
 	if _u.mutation.CreatedByUserIDCleared() {
 		_spec.ClearField(platformcreativesetversion.FieldCreatedByUserID, field.TypeString)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{platformcreativesetversion.Label}
@@ -112,9 +120,10 @@ func (_u *PlatformCreativeSetVersionUpdate) sqlSave(ctx context.Context) (_node 
 // PlatformCreativeSetVersionUpdateOne is the builder for updating a single PlatformCreativeSetVersion entity.
 type PlatformCreativeSetVersionUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *PlatformCreativeSetVersionMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *PlatformCreativeSetVersionMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // SetName sets the "name" field.
@@ -182,6 +191,12 @@ func (_u *PlatformCreativeSetVersionUpdateOne) ExecX(ctx context.Context) {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *PlatformCreativeSetVersionUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *PlatformCreativeSetVersionUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *PlatformCreativeSetVersionUpdateOne) sqlSave(ctx context.Context) (_node *PlatformCreativeSetVersion, err error) {
 	_spec := sqlgraph.NewUpdateSpec(platformcreativesetversion.Table, platformcreativesetversion.Columns, sqlgraph.NewFieldSpec(platformcreativesetversion.FieldID, field.TypeString))
 	id, ok := _u.mutation.ID()
@@ -217,6 +232,7 @@ func (_u *PlatformCreativeSetVersionUpdateOne) sqlSave(ctx context.Context) (_no
 	if _u.mutation.CreatedByUserIDCleared() {
 		_spec.ClearField(platformcreativesetversion.FieldCreatedByUserID, field.TypeString)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &PlatformCreativeSetVersion{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

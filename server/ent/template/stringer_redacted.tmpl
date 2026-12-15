@@ -1,0 +1,41 @@
+{{/* gotype: entgo.io/ent/entc/gen.Graph */}}
+
+{{ define "stringer_redacted" }}
+{{- template "helper/shots_header" $ }}
+
+import (
+	"fmt"
+	"strings"
+)
+{{ range $n := $.Nodes }}
+// GoString implements fmt.GoStringer, redacting all Sensitive fields.
+func (_m *{{ $n.Name }}) GoString() string {
+	if _m == nil {
+		return "(*{{ $n.Name }})(nil)"
+	}
+	var b strings.Builder
+	b.WriteString("{{ $n.Name }}{")
+	{{- if $n.HasOneFieldID }}
+	fmt.Fprintf(&b, "ID:%#v", _m.ID)
+	{{- end }}
+	{{- range $i, $f := $n.Fields }}
+	{{- if or $n.HasOneFieldID (gt $i 0) }}
+	b.WriteString(", ")
+	{{- end }}
+	{{- if $f.Sensitive }}
+	b.WriteString("{{ $f.StructField }}:{{ template "helper/redacted_placeholder" $ }}")
+	{{- else if $f.Nillable }}
+	if _m.{{ $f.StructField }} == nil {
+		b.WriteString("{{ $f.StructField }}:<nil>")
+	} else {
+		fmt.Fprintf(&b, "{{ $f.StructField }}:%#v", *_m.{{ $f.StructField }})
+	}
+	{{- else }}
+	fmt.Fprintf(&b, "{{ $f.StructField }}:%#v", _m.{{ $f.StructField }})
+	{{- end }}
+	{{- end }}
+	b.WriteByte('}')
+	return b.String()
+}
+{{ end }}
+{{ end }}

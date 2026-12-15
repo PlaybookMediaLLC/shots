@@ -23,9 +23,9 @@ func TestRepurposeSeedsOnlyVisibleConfirmedContent(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	connection := w.db.Client.ChannelConnection.Create().SetID(cuid.New()).SetOrganizationID(w.org).SetPlatform("linkedin").SetExternalAccountID("repurpose").SetSecretReference("fixture").SetCreatedByUserID(w.owner.UserID).SetSocialSetID(*source.SocialSetID).SaveX(w.ctx)
+	connection := w.db.Client.ChannelConnection.Create().SetID(cuid.New()).SetOrganizationID(w.org).SetPlatform("linkedin").SetExternalAccountID("repurpose").SetSecretReference("fixture").SetCreatedByUserID(w.owner.UserID).SetSocialSetID(*source.SocialSetID).SaveX(testFixtureCtx(w.ctx))
 	// The canonical receipt confirms one reply, while a second never reached the provider.
-	post := w.db.Client.ScheduledPost.Create().SetID(cuid.New()).SetOrganizationID(w.org).SetChannelConnectionID(connection.ID).SetContentDraftID(source.ID).SetSocialSetID(*source.SocialSetID).SetStatus(scheduledpost.StatusPUBLISHED).SetScheduledFor(time.Now().Add(-time.Hour)).SetPublishedAt(time.Now()).SetCaption("Confirmed root").SetRemotePostID("remote-root").SetIdempotencyKey(cuid.New()).SetReplies([]thread.Reply{{Caption: "Confirmed reply"}, {Caption: "Never delivered"}}).SetThreadProgress(postoptions.ThreadProgress{Posted: 1, LastReplyID: "remote-reply"}).SaveX(w.ctx)
+	post := w.db.Client.ScheduledPost.Create().SetID(cuid.New()).SetOrganizationID(w.org).SetChannelConnectionID(connection.ID).SetContentDraftID(source.ID).SetSocialSetID(*source.SocialSetID).SetStatus(scheduledpost.StatusPUBLISHED).SetScheduledFor(time.Now().Add(-time.Hour)).SetPublishedAt(time.Now()).SetCaption("Confirmed root").SetRemotePostID("remote-root").SetIdempotencyKey(cuid.New()).SetReplies([]thread.Reply{{Caption: "Confirmed reply"}, {Caption: "Never delivered"}}).SetThreadProgress(postoptions.ThreadProgress{Posted: 1, LastReplyID: "remote-reply"}).SaveX(testFixtureCtx(w.ctx))
 	input := ContentDraftInput{Kind: "repurpose", Target: &draftdoc.Target{SourceDraftID: source.ID}}
 	copy, err := w.repo.CreateContentDraft(w.ctx, w.owner, input)
 	if err != nil {
@@ -60,11 +60,11 @@ func TestRepurposeSeedsOnlyVisibleConfirmedContent(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	w.db.Client.ContentDraft.UpdateOneID(source.ID).SetSocialSetID(private.ID).SetStatus(contentdraft.StatusDraft).SaveX(w.ctx)
+	w.db.Client.ContentDraft.UpdateOneID(source.ID).SetSocialSetID(private.ID).SetStatus(contentdraft.StatusDraft).SaveX(testFixtureCtx(w.ctx))
 	if _, err := w.repo.CreateContentDraft(w.ctx, w.actor("writer"), input); !errors.Is(err, publishing.ErrNotFound) {
 		t.Fatal("private source copied", err)
 	}
-	count, err := w.db.Client.ScheduledPost.Query().Where(scheduledpost.ContentDraftID(copy.ID)).Count(w.ctx)
+	count, err := w.db.Client.ScheduledPost.Query().Where(scheduledpost.ContentDraftID(copy.ID)).Count(testFixtureCtx(w.ctx))
 	if err != nil || count != 0 {
 		t.Fatal("repurpose scheduled itself", count, err)
 	}

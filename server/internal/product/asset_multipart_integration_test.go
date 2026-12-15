@@ -102,7 +102,7 @@ func TestLargeUploadsGoInParts(t *testing.T) {
 		if err != nil || record.Status != "UPLOADED" {
 			t.Fatalf("record = %+v, %v", record, err)
 		}
-		row := w.db.Client.Asset.GetX(w.ctx, id)
+		row := w.db.Client.Asset.GetX(testFixtureCtx(w.ctx), id)
 		if row.UploadID != nil || row.DurationMs == nil || *row.DurationMs == 0 || row.Sha256 == nil || *row.Sha256 != fmt.Sprintf("%x", sha256.Sum256(video)) {
 			t.Fatalf("row = %+v", row)
 		}
@@ -124,7 +124,7 @@ func TestLargeUploadsGoInParts(t *testing.T) {
 		if _, err := repo.CompleteAssetUpload(w.ctx, w.owner, id, nil, digests...); err == nil || !strings.Contains(err.Error(), "Part 2") {
 			t.Fatalf("completion = %v", err)
 		}
-		if row := w.db.Client.Asset.GetX(w.ctx, id); row.Status != asset.StatusFAILED {
+		if row := w.db.Client.Asset.GetX(testFixtureCtx(w.ctx), id); row.Status != asset.StatusFAILED {
 			t.Fatalf("status = %s", row.Status)
 		}
 	})

@@ -5,6 +5,7 @@ package ent
 import (
 	"context"
 	"database/sql/driver"
+	"errors"
 	"fmt"
 	"math"
 
@@ -33,6 +34,7 @@ type CommentsQuery struct {
 	withParent       *CommentsQuery
 	withReplies      *CommentsQuery
 	modifiers        []func(*sql.Selector)
+	withNamedReplies map[string]*CommentsQuery
 	// intermediate query (i.e. traversal path).
 	sql  *sql.Selector
 	path func(context.Context) (*sql.Selector, error)
@@ -509,6 +511,12 @@ func (_q *CommentsQuery) prepareQuery(ctx context.Context) error {
 		}
 		_q.sql = prev
 	}
+	if comments.Policy == nil {
+		return errors.New("ent: uninitialized comments.Policy (forgotten import ent/runtime?)")
+	}
+	if err := comments.Policy.EvalQuery(ctx, _q); err != nil {
+		return err
+	}
 	return nil
 }
 
@@ -573,6 +581,13 @@ func (_q *CommentsQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Com
 		if err := _q.loadReplies(ctx, query, nodes,
 			func(n *Comments) { n.Edges.Replies = []*Comments{} },
 			func(n *Comments, e *Comments) { n.Edges.Replies = append(n.Edges.Replies, e) }); err != nil {
+			return nil, err
+		}
+	}
+	for name, query := range _q.withNamedReplies {
+		if err := _q.loadReplies(ctx, query, nodes,
+			func(n *Comments) { n.appendNamedReplies(name) },
+			func(n *Comments, e *Comments) { n.appendNamedReplies(name, e) }); err != nil {
 			return nil, err
 		}
 	}
@@ -864,6 +879,20 @@ func (_q *CommentsQuery) ForShare(opts ...sql.LockOption) *CommentsQuery {
 func (_q *CommentsQuery) Modify(modifiers ...func(s *sql.Selector)) *CommentsSelect {
 	_q.modifiers = append(_q.modifiers, modifiers...)
 	return _q.Select()
+}
+
+// WithNamedReplies tells the query-builder to eager-load the nodes that are connected to the "replies"
+// edge with the given name. The optional arguments are used to configure the query builder of the edge.
+func (_q *CommentsQuery) WithNamedReplies(name string, opts ...func(*CommentsQuery)) *CommentsQuery {
+	query := (&CommentsClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	if _q.withNamedReplies == nil {
+		_q.withNamedReplies = make(map[string]*CommentsQuery)
+	}
+	_q.withNamedReplies[name] = query
+	return _q
 }
 
 // CommentsGroupBy is the group-by builder for Comments entities.

@@ -8,9 +8,12 @@ import (
 	"fmt"
 	"time"
 
+	"entgo.io/ent/dialect"
+	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/auditlog"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/auditoutbox"
 )
 
 // AuditLogCreate is the builder for creating a AuditLog entity.
@@ -18,6 +21,7 @@ type AuditLogCreate struct {
 	config
 	mutation *AuditLogMutation
 	hooks    []Hook
+	conflict []sql.ConflictOption
 }
 
 // SetOrganizationID sets the "organization_id" field.
@@ -174,6 +178,25 @@ func (_c *AuditLogCreate) SetID(v string) *AuditLogCreate {
 	return _c
 }
 
+// SetOutboxID sets the "outbox" edge to the AuditOutbox entity by ID.
+func (_c *AuditLogCreate) SetOutboxID(id string) *AuditLogCreate {
+	_c.mutation.SetOutboxID(id)
+	return _c
+}
+
+// SetNillableOutboxID sets the "outbox" edge to the AuditOutbox entity by ID if the given value is not nil.
+func (_c *AuditLogCreate) SetNillableOutboxID(id *string) *AuditLogCreate {
+	if id != nil {
+		_c = _c.SetOutboxID(*id)
+	}
+	return _c
+}
+
+// SetOutbox sets the "outbox" edge to the AuditOutbox entity.
+func (_c *AuditLogCreate) SetOutbox(v *AuditOutbox) *AuditLogCreate {
+	return _c.SetOutboxID(v.ID)
+}
+
 // Mutation returns the AuditLogMutation object of the builder.
 func (_c *AuditLogCreate) Mutation() *AuditLogMutation {
 	return _c.mutation
@@ -181,7 +204,9 @@ func (_c *AuditLogCreate) Mutation() *AuditLogMutation {
 
 // Save creates the AuditLog in the database.
 func (_c *AuditLogCreate) Save(ctx context.Context) (*AuditLog, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -208,8 +233,11 @@ func (_c *AuditLogCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *AuditLogCreate) defaults() {
+func (_c *AuditLogCreate) defaults() error {
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if auditlog.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized auditlog.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := auditlog.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
@@ -221,6 +249,7 @@ func (_c *AuditLogCreate) defaults() {
 		v := auditlog.DefaultSearchText
 		_c.mutation.SetSearchText(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -290,6 +319,7 @@ func (_c *AuditLogCreate) createSpec() (*AuditLog, *sqlgraph.CreateSpec) {
 		_node = &AuditLog{config: _c.config}
 		_spec = sqlgraph.NewCreateSpec(auditlog.Table, sqlgraph.NewFieldSpec(auditlog.FieldID, field.TypeString))
 	)
+	_spec.OnConflict = _c.conflict
 	if id, ok := _c.mutation.ID(); ok {
 		_node.ID = id
 		_spec.ID.Value = id
@@ -350,7 +380,531 @@ func (_c *AuditLogCreate) createSpec() (*AuditLog, *sqlgraph.CreateSpec) {
 		_spec.SetField(auditlog.FieldSearchText, field.TypeString, value)
 		_node.SearchText = value
 	}
+	if nodes := _c.mutation.OutboxIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2O,
+			Inverse: false,
+			Table:   auditlog.OutboxTable,
+			Columns: []string{auditlog.OutboxColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(auditoutbox.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
 	return _node, _spec
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.AuditLog.Create().
+//		SetOrganizationID(v).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.AuditLogUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *AuditLogCreate) OnConflict(opts ...sql.ConflictOption) *AuditLogUpsertOne {
+	_c.conflict = opts
+	return &AuditLogUpsertOne{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.AuditLog.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *AuditLogCreate) OnConflictColumns(columns ...string) *AuditLogUpsertOne {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &AuditLogUpsertOne{
+		create: _c,
+	}
+}
+
+type (
+	// AuditLogUpsertOne is the builder for "upsert"-ing
+	//  one AuditLog node.
+	AuditLogUpsertOne struct {
+		create *AuditLogCreate
+	}
+
+	// AuditLogUpsert is the "OnConflict" setter.
+	AuditLogUpsert struct {
+		*sql.UpdateSet
+	}
+)
+
+// SetActorType sets the "actor_type" field.
+func (u *AuditLogUpsert) SetActorType(v auditlog.ActorType) *AuditLogUpsert {
+	u.Set(auditlog.FieldActorType, v)
+	return u
+}
+
+// UpdateActorType sets the "actor_type" field to the value that was provided on create.
+func (u *AuditLogUpsert) UpdateActorType() *AuditLogUpsert {
+	u.SetExcluded(auditlog.FieldActorType)
+	return u
+}
+
+// SetActorUserID sets the "actor_user_id" field.
+func (u *AuditLogUpsert) SetActorUserID(v string) *AuditLogUpsert {
+	u.Set(auditlog.FieldActorUserID, v)
+	return u
+}
+
+// UpdateActorUserID sets the "actor_user_id" field to the value that was provided on create.
+func (u *AuditLogUpsert) UpdateActorUserID() *AuditLogUpsert {
+	u.SetExcluded(auditlog.FieldActorUserID)
+	return u
+}
+
+// ClearActorUserID clears the value of the "actor_user_id" field.
+func (u *AuditLogUpsert) ClearActorUserID() *AuditLogUpsert {
+	u.SetNull(auditlog.FieldActorUserID)
+	return u
+}
+
+// SetActorDisplay sets the "actor_display" field.
+func (u *AuditLogUpsert) SetActorDisplay(v string) *AuditLogUpsert {
+	u.Set(auditlog.FieldActorDisplay, v)
+	return u
+}
+
+// UpdateActorDisplay sets the "actor_display" field to the value that was provided on create.
+func (u *AuditLogUpsert) UpdateActorDisplay() *AuditLogUpsert {
+	u.SetExcluded(auditlog.FieldActorDisplay)
+	return u
+}
+
+// ClearActorDisplay clears the value of the "actor_display" field.
+func (u *AuditLogUpsert) ClearActorDisplay() *AuditLogUpsert {
+	u.SetNull(auditlog.FieldActorDisplay)
+	return u
+}
+
+// SetAction sets the "action" field.
+func (u *AuditLogUpsert) SetAction(v string) *AuditLogUpsert {
+	u.Set(auditlog.FieldAction, v)
+	return u
+}
+
+// UpdateAction sets the "action" field to the value that was provided on create.
+func (u *AuditLogUpsert) UpdateAction() *AuditLogUpsert {
+	u.SetExcluded(auditlog.FieldAction)
+	return u
+}
+
+// SetOutcome sets the "outcome" field.
+func (u *AuditLogUpsert) SetOutcome(v auditlog.Outcome) *AuditLogUpsert {
+	u.Set(auditlog.FieldOutcome, v)
+	return u
+}
+
+// UpdateOutcome sets the "outcome" field to the value that was provided on create.
+func (u *AuditLogUpsert) UpdateOutcome() *AuditLogUpsert {
+	u.SetExcluded(auditlog.FieldOutcome)
+	return u
+}
+
+// SetEntityType sets the "entity_type" field.
+func (u *AuditLogUpsert) SetEntityType(v string) *AuditLogUpsert {
+	u.Set(auditlog.FieldEntityType, v)
+	return u
+}
+
+// UpdateEntityType sets the "entity_type" field to the value that was provided on create.
+func (u *AuditLogUpsert) UpdateEntityType() *AuditLogUpsert {
+	u.SetExcluded(auditlog.FieldEntityType)
+	return u
+}
+
+// SetEntityID sets the "entity_id" field.
+func (u *AuditLogUpsert) SetEntityID(v string) *AuditLogUpsert {
+	u.Set(auditlog.FieldEntityID, v)
+	return u
+}
+
+// UpdateEntityID sets the "entity_id" field to the value that was provided on create.
+func (u *AuditLogUpsert) UpdateEntityID() *AuditLogUpsert {
+	u.SetExcluded(auditlog.FieldEntityID)
+	return u
+}
+
+// ClearEntityID clears the value of the "entity_id" field.
+func (u *AuditLogUpsert) ClearEntityID() *AuditLogUpsert {
+	u.SetNull(auditlog.FieldEntityID)
+	return u
+}
+
+// SetIPHash sets the "ip_hash" field.
+func (u *AuditLogUpsert) SetIPHash(v string) *AuditLogUpsert {
+	u.Set(auditlog.FieldIPHash, v)
+	return u
+}
+
+// UpdateIPHash sets the "ip_hash" field to the value that was provided on create.
+func (u *AuditLogUpsert) UpdateIPHash() *AuditLogUpsert {
+	u.SetExcluded(auditlog.FieldIPHash)
+	return u
+}
+
+// ClearIPHash clears the value of the "ip_hash" field.
+func (u *AuditLogUpsert) ClearIPHash() *AuditLogUpsert {
+	u.SetNull(auditlog.FieldIPHash)
+	return u
+}
+
+// SetUserAgentSummary sets the "user_agent_summary" field.
+func (u *AuditLogUpsert) SetUserAgentSummary(v string) *AuditLogUpsert {
+	u.Set(auditlog.FieldUserAgentSummary, v)
+	return u
+}
+
+// UpdateUserAgentSummary sets the "user_agent_summary" field to the value that was provided on create.
+func (u *AuditLogUpsert) UpdateUserAgentSummary() *AuditLogUpsert {
+	u.SetExcluded(auditlog.FieldUserAgentSummary)
+	return u
+}
+
+// ClearUserAgentSummary clears the value of the "user_agent_summary" field.
+func (u *AuditLogUpsert) ClearUserAgentSummary() *AuditLogUpsert {
+	u.SetNull(auditlog.FieldUserAgentSummary)
+	return u
+}
+
+// SetMetadata sets the "metadata" field.
+func (u *AuditLogUpsert) SetMetadata(v map[string]interface{}) *AuditLogUpsert {
+	u.Set(auditlog.FieldMetadata, v)
+	return u
+}
+
+// UpdateMetadata sets the "metadata" field to the value that was provided on create.
+func (u *AuditLogUpsert) UpdateMetadata() *AuditLogUpsert {
+	u.SetExcluded(auditlog.FieldMetadata)
+	return u
+}
+
+// ClearMetadata clears the value of the "metadata" field.
+func (u *AuditLogUpsert) ClearMetadata() *AuditLogUpsert {
+	u.SetNull(auditlog.FieldMetadata)
+	return u
+}
+
+// SetSearchText sets the "search_text" field.
+func (u *AuditLogUpsert) SetSearchText(v string) *AuditLogUpsert {
+	u.Set(auditlog.FieldSearchText, v)
+	return u
+}
+
+// UpdateSearchText sets the "search_text" field to the value that was provided on create.
+func (u *AuditLogUpsert) UpdateSearchText() *AuditLogUpsert {
+	u.SetExcluded(auditlog.FieldSearchText)
+	return u
+}
+
+// UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
+// Using this option is equivalent to using:
+//
+//	client.AuditLog.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(auditlog.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *AuditLogUpsertOne) UpdateNewValues() *AuditLogUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		if _, exists := u.create.mutation.ID(); exists {
+			s.SetIgnore(auditlog.FieldID)
+		}
+		if _, exists := u.create.mutation.OrganizationID(); exists {
+			s.SetIgnore(auditlog.FieldOrganizationID)
+		}
+		if _, exists := u.create.mutation.CreatedAt(); exists {
+			s.SetIgnore(auditlog.FieldCreatedAt)
+		}
+		if _, exists := u.create.mutation.RequestID(); exists {
+			s.SetIgnore(auditlog.FieldRequestID)
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.AuditLog.Create().
+//	    OnConflict(sql.ResolveWithIgnore()).
+//	    Exec(ctx)
+func (u *AuditLogUpsertOne) Ignore() *AuditLogUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *AuditLogUpsertOne) DoNothing() *AuditLogUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the AuditLogCreate.OnConflict
+// documentation for more info.
+func (u *AuditLogUpsertOne) Update(set func(*AuditLogUpsert)) *AuditLogUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&AuditLogUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetActorType sets the "actor_type" field.
+func (u *AuditLogUpsertOne) SetActorType(v auditlog.ActorType) *AuditLogUpsertOne {
+	return u.Update(func(s *AuditLogUpsert) {
+		s.SetActorType(v)
+	})
+}
+
+// UpdateActorType sets the "actor_type" field to the value that was provided on create.
+func (u *AuditLogUpsertOne) UpdateActorType() *AuditLogUpsertOne {
+	return u.Update(func(s *AuditLogUpsert) {
+		s.UpdateActorType()
+	})
+}
+
+// SetActorUserID sets the "actor_user_id" field.
+func (u *AuditLogUpsertOne) SetActorUserID(v string) *AuditLogUpsertOne {
+	return u.Update(func(s *AuditLogUpsert) {
+		s.SetActorUserID(v)
+	})
+}
+
+// UpdateActorUserID sets the "actor_user_id" field to the value that was provided on create.
+func (u *AuditLogUpsertOne) UpdateActorUserID() *AuditLogUpsertOne {
+	return u.Update(func(s *AuditLogUpsert) {
+		s.UpdateActorUserID()
+	})
+}
+
+// ClearActorUserID clears the value of the "actor_user_id" field.
+func (u *AuditLogUpsertOne) ClearActorUserID() *AuditLogUpsertOne {
+	return u.Update(func(s *AuditLogUpsert) {
+		s.ClearActorUserID()
+	})
+}
+
+// SetActorDisplay sets the "actor_display" field.
+func (u *AuditLogUpsertOne) SetActorDisplay(v string) *AuditLogUpsertOne {
+	return u.Update(func(s *AuditLogUpsert) {
+		s.SetActorDisplay(v)
+	})
+}
+
+// UpdateActorDisplay sets the "actor_display" field to the value that was provided on create.
+func (u *AuditLogUpsertOne) UpdateActorDisplay() *AuditLogUpsertOne {
+	return u.Update(func(s *AuditLogUpsert) {
+		s.UpdateActorDisplay()
+	})
+}
+
+// ClearActorDisplay clears the value of the "actor_display" field.
+func (u *AuditLogUpsertOne) ClearActorDisplay() *AuditLogUpsertOne {
+	return u.Update(func(s *AuditLogUpsert) {
+		s.ClearActorDisplay()
+	})
+}
+
+// SetAction sets the "action" field.
+func (u *AuditLogUpsertOne) SetAction(v string) *AuditLogUpsertOne {
+	return u.Update(func(s *AuditLogUpsert) {
+		s.SetAction(v)
+	})
+}
+
+// UpdateAction sets the "action" field to the value that was provided on create.
+func (u *AuditLogUpsertOne) UpdateAction() *AuditLogUpsertOne {
+	return u.Update(func(s *AuditLogUpsert) {
+		s.UpdateAction()
+	})
+}
+
+// SetOutcome sets the "outcome" field.
+func (u *AuditLogUpsertOne) SetOutcome(v auditlog.Outcome) *AuditLogUpsertOne {
+	return u.Update(func(s *AuditLogUpsert) {
+		s.SetOutcome(v)
+	})
+}
+
+// UpdateOutcome sets the "outcome" field to the value that was provided on create.
+func (u *AuditLogUpsertOne) UpdateOutcome() *AuditLogUpsertOne {
+	return u.Update(func(s *AuditLogUpsert) {
+		s.UpdateOutcome()
+	})
+}
+
+// SetEntityType sets the "entity_type" field.
+func (u *AuditLogUpsertOne) SetEntityType(v string) *AuditLogUpsertOne {
+	return u.Update(func(s *AuditLogUpsert) {
+		s.SetEntityType(v)
+	})
+}
+
+// UpdateEntityType sets the "entity_type" field to the value that was provided on create.
+func (u *AuditLogUpsertOne) UpdateEntityType() *AuditLogUpsertOne {
+	return u.Update(func(s *AuditLogUpsert) {
+		s.UpdateEntityType()
+	})
+}
+
+// SetEntityID sets the "entity_id" field.
+func (u *AuditLogUpsertOne) SetEntityID(v string) *AuditLogUpsertOne {
+	return u.Update(func(s *AuditLogUpsert) {
+		s.SetEntityID(v)
+	})
+}
+
+// UpdateEntityID sets the "entity_id" field to the value that was provided on create.
+func (u *AuditLogUpsertOne) UpdateEntityID() *AuditLogUpsertOne {
+	return u.Update(func(s *AuditLogUpsert) {
+		s.UpdateEntityID()
+	})
+}
+
+// ClearEntityID clears the value of the "entity_id" field.
+func (u *AuditLogUpsertOne) ClearEntityID() *AuditLogUpsertOne {
+	return u.Update(func(s *AuditLogUpsert) {
+		s.ClearEntityID()
+	})
+}
+
+// SetIPHash sets the "ip_hash" field.
+func (u *AuditLogUpsertOne) SetIPHash(v string) *AuditLogUpsertOne {
+	return u.Update(func(s *AuditLogUpsert) {
+		s.SetIPHash(v)
+	})
+}
+
+// UpdateIPHash sets the "ip_hash" field to the value that was provided on create.
+func (u *AuditLogUpsertOne) UpdateIPHash() *AuditLogUpsertOne {
+	return u.Update(func(s *AuditLogUpsert) {
+		s.UpdateIPHash()
+	})
+}
+
+// ClearIPHash clears the value of the "ip_hash" field.
+func (u *AuditLogUpsertOne) ClearIPHash() *AuditLogUpsertOne {
+	return u.Update(func(s *AuditLogUpsert) {
+		s.ClearIPHash()
+	})
+}
+
+// SetUserAgentSummary sets the "user_agent_summary" field.
+func (u *AuditLogUpsertOne) SetUserAgentSummary(v string) *AuditLogUpsertOne {
+	return u.Update(func(s *AuditLogUpsert) {
+		s.SetUserAgentSummary(v)
+	})
+}
+
+// UpdateUserAgentSummary sets the "user_agent_summary" field to the value that was provided on create.
+func (u *AuditLogUpsertOne) UpdateUserAgentSummary() *AuditLogUpsertOne {
+	return u.Update(func(s *AuditLogUpsert) {
+		s.UpdateUserAgentSummary()
+	})
+}
+
+// ClearUserAgentSummary clears the value of the "user_agent_summary" field.
+func (u *AuditLogUpsertOne) ClearUserAgentSummary() *AuditLogUpsertOne {
+	return u.Update(func(s *AuditLogUpsert) {
+		s.ClearUserAgentSummary()
+	})
+}
+
+// SetMetadata sets the "metadata" field.
+func (u *AuditLogUpsertOne) SetMetadata(v map[string]interface{}) *AuditLogUpsertOne {
+	return u.Update(func(s *AuditLogUpsert) {
+		s.SetMetadata(v)
+	})
+}
+
+// UpdateMetadata sets the "metadata" field to the value that was provided on create.
+func (u *AuditLogUpsertOne) UpdateMetadata() *AuditLogUpsertOne {
+	return u.Update(func(s *AuditLogUpsert) {
+		s.UpdateMetadata()
+	})
+}
+
+// ClearMetadata clears the value of the "metadata" field.
+func (u *AuditLogUpsertOne) ClearMetadata() *AuditLogUpsertOne {
+	return u.Update(func(s *AuditLogUpsert) {
+		s.ClearMetadata()
+	})
+}
+
+// SetSearchText sets the "search_text" field.
+func (u *AuditLogUpsertOne) SetSearchText(v string) *AuditLogUpsertOne {
+	return u.Update(func(s *AuditLogUpsert) {
+		s.SetSearchText(v)
+	})
+}
+
+// UpdateSearchText sets the "search_text" field to the value that was provided on create.
+func (u *AuditLogUpsertOne) UpdateSearchText() *AuditLogUpsertOne {
+	return u.Update(func(s *AuditLogUpsert) {
+		s.UpdateSearchText()
+	})
+}
+
+// Exec executes the query.
+func (u *AuditLogUpsertOne) Exec(ctx context.Context) error {
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for AuditLogCreate.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *AuditLogUpsertOne) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// Exec executes the UPSERT query and returns the inserted/updated ID.
+func (u *AuditLogUpsertOne) ID(ctx context.Context) (id string, err error) {
+	if u.create.driver.Dialect() == dialect.MySQL {
+		// In case of "ON CONFLICT", there is no way to get back non-numeric ID
+		// fields from the database since MySQL does not support the RETURNING clause.
+		return id, errors.New("ent: AuditLogUpsertOne.ID is not supported by MySQL driver. Use AuditLogUpsertOne.Exec instead")
+	}
+	node, err := u.create.Save(ctx)
+	if err != nil {
+		return id, err
+	}
+	return node.ID, nil
+}
+
+// IDX is like ID, but panics if an error occurs.
+func (u *AuditLogUpsertOne) IDX(ctx context.Context) string {
+	id, err := u.ID(ctx)
+	if err != nil {
+		panic(err)
+	}
+	return id
 }
 
 // AuditLogCreateBulk is the builder for creating many AuditLog entities in bulk.
@@ -358,6 +912,7 @@ type AuditLogCreateBulk struct {
 	config
 	err      error
 	builders []*AuditLogCreate
+	conflict []sql.ConflictOption
 }
 
 // Save creates the AuditLog entities in the database.
@@ -387,6 +942,7 @@ func (_c *AuditLogCreateBulk) Save(ctx context.Context) ([]*AuditLog, error) {
 					_, err = mutators[i+1].Mutate(root, _c.builders[i+1].mutation)
 				} else {
 					spec := &sqlgraph.BatchCreateSpec{Nodes: specs}
+					spec.OnConflict = _c.conflict
 					// Invoke the actual operation on the latest mutation in the chain.
 					if err = sqlgraph.BatchCreate(ctx, _c.driver, spec); err != nil {
 						if sqlgraph.IsConstraintError(err) {
@@ -433,6 +989,325 @@ func (_c *AuditLogCreateBulk) Exec(ctx context.Context) error {
 // ExecX is like Exec, but panics if an error occurs.
 func (_c *AuditLogCreateBulk) ExecX(ctx context.Context) {
 	if err := _c.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.AuditLog.CreateBulk(builders...).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.AuditLogUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *AuditLogCreateBulk) OnConflict(opts ...sql.ConflictOption) *AuditLogUpsertBulk {
+	_c.conflict = opts
+	return &AuditLogUpsertBulk{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.AuditLog.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *AuditLogCreateBulk) OnConflictColumns(columns ...string) *AuditLogUpsertBulk {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &AuditLogUpsertBulk{
+		create: _c,
+	}
+}
+
+// AuditLogUpsertBulk is the builder for "upsert"-ing
+// a bulk of AuditLog nodes.
+type AuditLogUpsertBulk struct {
+	create *AuditLogCreateBulk
+}
+
+// UpdateNewValues updates the mutable fields using the new values that
+// were set on create. Using this option is equivalent to using:
+//
+//	client.AuditLog.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(auditlog.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *AuditLogUpsertBulk) UpdateNewValues() *AuditLogUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		for _, b := range u.create.builders {
+			if _, exists := b.mutation.ID(); exists {
+				s.SetIgnore(auditlog.FieldID)
+			}
+			if _, exists := b.mutation.OrganizationID(); exists {
+				s.SetIgnore(auditlog.FieldOrganizationID)
+			}
+			if _, exists := b.mutation.CreatedAt(); exists {
+				s.SetIgnore(auditlog.FieldCreatedAt)
+			}
+			if _, exists := b.mutation.RequestID(); exists {
+				s.SetIgnore(auditlog.FieldRequestID)
+			}
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.AuditLog.Create().
+//		OnConflict(sql.ResolveWithIgnore()).
+//		Exec(ctx)
+func (u *AuditLogUpsertBulk) Ignore() *AuditLogUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *AuditLogUpsertBulk) DoNothing() *AuditLogUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the AuditLogCreateBulk.OnConflict
+// documentation for more info.
+func (u *AuditLogUpsertBulk) Update(set func(*AuditLogUpsert)) *AuditLogUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&AuditLogUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetActorType sets the "actor_type" field.
+func (u *AuditLogUpsertBulk) SetActorType(v auditlog.ActorType) *AuditLogUpsertBulk {
+	return u.Update(func(s *AuditLogUpsert) {
+		s.SetActorType(v)
+	})
+}
+
+// UpdateActorType sets the "actor_type" field to the value that was provided on create.
+func (u *AuditLogUpsertBulk) UpdateActorType() *AuditLogUpsertBulk {
+	return u.Update(func(s *AuditLogUpsert) {
+		s.UpdateActorType()
+	})
+}
+
+// SetActorUserID sets the "actor_user_id" field.
+func (u *AuditLogUpsertBulk) SetActorUserID(v string) *AuditLogUpsertBulk {
+	return u.Update(func(s *AuditLogUpsert) {
+		s.SetActorUserID(v)
+	})
+}
+
+// UpdateActorUserID sets the "actor_user_id" field to the value that was provided on create.
+func (u *AuditLogUpsertBulk) UpdateActorUserID() *AuditLogUpsertBulk {
+	return u.Update(func(s *AuditLogUpsert) {
+		s.UpdateActorUserID()
+	})
+}
+
+// ClearActorUserID clears the value of the "actor_user_id" field.
+func (u *AuditLogUpsertBulk) ClearActorUserID() *AuditLogUpsertBulk {
+	return u.Update(func(s *AuditLogUpsert) {
+		s.ClearActorUserID()
+	})
+}
+
+// SetActorDisplay sets the "actor_display" field.
+func (u *AuditLogUpsertBulk) SetActorDisplay(v string) *AuditLogUpsertBulk {
+	return u.Update(func(s *AuditLogUpsert) {
+		s.SetActorDisplay(v)
+	})
+}
+
+// UpdateActorDisplay sets the "actor_display" field to the value that was provided on create.
+func (u *AuditLogUpsertBulk) UpdateActorDisplay() *AuditLogUpsertBulk {
+	return u.Update(func(s *AuditLogUpsert) {
+		s.UpdateActorDisplay()
+	})
+}
+
+// ClearActorDisplay clears the value of the "actor_display" field.
+func (u *AuditLogUpsertBulk) ClearActorDisplay() *AuditLogUpsertBulk {
+	return u.Update(func(s *AuditLogUpsert) {
+		s.ClearActorDisplay()
+	})
+}
+
+// SetAction sets the "action" field.
+func (u *AuditLogUpsertBulk) SetAction(v string) *AuditLogUpsertBulk {
+	return u.Update(func(s *AuditLogUpsert) {
+		s.SetAction(v)
+	})
+}
+
+// UpdateAction sets the "action" field to the value that was provided on create.
+func (u *AuditLogUpsertBulk) UpdateAction() *AuditLogUpsertBulk {
+	return u.Update(func(s *AuditLogUpsert) {
+		s.UpdateAction()
+	})
+}
+
+// SetOutcome sets the "outcome" field.
+func (u *AuditLogUpsertBulk) SetOutcome(v auditlog.Outcome) *AuditLogUpsertBulk {
+	return u.Update(func(s *AuditLogUpsert) {
+		s.SetOutcome(v)
+	})
+}
+
+// UpdateOutcome sets the "outcome" field to the value that was provided on create.
+func (u *AuditLogUpsertBulk) UpdateOutcome() *AuditLogUpsertBulk {
+	return u.Update(func(s *AuditLogUpsert) {
+		s.UpdateOutcome()
+	})
+}
+
+// SetEntityType sets the "entity_type" field.
+func (u *AuditLogUpsertBulk) SetEntityType(v string) *AuditLogUpsertBulk {
+	return u.Update(func(s *AuditLogUpsert) {
+		s.SetEntityType(v)
+	})
+}
+
+// UpdateEntityType sets the "entity_type" field to the value that was provided on create.
+func (u *AuditLogUpsertBulk) UpdateEntityType() *AuditLogUpsertBulk {
+	return u.Update(func(s *AuditLogUpsert) {
+		s.UpdateEntityType()
+	})
+}
+
+// SetEntityID sets the "entity_id" field.
+func (u *AuditLogUpsertBulk) SetEntityID(v string) *AuditLogUpsertBulk {
+	return u.Update(func(s *AuditLogUpsert) {
+		s.SetEntityID(v)
+	})
+}
+
+// UpdateEntityID sets the "entity_id" field to the value that was provided on create.
+func (u *AuditLogUpsertBulk) UpdateEntityID() *AuditLogUpsertBulk {
+	return u.Update(func(s *AuditLogUpsert) {
+		s.UpdateEntityID()
+	})
+}
+
+// ClearEntityID clears the value of the "entity_id" field.
+func (u *AuditLogUpsertBulk) ClearEntityID() *AuditLogUpsertBulk {
+	return u.Update(func(s *AuditLogUpsert) {
+		s.ClearEntityID()
+	})
+}
+
+// SetIPHash sets the "ip_hash" field.
+func (u *AuditLogUpsertBulk) SetIPHash(v string) *AuditLogUpsertBulk {
+	return u.Update(func(s *AuditLogUpsert) {
+		s.SetIPHash(v)
+	})
+}
+
+// UpdateIPHash sets the "ip_hash" field to the value that was provided on create.
+func (u *AuditLogUpsertBulk) UpdateIPHash() *AuditLogUpsertBulk {
+	return u.Update(func(s *AuditLogUpsert) {
+		s.UpdateIPHash()
+	})
+}
+
+// ClearIPHash clears the value of the "ip_hash" field.
+func (u *AuditLogUpsertBulk) ClearIPHash() *AuditLogUpsertBulk {
+	return u.Update(func(s *AuditLogUpsert) {
+		s.ClearIPHash()
+	})
+}
+
+// SetUserAgentSummary sets the "user_agent_summary" field.
+func (u *AuditLogUpsertBulk) SetUserAgentSummary(v string) *AuditLogUpsertBulk {
+	return u.Update(func(s *AuditLogUpsert) {
+		s.SetUserAgentSummary(v)
+	})
+}
+
+// UpdateUserAgentSummary sets the "user_agent_summary" field to the value that was provided on create.
+func (u *AuditLogUpsertBulk) UpdateUserAgentSummary() *AuditLogUpsertBulk {
+	return u.Update(func(s *AuditLogUpsert) {
+		s.UpdateUserAgentSummary()
+	})
+}
+
+// ClearUserAgentSummary clears the value of the "user_agent_summary" field.
+func (u *AuditLogUpsertBulk) ClearUserAgentSummary() *AuditLogUpsertBulk {
+	return u.Update(func(s *AuditLogUpsert) {
+		s.ClearUserAgentSummary()
+	})
+}
+
+// SetMetadata sets the "metadata" field.
+func (u *AuditLogUpsertBulk) SetMetadata(v map[string]interface{}) *AuditLogUpsertBulk {
+	return u.Update(func(s *AuditLogUpsert) {
+		s.SetMetadata(v)
+	})
+}
+
+// UpdateMetadata sets the "metadata" field to the value that was provided on create.
+func (u *AuditLogUpsertBulk) UpdateMetadata() *AuditLogUpsertBulk {
+	return u.Update(func(s *AuditLogUpsert) {
+		s.UpdateMetadata()
+	})
+}
+
+// ClearMetadata clears the value of the "metadata" field.
+func (u *AuditLogUpsertBulk) ClearMetadata() *AuditLogUpsertBulk {
+	return u.Update(func(s *AuditLogUpsert) {
+		s.ClearMetadata()
+	})
+}
+
+// SetSearchText sets the "search_text" field.
+func (u *AuditLogUpsertBulk) SetSearchText(v string) *AuditLogUpsertBulk {
+	return u.Update(func(s *AuditLogUpsert) {
+		s.SetSearchText(v)
+	})
+}
+
+// UpdateSearchText sets the "search_text" field to the value that was provided on create.
+func (u *AuditLogUpsertBulk) UpdateSearchText() *AuditLogUpsertBulk {
+	return u.Update(func(s *AuditLogUpsert) {
+		s.UpdateSearchText()
+	})
+}
+
+// Exec executes the query.
+func (u *AuditLogUpsertBulk) Exec(ctx context.Context) error {
+	if u.create.err != nil {
+		return u.create.err
+	}
+	for i, b := range u.create.builders {
+		if len(b.conflict) != 0 {
+			return fmt.Errorf("ent: OnConflict was set for builder %d. Set it on the AuditLogCreateBulk instead", i)
+		}
+	}
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for AuditLogCreateBulk.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *AuditLogUpsertBulk) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
 		panic(err)
 	}
 }

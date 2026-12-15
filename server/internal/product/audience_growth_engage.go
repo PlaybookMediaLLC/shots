@@ -168,6 +168,7 @@ func engagementOpportunityRecord(row *ent.EngagementOpportunity) EngagementOppor
 // ListEngagementTopics lists the workspace's active ICP Engagement Radar watches,
 // respecting RFC 024 private social-set visibility.
 func (c *Configuration) ListEngagementTopics(ctx context.Context, actor Actor) ([]EngagementTopicRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeContentDrafts(ctx, actor, false); err != nil {
 		return nil, err
 	}
@@ -194,6 +195,7 @@ func (c *Configuration) ListEngagementTopics(ctx context.Context, actor Actor) (
 
 // CreateEngagementTopic adds one compliant public search watch (max 15 per workspace).
 func (c *Configuration) CreateEngagementTopic(ctx context.Context, actor Actor, input EngagementTopicInput) (*EngagementTopicRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeContentDrafts(ctx, actor, true); err != nil {
 		return nil, err
 	}
@@ -245,6 +247,7 @@ func (c *Configuration) CreateEngagementTopic(ctx context.Context, actor Actor, 
 
 // DeleteEngagementTopic removes a visible watched topic.
 func (c *Configuration) DeleteEngagementTopic(ctx context.Context, actor Actor, topicID string) error {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeContentDrafts(ctx, actor, true); err != nil {
 		return err
 	}
@@ -272,6 +275,7 @@ func (c *Configuration) DeleteEngagementTopic(ctx context.Context, actor Actor, 
 // ListEngagementOpportunities lists surfaced public conversations for human engagement,
 // respecting RFC 024 private social-set visibility.
 func (c *Configuration) ListEngagementOpportunities(ctx context.Context, actor Actor, status string, limit int) ([]EngagementOpportunityRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeContentDrafts(ctx, actor, false); err != nil {
 		return nil, err
 	}
@@ -317,6 +321,7 @@ func (c *Configuration) ListEngagementOpportunities(ctx context.Context, actor A
 
 // UpdateEngagementOpportunityStatus updates status and/or saves a human-reviewed drafted reply.
 func (c *Configuration) UpdateEngagementOpportunityStatus(ctx context.Context, actor Actor, id, status string, draftedReply *string) (*EngagementOpportunityRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeContentDrafts(ctx, actor, true); err != nil {
 		return nil, err
 	}
@@ -392,6 +397,7 @@ type topicDiscovery struct {
 // using bounded concurrency and batched database writes.
 // Never uses scraped cookies, never posts automated replies.
 func (c *Configuration) ScanEngagementTopics(ctx context.Context, actor Actor, topicID string) ([]EngagementOpportunityRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeContentDrafts(ctx, actor, true); err != nil {
 		return nil, err
 	}
@@ -1036,6 +1042,7 @@ func inboxReplyRecord(row *ent.SocialInboxReply) SocialInboxReplyRecord {
 // ListSocialInboxReplies returns incoming replies/comments on the workspace's own published posts,
 // respecting RFC 024 private social-set visibility.
 func (c *Configuration) ListSocialInboxReplies(ctx context.Context, actor Actor, status string, limit int) ([]SocialInboxReplyRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeContentDrafts(ctx, actor, false); err != nil {
 		return nil, err
 	}
@@ -1074,6 +1081,7 @@ func (c *Configuration) ListSocialInboxReplies(ctx context.Context, actor Actor,
 
 // UpdateSocialInboxReplyStatus marks a visible inbox reply as UNREAD, REPLIED, or ARCHIVED.
 func (c *Configuration) UpdateSocialInboxReplyStatus(ctx context.Context, actor Actor, id, status string) (*SocialInboxReplyRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeContentDrafts(ctx, actor, true); err != nil {
 		return nil, err
 	}
@@ -1151,6 +1159,7 @@ func (c *Configuration) visibleRootScheduledPost(ctx context.Context, actor Acto
 
 // ListCrossAccountQuotes lists delayed quote-chain posts attached to a visible scheduled root post.
 func (c *Configuration) ListCrossAccountQuotes(ctx context.Context, actor Actor, rootPostID string) ([]CrossAccountQuoteRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeContentDrafts(ctx, actor, false); err != nil {
 		return nil, err
 	}
@@ -1182,6 +1191,7 @@ func (c *Configuration) ListCrossAccountQuotes(ctx context.Context, actor Actor,
 // CreateCrossAccountQuote attaches a pre-launch delayed quote post from another account
 // in the same workspace (e.g. Founder quotes Brand announcement +20 min after launch).
 func (c *Configuration) CreateCrossAccountQuote(ctx context.Context, actor Actor, rootPostID string, input CrossAccountQuoteInput) (*CrossAccountQuoteRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeScheduling(ctx, actor); err != nil {
 		return nil, err
 	}
@@ -1287,6 +1297,7 @@ func (c *Configuration) CreateCrossAccountQuote(ctx context.Context, actor Actor
 // DeleteCrossAccountQuote cancels any materialized scheduled child post and
 // deletes a visible cross-account quote atomically.
 func (c *Configuration) DeleteCrossAccountQuote(ctx context.Context, actor Actor, rootPostID, quoteID string) error {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeScheduling(ctx, actor); err != nil {
 		return err
 	}
@@ -1335,6 +1346,7 @@ func (c *Configuration) DeleteCrossAccountQuote(ctx context.Context, actor Actor
 // ListEvergreenWinners returns top-performing published posts (>30 days old by default)
 // ready for 1-click remixing and re-queuing.
 func (c *Configuration) ListEvergreenWinners(ctx context.Context, actor Actor, setID string, minAgeDays, limit int) ([]EvergreenWinnerRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeContentDrafts(ctx, actor, false); err != nil {
 		return nil, err
 	}

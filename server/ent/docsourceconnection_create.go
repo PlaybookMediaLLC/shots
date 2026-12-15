@@ -8,9 +8,13 @@ import (
 	"fmt"
 	"time"
 
+	"entgo.io/ent/dialect"
+	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/docsourceconnection"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/docsyncbinding"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/docsyncitem"
 )
 
 // DocSourceConnectionCreate is the builder for creating a DocSourceConnection entity.
@@ -18,6 +22,7 @@ type DocSourceConnectionCreate struct {
 	config
 	mutation *DocSourceConnectionMutation
 	hooks    []Hook
+	conflict []sql.ConflictOption
 }
 
 // SetOrganizationID sets the "organization_id" field.
@@ -258,6 +263,36 @@ func (_c *DocSourceConnectionCreate) SetID(v string) *DocSourceConnectionCreate 
 	return _c
 }
 
+// AddBindingIDs adds the "bindings" edge to the DocSyncBinding entity by IDs.
+func (_c *DocSourceConnectionCreate) AddBindingIDs(ids ...string) *DocSourceConnectionCreate {
+	_c.mutation.AddBindingIDs(ids...)
+	return _c
+}
+
+// AddBindings adds the "bindings" edges to the DocSyncBinding entity.
+func (_c *DocSourceConnectionCreate) AddBindings(v ...*DocSyncBinding) *DocSourceConnectionCreate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddBindingIDs(ids...)
+}
+
+// AddItemIDs adds the "items" edge to the DocSyncItem entity by IDs.
+func (_c *DocSourceConnectionCreate) AddItemIDs(ids ...string) *DocSourceConnectionCreate {
+	_c.mutation.AddItemIDs(ids...)
+	return _c
+}
+
+// AddItems adds the "items" edges to the DocSyncItem entity.
+func (_c *DocSourceConnectionCreate) AddItems(v ...*DocSyncItem) *DocSourceConnectionCreate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddItemIDs(ids...)
+}
+
 // Mutation returns the DocSourceConnectionMutation object of the builder.
 func (_c *DocSourceConnectionCreate) Mutation() *DocSourceConnectionMutation {
 	return _c.mutation
@@ -265,7 +300,9 @@ func (_c *DocSourceConnectionCreate) Mutation() *DocSourceConnectionMutation {
 
 // Save creates the DocSourceConnection in the database.
 func (_c *DocSourceConnectionCreate) Save(ctx context.Context) (*DocSourceConnection, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -292,7 +329,7 @@ func (_c *DocSourceConnectionCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *DocSourceConnectionCreate) defaults() {
+func (_c *DocSourceConnectionCreate) defaults() error {
 	if _, ok := _c.mutation.ExternalEmailOrWorkspace(); !ok {
 		v := docsourceconnection.DefaultExternalEmailOrWorkspace
 		_c.mutation.SetExternalEmailOrWorkspace(v)
@@ -314,13 +351,20 @@ func (_c *DocSourceConnectionCreate) defaults() {
 		_c.mutation.SetHealth(v)
 	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if docsourceconnection.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized docsourceconnection.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := docsourceconnection.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
 	if _, ok := _c.mutation.UpdatedAt(); !ok {
+		if docsourceconnection.DefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized docsourceconnection.DefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := docsourceconnection.DefaultUpdatedAt()
 		_c.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -407,6 +451,7 @@ func (_c *DocSourceConnectionCreate) createSpec() (*DocSourceConnection, *sqlgra
 		_node = &DocSourceConnection{config: _c.config}
 		_spec = sqlgraph.NewCreateSpec(docsourceconnection.Table, sqlgraph.NewFieldSpec(docsourceconnection.FieldID, field.TypeString))
 	)
+	_spec.OnConflict = _c.conflict
 	if id, ok := _c.mutation.ID(); ok {
 		_node.ID = id
 		_spec.ID.Value = id
@@ -491,7 +536,696 @@ func (_c *DocSourceConnectionCreate) createSpec() (*DocSourceConnection, *sqlgra
 		_spec.SetField(docsourceconnection.FieldUpdatedAt, field.TypeTime, value)
 		_node.UpdatedAt = value
 	}
+	if nodes := _c.mutation.BindingsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   docsourceconnection.BindingsTable,
+			Columns: []string{docsourceconnection.BindingsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(docsyncbinding.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.ItemsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   docsourceconnection.ItemsTable,
+			Columns: []string{docsourceconnection.ItemsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(docsyncitem.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
 	return _node, _spec
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.DocSourceConnection.Create().
+//		SetOrganizationID(v).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.DocSourceConnectionUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *DocSourceConnectionCreate) OnConflict(opts ...sql.ConflictOption) *DocSourceConnectionUpsertOne {
+	_c.conflict = opts
+	return &DocSourceConnectionUpsertOne{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.DocSourceConnection.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *DocSourceConnectionCreate) OnConflictColumns(columns ...string) *DocSourceConnectionUpsertOne {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &DocSourceConnectionUpsertOne{
+		create: _c,
+	}
+}
+
+type (
+	// DocSourceConnectionUpsertOne is the builder for "upsert"-ing
+	//  one DocSourceConnection node.
+	DocSourceConnectionUpsertOne struct {
+		create *DocSourceConnectionCreate
+	}
+
+	// DocSourceConnectionUpsert is the "OnConflict" setter.
+	DocSourceConnectionUpsert struct {
+		*sql.UpdateSet
+	}
+)
+
+// SetMemberID sets the "member_id" field.
+func (u *DocSourceConnectionUpsert) SetMemberID(v string) *DocSourceConnectionUpsert {
+	u.Set(docsourceconnection.FieldMemberID, v)
+	return u
+}
+
+// UpdateMemberID sets the "member_id" field to the value that was provided on create.
+func (u *DocSourceConnectionUpsert) UpdateMemberID() *DocSourceConnectionUpsert {
+	u.SetExcluded(docsourceconnection.FieldMemberID)
+	return u
+}
+
+// ClearMemberID clears the value of the "member_id" field.
+func (u *DocSourceConnectionUpsert) ClearMemberID() *DocSourceConnectionUpsert {
+	u.SetNull(docsourceconnection.FieldMemberID)
+	return u
+}
+
+// SetExternalEmailOrWorkspace sets the "external_email_or_workspace" field.
+func (u *DocSourceConnectionUpsert) SetExternalEmailOrWorkspace(v string) *DocSourceConnectionUpsert {
+	u.Set(docsourceconnection.FieldExternalEmailOrWorkspace, v)
+	return u
+}
+
+// UpdateExternalEmailOrWorkspace sets the "external_email_or_workspace" field to the value that was provided on create.
+func (u *DocSourceConnectionUpsert) UpdateExternalEmailOrWorkspace() *DocSourceConnectionUpsert {
+	u.SetExcluded(docsourceconnection.FieldExternalEmailOrWorkspace)
+	return u
+}
+
+// SetDisplayName sets the "display_name" field.
+func (u *DocSourceConnectionUpsert) SetDisplayName(v string) *DocSourceConnectionUpsert {
+	u.Set(docsourceconnection.FieldDisplayName, v)
+	return u
+}
+
+// UpdateDisplayName sets the "display_name" field to the value that was provided on create.
+func (u *DocSourceConnectionUpsert) UpdateDisplayName() *DocSourceConnectionUpsert {
+	u.SetExcluded(docsourceconnection.FieldDisplayName)
+	return u
+}
+
+// SetEncryptedCredentials sets the "encrypted_credentials" field.
+func (u *DocSourceConnectionUpsert) SetEncryptedCredentials(v string) *DocSourceConnectionUpsert {
+	u.Set(docsourceconnection.FieldEncryptedCredentials, v)
+	return u
+}
+
+// UpdateEncryptedCredentials sets the "encrypted_credentials" field to the value that was provided on create.
+func (u *DocSourceConnectionUpsert) UpdateEncryptedCredentials() *DocSourceConnectionUpsert {
+	u.SetExcluded(docsourceconnection.FieldEncryptedCredentials)
+	return u
+}
+
+// SetCredentialGeneration sets the "credential_generation" field.
+func (u *DocSourceConnectionUpsert) SetCredentialGeneration(v int) *DocSourceConnectionUpsert {
+	u.Set(docsourceconnection.FieldCredentialGeneration, v)
+	return u
+}
+
+// UpdateCredentialGeneration sets the "credential_generation" field to the value that was provided on create.
+func (u *DocSourceConnectionUpsert) UpdateCredentialGeneration() *DocSourceConnectionUpsert {
+	u.SetExcluded(docsourceconnection.FieldCredentialGeneration)
+	return u
+}
+
+// AddCredentialGeneration adds v to the "credential_generation" field.
+func (u *DocSourceConnectionUpsert) AddCredentialGeneration(v int) *DocSourceConnectionUpsert {
+	u.Add(docsourceconnection.FieldCredentialGeneration, v)
+	return u
+}
+
+// SetScopes sets the "scopes" field.
+func (u *DocSourceConnectionUpsert) SetScopes(v []string) *DocSourceConnectionUpsert {
+	u.Set(docsourceconnection.FieldScopes, v)
+	return u
+}
+
+// UpdateScopes sets the "scopes" field to the value that was provided on create.
+func (u *DocSourceConnectionUpsert) UpdateScopes() *DocSourceConnectionUpsert {
+	u.SetExcluded(docsourceconnection.FieldScopes)
+	return u
+}
+
+// SetTokenExpiresAt sets the "token_expires_at" field.
+func (u *DocSourceConnectionUpsert) SetTokenExpiresAt(v time.Time) *DocSourceConnectionUpsert {
+	u.Set(docsourceconnection.FieldTokenExpiresAt, v)
+	return u
+}
+
+// UpdateTokenExpiresAt sets the "token_expires_at" field to the value that was provided on create.
+func (u *DocSourceConnectionUpsert) UpdateTokenExpiresAt() *DocSourceConnectionUpsert {
+	u.SetExcluded(docsourceconnection.FieldTokenExpiresAt)
+	return u
+}
+
+// ClearTokenExpiresAt clears the value of the "token_expires_at" field.
+func (u *DocSourceConnectionUpsert) ClearTokenExpiresAt() *DocSourceConnectionUpsert {
+	u.SetNull(docsourceconnection.FieldTokenExpiresAt)
+	return u
+}
+
+// SetHealth sets the "health" field.
+func (u *DocSourceConnectionUpsert) SetHealth(v docsourceconnection.Health) *DocSourceConnectionUpsert {
+	u.Set(docsourceconnection.FieldHealth, v)
+	return u
+}
+
+// UpdateHealth sets the "health" field to the value that was provided on create.
+func (u *DocSourceConnectionUpsert) UpdateHealth() *DocSourceConnectionUpsert {
+	u.SetExcluded(docsourceconnection.FieldHealth)
+	return u
+}
+
+// SetLastErrorCode sets the "last_error_code" field.
+func (u *DocSourceConnectionUpsert) SetLastErrorCode(v string) *DocSourceConnectionUpsert {
+	u.Set(docsourceconnection.FieldLastErrorCode, v)
+	return u
+}
+
+// UpdateLastErrorCode sets the "last_error_code" field to the value that was provided on create.
+func (u *DocSourceConnectionUpsert) UpdateLastErrorCode() *DocSourceConnectionUpsert {
+	u.SetExcluded(docsourceconnection.FieldLastErrorCode)
+	return u
+}
+
+// ClearLastErrorCode clears the value of the "last_error_code" field.
+func (u *DocSourceConnectionUpsert) ClearLastErrorCode() *DocSourceConnectionUpsert {
+	u.SetNull(docsourceconnection.FieldLastErrorCode)
+	return u
+}
+
+// SetDriveStartPageToken sets the "drive_start_page_token" field.
+func (u *DocSourceConnectionUpsert) SetDriveStartPageToken(v string) *DocSourceConnectionUpsert {
+	u.Set(docsourceconnection.FieldDriveStartPageToken, v)
+	return u
+}
+
+// UpdateDriveStartPageToken sets the "drive_start_page_token" field to the value that was provided on create.
+func (u *DocSourceConnectionUpsert) UpdateDriveStartPageToken() *DocSourceConnectionUpsert {
+	u.SetExcluded(docsourceconnection.FieldDriveStartPageToken)
+	return u
+}
+
+// ClearDriveStartPageToken clears the value of the "drive_start_page_token" field.
+func (u *DocSourceConnectionUpsert) ClearDriveStartPageToken() *DocSourceConnectionUpsert {
+	u.SetNull(docsourceconnection.FieldDriveStartPageToken)
+	return u
+}
+
+// SetDriveWatchChannelID sets the "drive_watch_channel_id" field.
+func (u *DocSourceConnectionUpsert) SetDriveWatchChannelID(v string) *DocSourceConnectionUpsert {
+	u.Set(docsourceconnection.FieldDriveWatchChannelID, v)
+	return u
+}
+
+// UpdateDriveWatchChannelID sets the "drive_watch_channel_id" field to the value that was provided on create.
+func (u *DocSourceConnectionUpsert) UpdateDriveWatchChannelID() *DocSourceConnectionUpsert {
+	u.SetExcluded(docsourceconnection.FieldDriveWatchChannelID)
+	return u
+}
+
+// ClearDriveWatchChannelID clears the value of the "drive_watch_channel_id" field.
+func (u *DocSourceConnectionUpsert) ClearDriveWatchChannelID() *DocSourceConnectionUpsert {
+	u.SetNull(docsourceconnection.FieldDriveWatchChannelID)
+	return u
+}
+
+// SetDriveWatchResourceID sets the "drive_watch_resource_id" field.
+func (u *DocSourceConnectionUpsert) SetDriveWatchResourceID(v string) *DocSourceConnectionUpsert {
+	u.Set(docsourceconnection.FieldDriveWatchResourceID, v)
+	return u
+}
+
+// UpdateDriveWatchResourceID sets the "drive_watch_resource_id" field to the value that was provided on create.
+func (u *DocSourceConnectionUpsert) UpdateDriveWatchResourceID() *DocSourceConnectionUpsert {
+	u.SetExcluded(docsourceconnection.FieldDriveWatchResourceID)
+	return u
+}
+
+// ClearDriveWatchResourceID clears the value of the "drive_watch_resource_id" field.
+func (u *DocSourceConnectionUpsert) ClearDriveWatchResourceID() *DocSourceConnectionUpsert {
+	u.SetNull(docsourceconnection.FieldDriveWatchResourceID)
+	return u
+}
+
+// SetDriveWatchTokenHmac sets the "drive_watch_token_hmac" field.
+func (u *DocSourceConnectionUpsert) SetDriveWatchTokenHmac(v string) *DocSourceConnectionUpsert {
+	u.Set(docsourceconnection.FieldDriveWatchTokenHmac, v)
+	return u
+}
+
+// UpdateDriveWatchTokenHmac sets the "drive_watch_token_hmac" field to the value that was provided on create.
+func (u *DocSourceConnectionUpsert) UpdateDriveWatchTokenHmac() *DocSourceConnectionUpsert {
+	u.SetExcluded(docsourceconnection.FieldDriveWatchTokenHmac)
+	return u
+}
+
+// ClearDriveWatchTokenHmac clears the value of the "drive_watch_token_hmac" field.
+func (u *DocSourceConnectionUpsert) ClearDriveWatchTokenHmac() *DocSourceConnectionUpsert {
+	u.SetNull(docsourceconnection.FieldDriveWatchTokenHmac)
+	return u
+}
+
+// SetDriveWatchExpiresAt sets the "drive_watch_expires_at" field.
+func (u *DocSourceConnectionUpsert) SetDriveWatchExpiresAt(v time.Time) *DocSourceConnectionUpsert {
+	u.Set(docsourceconnection.FieldDriveWatchExpiresAt, v)
+	return u
+}
+
+// UpdateDriveWatchExpiresAt sets the "drive_watch_expires_at" field to the value that was provided on create.
+func (u *DocSourceConnectionUpsert) UpdateDriveWatchExpiresAt() *DocSourceConnectionUpsert {
+	u.SetExcluded(docsourceconnection.FieldDriveWatchExpiresAt)
+	return u
+}
+
+// ClearDriveWatchExpiresAt clears the value of the "drive_watch_expires_at" field.
+func (u *DocSourceConnectionUpsert) ClearDriveWatchExpiresAt() *DocSourceConnectionUpsert {
+	u.SetNull(docsourceconnection.FieldDriveWatchExpiresAt)
+	return u
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *DocSourceConnectionUpsert) SetUpdatedAt(v time.Time) *DocSourceConnectionUpsert {
+	u.Set(docsourceconnection.FieldUpdatedAt, v)
+	return u
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *DocSourceConnectionUpsert) UpdateUpdatedAt() *DocSourceConnectionUpsert {
+	u.SetExcluded(docsourceconnection.FieldUpdatedAt)
+	return u
+}
+
+// UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
+// Using this option is equivalent to using:
+//
+//	client.DocSourceConnection.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(docsourceconnection.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *DocSourceConnectionUpsertOne) UpdateNewValues() *DocSourceConnectionUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		if _, exists := u.create.mutation.ID(); exists {
+			s.SetIgnore(docsourceconnection.FieldID)
+		}
+		if _, exists := u.create.mutation.OrganizationID(); exists {
+			s.SetIgnore(docsourceconnection.FieldOrganizationID)
+		}
+		if _, exists := u.create.mutation.OwnerUserID(); exists {
+			s.SetIgnore(docsourceconnection.FieldOwnerUserID)
+		}
+		if _, exists := u.create.mutation.Provider(); exists {
+			s.SetIgnore(docsourceconnection.FieldProvider)
+		}
+		if _, exists := u.create.mutation.ExternalAccountID(); exists {
+			s.SetIgnore(docsourceconnection.FieldExternalAccountID)
+		}
+		if _, exists := u.create.mutation.CreatedAt(); exists {
+			s.SetIgnore(docsourceconnection.FieldCreatedAt)
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.DocSourceConnection.Create().
+//	    OnConflict(sql.ResolveWithIgnore()).
+//	    Exec(ctx)
+func (u *DocSourceConnectionUpsertOne) Ignore() *DocSourceConnectionUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *DocSourceConnectionUpsertOne) DoNothing() *DocSourceConnectionUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the DocSourceConnectionCreate.OnConflict
+// documentation for more info.
+func (u *DocSourceConnectionUpsertOne) Update(set func(*DocSourceConnectionUpsert)) *DocSourceConnectionUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&DocSourceConnectionUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetMemberID sets the "member_id" field.
+func (u *DocSourceConnectionUpsertOne) SetMemberID(v string) *DocSourceConnectionUpsertOne {
+	return u.Update(func(s *DocSourceConnectionUpsert) {
+		s.SetMemberID(v)
+	})
+}
+
+// UpdateMemberID sets the "member_id" field to the value that was provided on create.
+func (u *DocSourceConnectionUpsertOne) UpdateMemberID() *DocSourceConnectionUpsertOne {
+	return u.Update(func(s *DocSourceConnectionUpsert) {
+		s.UpdateMemberID()
+	})
+}
+
+// ClearMemberID clears the value of the "member_id" field.
+func (u *DocSourceConnectionUpsertOne) ClearMemberID() *DocSourceConnectionUpsertOne {
+	return u.Update(func(s *DocSourceConnectionUpsert) {
+		s.ClearMemberID()
+	})
+}
+
+// SetExternalEmailOrWorkspace sets the "external_email_or_workspace" field.
+func (u *DocSourceConnectionUpsertOne) SetExternalEmailOrWorkspace(v string) *DocSourceConnectionUpsertOne {
+	return u.Update(func(s *DocSourceConnectionUpsert) {
+		s.SetExternalEmailOrWorkspace(v)
+	})
+}
+
+// UpdateExternalEmailOrWorkspace sets the "external_email_or_workspace" field to the value that was provided on create.
+func (u *DocSourceConnectionUpsertOne) UpdateExternalEmailOrWorkspace() *DocSourceConnectionUpsertOne {
+	return u.Update(func(s *DocSourceConnectionUpsert) {
+		s.UpdateExternalEmailOrWorkspace()
+	})
+}
+
+// SetDisplayName sets the "display_name" field.
+func (u *DocSourceConnectionUpsertOne) SetDisplayName(v string) *DocSourceConnectionUpsertOne {
+	return u.Update(func(s *DocSourceConnectionUpsert) {
+		s.SetDisplayName(v)
+	})
+}
+
+// UpdateDisplayName sets the "display_name" field to the value that was provided on create.
+func (u *DocSourceConnectionUpsertOne) UpdateDisplayName() *DocSourceConnectionUpsertOne {
+	return u.Update(func(s *DocSourceConnectionUpsert) {
+		s.UpdateDisplayName()
+	})
+}
+
+// SetEncryptedCredentials sets the "encrypted_credentials" field.
+func (u *DocSourceConnectionUpsertOne) SetEncryptedCredentials(v string) *DocSourceConnectionUpsertOne {
+	return u.Update(func(s *DocSourceConnectionUpsert) {
+		s.SetEncryptedCredentials(v)
+	})
+}
+
+// UpdateEncryptedCredentials sets the "encrypted_credentials" field to the value that was provided on create.
+func (u *DocSourceConnectionUpsertOne) UpdateEncryptedCredentials() *DocSourceConnectionUpsertOne {
+	return u.Update(func(s *DocSourceConnectionUpsert) {
+		s.UpdateEncryptedCredentials()
+	})
+}
+
+// SetCredentialGeneration sets the "credential_generation" field.
+func (u *DocSourceConnectionUpsertOne) SetCredentialGeneration(v int) *DocSourceConnectionUpsertOne {
+	return u.Update(func(s *DocSourceConnectionUpsert) {
+		s.SetCredentialGeneration(v)
+	})
+}
+
+// AddCredentialGeneration adds v to the "credential_generation" field.
+func (u *DocSourceConnectionUpsertOne) AddCredentialGeneration(v int) *DocSourceConnectionUpsertOne {
+	return u.Update(func(s *DocSourceConnectionUpsert) {
+		s.AddCredentialGeneration(v)
+	})
+}
+
+// UpdateCredentialGeneration sets the "credential_generation" field to the value that was provided on create.
+func (u *DocSourceConnectionUpsertOne) UpdateCredentialGeneration() *DocSourceConnectionUpsertOne {
+	return u.Update(func(s *DocSourceConnectionUpsert) {
+		s.UpdateCredentialGeneration()
+	})
+}
+
+// SetScopes sets the "scopes" field.
+func (u *DocSourceConnectionUpsertOne) SetScopes(v []string) *DocSourceConnectionUpsertOne {
+	return u.Update(func(s *DocSourceConnectionUpsert) {
+		s.SetScopes(v)
+	})
+}
+
+// UpdateScopes sets the "scopes" field to the value that was provided on create.
+func (u *DocSourceConnectionUpsertOne) UpdateScopes() *DocSourceConnectionUpsertOne {
+	return u.Update(func(s *DocSourceConnectionUpsert) {
+		s.UpdateScopes()
+	})
+}
+
+// SetTokenExpiresAt sets the "token_expires_at" field.
+func (u *DocSourceConnectionUpsertOne) SetTokenExpiresAt(v time.Time) *DocSourceConnectionUpsertOne {
+	return u.Update(func(s *DocSourceConnectionUpsert) {
+		s.SetTokenExpiresAt(v)
+	})
+}
+
+// UpdateTokenExpiresAt sets the "token_expires_at" field to the value that was provided on create.
+func (u *DocSourceConnectionUpsertOne) UpdateTokenExpiresAt() *DocSourceConnectionUpsertOne {
+	return u.Update(func(s *DocSourceConnectionUpsert) {
+		s.UpdateTokenExpiresAt()
+	})
+}
+
+// ClearTokenExpiresAt clears the value of the "token_expires_at" field.
+func (u *DocSourceConnectionUpsertOne) ClearTokenExpiresAt() *DocSourceConnectionUpsertOne {
+	return u.Update(func(s *DocSourceConnectionUpsert) {
+		s.ClearTokenExpiresAt()
+	})
+}
+
+// SetHealth sets the "health" field.
+func (u *DocSourceConnectionUpsertOne) SetHealth(v docsourceconnection.Health) *DocSourceConnectionUpsertOne {
+	return u.Update(func(s *DocSourceConnectionUpsert) {
+		s.SetHealth(v)
+	})
+}
+
+// UpdateHealth sets the "health" field to the value that was provided on create.
+func (u *DocSourceConnectionUpsertOne) UpdateHealth() *DocSourceConnectionUpsertOne {
+	return u.Update(func(s *DocSourceConnectionUpsert) {
+		s.UpdateHealth()
+	})
+}
+
+// SetLastErrorCode sets the "last_error_code" field.
+func (u *DocSourceConnectionUpsertOne) SetLastErrorCode(v string) *DocSourceConnectionUpsertOne {
+	return u.Update(func(s *DocSourceConnectionUpsert) {
+		s.SetLastErrorCode(v)
+	})
+}
+
+// UpdateLastErrorCode sets the "last_error_code" field to the value that was provided on create.
+func (u *DocSourceConnectionUpsertOne) UpdateLastErrorCode() *DocSourceConnectionUpsertOne {
+	return u.Update(func(s *DocSourceConnectionUpsert) {
+		s.UpdateLastErrorCode()
+	})
+}
+
+// ClearLastErrorCode clears the value of the "last_error_code" field.
+func (u *DocSourceConnectionUpsertOne) ClearLastErrorCode() *DocSourceConnectionUpsertOne {
+	return u.Update(func(s *DocSourceConnectionUpsert) {
+		s.ClearLastErrorCode()
+	})
+}
+
+// SetDriveStartPageToken sets the "drive_start_page_token" field.
+func (u *DocSourceConnectionUpsertOne) SetDriveStartPageToken(v string) *DocSourceConnectionUpsertOne {
+	return u.Update(func(s *DocSourceConnectionUpsert) {
+		s.SetDriveStartPageToken(v)
+	})
+}
+
+// UpdateDriveStartPageToken sets the "drive_start_page_token" field to the value that was provided on create.
+func (u *DocSourceConnectionUpsertOne) UpdateDriveStartPageToken() *DocSourceConnectionUpsertOne {
+	return u.Update(func(s *DocSourceConnectionUpsert) {
+		s.UpdateDriveStartPageToken()
+	})
+}
+
+// ClearDriveStartPageToken clears the value of the "drive_start_page_token" field.
+func (u *DocSourceConnectionUpsertOne) ClearDriveStartPageToken() *DocSourceConnectionUpsertOne {
+	return u.Update(func(s *DocSourceConnectionUpsert) {
+		s.ClearDriveStartPageToken()
+	})
+}
+
+// SetDriveWatchChannelID sets the "drive_watch_channel_id" field.
+func (u *DocSourceConnectionUpsertOne) SetDriveWatchChannelID(v string) *DocSourceConnectionUpsertOne {
+	return u.Update(func(s *DocSourceConnectionUpsert) {
+		s.SetDriveWatchChannelID(v)
+	})
+}
+
+// UpdateDriveWatchChannelID sets the "drive_watch_channel_id" field to the value that was provided on create.
+func (u *DocSourceConnectionUpsertOne) UpdateDriveWatchChannelID() *DocSourceConnectionUpsertOne {
+	return u.Update(func(s *DocSourceConnectionUpsert) {
+		s.UpdateDriveWatchChannelID()
+	})
+}
+
+// ClearDriveWatchChannelID clears the value of the "drive_watch_channel_id" field.
+func (u *DocSourceConnectionUpsertOne) ClearDriveWatchChannelID() *DocSourceConnectionUpsertOne {
+	return u.Update(func(s *DocSourceConnectionUpsert) {
+		s.ClearDriveWatchChannelID()
+	})
+}
+
+// SetDriveWatchResourceID sets the "drive_watch_resource_id" field.
+func (u *DocSourceConnectionUpsertOne) SetDriveWatchResourceID(v string) *DocSourceConnectionUpsertOne {
+	return u.Update(func(s *DocSourceConnectionUpsert) {
+		s.SetDriveWatchResourceID(v)
+	})
+}
+
+// UpdateDriveWatchResourceID sets the "drive_watch_resource_id" field to the value that was provided on create.
+func (u *DocSourceConnectionUpsertOne) UpdateDriveWatchResourceID() *DocSourceConnectionUpsertOne {
+	return u.Update(func(s *DocSourceConnectionUpsert) {
+		s.UpdateDriveWatchResourceID()
+	})
+}
+
+// ClearDriveWatchResourceID clears the value of the "drive_watch_resource_id" field.
+func (u *DocSourceConnectionUpsertOne) ClearDriveWatchResourceID() *DocSourceConnectionUpsertOne {
+	return u.Update(func(s *DocSourceConnectionUpsert) {
+		s.ClearDriveWatchResourceID()
+	})
+}
+
+// SetDriveWatchTokenHmac sets the "drive_watch_token_hmac" field.
+func (u *DocSourceConnectionUpsertOne) SetDriveWatchTokenHmac(v string) *DocSourceConnectionUpsertOne {
+	return u.Update(func(s *DocSourceConnectionUpsert) {
+		s.SetDriveWatchTokenHmac(v)
+	})
+}
+
+// UpdateDriveWatchTokenHmac sets the "drive_watch_token_hmac" field to the value that was provided on create.
+func (u *DocSourceConnectionUpsertOne) UpdateDriveWatchTokenHmac() *DocSourceConnectionUpsertOne {
+	return u.Update(func(s *DocSourceConnectionUpsert) {
+		s.UpdateDriveWatchTokenHmac()
+	})
+}
+
+// ClearDriveWatchTokenHmac clears the value of the "drive_watch_token_hmac" field.
+func (u *DocSourceConnectionUpsertOne) ClearDriveWatchTokenHmac() *DocSourceConnectionUpsertOne {
+	return u.Update(func(s *DocSourceConnectionUpsert) {
+		s.ClearDriveWatchTokenHmac()
+	})
+}
+
+// SetDriveWatchExpiresAt sets the "drive_watch_expires_at" field.
+func (u *DocSourceConnectionUpsertOne) SetDriveWatchExpiresAt(v time.Time) *DocSourceConnectionUpsertOne {
+	return u.Update(func(s *DocSourceConnectionUpsert) {
+		s.SetDriveWatchExpiresAt(v)
+	})
+}
+
+// UpdateDriveWatchExpiresAt sets the "drive_watch_expires_at" field to the value that was provided on create.
+func (u *DocSourceConnectionUpsertOne) UpdateDriveWatchExpiresAt() *DocSourceConnectionUpsertOne {
+	return u.Update(func(s *DocSourceConnectionUpsert) {
+		s.UpdateDriveWatchExpiresAt()
+	})
+}
+
+// ClearDriveWatchExpiresAt clears the value of the "drive_watch_expires_at" field.
+func (u *DocSourceConnectionUpsertOne) ClearDriveWatchExpiresAt() *DocSourceConnectionUpsertOne {
+	return u.Update(func(s *DocSourceConnectionUpsert) {
+		s.ClearDriveWatchExpiresAt()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *DocSourceConnectionUpsertOne) SetUpdatedAt(v time.Time) *DocSourceConnectionUpsertOne {
+	return u.Update(func(s *DocSourceConnectionUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *DocSourceConnectionUpsertOne) UpdateUpdatedAt() *DocSourceConnectionUpsertOne {
+	return u.Update(func(s *DocSourceConnectionUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *DocSourceConnectionUpsertOne) Exec(ctx context.Context) error {
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for DocSourceConnectionCreate.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *DocSourceConnectionUpsertOne) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// Exec executes the UPSERT query and returns the inserted/updated ID.
+func (u *DocSourceConnectionUpsertOne) ID(ctx context.Context) (id string, err error) {
+	if u.create.driver.Dialect() == dialect.MySQL {
+		// In case of "ON CONFLICT", there is no way to get back non-numeric ID
+		// fields from the database since MySQL does not support the RETURNING clause.
+		return id, errors.New("ent: DocSourceConnectionUpsertOne.ID is not supported by MySQL driver. Use DocSourceConnectionUpsertOne.Exec instead")
+	}
+	node, err := u.create.Save(ctx)
+	if err != nil {
+		return id, err
+	}
+	return node.ID, nil
+}
+
+// IDX is like ID, but panics if an error occurs.
+func (u *DocSourceConnectionUpsertOne) IDX(ctx context.Context) string {
+	id, err := u.ID(ctx)
+	if err != nil {
+		panic(err)
+	}
+	return id
 }
 
 // DocSourceConnectionCreateBulk is the builder for creating many DocSourceConnection entities in bulk.
@@ -499,6 +1233,7 @@ type DocSourceConnectionCreateBulk struct {
 	config
 	err      error
 	builders []*DocSourceConnectionCreate
+	conflict []sql.ConflictOption
 }
 
 // Save creates the DocSourceConnection entities in the database.
@@ -528,6 +1263,7 @@ func (_c *DocSourceConnectionCreateBulk) Save(ctx context.Context) ([]*DocSource
 					_, err = mutators[i+1].Mutate(root, _c.builders[i+1].mutation)
 				} else {
 					spec := &sqlgraph.BatchCreateSpec{Nodes: specs}
+					spec.OnConflict = _c.conflict
 					// Invoke the actual operation on the latest mutation in the chain.
 					if err = sqlgraph.BatchCreate(ctx, _c.driver, spec); err != nil {
 						if sqlgraph.IsConstraintError(err) {
@@ -574,6 +1310,408 @@ func (_c *DocSourceConnectionCreateBulk) Exec(ctx context.Context) error {
 // ExecX is like Exec, but panics if an error occurs.
 func (_c *DocSourceConnectionCreateBulk) ExecX(ctx context.Context) {
 	if err := _c.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.DocSourceConnection.CreateBulk(builders...).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.DocSourceConnectionUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *DocSourceConnectionCreateBulk) OnConflict(opts ...sql.ConflictOption) *DocSourceConnectionUpsertBulk {
+	_c.conflict = opts
+	return &DocSourceConnectionUpsertBulk{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.DocSourceConnection.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *DocSourceConnectionCreateBulk) OnConflictColumns(columns ...string) *DocSourceConnectionUpsertBulk {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &DocSourceConnectionUpsertBulk{
+		create: _c,
+	}
+}
+
+// DocSourceConnectionUpsertBulk is the builder for "upsert"-ing
+// a bulk of DocSourceConnection nodes.
+type DocSourceConnectionUpsertBulk struct {
+	create *DocSourceConnectionCreateBulk
+}
+
+// UpdateNewValues updates the mutable fields using the new values that
+// were set on create. Using this option is equivalent to using:
+//
+//	client.DocSourceConnection.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(docsourceconnection.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *DocSourceConnectionUpsertBulk) UpdateNewValues() *DocSourceConnectionUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		for _, b := range u.create.builders {
+			if _, exists := b.mutation.ID(); exists {
+				s.SetIgnore(docsourceconnection.FieldID)
+			}
+			if _, exists := b.mutation.OrganizationID(); exists {
+				s.SetIgnore(docsourceconnection.FieldOrganizationID)
+			}
+			if _, exists := b.mutation.OwnerUserID(); exists {
+				s.SetIgnore(docsourceconnection.FieldOwnerUserID)
+			}
+			if _, exists := b.mutation.Provider(); exists {
+				s.SetIgnore(docsourceconnection.FieldProvider)
+			}
+			if _, exists := b.mutation.ExternalAccountID(); exists {
+				s.SetIgnore(docsourceconnection.FieldExternalAccountID)
+			}
+			if _, exists := b.mutation.CreatedAt(); exists {
+				s.SetIgnore(docsourceconnection.FieldCreatedAt)
+			}
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.DocSourceConnection.Create().
+//		OnConflict(sql.ResolveWithIgnore()).
+//		Exec(ctx)
+func (u *DocSourceConnectionUpsertBulk) Ignore() *DocSourceConnectionUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *DocSourceConnectionUpsertBulk) DoNothing() *DocSourceConnectionUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the DocSourceConnectionCreateBulk.OnConflict
+// documentation for more info.
+func (u *DocSourceConnectionUpsertBulk) Update(set func(*DocSourceConnectionUpsert)) *DocSourceConnectionUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&DocSourceConnectionUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetMemberID sets the "member_id" field.
+func (u *DocSourceConnectionUpsertBulk) SetMemberID(v string) *DocSourceConnectionUpsertBulk {
+	return u.Update(func(s *DocSourceConnectionUpsert) {
+		s.SetMemberID(v)
+	})
+}
+
+// UpdateMemberID sets the "member_id" field to the value that was provided on create.
+func (u *DocSourceConnectionUpsertBulk) UpdateMemberID() *DocSourceConnectionUpsertBulk {
+	return u.Update(func(s *DocSourceConnectionUpsert) {
+		s.UpdateMemberID()
+	})
+}
+
+// ClearMemberID clears the value of the "member_id" field.
+func (u *DocSourceConnectionUpsertBulk) ClearMemberID() *DocSourceConnectionUpsertBulk {
+	return u.Update(func(s *DocSourceConnectionUpsert) {
+		s.ClearMemberID()
+	})
+}
+
+// SetExternalEmailOrWorkspace sets the "external_email_or_workspace" field.
+func (u *DocSourceConnectionUpsertBulk) SetExternalEmailOrWorkspace(v string) *DocSourceConnectionUpsertBulk {
+	return u.Update(func(s *DocSourceConnectionUpsert) {
+		s.SetExternalEmailOrWorkspace(v)
+	})
+}
+
+// UpdateExternalEmailOrWorkspace sets the "external_email_or_workspace" field to the value that was provided on create.
+func (u *DocSourceConnectionUpsertBulk) UpdateExternalEmailOrWorkspace() *DocSourceConnectionUpsertBulk {
+	return u.Update(func(s *DocSourceConnectionUpsert) {
+		s.UpdateExternalEmailOrWorkspace()
+	})
+}
+
+// SetDisplayName sets the "display_name" field.
+func (u *DocSourceConnectionUpsertBulk) SetDisplayName(v string) *DocSourceConnectionUpsertBulk {
+	return u.Update(func(s *DocSourceConnectionUpsert) {
+		s.SetDisplayName(v)
+	})
+}
+
+// UpdateDisplayName sets the "display_name" field to the value that was provided on create.
+func (u *DocSourceConnectionUpsertBulk) UpdateDisplayName() *DocSourceConnectionUpsertBulk {
+	return u.Update(func(s *DocSourceConnectionUpsert) {
+		s.UpdateDisplayName()
+	})
+}
+
+// SetEncryptedCredentials sets the "encrypted_credentials" field.
+func (u *DocSourceConnectionUpsertBulk) SetEncryptedCredentials(v string) *DocSourceConnectionUpsertBulk {
+	return u.Update(func(s *DocSourceConnectionUpsert) {
+		s.SetEncryptedCredentials(v)
+	})
+}
+
+// UpdateEncryptedCredentials sets the "encrypted_credentials" field to the value that was provided on create.
+func (u *DocSourceConnectionUpsertBulk) UpdateEncryptedCredentials() *DocSourceConnectionUpsertBulk {
+	return u.Update(func(s *DocSourceConnectionUpsert) {
+		s.UpdateEncryptedCredentials()
+	})
+}
+
+// SetCredentialGeneration sets the "credential_generation" field.
+func (u *DocSourceConnectionUpsertBulk) SetCredentialGeneration(v int) *DocSourceConnectionUpsertBulk {
+	return u.Update(func(s *DocSourceConnectionUpsert) {
+		s.SetCredentialGeneration(v)
+	})
+}
+
+// AddCredentialGeneration adds v to the "credential_generation" field.
+func (u *DocSourceConnectionUpsertBulk) AddCredentialGeneration(v int) *DocSourceConnectionUpsertBulk {
+	return u.Update(func(s *DocSourceConnectionUpsert) {
+		s.AddCredentialGeneration(v)
+	})
+}
+
+// UpdateCredentialGeneration sets the "credential_generation" field to the value that was provided on create.
+func (u *DocSourceConnectionUpsertBulk) UpdateCredentialGeneration() *DocSourceConnectionUpsertBulk {
+	return u.Update(func(s *DocSourceConnectionUpsert) {
+		s.UpdateCredentialGeneration()
+	})
+}
+
+// SetScopes sets the "scopes" field.
+func (u *DocSourceConnectionUpsertBulk) SetScopes(v []string) *DocSourceConnectionUpsertBulk {
+	return u.Update(func(s *DocSourceConnectionUpsert) {
+		s.SetScopes(v)
+	})
+}
+
+// UpdateScopes sets the "scopes" field to the value that was provided on create.
+func (u *DocSourceConnectionUpsertBulk) UpdateScopes() *DocSourceConnectionUpsertBulk {
+	return u.Update(func(s *DocSourceConnectionUpsert) {
+		s.UpdateScopes()
+	})
+}
+
+// SetTokenExpiresAt sets the "token_expires_at" field.
+func (u *DocSourceConnectionUpsertBulk) SetTokenExpiresAt(v time.Time) *DocSourceConnectionUpsertBulk {
+	return u.Update(func(s *DocSourceConnectionUpsert) {
+		s.SetTokenExpiresAt(v)
+	})
+}
+
+// UpdateTokenExpiresAt sets the "token_expires_at" field to the value that was provided on create.
+func (u *DocSourceConnectionUpsertBulk) UpdateTokenExpiresAt() *DocSourceConnectionUpsertBulk {
+	return u.Update(func(s *DocSourceConnectionUpsert) {
+		s.UpdateTokenExpiresAt()
+	})
+}
+
+// ClearTokenExpiresAt clears the value of the "token_expires_at" field.
+func (u *DocSourceConnectionUpsertBulk) ClearTokenExpiresAt() *DocSourceConnectionUpsertBulk {
+	return u.Update(func(s *DocSourceConnectionUpsert) {
+		s.ClearTokenExpiresAt()
+	})
+}
+
+// SetHealth sets the "health" field.
+func (u *DocSourceConnectionUpsertBulk) SetHealth(v docsourceconnection.Health) *DocSourceConnectionUpsertBulk {
+	return u.Update(func(s *DocSourceConnectionUpsert) {
+		s.SetHealth(v)
+	})
+}
+
+// UpdateHealth sets the "health" field to the value that was provided on create.
+func (u *DocSourceConnectionUpsertBulk) UpdateHealth() *DocSourceConnectionUpsertBulk {
+	return u.Update(func(s *DocSourceConnectionUpsert) {
+		s.UpdateHealth()
+	})
+}
+
+// SetLastErrorCode sets the "last_error_code" field.
+func (u *DocSourceConnectionUpsertBulk) SetLastErrorCode(v string) *DocSourceConnectionUpsertBulk {
+	return u.Update(func(s *DocSourceConnectionUpsert) {
+		s.SetLastErrorCode(v)
+	})
+}
+
+// UpdateLastErrorCode sets the "last_error_code" field to the value that was provided on create.
+func (u *DocSourceConnectionUpsertBulk) UpdateLastErrorCode() *DocSourceConnectionUpsertBulk {
+	return u.Update(func(s *DocSourceConnectionUpsert) {
+		s.UpdateLastErrorCode()
+	})
+}
+
+// ClearLastErrorCode clears the value of the "last_error_code" field.
+func (u *DocSourceConnectionUpsertBulk) ClearLastErrorCode() *DocSourceConnectionUpsertBulk {
+	return u.Update(func(s *DocSourceConnectionUpsert) {
+		s.ClearLastErrorCode()
+	})
+}
+
+// SetDriveStartPageToken sets the "drive_start_page_token" field.
+func (u *DocSourceConnectionUpsertBulk) SetDriveStartPageToken(v string) *DocSourceConnectionUpsertBulk {
+	return u.Update(func(s *DocSourceConnectionUpsert) {
+		s.SetDriveStartPageToken(v)
+	})
+}
+
+// UpdateDriveStartPageToken sets the "drive_start_page_token" field to the value that was provided on create.
+func (u *DocSourceConnectionUpsertBulk) UpdateDriveStartPageToken() *DocSourceConnectionUpsertBulk {
+	return u.Update(func(s *DocSourceConnectionUpsert) {
+		s.UpdateDriveStartPageToken()
+	})
+}
+
+// ClearDriveStartPageToken clears the value of the "drive_start_page_token" field.
+func (u *DocSourceConnectionUpsertBulk) ClearDriveStartPageToken() *DocSourceConnectionUpsertBulk {
+	return u.Update(func(s *DocSourceConnectionUpsert) {
+		s.ClearDriveStartPageToken()
+	})
+}
+
+// SetDriveWatchChannelID sets the "drive_watch_channel_id" field.
+func (u *DocSourceConnectionUpsertBulk) SetDriveWatchChannelID(v string) *DocSourceConnectionUpsertBulk {
+	return u.Update(func(s *DocSourceConnectionUpsert) {
+		s.SetDriveWatchChannelID(v)
+	})
+}
+
+// UpdateDriveWatchChannelID sets the "drive_watch_channel_id" field to the value that was provided on create.
+func (u *DocSourceConnectionUpsertBulk) UpdateDriveWatchChannelID() *DocSourceConnectionUpsertBulk {
+	return u.Update(func(s *DocSourceConnectionUpsert) {
+		s.UpdateDriveWatchChannelID()
+	})
+}
+
+// ClearDriveWatchChannelID clears the value of the "drive_watch_channel_id" field.
+func (u *DocSourceConnectionUpsertBulk) ClearDriveWatchChannelID() *DocSourceConnectionUpsertBulk {
+	return u.Update(func(s *DocSourceConnectionUpsert) {
+		s.ClearDriveWatchChannelID()
+	})
+}
+
+// SetDriveWatchResourceID sets the "drive_watch_resource_id" field.
+func (u *DocSourceConnectionUpsertBulk) SetDriveWatchResourceID(v string) *DocSourceConnectionUpsertBulk {
+	return u.Update(func(s *DocSourceConnectionUpsert) {
+		s.SetDriveWatchResourceID(v)
+	})
+}
+
+// UpdateDriveWatchResourceID sets the "drive_watch_resource_id" field to the value that was provided on create.
+func (u *DocSourceConnectionUpsertBulk) UpdateDriveWatchResourceID() *DocSourceConnectionUpsertBulk {
+	return u.Update(func(s *DocSourceConnectionUpsert) {
+		s.UpdateDriveWatchResourceID()
+	})
+}
+
+// ClearDriveWatchResourceID clears the value of the "drive_watch_resource_id" field.
+func (u *DocSourceConnectionUpsertBulk) ClearDriveWatchResourceID() *DocSourceConnectionUpsertBulk {
+	return u.Update(func(s *DocSourceConnectionUpsert) {
+		s.ClearDriveWatchResourceID()
+	})
+}
+
+// SetDriveWatchTokenHmac sets the "drive_watch_token_hmac" field.
+func (u *DocSourceConnectionUpsertBulk) SetDriveWatchTokenHmac(v string) *DocSourceConnectionUpsertBulk {
+	return u.Update(func(s *DocSourceConnectionUpsert) {
+		s.SetDriveWatchTokenHmac(v)
+	})
+}
+
+// UpdateDriveWatchTokenHmac sets the "drive_watch_token_hmac" field to the value that was provided on create.
+func (u *DocSourceConnectionUpsertBulk) UpdateDriveWatchTokenHmac() *DocSourceConnectionUpsertBulk {
+	return u.Update(func(s *DocSourceConnectionUpsert) {
+		s.UpdateDriveWatchTokenHmac()
+	})
+}
+
+// ClearDriveWatchTokenHmac clears the value of the "drive_watch_token_hmac" field.
+func (u *DocSourceConnectionUpsertBulk) ClearDriveWatchTokenHmac() *DocSourceConnectionUpsertBulk {
+	return u.Update(func(s *DocSourceConnectionUpsert) {
+		s.ClearDriveWatchTokenHmac()
+	})
+}
+
+// SetDriveWatchExpiresAt sets the "drive_watch_expires_at" field.
+func (u *DocSourceConnectionUpsertBulk) SetDriveWatchExpiresAt(v time.Time) *DocSourceConnectionUpsertBulk {
+	return u.Update(func(s *DocSourceConnectionUpsert) {
+		s.SetDriveWatchExpiresAt(v)
+	})
+}
+
+// UpdateDriveWatchExpiresAt sets the "drive_watch_expires_at" field to the value that was provided on create.
+func (u *DocSourceConnectionUpsertBulk) UpdateDriveWatchExpiresAt() *DocSourceConnectionUpsertBulk {
+	return u.Update(func(s *DocSourceConnectionUpsert) {
+		s.UpdateDriveWatchExpiresAt()
+	})
+}
+
+// ClearDriveWatchExpiresAt clears the value of the "drive_watch_expires_at" field.
+func (u *DocSourceConnectionUpsertBulk) ClearDriveWatchExpiresAt() *DocSourceConnectionUpsertBulk {
+	return u.Update(func(s *DocSourceConnectionUpsert) {
+		s.ClearDriveWatchExpiresAt()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *DocSourceConnectionUpsertBulk) SetUpdatedAt(v time.Time) *DocSourceConnectionUpsertBulk {
+	return u.Update(func(s *DocSourceConnectionUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *DocSourceConnectionUpsertBulk) UpdateUpdatedAt() *DocSourceConnectionUpsertBulk {
+	return u.Update(func(s *DocSourceConnectionUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *DocSourceConnectionUpsertBulk) Exec(ctx context.Context) error {
+	if u.create.err != nil {
+		return u.create.err
+	}
+	for i, b := range u.create.builders {
+		if len(b.conflict) != 0 {
+			return fmt.Errorf("ent: OnConflict was set for builder %d. Set it on the DocSourceConnectionCreateBulk instead", i)
+		}
+	}
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for DocSourceConnectionCreateBulk.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *DocSourceConnectionUpsertBulk) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
 		panic(err)
 	}
 }

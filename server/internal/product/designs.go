@@ -264,6 +264,7 @@ func requireDesignAssets(ctx context.Context, tx *ent.Tx, organizationID string,
 }
 
 func (c *Configuration) CreateDesign(ctx context.Context, actor Actor, input CreateDesignInput) (*DesignRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeRoles(ctx, actor,
 		"owner", "admin", "creator"); err != nil {
 		return nil, err
@@ -351,6 +352,7 @@ func (c *Configuration) CreateDesign(ctx context.Context, actor Actor, input Cre
 }
 
 func (c *Configuration) GetDesign(ctx context.Context, actor Actor, id string) (*DesignRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.AuthorizeRead(ctx, actor); err != nil {
 		return nil, err
 	}
@@ -366,6 +368,7 @@ func (c *Configuration) GetDesign(ctx context.Context, actor Actor, id string) (
 }
 
 func (c *Configuration) UpdateDesignDocument(ctx context.Context, actor Actor, id string, document map[string]any) error {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeRoles(ctx, actor,
 		"owner", "admin", "creator"); err != nil {
 		return err
@@ -401,6 +404,7 @@ func (c *Configuration) UpdateDesignDocument(ctx context.Context, actor Actor, i
 }
 
 func (c *Configuration) SetDesignRender(ctx context.Context, actor Actor, id, assetID string, renderKey *string) error {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeRoles(ctx, actor,
 		"owner", "admin", "creator"); err != nil {
 		return err
@@ -438,6 +442,7 @@ func (c *Configuration) SetDesignRender(ctx context.Context, actor Actor, id, as
 }
 
 func (c *Configuration) ListCampaignDesigns(ctx context.Context, actor Actor, campaignID string) ([]DesignRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.AuthorizeRead(ctx, actor); err != nil {
 		return nil, err
 	}
@@ -494,12 +499,14 @@ func (c *Configuration) ListCampaignDesigns(ctx context.Context, actor Actor, ca
 // render becomes a creative variant (one per design and render), so a later
 // re-render never changes what was approved.
 func (c *Configuration) ApproveCampaignDesign(ctx context.Context, actor Actor, campaignID, designID string) (*CreativeApprovalDecision, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	return c.approveCampaignVisual(ctx, actor, campaignID, designID, "")
 }
 
 // ApproveCampaignAsset gives a fallback product shot the same immutable render
 // approval and publishing lineage as editor designs.
 func (c *Configuration) ApproveCampaignAsset(ctx context.Context, actor Actor, campaignID, assetID string) (*CreativeApprovalDecision, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	return c.approveCampaignVisual(ctx, actor, campaignID, "", assetID)
 }
 

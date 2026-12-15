@@ -18,6 +18,7 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/maintenance"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/media"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/product"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/tenantctx"
 )
 
 func main() {
@@ -29,6 +30,7 @@ func main() {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Minute)
 	defer cancel()
+	ctx = tenantctx.WithSystemViewer(ctx, tenantctx.SystemViewer{Reason: "cmd:deletion-ledger-replay", Source: "deletion-ledger-replay"})
 	store, err := media.NewS3StoreFromEnvironment()
 	if err != nil || store == nil {
 		log.Fatalf("R2 settings are required: %v", err)

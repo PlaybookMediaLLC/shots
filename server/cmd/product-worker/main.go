@@ -43,6 +43,7 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/temporalonboarding"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/temporalpublishing"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/temporalreleaseautomation"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/tenantctx"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/webhooks"
 	"github.com/getsentry/sentry-go"
 	"github.com/lucsky/cuid"
@@ -71,6 +72,7 @@ func main() {
 func run(ctx context.Context) error {
 	runCtx, cancel := context.WithCancel(ctx)
 	defer cancel()
+	runCtx = tenantctx.WithSystemViewer(runCtx, tenantctx.SystemViewer{Reason: "worker:product-worker", Source: "product-worker"})
 
 	var (
 		fatalMu  sync.Mutex
@@ -464,7 +466,7 @@ func run(ctx context.Context) error {
 			resourceClosers = append(resourceClosers, func() { _ = retention.Close() })
 			retentionSQL = retention.SQL
 		}
-		events := product.NewConfiguration(db.Client).WithWebhooks(cfg.WebhookEncryptionKey, nil).WithCapturer(capture.FromEnvironment()).WithPostMetrics(provider).WithAnalytics(provider)
+		events := product.NewConfiguration(db.Client).WithWebhooks(cfg.WebhookEncryptionKey, nil).WithAIKeyEncryptionKeys(cfg.AIKeyEncryptionKey, cfg.AIKeyEncryptionKeyPrevious).WithCapturer(capture.FromEnvironment()).WithPostMetrics(provider).WithAnalytics(provider)
 		if objectStore != nil {
 			events.WithObjectStore(objectStore)
 		}

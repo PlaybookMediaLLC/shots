@@ -247,8 +247,8 @@ export function CanvasWorkspace({
       event.preventDefault()
       void addScreenshots(files)
     }
-    window.addEventListener('paste', paste)
-    return () => window.removeEventListener('paste', paste)
+    document.addEventListener('paste', paste)
+    return () => document.removeEventListener('paste', paste)
   }, [addScreenshots])
 
   const openExport = useCallback(() => setDialog('export'), [])

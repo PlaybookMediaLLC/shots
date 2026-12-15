@@ -2,16 +2,21 @@
 """
 SMT / Exhaustive Finite-Domain Policy, Plan, and Workspace-Purge Verifier.
 
-Proves four classes of invariants mechanically across TypeScript and Go sources:
+Proves five classes of invariants mechanically across TypeScript and Go sources:
 1. TS <-> Go role-permission equivalence (including parsed Go owner) and
    subtractive permission-group monotonicity.
 2. Human-only separation of duties (API key scopes cannot grant human-only
    approval/billing/deletion/governance permissions).
-3. Plan tier monotonicity (free <= pro <= business <= enterprise) across Go
-   workspaceplan limits (including math.MaxInt32 sentinels).
+3. Plan tier monotonicity (free <= founder_hub <= pro <= business <= enterprise)
+   and TS <-> Go parity across workspaceplan capacity limits (Seats, Channels)
+   and product planQuotas (QuotaAICredits, QuotaPosts, QuotaEmails,
+   QuotaAPIWriteMinute, QuotaJobsConcurrent).
 4. 100% of tenant-owned Ent schemas in server/ent/schema/ appear in
    server/internal/maintenance/workspaces.go DELETE purge lists (or explicit
    tombstone/audit/cascade allowlist).
+5. AI kill-switch & plan-gate parity across Go (agent.go, bootstrap.go,
+   social_sets.go) and Web (launch.ts): all gate on "workspace:use" (never
+   "workspace:paid") and workspaceAIEnabled fails closed on DB errors.
 """
 from __future__ import annotations
 
@@ -49,8 +54,6 @@ PURGE_EXEMPT_TABLES = {
     "capture_cookie_jar",           # Cascaded via capture_session / source_app
     "capture_session",              # Cascaded via source_app / capture
     "capture_secret",               # Cascaded via source_app
-    "content_batch",                # Cascaded via campaign / content_draft
-    "content_batch_item",           # Cascaded via content_batch
     "content_draft_comment",        # Cascaded via content_draft
     "content_draft_media",          # Cascaded via content_draft
     "content_draft_share",          # Cascaded via content_draft
@@ -59,16 +62,28 @@ PURGE_EXEMPT_TABLES = {
     "creative_set_version",         # Cascaded via creative_set
     "founder_hub_device",           # User/org device registration
     "founder_hub_setting",          # User/org setting
-    "project",                      # Workspace editor project
-    "project_version",              # Cascaded via project
+    "platform_founder_hub_workspace",  # Retained so Founder Hub reconciler observes deleted=true via workspace_deletion (founder_hub_internal.go)
+    "platform_signup_source",          # User-scoped onboarding survey; deliberately outlives workspace purge (20261112120000_platform_signup_source.sql)
+    "platform_workspace_creation",     # User-scoped creation idempotency receipt; deliberately outlives workspace purge (20261101090000_platform_workspace_creation.sql)
     "screenshot_cache",             # Global/ephemeral cache
     "social_mention_directory",     # Cascaded via social_set
     "social_observed_post",         # Cascaded via social_set
     "social_set_member",            # Cascaded via social_set
     "social_set_transfer",          # Cascaded via social_set
-    "store_screenshot_project",     # Workspace store screenshot project
-    "voice_note",                   # Workspace voice note
     "user_preference",              # User-scoped preference
+}
+
+# Tenant tables intentionally purged on a deferred schedule by
+# server/internal/product/voice_sweep.go (sweepPurgedWorkspaces) after
+# voicePurgeAfter so signed R2 audio upload URLs expire and R2 objects are
+# deleted before their referencing DB rows.
+DEFERRED_SWEEP_PURGE_TABLES = {
+    "voice_note",
+    "voice_transcript_revision",
+    "voice_audio_run",
+    "voice_command",
+    "voice_settings",
+    "voice_member_settings",
 }
 
 
@@ -144,20 +159,103 @@ def parse_ts_api_key_scopes() -> set[str]:
     return scopes
 
 
+PLAN_TIERS = ("free", "founder_hub", "pro", "business", "enterprise")
+
+
 def parse_go_plan_limits() -> dict[str, dict[str, int]]:
     src = (ROOT / "server/internal/workspaceplan/capacity.go").read_text("utf-8")
     plans: dict[str, dict[str, int]] = {}
     required_fields = {"Seats", "Channels"}
-    for plan in ("free", "pro", "business", "enterprise"):
+    for plan in PLAN_TIERS:
         m = re.search(rf'"{plan}"\s*:\s*\{{([^}}]+)\}}', src)
         if not m:
             raise RuntimeError(f"Plan tier '{plan}' missing from workspaceplan/capacity.go")
         entries: dict[str, int] = {}
-        for field, val in re.findall(r"(\w+)\s*:\s*(math\.MaxInt32|\d+)", m.group(1)):
-            entries[field] = MAX_INT32 if val == "math.MaxInt32" else int(val)
+        for field, val in re.findall(r"(\w+)\s*:\s*(math\.MaxInt32|\d[\d_]*)", m.group(1)):
+            entries[field] = MAX_INT32 if val == "math.MaxInt32" else int(val.replace("_", ""))
         missing = required_fields - set(entries.keys())
         if missing:
             raise RuntimeError(f"Plan tier '{plan}' missing fields {sorted(missing)} in capacity.go")
+        plans[plan] = entries
+    return plans
+
+
+def parse_ts_plan_limits() -> dict[str, dict[str, int]]:
+    src = (ROOT / "clients/apps/web/lib/billing/plans.ts").read_text("utf-8")
+    block_match = re.search(r"const planLimits\s*=\s*\{(.*?)\}\s*as const", src, re.S)
+    if not block_match:
+        raise RuntimeError("Could not parse planLimits from lib/billing/plans.ts")
+    block = block_match.group(1)
+    plans: dict[str, dict[str, int]] = {}
+    field_map = {"seats": "Seats", "channels": "Channels"}
+    for plan in PLAN_TIERS:
+        m = re.search(rf"\b{plan}\s*:\s*\{{([^}}]+)\}}", block)
+        if not m:
+            raise RuntimeError(f"Plan tier '{plan}' missing from TS planLimits")
+        entries: dict[str, int] = {}
+        for field, val in re.findall(r"(\w+)\s*:\s*(null|\d[\d_]*)", m.group(1)):
+            if field in field_map:
+                entries[field_map[field]] = MAX_INT32 if val == "null" else int(val.replace("_", ""))
+        missing = {"Seats", "Channels"} - set(entries.keys())
+        if missing:
+            raise RuntimeError(f"Plan tier '{plan}' missing fields {sorted(missing)} in TS planLimits")
+        plans[plan] = entries
+    return plans
+
+
+def parse_go_plan_quotas() -> dict[str, dict[str, int]]:
+    src = (ROOT / "server/internal/product/quota.go").read_text("utf-8")
+    block_match = re.search(r"var planQuotas\s*=\s*map\[string\]map\[string\]int\{(.*?)\n\}", src, re.S)
+    if not block_match:
+        raise RuntimeError("Could not parse planQuotas from server/internal/product/quota.go")
+    block = block_match.group(1)
+    plans: dict[str, dict[str, int]] = {}
+    required_fields = {
+        "QuotaAICredits",
+        "QuotaPosts",
+        "QuotaEmails",
+        "QuotaAPIWriteMinute",
+        "QuotaJobsConcurrent",
+    }
+    for plan in PLAN_TIERS:
+        m = re.search(rf'"{plan}"\s*:\s*\{{([^}}]+)\}}', block, re.S)
+        if not m:
+            raise RuntimeError(f"Plan tier '{plan}' missing from product/quota.go planQuotas")
+        entries: dict[str, int] = {}
+        for field, val in re.findall(r"(Quota\w+)\s*:\s*(\d[\d_]*)", m.group(1)):
+            entries[field] = int(val.replace("_", ""))
+        missing = required_fields - set(entries.keys())
+        if missing:
+            raise RuntimeError(f"Plan tier '{plan}' missing quota fields {sorted(missing)} in quota.go")
+        plans[plan] = entries
+    return plans
+
+
+def parse_ts_plan_quotas() -> dict[str, dict[str, int]]:
+    src = (ROOT / "clients/apps/web/lib/billing/plans.ts").read_text("utf-8")
+    block_match = re.search(r"const planQuotas\s*=\s*\{(.*?)\}\s*as const", src, re.S)
+    if not block_match:
+        raise RuntimeError("Could not parse planQuotas from lib/billing/plans.ts")
+    block = block_match.group(1)
+    key_map = {
+        "ai:credits:monthly": "QuotaAICredits",
+        "posts:monthly": "QuotaPosts",
+        "emails:monthly": "QuotaEmails",
+        "api:write:minute": "QuotaAPIWriteMinute",
+        "jobs:concurrent": "QuotaJobsConcurrent",
+    }
+    plans: dict[str, dict[str, int]] = {}
+    for plan in PLAN_TIERS:
+        m = re.search(rf"\b{plan}\s*:\s*\{{([^}}]+)\}}", block, re.S)
+        if not m:
+            raise RuntimeError(f"Plan tier '{plan}' missing from TS planQuotas")
+        entries: dict[str, int] = {}
+        for ts_key, val in re.findall(r"""['"]([a-z:]+)['"]\s*:\s*(\d[\d_]*)""", m.group(1)):
+            if ts_key in key_map:
+                entries[key_map[ts_key]] = int(val.replace("_", ""))
+        missing = set(key_map.values()) - set(entries.keys())
+        if missing:
+            raise RuntimeError(f"Plan tier '{plan}' missing quota fields {sorted(missing)} in TS planQuotas")
         plans[plan] = entries
     return plans
 
@@ -209,62 +307,10 @@ def parse_tenant_ent_tables() -> set[str]:
 
 
 # Ratchet baseline of pre-existing tenant Ent tables pending column/FK-cascade
-# audit. Never add new tables here — add new tenant tables directly to
-# server/internal/maintenance/workspaces.go's DELETE lists (or PURGE_EXEMPT_TABLES
-# with justification). Removing entries as tables are audited tightens the ratchet.
-KNOWN_LEGACY_UNPURGED_TABLES = {
-    "assistant_thread",
-    "attribution_event",
-    "capture_action_cache",
-    "capture_auth_attempt",
-    "capture_auth_recipe_version",
-    "capture_email_auth_config",
-    "capture_inbound_receipt",
-    "capture_quality_report",
-    "content_batch_run",
-    "content_draft_finisher",
-    "content_draft_tag",
-    "content_pillar",
-    "cross_account_quote",
-    "engagement_opportunity",
-    "engagement_topic",
-    "feature_flag_source",
-    "growth_brief",
-    "integration_connection",
-    "oauthAccessToken",
-    "oauthClient",
-    "oauthConsent",
-    "oauthRefreshToken",
-    "platform_app_connection",
-    "platform_auto_dm_campaign",
-    "platform_auto_dm_delivery",
-    "platform_auto_dm_recipient",
-    "platform_capture_secret",
-    "platform_creative_set",
-    "platform_creative_set_version",
-    "platform_draft_import",
-    "platform_environment_profile",
-    "platform_founder_hub_workspace",
-    "platform_signup_source",
-    "platform_slack_personal_connection",
-    "platform_social_mention",
-    "platform_social_observation",
-    "platform_workspace_creation",
-    "post_automation_run",
-    "post_deletion",
-    "private_runner_node",
-    "share_link",
-    "short_link",
-    "social_inbox_reply",
-    "swipe_item",
-    "voice_audio_run",
-    "voice_command",
-    "voice_member_settings",
-    "voice_settings",
-    "voice_transcript_revision",
-    "weekly_digest_config",
-    "weekly_digest_run",
-}
+# audit. Drained to empty after AI-06 remediation — never re-add tables here;
+# add new tenant tables directly to server/internal/maintenance/workspaces.go's
+# DELETE lists (or PURGE_EXEMPT_TABLES / DEFERRED_SWEEP_PURGE_TABLES with proof).
+KNOWN_LEGACY_UNPURGED_TABLES: set[str] = set()
 
 
 def verify_purge_table_coverage() -> list[str]:
@@ -273,6 +319,18 @@ def verify_purge_table_coverage() -> list[str]:
     violations: list[str] = []
 
     required_critical_tables = {
+        "assistant_thread",
+        "platform_capture_secret",
+        "platform_app_connection",
+        "platform_environment_profile",
+        "capture_quality_report",
+        "project",
+        "project_version",
+        "share_link",
+        "oauthAccessToken",
+        "oauthRefreshToken",
+        "oauthConsent",
+        "oauthClient",
         "agent_authorization",
         "workspace_credit_grant",
         "billing_entitlement_event",
@@ -296,12 +354,97 @@ def verify_purge_table_coverage() -> list[str]:
                 f"PURGE-MISSING: critical tenant table '{table}' is omitted from DELETE lists in server/internal/maintenance/workspaces.go"
             )
     uncovered = sorted(
-        tenant_tables - purged_tables - PURGE_EXEMPT_TABLES - KNOWN_LEGACY_UNPURGED_TABLES
+        tenant_tables
+        - purged_tables
+        - PURGE_EXEMPT_TABLES
+        - DEFERRED_SWEEP_PURGE_TABLES
+        - KNOWN_LEGACY_UNPURGED_TABLES
     )
     for table in uncovered:
         violations.append(
-            f"PURGE-ENT-UNCOVERED: new tenant Ent table '{table}' in server/ent/schema/ is neither deleted in workspaces.go nor explicitly allowlisted in PURGE_EXEMPT_TABLES"
+            f"PURGE-ENT-UNCOVERED: new tenant Ent table '{table}' in server/ent/schema/ is neither deleted in workspaces.go nor explicitly allowlisted in PURGE_EXEMPT_TABLES / DEFERRED_SWEEP_PURGE_TABLES"
         )
+    return violations
+
+
+def verify_ai_kill_switch_and_plan_gate_parity() -> list[str]:
+    """Prove Check #8: AI kill-switch & plan-gate parity across Go and Web."""
+    violations: list[str] = []
+
+    # (a.1) Go agent.go AIAgentEnabled
+    agent_src = (ROOT / "server/internal/product/agent.go").read_text("utf-8")
+    agent_fn = re.search(
+        r"func\s*\([^)]*\)\s*AIAgentEnabled\([^)]*\)[^{]*\{(.*?)\n\}",
+        agent_src,
+        re.S,
+    )
+    if not agent_fn:
+        violations.append("AI-GATE-PARSE: could not locate AIAgentEnabled in server/internal/product/agent.go")
+    else:
+        body = agent_fn.group(1)
+        if '"workspace:use"' not in body:
+            violations.append('AI-GATE-DRIFT: agent.go AIAgentEnabled must gate on "workspace:use"')
+        if '"workspace:paid"' in body:
+            violations.append('AI-GATE-DRIFT: agent.go AIAgentEnabled must never gate on "workspace:paid"')
+
+    # (a.2) Go bootstrap.go Capabilities.AIAgent
+    bootstrap_src = (ROOT / "server/internal/product/bootstrap.go").read_text("utf-8")
+    bootstrap_line = re.search(r"result\.Capabilities\.AIAgent\s*=\s*([^\n]+)", bootstrap_src)
+    if not bootstrap_line:
+        violations.append(
+            "AI-GATE-PARSE: could not locate result.Capabilities.AIAgent assignment in server/internal/product/bootstrap.go"
+        )
+    else:
+        expr = bootstrap_line.group(1)
+        if '"workspace:use"' not in expr:
+            violations.append('AI-GATE-DRIFT: bootstrap.go Capabilities.AIAgent must gate on "workspace:use"')
+        if '"workspace:paid"' in expr:
+            violations.append('AI-GATE-DRIFT: bootstrap.go Capabilities.AIAgent must never gate on "workspace:paid"')
+
+    # (a.3) + (b) Go social_sets.go workspaceAIEnabled
+    social_src = (ROOT / "server/internal/product/social_sets.go").read_text("utf-8")
+    social_fn = re.search(
+        r"func\s*\([^)]*\)\s*workspaceAIEnabled\([^)]*\)[^{]*\{(.*?)\n\}",
+        social_src,
+        re.S,
+    )
+    if not social_fn:
+        violations.append(
+            "AI-GATE-PARSE: could not locate workspaceAIEnabled in server/internal/product/social_sets.go"
+        )
+    else:
+        body = social_fn.group(1)
+        if '"workspace:use"' not in body:
+            violations.append('AI-GATE-DRIFT: social_sets.go workspaceAIEnabled must gate on "workspace:use"')
+        if '"workspace:paid"' in body:
+            violations.append('AI-GATE-DRIFT: social_sets.go workspaceAIEnabled must never gate on "workspace:paid"')
+        if re.search(r"err\s*!=\s*nil\s*\|\|", body):
+            violations.append(
+                "AI-KILL-SWITCH-FAIL-OPEN: social_sets.go workspaceAIEnabled must not contain fail-open `err != nil ||`"
+            )
+        if not re.search(r"if\s+err\s*!=\s*nil\s*\{\s*return\s+false\s*\}", body, re.S):
+            violations.append(
+                "AI-KILL-SWITCH-FAIL-CLOSED: social_sets.go workspaceAIEnabled must return false on non-NotFound DB errors"
+            )
+
+    # (a.4) Web launch.ts isAiEnabled
+    launch_src = (ROOT / "clients/apps/web/lib/trpc/routers/launch.ts").read_text("utf-8")
+    launch_fn = re.search(
+        r"export\s+async\s+function\s+isAiEnabled\([^)]*\)[^{]*\{(.*?)\n\}",
+        launch_src,
+        re.S,
+    )
+    if not launch_fn:
+        violations.append(
+            "AI-GATE-PARSE: could not locate isAiEnabled in clients/apps/web/lib/trpc/routers/launch.ts"
+        )
+    else:
+        body = launch_fn.group(1)
+        if not re.search(r"""['"]workspace:use['"]""", body):
+            violations.append('AI-GATE-DRIFT: launch.ts isAiEnabled must gate on "workspace:use"')
+        if re.search(r"""['"]workspace:paid['"]""", body):
+            violations.append('AI-GATE-DRIFT: launch.ts isAiEnabled must never gate on "workspace:paid"')
+
     return violations
 
 
@@ -369,19 +512,51 @@ def main() -> int:
     if leaked:
         violations.append(f"SOD-VIOLATION: human-only permissions present in api-key-scopes.ts: {sorted(leaked)}")
 
-    # 3. Plan tier monotonicity (free <= pro <= business <= enterprise)
+    # 3. Plan tier monotonicity & TS <-> Go parity (free <= founder_hub <= pro <= business <= enterprise)
     go_plans = parse_go_plan_limits()
-    checks_run.append("plan-tier-monotonicity (free <= pro <= business <= enterprise)")
-    order = ["free", "pro", "business", "enterprise"]
+    ts_plans = parse_ts_plan_limits()
+    go_quotas = parse_go_plan_quotas()
+    ts_quotas = parse_ts_plan_quotas()
+    checks_run.append("plan-tier-monotonicity (free <= founder_hub <= pro <= business <= enterprise)")
+    order = list(PLAN_TIERS)
     for field in ("Seats", "Channels"):
         for a, b in zip(order, order[1:]):
             va, vb = go_plans[a][field], go_plans[b][field]
             if va > vb:
                 violations.append(f"PLAN-MONOTONICITY: {a}.{field}={va} > {b}.{field}={vb}")
+    checks_run.append("plan-limits-ts-go-parity (Seats, Channels)")
+    for plan in order:
+        for field in ("Seats", "Channels"):
+            if go_plans[plan][field] != ts_plans[plan][field]:
+                violations.append(
+                    f"PLAN-LIMITS-DRIFT({plan}.{field}): go={go_plans[plan][field]} ts={ts_plans[plan][field]}"
+                )
+    quota_fields = (
+        "QuotaAICredits",
+        "QuotaPosts",
+        "QuotaEmails",
+        "QuotaAPIWriteMinute",
+        "QuotaJobsConcurrent",
+    )
+    checks_run.append("plan-quotas-monotonicity-and-ts-go-parity (5 plans, 5 quotas)")
+    for field in quota_fields:
+        for a, b in zip(order, order[1:]):
+            va, vb = go_quotas[a][field], go_quotas[b][field]
+            if va > vb:
+                violations.append(f"QUOTA-MONOTONICITY: {a}.{field}={va} > {b}.{field}={vb}")
+        for plan in order:
+            if go_quotas[plan][field] != ts_quotas[plan][field]:
+                violations.append(
+                    f"QUOTA-DRIFT({plan}.{field}): go={go_quotas[plan][field]} ts={ts_quotas[plan][field]}"
+                )
 
     # 4. Workspace purge tenant-table completeness (Ent schemas + critical tables vs DELETE statements)
     checks_run.append("workspace-purge-completeness")
     violations.extend(verify_purge_table_coverage())
+
+    # 5. AI kill-switch & plan-gate parity (Go agent/bootstrap/social_sets <-> Web launch.ts)
+    checks_run.append("ai-kill-switch-and-plan-gate-parity")
+    violations.extend(verify_ai_kill_switch_and_plan_gate_parity())
 
     report = {
         "ok": len(violations) == 0,

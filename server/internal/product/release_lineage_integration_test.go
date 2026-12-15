@@ -38,7 +38,7 @@ func lineageFixture(t *testing.T, count int) (*automationFixture, []*ReleaseSour
 		if _, err := f.repo.acceptGitHubEvent(f.ctx, fmt.Sprintf("lineage-source-%d", i), event, []*WebhookSource{webhookSource(f.source)}, nil); err != nil {
 			t.Fatal(err)
 		}
-		binding := f.db.Client.ReleaseSourceBinding.Query().Where(releasesourcebinding.OrganizationID(f.org), releasesourcebinding.ProviderObjectID(fmt.Sprint(i))).OnlyX(f.ctx)
+		binding := f.db.Client.ReleaseSourceBinding.Query().Where(releasesourcebinding.OrganizationID(f.org), releasesourcebinding.ProviderObjectID(fmt.Sprint(i))).OnlyX(testFixtureCtx(f.ctx))
 		created, err := f.repo.SelectReleaseSources(f.ctx, f.owner, fmt.Sprintf("choose-lineage-%d", i), SelectReleaseSourcesInput{ExpectedRevision: "0",
 			NewRelease: &ReleaseSourceBrief{Title: event.Title, BenefitStatement: "A distinct customer change"},
 			Sources:    []ReleaseSourceChoice{{BindingID: binding.ID, ObservationID: *binding.CurrentObservationID, ExpectedSequence: "1"}}})
@@ -71,7 +71,7 @@ func TestReleaseLineageMergeSplitKeepsHistoryAndReplay(t *testing.T) {
 	if err != nil || alias.CanonicalState != "MERGED" || alias.CanonicalReleaseID != releases[0].ReleaseID {
 		t.Fatalf("alias: %+v %v", alias, err)
 	}
-	if got := f.db.Client.Campaign.GetX(f.ctx, campaign.ID); got.ReleaseID == nil || *got.ReleaseID != releases[1].ReleaseID || got.Name != campaign.Name {
+	if got := f.db.Client.Campaign.GetX(testFixtureCtx(f.ctx), campaign.ID); got.ReleaseID == nil || *got.ReleaseID != releases[1].ReleaseID || got.Name != campaign.Name {
 		t.Fatal("merge changed existing campaign identity or content")
 	}
 	splitInput := SplitReleaseInput{ExpectedRevision: "2", Reason: "This source needs a separate rollout", Groups: []ReleaseSplitGroup{{BindingIDs: []string{bindings[1]}, NewRelease: ReleaseSourceBrief{Title: "Separate rollout", BenefitStatement: "A separately useful customer change"}}}}
@@ -80,7 +80,7 @@ func TestReleaseLineageMergeSplitKeepsHistoryAndReplay(t *testing.T) {
 		t.Fatalf("split: %+v %v", split, err)
 	}
 	for _, check := range []struct{ binding, release string }{{bindings[0], releases[0].ReleaseID}, {bindings[1], split.Releases[1].ReleaseID}} {
-		binding := f.db.Client.ReleaseSourceBinding.GetX(f.ctx, check.binding)
+		binding := f.db.Client.ReleaseSourceBinding.GetX(testFixtureCtx(f.ctx), check.binding)
 		if optionalText(binding.CanonicalReleaseID) != check.release || binding.LastEventSequence != 1 || binding.SelectedObservationID == nil {
 			t.Fatalf("lost source ownership or selected evidence: %+v", binding)
 		}
@@ -105,12 +105,12 @@ func TestReleaseLineageMergeSplitKeepsHistoryAndReplay(t *testing.T) {
 	_, err = f.repo.MergeRelease(f.ctx, f.owner, releases[0].ReleaseID, "merge", input)
 	requireQualificationFailure(t, err, "COMMAND_KEY_REUSED")
 	for label, count := range map[string]int{
-		"releases":   f.db.Client.Release.Query().Where(release.OrganizationID(f.org)).CountX(f.ctx),
-		"lineage":    f.db.Client.ReleaseLineage.Query().Where(releaselineage.OrganizationID(f.org)).CountX(f.ctx),
-		"moves":      f.db.Client.ReleaseLineageBinding.Query().Where(releaselineagebinding.OrganizationID(f.org)).CountX(f.ctx),
-		"receipts":   f.db.Client.ReadinessCommandReceipt.Query().Where(readinesscommandreceipt.OrganizationID(f.org), readinesscommandreceipt.OperationIn("release.merge", "release.split")).CountX(f.ctx),
-		"decisions":  f.db.Client.ReleaseQualificationDecision.Query().Where(releasequalificationdecision.OrganizationID(f.org)).CountX(f.ctx),
-		"dispatches": f.db.Client.OutboxEvent.Query().Where(outboxevent.OrganizationID(f.org), outboxevent.Type(EventReleaseAutomationDispatch)).CountX(f.ctx),
+		"releases":   f.db.Client.Release.Query().Where(release.OrganizationID(f.org)).CountX(testFixtureCtx(f.ctx)),
+		"lineage":    f.db.Client.ReleaseLineage.Query().Where(releaselineage.OrganizationID(f.org)).CountX(testFixtureCtx(f.ctx)),
+		"moves":      f.db.Client.ReleaseLineageBinding.Query().Where(releaselineagebinding.OrganizationID(f.org)).CountX(testFixtureCtx(f.ctx)),
+		"receipts":   f.db.Client.ReadinessCommandReceipt.Query().Where(readinesscommandreceipt.OrganizationID(f.org), readinesscommandreceipt.OperationIn("release.merge", "release.split")).CountX(testFixtureCtx(f.ctx)),
+		"decisions":  f.db.Client.ReleaseQualificationDecision.Query().Where(releasequalificationdecision.OrganizationID(f.org)).CountX(testFixtureCtx(f.ctx)),
+		"dispatches": f.db.Client.OutboxEvent.Query().Where(outboxevent.OrganizationID(f.org), outboxevent.Type(EventReleaseAutomationDispatch)).CountX(testFixtureCtx(f.ctx)),
 	} {
 		want := map[string]int{"releases": 3, "lineage": 2, "moves": 2, "receipts": 2}[label]
 		if count != want {
@@ -145,8 +145,8 @@ func TestReleaseLineageOverlappingSplitsHaveOneWinner(t *testing.T) {
 			t.Fatalf("unexpected overlap failure: %v", err)
 		}
 	}
-	if winners != 1 || f.db.Client.Release.Query().Where(release.OrganizationID(f.org)).CountX(f.ctx) != 2 ||
-		f.db.Client.ReleaseLineage.Query().Where(releaselineage.OrganizationID(f.org)).CountX(f.ctx) != 1 {
+	if winners != 1 || f.db.Client.Release.Query().Where(release.OrganizationID(f.org)).CountX(testFixtureCtx(f.ctx)) != 2 ||
+		f.db.Client.ReleaseLineage.Query().Where(releaselineage.OrganizationID(f.org)).CountX(testFixtureCtx(f.ctx)) != 1 {
 		t.Fatal("overlapping splits duplicated or orphaned release ownership")
 	}
 }
@@ -187,7 +187,7 @@ func TestReleaseLineageRefusesQualifiedReviewedAndForeignWork(t *testing.T) {
 	f.exec(t, `INSERT INTO release_spec(id,"organizationId","releaseId",version,origin,content,sources,"approvedAt") VALUES($1,$2,$3,1,'human','{}','[]',now())`, "spec-"+f.id, f.org, releases[0].ReleaseID)
 	_, err = f.repo.SplitRelease(f.ctx, f.owner, releases[0].ReleaseID, "reviewed", SplitReleaseInput{ExpectedRevision: "1", Reason: "Try regrouping approved work", Groups: []ReleaseSplitGroup{{BindingIDs: []string{bindings[0]}, NewRelease: ReleaseSourceBrief{Title: "Blocked", BenefitStatement: "Already reviewed work"}}}})
 	requireQualificationFailure(t, err, "RELEASE_HAS_REVIEWED_WORK")
-	if f.db.Client.ReleaseLineage.Query().Where(releaselineage.OrganizationID(f.org)).CountX(f.ctx) != 0 {
+	if f.db.Client.ReleaseLineage.Query().Where(releaselineage.OrganizationID(f.org)).CountX(testFixtureCtx(f.ctx)) != 0 {
 		t.Fatal("refused commands left lineage")
 	}
 }
@@ -236,7 +236,7 @@ func TestReleaseLineageMovedSourcesOverrideHistoricalIntake(t *testing.T) {
 				}
 			}
 			if !scenario.collectorBefore {
-				change := f.db.Client.SourceChange.Query().Where(sourcechange.OrganizationID(f.org), sourcechange.ID(collect())).OnlyX(f.ctx)
+				change := f.db.Client.SourceChange.Query().Where(sourcechange.OrganizationID(f.org), sourcechange.ID(collect())).OnlyX(testFixtureCtx(f.ctx))
 				if optionalText(change.ReleaseID) != destination {
 					t.Fatalf("late collector reversed the split: %+v", change.ReleaseID)
 				}
@@ -252,7 +252,7 @@ func TestReleaseLineageMovedSourcesOverrideHistoricalIntake(t *testing.T) {
 			if err != nil || replay.Created || replay.ReleaseID != prior.ReleaseID {
 				t.Fatalf("rewrote historical intake receipt: %+v %v", replay, err)
 			}
-			if f.db.Client.Release.Query().Where(release.OrganizationID(f.org)).CountX(f.ctx) != 3 {
+			if f.db.Client.Release.Query().Where(release.OrganizationID(f.org)).CountX(testFixtureCtx(f.ctx)) != 3 {
 				t.Fatal("later intake duplicated a release")
 			}
 			if scenario.disableReadiness {
@@ -267,7 +267,7 @@ func TestReleaseLineageMovedSourcesOverrideHistoricalIntake(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			binding := f.db.Client.ReleaseSourceBinding.GetX(f.ctx, bindings[1])
+			binding := f.db.Client.ReleaseSourceBinding.GetX(testFixtureCtx(f.ctx), bindings[1])
 			current, err := f.repo.GetReleaseQualification(f.ctx, f.owner, destination)
 			if err != nil {
 				t.Fatal(err)
@@ -309,8 +309,8 @@ func TestReleaseLineageMergeAgainstQualification(t *testing.T) {
 			t.Fatalf("unexpected concurrent failure: %v", err)
 		}
 	}
-	decisions := f.db.Client.ReleaseQualificationDecision.Query().Where(releasequalificationdecision.OrganizationID(f.org)).CountX(f.ctx)
-	moves := f.db.Client.ReleaseLineage.Query().Where(releaselineage.OrganizationID(f.org)).CountX(f.ctx)
+	decisions := f.db.Client.ReleaseQualificationDecision.Query().Where(releasequalificationdecision.OrganizationID(f.org)).CountX(testFixtureCtx(f.ctx))
+	moves := f.db.Client.ReleaseLineage.Query().Where(releaselineage.OrganizationID(f.org)).CountX(testFixtureCtx(f.ctx))
 	if winners != 1 || decisions+moves != 1 {
 		t.Fatalf("qualification and merge both committed: winners=%d decisions=%d moves=%d", winners, decisions, moves)
 	}
@@ -417,7 +417,7 @@ func TestReleaseLineageCanonicalChainsAndHistory(t *testing.T) {
 		if err != nil || detail.CanonicalReleaseID != releases[2].ReleaseID {
 			t.Fatalf("chain is not terminal: %+v %v", detail, err)
 		}
-		root := f.db.Client.ReleaseReadiness.Query().Where(releasereadiness.ReleaseID(previous.ReleaseID)).OnlyX(f.ctx)
+		root := f.db.Client.ReleaseReadiness.Query().Where(releasereadiness.ReleaseID(previous.ReleaseID)).OnlyX(testFixtureCtx(f.ctx))
 		if optionalText(root.MergedIntoReleaseID) != releases[2].ReleaseID {
 			t.Fatal("old URL retained intermediate alias")
 		}
@@ -432,7 +432,7 @@ func TestReleaseLineageCanonicalChainsAndHistory(t *testing.T) {
 	}
 	// Seed an older history page independently of the current alias projection.
 	for range 51 {
-		f.db.Client.ReleaseLineage.Create().SetID(cuid.New()).SetOrganizationID(f.org).SetOperation("SPLIT").SetSourceReleaseID(releases[0].ReleaseID).SetDestinationReleaseID(releases[2].ReleaseID).SetSourceRevision(1).SetDestinationRevision(1).SetReason("Historical grouping").SetHumanUserID(f.owner.UserID).SetSessionID(f.owner.SessionID).SaveX(f.ctx)
+		f.db.Client.ReleaseLineage.Create().SetID(cuid.New()).SetOrganizationID(f.org).SetOperation("SPLIT").SetSourceReleaseID(releases[0].ReleaseID).SetDestinationReleaseID(releases[2].ReleaseID).SetSourceRevision(1).SetDestinationRevision(1).SetReason("Historical grouping").SetHumanUserID(f.owner.UserID).SetSessionID(f.owner.SessionID).SaveX(testFixtureCtx(f.ctx))
 	}
 	seen := map[string]bool{}
 	cursor := ""
@@ -456,7 +456,7 @@ func TestReleaseLineageCanonicalChainsAndHistory(t *testing.T) {
 		t.Fatalf("history lost records: %d", len(seen))
 	}
 	// An invalid stored cycle fails closed instead of hanging or inventing an identity.
-	f.db.Client.ReleaseReadiness.Update().Where(releasereadiness.ReleaseID(releases[2].ReleaseID)).SetCanonicalState(releasereadiness.CanonicalStateMERGED).SetMergedIntoReleaseID(releases[1].ReleaseID).ExecX(f.ctx)
+	f.db.Client.ReleaseReadiness.Update().Where(releasereadiness.ReleaseID(releases[2].ReleaseID)).SetCanonicalState(releasereadiness.CanonicalStateMERGED).SetMergedIntoReleaseID(releases[1].ReleaseID).ExecX(testFixtureCtx(f.ctx))
 	if _, err := f.repo.GetReleaseQualification(f.ctx, f.owner, releases[1].ReleaseID); !errors.Is(err, ErrStorageUnavailable) {
 		t.Fatalf("cycle did not fail closed: %v", err)
 	}
@@ -471,10 +471,10 @@ func TestReleaseLineageReplayRechecksAuthorityAndCanonicalInput(t *testing.T) {
 	if _, err := f.repo.MergeRelease(f.ctx, f.owner, releases[0].ReleaseID, "duplicate", bad); !errors.Is(err, ErrInvalidInput) {
 		t.Fatalf("duplicate participant accepted: %v", err)
 	}
-	f.db.Client.Release.UpdateOneID(releases[1].ReleaseID).SetStatus(release.StatusARCHIVED).ExecX(f.ctx)
+	f.db.Client.Release.UpdateOneID(releases[1].ReleaseID).SetStatus(release.StatusARCHIVED).ExecX(testFixtureCtx(f.ctx))
 	_, err := f.repo.MergeRelease(f.ctx, f.owner, releases[0].ReleaseID, "archived", input)
 	requireQualificationFailure(t, err, "RELEASE_INACTIVE")
-	f.db.Client.Release.UpdateOneID(releases[1].ReleaseID).SetStatus(release.StatusDRAFT).ExecX(f.ctx)
+	f.db.Client.Release.UpdateOneID(releases[1].ReleaseID).SetStatus(release.StatusDRAFT).ExecX(testFixtureCtx(f.ctx))
 	first, err := f.repo.MergeRelease(f.ctx, f.owner, releases[0].ReleaseID, "merge", input)
 	if err != nil {
 		t.Fatal(err)
@@ -499,16 +499,16 @@ func TestReleaseLineageReplayRechecksAuthorityAndCanonicalInput(t *testing.T) {
 	if _, err := f.repo.UpdateWorkspace(f.ctx, f.owner, UpdateWorkspaceInput{Name: "Lineage", Slug: f.org, ReleaseReadinessEnabled: &enabled}); err != nil {
 		t.Fatal(err)
 	}
-	f.db.Client.SourceApp.UpdateOneID(f.source.ID).SetStatus(sourceapp.StatusARCHIVED).ExecX(f.ctx)
+	f.db.Client.SourceApp.UpdateOneID(f.source.ID).SetStatus(sourceapp.StatusARCHIVED).ExecX(testFixtureCtx(f.ctx))
 	if _, err := f.repo.MergeRelease(f.ctx, f.owner, releases[0].ReleaseID, "merge", input); !errors.Is(err, publishing.ErrForbidden) {
 		t.Fatalf("revoked source replay accepted: %v", err)
 	}
-	f.db.Client.SourceApp.UpdateOneID(f.source.ID).SetStatus(sourceapp.StatusACTIVE).ExecX(f.ctx)
+	f.db.Client.SourceApp.UpdateOneID(f.source.ID).SetStatus(sourceapp.StatusACTIVE).ExecX(testFixtureCtx(f.ctx))
 	f.exec(t, `DELETE FROM member WHERE "organizationId"=$1 AND "userId"=$2`, f.org, f.owner.UserID)
 	if _, err := f.repo.MergeRelease(f.ctx, f.owner, releases[0].ReleaseID, "merge", input); !errors.Is(err, publishing.ErrForbidden) {
 		t.Fatalf("revoked membership replay accepted: %v", err)
 	}
-	if n := f.db.Client.ReadinessCommandReceipt.Query().Where(readinesscommandreceipt.OrganizationID(f.org), readinesscommandreceipt.Operation("release.merge")).CountX(f.ctx); n != 1 {
+	if n := f.db.Client.ReadinessCommandReceipt.Query().Where(readinesscommandreceipt.OrganizationID(f.org), readinesscommandreceipt.Operation("release.merge")).CountX(testFixtureCtx(f.ctx)); n != 1 {
 		t.Fatalf("replay changed receipt count: %d", n)
 	}
 }
@@ -539,8 +539,8 @@ func TestReleaseLineageLegacyApprovalRacesMerge(t *testing.T) {
 	if winners != 1 {
 		t.Fatalf("approval and grouping both committed: %d", winners)
 	}
-	approved := f.db.Client.ReleaseSpec.GetX(f.ctx, spec.ID).ApprovedAt != nil
-	merged := f.db.Client.ReleaseLineage.Query().Where(releaselineage.OrganizationID(f.org)).CountX(f.ctx) == 1
+	approved := f.db.Client.ReleaseSpec.GetX(testFixtureCtx(f.ctx), spec.ID).ApprovedAt != nil
+	merged := f.db.Client.ReleaseLineage.Query().Where(releaselineage.OrganizationID(f.org)).CountX(testFixtureCtx(f.ctx)) == 1
 	if approved == merged {
 		t.Fatal("incompatible approval and lineage persisted")
 	}

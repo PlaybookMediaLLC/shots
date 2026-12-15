@@ -17,14 +17,24 @@ type patternRule struct {
 	Pattern  *regexp.Regexp
 }
 
+const maxScanBytes = 2 << 20
+
 var secretRules = []patternRule{
 	{Category: "aws_access_key", Pattern: regexp.MustCompile(`\b(?:AKIA|ASIA)[0-9A-Z]{16}\b`)},
 	{Category: "stripe_live_key", Pattern: regexp.MustCompile(`\b(?:sk|rk)_live_[0-9a-zA-Z]{20,}\b`)},
 	{Category: "github_token", Pattern: regexp.MustCompile(`\b(?:ghp_[0-9a-zA-Z]{36}|gho_[0-9a-zA-Z]{36}|github_pat_[0-9a-zA-Z_]{40,})\b`)},
-	{Category: "ai_provider_key", Pattern: regexp.MustCompile(`\b(?:sk-ant-[0-9a-zA-Z_-]{20,}|sk-proj-[0-9a-zA-Z_-]{20,})\b`)},
+	{Category: "ai_provider_key", Pattern: regexp.MustCompile(`\b(?:sk-or-v1-[0-9a-zA-Z_-]{20,}|sk-ant-[0-9a-zA-Z_-]{20,}|sk-proj-[0-9a-zA-Z_-]{20,})\b`)},
+	{Category: "shots_credential", Pattern: regexp.MustCompile(`\b(?:ss_|shc_|pcs_)[0-9a-zA-Z_-]{16,}\b`)},
+	{Category: "google_api_key", Pattern: regexp.MustCompile(`\bAIza[0-9A-Za-z_-]{20,}\b`)},
+	{Category: "webhook_secret", Pattern: regexp.MustCompile(`\bwhsec_[0-9a-zA-Z_-]{16,}\b`)},
+	{Category: "huggingface_token", Pattern: regexp.MustCompile(`\bhf_[0-9a-zA-Z]{20,}\b`)},
+	{Category: "resend_api_key", Pattern: regexp.MustCompile(`\bre_[0-9a-zA-Z_]{20,}\b`)},
+	{Category: "sendgrid_api_key", Pattern: regexp.MustCompile(`\bSG\.[0-9a-zA-Z_-]{16,}\.[0-9a-zA-Z_-]{16,}\b`)},
+	{Category: "database_url", Pattern: regexp.MustCompile(`(?i)\bpostgres(?:ql)?://[^:\s/]+:[^@\s]+@`)},
 	{Category: "slack_token", Pattern: regexp.MustCompile(`\bxox[baprs]-[0-9a-zA-Z-]{16,}\b`)},
 	{Category: "jwt_bearer_token", Pattern: regexp.MustCompile(`\beyJ[A-Za-z0-9_-]{10,}\.eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{10,}\b`)},
 	{Category: "private_key_pem", Pattern: regexp.MustCompile(`-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----`)},
+	{Category: "ssn", Pattern: regexp.MustCompile(`\b(?:00[1-9]|0[1-9]\d|[1-5]\d\d|6[0-5]\d|66[0-5]|66[7-9]|6[7-9]\d|[78]\d\d)-(?:0[1-9]|[1-9]\d)-(?:000[1-9]|00[1-9]\d|0[1-9]\d\d|[1-9]\d\d\d)\b`)},
 }
 
 var (
@@ -50,13 +60,16 @@ func ScanText(text string, opts ScanOptions) []string {
 	if strings.TrimSpace(text) == "" {
 		return nil
 	}
+	if len(text) > maxScanBytes {
+		text = strings.ToValidUTF8(text[:maxScanBytes], "")
+	}
 	found := map[string]bool{}
 	for _, rule := range secretRules {
 		if rule.Pattern.MatchString(text) {
 			found[rule.Category] = true
 		}
 	}
-	for _, candidate := range cardCandidate.FindAllString(text, 20) {
+	for _, candidate := range cardCandidate.FindAllString(text, -1) {
 		digits := stripNonDigits(candidate)
 		if validCardIIN(digits) && luhnValid(digits) {
 			found["payment_card"] = true
@@ -70,7 +83,7 @@ func ScanText(text string, opts ScanOptions) []string {
 			allowedEmails[normalized] = struct{}{}
 		}
 	}
-	for _, match := range emailPattern.FindAllStringSubmatch(text, 50) {
+	for _, match := range emailPattern.FindAllStringSubmatch(text, -1) {
 		if len(match) < 2 {
 			continue
 		}

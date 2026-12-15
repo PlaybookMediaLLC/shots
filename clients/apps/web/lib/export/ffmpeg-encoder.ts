@@ -13,7 +13,6 @@
  */
 
 import type { FFmpeg } from '@ffmpeg/ffmpeg';
-import { toBlobURL } from '@ffmpeg/util';
 import { audioBufferToWav } from './audio-track';
 
 export type FFmpegFormat = 'mp4' | 'webm' | 'gif';
@@ -85,26 +84,46 @@ function isCrossOriginIsolated(): boolean {
  * Fetch a URL with Cache API persistence.
  * Returns a blob URL — reuses cached response across sessions.
  */
-async function cachedToBlobURL(url: string, mimeType: string): Promise<string> {
-  try {
-    if (typeof caches !== 'undefined') {
-      const cache = await caches.open(CACHE_NAME);
+export async function cachedToBlobURL(url: string, mimeType: string): Promise<string> {
+  let cache: Cache | null = null;
+  if (typeof caches !== 'undefined') {
+    try {
+      cache = await caches.open(CACHE_NAME);
+    } catch {
+      cache = null;
+    }
+  }
+
+  if (cache) {
+    try {
       const cached = await cache.match(url);
       if (cached) {
-        const blob = await cached.blob();
-        return URL.createObjectURL(new Blob([blob], { type: mimeType }));
+        if (cached.ok) {
+          const blob = await cached.blob();
+          return URL.createObjectURL(new Blob([blob], { type: mimeType }));
+        }
+        await cache.delete(url).catch(() => {});
       }
-      // Fetch, store in cache, and return blob URL
-      const response = await fetch(url);
-      const clone = response.clone();
-      await cache.put(url, clone);
-      const blob = await response.blob();
-      return URL.createObjectURL(new Blob([blob], { type: mimeType }));
+    } catch {
+      // Cache read failed — fall through to network fetch
     }
-  } catch {
-    // Cache API unavailable or failed — fall through to toBlobURL
   }
-  return toBlobURL(url, mimeType);
+
+  const response = await fetch(url);
+  if (!response.ok) {
+    throw new Error(`Failed to fetch FFmpeg asset (${response.status}): ${url}`);
+  }
+
+  if (cache) {
+    try {
+      await cache.put(url, response.clone());
+    } catch {
+      // Cache write unavailable or quota exceeded — continue without caching
+    }
+  }
+
+  const blob = await response.blob();
+  return URL.createObjectURL(new Blob([blob], { type: mimeType }));
 }
 
 /**
@@ -240,17 +259,17 @@ export class FFmpegVideoEncoder {
       this.ffmpeg = await loadFFmpeg((p) => {
         this.options.onProgress(p * 0.1);
       });
+
+      // Set up logging with tracked handler for cleanup
+      this.logHandler = ({ message }) => {
+        this.options.onLog(message);
+      };
+      this.ffmpeg.on('log', this.logHandler);
     } catch (error) {
       this.releaseLock?.();
       this.releaseLock = null;
       throw error;
     }
-
-    // Set up logging with tracked handler for cleanup
-    this.logHandler = ({ message }) => {
-      this.options.onLog(message);
-    };
-    this.ffmpeg.on('log', this.logHandler);
   }
 
   /**
@@ -263,8 +282,12 @@ export class FFmpegVideoEncoder {
     const slideFile = `slide_${String(this.slideFileCount).padStart(4, '0')}.jpg`;
 
     // Encode canvas to JPEG
-    const blob = await new Promise<Blob>((resolve) => {
-      canvas.toBlob((b) => resolve(b!), 'image/jpeg', 0.92);
+    const blob = await new Promise<Blob>((resolve, reject) => {
+      canvas.toBlob(
+        (b) => (b ? resolve(b) : reject(new Error('Failed to encode slide canvas to JPEG'))),
+        'image/jpeg',
+        0.92
+      );
     });
     const arrayBuffer = await blob.arrayBuffer();
     const data = new Uint8Array(arrayBuffer);
@@ -285,8 +308,12 @@ export class FFmpegVideoEncoder {
     const fileName = `frame_${paddedIndex}.jpg`;
 
     // Encode canvas to JPEG (much faster than PNG, fine for video frames)
-    const blob = await new Promise<Blob>((resolve) => {
-      canvas.toBlob((b) => resolve(b!), 'image/jpeg', 0.92);
+    const blob = await new Promise<Blob>((resolve, reject) => {
+      canvas.toBlob(
+        (b) => (b ? resolve(b) : reject(new Error('Failed to encode frame canvas to JPEG'))),
+        'image/jpeg',
+        0.92
+      );
     });
 
     const arrayBuffer = await blob.arrayBuffer();
@@ -302,106 +329,110 @@ export class FFmpegVideoEncoder {
    */
   async encode(): Promise<Blob> {
     if (!this.ffmpeg) {
+      await this.cleanup();
       throw new Error('FFmpeg not initialized');
     }
 
-    const { fps, format, quality, width, height, onProgress, audio } = this.options;
-    const crf = QUALITY_CRF[quality];
-    if (audio && format === 'gif') {
-      throw new Error('GIF cannot carry audio. Export MP4 or WebM to keep the sound.');
-    }
-
-    // The audio track as WAV; FFmpeg encodes it for the container and maps it beside the video.
-    if (audio) await this.ffmpeg.writeFile(AUDIO_FILE, audioBufferToWav(audio));
-    const audioInput = audio ? ['-i', AUDIO_FILE] : [];
-    const audioOutput = (codec: string[]) => (audio ? ['-map', '0:v:0', '-map', '1:a:0', ...codec] : []);
-
-    // Build FFmpeg command based on format
-    let outputFile: string;
-    let ffmpegArgs: string[];
-
-    // Determine input args based on mode
-    const inputArgs = this.concatMode
-      ? ['-f', 'concat', '-safe', '0', '-i', 'concat.txt']
-      : ['-framerate', String(fps), '-i', 'frame_%06d.jpg'];
-
-    // Write concat script if in concat mode
-    if (this.concatMode) {
-      const lines = ['ffconcat version 1.0'];
-      for (const entry of this.concatEntries) {
-        lines.push(`file '${entry.file}'`);
-        lines.push(`duration ${entry.duration.toFixed(4)}`);
-      }
-      // Repeat last file (FFmpeg concat demuxer quirk — last entry needs a trailing file)
-      if (this.concatEntries.length > 0) {
-        lines.push(`file '${this.concatEntries[this.concatEntries.length - 1].file}'`);
-      }
-      const concatScript = lines.join('\n');
-      await this.ffmpeg.writeFile('concat.txt', new TextEncoder().encode(concatScript));
-    }
-
-    if (format === 'mp4') {
-      outputFile = 'output.mp4';
-      ffmpegArgs = [
-        ...inputArgs,
-        ...audioInput,
-        '-c:v', 'libx264',
-        '-preset', 'ultrafast',
-        '-crf', String(crf),
-        '-pix_fmt', 'yuv420p',
-        ...audioOutput(['-c:a', 'aac', '-b:a', '192k']),
-        '-movflags', '+faststart',
-        '-y',
-        outputFile,
-      ];
-    } else if (format === 'webm') {
-      outputFile = 'output.webm';
-      // libvpx-vp9 is a software encoder and much slower than mp4's hardware
-      // WebCodecs path — squeeze out what speed we can via the MT WASM core
-      // (row-based multithreading + tile columns), when available.
-      const threads = typeof navigator !== 'undefined' && navigator.hardwareConcurrency
-        ? Math.min(navigator.hardwareConcurrency, 8)
-        : 4;
-      const tileColumns = Math.min(4, Math.max(0, Math.floor(Math.log2(width / 256))));
-      ffmpegArgs = [
-        ...inputArgs,
-        ...audioInput,
-        '-c:v', 'libvpx-vp9',
-        '-crf', String(crf + 10),
-        '-b:v', '0',
-        '-pix_fmt', 'yuv420p',
-        '-deadline', 'realtime',
-        '-cpu-used', '8',
-        '-row-mt', '1',
-        '-tile-columns', String(tileColumns),
-        '-threads', String(threads),
-        ...audioOutput(['-c:a', 'libopus', '-b:a', '160k']),
-        '-y',
-        outputFile,
-      ];
-    } else if (format === 'gif') {
-      outputFile = 'output.gif';
-      ffmpegArgs = [
-        ...inputArgs,
-        '-vf', `fps=${Math.min(fps, 30)},scale=${width}:${height}:flags=lanczos,split[s0][s1];[s0]palettegen=max_colors=256[p];[s1][p]paletteuse=dither=bayer`,
-        '-loop', '0',
-        '-y',
-        outputFile,
-      ];
-    } else {
-      throw new Error(`Unsupported format: ${format}`);
-    }
-
-    this.progressHandler = ({ progress }) => {
-      onProgress(10 + progress * 90);
-    };
-    this.ffmpeg.on('progress', this.progressHandler);
-
     try {
+      const { fps, format, quality, width, height, onProgress, audio } = this.options;
+      const crf = QUALITY_CRF[quality];
+      if (audio && format === 'gif') {
+        throw new Error('GIF cannot carry audio. Export MP4 or WebM to keep the sound.');
+      }
+
+      // The audio track as WAV; FFmpeg encodes it for the container and maps it beside the video.
+      if (audio) await this.ffmpeg.writeFile(AUDIO_FILE, audioBufferToWav(audio));
+      const audioInput = audio ? ['-i', AUDIO_FILE] : [];
+      const audioOutput = (codec: string[]) => (audio ? ['-map', '0:v:0', '-map', '1:a:0', ...codec] : []);
+
+      // Build FFmpeg command based on format
+      let outputFile: string;
+      let ffmpegArgs: string[];
+
+      // Determine input args based on mode
+      const inputArgs = this.concatMode
+        ? ['-f', 'concat', '-safe', '0', '-i', 'concat.txt']
+        : ['-framerate', String(fps), '-i', 'frame_%06d.jpg'];
+
+      // Write concat script if in concat mode
+      if (this.concatMode) {
+        const lines = ['ffconcat version 1.0'];
+        for (const entry of this.concatEntries) {
+          lines.push(`file '${entry.file}'`);
+          lines.push(`duration ${entry.duration.toFixed(4)}`);
+        }
+        // Repeat last file (FFmpeg concat demuxer quirk — last entry needs a trailing file)
+        if (this.concatEntries.length > 0) {
+          lines.push(`file '${this.concatEntries[this.concatEntries.length - 1].file}'`);
+        }
+        const concatScript = lines.join('\n');
+        await this.ffmpeg.writeFile('concat.txt', new TextEncoder().encode(concatScript));
+      }
+
+      if (format === 'mp4') {
+        outputFile = 'output.mp4';
+        ffmpegArgs = [
+          ...inputArgs,
+          ...audioInput,
+          '-c:v', 'libx264',
+          '-preset', 'ultrafast',
+          '-crf', String(crf),
+          '-pix_fmt', 'yuv420p',
+          ...audioOutput(['-c:a', 'aac', '-b:a', '192k']),
+          '-movflags', '+faststart',
+          '-y',
+          outputFile,
+        ];
+      } else if (format === 'webm') {
+        outputFile = 'output.webm';
+        // libvpx-vp9 is a software encoder and much slower than mp4's hardware
+        // WebCodecs path — squeeze out what speed we can via the MT WASM core
+        // (row-based multithreading + tile columns), when available.
+        const threads = typeof navigator !== 'undefined' && navigator.hardwareConcurrency
+          ? Math.min(navigator.hardwareConcurrency, 8)
+          : 4;
+        const tileColumns = Math.min(4, Math.max(0, Math.floor(Math.log2(width / 256))));
+        ffmpegArgs = [
+          ...inputArgs,
+          ...audioInput,
+          '-c:v', 'libvpx-vp9',
+          '-crf', String(crf + 10),
+          '-b:v', '0',
+          '-pix_fmt', 'yuv420p',
+          '-deadline', 'realtime',
+          '-cpu-used', '8',
+          '-row-mt', '1',
+          '-tile-columns', String(tileColumns),
+          '-threads', String(threads),
+          ...audioOutput(['-c:a', 'libopus', '-b:a', '160k']),
+          '-y',
+          outputFile,
+        ];
+      } else if (format === 'gif') {
+        outputFile = 'output.gif';
+        ffmpegArgs = [
+          ...inputArgs,
+          '-vf', `fps=${Math.min(fps, 30)},scale=${width}:${height}:flags=lanczos,split[s0][s1];[s0]palettegen=max_colors=256[p];[s1][p]paletteuse=dither=bayer`,
+          '-loop', '0',
+          '-y',
+          outputFile,
+        ];
+      } else {
+        throw new Error(`Unsupported format: ${format}`);
+      }
+
+      this.progressHandler = ({ progress }) => {
+        onProgress(10 + progress * 90);
+      };
+      this.ffmpeg.on('progress', this.progressHandler);
+
       // Run FFmpeg
       const exitCode = await this.ffmpeg.exec(ffmpegArgs);
-      if (exitCode !== 0 && audio) {
-        throw new Error('FFmpeg could not mux the audio track, so the video was not exported.');
+      if (exitCode !== 0) {
+        if (audio) {
+          throw new Error('FFmpeg could not mux the audio track, so the video was not exported.');
+        }
+        throw new Error(`FFmpeg encoding failed with exit code ${exitCode}.`);
       }
 
       // Read output file
@@ -501,20 +532,24 @@ export async function encodeWithFFmpeg(
   options: FFmpegEncoderOptions
 ): Promise<Blob> {
   const encoder = new FFmpegVideoEncoder(options);
-  await encoder.initialize();
+  try {
+    await encoder.initialize();
 
-  const total = canvases.length;
+    const total = canvases.length;
 
-  for (let i = 0; i < total; i++) {
-    await encoder.addFrame(canvases[i]);
+    for (let i = 0; i < total; i++) {
+      await encoder.addFrame(canvases[i]);
 
-    // Yield to main thread periodically
-    if (i % 5 === 0) {
-      await new Promise((r) => setTimeout(r, 0));
+      // Yield to main thread periodically
+      if (i % 5 === 0) {
+        await new Promise((r) => setTimeout(r, 0));
+      }
     }
-  }
 
-  return encoder.encode();
+    return await encoder.encode();
+  } finally {
+    await encoder.dispose();
+  }
 }
 
 /**

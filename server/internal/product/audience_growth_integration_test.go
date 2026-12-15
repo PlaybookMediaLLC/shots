@@ -147,7 +147,7 @@ func TestAudienceGrowthIsolationAttributionDigestAndBroadcast(t *testing.T) {
 	if _, err := w.db.Client.SocialSet.UpdateOneID(publicSet.ID).
 		SetPublicProfile(true).
 		SetPublicEmailCapture(true).
-		Save(ctx); err != nil {
+		Save(testFixtureCtx(ctx)); err != nil {
 		t.Fatalf("enable public profile capture: %v", err)
 	}
 	subscriberEmail := "reader-" + w.id + "@example.test"
@@ -157,7 +157,7 @@ func TestAudienceGrowthIsolationAttributionDigestAndBroadcast(t *testing.T) {
 	if _, err := w.db.Client.AudienceSubscriber.Update().
 		Where(audiencesubscriber.OrganizationID(w.org), audiencesubscriber.Email(subscriberEmail)).
 		SetUnsubscribedAt(time.Now().UTC()).
-		Save(ctx); err != nil {
+		Save(testFixtureCtx(ctx)); err != nil {
 		t.Fatalf("unsubscribe fixture: %v", err)
 	}
 	if _, err := repo.SubscribePublicProfile(ctx, publicSet.PublicSlug, subscriberEmail, nil); err != nil {
@@ -165,7 +165,7 @@ func TestAudienceGrowthIsolationAttributionDigestAndBroadcast(t *testing.T) {
 	}
 	memberRow, err := w.db.Client.AudienceSubscriber.Query().
 		Where(audiencesubscriber.OrganizationID(w.org), audiencesubscriber.Email(subscriberEmail)).
-		Only(ctx)
+		Only(testFixtureCtx(ctx))
 	if err != nil || memberRow.UnsubscribedAt == nil {
 		t.Fatalf("public subscribe resurrected unsubscribed subscriber: unsubscribedAt=%v err=%v", memberRow.UnsubscribedAt, err)
 	}
@@ -215,7 +215,7 @@ func TestAudienceGrowthIsolationAttributionDigestAndBroadcast(t *testing.T) {
 	if err != nil {
 		t.Fatalf("founderConn: %v", err)
 	}
-	if _, err := w.db.Client.ChannelConnection.UpdateOneID(founderConn.ID).SetSocialSetID(privateSet.ID).Save(ctx); err != nil {
+	if _, err := w.db.Client.ChannelConnection.UpdateOneID(founderConn.ID).SetSocialSetID(privateSet.ID).Save(testFixtureCtx(ctx)); err != nil {
 		t.Fatalf("assign founderConn to privateSet: %v", err)
 	}
 	rootDraft, err := repo.CreateContentDraft(ctx, w.owner, ContentDraftInput{Title: "Launch root"})
@@ -242,7 +242,7 @@ func TestAudienceGrowthIsolationAttributionDigestAndBroadcast(t *testing.T) {
 		t.Fatalf("CreateCrossAccountQuote: %v", err)
 	}
 	store := publishing.NewRepository(w.db.Client)
-	rootRow, err := w.db.Client.ScheduledPost.Get(ctx, rootPostID)
+	rootRow, err := w.db.Client.ScheduledPost.Get(testFixtureCtx(ctx), rootPostID)
 	if err != nil {
 		t.Fatalf("load rootRow: %v", err)
 	}
@@ -250,7 +250,7 @@ func TestAudienceGrowthIsolationAttributionDigestAndBroadcast(t *testing.T) {
 	if claimed, err := store.Claim(ctx, rootPostID, rootRunID, rootRow.ScheduledFor.Add(time.Minute)); err != nil || !claimed {
 		t.Fatalf("claim root post: claimed=%v err=%v", claimed, err)
 	}
-	rootRow, err = w.db.Client.ScheduledPost.Get(ctx, rootPostID)
+	rootRow, err = w.db.Client.ScheduledPost.Get(testFixtureCtx(ctx), rootPostID)
 	if err != nil {
 		t.Fatalf("reload rootRow: %v", err)
 	}
@@ -261,12 +261,12 @@ func TestAudienceGrowthIsolationAttributionDigestAndBroadcast(t *testing.T) {
 	if err := store.Complete(ctx, rootRow, att, "tweet_999", rootRunID); err != nil {
 		t.Fatalf("Complete root: %v", err)
 	}
-	updatedQuote, err := w.db.Client.CrossAccountQuote.Get(ctx, quoteRec.ID)
+	updatedQuote, err := w.db.Client.CrossAccountQuote.Get(testFixtureCtx(ctx), quoteRec.ID)
 	if err != nil || updatedQuote.ChildScheduledPostID == nil || updatedQuote.Status != "SCHEDULED" {
 		t.Fatalf("quote after root complete = %+v, %v", updatedQuote, err)
 	}
 	childPostID := *updatedQuote.ChildScheduledPostID
-	childRow, err := w.db.Client.ScheduledPost.Get(ctx, childPostID)
+	childRow, err := w.db.Client.ScheduledPost.Get(testFixtureCtx(ctx), childPostID)
 	if err != nil {
 		t.Fatalf("load childRow: %v", err)
 	}
@@ -278,7 +278,7 @@ func TestAudienceGrowthIsolationAttributionDigestAndBroadcast(t *testing.T) {
 	if err != nil || !childJob.WorkspaceActive || childJob.Ineligible != "" {
 		t.Fatalf("LoadPublishJob for materialized cross-account quote = %+v, %v", childJob, err)
 	}
-	childRow, err = w.db.Client.ScheduledPost.Get(ctx, childPostID)
+	childRow, err = w.db.Client.ScheduledPost.Get(testFixtureCtx(ctx), childPostID)
 	if err != nil {
 		t.Fatalf("reload childRow: %v", err)
 	}
@@ -289,7 +289,7 @@ func TestAudienceGrowthIsolationAttributionDigestAndBroadcast(t *testing.T) {
 	if err := store.Complete(ctx, childRow, childAtt, "tweet_quote_1000", childRunID); err != nil {
 		t.Fatalf("Complete child: %v", err)
 	}
-	finalQuote, err := w.db.Client.CrossAccountQuote.Get(ctx, quoteRec.ID)
+	finalQuote, err := w.db.Client.CrossAccountQuote.Get(testFixtureCtx(ctx), quoteRec.ID)
 	if err != nil || finalQuote.Status != "PUBLISHED" {
 		t.Fatalf("quote after child complete = %+v, %v", finalQuote, err)
 	}
@@ -302,7 +302,7 @@ func TestAudienceGrowthIsolationAttributionDigestAndBroadcast(t *testing.T) {
 		SetBenefitStatement("Shipped deterministic proof digest").
 		SetDescription("Real release proof signal").
 		SetCreatedByUserID(w.owner.UserID).
-		Save(ctx); err != nil {
+		Save(testFixtureCtx(ctx)); err != nil {
 		t.Fatalf("create release fixture: %v", err)
 	}
 	noteID := cuid.New()
@@ -314,7 +314,7 @@ func TestAudienceGrowthIsolationAttributionDigestAndBroadcast(t *testing.T) {
 		SetClientNoteID("cn_" + w.id).
 		SetRecordedAt(time.Now().UTC()).
 		SetRecordedTimeZone("UTC").
-		Save(ctx); err != nil {
+		Save(testFixtureCtx(ctx)); err != nil {
 		t.Fatalf("create voice_note fixture: %v", err)
 	}
 	if _, err := w.db.Client.VoiceTranscriptRevision.Create().
@@ -325,10 +325,10 @@ func TestAudienceGrowthIsolationAttributionDigestAndBroadcast(t *testing.T) {
 		SetOrigin(voicetranscriptrevision.OriginUserEdit).
 		SetText("TOP_SECRET_PRIVATE_VOICE_NOTE").
 		SetCreatedByUserID(w.owner.UserID).
-		Save(ctx); err != nil {
+		Save(testFixtureCtx(ctx)); err != nil {
 		t.Fatalf("create voice_transcript_revision fixture: %v", err)
 	}
-	if _, err := w.db.Client.VoiceNote.UpdateOneID(noteID).SetCurrentTranscriptRevisionID(revID).Save(ctx); err != nil {
+	if _, err := w.db.Client.VoiceNote.UpdateOneID(noteID).SetCurrentTranscriptRevisionID(revID).Save(testFixtureCtx(ctx)); err != nil {
 		t.Fatalf("link transcript revision: %v", err)
 	}
 
@@ -350,7 +350,7 @@ func TestAudienceGrowthIsolationAttributionDigestAndBroadcast(t *testing.T) {
 	if _, err := w.db.Client.WeeklyDigestConfig.Update().
 		Where(weeklydigestconfig.SocialSetID(publicSet.ID)).
 		SetNextRunAt(past).
-		Save(ctx); err != nil {
+		Save(testFixtureCtx(ctx)); err != nil {
 		t.Fatalf("set nextRunAt past: %v", err)
 	}
 	ran, err := repo.RunDueWeeklyDigests(ctx)
@@ -359,7 +359,7 @@ func TestAudienceGrowthIsolationAttributionDigestAndBroadcast(t *testing.T) {
 	}
 	digestDrafts, err := w.db.Client.ContentDraft.Query().
 		Where(contentdraft.OrganizationID(w.org), contentdraft.SocialSetID(publicSet.ID)).
-		All(ctx)
+		All(testFixtureCtx(ctx))
 	if err != nil || len(digestDrafts) == 0 {
 		t.Fatalf("expected RunDueWeeklyDigests to create review drafts, got %d err=%v", len(digestDrafts), err)
 	}
@@ -383,7 +383,7 @@ func TestAudienceGrowthIsolationAttributionDigestAndBroadcast(t *testing.T) {
 		SetRequestedByUserID(w.owner.UserID).
 		SetStatus(workspacedeletion.StatusPENDING).
 		SetScheduledFor(time.Now().UTC().Add(7 * 24 * time.Hour)).
-		Save(ctx); err != nil {
+		Save(testFixtureCtx(ctx)); err != nil {
 		t.Fatalf("create workspace_deletion fixture: %v", err)
 	}
 	if _, err := repo.SubscribePublicProfile(ctx, publicSet.PublicSlug, "blocked-"+w.id+"@example.test", nil); !errors.Is(err, publishing.ErrNotFound) {

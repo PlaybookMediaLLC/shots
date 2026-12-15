@@ -314,6 +314,7 @@ export function WriteComposer({
     draftCommandsRef,
     openPreviewRef,
     archiveRef,
+    syncActiveRef,
     canEdit,
     canPublish,
     canReview,
@@ -323,12 +324,15 @@ export function WriteComposer({
     showSaved,
   } = useWrite()
   const {
+    bumpEditorKey,
     conflict,
     discardConflict,
+    discussions,
     document,
     editorKey,
     flush,
     onDiscussionsChange,
+    reloadLatest,
     restoreConflict,
     saveState,
     server,
@@ -381,10 +385,11 @@ export function WriteComposer({
         : null,
     [collabUrl, initial.id, issued, server.collabGeneration]
   )
+  const flushScratchpadRef = React.useRef<(() => Promise<void>) | null>(null)
   React.useEffect(() => {
     beforeLeaveRef.current = async () => {
       try {
-        await flush()
+        await Promise.all([flush(), flushScratchpadRef.current?.()])
       } catch (error) {
         toast.error('Your changes are not saved. Retry saving before leaving this draft.')
         throw error
@@ -394,6 +399,15 @@ export function WriteComposer({
       beforeLeaveRef.current = null
     }
   }, [beforeLeaveRef, flush])
+  React.useEffect(() => {
+    syncActiveRef.current = async (saved) => {
+      if (saved) setServer(saved)
+      else await reloadLatest(false)
+    }
+    return () => {
+      syncActiveRef.current = null
+    }
+  }, [reloadLatest, setServer, syncActiveRef])
   const textDirection = usePreferences().preferences?.textDirection ?? 'ltr'
   // In the workspace, a wide screen keeps a second column beside the draft:
   // the preview, or whichever panel was opened instead of it.
@@ -685,7 +699,7 @@ export function WriteComposer({
   }, [canEdit, snippetSet, snippetsRead])
   /** Another platform's own text, written from an accepted Refine review. */
   const writeVersion = (target: DraftChannel, body: PlateBody) => {
-    const before = document.versions
+    const previous = versionFor(document.versions, target)
     update((current) => {
       const versions =
         versionFor(current.versions, target).mode === 'manual'
@@ -699,9 +713,16 @@ export function WriteComposer({
             )
       return { versions: withVersion(versions, { ...versionFor(versions, target), body }) }
     })
+    bumpEditorKey()
     setTab(target)
     toast.success(`Written as ${CHANNEL_META[target].label}’s own text.`, {
-      action: { label: 'Undo', onClick: () => update({ versions: before }) },
+      action: {
+        label: 'Undo',
+        onClick: () => {
+          update((current) => ({ versions: withVersion(current.versions, previous) }))
+          bumpEditorKey()
+        },
+      },
     })
   }
   const refreshPosts = async () => {
@@ -1593,6 +1614,8 @@ export function WriteComposer({
         aiEnabled={aiEnabled}
         canEdit={canEdit}
         draft={server}
+        flushScratchpadRef={flushScratchpadRef}
+        onPropertiesSaved={setServer}
         onTitle={(title) => update({ title })}
         plainText={draftPlainText(document.value)}
         publications={items.map((item) => ({
@@ -2209,7 +2232,7 @@ export function WriteComposer({
             <DraftEditor
               {...editorProps}
               collaboration={collaboration}
-              initialDiscussions={readDiscussionsOnce(initial)}
+              initialDiscussions={discussions.current}
               initialValue={document.value}
               // A new generation is a new live room. Without one, every body save
               // bumps it, and keying on it remounted the editor (and lost focus) per save.
@@ -3007,18 +3030,6 @@ const PANEL_TITLES: Record<Panel, string> = {
   options: 'Post options',
   preview: 'Preview',
   properties: 'Draft details',
-}
-
-/** The stored discussions, read once for the editor's first render. */
-function readDiscussionsOnce(draft: DraftWire) {
-  const discussions = draft.discussions as {
-    threads?: unknown[]
-    users?: Record<string, { id: string; name: string }>
-  }
-  return {
-    threads: (discussions.threads ?? []) as never[],
-    users: discussions.users ?? {},
-  }
 }
 
 /** Extract unresolved review comments as concise strings for Voice Coach. */

@@ -177,6 +177,7 @@ func combinedXLinksAllowance(plan string, baseActive bool, row *ent.WorkspaceAdd
 // SyncWorkspaceAddon applies a verified billing event for a workspace add-on
 // once per provider event ID with optimistic concurrency and an audit entry.
 func (c *Configuration) SyncWorkspaceAddon(ctx context.Context, input AddonSyncInput) (*AddonSyncResult, error) {
+	ctx = withSystemViewer(ctx, "billing:sync-addon")
 	if !validAddonSync(input) {
 		return nil, ErrInvalidInput
 	}
@@ -339,6 +340,7 @@ func (c *Configuration) syncWorkspaceAddon(ctx context.Context, input AddonSyncI
 // GetXLinksSummary computes the workspace's live Links in X posts add-on status
 // and rolling 30-day usage snapshot.
 func (c *Configuration) GetXLinksSummary(ctx context.Context, orgID string, baseActive bool, now time.Time) (XLinksAddonSummary, error) {
+	ctx = ensureOrgViewer(ctx, orgID)
 	row, err := c.client.WorkspaceAddon.Query().Where(
 		workspaceaddon.OrganizationID(orgID),
 		workspaceaddon.AddonKey(AddonXLinks),
@@ -432,6 +434,7 @@ func xLinkEnforcementMode() string {
 // linkCount URLs may keep its links and, if so, reserves one rolling 30-day
 // ledger slot deduplicated by (orgID, idempotencyKey).
 func (c *Configuration) PrepareXLinkSend(ctx context.Context, orgID string, scheduledPostID *string, partKey, idempotencyKey string, linkCount int) (XLinkSendDecision, error) {
+	ctx = ensureOrgViewer(ctx, orgID)
 	mode := xLinkEnforcementMode()
 	if mode == "disabled" || linkCount <= 0 {
 		return XLinkSendDecision{AllowLinks: true}, nil
@@ -561,7 +564,7 @@ func (c *Configuration) PrepareXLinkSend(ctx context.Context, orgID string, sche
 }
 
 func (c *Configuration) refundXLinkUsage(usageID string) {
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	ctx, cancel := context.WithTimeout(withSystemViewer(context.Background(), "product:x-links-refund"), 5*time.Second)
 	defer cancel()
 	if err := c.client.XLinkPostUsage.UpdateOneID(usageID).SetRefundedAt(time.Now().UTC()).Exec(ctx); err != nil {
 		slog.Error("x_link_post_usage refund failed", "usageId", usageID, "error", err)

@@ -606,6 +606,24 @@ func TestWorkspaceCleanupKeepsAuditAndOtherTenants(t *testing.T) {
 		exec(t, s.DB, `INSERT INTO ideal_customer_profile(id,"organizationId") VALUES($1,$2)`, "icp-"+org, org)
 		exec(t, s.DB, `INSERT INTO enrichment_record(id,"organizationId",domain,provider,field,value,"fetchedAt","expiresAt") VALUES($1,$2,'acme.test','site','brand','{}',now(),now())`,
 			"enrichment-"+org, org)
+		exec(t, s.DB, `INSERT INTO assistant_thread(id,"organizationId","userId",title,entries) VALUES($1,$2,'user','Private chat','[]')`,
+			"thread-"+org, org)
+		exec(t, s.DB, `INSERT INTO platform_environment_profile(id,"organizationId",slug,name,"createdByUserId") VALUES($1,$2,'staging','Staging','user')`,
+			"env-"+org, org)
+		exec(t, s.DB, `INSERT INTO platform_app_connection(id,"organizationId","sourceAppId",name,environment,origin,"protectedPath","identitySelector","expectedAccount","createdByUserId") VALUES($1,$2,$3,'Staging app','staging','https://app.acme.test','/dashboard','#user','dev@acme.test','user')`,
+			"conn-"+org, org, "source-"+org)
+		exec(t, s.DB, `INSERT INTO platform_capture_secret(id,"organizationId","connectionId",kind,label,ciphertext,"createdByUserId") VALUES($1,$2,$3,'password_totp','Staging login','enc:secret','user')`,
+			"secret-"+org, org, "conn-"+org)
+		exec(t, s.DB, `INSERT INTO project(id,"organizationId",name,document,"documentVersion") VALUES($1,$2,'Landing','{}',1)`,
+			"project-"+org, org)
+		exec(t, s.DB, `INSERT INTO project_version(id,"projectId","organizationId",revision,kind,document) VALUES($1,$2,$3,1,'autosave','{}')`,
+			"project-ver-"+org, "project-"+org, org)
+		exec(t, s.DB, `INSERT INTO share_link(id,"organizationId",token,"assetId","projectId",title) VALUES($1,$2,$3,$4,$5,'Shared')`,
+			"share-"+org, org, "tok-"+org, "asset-"+org, "project-"+org)
+		exec(t, s.DB, `INSERT INTO platform_creative_set(id,"organizationId",name,document,"documentVersion") VALUES($1,$2,'Story','{}',1)`,
+			"cset-"+org, org)
+		exec(t, s.DB, `INSERT INTO platform_creative_set_version(id,"creativeSetId","organizationId",revision,kind,document) VALUES($1,$2,$3,1,'autosave','{}')`,
+			"cset-ver-"+org, "cset-"+org, org)
 	}
 	cancelled := &onboardingCancels{}
 	s.Onboarding = cancelled
@@ -619,7 +637,7 @@ func TestWorkspaceCleanupKeepsAuditAndOtherTenants(t *testing.T) {
 	expect(t, s.DB, 1, `SELECT count(*) FROM audit_log WHERE id='evidence'`)
 	expect(t, s.DB, 0, `SELECT count(*) FROM design WHERE "organizationId"='a'`)
 	expect(t, s.DB, 1, `SELECT count(*) FROM design WHERE "organizationId"='b'`)
-	for _, table := range []string{"launch_run", "launch_run_step", "conversation", "conversation_message", "onboarding_run", "page_knowledge", "ideal_customer_profile", "enrichment_record"} {
+	for _, table := range []string{"launch_run", "launch_run_step", "conversation", "conversation_message", "onboarding_run", "page_knowledge", "ideal_customer_profile", "enrichment_record", "assistant_thread", "platform_environment_profile", "platform_app_connection", "platform_capture_secret", "project", "project_version", "share_link", "platform_creative_set", "platform_creative_set_version"} {
 		expect(t, s.DB, 0, `SELECT count(*) FROM "`+table+`" WHERE "organizationId"='a'`)
 		expect(t, s.DB, 1, `SELECT count(*) FROM "`+table+`" WHERE "organizationId"='b'`)
 	}
@@ -961,5 +979,56 @@ func TestDrainRetryDelayBounds(t *testing.T) {
 		if len(seen) < 2 {
 			t.Fatalf("drainRetryDelay(%d) produced no jitter spread", tc.attempts)
 		}
+	}
+}
+
+func TestSweepStaleLaunchRunsQueryInvariantsAndNilDB(t *testing.T) {
+	var nilStore *Store
+	if n, err := nilStore.SweepStaleLaunchRuns(context.Background()); err != nil || n != 0 {
+		t.Fatalf("nil store: n=%d err=%v", n, err)
+	}
+	if n, err := (&Store{}).SweepStaleLaunchRuns(context.Background()); err != nil || n != 0 {
+		t.Fatalf("nil db: n=%d err=%v", n, err)
+	}
+
+	cte, updateClause, ok := strings.Cut(sweepStaleLaunchRunsQuery, "UPDATE launch_run")
+	if !ok {
+		t.Fatalf("missing UPDATE launch_run clause in %s", sweepStaleLaunchRunsQuery)
+	}
+	if !strings.Contains(cte, "FOR UPDATE SKIP LOCKED") {
+		t.Fatalf("CTE must lock candidates with FOR UPDATE SKIP LOCKED: %s", cte)
+	}
+	for _, want := range []string{
+		`status = 'RUNNING'`,
+		`"heartbeatAt" IS NOT NULL AND "heartbeatAt" < $1`,
+		`"heartbeatAt" IS NULL AND "startedAt" < $2`,
+	} {
+		if !strings.Contains(cte, want) {
+			t.Errorf("CTE missing predicate %q", want)
+		}
+		if !strings.Contains(updateClause, want) {
+			t.Errorf("outer UPDATE WHERE missing predicate %q (needed to prevent clobbering concurrent HeartbeatLaunchRun)", want)
+		}
+	}
+}
+
+func TestSweepStaleLaunchRuns(t *testing.T) {
+	s, _ := setup(t)
+	exec(t, s.DB, `INSERT INTO launch_run(id,"organizationId",kind,status,"startedAt","heartbeatAt") VALUES
+		('stale-hb','a','agent','RUNNING',now()-interval '5 minutes',now()-interval '3 minutes'),
+		('stale-no-hb','a','agent','RUNNING',now()-interval '25 minutes',NULL),
+		('fresh-hb','a','agent','RUNNING',now()-interval '30 minutes',now()-interval '30 seconds'),
+		('fresh-no-hb','a','agent','RUNNING',now()-interval '5 minutes',NULL),
+		('already-done','a','agent','SUCCEEDED',now()-interval '1 hour',now()-interval '1 hour')`)
+	if n := run(t, s, "launch-runs"); n != 2 {
+		t.Fatalf("swept %d stale launch runs, want 2", n)
+	}
+	expect(t, s.DB, "FAILED", `SELECT status FROM launch_run WHERE id='stale-hb'`)
+	expect(t, s.DB, "FAILED", `SELECT status FROM launch_run WHERE id='stale-no-hb'`)
+	expect(t, s.DB, "RUNNING", `SELECT status FROM launch_run WHERE id='fresh-hb'`)
+	expect(t, s.DB, "RUNNING", `SELECT status FROM launch_run WHERE id='fresh-no-hb'`)
+	expect(t, s.DB, "SUCCEEDED", `SELECT status FROM launch_run WHERE id='already-done'`)
+	if n := run(t, s, "launch-runs"); n != 0 {
+		t.Fatalf("second sweep affected %d rows, want 0", n)
 	}
 }

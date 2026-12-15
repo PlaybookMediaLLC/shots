@@ -17,8 +17,9 @@ import (
 // ReleaseSourceObservationUpdate is the builder for updating ReleaseSourceObservation entities.
 type ReleaseSourceObservationUpdate struct {
 	config
-	hooks    []Hook
-	mutation *ReleaseSourceObservationMutation
+	hooks     []Hook
+	mutation  *ReleaseSourceObservationMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the ReleaseSourceObservationUpdate builder.
@@ -59,6 +60,12 @@ func (_u *ReleaseSourceObservationUpdate) ExecX(ctx context.Context) {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *ReleaseSourceObservationUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *ReleaseSourceObservationUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *ReleaseSourceObservationUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	_spec := sqlgraph.NewUpdateSpec(releasesourceobservation.Table, releasesourceobservation.Columns, sqlgraph.NewFieldSpec(releasesourceobservation.FieldID, field.TypeString))
 	if ps := _u.mutation.predicates; len(ps) > 0 {
@@ -74,6 +81,7 @@ func (_u *ReleaseSourceObservationUpdate) sqlSave(ctx context.Context) (_node in
 	if _u.mutation.SourceUpdatedAtCleared() {
 		_spec.ClearField(releasesourceobservation.FieldSourceUpdatedAt, field.TypeTime)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{releasesourceobservation.Label}
@@ -89,9 +97,10 @@ func (_u *ReleaseSourceObservationUpdate) sqlSave(ctx context.Context) (_node in
 // ReleaseSourceObservationUpdateOne is the builder for updating a single ReleaseSourceObservation entity.
 type ReleaseSourceObservationUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *ReleaseSourceObservationMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *ReleaseSourceObservationMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Mutation returns the ReleaseSourceObservationMutation object of the builder.
@@ -139,6 +148,12 @@ func (_u *ReleaseSourceObservationUpdateOne) ExecX(ctx context.Context) {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *ReleaseSourceObservationUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *ReleaseSourceObservationUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *ReleaseSourceObservationUpdateOne) sqlSave(ctx context.Context) (_node *ReleaseSourceObservation, err error) {
 	_spec := sqlgraph.NewUpdateSpec(releasesourceobservation.Table, releasesourceobservation.Columns, sqlgraph.NewFieldSpec(releasesourceobservation.FieldID, field.TypeString))
 	id, ok := _u.mutation.ID()
@@ -171,6 +186,7 @@ func (_u *ReleaseSourceObservationUpdateOne) sqlSave(ctx context.Context) (_node
 	if _u.mutation.SourceUpdatedAtCleared() {
 		_spec.ClearField(releasesourceobservation.FieldSourceUpdatedAt, field.TypeTime)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &ReleaseSourceObservation{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

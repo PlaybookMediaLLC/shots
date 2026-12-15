@@ -4,9 +4,13 @@ package campaign
 
 import (
 	"fmt"
+	"io"
+	"strconv"
 	"time"
 
+	"entgo.io/ent"
 	"entgo.io/ent/dialect/sql"
+	"entgo.io/ent/dialect/sql/sqlgraph"
 )
 
 const (
@@ -40,8 +44,62 @@ const (
 	FieldCreatedAt = "createdAt"
 	// FieldUpdatedAt holds the string denoting the updated_at field in the database.
 	FieldUpdatedAt = "updatedAt"
+	// EdgeRelease holds the string denoting the release edge name in mutations.
+	EdgeRelease = "release"
+	// EdgeProductSurface holds the string denoting the product_surface edge name in mutations.
+	EdgeProductSurface = "product_surface"
+	// EdgeAngles holds the string denoting the angles edge name in mutations.
+	EdgeAngles = "angles"
+	// EdgePosts holds the string denoting the posts edge name in mutations.
+	EdgePosts = "posts"
+	// EdgeAssets holds the string denoting the assets edge name in mutations.
+	EdgeAssets = "assets"
+	// EdgeContentDrafts holds the string denoting the content_drafts edge name in mutations.
+	EdgeContentDrafts = "content_drafts"
 	// Table holds the table name of the campaign in the database.
 	Table = "campaign"
+	// ReleaseTable is the table that holds the release relation/edge.
+	ReleaseTable = "campaign"
+	// ReleaseInverseTable is the table name for the Release entity.
+	// It exists in this package in order to avoid circular dependency with the "release" package.
+	ReleaseInverseTable = "release"
+	// ReleaseColumn is the table column denoting the release relation/edge.
+	ReleaseColumn = "releaseId"
+	// ProductSurfaceTable is the table that holds the product_surface relation/edge.
+	ProductSurfaceTable = "campaign"
+	// ProductSurfaceInverseTable is the table name for the ProductSurface entity.
+	// It exists in this package in order to avoid circular dependency with the "productsurface" package.
+	ProductSurfaceInverseTable = "product_surface"
+	// ProductSurfaceColumn is the table column denoting the product_surface relation/edge.
+	ProductSurfaceColumn = "productSurfaceId"
+	// AnglesTable is the table that holds the angles relation/edge.
+	AnglesTable = "content_angle"
+	// AnglesInverseTable is the table name for the ContentAngle entity.
+	// It exists in this package in order to avoid circular dependency with the "contentangle" package.
+	AnglesInverseTable = "content_angle"
+	// AnglesColumn is the table column denoting the angles relation/edge.
+	AnglesColumn = "campaignId"
+	// PostsTable is the table that holds the posts relation/edge.
+	PostsTable = "campaign_post"
+	// PostsInverseTable is the table name for the CampaignPost entity.
+	// It exists in this package in order to avoid circular dependency with the "campaignpost" package.
+	PostsInverseTable = "campaign_post"
+	// PostsColumn is the table column denoting the posts relation/edge.
+	PostsColumn = "campaignId"
+	// AssetsTable is the table that holds the assets relation/edge.
+	AssetsTable = "campaign_asset"
+	// AssetsInverseTable is the table name for the CampaignAsset entity.
+	// It exists in this package in order to avoid circular dependency with the "campaignasset" package.
+	AssetsInverseTable = "campaign_asset"
+	// AssetsColumn is the table column denoting the assets relation/edge.
+	AssetsColumn = "campaignId"
+	// ContentDraftsTable is the table that holds the content_drafts relation/edge.
+	ContentDraftsTable = "content_draft"
+	// ContentDraftsInverseTable is the table name for the ContentDraft entity.
+	// It exists in this package in order to avoid circular dependency with the "contentdraft" package.
+	ContentDraftsInverseTable = "content_draft"
+	// ContentDraftsColumn is the table column denoting the content_drafts relation/edge.
+	ContentDraftsColumn = "campaignId"
 )
 
 // Columns holds all SQL columns for campaign fields.
@@ -72,7 +130,14 @@ func ValidColumn(column string) bool {
 	return false
 }
 
+// Note that the variables below are initialized by the runtime
+// package on the initialization of the application. Therefore,
+// it should be imported in the main as follows:
+//
+//	import _ "github.com/PlaybookMediaLLC/screenshot-studio/services/ent/runtime"
 var (
+	Hooks  [2]ent.Hook
+	Policy ent.Policy
 	// DefaultCreatedAt holds the default value on creation for the "created_at" field.
 	DefaultCreatedAt func() time.Time
 	// DefaultUpdatedAt holds the default value on creation for the "updated_at" field.
@@ -180,4 +245,134 @@ func ByCreatedAt(opts ...sql.OrderTermOption) OrderOption {
 // ByUpdatedAt orders the results by the updated_at field.
 func ByUpdatedAt(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldUpdatedAt, opts...).ToFunc()
+}
+
+// ByReleaseField orders the results by release field.
+func ByReleaseField(field string, opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newReleaseStep(), sql.OrderByField(field, opts...))
+	}
+}
+
+// ByProductSurfaceField orders the results by product_surface field.
+func ByProductSurfaceField(field string, opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newProductSurfaceStep(), sql.OrderByField(field, opts...))
+	}
+}
+
+// ByAnglesCount orders the results by angles count.
+func ByAnglesCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newAnglesStep(), opts...)
+	}
+}
+
+// ByAngles orders the results by angles terms.
+func ByAngles(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newAnglesStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
+
+// ByPostsCount orders the results by posts count.
+func ByPostsCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newPostsStep(), opts...)
+	}
+}
+
+// ByPosts orders the results by posts terms.
+func ByPosts(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newPostsStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
+
+// ByAssetsCount orders the results by assets count.
+func ByAssetsCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newAssetsStep(), opts...)
+	}
+}
+
+// ByAssets orders the results by assets terms.
+func ByAssets(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newAssetsStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
+
+// ByContentDraftsCount orders the results by content_drafts count.
+func ByContentDraftsCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newContentDraftsStep(), opts...)
+	}
+}
+
+// ByContentDrafts orders the results by content_drafts terms.
+func ByContentDrafts(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newContentDraftsStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
+func newReleaseStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(ReleaseInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.M2O, true, ReleaseTable, ReleaseColumn),
+	)
+}
+func newProductSurfaceStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(ProductSurfaceInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.M2O, true, ProductSurfaceTable, ProductSurfaceColumn),
+	)
+}
+func newAnglesStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(AnglesInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, AnglesTable, AnglesColumn),
+	)
+}
+func newPostsStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(PostsInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, PostsTable, PostsColumn),
+	)
+}
+func newAssetsStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(AssetsInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, AssetsTable, AssetsColumn),
+	)
+}
+func newContentDraftsStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(ContentDraftsInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, ContentDraftsTable, ContentDraftsColumn),
+	)
+}
+
+// MarshalGQL implements graphql.Marshaler interface.
+func (e Status) MarshalGQL(w io.Writer) {
+	io.WriteString(w, strconv.Quote(e.String()))
+}
+
+// UnmarshalGQL implements graphql.Unmarshaler interface.
+func (e *Status) UnmarshalGQL(val interface{}) error {
+	str, ok := val.(string)
+	if !ok {
+		return fmt.Errorf("enum %T must be a string", val)
+	}
+	*e = Status(str)
+	if err := StatusValidator(*e); err != nil {
+		return fmt.Errorf("%s is not a valid Status", str)
+	}
+	return nil
 }

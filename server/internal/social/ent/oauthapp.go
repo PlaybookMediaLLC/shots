@@ -21,6 +21,12 @@ type OAuthApp struct {
 	ID string `json:"id,omitempty"`
 	// OrganizationID holds the value of the "organization_id" field.
 	OrganizationID *string `json:"organization_id,omitempty"`
+	// CreatedAt holds the value of the "created_at" field.
+	CreatedAt time.Time `json:"created_at,omitempty"`
+	// UpdatedAt holds the value of the "updated_at" field.
+	UpdatedAt time.Time `json:"updated_at,omitempty"`
+	// DeletedAt holds the value of the "deleted_at" field.
+	DeletedAt *time.Time `json:"deleted_at,omitempty"`
 	// Name holds the value of the "name" field.
 	Name string `json:"name,omitempty"`
 	// Description holds the value of the "description" field.
@@ -39,12 +45,6 @@ type OAuthApp struct {
 	Dynamic bool `json:"dynamic,omitempty"`
 	// TokenEndpointAuthMethod holds the value of the "token_endpoint_auth_method" field.
 	TokenEndpointAuthMethod *string `json:"token_endpoint_auth_method,omitempty"`
-	// CreatedAt holds the value of the "created_at" field.
-	CreatedAt time.Time `json:"created_at,omitempty"`
-	// UpdatedAt holds the value of the "updated_at" field.
-	UpdatedAt time.Time `json:"updated_at,omitempty"`
-	// DeletedAt holds the value of the "deleted_at" field.
-	DeletedAt *time.Time `json:"deleted_at,omitempty"`
 	// Edges holds the relations/edges for other nodes in the graph.
 	// The values are being populated by the OAuthAppQuery when eager-loading is set.
 	Edges        OAuthAppEdges `json:"edges"`
@@ -63,7 +63,9 @@ type OAuthAppEdges struct {
 	SelfHostedAuthorizations []*OAuthSelfHostedAuthorization `json:"selfHostedAuthorizations,omitempty"`
 	// loadedTypes holds the information for reporting if a
 	// type was loaded (or requested) in eager-loading or not.
-	loadedTypes [4]bool
+	loadedTypes                   [4]bool
+	namedAuthorizations           map[string][]*OAuthAuthorization
+	namedSelfHostedAuthorizations map[string][]*OAuthSelfHostedAuthorization
 }
 
 // OrganizationOrErr returns the Organization value or an error if the edge
@@ -145,6 +147,25 @@ func (_m *OAuthApp) assignValues(columns []string, values []any) error {
 				_m.OrganizationID = new(string)
 				*_m.OrganizationID = value.String
 			}
+		case oauthapp.FieldCreatedAt:
+			if value, ok := values[i].(*sql.NullTime); !ok {
+				return fmt.Errorf("unexpected type %T for field created_at", values[i])
+			} else if value.Valid {
+				_m.CreatedAt = value.Time
+			}
+		case oauthapp.FieldUpdatedAt:
+			if value, ok := values[i].(*sql.NullTime); !ok {
+				return fmt.Errorf("unexpected type %T for field updated_at", values[i])
+			} else if value.Valid {
+				_m.UpdatedAt = value.Time
+			}
+		case oauthapp.FieldDeletedAt:
+			if value, ok := values[i].(*sql.NullTime); !ok {
+				return fmt.Errorf("unexpected type %T for field deleted_at", values[i])
+			} else if value.Valid {
+				_m.DeletedAt = new(time.Time)
+				*_m.DeletedAt = value.Time
+			}
 		case oauthapp.FieldName:
 			if value, ok := values[i].(*sql.NullString); !ok {
 				return fmt.Errorf("unexpected type %T for field name", values[i])
@@ -203,25 +224,6 @@ func (_m *OAuthApp) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.TokenEndpointAuthMethod = new(string)
 				*_m.TokenEndpointAuthMethod = value.String
-			}
-		case oauthapp.FieldCreatedAt:
-			if value, ok := values[i].(*sql.NullTime); !ok {
-				return fmt.Errorf("unexpected type %T for field created_at", values[i])
-			} else if value.Valid {
-				_m.CreatedAt = value.Time
-			}
-		case oauthapp.FieldUpdatedAt:
-			if value, ok := values[i].(*sql.NullTime); !ok {
-				return fmt.Errorf("unexpected type %T for field updated_at", values[i])
-			} else if value.Valid {
-				_m.UpdatedAt = value.Time
-			}
-		case oauthapp.FieldDeletedAt:
-			if value, ok := values[i].(*sql.NullTime); !ok {
-				return fmt.Errorf("unexpected type %T for field deleted_at", values[i])
-			} else if value.Valid {
-				_m.DeletedAt = new(time.Time)
-				*_m.DeletedAt = value.Time
 			}
 		default:
 			_m.selectValues.Set(columns[i], values[i])
@@ -284,6 +286,17 @@ func (_m *OAuthApp) String() string {
 		builder.WriteString(*v)
 	}
 	builder.WriteString(", ")
+	builder.WriteString("created_at=")
+	builder.WriteString(_m.CreatedAt.Format(time.ANSIC))
+	builder.WriteString(", ")
+	builder.WriteString("updated_at=")
+	builder.WriteString(_m.UpdatedAt.Format(time.ANSIC))
+	builder.WriteString(", ")
+	if v := _m.DeletedAt; v != nil {
+		builder.WriteString("deleted_at=")
+		builder.WriteString(v.Format(time.ANSIC))
+	}
+	builder.WriteString(", ")
 	builder.WriteString("name=")
 	builder.WriteString(_m.Name)
 	builder.WriteString(", ")
@@ -317,17 +330,6 @@ func (_m *OAuthApp) String() string {
 		builder.WriteString("token_endpoint_auth_method=")
 		builder.WriteString(*v)
 	}
-	builder.WriteString(", ")
-	builder.WriteString("created_at=")
-	builder.WriteString(_m.CreatedAt.Format(time.ANSIC))
-	builder.WriteString(", ")
-	builder.WriteString("updated_at=")
-	builder.WriteString(_m.UpdatedAt.Format(time.ANSIC))
-	builder.WriteString(", ")
-	if v := _m.DeletedAt; v != nil {
-		builder.WriteString("deleted_at=")
-		builder.WriteString(v.Format(time.ANSIC))
-	}
 	builder.WriteByte(')')
 	return builder.String()
 }
@@ -339,6 +341,9 @@ func (_m *OAuthApp) MarshalJSON() ([]byte, error) {
 	w := newPrismaJSON()
 	w.field("id", _m.ID)
 	w.field("organizationId", _m.OrganizationID)
+	w.field("createdAt", _m.CreatedAt)
+	w.field("updatedAt", _m.UpdatedAt)
+	w.field("deletedAt", _m.DeletedAt)
 	w.field("name", _m.Name)
 	w.field("description", _m.Description)
 	w.field("pictureId", _m.PictureID)
@@ -347,9 +352,6 @@ func (_m *OAuthApp) MarshalJSON() ([]byte, error) {
 	w.field("clientId", _m.ClientID)
 	w.field("dynamic", _m.Dynamic)
 	w.field("tokenEndpointAuthMethod", _m.TokenEndpointAuthMethod)
-	w.field("createdAt", _m.CreatedAt)
-	w.field("updatedAt", _m.UpdatedAt)
-	w.field("deletedAt", _m.DeletedAt)
 	if _m.Edges.loadedTypes[0] {
 		w.field("organization", _m.Edges.Organization)
 	}
@@ -363,6 +365,54 @@ func (_m *OAuthApp) MarshalJSON() ([]byte, error) {
 		w.field("selfHostedAuthorizations", prismaList(_m.Edges.SelfHostedAuthorizations))
 	}
 	return w.bytes()
+}
+
+// NamedAuthorizations returns the Authorizations named value or an error if the edge was not
+// loaded in eager-loading with this name.
+func (_m *OAuthApp) NamedAuthorizations(name string) ([]*OAuthAuthorization, error) {
+	if _m.Edges.namedAuthorizations == nil {
+		return nil, &NotLoadedError{edge: name}
+	}
+	nodes, ok := _m.Edges.namedAuthorizations[name]
+	if !ok {
+		return nil, &NotLoadedError{edge: name}
+	}
+	return nodes, nil
+}
+
+func (_m *OAuthApp) appendNamedAuthorizations(name string, edges ...*OAuthAuthorization) {
+	if _m.Edges.namedAuthorizations == nil {
+		_m.Edges.namedAuthorizations = make(map[string][]*OAuthAuthorization)
+	}
+	if len(edges) == 0 {
+		_m.Edges.namedAuthorizations[name] = []*OAuthAuthorization{}
+	} else {
+		_m.Edges.namedAuthorizations[name] = append(_m.Edges.namedAuthorizations[name], edges...)
+	}
+}
+
+// NamedSelfHostedAuthorizations returns the SelfHostedAuthorizations named value or an error if the edge was not
+// loaded in eager-loading with this name.
+func (_m *OAuthApp) NamedSelfHostedAuthorizations(name string) ([]*OAuthSelfHostedAuthorization, error) {
+	if _m.Edges.namedSelfHostedAuthorizations == nil {
+		return nil, &NotLoadedError{edge: name}
+	}
+	nodes, ok := _m.Edges.namedSelfHostedAuthorizations[name]
+	if !ok {
+		return nil, &NotLoadedError{edge: name}
+	}
+	return nodes, nil
+}
+
+func (_m *OAuthApp) appendNamedSelfHostedAuthorizations(name string, edges ...*OAuthSelfHostedAuthorization) {
+	if _m.Edges.namedSelfHostedAuthorizations == nil {
+		_m.Edges.namedSelfHostedAuthorizations = make(map[string][]*OAuthSelfHostedAuthorization)
+	}
+	if len(edges) == 0 {
+		_m.Edges.namedSelfHostedAuthorizations[name] = []*OAuthSelfHostedAuthorization{}
+	} else {
+		_m.Edges.namedSelfHostedAuthorizations[name] = append(_m.Edges.namedSelfHostedAuthorizations[name], edges...)
+	}
 }
 
 // OAuthApps is a parsable slice of OAuthApp.

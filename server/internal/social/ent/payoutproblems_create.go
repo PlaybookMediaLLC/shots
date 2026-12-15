@@ -128,7 +128,9 @@ func (_c *PayoutProblemsCreate) Mutation() *PayoutProblemsMutation {
 
 // Save creates the PayoutProblems in the database.
 func (_c *PayoutProblemsCreate) Save(ctx context.Context) (*PayoutProblems, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -155,19 +157,29 @@ func (_c *PayoutProblemsCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *PayoutProblemsCreate) defaults() {
+func (_c *PayoutProblemsCreate) defaults() error {
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if payoutproblems.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized payoutproblems.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := payoutproblems.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
 	if _, ok := _c.mutation.UpdatedAt(); !ok {
+		if payoutproblems.DefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized payoutproblems.DefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := payoutproblems.DefaultUpdatedAt()
 		_c.mutation.SetUpdatedAt(v)
 	}
 	if _, ok := _c.mutation.ID(); !ok {
+		if payoutproblems.DefaultID == nil {
+			return fmt.Errorf("ent: uninitialized payoutproblems.DefaultID (forgotten import ent/runtime?)")
+		}
 		v := payoutproblems.DefaultID()
 		_c.mutation.SetID(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.

@@ -5,7 +5,9 @@ package docsyncconflict
 import (
 	"time"
 
+	"entgo.io/ent"
 	"entgo.io/ent/dialect/sql"
+	"entgo.io/ent/dialect/sql/sqlgraph"
 )
 
 const (
@@ -53,8 +55,17 @@ const (
 	FieldResolvedAt = "resolved_at"
 	// FieldResolutionStrategy holds the string denoting the resolution_strategy field in the database.
 	FieldResolutionStrategy = "resolution_strategy"
+	// EdgeItem holds the string denoting the item edge name in mutations.
+	EdgeItem = "item"
 	// Table holds the table name of the docsyncconflict in the database.
 	Table = "doc_sync_conflict"
+	// ItemTable is the table that holds the item relation/edge.
+	ItemTable = "doc_sync_conflict"
+	// ItemInverseTable is the table name for the DocSyncItem entity.
+	// It exists in this package in order to avoid circular dependency with the "docsyncitem" package.
+	ItemInverseTable = "doc_sync_item"
+	// ItemColumn is the table column denoting the item relation/edge.
+	ItemColumn = "item_id"
 )
 
 // Columns holds all SQL columns for docsyncconflict fields.
@@ -92,7 +103,14 @@ func ValidColumn(column string) bool {
 	return false
 }
 
+// Note that the variables below are initialized by the runtime
+// package on the initialization of the application. Therefore,
+// it should be imported in the main as follows:
+//
+//	import _ "github.com/PlaybookMediaLLC/screenshot-studio/services/ent/runtime"
 var (
+	Hooks  [1]ent.Hook
+	Policy ent.Policy
 	// DefaultBaseMarkdown holds the default value on creation for the "base_markdown" field.
 	DefaultBaseMarkdown string
 	// DefaultBaseSha256 holds the default value on creation for the "base_sha256" field.
@@ -219,4 +237,18 @@ func ByResolvedAt(opts ...sql.OrderTermOption) OrderOption {
 // ByResolutionStrategy orders the results by the resolution_strategy field.
 func ByResolutionStrategy(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldResolutionStrategy, opts...).ToFunc()
+}
+
+// ByItemField orders the results by item field.
+func ByItemField(field string, opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newItemStep(), sql.OrderByField(field, opts...))
+	}
+}
+func newItemStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(ItemInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.M2O, true, ItemTable, ItemColumn),
+	)
 }

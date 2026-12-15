@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"time"
 
+	"entgo.io/ent/dialect"
+	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/growthbrief"
@@ -19,6 +21,7 @@ type GrowthBriefCreate struct {
 	config
 	mutation *GrowthBriefMutation
 	hooks    []Hook
+	conflict []sql.ConflictOption
 }
 
 // SetOrganizationID sets the "organization_id" field.
@@ -162,7 +165,9 @@ func (_c *GrowthBriefCreate) Mutation() *GrowthBriefMutation {
 
 // Save creates the GrowthBrief in the database.
 func (_c *GrowthBriefCreate) Save(ctx context.Context) (*GrowthBrief, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -189,7 +194,7 @@ func (_c *GrowthBriefCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *GrowthBriefCreate) defaults() {
+func (_c *GrowthBriefCreate) defaults() error {
 	if _, ok := _c.mutation.PostsAnalyzed(); !ok {
 		v := growthbrief.DefaultPostsAnalyzed
 		_c.mutation.SetPostsAnalyzed(v)
@@ -219,9 +224,13 @@ func (_c *GrowthBriefCreate) defaults() {
 		_c.mutation.SetInsights(v)
 	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if growthbrief.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized growthbrief.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := growthbrief.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -293,6 +302,7 @@ func (_c *GrowthBriefCreate) createSpec() (*GrowthBrief, *sqlgraph.CreateSpec) {
 		_node = &GrowthBrief{config: _c.config}
 		_spec = sqlgraph.NewCreateSpec(growthbrief.Table, sqlgraph.NewFieldSpec(growthbrief.FieldID, field.TypeString))
 	)
+	_spec.OnConflict = _c.conflict
 	if id, ok := _c.mutation.ID(); ok {
 		_node.ID = id
 		_spec.ID.Value = id
@@ -348,11 +358,396 @@ func (_c *GrowthBriefCreate) createSpec() (*GrowthBrief, *sqlgraph.CreateSpec) {
 	return _node, _spec
 }
 
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.GrowthBrief.Create().
+//		SetOrganizationID(v).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.GrowthBriefUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *GrowthBriefCreate) OnConflict(opts ...sql.ConflictOption) *GrowthBriefUpsertOne {
+	_c.conflict = opts
+	return &GrowthBriefUpsertOne{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.GrowthBrief.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *GrowthBriefCreate) OnConflictColumns(columns ...string) *GrowthBriefUpsertOne {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &GrowthBriefUpsertOne{
+		create: _c,
+	}
+}
+
+type (
+	// GrowthBriefUpsertOne is the builder for "upsert"-ing
+	//  one GrowthBrief node.
+	GrowthBriefUpsertOne struct {
+		create *GrowthBriefCreate
+	}
+
+	// GrowthBriefUpsert is the "OnConflict" setter.
+	GrowthBriefUpsert struct {
+		*sql.UpdateSet
+	}
+)
+
+// SetPostsAnalyzed sets the "posts_analyzed" field.
+func (u *GrowthBriefUpsert) SetPostsAnalyzed(v int) *GrowthBriefUpsert {
+	u.Set(growthbrief.FieldPostsAnalyzed, v)
+	return u
+}
+
+// UpdatePostsAnalyzed sets the "posts_analyzed" field to the value that was provided on create.
+func (u *GrowthBriefUpsert) UpdatePostsAnalyzed() *GrowthBriefUpsert {
+	u.SetExcluded(growthbrief.FieldPostsAnalyzed)
+	return u
+}
+
+// AddPostsAnalyzed adds v to the "posts_analyzed" field.
+func (u *GrowthBriefUpsert) AddPostsAnalyzed(v int) *GrowthBriefUpsert {
+	u.Add(growthbrief.FieldPostsAnalyzed, v)
+	return u
+}
+
+// SetTotalEngagements sets the "total_engagements" field.
+func (u *GrowthBriefUpsert) SetTotalEngagements(v float64) *GrowthBriefUpsert {
+	u.Set(growthbrief.FieldTotalEngagements, v)
+	return u
+}
+
+// UpdateTotalEngagements sets the "total_engagements" field to the value that was provided on create.
+func (u *GrowthBriefUpsert) UpdateTotalEngagements() *GrowthBriefUpsert {
+	u.SetExcluded(growthbrief.FieldTotalEngagements)
+	return u
+}
+
+// AddTotalEngagements adds v to the "total_engagements" field.
+func (u *GrowthBriefUpsert) AddTotalEngagements(v float64) *GrowthBriefUpsert {
+	u.Add(growthbrief.FieldTotalEngagements, v)
+	return u
+}
+
+// SetTotalClicks sets the "total_clicks" field.
+func (u *GrowthBriefUpsert) SetTotalClicks(v int) *GrowthBriefUpsert {
+	u.Set(growthbrief.FieldTotalClicks, v)
+	return u
+}
+
+// UpdateTotalClicks sets the "total_clicks" field to the value that was provided on create.
+func (u *GrowthBriefUpsert) UpdateTotalClicks() *GrowthBriefUpsert {
+	u.SetExcluded(growthbrief.FieldTotalClicks)
+	return u
+}
+
+// AddTotalClicks adds v to the "total_clicks" field.
+func (u *GrowthBriefUpsert) AddTotalClicks(v int) *GrowthBriefUpsert {
+	u.Add(growthbrief.FieldTotalClicks, v)
+	return u
+}
+
+// SetAttributedSignups sets the "attributed_signups" field.
+func (u *GrowthBriefUpsert) SetAttributedSignups(v int) *GrowthBriefUpsert {
+	u.Set(growthbrief.FieldAttributedSignups, v)
+	return u
+}
+
+// UpdateAttributedSignups sets the "attributed_signups" field to the value that was provided on create.
+func (u *GrowthBriefUpsert) UpdateAttributedSignups() *GrowthBriefUpsert {
+	u.SetExcluded(growthbrief.FieldAttributedSignups)
+	return u
+}
+
+// AddAttributedSignups adds v to the "attributed_signups" field.
+func (u *GrowthBriefUpsert) AddAttributedSignups(v int) *GrowthBriefUpsert {
+	u.Add(growthbrief.FieldAttributedSignups, v)
+	return u
+}
+
+// SetTopFormat sets the "top_format" field.
+func (u *GrowthBriefUpsert) SetTopFormat(v string) *GrowthBriefUpsert {
+	u.Set(growthbrief.FieldTopFormat, v)
+	return u
+}
+
+// UpdateTopFormat sets the "top_format" field to the value that was provided on create.
+func (u *GrowthBriefUpsert) UpdateTopFormat() *GrowthBriefUpsert {
+	u.SetExcluded(growthbrief.FieldTopFormat)
+	return u
+}
+
+// SetTopPillar sets the "top_pillar" field.
+func (u *GrowthBriefUpsert) SetTopPillar(v string) *GrowthBriefUpsert {
+	u.Set(growthbrief.FieldTopPillar, v)
+	return u
+}
+
+// UpdateTopPillar sets the "top_pillar" field to the value that was provided on create.
+func (u *GrowthBriefUpsert) UpdateTopPillar() *GrowthBriefUpsert {
+	u.SetExcluded(growthbrief.FieldTopPillar)
+	return u
+}
+
+// SetInsights sets the "insights" field.
+func (u *GrowthBriefUpsert) SetInsights(v []schema.GrowthInsight) *GrowthBriefUpsert {
+	u.Set(growthbrief.FieldInsights, v)
+	return u
+}
+
+// UpdateInsights sets the "insights" field to the value that was provided on create.
+func (u *GrowthBriefUpsert) UpdateInsights() *GrowthBriefUpsert {
+	u.SetExcluded(growthbrief.FieldInsights)
+	return u
+}
+
+// UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
+// Using this option is equivalent to using:
+//
+//	client.GrowthBrief.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(growthbrief.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *GrowthBriefUpsertOne) UpdateNewValues() *GrowthBriefUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		if _, exists := u.create.mutation.ID(); exists {
+			s.SetIgnore(growthbrief.FieldID)
+		}
+		if _, exists := u.create.mutation.OrganizationID(); exists {
+			s.SetIgnore(growthbrief.FieldOrganizationID)
+		}
+		if _, exists := u.create.mutation.SocialSetID(); exists {
+			s.SetIgnore(growthbrief.FieldSocialSetID)
+		}
+		if _, exists := u.create.mutation.PeriodStart(); exists {
+			s.SetIgnore(growthbrief.FieldPeriodStart)
+		}
+		if _, exists := u.create.mutation.PeriodEnd(); exists {
+			s.SetIgnore(growthbrief.FieldPeriodEnd)
+		}
+		if _, exists := u.create.mutation.CreatedAt(); exists {
+			s.SetIgnore(growthbrief.FieldCreatedAt)
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.GrowthBrief.Create().
+//	    OnConflict(sql.ResolveWithIgnore()).
+//	    Exec(ctx)
+func (u *GrowthBriefUpsertOne) Ignore() *GrowthBriefUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *GrowthBriefUpsertOne) DoNothing() *GrowthBriefUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the GrowthBriefCreate.OnConflict
+// documentation for more info.
+func (u *GrowthBriefUpsertOne) Update(set func(*GrowthBriefUpsert)) *GrowthBriefUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&GrowthBriefUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetPostsAnalyzed sets the "posts_analyzed" field.
+func (u *GrowthBriefUpsertOne) SetPostsAnalyzed(v int) *GrowthBriefUpsertOne {
+	return u.Update(func(s *GrowthBriefUpsert) {
+		s.SetPostsAnalyzed(v)
+	})
+}
+
+// AddPostsAnalyzed adds v to the "posts_analyzed" field.
+func (u *GrowthBriefUpsertOne) AddPostsAnalyzed(v int) *GrowthBriefUpsertOne {
+	return u.Update(func(s *GrowthBriefUpsert) {
+		s.AddPostsAnalyzed(v)
+	})
+}
+
+// UpdatePostsAnalyzed sets the "posts_analyzed" field to the value that was provided on create.
+func (u *GrowthBriefUpsertOne) UpdatePostsAnalyzed() *GrowthBriefUpsertOne {
+	return u.Update(func(s *GrowthBriefUpsert) {
+		s.UpdatePostsAnalyzed()
+	})
+}
+
+// SetTotalEngagements sets the "total_engagements" field.
+func (u *GrowthBriefUpsertOne) SetTotalEngagements(v float64) *GrowthBriefUpsertOne {
+	return u.Update(func(s *GrowthBriefUpsert) {
+		s.SetTotalEngagements(v)
+	})
+}
+
+// AddTotalEngagements adds v to the "total_engagements" field.
+func (u *GrowthBriefUpsertOne) AddTotalEngagements(v float64) *GrowthBriefUpsertOne {
+	return u.Update(func(s *GrowthBriefUpsert) {
+		s.AddTotalEngagements(v)
+	})
+}
+
+// UpdateTotalEngagements sets the "total_engagements" field to the value that was provided on create.
+func (u *GrowthBriefUpsertOne) UpdateTotalEngagements() *GrowthBriefUpsertOne {
+	return u.Update(func(s *GrowthBriefUpsert) {
+		s.UpdateTotalEngagements()
+	})
+}
+
+// SetTotalClicks sets the "total_clicks" field.
+func (u *GrowthBriefUpsertOne) SetTotalClicks(v int) *GrowthBriefUpsertOne {
+	return u.Update(func(s *GrowthBriefUpsert) {
+		s.SetTotalClicks(v)
+	})
+}
+
+// AddTotalClicks adds v to the "total_clicks" field.
+func (u *GrowthBriefUpsertOne) AddTotalClicks(v int) *GrowthBriefUpsertOne {
+	return u.Update(func(s *GrowthBriefUpsert) {
+		s.AddTotalClicks(v)
+	})
+}
+
+// UpdateTotalClicks sets the "total_clicks" field to the value that was provided on create.
+func (u *GrowthBriefUpsertOne) UpdateTotalClicks() *GrowthBriefUpsertOne {
+	return u.Update(func(s *GrowthBriefUpsert) {
+		s.UpdateTotalClicks()
+	})
+}
+
+// SetAttributedSignups sets the "attributed_signups" field.
+func (u *GrowthBriefUpsertOne) SetAttributedSignups(v int) *GrowthBriefUpsertOne {
+	return u.Update(func(s *GrowthBriefUpsert) {
+		s.SetAttributedSignups(v)
+	})
+}
+
+// AddAttributedSignups adds v to the "attributed_signups" field.
+func (u *GrowthBriefUpsertOne) AddAttributedSignups(v int) *GrowthBriefUpsertOne {
+	return u.Update(func(s *GrowthBriefUpsert) {
+		s.AddAttributedSignups(v)
+	})
+}
+
+// UpdateAttributedSignups sets the "attributed_signups" field to the value that was provided on create.
+func (u *GrowthBriefUpsertOne) UpdateAttributedSignups() *GrowthBriefUpsertOne {
+	return u.Update(func(s *GrowthBriefUpsert) {
+		s.UpdateAttributedSignups()
+	})
+}
+
+// SetTopFormat sets the "top_format" field.
+func (u *GrowthBriefUpsertOne) SetTopFormat(v string) *GrowthBriefUpsertOne {
+	return u.Update(func(s *GrowthBriefUpsert) {
+		s.SetTopFormat(v)
+	})
+}
+
+// UpdateTopFormat sets the "top_format" field to the value that was provided on create.
+func (u *GrowthBriefUpsertOne) UpdateTopFormat() *GrowthBriefUpsertOne {
+	return u.Update(func(s *GrowthBriefUpsert) {
+		s.UpdateTopFormat()
+	})
+}
+
+// SetTopPillar sets the "top_pillar" field.
+func (u *GrowthBriefUpsertOne) SetTopPillar(v string) *GrowthBriefUpsertOne {
+	return u.Update(func(s *GrowthBriefUpsert) {
+		s.SetTopPillar(v)
+	})
+}
+
+// UpdateTopPillar sets the "top_pillar" field to the value that was provided on create.
+func (u *GrowthBriefUpsertOne) UpdateTopPillar() *GrowthBriefUpsertOne {
+	return u.Update(func(s *GrowthBriefUpsert) {
+		s.UpdateTopPillar()
+	})
+}
+
+// SetInsights sets the "insights" field.
+func (u *GrowthBriefUpsertOne) SetInsights(v []schema.GrowthInsight) *GrowthBriefUpsertOne {
+	return u.Update(func(s *GrowthBriefUpsert) {
+		s.SetInsights(v)
+	})
+}
+
+// UpdateInsights sets the "insights" field to the value that was provided on create.
+func (u *GrowthBriefUpsertOne) UpdateInsights() *GrowthBriefUpsertOne {
+	return u.Update(func(s *GrowthBriefUpsert) {
+		s.UpdateInsights()
+	})
+}
+
+// Exec executes the query.
+func (u *GrowthBriefUpsertOne) Exec(ctx context.Context) error {
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for GrowthBriefCreate.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *GrowthBriefUpsertOne) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// Exec executes the UPSERT query and returns the inserted/updated ID.
+func (u *GrowthBriefUpsertOne) ID(ctx context.Context) (id string, err error) {
+	if u.create.driver.Dialect() == dialect.MySQL {
+		// In case of "ON CONFLICT", there is no way to get back non-numeric ID
+		// fields from the database since MySQL does not support the RETURNING clause.
+		return id, errors.New("ent: GrowthBriefUpsertOne.ID is not supported by MySQL driver. Use GrowthBriefUpsertOne.Exec instead")
+	}
+	node, err := u.create.Save(ctx)
+	if err != nil {
+		return id, err
+	}
+	return node.ID, nil
+}
+
+// IDX is like ID, but panics if an error occurs.
+func (u *GrowthBriefUpsertOne) IDX(ctx context.Context) string {
+	id, err := u.ID(ctx)
+	if err != nil {
+		panic(err)
+	}
+	return id
+}
+
 // GrowthBriefCreateBulk is the builder for creating many GrowthBrief entities in bulk.
 type GrowthBriefCreateBulk struct {
 	config
 	err      error
 	builders []*GrowthBriefCreate
+	conflict []sql.ConflictOption
 }
 
 // Save creates the GrowthBrief entities in the database.
@@ -382,6 +777,7 @@ func (_c *GrowthBriefCreateBulk) Save(ctx context.Context) ([]*GrowthBrief, erro
 					_, err = mutators[i+1].Mutate(root, _c.builders[i+1].mutation)
 				} else {
 					spec := &sqlgraph.BatchCreateSpec{Nodes: specs}
+					spec.OnConflict = _c.conflict
 					// Invoke the actual operation on the latest mutation in the chain.
 					if err = sqlgraph.BatchCreate(ctx, _c.driver, spec); err != nil {
 						if sqlgraph.IsConstraintError(err) {
@@ -428,6 +824,261 @@ func (_c *GrowthBriefCreateBulk) Exec(ctx context.Context) error {
 // ExecX is like Exec, but panics if an error occurs.
 func (_c *GrowthBriefCreateBulk) ExecX(ctx context.Context) {
 	if err := _c.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.GrowthBrief.CreateBulk(builders...).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.GrowthBriefUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *GrowthBriefCreateBulk) OnConflict(opts ...sql.ConflictOption) *GrowthBriefUpsertBulk {
+	_c.conflict = opts
+	return &GrowthBriefUpsertBulk{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.GrowthBrief.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *GrowthBriefCreateBulk) OnConflictColumns(columns ...string) *GrowthBriefUpsertBulk {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &GrowthBriefUpsertBulk{
+		create: _c,
+	}
+}
+
+// GrowthBriefUpsertBulk is the builder for "upsert"-ing
+// a bulk of GrowthBrief nodes.
+type GrowthBriefUpsertBulk struct {
+	create *GrowthBriefCreateBulk
+}
+
+// UpdateNewValues updates the mutable fields using the new values that
+// were set on create. Using this option is equivalent to using:
+//
+//	client.GrowthBrief.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(growthbrief.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *GrowthBriefUpsertBulk) UpdateNewValues() *GrowthBriefUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		for _, b := range u.create.builders {
+			if _, exists := b.mutation.ID(); exists {
+				s.SetIgnore(growthbrief.FieldID)
+			}
+			if _, exists := b.mutation.OrganizationID(); exists {
+				s.SetIgnore(growthbrief.FieldOrganizationID)
+			}
+			if _, exists := b.mutation.SocialSetID(); exists {
+				s.SetIgnore(growthbrief.FieldSocialSetID)
+			}
+			if _, exists := b.mutation.PeriodStart(); exists {
+				s.SetIgnore(growthbrief.FieldPeriodStart)
+			}
+			if _, exists := b.mutation.PeriodEnd(); exists {
+				s.SetIgnore(growthbrief.FieldPeriodEnd)
+			}
+			if _, exists := b.mutation.CreatedAt(); exists {
+				s.SetIgnore(growthbrief.FieldCreatedAt)
+			}
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.GrowthBrief.Create().
+//		OnConflict(sql.ResolveWithIgnore()).
+//		Exec(ctx)
+func (u *GrowthBriefUpsertBulk) Ignore() *GrowthBriefUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *GrowthBriefUpsertBulk) DoNothing() *GrowthBriefUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the GrowthBriefCreateBulk.OnConflict
+// documentation for more info.
+func (u *GrowthBriefUpsertBulk) Update(set func(*GrowthBriefUpsert)) *GrowthBriefUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&GrowthBriefUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetPostsAnalyzed sets the "posts_analyzed" field.
+func (u *GrowthBriefUpsertBulk) SetPostsAnalyzed(v int) *GrowthBriefUpsertBulk {
+	return u.Update(func(s *GrowthBriefUpsert) {
+		s.SetPostsAnalyzed(v)
+	})
+}
+
+// AddPostsAnalyzed adds v to the "posts_analyzed" field.
+func (u *GrowthBriefUpsertBulk) AddPostsAnalyzed(v int) *GrowthBriefUpsertBulk {
+	return u.Update(func(s *GrowthBriefUpsert) {
+		s.AddPostsAnalyzed(v)
+	})
+}
+
+// UpdatePostsAnalyzed sets the "posts_analyzed" field to the value that was provided on create.
+func (u *GrowthBriefUpsertBulk) UpdatePostsAnalyzed() *GrowthBriefUpsertBulk {
+	return u.Update(func(s *GrowthBriefUpsert) {
+		s.UpdatePostsAnalyzed()
+	})
+}
+
+// SetTotalEngagements sets the "total_engagements" field.
+func (u *GrowthBriefUpsertBulk) SetTotalEngagements(v float64) *GrowthBriefUpsertBulk {
+	return u.Update(func(s *GrowthBriefUpsert) {
+		s.SetTotalEngagements(v)
+	})
+}
+
+// AddTotalEngagements adds v to the "total_engagements" field.
+func (u *GrowthBriefUpsertBulk) AddTotalEngagements(v float64) *GrowthBriefUpsertBulk {
+	return u.Update(func(s *GrowthBriefUpsert) {
+		s.AddTotalEngagements(v)
+	})
+}
+
+// UpdateTotalEngagements sets the "total_engagements" field to the value that was provided on create.
+func (u *GrowthBriefUpsertBulk) UpdateTotalEngagements() *GrowthBriefUpsertBulk {
+	return u.Update(func(s *GrowthBriefUpsert) {
+		s.UpdateTotalEngagements()
+	})
+}
+
+// SetTotalClicks sets the "total_clicks" field.
+func (u *GrowthBriefUpsertBulk) SetTotalClicks(v int) *GrowthBriefUpsertBulk {
+	return u.Update(func(s *GrowthBriefUpsert) {
+		s.SetTotalClicks(v)
+	})
+}
+
+// AddTotalClicks adds v to the "total_clicks" field.
+func (u *GrowthBriefUpsertBulk) AddTotalClicks(v int) *GrowthBriefUpsertBulk {
+	return u.Update(func(s *GrowthBriefUpsert) {
+		s.AddTotalClicks(v)
+	})
+}
+
+// UpdateTotalClicks sets the "total_clicks" field to the value that was provided on create.
+func (u *GrowthBriefUpsertBulk) UpdateTotalClicks() *GrowthBriefUpsertBulk {
+	return u.Update(func(s *GrowthBriefUpsert) {
+		s.UpdateTotalClicks()
+	})
+}
+
+// SetAttributedSignups sets the "attributed_signups" field.
+func (u *GrowthBriefUpsertBulk) SetAttributedSignups(v int) *GrowthBriefUpsertBulk {
+	return u.Update(func(s *GrowthBriefUpsert) {
+		s.SetAttributedSignups(v)
+	})
+}
+
+// AddAttributedSignups adds v to the "attributed_signups" field.
+func (u *GrowthBriefUpsertBulk) AddAttributedSignups(v int) *GrowthBriefUpsertBulk {
+	return u.Update(func(s *GrowthBriefUpsert) {
+		s.AddAttributedSignups(v)
+	})
+}
+
+// UpdateAttributedSignups sets the "attributed_signups" field to the value that was provided on create.
+func (u *GrowthBriefUpsertBulk) UpdateAttributedSignups() *GrowthBriefUpsertBulk {
+	return u.Update(func(s *GrowthBriefUpsert) {
+		s.UpdateAttributedSignups()
+	})
+}
+
+// SetTopFormat sets the "top_format" field.
+func (u *GrowthBriefUpsertBulk) SetTopFormat(v string) *GrowthBriefUpsertBulk {
+	return u.Update(func(s *GrowthBriefUpsert) {
+		s.SetTopFormat(v)
+	})
+}
+
+// UpdateTopFormat sets the "top_format" field to the value that was provided on create.
+func (u *GrowthBriefUpsertBulk) UpdateTopFormat() *GrowthBriefUpsertBulk {
+	return u.Update(func(s *GrowthBriefUpsert) {
+		s.UpdateTopFormat()
+	})
+}
+
+// SetTopPillar sets the "top_pillar" field.
+func (u *GrowthBriefUpsertBulk) SetTopPillar(v string) *GrowthBriefUpsertBulk {
+	return u.Update(func(s *GrowthBriefUpsert) {
+		s.SetTopPillar(v)
+	})
+}
+
+// UpdateTopPillar sets the "top_pillar" field to the value that was provided on create.
+func (u *GrowthBriefUpsertBulk) UpdateTopPillar() *GrowthBriefUpsertBulk {
+	return u.Update(func(s *GrowthBriefUpsert) {
+		s.UpdateTopPillar()
+	})
+}
+
+// SetInsights sets the "insights" field.
+func (u *GrowthBriefUpsertBulk) SetInsights(v []schema.GrowthInsight) *GrowthBriefUpsertBulk {
+	return u.Update(func(s *GrowthBriefUpsert) {
+		s.SetInsights(v)
+	})
+}
+
+// UpdateInsights sets the "insights" field to the value that was provided on create.
+func (u *GrowthBriefUpsertBulk) UpdateInsights() *GrowthBriefUpsertBulk {
+	return u.Update(func(s *GrowthBriefUpsert) {
+		s.UpdateInsights()
+	})
+}
+
+// Exec executes the query.
+func (u *GrowthBriefUpsertBulk) Exec(ctx context.Context) error {
+	if u.create.err != nil {
+		return u.create.err
+	}
+	for i, b := range u.create.builders {
+		if len(b.conflict) != 0 {
+			return fmt.Errorf("ent: OnConflict was set for builder %d. Set it on the GrowthBriefCreateBulk instead", i)
+		}
+	}
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for GrowthBriefCreateBulk.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *GrowthBriefUpsertBulk) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
 		panic(err)
 	}
 }

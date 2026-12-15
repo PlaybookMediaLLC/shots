@@ -368,9 +368,9 @@ export function CanvasBoard({
     if (gesture.kind === 'resize' && resizing) {
       const { rect } = resizing
       const original = gesture.rect
-      if (rect.width !== original.width || rect.height !== original.height)
-        actions.resize(gesture.id, rect.width, rect.height)
-      if (rect.x !== original.x || rect.y !== original.y)
+      const needsResize = rect.width !== original.width || rect.height !== original.height
+      const resized = !needsResize || actions.resize(gesture.id, rect.width, rect.height) !== false
+      if (resized && (rect.x !== original.x || rect.y !== original.y))
         actions.move([{ id: gesture.id, x: rect.x, y: rect.y }])
     }
     setGesture(null)
@@ -427,6 +427,7 @@ export function CanvasBoard({
           aria-label="Canvas board"
           aria-roledescription="infinite canvas"
           tabIndex={0}
+          data-local-dropzone=""
           data-testid="canvas-board"
           className="relative h-full w-full touch-none overflow-hidden bg-[#f4f4f4] outline-none dark:bg-[#141414]"
           style={{
@@ -652,7 +653,7 @@ function rectStyle(rect: WorkspaceRect): React.CSSProperties {
 }
 
 /** The rectangle a resize handle drag produces, in whole pixels, never below 64. */
-function resizedRect(
+export function resizedRect(
   gesture: Extract<Gesture, { kind: 'resize' }>,
   world: Point,
   keepRatio: boolean,
@@ -671,13 +672,21 @@ function resizedRect(
   if (handle.includes('s')) bottom = snapToGrid(bottom + dy, grid)
   let width = Math.min(8192, Math.max(64, right - left))
   let height = Math.min(8192, Math.max(64, bottom - top))
-  if (keepRatio) {
+  if (keepRatio && rect.width > 0 && rect.height > 0) {
     const ratio = rect.width / rect.height
     if (handle === 'n' || handle === 's') width = height * ratio
     else height = width / ratio
+    const maxScale = Math.min(1, 8192 / width, 8192 / height)
+    width *= maxScale
+    height *= maxScale
+    const minScale = Math.max(1, 64 / width, 64 / height)
+    if (width * minScale <= 8192 && height * minScale <= 8192) {
+      width *= minScale
+      height *= minScale
+    }
   }
-  width = Math.round(width)
-  height = Math.round(height)
+  width = Math.min(8192, Math.max(16, Math.round(width)))
+  height = Math.min(8192, Math.max(16, Math.round(height)))
   if (handle.includes('w')) left = rect.x + rect.width - width
   if (handle.includes('n')) top = rect.y + rect.height - height
   return { x: Math.round(left), y: Math.round(top), width, height }

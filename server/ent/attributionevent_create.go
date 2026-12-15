@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"time"
 
+	"entgo.io/ent/dialect"
+	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/attributionevent"
@@ -18,6 +20,7 @@ type AttributionEventCreate struct {
 	config
 	mutation *AttributionEventMutation
 	hooks    []Hook
+	conflict []sql.ConflictOption
 }
 
 // SetOrganizationID sets the "organization_id" field.
@@ -143,7 +146,9 @@ func (_c *AttributionEventCreate) Mutation() *AttributionEventMutation {
 
 // Save creates the AttributionEvent in the database.
 func (_c *AttributionEventCreate) Save(ctx context.Context) (*AttributionEvent, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -170,11 +175,15 @@ func (_c *AttributionEventCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *AttributionEventCreate) defaults() {
+func (_c *AttributionEventCreate) defaults() error {
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if attributionevent.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized attributionevent.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := attributionevent.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -219,6 +228,7 @@ func (_c *AttributionEventCreate) createSpec() (*AttributionEvent, *sqlgraph.Cre
 		_node = &AttributionEvent{config: _c.config}
 		_spec = sqlgraph.NewCreateSpec(attributionevent.Table, sqlgraph.NewFieldSpec(attributionevent.FieldID, field.TypeString))
 	)
+	_spec.OnConflict = _c.conflict
 	if id, ok := _c.mutation.ID(); ok {
 		_node.ID = id
 		_spec.ID.Value = id
@@ -262,11 +272,413 @@ func (_c *AttributionEventCreate) createSpec() (*AttributionEvent, *sqlgraph.Cre
 	return _node, _spec
 }
 
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.AttributionEvent.Create().
+//		SetOrganizationID(v).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.AttributionEventUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *AttributionEventCreate) OnConflict(opts ...sql.ConflictOption) *AttributionEventUpsertOne {
+	_c.conflict = opts
+	return &AttributionEventUpsertOne{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.AttributionEvent.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *AttributionEventCreate) OnConflictColumns(columns ...string) *AttributionEventUpsertOne {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &AttributionEventUpsertOne{
+		create: _c,
+	}
+}
+
+type (
+	// AttributionEventUpsertOne is the builder for "upsert"-ing
+	//  one AttributionEvent node.
+	AttributionEventUpsertOne struct {
+		create *AttributionEventCreate
+	}
+
+	// AttributionEventUpsert is the "OnConflict" setter.
+	AttributionEventUpsert struct {
+		*sql.UpdateSet
+	}
+)
+
+// SetSource sets the "source" field.
+func (u *AttributionEventUpsert) SetSource(v string) *AttributionEventUpsert {
+	u.Set(attributionevent.FieldSource, v)
+	return u
+}
+
+// UpdateSource sets the "source" field to the value that was provided on create.
+func (u *AttributionEventUpsert) UpdateSource() *AttributionEventUpsert {
+	u.SetExcluded(attributionevent.FieldSource)
+	return u
+}
+
+// SetUtmSource sets the "utm_source" field.
+func (u *AttributionEventUpsert) SetUtmSource(v string) *AttributionEventUpsert {
+	u.Set(attributionevent.FieldUtmSource, v)
+	return u
+}
+
+// UpdateUtmSource sets the "utm_source" field to the value that was provided on create.
+func (u *AttributionEventUpsert) UpdateUtmSource() *AttributionEventUpsert {
+	u.SetExcluded(attributionevent.FieldUtmSource)
+	return u
+}
+
+// ClearUtmSource clears the value of the "utm_source" field.
+func (u *AttributionEventUpsert) ClearUtmSource() *AttributionEventUpsert {
+	u.SetNull(attributionevent.FieldUtmSource)
+	return u
+}
+
+// SetUtmMedium sets the "utm_medium" field.
+func (u *AttributionEventUpsert) SetUtmMedium(v string) *AttributionEventUpsert {
+	u.Set(attributionevent.FieldUtmMedium, v)
+	return u
+}
+
+// UpdateUtmMedium sets the "utm_medium" field to the value that was provided on create.
+func (u *AttributionEventUpsert) UpdateUtmMedium() *AttributionEventUpsert {
+	u.SetExcluded(attributionevent.FieldUtmMedium)
+	return u
+}
+
+// ClearUtmMedium clears the value of the "utm_medium" field.
+func (u *AttributionEventUpsert) ClearUtmMedium() *AttributionEventUpsert {
+	u.SetNull(attributionevent.FieldUtmMedium)
+	return u
+}
+
+// SetUtmCampaign sets the "utm_campaign" field.
+func (u *AttributionEventUpsert) SetUtmCampaign(v string) *AttributionEventUpsert {
+	u.Set(attributionevent.FieldUtmCampaign, v)
+	return u
+}
+
+// UpdateUtmCampaign sets the "utm_campaign" field to the value that was provided on create.
+func (u *AttributionEventUpsert) UpdateUtmCampaign() *AttributionEventUpsert {
+	u.SetExcluded(attributionevent.FieldUtmCampaign)
+	return u
+}
+
+// ClearUtmCampaign clears the value of the "utm_campaign" field.
+func (u *AttributionEventUpsert) ClearUtmCampaign() *AttributionEventUpsert {
+	u.SetNull(attributionevent.FieldUtmCampaign)
+	return u
+}
+
+// SetShortLinkCode sets the "short_link_code" field.
+func (u *AttributionEventUpsert) SetShortLinkCode(v string) *AttributionEventUpsert {
+	u.Set(attributionevent.FieldShortLinkCode, v)
+	return u
+}
+
+// UpdateShortLinkCode sets the "short_link_code" field to the value that was provided on create.
+func (u *AttributionEventUpsert) UpdateShortLinkCode() *AttributionEventUpsert {
+	u.SetExcluded(attributionevent.FieldShortLinkCode)
+	return u
+}
+
+// ClearShortLinkCode clears the value of the "short_link_code" field.
+func (u *AttributionEventUpsert) ClearShortLinkCode() *AttributionEventUpsert {
+	u.SetNull(attributionevent.FieldShortLinkCode)
+	return u
+}
+
+// SetDetail sets the "detail" field.
+func (u *AttributionEventUpsert) SetDetail(v string) *AttributionEventUpsert {
+	u.Set(attributionevent.FieldDetail, v)
+	return u
+}
+
+// UpdateDetail sets the "detail" field to the value that was provided on create.
+func (u *AttributionEventUpsert) UpdateDetail() *AttributionEventUpsert {
+	u.SetExcluded(attributionevent.FieldDetail)
+	return u
+}
+
+// ClearDetail clears the value of the "detail" field.
+func (u *AttributionEventUpsert) ClearDetail() *AttributionEventUpsert {
+	u.SetNull(attributionevent.FieldDetail)
+	return u
+}
+
+// SetExternalUserRef sets the "external_user_ref" field.
+func (u *AttributionEventUpsert) SetExternalUserRef(v string) *AttributionEventUpsert {
+	u.Set(attributionevent.FieldExternalUserRef, v)
+	return u
+}
+
+// UpdateExternalUserRef sets the "external_user_ref" field to the value that was provided on create.
+func (u *AttributionEventUpsert) UpdateExternalUserRef() *AttributionEventUpsert {
+	u.SetExcluded(attributionevent.FieldExternalUserRef)
+	return u
+}
+
+// ClearExternalUserRef clears the value of the "external_user_ref" field.
+func (u *AttributionEventUpsert) ClearExternalUserRef() *AttributionEventUpsert {
+	u.SetNull(attributionevent.FieldExternalUserRef)
+	return u
+}
+
+// UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
+// Using this option is equivalent to using:
+//
+//	client.AttributionEvent.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(attributionevent.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *AttributionEventUpsertOne) UpdateNewValues() *AttributionEventUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		if _, exists := u.create.mutation.ID(); exists {
+			s.SetIgnore(attributionevent.FieldID)
+		}
+		if _, exists := u.create.mutation.OrganizationID(); exists {
+			s.SetIgnore(attributionevent.FieldOrganizationID)
+		}
+		if _, exists := u.create.mutation.CreatedAt(); exists {
+			s.SetIgnore(attributionevent.FieldCreatedAt)
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.AttributionEvent.Create().
+//	    OnConflict(sql.ResolveWithIgnore()).
+//	    Exec(ctx)
+func (u *AttributionEventUpsertOne) Ignore() *AttributionEventUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *AttributionEventUpsertOne) DoNothing() *AttributionEventUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the AttributionEventCreate.OnConflict
+// documentation for more info.
+func (u *AttributionEventUpsertOne) Update(set func(*AttributionEventUpsert)) *AttributionEventUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&AttributionEventUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetSource sets the "source" field.
+func (u *AttributionEventUpsertOne) SetSource(v string) *AttributionEventUpsertOne {
+	return u.Update(func(s *AttributionEventUpsert) {
+		s.SetSource(v)
+	})
+}
+
+// UpdateSource sets the "source" field to the value that was provided on create.
+func (u *AttributionEventUpsertOne) UpdateSource() *AttributionEventUpsertOne {
+	return u.Update(func(s *AttributionEventUpsert) {
+		s.UpdateSource()
+	})
+}
+
+// SetUtmSource sets the "utm_source" field.
+func (u *AttributionEventUpsertOne) SetUtmSource(v string) *AttributionEventUpsertOne {
+	return u.Update(func(s *AttributionEventUpsert) {
+		s.SetUtmSource(v)
+	})
+}
+
+// UpdateUtmSource sets the "utm_source" field to the value that was provided on create.
+func (u *AttributionEventUpsertOne) UpdateUtmSource() *AttributionEventUpsertOne {
+	return u.Update(func(s *AttributionEventUpsert) {
+		s.UpdateUtmSource()
+	})
+}
+
+// ClearUtmSource clears the value of the "utm_source" field.
+func (u *AttributionEventUpsertOne) ClearUtmSource() *AttributionEventUpsertOne {
+	return u.Update(func(s *AttributionEventUpsert) {
+		s.ClearUtmSource()
+	})
+}
+
+// SetUtmMedium sets the "utm_medium" field.
+func (u *AttributionEventUpsertOne) SetUtmMedium(v string) *AttributionEventUpsertOne {
+	return u.Update(func(s *AttributionEventUpsert) {
+		s.SetUtmMedium(v)
+	})
+}
+
+// UpdateUtmMedium sets the "utm_medium" field to the value that was provided on create.
+func (u *AttributionEventUpsertOne) UpdateUtmMedium() *AttributionEventUpsertOne {
+	return u.Update(func(s *AttributionEventUpsert) {
+		s.UpdateUtmMedium()
+	})
+}
+
+// ClearUtmMedium clears the value of the "utm_medium" field.
+func (u *AttributionEventUpsertOne) ClearUtmMedium() *AttributionEventUpsertOne {
+	return u.Update(func(s *AttributionEventUpsert) {
+		s.ClearUtmMedium()
+	})
+}
+
+// SetUtmCampaign sets the "utm_campaign" field.
+func (u *AttributionEventUpsertOne) SetUtmCampaign(v string) *AttributionEventUpsertOne {
+	return u.Update(func(s *AttributionEventUpsert) {
+		s.SetUtmCampaign(v)
+	})
+}
+
+// UpdateUtmCampaign sets the "utm_campaign" field to the value that was provided on create.
+func (u *AttributionEventUpsertOne) UpdateUtmCampaign() *AttributionEventUpsertOne {
+	return u.Update(func(s *AttributionEventUpsert) {
+		s.UpdateUtmCampaign()
+	})
+}
+
+// ClearUtmCampaign clears the value of the "utm_campaign" field.
+func (u *AttributionEventUpsertOne) ClearUtmCampaign() *AttributionEventUpsertOne {
+	return u.Update(func(s *AttributionEventUpsert) {
+		s.ClearUtmCampaign()
+	})
+}
+
+// SetShortLinkCode sets the "short_link_code" field.
+func (u *AttributionEventUpsertOne) SetShortLinkCode(v string) *AttributionEventUpsertOne {
+	return u.Update(func(s *AttributionEventUpsert) {
+		s.SetShortLinkCode(v)
+	})
+}
+
+// UpdateShortLinkCode sets the "short_link_code" field to the value that was provided on create.
+func (u *AttributionEventUpsertOne) UpdateShortLinkCode() *AttributionEventUpsertOne {
+	return u.Update(func(s *AttributionEventUpsert) {
+		s.UpdateShortLinkCode()
+	})
+}
+
+// ClearShortLinkCode clears the value of the "short_link_code" field.
+func (u *AttributionEventUpsertOne) ClearShortLinkCode() *AttributionEventUpsertOne {
+	return u.Update(func(s *AttributionEventUpsert) {
+		s.ClearShortLinkCode()
+	})
+}
+
+// SetDetail sets the "detail" field.
+func (u *AttributionEventUpsertOne) SetDetail(v string) *AttributionEventUpsertOne {
+	return u.Update(func(s *AttributionEventUpsert) {
+		s.SetDetail(v)
+	})
+}
+
+// UpdateDetail sets the "detail" field to the value that was provided on create.
+func (u *AttributionEventUpsertOne) UpdateDetail() *AttributionEventUpsertOne {
+	return u.Update(func(s *AttributionEventUpsert) {
+		s.UpdateDetail()
+	})
+}
+
+// ClearDetail clears the value of the "detail" field.
+func (u *AttributionEventUpsertOne) ClearDetail() *AttributionEventUpsertOne {
+	return u.Update(func(s *AttributionEventUpsert) {
+		s.ClearDetail()
+	})
+}
+
+// SetExternalUserRef sets the "external_user_ref" field.
+func (u *AttributionEventUpsertOne) SetExternalUserRef(v string) *AttributionEventUpsertOne {
+	return u.Update(func(s *AttributionEventUpsert) {
+		s.SetExternalUserRef(v)
+	})
+}
+
+// UpdateExternalUserRef sets the "external_user_ref" field to the value that was provided on create.
+func (u *AttributionEventUpsertOne) UpdateExternalUserRef() *AttributionEventUpsertOne {
+	return u.Update(func(s *AttributionEventUpsert) {
+		s.UpdateExternalUserRef()
+	})
+}
+
+// ClearExternalUserRef clears the value of the "external_user_ref" field.
+func (u *AttributionEventUpsertOne) ClearExternalUserRef() *AttributionEventUpsertOne {
+	return u.Update(func(s *AttributionEventUpsert) {
+		s.ClearExternalUserRef()
+	})
+}
+
+// Exec executes the query.
+func (u *AttributionEventUpsertOne) Exec(ctx context.Context) error {
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for AttributionEventCreate.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *AttributionEventUpsertOne) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// Exec executes the UPSERT query and returns the inserted/updated ID.
+func (u *AttributionEventUpsertOne) ID(ctx context.Context) (id string, err error) {
+	if u.create.driver.Dialect() == dialect.MySQL {
+		// In case of "ON CONFLICT", there is no way to get back non-numeric ID
+		// fields from the database since MySQL does not support the RETURNING clause.
+		return id, errors.New("ent: AttributionEventUpsertOne.ID is not supported by MySQL driver. Use AttributionEventUpsertOne.Exec instead")
+	}
+	node, err := u.create.Save(ctx)
+	if err != nil {
+		return id, err
+	}
+	return node.ID, nil
+}
+
+// IDX is like ID, but panics if an error occurs.
+func (u *AttributionEventUpsertOne) IDX(ctx context.Context) string {
+	id, err := u.ID(ctx)
+	if err != nil {
+		panic(err)
+	}
+	return id
+}
+
 // AttributionEventCreateBulk is the builder for creating many AttributionEvent entities in bulk.
 type AttributionEventCreateBulk struct {
 	config
 	err      error
 	builders []*AttributionEventCreate
+	conflict []sql.ConflictOption
 }
 
 // Save creates the AttributionEvent entities in the database.
@@ -296,6 +708,7 @@ func (_c *AttributionEventCreateBulk) Save(ctx context.Context) ([]*AttributionE
 					_, err = mutators[i+1].Mutate(root, _c.builders[i+1].mutation)
 				} else {
 					spec := &sqlgraph.BatchCreateSpec{Nodes: specs}
+					spec.OnConflict = _c.conflict
 					// Invoke the actual operation on the latest mutation in the chain.
 					if err = sqlgraph.BatchCreate(ctx, _c.driver, spec); err != nil {
 						if sqlgraph.IsConstraintError(err) {
@@ -342,6 +755,266 @@ func (_c *AttributionEventCreateBulk) Exec(ctx context.Context) error {
 // ExecX is like Exec, but panics if an error occurs.
 func (_c *AttributionEventCreateBulk) ExecX(ctx context.Context) {
 	if err := _c.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.AttributionEvent.CreateBulk(builders...).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.AttributionEventUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *AttributionEventCreateBulk) OnConflict(opts ...sql.ConflictOption) *AttributionEventUpsertBulk {
+	_c.conflict = opts
+	return &AttributionEventUpsertBulk{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.AttributionEvent.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *AttributionEventCreateBulk) OnConflictColumns(columns ...string) *AttributionEventUpsertBulk {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &AttributionEventUpsertBulk{
+		create: _c,
+	}
+}
+
+// AttributionEventUpsertBulk is the builder for "upsert"-ing
+// a bulk of AttributionEvent nodes.
+type AttributionEventUpsertBulk struct {
+	create *AttributionEventCreateBulk
+}
+
+// UpdateNewValues updates the mutable fields using the new values that
+// were set on create. Using this option is equivalent to using:
+//
+//	client.AttributionEvent.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(attributionevent.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *AttributionEventUpsertBulk) UpdateNewValues() *AttributionEventUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		for _, b := range u.create.builders {
+			if _, exists := b.mutation.ID(); exists {
+				s.SetIgnore(attributionevent.FieldID)
+			}
+			if _, exists := b.mutation.OrganizationID(); exists {
+				s.SetIgnore(attributionevent.FieldOrganizationID)
+			}
+			if _, exists := b.mutation.CreatedAt(); exists {
+				s.SetIgnore(attributionevent.FieldCreatedAt)
+			}
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.AttributionEvent.Create().
+//		OnConflict(sql.ResolveWithIgnore()).
+//		Exec(ctx)
+func (u *AttributionEventUpsertBulk) Ignore() *AttributionEventUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *AttributionEventUpsertBulk) DoNothing() *AttributionEventUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the AttributionEventCreateBulk.OnConflict
+// documentation for more info.
+func (u *AttributionEventUpsertBulk) Update(set func(*AttributionEventUpsert)) *AttributionEventUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&AttributionEventUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetSource sets the "source" field.
+func (u *AttributionEventUpsertBulk) SetSource(v string) *AttributionEventUpsertBulk {
+	return u.Update(func(s *AttributionEventUpsert) {
+		s.SetSource(v)
+	})
+}
+
+// UpdateSource sets the "source" field to the value that was provided on create.
+func (u *AttributionEventUpsertBulk) UpdateSource() *AttributionEventUpsertBulk {
+	return u.Update(func(s *AttributionEventUpsert) {
+		s.UpdateSource()
+	})
+}
+
+// SetUtmSource sets the "utm_source" field.
+func (u *AttributionEventUpsertBulk) SetUtmSource(v string) *AttributionEventUpsertBulk {
+	return u.Update(func(s *AttributionEventUpsert) {
+		s.SetUtmSource(v)
+	})
+}
+
+// UpdateUtmSource sets the "utm_source" field to the value that was provided on create.
+func (u *AttributionEventUpsertBulk) UpdateUtmSource() *AttributionEventUpsertBulk {
+	return u.Update(func(s *AttributionEventUpsert) {
+		s.UpdateUtmSource()
+	})
+}
+
+// ClearUtmSource clears the value of the "utm_source" field.
+func (u *AttributionEventUpsertBulk) ClearUtmSource() *AttributionEventUpsertBulk {
+	return u.Update(func(s *AttributionEventUpsert) {
+		s.ClearUtmSource()
+	})
+}
+
+// SetUtmMedium sets the "utm_medium" field.
+func (u *AttributionEventUpsertBulk) SetUtmMedium(v string) *AttributionEventUpsertBulk {
+	return u.Update(func(s *AttributionEventUpsert) {
+		s.SetUtmMedium(v)
+	})
+}
+
+// UpdateUtmMedium sets the "utm_medium" field to the value that was provided on create.
+func (u *AttributionEventUpsertBulk) UpdateUtmMedium() *AttributionEventUpsertBulk {
+	return u.Update(func(s *AttributionEventUpsert) {
+		s.UpdateUtmMedium()
+	})
+}
+
+// ClearUtmMedium clears the value of the "utm_medium" field.
+func (u *AttributionEventUpsertBulk) ClearUtmMedium() *AttributionEventUpsertBulk {
+	return u.Update(func(s *AttributionEventUpsert) {
+		s.ClearUtmMedium()
+	})
+}
+
+// SetUtmCampaign sets the "utm_campaign" field.
+func (u *AttributionEventUpsertBulk) SetUtmCampaign(v string) *AttributionEventUpsertBulk {
+	return u.Update(func(s *AttributionEventUpsert) {
+		s.SetUtmCampaign(v)
+	})
+}
+
+// UpdateUtmCampaign sets the "utm_campaign" field to the value that was provided on create.
+func (u *AttributionEventUpsertBulk) UpdateUtmCampaign() *AttributionEventUpsertBulk {
+	return u.Update(func(s *AttributionEventUpsert) {
+		s.UpdateUtmCampaign()
+	})
+}
+
+// ClearUtmCampaign clears the value of the "utm_campaign" field.
+func (u *AttributionEventUpsertBulk) ClearUtmCampaign() *AttributionEventUpsertBulk {
+	return u.Update(func(s *AttributionEventUpsert) {
+		s.ClearUtmCampaign()
+	})
+}
+
+// SetShortLinkCode sets the "short_link_code" field.
+func (u *AttributionEventUpsertBulk) SetShortLinkCode(v string) *AttributionEventUpsertBulk {
+	return u.Update(func(s *AttributionEventUpsert) {
+		s.SetShortLinkCode(v)
+	})
+}
+
+// UpdateShortLinkCode sets the "short_link_code" field to the value that was provided on create.
+func (u *AttributionEventUpsertBulk) UpdateShortLinkCode() *AttributionEventUpsertBulk {
+	return u.Update(func(s *AttributionEventUpsert) {
+		s.UpdateShortLinkCode()
+	})
+}
+
+// ClearShortLinkCode clears the value of the "short_link_code" field.
+func (u *AttributionEventUpsertBulk) ClearShortLinkCode() *AttributionEventUpsertBulk {
+	return u.Update(func(s *AttributionEventUpsert) {
+		s.ClearShortLinkCode()
+	})
+}
+
+// SetDetail sets the "detail" field.
+func (u *AttributionEventUpsertBulk) SetDetail(v string) *AttributionEventUpsertBulk {
+	return u.Update(func(s *AttributionEventUpsert) {
+		s.SetDetail(v)
+	})
+}
+
+// UpdateDetail sets the "detail" field to the value that was provided on create.
+func (u *AttributionEventUpsertBulk) UpdateDetail() *AttributionEventUpsertBulk {
+	return u.Update(func(s *AttributionEventUpsert) {
+		s.UpdateDetail()
+	})
+}
+
+// ClearDetail clears the value of the "detail" field.
+func (u *AttributionEventUpsertBulk) ClearDetail() *AttributionEventUpsertBulk {
+	return u.Update(func(s *AttributionEventUpsert) {
+		s.ClearDetail()
+	})
+}
+
+// SetExternalUserRef sets the "external_user_ref" field.
+func (u *AttributionEventUpsertBulk) SetExternalUserRef(v string) *AttributionEventUpsertBulk {
+	return u.Update(func(s *AttributionEventUpsert) {
+		s.SetExternalUserRef(v)
+	})
+}
+
+// UpdateExternalUserRef sets the "external_user_ref" field to the value that was provided on create.
+func (u *AttributionEventUpsertBulk) UpdateExternalUserRef() *AttributionEventUpsertBulk {
+	return u.Update(func(s *AttributionEventUpsert) {
+		s.UpdateExternalUserRef()
+	})
+}
+
+// ClearExternalUserRef clears the value of the "external_user_ref" field.
+func (u *AttributionEventUpsertBulk) ClearExternalUserRef() *AttributionEventUpsertBulk {
+	return u.Update(func(s *AttributionEventUpsert) {
+		s.ClearExternalUserRef()
+	})
+}
+
+// Exec executes the query.
+func (u *AttributionEventUpsertBulk) Exec(ctx context.Context) error {
+	if u.create.err != nil {
+		return u.create.err
+	}
+	for i, b := range u.create.builders {
+		if len(b.conflict) != 0 {
+			return fmt.Errorf("ent: OnConflict was set for builder %d. Set it on the AttributionEventCreateBulk instead", i)
+		}
+	}
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for AttributionEventCreateBulk.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *AttributionEventUpsertBulk) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
 		panic(err)
 	}
 }

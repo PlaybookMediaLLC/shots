@@ -18,8 +18,9 @@ import (
 // CustomerCommunicationUpdate is the builder for updating CustomerCommunication entities.
 type CustomerCommunicationUpdate struct {
 	config
-	hooks    []Hook
-	mutation *CustomerCommunicationMutation
+	hooks     []Hook
+	mutation  *CustomerCommunicationMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the CustomerCommunicationUpdate builder.
@@ -177,7 +178,9 @@ func (_u *CustomerCommunicationUpdate) Mutation() *CustomerCommunicationMutation
 
 // Save executes the query and returns the number of nodes affected by the update operation.
 func (_u *CustomerCommunicationUpdate) Save(ctx context.Context) (int, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return 0, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -204,11 +207,15 @@ func (_u *CustomerCommunicationUpdate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *CustomerCommunicationUpdate) defaults() {
+func (_u *CustomerCommunicationUpdate) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if customercommunication.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized customercommunication.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := customercommunication.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -224,6 +231,12 @@ func (_u *CustomerCommunicationUpdate) check() error {
 		}
 	}
 	return nil
+}
+
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *CustomerCommunicationUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *CustomerCommunicationUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
 }
 
 func (_u *CustomerCommunicationUpdate) sqlSave(ctx context.Context) (_node int, err error) {
@@ -277,6 +290,7 @@ func (_u *CustomerCommunicationUpdate) sqlSave(ctx context.Context) (_node int, 
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(customercommunication.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{customercommunication.Label}
@@ -292,9 +306,10 @@ func (_u *CustomerCommunicationUpdate) sqlSave(ctx context.Context) (_node int, 
 // CustomerCommunicationUpdateOne is the builder for updating a single CustomerCommunication entity.
 type CustomerCommunicationUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *CustomerCommunicationMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *CustomerCommunicationMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // SetReleaseDocumentID sets the "release_document_id" field.
@@ -459,7 +474,9 @@ func (_u *CustomerCommunicationUpdateOne) Select(field string, fields ...string)
 
 // Save executes the query and returns the updated CustomerCommunication entity.
 func (_u *CustomerCommunicationUpdateOne) Save(ctx context.Context) (*CustomerCommunication, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -486,11 +503,15 @@ func (_u *CustomerCommunicationUpdateOne) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *CustomerCommunicationUpdateOne) defaults() {
+func (_u *CustomerCommunicationUpdateOne) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if customercommunication.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized customercommunication.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := customercommunication.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -506,6 +527,12 @@ func (_u *CustomerCommunicationUpdateOne) check() error {
 		}
 	}
 	return nil
+}
+
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *CustomerCommunicationUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *CustomerCommunicationUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
 }
 
 func (_u *CustomerCommunicationUpdateOne) sqlSave(ctx context.Context) (_node *CustomerCommunication, err error) {
@@ -576,6 +603,7 @@ func (_u *CustomerCommunicationUpdateOne) sqlSave(ctx context.Context) (_node *C
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(customercommunication.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &CustomerCommunication{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

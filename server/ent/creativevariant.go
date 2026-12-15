@@ -12,6 +12,7 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/approval"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/asset"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/creativevariant"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/release"
 )
 
 // CreativeVariant is the model entity for the CreativeVariant schema.
@@ -59,9 +60,20 @@ type CreativeVariantEdges struct {
 	SourceAsset *Asset `json:"source_asset,omitempty"`
 	// Approval holds the value of the approval edge.
 	Approval *Approval `json:"approval,omitempty"`
+	// Release holds the value of the release edge.
+	Release *Release `json:"release,omitempty"`
+	// CampaignPosts holds the value of the campaign_posts edge.
+	CampaignPosts []*CampaignPost `json:"campaign_posts,omitempty"`
+	// ScheduledPosts holds the value of the scheduled_posts edge.
+	ScheduledPosts []*ScheduledPost `json:"scheduled_posts,omitempty"`
 	// loadedTypes holds the information for reporting if a
 	// type was loaded (or requested) in eager-loading or not.
-	loadedTypes [2]bool
+	loadedTypes [5]bool
+	// totalCount holds the count of the edges above.
+	totalCount [2]map[string]int
+
+	namedCampaignPosts  map[string][]*CampaignPost
+	namedScheduledPosts map[string][]*ScheduledPost
 }
 
 // SourceAssetOrErr returns the SourceAsset value or an error if the edge
@@ -84,6 +96,35 @@ func (e CreativeVariantEdges) ApprovalOrErr() (*Approval, error) {
 		return nil, &NotFoundError{label: approval.Label}
 	}
 	return nil, &NotLoadedError{edge: "approval"}
+}
+
+// ReleaseOrErr returns the Release value or an error if the edge
+// was not loaded in eager-loading, or loaded but was not found.
+func (e CreativeVariantEdges) ReleaseOrErr() (*Release, error) {
+	if e.Release != nil {
+		return e.Release, nil
+	} else if e.loadedTypes[2] {
+		return nil, &NotFoundError{label: release.Label}
+	}
+	return nil, &NotLoadedError{edge: "release"}
+}
+
+// CampaignPostsOrErr returns the CampaignPosts value or an error if the edge
+// was not loaded in eager-loading.
+func (e CreativeVariantEdges) CampaignPostsOrErr() ([]*CampaignPost, error) {
+	if e.loadedTypes[3] {
+		return e.CampaignPosts, nil
+	}
+	return nil, &NotLoadedError{edge: "campaign_posts"}
+}
+
+// ScheduledPostsOrErr returns the ScheduledPosts value or an error if the edge
+// was not loaded in eager-loading.
+func (e CreativeVariantEdges) ScheduledPostsOrErr() ([]*ScheduledPost, error) {
+	if e.loadedTypes[4] {
+		return e.ScheduledPosts, nil
+	}
+	return nil, &NotLoadedError{edge: "scheduled_posts"}
 }
 
 // scanValues returns the types for scanning values from sql.Rows.
@@ -230,6 +271,21 @@ func (_m *CreativeVariant) QueryApproval() *ApprovalQuery {
 	return NewCreativeVariantClient(_m.config).QueryApproval(_m)
 }
 
+// QueryRelease queries the "release" edge of the CreativeVariant entity.
+func (_m *CreativeVariant) QueryRelease() *ReleaseQuery {
+	return NewCreativeVariantClient(_m.config).QueryRelease(_m)
+}
+
+// QueryCampaignPosts queries the "campaign_posts" edge of the CreativeVariant entity.
+func (_m *CreativeVariant) QueryCampaignPosts() *CampaignPostQuery {
+	return NewCreativeVariantClient(_m.config).QueryCampaignPosts(_m)
+}
+
+// QueryScheduledPosts queries the "scheduled_posts" edge of the CreativeVariant entity.
+func (_m *CreativeVariant) QueryScheduledPosts() *ScheduledPostQuery {
+	return NewCreativeVariantClient(_m.config).QueryScheduledPosts(_m)
+}
+
 // Update returns a builder for updating this CreativeVariant.
 // Note that you need to call CreativeVariant.Unwrap() before calling this method if this CreativeVariant
 // was returned from a transaction, and the transaction was committed or rolled back.
@@ -306,6 +362,54 @@ func (_m *CreativeVariant) String() string {
 	builder.WriteString(_m.UpdatedAt.Format(time.ANSIC))
 	builder.WriteByte(')')
 	return builder.String()
+}
+
+// NamedCampaignPosts returns the CampaignPosts named value or an error if the edge was not
+// loaded in eager-loading with this name.
+func (_m *CreativeVariant) NamedCampaignPosts(name string) ([]*CampaignPost, error) {
+	if _m.Edges.namedCampaignPosts == nil {
+		return nil, &NotLoadedError{edge: name}
+	}
+	nodes, ok := _m.Edges.namedCampaignPosts[name]
+	if !ok {
+		return nil, &NotLoadedError{edge: name}
+	}
+	return nodes, nil
+}
+
+func (_m *CreativeVariant) appendNamedCampaignPosts(name string, edges ...*CampaignPost) {
+	if _m.Edges.namedCampaignPosts == nil {
+		_m.Edges.namedCampaignPosts = make(map[string][]*CampaignPost)
+	}
+	if len(edges) == 0 {
+		_m.Edges.namedCampaignPosts[name] = []*CampaignPost{}
+	} else {
+		_m.Edges.namedCampaignPosts[name] = append(_m.Edges.namedCampaignPosts[name], edges...)
+	}
+}
+
+// NamedScheduledPosts returns the ScheduledPosts named value or an error if the edge was not
+// loaded in eager-loading with this name.
+func (_m *CreativeVariant) NamedScheduledPosts(name string) ([]*ScheduledPost, error) {
+	if _m.Edges.namedScheduledPosts == nil {
+		return nil, &NotLoadedError{edge: name}
+	}
+	nodes, ok := _m.Edges.namedScheduledPosts[name]
+	if !ok {
+		return nil, &NotLoadedError{edge: name}
+	}
+	return nodes, nil
+}
+
+func (_m *CreativeVariant) appendNamedScheduledPosts(name string, edges ...*ScheduledPost) {
+	if _m.Edges.namedScheduledPosts == nil {
+		_m.Edges.namedScheduledPosts = make(map[string][]*ScheduledPost)
+	}
+	if len(edges) == 0 {
+		_m.Edges.namedScheduledPosts[name] = []*ScheduledPost{}
+	} else {
+		_m.Edges.namedScheduledPosts[name] = append(_m.Edges.namedScheduledPosts[name], edges...)
+	}
 }
 
 // CreativeVariants is a parsable slice of CreativeVariant.

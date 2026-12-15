@@ -39,7 +39,7 @@ export const assetListQuerySchema = z.object({
   cursor: z
     .string()
     .max(512)
-    .regex(/^v1\.[A-Za-z0-9_-]+$/)
+    .regex(/^v1\.[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)?$/)
     .optional(),
   type: z.enum(['all', 'image', 'video']).default('all'),
   sort: z.enum(['newest', 'oldest']).default('newest'),
@@ -150,7 +150,14 @@ const webUrlSchema = z
   .trim()
   .url()
   .max(2_000)
-  .refine((value) => ['http:', 'https:'].includes(new URL(value).protocol), 'Use an http(s) URL.')
+  .refine((value) => {
+    try {
+      const protocol = new URL(value).protocol
+      return protocol === 'http:' || protocol === 'https:'
+    } catch {
+      return false
+    }
+  }, 'Use an http(s) URL.')
 
 /**
  * Plain-text prose. Release briefs are rendered as text, never as HTML, and

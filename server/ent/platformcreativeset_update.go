@@ -18,8 +18,9 @@ import (
 // PlatformCreativeSetUpdate is the builder for updating PlatformCreativeSet entities.
 type PlatformCreativeSetUpdate struct {
 	config
-	hooks    []Hook
-	mutation *PlatformCreativeSetMutation
+	hooks     []Hook
+	mutation  *PlatformCreativeSetMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the PlatformCreativeSetUpdate builder.
@@ -157,7 +158,9 @@ func (_u *PlatformCreativeSetUpdate) Mutation() *PlatformCreativeSetMutation {
 
 // Save executes the query and returns the number of nodes affected by the update operation.
 func (_u *PlatformCreativeSetUpdate) Save(ctx context.Context) (int, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return 0, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -184,11 +187,21 @@ func (_u *PlatformCreativeSetUpdate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *PlatformCreativeSetUpdate) defaults() {
+func (_u *PlatformCreativeSetUpdate) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if platformcreativeset.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized platformcreativeset.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := platformcreativeset.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
+}
+
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *PlatformCreativeSetUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *PlatformCreativeSetUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
 }
 
 func (_u *PlatformCreativeSetUpdate) sqlSave(ctx context.Context) (_node int, err error) {
@@ -236,6 +249,7 @@ func (_u *PlatformCreativeSetUpdate) sqlSave(ctx context.Context) (_node int, er
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(platformcreativeset.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{platformcreativeset.Label}
@@ -251,9 +265,10 @@ func (_u *PlatformCreativeSetUpdate) sqlSave(ctx context.Context) (_node int, er
 // PlatformCreativeSetUpdateOne is the builder for updating a single PlatformCreativeSet entity.
 type PlatformCreativeSetUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *PlatformCreativeSetMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *PlatformCreativeSetMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // SetName sets the "name" field.
@@ -398,7 +413,9 @@ func (_u *PlatformCreativeSetUpdateOne) Select(field string, fields ...string) *
 
 // Save executes the query and returns the updated PlatformCreativeSet entity.
 func (_u *PlatformCreativeSetUpdateOne) Save(ctx context.Context) (*PlatformCreativeSet, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -425,11 +442,21 @@ func (_u *PlatformCreativeSetUpdateOne) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *PlatformCreativeSetUpdateOne) defaults() {
+func (_u *PlatformCreativeSetUpdateOne) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if platformcreativeset.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized platformcreativeset.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := platformcreativeset.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
+}
+
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *PlatformCreativeSetUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *PlatformCreativeSetUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
 }
 
 func (_u *PlatformCreativeSetUpdateOne) sqlSave(ctx context.Context) (_node *PlatformCreativeSet, err error) {
@@ -494,6 +521,7 @@ func (_u *PlatformCreativeSetUpdateOne) sqlSave(ctx context.Context) (_node *Pla
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(platformcreativeset.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &PlatformCreativeSet{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

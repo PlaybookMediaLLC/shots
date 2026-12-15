@@ -186,6 +186,7 @@ test('validateAndMaybeRepairOpenUiReply calls Autofix with redirect:error, repai
   const repaired = await validateAndMaybeRepairOpenUiReply({
     env: { THESYS_API_KEY: 'sk-th-test' },
     fetchImpl: mockFetch,
+    meter: null,
     reply: multiBlockReply,
     resolveHostImpl: PUBLIC_DNS,
     surface: 'home',
@@ -200,6 +201,9 @@ test('validateAndMaybeRepairOpenUiReply calls Autofix with redirect:error, repai
   assert.equal(capturedBodies[0]?.model, 'openui/autofix')
   assert.match(capturedBodies[0]?.messages?.[0]?.content ?? '', /\]\]>openui:config/)
   assert.ok(!(capturedBodies[0]?.messages?.[1]?.content ?? '').includes(']]>openui:'))
+  // Raw customer prompt text must never be forwarded to external Autofix (AI-04).
+  assert.ok(!JSON.stringify(capturedBodies[0]).includes('Summarize'))
+  assert.ok(!JSON.stringify(capturedBodies[0]).includes('injected'))
   assert.match(repaired.reply, /Heading\("Already valid", "h3"\)/)
   assert.match(repaired.reply, /Heading\("Fixed block 2", "h3"\)/)
   assert.match(repaired.reply, /Closing note\.$/)
@@ -223,6 +227,7 @@ test('validateAndMaybeRepairOpenUiReply rejects oversized >256KB Autofix respons
   const oversized = await validateAndMaybeRepairOpenUiReply({
     env: { THESYS_API_KEY: 'sk-th-test' },
     fetchImpl: async () => new Response('x'.repeat(300 * 1024), { status: 200 }),
+    meter: null,
     reply: brokenReply,
     resolveHostImpl: PUBLIC_DNS,
   })
@@ -233,6 +238,7 @@ test('validateAndMaybeRepairOpenUiReply rejects oversized >256KB Autofix respons
   const failedFix = await validateAndMaybeRepairOpenUiReply({
     env: { THESYS_API_KEY: 'sk-th-test' },
     fetchImpl: async () => new Response('upstream error', { status: 502 }),
+    meter: null,
     reply: brokenReply,
     resolveHostImpl: PUBLIC_DNS,
   })
@@ -252,9 +258,88 @@ test('validateAndMaybeRepairOpenUiReply rejects oversized >256KB Autofix respons
       attempts += 1
       return new Response('upstream error', { status: 502 })
     },
+    meter: null,
     reply: fiveBrokenBlocks,
     resolveHostImpl: PUBLIC_DNS,
   })
-  assert.equal(attempts, 3)
+  assert.equal(attempts, 1)
   assert.equal(capped.status, 'invalid_unrepaired')
+})
+
+test('validateAndMaybeRepairOpenUiReply meters Autofix calls with provider cost, $0.01 fallback, and quota refusal', async (t) => {
+  t.mock.method(console, 'warn', () => {})
+  const brokenReply = '```openui\nroot = Stack([bad])\nbad = UnknownWidget("broken")\n```'
+  const fixedPayload = (usage?: Record<string, unknown>) =>
+    new Response(
+      JSON.stringify({
+        choices: [{ message: { content: 'root = Stack([h])\nh = Heading("Fixed", "h3")' } }],
+        fix_summary: { status: 'fixed' },
+        ...(usage ? { usage } : {}),
+      }),
+      { headers: { 'content-type': 'application/json' }, status: 200 }
+    )
+
+  const recorded: number[] = []
+  const meter = {
+    admit: async () => async (costUsd: number) => {
+      recorded.push(costUsd)
+    },
+  }
+
+  // Provider reports explicit positive cost -> billed exact cost.
+  const exact = await validateAndMaybeRepairOpenUiReply({
+    env: { THESYS_API_KEY: 'sk-th-test' },
+    fetchImpl: async () => fixedPayload({ cost: 0.025 }),
+    meter,
+    reply: brokenReply,
+    resolveHostImpl: PUBLIC_DNS,
+  })
+  assert.equal(exact.status, 'fixed')
+  assert.deepEqual(recorded, [0.025])
+
+  // Missing or zero usage.cost -> falls back to $0.01.
+  const fallback = await validateAndMaybeRepairOpenUiReply({
+    env: { THESYS_API_KEY: 'sk-th-test' },
+    fetchImpl: async () => fixedPayload({ cost: 0 }),
+    meter,
+    reply: brokenReply,
+    resolveHostImpl: PUBLIC_DNS,
+  })
+  assert.equal(fallback.status, 'fixed')
+  assert.deepEqual(recorded, [0.025, 0.01])
+
+  // Quota refusal -> never fetches Thesys Autofix.
+  let calledOnRefusal = false
+  const refused = await validateAndMaybeRepairOpenUiReply({
+    env: { THESYS_API_KEY: 'sk-th-test' },
+    fetchImpl: async () => {
+      calledOnRefusal = true
+      return fixedPayload()
+    },
+    meter: {
+      admit: async () => {
+        const err = new Error('Out of AI credits')
+        err.name = 'WorkspaceQuotaError'
+        throw err
+      },
+    },
+    reply: brokenReply,
+    resolveHostImpl: PUBLIC_DNS,
+  })
+  assert.equal(calledOnRefusal, false)
+  assert.equal(refused.status, 'invalid_unrepaired')
+
+  // Outside a metered AI action with default meter (meter === undefined), Autofix fails closed.
+  let calledOutsideScope = false
+  const outsideScope = await validateAndMaybeRepairOpenUiReply({
+    env: { THESYS_API_KEY: 'sk-th-test' },
+    fetchImpl: async () => {
+      calledOutsideScope = true
+      return fixedPayload()
+    },
+    reply: brokenReply,
+    resolveHostImpl: PUBLIC_DNS,
+  })
+  assert.equal(calledOutsideScope, false)
+  assert.equal(outsideScope.status, 'invalid_unrepaired')
 })

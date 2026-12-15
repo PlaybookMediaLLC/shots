@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"time"
 
+	"entgo.io/ent/dialect"
+	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/postdeletion"
@@ -18,6 +20,7 @@ type PostDeletionCreate struct {
 	config
 	mutation *PostDeletionMutation
 	hooks    []Hook
+	conflict []sql.ConflictOption
 }
 
 // SetOrganizationID sets the "organization_id" field.
@@ -139,7 +142,9 @@ func (_c *PostDeletionCreate) Mutation() *PostDeletionMutation {
 
 // Save creates the PostDeletion in the database.
 func (_c *PostDeletionCreate) Save(ctx context.Context) (*PostDeletion, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -166,7 +171,7 @@ func (_c *PostDeletionCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *PostDeletionCreate) defaults() {
+func (_c *PostDeletionCreate) defaults() error {
 	if _, ok := _c.mutation.Status(); !ok {
 		v := postdeletion.DefaultStatus
 		_c.mutation.SetStatus(v)
@@ -176,13 +181,20 @@ func (_c *PostDeletionCreate) defaults() {
 		_c.mutation.SetAttempts(v)
 	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if postdeletion.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized postdeletion.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := postdeletion.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
 	if _, ok := _c.mutation.UpdatedAt(); !ok {
+		if postdeletion.DefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized postdeletion.DefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := postdeletion.DefaultUpdatedAt()
 		_c.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -258,6 +270,7 @@ func (_c *PostDeletionCreate) createSpec() (*PostDeletion, *sqlgraph.CreateSpec)
 		_node = &PostDeletion{config: _c.config}
 		_spec = sqlgraph.NewCreateSpec(postdeletion.Table, sqlgraph.NewFieldSpec(postdeletion.FieldID, field.TypeString))
 	)
+	_spec.OnConflict = _c.conflict
 	if id, ok := _c.mutation.ID(); ok {
 		_node.ID = id
 		_spec.ID.Value = id
@@ -309,11 +322,298 @@ func (_c *PostDeletionCreate) createSpec() (*PostDeletion, *sqlgraph.CreateSpec)
 	return _node, _spec
 }
 
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.PostDeletion.Create().
+//		SetOrganizationID(v).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.PostDeletionUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *PostDeletionCreate) OnConflict(opts ...sql.ConflictOption) *PostDeletionUpsertOne {
+	_c.conflict = opts
+	return &PostDeletionUpsertOne{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.PostDeletion.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *PostDeletionCreate) OnConflictColumns(columns ...string) *PostDeletionUpsertOne {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &PostDeletionUpsertOne{
+		create: _c,
+	}
+}
+
+type (
+	// PostDeletionUpsertOne is the builder for "upsert"-ing
+	//  one PostDeletion node.
+	PostDeletionUpsertOne struct {
+		create *PostDeletionCreate
+	}
+
+	// PostDeletionUpsert is the "OnConflict" setter.
+	PostDeletionUpsert struct {
+		*sql.UpdateSet
+	}
+)
+
+// SetStatus sets the "status" field.
+func (u *PostDeletionUpsert) SetStatus(v postdeletion.Status) *PostDeletionUpsert {
+	u.Set(postdeletion.FieldStatus, v)
+	return u
+}
+
+// UpdateStatus sets the "status" field to the value that was provided on create.
+func (u *PostDeletionUpsert) UpdateStatus() *PostDeletionUpsert {
+	u.SetExcluded(postdeletion.FieldStatus)
+	return u
+}
+
+// SetAttempts sets the "attempts" field.
+func (u *PostDeletionUpsert) SetAttempts(v int) *PostDeletionUpsert {
+	u.Set(postdeletion.FieldAttempts, v)
+	return u
+}
+
+// UpdateAttempts sets the "attempts" field to the value that was provided on create.
+func (u *PostDeletionUpsert) UpdateAttempts() *PostDeletionUpsert {
+	u.SetExcluded(postdeletion.FieldAttempts)
+	return u
+}
+
+// AddAttempts adds v to the "attempts" field.
+func (u *PostDeletionUpsert) AddAttempts(v int) *PostDeletionUpsert {
+	u.Add(postdeletion.FieldAttempts, v)
+	return u
+}
+
+// SetFailureCode sets the "failure_code" field.
+func (u *PostDeletionUpsert) SetFailureCode(v string) *PostDeletionUpsert {
+	u.Set(postdeletion.FieldFailureCode, v)
+	return u
+}
+
+// UpdateFailureCode sets the "failure_code" field to the value that was provided on create.
+func (u *PostDeletionUpsert) UpdateFailureCode() *PostDeletionUpsert {
+	u.SetExcluded(postdeletion.FieldFailureCode)
+	return u
+}
+
+// ClearFailureCode clears the value of the "failure_code" field.
+func (u *PostDeletionUpsert) ClearFailureCode() *PostDeletionUpsert {
+	u.SetNull(postdeletion.FieldFailureCode)
+	return u
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *PostDeletionUpsert) SetUpdatedAt(v time.Time) *PostDeletionUpsert {
+	u.Set(postdeletion.FieldUpdatedAt, v)
+	return u
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *PostDeletionUpsert) UpdateUpdatedAt() *PostDeletionUpsert {
+	u.SetExcluded(postdeletion.FieldUpdatedAt)
+	return u
+}
+
+// UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
+// Using this option is equivalent to using:
+//
+//	client.PostDeletion.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(postdeletion.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *PostDeletionUpsertOne) UpdateNewValues() *PostDeletionUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		if _, exists := u.create.mutation.ID(); exists {
+			s.SetIgnore(postdeletion.FieldID)
+		}
+		if _, exists := u.create.mutation.OrganizationID(); exists {
+			s.SetIgnore(postdeletion.FieldOrganizationID)
+		}
+		if _, exists := u.create.mutation.ScheduledPostID(); exists {
+			s.SetIgnore(postdeletion.FieldScheduledPostID)
+		}
+		if _, exists := u.create.mutation.Key(); exists {
+			s.SetIgnore(postdeletion.FieldKey)
+		}
+		if _, exists := u.create.mutation.Kind(); exists {
+			s.SetIgnore(postdeletion.FieldKind)
+		}
+		if _, exists := u.create.mutation.RemoteID(); exists {
+			s.SetIgnore(postdeletion.FieldRemoteID)
+		}
+		if _, exists := u.create.mutation.RequestedBy(); exists {
+			s.SetIgnore(postdeletion.FieldRequestedBy)
+		}
+		if _, exists := u.create.mutation.CreatedAt(); exists {
+			s.SetIgnore(postdeletion.FieldCreatedAt)
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.PostDeletion.Create().
+//	    OnConflict(sql.ResolveWithIgnore()).
+//	    Exec(ctx)
+func (u *PostDeletionUpsertOne) Ignore() *PostDeletionUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *PostDeletionUpsertOne) DoNothing() *PostDeletionUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the PostDeletionCreate.OnConflict
+// documentation for more info.
+func (u *PostDeletionUpsertOne) Update(set func(*PostDeletionUpsert)) *PostDeletionUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&PostDeletionUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetStatus sets the "status" field.
+func (u *PostDeletionUpsertOne) SetStatus(v postdeletion.Status) *PostDeletionUpsertOne {
+	return u.Update(func(s *PostDeletionUpsert) {
+		s.SetStatus(v)
+	})
+}
+
+// UpdateStatus sets the "status" field to the value that was provided on create.
+func (u *PostDeletionUpsertOne) UpdateStatus() *PostDeletionUpsertOne {
+	return u.Update(func(s *PostDeletionUpsert) {
+		s.UpdateStatus()
+	})
+}
+
+// SetAttempts sets the "attempts" field.
+func (u *PostDeletionUpsertOne) SetAttempts(v int) *PostDeletionUpsertOne {
+	return u.Update(func(s *PostDeletionUpsert) {
+		s.SetAttempts(v)
+	})
+}
+
+// AddAttempts adds v to the "attempts" field.
+func (u *PostDeletionUpsertOne) AddAttempts(v int) *PostDeletionUpsertOne {
+	return u.Update(func(s *PostDeletionUpsert) {
+		s.AddAttempts(v)
+	})
+}
+
+// UpdateAttempts sets the "attempts" field to the value that was provided on create.
+func (u *PostDeletionUpsertOne) UpdateAttempts() *PostDeletionUpsertOne {
+	return u.Update(func(s *PostDeletionUpsert) {
+		s.UpdateAttempts()
+	})
+}
+
+// SetFailureCode sets the "failure_code" field.
+func (u *PostDeletionUpsertOne) SetFailureCode(v string) *PostDeletionUpsertOne {
+	return u.Update(func(s *PostDeletionUpsert) {
+		s.SetFailureCode(v)
+	})
+}
+
+// UpdateFailureCode sets the "failure_code" field to the value that was provided on create.
+func (u *PostDeletionUpsertOne) UpdateFailureCode() *PostDeletionUpsertOne {
+	return u.Update(func(s *PostDeletionUpsert) {
+		s.UpdateFailureCode()
+	})
+}
+
+// ClearFailureCode clears the value of the "failure_code" field.
+func (u *PostDeletionUpsertOne) ClearFailureCode() *PostDeletionUpsertOne {
+	return u.Update(func(s *PostDeletionUpsert) {
+		s.ClearFailureCode()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *PostDeletionUpsertOne) SetUpdatedAt(v time.Time) *PostDeletionUpsertOne {
+	return u.Update(func(s *PostDeletionUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *PostDeletionUpsertOne) UpdateUpdatedAt() *PostDeletionUpsertOne {
+	return u.Update(func(s *PostDeletionUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *PostDeletionUpsertOne) Exec(ctx context.Context) error {
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for PostDeletionCreate.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *PostDeletionUpsertOne) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// Exec executes the UPSERT query and returns the inserted/updated ID.
+func (u *PostDeletionUpsertOne) ID(ctx context.Context) (id string, err error) {
+	if u.create.driver.Dialect() == dialect.MySQL {
+		// In case of "ON CONFLICT", there is no way to get back non-numeric ID
+		// fields from the database since MySQL does not support the RETURNING clause.
+		return id, errors.New("ent: PostDeletionUpsertOne.ID is not supported by MySQL driver. Use PostDeletionUpsertOne.Exec instead")
+	}
+	node, err := u.create.Save(ctx)
+	if err != nil {
+		return id, err
+	}
+	return node.ID, nil
+}
+
+// IDX is like ID, but panics if an error occurs.
+func (u *PostDeletionUpsertOne) IDX(ctx context.Context) string {
+	id, err := u.ID(ctx)
+	if err != nil {
+		panic(err)
+	}
+	return id
+}
+
 // PostDeletionCreateBulk is the builder for creating many PostDeletion entities in bulk.
 type PostDeletionCreateBulk struct {
 	config
 	err      error
 	builders []*PostDeletionCreate
+	conflict []sql.ConflictOption
 }
 
 // Save creates the PostDeletion entities in the database.
@@ -343,6 +643,7 @@ func (_c *PostDeletionCreateBulk) Save(ctx context.Context) ([]*PostDeletion, er
 					_, err = mutators[i+1].Mutate(root, _c.builders[i+1].mutation)
 				} else {
 					spec := &sqlgraph.BatchCreateSpec{Nodes: specs}
+					spec.OnConflict = _c.conflict
 					// Invoke the actual operation on the latest mutation in the chain.
 					if err = sqlgraph.BatchCreate(ctx, _c.driver, spec); err != nil {
 						if sqlgraph.IsConstraintError(err) {
@@ -389,6 +690,211 @@ func (_c *PostDeletionCreateBulk) Exec(ctx context.Context) error {
 // ExecX is like Exec, but panics if an error occurs.
 func (_c *PostDeletionCreateBulk) ExecX(ctx context.Context) {
 	if err := _c.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.PostDeletion.CreateBulk(builders...).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.PostDeletionUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *PostDeletionCreateBulk) OnConflict(opts ...sql.ConflictOption) *PostDeletionUpsertBulk {
+	_c.conflict = opts
+	return &PostDeletionUpsertBulk{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.PostDeletion.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *PostDeletionCreateBulk) OnConflictColumns(columns ...string) *PostDeletionUpsertBulk {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &PostDeletionUpsertBulk{
+		create: _c,
+	}
+}
+
+// PostDeletionUpsertBulk is the builder for "upsert"-ing
+// a bulk of PostDeletion nodes.
+type PostDeletionUpsertBulk struct {
+	create *PostDeletionCreateBulk
+}
+
+// UpdateNewValues updates the mutable fields using the new values that
+// were set on create. Using this option is equivalent to using:
+//
+//	client.PostDeletion.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(postdeletion.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *PostDeletionUpsertBulk) UpdateNewValues() *PostDeletionUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		for _, b := range u.create.builders {
+			if _, exists := b.mutation.ID(); exists {
+				s.SetIgnore(postdeletion.FieldID)
+			}
+			if _, exists := b.mutation.OrganizationID(); exists {
+				s.SetIgnore(postdeletion.FieldOrganizationID)
+			}
+			if _, exists := b.mutation.ScheduledPostID(); exists {
+				s.SetIgnore(postdeletion.FieldScheduledPostID)
+			}
+			if _, exists := b.mutation.Key(); exists {
+				s.SetIgnore(postdeletion.FieldKey)
+			}
+			if _, exists := b.mutation.Kind(); exists {
+				s.SetIgnore(postdeletion.FieldKind)
+			}
+			if _, exists := b.mutation.RemoteID(); exists {
+				s.SetIgnore(postdeletion.FieldRemoteID)
+			}
+			if _, exists := b.mutation.RequestedBy(); exists {
+				s.SetIgnore(postdeletion.FieldRequestedBy)
+			}
+			if _, exists := b.mutation.CreatedAt(); exists {
+				s.SetIgnore(postdeletion.FieldCreatedAt)
+			}
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.PostDeletion.Create().
+//		OnConflict(sql.ResolveWithIgnore()).
+//		Exec(ctx)
+func (u *PostDeletionUpsertBulk) Ignore() *PostDeletionUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *PostDeletionUpsertBulk) DoNothing() *PostDeletionUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the PostDeletionCreateBulk.OnConflict
+// documentation for more info.
+func (u *PostDeletionUpsertBulk) Update(set func(*PostDeletionUpsert)) *PostDeletionUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&PostDeletionUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetStatus sets the "status" field.
+func (u *PostDeletionUpsertBulk) SetStatus(v postdeletion.Status) *PostDeletionUpsertBulk {
+	return u.Update(func(s *PostDeletionUpsert) {
+		s.SetStatus(v)
+	})
+}
+
+// UpdateStatus sets the "status" field to the value that was provided on create.
+func (u *PostDeletionUpsertBulk) UpdateStatus() *PostDeletionUpsertBulk {
+	return u.Update(func(s *PostDeletionUpsert) {
+		s.UpdateStatus()
+	})
+}
+
+// SetAttempts sets the "attempts" field.
+func (u *PostDeletionUpsertBulk) SetAttempts(v int) *PostDeletionUpsertBulk {
+	return u.Update(func(s *PostDeletionUpsert) {
+		s.SetAttempts(v)
+	})
+}
+
+// AddAttempts adds v to the "attempts" field.
+func (u *PostDeletionUpsertBulk) AddAttempts(v int) *PostDeletionUpsertBulk {
+	return u.Update(func(s *PostDeletionUpsert) {
+		s.AddAttempts(v)
+	})
+}
+
+// UpdateAttempts sets the "attempts" field to the value that was provided on create.
+func (u *PostDeletionUpsertBulk) UpdateAttempts() *PostDeletionUpsertBulk {
+	return u.Update(func(s *PostDeletionUpsert) {
+		s.UpdateAttempts()
+	})
+}
+
+// SetFailureCode sets the "failure_code" field.
+func (u *PostDeletionUpsertBulk) SetFailureCode(v string) *PostDeletionUpsertBulk {
+	return u.Update(func(s *PostDeletionUpsert) {
+		s.SetFailureCode(v)
+	})
+}
+
+// UpdateFailureCode sets the "failure_code" field to the value that was provided on create.
+func (u *PostDeletionUpsertBulk) UpdateFailureCode() *PostDeletionUpsertBulk {
+	return u.Update(func(s *PostDeletionUpsert) {
+		s.UpdateFailureCode()
+	})
+}
+
+// ClearFailureCode clears the value of the "failure_code" field.
+func (u *PostDeletionUpsertBulk) ClearFailureCode() *PostDeletionUpsertBulk {
+	return u.Update(func(s *PostDeletionUpsert) {
+		s.ClearFailureCode()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *PostDeletionUpsertBulk) SetUpdatedAt(v time.Time) *PostDeletionUpsertBulk {
+	return u.Update(func(s *PostDeletionUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *PostDeletionUpsertBulk) UpdateUpdatedAt() *PostDeletionUpsertBulk {
+	return u.Update(func(s *PostDeletionUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *PostDeletionUpsertBulk) Exec(ctx context.Context) error {
+	if u.create.err != nil {
+		return u.create.err
+	}
+	for i, b := range u.create.builders {
+		if len(b.conflict) != 0 {
+			return fmt.Errorf("ent: OnConflict was set for builder %d. Set it on the PostDeletionCreateBulk instead", i)
+		}
+	}
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for PostDeletionCreateBulk.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *PostDeletionUpsertBulk) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
 		panic(err)
 	}
 }

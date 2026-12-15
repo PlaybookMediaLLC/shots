@@ -154,6 +154,7 @@ func validReviewInput(input *CreateStoreReviewInput) bool {
 
 // CreateStoreReview stores a review snapshot of rendered slides.
 func (c *Configuration) CreateStoreReview(ctx context.Context, actor Actor, input CreateStoreReviewInput) (*StoreReviewRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeRoles(ctx, actor, "owner", "admin", "creator"); err != nil {
 		return nil, err
 	}
@@ -204,6 +205,7 @@ func (c *Configuration) CreateStoreReview(ctx context.Context, actor Actor, inpu
 
 // ListStoreReviews returns a project's reviews, newest first, with comments.
 func (c *Configuration) ListStoreReviews(ctx context.Context, actor Actor, projectID string) ([]StoreReviewRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.AuthorizeRead(ctx, actor); err != nil {
 		return nil, err
 	}
@@ -256,6 +258,7 @@ func (c *Configuration) loadReview(ctx context.Context, organizationID, id strin
 
 // GetStoreReview returns one review to a workspace member.
 func (c *Configuration) GetStoreReview(ctx context.Context, actor Actor, id string) (*StoreReviewRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.AuthorizeRead(ctx, actor); err != nil {
 		return nil, err
 	}
@@ -274,6 +277,7 @@ func linkAllowed(row *ent.StoreReview, tokenID string) bool {
 // GetSharedStoreReview returns a review opened through its link. Only the
 // web's service principal may call it, and only with the current token id.
 func (c *Configuration) GetSharedStoreReview(ctx context.Context, actor Actor, id, tokenID string) (*StoreReviewRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if actor.Kind != "service" {
 		return nil, publishing.ErrForbidden
 	}
@@ -293,6 +297,7 @@ func (c *Configuration) GetSharedStoreReview(ctx context.Context, actor Actor, i
 
 // AddStoreReviewComment adds a comment from a member or through the link.
 func (c *Configuration) AddStoreReviewComment(ctx context.Context, actor Actor, reviewID string, input AddStoreReviewCommentInput) (*StoreReviewComment, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	fromLink := actor.Kind == "service"
 	if fromLink {
 		if err := c.authorizeRoles(ctx, actor); err != nil {
@@ -377,6 +382,7 @@ func (c *Configuration) AddStoreReviewComment(ctx context.Context, actor Actor, 
 
 // ResolveStoreReviewComment marks a comment resolved or reopens it.
 func (c *Configuration) ResolveStoreReviewComment(ctx context.Context, actor Actor, reviewID, commentID string, resolved bool) error {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeRoles(ctx, actor, "owner", "admin", "creator"); err != nil {
 		return err
 	}
@@ -435,6 +441,7 @@ func storeReviewParticipants(ctx context.Context, tx *ent.Tx, org, id string) ([
 
 // RevokeStoreReview turns off link access. Idempotent.
 func (c *Configuration) RevokeStoreReview(ctx context.Context, actor Actor, id string) error {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeRoles(ctx, actor, "owner", "admin", "creator"); err != nil {
 		return err
 	}
@@ -494,6 +501,7 @@ func credentialRecord(row *ent.StorePublishingCredential) StorePublishingCredent
 
 // CreateStorePublishingCredential saves a credential. Only owners and admins may.
 func (c *Configuration) CreateStorePublishingCredential(ctx context.Context, actor Actor, input CreateStorePublishingCredentialInput) (*StorePublishingCredential, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if !actor.IsSession() {
 		return nil, publishing.ErrForbidden
 	}
@@ -538,6 +546,7 @@ func (c *Configuration) CreateStorePublishingCredential(ctx context.Context, act
 
 // ListStorePublishingCredentials lists credentials without secrets.
 func (c *Configuration) ListStorePublishingCredentials(ctx context.Context, actor Actor) ([]StorePublishingCredential, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.AuthorizeRead(ctx, actor); err != nil {
 		return nil, err
 	}
@@ -556,6 +565,7 @@ func (c *Configuration) ListStorePublishingCredentials(ctx context.Context, acto
 // GetStorePublishingCredentialSecret returns the ciphertext for an upload
 // a publisher is about to run, and records the use.
 func (c *Configuration) GetStorePublishingCredentialSecret(ctx context.Context, actor Actor, id string) (*StorePublishingCredentialSecret, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if !actor.IsSession() {
 		return nil, publishing.ErrForbidden
 	}
@@ -589,6 +599,7 @@ func (c *Configuration) GetStorePublishingCredentialSecret(ctx context.Context, 
 
 // DeleteStorePublishingCredential removes a credential. Only owners and admins may.
 func (c *Configuration) DeleteStorePublishingCredential(ctx context.Context, actor Actor, id string) error {
+	ctx = ensureActorViewer(ctx, actor)
 	if !actor.IsSession() {
 		return publishing.ErrForbidden
 	}

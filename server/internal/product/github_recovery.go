@@ -38,6 +38,7 @@ type GitHubRecoveryStatus struct {
 }
 
 func (c *Configuration) GetGitHubRecovery(ctx context.Context, actor Actor, sourceID string) (*GitHubRecoveryStatus, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	source, err := c.productionSource(ctx, actor, sourceID)
 	if err != nil {
 		return nil, err
@@ -71,6 +72,7 @@ func (c *Configuration) GetGitHubRecovery(ctx context.Context, actor Actor, sour
 // called repeatedly by an administrator; durable leases, cursors,
 // attempt limits and exponential backoff survive restarts. Redelivery is opt-in.
 func (c *Configuration) InspectGitHubRecovery(ctx context.Context, actor Actor, sourceID string, redeliver bool) (*GitHubRecoveryStatus, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeAutomationAdmin(ctx, actor); err != nil {
 		return nil, err
 	}

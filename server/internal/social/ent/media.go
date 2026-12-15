@@ -18,12 +18,6 @@ type Media struct {
 	config `json:"-"`
 	// ID of the ent.
 	ID string `json:"id,omitempty"`
-	// Name holds the value of the "name" field.
-	Name string `json:"name,omitempty"`
-	// OriginalName holds the value of the "original_name" field.
-	OriginalName *string `json:"original_name,omitempty"`
-	// Path holds the value of the "path" field.
-	Path string `json:"path,omitempty"`
 	// OrganizationID holds the value of the "organization_id" field.
 	OrganizationID string `json:"organization_id,omitempty"`
 	// CreatedAt holds the value of the "created_at" field.
@@ -32,6 +26,12 @@ type Media struct {
 	UpdatedAt time.Time `json:"updated_at,omitempty"`
 	// DeletedAt holds the value of the "deleted_at" field.
 	DeletedAt *time.Time `json:"deleted_at,omitempty"`
+	// Name holds the value of the "name" field.
+	Name string `json:"name,omitempty"`
+	// OriginalName holds the value of the "original_name" field.
+	OriginalName *string `json:"original_name,omitempty"`
+	// Path holds the value of the "path" field.
+	Path string `json:"path,omitempty"`
 	// FileSize holds the value of the "file_size" field.
 	FileSize int `json:"file_size,omitempty"`
 	// Type holds the value of the "type" field.
@@ -64,7 +64,10 @@ type MediaEdges struct {
 	OauthApps []*OAuthApp `json:"oauthApps,omitempty"`
 	// loadedTypes holds the information for reporting if a
 	// type was loaded (or requested) in eager-loading or not.
-	loadedTypes [4]bool
+	loadedTypes      [4]bool
+	namedAgencies    map[string][]*SocialMediaAgency
+	namedUserPicture map[string][]*User
+	namedOauthApps   map[string][]*OAuthApp
 }
 
 // OrganizationOrErr returns the Organization value or an error if the edge
@@ -112,7 +115,7 @@ func (*Media) scanValues(columns []string) ([]any, error) {
 		switch columns[i] {
 		case media.FieldFileSize, media.FieldThumbnailTimestamp:
 			values[i] = new(sql.NullInt64)
-		case media.FieldID, media.FieldName, media.FieldOriginalName, media.FieldPath, media.FieldOrganizationID, media.FieldType, media.FieldThumbnail, media.FieldAlt, media.FieldStatus, media.FieldProcessingError:
+		case media.FieldID, media.FieldOrganizationID, media.FieldName, media.FieldOriginalName, media.FieldPath, media.FieldType, media.FieldThumbnail, media.FieldAlt, media.FieldStatus, media.FieldProcessingError:
 			values[i] = new(sql.NullString)
 		case media.FieldCreatedAt, media.FieldUpdatedAt, media.FieldDeletedAt:
 			values[i] = new(sql.NullTime)
@@ -136,25 +139,6 @@ func (_m *Media) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field id", values[i])
 			} else if value.Valid {
 				_m.ID = value.String
-			}
-		case media.FieldName:
-			if value, ok := values[i].(*sql.NullString); !ok {
-				return fmt.Errorf("unexpected type %T for field name", values[i])
-			} else if value.Valid {
-				_m.Name = value.String
-			}
-		case media.FieldOriginalName:
-			if value, ok := values[i].(*sql.NullString); !ok {
-				return fmt.Errorf("unexpected type %T for field original_name", values[i])
-			} else if value.Valid {
-				_m.OriginalName = new(string)
-				*_m.OriginalName = value.String
-			}
-		case media.FieldPath:
-			if value, ok := values[i].(*sql.NullString); !ok {
-				return fmt.Errorf("unexpected type %T for field path", values[i])
-			} else if value.Valid {
-				_m.Path = value.String
 			}
 		case media.FieldOrganizationID:
 			if value, ok := values[i].(*sql.NullString); !ok {
@@ -180,6 +164,25 @@ func (_m *Media) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.DeletedAt = new(time.Time)
 				*_m.DeletedAt = value.Time
+			}
+		case media.FieldName:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field name", values[i])
+			} else if value.Valid {
+				_m.Name = value.String
+			}
+		case media.FieldOriginalName:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field original_name", values[i])
+			} else if value.Valid {
+				_m.OriginalName = new(string)
+				*_m.OriginalName = value.String
+			}
+		case media.FieldPath:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field path", values[i])
+			} else if value.Valid {
+				_m.Path = value.String
 			}
 		case media.FieldFileSize:
 			if value, ok := values[i].(*sql.NullInt64); !ok {
@@ -283,17 +286,6 @@ func (_m *Media) String() string {
 	var builder strings.Builder
 	builder.WriteString("Media(")
 	builder.WriteString(fmt.Sprintf("id=%v, ", _m.ID))
-	builder.WriteString("name=")
-	builder.WriteString(_m.Name)
-	builder.WriteString(", ")
-	if v := _m.OriginalName; v != nil {
-		builder.WriteString("original_name=")
-		builder.WriteString(*v)
-	}
-	builder.WriteString(", ")
-	builder.WriteString("path=")
-	builder.WriteString(_m.Path)
-	builder.WriteString(", ")
 	builder.WriteString("organization_id=")
 	builder.WriteString(_m.OrganizationID)
 	builder.WriteString(", ")
@@ -307,6 +299,17 @@ func (_m *Media) String() string {
 		builder.WriteString("deleted_at=")
 		builder.WriteString(v.Format(time.ANSIC))
 	}
+	builder.WriteString(", ")
+	builder.WriteString("name=")
+	builder.WriteString(_m.Name)
+	builder.WriteString(", ")
+	if v := _m.OriginalName; v != nil {
+		builder.WriteString("original_name=")
+		builder.WriteString(*v)
+	}
+	builder.WriteString(", ")
+	builder.WriteString("path=")
+	builder.WriteString(_m.Path)
 	builder.WriteString(", ")
 	builder.WriteString("file_size=")
 	builder.WriteString(fmt.Sprintf("%v", _m.FileSize))
@@ -346,13 +349,13 @@ func (_m *Media) String() string {
 func (_m *Media) MarshalJSON() ([]byte, error) {
 	w := newPrismaJSON()
 	w.field("id", _m.ID)
-	w.field("name", _m.Name)
-	w.field("originalName", _m.OriginalName)
-	w.field("path", _m.Path)
 	w.field("organizationId", _m.OrganizationID)
 	w.field("createdAt", _m.CreatedAt)
 	w.field("updatedAt", _m.UpdatedAt)
 	w.field("deletedAt", _m.DeletedAt)
+	w.field("name", _m.Name)
+	w.field("originalName", _m.OriginalName)
+	w.field("path", _m.Path)
 	w.field("fileSize", _m.FileSize)
 	w.field("type", _m.Type)
 	w.field("thumbnail", _m.Thumbnail)
@@ -373,6 +376,78 @@ func (_m *Media) MarshalJSON() ([]byte, error) {
 		w.field("oauthApps", prismaList(_m.Edges.OauthApps))
 	}
 	return w.bytes()
+}
+
+// NamedAgencies returns the Agencies named value or an error if the edge was not
+// loaded in eager-loading with this name.
+func (_m *Media) NamedAgencies(name string) ([]*SocialMediaAgency, error) {
+	if _m.Edges.namedAgencies == nil {
+		return nil, &NotLoadedError{edge: name}
+	}
+	nodes, ok := _m.Edges.namedAgencies[name]
+	if !ok {
+		return nil, &NotLoadedError{edge: name}
+	}
+	return nodes, nil
+}
+
+func (_m *Media) appendNamedAgencies(name string, edges ...*SocialMediaAgency) {
+	if _m.Edges.namedAgencies == nil {
+		_m.Edges.namedAgencies = make(map[string][]*SocialMediaAgency)
+	}
+	if len(edges) == 0 {
+		_m.Edges.namedAgencies[name] = []*SocialMediaAgency{}
+	} else {
+		_m.Edges.namedAgencies[name] = append(_m.Edges.namedAgencies[name], edges...)
+	}
+}
+
+// NamedUserPicture returns the UserPicture named value or an error if the edge was not
+// loaded in eager-loading with this name.
+func (_m *Media) NamedUserPicture(name string) ([]*User, error) {
+	if _m.Edges.namedUserPicture == nil {
+		return nil, &NotLoadedError{edge: name}
+	}
+	nodes, ok := _m.Edges.namedUserPicture[name]
+	if !ok {
+		return nil, &NotLoadedError{edge: name}
+	}
+	return nodes, nil
+}
+
+func (_m *Media) appendNamedUserPicture(name string, edges ...*User) {
+	if _m.Edges.namedUserPicture == nil {
+		_m.Edges.namedUserPicture = make(map[string][]*User)
+	}
+	if len(edges) == 0 {
+		_m.Edges.namedUserPicture[name] = []*User{}
+	} else {
+		_m.Edges.namedUserPicture[name] = append(_m.Edges.namedUserPicture[name], edges...)
+	}
+}
+
+// NamedOauthApps returns the OauthApps named value or an error if the edge was not
+// loaded in eager-loading with this name.
+func (_m *Media) NamedOauthApps(name string) ([]*OAuthApp, error) {
+	if _m.Edges.namedOauthApps == nil {
+		return nil, &NotLoadedError{edge: name}
+	}
+	nodes, ok := _m.Edges.namedOauthApps[name]
+	if !ok {
+		return nil, &NotLoadedError{edge: name}
+	}
+	return nodes, nil
+}
+
+func (_m *Media) appendNamedOauthApps(name string, edges ...*OAuthApp) {
+	if _m.Edges.namedOauthApps == nil {
+		_m.Edges.namedOauthApps = make(map[string][]*OAuthApp)
+	}
+	if len(edges) == 0 {
+		_m.Edges.namedOauthApps[name] = []*OAuthApp{}
+	} else {
+		_m.Edges.namedOauthApps[name] = append(_m.Edges.namedOauthApps[name], edges...)
+	}
 }
 
 // MediaSlice is a parsable slice of Media.

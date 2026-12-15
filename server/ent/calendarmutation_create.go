@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"time"
 
+	"entgo.io/ent/dialect"
+	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/calendarmutation"
@@ -18,6 +20,7 @@ type CalendarMutationCreate struct {
 	config
 	mutation *CalendarMutationMutation
 	hooks    []Hook
+	conflict []sql.ConflictOption
 }
 
 // SetOrganizationID sets the "organization_id" field.
@@ -71,7 +74,9 @@ func (_c *CalendarMutationCreate) Mutation() *CalendarMutationMutation {
 
 // Save creates the CalendarMutation in the database.
 func (_c *CalendarMutationCreate) Save(ctx context.Context) (*CalendarMutation, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -98,11 +103,15 @@ func (_c *CalendarMutationCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *CalendarMutationCreate) defaults() {
+func (_c *CalendarMutationCreate) defaults() error {
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if calendarmutation.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized calendarmutation.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := calendarmutation.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -153,6 +162,7 @@ func (_c *CalendarMutationCreate) createSpec() (*CalendarMutation, *sqlgraph.Cre
 		_node = &CalendarMutation{config: _c.config}
 		_spec = sqlgraph.NewCreateSpec(calendarmutation.Table, sqlgraph.NewFieldSpec(calendarmutation.FieldID, field.TypeString))
 	)
+	_spec.OnConflict = _c.conflict
 	if id, ok := _c.mutation.ID(); ok {
 		_node.ID = id
 		_spec.ID.Value = id
@@ -180,11 +190,162 @@ func (_c *CalendarMutationCreate) createSpec() (*CalendarMutation, *sqlgraph.Cre
 	return _node, _spec
 }
 
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.CalendarMutation.Create().
+//		SetOrganizationID(v).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.CalendarMutationUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *CalendarMutationCreate) OnConflict(opts ...sql.ConflictOption) *CalendarMutationUpsertOne {
+	_c.conflict = opts
+	return &CalendarMutationUpsertOne{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.CalendarMutation.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *CalendarMutationCreate) OnConflictColumns(columns ...string) *CalendarMutationUpsertOne {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &CalendarMutationUpsertOne{
+		create: _c,
+	}
+}
+
+type (
+	// CalendarMutationUpsertOne is the builder for "upsert"-ing
+	//  one CalendarMutation node.
+	CalendarMutationUpsertOne struct {
+		create *CalendarMutationCreate
+	}
+
+	// CalendarMutationUpsert is the "OnConflict" setter.
+	CalendarMutationUpsert struct {
+		*sql.UpdateSet
+	}
+)
+
+// UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
+// Using this option is equivalent to using:
+//
+//	client.CalendarMutation.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(calendarmutation.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *CalendarMutationUpsertOne) UpdateNewValues() *CalendarMutationUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		if _, exists := u.create.mutation.ID(); exists {
+			s.SetIgnore(calendarmutation.FieldID)
+		}
+		if _, exists := u.create.mutation.OrganizationID(); exists {
+			s.SetIgnore(calendarmutation.FieldOrganizationID)
+		}
+		if _, exists := u.create.mutation.ActorID(); exists {
+			s.SetIgnore(calendarmutation.FieldActorID)
+		}
+		if _, exists := u.create.mutation.InputHash(); exists {
+			s.SetIgnore(calendarmutation.FieldInputHash)
+		}
+		if _, exists := u.create.mutation.Result(); exists {
+			s.SetIgnore(calendarmutation.FieldResult)
+		}
+		if _, exists := u.create.mutation.CreatedAt(); exists {
+			s.SetIgnore(calendarmutation.FieldCreatedAt)
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.CalendarMutation.Create().
+//	    OnConflict(sql.ResolveWithIgnore()).
+//	    Exec(ctx)
+func (u *CalendarMutationUpsertOne) Ignore() *CalendarMutationUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *CalendarMutationUpsertOne) DoNothing() *CalendarMutationUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the CalendarMutationCreate.OnConflict
+// documentation for more info.
+func (u *CalendarMutationUpsertOne) Update(set func(*CalendarMutationUpsert)) *CalendarMutationUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&CalendarMutationUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// Exec executes the query.
+func (u *CalendarMutationUpsertOne) Exec(ctx context.Context) error {
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for CalendarMutationCreate.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *CalendarMutationUpsertOne) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// Exec executes the UPSERT query and returns the inserted/updated ID.
+func (u *CalendarMutationUpsertOne) ID(ctx context.Context) (id string, err error) {
+	if u.create.driver.Dialect() == dialect.MySQL {
+		// In case of "ON CONFLICT", there is no way to get back non-numeric ID
+		// fields from the database since MySQL does not support the RETURNING clause.
+		return id, errors.New("ent: CalendarMutationUpsertOne.ID is not supported by MySQL driver. Use CalendarMutationUpsertOne.Exec instead")
+	}
+	node, err := u.create.Save(ctx)
+	if err != nil {
+		return id, err
+	}
+	return node.ID, nil
+}
+
+// IDX is like ID, but panics if an error occurs.
+func (u *CalendarMutationUpsertOne) IDX(ctx context.Context) string {
+	id, err := u.ID(ctx)
+	if err != nil {
+		panic(err)
+	}
+	return id
+}
+
 // CalendarMutationCreateBulk is the builder for creating many CalendarMutation entities in bulk.
 type CalendarMutationCreateBulk struct {
 	config
 	err      error
 	builders []*CalendarMutationCreate
+	conflict []sql.ConflictOption
 }
 
 // Save creates the CalendarMutation entities in the database.
@@ -214,6 +375,7 @@ func (_c *CalendarMutationCreateBulk) Save(ctx context.Context) ([]*CalendarMuta
 					_, err = mutators[i+1].Mutate(root, _c.builders[i+1].mutation)
 				} else {
 					spec := &sqlgraph.BatchCreateSpec{Nodes: specs}
+					spec.OnConflict = _c.conflict
 					// Invoke the actual operation on the latest mutation in the chain.
 					if err = sqlgraph.BatchCreate(ctx, _c.driver, spec); err != nil {
 						if sqlgraph.IsConstraintError(err) {
@@ -260,6 +422,135 @@ func (_c *CalendarMutationCreateBulk) Exec(ctx context.Context) error {
 // ExecX is like Exec, but panics if an error occurs.
 func (_c *CalendarMutationCreateBulk) ExecX(ctx context.Context) {
 	if err := _c.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.CalendarMutation.CreateBulk(builders...).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.CalendarMutationUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *CalendarMutationCreateBulk) OnConflict(opts ...sql.ConflictOption) *CalendarMutationUpsertBulk {
+	_c.conflict = opts
+	return &CalendarMutationUpsertBulk{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.CalendarMutation.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *CalendarMutationCreateBulk) OnConflictColumns(columns ...string) *CalendarMutationUpsertBulk {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &CalendarMutationUpsertBulk{
+		create: _c,
+	}
+}
+
+// CalendarMutationUpsertBulk is the builder for "upsert"-ing
+// a bulk of CalendarMutation nodes.
+type CalendarMutationUpsertBulk struct {
+	create *CalendarMutationCreateBulk
+}
+
+// UpdateNewValues updates the mutable fields using the new values that
+// were set on create. Using this option is equivalent to using:
+//
+//	client.CalendarMutation.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(calendarmutation.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *CalendarMutationUpsertBulk) UpdateNewValues() *CalendarMutationUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		for _, b := range u.create.builders {
+			if _, exists := b.mutation.ID(); exists {
+				s.SetIgnore(calendarmutation.FieldID)
+			}
+			if _, exists := b.mutation.OrganizationID(); exists {
+				s.SetIgnore(calendarmutation.FieldOrganizationID)
+			}
+			if _, exists := b.mutation.ActorID(); exists {
+				s.SetIgnore(calendarmutation.FieldActorID)
+			}
+			if _, exists := b.mutation.InputHash(); exists {
+				s.SetIgnore(calendarmutation.FieldInputHash)
+			}
+			if _, exists := b.mutation.Result(); exists {
+				s.SetIgnore(calendarmutation.FieldResult)
+			}
+			if _, exists := b.mutation.CreatedAt(); exists {
+				s.SetIgnore(calendarmutation.FieldCreatedAt)
+			}
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.CalendarMutation.Create().
+//		OnConflict(sql.ResolveWithIgnore()).
+//		Exec(ctx)
+func (u *CalendarMutationUpsertBulk) Ignore() *CalendarMutationUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *CalendarMutationUpsertBulk) DoNothing() *CalendarMutationUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the CalendarMutationCreateBulk.OnConflict
+// documentation for more info.
+func (u *CalendarMutationUpsertBulk) Update(set func(*CalendarMutationUpsert)) *CalendarMutationUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&CalendarMutationUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// Exec executes the query.
+func (u *CalendarMutationUpsertBulk) Exec(ctx context.Context) error {
+	if u.create.err != nil {
+		return u.create.err
+	}
+	for i, b := range u.create.builders {
+		if len(b.conflict) != 0 {
+			return fmt.Errorf("ent: OnConflict was set for builder %d. Set it on the CalendarMutationCreateBulk instead", i)
+		}
+	}
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for CalendarMutationCreateBulk.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *CalendarMutationUpsertBulk) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
 		panic(err)
 	}
 }

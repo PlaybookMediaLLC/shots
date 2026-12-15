@@ -87,7 +87,7 @@ test(
     await designer.getByLabel('Optional CTA URL').fill('https://shots.so/changelog')
     await designer.getByRole('button', { name: 'Generate with OpenUI' }).click()
 
-    await expect(designer.getByText('What shipped', { exact: false })).toBeVisible({
+    await expect(designer.getByText('What shipped', { exact: true })).toBeVisible({
       timeout: 60_000,
     })
     await expect(designer.getByRole('button', { name: 'Apply to composer' })).toBeVisible({

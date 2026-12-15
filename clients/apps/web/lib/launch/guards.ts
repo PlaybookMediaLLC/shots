@@ -1,3 +1,4 @@
+import { xLength } from '@/lib/content-drafts/x-length'
 import {
   type LaunchChannel,
   type LaunchPost,
@@ -54,9 +55,185 @@ export type GuardContext = {
   spec: ReleaseSpecContent
 }
 
-const URL_PATTERN =
-  /\bhttps?:\/\/[^\s<>()"']+|\b(?:[a-z0-9-]+\.)+(?:com|io|dev|app|co|ai|net|org|so)\b(?:\/[^\s<>()"']*)?/gi
+const URL_SCHEME_PATTERN = /\bhttps?:\/\/[^\s<>()"']+/gi
+const BARE_DOMAIN_PATTERN =
+  /(?<![@/\w.])(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+([a-z]{2,15})(?![\w@.-])(?:\/[^\s<>()"']*)?/gi
+const NON_DOMAIN_EXTENSIONS = new Set([
+  'all',
+  'avif',
+  'body',
+  'classname',
+  'code',
+  'compose',
+  'config',
+  'css',
+  'csv',
+  'current',
+  'data',
+  'default',
+  'dmg',
+  'env',
+  'error',
+  'exe',
+  'exports',
+  'from',
+  'gif',
+  'go',
+  'gz',
+  'headers',
+  'host',
+  'html',
+  'id',
+  'jpeg',
+  'jpg',
+  'js',
+  'json',
+  'jsx',
+  'keys',
+  'length',
+  'location',
+  'log',
+  'max',
+  'md',
+  'message',
+  'min',
+  'module',
+  'mov',
+  'mp4',
+  'name',
+  'now',
+  'parse',
+  'path',
+  'pdf',
+  'pkg',
+  'png',
+  'port',
+  'props',
+  'py',
+  'rb',
+  'ref',
+  'request',
+  'require',
+  'response',
+  'result',
+  'rs',
+  'sh',
+  'state',
+  'status',
+  'stringify',
+  'style',
+  'svg',
+  'tar',
+  'target',
+  'ts',
+  'tsx',
+  'txt',
+  'type',
+  'url',
+  'value',
+  'webp',
+  'xml',
+  'yaml',
+  'yml',
+  'zip',
+])
+const CODE_OBJECT_PREFIXES = new Set([
+  'array',
+  'buffer',
+  'console',
+  'date',
+  'docker',
+  'document',
+  'error',
+  'event',
+  'fs',
+  'globalthis',
+  'history',
+  'http',
+  'https',
+  'json',
+  'localstorage',
+  'math',
+  'navigator',
+  'next',
+  'node',
+  'number',
+  'object',
+  'os',
+  'path',
+  'performance',
+  'process',
+  'promise',
+  'react',
+  'sessionstorage',
+  'string',
+  'url',
+  'window',
+])
+const COMMON_WEB_TLDS = new Set([
+  'ai',
+  'app',
+  'au',
+  'biz',
+  'ca',
+  'cloud',
+  'co',
+  'com',
+  'de',
+  'dev',
+  'edu',
+  'eu',
+  'example',
+  'fr',
+  'gg',
+  'gov',
+  'info',
+  'io',
+  'link',
+  'ly',
+  'me',
+  'net',
+  'online',
+  'org',
+  'page',
+  'sh',
+  'site',
+  'so',
+  'store',
+  'tech',
+  'to',
+  'tools',
+  'tv',
+  'uk',
+  'xyz',
+])
 const EMAIL_PATTERN = /\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/i
+
+function extractUrls(text: string): string[] {
+  const found: string[] = []
+  const ranges: Array<[number, number]> = []
+  for (const match of text.matchAll(URL_SCHEME_PATTERN)) {
+    if (match.index === undefined) continue
+    found.push(match[0])
+    ranges.push([match.index, match.index + match[0].length])
+  }
+  for (const match of text.matchAll(BARE_DOMAIN_PATTERN)) {
+    if (match.index === undefined) continue
+    const start = match.index
+    const end = start + match[0].length
+    if (ranges.some(([from, to]) => start >= from && start < to)) continue
+    const full = match[0]
+    const hasPath = full.includes('/')
+    const hostPart = hasPath ? full.slice(0, full.indexOf('/')) : full
+    const firstLabel = hostPart.split('.')[0]?.toLowerCase() ?? ''
+    const tld = match[1]?.toLowerCase() ?? ''
+    if (!hasPath && NON_DOMAIN_EXTENSIONS.has(tld)) continue
+    if (!hasPath && CODE_OBJECT_PREFIXES.has(firstLabel) && !COMMON_WEB_TLDS.has(tld)) continue
+    found.push(full)
+    ranges.push([start, end])
+  }
+  return found
+}
 
 export function hostOf(value: string): string | null {
   try {
@@ -82,9 +259,10 @@ export function checkLaunchPost(post: LaunchPost, context: GuardContext): string
   const body = [post.copy, post.callToAction].filter(Boolean).join(' ')
   const label = `${post.channel} post (${post.angleKey})`
 
-  if (body.length > rule.bodyMax) {
+  const bodyLength = post.channel === 'x' ? xLength(body) : body.length
+  if (bodyLength > rule.bodyMax) {
     issues.push(
-      `${label}: ${body.length} characters with the call to action; the limit is ${rule.bodyMax}.`
+      `${label}: ${bodyLength} characters with the call to action; the limit is ${rule.bodyMax}.`
     )
   }
   if (rule.title.required && !post.title) issues.push(`${label}: needs a title.`)
@@ -105,7 +283,7 @@ export function checkLaunchPost(post: LaunchPost, context: GuardContext): string
     if (findTerm(words, term)) issues.push(`${label}: remove "${term}".`)
   }
   if (EMAIL_PATTERN.test(words)) issues.push(`${label}: do not include email addresses.`)
-  for (const link of words.match(URL_PATTERN) ?? []) {
+  for (const link of extractUrls(words)) {
     const host = hostOf(link)
     if (
       !host ||
@@ -142,7 +320,8 @@ export function campaignPostReviewIssue(post: {
     CHANNEL_RULES[post.channel as LaunchChannel]?.bodyMax ??
     { threads: 500, bluesky: 300 }[post.channel] ??
     3000
-  const length = [post.copy, post.callToAction].filter(Boolean).join(' ').length
+  const body = [post.copy, post.callToAction].filter(Boolean).join(' ')
+  const length = post.channel === 'x' ? xLength(body) : body.length
   return length > limit
     ? `${post.channel}: ${length}/${limit} characters. Shorten this post before review.`
     : null

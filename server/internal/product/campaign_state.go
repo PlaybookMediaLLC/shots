@@ -8,6 +8,7 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/campaign"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/design"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/database/modifiers"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/publishing"
 )
 
@@ -33,11 +34,16 @@ func mutableCampaign(ctx context.Context, tx *ent.Tx, actor Actor, id string) er
 }
 
 func mutableReleaseCampaigns(ctx context.Context, tx *ent.Tx, actor Actor, releaseID string) error {
-	if _, err := tx.PlatformExec(ctx, `SELECT id FROM campaign WHERE "releaseId"=$1 AND "organizationId"=$2 ORDER BY id FOR NO KEY UPDATE`, releaseID, actor.OrganizationID); err != nil {
-		return err
+	var rows []struct {
+		ID     string          `sql:"id"`
+		Status campaign.Status `sql:"status"`
 	}
-	rows, err := tx.Campaign.Query().Where(campaign.ReleaseID(releaseID), campaign.OrganizationID(actor.OrganizationID)).
-		Order(ent.Asc(campaign.FieldID)).Select(campaign.FieldID, campaign.FieldStatus).All(ctx)
+	err := tx.Campaign.Query().
+		Where(campaign.ReleaseID(releaseID), campaign.OrganizationID(actor.OrganizationID)).
+		Order(ent.Asc(campaign.FieldID)).
+		Select(campaign.FieldID, campaign.FieldStatus).
+		Modify(modifiers.ForNoKeyUpdate()).
+		Scan(ctx, &rows)
 	if err != nil {
 		return err
 	}

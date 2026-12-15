@@ -119,6 +119,7 @@ func requireSharedAccount(ctx context.Context, client *ent.Client, actor Actor, 
 // and this path would skip both (plan F1).
 func (c *Configuration) CreateScheduledPost(ctx context.Context, actor Actor,
 	input publishing.CreateScheduledPostInput) (publishing.CreateScheduledPostResult, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	input.Caption = strings.TrimSpace(input.Caption)
 	if input.IdempotencyKey == "" {
 		// No key: name the request by its content, so a retry replays instead of posting twice.
@@ -187,6 +188,7 @@ func (c *Configuration) CreateScheduledPost(ctx context.Context, actor Actor,
 // session or an API key. The caller checked the key's artifact:read scope, as
 // for every read.
 func (c *Configuration) ListScheduledPosts(ctx context.Context, actor Actor, limit int) ([]*ent.ScheduledPost, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if !actor.IsSession() && actor.Kind != "api_key" {
 		return nil, publishing.ErrForbidden
 	}
@@ -203,6 +205,7 @@ func (c *Configuration) ListScheduledPosts(ctx context.Context, actor Actor, lim
 // CancelScheduledPost cancels a post that has not started publishing. Its
 // workflow, if one is waiting, ends at its claim, which needs SCHEDULED.
 func (c *Configuration) CancelScheduledPost(ctx context.Context, actor Actor, id string) (*ent.ScheduledPost, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeScheduling(ctx, actor); err != nil {
 		return nil, err
 	}

@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"time"
 
+	"entgo.io/ent/dialect"
+	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/launchrun"
@@ -18,6 +20,7 @@ type LaunchRunCreate struct {
 	config
 	mutation *LaunchRunMutation
 	hooks    []Hook
+	conflict []sql.ConflictOption
 }
 
 // SetOrganizationID sets the "organization_id" field.
@@ -227,7 +230,9 @@ func (_c *LaunchRunCreate) Mutation() *LaunchRunMutation {
 
 // Save creates the LaunchRun in the database.
 func (_c *LaunchRunCreate) Save(ctx context.Context) (*LaunchRun, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -254,12 +259,15 @@ func (_c *LaunchRunCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *LaunchRunCreate) defaults() {
+func (_c *LaunchRunCreate) defaults() error {
 	if _, ok := _c.mutation.Status(); !ok {
 		v := launchrun.DefaultStatus
 		_c.mutation.SetStatus(v)
 	}
 	if _, ok := _c.mutation.StartedAt(); !ok {
+		if launchrun.DefaultStartedAt == nil {
+			return fmt.Errorf("ent: uninitialized launchrun.DefaultStartedAt (forgotten import ent/runtime?)")
+		}
 		v := launchrun.DefaultStartedAt()
 		_c.mutation.SetStartedAt(v)
 	}
@@ -279,6 +287,7 @@ func (_c *LaunchRunCreate) defaults() {
 		v := launchrun.DefaultCostCents
 		_c.mutation.SetCostCents(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -343,6 +352,7 @@ func (_c *LaunchRunCreate) createSpec() (*LaunchRun, *sqlgraph.CreateSpec) {
 		_node = &LaunchRun{config: _c.config}
 		_spec = sqlgraph.NewCreateSpec(launchrun.Table, sqlgraph.NewFieldSpec(launchrun.FieldID, field.TypeString))
 	)
+	_spec.OnConflict = _c.conflict
 	if id, ok := _c.mutation.ID(); ok {
 		_node.ID = id
 		_spec.ID.Value = id
@@ -410,11 +420,598 @@ func (_c *LaunchRunCreate) createSpec() (*LaunchRun, *sqlgraph.CreateSpec) {
 	return _node, _spec
 }
 
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.LaunchRun.Create().
+//		SetOrganizationID(v).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.LaunchRunUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *LaunchRunCreate) OnConflict(opts ...sql.ConflictOption) *LaunchRunUpsertOne {
+	_c.conflict = opts
+	return &LaunchRunUpsertOne{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.LaunchRun.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *LaunchRunCreate) OnConflictColumns(columns ...string) *LaunchRunUpsertOne {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &LaunchRunUpsertOne{
+		create: _c,
+	}
+}
+
+type (
+	// LaunchRunUpsertOne is the builder for "upsert"-ing
+	//  one LaunchRun node.
+	LaunchRunUpsertOne struct {
+		create *LaunchRunCreate
+	}
+
+	// LaunchRunUpsert is the "OnConflict" setter.
+	LaunchRunUpsert struct {
+		*sql.UpdateSet
+	}
+)
+
+// SetKind sets the "kind" field.
+func (u *LaunchRunUpsert) SetKind(v string) *LaunchRunUpsert {
+	u.Set(launchrun.FieldKind, v)
+	return u
+}
+
+// UpdateKind sets the "kind" field to the value that was provided on create.
+func (u *LaunchRunUpsert) UpdateKind() *LaunchRunUpsert {
+	u.SetExcluded(launchrun.FieldKind)
+	return u
+}
+
+// SetStatus sets the "status" field.
+func (u *LaunchRunUpsert) SetStatus(v launchrun.Status) *LaunchRunUpsert {
+	u.Set(launchrun.FieldStatus, v)
+	return u
+}
+
+// UpdateStatus sets the "status" field to the value that was provided on create.
+func (u *LaunchRunUpsert) UpdateStatus() *LaunchRunUpsert {
+	u.SetExcluded(launchrun.FieldStatus)
+	return u
+}
+
+// SetResultID sets the "result_id" field.
+func (u *LaunchRunUpsert) SetResultID(v string) *LaunchRunUpsert {
+	u.Set(launchrun.FieldResultID, v)
+	return u
+}
+
+// UpdateResultID sets the "result_id" field to the value that was provided on create.
+func (u *LaunchRunUpsert) UpdateResultID() *LaunchRunUpsert {
+	u.SetExcluded(launchrun.FieldResultID)
+	return u
+}
+
+// ClearResultID clears the value of the "result_id" field.
+func (u *LaunchRunUpsert) ClearResultID() *LaunchRunUpsert {
+	u.SetNull(launchrun.FieldResultID)
+	return u
+}
+
+// SetSummary sets the "summary" field.
+func (u *LaunchRunUpsert) SetSummary(v string) *LaunchRunUpsert {
+	u.Set(launchrun.FieldSummary, v)
+	return u
+}
+
+// UpdateSummary sets the "summary" field to the value that was provided on create.
+func (u *LaunchRunUpsert) UpdateSummary() *LaunchRunUpsert {
+	u.SetExcluded(launchrun.FieldSummary)
+	return u
+}
+
+// ClearSummary clears the value of the "summary" field.
+func (u *LaunchRunUpsert) ClearSummary() *LaunchRunUpsert {
+	u.SetNull(launchrun.FieldSummary)
+	return u
+}
+
+// SetError sets the "error" field.
+func (u *LaunchRunUpsert) SetError(v string) *LaunchRunUpsert {
+	u.Set(launchrun.FieldError, v)
+	return u
+}
+
+// UpdateError sets the "error" field to the value that was provided on create.
+func (u *LaunchRunUpsert) UpdateError() *LaunchRunUpsert {
+	u.SetExcluded(launchrun.FieldError)
+	return u
+}
+
+// ClearError clears the value of the "error" field.
+func (u *LaunchRunUpsert) ClearError() *LaunchRunUpsert {
+	u.SetNull(launchrun.FieldError)
+	return u
+}
+
+// SetCreatedByUserID sets the "created_by_user_id" field.
+func (u *LaunchRunUpsert) SetCreatedByUserID(v string) *LaunchRunUpsert {
+	u.Set(launchrun.FieldCreatedByUserID, v)
+	return u
+}
+
+// UpdateCreatedByUserID sets the "created_by_user_id" field to the value that was provided on create.
+func (u *LaunchRunUpsert) UpdateCreatedByUserID() *LaunchRunUpsert {
+	u.SetExcluded(launchrun.FieldCreatedByUserID)
+	return u
+}
+
+// ClearCreatedByUserID clears the value of the "created_by_user_id" field.
+func (u *LaunchRunUpsert) ClearCreatedByUserID() *LaunchRunUpsert {
+	u.SetNull(launchrun.FieldCreatedByUserID)
+	return u
+}
+
+// SetHeartbeatAt sets the "heartbeat_at" field.
+func (u *LaunchRunUpsert) SetHeartbeatAt(v time.Time) *LaunchRunUpsert {
+	u.Set(launchrun.FieldHeartbeatAt, v)
+	return u
+}
+
+// UpdateHeartbeatAt sets the "heartbeat_at" field to the value that was provided on create.
+func (u *LaunchRunUpsert) UpdateHeartbeatAt() *LaunchRunUpsert {
+	u.SetExcluded(launchrun.FieldHeartbeatAt)
+	return u
+}
+
+// ClearHeartbeatAt clears the value of the "heartbeat_at" field.
+func (u *LaunchRunUpsert) ClearHeartbeatAt() *LaunchRunUpsert {
+	u.SetNull(launchrun.FieldHeartbeatAt)
+	return u
+}
+
+// SetFinishedAt sets the "finished_at" field.
+func (u *LaunchRunUpsert) SetFinishedAt(v time.Time) *LaunchRunUpsert {
+	u.Set(launchrun.FieldFinishedAt, v)
+	return u
+}
+
+// UpdateFinishedAt sets the "finished_at" field to the value that was provided on create.
+func (u *LaunchRunUpsert) UpdateFinishedAt() *LaunchRunUpsert {
+	u.SetExcluded(launchrun.FieldFinishedAt)
+	return u
+}
+
+// ClearFinishedAt clears the value of the "finished_at" field.
+func (u *LaunchRunUpsert) ClearFinishedAt() *LaunchRunUpsert {
+	u.SetNull(launchrun.FieldFinishedAt)
+	return u
+}
+
+// SetStepCount sets the "step_count" field.
+func (u *LaunchRunUpsert) SetStepCount(v int) *LaunchRunUpsert {
+	u.Set(launchrun.FieldStepCount, v)
+	return u
+}
+
+// UpdateStepCount sets the "step_count" field to the value that was provided on create.
+func (u *LaunchRunUpsert) UpdateStepCount() *LaunchRunUpsert {
+	u.SetExcluded(launchrun.FieldStepCount)
+	return u
+}
+
+// AddStepCount adds v to the "step_count" field.
+func (u *LaunchRunUpsert) AddStepCount(v int) *LaunchRunUpsert {
+	u.Add(launchrun.FieldStepCount, v)
+	return u
+}
+
+// SetTokensIn sets the "tokens_in" field.
+func (u *LaunchRunUpsert) SetTokensIn(v int) *LaunchRunUpsert {
+	u.Set(launchrun.FieldTokensIn, v)
+	return u
+}
+
+// UpdateTokensIn sets the "tokens_in" field to the value that was provided on create.
+func (u *LaunchRunUpsert) UpdateTokensIn() *LaunchRunUpsert {
+	u.SetExcluded(launchrun.FieldTokensIn)
+	return u
+}
+
+// AddTokensIn adds v to the "tokens_in" field.
+func (u *LaunchRunUpsert) AddTokensIn(v int) *LaunchRunUpsert {
+	u.Add(launchrun.FieldTokensIn, v)
+	return u
+}
+
+// SetTokensOut sets the "tokens_out" field.
+func (u *LaunchRunUpsert) SetTokensOut(v int) *LaunchRunUpsert {
+	u.Set(launchrun.FieldTokensOut, v)
+	return u
+}
+
+// UpdateTokensOut sets the "tokens_out" field to the value that was provided on create.
+func (u *LaunchRunUpsert) UpdateTokensOut() *LaunchRunUpsert {
+	u.SetExcluded(launchrun.FieldTokensOut)
+	return u
+}
+
+// AddTokensOut adds v to the "tokens_out" field.
+func (u *LaunchRunUpsert) AddTokensOut(v int) *LaunchRunUpsert {
+	u.Add(launchrun.FieldTokensOut, v)
+	return u
+}
+
+// SetCostCents sets the "cost_cents" field.
+func (u *LaunchRunUpsert) SetCostCents(v int) *LaunchRunUpsert {
+	u.Set(launchrun.FieldCostCents, v)
+	return u
+}
+
+// UpdateCostCents sets the "cost_cents" field to the value that was provided on create.
+func (u *LaunchRunUpsert) UpdateCostCents() *LaunchRunUpsert {
+	u.SetExcluded(launchrun.FieldCostCents)
+	return u
+}
+
+// AddCostCents adds v to the "cost_cents" field.
+func (u *LaunchRunUpsert) AddCostCents(v int) *LaunchRunUpsert {
+	u.Add(launchrun.FieldCostCents, v)
+	return u
+}
+
+// UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
+// Using this option is equivalent to using:
+//
+//	client.LaunchRun.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(launchrun.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *LaunchRunUpsertOne) UpdateNewValues() *LaunchRunUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		if _, exists := u.create.mutation.ID(); exists {
+			s.SetIgnore(launchrun.FieldID)
+		}
+		if _, exists := u.create.mutation.OrganizationID(); exists {
+			s.SetIgnore(launchrun.FieldOrganizationID)
+		}
+		if _, exists := u.create.mutation.CampaignID(); exists {
+			s.SetIgnore(launchrun.FieldCampaignID)
+		}
+		if _, exists := u.create.mutation.StartedAt(); exists {
+			s.SetIgnore(launchrun.FieldStartedAt)
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.LaunchRun.Create().
+//	    OnConflict(sql.ResolveWithIgnore()).
+//	    Exec(ctx)
+func (u *LaunchRunUpsertOne) Ignore() *LaunchRunUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *LaunchRunUpsertOne) DoNothing() *LaunchRunUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the LaunchRunCreate.OnConflict
+// documentation for more info.
+func (u *LaunchRunUpsertOne) Update(set func(*LaunchRunUpsert)) *LaunchRunUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&LaunchRunUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetKind sets the "kind" field.
+func (u *LaunchRunUpsertOne) SetKind(v string) *LaunchRunUpsertOne {
+	return u.Update(func(s *LaunchRunUpsert) {
+		s.SetKind(v)
+	})
+}
+
+// UpdateKind sets the "kind" field to the value that was provided on create.
+func (u *LaunchRunUpsertOne) UpdateKind() *LaunchRunUpsertOne {
+	return u.Update(func(s *LaunchRunUpsert) {
+		s.UpdateKind()
+	})
+}
+
+// SetStatus sets the "status" field.
+func (u *LaunchRunUpsertOne) SetStatus(v launchrun.Status) *LaunchRunUpsertOne {
+	return u.Update(func(s *LaunchRunUpsert) {
+		s.SetStatus(v)
+	})
+}
+
+// UpdateStatus sets the "status" field to the value that was provided on create.
+func (u *LaunchRunUpsertOne) UpdateStatus() *LaunchRunUpsertOne {
+	return u.Update(func(s *LaunchRunUpsert) {
+		s.UpdateStatus()
+	})
+}
+
+// SetResultID sets the "result_id" field.
+func (u *LaunchRunUpsertOne) SetResultID(v string) *LaunchRunUpsertOne {
+	return u.Update(func(s *LaunchRunUpsert) {
+		s.SetResultID(v)
+	})
+}
+
+// UpdateResultID sets the "result_id" field to the value that was provided on create.
+func (u *LaunchRunUpsertOne) UpdateResultID() *LaunchRunUpsertOne {
+	return u.Update(func(s *LaunchRunUpsert) {
+		s.UpdateResultID()
+	})
+}
+
+// ClearResultID clears the value of the "result_id" field.
+func (u *LaunchRunUpsertOne) ClearResultID() *LaunchRunUpsertOne {
+	return u.Update(func(s *LaunchRunUpsert) {
+		s.ClearResultID()
+	})
+}
+
+// SetSummary sets the "summary" field.
+func (u *LaunchRunUpsertOne) SetSummary(v string) *LaunchRunUpsertOne {
+	return u.Update(func(s *LaunchRunUpsert) {
+		s.SetSummary(v)
+	})
+}
+
+// UpdateSummary sets the "summary" field to the value that was provided on create.
+func (u *LaunchRunUpsertOne) UpdateSummary() *LaunchRunUpsertOne {
+	return u.Update(func(s *LaunchRunUpsert) {
+		s.UpdateSummary()
+	})
+}
+
+// ClearSummary clears the value of the "summary" field.
+func (u *LaunchRunUpsertOne) ClearSummary() *LaunchRunUpsertOne {
+	return u.Update(func(s *LaunchRunUpsert) {
+		s.ClearSummary()
+	})
+}
+
+// SetError sets the "error" field.
+func (u *LaunchRunUpsertOne) SetError(v string) *LaunchRunUpsertOne {
+	return u.Update(func(s *LaunchRunUpsert) {
+		s.SetError(v)
+	})
+}
+
+// UpdateError sets the "error" field to the value that was provided on create.
+func (u *LaunchRunUpsertOne) UpdateError() *LaunchRunUpsertOne {
+	return u.Update(func(s *LaunchRunUpsert) {
+		s.UpdateError()
+	})
+}
+
+// ClearError clears the value of the "error" field.
+func (u *LaunchRunUpsertOne) ClearError() *LaunchRunUpsertOne {
+	return u.Update(func(s *LaunchRunUpsert) {
+		s.ClearError()
+	})
+}
+
+// SetCreatedByUserID sets the "created_by_user_id" field.
+func (u *LaunchRunUpsertOne) SetCreatedByUserID(v string) *LaunchRunUpsertOne {
+	return u.Update(func(s *LaunchRunUpsert) {
+		s.SetCreatedByUserID(v)
+	})
+}
+
+// UpdateCreatedByUserID sets the "created_by_user_id" field to the value that was provided on create.
+func (u *LaunchRunUpsertOne) UpdateCreatedByUserID() *LaunchRunUpsertOne {
+	return u.Update(func(s *LaunchRunUpsert) {
+		s.UpdateCreatedByUserID()
+	})
+}
+
+// ClearCreatedByUserID clears the value of the "created_by_user_id" field.
+func (u *LaunchRunUpsertOne) ClearCreatedByUserID() *LaunchRunUpsertOne {
+	return u.Update(func(s *LaunchRunUpsert) {
+		s.ClearCreatedByUserID()
+	})
+}
+
+// SetHeartbeatAt sets the "heartbeat_at" field.
+func (u *LaunchRunUpsertOne) SetHeartbeatAt(v time.Time) *LaunchRunUpsertOne {
+	return u.Update(func(s *LaunchRunUpsert) {
+		s.SetHeartbeatAt(v)
+	})
+}
+
+// UpdateHeartbeatAt sets the "heartbeat_at" field to the value that was provided on create.
+func (u *LaunchRunUpsertOne) UpdateHeartbeatAt() *LaunchRunUpsertOne {
+	return u.Update(func(s *LaunchRunUpsert) {
+		s.UpdateHeartbeatAt()
+	})
+}
+
+// ClearHeartbeatAt clears the value of the "heartbeat_at" field.
+func (u *LaunchRunUpsertOne) ClearHeartbeatAt() *LaunchRunUpsertOne {
+	return u.Update(func(s *LaunchRunUpsert) {
+		s.ClearHeartbeatAt()
+	})
+}
+
+// SetFinishedAt sets the "finished_at" field.
+func (u *LaunchRunUpsertOne) SetFinishedAt(v time.Time) *LaunchRunUpsertOne {
+	return u.Update(func(s *LaunchRunUpsert) {
+		s.SetFinishedAt(v)
+	})
+}
+
+// UpdateFinishedAt sets the "finished_at" field to the value that was provided on create.
+func (u *LaunchRunUpsertOne) UpdateFinishedAt() *LaunchRunUpsertOne {
+	return u.Update(func(s *LaunchRunUpsert) {
+		s.UpdateFinishedAt()
+	})
+}
+
+// ClearFinishedAt clears the value of the "finished_at" field.
+func (u *LaunchRunUpsertOne) ClearFinishedAt() *LaunchRunUpsertOne {
+	return u.Update(func(s *LaunchRunUpsert) {
+		s.ClearFinishedAt()
+	})
+}
+
+// SetStepCount sets the "step_count" field.
+func (u *LaunchRunUpsertOne) SetStepCount(v int) *LaunchRunUpsertOne {
+	return u.Update(func(s *LaunchRunUpsert) {
+		s.SetStepCount(v)
+	})
+}
+
+// AddStepCount adds v to the "step_count" field.
+func (u *LaunchRunUpsertOne) AddStepCount(v int) *LaunchRunUpsertOne {
+	return u.Update(func(s *LaunchRunUpsert) {
+		s.AddStepCount(v)
+	})
+}
+
+// UpdateStepCount sets the "step_count" field to the value that was provided on create.
+func (u *LaunchRunUpsertOne) UpdateStepCount() *LaunchRunUpsertOne {
+	return u.Update(func(s *LaunchRunUpsert) {
+		s.UpdateStepCount()
+	})
+}
+
+// SetTokensIn sets the "tokens_in" field.
+func (u *LaunchRunUpsertOne) SetTokensIn(v int) *LaunchRunUpsertOne {
+	return u.Update(func(s *LaunchRunUpsert) {
+		s.SetTokensIn(v)
+	})
+}
+
+// AddTokensIn adds v to the "tokens_in" field.
+func (u *LaunchRunUpsertOne) AddTokensIn(v int) *LaunchRunUpsertOne {
+	return u.Update(func(s *LaunchRunUpsert) {
+		s.AddTokensIn(v)
+	})
+}
+
+// UpdateTokensIn sets the "tokens_in" field to the value that was provided on create.
+func (u *LaunchRunUpsertOne) UpdateTokensIn() *LaunchRunUpsertOne {
+	return u.Update(func(s *LaunchRunUpsert) {
+		s.UpdateTokensIn()
+	})
+}
+
+// SetTokensOut sets the "tokens_out" field.
+func (u *LaunchRunUpsertOne) SetTokensOut(v int) *LaunchRunUpsertOne {
+	return u.Update(func(s *LaunchRunUpsert) {
+		s.SetTokensOut(v)
+	})
+}
+
+// AddTokensOut adds v to the "tokens_out" field.
+func (u *LaunchRunUpsertOne) AddTokensOut(v int) *LaunchRunUpsertOne {
+	return u.Update(func(s *LaunchRunUpsert) {
+		s.AddTokensOut(v)
+	})
+}
+
+// UpdateTokensOut sets the "tokens_out" field to the value that was provided on create.
+func (u *LaunchRunUpsertOne) UpdateTokensOut() *LaunchRunUpsertOne {
+	return u.Update(func(s *LaunchRunUpsert) {
+		s.UpdateTokensOut()
+	})
+}
+
+// SetCostCents sets the "cost_cents" field.
+func (u *LaunchRunUpsertOne) SetCostCents(v int) *LaunchRunUpsertOne {
+	return u.Update(func(s *LaunchRunUpsert) {
+		s.SetCostCents(v)
+	})
+}
+
+// AddCostCents adds v to the "cost_cents" field.
+func (u *LaunchRunUpsertOne) AddCostCents(v int) *LaunchRunUpsertOne {
+	return u.Update(func(s *LaunchRunUpsert) {
+		s.AddCostCents(v)
+	})
+}
+
+// UpdateCostCents sets the "cost_cents" field to the value that was provided on create.
+func (u *LaunchRunUpsertOne) UpdateCostCents() *LaunchRunUpsertOne {
+	return u.Update(func(s *LaunchRunUpsert) {
+		s.UpdateCostCents()
+	})
+}
+
+// Exec executes the query.
+func (u *LaunchRunUpsertOne) Exec(ctx context.Context) error {
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for LaunchRunCreate.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *LaunchRunUpsertOne) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// Exec executes the UPSERT query and returns the inserted/updated ID.
+func (u *LaunchRunUpsertOne) ID(ctx context.Context) (id string, err error) {
+	if u.create.driver.Dialect() == dialect.MySQL {
+		// In case of "ON CONFLICT", there is no way to get back non-numeric ID
+		// fields from the database since MySQL does not support the RETURNING clause.
+		return id, errors.New("ent: LaunchRunUpsertOne.ID is not supported by MySQL driver. Use LaunchRunUpsertOne.Exec instead")
+	}
+	node, err := u.create.Save(ctx)
+	if err != nil {
+		return id, err
+	}
+	return node.ID, nil
+}
+
+// IDX is like ID, but panics if an error occurs.
+func (u *LaunchRunUpsertOne) IDX(ctx context.Context) string {
+	id, err := u.ID(ctx)
+	if err != nil {
+		panic(err)
+	}
+	return id
+}
+
 // LaunchRunCreateBulk is the builder for creating many LaunchRun entities in bulk.
 type LaunchRunCreateBulk struct {
 	config
 	err      error
 	builders []*LaunchRunCreate
+	conflict []sql.ConflictOption
 }
 
 // Save creates the LaunchRun entities in the database.
@@ -444,6 +1041,7 @@ func (_c *LaunchRunCreateBulk) Save(ctx context.Context) ([]*LaunchRun, error) {
 					_, err = mutators[i+1].Mutate(root, _c.builders[i+1].mutation)
 				} else {
 					spec := &sqlgraph.BatchCreateSpec{Nodes: specs}
+					spec.OnConflict = _c.conflict
 					// Invoke the actual operation on the latest mutation in the chain.
 					if err = sqlgraph.BatchCreate(ctx, _c.driver, spec); err != nil {
 						if sqlgraph.IsConstraintError(err) {
@@ -490,6 +1088,367 @@ func (_c *LaunchRunCreateBulk) Exec(ctx context.Context) error {
 // ExecX is like Exec, but panics if an error occurs.
 func (_c *LaunchRunCreateBulk) ExecX(ctx context.Context) {
 	if err := _c.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.LaunchRun.CreateBulk(builders...).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.LaunchRunUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *LaunchRunCreateBulk) OnConflict(opts ...sql.ConflictOption) *LaunchRunUpsertBulk {
+	_c.conflict = opts
+	return &LaunchRunUpsertBulk{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.LaunchRun.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *LaunchRunCreateBulk) OnConflictColumns(columns ...string) *LaunchRunUpsertBulk {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &LaunchRunUpsertBulk{
+		create: _c,
+	}
+}
+
+// LaunchRunUpsertBulk is the builder for "upsert"-ing
+// a bulk of LaunchRun nodes.
+type LaunchRunUpsertBulk struct {
+	create *LaunchRunCreateBulk
+}
+
+// UpdateNewValues updates the mutable fields using the new values that
+// were set on create. Using this option is equivalent to using:
+//
+//	client.LaunchRun.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(launchrun.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *LaunchRunUpsertBulk) UpdateNewValues() *LaunchRunUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		for _, b := range u.create.builders {
+			if _, exists := b.mutation.ID(); exists {
+				s.SetIgnore(launchrun.FieldID)
+			}
+			if _, exists := b.mutation.OrganizationID(); exists {
+				s.SetIgnore(launchrun.FieldOrganizationID)
+			}
+			if _, exists := b.mutation.CampaignID(); exists {
+				s.SetIgnore(launchrun.FieldCampaignID)
+			}
+			if _, exists := b.mutation.StartedAt(); exists {
+				s.SetIgnore(launchrun.FieldStartedAt)
+			}
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.LaunchRun.Create().
+//		OnConflict(sql.ResolveWithIgnore()).
+//		Exec(ctx)
+func (u *LaunchRunUpsertBulk) Ignore() *LaunchRunUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *LaunchRunUpsertBulk) DoNothing() *LaunchRunUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the LaunchRunCreateBulk.OnConflict
+// documentation for more info.
+func (u *LaunchRunUpsertBulk) Update(set func(*LaunchRunUpsert)) *LaunchRunUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&LaunchRunUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetKind sets the "kind" field.
+func (u *LaunchRunUpsertBulk) SetKind(v string) *LaunchRunUpsertBulk {
+	return u.Update(func(s *LaunchRunUpsert) {
+		s.SetKind(v)
+	})
+}
+
+// UpdateKind sets the "kind" field to the value that was provided on create.
+func (u *LaunchRunUpsertBulk) UpdateKind() *LaunchRunUpsertBulk {
+	return u.Update(func(s *LaunchRunUpsert) {
+		s.UpdateKind()
+	})
+}
+
+// SetStatus sets the "status" field.
+func (u *LaunchRunUpsertBulk) SetStatus(v launchrun.Status) *LaunchRunUpsertBulk {
+	return u.Update(func(s *LaunchRunUpsert) {
+		s.SetStatus(v)
+	})
+}
+
+// UpdateStatus sets the "status" field to the value that was provided on create.
+func (u *LaunchRunUpsertBulk) UpdateStatus() *LaunchRunUpsertBulk {
+	return u.Update(func(s *LaunchRunUpsert) {
+		s.UpdateStatus()
+	})
+}
+
+// SetResultID sets the "result_id" field.
+func (u *LaunchRunUpsertBulk) SetResultID(v string) *LaunchRunUpsertBulk {
+	return u.Update(func(s *LaunchRunUpsert) {
+		s.SetResultID(v)
+	})
+}
+
+// UpdateResultID sets the "result_id" field to the value that was provided on create.
+func (u *LaunchRunUpsertBulk) UpdateResultID() *LaunchRunUpsertBulk {
+	return u.Update(func(s *LaunchRunUpsert) {
+		s.UpdateResultID()
+	})
+}
+
+// ClearResultID clears the value of the "result_id" field.
+func (u *LaunchRunUpsertBulk) ClearResultID() *LaunchRunUpsertBulk {
+	return u.Update(func(s *LaunchRunUpsert) {
+		s.ClearResultID()
+	})
+}
+
+// SetSummary sets the "summary" field.
+func (u *LaunchRunUpsertBulk) SetSummary(v string) *LaunchRunUpsertBulk {
+	return u.Update(func(s *LaunchRunUpsert) {
+		s.SetSummary(v)
+	})
+}
+
+// UpdateSummary sets the "summary" field to the value that was provided on create.
+func (u *LaunchRunUpsertBulk) UpdateSummary() *LaunchRunUpsertBulk {
+	return u.Update(func(s *LaunchRunUpsert) {
+		s.UpdateSummary()
+	})
+}
+
+// ClearSummary clears the value of the "summary" field.
+func (u *LaunchRunUpsertBulk) ClearSummary() *LaunchRunUpsertBulk {
+	return u.Update(func(s *LaunchRunUpsert) {
+		s.ClearSummary()
+	})
+}
+
+// SetError sets the "error" field.
+func (u *LaunchRunUpsertBulk) SetError(v string) *LaunchRunUpsertBulk {
+	return u.Update(func(s *LaunchRunUpsert) {
+		s.SetError(v)
+	})
+}
+
+// UpdateError sets the "error" field to the value that was provided on create.
+func (u *LaunchRunUpsertBulk) UpdateError() *LaunchRunUpsertBulk {
+	return u.Update(func(s *LaunchRunUpsert) {
+		s.UpdateError()
+	})
+}
+
+// ClearError clears the value of the "error" field.
+func (u *LaunchRunUpsertBulk) ClearError() *LaunchRunUpsertBulk {
+	return u.Update(func(s *LaunchRunUpsert) {
+		s.ClearError()
+	})
+}
+
+// SetCreatedByUserID sets the "created_by_user_id" field.
+func (u *LaunchRunUpsertBulk) SetCreatedByUserID(v string) *LaunchRunUpsertBulk {
+	return u.Update(func(s *LaunchRunUpsert) {
+		s.SetCreatedByUserID(v)
+	})
+}
+
+// UpdateCreatedByUserID sets the "created_by_user_id" field to the value that was provided on create.
+func (u *LaunchRunUpsertBulk) UpdateCreatedByUserID() *LaunchRunUpsertBulk {
+	return u.Update(func(s *LaunchRunUpsert) {
+		s.UpdateCreatedByUserID()
+	})
+}
+
+// ClearCreatedByUserID clears the value of the "created_by_user_id" field.
+func (u *LaunchRunUpsertBulk) ClearCreatedByUserID() *LaunchRunUpsertBulk {
+	return u.Update(func(s *LaunchRunUpsert) {
+		s.ClearCreatedByUserID()
+	})
+}
+
+// SetHeartbeatAt sets the "heartbeat_at" field.
+func (u *LaunchRunUpsertBulk) SetHeartbeatAt(v time.Time) *LaunchRunUpsertBulk {
+	return u.Update(func(s *LaunchRunUpsert) {
+		s.SetHeartbeatAt(v)
+	})
+}
+
+// UpdateHeartbeatAt sets the "heartbeat_at" field to the value that was provided on create.
+func (u *LaunchRunUpsertBulk) UpdateHeartbeatAt() *LaunchRunUpsertBulk {
+	return u.Update(func(s *LaunchRunUpsert) {
+		s.UpdateHeartbeatAt()
+	})
+}
+
+// ClearHeartbeatAt clears the value of the "heartbeat_at" field.
+func (u *LaunchRunUpsertBulk) ClearHeartbeatAt() *LaunchRunUpsertBulk {
+	return u.Update(func(s *LaunchRunUpsert) {
+		s.ClearHeartbeatAt()
+	})
+}
+
+// SetFinishedAt sets the "finished_at" field.
+func (u *LaunchRunUpsertBulk) SetFinishedAt(v time.Time) *LaunchRunUpsertBulk {
+	return u.Update(func(s *LaunchRunUpsert) {
+		s.SetFinishedAt(v)
+	})
+}
+
+// UpdateFinishedAt sets the "finished_at" field to the value that was provided on create.
+func (u *LaunchRunUpsertBulk) UpdateFinishedAt() *LaunchRunUpsertBulk {
+	return u.Update(func(s *LaunchRunUpsert) {
+		s.UpdateFinishedAt()
+	})
+}
+
+// ClearFinishedAt clears the value of the "finished_at" field.
+func (u *LaunchRunUpsertBulk) ClearFinishedAt() *LaunchRunUpsertBulk {
+	return u.Update(func(s *LaunchRunUpsert) {
+		s.ClearFinishedAt()
+	})
+}
+
+// SetStepCount sets the "step_count" field.
+func (u *LaunchRunUpsertBulk) SetStepCount(v int) *LaunchRunUpsertBulk {
+	return u.Update(func(s *LaunchRunUpsert) {
+		s.SetStepCount(v)
+	})
+}
+
+// AddStepCount adds v to the "step_count" field.
+func (u *LaunchRunUpsertBulk) AddStepCount(v int) *LaunchRunUpsertBulk {
+	return u.Update(func(s *LaunchRunUpsert) {
+		s.AddStepCount(v)
+	})
+}
+
+// UpdateStepCount sets the "step_count" field to the value that was provided on create.
+func (u *LaunchRunUpsertBulk) UpdateStepCount() *LaunchRunUpsertBulk {
+	return u.Update(func(s *LaunchRunUpsert) {
+		s.UpdateStepCount()
+	})
+}
+
+// SetTokensIn sets the "tokens_in" field.
+func (u *LaunchRunUpsertBulk) SetTokensIn(v int) *LaunchRunUpsertBulk {
+	return u.Update(func(s *LaunchRunUpsert) {
+		s.SetTokensIn(v)
+	})
+}
+
+// AddTokensIn adds v to the "tokens_in" field.
+func (u *LaunchRunUpsertBulk) AddTokensIn(v int) *LaunchRunUpsertBulk {
+	return u.Update(func(s *LaunchRunUpsert) {
+		s.AddTokensIn(v)
+	})
+}
+
+// UpdateTokensIn sets the "tokens_in" field to the value that was provided on create.
+func (u *LaunchRunUpsertBulk) UpdateTokensIn() *LaunchRunUpsertBulk {
+	return u.Update(func(s *LaunchRunUpsert) {
+		s.UpdateTokensIn()
+	})
+}
+
+// SetTokensOut sets the "tokens_out" field.
+func (u *LaunchRunUpsertBulk) SetTokensOut(v int) *LaunchRunUpsertBulk {
+	return u.Update(func(s *LaunchRunUpsert) {
+		s.SetTokensOut(v)
+	})
+}
+
+// AddTokensOut adds v to the "tokens_out" field.
+func (u *LaunchRunUpsertBulk) AddTokensOut(v int) *LaunchRunUpsertBulk {
+	return u.Update(func(s *LaunchRunUpsert) {
+		s.AddTokensOut(v)
+	})
+}
+
+// UpdateTokensOut sets the "tokens_out" field to the value that was provided on create.
+func (u *LaunchRunUpsertBulk) UpdateTokensOut() *LaunchRunUpsertBulk {
+	return u.Update(func(s *LaunchRunUpsert) {
+		s.UpdateTokensOut()
+	})
+}
+
+// SetCostCents sets the "cost_cents" field.
+func (u *LaunchRunUpsertBulk) SetCostCents(v int) *LaunchRunUpsertBulk {
+	return u.Update(func(s *LaunchRunUpsert) {
+		s.SetCostCents(v)
+	})
+}
+
+// AddCostCents adds v to the "cost_cents" field.
+func (u *LaunchRunUpsertBulk) AddCostCents(v int) *LaunchRunUpsertBulk {
+	return u.Update(func(s *LaunchRunUpsert) {
+		s.AddCostCents(v)
+	})
+}
+
+// UpdateCostCents sets the "cost_cents" field to the value that was provided on create.
+func (u *LaunchRunUpsertBulk) UpdateCostCents() *LaunchRunUpsertBulk {
+	return u.Update(func(s *LaunchRunUpsert) {
+		s.UpdateCostCents()
+	})
+}
+
+// Exec executes the query.
+func (u *LaunchRunUpsertBulk) Exec(ctx context.Context) error {
+	if u.create.err != nil {
+		return u.create.err
+	}
+	for i, b := range u.create.builders {
+		if len(b.conflict) != 0 {
+			return fmt.Errorf("ent: OnConflict was set for builder %d. Set it on the LaunchRunCreateBulk instead", i)
+		}
+	}
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for LaunchRunCreateBulk.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *LaunchRunUpsertBulk) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
 		panic(err)
 	}
 }

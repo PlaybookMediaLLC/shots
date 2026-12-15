@@ -18,8 +18,9 @@ import (
 // PlatformAutoDMCampaignUpdate is the builder for updating PlatformAutoDMCampaign entities.
 type PlatformAutoDMCampaignUpdate struct {
 	config
-	hooks    []Hook
-	mutation *PlatformAutoDMCampaignMutation
+	hooks     []Hook
+	mutation  *PlatformAutoDMCampaignMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the PlatformAutoDMCampaignUpdate builder.
@@ -150,6 +151,12 @@ func (_u *PlatformAutoDMCampaignUpdate) ExecX(ctx context.Context) {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *PlatformAutoDMCampaignUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *PlatformAutoDMCampaignUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *PlatformAutoDMCampaignUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	_spec := sqlgraph.NewUpdateSpec(platformautodmcampaign.Table, platformautodmcampaign.Columns, sqlgraph.NewFieldSpec(platformautodmcampaign.FieldID, field.TypeString))
 	if ps := _u.mutation.predicates; len(ps) > 0 {
@@ -180,6 +187,7 @@ func (_u *PlatformAutoDMCampaignUpdate) sqlSave(ctx context.Context) (_node int,
 	if value, ok := _u.mutation.SourceRemoved(); ok {
 		_spec.SetField(platformautodmcampaign.FieldSourceRemoved, field.TypeBool, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{platformautodmcampaign.Label}
@@ -195,9 +203,10 @@ func (_u *PlatformAutoDMCampaignUpdate) sqlSave(ctx context.Context) (_node int,
 // PlatformAutoDMCampaignUpdateOne is the builder for updating a single PlatformAutoDMCampaign entity.
 type PlatformAutoDMCampaignUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *PlatformAutoDMCampaignMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *PlatformAutoDMCampaignMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // SetOrganizationID sets the "organization_id" field.
@@ -335,6 +344,12 @@ func (_u *PlatformAutoDMCampaignUpdateOne) ExecX(ctx context.Context) {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *PlatformAutoDMCampaignUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *PlatformAutoDMCampaignUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *PlatformAutoDMCampaignUpdateOne) sqlSave(ctx context.Context) (_node *PlatformAutoDMCampaign, err error) {
 	_spec := sqlgraph.NewUpdateSpec(platformautodmcampaign.Table, platformautodmcampaign.Columns, sqlgraph.NewFieldSpec(platformautodmcampaign.FieldID, field.TypeString))
 	id, ok := _u.mutation.ID()
@@ -382,6 +397,7 @@ func (_u *PlatformAutoDMCampaignUpdateOne) sqlSave(ctx context.Context) (_node *
 	if value, ok := _u.mutation.SourceRemoved(); ok {
 		_spec.SetField(platformautodmcampaign.FieldSourceRemoved, field.TypeBool, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &PlatformAutoDMCampaign{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

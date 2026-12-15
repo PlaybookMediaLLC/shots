@@ -1,31 +1,12 @@
 use std::collections::HashMap;
-use std::sync::{Arc, RwLock};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use anlg_session_auth::{Claims, SubscriptionStatus, server::Error};
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
-use sha2::{Digest, Sha256};
 use uuid::Uuid;
 
-const SESSION_CACHE_TTL: Duration = Duration::from_secs(10);
-const REVOCATION_TOMBSTONE_TTL: Duration = Duration::from_secs(30);
-const SESSION_CACHE_MAX_ENTRIES: usize = 2048;
 const MAX_DRAIN_BYTES: usize = 4096;
-
-#[derive(Default)]
-struct SessionCache {
-    entries: HashMap<[u8; 32], (Instant, Arc<ShotsSession>)>,
-    revoked: HashMap<[u8; 32], Instant>,
-    /// Fail-closed high-water mark set if `revoked` ever reaches capacity:
-    /// clears `entries` and prevents any in-flight `authenticate()` started at
-    /// or before this instant from re-inserting into `entries`.
-    revoked_all_before: Option<Instant>,
-}
-
-fn token_key(token: &str) -> [u8; 32] {
-    Sha256::digest(token.as_bytes()).into()
-}
 
 /// Hosted Founder Hub action type for Shots workspace AI credit metering.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize)]
@@ -43,7 +24,6 @@ pub struct ShotsAuth {
     origin: reqwest::Url,
     service_token: reqwest::header::HeaderValue,
     authority: Option<crate::ShotsAuthority>,
-    session_cache: Arc<RwLock<SessionCache>>,
 }
 
 #[derive(Clone, Deserialize, Serialize)]
@@ -184,7 +164,6 @@ impl ShotsAuth {
             origin,
             service_token,
             authority: None,
-            session_cache: Arc::new(RwLock::new(SessionCache::default())),
         })
     }
 
@@ -193,128 +172,17 @@ impl ShotsAuth {
         self
     }
 
-    /// Authenticates directly against Shots without consulting the short-lived
-    /// in-memory session cache (used by Cloud API / Cloud MCP connector routes
-    /// and live sync/witness revalidation so session revocations take effect
-    /// immediately).
-    pub async fn authenticate_live(&self, token: &str) -> Result<crate::AuthContext, Error> {
-        let started_at = Instant::now();
-        let session = match self.session(token).await {
-            Ok(session) => session,
-            Err(Error::InvalidToken) => {
-                self.evict_cached_session_if_present(token);
-                return Err(Error::InvalidToken);
-            }
-            Err(err) => {
-                self.invalidate_cached_entry_if_present(token);
-                return Err(err);
-            }
-        };
-        let authority = match self.authority.as_ref() {
-            Some(authority) => authority,
-            None => {
-                self.invalidate_cached_entry_if_present(token);
-                return Err(Error::AuthorityUnavailable);
-            }
-        };
-        if let Err(err) = authority.project(&session).await {
-            self.invalidate_cached_entry_if_present(token);
-            return Err(err);
-        }
-        self.refresh_cached_entry_if_present(token, &session, started_at);
-        Ok(crate::AuthContext {
-            token: token.to_owned(),
-            claims: session.claims(),
-            shots: Some(session),
-        })
-    }
-
+    /// Authenticates directly against Shots on every request without caching
+    /// positive sessions, so out-of-band session revocations, role downgrades,
+    /// and account deletions take effect immediately across all routes and
+    /// service replicas.
     pub async fn authenticate(&self, token: &str) -> Result<crate::AuthContext, Error> {
-        let key = token_key(token);
-        let started_at = Instant::now();
-        let wall_now = Utc::now();
-        let cached = {
-            let guard = match self.session_cache.read() {
-                Ok(guard) => guard,
-                Err(poisoned) => poisoned.into_inner(),
-            };
-            let is_revoked = guard
-                .revoked
-                .get(&key)
-                .is_some_and(|until| *until > started_at);
-            if is_revoked {
-                None
-            } else {
-                guard.entries.get(&key).and_then(|(expires_at, session)| {
-                    if *expires_at > started_at && session.expires_at > wall_now {
-                        Some(Arc::clone(session))
-                    } else {
-                        None
-                    }
-                })
-            }
-        };
-
-        let session = match cached {
-            Some(session) => (*session).clone(),
-            None => {
-                let fresh = self.session(token).await?;
-                self.authority
-                    .as_ref()
-                    .ok_or(Error::AuthorityUnavailable)?
-                    .project(&fresh)
-                    .await?;
-                let inserted_at = Instant::now();
-                let mut guard = match self.session_cache.write() {
-                    Ok(guard) => guard,
-                    Err(poisoned) => {
-                        let mut inner = poisoned.into_inner();
-                        inner.entries.clear();
-                        inner.revoked.clear();
-                        inner
-                    }
-                };
-                // If logout() evicted this token (or overflowed revocations) while
-                // authenticate() was awaiting, do not re-insert the revoked session.
-                let revoked_during_flight = guard
-                    .revoked
-                    .get(&key)
-                    .is_some_and(|until| *until > inserted_at)
-                    || guard
-                        .revoked_all_before
-                        .is_some_and(|cutoff| started_at <= cutoff);
-                if !revoked_during_flight {
-                    if guard.entries.len() >= SESSION_CACHE_MAX_ENTRIES {
-                        guard
-                            .entries
-                            .retain(|_, (expires_at, _)| *expires_at > inserted_at);
-                        guard.revoked.retain(|_, until| *until > inserted_at);
-                        if guard.entries.len() >= SESSION_CACHE_MAX_ENTRIES {
-                            let evict_count = (SESSION_CACHE_MAX_ENTRIES / 4).max(1);
-                            let mut by_expiry: Vec<([u8; 32], Instant)> = guard
-                                .entries
-                                .iter()
-                                .map(|(k, (exp, _))| (*k, *exp))
-                                .collect();
-                            by_expiry.sort_by_key(|(_, exp)| *exp);
-                            for (old_key, _) in by_expiry.into_iter().take(evict_count) {
-                                guard.entries.remove(&old_key);
-                            }
-                        }
-                    }
-                    let remaining_session = (fresh.expires_at - Utc::now())
-                        .to_std()
-                        .unwrap_or(Duration::ZERO);
-                    let ttl = SESSION_CACHE_TTL.min(remaining_session);
-                    if !ttl.is_zero() {
-                        guard
-                            .entries
-                            .insert(key, (inserted_at + ttl, Arc::new(fresh.clone())));
-                    }
-                }
-                fresh
-            }
-        };
+        let session = self.session(token).await?;
+        self.authority
+            .as_ref()
+            .ok_or(Error::AuthorityUnavailable)?
+            .project(&session)
+            .await?;
         Ok(crate::AuthContext {
             token: token.to_owned(),
             claims: session.claims(),
@@ -322,125 +190,10 @@ impl ShotsAuth {
         })
     }
 
-    fn has_cached_entry(&self, key: &[u8; 32]) -> bool {
-        let guard = match self.session_cache.read() {
-            Ok(guard) => guard,
-            Err(poisoned) => poisoned.into_inner(),
-        };
-        guard.entries.contains_key(key)
-    }
-
-    fn invalidate_cached_entry_if_present(&self, token: &str) {
-        let key = token_key(token);
-        if !self.has_cached_entry(&key) {
-            return;
-        }
-        let mut guard = match self.session_cache.write() {
-            Ok(guard) => guard,
-            Err(poisoned) => {
-                let mut inner = poisoned.into_inner();
-                inner.entries.clear();
-                inner.revoked.clear();
-                inner.revoked_all_before = Some(Instant::now());
-                inner
-            }
-        };
-        guard.entries.remove(&key);
-    }
-
-    fn refresh_cached_entry_if_present(
-        &self,
-        token: &str,
-        fresh: &ShotsSession,
-        started_at: Instant,
-    ) {
-        let key = token_key(token);
-        if !self.has_cached_entry(&key) {
-            return;
-        }
-        let now = Instant::now();
-        let mut guard = match self.session_cache.write() {
-            Ok(guard) => guard,
-            Err(poisoned) => {
-                let mut inner = poisoned.into_inner();
-                inner.entries.clear();
-                inner.revoked.clear();
-                inner.revoked_all_before = Some(now);
-                inner
-            }
-        };
-        if !guard.entries.contains_key(&key) {
-            return;
-        }
-        let revoked = guard.revoked.get(&key).is_some_and(|until| *until > now)
-            || guard
-                .revoked_all_before
-                .is_some_and(|cutoff| started_at <= cutoff);
-        if revoked {
-            guard.entries.remove(&key);
-            return;
-        }
-        let remaining_session = (fresh.expires_at - Utc::now())
-            .to_std()
-            .unwrap_or(Duration::ZERO);
-        let ttl = SESSION_CACHE_TTL.min(remaining_session);
-        if ttl.is_zero() {
-            guard.entries.remove(&key);
-        } else {
-            guard
-                .entries
-                .insert(key, (now + ttl, Arc::new(fresh.clone())));
-        }
-    }
-
-    fn record_revocation(guard: &mut SessionCache, key: [u8; 32], now: Instant) {
-        guard.revoked.retain(|_, until| *until > now);
-        if guard.revoked.len() < SESSION_CACHE_MAX_ENTRIES {
-            guard.revoked.insert(key, now + REVOCATION_TOMBSTONE_TTL);
-        } else {
-            // Fail closed on tombstone saturation: drop all cached entries and
-            // reject re-caching for any authenticate() call already in flight.
-            guard.entries.clear();
-            guard.revoked_all_before = Some(now);
-        }
-    }
-
-    fn evict_cached_session_if_present(&self, token: &str) {
-        let key = token_key(token);
-        if !self.has_cached_entry(&key) {
-            return;
-        }
-        let now = Instant::now();
-        let mut guard = match self.session_cache.write() {
-            Ok(guard) => guard,
-            Err(poisoned) => {
-                let mut inner = poisoned.into_inner();
-                inner.entries.clear();
-                inner.revoked.clear();
-                inner.revoked_all_before = Some(now);
-                inner
-            }
-        };
-        if guard.entries.remove(&key).is_some() {
-            Self::record_revocation(&mut guard, key, now);
-        }
-    }
-
-    pub fn evict_cached_session(&self, token: &str) {
-        let key = token_key(token);
-        let now = Instant::now();
-        let mut guard = match self.session_cache.write() {
-            Ok(guard) => guard,
-            Err(poisoned) => {
-                let mut inner = poisoned.into_inner();
-                inner.entries.clear();
-                inner.revoked.clear();
-                inner.revoked_all_before = Some(now);
-                inner
-            }
-        };
-        guard.entries.remove(&key);
-        Self::record_revocation(&mut guard, key, now);
+    /// Alias for [`Self::authenticate`], which always performs live Shots
+    /// session verification.
+    pub async fn authenticate_live(&self, token: &str) -> Result<crate::AuthContext, Error> {
+        self.authenticate(token).await
     }
 
     /// Consumes workspace AI credits in Shots for hosted Hub LLM/STT/research calls.
@@ -533,7 +286,6 @@ impl ShotsAuth {
     }
 
     pub async fn logout(&self, token: &str) -> Result<(), Error> {
-        self.evict_cached_session(token);
         let response = self
             .client
             .post(
@@ -1068,29 +820,12 @@ mod tests {
         );
     }
 
-    #[test]
-    fn session_cache_eviction_records_tombstone_and_keys_by_hash() {
-        let shots = ShotsAuth::new(
-            "http://127.0.0.1:3009",
-            "test-shots-service-token-thirty-two-bytes",
-        )
-        .unwrap();
-        let token = "secret-bearer-token-value";
-        let key = token_key(token);
-        assert_ne!(key.as_slice(), token.as_bytes());
-        shots.evict_cached_session(token);
-        let guard = shots.session_cache.read().unwrap();
-        assert!(guard.entries.is_empty());
-        assert!(guard.revoked.contains_key(&key));
-    }
-
     #[tokio::test]
-    async fn authenticate_live_bypasses_cache_and_evicts_on_failure() {
+    async fn authenticate_and_authenticate_live_always_revalidate_against_shots() {
         let server = MockServer::start().await;
         let shots =
             ShotsAuth::new(&server.uri(), "test-shots-service-token-thirty-two-bytes").unwrap();
         let token = "live-revalidation-token";
-        let key = token_key(token);
         let session = ShotsSession {
             email_verified: true,
             revision: "1".to_owned(),
@@ -1109,32 +844,22 @@ mod tests {
             access_token: token.to_owned(),
         };
 
-        // 1. Uncached 401 must NOT pollute `revoked` (prevents OAuth-probe / burst tombstone flooding).
+        // 1. Both authenticate() and authenticate_live() reject 401 with InvalidToken.
         Mock::given(method("GET"))
             .and(path("/api/founder-hub/session"))
             .respond_with(ResponseTemplate::new(401))
             .mount(&server)
             .await;
         assert!(matches!(
-            shots.authenticate_live("never-cached-token").await,
+            shots.authenticate(token).await,
             Err(Error::InvalidToken)
         ));
-        {
-            let guard = shots.session_cache.read().unwrap();
-            assert!(guard.revoked.is_empty());
-        }
+        assert!(matches!(
+            shots.authenticate_live(token).await,
+            Err(Error::InvalidToken)
+        ));
 
-        // 2. Cached 503 clears positive entry without inserting a revocation tombstone.
-        {
-            let mut guard = shots.session_cache.write().unwrap();
-            guard.entries.insert(
-                key,
-                (
-                    Instant::now() + SESSION_CACHE_TTL,
-                    Arc::new(session.clone()),
-                ),
-            );
-        }
+        // 2. Upstream 503 fails closed with AuthorityUnavailable.
         server.reset().await;
         Mock::given(method("GET"))
             .and(path("/api/founder-hub/session"))
@@ -1142,100 +867,82 @@ mod tests {
             .mount(&server)
             .await;
         assert!(matches!(
+            shots.authenticate(token).await,
+            Err(Error::AuthorityUnavailable)
+        ));
+        assert!(matches!(
             shots.authenticate_live(token).await,
             Err(Error::AuthorityUnavailable)
         ));
-        {
-            let guard = shots.session_cache.read().unwrap();
-            assert!(!guard.entries.contains_key(&key));
-            assert!(!guard.revoked.contains_key(&key));
-        }
 
-        // 3. Cached 200 when authority projection is unavailable clears positive entry without tombstone.
-        {
-            let mut guard = shots.session_cache.write().unwrap();
-            guard.entries.insert(
-                key,
-                (
-                    Instant::now() + SESSION_CACHE_TTL,
-                    Arc::new(session.clone()),
-                ),
-            );
-        }
+        // 3. Valid 200 without configured authority still fails closed with AuthorityUnavailable,
+        //    and every subsequent call hits Shots live (never cached).
         server.reset().await;
         Mock::given(method("GET"))
             .and(path("/api/founder-hub/session"))
             .respond_with(ResponseTemplate::new(200).set_body_json(&session))
+            .expect(2)
             .mount(&server)
             .await;
+        assert!(matches!(
+            shots.authenticate(token).await,
+            Err(Error::AuthorityUnavailable)
+        ));
         assert!(matches!(
             shots.authenticate_live(token).await,
             Err(Error::AuthorityUnavailable)
         ));
-        {
-            let guard = shots.session_cache.read().unwrap();
-            assert!(!guard.entries.contains_key(&key));
-            assert!(!guard.revoked.contains_key(&key));
-        }
+        server.verify().await;
 
-        // 4. Cached 200 refresh updates rotated session_id / revision in place for cached callers.
-        {
-            let mut guard = shots.session_cache.write().unwrap();
-            guard.entries.insert(
-                key,
-                (
-                    Instant::now() + SESSION_CACHE_TTL,
-                    Arc::new(session.clone()),
-                ),
-            );
-        }
-        let mut rotated = session.clone();
-        rotated.session_id = "sess-2".to_owned();
-        rotated.revision = "2".to_owned();
-        shots.refresh_cached_entry_if_present(token, &rotated, Instant::now());
-        {
-            let guard = shots.session_cache.read().unwrap();
-            let cached = guard.entries.get(&key).expect("updated entry");
-            assert_eq!(cached.1.session_id, "sess-2");
-            assert_eq!(cached.1.revision, "2");
-        }
-
-        // 5. Cached 401 clears entry AND records a revocation tombstone.
+        // 4. Immediate 401 after 200 fails closed with InvalidToken on both paths.
         server.reset().await;
         Mock::given(method("GET"))
             .and(path("/api/founder-hub/session"))
             .respond_with(ResponseTemplate::new(401))
+            .expect(2)
             .mount(&server)
             .await;
+        assert!(matches!(
+            shots.authenticate(token).await,
+            Err(Error::InvalidToken)
+        ));
         assert!(matches!(
             shots.authenticate_live(token).await,
             Err(Error::InvalidToken)
         ));
-        {
-            let guard = shots.session_cache.read().unwrap();
-            assert!(!guard.entries.contains_key(&key));
-            assert!(guard.revoked.contains_key(&key));
-        }
+        server.verify().await;
+    }
 
-        // 6. Saturating `revoked` fails closed: clears entries and sets `revoked_all_before`.
-        {
-            let mut guard = shots.session_cache.write().unwrap();
-            let future = Instant::now() + REVOCATION_TOMBSTONE_TTL;
-            for i in 0..SESSION_CACHE_MAX_ENTRIES {
-                guard
-                    .revoked
-                    .insert(token_key(&format!("revoked-{i}")), future);
-            }
-            guard.entries.insert(
-                token_key("other-active"),
-                (Instant::now() + SESSION_CACHE_TTL, Arc::new(session)),
-            );
-        }
-        shots.evict_cached_session("overflow-logout");
-        {
-            let guard = shots.session_cache.read().unwrap();
-            assert!(guard.entries.is_empty());
-            assert!(guard.revoked_all_before.is_some());
-        }
+    #[tokio::test]
+    async fn logout_accepts_success_or_401_and_fails_closed_on_upstream_errors() {
+        let server = MockServer::start().await;
+        let shots =
+            ShotsAuth::new(&server.uri(), "test-shots-service-token-thirty-two-bytes").unwrap();
+
+        Mock::given(method("POST"))
+            .and(path("/api/founder-hub/logout"))
+            .respond_with(ResponseTemplate::new(204))
+            .mount(&server)
+            .await;
+        assert!(shots.logout("tok").await.is_ok());
+
+        server.reset().await;
+        Mock::given(method("POST"))
+            .and(path("/api/founder-hub/logout"))
+            .respond_with(ResponseTemplate::new(401))
+            .mount(&server)
+            .await;
+        assert!(shots.logout("tok").await.is_ok());
+
+        server.reset().await;
+        Mock::given(method("POST"))
+            .and(path("/api/founder-hub/logout"))
+            .respond_with(ResponseTemplate::new(503))
+            .mount(&server)
+            .await;
+        assert!(matches!(
+            shots.logout("tok").await,
+            Err(Error::AuthorityUnavailable)
+        ));
     }
 }

@@ -18,8 +18,9 @@ import (
 // PlatformOAuthClientUpdate is the builder for updating PlatformOAuthClient entities.
 type PlatformOAuthClientUpdate struct {
 	config
-	hooks    []Hook
-	mutation *PlatformOAuthClientMutation
+	hooks     []Hook
+	mutation  *PlatformOAuthClientMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the PlatformOAuthClientUpdate builder.
@@ -628,6 +629,12 @@ func (_u *PlatformOAuthClientUpdate) ExecX(ctx context.Context) {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *PlatformOAuthClientUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *PlatformOAuthClientUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *PlatformOAuthClientUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	_spec := sqlgraph.NewUpdateSpec(platformoauthclient.Table, platformoauthclient.Columns, sqlgraph.NewFieldSpec(platformoauthclient.FieldID, field.TypeString))
 	if ps := _u.mutation.predicates; len(ps) > 0 {
@@ -805,6 +812,7 @@ func (_u *PlatformOAuthClientUpdate) sqlSave(ctx context.Context) (_node int, er
 	if _u.mutation.MetadataCleared() {
 		_spec.ClearField(platformoauthclient.FieldMetadata, field.TypeString)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{platformoauthclient.Label}
@@ -820,9 +828,10 @@ func (_u *PlatformOAuthClientUpdate) sqlSave(ctx context.Context) (_node int, er
 // PlatformOAuthClientUpdateOne is the builder for updating a single PlatformOAuthClient entity.
 type PlatformOAuthClientUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *PlatformOAuthClientMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *PlatformOAuthClientMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // SetClientID sets the "client_id" field.
@@ -1438,6 +1447,12 @@ func (_u *PlatformOAuthClientUpdateOne) ExecX(ctx context.Context) {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *PlatformOAuthClientUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *PlatformOAuthClientUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *PlatformOAuthClientUpdateOne) sqlSave(ctx context.Context) (_node *PlatformOAuthClient, err error) {
 	_spec := sqlgraph.NewUpdateSpec(platformoauthclient.Table, platformoauthclient.Columns, sqlgraph.NewFieldSpec(platformoauthclient.FieldID, field.TypeString))
 	id, ok := _u.mutation.ID()
@@ -1632,6 +1647,7 @@ func (_u *PlatformOAuthClientUpdateOne) sqlSave(ctx context.Context) (_node *Pla
 	if _u.mutation.MetadataCleared() {
 		_spec.ClearField(platformoauthclient.FieldMetadata, field.TypeString)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &PlatformOAuthClient{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

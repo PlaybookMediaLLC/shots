@@ -10,6 +10,7 @@ import (
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/auditdraindelivery"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/auditoutbox"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/predicate"
 )
@@ -17,8 +18,9 @@ import (
 // AuditOutboxUpdate is the builder for updating AuditOutbox entities.
 type AuditOutboxUpdate struct {
 	config
-	hooks    []Hook
-	mutation *AuditOutboxMutation
+	hooks     []Hook
+	mutation  *AuditOutboxMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the AuditOutboxUpdate builder.
@@ -27,9 +29,45 @@ func (_u *AuditOutboxUpdate) Where(ps ...predicate.AuditOutbox) *AuditOutboxUpda
 	return _u
 }
 
+// AddDeliveryIDs adds the "deliveries" edge to the AuditDrainDelivery entity by IDs.
+func (_u *AuditOutboxUpdate) AddDeliveryIDs(ids ...string) *AuditOutboxUpdate {
+	_u.mutation.AddDeliveryIDs(ids...)
+	return _u
+}
+
+// AddDeliveries adds the "deliveries" edges to the AuditDrainDelivery entity.
+func (_u *AuditOutboxUpdate) AddDeliveries(v ...*AuditDrainDelivery) *AuditOutboxUpdate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddDeliveryIDs(ids...)
+}
+
 // Mutation returns the AuditOutboxMutation object of the builder.
 func (_u *AuditOutboxUpdate) Mutation() *AuditOutboxMutation {
 	return _u.mutation
+}
+
+// ClearDeliveries clears all "deliveries" edges to the AuditDrainDelivery entity.
+func (_u *AuditOutboxUpdate) ClearDeliveries() *AuditOutboxUpdate {
+	_u.mutation.ClearDeliveries()
+	return _u
+}
+
+// RemoveDeliveryIDs removes the "deliveries" edge to AuditDrainDelivery entities by IDs.
+func (_u *AuditOutboxUpdate) RemoveDeliveryIDs(ids ...string) *AuditOutboxUpdate {
+	_u.mutation.RemoveDeliveryIDs(ids...)
+	return _u
+}
+
+// RemoveDeliveries removes "deliveries" edges to AuditDrainDelivery entities.
+func (_u *AuditOutboxUpdate) RemoveDeliveries(v ...*AuditDrainDelivery) *AuditOutboxUpdate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveDeliveryIDs(ids...)
 }
 
 // Save executes the query and returns the number of nodes affected by the update operation.
@@ -59,7 +97,24 @@ func (_u *AuditOutboxUpdate) ExecX(ctx context.Context) {
 	}
 }
 
+// check runs all checks and user-defined validators on the builder.
+func (_u *AuditOutboxUpdate) check() error {
+	if _u.mutation.AuditLogCleared() && len(_u.mutation.AuditLogIDs()) > 0 {
+		return errors.New(`ent: clearing a required unique edge "AuditOutbox.audit_log"`)
+	}
+	return nil
+}
+
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *AuditOutboxUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *AuditOutboxUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *AuditOutboxUpdate) sqlSave(ctx context.Context) (_node int, err error) {
+	if err := _u.check(); err != nil {
+		return _node, err
+	}
 	_spec := sqlgraph.NewUpdateSpec(auditoutbox.Table, auditoutbox.Columns, sqlgraph.NewFieldSpec(auditoutbox.FieldID, field.TypeString))
 	if ps := _u.mutation.predicates; len(ps) > 0 {
 		_spec.Predicate = func(selector *sql.Selector) {
@@ -68,6 +123,52 @@ func (_u *AuditOutboxUpdate) sqlSave(ctx context.Context) (_node int, err error)
 			}
 		}
 	}
+	if _u.mutation.DeliveriesCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   auditoutbox.DeliveriesTable,
+			Columns: []string{auditoutbox.DeliveriesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(auditdraindelivery.FieldID, field.TypeString),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedDeliveriesIDs(); len(nodes) > 0 && !_u.mutation.DeliveriesCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   auditoutbox.DeliveriesTable,
+			Columns: []string{auditoutbox.DeliveriesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(auditdraindelivery.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.DeliveriesIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   auditoutbox.DeliveriesTable,
+			Columns: []string{auditoutbox.DeliveriesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(auditdraindelivery.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{auditoutbox.Label}
@@ -83,14 +184,51 @@ func (_u *AuditOutboxUpdate) sqlSave(ctx context.Context) (_node int, err error)
 // AuditOutboxUpdateOne is the builder for updating a single AuditOutbox entity.
 type AuditOutboxUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *AuditOutboxMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *AuditOutboxMutation
+	modifiers []func(*sql.UpdateBuilder)
+}
+
+// AddDeliveryIDs adds the "deliveries" edge to the AuditDrainDelivery entity by IDs.
+func (_u *AuditOutboxUpdateOne) AddDeliveryIDs(ids ...string) *AuditOutboxUpdateOne {
+	_u.mutation.AddDeliveryIDs(ids...)
+	return _u
+}
+
+// AddDeliveries adds the "deliveries" edges to the AuditDrainDelivery entity.
+func (_u *AuditOutboxUpdateOne) AddDeliveries(v ...*AuditDrainDelivery) *AuditOutboxUpdateOne {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddDeliveryIDs(ids...)
 }
 
 // Mutation returns the AuditOutboxMutation object of the builder.
 func (_u *AuditOutboxUpdateOne) Mutation() *AuditOutboxMutation {
 	return _u.mutation
+}
+
+// ClearDeliveries clears all "deliveries" edges to the AuditDrainDelivery entity.
+func (_u *AuditOutboxUpdateOne) ClearDeliveries() *AuditOutboxUpdateOne {
+	_u.mutation.ClearDeliveries()
+	return _u
+}
+
+// RemoveDeliveryIDs removes the "deliveries" edge to AuditDrainDelivery entities by IDs.
+func (_u *AuditOutboxUpdateOne) RemoveDeliveryIDs(ids ...string) *AuditOutboxUpdateOne {
+	_u.mutation.RemoveDeliveryIDs(ids...)
+	return _u
+}
+
+// RemoveDeliveries removes "deliveries" edges to AuditDrainDelivery entities.
+func (_u *AuditOutboxUpdateOne) RemoveDeliveries(v ...*AuditDrainDelivery) *AuditOutboxUpdateOne {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveDeliveryIDs(ids...)
 }
 
 // Where appends a list predicates to the AuditOutboxUpdate builder.
@@ -133,7 +271,24 @@ func (_u *AuditOutboxUpdateOne) ExecX(ctx context.Context) {
 	}
 }
 
+// check runs all checks and user-defined validators on the builder.
+func (_u *AuditOutboxUpdateOne) check() error {
+	if _u.mutation.AuditLogCleared() && len(_u.mutation.AuditLogIDs()) > 0 {
+		return errors.New(`ent: clearing a required unique edge "AuditOutbox.audit_log"`)
+	}
+	return nil
+}
+
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *AuditOutboxUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *AuditOutboxUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *AuditOutboxUpdateOne) sqlSave(ctx context.Context) (_node *AuditOutbox, err error) {
+	if err := _u.check(); err != nil {
+		return _node, err
+	}
 	_spec := sqlgraph.NewUpdateSpec(auditoutbox.Table, auditoutbox.Columns, sqlgraph.NewFieldSpec(auditoutbox.FieldID, field.TypeString))
 	id, ok := _u.mutation.ID()
 	if !ok {
@@ -159,6 +314,52 @@ func (_u *AuditOutboxUpdateOne) sqlSave(ctx context.Context) (_node *AuditOutbox
 			}
 		}
 	}
+	if _u.mutation.DeliveriesCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   auditoutbox.DeliveriesTable,
+			Columns: []string{auditoutbox.DeliveriesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(auditdraindelivery.FieldID, field.TypeString),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedDeliveriesIDs(); len(nodes) > 0 && !_u.mutation.DeliveriesCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   auditoutbox.DeliveriesTable,
+			Columns: []string{auditoutbox.DeliveriesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(auditdraindelivery.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.DeliveriesIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   auditoutbox.DeliveriesTable,
+			Columns: []string{auditoutbox.DeliveriesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(auditdraindelivery.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &AuditOutbox{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

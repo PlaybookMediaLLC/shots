@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"time"
 
+	"entgo.io/ent/dialect"
+	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/captureauthattempt"
@@ -18,6 +20,7 @@ type CaptureAuthAttemptCreate struct {
 	config
 	mutation *CaptureAuthAttemptMutation
 	hooks    []Hook
+	conflict []sql.ConflictOption
 }
 
 // SetOrganizationID sets the "organization_id" field.
@@ -269,7 +272,9 @@ func (_c *CaptureAuthAttemptCreate) Mutation() *CaptureAuthAttemptMutation {
 
 // Save creates the CaptureAuthAttempt in the database.
 func (_c *CaptureAuthAttemptCreate) Save(ctx context.Context) (*CaptureAuthAttempt, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -296,7 +301,7 @@ func (_c *CaptureAuthAttemptCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *CaptureAuthAttemptCreate) defaults() {
+func (_c *CaptureAuthAttemptCreate) defaults() error {
 	if _, ok := _c.mutation.State(); !ok {
 		v := captureauthattempt.DefaultState
 		_c.mutation.SetState(v)
@@ -306,13 +311,20 @@ func (_c *CaptureAuthAttemptCreate) defaults() {
 		_c.mutation.SetFenceToken(v)
 	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if captureauthattempt.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized captureauthattempt.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := captureauthattempt.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
 	if _, ok := _c.mutation.UpdatedAt(); !ok {
+		if captureauthattempt.DefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized captureauthattempt.DefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := captureauthattempt.DefaultUpdatedAt()
 		_c.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -397,6 +409,7 @@ func (_c *CaptureAuthAttemptCreate) createSpec() (*CaptureAuthAttempt, *sqlgraph
 		_node = &CaptureAuthAttempt{config: _c.config}
 		_spec = sqlgraph.NewCreateSpec(captureauthattempt.Table, sqlgraph.NewFieldSpec(captureauthattempt.FieldID, field.TypeString))
 	)
+	_spec.OnConflict = _c.conflict
 	if id, ok := _c.mutation.ID(); ok {
 		_node.ID = id
 		_spec.ID.Value = id
@@ -492,11 +505,570 @@ func (_c *CaptureAuthAttemptCreate) createSpec() (*CaptureAuthAttempt, *sqlgraph
 	return _node, _spec
 }
 
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.CaptureAuthAttempt.Create().
+//		SetOrganizationID(v).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.CaptureAuthAttemptUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *CaptureAuthAttemptCreate) OnConflict(opts ...sql.ConflictOption) *CaptureAuthAttemptUpsertOne {
+	_c.conflict = opts
+	return &CaptureAuthAttemptUpsertOne{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.CaptureAuthAttempt.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *CaptureAuthAttemptCreate) OnConflictColumns(columns ...string) *CaptureAuthAttemptUpsertOne {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &CaptureAuthAttemptUpsertOne{
+		create: _c,
+	}
+}
+
+type (
+	// CaptureAuthAttemptUpsertOne is the builder for "upsert"-ing
+	//  one CaptureAuthAttempt node.
+	CaptureAuthAttemptUpsertOne struct {
+		create *CaptureAuthAttemptCreate
+	}
+
+	// CaptureAuthAttemptUpsert is the "OnConflict" setter.
+	CaptureAuthAttemptUpsert struct {
+		*sql.UpdateSet
+	}
+)
+
+// SetState sets the "state" field.
+func (u *CaptureAuthAttemptUpsert) SetState(v captureauthattempt.State) *CaptureAuthAttemptUpsert {
+	u.Set(captureauthattempt.FieldState, v)
+	return u
+}
+
+// UpdateState sets the "state" field to the value that was provided on create.
+func (u *CaptureAuthAttemptUpsert) UpdateState() *CaptureAuthAttemptUpsert {
+	u.SetExcluded(captureauthattempt.FieldState)
+	return u
+}
+
+// SetBrowserSessionID sets the "browser_session_id" field.
+func (u *CaptureAuthAttemptUpsert) SetBrowserSessionID(v string) *CaptureAuthAttemptUpsert {
+	u.Set(captureauthattempt.FieldBrowserSessionID, v)
+	return u
+}
+
+// UpdateBrowserSessionID sets the "browser_session_id" field to the value that was provided on create.
+func (u *CaptureAuthAttemptUpsert) UpdateBrowserSessionID() *CaptureAuthAttemptUpsert {
+	u.SetExcluded(captureauthattempt.FieldBrowserSessionID)
+	return u
+}
+
+// ClearBrowserSessionID clears the value of the "browser_session_id" field.
+func (u *CaptureAuthAttemptUpsert) ClearBrowserSessionID() *CaptureAuthAttemptUpsert {
+	u.SetNull(captureauthattempt.FieldBrowserSessionID)
+	return u
+}
+
+// SetBrowserClosedAt sets the "browser_closed_at" field.
+func (u *CaptureAuthAttemptUpsert) SetBrowserClosedAt(v time.Time) *CaptureAuthAttemptUpsert {
+	u.Set(captureauthattempt.FieldBrowserClosedAt, v)
+	return u
+}
+
+// UpdateBrowserClosedAt sets the "browser_closed_at" field to the value that was provided on create.
+func (u *CaptureAuthAttemptUpsert) UpdateBrowserClosedAt() *CaptureAuthAttemptUpsert {
+	u.SetExcluded(captureauthattempt.FieldBrowserClosedAt)
+	return u
+}
+
+// ClearBrowserClosedAt clears the value of the "browser_closed_at" field.
+func (u *CaptureAuthAttemptUpsert) ClearBrowserClosedAt() *CaptureAuthAttemptUpsert {
+	u.SetNull(captureauthattempt.FieldBrowserClosedAt)
+	return u
+}
+
+// SetEmailRequestedAt sets the "email_requested_at" field.
+func (u *CaptureAuthAttemptUpsert) SetEmailRequestedAt(v time.Time) *CaptureAuthAttemptUpsert {
+	u.Set(captureauthattempt.FieldEmailRequestedAt, v)
+	return u
+}
+
+// UpdateEmailRequestedAt sets the "email_requested_at" field to the value that was provided on create.
+func (u *CaptureAuthAttemptUpsert) UpdateEmailRequestedAt() *CaptureAuthAttemptUpsert {
+	u.SetExcluded(captureauthattempt.FieldEmailRequestedAt)
+	return u
+}
+
+// ClearEmailRequestedAt clears the value of the "email_requested_at" field.
+func (u *CaptureAuthAttemptUpsert) ClearEmailRequestedAt() *CaptureAuthAttemptUpsert {
+	u.SetNull(captureauthattempt.FieldEmailRequestedAt)
+	return u
+}
+
+// SetEmailReceivedAt sets the "email_received_at" field.
+func (u *CaptureAuthAttemptUpsert) SetEmailReceivedAt(v time.Time) *CaptureAuthAttemptUpsert {
+	u.Set(captureauthattempt.FieldEmailReceivedAt, v)
+	return u
+}
+
+// UpdateEmailReceivedAt sets the "email_received_at" field to the value that was provided on create.
+func (u *CaptureAuthAttemptUpsert) UpdateEmailReceivedAt() *CaptureAuthAttemptUpsert {
+	u.SetExcluded(captureauthattempt.FieldEmailReceivedAt)
+	return u
+}
+
+// ClearEmailReceivedAt clears the value of the "email_received_at" field.
+func (u *CaptureAuthAttemptUpsert) ClearEmailReceivedAt() *CaptureAuthAttemptUpsert {
+	u.SetNull(captureauthattempt.FieldEmailReceivedAt)
+	return u
+}
+
+// SetReceiptID sets the "receipt_id" field.
+func (u *CaptureAuthAttemptUpsert) SetReceiptID(v string) *CaptureAuthAttemptUpsert {
+	u.Set(captureauthattempt.FieldReceiptID, v)
+	return u
+}
+
+// UpdateReceiptID sets the "receipt_id" field to the value that was provided on create.
+func (u *CaptureAuthAttemptUpsert) UpdateReceiptID() *CaptureAuthAttemptUpsert {
+	u.SetExcluded(captureauthattempt.FieldReceiptID)
+	return u
+}
+
+// ClearReceiptID clears the value of the "receipt_id" field.
+func (u *CaptureAuthAttemptUpsert) ClearReceiptID() *CaptureAuthAttemptUpsert {
+	u.SetNull(captureauthattempt.FieldReceiptID)
+	return u
+}
+
+// SetDeadlineAt sets the "deadline_at" field.
+func (u *CaptureAuthAttemptUpsert) SetDeadlineAt(v time.Time) *CaptureAuthAttemptUpsert {
+	u.Set(captureauthattempt.FieldDeadlineAt, v)
+	return u
+}
+
+// UpdateDeadlineAt sets the "deadline_at" field to the value that was provided on create.
+func (u *CaptureAuthAttemptUpsert) UpdateDeadlineAt() *CaptureAuthAttemptUpsert {
+	u.SetExcluded(captureauthattempt.FieldDeadlineAt)
+	return u
+}
+
+// SetCompletedAt sets the "completed_at" field.
+func (u *CaptureAuthAttemptUpsert) SetCompletedAt(v time.Time) *CaptureAuthAttemptUpsert {
+	u.Set(captureauthattempt.FieldCompletedAt, v)
+	return u
+}
+
+// UpdateCompletedAt sets the "completed_at" field to the value that was provided on create.
+func (u *CaptureAuthAttemptUpsert) UpdateCompletedAt() *CaptureAuthAttemptUpsert {
+	u.SetExcluded(captureauthattempt.FieldCompletedAt)
+	return u
+}
+
+// ClearCompletedAt clears the value of the "completed_at" field.
+func (u *CaptureAuthAttemptUpsert) ClearCompletedAt() *CaptureAuthAttemptUpsert {
+	u.SetNull(captureauthattempt.FieldCompletedAt)
+	return u
+}
+
+// SetFailureCode sets the "failure_code" field.
+func (u *CaptureAuthAttemptUpsert) SetFailureCode(v string) *CaptureAuthAttemptUpsert {
+	u.Set(captureauthattempt.FieldFailureCode, v)
+	return u
+}
+
+// UpdateFailureCode sets the "failure_code" field to the value that was provided on create.
+func (u *CaptureAuthAttemptUpsert) UpdateFailureCode() *CaptureAuthAttemptUpsert {
+	u.SetExcluded(captureauthattempt.FieldFailureCode)
+	return u
+}
+
+// ClearFailureCode clears the value of the "failure_code" field.
+func (u *CaptureAuthAttemptUpsert) ClearFailureCode() *CaptureAuthAttemptUpsert {
+	u.SetNull(captureauthattempt.FieldFailureCode)
+	return u
+}
+
+// SetFenceToken sets the "fence_token" field.
+func (u *CaptureAuthAttemptUpsert) SetFenceToken(v int64) *CaptureAuthAttemptUpsert {
+	u.Set(captureauthattempt.FieldFenceToken, v)
+	return u
+}
+
+// UpdateFenceToken sets the "fence_token" field to the value that was provided on create.
+func (u *CaptureAuthAttemptUpsert) UpdateFenceToken() *CaptureAuthAttemptUpsert {
+	u.SetExcluded(captureauthattempt.FieldFenceToken)
+	return u
+}
+
+// AddFenceToken adds v to the "fence_token" field.
+func (u *CaptureAuthAttemptUpsert) AddFenceToken(v int64) *CaptureAuthAttemptUpsert {
+	u.Add(captureauthattempt.FieldFenceToken, v)
+	return u
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *CaptureAuthAttemptUpsert) SetUpdatedAt(v time.Time) *CaptureAuthAttemptUpsert {
+	u.Set(captureauthattempt.FieldUpdatedAt, v)
+	return u
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *CaptureAuthAttemptUpsert) UpdateUpdatedAt() *CaptureAuthAttemptUpsert {
+	u.SetExcluded(captureauthattempt.FieldUpdatedAt)
+	return u
+}
+
+// UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
+// Using this option is equivalent to using:
+//
+//	client.CaptureAuthAttempt.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(captureauthattempt.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *CaptureAuthAttemptUpsertOne) UpdateNewValues() *CaptureAuthAttemptUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		if _, exists := u.create.mutation.ID(); exists {
+			s.SetIgnore(captureauthattempt.FieldID)
+		}
+		if _, exists := u.create.mutation.OrganizationID(); exists {
+			s.SetIgnore(captureauthattempt.FieldOrganizationID)
+		}
+		if _, exists := u.create.mutation.ConnectionID(); exists {
+			s.SetIgnore(captureauthattempt.FieldConnectionID)
+		}
+		if _, exists := u.create.mutation.ConfigID(); exists {
+			s.SetIgnore(captureauthattempt.FieldConfigID)
+		}
+		if _, exists := u.create.mutation.ConfigRevision(); exists {
+			s.SetIgnore(captureauthattempt.FieldConfigRevision)
+		}
+		if _, exists := u.create.mutation.RecipeVersionID(); exists {
+			s.SetIgnore(captureauthattempt.FieldRecipeVersionID)
+		}
+		if _, exists := u.create.mutation.RecipeHash(); exists {
+			s.SetIgnore(captureauthattempt.FieldRecipeHash)
+		}
+		if _, exists := u.create.mutation.ConnectionGeneration(); exists {
+			s.SetIgnore(captureauthattempt.FieldConnectionGeneration)
+		}
+		if _, exists := u.create.mutation.Mode(); exists {
+			s.SetIgnore(captureauthattempt.FieldMode)
+		}
+		if _, exists := u.create.mutation.CreatedByUserID(); exists {
+			s.SetIgnore(captureauthattempt.FieldCreatedByUserID)
+		}
+		if _, exists := u.create.mutation.TriggerCaptureJobID(); exists {
+			s.SetIgnore(captureauthattempt.FieldTriggerCaptureJobID)
+		}
+		if _, exists := u.create.mutation.CreatedAt(); exists {
+			s.SetIgnore(captureauthattempt.FieldCreatedAt)
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.CaptureAuthAttempt.Create().
+//	    OnConflict(sql.ResolveWithIgnore()).
+//	    Exec(ctx)
+func (u *CaptureAuthAttemptUpsertOne) Ignore() *CaptureAuthAttemptUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *CaptureAuthAttemptUpsertOne) DoNothing() *CaptureAuthAttemptUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the CaptureAuthAttemptCreate.OnConflict
+// documentation for more info.
+func (u *CaptureAuthAttemptUpsertOne) Update(set func(*CaptureAuthAttemptUpsert)) *CaptureAuthAttemptUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&CaptureAuthAttemptUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetState sets the "state" field.
+func (u *CaptureAuthAttemptUpsertOne) SetState(v captureauthattempt.State) *CaptureAuthAttemptUpsertOne {
+	return u.Update(func(s *CaptureAuthAttemptUpsert) {
+		s.SetState(v)
+	})
+}
+
+// UpdateState sets the "state" field to the value that was provided on create.
+func (u *CaptureAuthAttemptUpsertOne) UpdateState() *CaptureAuthAttemptUpsertOne {
+	return u.Update(func(s *CaptureAuthAttemptUpsert) {
+		s.UpdateState()
+	})
+}
+
+// SetBrowserSessionID sets the "browser_session_id" field.
+func (u *CaptureAuthAttemptUpsertOne) SetBrowserSessionID(v string) *CaptureAuthAttemptUpsertOne {
+	return u.Update(func(s *CaptureAuthAttemptUpsert) {
+		s.SetBrowserSessionID(v)
+	})
+}
+
+// UpdateBrowserSessionID sets the "browser_session_id" field to the value that was provided on create.
+func (u *CaptureAuthAttemptUpsertOne) UpdateBrowserSessionID() *CaptureAuthAttemptUpsertOne {
+	return u.Update(func(s *CaptureAuthAttemptUpsert) {
+		s.UpdateBrowserSessionID()
+	})
+}
+
+// ClearBrowserSessionID clears the value of the "browser_session_id" field.
+func (u *CaptureAuthAttemptUpsertOne) ClearBrowserSessionID() *CaptureAuthAttemptUpsertOne {
+	return u.Update(func(s *CaptureAuthAttemptUpsert) {
+		s.ClearBrowserSessionID()
+	})
+}
+
+// SetBrowserClosedAt sets the "browser_closed_at" field.
+func (u *CaptureAuthAttemptUpsertOne) SetBrowserClosedAt(v time.Time) *CaptureAuthAttemptUpsertOne {
+	return u.Update(func(s *CaptureAuthAttemptUpsert) {
+		s.SetBrowserClosedAt(v)
+	})
+}
+
+// UpdateBrowserClosedAt sets the "browser_closed_at" field to the value that was provided on create.
+func (u *CaptureAuthAttemptUpsertOne) UpdateBrowserClosedAt() *CaptureAuthAttemptUpsertOne {
+	return u.Update(func(s *CaptureAuthAttemptUpsert) {
+		s.UpdateBrowserClosedAt()
+	})
+}
+
+// ClearBrowserClosedAt clears the value of the "browser_closed_at" field.
+func (u *CaptureAuthAttemptUpsertOne) ClearBrowserClosedAt() *CaptureAuthAttemptUpsertOne {
+	return u.Update(func(s *CaptureAuthAttemptUpsert) {
+		s.ClearBrowserClosedAt()
+	})
+}
+
+// SetEmailRequestedAt sets the "email_requested_at" field.
+func (u *CaptureAuthAttemptUpsertOne) SetEmailRequestedAt(v time.Time) *CaptureAuthAttemptUpsertOne {
+	return u.Update(func(s *CaptureAuthAttemptUpsert) {
+		s.SetEmailRequestedAt(v)
+	})
+}
+
+// UpdateEmailRequestedAt sets the "email_requested_at" field to the value that was provided on create.
+func (u *CaptureAuthAttemptUpsertOne) UpdateEmailRequestedAt() *CaptureAuthAttemptUpsertOne {
+	return u.Update(func(s *CaptureAuthAttemptUpsert) {
+		s.UpdateEmailRequestedAt()
+	})
+}
+
+// ClearEmailRequestedAt clears the value of the "email_requested_at" field.
+func (u *CaptureAuthAttemptUpsertOne) ClearEmailRequestedAt() *CaptureAuthAttemptUpsertOne {
+	return u.Update(func(s *CaptureAuthAttemptUpsert) {
+		s.ClearEmailRequestedAt()
+	})
+}
+
+// SetEmailReceivedAt sets the "email_received_at" field.
+func (u *CaptureAuthAttemptUpsertOne) SetEmailReceivedAt(v time.Time) *CaptureAuthAttemptUpsertOne {
+	return u.Update(func(s *CaptureAuthAttemptUpsert) {
+		s.SetEmailReceivedAt(v)
+	})
+}
+
+// UpdateEmailReceivedAt sets the "email_received_at" field to the value that was provided on create.
+func (u *CaptureAuthAttemptUpsertOne) UpdateEmailReceivedAt() *CaptureAuthAttemptUpsertOne {
+	return u.Update(func(s *CaptureAuthAttemptUpsert) {
+		s.UpdateEmailReceivedAt()
+	})
+}
+
+// ClearEmailReceivedAt clears the value of the "email_received_at" field.
+func (u *CaptureAuthAttemptUpsertOne) ClearEmailReceivedAt() *CaptureAuthAttemptUpsertOne {
+	return u.Update(func(s *CaptureAuthAttemptUpsert) {
+		s.ClearEmailReceivedAt()
+	})
+}
+
+// SetReceiptID sets the "receipt_id" field.
+func (u *CaptureAuthAttemptUpsertOne) SetReceiptID(v string) *CaptureAuthAttemptUpsertOne {
+	return u.Update(func(s *CaptureAuthAttemptUpsert) {
+		s.SetReceiptID(v)
+	})
+}
+
+// UpdateReceiptID sets the "receipt_id" field to the value that was provided on create.
+func (u *CaptureAuthAttemptUpsertOne) UpdateReceiptID() *CaptureAuthAttemptUpsertOne {
+	return u.Update(func(s *CaptureAuthAttemptUpsert) {
+		s.UpdateReceiptID()
+	})
+}
+
+// ClearReceiptID clears the value of the "receipt_id" field.
+func (u *CaptureAuthAttemptUpsertOne) ClearReceiptID() *CaptureAuthAttemptUpsertOne {
+	return u.Update(func(s *CaptureAuthAttemptUpsert) {
+		s.ClearReceiptID()
+	})
+}
+
+// SetDeadlineAt sets the "deadline_at" field.
+func (u *CaptureAuthAttemptUpsertOne) SetDeadlineAt(v time.Time) *CaptureAuthAttemptUpsertOne {
+	return u.Update(func(s *CaptureAuthAttemptUpsert) {
+		s.SetDeadlineAt(v)
+	})
+}
+
+// UpdateDeadlineAt sets the "deadline_at" field to the value that was provided on create.
+func (u *CaptureAuthAttemptUpsertOne) UpdateDeadlineAt() *CaptureAuthAttemptUpsertOne {
+	return u.Update(func(s *CaptureAuthAttemptUpsert) {
+		s.UpdateDeadlineAt()
+	})
+}
+
+// SetCompletedAt sets the "completed_at" field.
+func (u *CaptureAuthAttemptUpsertOne) SetCompletedAt(v time.Time) *CaptureAuthAttemptUpsertOne {
+	return u.Update(func(s *CaptureAuthAttemptUpsert) {
+		s.SetCompletedAt(v)
+	})
+}
+
+// UpdateCompletedAt sets the "completed_at" field to the value that was provided on create.
+func (u *CaptureAuthAttemptUpsertOne) UpdateCompletedAt() *CaptureAuthAttemptUpsertOne {
+	return u.Update(func(s *CaptureAuthAttemptUpsert) {
+		s.UpdateCompletedAt()
+	})
+}
+
+// ClearCompletedAt clears the value of the "completed_at" field.
+func (u *CaptureAuthAttemptUpsertOne) ClearCompletedAt() *CaptureAuthAttemptUpsertOne {
+	return u.Update(func(s *CaptureAuthAttemptUpsert) {
+		s.ClearCompletedAt()
+	})
+}
+
+// SetFailureCode sets the "failure_code" field.
+func (u *CaptureAuthAttemptUpsertOne) SetFailureCode(v string) *CaptureAuthAttemptUpsertOne {
+	return u.Update(func(s *CaptureAuthAttemptUpsert) {
+		s.SetFailureCode(v)
+	})
+}
+
+// UpdateFailureCode sets the "failure_code" field to the value that was provided on create.
+func (u *CaptureAuthAttemptUpsertOne) UpdateFailureCode() *CaptureAuthAttemptUpsertOne {
+	return u.Update(func(s *CaptureAuthAttemptUpsert) {
+		s.UpdateFailureCode()
+	})
+}
+
+// ClearFailureCode clears the value of the "failure_code" field.
+func (u *CaptureAuthAttemptUpsertOne) ClearFailureCode() *CaptureAuthAttemptUpsertOne {
+	return u.Update(func(s *CaptureAuthAttemptUpsert) {
+		s.ClearFailureCode()
+	})
+}
+
+// SetFenceToken sets the "fence_token" field.
+func (u *CaptureAuthAttemptUpsertOne) SetFenceToken(v int64) *CaptureAuthAttemptUpsertOne {
+	return u.Update(func(s *CaptureAuthAttemptUpsert) {
+		s.SetFenceToken(v)
+	})
+}
+
+// AddFenceToken adds v to the "fence_token" field.
+func (u *CaptureAuthAttemptUpsertOne) AddFenceToken(v int64) *CaptureAuthAttemptUpsertOne {
+	return u.Update(func(s *CaptureAuthAttemptUpsert) {
+		s.AddFenceToken(v)
+	})
+}
+
+// UpdateFenceToken sets the "fence_token" field to the value that was provided on create.
+func (u *CaptureAuthAttemptUpsertOne) UpdateFenceToken() *CaptureAuthAttemptUpsertOne {
+	return u.Update(func(s *CaptureAuthAttemptUpsert) {
+		s.UpdateFenceToken()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *CaptureAuthAttemptUpsertOne) SetUpdatedAt(v time.Time) *CaptureAuthAttemptUpsertOne {
+	return u.Update(func(s *CaptureAuthAttemptUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *CaptureAuthAttemptUpsertOne) UpdateUpdatedAt() *CaptureAuthAttemptUpsertOne {
+	return u.Update(func(s *CaptureAuthAttemptUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *CaptureAuthAttemptUpsertOne) Exec(ctx context.Context) error {
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for CaptureAuthAttemptCreate.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *CaptureAuthAttemptUpsertOne) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// Exec executes the UPSERT query and returns the inserted/updated ID.
+func (u *CaptureAuthAttemptUpsertOne) ID(ctx context.Context) (id string, err error) {
+	if u.create.driver.Dialect() == dialect.MySQL {
+		// In case of "ON CONFLICT", there is no way to get back non-numeric ID
+		// fields from the database since MySQL does not support the RETURNING clause.
+		return id, errors.New("ent: CaptureAuthAttemptUpsertOne.ID is not supported by MySQL driver. Use CaptureAuthAttemptUpsertOne.Exec instead")
+	}
+	node, err := u.create.Save(ctx)
+	if err != nil {
+		return id, err
+	}
+	return node.ID, nil
+}
+
+// IDX is like ID, but panics if an error occurs.
+func (u *CaptureAuthAttemptUpsertOne) IDX(ctx context.Context) string {
+	id, err := u.ID(ctx)
+	if err != nil {
+		panic(err)
+	}
+	return id
+}
+
 // CaptureAuthAttemptCreateBulk is the builder for creating many CaptureAuthAttempt entities in bulk.
 type CaptureAuthAttemptCreateBulk struct {
 	config
 	err      error
 	builders []*CaptureAuthAttemptCreate
+	conflict []sql.ConflictOption
 }
 
 // Save creates the CaptureAuthAttempt entities in the database.
@@ -526,6 +1098,7 @@ func (_c *CaptureAuthAttemptCreateBulk) Save(ctx context.Context) ([]*CaptureAut
 					_, err = mutators[i+1].Mutate(root, _c.builders[i+1].mutation)
 				} else {
 					spec := &sqlgraph.BatchCreateSpec{Nodes: specs}
+					spec.OnConflict = _c.conflict
 					// Invoke the actual operation on the latest mutation in the chain.
 					if err = sqlgraph.BatchCreate(ctx, _c.driver, spec); err != nil {
 						if sqlgraph.IsConstraintError(err) {
@@ -572,6 +1145,363 @@ func (_c *CaptureAuthAttemptCreateBulk) Exec(ctx context.Context) error {
 // ExecX is like Exec, but panics if an error occurs.
 func (_c *CaptureAuthAttemptCreateBulk) ExecX(ctx context.Context) {
 	if err := _c.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.CaptureAuthAttempt.CreateBulk(builders...).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.CaptureAuthAttemptUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *CaptureAuthAttemptCreateBulk) OnConflict(opts ...sql.ConflictOption) *CaptureAuthAttemptUpsertBulk {
+	_c.conflict = opts
+	return &CaptureAuthAttemptUpsertBulk{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.CaptureAuthAttempt.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *CaptureAuthAttemptCreateBulk) OnConflictColumns(columns ...string) *CaptureAuthAttemptUpsertBulk {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &CaptureAuthAttemptUpsertBulk{
+		create: _c,
+	}
+}
+
+// CaptureAuthAttemptUpsertBulk is the builder for "upsert"-ing
+// a bulk of CaptureAuthAttempt nodes.
+type CaptureAuthAttemptUpsertBulk struct {
+	create *CaptureAuthAttemptCreateBulk
+}
+
+// UpdateNewValues updates the mutable fields using the new values that
+// were set on create. Using this option is equivalent to using:
+//
+//	client.CaptureAuthAttempt.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(captureauthattempt.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *CaptureAuthAttemptUpsertBulk) UpdateNewValues() *CaptureAuthAttemptUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		for _, b := range u.create.builders {
+			if _, exists := b.mutation.ID(); exists {
+				s.SetIgnore(captureauthattempt.FieldID)
+			}
+			if _, exists := b.mutation.OrganizationID(); exists {
+				s.SetIgnore(captureauthattempt.FieldOrganizationID)
+			}
+			if _, exists := b.mutation.ConnectionID(); exists {
+				s.SetIgnore(captureauthattempt.FieldConnectionID)
+			}
+			if _, exists := b.mutation.ConfigID(); exists {
+				s.SetIgnore(captureauthattempt.FieldConfigID)
+			}
+			if _, exists := b.mutation.ConfigRevision(); exists {
+				s.SetIgnore(captureauthattempt.FieldConfigRevision)
+			}
+			if _, exists := b.mutation.RecipeVersionID(); exists {
+				s.SetIgnore(captureauthattempt.FieldRecipeVersionID)
+			}
+			if _, exists := b.mutation.RecipeHash(); exists {
+				s.SetIgnore(captureauthattempt.FieldRecipeHash)
+			}
+			if _, exists := b.mutation.ConnectionGeneration(); exists {
+				s.SetIgnore(captureauthattempt.FieldConnectionGeneration)
+			}
+			if _, exists := b.mutation.Mode(); exists {
+				s.SetIgnore(captureauthattempt.FieldMode)
+			}
+			if _, exists := b.mutation.CreatedByUserID(); exists {
+				s.SetIgnore(captureauthattempt.FieldCreatedByUserID)
+			}
+			if _, exists := b.mutation.TriggerCaptureJobID(); exists {
+				s.SetIgnore(captureauthattempt.FieldTriggerCaptureJobID)
+			}
+			if _, exists := b.mutation.CreatedAt(); exists {
+				s.SetIgnore(captureauthattempt.FieldCreatedAt)
+			}
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.CaptureAuthAttempt.Create().
+//		OnConflict(sql.ResolveWithIgnore()).
+//		Exec(ctx)
+func (u *CaptureAuthAttemptUpsertBulk) Ignore() *CaptureAuthAttemptUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *CaptureAuthAttemptUpsertBulk) DoNothing() *CaptureAuthAttemptUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the CaptureAuthAttemptCreateBulk.OnConflict
+// documentation for more info.
+func (u *CaptureAuthAttemptUpsertBulk) Update(set func(*CaptureAuthAttemptUpsert)) *CaptureAuthAttemptUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&CaptureAuthAttemptUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetState sets the "state" field.
+func (u *CaptureAuthAttemptUpsertBulk) SetState(v captureauthattempt.State) *CaptureAuthAttemptUpsertBulk {
+	return u.Update(func(s *CaptureAuthAttemptUpsert) {
+		s.SetState(v)
+	})
+}
+
+// UpdateState sets the "state" field to the value that was provided on create.
+func (u *CaptureAuthAttemptUpsertBulk) UpdateState() *CaptureAuthAttemptUpsertBulk {
+	return u.Update(func(s *CaptureAuthAttemptUpsert) {
+		s.UpdateState()
+	})
+}
+
+// SetBrowserSessionID sets the "browser_session_id" field.
+func (u *CaptureAuthAttemptUpsertBulk) SetBrowserSessionID(v string) *CaptureAuthAttemptUpsertBulk {
+	return u.Update(func(s *CaptureAuthAttemptUpsert) {
+		s.SetBrowserSessionID(v)
+	})
+}
+
+// UpdateBrowserSessionID sets the "browser_session_id" field to the value that was provided on create.
+func (u *CaptureAuthAttemptUpsertBulk) UpdateBrowserSessionID() *CaptureAuthAttemptUpsertBulk {
+	return u.Update(func(s *CaptureAuthAttemptUpsert) {
+		s.UpdateBrowserSessionID()
+	})
+}
+
+// ClearBrowserSessionID clears the value of the "browser_session_id" field.
+func (u *CaptureAuthAttemptUpsertBulk) ClearBrowserSessionID() *CaptureAuthAttemptUpsertBulk {
+	return u.Update(func(s *CaptureAuthAttemptUpsert) {
+		s.ClearBrowserSessionID()
+	})
+}
+
+// SetBrowserClosedAt sets the "browser_closed_at" field.
+func (u *CaptureAuthAttemptUpsertBulk) SetBrowserClosedAt(v time.Time) *CaptureAuthAttemptUpsertBulk {
+	return u.Update(func(s *CaptureAuthAttemptUpsert) {
+		s.SetBrowserClosedAt(v)
+	})
+}
+
+// UpdateBrowserClosedAt sets the "browser_closed_at" field to the value that was provided on create.
+func (u *CaptureAuthAttemptUpsertBulk) UpdateBrowserClosedAt() *CaptureAuthAttemptUpsertBulk {
+	return u.Update(func(s *CaptureAuthAttemptUpsert) {
+		s.UpdateBrowserClosedAt()
+	})
+}
+
+// ClearBrowserClosedAt clears the value of the "browser_closed_at" field.
+func (u *CaptureAuthAttemptUpsertBulk) ClearBrowserClosedAt() *CaptureAuthAttemptUpsertBulk {
+	return u.Update(func(s *CaptureAuthAttemptUpsert) {
+		s.ClearBrowserClosedAt()
+	})
+}
+
+// SetEmailRequestedAt sets the "email_requested_at" field.
+func (u *CaptureAuthAttemptUpsertBulk) SetEmailRequestedAt(v time.Time) *CaptureAuthAttemptUpsertBulk {
+	return u.Update(func(s *CaptureAuthAttemptUpsert) {
+		s.SetEmailRequestedAt(v)
+	})
+}
+
+// UpdateEmailRequestedAt sets the "email_requested_at" field to the value that was provided on create.
+func (u *CaptureAuthAttemptUpsertBulk) UpdateEmailRequestedAt() *CaptureAuthAttemptUpsertBulk {
+	return u.Update(func(s *CaptureAuthAttemptUpsert) {
+		s.UpdateEmailRequestedAt()
+	})
+}
+
+// ClearEmailRequestedAt clears the value of the "email_requested_at" field.
+func (u *CaptureAuthAttemptUpsertBulk) ClearEmailRequestedAt() *CaptureAuthAttemptUpsertBulk {
+	return u.Update(func(s *CaptureAuthAttemptUpsert) {
+		s.ClearEmailRequestedAt()
+	})
+}
+
+// SetEmailReceivedAt sets the "email_received_at" field.
+func (u *CaptureAuthAttemptUpsertBulk) SetEmailReceivedAt(v time.Time) *CaptureAuthAttemptUpsertBulk {
+	return u.Update(func(s *CaptureAuthAttemptUpsert) {
+		s.SetEmailReceivedAt(v)
+	})
+}
+
+// UpdateEmailReceivedAt sets the "email_received_at" field to the value that was provided on create.
+func (u *CaptureAuthAttemptUpsertBulk) UpdateEmailReceivedAt() *CaptureAuthAttemptUpsertBulk {
+	return u.Update(func(s *CaptureAuthAttemptUpsert) {
+		s.UpdateEmailReceivedAt()
+	})
+}
+
+// ClearEmailReceivedAt clears the value of the "email_received_at" field.
+func (u *CaptureAuthAttemptUpsertBulk) ClearEmailReceivedAt() *CaptureAuthAttemptUpsertBulk {
+	return u.Update(func(s *CaptureAuthAttemptUpsert) {
+		s.ClearEmailReceivedAt()
+	})
+}
+
+// SetReceiptID sets the "receipt_id" field.
+func (u *CaptureAuthAttemptUpsertBulk) SetReceiptID(v string) *CaptureAuthAttemptUpsertBulk {
+	return u.Update(func(s *CaptureAuthAttemptUpsert) {
+		s.SetReceiptID(v)
+	})
+}
+
+// UpdateReceiptID sets the "receipt_id" field to the value that was provided on create.
+func (u *CaptureAuthAttemptUpsertBulk) UpdateReceiptID() *CaptureAuthAttemptUpsertBulk {
+	return u.Update(func(s *CaptureAuthAttemptUpsert) {
+		s.UpdateReceiptID()
+	})
+}
+
+// ClearReceiptID clears the value of the "receipt_id" field.
+func (u *CaptureAuthAttemptUpsertBulk) ClearReceiptID() *CaptureAuthAttemptUpsertBulk {
+	return u.Update(func(s *CaptureAuthAttemptUpsert) {
+		s.ClearReceiptID()
+	})
+}
+
+// SetDeadlineAt sets the "deadline_at" field.
+func (u *CaptureAuthAttemptUpsertBulk) SetDeadlineAt(v time.Time) *CaptureAuthAttemptUpsertBulk {
+	return u.Update(func(s *CaptureAuthAttemptUpsert) {
+		s.SetDeadlineAt(v)
+	})
+}
+
+// UpdateDeadlineAt sets the "deadline_at" field to the value that was provided on create.
+func (u *CaptureAuthAttemptUpsertBulk) UpdateDeadlineAt() *CaptureAuthAttemptUpsertBulk {
+	return u.Update(func(s *CaptureAuthAttemptUpsert) {
+		s.UpdateDeadlineAt()
+	})
+}
+
+// SetCompletedAt sets the "completed_at" field.
+func (u *CaptureAuthAttemptUpsertBulk) SetCompletedAt(v time.Time) *CaptureAuthAttemptUpsertBulk {
+	return u.Update(func(s *CaptureAuthAttemptUpsert) {
+		s.SetCompletedAt(v)
+	})
+}
+
+// UpdateCompletedAt sets the "completed_at" field to the value that was provided on create.
+func (u *CaptureAuthAttemptUpsertBulk) UpdateCompletedAt() *CaptureAuthAttemptUpsertBulk {
+	return u.Update(func(s *CaptureAuthAttemptUpsert) {
+		s.UpdateCompletedAt()
+	})
+}
+
+// ClearCompletedAt clears the value of the "completed_at" field.
+func (u *CaptureAuthAttemptUpsertBulk) ClearCompletedAt() *CaptureAuthAttemptUpsertBulk {
+	return u.Update(func(s *CaptureAuthAttemptUpsert) {
+		s.ClearCompletedAt()
+	})
+}
+
+// SetFailureCode sets the "failure_code" field.
+func (u *CaptureAuthAttemptUpsertBulk) SetFailureCode(v string) *CaptureAuthAttemptUpsertBulk {
+	return u.Update(func(s *CaptureAuthAttemptUpsert) {
+		s.SetFailureCode(v)
+	})
+}
+
+// UpdateFailureCode sets the "failure_code" field to the value that was provided on create.
+func (u *CaptureAuthAttemptUpsertBulk) UpdateFailureCode() *CaptureAuthAttemptUpsertBulk {
+	return u.Update(func(s *CaptureAuthAttemptUpsert) {
+		s.UpdateFailureCode()
+	})
+}
+
+// ClearFailureCode clears the value of the "failure_code" field.
+func (u *CaptureAuthAttemptUpsertBulk) ClearFailureCode() *CaptureAuthAttemptUpsertBulk {
+	return u.Update(func(s *CaptureAuthAttemptUpsert) {
+		s.ClearFailureCode()
+	})
+}
+
+// SetFenceToken sets the "fence_token" field.
+func (u *CaptureAuthAttemptUpsertBulk) SetFenceToken(v int64) *CaptureAuthAttemptUpsertBulk {
+	return u.Update(func(s *CaptureAuthAttemptUpsert) {
+		s.SetFenceToken(v)
+	})
+}
+
+// AddFenceToken adds v to the "fence_token" field.
+func (u *CaptureAuthAttemptUpsertBulk) AddFenceToken(v int64) *CaptureAuthAttemptUpsertBulk {
+	return u.Update(func(s *CaptureAuthAttemptUpsert) {
+		s.AddFenceToken(v)
+	})
+}
+
+// UpdateFenceToken sets the "fence_token" field to the value that was provided on create.
+func (u *CaptureAuthAttemptUpsertBulk) UpdateFenceToken() *CaptureAuthAttemptUpsertBulk {
+	return u.Update(func(s *CaptureAuthAttemptUpsert) {
+		s.UpdateFenceToken()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *CaptureAuthAttemptUpsertBulk) SetUpdatedAt(v time.Time) *CaptureAuthAttemptUpsertBulk {
+	return u.Update(func(s *CaptureAuthAttemptUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *CaptureAuthAttemptUpsertBulk) UpdateUpdatedAt() *CaptureAuthAttemptUpsertBulk {
+	return u.Update(func(s *CaptureAuthAttemptUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *CaptureAuthAttemptUpsertBulk) Exec(ctx context.Context) error {
+	if u.create.err != nil {
+		return u.create.err
+	}
+	for i, b := range u.create.builders {
+		if len(b.conflict) != 0 {
+			return fmt.Errorf("ent: OnConflict was set for builder %d. Set it on the CaptureAuthAttemptCreateBulk instead", i)
+		}
+	}
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for CaptureAuthAttemptCreateBulk.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *CaptureAuthAttemptUpsertBulk) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
 		panic(err)
 	}
 }

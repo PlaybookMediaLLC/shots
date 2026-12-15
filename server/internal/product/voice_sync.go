@@ -84,6 +84,7 @@ func becomesCurrent(origin voicetranscriptrevision.Origin, current *ent.VoiceTra
 // false on a replay. A new revision is parsed for a command proposal; a
 // failed parse never fails the write (the sweep retries it).
 func (c *Configuration) AddVoiceTranscript(ctx context.Context, actor Actor, noteID string, input AddVoiceTranscriptInput) (*VoiceTranscriptResult, bool, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if _, err := c.liveVoiceNote(ctx, actor, noteID); err != nil {
 		return nil, false, err
 	}
@@ -183,6 +184,7 @@ func (c *Configuration) AddVoiceTranscript(ctx context.Context, actor Actor, not
 // audited purge path (D1). A pending command proposal parsed from it is
 // withdrawn. Redacting again changes nothing.
 func (c *Configuration) RedactVoiceTranscript(ctx context.Context, actor Actor, noteID, revisionID string) (*VoiceTranscriptRevision, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if _, err := c.ownedVoiceNote(ctx, actor, noteID); err != nil {
 		return nil, err
 	}

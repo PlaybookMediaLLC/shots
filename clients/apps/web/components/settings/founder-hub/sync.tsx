@@ -1,7 +1,7 @@
 'use client'
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { founderHubCloudsyncStatusSchema } from 'screenshot-studio-backend-sdk'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -90,6 +90,32 @@ export function SettingsSync() {
     staleTime: Infinity,
     gcTime: 0,
   })
+  const scrubRecoveryCache = useCallback(() => {
+    queryClient.setQueriesData<{ configured?: boolean; recoveryKey?: string }>(
+      { queryKey: ['founder-hub-cloudsync-recovery'] },
+      (previous) => (previous ? { configured: previous.configured } : undefined)
+    )
+  }, [queryClient])
+
+  useEffect(() => {
+    return () => {
+      scrubRecoveryCache()
+      queryClient.removeQueries({ queryKey: ['founder-hub-cloudsync-recovery'] })
+    }
+  }, [queryClient, scrubRecoveryCache])
+
+  const handleRecoveryOpenChange = (open: boolean) => {
+    if (!open && (action.isPending || requestRecovery.isPending)) return
+    setRecoveryOpen(open)
+    if (!open) {
+      setRecoveryInput('')
+      setRecoveryError(null)
+      setRecoveryRequest(undefined)
+      requestRecovery.reset()
+      scrubRecoveryCache()
+    }
+  }
+
   const requestLog = useMutation({
     mutationFn: async () => {
       if (!device?.report.autoFormatKey) throw new Error('Secure log access is unavailable.')
@@ -338,28 +364,7 @@ export function SettingsSync() {
               </p>
             )}
           </section>
-          <Dialog
-            open={recoveryOpen}
-            onOpenChange={(open) => {
-              if (!open && (action.isPending || requestRecovery.isPending)) return
-              setRecoveryOpen(open)
-              if (!open) {
-                setRecoveryInput('')
-                setRecoveryError(null)
-                setRecoveryRequest(undefined)
-                requestRecovery.reset()
-                queryClient.setQueryData(
-                  [
-                    'founder-hub-cloudsync-recovery',
-                    action.userId,
-                    device?.deviceId,
-                    action.commandId,
-                  ],
-                  recoveryResult.data ? { configured: recoveryResult.data.configured } : undefined
-                )
-              }
-            }}
-          >
+          <Dialog open={recoveryOpen} onOpenChange={handleRecoveryOpenChange}>
             <DialogContent className="max-w-md">
               <DialogHeader>
                 <DialogTitle>Sync recovery key</DialogTitle>
@@ -466,7 +471,7 @@ export function SettingsSync() {
                 <Button
                   variant="outline"
                   disabled={action.isPending || requestRecovery.isPending}
-                  onClick={() => setRecoveryOpen(false)}
+                  onClick={() => handleRecoveryOpenChange(false)}
                 >
                   Close
                 </Button>

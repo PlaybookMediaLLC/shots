@@ -46,12 +46,14 @@ type QueryRecorder struct {
 }
 
 // NewRecordedClient returns an Ent client sharing d.SQL whose queries,
-// mutations, and transactions are recorded. Closing the returned client is a
-// no-op so callers retain ownership of d.Close().
-func NewRecordedClient(d *database.Database) (*ent.Client, *QueryRecorder) {
+// mutations, and transactions are recorded. It constructs the client via the
+// canonical database.NewClient factory so tests run the same runtime hooks,
+// interceptors, and privacy pipeline as production. Closing the returned client
+// is a no-op so callers retain ownership of d.Close().
+func NewRecordedClient(d *database.Database, opts ...database.ClientOption) (*ent.Client, *QueryRecorder) {
 	base := entsql.OpenDB(dialect.Postgres, d.SQL)
 	driver, recorder := NewRecordingDriver(nonClosingDriver{Driver: base})
-	return ent.NewClient(ent.Driver(driver)), recorder
+	return database.NewClient(driver, opts...), recorder
 }
 
 // NewRecordingDriver wraps a dialect.Driver so every Query, Exec, and

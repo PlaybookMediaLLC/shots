@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"entgo.io/ent/dialect/sql"
+	"entgo.io/ent/dialect/sql/sqlgraph"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/predicate"
 )
 
@@ -767,6 +768,52 @@ func BaselineCaptureIDEqualFold(v string) predicate.SurfaceCapture {
 // BaselineCaptureIDContainsFold applies the ContainsFold predicate on the "baseline_capture_id" field.
 func BaselineCaptureIDContainsFold(v string) predicate.SurfaceCapture {
 	return predicate.SurfaceCapture(sql.FieldContainsFold(FieldBaselineCaptureID, v))
+}
+
+// HasSurface applies the HasEdge predicate on the "surface" edge.
+func HasSurface() predicate.SurfaceCapture {
+	return predicate.SurfaceCapture(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, SurfaceTable, SurfaceColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasSurfaceWith applies the HasEdge predicate on the "surface" edge with a given conditions (other predicates).
+func HasSurfaceWith(preds ...predicate.ProductSurface) predicate.SurfaceCapture {
+	return predicate.SurfaceCapture(func(s *sql.Selector) {
+		step := newSurfaceStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
+}
+
+// HasAsset applies the HasEdge predicate on the "asset" edge.
+func HasAsset() predicate.SurfaceCapture {
+	return predicate.SurfaceCapture(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, AssetTable, AssetColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasAssetWith applies the HasEdge predicate on the "asset" edge with a given conditions (other predicates).
+func HasAssetWith(preds ...predicate.Asset) predicate.SurfaceCapture {
+	return predicate.SurfaceCapture(func(s *sql.Selector) {
+		step := newAssetStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
 }
 
 // And groups predicates with the AND operator between them.

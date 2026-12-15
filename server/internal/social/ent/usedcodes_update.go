@@ -30,20 +30,6 @@ func (_u *UsedCodesUpdate) Where(ps ...predicate.UsedCodes) *UsedCodesUpdate {
 	return _u
 }
 
-// SetCode sets the "code" field.
-func (_u *UsedCodesUpdate) SetCode(v string) *UsedCodesUpdate {
-	_u.mutation.SetCode(v)
-	return _u
-}
-
-// SetNillableCode sets the "code" field if the given value is not nil.
-func (_u *UsedCodesUpdate) SetNillableCode(v *string) *UsedCodesUpdate {
-	if v != nil {
-		_u.SetCode(*v)
-	}
-	return _u
-}
-
 // SetOrgID sets the "org_id" field.
 func (_u *UsedCodesUpdate) SetOrgID(v string) *UsedCodesUpdate {
 	_u.mutation.SetOrgID(v)
@@ -61,6 +47,20 @@ func (_u *UsedCodesUpdate) SetNillableOrgID(v *string) *UsedCodesUpdate {
 // SetUpdatedAt sets the "updated_at" field.
 func (_u *UsedCodesUpdate) SetUpdatedAt(v time.Time) *UsedCodesUpdate {
 	_u.mutation.SetUpdatedAt(v)
+	return _u
+}
+
+// SetCode sets the "code" field.
+func (_u *UsedCodesUpdate) SetCode(v string) *UsedCodesUpdate {
+	_u.mutation.SetCode(v)
+	return _u
+}
+
+// SetNillableCode sets the "code" field if the given value is not nil.
+func (_u *UsedCodesUpdate) SetNillableCode(v *string) *UsedCodesUpdate {
+	if v != nil {
+		_u.SetCode(*v)
+	}
 	return _u
 }
 
@@ -88,7 +88,9 @@ func (_u *UsedCodesUpdate) ClearOrganization() *UsedCodesUpdate {
 
 // Save executes the query and returns the number of nodes affected by the update operation.
 func (_u *UsedCodesUpdate) Save(ctx context.Context) (int, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return 0, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -115,11 +117,15 @@ func (_u *UsedCodesUpdate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *UsedCodesUpdate) defaults() {
+func (_u *UsedCodesUpdate) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if usedcodes.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized usedcodes.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := usedcodes.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -148,11 +154,11 @@ func (_u *UsedCodesUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 			}
 		}
 	}
-	if value, ok := _u.mutation.Code(); ok {
-		_spec.SetField(usedcodes.FieldCode, field.TypeString, value)
-	}
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(usedcodes.FieldUpdatedAt, field.TypeTime, value)
+	}
+	if value, ok := _u.mutation.Code(); ok {
+		_spec.SetField(usedcodes.FieldCode, field.TypeString, value)
 	}
 	if _u.mutation.OrganizationCleared() {
 		edge := &sqlgraph.EdgeSpec{
@@ -205,20 +211,6 @@ type UsedCodesUpdateOne struct {
 	modifiers []func(*sql.UpdateBuilder)
 }
 
-// SetCode sets the "code" field.
-func (_u *UsedCodesUpdateOne) SetCode(v string) *UsedCodesUpdateOne {
-	_u.mutation.SetCode(v)
-	return _u
-}
-
-// SetNillableCode sets the "code" field if the given value is not nil.
-func (_u *UsedCodesUpdateOne) SetNillableCode(v *string) *UsedCodesUpdateOne {
-	if v != nil {
-		_u.SetCode(*v)
-	}
-	return _u
-}
-
 // SetOrgID sets the "org_id" field.
 func (_u *UsedCodesUpdateOne) SetOrgID(v string) *UsedCodesUpdateOne {
 	_u.mutation.SetOrgID(v)
@@ -236,6 +228,20 @@ func (_u *UsedCodesUpdateOne) SetNillableOrgID(v *string) *UsedCodesUpdateOne {
 // SetUpdatedAt sets the "updated_at" field.
 func (_u *UsedCodesUpdateOne) SetUpdatedAt(v time.Time) *UsedCodesUpdateOne {
 	_u.mutation.SetUpdatedAt(v)
+	return _u
+}
+
+// SetCode sets the "code" field.
+func (_u *UsedCodesUpdateOne) SetCode(v string) *UsedCodesUpdateOne {
+	_u.mutation.SetCode(v)
+	return _u
+}
+
+// SetNillableCode sets the "code" field if the given value is not nil.
+func (_u *UsedCodesUpdateOne) SetNillableCode(v *string) *UsedCodesUpdateOne {
+	if v != nil {
+		_u.SetCode(*v)
+	}
 	return _u
 }
 
@@ -276,7 +282,9 @@ func (_u *UsedCodesUpdateOne) Select(field string, fields ...string) *UsedCodesU
 
 // Save executes the query and returns the updated UsedCodes entity.
 func (_u *UsedCodesUpdateOne) Save(ctx context.Context) (*UsedCodes, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -303,11 +311,15 @@ func (_u *UsedCodesUpdateOne) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *UsedCodesUpdateOne) defaults() {
+func (_u *UsedCodesUpdateOne) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if usedcodes.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized usedcodes.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := usedcodes.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -353,11 +365,11 @@ func (_u *UsedCodesUpdateOne) sqlSave(ctx context.Context) (_node *UsedCodes, er
 			}
 		}
 	}
-	if value, ok := _u.mutation.Code(); ok {
-		_spec.SetField(usedcodes.FieldCode, field.TypeString, value)
-	}
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(usedcodes.FieldUpdatedAt, field.TypeTime, value)
+	}
+	if value, ok := _u.mutation.Code(); ok {
+		_spec.SetField(usedcodes.FieldCode, field.TypeString, value)
 	}
 	if _u.mutation.OrganizationCleared() {
 		edge := &sqlgraph.EdgeSpec{

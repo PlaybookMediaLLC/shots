@@ -18,8 +18,9 @@ import (
 // AuditRetentionPolicyUpdate is the builder for updating AuditRetentionPolicy entities.
 type AuditRetentionPolicyUpdate struct {
 	config
-	hooks    []Hook
-	mutation *AuditRetentionPolicyMutation
+	hooks     []Hook
+	mutation  *AuditRetentionPolicyMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the AuditRetentionPolicyUpdate builder.
@@ -76,7 +77,9 @@ func (_u *AuditRetentionPolicyUpdate) Mutation() *AuditRetentionPolicyMutation {
 
 // Save executes the query and returns the number of nodes affected by the update operation.
 func (_u *AuditRetentionPolicyUpdate) Save(ctx context.Context) (int, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return 0, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -103,11 +106,21 @@ func (_u *AuditRetentionPolicyUpdate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *AuditRetentionPolicyUpdate) defaults() {
+func (_u *AuditRetentionPolicyUpdate) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if auditretentionpolicy.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized auditretentionpolicy.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := auditretentionpolicy.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
+}
+
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *AuditRetentionPolicyUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *AuditRetentionPolicyUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
 }
 
 func (_u *AuditRetentionPolicyUpdate) sqlSave(ctx context.Context) (_node int, err error) {
@@ -131,6 +144,7 @@ func (_u *AuditRetentionPolicyUpdate) sqlSave(ctx context.Context) (_node int, e
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(auditretentionpolicy.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{auditretentionpolicy.Label}
@@ -146,9 +160,10 @@ func (_u *AuditRetentionPolicyUpdate) sqlSave(ctx context.Context) (_node int, e
 // AuditRetentionPolicyUpdateOne is the builder for updating a single AuditRetentionPolicy entity.
 type AuditRetentionPolicyUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *AuditRetentionPolicyMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *AuditRetentionPolicyMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // SetRetentionDays sets the "retention_days" field.
@@ -212,7 +227,9 @@ func (_u *AuditRetentionPolicyUpdateOne) Select(field string, fields ...string) 
 
 // Save executes the query and returns the updated AuditRetentionPolicy entity.
 func (_u *AuditRetentionPolicyUpdateOne) Save(ctx context.Context) (*AuditRetentionPolicy, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -239,11 +256,21 @@ func (_u *AuditRetentionPolicyUpdateOne) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *AuditRetentionPolicyUpdateOne) defaults() {
+func (_u *AuditRetentionPolicyUpdateOne) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if auditretentionpolicy.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized auditretentionpolicy.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := auditretentionpolicy.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
+}
+
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *AuditRetentionPolicyUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *AuditRetentionPolicyUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
 }
 
 func (_u *AuditRetentionPolicyUpdateOne) sqlSave(ctx context.Context) (_node *AuditRetentionPolicy, err error) {
@@ -284,6 +311,7 @@ func (_u *AuditRetentionPolicyUpdateOne) sqlSave(ctx context.Context) (_node *Au
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(auditretentionpolicy.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &AuditRetentionPolicy{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

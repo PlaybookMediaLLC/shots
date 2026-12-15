@@ -8,9 +8,13 @@ import (
 	"fmt"
 	"time"
 
+	"entgo.io/ent/dialect"
+	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/voiceaudiorun"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/voicenote"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/voicetranscriptrevision"
 )
 
 // VoiceNoteCreate is the builder for creating a VoiceNote entity.
@@ -18,6 +22,7 @@ type VoiceNoteCreate struct {
 	config
 	mutation *VoiceNoteMutation
 	hooks    []Hook
+	conflict []sql.ConflictOption
 }
 
 // SetOrganizationID sets the "organization_id" field.
@@ -224,6 +229,41 @@ func (_c *VoiceNoteCreate) SetID(v string) *VoiceNoteCreate {
 	return _c
 }
 
+// AddTranscriptRevisionIDs adds the "transcript_revisions" edge to the VoiceTranscriptRevision entity by IDs.
+func (_c *VoiceNoteCreate) AddTranscriptRevisionIDs(ids ...string) *VoiceNoteCreate {
+	_c.mutation.AddTranscriptRevisionIDs(ids...)
+	return _c
+}
+
+// AddTranscriptRevisions adds the "transcript_revisions" edges to the VoiceTranscriptRevision entity.
+func (_c *VoiceNoteCreate) AddTranscriptRevisions(v ...*VoiceTranscriptRevision) *VoiceNoteCreate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddTranscriptRevisionIDs(ids...)
+}
+
+// SetCurrentTranscriptRevision sets the "current_transcript_revision" edge to the VoiceTranscriptRevision entity.
+func (_c *VoiceNoteCreate) SetCurrentTranscriptRevision(v *VoiceTranscriptRevision) *VoiceNoteCreate {
+	return _c.SetCurrentTranscriptRevisionID(v.ID)
+}
+
+// AddAudioRunIDs adds the "audio_runs" edge to the VoiceAudioRun entity by IDs.
+func (_c *VoiceNoteCreate) AddAudioRunIDs(ids ...string) *VoiceNoteCreate {
+	_c.mutation.AddAudioRunIDs(ids...)
+	return _c
+}
+
+// AddAudioRuns adds the "audio_runs" edges to the VoiceAudioRun entity.
+func (_c *VoiceNoteCreate) AddAudioRuns(v ...*VoiceAudioRun) *VoiceNoteCreate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddAudioRunIDs(ids...)
+}
+
 // Mutation returns the VoiceNoteMutation object of the builder.
 func (_c *VoiceNoteCreate) Mutation() *VoiceNoteMutation {
 	return _c.mutation
@@ -231,7 +271,9 @@ func (_c *VoiceNoteCreate) Mutation() *VoiceNoteMutation {
 
 // Save creates the VoiceNote in the database.
 func (_c *VoiceNoteCreate) Save(ctx context.Context) (*VoiceNote, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -258,12 +300,15 @@ func (_c *VoiceNoteCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *VoiceNoteCreate) defaults() {
+func (_c *VoiceNoteCreate) defaults() error {
 	if _, ok := _c.mutation.Title(); !ok {
 		v := voicenote.DefaultTitle
 		_c.mutation.SetTitle(v)
 	}
 	if _, ok := _c.mutation.ReceivedAt(); !ok {
+		if voicenote.DefaultReceivedAt == nil {
+			return fmt.Errorf("ent: uninitialized voicenote.DefaultReceivedAt (forgotten import ent/runtime?)")
+		}
 		v := voicenote.DefaultReceivedAt()
 		_c.mutation.SetReceivedAt(v)
 	}
@@ -276,13 +321,20 @@ func (_c *VoiceNoteCreate) defaults() {
 		_c.mutation.SetRevision(v)
 	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if voicenote.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized voicenote.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := voicenote.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
 	if _, ok := _c.mutation.UpdatedAt(); !ok {
+		if voicenote.DefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized voicenote.DefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := voicenote.DefaultUpdatedAt()
 		_c.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -351,6 +403,7 @@ func (_c *VoiceNoteCreate) createSpec() (*VoiceNote, *sqlgraph.CreateSpec) {
 		_node = &VoiceNote{config: _c.config}
 		_spec = sqlgraph.NewCreateSpec(voicenote.Table, sqlgraph.NewFieldSpec(voicenote.FieldID, field.TypeString))
 	)
+	_spec.OnConflict = _c.conflict
 	if id, ok := _c.mutation.ID(); ok {
 		_node.ID = id
 		_spec.ID.Value = id
@@ -403,10 +456,6 @@ func (_c *VoiceNoteCreate) createSpec() (*VoiceNote, *sqlgraph.CreateSpec) {
 		_spec.SetField(voicenote.FieldRevision, field.TypeInt, value)
 		_node.Revision = value
 	}
-	if value, ok := _c.mutation.CurrentTranscriptRevisionID(); ok {
-		_spec.SetField(voicenote.FieldCurrentTranscriptRevisionID, field.TypeString, value)
-		_node.CurrentTranscriptRevisionID = &value
-	}
 	if value, ok := _c.mutation.DeletedAt(); ok {
 		_spec.SetField(voicenote.FieldDeletedAt, field.TypeTime, value)
 		_node.DeletedAt = &value
@@ -423,7 +472,576 @@ func (_c *VoiceNoteCreate) createSpec() (*VoiceNote, *sqlgraph.CreateSpec) {
 		_spec.SetField(voicenote.FieldUpdatedAt, field.TypeTime, value)
 		_node.UpdatedAt = value
 	}
+	if nodes := _c.mutation.TranscriptRevisionsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   voicenote.TranscriptRevisionsTable,
+			Columns: []string{voicenote.TranscriptRevisionsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(voicetranscriptrevision.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.CurrentTranscriptRevisionIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: false,
+			Table:   voicenote.CurrentTranscriptRevisionTable,
+			Columns: []string{voicenote.CurrentTranscriptRevisionColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(voicetranscriptrevision.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_node.CurrentTranscriptRevisionID = &nodes[0]
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.AudioRunsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   voicenote.AudioRunsTable,
+			Columns: []string{voicenote.AudioRunsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(voiceaudiorun.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
 	return _node, _spec
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.VoiceNote.Create().
+//		SetOrganizationID(v).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.VoiceNoteUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *VoiceNoteCreate) OnConflict(opts ...sql.ConflictOption) *VoiceNoteUpsertOne {
+	_c.conflict = opts
+	return &VoiceNoteUpsertOne{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.VoiceNote.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *VoiceNoteCreate) OnConflictColumns(columns ...string) *VoiceNoteUpsertOne {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &VoiceNoteUpsertOne{
+		create: _c,
+	}
+}
+
+type (
+	// VoiceNoteUpsertOne is the builder for "upsert"-ing
+	//  one VoiceNote node.
+	VoiceNoteUpsertOne struct {
+		create *VoiceNoteCreate
+	}
+
+	// VoiceNoteUpsert is the "OnConflict" setter.
+	VoiceNoteUpsert struct {
+		*sql.UpdateSet
+	}
+)
+
+// SetTitle sets the "title" field.
+func (u *VoiceNoteUpsert) SetTitle(v string) *VoiceNoteUpsert {
+	u.Set(voicenote.FieldTitle, v)
+	return u
+}
+
+// UpdateTitle sets the "title" field to the value that was provided on create.
+func (u *VoiceNoteUpsert) UpdateTitle() *VoiceNoteUpsert {
+	u.SetExcluded(voicenote.FieldTitle)
+	return u
+}
+
+// SetProjectID sets the "project_id" field.
+func (u *VoiceNoteUpsert) SetProjectID(v string) *VoiceNoteUpsert {
+	u.Set(voicenote.FieldProjectID, v)
+	return u
+}
+
+// UpdateProjectID sets the "project_id" field to the value that was provided on create.
+func (u *VoiceNoteUpsert) UpdateProjectID() *VoiceNoteUpsert {
+	u.SetExcluded(voicenote.FieldProjectID)
+	return u
+}
+
+// ClearProjectID clears the value of the "project_id" field.
+func (u *VoiceNoteUpsert) ClearProjectID() *VoiceNoteUpsert {
+	u.SetNull(voicenote.FieldProjectID)
+	return u
+}
+
+// SetLocale sets the "locale" field.
+func (u *VoiceNoteUpsert) SetLocale(v string) *VoiceNoteUpsert {
+	u.Set(voicenote.FieldLocale, v)
+	return u
+}
+
+// UpdateLocale sets the "locale" field to the value that was provided on create.
+func (u *VoiceNoteUpsert) UpdateLocale() *VoiceNoteUpsert {
+	u.SetExcluded(voicenote.FieldLocale)
+	return u
+}
+
+// ClearLocale clears the value of the "locale" field.
+func (u *VoiceNoteUpsert) ClearLocale() *VoiceNoteUpsert {
+	u.SetNull(voicenote.FieldLocale)
+	return u
+}
+
+// SetDurationMs sets the "duration_ms" field.
+func (u *VoiceNoteUpsert) SetDurationMs(v int) *VoiceNoteUpsert {
+	u.Set(voicenote.FieldDurationMs, v)
+	return u
+}
+
+// UpdateDurationMs sets the "duration_ms" field to the value that was provided on create.
+func (u *VoiceNoteUpsert) UpdateDurationMs() *VoiceNoteUpsert {
+	u.SetExcluded(voicenote.FieldDurationMs)
+	return u
+}
+
+// AddDurationMs adds v to the "duration_ms" field.
+func (u *VoiceNoteUpsert) AddDurationMs(v int) *VoiceNoteUpsert {
+	u.Add(voicenote.FieldDurationMs, v)
+	return u
+}
+
+// ClearDurationMs clears the value of the "duration_ms" field.
+func (u *VoiceNoteUpsert) ClearDurationMs() *VoiceNoteUpsert {
+	u.SetNull(voicenote.FieldDurationMs)
+	return u
+}
+
+// SetAudioUploadConsent sets the "audio_upload_consent" field.
+func (u *VoiceNoteUpsert) SetAudioUploadConsent(v bool) *VoiceNoteUpsert {
+	u.Set(voicenote.FieldAudioUploadConsent, v)
+	return u
+}
+
+// UpdateAudioUploadConsent sets the "audio_upload_consent" field to the value that was provided on create.
+func (u *VoiceNoteUpsert) UpdateAudioUploadConsent() *VoiceNoteUpsert {
+	u.SetExcluded(voicenote.FieldAudioUploadConsent)
+	return u
+}
+
+// SetRevision sets the "revision" field.
+func (u *VoiceNoteUpsert) SetRevision(v int) *VoiceNoteUpsert {
+	u.Set(voicenote.FieldRevision, v)
+	return u
+}
+
+// UpdateRevision sets the "revision" field to the value that was provided on create.
+func (u *VoiceNoteUpsert) UpdateRevision() *VoiceNoteUpsert {
+	u.SetExcluded(voicenote.FieldRevision)
+	return u
+}
+
+// AddRevision adds v to the "revision" field.
+func (u *VoiceNoteUpsert) AddRevision(v int) *VoiceNoteUpsert {
+	u.Add(voicenote.FieldRevision, v)
+	return u
+}
+
+// SetCurrentTranscriptRevisionID sets the "current_transcript_revision_id" field.
+func (u *VoiceNoteUpsert) SetCurrentTranscriptRevisionID(v string) *VoiceNoteUpsert {
+	u.Set(voicenote.FieldCurrentTranscriptRevisionID, v)
+	return u
+}
+
+// UpdateCurrentTranscriptRevisionID sets the "current_transcript_revision_id" field to the value that was provided on create.
+func (u *VoiceNoteUpsert) UpdateCurrentTranscriptRevisionID() *VoiceNoteUpsert {
+	u.SetExcluded(voicenote.FieldCurrentTranscriptRevisionID)
+	return u
+}
+
+// ClearCurrentTranscriptRevisionID clears the value of the "current_transcript_revision_id" field.
+func (u *VoiceNoteUpsert) ClearCurrentTranscriptRevisionID() *VoiceNoteUpsert {
+	u.SetNull(voicenote.FieldCurrentTranscriptRevisionID)
+	return u
+}
+
+// SetDeletedAt sets the "deleted_at" field.
+func (u *VoiceNoteUpsert) SetDeletedAt(v time.Time) *VoiceNoteUpsert {
+	u.Set(voicenote.FieldDeletedAt, v)
+	return u
+}
+
+// UpdateDeletedAt sets the "deleted_at" field to the value that was provided on create.
+func (u *VoiceNoteUpsert) UpdateDeletedAt() *VoiceNoteUpsert {
+	u.SetExcluded(voicenote.FieldDeletedAt)
+	return u
+}
+
+// ClearDeletedAt clears the value of the "deleted_at" field.
+func (u *VoiceNoteUpsert) ClearDeletedAt() *VoiceNoteUpsert {
+	u.SetNull(voicenote.FieldDeletedAt)
+	return u
+}
+
+// SetOwnerRemovedAt sets the "owner_removed_at" field.
+func (u *VoiceNoteUpsert) SetOwnerRemovedAt(v time.Time) *VoiceNoteUpsert {
+	u.Set(voicenote.FieldOwnerRemovedAt, v)
+	return u
+}
+
+// UpdateOwnerRemovedAt sets the "owner_removed_at" field to the value that was provided on create.
+func (u *VoiceNoteUpsert) UpdateOwnerRemovedAt() *VoiceNoteUpsert {
+	u.SetExcluded(voicenote.FieldOwnerRemovedAt)
+	return u
+}
+
+// ClearOwnerRemovedAt clears the value of the "owner_removed_at" field.
+func (u *VoiceNoteUpsert) ClearOwnerRemovedAt() *VoiceNoteUpsert {
+	u.SetNull(voicenote.FieldOwnerRemovedAt)
+	return u
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *VoiceNoteUpsert) SetUpdatedAt(v time.Time) *VoiceNoteUpsert {
+	u.Set(voicenote.FieldUpdatedAt, v)
+	return u
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *VoiceNoteUpsert) UpdateUpdatedAt() *VoiceNoteUpsert {
+	u.SetExcluded(voicenote.FieldUpdatedAt)
+	return u
+}
+
+// UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
+// Using this option is equivalent to using:
+//
+//	client.VoiceNote.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(voicenote.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *VoiceNoteUpsertOne) UpdateNewValues() *VoiceNoteUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		if _, exists := u.create.mutation.ID(); exists {
+			s.SetIgnore(voicenote.FieldID)
+		}
+		if _, exists := u.create.mutation.OrganizationID(); exists {
+			s.SetIgnore(voicenote.FieldOrganizationID)
+		}
+		if _, exists := u.create.mutation.OwnerUserID(); exists {
+			s.SetIgnore(voicenote.FieldOwnerUserID)
+		}
+		if _, exists := u.create.mutation.ClientNoteID(); exists {
+			s.SetIgnore(voicenote.FieldClientNoteID)
+		}
+		if _, exists := u.create.mutation.RecordedAt(); exists {
+			s.SetIgnore(voicenote.FieldRecordedAt)
+		}
+		if _, exists := u.create.mutation.RecordedTimeZone(); exists {
+			s.SetIgnore(voicenote.FieldRecordedTimeZone)
+		}
+		if _, exists := u.create.mutation.ReceivedAt(); exists {
+			s.SetIgnore(voicenote.FieldReceivedAt)
+		}
+		if _, exists := u.create.mutation.CreatedAt(); exists {
+			s.SetIgnore(voicenote.FieldCreatedAt)
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.VoiceNote.Create().
+//	    OnConflict(sql.ResolveWithIgnore()).
+//	    Exec(ctx)
+func (u *VoiceNoteUpsertOne) Ignore() *VoiceNoteUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *VoiceNoteUpsertOne) DoNothing() *VoiceNoteUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the VoiceNoteCreate.OnConflict
+// documentation for more info.
+func (u *VoiceNoteUpsertOne) Update(set func(*VoiceNoteUpsert)) *VoiceNoteUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&VoiceNoteUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetTitle sets the "title" field.
+func (u *VoiceNoteUpsertOne) SetTitle(v string) *VoiceNoteUpsertOne {
+	return u.Update(func(s *VoiceNoteUpsert) {
+		s.SetTitle(v)
+	})
+}
+
+// UpdateTitle sets the "title" field to the value that was provided on create.
+func (u *VoiceNoteUpsertOne) UpdateTitle() *VoiceNoteUpsertOne {
+	return u.Update(func(s *VoiceNoteUpsert) {
+		s.UpdateTitle()
+	})
+}
+
+// SetProjectID sets the "project_id" field.
+func (u *VoiceNoteUpsertOne) SetProjectID(v string) *VoiceNoteUpsertOne {
+	return u.Update(func(s *VoiceNoteUpsert) {
+		s.SetProjectID(v)
+	})
+}
+
+// UpdateProjectID sets the "project_id" field to the value that was provided on create.
+func (u *VoiceNoteUpsertOne) UpdateProjectID() *VoiceNoteUpsertOne {
+	return u.Update(func(s *VoiceNoteUpsert) {
+		s.UpdateProjectID()
+	})
+}
+
+// ClearProjectID clears the value of the "project_id" field.
+func (u *VoiceNoteUpsertOne) ClearProjectID() *VoiceNoteUpsertOne {
+	return u.Update(func(s *VoiceNoteUpsert) {
+		s.ClearProjectID()
+	})
+}
+
+// SetLocale sets the "locale" field.
+func (u *VoiceNoteUpsertOne) SetLocale(v string) *VoiceNoteUpsertOne {
+	return u.Update(func(s *VoiceNoteUpsert) {
+		s.SetLocale(v)
+	})
+}
+
+// UpdateLocale sets the "locale" field to the value that was provided on create.
+func (u *VoiceNoteUpsertOne) UpdateLocale() *VoiceNoteUpsertOne {
+	return u.Update(func(s *VoiceNoteUpsert) {
+		s.UpdateLocale()
+	})
+}
+
+// ClearLocale clears the value of the "locale" field.
+func (u *VoiceNoteUpsertOne) ClearLocale() *VoiceNoteUpsertOne {
+	return u.Update(func(s *VoiceNoteUpsert) {
+		s.ClearLocale()
+	})
+}
+
+// SetDurationMs sets the "duration_ms" field.
+func (u *VoiceNoteUpsertOne) SetDurationMs(v int) *VoiceNoteUpsertOne {
+	return u.Update(func(s *VoiceNoteUpsert) {
+		s.SetDurationMs(v)
+	})
+}
+
+// AddDurationMs adds v to the "duration_ms" field.
+func (u *VoiceNoteUpsertOne) AddDurationMs(v int) *VoiceNoteUpsertOne {
+	return u.Update(func(s *VoiceNoteUpsert) {
+		s.AddDurationMs(v)
+	})
+}
+
+// UpdateDurationMs sets the "duration_ms" field to the value that was provided on create.
+func (u *VoiceNoteUpsertOne) UpdateDurationMs() *VoiceNoteUpsertOne {
+	return u.Update(func(s *VoiceNoteUpsert) {
+		s.UpdateDurationMs()
+	})
+}
+
+// ClearDurationMs clears the value of the "duration_ms" field.
+func (u *VoiceNoteUpsertOne) ClearDurationMs() *VoiceNoteUpsertOne {
+	return u.Update(func(s *VoiceNoteUpsert) {
+		s.ClearDurationMs()
+	})
+}
+
+// SetAudioUploadConsent sets the "audio_upload_consent" field.
+func (u *VoiceNoteUpsertOne) SetAudioUploadConsent(v bool) *VoiceNoteUpsertOne {
+	return u.Update(func(s *VoiceNoteUpsert) {
+		s.SetAudioUploadConsent(v)
+	})
+}
+
+// UpdateAudioUploadConsent sets the "audio_upload_consent" field to the value that was provided on create.
+func (u *VoiceNoteUpsertOne) UpdateAudioUploadConsent() *VoiceNoteUpsertOne {
+	return u.Update(func(s *VoiceNoteUpsert) {
+		s.UpdateAudioUploadConsent()
+	})
+}
+
+// SetRevision sets the "revision" field.
+func (u *VoiceNoteUpsertOne) SetRevision(v int) *VoiceNoteUpsertOne {
+	return u.Update(func(s *VoiceNoteUpsert) {
+		s.SetRevision(v)
+	})
+}
+
+// AddRevision adds v to the "revision" field.
+func (u *VoiceNoteUpsertOne) AddRevision(v int) *VoiceNoteUpsertOne {
+	return u.Update(func(s *VoiceNoteUpsert) {
+		s.AddRevision(v)
+	})
+}
+
+// UpdateRevision sets the "revision" field to the value that was provided on create.
+func (u *VoiceNoteUpsertOne) UpdateRevision() *VoiceNoteUpsertOne {
+	return u.Update(func(s *VoiceNoteUpsert) {
+		s.UpdateRevision()
+	})
+}
+
+// SetCurrentTranscriptRevisionID sets the "current_transcript_revision_id" field.
+func (u *VoiceNoteUpsertOne) SetCurrentTranscriptRevisionID(v string) *VoiceNoteUpsertOne {
+	return u.Update(func(s *VoiceNoteUpsert) {
+		s.SetCurrentTranscriptRevisionID(v)
+	})
+}
+
+// UpdateCurrentTranscriptRevisionID sets the "current_transcript_revision_id" field to the value that was provided on create.
+func (u *VoiceNoteUpsertOne) UpdateCurrentTranscriptRevisionID() *VoiceNoteUpsertOne {
+	return u.Update(func(s *VoiceNoteUpsert) {
+		s.UpdateCurrentTranscriptRevisionID()
+	})
+}
+
+// ClearCurrentTranscriptRevisionID clears the value of the "current_transcript_revision_id" field.
+func (u *VoiceNoteUpsertOne) ClearCurrentTranscriptRevisionID() *VoiceNoteUpsertOne {
+	return u.Update(func(s *VoiceNoteUpsert) {
+		s.ClearCurrentTranscriptRevisionID()
+	})
+}
+
+// SetDeletedAt sets the "deleted_at" field.
+func (u *VoiceNoteUpsertOne) SetDeletedAt(v time.Time) *VoiceNoteUpsertOne {
+	return u.Update(func(s *VoiceNoteUpsert) {
+		s.SetDeletedAt(v)
+	})
+}
+
+// UpdateDeletedAt sets the "deleted_at" field to the value that was provided on create.
+func (u *VoiceNoteUpsertOne) UpdateDeletedAt() *VoiceNoteUpsertOne {
+	return u.Update(func(s *VoiceNoteUpsert) {
+		s.UpdateDeletedAt()
+	})
+}
+
+// ClearDeletedAt clears the value of the "deleted_at" field.
+func (u *VoiceNoteUpsertOne) ClearDeletedAt() *VoiceNoteUpsertOne {
+	return u.Update(func(s *VoiceNoteUpsert) {
+		s.ClearDeletedAt()
+	})
+}
+
+// SetOwnerRemovedAt sets the "owner_removed_at" field.
+func (u *VoiceNoteUpsertOne) SetOwnerRemovedAt(v time.Time) *VoiceNoteUpsertOne {
+	return u.Update(func(s *VoiceNoteUpsert) {
+		s.SetOwnerRemovedAt(v)
+	})
+}
+
+// UpdateOwnerRemovedAt sets the "owner_removed_at" field to the value that was provided on create.
+func (u *VoiceNoteUpsertOne) UpdateOwnerRemovedAt() *VoiceNoteUpsertOne {
+	return u.Update(func(s *VoiceNoteUpsert) {
+		s.UpdateOwnerRemovedAt()
+	})
+}
+
+// ClearOwnerRemovedAt clears the value of the "owner_removed_at" field.
+func (u *VoiceNoteUpsertOne) ClearOwnerRemovedAt() *VoiceNoteUpsertOne {
+	return u.Update(func(s *VoiceNoteUpsert) {
+		s.ClearOwnerRemovedAt()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *VoiceNoteUpsertOne) SetUpdatedAt(v time.Time) *VoiceNoteUpsertOne {
+	return u.Update(func(s *VoiceNoteUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *VoiceNoteUpsertOne) UpdateUpdatedAt() *VoiceNoteUpsertOne {
+	return u.Update(func(s *VoiceNoteUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *VoiceNoteUpsertOne) Exec(ctx context.Context) error {
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for VoiceNoteCreate.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *VoiceNoteUpsertOne) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// Exec executes the UPSERT query and returns the inserted/updated ID.
+func (u *VoiceNoteUpsertOne) ID(ctx context.Context) (id string, err error) {
+	if u.create.driver.Dialect() == dialect.MySQL {
+		// In case of "ON CONFLICT", there is no way to get back non-numeric ID
+		// fields from the database since MySQL does not support the RETURNING clause.
+		return id, errors.New("ent: VoiceNoteUpsertOne.ID is not supported by MySQL driver. Use VoiceNoteUpsertOne.Exec instead")
+	}
+	node, err := u.create.Save(ctx)
+	if err != nil {
+		return id, err
+	}
+	return node.ID, nil
+}
+
+// IDX is like ID, but panics if an error occurs.
+func (u *VoiceNoteUpsertOne) IDX(ctx context.Context) string {
+	id, err := u.ID(ctx)
+	if err != nil {
+		panic(err)
+	}
+	return id
 }
 
 // VoiceNoteCreateBulk is the builder for creating many VoiceNote entities in bulk.
@@ -431,6 +1049,7 @@ type VoiceNoteCreateBulk struct {
 	config
 	err      error
 	builders []*VoiceNoteCreate
+	conflict []sql.ConflictOption
 }
 
 // Save creates the VoiceNote entities in the database.
@@ -460,6 +1079,7 @@ func (_c *VoiceNoteCreateBulk) Save(ctx context.Context) ([]*VoiceNote, error) {
 					_, err = mutators[i+1].Mutate(root, _c.builders[i+1].mutation)
 				} else {
 					spec := &sqlgraph.BatchCreateSpec{Nodes: specs}
+					spec.OnConflict = _c.conflict
 					// Invoke the actual operation on the latest mutation in the chain.
 					if err = sqlgraph.BatchCreate(ctx, _c.driver, spec); err != nil {
 						if sqlgraph.IsConstraintError(err) {
@@ -506,6 +1126,337 @@ func (_c *VoiceNoteCreateBulk) Exec(ctx context.Context) error {
 // ExecX is like Exec, but panics if an error occurs.
 func (_c *VoiceNoteCreateBulk) ExecX(ctx context.Context) {
 	if err := _c.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.VoiceNote.CreateBulk(builders...).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.VoiceNoteUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *VoiceNoteCreateBulk) OnConflict(opts ...sql.ConflictOption) *VoiceNoteUpsertBulk {
+	_c.conflict = opts
+	return &VoiceNoteUpsertBulk{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.VoiceNote.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *VoiceNoteCreateBulk) OnConflictColumns(columns ...string) *VoiceNoteUpsertBulk {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &VoiceNoteUpsertBulk{
+		create: _c,
+	}
+}
+
+// VoiceNoteUpsertBulk is the builder for "upsert"-ing
+// a bulk of VoiceNote nodes.
+type VoiceNoteUpsertBulk struct {
+	create *VoiceNoteCreateBulk
+}
+
+// UpdateNewValues updates the mutable fields using the new values that
+// were set on create. Using this option is equivalent to using:
+//
+//	client.VoiceNote.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(voicenote.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *VoiceNoteUpsertBulk) UpdateNewValues() *VoiceNoteUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		for _, b := range u.create.builders {
+			if _, exists := b.mutation.ID(); exists {
+				s.SetIgnore(voicenote.FieldID)
+			}
+			if _, exists := b.mutation.OrganizationID(); exists {
+				s.SetIgnore(voicenote.FieldOrganizationID)
+			}
+			if _, exists := b.mutation.OwnerUserID(); exists {
+				s.SetIgnore(voicenote.FieldOwnerUserID)
+			}
+			if _, exists := b.mutation.ClientNoteID(); exists {
+				s.SetIgnore(voicenote.FieldClientNoteID)
+			}
+			if _, exists := b.mutation.RecordedAt(); exists {
+				s.SetIgnore(voicenote.FieldRecordedAt)
+			}
+			if _, exists := b.mutation.RecordedTimeZone(); exists {
+				s.SetIgnore(voicenote.FieldRecordedTimeZone)
+			}
+			if _, exists := b.mutation.ReceivedAt(); exists {
+				s.SetIgnore(voicenote.FieldReceivedAt)
+			}
+			if _, exists := b.mutation.CreatedAt(); exists {
+				s.SetIgnore(voicenote.FieldCreatedAt)
+			}
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.VoiceNote.Create().
+//		OnConflict(sql.ResolveWithIgnore()).
+//		Exec(ctx)
+func (u *VoiceNoteUpsertBulk) Ignore() *VoiceNoteUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *VoiceNoteUpsertBulk) DoNothing() *VoiceNoteUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the VoiceNoteCreateBulk.OnConflict
+// documentation for more info.
+func (u *VoiceNoteUpsertBulk) Update(set func(*VoiceNoteUpsert)) *VoiceNoteUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&VoiceNoteUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetTitle sets the "title" field.
+func (u *VoiceNoteUpsertBulk) SetTitle(v string) *VoiceNoteUpsertBulk {
+	return u.Update(func(s *VoiceNoteUpsert) {
+		s.SetTitle(v)
+	})
+}
+
+// UpdateTitle sets the "title" field to the value that was provided on create.
+func (u *VoiceNoteUpsertBulk) UpdateTitle() *VoiceNoteUpsertBulk {
+	return u.Update(func(s *VoiceNoteUpsert) {
+		s.UpdateTitle()
+	})
+}
+
+// SetProjectID sets the "project_id" field.
+func (u *VoiceNoteUpsertBulk) SetProjectID(v string) *VoiceNoteUpsertBulk {
+	return u.Update(func(s *VoiceNoteUpsert) {
+		s.SetProjectID(v)
+	})
+}
+
+// UpdateProjectID sets the "project_id" field to the value that was provided on create.
+func (u *VoiceNoteUpsertBulk) UpdateProjectID() *VoiceNoteUpsertBulk {
+	return u.Update(func(s *VoiceNoteUpsert) {
+		s.UpdateProjectID()
+	})
+}
+
+// ClearProjectID clears the value of the "project_id" field.
+func (u *VoiceNoteUpsertBulk) ClearProjectID() *VoiceNoteUpsertBulk {
+	return u.Update(func(s *VoiceNoteUpsert) {
+		s.ClearProjectID()
+	})
+}
+
+// SetLocale sets the "locale" field.
+func (u *VoiceNoteUpsertBulk) SetLocale(v string) *VoiceNoteUpsertBulk {
+	return u.Update(func(s *VoiceNoteUpsert) {
+		s.SetLocale(v)
+	})
+}
+
+// UpdateLocale sets the "locale" field to the value that was provided on create.
+func (u *VoiceNoteUpsertBulk) UpdateLocale() *VoiceNoteUpsertBulk {
+	return u.Update(func(s *VoiceNoteUpsert) {
+		s.UpdateLocale()
+	})
+}
+
+// ClearLocale clears the value of the "locale" field.
+func (u *VoiceNoteUpsertBulk) ClearLocale() *VoiceNoteUpsertBulk {
+	return u.Update(func(s *VoiceNoteUpsert) {
+		s.ClearLocale()
+	})
+}
+
+// SetDurationMs sets the "duration_ms" field.
+func (u *VoiceNoteUpsertBulk) SetDurationMs(v int) *VoiceNoteUpsertBulk {
+	return u.Update(func(s *VoiceNoteUpsert) {
+		s.SetDurationMs(v)
+	})
+}
+
+// AddDurationMs adds v to the "duration_ms" field.
+func (u *VoiceNoteUpsertBulk) AddDurationMs(v int) *VoiceNoteUpsertBulk {
+	return u.Update(func(s *VoiceNoteUpsert) {
+		s.AddDurationMs(v)
+	})
+}
+
+// UpdateDurationMs sets the "duration_ms" field to the value that was provided on create.
+func (u *VoiceNoteUpsertBulk) UpdateDurationMs() *VoiceNoteUpsertBulk {
+	return u.Update(func(s *VoiceNoteUpsert) {
+		s.UpdateDurationMs()
+	})
+}
+
+// ClearDurationMs clears the value of the "duration_ms" field.
+func (u *VoiceNoteUpsertBulk) ClearDurationMs() *VoiceNoteUpsertBulk {
+	return u.Update(func(s *VoiceNoteUpsert) {
+		s.ClearDurationMs()
+	})
+}
+
+// SetAudioUploadConsent sets the "audio_upload_consent" field.
+func (u *VoiceNoteUpsertBulk) SetAudioUploadConsent(v bool) *VoiceNoteUpsertBulk {
+	return u.Update(func(s *VoiceNoteUpsert) {
+		s.SetAudioUploadConsent(v)
+	})
+}
+
+// UpdateAudioUploadConsent sets the "audio_upload_consent" field to the value that was provided on create.
+func (u *VoiceNoteUpsertBulk) UpdateAudioUploadConsent() *VoiceNoteUpsertBulk {
+	return u.Update(func(s *VoiceNoteUpsert) {
+		s.UpdateAudioUploadConsent()
+	})
+}
+
+// SetRevision sets the "revision" field.
+func (u *VoiceNoteUpsertBulk) SetRevision(v int) *VoiceNoteUpsertBulk {
+	return u.Update(func(s *VoiceNoteUpsert) {
+		s.SetRevision(v)
+	})
+}
+
+// AddRevision adds v to the "revision" field.
+func (u *VoiceNoteUpsertBulk) AddRevision(v int) *VoiceNoteUpsertBulk {
+	return u.Update(func(s *VoiceNoteUpsert) {
+		s.AddRevision(v)
+	})
+}
+
+// UpdateRevision sets the "revision" field to the value that was provided on create.
+func (u *VoiceNoteUpsertBulk) UpdateRevision() *VoiceNoteUpsertBulk {
+	return u.Update(func(s *VoiceNoteUpsert) {
+		s.UpdateRevision()
+	})
+}
+
+// SetCurrentTranscriptRevisionID sets the "current_transcript_revision_id" field.
+func (u *VoiceNoteUpsertBulk) SetCurrentTranscriptRevisionID(v string) *VoiceNoteUpsertBulk {
+	return u.Update(func(s *VoiceNoteUpsert) {
+		s.SetCurrentTranscriptRevisionID(v)
+	})
+}
+
+// UpdateCurrentTranscriptRevisionID sets the "current_transcript_revision_id" field to the value that was provided on create.
+func (u *VoiceNoteUpsertBulk) UpdateCurrentTranscriptRevisionID() *VoiceNoteUpsertBulk {
+	return u.Update(func(s *VoiceNoteUpsert) {
+		s.UpdateCurrentTranscriptRevisionID()
+	})
+}
+
+// ClearCurrentTranscriptRevisionID clears the value of the "current_transcript_revision_id" field.
+func (u *VoiceNoteUpsertBulk) ClearCurrentTranscriptRevisionID() *VoiceNoteUpsertBulk {
+	return u.Update(func(s *VoiceNoteUpsert) {
+		s.ClearCurrentTranscriptRevisionID()
+	})
+}
+
+// SetDeletedAt sets the "deleted_at" field.
+func (u *VoiceNoteUpsertBulk) SetDeletedAt(v time.Time) *VoiceNoteUpsertBulk {
+	return u.Update(func(s *VoiceNoteUpsert) {
+		s.SetDeletedAt(v)
+	})
+}
+
+// UpdateDeletedAt sets the "deleted_at" field to the value that was provided on create.
+func (u *VoiceNoteUpsertBulk) UpdateDeletedAt() *VoiceNoteUpsertBulk {
+	return u.Update(func(s *VoiceNoteUpsert) {
+		s.UpdateDeletedAt()
+	})
+}
+
+// ClearDeletedAt clears the value of the "deleted_at" field.
+func (u *VoiceNoteUpsertBulk) ClearDeletedAt() *VoiceNoteUpsertBulk {
+	return u.Update(func(s *VoiceNoteUpsert) {
+		s.ClearDeletedAt()
+	})
+}
+
+// SetOwnerRemovedAt sets the "owner_removed_at" field.
+func (u *VoiceNoteUpsertBulk) SetOwnerRemovedAt(v time.Time) *VoiceNoteUpsertBulk {
+	return u.Update(func(s *VoiceNoteUpsert) {
+		s.SetOwnerRemovedAt(v)
+	})
+}
+
+// UpdateOwnerRemovedAt sets the "owner_removed_at" field to the value that was provided on create.
+func (u *VoiceNoteUpsertBulk) UpdateOwnerRemovedAt() *VoiceNoteUpsertBulk {
+	return u.Update(func(s *VoiceNoteUpsert) {
+		s.UpdateOwnerRemovedAt()
+	})
+}
+
+// ClearOwnerRemovedAt clears the value of the "owner_removed_at" field.
+func (u *VoiceNoteUpsertBulk) ClearOwnerRemovedAt() *VoiceNoteUpsertBulk {
+	return u.Update(func(s *VoiceNoteUpsert) {
+		s.ClearOwnerRemovedAt()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *VoiceNoteUpsertBulk) SetUpdatedAt(v time.Time) *VoiceNoteUpsertBulk {
+	return u.Update(func(s *VoiceNoteUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *VoiceNoteUpsertBulk) UpdateUpdatedAt() *VoiceNoteUpsertBulk {
+	return u.Update(func(s *VoiceNoteUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *VoiceNoteUpsertBulk) Exec(ctx context.Context) error {
+	if u.create.err != nil {
+		return u.create.err
+	}
+	for i, b := range u.create.builders {
+		if len(b.conflict) != 0 {
+			return fmt.Errorf("ent: OnConflict was set for builder %d. Set it on the VoiceNoteCreateBulk instead", i)
+		}
+	}
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for VoiceNoteCreateBulk.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *VoiceNoteUpsertBulk) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
 		panic(err)
 	}
 }

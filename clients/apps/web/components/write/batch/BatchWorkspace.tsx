@@ -113,6 +113,7 @@ import {
   PASTE_PIECE_LIMIT,
   readPaste,
 } from '@/lib/write/paste-split'
+import { addDays } from '@/lib/settings/zoned-time'
 import { wallTime } from '@/lib/write/zoned-time'
 import { CHANNEL_META, ChannelIcon } from '@/components/drafts/channel-meta'
 import { CaretDownIcon } from '@phosphor-icons/react/dist/ssr/CaretDown'
@@ -584,6 +585,7 @@ export function BatchWorkspace({
   // uploads of a post finishing together must not overwrite each other, and
   // saving drafts waits for edits still on their way.
   const saving = React.useRef(new Map<string, Promise<void>>())
+  const draftSaves = React.useRef(new Map<string, Promise<void>>())
   const saveItem = React.useCallback(
     (itemId: string, body: (item: BatchItem) => Record<string, unknown>) => {
       const save = async () => {
@@ -608,7 +610,11 @@ export function BatchWorkspace({
   )
   /** Wait for every save in flight, failed or not. */
   const settled = () =>
-    Promise.all([...saving.current.values()].map((pending) => pending.catch(() => undefined)))
+    Promise.all(
+      [...saving.current.values(), ...draftSaves.current.values()].map((pending) =>
+        pending.catch(() => undefined)
+      )
+    )
   const patchMedia = React.useCallback(
     (itemId: string, index: number, entry: BatchMedia) =>
       saveItem(itemId, (item) => ({
@@ -1197,7 +1203,6 @@ export function BatchWorkspace({
   const [expanded, setExpanded] = React.useState<Record<string, boolean>>({})
   /** The post open in the preview sheet, by its id. */
   const [previewing, setPreviewing] = React.useState<string | null>(null)
-  const draftSaves = React.useRef(new Map<string, Promise<void>>())
   const recheck = React.useRef<ReturnType<typeof setTimeout> | null>(null)
   const busyRef = React.useRef(busy)
   busyRef.current = busy
@@ -1358,7 +1363,7 @@ export function BatchWorkspace({
   const [hourly, setHourly] = React.useState({ start: '', until: '17:00' })
   const [hourlyValid, setHourlyValid] = React.useState(true)
   React.useEffect(() => {
-    const tomorrow = wallTime(new Date(Date.now() + 86_400_000), zone).slice(0, 10)
+    const tomorrow = addDays(wallTime(new Date(), zone).slice(0, 10), 1)
     setHourly((current) => (current.start ? current : { ...current, start: `${tomorrow}T09:00` }))
   }, [zone])
   const hourlyDay = hourlyWindow(hourly.start.slice(11, 16), hourly.until)
@@ -1475,9 +1480,10 @@ export function BatchWorkspace({
 
   const requestReviews = async () => {
     setBusy('review')
+    await settled()
     // A draft that could not go to review says why on its item; the others still go.
     const failed: Record<string, string> = {}
-    for (const item of items) {
+    for (const item of itemsRef.current) {
       if (
         !item.draftId ||
         item.draft?.reviewStatus === 'approved' ||

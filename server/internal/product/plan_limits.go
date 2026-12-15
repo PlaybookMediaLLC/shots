@@ -25,6 +25,7 @@ func (c *Configuration) requirePlanCapacity(ctx context.Context, org, name strin
 // fill its plan's seats. With invitations set, a pending invitation holds a
 // seat too: it is checked before inviting, and not again on acceptance.
 func (c *Configuration) RequireSeat(ctx context.Context, org string, invitations bool) error {
+	ctx = ensureOrgViewer(ctx, org)
 	held, err := c.client.Member.Query().Where(member.OrganizationID(org)).Count(ctx)
 	if err != nil {
 		return err
@@ -43,6 +44,7 @@ func (c *Configuration) RequireSeat(ctx context.Context, org string, invitations
 // RequireChannel is an early check; publishing checks again inside its write
 // transaction. A removed account needs a slot when it is restored.
 func (c *Configuration) RequireChannel(ctx context.Context, org, externalAccountID string) error {
+	ctx = ensureOrgViewer(ctx, org)
 	return workspaceplan.RequireChannel(ctx, c.client, org, externalAccountID)
 }
 
@@ -55,6 +57,7 @@ type ChannelCapacity struct {
 
 // GetChannelCapacity reads the workspace's account capacity; its route authorizes the actor.
 func (c *Configuration) GetChannelCapacity(ctx context.Context, actor Actor) (*ChannelCapacity, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	held, limit, err := workspaceplan.ChannelUsage(ctx, c.client, actor.OrganizationID)
 	if err != nil {
 		return nil, err

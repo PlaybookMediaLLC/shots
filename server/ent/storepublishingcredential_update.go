@@ -18,8 +18,9 @@ import (
 // StorePublishingCredentialUpdate is the builder for updating StorePublishingCredential entities.
 type StorePublishingCredentialUpdate struct {
 	config
-	hooks    []Hook
-	mutation *StorePublishingCredentialMutation
+	hooks     []Hook
+	mutation  *StorePublishingCredentialMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the StorePublishingCredentialUpdate builder.
@@ -129,7 +130,9 @@ func (_u *StorePublishingCredentialUpdate) Mutation() *StorePublishingCredential
 
 // Save executes the query and returns the number of nodes affected by the update operation.
 func (_u *StorePublishingCredentialUpdate) Save(ctx context.Context) (int, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return 0, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -156,11 +159,15 @@ func (_u *StorePublishingCredentialUpdate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *StorePublishingCredentialUpdate) defaults() {
+func (_u *StorePublishingCredentialUpdate) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if storepublishingcredential.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized storepublishingcredential.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := storepublishingcredential.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -171,6 +178,12 @@ func (_u *StorePublishingCredentialUpdate) check() error {
 		}
 	}
 	return nil
+}
+
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *StorePublishingCredentialUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *StorePublishingCredentialUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
 }
 
 func (_u *StorePublishingCredentialUpdate) sqlSave(ctx context.Context) (_node int, err error) {
@@ -212,6 +225,7 @@ func (_u *StorePublishingCredentialUpdate) sqlSave(ctx context.Context) (_node i
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(storepublishingcredential.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{storepublishingcredential.Label}
@@ -227,9 +241,10 @@ func (_u *StorePublishingCredentialUpdate) sqlSave(ctx context.Context) (_node i
 // StorePublishingCredentialUpdateOne is the builder for updating a single StorePublishingCredential entity.
 type StorePublishingCredentialUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *StorePublishingCredentialMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *StorePublishingCredentialMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // SetProvider sets the "provider" field.
@@ -346,7 +361,9 @@ func (_u *StorePublishingCredentialUpdateOne) Select(field string, fields ...str
 
 // Save executes the query and returns the updated StorePublishingCredential entity.
 func (_u *StorePublishingCredentialUpdateOne) Save(ctx context.Context) (*StorePublishingCredential, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -373,11 +390,15 @@ func (_u *StorePublishingCredentialUpdateOne) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *StorePublishingCredentialUpdateOne) defaults() {
+func (_u *StorePublishingCredentialUpdateOne) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if storepublishingcredential.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized storepublishingcredential.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := storepublishingcredential.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -388,6 +409,12 @@ func (_u *StorePublishingCredentialUpdateOne) check() error {
 		}
 	}
 	return nil
+}
+
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *StorePublishingCredentialUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *StorePublishingCredentialUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
 }
 
 func (_u *StorePublishingCredentialUpdateOne) sqlSave(ctx context.Context) (_node *StorePublishingCredential, err error) {
@@ -446,6 +473,7 @@ func (_u *StorePublishingCredentialUpdateOne) sqlSave(ctx context.Context) (_nod
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(storepublishingcredential.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &StorePublishingCredential{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

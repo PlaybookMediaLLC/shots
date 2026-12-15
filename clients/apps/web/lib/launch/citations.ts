@@ -22,7 +22,13 @@ export function findCitationIssues(
   knownSourceIds: ReadonlySet<string>
 ): string[] {
   const issues: string[] = []
-  const check = (section: string, item: Cited, label: string) => {
+  const check = (section: string, item: Cited, label: string, requireAtLeastOne = true) => {
+    if (requireAtLeastOne && item.sources.length === 0) {
+      issues.push(
+        `${section}: "${label.slice(0, 60)}" has no citations. Cite brief or one of: ${[...knownSourceIds].join(', ') || 'brief only'}.`
+      )
+      return
+    }
     for (const ref of item.sources) {
       if (ref !== 'brief' && !knownSourceIds.has(ref)) {
         issues.push(
@@ -47,7 +53,7 @@ export function findCitationIssues(
   }
   for (const pillar of spec.messaging.pillars) check('messaging', pillar, pillar.title)
   if (spec.messaging.positioning.statement) {
-    check('messaging', spec.messaging.positioning, spec.messaging.positioning.statement)
+    check('messaging', spec.messaging.positioning, spec.messaging.positioning.statement, false)
   }
   return issues
 }
@@ -102,9 +108,9 @@ export function enforceCitations(
     },
     problem: keep('problem', spec.problem),
     proofPoints: keep('proofPoints', spec.proofPoints),
-    // The summary always exists; without a valid source it rests on the brief
-    // and the reviewer is asked to confirm it.
-    summary: { ...spec.summary, sources: summarySources.length > 0 ? summarySources : ['brief'] },
+    // Never fabricate a 'brief' citation when the summary lacked a valid source;
+    // leave sources empty and flag it as an open question for human review.
+    summary: { ...spec.summary, sources: summarySources },
     whatChanged: keep('whatChanged', spec.whatChanged),
   }
   if (summarySources.length === 0) {

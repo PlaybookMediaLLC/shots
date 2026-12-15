@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/tenantctx"
 	commonpb "go.temporal.io/api/common/v1"
 	enumspb "go.temporal.io/api/enums/v1"
 	"go.temporal.io/api/serviceerror"
@@ -39,7 +40,7 @@ var Jobs = []string{
 	"workspace-cleanup", "audit-retention", "scheduled-posts", "notifications",
 	"notifications-maintain", "account-deletions", "automation-reminders", "webhooks", "social-analytics",
 	"social-token-refresh", "asset-cleanup", "outbox-retention", "voice-cleanup",
-	"voice-commands", "docsync-cleanup", "docsync-reconcile", "notification-retention", "weekly-digest", "ephemeral-retention",
+	"voice-commands", "launch-runs", "docsync-cleanup", "docsync-reconcile", "notification-retention", "weekly-digest", "ephemeral-retention",
 }
 
 // ScheduledJobs are the hourly and daily destructive, cleanup, and retention
@@ -80,6 +81,10 @@ func (a *Activities) Run(ctx context.Context, job string) (int, error) {
 	}
 	ctx, cancel := context.WithTimeout(ctx, 9*time.Minute)
 	defer cancel()
+	ctx = tenantctx.WithSystemViewer(ctx, tenantctx.SystemViewer{
+		Reason: "temporal:maintenance:" + job,
+		Source: "temporalmaintenance",
+	})
 	interval := a.heartbeatInterval
 	if interval <= 0 {
 		interval = defaultHeartbeatInterval

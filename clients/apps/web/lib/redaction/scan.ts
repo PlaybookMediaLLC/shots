@@ -41,16 +41,34 @@ async function loadCanvas(src: string): Promise<HTMLCanvasElement> {
 /** OCR words with their line index, in reading order. */
 async function readWords(
   canvas: HTMLCanvasElement,
-  onProgress: (progress: number) => void
+  onProgress: (progress: number) => void,
+  signal?: AbortSignal
 ): Promise<OcrWord[]> {
+  signal?.throwIfAborted()
   const { createWorker } = await import('tesseract.js')
+  signal?.throwIfAborted()
   const worker = await createWorker('eng', 1, {
     logger: (message: { progress: number; status: string }) => {
       if (message.status === 'recognizing text') onProgress(message.progress)
     },
   })
+  let terminated = false
+  const terminateOnce = () => {
+    if (terminated) return Promise.resolve()
+    terminated = true
+    return worker.terminate().catch(() => undefined)
+  }
+  const onAbort = () => {
+    void terminateOnce()
+  }
+  if (signal?.aborted) {
+    await terminateOnce()
+    signal.throwIfAborted()
+  }
+  signal?.addEventListener('abort', onAbort, { once: true })
   try {
     const { data } = await worker.recognize(canvas, {}, { blocks: true })
+    signal?.throwIfAborted()
     const words: OcrWord[] = []
     let line = 0
     for (const block of data.blocks ?? []) {
@@ -72,7 +90,8 @@ async function readWords(
     }
     return words
   } finally {
-    await worker.terminate()
+    signal?.removeEventListener('abort', onAbort)
+    await terminateOnce()
   }
 }
 
@@ -106,9 +125,12 @@ export function overlap(a: ImageBox, b: ImageBox): number {
   return intersection / (a.width * a.height + b.width * b.height - intersection || 1)
 }
 
-async function findFaces(canvas: HTMLCanvasElement): Promise<Finding[]> {
+async function findFaces(canvas: HTMLCanvasElement, signal?: AbortSignal): Promise<Finding[]> {
+  signal?.throwIfAborted()
   const { FaceDetector, FilesetResolver } = await import('@mediapipe/tasks-vision')
+  signal?.throwIfAborted()
   const fileset = await FilesetResolver.forVisionTasks(MEDIAPIPE_WASM)
+  signal?.throwIfAborted()
   const detector = await FaceDetector.createFromOptions(fileset, {
     baseOptions: { modelAssetPath: FACE_MODEL, delegate: 'CPU' },
     minDetectionConfidence: MIN_FACE_SCORE,
@@ -119,6 +141,7 @@ async function findFaces(canvas: HTMLCanvasElement): Promise<Finding[]> {
   const found: { box: ImageBox; score: number }[] = []
   try {
     for (const { size, x, y } of faceTiles(canvas.width, canvas.height)) {
+      signal?.throwIfAborted()
       tile.width = size
       tile.height = size
       tileContext.drawImage(canvas, x, y, size, size, 0, 0, size, size)
@@ -175,18 +198,24 @@ export async function scanImage(
   const warnings: string[] = []
 
   onProgress({ message: 'Finding faces', progress: 0.05 })
-  const faces = await withMediaPipeDiagnostics(() => findFaces(canvas)).catch((error: unknown) => {
-    warnings.push(
-      `Face detection is unavailable (${error instanceof Error ? error.message : 'load failed'}).`
-    )
-    return [] as Finding[]
-  })
+  const faces = await withMediaPipeDiagnostics(() => findFaces(canvas, signal)).catch(
+    (error: unknown) => {
+      if (signal?.aborted) throw error
+      warnings.push(
+        `Face detection is unavailable (${error instanceof Error ? error.message : 'load failed'}).`
+      )
+      return [] as Finding[]
+    }
+  )
   signal?.throwIfAborted()
 
   onProgress({ message: 'Loading text recognition', progress: 0.15 })
-  const words = await readWords(canvas, (progress) =>
-    onProgress({ message: 'Reading text', progress: 0.2 + progress * 0.75 })
+  const words = await readWords(
+    canvas,
+    (progress) => onProgress({ message: 'Reading text', progress: 0.2 + progress * 0.75 }),
+    signal
   ).catch((error: unknown) => {
+    if (signal?.aborted) throw error
     warnings.push(
       `Text recognition is unavailable (${error instanceof Error ? error.message : 'load failed'}).`
     )

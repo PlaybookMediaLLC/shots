@@ -18,8 +18,9 @@ import (
 // VideoTranscodeJobUpdate is the builder for updating VideoTranscodeJob entities.
 type VideoTranscodeJobUpdate struct {
 	config
-	hooks    []Hook
-	mutation *VideoTranscodeJobMutation
+	hooks     []Hook
+	mutation  *VideoTranscodeJobMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the VideoTranscodeJobUpdate builder.
@@ -162,7 +163,9 @@ func (_u *VideoTranscodeJobUpdate) Mutation() *VideoTranscodeJobMutation {
 
 // Save executes the query and returns the number of nodes affected by the update operation.
 func (_u *VideoTranscodeJobUpdate) Save(ctx context.Context) (int, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return 0, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -189,11 +192,15 @@ func (_u *VideoTranscodeJobUpdate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *VideoTranscodeJobUpdate) defaults() {
+func (_u *VideoTranscodeJobUpdate) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if videotranscodejob.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized videotranscodejob.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := videotranscodejob.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -204,6 +211,12 @@ func (_u *VideoTranscodeJobUpdate) check() error {
 		}
 	}
 	return nil
+}
+
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *VideoTranscodeJobUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *VideoTranscodeJobUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
 }
 
 func (_u *VideoTranscodeJobUpdate) sqlSave(ctx context.Context) (_node int, err error) {
@@ -257,6 +270,7 @@ func (_u *VideoTranscodeJobUpdate) sqlSave(ctx context.Context) (_node int, err 
 	if _u.mutation.CompletedAtCleared() {
 		_spec.ClearField(videotranscodejob.FieldCompletedAt, field.TypeTime)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{videotranscodejob.Label}
@@ -272,9 +286,10 @@ func (_u *VideoTranscodeJobUpdate) sqlSave(ctx context.Context) (_node int, err 
 // VideoTranscodeJobUpdateOne is the builder for updating a single VideoTranscodeJob entity.
 type VideoTranscodeJobUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *VideoTranscodeJobMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *VideoTranscodeJobMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // SetStatus sets the "status" field.
@@ -424,7 +439,9 @@ func (_u *VideoTranscodeJobUpdateOne) Select(field string, fields ...string) *Vi
 
 // Save executes the query and returns the updated VideoTranscodeJob entity.
 func (_u *VideoTranscodeJobUpdateOne) Save(ctx context.Context) (*VideoTranscodeJob, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -451,11 +468,15 @@ func (_u *VideoTranscodeJobUpdateOne) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *VideoTranscodeJobUpdateOne) defaults() {
+func (_u *VideoTranscodeJobUpdateOne) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if videotranscodejob.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized videotranscodejob.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := videotranscodejob.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -466,6 +487,12 @@ func (_u *VideoTranscodeJobUpdateOne) check() error {
 		}
 	}
 	return nil
+}
+
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *VideoTranscodeJobUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *VideoTranscodeJobUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
 }
 
 func (_u *VideoTranscodeJobUpdateOne) sqlSave(ctx context.Context) (_node *VideoTranscodeJob, err error) {
@@ -536,6 +563,7 @@ func (_u *VideoTranscodeJobUpdateOne) sqlSave(ctx context.Context) (_node *Video
 	if _u.mutation.CompletedAtCleared() {
 		_spec.ClearField(videotranscodejob.FieldCompletedAt, field.TypeTime)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &VideoTranscodeJob{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

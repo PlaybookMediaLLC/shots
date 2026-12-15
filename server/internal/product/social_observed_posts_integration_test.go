@@ -30,11 +30,11 @@ func (f *timelineFixture) RecentPostMetrics(_ context.Context, org string, _ str
 func TestExternalPostObservationLifecycle(t *testing.T) {
 	w := newTestWorkspace(t)
 	subscribe(t, w.ctx, w.repo, w.org, "pro")
-	set, err := w.repo.defaultSocialSet(w.ctx, w.org)
+	set, err := w.repo.defaultSocialSet(testFixtureCtx(w.ctx), w.org)
 	if err != nil {
 		t.Fatal(err)
 	}
-	connection, err := w.db.Client.ChannelConnection.Create().SetID(cuid.New()).SetOrganizationID(w.org).SetExternalAccountID("observed").SetPlatform("x").SetSecretReference("fixture").SetCreatedByUserID(w.owner.UserID).SetSocialSetID(set.ID).Save(w.ctx)
+	connection, err := w.db.Client.ChannelConnection.Create().SetID(cuid.New()).SetOrganizationID(w.org).SetExternalAccountID("observed").SetPlatform("x").SetSecretReference("fixture").SetCreatedByUserID(w.owner.UserID).SetSocialSetID(set.ID).Save(testFixtureCtx(w.ctx))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -67,7 +67,7 @@ func TestExternalPostObservationLifecycle(t *testing.T) {
 			t.Fatalf("external row=%+v", row)
 		}
 	}
-	if n, _ := w.db.Client.ScheduledPost.Query().Where(scheduledpost.OrganizationID(w.org)).Count(w.ctx); n != 0 {
+	if n, _ := w.db.Client.ScheduledPost.Query().Where(scheduledpost.OrganizationID(w.org)).Count(testFixtureCtx(w.ctx)); n != 0 {
 		t.Fatal("timeline created a publishing command")
 	}
 	// Failure retries after an hour and does not erase the last successful post observation.
@@ -88,7 +88,7 @@ func TestExternalPostObservationLifecycle(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	post, err := w.db.Client.ScheduledPost.Create().SetID(cuid.New()).SetOrganizationID(w.org).SetChannelConnectionID(connection.ID).SetContentDraftID(draft.ID).SetSocialSetID(set.ID).SetScheduledFor(item.PublishedAt).SetPublishedAt(item.PublishedAt).SetStatus(scheduledpost.StatusPUBLISHED).SetRemotePostID(item.ID).SetCaption(item.Caption).SetIdempotencyKey(cuid.New()).Save(w.ctx)
+	post, err := w.db.Client.ScheduledPost.Create().SetID(cuid.New()).SetOrganizationID(w.org).SetChannelConnectionID(connection.ID).SetContentDraftID(draft.ID).SetSocialSetID(set.ID).SetScheduledFor(item.PublishedAt).SetPublishedAt(item.PublishedAt).SetStatus(scheduledpost.StatusPUBLISHED).SetRemotePostID(item.ID).SetCaption(item.Caption).SetIdempotencyKey(cuid.New()).Save(testFixtureCtx(w.ctx))
 	if err != nil {
 		t.Fatal(err)
 	}

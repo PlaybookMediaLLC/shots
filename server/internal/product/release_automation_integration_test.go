@@ -46,7 +46,7 @@ func TestAutomationQueuedCancellationUpdatesEventAndRun(t *testing.T) {
 		t.Fatal(err)
 	}
 	f.repo.WithAutomationDispatcher(automationCancelFixture{})
-	if err := f.repo.dispatchReleaseAutomation(f.ctx, f.org, id, true); err != nil {
+	if err := f.repo.dispatchReleaseAutomation(testFixtureCtx(f.ctx), f.org, id, true); err != nil {
 		t.Fatal(err)
 	}
 	detail, err := f.repo.GetAutomationRun(f.ctx, f.owner, id)
@@ -113,11 +113,11 @@ func TestAutomationPRAndDeploymentCreateReviewableReleases(t *testing.T) {
 				t.Fatalf("missing outputs: %+v", output)
 			}
 			if family == automation.Merged {
-				change := f.db.Client.SourceChange.Query().Where(sourcechange.OrganizationID(f.org)).OnlyX(f.ctx)
+				change := f.db.Client.SourceChange.Query().Where(sourcechange.OrganizationID(f.org)).OnlyX(testFixtureCtx(f.ctx))
 				if change.ReleaseID == nil || *change.ReleaseID != output.ReleaseID {
 					t.Fatal("PR lineage not attached")
 				}
-			} else if n := f.db.Client.DeploymentEvent.Query().Where(deploymentevent.OrganizationID(f.org)).CountX(f.ctx); n != 1 {
+			} else if n := f.db.Client.DeploymentEvent.Query().Where(deploymentevent.OrganizationID(f.org)).CountX(testFixtureCtx(f.ctx)); n != 1 {
 				t.Fatal("production capture intake was not preserved")
 			}
 			input.DeliveryID = "redelivery-another-id"
@@ -141,21 +141,21 @@ func TestAutomationLegacyDeploymentsRemainProductionOnly(t *testing.T) {
 			if _, err := f.repo.AcceptGitHubEvent(f.ctx, AcceptGitHubEventInput{EventName: "deployment_status", DeliveryID: "legacy-deployment", Body: body}); err != nil {
 				t.Fatal(err)
 			}
-			event := f.db.Client.ReleaseSourceEvent.Query().Where(releasesourceevent.OrganizationID(f.org)).OnlyX(f.ctx)
+			event := f.db.Client.ReleaseSourceEvent.Query().Where(releasesourceevent.OrganizationID(f.org)).OnlyX(testFixtureCtx(f.ctx))
 			if event.Mode != "legacy" {
 				t.Fatalf("mode=%s", event.Mode)
 			}
 			if environment == "staging" {
-				if event.Disposition != "skipped" || f.db.Client.DeploymentEvent.Query().Where(deploymentevent.OrganizationID(f.org)).CountX(f.ctx) != 0 {
+				if event.Disposition != "skipped" || f.db.Client.DeploymentEvent.Query().Where(deploymentevent.OrganizationID(f.org)).CountX(testFixtureCtx(f.ctx)) != 0 {
 					t.Fatal("unconfigured staging deployment was not skipped")
 				}
 				return
 			}
-			run := f.db.Client.ReleaseAutomationRun.Query().Where(releaseautomationrun.EventID(event.ID)).OnlyX(f.ctx)
+			run := f.db.Client.ReleaseAutomationRun.Query().Where(releaseautomationrun.EventID(event.ID)).OnlyX(testFixtureCtx(f.ctx))
 			if err := f.repo.RunLegacyReleaseEvent(f.ctx, f.org, run.ID, 0); err != nil {
 				t.Fatal(err)
 			}
-			if n := f.db.Client.DeploymentEvent.Query().Where(deploymentevent.OrganizationID(f.org), deploymentevent.Environment(environment)).CountX(f.ctx); n != 1 {
+			if n := f.db.Client.DeploymentEvent.Query().Where(deploymentevent.OrganizationID(f.org), deploymentevent.Environment(environment)).CountX(testFixtureCtx(f.ctx)); n != 1 {
 				t.Fatalf("production deployments=%d", n)
 			}
 		})
@@ -182,11 +182,11 @@ func newAutomationFixture(t *testing.T) *automationFixture {
 	}
 	// This fixture models a source that existed before the production-policy migration.
 	w.exec(t, `INSERT INTO github_production_policy (id,"organizationId","sourceAppId",revision,policy,"createdBy") VALUES ($1,$2,$3,0,'{"schemaVersion":0,"enabled":false}','migration')`, "legacy-"+source.ID, w.org, source.ID)
-	brand, err := w.db.Client.BrandKit.Create().SetID("brand" + w.id).SetOrganizationID(w.org).SetName("Fixture brand").SetVersion(1).SetStatus("ACTIVE").SetDefinition(map[string]any{"schemaVersion": 1, "colors": map[string]any{"text": "#111111", "background": "#ffffff", "accent": "#ff0000"}, "typography": map[string]any{"headingFamily": "Inter"}}).Save(ctx)
+	brand, err := w.db.Client.BrandKit.Create().SetID("brand" + w.id).SetOrganizationID(w.org).SetName("Fixture brand").SetVersion(1).SetStatus("ACTIVE").SetDefinition(map[string]any{"schemaVersion": 1, "colors": map[string]any{"text": "#111111", "background": "#ffffff", "accent": "#ff0000"}, "typography": map[string]any{"headingFamily": "Inter"}}).Save(testFixtureCtx(ctx))
 	if err != nil {
 		t.Fatal(err)
 	}
-	channel, err := w.db.Client.ChannelConnection.Create().SetID("channel" + w.id).SetOrganizationID(w.org).SetExternalAccountID("fixture").SetSecretReference("fixture-only").SetCreatedByUserID(w.owner.UserID).Save(ctx)
+	channel, err := w.db.Client.ChannelConnection.Create().SetID("channel" + w.id).SetOrganizationID(w.org).SetExternalAccountID("fixture").SetSecretReference("fixture-only").SetCreatedByUserID(w.owner.UserID).Save(testFixtureCtx(ctx))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -305,7 +305,7 @@ func TestAutomationActionsReuseReceiptsAndRequireHumanApproval(t *testing.T) {
 			t.Fatalf("receipt %s changed: %+v %v", node, again, err)
 		}
 	}
-	posts := f.db.Client.CampaignPost.Query().Where(campaignpost.OrganizationID(f.org), campaignpost.CampaignID(outputs.CampaignID)).AllX(f.ctx)
+	posts := f.db.Client.CampaignPost.Query().Where(campaignpost.OrganizationID(f.org), campaignpost.CampaignID(outputs.CampaignID)).AllX(testFixtureCtx(f.ctx))
 	releaseDetail, err := f.repo.GetRelease(f.ctx, f.owner, outputs.ReleaseID)
 	if err != nil || releaseDetail.Notes == nil || *releaseDetail.Notes != "Faster exports." {
 		t.Fatalf("release evidence unreadable: %+v %v", releaseDetail, err)
@@ -316,7 +316,7 @@ func TestAutomationActionsReuseReceiptsAndRequireHumanApproval(t *testing.T) {
 	if _, err := f.repo.TransitionCampaignPosts(f.ctx, Actor{OrganizationID: f.org, Kind: "service"}, outputs.CampaignID, CampaignPostDecision{Decision: "approve"}); !errors.Is(err, publishing.ErrForbidden) {
 		t.Fatalf("service approved: %v", err)
 	}
-	events := f.db.Client.OutboxEvent.Query().Where(outboxevent.OrganizationID(f.org), outboxevent.Type(EventCampaignPostsSubmitted)).AllX(f.ctx)
+	events := f.db.Client.OutboxEvent.Query().Where(outboxevent.OrganizationID(f.org), outboxevent.Type(EventCampaignPostsSubmitted)).AllX(testFixtureCtx(f.ctx))
 	if len(events) != 1 {
 		t.Fatalf("review notifications duplicated: %d", len(events))
 	}
@@ -348,7 +348,7 @@ func TestAutomationActionsReuseReceiptsAndRequireHumanApproval(t *testing.T) {
 	if err := f.repo.FinishReleaseAutomation(f.ctx, f.org, runID, "failed", "late", "Late finish.", 0); err != nil {
 		t.Fatal(err)
 	}
-	run := f.db.Client.ReleaseAutomationRun.Query().Where(releaseautomationrun.ID(runID)).OnlyX(f.ctx)
+	run := f.db.Client.ReleaseAutomationRun.Query().Where(releaseautomationrun.ID(runID)).OnlyX(testFixtureCtx(f.ctx))
 	if run.Status != "succeeded" {
 		t.Fatalf("late finish overwrote completed run: %s", run.Status)
 	}
@@ -459,7 +459,7 @@ func TestAutomationRecoveryFencesOldActivitiesAndRetainsReceipts(t *testing.T) {
 	if err != nil || again.ReleaseID != output.ReleaseID {
 		t.Fatalf("receipt changed: %+v %v", again, err)
 	}
-	run := f.db.Client.ReleaseAutomationRun.GetX(f.ctx, id)
+	run := f.db.Client.ReleaseAutomationRun.GetX(testFixtureCtx(f.ctx), id)
 	if run.Status != "queued" || run.RecoveryAttempt != 1 {
 		t.Fatalf("late finish changed recovery: %+v", run)
 	}
@@ -491,7 +491,7 @@ func TestAutomationAdminAndResourceBoundaries(t *testing.T) {
 func TestAutomationHistoricalBackfillCannotRunMarketing(t *testing.T) {
 	f := newAutomationFixture(t)
 	f.activate(t)
-	if err := f.repo.backfillSource(f.ctx, f.org, f.source.ID); err != nil {
+	if err := f.repo.backfillSource(testFixtureCtx(f.ctx), f.org, f.source.ID); err != nil {
 		t.Fatal(err)
 	}
 	history, err := f.repo.ListAutomationHistory(f.ctx, f.owner, AutomationHistoryFilter{})
@@ -506,7 +506,7 @@ func TestAutomationHistoricalBackfillCannotRunMarketing(t *testing.T) {
 			t.Fatal("imported release lineage missing")
 		}
 	}
-	if n := f.db.Client.OutboxEvent.Query().Where(outboxevent.OrganizationID(f.org), outboxevent.Type(EventReleaseAutomationDispatch)).CountX(f.ctx); n != 0 {
+	if n := f.db.Client.OutboxEvent.Query().Where(outboxevent.OrganizationID(f.org), outboxevent.Type(EventReleaseAutomationDispatch)).CountX(testFixtureCtx(f.ctx)); n != 0 {
 		t.Fatalf("historical dispatches=%d", n)
 	}
 	result, err := f.repo.AcceptGitHubEvent(f.ctx, f.delivery(2, "historical-redelivery"))
@@ -535,7 +535,7 @@ func TestAutomationLateChangesUseEvidenceAndOccurrenceTime(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		row := f.db.Client.SourceChange.GetX(f.ctx, change.ChangeID)
+		row := f.db.Client.SourceChange.GetX(testFixtureCtx(f.ctx), change.ChangeID)
 		if test.attached && (row.ReleaseID == nil || *row.ReleaseID != created.ReleaseID) || !test.attached && row.ReleaseID != nil {
 			t.Fatalf("PR %d incorrectly associated: %+v", test.number, row.ReleaseID)
 		}
@@ -546,7 +546,7 @@ func TestAutomationSharedInstallationFanoutIsAtomicAndScoped(t *testing.T) {
 	a, b := newAutomationFixture(t), newAutomationFixture(t)
 	a.activate(t)
 	b.exec(t, `INSERT INTO workspace_github_installation (id,"organizationId","githubInstallationId","connectedByUserId") VALUES ($1,$2,$3,$4)`, "shared"+b.id, b.org, "gi"+a.id, b.owner.UserID)
-	b.db.Client.SourceApp.UpdateOneID(b.source.ID).SetGithubInstallationID("gi" + a.id).ExecX(b.ctx)
+	b.db.Client.SourceApp.UpdateOneID(b.source.ID).SetGithubInstallationID("gi" + a.id).ExecX(testFixtureCtx(b.ctx))
 	b.graph.Qualification.Values = []string{"nonmatching-*"}
 	b.activate(t)
 	// A failure in either tenant rolls back every receipt and dispatch intent.
@@ -560,7 +560,7 @@ func TestAutomationSharedInstallationFanoutIsAtomicAndScoped(t *testing.T) {
 	if _, err := a.repo.AcceptGitHubEvent(a.ctx, a.delivery(7, "failed-fanout")); err == nil {
 		t.Fatal("fixture failure ignored")
 	}
-	if n := a.db.Client.ReleaseSourceEvent.Query().Where(releasesourceevent.OrganizationIDIn(a.org, b.org)).CountX(a.ctx); n != 0 {
+	if n := a.db.Client.ReleaseSourceEvent.Query().Where(releasesourceevent.OrganizationIDIn(a.org, b.org)).CountX(testFixtureCtx(a.ctx)); n != 0 {
 		t.Fatalf("partial fanout committed %d receipts", n)
 	}
 	a.exec(t, fmt.Sprintf(`DROP TRIGGER %s ON release_source_event`, name))
@@ -602,7 +602,7 @@ func TestAutomationReviewNotificationUnknownDoesNotResend(t *testing.T) {
 	if _, err := w.repo.TransitionCampaignPosts(w.ctx, Actor{OrganizationID: w.org, Kind: "service"}, campaign.ID, CampaignPostDecision{Decision: "submit", IdempotencyKey: "fixture-review"}); err != nil {
 		t.Fatal(err)
 	}
-	event := w.db.Client.OutboxEvent.Query().Where(outboxevent.OrganizationID(w.org), outboxevent.Type(EventCampaignPostsSubmitted)).OnlyX(w.ctx)
+	event := w.db.Client.OutboxEvent.Query().Where(outboxevent.OrganizationID(w.org), outboxevent.Type(EventCampaignPostsSubmitted)).OnlyX(testFixtureCtx(w.ctx))
 	sends := 0
 	notify.Send = func(_ context.Context, d notifications.Delivery, _ notifications.Envelope) (notifications.Outcome, error) {
 		if d.EventID == event.ID {

@@ -194,7 +194,7 @@ func TestConfigurationUsesOneTenantScopedEntDatabase(t *testing.T) {
 	if _, err := repo.ConsumeWorkspaceQuota(ctx, actor, QuotaAICredits, 471); !errors.Is(err, ErrQuotaExceeded) {
 		t.Fatalf("a call past the pack err=%v", err)
 	}
-	if balance, err := repo.creditBalance(ctx, orgID); err != nil || balance != 0 {
+	if balance, err := repo.creditBalance(testFixtureCtx(ctx), orgID); err != nil || balance != 0 {
 		t.Fatalf("pack balance after overrun=%d err=%v", balance, err)
 	}
 	if _, err := repo.GrantWorkspaceCredits(ctx, CreditGrantInput{Credits: 500, OrganizationID: "missing_" + id, Provider: "stripe", Reference: "cs_missing_" + id}); !errors.Is(err, publishing.ErrNotFound) {
@@ -548,10 +548,9 @@ func TestConfigurationUsesOneTenantScopedEntDatabase(t *testing.T) {
 	if _, err := repo.UpdateWorkspaceAISettings(ctx, nonAdminActor, UpdateWorkspaceAISettingsInput{}); !errors.Is(err, publishing.ErrForbidden) {
 		t.Fatalf("non-admin ai settings update expected ErrForbidden got %v", err)
 	}
-	// Workspace members may execute server-side assistant turns using the workspace BYOK key.
-	viewerKey, err := repo.GetWorkspaceAIProviderKey(ctx, nonAdminActor)
-	if err != nil || viewerKey == nil || *viewerKey != testByokKey {
-		t.Fatalf("viewer server key read=%v err=%v", viewerKey, err)
+	// Read-only viewers cannot decrypt the workspace BYOK key.
+	if _, err := repo.GetWorkspaceAIProviderKey(ctx, nonAdminActor); !errors.Is(err, publishing.ErrForbidden) {
+		t.Fatalf("viewer server key read expected ErrForbidden got %v", err)
 	}
 	// Removing the BYOK key clears DB ciphertext/hint and strips balanced/deep defaults back to fast-only.
 	keyRemoved, err := repo.UpdateWorkspaceAISettings(ctx, wsActor, UpdateWorkspaceAISettingsInput{
@@ -574,11 +573,12 @@ func TestConfigurationUsesOneTenantScopedEntDatabase(t *testing.T) {
 		t.Fatalf("repeat key clear err=%v", err)
 	}
 	for action, want := range map[string]int{
-		"product.workspace_ai_settings_updated":     5,
-		"product.workspace_ai_provider_key_updated": 1,
-		"product.workspace_ai_provider_key_removed": 1,
-		"product.workspace_ai_agent_disabled":       1,
-		"product.workspace_ai_agent_enabled":        1,
+		"product.workspace_ai_settings_updated":      5,
+		"product.workspace_ai_provider_key_updated":  1,
+		"product.workspace_ai_provider_key_accessed": 1,
+		"product.workspace_ai_provider_key_removed":  1,
+		"product.workspace_ai_agent_disabled":        1,
+		"product.workspace_ai_agent_enabled":         1,
 	} {
 		var count int
 		if err := db.SQL.QueryRowContext(ctx, `SELECT count(*) FROM audit_log WHERE "organizationId"=$1 AND action=$2`, workspace.ID, action).Scan(&count); err != nil || count != want {

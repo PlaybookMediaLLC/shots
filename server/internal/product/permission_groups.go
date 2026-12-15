@@ -143,6 +143,7 @@ func (input *PermissionGroupInput) normalize() bool {
 
 // ListPermissionGroups returns the workspace's groups and their members.
 func (c *Configuration) ListPermissionGroups(ctx context.Context, actor Actor) ([]PermissionGroupRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.AuthorizeRead(ctx, actor); err != nil {
 		return nil, err
 	}
@@ -196,6 +197,7 @@ func auditPermissionGroup(ctx context.Context, tx *ent.Tx, actor Actor, request 
 
 // CreatePermissionGroup adds a group with no assigned members.
 func (c *Configuration) CreatePermissionGroup(ctx context.Context, actor Actor, input PermissionGroupInput, request AuditRequest) (*PermissionGroupRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizePermissionGroupChange(ctx, actor); err != nil {
 		return nil, err
 	}
@@ -236,6 +238,7 @@ func ownedPermissionGroup(ctx context.Context, tx *ent.Tx, actor Actor, id strin
 
 // UpdatePermissionGroup replaces a group's name, permissions and default flag.
 func (c *Configuration) UpdatePermissionGroup(ctx context.Context, actor Actor, id string, input PermissionGroupInput, request AuditRequest) (*PermissionGroupRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizePermissionGroupChange(ctx, actor); err != nil {
 		return nil, err
 	}
@@ -276,6 +279,7 @@ func (c *Configuration) UpdatePermissionGroup(ctx context.Context, actor Actor, 
 // DeletePermissionGroup lifts a group's restrictions. It needs no plan feature,
 // so a workspace whose plan lapsed can still remove them.
 func (c *Configuration) DeletePermissionGroup(ctx context.Context, actor Actor, id string, request AuditRequest) error {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeAuditManage(ctx, actor); err != nil {
 		return err
 	}
@@ -300,6 +304,7 @@ func (c *Configuration) DeletePermissionGroup(ctx context.Context, actor Actor, 
 // SetPermissionGroupMembers makes memberIDs exactly the group's members, moving
 // anyone assigned to another group. Every ID must be a member of this workspace.
 func (c *Configuration) SetPermissionGroupMembers(ctx context.Context, actor Actor, id string, memberIDs []string, request AuditRequest) (*PermissionGroupRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizePermissionGroupChange(ctx, actor); err != nil {
 		return nil, err
 	}

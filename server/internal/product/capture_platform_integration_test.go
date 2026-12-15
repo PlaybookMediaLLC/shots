@@ -169,8 +169,8 @@ func TestCapturePlatformEnvironmentProfilesAndTenancy(t *testing.T) {
 	if !conn.HasBrowserbaseContext {
 		t.Fatalf("expected HasBrowserbaseContext=true when browserbase context provisioned: %+v", conn)
 	}
-	connRow := w.db.Client.PlatformAppConnection.GetX(w.ctx, conn.ID)
-	rt, target, err := w.repo.resolveCaptureRuntimeAndTarget(w.ctx, connRow, "https://pr-42.staging-app.vercel.app")
+	connRow := w.db.Client.PlatformAppConnection.GetX(testFixtureCtx(w.ctx), conn.ID)
+	rt, target, err := w.repo.resolveCaptureRuntimeAndTarget(testFixtureCtx(w.ctx), connRow, "https://pr-42.staging-app.vercel.app")
 	if err != nil {
 		t.Fatalf("resolveCaptureRuntimeAndTarget: %v", err)
 	}
@@ -184,7 +184,7 @@ func TestCapturePlatformEnvironmentProfilesAndTenancy(t *testing.T) {
 	if err != nil || !updated.HasAccessHeaders || len(updated.HeaderHostScopes) != 1 {
 		t.Fatalf("UpdateEnvironmentProfile=%+v err=%v", updated, err)
 	}
-	_, target2, err := w.repo.resolveCaptureRuntimeAndTarget(w.ctx, connRow, "")
+	_, target2, err := w.repo.resolveCaptureRuntimeAndTarget(testFixtureCtx(w.ctx), connRow, "")
 	if err != nil || len(target2.AccessHeaders) != 1 || target2.AccessHeaders[0].Value != "bypass-secret-123" {
 		t.Fatalf("expected decrypted profile AccessHeaders, got %+v err=%v", target2.AccessHeaders, err)
 	}
@@ -192,7 +192,7 @@ func TestCapturePlatformEnvironmentProfilesAndTenancy(t *testing.T) {
 	// A broken secret must not misattribute a profile-selected browser to the connection default.
 	w.signIn(t, conn.ID)
 	recipe := w.recipe(t, conn.ID)
-	connRow.Update().SetRuntimeProvider(browser.RuntimeCloudflare).SetAccessHeadersCiphertext("corrupt").ExecX(w.ctx)
+	connRow.Update().SetRuntimeProvider(browser.RuntimeCloudflare).SetAccessHeadersCiphertext("corrupt").ExecX(testFixtureCtx(w.ctx))
 	job, err := w.repo.RequestCaptureJob(w.ctx, w.owner, recipe.ID, CaptureJobRequest{Test: true})
 	if err != nil {
 		t.Fatal(err)
@@ -280,7 +280,9 @@ func TestCaptureBrowserbaseRevokeRetriesAndRotation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	connection := func() *ent.PlatformAppConnection { return w.db.Client.PlatformAppConnection.GetX(w.ctx, conn.ID) }
+	connection := func() *ent.PlatformAppConnection {
+		return w.db.Client.PlatformAppConnection.GetX(testFixtureCtx(w.ctx), conn.ID)
+	}
 	rev := connection().StateRevision
 	normal := w.browser.run
 	w.browser.run = func(input browser.RunInput) (*browser.RunResult, error) {
@@ -304,7 +306,7 @@ func TestCaptureBrowserbaseRevokeRetriesAndRotation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	connection().Update().SetRuntimeProvider(browser.RuntimeCloudflare).ExecX(w.ctx)
+	connection().Update().SetRuntimeProvider(browser.RuntimeCloudflare).ExecX(testFixtureCtx(w.ctx))
 	if _, err := w.repo.StartCaptureConnect(w.ctx, w.owner, conn.ID); err == nil || optionalText(connection().ConnectIntentID) != start.IntentID {
 		t.Fatal("reconnect overwrote a viewer whose closure failed")
 	}
@@ -316,7 +318,7 @@ func TestCaptureBrowserbaseRevokeRetriesAndRotation(t *testing.T) {
 		t.Fatal(err)
 	}
 	w.browser.exported = nil
-	connection().Update().SetRuntimeProvider(browser.RuntimeBrowserbase).ExecX(w.ctx)
+	connection().Update().SetRuntimeProvider(browser.RuntimeBrowserbase).ExecX(testFixtureCtx(w.ctx))
 	if row := connection(); row.ConnectSessionID == nil || row.ConnectIntentID != nil || row.ConnectExpiresAt == nil || row.ConnectExpiresAt.After(time.Now()) || row.StateRevision != rev+1 {
 		t.Fatal("failed close lost recovery information or rotated the profile")
 	}
@@ -329,7 +331,7 @@ func TestCaptureBrowserbaseRevokeRetriesAndRotation(t *testing.T) {
 	}
 	viewer := *connection().ConnectSessionID
 	// The current runtime may not own a previously persisted live viewer.
-	connection().Update().SetRuntimeProvider(browser.RuntimeCloudflare).ExecX(w.ctx)
+	connection().Update().SetRuntimeProvider(browser.RuntimeCloudflare).ExecX(testFixtureCtx(w.ctx))
 	closes := 0
 	rt.closeSession = func(runtime, session string) error {
 		if runtime != "" || session != viewer {
@@ -374,7 +376,7 @@ func TestCapturePlatformConnectionUpdateHostInvalidationAndVaultFencing(t *testi
 	w.repo.WithAuthenticatedCapture(rtRunner, w.keys)
 
 	conn, recipe := w.ready(t)
-	beforeRow := w.db.Client.PlatformAppConnection.GetX(w.ctx, conn.ID)
+	beforeRow := w.db.Client.PlatformAppConnection.GetX(testFixtureCtx(w.ctx), conn.ID)
 	if beforeRow.Status != platformappconnection.StatusREADY || beforeRow.StateCiphertext == nil {
 		t.Fatalf("expected READY connection with state ciphertext, got %+v", beforeRow)
 	}
@@ -385,7 +387,7 @@ func TestCapturePlatformConnectionUpdateHostInvalidationAndVaultFencing(t *testi
 	if err != nil {
 		t.Fatalf("UpdateCaptureConnection: %v", err)
 	}
-	afterRow := w.db.Client.PlatformAppConnection.GetX(w.ctx, conn.ID)
+	afterRow := w.db.Client.PlatformAppConnection.GetX(testFixtureCtx(w.ctx), conn.ID)
 	if updatedConn.Generation != beforeRow.Generation+1 || afterRow.Status != platformappconnection.StatusNEEDS_AUTH || afterRow.StateCiphertext != nil {
 		t.Fatalf("host change must invalidate session state: gen %d->%d status=%s hasState=%v", beforeRow.Generation, updatedConn.Generation, afterRow.Status, afterRow.StateCiphertext != nil)
 	}
@@ -429,11 +431,11 @@ func TestCapturePlatformConnectionUpdateHostInvalidationAndVaultFencing(t *testi
 		t.Fatal(err)
 	}
 	now := time.Now().UTC()
-	if ok1, err := admitVaultRecovery(w.ctx, tx, afterRow, now); err != nil || !ok1 {
+	if ok1, err := admitVaultRecovery(testFixtureCtx(w.ctx), tx, afterRow, now); err != nil || !ok1 {
 		_ = tx.Rollback()
 		t.Fatalf("first admitVaultRecovery ok=%v err=%v", ok1, err)
 	}
-	if ok2, err := admitVaultRecovery(w.ctx, tx, afterRow, now); err != nil || !ok2 {
+	if ok2, err := admitVaultRecovery(testFixtureCtx(w.ctx), tx, afterRow, now); err != nil || !ok2 {
 		_ = tx.Rollback()
 		t.Fatalf("second duplicate admitVaultRecovery ok=%v err=%v", ok2, err)
 	}
@@ -450,21 +452,21 @@ func TestCapturePlatformConnectionUpdateHostInvalidationAndVaultFencing(t *testi
 	if _, err := w.repo.RunCaptureJob(w.ctx, w.org, job.ID); err != nil {
 		t.Fatal(err)
 	}
-	if parked := w.db.Client.CaptureJob.GetX(w.ctx, job.ID); parked.Phase != capturejob.PhaseNEEDS_AUTH {
+	if parked := w.db.Client.CaptureJob.GetX(testFixtureCtx(w.ctx), job.ID); parked.Phase != capturejob.PhaseNEEDS_AUTH {
 		t.Fatalf("expected parked NEEDS_AUTH job, got %s", parked.Phase)
 	}
 	origValidatedAt := afterRow.ValidatedAt
 	if err := w.repo.RunCaptureVaultRecovery(w.ctx, w.org, conn.ID); err != nil {
 		t.Fatalf("RunCaptureVaultRecovery: %v", err)
 	}
-	recovered := w.db.Client.PlatformAppConnection.GetX(w.ctx, conn.ID)
+	recovered := w.db.Client.PlatformAppConnection.GetX(testFixtureCtx(w.ctx), conn.ID)
 	if recovered.Status != platformappconnection.StatusREADY || recovered.StateCiphertext == nil || recovered.LastAutoAuthenticatedAt == nil {
 		t.Fatalf("expected READY connection after vault recovery, got %+v", recovered)
 	}
 	if origValidatedAt != nil && recovered.ValidatedAt != nil && !recovered.ValidatedAt.Equal(*origValidatedAt) {
 		t.Fatalf("unattended vault recovery must preserve ValidatedAt human anchor: want %v got %v", *origValidatedAt, *recovered.ValidatedAt)
 	}
-	resumedJob := w.db.Client.CaptureJob.GetX(w.ctx, job.ID)
+	resumedJob := w.db.Client.CaptureJob.GetX(testFixtureCtx(w.ctx), job.ID)
 	if resumedJob.Phase != capturejob.PhaseQUEUED || resumedJob.ConnectionGeneration != recovered.Generation {
 		t.Fatalf("expected parked job resumed at gen %d, got phase=%s gen=%d", recovered.Generation, resumedJob.Phase, resumedJob.ConnectionGeneration)
 	}
@@ -482,12 +484,12 @@ func TestCapturePlatformConnectionUpdateHostInvalidationAndVaultFencing(t *testi
 	if err := w.repo.RunCaptureVaultRecovery(w.ctx, w.org, conn.ID); err != nil {
 		t.Fatalf("fenced RunCaptureVaultRecovery should exit cleanly, got %v", err)
 	}
-	revokedRow := w.db.Client.PlatformAppConnection.GetX(w.ctx, conn.ID)
+	revokedRow := w.db.Client.PlatformAppConnection.GetX(testFixtureCtx(w.ctx), conn.ID)
 	if revokedRow.Status != platformappconnection.StatusREVOKED || revokedRow.StateCiphertext != nil {
 		t.Fatalf("revoked connection was resurrected by late vault recovery: status=%s hasState=%v", revokedRow.Status, revokedRow.StateCiphertext != nil)
 	}
 	// Revoking the connection MUST also have wiped its vaulted secrets and refuse new secret upserts.
-	if rem := w.db.Client.PlatformCaptureSecret.Query().Where(platformcapturesecret.ConnectionID(conn.ID)).CountX(w.ctx); rem != 0 {
+	if rem := w.db.Client.PlatformCaptureSecret.Query().Where(platformcapturesecret.ConnectionID(conn.ID)).CountX(testFixtureCtx(w.ctx)); rem != 0 {
 		t.Fatalf("expected 0 remaining vault secrets after connection revocation, got %d", rem)
 	}
 	if _, err := w.repo.UpsertCaptureSecret(w.ctx, w.owner, conn.ID, UpsertCaptureSecretInput{
@@ -592,7 +594,7 @@ func TestCapturePlatformPrivateRunnersAndFeatureFlagWebhooks(t *testing.T) {
 	if _, err := w.repo.HeartbeatPrivateRunner(w.ctx, reg.Runner.ID, reg.Token, "0.2.0"); !errors.Is(err, publishing.ErrForbidden) {
 		t.Fatalf("revoked runner heartbeat=%v, want ErrForbidden", err)
 	}
-	if row := w.db.Client.PrivateRunnerNode.GetX(w.ctx, reg.Runner.ID); row.Status != privaterunnernode.StatusREVOKED {
+	if row := w.db.Client.PrivateRunnerNode.GetX(testFixtureCtx(w.ctx), reg.Runner.ID); row.Status != privaterunnernode.StatusREVOKED {
 		t.Fatalf("revoked runner status mutated to %s", row.Status)
 	}
 
@@ -637,7 +639,7 @@ func TestCapturePlatformPrivateRunnersAndFeatureFlagWebhooks(t *testing.T) {
 		releasesourceevent.OrganizationID(w.org),
 		releasesourceevent.SourceAppID(w.source.ID),
 		releasesourceevent.DeliveryID("ld_2"),
-	).CountX(w.ctx)
+	).CountX(testFixtureCtx(w.ctx))
 	if count != 1 {
 		t.Fatalf("expected exactly 1 deduplicated ReleaseSourceEvent, got %d", count)
 	}
@@ -784,7 +786,7 @@ func TestCapturePlatformPrivateRunnerDispatchCompleteAndStagingCleanup(t *testin
 		SetMode("automation").
 		SetDisposition("queued").
 		SetReason("test").
-		SaveX(w.ctx)
+		SaveX(testFixtureCtx(w.ctx))
 	w.db.Client.ReleaseAutomationRun.Create().
 		SetID(runID).
 		SetOrganizationID(w.org).
@@ -792,7 +794,7 @@ func TestCapturePlatformPrivateRunnerDispatchCompleteAndStagingCleanup(t *testin
 		SetWorkflowID("release-automation-" + runID + "-r2").
 		SetStatus("running").
 		SetRecoveryAttempt(2).
-		SaveX(w.ctx)
+		SaveX(testFixtureCtx(w.ctx))
 	w.exec(t, `UPDATE capture_job SET "triggerRunId"=$1 WHERE id=$2`, runID, liveJob.ID)
 
 	dispatchOutcome, err := w.repo.RunCaptureJob(w.ctx, w.org, liveJob.ID)
@@ -807,7 +809,7 @@ func TestCapturePlatformPrivateRunnerDispatchCompleteAndStagingCleanup(t *testin
 		t.Fatalf("unexpected dispatch payload: %+v", disp)
 	}
 	// Verify no synthetic "private:..." BrowserSessionID was stamped on the CaptureAttempt.
-	attRow := w.db.Client.CaptureAttempt.GetX(w.ctx, disp.AttemptID)
+	attRow := w.db.Client.CaptureAttempt.GetX(testFixtureCtx(w.ctx), disp.AttemptID)
 	if attRow.BrowserSessionID != nil {
 		t.Fatalf("private runner attempt must not set BrowserSessionID, got %q", *attRow.BrowserSessionID)
 	}
@@ -825,7 +827,7 @@ func TestCapturePlatformPrivateRunnerDispatchCompleteAndStagingCleanup(t *testin
 	if doneJob.Phase != "SUCCEEDED" || doneJob.AssetID == nil {
 		t.Fatalf("expected SUCCEEDED job with asset after VPC completion, got %+v", doneJob)
 	}
-	if promoted := w.db.Client.PlatformAppConnection.GetX(w.ctx, conn.ID); promoted.Status != platformappconnection.StatusREADY {
+	if promoted := w.db.Client.PlatformAppConnection.GetX(testFixtureCtx(w.ctx), conn.ID); promoted.Status != platformappconnection.StatusREADY {
 		t.Fatalf("expected private_runner connection promoted CONNECTING->READY, got %s", promoted.Status)
 	}
 	if objects.key != disp.StagingObjKey {
@@ -845,7 +847,7 @@ func TestCapturePlatformPrivateRunnerDispatchCompleteAndStagingCleanup(t *testin
 	// A lost Temporal acknowledgement must not fail a successful upload on redelivery.
 	objects.written = nil
 	duplicate, err := w.repo.CompletePrivateCaptureAttempt(w.ctx, w.org, liveJob.ID, disp, privaterunner.Result{Uploaded: true})
-	if err != nil || !duplicate.Done || w.db.Client.CaptureAttempt.GetX(w.ctx, disp.AttemptID).Status != "SUCCEEDED" {
+	if err != nil || !duplicate.Done || w.db.Client.CaptureAttempt.GetX(testFixtureCtx(w.ctx), disp.AttemptID).Status != "SUCCEEDED" {
 		t.Fatalf("redelivery corrupted success: %+v %v", duplicate, err)
 	}
 	retryJob, err := w.repo.RequestCaptureJob(w.ctx, w.owner, recipe.ID, CaptureJobRequest{Test: true})
@@ -882,8 +884,8 @@ func TestCapturePlatformPrivateRunnerDispatchCompleteAndStagingCleanup(t *testin
 		t.Fatalf("expired dispatch: %v", err)
 	}
 	past := time.Now().Add(-2 * captureLease)
-	w.db.Client.CaptureAttempt.UpdateOneID(expired.PrivateDispatch.AttemptID).SetStartedAt(past).ExecX(w.ctx)
-	w.db.Client.PlatformAppConnection.UpdateOneID(conn.ID).SetLeaseExpiresAt(past).ExecX(w.ctx)
+	w.db.Client.CaptureAttempt.UpdateOneID(expired.PrivateDispatch.AttemptID).SetStartedAt(past).ExecX(testFixtureCtx(w.ctx))
+	w.db.Client.PlatformAppConnection.UpdateOneID(conn.ID).SetLeaseExpiresAt(past).ExecX(testFixtureCtx(w.ctx))
 	if err := w.repo.ReclaimCaptureResources(w.ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -966,8 +968,8 @@ func TestCapturePlatformEphemeralPreviewOriginSharedReadFanoutAndVLMRubric(t *te
 
 	// 1. Ephemeral PR preview URL binding: matching preview host sets TargetOriginOverride;
 	// non-matching host is ignored (fails closed back to canonical connection.Origin).
-	connRow := w.db.Client.PlatformAppConnection.GetX(w.ctx, conn.ID)
-	recipeRow := w.db.Client.CaptureRecipe.GetX(w.ctx, recipe.ID)
+	connRow := w.db.Client.PlatformAppConnection.GetX(testFixtureCtx(w.ctx), conn.ID)
+	recipeRow := w.db.Client.CaptureRecipe.GetX(testFixtureCtx(w.ctx), recipe.ID)
 	previewURL := "https://pr-42.staging.vercel.app/ignored-path?x=1"
 	depMatch := w.db.Client.DeploymentEvent.Create().
 		SetID(cuid.New()).
@@ -977,12 +979,12 @@ func TestCapturePlatformEphemeralPreviewOriginSharedReadFanoutAndVLMRubric(t *te
 		SetEnvironment("staging").
 		SetURL(previewURL).
 		SetDeployedAt(time.Now().UTC()).
-		SaveX(w.ctx)
+		SaveX(testFixtureCtx(w.ctx))
 	tx1, err := w.db.Client.Tx(w.ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
-	previewJob, err := admitCaptureJob(w.ctx, tx1, w.owner, recipeRow, connRow, capturejob.KindDeployment, depMatch, "dep:preview:1", nil, nil)
+	previewJob, err := admitCaptureJob(testFixtureCtx(w.ctx), tx1, w.owner, recipeRow, connRow, capturejob.KindDeployment, depMatch, "dep:preview:1", nil, nil)
 	if err != nil {
 		_ = tx1.Rollback()
 		t.Fatal(err)
@@ -1003,12 +1005,12 @@ func TestCapturePlatformEphemeralPreviewOriginSharedReadFanoutAndVLMRubric(t *te
 		SetEnvironment("staging").
 		SetURL(evilURL).
 		SetDeployedAt(time.Now().UTC().Add(time.Second)).
-		SaveX(w.ctx)
+		SaveX(testFixtureCtx(w.ctx))
 	tx2, err := w.db.Client.Tx(w.ctx)
 	if err != nil {
 		t.Fatal(err)
 	}
-	evilJob, err := admitCaptureJob(w.ctx, tx2, w.owner, recipeRow, connRow, capturejob.KindDeployment, depEvil, "dep:evil:1", nil, nil)
+	evilJob, err := admitCaptureJob(testFixtureCtx(w.ctx), tx2, w.owner, recipeRow, connRow, capturejob.KindDeployment, depEvil, "dep:evil:1", nil, nil)
 	if err != nil {
 		_ = tx2.Rollback()
 		t.Fatal(err)
@@ -1031,11 +1033,11 @@ func TestCapturePlatformEphemeralPreviewOriginSharedReadFanoutAndVLMRubric(t *te
 	if err != nil {
 		t.Fatal(err)
 	}
-	claim1, out1, err := w.repo.claimCaptureJob(w.ctx, w.org, j1.ID)
+	claim1, out1, err := w.repo.claimCaptureJob(testFixtureCtx(w.ctx), w.org, j1.ID)
 	if err != nil || claim1 == nil || !claim1.readShared || out1 != nil {
 		t.Fatalf("first Browserbase read claim failed: claim=%+v out=%+v err=%v", claim1, out1, err)
 	}
-	claim2, out2, err := w.repo.claimCaptureJob(w.ctx, w.org, j2.ID)
+	claim2, out2, err := w.repo.claimCaptureJob(testFixtureCtx(w.ctx), w.org, j2.ID)
 	if err != nil || claim2 == nil || !claim2.readShared || out2 != nil {
 		t.Fatalf("second concurrent Browserbase read claim should succeed: claim=%+v out=%+v err=%v", claim2, out2, err)
 	}
@@ -1045,26 +1047,26 @@ func TestCapturePlatformEphemeralPreviewOriginSharedReadFanoutAndVLMRubric(t *te
 	w.db.Client.PlatformAppConnection.UpdateOneID(conn.ID).
 		SetLeaseJobID("write:vault:test").
 		SetLeaseExpiresAt(time.Now().UTC().Add(time.Minute)).
-		ExecX(w.ctx)
+		ExecX(testFixtureCtx(w.ctx))
 	j3, err := w.repo.RequestCaptureJob(w.ctx, w.owner, recipe.ID, CaptureJobRequest{Test: true})
 	if err != nil {
 		t.Fatal(err)
 	}
-	claim3, out3, err := w.repo.claimCaptureJob(w.ctx, w.org, j3.ID)
+	claim3, out3, err := w.repo.claimCaptureJob(testFixtureCtx(w.ctx), w.org, j3.ID)
 	if err != nil || claim3 != nil || out3 == nil || out3.Done {
 		t.Fatalf("write:vault: lease must block concurrent Browserbase readers: claim=%+v out=%+v err=%v", claim3, out3, err)
 	}
-	fencedOut, err := w.repo.commitCapture(w.ctx, claim1, nil, uuid.NewString(), nil, nil, false, nil)
+	fencedOut, err := w.repo.commitCapture(testFixtureCtx(w.ctx), claim1, nil, uuid.NewString(), nil, nil, false, nil)
 	if err != nil || fencedOut == nil || fencedOut.Done {
 		t.Fatalf("write-lease fenced shared read must requeue cleanly, got out=%+v err=%v", fencedOut, err)
 	}
-	if j1Row := w.db.Client.CaptureJob.GetX(w.ctx, j1.ID); j1Row.Phase != capturejob.PhaseQUEUED {
+	if j1Row := w.db.Client.CaptureJob.GetX(testFixtureCtx(w.ctx), j1.ID); j1Row.Phase != capturejob.PhaseQUEUED {
 		t.Fatalf("expected fenced read job reset to QUEUED, got %s", j1Row.Phase)
 	}
 
 	// Clear the write lease and finish j3 end-to-end to verify VLM 6-check rubric persistence!
-	w.db.Client.PlatformAppConnection.UpdateOneID(conn.ID).ClearLeaseJobID().ClearLeaseExpiresAt().ExecX(w.ctx)
-	w.db.Client.CaptureAttempt.UpdateOneID(claim2.attempt.ID).SetStatus("CANCELLED").ExecX(w.ctx)
+	w.db.Client.PlatformAppConnection.UpdateOneID(conn.ID).ClearLeaseJobID().ClearLeaseExpiresAt().ExecX(testFixtureCtx(w.ctx))
+	w.db.Client.CaptureAttempt.UpdateOneID(claim2.attempt.ID).SetStatus("CANCELLED").ExecX(testFixtureCtx(w.ctx))
 	if outcome, err := w.repo.RunCaptureJob(w.ctx, w.org, j3.ID); err != nil || !outcome.Done {
 		t.Fatalf("RunCaptureJob with VLM rubric failed: out=%+v err=%v", outcome, err)
 	}
@@ -1169,7 +1171,7 @@ func TestCapturePlatformProbeBatchSurfacesCodePathGlobsAutoDraftAndMotionClip(t 
 	if err != nil || len(updatedSurf.CodePathGlobs) != 2 || updatedSurf.CodePathGlobs[0] != globs[0] {
 		t.Fatalf("UpdateProductSurface CodePathGlobs=%+v err=%v", updatedSurf, err)
 	}
-	surfRow := w.db.Client.ProductSurface.GetX(w.ctx, batch.SurfaceIDs[0])
+	surfRow := w.db.Client.ProductSurface.GetX(testFixtureCtx(w.ctx), batch.SurfaceIDs[0])
 	if !slices.Equal(surfRow.CodePathGlobs, globs) {
 		t.Fatalf("persisted ProductSurface.CodePathGlobs=%v, want %v", surfRow.CodePathGlobs, globs)
 	}
@@ -1177,7 +1179,7 @@ func TestCapturePlatformProbeBatchSurfacesCodePathGlobsAutoDraftAndMotionClip(t 
 	// 3. autoDraftUnmatchedRouteRecipes drafts a DRAFT recipe linked to a real ProductSurface so test capture works.
 	w.db.Client.PlatformAppConnection.UpdateOneID(conn.ID).SetDiscoveredRoutes([]map[string]string{
 		{"path": "/invoices", "label": "Invoices"},
-	}).ExecX(w.ctx)
+	}).ExecX(testFixtureCtx(w.ctx))
 	prEvent := &ent.ReleaseSourceEvent{
 		OrganizationID: w.org,
 		SourceAppID:    w.source.ID,
@@ -1187,13 +1189,13 @@ func TestCapturePlatformProbeBatchSurfacesCodePathGlobsAutoDraftAndMotionClip(t 
 			},
 		},
 	}
-	w.repo.autoDraftUnmatchedRouteRecipes(w.ctx, w.org, prEvent)
+	w.repo.autoDraftUnmatchedRouteRecipes(testFixtureCtx(w.ctx), w.org, prEvent)
 	drafted, err := w.db.Client.CaptureRecipe.Query().Where(
 		capturerecipe.OrganizationID(w.org),
 		capturerecipe.AppConnectionID(conn.ID),
 		capturerecipe.StatusEQ(capturerecipe.StatusDRAFT),
 		capturerecipe.NameContainsFold("Invoices"),
-	).First(w.ctx)
+	).First(testFixtureCtx(w.ctx))
 	if err != nil || drafted.SurfaceID == nil || *drafted.SurfaceID == "" {
 		t.Fatalf("expected auto-drafted recipe with linked SurfaceID, got %+v err=%v", drafted, err)
 	}
@@ -1209,7 +1211,7 @@ func TestCapturePlatformProbeBatchSurfacesCodePathGlobsAutoDraftAndMotionClip(t 
 		SetVersion(2).
 		SetStatus(brandkit.StatusACTIVE).
 		SetDefinition(map[string]any{"colors": map[string]any{"background": "#0B0D17", "accent": "#7C3AED"}}).
-		SaveX(w.ctx)
+		SaveX(testFixtureCtx(w.ctx))
 	goodJob := w.request(t, activeRecipe.ID)
 	if out := w.run(t, goodJob.ID); !out.Done {
 		t.Fatalf("expected active capture job to succeed, got %+v", out)
@@ -1235,12 +1237,12 @@ func TestCapturePlatformProbeBatchSurfacesCodePathGlobsAutoDraftAndMotionClip(t 
 	if err := w.repo.CompleteMotionClipAsset(w.ctx, w.org, clipRes.AssetID, 524288, true); err != nil {
 		t.Fatalf("CompleteMotionClipAsset: %v", err)
 	}
-	clipAsset := w.db.Client.Asset.GetX(w.ctx, clipRes.AssetID)
+	clipAsset := w.db.Client.Asset.GetX(testFixtureCtx(w.ctx), clipRes.AssetID)
 	wantPrefix := "org/" + w.org + "/derived/"
 	if clipAsset.Status != asset.StatusUPLOADED || clipAsset.Bytes != 524288 || !strings.HasPrefix(clipAsset.MediaType, "video/mp4") || !strings.HasPrefix(clipAsset.ObjectKey, wantPrefix) {
 		t.Fatalf("unexpected completed motion clip asset: %+v (want key prefix %q)", clipAsset, wantPrefix)
 	}
-	jobRow := w.db.Client.CaptureJob.GetX(w.ctx, goodJob.ID)
+	jobRow := w.db.Client.CaptureJob.GetX(testFixtureCtx(w.ctx), goodJob.ID)
 	if jobRow.MotionClipAssetID == nil || *jobRow.MotionClipAssetID != clipRes.AssetID {
 		t.Fatalf("expected MotionClipAssetID=%q on job, got %v", clipRes.AssetID, jobRow.MotionClipAssetID)
 	}

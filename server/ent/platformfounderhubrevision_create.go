@@ -7,6 +7,8 @@ import (
 	"errors"
 	"fmt"
 
+	"entgo.io/ent/dialect"
+	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/platformfounderhubrevision"
@@ -17,6 +19,7 @@ type PlatformFounderHubRevisionCreate struct {
 	config
 	mutation *PlatformFounderHubRevisionMutation
 	hooks    []Hook
+	conflict []sql.ConflictOption
 }
 
 // SetRevision sets the "revision" field.
@@ -46,7 +49,9 @@ func (_c *PlatformFounderHubRevisionCreate) Mutation() *PlatformFounderHubRevisi
 
 // Save creates the PlatformFounderHubRevision in the database.
 func (_c *PlatformFounderHubRevisionCreate) Save(ctx context.Context) (*PlatformFounderHubRevision, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -73,11 +78,12 @@ func (_c *PlatformFounderHubRevisionCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *PlatformFounderHubRevisionCreate) defaults() {
+func (_c *PlatformFounderHubRevisionCreate) defaults() error {
 	if _, ok := _c.mutation.Revision(); !ok {
 		v := platformfounderhubrevision.DefaultRevision
 		_c.mutation.SetRevision(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -116,6 +122,7 @@ func (_c *PlatformFounderHubRevisionCreate) createSpec() (*PlatformFounderHubRev
 		_node = &PlatformFounderHubRevision{config: _c.config}
 		_spec = sqlgraph.NewCreateSpec(platformfounderhubrevision.Table, sqlgraph.NewFieldSpec(platformfounderhubrevision.FieldID, field.TypeString))
 	)
+	_spec.OnConflict = _c.conflict
 	if id, ok := _c.mutation.ID(); ok {
 		_node.ID = id
 		_spec.ID.Value = id
@@ -127,11 +134,186 @@ func (_c *PlatformFounderHubRevisionCreate) createSpec() (*PlatformFounderHubRev
 	return _node, _spec
 }
 
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.PlatformFounderHubRevision.Create().
+//		SetRevision(v).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.PlatformFounderHubRevisionUpsert) {
+//			SetRevision(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *PlatformFounderHubRevisionCreate) OnConflict(opts ...sql.ConflictOption) *PlatformFounderHubRevisionUpsertOne {
+	_c.conflict = opts
+	return &PlatformFounderHubRevisionUpsertOne{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.PlatformFounderHubRevision.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *PlatformFounderHubRevisionCreate) OnConflictColumns(columns ...string) *PlatformFounderHubRevisionUpsertOne {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &PlatformFounderHubRevisionUpsertOne{
+		create: _c,
+	}
+}
+
+type (
+	// PlatformFounderHubRevisionUpsertOne is the builder for "upsert"-ing
+	//  one PlatformFounderHubRevision node.
+	PlatformFounderHubRevisionUpsertOne struct {
+		create *PlatformFounderHubRevisionCreate
+	}
+
+	// PlatformFounderHubRevisionUpsert is the "OnConflict" setter.
+	PlatformFounderHubRevisionUpsert struct {
+		*sql.UpdateSet
+	}
+)
+
+// SetRevision sets the "revision" field.
+func (u *PlatformFounderHubRevisionUpsert) SetRevision(v int64) *PlatformFounderHubRevisionUpsert {
+	u.Set(platformfounderhubrevision.FieldRevision, v)
+	return u
+}
+
+// UpdateRevision sets the "revision" field to the value that was provided on create.
+func (u *PlatformFounderHubRevisionUpsert) UpdateRevision() *PlatformFounderHubRevisionUpsert {
+	u.SetExcluded(platformfounderhubrevision.FieldRevision)
+	return u
+}
+
+// AddRevision adds v to the "revision" field.
+func (u *PlatformFounderHubRevisionUpsert) AddRevision(v int64) *PlatformFounderHubRevisionUpsert {
+	u.Add(platformfounderhubrevision.FieldRevision, v)
+	return u
+}
+
+// UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
+// Using this option is equivalent to using:
+//
+//	client.PlatformFounderHubRevision.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(platformfounderhubrevision.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *PlatformFounderHubRevisionUpsertOne) UpdateNewValues() *PlatformFounderHubRevisionUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		if _, exists := u.create.mutation.ID(); exists {
+			s.SetIgnore(platformfounderhubrevision.FieldID)
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.PlatformFounderHubRevision.Create().
+//	    OnConflict(sql.ResolveWithIgnore()).
+//	    Exec(ctx)
+func (u *PlatformFounderHubRevisionUpsertOne) Ignore() *PlatformFounderHubRevisionUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *PlatformFounderHubRevisionUpsertOne) DoNothing() *PlatformFounderHubRevisionUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the PlatformFounderHubRevisionCreate.OnConflict
+// documentation for more info.
+func (u *PlatformFounderHubRevisionUpsertOne) Update(set func(*PlatformFounderHubRevisionUpsert)) *PlatformFounderHubRevisionUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&PlatformFounderHubRevisionUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetRevision sets the "revision" field.
+func (u *PlatformFounderHubRevisionUpsertOne) SetRevision(v int64) *PlatformFounderHubRevisionUpsertOne {
+	return u.Update(func(s *PlatformFounderHubRevisionUpsert) {
+		s.SetRevision(v)
+	})
+}
+
+// AddRevision adds v to the "revision" field.
+func (u *PlatformFounderHubRevisionUpsertOne) AddRevision(v int64) *PlatformFounderHubRevisionUpsertOne {
+	return u.Update(func(s *PlatformFounderHubRevisionUpsert) {
+		s.AddRevision(v)
+	})
+}
+
+// UpdateRevision sets the "revision" field to the value that was provided on create.
+func (u *PlatformFounderHubRevisionUpsertOne) UpdateRevision() *PlatformFounderHubRevisionUpsertOne {
+	return u.Update(func(s *PlatformFounderHubRevisionUpsert) {
+		s.UpdateRevision()
+	})
+}
+
+// Exec executes the query.
+func (u *PlatformFounderHubRevisionUpsertOne) Exec(ctx context.Context) error {
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for PlatformFounderHubRevisionCreate.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *PlatformFounderHubRevisionUpsertOne) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// Exec executes the UPSERT query and returns the inserted/updated ID.
+func (u *PlatformFounderHubRevisionUpsertOne) ID(ctx context.Context) (id string, err error) {
+	if u.create.driver.Dialect() == dialect.MySQL {
+		// In case of "ON CONFLICT", there is no way to get back non-numeric ID
+		// fields from the database since MySQL does not support the RETURNING clause.
+		return id, errors.New("ent: PlatformFounderHubRevisionUpsertOne.ID is not supported by MySQL driver. Use PlatformFounderHubRevisionUpsertOne.Exec instead")
+	}
+	node, err := u.create.Save(ctx)
+	if err != nil {
+		return id, err
+	}
+	return node.ID, nil
+}
+
+// IDX is like ID, but panics if an error occurs.
+func (u *PlatformFounderHubRevisionUpsertOne) IDX(ctx context.Context) string {
+	id, err := u.ID(ctx)
+	if err != nil {
+		panic(err)
+	}
+	return id
+}
+
 // PlatformFounderHubRevisionCreateBulk is the builder for creating many PlatformFounderHubRevision entities in bulk.
 type PlatformFounderHubRevisionCreateBulk struct {
 	config
 	err      error
 	builders []*PlatformFounderHubRevisionCreate
+	conflict []sql.ConflictOption
 }
 
 // Save creates the PlatformFounderHubRevision entities in the database.
@@ -161,6 +343,7 @@ func (_c *PlatformFounderHubRevisionCreateBulk) Save(ctx context.Context) ([]*Pl
 					_, err = mutators[i+1].Mutate(root, _c.builders[i+1].mutation)
 				} else {
 					spec := &sqlgraph.BatchCreateSpec{Nodes: specs}
+					spec.OnConflict = _c.conflict
 					// Invoke the actual operation on the latest mutation in the chain.
 					if err = sqlgraph.BatchCreate(ctx, _c.driver, spec); err != nil {
 						if sqlgraph.IsConstraintError(err) {
@@ -207,6 +390,141 @@ func (_c *PlatformFounderHubRevisionCreateBulk) Exec(ctx context.Context) error 
 // ExecX is like Exec, but panics if an error occurs.
 func (_c *PlatformFounderHubRevisionCreateBulk) ExecX(ctx context.Context) {
 	if err := _c.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.PlatformFounderHubRevision.CreateBulk(builders...).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.PlatformFounderHubRevisionUpsert) {
+//			SetRevision(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *PlatformFounderHubRevisionCreateBulk) OnConflict(opts ...sql.ConflictOption) *PlatformFounderHubRevisionUpsertBulk {
+	_c.conflict = opts
+	return &PlatformFounderHubRevisionUpsertBulk{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.PlatformFounderHubRevision.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *PlatformFounderHubRevisionCreateBulk) OnConflictColumns(columns ...string) *PlatformFounderHubRevisionUpsertBulk {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &PlatformFounderHubRevisionUpsertBulk{
+		create: _c,
+	}
+}
+
+// PlatformFounderHubRevisionUpsertBulk is the builder for "upsert"-ing
+// a bulk of PlatformFounderHubRevision nodes.
+type PlatformFounderHubRevisionUpsertBulk struct {
+	create *PlatformFounderHubRevisionCreateBulk
+}
+
+// UpdateNewValues updates the mutable fields using the new values that
+// were set on create. Using this option is equivalent to using:
+//
+//	client.PlatformFounderHubRevision.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(platformfounderhubrevision.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *PlatformFounderHubRevisionUpsertBulk) UpdateNewValues() *PlatformFounderHubRevisionUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		for _, b := range u.create.builders {
+			if _, exists := b.mutation.ID(); exists {
+				s.SetIgnore(platformfounderhubrevision.FieldID)
+			}
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.PlatformFounderHubRevision.Create().
+//		OnConflict(sql.ResolveWithIgnore()).
+//		Exec(ctx)
+func (u *PlatformFounderHubRevisionUpsertBulk) Ignore() *PlatformFounderHubRevisionUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *PlatformFounderHubRevisionUpsertBulk) DoNothing() *PlatformFounderHubRevisionUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the PlatformFounderHubRevisionCreateBulk.OnConflict
+// documentation for more info.
+func (u *PlatformFounderHubRevisionUpsertBulk) Update(set func(*PlatformFounderHubRevisionUpsert)) *PlatformFounderHubRevisionUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&PlatformFounderHubRevisionUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetRevision sets the "revision" field.
+func (u *PlatformFounderHubRevisionUpsertBulk) SetRevision(v int64) *PlatformFounderHubRevisionUpsertBulk {
+	return u.Update(func(s *PlatformFounderHubRevisionUpsert) {
+		s.SetRevision(v)
+	})
+}
+
+// AddRevision adds v to the "revision" field.
+func (u *PlatformFounderHubRevisionUpsertBulk) AddRevision(v int64) *PlatformFounderHubRevisionUpsertBulk {
+	return u.Update(func(s *PlatformFounderHubRevisionUpsert) {
+		s.AddRevision(v)
+	})
+}
+
+// UpdateRevision sets the "revision" field to the value that was provided on create.
+func (u *PlatformFounderHubRevisionUpsertBulk) UpdateRevision() *PlatformFounderHubRevisionUpsertBulk {
+	return u.Update(func(s *PlatformFounderHubRevisionUpsert) {
+		s.UpdateRevision()
+	})
+}
+
+// Exec executes the query.
+func (u *PlatformFounderHubRevisionUpsertBulk) Exec(ctx context.Context) error {
+	if u.create.err != nil {
+		return u.create.err
+	}
+	for i, b := range u.create.builders {
+		if len(b.conflict) != 0 {
+			return fmt.Errorf("ent: OnConflict was set for builder %d. Set it on the PlatformFounderHubRevisionCreateBulk instead", i)
+		}
+	}
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for PlatformFounderHubRevisionCreateBulk.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *PlatformFounderHubRevisionUpsertBulk) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
 		panic(err)
 	}
 }

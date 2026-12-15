@@ -20,7 +20,7 @@ type SocialTenantBinding struct {
 	// GoOrganizationID holds the value of the "go_organization_id" field.
 	GoOrganizationID string `json:"go_organization_id,omitempty"`
 	// SecretReference holds the value of the "secret_reference" field.
-	SecretReference string `json:"secret_reference,omitempty"`
+	SecretReference string `json:"-"`
 	// CreatedAt holds the value of the "created_at" field.
 	CreatedAt    time.Time `json:"created_at,omitempty"`
 	selectValues sql.SelectValues
@@ -113,8 +113,7 @@ func (_m *SocialTenantBinding) String() string {
 	builder.WriteString("go_organization_id=")
 	builder.WriteString(_m.GoOrganizationID)
 	builder.WriteString(", ")
-	builder.WriteString("secret_reference=")
-	builder.WriteString(_m.SecretReference)
+	builder.WriteString("secret_reference=<sensitive>")
 	builder.WriteString(", ")
 	builder.WriteString("created_at=")
 	builder.WriteString(_m.CreatedAt.Format(time.ANSIC))

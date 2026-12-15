@@ -2,27 +2,16 @@ package platformmigrations
 
 import (
 	"context"
-	"os"
 	"strings"
 	"testing"
-
-	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/database"
 )
 
 func TestWorkspaceCreationMigrationFreshAndUpgrade(t *testing.T) {
-	uri := os.Getenv("PLATFORM_WORKSPACE_CREATION_TEST_DATABASE_URL")
-	if uri == "" {
-		t.Skip("requires a fresh disposable workspace-creation migration database")
-	}
+	db := openUpgradeTestDB(t, "PLATFORM_WORKSPACE_CREATION_TEST_DATABASE_URL")
 	ctx := context.Background()
-	db, err := database.Open(ctx, uri)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer db.Close()
 	var name string
 	var existing bool
-	if err := db.SQL.QueryRow(`SELECT current_database(),to_regclass('public.organization') IS NOT NULL`).Scan(&name, &existing); err != nil || !strings.Contains(name, "test") || existing {
+	if err := db.SQL.QueryRowContext(ctx, `SELECT current_database(),to_regclass('public.organization') IS NOT NULL`).Scan(&name, &existing); err != nil || !strings.Contains(name, "test") || existing {
 		t.Fatal("migration test requires an empty disposable test database")
 	}
 	if err := Apply(ctx, db.SQL); err != nil {

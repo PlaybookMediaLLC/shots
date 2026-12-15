@@ -34,12 +34,12 @@ func ptr[T any](v T) *T { return &v }
 
 func newUser(t *testing.T, client *ent.Client, email string) *ent.User {
 	t.Helper()
-	return client.User.Create().SetEmail(email).SetProviderName(user.ProviderNameLOCAL).SetTimezone(0).SaveX(context.Background())
+	return client.User.Create().SetEmail(email).SetProviderName(user.ProviderNameLOCAL).SetTimezone(0).SaveX(dbtest.SystemContext("test:organizations"))
 }
 
 func newOrg(t *testing.T, client *ent.Client, name string, u *ent.User, role userorganization.Role) *ent.Organization {
 	t.Helper()
-	ctx := context.Background()
+	ctx := dbtest.SystemContext("test:organizations")
 	org := client.Organization.Create().SetName(name).SaveX(ctx)
 	client.UserOrganization.Create().SetOrganization(org).SetUser(u).SetRole(role).SaveX(ctx)
 	return org
@@ -48,7 +48,7 @@ func newOrg(t *testing.T, client *ent.Client, name string, u *ent.User, role use
 func TestCreateOrgAndUser(t *testing.T) {
 	t.Setenv("JWT_SECRET", "secret")
 	client := dbtest.Open(t)
-	ctx := context.Background()
+	ctx := dbtest.SystemContext("test:organizations")
 	repo := NewRepository(client)
 
 	org, err := repo.CreateOrgAndUser(ctx, &auth.CreateOrgUserDto{
@@ -92,7 +92,7 @@ func TestCreateOrgAndUser(t *testing.T) {
 func TestCreateMaxUser(t *testing.T) {
 	t.Setenv("JWT_SECRET", "secret")
 	client := dbtest.Open(t)
-	ctx := context.Background()
+	ctx := dbtest.SystemContext("test:organizations")
 	out, err := NewRepository(client).CreateMaxUser(ctx, "42", "", "saas", "me@x.io")
 	if err != nil {
 		t.Fatal(err)
@@ -112,7 +112,7 @@ func TestCreateMaxUser(t *testing.T) {
 
 func TestGetOrgsByUserID(t *testing.T) {
 	client := dbtest.Open(t)
-	ctx := context.Background()
+	ctx := dbtest.SystemContext("test:organizations")
 	repo := NewRepository(client)
 	me, other := newUser(t, client, "me@x.io"), newUser(t, client, "other@x.io")
 
@@ -152,7 +152,7 @@ func TestTeamMembers(t *testing.T) {
 	t.Setenv("FRONTEND_URL", "https://app")
 	t.Setenv("STRIPE_PUBLISHABLE_KEY", "pk")
 	client := dbtest.Open(t)
-	ctx := context.Background()
+	ctx := dbtest.SystemContext("test:organizations")
 	repo := NewRepository(client)
 	notifier := &fakeNotifier{hasProvider: true}
 	service := NewService(repo, notifier)
@@ -231,7 +231,7 @@ func TestTeamMembers(t *testing.T) {
 
 func TestAccountOverviewStreakAndApi(t *testing.T) {
 	client := dbtest.Open(t)
-	ctx := context.Background()
+	ctx := dbtest.SystemContext("test:organizations")
 	repo := NewRepository(client)
 	service := NewService(repo, &fakeNotifier{})
 	owner := newUser(t, client, "owner@x.io")

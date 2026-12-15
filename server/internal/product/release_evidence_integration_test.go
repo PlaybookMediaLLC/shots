@@ -48,7 +48,7 @@ func TestReleaseEvidenceReadRedactionClearanceAndErasure(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, key, err := mintAPIKey(w.ctx, tx, w.org, "Evidence reader", []string{"artifact:read"}, nil, agentKeyMetadata{})
+	_, key, err := mintAPIKey(testFixtureCtx(w.ctx), tx, w.org, "Evidence reader", []string{"artifact:read"}, nil, agentKeyMetadata{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -144,7 +144,7 @@ func TestReleaseEvidenceImageAndAssetDeletionBridge(t *testing.T) {
 	if err != nil || page.Items[0].Available || page.Items[0].AssetID != nil || page.Items[0].RedactionAssetID != nil || page.Items[0].TombstonedAt == nil || page.Items[0].SourceSequence != "2" {
 		t.Fatalf("deleted image remains readable: %+v err=%v", page, err)
 	}
-	if count := w.db.Client.OutboxEvent.Query().Where(outboxevent.OrganizationID(w.org), outboxevent.Type("asset.deleted"), outboxevent.AggregateID(original)).CountX(w.ctx); count != 1 {
+	if count := w.db.Client.OutboxEvent.Query().Where(outboxevent.OrganizationID(w.org), outboxevent.Type("asset.deleted"), outboxevent.AggregateID(original)).CountX(testFixtureCtx(w.ctx)); count != 1 {
 		t.Fatalf("storage cleanup receipts=%d", count)
 	}
 }
@@ -160,7 +160,7 @@ func TestReleaseEvidenceProviderSnapshotAndRevocation(t *testing.T) {
 	if _, err := f.repo.acceptGitHubEvent(f.ctx, "evidence-first", event, []*WebhookSource{webhookSource(f.source)}, nil); err != nil {
 		t.Fatal(err)
 	}
-	binding := f.db.Client.ReleaseSourceBinding.Query().Where(releasesourcebinding.OrganizationID(f.org)).OnlyX(f.ctx)
+	binding := f.db.Client.ReleaseSourceBinding.Query().Where(releasesourcebinding.OrganizationID(f.org)).OnlyX(testFixtureCtx(f.ctx))
 	input := CreateReleaseEvidenceInput{ExpectedRevision: "0", Kind: "RELEASE_SOURCE", Origin: "PROVIDER", SourceBindingID: &binding.ID, ObservationID: binding.CurrentObservationID, Purpose: "Review retained provider facts"}
 	created, err := f.repo.CreateReleaseEvidence(f.ctx, f.owner, id, "provider", input)
 	if err != nil {
@@ -189,16 +189,16 @@ func TestReleaseEvidenceProviderSnapshotAndRevocation(t *testing.T) {
 	if err != nil || page.Items[0].Current || page.Items[0].SourceSequence == oldFence {
 		t.Fatalf("provider change accepted old snapshot: %+v err=%v", page, err)
 	}
-	beforeRevocation := f.db.Client.EvidenceSource.GetX(f.ctx, sourceID).ChangeSequence
-	f.db.Client.SourceApp.UpdateOneID(f.source.ID).SetStatus(sourceapp.StatusARCHIVED).ExecX(f.ctx)
+	beforeRevocation := f.db.Client.EvidenceSource.GetX(testFixtureCtx(f.ctx), sourceID).ChangeSequence
+	f.db.Client.SourceApp.UpdateOneID(f.source.ID).SetStatus(sourceapp.StatusARCHIVED).ExecX(testFixtureCtx(f.ctx))
 	page, err = f.repo.ListReleaseEvidence(f.ctx, f.owner, id, "")
 	if err != nil || page.Items[0].Available || page.Items[0].Text != nil || page.Items[0].SourceURL != nil {
 		t.Fatalf("revoked private snapshot exposed: %+v err=%v", page, err)
 	}
-	if f.db.Client.EvidenceSource.GetX(f.ctx, sourceID).ChangeSequence <= beforeRevocation {
+	if f.db.Client.EvidenceSource.GetX(testFixtureCtx(f.ctx), sourceID).ChangeSequence <= beforeRevocation {
 		t.Fatal("revocation did not advance source fence")
 	}
-	if row := f.db.Client.EvidenceVersion.GetX(f.ctx, created.ID); row.NormalizedText == nil {
+	if row := f.db.Client.EvidenceVersion.GetX(testFixtureCtx(f.ctx), created.ID); row.NormalizedText == nil {
 		t.Fatal("revocation destroyed retained historical bytes")
 	}
 }
@@ -226,7 +226,7 @@ func TestReleaseEvidenceRetainsBytesAndExactRetry(t *testing.T) {
 	if err != nil || !created.Created || created.Revision != "1" || len(created.IDs) != 1 || created.ID != created.IDs[0] {
 		t.Fatalf("create=%+v error=%v", created, err)
 	}
-	row := w.db.Client.EvidenceVersion.GetX(w.ctx, created.ID)
+	row := w.db.Client.EvidenceVersion.GetX(testFixtureCtx(w.ctx), created.ID)
 	if row.NormalizedText == nil || *row.NormalizedText != "Exports are available to Pro workspaces.\nNot available offline." ||
 		row.RawSha256 != releasefacts.ByteHash([]byte(input.Text)) || row.NormalizedSha256 != releasefacts.ByteHash([]byte(*row.NormalizedText)) || row.ConfirmedAt != nil || row.ConfirmedByUserID != nil {
 		t.Fatalf("retained evidence=%+v", row)
@@ -235,33 +235,33 @@ func TestReleaseEvidenceRetainsBytesAndExactRetry(t *testing.T) {
 	if err != nil || replay.Created || replay.ID != created.ID || replay.Revision != "1" {
 		t.Fatalf("retry=%+v error=%v", replay, err)
 	}
-	if count := w.db.Client.EvidenceVersion.Query().Where(evidenceversion.OrganizationID(w.org)).CountX(w.ctx); count != 1 {
+	if count := w.db.Client.EvidenceVersion.Query().Where(evidenceversion.OrganizationID(w.org)).CountX(testFixtureCtx(w.ctx)); count != 1 {
 		t.Fatalf("retry wrote %d evidence versions", count)
 	}
-	if count := w.db.Client.ReleaseEvidence.Query().Where(releaseevidence.OrganizationID(w.org), releaseevidence.ReleaseID(id)).CountX(w.ctx); count != 1 {
+	if count := w.db.Client.ReleaseEvidence.Query().Where(releaseevidence.OrganizationID(w.org), releaseevidence.ReleaseID(id)).CountX(testFixtureCtx(w.ctx)); count != 1 {
 		t.Fatalf("release references=%d", count)
 	}
-	if count := w.db.Client.OutboxEvent.Query().Where(outboxevent.OrganizationID(w.org), outboxevent.Type("activity.release.readiness_changed")).CountX(w.ctx); count != 1 {
+	if count := w.db.Client.OutboxEvent.Query().Where(outboxevent.OrganizationID(w.org), outboxevent.Type("activity.release.readiness_changed")).CountX(testFixtureCtx(w.ctx)); count != 1 {
 		t.Fatalf("committed readiness events=%d", count)
 	}
 	changed := input
 	changed.Text = "Changed evidence"
 	_, err = w.repo.CreateReleaseEvidence(w.ctx, w.owner, id, "attach", changed)
 	requireQualificationFailure(t, err, "COMMAND_KEY_REUSED")
-	source := w.db.Client.EvidenceSource.GetX(w.ctx, row.SourceID)
+	source := w.db.Client.EvidenceSource.GetX(testFixtureCtx(w.ctx), row.SourceID)
 	sequence := strconv.FormatInt(source.ChangeSequence, 10)
 	changed.ExpectedRevision, changed.SourceID, changed.ExpectedSourceSequence = "1", &source.ID, &sequence
 	updated, err := w.repo.CreateReleaseEvidence(w.ctx, w.owner, id, "update", changed)
 	if err != nil || updated.ID == created.ID || updated.Revision != "2" {
 		t.Fatalf("update=%+v error=%v", updated, err)
 	}
-	if previous := w.db.Client.EvidenceVersion.GetX(w.ctx, created.ID); previous.NormalizedText == nil || *previous.NormalizedText != *row.NormalizedText {
+	if previous := w.db.Client.EvidenceVersion.GetX(testFixtureCtx(w.ctx), created.ID); previous.NormalizedText == nil || *previous.NormalizedText != *row.NormalizedText {
 		t.Fatal("source replacement changed historical bytes")
 	}
 	changed.ExpectedRevision = "2"
 	_, err = w.repo.CreateReleaseEvidence(w.ctx, w.owner, id, "stale-source", changed)
 	requireQualificationFailure(t, err, "SOURCE_CHANGED")
-	if count := w.db.Client.EvidenceVersion.Query().Where(evidenceversion.OrganizationID(w.org)).CountX(w.ctx); count != 2 {
+	if count := w.db.Client.EvidenceVersion.Query().Where(evidenceversion.OrganizationID(w.org)).CountX(testFixtureCtx(w.ctx)); count != 2 {
 		t.Fatalf("rejected update wrote %d evidence versions", count)
 	}
 	w.exec(t, `DELETE FROM session WHERE id=$1`, w.owner.SessionID)
@@ -291,7 +291,7 @@ func TestReleaseEvidenceHumanOriginAndTenantBoundaries(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	row := w.db.Client.EvidenceVersion.GetX(w.ctx, created.ID)
+	row := w.db.Client.EvidenceVersion.GetX(testFixtureCtx(w.ctx), created.ID)
 	if row.ConfirmedByUserID == nil || *row.ConfirmedByUserID != w.owner.UserID || row.ConfirmedAt == nil || row.AttestationScope != input.AttestationScope {
 		t.Fatalf("missing accountable attestation: %+v", row)
 	}
@@ -303,7 +303,7 @@ func TestReleaseEvidenceHumanOriginAndTenantBoundaries(t *testing.T) {
 	if _, err := w.db.SQL.ExecContext(w.ctx, `INSERT INTO platform_release_evidence(id,"organizationId","releaseId","evidenceVersionId",purpose,"attachedByUserId") VALUES('foreign-evidence',$1,$2,$3,'Invalid','user')`, other.org, foreignID, row.ID); err == nil {
 		t.Fatal("database accepted foreign evidence binding")
 	}
-	if err := w.db.Client.EvidenceSource.UpdateOneID(row.SourceID).SetAvailability(evidencesource.AvailabilityUNAVAILABLE).Exec(w.ctx); err == nil {
+	if err := w.db.Client.EvidenceSource.UpdateOneID(row.SourceID).SetAvailability(evidencesource.AvailabilityUNAVAILABLE).Exec(testFixtureCtx(w.ctx)); err == nil {
 		t.Fatal("source availability changed without advancing its fence")
 	}
 	if _, err := w.db.SQL.ExecContext(w.ctx, `UPDATE platform_evidence_version SET "normalizedText"='different' WHERE id=$1`, row.ID); err == nil {

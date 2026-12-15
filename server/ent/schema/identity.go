@@ -6,8 +6,11 @@ import (
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/entsql"
 	"entgo.io/ent/schema"
+	"entgo.io/ent/schema/edge"
 	"entgo.io/ent/schema/field"
 	"entgo.io/ent/schema/index"
+
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/schema/entmeta"
 )
 
 // These identity models project the existing Better Auth rows while the web
@@ -32,6 +35,13 @@ func (User) Fields() []ent.Field {
 		field.Time("updated_at").StorageKey("updatedAt").Default(time.Now).UpdateDefault(time.Now),
 	}
 }
+func (User) Edges() []ent.Edge {
+	return []ent.Edge{
+		edge.To("memberships", Member.Type),
+		edge.To("sessions", Session.Type),
+		edge.To("sent_invitations", Invitation.Type),
+	}
+}
 func (User) Indexes() []ent.Index { return []ent.Index{index.Fields("email").Unique()} }
 
 type Session struct{ ent.Schema }
@@ -48,6 +58,12 @@ func (Session) Fields() []ent.Field {
 		field.Time("created_at").StorageKey("createdAt").Default(time.Now).Immutable(),
 		field.String("active_organization_id").StorageKey("activeOrganizationId").Optional().Nillable(),
 		field.Time("updated_at").StorageKey("updatedAt").Default(time.Now).UpdateDefault(time.Now),
+	}
+}
+func (Session) Edges() []ent.Edge {
+	return []ent.Edge{
+		edge.From("user", User.Type).Ref("sessions").Field("user_id").Unique().Required().Immutable(),
+		edge.From("active_organization", Organization.Type).Ref("sessions").Field("active_organization_id").Unique(),
 	}
 }
 func (Session) Indexes() []ent.Index {
@@ -69,6 +85,13 @@ func (Organization) Fields() []ent.Field {
 		field.Time("created_at").StorageKey("createdAt").Default(time.Now).Immutable(),
 	}
 }
+func (Organization) Edges() []ent.Edge {
+	return []ent.Edge{
+		edge.To("members", Member.Type),
+		edge.To("sessions", Session.Type),
+		edge.To("invitations", Invitation.Type),
+	}
+}
 func (Organization) Indexes() []ent.Index { return []ent.Index{index.Fields("slug").Unique()} }
 
 type Member struct{ ent.Schema }
@@ -83,6 +106,12 @@ func (Member) Fields() []ent.Field {
 		field.String("user_id").StorageKey("userId").Immutable(),
 		field.String("role").StorageKey("role").Default("member"),
 		field.Time("created_at").StorageKey("createdAt").Default(time.Now).Immutable(),
+	}
+}
+func (Member) Edges() []ent.Edge {
+	return []ent.Edge{
+		edge.From("organization", Organization.Type).Ref("members").Field("organization_id").Unique().Required().Immutable(),
+		edge.From("user", User.Type).Ref("memberships").Field("user_id").Unique().Required().Immutable(),
 	}
 }
 func (Member) Indexes() []ent.Index {
@@ -107,6 +136,12 @@ func (Invitation) Fields() []ent.Field {
 		field.Time("expires_at").StorageKey("expiresAt"),
 		field.Time("created_at").StorageKey("createdAt").Default(time.Now).Immutable(),
 		field.String("inviter_id").StorageKey("inviterId").Immutable(),
+	}
+}
+func (Invitation) Edges() []ent.Edge {
+	return []ent.Edge{
+		edge.From("organization", Organization.Type).Ref("invitations").Field("organization_id").Unique().Required().Immutable(),
+		edge.From("inviter", User.Type).Ref("sent_invitations").Field("inviter_id").Unique().Required().Immutable(),
 	}
 }
 func (Invitation) Indexes() []ent.Index {
@@ -134,7 +169,7 @@ func (WorkspaceSettings) Fields() []ent.Field {
 		// AES-256-GCM sealed OpenRouter BYOK API key enabling Balanced/Deep model tiers.
 		field.Text("ai_provider_key_encrypted").StorageKey("aiProviderKeyEncrypted").Optional().Nillable().Sensitive(),
 		// Masked display hint for the saved BYOK key (e.g. "sk-or-…a9f2").
-		field.String("ai_provider_key_hint").StorageKey("aiProviderKeyHint").Optional().Nillable(),
+		field.String("ai_provider_key_hint").StorageKey("aiProviderKeyHint").Optional().Nillable().Annotations(entmeta.ExemptSensitive("masked display hint (e.g. sk-or-...a9f2), not raw key material")),
 		// Manual release qualification is enabled explicitly for a workspace.
 		field.Bool("release_readiness_enabled").StorageKey("releaseReadinessEnabled").Default(false),
 		// Optional weekly post target (1..1000) for workspace publishing goals.

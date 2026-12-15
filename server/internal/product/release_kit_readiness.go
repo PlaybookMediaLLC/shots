@@ -4,7 +4,6 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
-	entsql "entgo.io/ent/dialect/sql"
 	"slices"
 	"strconv"
 	"strings"
@@ -22,6 +21,8 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/releaseclaim"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/releasekit"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/releasereadiness"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/database"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/database/modifiers"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/publishing"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/releasefacts"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/releasekits"
@@ -96,74 +97,79 @@ type ReleaseKitDetail struct {
 }
 
 func (c *Configuration) GetReleaseKit(ctx context.Context, actor Actor, releaseID, revisionID string) (*ReleaseKitDetail, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if !qualificationID(releaseID) || (revisionID != "" && !qualificationID(revisionID)) {
 		return nil, ErrInvalidInput
 	}
-	tx, err := c.client.BeginTx(ctx, &sql.TxOptions{Isolation: sql.LevelRepeatableRead, ReadOnly: true})
-	if err != nil {
-		return nil, err
-	}
-	defer tx.Rollback()
-	if err := NewConfiguration(tx.Client()).authorizeQualification(ctx, actor, "artifact:read"); err != nil {
-		return nil, err
-	}
-	kit, err := tx.ReleaseKit.Query().Where(releasekit.OrganizationID(actor.OrganizationID), releasekit.ReleaseID(releaseID)).Only(ctx)
-	if ent.IsNotFound(err) {
-		return nil, publishing.ErrNotFound
-	}
-	if err != nil {
-		return nil, err
-	}
-	if revisionID == "" {
-		revisionID = optionalString(kit.CurrentRevisionID)
-	}
-	revision, err := loadKitRevision(ctx, tx.Client(), actor.OrganizationID, releaseID, revisionID)
-	if err != nil {
-		return nil, err
-	}
-	root, err := tx.ReleaseReadiness.Query().Where(releasereadiness.OrganizationID(actor.OrganizationID), releasereadiness.ReleaseID(releaseID)).Only(ctx)
-	if err != nil {
-		return nil, err
-	}
-	snapshot, artifacts, decisions, err := loadKitReadiness(ctx, tx.Client(), actor, root, revision)
-	if err != nil {
-		return nil, err
-	}
-	result := &ReleaseKitDetail{ID: revision.ID, KitID: kit.ID, Version: strconv.FormatInt(revision.Version, 10), State: string(revision.State), ApproverUserID: revision.ApproverUserID, QualificationRevisionID: revision.QualificationRevisionID, FailureCode: revision.FailureCode, Artifacts: []KitArtifactRecord{}, Omissions: revision.Manifest.Omissions, Decisions: []KitDecisionRecord{}, Readiness: releasekits.Evaluate(snapshot)}
-	for _, row := range artifacts {
-		a := KitArtifactRecord{ID: row.ID, Kind: string(row.Kind), AudienceID: row.AudienceID, Classification: string(row.Classification), SourceKind: row.Snapshot.Kind, SourceID: row.Snapshot.SourceID, SourceRevision: row.Snapshot.Revision, SnapshotSHA256: row.SnapshotSha256, OutputSHA256: row.OutputSha256, Claims: row.ClaimLinks, Prepared: row.PreparedAt != nil, Document: json.RawMessage("null")}
-		if actor.IsSession() {
-			a.Document = json.RawMessage(row.Snapshot.Document)
-			a.Markdown = &row.Snapshot.Markdown
-		} else {
-			a.SourceID = ""
-			a.Claims = []releasekits.ClaimLink{}
+	var result *ReleaseKitDetail
+	err := database.WithTxOptions(ctx, c.client, &sql.TxOptions{Isolation: sql.LevelRepeatableRead, ReadOnly: true}, func(tx *ent.Tx) error {
+		if err := c.withClient(tx.Client()).authorizeQualification(ctx, actor, "artifact:read"); err != nil {
+			return err
 		}
-		result.Artifacts = append(result.Artifacts, a)
-	}
-	for _, row := range decisions {
-		d := KitDecisionRecord{ID: row.ID, ReviewType: string(row.ReviewType), Decision: string(row.Decision), ManifestSHA256: row.ManifestSha256, CreatedAt: row.CreatedAt}
-		if actor.IsSession() {
-			d.HumanUserID, d.Reason = row.HumanUserID, row.Reason
+		kit, err := tx.ReleaseKit.Query().Where(releasekit.OrganizationID(actor.OrganizationID), releasekit.ReleaseID(releaseID)).Only(ctx)
+		if ent.IsNotFound(err) {
+			return publishing.ErrNotFound
 		}
-		result.Decisions = append(result.Decisions, d)
-	}
-	history, err := tx.KitRevision.Query().Where(kitrevision.OrganizationID(actor.OrganizationID), kitrevision.ReleaseID(releaseID), kitrevision.VersionLTE(revision.Version)).Order(ent.Desc(kitrevision.FieldVersion)).Limit(50).All(ctx)
+		if err != nil {
+			return err
+		}
+		revID := revisionID
+		if revID == "" {
+			revID = optionalString(kit.CurrentRevisionID)
+		}
+		revision, err := loadKitRevision(ctx, tx.Client(), actor.OrganizationID, releaseID, revID)
+		if err != nil {
+			return err
+		}
+		root, err := tx.ReleaseReadiness.Query().Where(releasereadiness.OrganizationID(actor.OrganizationID), releasereadiness.ReleaseID(releaseID)).Only(ctx)
+		if err != nil {
+			return err
+		}
+		snapshot, artifacts, decisions, err := loadKitReadiness(ctx, tx.Client(), actor, root, revision)
+		if err != nil {
+			return err
+		}
+		detail := &ReleaseKitDetail{ID: revision.ID, KitID: kit.ID, Version: strconv.FormatInt(revision.Version, 10), State: string(revision.State), ApproverUserID: revision.ApproverUserID, QualificationRevisionID: revision.QualificationRevisionID, FailureCode: revision.FailureCode, Artifacts: []KitArtifactRecord{}, Omissions: revision.Manifest.Omissions, Decisions: []KitDecisionRecord{}, Readiness: releasekits.Evaluate(snapshot)}
+		for _, row := range artifacts {
+			a := KitArtifactRecord{ID: row.ID, Kind: string(row.Kind), AudienceID: row.AudienceID, Classification: string(row.Classification), SourceKind: row.Snapshot.Kind, SourceID: row.Snapshot.SourceID, SourceRevision: row.Snapshot.Revision, SnapshotSHA256: row.SnapshotSha256, OutputSHA256: row.OutputSha256, Claims: row.ClaimLinks, Prepared: row.PreparedAt != nil, Document: json.RawMessage("null")}
+			if actor.IsSession() {
+				a.Document = json.RawMessage(row.Snapshot.Document)
+				a.Markdown = &row.Snapshot.Markdown
+			} else {
+				a.SourceID = ""
+				a.Claims = []releasekits.ClaimLink{}
+			}
+			detail.Artifacts = append(detail.Artifacts, a)
+		}
+		for _, row := range decisions {
+			d := KitDecisionRecord{ID: row.ID, ReviewType: string(row.ReviewType), Decision: string(row.Decision), ManifestSHA256: row.ManifestSha256, CreatedAt: row.CreatedAt}
+			if actor.IsSession() {
+				d.HumanUserID, d.Reason = row.HumanUserID, row.Reason
+			}
+			detail.Decisions = append(detail.Decisions, d)
+		}
+		history, err := tx.KitRevision.Query().Where(kitrevision.OrganizationID(actor.OrganizationID), kitrevision.ReleaseID(releaseID), kitrevision.VersionLTE(revision.Version)).Order(ent.Desc(kitrevision.FieldVersion)).Limit(50).All(ctx)
+		if err != nil {
+			return err
+		}
+		detail.History = []KitHistoryRecord{}
+		for _, r := range history {
+			detail.History = append(detail.History, KitHistoryRecord{ID: r.ID, Version: strconv.FormatInt(r.Version, 10), State: string(r.State)})
+		}
+		detail.ExportIDs, err = tx.KitExport.Query().Where(kitexport.OrganizationID(actor.OrganizationID), kitexport.ReleaseID(releaseID), kitexport.KitRevisionID(revID)).Order(ent.Desc(kitexport.FieldCreatedAt)).Limit(50).IDs(ctx)
+		if err != nil {
+			return err
+		}
+		if detail.ExportIDs == nil {
+			detail.ExportIDs = []string{}
+		}
+		result = detail
+		return nil
+	})
 	if err != nil {
 		return nil, err
 	}
-	result.History = []KitHistoryRecord{}
-	for _, r := range history {
-		result.History = append(result.History, KitHistoryRecord{ID: r.ID, Version: strconv.FormatInt(r.Version, 10), State: string(r.State)})
-	}
-	result.ExportIDs, err = tx.KitExport.Query().Where(kitexport.OrganizationID(actor.OrganizationID), kitexport.ReleaseID(releaseID), kitexport.KitRevisionID(revisionID)).Order(ent.Desc(kitexport.FieldCreatedAt)).Limit(50).IDs(ctx)
-	if err != nil {
-		return nil, err
-	}
-	if result.ExportIDs == nil {
-		result.ExportIDs = []string{}
-	}
-	return result, tx.Commit()
+	return result, nil
 }
 
 func loadKitRevision(ctx context.Context, client *ent.Client, org, releaseID, id string) (*ent.KitRevision, error) {
@@ -277,16 +283,23 @@ func loadKitReadiness(ctx context.Context, client *ent.Client, actor Actor, root
 		}
 	}
 	clearanceIDs := []string{}
-	err = client.PlatformQuery(ctx, `SELECT DISTINCT ON ("evidenceVersionId") id FROM platform_evidence_clearance WHERE "organizationId"=$1 AND "evidenceVersionId"=ANY($2) ORDER BY "evidenceVersionId", "createdAt" DESC, id DESC`, []any{actor.OrganizationID, sortedUnique(evidenceIDs)}, func(row entsql.ColumnScanner) error {
-		var id string
-		if err := row.Scan(&id); err != nil {
-			return err
+	if uniqueEvidenceIDs := sortedUnique(evidenceIDs); len(uniqueEvidenceIDs) > 0 {
+		clearanceIDs, err = client.EvidenceClearance.Query().
+			Where(evidenceclearance.OrganizationID(actor.OrganizationID)).
+			Order(
+				ent.Asc(evidenceclearance.FieldEvidenceVersionID),
+				ent.Desc(evidenceclearance.FieldCreatedAt),
+				ent.Desc(evidenceclearance.FieldID),
+			).
+			Select(evidenceclearance.FieldID).
+			Modify(
+				modifiers.WhereTextArrayAny(evidenceclearance.FieldEvidenceVersionID, uniqueEvidenceIDs),
+				modifiers.DistinctOn(evidenceclearance.FieldEvidenceVersionID),
+			).
+			Strings(ctx)
+		if err != nil {
+			return fail(err)
 		}
-		clearanceIDs = append(clearanceIDs, id)
-		return nil
-	})
-	if err != nil {
-		return fail(err)
 	}
 	clearances, err := client.EvidenceClearance.Query().Where(evidenceclearance.OrganizationID(actor.OrganizationID), evidenceclearance.IDIn(clearanceIDs...)).All(ctx)
 	if err != nil {

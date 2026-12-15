@@ -1,9 +1,16 @@
 package database
 
 import (
+	"context"
+	"errors"
+	"strings"
 	"testing"
 	"time"
 
+	entgo "entgo.io/ent"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/database/hooks"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/database/interceptors"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/tenantctx"
 	"github.com/jackc/pgx/v5"
 )
 
@@ -133,5 +140,41 @@ func TestQueryExecModeHonorsEnvPoolerAndDSN(t *testing.T) {
 	applyQueryExecMode(explicitCfg, explicitDSN, pgx.QueryExecModeCacheDescribe)
 	if explicitCfg.DefaultQueryExecMode != pgx.QueryExecModeDescribeExec {
 		t.Fatalf("DSN default_query_exec_mode must take precedence, got %v", explicitCfg.DefaultQueryExecMode)
+	}
+}
+
+func TestNewClientWiresDefaultHooksAndInterceptors(t *testing.T) {
+	drv := &fakeDriver{}
+	client := NewClient(drv)
+
+	// 1. Default hooks block cross-org writes when TenantViewer is active.
+	ctxA := tenantctx.WithTenantViewer(context.Background(), tenantctx.TenantViewer{OrganizationID: "org_a"})
+	_, err := client.Campaign.Create().SetOrganizationID("org_b").SetName("X").SetObjective("Y").Save(ctxA)
+	if !errors.Is(err, hooks.ErrTenantBoundary) {
+		t.Fatalf("expected DefaultHooks ErrTenantBoundary from NewClient, got %v", err)
+	}
+
+	// 2. Default hooks fast-fail AuditLog update before hitting DB.
+	_, err = client.AuditLog.Update().SetAction("bad").Save(ctxA)
+	if err == nil || (!errors.Is(err, hooks.ErrImmutableMutation) && !strings.Contains(err.Error(), "immutable")) {
+		t.Fatalf("expected immutable error on AuditLog.Update from NewClient, got %v", err)
+	}
+
+	// 3. Default interceptors block empty-org TenantViewer queries.
+	emptyCtx := tenantctx.WithTenantViewer(context.Background(), tenantctx.TenantViewer{})
+	if _, err := client.Campaign.Query().All(emptyCtx); !errors.Is(err, interceptors.ErrMissingTenantOrganizationID) {
+		t.Fatalf("expected DefaultInterceptors ErrMissingTenantOrganizationID from NewClient, got %v", err)
+	}
+
+	// 4. Ad-hoc per-entity fault-injection hooks continue to work cleanly.
+	fault := errors.New("fault injection")
+	client.Campaign.Use(func(next entgo.Mutator) entgo.Mutator {
+		return entgo.MutateFunc(func(context.Context, entgo.Mutation) (entgo.Value, error) {
+			return nil, fault
+		})
+	})
+	_, err = client.Campaign.Create().SetOrganizationID("org_a").SetName("X").SetObjective("Y").Save(ctxA)
+	if !errors.Is(err, fault) {
+		t.Fatalf("expected per-entity fault injection hook to run, got %v", err)
 	}
 }

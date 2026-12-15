@@ -40,7 +40,7 @@ func TestPinterestBoardsAreReadThroughTheSetsOwnAccount(t *testing.T) {
 	}
 	w.db.Client.ChannelConnection.Create().SetID(cuid.New()).SetOrganizationID(w.org).SetPlatform("pinterest").
 		SetExternalAccountID("pinterest-account").SetSecretReference("pinterest-secret").SetCreatedByUserID(owner.UserID).
-		SetSocialSetID(set.ID).SaveX(ctx)
+		SetSocialSetID(set.ID).SaveX(testFixtureCtx(ctx))
 
 	boards, err := repo.LookupPinterestBoards(ctx, owner, set.ID)
 	if err != nil || len(boards) != 1 || boards[0].ID != "1001" {

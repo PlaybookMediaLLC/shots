@@ -18,8 +18,9 @@ import (
 // PlatformFounderHubSettingsUpdate is the builder for updating PlatformFounderHubSettings entities.
 type PlatformFounderHubSettingsUpdate struct {
 	config
-	hooks    []Hook
-	mutation *PlatformFounderHubSettingsMutation
+	hooks     []Hook
+	mutation  *PlatformFounderHubSettingsMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the PlatformFounderHubSettingsUpdate builder.
@@ -82,7 +83,9 @@ func (_u *PlatformFounderHubSettingsUpdate) Mutation() *PlatformFounderHubSettin
 
 // Save executes the query and returns the number of nodes affected by the update operation.
 func (_u *PlatformFounderHubSettingsUpdate) Save(ctx context.Context) (int, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return 0, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -109,11 +112,21 @@ func (_u *PlatformFounderHubSettingsUpdate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *PlatformFounderHubSettingsUpdate) defaults() {
+func (_u *PlatformFounderHubSettingsUpdate) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if platformfounderhubsettings.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized platformfounderhubsettings.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := platformfounderhubsettings.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
+}
+
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *PlatformFounderHubSettingsUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *PlatformFounderHubSettingsUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
 }
 
 func (_u *PlatformFounderHubSettingsUpdate) sqlSave(ctx context.Context) (_node int, err error) {
@@ -140,6 +153,7 @@ func (_u *PlatformFounderHubSettingsUpdate) sqlSave(ctx context.Context) (_node 
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(platformfounderhubsettings.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{platformfounderhubsettings.Label}
@@ -155,9 +169,10 @@ func (_u *PlatformFounderHubSettingsUpdate) sqlSave(ctx context.Context) (_node 
 // PlatformFounderHubSettingsUpdateOne is the builder for updating a single PlatformFounderHubSettings entity.
 type PlatformFounderHubSettingsUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *PlatformFounderHubSettingsMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *PlatformFounderHubSettingsMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // SetDeviceName sets the "device_name" field.
@@ -227,7 +242,9 @@ func (_u *PlatformFounderHubSettingsUpdateOne) Select(field string, fields ...st
 
 // Save executes the query and returns the updated PlatformFounderHubSettings entity.
 func (_u *PlatformFounderHubSettingsUpdateOne) Save(ctx context.Context) (*PlatformFounderHubSettings, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -254,11 +271,21 @@ func (_u *PlatformFounderHubSettingsUpdateOne) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *PlatformFounderHubSettingsUpdateOne) defaults() {
+func (_u *PlatformFounderHubSettingsUpdateOne) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if platformfounderhubsettings.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized platformfounderhubsettings.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := platformfounderhubsettings.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
+}
+
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *PlatformFounderHubSettingsUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *PlatformFounderHubSettingsUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
 }
 
 func (_u *PlatformFounderHubSettingsUpdateOne) sqlSave(ctx context.Context) (_node *PlatformFounderHubSettings, err error) {
@@ -302,6 +329,7 @@ func (_u *PlatformFounderHubSettingsUpdateOne) sqlSave(ctx context.Context) (_no
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(platformfounderhubsettings.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &PlatformFounderHubSettings{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

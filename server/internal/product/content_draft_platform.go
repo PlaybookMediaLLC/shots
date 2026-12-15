@@ -88,6 +88,7 @@ func (c *Configuration) draftSettings(ctx context.Context, organizationID string
 // GetContentDraftSettings returns the workspace's drafts settings, with the
 // defaults when none were saved.
 func (c *Configuration) GetContentDraftSettings(ctx context.Context, actor Actor) (*ContentDraftSettings, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeContentDrafts(ctx, actor, false); err != nil {
 		return nil, err
 	}
@@ -99,6 +100,7 @@ func (c *Configuration) GetContentDraftSettings(ctx context.Context, actor Actor
 // sets. Changing an approval switch takes an owner or admin, signed in, and is
 // audited. One workspace's updates run one at a time, so none is lost.
 func (c *Configuration) UpdateContentDraftSettings(ctx context.Context, actor Actor, input ContentDraftSettingsUpdate) (*ContentDraftSettings, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeScheduling(ctx, actor); err != nil {
 		return nil, err
 	}
@@ -302,6 +304,7 @@ func nextFreeSlot(ctx context.Context, client *ent.Client, set *ent.SocialSet, n
 // NextQueueSlot is the next free slot of a set the actor may see; an empty
 // set ID is the workspace's default set. It suggests; scheduling reserves.
 func (c *Configuration) NextQueueSlot(ctx context.Context, actor Actor, socialSetID string) (time.Time, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeContentDrafts(ctx, actor, false); err != nil {
 		return time.Time{}, err
 	}
@@ -358,6 +361,7 @@ func postScore(metrics postoptions.Metrics) float64 {
 // workspace's live posts did best at, from their engagement; with too
 // little history, the hours social posts do well at generally.
 func (c *Configuration) BestPostingTimes(ctx context.Context, actor Actor, socialSetID string) ([]BestTime, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeContentDrafts(ctx, actor, false); err != nil {
 		return nil, err
 	}
@@ -470,6 +474,7 @@ type MovedDraftPost struct {
 // MoveContentDraftPost moves one queued draft post to `at`, without charging
 // another post: the calendar's drag and drop.
 func (c *Configuration) MoveContentDraftPost(ctx context.Context, actor Actor, postID string, at time.Time) (*MovedDraftPost, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeScheduling(ctx, actor); err != nil {
 		return nil, err
 	}
@@ -542,6 +547,7 @@ type CalendarPost struct {
 // Only posts of drafts in sets the actor may see are listed; setID, when
 // set, narrows them to one set.
 func (c *Configuration) ListContentDraftPostsBetween(ctx context.Context, actor Actor, from, to time.Time, socialSetID string) ([]CalendarPost, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeContentDrafts(ctx, actor, false); err != nil {
 		return nil, err
 	}
@@ -650,6 +656,7 @@ func (c *Configuration) ListContentDraftPostsBetween(ctx context.Context, actor 
 // ListPlannedContentDrafts lists drafts planned in [from, to) in the sets the
 // actor may see, soonest first: the calendar's planned entries.
 func (c *Configuration) ListPlannedContentDrafts(ctx context.Context, actor Actor, from, to time.Time, setID string) ([]ContentDraftRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeContentDrafts(ctx, actor, false); err != nil {
 		return nil, err
 	}
@@ -693,6 +700,7 @@ type ContentDraftReviewInput struct {
 // turns self-approval off, the draft's last editor cannot approve. Approval
 // holds for the version it was given at.
 func (c *Configuration) ReviewContentDraft(ctx context.Context, actor Actor, id string, input ContentDraftReviewInput) (*ContentDraftRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	write := input.Action == "request"
 	var err error
 	if write {
@@ -825,6 +833,7 @@ func (c *Configuration) draftAwaitsApproval(ctx context.Context, draft *ent.Cont
 // ShareContentDraft turns the draft's read-and-comment link on (a fresh
 // token) or off.
 func (c *Configuration) ShareContentDraft(ctx context.Context, actor Actor, id string, on bool) (*ContentDraftRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeContentDrafts(ctx, actor, true); err != nil {
 		return nil, err
 	}
@@ -902,6 +911,7 @@ func sharedDraftByToken(ctx context.Context, client *ent.Client, token string) (
 // GetSharedContentDraft reads a draft through its share link. The token is
 // the only credential; a link that was turned off finds nothing.
 func (c *Configuration) GetSharedContentDraft(ctx context.Context, token string) (*SharedContentDraft, error) {
+	ctx = withSystemViewer(ctx, "product:shared-draft")
 	draft, err := sharedDraftByToken(ctx, c.client, token)
 	if err != nil {
 		return nil, err
@@ -985,6 +995,7 @@ func (c *Configuration) GetSharedContentDraft(ctx context.Context, token string)
 // ReadSharedDraftImage releases only the first shared image and rechecks revocation
 // after storage completes. Published shares use the immutable root's assets.
 func (c *Configuration) ReadSharedDraftImage(ctx context.Context, token string) ([]byte, string, error) {
+	ctx = withSystemViewer(ctx, "product:shared-draft-image")
 	shared, err := c.GetSharedContentDraft(ctx, token)
 	if err != nil {
 		return nil, "", err
@@ -1026,6 +1037,7 @@ type GuestCommentInput struct {
 // AddGuestComment keeps a guest's comment with the draft: at most 200, each
 // with a name under 80 characters and text under 2,000.
 func (c *Configuration) AddGuestComment(ctx context.Context, token string, input GuestCommentInput) (*SharedContentDraft, error) {
+	ctx = withSystemViewer(ctx, "product:guest-comment")
 	name, text := strings.TrimSpace(input.Name), strings.TrimSpace(input.Text)
 	if name == "" || text == "" || utf8.RuneCountInString(name) > 80 || utf8.RuneCountInString(text) > 2000 {
 		return nil, invalid("Add your name (under 80 characters) and a comment (under 2,000).")
@@ -1127,6 +1139,7 @@ type ContentDraftRevisionRecord struct {
 
 // ListContentDraftRevisions lists a draft's revisions, newest first.
 func (c *Configuration) ListContentDraftRevisions(ctx context.Context, actor Actor, draftID string) ([]ContentDraftRevisionRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeContentDrafts(ctx, actor, false); err != nil {
 		return nil, err
 	}
@@ -1162,6 +1175,7 @@ func (c *Configuration) ListContentDraftRevisions(ctx context.Context, actor Act
 
 // GetContentDraftRevision reads one revision with its body, to restore it.
 func (c *Configuration) GetContentDraftRevision(ctx context.Context, actor Actor, draftID, revisionID string) (*ContentDraftRevisionRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeContentDrafts(ctx, actor, false); err != nil {
 		return nil, err
 	}
@@ -1189,6 +1203,7 @@ func (c *Configuration) GetContentDraftRevision(ctx context.Context, actor Actor
 // a new post answering the last live part, carrying the replies that did not
 // go out. It goes out now.
 func (c *Configuration) ResumeContentDraftThread(ctx context.Context, actor Actor, postID string) (*MovedDraftPost, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeScheduling(ctx, actor); err != nil {
 		return nil, err
 	}
@@ -1276,6 +1291,7 @@ func (c *Configuration) WithPostMetrics(reader PostMetricsReader) *Configuration
 // RefreshDraftPostMetrics reads a live draft post's engagement from its
 // platform now and keeps it.
 func (c *Configuration) RefreshDraftPostMetrics(ctx context.Context, actor Actor, postID string) (*ContentDraftPost, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	ref, err := c.LiveDraftPost(ctx, actor, postID)
 	if err != nil {
 		return nil, err
@@ -1303,6 +1319,7 @@ type LivePostRef struct {
 
 // LiveDraftPost finds a live draft post to read its engagement.
 func (c *Configuration) LiveDraftPost(ctx context.Context, actor Actor, postID string) (*LivePostRef, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeContentDrafts(ctx, actor, false); err != nil {
 		return nil, err
 	}
@@ -1328,6 +1345,7 @@ func (c *Configuration) LiveDraftPost(ctx context.Context, actor Actor, postID s
 
 // RecordDraftPostMetrics keeps a live post's engagement as just read.
 func (c *Configuration) RecordDraftPostMetrics(ctx context.Context, actor Actor, postID string, metrics postoptions.Metrics) (*ContentDraftPost, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if _, err := c.LiveDraftPost(ctx, actor, postID); err != nil {
 		return nil, err
 	}

@@ -18,8 +18,9 @@ import (
 // CreativeTemplateUpdate is the builder for updating CreativeTemplate entities.
 type CreativeTemplateUpdate struct {
 	config
-	hooks    []Hook
-	mutation *CreativeTemplateMutation
+	hooks     []Hook
+	mutation  *CreativeTemplateMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the CreativeTemplateUpdate builder.
@@ -96,7 +97,9 @@ func (_u *CreativeTemplateUpdate) Mutation() *CreativeTemplateMutation {
 
 // Save executes the query and returns the number of nodes affected by the update operation.
 func (_u *CreativeTemplateUpdate) Save(ctx context.Context) (int, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return 0, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -123,11 +126,15 @@ func (_u *CreativeTemplateUpdate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *CreativeTemplateUpdate) defaults() {
+func (_u *CreativeTemplateUpdate) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if creativetemplate.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized creativetemplate.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := creativetemplate.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -138,6 +145,12 @@ func (_u *CreativeTemplateUpdate) check() error {
 		}
 	}
 	return nil
+}
+
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *CreativeTemplateUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *CreativeTemplateUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
 }
 
 func (_u *CreativeTemplateUpdate) sqlSave(ctx context.Context) (_node int, err error) {
@@ -170,6 +183,7 @@ func (_u *CreativeTemplateUpdate) sqlSave(ctx context.Context) (_node int, err e
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(creativetemplate.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{creativetemplate.Label}
@@ -185,9 +199,10 @@ func (_u *CreativeTemplateUpdate) sqlSave(ctx context.Context) (_node int, err e
 // CreativeTemplateUpdateOne is the builder for updating a single CreativeTemplate entity.
 type CreativeTemplateUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *CreativeTemplateMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *CreativeTemplateMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // SetName sets the "name" field.
@@ -271,7 +286,9 @@ func (_u *CreativeTemplateUpdateOne) Select(field string, fields ...string) *Cre
 
 // Save executes the query and returns the updated CreativeTemplate entity.
 func (_u *CreativeTemplateUpdateOne) Save(ctx context.Context) (*CreativeTemplate, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -298,11 +315,15 @@ func (_u *CreativeTemplateUpdateOne) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *CreativeTemplateUpdateOne) defaults() {
+func (_u *CreativeTemplateUpdateOne) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if creativetemplate.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized creativetemplate.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := creativetemplate.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -313,6 +334,12 @@ func (_u *CreativeTemplateUpdateOne) check() error {
 		}
 	}
 	return nil
+}
+
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *CreativeTemplateUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *CreativeTemplateUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
 }
 
 func (_u *CreativeTemplateUpdateOne) sqlSave(ctx context.Context) (_node *CreativeTemplate, err error) {
@@ -362,6 +389,7 @@ func (_u *CreativeTemplateUpdateOne) sqlSave(ctx context.Context) (_node *Creati
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(creativetemplate.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &CreativeTemplate{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

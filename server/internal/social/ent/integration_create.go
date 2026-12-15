@@ -31,15 +31,57 @@ type IntegrationCreate struct {
 	conflict []sql.ConflictOption
 }
 
-// SetInternalID sets the "internal_id" field.
-func (_c *IntegrationCreate) SetInternalID(v string) *IntegrationCreate {
-	_c.mutation.SetInternalID(v)
-	return _c
-}
-
 // SetOrganizationID sets the "organization_id" field.
 func (_c *IntegrationCreate) SetOrganizationID(v string) *IntegrationCreate {
 	_c.mutation.SetOrganizationID(v)
+	return _c
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (_c *IntegrationCreate) SetCreatedAt(v time.Time) *IntegrationCreate {
+	_c.mutation.SetCreatedAt(v)
+	return _c
+}
+
+// SetNillableCreatedAt sets the "created_at" field if the given value is not nil.
+func (_c *IntegrationCreate) SetNillableCreatedAt(v *time.Time) *IntegrationCreate {
+	if v != nil {
+		_c.SetCreatedAt(*v)
+	}
+	return _c
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (_c *IntegrationCreate) SetUpdatedAt(v time.Time) *IntegrationCreate {
+	_c.mutation.SetUpdatedAt(v)
+	return _c
+}
+
+// SetNillableUpdatedAt sets the "updated_at" field if the given value is not nil.
+func (_c *IntegrationCreate) SetNillableUpdatedAt(v *time.Time) *IntegrationCreate {
+	if v != nil {
+		_c.SetUpdatedAt(*v)
+	}
+	return _c
+}
+
+// SetDeletedAt sets the "deleted_at" field.
+func (_c *IntegrationCreate) SetDeletedAt(v time.Time) *IntegrationCreate {
+	_c.mutation.SetDeletedAt(v)
+	return _c
+}
+
+// SetNillableDeletedAt sets the "deleted_at" field if the given value is not nil.
+func (_c *IntegrationCreate) SetNillableDeletedAt(v *time.Time) *IntegrationCreate {
+	if v != nil {
+		_c.SetDeletedAt(*v)
+	}
+	return _c
+}
+
+// SetInternalID sets the "internal_id" field.
+func (_c *IntegrationCreate) SetInternalID(v string) *IntegrationCreate {
+	_c.mutation.SetInternalID(v)
 	return _c
 }
 
@@ -193,48 +235,6 @@ func (_c *IntegrationCreate) SetProfile(v string) *IntegrationCreate {
 func (_c *IntegrationCreate) SetNillableProfile(v *string) *IntegrationCreate {
 	if v != nil {
 		_c.SetProfile(*v)
-	}
-	return _c
-}
-
-// SetDeletedAt sets the "deleted_at" field.
-func (_c *IntegrationCreate) SetDeletedAt(v time.Time) *IntegrationCreate {
-	_c.mutation.SetDeletedAt(v)
-	return _c
-}
-
-// SetNillableDeletedAt sets the "deleted_at" field if the given value is not nil.
-func (_c *IntegrationCreate) SetNillableDeletedAt(v *time.Time) *IntegrationCreate {
-	if v != nil {
-		_c.SetDeletedAt(*v)
-	}
-	return _c
-}
-
-// SetCreatedAt sets the "created_at" field.
-func (_c *IntegrationCreate) SetCreatedAt(v time.Time) *IntegrationCreate {
-	_c.mutation.SetCreatedAt(v)
-	return _c
-}
-
-// SetNillableCreatedAt sets the "created_at" field if the given value is not nil.
-func (_c *IntegrationCreate) SetNillableCreatedAt(v *time.Time) *IntegrationCreate {
-	if v != nil {
-		_c.SetCreatedAt(*v)
-	}
-	return _c
-}
-
-// SetUpdatedAt sets the "updated_at" field.
-func (_c *IntegrationCreate) SetUpdatedAt(v time.Time) *IntegrationCreate {
-	_c.mutation.SetUpdatedAt(v)
-	return _c
-}
-
-// SetNillableUpdatedAt sets the "updated_at" field if the given value is not nil.
-func (_c *IntegrationCreate) SetNillableUpdatedAt(v *time.Time) *IntegrationCreate {
-	if v != nil {
-		_c.SetUpdatedAt(*v)
 	}
 	return _c
 }
@@ -443,7 +443,9 @@ func (_c *IntegrationCreate) Mutation() *IntegrationMutation {
 
 // Save creates the Integration in the database.
 func (_c *IntegrationCreate) Save(ctx context.Context) (*Integration, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -470,18 +472,24 @@ func (_c *IntegrationCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *IntegrationCreate) defaults() {
-	if _, ok := _c.mutation.Disabled(); !ok {
-		v := integration.DefaultDisabled
-		_c.mutation.SetDisabled(v)
-	}
+func (_c *IntegrationCreate) defaults() error {
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if integration.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized integration.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := integration.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
 	if _, ok := _c.mutation.UpdatedAt(); !ok {
+		if integration.DefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized integration.DefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := integration.DefaultUpdatedAt()
 		_c.mutation.SetUpdatedAt(v)
+	}
+	if _, ok := _c.mutation.Disabled(); !ok {
+		v := integration.DefaultDisabled
+		_c.mutation.SetDisabled(v)
 	}
 	if _, ok := _c.mutation.InBetweenSteps(); !ok {
 		v := integration.DefaultInBetweenSteps
@@ -500,18 +508,25 @@ func (_c *IntegrationCreate) defaults() {
 		_c.mutation.SetAdditionalSettings(v)
 	}
 	if _, ok := _c.mutation.ID(); !ok {
+		if integration.DefaultID == nil {
+			return fmt.Errorf("ent: uninitialized integration.DefaultID (forgotten import ent/runtime?)")
+		}
 		v := integration.DefaultID()
 		_c.mutation.SetID(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
 func (_c *IntegrationCreate) check() error {
-	if _, ok := _c.mutation.InternalID(); !ok {
-		return &ValidationError{Name: "internal_id", err: errors.New(`ent: missing required field "Integration.internal_id"`)}
-	}
 	if _, ok := _c.mutation.OrganizationID(); !ok {
 		return &ValidationError{Name: "organization_id", err: errors.New(`ent: missing required field "Integration.organization_id"`)}
+	}
+	if _, ok := _c.mutation.CreatedAt(); !ok {
+		return &ValidationError{Name: "created_at", err: errors.New(`ent: missing required field "Integration.created_at"`)}
+	}
+	if _, ok := _c.mutation.InternalID(); !ok {
+		return &ValidationError{Name: "internal_id", err: errors.New(`ent: missing required field "Integration.internal_id"`)}
 	}
 	if _, ok := _c.mutation.Name(); !ok {
 		return &ValidationError{Name: "name", err: errors.New(`ent: missing required field "Integration.name"`)}
@@ -532,9 +547,6 @@ func (_c *IntegrationCreate) check() error {
 		if err := v.Validate(); err != nil {
 			return &ValidationError{Name: "verified_capabilities", err: fmt.Errorf(`ent: validator failed for field "Integration.verified_capabilities": %w`, err)}
 		}
-	}
-	if _, ok := _c.mutation.CreatedAt(); !ok {
-		return &ValidationError{Name: "created_at", err: errors.New(`ent: missing required field "Integration.created_at"`)}
 	}
 	if _, ok := _c.mutation.InBetweenSteps(); !ok {
 		return &ValidationError{Name: "in_between_steps", err: errors.New(`ent: missing required field "Integration.in_between_steps"`)}
@@ -586,6 +598,18 @@ func (_c *IntegrationCreate) createSpec() (*Integration, *sqlgraph.CreateSpec, e
 	if id, ok := _c.mutation.ID(); ok {
 		_node.ID = id
 		_spec.ID.Value = id
+	}
+	if value, ok := _c.mutation.CreatedAt(); ok {
+		_spec.SetField(integration.FieldCreatedAt, field.TypeTime, value)
+		_node.CreatedAt = value
+	}
+	if value, ok := _c.mutation.UpdatedAt(); ok {
+		_spec.SetField(integration.FieldUpdatedAt, field.TypeTime, value)
+		_node.UpdatedAt = &value
+	}
+	if value, ok := _c.mutation.DeletedAt(); ok {
+		_spec.SetField(integration.FieldDeletedAt, field.TypeTime, value)
+		_node.DeletedAt = &value
 	}
 	if value, ok := _c.mutation.InternalID(); ok {
 		_spec.SetField(integration.FieldInternalID, field.TypeString, value)
@@ -658,18 +682,6 @@ func (_c *IntegrationCreate) createSpec() (*Integration, *sqlgraph.CreateSpec, e
 	if value, ok := _c.mutation.Profile(); ok {
 		_spec.SetField(integration.FieldProfile, field.TypeString, value)
 		_node.Profile = &value
-	}
-	if value, ok := _c.mutation.DeletedAt(); ok {
-		_spec.SetField(integration.FieldDeletedAt, field.TypeTime, value)
-		_node.DeletedAt = &value
-	}
-	if value, ok := _c.mutation.CreatedAt(); ok {
-		_spec.SetField(integration.FieldCreatedAt, field.TypeTime, value)
-		_node.CreatedAt = value
-	}
-	if value, ok := _c.mutation.UpdatedAt(); ok {
-		_spec.SetField(integration.FieldUpdatedAt, field.TypeTime, value)
-		_node.UpdatedAt = &value
 	}
 	if value, ok := _c.mutation.InBetweenSteps(); ok {
 		_spec.SetField(integration.FieldInBetweenSteps, field.TypeBool, value)
@@ -816,7 +828,7 @@ func (_c *IntegrationCreate) createSpec() (*Integration, *sqlgraph.CreateSpec, e
 // of the `INSERT` statement. For example:
 //
 //	client.Integration.Create().
-//		SetInternalID(v).
+//		SetOrganizationID(v).
 //		OnConflict(
 //			// Update the row with the new values
 //			// the was proposed for insertion.
@@ -825,7 +837,7 @@ func (_c *IntegrationCreate) createSpec() (*Integration, *sqlgraph.CreateSpec, e
 //		// Override some of the fields with custom
 //		// update values.
 //		Update(func(u *ent.IntegrationUpsert) {
-//			SetInternalID(v+v).
+//			SetOrganizationID(v+v).
 //		}).
 //		Exec(ctx)
 func (_c *IntegrationCreate) OnConflict(opts ...sql.ConflictOption) *IntegrationUpsertOne {
@@ -861,18 +873,6 @@ type (
 	}
 )
 
-// SetInternalID sets the "internal_id" field.
-func (u *IntegrationUpsert) SetInternalID(v string) *IntegrationUpsert {
-	u.Set(integration.FieldInternalID, v)
-	return u
-}
-
-// UpdateInternalID sets the "internal_id" field to the value that was provided on create.
-func (u *IntegrationUpsert) UpdateInternalID() *IntegrationUpsert {
-	u.SetExcluded(integration.FieldInternalID)
-	return u
-}
-
 // SetOrganizationID sets the "organization_id" field.
 func (u *IntegrationUpsert) SetOrganizationID(v string) *IntegrationUpsert {
 	u.Set(integration.FieldOrganizationID, v)
@@ -882,6 +882,54 @@ func (u *IntegrationUpsert) SetOrganizationID(v string) *IntegrationUpsert {
 // UpdateOrganizationID sets the "organization_id" field to the value that was provided on create.
 func (u *IntegrationUpsert) UpdateOrganizationID() *IntegrationUpsert {
 	u.SetExcluded(integration.FieldOrganizationID)
+	return u
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *IntegrationUpsert) SetUpdatedAt(v time.Time) *IntegrationUpsert {
+	u.Set(integration.FieldUpdatedAt, v)
+	return u
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *IntegrationUpsert) UpdateUpdatedAt() *IntegrationUpsert {
+	u.SetExcluded(integration.FieldUpdatedAt)
+	return u
+}
+
+// ClearUpdatedAt clears the value of the "updated_at" field.
+func (u *IntegrationUpsert) ClearUpdatedAt() *IntegrationUpsert {
+	u.SetNull(integration.FieldUpdatedAt)
+	return u
+}
+
+// SetDeletedAt sets the "deleted_at" field.
+func (u *IntegrationUpsert) SetDeletedAt(v time.Time) *IntegrationUpsert {
+	u.Set(integration.FieldDeletedAt, v)
+	return u
+}
+
+// UpdateDeletedAt sets the "deleted_at" field to the value that was provided on create.
+func (u *IntegrationUpsert) UpdateDeletedAt() *IntegrationUpsert {
+	u.SetExcluded(integration.FieldDeletedAt)
+	return u
+}
+
+// ClearDeletedAt clears the value of the "deleted_at" field.
+func (u *IntegrationUpsert) ClearDeletedAt() *IntegrationUpsert {
+	u.SetNull(integration.FieldDeletedAt)
+	return u
+}
+
+// SetInternalID sets the "internal_id" field.
+func (u *IntegrationUpsert) SetInternalID(v string) *IntegrationUpsert {
+	u.Set(integration.FieldInternalID, v)
+	return u
+}
+
+// UpdateInternalID sets the "internal_id" field to the value that was provided on create.
+func (u *IntegrationUpsert) UpdateInternalID() *IntegrationUpsert {
+	u.SetExcluded(integration.FieldInternalID)
 	return u
 }
 
@@ -1125,42 +1173,6 @@ func (u *IntegrationUpsert) ClearProfile() *IntegrationUpsert {
 	return u
 }
 
-// SetDeletedAt sets the "deleted_at" field.
-func (u *IntegrationUpsert) SetDeletedAt(v time.Time) *IntegrationUpsert {
-	u.Set(integration.FieldDeletedAt, v)
-	return u
-}
-
-// UpdateDeletedAt sets the "deleted_at" field to the value that was provided on create.
-func (u *IntegrationUpsert) UpdateDeletedAt() *IntegrationUpsert {
-	u.SetExcluded(integration.FieldDeletedAt)
-	return u
-}
-
-// ClearDeletedAt clears the value of the "deleted_at" field.
-func (u *IntegrationUpsert) ClearDeletedAt() *IntegrationUpsert {
-	u.SetNull(integration.FieldDeletedAt)
-	return u
-}
-
-// SetUpdatedAt sets the "updated_at" field.
-func (u *IntegrationUpsert) SetUpdatedAt(v time.Time) *IntegrationUpsert {
-	u.Set(integration.FieldUpdatedAt, v)
-	return u
-}
-
-// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
-func (u *IntegrationUpsert) UpdateUpdatedAt() *IntegrationUpsert {
-	u.SetExcluded(integration.FieldUpdatedAt)
-	return u
-}
-
-// ClearUpdatedAt clears the value of the "updated_at" field.
-func (u *IntegrationUpsert) ClearUpdatedAt() *IntegrationUpsert {
-	u.SetNull(integration.FieldUpdatedAt)
-	return u
-}
-
 // SetInBetweenSteps sets the "in_between_steps" field.
 func (u *IntegrationUpsert) SetInBetweenSteps(v bool) *IntegrationUpsert {
 	u.Set(integration.FieldInBetweenSteps, v)
@@ -1320,20 +1332,6 @@ func (u *IntegrationUpsertOne) Update(set func(*IntegrationUpsert)) *Integration
 	return u
 }
 
-// SetInternalID sets the "internal_id" field.
-func (u *IntegrationUpsertOne) SetInternalID(v string) *IntegrationUpsertOne {
-	return u.Update(func(s *IntegrationUpsert) {
-		s.SetInternalID(v)
-	})
-}
-
-// UpdateInternalID sets the "internal_id" field to the value that was provided on create.
-func (u *IntegrationUpsertOne) UpdateInternalID() *IntegrationUpsertOne {
-	return u.Update(func(s *IntegrationUpsert) {
-		s.UpdateInternalID()
-	})
-}
-
 // SetOrganizationID sets the "organization_id" field.
 func (u *IntegrationUpsertOne) SetOrganizationID(v string) *IntegrationUpsertOne {
 	return u.Update(func(s *IntegrationUpsert) {
@@ -1345,6 +1343,62 @@ func (u *IntegrationUpsertOne) SetOrganizationID(v string) *IntegrationUpsertOne
 func (u *IntegrationUpsertOne) UpdateOrganizationID() *IntegrationUpsertOne {
 	return u.Update(func(s *IntegrationUpsert) {
 		s.UpdateOrganizationID()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *IntegrationUpsertOne) SetUpdatedAt(v time.Time) *IntegrationUpsertOne {
+	return u.Update(func(s *IntegrationUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *IntegrationUpsertOne) UpdateUpdatedAt() *IntegrationUpsertOne {
+	return u.Update(func(s *IntegrationUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// ClearUpdatedAt clears the value of the "updated_at" field.
+func (u *IntegrationUpsertOne) ClearUpdatedAt() *IntegrationUpsertOne {
+	return u.Update(func(s *IntegrationUpsert) {
+		s.ClearUpdatedAt()
+	})
+}
+
+// SetDeletedAt sets the "deleted_at" field.
+func (u *IntegrationUpsertOne) SetDeletedAt(v time.Time) *IntegrationUpsertOne {
+	return u.Update(func(s *IntegrationUpsert) {
+		s.SetDeletedAt(v)
+	})
+}
+
+// UpdateDeletedAt sets the "deleted_at" field to the value that was provided on create.
+func (u *IntegrationUpsertOne) UpdateDeletedAt() *IntegrationUpsertOne {
+	return u.Update(func(s *IntegrationUpsert) {
+		s.UpdateDeletedAt()
+	})
+}
+
+// ClearDeletedAt clears the value of the "deleted_at" field.
+func (u *IntegrationUpsertOne) ClearDeletedAt() *IntegrationUpsertOne {
+	return u.Update(func(s *IntegrationUpsert) {
+		s.ClearDeletedAt()
+	})
+}
+
+// SetInternalID sets the "internal_id" field.
+func (u *IntegrationUpsertOne) SetInternalID(v string) *IntegrationUpsertOne {
+	return u.Update(func(s *IntegrationUpsert) {
+		s.SetInternalID(v)
+	})
+}
+
+// UpdateInternalID sets the "internal_id" field to the value that was provided on create.
+func (u *IntegrationUpsertOne) UpdateInternalID() *IntegrationUpsertOne {
+	return u.Update(func(s *IntegrationUpsert) {
+		s.UpdateInternalID()
 	})
 }
 
@@ -1628,48 +1682,6 @@ func (u *IntegrationUpsertOne) ClearProfile() *IntegrationUpsertOne {
 	})
 }
 
-// SetDeletedAt sets the "deleted_at" field.
-func (u *IntegrationUpsertOne) SetDeletedAt(v time.Time) *IntegrationUpsertOne {
-	return u.Update(func(s *IntegrationUpsert) {
-		s.SetDeletedAt(v)
-	})
-}
-
-// UpdateDeletedAt sets the "deleted_at" field to the value that was provided on create.
-func (u *IntegrationUpsertOne) UpdateDeletedAt() *IntegrationUpsertOne {
-	return u.Update(func(s *IntegrationUpsert) {
-		s.UpdateDeletedAt()
-	})
-}
-
-// ClearDeletedAt clears the value of the "deleted_at" field.
-func (u *IntegrationUpsertOne) ClearDeletedAt() *IntegrationUpsertOne {
-	return u.Update(func(s *IntegrationUpsert) {
-		s.ClearDeletedAt()
-	})
-}
-
-// SetUpdatedAt sets the "updated_at" field.
-func (u *IntegrationUpsertOne) SetUpdatedAt(v time.Time) *IntegrationUpsertOne {
-	return u.Update(func(s *IntegrationUpsert) {
-		s.SetUpdatedAt(v)
-	})
-}
-
-// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
-func (u *IntegrationUpsertOne) UpdateUpdatedAt() *IntegrationUpsertOne {
-	return u.Update(func(s *IntegrationUpsert) {
-		s.UpdateUpdatedAt()
-	})
-}
-
-// ClearUpdatedAt clears the value of the "updated_at" field.
-func (u *IntegrationUpsertOne) ClearUpdatedAt() *IntegrationUpsertOne {
-	return u.Update(func(s *IntegrationUpsert) {
-		s.ClearUpdatedAt()
-	})
-}
-
 // SetInBetweenSteps sets the "in_between_steps" field.
 func (u *IntegrationUpsertOne) SetInBetweenSteps(v bool) *IntegrationUpsertOne {
 	return u.Update(func(s *IntegrationUpsert) {
@@ -1935,7 +1947,7 @@ func (_c *IntegrationCreateBulk) ExecX(ctx context.Context) {
 //		// Override some of the fields with custom
 //		// update values.
 //		Update(func(u *ent.IntegrationUpsert) {
-//			SetInternalID(v+v).
+//			SetOrganizationID(v+v).
 //		}).
 //		Exec(ctx)
 func (_c *IntegrationCreateBulk) OnConflict(opts ...sql.ConflictOption) *IntegrationUpsertBulk {
@@ -2017,20 +2029,6 @@ func (u *IntegrationUpsertBulk) Update(set func(*IntegrationUpsert)) *Integratio
 	return u
 }
 
-// SetInternalID sets the "internal_id" field.
-func (u *IntegrationUpsertBulk) SetInternalID(v string) *IntegrationUpsertBulk {
-	return u.Update(func(s *IntegrationUpsert) {
-		s.SetInternalID(v)
-	})
-}
-
-// UpdateInternalID sets the "internal_id" field to the value that was provided on create.
-func (u *IntegrationUpsertBulk) UpdateInternalID() *IntegrationUpsertBulk {
-	return u.Update(func(s *IntegrationUpsert) {
-		s.UpdateInternalID()
-	})
-}
-
 // SetOrganizationID sets the "organization_id" field.
 func (u *IntegrationUpsertBulk) SetOrganizationID(v string) *IntegrationUpsertBulk {
 	return u.Update(func(s *IntegrationUpsert) {
@@ -2042,6 +2040,62 @@ func (u *IntegrationUpsertBulk) SetOrganizationID(v string) *IntegrationUpsertBu
 func (u *IntegrationUpsertBulk) UpdateOrganizationID() *IntegrationUpsertBulk {
 	return u.Update(func(s *IntegrationUpsert) {
 		s.UpdateOrganizationID()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *IntegrationUpsertBulk) SetUpdatedAt(v time.Time) *IntegrationUpsertBulk {
+	return u.Update(func(s *IntegrationUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *IntegrationUpsertBulk) UpdateUpdatedAt() *IntegrationUpsertBulk {
+	return u.Update(func(s *IntegrationUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// ClearUpdatedAt clears the value of the "updated_at" field.
+func (u *IntegrationUpsertBulk) ClearUpdatedAt() *IntegrationUpsertBulk {
+	return u.Update(func(s *IntegrationUpsert) {
+		s.ClearUpdatedAt()
+	})
+}
+
+// SetDeletedAt sets the "deleted_at" field.
+func (u *IntegrationUpsertBulk) SetDeletedAt(v time.Time) *IntegrationUpsertBulk {
+	return u.Update(func(s *IntegrationUpsert) {
+		s.SetDeletedAt(v)
+	})
+}
+
+// UpdateDeletedAt sets the "deleted_at" field to the value that was provided on create.
+func (u *IntegrationUpsertBulk) UpdateDeletedAt() *IntegrationUpsertBulk {
+	return u.Update(func(s *IntegrationUpsert) {
+		s.UpdateDeletedAt()
+	})
+}
+
+// ClearDeletedAt clears the value of the "deleted_at" field.
+func (u *IntegrationUpsertBulk) ClearDeletedAt() *IntegrationUpsertBulk {
+	return u.Update(func(s *IntegrationUpsert) {
+		s.ClearDeletedAt()
+	})
+}
+
+// SetInternalID sets the "internal_id" field.
+func (u *IntegrationUpsertBulk) SetInternalID(v string) *IntegrationUpsertBulk {
+	return u.Update(func(s *IntegrationUpsert) {
+		s.SetInternalID(v)
+	})
+}
+
+// UpdateInternalID sets the "internal_id" field to the value that was provided on create.
+func (u *IntegrationUpsertBulk) UpdateInternalID() *IntegrationUpsertBulk {
+	return u.Update(func(s *IntegrationUpsert) {
+		s.UpdateInternalID()
 	})
 }
 
@@ -2322,48 +2376,6 @@ func (u *IntegrationUpsertBulk) UpdateProfile() *IntegrationUpsertBulk {
 func (u *IntegrationUpsertBulk) ClearProfile() *IntegrationUpsertBulk {
 	return u.Update(func(s *IntegrationUpsert) {
 		s.ClearProfile()
-	})
-}
-
-// SetDeletedAt sets the "deleted_at" field.
-func (u *IntegrationUpsertBulk) SetDeletedAt(v time.Time) *IntegrationUpsertBulk {
-	return u.Update(func(s *IntegrationUpsert) {
-		s.SetDeletedAt(v)
-	})
-}
-
-// UpdateDeletedAt sets the "deleted_at" field to the value that was provided on create.
-func (u *IntegrationUpsertBulk) UpdateDeletedAt() *IntegrationUpsertBulk {
-	return u.Update(func(s *IntegrationUpsert) {
-		s.UpdateDeletedAt()
-	})
-}
-
-// ClearDeletedAt clears the value of the "deleted_at" field.
-func (u *IntegrationUpsertBulk) ClearDeletedAt() *IntegrationUpsertBulk {
-	return u.Update(func(s *IntegrationUpsert) {
-		s.ClearDeletedAt()
-	})
-}
-
-// SetUpdatedAt sets the "updated_at" field.
-func (u *IntegrationUpsertBulk) SetUpdatedAt(v time.Time) *IntegrationUpsertBulk {
-	return u.Update(func(s *IntegrationUpsert) {
-		s.SetUpdatedAt(v)
-	})
-}
-
-// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
-func (u *IntegrationUpsertBulk) UpdateUpdatedAt() *IntegrationUpsertBulk {
-	return u.Update(func(s *IntegrationUpsert) {
-		s.UpdateUpdatedAt()
-	})
-}
-
-// ClearUpdatedAt clears the value of the "updated_at" field.
-func (u *IntegrationUpsertBulk) ClearUpdatedAt() *IntegrationUpsertBulk {
-	return u.Update(func(s *IntegrationUpsert) {
-		s.ClearUpdatedAt()
 	})
 }
 

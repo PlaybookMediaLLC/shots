@@ -49,6 +49,7 @@ func validClaimInput(input SaveReleaseClaimInput) bool {
 }
 
 func (c *Configuration) SaveReleaseClaim(ctx context.Context, actor Actor, releaseID, key string, input SaveReleaseClaimInput) (*ReadinessMutation, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if !validClaimInput(input) {
 		return nil, ErrInvalidInput
 	}
@@ -169,6 +170,7 @@ func lockEvidenceHeads(ctx context.Context, tx *ent.Tx, org string, versionIDs [
 }
 
 func (c *Configuration) SetClaimSupports(ctx context.Context, actor Actor, releaseID, claimID, key string, input SetClaimSupportsInput) (*ReadinessMutation, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if !qualificationID(claimID) || !qualificationID(input.ClaimVersionID) || input.Supports == nil || len(input.Supports) > releasefacts.MaxClaimSupports {
 		return nil, ErrInvalidInput
 	}
@@ -351,6 +353,7 @@ func assignedFactReviewer(ctx context.Context, tx *ent.Tx, actor Actor, releaseI
 }
 
 func (c *Configuration) VerifyReleaseClaim(ctx context.Context, actor Actor, releaseID, claimID, key string, input VerifyReleaseClaimInput) (*ReadinessMutation, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if !qualificationID(claimID) || !qualificationID(input.ClaimVersionID) || !qualificationID(input.SupportSetID) || len(input.ClaimSHA256) != 64 || len(input.SupportSHA256) != 64 ||
 		!slices.Contains(releasefacts.ClaimDecisions, input.Decision) || !boundedEvidenceText(input.Reason, releasefacts.MaxEvidenceRationaleBytes) {
 		return nil, ErrInvalidInput

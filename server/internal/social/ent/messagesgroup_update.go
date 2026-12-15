@@ -193,7 +193,9 @@ func (_u *MessagesGroupUpdate) RemoveOrders(v ...*Orders) *MessagesGroupUpdate {
 
 // Save executes the query and returns the number of nodes affected by the update operation.
 func (_u *MessagesGroupUpdate) Save(ctx context.Context) (int, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return 0, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -220,11 +222,15 @@ func (_u *MessagesGroupUpdate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *MessagesGroupUpdate) defaults() {
+func (_u *MessagesGroupUpdate) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if messagesgroup.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized messagesgroup.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := messagesgroup.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -634,7 +640,9 @@ func (_u *MessagesGroupUpdateOne) Select(field string, fields ...string) *Messag
 
 // Save executes the query and returns the updated MessagesGroup entity.
 func (_u *MessagesGroupUpdateOne) Save(ctx context.Context) (*MessagesGroup, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -661,11 +669,15 @@ func (_u *MessagesGroupUpdateOne) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *MessagesGroupUpdateOne) defaults() {
+func (_u *MessagesGroupUpdateOne) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if messagesgroup.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized messagesgroup.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := messagesgroup.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.

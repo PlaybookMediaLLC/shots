@@ -265,6 +265,84 @@
       "negativeTests": [
         "verification/test/integrity.test.mjs"
       ]
+    },
+    {
+      "id": "INV-17",
+      "name": "AI ZDR/No-Training Egress & Production Endpoint Lock",
+      "statement": "Every web and Go OpenRouter AI request sends data_collection: deny and zdr: true; production Go and web runtimes reject arbitrary OPENROUTER_BASE_URL or SSRF download-host overrides unless explicit test hooks are enabled; BYOK workspaces never route prompts to external Thesys Autofix.",
+      "criticality": "P0",
+      "goldenPaths": ["GP-15", "GP-16"],
+      "enforcedAt": ["clients/apps/web/lib/ai/models/provider.ts", "clients/apps/web/lib/openui/gateway.ts", "server/internal/platformai/platformai.go", "server/internal/capture/capture.go", "infra/digitalocean/consolidate-live-spec.py"],
+      "positiveTests": [
+        "clients/apps/web/test/openui-gateway.server.ts",
+        "clients/apps/web/test/openrouter-privacy.test.ts",
+        "clients/apps/web/test/ai-stream1-regressions.server.ts",
+        "server/internal/platformai/platformai_test.go",
+        "server/internal/capture/capture_test.go"
+      ],
+      "negativeTests": [
+        "clients/apps/web/test/adversarial-security.test.ts",
+        "clients/apps/web/test/openrouter-privacy.test.ts",
+        "clients/apps/web/test/ai-stream1-regressions.server.ts",
+        "server/internal/platformai/platformai_test.go",
+        "server/internal/capture/capture_test.go"
+      ]
+    },
+    {
+      "id": "INV-18",
+      "name": "Unified AI Kill-Switch & Plan-Gate Parity",
+      "statement": "Workspace aiAgentEnabled fails closed on DB errors and halts AI execution across web routes, Go release automation, capture AI, voice AI, onboarding enrichment, and MCP tools; TS and Go plan capacity limits and planQuotas remain monotonic and identical across all 5 plan tiers.",
+      "criticality": "P0",
+      "goldenPaths": ["GP-15", "GP-16", "GP-04"],
+      "enforcedAt": ["server/internal/product/agent.go", "server/internal/product/quota.go", "clients/apps/web/lib/billing/plans.ts", "verification/smt/verify-policies.py"],
+      "positiveTests": [
+        "clients/apps/web/test/ai-features.test.ts",
+        "clients/apps/web/test/workspace-plans.test.ts",
+        "server/internal/product/agent_integration_test.go",
+        "server/internal/product/quota_test.go"
+      ],
+      "negativeTests": [
+        "clients/apps/web/test/adversarial-security.test.ts",
+        "server/internal/product/capture_navigation_test.go",
+        "server/internal/product/adversarial_security_test.go"
+      ]
+    },
+    {
+      "id": "INV-19",
+      "name": "BYOK Key Isolation & Workspace Purge Completeness",
+      "statement": "Workspace BYOK AI keys are encrypted under dedicated AI key encryption with rotation and never leaked to clients or non-owner logs; workspace deletion purges 100% of tenant Ent tables (including assistant_thread, capture credentials/secrets, projects, creative sets, and org-scoped OAuth records) except audited tombstones and deferred voice sweeps.",
+      "criticality": "P0",
+      "goldenPaths": ["GP-15", "GP-16", "GP-03"],
+      "enforcedAt": ["server/internal/maintenance/workspaces.go", "server/internal/product/workspace.go", "verification/smt/verify-policies.py"],
+      "positiveTests": [
+        "server/internal/maintenance/maintenance_test.go",
+        "server/internal/product/capture_platform_integration_test.go",
+        "clients/apps/web/test/ai-credit-metering.test.ts"
+      ],
+      "negativeTests": [
+        "server/internal/maintenance/maintenance_test.go",
+        "server/internal/product/adversarial_security_test.go",
+        "clients/apps/web/test/adversarial-security.test.ts"
+      ]
+    },
+    {
+      "id": "INV-20",
+      "name": "AI Tool RBAC, Prompt Fencing & Human-Only Approval Boundary",
+      "statement": "Client-supplied page context, selections, and external scraped/DOM content are fenced as untrusted data outside system prompts with universal markup/OpenUI protocol stripping; AI tools enforce caller RBAC and can never approve or publish releases or posts without human approval.",
+      "criticality": "P0",
+      "goldenPaths": ["GP-15", "GP-06", "GP-12"],
+      "enforcedAt": ["clients/apps/web/lib/ai/assistant/turn.ts", "clients/apps/web/lib/openui/detect.ts", "clients/apps/web/lib/launch/sources.ts", "server/internal/product/capture_navigation.go"],
+      "positiveTests": [
+        "clients/apps/web/test/openui-core.test.ts",
+        "clients/apps/web/test/assistant-page-context.test.ts",
+        "clients/apps/web/test/launch-sources.test.ts",
+        "clients/apps/web/test/workspace-assistant-tools.server.ts"
+      ],
+      "negativeTests": [
+        "clients/apps/web/test/openui-core.test.ts",
+        "clients/apps/web/test/assistant-page-context.test.ts",
+        "server/internal/capture/browser/prompt_injection_test.go"
+      ]
     }
   ]
 }

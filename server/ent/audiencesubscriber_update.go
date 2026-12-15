@@ -18,8 +18,9 @@ import (
 // AudienceSubscriberUpdate is the builder for updating AudienceSubscriber entities.
 type AudienceSubscriberUpdate struct {
 	config
-	hooks    []Hook
-	mutation *AudienceSubscriberMutation
+	hooks     []Hook
+	mutation  *AudienceSubscriberMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the AudienceSubscriberUpdate builder.
@@ -135,7 +136,9 @@ func (_u *AudienceSubscriberUpdate) Mutation() *AudienceSubscriberMutation {
 
 // Save executes the query and returns the number of nodes affected by the update operation.
 func (_u *AudienceSubscriberUpdate) Save(ctx context.Context) (int, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return 0, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -162,11 +165,21 @@ func (_u *AudienceSubscriberUpdate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *AudienceSubscriberUpdate) defaults() {
+func (_u *AudienceSubscriberUpdate) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if audiencesubscriber.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized audiencesubscriber.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := audiencesubscriber.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
+}
+
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *AudienceSubscriberUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *AudienceSubscriberUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
 }
 
 func (_u *AudienceSubscriberUpdate) sqlSave(ctx context.Context) (_node int, err error) {
@@ -208,6 +221,7 @@ func (_u *AudienceSubscriberUpdate) sqlSave(ctx context.Context) (_node int, err
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(audiencesubscriber.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{audiencesubscriber.Label}
@@ -223,9 +237,10 @@ func (_u *AudienceSubscriberUpdate) sqlSave(ctx context.Context) (_node int, err
 // AudienceSubscriberUpdateOne is the builder for updating a single AudienceSubscriber entity.
 type AudienceSubscriberUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *AudienceSubscriberMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *AudienceSubscriberMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // SetEmail sets the "email" field.
@@ -348,7 +363,9 @@ func (_u *AudienceSubscriberUpdateOne) Select(field string, fields ...string) *A
 
 // Save executes the query and returns the updated AudienceSubscriber entity.
 func (_u *AudienceSubscriberUpdateOne) Save(ctx context.Context) (*AudienceSubscriber, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -375,11 +392,21 @@ func (_u *AudienceSubscriberUpdateOne) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *AudienceSubscriberUpdateOne) defaults() {
+func (_u *AudienceSubscriberUpdateOne) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if audiencesubscriber.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized audiencesubscriber.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := audiencesubscriber.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
+}
+
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *AudienceSubscriberUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *AudienceSubscriberUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
 }
 
 func (_u *AudienceSubscriberUpdateOne) sqlSave(ctx context.Context) (_node *AudienceSubscriber, err error) {
@@ -438,6 +465,7 @@ func (_u *AudienceSubscriberUpdateOne) sqlSave(ctx context.Context) (_node *Audi
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(audiencesubscriber.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &AudienceSubscriber{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

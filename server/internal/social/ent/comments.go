@@ -66,7 +66,8 @@ type CommentsEdges struct {
 	Replies []*Comments `json:"replies,omitempty"`
 	// loadedTypes holds the information for reporting if a
 	// type was loaded (or requested) in eager-loading or not.
-	loadedTypes [5]bool
+	loadedTypes  [5]bool
+	namedReplies map[string][]*Comments
 }
 
 // OrganizationOrErr returns the Organization value or an error if the edge
@@ -394,6 +395,30 @@ func (_m *Comments) MarshalJSON() ([]byte, error) {
 		w.field("replies", prismaList(_m.Edges.Replies))
 	}
 	return w.bytes()
+}
+
+// NamedReplies returns the Replies named value or an error if the edge was not
+// loaded in eager-loading with this name.
+func (_m *Comments) NamedReplies(name string) ([]*Comments, error) {
+	if _m.Edges.namedReplies == nil {
+		return nil, &NotLoadedError{edge: name}
+	}
+	nodes, ok := _m.Edges.namedReplies[name]
+	if !ok {
+		return nil, &NotLoadedError{edge: name}
+	}
+	return nodes, nil
+}
+
+func (_m *Comments) appendNamedReplies(name string, edges ...*Comments) {
+	if _m.Edges.namedReplies == nil {
+		_m.Edges.namedReplies = make(map[string][]*Comments)
+	}
+	if len(edges) == 0 {
+		_m.Edges.namedReplies[name] = []*Comments{}
+	} else {
+		_m.Edges.namedReplies[name] = append(_m.Edges.namedReplies[name], edges...)
+	}
 }
 
 // CommentsSlice is a parsable slice of Comments.

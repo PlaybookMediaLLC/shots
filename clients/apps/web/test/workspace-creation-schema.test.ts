@@ -68,6 +68,9 @@ test('creation metadata is bounded and logo references contain no credentials', 
   }
   assert.equal(workspaceCreationLogoSchema.safeParse('https://example.test/logo.png').success, true)
   for (const value of [
+    'h',
+    'not-a-url',
+    '',
     'file:///tmp/logo.png',
     'https://user:password@example.test/logo.png',
     'https://example.test/' + 'x'.repeat(2048),

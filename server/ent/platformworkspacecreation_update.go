@@ -17,8 +17,9 @@ import (
 // PlatformWorkspaceCreationUpdate is the builder for updating PlatformWorkspaceCreation entities.
 type PlatformWorkspaceCreationUpdate struct {
 	config
-	hooks    []Hook
-	mutation *PlatformWorkspaceCreationMutation
+	hooks     []Hook
+	mutation  *PlatformWorkspaceCreationMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the PlatformWorkspaceCreationUpdate builder.
@@ -59,6 +60,12 @@ func (_u *PlatformWorkspaceCreationUpdate) ExecX(ctx context.Context) {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *PlatformWorkspaceCreationUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *PlatformWorkspaceCreationUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *PlatformWorkspaceCreationUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	_spec := sqlgraph.NewUpdateSpec(platformworkspacecreation.Table, platformworkspacecreation.Columns, sqlgraph.NewFieldSpec(platformworkspacecreation.FieldID, field.TypeString))
 	if ps := _u.mutation.predicates; len(ps) > 0 {
@@ -68,6 +75,7 @@ func (_u *PlatformWorkspaceCreationUpdate) sqlSave(ctx context.Context) (_node i
 			}
 		}
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{platformworkspacecreation.Label}
@@ -83,9 +91,10 @@ func (_u *PlatformWorkspaceCreationUpdate) sqlSave(ctx context.Context) (_node i
 // PlatformWorkspaceCreationUpdateOne is the builder for updating a single PlatformWorkspaceCreation entity.
 type PlatformWorkspaceCreationUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *PlatformWorkspaceCreationMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *PlatformWorkspaceCreationMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Mutation returns the PlatformWorkspaceCreationMutation object of the builder.
@@ -133,6 +142,12 @@ func (_u *PlatformWorkspaceCreationUpdateOne) ExecX(ctx context.Context) {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *PlatformWorkspaceCreationUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *PlatformWorkspaceCreationUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *PlatformWorkspaceCreationUpdateOne) sqlSave(ctx context.Context) (_node *PlatformWorkspaceCreation, err error) {
 	_spec := sqlgraph.NewUpdateSpec(platformworkspacecreation.Table, platformworkspacecreation.Columns, sqlgraph.NewFieldSpec(platformworkspacecreation.FieldID, field.TypeString))
 	id, ok := _u.mutation.ID()
@@ -159,6 +174,7 @@ func (_u *PlatformWorkspaceCreationUpdateOne) sqlSave(ctx context.Context) (_nod
 			}
 		}
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &PlatformWorkspaceCreation{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

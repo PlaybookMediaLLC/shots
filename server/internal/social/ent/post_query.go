@@ -5,6 +5,7 @@ package ent
 import (
 	"context"
 	"database/sql/driver"
+	"errors"
 	"fmt"
 	"math"
 
@@ -46,6 +47,12 @@ type PostQuery struct {
 	withTagList                  *TagsQuery
 	withTags                     *TagsPostsQuery
 	modifiers                    []func(*sql.Selector)
+	withNamedComments            map[string]*CommentsQuery
+	withNamedErrors              map[string]*ErrorsQuery
+	withNamedPayoutProblems      map[string]*PayoutProblemsQuery
+	withNamedChildrenPost        map[string]*PostQuery
+	withNamedTagList             map[string]*TagsQuery
+	withNamedTags                map[string]*TagsPostsQuery
 	// intermediate query (i.e. traversal path).
 	sql  *sql.Selector
 	path func(context.Context) (*sql.Selector, error)
@@ -695,12 +702,12 @@ func (_q *PostQuery) WithTags(opts ...func(*TagsPostsQuery)) *PostQuery {
 // Example:
 //
 //	var v []struct {
-//		State post.State `json:"state,omitempty"`
+//		OrganizationID string `json:"organization_id,omitempty"`
 //		Count int `json:"count,omitempty"`
 //	}
 //
 //	client.Post.Query().
-//		GroupBy(post.FieldState).
+//		GroupBy(post.FieldOrganizationID).
 //		Aggregate(ent.Count()).
 //		Scan(ctx, &v)
 func (_q *PostQuery) GroupBy(field string, fields ...string) *PostGroupBy {
@@ -718,11 +725,11 @@ func (_q *PostQuery) GroupBy(field string, fields ...string) *PostGroupBy {
 // Example:
 //
 //	var v []struct {
-//		State post.State `json:"state,omitempty"`
+//		OrganizationID string `json:"organization_id,omitempty"`
 //	}
 //
 //	client.Post.Query().
-//		Select(post.FieldState).
+//		Select(post.FieldOrganizationID).
 //		Scan(ctx, &v)
 func (_q *PostQuery) Select(fields ...string) *PostSelect {
 	_q.ctx.Fields = append(_q.ctx.Fields, fields...)
@@ -759,6 +766,12 @@ func (_q *PostQuery) prepareQuery(ctx context.Context) error {
 			return err
 		}
 		_q.sql = prev
+	}
+	if post.Policy == nil {
+		return errors.New("ent: uninitialized post.Policy (forgotten import ent/runtime?)")
+	}
+	if err := post.Policy.EvalQuery(ctx, _q); err != nil {
+		return err
 	}
 	return nil
 }
@@ -878,6 +891,48 @@ func (_q *PostQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Post, e
 		if err := _q.loadTags(ctx, query, nodes,
 			func(n *Post) { n.Edges.Tags = []*TagsPosts{} },
 			func(n *Post, e *TagsPosts) { n.Edges.Tags = append(n.Edges.Tags, e) }); err != nil {
+			return nil, err
+		}
+	}
+	for name, query := range _q.withNamedComments {
+		if err := _q.loadComments(ctx, query, nodes,
+			func(n *Post) { n.appendNamedComments(name) },
+			func(n *Post, e *Comments) { n.appendNamedComments(name, e) }); err != nil {
+			return nil, err
+		}
+	}
+	for name, query := range _q.withNamedErrors {
+		if err := _q.loadErrors(ctx, query, nodes,
+			func(n *Post) { n.appendNamedErrors(name) },
+			func(n *Post, e *Errors) { n.appendNamedErrors(name, e) }); err != nil {
+			return nil, err
+		}
+	}
+	for name, query := range _q.withNamedPayoutProblems {
+		if err := _q.loadPayoutProblems(ctx, query, nodes,
+			func(n *Post) { n.appendNamedPayoutProblems(name) },
+			func(n *Post, e *PayoutProblems) { n.appendNamedPayoutProblems(name, e) }); err != nil {
+			return nil, err
+		}
+	}
+	for name, query := range _q.withNamedChildrenPost {
+		if err := _q.loadChildrenPost(ctx, query, nodes,
+			func(n *Post) { n.appendNamedChildrenPost(name) },
+			func(n *Post, e *Post) { n.appendNamedChildrenPost(name, e) }); err != nil {
+			return nil, err
+		}
+	}
+	for name, query := range _q.withNamedTagList {
+		if err := _q.loadTagList(ctx, query, nodes,
+			func(n *Post) { n.appendNamedTagList(name) },
+			func(n *Post, e *Tags) { n.appendNamedTagList(name, e) }); err != nil {
+			return nil, err
+		}
+	}
+	for name, query := range _q.withNamedTags {
+		if err := _q.loadTags(ctx, query, nodes,
+			func(n *Post) { n.appendNamedTags(name) },
+			func(n *Post, e *TagsPosts) { n.appendNamedTags(name, e) }); err != nil {
 			return nil, err
 		}
 	}
@@ -1423,6 +1478,90 @@ func (_q *PostQuery) ForShare(opts ...sql.LockOption) *PostQuery {
 func (_q *PostQuery) Modify(modifiers ...func(s *sql.Selector)) *PostSelect {
 	_q.modifiers = append(_q.modifiers, modifiers...)
 	return _q.Select()
+}
+
+// WithNamedComments tells the query-builder to eager-load the nodes that are connected to the "comments"
+// edge with the given name. The optional arguments are used to configure the query builder of the edge.
+func (_q *PostQuery) WithNamedComments(name string, opts ...func(*CommentsQuery)) *PostQuery {
+	query := (&CommentsClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	if _q.withNamedComments == nil {
+		_q.withNamedComments = make(map[string]*CommentsQuery)
+	}
+	_q.withNamedComments[name] = query
+	return _q
+}
+
+// WithNamedErrors tells the query-builder to eager-load the nodes that are connected to the "errors"
+// edge with the given name. The optional arguments are used to configure the query builder of the edge.
+func (_q *PostQuery) WithNamedErrors(name string, opts ...func(*ErrorsQuery)) *PostQuery {
+	query := (&ErrorsClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	if _q.withNamedErrors == nil {
+		_q.withNamedErrors = make(map[string]*ErrorsQuery)
+	}
+	_q.withNamedErrors[name] = query
+	return _q
+}
+
+// WithNamedPayoutProblems tells the query-builder to eager-load the nodes that are connected to the "payoutProblems"
+// edge with the given name. The optional arguments are used to configure the query builder of the edge.
+func (_q *PostQuery) WithNamedPayoutProblems(name string, opts ...func(*PayoutProblemsQuery)) *PostQuery {
+	query := (&PayoutProblemsClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	if _q.withNamedPayoutProblems == nil {
+		_q.withNamedPayoutProblems = make(map[string]*PayoutProblemsQuery)
+	}
+	_q.withNamedPayoutProblems[name] = query
+	return _q
+}
+
+// WithNamedChildrenPost tells the query-builder to eager-load the nodes that are connected to the "childrenPost"
+// edge with the given name. The optional arguments are used to configure the query builder of the edge.
+func (_q *PostQuery) WithNamedChildrenPost(name string, opts ...func(*PostQuery)) *PostQuery {
+	query := (&PostClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	if _q.withNamedChildrenPost == nil {
+		_q.withNamedChildrenPost = make(map[string]*PostQuery)
+	}
+	_q.withNamedChildrenPost[name] = query
+	return _q
+}
+
+// WithNamedTagList tells the query-builder to eager-load the nodes that are connected to the "tagList"
+// edge with the given name. The optional arguments are used to configure the query builder of the edge.
+func (_q *PostQuery) WithNamedTagList(name string, opts ...func(*TagsQuery)) *PostQuery {
+	query := (&TagsClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	if _q.withNamedTagList == nil {
+		_q.withNamedTagList = make(map[string]*TagsQuery)
+	}
+	_q.withNamedTagList[name] = query
+	return _q
+}
+
+// WithNamedTags tells the query-builder to eager-load the nodes that are connected to the "tags"
+// edge with the given name. The optional arguments are used to configure the query builder of the edge.
+func (_q *PostQuery) WithNamedTags(name string, opts ...func(*TagsPostsQuery)) *PostQuery {
+	query := (&TagsPostsClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	if _q.withNamedTags == nil {
+		_q.withNamedTags = make(map[string]*TagsPostsQuery)
+	}
+	_q.withNamedTags[name] = query
+	return _q
 }
 
 // PostGroupBy is the group-by builder for Post entities.

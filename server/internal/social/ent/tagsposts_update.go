@@ -94,7 +94,9 @@ func (_u *TagsPostsUpdate) ClearTag() *TagsPostsUpdate {
 
 // Save executes the query and returns the number of nodes affected by the update operation.
 func (_u *TagsPostsUpdate) Save(ctx context.Context) (int, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return 0, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -121,11 +123,15 @@ func (_u *TagsPostsUpdate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *TagsPostsUpdate) defaults() {
+func (_u *TagsPostsUpdate) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if tagsposts.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized tagsposts.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := tagsposts.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -316,7 +322,9 @@ func (_u *TagsPostsUpdateOne) Select(field string, fields ...string) *TagsPostsU
 
 // Save executes the query and returns the updated TagsPosts entity.
 func (_u *TagsPostsUpdateOne) Save(ctx context.Context) (*TagsPosts, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -343,11 +351,15 @@ func (_u *TagsPostsUpdateOne) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *TagsPostsUpdateOne) defaults() {
+func (_u *TagsPostsUpdateOne) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if tagsposts.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized tagsposts.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := tagsposts.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.

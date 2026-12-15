@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"time"
 
+	"entgo.io/ent/dialect"
+	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/design"
@@ -18,6 +20,7 @@ type DesignCreate struct {
 	config
 	mutation *DesignMutation
 	hooks    []Hook
+	conflict []sql.ConflictOption
 }
 
 // SetOrganizationID sets the "organization_id" field.
@@ -211,7 +214,9 @@ func (_c *DesignCreate) Mutation() *DesignMutation {
 
 // Save creates the Design in the database.
 func (_c *DesignCreate) Save(ctx context.Context) (*Design, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -238,15 +243,22 @@ func (_c *DesignCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *DesignCreate) defaults() {
+func (_c *DesignCreate) defaults() error {
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if design.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized design.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := design.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
 	if _, ok := _c.mutation.UpdatedAt(); !ok {
+		if design.DefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized design.DefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := design.DefaultUpdatedAt()
 		_c.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -297,6 +309,7 @@ func (_c *DesignCreate) createSpec() (*Design, *sqlgraph.CreateSpec) {
 		_node = &Design{config: _c.config}
 		_spec = sqlgraph.NewCreateSpec(design.Table, sqlgraph.NewFieldSpec(design.FieldID, field.TypeString))
 	)
+	_spec.OnConflict = _c.conflict
 	if id, ok := _c.mutation.ID(); ok {
 		_node.ID = id
 		_spec.ID.Value = id
@@ -364,11 +377,634 @@ func (_c *DesignCreate) createSpec() (*Design, *sqlgraph.CreateSpec) {
 	return _node, _spec
 }
 
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.Design.Create().
+//		SetOrganizationID(v).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.DesignUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *DesignCreate) OnConflict(opts ...sql.ConflictOption) *DesignUpsertOne {
+	_c.conflict = opts
+	return &DesignUpsertOne{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.Design.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *DesignCreate) OnConflictColumns(columns ...string) *DesignUpsertOne {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &DesignUpsertOne{
+		create: _c,
+	}
+}
+
+type (
+	// DesignUpsertOne is the builder for "upsert"-ing
+	//  one Design node.
+	DesignUpsertOne struct {
+		create *DesignCreate
+	}
+
+	// DesignUpsert is the "OnConflict" setter.
+	DesignUpsert struct {
+		*sql.UpdateSet
+	}
+)
+
+// SetCampaignID sets the "campaign_id" field.
+func (u *DesignUpsert) SetCampaignID(v string) *DesignUpsert {
+	u.Set(design.FieldCampaignID, v)
+	return u
+}
+
+// UpdateCampaignID sets the "campaign_id" field to the value that was provided on create.
+func (u *DesignUpsert) UpdateCampaignID() *DesignUpsert {
+	u.SetExcluded(design.FieldCampaignID)
+	return u
+}
+
+// ClearCampaignID clears the value of the "campaign_id" field.
+func (u *DesignUpsert) ClearCampaignID() *DesignUpsert {
+	u.SetNull(design.FieldCampaignID)
+	return u
+}
+
+// SetParentDesignID sets the "parent_design_id" field.
+func (u *DesignUpsert) SetParentDesignID(v string) *DesignUpsert {
+	u.Set(design.FieldParentDesignID, v)
+	return u
+}
+
+// UpdateParentDesignID sets the "parent_design_id" field to the value that was provided on create.
+func (u *DesignUpsert) UpdateParentDesignID() *DesignUpsert {
+	u.SetExcluded(design.FieldParentDesignID)
+	return u
+}
+
+// ClearParentDesignID clears the value of the "parent_design_id" field.
+func (u *DesignUpsert) ClearParentDesignID() *DesignUpsert {
+	u.SetNull(design.FieldParentDesignID)
+	return u
+}
+
+// SetName sets the "name" field.
+func (u *DesignUpsert) SetName(v string) *DesignUpsert {
+	u.Set(design.FieldName, v)
+	return u
+}
+
+// UpdateName sets the "name" field to the value that was provided on create.
+func (u *DesignUpsert) UpdateName() *DesignUpsert {
+	u.SetExcluded(design.FieldName)
+	return u
+}
+
+// SetTemplateID sets the "template_id" field.
+func (u *DesignUpsert) SetTemplateID(v string) *DesignUpsert {
+	u.Set(design.FieldTemplateID, v)
+	return u
+}
+
+// UpdateTemplateID sets the "template_id" field to the value that was provided on create.
+func (u *DesignUpsert) UpdateTemplateID() *DesignUpsert {
+	u.SetExcluded(design.FieldTemplateID)
+	return u
+}
+
+// ClearTemplateID clears the value of the "template_id" field.
+func (u *DesignUpsert) ClearTemplateID() *DesignUpsert {
+	u.SetNull(design.FieldTemplateID)
+	return u
+}
+
+// SetDocument sets the "document" field.
+func (u *DesignUpsert) SetDocument(v map[string]interface{}) *DesignUpsert {
+	u.Set(design.FieldDocument, v)
+	return u
+}
+
+// UpdateDocument sets the "document" field to the value that was provided on create.
+func (u *DesignUpsert) UpdateDocument() *DesignUpsert {
+	u.SetExcluded(design.FieldDocument)
+	return u
+}
+
+// SetRenderedAssetID sets the "rendered_asset_id" field.
+func (u *DesignUpsert) SetRenderedAssetID(v string) *DesignUpsert {
+	u.Set(design.FieldRenderedAssetID, v)
+	return u
+}
+
+// UpdateRenderedAssetID sets the "rendered_asset_id" field to the value that was provided on create.
+func (u *DesignUpsert) UpdateRenderedAssetID() *DesignUpsert {
+	u.SetExcluded(design.FieldRenderedAssetID)
+	return u
+}
+
+// ClearRenderedAssetID clears the value of the "rendered_asset_id" field.
+func (u *DesignUpsert) ClearRenderedAssetID() *DesignUpsert {
+	u.SetNull(design.FieldRenderedAssetID)
+	return u
+}
+
+// SetRenderKey sets the "render_key" field.
+func (u *DesignUpsert) SetRenderKey(v string) *DesignUpsert {
+	u.Set(design.FieldRenderKey, v)
+	return u
+}
+
+// UpdateRenderKey sets the "render_key" field to the value that was provided on create.
+func (u *DesignUpsert) UpdateRenderKey() *DesignUpsert {
+	u.SetExcluded(design.FieldRenderKey)
+	return u
+}
+
+// ClearRenderKey clears the value of the "render_key" field.
+func (u *DesignUpsert) ClearRenderKey() *DesignUpsert {
+	u.SetNull(design.FieldRenderKey)
+	return u
+}
+
+// SetPlanAssetKey sets the "plan_asset_key" field.
+func (u *DesignUpsert) SetPlanAssetKey(v string) *DesignUpsert {
+	u.Set(design.FieldPlanAssetKey, v)
+	return u
+}
+
+// UpdatePlanAssetKey sets the "plan_asset_key" field to the value that was provided on create.
+func (u *DesignUpsert) UpdatePlanAssetKey() *DesignUpsert {
+	u.SetExcluded(design.FieldPlanAssetKey)
+	return u
+}
+
+// ClearPlanAssetKey clears the value of the "plan_asset_key" field.
+func (u *DesignUpsert) ClearPlanAssetKey() *DesignUpsert {
+	u.SetNull(design.FieldPlanAssetKey)
+	return u
+}
+
+// SetVariantLabel sets the "variant_label" field.
+func (u *DesignUpsert) SetVariantLabel(v string) *DesignUpsert {
+	u.Set(design.FieldVariantLabel, v)
+	return u
+}
+
+// UpdateVariantLabel sets the "variant_label" field to the value that was provided on create.
+func (u *DesignUpsert) UpdateVariantLabel() *DesignUpsert {
+	u.SetExcluded(design.FieldVariantLabel)
+	return u
+}
+
+// ClearVariantLabel clears the value of the "variant_label" field.
+func (u *DesignUpsert) ClearVariantLabel() *DesignUpsert {
+	u.SetNull(design.FieldVariantLabel)
+	return u
+}
+
+// SetPlanVersion sets the "plan_version" field.
+func (u *DesignUpsert) SetPlanVersion(v int) *DesignUpsert {
+	u.Set(design.FieldPlanVersion, v)
+	return u
+}
+
+// UpdatePlanVersion sets the "plan_version" field to the value that was provided on create.
+func (u *DesignUpsert) UpdatePlanVersion() *DesignUpsert {
+	u.SetExcluded(design.FieldPlanVersion)
+	return u
+}
+
+// AddPlanVersion adds v to the "plan_version" field.
+func (u *DesignUpsert) AddPlanVersion(v int) *DesignUpsert {
+	u.Add(design.FieldPlanVersion, v)
+	return u
+}
+
+// ClearPlanVersion clears the value of the "plan_version" field.
+func (u *DesignUpsert) ClearPlanVersion() *DesignUpsert {
+	u.SetNull(design.FieldPlanVersion)
+	return u
+}
+
+// SetCritique sets the "critique" field.
+func (u *DesignUpsert) SetCritique(v map[string]interface{}) *DesignUpsert {
+	u.Set(design.FieldCritique, v)
+	return u
+}
+
+// UpdateCritique sets the "critique" field to the value that was provided on create.
+func (u *DesignUpsert) UpdateCritique() *DesignUpsert {
+	u.SetExcluded(design.FieldCritique)
+	return u
+}
+
+// ClearCritique clears the value of the "critique" field.
+func (u *DesignUpsert) ClearCritique() *DesignUpsert {
+	u.SetNull(design.FieldCritique)
+	return u
+}
+
+// SetCreatedByUserID sets the "created_by_user_id" field.
+func (u *DesignUpsert) SetCreatedByUserID(v string) *DesignUpsert {
+	u.Set(design.FieldCreatedByUserID, v)
+	return u
+}
+
+// UpdateCreatedByUserID sets the "created_by_user_id" field to the value that was provided on create.
+func (u *DesignUpsert) UpdateCreatedByUserID() *DesignUpsert {
+	u.SetExcluded(design.FieldCreatedByUserID)
+	return u
+}
+
+// ClearCreatedByUserID clears the value of the "created_by_user_id" field.
+func (u *DesignUpsert) ClearCreatedByUserID() *DesignUpsert {
+	u.SetNull(design.FieldCreatedByUserID)
+	return u
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *DesignUpsert) SetUpdatedAt(v time.Time) *DesignUpsert {
+	u.Set(design.FieldUpdatedAt, v)
+	return u
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *DesignUpsert) UpdateUpdatedAt() *DesignUpsert {
+	u.SetExcluded(design.FieldUpdatedAt)
+	return u
+}
+
+// UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
+// Using this option is equivalent to using:
+//
+//	client.Design.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(design.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *DesignUpsertOne) UpdateNewValues() *DesignUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		if _, exists := u.create.mutation.ID(); exists {
+			s.SetIgnore(design.FieldID)
+		}
+		if _, exists := u.create.mutation.OrganizationID(); exists {
+			s.SetIgnore(design.FieldOrganizationID)
+		}
+		if _, exists := u.create.mutation.CreatedAt(); exists {
+			s.SetIgnore(design.FieldCreatedAt)
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.Design.Create().
+//	    OnConflict(sql.ResolveWithIgnore()).
+//	    Exec(ctx)
+func (u *DesignUpsertOne) Ignore() *DesignUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *DesignUpsertOne) DoNothing() *DesignUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the DesignCreate.OnConflict
+// documentation for more info.
+func (u *DesignUpsertOne) Update(set func(*DesignUpsert)) *DesignUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&DesignUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetCampaignID sets the "campaign_id" field.
+func (u *DesignUpsertOne) SetCampaignID(v string) *DesignUpsertOne {
+	return u.Update(func(s *DesignUpsert) {
+		s.SetCampaignID(v)
+	})
+}
+
+// UpdateCampaignID sets the "campaign_id" field to the value that was provided on create.
+func (u *DesignUpsertOne) UpdateCampaignID() *DesignUpsertOne {
+	return u.Update(func(s *DesignUpsert) {
+		s.UpdateCampaignID()
+	})
+}
+
+// ClearCampaignID clears the value of the "campaign_id" field.
+func (u *DesignUpsertOne) ClearCampaignID() *DesignUpsertOne {
+	return u.Update(func(s *DesignUpsert) {
+		s.ClearCampaignID()
+	})
+}
+
+// SetParentDesignID sets the "parent_design_id" field.
+func (u *DesignUpsertOne) SetParentDesignID(v string) *DesignUpsertOne {
+	return u.Update(func(s *DesignUpsert) {
+		s.SetParentDesignID(v)
+	})
+}
+
+// UpdateParentDesignID sets the "parent_design_id" field to the value that was provided on create.
+func (u *DesignUpsertOne) UpdateParentDesignID() *DesignUpsertOne {
+	return u.Update(func(s *DesignUpsert) {
+		s.UpdateParentDesignID()
+	})
+}
+
+// ClearParentDesignID clears the value of the "parent_design_id" field.
+func (u *DesignUpsertOne) ClearParentDesignID() *DesignUpsertOne {
+	return u.Update(func(s *DesignUpsert) {
+		s.ClearParentDesignID()
+	})
+}
+
+// SetName sets the "name" field.
+func (u *DesignUpsertOne) SetName(v string) *DesignUpsertOne {
+	return u.Update(func(s *DesignUpsert) {
+		s.SetName(v)
+	})
+}
+
+// UpdateName sets the "name" field to the value that was provided on create.
+func (u *DesignUpsertOne) UpdateName() *DesignUpsertOne {
+	return u.Update(func(s *DesignUpsert) {
+		s.UpdateName()
+	})
+}
+
+// SetTemplateID sets the "template_id" field.
+func (u *DesignUpsertOne) SetTemplateID(v string) *DesignUpsertOne {
+	return u.Update(func(s *DesignUpsert) {
+		s.SetTemplateID(v)
+	})
+}
+
+// UpdateTemplateID sets the "template_id" field to the value that was provided on create.
+func (u *DesignUpsertOne) UpdateTemplateID() *DesignUpsertOne {
+	return u.Update(func(s *DesignUpsert) {
+		s.UpdateTemplateID()
+	})
+}
+
+// ClearTemplateID clears the value of the "template_id" field.
+func (u *DesignUpsertOne) ClearTemplateID() *DesignUpsertOne {
+	return u.Update(func(s *DesignUpsert) {
+		s.ClearTemplateID()
+	})
+}
+
+// SetDocument sets the "document" field.
+func (u *DesignUpsertOne) SetDocument(v map[string]interface{}) *DesignUpsertOne {
+	return u.Update(func(s *DesignUpsert) {
+		s.SetDocument(v)
+	})
+}
+
+// UpdateDocument sets the "document" field to the value that was provided on create.
+func (u *DesignUpsertOne) UpdateDocument() *DesignUpsertOne {
+	return u.Update(func(s *DesignUpsert) {
+		s.UpdateDocument()
+	})
+}
+
+// SetRenderedAssetID sets the "rendered_asset_id" field.
+func (u *DesignUpsertOne) SetRenderedAssetID(v string) *DesignUpsertOne {
+	return u.Update(func(s *DesignUpsert) {
+		s.SetRenderedAssetID(v)
+	})
+}
+
+// UpdateRenderedAssetID sets the "rendered_asset_id" field to the value that was provided on create.
+func (u *DesignUpsertOne) UpdateRenderedAssetID() *DesignUpsertOne {
+	return u.Update(func(s *DesignUpsert) {
+		s.UpdateRenderedAssetID()
+	})
+}
+
+// ClearRenderedAssetID clears the value of the "rendered_asset_id" field.
+func (u *DesignUpsertOne) ClearRenderedAssetID() *DesignUpsertOne {
+	return u.Update(func(s *DesignUpsert) {
+		s.ClearRenderedAssetID()
+	})
+}
+
+// SetRenderKey sets the "render_key" field.
+func (u *DesignUpsertOne) SetRenderKey(v string) *DesignUpsertOne {
+	return u.Update(func(s *DesignUpsert) {
+		s.SetRenderKey(v)
+	})
+}
+
+// UpdateRenderKey sets the "render_key" field to the value that was provided on create.
+func (u *DesignUpsertOne) UpdateRenderKey() *DesignUpsertOne {
+	return u.Update(func(s *DesignUpsert) {
+		s.UpdateRenderKey()
+	})
+}
+
+// ClearRenderKey clears the value of the "render_key" field.
+func (u *DesignUpsertOne) ClearRenderKey() *DesignUpsertOne {
+	return u.Update(func(s *DesignUpsert) {
+		s.ClearRenderKey()
+	})
+}
+
+// SetPlanAssetKey sets the "plan_asset_key" field.
+func (u *DesignUpsertOne) SetPlanAssetKey(v string) *DesignUpsertOne {
+	return u.Update(func(s *DesignUpsert) {
+		s.SetPlanAssetKey(v)
+	})
+}
+
+// UpdatePlanAssetKey sets the "plan_asset_key" field to the value that was provided on create.
+func (u *DesignUpsertOne) UpdatePlanAssetKey() *DesignUpsertOne {
+	return u.Update(func(s *DesignUpsert) {
+		s.UpdatePlanAssetKey()
+	})
+}
+
+// ClearPlanAssetKey clears the value of the "plan_asset_key" field.
+func (u *DesignUpsertOne) ClearPlanAssetKey() *DesignUpsertOne {
+	return u.Update(func(s *DesignUpsert) {
+		s.ClearPlanAssetKey()
+	})
+}
+
+// SetVariantLabel sets the "variant_label" field.
+func (u *DesignUpsertOne) SetVariantLabel(v string) *DesignUpsertOne {
+	return u.Update(func(s *DesignUpsert) {
+		s.SetVariantLabel(v)
+	})
+}
+
+// UpdateVariantLabel sets the "variant_label" field to the value that was provided on create.
+func (u *DesignUpsertOne) UpdateVariantLabel() *DesignUpsertOne {
+	return u.Update(func(s *DesignUpsert) {
+		s.UpdateVariantLabel()
+	})
+}
+
+// ClearVariantLabel clears the value of the "variant_label" field.
+func (u *DesignUpsertOne) ClearVariantLabel() *DesignUpsertOne {
+	return u.Update(func(s *DesignUpsert) {
+		s.ClearVariantLabel()
+	})
+}
+
+// SetPlanVersion sets the "plan_version" field.
+func (u *DesignUpsertOne) SetPlanVersion(v int) *DesignUpsertOne {
+	return u.Update(func(s *DesignUpsert) {
+		s.SetPlanVersion(v)
+	})
+}
+
+// AddPlanVersion adds v to the "plan_version" field.
+func (u *DesignUpsertOne) AddPlanVersion(v int) *DesignUpsertOne {
+	return u.Update(func(s *DesignUpsert) {
+		s.AddPlanVersion(v)
+	})
+}
+
+// UpdatePlanVersion sets the "plan_version" field to the value that was provided on create.
+func (u *DesignUpsertOne) UpdatePlanVersion() *DesignUpsertOne {
+	return u.Update(func(s *DesignUpsert) {
+		s.UpdatePlanVersion()
+	})
+}
+
+// ClearPlanVersion clears the value of the "plan_version" field.
+func (u *DesignUpsertOne) ClearPlanVersion() *DesignUpsertOne {
+	return u.Update(func(s *DesignUpsert) {
+		s.ClearPlanVersion()
+	})
+}
+
+// SetCritique sets the "critique" field.
+func (u *DesignUpsertOne) SetCritique(v map[string]interface{}) *DesignUpsertOne {
+	return u.Update(func(s *DesignUpsert) {
+		s.SetCritique(v)
+	})
+}
+
+// UpdateCritique sets the "critique" field to the value that was provided on create.
+func (u *DesignUpsertOne) UpdateCritique() *DesignUpsertOne {
+	return u.Update(func(s *DesignUpsert) {
+		s.UpdateCritique()
+	})
+}
+
+// ClearCritique clears the value of the "critique" field.
+func (u *DesignUpsertOne) ClearCritique() *DesignUpsertOne {
+	return u.Update(func(s *DesignUpsert) {
+		s.ClearCritique()
+	})
+}
+
+// SetCreatedByUserID sets the "created_by_user_id" field.
+func (u *DesignUpsertOne) SetCreatedByUserID(v string) *DesignUpsertOne {
+	return u.Update(func(s *DesignUpsert) {
+		s.SetCreatedByUserID(v)
+	})
+}
+
+// UpdateCreatedByUserID sets the "created_by_user_id" field to the value that was provided on create.
+func (u *DesignUpsertOne) UpdateCreatedByUserID() *DesignUpsertOne {
+	return u.Update(func(s *DesignUpsert) {
+		s.UpdateCreatedByUserID()
+	})
+}
+
+// ClearCreatedByUserID clears the value of the "created_by_user_id" field.
+func (u *DesignUpsertOne) ClearCreatedByUserID() *DesignUpsertOne {
+	return u.Update(func(s *DesignUpsert) {
+		s.ClearCreatedByUserID()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *DesignUpsertOne) SetUpdatedAt(v time.Time) *DesignUpsertOne {
+	return u.Update(func(s *DesignUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *DesignUpsertOne) UpdateUpdatedAt() *DesignUpsertOne {
+	return u.Update(func(s *DesignUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *DesignUpsertOne) Exec(ctx context.Context) error {
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for DesignCreate.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *DesignUpsertOne) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// Exec executes the UPSERT query and returns the inserted/updated ID.
+func (u *DesignUpsertOne) ID(ctx context.Context) (id string, err error) {
+	if u.create.driver.Dialect() == dialect.MySQL {
+		// In case of "ON CONFLICT", there is no way to get back non-numeric ID
+		// fields from the database since MySQL does not support the RETURNING clause.
+		return id, errors.New("ent: DesignUpsertOne.ID is not supported by MySQL driver. Use DesignUpsertOne.Exec instead")
+	}
+	node, err := u.create.Save(ctx)
+	if err != nil {
+		return id, err
+	}
+	return node.ID, nil
+}
+
+// IDX is like ID, but panics if an error occurs.
+func (u *DesignUpsertOne) IDX(ctx context.Context) string {
+	id, err := u.ID(ctx)
+	if err != nil {
+		panic(err)
+	}
+	return id
+}
+
 // DesignCreateBulk is the builder for creating many Design entities in bulk.
 type DesignCreateBulk struct {
 	config
 	err      error
 	builders []*DesignCreate
+	conflict []sql.ConflictOption
 }
 
 // Save creates the Design entities in the database.
@@ -398,6 +1034,7 @@ func (_c *DesignCreateBulk) Save(ctx context.Context) ([]*Design, error) {
 					_, err = mutators[i+1].Mutate(root, _c.builders[i+1].mutation)
 				} else {
 					spec := &sqlgraph.BatchCreateSpec{Nodes: specs}
+					spec.OnConflict = _c.conflict
 					// Invoke the actual operation on the latest mutation in the chain.
 					if err = sqlgraph.BatchCreate(ctx, _c.driver, spec); err != nil {
 						if sqlgraph.IsConstraintError(err) {
@@ -444,6 +1081,385 @@ func (_c *DesignCreateBulk) Exec(ctx context.Context) error {
 // ExecX is like Exec, but panics if an error occurs.
 func (_c *DesignCreateBulk) ExecX(ctx context.Context) {
 	if err := _c.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.Design.CreateBulk(builders...).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.DesignUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *DesignCreateBulk) OnConflict(opts ...sql.ConflictOption) *DesignUpsertBulk {
+	_c.conflict = opts
+	return &DesignUpsertBulk{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.Design.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *DesignCreateBulk) OnConflictColumns(columns ...string) *DesignUpsertBulk {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &DesignUpsertBulk{
+		create: _c,
+	}
+}
+
+// DesignUpsertBulk is the builder for "upsert"-ing
+// a bulk of Design nodes.
+type DesignUpsertBulk struct {
+	create *DesignCreateBulk
+}
+
+// UpdateNewValues updates the mutable fields using the new values that
+// were set on create. Using this option is equivalent to using:
+//
+//	client.Design.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(design.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *DesignUpsertBulk) UpdateNewValues() *DesignUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		for _, b := range u.create.builders {
+			if _, exists := b.mutation.ID(); exists {
+				s.SetIgnore(design.FieldID)
+			}
+			if _, exists := b.mutation.OrganizationID(); exists {
+				s.SetIgnore(design.FieldOrganizationID)
+			}
+			if _, exists := b.mutation.CreatedAt(); exists {
+				s.SetIgnore(design.FieldCreatedAt)
+			}
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.Design.Create().
+//		OnConflict(sql.ResolveWithIgnore()).
+//		Exec(ctx)
+func (u *DesignUpsertBulk) Ignore() *DesignUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *DesignUpsertBulk) DoNothing() *DesignUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the DesignCreateBulk.OnConflict
+// documentation for more info.
+func (u *DesignUpsertBulk) Update(set func(*DesignUpsert)) *DesignUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&DesignUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetCampaignID sets the "campaign_id" field.
+func (u *DesignUpsertBulk) SetCampaignID(v string) *DesignUpsertBulk {
+	return u.Update(func(s *DesignUpsert) {
+		s.SetCampaignID(v)
+	})
+}
+
+// UpdateCampaignID sets the "campaign_id" field to the value that was provided on create.
+func (u *DesignUpsertBulk) UpdateCampaignID() *DesignUpsertBulk {
+	return u.Update(func(s *DesignUpsert) {
+		s.UpdateCampaignID()
+	})
+}
+
+// ClearCampaignID clears the value of the "campaign_id" field.
+func (u *DesignUpsertBulk) ClearCampaignID() *DesignUpsertBulk {
+	return u.Update(func(s *DesignUpsert) {
+		s.ClearCampaignID()
+	})
+}
+
+// SetParentDesignID sets the "parent_design_id" field.
+func (u *DesignUpsertBulk) SetParentDesignID(v string) *DesignUpsertBulk {
+	return u.Update(func(s *DesignUpsert) {
+		s.SetParentDesignID(v)
+	})
+}
+
+// UpdateParentDesignID sets the "parent_design_id" field to the value that was provided on create.
+func (u *DesignUpsertBulk) UpdateParentDesignID() *DesignUpsertBulk {
+	return u.Update(func(s *DesignUpsert) {
+		s.UpdateParentDesignID()
+	})
+}
+
+// ClearParentDesignID clears the value of the "parent_design_id" field.
+func (u *DesignUpsertBulk) ClearParentDesignID() *DesignUpsertBulk {
+	return u.Update(func(s *DesignUpsert) {
+		s.ClearParentDesignID()
+	})
+}
+
+// SetName sets the "name" field.
+func (u *DesignUpsertBulk) SetName(v string) *DesignUpsertBulk {
+	return u.Update(func(s *DesignUpsert) {
+		s.SetName(v)
+	})
+}
+
+// UpdateName sets the "name" field to the value that was provided on create.
+func (u *DesignUpsertBulk) UpdateName() *DesignUpsertBulk {
+	return u.Update(func(s *DesignUpsert) {
+		s.UpdateName()
+	})
+}
+
+// SetTemplateID sets the "template_id" field.
+func (u *DesignUpsertBulk) SetTemplateID(v string) *DesignUpsertBulk {
+	return u.Update(func(s *DesignUpsert) {
+		s.SetTemplateID(v)
+	})
+}
+
+// UpdateTemplateID sets the "template_id" field to the value that was provided on create.
+func (u *DesignUpsertBulk) UpdateTemplateID() *DesignUpsertBulk {
+	return u.Update(func(s *DesignUpsert) {
+		s.UpdateTemplateID()
+	})
+}
+
+// ClearTemplateID clears the value of the "template_id" field.
+func (u *DesignUpsertBulk) ClearTemplateID() *DesignUpsertBulk {
+	return u.Update(func(s *DesignUpsert) {
+		s.ClearTemplateID()
+	})
+}
+
+// SetDocument sets the "document" field.
+func (u *DesignUpsertBulk) SetDocument(v map[string]interface{}) *DesignUpsertBulk {
+	return u.Update(func(s *DesignUpsert) {
+		s.SetDocument(v)
+	})
+}
+
+// UpdateDocument sets the "document" field to the value that was provided on create.
+func (u *DesignUpsertBulk) UpdateDocument() *DesignUpsertBulk {
+	return u.Update(func(s *DesignUpsert) {
+		s.UpdateDocument()
+	})
+}
+
+// SetRenderedAssetID sets the "rendered_asset_id" field.
+func (u *DesignUpsertBulk) SetRenderedAssetID(v string) *DesignUpsertBulk {
+	return u.Update(func(s *DesignUpsert) {
+		s.SetRenderedAssetID(v)
+	})
+}
+
+// UpdateRenderedAssetID sets the "rendered_asset_id" field to the value that was provided on create.
+func (u *DesignUpsertBulk) UpdateRenderedAssetID() *DesignUpsertBulk {
+	return u.Update(func(s *DesignUpsert) {
+		s.UpdateRenderedAssetID()
+	})
+}
+
+// ClearRenderedAssetID clears the value of the "rendered_asset_id" field.
+func (u *DesignUpsertBulk) ClearRenderedAssetID() *DesignUpsertBulk {
+	return u.Update(func(s *DesignUpsert) {
+		s.ClearRenderedAssetID()
+	})
+}
+
+// SetRenderKey sets the "render_key" field.
+func (u *DesignUpsertBulk) SetRenderKey(v string) *DesignUpsertBulk {
+	return u.Update(func(s *DesignUpsert) {
+		s.SetRenderKey(v)
+	})
+}
+
+// UpdateRenderKey sets the "render_key" field to the value that was provided on create.
+func (u *DesignUpsertBulk) UpdateRenderKey() *DesignUpsertBulk {
+	return u.Update(func(s *DesignUpsert) {
+		s.UpdateRenderKey()
+	})
+}
+
+// ClearRenderKey clears the value of the "render_key" field.
+func (u *DesignUpsertBulk) ClearRenderKey() *DesignUpsertBulk {
+	return u.Update(func(s *DesignUpsert) {
+		s.ClearRenderKey()
+	})
+}
+
+// SetPlanAssetKey sets the "plan_asset_key" field.
+func (u *DesignUpsertBulk) SetPlanAssetKey(v string) *DesignUpsertBulk {
+	return u.Update(func(s *DesignUpsert) {
+		s.SetPlanAssetKey(v)
+	})
+}
+
+// UpdatePlanAssetKey sets the "plan_asset_key" field to the value that was provided on create.
+func (u *DesignUpsertBulk) UpdatePlanAssetKey() *DesignUpsertBulk {
+	return u.Update(func(s *DesignUpsert) {
+		s.UpdatePlanAssetKey()
+	})
+}
+
+// ClearPlanAssetKey clears the value of the "plan_asset_key" field.
+func (u *DesignUpsertBulk) ClearPlanAssetKey() *DesignUpsertBulk {
+	return u.Update(func(s *DesignUpsert) {
+		s.ClearPlanAssetKey()
+	})
+}
+
+// SetVariantLabel sets the "variant_label" field.
+func (u *DesignUpsertBulk) SetVariantLabel(v string) *DesignUpsertBulk {
+	return u.Update(func(s *DesignUpsert) {
+		s.SetVariantLabel(v)
+	})
+}
+
+// UpdateVariantLabel sets the "variant_label" field to the value that was provided on create.
+func (u *DesignUpsertBulk) UpdateVariantLabel() *DesignUpsertBulk {
+	return u.Update(func(s *DesignUpsert) {
+		s.UpdateVariantLabel()
+	})
+}
+
+// ClearVariantLabel clears the value of the "variant_label" field.
+func (u *DesignUpsertBulk) ClearVariantLabel() *DesignUpsertBulk {
+	return u.Update(func(s *DesignUpsert) {
+		s.ClearVariantLabel()
+	})
+}
+
+// SetPlanVersion sets the "plan_version" field.
+func (u *DesignUpsertBulk) SetPlanVersion(v int) *DesignUpsertBulk {
+	return u.Update(func(s *DesignUpsert) {
+		s.SetPlanVersion(v)
+	})
+}
+
+// AddPlanVersion adds v to the "plan_version" field.
+func (u *DesignUpsertBulk) AddPlanVersion(v int) *DesignUpsertBulk {
+	return u.Update(func(s *DesignUpsert) {
+		s.AddPlanVersion(v)
+	})
+}
+
+// UpdatePlanVersion sets the "plan_version" field to the value that was provided on create.
+func (u *DesignUpsertBulk) UpdatePlanVersion() *DesignUpsertBulk {
+	return u.Update(func(s *DesignUpsert) {
+		s.UpdatePlanVersion()
+	})
+}
+
+// ClearPlanVersion clears the value of the "plan_version" field.
+func (u *DesignUpsertBulk) ClearPlanVersion() *DesignUpsertBulk {
+	return u.Update(func(s *DesignUpsert) {
+		s.ClearPlanVersion()
+	})
+}
+
+// SetCritique sets the "critique" field.
+func (u *DesignUpsertBulk) SetCritique(v map[string]interface{}) *DesignUpsertBulk {
+	return u.Update(func(s *DesignUpsert) {
+		s.SetCritique(v)
+	})
+}
+
+// UpdateCritique sets the "critique" field to the value that was provided on create.
+func (u *DesignUpsertBulk) UpdateCritique() *DesignUpsertBulk {
+	return u.Update(func(s *DesignUpsert) {
+		s.UpdateCritique()
+	})
+}
+
+// ClearCritique clears the value of the "critique" field.
+func (u *DesignUpsertBulk) ClearCritique() *DesignUpsertBulk {
+	return u.Update(func(s *DesignUpsert) {
+		s.ClearCritique()
+	})
+}
+
+// SetCreatedByUserID sets the "created_by_user_id" field.
+func (u *DesignUpsertBulk) SetCreatedByUserID(v string) *DesignUpsertBulk {
+	return u.Update(func(s *DesignUpsert) {
+		s.SetCreatedByUserID(v)
+	})
+}
+
+// UpdateCreatedByUserID sets the "created_by_user_id" field to the value that was provided on create.
+func (u *DesignUpsertBulk) UpdateCreatedByUserID() *DesignUpsertBulk {
+	return u.Update(func(s *DesignUpsert) {
+		s.UpdateCreatedByUserID()
+	})
+}
+
+// ClearCreatedByUserID clears the value of the "created_by_user_id" field.
+func (u *DesignUpsertBulk) ClearCreatedByUserID() *DesignUpsertBulk {
+	return u.Update(func(s *DesignUpsert) {
+		s.ClearCreatedByUserID()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *DesignUpsertBulk) SetUpdatedAt(v time.Time) *DesignUpsertBulk {
+	return u.Update(func(s *DesignUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *DesignUpsertBulk) UpdateUpdatedAt() *DesignUpsertBulk {
+	return u.Update(func(s *DesignUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *DesignUpsertBulk) Exec(ctx context.Context) error {
+	if u.create.err != nil {
+		return u.create.err
+	}
+	for i, b := range u.create.builders {
+		if len(b.conflict) != 0 {
+			return fmt.Errorf("ent: OnConflict was set for builder %d. Set it on the DesignCreateBulk instead", i)
+		}
+	}
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for DesignCreateBulk.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *DesignUpsertBulk) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
 		panic(err)
 	}
 }

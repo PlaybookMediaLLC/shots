@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"time"
 
+	"entgo.io/ent/dialect"
+	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/platformslackinstallation"
@@ -18,6 +20,7 @@ type PlatformSlackInstallationCreate struct {
 	config
 	mutation *PlatformSlackInstallationMutation
 	hooks    []Hook
+	conflict []sql.ConflictOption
 }
 
 // SetAppID sets the "app_id" field.
@@ -175,7 +178,9 @@ func (_c *PlatformSlackInstallationCreate) Mutation() *PlatformSlackInstallation
 
 // Save creates the PlatformSlackInstallation in the database.
 func (_c *PlatformSlackInstallationCreate) Save(ctx context.Context) (*PlatformSlackInstallation, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -202,7 +207,7 @@ func (_c *PlatformSlackInstallationCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *PlatformSlackInstallationCreate) defaults() {
+func (_c *PlatformSlackInstallationCreate) defaults() error {
 	if _, ok := _c.mutation.EnterpriseID(); !ok {
 		v := platformslackinstallation.DefaultEnterpriseID
 		_c.mutation.SetEnterpriseID(v)
@@ -216,13 +221,20 @@ func (_c *PlatformSlackInstallationCreate) defaults() {
 		_c.mutation.SetRefreshClaim(v)
 	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if platformslackinstallation.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized platformslackinstallation.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := platformslackinstallation.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
 	if _, ok := _c.mutation.UpdatedAt(); !ok {
+		if platformslackinstallation.DefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized platformslackinstallation.DefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := platformslackinstallation.DefaultUpdatedAt()
 		_c.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -288,6 +300,7 @@ func (_c *PlatformSlackInstallationCreate) createSpec() (*PlatformSlackInstallat
 		_node = &PlatformSlackInstallation{config: _c.config}
 		_spec = sqlgraph.NewCreateSpec(platformslackinstallation.Table, sqlgraph.NewFieldSpec(platformslackinstallation.FieldID, field.TypeString))
 	)
+	_spec.OnConflict = _c.conflict
 	if id, ok := _c.mutation.ID(); ok {
 		_node.ID = id
 		_spec.ID.Value = id
@@ -347,11 +360,524 @@ func (_c *PlatformSlackInstallationCreate) createSpec() (*PlatformSlackInstallat
 	return _node, _spec
 }
 
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.PlatformSlackInstallation.Create().
+//		SetAppID(v).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.PlatformSlackInstallationUpsert) {
+//			SetAppID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *PlatformSlackInstallationCreate) OnConflict(opts ...sql.ConflictOption) *PlatformSlackInstallationUpsertOne {
+	_c.conflict = opts
+	return &PlatformSlackInstallationUpsertOne{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.PlatformSlackInstallation.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *PlatformSlackInstallationCreate) OnConflictColumns(columns ...string) *PlatformSlackInstallationUpsertOne {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &PlatformSlackInstallationUpsertOne{
+		create: _c,
+	}
+}
+
+type (
+	// PlatformSlackInstallationUpsertOne is the builder for "upsert"-ing
+	//  one PlatformSlackInstallation node.
+	PlatformSlackInstallationUpsertOne struct {
+		create *PlatformSlackInstallationCreate
+	}
+
+	// PlatformSlackInstallationUpsert is the "OnConflict" setter.
+	PlatformSlackInstallationUpsert struct {
+		*sql.UpdateSet
+	}
+)
+
+// SetAppID sets the "app_id" field.
+func (u *PlatformSlackInstallationUpsert) SetAppID(v string) *PlatformSlackInstallationUpsert {
+	u.Set(platformslackinstallation.FieldAppID, v)
+	return u
+}
+
+// UpdateAppID sets the "app_id" field to the value that was provided on create.
+func (u *PlatformSlackInstallationUpsert) UpdateAppID() *PlatformSlackInstallationUpsert {
+	u.SetExcluded(platformslackinstallation.FieldAppID)
+	return u
+}
+
+// SetTeamID sets the "team_id" field.
+func (u *PlatformSlackInstallationUpsert) SetTeamID(v string) *PlatformSlackInstallationUpsert {
+	u.Set(platformslackinstallation.FieldTeamID, v)
+	return u
+}
+
+// UpdateTeamID sets the "team_id" field to the value that was provided on create.
+func (u *PlatformSlackInstallationUpsert) UpdateTeamID() *PlatformSlackInstallationUpsert {
+	u.SetExcluded(platformslackinstallation.FieldTeamID)
+	return u
+}
+
+// SetEnterpriseID sets the "enterprise_id" field.
+func (u *PlatformSlackInstallationUpsert) SetEnterpriseID(v string) *PlatformSlackInstallationUpsert {
+	u.Set(platformslackinstallation.FieldEnterpriseID, v)
+	return u
+}
+
+// UpdateEnterpriseID sets the "enterprise_id" field to the value that was provided on create.
+func (u *PlatformSlackInstallationUpsert) UpdateEnterpriseID() *PlatformSlackInstallationUpsert {
+	u.SetExcluded(platformslackinstallation.FieldEnterpriseID)
+	return u
+}
+
+// SetTeamName sets the "team_name" field.
+func (u *PlatformSlackInstallationUpsert) SetTeamName(v string) *PlatformSlackInstallationUpsert {
+	u.Set(platformslackinstallation.FieldTeamName, v)
+	return u
+}
+
+// UpdateTeamName sets the "team_name" field to the value that was provided on create.
+func (u *PlatformSlackInstallationUpsert) UpdateTeamName() *PlatformSlackInstallationUpsert {
+	u.SetExcluded(platformslackinstallation.FieldTeamName)
+	return u
+}
+
+// SetEncryptedCredentials sets the "encrypted_credentials" field.
+func (u *PlatformSlackInstallationUpsert) SetEncryptedCredentials(v string) *PlatformSlackInstallationUpsert {
+	u.Set(platformslackinstallation.FieldEncryptedCredentials, v)
+	return u
+}
+
+// UpdateEncryptedCredentials sets the "encrypted_credentials" field to the value that was provided on create.
+func (u *PlatformSlackInstallationUpsert) UpdateEncryptedCredentials() *PlatformSlackInstallationUpsert {
+	u.SetExcluded(platformslackinstallation.FieldEncryptedCredentials)
+	return u
+}
+
+// SetScopes sets the "scopes" field.
+func (u *PlatformSlackInstallationUpsert) SetScopes(v []string) *PlatformSlackInstallationUpsert {
+	u.Set(platformslackinstallation.FieldScopes, v)
+	return u
+}
+
+// UpdateScopes sets the "scopes" field to the value that was provided on create.
+func (u *PlatformSlackInstallationUpsert) UpdateScopes() *PlatformSlackInstallationUpsert {
+	u.SetExcluded(platformslackinstallation.FieldScopes)
+	return u
+}
+
+// SetExpiresAt sets the "expires_at" field.
+func (u *PlatformSlackInstallationUpsert) SetExpiresAt(v time.Time) *PlatformSlackInstallationUpsert {
+	u.Set(platformslackinstallation.FieldExpiresAt, v)
+	return u
+}
+
+// UpdateExpiresAt sets the "expires_at" field to the value that was provided on create.
+func (u *PlatformSlackInstallationUpsert) UpdateExpiresAt() *PlatformSlackInstallationUpsert {
+	u.SetExcluded(platformslackinstallation.FieldExpiresAt)
+	return u
+}
+
+// ClearExpiresAt clears the value of the "expires_at" field.
+func (u *PlatformSlackInstallationUpsert) ClearExpiresAt() *PlatformSlackInstallationUpsert {
+	u.SetNull(platformslackinstallation.FieldExpiresAt)
+	return u
+}
+
+// SetHealth sets the "health" field.
+func (u *PlatformSlackInstallationUpsert) SetHealth(v string) *PlatformSlackInstallationUpsert {
+	u.Set(platformslackinstallation.FieldHealth, v)
+	return u
+}
+
+// UpdateHealth sets the "health" field to the value that was provided on create.
+func (u *PlatformSlackInstallationUpsert) UpdateHealth() *PlatformSlackInstallationUpsert {
+	u.SetExcluded(platformslackinstallation.FieldHealth)
+	return u
+}
+
+// SetRefreshClaim sets the "refresh_claim" field.
+func (u *PlatformSlackInstallationUpsert) SetRefreshClaim(v string) *PlatformSlackInstallationUpsert {
+	u.Set(platformslackinstallation.FieldRefreshClaim, v)
+	return u
+}
+
+// UpdateRefreshClaim sets the "refresh_claim" field to the value that was provided on create.
+func (u *PlatformSlackInstallationUpsert) UpdateRefreshClaim() *PlatformSlackInstallationUpsert {
+	u.SetExcluded(platformslackinstallation.FieldRefreshClaim)
+	return u
+}
+
+// SetRefreshStartedAt sets the "refresh_started_at" field.
+func (u *PlatformSlackInstallationUpsert) SetRefreshStartedAt(v time.Time) *PlatformSlackInstallationUpsert {
+	u.Set(platformslackinstallation.FieldRefreshStartedAt, v)
+	return u
+}
+
+// UpdateRefreshStartedAt sets the "refresh_started_at" field to the value that was provided on create.
+func (u *PlatformSlackInstallationUpsert) UpdateRefreshStartedAt() *PlatformSlackInstallationUpsert {
+	u.SetExcluded(platformslackinstallation.FieldRefreshStartedAt)
+	return u
+}
+
+// ClearRefreshStartedAt clears the value of the "refresh_started_at" field.
+func (u *PlatformSlackInstallationUpsert) ClearRefreshStartedAt() *PlatformSlackInstallationUpsert {
+	u.SetNull(platformslackinstallation.FieldRefreshStartedAt)
+	return u
+}
+
+// SetCheckedAt sets the "checked_at" field.
+func (u *PlatformSlackInstallationUpsert) SetCheckedAt(v time.Time) *PlatformSlackInstallationUpsert {
+	u.Set(platformslackinstallation.FieldCheckedAt, v)
+	return u
+}
+
+// UpdateCheckedAt sets the "checked_at" field to the value that was provided on create.
+func (u *PlatformSlackInstallationUpsert) UpdateCheckedAt() *PlatformSlackInstallationUpsert {
+	u.SetExcluded(platformslackinstallation.FieldCheckedAt)
+	return u
+}
+
+// ClearCheckedAt clears the value of the "checked_at" field.
+func (u *PlatformSlackInstallationUpsert) ClearCheckedAt() *PlatformSlackInstallationUpsert {
+	u.SetNull(platformslackinstallation.FieldCheckedAt)
+	return u
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (u *PlatformSlackInstallationUpsert) SetCreatedAt(v time.Time) *PlatformSlackInstallationUpsert {
+	u.Set(platformslackinstallation.FieldCreatedAt, v)
+	return u
+}
+
+// UpdateCreatedAt sets the "created_at" field to the value that was provided on create.
+func (u *PlatformSlackInstallationUpsert) UpdateCreatedAt() *PlatformSlackInstallationUpsert {
+	u.SetExcluded(platformslackinstallation.FieldCreatedAt)
+	return u
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *PlatformSlackInstallationUpsert) SetUpdatedAt(v time.Time) *PlatformSlackInstallationUpsert {
+	u.Set(platformslackinstallation.FieldUpdatedAt, v)
+	return u
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *PlatformSlackInstallationUpsert) UpdateUpdatedAt() *PlatformSlackInstallationUpsert {
+	u.SetExcluded(platformslackinstallation.FieldUpdatedAt)
+	return u
+}
+
+// UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
+// Using this option is equivalent to using:
+//
+//	client.PlatformSlackInstallation.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(platformslackinstallation.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *PlatformSlackInstallationUpsertOne) UpdateNewValues() *PlatformSlackInstallationUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		if _, exists := u.create.mutation.ID(); exists {
+			s.SetIgnore(platformslackinstallation.FieldID)
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.PlatformSlackInstallation.Create().
+//	    OnConflict(sql.ResolveWithIgnore()).
+//	    Exec(ctx)
+func (u *PlatformSlackInstallationUpsertOne) Ignore() *PlatformSlackInstallationUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *PlatformSlackInstallationUpsertOne) DoNothing() *PlatformSlackInstallationUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the PlatformSlackInstallationCreate.OnConflict
+// documentation for more info.
+func (u *PlatformSlackInstallationUpsertOne) Update(set func(*PlatformSlackInstallationUpsert)) *PlatformSlackInstallationUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&PlatformSlackInstallationUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetAppID sets the "app_id" field.
+func (u *PlatformSlackInstallationUpsertOne) SetAppID(v string) *PlatformSlackInstallationUpsertOne {
+	return u.Update(func(s *PlatformSlackInstallationUpsert) {
+		s.SetAppID(v)
+	})
+}
+
+// UpdateAppID sets the "app_id" field to the value that was provided on create.
+func (u *PlatformSlackInstallationUpsertOne) UpdateAppID() *PlatformSlackInstallationUpsertOne {
+	return u.Update(func(s *PlatformSlackInstallationUpsert) {
+		s.UpdateAppID()
+	})
+}
+
+// SetTeamID sets the "team_id" field.
+func (u *PlatformSlackInstallationUpsertOne) SetTeamID(v string) *PlatformSlackInstallationUpsertOne {
+	return u.Update(func(s *PlatformSlackInstallationUpsert) {
+		s.SetTeamID(v)
+	})
+}
+
+// UpdateTeamID sets the "team_id" field to the value that was provided on create.
+func (u *PlatformSlackInstallationUpsertOne) UpdateTeamID() *PlatformSlackInstallationUpsertOne {
+	return u.Update(func(s *PlatformSlackInstallationUpsert) {
+		s.UpdateTeamID()
+	})
+}
+
+// SetEnterpriseID sets the "enterprise_id" field.
+func (u *PlatformSlackInstallationUpsertOne) SetEnterpriseID(v string) *PlatformSlackInstallationUpsertOne {
+	return u.Update(func(s *PlatformSlackInstallationUpsert) {
+		s.SetEnterpriseID(v)
+	})
+}
+
+// UpdateEnterpriseID sets the "enterprise_id" field to the value that was provided on create.
+func (u *PlatformSlackInstallationUpsertOne) UpdateEnterpriseID() *PlatformSlackInstallationUpsertOne {
+	return u.Update(func(s *PlatformSlackInstallationUpsert) {
+		s.UpdateEnterpriseID()
+	})
+}
+
+// SetTeamName sets the "team_name" field.
+func (u *PlatformSlackInstallationUpsertOne) SetTeamName(v string) *PlatformSlackInstallationUpsertOne {
+	return u.Update(func(s *PlatformSlackInstallationUpsert) {
+		s.SetTeamName(v)
+	})
+}
+
+// UpdateTeamName sets the "team_name" field to the value that was provided on create.
+func (u *PlatformSlackInstallationUpsertOne) UpdateTeamName() *PlatformSlackInstallationUpsertOne {
+	return u.Update(func(s *PlatformSlackInstallationUpsert) {
+		s.UpdateTeamName()
+	})
+}
+
+// SetEncryptedCredentials sets the "encrypted_credentials" field.
+func (u *PlatformSlackInstallationUpsertOne) SetEncryptedCredentials(v string) *PlatformSlackInstallationUpsertOne {
+	return u.Update(func(s *PlatformSlackInstallationUpsert) {
+		s.SetEncryptedCredentials(v)
+	})
+}
+
+// UpdateEncryptedCredentials sets the "encrypted_credentials" field to the value that was provided on create.
+func (u *PlatformSlackInstallationUpsertOne) UpdateEncryptedCredentials() *PlatformSlackInstallationUpsertOne {
+	return u.Update(func(s *PlatformSlackInstallationUpsert) {
+		s.UpdateEncryptedCredentials()
+	})
+}
+
+// SetScopes sets the "scopes" field.
+func (u *PlatformSlackInstallationUpsertOne) SetScopes(v []string) *PlatformSlackInstallationUpsertOne {
+	return u.Update(func(s *PlatformSlackInstallationUpsert) {
+		s.SetScopes(v)
+	})
+}
+
+// UpdateScopes sets the "scopes" field to the value that was provided on create.
+func (u *PlatformSlackInstallationUpsertOne) UpdateScopes() *PlatformSlackInstallationUpsertOne {
+	return u.Update(func(s *PlatformSlackInstallationUpsert) {
+		s.UpdateScopes()
+	})
+}
+
+// SetExpiresAt sets the "expires_at" field.
+func (u *PlatformSlackInstallationUpsertOne) SetExpiresAt(v time.Time) *PlatformSlackInstallationUpsertOne {
+	return u.Update(func(s *PlatformSlackInstallationUpsert) {
+		s.SetExpiresAt(v)
+	})
+}
+
+// UpdateExpiresAt sets the "expires_at" field to the value that was provided on create.
+func (u *PlatformSlackInstallationUpsertOne) UpdateExpiresAt() *PlatformSlackInstallationUpsertOne {
+	return u.Update(func(s *PlatformSlackInstallationUpsert) {
+		s.UpdateExpiresAt()
+	})
+}
+
+// ClearExpiresAt clears the value of the "expires_at" field.
+func (u *PlatformSlackInstallationUpsertOne) ClearExpiresAt() *PlatformSlackInstallationUpsertOne {
+	return u.Update(func(s *PlatformSlackInstallationUpsert) {
+		s.ClearExpiresAt()
+	})
+}
+
+// SetHealth sets the "health" field.
+func (u *PlatformSlackInstallationUpsertOne) SetHealth(v string) *PlatformSlackInstallationUpsertOne {
+	return u.Update(func(s *PlatformSlackInstallationUpsert) {
+		s.SetHealth(v)
+	})
+}
+
+// UpdateHealth sets the "health" field to the value that was provided on create.
+func (u *PlatformSlackInstallationUpsertOne) UpdateHealth() *PlatformSlackInstallationUpsertOne {
+	return u.Update(func(s *PlatformSlackInstallationUpsert) {
+		s.UpdateHealth()
+	})
+}
+
+// SetRefreshClaim sets the "refresh_claim" field.
+func (u *PlatformSlackInstallationUpsertOne) SetRefreshClaim(v string) *PlatformSlackInstallationUpsertOne {
+	return u.Update(func(s *PlatformSlackInstallationUpsert) {
+		s.SetRefreshClaim(v)
+	})
+}
+
+// UpdateRefreshClaim sets the "refresh_claim" field to the value that was provided on create.
+func (u *PlatformSlackInstallationUpsertOne) UpdateRefreshClaim() *PlatformSlackInstallationUpsertOne {
+	return u.Update(func(s *PlatformSlackInstallationUpsert) {
+		s.UpdateRefreshClaim()
+	})
+}
+
+// SetRefreshStartedAt sets the "refresh_started_at" field.
+func (u *PlatformSlackInstallationUpsertOne) SetRefreshStartedAt(v time.Time) *PlatformSlackInstallationUpsertOne {
+	return u.Update(func(s *PlatformSlackInstallationUpsert) {
+		s.SetRefreshStartedAt(v)
+	})
+}
+
+// UpdateRefreshStartedAt sets the "refresh_started_at" field to the value that was provided on create.
+func (u *PlatformSlackInstallationUpsertOne) UpdateRefreshStartedAt() *PlatformSlackInstallationUpsertOne {
+	return u.Update(func(s *PlatformSlackInstallationUpsert) {
+		s.UpdateRefreshStartedAt()
+	})
+}
+
+// ClearRefreshStartedAt clears the value of the "refresh_started_at" field.
+func (u *PlatformSlackInstallationUpsertOne) ClearRefreshStartedAt() *PlatformSlackInstallationUpsertOne {
+	return u.Update(func(s *PlatformSlackInstallationUpsert) {
+		s.ClearRefreshStartedAt()
+	})
+}
+
+// SetCheckedAt sets the "checked_at" field.
+func (u *PlatformSlackInstallationUpsertOne) SetCheckedAt(v time.Time) *PlatformSlackInstallationUpsertOne {
+	return u.Update(func(s *PlatformSlackInstallationUpsert) {
+		s.SetCheckedAt(v)
+	})
+}
+
+// UpdateCheckedAt sets the "checked_at" field to the value that was provided on create.
+func (u *PlatformSlackInstallationUpsertOne) UpdateCheckedAt() *PlatformSlackInstallationUpsertOne {
+	return u.Update(func(s *PlatformSlackInstallationUpsert) {
+		s.UpdateCheckedAt()
+	})
+}
+
+// ClearCheckedAt clears the value of the "checked_at" field.
+func (u *PlatformSlackInstallationUpsertOne) ClearCheckedAt() *PlatformSlackInstallationUpsertOne {
+	return u.Update(func(s *PlatformSlackInstallationUpsert) {
+		s.ClearCheckedAt()
+	})
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (u *PlatformSlackInstallationUpsertOne) SetCreatedAt(v time.Time) *PlatformSlackInstallationUpsertOne {
+	return u.Update(func(s *PlatformSlackInstallationUpsert) {
+		s.SetCreatedAt(v)
+	})
+}
+
+// UpdateCreatedAt sets the "created_at" field to the value that was provided on create.
+func (u *PlatformSlackInstallationUpsertOne) UpdateCreatedAt() *PlatformSlackInstallationUpsertOne {
+	return u.Update(func(s *PlatformSlackInstallationUpsert) {
+		s.UpdateCreatedAt()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *PlatformSlackInstallationUpsertOne) SetUpdatedAt(v time.Time) *PlatformSlackInstallationUpsertOne {
+	return u.Update(func(s *PlatformSlackInstallationUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *PlatformSlackInstallationUpsertOne) UpdateUpdatedAt() *PlatformSlackInstallationUpsertOne {
+	return u.Update(func(s *PlatformSlackInstallationUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *PlatformSlackInstallationUpsertOne) Exec(ctx context.Context) error {
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for PlatformSlackInstallationCreate.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *PlatformSlackInstallationUpsertOne) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// Exec executes the UPSERT query and returns the inserted/updated ID.
+func (u *PlatformSlackInstallationUpsertOne) ID(ctx context.Context) (id string, err error) {
+	if u.create.driver.Dialect() == dialect.MySQL {
+		// In case of "ON CONFLICT", there is no way to get back non-numeric ID
+		// fields from the database since MySQL does not support the RETURNING clause.
+		return id, errors.New("ent: PlatformSlackInstallationUpsertOne.ID is not supported by MySQL driver. Use PlatformSlackInstallationUpsertOne.Exec instead")
+	}
+	node, err := u.create.Save(ctx)
+	if err != nil {
+		return id, err
+	}
+	return node.ID, nil
+}
+
+// IDX is like ID, but panics if an error occurs.
+func (u *PlatformSlackInstallationUpsertOne) IDX(ctx context.Context) string {
+	id, err := u.ID(ctx)
+	if err != nil {
+		panic(err)
+	}
+	return id
+}
+
 // PlatformSlackInstallationCreateBulk is the builder for creating many PlatformSlackInstallation entities in bulk.
 type PlatformSlackInstallationCreateBulk struct {
 	config
 	err      error
 	builders []*PlatformSlackInstallationCreate
+	conflict []sql.ConflictOption
 }
 
 // Save creates the PlatformSlackInstallation entities in the database.
@@ -381,6 +907,7 @@ func (_c *PlatformSlackInstallationCreateBulk) Save(ctx context.Context) ([]*Pla
 					_, err = mutators[i+1].Mutate(root, _c.builders[i+1].mutation)
 				} else {
 					spec := &sqlgraph.BatchCreateSpec{Nodes: specs}
+					spec.OnConflict = _c.conflict
 					// Invoke the actual operation on the latest mutation in the chain.
 					if err = sqlgraph.BatchCreate(ctx, _c.driver, spec); err != nil {
 						if sqlgraph.IsConstraintError(err) {
@@ -427,6 +954,323 @@ func (_c *PlatformSlackInstallationCreateBulk) Exec(ctx context.Context) error {
 // ExecX is like Exec, but panics if an error occurs.
 func (_c *PlatformSlackInstallationCreateBulk) ExecX(ctx context.Context) {
 	if err := _c.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.PlatformSlackInstallation.CreateBulk(builders...).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.PlatformSlackInstallationUpsert) {
+//			SetAppID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *PlatformSlackInstallationCreateBulk) OnConflict(opts ...sql.ConflictOption) *PlatformSlackInstallationUpsertBulk {
+	_c.conflict = opts
+	return &PlatformSlackInstallationUpsertBulk{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.PlatformSlackInstallation.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *PlatformSlackInstallationCreateBulk) OnConflictColumns(columns ...string) *PlatformSlackInstallationUpsertBulk {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &PlatformSlackInstallationUpsertBulk{
+		create: _c,
+	}
+}
+
+// PlatformSlackInstallationUpsertBulk is the builder for "upsert"-ing
+// a bulk of PlatformSlackInstallation nodes.
+type PlatformSlackInstallationUpsertBulk struct {
+	create *PlatformSlackInstallationCreateBulk
+}
+
+// UpdateNewValues updates the mutable fields using the new values that
+// were set on create. Using this option is equivalent to using:
+//
+//	client.PlatformSlackInstallation.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(platformslackinstallation.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *PlatformSlackInstallationUpsertBulk) UpdateNewValues() *PlatformSlackInstallationUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		for _, b := range u.create.builders {
+			if _, exists := b.mutation.ID(); exists {
+				s.SetIgnore(platformslackinstallation.FieldID)
+			}
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.PlatformSlackInstallation.Create().
+//		OnConflict(sql.ResolveWithIgnore()).
+//		Exec(ctx)
+func (u *PlatformSlackInstallationUpsertBulk) Ignore() *PlatformSlackInstallationUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *PlatformSlackInstallationUpsertBulk) DoNothing() *PlatformSlackInstallationUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the PlatformSlackInstallationCreateBulk.OnConflict
+// documentation for more info.
+func (u *PlatformSlackInstallationUpsertBulk) Update(set func(*PlatformSlackInstallationUpsert)) *PlatformSlackInstallationUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&PlatformSlackInstallationUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetAppID sets the "app_id" field.
+func (u *PlatformSlackInstallationUpsertBulk) SetAppID(v string) *PlatformSlackInstallationUpsertBulk {
+	return u.Update(func(s *PlatformSlackInstallationUpsert) {
+		s.SetAppID(v)
+	})
+}
+
+// UpdateAppID sets the "app_id" field to the value that was provided on create.
+func (u *PlatformSlackInstallationUpsertBulk) UpdateAppID() *PlatformSlackInstallationUpsertBulk {
+	return u.Update(func(s *PlatformSlackInstallationUpsert) {
+		s.UpdateAppID()
+	})
+}
+
+// SetTeamID sets the "team_id" field.
+func (u *PlatformSlackInstallationUpsertBulk) SetTeamID(v string) *PlatformSlackInstallationUpsertBulk {
+	return u.Update(func(s *PlatformSlackInstallationUpsert) {
+		s.SetTeamID(v)
+	})
+}
+
+// UpdateTeamID sets the "team_id" field to the value that was provided on create.
+func (u *PlatformSlackInstallationUpsertBulk) UpdateTeamID() *PlatformSlackInstallationUpsertBulk {
+	return u.Update(func(s *PlatformSlackInstallationUpsert) {
+		s.UpdateTeamID()
+	})
+}
+
+// SetEnterpriseID sets the "enterprise_id" field.
+func (u *PlatformSlackInstallationUpsertBulk) SetEnterpriseID(v string) *PlatformSlackInstallationUpsertBulk {
+	return u.Update(func(s *PlatformSlackInstallationUpsert) {
+		s.SetEnterpriseID(v)
+	})
+}
+
+// UpdateEnterpriseID sets the "enterprise_id" field to the value that was provided on create.
+func (u *PlatformSlackInstallationUpsertBulk) UpdateEnterpriseID() *PlatformSlackInstallationUpsertBulk {
+	return u.Update(func(s *PlatformSlackInstallationUpsert) {
+		s.UpdateEnterpriseID()
+	})
+}
+
+// SetTeamName sets the "team_name" field.
+func (u *PlatformSlackInstallationUpsertBulk) SetTeamName(v string) *PlatformSlackInstallationUpsertBulk {
+	return u.Update(func(s *PlatformSlackInstallationUpsert) {
+		s.SetTeamName(v)
+	})
+}
+
+// UpdateTeamName sets the "team_name" field to the value that was provided on create.
+func (u *PlatformSlackInstallationUpsertBulk) UpdateTeamName() *PlatformSlackInstallationUpsertBulk {
+	return u.Update(func(s *PlatformSlackInstallationUpsert) {
+		s.UpdateTeamName()
+	})
+}
+
+// SetEncryptedCredentials sets the "encrypted_credentials" field.
+func (u *PlatformSlackInstallationUpsertBulk) SetEncryptedCredentials(v string) *PlatformSlackInstallationUpsertBulk {
+	return u.Update(func(s *PlatformSlackInstallationUpsert) {
+		s.SetEncryptedCredentials(v)
+	})
+}
+
+// UpdateEncryptedCredentials sets the "encrypted_credentials" field to the value that was provided on create.
+func (u *PlatformSlackInstallationUpsertBulk) UpdateEncryptedCredentials() *PlatformSlackInstallationUpsertBulk {
+	return u.Update(func(s *PlatformSlackInstallationUpsert) {
+		s.UpdateEncryptedCredentials()
+	})
+}
+
+// SetScopes sets the "scopes" field.
+func (u *PlatformSlackInstallationUpsertBulk) SetScopes(v []string) *PlatformSlackInstallationUpsertBulk {
+	return u.Update(func(s *PlatformSlackInstallationUpsert) {
+		s.SetScopes(v)
+	})
+}
+
+// UpdateScopes sets the "scopes" field to the value that was provided on create.
+func (u *PlatformSlackInstallationUpsertBulk) UpdateScopes() *PlatformSlackInstallationUpsertBulk {
+	return u.Update(func(s *PlatformSlackInstallationUpsert) {
+		s.UpdateScopes()
+	})
+}
+
+// SetExpiresAt sets the "expires_at" field.
+func (u *PlatformSlackInstallationUpsertBulk) SetExpiresAt(v time.Time) *PlatformSlackInstallationUpsertBulk {
+	return u.Update(func(s *PlatformSlackInstallationUpsert) {
+		s.SetExpiresAt(v)
+	})
+}
+
+// UpdateExpiresAt sets the "expires_at" field to the value that was provided on create.
+func (u *PlatformSlackInstallationUpsertBulk) UpdateExpiresAt() *PlatformSlackInstallationUpsertBulk {
+	return u.Update(func(s *PlatformSlackInstallationUpsert) {
+		s.UpdateExpiresAt()
+	})
+}
+
+// ClearExpiresAt clears the value of the "expires_at" field.
+func (u *PlatformSlackInstallationUpsertBulk) ClearExpiresAt() *PlatformSlackInstallationUpsertBulk {
+	return u.Update(func(s *PlatformSlackInstallationUpsert) {
+		s.ClearExpiresAt()
+	})
+}
+
+// SetHealth sets the "health" field.
+func (u *PlatformSlackInstallationUpsertBulk) SetHealth(v string) *PlatformSlackInstallationUpsertBulk {
+	return u.Update(func(s *PlatformSlackInstallationUpsert) {
+		s.SetHealth(v)
+	})
+}
+
+// UpdateHealth sets the "health" field to the value that was provided on create.
+func (u *PlatformSlackInstallationUpsertBulk) UpdateHealth() *PlatformSlackInstallationUpsertBulk {
+	return u.Update(func(s *PlatformSlackInstallationUpsert) {
+		s.UpdateHealth()
+	})
+}
+
+// SetRefreshClaim sets the "refresh_claim" field.
+func (u *PlatformSlackInstallationUpsertBulk) SetRefreshClaim(v string) *PlatformSlackInstallationUpsertBulk {
+	return u.Update(func(s *PlatformSlackInstallationUpsert) {
+		s.SetRefreshClaim(v)
+	})
+}
+
+// UpdateRefreshClaim sets the "refresh_claim" field to the value that was provided on create.
+func (u *PlatformSlackInstallationUpsertBulk) UpdateRefreshClaim() *PlatformSlackInstallationUpsertBulk {
+	return u.Update(func(s *PlatformSlackInstallationUpsert) {
+		s.UpdateRefreshClaim()
+	})
+}
+
+// SetRefreshStartedAt sets the "refresh_started_at" field.
+func (u *PlatformSlackInstallationUpsertBulk) SetRefreshStartedAt(v time.Time) *PlatformSlackInstallationUpsertBulk {
+	return u.Update(func(s *PlatformSlackInstallationUpsert) {
+		s.SetRefreshStartedAt(v)
+	})
+}
+
+// UpdateRefreshStartedAt sets the "refresh_started_at" field to the value that was provided on create.
+func (u *PlatformSlackInstallationUpsertBulk) UpdateRefreshStartedAt() *PlatformSlackInstallationUpsertBulk {
+	return u.Update(func(s *PlatformSlackInstallationUpsert) {
+		s.UpdateRefreshStartedAt()
+	})
+}
+
+// ClearRefreshStartedAt clears the value of the "refresh_started_at" field.
+func (u *PlatformSlackInstallationUpsertBulk) ClearRefreshStartedAt() *PlatformSlackInstallationUpsertBulk {
+	return u.Update(func(s *PlatformSlackInstallationUpsert) {
+		s.ClearRefreshStartedAt()
+	})
+}
+
+// SetCheckedAt sets the "checked_at" field.
+func (u *PlatformSlackInstallationUpsertBulk) SetCheckedAt(v time.Time) *PlatformSlackInstallationUpsertBulk {
+	return u.Update(func(s *PlatformSlackInstallationUpsert) {
+		s.SetCheckedAt(v)
+	})
+}
+
+// UpdateCheckedAt sets the "checked_at" field to the value that was provided on create.
+func (u *PlatformSlackInstallationUpsertBulk) UpdateCheckedAt() *PlatformSlackInstallationUpsertBulk {
+	return u.Update(func(s *PlatformSlackInstallationUpsert) {
+		s.UpdateCheckedAt()
+	})
+}
+
+// ClearCheckedAt clears the value of the "checked_at" field.
+func (u *PlatformSlackInstallationUpsertBulk) ClearCheckedAt() *PlatformSlackInstallationUpsertBulk {
+	return u.Update(func(s *PlatformSlackInstallationUpsert) {
+		s.ClearCheckedAt()
+	})
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (u *PlatformSlackInstallationUpsertBulk) SetCreatedAt(v time.Time) *PlatformSlackInstallationUpsertBulk {
+	return u.Update(func(s *PlatformSlackInstallationUpsert) {
+		s.SetCreatedAt(v)
+	})
+}
+
+// UpdateCreatedAt sets the "created_at" field to the value that was provided on create.
+func (u *PlatformSlackInstallationUpsertBulk) UpdateCreatedAt() *PlatformSlackInstallationUpsertBulk {
+	return u.Update(func(s *PlatformSlackInstallationUpsert) {
+		s.UpdateCreatedAt()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *PlatformSlackInstallationUpsertBulk) SetUpdatedAt(v time.Time) *PlatformSlackInstallationUpsertBulk {
+	return u.Update(func(s *PlatformSlackInstallationUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *PlatformSlackInstallationUpsertBulk) UpdateUpdatedAt() *PlatformSlackInstallationUpsertBulk {
+	return u.Update(func(s *PlatformSlackInstallationUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *PlatformSlackInstallationUpsertBulk) Exec(ctx context.Context) error {
+	if u.create.err != nil {
+		return u.create.err
+	}
+	for i, b := range u.create.builders {
+		if len(b.conflict) != 0 {
+			return fmt.Errorf("ent: OnConflict was set for builder %d. Set it on the PlatformSlackInstallationCreateBulk instead", i)
+		}
+	}
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for PlatformSlackInstallationCreateBulk.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *PlatformSlackInstallationUpsertBulk) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
 		panic(err)
 	}
 }

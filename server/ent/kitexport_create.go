@@ -8,9 +8,12 @@ import (
 	"fmt"
 	"time"
 
+	"entgo.io/ent/dialect"
+	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/kitexport"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/kitrevision"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/releasekits"
 )
 
@@ -19,6 +22,7 @@ type KitExportCreate struct {
 	config
 	mutation *KitExportMutation
 	hooks    []Hook
+	conflict []sql.ConflictOption
 }
 
 // SetOrganizationID sets the "organization_id" field.
@@ -167,6 +171,11 @@ func (_c *KitExportCreate) SetID(v string) *KitExportCreate {
 	return _c
 }
 
+// SetKitRevision sets the "kit_revision" edge to the KitRevision entity.
+func (_c *KitExportCreate) SetKitRevision(v *KitRevision) *KitExportCreate {
+	return _c.SetKitRevisionID(v.ID)
+}
+
 // Mutation returns the KitExportMutation object of the builder.
 func (_c *KitExportCreate) Mutation() *KitExportMutation {
 	return _c.mutation
@@ -174,7 +183,9 @@ func (_c *KitExportCreate) Mutation() *KitExportMutation {
 
 // Save creates the KitExport in the database.
 func (_c *KitExportCreate) Save(ctx context.Context) (*KitExport, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -201,7 +212,7 @@ func (_c *KitExportCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *KitExportCreate) defaults() {
+func (_c *KitExportCreate) defaults() error {
 	if _, ok := _c.mutation.ExportVersion(); !ok {
 		v := kitexport.DefaultExportVersion
 		_c.mutation.SetExportVersion(v)
@@ -219,9 +230,13 @@ func (_c *KitExportCreate) defaults() {
 		_c.mutation.SetFailureCode(v)
 	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if kitexport.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized kitexport.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := kitexport.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -277,6 +292,9 @@ func (_c *KitExportCreate) check() error {
 	if _, ok := _c.mutation.CreatedAt(); !ok {
 		return &ValidationError{Name: "created_at", err: errors.New(`ent: missing required field "KitExport.created_at"`)}
 	}
+	if len(_c.mutation.KitRevisionIDs()) == 0 {
+		return &ValidationError{Name: "kit_revision", err: errors.New(`ent: missing required edge "KitExport.kit_revision"`)}
+	}
 	return nil
 }
 
@@ -308,6 +326,7 @@ func (_c *KitExportCreate) createSpec() (*KitExport, *sqlgraph.CreateSpec) {
 		_node = &KitExport{config: _c.config}
 		_spec = sqlgraph.NewCreateSpec(kitexport.Table, sqlgraph.NewFieldSpec(kitexport.FieldID, field.TypeString))
 	)
+	_spec.OnConflict = _c.conflict
 	if id, ok := _c.mutation.ID(); ok {
 		_node.ID = id
 		_spec.ID.Value = id
@@ -319,10 +338,6 @@ func (_c *KitExportCreate) createSpec() (*KitExport, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.ReleaseID(); ok {
 		_spec.SetField(kitexport.FieldReleaseID, field.TypeString, value)
 		_node.ReleaseID = value
-	}
-	if value, ok := _c.mutation.KitRevisionID(); ok {
-		_spec.SetField(kitexport.FieldKitRevisionID, field.TypeString, value)
-		_node.KitRevisionID = value
 	}
 	if value, ok := _c.mutation.AudienceIds(); ok {
 		_spec.SetField(kitexport.FieldAudienceIds, field.TypeJSON, value)
@@ -368,7 +383,378 @@ func (_c *KitExportCreate) createSpec() (*KitExport, *sqlgraph.CreateSpec) {
 		_spec.SetField(kitexport.FieldCreatedAt, field.TypeTime, value)
 		_node.CreatedAt = value
 	}
+	if nodes := _c.mutation.KitRevisionIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   kitexport.KitRevisionTable,
+			Columns: []string{kitexport.KitRevisionColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(kitrevision.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_node.KitRevisionID = nodes[0]
+		_spec.Edges = append(_spec.Edges, edge)
+	}
 	return _node, _spec
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.KitExport.Create().
+//		SetOrganizationID(v).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.KitExportUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *KitExportCreate) OnConflict(opts ...sql.ConflictOption) *KitExportUpsertOne {
+	_c.conflict = opts
+	return &KitExportUpsertOne{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.KitExport.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *KitExportCreate) OnConflictColumns(columns ...string) *KitExportUpsertOne {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &KitExportUpsertOne{
+		create: _c,
+	}
+}
+
+type (
+	// KitExportUpsertOne is the builder for "upsert"-ing
+	//  one KitExport node.
+	KitExportUpsertOne struct {
+		create *KitExportCreate
+	}
+
+	// KitExportUpsert is the "OnConflict" setter.
+	KitExportUpsert struct {
+		*sql.UpdateSet
+	}
+)
+
+// SetState sets the "state" field.
+func (u *KitExportUpsert) SetState(v kitexport.State) *KitExportUpsert {
+	u.Set(kitexport.FieldState, v)
+	return u
+}
+
+// UpdateState sets the "state" field to the value that was provided on create.
+func (u *KitExportUpsert) UpdateState() *KitExportUpsert {
+	u.SetExcluded(kitexport.FieldState)
+	return u
+}
+
+// SetObjectKey sets the "object_key" field.
+func (u *KitExportUpsert) SetObjectKey(v string) *KitExportUpsert {
+	u.Set(kitexport.FieldObjectKey, v)
+	return u
+}
+
+// UpdateObjectKey sets the "object_key" field to the value that was provided on create.
+func (u *KitExportUpsert) UpdateObjectKey() *KitExportUpsert {
+	u.SetExcluded(kitexport.FieldObjectKey)
+	return u
+}
+
+// ClearObjectKey clears the value of the "object_key" field.
+func (u *KitExportUpsert) ClearObjectKey() *KitExportUpsert {
+	u.SetNull(kitexport.FieldObjectKey)
+	return u
+}
+
+// SetSha256 sets the "sha256" field.
+func (u *KitExportUpsert) SetSha256(v string) *KitExportUpsert {
+	u.Set(kitexport.FieldSha256, v)
+	return u
+}
+
+// UpdateSha256 sets the "sha256" field to the value that was provided on create.
+func (u *KitExportUpsert) UpdateSha256() *KitExportUpsert {
+	u.SetExcluded(kitexport.FieldSha256)
+	return u
+}
+
+// ClearSha256 clears the value of the "sha256" field.
+func (u *KitExportUpsert) ClearSha256() *KitExportUpsert {
+	u.SetNull(kitexport.FieldSha256)
+	return u
+}
+
+// SetBytes sets the "bytes" field.
+func (u *KitExportUpsert) SetBytes(v int64) *KitExportUpsert {
+	u.Set(kitexport.FieldBytes, v)
+	return u
+}
+
+// UpdateBytes sets the "bytes" field to the value that was provided on create.
+func (u *KitExportUpsert) UpdateBytes() *KitExportUpsert {
+	u.SetExcluded(kitexport.FieldBytes)
+	return u
+}
+
+// AddBytes adds v to the "bytes" field.
+func (u *KitExportUpsert) AddBytes(v int64) *KitExportUpsert {
+	u.Add(kitexport.FieldBytes, v)
+	return u
+}
+
+// SetFileIndex sets the "file_index" field.
+func (u *KitExportUpsert) SetFileIndex(v releasekits.PublicIndex) *KitExportUpsert {
+	u.Set(kitexport.FieldFileIndex, v)
+	return u
+}
+
+// UpdateFileIndex sets the "file_index" field to the value that was provided on create.
+func (u *KitExportUpsert) UpdateFileIndex() *KitExportUpsert {
+	u.SetExcluded(kitexport.FieldFileIndex)
+	return u
+}
+
+// SetFailureCode sets the "failure_code" field.
+func (u *KitExportUpsert) SetFailureCode(v string) *KitExportUpsert {
+	u.Set(kitexport.FieldFailureCode, v)
+	return u
+}
+
+// UpdateFailureCode sets the "failure_code" field to the value that was provided on create.
+func (u *KitExportUpsert) UpdateFailureCode() *KitExportUpsert {
+	u.SetExcluded(kitexport.FieldFailureCode)
+	return u
+}
+
+// UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
+// Using this option is equivalent to using:
+//
+//	client.KitExport.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(kitexport.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *KitExportUpsertOne) UpdateNewValues() *KitExportUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		if _, exists := u.create.mutation.ID(); exists {
+			s.SetIgnore(kitexport.FieldID)
+		}
+		if _, exists := u.create.mutation.OrganizationID(); exists {
+			s.SetIgnore(kitexport.FieldOrganizationID)
+		}
+		if _, exists := u.create.mutation.ReleaseID(); exists {
+			s.SetIgnore(kitexport.FieldReleaseID)
+		}
+		if _, exists := u.create.mutation.KitRevisionID(); exists {
+			s.SetIgnore(kitexport.FieldKitRevisionID)
+		}
+		if _, exists := u.create.mutation.AudienceIds(); exists {
+			s.SetIgnore(kitexport.FieldAudienceIds)
+		}
+		if _, exists := u.create.mutation.AudienceScope(); exists {
+			s.SetIgnore(kitexport.FieldAudienceScope)
+		}
+		if _, exists := u.create.mutation.ExportVersion(); exists {
+			s.SetIgnore(kitexport.FieldExportVersion)
+		}
+		if _, exists := u.create.mutation.RequestedByUserID(); exists {
+			s.SetIgnore(kitexport.FieldRequestedByUserID)
+		}
+		if _, exists := u.create.mutation.CreatedAt(); exists {
+			s.SetIgnore(kitexport.FieldCreatedAt)
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.KitExport.Create().
+//	    OnConflict(sql.ResolveWithIgnore()).
+//	    Exec(ctx)
+func (u *KitExportUpsertOne) Ignore() *KitExportUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *KitExportUpsertOne) DoNothing() *KitExportUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the KitExportCreate.OnConflict
+// documentation for more info.
+func (u *KitExportUpsertOne) Update(set func(*KitExportUpsert)) *KitExportUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&KitExportUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetState sets the "state" field.
+func (u *KitExportUpsertOne) SetState(v kitexport.State) *KitExportUpsertOne {
+	return u.Update(func(s *KitExportUpsert) {
+		s.SetState(v)
+	})
+}
+
+// UpdateState sets the "state" field to the value that was provided on create.
+func (u *KitExportUpsertOne) UpdateState() *KitExportUpsertOne {
+	return u.Update(func(s *KitExportUpsert) {
+		s.UpdateState()
+	})
+}
+
+// SetObjectKey sets the "object_key" field.
+func (u *KitExportUpsertOne) SetObjectKey(v string) *KitExportUpsertOne {
+	return u.Update(func(s *KitExportUpsert) {
+		s.SetObjectKey(v)
+	})
+}
+
+// UpdateObjectKey sets the "object_key" field to the value that was provided on create.
+func (u *KitExportUpsertOne) UpdateObjectKey() *KitExportUpsertOne {
+	return u.Update(func(s *KitExportUpsert) {
+		s.UpdateObjectKey()
+	})
+}
+
+// ClearObjectKey clears the value of the "object_key" field.
+func (u *KitExportUpsertOne) ClearObjectKey() *KitExportUpsertOne {
+	return u.Update(func(s *KitExportUpsert) {
+		s.ClearObjectKey()
+	})
+}
+
+// SetSha256 sets the "sha256" field.
+func (u *KitExportUpsertOne) SetSha256(v string) *KitExportUpsertOne {
+	return u.Update(func(s *KitExportUpsert) {
+		s.SetSha256(v)
+	})
+}
+
+// UpdateSha256 sets the "sha256" field to the value that was provided on create.
+func (u *KitExportUpsertOne) UpdateSha256() *KitExportUpsertOne {
+	return u.Update(func(s *KitExportUpsert) {
+		s.UpdateSha256()
+	})
+}
+
+// ClearSha256 clears the value of the "sha256" field.
+func (u *KitExportUpsertOne) ClearSha256() *KitExportUpsertOne {
+	return u.Update(func(s *KitExportUpsert) {
+		s.ClearSha256()
+	})
+}
+
+// SetBytes sets the "bytes" field.
+func (u *KitExportUpsertOne) SetBytes(v int64) *KitExportUpsertOne {
+	return u.Update(func(s *KitExportUpsert) {
+		s.SetBytes(v)
+	})
+}
+
+// AddBytes adds v to the "bytes" field.
+func (u *KitExportUpsertOne) AddBytes(v int64) *KitExportUpsertOne {
+	return u.Update(func(s *KitExportUpsert) {
+		s.AddBytes(v)
+	})
+}
+
+// UpdateBytes sets the "bytes" field to the value that was provided on create.
+func (u *KitExportUpsertOne) UpdateBytes() *KitExportUpsertOne {
+	return u.Update(func(s *KitExportUpsert) {
+		s.UpdateBytes()
+	})
+}
+
+// SetFileIndex sets the "file_index" field.
+func (u *KitExportUpsertOne) SetFileIndex(v releasekits.PublicIndex) *KitExportUpsertOne {
+	return u.Update(func(s *KitExportUpsert) {
+		s.SetFileIndex(v)
+	})
+}
+
+// UpdateFileIndex sets the "file_index" field to the value that was provided on create.
+func (u *KitExportUpsertOne) UpdateFileIndex() *KitExportUpsertOne {
+	return u.Update(func(s *KitExportUpsert) {
+		s.UpdateFileIndex()
+	})
+}
+
+// SetFailureCode sets the "failure_code" field.
+func (u *KitExportUpsertOne) SetFailureCode(v string) *KitExportUpsertOne {
+	return u.Update(func(s *KitExportUpsert) {
+		s.SetFailureCode(v)
+	})
+}
+
+// UpdateFailureCode sets the "failure_code" field to the value that was provided on create.
+func (u *KitExportUpsertOne) UpdateFailureCode() *KitExportUpsertOne {
+	return u.Update(func(s *KitExportUpsert) {
+		s.UpdateFailureCode()
+	})
+}
+
+// Exec executes the query.
+func (u *KitExportUpsertOne) Exec(ctx context.Context) error {
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for KitExportCreate.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *KitExportUpsertOne) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// Exec executes the UPSERT query and returns the inserted/updated ID.
+func (u *KitExportUpsertOne) ID(ctx context.Context) (id string, err error) {
+	if u.create.driver.Dialect() == dialect.MySQL {
+		// In case of "ON CONFLICT", there is no way to get back non-numeric ID
+		// fields from the database since MySQL does not support the RETURNING clause.
+		return id, errors.New("ent: KitExportUpsertOne.ID is not supported by MySQL driver. Use KitExportUpsertOne.Exec instead")
+	}
+	node, err := u.create.Save(ctx)
+	if err != nil {
+		return id, err
+	}
+	return node.ID, nil
+}
+
+// IDX is like ID, but panics if an error occurs.
+func (u *KitExportUpsertOne) IDX(ctx context.Context) string {
+	id, err := u.ID(ctx)
+	if err != nil {
+		panic(err)
+	}
+	return id
 }
 
 // KitExportCreateBulk is the builder for creating many KitExport entities in bulk.
@@ -376,6 +762,7 @@ type KitExportCreateBulk struct {
 	config
 	err      error
 	builders []*KitExportCreate
+	conflict []sql.ConflictOption
 }
 
 // Save creates the KitExport entities in the database.
@@ -405,6 +792,7 @@ func (_c *KitExportCreateBulk) Save(ctx context.Context) ([]*KitExport, error) {
 					_, err = mutators[i+1].Mutate(root, _c.builders[i+1].mutation)
 				} else {
 					spec := &sqlgraph.BatchCreateSpec{Nodes: specs}
+					spec.OnConflict = _c.conflict
 					// Invoke the actual operation on the latest mutation in the chain.
 					if err = sqlgraph.BatchCreate(ctx, _c.driver, spec); err != nil {
 						if sqlgraph.IsConstraintError(err) {
@@ -451,6 +839,249 @@ func (_c *KitExportCreateBulk) Exec(ctx context.Context) error {
 // ExecX is like Exec, but panics if an error occurs.
 func (_c *KitExportCreateBulk) ExecX(ctx context.Context) {
 	if err := _c.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.KitExport.CreateBulk(builders...).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.KitExportUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *KitExportCreateBulk) OnConflict(opts ...sql.ConflictOption) *KitExportUpsertBulk {
+	_c.conflict = opts
+	return &KitExportUpsertBulk{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.KitExport.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *KitExportCreateBulk) OnConflictColumns(columns ...string) *KitExportUpsertBulk {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &KitExportUpsertBulk{
+		create: _c,
+	}
+}
+
+// KitExportUpsertBulk is the builder for "upsert"-ing
+// a bulk of KitExport nodes.
+type KitExportUpsertBulk struct {
+	create *KitExportCreateBulk
+}
+
+// UpdateNewValues updates the mutable fields using the new values that
+// were set on create. Using this option is equivalent to using:
+//
+//	client.KitExport.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(kitexport.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *KitExportUpsertBulk) UpdateNewValues() *KitExportUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		for _, b := range u.create.builders {
+			if _, exists := b.mutation.ID(); exists {
+				s.SetIgnore(kitexport.FieldID)
+			}
+			if _, exists := b.mutation.OrganizationID(); exists {
+				s.SetIgnore(kitexport.FieldOrganizationID)
+			}
+			if _, exists := b.mutation.ReleaseID(); exists {
+				s.SetIgnore(kitexport.FieldReleaseID)
+			}
+			if _, exists := b.mutation.KitRevisionID(); exists {
+				s.SetIgnore(kitexport.FieldKitRevisionID)
+			}
+			if _, exists := b.mutation.AudienceIds(); exists {
+				s.SetIgnore(kitexport.FieldAudienceIds)
+			}
+			if _, exists := b.mutation.AudienceScope(); exists {
+				s.SetIgnore(kitexport.FieldAudienceScope)
+			}
+			if _, exists := b.mutation.ExportVersion(); exists {
+				s.SetIgnore(kitexport.FieldExportVersion)
+			}
+			if _, exists := b.mutation.RequestedByUserID(); exists {
+				s.SetIgnore(kitexport.FieldRequestedByUserID)
+			}
+			if _, exists := b.mutation.CreatedAt(); exists {
+				s.SetIgnore(kitexport.FieldCreatedAt)
+			}
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.KitExport.Create().
+//		OnConflict(sql.ResolveWithIgnore()).
+//		Exec(ctx)
+func (u *KitExportUpsertBulk) Ignore() *KitExportUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *KitExportUpsertBulk) DoNothing() *KitExportUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the KitExportCreateBulk.OnConflict
+// documentation for more info.
+func (u *KitExportUpsertBulk) Update(set func(*KitExportUpsert)) *KitExportUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&KitExportUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetState sets the "state" field.
+func (u *KitExportUpsertBulk) SetState(v kitexport.State) *KitExportUpsertBulk {
+	return u.Update(func(s *KitExportUpsert) {
+		s.SetState(v)
+	})
+}
+
+// UpdateState sets the "state" field to the value that was provided on create.
+func (u *KitExportUpsertBulk) UpdateState() *KitExportUpsertBulk {
+	return u.Update(func(s *KitExportUpsert) {
+		s.UpdateState()
+	})
+}
+
+// SetObjectKey sets the "object_key" field.
+func (u *KitExportUpsertBulk) SetObjectKey(v string) *KitExportUpsertBulk {
+	return u.Update(func(s *KitExportUpsert) {
+		s.SetObjectKey(v)
+	})
+}
+
+// UpdateObjectKey sets the "object_key" field to the value that was provided on create.
+func (u *KitExportUpsertBulk) UpdateObjectKey() *KitExportUpsertBulk {
+	return u.Update(func(s *KitExportUpsert) {
+		s.UpdateObjectKey()
+	})
+}
+
+// ClearObjectKey clears the value of the "object_key" field.
+func (u *KitExportUpsertBulk) ClearObjectKey() *KitExportUpsertBulk {
+	return u.Update(func(s *KitExportUpsert) {
+		s.ClearObjectKey()
+	})
+}
+
+// SetSha256 sets the "sha256" field.
+func (u *KitExportUpsertBulk) SetSha256(v string) *KitExportUpsertBulk {
+	return u.Update(func(s *KitExportUpsert) {
+		s.SetSha256(v)
+	})
+}
+
+// UpdateSha256 sets the "sha256" field to the value that was provided on create.
+func (u *KitExportUpsertBulk) UpdateSha256() *KitExportUpsertBulk {
+	return u.Update(func(s *KitExportUpsert) {
+		s.UpdateSha256()
+	})
+}
+
+// ClearSha256 clears the value of the "sha256" field.
+func (u *KitExportUpsertBulk) ClearSha256() *KitExportUpsertBulk {
+	return u.Update(func(s *KitExportUpsert) {
+		s.ClearSha256()
+	})
+}
+
+// SetBytes sets the "bytes" field.
+func (u *KitExportUpsertBulk) SetBytes(v int64) *KitExportUpsertBulk {
+	return u.Update(func(s *KitExportUpsert) {
+		s.SetBytes(v)
+	})
+}
+
+// AddBytes adds v to the "bytes" field.
+func (u *KitExportUpsertBulk) AddBytes(v int64) *KitExportUpsertBulk {
+	return u.Update(func(s *KitExportUpsert) {
+		s.AddBytes(v)
+	})
+}
+
+// UpdateBytes sets the "bytes" field to the value that was provided on create.
+func (u *KitExportUpsertBulk) UpdateBytes() *KitExportUpsertBulk {
+	return u.Update(func(s *KitExportUpsert) {
+		s.UpdateBytes()
+	})
+}
+
+// SetFileIndex sets the "file_index" field.
+func (u *KitExportUpsertBulk) SetFileIndex(v releasekits.PublicIndex) *KitExportUpsertBulk {
+	return u.Update(func(s *KitExportUpsert) {
+		s.SetFileIndex(v)
+	})
+}
+
+// UpdateFileIndex sets the "file_index" field to the value that was provided on create.
+func (u *KitExportUpsertBulk) UpdateFileIndex() *KitExportUpsertBulk {
+	return u.Update(func(s *KitExportUpsert) {
+		s.UpdateFileIndex()
+	})
+}
+
+// SetFailureCode sets the "failure_code" field.
+func (u *KitExportUpsertBulk) SetFailureCode(v string) *KitExportUpsertBulk {
+	return u.Update(func(s *KitExportUpsert) {
+		s.SetFailureCode(v)
+	})
+}
+
+// UpdateFailureCode sets the "failure_code" field to the value that was provided on create.
+func (u *KitExportUpsertBulk) UpdateFailureCode() *KitExportUpsertBulk {
+	return u.Update(func(s *KitExportUpsert) {
+		s.UpdateFailureCode()
+	})
+}
+
+// Exec executes the query.
+func (u *KitExportUpsertBulk) Exec(ctx context.Context) error {
+	if u.create.err != nil {
+		return u.create.err
+	}
+	for i, b := range u.create.builders {
+		if len(b.conflict) != 0 {
+			return fmt.Errorf("ent: OnConflict was set for builder %d. Set it on the KitExportCreateBulk instead", i)
+		}
+	}
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for KitExportCreateBulk.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *KitExportUpsertBulk) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
 		panic(err)
 	}
 }

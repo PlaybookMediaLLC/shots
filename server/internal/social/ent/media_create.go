@@ -27,32 +27,6 @@ type MediaCreate struct {
 	conflict []sql.ConflictOption
 }
 
-// SetName sets the "name" field.
-func (_c *MediaCreate) SetName(v string) *MediaCreate {
-	_c.mutation.SetName(v)
-	return _c
-}
-
-// SetOriginalName sets the "original_name" field.
-func (_c *MediaCreate) SetOriginalName(v string) *MediaCreate {
-	_c.mutation.SetOriginalName(v)
-	return _c
-}
-
-// SetNillableOriginalName sets the "original_name" field if the given value is not nil.
-func (_c *MediaCreate) SetNillableOriginalName(v *string) *MediaCreate {
-	if v != nil {
-		_c.SetOriginalName(*v)
-	}
-	return _c
-}
-
-// SetPath sets the "path" field.
-func (_c *MediaCreate) SetPath(v string) *MediaCreate {
-	_c.mutation.SetPath(v)
-	return _c
-}
-
 // SetOrganizationID sets the "organization_id" field.
 func (_c *MediaCreate) SetOrganizationID(v string) *MediaCreate {
 	_c.mutation.SetOrganizationID(v)
@@ -98,6 +72,32 @@ func (_c *MediaCreate) SetNillableDeletedAt(v *time.Time) *MediaCreate {
 	if v != nil {
 		_c.SetDeletedAt(*v)
 	}
+	return _c
+}
+
+// SetName sets the "name" field.
+func (_c *MediaCreate) SetName(v string) *MediaCreate {
+	_c.mutation.SetName(v)
+	return _c
+}
+
+// SetOriginalName sets the "original_name" field.
+func (_c *MediaCreate) SetOriginalName(v string) *MediaCreate {
+	_c.mutation.SetOriginalName(v)
+	return _c
+}
+
+// SetNillableOriginalName sets the "original_name" field if the given value is not nil.
+func (_c *MediaCreate) SetNillableOriginalName(v *string) *MediaCreate {
+	if v != nil {
+		_c.SetOriginalName(*v)
+	}
+	return _c
+}
+
+// SetPath sets the "path" field.
+func (_c *MediaCreate) SetPath(v string) *MediaCreate {
+	_c.mutation.SetPath(v)
 	return _c
 }
 
@@ -270,7 +270,9 @@ func (_c *MediaCreate) Mutation() *MediaMutation {
 
 // Save creates the Media in the database.
 func (_c *MediaCreate) Save(ctx context.Context) (*Media, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -297,12 +299,18 @@ func (_c *MediaCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *MediaCreate) defaults() {
+func (_c *MediaCreate) defaults() error {
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if media.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized media.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := media.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
 	if _, ok := _c.mutation.UpdatedAt(); !ok {
+		if media.DefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized media.DefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := media.DefaultUpdatedAt()
 		_c.mutation.SetUpdatedAt(v)
 	}
@@ -319,19 +327,17 @@ func (_c *MediaCreate) defaults() {
 		_c.mutation.SetStatus(v)
 	}
 	if _, ok := _c.mutation.ID(); !ok {
+		if media.DefaultID == nil {
+			return fmt.Errorf("ent: uninitialized media.DefaultID (forgotten import ent/runtime?)")
+		}
 		v := media.DefaultID()
 		_c.mutation.SetID(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
 func (_c *MediaCreate) check() error {
-	if _, ok := _c.mutation.Name(); !ok {
-		return &ValidationError{Name: "name", err: errors.New(`ent: missing required field "Media.name"`)}
-	}
-	if _, ok := _c.mutation.Path(); !ok {
-		return &ValidationError{Name: "path", err: errors.New(`ent: missing required field "Media.path"`)}
-	}
 	if _, ok := _c.mutation.OrganizationID(); !ok {
 		return &ValidationError{Name: "organization_id", err: errors.New(`ent: missing required field "Media.organization_id"`)}
 	}
@@ -340,6 +346,12 @@ func (_c *MediaCreate) check() error {
 	}
 	if _, ok := _c.mutation.UpdatedAt(); !ok {
 		return &ValidationError{Name: "updated_at", err: errors.New(`ent: missing required field "Media.updated_at"`)}
+	}
+	if _, ok := _c.mutation.Name(); !ok {
+		return &ValidationError{Name: "name", err: errors.New(`ent: missing required field "Media.name"`)}
+	}
+	if _, ok := _c.mutation.Path(); !ok {
+		return &ValidationError{Name: "path", err: errors.New(`ent: missing required field "Media.path"`)}
 	}
 	if _, ok := _c.mutation.FileSize(); !ok {
 		return &ValidationError{Name: "file_size", err: errors.New(`ent: missing required field "Media.file_size"`)}
@@ -389,18 +401,6 @@ func (_c *MediaCreate) createSpec() (*Media, *sqlgraph.CreateSpec) {
 		_node.ID = id
 		_spec.ID.Value = id
 	}
-	if value, ok := _c.mutation.Name(); ok {
-		_spec.SetField(media.FieldName, field.TypeString, value)
-		_node.Name = value
-	}
-	if value, ok := _c.mutation.OriginalName(); ok {
-		_spec.SetField(media.FieldOriginalName, field.TypeString, value)
-		_node.OriginalName = &value
-	}
-	if value, ok := _c.mutation.Path(); ok {
-		_spec.SetField(media.FieldPath, field.TypeString, value)
-		_node.Path = value
-	}
 	if value, ok := _c.mutation.CreatedAt(); ok {
 		_spec.SetField(media.FieldCreatedAt, field.TypeTime, value)
 		_node.CreatedAt = value
@@ -412,6 +412,18 @@ func (_c *MediaCreate) createSpec() (*Media, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.DeletedAt(); ok {
 		_spec.SetField(media.FieldDeletedAt, field.TypeTime, value)
 		_node.DeletedAt = &value
+	}
+	if value, ok := _c.mutation.Name(); ok {
+		_spec.SetField(media.FieldName, field.TypeString, value)
+		_node.Name = value
+	}
+	if value, ok := _c.mutation.OriginalName(); ok {
+		_spec.SetField(media.FieldOriginalName, field.TypeString, value)
+		_node.OriginalName = &value
+	}
+	if value, ok := _c.mutation.Path(); ok {
+		_spec.SetField(media.FieldPath, field.TypeString, value)
+		_node.Path = value
 	}
 	if value, ok := _c.mutation.FileSize(); ok {
 		_spec.SetField(media.FieldFileSize, field.TypeInt, value)
@@ -513,7 +525,7 @@ func (_c *MediaCreate) createSpec() (*Media, *sqlgraph.CreateSpec) {
 // of the `INSERT` statement. For example:
 //
 //	client.Media.Create().
-//		SetName(v).
+//		SetOrganizationID(v).
 //		OnConflict(
 //			// Update the row with the new values
 //			// the was proposed for insertion.
@@ -522,7 +534,7 @@ func (_c *MediaCreate) createSpec() (*Media, *sqlgraph.CreateSpec) {
 //		// Override some of the fields with custom
 //		// update values.
 //		Update(func(u *ent.MediaUpsert) {
-//			SetName(v+v).
+//			SetOrganizationID(v+v).
 //		}).
 //		Exec(ctx)
 func (_c *MediaCreate) OnConflict(opts ...sql.ConflictOption) *MediaUpsertOne {
@@ -557,48 +569,6 @@ type (
 		*sql.UpdateSet
 	}
 )
-
-// SetName sets the "name" field.
-func (u *MediaUpsert) SetName(v string) *MediaUpsert {
-	u.Set(media.FieldName, v)
-	return u
-}
-
-// UpdateName sets the "name" field to the value that was provided on create.
-func (u *MediaUpsert) UpdateName() *MediaUpsert {
-	u.SetExcluded(media.FieldName)
-	return u
-}
-
-// SetOriginalName sets the "original_name" field.
-func (u *MediaUpsert) SetOriginalName(v string) *MediaUpsert {
-	u.Set(media.FieldOriginalName, v)
-	return u
-}
-
-// UpdateOriginalName sets the "original_name" field to the value that was provided on create.
-func (u *MediaUpsert) UpdateOriginalName() *MediaUpsert {
-	u.SetExcluded(media.FieldOriginalName)
-	return u
-}
-
-// ClearOriginalName clears the value of the "original_name" field.
-func (u *MediaUpsert) ClearOriginalName() *MediaUpsert {
-	u.SetNull(media.FieldOriginalName)
-	return u
-}
-
-// SetPath sets the "path" field.
-func (u *MediaUpsert) SetPath(v string) *MediaUpsert {
-	u.Set(media.FieldPath, v)
-	return u
-}
-
-// UpdatePath sets the "path" field to the value that was provided on create.
-func (u *MediaUpsert) UpdatePath() *MediaUpsert {
-	u.SetExcluded(media.FieldPath)
-	return u
-}
 
 // SetOrganizationID sets the "organization_id" field.
 func (u *MediaUpsert) SetOrganizationID(v string) *MediaUpsert {
@@ -639,6 +609,48 @@ func (u *MediaUpsert) UpdateDeletedAt() *MediaUpsert {
 // ClearDeletedAt clears the value of the "deleted_at" field.
 func (u *MediaUpsert) ClearDeletedAt() *MediaUpsert {
 	u.SetNull(media.FieldDeletedAt)
+	return u
+}
+
+// SetName sets the "name" field.
+func (u *MediaUpsert) SetName(v string) *MediaUpsert {
+	u.Set(media.FieldName, v)
+	return u
+}
+
+// UpdateName sets the "name" field to the value that was provided on create.
+func (u *MediaUpsert) UpdateName() *MediaUpsert {
+	u.SetExcluded(media.FieldName)
+	return u
+}
+
+// SetOriginalName sets the "original_name" field.
+func (u *MediaUpsert) SetOriginalName(v string) *MediaUpsert {
+	u.Set(media.FieldOriginalName, v)
+	return u
+}
+
+// UpdateOriginalName sets the "original_name" field to the value that was provided on create.
+func (u *MediaUpsert) UpdateOriginalName() *MediaUpsert {
+	u.SetExcluded(media.FieldOriginalName)
+	return u
+}
+
+// ClearOriginalName clears the value of the "original_name" field.
+func (u *MediaUpsert) ClearOriginalName() *MediaUpsert {
+	u.SetNull(media.FieldOriginalName)
+	return u
+}
+
+// SetPath sets the "path" field.
+func (u *MediaUpsert) SetPath(v string) *MediaUpsert {
+	u.Set(media.FieldPath, v)
+	return u
+}
+
+// UpdatePath sets the "path" field to the value that was provided on create.
+func (u *MediaUpsert) UpdatePath() *MediaUpsert {
+	u.SetExcluded(media.FieldPath)
 	return u
 }
 
@@ -813,55 +825,6 @@ func (u *MediaUpsertOne) Update(set func(*MediaUpsert)) *MediaUpsertOne {
 	return u
 }
 
-// SetName sets the "name" field.
-func (u *MediaUpsertOne) SetName(v string) *MediaUpsertOne {
-	return u.Update(func(s *MediaUpsert) {
-		s.SetName(v)
-	})
-}
-
-// UpdateName sets the "name" field to the value that was provided on create.
-func (u *MediaUpsertOne) UpdateName() *MediaUpsertOne {
-	return u.Update(func(s *MediaUpsert) {
-		s.UpdateName()
-	})
-}
-
-// SetOriginalName sets the "original_name" field.
-func (u *MediaUpsertOne) SetOriginalName(v string) *MediaUpsertOne {
-	return u.Update(func(s *MediaUpsert) {
-		s.SetOriginalName(v)
-	})
-}
-
-// UpdateOriginalName sets the "original_name" field to the value that was provided on create.
-func (u *MediaUpsertOne) UpdateOriginalName() *MediaUpsertOne {
-	return u.Update(func(s *MediaUpsert) {
-		s.UpdateOriginalName()
-	})
-}
-
-// ClearOriginalName clears the value of the "original_name" field.
-func (u *MediaUpsertOne) ClearOriginalName() *MediaUpsertOne {
-	return u.Update(func(s *MediaUpsert) {
-		s.ClearOriginalName()
-	})
-}
-
-// SetPath sets the "path" field.
-func (u *MediaUpsertOne) SetPath(v string) *MediaUpsertOne {
-	return u.Update(func(s *MediaUpsert) {
-		s.SetPath(v)
-	})
-}
-
-// UpdatePath sets the "path" field to the value that was provided on create.
-func (u *MediaUpsertOne) UpdatePath() *MediaUpsertOne {
-	return u.Update(func(s *MediaUpsert) {
-		s.UpdatePath()
-	})
-}
-
 // SetOrganizationID sets the "organization_id" field.
 func (u *MediaUpsertOne) SetOrganizationID(v string) *MediaUpsertOne {
 	return u.Update(func(s *MediaUpsert) {
@@ -908,6 +871,55 @@ func (u *MediaUpsertOne) UpdateDeletedAt() *MediaUpsertOne {
 func (u *MediaUpsertOne) ClearDeletedAt() *MediaUpsertOne {
 	return u.Update(func(s *MediaUpsert) {
 		s.ClearDeletedAt()
+	})
+}
+
+// SetName sets the "name" field.
+func (u *MediaUpsertOne) SetName(v string) *MediaUpsertOne {
+	return u.Update(func(s *MediaUpsert) {
+		s.SetName(v)
+	})
+}
+
+// UpdateName sets the "name" field to the value that was provided on create.
+func (u *MediaUpsertOne) UpdateName() *MediaUpsertOne {
+	return u.Update(func(s *MediaUpsert) {
+		s.UpdateName()
+	})
+}
+
+// SetOriginalName sets the "original_name" field.
+func (u *MediaUpsertOne) SetOriginalName(v string) *MediaUpsertOne {
+	return u.Update(func(s *MediaUpsert) {
+		s.SetOriginalName(v)
+	})
+}
+
+// UpdateOriginalName sets the "original_name" field to the value that was provided on create.
+func (u *MediaUpsertOne) UpdateOriginalName() *MediaUpsertOne {
+	return u.Update(func(s *MediaUpsert) {
+		s.UpdateOriginalName()
+	})
+}
+
+// ClearOriginalName clears the value of the "original_name" field.
+func (u *MediaUpsertOne) ClearOriginalName() *MediaUpsertOne {
+	return u.Update(func(s *MediaUpsert) {
+		s.ClearOriginalName()
+	})
+}
+
+// SetPath sets the "path" field.
+func (u *MediaUpsertOne) SetPath(v string) *MediaUpsertOne {
+	return u.Update(func(s *MediaUpsert) {
+		s.SetPath(v)
+	})
+}
+
+// UpdatePath sets the "path" field to the value that was provided on create.
+func (u *MediaUpsertOne) UpdatePath() *MediaUpsertOne {
+	return u.Update(func(s *MediaUpsert) {
+		s.UpdatePath()
 	})
 }
 
@@ -1187,7 +1199,7 @@ func (_c *MediaCreateBulk) ExecX(ctx context.Context) {
 //		// Override some of the fields with custom
 //		// update values.
 //		Update(func(u *ent.MediaUpsert) {
-//			SetName(v+v).
+//			SetOrganizationID(v+v).
 //		}).
 //		Exec(ctx)
 func (_c *MediaCreateBulk) OnConflict(opts ...sql.ConflictOption) *MediaUpsertBulk {
@@ -1269,55 +1281,6 @@ func (u *MediaUpsertBulk) Update(set func(*MediaUpsert)) *MediaUpsertBulk {
 	return u
 }
 
-// SetName sets the "name" field.
-func (u *MediaUpsertBulk) SetName(v string) *MediaUpsertBulk {
-	return u.Update(func(s *MediaUpsert) {
-		s.SetName(v)
-	})
-}
-
-// UpdateName sets the "name" field to the value that was provided on create.
-func (u *MediaUpsertBulk) UpdateName() *MediaUpsertBulk {
-	return u.Update(func(s *MediaUpsert) {
-		s.UpdateName()
-	})
-}
-
-// SetOriginalName sets the "original_name" field.
-func (u *MediaUpsertBulk) SetOriginalName(v string) *MediaUpsertBulk {
-	return u.Update(func(s *MediaUpsert) {
-		s.SetOriginalName(v)
-	})
-}
-
-// UpdateOriginalName sets the "original_name" field to the value that was provided on create.
-func (u *MediaUpsertBulk) UpdateOriginalName() *MediaUpsertBulk {
-	return u.Update(func(s *MediaUpsert) {
-		s.UpdateOriginalName()
-	})
-}
-
-// ClearOriginalName clears the value of the "original_name" field.
-func (u *MediaUpsertBulk) ClearOriginalName() *MediaUpsertBulk {
-	return u.Update(func(s *MediaUpsert) {
-		s.ClearOriginalName()
-	})
-}
-
-// SetPath sets the "path" field.
-func (u *MediaUpsertBulk) SetPath(v string) *MediaUpsertBulk {
-	return u.Update(func(s *MediaUpsert) {
-		s.SetPath(v)
-	})
-}
-
-// UpdatePath sets the "path" field to the value that was provided on create.
-func (u *MediaUpsertBulk) UpdatePath() *MediaUpsertBulk {
-	return u.Update(func(s *MediaUpsert) {
-		s.UpdatePath()
-	})
-}
-
 // SetOrganizationID sets the "organization_id" field.
 func (u *MediaUpsertBulk) SetOrganizationID(v string) *MediaUpsertBulk {
 	return u.Update(func(s *MediaUpsert) {
@@ -1364,6 +1327,55 @@ func (u *MediaUpsertBulk) UpdateDeletedAt() *MediaUpsertBulk {
 func (u *MediaUpsertBulk) ClearDeletedAt() *MediaUpsertBulk {
 	return u.Update(func(s *MediaUpsert) {
 		s.ClearDeletedAt()
+	})
+}
+
+// SetName sets the "name" field.
+func (u *MediaUpsertBulk) SetName(v string) *MediaUpsertBulk {
+	return u.Update(func(s *MediaUpsert) {
+		s.SetName(v)
+	})
+}
+
+// UpdateName sets the "name" field to the value that was provided on create.
+func (u *MediaUpsertBulk) UpdateName() *MediaUpsertBulk {
+	return u.Update(func(s *MediaUpsert) {
+		s.UpdateName()
+	})
+}
+
+// SetOriginalName sets the "original_name" field.
+func (u *MediaUpsertBulk) SetOriginalName(v string) *MediaUpsertBulk {
+	return u.Update(func(s *MediaUpsert) {
+		s.SetOriginalName(v)
+	})
+}
+
+// UpdateOriginalName sets the "original_name" field to the value that was provided on create.
+func (u *MediaUpsertBulk) UpdateOriginalName() *MediaUpsertBulk {
+	return u.Update(func(s *MediaUpsert) {
+		s.UpdateOriginalName()
+	})
+}
+
+// ClearOriginalName clears the value of the "original_name" field.
+func (u *MediaUpsertBulk) ClearOriginalName() *MediaUpsertBulk {
+	return u.Update(func(s *MediaUpsert) {
+		s.ClearOriginalName()
+	})
+}
+
+// SetPath sets the "path" field.
+func (u *MediaUpsertBulk) SetPath(v string) *MediaUpsertBulk {
+	return u.Update(func(s *MediaUpsert) {
+		s.SetPath(v)
+	})
+}
+
+// UpdatePath sets the "path" field to the value that was provided on create.
+func (u *MediaUpsertBulk) UpdatePath() *MediaUpsertBulk {
+	return u.Update(func(s *MediaUpsert) {
+		s.UpdatePath()
 	})
 }
 

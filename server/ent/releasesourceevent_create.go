@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"time"
 
+	"entgo.io/ent/dialect"
+	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/releasesourceevent"
@@ -19,6 +21,7 @@ type ReleaseSourceEventCreate struct {
 	config
 	mutation *ReleaseSourceEventMutation
 	hooks    []Hook
+	conflict []sql.ConflictOption
 }
 
 // SetOrganizationID sets the "organization_id" field.
@@ -152,7 +155,9 @@ func (_c *ReleaseSourceEventCreate) Mutation() *ReleaseSourceEventMutation {
 
 // Save creates the ReleaseSourceEvent in the database.
 func (_c *ReleaseSourceEventCreate) Save(ctx context.Context) (*ReleaseSourceEvent, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -179,7 +184,7 @@ func (_c *ReleaseSourceEventCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *ReleaseSourceEventCreate) defaults() {
+func (_c *ReleaseSourceEventCreate) defaults() error {
 	if _, ok := _c.mutation.CollectUnmatched(); !ok {
 		v := releasesourceevent.DefaultCollectUnmatched
 		_c.mutation.SetCollectUnmatched(v)
@@ -197,9 +202,13 @@ func (_c *ReleaseSourceEventCreate) defaults() {
 		_c.mutation.SetEnrichment(v)
 	}
 	if _, ok := _c.mutation.ReceivedAt(); !ok {
+		if releasesourceevent.DefaultReceivedAt == nil {
+			return fmt.Errorf("ent: uninitialized releasesourceevent.DefaultReceivedAt (forgotten import ent/runtime?)")
+		}
 		v := releasesourceevent.DefaultReceivedAt()
 		_c.mutation.SetReceivedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -271,6 +280,7 @@ func (_c *ReleaseSourceEventCreate) createSpec() (*ReleaseSourceEvent, *sqlgraph
 		_node = &ReleaseSourceEvent{config: _c.config}
 		_spec = sqlgraph.NewCreateSpec(releasesourceevent.Table, sqlgraph.NewFieldSpec(releasesourceevent.FieldID, field.TypeString))
 	)
+	_spec.OnConflict = _c.conflict
 	if id, ok := _c.mutation.ID(); ok {
 		_node.ID = id
 		_spec.ID.Value = id
@@ -330,11 +340,291 @@ func (_c *ReleaseSourceEventCreate) createSpec() (*ReleaseSourceEvent, *sqlgraph
 	return _node, _spec
 }
 
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.ReleaseSourceEvent.Create().
+//		SetOrganizationID(v).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.ReleaseSourceEventUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *ReleaseSourceEventCreate) OnConflict(opts ...sql.ConflictOption) *ReleaseSourceEventUpsertOne {
+	_c.conflict = opts
+	return &ReleaseSourceEventUpsertOne{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.ReleaseSourceEvent.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *ReleaseSourceEventCreate) OnConflictColumns(columns ...string) *ReleaseSourceEventUpsertOne {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &ReleaseSourceEventUpsertOne{
+		create: _c,
+	}
+}
+
+type (
+	// ReleaseSourceEventUpsertOne is the builder for "upsert"-ing
+	//  one ReleaseSourceEvent node.
+	ReleaseSourceEventUpsertOne struct {
+		create *ReleaseSourceEventCreate
+	}
+
+	// ReleaseSourceEventUpsert is the "OnConflict" setter.
+	ReleaseSourceEventUpsert struct {
+		*sql.UpdateSet
+	}
+)
+
+// SetDisposition sets the "disposition" field.
+func (u *ReleaseSourceEventUpsert) SetDisposition(v string) *ReleaseSourceEventUpsert {
+	u.Set(releasesourceevent.FieldDisposition, v)
+	return u
+}
+
+// UpdateDisposition sets the "disposition" field to the value that was provided on create.
+func (u *ReleaseSourceEventUpsert) UpdateDisposition() *ReleaseSourceEventUpsert {
+	u.SetExcluded(releasesourceevent.FieldDisposition)
+	return u
+}
+
+// SetReason sets the "reason" field.
+func (u *ReleaseSourceEventUpsert) SetReason(v string) *ReleaseSourceEventUpsert {
+	u.Set(releasesourceevent.FieldReason, v)
+	return u
+}
+
+// UpdateReason sets the "reason" field to the value that was provided on create.
+func (u *ReleaseSourceEventUpsert) UpdateReason() *ReleaseSourceEventUpsert {
+	u.SetExcluded(releasesourceevent.FieldReason)
+	return u
+}
+
+// SetEnrichment sets the "enrichment" field.
+func (u *ReleaseSourceEventUpsert) SetEnrichment(v map[string]releaseautomation.Value) *ReleaseSourceEventUpsert {
+	u.Set(releasesourceevent.FieldEnrichment, v)
+	return u
+}
+
+// UpdateEnrichment sets the "enrichment" field to the value that was provided on create.
+func (u *ReleaseSourceEventUpsert) UpdateEnrichment() *ReleaseSourceEventUpsert {
+	u.SetExcluded(releasesourceevent.FieldEnrichment)
+	return u
+}
+
+// SetEnrichedAt sets the "enriched_at" field.
+func (u *ReleaseSourceEventUpsert) SetEnrichedAt(v time.Time) *ReleaseSourceEventUpsert {
+	u.Set(releasesourceevent.FieldEnrichedAt, v)
+	return u
+}
+
+// UpdateEnrichedAt sets the "enriched_at" field to the value that was provided on create.
+func (u *ReleaseSourceEventUpsert) UpdateEnrichedAt() *ReleaseSourceEventUpsert {
+	u.SetExcluded(releasesourceevent.FieldEnrichedAt)
+	return u
+}
+
+// ClearEnrichedAt clears the value of the "enriched_at" field.
+func (u *ReleaseSourceEventUpsert) ClearEnrichedAt() *ReleaseSourceEventUpsert {
+	u.SetNull(releasesourceevent.FieldEnrichedAt)
+	return u
+}
+
+// UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
+// Using this option is equivalent to using:
+//
+//	client.ReleaseSourceEvent.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(releasesourceevent.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *ReleaseSourceEventUpsertOne) UpdateNewValues() *ReleaseSourceEventUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		if _, exists := u.create.mutation.ID(); exists {
+			s.SetIgnore(releasesourceevent.FieldID)
+		}
+		if _, exists := u.create.mutation.OrganizationID(); exists {
+			s.SetIgnore(releasesourceevent.FieldOrganizationID)
+		}
+		if _, exists := u.create.mutation.SourceAppID(); exists {
+			s.SetIgnore(releasesourceevent.FieldSourceAppID)
+		}
+		if _, exists := u.create.mutation.SemanticKey(); exists {
+			s.SetIgnore(releasesourceevent.FieldSemanticKey)
+		}
+		if _, exists := u.create.mutation.DeliveryID(); exists {
+			s.SetIgnore(releasesourceevent.FieldDeliveryID)
+		}
+		if _, exists := u.create.mutation.Snapshot(); exists {
+			s.SetIgnore(releasesourceevent.FieldSnapshot)
+		}
+		if _, exists := u.create.mutation.VersionIds(); exists {
+			s.SetIgnore(releasesourceevent.FieldVersionIds)
+		}
+		if _, exists := u.create.mutation.CollectUnmatched(); exists {
+			s.SetIgnore(releasesourceevent.FieldCollectUnmatched)
+		}
+		if _, exists := u.create.mutation.Mode(); exists {
+			s.SetIgnore(releasesourceevent.FieldMode)
+		}
+		if _, exists := u.create.mutation.ReceivedAt(); exists {
+			s.SetIgnore(releasesourceevent.FieldReceivedAt)
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.ReleaseSourceEvent.Create().
+//	    OnConflict(sql.ResolveWithIgnore()).
+//	    Exec(ctx)
+func (u *ReleaseSourceEventUpsertOne) Ignore() *ReleaseSourceEventUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *ReleaseSourceEventUpsertOne) DoNothing() *ReleaseSourceEventUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the ReleaseSourceEventCreate.OnConflict
+// documentation for more info.
+func (u *ReleaseSourceEventUpsertOne) Update(set func(*ReleaseSourceEventUpsert)) *ReleaseSourceEventUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&ReleaseSourceEventUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetDisposition sets the "disposition" field.
+func (u *ReleaseSourceEventUpsertOne) SetDisposition(v string) *ReleaseSourceEventUpsertOne {
+	return u.Update(func(s *ReleaseSourceEventUpsert) {
+		s.SetDisposition(v)
+	})
+}
+
+// UpdateDisposition sets the "disposition" field to the value that was provided on create.
+func (u *ReleaseSourceEventUpsertOne) UpdateDisposition() *ReleaseSourceEventUpsertOne {
+	return u.Update(func(s *ReleaseSourceEventUpsert) {
+		s.UpdateDisposition()
+	})
+}
+
+// SetReason sets the "reason" field.
+func (u *ReleaseSourceEventUpsertOne) SetReason(v string) *ReleaseSourceEventUpsertOne {
+	return u.Update(func(s *ReleaseSourceEventUpsert) {
+		s.SetReason(v)
+	})
+}
+
+// UpdateReason sets the "reason" field to the value that was provided on create.
+func (u *ReleaseSourceEventUpsertOne) UpdateReason() *ReleaseSourceEventUpsertOne {
+	return u.Update(func(s *ReleaseSourceEventUpsert) {
+		s.UpdateReason()
+	})
+}
+
+// SetEnrichment sets the "enrichment" field.
+func (u *ReleaseSourceEventUpsertOne) SetEnrichment(v map[string]releaseautomation.Value) *ReleaseSourceEventUpsertOne {
+	return u.Update(func(s *ReleaseSourceEventUpsert) {
+		s.SetEnrichment(v)
+	})
+}
+
+// UpdateEnrichment sets the "enrichment" field to the value that was provided on create.
+func (u *ReleaseSourceEventUpsertOne) UpdateEnrichment() *ReleaseSourceEventUpsertOne {
+	return u.Update(func(s *ReleaseSourceEventUpsert) {
+		s.UpdateEnrichment()
+	})
+}
+
+// SetEnrichedAt sets the "enriched_at" field.
+func (u *ReleaseSourceEventUpsertOne) SetEnrichedAt(v time.Time) *ReleaseSourceEventUpsertOne {
+	return u.Update(func(s *ReleaseSourceEventUpsert) {
+		s.SetEnrichedAt(v)
+	})
+}
+
+// UpdateEnrichedAt sets the "enriched_at" field to the value that was provided on create.
+func (u *ReleaseSourceEventUpsertOne) UpdateEnrichedAt() *ReleaseSourceEventUpsertOne {
+	return u.Update(func(s *ReleaseSourceEventUpsert) {
+		s.UpdateEnrichedAt()
+	})
+}
+
+// ClearEnrichedAt clears the value of the "enriched_at" field.
+func (u *ReleaseSourceEventUpsertOne) ClearEnrichedAt() *ReleaseSourceEventUpsertOne {
+	return u.Update(func(s *ReleaseSourceEventUpsert) {
+		s.ClearEnrichedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *ReleaseSourceEventUpsertOne) Exec(ctx context.Context) error {
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for ReleaseSourceEventCreate.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *ReleaseSourceEventUpsertOne) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// Exec executes the UPSERT query and returns the inserted/updated ID.
+func (u *ReleaseSourceEventUpsertOne) ID(ctx context.Context) (id string, err error) {
+	if u.create.driver.Dialect() == dialect.MySQL {
+		// In case of "ON CONFLICT", there is no way to get back non-numeric ID
+		// fields from the database since MySQL does not support the RETURNING clause.
+		return id, errors.New("ent: ReleaseSourceEventUpsertOne.ID is not supported by MySQL driver. Use ReleaseSourceEventUpsertOne.Exec instead")
+	}
+	node, err := u.create.Save(ctx)
+	if err != nil {
+		return id, err
+	}
+	return node.ID, nil
+}
+
+// IDX is like ID, but panics if an error occurs.
+func (u *ReleaseSourceEventUpsertOne) IDX(ctx context.Context) string {
+	id, err := u.ID(ctx)
+	if err != nil {
+		panic(err)
+	}
+	return id
+}
+
 // ReleaseSourceEventCreateBulk is the builder for creating many ReleaseSourceEvent entities in bulk.
 type ReleaseSourceEventCreateBulk struct {
 	config
 	err      error
 	builders []*ReleaseSourceEventCreate
+	conflict []sql.ConflictOption
 }
 
 // Save creates the ReleaseSourceEvent entities in the database.
@@ -364,6 +654,7 @@ func (_c *ReleaseSourceEventCreateBulk) Save(ctx context.Context) ([]*ReleaseSou
 					_, err = mutators[i+1].Mutate(root, _c.builders[i+1].mutation)
 				} else {
 					spec := &sqlgraph.BatchCreateSpec{Nodes: specs}
+					spec.OnConflict = _c.conflict
 					// Invoke the actual operation on the latest mutation in the chain.
 					if err = sqlgraph.BatchCreate(ctx, _c.driver, spec); err != nil {
 						if sqlgraph.IsConstraintError(err) {
@@ -410,6 +701,210 @@ func (_c *ReleaseSourceEventCreateBulk) Exec(ctx context.Context) error {
 // ExecX is like Exec, but panics if an error occurs.
 func (_c *ReleaseSourceEventCreateBulk) ExecX(ctx context.Context) {
 	if err := _c.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.ReleaseSourceEvent.CreateBulk(builders...).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.ReleaseSourceEventUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *ReleaseSourceEventCreateBulk) OnConflict(opts ...sql.ConflictOption) *ReleaseSourceEventUpsertBulk {
+	_c.conflict = opts
+	return &ReleaseSourceEventUpsertBulk{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.ReleaseSourceEvent.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *ReleaseSourceEventCreateBulk) OnConflictColumns(columns ...string) *ReleaseSourceEventUpsertBulk {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &ReleaseSourceEventUpsertBulk{
+		create: _c,
+	}
+}
+
+// ReleaseSourceEventUpsertBulk is the builder for "upsert"-ing
+// a bulk of ReleaseSourceEvent nodes.
+type ReleaseSourceEventUpsertBulk struct {
+	create *ReleaseSourceEventCreateBulk
+}
+
+// UpdateNewValues updates the mutable fields using the new values that
+// were set on create. Using this option is equivalent to using:
+//
+//	client.ReleaseSourceEvent.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(releasesourceevent.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *ReleaseSourceEventUpsertBulk) UpdateNewValues() *ReleaseSourceEventUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		for _, b := range u.create.builders {
+			if _, exists := b.mutation.ID(); exists {
+				s.SetIgnore(releasesourceevent.FieldID)
+			}
+			if _, exists := b.mutation.OrganizationID(); exists {
+				s.SetIgnore(releasesourceevent.FieldOrganizationID)
+			}
+			if _, exists := b.mutation.SourceAppID(); exists {
+				s.SetIgnore(releasesourceevent.FieldSourceAppID)
+			}
+			if _, exists := b.mutation.SemanticKey(); exists {
+				s.SetIgnore(releasesourceevent.FieldSemanticKey)
+			}
+			if _, exists := b.mutation.DeliveryID(); exists {
+				s.SetIgnore(releasesourceevent.FieldDeliveryID)
+			}
+			if _, exists := b.mutation.Snapshot(); exists {
+				s.SetIgnore(releasesourceevent.FieldSnapshot)
+			}
+			if _, exists := b.mutation.VersionIds(); exists {
+				s.SetIgnore(releasesourceevent.FieldVersionIds)
+			}
+			if _, exists := b.mutation.CollectUnmatched(); exists {
+				s.SetIgnore(releasesourceevent.FieldCollectUnmatched)
+			}
+			if _, exists := b.mutation.Mode(); exists {
+				s.SetIgnore(releasesourceevent.FieldMode)
+			}
+			if _, exists := b.mutation.ReceivedAt(); exists {
+				s.SetIgnore(releasesourceevent.FieldReceivedAt)
+			}
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.ReleaseSourceEvent.Create().
+//		OnConflict(sql.ResolveWithIgnore()).
+//		Exec(ctx)
+func (u *ReleaseSourceEventUpsertBulk) Ignore() *ReleaseSourceEventUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *ReleaseSourceEventUpsertBulk) DoNothing() *ReleaseSourceEventUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the ReleaseSourceEventCreateBulk.OnConflict
+// documentation for more info.
+func (u *ReleaseSourceEventUpsertBulk) Update(set func(*ReleaseSourceEventUpsert)) *ReleaseSourceEventUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&ReleaseSourceEventUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetDisposition sets the "disposition" field.
+func (u *ReleaseSourceEventUpsertBulk) SetDisposition(v string) *ReleaseSourceEventUpsertBulk {
+	return u.Update(func(s *ReleaseSourceEventUpsert) {
+		s.SetDisposition(v)
+	})
+}
+
+// UpdateDisposition sets the "disposition" field to the value that was provided on create.
+func (u *ReleaseSourceEventUpsertBulk) UpdateDisposition() *ReleaseSourceEventUpsertBulk {
+	return u.Update(func(s *ReleaseSourceEventUpsert) {
+		s.UpdateDisposition()
+	})
+}
+
+// SetReason sets the "reason" field.
+func (u *ReleaseSourceEventUpsertBulk) SetReason(v string) *ReleaseSourceEventUpsertBulk {
+	return u.Update(func(s *ReleaseSourceEventUpsert) {
+		s.SetReason(v)
+	})
+}
+
+// UpdateReason sets the "reason" field to the value that was provided on create.
+func (u *ReleaseSourceEventUpsertBulk) UpdateReason() *ReleaseSourceEventUpsertBulk {
+	return u.Update(func(s *ReleaseSourceEventUpsert) {
+		s.UpdateReason()
+	})
+}
+
+// SetEnrichment sets the "enrichment" field.
+func (u *ReleaseSourceEventUpsertBulk) SetEnrichment(v map[string]releaseautomation.Value) *ReleaseSourceEventUpsertBulk {
+	return u.Update(func(s *ReleaseSourceEventUpsert) {
+		s.SetEnrichment(v)
+	})
+}
+
+// UpdateEnrichment sets the "enrichment" field to the value that was provided on create.
+func (u *ReleaseSourceEventUpsertBulk) UpdateEnrichment() *ReleaseSourceEventUpsertBulk {
+	return u.Update(func(s *ReleaseSourceEventUpsert) {
+		s.UpdateEnrichment()
+	})
+}
+
+// SetEnrichedAt sets the "enriched_at" field.
+func (u *ReleaseSourceEventUpsertBulk) SetEnrichedAt(v time.Time) *ReleaseSourceEventUpsertBulk {
+	return u.Update(func(s *ReleaseSourceEventUpsert) {
+		s.SetEnrichedAt(v)
+	})
+}
+
+// UpdateEnrichedAt sets the "enriched_at" field to the value that was provided on create.
+func (u *ReleaseSourceEventUpsertBulk) UpdateEnrichedAt() *ReleaseSourceEventUpsertBulk {
+	return u.Update(func(s *ReleaseSourceEventUpsert) {
+		s.UpdateEnrichedAt()
+	})
+}
+
+// ClearEnrichedAt clears the value of the "enriched_at" field.
+func (u *ReleaseSourceEventUpsertBulk) ClearEnrichedAt() *ReleaseSourceEventUpsertBulk {
+	return u.Update(func(s *ReleaseSourceEventUpsert) {
+		s.ClearEnrichedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *ReleaseSourceEventUpsertBulk) Exec(ctx context.Context) error {
+	if u.create.err != nil {
+		return u.create.err
+	}
+	for i, b := range u.create.builders {
+		if len(b.conflict) != 0 {
+			return fmt.Errorf("ent: OnConflict was set for builder %d. Set it on the ReleaseSourceEventCreateBulk instead", i)
+		}
+	}
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for ReleaseSourceEventCreateBulk.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *ReleaseSourceEventUpsertBulk) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
 		panic(err)
 	}
 }

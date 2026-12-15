@@ -192,7 +192,7 @@ func TestWorkerEnrichesReleasesBackfillsAndCaptures(t *testing.T) {
 	repository, skip := "1001", true
 	connected, err := db.Client.SourceApp.Create().SetID(cuid.New()).SetOrganizationID(org).SetName("acme/app").
 		SetProvider("github").SetExternalID(repository).SetAllowedHosts([]string{"https://api.github.com"}).
-		SetGithubInstallationID("gi" + id).SetSkipPrereleases(skip).SetStatus("ACTIVE").Save(ctx)
+		SetGithubInstallationID("gi" + id).SetSkipPrereleases(skip).SetStatus("ACTIVE").Save(testFixtureCtx(ctx))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -207,7 +207,7 @@ func TestWorkerEnrichesReleasesBackfillsAndCaptures(t *testing.T) {
 	if handled, err := repo.HandleOutboxEvent(ctx, "unused", org, EventSourceChangeCollected, change.ChangeID); !handled || err != nil {
 		t.Fatalf("enrich handled=%v err=%v", handled, err)
 	}
-	stored, _ := db.Client.SourceChange.Get(ctx, change.ChangeID)
+	stored, _ := db.Client.SourceChange.Get(testFixtureCtx(ctx), change.ChangeID)
 	if len(stored.Files) != 2 || stored.Files[0] != "app/billing/page.tsx" {
 		t.Fatalf("files=%v", stored.Files)
 	}
@@ -219,7 +219,7 @@ func TestWorkerEnrichesReleasesBackfillsAndCaptures(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	event, err := db.Client.OutboxEvent.Query().Where(outboxevent.AggregateID(ingested.ReleaseID), outboxevent.Type(EventReleaseIngested)).Only(ctx)
+	event, err := db.Client.OutboxEvent.Query().Where(outboxevent.AggregateID(ingested.ReleaseID), outboxevent.Type(EventReleaseIngested)).Only(testFixtureCtx(ctx))
 	if err != nil || event.Payload["githubReleaseId"] != float64(99) && event.Payload["githubReleaseId"] != int64(99) {
 		t.Fatalf("release event payload=%v err=%v", event.Payload, err)
 	}
@@ -228,7 +228,7 @@ func TestWorkerEnrichesReleasesBackfillsAndCaptures(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	withShots, _ := db.Client.Release.Get(ctx, ingested.ReleaseID)
+	withShots, _ := db.Client.Release.Get(testFixtureCtx(ctx), ingested.ReleaseID)
 	if len(withShots.ScreenshotAssetIds) != 2 {
 		t.Fatalf("screenshots=%v", withShots.ScreenshotAssetIds)
 	}
@@ -254,11 +254,11 @@ func TestWorkerEnrichesReleasesBackfillsAndCaptures(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	manualEvent, _ := db.Client.OutboxEvent.Query().Where(outboxevent.AggregateID(manualRelease.ReleaseID), outboxevent.Type(EventReleaseIngested)).Only(ctx)
+	manualEvent, _ := db.Client.OutboxEvent.Query().Where(outboxevent.AggregateID(manualRelease.ReleaseID), outboxevent.Type(EventReleaseIngested)).Only(testFixtureCtx(ctx))
 	if _, err := repo.HandleOutboxEvent(ctx, manualEvent.ID, org, EventReleaseIngested, manualRelease.ReleaseID); err != nil {
 		t.Fatal(err)
 	}
-	if row, _ := db.Client.Release.Get(ctx, manualRelease.ReleaseID); len(row.ScreenshotAssetIds) != 1 {
+	if row, _ := db.Client.Release.Get(testFixtureCtx(ctx), manualRelease.ReleaseID); len(row.ScreenshotAssetIds) != 1 {
 		t.Fatalf("manual screenshots=%v", row.ScreenshotAssetIds)
 	}
 
@@ -269,15 +269,15 @@ func TestWorkerEnrichesReleasesBackfillsAndCaptures(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	backfilled, err := db.Client.Release.Query().Where(release.OrganizationID(org), release.Title("v2.0")).All(ctx)
+	backfilled, err := db.Client.Release.Query().Where(release.OrganizationID(org), release.Title("v2.0")).All(testFixtureCtx(ctx))
 	if err != nil || len(backfilled) != 1 || len(backfilled[0].Features) != 1 || backfilled[0].Features[0].Title != "Faster exports" {
 		t.Fatalf("backfilled=%+v err=%v", backfilled, err)
 	}
-	if n, _ := db.Client.Release.Query().Where(release.OrganizationID(org), release.TitleHasPrefix("v2.0-rc")).Count(ctx); n != 0 {
+	if n, _ := db.Client.Release.Query().Where(release.OrganizationID(org), release.TitleHasPrefix("v2.0-rc")).Count(testFixtureCtx(ctx)); n != 0 {
 		t.Fatal("a pre-release was backfilled")
 	}
 	// The newest published stable releases, not the first listed: v0.2–v0.5 and v2.0.
-	older, _ := db.Client.Release.Query().Where(release.OrganizationID(org), release.TitleHasPrefix("v0.")).All(ctx)
+	older, _ := db.Client.Release.Query().Where(release.OrganizationID(org), release.TitleHasPrefix("v0.")).All(testFixtureCtx(ctx))
 	titles := []string{}
 	for _, row := range older {
 		titles = append(titles, row.Title)
@@ -285,7 +285,7 @@ func TestWorkerEnrichesReleasesBackfillsAndCaptures(t *testing.T) {
 	if slices.Sort(titles); strings.Join(titles, ",") != "v0.2,v0.3,v0.4,v0.5" {
 		t.Fatalf("backfilled older releases=%v", titles)
 	}
-	held, _ := db.Client.SourceChange.Query().Where(sourcechange.SourceAppID(connected.ID), sourcechange.ReleaseIDIsNil()).All(ctx)
+	held, _ := db.Client.SourceChange.Query().Where(sourcechange.SourceAppID(connected.ID), sourcechange.ReleaseIDIsNil()).All(testFixtureCtx(ctx))
 	numbers := []int{}
 	for _, change := range held {
 		numbers = append(numbers, change.Number)
@@ -318,11 +318,11 @@ func TestWorkerEnrichesReleasesBackfillsAndCaptures(t *testing.T) {
 	}
 	deploy := func(externalID string, deployURL *string) string { return handle(ingest(externalID, deployURL)) }
 	live := app
-	captured, _ := db.Client.DeploymentEvent.Get(ctx, deploy("1", &live))
+	captured, _ := db.Client.DeploymentEvent.Get(testFixtureCtx(ctx), deploy("1", &live))
 	if captured.Status != deploymentevent.StatusCAPTURED || len(captured.AssetIds) != 1 {
 		t.Fatalf("deployment=%+v", captured)
 	}
-	if refreshed, _ := db.Client.ProductSurface.Get(ctx, surface.ID); len(refreshed.ScreenshotAssetIds) != 1 || refreshed.ScreenshotAssetIds[0] != captured.AssetIds[0] {
+	if refreshed, _ := db.Client.ProductSurface.Get(testFixtureCtx(ctx), surface.ID); len(refreshed.ScreenshotAssetIds) != 1 || refreshed.ScreenshotAssetIds[0] != captured.AssetIds[0] {
 		t.Fatalf("surface screenshots=%v", refreshed.ScreenshotAssetIds)
 	}
 	var generatedOwner string
@@ -330,27 +330,27 @@ func TestWorkerEnrichesReleasesBackfillsAndCaptures(t *testing.T) {
 		t.Fatalf("background asset owner=%s err=%v", generatedOwner, err)
 	}
 	// The capture is a row; a second deployment supersedes it and keeps it.
-	again, _ := db.Client.DeploymentEvent.Get(ctx, deploy("4", &live))
+	again, _ := db.Client.DeploymentEvent.Get(testFixtureCtx(ctx), deploy("4", &live))
 	captures, err := repo.ListSurfaceCaptures(ctx, owner, surface.ID)
 	if err != nil || len(captures) != 2 || captures[0].AssetID != again.AssetIds[0] || captures[0].SupersededAt != nil ||
 		captures[1].AssetID != captured.AssetIds[0] || captures[1].SupersededAt == nil || captures[0].Source != "deployment" ||
 		*captures[0].SourceID != again.ID {
 		t.Fatalf("captures=%+v err=%v", captures, err)
 	}
-	if refreshed, _ := db.Client.ProductSurface.Get(ctx, surface.ID); refreshed.LastCapturedAt == nil || refreshed.LastCaptureFailureCode != nil ||
+	if refreshed, _ := db.Client.ProductSurface.Get(testFixtureCtx(ctx), surface.ID); refreshed.LastCapturedAt == nil || refreshed.LastCaptureFailureCode != nil ||
 		len(refreshed.ScreenshotAssetIds) != 2 {
 		t.Fatalf("surface after captures=%+v", refreshed)
 	}
 	elsewhere := "https://elsewhere.example"
-	if row, _ := db.Client.DeploymentEvent.Get(ctx, deploy("2", &elsewhere)); row.Status != deploymentevent.StatusSKIPPED || *row.FailureCode != "deployment_host_rejected" {
+	if row, _ := db.Client.DeploymentEvent.Get(testFixtureCtx(ctx), deploy("2", &elsewhere)); row.Status != deploymentevent.StatusSKIPPED || *row.FailureCode != "deployment_host_rejected" {
 		t.Fatalf("an unregistered host was captured: %+v", row)
 	}
-	if row, _ := db.Client.DeploymentEvent.Get(ctx, deploy("3", nil)); row.Status != deploymentevent.StatusSKIPPED || *row.FailureCode != "deployment_url_missing" {
+	if row, _ := db.Client.DeploymentEvent.Get(testFixtureCtx(ctx), deploy("3", nil)); row.Status != deploymentevent.StatusSKIPPED || *row.FailureCode != "deployment_url_missing" {
 		t.Fatalf("a deployment without a URL: %+v", row)
 	}
 	// A private deployment address is recorded but never requested or captured.
 	for i, private := range []string{server.URL, "https://10.1.2.3/", "https://169.254.169.254/"} {
-		if row, _ := db.Client.DeploymentEvent.Get(ctx, deploy(fmt.Sprintf("private-%d", i), &private)); row.Status != deploymentevent.StatusSKIPPED || *row.FailureCode != "deployment_url_refused" {
+		if row, _ := db.Client.DeploymentEvent.Get(testFixtureCtx(ctx), deploy(fmt.Sprintf("private-%d", i), &private)); row.Status != deploymentevent.StatusSKIPPED || *row.FailureCode != "deployment_url_refused" {
 			t.Errorf("deployment URL %s: %+v", private, row)
 		}
 	}
@@ -370,7 +370,7 @@ func TestWorkerEnrichesReleasesBackfillsAndCaptures(t *testing.T) {
 	if err != nil || current[0].SupersededAt != nil || *current[0].SourceID != faster {
 		t.Fatalf("out-of-order captures=%+v err=%v", current, err)
 	}
-	if row, _ := db.Client.DeploymentEvent.Get(ctx, slower); row.Status != deploymentevent.StatusSKIPPED || *row.FailureCode != captureSuperseded {
+	if row, _ := db.Client.DeploymentEvent.Get(testFixtureCtx(ctx), slower); row.Status != deploymentevent.StatusSKIPPED || *row.FailureCode != captureSuperseded {
 		t.Fatalf("superseded deployment=%+v", row)
 	}
 
@@ -389,20 +389,20 @@ func TestWorkerEnrichesReleasesBackfillsAndCaptures(t *testing.T) {
 		t.Fatal(err)
 	}
 	repo.WithCapturer(fakeCapturer{shot: shot, fail: "/second"})
-	partial, _ := db.Client.DeploymentEvent.Get(ctx, deploy("7", &live))
+	partial, _ := db.Client.DeploymentEvent.Get(testFixtureCtx(ctx), deploy("7", &live))
 	if partial.Status != deploymentevent.StatusPARTIAL || *partial.FailureCode != "capture_incomplete" || len(partial.AssetIds) != 1 {
 		t.Fatalf("partial deployment=%+v", partial)
 	}
 	repo.WithCapturer(fakeCapturer{shot: shot})
-	if err := partial.Update().SetStatus(deploymentevent.StatusRECEIVED).Exec(ctx); err != nil {
+	if err := partial.Update().SetStatus(deploymentevent.StatusRECEIVED).Exec(testFixtureCtx(ctx)); err != nil {
 		t.Fatal(err)
 	}
-	resumed, _ := db.Client.DeploymentEvent.Get(ctx, handle(partial.ID))
-	receipts, _ := db.Client.SurfaceCapture.Query().Where(surfacecapture.SourceID(partial.ID)).All(ctx)
+	resumed, _ := db.Client.DeploymentEvent.Get(testFixtureCtx(ctx), handle(partial.ID))
+	receipts, _ := db.Client.SurfaceCapture.Query().Where(surfacecapture.SourceID(partial.ID)).All(testFixtureCtx(ctx))
 	if resumed.Status != deploymentevent.StatusCAPTURED || len(resumed.AssetIds) != 2 || resumed.AssetIds[0] != partial.AssetIds[0] || len(receipts) != 2 {
 		t.Fatalf("resumed deployment=%+v receipts=%d", resumed, len(receipts))
 	}
-	if refreshed, _ := db.Client.ProductSurface.Get(ctx, second.ID); refreshed.LastCapturedAt == nil {
+	if refreshed, _ := db.Client.ProductSurface.Get(testFixtureCtx(ctx), second.ID); refreshed.LastCapturedAt == nil {
 		t.Fatal("the resumed page was not captured")
 	}
 	// The database refuses a second receipt for the same page and deployment.
@@ -417,31 +417,31 @@ func TestWorkerEnrichesReleasesBackfillsAndCaptures(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	productionBefore := db.Client.ProductSurface.GetX(ctx, surface.ID)
+	productionBefore := db.Client.ProductSurface.GetX(testFixtureCtx(ctx), surface.ID)
 	staging, err := repo.IngestDeployment(ctx, Actor{OrganizationID: org, Kind: "webhook", Display: manual.ID},
 		IngestDeploymentInput{Environment: "staging", EventID: "staging", ExternalID: "staging-1", SourceAppID: manual.ID, URL: &live})
 	if err != nil {
 		t.Fatal(err)
 	}
-	stagingDeployment := db.Client.DeploymentEvent.GetX(ctx, handle(staging.DeploymentID))
-	stagingCaptures := db.Client.SurfaceCapture.Query().Where(surfacecapture.SourceID(staging.DeploymentID)).AllX(ctx)
+	stagingDeployment := db.Client.DeploymentEvent.GetX(testFixtureCtx(ctx), handle(staging.DeploymentID))
+	stagingCaptures := db.Client.SurfaceCapture.Query().Where(surfacecapture.SourceID(staging.DeploymentID)).AllX(testFixtureCtx(ctx))
 	if stagingDeployment.Status != deploymentevent.StatusCAPTURED || len(stagingCaptures) != 1 || stagingCaptures[0].SurfaceID != stagingSurface.ID {
 		t.Fatalf("staging deployment=%+v captures=%+v", stagingDeployment, stagingCaptures)
 	}
-	productionAfter := db.Client.ProductSurface.GetX(ctx, surface.ID)
+	productionAfter := db.Client.ProductSurface.GetX(testFixtureCtx(ctx), surface.ID)
 	if !slices.Equal(productionBefore.ScreenshotAssetIds, productionAfter.ScreenshotAssetIds) || !productionBefore.LastCapturedAt.Equal(*productionAfter.LastCapturedAt) {
 		t.Fatal("staging capture changed the production surface")
 	}
-	productionReceipt := db.Client.SurfaceCapture.Query().Where(surfacecapture.SourceID(partial.ID), surfacecapture.SurfaceID(surface.ID)).OnlyX(ctx)
+	productionReceipt := db.Client.SurfaceCapture.Query().Where(surfacecapture.SourceID(partial.ID), surfacecapture.SurfaceID(surface.ID)).OnlyX(testFixtureCtx(ctx))
 	if productionReceipt.SupersededAt != nil {
 		t.Fatal("staging capture superseded the production receipt")
 	}
 	// An archived source captures nothing more.
 	pending := ingest("8", &live)
-	if err := db.Client.SourceApp.UpdateOneID(manual.ID).SetStatus("ARCHIVED").Exec(ctx); err != nil {
+	if err := db.Client.SourceApp.UpdateOneID(manual.ID).SetStatus("ARCHIVED").Exec(testFixtureCtx(ctx)); err != nil {
 		t.Fatal(err)
 	}
-	if row, _ := db.Client.DeploymentEvent.Get(ctx, handle(pending)); row.Status != deploymentevent.StatusSKIPPED || *row.FailureCode != "source_inactive" {
+	if row, _ := db.Client.DeploymentEvent.Get(testFixtureCtx(ctx), handle(pending)); row.Status != deploymentevent.StatusSKIPPED || *row.FailureCode != "source_inactive" {
 		t.Fatalf("an archived source's deployment: %+v", row)
 	}
 	if handled, _ := repo.HandleOutboxEvent(ctx, "unused", org, "asset.uploaded", "x"); handled {

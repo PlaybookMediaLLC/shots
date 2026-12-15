@@ -8,6 +8,8 @@ import (
 	"entgo.io/ent/schema"
 	"entgo.io/ent/schema/field"
 	"entgo.io/ent/schema/index"
+
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/schema/entmeta"
 )
 
 // PostDeletion is the receipt of one part of deleting a published post from
@@ -17,7 +19,10 @@ import (
 type PostDeletion struct{ ent.Schema }
 
 func (PostDeletion) Annotations() []schema.Annotation {
-	return []schema.Annotation{entsql.Annotation{Table: "post_deletion"}}
+	return []schema.Annotation{
+		entsql.Annotation{Table: "post_deletion"},
+		entmeta.TenantIndexExempt("child receipt rows are indexed by unique (scheduledPostId, key) under a tenant-owned scheduled post"),
+	}
 }
 
 func (PostDeletion) Fields() []ent.Field {

@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"time"
 
+	"entgo.io/ent/dialect"
+	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/engagementopportunity"
@@ -18,6 +20,7 @@ type EngagementOpportunityCreate struct {
 	config
 	mutation *EngagementOpportunityMutation
 	hooks    []Hook
+	conflict []sql.ConflictOption
 }
 
 // SetOrganizationID sets the "organization_id" field.
@@ -197,7 +200,9 @@ func (_c *EngagementOpportunityCreate) Mutation() *EngagementOpportunityMutation
 
 // Save creates the EngagementOpportunity in the database.
 func (_c *EngagementOpportunityCreate) Save(ctx context.Context) (*EngagementOpportunity, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -224,7 +229,7 @@ func (_c *EngagementOpportunityCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *EngagementOpportunityCreate) defaults() {
+func (_c *EngagementOpportunityCreate) defaults() error {
 	if _, ok := _c.mutation.AuthorHandle(); !ok {
 		v := engagementopportunity.DefaultAuthorHandle
 		_c.mutation.SetAuthorHandle(v)
@@ -246,13 +251,20 @@ func (_c *EngagementOpportunityCreate) defaults() {
 		_c.mutation.SetStatus(v)
 	}
 	if _, ok := _c.mutation.DiscoveredAt(); !ok {
+		if engagementopportunity.DefaultDiscoveredAt == nil {
+			return fmt.Errorf("ent: uninitialized engagementopportunity.DefaultDiscoveredAt (forgotten import ent/runtime?)")
+		}
 		v := engagementopportunity.DefaultDiscoveredAt()
 		_c.mutation.SetDiscoveredAt(v)
 	}
 	if _, ok := _c.mutation.UpdatedAt(); !ok {
+		if engagementopportunity.DefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized engagementopportunity.DefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := engagementopportunity.DefaultUpdatedAt()
 		_c.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -326,6 +338,7 @@ func (_c *EngagementOpportunityCreate) createSpec() (*EngagementOpportunity, *sq
 		_node = &EngagementOpportunity{config: _c.config}
 		_spec = sqlgraph.NewCreateSpec(engagementopportunity.Table, sqlgraph.NewFieldSpec(engagementopportunity.FieldID, field.TypeString))
 	)
+	_spec.OnConflict = _c.conflict
 	if id, ok := _c.mutation.ID(); ok {
 		_node.ID = id
 		_spec.ID.Value = id
@@ -389,11 +402,517 @@ func (_c *EngagementOpportunityCreate) createSpec() (*EngagementOpportunity, *sq
 	return _node, _spec
 }
 
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.EngagementOpportunity.Create().
+//		SetOrganizationID(v).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.EngagementOpportunityUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *EngagementOpportunityCreate) OnConflict(opts ...sql.ConflictOption) *EngagementOpportunityUpsertOne {
+	_c.conflict = opts
+	return &EngagementOpportunityUpsertOne{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.EngagementOpportunity.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *EngagementOpportunityCreate) OnConflictColumns(columns ...string) *EngagementOpportunityUpsertOne {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &EngagementOpportunityUpsertOne{
+		create: _c,
+	}
+}
+
+type (
+	// EngagementOpportunityUpsertOne is the builder for "upsert"-ing
+	//  one EngagementOpportunity node.
+	EngagementOpportunityUpsertOne struct {
+		create *EngagementOpportunityCreate
+	}
+
+	// EngagementOpportunityUpsert is the "OnConflict" setter.
+	EngagementOpportunityUpsert struct {
+		*sql.UpdateSet
+	}
+)
+
+// SetSocialSetID sets the "social_set_id" field.
+func (u *EngagementOpportunityUpsert) SetSocialSetID(v string) *EngagementOpportunityUpsert {
+	u.Set(engagementopportunity.FieldSocialSetID, v)
+	return u
+}
+
+// UpdateSocialSetID sets the "social_set_id" field to the value that was provided on create.
+func (u *EngagementOpportunityUpsert) UpdateSocialSetID() *EngagementOpportunityUpsert {
+	u.SetExcluded(engagementopportunity.FieldSocialSetID)
+	return u
+}
+
+// ClearSocialSetID clears the value of the "social_set_id" field.
+func (u *EngagementOpportunityUpsert) ClearSocialSetID() *EngagementOpportunityUpsert {
+	u.SetNull(engagementopportunity.FieldSocialSetID)
+	return u
+}
+
+// SetTopicID sets the "topic_id" field.
+func (u *EngagementOpportunityUpsert) SetTopicID(v string) *EngagementOpportunityUpsert {
+	u.Set(engagementopportunity.FieldTopicID, v)
+	return u
+}
+
+// UpdateTopicID sets the "topic_id" field to the value that was provided on create.
+func (u *EngagementOpportunityUpsert) UpdateTopicID() *EngagementOpportunityUpsert {
+	u.SetExcluded(engagementopportunity.FieldTopicID)
+	return u
+}
+
+// ClearTopicID clears the value of the "topic_id" field.
+func (u *EngagementOpportunityUpsert) ClearTopicID() *EngagementOpportunityUpsert {
+	u.SetNull(engagementopportunity.FieldTopicID)
+	return u
+}
+
+// SetSource sets the "source" field.
+func (u *EngagementOpportunityUpsert) SetSource(v string) *EngagementOpportunityUpsert {
+	u.Set(engagementopportunity.FieldSource, v)
+	return u
+}
+
+// UpdateSource sets the "source" field to the value that was provided on create.
+func (u *EngagementOpportunityUpsert) UpdateSource() *EngagementOpportunityUpsert {
+	u.SetExcluded(engagementopportunity.FieldSource)
+	return u
+}
+
+// SetExternalID sets the "external_id" field.
+func (u *EngagementOpportunityUpsert) SetExternalID(v string) *EngagementOpportunityUpsert {
+	u.Set(engagementopportunity.FieldExternalID, v)
+	return u
+}
+
+// UpdateExternalID sets the "external_id" field to the value that was provided on create.
+func (u *EngagementOpportunityUpsert) UpdateExternalID() *EngagementOpportunityUpsert {
+	u.SetExcluded(engagementopportunity.FieldExternalID)
+	return u
+}
+
+// SetURL sets the "url" field.
+func (u *EngagementOpportunityUpsert) SetURL(v string) *EngagementOpportunityUpsert {
+	u.Set(engagementopportunity.FieldURL, v)
+	return u
+}
+
+// UpdateURL sets the "url" field to the value that was provided on create.
+func (u *EngagementOpportunityUpsert) UpdateURL() *EngagementOpportunityUpsert {
+	u.SetExcluded(engagementopportunity.FieldURL)
+	return u
+}
+
+// SetAuthorHandle sets the "author_handle" field.
+func (u *EngagementOpportunityUpsert) SetAuthorHandle(v string) *EngagementOpportunityUpsert {
+	u.Set(engagementopportunity.FieldAuthorHandle, v)
+	return u
+}
+
+// UpdateAuthorHandle sets the "author_handle" field to the value that was provided on create.
+func (u *EngagementOpportunityUpsert) UpdateAuthorHandle() *EngagementOpportunityUpsert {
+	u.SetExcluded(engagementopportunity.FieldAuthorHandle)
+	return u
+}
+
+// SetTitle sets the "title" field.
+func (u *EngagementOpportunityUpsert) SetTitle(v string) *EngagementOpportunityUpsert {
+	u.Set(engagementopportunity.FieldTitle, v)
+	return u
+}
+
+// UpdateTitle sets the "title" field to the value that was provided on create.
+func (u *EngagementOpportunityUpsert) UpdateTitle() *EngagementOpportunityUpsert {
+	u.SetExcluded(engagementopportunity.FieldTitle)
+	return u
+}
+
+// SetExcerpt sets the "excerpt" field.
+func (u *EngagementOpportunityUpsert) SetExcerpt(v string) *EngagementOpportunityUpsert {
+	u.Set(engagementopportunity.FieldExcerpt, v)
+	return u
+}
+
+// UpdateExcerpt sets the "excerpt" field to the value that was provided on create.
+func (u *EngagementOpportunityUpsert) UpdateExcerpt() *EngagementOpportunityUpsert {
+	u.SetExcluded(engagementopportunity.FieldExcerpt)
+	return u
+}
+
+// SetRelevanceScore sets the "relevance_score" field.
+func (u *EngagementOpportunityUpsert) SetRelevanceScore(v int) *EngagementOpportunityUpsert {
+	u.Set(engagementopportunity.FieldRelevanceScore, v)
+	return u
+}
+
+// UpdateRelevanceScore sets the "relevance_score" field to the value that was provided on create.
+func (u *EngagementOpportunityUpsert) UpdateRelevanceScore() *EngagementOpportunityUpsert {
+	u.SetExcluded(engagementopportunity.FieldRelevanceScore)
+	return u
+}
+
+// AddRelevanceScore adds v to the "relevance_score" field.
+func (u *EngagementOpportunityUpsert) AddRelevanceScore(v int) *EngagementOpportunityUpsert {
+	u.Add(engagementopportunity.FieldRelevanceScore, v)
+	return u
+}
+
+// SetStatus sets the "status" field.
+func (u *EngagementOpportunityUpsert) SetStatus(v engagementopportunity.Status) *EngagementOpportunityUpsert {
+	u.Set(engagementopportunity.FieldStatus, v)
+	return u
+}
+
+// UpdateStatus sets the "status" field to the value that was provided on create.
+func (u *EngagementOpportunityUpsert) UpdateStatus() *EngagementOpportunityUpsert {
+	u.SetExcluded(engagementopportunity.FieldStatus)
+	return u
+}
+
+// SetDraftedReply sets the "drafted_reply" field.
+func (u *EngagementOpportunityUpsert) SetDraftedReply(v string) *EngagementOpportunityUpsert {
+	u.Set(engagementopportunity.FieldDraftedReply, v)
+	return u
+}
+
+// UpdateDraftedReply sets the "drafted_reply" field to the value that was provided on create.
+func (u *EngagementOpportunityUpsert) UpdateDraftedReply() *EngagementOpportunityUpsert {
+	u.SetExcluded(engagementopportunity.FieldDraftedReply)
+	return u
+}
+
+// ClearDraftedReply clears the value of the "drafted_reply" field.
+func (u *EngagementOpportunityUpsert) ClearDraftedReply() *EngagementOpportunityUpsert {
+	u.SetNull(engagementopportunity.FieldDraftedReply)
+	return u
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *EngagementOpportunityUpsert) SetUpdatedAt(v time.Time) *EngagementOpportunityUpsert {
+	u.Set(engagementopportunity.FieldUpdatedAt, v)
+	return u
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *EngagementOpportunityUpsert) UpdateUpdatedAt() *EngagementOpportunityUpsert {
+	u.SetExcluded(engagementopportunity.FieldUpdatedAt)
+	return u
+}
+
+// UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
+// Using this option is equivalent to using:
+//
+//	client.EngagementOpportunity.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(engagementopportunity.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *EngagementOpportunityUpsertOne) UpdateNewValues() *EngagementOpportunityUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		if _, exists := u.create.mutation.ID(); exists {
+			s.SetIgnore(engagementopportunity.FieldID)
+		}
+		if _, exists := u.create.mutation.OrganizationID(); exists {
+			s.SetIgnore(engagementopportunity.FieldOrganizationID)
+		}
+		if _, exists := u.create.mutation.DiscoveredAt(); exists {
+			s.SetIgnore(engagementopportunity.FieldDiscoveredAt)
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.EngagementOpportunity.Create().
+//	    OnConflict(sql.ResolveWithIgnore()).
+//	    Exec(ctx)
+func (u *EngagementOpportunityUpsertOne) Ignore() *EngagementOpportunityUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *EngagementOpportunityUpsertOne) DoNothing() *EngagementOpportunityUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the EngagementOpportunityCreate.OnConflict
+// documentation for more info.
+func (u *EngagementOpportunityUpsertOne) Update(set func(*EngagementOpportunityUpsert)) *EngagementOpportunityUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&EngagementOpportunityUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetSocialSetID sets the "social_set_id" field.
+func (u *EngagementOpportunityUpsertOne) SetSocialSetID(v string) *EngagementOpportunityUpsertOne {
+	return u.Update(func(s *EngagementOpportunityUpsert) {
+		s.SetSocialSetID(v)
+	})
+}
+
+// UpdateSocialSetID sets the "social_set_id" field to the value that was provided on create.
+func (u *EngagementOpportunityUpsertOne) UpdateSocialSetID() *EngagementOpportunityUpsertOne {
+	return u.Update(func(s *EngagementOpportunityUpsert) {
+		s.UpdateSocialSetID()
+	})
+}
+
+// ClearSocialSetID clears the value of the "social_set_id" field.
+func (u *EngagementOpportunityUpsertOne) ClearSocialSetID() *EngagementOpportunityUpsertOne {
+	return u.Update(func(s *EngagementOpportunityUpsert) {
+		s.ClearSocialSetID()
+	})
+}
+
+// SetTopicID sets the "topic_id" field.
+func (u *EngagementOpportunityUpsertOne) SetTopicID(v string) *EngagementOpportunityUpsertOne {
+	return u.Update(func(s *EngagementOpportunityUpsert) {
+		s.SetTopicID(v)
+	})
+}
+
+// UpdateTopicID sets the "topic_id" field to the value that was provided on create.
+func (u *EngagementOpportunityUpsertOne) UpdateTopicID() *EngagementOpportunityUpsertOne {
+	return u.Update(func(s *EngagementOpportunityUpsert) {
+		s.UpdateTopicID()
+	})
+}
+
+// ClearTopicID clears the value of the "topic_id" field.
+func (u *EngagementOpportunityUpsertOne) ClearTopicID() *EngagementOpportunityUpsertOne {
+	return u.Update(func(s *EngagementOpportunityUpsert) {
+		s.ClearTopicID()
+	})
+}
+
+// SetSource sets the "source" field.
+func (u *EngagementOpportunityUpsertOne) SetSource(v string) *EngagementOpportunityUpsertOne {
+	return u.Update(func(s *EngagementOpportunityUpsert) {
+		s.SetSource(v)
+	})
+}
+
+// UpdateSource sets the "source" field to the value that was provided on create.
+func (u *EngagementOpportunityUpsertOne) UpdateSource() *EngagementOpportunityUpsertOne {
+	return u.Update(func(s *EngagementOpportunityUpsert) {
+		s.UpdateSource()
+	})
+}
+
+// SetExternalID sets the "external_id" field.
+func (u *EngagementOpportunityUpsertOne) SetExternalID(v string) *EngagementOpportunityUpsertOne {
+	return u.Update(func(s *EngagementOpportunityUpsert) {
+		s.SetExternalID(v)
+	})
+}
+
+// UpdateExternalID sets the "external_id" field to the value that was provided on create.
+func (u *EngagementOpportunityUpsertOne) UpdateExternalID() *EngagementOpportunityUpsertOne {
+	return u.Update(func(s *EngagementOpportunityUpsert) {
+		s.UpdateExternalID()
+	})
+}
+
+// SetURL sets the "url" field.
+func (u *EngagementOpportunityUpsertOne) SetURL(v string) *EngagementOpportunityUpsertOne {
+	return u.Update(func(s *EngagementOpportunityUpsert) {
+		s.SetURL(v)
+	})
+}
+
+// UpdateURL sets the "url" field to the value that was provided on create.
+func (u *EngagementOpportunityUpsertOne) UpdateURL() *EngagementOpportunityUpsertOne {
+	return u.Update(func(s *EngagementOpportunityUpsert) {
+		s.UpdateURL()
+	})
+}
+
+// SetAuthorHandle sets the "author_handle" field.
+func (u *EngagementOpportunityUpsertOne) SetAuthorHandle(v string) *EngagementOpportunityUpsertOne {
+	return u.Update(func(s *EngagementOpportunityUpsert) {
+		s.SetAuthorHandle(v)
+	})
+}
+
+// UpdateAuthorHandle sets the "author_handle" field to the value that was provided on create.
+func (u *EngagementOpportunityUpsertOne) UpdateAuthorHandle() *EngagementOpportunityUpsertOne {
+	return u.Update(func(s *EngagementOpportunityUpsert) {
+		s.UpdateAuthorHandle()
+	})
+}
+
+// SetTitle sets the "title" field.
+func (u *EngagementOpportunityUpsertOne) SetTitle(v string) *EngagementOpportunityUpsertOne {
+	return u.Update(func(s *EngagementOpportunityUpsert) {
+		s.SetTitle(v)
+	})
+}
+
+// UpdateTitle sets the "title" field to the value that was provided on create.
+func (u *EngagementOpportunityUpsertOne) UpdateTitle() *EngagementOpportunityUpsertOne {
+	return u.Update(func(s *EngagementOpportunityUpsert) {
+		s.UpdateTitle()
+	})
+}
+
+// SetExcerpt sets the "excerpt" field.
+func (u *EngagementOpportunityUpsertOne) SetExcerpt(v string) *EngagementOpportunityUpsertOne {
+	return u.Update(func(s *EngagementOpportunityUpsert) {
+		s.SetExcerpt(v)
+	})
+}
+
+// UpdateExcerpt sets the "excerpt" field to the value that was provided on create.
+func (u *EngagementOpportunityUpsertOne) UpdateExcerpt() *EngagementOpportunityUpsertOne {
+	return u.Update(func(s *EngagementOpportunityUpsert) {
+		s.UpdateExcerpt()
+	})
+}
+
+// SetRelevanceScore sets the "relevance_score" field.
+func (u *EngagementOpportunityUpsertOne) SetRelevanceScore(v int) *EngagementOpportunityUpsertOne {
+	return u.Update(func(s *EngagementOpportunityUpsert) {
+		s.SetRelevanceScore(v)
+	})
+}
+
+// AddRelevanceScore adds v to the "relevance_score" field.
+func (u *EngagementOpportunityUpsertOne) AddRelevanceScore(v int) *EngagementOpportunityUpsertOne {
+	return u.Update(func(s *EngagementOpportunityUpsert) {
+		s.AddRelevanceScore(v)
+	})
+}
+
+// UpdateRelevanceScore sets the "relevance_score" field to the value that was provided on create.
+func (u *EngagementOpportunityUpsertOne) UpdateRelevanceScore() *EngagementOpportunityUpsertOne {
+	return u.Update(func(s *EngagementOpportunityUpsert) {
+		s.UpdateRelevanceScore()
+	})
+}
+
+// SetStatus sets the "status" field.
+func (u *EngagementOpportunityUpsertOne) SetStatus(v engagementopportunity.Status) *EngagementOpportunityUpsertOne {
+	return u.Update(func(s *EngagementOpportunityUpsert) {
+		s.SetStatus(v)
+	})
+}
+
+// UpdateStatus sets the "status" field to the value that was provided on create.
+func (u *EngagementOpportunityUpsertOne) UpdateStatus() *EngagementOpportunityUpsertOne {
+	return u.Update(func(s *EngagementOpportunityUpsert) {
+		s.UpdateStatus()
+	})
+}
+
+// SetDraftedReply sets the "drafted_reply" field.
+func (u *EngagementOpportunityUpsertOne) SetDraftedReply(v string) *EngagementOpportunityUpsertOne {
+	return u.Update(func(s *EngagementOpportunityUpsert) {
+		s.SetDraftedReply(v)
+	})
+}
+
+// UpdateDraftedReply sets the "drafted_reply" field to the value that was provided on create.
+func (u *EngagementOpportunityUpsertOne) UpdateDraftedReply() *EngagementOpportunityUpsertOne {
+	return u.Update(func(s *EngagementOpportunityUpsert) {
+		s.UpdateDraftedReply()
+	})
+}
+
+// ClearDraftedReply clears the value of the "drafted_reply" field.
+func (u *EngagementOpportunityUpsertOne) ClearDraftedReply() *EngagementOpportunityUpsertOne {
+	return u.Update(func(s *EngagementOpportunityUpsert) {
+		s.ClearDraftedReply()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *EngagementOpportunityUpsertOne) SetUpdatedAt(v time.Time) *EngagementOpportunityUpsertOne {
+	return u.Update(func(s *EngagementOpportunityUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *EngagementOpportunityUpsertOne) UpdateUpdatedAt() *EngagementOpportunityUpsertOne {
+	return u.Update(func(s *EngagementOpportunityUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *EngagementOpportunityUpsertOne) Exec(ctx context.Context) error {
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for EngagementOpportunityCreate.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *EngagementOpportunityUpsertOne) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// Exec executes the UPSERT query and returns the inserted/updated ID.
+func (u *EngagementOpportunityUpsertOne) ID(ctx context.Context) (id string, err error) {
+	if u.create.driver.Dialect() == dialect.MySQL {
+		// In case of "ON CONFLICT", there is no way to get back non-numeric ID
+		// fields from the database since MySQL does not support the RETURNING clause.
+		return id, errors.New("ent: EngagementOpportunityUpsertOne.ID is not supported by MySQL driver. Use EngagementOpportunityUpsertOne.Exec instead")
+	}
+	node, err := u.create.Save(ctx)
+	if err != nil {
+		return id, err
+	}
+	return node.ID, nil
+}
+
+// IDX is like ID, but panics if an error occurs.
+func (u *EngagementOpportunityUpsertOne) IDX(ctx context.Context) string {
+	id, err := u.ID(ctx)
+	if err != nil {
+		panic(err)
+	}
+	return id
+}
+
 // EngagementOpportunityCreateBulk is the builder for creating many EngagementOpportunity entities in bulk.
 type EngagementOpportunityCreateBulk struct {
 	config
 	err      error
 	builders []*EngagementOpportunityCreate
+	conflict []sql.ConflictOption
 }
 
 // Save creates the EngagementOpportunity entities in the database.
@@ -423,6 +942,7 @@ func (_c *EngagementOpportunityCreateBulk) Save(ctx context.Context) ([]*Engagem
 					_, err = mutators[i+1].Mutate(root, _c.builders[i+1].mutation)
 				} else {
 					spec := &sqlgraph.BatchCreateSpec{Nodes: specs}
+					spec.OnConflict = _c.conflict
 					// Invoke the actual operation on the latest mutation in the chain.
 					if err = sqlgraph.BatchCreate(ctx, _c.driver, spec); err != nil {
 						if sqlgraph.IsConstraintError(err) {
@@ -469,6 +989,322 @@ func (_c *EngagementOpportunityCreateBulk) Exec(ctx context.Context) error {
 // ExecX is like Exec, but panics if an error occurs.
 func (_c *EngagementOpportunityCreateBulk) ExecX(ctx context.Context) {
 	if err := _c.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.EngagementOpportunity.CreateBulk(builders...).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.EngagementOpportunityUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *EngagementOpportunityCreateBulk) OnConflict(opts ...sql.ConflictOption) *EngagementOpportunityUpsertBulk {
+	_c.conflict = opts
+	return &EngagementOpportunityUpsertBulk{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.EngagementOpportunity.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *EngagementOpportunityCreateBulk) OnConflictColumns(columns ...string) *EngagementOpportunityUpsertBulk {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &EngagementOpportunityUpsertBulk{
+		create: _c,
+	}
+}
+
+// EngagementOpportunityUpsertBulk is the builder for "upsert"-ing
+// a bulk of EngagementOpportunity nodes.
+type EngagementOpportunityUpsertBulk struct {
+	create *EngagementOpportunityCreateBulk
+}
+
+// UpdateNewValues updates the mutable fields using the new values that
+// were set on create. Using this option is equivalent to using:
+//
+//	client.EngagementOpportunity.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(engagementopportunity.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *EngagementOpportunityUpsertBulk) UpdateNewValues() *EngagementOpportunityUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		for _, b := range u.create.builders {
+			if _, exists := b.mutation.ID(); exists {
+				s.SetIgnore(engagementopportunity.FieldID)
+			}
+			if _, exists := b.mutation.OrganizationID(); exists {
+				s.SetIgnore(engagementopportunity.FieldOrganizationID)
+			}
+			if _, exists := b.mutation.DiscoveredAt(); exists {
+				s.SetIgnore(engagementopportunity.FieldDiscoveredAt)
+			}
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.EngagementOpportunity.Create().
+//		OnConflict(sql.ResolveWithIgnore()).
+//		Exec(ctx)
+func (u *EngagementOpportunityUpsertBulk) Ignore() *EngagementOpportunityUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *EngagementOpportunityUpsertBulk) DoNothing() *EngagementOpportunityUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the EngagementOpportunityCreateBulk.OnConflict
+// documentation for more info.
+func (u *EngagementOpportunityUpsertBulk) Update(set func(*EngagementOpportunityUpsert)) *EngagementOpportunityUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&EngagementOpportunityUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetSocialSetID sets the "social_set_id" field.
+func (u *EngagementOpportunityUpsertBulk) SetSocialSetID(v string) *EngagementOpportunityUpsertBulk {
+	return u.Update(func(s *EngagementOpportunityUpsert) {
+		s.SetSocialSetID(v)
+	})
+}
+
+// UpdateSocialSetID sets the "social_set_id" field to the value that was provided on create.
+func (u *EngagementOpportunityUpsertBulk) UpdateSocialSetID() *EngagementOpportunityUpsertBulk {
+	return u.Update(func(s *EngagementOpportunityUpsert) {
+		s.UpdateSocialSetID()
+	})
+}
+
+// ClearSocialSetID clears the value of the "social_set_id" field.
+func (u *EngagementOpportunityUpsertBulk) ClearSocialSetID() *EngagementOpportunityUpsertBulk {
+	return u.Update(func(s *EngagementOpportunityUpsert) {
+		s.ClearSocialSetID()
+	})
+}
+
+// SetTopicID sets the "topic_id" field.
+func (u *EngagementOpportunityUpsertBulk) SetTopicID(v string) *EngagementOpportunityUpsertBulk {
+	return u.Update(func(s *EngagementOpportunityUpsert) {
+		s.SetTopicID(v)
+	})
+}
+
+// UpdateTopicID sets the "topic_id" field to the value that was provided on create.
+func (u *EngagementOpportunityUpsertBulk) UpdateTopicID() *EngagementOpportunityUpsertBulk {
+	return u.Update(func(s *EngagementOpportunityUpsert) {
+		s.UpdateTopicID()
+	})
+}
+
+// ClearTopicID clears the value of the "topic_id" field.
+func (u *EngagementOpportunityUpsertBulk) ClearTopicID() *EngagementOpportunityUpsertBulk {
+	return u.Update(func(s *EngagementOpportunityUpsert) {
+		s.ClearTopicID()
+	})
+}
+
+// SetSource sets the "source" field.
+func (u *EngagementOpportunityUpsertBulk) SetSource(v string) *EngagementOpportunityUpsertBulk {
+	return u.Update(func(s *EngagementOpportunityUpsert) {
+		s.SetSource(v)
+	})
+}
+
+// UpdateSource sets the "source" field to the value that was provided on create.
+func (u *EngagementOpportunityUpsertBulk) UpdateSource() *EngagementOpportunityUpsertBulk {
+	return u.Update(func(s *EngagementOpportunityUpsert) {
+		s.UpdateSource()
+	})
+}
+
+// SetExternalID sets the "external_id" field.
+func (u *EngagementOpportunityUpsertBulk) SetExternalID(v string) *EngagementOpportunityUpsertBulk {
+	return u.Update(func(s *EngagementOpportunityUpsert) {
+		s.SetExternalID(v)
+	})
+}
+
+// UpdateExternalID sets the "external_id" field to the value that was provided on create.
+func (u *EngagementOpportunityUpsertBulk) UpdateExternalID() *EngagementOpportunityUpsertBulk {
+	return u.Update(func(s *EngagementOpportunityUpsert) {
+		s.UpdateExternalID()
+	})
+}
+
+// SetURL sets the "url" field.
+func (u *EngagementOpportunityUpsertBulk) SetURL(v string) *EngagementOpportunityUpsertBulk {
+	return u.Update(func(s *EngagementOpportunityUpsert) {
+		s.SetURL(v)
+	})
+}
+
+// UpdateURL sets the "url" field to the value that was provided on create.
+func (u *EngagementOpportunityUpsertBulk) UpdateURL() *EngagementOpportunityUpsertBulk {
+	return u.Update(func(s *EngagementOpportunityUpsert) {
+		s.UpdateURL()
+	})
+}
+
+// SetAuthorHandle sets the "author_handle" field.
+func (u *EngagementOpportunityUpsertBulk) SetAuthorHandle(v string) *EngagementOpportunityUpsertBulk {
+	return u.Update(func(s *EngagementOpportunityUpsert) {
+		s.SetAuthorHandle(v)
+	})
+}
+
+// UpdateAuthorHandle sets the "author_handle" field to the value that was provided on create.
+func (u *EngagementOpportunityUpsertBulk) UpdateAuthorHandle() *EngagementOpportunityUpsertBulk {
+	return u.Update(func(s *EngagementOpportunityUpsert) {
+		s.UpdateAuthorHandle()
+	})
+}
+
+// SetTitle sets the "title" field.
+func (u *EngagementOpportunityUpsertBulk) SetTitle(v string) *EngagementOpportunityUpsertBulk {
+	return u.Update(func(s *EngagementOpportunityUpsert) {
+		s.SetTitle(v)
+	})
+}
+
+// UpdateTitle sets the "title" field to the value that was provided on create.
+func (u *EngagementOpportunityUpsertBulk) UpdateTitle() *EngagementOpportunityUpsertBulk {
+	return u.Update(func(s *EngagementOpportunityUpsert) {
+		s.UpdateTitle()
+	})
+}
+
+// SetExcerpt sets the "excerpt" field.
+func (u *EngagementOpportunityUpsertBulk) SetExcerpt(v string) *EngagementOpportunityUpsertBulk {
+	return u.Update(func(s *EngagementOpportunityUpsert) {
+		s.SetExcerpt(v)
+	})
+}
+
+// UpdateExcerpt sets the "excerpt" field to the value that was provided on create.
+func (u *EngagementOpportunityUpsertBulk) UpdateExcerpt() *EngagementOpportunityUpsertBulk {
+	return u.Update(func(s *EngagementOpportunityUpsert) {
+		s.UpdateExcerpt()
+	})
+}
+
+// SetRelevanceScore sets the "relevance_score" field.
+func (u *EngagementOpportunityUpsertBulk) SetRelevanceScore(v int) *EngagementOpportunityUpsertBulk {
+	return u.Update(func(s *EngagementOpportunityUpsert) {
+		s.SetRelevanceScore(v)
+	})
+}
+
+// AddRelevanceScore adds v to the "relevance_score" field.
+func (u *EngagementOpportunityUpsertBulk) AddRelevanceScore(v int) *EngagementOpportunityUpsertBulk {
+	return u.Update(func(s *EngagementOpportunityUpsert) {
+		s.AddRelevanceScore(v)
+	})
+}
+
+// UpdateRelevanceScore sets the "relevance_score" field to the value that was provided on create.
+func (u *EngagementOpportunityUpsertBulk) UpdateRelevanceScore() *EngagementOpportunityUpsertBulk {
+	return u.Update(func(s *EngagementOpportunityUpsert) {
+		s.UpdateRelevanceScore()
+	})
+}
+
+// SetStatus sets the "status" field.
+func (u *EngagementOpportunityUpsertBulk) SetStatus(v engagementopportunity.Status) *EngagementOpportunityUpsertBulk {
+	return u.Update(func(s *EngagementOpportunityUpsert) {
+		s.SetStatus(v)
+	})
+}
+
+// UpdateStatus sets the "status" field to the value that was provided on create.
+func (u *EngagementOpportunityUpsertBulk) UpdateStatus() *EngagementOpportunityUpsertBulk {
+	return u.Update(func(s *EngagementOpportunityUpsert) {
+		s.UpdateStatus()
+	})
+}
+
+// SetDraftedReply sets the "drafted_reply" field.
+func (u *EngagementOpportunityUpsertBulk) SetDraftedReply(v string) *EngagementOpportunityUpsertBulk {
+	return u.Update(func(s *EngagementOpportunityUpsert) {
+		s.SetDraftedReply(v)
+	})
+}
+
+// UpdateDraftedReply sets the "drafted_reply" field to the value that was provided on create.
+func (u *EngagementOpportunityUpsertBulk) UpdateDraftedReply() *EngagementOpportunityUpsertBulk {
+	return u.Update(func(s *EngagementOpportunityUpsert) {
+		s.UpdateDraftedReply()
+	})
+}
+
+// ClearDraftedReply clears the value of the "drafted_reply" field.
+func (u *EngagementOpportunityUpsertBulk) ClearDraftedReply() *EngagementOpportunityUpsertBulk {
+	return u.Update(func(s *EngagementOpportunityUpsert) {
+		s.ClearDraftedReply()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *EngagementOpportunityUpsertBulk) SetUpdatedAt(v time.Time) *EngagementOpportunityUpsertBulk {
+	return u.Update(func(s *EngagementOpportunityUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *EngagementOpportunityUpsertBulk) UpdateUpdatedAt() *EngagementOpportunityUpsertBulk {
+	return u.Update(func(s *EngagementOpportunityUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *EngagementOpportunityUpsertBulk) Exec(ctx context.Context) error {
+	if u.create.err != nil {
+		return u.create.err
+	}
+	for i, b := range u.create.builders {
+		if len(b.conflict) != 0 {
+			return fmt.Errorf("ent: OnConflict was set for builder %d. Set it on the EngagementOpportunityCreateBulk instead", i)
+		}
+	}
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for EngagementOpportunityCreateBulk.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *EngagementOpportunityUpsertBulk) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
 		panic(err)
 	}
 }

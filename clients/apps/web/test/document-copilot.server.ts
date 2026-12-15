@@ -150,7 +150,7 @@ test('completeDocumentText sets maxOutputTokens, deduplicates concurrent context
 
     const contextCallsAfterWarm = backend.calls.filter((p) => !p.includes('quota')).length
 
-    // Warm request hits TTL cache; whitespace-only completion falls back to '0'.
+    // Warm request hits TTL cache; whitespace-only completion returns empty string (never literal '0').
     nextText = '   '
     const blank = await completeDocumentText(
       accessA,
@@ -158,7 +158,7 @@ test('completeDocumentText sets maxOutputTokens, deduplicates concurrent context
       { channel: 'x', draftId: 'draft_1' },
       { model }
     )
-    assert.equal(blank.text, '0')
+    assert.equal(blank.text, '')
     assert.equal(backend.calls.filter((p) => !p.includes('quota')).length, contextCallsAfterWarm)
 
     // Different user, org, draft, and channel each miss the cache (isolation).

@@ -85,7 +85,7 @@ type fixture struct {
 func setup(t *testing.T, providers ...string) *fixture {
 	t.Helper()
 	client := dbtest.Open(t)
-	ctx := context.Background()
+	ctx := dbtest.SystemContext("test:integration")
 	f := &fixture{ctx: ctx, client: client, notifications: &fakeNotifications{}, providers: map[string]*fakeProvider{}}
 	var list []integrations.Provider
 	for _, id := range providers {

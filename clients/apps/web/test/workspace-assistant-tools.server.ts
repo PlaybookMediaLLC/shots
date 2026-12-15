@@ -397,11 +397,15 @@ test('getIdealCustomerProfile, listBrandKits, and searchWorkspaceAssets expose w
   assert.ok(state.known.has('/library'))
 })
 
-test('a viewer cannot draft a capture recipe, and a plan without posts reads no analytics', async (t) => {
+test('a viewer or creator cannot draft a capture recipe (requires workspace:update), and a plan without posts reads no analytics', async (t) => {
   const { asked } = mockFeatures(t, [])
   const { tools } = setup('viewer')
   const recipe = await tools.proposeCaptureRecipe.execute({}, options)
   assert.equal(recipe.ok, false)
+  const creator = setup('creator')
+  const creatorRecipe = await creator.tools.proposeCaptureRecipe.execute({}, options)
+  assert.equal(creatorRecipe.ok, false)
+  assert.equal((creatorRecipe as { code?: string }).code, 'DENIED')
   const analytics = await tools.getSocialAnalyticsSummary.execute({ days: 28 }, options)
   assert.equal(analytics.ok, false)
   // The refused recipe asked the backend nothing.

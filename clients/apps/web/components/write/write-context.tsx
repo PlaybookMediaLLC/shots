@@ -76,6 +76,8 @@ type WriteContextValue = {
   draftCommandsRef: React.MutableRefObject<DraftCommand[]>
   /** Archives or restores the open draft through its composer, which keeps its version. */
   archiveRef: React.MutableRefObject<((status: 'draft' | 'archived') => Promise<void>) | null>
+  /** Syncs the mounted composer after an external rail/bulk mutation updates the active draft. */
+  syncActiveRef: React.MutableRefObject<((saved?: DraftWire) => Promise<void> | void) | null>
   /** The open editor's commands (composer/commands.tsx), for the command palette. */
   editorCommandsRef: React.MutableRefObject<(() => EditorCommandEntry[]) | null>
   /** Save the open draft and start a blank one on its accounts (Save draft & new). */
@@ -147,6 +149,7 @@ export function WriteProvider({
   const openPreviewRef = React.useRef<(() => void) | null>(null)
   const draftCommandsRef = React.useRef<DraftCommand[]>([])
   const archiveRef = React.useRef<((status: 'draft' | 'archived') => Promise<void>) | null>(null)
+  const syncActiveRef = React.useRef<((saved?: DraftWire) => Promise<void> | void) | null>(null)
   const editorCommandsRef = React.useRef<(() => EditorCommandEntry[]) | null>(null)
   const nextDraftRef = React.useRef<(() => void) | null>(null)
   React.useEffect(() => registerNavigationGuard(() => beforeLeaveRef.current?.()), [])
@@ -440,6 +443,7 @@ export function WriteProvider({
       draftCommandsRef,
       openPreviewRef,
       archiveRef,
+      syncActiveRef,
       editorCommandsRef,
       nextDraftRef,
       hideDraft,

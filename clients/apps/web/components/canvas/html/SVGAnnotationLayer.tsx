@@ -769,7 +769,7 @@ export function SVGAnnotationLayer({
         x={0} y={0} width={canvasW} height={canvasH}
         fill="transparent"
         style={{
-          pointerEvents: isToolActive || selectedId ? 'auto' : 'none',
+          pointerEvents: isToolActive ? 'auto' : 'none',
           cursor: isToolActive ? 'crosshair' : 'default',
         }}
         onPointerDown={(e) => {

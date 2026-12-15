@@ -18,8 +18,9 @@ import (
 // StoreReviewCommentUpdate is the builder for updating StoreReviewComment entities.
 type StoreReviewCommentUpdate struct {
 	config
-	hooks    []Hook
-	mutation *StoreReviewCommentMutation
+	hooks     []Hook
+	mutation  *StoreReviewCommentMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the StoreReviewCommentUpdate builder.
@@ -216,6 +217,12 @@ func (_u *StoreReviewCommentUpdate) ExecX(ctx context.Context) {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *StoreReviewCommentUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *StoreReviewCommentUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *StoreReviewCommentUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	_spec := sqlgraph.NewUpdateSpec(storereviewcomment.Table, storereviewcomment.Columns, sqlgraph.NewFieldSpec(storereviewcomment.FieldID, field.TypeString))
 	if ps := _u.mutation.predicates; len(ps) > 0 {
@@ -270,6 +277,7 @@ func (_u *StoreReviewCommentUpdate) sqlSave(ctx context.Context) (_node int, err
 	if _u.mutation.ResolvedByUserIDCleared() {
 		_spec.ClearField(storereviewcomment.FieldResolvedByUserID, field.TypeString)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{storereviewcomment.Label}
@@ -285,9 +293,10 @@ func (_u *StoreReviewCommentUpdate) sqlSave(ctx context.Context) (_node int, err
 // StoreReviewCommentUpdateOne is the builder for updating a single StoreReviewComment entity.
 type StoreReviewCommentUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *StoreReviewCommentMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *StoreReviewCommentMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // SetX sets the "x" field.
@@ -491,6 +500,12 @@ func (_u *StoreReviewCommentUpdateOne) ExecX(ctx context.Context) {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *StoreReviewCommentUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *StoreReviewCommentUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *StoreReviewCommentUpdateOne) sqlSave(ctx context.Context) (_node *StoreReviewComment, err error) {
 	_spec := sqlgraph.NewUpdateSpec(storereviewcomment.Table, storereviewcomment.Columns, sqlgraph.NewFieldSpec(storereviewcomment.FieldID, field.TypeString))
 	id, ok := _u.mutation.ID()
@@ -562,6 +577,7 @@ func (_u *StoreReviewCommentUpdateOne) sqlSave(ctx context.Context) (_node *Stor
 	if _u.mutation.ResolvedByUserIDCleared() {
 		_spec.ClearField(storereviewcomment.FieldResolvedByUserID, field.TypeString)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &StoreReviewComment{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

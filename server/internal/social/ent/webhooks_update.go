@@ -31,20 +31,6 @@ func (_u *WebhooksUpdate) Where(ps ...predicate.Webhooks) *WebhooksUpdate {
 	return _u
 }
 
-// SetName sets the "name" field.
-func (_u *WebhooksUpdate) SetName(v string) *WebhooksUpdate {
-	_u.mutation.SetName(v)
-	return _u
-}
-
-// SetNillableName sets the "name" field if the given value is not nil.
-func (_u *WebhooksUpdate) SetNillableName(v *string) *WebhooksUpdate {
-	if v != nil {
-		_u.SetName(*v)
-	}
-	return _u
-}
-
 // SetOrganizationID sets the "organization_id" field.
 func (_u *WebhooksUpdate) SetOrganizationID(v string) *WebhooksUpdate {
 	_u.mutation.SetOrganizationID(v)
@@ -59,17 +45,9 @@ func (_u *WebhooksUpdate) SetNillableOrganizationID(v *string) *WebhooksUpdate {
 	return _u
 }
 
-// SetURL sets the "url" field.
-func (_u *WebhooksUpdate) SetURL(v string) *WebhooksUpdate {
-	_u.mutation.SetURL(v)
-	return _u
-}
-
-// SetNillableURL sets the "url" field if the given value is not nil.
-func (_u *WebhooksUpdate) SetNillableURL(v *string) *WebhooksUpdate {
-	if v != nil {
-		_u.SetURL(*v)
-	}
+// SetUpdatedAt sets the "updated_at" field.
+func (_u *WebhooksUpdate) SetUpdatedAt(v time.Time) *WebhooksUpdate {
+	_u.mutation.SetUpdatedAt(v)
 	return _u
 }
 
@@ -93,9 +71,31 @@ func (_u *WebhooksUpdate) ClearDeletedAt() *WebhooksUpdate {
 	return _u
 }
 
-// SetUpdatedAt sets the "updated_at" field.
-func (_u *WebhooksUpdate) SetUpdatedAt(v time.Time) *WebhooksUpdate {
-	_u.mutation.SetUpdatedAt(v)
+// SetName sets the "name" field.
+func (_u *WebhooksUpdate) SetName(v string) *WebhooksUpdate {
+	_u.mutation.SetName(v)
+	return _u
+}
+
+// SetNillableName sets the "name" field if the given value is not nil.
+func (_u *WebhooksUpdate) SetNillableName(v *string) *WebhooksUpdate {
+	if v != nil {
+		_u.SetName(*v)
+	}
+	return _u
+}
+
+// SetURL sets the "url" field.
+func (_u *WebhooksUpdate) SetURL(v string) *WebhooksUpdate {
+	_u.mutation.SetURL(v)
+	return _u
+}
+
+// SetNillableURL sets the "url" field if the given value is not nil.
+func (_u *WebhooksUpdate) SetNillableURL(v *string) *WebhooksUpdate {
+	if v != nil {
+		_u.SetURL(*v)
+	}
 	return _u
 }
 
@@ -153,7 +153,9 @@ func (_u *WebhooksUpdate) ClearOrganization() *WebhooksUpdate {
 
 // Save executes the query and returns the number of nodes affected by the update operation.
 func (_u *WebhooksUpdate) Save(ctx context.Context) (int, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return 0, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -180,11 +182,15 @@ func (_u *WebhooksUpdate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *WebhooksUpdate) defaults() {
+func (_u *WebhooksUpdate) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if webhooks.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized webhooks.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := webhooks.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -213,11 +219,8 @@ func (_u *WebhooksUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 			}
 		}
 	}
-	if value, ok := _u.mutation.Name(); ok {
-		_spec.SetField(webhooks.FieldName, field.TypeString, value)
-	}
-	if value, ok := _u.mutation.URL(); ok {
-		_spec.SetField(webhooks.FieldURL, field.TypeString, value)
+	if value, ok := _u.mutation.UpdatedAt(); ok {
+		_spec.SetField(webhooks.FieldUpdatedAt, field.TypeTime, value)
 	}
 	if value, ok := _u.mutation.DeletedAt(); ok {
 		_spec.SetField(webhooks.FieldDeletedAt, field.TypeTime, value)
@@ -225,8 +228,11 @@ func (_u *WebhooksUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	if _u.mutation.DeletedAtCleared() {
 		_spec.ClearField(webhooks.FieldDeletedAt, field.TypeTime)
 	}
-	if value, ok := _u.mutation.UpdatedAt(); ok {
-		_spec.SetField(webhooks.FieldUpdatedAt, field.TypeTime, value)
+	if value, ok := _u.mutation.Name(); ok {
+		_spec.SetField(webhooks.FieldName, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.URL(); ok {
+		_spec.SetField(webhooks.FieldURL, field.TypeString, value)
 	}
 	if _u.mutation.IntegrationListCleared() {
 		edge := &sqlgraph.EdgeSpec{
@@ -324,20 +330,6 @@ type WebhooksUpdateOne struct {
 	modifiers []func(*sql.UpdateBuilder)
 }
 
-// SetName sets the "name" field.
-func (_u *WebhooksUpdateOne) SetName(v string) *WebhooksUpdateOne {
-	_u.mutation.SetName(v)
-	return _u
-}
-
-// SetNillableName sets the "name" field if the given value is not nil.
-func (_u *WebhooksUpdateOne) SetNillableName(v *string) *WebhooksUpdateOne {
-	if v != nil {
-		_u.SetName(*v)
-	}
-	return _u
-}
-
 // SetOrganizationID sets the "organization_id" field.
 func (_u *WebhooksUpdateOne) SetOrganizationID(v string) *WebhooksUpdateOne {
 	_u.mutation.SetOrganizationID(v)
@@ -352,17 +344,9 @@ func (_u *WebhooksUpdateOne) SetNillableOrganizationID(v *string) *WebhooksUpdat
 	return _u
 }
 
-// SetURL sets the "url" field.
-func (_u *WebhooksUpdateOne) SetURL(v string) *WebhooksUpdateOne {
-	_u.mutation.SetURL(v)
-	return _u
-}
-
-// SetNillableURL sets the "url" field if the given value is not nil.
-func (_u *WebhooksUpdateOne) SetNillableURL(v *string) *WebhooksUpdateOne {
-	if v != nil {
-		_u.SetURL(*v)
-	}
+// SetUpdatedAt sets the "updated_at" field.
+func (_u *WebhooksUpdateOne) SetUpdatedAt(v time.Time) *WebhooksUpdateOne {
+	_u.mutation.SetUpdatedAt(v)
 	return _u
 }
 
@@ -386,9 +370,31 @@ func (_u *WebhooksUpdateOne) ClearDeletedAt() *WebhooksUpdateOne {
 	return _u
 }
 
-// SetUpdatedAt sets the "updated_at" field.
-func (_u *WebhooksUpdateOne) SetUpdatedAt(v time.Time) *WebhooksUpdateOne {
-	_u.mutation.SetUpdatedAt(v)
+// SetName sets the "name" field.
+func (_u *WebhooksUpdateOne) SetName(v string) *WebhooksUpdateOne {
+	_u.mutation.SetName(v)
+	return _u
+}
+
+// SetNillableName sets the "name" field if the given value is not nil.
+func (_u *WebhooksUpdateOne) SetNillableName(v *string) *WebhooksUpdateOne {
+	if v != nil {
+		_u.SetName(*v)
+	}
+	return _u
+}
+
+// SetURL sets the "url" field.
+func (_u *WebhooksUpdateOne) SetURL(v string) *WebhooksUpdateOne {
+	_u.mutation.SetURL(v)
+	return _u
+}
+
+// SetNillableURL sets the "url" field if the given value is not nil.
+func (_u *WebhooksUpdateOne) SetNillableURL(v *string) *WebhooksUpdateOne {
+	if v != nil {
+		_u.SetURL(*v)
+	}
 	return _u
 }
 
@@ -459,7 +465,9 @@ func (_u *WebhooksUpdateOne) Select(field string, fields ...string) *WebhooksUpd
 
 // Save executes the query and returns the updated Webhooks entity.
 func (_u *WebhooksUpdateOne) Save(ctx context.Context) (*Webhooks, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -486,11 +494,15 @@ func (_u *WebhooksUpdateOne) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *WebhooksUpdateOne) defaults() {
+func (_u *WebhooksUpdateOne) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if webhooks.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized webhooks.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := webhooks.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -536,11 +548,8 @@ func (_u *WebhooksUpdateOne) sqlSave(ctx context.Context) (_node *Webhooks, err 
 			}
 		}
 	}
-	if value, ok := _u.mutation.Name(); ok {
-		_spec.SetField(webhooks.FieldName, field.TypeString, value)
-	}
-	if value, ok := _u.mutation.URL(); ok {
-		_spec.SetField(webhooks.FieldURL, field.TypeString, value)
+	if value, ok := _u.mutation.UpdatedAt(); ok {
+		_spec.SetField(webhooks.FieldUpdatedAt, field.TypeTime, value)
 	}
 	if value, ok := _u.mutation.DeletedAt(); ok {
 		_spec.SetField(webhooks.FieldDeletedAt, field.TypeTime, value)
@@ -548,8 +557,11 @@ func (_u *WebhooksUpdateOne) sqlSave(ctx context.Context) (_node *Webhooks, err 
 	if _u.mutation.DeletedAtCleared() {
 		_spec.ClearField(webhooks.FieldDeletedAt, field.TypeTime)
 	}
-	if value, ok := _u.mutation.UpdatedAt(); ok {
-		_spec.SetField(webhooks.FieldUpdatedAt, field.TypeTime, value)
+	if value, ok := _u.mutation.Name(); ok {
+		_spec.SetField(webhooks.FieldName, field.TypeString, value)
+	}
+	if value, ok := _u.mutation.URL(); ok {
+		_spec.SetField(webhooks.FieldURL, field.TypeString, value)
 	}
 	if _u.mutation.IntegrationListCleared() {
 		edge := &sqlgraph.EdgeSpec{

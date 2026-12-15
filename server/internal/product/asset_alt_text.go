@@ -23,6 +23,7 @@ type AssetAltText struct {
 // SetAssetAltText describes one of the workspace's images (RFC 025). The
 // description goes out with the image wherever it is posted; empty clears it.
 func (c *Configuration) SetAssetAltText(ctx context.Context, actor Actor, assetID, altText string) (*AssetAltText, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeContentDrafts(ctx, actor, true); err != nil {
 		return nil, err
 	}

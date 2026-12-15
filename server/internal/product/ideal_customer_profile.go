@@ -120,6 +120,7 @@ func normalizeIdealCustomerProfileInput(input *UpsertIdealCustomerProfileInput) 
 
 // GetIdealCustomerProfile returns the workspace's ICP, or nil before one exists.
 func (c *Configuration) GetIdealCustomerProfile(ctx context.Context, actor Actor) (*IdealCustomerProfileRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.AuthorizeRead(ctx, actor); err != nil {
 		return nil, err
 	}
@@ -137,6 +138,7 @@ func (c *Configuration) GetIdealCustomerProfile(ctx context.Context, actor Actor
 // (owner or admin). A manual change locks each field it changes; an automated
 // change skips locked fields and audits the skip.
 func (c *Configuration) UpsertIdealCustomerProfile(ctx context.Context, actor Actor, input UpsertIdealCustomerProfileInput) (*IdealCustomerProfileRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeRoles(ctx, actor, "owner", "admin"); err != nil {
 		return nil, err
 	}

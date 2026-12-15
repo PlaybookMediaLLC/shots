@@ -132,7 +132,9 @@ func (_c *GitHubCreate) Mutation() *GitHubMutation {
 
 // Save creates the GitHub in the database.
 func (_c *GitHubCreate) Save(ctx context.Context) (*GitHub, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -159,19 +161,29 @@ func (_c *GitHubCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *GitHubCreate) defaults() {
+func (_c *GitHubCreate) defaults() error {
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if github.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized github.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := github.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
 	if _, ok := _c.mutation.UpdatedAt(); !ok {
+		if github.DefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized github.DefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := github.DefaultUpdatedAt()
 		_c.mutation.SetUpdatedAt(v)
 	}
 	if _, ok := _c.mutation.ID(); !ok {
+		if github.DefaultID == nil {
+			return fmt.Errorf("ent: uninitialized github.DefaultID (forgotten import ent/runtime?)")
+		}
 		v := github.DefaultID()
 		_c.mutation.SetID(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.

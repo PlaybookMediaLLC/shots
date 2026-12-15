@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"entgo.io/ent/dialect/sql"
+	"entgo.io/ent/dialect/sql/sqlgraph"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/predicate"
 )
 
@@ -1057,6 +1058,75 @@ func UpdatedAtLT(v time.Time) predicate.VoiceNote {
 // UpdatedAtLTE applies the LTE predicate on the "updated_at" field.
 func UpdatedAtLTE(v time.Time) predicate.VoiceNote {
 	return predicate.VoiceNote(sql.FieldLTE(FieldUpdatedAt, v))
+}
+
+// HasTranscriptRevisions applies the HasEdge predicate on the "transcript_revisions" edge.
+func HasTranscriptRevisions() predicate.VoiceNote {
+	return predicate.VoiceNote(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, TranscriptRevisionsTable, TranscriptRevisionsColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasTranscriptRevisionsWith applies the HasEdge predicate on the "transcript_revisions" edge with a given conditions (other predicates).
+func HasTranscriptRevisionsWith(preds ...predicate.VoiceTranscriptRevision) predicate.VoiceNote {
+	return predicate.VoiceNote(func(s *sql.Selector) {
+		step := newTranscriptRevisionsStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
+}
+
+// HasCurrentTranscriptRevision applies the HasEdge predicate on the "current_transcript_revision" edge.
+func HasCurrentTranscriptRevision() predicate.VoiceNote {
+	return predicate.VoiceNote(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, false, CurrentTranscriptRevisionTable, CurrentTranscriptRevisionColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasCurrentTranscriptRevisionWith applies the HasEdge predicate on the "current_transcript_revision" edge with a given conditions (other predicates).
+func HasCurrentTranscriptRevisionWith(preds ...predicate.VoiceTranscriptRevision) predicate.VoiceNote {
+	return predicate.VoiceNote(func(s *sql.Selector) {
+		step := newCurrentTranscriptRevisionStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
+}
+
+// HasAudioRuns applies the HasEdge predicate on the "audio_runs" edge.
+func HasAudioRuns() predicate.VoiceNote {
+	return predicate.VoiceNote(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, AudioRunsTable, AudioRunsColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasAudioRunsWith applies the HasEdge predicate on the "audio_runs" edge with a given conditions (other predicates).
+func HasAudioRunsWith(preds ...predicate.VoiceAudioRun) predicate.VoiceNote {
+	return predicate.VoiceNote(func(s *sql.Selector) {
+		step := newAudioRunsStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
 }
 
 // And groups predicates with the AND operator between them.

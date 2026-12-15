@@ -77,6 +77,7 @@ type ReleaseLineageHistory struct {
 
 // History remains readable when readiness writes are disabled or the release is an alias.
 func (c *Configuration) GetReleaseLineage(ctx context.Context, actor Actor, id, cursor string) (*ReleaseLineageHistory, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if !qualificationID(id) || cursor != "" && !qualificationID(cursor) {
 		return nil, ErrInvalidInput
 	}
@@ -341,6 +342,7 @@ func appendReleaseLineage(ctx context.Context, tx *ent.Tx, actor Actor, operatio
 }
 
 func (c *Configuration) MergeRelease(ctx context.Context, actor Actor, id, key string, input MergeReleaseInput) (*ReleaseLineageResult, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if !actor.IsSession() {
 		return nil, publishing.ErrForbidden
 	}
@@ -396,6 +398,7 @@ func (c *Configuration) MergeRelease(ctx context.Context, actor Actor, id, key s
 }
 
 func (c *Configuration) SplitRelease(ctx context.Context, actor Actor, id, key string, input SplitReleaseInput) (*ReleaseLineageResult, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if !actor.IsSession() {
 		return nil, publishing.ErrForbidden
 	}

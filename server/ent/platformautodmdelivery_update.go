@@ -18,8 +18,9 @@ import (
 // PlatformAutoDMDeliveryUpdate is the builder for updating PlatformAutoDMDelivery entities.
 type PlatformAutoDMDeliveryUpdate struct {
 	config
-	hooks    []Hook
-	mutation *PlatformAutoDMDeliveryMutation
+	hooks     []Hook
+	mutation  *PlatformAutoDMDeliveryMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the PlatformAutoDMDeliveryUpdate builder.
@@ -168,6 +169,12 @@ func (_u *PlatformAutoDMDeliveryUpdate) check() error {
 	return nil
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *PlatformAutoDMDeliveryUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *PlatformAutoDMDeliveryUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *PlatformAutoDMDeliveryUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	if err := _u.check(); err != nil {
 		return _node, err
@@ -201,6 +208,7 @@ func (_u *PlatformAutoDMDeliveryUpdate) sqlSave(ctx context.Context) (_node int,
 	if value, ok := _u.mutation.CreatedAt(); ok {
 		_spec.SetField(platformautodmdelivery.FieldCreatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{platformautodmdelivery.Label}
@@ -216,9 +224,10 @@ func (_u *PlatformAutoDMDeliveryUpdate) sqlSave(ctx context.Context) (_node int,
 // PlatformAutoDMDeliveryUpdateOne is the builder for updating a single PlatformAutoDMDelivery entity.
 type PlatformAutoDMDeliveryUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *PlatformAutoDMDeliveryMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *PlatformAutoDMDeliveryMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // SetOrganizationID sets the "organization_id" field.
@@ -374,6 +383,12 @@ func (_u *PlatformAutoDMDeliveryUpdateOne) check() error {
 	return nil
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *PlatformAutoDMDeliveryUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *PlatformAutoDMDeliveryUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *PlatformAutoDMDeliveryUpdateOne) sqlSave(ctx context.Context) (_node *PlatformAutoDMDelivery, err error) {
 	if err := _u.check(); err != nil {
 		return _node, err
@@ -424,6 +439,7 @@ func (_u *PlatformAutoDMDeliveryUpdateOne) sqlSave(ctx context.Context) (_node *
 	if value, ok := _u.mutation.CreatedAt(); ok {
 		_spec.SetField(platformautodmdelivery.FieldCreatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &PlatformAutoDMDelivery{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

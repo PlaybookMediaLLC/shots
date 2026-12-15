@@ -18,8 +18,9 @@ import (
 // VoiceMemberSettingsUpdate is the builder for updating VoiceMemberSettings entities.
 type VoiceMemberSettingsUpdate struct {
 	config
-	hooks    []Hook
-	mutation *VoiceMemberSettingsMutation
+	hooks     []Hook
+	mutation  *VoiceMemberSettingsMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the VoiceMemberSettingsUpdate builder.
@@ -75,7 +76,9 @@ func (_u *VoiceMemberSettingsUpdate) Mutation() *VoiceMemberSettingsMutation {
 
 // Save executes the query and returns the number of nodes affected by the update operation.
 func (_u *VoiceMemberSettingsUpdate) Save(ctx context.Context) (int, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return 0, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -102,11 +105,21 @@ func (_u *VoiceMemberSettingsUpdate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *VoiceMemberSettingsUpdate) defaults() {
+func (_u *VoiceMemberSettingsUpdate) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if voicemembersettings.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized voicemembersettings.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := voicemembersettings.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
+}
+
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *VoiceMemberSettingsUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *VoiceMemberSettingsUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
 }
 
 func (_u *VoiceMemberSettingsUpdate) sqlSave(ctx context.Context) (_node int, err error) {
@@ -130,6 +143,7 @@ func (_u *VoiceMemberSettingsUpdate) sqlSave(ctx context.Context) (_node int, er
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(voicemembersettings.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{voicemembersettings.Label}
@@ -145,9 +159,10 @@ func (_u *VoiceMemberSettingsUpdate) sqlSave(ctx context.Context) (_node int, er
 // VoiceMemberSettingsUpdateOne is the builder for updating a single VoiceMemberSettings entity.
 type VoiceMemberSettingsUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *VoiceMemberSettingsMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *VoiceMemberSettingsMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // SetRemoteTextConsentAt sets the "remote_text_consent_at" field.
@@ -210,7 +225,9 @@ func (_u *VoiceMemberSettingsUpdateOne) Select(field string, fields ...string) *
 
 // Save executes the query and returns the updated VoiceMemberSettings entity.
 func (_u *VoiceMemberSettingsUpdateOne) Save(ctx context.Context) (*VoiceMemberSettings, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -237,11 +254,21 @@ func (_u *VoiceMemberSettingsUpdateOne) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *VoiceMemberSettingsUpdateOne) defaults() {
+func (_u *VoiceMemberSettingsUpdateOne) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if voicemembersettings.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized voicemembersettings.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := voicemembersettings.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
+}
+
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *VoiceMemberSettingsUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *VoiceMemberSettingsUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
 }
 
 func (_u *VoiceMemberSettingsUpdateOne) sqlSave(ctx context.Context) (_node *VoiceMemberSettings, err error) {
@@ -282,6 +309,7 @@ func (_u *VoiceMemberSettingsUpdateOne) sqlSave(ctx context.Context) (_node *Voi
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(voicemembersettings.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &VoiceMemberSettings{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

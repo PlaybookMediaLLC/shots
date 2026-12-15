@@ -809,16 +809,19 @@ export default function ClientCanvas({
       return;
     }
 
+    let cancelled = false;
     const img = new window.Image();
     img.crossOrigin = "anonymous";
 
     // An image that never loads is dropped so the upload state shows again.
     const dropBrokenImage = () => {
+      if (cancelled) return;
       setLoadError(true);
       if (hasSourceImage) useImageStore.getState().setUploadedImageUrl(null, null);
     };
 
     const timeoutId = setTimeout(() => {
+      if (cancelled) return;
       if (!img.complete) {
         console.warn("Image load timeout");
         dropBrokenImage();
@@ -826,11 +829,13 @@ export default function ClientCanvas({
     }, 10000);
 
     img.onload = () => {
+      if (cancelled) return;
       clearTimeout(timeoutId);
       setImage(img);
     };
 
     img.onerror = () => {
+      if (cancelled) return;
       clearTimeout(timeoutId);
       console.warn("Image load error");
       dropBrokenImage();
@@ -841,7 +846,10 @@ export default function ClientCanvas({
       : "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='1600' height='1200'/%3E";
 
     return () => {
+      cancelled = true;
       clearTimeout(timeoutId);
+      img.onload = null;
+      img.onerror = null;
     };
   }, [embedded, hasContent, hasSourceImage, uploadedImageUrl]);
 

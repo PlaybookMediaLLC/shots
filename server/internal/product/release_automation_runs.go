@@ -115,6 +115,7 @@ type AutomationHistoryFilter struct {
 var automationRunStatuses = []string{"queued", "running", "succeeded", "skipped", "failed", "needs_attention", "cancelled"}
 
 func (c *Configuration) ListAutomationHistory(ctx context.Context, actor Actor, filter AutomationHistoryFilter) ([]AutomationHistoryItem, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.AuthorizeRead(ctx, actor); err != nil {
 		return nil, err
 	}
@@ -279,6 +280,7 @@ func (c *Configuration) attachLastRuns(ctx context.Context, org string, definiti
 }
 
 func (c *Configuration) GetAutomationRun(ctx context.Context, actor Actor, id string) (*AutomationRunDetail, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.AuthorizeRead(ctx, actor); err != nil {
 		return nil, err
 	}
@@ -330,6 +332,7 @@ func (c *Configuration) automationAttempt(ctx context.Context, org, id string, a
 }
 
 func (c *Configuration) DisableReleaseAutomation(ctx context.Context, actor Actor, id string, revision int) error {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeAutomationAdmin(ctx, actor); err != nil {
 		return err
 	}
@@ -370,6 +373,7 @@ func (c *Configuration) DisableReleaseAutomation(ctx context.Context, actor Acto
 // ArchiveReleaseAutomation hides a definition and cancels pending work while retaining history.
 // Restoring leaves the definition inactive; activation is always explicit.
 func (c *Configuration) ArchiveReleaseAutomation(ctx context.Context, actor Actor, id string, revision int, archived bool) error {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeAutomationAdmin(ctx, actor); err != nil {
 		return err
 	}
@@ -417,6 +421,7 @@ func (c *Configuration) ArchiveReleaseAutomation(ctx context.Context, actor Acto
 // A branch changes which pull-request base the source watches for new events;
 // an empty branch watches the repository's default branch.
 func (c *Configuration) SetReleaseAutomationMode(ctx context.Context, actor Actor, sourceID string, enabled bool, collectUnmatched *bool, branch *string) error {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeAutomationAdmin(ctx, actor); err != nil {
 		return err
 	}
@@ -494,6 +499,7 @@ func cancelAutomationRuns(ctx context.Context, tx *ent.Tx, org, sourceID string,
 
 // StopWatchingAutomationSource revokes only this workspace's source selection.
 func (c *Configuration) StopWatchingAutomationSource(ctx context.Context, actor Actor, id string) error {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeAutomationAdmin(ctx, actor); err != nil {
 		return err
 	}
@@ -532,6 +538,7 @@ func requestAutomationCancel(ctx context.Context, tx *ent.Tx, run *ent.ReleaseAu
 }
 
 func (c *Configuration) CancelReleaseAutomationRun(ctx context.Context, actor Actor, id string) error {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeAutomationAdmin(ctx, actor); err != nil {
 		return err
 	}
@@ -557,6 +564,7 @@ func (c *Configuration) CancelReleaseAutomationRun(ctx context.Context, actor Ac
 }
 
 func (c *Configuration) RetryReleaseAutomationRun(ctx context.Context, actor Actor, id string) error {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeAutomationAdmin(ctx, actor); err != nil {
 		return err
 	}
@@ -664,6 +672,7 @@ func (c *Configuration) dispatchReleaseAutomation(ctx context.Context, org, id s
 }
 
 func (c *Configuration) FinishReleaseAutomation(ctx context.Context, org, id, status, code, reason string, attempt int) error {
+	ctx = ensureOrgViewer(ctx, org)
 	if !slices.Contains([]string{"succeeded", "skipped", "failed", "cancelled", "needs_attention"}, status) || len(code) > 80 || len(reason) > 1000 {
 		return ErrInvalidInput
 	}

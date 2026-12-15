@@ -8,6 +8,7 @@ import (
 	"entgo.io/ent/schema"
 	"entgo.io/ent/schema/field"
 	"entgo.io/ent/schema/index"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/schema/mixin"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/releasefacts"
 )
 
@@ -54,6 +55,10 @@ func (ReleaseSourceObservation) Annotations() []schema.Annotation {
 	return []schema.Annotation{entsql.Annotation{Table: "platform_release_source_observation"}}
 }
 
+func (ReleaseSourceObservation) Mixin() []ent.Mixin {
+	return []ent.Mixin{mixin.ImmutableMixin{AllowDelete: true}}
+}
+
 func (ReleaseSourceObservation) Fields() []ent.Field {
 	return []ent.Field{
 		field.String("id").Immutable(),
@@ -86,6 +91,10 @@ type ReleaseQualificationSource struct{ ent.Schema }
 
 func (ReleaseQualificationSource) Annotations() []schema.Annotation {
 	return []schema.Annotation{entsql.Annotation{Table: "platform_release_qualification_source"}}
+}
+
+func (ReleaseQualificationSource) Mixin() []ent.Mixin {
+	return []ent.Mixin{mixin.ImmutableMixin{AllowDelete: true}}
 }
 
 func (ReleaseQualificationSource) Fields() []ent.Field {

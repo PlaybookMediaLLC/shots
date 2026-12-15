@@ -19,8 +19,9 @@ import (
 // ReleaseAutomationRunUpdate is the builder for updating ReleaseAutomationRun entities.
 type ReleaseAutomationRunUpdate struct {
 	config
-	hooks    []Hook
-	mutation *ReleaseAutomationRunMutation
+	hooks     []Hook
+	mutation  *ReleaseAutomationRunMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the ReleaseAutomationRunUpdate builder.
@@ -227,7 +228,9 @@ func (_u *ReleaseAutomationRunUpdate) Mutation() *ReleaseAutomationRunMutation {
 
 // Save executes the query and returns the number of nodes affected by the update operation.
 func (_u *ReleaseAutomationRunUpdate) Save(ctx context.Context) (int, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return 0, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -254,11 +257,21 @@ func (_u *ReleaseAutomationRunUpdate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *ReleaseAutomationRunUpdate) defaults() {
+func (_u *ReleaseAutomationRunUpdate) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if releaseautomationrun.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized releaseautomationrun.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := releaseautomationrun.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
+}
+
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *ReleaseAutomationRunUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *ReleaseAutomationRunUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
 }
 
 func (_u *ReleaseAutomationRunUpdate) sqlSave(ctx context.Context) (_node int, err error) {
@@ -321,6 +334,7 @@ func (_u *ReleaseAutomationRunUpdate) sqlSave(ctx context.Context) (_node int, e
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(releaseautomationrun.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{releaseautomationrun.Label}
@@ -336,9 +350,10 @@ func (_u *ReleaseAutomationRunUpdate) sqlSave(ctx context.Context) (_node int, e
 // ReleaseAutomationRunUpdateOne is the builder for updating a single ReleaseAutomationRun entity.
 type ReleaseAutomationRunUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *ReleaseAutomationRunMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *ReleaseAutomationRunMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // SetDefinitionID sets the "definition_id" field.
@@ -552,7 +567,9 @@ func (_u *ReleaseAutomationRunUpdateOne) Select(field string, fields ...string) 
 
 // Save executes the query and returns the updated ReleaseAutomationRun entity.
 func (_u *ReleaseAutomationRunUpdateOne) Save(ctx context.Context) (*ReleaseAutomationRun, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -579,11 +596,21 @@ func (_u *ReleaseAutomationRunUpdateOne) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *ReleaseAutomationRunUpdateOne) defaults() {
+func (_u *ReleaseAutomationRunUpdateOne) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if releaseautomationrun.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized releaseautomationrun.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := releaseautomationrun.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
+}
+
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *ReleaseAutomationRunUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *ReleaseAutomationRunUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
 }
 
 func (_u *ReleaseAutomationRunUpdateOne) sqlSave(ctx context.Context) (_node *ReleaseAutomationRun, err error) {
@@ -663,6 +690,7 @@ func (_u *ReleaseAutomationRunUpdateOne) sqlSave(ctx context.Context) (_node *Re
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(releaseautomationrun.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &ReleaseAutomationRun{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

@@ -18,8 +18,9 @@ import (
 // PlatformSocialMentionUpdate is the builder for updating PlatformSocialMention entities.
 type PlatformSocialMentionUpdate struct {
 	config
-	hooks    []Hook
-	mutation *PlatformSocialMentionMutation
+	hooks     []Hook
+	mutation  *PlatformSocialMentionMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the PlatformSocialMentionUpdate builder.
@@ -154,6 +155,12 @@ func (_u *PlatformSocialMentionUpdate) check() error {
 	return nil
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *PlatformSocialMentionUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *PlatformSocialMentionUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *PlatformSocialMentionUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	if err := _u.check(); err != nil {
 		return _node, err
@@ -184,6 +191,7 @@ func (_u *PlatformSocialMentionUpdate) sqlSave(ctx context.Context) (_node int, 
 	if value, ok := _u.mutation.LastUsedAt(); ok {
 		_spec.SetField(platformsocialmention.FieldLastUsedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{platformsocialmention.Label}
@@ -199,9 +207,10 @@ func (_u *PlatformSocialMentionUpdate) sqlSave(ctx context.Context) (_node int, 
 // PlatformSocialMentionUpdateOne is the builder for updating a single PlatformSocialMention entity.
 type PlatformSocialMentionUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *PlatformSocialMentionMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *PlatformSocialMentionMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // SetOrganizationID sets the "organization_id" field.
@@ -343,6 +352,12 @@ func (_u *PlatformSocialMentionUpdateOne) check() error {
 	return nil
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *PlatformSocialMentionUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *PlatformSocialMentionUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *PlatformSocialMentionUpdateOne) sqlSave(ctx context.Context) (_node *PlatformSocialMention, err error) {
 	if err := _u.check(); err != nil {
 		return _node, err
@@ -390,6 +405,7 @@ func (_u *PlatformSocialMentionUpdateOne) sqlSave(ctx context.Context) (_node *P
 	if value, ok := _u.mutation.LastUsedAt(); ok {
 		_spec.SetField(platformsocialmention.FieldLastUsedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &PlatformSocialMention{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

@@ -61,6 +61,7 @@ type ClippingEdges struct {
 	// loadedTypes holds the information for reporting if a
 	// type was loaded (or requested) in eager-loading or not.
 	loadedTypes [2]bool
+	namedClips  map[string][]*ClippingClip
 }
 
 // OrganizationOrErr returns the Organization value or an error if the edge
@@ -335,6 +336,30 @@ func (_m *Clipping) MarshalJSON() ([]byte, error) {
 		w.field("clips", prismaList(_m.Edges.Clips))
 	}
 	return w.bytes()
+}
+
+// NamedClips returns the Clips named value or an error if the edge was not
+// loaded in eager-loading with this name.
+func (_m *Clipping) NamedClips(name string) ([]*ClippingClip, error) {
+	if _m.Edges.namedClips == nil {
+		return nil, &NotLoadedError{edge: name}
+	}
+	nodes, ok := _m.Edges.namedClips[name]
+	if !ok {
+		return nil, &NotLoadedError{edge: name}
+	}
+	return nodes, nil
+}
+
+func (_m *Clipping) appendNamedClips(name string, edges ...*ClippingClip) {
+	if _m.Edges.namedClips == nil {
+		_m.Edges.namedClips = make(map[string][]*ClippingClip)
+	}
+	if len(edges) == 0 {
+		_m.Edges.namedClips[name] = []*ClippingClip{}
+	} else {
+		_m.Edges.namedClips[name] = append(_m.Edges.namedClips[name], edges...)
+	}
 }
 
 // Clippings is a parsable slice of Clipping.

@@ -11,7 +11,18 @@ import (
 
 func main() {
 	err := entc.Generate("./schema", &gen.Config{
-		Features:  []gen.Feature{gen.FeatureUpsert, gen.FeatureExecQuery, gen.FeatureModifier, gen.FeatureLock},
+		Features: []gen.Feature{
+			gen.FeatureVersionedMigration,
+			gen.FeaturePrivacy,
+			gen.FeatureIntercept,
+			gen.FeatureEntQL,
+			gen.FeatureUpsert,
+			gen.FeatureExecQuery,
+			gen.FeatureModifier,
+			gen.FeatureLock,
+			gen.FeatureNamedEdges,
+			gen.FeatureSnapshot,
+		},
 		Templates: []*gen.Template{gen.MustParse(gen.NewTemplate("prismajson").Funcs(gen.Funcs).ParseFiles("template/prismajson.tmpl"))},
 	})
 	if err != nil {

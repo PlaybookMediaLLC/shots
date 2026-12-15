@@ -53,6 +53,7 @@ type ReleaseEvidencePage struct {
 }
 
 func (c *Configuration) ListReleaseEvidence(ctx context.Context, actor Actor, id, cursor string) (*ReleaseEvidencePage, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if !qualificationID(id) || len(cursor) > 1024 {
 		return nil, ErrInvalidInput
 	}

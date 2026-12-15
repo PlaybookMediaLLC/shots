@@ -8,6 +8,8 @@ import (
 	"entgo.io/ent/schema"
 	"entgo.io/ent/schema/field"
 	"entgo.io/ent/schema/index"
+
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/schema/entmeta"
 )
 
 // StoreReview is a read-only, shareable snapshot of a store screenshot set.
@@ -28,7 +30,7 @@ func (StoreReview) Fields() []ent.Field {
 		field.String("name").StorageKey("name"),
 		field.String("version_label").StorageKey("versionLabel"),
 		field.Int("project_revision").StorageKey("projectRevision"),
-		field.String("share_token_id").StorageKey("shareTokenId").Immutable(),
+		field.String("share_token_id").StorageKey("shareTokenId").Immutable().Annotations(entmeta.ExemptSensitive("share-link identifier checked for revocation, not the HMAC token")),
 		field.JSON("slides", []map[string]any{}).StorageKey("slides"),
 		field.Time("revoked_at").StorageKey("revokedAt").Optional().Nillable(),
 		field.String("created_by_user_id").StorageKey("createdByUserId").Optional().Nillable(),

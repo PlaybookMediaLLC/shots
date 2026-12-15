@@ -2,6 +2,8 @@ import 'server-only'
 
 import { lookup } from 'node:dns/promises'
 import type { LibraryJSONSchema, LibrarySpec } from '@openuidev/lang-core'
+import { aiCreditMeter } from '@/lib/ai/metering'
+import type { ModelCallMeter } from '@/lib/ai/models/middleware'
 import { testHooksAllowed } from '@/lib/e2e-hooks'
 import { isBlockedAddressOrHost, isPublicAddress, type Resolver } from '@/lib/launch/safe-fetch'
 import { buildShotsCloudOpenUiConfig } from './prompt'
@@ -33,6 +35,8 @@ const defaultDnsResolver: Resolver = async (hostname) =>
 const DEFAULT_OPENUI_AUTOFIX_URL = 'https://api.thesys.dev/v1/autofix'
 const AUTOFIX_TIMEOUT_MS = 12_000
 const AUTOFIX_MAX_RESPONSE_BYTES = 256 * 1024
+const AUTOFIX_FALLBACK_COST_USD = 0.01
+const MAX_AUTOFIX_ATTEMPTS_PER_REPLY = 1
 
 /** Environment source injected in tests or read from `process.env`. */
 export type OpenUiEnvSource = Record<string, string | undefined>
@@ -154,12 +158,47 @@ async function readBoundedText(response: Response, maxBytes: number): Promise<st
 type AutofixChatResponse = {
   choices?: Array<{ message?: { content?: string | null } }>
   fix_summary?: { status?: string }
+  usage?: { cost?: unknown }
+}
+
+type AutofixValidationError = {
+  code: string
+  hint?: string
+  message: string
+}
+
+function formatAutofixErrors(errors: readonly AutofixValidationError[] | undefined): string {
+  if (!errors || errors.length === 0) {
+    return 'Fix syntax and schema validation errors in the OpenUI Lang block below. Preserve existing text and data.'
+  }
+  const lines = errors.slice(0, 12).map((error) => {
+    const cleanCode = sanitizeOpenUiModelOutput(error.code).slice(0, 80)
+    const cleanMsg = sanitizeOpenUiModelOutput(error.message).slice(0, 200)
+    const cleanHint = error.hint ? ` (${sanitizeOpenUiModelOutput(error.hint).slice(0, 120)})` : ''
+    return `- [${cleanCode}] ${cleanMsg}${cleanHint}`
+  })
+  return [
+    'Fix only the OpenUI Lang syntax/schema validation errors listed below. Preserve existing labels and data; do not invent content.',
+    ...lines,
+  ].join('\n')
+}
+
+async function admitAutofixMeter(
+  meter: ModelCallMeter | null | undefined
+): Promise<((costUsd: number) => Promise<void>) | null | 'refused'> {
+  if (meter === null) return null
+  const activeMeter = meter ?? aiCreditMeter
+  try {
+    return await activeMeter.admit()
+  } catch {
+    return 'refused'
+  }
 }
 
 /**
  * Call OpenUI's Autofix API (`POST /chat/completions`, `model: "openui/autofix"`)
  * with cached `]]>openui:config` header, SSRF DNS checks, `redirect: 'error'`,
- * and bounded response reading.
+ * credit metering, and bounded response reading. Never sends raw customer prompts.
  */
 export async function callOpenUiAutofix({
   apiKey,
@@ -167,33 +206,38 @@ export async function callOpenUiAutofix({
   fetchImpl = fetch,
   generation,
   librarySpec,
+  meter,
   resolveHostImpl = defaultDnsResolver,
   signal,
-  userPrompt,
+  validationErrors,
 }: {
   apiKey: string
   baseUrl: string
   fetchImpl?: typeof fetch
   generation: string
   librarySpec: LibrarySpec
+  /** Credit meter to charge; defaults to `aiCreditMeter` when inside a credit scope, or `null` to disable. */
+  meter?: ModelCallMeter | null
   resolveHostImpl?: Resolver
   signal?: AbortSignal
+  /** Deprecated and ignored: raw customer prompts are never sent to external Autofix. */
   userPrompt?: string
+  validationErrors?: readonly AutofixValidationError[]
 }): Promise<{ content: string; status: string } | null> {
   const safeBase = resolveSafeOpenUiBaseUrl(baseUrl, '')
   if (!safeBase || !(await assertPublicAutofixHost(safeBase, resolveHostImpl))) return null
 
+  const recordCost = await admitAutofixMeter(meter)
+  if (recordCost === 'refused') return null
+
   const cloudConfig = buildShotsCloudOpenUiConfig(librarySpec)
   const cleanGeneration = sanitizeOpenUiModelOutput(generation)
-  const cleanPrompt = userPrompt ? sanitizeOpenUiModelOutput(userPrompt).slice(0, 2_000) : ''
 
   const messages: Array<{ content: string; role: 'system' | 'user' | 'assistant' }> = [
     { content: cloudConfig, role: 'system' },
+    { content: formatAutofixErrors(validationErrors), role: 'user' },
+    { content: cleanGeneration, role: 'assistant' },
   ]
-  if (cleanPrompt) {
-    messages.push({ content: cleanPrompt, role: 'user' })
-  }
-  messages.push({ content: cleanGeneration, role: 'assistant' })
 
   const timeoutController = new AbortController()
   const timer = setTimeout(() => timeoutController.abort(), AUTOFIX_TIMEOUT_MS)
@@ -220,6 +264,14 @@ export async function callOpenUiAutofix({
     const rawBody = await readBoundedText(response, AUTOFIX_MAX_RESPONSE_BYTES)
     if (!rawBody) return null
     const payload = JSON.parse(rawBody) as AutofixChatResponse
+    const reportedCost = payload.usage?.cost
+    const costUsd =
+      typeof reportedCost === 'number' && Number.isFinite(reportedCost) && reportedCost > 0
+        ? reportedCost
+        : AUTOFIX_FALLBACK_COST_USD
+    if (recordCost) {
+      await recordCost(costUsd)
+    }
     const content = payload.choices?.[0]?.message?.content?.trim()
     if (!content) return null
     return {
@@ -243,23 +295,25 @@ export async function validateAndMaybeRepairOpenUiReply({
   fetchImpl = fetch,
   librarySchema = shotsOpenUiJsonSchema,
   librarySpec = shotsOpenUiLibrarySpec,
+  meter,
   reply,
   resolveHostImpl = defaultDnsResolver,
   rootName = 'Stack',
   signal,
   surface = 'assistant',
-  userPrompt,
 }: {
   allowExternalAutofix?: boolean
   env?: OpenUiEnvSource
   fetchImpl?: typeof fetch
   librarySchema?: LibraryJSONSchema
   librarySpec?: LibrarySpec
+  meter?: ModelCallMeter | null
   reply: string
   resolveHostImpl?: Resolver
   rootName?: string
   signal?: AbortSignal
   surface?: string
+  /** Deprecated and ignored: raw customer prompts are never forwarded to external Autofix. */
   userPrompt?: string
 }): Promise<OpenUiReliabilityResult> {
   const sanitized = sanitizeOpenUiModelOutput(reply)
@@ -287,7 +341,6 @@ export async function validateAndMaybeRepairOpenUiReply({
     }
   }
 
-  const MAX_AUTOFIX_ATTEMPTS_PER_REPLY = 3
   let currentReply = sanitized
   let autofixAttempted = false
   let autofixAttempts = 0
@@ -315,9 +368,10 @@ export async function validateAndMaybeRepairOpenUiReply({
       fetchImpl,
       generation: block.code,
       librarySpec,
+      meter,
       resolveHostImpl,
       signal,
-      userPrompt,
+      validationErrors: initial.errors,
     })
 
     if (repaired) {

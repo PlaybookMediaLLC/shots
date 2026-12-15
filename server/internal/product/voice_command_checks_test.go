@@ -202,6 +202,10 @@ func TestVoiceCommandProposalChecks(t *testing.T) {
 			scheduled: &at, expires: &at},
 		{name: "a draft without a time never expires", reply: with(func(r *voiceParse) { r.Action, r.LocalTime = "create_draft", nil }),
 			channels: []*ent.ChannelConnection{x1}, status: "proposed", action: "create_draft", channel: "x1", noLocalTime: true},
+		{name: "dropped negation word is flagged", reply: with(func(r *voiceParse) { r.Text = text("Entrepreneurship is hard.") }),
+			transcript: "Shots, do not post the following tweet at 10 am tomorrow: entrepreneurship is hard.",
+			channels:   []*ent.ChannelConnection{x1}, status: "proposed", action: "schedule_post", channel: "x1",
+			flags: []string{voiceFlagNegationDropped}, guessed: []string{"text"}, notice: "negation or cancellation", scheduled: &at, expires: &at},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			transcript, when := spoken, recorded

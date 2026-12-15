@@ -124,7 +124,7 @@ func TestVoiceDraft(t *testing.T) {
 	t.Run("bounded retries; on failure the note is untouched and no draft is made (V4)", func(t *testing.T) {
 		f.model.set(func(platformai.Request) (string, error) { return "", &platformai.Error{Retryable: true} })
 		noteID, revisionID := f.note(f.owner, "Exports now finish in three seconds.")
-		before, err := f.db.Client.VoiceNote.Get(f.ctx, noteID)
+		before, err := f.db.Client.VoiceNote.Get(testFixtureCtx(f.ctx), noteID)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -132,7 +132,7 @@ func TestVoiceDraft(t *testing.T) {
 		if _, err := f.repo.CreateVoiceDraft(f.ctx, f.owner, noteID, input(revisionID)); !errors.Is(err, ErrVoiceDraftFailed) || f.model.count() != voiceDraftAttempts {
 			t.Fatalf("failing model err=%v calls=%d", err, f.model.count())
 		}
-		after, err := f.db.Client.VoiceNote.Get(f.ctx, noteID)
+		after, err := f.db.Client.VoiceNote.Get(testFixtureCtx(f.ctx), noteID)
 		if err != nil || after.Revision != before.Revision || !after.UpdatedAt.Equal(before.UpdatedAt) || len(f.drafts(revisionID)) != drafts {
 			t.Fatalf("note changed: before=%+v after=%+v drafts=%d", before, after, len(f.drafts(revisionID)))
 		}

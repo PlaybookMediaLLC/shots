@@ -91,8 +91,8 @@ func TestStructuredDecodesTheReplyAndItsCost(t *testing.T) {
 		system != "sys" {
 		t.Fatalf("sent %+v", sent)
 	}
-	// The web's provider rules: no endpoint that stores prompts, none that drops the schema.
-	if provider, _ := sent["provider"].(map[string]any); provider["data_collection"] != "deny" || provider["require_parameters"] != true {
+	// The web's provider rules: no endpoint that stores prompts, ZDR enforced, none that drops the schema.
+	if provider, _ := sent["provider"].(map[string]any); provider["data_collection"] != "deny" || provider["require_parameters"] != true || provider["zdr"] != true {
 		t.Fatalf("provider rules sent %+v", sent["provider"])
 	}
 	// Claude 5.5 models reject a non-default temperature.
@@ -131,11 +131,83 @@ func TestFromEnvironmentNeedsAKeyAndIgnoresTheOverrideInProduction(t *testing.T)
 	t.Setenv("OPENROUTER_API_KEY", "key")
 	t.Setenv("OPENROUTER_BASE_URL", "http://fake/api/v1/")
 	t.Setenv("PLATFORM_AI_MODEL_FAST", "pinned")
+	t.Setenv("NODE_ENV", "")
+	t.Setenv("PLATFORM_E2E_HOOKS", "")
+	// Fail closed when NODE_ENV is unset and E2E hooks are off.
+	if c := FromEnvironment(); c.BaseURL != defaultBaseURL || c.Models[RoleFast] != "pinned" || c.Models[RoleDeep] != "anthropic/claude-sonnet-5.5" {
+		t.Fatalf("unset NODE_ENV should ignore override: client %+v", c)
+	}
+	t.Setenv("NODE_ENV", "test")
 	if c := FromEnvironment(); c.BaseURL != "http://fake/api/v1" || c.Models[RoleFast] != "pinned" || c.Models[RoleDeep] != defaultModels[RoleDeep] {
-		t.Fatalf("client %+v", c)
+		t.Fatalf("test NODE_ENV client %+v", c)
+	}
+	t.Setenv("NODE_ENV", "")
+	t.Setenv("PLATFORM_E2E_HOOKS", "1")
+	if c := FromEnvironment(); c.BaseURL != "http://fake/api/v1" {
+		t.Fatalf("PLATFORM_E2E_HOOKS=1 should allow override: %s", c.BaseURL)
 	}
 	t.Setenv("NODE_ENV", "production")
 	if c := FromEnvironment(); c.BaseURL != defaultBaseURL {
 		t.Fatalf("production used the override: %s", c.BaseURL)
+	}
+	t.Setenv("NODE_ENV", " Production ")
+	if c := FromEnvironment(); c.BaseURL != defaultBaseURL {
+		t.Fatalf("mixed-case padded production used the override: %s", c.BaseURL)
+	}
+}
+
+func TestStructuredFallbackCostAndFencedExtraction(t *testing.T) {
+	for _, content := range []string{
+		"```JSON\n{\"name\":\"Acme\"}\n```",
+		"```jsonc\n{\"name\":\"Acme\"}\n```",
+		"Here is the result:\n{\"name\":\"Acme\"}\nDone.",
+	} {
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			resp, _ := json.Marshal(map[string]any{
+				"choices": []map[string]any{{"message": map[string]any{"content": content}}},
+				"usage":   map[string]any{"prompt_tokens": 1000, "completion_tokens": 500, "cost": 0},
+			})
+			_, _ = w.Write(resp)
+		}))
+		client := &Client{APIKey: "key", BaseURL: server.URL, HTTP: server.Client(), Models: map[Role]string{RoleFast: "anthropic/claude-haiku-5.5"}}
+		var out struct{ Name string }
+		usage, err := client.Structured(context.Background(), Request{Role: RoleFast, Schema: json.RawMessage(`{}`), SchemaName: "s", System: "sys", Prompt: "p"}, &out)
+		server.Close()
+		// 1000 * 0.5/1e6 + 500 * 2.5/1e6 = 0.0005 + 0.00125 = 0.00175 => 1750 micros.
+		if err != nil || out.Name != "Acme" || usage.CostMicros() != 1750 {
+			t.Fatalf("content=%q out=%+v usage=%+v err=%v", content, out, usage, err)
+		}
+	}
+	// Regression: valid JSON containing an embedded Markdown code fence must not be
+	// corrupted by fence extraction, and outer fences wrapping JSON with embedded
+	// triple backticks must slice to the final closing fence.
+	wantCode := "```js\nconst s = 1\n```"
+	embeddedJSON, err := json.Marshal(map[string]string{"name": "Acme", "code": wantCode})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for label, content := range map[string]string{
+		"raw JSON with embedded fence":         string(embeddedJSON),
+		"fenced JSON with embedded fence":      "```json\n" + string(embeddedJSON) + "\n```",
+		"fenced JSON with trailing prose":      "```json\n" + string(embeddedJSON) + "\n```\nDone.",
+		"prose then raw JSON with inner fence": "Result:\n" + string(embeddedJSON) + "\nDone.",
+	} {
+		server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+			resp, _ := json.Marshal(map[string]any{
+				"choices": []map[string]any{{"message": map[string]any{"content": content}}},
+				"usage":   map[string]any{"prompt_tokens": 10, "completion_tokens": 5, "cost": 0.001},
+			})
+			_, _ = w.Write(resp)
+		}))
+		client := &Client{APIKey: "key", BaseURL: server.URL, HTTP: server.Client(), Models: map[Role]string{RoleFast: "anthropic/claude-haiku-5.5"}}
+		var out struct {
+			Name string `json:"name"`
+			Code string `json:"code"`
+		}
+		_, err := client.Structured(context.Background(), Request{Role: RoleFast, Schema: json.RawMessage(`{}`), SchemaName: "s", System: "sys", Prompt: "p"}, &out)
+		server.Close()
+		if err != nil || out.Name != "Acme" || out.Code != wantCode {
+			t.Fatalf("%s: out=%+v err=%v", label, out, err)
+		}
 	}
 }

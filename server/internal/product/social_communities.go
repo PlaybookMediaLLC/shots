@@ -20,6 +20,7 @@ type CommunityFinder interface {
 
 // LookupCommunities searches X using the visible social set's own connection.
 func (c *Configuration) LookupCommunities(ctx context.Context, actor Actor, setID, query string) ([]Community, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeContentDrafts(ctx, actor, true); err != nil {
 		return nil, err
 	}

@@ -19,8 +19,9 @@ import (
 // EngagementTopicUpdate is the builder for updating EngagementTopic entities.
 type EngagementTopicUpdate struct {
 	config
-	hooks    []Hook
-	mutation *EngagementTopicMutation
+	hooks     []Hook
+	mutation  *EngagementTopicMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the EngagementTopicUpdate builder.
@@ -122,7 +123,9 @@ func (_u *EngagementTopicUpdate) Mutation() *EngagementTopicMutation {
 
 // Save executes the query and returns the number of nodes affected by the update operation.
 func (_u *EngagementTopicUpdate) Save(ctx context.Context) (int, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return 0, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -149,11 +152,21 @@ func (_u *EngagementTopicUpdate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *EngagementTopicUpdate) defaults() {
+func (_u *EngagementTopicUpdate) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if engagementtopic.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized engagementtopic.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := engagementtopic.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
+}
+
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *EngagementTopicUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *EngagementTopicUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
 }
 
 func (_u *EngagementTopicUpdate) sqlSave(ctx context.Context) (_node int, err error) {
@@ -194,6 +207,7 @@ func (_u *EngagementTopicUpdate) sqlSave(ctx context.Context) (_node int, err er
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(engagementtopic.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{engagementtopic.Label}
@@ -209,9 +223,10 @@ func (_u *EngagementTopicUpdate) sqlSave(ctx context.Context) (_node int, err er
 // EngagementTopicUpdateOne is the builder for updating a single EngagementTopic entity.
 type EngagementTopicUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *EngagementTopicMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *EngagementTopicMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // SetSocialSetID sets the "social_set_id" field.
@@ -320,7 +335,9 @@ func (_u *EngagementTopicUpdateOne) Select(field string, fields ...string) *Enga
 
 // Save executes the query and returns the updated EngagementTopic entity.
 func (_u *EngagementTopicUpdateOne) Save(ctx context.Context) (*EngagementTopic, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -347,11 +364,21 @@ func (_u *EngagementTopicUpdateOne) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *EngagementTopicUpdateOne) defaults() {
+func (_u *EngagementTopicUpdateOne) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if engagementtopic.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized engagementtopic.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := engagementtopic.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
+}
+
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *EngagementTopicUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *EngagementTopicUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
 }
 
 func (_u *EngagementTopicUpdateOne) sqlSave(ctx context.Context) (_node *EngagementTopic, err error) {
@@ -409,6 +436,7 @@ func (_u *EngagementTopicUpdateOne) sqlSave(ctx context.Context) (_node *Engagem
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(engagementtopic.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &EngagementTopic{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

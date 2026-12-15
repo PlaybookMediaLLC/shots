@@ -606,3 +606,75 @@ test('offline edits show as unsaved and every one saves when the network returns
   assert.equal(leaving(), false)
   await editor.unmount()
 })
+
+test('discussions sync from server on save without clobbering concurrent local comment edits', async (t) => {
+  const firstSave = deferred<DraftWire>()
+  const secondSave = deferred<DraftWire>()
+  const save = t.mock.method(draftsApi, 'save', (_id: string, input: DraftSave) =>
+    input.baseVersion === 1 ? firstSave.promise : secondSave.promise
+  )
+  const thread1 = {
+    id: 't1',
+    comments: [
+      { id: 'c1', contentRich: [], createdAt: new Date('2026-10-20T00:00:00Z'), userId: 'u1' },
+    ],
+    createdAt: new Date('2026-10-20T00:00:00Z'),
+    isResolved: false,
+    userId: 'u1',
+  }
+  const thread2 = {
+    id: 't2',
+    comments: [
+      { id: 'c2', contentRich: [], createdAt: new Date('2026-10-20T00:01:00Z'), userId: 'u1' },
+    ],
+    createdAt: new Date('2026-10-20T00:01:00Z'),
+    isResolved: false,
+    userId: 'u1',
+  }
+  const editor = await mount()
+  let flushing!: Promise<void>
+  await act(async () => {
+    editor.state.onDiscussionsChange({ threads: [thread1], users: { u1: { id: 'u1', name: 'A' } } })
+    flushing = editor.state.flush()
+  })
+  // While first save is in flight, a second local comment arrives.
+  await act(async () => {
+    editor.state.onDiscussionsChange({
+      threads: [thread1, thread2],
+      users: { u1: { id: 'u1', name: 'A' } },
+    })
+  })
+  await act(async () => {
+    firstSave.resolve({
+      ...draft,
+      version: 2,
+      discussions: { threads: [thread1], users: { u1: { id: 'u1', name: 'A' } } },
+    })
+    await new Promise((resolve) => setImmediate(resolve))
+  })
+  // First save must NOT clobber the concurrent local thread2 before draining the second save.
+  assert.equal(editor.state.discussions.current.threads.length, 2)
+  assert.equal(save.mock.callCount(), 2)
+  assert.equal(
+    (save.mock.calls[1].arguments[1].discussions as { threads: unknown[] }).threads.length,
+    2
+  )
+  await act(async () => {
+    secondSave.resolve({
+      ...draft,
+      version: 3,
+      discussions: { threads: [thread1, thread2], users: { u1: { id: 'u1', name: 'A' } } },
+    })
+    await flushing
+  })
+  assert.equal(editor.state.discussions.current.threads.length, 2)
+  await editor.unmount()
+})
+
+test('bumpEditorKey increments editorKey so manual version undo remounts DraftEditor', async () => {
+  const editor = await mount()
+  const before = editor.state.editorKey
+  await act(async () => editor.state.bumpEditorKey())
+  assert.equal(editor.state.editorKey, before + 1)
+  await editor.unmount()
+})

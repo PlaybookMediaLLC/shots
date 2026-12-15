@@ -8,9 +8,12 @@ import (
 	"fmt"
 	"time"
 
+	"entgo.io/ent/dialect"
+	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/contentdraftfinisher"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/socialset"
 )
 
 // ContentDraftFinisherCreate is the builder for creating a ContentDraftFinisher entity.
@@ -18,6 +21,7 @@ type ContentDraftFinisherCreate struct {
 	config
 	mutation *ContentDraftFinisherMutation
 	hooks    []Hook
+	conflict []sql.ConflictOption
 }
 
 // SetOrganizationID sets the "organization_id" field.
@@ -92,6 +96,11 @@ func (_c *ContentDraftFinisherCreate) SetID(v string) *ContentDraftFinisherCreat
 	return _c
 }
 
+// SetSocialSet sets the "social_set" edge to the SocialSet entity.
+func (_c *ContentDraftFinisherCreate) SetSocialSet(v *SocialSet) *ContentDraftFinisherCreate {
+	return _c.SetSocialSetID(v.ID)
+}
+
 // Mutation returns the ContentDraftFinisherMutation object of the builder.
 func (_c *ContentDraftFinisherCreate) Mutation() *ContentDraftFinisherMutation {
 	return _c.mutation
@@ -99,7 +108,9 @@ func (_c *ContentDraftFinisherCreate) Mutation() *ContentDraftFinisherMutation {
 
 // Save creates the ContentDraftFinisher in the database.
 func (_c *ContentDraftFinisherCreate) Save(ctx context.Context) (*ContentDraftFinisher, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -126,19 +137,26 @@ func (_c *ContentDraftFinisherCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *ContentDraftFinisherCreate) defaults() {
+func (_c *ContentDraftFinisherCreate) defaults() error {
 	if _, ok := _c.mutation.QuoteFirstPost(); !ok {
 		v := contentdraftfinisher.DefaultQuoteFirstPost
 		_c.mutation.SetQuoteFirstPost(v)
 	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if contentdraftfinisher.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized contentdraftfinisher.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := contentdraftfinisher.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
 	if _, ok := _c.mutation.UpdatedAt(); !ok {
+		if contentdraftfinisher.DefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized contentdraftfinisher.DefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := contentdraftfinisher.DefaultUpdatedAt()
 		_c.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -163,6 +181,9 @@ func (_c *ContentDraftFinisherCreate) check() error {
 	}
 	if _, ok := _c.mutation.UpdatedAt(); !ok {
 		return &ValidationError{Name: "updated_at", err: errors.New(`ent: missing required field "ContentDraftFinisher.updated_at"`)}
+	}
+	if len(_c.mutation.SocialSetIDs()) == 0 {
+		return &ValidationError{Name: "social_set", err: errors.New(`ent: missing required edge "ContentDraftFinisher.social_set"`)}
 	}
 	return nil
 }
@@ -195,6 +216,7 @@ func (_c *ContentDraftFinisherCreate) createSpec() (*ContentDraftFinisher, *sqlg
 		_node = &ContentDraftFinisher{config: _c.config}
 		_spec = sqlgraph.NewCreateSpec(contentdraftfinisher.Table, sqlgraph.NewFieldSpec(contentdraftfinisher.FieldID, field.TypeString))
 	)
+	_spec.OnConflict = _c.conflict
 	if id, ok := _c.mutation.ID(); ok {
 		_node.ID = id
 		_spec.ID.Value = id
@@ -202,10 +224,6 @@ func (_c *ContentDraftFinisherCreate) createSpec() (*ContentDraftFinisher, *sqlg
 	if value, ok := _c.mutation.OrganizationID(); ok {
 		_spec.SetField(contentdraftfinisher.FieldOrganizationID, field.TypeString, value)
 		_node.OrganizationID = value
-	}
-	if value, ok := _c.mutation.SocialSetID(); ok {
-		_spec.SetField(contentdraftfinisher.FieldSocialSetID, field.TypeString, value)
-		_node.SocialSetID = value
 	}
 	if value, ok := _c.mutation.Name(); ok {
 		_spec.SetField(contentdraftfinisher.FieldName, field.TypeString, value)
@@ -227,7 +245,272 @@ func (_c *ContentDraftFinisherCreate) createSpec() (*ContentDraftFinisher, *sqlg
 		_spec.SetField(contentdraftfinisher.FieldUpdatedAt, field.TypeTime, value)
 		_node.UpdatedAt = value
 	}
+	if nodes := _c.mutation.SocialSetIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   contentdraftfinisher.SocialSetTable,
+			Columns: []string{contentdraftfinisher.SocialSetColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(socialset.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_node.SocialSetID = nodes[0]
+		_spec.Edges = append(_spec.Edges, edge)
+	}
 	return _node, _spec
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.ContentDraftFinisher.Create().
+//		SetOrganizationID(v).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.ContentDraftFinisherUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *ContentDraftFinisherCreate) OnConflict(opts ...sql.ConflictOption) *ContentDraftFinisherUpsertOne {
+	_c.conflict = opts
+	return &ContentDraftFinisherUpsertOne{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.ContentDraftFinisher.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *ContentDraftFinisherCreate) OnConflictColumns(columns ...string) *ContentDraftFinisherUpsertOne {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &ContentDraftFinisherUpsertOne{
+		create: _c,
+	}
+}
+
+type (
+	// ContentDraftFinisherUpsertOne is the builder for "upsert"-ing
+	//  one ContentDraftFinisher node.
+	ContentDraftFinisherUpsertOne struct {
+		create *ContentDraftFinisherCreate
+	}
+
+	// ContentDraftFinisherUpsert is the "OnConflict" setter.
+	ContentDraftFinisherUpsert struct {
+		*sql.UpdateSet
+	}
+)
+
+// SetName sets the "name" field.
+func (u *ContentDraftFinisherUpsert) SetName(v string) *ContentDraftFinisherUpsert {
+	u.Set(contentdraftfinisher.FieldName, v)
+	return u
+}
+
+// UpdateName sets the "name" field to the value that was provided on create.
+func (u *ContentDraftFinisherUpsert) UpdateName() *ContentDraftFinisherUpsert {
+	u.SetExcluded(contentdraftfinisher.FieldName)
+	return u
+}
+
+// SetText sets the "text" field.
+func (u *ContentDraftFinisherUpsert) SetText(v string) *ContentDraftFinisherUpsert {
+	u.Set(contentdraftfinisher.FieldText, v)
+	return u
+}
+
+// UpdateText sets the "text" field to the value that was provided on create.
+func (u *ContentDraftFinisherUpsert) UpdateText() *ContentDraftFinisherUpsert {
+	u.SetExcluded(contentdraftfinisher.FieldText)
+	return u
+}
+
+// SetQuoteFirstPost sets the "quote_first_post" field.
+func (u *ContentDraftFinisherUpsert) SetQuoteFirstPost(v bool) *ContentDraftFinisherUpsert {
+	u.Set(contentdraftfinisher.FieldQuoteFirstPost, v)
+	return u
+}
+
+// UpdateQuoteFirstPost sets the "quote_first_post" field to the value that was provided on create.
+func (u *ContentDraftFinisherUpsert) UpdateQuoteFirstPost() *ContentDraftFinisherUpsert {
+	u.SetExcluded(contentdraftfinisher.FieldQuoteFirstPost)
+	return u
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *ContentDraftFinisherUpsert) SetUpdatedAt(v time.Time) *ContentDraftFinisherUpsert {
+	u.Set(contentdraftfinisher.FieldUpdatedAt, v)
+	return u
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *ContentDraftFinisherUpsert) UpdateUpdatedAt() *ContentDraftFinisherUpsert {
+	u.SetExcluded(contentdraftfinisher.FieldUpdatedAt)
+	return u
+}
+
+// UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
+// Using this option is equivalent to using:
+//
+//	client.ContentDraftFinisher.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(contentdraftfinisher.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *ContentDraftFinisherUpsertOne) UpdateNewValues() *ContentDraftFinisherUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		if _, exists := u.create.mutation.ID(); exists {
+			s.SetIgnore(contentdraftfinisher.FieldID)
+		}
+		if _, exists := u.create.mutation.OrganizationID(); exists {
+			s.SetIgnore(contentdraftfinisher.FieldOrganizationID)
+		}
+		if _, exists := u.create.mutation.SocialSetID(); exists {
+			s.SetIgnore(contentdraftfinisher.FieldSocialSetID)
+		}
+		if _, exists := u.create.mutation.CreatedAt(); exists {
+			s.SetIgnore(contentdraftfinisher.FieldCreatedAt)
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.ContentDraftFinisher.Create().
+//	    OnConflict(sql.ResolveWithIgnore()).
+//	    Exec(ctx)
+func (u *ContentDraftFinisherUpsertOne) Ignore() *ContentDraftFinisherUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *ContentDraftFinisherUpsertOne) DoNothing() *ContentDraftFinisherUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the ContentDraftFinisherCreate.OnConflict
+// documentation for more info.
+func (u *ContentDraftFinisherUpsertOne) Update(set func(*ContentDraftFinisherUpsert)) *ContentDraftFinisherUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&ContentDraftFinisherUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetName sets the "name" field.
+func (u *ContentDraftFinisherUpsertOne) SetName(v string) *ContentDraftFinisherUpsertOne {
+	return u.Update(func(s *ContentDraftFinisherUpsert) {
+		s.SetName(v)
+	})
+}
+
+// UpdateName sets the "name" field to the value that was provided on create.
+func (u *ContentDraftFinisherUpsertOne) UpdateName() *ContentDraftFinisherUpsertOne {
+	return u.Update(func(s *ContentDraftFinisherUpsert) {
+		s.UpdateName()
+	})
+}
+
+// SetText sets the "text" field.
+func (u *ContentDraftFinisherUpsertOne) SetText(v string) *ContentDraftFinisherUpsertOne {
+	return u.Update(func(s *ContentDraftFinisherUpsert) {
+		s.SetText(v)
+	})
+}
+
+// UpdateText sets the "text" field to the value that was provided on create.
+func (u *ContentDraftFinisherUpsertOne) UpdateText() *ContentDraftFinisherUpsertOne {
+	return u.Update(func(s *ContentDraftFinisherUpsert) {
+		s.UpdateText()
+	})
+}
+
+// SetQuoteFirstPost sets the "quote_first_post" field.
+func (u *ContentDraftFinisherUpsertOne) SetQuoteFirstPost(v bool) *ContentDraftFinisherUpsertOne {
+	return u.Update(func(s *ContentDraftFinisherUpsert) {
+		s.SetQuoteFirstPost(v)
+	})
+}
+
+// UpdateQuoteFirstPost sets the "quote_first_post" field to the value that was provided on create.
+func (u *ContentDraftFinisherUpsertOne) UpdateQuoteFirstPost() *ContentDraftFinisherUpsertOne {
+	return u.Update(func(s *ContentDraftFinisherUpsert) {
+		s.UpdateQuoteFirstPost()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *ContentDraftFinisherUpsertOne) SetUpdatedAt(v time.Time) *ContentDraftFinisherUpsertOne {
+	return u.Update(func(s *ContentDraftFinisherUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *ContentDraftFinisherUpsertOne) UpdateUpdatedAt() *ContentDraftFinisherUpsertOne {
+	return u.Update(func(s *ContentDraftFinisherUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *ContentDraftFinisherUpsertOne) Exec(ctx context.Context) error {
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for ContentDraftFinisherCreate.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *ContentDraftFinisherUpsertOne) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// Exec executes the UPSERT query and returns the inserted/updated ID.
+func (u *ContentDraftFinisherUpsertOne) ID(ctx context.Context) (id string, err error) {
+	if u.create.driver.Dialect() == dialect.MySQL {
+		// In case of "ON CONFLICT", there is no way to get back non-numeric ID
+		// fields from the database since MySQL does not support the RETURNING clause.
+		return id, errors.New("ent: ContentDraftFinisherUpsertOne.ID is not supported by MySQL driver. Use ContentDraftFinisherUpsertOne.Exec instead")
+	}
+	node, err := u.create.Save(ctx)
+	if err != nil {
+		return id, err
+	}
+	return node.ID, nil
+}
+
+// IDX is like ID, but panics if an error occurs.
+func (u *ContentDraftFinisherUpsertOne) IDX(ctx context.Context) string {
+	id, err := u.ID(ctx)
+	if err != nil {
+		panic(err)
+	}
+	return id
 }
 
 // ContentDraftFinisherCreateBulk is the builder for creating many ContentDraftFinisher entities in bulk.
@@ -235,6 +518,7 @@ type ContentDraftFinisherCreateBulk struct {
 	config
 	err      error
 	builders []*ContentDraftFinisherCreate
+	conflict []sql.ConflictOption
 }
 
 // Save creates the ContentDraftFinisher entities in the database.
@@ -264,6 +548,7 @@ func (_c *ContentDraftFinisherCreateBulk) Save(ctx context.Context) ([]*ContentD
 					_, err = mutators[i+1].Mutate(root, _c.builders[i+1].mutation)
 				} else {
 					spec := &sqlgraph.BatchCreateSpec{Nodes: specs}
+					spec.OnConflict = _c.conflict
 					// Invoke the actual operation on the latest mutation in the chain.
 					if err = sqlgraph.BatchCreate(ctx, _c.driver, spec); err != nil {
 						if sqlgraph.IsConstraintError(err) {
@@ -310,6 +595,185 @@ func (_c *ContentDraftFinisherCreateBulk) Exec(ctx context.Context) error {
 // ExecX is like Exec, but panics if an error occurs.
 func (_c *ContentDraftFinisherCreateBulk) ExecX(ctx context.Context) {
 	if err := _c.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.ContentDraftFinisher.CreateBulk(builders...).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.ContentDraftFinisherUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *ContentDraftFinisherCreateBulk) OnConflict(opts ...sql.ConflictOption) *ContentDraftFinisherUpsertBulk {
+	_c.conflict = opts
+	return &ContentDraftFinisherUpsertBulk{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.ContentDraftFinisher.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *ContentDraftFinisherCreateBulk) OnConflictColumns(columns ...string) *ContentDraftFinisherUpsertBulk {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &ContentDraftFinisherUpsertBulk{
+		create: _c,
+	}
+}
+
+// ContentDraftFinisherUpsertBulk is the builder for "upsert"-ing
+// a bulk of ContentDraftFinisher nodes.
+type ContentDraftFinisherUpsertBulk struct {
+	create *ContentDraftFinisherCreateBulk
+}
+
+// UpdateNewValues updates the mutable fields using the new values that
+// were set on create. Using this option is equivalent to using:
+//
+//	client.ContentDraftFinisher.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(contentdraftfinisher.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *ContentDraftFinisherUpsertBulk) UpdateNewValues() *ContentDraftFinisherUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		for _, b := range u.create.builders {
+			if _, exists := b.mutation.ID(); exists {
+				s.SetIgnore(contentdraftfinisher.FieldID)
+			}
+			if _, exists := b.mutation.OrganizationID(); exists {
+				s.SetIgnore(contentdraftfinisher.FieldOrganizationID)
+			}
+			if _, exists := b.mutation.SocialSetID(); exists {
+				s.SetIgnore(contentdraftfinisher.FieldSocialSetID)
+			}
+			if _, exists := b.mutation.CreatedAt(); exists {
+				s.SetIgnore(contentdraftfinisher.FieldCreatedAt)
+			}
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.ContentDraftFinisher.Create().
+//		OnConflict(sql.ResolveWithIgnore()).
+//		Exec(ctx)
+func (u *ContentDraftFinisherUpsertBulk) Ignore() *ContentDraftFinisherUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *ContentDraftFinisherUpsertBulk) DoNothing() *ContentDraftFinisherUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the ContentDraftFinisherCreateBulk.OnConflict
+// documentation for more info.
+func (u *ContentDraftFinisherUpsertBulk) Update(set func(*ContentDraftFinisherUpsert)) *ContentDraftFinisherUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&ContentDraftFinisherUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetName sets the "name" field.
+func (u *ContentDraftFinisherUpsertBulk) SetName(v string) *ContentDraftFinisherUpsertBulk {
+	return u.Update(func(s *ContentDraftFinisherUpsert) {
+		s.SetName(v)
+	})
+}
+
+// UpdateName sets the "name" field to the value that was provided on create.
+func (u *ContentDraftFinisherUpsertBulk) UpdateName() *ContentDraftFinisherUpsertBulk {
+	return u.Update(func(s *ContentDraftFinisherUpsert) {
+		s.UpdateName()
+	})
+}
+
+// SetText sets the "text" field.
+func (u *ContentDraftFinisherUpsertBulk) SetText(v string) *ContentDraftFinisherUpsertBulk {
+	return u.Update(func(s *ContentDraftFinisherUpsert) {
+		s.SetText(v)
+	})
+}
+
+// UpdateText sets the "text" field to the value that was provided on create.
+func (u *ContentDraftFinisherUpsertBulk) UpdateText() *ContentDraftFinisherUpsertBulk {
+	return u.Update(func(s *ContentDraftFinisherUpsert) {
+		s.UpdateText()
+	})
+}
+
+// SetQuoteFirstPost sets the "quote_first_post" field.
+func (u *ContentDraftFinisherUpsertBulk) SetQuoteFirstPost(v bool) *ContentDraftFinisherUpsertBulk {
+	return u.Update(func(s *ContentDraftFinisherUpsert) {
+		s.SetQuoteFirstPost(v)
+	})
+}
+
+// UpdateQuoteFirstPost sets the "quote_first_post" field to the value that was provided on create.
+func (u *ContentDraftFinisherUpsertBulk) UpdateQuoteFirstPost() *ContentDraftFinisherUpsertBulk {
+	return u.Update(func(s *ContentDraftFinisherUpsert) {
+		s.UpdateQuoteFirstPost()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *ContentDraftFinisherUpsertBulk) SetUpdatedAt(v time.Time) *ContentDraftFinisherUpsertBulk {
+	return u.Update(func(s *ContentDraftFinisherUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *ContentDraftFinisherUpsertBulk) UpdateUpdatedAt() *ContentDraftFinisherUpsertBulk {
+	return u.Update(func(s *ContentDraftFinisherUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *ContentDraftFinisherUpsertBulk) Exec(ctx context.Context) error {
+	if u.create.err != nil {
+		return u.create.err
+	}
+	for i, b := range u.create.builders {
+		if len(b.conflict) != 0 {
+			return fmt.Errorf("ent: OnConflict was set for builder %d. Set it on the ContentDraftFinisherCreateBulk instead", i)
+		}
+	}
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for ContentDraftFinisherCreateBulk.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *ContentDraftFinisherUpsertBulk) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
 		panic(err)
 	}
 }

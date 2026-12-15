@@ -9,6 +9,8 @@ import (
 	"fmt"
 	"time"
 
+	"entgo.io/ent/dialect"
+	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/assistantthread"
@@ -19,6 +21,7 @@ type AssistantThreadCreate struct {
 	config
 	mutation *AssistantThreadMutation
 	hooks    []Hook
+	conflict []sql.ConflictOption
 }
 
 // SetOrganizationID sets the "organization_id" field.
@@ -86,7 +89,9 @@ func (_c *AssistantThreadCreate) Mutation() *AssistantThreadMutation {
 
 // Save creates the AssistantThread in the database.
 func (_c *AssistantThreadCreate) Save(ctx context.Context) (*AssistantThread, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -113,15 +118,22 @@ func (_c *AssistantThreadCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *AssistantThreadCreate) defaults() {
+func (_c *AssistantThreadCreate) defaults() error {
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if assistantthread.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized assistantthread.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := assistantthread.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
 	if _, ok := _c.mutation.UpdatedAt(); !ok {
+		if assistantthread.DefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized assistantthread.DefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := assistantthread.DefaultUpdatedAt()
 		_c.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -175,6 +187,7 @@ func (_c *AssistantThreadCreate) createSpec() (*AssistantThread, *sqlgraph.Creat
 		_node = &AssistantThread{config: _c.config}
 		_spec = sqlgraph.NewCreateSpec(assistantthread.Table, sqlgraph.NewFieldSpec(assistantthread.FieldID, field.TypeString))
 	)
+	_spec.OnConflict = _c.conflict
 	if id, ok := _c.mutation.ID(); ok {
 		_node.ID = id
 		_spec.ID.Value = id
@@ -206,11 +219,234 @@ func (_c *AssistantThreadCreate) createSpec() (*AssistantThread, *sqlgraph.Creat
 	return _node, _spec
 }
 
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.AssistantThread.Create().
+//		SetOrganizationID(v).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.AssistantThreadUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *AssistantThreadCreate) OnConflict(opts ...sql.ConflictOption) *AssistantThreadUpsertOne {
+	_c.conflict = opts
+	return &AssistantThreadUpsertOne{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.AssistantThread.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *AssistantThreadCreate) OnConflictColumns(columns ...string) *AssistantThreadUpsertOne {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &AssistantThreadUpsertOne{
+		create: _c,
+	}
+}
+
+type (
+	// AssistantThreadUpsertOne is the builder for "upsert"-ing
+	//  one AssistantThread node.
+	AssistantThreadUpsertOne struct {
+		create *AssistantThreadCreate
+	}
+
+	// AssistantThreadUpsert is the "OnConflict" setter.
+	AssistantThreadUpsert struct {
+		*sql.UpdateSet
+	}
+)
+
+// SetTitle sets the "title" field.
+func (u *AssistantThreadUpsert) SetTitle(v string) *AssistantThreadUpsert {
+	u.Set(assistantthread.FieldTitle, v)
+	return u
+}
+
+// UpdateTitle sets the "title" field to the value that was provided on create.
+func (u *AssistantThreadUpsert) UpdateTitle() *AssistantThreadUpsert {
+	u.SetExcluded(assistantthread.FieldTitle)
+	return u
+}
+
+// SetEntries sets the "entries" field.
+func (u *AssistantThreadUpsert) SetEntries(v json.RawMessage) *AssistantThreadUpsert {
+	u.Set(assistantthread.FieldEntries, v)
+	return u
+}
+
+// UpdateEntries sets the "entries" field to the value that was provided on create.
+func (u *AssistantThreadUpsert) UpdateEntries() *AssistantThreadUpsert {
+	u.SetExcluded(assistantthread.FieldEntries)
+	return u
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *AssistantThreadUpsert) SetUpdatedAt(v time.Time) *AssistantThreadUpsert {
+	u.Set(assistantthread.FieldUpdatedAt, v)
+	return u
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *AssistantThreadUpsert) UpdateUpdatedAt() *AssistantThreadUpsert {
+	u.SetExcluded(assistantthread.FieldUpdatedAt)
+	return u
+}
+
+// UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
+// Using this option is equivalent to using:
+//
+//	client.AssistantThread.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(assistantthread.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *AssistantThreadUpsertOne) UpdateNewValues() *AssistantThreadUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		if _, exists := u.create.mutation.ID(); exists {
+			s.SetIgnore(assistantthread.FieldID)
+		}
+		if _, exists := u.create.mutation.OrganizationID(); exists {
+			s.SetIgnore(assistantthread.FieldOrganizationID)
+		}
+		if _, exists := u.create.mutation.UserID(); exists {
+			s.SetIgnore(assistantthread.FieldUserID)
+		}
+		if _, exists := u.create.mutation.CreatedAt(); exists {
+			s.SetIgnore(assistantthread.FieldCreatedAt)
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.AssistantThread.Create().
+//	    OnConflict(sql.ResolveWithIgnore()).
+//	    Exec(ctx)
+func (u *AssistantThreadUpsertOne) Ignore() *AssistantThreadUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *AssistantThreadUpsertOne) DoNothing() *AssistantThreadUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the AssistantThreadCreate.OnConflict
+// documentation for more info.
+func (u *AssistantThreadUpsertOne) Update(set func(*AssistantThreadUpsert)) *AssistantThreadUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&AssistantThreadUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetTitle sets the "title" field.
+func (u *AssistantThreadUpsertOne) SetTitle(v string) *AssistantThreadUpsertOne {
+	return u.Update(func(s *AssistantThreadUpsert) {
+		s.SetTitle(v)
+	})
+}
+
+// UpdateTitle sets the "title" field to the value that was provided on create.
+func (u *AssistantThreadUpsertOne) UpdateTitle() *AssistantThreadUpsertOne {
+	return u.Update(func(s *AssistantThreadUpsert) {
+		s.UpdateTitle()
+	})
+}
+
+// SetEntries sets the "entries" field.
+func (u *AssistantThreadUpsertOne) SetEntries(v json.RawMessage) *AssistantThreadUpsertOne {
+	return u.Update(func(s *AssistantThreadUpsert) {
+		s.SetEntries(v)
+	})
+}
+
+// UpdateEntries sets the "entries" field to the value that was provided on create.
+func (u *AssistantThreadUpsertOne) UpdateEntries() *AssistantThreadUpsertOne {
+	return u.Update(func(s *AssistantThreadUpsert) {
+		s.UpdateEntries()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *AssistantThreadUpsertOne) SetUpdatedAt(v time.Time) *AssistantThreadUpsertOne {
+	return u.Update(func(s *AssistantThreadUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *AssistantThreadUpsertOne) UpdateUpdatedAt() *AssistantThreadUpsertOne {
+	return u.Update(func(s *AssistantThreadUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *AssistantThreadUpsertOne) Exec(ctx context.Context) error {
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for AssistantThreadCreate.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *AssistantThreadUpsertOne) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// Exec executes the UPSERT query and returns the inserted/updated ID.
+func (u *AssistantThreadUpsertOne) ID(ctx context.Context) (id string, err error) {
+	if u.create.driver.Dialect() == dialect.MySQL {
+		// In case of "ON CONFLICT", there is no way to get back non-numeric ID
+		// fields from the database since MySQL does not support the RETURNING clause.
+		return id, errors.New("ent: AssistantThreadUpsertOne.ID is not supported by MySQL driver. Use AssistantThreadUpsertOne.Exec instead")
+	}
+	node, err := u.create.Save(ctx)
+	if err != nil {
+		return id, err
+	}
+	return node.ID, nil
+}
+
+// IDX is like ID, but panics if an error occurs.
+func (u *AssistantThreadUpsertOne) IDX(ctx context.Context) string {
+	id, err := u.ID(ctx)
+	if err != nil {
+		panic(err)
+	}
+	return id
+}
+
 // AssistantThreadCreateBulk is the builder for creating many AssistantThread entities in bulk.
 type AssistantThreadCreateBulk struct {
 	config
 	err      error
 	builders []*AssistantThreadCreate
+	conflict []sql.ConflictOption
 }
 
 // Save creates the AssistantThread entities in the database.
@@ -240,6 +476,7 @@ func (_c *AssistantThreadCreateBulk) Save(ctx context.Context) ([]*AssistantThre
 					_, err = mutators[i+1].Mutate(root, _c.builders[i+1].mutation)
 				} else {
 					spec := &sqlgraph.BatchCreateSpec{Nodes: specs}
+					spec.OnConflict = _c.conflict
 					// Invoke the actual operation on the latest mutation in the chain.
 					if err = sqlgraph.BatchCreate(ctx, _c.driver, spec); err != nil {
 						if sqlgraph.IsConstraintError(err) {
@@ -286,6 +523,171 @@ func (_c *AssistantThreadCreateBulk) Exec(ctx context.Context) error {
 // ExecX is like Exec, but panics if an error occurs.
 func (_c *AssistantThreadCreateBulk) ExecX(ctx context.Context) {
 	if err := _c.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.AssistantThread.CreateBulk(builders...).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.AssistantThreadUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *AssistantThreadCreateBulk) OnConflict(opts ...sql.ConflictOption) *AssistantThreadUpsertBulk {
+	_c.conflict = opts
+	return &AssistantThreadUpsertBulk{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.AssistantThread.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *AssistantThreadCreateBulk) OnConflictColumns(columns ...string) *AssistantThreadUpsertBulk {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &AssistantThreadUpsertBulk{
+		create: _c,
+	}
+}
+
+// AssistantThreadUpsertBulk is the builder for "upsert"-ing
+// a bulk of AssistantThread nodes.
+type AssistantThreadUpsertBulk struct {
+	create *AssistantThreadCreateBulk
+}
+
+// UpdateNewValues updates the mutable fields using the new values that
+// were set on create. Using this option is equivalent to using:
+//
+//	client.AssistantThread.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(assistantthread.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *AssistantThreadUpsertBulk) UpdateNewValues() *AssistantThreadUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		for _, b := range u.create.builders {
+			if _, exists := b.mutation.ID(); exists {
+				s.SetIgnore(assistantthread.FieldID)
+			}
+			if _, exists := b.mutation.OrganizationID(); exists {
+				s.SetIgnore(assistantthread.FieldOrganizationID)
+			}
+			if _, exists := b.mutation.UserID(); exists {
+				s.SetIgnore(assistantthread.FieldUserID)
+			}
+			if _, exists := b.mutation.CreatedAt(); exists {
+				s.SetIgnore(assistantthread.FieldCreatedAt)
+			}
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.AssistantThread.Create().
+//		OnConflict(sql.ResolveWithIgnore()).
+//		Exec(ctx)
+func (u *AssistantThreadUpsertBulk) Ignore() *AssistantThreadUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *AssistantThreadUpsertBulk) DoNothing() *AssistantThreadUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the AssistantThreadCreateBulk.OnConflict
+// documentation for more info.
+func (u *AssistantThreadUpsertBulk) Update(set func(*AssistantThreadUpsert)) *AssistantThreadUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&AssistantThreadUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetTitle sets the "title" field.
+func (u *AssistantThreadUpsertBulk) SetTitle(v string) *AssistantThreadUpsertBulk {
+	return u.Update(func(s *AssistantThreadUpsert) {
+		s.SetTitle(v)
+	})
+}
+
+// UpdateTitle sets the "title" field to the value that was provided on create.
+func (u *AssistantThreadUpsertBulk) UpdateTitle() *AssistantThreadUpsertBulk {
+	return u.Update(func(s *AssistantThreadUpsert) {
+		s.UpdateTitle()
+	})
+}
+
+// SetEntries sets the "entries" field.
+func (u *AssistantThreadUpsertBulk) SetEntries(v json.RawMessage) *AssistantThreadUpsertBulk {
+	return u.Update(func(s *AssistantThreadUpsert) {
+		s.SetEntries(v)
+	})
+}
+
+// UpdateEntries sets the "entries" field to the value that was provided on create.
+func (u *AssistantThreadUpsertBulk) UpdateEntries() *AssistantThreadUpsertBulk {
+	return u.Update(func(s *AssistantThreadUpsert) {
+		s.UpdateEntries()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *AssistantThreadUpsertBulk) SetUpdatedAt(v time.Time) *AssistantThreadUpsertBulk {
+	return u.Update(func(s *AssistantThreadUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *AssistantThreadUpsertBulk) UpdateUpdatedAt() *AssistantThreadUpsertBulk {
+	return u.Update(func(s *AssistantThreadUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *AssistantThreadUpsertBulk) Exec(ctx context.Context) error {
+	if u.create.err != nil {
+		return u.create.err
+	}
+	for i, b := range u.create.builders {
+		if len(b.conflict) != 0 {
+			return fmt.Errorf("ent: OnConflict was set for builder %d. Set it on the AssistantThreadCreateBulk instead", i)
+		}
+	}
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for AssistantThreadCreateBulk.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *AssistantThreadUpsertBulk) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
 		panic(err)
 	}
 }

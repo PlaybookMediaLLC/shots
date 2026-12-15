@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"entgo.io/ent/dialect/sql"
+	"entgo.io/ent/dialect/sql/sqlgraph"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/predicate"
 )
 
@@ -687,6 +688,52 @@ func CreatedAtLT(v time.Time) predicate.ClaimSupport {
 // CreatedAtLTE applies the LTE predicate on the "created_at" field.
 func CreatedAtLTE(v time.Time) predicate.ClaimSupport {
 	return predicate.ClaimSupport(sql.FieldLTE(FieldCreatedAt, v))
+}
+
+// HasSupportSet applies the HasEdge predicate on the "support_set" edge.
+func HasSupportSet() predicate.ClaimSupport {
+	return predicate.ClaimSupport(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, SupportSetTable, SupportSetColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasSupportSetWith applies the HasEdge predicate on the "support_set" edge with a given conditions (other predicates).
+func HasSupportSetWith(preds ...predicate.ClaimSupportSet) predicate.ClaimSupport {
+	return predicate.ClaimSupport(func(s *sql.Selector) {
+		step := newSupportSetStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
+}
+
+// HasEvidenceVersion applies the HasEdge predicate on the "evidence_version" edge.
+func HasEvidenceVersion() predicate.ClaimSupport {
+	return predicate.ClaimSupport(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, EvidenceVersionTable, EvidenceVersionColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasEvidenceVersionWith applies the HasEdge predicate on the "evidence_version" edge with a given conditions (other predicates).
+func HasEvidenceVersionWith(preds ...predicate.EvidenceVersion) predicate.ClaimSupport {
+	return predicate.ClaimSupport(func(s *sql.Selector) {
+		step := newEvidenceVersionStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
 }
 
 // And groups predicates with the AND operator between them.

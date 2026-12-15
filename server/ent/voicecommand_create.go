@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"time"
 
+	"entgo.io/ent/dialect"
+	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/voicecommand"
@@ -18,6 +20,7 @@ type VoiceCommandCreate struct {
 	config
 	mutation *VoiceCommandMutation
 	hooks    []Hook
+	conflict []sql.ConflictOption
 }
 
 // SetOrganizationID sets the "organization_id" field.
@@ -327,7 +330,9 @@ func (_c *VoiceCommandCreate) Mutation() *VoiceCommandMutation {
 
 // Save creates the VoiceCommand in the database.
 func (_c *VoiceCommandCreate) Save(ctx context.Context) (*VoiceCommand, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -354,7 +359,7 @@ func (_c *VoiceCommandCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *VoiceCommandCreate) defaults() {
+func (_c *VoiceCommandCreate) defaults() error {
 	if _, ok := _c.mutation.Status(); !ok {
 		v := voicecommand.DefaultStatus
 		_c.mutation.SetStatus(v)
@@ -376,13 +381,20 @@ func (_c *VoiceCommandCreate) defaults() {
 		_c.mutation.SetAttempts(v)
 	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if voicecommand.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized voicecommand.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := voicecommand.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
 	if _, ok := _c.mutation.UpdatedAt(); !ok {
+		if voicecommand.DefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized voicecommand.DefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := voicecommand.DefaultUpdatedAt()
 		_c.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -474,6 +486,7 @@ func (_c *VoiceCommandCreate) createSpec() (*VoiceCommand, *sqlgraph.CreateSpec)
 		_node = &VoiceCommand{config: _c.config}
 		_spec = sqlgraph.NewCreateSpec(voicecommand.Table, sqlgraph.NewFieldSpec(voicecommand.FieldID, field.TypeString))
 	)
+	_spec.OnConflict = _c.conflict
 	if id, ok := _c.mutation.ID(); ok {
 		_node.ID = id
 		_spec.ID.Value = id
@@ -581,11 +594,887 @@ func (_c *VoiceCommandCreate) createSpec() (*VoiceCommand, *sqlgraph.CreateSpec)
 	return _node, _spec
 }
 
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.VoiceCommand.Create().
+//		SetOrganizationID(v).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.VoiceCommandUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *VoiceCommandCreate) OnConflict(opts ...sql.ConflictOption) *VoiceCommandUpsertOne {
+	_c.conflict = opts
+	return &VoiceCommandUpsertOne{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.VoiceCommand.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *VoiceCommandCreate) OnConflictColumns(columns ...string) *VoiceCommandUpsertOne {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &VoiceCommandUpsertOne{
+		create: _c,
+	}
+}
+
+type (
+	// VoiceCommandUpsertOne is the builder for "upsert"-ing
+	//  one VoiceCommand node.
+	VoiceCommandUpsertOne struct {
+		create *VoiceCommandCreate
+	}
+
+	// VoiceCommandUpsert is the "OnConflict" setter.
+	VoiceCommandUpsert struct {
+		*sql.UpdateSet
+	}
+)
+
+// SetTranscriptRevisionID sets the "transcript_revision_id" field.
+func (u *VoiceCommandUpsert) SetTranscriptRevisionID(v string) *VoiceCommandUpsert {
+	u.Set(voicecommand.FieldTranscriptRevisionID, v)
+	return u
+}
+
+// UpdateTranscriptRevisionID sets the "transcript_revision_id" field to the value that was provided on create.
+func (u *VoiceCommandUpsert) UpdateTranscriptRevisionID() *VoiceCommandUpsert {
+	u.SetExcluded(voicecommand.FieldTranscriptRevisionID)
+	return u
+}
+
+// SetStatus sets the "status" field.
+func (u *VoiceCommandUpsert) SetStatus(v voicecommand.Status) *VoiceCommandUpsert {
+	u.Set(voicecommand.FieldStatus, v)
+	return u
+}
+
+// UpdateStatus sets the "status" field to the value that was provided on create.
+func (u *VoiceCommandUpsert) UpdateStatus() *VoiceCommandUpsert {
+	u.SetExcluded(voicecommand.FieldStatus)
+	return u
+}
+
+// SetAction sets the "action" field.
+func (u *VoiceCommandUpsert) SetAction(v voicecommand.Action) *VoiceCommandUpsert {
+	u.Set(voicecommand.FieldAction, v)
+	return u
+}
+
+// UpdateAction sets the "action" field to the value that was provided on create.
+func (u *VoiceCommandUpsert) UpdateAction() *VoiceCommandUpsert {
+	u.SetExcluded(voicecommand.FieldAction)
+	return u
+}
+
+// SetPlatform sets the "platform" field.
+func (u *VoiceCommandUpsert) SetPlatform(v string) *VoiceCommandUpsert {
+	u.Set(voicecommand.FieldPlatform, v)
+	return u
+}
+
+// UpdatePlatform sets the "platform" field to the value that was provided on create.
+func (u *VoiceCommandUpsert) UpdatePlatform() *VoiceCommandUpsert {
+	u.SetExcluded(voicecommand.FieldPlatform)
+	return u
+}
+
+// ClearPlatform clears the value of the "platform" field.
+func (u *VoiceCommandUpsert) ClearPlatform() *VoiceCommandUpsert {
+	u.SetNull(voicecommand.FieldPlatform)
+	return u
+}
+
+// SetText sets the "text" field.
+func (u *VoiceCommandUpsert) SetText(v string) *VoiceCommandUpsert {
+	u.Set(voicecommand.FieldText, v)
+	return u
+}
+
+// UpdateText sets the "text" field to the value that was provided on create.
+func (u *VoiceCommandUpsert) UpdateText() *VoiceCommandUpsert {
+	u.SetExcluded(voicecommand.FieldText)
+	return u
+}
+
+// ClearText clears the value of the "text" field.
+func (u *VoiceCommandUpsert) ClearText() *VoiceCommandUpsert {
+	u.SetNull(voicecommand.FieldText)
+	return u
+}
+
+// SetLocalTime sets the "local_time" field.
+func (u *VoiceCommandUpsert) SetLocalTime(v string) *VoiceCommandUpsert {
+	u.Set(voicecommand.FieldLocalTime, v)
+	return u
+}
+
+// UpdateLocalTime sets the "local_time" field to the value that was provided on create.
+func (u *VoiceCommandUpsert) UpdateLocalTime() *VoiceCommandUpsert {
+	u.SetExcluded(voicecommand.FieldLocalTime)
+	return u
+}
+
+// ClearLocalTime clears the value of the "local_time" field.
+func (u *VoiceCommandUpsert) ClearLocalTime() *VoiceCommandUpsert {
+	u.SetNull(voicecommand.FieldLocalTime)
+	return u
+}
+
+// SetTimeZone sets the "time_zone" field.
+func (u *VoiceCommandUpsert) SetTimeZone(v string) *VoiceCommandUpsert {
+	u.Set(voicecommand.FieldTimeZone, v)
+	return u
+}
+
+// UpdateTimeZone sets the "time_zone" field to the value that was provided on create.
+func (u *VoiceCommandUpsert) UpdateTimeZone() *VoiceCommandUpsert {
+	u.SetExcluded(voicecommand.FieldTimeZone)
+	return u
+}
+
+// SetScheduledFor sets the "scheduled_for" field.
+func (u *VoiceCommandUpsert) SetScheduledFor(v time.Time) *VoiceCommandUpsert {
+	u.Set(voicecommand.FieldScheduledFor, v)
+	return u
+}
+
+// UpdateScheduledFor sets the "scheduled_for" field to the value that was provided on create.
+func (u *VoiceCommandUpsert) UpdateScheduledFor() *VoiceCommandUpsert {
+	u.SetExcluded(voicecommand.FieldScheduledFor)
+	return u
+}
+
+// ClearScheduledFor clears the value of the "scheduled_for" field.
+func (u *VoiceCommandUpsert) ClearScheduledFor() *VoiceCommandUpsert {
+	u.SetNull(voicecommand.FieldScheduledFor)
+	return u
+}
+
+// SetChannelConnectionID sets the "channel_connection_id" field.
+func (u *VoiceCommandUpsert) SetChannelConnectionID(v string) *VoiceCommandUpsert {
+	u.Set(voicecommand.FieldChannelConnectionID, v)
+	return u
+}
+
+// UpdateChannelConnectionID sets the "channel_connection_id" field to the value that was provided on create.
+func (u *VoiceCommandUpsert) UpdateChannelConnectionID() *VoiceCommandUpsert {
+	u.SetExcluded(voicecommand.FieldChannelConnectionID)
+	return u
+}
+
+// ClearChannelConnectionID clears the value of the "channel_connection_id" field.
+func (u *VoiceCommandUpsert) ClearChannelConnectionID() *VoiceCommandUpsert {
+	u.SetNull(voicecommand.FieldChannelConnectionID)
+	return u
+}
+
+// SetGuessed sets the "guessed" field.
+func (u *VoiceCommandUpsert) SetGuessed(v []string) *VoiceCommandUpsert {
+	u.Set(voicecommand.FieldGuessed, v)
+	return u
+}
+
+// UpdateGuessed sets the "guessed" field to the value that was provided on create.
+func (u *VoiceCommandUpsert) UpdateGuessed() *VoiceCommandUpsert {
+	u.SetExcluded(voicecommand.FieldGuessed)
+	return u
+}
+
+// SetFlags sets the "flags" field.
+func (u *VoiceCommandUpsert) SetFlags(v []string) *VoiceCommandUpsert {
+	u.Set(voicecommand.FieldFlags, v)
+	return u
+}
+
+// UpdateFlags sets the "flags" field to the value that was provided on create.
+func (u *VoiceCommandUpsert) UpdateFlags() *VoiceCommandUpsert {
+	u.SetExcluded(voicecommand.FieldFlags)
+	return u
+}
+
+// SetNotice sets the "notice" field.
+func (u *VoiceCommandUpsert) SetNotice(v string) *VoiceCommandUpsert {
+	u.Set(voicecommand.FieldNotice, v)
+	return u
+}
+
+// UpdateNotice sets the "notice" field to the value that was provided on create.
+func (u *VoiceCommandUpsert) UpdateNotice() *VoiceCommandUpsert {
+	u.SetExcluded(voicecommand.FieldNotice)
+	return u
+}
+
+// ClearNotice clears the value of the "notice" field.
+func (u *VoiceCommandUpsert) ClearNotice() *VoiceCommandUpsert {
+	u.SetNull(voicecommand.FieldNotice)
+	return u
+}
+
+// SetAttempts sets the "attempts" field.
+func (u *VoiceCommandUpsert) SetAttempts(v int) *VoiceCommandUpsert {
+	u.Set(voicecommand.FieldAttempts, v)
+	return u
+}
+
+// UpdateAttempts sets the "attempts" field to the value that was provided on create.
+func (u *VoiceCommandUpsert) UpdateAttempts() *VoiceCommandUpsert {
+	u.SetExcluded(voicecommand.FieldAttempts)
+	return u
+}
+
+// AddAttempts adds v to the "attempts" field.
+func (u *VoiceCommandUpsert) AddAttempts(v int) *VoiceCommandUpsert {
+	u.Add(voicecommand.FieldAttempts, v)
+	return u
+}
+
+// SetNextAttemptAt sets the "next_attempt_at" field.
+func (u *VoiceCommandUpsert) SetNextAttemptAt(v time.Time) *VoiceCommandUpsert {
+	u.Set(voicecommand.FieldNextAttemptAt, v)
+	return u
+}
+
+// UpdateNextAttemptAt sets the "next_attempt_at" field to the value that was provided on create.
+func (u *VoiceCommandUpsert) UpdateNextAttemptAt() *VoiceCommandUpsert {
+	u.SetExcluded(voicecommand.FieldNextAttemptAt)
+	return u
+}
+
+// ClearNextAttemptAt clears the value of the "next_attempt_at" field.
+func (u *VoiceCommandUpsert) ClearNextAttemptAt() *VoiceCommandUpsert {
+	u.SetNull(voicecommand.FieldNextAttemptAt)
+	return u
+}
+
+// SetExpiresAt sets the "expires_at" field.
+func (u *VoiceCommandUpsert) SetExpiresAt(v time.Time) *VoiceCommandUpsert {
+	u.Set(voicecommand.FieldExpiresAt, v)
+	return u
+}
+
+// UpdateExpiresAt sets the "expires_at" field to the value that was provided on create.
+func (u *VoiceCommandUpsert) UpdateExpiresAt() *VoiceCommandUpsert {
+	u.SetExcluded(voicecommand.FieldExpiresAt)
+	return u
+}
+
+// ClearExpiresAt clears the value of the "expires_at" field.
+func (u *VoiceCommandUpsert) ClearExpiresAt() *VoiceCommandUpsert {
+	u.SetNull(voicecommand.FieldExpiresAt)
+	return u
+}
+
+// SetContentDraftID sets the "content_draft_id" field.
+func (u *VoiceCommandUpsert) SetContentDraftID(v string) *VoiceCommandUpsert {
+	u.Set(voicecommand.FieldContentDraftID, v)
+	return u
+}
+
+// UpdateContentDraftID sets the "content_draft_id" field to the value that was provided on create.
+func (u *VoiceCommandUpsert) UpdateContentDraftID() *VoiceCommandUpsert {
+	u.SetExcluded(voicecommand.FieldContentDraftID)
+	return u
+}
+
+// ClearContentDraftID clears the value of the "content_draft_id" field.
+func (u *VoiceCommandUpsert) ClearContentDraftID() *VoiceCommandUpsert {
+	u.SetNull(voicecommand.FieldContentDraftID)
+	return u
+}
+
+// SetScheduledPostID sets the "scheduled_post_id" field.
+func (u *VoiceCommandUpsert) SetScheduledPostID(v string) *VoiceCommandUpsert {
+	u.Set(voicecommand.FieldScheduledPostID, v)
+	return u
+}
+
+// UpdateScheduledPostID sets the "scheduled_post_id" field to the value that was provided on create.
+func (u *VoiceCommandUpsert) UpdateScheduledPostID() *VoiceCommandUpsert {
+	u.SetExcluded(voicecommand.FieldScheduledPostID)
+	return u
+}
+
+// ClearScheduledPostID clears the value of the "scheduled_post_id" field.
+func (u *VoiceCommandUpsert) ClearScheduledPostID() *VoiceCommandUpsert {
+	u.SetNull(voicecommand.FieldScheduledPostID)
+	return u
+}
+
+// SetFailureReason sets the "failure_reason" field.
+func (u *VoiceCommandUpsert) SetFailureReason(v string) *VoiceCommandUpsert {
+	u.Set(voicecommand.FieldFailureReason, v)
+	return u
+}
+
+// UpdateFailureReason sets the "failure_reason" field to the value that was provided on create.
+func (u *VoiceCommandUpsert) UpdateFailureReason() *VoiceCommandUpsert {
+	u.SetExcluded(voicecommand.FieldFailureReason)
+	return u
+}
+
+// ClearFailureReason clears the value of the "failure_reason" field.
+func (u *VoiceCommandUpsert) ClearFailureReason() *VoiceCommandUpsert {
+	u.SetNull(voicecommand.FieldFailureReason)
+	return u
+}
+
+// SetOutcome sets the "outcome" field.
+func (u *VoiceCommandUpsert) SetOutcome(v voicecommand.Outcome) *VoiceCommandUpsert {
+	u.Set(voicecommand.FieldOutcome, v)
+	return u
+}
+
+// UpdateOutcome sets the "outcome" field to the value that was provided on create.
+func (u *VoiceCommandUpsert) UpdateOutcome() *VoiceCommandUpsert {
+	u.SetExcluded(voicecommand.FieldOutcome)
+	return u
+}
+
+// ClearOutcome clears the value of the "outcome" field.
+func (u *VoiceCommandUpsert) ClearOutcome() *VoiceCommandUpsert {
+	u.SetNull(voicecommand.FieldOutcome)
+	return u
+}
+
+// SetParsedAt sets the "parsed_at" field.
+func (u *VoiceCommandUpsert) SetParsedAt(v time.Time) *VoiceCommandUpsert {
+	u.Set(voicecommand.FieldParsedAt, v)
+	return u
+}
+
+// UpdateParsedAt sets the "parsed_at" field to the value that was provided on create.
+func (u *VoiceCommandUpsert) UpdateParsedAt() *VoiceCommandUpsert {
+	u.SetExcluded(voicecommand.FieldParsedAt)
+	return u
+}
+
+// ClearParsedAt clears the value of the "parsed_at" field.
+func (u *VoiceCommandUpsert) ClearParsedAt() *VoiceCommandUpsert {
+	u.SetNull(voicecommand.FieldParsedAt)
+	return u
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *VoiceCommandUpsert) SetUpdatedAt(v time.Time) *VoiceCommandUpsert {
+	u.Set(voicecommand.FieldUpdatedAt, v)
+	return u
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *VoiceCommandUpsert) UpdateUpdatedAt() *VoiceCommandUpsert {
+	u.SetExcluded(voicecommand.FieldUpdatedAt)
+	return u
+}
+
+// UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
+// Using this option is equivalent to using:
+//
+//	client.VoiceCommand.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(voicecommand.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *VoiceCommandUpsertOne) UpdateNewValues() *VoiceCommandUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		if _, exists := u.create.mutation.ID(); exists {
+			s.SetIgnore(voicecommand.FieldID)
+		}
+		if _, exists := u.create.mutation.OrganizationID(); exists {
+			s.SetIgnore(voicecommand.FieldOrganizationID)
+		}
+		if _, exists := u.create.mutation.OwnerUserID(); exists {
+			s.SetIgnore(voicecommand.FieldOwnerUserID)
+		}
+		if _, exists := u.create.mutation.NoteID(); exists {
+			s.SetIgnore(voicecommand.FieldNoteID)
+		}
+		if _, exists := u.create.mutation.CreatedAt(); exists {
+			s.SetIgnore(voicecommand.FieldCreatedAt)
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.VoiceCommand.Create().
+//	    OnConflict(sql.ResolveWithIgnore()).
+//	    Exec(ctx)
+func (u *VoiceCommandUpsertOne) Ignore() *VoiceCommandUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *VoiceCommandUpsertOne) DoNothing() *VoiceCommandUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the VoiceCommandCreate.OnConflict
+// documentation for more info.
+func (u *VoiceCommandUpsertOne) Update(set func(*VoiceCommandUpsert)) *VoiceCommandUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&VoiceCommandUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetTranscriptRevisionID sets the "transcript_revision_id" field.
+func (u *VoiceCommandUpsertOne) SetTranscriptRevisionID(v string) *VoiceCommandUpsertOne {
+	return u.Update(func(s *VoiceCommandUpsert) {
+		s.SetTranscriptRevisionID(v)
+	})
+}
+
+// UpdateTranscriptRevisionID sets the "transcript_revision_id" field to the value that was provided on create.
+func (u *VoiceCommandUpsertOne) UpdateTranscriptRevisionID() *VoiceCommandUpsertOne {
+	return u.Update(func(s *VoiceCommandUpsert) {
+		s.UpdateTranscriptRevisionID()
+	})
+}
+
+// SetStatus sets the "status" field.
+func (u *VoiceCommandUpsertOne) SetStatus(v voicecommand.Status) *VoiceCommandUpsertOne {
+	return u.Update(func(s *VoiceCommandUpsert) {
+		s.SetStatus(v)
+	})
+}
+
+// UpdateStatus sets the "status" field to the value that was provided on create.
+func (u *VoiceCommandUpsertOne) UpdateStatus() *VoiceCommandUpsertOne {
+	return u.Update(func(s *VoiceCommandUpsert) {
+		s.UpdateStatus()
+	})
+}
+
+// SetAction sets the "action" field.
+func (u *VoiceCommandUpsertOne) SetAction(v voicecommand.Action) *VoiceCommandUpsertOne {
+	return u.Update(func(s *VoiceCommandUpsert) {
+		s.SetAction(v)
+	})
+}
+
+// UpdateAction sets the "action" field to the value that was provided on create.
+func (u *VoiceCommandUpsertOne) UpdateAction() *VoiceCommandUpsertOne {
+	return u.Update(func(s *VoiceCommandUpsert) {
+		s.UpdateAction()
+	})
+}
+
+// SetPlatform sets the "platform" field.
+func (u *VoiceCommandUpsertOne) SetPlatform(v string) *VoiceCommandUpsertOne {
+	return u.Update(func(s *VoiceCommandUpsert) {
+		s.SetPlatform(v)
+	})
+}
+
+// UpdatePlatform sets the "platform" field to the value that was provided on create.
+func (u *VoiceCommandUpsertOne) UpdatePlatform() *VoiceCommandUpsertOne {
+	return u.Update(func(s *VoiceCommandUpsert) {
+		s.UpdatePlatform()
+	})
+}
+
+// ClearPlatform clears the value of the "platform" field.
+func (u *VoiceCommandUpsertOne) ClearPlatform() *VoiceCommandUpsertOne {
+	return u.Update(func(s *VoiceCommandUpsert) {
+		s.ClearPlatform()
+	})
+}
+
+// SetText sets the "text" field.
+func (u *VoiceCommandUpsertOne) SetText(v string) *VoiceCommandUpsertOne {
+	return u.Update(func(s *VoiceCommandUpsert) {
+		s.SetText(v)
+	})
+}
+
+// UpdateText sets the "text" field to the value that was provided on create.
+func (u *VoiceCommandUpsertOne) UpdateText() *VoiceCommandUpsertOne {
+	return u.Update(func(s *VoiceCommandUpsert) {
+		s.UpdateText()
+	})
+}
+
+// ClearText clears the value of the "text" field.
+func (u *VoiceCommandUpsertOne) ClearText() *VoiceCommandUpsertOne {
+	return u.Update(func(s *VoiceCommandUpsert) {
+		s.ClearText()
+	})
+}
+
+// SetLocalTime sets the "local_time" field.
+func (u *VoiceCommandUpsertOne) SetLocalTime(v string) *VoiceCommandUpsertOne {
+	return u.Update(func(s *VoiceCommandUpsert) {
+		s.SetLocalTime(v)
+	})
+}
+
+// UpdateLocalTime sets the "local_time" field to the value that was provided on create.
+func (u *VoiceCommandUpsertOne) UpdateLocalTime() *VoiceCommandUpsertOne {
+	return u.Update(func(s *VoiceCommandUpsert) {
+		s.UpdateLocalTime()
+	})
+}
+
+// ClearLocalTime clears the value of the "local_time" field.
+func (u *VoiceCommandUpsertOne) ClearLocalTime() *VoiceCommandUpsertOne {
+	return u.Update(func(s *VoiceCommandUpsert) {
+		s.ClearLocalTime()
+	})
+}
+
+// SetTimeZone sets the "time_zone" field.
+func (u *VoiceCommandUpsertOne) SetTimeZone(v string) *VoiceCommandUpsertOne {
+	return u.Update(func(s *VoiceCommandUpsert) {
+		s.SetTimeZone(v)
+	})
+}
+
+// UpdateTimeZone sets the "time_zone" field to the value that was provided on create.
+func (u *VoiceCommandUpsertOne) UpdateTimeZone() *VoiceCommandUpsertOne {
+	return u.Update(func(s *VoiceCommandUpsert) {
+		s.UpdateTimeZone()
+	})
+}
+
+// SetScheduledFor sets the "scheduled_for" field.
+func (u *VoiceCommandUpsertOne) SetScheduledFor(v time.Time) *VoiceCommandUpsertOne {
+	return u.Update(func(s *VoiceCommandUpsert) {
+		s.SetScheduledFor(v)
+	})
+}
+
+// UpdateScheduledFor sets the "scheduled_for" field to the value that was provided on create.
+func (u *VoiceCommandUpsertOne) UpdateScheduledFor() *VoiceCommandUpsertOne {
+	return u.Update(func(s *VoiceCommandUpsert) {
+		s.UpdateScheduledFor()
+	})
+}
+
+// ClearScheduledFor clears the value of the "scheduled_for" field.
+func (u *VoiceCommandUpsertOne) ClearScheduledFor() *VoiceCommandUpsertOne {
+	return u.Update(func(s *VoiceCommandUpsert) {
+		s.ClearScheduledFor()
+	})
+}
+
+// SetChannelConnectionID sets the "channel_connection_id" field.
+func (u *VoiceCommandUpsertOne) SetChannelConnectionID(v string) *VoiceCommandUpsertOne {
+	return u.Update(func(s *VoiceCommandUpsert) {
+		s.SetChannelConnectionID(v)
+	})
+}
+
+// UpdateChannelConnectionID sets the "channel_connection_id" field to the value that was provided on create.
+func (u *VoiceCommandUpsertOne) UpdateChannelConnectionID() *VoiceCommandUpsertOne {
+	return u.Update(func(s *VoiceCommandUpsert) {
+		s.UpdateChannelConnectionID()
+	})
+}
+
+// ClearChannelConnectionID clears the value of the "channel_connection_id" field.
+func (u *VoiceCommandUpsertOne) ClearChannelConnectionID() *VoiceCommandUpsertOne {
+	return u.Update(func(s *VoiceCommandUpsert) {
+		s.ClearChannelConnectionID()
+	})
+}
+
+// SetGuessed sets the "guessed" field.
+func (u *VoiceCommandUpsertOne) SetGuessed(v []string) *VoiceCommandUpsertOne {
+	return u.Update(func(s *VoiceCommandUpsert) {
+		s.SetGuessed(v)
+	})
+}
+
+// UpdateGuessed sets the "guessed" field to the value that was provided on create.
+func (u *VoiceCommandUpsertOne) UpdateGuessed() *VoiceCommandUpsertOne {
+	return u.Update(func(s *VoiceCommandUpsert) {
+		s.UpdateGuessed()
+	})
+}
+
+// SetFlags sets the "flags" field.
+func (u *VoiceCommandUpsertOne) SetFlags(v []string) *VoiceCommandUpsertOne {
+	return u.Update(func(s *VoiceCommandUpsert) {
+		s.SetFlags(v)
+	})
+}
+
+// UpdateFlags sets the "flags" field to the value that was provided on create.
+func (u *VoiceCommandUpsertOne) UpdateFlags() *VoiceCommandUpsertOne {
+	return u.Update(func(s *VoiceCommandUpsert) {
+		s.UpdateFlags()
+	})
+}
+
+// SetNotice sets the "notice" field.
+func (u *VoiceCommandUpsertOne) SetNotice(v string) *VoiceCommandUpsertOne {
+	return u.Update(func(s *VoiceCommandUpsert) {
+		s.SetNotice(v)
+	})
+}
+
+// UpdateNotice sets the "notice" field to the value that was provided on create.
+func (u *VoiceCommandUpsertOne) UpdateNotice() *VoiceCommandUpsertOne {
+	return u.Update(func(s *VoiceCommandUpsert) {
+		s.UpdateNotice()
+	})
+}
+
+// ClearNotice clears the value of the "notice" field.
+func (u *VoiceCommandUpsertOne) ClearNotice() *VoiceCommandUpsertOne {
+	return u.Update(func(s *VoiceCommandUpsert) {
+		s.ClearNotice()
+	})
+}
+
+// SetAttempts sets the "attempts" field.
+func (u *VoiceCommandUpsertOne) SetAttempts(v int) *VoiceCommandUpsertOne {
+	return u.Update(func(s *VoiceCommandUpsert) {
+		s.SetAttempts(v)
+	})
+}
+
+// AddAttempts adds v to the "attempts" field.
+func (u *VoiceCommandUpsertOne) AddAttempts(v int) *VoiceCommandUpsertOne {
+	return u.Update(func(s *VoiceCommandUpsert) {
+		s.AddAttempts(v)
+	})
+}
+
+// UpdateAttempts sets the "attempts" field to the value that was provided on create.
+func (u *VoiceCommandUpsertOne) UpdateAttempts() *VoiceCommandUpsertOne {
+	return u.Update(func(s *VoiceCommandUpsert) {
+		s.UpdateAttempts()
+	})
+}
+
+// SetNextAttemptAt sets the "next_attempt_at" field.
+func (u *VoiceCommandUpsertOne) SetNextAttemptAt(v time.Time) *VoiceCommandUpsertOne {
+	return u.Update(func(s *VoiceCommandUpsert) {
+		s.SetNextAttemptAt(v)
+	})
+}
+
+// UpdateNextAttemptAt sets the "next_attempt_at" field to the value that was provided on create.
+func (u *VoiceCommandUpsertOne) UpdateNextAttemptAt() *VoiceCommandUpsertOne {
+	return u.Update(func(s *VoiceCommandUpsert) {
+		s.UpdateNextAttemptAt()
+	})
+}
+
+// ClearNextAttemptAt clears the value of the "next_attempt_at" field.
+func (u *VoiceCommandUpsertOne) ClearNextAttemptAt() *VoiceCommandUpsertOne {
+	return u.Update(func(s *VoiceCommandUpsert) {
+		s.ClearNextAttemptAt()
+	})
+}
+
+// SetExpiresAt sets the "expires_at" field.
+func (u *VoiceCommandUpsertOne) SetExpiresAt(v time.Time) *VoiceCommandUpsertOne {
+	return u.Update(func(s *VoiceCommandUpsert) {
+		s.SetExpiresAt(v)
+	})
+}
+
+// UpdateExpiresAt sets the "expires_at" field to the value that was provided on create.
+func (u *VoiceCommandUpsertOne) UpdateExpiresAt() *VoiceCommandUpsertOne {
+	return u.Update(func(s *VoiceCommandUpsert) {
+		s.UpdateExpiresAt()
+	})
+}
+
+// ClearExpiresAt clears the value of the "expires_at" field.
+func (u *VoiceCommandUpsertOne) ClearExpiresAt() *VoiceCommandUpsertOne {
+	return u.Update(func(s *VoiceCommandUpsert) {
+		s.ClearExpiresAt()
+	})
+}
+
+// SetContentDraftID sets the "content_draft_id" field.
+func (u *VoiceCommandUpsertOne) SetContentDraftID(v string) *VoiceCommandUpsertOne {
+	return u.Update(func(s *VoiceCommandUpsert) {
+		s.SetContentDraftID(v)
+	})
+}
+
+// UpdateContentDraftID sets the "content_draft_id" field to the value that was provided on create.
+func (u *VoiceCommandUpsertOne) UpdateContentDraftID() *VoiceCommandUpsertOne {
+	return u.Update(func(s *VoiceCommandUpsert) {
+		s.UpdateContentDraftID()
+	})
+}
+
+// ClearContentDraftID clears the value of the "content_draft_id" field.
+func (u *VoiceCommandUpsertOne) ClearContentDraftID() *VoiceCommandUpsertOne {
+	return u.Update(func(s *VoiceCommandUpsert) {
+		s.ClearContentDraftID()
+	})
+}
+
+// SetScheduledPostID sets the "scheduled_post_id" field.
+func (u *VoiceCommandUpsertOne) SetScheduledPostID(v string) *VoiceCommandUpsertOne {
+	return u.Update(func(s *VoiceCommandUpsert) {
+		s.SetScheduledPostID(v)
+	})
+}
+
+// UpdateScheduledPostID sets the "scheduled_post_id" field to the value that was provided on create.
+func (u *VoiceCommandUpsertOne) UpdateScheduledPostID() *VoiceCommandUpsertOne {
+	return u.Update(func(s *VoiceCommandUpsert) {
+		s.UpdateScheduledPostID()
+	})
+}
+
+// ClearScheduledPostID clears the value of the "scheduled_post_id" field.
+func (u *VoiceCommandUpsertOne) ClearScheduledPostID() *VoiceCommandUpsertOne {
+	return u.Update(func(s *VoiceCommandUpsert) {
+		s.ClearScheduledPostID()
+	})
+}
+
+// SetFailureReason sets the "failure_reason" field.
+func (u *VoiceCommandUpsertOne) SetFailureReason(v string) *VoiceCommandUpsertOne {
+	return u.Update(func(s *VoiceCommandUpsert) {
+		s.SetFailureReason(v)
+	})
+}
+
+// UpdateFailureReason sets the "failure_reason" field to the value that was provided on create.
+func (u *VoiceCommandUpsertOne) UpdateFailureReason() *VoiceCommandUpsertOne {
+	return u.Update(func(s *VoiceCommandUpsert) {
+		s.UpdateFailureReason()
+	})
+}
+
+// ClearFailureReason clears the value of the "failure_reason" field.
+func (u *VoiceCommandUpsertOne) ClearFailureReason() *VoiceCommandUpsertOne {
+	return u.Update(func(s *VoiceCommandUpsert) {
+		s.ClearFailureReason()
+	})
+}
+
+// SetOutcome sets the "outcome" field.
+func (u *VoiceCommandUpsertOne) SetOutcome(v voicecommand.Outcome) *VoiceCommandUpsertOne {
+	return u.Update(func(s *VoiceCommandUpsert) {
+		s.SetOutcome(v)
+	})
+}
+
+// UpdateOutcome sets the "outcome" field to the value that was provided on create.
+func (u *VoiceCommandUpsertOne) UpdateOutcome() *VoiceCommandUpsertOne {
+	return u.Update(func(s *VoiceCommandUpsert) {
+		s.UpdateOutcome()
+	})
+}
+
+// ClearOutcome clears the value of the "outcome" field.
+func (u *VoiceCommandUpsertOne) ClearOutcome() *VoiceCommandUpsertOne {
+	return u.Update(func(s *VoiceCommandUpsert) {
+		s.ClearOutcome()
+	})
+}
+
+// SetParsedAt sets the "parsed_at" field.
+func (u *VoiceCommandUpsertOne) SetParsedAt(v time.Time) *VoiceCommandUpsertOne {
+	return u.Update(func(s *VoiceCommandUpsert) {
+		s.SetParsedAt(v)
+	})
+}
+
+// UpdateParsedAt sets the "parsed_at" field to the value that was provided on create.
+func (u *VoiceCommandUpsertOne) UpdateParsedAt() *VoiceCommandUpsertOne {
+	return u.Update(func(s *VoiceCommandUpsert) {
+		s.UpdateParsedAt()
+	})
+}
+
+// ClearParsedAt clears the value of the "parsed_at" field.
+func (u *VoiceCommandUpsertOne) ClearParsedAt() *VoiceCommandUpsertOne {
+	return u.Update(func(s *VoiceCommandUpsert) {
+		s.ClearParsedAt()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *VoiceCommandUpsertOne) SetUpdatedAt(v time.Time) *VoiceCommandUpsertOne {
+	return u.Update(func(s *VoiceCommandUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *VoiceCommandUpsertOne) UpdateUpdatedAt() *VoiceCommandUpsertOne {
+	return u.Update(func(s *VoiceCommandUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *VoiceCommandUpsertOne) Exec(ctx context.Context) error {
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for VoiceCommandCreate.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *VoiceCommandUpsertOne) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// Exec executes the UPSERT query and returns the inserted/updated ID.
+func (u *VoiceCommandUpsertOne) ID(ctx context.Context) (id string, err error) {
+	if u.create.driver.Dialect() == dialect.MySQL {
+		// In case of "ON CONFLICT", there is no way to get back non-numeric ID
+		// fields from the database since MySQL does not support the RETURNING clause.
+		return id, errors.New("ent: VoiceCommandUpsertOne.ID is not supported by MySQL driver. Use VoiceCommandUpsertOne.Exec instead")
+	}
+	node, err := u.create.Save(ctx)
+	if err != nil {
+		return id, err
+	}
+	return node.ID, nil
+}
+
+// IDX is like ID, but panics if an error occurs.
+func (u *VoiceCommandUpsertOne) IDX(ctx context.Context) string {
+	id, err := u.ID(ctx)
+	if err != nil {
+		panic(err)
+	}
+	return id
+}
+
 // VoiceCommandCreateBulk is the builder for creating many VoiceCommand entities in bulk.
 type VoiceCommandCreateBulk struct {
 	config
 	err      error
 	builders []*VoiceCommandCreate
+	conflict []sql.ConflictOption
 }
 
 // Save creates the VoiceCommand entities in the database.
@@ -615,6 +1504,7 @@ func (_c *VoiceCommandCreateBulk) Save(ctx context.Context) ([]*VoiceCommand, er
 					_, err = mutators[i+1].Mutate(root, _c.builders[i+1].mutation)
 				} else {
 					spec := &sqlgraph.BatchCreateSpec{Nodes: specs}
+					spec.OnConflict = _c.conflict
 					// Invoke the actual operation on the latest mutation in the chain.
 					if err = sqlgraph.BatchCreate(ctx, _c.driver, spec); err != nil {
 						if sqlgraph.IsConstraintError(err) {
@@ -661,6 +1551,524 @@ func (_c *VoiceCommandCreateBulk) Exec(ctx context.Context) error {
 // ExecX is like Exec, but panics if an error occurs.
 func (_c *VoiceCommandCreateBulk) ExecX(ctx context.Context) {
 	if err := _c.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.VoiceCommand.CreateBulk(builders...).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.VoiceCommandUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *VoiceCommandCreateBulk) OnConflict(opts ...sql.ConflictOption) *VoiceCommandUpsertBulk {
+	_c.conflict = opts
+	return &VoiceCommandUpsertBulk{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.VoiceCommand.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *VoiceCommandCreateBulk) OnConflictColumns(columns ...string) *VoiceCommandUpsertBulk {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &VoiceCommandUpsertBulk{
+		create: _c,
+	}
+}
+
+// VoiceCommandUpsertBulk is the builder for "upsert"-ing
+// a bulk of VoiceCommand nodes.
+type VoiceCommandUpsertBulk struct {
+	create *VoiceCommandCreateBulk
+}
+
+// UpdateNewValues updates the mutable fields using the new values that
+// were set on create. Using this option is equivalent to using:
+//
+//	client.VoiceCommand.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(voicecommand.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *VoiceCommandUpsertBulk) UpdateNewValues() *VoiceCommandUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		for _, b := range u.create.builders {
+			if _, exists := b.mutation.ID(); exists {
+				s.SetIgnore(voicecommand.FieldID)
+			}
+			if _, exists := b.mutation.OrganizationID(); exists {
+				s.SetIgnore(voicecommand.FieldOrganizationID)
+			}
+			if _, exists := b.mutation.OwnerUserID(); exists {
+				s.SetIgnore(voicecommand.FieldOwnerUserID)
+			}
+			if _, exists := b.mutation.NoteID(); exists {
+				s.SetIgnore(voicecommand.FieldNoteID)
+			}
+			if _, exists := b.mutation.CreatedAt(); exists {
+				s.SetIgnore(voicecommand.FieldCreatedAt)
+			}
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.VoiceCommand.Create().
+//		OnConflict(sql.ResolveWithIgnore()).
+//		Exec(ctx)
+func (u *VoiceCommandUpsertBulk) Ignore() *VoiceCommandUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *VoiceCommandUpsertBulk) DoNothing() *VoiceCommandUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the VoiceCommandCreateBulk.OnConflict
+// documentation for more info.
+func (u *VoiceCommandUpsertBulk) Update(set func(*VoiceCommandUpsert)) *VoiceCommandUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&VoiceCommandUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetTranscriptRevisionID sets the "transcript_revision_id" field.
+func (u *VoiceCommandUpsertBulk) SetTranscriptRevisionID(v string) *VoiceCommandUpsertBulk {
+	return u.Update(func(s *VoiceCommandUpsert) {
+		s.SetTranscriptRevisionID(v)
+	})
+}
+
+// UpdateTranscriptRevisionID sets the "transcript_revision_id" field to the value that was provided on create.
+func (u *VoiceCommandUpsertBulk) UpdateTranscriptRevisionID() *VoiceCommandUpsertBulk {
+	return u.Update(func(s *VoiceCommandUpsert) {
+		s.UpdateTranscriptRevisionID()
+	})
+}
+
+// SetStatus sets the "status" field.
+func (u *VoiceCommandUpsertBulk) SetStatus(v voicecommand.Status) *VoiceCommandUpsertBulk {
+	return u.Update(func(s *VoiceCommandUpsert) {
+		s.SetStatus(v)
+	})
+}
+
+// UpdateStatus sets the "status" field to the value that was provided on create.
+func (u *VoiceCommandUpsertBulk) UpdateStatus() *VoiceCommandUpsertBulk {
+	return u.Update(func(s *VoiceCommandUpsert) {
+		s.UpdateStatus()
+	})
+}
+
+// SetAction sets the "action" field.
+func (u *VoiceCommandUpsertBulk) SetAction(v voicecommand.Action) *VoiceCommandUpsertBulk {
+	return u.Update(func(s *VoiceCommandUpsert) {
+		s.SetAction(v)
+	})
+}
+
+// UpdateAction sets the "action" field to the value that was provided on create.
+func (u *VoiceCommandUpsertBulk) UpdateAction() *VoiceCommandUpsertBulk {
+	return u.Update(func(s *VoiceCommandUpsert) {
+		s.UpdateAction()
+	})
+}
+
+// SetPlatform sets the "platform" field.
+func (u *VoiceCommandUpsertBulk) SetPlatform(v string) *VoiceCommandUpsertBulk {
+	return u.Update(func(s *VoiceCommandUpsert) {
+		s.SetPlatform(v)
+	})
+}
+
+// UpdatePlatform sets the "platform" field to the value that was provided on create.
+func (u *VoiceCommandUpsertBulk) UpdatePlatform() *VoiceCommandUpsertBulk {
+	return u.Update(func(s *VoiceCommandUpsert) {
+		s.UpdatePlatform()
+	})
+}
+
+// ClearPlatform clears the value of the "platform" field.
+func (u *VoiceCommandUpsertBulk) ClearPlatform() *VoiceCommandUpsertBulk {
+	return u.Update(func(s *VoiceCommandUpsert) {
+		s.ClearPlatform()
+	})
+}
+
+// SetText sets the "text" field.
+func (u *VoiceCommandUpsertBulk) SetText(v string) *VoiceCommandUpsertBulk {
+	return u.Update(func(s *VoiceCommandUpsert) {
+		s.SetText(v)
+	})
+}
+
+// UpdateText sets the "text" field to the value that was provided on create.
+func (u *VoiceCommandUpsertBulk) UpdateText() *VoiceCommandUpsertBulk {
+	return u.Update(func(s *VoiceCommandUpsert) {
+		s.UpdateText()
+	})
+}
+
+// ClearText clears the value of the "text" field.
+func (u *VoiceCommandUpsertBulk) ClearText() *VoiceCommandUpsertBulk {
+	return u.Update(func(s *VoiceCommandUpsert) {
+		s.ClearText()
+	})
+}
+
+// SetLocalTime sets the "local_time" field.
+func (u *VoiceCommandUpsertBulk) SetLocalTime(v string) *VoiceCommandUpsertBulk {
+	return u.Update(func(s *VoiceCommandUpsert) {
+		s.SetLocalTime(v)
+	})
+}
+
+// UpdateLocalTime sets the "local_time" field to the value that was provided on create.
+func (u *VoiceCommandUpsertBulk) UpdateLocalTime() *VoiceCommandUpsertBulk {
+	return u.Update(func(s *VoiceCommandUpsert) {
+		s.UpdateLocalTime()
+	})
+}
+
+// ClearLocalTime clears the value of the "local_time" field.
+func (u *VoiceCommandUpsertBulk) ClearLocalTime() *VoiceCommandUpsertBulk {
+	return u.Update(func(s *VoiceCommandUpsert) {
+		s.ClearLocalTime()
+	})
+}
+
+// SetTimeZone sets the "time_zone" field.
+func (u *VoiceCommandUpsertBulk) SetTimeZone(v string) *VoiceCommandUpsertBulk {
+	return u.Update(func(s *VoiceCommandUpsert) {
+		s.SetTimeZone(v)
+	})
+}
+
+// UpdateTimeZone sets the "time_zone" field to the value that was provided on create.
+func (u *VoiceCommandUpsertBulk) UpdateTimeZone() *VoiceCommandUpsertBulk {
+	return u.Update(func(s *VoiceCommandUpsert) {
+		s.UpdateTimeZone()
+	})
+}
+
+// SetScheduledFor sets the "scheduled_for" field.
+func (u *VoiceCommandUpsertBulk) SetScheduledFor(v time.Time) *VoiceCommandUpsertBulk {
+	return u.Update(func(s *VoiceCommandUpsert) {
+		s.SetScheduledFor(v)
+	})
+}
+
+// UpdateScheduledFor sets the "scheduled_for" field to the value that was provided on create.
+func (u *VoiceCommandUpsertBulk) UpdateScheduledFor() *VoiceCommandUpsertBulk {
+	return u.Update(func(s *VoiceCommandUpsert) {
+		s.UpdateScheduledFor()
+	})
+}
+
+// ClearScheduledFor clears the value of the "scheduled_for" field.
+func (u *VoiceCommandUpsertBulk) ClearScheduledFor() *VoiceCommandUpsertBulk {
+	return u.Update(func(s *VoiceCommandUpsert) {
+		s.ClearScheduledFor()
+	})
+}
+
+// SetChannelConnectionID sets the "channel_connection_id" field.
+func (u *VoiceCommandUpsertBulk) SetChannelConnectionID(v string) *VoiceCommandUpsertBulk {
+	return u.Update(func(s *VoiceCommandUpsert) {
+		s.SetChannelConnectionID(v)
+	})
+}
+
+// UpdateChannelConnectionID sets the "channel_connection_id" field to the value that was provided on create.
+func (u *VoiceCommandUpsertBulk) UpdateChannelConnectionID() *VoiceCommandUpsertBulk {
+	return u.Update(func(s *VoiceCommandUpsert) {
+		s.UpdateChannelConnectionID()
+	})
+}
+
+// ClearChannelConnectionID clears the value of the "channel_connection_id" field.
+func (u *VoiceCommandUpsertBulk) ClearChannelConnectionID() *VoiceCommandUpsertBulk {
+	return u.Update(func(s *VoiceCommandUpsert) {
+		s.ClearChannelConnectionID()
+	})
+}
+
+// SetGuessed sets the "guessed" field.
+func (u *VoiceCommandUpsertBulk) SetGuessed(v []string) *VoiceCommandUpsertBulk {
+	return u.Update(func(s *VoiceCommandUpsert) {
+		s.SetGuessed(v)
+	})
+}
+
+// UpdateGuessed sets the "guessed" field to the value that was provided on create.
+func (u *VoiceCommandUpsertBulk) UpdateGuessed() *VoiceCommandUpsertBulk {
+	return u.Update(func(s *VoiceCommandUpsert) {
+		s.UpdateGuessed()
+	})
+}
+
+// SetFlags sets the "flags" field.
+func (u *VoiceCommandUpsertBulk) SetFlags(v []string) *VoiceCommandUpsertBulk {
+	return u.Update(func(s *VoiceCommandUpsert) {
+		s.SetFlags(v)
+	})
+}
+
+// UpdateFlags sets the "flags" field to the value that was provided on create.
+func (u *VoiceCommandUpsertBulk) UpdateFlags() *VoiceCommandUpsertBulk {
+	return u.Update(func(s *VoiceCommandUpsert) {
+		s.UpdateFlags()
+	})
+}
+
+// SetNotice sets the "notice" field.
+func (u *VoiceCommandUpsertBulk) SetNotice(v string) *VoiceCommandUpsertBulk {
+	return u.Update(func(s *VoiceCommandUpsert) {
+		s.SetNotice(v)
+	})
+}
+
+// UpdateNotice sets the "notice" field to the value that was provided on create.
+func (u *VoiceCommandUpsertBulk) UpdateNotice() *VoiceCommandUpsertBulk {
+	return u.Update(func(s *VoiceCommandUpsert) {
+		s.UpdateNotice()
+	})
+}
+
+// ClearNotice clears the value of the "notice" field.
+func (u *VoiceCommandUpsertBulk) ClearNotice() *VoiceCommandUpsertBulk {
+	return u.Update(func(s *VoiceCommandUpsert) {
+		s.ClearNotice()
+	})
+}
+
+// SetAttempts sets the "attempts" field.
+func (u *VoiceCommandUpsertBulk) SetAttempts(v int) *VoiceCommandUpsertBulk {
+	return u.Update(func(s *VoiceCommandUpsert) {
+		s.SetAttempts(v)
+	})
+}
+
+// AddAttempts adds v to the "attempts" field.
+func (u *VoiceCommandUpsertBulk) AddAttempts(v int) *VoiceCommandUpsertBulk {
+	return u.Update(func(s *VoiceCommandUpsert) {
+		s.AddAttempts(v)
+	})
+}
+
+// UpdateAttempts sets the "attempts" field to the value that was provided on create.
+func (u *VoiceCommandUpsertBulk) UpdateAttempts() *VoiceCommandUpsertBulk {
+	return u.Update(func(s *VoiceCommandUpsert) {
+		s.UpdateAttempts()
+	})
+}
+
+// SetNextAttemptAt sets the "next_attempt_at" field.
+func (u *VoiceCommandUpsertBulk) SetNextAttemptAt(v time.Time) *VoiceCommandUpsertBulk {
+	return u.Update(func(s *VoiceCommandUpsert) {
+		s.SetNextAttemptAt(v)
+	})
+}
+
+// UpdateNextAttemptAt sets the "next_attempt_at" field to the value that was provided on create.
+func (u *VoiceCommandUpsertBulk) UpdateNextAttemptAt() *VoiceCommandUpsertBulk {
+	return u.Update(func(s *VoiceCommandUpsert) {
+		s.UpdateNextAttemptAt()
+	})
+}
+
+// ClearNextAttemptAt clears the value of the "next_attempt_at" field.
+func (u *VoiceCommandUpsertBulk) ClearNextAttemptAt() *VoiceCommandUpsertBulk {
+	return u.Update(func(s *VoiceCommandUpsert) {
+		s.ClearNextAttemptAt()
+	})
+}
+
+// SetExpiresAt sets the "expires_at" field.
+func (u *VoiceCommandUpsertBulk) SetExpiresAt(v time.Time) *VoiceCommandUpsertBulk {
+	return u.Update(func(s *VoiceCommandUpsert) {
+		s.SetExpiresAt(v)
+	})
+}
+
+// UpdateExpiresAt sets the "expires_at" field to the value that was provided on create.
+func (u *VoiceCommandUpsertBulk) UpdateExpiresAt() *VoiceCommandUpsertBulk {
+	return u.Update(func(s *VoiceCommandUpsert) {
+		s.UpdateExpiresAt()
+	})
+}
+
+// ClearExpiresAt clears the value of the "expires_at" field.
+func (u *VoiceCommandUpsertBulk) ClearExpiresAt() *VoiceCommandUpsertBulk {
+	return u.Update(func(s *VoiceCommandUpsert) {
+		s.ClearExpiresAt()
+	})
+}
+
+// SetContentDraftID sets the "content_draft_id" field.
+func (u *VoiceCommandUpsertBulk) SetContentDraftID(v string) *VoiceCommandUpsertBulk {
+	return u.Update(func(s *VoiceCommandUpsert) {
+		s.SetContentDraftID(v)
+	})
+}
+
+// UpdateContentDraftID sets the "content_draft_id" field to the value that was provided on create.
+func (u *VoiceCommandUpsertBulk) UpdateContentDraftID() *VoiceCommandUpsertBulk {
+	return u.Update(func(s *VoiceCommandUpsert) {
+		s.UpdateContentDraftID()
+	})
+}
+
+// ClearContentDraftID clears the value of the "content_draft_id" field.
+func (u *VoiceCommandUpsertBulk) ClearContentDraftID() *VoiceCommandUpsertBulk {
+	return u.Update(func(s *VoiceCommandUpsert) {
+		s.ClearContentDraftID()
+	})
+}
+
+// SetScheduledPostID sets the "scheduled_post_id" field.
+func (u *VoiceCommandUpsertBulk) SetScheduledPostID(v string) *VoiceCommandUpsertBulk {
+	return u.Update(func(s *VoiceCommandUpsert) {
+		s.SetScheduledPostID(v)
+	})
+}
+
+// UpdateScheduledPostID sets the "scheduled_post_id" field to the value that was provided on create.
+func (u *VoiceCommandUpsertBulk) UpdateScheduledPostID() *VoiceCommandUpsertBulk {
+	return u.Update(func(s *VoiceCommandUpsert) {
+		s.UpdateScheduledPostID()
+	})
+}
+
+// ClearScheduledPostID clears the value of the "scheduled_post_id" field.
+func (u *VoiceCommandUpsertBulk) ClearScheduledPostID() *VoiceCommandUpsertBulk {
+	return u.Update(func(s *VoiceCommandUpsert) {
+		s.ClearScheduledPostID()
+	})
+}
+
+// SetFailureReason sets the "failure_reason" field.
+func (u *VoiceCommandUpsertBulk) SetFailureReason(v string) *VoiceCommandUpsertBulk {
+	return u.Update(func(s *VoiceCommandUpsert) {
+		s.SetFailureReason(v)
+	})
+}
+
+// UpdateFailureReason sets the "failure_reason" field to the value that was provided on create.
+func (u *VoiceCommandUpsertBulk) UpdateFailureReason() *VoiceCommandUpsertBulk {
+	return u.Update(func(s *VoiceCommandUpsert) {
+		s.UpdateFailureReason()
+	})
+}
+
+// ClearFailureReason clears the value of the "failure_reason" field.
+func (u *VoiceCommandUpsertBulk) ClearFailureReason() *VoiceCommandUpsertBulk {
+	return u.Update(func(s *VoiceCommandUpsert) {
+		s.ClearFailureReason()
+	})
+}
+
+// SetOutcome sets the "outcome" field.
+func (u *VoiceCommandUpsertBulk) SetOutcome(v voicecommand.Outcome) *VoiceCommandUpsertBulk {
+	return u.Update(func(s *VoiceCommandUpsert) {
+		s.SetOutcome(v)
+	})
+}
+
+// UpdateOutcome sets the "outcome" field to the value that was provided on create.
+func (u *VoiceCommandUpsertBulk) UpdateOutcome() *VoiceCommandUpsertBulk {
+	return u.Update(func(s *VoiceCommandUpsert) {
+		s.UpdateOutcome()
+	})
+}
+
+// ClearOutcome clears the value of the "outcome" field.
+func (u *VoiceCommandUpsertBulk) ClearOutcome() *VoiceCommandUpsertBulk {
+	return u.Update(func(s *VoiceCommandUpsert) {
+		s.ClearOutcome()
+	})
+}
+
+// SetParsedAt sets the "parsed_at" field.
+func (u *VoiceCommandUpsertBulk) SetParsedAt(v time.Time) *VoiceCommandUpsertBulk {
+	return u.Update(func(s *VoiceCommandUpsert) {
+		s.SetParsedAt(v)
+	})
+}
+
+// UpdateParsedAt sets the "parsed_at" field to the value that was provided on create.
+func (u *VoiceCommandUpsertBulk) UpdateParsedAt() *VoiceCommandUpsertBulk {
+	return u.Update(func(s *VoiceCommandUpsert) {
+		s.UpdateParsedAt()
+	})
+}
+
+// ClearParsedAt clears the value of the "parsed_at" field.
+func (u *VoiceCommandUpsertBulk) ClearParsedAt() *VoiceCommandUpsertBulk {
+	return u.Update(func(s *VoiceCommandUpsert) {
+		s.ClearParsedAt()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *VoiceCommandUpsertBulk) SetUpdatedAt(v time.Time) *VoiceCommandUpsertBulk {
+	return u.Update(func(s *VoiceCommandUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *VoiceCommandUpsertBulk) UpdateUpdatedAt() *VoiceCommandUpsertBulk {
+	return u.Update(func(s *VoiceCommandUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *VoiceCommandUpsertBulk) Exec(ctx context.Context) error {
+	if u.create.err != nil {
+		return u.create.err
+	}
+	for i, b := range u.create.builders {
+		if len(b.conflict) != 0 {
+			return fmt.Errorf("ent: OnConflict was set for builder %d. Set it on the VoiceCommandCreateBulk instead", i)
+		}
+	}
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for VoiceCommandCreateBulk.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *VoiceCommandUpsertBulk) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
 		panic(err)
 	}
 }
