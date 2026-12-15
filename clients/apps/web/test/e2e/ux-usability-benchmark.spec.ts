@@ -103,15 +103,14 @@ test.describe('UX-11 5-task usability benchmark (Pro workspace without channels)
         .getByLabel('Why it matters')
         .fill('Ships simplified workflows and faster screenshot publishing.')
 
-      const fastLaunchButton = page
-        .getByRole('button', { name: /Generate launch kit|Create campaign/i })
-        .first()
+      const fastLaunchButton = page.getByTestId('fast-launch-submit')
       await expect(fastLaunchButton).toBeEnabled()
       await fastLaunchButton.click()
 
-      await expect
-        .poll(() => new URL(page.url()).pathname, { timeout: 60_000 })
-        .toMatch(/^\/campaigns\/(?:new|c[a-z0-9]+)/)
+      const review = page.getByTestId('fast-launch-review')
+      await expect(review).toBeVisible({ timeout: 60_000 })
+      await expect(review).toContainText('Benchmark v2.4 launch')
+      await expect(review.locator('textarea').first()).toHaveValue(/Benchmark v2\.4 launch/)
 
       expect(Date.now() - startedAt).toBeLessThan(TASK_4_BUDGET_MS)
     }
@@ -124,11 +123,12 @@ test.describe('UX-11 5-task usability benchmark (Pro workspace without channels)
       const startedAt = Date.now()
 
       await app.open('/settings')
-      const nav = page.getByRole('navigation', { name: /settings/i }).first()
+      const nav = page.getByRole('navigation', { name: 'Settings sections', exact: true })
       await expect(nav).toBeVisible()
 
-      const primaryLinks = nav.locator('a[href^="/settings"]')
+      const primaryLinks = nav.locator('> div[role="group"] > a')
       const visiblePrimaryCount = await primaryLinks.count()
+      expect(visiblePrimaryCount).toBeGreaterThan(0)
       expect(visiblePrimaryCount).toBeLessThanOrEqual(SETTINGS_SOLO_PRO_MAX_PRIMARY)
 
       await openWorkspaceSetting(page, 'Channels')
