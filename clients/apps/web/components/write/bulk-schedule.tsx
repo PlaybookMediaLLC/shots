@@ -25,7 +25,7 @@ import {
 } from '@/components/ui/select'
 import { call, DraftRequestError, draftsApi, duplicatePosts } from '@/lib/content-drafts/client'
 import type { contentDraftScheduleSchema } from '@/lib/api/contracts/content-drafts'
-import { zonedDayKey } from '@/lib/settings/zoned-time'
+import { addDays, zonedDayKey } from '@/lib/settings/zoned-time'
 import { readComposing } from '@/lib/write/composing-session'
 import { nextSeriesTime } from '@/lib/write/series-time'
 import { wallTime } from '@/lib/write/zoned-time'
@@ -82,9 +82,7 @@ export function BulkScheduleDialog({
       ],
       slots: [],
     })
-    return at
-      ? wallTime(at, zone).slice(0, 16)
-      : `${zonedDayKey(new Date(Date.now() + 86400_000), zone)}T09:00`
+    return at ? wallTime(at, zone).slice(0, 16) : `${addDays(zonedDayKey(new Date(), zone), 1)}T09:00`
   })
   const [perDay, setPerDay] = useState(2)
   const [spacing, setSpacing] = useState(memory.gapMinutes)

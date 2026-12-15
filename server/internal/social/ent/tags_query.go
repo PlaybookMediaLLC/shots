@@ -5,6 +5,7 @@ package ent
 import (
 	"context"
 	"database/sql/driver"
+	"errors"
 	"fmt"
 	"math"
 
@@ -23,14 +24,16 @@ import (
 // TagsQuery is the builder for querying Tags entities.
 type TagsQuery struct {
 	config
-	ctx              *QueryContext
-	order            []tags.OrderOption
-	inters           []Interceptor
-	predicates       []predicate.Tags
-	withOrganization *OrganizationQuery
-	withPostList     *PostQuery
-	withPosts        *TagsPostsQuery
-	modifiers        []func(*sql.Selector)
+	ctx               *QueryContext
+	order             []tags.OrderOption
+	inters            []Interceptor
+	predicates        []predicate.Tags
+	withOrganization  *OrganizationQuery
+	withPostList      *PostQuery
+	withPosts         *TagsPostsQuery
+	modifiers         []func(*sql.Selector)
+	withNamedPostList map[string]*PostQuery
+	withNamedPosts    map[string]*TagsPostsQuery
 	// intermediate query (i.e. traversal path).
 	sql  *sql.Selector
 	path func(context.Context) (*sql.Selector, error)
@@ -374,12 +377,12 @@ func (_q *TagsQuery) WithPosts(opts ...func(*TagsPostsQuery)) *TagsQuery {
 // Example:
 //
 //	var v []struct {
-//		Name string `json:"name,omitempty"`
+//		OrgID string `json:"org_id,omitempty"`
 //		Count int `json:"count,omitempty"`
 //	}
 //
 //	client.Tags.Query().
-//		GroupBy(tags.FieldName).
+//		GroupBy(tags.FieldOrgID).
 //		Aggregate(ent.Count()).
 //		Scan(ctx, &v)
 func (_q *TagsQuery) GroupBy(field string, fields ...string) *TagsGroupBy {
@@ -397,11 +400,11 @@ func (_q *TagsQuery) GroupBy(field string, fields ...string) *TagsGroupBy {
 // Example:
 //
 //	var v []struct {
-//		Name string `json:"name,omitempty"`
+//		OrgID string `json:"org_id,omitempty"`
 //	}
 //
 //	client.Tags.Query().
-//		Select(tags.FieldName).
+//		Select(tags.FieldOrgID).
 //		Scan(ctx, &v)
 func (_q *TagsQuery) Select(fields ...string) *TagsSelect {
 	_q.ctx.Fields = append(_q.ctx.Fields, fields...)
@@ -438,6 +441,12 @@ func (_q *TagsQuery) prepareQuery(ctx context.Context) error {
 			return err
 		}
 		_q.sql = prev
+	}
+	if tags.Policy == nil {
+		return errors.New("ent: uninitialized tags.Policy (forgotten import ent/runtime?)")
+	}
+	if err := tags.Policy.EvalQuery(ctx, _q); err != nil {
+		return err
 	}
 	return nil
 }
@@ -490,6 +499,20 @@ func (_q *TagsQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Tags, e
 		if err := _q.loadPosts(ctx, query, nodes,
 			func(n *Tags) { n.Edges.Posts = []*TagsPosts{} },
 			func(n *Tags, e *TagsPosts) { n.Edges.Posts = append(n.Edges.Posts, e) }); err != nil {
+			return nil, err
+		}
+	}
+	for name, query := range _q.withNamedPostList {
+		if err := _q.loadPostList(ctx, query, nodes,
+			func(n *Tags) { n.appendNamedPostList(name) },
+			func(n *Tags, e *Post) { n.appendNamedPostList(name, e) }); err != nil {
+			return nil, err
+		}
+	}
+	for name, query := range _q.withNamedPosts {
+		if err := _q.loadPosts(ctx, query, nodes,
+			func(n *Tags) { n.appendNamedPosts(name) },
+			func(n *Tags, e *TagsPosts) { n.appendNamedPosts(name, e) }); err != nil {
 			return nil, err
 		}
 	}
@@ -737,6 +760,34 @@ func (_q *TagsQuery) ForShare(opts ...sql.LockOption) *TagsQuery {
 func (_q *TagsQuery) Modify(modifiers ...func(s *sql.Selector)) *TagsSelect {
 	_q.modifiers = append(_q.modifiers, modifiers...)
 	return _q.Select()
+}
+
+// WithNamedPostList tells the query-builder to eager-load the nodes that are connected to the "postList"
+// edge with the given name. The optional arguments are used to configure the query builder of the edge.
+func (_q *TagsQuery) WithNamedPostList(name string, opts ...func(*PostQuery)) *TagsQuery {
+	query := (&PostClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	if _q.withNamedPostList == nil {
+		_q.withNamedPostList = make(map[string]*PostQuery)
+	}
+	_q.withNamedPostList[name] = query
+	return _q
+}
+
+// WithNamedPosts tells the query-builder to eager-load the nodes that are connected to the "posts"
+// edge with the given name. The optional arguments are used to configure the query builder of the edge.
+func (_q *TagsQuery) WithNamedPosts(name string, opts ...func(*TagsPostsQuery)) *TagsQuery {
+	query := (&TagsPostsClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	if _q.withNamedPosts == nil {
+		_q.withNamedPosts = make(map[string]*TagsPostsQuery)
+	}
+	_q.withNamedPosts[name] = query
+	return _q
 }
 
 // TagsGroupBy is the group-by builder for Tags entities.

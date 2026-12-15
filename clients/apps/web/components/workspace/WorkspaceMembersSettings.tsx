@@ -1,7 +1,11 @@
 'use client'
 
+import { useQueryClient } from '@tanstack/react-query'
+import { usePathname, useRouter } from 'next/navigation'
 import { type FormEvent, useCallback, useEffect, useState } from 'react'
 import { z } from 'zod'
+import { announceSessionChange } from '@/lib/auth/client'
+import { platformHref } from '@/lib/platform/navigation'
 import {
   AlertDialog,
   AlertDialogAction,
@@ -77,6 +81,9 @@ export function WorkspaceMembersSettings({
   currentUserId,
 }: WorkspaceMembersSettingsProps) {
   const trpcClient = useTRPCClient()
+  const queryClient = useQueryClient()
+  const router = useRouter()
+  const pathname = usePathname()
   const [confirmation, setConfirmation] = useState<Confirmation | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [invitations, setInvitations] = useState<WorkspaceInvitation[]>([])
@@ -160,7 +167,10 @@ export function WorkspaceMembersSettings({
     if (confirmation.type === 'transfer') {
       await run(
         confirmation.member.id,
-        () => trpcClient.workspace.transferOwnership.mutate({ memberId: confirmation.member.id }),
+        async () => {
+          await trpcClient.workspace.transferOwnership.mutate({ memberId: confirmation.member.id })
+          router.refresh()
+        },
         'Ownership transferred.'
       )
       return
@@ -176,7 +186,20 @@ export function WorkspaceMembersSettings({
       )
       return
     }
-    await run('leave', () => trpcClient.workspace.leave.mutate(), 'You left the workspace.')
+    setError(null)
+    setMessage(null)
+    setPendingId('leave')
+    try {
+      await trpcClient.workspace.leave.mutate()
+      announceSessionChange()
+      queryClient.clear()
+      setConfirmation(null)
+      window.location.assign(platformHref(pathname, '/sign-in'))
+    } catch (requestError) {
+      setError(getErrorMessage(requestError))
+      setConfirmation(null)
+      setPendingId(null)
+    }
   }
 
   if (!canRead) {

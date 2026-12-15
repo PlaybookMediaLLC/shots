@@ -63,7 +63,7 @@ func TestUnknownPlansResolveTheSameForUIAndServer(t *testing.T) {
 			t.Fatalf("%s has a post allowance: %v", name, err)
 		}
 		var limit *workspaceplan.LimitError
-		if err := workspaceplan.RequireCapacity(w.ctx, w.db.Client, w.org, workspaceplan.Channels, 0); !errors.As(err, &limit) || !limit.Inactive {
+		if err := workspaceplan.RequireCapacity(testFixtureCtx(w.ctx), w.db.Client, w.org, workspaceplan.Channels, 0); !errors.As(err, &limit) || !limit.Inactive {
 			t.Fatalf("%s holds channels: %v", name, err)
 		}
 	}
@@ -102,8 +102,8 @@ func TestDowngradeKeepsWhatExistsAndRefusesMore(t *testing.T) {
 			t.Fatal(err)
 		}
 		version = synced.Version
-		members := f.db.Client.Member.Query().Where(member.OrganizationID(f.org)).CountX(f.ctx)
-		accounts := f.db.Client.ChannelConnection.Query().Where(channelconnection.OrganizationID(f.org), channelconnection.StatusEQ(channelconnection.StatusACTIVE)).CountX(f.ctx)
+		members := f.db.Client.Member.Query().Where(member.OrganizationID(f.org)).CountX(testFixtureCtx(f.ctx))
+		accounts := f.db.Client.ChannelConnection.Query().Where(channelconnection.OrganizationID(f.org), channelconnection.StatusEQ(channelconnection.StatusACTIVE)).CountX(testFixtureCtx(f.ctx))
 		if members != 2 || accounts != 2 {
 			t.Fatalf("%s removed what the workspace holds: members=%d accounts=%d", change.EventType, members, accounts)
 		}

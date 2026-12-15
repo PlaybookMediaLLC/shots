@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"time"
 
+	"entgo.io/ent/dialect"
+	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/platformoauthconsent"
@@ -18,6 +20,7 @@ type PlatformOAuthConsentCreate struct {
 	config
 	mutation *PlatformOAuthConsentMutation
 	hooks    []Hook
+	conflict []sql.ConflictOption
 }
 
 // SetClientID sets the "client_id" field.
@@ -150,6 +153,7 @@ func (_c *PlatformOAuthConsentCreate) createSpec() (*PlatformOAuthConsent, *sqlg
 		_node = &PlatformOAuthConsent{config: _c.config}
 		_spec = sqlgraph.NewCreateSpec(platformoauthconsent.Table, sqlgraph.NewFieldSpec(platformoauthconsent.FieldID, field.TypeString))
 	)
+	_spec.OnConflict = _c.conflict
 	if id, ok := _c.mutation.ID(); ok {
 		_node.ID = id
 		_spec.ID.Value = id
@@ -181,11 +185,316 @@ func (_c *PlatformOAuthConsentCreate) createSpec() (*PlatformOAuthConsent, *sqlg
 	return _node, _spec
 }
 
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.PlatformOAuthConsent.Create().
+//		SetClientID(v).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.PlatformOAuthConsentUpsert) {
+//			SetClientID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *PlatformOAuthConsentCreate) OnConflict(opts ...sql.ConflictOption) *PlatformOAuthConsentUpsertOne {
+	_c.conflict = opts
+	return &PlatformOAuthConsentUpsertOne{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.PlatformOAuthConsent.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *PlatformOAuthConsentCreate) OnConflictColumns(columns ...string) *PlatformOAuthConsentUpsertOne {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &PlatformOAuthConsentUpsertOne{
+		create: _c,
+	}
+}
+
+type (
+	// PlatformOAuthConsentUpsertOne is the builder for "upsert"-ing
+	//  one PlatformOAuthConsent node.
+	PlatformOAuthConsentUpsertOne struct {
+		create *PlatformOAuthConsentCreate
+	}
+
+	// PlatformOAuthConsentUpsert is the "OnConflict" setter.
+	PlatformOAuthConsentUpsert struct {
+		*sql.UpdateSet
+	}
+)
+
+// SetClientID sets the "client_id" field.
+func (u *PlatformOAuthConsentUpsert) SetClientID(v string) *PlatformOAuthConsentUpsert {
+	u.Set(platformoauthconsent.FieldClientID, v)
+	return u
+}
+
+// UpdateClientID sets the "client_id" field to the value that was provided on create.
+func (u *PlatformOAuthConsentUpsert) UpdateClientID() *PlatformOAuthConsentUpsert {
+	u.SetExcluded(platformoauthconsent.FieldClientID)
+	return u
+}
+
+// SetUserID sets the "user_id" field.
+func (u *PlatformOAuthConsentUpsert) SetUserID(v string) *PlatformOAuthConsentUpsert {
+	u.Set(platformoauthconsent.FieldUserID, v)
+	return u
+}
+
+// UpdateUserID sets the "user_id" field to the value that was provided on create.
+func (u *PlatformOAuthConsentUpsert) UpdateUserID() *PlatformOAuthConsentUpsert {
+	u.SetExcluded(platformoauthconsent.FieldUserID)
+	return u
+}
+
+// SetReferenceID sets the "reference_id" field.
+func (u *PlatformOAuthConsentUpsert) SetReferenceID(v string) *PlatformOAuthConsentUpsert {
+	u.Set(platformoauthconsent.FieldReferenceID, v)
+	return u
+}
+
+// UpdateReferenceID sets the "reference_id" field to the value that was provided on create.
+func (u *PlatformOAuthConsentUpsert) UpdateReferenceID() *PlatformOAuthConsentUpsert {
+	u.SetExcluded(platformoauthconsent.FieldReferenceID)
+	return u
+}
+
+// ClearReferenceID clears the value of the "reference_id" field.
+func (u *PlatformOAuthConsentUpsert) ClearReferenceID() *PlatformOAuthConsentUpsert {
+	u.SetNull(platformoauthconsent.FieldReferenceID)
+	return u
+}
+
+// SetScopes sets the "scopes" field.
+func (u *PlatformOAuthConsentUpsert) SetScopes(v string) *PlatformOAuthConsentUpsert {
+	u.Set(platformoauthconsent.FieldScopes, v)
+	return u
+}
+
+// UpdateScopes sets the "scopes" field to the value that was provided on create.
+func (u *PlatformOAuthConsentUpsert) UpdateScopes() *PlatformOAuthConsentUpsert {
+	u.SetExcluded(platformoauthconsent.FieldScopes)
+	return u
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (u *PlatformOAuthConsentUpsert) SetCreatedAt(v time.Time) *PlatformOAuthConsentUpsert {
+	u.Set(platformoauthconsent.FieldCreatedAt, v)
+	return u
+}
+
+// UpdateCreatedAt sets the "created_at" field to the value that was provided on create.
+func (u *PlatformOAuthConsentUpsert) UpdateCreatedAt() *PlatformOAuthConsentUpsert {
+	u.SetExcluded(platformoauthconsent.FieldCreatedAt)
+	return u
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *PlatformOAuthConsentUpsert) SetUpdatedAt(v time.Time) *PlatformOAuthConsentUpsert {
+	u.Set(platformoauthconsent.FieldUpdatedAt, v)
+	return u
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *PlatformOAuthConsentUpsert) UpdateUpdatedAt() *PlatformOAuthConsentUpsert {
+	u.SetExcluded(platformoauthconsent.FieldUpdatedAt)
+	return u
+}
+
+// UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
+// Using this option is equivalent to using:
+//
+//	client.PlatformOAuthConsent.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(platformoauthconsent.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *PlatformOAuthConsentUpsertOne) UpdateNewValues() *PlatformOAuthConsentUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		if _, exists := u.create.mutation.ID(); exists {
+			s.SetIgnore(platformoauthconsent.FieldID)
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.PlatformOAuthConsent.Create().
+//	    OnConflict(sql.ResolveWithIgnore()).
+//	    Exec(ctx)
+func (u *PlatformOAuthConsentUpsertOne) Ignore() *PlatformOAuthConsentUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *PlatformOAuthConsentUpsertOne) DoNothing() *PlatformOAuthConsentUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the PlatformOAuthConsentCreate.OnConflict
+// documentation for more info.
+func (u *PlatformOAuthConsentUpsertOne) Update(set func(*PlatformOAuthConsentUpsert)) *PlatformOAuthConsentUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&PlatformOAuthConsentUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetClientID sets the "client_id" field.
+func (u *PlatformOAuthConsentUpsertOne) SetClientID(v string) *PlatformOAuthConsentUpsertOne {
+	return u.Update(func(s *PlatformOAuthConsentUpsert) {
+		s.SetClientID(v)
+	})
+}
+
+// UpdateClientID sets the "client_id" field to the value that was provided on create.
+func (u *PlatformOAuthConsentUpsertOne) UpdateClientID() *PlatformOAuthConsentUpsertOne {
+	return u.Update(func(s *PlatformOAuthConsentUpsert) {
+		s.UpdateClientID()
+	})
+}
+
+// SetUserID sets the "user_id" field.
+func (u *PlatformOAuthConsentUpsertOne) SetUserID(v string) *PlatformOAuthConsentUpsertOne {
+	return u.Update(func(s *PlatformOAuthConsentUpsert) {
+		s.SetUserID(v)
+	})
+}
+
+// UpdateUserID sets the "user_id" field to the value that was provided on create.
+func (u *PlatformOAuthConsentUpsertOne) UpdateUserID() *PlatformOAuthConsentUpsertOne {
+	return u.Update(func(s *PlatformOAuthConsentUpsert) {
+		s.UpdateUserID()
+	})
+}
+
+// SetReferenceID sets the "reference_id" field.
+func (u *PlatformOAuthConsentUpsertOne) SetReferenceID(v string) *PlatformOAuthConsentUpsertOne {
+	return u.Update(func(s *PlatformOAuthConsentUpsert) {
+		s.SetReferenceID(v)
+	})
+}
+
+// UpdateReferenceID sets the "reference_id" field to the value that was provided on create.
+func (u *PlatformOAuthConsentUpsertOne) UpdateReferenceID() *PlatformOAuthConsentUpsertOne {
+	return u.Update(func(s *PlatformOAuthConsentUpsert) {
+		s.UpdateReferenceID()
+	})
+}
+
+// ClearReferenceID clears the value of the "reference_id" field.
+func (u *PlatformOAuthConsentUpsertOne) ClearReferenceID() *PlatformOAuthConsentUpsertOne {
+	return u.Update(func(s *PlatformOAuthConsentUpsert) {
+		s.ClearReferenceID()
+	})
+}
+
+// SetScopes sets the "scopes" field.
+func (u *PlatformOAuthConsentUpsertOne) SetScopes(v string) *PlatformOAuthConsentUpsertOne {
+	return u.Update(func(s *PlatformOAuthConsentUpsert) {
+		s.SetScopes(v)
+	})
+}
+
+// UpdateScopes sets the "scopes" field to the value that was provided on create.
+func (u *PlatformOAuthConsentUpsertOne) UpdateScopes() *PlatformOAuthConsentUpsertOne {
+	return u.Update(func(s *PlatformOAuthConsentUpsert) {
+		s.UpdateScopes()
+	})
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (u *PlatformOAuthConsentUpsertOne) SetCreatedAt(v time.Time) *PlatformOAuthConsentUpsertOne {
+	return u.Update(func(s *PlatformOAuthConsentUpsert) {
+		s.SetCreatedAt(v)
+	})
+}
+
+// UpdateCreatedAt sets the "created_at" field to the value that was provided on create.
+func (u *PlatformOAuthConsentUpsertOne) UpdateCreatedAt() *PlatformOAuthConsentUpsertOne {
+	return u.Update(func(s *PlatformOAuthConsentUpsert) {
+		s.UpdateCreatedAt()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *PlatformOAuthConsentUpsertOne) SetUpdatedAt(v time.Time) *PlatformOAuthConsentUpsertOne {
+	return u.Update(func(s *PlatformOAuthConsentUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *PlatformOAuthConsentUpsertOne) UpdateUpdatedAt() *PlatformOAuthConsentUpsertOne {
+	return u.Update(func(s *PlatformOAuthConsentUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *PlatformOAuthConsentUpsertOne) Exec(ctx context.Context) error {
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for PlatformOAuthConsentCreate.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *PlatformOAuthConsentUpsertOne) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// Exec executes the UPSERT query and returns the inserted/updated ID.
+func (u *PlatformOAuthConsentUpsertOne) ID(ctx context.Context) (id string, err error) {
+	if u.create.driver.Dialect() == dialect.MySQL {
+		// In case of "ON CONFLICT", there is no way to get back non-numeric ID
+		// fields from the database since MySQL does not support the RETURNING clause.
+		return id, errors.New("ent: PlatformOAuthConsentUpsertOne.ID is not supported by MySQL driver. Use PlatformOAuthConsentUpsertOne.Exec instead")
+	}
+	node, err := u.create.Save(ctx)
+	if err != nil {
+		return id, err
+	}
+	return node.ID, nil
+}
+
+// IDX is like ID, but panics if an error occurs.
+func (u *PlatformOAuthConsentUpsertOne) IDX(ctx context.Context) string {
+	id, err := u.ID(ctx)
+	if err != nil {
+		panic(err)
+	}
+	return id
+}
+
 // PlatformOAuthConsentCreateBulk is the builder for creating many PlatformOAuthConsent entities in bulk.
 type PlatformOAuthConsentCreateBulk struct {
 	config
 	err      error
 	builders []*PlatformOAuthConsentCreate
+	conflict []sql.ConflictOption
 }
 
 // Save creates the PlatformOAuthConsent entities in the database.
@@ -214,6 +523,7 @@ func (_c *PlatformOAuthConsentCreateBulk) Save(ctx context.Context) ([]*Platform
 					_, err = mutators[i+1].Mutate(root, _c.builders[i+1].mutation)
 				} else {
 					spec := &sqlgraph.BatchCreateSpec{Nodes: specs}
+					spec.OnConflict = _c.conflict
 					// Invoke the actual operation on the latest mutation in the chain.
 					if err = sqlgraph.BatchCreate(ctx, _c.driver, spec); err != nil {
 						if sqlgraph.IsConstraintError(err) {
@@ -260,6 +570,211 @@ func (_c *PlatformOAuthConsentCreateBulk) Exec(ctx context.Context) error {
 // ExecX is like Exec, but panics if an error occurs.
 func (_c *PlatformOAuthConsentCreateBulk) ExecX(ctx context.Context) {
 	if err := _c.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.PlatformOAuthConsent.CreateBulk(builders...).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.PlatformOAuthConsentUpsert) {
+//			SetClientID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *PlatformOAuthConsentCreateBulk) OnConflict(opts ...sql.ConflictOption) *PlatformOAuthConsentUpsertBulk {
+	_c.conflict = opts
+	return &PlatformOAuthConsentUpsertBulk{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.PlatformOAuthConsent.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *PlatformOAuthConsentCreateBulk) OnConflictColumns(columns ...string) *PlatformOAuthConsentUpsertBulk {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &PlatformOAuthConsentUpsertBulk{
+		create: _c,
+	}
+}
+
+// PlatformOAuthConsentUpsertBulk is the builder for "upsert"-ing
+// a bulk of PlatformOAuthConsent nodes.
+type PlatformOAuthConsentUpsertBulk struct {
+	create *PlatformOAuthConsentCreateBulk
+}
+
+// UpdateNewValues updates the mutable fields using the new values that
+// were set on create. Using this option is equivalent to using:
+//
+//	client.PlatformOAuthConsent.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(platformoauthconsent.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *PlatformOAuthConsentUpsertBulk) UpdateNewValues() *PlatformOAuthConsentUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		for _, b := range u.create.builders {
+			if _, exists := b.mutation.ID(); exists {
+				s.SetIgnore(platformoauthconsent.FieldID)
+			}
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.PlatformOAuthConsent.Create().
+//		OnConflict(sql.ResolveWithIgnore()).
+//		Exec(ctx)
+func (u *PlatformOAuthConsentUpsertBulk) Ignore() *PlatformOAuthConsentUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *PlatformOAuthConsentUpsertBulk) DoNothing() *PlatformOAuthConsentUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the PlatformOAuthConsentCreateBulk.OnConflict
+// documentation for more info.
+func (u *PlatformOAuthConsentUpsertBulk) Update(set func(*PlatformOAuthConsentUpsert)) *PlatformOAuthConsentUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&PlatformOAuthConsentUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetClientID sets the "client_id" field.
+func (u *PlatformOAuthConsentUpsertBulk) SetClientID(v string) *PlatformOAuthConsentUpsertBulk {
+	return u.Update(func(s *PlatformOAuthConsentUpsert) {
+		s.SetClientID(v)
+	})
+}
+
+// UpdateClientID sets the "client_id" field to the value that was provided on create.
+func (u *PlatformOAuthConsentUpsertBulk) UpdateClientID() *PlatformOAuthConsentUpsertBulk {
+	return u.Update(func(s *PlatformOAuthConsentUpsert) {
+		s.UpdateClientID()
+	})
+}
+
+// SetUserID sets the "user_id" field.
+func (u *PlatformOAuthConsentUpsertBulk) SetUserID(v string) *PlatformOAuthConsentUpsertBulk {
+	return u.Update(func(s *PlatformOAuthConsentUpsert) {
+		s.SetUserID(v)
+	})
+}
+
+// UpdateUserID sets the "user_id" field to the value that was provided on create.
+func (u *PlatformOAuthConsentUpsertBulk) UpdateUserID() *PlatformOAuthConsentUpsertBulk {
+	return u.Update(func(s *PlatformOAuthConsentUpsert) {
+		s.UpdateUserID()
+	})
+}
+
+// SetReferenceID sets the "reference_id" field.
+func (u *PlatformOAuthConsentUpsertBulk) SetReferenceID(v string) *PlatformOAuthConsentUpsertBulk {
+	return u.Update(func(s *PlatformOAuthConsentUpsert) {
+		s.SetReferenceID(v)
+	})
+}
+
+// UpdateReferenceID sets the "reference_id" field to the value that was provided on create.
+func (u *PlatformOAuthConsentUpsertBulk) UpdateReferenceID() *PlatformOAuthConsentUpsertBulk {
+	return u.Update(func(s *PlatformOAuthConsentUpsert) {
+		s.UpdateReferenceID()
+	})
+}
+
+// ClearReferenceID clears the value of the "reference_id" field.
+func (u *PlatformOAuthConsentUpsertBulk) ClearReferenceID() *PlatformOAuthConsentUpsertBulk {
+	return u.Update(func(s *PlatformOAuthConsentUpsert) {
+		s.ClearReferenceID()
+	})
+}
+
+// SetScopes sets the "scopes" field.
+func (u *PlatformOAuthConsentUpsertBulk) SetScopes(v string) *PlatformOAuthConsentUpsertBulk {
+	return u.Update(func(s *PlatformOAuthConsentUpsert) {
+		s.SetScopes(v)
+	})
+}
+
+// UpdateScopes sets the "scopes" field to the value that was provided on create.
+func (u *PlatformOAuthConsentUpsertBulk) UpdateScopes() *PlatformOAuthConsentUpsertBulk {
+	return u.Update(func(s *PlatformOAuthConsentUpsert) {
+		s.UpdateScopes()
+	})
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (u *PlatformOAuthConsentUpsertBulk) SetCreatedAt(v time.Time) *PlatformOAuthConsentUpsertBulk {
+	return u.Update(func(s *PlatformOAuthConsentUpsert) {
+		s.SetCreatedAt(v)
+	})
+}
+
+// UpdateCreatedAt sets the "created_at" field to the value that was provided on create.
+func (u *PlatformOAuthConsentUpsertBulk) UpdateCreatedAt() *PlatformOAuthConsentUpsertBulk {
+	return u.Update(func(s *PlatformOAuthConsentUpsert) {
+		s.UpdateCreatedAt()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *PlatformOAuthConsentUpsertBulk) SetUpdatedAt(v time.Time) *PlatformOAuthConsentUpsertBulk {
+	return u.Update(func(s *PlatformOAuthConsentUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *PlatformOAuthConsentUpsertBulk) UpdateUpdatedAt() *PlatformOAuthConsentUpsertBulk {
+	return u.Update(func(s *PlatformOAuthConsentUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *PlatformOAuthConsentUpsertBulk) Exec(ctx context.Context) error {
+	if u.create.err != nil {
+		return u.create.err
+	}
+	for i, b := range u.create.builders {
+		if len(b.conflict) != 0 {
+			return fmt.Errorf("ent: OnConflict was set for builder %d. Set it on the PlatformOAuthConsentCreateBulk instead", i)
+		}
+	}
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for PlatformOAuthConsentCreateBulk.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *PlatformOAuthConsentUpsertBulk) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
 		panic(err)
 	}
 }

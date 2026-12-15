@@ -12,6 +12,9 @@ import (
 	"entgo.io/ent/dialect"
 	entsql "entgo.io/ent/dialect/sql"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent"
+	_ "github.com/PlaybookMediaLLC/screenshot-studio/services/ent/runtime"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/database/hooks"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/database/interceptors"
 	socialdatabase "github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/database"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/telemetry"
 	"github.com/jackc/pgx/v5"
@@ -173,6 +176,84 @@ type Database struct {
 	unregisterMetrics func() error
 }
 
+// ClientOption configures an *ent.Client constructed by NewClient.
+type ClientOption func(*clientOptions)
+
+type clientOptions struct {
+	entOpts      []ent.Option
+	hooks        []ent.Hook
+	interceptors []ent.Interceptor
+}
+
+// WithEntOptions appends low-level ent.Option values to NewClient.
+func WithEntOptions(opts ...ent.Option) ClientOption {
+	return func(c *clientOptions) {
+		c.entOpts = append(c.entOpts, opts...)
+	}
+}
+
+// WithHooks registers runtime mutation hooks on the constructed *ent.Client.
+func WithHooks(hooks ...ent.Hook) ClientOption {
+	return func(c *clientOptions) {
+		for _, h := range hooks {
+			if h != nil {
+				c.hooks = append(c.hooks, h)
+			}
+		}
+	}
+}
+
+// WithInterceptors registers runtime query interceptors on the constructed *ent.Client.
+func WithInterceptors(interceptors ...ent.Interceptor) ClientOption {
+	return func(c *clientOptions) {
+		for _, ic := range interceptors {
+			if ic != nil {
+				c.interceptors = append(c.interceptors, ic)
+			}
+		}
+	}
+}
+
+// DefaultClientOptions returns the canonical runtime options applied to every
+// platform *ent.Client built via NewClient (production servers, workers, and
+// test harnesses). Runtime telemetry, tenant, immutability, hygiene, SSRF,
+// transition, soft-delete, and limit hooks/interceptors are wired here so every
+// client executes the exact same middleware stack.
+func DefaultClientOptions() []ClientOption {
+	return []ClientOption{
+		WithHooks(hooks.DefaultHooks()...),
+		WithInterceptors(interceptors.DefaultInterceptors()...),
+	}
+}
+
+// NewClient constructs the canonical platform *ent.Client for driver so
+// production servers, workers, and test harnesses run identical schema
+// runtime hooks, interceptors, and privacy policies.
+func NewClient(driver dialect.Driver, opts ...ClientOption) *ent.Client {
+	cfg := &clientOptions{}
+	for _, opt := range DefaultClientOptions() {
+		if opt != nil {
+			opt(cfg)
+		}
+	}
+	for _, opt := range opts {
+		if opt != nil {
+			opt(cfg)
+		}
+	}
+	entOpts := make([]ent.Option, 0, 1+len(cfg.entOpts))
+	entOpts = append(entOpts, ent.Driver(driver))
+	entOpts = append(entOpts, cfg.entOpts...)
+	client := ent.NewClient(entOpts...)
+	if len(cfg.hooks) > 0 {
+		client.Use(cfg.hooks...)
+	}
+	if len(cfg.interceptors) > 0 {
+		client.Intercept(cfg.interceptors...)
+	}
+	return client
+}
+
 func Open(ctx context.Context, databaseURL string) (*Database, error) {
 	return OpenWithOptions(ctx, databaseURL, DefaultPoolConfig())
 }
@@ -225,7 +306,7 @@ func OpenWithOptions(ctx context.Context, databaseURL string, pool PoolConfig) (
 	}
 
 	driver := entsql.OpenDB(dialect.Postgres, db)
-	return &Database{Client: ent.NewClient(ent.Driver(driver)), SQL: db, unregisterMetrics: unregisterMetrics}, nil
+	return &Database{Client: NewClient(driver), SQL: db, unregisterMetrics: unregisterMetrics}, nil
 }
 
 func (d *Database) Close() error {

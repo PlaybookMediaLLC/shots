@@ -1,8 +1,8 @@
 package schema
 
 import (
-	"time"
-
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/ent/schema/mixin"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/ent/schema/policy"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/socialidentity"
 
 	"entgo.io/ent"
@@ -15,11 +15,20 @@ type Integration struct{ ent.Schema }
 
 func (Integration) Annotations() []schema.Annotation { return table("Integration") }
 
+func (Integration) Policy() ent.Policy { return policy.OrgScopedPolicy() }
+
+func (Integration) Mixin() []ent.Mixin {
+	return []ent.Mixin{
+		mixin.NewSocialOrgMixin(),
+		mixin.SocialTimeMixin{OptionalUpdatedAt: true},
+		mixin.SocialSoftDeleteMixin{},
+	}
+}
+
 func (Integration) Fields() []ent.Field {
 	return []ent.Field{
 		cuidID(),
 		str("internal_id", "internalId"),
-		str("organization_id", "organizationId"),
 		str("name", "name"),
 		optStr("custom_name", "customName"),
 		optStr("picture", "picture"),
@@ -35,9 +44,6 @@ func (Integration) Fields() []ent.Field {
 		optTime("token_expiration", "tokenExpiration"),
 		field.String("refresh_token").StorageKey("refreshToken").Optional().GoType((*string)(nil)).Sensitive().ValueScanner(nullableCredentialScanner("integration.refresh_token")),
 		optStr("profile", "profile"),
-		deletedAt(),
-		createdAt(),
-		field.Time("updated_at").StorageKey("updatedAt").Optional().Nillable().Default(time.Now).UpdateDefault(time.Now),
 		field.Bool("in_between_steps").StorageKey("inBetweenSteps").Default(false),
 		field.Bool("refresh_needed").StorageKey("refreshNeeded").Default(false),
 		field.String("posting_times").StorageKey("postingTimes").Default(`[{"time":120}, {"time":400}, {"time":700}]`),
@@ -64,6 +70,8 @@ type Plugs struct{ ent.Schema }
 
 func (Plugs) Annotations() []schema.Annotation { return table("Plugs") }
 
+func (Plugs) Policy() ent.Policy { return policy.OrgScopedPolicy() }
+
 func (Plugs) Fields() []ent.Field {
 	return []ent.Field{
 		uuidID(), str("organization_id", "organizationId"), str("plug_function", "plugFunction"), str("data", "data"),
@@ -81,6 +89,10 @@ func (Plugs) Edges() []ent.Edge {
 type ExisingPlugData struct{ ent.Schema }
 
 func (ExisingPlugData) Annotations() []schema.Annotation { return table("ExisingPlugData") }
+
+func (ExisingPlugData) Policy() ent.Policy {
+	return policy.ParentEdgePolicy("integration", policy.FieldOrganizationID)
+}
 
 // The "value" column is exposed as PlugValue because Ent entities already have a
 // Value method.
@@ -103,6 +115,13 @@ func (IntegrationsWebhooks) Annotations() []schema.Annotation {
 	return append(table("IntegrationsWebhooks"), field.ID("webhook_id", "integration_id"))
 }
 
+func (IntegrationsWebhooks) Policy() ent.Policy {
+	return policy.ParentEdgesPolicy(
+		policy.EdgeScope{Edge: "integration", Field: policy.FieldOrganizationID},
+		policy.EdgeScope{Edge: "webhook", Field: policy.FieldOrganizationID},
+	)
+}
+
 func (IntegrationsWebhooks) Fields() []ent.Field {
 	return []ent.Field{str("integration_id", "integrationId"), str("webhook_id", "webhookId")}
 }
@@ -118,10 +137,19 @@ type Webhooks struct{ ent.Schema }
 
 func (Webhooks) Annotations() []schema.Annotation { return table("Webhooks") }
 
+func (Webhooks) Policy() ent.Policy { return policy.OrgScopedPolicy() }
+
+func (Webhooks) Mixin() []ent.Mixin {
+	return []ent.Mixin{
+		mixin.NewSocialOrgMixin(),
+		mixin.SocialTimeMixin{},
+		mixin.SocialSoftDeleteMixin{},
+	}
+}
+
 func (Webhooks) Fields() []ent.Field {
 	return []ent.Field{
-		uuidID(), str("name", "name"), str("organization_id", "organizationId"), str("url", "url"),
-		deletedAt(), createdAt(), updatedAt(),
+		uuidID(), str("name", "name"), str("url", "url"),
 	}
 }
 
@@ -135,6 +163,8 @@ func (Webhooks) Edges() []ent.Edge {
 type ThirdParty struct{ ent.Schema }
 
 func (ThirdParty) Annotations() []schema.Annotation { return table("ThirdParty") }
+
+func (ThirdParty) Policy() ent.Policy { return policy.OrgScopedPolicy() }
 
 func (ThirdParty) Fields() []ent.Field {
 	return []ent.Field{
@@ -152,6 +182,8 @@ func (ThirdParty) Edges() []ent.Edge {
 type MessagesGroup struct{ ent.Schema }
 
 func (MessagesGroup) Annotations() []schema.Annotation { return table("MessagesGroup") }
+
+func (MessagesGroup) Policy() ent.Policy { return policy.BuyerOrgScopedPolicy() }
 
 func (MessagesGroup) Fields() []ent.Field {
 	return []ent.Field{
@@ -174,6 +206,8 @@ type PayoutProblems struct{ ent.Schema }
 
 func (PayoutProblems) Annotations() []schema.Annotation { return table("PayoutProblems") }
 
+func (PayoutProblems) Policy() ent.Policy { return policy.SystemOnlyPolicy() }
+
 func (PayoutProblems) Fields() []ent.Field {
 	return []ent.Field{
 		uuidID(), str("status", "status"), str("order_id", "orderId"), str("user_id", "userId"),
@@ -192,6 +226,10 @@ func (PayoutProblems) Edges() []ent.Edge {
 type Orders struct{ ent.Schema }
 
 func (Orders) Annotations() []schema.Annotation { return table("Orders") }
+
+func (Orders) Policy() ent.Policy {
+	return policy.ParentEdgePolicy("messageGroup", policy.FieldBuyerOrganizationID)
+}
 
 func (Orders) Fields() []ent.Field {
 	return []ent.Field{
@@ -216,6 +254,10 @@ type OrderItems struct{ ent.Schema }
 
 func (OrderItems) Annotations() []schema.Annotation { return table("OrderItems") }
 
+func (OrderItems) Policy() ent.Policy {
+	return policy.ParentEdgePolicy("integration", policy.FieldOrganizationID)
+}
+
 func (OrderItems) Fields() []ent.Field {
 	return []ent.Field{
 		uuidID(), str("order_id", "orderId"), str("integration_id", "integrationId"),
@@ -233,6 +275,10 @@ func (OrderItems) Edges() []ent.Edge {
 type Messages struct{ ent.Schema }
 
 func (Messages) Annotations() []schema.Annotation { return table("Messages") }
+
+func (Messages) Policy() ent.Policy {
+	return policy.ParentEdgePolicy("group", policy.FieldBuyerOrganizationID)
+}
 
 func (Messages) Fields() []ent.Field {
 	return []ent.Field{
@@ -258,10 +304,19 @@ type OAuthApp struct{ ent.Schema }
 
 func (OAuthApp) Annotations() []schema.Annotation { return table("OAuthApp") }
 
+func (OAuthApp) Policy() ent.Policy { return policy.OrgScopedPolicy() }
+
+func (OAuthApp) Mixin() []ent.Mixin {
+	return []ent.Mixin{
+		mixin.NewOptionalSocialOrgMixin(),
+		mixin.SocialTimeMixin{},
+		mixin.SocialSoftDeleteMixin{},
+	}
+}
+
 func (OAuthApp) Fields() []ent.Field {
 	return []ent.Field{
 		uuidID(),
-		optStr("organization_id", "organizationId"),
 		str("name", "name"),
 		optStr("description", "description"),
 		optStr("picture_id", "pictureId"),
@@ -271,9 +326,6 @@ func (OAuthApp) Fields() []ent.Field {
 		optSecret("client_secret", "clientSecret"),
 		field.Bool("dynamic").StorageKey("dynamic").Default(false),
 		optStr("token_endpoint_auth_method", "tokenEndpointAuthMethod"),
-		createdAt(),
-		updatedAt(),
-		deletedAt(),
 	}
 }
 
@@ -290,12 +342,20 @@ type OAuthAuthorization struct{ ent.Schema }
 
 func (OAuthAuthorization) Annotations() []schema.Annotation { return table("OAuthAuthorization") }
 
+func (OAuthAuthorization) Policy() ent.Policy { return policy.OrgScopedPolicy() }
+
+func (OAuthAuthorization) Mixin() []ent.Mixin {
+	return []ent.Mixin{
+		mixin.NewSocialOrgMixin(),
+		mixin.SocialTimeMixin{},
+	}
+}
+
 func (OAuthAuthorization) Fields() []ent.Field {
 	return []ent.Field{
 		uuidID(),
 		str("oauth_app_id", "oauthAppId"),
 		str("user_id", "userId"),
-		str("organization_id", "organizationId"),
 		optSecret("access_token", "accessToken"),
 		optSecret("authorization_code", "authorizationCode"),
 		optTime("code_expires_at", "codeExpiresAt"),
@@ -303,8 +363,6 @@ func (OAuthAuthorization) Fields() []ent.Field {
 		optStr("code_challenge_method", "codeChallengeMethod"),
 		optStr("redirect_uri", "redirectUri"),
 		optTime("revoked_at", "revokedAt"),
-		createdAt(),
-		updatedAt(),
 	}
 }
 
@@ -320,6 +378,10 @@ type OAuthSelfHostedAuthorization struct{ ent.Schema }
 
 func (OAuthSelfHostedAuthorization) Annotations() []schema.Annotation {
 	return table("OAuthSelfHostedAuthorization")
+}
+
+func (OAuthSelfHostedAuthorization) Policy() ent.Policy {
+	return policy.ParentEdgePolicy("oauthApp", policy.FieldOrganizationID)
 }
 
 func (OAuthSelfHostedAuthorization) Fields() []ent.Field {

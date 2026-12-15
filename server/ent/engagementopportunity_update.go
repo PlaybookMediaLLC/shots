@@ -18,8 +18,9 @@ import (
 // EngagementOpportunityUpdate is the builder for updating EngagementOpportunity entities.
 type EngagementOpportunityUpdate struct {
 	config
-	hooks    []Hook
-	mutation *EngagementOpportunityMutation
+	hooks     []Hook
+	mutation  *EngagementOpportunityMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the EngagementOpportunityUpdate builder.
@@ -220,7 +221,9 @@ func (_u *EngagementOpportunityUpdate) Mutation() *EngagementOpportunityMutation
 
 // Save executes the query and returns the number of nodes affected by the update operation.
 func (_u *EngagementOpportunityUpdate) Save(ctx context.Context) (int, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return 0, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -247,11 +250,15 @@ func (_u *EngagementOpportunityUpdate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *EngagementOpportunityUpdate) defaults() {
+func (_u *EngagementOpportunityUpdate) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if engagementopportunity.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized engagementopportunity.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := engagementopportunity.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -262,6 +269,12 @@ func (_u *EngagementOpportunityUpdate) check() error {
 		}
 	}
 	return nil
+}
+
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *EngagementOpportunityUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *EngagementOpportunityUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
 }
 
 func (_u *EngagementOpportunityUpdate) sqlSave(ctx context.Context) (_node int, err error) {
@@ -324,6 +337,7 @@ func (_u *EngagementOpportunityUpdate) sqlSave(ctx context.Context) (_node int, 
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(engagementopportunity.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{engagementopportunity.Label}
@@ -339,9 +353,10 @@ func (_u *EngagementOpportunityUpdate) sqlSave(ctx context.Context) (_node int, 
 // EngagementOpportunityUpdateOne is the builder for updating a single EngagementOpportunity entity.
 type EngagementOpportunityUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *EngagementOpportunityMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *EngagementOpportunityMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // SetSocialSetID sets the "social_set_id" field.
@@ -549,7 +564,9 @@ func (_u *EngagementOpportunityUpdateOne) Select(field string, fields ...string)
 
 // Save executes the query and returns the updated EngagementOpportunity entity.
 func (_u *EngagementOpportunityUpdateOne) Save(ctx context.Context) (*EngagementOpportunity, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -576,11 +593,15 @@ func (_u *EngagementOpportunityUpdateOne) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *EngagementOpportunityUpdateOne) defaults() {
+func (_u *EngagementOpportunityUpdateOne) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if engagementopportunity.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized engagementopportunity.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := engagementopportunity.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -591,6 +612,12 @@ func (_u *EngagementOpportunityUpdateOne) check() error {
 		}
 	}
 	return nil
+}
+
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *EngagementOpportunityUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *EngagementOpportunityUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
 }
 
 func (_u *EngagementOpportunityUpdateOne) sqlSave(ctx context.Context) (_node *EngagementOpportunity, err error) {
@@ -670,6 +697,7 @@ func (_u *EngagementOpportunityUpdateOne) sqlSave(ctx context.Context) (_node *E
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(engagementopportunity.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &EngagementOpportunity{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

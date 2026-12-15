@@ -59,7 +59,7 @@ test(
     await editor.getByRole('button', { name: 'Apply browser frame', exact: true }).click()
     await editor.getByRole('button', { name: 'Export', exact: true }).click()
     await editor.getByRole('button', { name: 'PNG', exact: true }).click()
-    await editor.getByRole('button', { name: 'Save to workspace', exact: true }).click()
+    await editor.getByRole('button', { name: 'Save to Library', exact: true }).click()
     const review = editor.getByRole('link', { name: 'Review export in draft', exact: true })
     await expect(review).toBeVisible({ timeout: 90_000 })
     const destination = (await review.getAttribute('href'))!

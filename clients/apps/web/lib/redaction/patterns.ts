@@ -41,13 +41,32 @@ const CREDENTIAL_PATTERNS: { name: string; pattern: RegExp }[] = [
   { name: 'GitHub token', pattern: /^(ghp|gho|ghu|ghs|ghr)_[A-Za-z0-9]{30,}$|^github_pat_[A-Za-z0-9_]{40,}$/ },
   { name: 'Slack token', pattern: /^xox[abprs]-[A-Za-z0-9-]{10,}$/ },
   { name: 'Stripe key', pattern: /^(sk|rk|pk)_(live|test)_[A-Za-z0-9]{16,}$/ },
+  { name: 'OpenRouter API key', pattern: /^sk-or-v1-[A-Za-z0-9]{16,}$/ },
   { name: 'OpenAI-style key', pattern: /^sk-[A-Za-z0-9_-]{20,}$/ },
+  { name: 'Shots API key', pattern: /^ss_[A-Za-z0-9_-]{16,}$/ },
   { name: 'Google API key', pattern: /^AIza[0-9A-Za-z_-]{35}$/ },
+  { name: 'DigitalOcean token', pattern: /^dop_v1_[A-Za-z0-9]{32,}$/ },
+  { name: 'Resend API key', pattern: /^re_[A-Za-z0-9_]{16,}$/ },
+  { name: 'npm token', pattern: /^npm_[A-Za-z0-9]{20,}$/ },
+  { name: 'PyPI token', pattern: /^pypi-[A-Za-z0-9_-]{24,}$/ },
+  { name: 'Hugging Face token', pattern: /^hf_[A-Za-z0-9]{20,}$/ },
+  { name: 'PostHog key', pattern: /^phc_[A-Za-z0-9]{20,}$/ },
+  { name: 'SendGrid API key', pattern: /^SG\.[A-Za-z0-9_-]{16,}\.[A-Za-z0-9_-]{16,}$/ },
+  { name: 'Mapbox token', pattern: /^(?:pk|sk)\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}$/ },
   { name: 'JSON Web Token', pattern: /^eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}$/ },
-  { name: 'Private key', pattern: /^-{3,}BEGIN([A-Z ]+)?PRIVATE/ },
+  {
+    name: 'Database connection URL',
+    pattern: /^(?:postgres(?:ql)?|rediss?|mongodb(?:\+srv)?|mysql):\/\/[^\s'"<>]+$/i,
+  },
+  { name: 'Private key', pattern: /^-{2,}BEGIN(?:[A-Z0-9 _-]+)?PRIVATE/ },
 ]
-const SECRET_LABEL = /^(api[_-]?key|apikey|token|secret|password|passwd|pwd|auth|bearer|access[_-]?key|client[_-]?secret)[:=]?$/i
+const SECRET_LABEL =
+  /^(api[_-]?key|apikey|token|secret|password|passwd|pwd|auth|bearer|access[_-]?key|client[_-]?secret|private[_-]?key)[:=]?$/i
+const TWO_WORD_LABEL_FIRST = /^(api|access|secret|client|private|auth|bearer|session|signing|webhook)$/i
+const TWO_WORD_LABEL_SECOND = /^(key|secret|token|password|passwd|pwd)[:=]?$/i
 const LABELLED_VALUE = /^(api[_-]?key|token|secret|password|passwd|pwd)[:=](.+)$/i
+const SSN = /^(?!000|666|9\d\d)\d{3}-(?!00)\d{2}-(?!0000)\d{4}$/
+const IPV4 = /^(?:(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\.){3}(?:25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)$/
 const PHONE = /^\+?\d[\d\s().-]{7,}\d$/
 const CARD = /^\d{13,19}$/
 const DIGIT_GROUP = /^[+(]?\d[\d().-]*$/
@@ -89,13 +108,22 @@ export function classifyToken(text: string): { confidence: number; kind: Finding
   }
   const labelled = token.match(LABELLED_VALUE)
   if (labelled && labelled[2]!.length >= 4) return { confidence: 0.85, kind: 'credential', label: 'Secret value' }
+  if (SSN.test(token)) return { confidence: 0.9, kind: 'credential', label: 'Social Security number' }
+  if (IPV4.test(token)) return { confidence: 0.7, kind: 'credential', label: 'IP address' }
   const digits = token.replace(/[\s-]/g, '')
   if (CARD.test(digits) && luhn(digits)) return { confidence: 0.9, kind: 'card', label: 'Card number' }
   if (PHONE.test(token) && token.replace(/\D/g, '').length >= 9) {
     return { confidence: 0.6, kind: 'phone', label: 'Phone number' }
   }
-  // Long random-looking strings are likely keys even without a known prefix.
-  if (token.length >= 24 && /^[A-Za-z0-9_\-+/=]+$/.test(token) && /\d/.test(token) && entropy(token) >= 4) {
+  // Long random-looking strings (including dotted API keys like SG.* or pk.*) are likely keys.
+  if (
+    token.length >= 24 &&
+    /^[A-Za-z0-9_\-+/.=]+$/.test(token) &&
+    !/^https?:\/\//i.test(token) &&
+    !/\.(?:com|org|net|io|dev|app|png|jpg|jpeg|svg|pdf|json|tsx?|jsx?|css|html)$/i.test(token) &&
+    /\d/.test(token) &&
+    entropy(token) >= 4
+  ) {
     return { confidence: 0.55, kind: 'credential', label: 'Random-looking token' }
   }
   return null
@@ -169,16 +197,48 @@ export function detectSensitiveText(words: readonly OcrWord[], image: { height: 
     })
   }
   const used = new Set<number>()
-  // OCR may split a key at underscores. Join nearby fragments before classifying
+  // Multi-word PEM private key headers: OCR splits BEGIN RSA PRIVATE KEY headers into words.
+  for (let start = 0; start < words.length; start++) {
+    if (used.has(start)) continue
+    const first = words[start]!
+    if (!/^-{2,}BEGIN$/i.test(first.text) && !/^BEGIN$/i.test(first.text)) continue
+    const group = [first]
+    let matchedPem = false
+    for (let end = start + 1; end < words.length && end < start + 6; end++) {
+      const next = words[end]!
+      if (next.line !== first.line) break
+      group.push(next)
+      const joined = group.map((part) => part.text).join(' ')
+      if (/\bBEGIN\b.*\bPRIVATE\b.*\bKEY\b/i.test(joined)) {
+        matchedPem = true
+        break
+      }
+    }
+    if (matchedPem) {
+      add('credential', 'Private key', 0.95, group)
+      group.forEach((_, offset) => used.add(start + offset))
+    }
+  }
+  // OCR may split a key at underscores or dots. Join nearby fragments before classifying
   // so the redaction includes the prefix as well as the random-looking suffix.
   words.forEach((word, start) => {
-    if (used.has(start) || !/^(?:sk|rk|pk)[_-]|^gh[pousr]_|^github_pat_|^xox[abprs]-/.test(word.text)) return
+    if (
+      used.has(start) ||
+      !/^(?:sk|rk|pk)[_.-]|^gh[pousr]_|^github_pat_|^xox[abprs]-|^ss_|^dop_v1_|^re_|^npm_|^pypi-|^hf_|^phc_|^SG\./.test(
+        word.text
+      )
+    )
+      return
     const group = [word]
     for (let end = start + 1; end < words.length && end < start + 8; end++) {
       const next = words[end]!
       const previous = group[group.length - 1]!
-      if (next.line !== word.line || !/^[A-Za-z0-9_+/=-]+$/.test(next.text) ||
-          next.bbox.x0 - previous.bbox.x1 > (word.bbox.y1 - word.bbox.y0) * 0.75) break
+      if (
+        next.line !== word.line ||
+        !/^[A-Za-z0-9_.+/=-]+$/.test(next.text) ||
+        next.bbox.x0 - previous.bbox.x1 > (word.bbox.y1 - word.bbox.y0) * 0.75
+      )
+        break
       group.push(next)
     }
     const token = classifyToken(group.map((part) => part.text).join(''))
@@ -187,17 +247,42 @@ export function detectSensitiveText(words: readonly OcrWord[], image: { height: 
       group.forEach((_, offset) => used.add(start + offset))
     }
   })
+  // Pass 1: single-token classification so known key formats aren't overridden by label lookahead.
   words.forEach((word, index) => {
     if (used.has(index)) return
     const token = classifyToken(word.text)
     if (token) {
       add(token.kind, token.label, token.confidence, [word])
       used.add(index)
+    }
+  })
+  // Pass 2: one-word ("password: hunter22") and two-word ("API" "key:" "val") secret labels.
+  words.forEach((word, index) => {
+    if (used.has(index)) return
+    const next = words[index + 1]
+    const third = words[index + 2]
+    if (
+      next &&
+      third &&
+      next.line === word.line &&
+      third.line === word.line &&
+      !used.has(index + 1) &&
+      !used.has(index + 2) &&
+      TWO_WORD_LABEL_FIRST.test(strip(word.text)) &&
+      TWO_WORD_LABEL_SECOND.test(strip(next.text)) &&
+      strip(third.text).length >= 4
+    ) {
+      add('credential', 'Secret value', 0.8, [third])
+      used.add(index + 2)
       return
     }
-    // "password: hunter22" or "API key  sk-…" spread over two words.
-    const next = words[index + 1]
-    if (next && next.line === word.line && SECRET_LABEL.test(strip(word.text)) && strip(next.text).length >= 4) {
+    if (
+      next &&
+      next.line === word.line &&
+      !used.has(index + 1) &&
+      SECRET_LABEL.test(strip(word.text)) &&
+      strip(next.text).length >= 4
+    ) {
       add('credential', 'Secret value', 0.8, [next])
       used.add(index + 1)
     }

@@ -111,7 +111,7 @@ func TestContentDraftScheduling(t *testing.T) {
 		if err != nil || replay.Created || len(replay.Posts) != 2 {
 			t.Fatalf("replay=%+v err=%v", replay, err)
 		}
-		if n, err := db.Client.ScheduledPost.Query().Where(scheduledpost.ContentDraftID(draft.ID)).Count(ctx); err != nil || n != 2 {
+		if n, err := db.Client.ScheduledPost.Query().Where(scheduledpost.ContentDraftID(draft.ID)).Count(testFixtureCtx(ctx)); err != nil || n != 2 {
 			t.Fatalf("posts after replay=%d err=%v", n, err)
 		}
 	})
@@ -140,7 +140,7 @@ func TestContentDraftScheduling(t *testing.T) {
 			t.Fatalf("reschedule=%+v err=%v", again, err)
 		}
 		for _, cancelled := range again.Cancelled {
-			post, err := db.Client.ScheduledPost.Get(ctx, cancelled)
+			post, err := db.Client.ScheduledPost.Get(testFixtureCtx(ctx), cancelled)
 			if err != nil || post.Status != scheduledpost.StatusCANCELLED {
 				t.Fatalf("replaced post=%+v err=%v", post, err)
 			}
@@ -413,7 +413,7 @@ func TestContentDraftScheduling(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		home := db.Client.ChannelConnection.GetX(ctx, linkedinChannel).SocialSetID
+		home := db.Client.ChannelConnection.GetX(testFixtureCtx(ctx), linkedinChannel).SocialSetID
 		defer exec(`UPDATE channel_connection SET "socialSetId"=$2 WHERE id=$1`, linkedinChannel, *home)
 		exec(`UPDATE channel_connection SET "socialSetId"=$2 WHERE id=$1`, linkedinChannel, private.ID)
 		exec(`UPDATE social_set SET "ownerUserId"=$2 WHERE id=$1`, private.ID, writer)
@@ -449,7 +449,7 @@ func TestContentDraftScheduling(t *testing.T) {
 		if err := store.CancelIneligible(ctx, job.Post, job.Ineligible, "run-"+post); err != nil {
 			t.Fatal(err)
 		}
-		if row := db.Client.ScheduledPost.GetX(ctx, post); row.Status != scheduledpost.StatusCANCELLED || row.FailureCode == nil ||
+		if row := db.Client.ScheduledPost.GetX(testFixtureCtx(ctx), post); row.Status != scheduledpost.StatusCANCELLED || row.FailureCode == nil ||
 			*row.FailureCode != publishing.FailureSchedulerUnauthorized {
 			t.Fatalf("refused post=%+v", row)
 		}
@@ -483,11 +483,11 @@ func TestContentDraftScheduling(t *testing.T) {
 		if _, err := repo.RemoveMember(ctx, owner, "member_"+writer); err != nil {
 			t.Fatal(err)
 		}
-		if row := db.Client.ScheduledPost.GetX(ctx, queued.Posts[0].ID); row.Status != scheduledpost.StatusCANCELLED || row.FailureCode == nil ||
+		if row := db.Client.ScheduledPost.GetX(testFixtureCtx(ctx), queued.Posts[0].ID); row.Status != scheduledpost.StatusCANCELLED || row.FailureCode == nil ||
 			*row.FailureCode != publishing.FailureSchedulerUnauthorized {
 			t.Fatalf("a removed member's queued post=%+v", row)
 		}
-		if row := db.Client.ScheduledPost.GetX(ctx, kept.Posts[0].ID); row.Status != scheduledpost.StatusSCHEDULED {
+		if row := db.Client.ScheduledPost.GetX(testFixtureCtx(ctx), kept.Posts[0].ID); row.Status != scheduledpost.StatusSCHEDULED {
 			t.Fatalf("someone else's queued post=%s", row.Status)
 		}
 	})

@@ -34,7 +34,7 @@ import {
   type ProjectSummary,
   type VersionRecord,
 } from '@/lib/store-screenshots/persistence/projects'
-import { useEditor } from '../editor-store'
+import { useEditor, useEditorApi } from '../editor-store'
 import type { NewProjectKind } from '../StoreStudio'
 import type { DialogProps } from './BasicDialogs'
 import { Input } from '@/components/ui/input'
@@ -48,6 +48,7 @@ export function ProjectsDialog({
   onNewProject,
   onDeleteCurrent,
 }: DialogProps & { currentProjectId: string | null; onOpenProject: (id: string) => void; onNewProject: (kind: NewProjectKind) => void; onDeleteCurrent: () => Promise<void> }): React.JSX.Element {
+  const api = useEditorApi()
   const [projects, setProjects] = React.useState<ProjectSummary[] | null>(null)
   const [query, setQuery] = React.useState('')
   const [confirmDelete, setConfirmDelete] = React.useState<ProjectSummary | null>(null)
@@ -103,8 +104,15 @@ export function ProjectsDialog({
                           const name = event.target.value.trim()
                           setRenaming(null)
                           if (name && name !== project.name) {
-                            await renameProject(project.id, name)
-                            refresh()
+                            if (project.id === currentProjectId) {
+                              api.getState().dispatch({ type: 'project.patch', patch: { name } })
+                              setProjects((current) =>
+                                current?.map((item) => (item.id === project.id ? { ...item, name } : item)) ?? null
+                              )
+                            } else {
+                              await renameProject(project.id, name)
+                              refresh()
+                            }
                           }
                         }}
                         onKeyDown={(event) => {

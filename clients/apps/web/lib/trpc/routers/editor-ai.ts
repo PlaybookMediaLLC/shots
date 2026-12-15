@@ -27,14 +27,16 @@ import {
   thumbnailBatchPreflightSchema,
   thumbnailDirectionInputSchema,
 } from '@/lib/ai/images/video-thumbnail-shared'
+import { getWorkspaceAiInstructions } from '@/lib/ai/assistant/product-context'
 import { withAiCredits } from '@/lib/ai/metering'
 import { variantCountSchema } from '@/lib/ai/variants'
 import { backendSDK, orNull } from '@/lib/backend/sdk'
+import { includedAllowance, workspacePlanSchema } from '@/lib/billing/plans'
 import { brandKitById, storedBrandKitSchema } from '@/lib/brand/kit'
 import { captionChannelSchema } from '@/lib/captions/channels'
 import { designDocumentSchema } from '@/lib/design/document'
 import { listBrandKits } from '@/lib/tenant/configuration'
-import { WorkspaceQuotaError } from '@/lib/tenant/entitlements'
+import { nextUtcMonthStartMs, WorkspaceQuotaError } from '@/lib/tenant/entitlements'
 import { getWorkspaceVoice } from '@/lib/launch/store'
 import { draftChannelSchema, writeIdSchema } from '@/lib/write/document'
 import { router } from '../init'
@@ -100,6 +102,20 @@ async function variantBrand(
   }
 }
 
+async function monthlyCreditQuotaError(access: Parameters<typeof backendSDK>[0]) {
+  const entitlements = await backendSDK(access)
+    .getEntitlements()
+    .catch(() => null)
+  const limit = entitlements
+    ? includedAllowance(
+        entitlements.allowances,
+        workspacePlanSchema.catch(workspacePlanSchema.enum.free).parse(entitlements.plan),
+        'ai:credits:monthly'
+      )
+    : 0
+  return new WorkspaceQuotaError('ai:credits:monthly', limit, nextUtcMonthStartMs())
+}
+
 export const editorAiRouter = router({
   /** Which in-editor AI features this environment and workspace can use. */
   status: organizationProcedure('artifact:read').query(async ({ ctx }) => {
@@ -116,9 +132,10 @@ export const editorAiRouter = router({
     .input(z.object({ document: designDocumentSchema, snapshot: snapshotSchema }))
     .mutation(async ({ ctx, input }) => {
       await allowAiAction(ctx.access)
+      const aiInstructions = await getWorkspaceAiInstructions(ctx.access)
       return {
         suggestions: await withAiCredits(ctx.access, () =>
-          critiqueDesign(input.document, input.snapshot)
+          critiqueDesign(input.document, input.snapshot, aiInstructions)
         ),
       }
     }),
@@ -140,13 +157,15 @@ export const editorAiRouter = router({
     )
     .mutation(async ({ ctx, input }) => {
       await allowAiAction(ctx.access)
-      const [brand, voice] = await Promise.all([
+      const [brand, voice, aiInstructions] = await Promise.all([
         variantBrand(ctx.access, input.brandKitId),
         getWorkspaceVoice(ctx.access),
+        getWorkspaceAiInstructions(ctx.access),
       ])
       return {
         variants: await withAiCredits(ctx.access, () =>
           proposeVariants(input.document, {
+            aiInstructions,
             brand,
             count: input.count,
             instruction: input.instruction,
@@ -208,11 +227,7 @@ export const editorAiRouter = router({
     .mutation(async ({ ctx }) => {
       const remaining = await allowAiAction(ctx.access)
       if (remaining < ESTIMATED_THUMBNAIL_BATCH_CREDITS) {
-        throw new WorkspaceQuotaError(
-          'ai:credits:monthly',
-          ESTIMATED_THUMBNAIL_BATCH_CREDITS,
-          Date.now() + 60_000
-        )
+        throw await monthlyCreditQuotaError(ctx.access)
       }
       return {
         directions: THUMBNAIL_DIRECTIONS.map((item) => item.id),
@@ -224,11 +239,7 @@ export const editorAiRouter = router({
     .mutation(async ({ ctx, input }) => {
       const remaining = await allowAiAction(ctx.access)
       if (remaining < ESTIMATED_THUMBNAIL_CREDITS) {
-        throw new WorkspaceQuotaError(
-          'ai:credits:monthly',
-          ESTIMATED_THUMBNAIL_CREDITS,
-          Date.now() + 60_000
-        )
+        throw await monthlyCreditQuotaError(ctx.access)
       }
       const sdk = backendSDK(ctx.access)
       const [brand, sourceCheck] = await Promise.all([
@@ -346,17 +357,29 @@ export const editorAiRouter = router({
     .input(gridLinesRequestSchema)
     .mutation(async ({ ctx, input }) => {
       await allowAiAction(ctx.access)
-      const voice = await getWorkspaceVoice(ctx.access)
-      return { lines: await withAiCredits(ctx.access, () => suggestGridLines(input, voice)) }
+      const [voice, aiInstructions] = await Promise.all([
+        getWorkspaceVoice(ctx.access),
+        getWorkspaceAiInstructions(ctx.access),
+      ])
+      return {
+        lines: await withAiCredits(ctx.access, () =>
+          suggestGridLines(input, voice, aiInstructions)
+        ),
+      }
     }),
   /** Ideas for a UGC video's text from a product description: the caption assistant. */
   suggestOverlayIdeas: organizationProcedure('artifact:edit')
     .input(overlayIdeasRequestSchema)
     .mutation(async ({ ctx, input }) => {
       await allowAiAction(ctx.access)
-      const voice = await getWorkspaceVoice(ctx.access)
+      const [voice, aiInstructions] = await Promise.all([
+        getWorkspaceVoice(ctx.access),
+        getWorkspaceAiInstructions(ctx.access),
+      ])
       return {
-        lines: await withAiCredits(ctx.access, () => suggestOverlayIdeas(input.description, voice)),
+        lines: await withAiCredits(ctx.access, () =>
+          suggestOverlayIdeas(input.description, voice, aiInstructions)
+        ),
       }
     }),
   /**
@@ -382,16 +405,19 @@ export const editorAiRouter = router({
       // platform guidance is the per-channel part, so each caption gets its
       // own. Without a set, the workspace voice: the same format, the brand's.
       const socialSetId = input.socialSetId
-      const voices = socialSetId
-        ? await Promise.all(
-            input.channels
-              .filter((candidate) => draftChannelSchema.safeParse(candidate).success)
-              .map(
-                async (channel) =>
-                  [channel, await setVoice(ctx.access, socialSetId, channel)] as const
-              )
-          )
-        : []
+      const [voices, aiInstructions] = await Promise.all([
+        socialSetId
+          ? Promise.all(
+              input.channels
+                .filter((candidate) => draftChannelSchema.safeParse(candidate).success)
+                .map(
+                  async (channel) =>
+                    [channel, await setVoice(ctx.access, socialSetId, channel)] as const
+                )
+            )
+          : Promise.resolve([]),
+        getWorkspaceAiInstructions(ctx.access),
+      ])
       const voice = voices.find(([, found]) => found)?.[1] ?? (await getWorkspaceVoice(ctx.access))
       const guidance = Object.fromEntries(
         voices.flatMap(([channel, found]) =>
@@ -400,6 +426,7 @@ export const editorAiRouter = router({
       )
       return withAiCredits(ctx.access, () =>
         writeCopy({
+          aiInstructions,
           channels: input.channels,
           guidance,
           document: input.document,

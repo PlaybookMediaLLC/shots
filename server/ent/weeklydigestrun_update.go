@@ -19,8 +19,9 @@ import (
 // WeeklyDigestRunUpdate is the builder for updating WeeklyDigestRun entities.
 type WeeklyDigestRunUpdate struct {
 	config
-	hooks    []Hook
-	mutation *WeeklyDigestRunMutation
+	hooks     []Hook
+	mutation  *WeeklyDigestRunMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the WeeklyDigestRunUpdate builder.
@@ -129,7 +130,9 @@ func (_u *WeeklyDigestRunUpdate) Mutation() *WeeklyDigestRunMutation {
 
 // Save executes the query and returns the number of nodes affected by the update operation.
 func (_u *WeeklyDigestRunUpdate) Save(ctx context.Context) (int, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return 0, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -156,11 +159,15 @@ func (_u *WeeklyDigestRunUpdate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *WeeklyDigestRunUpdate) defaults() {
+func (_u *WeeklyDigestRunUpdate) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if weeklydigestrun.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized weeklydigestrun.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := weeklydigestrun.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -171,6 +178,12 @@ func (_u *WeeklyDigestRunUpdate) check() error {
 		}
 	}
 	return nil
+}
+
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *WeeklyDigestRunUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *WeeklyDigestRunUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
 }
 
 func (_u *WeeklyDigestRunUpdate) sqlSave(ctx context.Context) (_node int, err error) {
@@ -217,6 +230,7 @@ func (_u *WeeklyDigestRunUpdate) sqlSave(ctx context.Context) (_node int, err er
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(weeklydigestrun.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{weeklydigestrun.Label}
@@ -232,9 +246,10 @@ func (_u *WeeklyDigestRunUpdate) sqlSave(ctx context.Context) (_node int, err er
 // WeeklyDigestRunUpdateOne is the builder for updating a single WeeklyDigestRun entity.
 type WeeklyDigestRunUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *WeeklyDigestRunMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *WeeklyDigestRunMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // SetStatus sets the "status" field.
@@ -350,7 +365,9 @@ func (_u *WeeklyDigestRunUpdateOne) Select(field string, fields ...string) *Week
 
 // Save executes the query and returns the updated WeeklyDigestRun entity.
 func (_u *WeeklyDigestRunUpdateOne) Save(ctx context.Context) (*WeeklyDigestRun, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -377,11 +394,15 @@ func (_u *WeeklyDigestRunUpdateOne) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *WeeklyDigestRunUpdateOne) defaults() {
+func (_u *WeeklyDigestRunUpdateOne) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if weeklydigestrun.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized weeklydigestrun.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := weeklydigestrun.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -392,6 +413,12 @@ func (_u *WeeklyDigestRunUpdateOne) check() error {
 		}
 	}
 	return nil
+}
+
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *WeeklyDigestRunUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *WeeklyDigestRunUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
 }
 
 func (_u *WeeklyDigestRunUpdateOne) sqlSave(ctx context.Context) (_node *WeeklyDigestRun, err error) {
@@ -455,6 +482,7 @@ func (_u *WeeklyDigestRunUpdateOne) sqlSave(ctx context.Context) (_node *WeeklyD
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(weeklydigestrun.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &WeeklyDigestRun{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

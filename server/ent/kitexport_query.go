@@ -4,24 +4,30 @@ package ent
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"math"
 
 	"entgo.io/ent"
+	"entgo.io/ent/dialect"
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/kitexport"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/kitrevision"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/predicate"
 )
 
 // KitExportQuery is the builder for querying KitExport entities.
 type KitExportQuery struct {
 	config
-	ctx        *QueryContext
-	order      []kitexport.OrderOption
-	inters     []Interceptor
-	predicates []predicate.KitExport
+	ctx             *QueryContext
+	order           []kitexport.OrderOption
+	inters          []Interceptor
+	predicates      []predicate.KitExport
+	withKitRevision *KitRevisionQuery
+	loadTotal       []func(context.Context, []*KitExport) error
+	modifiers       []func(*sql.Selector)
 	// intermediate query (i.e. traversal path).
 	sql  *sql.Selector
 	path func(context.Context) (*sql.Selector, error)
@@ -56,6 +62,28 @@ func (_q *KitExportQuery) Unique(unique bool) *KitExportQuery {
 func (_q *KitExportQuery) Order(o ...kitexport.OrderOption) *KitExportQuery {
 	_q.order = append(_q.order, o...)
 	return _q
+}
+
+// QueryKitRevision chains the current query on the "kit_revision" edge.
+func (_q *KitExportQuery) QueryKitRevision() *KitRevisionQuery {
+	query := (&KitRevisionClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(kitexport.Table, kitexport.FieldID, selector),
+			sqlgraph.To(kitrevision.Table, kitrevision.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, kitexport.KitRevisionTable, kitexport.KitRevisionColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
 }
 
 // First returns the first KitExport entity from the query.
@@ -245,15 +273,28 @@ func (_q *KitExportQuery) Clone() *KitExportQuery {
 		return nil
 	}
 	return &KitExportQuery{
-		config:     _q.config,
-		ctx:        _q.ctx.Clone(),
-		order:      append([]kitexport.OrderOption{}, _q.order...),
-		inters:     append([]Interceptor{}, _q.inters...),
-		predicates: append([]predicate.KitExport{}, _q.predicates...),
+		config:          _q.config,
+		ctx:             _q.ctx.Clone(),
+		order:           append([]kitexport.OrderOption{}, _q.order...),
+		inters:          append([]Interceptor{}, _q.inters...),
+		predicates:      append([]predicate.KitExport{}, _q.predicates...),
+		withKitRevision: _q.withKitRevision.Clone(),
 		// clone intermediate query.
-		sql:  _q.sql.Clone(),
-		path: _q.path,
+		sql:       _q.sql.Clone(),
+		path:      _q.path,
+		modifiers: append([]func(*sql.Selector){}, _q.modifiers...),
 	}
+}
+
+// WithKitRevision tells the query-builder to eager-load the nodes that are connected to
+// the "kit_revision" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *KitExportQuery) WithKitRevision(opts ...func(*KitRevisionQuery)) *KitExportQuery {
+	query := (&KitRevisionClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withKitRevision = query
+	return _q
 }
 
 // GroupBy is used to group vertices by one or more fields/columns.
@@ -327,13 +368,22 @@ func (_q *KitExportQuery) prepareQuery(ctx context.Context) error {
 		}
 		_q.sql = prev
 	}
+	if kitexport.Policy == nil {
+		return errors.New("ent: uninitialized kitexport.Policy (forgotten import ent/runtime?)")
+	}
+	if err := kitexport.Policy.EvalQuery(ctx, _q); err != nil {
+		return err
+	}
 	return nil
 }
 
 func (_q *KitExportQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*KitExport, error) {
 	var (
-		nodes = []*KitExport{}
-		_spec = _q.querySpec()
+		nodes       = []*KitExport{}
+		_spec       = _q.querySpec()
+		loadedTypes = [1]bool{
+			_q.withKitRevision != nil,
+		}
 	)
 	_spec.ScanValues = func(columns []string) ([]any, error) {
 		return (*KitExport).scanValues(nil, columns)
@@ -341,7 +391,11 @@ func (_q *KitExportQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Ki
 	_spec.Assign = func(columns []string, values []any) error {
 		node := &KitExport{config: _q.config}
 		nodes = append(nodes, node)
+		node.Edges.loadedTypes = loadedTypes
 		return node.assignValues(columns, values)
+	}
+	if len(_q.modifiers) > 0 {
+		_spec.Modifiers = _q.modifiers
 	}
 	for i := range hooks {
 		hooks[i](ctx, _spec)
@@ -352,11 +406,55 @@ func (_q *KitExportQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Ki
 	if len(nodes) == 0 {
 		return nodes, nil
 	}
+	if query := _q.withKitRevision; query != nil {
+		if err := _q.loadKitRevision(ctx, query, nodes, nil,
+			func(n *KitExport, e *KitRevision) { n.Edges.KitRevision = e }); err != nil {
+			return nil, err
+		}
+	}
+	for i := range _q.loadTotal {
+		if err := _q.loadTotal[i](ctx, nodes); err != nil {
+			return nil, err
+		}
+	}
 	return nodes, nil
+}
+
+func (_q *KitExportQuery) loadKitRevision(ctx context.Context, query *KitRevisionQuery, nodes []*KitExport, init func(*KitExport), assign func(*KitExport, *KitRevision)) error {
+	ids := make([]string, 0, len(nodes))
+	nodeids := make(map[string][]*KitExport)
+	for i := range nodes {
+		fk := nodes[i].KitRevisionID
+		if _, ok := nodeids[fk]; !ok {
+			ids = append(ids, fk)
+		}
+		nodeids[fk] = append(nodeids[fk], nodes[i])
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	query.Where(kitrevision.IDIn(ids...))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		nodes, ok := nodeids[n.ID]
+		if !ok {
+			return fmt.Errorf(`unexpected foreign-key "kit_revision_id" returned %v`, n.ID)
+		}
+		for i := range nodes {
+			assign(nodes[i], n)
+		}
+	}
+	return nil
 }
 
 func (_q *KitExportQuery) sqlCount(ctx context.Context) (int, error) {
 	_spec := _q.querySpec()
+	if len(_q.modifiers) > 0 {
+		_spec.Modifiers = _q.modifiers
+	}
 	_spec.Node.Columns = _q.ctx.Fields
 	if len(_q.ctx.Fields) > 0 {
 		_spec.Unique = _q.ctx.Unique != nil && *_q.ctx.Unique
@@ -379,6 +477,9 @@ func (_q *KitExportQuery) querySpec() *sqlgraph.QuerySpec {
 			if fields[i] != kitexport.FieldID {
 				_spec.Node.Columns = append(_spec.Node.Columns, fields[i])
 			}
+		}
+		if _q.withKitRevision != nil {
+			_spec.Node.AddColumnOnce(kitexport.FieldKitRevisionID)
 		}
 	}
 	if ps := _q.predicates; len(ps) > 0 {
@@ -419,6 +520,9 @@ func (_q *KitExportQuery) sqlQuery(ctx context.Context) *sql.Selector {
 	if _q.ctx.Unique != nil && *_q.ctx.Unique {
 		selector.Distinct()
 	}
+	for _, m := range _q.modifiers {
+		m(selector)
+	}
 	for _, p := range _q.predicates {
 		p(selector)
 	}
@@ -434,6 +538,38 @@ func (_q *KitExportQuery) sqlQuery(ctx context.Context) *sql.Selector {
 		selector.Limit(*limit)
 	}
 	return selector
+}
+
+// ForUpdate locks the selected rows against concurrent updates, and prevent them from being
+// updated, deleted or "selected ... for update" by other sessions, until the transaction is
+// either committed or rolled-back.
+func (_q *KitExportQuery) ForUpdate(opts ...sql.LockOption) *KitExportQuery {
+	if _q.driver.Dialect() == dialect.Postgres {
+		_q.Unique(false)
+	}
+	_q.modifiers = append(_q.modifiers, func(s *sql.Selector) {
+		s.ForUpdate(opts...)
+	})
+	return _q
+}
+
+// ForShare behaves similarly to ForUpdate, except that it acquires a shared mode lock
+// on any rows that are read. Other sessions can read the rows, but cannot modify them
+// until your transaction commits.
+func (_q *KitExportQuery) ForShare(opts ...sql.LockOption) *KitExportQuery {
+	if _q.driver.Dialect() == dialect.Postgres {
+		_q.Unique(false)
+	}
+	_q.modifiers = append(_q.modifiers, func(s *sql.Selector) {
+		s.ForShare(opts...)
+	})
+	return _q
+}
+
+// Modify adds a query modifier for attaching custom logic to queries.
+func (_q *KitExportQuery) Modify(modifiers ...func(s *sql.Selector)) *KitExportSelect {
+	_q.modifiers = append(_q.modifiers, modifiers...)
+	return _q.Select()
 }
 
 // KitExportGroupBy is the group-by builder for KitExport entities.
@@ -524,4 +660,10 @@ func (_s *KitExportSelect) sqlScan(ctx context.Context, root *KitExportQuery, v 
 	}
 	defer rows.Close()
 	return sql.ScanSlice(rows, v)
+}
+
+// Modify adds a query modifier for attaching custom logic to queries.
+func (_s *KitExportSelect) Modify(modifiers ...func(s *sql.Selector)) *KitExportSelect {
+	_s.modifiers = append(_s.modifiers, modifiers...)
+	return _s
 }

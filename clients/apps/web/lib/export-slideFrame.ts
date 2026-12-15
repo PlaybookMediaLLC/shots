@@ -34,8 +34,13 @@ export async function exportSlideFrame(): Promise<HTMLImageElement> {
   );
 
   const img = new Image();
-  img.src = result.dataURL;
-  await img.decode();
+  const objectUrl = URL.createObjectURL(result.blob);
+  try {
+    img.src = objectUrl;
+    await img.decode();
+  } finally {
+    URL.revokeObjectURL(objectUrl);
+  }
 
   return img;
 }

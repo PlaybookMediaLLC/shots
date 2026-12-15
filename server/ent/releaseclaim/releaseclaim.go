@@ -5,7 +5,9 @@ package releaseclaim
 import (
 	"time"
 
+	"entgo.io/ent"
 	"entgo.io/ent/dialect/sql"
+	"entgo.io/ent/dialect/sql/sqlgraph"
 )
 
 const (
@@ -25,8 +27,35 @@ const (
 	FieldCurrentDecisionID = "currentDecisionId"
 	// FieldCreatedAt holds the string denoting the created_at field in the database.
 	FieldCreatedAt = "createdAt"
+	// EdgeRelease holds the string denoting the release edge name in mutations.
+	EdgeRelease = "release"
+	// EdgeVersions holds the string denoting the versions edge name in mutations.
+	EdgeVersions = "versions"
+	// EdgeKitArtifactClaims holds the string denoting the kit_artifact_claims edge name in mutations.
+	EdgeKitArtifactClaims = "kit_artifact_claims"
 	// Table holds the table name of the releaseclaim in the database.
 	Table = "platform_release_claim"
+	// ReleaseTable is the table that holds the release relation/edge.
+	ReleaseTable = "platform_release_claim"
+	// ReleaseInverseTable is the table name for the Release entity.
+	// It exists in this package in order to avoid circular dependency with the "release" package.
+	ReleaseInverseTable = "release"
+	// ReleaseColumn is the table column denoting the release relation/edge.
+	ReleaseColumn = "releaseId"
+	// VersionsTable is the table that holds the versions relation/edge.
+	VersionsTable = "platform_release_claim_version"
+	// VersionsInverseTable is the table name for the ReleaseClaimVersion entity.
+	// It exists in this package in order to avoid circular dependency with the "releaseclaimversion" package.
+	VersionsInverseTable = "platform_release_claim_version"
+	// VersionsColumn is the table column denoting the versions relation/edge.
+	VersionsColumn = "claimId"
+	// KitArtifactClaimsTable is the table that holds the kit_artifact_claims relation/edge.
+	KitArtifactClaimsTable = "platform_kit_artifact_claim"
+	// KitArtifactClaimsInverseTable is the table name for the KitArtifactClaim entity.
+	// It exists in this package in order to avoid circular dependency with the "kitartifactclaim" package.
+	KitArtifactClaimsInverseTable = "platform_kit_artifact_claim"
+	// KitArtifactClaimsColumn is the table column denoting the kit_artifact_claims relation/edge.
+	KitArtifactClaimsColumn = "claimId"
 )
 
 // Columns holds all SQL columns for releaseclaim fields.
@@ -50,7 +79,14 @@ func ValidColumn(column string) bool {
 	return false
 }
 
+// Note that the variables below are initialized by the runtime
+// package on the initialization of the application. Therefore,
+// it should be imported in the main as follows:
+//
+//	import _ "github.com/PlaybookMediaLLC/screenshot-studio/services/ent/runtime"
 var (
+	Hooks  [1]ent.Hook
+	Policy ent.Policy
 	// DefaultCreatedAt holds the default value on creation for the "created_at" field.
 	DefaultCreatedAt func() time.Time
 )
@@ -91,4 +127,60 @@ func ByCurrentDecisionID(opts ...sql.OrderTermOption) OrderOption {
 // ByCreatedAt orders the results by the created_at field.
 func ByCreatedAt(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldCreatedAt, opts...).ToFunc()
+}
+
+// ByReleaseField orders the results by release field.
+func ByReleaseField(field string, opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newReleaseStep(), sql.OrderByField(field, opts...))
+	}
+}
+
+// ByVersionsCount orders the results by versions count.
+func ByVersionsCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newVersionsStep(), opts...)
+	}
+}
+
+// ByVersions orders the results by versions terms.
+func ByVersions(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newVersionsStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
+
+// ByKitArtifactClaimsCount orders the results by kit_artifact_claims count.
+func ByKitArtifactClaimsCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newKitArtifactClaimsStep(), opts...)
+	}
+}
+
+// ByKitArtifactClaims orders the results by kit_artifact_claims terms.
+func ByKitArtifactClaims(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newKitArtifactClaimsStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
+func newReleaseStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(ReleaseInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.M2O, true, ReleaseTable, ReleaseColumn),
+	)
+}
+func newVersionsStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(VersionsInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, VersionsTable, VersionsColumn),
+	)
+}
+func newKitArtifactClaimsStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(KitArtifactClaimsInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, KitArtifactClaimsTable, KitArtifactClaimsColumn),
+	)
 }

@@ -28,6 +28,7 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/socialset"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/socialtenantbinding"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/workspacedeletion"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/database"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/postoptions"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/telemetry"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/workspaceplan"
@@ -39,11 +40,13 @@ type Repository struct{ client *ent.Client }
 func NewRepository(client *ent.Client) *Repository { return &Repository{client: client} }
 
 func (r *Repository) Ping(ctx context.Context) error {
+	ctx = ensureSystemViewer(ctx, "publishing:ping")
 	_, err := r.client.ChannelConnection.Query().Limit(1).IDs(ctx)
 	return err
 }
 
 func (r *Repository) Binding(ctx context.Context, organizationID string) (*ent.SocialTenantBinding, error) {
+	ctx = ensureTenantViewer(ctx, organizationID, nil, "")
 	binding, err := r.client.SocialTenantBinding.Query().Where(socialtenantbinding.ID(organizationID)).Only(ctx)
 	if ent.IsNotFound(err) {
 		return nil, ErrNotFound
@@ -52,54 +55,50 @@ func (r *Repository) Binding(ctx context.Context, organizationID string) (*ent.S
 }
 
 func (r *Repository) CreateConnection(ctx context.Context, actor Actor, input CreateConnectionInput) (*ent.ChannelConnection, error) {
-	tx, err := r.client.Tx(ctx)
-	if err != nil {
-		return nil, err
-	}
-	defer tx.Rollback()
-	if found, err := workspaceplan.LockWorkspace(ctx, tx, actor.Organization); err != nil {
-		return nil, err
-	} else if !found {
-		return nil, ErrNotFound
-	}
-	if err := workspaceplan.RequireChannel(ctx, tx.Client(), actor.Organization, input.ExternalAccountID); err != nil {
-		return nil, err
-	}
-	setID, err := targetSocialSet(ctx, tx, actor.Organization, input.Platform, input.SocialSetID)
-	if err != nil {
-		return nil, err
-	}
-	connection, err := tx.ChannelConnection.Create().
-		SetID(cuid.New()).
-		SetOrganizationID(actor.Organization).
-		SetProvider("social").
-		SetExternalAccountID(input.ExternalAccountID).
-		SetPlatform(input.Platform).
-		SetProviderSettings(input.ProviderSettings).
-		SetSecretReference(input.SecretReference).
-		SetStatus(channelconnection.StatusACTIVE).
-		SetNillableSocialSetID(setID).
-		SetCreatedByUserID(actor.UserID).
-		Save(ctx)
-	if err != nil {
-		if ent.IsConstraintError(err) {
-			return nil, ErrConflict
+	ctx = ensureTenantViewer(ctx, actor.Organization, &actor, "")
+	var connection *ent.ChannelConnection
+	if err := database.WithTx(ctx, r.client, func(tx *ent.Tx) error {
+		if found, err := workspaceplan.LockWorkspace(ctx, tx, actor.Organization); err != nil {
+			return err
+		} else if !found {
+			return ErrNotFound
 		}
-		return nil, err
-	}
-	if err := enableDefaultPlatform(ctx, tx, setID, input.Platform); err != nil {
-		return nil, err
-	}
-	if err := activity.Emit(ctx, tx, actor.Organization, "integration.connected", "channel_connection", connection.ID, actor.UserID, "connected:"+connection.ID, map[string]any{"ownerUserId": actor.UserID}); err != nil {
-		return nil, err
-	}
-	if err := appendAudit(ctx, tx, auditInput{
-		Action: "post.connection_created", Actor: actor, EntityID: connection.ID,
-		EntityType: "channel_connection", Organization: actor.Organization, Outcome: auditlog.OutcomeSUCCEEDED,
+		if err := workspaceplan.RequireChannel(ctx, tx.Client(), actor.Organization, input.ExternalAccountID); err != nil {
+			return err
+		}
+		setID, err := targetSocialSet(ctx, tx, actor.Organization, input.Platform, input.SocialSetID)
+		if err != nil {
+			return err
+		}
+		connection, err = tx.ChannelConnection.Create().
+			SetID(cuid.New()).
+			SetOrganizationID(actor.Organization).
+			SetProvider("social").
+			SetExternalAccountID(input.ExternalAccountID).
+			SetPlatform(input.Platform).
+			SetProviderSettings(input.ProviderSettings).
+			SetSecretReference(input.SecretReference).
+			SetStatus(channelconnection.StatusACTIVE).
+			SetNillableSocialSetID(setID).
+			SetCreatedByUserID(actor.UserID).
+			Save(ctx)
+		if err != nil {
+			if ent.IsConstraintError(err) {
+				return ErrConflict
+			}
+			return err
+		}
+		if err := enableDefaultPlatform(ctx, tx, setID, input.Platform); err != nil {
+			return err
+		}
+		if err := activity.Emit(ctx, tx, actor.Organization, "integration.connected", "channel_connection", connection.ID, actor.UserID, "connected:"+connection.ID, map[string]any{"ownerUserId": actor.UserID}); err != nil {
+			return err
+		}
+		return appendAudit(ctx, tx, auditInput{
+			Action: "post.connection_created", Actor: actor, EntityID: connection.ID,
+			EntityType: "channel_connection", Organization: actor.Organization, Outcome: auditlog.OutcomeSUCCEEDED,
+		})
 	}); err != nil {
-		return nil, err
-	}
-	if err := tx.Commit(); err != nil {
 		return nil, err
 	}
 	return connection.Unwrap(), nil
@@ -107,6 +106,7 @@ func (r *Repository) CreateConnection(ctx context.Context, actor Actor, input Cr
 
 // SetConnectionProfile records how the account shows on its platform.
 func (r *Repository) SetConnectionProfile(ctx context.Context, id, name, handle, avatar string) (*ent.ChannelConnection, error) {
+	ctx = ensureSystemViewer(ctx, "publishing:set-connection-profile")
 	update := r.client.ChannelConnection.UpdateOneID(id)
 	if name != "" {
 		update.SetDisplayName(name)
@@ -121,6 +121,7 @@ func (r *Repository) SetConnectionProfile(ctx context.Context, id, name, handle,
 }
 
 func (r *Repository) ListConnections(ctx context.Context, organizationID string) ([]*ent.ChannelConnection, error) {
+	ctx = ensureTenantViewer(ctx, organizationID, nil, "")
 	return r.client.ChannelConnection.Query().
 		Where(channelconnection.OrganizationID(organizationID)).
 		Order(ent.Desc(channelconnection.FieldCreatedAt)).
@@ -128,6 +129,7 @@ func (r *Repository) ListConnections(ctx context.Context, organizationID string)
 }
 
 func (r *Repository) CreateScheduledPost(ctx context.Context, actor Actor, input CreateScheduledPostInput) (CreateScheduledPostResult, error) {
+	ctx = ensureTenantViewer(ctx, actor.Organization, &actor, "")
 	existing, err := r.client.ScheduledPost.Query().Where(
 		scheduledpost.OrganizationID(actor.Organization),
 		scheduledpost.ChannelConnectionID(input.ChannelConnectionID),
@@ -175,43 +177,46 @@ func (r *Repository) CreateScheduledPost(ctx context.Context, actor Actor, input
 		return CreateScheduledPostResult{}, ErrNotEligible
 	}
 
-	tx, err := r.client.Tx(ctx)
-	if err != nil {
-		return CreateScheduledPostResult{}, err
-	}
-	defer tx.Rollback()
-	post, err := tx.ScheduledPost.Create().
-		SetID(cuid.New()).
-		SetOrganizationID(actor.Organization).
-		SetNillableVariantID(nonEmpty(input.VariantID)).
-		SetNillableContentDraftID(nonEmpty(input.ContentDraftID)).
-		SetChannelConnectionID(input.ChannelConnectionID).
-		SetScheduledFor(input.ScheduledFor.UTC()).
-		SetStatus(scheduledpost.StatusSCHEDULED).
-		SetCaption(input.Caption).
-		SetIdempotencyKey(input.IdempotencyKey).
-		SetNillableScheduledByUserID(input.ScheduledBy).
-		Save(ctx)
-	if err != nil {
-		if ent.IsConstraintError(err) {
-			existing, findErr := r.client.ScheduledPost.Query().Where(
-				scheduledpost.ChannelConnectionID(input.ChannelConnectionID),
-				scheduledpost.IdempotencyKey(input.IdempotencyKey),
-			).Only(ctx)
-			if findErr == nil {
-				return replayScheduledPost(existing, input)
+	var (
+		post               *ent.ScheduledPost
+		errReplayScheduled = errors.New("scheduled post idempotency replay")
+	)
+	err = database.WithTx(ctx, r.client, func(tx *ent.Tx) error {
+		var createErr error
+		post, createErr = tx.ScheduledPost.Create().
+			SetID(cuid.New()).
+			SetOrganizationID(actor.Organization).
+			SetNillableVariantID(nonEmpty(input.VariantID)).
+			SetNillableContentDraftID(nonEmpty(input.ContentDraftID)).
+			SetChannelConnectionID(input.ChannelConnectionID).
+			SetScheduledFor(input.ScheduledFor.UTC()).
+			SetStatus(scheduledpost.StatusSCHEDULED).
+			SetCaption(input.Caption).
+			SetIdempotencyKey(input.IdempotencyKey).
+			SetNillableScheduledByUserID(input.ScheduledBy).
+			Save(ctx)
+		if createErr != nil {
+			if ent.IsConstraintError(createErr) {
+				return errReplayScheduled
 			}
-			return CreateScheduledPostResult{}, ErrConflict
+			return createErr
 		}
-		return CreateScheduledPostResult{}, err
+		return recordPostActivity(ctx, tx, "post.scheduled", auditInput{
+			Action: "post.scheduled", Actor: actor, EntityID: post.ID, EntityType: "scheduled_post",
+			Organization: actor.Organization, Outcome: auditlog.OutcomeSUCCEEDED,
+		})
+	})
+	if errors.Is(err, errReplayScheduled) {
+		existing, findErr := r.client.ScheduledPost.Query().Where(
+			scheduledpost.ChannelConnectionID(input.ChannelConnectionID),
+			scheduledpost.IdempotencyKey(input.IdempotencyKey),
+		).Only(ctx)
+		if findErr == nil {
+			return replayScheduledPost(existing, input)
+		}
+		return CreateScheduledPostResult{}, ErrConflict
 	}
-	if err := recordPostActivity(ctx, tx, "post.scheduled", auditInput{
-		Action: "post.scheduled", Actor: actor, EntityID: post.ID, EntityType: "scheduled_post",
-		Organization: actor.Organization, Outcome: auditlog.OutcomeSUCCEEDED,
-	}); err != nil {
-		return CreateScheduledPostResult{}, err
-	}
-	if err := tx.Commit(); err != nil {
+	if err != nil {
 		return CreateScheduledPostResult{}, err
 	}
 	return CreateScheduledPostResult{Created: true, Post: post.Unwrap()}, nil
@@ -290,12 +295,14 @@ func (r *Repository) isEligible(ctx context.Context, organizationID, variantID, 
 // IsEligible rechecks the approved variant and active destination before a
 // product campaign atomically links its post to a canonical scheduled post.
 func (r *Repository) IsEligible(ctx context.Context, organizationID, variantID, connectionID string) (bool, error) {
+	ctx = ensureTenantViewer(ctx, organizationID, nil, "")
 	return r.isEligible(ctx, organizationID, variantID, connectionID)
 }
 
 // ListScheduledPosts reads the schedule, newest first, as viewer may see it:
 // a person sees their own private sets; an API key (viewer "") sees none.
 func (r *Repository) ListScheduledPosts(ctx context.Context, organizationID, viewer string, limit int) ([]*ent.ScheduledPost, error) {
+	ctx = ensureTenantViewer(ctx, organizationID, nil, "")
 	query := r.client.ScheduledPost.Query().Where(scheduledpost.OrganizationID(organizationID))
 	if err := keepVisiblePosts(ctx, r.client, query, organizationID, viewer); err != nil {
 		return nil, err
@@ -328,6 +335,7 @@ func (r *Repository) ListRecoverablePosts(ctx context.Context, since, dueBefore 
 }
 
 func (r *Repository) ListRecoverablePostsAfter(ctx context.Context, since, dueBefore, afterScheduled time.Time, afterID string, limit int) ([]RecoverablePost, error) {
+	ctx = ensureSystemViewer(ctx, "publishing:list-recoverable-posts")
 	query := r.client.ScheduledPost.Query().Where(
 		scheduledpost.StatusEQ(scheduledpost.StatusSCHEDULED),
 		scheduledpost.ScheduledForGTE(since),
@@ -358,67 +366,65 @@ func (r *Repository) ListRecoverablePostsAfter(ctx context.Context, since, dueBe
 }
 
 func (r *Repository) CancelScheduledPost(ctx context.Context, actor Actor, id string) (*ent.ScheduledPost, error) {
-	tx, err := r.client.Tx(ctx)
-	if err != nil {
-		return nil, err
-	}
-	defer tx.Rollback()
-	query := tx.ScheduledPost.Query().Where(scheduledpost.ID(id), scheduledpost.OrganizationID(actor.Organization))
-	if actor.Type != "SUPPORT" {
-		viewer := ""
-		if actor.Type == "USER" {
-			viewer = actor.UserID
+	ctx = ensureTenantViewer(ctx, actor.Organization, &actor, "")
+	var post *ent.ScheduledPost
+	if err := database.WithTx(ctx, r.client, func(tx *ent.Tx) error {
+		query := tx.ScheduledPost.Query().Where(scheduledpost.ID(id), scheduledpost.OrganizationID(actor.Organization))
+		if actor.Type != "SUPPORT" {
+			viewer := ""
+			if actor.Type == "USER" {
+				viewer = actor.UserID
+			}
+			if err := keepVisiblePosts(ctx, tx.Client(), query, actor.Organization, viewer); err != nil {
+				return err
+			}
 		}
-		if err := keepVisiblePosts(ctx, tx.Client(), query, actor.Organization, viewer); err != nil {
-			return nil, err
+		var err error
+		post, err = query.Only(ctx)
+		if ent.IsNotFound(err) {
+			return ErrNotFound
 		}
-	}
-	post, err := query.Only(ctx)
-	if ent.IsNotFound(err) {
-		return nil, ErrNotFound
-	}
-	if err != nil {
-		return nil, err
-	}
-	if post.Status == scheduledpost.StatusPUBLISHED || post.Status == scheduledpost.StatusSENT_TO_APP || post.Status == scheduledpost.StatusPROCESSING {
-		return nil, ErrInvalidState
-	}
-	if post.Status != scheduledpost.StatusCANCELLED {
+		if err != nil {
+			return err
+		}
+		if post.Status == scheduledpost.StatusPUBLISHED || post.Status == scheduledpost.StatusSENT_TO_APP || post.Status == scheduledpost.StatusPROCESSING {
+			return ErrInvalidState
+		}
+		if post.Status == scheduledpost.StatusCANCELLED {
+			return nil
+		}
 		updated, updateErr := tx.ScheduledPost.Update().Where(
 			scheduledpost.ID(post.ID),
 			scheduledpost.OrganizationID(actor.Organization),
 			scheduledpost.StatusIn(scheduledpost.StatusDRAFT, scheduledpost.StatusSCHEDULED, scheduledpost.StatusFAILED),
 		).SetStatus(scheduledpost.StatusCANCELLED).Save(ctx)
 		if updateErr != nil {
-			return nil, updateErr
+			return updateErr
 		}
 		if updated != 1 {
-			return nil, ErrInvalidState
+			return ErrInvalidState
 		}
 		post, err = tx.ScheduledPost.Query().Where(scheduledpost.ID(post.ID)).Only(ctx)
 		if err != nil {
-			return nil, err
+			return err
 		}
 		if err := recordPostActivity(ctx, tx, "post.cancelled", auditInput{
 			Action: "post.cancelled", Actor: actor, EntityID: post.ID, EntityType: "scheduled_post",
 			Organization: actor.Organization, Outcome: auditlog.OutcomeSUCCEEDED,
 		}); err != nil {
-			return nil, err
+			return err
 		}
 		if err := reopenCancelledDraft(ctx, tx, post); err != nil {
-			return nil, err
+			return err
 		}
 		if err := cancelPendingCrossAccountQuotes(ctx, tx, post.OrganizationID, post.ID, "Root post was cancelled."); err != nil {
-			return nil, err
+			return err
 		}
 		if err := syncChildCrossAccountQuoteStatus(ctx, tx, post.OrganizationID, post.ID, crossaccountquote.StatusCANCELLED, "Quote post was cancelled."); err != nil {
-			return nil, err
+			return err
 		}
-		if err := emitPublishGroupSummary(ctx, tx, post.OrganizationID, post.ID); err != nil {
-			return nil, err
-		}
-	}
-	if err := tx.Commit(); err != nil {
+		return emitPublishGroupSummary(ctx, tx, post.OrganizationID, post.ID)
+	}); err != nil {
 		return nil, err
 	}
 	return post.Unwrap(), nil
@@ -441,6 +447,7 @@ func reopenCancelledDraft(ctx context.Context, tx *ent.Tx, post *ent.ScheduledPo
 }
 
 func (r *Repository) Claim(ctx context.Context, id, runID string, now time.Time) (bool, error) {
+	ctx = ensureSystemViewer(ctx, "publishing:claim-post")
 	count, err := r.client.ScheduledPost.Update().Where(
 		scheduledpost.ID(id),
 		scheduledpost.StatusEQ(scheduledpost.StatusSCHEDULED),
@@ -458,6 +465,7 @@ func (r *Repository) Claim(ctx context.Context, id, runID string, now time.Time)
 
 // PostScheduledFor is when a post is due, read again just before it is sent.
 func (r *Repository) PostScheduledFor(ctx context.Context, organizationID, id string) (time.Time, error) {
+	ctx = ensureTenantViewer(ctx, organizationID, nil, "")
 	post, err := r.client.ScheduledPost.Query().Where(
 		scheduledpost.ID(id), scheduledpost.OrganizationID(organizationID),
 	).Select(scheduledpost.FieldScheduledFor).Only(ctx)
@@ -468,11 +476,20 @@ func (r *Repository) PostScheduledFor(ctx context.Context, organizationID, id st
 }
 
 func (r *Repository) LoadPublishJob(ctx context.Context, id, runID string) (PublishJob, error) {
+	ctx = ensureSystemViewer(ctx, "publishing:load-publish-job")
 	post, err := r.client.ScheduledPost.Query().Where(
 		scheduledpost.ID(id),
 		scheduledpost.StatusEQ(scheduledpost.StatusPROCESSING),
 		scheduledpost.TriggerRunIDEQ(runID),
-	).WithChannelConnection().Only(ctx)
+	).
+		WithChannelConnection().
+		WithVariant(func(q *ent.CreativeVariantQuery) {
+			q.WithApproval().WithSourceAsset()
+		}).
+		WithContentDraft(func(q *ent.ContentDraftQuery) {
+			q.Select(contentdraft.FieldID, contentdraft.FieldOrganizationID, contentdraft.FieldReviewStatus)
+		}).
+		Only(ctx)
 	if ent.IsNotFound(err) {
 		return PublishJob{}, ErrNotFound
 	}
@@ -489,14 +506,9 @@ func (r *Repository) LoadPublishJob(ctx context.Context, id, runID string) (Publ
 	if post.VariantID == nil {
 		return PublishJob{Post: post, Connection: connection, WorkspaceActive: false, Ineligible: FailureWorkspaceInactive}, nil
 	}
-	variant, err := r.client.CreativeVariant.Query().Where(
-		creativevariant.ID(*post.VariantID), creativevariant.OrganizationID(post.OrganizationID),
-	).WithApproval().WithSourceAsset().Only(ctx)
-	if err != nil {
-		if ent.IsNotFound(err) {
-			return PublishJob{Post: post, Connection: connection, WorkspaceActive: false, Ineligible: FailureWorkspaceInactive}, nil
-		}
-		return PublishJob{}, err
+	variant := post.Edges.Variant
+	if variant == nil || variant.OrganizationID != post.OrganizationID {
+		return PublishJob{Post: post, Connection: connection, WorkspaceActive: false, Ineligible: FailureWorkspaceInactive}, nil
 	}
 	approved := variant.Status == creativevariant.StatusAPPROVED
 	if approvalEntity, edgeErr := variant.Edges.ApprovalOrErr(); edgeErr != nil || approvalEntity.Status != approval.StatusAPPROVED {
@@ -590,6 +602,9 @@ func (r *Repository) draftSentBack(ctx context.Context, post *ent.ScheduledPost)
 	if err != nil || !settings.RequireApproval {
 		return false, err
 	}
+	if draft := post.Edges.ContentDraft; draft != nil {
+		return draft.ReviewStatus == contentdraft.ReviewStatusChangesRequested, nil
+	}
 	return r.client.ContentDraft.Query().Where(contentdraft.ID(*post.ContentDraftID),
 		contentdraft.ReviewStatusEQ(contentdraft.ReviewStatusChangesRequested)).Exist(ctx)
 }
@@ -599,12 +614,8 @@ func (r *Repository) draftSentBack(ctx context.Context, post *ent.ScheduledPost)
 // if any. A draft post without an asset publishes as text.
 func (r *Repository) loadDraftPublishJob(ctx context.Context, post *ent.ScheduledPost, connection *ent.ChannelConnection) (PublishJob, error) {
 	inactive := PublishJob{Post: post, Connection: connection, WorkspaceActive: false, Ineligible: FailureMediaUnavailable}
-	owned, err := r.client.ContentDraft.Query().Where(contentdraft.ID(*post.ContentDraftID),
-		contentdraft.OrganizationID(post.OrganizationID)).Exist(ctx)
-	if err != nil {
-		return PublishJob{}, err
-	}
-	if !owned {
+	draft := post.Edges.ContentDraft
+	if draft == nil || draft.OrganizationID != post.OrganizationID {
 		return PublishJob{Post: post, Connection: connection, WorkspaceActive: false, Ineligible: FailureWorkspaceInactive}, nil
 	}
 	// An ineligible post is cancelled for that reason, whatever its media.
@@ -723,6 +734,7 @@ func (r *Repository) loadDraftPublishJob(ctx context.Context, post *ent.Schedule
 
 // RecordThread keeps how far a published post's thread got.
 func (r *Repository) RecordThread(ctx context.Context, postID string, progress postoptions.ThreadProgress) error {
+	ctx = ensureSystemViewer(ctx, "publishing:record-thread")
 	return r.client.ScheduledPost.UpdateOneID(postID).SetThreadProgress(progress).Exec(ctx)
 }
 
@@ -791,209 +803,194 @@ func (r *Repository) workspaceActive(ctx context.Context, organizationID string)
 }
 
 func (r *Repository) StartAttempt(ctx context.Context, post *ent.ScheduledPost, runID string, attemptNumber int) (Attempt, error) {
-	tx, err := r.client.Tx(ctx)
-	if err != nil {
-		return Attempt{}, err
-	}
-	defer tx.Rollback()
-	owned, err := tx.ScheduledPost.Update().Where(
-		scheduledpost.ID(post.ID),
-		scheduledpost.StatusEQ(scheduledpost.StatusPROCESSING),
-		scheduledpost.TriggerRunIDEQ(runID),
-	).SetUpdatedAt(time.Now().UTC()).Save(ctx)
-	if err != nil {
-		return Attempt{}, err
-	}
-	if owned != 1 {
-		return Attempt{}, ErrInvalidState
-	}
-	// A retried start finds this run's open attempt. A run that took over a
-	// post an earlier run attempted numbers after those attempts, so their
-	// outcomes are never reused or overwritten.
-	attempts, err := tx.PublicationAttempt.Query().Where(publicationattempt.ScheduledPostID(post.ID)).All(ctx)
-	if err != nil {
-		return Attempt{}, err
-	}
-	number := attemptNumber
-	for _, existing := range attempts {
-		if existing.CompletedAt == nil {
-			if err := tx.Commit(); err != nil {
-				return Attempt{}, err
-			}
-			return Attempt{ID: existing.ID, Number: existing.AttemptNumber}, nil
+	ctx = ensureSystemViewer(ctx, "publishing:start-attempt")
+	var result Attempt
+	if err := database.WithTx(ctx, r.client, func(tx *ent.Tx) error {
+		owned, err := tx.ScheduledPost.Update().Where(
+			scheduledpost.ID(post.ID),
+			scheduledpost.StatusEQ(scheduledpost.StatusPROCESSING),
+			scheduledpost.TriggerRunIDEQ(runID),
+		).SetUpdatedAt(time.Now().UTC()).Save(ctx)
+		if err != nil {
+			return err
 		}
-		number = max(number, existing.AttemptNumber+1)
-	}
-	attempt, err := tx.PublicationAttempt.Create().
-		SetID(cuid.New()).
-		SetOrganizationID(post.OrganizationID).
-		SetScheduledPostID(post.ID).
-		SetAttemptNumber(number).
-		Save(ctx)
-	if err != nil {
+		if owned != 1 {
+			return ErrInvalidState
+		}
+		// A retried start finds this run's open attempt. A run that took over a
+		// post an earlier run attempted numbers after those attempts, so their
+		// outcomes are never reused or overwritten.
+		attempts, err := tx.PublicationAttempt.Query().Where(publicationattempt.ScheduledPostID(post.ID)).All(ctx)
+		if err != nil {
+			return err
+		}
+		number := attemptNumber
+		for _, existing := range attempts {
+			if existing.CompletedAt == nil {
+				result = Attempt{ID: existing.ID, Number: existing.AttemptNumber}
+				return nil
+			}
+			number = max(number, existing.AttemptNumber+1)
+		}
+		attempt, err := tx.PublicationAttempt.Create().
+			SetID(cuid.New()).
+			SetOrganizationID(post.OrganizationID).
+			SetScheduledPostID(post.ID).
+			SetAttemptNumber(number).
+			Save(ctx)
+		if err != nil {
+			return err
+		}
+		result = Attempt{ID: attempt.ID, Number: attempt.AttemptNumber}
+		return nil
+	}); err != nil {
 		return Attempt{}, err
 	}
-	if err := tx.Commit(); err != nil {
-		return Attempt{}, err
-	}
-	return Attempt{ID: attempt.ID, Number: attempt.AttemptNumber}, nil
+	return result, nil
 }
 
 // FailUnknown records that the provider may have published the post. It
 // closes the post's open attempt, whose number may follow an earlier run's.
 func (r *Repository) FailUnknown(ctx context.Context, postID, runID string, _ int, providerMessage string) error {
-	tx, err := r.client.Tx(ctx)
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback()
-	post, err := tx.ScheduledPost.Query().Where(scheduledpost.ID(postID)).Only(ctx)
-	if ent.IsNotFound(err) {
-		return ErrNotFound
-	}
-	if err != nil {
-		return err
-	}
-	if post.Status == scheduledpost.StatusPUBLISHED || post.Status == scheduledpost.StatusSENT_TO_APP || post.Status == scheduledpost.StatusFAILED || post.Status == scheduledpost.StatusCANCELLED || post.Status == scheduledpost.StatusUNKNOWN_DELIVERY {
-		return nil
-	}
-	updated, err := tx.ScheduledPost.Update().Where(
-		scheduledpost.ID(postID),
-		scheduledpost.StatusEQ(scheduledpost.StatusPROCESSING),
-		scheduledpost.TriggerRunIDEQ(runID),
-	).SetStatus(scheduledpost.StatusUNKNOWN_DELIVERY).SetFailureCode(FailureUnknownDelivery).Save(ctx)
-	if err != nil || updated != 1 {
-		if err == nil {
-			err = ErrInvalidState
+	ctx = ensureSystemViewer(ctx, "publishing:fail-unknown")
+	return database.WithTx(ctx, r.client, func(tx *ent.Tx) error {
+		post, err := tx.ScheduledPost.Query().Where(scheduledpost.ID(postID)).Only(ctx)
+		if ent.IsNotFound(err) {
+			return ErrNotFound
 		}
-		return err
-	}
-	updatedAttempts, err := tx.PublicationAttempt.Update().Where(
-		publicationattempt.ScheduledPostID(postID),
-		publicationattempt.CompletedAtIsNil(),
-	).SetCompletedAt(time.Now().UTC()).SetOutcome(publicationattempt.OutcomeFAILED).SetFailureCode("UNKNOWN_DELIVERY").
-		SetNillableProviderMessage(nonEmpty(RedactProviderMessage(providerMessage))).Save(ctx)
-	if err != nil || updatedAttempts != 1 {
-		if err == nil {
-			err = ErrInvalidState
-		}
-		return err
-	}
-	if err := recordPostActivity(ctx, tx, "post.publish_recovery_required", auditInput{
-		Action: "post.publish_recovery_required", Actor: serviceActor(post), EntityID: post.ID,
-		EntityType: "scheduled_post", Organization: post.OrganizationID, Outcome: auditlog.OutcomeFAILED,
-		Metadata: map[string]any{"failureCode": "UNKNOWN_DELIVERY"},
-	}); err != nil {
-		return err
-	}
-	if err := EmitPostCompleted(ctx, tx, post.OrganizationID, post.ID, "unknown_delivery", "", FailureUnknownDelivery); err != nil {
-		return err
-	}
-	if err := cancelPendingCrossAccountQuotes(ctx, tx, post.OrganizationID, post.ID, "Root post entered unknown delivery state."); err != nil {
-		return err
-	}
-	if err := syncChildCrossAccountQuoteStatus(ctx, tx, post.OrganizationID, post.ID, crossaccountquote.StatusFAILED, FailureUnknownDelivery); err != nil {
-		return err
-	}
-	if err := emitPublishGroupSummary(ctx, tx, post.OrganizationID, post.ID); err != nil {
-		return err
-	}
-	return tx.Commit()
-}
-
-func (r *Repository) Complete(ctx context.Context, post *ent.ScheduledPost, attempt Attempt, providerPostID, runID string) error {
-	tx, err := r.client.Tx(ctx)
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback()
-	options, err := tx.ScheduledPost.Query().Where(scheduledpost.ID(post.ID)).Select(scheduledpost.FieldPublishOptions).Only(ctx)
-	if err != nil {
-		return err
-	}
-	// A TikTok app draft reached the person's TikTok app, where they finish
-	// and post it: delivered, never published from here.
-	inApp := options.PublishOptions.TikTok != nil && options.PublishOptions.TikTok.SendToApp
-	status, event := scheduledpost.StatusPUBLISHED, "post.published"
-	update := tx.ScheduledPost.Update().Where(
-		scheduledpost.ID(post.ID),
-		scheduledpost.StatusEQ(scheduledpost.StatusPROCESSING),
-		scheduledpost.TriggerRunIDEQ(runID),
-	).SetRemotePostID(providerPostID)
-	if inApp {
-		status, event = scheduledpost.StatusSENT_TO_APP, "post.sent_to_app"
-	} else {
-		update.SetPublishedAt(time.Now().UTC())
-	}
-	updated, err := update.SetStatus(status).Save(ctx)
-	if err != nil || updated != 1 {
 		if err != nil {
 			return err
 		}
-		published, queryErr := tx.ScheduledPost.Query().Where(
-			scheduledpost.ID(post.ID), scheduledpost.StatusEQ(status),
-		).Exist(ctx)
-		if queryErr != nil {
-			return queryErr
-		}
-		completed, queryErr := tx.PublicationAttempt.Query().Where(
-			publicationattempt.ID(attempt.ID),
-			publicationattempt.OutcomeEQ(publicationattempt.OutcomeSUCCEEDED),
-			publicationattempt.ProviderPostID(providerPostID),
-			publicationattempt.CompletedAtNotNil(),
-		).Exist(ctx)
-		if queryErr != nil {
-			return queryErr
-		}
-		if published && completed {
+		if post.Status == scheduledpost.StatusPUBLISHED || post.Status == scheduledpost.StatusSENT_TO_APP || post.Status == scheduledpost.StatusFAILED || post.Status == scheduledpost.StatusCANCELLED || post.Status == scheduledpost.StatusUNKNOWN_DELIVERY {
 			return nil
 		}
-		return ErrInvalidState
-	}
-	// The worker passes a partial post; the draft event needs the stored one.
-	live, err := tx.ScheduledPost.Query().Where(scheduledpost.ID(post.ID)).
-		Select(scheduledpost.FieldID, scheduledpost.FieldOrganizationID, scheduledpost.FieldContentDraftID,
-			scheduledpost.FieldThreadProgress, scheduledpost.FieldChannelConnectionID).
-		WithChannelConnection(func(q *ent.ChannelConnectionQuery) {
-			q.Select(channelconnection.FieldID, channelconnection.FieldPlatform)
-		}).Only(ctx)
-	if err != nil {
-		return err
-	}
-	if _, err = tx.PublicationAttempt.UpdateOneID(attempt.ID).
-		SetCompletedAt(time.Now()).SetOutcome(publicationattempt.OutcomeSUCCEEDED).SetProviderPostID(providerPostID).
-		SetNillableRemoteURL(postoptions.PostURL(platformOf(live), &providerPostID, live.ThreadProgress)).Save(ctx); err != nil {
-		return err
-	}
-	if err := recordPostActivity(ctx, tx, event, auditInput{
-		Action: event, Actor: serviceActor(post), EntityID: post.ID,
-		EntityType: "scheduled_post", Organization: post.OrganizationID, Outcome: auditlog.OutcomeSUCCEEDED,
-		Metadata: map[string]any{"providerPostId": providerPostID},
-	}); err != nil {
-		return err
-	}
-	if err := emitPublishGroupSummary(ctx, tx, post.OrganizationID, post.ID); err != nil {
-		return err
-	}
-	if inApp {
-		if err := EmitPostCompleted(ctx, tx, live.OrganizationID, live.ID, "sent_to_app", providerPostID, ""); err != nil {
+		updated, err := tx.ScheduledPost.Update().Where(
+			scheduledpost.ID(postID),
+			scheduledpost.StatusEQ(scheduledpost.StatusPROCESSING),
+			scheduledpost.TriggerRunIDEQ(runID),
+		).SetStatus(scheduledpost.StatusUNKNOWN_DELIVERY).SetFailureCode(FailureUnknownDelivery).Save(ctx)
+		if err != nil || updated != 1 {
+			if err == nil {
+				err = ErrInvalidState
+			}
 			return err
 		}
-		return tx.Commit()
-	}
-	if err := EmitDraftPublished(ctx, tx, live, providerPostID); err != nil {
-		return err
-	}
-	if err := EmitPostCompleted(ctx, tx, live.OrganizationID, live.ID, "published", providerPostID, ""); err != nil {
-		return err
-	}
-	if err := syncChildCrossAccountQuoteStatus(ctx, tx, live.OrganizationID, live.ID, crossaccountquote.StatusPUBLISHED, ""); err != nil {
-		return err
-	}
-	if err := schedulePendingCrossAccountQuotes(ctx, tx, live, providerPostID); err != nil {
-		return err
-	}
-	return tx.Commit()
+		updatedAttempts, err := tx.PublicationAttempt.Update().Where(
+			publicationattempt.ScheduledPostID(postID),
+			publicationattempt.CompletedAtIsNil(),
+		).SetCompletedAt(time.Now().UTC()).SetOutcome(publicationattempt.OutcomeFAILED).SetFailureCode("UNKNOWN_DELIVERY").
+			SetNillableProviderMessage(nonEmpty(RedactProviderMessage(providerMessage))).Save(ctx)
+		if err != nil || updatedAttempts != 1 {
+			if err == nil {
+				err = ErrInvalidState
+			}
+			return err
+		}
+		if err := recordPostActivity(ctx, tx, "post.publish_recovery_required", auditInput{
+			Action: "post.publish_recovery_required", Actor: serviceActor(post), EntityID: post.ID,
+			EntityType: "scheduled_post", Organization: post.OrganizationID, Outcome: auditlog.OutcomeFAILED,
+			Metadata: map[string]any{"failureCode": "UNKNOWN_DELIVERY"},
+		}); err != nil {
+			return err
+		}
+		if err := EmitPostCompleted(ctx, tx, post.OrganizationID, post.ID, "unknown_delivery", "", FailureUnknownDelivery); err != nil {
+			return err
+		}
+		if err := cancelPendingCrossAccountQuotes(ctx, tx, post.OrganizationID, post.ID, "Root post entered unknown delivery state."); err != nil {
+			return err
+		}
+		if err := syncChildCrossAccountQuoteStatus(ctx, tx, post.OrganizationID, post.ID, crossaccountquote.StatusFAILED, FailureUnknownDelivery); err != nil {
+			return err
+		}
+		return emitPublishGroupSummary(ctx, tx, post.OrganizationID, post.ID)
+	})
+}
+
+func (r *Repository) Complete(ctx context.Context, post *ent.ScheduledPost, attempt Attempt, providerPostID, runID string) error {
+	ctx = ensureSystemViewer(ctx, "publishing:complete-post")
+	return database.WithTx(ctx, r.client, func(tx *ent.Tx) error {
+		options, err := tx.ScheduledPost.Query().Where(scheduledpost.ID(post.ID)).Select(scheduledpost.FieldPublishOptions).Only(ctx)
+		if err != nil {
+			return err
+		}
+		// A TikTok app draft reached the person's TikTok app, where they finish
+		// and post it: delivered, never published from here.
+		inApp := options.PublishOptions.TikTok != nil && options.PublishOptions.TikTok.SendToApp
+		status, event := scheduledpost.StatusPUBLISHED, "post.published"
+		update := tx.ScheduledPost.Update().Where(
+			scheduledpost.ID(post.ID),
+			scheduledpost.StatusEQ(scheduledpost.StatusPROCESSING),
+			scheduledpost.TriggerRunIDEQ(runID),
+		).SetRemotePostID(providerPostID)
+		if inApp {
+			status, event = scheduledpost.StatusSENT_TO_APP, "post.sent_to_app"
+		} else {
+			update.SetPublishedAt(time.Now().UTC())
+		}
+		updated, err := update.SetStatus(status).Save(ctx)
+		if err != nil || updated != 1 {
+			if err != nil {
+				return err
+			}
+			published, queryErr := tx.ScheduledPost.Query().Where(
+				scheduledpost.ID(post.ID), scheduledpost.StatusEQ(status),
+			).Exist(ctx)
+			if queryErr != nil {
+				return queryErr
+			}
+			completed, queryErr := tx.PublicationAttempt.Query().Where(
+				publicationattempt.ID(attempt.ID),
+				publicationattempt.OutcomeEQ(publicationattempt.OutcomeSUCCEEDED),
+				publicationattempt.ProviderPostID(providerPostID),
+				publicationattempt.CompletedAtNotNil(),
+			).Exist(ctx)
+			if queryErr != nil {
+				return queryErr
+			}
+			if published && completed {
+				return nil
+			}
+			return ErrInvalidState
+		}
+		// The worker passes a partial post; the draft event needs the stored one.
+		live, err := tx.ScheduledPost.Query().Where(scheduledpost.ID(post.ID)).
+			Select(scheduledpost.FieldID, scheduledpost.FieldOrganizationID, scheduledpost.FieldContentDraftID,
+				scheduledpost.FieldThreadProgress, scheduledpost.FieldChannelConnectionID).
+			WithChannelConnection(func(q *ent.ChannelConnectionQuery) {
+				q.Select(channelconnection.FieldID, channelconnection.FieldPlatform)
+			}).Only(ctx)
+		if err != nil {
+			return err
+		}
+		if _, err = tx.PublicationAttempt.UpdateOneID(attempt.ID).
+			SetCompletedAt(time.Now()).SetOutcome(publicationattempt.OutcomeSUCCEEDED).SetProviderPostID(providerPostID).
+			SetNillableRemoteURL(postoptions.PostURL(platformOf(live), &providerPostID, live.ThreadProgress)).Save(ctx); err != nil {
+			return err
+		}
+		if err := recordPostActivity(ctx, tx, event, auditInput{
+			Action: event, Actor: serviceActor(post), EntityID: post.ID,
+			EntityType: "scheduled_post", Organization: post.OrganizationID, Outcome: auditlog.OutcomeSUCCEEDED,
+			Metadata: map[string]any{"providerPostId": providerPostID},
+		}); err != nil {
+			return err
+		}
+		if err := emitPublishGroupSummary(ctx, tx, post.OrganizationID, post.ID); err != nil {
+			return err
+		}
+		if inApp {
+			return EmitPostCompleted(ctx, tx, live.OrganizationID, live.ID, "sent_to_app", providerPostID, "")
+		}
+		if err := EmitDraftPublished(ctx, tx, live, providerPostID); err != nil {
+			return err
+		}
+		if err := EmitPostCompleted(ctx, tx, live.OrganizationID, live.ID, "published", providerPostID, ""); err != nil {
+			return err
+		}
+		if err := syncChildCrossAccountQuoteStatus(ctx, tx, live.OrganizationID, live.ID, crossaccountquote.StatusPUBLISHED, ""); err != nil {
+			return err
+		}
+		return schedulePendingCrossAccountQuotes(ctx, tx, live, providerPostID)
+	})
 }
 
 func cancelPendingCrossAccountQuotes(ctx context.Context, tx *ent.Tx, organizationID, rootPostID, reason string) error {
@@ -1110,169 +1107,157 @@ func schedulePendingCrossAccountQuotes(ctx context.Context, tx *ent.Tx, live *en
 }
 
 func (r *Repository) Fail(ctx context.Context, post *ent.ScheduledPost, attempt Attempt, failureCode string, retryAt *time.Time, runID string) error {
-	tx, err := r.client.Tx(ctx)
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback()
-	postUpdate := tx.ScheduledPost.Update().Where(
-		scheduledpost.ID(post.ID),
-		scheduledpost.StatusEQ(scheduledpost.StatusPROCESSING),
-		scheduledpost.TriggerRunIDEQ(runID),
-	)
-	retry := retryAt != nil
-	if retry {
-		postUpdate.SetStatus(scheduledpost.StatusSCHEDULED).SetScheduledFor(retryAt.UTC()).ClearTriggerRunID()
-	} else {
-		postUpdate.SetStatus(scheduledpost.StatusFAILED).SetFailureCode(failureCode)
-	}
-	updated, err := postUpdate.Save(ctx)
-	if err != nil || updated != 1 {
+	ctx = ensureSystemViewer(ctx, "publishing:fail-post")
+	return database.WithTx(ctx, r.client, func(tx *ent.Tx) error {
+		postUpdate := tx.ScheduledPost.Update().Where(
+			scheduledpost.ID(post.ID),
+			scheduledpost.StatusEQ(scheduledpost.StatusPROCESSING),
+			scheduledpost.TriggerRunIDEQ(runID),
+		)
+		retry := retryAt != nil
+		if retry {
+			postUpdate.SetStatus(scheduledpost.StatusSCHEDULED).SetScheduledFor(retryAt.UTC()).ClearTriggerRunID()
+		} else {
+			postUpdate.SetStatus(scheduledpost.StatusFAILED).SetFailureCode(failureCode)
+		}
+		updated, err := postUpdate.Save(ctx)
+		if err != nil || updated != 1 {
+			if err != nil {
+				return err
+			}
+			status := scheduledpost.StatusFAILED
+			if retry {
+				status = scheduledpost.StatusSCHEDULED
+			}
+			postMatches, queryErr := tx.ScheduledPost.Query().Where(
+				scheduledpost.ID(post.ID), scheduledpost.StatusEQ(status),
+			).Exist(ctx)
+			if queryErr != nil {
+				return queryErr
+			}
+			attemptMatches, queryErr := tx.PublicationAttempt.Query().Where(
+				publicationattempt.ID(attempt.ID),
+				publicationattempt.OutcomeEQ(publicationattempt.OutcomeFAILED),
+				publicationattempt.FailureCode(failureCode),
+				publicationattempt.CompletedAtNotNil(),
+			).Exist(ctx)
+			if queryErr != nil {
+				return queryErr
+			}
+			if postMatches && attemptMatches {
+				return nil
+			}
+			return ErrInvalidState
+		}
+		if _, err = tx.PublicationAttempt.UpdateOneID(attempt.ID).
+			SetCompletedAt(time.Now()).SetOutcome(publicationattempt.OutcomeFAILED).SetFailureCode(failureCode).
+			SetNillableProviderMessage(nonEmpty(RedactProviderMessage(attempt.ProviderMessage))).Save(ctx); err != nil {
+			return err
+		}
+		failed := auditInput{
+			Action: "post.publish_failed", Actor: serviceActor(post), EntityID: post.ID,
+			EntityType: "scheduled_post", Organization: post.OrganizationID, Outcome: auditlog.OutcomeFAILED,
+			Metadata: map[string]any{"failureCode": failureCode, "retry": retry},
+		}
+		// An automatic retry needs no one yet: only the attempt that gives up alerts.
+		if retry {
+			err = appendAudit(ctx, tx, failed)
+		} else {
+			err = recordPostActivity(ctx, tx, "post.publish_failed", failed)
+		}
 		if err != nil {
 			return err
 		}
-		status := scheduledpost.StatusFAILED
-		if retry {
-			status = scheduledpost.StatusSCHEDULED
+		if !retry {
+			if err := EmitPostCompleted(ctx, tx, post.OrganizationID, post.ID, "failed", "", failureCode); err != nil {
+				return err
+			}
+			if err := cancelPendingCrossAccountQuotes(ctx, tx, post.OrganizationID, post.ID, "Root post failed to publish."); err != nil {
+				return err
+			}
+			if err := syncChildCrossAccountQuoteStatus(ctx, tx, post.OrganizationID, post.ID, crossaccountquote.StatusFAILED, failureCode); err != nil {
+				return err
+			}
+			if err := emitPublishGroupSummary(ctx, tx, post.OrganizationID, post.ID); err != nil {
+				return err
+			}
 		}
-		postMatches, queryErr := tx.ScheduledPost.Query().Where(
-			scheduledpost.ID(post.ID), scheduledpost.StatusEQ(status),
-		).Exist(ctx)
-		if queryErr != nil {
-			return queryErr
-		}
-		attemptMatches, queryErr := tx.PublicationAttempt.Query().Where(
-			publicationattempt.ID(attempt.ID),
-			publicationattempt.OutcomeEQ(publicationattempt.OutcomeFAILED),
-			publicationattempt.FailureCode(failureCode),
-			publicationattempt.CompletedAtNotNil(),
-		).Exist(ctx)
-		if queryErr != nil {
-			return queryErr
-		}
-		if postMatches && attemptMatches {
-			return nil
-		}
-		return ErrInvalidState
-	}
-	if _, err = tx.PublicationAttempt.UpdateOneID(attempt.ID).
-		SetCompletedAt(time.Now()).SetOutcome(publicationattempt.OutcomeFAILED).SetFailureCode(failureCode).
-		SetNillableProviderMessage(nonEmpty(RedactProviderMessage(attempt.ProviderMessage))).Save(ctx); err != nil {
-		return err
-	}
-	failed := auditInput{
-		Action: "post.publish_failed", Actor: serviceActor(post), EntityID: post.ID,
-		EntityType: "scheduled_post", Organization: post.OrganizationID, Outcome: auditlog.OutcomeFAILED,
-		Metadata: map[string]any{"failureCode": failureCode, "retry": retry},
-	}
-	// An automatic retry needs no one yet: only the attempt that gives up alerts.
-	if retry {
-		err = appendAudit(ctx, tx, failed)
-	} else {
-		err = recordPostActivity(ctx, tx, "post.publish_failed", failed)
-	}
-	if err != nil {
-		return err
-	}
-	if !retry {
-		if err := EmitPostCompleted(ctx, tx, post.OrganizationID, post.ID, "failed", "", failureCode); err != nil {
-			return err
-		}
-		if err := cancelPendingCrossAccountQuotes(ctx, tx, post.OrganizationID, post.ID, "Root post failed to publish."); err != nil {
-			return err
-		}
-		if err := syncChildCrossAccountQuoteStatus(ctx, tx, post.OrganizationID, post.ID, crossaccountquote.StatusFAILED, failureCode); err != nil {
-			return err
-		}
-		if err := emitPublishGroupSummary(ctx, tx, post.OrganizationID, post.ID); err != nil {
-			return err
-		}
-	}
-	return tx.Commit()
+		return nil
+	})
 }
 
 // CancelIneligible cancels a claimed post that may no longer publish; reason
 // is one of the Failure codes, kept on the post for the person to act on.
 func (r *Repository) CancelIneligible(ctx context.Context, post *ent.ScheduledPost, reason, runID string) error {
-	tx, err := r.client.Tx(ctx)
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback()
-	updated, err := tx.ScheduledPost.Update().Where(
-		scheduledpost.ID(post.ID),
-		scheduledpost.StatusEQ(scheduledpost.StatusPROCESSING),
-		scheduledpost.TriggerRunIDEQ(runID),
-	).SetStatus(scheduledpost.StatusCANCELLED).SetFailureCode(reason).Save(ctx)
-	if err != nil || updated == 0 {
-		if err == nil {
-			err = ErrInvalidState
+	ctx = ensureSystemViewer(ctx, "publishing:cancel-ineligible")
+	return database.WithTx(ctx, r.client, func(tx *ent.Tx) error {
+		updated, err := tx.ScheduledPost.Update().Where(
+			scheduledpost.ID(post.ID),
+			scheduledpost.StatusEQ(scheduledpost.StatusPROCESSING),
+			scheduledpost.TriggerRunIDEQ(runID),
+		).SetStatus(scheduledpost.StatusCANCELLED).SetFailureCode(reason).Save(ctx)
+		if err != nil || updated == 0 {
+			if err == nil {
+				err = ErrInvalidState
+			}
+			return err
 		}
-		return err
-	}
-	if err := recordPostActivity(ctx, tx, "post.cancelled", auditInput{
-		Action: "post.cancelled", Actor: serviceActor(post), EntityID: post.ID,
-		EntityType: "scheduled_post", Organization: post.OrganizationID, Outcome: auditlog.OutcomeSUCCEEDED,
-		Metadata: map[string]any{"reason": reason},
-	}); err != nil {
-		return err
-	}
-	if err := cancelPendingCrossAccountQuotes(ctx, tx, post.OrganizationID, post.ID, "Root post was ineligible to publish."); err != nil {
-		return err
-	}
-	if err := syncChildCrossAccountQuoteStatus(ctx, tx, post.OrganizationID, post.ID, crossaccountquote.StatusCANCELLED, reason); err != nil {
-		return err
-	}
-	if err := emitPublishGroupSummary(ctx, tx, post.OrganizationID, post.ID); err != nil {
-		return err
-	}
-	return tx.Commit()
+		if err := recordPostActivity(ctx, tx, "post.cancelled", auditInput{
+			Action: "post.cancelled", Actor: serviceActor(post), EntityID: post.ID,
+			EntityType: "scheduled_post", Organization: post.OrganizationID, Outcome: auditlog.OutcomeSUCCEEDED,
+			Metadata: map[string]any{"reason": reason},
+		}); err != nil {
+			return err
+		}
+		if err := cancelPendingCrossAccountQuotes(ctx, tx, post.OrganizationID, post.ID, "Root post was ineligible to publish."); err != nil {
+			return err
+		}
+		if err := syncChildCrossAccountQuoteStatus(ctx, tx, post.OrganizationID, post.ID, crossaccountquote.StatusCANCELLED, reason); err != nil {
+			return err
+		}
+		return emitPublishGroupSummary(ctx, tx, post.OrganizationID, post.ID)
+	})
 }
 
 // FailUnsent fails a claimed post that was never sent to its provider: its
 // media is gone, or it missed its late publication window. Nothing reached
 // the provider, so a person may retry or reschedule it.
 func (r *Repository) FailUnsent(ctx context.Context, post *ent.ScheduledPost, code, runID string) error {
-	tx, err := r.client.Tx(ctx)
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback()
-	updated, err := tx.ScheduledPost.Update().Where(
-		scheduledpost.ID(post.ID),
-		scheduledpost.StatusEQ(scheduledpost.StatusPROCESSING),
-		scheduledpost.TriggerRunIDEQ(runID),
-	).SetStatus(scheduledpost.StatusFAILED).SetFailureCode(code).Save(ctx)
-	if err != nil || updated == 0 {
-		if err == nil {
-			err = ErrInvalidState
+	ctx = ensureSystemViewer(ctx, "publishing:fail-unsent")
+	return database.WithTx(ctx, r.client, func(tx *ent.Tx) error {
+		updated, err := tx.ScheduledPost.Update().Where(
+			scheduledpost.ID(post.ID),
+			scheduledpost.StatusEQ(scheduledpost.StatusPROCESSING),
+			scheduledpost.TriggerRunIDEQ(runID),
+		).SetStatus(scheduledpost.StatusFAILED).SetFailureCode(code).Save(ctx)
+		if err != nil || updated == 0 {
+			if err == nil {
+				err = ErrInvalidState
+			}
+			return err
 		}
-		return err
-	}
-	if err := recordPostActivity(ctx, tx, "post.publish_failed", auditInput{
-		Action: "post.publish_failed", Actor: serviceActor(post), EntityID: post.ID,
-		EntityType: "scheduled_post", Organization: post.OrganizationID, Outcome: auditlog.OutcomeFAILED,
-		Metadata: map[string]any{"failureCode": code, "sent": false},
-	}); err != nil {
-		return err
-	}
-	completedStatus := "failed"
-	if code == FailureMissedWindow {
-		completedStatus = "missed_window"
-	}
-	if err := EmitPostCompleted(ctx, tx, post.OrganizationID, post.ID, completedStatus, "", code); err != nil {
-		return err
-	}
-	if err := cancelPendingCrossAccountQuotes(ctx, tx, post.OrganizationID, post.ID, "Root post was not sent."); err != nil {
-		return err
-	}
-	if err := syncChildCrossAccountQuoteStatus(ctx, tx, post.OrganizationID, post.ID, crossaccountquote.StatusFAILED, code); err != nil {
-		return err
-	}
-	if err := emitPublishGroupSummary(ctx, tx, post.OrganizationID, post.ID); err != nil {
-		return err
-	}
-	return tx.Commit()
+		if err := recordPostActivity(ctx, tx, "post.publish_failed", auditInput{
+			Action: "post.publish_failed", Actor: serviceActor(post), EntityID: post.ID,
+			EntityType: "scheduled_post", Organization: post.OrganizationID, Outcome: auditlog.OutcomeFAILED,
+			Metadata: map[string]any{"failureCode": code, "sent": false},
+		}); err != nil {
+			return err
+		}
+		completedStatus := "failed"
+		if code == FailureMissedWindow {
+			completedStatus = "missed_window"
+		}
+		if err := EmitPostCompleted(ctx, tx, post.OrganizationID, post.ID, completedStatus, "", code); err != nil {
+			return err
+		}
+		if err := cancelPendingCrossAccountQuotes(ctx, tx, post.OrganizationID, post.ID, "Root post was not sent."); err != nil {
+			return err
+		}
+		if err := syncChildCrossAccountQuoteStatus(ctx, tx, post.OrganizationID, post.ID, crossaccountquote.StatusFAILED, code); err != nil {
+			return err
+		}
+		return emitPublishGroupSummary(ctx, tx, post.OrganizationID, post.ID)
+	})
 }
 
 // ListStalledPosts lists claimed posts that have made no progress since
@@ -1280,6 +1265,7 @@ func (r *Repository) FailUnsent(ctx context.Context, post *ent.ScheduledPost, co
 // sample is random, so posts whose workflows still run (and are skipped)
 // cannot keep the sweep from reaching the rest.
 func (r *Repository) ListStalledPosts(ctx context.Context, before time.Time, limit int) ([]StalledPost, error) {
+	ctx = ensureSystemViewer(ctx, "publishing:list-stalled-posts")
 	posts, err := r.client.ScheduledPost.Query().Where(scheduledpost.StatusEQ(scheduledpost.StatusPROCESSING),
 		scheduledpost.UpdatedAtLT(before), scheduledpost.TriggerRunIDNotNil()).
 		Select(scheduledpost.FieldID, scheduledpost.FieldOrganizationID, scheduledpost.FieldTriggerRunID).
@@ -1300,66 +1286,67 @@ func (r *Repository) ListStalledPosts(ctx context.Context, before time.Time, lim
 // without one nothing was sent, so it is queued again for the dispatcher.
 // It reports "unknown_delivery", "requeued", or "" when the post moved on.
 func (r *Repository) ReleaseStalled(ctx context.Context, postID, runID string) (string, error) {
-	tx, err := r.client.Tx(ctx)
-	if err != nil {
+	ctx = ensureSystemViewer(ctx, "publishing:release-stalled")
+	var outcome string
+	if err := database.WithTx(ctx, r.client, func(tx *ent.Tx) error {
+		post, err := tx.ScheduledPost.Query().
+			Where(scheduledpost.ID(postID)).
+			ForUpdate().
+			WithNamedAttempts("open", func(q *ent.PublicationAttemptQuery) {
+				q.Where(publicationattempt.CompletedAtIsNil()).
+					Order(ent.Desc(publicationattempt.FieldAttemptNumber)).
+					Limit(1)
+			}).
+			Only(ctx)
+		if ent.IsNotFound(err) {
+			return nil
+		}
+		if err != nil {
+			return err
+		}
+		if post.Status != scheduledpost.StatusPROCESSING || post.TriggerRunID == nil || *post.TriggerRunID != runID {
+			return nil
+		}
+		var open *ent.PublicationAttempt
+		if openAttempts, edgeErr := post.NamedAttempts("open"); edgeErr == nil && len(openAttempts) > 0 {
+			open = openAttempts[0]
+		}
+		action := "post.publish_requeued"
+		outcome = "requeued"
+		update := tx.ScheduledPost.UpdateOneID(postID)
+		if open != nil {
+			outcome, action = "unknown_delivery", "post.publish_recovery_required"
+			update.SetStatus(scheduledpost.StatusUNKNOWN_DELIVERY).SetFailureCode(FailureUnknownDelivery)
+			if err := tx.PublicationAttempt.UpdateOneID(open.ID).SetCompletedAt(time.Now().UTC()).
+				SetOutcome(publicationattempt.OutcomeFAILED).SetFailureCode(FailureUnknownDelivery).Exec(ctx); err != nil {
+				return err
+			}
+		} else {
+			update.SetStatus(scheduledpost.StatusSCHEDULED).ClearTriggerRunID()
+		}
+		if err := update.Exec(ctx); err != nil {
+			return err
+		}
+		audit := auditInput{
+			Action: action, Actor: serviceActor(post), EntityID: post.ID,
+			EntityType: "scheduled_post", Organization: post.OrganizationID, Outcome: auditlog.OutcomeFAILED,
+			Metadata: map[string]any{"reason": "workflow_stopped"},
+		}
+		// Only a post that may be live needs a person; a requeue is audit only.
+		if open != nil {
+			if err := recordPostActivity(ctx, tx, action, audit); err != nil {
+				return err
+			}
+			if err := emitPublishGroupSummary(ctx, tx, post.OrganizationID, post.ID); err != nil {
+				return err
+			}
+			return EmitPostCompleted(ctx, tx, post.OrganizationID, post.ID, "unknown_delivery", "", FailureUnknownDelivery)
+		}
+		return AppendAudit(ctx, tx, audit)
+	}); err != nil {
 		return "", err
 	}
-	defer tx.Rollback()
-	if _, err := tx.PlatformExec(ctx, `SELECT id FROM scheduled_post WHERE id=$1 FOR UPDATE`, postID); err != nil {
-		return "", err
-	}
-	post, err := tx.ScheduledPost.Query().Where(scheduledpost.ID(postID), scheduledpost.StatusEQ(scheduledpost.StatusPROCESSING),
-		scheduledpost.TriggerRunIDEQ(runID)).Only(ctx)
-	if ent.IsNotFound(err) {
-		return "", nil
-	}
-	if err != nil {
-		return "", err
-	}
-	open, err := tx.PublicationAttempt.Query().Where(publicationattempt.ScheduledPostID(postID),
-		publicationattempt.CompletedAtIsNil()).Order(ent.Desc(publicationattempt.FieldAttemptNumber)).First(ctx)
-	if err != nil && !ent.IsNotFound(err) {
-		return "", err
-	}
-	outcome, action := "requeued", "post.publish_requeued"
-	update := tx.ScheduledPost.UpdateOneID(postID)
-	if open != nil {
-		outcome, action = "unknown_delivery", "post.publish_recovery_required"
-		update.SetStatus(scheduledpost.StatusUNKNOWN_DELIVERY).SetFailureCode(FailureUnknownDelivery)
-		if err := tx.PublicationAttempt.UpdateOneID(open.ID).SetCompletedAt(time.Now().UTC()).
-			SetOutcome(publicationattempt.OutcomeFAILED).SetFailureCode(FailureUnknownDelivery).Exec(ctx); err != nil {
-			return "", err
-		}
-	} else {
-		update.SetStatus(scheduledpost.StatusSCHEDULED).ClearTriggerRunID()
-	}
-	if err := update.Exec(ctx); err != nil {
-		return "", err
-	}
-	audit := auditInput{
-		Action: action, Actor: serviceActor(post), EntityID: post.ID,
-		EntityType: "scheduled_post", Organization: post.OrganizationID, Outcome: auditlog.OutcomeFAILED,
-		Metadata: map[string]any{"reason": "workflow_stopped"},
-	}
-	// Only a post that may be live needs a person; a requeue is audit only.
-	if open != nil {
-		if err := recordPostActivity(ctx, tx, action, audit); err != nil {
-			return "", err
-		}
-		if err := emitPublishGroupSummary(ctx, tx, post.OrganizationID, post.ID); err != nil {
-			return "", err
-		}
-	} else {
-		if err := AppendAudit(ctx, tx, audit); err != nil {
-			return "", err
-		}
-	}
-	if open != nil {
-		if err := EmitPostCompleted(ctx, tx, post.OrganizationID, post.ID, "unknown_delivery", "", FailureUnknownDelivery); err != nil {
-			return "", err
-		}
-	}
-	return outcome, tx.Commit()
+	return outcome, nil
 }
 
 func serviceActor(post *ent.ScheduledPost) Actor {
@@ -1390,53 +1377,62 @@ func IsSecretReference(value string) bool {
 // recorded and returns every one's status by key; a replayed plan keeps the
 // receipts it finds.
 func (r *Repository) PlanAutomations(ctx context.Context, organizationID, postID string, receipts []AutomationReceipt) (map[string]string, error) {
-	tx, err := r.client.Tx(ctx)
-	if err != nil {
-		return nil, err
-	}
-	defer tx.Rollback()
-	// A move either sees these pending receipts, or finishes before this plan.
-	if _, err := tx.PlatformExec(ctx, `SELECT c.id FROM channel_connection c JOIN scheduled_post p ON p."channelConnectionId"=c.id AND p."organizationId"=c."organizationId" WHERE p.id=$1 AND p."organizationId"=$2 FOR UPDATE OF c`, postID, organizationID); err != nil {
-		return nil, err
-	}
-	post, err := tx.ScheduledPost.Query().Where(scheduledpost.ID(postID), scheduledpost.OrganizationID(organizationID)).WithChannelConnection().Only(ctx)
-	if err != nil {
-		return nil, err
-	}
-	connection := post.Edges.ChannelConnection
-	if connection == nil {
-		return nil, ErrNotFound
-	}
-	sameProfile := post.SocialSetID == nil && connection.SocialSetID == nil ||
-		post.SocialSetID != nil && connection.SocialSetID != nil && *post.SocialSetID == *connection.SocialSetID
-	if !sameProfile {
-		// A moved account must not acquire new work from its former profile.
-		return map[string]string{}, nil
-	}
-	rows, err := tx.PostAutomationRun.Query().Where(postautomationrun.ScheduledPostID(postID), postautomationrun.OrganizationID(organizationID)).All(ctx)
-	if err != nil {
-		return nil, err
-	}
-	statuses := make(map[string]string, len(rows)+len(receipts))
-	for _, row := range rows {
-		statuses[row.Key] = string(row.Status)
-	}
-	builders := make([]*ent.PostAutomationRunCreate, 0, len(receipts))
-	for _, receipt := range receipts {
-		if _, exists := statuses[receipt.Key]; exists {
-			continue
+	ctx = ensureTenantViewer(ctx, organizationID, nil, "")
+	var statuses map[string]string
+	if err := database.WithTx(ctx, r.client, func(tx *ent.Tx) error {
+		// A move either sees these pending receipts, or finishes before this plan.
+		if _, err := tx.ChannelConnection.Query().
+			Where(
+				channelconnection.OrganizationID(organizationID),
+				channelconnection.HasScheduledPostsWith(
+					scheduledpost.ID(postID),
+					scheduledpost.OrganizationID(organizationID),
+				),
+			).
+			ForUpdate().
+			IDs(ctx); err != nil {
+			return err
 		}
-		builders = append(builders, tx.PostAutomationRun.Create().
-			SetID(cuid.New()).SetOrganizationID(organizationID).SetScheduledPostID(postID).
-			SetKey(receipt.Key).SetKind(postautomationrun.Kind(receipt.Kind)).SetDueAt(receipt.DueAt))
-		statuses[receipt.Key] = string(postautomationrun.StatusPending)
-	}
-	if len(builders) > 0 {
-		if err := tx.PostAutomationRun.CreateBulk(builders...).Exec(ctx); err != nil {
-			return nil, err
+		post, err := tx.ScheduledPost.Query().Where(scheduledpost.ID(postID), scheduledpost.OrganizationID(organizationID)).WithChannelConnection().Only(ctx)
+		if err != nil {
+			return err
 		}
-	}
-	if err := tx.Commit(); err != nil {
+		connection := post.Edges.ChannelConnection
+		if connection == nil {
+			return ErrNotFound
+		}
+		sameProfile := post.SocialSetID == nil && connection.SocialSetID == nil ||
+			post.SocialSetID != nil && connection.SocialSetID != nil && *post.SocialSetID == *connection.SocialSetID
+		if !sameProfile {
+			// A moved account must not acquire new work from its former profile.
+			statuses = map[string]string{}
+			return nil
+		}
+		rows, err := tx.PostAutomationRun.Query().Where(postautomationrun.ScheduledPostID(postID), postautomationrun.OrganizationID(organizationID)).All(ctx)
+		if err != nil {
+			return err
+		}
+		statuses = make(map[string]string, len(rows)+len(receipts))
+		for _, row := range rows {
+			statuses[row.Key] = string(row.Status)
+		}
+		builders := make([]*ent.PostAutomationRunCreate, 0, len(receipts))
+		for _, receipt := range receipts {
+			if _, exists := statuses[receipt.Key]; exists {
+				continue
+			}
+			builders = append(builders, tx.PostAutomationRun.Create().
+				SetID(cuid.New()).SetOrganizationID(organizationID).SetScheduledPostID(postID).
+				SetKey(receipt.Key).SetKind(postautomationrun.Kind(receipt.Kind)).SetDueAt(receipt.DueAt))
+			statuses[receipt.Key] = string(postautomationrun.StatusPending)
+		}
+		if len(builders) > 0 {
+			if err := tx.PostAutomationRun.CreateBulk(builders...).Exec(ctx); err != nil {
+				return err
+			}
+		}
+		return nil
+	}); err != nil {
 		return nil, err
 	}
 	return statuses, nil
@@ -1445,6 +1441,7 @@ func (r *Repository) PlanAutomations(ctx context.Context, organizationID, postID
 // AutomationReceipt is a follow-up's status and what it posted; a missing
 // receipt reads as skipped, so a step without one never acts.
 func (r *Repository) AutomationReceipt(ctx context.Context, postID, key string) (string, string, error) {
+	ctx = ensureSystemViewer(ctx, "publishing:automation-receipt")
 	row, err := r.client.PostAutomationRun.Query().
 		Where(postautomationrun.ScheduledPostID(postID), postautomationrun.Key(key)).Only(ctx)
 	if ent.IsNotFound(err) {
@@ -1466,6 +1463,7 @@ func (r *Repository) AutomationReceipt(ctx context.Context, postID, key string) 
 // recorded done even if it was cancelled while in flight: the receipt says
 // what is on the platform.
 func (r *Repository) RecordAutomation(ctx context.Context, postID, key, status, remoteID, failureCode, providerMessage string) (bool, error) {
+	ctx = ensureSystemViewer(ctx, "publishing:record-automation")
 	open := []postautomationrun.Status{postautomationrun.StatusPending}
 	if status == string(postautomationrun.StatusDone) {
 		open = append(open, postautomationrun.StatusCancelled)
@@ -1489,6 +1487,7 @@ func (r *Repository) RecordAutomation(ctx context.Context, postID, key, status, 
 // RecordXLinkOutcome records stripped-link counts on the scheduled post and
 // its open publication attempt, plus whether an X link add-on slot was used.
 func (r *Repository) RecordXLinkOutcome(ctx context.Context, scheduledPostID string, linksStripped int, quotaConsumed bool) error {
+	ctx = ensureSystemViewer(ctx, "publishing:record-x-link-outcome")
 	if scheduledPostID == "" || (linksStripped <= 0 && !quotaConsumed) {
 		return nil
 	}

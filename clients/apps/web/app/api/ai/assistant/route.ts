@@ -18,7 +18,7 @@ export const POST = route(workspaceAssistantContract, {
   auth: organizationAccess('workspace:read'),
   handler: async ({ access, body, request }) => {
     try {
-      return await streamLines((send) =>
+      return await streamLines((send, cancelSignal) =>
         runWorkspaceAssistantTurn(access, {
           clientTools: body.clientTools,
           contextRefs: body.contextRefs,
@@ -28,7 +28,7 @@ export const POST = route(workspaceAssistantContract, {
           onEvent: send,
           page: body.page,
           selection: body.selection,
-          signal: request.signal,
+          signal: AbortSignal.any([request.signal, cancelSignal]),
         }).then((reply) => send({ reply, type: 'reply' }))
       )
     } catch (error) {

@@ -3,6 +3,12 @@
 import { usePathname, useSearchParams } from 'next/navigation'
 import { useEffect } from 'react'
 import { platformArea, safeReturnPath } from '@/lib/platform/navigation'
+import {
+  areaDefaultMode,
+  readWorkspaceMode,
+  writeModeRoute,
+  type WorkspaceMode,
+} from '@/lib/platform/workspace-mode'
 import { withoutLocale } from '@/lib/settings/appearance'
 
 /** The page outside settings this tab was last on, so leaving settings returns there. */
@@ -12,13 +18,21 @@ const RECENT_KEY = 'shots:recent-pages'
 const RECENT_LIMIT = 8
 
 /** Records each page this tab shows; mounted once in the shell. */
-export function RememberVisits() {
+export function RememberVisits({
+  initialMode = 'studio',
+  userId,
+}: {
+  initialMode?: WorkspaceMode
+  userId?: string
+} = {}) {
   const pathname = usePathname()
   const query = useSearchParams().toString()
   useEffect(() => {
-    const page = `${withoutLocale(pathname)}${query ? `?${query}` : ''}`
+    const cleanPath = withoutLocale(pathname)
+    const page = `${cleanPath}${query ? `?${query}` : ''}`
+    const area = platformArea(pathname)
     try {
-      if (platformArea(pathname) !== 'settings')
+      if (area !== 'settings')
         sessionStorage.setItem(ORIGIN_KEY, query ? `${pathname}?${query}` : pathname)
       sessionStorage.setItem(
         RECENT_KEY,
@@ -29,7 +43,15 @@ export function RememberVisits() {
     } catch {
       /* Without storage, leaving settings opens Home and Search lists no recent pages. */
     }
-  }, [pathname, query])
+    const isBrand = area === 'library' && new URLSearchParams(query).get('view') === 'brand'
+    if (!isBrand && area === 'home') {
+      const activeMode = readWorkspaceMode(undefined, userId) ?? initialMode
+      writeModeRoute(activeMode, '/home', undefined, userId)
+    } else if (!isBrand) {
+      const owner = areaDefaultMode(area)
+      if (owner) writeModeRoute(owner, page, undefined, userId)
+    }
+  }, [initialMode, pathname, query, userId])
   return null
 }
 

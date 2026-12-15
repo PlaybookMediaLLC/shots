@@ -180,6 +180,7 @@ func validAssetUpload(input AssetUploadInput) bool {
 }
 
 func (c *Configuration) SignAssetUpload(ctx context.Context, actor Actor, input AssetUploadInput) (*AssetUploadResult, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeRoles(ctx, actor,
 		"owner", "admin", "creator"); err != nil {
 		return nil, err
@@ -304,6 +305,7 @@ type AssetPartURL struct {
 // storage holds and signs the numbered parts, at most 20 at a time. A
 // browser resumes an interrupted upload by sending only the parts missing.
 func (c *Configuration) SignAssetUploadParts(ctx context.Context, actor Actor, assetID string, numbers []int) (*AssetUploadParts, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeRoles(ctx, actor, "owner", "admin", "creator"); err != nil {
 		return nil, err
 	}
@@ -432,6 +434,7 @@ func reserveStorage(ctx context.Context, tx *ent.Tx, organizationID, plan string
 // hex digest of each part as the browser read it, is checked against the
 // stored object part by part, since a browser cannot hash a large file whole.
 func (c *Configuration) CompleteAssetUpload(ctx context.Context, actor Actor, assetID string, sha256 *string, partSHA256 ...string) (*AssetRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeRoles(ctx, actor,
 		"owner", "admin", "creator"); err != nil {
 		return nil, err
@@ -645,6 +648,7 @@ func (c *Configuration) checkUploadedBytes(ctx context.Context, actor Actor, row
 }
 
 func (c *Configuration) SignAssetDownload(ctx context.Context, actor Actor, assetID string) (string, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeAssetRead(ctx, actor); err != nil {
 		return "", err
 	}
@@ -668,6 +672,7 @@ const maxBatchSignDownloads = 100
 // workspace in a single authorization check and SQL query. Assets missing or
 // outside this workspace are omitted from the returned map.
 func (c *Configuration) SignAssetDownloads(ctx context.Context, actor Actor, assetIDs []string) (map[string]string, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeAssetRead(ctx, actor); err != nil {
 		return nil, err
 	}
@@ -750,6 +755,7 @@ func etagMatches(ifNoneMatch, etag string) bool {
 // hitting object storage, and streams ranges directly from R2/S3 without
 // buffering the full object in Go memory.
 func (c *Configuration) OpenAssetStream(ctx context.Context, actor Actor, assetID, rangeHeader, ifNoneMatch string) (*AssetStream, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeAssetRead(ctx, actor); err != nil {
 		return nil, err
 	}
@@ -825,6 +831,7 @@ func (c *Configuration) OpenAssetStream(ctx context.Context, actor Actor, assetI
 }
 
 func (c *Configuration) ReadAsset(ctx context.Context, actor Actor, assetID string) ([]byte, string, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeAssetRead(ctx, actor); err != nil {
 		return nil, "", err
 	}
@@ -869,6 +876,7 @@ func (c *Configuration) ReadAsset(ctx context.Context, actor Actor, assetID stri
 }
 
 func (c *Configuration) StoreGeneratedAsset(ctx context.Context, actor Actor, input GeneratedAssetInput) (*GeneratedAssetRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeRoles(ctx, actor,
 		"owner", "admin", "creator"); err != nil {
 		return nil, err

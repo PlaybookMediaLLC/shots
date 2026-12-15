@@ -48,13 +48,17 @@ type Orchestrator struct {
 	AuditDrainEncryptionKey   []byte
 	// WebhookEncryptionKey seals outbound webhook secrets (RFC 024); without
 	// it outbound webhooks are unavailable.
-	WebhookEncryptionKey     []byte
-	ResendAPIKey             string
-	EmailFrom                string
-	AuthBaseURL              string
-	AuthSecret               string
-	CompanyPostalAddress     string
-	WorkerConcurrencyDivider int
+	WebhookEncryptionKey []byte
+	// AIKeyEncryptionKey and AIKeyEncryptionKeyPrevious optionally seal and
+	// rotate workspace BYOK OpenRouter keys independently of webhooks.
+	AIKeyEncryptionKey         []byte
+	AIKeyEncryptionKeyPrevious []byte
+	ResendAPIKey               string
+	EmailFrom                  string
+	AuthBaseURL                string
+	AuthSecret                 string
+	CompanyPostalAddress       string
+	WorkerConcurrencyDivider   int
 }
 
 // EmailUnsubscribeSecret returns the HMAC signing secret for automation email
@@ -131,6 +135,9 @@ func LoadOrchestrator() (Orchestrator, error) {
 		WorkerConcurrencyDivider: envInt("WORKER_CONCURRENCY_DIVIDER", 1),
 	}
 	if cfg.WebhookEncryptionKey, err = WebhookEncryptionKey(); err != nil {
+		return Orchestrator{}, err
+	}
+	if cfg.AIKeyEncryptionKey, cfg.AIKeyEncryptionKeyPrevious, err = AIKeyEncryptionKeys(); err != nil {
 		return Orchestrator{}, err
 	}
 	if cfg.RunMaintenance {
@@ -337,13 +344,30 @@ func exporterEnabled(signal string) (bool, error) {
 // WebhookEncryptionKey reads PLATFORM_WEBHOOK_ENCRYPTION_KEY, 32 bytes as
 // base64. It is optional: unset, outbound webhooks are unavailable.
 func WebhookEncryptionKey() ([]byte, error) {
-	raw := os.Getenv("PLATFORM_WEBHOOK_ENCRYPTION_KEY")
+	return optionalBase64Key("PLATFORM_WEBHOOK_ENCRYPTION_KEY")
+}
+
+// AIKeyEncryptionKeys reads optional PLATFORM_AI_KEY_ENCRYPTION_KEY and
+// PLATFORM_AI_KEY_ENCRYPTION_KEY_PREVIOUS (each 32 bytes base64). When unset,
+// workspace BYOK encryption falls back to PLATFORM_WEBHOOK_ENCRYPTION_KEY.
+func AIKeyEncryptionKeys() (current, previous []byte, err error) {
+	if current, err = optionalBase64Key("PLATFORM_AI_KEY_ENCRYPTION_KEY"); err != nil {
+		return nil, nil, err
+	}
+	if previous, err = optionalBase64Key("PLATFORM_AI_KEY_ENCRYPTION_KEY_PREVIOUS"); err != nil {
+		return nil, nil, err
+	}
+	return current, previous, nil
+}
+
+func optionalBase64Key(name string) ([]byte, error) {
+	raw := os.Getenv(name)
 	if raw == "" {
 		return nil, nil
 	}
 	key, err := base64.StdEncoding.DecodeString(raw)
 	if err != nil || len(key) != 32 {
-		return nil, fmt.Errorf("PLATFORM_WEBHOOK_ENCRYPTION_KEY must encode 32 bytes")
+		return nil, fmt.Errorf("%s must encode 32 bytes", name)
 	}
 	return key, nil
 }

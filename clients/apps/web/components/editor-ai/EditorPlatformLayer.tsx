@@ -11,6 +11,7 @@ import { Button } from '@/components/ui/button'
 import { WorkspaceAssetLoader } from '@/components/workspace/WorkspaceAssetLoader'
 import { WorkspaceDesignLoader } from '@/components/workspace/WorkspaceDesignLoader'
 import { useImageStore } from '@/lib/store'
+import { useEditorPanels } from '@/lib/store/editor-panels'
 import { useScreenshotEditorAbility } from './useScreenshotEditorAbility'
 
 /**
@@ -23,6 +24,8 @@ function EditorAiBridge() {
   const active = useEditorActive()
   const available = useAiAvailable()
   const isOpen = useAssistantStore((state) => state.open)
+  const inspectorTab = useEditorPanels((state) => state.inspectorTab)
+  const mobileTab = useEditorPanels((state) => state.mobileTab)
   // A layer the person picked; the main image alone is not a scope worth a button.
   const selected = useImageStore((state) =>
     Boolean(
@@ -34,18 +37,42 @@ function EditorAiBridge() {
     )
   )
   const [headerSlot, setHeaderSlot] = useState<Element | null>(null)
+  const [inspectorSlot, setInspectorSlot] = useState<Element | null>(null)
 
   useEffect(() => {
     setHeaderSlot(document.getElementById('editor-header-slot'))
   }, [])
 
+  useEffect(() => {
+    if (!active || !available || !selected || isOpen) {
+      setInspectorSlot(null)
+      return
+    }
+    const existing = document.getElementById('editor-inspector-ai-slot')
+    if (existing) {
+      setInspectorSlot(existing)
+      return
+    }
+    setInspectorSlot(null)
+    // InspectorPanel mounts lazily on first content creation and cross-fades on tab switches.
+    const observer = new MutationObserver(() => {
+      const slot = document.getElementById('editor-inspector-ai-slot')
+      if (slot) {
+        setInspectorSlot(slot)
+        observer.disconnect()
+      }
+    })
+    observer.observe(document.body, { childList: true, subtree: true })
+    return () => observer.disconnect()
+  }, [active, available, selected, isOpen, inspectorTab, mobileTab])
+
   if (!active || !available || !headerSlot) return null
 
   const askAboutLayer =
-    selected && !isOpen
+    selected && !isOpen && inspectorSlot
       ? createPortal(
           <Button
-            className="fixed bottom-20 left-1/2 z-40 -translate-x-1/2 gap-1.5 rounded-full shadow-[var(--shadow-popover)]"
+            className="h-8 w-full justify-center gap-1.5 text-xs"
             data-export-exclude
             onClick={() => openAssistant()}
             size="sm"
@@ -55,7 +82,7 @@ function EditorAiBridge() {
             <AiMagicIcon className="text-violet-500 dark:text-violet-400" size={14} />
             Ask AI about this layer
           </Button>,
-          document.body
+          inspectorSlot
         )
       : null
 

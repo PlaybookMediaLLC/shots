@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"time"
 
+	"entgo.io/ent/dialect"
+	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/userpreference"
@@ -18,6 +20,7 @@ type UserPreferenceCreate struct {
 	config
 	mutation *UserPreferenceMutation
 	hooks    []Hook
+	conflict []sql.ConflictOption
 }
 
 // SetTimeZone sets the "time_zone" field.
@@ -269,7 +272,9 @@ func (_c *UserPreferenceCreate) Mutation() *UserPreferenceMutation {
 
 // Save creates the UserPreference in the database.
 func (_c *UserPreferenceCreate) Save(ctx context.Context) (*UserPreference, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -296,7 +301,7 @@ func (_c *UserPreferenceCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *UserPreferenceCreate) defaults() {
+func (_c *UserPreferenceCreate) defaults() error {
 	if _, ok := _c.mutation.AccentColor(); !ok {
 		v := userpreference.DefaultAccentColor
 		_c.mutation.SetAccentColor(v)
@@ -362,9 +367,13 @@ func (_c *UserPreferenceCreate) defaults() {
 		_c.mutation.SetVersion(v)
 	}
 	if _, ok := _c.mutation.UpdatedAt(); !ok {
+		if userpreference.DefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized userpreference.DefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := userpreference.DefaultUpdatedAt()
 		_c.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -476,6 +485,7 @@ func (_c *UserPreferenceCreate) createSpec() (*UserPreference, *sqlgraph.CreateS
 		_node = &UserPreference{config: _c.config}
 		_spec = sqlgraph.NewCreateSpec(userpreference.Table, sqlgraph.NewFieldSpec(userpreference.FieldID, field.TypeString))
 	)
+	_spec.OnConflict = _c.conflict
 	if id, ok := _c.mutation.ID(); ok {
 		_node.ID = id
 		_spec.ID.Value = id
@@ -555,11 +565,641 @@ func (_c *UserPreferenceCreate) createSpec() (*UserPreference, *sqlgraph.CreateS
 	return _node, _spec
 }
 
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.UserPreference.Create().
+//		SetTimeZone(v).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.UserPreferenceUpsert) {
+//			SetTimeZone(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *UserPreferenceCreate) OnConflict(opts ...sql.ConflictOption) *UserPreferenceUpsertOne {
+	_c.conflict = opts
+	return &UserPreferenceUpsertOne{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.UserPreference.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *UserPreferenceCreate) OnConflictColumns(columns ...string) *UserPreferenceUpsertOne {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &UserPreferenceUpsertOne{
+		create: _c,
+	}
+}
+
+type (
+	// UserPreferenceUpsertOne is the builder for "upsert"-ing
+	//  one UserPreference node.
+	UserPreferenceUpsertOne struct {
+		create *UserPreferenceCreate
+	}
+
+	// UserPreferenceUpsert is the "OnConflict" setter.
+	UserPreferenceUpsert struct {
+		*sql.UpdateSet
+	}
+)
+
+// SetTimeZone sets the "time_zone" field.
+func (u *UserPreferenceUpsert) SetTimeZone(v string) *UserPreferenceUpsert {
+	u.Set(userpreference.FieldTimeZone, v)
+	return u
+}
+
+// UpdateTimeZone sets the "time_zone" field to the value that was provided on create.
+func (u *UserPreferenceUpsert) UpdateTimeZone() *UserPreferenceUpsert {
+	u.SetExcluded(userpreference.FieldTimeZone)
+	return u
+}
+
+// ClearTimeZone clears the value of the "time_zone" field.
+func (u *UserPreferenceUpsert) ClearTimeZone() *UserPreferenceUpsert {
+	u.SetNull(userpreference.FieldTimeZone)
+	return u
+}
+
+// SetAccentColor sets the "accent_color" field.
+func (u *UserPreferenceUpsert) SetAccentColor(v string) *UserPreferenceUpsert {
+	u.Set(userpreference.FieldAccentColor, v)
+	return u
+}
+
+// UpdateAccentColor sets the "accent_color" field to the value that was provided on create.
+func (u *UserPreferenceUpsert) UpdateAccentColor() *UserPreferenceUpsert {
+	u.SetExcluded(userpreference.FieldAccentColor)
+	return u
+}
+
+// SetTheme sets the "theme" field.
+func (u *UserPreferenceUpsert) SetTheme(v userpreference.Theme) *UserPreferenceUpsert {
+	u.Set(userpreference.FieldTheme, v)
+	return u
+}
+
+// UpdateTheme sets the "theme" field to the value that was provided on create.
+func (u *UserPreferenceUpsert) UpdateTheme() *UserPreferenceUpsert {
+	u.SetExcluded(userpreference.FieldTheme)
+	return u
+}
+
+// SetNavigation sets the "navigation" field.
+func (u *UserPreferenceUpsert) SetNavigation(v userpreference.Navigation) *UserPreferenceUpsert {
+	u.Set(userpreference.FieldNavigation, v)
+	return u
+}
+
+// UpdateNavigation sets the "navigation" field to the value that was provided on create.
+func (u *UserPreferenceUpsert) UpdateNavigation() *UserPreferenceUpsert {
+	u.SetExcluded(userpreference.FieldNavigation)
+	return u
+}
+
+// SetWeekStart sets the "week_start" field.
+func (u *UserPreferenceUpsert) SetWeekStart(v userpreference.WeekStart) *UserPreferenceUpsert {
+	u.Set(userpreference.FieldWeekStart, v)
+	return u
+}
+
+// UpdateWeekStart sets the "week_start" field to the value that was provided on create.
+func (u *UserPreferenceUpsert) UpdateWeekStart() *UserPreferenceUpsert {
+	u.SetExcluded(userpreference.FieldWeekStart)
+	return u
+}
+
+// SetTimeFormat sets the "time_format" field.
+func (u *UserPreferenceUpsert) SetTimeFormat(v userpreference.TimeFormat) *UserPreferenceUpsert {
+	u.Set(userpreference.FieldTimeFormat, v)
+	return u
+}
+
+// UpdateTimeFormat sets the "time_format" field to the value that was provided on create.
+func (u *UserPreferenceUpsert) UpdateTimeFormat() *UserPreferenceUpsert {
+	u.SetExcluded(userpreference.FieldTimeFormat)
+	return u
+}
+
+// SetTextDirection sets the "text_direction" field.
+func (u *UserPreferenceUpsert) SetTextDirection(v userpreference.TextDirection) *UserPreferenceUpsert {
+	u.Set(userpreference.FieldTextDirection, v)
+	return u
+}
+
+// UpdateTextDirection sets the "text_direction" field to the value that was provided on create.
+func (u *UserPreferenceUpsert) UpdateTextDirection() *UserPreferenceUpsert {
+	u.SetExcluded(userpreference.FieldTextDirection)
+	return u
+}
+
+// SetShowScrollbars sets the "show_scrollbars" field.
+func (u *UserPreferenceUpsert) SetShowScrollbars(v bool) *UserPreferenceUpsert {
+	u.Set(userpreference.FieldShowScrollbars, v)
+	return u
+}
+
+// UpdateShowScrollbars sets the "show_scrollbars" field to the value that was provided on create.
+func (u *UserPreferenceUpsert) UpdateShowScrollbars() *UserPreferenceUpsert {
+	u.SetExcluded(userpreference.FieldShowScrollbars)
+	return u
+}
+
+// SetDeveloperMode sets the "developer_mode" field.
+func (u *UserPreferenceUpsert) SetDeveloperMode(v bool) *UserPreferenceUpsert {
+	u.Set(userpreference.FieldDeveloperMode, v)
+	return u
+}
+
+// UpdateDeveloperMode sets the "developer_mode" field to the value that was provided on create.
+func (u *UserPreferenceUpsert) UpdateDeveloperMode() *UserPreferenceUpsert {
+	u.SetExcluded(userpreference.FieldDeveloperMode)
+	return u
+}
+
+// SetEmailNotifications sets the "email_notifications" field.
+func (u *UserPreferenceUpsert) SetEmailNotifications(v bool) *UserPreferenceUpsert {
+	u.Set(userpreference.FieldEmailNotifications, v)
+	return u
+}
+
+// UpdateEmailNotifications sets the "email_notifications" field to the value that was provided on create.
+func (u *UserPreferenceUpsert) UpdateEmailNotifications() *UserPreferenceUpsert {
+	u.SetExcluded(userpreference.FieldEmailNotifications)
+	return u
+}
+
+// SetAutomationEmails sets the "automation_emails" field.
+func (u *UserPreferenceUpsert) SetAutomationEmails(v bool) *UserPreferenceUpsert {
+	u.Set(userpreference.FieldAutomationEmails, v)
+	return u
+}
+
+// UpdateAutomationEmails sets the "automation_emails" field to the value that was provided on create.
+func (u *UserPreferenceUpsert) UpdateAutomationEmails() *UserPreferenceUpsert {
+	u.SetExcluded(userpreference.FieldAutomationEmails)
+	return u
+}
+
+// SetPostFailureAlerts sets the "post_failure_alerts" field.
+func (u *UserPreferenceUpsert) SetPostFailureAlerts(v bool) *UserPreferenceUpsert {
+	u.Set(userpreference.FieldPostFailureAlerts, v)
+	return u
+}
+
+// UpdatePostFailureAlerts sets the "post_failure_alerts" field to the value that was provided on create.
+func (u *UserPreferenceUpsert) UpdatePostFailureAlerts() *UserPreferenceUpsert {
+	u.SetExcluded(userpreference.FieldPostFailureAlerts)
+	return u
+}
+
+// SetPostSummaryEmails sets the "post_summary_emails" field.
+func (u *UserPreferenceUpsert) SetPostSummaryEmails(v bool) *UserPreferenceUpsert {
+	u.Set(userpreference.FieldPostSummaryEmails, v)
+	return u
+}
+
+// UpdatePostSummaryEmails sets the "post_summary_emails" field to the value that was provided on create.
+func (u *UserPreferenceUpsert) UpdatePostSummaryEmails() *UserPreferenceUpsert {
+	u.SetExcluded(userpreference.FieldPostSummaryEmails)
+	return u
+}
+
+// SetUseFilenameAsCaption sets the "use_filename_as_caption" field.
+func (u *UserPreferenceUpsert) SetUseFilenameAsCaption(v bool) *UserPreferenceUpsert {
+	u.Set(userpreference.FieldUseFilenameAsCaption, v)
+	return u
+}
+
+// UpdateUseFilenameAsCaption sets the "use_filename_as_caption" field to the value that was provided on create.
+func (u *UserPreferenceUpsert) UpdateUseFilenameAsCaption() *UserPreferenceUpsert {
+	u.SetExcluded(userpreference.FieldUseFilenameAsCaption)
+	return u
+}
+
+// SetDismissedTips sets the "dismissed_tips" field.
+func (u *UserPreferenceUpsert) SetDismissedTips(v []string) *UserPreferenceUpsert {
+	u.Set(userpreference.FieldDismissedTips, v)
+	return u
+}
+
+// UpdateDismissedTips sets the "dismissed_tips" field to the value that was provided on create.
+func (u *UserPreferenceUpsert) UpdateDismissedTips() *UserPreferenceUpsert {
+	u.SetExcluded(userpreference.FieldDismissedTips)
+	return u
+}
+
+// SetExperiments sets the "experiments" field.
+func (u *UserPreferenceUpsert) SetExperiments(v map[string]bool) *UserPreferenceUpsert {
+	u.Set(userpreference.FieldExperiments, v)
+	return u
+}
+
+// UpdateExperiments sets the "experiments" field to the value that was provided on create.
+func (u *UserPreferenceUpsert) UpdateExperiments() *UserPreferenceUpsert {
+	u.SetExcluded(userpreference.FieldExperiments)
+	return u
+}
+
+// SetVersion sets the "version" field.
+func (u *UserPreferenceUpsert) SetVersion(v int) *UserPreferenceUpsert {
+	u.Set(userpreference.FieldVersion, v)
+	return u
+}
+
+// UpdateVersion sets the "version" field to the value that was provided on create.
+func (u *UserPreferenceUpsert) UpdateVersion() *UserPreferenceUpsert {
+	u.SetExcluded(userpreference.FieldVersion)
+	return u
+}
+
+// AddVersion adds v to the "version" field.
+func (u *UserPreferenceUpsert) AddVersion(v int) *UserPreferenceUpsert {
+	u.Add(userpreference.FieldVersion, v)
+	return u
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *UserPreferenceUpsert) SetUpdatedAt(v time.Time) *UserPreferenceUpsert {
+	u.Set(userpreference.FieldUpdatedAt, v)
+	return u
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *UserPreferenceUpsert) UpdateUpdatedAt() *UserPreferenceUpsert {
+	u.SetExcluded(userpreference.FieldUpdatedAt)
+	return u
+}
+
+// UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
+// Using this option is equivalent to using:
+//
+//	client.UserPreference.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(userpreference.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *UserPreferenceUpsertOne) UpdateNewValues() *UserPreferenceUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		if _, exists := u.create.mutation.ID(); exists {
+			s.SetIgnore(userpreference.FieldID)
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.UserPreference.Create().
+//	    OnConflict(sql.ResolveWithIgnore()).
+//	    Exec(ctx)
+func (u *UserPreferenceUpsertOne) Ignore() *UserPreferenceUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *UserPreferenceUpsertOne) DoNothing() *UserPreferenceUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the UserPreferenceCreate.OnConflict
+// documentation for more info.
+func (u *UserPreferenceUpsertOne) Update(set func(*UserPreferenceUpsert)) *UserPreferenceUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&UserPreferenceUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetTimeZone sets the "time_zone" field.
+func (u *UserPreferenceUpsertOne) SetTimeZone(v string) *UserPreferenceUpsertOne {
+	return u.Update(func(s *UserPreferenceUpsert) {
+		s.SetTimeZone(v)
+	})
+}
+
+// UpdateTimeZone sets the "time_zone" field to the value that was provided on create.
+func (u *UserPreferenceUpsertOne) UpdateTimeZone() *UserPreferenceUpsertOne {
+	return u.Update(func(s *UserPreferenceUpsert) {
+		s.UpdateTimeZone()
+	})
+}
+
+// ClearTimeZone clears the value of the "time_zone" field.
+func (u *UserPreferenceUpsertOne) ClearTimeZone() *UserPreferenceUpsertOne {
+	return u.Update(func(s *UserPreferenceUpsert) {
+		s.ClearTimeZone()
+	})
+}
+
+// SetAccentColor sets the "accent_color" field.
+func (u *UserPreferenceUpsertOne) SetAccentColor(v string) *UserPreferenceUpsertOne {
+	return u.Update(func(s *UserPreferenceUpsert) {
+		s.SetAccentColor(v)
+	})
+}
+
+// UpdateAccentColor sets the "accent_color" field to the value that was provided on create.
+func (u *UserPreferenceUpsertOne) UpdateAccentColor() *UserPreferenceUpsertOne {
+	return u.Update(func(s *UserPreferenceUpsert) {
+		s.UpdateAccentColor()
+	})
+}
+
+// SetTheme sets the "theme" field.
+func (u *UserPreferenceUpsertOne) SetTheme(v userpreference.Theme) *UserPreferenceUpsertOne {
+	return u.Update(func(s *UserPreferenceUpsert) {
+		s.SetTheme(v)
+	})
+}
+
+// UpdateTheme sets the "theme" field to the value that was provided on create.
+func (u *UserPreferenceUpsertOne) UpdateTheme() *UserPreferenceUpsertOne {
+	return u.Update(func(s *UserPreferenceUpsert) {
+		s.UpdateTheme()
+	})
+}
+
+// SetNavigation sets the "navigation" field.
+func (u *UserPreferenceUpsertOne) SetNavigation(v userpreference.Navigation) *UserPreferenceUpsertOne {
+	return u.Update(func(s *UserPreferenceUpsert) {
+		s.SetNavigation(v)
+	})
+}
+
+// UpdateNavigation sets the "navigation" field to the value that was provided on create.
+func (u *UserPreferenceUpsertOne) UpdateNavigation() *UserPreferenceUpsertOne {
+	return u.Update(func(s *UserPreferenceUpsert) {
+		s.UpdateNavigation()
+	})
+}
+
+// SetWeekStart sets the "week_start" field.
+func (u *UserPreferenceUpsertOne) SetWeekStart(v userpreference.WeekStart) *UserPreferenceUpsertOne {
+	return u.Update(func(s *UserPreferenceUpsert) {
+		s.SetWeekStart(v)
+	})
+}
+
+// UpdateWeekStart sets the "week_start" field to the value that was provided on create.
+func (u *UserPreferenceUpsertOne) UpdateWeekStart() *UserPreferenceUpsertOne {
+	return u.Update(func(s *UserPreferenceUpsert) {
+		s.UpdateWeekStart()
+	})
+}
+
+// SetTimeFormat sets the "time_format" field.
+func (u *UserPreferenceUpsertOne) SetTimeFormat(v userpreference.TimeFormat) *UserPreferenceUpsertOne {
+	return u.Update(func(s *UserPreferenceUpsert) {
+		s.SetTimeFormat(v)
+	})
+}
+
+// UpdateTimeFormat sets the "time_format" field to the value that was provided on create.
+func (u *UserPreferenceUpsertOne) UpdateTimeFormat() *UserPreferenceUpsertOne {
+	return u.Update(func(s *UserPreferenceUpsert) {
+		s.UpdateTimeFormat()
+	})
+}
+
+// SetTextDirection sets the "text_direction" field.
+func (u *UserPreferenceUpsertOne) SetTextDirection(v userpreference.TextDirection) *UserPreferenceUpsertOne {
+	return u.Update(func(s *UserPreferenceUpsert) {
+		s.SetTextDirection(v)
+	})
+}
+
+// UpdateTextDirection sets the "text_direction" field to the value that was provided on create.
+func (u *UserPreferenceUpsertOne) UpdateTextDirection() *UserPreferenceUpsertOne {
+	return u.Update(func(s *UserPreferenceUpsert) {
+		s.UpdateTextDirection()
+	})
+}
+
+// SetShowScrollbars sets the "show_scrollbars" field.
+func (u *UserPreferenceUpsertOne) SetShowScrollbars(v bool) *UserPreferenceUpsertOne {
+	return u.Update(func(s *UserPreferenceUpsert) {
+		s.SetShowScrollbars(v)
+	})
+}
+
+// UpdateShowScrollbars sets the "show_scrollbars" field to the value that was provided on create.
+func (u *UserPreferenceUpsertOne) UpdateShowScrollbars() *UserPreferenceUpsertOne {
+	return u.Update(func(s *UserPreferenceUpsert) {
+		s.UpdateShowScrollbars()
+	})
+}
+
+// SetDeveloperMode sets the "developer_mode" field.
+func (u *UserPreferenceUpsertOne) SetDeveloperMode(v bool) *UserPreferenceUpsertOne {
+	return u.Update(func(s *UserPreferenceUpsert) {
+		s.SetDeveloperMode(v)
+	})
+}
+
+// UpdateDeveloperMode sets the "developer_mode" field to the value that was provided on create.
+func (u *UserPreferenceUpsertOne) UpdateDeveloperMode() *UserPreferenceUpsertOne {
+	return u.Update(func(s *UserPreferenceUpsert) {
+		s.UpdateDeveloperMode()
+	})
+}
+
+// SetEmailNotifications sets the "email_notifications" field.
+func (u *UserPreferenceUpsertOne) SetEmailNotifications(v bool) *UserPreferenceUpsertOne {
+	return u.Update(func(s *UserPreferenceUpsert) {
+		s.SetEmailNotifications(v)
+	})
+}
+
+// UpdateEmailNotifications sets the "email_notifications" field to the value that was provided on create.
+func (u *UserPreferenceUpsertOne) UpdateEmailNotifications() *UserPreferenceUpsertOne {
+	return u.Update(func(s *UserPreferenceUpsert) {
+		s.UpdateEmailNotifications()
+	})
+}
+
+// SetAutomationEmails sets the "automation_emails" field.
+func (u *UserPreferenceUpsertOne) SetAutomationEmails(v bool) *UserPreferenceUpsertOne {
+	return u.Update(func(s *UserPreferenceUpsert) {
+		s.SetAutomationEmails(v)
+	})
+}
+
+// UpdateAutomationEmails sets the "automation_emails" field to the value that was provided on create.
+func (u *UserPreferenceUpsertOne) UpdateAutomationEmails() *UserPreferenceUpsertOne {
+	return u.Update(func(s *UserPreferenceUpsert) {
+		s.UpdateAutomationEmails()
+	})
+}
+
+// SetPostFailureAlerts sets the "post_failure_alerts" field.
+func (u *UserPreferenceUpsertOne) SetPostFailureAlerts(v bool) *UserPreferenceUpsertOne {
+	return u.Update(func(s *UserPreferenceUpsert) {
+		s.SetPostFailureAlerts(v)
+	})
+}
+
+// UpdatePostFailureAlerts sets the "post_failure_alerts" field to the value that was provided on create.
+func (u *UserPreferenceUpsertOne) UpdatePostFailureAlerts() *UserPreferenceUpsertOne {
+	return u.Update(func(s *UserPreferenceUpsert) {
+		s.UpdatePostFailureAlerts()
+	})
+}
+
+// SetPostSummaryEmails sets the "post_summary_emails" field.
+func (u *UserPreferenceUpsertOne) SetPostSummaryEmails(v bool) *UserPreferenceUpsertOne {
+	return u.Update(func(s *UserPreferenceUpsert) {
+		s.SetPostSummaryEmails(v)
+	})
+}
+
+// UpdatePostSummaryEmails sets the "post_summary_emails" field to the value that was provided on create.
+func (u *UserPreferenceUpsertOne) UpdatePostSummaryEmails() *UserPreferenceUpsertOne {
+	return u.Update(func(s *UserPreferenceUpsert) {
+		s.UpdatePostSummaryEmails()
+	})
+}
+
+// SetUseFilenameAsCaption sets the "use_filename_as_caption" field.
+func (u *UserPreferenceUpsertOne) SetUseFilenameAsCaption(v bool) *UserPreferenceUpsertOne {
+	return u.Update(func(s *UserPreferenceUpsert) {
+		s.SetUseFilenameAsCaption(v)
+	})
+}
+
+// UpdateUseFilenameAsCaption sets the "use_filename_as_caption" field to the value that was provided on create.
+func (u *UserPreferenceUpsertOne) UpdateUseFilenameAsCaption() *UserPreferenceUpsertOne {
+	return u.Update(func(s *UserPreferenceUpsert) {
+		s.UpdateUseFilenameAsCaption()
+	})
+}
+
+// SetDismissedTips sets the "dismissed_tips" field.
+func (u *UserPreferenceUpsertOne) SetDismissedTips(v []string) *UserPreferenceUpsertOne {
+	return u.Update(func(s *UserPreferenceUpsert) {
+		s.SetDismissedTips(v)
+	})
+}
+
+// UpdateDismissedTips sets the "dismissed_tips" field to the value that was provided on create.
+func (u *UserPreferenceUpsertOne) UpdateDismissedTips() *UserPreferenceUpsertOne {
+	return u.Update(func(s *UserPreferenceUpsert) {
+		s.UpdateDismissedTips()
+	})
+}
+
+// SetExperiments sets the "experiments" field.
+func (u *UserPreferenceUpsertOne) SetExperiments(v map[string]bool) *UserPreferenceUpsertOne {
+	return u.Update(func(s *UserPreferenceUpsert) {
+		s.SetExperiments(v)
+	})
+}
+
+// UpdateExperiments sets the "experiments" field to the value that was provided on create.
+func (u *UserPreferenceUpsertOne) UpdateExperiments() *UserPreferenceUpsertOne {
+	return u.Update(func(s *UserPreferenceUpsert) {
+		s.UpdateExperiments()
+	})
+}
+
+// SetVersion sets the "version" field.
+func (u *UserPreferenceUpsertOne) SetVersion(v int) *UserPreferenceUpsertOne {
+	return u.Update(func(s *UserPreferenceUpsert) {
+		s.SetVersion(v)
+	})
+}
+
+// AddVersion adds v to the "version" field.
+func (u *UserPreferenceUpsertOne) AddVersion(v int) *UserPreferenceUpsertOne {
+	return u.Update(func(s *UserPreferenceUpsert) {
+		s.AddVersion(v)
+	})
+}
+
+// UpdateVersion sets the "version" field to the value that was provided on create.
+func (u *UserPreferenceUpsertOne) UpdateVersion() *UserPreferenceUpsertOne {
+	return u.Update(func(s *UserPreferenceUpsert) {
+		s.UpdateVersion()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *UserPreferenceUpsertOne) SetUpdatedAt(v time.Time) *UserPreferenceUpsertOne {
+	return u.Update(func(s *UserPreferenceUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *UserPreferenceUpsertOne) UpdateUpdatedAt() *UserPreferenceUpsertOne {
+	return u.Update(func(s *UserPreferenceUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *UserPreferenceUpsertOne) Exec(ctx context.Context) error {
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for UserPreferenceCreate.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *UserPreferenceUpsertOne) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// Exec executes the UPSERT query and returns the inserted/updated ID.
+func (u *UserPreferenceUpsertOne) ID(ctx context.Context) (id string, err error) {
+	if u.create.driver.Dialect() == dialect.MySQL {
+		// In case of "ON CONFLICT", there is no way to get back non-numeric ID
+		// fields from the database since MySQL does not support the RETURNING clause.
+		return id, errors.New("ent: UserPreferenceUpsertOne.ID is not supported by MySQL driver. Use UserPreferenceUpsertOne.Exec instead")
+	}
+	node, err := u.create.Save(ctx)
+	if err != nil {
+		return id, err
+	}
+	return node.ID, nil
+}
+
+// IDX is like ID, but panics if an error occurs.
+func (u *UserPreferenceUpsertOne) IDX(ctx context.Context) string {
+	id, err := u.ID(ctx)
+	if err != nil {
+		panic(err)
+	}
+	return id
+}
+
 // UserPreferenceCreateBulk is the builder for creating many UserPreference entities in bulk.
 type UserPreferenceCreateBulk struct {
 	config
 	err      error
 	builders []*UserPreferenceCreate
+	conflict []sql.ConflictOption
 }
 
 // Save creates the UserPreference entities in the database.
@@ -589,6 +1229,7 @@ func (_c *UserPreferenceCreateBulk) Save(ctx context.Context) ([]*UserPreference
 					_, err = mutators[i+1].Mutate(root, _c.builders[i+1].mutation)
 				} else {
 					spec := &sqlgraph.BatchCreateSpec{Nodes: specs}
+					spec.OnConflict = _c.conflict
 					// Invoke the actual operation on the latest mutation in the chain.
 					if err = sqlgraph.BatchCreate(ctx, _c.driver, spec); err != nil {
 						if sqlgraph.IsConstraintError(err) {
@@ -635,6 +1276,386 @@ func (_c *UserPreferenceCreateBulk) Exec(ctx context.Context) error {
 // ExecX is like Exec, but panics if an error occurs.
 func (_c *UserPreferenceCreateBulk) ExecX(ctx context.Context) {
 	if err := _c.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.UserPreference.CreateBulk(builders...).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.UserPreferenceUpsert) {
+//			SetTimeZone(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *UserPreferenceCreateBulk) OnConflict(opts ...sql.ConflictOption) *UserPreferenceUpsertBulk {
+	_c.conflict = opts
+	return &UserPreferenceUpsertBulk{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.UserPreference.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *UserPreferenceCreateBulk) OnConflictColumns(columns ...string) *UserPreferenceUpsertBulk {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &UserPreferenceUpsertBulk{
+		create: _c,
+	}
+}
+
+// UserPreferenceUpsertBulk is the builder for "upsert"-ing
+// a bulk of UserPreference nodes.
+type UserPreferenceUpsertBulk struct {
+	create *UserPreferenceCreateBulk
+}
+
+// UpdateNewValues updates the mutable fields using the new values that
+// were set on create. Using this option is equivalent to using:
+//
+//	client.UserPreference.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(userpreference.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *UserPreferenceUpsertBulk) UpdateNewValues() *UserPreferenceUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		for _, b := range u.create.builders {
+			if _, exists := b.mutation.ID(); exists {
+				s.SetIgnore(userpreference.FieldID)
+			}
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.UserPreference.Create().
+//		OnConflict(sql.ResolveWithIgnore()).
+//		Exec(ctx)
+func (u *UserPreferenceUpsertBulk) Ignore() *UserPreferenceUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *UserPreferenceUpsertBulk) DoNothing() *UserPreferenceUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the UserPreferenceCreateBulk.OnConflict
+// documentation for more info.
+func (u *UserPreferenceUpsertBulk) Update(set func(*UserPreferenceUpsert)) *UserPreferenceUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&UserPreferenceUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetTimeZone sets the "time_zone" field.
+func (u *UserPreferenceUpsertBulk) SetTimeZone(v string) *UserPreferenceUpsertBulk {
+	return u.Update(func(s *UserPreferenceUpsert) {
+		s.SetTimeZone(v)
+	})
+}
+
+// UpdateTimeZone sets the "time_zone" field to the value that was provided on create.
+func (u *UserPreferenceUpsertBulk) UpdateTimeZone() *UserPreferenceUpsertBulk {
+	return u.Update(func(s *UserPreferenceUpsert) {
+		s.UpdateTimeZone()
+	})
+}
+
+// ClearTimeZone clears the value of the "time_zone" field.
+func (u *UserPreferenceUpsertBulk) ClearTimeZone() *UserPreferenceUpsertBulk {
+	return u.Update(func(s *UserPreferenceUpsert) {
+		s.ClearTimeZone()
+	})
+}
+
+// SetAccentColor sets the "accent_color" field.
+func (u *UserPreferenceUpsertBulk) SetAccentColor(v string) *UserPreferenceUpsertBulk {
+	return u.Update(func(s *UserPreferenceUpsert) {
+		s.SetAccentColor(v)
+	})
+}
+
+// UpdateAccentColor sets the "accent_color" field to the value that was provided on create.
+func (u *UserPreferenceUpsertBulk) UpdateAccentColor() *UserPreferenceUpsertBulk {
+	return u.Update(func(s *UserPreferenceUpsert) {
+		s.UpdateAccentColor()
+	})
+}
+
+// SetTheme sets the "theme" field.
+func (u *UserPreferenceUpsertBulk) SetTheme(v userpreference.Theme) *UserPreferenceUpsertBulk {
+	return u.Update(func(s *UserPreferenceUpsert) {
+		s.SetTheme(v)
+	})
+}
+
+// UpdateTheme sets the "theme" field to the value that was provided on create.
+func (u *UserPreferenceUpsertBulk) UpdateTheme() *UserPreferenceUpsertBulk {
+	return u.Update(func(s *UserPreferenceUpsert) {
+		s.UpdateTheme()
+	})
+}
+
+// SetNavigation sets the "navigation" field.
+func (u *UserPreferenceUpsertBulk) SetNavigation(v userpreference.Navigation) *UserPreferenceUpsertBulk {
+	return u.Update(func(s *UserPreferenceUpsert) {
+		s.SetNavigation(v)
+	})
+}
+
+// UpdateNavigation sets the "navigation" field to the value that was provided on create.
+func (u *UserPreferenceUpsertBulk) UpdateNavigation() *UserPreferenceUpsertBulk {
+	return u.Update(func(s *UserPreferenceUpsert) {
+		s.UpdateNavigation()
+	})
+}
+
+// SetWeekStart sets the "week_start" field.
+func (u *UserPreferenceUpsertBulk) SetWeekStart(v userpreference.WeekStart) *UserPreferenceUpsertBulk {
+	return u.Update(func(s *UserPreferenceUpsert) {
+		s.SetWeekStart(v)
+	})
+}
+
+// UpdateWeekStart sets the "week_start" field to the value that was provided on create.
+func (u *UserPreferenceUpsertBulk) UpdateWeekStart() *UserPreferenceUpsertBulk {
+	return u.Update(func(s *UserPreferenceUpsert) {
+		s.UpdateWeekStart()
+	})
+}
+
+// SetTimeFormat sets the "time_format" field.
+func (u *UserPreferenceUpsertBulk) SetTimeFormat(v userpreference.TimeFormat) *UserPreferenceUpsertBulk {
+	return u.Update(func(s *UserPreferenceUpsert) {
+		s.SetTimeFormat(v)
+	})
+}
+
+// UpdateTimeFormat sets the "time_format" field to the value that was provided on create.
+func (u *UserPreferenceUpsertBulk) UpdateTimeFormat() *UserPreferenceUpsertBulk {
+	return u.Update(func(s *UserPreferenceUpsert) {
+		s.UpdateTimeFormat()
+	})
+}
+
+// SetTextDirection sets the "text_direction" field.
+func (u *UserPreferenceUpsertBulk) SetTextDirection(v userpreference.TextDirection) *UserPreferenceUpsertBulk {
+	return u.Update(func(s *UserPreferenceUpsert) {
+		s.SetTextDirection(v)
+	})
+}
+
+// UpdateTextDirection sets the "text_direction" field to the value that was provided on create.
+func (u *UserPreferenceUpsertBulk) UpdateTextDirection() *UserPreferenceUpsertBulk {
+	return u.Update(func(s *UserPreferenceUpsert) {
+		s.UpdateTextDirection()
+	})
+}
+
+// SetShowScrollbars sets the "show_scrollbars" field.
+func (u *UserPreferenceUpsertBulk) SetShowScrollbars(v bool) *UserPreferenceUpsertBulk {
+	return u.Update(func(s *UserPreferenceUpsert) {
+		s.SetShowScrollbars(v)
+	})
+}
+
+// UpdateShowScrollbars sets the "show_scrollbars" field to the value that was provided on create.
+func (u *UserPreferenceUpsertBulk) UpdateShowScrollbars() *UserPreferenceUpsertBulk {
+	return u.Update(func(s *UserPreferenceUpsert) {
+		s.UpdateShowScrollbars()
+	})
+}
+
+// SetDeveloperMode sets the "developer_mode" field.
+func (u *UserPreferenceUpsertBulk) SetDeveloperMode(v bool) *UserPreferenceUpsertBulk {
+	return u.Update(func(s *UserPreferenceUpsert) {
+		s.SetDeveloperMode(v)
+	})
+}
+
+// UpdateDeveloperMode sets the "developer_mode" field to the value that was provided on create.
+func (u *UserPreferenceUpsertBulk) UpdateDeveloperMode() *UserPreferenceUpsertBulk {
+	return u.Update(func(s *UserPreferenceUpsert) {
+		s.UpdateDeveloperMode()
+	})
+}
+
+// SetEmailNotifications sets the "email_notifications" field.
+func (u *UserPreferenceUpsertBulk) SetEmailNotifications(v bool) *UserPreferenceUpsertBulk {
+	return u.Update(func(s *UserPreferenceUpsert) {
+		s.SetEmailNotifications(v)
+	})
+}
+
+// UpdateEmailNotifications sets the "email_notifications" field to the value that was provided on create.
+func (u *UserPreferenceUpsertBulk) UpdateEmailNotifications() *UserPreferenceUpsertBulk {
+	return u.Update(func(s *UserPreferenceUpsert) {
+		s.UpdateEmailNotifications()
+	})
+}
+
+// SetAutomationEmails sets the "automation_emails" field.
+func (u *UserPreferenceUpsertBulk) SetAutomationEmails(v bool) *UserPreferenceUpsertBulk {
+	return u.Update(func(s *UserPreferenceUpsert) {
+		s.SetAutomationEmails(v)
+	})
+}
+
+// UpdateAutomationEmails sets the "automation_emails" field to the value that was provided on create.
+func (u *UserPreferenceUpsertBulk) UpdateAutomationEmails() *UserPreferenceUpsertBulk {
+	return u.Update(func(s *UserPreferenceUpsert) {
+		s.UpdateAutomationEmails()
+	})
+}
+
+// SetPostFailureAlerts sets the "post_failure_alerts" field.
+func (u *UserPreferenceUpsertBulk) SetPostFailureAlerts(v bool) *UserPreferenceUpsertBulk {
+	return u.Update(func(s *UserPreferenceUpsert) {
+		s.SetPostFailureAlerts(v)
+	})
+}
+
+// UpdatePostFailureAlerts sets the "post_failure_alerts" field to the value that was provided on create.
+func (u *UserPreferenceUpsertBulk) UpdatePostFailureAlerts() *UserPreferenceUpsertBulk {
+	return u.Update(func(s *UserPreferenceUpsert) {
+		s.UpdatePostFailureAlerts()
+	})
+}
+
+// SetPostSummaryEmails sets the "post_summary_emails" field.
+func (u *UserPreferenceUpsertBulk) SetPostSummaryEmails(v bool) *UserPreferenceUpsertBulk {
+	return u.Update(func(s *UserPreferenceUpsert) {
+		s.SetPostSummaryEmails(v)
+	})
+}
+
+// UpdatePostSummaryEmails sets the "post_summary_emails" field to the value that was provided on create.
+func (u *UserPreferenceUpsertBulk) UpdatePostSummaryEmails() *UserPreferenceUpsertBulk {
+	return u.Update(func(s *UserPreferenceUpsert) {
+		s.UpdatePostSummaryEmails()
+	})
+}
+
+// SetUseFilenameAsCaption sets the "use_filename_as_caption" field.
+func (u *UserPreferenceUpsertBulk) SetUseFilenameAsCaption(v bool) *UserPreferenceUpsertBulk {
+	return u.Update(func(s *UserPreferenceUpsert) {
+		s.SetUseFilenameAsCaption(v)
+	})
+}
+
+// UpdateUseFilenameAsCaption sets the "use_filename_as_caption" field to the value that was provided on create.
+func (u *UserPreferenceUpsertBulk) UpdateUseFilenameAsCaption() *UserPreferenceUpsertBulk {
+	return u.Update(func(s *UserPreferenceUpsert) {
+		s.UpdateUseFilenameAsCaption()
+	})
+}
+
+// SetDismissedTips sets the "dismissed_tips" field.
+func (u *UserPreferenceUpsertBulk) SetDismissedTips(v []string) *UserPreferenceUpsertBulk {
+	return u.Update(func(s *UserPreferenceUpsert) {
+		s.SetDismissedTips(v)
+	})
+}
+
+// UpdateDismissedTips sets the "dismissed_tips" field to the value that was provided on create.
+func (u *UserPreferenceUpsertBulk) UpdateDismissedTips() *UserPreferenceUpsertBulk {
+	return u.Update(func(s *UserPreferenceUpsert) {
+		s.UpdateDismissedTips()
+	})
+}
+
+// SetExperiments sets the "experiments" field.
+func (u *UserPreferenceUpsertBulk) SetExperiments(v map[string]bool) *UserPreferenceUpsertBulk {
+	return u.Update(func(s *UserPreferenceUpsert) {
+		s.SetExperiments(v)
+	})
+}
+
+// UpdateExperiments sets the "experiments" field to the value that was provided on create.
+func (u *UserPreferenceUpsertBulk) UpdateExperiments() *UserPreferenceUpsertBulk {
+	return u.Update(func(s *UserPreferenceUpsert) {
+		s.UpdateExperiments()
+	})
+}
+
+// SetVersion sets the "version" field.
+func (u *UserPreferenceUpsertBulk) SetVersion(v int) *UserPreferenceUpsertBulk {
+	return u.Update(func(s *UserPreferenceUpsert) {
+		s.SetVersion(v)
+	})
+}
+
+// AddVersion adds v to the "version" field.
+func (u *UserPreferenceUpsertBulk) AddVersion(v int) *UserPreferenceUpsertBulk {
+	return u.Update(func(s *UserPreferenceUpsert) {
+		s.AddVersion(v)
+	})
+}
+
+// UpdateVersion sets the "version" field to the value that was provided on create.
+func (u *UserPreferenceUpsertBulk) UpdateVersion() *UserPreferenceUpsertBulk {
+	return u.Update(func(s *UserPreferenceUpsert) {
+		s.UpdateVersion()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *UserPreferenceUpsertBulk) SetUpdatedAt(v time.Time) *UserPreferenceUpsertBulk {
+	return u.Update(func(s *UserPreferenceUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *UserPreferenceUpsertBulk) UpdateUpdatedAt() *UserPreferenceUpsertBulk {
+	return u.Update(func(s *UserPreferenceUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *UserPreferenceUpsertBulk) Exec(ctx context.Context) error {
+	if u.create.err != nil {
+		return u.create.err
+	}
+	for i, b := range u.create.builders {
+		if len(b.conflict) != 0 {
+			return fmt.Errorf("ent: OnConflict was set for builder %d. Set it on the UserPreferenceCreateBulk instead", i)
+		}
+	}
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for UserPreferenceCreateBulk.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *UserPreferenceUpsertBulk) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
 		panic(err)
 	}
 }

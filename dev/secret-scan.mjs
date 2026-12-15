@@ -35,16 +35,56 @@ export const SECRET_PATTERNS = [
     pattern: /\brk_live_[0-9a-zA-Z]{20,}\b/,
   },
   {
+    name: 'Stripe webhook signing secret',
+    pattern: /\bwhsec_[0-9A-Za-z]{24,}\b/,
+  },
+  {
     name: 'GitHub personal access token',
     pattern: /\b(?:ghp_[0-9a-zA-Z]{36}|github_pat_[0-9a-zA-Z_]{30,})\b/,
   },
   {
+    name: 'GitHub OAuth/app token',
+    pattern: /\b(?:gho|ghu|ghs|ghr)_[0-9A-Za-z]{36}\b/,
+  },
+  {
     name: 'Anthropic API key',
-    pattern: /\bsk-ant-api03-[0-9a-zA-Z_-]{20,}\b/,
+    pattern: /\bsk-ant-(?:api03|admin01|oat01)-[0-9A-Za-z_-]{20,}\b/,
   },
   {
     name: 'OpenAI project API key',
     pattern: /\bsk-proj-[0-9a-zA-Z_-]{32,}\b/,
+  },
+  {
+    name: 'OpenAI service-account or admin API key',
+    pattern: /\bsk-(?:svcacct|admin)-[0-9A-Za-z_-]{20,}\b/,
+  },
+  {
+    name: 'OpenRouter API key',
+    pattern: /\bsk-or-v1-[0-9a-f]{64}\b/,
+  },
+  {
+    name: 'Shots workspace API key',
+    pattern: /\bss_[0-9a-zA-Z_-]{24,}\b/,
+  },
+  {
+    name: 'Google / Gemini API key',
+    pattern: /\bAIza[0-9A-Za-z_-]{35}\b/,
+  },
+  {
+    name: 'HuggingFace access token',
+    pattern: /\bhf_[0-9A-Za-z]{30,}\b/,
+  },
+  {
+    name: 'Resend API key',
+    pattern: /\bre_[0-9A-Za-z_]{20,}\b/,
+  },
+  {
+    name: 'Browserbase API key',
+    pattern: /\bbb_live_[0-9A-Za-z_-]{20,}\b/,
+  },
+  {
+    name: 'RunPod API key',
+    pattern: /\brpa_[0-9A-Za-z_-]{20,}\b/,
   },
   {
     name: 'Slack bot/user token',
@@ -54,6 +94,16 @@ export const SECRET_PATTERNS = [
     name: 'Database URL with embedded non-local credentials',
     pattern:
       /\bpostgres(?:ql)?:\/\/[^:\s/]+:(?!PASSWORD@|[$<{])[^@\s/]{8,}@(?!localhost(?:[:/?#]|$)|127\.0\.0\.1(?:[:/?#]|$)|postgres(?:[:/?#]|$)|db(?:[:/?#]|$)|host\.docker\.internal(?:[:/?#]|$)|HOST(?:[:/?#]|$))[a-zA-Z0-9.-]+/,
+  },
+  {
+    name: 'Redis URL with embedded non-local credentials',
+    pattern:
+      /\bredis(?:s)?:\/\/[^:\s/]*:(?!PASSWORD@|[$<{])[^@\s/]{8,}@(?!localhost(?:[:/?#]|$)|127\.0\.0\.1(?:[:/?#]|$)|redis(?:[:/?#]|$)|cache(?:[:/?#]|$)|host\.docker\.internal(?:[:/?#]|$)|HOST(?:[:/?#]|$))[a-zA-Z0-9.-]+/,
+  },
+  {
+    name: 'MongoDB URL with embedded non-local credentials',
+    pattern:
+      /\bmongodb(?:\+srv)?:\/\/[^:\s/]+:(?!PASSWORD@|[$<{])[^@\s/]{8,}@(?!localhost(?:[:/?#]|$)|127\.0\.0\.1(?:[:/?#]|$)|mongo(?:db)?(?:[:/?#]|$)|db(?:[:/?#]|$)|host\.docker\.internal(?:[:/?#]|$)|HOST(?:[:/?#]|$))[a-zA-Z0-9.-]+/,
   },
 ]
 

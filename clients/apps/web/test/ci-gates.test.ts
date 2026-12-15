@@ -328,3 +328,82 @@ test('the plan job scans every diff for leaked credentials', () => {
   assert.match(job, /Scan diff for leaked credentials/)
   assert.match(job, /node dev\/secret-scan\.mjs --diff HEAD\^1/)
 })
+
+test('go-checks checks out full git history for migrate and vet without falsy 0 ternary traps', () => {
+  // Numeric 0 is falsy in GitHub Actions expressions: `cond && 0 || 1` always
+  // evaluates to 1, leaving shallow clones where `git merge-base` exits 1.
+  assert.doesNotMatch(workflow, /\$\{\{[^}]*&&\s*0\s*\|\|/)
+  const rest = workflow.slice(workflow.indexOf('\n  go-checks:\n') + 1)
+  const job = rest.slice(0, rest.search(/\n {2}[a-z][a-z0-9-]*:\n/))
+  assert.match(
+    job,
+    /fetch-depth:\s*\$\{\{\s*\(matrix\.suite == 'migrate' \|\| matrix\.suite == 'vet'\) && '0' \|\| '1'\s*\}\}/
+  )
+  assert.doesNotMatch(job, /git fetch --no-tags --depth=1/)
+})
+
+test('load-ci-image absorbs post-finalization artifact replication lag with settle and bounded retries', () => {
+  // Shards poll a concurrent image producer via REST listWorkflowRunArtifacts
+  // and previously called actions/download-artifact@v4 once immediately,
+  // failing with "Artifact not found for name" or "No artifacts found for ID"
+  // during the sub-second replication window after upload finalization.
+  const loader = readFileSync('../../../.github/actions/load-ci-image/action.yml', 'utf8')
+  const stepsSection = loader.slice(loader.indexOf('\n  steps:\n') + '\n  steps:\n'.length)
+  const steps = stepsSection.split(/\n(?= {4}- )/)
+
+  const waitStep = steps.find((step) => step.includes('waitForImage'))
+  assert.ok(waitStep, 'load-ci-image must wait for the producer artifact via waitForImage')
+  assert.match(
+    waitStep,
+    /setTimeout\([^,]+,\s*5_?000\)/,
+    'wait step must settle briefly after polling a concurrent producer'
+  )
+
+  const downloadSteps = steps.filter((step) => step.includes('uses: actions/download-artifact@v4'))
+  assert.ok(
+    downloadSteps.length >= 3,
+    `expected at least 3 download attempts, found ${downloadSteps.length}`
+  )
+
+  for (let i = 0; i < downloadSteps.length; i++) {
+    const step = downloadSteps[i]!
+    const attempt = i + 1
+    assert.match(step, new RegExp(`id: download_${attempt}\\b`))
+    assert.match(step, /name: \$\{\{ steps\.artifact\.outputs\.name \}\}/)
+    assert.match(step, /path: \$\{\{ runner\.temp \}\}\/ci-image-\$\{\{ inputs\.image \}\}/)
+    if (i < downloadSteps.length - 1) {
+      assert.match(
+        step,
+        /^ {6}continue-on-error: true$/m,
+        `non-final download attempt ${attempt} must continue-on-error so retries can run`
+      )
+    } else {
+      assert.doesNotMatch(
+        step,
+        /continue-on-error:\s*true/,
+        'final download attempt must fail closed without continue-on-error'
+      )
+    }
+    if (i > 0) {
+      const priorChecks = Array.from(
+        { length: i },
+        (_, prev) => `steps\\.download_${prev + 1}\\.outcome != 'success'`
+      ).join(' && ')
+      assert.match(
+        step,
+        new RegExp(`^ {6}if: ${priorChecks}$`, 'm'),
+        `download attempt ${attempt} must run only when all prior attempts did not succeed`
+      )
+      const retryWait = steps.find(
+        (candidate) =>
+          candidate.includes(`attempt ${attempt}`) && candidate.includes('rm -rf -- "$IMAGE_DIR"')
+      )
+      assert.ok(
+        retryWait,
+        `attempt ${attempt} must clean "$IMAGE_DIR" and back off before retrying`
+      )
+      assert.match(retryWait, new RegExp(`^ {6}if: ${priorChecks}$`, 'm'))
+      assert.match(retryWait, /sleep \d+/)
+    }
+  }
+})

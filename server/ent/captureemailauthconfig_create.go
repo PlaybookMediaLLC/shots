@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"time"
 
+	"entgo.io/ent/dialect"
+	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/captureemailauthconfig"
@@ -18,6 +20,7 @@ type CaptureEmailAuthConfigCreate struct {
 	config
 	mutation *CaptureEmailAuthConfigMutation
 	hooks    []Hook
+	conflict []sql.ConflictOption
 }
 
 // SetOrganizationID sets the "organization_id" field.
@@ -263,7 +266,9 @@ func (_c *CaptureEmailAuthConfigCreate) Mutation() *CaptureEmailAuthConfigMutati
 
 // Save creates the CaptureEmailAuthConfig in the database.
 func (_c *CaptureEmailAuthConfigCreate) Save(ctx context.Context) (*CaptureEmailAuthConfig, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -290,7 +295,7 @@ func (_c *CaptureEmailAuthConfigCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *CaptureEmailAuthConfigCreate) defaults() {
+func (_c *CaptureEmailAuthConfigCreate) defaults() error {
 	if _, ok := _c.mutation.AutoReconnect(); !ok {
 		v := captureemailauthconfig.DefaultAutoReconnect
 		_c.mutation.SetAutoReconnect(v)
@@ -304,13 +309,20 @@ func (_c *CaptureEmailAuthConfigCreate) defaults() {
 		_c.mutation.SetRevision(v)
 	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if captureemailauthconfig.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized captureemailauthconfig.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := captureemailauthconfig.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
 	if _, ok := _c.mutation.UpdatedAt(); !ok {
+		if captureemailauthconfig.DefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized captureemailauthconfig.DefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := captureemailauthconfig.DefaultUpdatedAt()
 		_c.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -395,6 +407,7 @@ func (_c *CaptureEmailAuthConfigCreate) createSpec() (*CaptureEmailAuthConfig, *
 		_node = &CaptureEmailAuthConfig{config: _c.config}
 		_spec = sqlgraph.NewCreateSpec(captureemailauthconfig.Table, sqlgraph.NewFieldSpec(captureemailauthconfig.FieldID, field.TypeString))
 	)
+	_spec.OnConflict = _c.conflict
 	if id, ok := _c.mutation.ID(); ok {
 		_node.ID = id
 		_spec.ID.Value = id
@@ -486,11 +499,662 @@ func (_c *CaptureEmailAuthConfigCreate) createSpec() (*CaptureEmailAuthConfig, *
 	return _node, _spec
 }
 
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.CaptureEmailAuthConfig.Create().
+//		SetOrganizationID(v).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.CaptureEmailAuthConfigUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *CaptureEmailAuthConfigCreate) OnConflict(opts ...sql.ConflictOption) *CaptureEmailAuthConfigUpsertOne {
+	_c.conflict = opts
+	return &CaptureEmailAuthConfigUpsertOne{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.CaptureEmailAuthConfig.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *CaptureEmailAuthConfigCreate) OnConflictColumns(columns ...string) *CaptureEmailAuthConfigUpsertOne {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &CaptureEmailAuthConfigUpsertOne{
+		create: _c,
+	}
+}
+
+type (
+	// CaptureEmailAuthConfigUpsertOne is the builder for "upsert"-ing
+	//  one CaptureEmailAuthConfig node.
+	CaptureEmailAuthConfigUpsertOne struct {
+		create *CaptureEmailAuthConfigCreate
+	}
+
+	// CaptureEmailAuthConfigUpsert is the "OnConflict" setter.
+	CaptureEmailAuthConfigUpsert struct {
+		*sql.UpdateSet
+	}
+)
+
+// SetMethod sets the "method" field.
+func (u *CaptureEmailAuthConfigUpsert) SetMethod(v captureemailauthconfig.Method) *CaptureEmailAuthConfigUpsert {
+	u.Set(captureemailauthconfig.FieldMethod, v)
+	return u
+}
+
+// UpdateMethod sets the "method" field to the value that was provided on create.
+func (u *CaptureEmailAuthConfigUpsert) UpdateMethod() *CaptureEmailAuthConfigUpsert {
+	u.SetExcluded(captureemailauthconfig.FieldMethod)
+	return u
+}
+
+// SetRecipeVersionID sets the "recipe_version_id" field.
+func (u *CaptureEmailAuthConfigUpsert) SetRecipeVersionID(v string) *CaptureEmailAuthConfigUpsert {
+	u.Set(captureemailauthconfig.FieldRecipeVersionID, v)
+	return u
+}
+
+// UpdateRecipeVersionID sets the "recipe_version_id" field to the value that was provided on create.
+func (u *CaptureEmailAuthConfigUpsert) UpdateRecipeVersionID() *CaptureEmailAuthConfigUpsert {
+	u.SetExcluded(captureemailauthconfig.FieldRecipeVersionID)
+	return u
+}
+
+// ClearRecipeVersionID clears the value of the "recipe_version_id" field.
+func (u *CaptureEmailAuthConfigUpsert) ClearRecipeVersionID() *CaptureEmailAuthConfigUpsert {
+	u.SetNull(captureemailauthconfig.FieldRecipeVersionID)
+	return u
+}
+
+// SetExpectedSenders sets the "expected_senders" field.
+func (u *CaptureEmailAuthConfigUpsert) SetExpectedSenders(v []string) *CaptureEmailAuthConfigUpsert {
+	u.Set(captureemailauthconfig.FieldExpectedSenders, v)
+	return u
+}
+
+// UpdateExpectedSenders sets the "expected_senders" field to the value that was provided on create.
+func (u *CaptureEmailAuthConfigUpsert) UpdateExpectedSenders() *CaptureEmailAuthConfigUpsert {
+	u.SetExcluded(captureemailauthconfig.FieldExpectedSenders)
+	return u
+}
+
+// SetAutoReconnect sets the "auto_reconnect" field.
+func (u *CaptureEmailAuthConfigUpsert) SetAutoReconnect(v bool) *CaptureEmailAuthConfigUpsert {
+	u.Set(captureemailauthconfig.FieldAutoReconnect, v)
+	return u
+}
+
+// UpdateAutoReconnect sets the "auto_reconnect" field to the value that was provided on create.
+func (u *CaptureEmailAuthConfigUpsert) UpdateAutoReconnect() *CaptureEmailAuthConfigUpsert {
+	u.SetExcluded(captureemailauthconfig.FieldAutoReconnect)
+	return u
+}
+
+// SetStatus sets the "status" field.
+func (u *CaptureEmailAuthConfigUpsert) SetStatus(v captureemailauthconfig.Status) *CaptureEmailAuthConfigUpsert {
+	u.Set(captureemailauthconfig.FieldStatus, v)
+	return u
+}
+
+// UpdateStatus sets the "status" field to the value that was provided on create.
+func (u *CaptureEmailAuthConfigUpsert) UpdateStatus() *CaptureEmailAuthConfigUpsert {
+	u.SetExcluded(captureemailauthconfig.FieldStatus)
+	return u
+}
+
+// SetRevision sets the "revision" field.
+func (u *CaptureEmailAuthConfigUpsert) SetRevision(v int) *CaptureEmailAuthConfigUpsert {
+	u.Set(captureemailauthconfig.FieldRevision, v)
+	return u
+}
+
+// UpdateRevision sets the "revision" field to the value that was provided on create.
+func (u *CaptureEmailAuthConfigUpsert) UpdateRevision() *CaptureEmailAuthConfigUpsert {
+	u.SetExcluded(captureemailauthconfig.FieldRevision)
+	return u
+}
+
+// AddRevision adds v to the "revision" field.
+func (u *CaptureEmailAuthConfigUpsert) AddRevision(v int) *CaptureEmailAuthConfigUpsert {
+	u.Add(captureemailauthconfig.FieldRevision, v)
+	return u
+}
+
+// SetTestedRevision sets the "tested_revision" field.
+func (u *CaptureEmailAuthConfigUpsert) SetTestedRevision(v int) *CaptureEmailAuthConfigUpsert {
+	u.Set(captureemailauthconfig.FieldTestedRevision, v)
+	return u
+}
+
+// UpdateTestedRevision sets the "tested_revision" field to the value that was provided on create.
+func (u *CaptureEmailAuthConfigUpsert) UpdateTestedRevision() *CaptureEmailAuthConfigUpsert {
+	u.SetExcluded(captureemailauthconfig.FieldTestedRevision)
+	return u
+}
+
+// AddTestedRevision adds v to the "tested_revision" field.
+func (u *CaptureEmailAuthConfigUpsert) AddTestedRevision(v int) *CaptureEmailAuthConfigUpsert {
+	u.Add(captureemailauthconfig.FieldTestedRevision, v)
+	return u
+}
+
+// ClearTestedRevision clears the value of the "tested_revision" field.
+func (u *CaptureEmailAuthConfigUpsert) ClearTestedRevision() *CaptureEmailAuthConfigUpsert {
+	u.SetNull(captureemailauthconfig.FieldTestedRevision)
+	return u
+}
+
+// SetLastTestedAt sets the "last_tested_at" field.
+func (u *CaptureEmailAuthConfigUpsert) SetLastTestedAt(v time.Time) *CaptureEmailAuthConfigUpsert {
+	u.Set(captureemailauthconfig.FieldLastTestedAt, v)
+	return u
+}
+
+// UpdateLastTestedAt sets the "last_tested_at" field to the value that was provided on create.
+func (u *CaptureEmailAuthConfigUpsert) UpdateLastTestedAt() *CaptureEmailAuthConfigUpsert {
+	u.SetExcluded(captureemailauthconfig.FieldLastTestedAt)
+	return u
+}
+
+// ClearLastTestedAt clears the value of the "last_tested_at" field.
+func (u *CaptureEmailAuthConfigUpsert) ClearLastTestedAt() *CaptureEmailAuthConfigUpsert {
+	u.SetNull(captureemailauthconfig.FieldLastTestedAt)
+	return u
+}
+
+// SetLastSuccessAt sets the "last_success_at" field.
+func (u *CaptureEmailAuthConfigUpsert) SetLastSuccessAt(v time.Time) *CaptureEmailAuthConfigUpsert {
+	u.Set(captureemailauthconfig.FieldLastSuccessAt, v)
+	return u
+}
+
+// UpdateLastSuccessAt sets the "last_success_at" field to the value that was provided on create.
+func (u *CaptureEmailAuthConfigUpsert) UpdateLastSuccessAt() *CaptureEmailAuthConfigUpsert {
+	u.SetExcluded(captureemailauthconfig.FieldLastSuccessAt)
+	return u
+}
+
+// ClearLastSuccessAt clears the value of the "last_success_at" field.
+func (u *CaptureEmailAuthConfigUpsert) ClearLastSuccessAt() *CaptureEmailAuthConfigUpsert {
+	u.SetNull(captureemailauthconfig.FieldLastSuccessAt)
+	return u
+}
+
+// SetLastFailureCode sets the "last_failure_code" field.
+func (u *CaptureEmailAuthConfigUpsert) SetLastFailureCode(v string) *CaptureEmailAuthConfigUpsert {
+	u.Set(captureemailauthconfig.FieldLastFailureCode, v)
+	return u
+}
+
+// UpdateLastFailureCode sets the "last_failure_code" field to the value that was provided on create.
+func (u *CaptureEmailAuthConfigUpsert) UpdateLastFailureCode() *CaptureEmailAuthConfigUpsert {
+	u.SetExcluded(captureemailauthconfig.FieldLastFailureCode)
+	return u
+}
+
+// ClearLastFailureCode clears the value of the "last_failure_code" field.
+func (u *CaptureEmailAuthConfigUpsert) ClearLastFailureCode() *CaptureEmailAuthConfigUpsert {
+	u.SetNull(captureemailauthconfig.FieldLastFailureCode)
+	return u
+}
+
+// SetApprovedByUserID sets the "approved_by_user_id" field.
+func (u *CaptureEmailAuthConfigUpsert) SetApprovedByUserID(v string) *CaptureEmailAuthConfigUpsert {
+	u.Set(captureemailauthconfig.FieldApprovedByUserID, v)
+	return u
+}
+
+// UpdateApprovedByUserID sets the "approved_by_user_id" field to the value that was provided on create.
+func (u *CaptureEmailAuthConfigUpsert) UpdateApprovedByUserID() *CaptureEmailAuthConfigUpsert {
+	u.SetExcluded(captureemailauthconfig.FieldApprovedByUserID)
+	return u
+}
+
+// ClearApprovedByUserID clears the value of the "approved_by_user_id" field.
+func (u *CaptureEmailAuthConfigUpsert) ClearApprovedByUserID() *CaptureEmailAuthConfigUpsert {
+	u.SetNull(captureemailauthconfig.FieldApprovedByUserID)
+	return u
+}
+
+// SetApprovedAt sets the "approved_at" field.
+func (u *CaptureEmailAuthConfigUpsert) SetApprovedAt(v time.Time) *CaptureEmailAuthConfigUpsert {
+	u.Set(captureemailauthconfig.FieldApprovedAt, v)
+	return u
+}
+
+// UpdateApprovedAt sets the "approved_at" field to the value that was provided on create.
+func (u *CaptureEmailAuthConfigUpsert) UpdateApprovedAt() *CaptureEmailAuthConfigUpsert {
+	u.SetExcluded(captureemailauthconfig.FieldApprovedAt)
+	return u
+}
+
+// ClearApprovedAt clears the value of the "approved_at" field.
+func (u *CaptureEmailAuthConfigUpsert) ClearApprovedAt() *CaptureEmailAuthConfigUpsert {
+	u.SetNull(captureemailauthconfig.FieldApprovedAt)
+	return u
+}
+
+// SetRevokedAt sets the "revoked_at" field.
+func (u *CaptureEmailAuthConfigUpsert) SetRevokedAt(v time.Time) *CaptureEmailAuthConfigUpsert {
+	u.Set(captureemailauthconfig.FieldRevokedAt, v)
+	return u
+}
+
+// UpdateRevokedAt sets the "revoked_at" field to the value that was provided on create.
+func (u *CaptureEmailAuthConfigUpsert) UpdateRevokedAt() *CaptureEmailAuthConfigUpsert {
+	u.SetExcluded(captureemailauthconfig.FieldRevokedAt)
+	return u
+}
+
+// ClearRevokedAt clears the value of the "revoked_at" field.
+func (u *CaptureEmailAuthConfigUpsert) ClearRevokedAt() *CaptureEmailAuthConfigUpsert {
+	u.SetNull(captureemailauthconfig.FieldRevokedAt)
+	return u
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *CaptureEmailAuthConfigUpsert) SetUpdatedAt(v time.Time) *CaptureEmailAuthConfigUpsert {
+	u.Set(captureemailauthconfig.FieldUpdatedAt, v)
+	return u
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *CaptureEmailAuthConfigUpsert) UpdateUpdatedAt() *CaptureEmailAuthConfigUpsert {
+	u.SetExcluded(captureemailauthconfig.FieldUpdatedAt)
+	return u
+}
+
+// UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
+// Using this option is equivalent to using:
+//
+//	client.CaptureEmailAuthConfig.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(captureemailauthconfig.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *CaptureEmailAuthConfigUpsertOne) UpdateNewValues() *CaptureEmailAuthConfigUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		if _, exists := u.create.mutation.ID(); exists {
+			s.SetIgnore(captureemailauthconfig.FieldID)
+		}
+		if _, exists := u.create.mutation.OrganizationID(); exists {
+			s.SetIgnore(captureemailauthconfig.FieldOrganizationID)
+		}
+		if _, exists := u.create.mutation.ConnectionID(); exists {
+			s.SetIgnore(captureemailauthconfig.FieldConnectionID)
+		}
+		if _, exists := u.create.mutation.Environment(); exists {
+			s.SetIgnore(captureemailauthconfig.FieldEnvironment)
+		}
+		if _, exists := u.create.mutation.RecipientLocalPart(); exists {
+			s.SetIgnore(captureemailauthconfig.FieldRecipientLocalPart)
+		}
+		if _, exists := u.create.mutation.RecipientDomain(); exists {
+			s.SetIgnore(captureemailauthconfig.FieldRecipientDomain)
+		}
+		if _, exists := u.create.mutation.CreatedByUserID(); exists {
+			s.SetIgnore(captureemailauthconfig.FieldCreatedByUserID)
+		}
+		if _, exists := u.create.mutation.CreatedAt(); exists {
+			s.SetIgnore(captureemailauthconfig.FieldCreatedAt)
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.CaptureEmailAuthConfig.Create().
+//	    OnConflict(sql.ResolveWithIgnore()).
+//	    Exec(ctx)
+func (u *CaptureEmailAuthConfigUpsertOne) Ignore() *CaptureEmailAuthConfigUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *CaptureEmailAuthConfigUpsertOne) DoNothing() *CaptureEmailAuthConfigUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the CaptureEmailAuthConfigCreate.OnConflict
+// documentation for more info.
+func (u *CaptureEmailAuthConfigUpsertOne) Update(set func(*CaptureEmailAuthConfigUpsert)) *CaptureEmailAuthConfigUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&CaptureEmailAuthConfigUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetMethod sets the "method" field.
+func (u *CaptureEmailAuthConfigUpsertOne) SetMethod(v captureemailauthconfig.Method) *CaptureEmailAuthConfigUpsertOne {
+	return u.Update(func(s *CaptureEmailAuthConfigUpsert) {
+		s.SetMethod(v)
+	})
+}
+
+// UpdateMethod sets the "method" field to the value that was provided on create.
+func (u *CaptureEmailAuthConfigUpsertOne) UpdateMethod() *CaptureEmailAuthConfigUpsertOne {
+	return u.Update(func(s *CaptureEmailAuthConfigUpsert) {
+		s.UpdateMethod()
+	})
+}
+
+// SetRecipeVersionID sets the "recipe_version_id" field.
+func (u *CaptureEmailAuthConfigUpsertOne) SetRecipeVersionID(v string) *CaptureEmailAuthConfigUpsertOne {
+	return u.Update(func(s *CaptureEmailAuthConfigUpsert) {
+		s.SetRecipeVersionID(v)
+	})
+}
+
+// UpdateRecipeVersionID sets the "recipe_version_id" field to the value that was provided on create.
+func (u *CaptureEmailAuthConfigUpsertOne) UpdateRecipeVersionID() *CaptureEmailAuthConfigUpsertOne {
+	return u.Update(func(s *CaptureEmailAuthConfigUpsert) {
+		s.UpdateRecipeVersionID()
+	})
+}
+
+// ClearRecipeVersionID clears the value of the "recipe_version_id" field.
+func (u *CaptureEmailAuthConfigUpsertOne) ClearRecipeVersionID() *CaptureEmailAuthConfigUpsertOne {
+	return u.Update(func(s *CaptureEmailAuthConfigUpsert) {
+		s.ClearRecipeVersionID()
+	})
+}
+
+// SetExpectedSenders sets the "expected_senders" field.
+func (u *CaptureEmailAuthConfigUpsertOne) SetExpectedSenders(v []string) *CaptureEmailAuthConfigUpsertOne {
+	return u.Update(func(s *CaptureEmailAuthConfigUpsert) {
+		s.SetExpectedSenders(v)
+	})
+}
+
+// UpdateExpectedSenders sets the "expected_senders" field to the value that was provided on create.
+func (u *CaptureEmailAuthConfigUpsertOne) UpdateExpectedSenders() *CaptureEmailAuthConfigUpsertOne {
+	return u.Update(func(s *CaptureEmailAuthConfigUpsert) {
+		s.UpdateExpectedSenders()
+	})
+}
+
+// SetAutoReconnect sets the "auto_reconnect" field.
+func (u *CaptureEmailAuthConfigUpsertOne) SetAutoReconnect(v bool) *CaptureEmailAuthConfigUpsertOne {
+	return u.Update(func(s *CaptureEmailAuthConfigUpsert) {
+		s.SetAutoReconnect(v)
+	})
+}
+
+// UpdateAutoReconnect sets the "auto_reconnect" field to the value that was provided on create.
+func (u *CaptureEmailAuthConfigUpsertOne) UpdateAutoReconnect() *CaptureEmailAuthConfigUpsertOne {
+	return u.Update(func(s *CaptureEmailAuthConfigUpsert) {
+		s.UpdateAutoReconnect()
+	})
+}
+
+// SetStatus sets the "status" field.
+func (u *CaptureEmailAuthConfigUpsertOne) SetStatus(v captureemailauthconfig.Status) *CaptureEmailAuthConfigUpsertOne {
+	return u.Update(func(s *CaptureEmailAuthConfigUpsert) {
+		s.SetStatus(v)
+	})
+}
+
+// UpdateStatus sets the "status" field to the value that was provided on create.
+func (u *CaptureEmailAuthConfigUpsertOne) UpdateStatus() *CaptureEmailAuthConfigUpsertOne {
+	return u.Update(func(s *CaptureEmailAuthConfigUpsert) {
+		s.UpdateStatus()
+	})
+}
+
+// SetRevision sets the "revision" field.
+func (u *CaptureEmailAuthConfigUpsertOne) SetRevision(v int) *CaptureEmailAuthConfigUpsertOne {
+	return u.Update(func(s *CaptureEmailAuthConfigUpsert) {
+		s.SetRevision(v)
+	})
+}
+
+// AddRevision adds v to the "revision" field.
+func (u *CaptureEmailAuthConfigUpsertOne) AddRevision(v int) *CaptureEmailAuthConfigUpsertOne {
+	return u.Update(func(s *CaptureEmailAuthConfigUpsert) {
+		s.AddRevision(v)
+	})
+}
+
+// UpdateRevision sets the "revision" field to the value that was provided on create.
+func (u *CaptureEmailAuthConfigUpsertOne) UpdateRevision() *CaptureEmailAuthConfigUpsertOne {
+	return u.Update(func(s *CaptureEmailAuthConfigUpsert) {
+		s.UpdateRevision()
+	})
+}
+
+// SetTestedRevision sets the "tested_revision" field.
+func (u *CaptureEmailAuthConfigUpsertOne) SetTestedRevision(v int) *CaptureEmailAuthConfigUpsertOne {
+	return u.Update(func(s *CaptureEmailAuthConfigUpsert) {
+		s.SetTestedRevision(v)
+	})
+}
+
+// AddTestedRevision adds v to the "tested_revision" field.
+func (u *CaptureEmailAuthConfigUpsertOne) AddTestedRevision(v int) *CaptureEmailAuthConfigUpsertOne {
+	return u.Update(func(s *CaptureEmailAuthConfigUpsert) {
+		s.AddTestedRevision(v)
+	})
+}
+
+// UpdateTestedRevision sets the "tested_revision" field to the value that was provided on create.
+func (u *CaptureEmailAuthConfigUpsertOne) UpdateTestedRevision() *CaptureEmailAuthConfigUpsertOne {
+	return u.Update(func(s *CaptureEmailAuthConfigUpsert) {
+		s.UpdateTestedRevision()
+	})
+}
+
+// ClearTestedRevision clears the value of the "tested_revision" field.
+func (u *CaptureEmailAuthConfigUpsertOne) ClearTestedRevision() *CaptureEmailAuthConfigUpsertOne {
+	return u.Update(func(s *CaptureEmailAuthConfigUpsert) {
+		s.ClearTestedRevision()
+	})
+}
+
+// SetLastTestedAt sets the "last_tested_at" field.
+func (u *CaptureEmailAuthConfigUpsertOne) SetLastTestedAt(v time.Time) *CaptureEmailAuthConfigUpsertOne {
+	return u.Update(func(s *CaptureEmailAuthConfigUpsert) {
+		s.SetLastTestedAt(v)
+	})
+}
+
+// UpdateLastTestedAt sets the "last_tested_at" field to the value that was provided on create.
+func (u *CaptureEmailAuthConfigUpsertOne) UpdateLastTestedAt() *CaptureEmailAuthConfigUpsertOne {
+	return u.Update(func(s *CaptureEmailAuthConfigUpsert) {
+		s.UpdateLastTestedAt()
+	})
+}
+
+// ClearLastTestedAt clears the value of the "last_tested_at" field.
+func (u *CaptureEmailAuthConfigUpsertOne) ClearLastTestedAt() *CaptureEmailAuthConfigUpsertOne {
+	return u.Update(func(s *CaptureEmailAuthConfigUpsert) {
+		s.ClearLastTestedAt()
+	})
+}
+
+// SetLastSuccessAt sets the "last_success_at" field.
+func (u *CaptureEmailAuthConfigUpsertOne) SetLastSuccessAt(v time.Time) *CaptureEmailAuthConfigUpsertOne {
+	return u.Update(func(s *CaptureEmailAuthConfigUpsert) {
+		s.SetLastSuccessAt(v)
+	})
+}
+
+// UpdateLastSuccessAt sets the "last_success_at" field to the value that was provided on create.
+func (u *CaptureEmailAuthConfigUpsertOne) UpdateLastSuccessAt() *CaptureEmailAuthConfigUpsertOne {
+	return u.Update(func(s *CaptureEmailAuthConfigUpsert) {
+		s.UpdateLastSuccessAt()
+	})
+}
+
+// ClearLastSuccessAt clears the value of the "last_success_at" field.
+func (u *CaptureEmailAuthConfigUpsertOne) ClearLastSuccessAt() *CaptureEmailAuthConfigUpsertOne {
+	return u.Update(func(s *CaptureEmailAuthConfigUpsert) {
+		s.ClearLastSuccessAt()
+	})
+}
+
+// SetLastFailureCode sets the "last_failure_code" field.
+func (u *CaptureEmailAuthConfigUpsertOne) SetLastFailureCode(v string) *CaptureEmailAuthConfigUpsertOne {
+	return u.Update(func(s *CaptureEmailAuthConfigUpsert) {
+		s.SetLastFailureCode(v)
+	})
+}
+
+// UpdateLastFailureCode sets the "last_failure_code" field to the value that was provided on create.
+func (u *CaptureEmailAuthConfigUpsertOne) UpdateLastFailureCode() *CaptureEmailAuthConfigUpsertOne {
+	return u.Update(func(s *CaptureEmailAuthConfigUpsert) {
+		s.UpdateLastFailureCode()
+	})
+}
+
+// ClearLastFailureCode clears the value of the "last_failure_code" field.
+func (u *CaptureEmailAuthConfigUpsertOne) ClearLastFailureCode() *CaptureEmailAuthConfigUpsertOne {
+	return u.Update(func(s *CaptureEmailAuthConfigUpsert) {
+		s.ClearLastFailureCode()
+	})
+}
+
+// SetApprovedByUserID sets the "approved_by_user_id" field.
+func (u *CaptureEmailAuthConfigUpsertOne) SetApprovedByUserID(v string) *CaptureEmailAuthConfigUpsertOne {
+	return u.Update(func(s *CaptureEmailAuthConfigUpsert) {
+		s.SetApprovedByUserID(v)
+	})
+}
+
+// UpdateApprovedByUserID sets the "approved_by_user_id" field to the value that was provided on create.
+func (u *CaptureEmailAuthConfigUpsertOne) UpdateApprovedByUserID() *CaptureEmailAuthConfigUpsertOne {
+	return u.Update(func(s *CaptureEmailAuthConfigUpsert) {
+		s.UpdateApprovedByUserID()
+	})
+}
+
+// ClearApprovedByUserID clears the value of the "approved_by_user_id" field.
+func (u *CaptureEmailAuthConfigUpsertOne) ClearApprovedByUserID() *CaptureEmailAuthConfigUpsertOne {
+	return u.Update(func(s *CaptureEmailAuthConfigUpsert) {
+		s.ClearApprovedByUserID()
+	})
+}
+
+// SetApprovedAt sets the "approved_at" field.
+func (u *CaptureEmailAuthConfigUpsertOne) SetApprovedAt(v time.Time) *CaptureEmailAuthConfigUpsertOne {
+	return u.Update(func(s *CaptureEmailAuthConfigUpsert) {
+		s.SetApprovedAt(v)
+	})
+}
+
+// UpdateApprovedAt sets the "approved_at" field to the value that was provided on create.
+func (u *CaptureEmailAuthConfigUpsertOne) UpdateApprovedAt() *CaptureEmailAuthConfigUpsertOne {
+	return u.Update(func(s *CaptureEmailAuthConfigUpsert) {
+		s.UpdateApprovedAt()
+	})
+}
+
+// ClearApprovedAt clears the value of the "approved_at" field.
+func (u *CaptureEmailAuthConfigUpsertOne) ClearApprovedAt() *CaptureEmailAuthConfigUpsertOne {
+	return u.Update(func(s *CaptureEmailAuthConfigUpsert) {
+		s.ClearApprovedAt()
+	})
+}
+
+// SetRevokedAt sets the "revoked_at" field.
+func (u *CaptureEmailAuthConfigUpsertOne) SetRevokedAt(v time.Time) *CaptureEmailAuthConfigUpsertOne {
+	return u.Update(func(s *CaptureEmailAuthConfigUpsert) {
+		s.SetRevokedAt(v)
+	})
+}
+
+// UpdateRevokedAt sets the "revoked_at" field to the value that was provided on create.
+func (u *CaptureEmailAuthConfigUpsertOne) UpdateRevokedAt() *CaptureEmailAuthConfigUpsertOne {
+	return u.Update(func(s *CaptureEmailAuthConfigUpsert) {
+		s.UpdateRevokedAt()
+	})
+}
+
+// ClearRevokedAt clears the value of the "revoked_at" field.
+func (u *CaptureEmailAuthConfigUpsertOne) ClearRevokedAt() *CaptureEmailAuthConfigUpsertOne {
+	return u.Update(func(s *CaptureEmailAuthConfigUpsert) {
+		s.ClearRevokedAt()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *CaptureEmailAuthConfigUpsertOne) SetUpdatedAt(v time.Time) *CaptureEmailAuthConfigUpsertOne {
+	return u.Update(func(s *CaptureEmailAuthConfigUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *CaptureEmailAuthConfigUpsertOne) UpdateUpdatedAt() *CaptureEmailAuthConfigUpsertOne {
+	return u.Update(func(s *CaptureEmailAuthConfigUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *CaptureEmailAuthConfigUpsertOne) Exec(ctx context.Context) error {
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for CaptureEmailAuthConfigCreate.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *CaptureEmailAuthConfigUpsertOne) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// Exec executes the UPSERT query and returns the inserted/updated ID.
+func (u *CaptureEmailAuthConfigUpsertOne) ID(ctx context.Context) (id string, err error) {
+	if u.create.driver.Dialect() == dialect.MySQL {
+		// In case of "ON CONFLICT", there is no way to get back non-numeric ID
+		// fields from the database since MySQL does not support the RETURNING clause.
+		return id, errors.New("ent: CaptureEmailAuthConfigUpsertOne.ID is not supported by MySQL driver. Use CaptureEmailAuthConfigUpsertOne.Exec instead")
+	}
+	node, err := u.create.Save(ctx)
+	if err != nil {
+		return id, err
+	}
+	return node.ID, nil
+}
+
+// IDX is like ID, but panics if an error occurs.
+func (u *CaptureEmailAuthConfigUpsertOne) IDX(ctx context.Context) string {
+	id, err := u.ID(ctx)
+	if err != nil {
+		panic(err)
+	}
+	return id
+}
+
 // CaptureEmailAuthConfigCreateBulk is the builder for creating many CaptureEmailAuthConfig entities in bulk.
 type CaptureEmailAuthConfigCreateBulk struct {
 	config
 	err      error
 	builders []*CaptureEmailAuthConfigCreate
+	conflict []sql.ConflictOption
 }
 
 // Save creates the CaptureEmailAuthConfig entities in the database.
@@ -520,6 +1184,7 @@ func (_c *CaptureEmailAuthConfigCreateBulk) Save(ctx context.Context) ([]*Captur
 					_, err = mutators[i+1].Mutate(root, _c.builders[i+1].mutation)
 				} else {
 					spec := &sqlgraph.BatchCreateSpec{Nodes: specs}
+					spec.OnConflict = _c.conflict
 					// Invoke the actual operation on the latest mutation in the chain.
 					if err = sqlgraph.BatchCreate(ctx, _c.driver, spec); err != nil {
 						if sqlgraph.IsConstraintError(err) {
@@ -566,6 +1231,407 @@ func (_c *CaptureEmailAuthConfigCreateBulk) Exec(ctx context.Context) error {
 // ExecX is like Exec, but panics if an error occurs.
 func (_c *CaptureEmailAuthConfigCreateBulk) ExecX(ctx context.Context) {
 	if err := _c.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.CaptureEmailAuthConfig.CreateBulk(builders...).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.CaptureEmailAuthConfigUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *CaptureEmailAuthConfigCreateBulk) OnConflict(opts ...sql.ConflictOption) *CaptureEmailAuthConfigUpsertBulk {
+	_c.conflict = opts
+	return &CaptureEmailAuthConfigUpsertBulk{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.CaptureEmailAuthConfig.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *CaptureEmailAuthConfigCreateBulk) OnConflictColumns(columns ...string) *CaptureEmailAuthConfigUpsertBulk {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &CaptureEmailAuthConfigUpsertBulk{
+		create: _c,
+	}
+}
+
+// CaptureEmailAuthConfigUpsertBulk is the builder for "upsert"-ing
+// a bulk of CaptureEmailAuthConfig nodes.
+type CaptureEmailAuthConfigUpsertBulk struct {
+	create *CaptureEmailAuthConfigCreateBulk
+}
+
+// UpdateNewValues updates the mutable fields using the new values that
+// were set on create. Using this option is equivalent to using:
+//
+//	client.CaptureEmailAuthConfig.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(captureemailauthconfig.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *CaptureEmailAuthConfigUpsertBulk) UpdateNewValues() *CaptureEmailAuthConfigUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		for _, b := range u.create.builders {
+			if _, exists := b.mutation.ID(); exists {
+				s.SetIgnore(captureemailauthconfig.FieldID)
+			}
+			if _, exists := b.mutation.OrganizationID(); exists {
+				s.SetIgnore(captureemailauthconfig.FieldOrganizationID)
+			}
+			if _, exists := b.mutation.ConnectionID(); exists {
+				s.SetIgnore(captureemailauthconfig.FieldConnectionID)
+			}
+			if _, exists := b.mutation.Environment(); exists {
+				s.SetIgnore(captureemailauthconfig.FieldEnvironment)
+			}
+			if _, exists := b.mutation.RecipientLocalPart(); exists {
+				s.SetIgnore(captureemailauthconfig.FieldRecipientLocalPart)
+			}
+			if _, exists := b.mutation.RecipientDomain(); exists {
+				s.SetIgnore(captureemailauthconfig.FieldRecipientDomain)
+			}
+			if _, exists := b.mutation.CreatedByUserID(); exists {
+				s.SetIgnore(captureemailauthconfig.FieldCreatedByUserID)
+			}
+			if _, exists := b.mutation.CreatedAt(); exists {
+				s.SetIgnore(captureemailauthconfig.FieldCreatedAt)
+			}
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.CaptureEmailAuthConfig.Create().
+//		OnConflict(sql.ResolveWithIgnore()).
+//		Exec(ctx)
+func (u *CaptureEmailAuthConfigUpsertBulk) Ignore() *CaptureEmailAuthConfigUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *CaptureEmailAuthConfigUpsertBulk) DoNothing() *CaptureEmailAuthConfigUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the CaptureEmailAuthConfigCreateBulk.OnConflict
+// documentation for more info.
+func (u *CaptureEmailAuthConfigUpsertBulk) Update(set func(*CaptureEmailAuthConfigUpsert)) *CaptureEmailAuthConfigUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&CaptureEmailAuthConfigUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetMethod sets the "method" field.
+func (u *CaptureEmailAuthConfigUpsertBulk) SetMethod(v captureemailauthconfig.Method) *CaptureEmailAuthConfigUpsertBulk {
+	return u.Update(func(s *CaptureEmailAuthConfigUpsert) {
+		s.SetMethod(v)
+	})
+}
+
+// UpdateMethod sets the "method" field to the value that was provided on create.
+func (u *CaptureEmailAuthConfigUpsertBulk) UpdateMethod() *CaptureEmailAuthConfigUpsertBulk {
+	return u.Update(func(s *CaptureEmailAuthConfigUpsert) {
+		s.UpdateMethod()
+	})
+}
+
+// SetRecipeVersionID sets the "recipe_version_id" field.
+func (u *CaptureEmailAuthConfigUpsertBulk) SetRecipeVersionID(v string) *CaptureEmailAuthConfigUpsertBulk {
+	return u.Update(func(s *CaptureEmailAuthConfigUpsert) {
+		s.SetRecipeVersionID(v)
+	})
+}
+
+// UpdateRecipeVersionID sets the "recipe_version_id" field to the value that was provided on create.
+func (u *CaptureEmailAuthConfigUpsertBulk) UpdateRecipeVersionID() *CaptureEmailAuthConfigUpsertBulk {
+	return u.Update(func(s *CaptureEmailAuthConfigUpsert) {
+		s.UpdateRecipeVersionID()
+	})
+}
+
+// ClearRecipeVersionID clears the value of the "recipe_version_id" field.
+func (u *CaptureEmailAuthConfigUpsertBulk) ClearRecipeVersionID() *CaptureEmailAuthConfigUpsertBulk {
+	return u.Update(func(s *CaptureEmailAuthConfigUpsert) {
+		s.ClearRecipeVersionID()
+	})
+}
+
+// SetExpectedSenders sets the "expected_senders" field.
+func (u *CaptureEmailAuthConfigUpsertBulk) SetExpectedSenders(v []string) *CaptureEmailAuthConfigUpsertBulk {
+	return u.Update(func(s *CaptureEmailAuthConfigUpsert) {
+		s.SetExpectedSenders(v)
+	})
+}
+
+// UpdateExpectedSenders sets the "expected_senders" field to the value that was provided on create.
+func (u *CaptureEmailAuthConfigUpsertBulk) UpdateExpectedSenders() *CaptureEmailAuthConfigUpsertBulk {
+	return u.Update(func(s *CaptureEmailAuthConfigUpsert) {
+		s.UpdateExpectedSenders()
+	})
+}
+
+// SetAutoReconnect sets the "auto_reconnect" field.
+func (u *CaptureEmailAuthConfigUpsertBulk) SetAutoReconnect(v bool) *CaptureEmailAuthConfigUpsertBulk {
+	return u.Update(func(s *CaptureEmailAuthConfigUpsert) {
+		s.SetAutoReconnect(v)
+	})
+}
+
+// UpdateAutoReconnect sets the "auto_reconnect" field to the value that was provided on create.
+func (u *CaptureEmailAuthConfigUpsertBulk) UpdateAutoReconnect() *CaptureEmailAuthConfigUpsertBulk {
+	return u.Update(func(s *CaptureEmailAuthConfigUpsert) {
+		s.UpdateAutoReconnect()
+	})
+}
+
+// SetStatus sets the "status" field.
+func (u *CaptureEmailAuthConfigUpsertBulk) SetStatus(v captureemailauthconfig.Status) *CaptureEmailAuthConfigUpsertBulk {
+	return u.Update(func(s *CaptureEmailAuthConfigUpsert) {
+		s.SetStatus(v)
+	})
+}
+
+// UpdateStatus sets the "status" field to the value that was provided on create.
+func (u *CaptureEmailAuthConfigUpsertBulk) UpdateStatus() *CaptureEmailAuthConfigUpsertBulk {
+	return u.Update(func(s *CaptureEmailAuthConfigUpsert) {
+		s.UpdateStatus()
+	})
+}
+
+// SetRevision sets the "revision" field.
+func (u *CaptureEmailAuthConfigUpsertBulk) SetRevision(v int) *CaptureEmailAuthConfigUpsertBulk {
+	return u.Update(func(s *CaptureEmailAuthConfigUpsert) {
+		s.SetRevision(v)
+	})
+}
+
+// AddRevision adds v to the "revision" field.
+func (u *CaptureEmailAuthConfigUpsertBulk) AddRevision(v int) *CaptureEmailAuthConfigUpsertBulk {
+	return u.Update(func(s *CaptureEmailAuthConfigUpsert) {
+		s.AddRevision(v)
+	})
+}
+
+// UpdateRevision sets the "revision" field to the value that was provided on create.
+func (u *CaptureEmailAuthConfigUpsertBulk) UpdateRevision() *CaptureEmailAuthConfigUpsertBulk {
+	return u.Update(func(s *CaptureEmailAuthConfigUpsert) {
+		s.UpdateRevision()
+	})
+}
+
+// SetTestedRevision sets the "tested_revision" field.
+func (u *CaptureEmailAuthConfigUpsertBulk) SetTestedRevision(v int) *CaptureEmailAuthConfigUpsertBulk {
+	return u.Update(func(s *CaptureEmailAuthConfigUpsert) {
+		s.SetTestedRevision(v)
+	})
+}
+
+// AddTestedRevision adds v to the "tested_revision" field.
+func (u *CaptureEmailAuthConfigUpsertBulk) AddTestedRevision(v int) *CaptureEmailAuthConfigUpsertBulk {
+	return u.Update(func(s *CaptureEmailAuthConfigUpsert) {
+		s.AddTestedRevision(v)
+	})
+}
+
+// UpdateTestedRevision sets the "tested_revision" field to the value that was provided on create.
+func (u *CaptureEmailAuthConfigUpsertBulk) UpdateTestedRevision() *CaptureEmailAuthConfigUpsertBulk {
+	return u.Update(func(s *CaptureEmailAuthConfigUpsert) {
+		s.UpdateTestedRevision()
+	})
+}
+
+// ClearTestedRevision clears the value of the "tested_revision" field.
+func (u *CaptureEmailAuthConfigUpsertBulk) ClearTestedRevision() *CaptureEmailAuthConfigUpsertBulk {
+	return u.Update(func(s *CaptureEmailAuthConfigUpsert) {
+		s.ClearTestedRevision()
+	})
+}
+
+// SetLastTestedAt sets the "last_tested_at" field.
+func (u *CaptureEmailAuthConfigUpsertBulk) SetLastTestedAt(v time.Time) *CaptureEmailAuthConfigUpsertBulk {
+	return u.Update(func(s *CaptureEmailAuthConfigUpsert) {
+		s.SetLastTestedAt(v)
+	})
+}
+
+// UpdateLastTestedAt sets the "last_tested_at" field to the value that was provided on create.
+func (u *CaptureEmailAuthConfigUpsertBulk) UpdateLastTestedAt() *CaptureEmailAuthConfigUpsertBulk {
+	return u.Update(func(s *CaptureEmailAuthConfigUpsert) {
+		s.UpdateLastTestedAt()
+	})
+}
+
+// ClearLastTestedAt clears the value of the "last_tested_at" field.
+func (u *CaptureEmailAuthConfigUpsertBulk) ClearLastTestedAt() *CaptureEmailAuthConfigUpsertBulk {
+	return u.Update(func(s *CaptureEmailAuthConfigUpsert) {
+		s.ClearLastTestedAt()
+	})
+}
+
+// SetLastSuccessAt sets the "last_success_at" field.
+func (u *CaptureEmailAuthConfigUpsertBulk) SetLastSuccessAt(v time.Time) *CaptureEmailAuthConfigUpsertBulk {
+	return u.Update(func(s *CaptureEmailAuthConfigUpsert) {
+		s.SetLastSuccessAt(v)
+	})
+}
+
+// UpdateLastSuccessAt sets the "last_success_at" field to the value that was provided on create.
+func (u *CaptureEmailAuthConfigUpsertBulk) UpdateLastSuccessAt() *CaptureEmailAuthConfigUpsertBulk {
+	return u.Update(func(s *CaptureEmailAuthConfigUpsert) {
+		s.UpdateLastSuccessAt()
+	})
+}
+
+// ClearLastSuccessAt clears the value of the "last_success_at" field.
+func (u *CaptureEmailAuthConfigUpsertBulk) ClearLastSuccessAt() *CaptureEmailAuthConfigUpsertBulk {
+	return u.Update(func(s *CaptureEmailAuthConfigUpsert) {
+		s.ClearLastSuccessAt()
+	})
+}
+
+// SetLastFailureCode sets the "last_failure_code" field.
+func (u *CaptureEmailAuthConfigUpsertBulk) SetLastFailureCode(v string) *CaptureEmailAuthConfigUpsertBulk {
+	return u.Update(func(s *CaptureEmailAuthConfigUpsert) {
+		s.SetLastFailureCode(v)
+	})
+}
+
+// UpdateLastFailureCode sets the "last_failure_code" field to the value that was provided on create.
+func (u *CaptureEmailAuthConfigUpsertBulk) UpdateLastFailureCode() *CaptureEmailAuthConfigUpsertBulk {
+	return u.Update(func(s *CaptureEmailAuthConfigUpsert) {
+		s.UpdateLastFailureCode()
+	})
+}
+
+// ClearLastFailureCode clears the value of the "last_failure_code" field.
+func (u *CaptureEmailAuthConfigUpsertBulk) ClearLastFailureCode() *CaptureEmailAuthConfigUpsertBulk {
+	return u.Update(func(s *CaptureEmailAuthConfigUpsert) {
+		s.ClearLastFailureCode()
+	})
+}
+
+// SetApprovedByUserID sets the "approved_by_user_id" field.
+func (u *CaptureEmailAuthConfigUpsertBulk) SetApprovedByUserID(v string) *CaptureEmailAuthConfigUpsertBulk {
+	return u.Update(func(s *CaptureEmailAuthConfigUpsert) {
+		s.SetApprovedByUserID(v)
+	})
+}
+
+// UpdateApprovedByUserID sets the "approved_by_user_id" field to the value that was provided on create.
+func (u *CaptureEmailAuthConfigUpsertBulk) UpdateApprovedByUserID() *CaptureEmailAuthConfigUpsertBulk {
+	return u.Update(func(s *CaptureEmailAuthConfigUpsert) {
+		s.UpdateApprovedByUserID()
+	})
+}
+
+// ClearApprovedByUserID clears the value of the "approved_by_user_id" field.
+func (u *CaptureEmailAuthConfigUpsertBulk) ClearApprovedByUserID() *CaptureEmailAuthConfigUpsertBulk {
+	return u.Update(func(s *CaptureEmailAuthConfigUpsert) {
+		s.ClearApprovedByUserID()
+	})
+}
+
+// SetApprovedAt sets the "approved_at" field.
+func (u *CaptureEmailAuthConfigUpsertBulk) SetApprovedAt(v time.Time) *CaptureEmailAuthConfigUpsertBulk {
+	return u.Update(func(s *CaptureEmailAuthConfigUpsert) {
+		s.SetApprovedAt(v)
+	})
+}
+
+// UpdateApprovedAt sets the "approved_at" field to the value that was provided on create.
+func (u *CaptureEmailAuthConfigUpsertBulk) UpdateApprovedAt() *CaptureEmailAuthConfigUpsertBulk {
+	return u.Update(func(s *CaptureEmailAuthConfigUpsert) {
+		s.UpdateApprovedAt()
+	})
+}
+
+// ClearApprovedAt clears the value of the "approved_at" field.
+func (u *CaptureEmailAuthConfigUpsertBulk) ClearApprovedAt() *CaptureEmailAuthConfigUpsertBulk {
+	return u.Update(func(s *CaptureEmailAuthConfigUpsert) {
+		s.ClearApprovedAt()
+	})
+}
+
+// SetRevokedAt sets the "revoked_at" field.
+func (u *CaptureEmailAuthConfigUpsertBulk) SetRevokedAt(v time.Time) *CaptureEmailAuthConfigUpsertBulk {
+	return u.Update(func(s *CaptureEmailAuthConfigUpsert) {
+		s.SetRevokedAt(v)
+	})
+}
+
+// UpdateRevokedAt sets the "revoked_at" field to the value that was provided on create.
+func (u *CaptureEmailAuthConfigUpsertBulk) UpdateRevokedAt() *CaptureEmailAuthConfigUpsertBulk {
+	return u.Update(func(s *CaptureEmailAuthConfigUpsert) {
+		s.UpdateRevokedAt()
+	})
+}
+
+// ClearRevokedAt clears the value of the "revoked_at" field.
+func (u *CaptureEmailAuthConfigUpsertBulk) ClearRevokedAt() *CaptureEmailAuthConfigUpsertBulk {
+	return u.Update(func(s *CaptureEmailAuthConfigUpsert) {
+		s.ClearRevokedAt()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *CaptureEmailAuthConfigUpsertBulk) SetUpdatedAt(v time.Time) *CaptureEmailAuthConfigUpsertBulk {
+	return u.Update(func(s *CaptureEmailAuthConfigUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *CaptureEmailAuthConfigUpsertBulk) UpdateUpdatedAt() *CaptureEmailAuthConfigUpsertBulk {
+	return u.Update(func(s *CaptureEmailAuthConfigUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *CaptureEmailAuthConfigUpsertBulk) Exec(ctx context.Context) error {
+	if u.create.err != nil {
+		return u.create.err
+	}
+	for i, b := range u.create.builders {
+		if len(b.conflict) != 0 {
+			return fmt.Errorf("ent: OnConflict was set for builder %d. Set it on the CaptureEmailAuthConfigCreateBulk instead", i)
+		}
+	}
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for CaptureEmailAuthConfigCreateBulk.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *CaptureEmailAuthConfigUpsertBulk) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
 		panic(err)
 	}
 }

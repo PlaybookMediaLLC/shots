@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"time"
 
+	"entgo.io/ent/dialect"
+	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/capturerecipe"
@@ -18,6 +20,7 @@ type CaptureRecipeCreate struct {
 	config
 	mutation *CaptureRecipeMutation
 	hooks    []Hook
+	conflict []sql.ConflictOption
 }
 
 // SetOrganizationID sets the "organization_id" field.
@@ -183,7 +186,9 @@ func (_c *CaptureRecipeCreate) Mutation() *CaptureRecipeMutation {
 
 // Save creates the CaptureRecipe in the database.
 func (_c *CaptureRecipeCreate) Save(ctx context.Context) (*CaptureRecipe, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -210,19 +215,26 @@ func (_c *CaptureRecipeCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *CaptureRecipeCreate) defaults() {
+func (_c *CaptureRecipeCreate) defaults() error {
 	if _, ok := _c.mutation.Status(); !ok {
 		v := capturerecipe.DefaultStatus
 		_c.mutation.SetStatus(v)
 	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if capturerecipe.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized capturerecipe.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := capturerecipe.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
 	if _, ok := _c.mutation.UpdatedAt(); !ok {
+		if capturerecipe.DefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized capturerecipe.DefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := capturerecipe.DefaultUpdatedAt()
 		_c.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -284,6 +296,7 @@ func (_c *CaptureRecipeCreate) createSpec() (*CaptureRecipe, *sqlgraph.CreateSpe
 		_node = &CaptureRecipe{config: _c.config}
 		_spec = sqlgraph.NewCreateSpec(capturerecipe.Table, sqlgraph.NewFieldSpec(capturerecipe.FieldID, field.TypeString))
 	)
+	_spec.OnConflict = _c.conflict
 	if id, ok := _c.mutation.ID(); ok {
 		_node.ID = id
 		_spec.ID.Value = id
@@ -343,11 +356,268 @@ func (_c *CaptureRecipeCreate) createSpec() (*CaptureRecipe, *sqlgraph.CreateSpe
 	return _node, _spec
 }
 
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.CaptureRecipe.Create().
+//		SetOrganizationID(v).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.CaptureRecipeUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *CaptureRecipeCreate) OnConflict(opts ...sql.ConflictOption) *CaptureRecipeUpsertOne {
+	_c.conflict = opts
+	return &CaptureRecipeUpsertOne{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.CaptureRecipe.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *CaptureRecipeCreate) OnConflictColumns(columns ...string) *CaptureRecipeUpsertOne {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &CaptureRecipeUpsertOne{
+		create: _c,
+	}
+}
+
+type (
+	// CaptureRecipeUpsertOne is the builder for "upsert"-ing
+	//  one CaptureRecipe node.
+	CaptureRecipeUpsertOne struct {
+		create *CaptureRecipeCreate
+	}
+
+	// CaptureRecipeUpsert is the "OnConflict" setter.
+	CaptureRecipeUpsert struct {
+		*sql.UpdateSet
+	}
+)
+
+// SetStatus sets the "status" field.
+func (u *CaptureRecipeUpsert) SetStatus(v capturerecipe.Status) *CaptureRecipeUpsert {
+	u.Set(capturerecipe.FieldStatus, v)
+	return u
+}
+
+// UpdateStatus sets the "status" field to the value that was provided on create.
+func (u *CaptureRecipeUpsert) UpdateStatus() *CaptureRecipeUpsert {
+	u.SetExcluded(capturerecipe.FieldStatus)
+	return u
+}
+
+// SetTestedAt sets the "tested_at" field.
+func (u *CaptureRecipeUpsert) SetTestedAt(v time.Time) *CaptureRecipeUpsert {
+	u.Set(capturerecipe.FieldTestedAt, v)
+	return u
+}
+
+// UpdateTestedAt sets the "tested_at" field to the value that was provided on create.
+func (u *CaptureRecipeUpsert) UpdateTestedAt() *CaptureRecipeUpsert {
+	u.SetExcluded(capturerecipe.FieldTestedAt)
+	return u
+}
+
+// ClearTestedAt clears the value of the "tested_at" field.
+func (u *CaptureRecipeUpsert) ClearTestedAt() *CaptureRecipeUpsert {
+	u.SetNull(capturerecipe.FieldTestedAt)
+	return u
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *CaptureRecipeUpsert) SetUpdatedAt(v time.Time) *CaptureRecipeUpsert {
+	u.Set(capturerecipe.FieldUpdatedAt, v)
+	return u
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *CaptureRecipeUpsert) UpdateUpdatedAt() *CaptureRecipeUpsert {
+	u.SetExcluded(capturerecipe.FieldUpdatedAt)
+	return u
+}
+
+// UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
+// Using this option is equivalent to using:
+//
+//	client.CaptureRecipe.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(capturerecipe.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *CaptureRecipeUpsertOne) UpdateNewValues() *CaptureRecipeUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		if _, exists := u.create.mutation.ID(); exists {
+			s.SetIgnore(capturerecipe.FieldID)
+		}
+		if _, exists := u.create.mutation.OrganizationID(); exists {
+			s.SetIgnore(capturerecipe.FieldOrganizationID)
+		}
+		if _, exists := u.create.mutation.SourceAppID(); exists {
+			s.SetIgnore(capturerecipe.FieldSourceAppID)
+		}
+		if _, exists := u.create.mutation.Name(); exists {
+			s.SetIgnore(capturerecipe.FieldName)
+		}
+		if _, exists := u.create.mutation.Version(); exists {
+			s.SetIgnore(capturerecipe.FieldVersion)
+		}
+		if _, exists := u.create.mutation.Definition(); exists {
+			s.SetIgnore(capturerecipe.FieldDefinition)
+		}
+		if _, exists := u.create.mutation.SurfaceID(); exists {
+			s.SetIgnore(capturerecipe.FieldSurfaceID)
+		}
+		if _, exists := u.create.mutation.AppConnectionID(); exists {
+			s.SetIgnore(capturerecipe.FieldAppConnectionID)
+		}
+		if _, exists := u.create.mutation.DefinitionHash(); exists {
+			s.SetIgnore(capturerecipe.FieldDefinitionHash)
+		}
+		if _, exists := u.create.mutation.CreatedByUserID(); exists {
+			s.SetIgnore(capturerecipe.FieldCreatedByUserID)
+		}
+		if _, exists := u.create.mutation.CreatedAt(); exists {
+			s.SetIgnore(capturerecipe.FieldCreatedAt)
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.CaptureRecipe.Create().
+//	    OnConflict(sql.ResolveWithIgnore()).
+//	    Exec(ctx)
+func (u *CaptureRecipeUpsertOne) Ignore() *CaptureRecipeUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *CaptureRecipeUpsertOne) DoNothing() *CaptureRecipeUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the CaptureRecipeCreate.OnConflict
+// documentation for more info.
+func (u *CaptureRecipeUpsertOne) Update(set func(*CaptureRecipeUpsert)) *CaptureRecipeUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&CaptureRecipeUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetStatus sets the "status" field.
+func (u *CaptureRecipeUpsertOne) SetStatus(v capturerecipe.Status) *CaptureRecipeUpsertOne {
+	return u.Update(func(s *CaptureRecipeUpsert) {
+		s.SetStatus(v)
+	})
+}
+
+// UpdateStatus sets the "status" field to the value that was provided on create.
+func (u *CaptureRecipeUpsertOne) UpdateStatus() *CaptureRecipeUpsertOne {
+	return u.Update(func(s *CaptureRecipeUpsert) {
+		s.UpdateStatus()
+	})
+}
+
+// SetTestedAt sets the "tested_at" field.
+func (u *CaptureRecipeUpsertOne) SetTestedAt(v time.Time) *CaptureRecipeUpsertOne {
+	return u.Update(func(s *CaptureRecipeUpsert) {
+		s.SetTestedAt(v)
+	})
+}
+
+// UpdateTestedAt sets the "tested_at" field to the value that was provided on create.
+func (u *CaptureRecipeUpsertOne) UpdateTestedAt() *CaptureRecipeUpsertOne {
+	return u.Update(func(s *CaptureRecipeUpsert) {
+		s.UpdateTestedAt()
+	})
+}
+
+// ClearTestedAt clears the value of the "tested_at" field.
+func (u *CaptureRecipeUpsertOne) ClearTestedAt() *CaptureRecipeUpsertOne {
+	return u.Update(func(s *CaptureRecipeUpsert) {
+		s.ClearTestedAt()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *CaptureRecipeUpsertOne) SetUpdatedAt(v time.Time) *CaptureRecipeUpsertOne {
+	return u.Update(func(s *CaptureRecipeUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *CaptureRecipeUpsertOne) UpdateUpdatedAt() *CaptureRecipeUpsertOne {
+	return u.Update(func(s *CaptureRecipeUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *CaptureRecipeUpsertOne) Exec(ctx context.Context) error {
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for CaptureRecipeCreate.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *CaptureRecipeUpsertOne) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// Exec executes the UPSERT query and returns the inserted/updated ID.
+func (u *CaptureRecipeUpsertOne) ID(ctx context.Context) (id string, err error) {
+	if u.create.driver.Dialect() == dialect.MySQL {
+		// In case of "ON CONFLICT", there is no way to get back non-numeric ID
+		// fields from the database since MySQL does not support the RETURNING clause.
+		return id, errors.New("ent: CaptureRecipeUpsertOne.ID is not supported by MySQL driver. Use CaptureRecipeUpsertOne.Exec instead")
+	}
+	node, err := u.create.Save(ctx)
+	if err != nil {
+		return id, err
+	}
+	return node.ID, nil
+}
+
+// IDX is like ID, but panics if an error occurs.
+func (u *CaptureRecipeUpsertOne) IDX(ctx context.Context) string {
+	id, err := u.ID(ctx)
+	if err != nil {
+		panic(err)
+	}
+	return id
+}
+
 // CaptureRecipeCreateBulk is the builder for creating many CaptureRecipe entities in bulk.
 type CaptureRecipeCreateBulk struct {
 	config
 	err      error
 	builders []*CaptureRecipeCreate
+	conflict []sql.ConflictOption
 }
 
 // Save creates the CaptureRecipe entities in the database.
@@ -377,6 +647,7 @@ func (_c *CaptureRecipeCreateBulk) Save(ctx context.Context) ([]*CaptureRecipe, 
 					_, err = mutators[i+1].Mutate(root, _c.builders[i+1].mutation)
 				} else {
 					spec := &sqlgraph.BatchCreateSpec{Nodes: specs}
+					spec.OnConflict = _c.conflict
 					// Invoke the actual operation on the latest mutation in the chain.
 					if err = sqlgraph.BatchCreate(ctx, _c.driver, spec); err != nil {
 						if sqlgraph.IsConstraintError(err) {
@@ -423,6 +694,199 @@ func (_c *CaptureRecipeCreateBulk) Exec(ctx context.Context) error {
 // ExecX is like Exec, but panics if an error occurs.
 func (_c *CaptureRecipeCreateBulk) ExecX(ctx context.Context) {
 	if err := _c.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.CaptureRecipe.CreateBulk(builders...).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.CaptureRecipeUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *CaptureRecipeCreateBulk) OnConflict(opts ...sql.ConflictOption) *CaptureRecipeUpsertBulk {
+	_c.conflict = opts
+	return &CaptureRecipeUpsertBulk{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.CaptureRecipe.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *CaptureRecipeCreateBulk) OnConflictColumns(columns ...string) *CaptureRecipeUpsertBulk {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &CaptureRecipeUpsertBulk{
+		create: _c,
+	}
+}
+
+// CaptureRecipeUpsertBulk is the builder for "upsert"-ing
+// a bulk of CaptureRecipe nodes.
+type CaptureRecipeUpsertBulk struct {
+	create *CaptureRecipeCreateBulk
+}
+
+// UpdateNewValues updates the mutable fields using the new values that
+// were set on create. Using this option is equivalent to using:
+//
+//	client.CaptureRecipe.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(capturerecipe.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *CaptureRecipeUpsertBulk) UpdateNewValues() *CaptureRecipeUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		for _, b := range u.create.builders {
+			if _, exists := b.mutation.ID(); exists {
+				s.SetIgnore(capturerecipe.FieldID)
+			}
+			if _, exists := b.mutation.OrganizationID(); exists {
+				s.SetIgnore(capturerecipe.FieldOrganizationID)
+			}
+			if _, exists := b.mutation.SourceAppID(); exists {
+				s.SetIgnore(capturerecipe.FieldSourceAppID)
+			}
+			if _, exists := b.mutation.Name(); exists {
+				s.SetIgnore(capturerecipe.FieldName)
+			}
+			if _, exists := b.mutation.Version(); exists {
+				s.SetIgnore(capturerecipe.FieldVersion)
+			}
+			if _, exists := b.mutation.Definition(); exists {
+				s.SetIgnore(capturerecipe.FieldDefinition)
+			}
+			if _, exists := b.mutation.SurfaceID(); exists {
+				s.SetIgnore(capturerecipe.FieldSurfaceID)
+			}
+			if _, exists := b.mutation.AppConnectionID(); exists {
+				s.SetIgnore(capturerecipe.FieldAppConnectionID)
+			}
+			if _, exists := b.mutation.DefinitionHash(); exists {
+				s.SetIgnore(capturerecipe.FieldDefinitionHash)
+			}
+			if _, exists := b.mutation.CreatedByUserID(); exists {
+				s.SetIgnore(capturerecipe.FieldCreatedByUserID)
+			}
+			if _, exists := b.mutation.CreatedAt(); exists {
+				s.SetIgnore(capturerecipe.FieldCreatedAt)
+			}
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.CaptureRecipe.Create().
+//		OnConflict(sql.ResolveWithIgnore()).
+//		Exec(ctx)
+func (u *CaptureRecipeUpsertBulk) Ignore() *CaptureRecipeUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *CaptureRecipeUpsertBulk) DoNothing() *CaptureRecipeUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the CaptureRecipeCreateBulk.OnConflict
+// documentation for more info.
+func (u *CaptureRecipeUpsertBulk) Update(set func(*CaptureRecipeUpsert)) *CaptureRecipeUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&CaptureRecipeUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetStatus sets the "status" field.
+func (u *CaptureRecipeUpsertBulk) SetStatus(v capturerecipe.Status) *CaptureRecipeUpsertBulk {
+	return u.Update(func(s *CaptureRecipeUpsert) {
+		s.SetStatus(v)
+	})
+}
+
+// UpdateStatus sets the "status" field to the value that was provided on create.
+func (u *CaptureRecipeUpsertBulk) UpdateStatus() *CaptureRecipeUpsertBulk {
+	return u.Update(func(s *CaptureRecipeUpsert) {
+		s.UpdateStatus()
+	})
+}
+
+// SetTestedAt sets the "tested_at" field.
+func (u *CaptureRecipeUpsertBulk) SetTestedAt(v time.Time) *CaptureRecipeUpsertBulk {
+	return u.Update(func(s *CaptureRecipeUpsert) {
+		s.SetTestedAt(v)
+	})
+}
+
+// UpdateTestedAt sets the "tested_at" field to the value that was provided on create.
+func (u *CaptureRecipeUpsertBulk) UpdateTestedAt() *CaptureRecipeUpsertBulk {
+	return u.Update(func(s *CaptureRecipeUpsert) {
+		s.UpdateTestedAt()
+	})
+}
+
+// ClearTestedAt clears the value of the "tested_at" field.
+func (u *CaptureRecipeUpsertBulk) ClearTestedAt() *CaptureRecipeUpsertBulk {
+	return u.Update(func(s *CaptureRecipeUpsert) {
+		s.ClearTestedAt()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *CaptureRecipeUpsertBulk) SetUpdatedAt(v time.Time) *CaptureRecipeUpsertBulk {
+	return u.Update(func(s *CaptureRecipeUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *CaptureRecipeUpsertBulk) UpdateUpdatedAt() *CaptureRecipeUpsertBulk {
+	return u.Update(func(s *CaptureRecipeUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *CaptureRecipeUpsertBulk) Exec(ctx context.Context) error {
+	if u.create.err != nil {
+		return u.create.err
+	}
+	for i, b := range u.create.builders {
+		if len(b.conflict) != 0 {
+			return fmt.Errorf("ent: OnConflict was set for builder %d. Set it on the CaptureRecipeCreateBulk instead", i)
+		}
+	}
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for CaptureRecipeCreateBulk.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *CaptureRecipeUpsertBulk) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
 		panic(err)
 	}
 }

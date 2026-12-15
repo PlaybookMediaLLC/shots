@@ -17,8 +17,9 @@ import (
 // FrontendObservationUpdate is the builder for updating FrontendObservation entities.
 type FrontendObservationUpdate struct {
 	config
-	hooks    []Hook
-	mutation *FrontendObservationMutation
+	hooks     []Hook
+	mutation  *FrontendObservationMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the FrontendObservationUpdate builder.
@@ -59,6 +60,12 @@ func (_u *FrontendObservationUpdate) ExecX(ctx context.Context) {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *FrontendObservationUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *FrontendObservationUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *FrontendObservationUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	_spec := sqlgraph.NewUpdateSpec(frontendobservation.Table, frontendobservation.Columns, sqlgraph.NewFieldSpec(frontendobservation.FieldID, field.TypeString))
 	if ps := _u.mutation.predicates; len(ps) > 0 {
@@ -68,6 +75,7 @@ func (_u *FrontendObservationUpdate) sqlSave(ctx context.Context) (_node int, er
 			}
 		}
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{frontendobservation.Label}
@@ -83,9 +91,10 @@ func (_u *FrontendObservationUpdate) sqlSave(ctx context.Context) (_node int, er
 // FrontendObservationUpdateOne is the builder for updating a single FrontendObservation entity.
 type FrontendObservationUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *FrontendObservationMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *FrontendObservationMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Mutation returns the FrontendObservationMutation object of the builder.
@@ -133,6 +142,12 @@ func (_u *FrontendObservationUpdateOne) ExecX(ctx context.Context) {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *FrontendObservationUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *FrontendObservationUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *FrontendObservationUpdateOne) sqlSave(ctx context.Context) (_node *FrontendObservation, err error) {
 	_spec := sqlgraph.NewUpdateSpec(frontendobservation.Table, frontendobservation.Columns, sqlgraph.NewFieldSpec(frontendobservation.FieldID, field.TypeString))
 	id, ok := _u.mutation.ID()
@@ -159,6 +174,7 @@ func (_u *FrontendObservationUpdateOne) sqlSave(ctx context.Context) (_node *Fro
 			}
 		}
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &FrontendObservation{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

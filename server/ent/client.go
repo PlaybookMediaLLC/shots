@@ -223,6 +223,8 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/workspacegithubinstallation"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/workspacesettings"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/xlinkpostusage"
+
+	stdsql "database/sql"
 )
 
 // Client is the client that holds all ent builders.
@@ -2099,7 +2101,8 @@ func (c *AccountDeletionRequestClient) GetX(ctx context.Context, id string) *Acc
 
 // Hooks returns the client hooks.
 func (c *AccountDeletionRequestClient) Hooks() []Hook {
-	return c.hooks.AccountDeletionRequest
+	hooks := c.hooks.AccountDeletionRequest
+	return append(hooks[:len(hooks):len(hooks)], accountdeletionrequest.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -2232,7 +2235,8 @@ func (c *AgentAuthorizationClient) GetX(ctx context.Context, id string) *AgentAu
 
 // Hooks returns the client hooks.
 func (c *AgentAuthorizationClient) Hooks() []Hook {
-	return c.hooks.AgentAuthorization
+	hooks := c.hooks.AgentAuthorization
+	return append(hooks[:len(hooks):len(hooks)], agentauthorization.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -2365,7 +2369,8 @@ func (c *AnalyticsAccountClient) GetX(ctx context.Context, id string) *Analytics
 
 // Hooks returns the client hooks.
 func (c *AnalyticsAccountClient) Hooks() []Hook {
-	return c.hooks.AnalyticsAccount
+	hooks := c.hooks.AnalyticsAccount
+	return append(hooks[:len(hooks):len(hooks)], analyticsaccount.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -2498,7 +2503,8 @@ func (c *AnalyticsPostClient) GetX(ctx context.Context, id string) *AnalyticsPos
 
 // Hooks returns the client hooks.
 func (c *AnalyticsPostClient) Hooks() []Hook {
-	return c.hooks.AnalyticsPost
+	hooks := c.hooks.AnalyticsPost
+	return append(hooks[:len(hooks):len(hooks)], analyticspost.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -2631,7 +2637,8 @@ func (c *AnalyticsSnapshotClient) GetX(ctx context.Context, id string) *Analytic
 
 // Hooks returns the client hooks.
 func (c *AnalyticsSnapshotClient) Hooks() []Hook {
-	return c.hooks.AnalyticsSnapshot
+	hooks := c.hooks.AnalyticsSnapshot
+	return append(hooks[:len(hooks):len(hooks)], analyticssnapshot.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -2764,7 +2771,8 @@ func (c *ApikeyClient) GetX(ctx context.Context, id string) *Apikey {
 
 // Hooks returns the client hooks.
 func (c *ApikeyClient) Hooks() []Hook {
-	return c.hooks.Apikey
+	hooks := c.hooks.Apikey
+	return append(hooks[:len(hooks):len(hooks)], apikey.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -2913,7 +2921,8 @@ func (c *ApprovalClient) QueryVariant(_m *Approval) *CreativeVariantQuery {
 
 // Hooks returns the client hooks.
 func (c *ApprovalClient) Hooks() []Hook {
-	return c.hooks.Approval
+	hooks := c.hooks.Approval
+	return append(hooks[:len(hooks):len(hooks)], approval.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -3060,9 +3069,58 @@ func (c *AssetClient) QueryVariants(_m *Asset) *CreativeVariantQuery {
 	return query
 }
 
+// QueryCampaignAssets queries the campaign_assets edge of a Asset.
+func (c *AssetClient) QueryCampaignAssets(_m *Asset) *CampaignAssetQuery {
+	query := (&CampaignAssetClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(asset.Table, asset.FieldID, id),
+			sqlgraph.To(campaignasset.Table, campaignasset.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, asset.CampaignAssetsTable, asset.CampaignAssetsColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QuerySurfaceCaptures queries the surface_captures edge of a Asset.
+func (c *AssetClient) QuerySurfaceCaptures(_m *Asset) *SurfaceCaptureQuery {
+	query := (&SurfaceCaptureClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(asset.Table, asset.FieldID, id),
+			sqlgraph.To(surfacecapture.Table, surfacecapture.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, asset.SurfaceCapturesTable, asset.SurfaceCapturesColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryScheduledPosts queries the scheduled_posts edge of a Asset.
+func (c *AssetClient) QueryScheduledPosts(_m *Asset) *ScheduledPostQuery {
+	query := (&ScheduledPostClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(asset.Table, asset.FieldID, id),
+			sqlgraph.To(scheduledpost.Table, scheduledpost.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, asset.ScheduledPostsTable, asset.ScheduledPostsColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
 // Hooks returns the client hooks.
 func (c *AssetClient) Hooks() []Hook {
-	return c.hooks.Asset
+	hooks := c.hooks.Asset
+	return append(hooks[:len(hooks):len(hooks)], asset.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -3195,7 +3253,8 @@ func (c *AssistantThreadClient) GetX(ctx context.Context, id string) *AssistantT
 
 // Hooks returns the client hooks.
 func (c *AssistantThreadClient) Hooks() []Hook {
-	return c.hooks.AssistantThread
+	hooks := c.hooks.AssistantThread
+	return append(hooks[:len(hooks):len(hooks)], assistantthread.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -3328,7 +3387,8 @@ func (c *AttributionEventClient) GetX(ctx context.Context, id string) *Attributi
 
 // Hooks returns the client hooks.
 func (c *AttributionEventClient) Hooks() []Hook {
-	return c.hooks.AttributionEvent
+	hooks := c.hooks.AttributionEvent
+	return append(hooks[:len(hooks):len(hooks)], attributionevent.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -3461,7 +3521,8 @@ func (c *AudienceSubscriberClient) GetX(ctx context.Context, id string) *Audienc
 
 // Hooks returns the client hooks.
 func (c *AudienceSubscriberClient) Hooks() []Hook {
-	return c.hooks.AudienceSubscriber
+	hooks := c.hooks.AudienceSubscriber
+	return append(hooks[:len(hooks):len(hooks)], audiencesubscriber.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -3592,9 +3653,26 @@ func (c *AuditDrainClient) GetX(ctx context.Context, id string) *AuditDrain {
 	return obj
 }
 
+// QueryDeliveries queries the deliveries edge of a AuditDrain.
+func (c *AuditDrainClient) QueryDeliveries(_m *AuditDrain) *AuditDrainDeliveryQuery {
+	query := (&AuditDrainDeliveryClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(auditdrain.Table, auditdrain.FieldID, id),
+			sqlgraph.To(auditdraindelivery.Table, auditdraindelivery.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, auditdrain.DeliveriesTable, auditdrain.DeliveriesColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
 // Hooks returns the client hooks.
 func (c *AuditDrainClient) Hooks() []Hook {
-	return c.hooks.AuditDrain
+	hooks := c.hooks.AuditDrain
+	return append(hooks[:len(hooks):len(hooks)], auditdrain.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -3725,9 +3803,42 @@ func (c *AuditDrainDeliveryClient) GetX(ctx context.Context, id string) *AuditDr
 	return obj
 }
 
+// QueryDrain queries the drain edge of a AuditDrainDelivery.
+func (c *AuditDrainDeliveryClient) QueryDrain(_m *AuditDrainDelivery) *AuditDrainQuery {
+	query := (&AuditDrainClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(auditdraindelivery.Table, auditdraindelivery.FieldID, id),
+			sqlgraph.To(auditdrain.Table, auditdrain.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, auditdraindelivery.DrainTable, auditdraindelivery.DrainColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryOutbox queries the outbox edge of a AuditDrainDelivery.
+func (c *AuditDrainDeliveryClient) QueryOutbox(_m *AuditDrainDelivery) *AuditOutboxQuery {
+	query := (&AuditOutboxClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(auditdraindelivery.Table, auditdraindelivery.FieldID, id),
+			sqlgraph.To(auditoutbox.Table, auditoutbox.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, auditdraindelivery.OutboxTable, auditdraindelivery.OutboxColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
 // Hooks returns the client hooks.
 func (c *AuditDrainDeliveryClient) Hooks() []Hook {
-	return c.hooks.AuditDrainDelivery
+	hooks := c.hooks.AuditDrainDelivery
+	return append(hooks[:len(hooks):len(hooks)], auditdraindelivery.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -3858,9 +3969,26 @@ func (c *AuditLogClient) GetX(ctx context.Context, id string) *AuditLog {
 	return obj
 }
 
+// QueryOutbox queries the outbox edge of a AuditLog.
+func (c *AuditLogClient) QueryOutbox(_m *AuditLog) *AuditOutboxQuery {
+	query := (&AuditOutboxClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(auditlog.Table, auditlog.FieldID, id),
+			sqlgraph.To(auditoutbox.Table, auditoutbox.FieldID),
+			sqlgraph.Edge(sqlgraph.O2O, false, auditlog.OutboxTable, auditlog.OutboxColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
 // Hooks returns the client hooks.
 func (c *AuditLogClient) Hooks() []Hook {
-	return c.hooks.AuditLog
+	hooks := c.hooks.AuditLog
+	return append(hooks[:len(hooks):len(hooks)], auditlog.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -3991,9 +4119,42 @@ func (c *AuditOutboxClient) GetX(ctx context.Context, id string) *AuditOutbox {
 	return obj
 }
 
+// QueryAuditLog queries the audit_log edge of a AuditOutbox.
+func (c *AuditOutboxClient) QueryAuditLog(_m *AuditOutbox) *AuditLogQuery {
+	query := (&AuditLogClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(auditoutbox.Table, auditoutbox.FieldID, id),
+			sqlgraph.To(auditlog.Table, auditlog.FieldID),
+			sqlgraph.Edge(sqlgraph.O2O, true, auditoutbox.AuditLogTable, auditoutbox.AuditLogColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryDeliveries queries the deliveries edge of a AuditOutbox.
+func (c *AuditOutboxClient) QueryDeliveries(_m *AuditOutbox) *AuditDrainDeliveryQuery {
+	query := (&AuditDrainDeliveryClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(auditoutbox.Table, auditoutbox.FieldID, id),
+			sqlgraph.To(auditdraindelivery.Table, auditdraindelivery.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, auditoutbox.DeliveriesTable, auditoutbox.DeliveriesColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
 // Hooks returns the client hooks.
 func (c *AuditOutboxClient) Hooks() []Hook {
-	return c.hooks.AuditOutbox
+	hooks := c.hooks.AuditOutbox
+	return append(hooks[:len(hooks):len(hooks)], auditoutbox.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -4126,7 +4287,8 @@ func (c *AuditRetentionPolicyClient) GetX(ctx context.Context, id string) *Audit
 
 // Hooks returns the client hooks.
 func (c *AuditRetentionPolicyClient) Hooks() []Hook {
-	return c.hooks.AuditRetentionPolicy
+	hooks := c.hooks.AuditRetentionPolicy
+	return append(hooks[:len(hooks):len(hooks)], auditretentionpolicy.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -4259,7 +4421,8 @@ func (c *BillingEntitlementEventClient) GetX(ctx context.Context, id string) *Bi
 
 // Hooks returns the client hooks.
 func (c *BillingEntitlementEventClient) Hooks() []Hook {
-	return c.hooks.BillingEntitlementEvent
+	hooks := c.hooks.BillingEntitlementEvent
+	return append(hooks[:len(hooks):len(hooks)], billingentitlementevent.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -4392,7 +4555,8 @@ func (c *BrandKitClient) GetX(ctx context.Context, id string) *BrandKit {
 
 // Hooks returns the client hooks.
 func (c *BrandKitClient) Hooks() []Hook {
-	return c.hooks.BrandKit
+	hooks := c.hooks.BrandKit
+	return append(hooks[:len(hooks):len(hooks)], brandkit.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -4525,7 +4689,8 @@ func (c *BrandProfileClient) GetX(ctx context.Context, id string) *BrandProfile 
 
 // Hooks returns the client hooks.
 func (c *BrandProfileClient) Hooks() []Hook {
-	return c.hooks.BrandProfile
+	hooks := c.hooks.BrandProfile
+	return append(hooks[:len(hooks):len(hooks)], brandprofile.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -4658,7 +4823,8 @@ func (c *CalendarMutationClient) GetX(ctx context.Context, id string) *CalendarM
 
 // Hooks returns the client hooks.
 func (c *CalendarMutationClient) Hooks() []Hook {
-	return c.hooks.CalendarMutation
+	hooks := c.hooks.CalendarMutation
+	return append(hooks[:len(hooks):len(hooks)], calendarmutation.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -4791,7 +4957,8 @@ func (c *CalendarNoteClient) GetX(ctx context.Context, id string) *CalendarNote 
 
 // Hooks returns the client hooks.
 func (c *CalendarNoteClient) Hooks() []Hook {
-	return c.hooks.CalendarNote
+	hooks := c.hooks.CalendarNote
+	return append(hooks[:len(hooks):len(hooks)], calendarnote.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -4922,9 +5089,106 @@ func (c *CampaignClient) GetX(ctx context.Context, id string) *Campaign {
 	return obj
 }
 
+// QueryRelease queries the release edge of a Campaign.
+func (c *CampaignClient) QueryRelease(_m *Campaign) *ReleaseQuery {
+	query := (&ReleaseClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(campaign.Table, campaign.FieldID, id),
+			sqlgraph.To(release.Table, release.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, campaign.ReleaseTable, campaign.ReleaseColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryProductSurface queries the product_surface edge of a Campaign.
+func (c *CampaignClient) QueryProductSurface(_m *Campaign) *ProductSurfaceQuery {
+	query := (&ProductSurfaceClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(campaign.Table, campaign.FieldID, id),
+			sqlgraph.To(productsurface.Table, productsurface.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, campaign.ProductSurfaceTable, campaign.ProductSurfaceColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryAngles queries the angles edge of a Campaign.
+func (c *CampaignClient) QueryAngles(_m *Campaign) *ContentAngleQuery {
+	query := (&ContentAngleClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(campaign.Table, campaign.FieldID, id),
+			sqlgraph.To(contentangle.Table, contentangle.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, campaign.AnglesTable, campaign.AnglesColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryPosts queries the posts edge of a Campaign.
+func (c *CampaignClient) QueryPosts(_m *Campaign) *CampaignPostQuery {
+	query := (&CampaignPostClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(campaign.Table, campaign.FieldID, id),
+			sqlgraph.To(campaignpost.Table, campaignpost.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, campaign.PostsTable, campaign.PostsColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryAssets queries the assets edge of a Campaign.
+func (c *CampaignClient) QueryAssets(_m *Campaign) *CampaignAssetQuery {
+	query := (&CampaignAssetClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(campaign.Table, campaign.FieldID, id),
+			sqlgraph.To(campaignasset.Table, campaignasset.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, campaign.AssetsTable, campaign.AssetsColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryContentDrafts queries the content_drafts edge of a Campaign.
+func (c *CampaignClient) QueryContentDrafts(_m *Campaign) *ContentDraftQuery {
+	query := (&ContentDraftClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(campaign.Table, campaign.FieldID, id),
+			sqlgraph.To(contentdraft.Table, contentdraft.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, campaign.ContentDraftsTable, campaign.ContentDraftsColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
 // Hooks returns the client hooks.
 func (c *CampaignClient) Hooks() []Hook {
-	return c.hooks.Campaign
+	hooks := c.hooks.Campaign
+	return append(hooks[:len(hooks):len(hooks)], campaign.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -5055,9 +5319,42 @@ func (c *CampaignAssetClient) GetX(ctx context.Context, id string) *CampaignAsse
 	return obj
 }
 
+// QueryCampaign queries the campaign edge of a CampaignAsset.
+func (c *CampaignAssetClient) QueryCampaign(_m *CampaignAsset) *CampaignQuery {
+	query := (&CampaignClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(campaignasset.Table, campaignasset.FieldID, id),
+			sqlgraph.To(campaign.Table, campaign.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, campaignasset.CampaignTable, campaignasset.CampaignColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryAsset queries the asset edge of a CampaignAsset.
+func (c *CampaignAssetClient) QueryAsset(_m *CampaignAsset) *AssetQuery {
+	query := (&AssetClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(campaignasset.Table, campaignasset.FieldID, id),
+			sqlgraph.To(asset.Table, asset.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, campaignasset.AssetTable, campaignasset.AssetColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
 // Hooks returns the client hooks.
 func (c *CampaignAssetClient) Hooks() []Hook {
-	return c.hooks.CampaignAsset
+	hooks := c.hooks.CampaignAsset
+	return append(hooks[:len(hooks):len(hooks)], campaignasset.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -5190,7 +5487,8 @@ func (c *CampaignPlanClient) GetX(ctx context.Context, id string) *CampaignPlan 
 
 // Hooks returns the client hooks.
 func (c *CampaignPlanClient) Hooks() []Hook {
-	return c.hooks.CampaignPlan
+	hooks := c.hooks.CampaignPlan
+	return append(hooks[:len(hooks):len(hooks)], campaignplan.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -5321,9 +5619,90 @@ func (c *CampaignPostClient) GetX(ctx context.Context, id string) *CampaignPost 
 	return obj
 }
 
+// QueryCampaign queries the campaign edge of a CampaignPost.
+func (c *CampaignPostClient) QueryCampaign(_m *CampaignPost) *CampaignQuery {
+	query := (&CampaignClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(campaignpost.Table, campaignpost.FieldID, id),
+			sqlgraph.To(campaign.Table, campaign.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, campaignpost.CampaignTable, campaignpost.CampaignColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryAngle queries the angle edge of a CampaignPost.
+func (c *CampaignPostClient) QueryAngle(_m *CampaignPost) *ContentAngleQuery {
+	query := (&ContentAngleClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(campaignpost.Table, campaignpost.FieldID, id),
+			sqlgraph.To(contentangle.Table, contentangle.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, campaignpost.AngleTable, campaignpost.AngleColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryCreativeVariant queries the creative_variant edge of a CampaignPost.
+func (c *CampaignPostClient) QueryCreativeVariant(_m *CampaignPost) *CreativeVariantQuery {
+	query := (&CreativeVariantClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(campaignpost.Table, campaignpost.FieldID, id),
+			sqlgraph.To(creativevariant.Table, creativevariant.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, campaignpost.CreativeVariantTable, campaignpost.CreativeVariantColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryScheduledPost queries the scheduled_post edge of a CampaignPost.
+func (c *CampaignPostClient) QueryScheduledPost(_m *CampaignPost) *ScheduledPostQuery {
+	query := (&ScheduledPostClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(campaignpost.Table, campaignpost.FieldID, id),
+			sqlgraph.To(scheduledpost.Table, scheduledpost.FieldID),
+			sqlgraph.Edge(sqlgraph.O2O, true, campaignpost.ScheduledPostTable, campaignpost.ScheduledPostColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryContentDrafts queries the content_drafts edge of a CampaignPost.
+func (c *CampaignPostClient) QueryContentDrafts(_m *CampaignPost) *ContentDraftQuery {
+	query := (&ContentDraftClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(campaignpost.Table, campaignpost.FieldID, id),
+			sqlgraph.To(contentdraft.Table, contentdraft.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, campaignpost.ContentDraftsTable, campaignpost.ContentDraftsColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
 // Hooks returns the client hooks.
 func (c *CampaignPostClient) Hooks() []Hook {
-	return c.hooks.CampaignPost
+	hooks := c.hooks.CampaignPost
+	return append(hooks[:len(hooks):len(hooks)], campaignpost.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -5456,7 +5835,8 @@ func (c *CampaignRevisionClient) GetX(ctx context.Context, id string) *CampaignR
 
 // Hooks returns the client hooks.
 func (c *CampaignRevisionClient) Hooks() []Hook {
-	return c.hooks.CampaignRevision
+	hooks := c.hooks.CampaignRevision
+	return append(hooks[:len(hooks):len(hooks)], campaignrevision.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -5589,7 +5969,8 @@ func (c *CaptureActionCacheClient) GetX(ctx context.Context, id string) *Capture
 
 // Hooks returns the client hooks.
 func (c *CaptureActionCacheClient) Hooks() []Hook {
-	return c.hooks.CaptureActionCache
+	hooks := c.hooks.CaptureActionCache
+	return append(hooks[:len(hooks):len(hooks)], captureactioncache.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -5722,7 +6103,8 @@ func (c *CaptureAttemptClient) GetX(ctx context.Context, id string) *CaptureAtte
 
 // Hooks returns the client hooks.
 func (c *CaptureAttemptClient) Hooks() []Hook {
-	return c.hooks.CaptureAttempt
+	hooks := c.hooks.CaptureAttempt
+	return append(hooks[:len(hooks):len(hooks)], captureattempt.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -5855,7 +6237,8 @@ func (c *CaptureAuthAttemptClient) GetX(ctx context.Context, id string) *Capture
 
 // Hooks returns the client hooks.
 func (c *CaptureAuthAttemptClient) Hooks() []Hook {
-	return c.hooks.CaptureAuthAttempt
+	hooks := c.hooks.CaptureAuthAttempt
+	return append(hooks[:len(hooks):len(hooks)], captureauthattempt.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -5988,7 +6371,8 @@ func (c *CaptureAuthRecipeVersionClient) GetX(ctx context.Context, id string) *C
 
 // Hooks returns the client hooks.
 func (c *CaptureAuthRecipeVersionClient) Hooks() []Hook {
-	return c.hooks.CaptureAuthRecipeVersion
+	hooks := c.hooks.CaptureAuthRecipeVersion
+	return append(hooks[:len(hooks):len(hooks)], captureauthrecipeversion.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -6121,7 +6505,8 @@ func (c *CaptureEmailAuthConfigClient) GetX(ctx context.Context, id string) *Cap
 
 // Hooks returns the client hooks.
 func (c *CaptureEmailAuthConfigClient) Hooks() []Hook {
-	return c.hooks.CaptureEmailAuthConfig
+	hooks := c.hooks.CaptureEmailAuthConfig
+	return append(hooks[:len(hooks):len(hooks)], captureemailauthconfig.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -6254,7 +6639,8 @@ func (c *CaptureInboundReceiptClient) GetX(ctx context.Context, id string) *Capt
 
 // Hooks returns the client hooks.
 func (c *CaptureInboundReceiptClient) Hooks() []Hook {
-	return c.hooks.CaptureInboundReceipt
+	hooks := c.hooks.CaptureInboundReceipt
+	return append(hooks[:len(hooks):len(hooks)], captureinboundreceipt.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -6387,7 +6773,8 @@ func (c *CaptureJobClient) GetX(ctx context.Context, id string) *CaptureJob {
 
 // Hooks returns the client hooks.
 func (c *CaptureJobClient) Hooks() []Hook {
-	return c.hooks.CaptureJob
+	hooks := c.hooks.CaptureJob
+	return append(hooks[:len(hooks):len(hooks)], capturejob.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -6520,7 +6907,8 @@ func (c *CaptureQualityReportClient) GetX(ctx context.Context, id string) *Captu
 
 // Hooks returns the client hooks.
 func (c *CaptureQualityReportClient) Hooks() []Hook {
-	return c.hooks.CaptureQualityReport
+	hooks := c.hooks.CaptureQualityReport
+	return append(hooks[:len(hooks):len(hooks)], capturequalityreport.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -6653,7 +7041,8 @@ func (c *CaptureRecipeClient) GetX(ctx context.Context, id string) *CaptureRecip
 
 // Hooks returns the client hooks.
 func (c *CaptureRecipeClient) Hooks() []Hook {
-	return c.hooks.CaptureRecipe
+	hooks := c.hooks.CaptureRecipe
+	return append(hooks[:len(hooks):len(hooks)], capturerecipe.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -6800,9 +7189,26 @@ func (c *ChannelConnectionClient) QueryScheduledPosts(_m *ChannelConnection) *Sc
 	return query
 }
 
+// QuerySocialSet queries the social_set edge of a ChannelConnection.
+func (c *ChannelConnectionClient) QuerySocialSet(_m *ChannelConnection) *SocialSetQuery {
+	query := (&SocialSetClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(channelconnection.Table, channelconnection.FieldID, id),
+			sqlgraph.To(socialset.Table, socialset.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, channelconnection.SocialSetTable, channelconnection.SocialSetColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
 // Hooks returns the client hooks.
 func (c *ChannelConnectionClient) Hooks() []Hook {
-	return c.hooks.ChannelConnection
+	hooks := c.hooks.ChannelConnection
+	return append(hooks[:len(hooks):len(hooks)], channelconnection.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -6935,7 +7341,8 @@ func (c *ClaimPathBindingClient) GetX(ctx context.Context, id string) *ClaimPath
 
 // Hooks returns the client hooks.
 func (c *ClaimPathBindingClient) Hooks() []Hook {
-	return c.hooks.ClaimPathBinding
+	hooks := c.hooks.ClaimPathBinding
+	return append(hooks[:len(hooks):len(hooks)], claimpathbinding.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -7066,9 +7473,42 @@ func (c *ClaimSupportClient) GetX(ctx context.Context, id string) *ClaimSupport 
 	return obj
 }
 
+// QuerySupportSet queries the support_set edge of a ClaimSupport.
+func (c *ClaimSupportClient) QuerySupportSet(_m *ClaimSupport) *ClaimSupportSetQuery {
+	query := (&ClaimSupportSetClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(claimsupport.Table, claimsupport.FieldID, id),
+			sqlgraph.To(claimsupportset.Table, claimsupportset.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, claimsupport.SupportSetTable, claimsupport.SupportSetColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryEvidenceVersion queries the evidence_version edge of a ClaimSupport.
+func (c *ClaimSupportClient) QueryEvidenceVersion(_m *ClaimSupport) *EvidenceVersionQuery {
+	query := (&EvidenceVersionClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(claimsupport.Table, claimsupport.FieldID, id),
+			sqlgraph.To(evidenceversion.Table, evidenceversion.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, claimsupport.EvidenceVersionTable, claimsupport.EvidenceVersionColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
 // Hooks returns the client hooks.
 func (c *ClaimSupportClient) Hooks() []Hook {
-	return c.hooks.ClaimSupport
+	hooks := c.hooks.ClaimSupport
+	return append(hooks[:len(hooks):len(hooks)], claimsupport.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -7199,9 +7639,74 @@ func (c *ClaimSupportSetClient) GetX(ctx context.Context, id string) *ClaimSuppo
 	return obj
 }
 
+// QueryClaimVersion queries the claim_version edge of a ClaimSupportSet.
+func (c *ClaimSupportSetClient) QueryClaimVersion(_m *ClaimSupportSet) *ReleaseClaimVersionQuery {
+	query := (&ReleaseClaimVersionClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(claimsupportset.Table, claimsupportset.FieldID, id),
+			sqlgraph.To(releaseclaimversion.Table, releaseclaimversion.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, claimsupportset.ClaimVersionTable, claimsupportset.ClaimVersionColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QuerySupports queries the supports edge of a ClaimSupportSet.
+func (c *ClaimSupportSetClient) QuerySupports(_m *ClaimSupportSet) *ClaimSupportQuery {
+	query := (&ClaimSupportClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(claimsupportset.Table, claimsupportset.FieldID, id),
+			sqlgraph.To(claimsupport.Table, claimsupport.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, claimsupportset.SupportsTable, claimsupportset.SupportsColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryVerifications queries the verifications edge of a ClaimSupportSet.
+func (c *ClaimSupportSetClient) QueryVerifications(_m *ClaimSupportSet) *ClaimVerificationQuery {
+	query := (&ClaimVerificationClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(claimsupportset.Table, claimsupportset.FieldID, id),
+			sqlgraph.To(claimverification.Table, claimverification.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, claimsupportset.VerificationsTable, claimsupportset.VerificationsColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryKitArtifactClaims queries the kit_artifact_claims edge of a ClaimSupportSet.
+func (c *ClaimSupportSetClient) QueryKitArtifactClaims(_m *ClaimSupportSet) *KitArtifactClaimQuery {
+	query := (&KitArtifactClaimClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(claimsupportset.Table, claimsupportset.FieldID, id),
+			sqlgraph.To(kitartifactclaim.Table, kitartifactclaim.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, claimsupportset.KitArtifactClaimsTable, claimsupportset.KitArtifactClaimsColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
 // Hooks returns the client hooks.
 func (c *ClaimSupportSetClient) Hooks() []Hook {
-	return c.hooks.ClaimSupportSet
+	hooks := c.hooks.ClaimSupportSet
+	return append(hooks[:len(hooks):len(hooks)], claimsupportset.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -7332,9 +7837,58 @@ func (c *ClaimVerificationClient) GetX(ctx context.Context, id string) *ClaimVer
 	return obj
 }
 
+// QueryClaimVersion queries the claim_version edge of a ClaimVerification.
+func (c *ClaimVerificationClient) QueryClaimVersion(_m *ClaimVerification) *ReleaseClaimVersionQuery {
+	query := (&ReleaseClaimVersionClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(claimverification.Table, claimverification.FieldID, id),
+			sqlgraph.To(releaseclaimversion.Table, releaseclaimversion.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, claimverification.ClaimVersionTable, claimverification.ClaimVersionColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QuerySupportSet queries the support_set edge of a ClaimVerification.
+func (c *ClaimVerificationClient) QuerySupportSet(_m *ClaimVerification) *ClaimSupportSetQuery {
+	query := (&ClaimSupportSetClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(claimverification.Table, claimverification.FieldID, id),
+			sqlgraph.To(claimsupportset.Table, claimsupportset.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, claimverification.SupportSetTable, claimverification.SupportSetColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryKitArtifactClaims queries the kit_artifact_claims edge of a ClaimVerification.
+func (c *ClaimVerificationClient) QueryKitArtifactClaims(_m *ClaimVerification) *KitArtifactClaimQuery {
+	query := (&KitArtifactClaimClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(claimverification.Table, claimverification.FieldID, id),
+			sqlgraph.To(kitartifactclaim.Table, kitartifactclaim.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, claimverification.KitArtifactClaimsTable, claimverification.KitArtifactClaimsColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
 // Hooks returns the client hooks.
 func (c *ClaimVerificationClient) Hooks() []Hook {
-	return c.hooks.ClaimVerification
+	hooks := c.hooks.ClaimVerification
+	return append(hooks[:len(hooks):len(hooks)], claimverification.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -7467,7 +8021,8 @@ func (c *CommunicationAttemptClient) GetX(ctx context.Context, id string) *Commu
 
 // Hooks returns the client hooks.
 func (c *CommunicationAttemptClient) Hooks() []Hook {
-	return c.hooks.CommunicationAttempt
+	hooks := c.hooks.CommunicationAttempt
+	return append(hooks[:len(hooks):len(hooks)], communicationattempt.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -7600,7 +8155,8 @@ func (c *CommunicationRecipientClient) GetX(ctx context.Context, id string) *Com
 
 // Hooks returns the client hooks.
 func (c *CommunicationRecipientClient) Hooks() []Hook {
-	return c.hooks.CommunicationRecipient
+	hooks := c.hooks.CommunicationRecipient
+	return append(hooks[:len(hooks):len(hooks)], communicationrecipient.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -7731,9 +8287,42 @@ func (c *ContentAngleClient) GetX(ctx context.Context, id string) *ContentAngle 
 	return obj
 }
 
+// QueryCampaign queries the campaign edge of a ContentAngle.
+func (c *ContentAngleClient) QueryCampaign(_m *ContentAngle) *CampaignQuery {
+	query := (&CampaignClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(contentangle.Table, contentangle.FieldID, id),
+			sqlgraph.To(campaign.Table, campaign.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, contentangle.CampaignTable, contentangle.CampaignColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryPosts queries the posts edge of a ContentAngle.
+func (c *ContentAngleClient) QueryPosts(_m *ContentAngle) *CampaignPostQuery {
+	query := (&CampaignPostClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(contentangle.Table, contentangle.FieldID, id),
+			sqlgraph.To(campaignpost.Table, campaignpost.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, contentangle.PostsTable, contentangle.PostsColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
 // Hooks returns the client hooks.
 func (c *ContentAngleClient) Hooks() []Hook {
-	return c.hooks.ContentAngle
+	hooks := c.hooks.ContentAngle
+	return append(hooks[:len(hooks):len(hooks)], contentangle.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -7866,7 +8455,8 @@ func (c *ContentBatchClient) GetX(ctx context.Context, id string) *ContentBatch 
 
 // Hooks returns the client hooks.
 func (c *ContentBatchClient) Hooks() []Hook {
-	return c.hooks.ContentBatch
+	hooks := c.hooks.ContentBatch
+	return append(hooks[:len(hooks):len(hooks)], contentbatch.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -7999,7 +8589,8 @@ func (c *ContentBatchItemClient) GetX(ctx context.Context, id string) *ContentBa
 
 // Hooks returns the client hooks.
 func (c *ContentBatchItemClient) Hooks() []Hook {
-	return c.hooks.ContentBatchItem
+	hooks := c.hooks.ContentBatchItem
+	return append(hooks[:len(hooks):len(hooks)], contentbatchitem.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -8132,7 +8723,8 @@ func (c *ContentBatchRunClient) GetX(ctx context.Context, id string) *ContentBat
 
 // Hooks returns the client hooks.
 func (c *ContentBatchRunClient) Hooks() []Hook {
-	return c.hooks.ContentBatchRun
+	hooks := c.hooks.ContentBatchRun
+	return append(hooks[:len(hooks):len(hooks)], contentbatchrun.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -8263,9 +8855,106 @@ func (c *ContentDraftClient) GetX(ctx context.Context, id string) *ContentDraft 
 	return obj
 }
 
+// QuerySocialSet queries the social_set edge of a ContentDraft.
+func (c *ContentDraftClient) QuerySocialSet(_m *ContentDraft) *SocialSetQuery {
+	query := (&SocialSetClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(contentdraft.Table, contentdraft.FieldID, id),
+			sqlgraph.To(socialset.Table, socialset.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, contentdraft.SocialSetTable, contentdraft.SocialSetColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryCampaign queries the campaign edge of a ContentDraft.
+func (c *ContentDraftClient) QueryCampaign(_m *ContentDraft) *CampaignQuery {
+	query := (&CampaignClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(contentdraft.Table, contentdraft.FieldID, id),
+			sqlgraph.To(campaign.Table, campaign.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, contentdraft.CampaignTable, contentdraft.CampaignColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryRelease queries the release edge of a ContentDraft.
+func (c *ContentDraftClient) QueryRelease(_m *ContentDraft) *ReleaseQuery {
+	query := (&ReleaseClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(contentdraft.Table, contentdraft.FieldID, id),
+			sqlgraph.To(release.Table, release.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, contentdraft.ReleaseTable, contentdraft.ReleaseColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryCampaignPost queries the campaign_post edge of a ContentDraft.
+func (c *ContentDraftClient) QueryCampaignPost(_m *ContentDraft) *CampaignPostQuery {
+	query := (&CampaignPostClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(contentdraft.Table, contentdraft.FieldID, id),
+			sqlgraph.To(campaignpost.Table, campaignpost.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, contentdraft.CampaignPostTable, contentdraft.CampaignPostColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryRevisions queries the revisions edge of a ContentDraft.
+func (c *ContentDraftClient) QueryRevisions(_m *ContentDraft) *ContentDraftRevisionQuery {
+	query := (&ContentDraftRevisionClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(contentdraft.Table, contentdraft.FieldID, id),
+			sqlgraph.To(contentdraftrevision.Table, contentdraftrevision.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, contentdraft.RevisionsTable, contentdraft.RevisionsColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryScheduledPosts queries the scheduled_posts edge of a ContentDraft.
+func (c *ContentDraftClient) QueryScheduledPosts(_m *ContentDraft) *ScheduledPostQuery {
+	query := (&ScheduledPostClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(contentdraft.Table, contentdraft.FieldID, id),
+			sqlgraph.To(scheduledpost.Table, scheduledpost.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, contentdraft.ScheduledPostsTable, contentdraft.ScheduledPostsColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
 // Hooks returns the client hooks.
 func (c *ContentDraftClient) Hooks() []Hook {
-	return c.hooks.ContentDraft
+	hooks := c.hooks.ContentDraft
+	return append(hooks[:len(hooks):len(hooks)], contentdraft.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -8396,9 +9085,26 @@ func (c *ContentDraftFinisherClient) GetX(ctx context.Context, id string) *Conte
 	return obj
 }
 
+// QuerySocialSet queries the social_set edge of a ContentDraftFinisher.
+func (c *ContentDraftFinisherClient) QuerySocialSet(_m *ContentDraftFinisher) *SocialSetQuery {
+	query := (&SocialSetClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(contentdraftfinisher.Table, contentdraftfinisher.FieldID, id),
+			sqlgraph.To(socialset.Table, socialset.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, contentdraftfinisher.SocialSetTable, contentdraftfinisher.SocialSetColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
 // Hooks returns the client hooks.
 func (c *ContentDraftFinisherClient) Hooks() []Hook {
-	return c.hooks.ContentDraftFinisher
+	hooks := c.hooks.ContentDraftFinisher
+	return append(hooks[:len(hooks):len(hooks)], contentdraftfinisher.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -8529,9 +9235,26 @@ func (c *ContentDraftRevisionClient) GetX(ctx context.Context, id string) *Conte
 	return obj
 }
 
+// QueryContentDraft queries the content_draft edge of a ContentDraftRevision.
+func (c *ContentDraftRevisionClient) QueryContentDraft(_m *ContentDraftRevision) *ContentDraftQuery {
+	query := (&ContentDraftClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(contentdraftrevision.Table, contentdraftrevision.FieldID, id),
+			sqlgraph.To(contentdraft.Table, contentdraft.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, contentdraftrevision.ContentDraftTable, contentdraftrevision.ContentDraftColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
 // Hooks returns the client hooks.
 func (c *ContentDraftRevisionClient) Hooks() []Hook {
-	return c.hooks.ContentDraftRevision
+	hooks := c.hooks.ContentDraftRevision
+	return append(hooks[:len(hooks):len(hooks)], contentdraftrevision.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -8664,7 +9387,8 @@ func (c *ContentDraftSettingsClient) GetX(ctx context.Context, id string) *Conte
 
 // Hooks returns the client hooks.
 func (c *ContentDraftSettingsClient) Hooks() []Hook {
-	return c.hooks.ContentDraftSettings
+	hooks := c.hooks.ContentDraftSettings
+	return append(hooks[:len(hooks):len(hooks)], contentdraftsettings.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -8795,9 +9519,26 @@ func (c *ContentDraftTagClient) GetX(ctx context.Context, id string) *ContentDra
 	return obj
 }
 
+// QuerySocialSet queries the social_set edge of a ContentDraftTag.
+func (c *ContentDraftTagClient) QuerySocialSet(_m *ContentDraftTag) *SocialSetQuery {
+	query := (&SocialSetClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(contentdrafttag.Table, contentdrafttag.FieldID, id),
+			sqlgraph.To(socialset.Table, socialset.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, contentdrafttag.SocialSetTable, contentdrafttag.SocialSetColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
 // Hooks returns the client hooks.
 func (c *ContentDraftTagClient) Hooks() []Hook {
-	return c.hooks.ContentDraftTag
+	hooks := c.hooks.ContentDraftTag
+	return append(hooks[:len(hooks):len(hooks)], contentdrafttag.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -8930,7 +9671,8 @@ func (c *ContentPillarClient) GetX(ctx context.Context, id string) *ContentPilla
 
 // Hooks returns the client hooks.
 func (c *ContentPillarClient) Hooks() []Hook {
-	return c.hooks.ContentPillar
+	hooks := c.hooks.ContentPillar
+	return append(hooks[:len(hooks):len(hooks)], contentpillar.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -9063,7 +9805,8 @@ func (c *ConversationClient) GetX(ctx context.Context, id string) *Conversation 
 
 // Hooks returns the client hooks.
 func (c *ConversationClient) Hooks() []Hook {
-	return c.hooks.Conversation
+	hooks := c.hooks.Conversation
+	return append(hooks[:len(hooks):len(hooks)], conversation.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -9196,7 +9939,8 @@ func (c *ConversationMessageClient) GetX(ctx context.Context, id string) *Conver
 
 // Hooks returns the client hooks.
 func (c *ConversationMessageClient) Hooks() []Hook {
-	return c.hooks.ConversationMessage
+	hooks := c.hooks.ConversationMessage
+	return append(hooks[:len(hooks):len(hooks)], conversationmessage.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -9329,7 +10073,8 @@ func (c *CreativeTemplateClient) GetX(ctx context.Context, id string) *CreativeT
 
 // Hooks returns the client hooks.
 func (c *CreativeTemplateClient) Hooks() []Hook {
-	return c.hooks.CreativeTemplate
+	hooks := c.hooks.CreativeTemplate
+	return append(hooks[:len(hooks):len(hooks)], creativetemplate.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -9492,9 +10237,58 @@ func (c *CreativeVariantClient) QueryApproval(_m *CreativeVariant) *ApprovalQuer
 	return query
 }
 
+// QueryRelease queries the release edge of a CreativeVariant.
+func (c *CreativeVariantClient) QueryRelease(_m *CreativeVariant) *ReleaseQuery {
+	query := (&ReleaseClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(creativevariant.Table, creativevariant.FieldID, id),
+			sqlgraph.To(release.Table, release.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, creativevariant.ReleaseTable, creativevariant.ReleaseColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryCampaignPosts queries the campaign_posts edge of a CreativeVariant.
+func (c *CreativeVariantClient) QueryCampaignPosts(_m *CreativeVariant) *CampaignPostQuery {
+	query := (&CampaignPostClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(creativevariant.Table, creativevariant.FieldID, id),
+			sqlgraph.To(campaignpost.Table, campaignpost.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, creativevariant.CampaignPostsTable, creativevariant.CampaignPostsColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryScheduledPosts queries the scheduled_posts edge of a CreativeVariant.
+func (c *CreativeVariantClient) QueryScheduledPosts(_m *CreativeVariant) *ScheduledPostQuery {
+	query := (&ScheduledPostClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(creativevariant.Table, creativevariant.FieldID, id),
+			sqlgraph.To(scheduledpost.Table, scheduledpost.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, creativevariant.ScheduledPostsTable, creativevariant.ScheduledPostsColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
 // Hooks returns the client hooks.
 func (c *CreativeVariantClient) Hooks() []Hook {
-	return c.hooks.CreativeVariant
+	hooks := c.hooks.CreativeVariant
+	return append(hooks[:len(hooks):len(hooks)], creativevariant.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -9627,7 +10421,8 @@ func (c *CrossAccountQuoteClient) GetX(ctx context.Context, id string) *CrossAcc
 
 // Hooks returns the client hooks.
 func (c *CrossAccountQuoteClient) Hooks() []Hook {
-	return c.hooks.CrossAccountQuote
+	hooks := c.hooks.CrossAccountQuote
+	return append(hooks[:len(hooks):len(hooks)], crossaccountquote.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -9760,7 +10555,8 @@ func (c *CustomerCommunicationClient) GetX(ctx context.Context, id string) *Cust
 
 // Hooks returns the client hooks.
 func (c *CustomerCommunicationClient) Hooks() []Hook {
-	return c.hooks.CustomerCommunication
+	hooks := c.hooks.CustomerCommunication
+	return append(hooks[:len(hooks):len(hooks)], customercommunication.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -9893,7 +10689,8 @@ func (c *DeploymentEventClient) GetX(ctx context.Context, id string) *Deployment
 
 // Hooks returns the client hooks.
 func (c *DeploymentEventClient) Hooks() []Hook {
-	return c.hooks.DeploymentEvent
+	hooks := c.hooks.DeploymentEvent
+	return append(hooks[:len(hooks):len(hooks)], deploymentevent.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -10026,7 +10823,8 @@ func (c *DesignClient) GetX(ctx context.Context, id string) *Design {
 
 // Hooks returns the client hooks.
 func (c *DesignClient) Hooks() []Hook {
-	return c.hooks.Design
+	hooks := c.hooks.Design
+	return append(hooks[:len(hooks):len(hooks)], design.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -10157,9 +10955,42 @@ func (c *DocSourceConnectionClient) GetX(ctx context.Context, id string) *DocSou
 	return obj
 }
 
+// QueryBindings queries the bindings edge of a DocSourceConnection.
+func (c *DocSourceConnectionClient) QueryBindings(_m *DocSourceConnection) *DocSyncBindingQuery {
+	query := (&DocSyncBindingClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(docsourceconnection.Table, docsourceconnection.FieldID, id),
+			sqlgraph.To(docsyncbinding.Table, docsyncbinding.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, docsourceconnection.BindingsTable, docsourceconnection.BindingsColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryItems queries the items edge of a DocSourceConnection.
+func (c *DocSourceConnectionClient) QueryItems(_m *DocSourceConnection) *DocSyncItemQuery {
+	query := (&DocSyncItemClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(docsourceconnection.Table, docsourceconnection.FieldID, id),
+			sqlgraph.To(docsyncitem.Table, docsyncitem.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, docsourceconnection.ItemsTable, docsourceconnection.ItemsColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
 // Hooks returns the client hooks.
 func (c *DocSourceConnectionClient) Hooks() []Hook {
-	return c.hooks.DocSourceConnection
+	hooks := c.hooks.DocSourceConnection
+	return append(hooks[:len(hooks):len(hooks)], docsourceconnection.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -10290,9 +11121,42 @@ func (c *DocSyncBindingClient) GetX(ctx context.Context, id string) *DocSyncBind
 	return obj
 }
 
+// QueryConnection queries the connection edge of a DocSyncBinding.
+func (c *DocSyncBindingClient) QueryConnection(_m *DocSyncBinding) *DocSourceConnectionQuery {
+	query := (&DocSourceConnectionClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(docsyncbinding.Table, docsyncbinding.FieldID, id),
+			sqlgraph.To(docsourceconnection.Table, docsourceconnection.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, docsyncbinding.ConnectionTable, docsyncbinding.ConnectionColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryItems queries the items edge of a DocSyncBinding.
+func (c *DocSyncBindingClient) QueryItems(_m *DocSyncBinding) *DocSyncItemQuery {
+	query := (&DocSyncItemClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(docsyncbinding.Table, docsyncbinding.FieldID, id),
+			sqlgraph.To(docsyncitem.Table, docsyncitem.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, docsyncbinding.ItemsTable, docsyncbinding.ItemsColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
 // Hooks returns the client hooks.
 func (c *DocSyncBindingClient) Hooks() []Hook {
-	return c.hooks.DocSyncBinding
+	hooks := c.hooks.DocSyncBinding
+	return append(hooks[:len(hooks):len(hooks)], docsyncbinding.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -10423,9 +11287,26 @@ func (c *DocSyncConflictClient) GetX(ctx context.Context, id string) *DocSyncCon
 	return obj
 }
 
+// QueryItem queries the item edge of a DocSyncConflict.
+func (c *DocSyncConflictClient) QueryItem(_m *DocSyncConflict) *DocSyncItemQuery {
+	query := (&DocSyncItemClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(docsyncconflict.Table, docsyncconflict.FieldID, id),
+			sqlgraph.To(docsyncitem.Table, docsyncitem.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, docsyncconflict.ItemTable, docsyncconflict.ItemColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
 // Hooks returns the client hooks.
 func (c *DocSyncConflictClient) Hooks() []Hook {
-	return c.hooks.DocSyncConflict
+	hooks := c.hooks.DocSyncConflict
+	return append(hooks[:len(hooks):len(hooks)], docsyncconflict.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -10558,7 +11439,8 @@ func (c *DocSyncIdempotencyClient) GetX(ctx context.Context, id string) *DocSync
 
 // Hooks returns the client hooks.
 func (c *DocSyncIdempotencyClient) Hooks() []Hook {
-	return c.hooks.DocSyncIdempotency
+	hooks := c.hooks.DocSyncIdempotency
+	return append(hooks[:len(hooks):len(hooks)], docsyncidempotency.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -10689,9 +11571,58 @@ func (c *DocSyncItemClient) GetX(ctx context.Context, id string) *DocSyncItem {
 	return obj
 }
 
+// QueryBinding queries the binding edge of a DocSyncItem.
+func (c *DocSyncItemClient) QueryBinding(_m *DocSyncItem) *DocSyncBindingQuery {
+	query := (&DocSyncBindingClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(docsyncitem.Table, docsyncitem.FieldID, id),
+			sqlgraph.To(docsyncbinding.Table, docsyncbinding.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, docsyncitem.BindingTable, docsyncitem.BindingColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryConnection queries the connection edge of a DocSyncItem.
+func (c *DocSyncItemClient) QueryConnection(_m *DocSyncItem) *DocSourceConnectionQuery {
+	query := (&DocSourceConnectionClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(docsyncitem.Table, docsyncitem.FieldID, id),
+			sqlgraph.To(docsourceconnection.Table, docsourceconnection.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, docsyncitem.ConnectionTable, docsyncitem.ConnectionColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryConflicts queries the conflicts edge of a DocSyncItem.
+func (c *DocSyncItemClient) QueryConflicts(_m *DocSyncItem) *DocSyncConflictQuery {
+	query := (&DocSyncConflictClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(docsyncitem.Table, docsyncitem.FieldID, id),
+			sqlgraph.To(docsyncconflict.Table, docsyncconflict.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, docsyncitem.ConflictsTable, docsyncitem.ConflictsColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
 // Hooks returns the client hooks.
 func (c *DocSyncItemClient) Hooks() []Hook {
-	return c.hooks.DocSyncItem
+	hooks := c.hooks.DocSyncItem
+	return append(hooks[:len(hooks):len(hooks)], docsyncitem.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -10824,7 +11755,8 @@ func (c *EngagementOpportunityClient) GetX(ctx context.Context, id string) *Enga
 
 // Hooks returns the client hooks.
 func (c *EngagementOpportunityClient) Hooks() []Hook {
-	return c.hooks.EngagementOpportunity
+	hooks := c.hooks.EngagementOpportunity
+	return append(hooks[:len(hooks):len(hooks)], engagementopportunity.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -10957,7 +11889,8 @@ func (c *EngagementTopicClient) GetX(ctx context.Context, id string) *Engagement
 
 // Hooks returns the client hooks.
 func (c *EngagementTopicClient) Hooks() []Hook {
-	return c.hooks.EngagementTopic
+	hooks := c.hooks.EngagementTopic
+	return append(hooks[:len(hooks):len(hooks)], engagementtopic.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -11090,7 +12023,8 @@ func (c *EnrichmentRecordClient) GetX(ctx context.Context, id string) *Enrichmen
 
 // Hooks returns the client hooks.
 func (c *EnrichmentRecordClient) Hooks() []Hook {
-	return c.hooks.EnrichmentRecord
+	hooks := c.hooks.EnrichmentRecord
+	return append(hooks[:len(hooks):len(hooks)], enrichmentrecord.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -11221,9 +12155,26 @@ func (c *EvidenceClearanceClient) GetX(ctx context.Context, id string) *Evidence
 	return obj
 }
 
+// QueryEvidenceVersion queries the evidence_version edge of a EvidenceClearance.
+func (c *EvidenceClearanceClient) QueryEvidenceVersion(_m *EvidenceClearance) *EvidenceVersionQuery {
+	query := (&EvidenceVersionClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(evidenceclearance.Table, evidenceclearance.FieldID, id),
+			sqlgraph.To(evidenceversion.Table, evidenceversion.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, evidenceclearance.EvidenceVersionTable, evidenceclearance.EvidenceVersionColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
 // Hooks returns the client hooks.
 func (c *EvidenceClearanceClient) Hooks() []Hook {
-	return c.hooks.EvidenceClearance
+	hooks := c.hooks.EvidenceClearance
+	return append(hooks[:len(hooks):len(hooks)], evidenceclearance.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -11354,9 +12305,58 @@ func (c *EvidenceSourceClient) GetX(ctx context.Context, id string) *EvidenceSou
 	return obj
 }
 
+// QueryVersions queries the versions edge of a EvidenceSource.
+func (c *EvidenceSourceClient) QueryVersions(_m *EvidenceSource) *EvidenceVersionQuery {
+	query := (&EvidenceVersionClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(evidencesource.Table, evidencesource.FieldID, id),
+			sqlgraph.To(evidenceversion.Table, evidenceversion.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, evidencesource.VersionsTable, evidencesource.VersionsColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryCurrentVersion queries the current_version edge of a EvidenceSource.
+func (c *EvidenceSourceClient) QueryCurrentVersion(_m *EvidenceSource) *EvidenceVersionQuery {
+	query := (&EvidenceVersionClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(evidencesource.Table, evidencesource.FieldID, id),
+			sqlgraph.To(evidenceversion.Table, evidenceversion.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, false, evidencesource.CurrentVersionTable, evidencesource.CurrentVersionColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryKitSourcePins queries the kit_source_pins edge of a EvidenceSource.
+func (c *EvidenceSourceClient) QueryKitSourcePins(_m *EvidenceSource) *KitSourcePinQuery {
+	query := (&KitSourcePinClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(evidencesource.Table, evidencesource.FieldID, id),
+			sqlgraph.To(kitsourcepin.Table, kitsourcepin.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, evidencesource.KitSourcePinsTable, evidencesource.KitSourcePinsColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
 // Hooks returns the client hooks.
 func (c *EvidenceSourceClient) Hooks() []Hook {
-	return c.hooks.EvidenceSource
+	hooks := c.hooks.EvidenceSource
+	return append(hooks[:len(hooks):len(hooks)], evidencesource.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -11487,9 +12487,74 @@ func (c *EvidenceVersionClient) GetX(ctx context.Context, id string) *EvidenceVe
 	return obj
 }
 
+// QuerySource queries the source edge of a EvidenceVersion.
+func (c *EvidenceVersionClient) QuerySource(_m *EvidenceVersion) *EvidenceSourceQuery {
+	query := (&EvidenceSourceClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(evidenceversion.Table, evidenceversion.FieldID, id),
+			sqlgraph.To(evidencesource.Table, evidencesource.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, evidenceversion.SourceTable, evidenceversion.SourceColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryReleaseLinks queries the release_links edge of a EvidenceVersion.
+func (c *EvidenceVersionClient) QueryReleaseLinks(_m *EvidenceVersion) *ReleaseEvidenceQuery {
+	query := (&ReleaseEvidenceClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(evidenceversion.Table, evidenceversion.FieldID, id),
+			sqlgraph.To(releaseevidence.Table, releaseevidence.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, evidenceversion.ReleaseLinksTable, evidenceversion.ReleaseLinksColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryClearances queries the clearances edge of a EvidenceVersion.
+func (c *EvidenceVersionClient) QueryClearances(_m *EvidenceVersion) *EvidenceClearanceQuery {
+	query := (&EvidenceClearanceClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(evidenceversion.Table, evidenceversion.FieldID, id),
+			sqlgraph.To(evidenceclearance.Table, evidenceclearance.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, evidenceversion.ClearancesTable, evidenceversion.ClearancesColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryClaimSupports queries the claim_supports edge of a EvidenceVersion.
+func (c *EvidenceVersionClient) QueryClaimSupports(_m *EvidenceVersion) *ClaimSupportQuery {
+	query := (&ClaimSupportClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(evidenceversion.Table, evidenceversion.FieldID, id),
+			sqlgraph.To(claimsupport.Table, claimsupport.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, evidenceversion.ClaimSupportsTable, evidenceversion.ClaimSupportsColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
 // Hooks returns the client hooks.
 func (c *EvidenceVersionClient) Hooks() []Hook {
-	return c.hooks.EvidenceVersion
+	hooks := c.hooks.EvidenceVersion
+	return append(hooks[:len(hooks):len(hooks)], evidenceversion.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -11622,7 +12687,8 @@ func (c *FeatureFlagSourceClient) GetX(ctx context.Context, id string) *FeatureF
 
 // Hooks returns the client hooks.
 func (c *FeatureFlagSourceClient) Hooks() []Hook {
-	return c.hooks.FeatureFlagSource
+	hooks := c.hooks.FeatureFlagSource
+	return append(hooks[:len(hooks):len(hooks)], featureflagsource.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -11755,7 +12821,8 @@ func (c *FrontendActivationClient) GetX(ctx context.Context, id string) *Fronten
 
 // Hooks returns the client hooks.
 func (c *FrontendActivationClient) Hooks() []Hook {
-	return c.hooks.FrontendActivation
+	hooks := c.hooks.FrontendActivation
+	return append(hooks[:len(hooks):len(hooks)], frontendactivation.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -11888,7 +12955,8 @@ func (c *FrontendObservationClient) GetX(ctx context.Context, id string) *Fronte
 
 // Hooks returns the client hooks.
 func (c *FrontendObservationClient) Hooks() []Hook {
-	return c.hooks.FrontendObservation
+	hooks := c.hooks.FrontendObservation
+	return append(hooks[:len(hooks):len(hooks)], frontendobservation.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -12021,7 +13089,8 @@ func (c *FrontendSourceClient) GetX(ctx context.Context, id string) *FrontendSou
 
 // Hooks returns the client hooks.
 func (c *FrontendSourceClient) Hooks() []Hook {
-	return c.hooks.FrontendSource
+	hooks := c.hooks.FrontendSource
+	return append(hooks[:len(hooks):len(hooks)], frontendsource.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -12154,7 +13223,8 @@ func (c *GitHubDeliveryRecoveryClient) GetX(ctx context.Context, id string) *Git
 
 // Hooks returns the client hooks.
 func (c *GitHubDeliveryRecoveryClient) Hooks() []Hook {
-	return c.hooks.GitHubDeliveryRecovery
+	hooks := c.hooks.GitHubDeliveryRecovery
+	return append(hooks[:len(hooks):len(hooks)], githubdeliveryrecovery.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -12287,7 +13357,8 @@ func (c *GitHubInstallStartClient) GetX(ctx context.Context, id string) *GitHubI
 
 // Hooks returns the client hooks.
 func (c *GitHubInstallStartClient) Hooks() []Hook {
-	return c.hooks.GitHubInstallStart
+	hooks := c.hooks.GitHubInstallStart
+	return append(hooks[:len(hooks):len(hooks)], githubinstallstart.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -12420,7 +13491,8 @@ func (c *GitHubInstallationClient) GetX(ctx context.Context, id string) *GitHubI
 
 // Hooks returns the client hooks.
 func (c *GitHubInstallationClient) Hooks() []Hook {
-	return c.hooks.GitHubInstallation
+	hooks := c.hooks.GitHubInstallation
+	return append(hooks[:len(hooks):len(hooks)], githubinstallation.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -12553,7 +13625,8 @@ func (c *GitHubObservationClient) GetX(ctx context.Context, id string) *GitHubOb
 
 // Hooks returns the client hooks.
 func (c *GitHubObservationClient) Hooks() []Hook {
-	return c.hooks.GitHubObservation
+	hooks := c.hooks.GitHubObservation
+	return append(hooks[:len(hooks):len(hooks)], githubobservation.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -12686,7 +13759,8 @@ func (c *GitHubProductionPolicyClient) GetX(ctx context.Context, id string) *Git
 
 // Hooks returns the client hooks.
 func (c *GitHubProductionPolicyClient) Hooks() []Hook {
-	return c.hooks.GitHubProductionPolicy
+	hooks := c.hooks.GitHubProductionPolicy
+	return append(hooks[:len(hooks):len(hooks)], githubproductionpolicy.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -12819,7 +13893,8 @@ func (c *GitHubRecoveryScanClient) GetX(ctx context.Context, id string) *GitHubR
 
 // Hooks returns the client hooks.
 func (c *GitHubRecoveryScanClient) Hooks() []Hook {
-	return c.hooks.GitHubRecoveryScan
+	hooks := c.hooks.GitHubRecoveryScan
+	return append(hooks[:len(hooks):len(hooks)], githubrecoveryscan.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -12952,7 +14027,8 @@ func (c *GrowthBriefClient) GetX(ctx context.Context, id string) *GrowthBrief {
 
 // Hooks returns the client hooks.
 func (c *GrowthBriefClient) Hooks() []Hook {
-	return c.hooks.GrowthBrief
+	hooks := c.hooks.GrowthBrief
+	return append(hooks[:len(hooks):len(hooks)], growthbrief.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -13085,7 +14161,8 @@ func (c *IdealCustomerProfileClient) GetX(ctx context.Context, id string) *Ideal
 
 // Hooks returns the client hooks.
 func (c *IdealCustomerProfileClient) Hooks() []Hook {
-	return c.hooks.IdealCustomerProfile
+	hooks := c.hooks.IdealCustomerProfile
+	return append(hooks[:len(hooks):len(hooks)], idealcustomerprofile.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -13218,7 +14295,8 @@ func (c *IntegrationConnectionClient) GetX(ctx context.Context, id string) *Inte
 
 // Hooks returns the client hooks.
 func (c *IntegrationConnectionClient) Hooks() []Hook {
-	return c.hooks.IntegrationConnection
+	hooks := c.hooks.IntegrationConnection
+	return append(hooks[:len(hooks):len(hooks)], integrationconnection.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -13349,9 +14427,42 @@ func (c *InvitationClient) GetX(ctx context.Context, id string) *Invitation {
 	return obj
 }
 
+// QueryOrganization queries the organization edge of a Invitation.
+func (c *InvitationClient) QueryOrganization(_m *Invitation) *OrganizationQuery {
+	query := (&OrganizationClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(invitation.Table, invitation.FieldID, id),
+			sqlgraph.To(organization.Table, organization.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, invitation.OrganizationTable, invitation.OrganizationColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryInviter queries the inviter edge of a Invitation.
+func (c *InvitationClient) QueryInviter(_m *Invitation) *UserQuery {
+	query := (&UserClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(invitation.Table, invitation.FieldID, id),
+			sqlgraph.To(user.Table, user.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, invitation.InviterTable, invitation.InviterColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
 // Hooks returns the client hooks.
 func (c *InvitationClient) Hooks() []Hook {
-	return c.hooks.Invitation
+	hooks := c.hooks.Invitation
+	return append(hooks[:len(hooks):len(hooks)], invitation.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -13482,9 +14593,90 @@ func (c *KitArtifactClaimClient) GetX(ctx context.Context, id string) *KitArtifa
 	return obj
 }
 
+// QueryArtifactRevision queries the artifact_revision edge of a KitArtifactClaim.
+func (c *KitArtifactClaimClient) QueryArtifactRevision(_m *KitArtifactClaim) *KitArtifactRevisionQuery {
+	query := (&KitArtifactRevisionClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(kitartifactclaim.Table, kitartifactclaim.FieldID, id),
+			sqlgraph.To(kitartifactrevision.Table, kitartifactrevision.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, kitartifactclaim.ArtifactRevisionTable, kitartifactclaim.ArtifactRevisionColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryClaim queries the claim edge of a KitArtifactClaim.
+func (c *KitArtifactClaimClient) QueryClaim(_m *KitArtifactClaim) *ReleaseClaimQuery {
+	query := (&ReleaseClaimClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(kitartifactclaim.Table, kitartifactclaim.FieldID, id),
+			sqlgraph.To(releaseclaim.Table, releaseclaim.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, kitartifactclaim.ClaimTable, kitartifactclaim.ClaimColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryClaimVersion queries the claim_version edge of a KitArtifactClaim.
+func (c *KitArtifactClaimClient) QueryClaimVersion(_m *KitArtifactClaim) *ReleaseClaimVersionQuery {
+	query := (&ReleaseClaimVersionClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(kitartifactclaim.Table, kitartifactclaim.FieldID, id),
+			sqlgraph.To(releaseclaimversion.Table, releaseclaimversion.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, kitartifactclaim.ClaimVersionTable, kitartifactclaim.ClaimVersionColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QuerySupportSet queries the support_set edge of a KitArtifactClaim.
+func (c *KitArtifactClaimClient) QuerySupportSet(_m *KitArtifactClaim) *ClaimSupportSetQuery {
+	query := (&ClaimSupportSetClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(kitartifactclaim.Table, kitartifactclaim.FieldID, id),
+			sqlgraph.To(claimsupportset.Table, claimsupportset.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, kitartifactclaim.SupportSetTable, kitartifactclaim.SupportSetColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryVerification queries the verification edge of a KitArtifactClaim.
+func (c *KitArtifactClaimClient) QueryVerification(_m *KitArtifactClaim) *ClaimVerificationQuery {
+	query := (&ClaimVerificationClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(kitartifactclaim.Table, kitartifactclaim.FieldID, id),
+			sqlgraph.To(claimverification.Table, claimverification.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, kitartifactclaim.VerificationTable, kitartifactclaim.VerificationColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
 // Hooks returns the client hooks.
 func (c *KitArtifactClaimClient) Hooks() []Hook {
-	return c.hooks.KitArtifactClaim
+	hooks := c.hooks.KitArtifactClaim
+	return append(hooks[:len(hooks):len(hooks)], kitartifactclaim.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -13615,9 +14807,42 @@ func (c *KitArtifactRevisionClient) GetX(ctx context.Context, id string) *KitArt
 	return obj
 }
 
+// QueryKitMembers queries the kit_members edge of a KitArtifactRevision.
+func (c *KitArtifactRevisionClient) QueryKitMembers(_m *KitArtifactRevision) *KitMemberQuery {
+	query := (&KitMemberClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(kitartifactrevision.Table, kitartifactrevision.FieldID, id),
+			sqlgraph.To(kitmember.Table, kitmember.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, kitartifactrevision.KitMembersTable, kitartifactrevision.KitMembersColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryArtifactClaims queries the artifact_claims edge of a KitArtifactRevision.
+func (c *KitArtifactRevisionClient) QueryArtifactClaims(_m *KitArtifactRevision) *KitArtifactClaimQuery {
+	query := (&KitArtifactClaimClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(kitartifactrevision.Table, kitartifactrevision.FieldID, id),
+			sqlgraph.To(kitartifactclaim.Table, kitartifactclaim.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, kitartifactrevision.ArtifactClaimsTable, kitartifactrevision.ArtifactClaimsColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
 // Hooks returns the client hooks.
 func (c *KitArtifactRevisionClient) Hooks() []Hook {
-	return c.hooks.KitArtifactRevision
+	hooks := c.hooks.KitArtifactRevision
+	return append(hooks[:len(hooks):len(hooks)], kitartifactrevision.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -13748,9 +14973,26 @@ func (c *KitExportClient) GetX(ctx context.Context, id string) *KitExport {
 	return obj
 }
 
+// QueryKitRevision queries the kit_revision edge of a KitExport.
+func (c *KitExportClient) QueryKitRevision(_m *KitExport) *KitRevisionQuery {
+	query := (&KitRevisionClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(kitexport.Table, kitexport.FieldID, id),
+			sqlgraph.To(kitrevision.Table, kitrevision.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, kitexport.KitRevisionTable, kitexport.KitRevisionColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
 // Hooks returns the client hooks.
 func (c *KitExportClient) Hooks() []Hook {
-	return c.hooks.KitExport
+	hooks := c.hooks.KitExport
+	return append(hooks[:len(hooks):len(hooks)], kitexport.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -13881,9 +15123,42 @@ func (c *KitMemberClient) GetX(ctx context.Context, id string) *KitMember {
 	return obj
 }
 
+// QueryKitRevision queries the kit_revision edge of a KitMember.
+func (c *KitMemberClient) QueryKitRevision(_m *KitMember) *KitRevisionQuery {
+	query := (&KitRevisionClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(kitmember.Table, kitmember.FieldID, id),
+			sqlgraph.To(kitrevision.Table, kitrevision.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, kitmember.KitRevisionTable, kitmember.KitRevisionColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryArtifactRevision queries the artifact_revision edge of a KitMember.
+func (c *KitMemberClient) QueryArtifactRevision(_m *KitMember) *KitArtifactRevisionQuery {
+	query := (&KitArtifactRevisionClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(kitmember.Table, kitmember.FieldID, id),
+			sqlgraph.To(kitartifactrevision.Table, kitartifactrevision.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, kitmember.ArtifactRevisionTable, kitmember.ArtifactRevisionColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
 // Hooks returns the client hooks.
 func (c *KitMemberClient) Hooks() []Hook {
-	return c.hooks.KitMember
+	hooks := c.hooks.KitMember
+	return append(hooks[:len(hooks):len(hooks)], kitmember.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -14014,9 +15289,26 @@ func (c *KitReviewDecisionClient) GetX(ctx context.Context, id string) *KitRevie
 	return obj
 }
 
+// QueryKitRevision queries the kit_revision edge of a KitReviewDecision.
+func (c *KitReviewDecisionClient) QueryKitRevision(_m *KitReviewDecision) *KitRevisionQuery {
+	query := (&KitRevisionClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(kitreviewdecision.Table, kitreviewdecision.FieldID, id),
+			sqlgraph.To(kitrevision.Table, kitrevision.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, kitreviewdecision.KitRevisionTable, kitreviewdecision.KitRevisionColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
 // Hooks returns the client hooks.
 func (c *KitReviewDecisionClient) Hooks() []Hook {
-	return c.hooks.KitReviewDecision
+	hooks := c.hooks.KitReviewDecision
+	return append(hooks[:len(hooks):len(hooks)], kitreviewdecision.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -14147,9 +15439,106 @@ func (c *KitRevisionClient) GetX(ctx context.Context, id string) *KitRevision {
 	return obj
 }
 
+// QueryKit queries the kit edge of a KitRevision.
+func (c *KitRevisionClient) QueryKit(_m *KitRevision) *ReleaseKitQuery {
+	query := (&ReleaseKitClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(kitrevision.Table, kitrevision.FieldID, id),
+			sqlgraph.To(releasekit.Table, releasekit.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, kitrevision.KitTable, kitrevision.KitColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryRelease queries the release edge of a KitRevision.
+func (c *KitRevisionClient) QueryRelease(_m *KitRevision) *ReleaseQuery {
+	query := (&ReleaseClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(kitrevision.Table, kitrevision.FieldID, id),
+			sqlgraph.To(release.Table, release.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, kitrevision.ReleaseTable, kitrevision.ReleaseColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryMembers queries the members edge of a KitRevision.
+func (c *KitRevisionClient) QueryMembers(_m *KitRevision) *KitMemberQuery {
+	query := (&KitMemberClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(kitrevision.Table, kitrevision.FieldID, id),
+			sqlgraph.To(kitmember.Table, kitmember.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, kitrevision.MembersTable, kitrevision.MembersColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QuerySourcePins queries the source_pins edge of a KitRevision.
+func (c *KitRevisionClient) QuerySourcePins(_m *KitRevision) *KitSourcePinQuery {
+	query := (&KitSourcePinClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(kitrevision.Table, kitrevision.FieldID, id),
+			sqlgraph.To(kitsourcepin.Table, kitsourcepin.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, kitrevision.SourcePinsTable, kitrevision.SourcePinsColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryReviewDecisions queries the review_decisions edge of a KitRevision.
+func (c *KitRevisionClient) QueryReviewDecisions(_m *KitRevision) *KitReviewDecisionQuery {
+	query := (&KitReviewDecisionClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(kitrevision.Table, kitrevision.FieldID, id),
+			sqlgraph.To(kitreviewdecision.Table, kitreviewdecision.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, kitrevision.ReviewDecisionsTable, kitrevision.ReviewDecisionsColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryExports queries the exports edge of a KitRevision.
+func (c *KitRevisionClient) QueryExports(_m *KitRevision) *KitExportQuery {
+	query := (&KitExportClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(kitrevision.Table, kitrevision.FieldID, id),
+			sqlgraph.To(kitexport.Table, kitexport.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, kitrevision.ExportsTable, kitrevision.ExportsColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
 // Hooks returns the client hooks.
 func (c *KitRevisionClient) Hooks() []Hook {
-	return c.hooks.KitRevision
+	hooks := c.hooks.KitRevision
+	return append(hooks[:len(hooks):len(hooks)], kitrevision.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -14280,9 +15669,42 @@ func (c *KitSourcePinClient) GetX(ctx context.Context, id string) *KitSourcePin 
 	return obj
 }
 
+// QueryKitRevision queries the kit_revision edge of a KitSourcePin.
+func (c *KitSourcePinClient) QueryKitRevision(_m *KitSourcePin) *KitRevisionQuery {
+	query := (&KitRevisionClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(kitsourcepin.Table, kitsourcepin.FieldID, id),
+			sqlgraph.To(kitrevision.Table, kitrevision.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, kitsourcepin.KitRevisionTable, kitsourcepin.KitRevisionColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QuerySource queries the source edge of a KitSourcePin.
+func (c *KitSourcePinClient) QuerySource(_m *KitSourcePin) *EvidenceSourceQuery {
+	query := (&EvidenceSourceClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(kitsourcepin.Table, kitsourcepin.FieldID, id),
+			sqlgraph.To(evidencesource.Table, evidencesource.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, kitsourcepin.SourceTable, kitsourcepin.SourceColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
 // Hooks returns the client hooks.
 func (c *KitSourcePinClient) Hooks() []Hook {
-	return c.hooks.KitSourcePin
+	hooks := c.hooks.KitSourcePin
+	return append(hooks[:len(hooks):len(hooks)], kitsourcepin.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -14415,7 +15837,8 @@ func (c *LaunchRunClient) GetX(ctx context.Context, id string) *LaunchRun {
 
 // Hooks returns the client hooks.
 func (c *LaunchRunClient) Hooks() []Hook {
-	return c.hooks.LaunchRun
+	hooks := c.hooks.LaunchRun
+	return append(hooks[:len(hooks):len(hooks)], launchrun.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -14548,7 +15971,8 @@ func (c *LaunchRunStepClient) GetX(ctx context.Context, id string) *LaunchRunSte
 
 // Hooks returns the client hooks.
 func (c *LaunchRunStepClient) Hooks() []Hook {
-	return c.hooks.LaunchRunStep
+	hooks := c.hooks.LaunchRunStep
+	return append(hooks[:len(hooks):len(hooks)], launchrunstep.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -14679,9 +16103,42 @@ func (c *MemberClient) GetX(ctx context.Context, id string) *Member {
 	return obj
 }
 
+// QueryOrganization queries the organization edge of a Member.
+func (c *MemberClient) QueryOrganization(_m *Member) *OrganizationQuery {
+	query := (&OrganizationClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(member.Table, member.FieldID, id),
+			sqlgraph.To(organization.Table, organization.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, member.OrganizationTable, member.OrganizationColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryUser queries the user edge of a Member.
+func (c *MemberClient) QueryUser(_m *Member) *UserQuery {
+	query := (&UserClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(member.Table, member.FieldID, id),
+			sqlgraph.To(user.Table, user.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, member.UserTable, member.UserColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
 // Hooks returns the client hooks.
 func (c *MemberClient) Hooks() []Hook {
-	return c.hooks.Member
+	hooks := c.hooks.Member
+	return append(hooks[:len(hooks):len(hooks)], member.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -14814,7 +16271,8 @@ func (c *OnboardingRunClient) GetX(ctx context.Context, id string) *OnboardingRu
 
 // Hooks returns the client hooks.
 func (c *OnboardingRunClient) Hooks() []Hook {
-	return c.hooks.OnboardingRun
+	hooks := c.hooks.OnboardingRun
+	return append(hooks[:len(hooks):len(hooks)], onboardingrun.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -14945,9 +16403,58 @@ func (c *OrganizationClient) GetX(ctx context.Context, id string) *Organization 
 	return obj
 }
 
+// QueryMembers queries the members edge of a Organization.
+func (c *OrganizationClient) QueryMembers(_m *Organization) *MemberQuery {
+	query := (&MemberClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(organization.Table, organization.FieldID, id),
+			sqlgraph.To(member.Table, member.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, organization.MembersTable, organization.MembersColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QuerySessions queries the sessions edge of a Organization.
+func (c *OrganizationClient) QuerySessions(_m *Organization) *SessionQuery {
+	query := (&SessionClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(organization.Table, organization.FieldID, id),
+			sqlgraph.To(session.Table, session.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, organization.SessionsTable, organization.SessionsColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryInvitations queries the invitations edge of a Organization.
+func (c *OrganizationClient) QueryInvitations(_m *Organization) *InvitationQuery {
+	query := (&InvitationClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(organization.Table, organization.FieldID, id),
+			sqlgraph.To(invitation.Table, invitation.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, organization.InvitationsTable, organization.InvitationsColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
 // Hooks returns the client hooks.
 func (c *OrganizationClient) Hooks() []Hook {
-	return c.hooks.Organization
+	hooks := c.hooks.Organization
+	return append(hooks[:len(hooks):len(hooks)], organization.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -15080,7 +16587,8 @@ func (c *OrganizationEnterpriseSettingsClient) GetX(ctx context.Context, id stri
 
 // Hooks returns the client hooks.
 func (c *OrganizationEnterpriseSettingsClient) Hooks() []Hook {
-	return c.hooks.OrganizationEnterpriseSettings
+	hooks := c.hooks.OrganizationEnterpriseSettings
+	return append(hooks[:len(hooks):len(hooks)], organizationenterprisesettings.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -15213,7 +16721,8 @@ func (c *OutboxEventClient) GetX(ctx context.Context, id string) *OutboxEvent {
 
 // Hooks returns the client hooks.
 func (c *OutboxEventClient) Hooks() []Hook {
-	return c.hooks.OutboxEvent
+	hooks := c.hooks.OutboxEvent
+	return append(hooks[:len(hooks):len(hooks)], outboxevent.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -15346,7 +16855,8 @@ func (c *PageKnowledgeClient) GetX(ctx context.Context, id string) *PageKnowledg
 
 // Hooks returns the client hooks.
 func (c *PageKnowledgeClient) Hooks() []Hook {
-	return c.hooks.PageKnowledge
+	hooks := c.hooks.PageKnowledge
+	return append(hooks[:len(hooks):len(hooks)], pageknowledge.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -15479,7 +16989,8 @@ func (c *PermissionGroupClient) GetX(ctx context.Context, id string) *Permission
 
 // Hooks returns the client hooks.
 func (c *PermissionGroupClient) Hooks() []Hook {
-	return c.hooks.PermissionGroup
+	hooks := c.hooks.PermissionGroup
+	return append(hooks[:len(hooks):len(hooks)], permissiongroup.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -15612,7 +17123,8 @@ func (c *PermissionGroupMemberClient) GetX(ctx context.Context, id string) *Perm
 
 // Hooks returns the client hooks.
 func (c *PermissionGroupMemberClient) Hooks() []Hook {
-	return c.hooks.PermissionGroupMember
+	hooks := c.hooks.PermissionGroupMember
+	return append(hooks[:len(hooks):len(hooks)], permissiongroupmember.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -15745,7 +17257,8 @@ func (c *PlatformAppConnectionClient) GetX(ctx context.Context, id string) *Plat
 
 // Hooks returns the client hooks.
 func (c *PlatformAppConnectionClient) Hooks() []Hook {
-	return c.hooks.PlatformAppConnection
+	hooks := c.hooks.PlatformAppConnection
+	return append(hooks[:len(hooks):len(hooks)], platformappconnection.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -15878,7 +17391,8 @@ func (c *PlatformAutoDMCampaignClient) GetX(ctx context.Context, id string) *Pla
 
 // Hooks returns the client hooks.
 func (c *PlatformAutoDMCampaignClient) Hooks() []Hook {
-	return c.hooks.PlatformAutoDMCampaign
+	hooks := c.hooks.PlatformAutoDMCampaign
+	return append(hooks[:len(hooks):len(hooks)], platformautodmcampaign.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -16011,7 +17525,8 @@ func (c *PlatformAutoDMDeliveryClient) GetX(ctx context.Context, id string) *Pla
 
 // Hooks returns the client hooks.
 func (c *PlatformAutoDMDeliveryClient) Hooks() []Hook {
-	return c.hooks.PlatformAutoDMDelivery
+	hooks := c.hooks.PlatformAutoDMDelivery
+	return append(hooks[:len(hooks):len(hooks)], platformautodmdelivery.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -16144,7 +17659,8 @@ func (c *PlatformAutoDMOptOutClient) GetX(ctx context.Context, id string) *Platf
 
 // Hooks returns the client hooks.
 func (c *PlatformAutoDMOptOutClient) Hooks() []Hook {
-	return c.hooks.PlatformAutoDMOptOut
+	hooks := c.hooks.PlatformAutoDMOptOut
+	return append(hooks[:len(hooks):len(hooks)], platformautodmoptout.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -16277,7 +17793,8 @@ func (c *PlatformAutoDMRecipientClient) GetX(ctx context.Context, id string) *Pl
 
 // Hooks returns the client hooks.
 func (c *PlatformAutoDMRecipientClient) Hooks() []Hook {
-	return c.hooks.PlatformAutoDMRecipient
+	hooks := c.hooks.PlatformAutoDMRecipient
+	return append(hooks[:len(hooks):len(hooks)], platformautodmrecipient.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -16410,7 +17927,8 @@ func (c *PlatformCaptureSecretClient) GetX(ctx context.Context, id string) *Plat
 
 // Hooks returns the client hooks.
 func (c *PlatformCaptureSecretClient) Hooks() []Hook {
-	return c.hooks.PlatformCaptureSecret
+	hooks := c.hooks.PlatformCaptureSecret
+	return append(hooks[:len(hooks):len(hooks)], platformcapturesecret.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -16543,7 +18061,8 @@ func (c *PlatformCreativeSetClient) GetX(ctx context.Context, id string) *Platfo
 
 // Hooks returns the client hooks.
 func (c *PlatformCreativeSetClient) Hooks() []Hook {
-	return c.hooks.PlatformCreativeSet
+	hooks := c.hooks.PlatformCreativeSet
+	return append(hooks[:len(hooks):len(hooks)], platformcreativeset.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -16676,7 +18195,8 @@ func (c *PlatformCreativeSetVersionClient) GetX(ctx context.Context, id string) 
 
 // Hooks returns the client hooks.
 func (c *PlatformCreativeSetVersionClient) Hooks() []Hook {
-	return c.hooks.PlatformCreativeSetVersion
+	hooks := c.hooks.PlatformCreativeSetVersion
+	return append(hooks[:len(hooks):len(hooks)], platformcreativesetversion.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -16809,7 +18329,8 @@ func (c *PlatformDraftImportClient) GetX(ctx context.Context, id string) *Platfo
 
 // Hooks returns the client hooks.
 func (c *PlatformDraftImportClient) Hooks() []Hook {
-	return c.hooks.PlatformDraftImport
+	hooks := c.hooks.PlatformDraftImport
+	return append(hooks[:len(hooks):len(hooks)], platformdraftimport.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -16942,7 +18463,8 @@ func (c *PlatformEnvironmentProfileClient) GetX(ctx context.Context, id string) 
 
 // Hooks returns the client hooks.
 func (c *PlatformEnvironmentProfileClient) Hooks() []Hook {
-	return c.hooks.PlatformEnvironmentProfile
+	hooks := c.hooks.PlatformEnvironmentProfile
+	return append(hooks[:len(hooks):len(hooks)], platformenvironmentprofile.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -17075,7 +18597,8 @@ func (c *PlatformFounderHubDeviceClient) GetX(ctx context.Context, id string) *P
 
 // Hooks returns the client hooks.
 func (c *PlatformFounderHubDeviceClient) Hooks() []Hook {
-	return c.hooks.PlatformFounderHubDevice
+	hooks := c.hooks.PlatformFounderHubDevice
+	return append(hooks[:len(hooks):len(hooks)], platformfounderhubdevice.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -17208,7 +18731,8 @@ func (c *PlatformFounderHubDeviceCommandClient) GetX(ctx context.Context, id str
 
 // Hooks returns the client hooks.
 func (c *PlatformFounderHubDeviceCommandClient) Hooks() []Hook {
-	return c.hooks.PlatformFounderHubDeviceCommand
+	hooks := c.hooks.PlatformFounderHubDeviceCommand
+	return append(hooks[:len(hooks):len(hooks)], platformfounderhubdevicecommand.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -17341,7 +18865,8 @@ func (c *PlatformFounderHubRevisionClient) GetX(ctx context.Context, id string) 
 
 // Hooks returns the client hooks.
 func (c *PlatformFounderHubRevisionClient) Hooks() []Hook {
-	return c.hooks.PlatformFounderHubRevision
+	hooks := c.hooks.PlatformFounderHubRevision
+	return append(hooks[:len(hooks):len(hooks)], platformfounderhubrevision.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -17474,7 +18999,8 @@ func (c *PlatformFounderHubSettingsClient) GetX(ctx context.Context, id string) 
 
 // Hooks returns the client hooks.
 func (c *PlatformFounderHubSettingsClient) Hooks() []Hook {
-	return c.hooks.PlatformFounderHubSettings
+	hooks := c.hooks.PlatformFounderHubSettings
+	return append(hooks[:len(hooks):len(hooks)], platformfounderhubsettings.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -17607,7 +19133,8 @@ func (c *PlatformFounderHubTemplateClient) GetX(ctx context.Context, id string) 
 
 // Hooks returns the client hooks.
 func (c *PlatformFounderHubTemplateClient) Hooks() []Hook {
-	return c.hooks.PlatformFounderHubTemplate
+	hooks := c.hooks.PlatformFounderHubTemplate
+	return append(hooks[:len(hooks):len(hooks)], platformfounderhubtemplate.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -17740,7 +19267,8 @@ func (c *PlatformFounderHubUserClient) GetX(ctx context.Context, id string) *Pla
 
 // Hooks returns the client hooks.
 func (c *PlatformFounderHubUserClient) Hooks() []Hook {
-	return c.hooks.PlatformFounderHubUser
+	hooks := c.hooks.PlatformFounderHubUser
+	return append(hooks[:len(hooks):len(hooks)], platformfounderhubuser.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -17873,7 +19401,8 @@ func (c *PlatformFounderHubWorkspaceClient) GetX(ctx context.Context, id string)
 
 // Hooks returns the client hooks.
 func (c *PlatformFounderHubWorkspaceClient) Hooks() []Hook {
-	return c.hooks.PlatformFounderHubWorkspace
+	hooks := c.hooks.PlatformFounderHubWorkspace
+	return append(hooks[:len(hooks):len(hooks)], platformfounderhubworkspace.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -18006,7 +19535,8 @@ func (c *PlatformNotificationDeliveryClient) GetX(ctx context.Context, id string
 
 // Hooks returns the client hooks.
 func (c *PlatformNotificationDeliveryClient) Hooks() []Hook {
-	return c.hooks.PlatformNotificationDelivery
+	hooks := c.hooks.PlatformNotificationDelivery
+	return append(hooks[:len(hooks):len(hooks)], platformnotificationdelivery.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -18139,7 +19669,8 @@ func (c *PlatformNotificationInboxClient) GetX(ctx context.Context, id string) *
 
 // Hooks returns the client hooks.
 func (c *PlatformNotificationInboxClient) Hooks() []Hook {
-	return c.hooks.PlatformNotificationInbox
+	hooks := c.hooks.PlatformNotificationInbox
+	return append(hooks[:len(hooks):len(hooks)], platformnotificationinbox.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -18272,7 +19803,8 @@ func (c *PlatformNotificationPolicyClient) GetX(ctx context.Context, id string) 
 
 // Hooks returns the client hooks.
 func (c *PlatformNotificationPolicyClient) Hooks() []Hook {
-	return c.hooks.PlatformNotificationPolicy
+	hooks := c.hooks.PlatformNotificationPolicy
+	return append(hooks[:len(hooks):len(hooks)], platformnotificationpolicy.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -18405,7 +19937,8 @@ func (c *PlatformNotificationPreferenceClient) GetX(ctx context.Context, id stri
 
 // Hooks returns the client hooks.
 func (c *PlatformNotificationPreferenceClient) Hooks() []Hook {
-	return c.hooks.PlatformNotificationPreference
+	hooks := c.hooks.PlatformNotificationPreference
+	return append(hooks[:len(hooks):len(hooks)], platformnotificationpreference.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -18538,7 +20071,8 @@ func (c *PlatformNotificationSeenActionClient) GetX(ctx context.Context, id stri
 
 // Hooks returns the client hooks.
 func (c *PlatformNotificationSeenActionClient) Hooks() []Hook {
-	return c.hooks.PlatformNotificationSeenAction
+	hooks := c.hooks.PlatformNotificationSeenAction
+	return append(hooks[:len(hooks):len(hooks)], platformnotificationseenaction.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -18671,7 +20205,8 @@ func (c *PlatformOAuthAccessTokenClient) GetX(ctx context.Context, id string) *P
 
 // Hooks returns the client hooks.
 func (c *PlatformOAuthAccessTokenClient) Hooks() []Hook {
-	return c.hooks.PlatformOAuthAccessToken
+	hooks := c.hooks.PlatformOAuthAccessToken
+	return append(hooks[:len(hooks):len(hooks)], platformoauthaccesstoken.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -18804,7 +20339,8 @@ func (c *PlatformOAuthClientClient) GetX(ctx context.Context, id string) *Platfo
 
 // Hooks returns the client hooks.
 func (c *PlatformOAuthClientClient) Hooks() []Hook {
-	return c.hooks.PlatformOAuthClient
+	hooks := c.hooks.PlatformOAuthClient
+	return append(hooks[:len(hooks):len(hooks)], platformoauthclient.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -18937,7 +20473,8 @@ func (c *PlatformOAuthConsentClient) GetX(ctx context.Context, id string) *Platf
 
 // Hooks returns the client hooks.
 func (c *PlatformOAuthConsentClient) Hooks() []Hook {
-	return c.hooks.PlatformOAuthConsent
+	hooks := c.hooks.PlatformOAuthConsent
+	return append(hooks[:len(hooks):len(hooks)], platformoauthconsent.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -19070,7 +20607,8 @@ func (c *PlatformOAuthJWKClient) GetX(ctx context.Context, id string) *PlatformO
 
 // Hooks returns the client hooks.
 func (c *PlatformOAuthJWKClient) Hooks() []Hook {
-	return c.hooks.PlatformOAuthJWK
+	hooks := c.hooks.PlatformOAuthJWK
+	return append(hooks[:len(hooks):len(hooks)], platformoauthjwk.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -19203,7 +20741,8 @@ func (c *PlatformOAuthRefreshTokenClient) GetX(ctx context.Context, id string) *
 
 // Hooks returns the client hooks.
 func (c *PlatformOAuthRefreshTokenClient) Hooks() []Hook {
-	return c.hooks.PlatformOAuthRefreshToken
+	hooks := c.hooks.PlatformOAuthRefreshToken
+	return append(hooks[:len(hooks):len(hooks)], platformoauthrefreshtoken.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -19336,7 +20875,8 @@ func (c *PlatformSignupSourceClient) GetX(ctx context.Context, id string) *Platf
 
 // Hooks returns the client hooks.
 func (c *PlatformSignupSourceClient) Hooks() []Hook {
-	return c.hooks.PlatformSignupSource
+	hooks := c.hooks.PlatformSignupSource
+	return append(hooks[:len(hooks):len(hooks)], platformsignupsource.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -19469,7 +21009,8 @@ func (c *PlatformSlackConnectionClient) GetX(ctx context.Context, id string) *Pl
 
 // Hooks returns the client hooks.
 func (c *PlatformSlackConnectionClient) Hooks() []Hook {
-	return c.hooks.PlatformSlackConnection
+	hooks := c.hooks.PlatformSlackConnection
+	return append(hooks[:len(hooks):len(hooks)], platformslackconnection.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -19602,7 +21143,8 @@ func (c *PlatformSlackInstallationClient) GetX(ctx context.Context, id string) *
 
 // Hooks returns the client hooks.
 func (c *PlatformSlackInstallationClient) Hooks() []Hook {
-	return c.hooks.PlatformSlackInstallation
+	hooks := c.hooks.PlatformSlackInstallation
+	return append(hooks[:len(hooks):len(hooks)], platformslackinstallation.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -19735,7 +21277,8 @@ func (c *PlatformSlackPacingClient) GetX(ctx context.Context, id string) *Platfo
 
 // Hooks returns the client hooks.
 func (c *PlatformSlackPacingClient) Hooks() []Hook {
-	return c.hooks.PlatformSlackPacing
+	hooks := c.hooks.PlatformSlackPacing
+	return append(hooks[:len(hooks):len(hooks)], platformslackpacing.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -19868,7 +21411,8 @@ func (c *PlatformSlackPersonalConnectionClient) GetX(ctx context.Context, id str
 
 // Hooks returns the client hooks.
 func (c *PlatformSlackPersonalConnectionClient) Hooks() []Hook {
-	return c.hooks.PlatformSlackPersonalConnection
+	hooks := c.hooks.PlatformSlackPersonalConnection
+	return append(hooks[:len(hooks):len(hooks)], platformslackpersonalconnection.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -20001,7 +21545,8 @@ func (c *PlatformSocialMentionClient) GetX(ctx context.Context, id string) *Plat
 
 // Hooks returns the client hooks.
 func (c *PlatformSocialMentionClient) Hooks() []Hook {
-	return c.hooks.PlatformSocialMention
+	hooks := c.hooks.PlatformSocialMention
+	return append(hooks[:len(hooks):len(hooks)], platformsocialmention.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -20134,7 +21679,8 @@ func (c *PlatformSocialObservationClient) GetX(ctx context.Context, id string) *
 
 // Hooks returns the client hooks.
 func (c *PlatformSocialObservationClient) Hooks() []Hook {
-	return c.hooks.PlatformSocialObservation
+	hooks := c.hooks.PlatformSocialObservation
+	return append(hooks[:len(hooks):len(hooks)], platformsocialobservation.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -20267,7 +21813,8 @@ func (c *PlatformWorkspaceCreationClient) GetX(ctx context.Context, id string) *
 
 // Hooks returns the client hooks.
 func (c *PlatformWorkspaceCreationClient) Hooks() []Hook {
-	return c.hooks.PlatformWorkspaceCreation
+	hooks := c.hooks.PlatformWorkspaceCreation
+	return append(hooks[:len(hooks):len(hooks)], platformworkspacecreation.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -20400,7 +21947,8 @@ func (c *PostAutomationRunClient) GetX(ctx context.Context, id string) *PostAuto
 
 // Hooks returns the client hooks.
 func (c *PostAutomationRunClient) Hooks() []Hook {
-	return c.hooks.PostAutomationRun
+	hooks := c.hooks.PostAutomationRun
+	return append(hooks[:len(hooks):len(hooks)], postautomationrun.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -20533,7 +22081,8 @@ func (c *PostDeletionClient) GetX(ctx context.Context, id string) *PostDeletion 
 
 // Hooks returns the client hooks.
 func (c *PostDeletionClient) Hooks() []Hook {
-	return c.hooks.PostDeletion
+	hooks := c.hooks.PostDeletion
+	return append(hooks[:len(hooks):len(hooks)], postdeletion.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -20666,7 +22215,8 @@ func (c *PrivateRunnerNodeClient) GetX(ctx context.Context, id string) *PrivateR
 
 // Hooks returns the client hooks.
 func (c *PrivateRunnerNodeClient) Hooks() []Hook {
-	return c.hooks.PrivateRunnerNode
+	hooks := c.hooks.PrivateRunnerNode
+	return append(hooks[:len(hooks):len(hooks)], privaterunnernode.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -20799,7 +22349,8 @@ func (c *ProductProfileClient) GetX(ctx context.Context, id string) *ProductProf
 
 // Hooks returns the client hooks.
 func (c *ProductProfileClient) Hooks() []Hook {
-	return c.hooks.ProductProfile
+	hooks := c.hooks.ProductProfile
+	return append(hooks[:len(hooks):len(hooks)], productprofile.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -20930,9 +22481,58 @@ func (c *ProductSurfaceClient) GetX(ctx context.Context, id string) *ProductSurf
 	return obj
 }
 
+// QueryReleases queries the releases edge of a ProductSurface.
+func (c *ProductSurfaceClient) QueryReleases(_m *ProductSurface) *ReleaseQuery {
+	query := (&ReleaseClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(productsurface.Table, productsurface.FieldID, id),
+			sqlgraph.To(release.Table, release.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, productsurface.ReleasesTable, productsurface.ReleasesColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryCampaigns queries the campaigns edge of a ProductSurface.
+func (c *ProductSurfaceClient) QueryCampaigns(_m *ProductSurface) *CampaignQuery {
+	query := (&CampaignClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(productsurface.Table, productsurface.FieldID, id),
+			sqlgraph.To(campaign.Table, campaign.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, productsurface.CampaignsTable, productsurface.CampaignsColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryCaptures queries the captures edge of a ProductSurface.
+func (c *ProductSurfaceClient) QueryCaptures(_m *ProductSurface) *SurfaceCaptureQuery {
+	query := (&SurfaceCaptureClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(productsurface.Table, productsurface.FieldID, id),
+			sqlgraph.To(surfacecapture.Table, surfacecapture.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, productsurface.CapturesTable, productsurface.CapturesColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
 // Hooks returns the client hooks.
 func (c *ProductSurfaceClient) Hooks() []Hook {
-	return c.hooks.ProductSurface
+	hooks := c.hooks.ProductSurface
+	return append(hooks[:len(hooks):len(hooks)], productsurface.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -21065,7 +22665,8 @@ func (c *ProjectClient) GetX(ctx context.Context, id string) *Project {
 
 // Hooks returns the client hooks.
 func (c *ProjectClient) Hooks() []Hook {
-	return c.hooks.Project
+	hooks := c.hooks.Project
+	return append(hooks[:len(hooks):len(hooks)], project.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -21198,7 +22799,8 @@ func (c *ProjectVersionClient) GetX(ctx context.Context, id string) *ProjectVers
 
 // Hooks returns the client hooks.
 func (c *ProjectVersionClient) Hooks() []Hook {
-	return c.hooks.ProjectVersion
+	hooks := c.hooks.ProjectVersion
+	return append(hooks[:len(hooks):len(hooks)], projectversion.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -21347,7 +22949,8 @@ func (c *PublicationAttemptClient) QueryScheduledPost(_m *PublicationAttempt) *S
 
 // Hooks returns the client hooks.
 func (c *PublicationAttemptClient) Hooks() []Hook {
-	return c.hooks.PublicationAttempt
+	hooks := c.hooks.PublicationAttempt
+	return append(hooks[:len(hooks):len(hooks)], publicationattempt.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -21480,7 +23083,8 @@ func (c *ReadinessCommandReceiptClient) GetX(ctx context.Context, id string) *Re
 
 // Hooks returns the client hooks.
 func (c *ReadinessCommandReceiptClient) Hooks() []Hook {
-	return c.hooks.ReadinessCommandReceipt
+	hooks := c.hooks.ReadinessCommandReceipt
+	return append(hooks[:len(hooks):len(hooks)], readinesscommandreceipt.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -21611,9 +23215,138 @@ func (c *ReleaseClient) GetX(ctx context.Context, id string) *Release {
 	return obj
 }
 
+// QueryProductSurface queries the product_surface edge of a Release.
+func (c *ReleaseClient) QueryProductSurface(_m *Release) *ProductSurfaceQuery {
+	query := (&ProductSurfaceClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(release.Table, release.FieldID, id),
+			sqlgraph.To(productsurface.Table, productsurface.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, release.ProductSurfaceTable, release.ProductSurfaceColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryCampaigns queries the campaigns edge of a Release.
+func (c *ReleaseClient) QueryCampaigns(_m *Release) *CampaignQuery {
+	query := (&CampaignClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(release.Table, release.FieldID, id),
+			sqlgraph.To(campaign.Table, campaign.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, release.CampaignsTable, release.CampaignsColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryCreativeVariants queries the creative_variants edge of a Release.
+func (c *ReleaseClient) QueryCreativeVariants(_m *Release) *CreativeVariantQuery {
+	query := (&CreativeVariantClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(release.Table, release.FieldID, id),
+			sqlgraph.To(creativevariant.Table, creativevariant.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, release.CreativeVariantsTable, release.CreativeVariantsColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryContentDrafts queries the content_drafts edge of a Release.
+func (c *ReleaseClient) QueryContentDrafts(_m *Release) *ContentDraftQuery {
+	query := (&ContentDraftClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(release.Table, release.FieldID, id),
+			sqlgraph.To(contentdraft.Table, contentdraft.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, release.ContentDraftsTable, release.ContentDraftsColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryEvidence queries the evidence edge of a Release.
+func (c *ReleaseClient) QueryEvidence(_m *Release) *ReleaseEvidenceQuery {
+	query := (&ReleaseEvidenceClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(release.Table, release.FieldID, id),
+			sqlgraph.To(releaseevidence.Table, releaseevidence.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, release.EvidenceTable, release.EvidenceColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryClaims queries the claims edge of a Release.
+func (c *ReleaseClient) QueryClaims(_m *Release) *ReleaseClaimQuery {
+	query := (&ReleaseClaimClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(release.Table, release.FieldID, id),
+			sqlgraph.To(releaseclaim.Table, releaseclaim.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, release.ClaimsTable, release.ClaimsColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryReleaseKit queries the release_kit edge of a Release.
+func (c *ReleaseClient) QueryReleaseKit(_m *Release) *ReleaseKitQuery {
+	query := (&ReleaseKitClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(release.Table, release.FieldID, id),
+			sqlgraph.To(releasekit.Table, releasekit.FieldID),
+			sqlgraph.Edge(sqlgraph.O2O, false, release.ReleaseKitTable, release.ReleaseKitColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryKitRevisions queries the kit_revisions edge of a Release.
+func (c *ReleaseClient) QueryKitRevisions(_m *Release) *KitRevisionQuery {
+	query := (&KitRevisionClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(release.Table, release.FieldID, id),
+			sqlgraph.To(kitrevision.Table, kitrevision.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, release.KitRevisionsTable, release.KitRevisionsColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
 // Hooks returns the client hooks.
 func (c *ReleaseClient) Hooks() []Hook {
-	return c.hooks.Release
+	hooks := c.hooks.Release
+	return append(hooks[:len(hooks):len(hooks)], release.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -21746,7 +23479,8 @@ func (c *ReleaseAutomationClient) GetX(ctx context.Context, id string) *ReleaseA
 
 // Hooks returns the client hooks.
 func (c *ReleaseAutomationClient) Hooks() []Hook {
-	return c.hooks.ReleaseAutomation
+	hooks := c.hooks.ReleaseAutomation
+	return append(hooks[:len(hooks):len(hooks)], entreleaseautomation.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -21879,7 +23613,8 @@ func (c *ReleaseAutomationExecutorClient) GetX(ctx context.Context, id string) *
 
 // Hooks returns the client hooks.
 func (c *ReleaseAutomationExecutorClient) Hooks() []Hook {
-	return c.hooks.ReleaseAutomationExecutor
+	hooks := c.hooks.ReleaseAutomationExecutor
+	return append(hooks[:len(hooks):len(hooks)], releaseautomationexecutor.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -22012,7 +23747,8 @@ func (c *ReleaseAutomationNodeClient) GetX(ctx context.Context, id string) *Rele
 
 // Hooks returns the client hooks.
 func (c *ReleaseAutomationNodeClient) Hooks() []Hook {
-	return c.hooks.ReleaseAutomationNode
+	hooks := c.hooks.ReleaseAutomationNode
+	return append(hooks[:len(hooks):len(hooks)], releaseautomationnode.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -22145,7 +23881,8 @@ func (c *ReleaseAutomationRunClient) GetX(ctx context.Context, id string) *Relea
 
 // Hooks returns the client hooks.
 func (c *ReleaseAutomationRunClient) Hooks() []Hook {
-	return c.hooks.ReleaseAutomationRun
+	hooks := c.hooks.ReleaseAutomationRun
+	return append(hooks[:len(hooks):len(hooks)], releaseautomationrun.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -22278,7 +24015,8 @@ func (c *ReleaseAutomationVersionClient) GetX(ctx context.Context, id string) *R
 
 // Hooks returns the client hooks.
 func (c *ReleaseAutomationVersionClient) Hooks() []Hook {
-	return c.hooks.ReleaseAutomationVersion
+	hooks := c.hooks.ReleaseAutomationVersion
+	return append(hooks[:len(hooks):len(hooks)], releaseautomationversion.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -22409,9 +24147,58 @@ func (c *ReleaseClaimClient) GetX(ctx context.Context, id string) *ReleaseClaim 
 	return obj
 }
 
+// QueryRelease queries the release edge of a ReleaseClaim.
+func (c *ReleaseClaimClient) QueryRelease(_m *ReleaseClaim) *ReleaseQuery {
+	query := (&ReleaseClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(releaseclaim.Table, releaseclaim.FieldID, id),
+			sqlgraph.To(release.Table, release.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, releaseclaim.ReleaseTable, releaseclaim.ReleaseColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryVersions queries the versions edge of a ReleaseClaim.
+func (c *ReleaseClaimClient) QueryVersions(_m *ReleaseClaim) *ReleaseClaimVersionQuery {
+	query := (&ReleaseClaimVersionClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(releaseclaim.Table, releaseclaim.FieldID, id),
+			sqlgraph.To(releaseclaimversion.Table, releaseclaimversion.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, releaseclaim.VersionsTable, releaseclaim.VersionsColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryKitArtifactClaims queries the kit_artifact_claims edge of a ReleaseClaim.
+func (c *ReleaseClaimClient) QueryKitArtifactClaims(_m *ReleaseClaim) *KitArtifactClaimQuery {
+	query := (&KitArtifactClaimClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(releaseclaim.Table, releaseclaim.FieldID, id),
+			sqlgraph.To(kitartifactclaim.Table, kitartifactclaim.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, releaseclaim.KitArtifactClaimsTable, releaseclaim.KitArtifactClaimsColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
 // Hooks returns the client hooks.
 func (c *ReleaseClaimClient) Hooks() []Hook {
-	return c.hooks.ReleaseClaim
+	hooks := c.hooks.ReleaseClaim
+	return append(hooks[:len(hooks):len(hooks)], releaseclaim.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -22542,9 +24329,74 @@ func (c *ReleaseClaimVersionClient) GetX(ctx context.Context, id string) *Releas
 	return obj
 }
 
+// QueryClaim queries the claim edge of a ReleaseClaimVersion.
+func (c *ReleaseClaimVersionClient) QueryClaim(_m *ReleaseClaimVersion) *ReleaseClaimQuery {
+	query := (&ReleaseClaimClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(releaseclaimversion.Table, releaseclaimversion.FieldID, id),
+			sqlgraph.To(releaseclaim.Table, releaseclaim.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, releaseclaimversion.ClaimTable, releaseclaimversion.ClaimColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QuerySupportSets queries the support_sets edge of a ReleaseClaimVersion.
+func (c *ReleaseClaimVersionClient) QuerySupportSets(_m *ReleaseClaimVersion) *ClaimSupportSetQuery {
+	query := (&ClaimSupportSetClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(releaseclaimversion.Table, releaseclaimversion.FieldID, id),
+			sqlgraph.To(claimsupportset.Table, claimsupportset.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, releaseclaimversion.SupportSetsTable, releaseclaimversion.SupportSetsColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryVerifications queries the verifications edge of a ReleaseClaimVersion.
+func (c *ReleaseClaimVersionClient) QueryVerifications(_m *ReleaseClaimVersion) *ClaimVerificationQuery {
+	query := (&ClaimVerificationClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(releaseclaimversion.Table, releaseclaimversion.FieldID, id),
+			sqlgraph.To(claimverification.Table, claimverification.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, releaseclaimversion.VerificationsTable, releaseclaimversion.VerificationsColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryKitArtifactClaims queries the kit_artifact_claims edge of a ReleaseClaimVersion.
+func (c *ReleaseClaimVersionClient) QueryKitArtifactClaims(_m *ReleaseClaimVersion) *KitArtifactClaimQuery {
+	query := (&KitArtifactClaimClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(releaseclaimversion.Table, releaseclaimversion.FieldID, id),
+			sqlgraph.To(kitartifactclaim.Table, kitartifactclaim.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, releaseclaimversion.KitArtifactClaimsTable, releaseclaimversion.KitArtifactClaimsColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
 // Hooks returns the client hooks.
 func (c *ReleaseClaimVersionClient) Hooks() []Hook {
-	return c.hooks.ReleaseClaimVersion
+	hooks := c.hooks.ReleaseClaimVersion
+	return append(hooks[:len(hooks):len(hooks)], releaseclaimversion.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -22677,7 +24529,8 @@ func (c *ReleaseDocumentClient) GetX(ctx context.Context, id string) *ReleaseDoc
 
 // Hooks returns the client hooks.
 func (c *ReleaseDocumentClient) Hooks() []Hook {
-	return c.hooks.ReleaseDocument
+	hooks := c.hooks.ReleaseDocument
+	return append(hooks[:len(hooks):len(hooks)], releasedocument.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -22808,9 +24661,42 @@ func (c *ReleaseEvidenceClient) GetX(ctx context.Context, id string) *ReleaseEvi
 	return obj
 }
 
+// QueryRelease queries the release edge of a ReleaseEvidence.
+func (c *ReleaseEvidenceClient) QueryRelease(_m *ReleaseEvidence) *ReleaseQuery {
+	query := (&ReleaseClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(releaseevidence.Table, releaseevidence.FieldID, id),
+			sqlgraph.To(release.Table, release.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, releaseevidence.ReleaseTable, releaseevidence.ReleaseColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryEvidenceVersion queries the evidence_version edge of a ReleaseEvidence.
+func (c *ReleaseEvidenceClient) QueryEvidenceVersion(_m *ReleaseEvidence) *EvidenceVersionQuery {
+	query := (&EvidenceVersionClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(releaseevidence.Table, releaseevidence.FieldID, id),
+			sqlgraph.To(evidenceversion.Table, evidenceversion.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, releaseevidence.EvidenceVersionTable, releaseevidence.EvidenceVersionColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
 // Hooks returns the client hooks.
 func (c *ReleaseEvidenceClient) Hooks() []Hook {
-	return c.hooks.ReleaseEvidence
+	hooks := c.hooks.ReleaseEvidence
+	return append(hooks[:len(hooks):len(hooks)], releaseevidence.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -22941,9 +24827,74 @@ func (c *ReleaseKitClient) GetX(ctx context.Context, id string) *ReleaseKit {
 	return obj
 }
 
+// QueryRelease queries the release edge of a ReleaseKit.
+func (c *ReleaseKitClient) QueryRelease(_m *ReleaseKit) *ReleaseQuery {
+	query := (&ReleaseClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(releasekit.Table, releasekit.FieldID, id),
+			sqlgraph.To(release.Table, release.FieldID),
+			sqlgraph.Edge(sqlgraph.O2O, true, releasekit.ReleaseTable, releasekit.ReleaseColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryRevisions queries the revisions edge of a ReleaseKit.
+func (c *ReleaseKitClient) QueryRevisions(_m *ReleaseKit) *KitRevisionQuery {
+	query := (&KitRevisionClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(releasekit.Table, releasekit.FieldID, id),
+			sqlgraph.To(kitrevision.Table, kitrevision.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, releasekit.RevisionsTable, releasekit.RevisionsColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryCurrentRevision queries the current_revision edge of a ReleaseKit.
+func (c *ReleaseKitClient) QueryCurrentRevision(_m *ReleaseKit) *KitRevisionQuery {
+	query := (&KitRevisionClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(releasekit.Table, releasekit.FieldID, id),
+			sqlgraph.To(kitrevision.Table, kitrevision.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, false, releasekit.CurrentRevisionTable, releasekit.CurrentRevisionColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryApprovedRevision queries the approved_revision edge of a ReleaseKit.
+func (c *ReleaseKitClient) QueryApprovedRevision(_m *ReleaseKit) *KitRevisionQuery {
+	query := (&KitRevisionClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(releasekit.Table, releasekit.FieldID, id),
+			sqlgraph.To(kitrevision.Table, kitrevision.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, false, releasekit.ApprovedRevisionTable, releasekit.ApprovedRevisionColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
 // Hooks returns the client hooks.
 func (c *ReleaseKitClient) Hooks() []Hook {
-	return c.hooks.ReleaseKit
+	hooks := c.hooks.ReleaseKit
+	return append(hooks[:len(hooks):len(hooks)], releasekit.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -23076,7 +25027,8 @@ func (c *ReleaseLineageClient) GetX(ctx context.Context, id string) *ReleaseLine
 
 // Hooks returns the client hooks.
 func (c *ReleaseLineageClient) Hooks() []Hook {
-	return c.hooks.ReleaseLineage
+	hooks := c.hooks.ReleaseLineage
+	return append(hooks[:len(hooks):len(hooks)], releaselineage.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -23209,7 +25161,8 @@ func (c *ReleaseLineageBindingClient) GetX(ctx context.Context, id string) *Rele
 
 // Hooks returns the client hooks.
 func (c *ReleaseLineageBindingClient) Hooks() []Hook {
-	return c.hooks.ReleaseLineageBinding
+	hooks := c.hooks.ReleaseLineageBinding
+	return append(hooks[:len(hooks):len(hooks)], releaselineagebinding.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -23342,7 +25295,8 @@ func (c *ReleaseQualificationClient) GetX(ctx context.Context, id string) *Relea
 
 // Hooks returns the client hooks.
 func (c *ReleaseQualificationClient) Hooks() []Hook {
-	return c.hooks.ReleaseQualification
+	hooks := c.hooks.ReleaseQualification
+	return append(hooks[:len(hooks):len(hooks)], releasequalification.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -23475,7 +25429,8 @@ func (c *ReleaseQualificationAssetClient) GetX(ctx context.Context, id string) *
 
 // Hooks returns the client hooks.
 func (c *ReleaseQualificationAssetClient) Hooks() []Hook {
-	return c.hooks.ReleaseQualificationAsset
+	hooks := c.hooks.ReleaseQualificationAsset
+	return append(hooks[:len(hooks):len(hooks)], releasequalificationasset.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -23608,7 +25563,8 @@ func (c *ReleaseQualificationDecisionClient) GetX(ctx context.Context, id string
 
 // Hooks returns the client hooks.
 func (c *ReleaseQualificationDecisionClient) Hooks() []Hook {
-	return c.hooks.ReleaseQualificationDecision
+	hooks := c.hooks.ReleaseQualificationDecision
+	return append(hooks[:len(hooks):len(hooks)], releasequalificationdecision.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -23741,7 +25697,8 @@ func (c *ReleaseQualificationSourceClient) GetX(ctx context.Context, id string) 
 
 // Hooks returns the client hooks.
 func (c *ReleaseQualificationSourceClient) Hooks() []Hook {
-	return c.hooks.ReleaseQualificationSource
+	hooks := c.hooks.ReleaseQualificationSource
+	return append(hooks[:len(hooks):len(hooks)], releasequalificationsource.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -23874,7 +25831,8 @@ func (c *ReleaseReadinessClient) GetX(ctx context.Context, id string) *ReleaseRe
 
 // Hooks returns the client hooks.
 func (c *ReleaseReadinessClient) Hooks() []Hook {
-	return c.hooks.ReleaseReadiness
+	hooks := c.hooks.ReleaseReadiness
+	return append(hooks[:len(hooks):len(hooks)], releasereadiness.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -24007,7 +25965,8 @@ func (c *ReleaseSourceBindingClient) GetX(ctx context.Context, id string) *Relea
 
 // Hooks returns the client hooks.
 func (c *ReleaseSourceBindingClient) Hooks() []Hook {
-	return c.hooks.ReleaseSourceBinding
+	hooks := c.hooks.ReleaseSourceBinding
+	return append(hooks[:len(hooks):len(hooks)], releasesourcebinding.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -24140,7 +26099,8 @@ func (c *ReleaseSourceEventClient) GetX(ctx context.Context, id string) *Release
 
 // Hooks returns the client hooks.
 func (c *ReleaseSourceEventClient) Hooks() []Hook {
-	return c.hooks.ReleaseSourceEvent
+	hooks := c.hooks.ReleaseSourceEvent
+	return append(hooks[:len(hooks):len(hooks)], releasesourceevent.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -24273,7 +26233,8 @@ func (c *ReleaseSourceObservationClient) GetX(ctx context.Context, id string) *R
 
 // Hooks returns the client hooks.
 func (c *ReleaseSourceObservationClient) Hooks() []Hook {
-	return c.hooks.ReleaseSourceObservation
+	hooks := c.hooks.ReleaseSourceObservation
+	return append(hooks[:len(hooks):len(hooks)], releasesourceobservation.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -24406,7 +26367,8 @@ func (c *ReleaseSpecClient) GetX(ctx context.Context, id string) *ReleaseSpec {
 
 // Hooks returns the client hooks.
 func (c *ReleaseSpecClient) Hooks() []Hook {
-	return c.hooks.ReleaseSpec
+	hooks := c.hooks.ReleaseSpec
+	return append(hooks[:len(hooks):len(hooks)], releasespec.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -24553,6 +26515,70 @@ func (c *ScheduledPostClient) QueryChannelConnection(_m *ScheduledPost) *Channel
 	return query
 }
 
+// QuerySocialSet queries the social_set edge of a ScheduledPost.
+func (c *ScheduledPostClient) QuerySocialSet(_m *ScheduledPost) *SocialSetQuery {
+	query := (&SocialSetClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(scheduledpost.Table, scheduledpost.FieldID, id),
+			sqlgraph.To(socialset.Table, socialset.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, scheduledpost.SocialSetTable, scheduledpost.SocialSetColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryContentDraft queries the content_draft edge of a ScheduledPost.
+func (c *ScheduledPostClient) QueryContentDraft(_m *ScheduledPost) *ContentDraftQuery {
+	query := (&ContentDraftClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(scheduledpost.Table, scheduledpost.FieldID, id),
+			sqlgraph.To(contentdraft.Table, contentdraft.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, scheduledpost.ContentDraftTable, scheduledpost.ContentDraftColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryVariant queries the variant edge of a ScheduledPost.
+func (c *ScheduledPostClient) QueryVariant(_m *ScheduledPost) *CreativeVariantQuery {
+	query := (&CreativeVariantClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(scheduledpost.Table, scheduledpost.FieldID, id),
+			sqlgraph.To(creativevariant.Table, creativevariant.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, scheduledpost.VariantTable, scheduledpost.VariantColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryAsset queries the asset edge of a ScheduledPost.
+func (c *ScheduledPostClient) QueryAsset(_m *ScheduledPost) *AssetQuery {
+	query := (&AssetClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(scheduledpost.Table, scheduledpost.FieldID, id),
+			sqlgraph.To(asset.Table, asset.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, scheduledpost.AssetTable, scheduledpost.AssetColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
 // QueryAttempts queries the attempts edge of a ScheduledPost.
 func (c *ScheduledPostClient) QueryAttempts(_m *ScheduledPost) *PublicationAttemptQuery {
 	query := (&PublicationAttemptClient{config: c.config}).Query()
@@ -24569,9 +26595,26 @@ func (c *ScheduledPostClient) QueryAttempts(_m *ScheduledPost) *PublicationAttem
 	return query
 }
 
+// QueryCampaignPost queries the campaign_post edge of a ScheduledPost.
+func (c *ScheduledPostClient) QueryCampaignPost(_m *ScheduledPost) *CampaignPostQuery {
+	query := (&CampaignPostClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(scheduledpost.Table, scheduledpost.FieldID, id),
+			sqlgraph.To(campaignpost.Table, campaignpost.FieldID),
+			sqlgraph.Edge(sqlgraph.O2O, false, scheduledpost.CampaignPostTable, scheduledpost.CampaignPostColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
 // Hooks returns the client hooks.
 func (c *ScheduledPostClient) Hooks() []Hook {
-	return c.hooks.ScheduledPost
+	hooks := c.hooks.ScheduledPost
+	return append(hooks[:len(hooks):len(hooks)], scheduledpost.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -24704,7 +26747,8 @@ func (c *ScreenshotCacheClient) GetX(ctx context.Context, id string) *Screenshot
 
 // Hooks returns the client hooks.
 func (c *ScreenshotCacheClient) Hooks() []Hook {
-	return c.hooks.ScreenshotCache
+	hooks := c.hooks.ScreenshotCache
+	return append(hooks[:len(hooks):len(hooks)], screenshotcache.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -24835,9 +26879,42 @@ func (c *SessionClient) GetX(ctx context.Context, id string) *Session {
 	return obj
 }
 
+// QueryUser queries the user edge of a Session.
+func (c *SessionClient) QueryUser(_m *Session) *UserQuery {
+	query := (&UserClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(session.Table, session.FieldID, id),
+			sqlgraph.To(user.Table, user.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, session.UserTable, session.UserColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryActiveOrganization queries the active_organization edge of a Session.
+func (c *SessionClient) QueryActiveOrganization(_m *Session) *OrganizationQuery {
+	query := (&OrganizationClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(session.Table, session.FieldID, id),
+			sqlgraph.To(organization.Table, organization.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, session.ActiveOrganizationTable, session.ActiveOrganizationColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
 // Hooks returns the client hooks.
 func (c *SessionClient) Hooks() []Hook {
-	return c.hooks.Session
+	hooks := c.hooks.Session
+	return append(hooks[:len(hooks):len(hooks)], session.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -24970,7 +27047,8 @@ func (c *ShareLinkClient) GetX(ctx context.Context, id string) *ShareLink {
 
 // Hooks returns the client hooks.
 func (c *ShareLinkClient) Hooks() []Hook {
-	return c.hooks.ShareLink
+	hooks := c.hooks.ShareLink
+	return append(hooks[:len(hooks):len(hooks)], sharelink.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -25103,7 +27181,8 @@ func (c *ShortLinkClient) GetX(ctx context.Context, id string) *ShortLink {
 
 // Hooks returns the client hooks.
 func (c *ShortLinkClient) Hooks() []Hook {
-	return c.hooks.ShortLink
+	hooks := c.hooks.ShortLink
+	return append(hooks[:len(hooks):len(hooks)], shortlink.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -25236,7 +27315,8 @@ func (c *SocialInboxReplyClient) GetX(ctx context.Context, id string) *SocialInb
 
 // Hooks returns the client hooks.
 func (c *SocialInboxReplyClient) Hooks() []Hook {
-	return c.hooks.SocialInboxReply
+	hooks := c.hooks.SocialInboxReply
+	return append(hooks[:len(hooks):len(hooks)], socialinboxreply.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -25369,7 +27449,8 @@ func (c *SocialOAuthStartClient) GetX(ctx context.Context, id string) *SocialOAu
 
 // Hooks returns the client hooks.
 func (c *SocialOAuthStartClient) Hooks() []Hook {
-	return c.hooks.SocialOAuthStart
+	hooks := c.hooks.SocialOAuthStart
+	return append(hooks[:len(hooks):len(hooks)], socialoauthstart.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -25500,9 +27581,106 @@ func (c *SocialSetClient) GetX(ctx context.Context, id string) *SocialSet {
 	return obj
 }
 
+// QueryChannelConnections queries the channel_connections edge of a SocialSet.
+func (c *SocialSetClient) QueryChannelConnections(_m *SocialSet) *ChannelConnectionQuery {
+	query := (&ChannelConnectionClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(socialset.Table, socialset.FieldID, id),
+			sqlgraph.To(channelconnection.Table, channelconnection.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, socialset.ChannelConnectionsTable, socialset.ChannelConnectionsColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryScheduledPosts queries the scheduled_posts edge of a SocialSet.
+func (c *SocialSetClient) QueryScheduledPosts(_m *SocialSet) *ScheduledPostQuery {
+	query := (&ScheduledPostClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(socialset.Table, socialset.FieldID, id),
+			sqlgraph.To(scheduledpost.Table, scheduledpost.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, socialset.ScheduledPostsTable, socialset.ScheduledPostsColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryContentDrafts queries the content_drafts edge of a SocialSet.
+func (c *SocialSetClient) QueryContentDrafts(_m *SocialSet) *ContentDraftQuery {
+	query := (&ContentDraftClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(socialset.Table, socialset.FieldID, id),
+			sqlgraph.To(contentdraft.Table, contentdraft.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, socialset.ContentDraftsTable, socialset.ContentDraftsColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryDraftTags queries the draft_tags edge of a SocialSet.
+func (c *SocialSetClient) QueryDraftTags(_m *SocialSet) *ContentDraftTagQuery {
+	query := (&ContentDraftTagClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(socialset.Table, socialset.FieldID, id),
+			sqlgraph.To(contentdrafttag.Table, contentdrafttag.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, socialset.DraftTagsTable, socialset.DraftTagsColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryDraftFinishers queries the draft_finishers edge of a SocialSet.
+func (c *SocialSetClient) QueryDraftFinishers(_m *SocialSet) *ContentDraftFinisherQuery {
+	query := (&ContentDraftFinisherClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(socialset.Table, socialset.FieldID, id),
+			sqlgraph.To(contentdraftfinisher.Table, contentdraftfinisher.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, socialset.DraftFinishersTable, socialset.DraftFinishersColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryWritingSamples queries the writing_samples edge of a SocialSet.
+func (c *SocialSetClient) QueryWritingSamples(_m *SocialSet) *SocialSetWritingSampleQuery {
+	query := (&SocialSetWritingSampleClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(socialset.Table, socialset.FieldID, id),
+			sqlgraph.To(socialsetwritingsample.Table, socialsetwritingsample.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, socialset.WritingSamplesTable, socialset.WritingSamplesColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
 // Hooks returns the client hooks.
 func (c *SocialSetClient) Hooks() []Hook {
-	return c.hooks.SocialSet
+	hooks := c.hooks.SocialSet
+	return append(hooks[:len(hooks):len(hooks)], socialset.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -25633,9 +27811,26 @@ func (c *SocialSetWritingSampleClient) GetX(ctx context.Context, id string) *Soc
 	return obj
 }
 
+// QuerySocialSet queries the social_set edge of a SocialSetWritingSample.
+func (c *SocialSetWritingSampleClient) QuerySocialSet(_m *SocialSetWritingSample) *SocialSetQuery {
+	query := (&SocialSetClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(socialsetwritingsample.Table, socialsetwritingsample.FieldID, id),
+			sqlgraph.To(socialset.Table, socialset.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, socialsetwritingsample.SocialSetTable, socialsetwritingsample.SocialSetColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
 // Hooks returns the client hooks.
 func (c *SocialSetWritingSampleClient) Hooks() []Hook {
-	return c.hooks.SocialSetWritingSample
+	hooks := c.hooks.SocialSetWritingSample
+	return append(hooks[:len(hooks):len(hooks)], socialsetwritingsample.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -25768,7 +27963,8 @@ func (c *SocialTenantBindingClient) GetX(ctx context.Context, id string) *Social
 
 // Hooks returns the client hooks.
 func (c *SocialTenantBindingClient) Hooks() []Hook {
-	return c.hooks.SocialTenantBinding
+	hooks := c.hooks.SocialTenantBinding
+	return append(hooks[:len(hooks):len(hooks)], socialtenantbinding.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -25901,7 +28097,8 @@ func (c *SourceAppClient) GetX(ctx context.Context, id string) *SourceApp {
 
 // Hooks returns the client hooks.
 func (c *SourceAppClient) Hooks() []Hook {
-	return c.hooks.SourceApp
+	hooks := c.hooks.SourceApp
+	return append(hooks[:len(hooks):len(hooks)], sourceapp.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -26034,7 +28231,8 @@ func (c *SourceChangeClient) GetX(ctx context.Context, id string) *SourceChange 
 
 // Hooks returns the client hooks.
 func (c *SourceChangeClient) Hooks() []Hook {
-	return c.hooks.SourceChange
+	hooks := c.hooks.SourceChange
+	return append(hooks[:len(hooks):len(hooks)], sourcechange.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -26167,7 +28365,8 @@ func (c *StorePublishingCredentialClient) GetX(ctx context.Context, id string) *
 
 // Hooks returns the client hooks.
 func (c *StorePublishingCredentialClient) Hooks() []Hook {
-	return c.hooks.StorePublishingCredential
+	hooks := c.hooks.StorePublishingCredential
+	return append(hooks[:len(hooks):len(hooks)], storepublishingcredential.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -26300,7 +28499,8 @@ func (c *StoreReviewClient) GetX(ctx context.Context, id string) *StoreReview {
 
 // Hooks returns the client hooks.
 func (c *StoreReviewClient) Hooks() []Hook {
-	return c.hooks.StoreReview
+	hooks := c.hooks.StoreReview
+	return append(hooks[:len(hooks):len(hooks)], storereview.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -26433,7 +28633,8 @@ func (c *StoreReviewCommentClient) GetX(ctx context.Context, id string) *StoreRe
 
 // Hooks returns the client hooks.
 func (c *StoreReviewCommentClient) Hooks() []Hook {
-	return c.hooks.StoreReviewComment
+	hooks := c.hooks.StoreReviewComment
+	return append(hooks[:len(hooks):len(hooks)], storereviewcomment.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -26566,7 +28767,8 @@ func (c *SupportAccessGrantClient) GetX(ctx context.Context, id string) *Support
 
 // Hooks returns the client hooks.
 func (c *SupportAccessGrantClient) Hooks() []Hook {
-	return c.hooks.SupportAccessGrant
+	hooks := c.hooks.SupportAccessGrant
+	return append(hooks[:len(hooks):len(hooks)], supportaccessgrant.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -26697,9 +28899,42 @@ func (c *SurfaceCaptureClient) GetX(ctx context.Context, id string) *SurfaceCapt
 	return obj
 }
 
+// QuerySurface queries the surface edge of a SurfaceCapture.
+func (c *SurfaceCaptureClient) QuerySurface(_m *SurfaceCapture) *ProductSurfaceQuery {
+	query := (&ProductSurfaceClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(surfacecapture.Table, surfacecapture.FieldID, id),
+			sqlgraph.To(productsurface.Table, productsurface.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, surfacecapture.SurfaceTable, surfacecapture.SurfaceColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryAsset queries the asset edge of a SurfaceCapture.
+func (c *SurfaceCaptureClient) QueryAsset(_m *SurfaceCapture) *AssetQuery {
+	query := (&AssetClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(surfacecapture.Table, surfacecapture.FieldID, id),
+			sqlgraph.To(asset.Table, asset.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, surfacecapture.AssetTable, surfacecapture.AssetColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
 // Hooks returns the client hooks.
 func (c *SurfaceCaptureClient) Hooks() []Hook {
-	return c.hooks.SurfaceCapture
+	hooks := c.hooks.SurfaceCapture
+	return append(hooks[:len(hooks):len(hooks)], surfacecapture.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -26832,7 +29067,8 @@ func (c *SwipeItemClient) GetX(ctx context.Context, id string) *SwipeItem {
 
 // Hooks returns the client hooks.
 func (c *SwipeItemClient) Hooks() []Hook {
-	return c.hooks.SwipeItem
+	hooks := c.hooks.SwipeItem
+	return append(hooks[:len(hooks):len(hooks)], swipeitem.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -26963,9 +29199,58 @@ func (c *UserClient) GetX(ctx context.Context, id string) *User {
 	return obj
 }
 
+// QueryMemberships queries the memberships edge of a User.
+func (c *UserClient) QueryMemberships(_m *User) *MemberQuery {
+	query := (&MemberClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(user.Table, user.FieldID, id),
+			sqlgraph.To(member.Table, member.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, user.MembershipsTable, user.MembershipsColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QuerySessions queries the sessions edge of a User.
+func (c *UserClient) QuerySessions(_m *User) *SessionQuery {
+	query := (&SessionClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(user.Table, user.FieldID, id),
+			sqlgraph.To(session.Table, session.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, user.SessionsTable, user.SessionsColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QuerySentInvitations queries the sent_invitations edge of a User.
+func (c *UserClient) QuerySentInvitations(_m *User) *InvitationQuery {
+	query := (&InvitationClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(user.Table, user.FieldID, id),
+			sqlgraph.To(invitation.Table, invitation.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, user.SentInvitationsTable, user.SentInvitationsColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
 // Hooks returns the client hooks.
 func (c *UserClient) Hooks() []Hook {
-	return c.hooks.User
+	hooks := c.hooks.User
+	return append(hooks[:len(hooks):len(hooks)], user.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -27098,7 +29383,8 @@ func (c *UserAutomationEmailLogClient) GetX(ctx context.Context, id string) *Use
 
 // Hooks returns the client hooks.
 func (c *UserAutomationEmailLogClient) Hooks() []Hook {
-	return c.hooks.UserAutomationEmailLog
+	hooks := c.hooks.UserAutomationEmailLog
+	return append(hooks[:len(hooks):len(hooks)], userautomationemaillog.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -27231,7 +29517,8 @@ func (c *UserPreferenceClient) GetX(ctx context.Context, id string) *UserPrefere
 
 // Hooks returns the client hooks.
 func (c *UserPreferenceClient) Hooks() []Hook {
-	return c.hooks.UserPreference
+	hooks := c.hooks.UserPreference
+	return append(hooks[:len(hooks):len(hooks)], userpreference.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -27364,7 +29651,8 @@ func (c *VideoTranscodeJobClient) GetX(ctx context.Context, id string) *VideoTra
 
 // Hooks returns the client hooks.
 func (c *VideoTranscodeJobClient) Hooks() []Hook {
-	return c.hooks.VideoTranscodeJob
+	hooks := c.hooks.VideoTranscodeJob
+	return append(hooks[:len(hooks):len(hooks)], videotranscodejob.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -27495,9 +29783,26 @@ func (c *VoiceAudioRunClient) GetX(ctx context.Context, id string) *VoiceAudioRu
 	return obj
 }
 
+// QueryNote queries the note edge of a VoiceAudioRun.
+func (c *VoiceAudioRunClient) QueryNote(_m *VoiceAudioRun) *VoiceNoteQuery {
+	query := (&VoiceNoteClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(voiceaudiorun.Table, voiceaudiorun.FieldID, id),
+			sqlgraph.To(voicenote.Table, voicenote.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, voiceaudiorun.NoteTable, voiceaudiorun.NoteColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
 // Hooks returns the client hooks.
 func (c *VoiceAudioRunClient) Hooks() []Hook {
-	return c.hooks.VoiceAudioRun
+	hooks := c.hooks.VoiceAudioRun
+	return append(hooks[:len(hooks):len(hooks)], voiceaudiorun.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -27630,7 +29935,8 @@ func (c *VoiceCommandClient) GetX(ctx context.Context, id string) *VoiceCommand 
 
 // Hooks returns the client hooks.
 func (c *VoiceCommandClient) Hooks() []Hook {
-	return c.hooks.VoiceCommand
+	hooks := c.hooks.VoiceCommand
+	return append(hooks[:len(hooks):len(hooks)], voicecommand.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -27763,7 +30069,8 @@ func (c *VoiceMemberSettingsClient) GetX(ctx context.Context, id string) *VoiceM
 
 // Hooks returns the client hooks.
 func (c *VoiceMemberSettingsClient) Hooks() []Hook {
-	return c.hooks.VoiceMemberSettings
+	hooks := c.hooks.VoiceMemberSettings
+	return append(hooks[:len(hooks):len(hooks)], voicemembersettings.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -27894,9 +30201,58 @@ func (c *VoiceNoteClient) GetX(ctx context.Context, id string) *VoiceNote {
 	return obj
 }
 
+// QueryTranscriptRevisions queries the transcript_revisions edge of a VoiceNote.
+func (c *VoiceNoteClient) QueryTranscriptRevisions(_m *VoiceNote) *VoiceTranscriptRevisionQuery {
+	query := (&VoiceTranscriptRevisionClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(voicenote.Table, voicenote.FieldID, id),
+			sqlgraph.To(voicetranscriptrevision.Table, voicetranscriptrevision.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, voicenote.TranscriptRevisionsTable, voicenote.TranscriptRevisionsColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryCurrentTranscriptRevision queries the current_transcript_revision edge of a VoiceNote.
+func (c *VoiceNoteClient) QueryCurrentTranscriptRevision(_m *VoiceNote) *VoiceTranscriptRevisionQuery {
+	query := (&VoiceTranscriptRevisionClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(voicenote.Table, voicenote.FieldID, id),
+			sqlgraph.To(voicetranscriptrevision.Table, voicetranscriptrevision.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, false, voicenote.CurrentTranscriptRevisionTable, voicenote.CurrentTranscriptRevisionColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryAudioRuns queries the audio_runs edge of a VoiceNote.
+func (c *VoiceNoteClient) QueryAudioRuns(_m *VoiceNote) *VoiceAudioRunQuery {
+	query := (&VoiceAudioRunClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(voicenote.Table, voicenote.FieldID, id),
+			sqlgraph.To(voiceaudiorun.Table, voiceaudiorun.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, voicenote.AudioRunsTable, voicenote.AudioRunsColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
 // Hooks returns the client hooks.
 func (c *VoiceNoteClient) Hooks() []Hook {
-	return c.hooks.VoiceNote
+	hooks := c.hooks.VoiceNote
+	return append(hooks[:len(hooks):len(hooks)], voicenote.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -28029,7 +30385,8 @@ func (c *VoiceSettingsClient) GetX(ctx context.Context, id string) *VoiceSetting
 
 // Hooks returns the client hooks.
 func (c *VoiceSettingsClient) Hooks() []Hook {
-	return c.hooks.VoiceSettings
+	hooks := c.hooks.VoiceSettings
+	return append(hooks[:len(hooks):len(hooks)], voicesettings.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -28160,9 +30517,26 @@ func (c *VoiceTranscriptRevisionClient) GetX(ctx context.Context, id string) *Vo
 	return obj
 }
 
+// QueryNote queries the note edge of a VoiceTranscriptRevision.
+func (c *VoiceTranscriptRevisionClient) QueryNote(_m *VoiceTranscriptRevision) *VoiceNoteQuery {
+	query := (&VoiceNoteClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(voicetranscriptrevision.Table, voicetranscriptrevision.FieldID, id),
+			sqlgraph.To(voicenote.Table, voicenote.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, voicetranscriptrevision.NoteTable, voicetranscriptrevision.NoteColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
 // Hooks returns the client hooks.
 func (c *VoiceTranscriptRevisionClient) Hooks() []Hook {
-	return c.hooks.VoiceTranscriptRevision
+	hooks := c.hooks.VoiceTranscriptRevision
+	return append(hooks[:len(hooks):len(hooks)], voicetranscriptrevision.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -28293,9 +30667,42 @@ func (c *WebhookDeliveryClient) GetX(ctx context.Context, id string) *WebhookDel
 	return obj
 }
 
+// QuerySubscription queries the subscription edge of a WebhookDelivery.
+func (c *WebhookDeliveryClient) QuerySubscription(_m *WebhookDelivery) *WebhookSubscriptionQuery {
+	query := (&WebhookSubscriptionClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(webhookdelivery.Table, webhookdelivery.FieldID, id),
+			sqlgraph.To(webhooksubscription.Table, webhooksubscription.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, webhookdelivery.SubscriptionTable, webhookdelivery.SubscriptionColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
+// QueryDeliveryAttempts queries the delivery_attempts edge of a WebhookDelivery.
+func (c *WebhookDeliveryClient) QueryDeliveryAttempts(_m *WebhookDelivery) *WebhookDeliveryAttemptQuery {
+	query := (&WebhookDeliveryAttemptClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(webhookdelivery.Table, webhookdelivery.FieldID, id),
+			sqlgraph.To(webhookdeliveryattempt.Table, webhookdeliveryattempt.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, webhookdelivery.DeliveryAttemptsTable, webhookdelivery.DeliveryAttemptsColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
 // Hooks returns the client hooks.
 func (c *WebhookDeliveryClient) Hooks() []Hook {
-	return c.hooks.WebhookDelivery
+	hooks := c.hooks.WebhookDelivery
+	return append(hooks[:len(hooks):len(hooks)], webhookdelivery.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -28426,9 +30833,26 @@ func (c *WebhookDeliveryAttemptClient) GetX(ctx context.Context, id string) *Web
 	return obj
 }
 
+// QueryDelivery queries the delivery edge of a WebhookDeliveryAttempt.
+func (c *WebhookDeliveryAttemptClient) QueryDelivery(_m *WebhookDeliveryAttempt) *WebhookDeliveryQuery {
+	query := (&WebhookDeliveryClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(webhookdeliveryattempt.Table, webhookdeliveryattempt.FieldID, id),
+			sqlgraph.To(webhookdelivery.Table, webhookdelivery.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, webhookdeliveryattempt.DeliveryTable, webhookdeliveryattempt.DeliveryColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
 // Hooks returns the client hooks.
 func (c *WebhookDeliveryAttemptClient) Hooks() []Hook {
-	return c.hooks.WebhookDeliveryAttempt
+	hooks := c.hooks.WebhookDeliveryAttempt
+	return append(hooks[:len(hooks):len(hooks)], webhookdeliveryattempt.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -28559,9 +30983,26 @@ func (c *WebhookSubscriptionClient) GetX(ctx context.Context, id string) *Webhoo
 	return obj
 }
 
+// QueryDeliveries queries the deliveries edge of a WebhookSubscription.
+func (c *WebhookSubscriptionClient) QueryDeliveries(_m *WebhookSubscription) *WebhookDeliveryQuery {
+	query := (&WebhookDeliveryClient{config: c.config}).Query()
+	query.path = func(context.Context) (fromV *sql.Selector, _ error) {
+		id := _m.ID
+		step := sqlgraph.NewStep(
+			sqlgraph.From(webhooksubscription.Table, webhooksubscription.FieldID, id),
+			sqlgraph.To(webhookdelivery.Table, webhookdelivery.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, webhooksubscription.DeliveriesTable, webhooksubscription.DeliveriesColumn),
+		)
+		fromV = sqlgraph.Neighbors(_m.driver.Dialect(), step)
+		return fromV, nil
+	}
+	return query
+}
+
 // Hooks returns the client hooks.
 func (c *WebhookSubscriptionClient) Hooks() []Hook {
-	return c.hooks.WebhookSubscription
+	hooks := c.hooks.WebhookSubscription
+	return append(hooks[:len(hooks):len(hooks)], webhooksubscription.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -28694,7 +31135,8 @@ func (c *WeeklyDigestConfigClient) GetX(ctx context.Context, id string) *WeeklyD
 
 // Hooks returns the client hooks.
 func (c *WeeklyDigestConfigClient) Hooks() []Hook {
-	return c.hooks.WeeklyDigestConfig
+	hooks := c.hooks.WeeklyDigestConfig
+	return append(hooks[:len(hooks):len(hooks)], weeklydigestconfig.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -28827,7 +31269,8 @@ func (c *WeeklyDigestRunClient) GetX(ctx context.Context, id string) *WeeklyDige
 
 // Hooks returns the client hooks.
 func (c *WeeklyDigestRunClient) Hooks() []Hook {
-	return c.hooks.WeeklyDigestRun
+	hooks := c.hooks.WeeklyDigestRun
+	return append(hooks[:len(hooks):len(hooks)], weeklydigestrun.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -28960,7 +31403,8 @@ func (c *WorkspaceAddonClient) GetX(ctx context.Context, id string) *WorkspaceAd
 
 // Hooks returns the client hooks.
 func (c *WorkspaceAddonClient) Hooks() []Hook {
-	return c.hooks.WorkspaceAddon
+	hooks := c.hooks.WorkspaceAddon
+	return append(hooks[:len(hooks):len(hooks)], workspaceaddon.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -29093,7 +31537,8 @@ func (c *WorkspaceCreditGrantClient) GetX(ctx context.Context, id string) *Works
 
 // Hooks returns the client hooks.
 func (c *WorkspaceCreditGrantClient) Hooks() []Hook {
-	return c.hooks.WorkspaceCreditGrant
+	hooks := c.hooks.WorkspaceCreditGrant
+	return append(hooks[:len(hooks):len(hooks)], workspacecreditgrant.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -29226,7 +31671,8 @@ func (c *WorkspaceDeletionClient) GetX(ctx context.Context, id string) *Workspac
 
 // Hooks returns the client hooks.
 func (c *WorkspaceDeletionClient) Hooks() []Hook {
-	return c.hooks.WorkspaceDeletion
+	hooks := c.hooks.WorkspaceDeletion
+	return append(hooks[:len(hooks):len(hooks)], workspacedeletion.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -29359,7 +31805,8 @@ func (c *WorkspaceEntitlementClient) GetX(ctx context.Context, id string) *Works
 
 // Hooks returns the client hooks.
 func (c *WorkspaceEntitlementClient) Hooks() []Hook {
-	return c.hooks.WorkspaceEntitlement
+	hooks := c.hooks.WorkspaceEntitlement
+	return append(hooks[:len(hooks):len(hooks)], workspaceentitlement.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -29492,7 +31939,8 @@ func (c *WorkspaceGitHubInstallationClient) GetX(ctx context.Context, id string)
 
 // Hooks returns the client hooks.
 func (c *WorkspaceGitHubInstallationClient) Hooks() []Hook {
-	return c.hooks.WorkspaceGitHubInstallation
+	hooks := c.hooks.WorkspaceGitHubInstallation
+	return append(hooks[:len(hooks):len(hooks)], workspacegithubinstallation.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -29625,7 +32073,8 @@ func (c *WorkspaceSettingsClient) GetX(ctx context.Context, id string) *Workspac
 
 // Hooks returns the client hooks.
 func (c *WorkspaceSettingsClient) Hooks() []Hook {
-	return c.hooks.WorkspaceSettings
+	hooks := c.hooks.WorkspaceSettings
+	return append(hooks[:len(hooks):len(hooks)], workspacesettings.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -29758,7 +32207,8 @@ func (c *XLinkPostUsageClient) GetX(ctx context.Context, id string) *XLinkPostUs
 
 // Hooks returns the client hooks.
 func (c *XLinkPostUsageClient) Hooks() []Hook {
-	return c.hooks.XLinkPostUsage
+	hooks := c.hooks.XLinkPostUsage
+	return append(hooks[:len(hooks):len(hooks)], xlinkpostusage.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -29903,3 +32353,27 @@ type (
 		XLinkPostUsage []ent.Interceptor
 	}
 )
+
+// ExecContext allows calling the underlying ExecContext method of the driver if it is supported by it.
+// See, database/sql#DB.ExecContext for more information.
+func (c *config) ExecContext(ctx context.Context, query string, args ...any) (stdsql.Result, error) {
+	ex, ok := c.driver.(interface {
+		ExecContext(context.Context, string, ...any) (stdsql.Result, error)
+	})
+	if !ok {
+		return nil, fmt.Errorf("Driver.ExecContext is not supported")
+	}
+	return ex.ExecContext(ctx, query, args...)
+}
+
+// QueryContext allows calling the underlying QueryContext method of the driver if it is supported by it.
+// See, database/sql#DB.QueryContext for more information.
+func (c *config) QueryContext(ctx context.Context, query string, args ...any) (*stdsql.Rows, error) {
+	q, ok := c.driver.(interface {
+		QueryContext(context.Context, string, ...any) (*stdsql.Rows, error)
+	})
+	if !ok {
+		return nil, fmt.Errorf("Driver.QueryContext is not supported")
+	}
+	return q.QueryContext(ctx, query, args...)
+}

@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"entgo.io/ent/dialect/sql"
+	"entgo.io/ent/dialect/sql/sqlgraph"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/predicate"
 )
 
@@ -1392,6 +1393,121 @@ func UpdatedAtLT(v time.Time) predicate.CampaignPost {
 // UpdatedAtLTE applies the LTE predicate on the "updated_at" field.
 func UpdatedAtLTE(v time.Time) predicate.CampaignPost {
 	return predicate.CampaignPost(sql.FieldLTE(FieldUpdatedAt, v))
+}
+
+// HasCampaign applies the HasEdge predicate on the "campaign" edge.
+func HasCampaign() predicate.CampaignPost {
+	return predicate.CampaignPost(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, CampaignTable, CampaignColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasCampaignWith applies the HasEdge predicate on the "campaign" edge with a given conditions (other predicates).
+func HasCampaignWith(preds ...predicate.Campaign) predicate.CampaignPost {
+	return predicate.CampaignPost(func(s *sql.Selector) {
+		step := newCampaignStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
+}
+
+// HasAngle applies the HasEdge predicate on the "angle" edge.
+func HasAngle() predicate.CampaignPost {
+	return predicate.CampaignPost(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, AngleTable, AngleColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasAngleWith applies the HasEdge predicate on the "angle" edge with a given conditions (other predicates).
+func HasAngleWith(preds ...predicate.ContentAngle) predicate.CampaignPost {
+	return predicate.CampaignPost(func(s *sql.Selector) {
+		step := newAngleStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
+}
+
+// HasCreativeVariant applies the HasEdge predicate on the "creative_variant" edge.
+func HasCreativeVariant() predicate.CampaignPost {
+	return predicate.CampaignPost(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, CreativeVariantTable, CreativeVariantColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasCreativeVariantWith applies the HasEdge predicate on the "creative_variant" edge with a given conditions (other predicates).
+func HasCreativeVariantWith(preds ...predicate.CreativeVariant) predicate.CampaignPost {
+	return predicate.CampaignPost(func(s *sql.Selector) {
+		step := newCreativeVariantStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
+}
+
+// HasScheduledPost applies the HasEdge predicate on the "scheduled_post" edge.
+func HasScheduledPost() predicate.CampaignPost {
+	return predicate.CampaignPost(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.O2O, true, ScheduledPostTable, ScheduledPostColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasScheduledPostWith applies the HasEdge predicate on the "scheduled_post" edge with a given conditions (other predicates).
+func HasScheduledPostWith(preds ...predicate.ScheduledPost) predicate.CampaignPost {
+	return predicate.CampaignPost(func(s *sql.Selector) {
+		step := newScheduledPostStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
+}
+
+// HasContentDrafts applies the HasEdge predicate on the "content_drafts" edge.
+func HasContentDrafts() predicate.CampaignPost {
+	return predicate.CampaignPost(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, ContentDraftsTable, ContentDraftsColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasContentDraftsWith applies the HasEdge predicate on the "content_drafts" edge with a given conditions (other predicates).
+func HasContentDraftsWith(preds ...predicate.ContentDraft) predicate.CampaignPost {
+	return predicate.CampaignPost(func(s *sql.Selector) {
+		step := newContentDraftsStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
 }
 
 // And groups predicates with the AND operator between them.

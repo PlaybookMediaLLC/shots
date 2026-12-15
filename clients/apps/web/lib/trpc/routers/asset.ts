@@ -20,7 +20,7 @@ import {
   assetUploadSchema,
 } from '@/lib/tenant/schemas'
 import { router } from '../init'
-import { tenantProcedure } from '../procedures'
+import { tenantProcedure, withWorkspaceQuota } from '../procedures'
 
 export const assetRouter = router({
   list: tenantProcedure({ apiKeyScope: 'artifact:read', permission: 'artifact:read' })
@@ -79,9 +79,9 @@ export const assetRouter = router({
   delete: tenantProcedure({
     apiKeyScope: 'asset:write',
     permission: 'artifact:edit',
-    quota: 'api:write:minute',
   })
     .input(assetDownloadQuerySchema)
+    .use(withWorkspaceQuota('api:write:minute'))
     .mutation(async ({ ctx, input }) => {
       const result = await deleteAsset(ctx.tenant, input.assetId)
       if (result === 'not-found') {

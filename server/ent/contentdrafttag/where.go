@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"entgo.io/ent/dialect/sql"
+	"entgo.io/ent/dialect/sql/sqlgraph"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/predicate"
 )
 
@@ -387,6 +388,29 @@ func CreatedAtLT(v time.Time) predicate.ContentDraftTag {
 // CreatedAtLTE applies the LTE predicate on the "created_at" field.
 func CreatedAtLTE(v time.Time) predicate.ContentDraftTag {
 	return predicate.ContentDraftTag(sql.FieldLTE(FieldCreatedAt, v))
+}
+
+// HasSocialSet applies the HasEdge predicate on the "social_set" edge.
+func HasSocialSet() predicate.ContentDraftTag {
+	return predicate.ContentDraftTag(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, SocialSetTable, SocialSetColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasSocialSetWith applies the HasEdge predicate on the "social_set" edge with a given conditions (other predicates).
+func HasSocialSetWith(preds ...predicate.SocialSet) predicate.ContentDraftTag {
+	return predicate.ContentDraftTag(func(s *sql.Selector) {
+		step := newSocialSetStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
 }
 
 // And groups predicates with the AND operator between them.

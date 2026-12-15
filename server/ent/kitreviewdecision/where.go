@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"entgo.io/ent/dialect/sql"
+	"entgo.io/ent/dialect/sql/sqlgraph"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/predicate"
 )
 
@@ -797,6 +798,29 @@ func CreatedAtLT(v time.Time) predicate.KitReviewDecision {
 // CreatedAtLTE applies the LTE predicate on the "created_at" field.
 func CreatedAtLTE(v time.Time) predicate.KitReviewDecision {
 	return predicate.KitReviewDecision(sql.FieldLTE(FieldCreatedAt, v))
+}
+
+// HasKitRevision applies the HasEdge predicate on the "kit_revision" edge.
+func HasKitRevision() predicate.KitReviewDecision {
+	return predicate.KitReviewDecision(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, KitRevisionTable, KitRevisionColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasKitRevisionWith applies the HasEdge predicate on the "kit_revision" edge with a given conditions (other predicates).
+func HasKitRevisionWith(preds ...predicate.KitRevision) predicate.KitReviewDecision {
+	return predicate.KitReviewDecision(func(s *sql.Selector) {
+		step := newKitRevisionStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
 }
 
 // And groups predicates with the AND operator between them.

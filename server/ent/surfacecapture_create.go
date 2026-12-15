@@ -8,8 +8,12 @@ import (
 	"fmt"
 	"time"
 
+	"entgo.io/ent/dialect"
+	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/asset"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/productsurface"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/surfacecapture"
 )
 
@@ -18,6 +22,7 @@ type SurfaceCaptureCreate struct {
 	config
 	mutation *SurfaceCaptureMutation
 	hooks    []Hook
+	conflict []sql.ConflictOption
 }
 
 // SetOrganizationID sets the "organization_id" field.
@@ -148,6 +153,16 @@ func (_c *SurfaceCaptureCreate) SetID(v string) *SurfaceCaptureCreate {
 	return _c
 }
 
+// SetSurface sets the "surface" edge to the ProductSurface entity.
+func (_c *SurfaceCaptureCreate) SetSurface(v *ProductSurface) *SurfaceCaptureCreate {
+	return _c.SetSurfaceID(v.ID)
+}
+
+// SetAsset sets the "asset" edge to the Asset entity.
+func (_c *SurfaceCaptureCreate) SetAsset(v *Asset) *SurfaceCaptureCreate {
+	return _c.SetAssetID(v.ID)
+}
+
 // Mutation returns the SurfaceCaptureMutation object of the builder.
 func (_c *SurfaceCaptureCreate) Mutation() *SurfaceCaptureMutation {
 	return _c.mutation
@@ -155,7 +170,9 @@ func (_c *SurfaceCaptureCreate) Mutation() *SurfaceCaptureMutation {
 
 // Save creates the SurfaceCapture in the database.
 func (_c *SurfaceCaptureCreate) Save(ctx context.Context) (*SurfaceCapture, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -182,11 +199,15 @@ func (_c *SurfaceCaptureCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *SurfaceCaptureCreate) defaults() {
+func (_c *SurfaceCaptureCreate) defaults() error {
 	if _, ok := _c.mutation.CapturedAt(); !ok {
+		if surfacecapture.DefaultCapturedAt == nil {
+			return fmt.Errorf("ent: uninitialized surfacecapture.DefaultCapturedAt (forgotten import ent/runtime?)")
+		}
 		v := surfacecapture.DefaultCapturedAt()
 		_c.mutation.SetCapturedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -210,6 +231,12 @@ func (_c *SurfaceCaptureCreate) check() error {
 	}
 	if _, ok := _c.mutation.CapturedAt(); !ok {
 		return &ValidationError{Name: "captured_at", err: errors.New(`ent: missing required field "SurfaceCapture.captured_at"`)}
+	}
+	if len(_c.mutation.SurfaceIDs()) == 0 {
+		return &ValidationError{Name: "surface", err: errors.New(`ent: missing required edge "SurfaceCapture.surface"`)}
+	}
+	if len(_c.mutation.AssetIDs()) == 0 {
+		return &ValidationError{Name: "asset", err: errors.New(`ent: missing required edge "SurfaceCapture.asset"`)}
 	}
 	return nil
 }
@@ -242,6 +269,7 @@ func (_c *SurfaceCaptureCreate) createSpec() (*SurfaceCapture, *sqlgraph.CreateS
 		_node = &SurfaceCapture{config: _c.config}
 		_spec = sqlgraph.NewCreateSpec(surfacecapture.Table, sqlgraph.NewFieldSpec(surfacecapture.FieldID, field.TypeString))
 	)
+	_spec.OnConflict = _c.conflict
 	if id, ok := _c.mutation.ID(); ok {
 		_node.ID = id
 		_spec.ID.Value = id
@@ -249,14 +277,6 @@ func (_c *SurfaceCaptureCreate) createSpec() (*SurfaceCapture, *sqlgraph.CreateS
 	if value, ok := _c.mutation.OrganizationID(); ok {
 		_spec.SetField(surfacecapture.FieldOrganizationID, field.TypeString, value)
 		_node.OrganizationID = value
-	}
-	if value, ok := _c.mutation.SurfaceID(); ok {
-		_spec.SetField(surfacecapture.FieldSurfaceID, field.TypeString, value)
-		_node.SurfaceID = value
-	}
-	if value, ok := _c.mutation.AssetID(); ok {
-		_spec.SetField(surfacecapture.FieldAssetID, field.TypeString, value)
-		_node.AssetID = value
 	}
 	if value, ok := _c.mutation.Source(); ok {
 		_spec.SetField(surfacecapture.FieldSource, field.TypeEnum, value)
@@ -290,7 +310,245 @@ func (_c *SurfaceCaptureCreate) createSpec() (*SurfaceCapture, *sqlgraph.CreateS
 		_spec.SetField(surfacecapture.FieldBaselineCaptureID, field.TypeString, value)
 		_node.BaselineCaptureID = &value
 	}
+	if nodes := _c.mutation.SurfaceIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   surfacecapture.SurfaceTable,
+			Columns: []string{surfacecapture.SurfaceColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(productsurface.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_node.SurfaceID = nodes[0]
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.AssetIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   surfacecapture.AssetTable,
+			Columns: []string{surfacecapture.AssetColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(asset.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_node.AssetID = nodes[0]
+		_spec.Edges = append(_spec.Edges, edge)
+	}
 	return _node, _spec
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.SurfaceCapture.Create().
+//		SetOrganizationID(v).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.SurfaceCaptureUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *SurfaceCaptureCreate) OnConflict(opts ...sql.ConflictOption) *SurfaceCaptureUpsertOne {
+	_c.conflict = opts
+	return &SurfaceCaptureUpsertOne{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.SurfaceCapture.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *SurfaceCaptureCreate) OnConflictColumns(columns ...string) *SurfaceCaptureUpsertOne {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &SurfaceCaptureUpsertOne{
+		create: _c,
+	}
+}
+
+type (
+	// SurfaceCaptureUpsertOne is the builder for "upsert"-ing
+	//  one SurfaceCapture node.
+	SurfaceCaptureUpsertOne struct {
+		create *SurfaceCaptureCreate
+	}
+
+	// SurfaceCaptureUpsert is the "OnConflict" setter.
+	SurfaceCaptureUpsert struct {
+		*sql.UpdateSet
+	}
+)
+
+// SetSupersededAt sets the "superseded_at" field.
+func (u *SurfaceCaptureUpsert) SetSupersededAt(v time.Time) *SurfaceCaptureUpsert {
+	u.Set(surfacecapture.FieldSupersededAt, v)
+	return u
+}
+
+// UpdateSupersededAt sets the "superseded_at" field to the value that was provided on create.
+func (u *SurfaceCaptureUpsert) UpdateSupersededAt() *SurfaceCaptureUpsert {
+	u.SetExcluded(surfacecapture.FieldSupersededAt)
+	return u
+}
+
+// ClearSupersededAt clears the value of the "superseded_at" field.
+func (u *SurfaceCaptureUpsert) ClearSupersededAt() *SurfaceCaptureUpsert {
+	u.SetNull(surfacecapture.FieldSupersededAt)
+	return u
+}
+
+// UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
+// Using this option is equivalent to using:
+//
+//	client.SurfaceCapture.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(surfacecapture.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *SurfaceCaptureUpsertOne) UpdateNewValues() *SurfaceCaptureUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		if _, exists := u.create.mutation.ID(); exists {
+			s.SetIgnore(surfacecapture.FieldID)
+		}
+		if _, exists := u.create.mutation.OrganizationID(); exists {
+			s.SetIgnore(surfacecapture.FieldOrganizationID)
+		}
+		if _, exists := u.create.mutation.SurfaceID(); exists {
+			s.SetIgnore(surfacecapture.FieldSurfaceID)
+		}
+		if _, exists := u.create.mutation.AssetID(); exists {
+			s.SetIgnore(surfacecapture.FieldAssetID)
+		}
+		if _, exists := u.create.mutation.Source(); exists {
+			s.SetIgnore(surfacecapture.FieldSource)
+		}
+		if _, exists := u.create.mutation.SourceID(); exists {
+			s.SetIgnore(surfacecapture.FieldSourceID)
+		}
+		if _, exists := u.create.mutation.CapturedAt(); exists {
+			s.SetIgnore(surfacecapture.FieldCapturedAt)
+		}
+		if _, exists := u.create.mutation.ObservedRevision(); exists {
+			s.SetIgnore(surfacecapture.FieldObservedRevision)
+		}
+		if _, exists := u.create.mutation.Phash(); exists {
+			s.SetIgnore(surfacecapture.FieldPhash)
+		}
+		if _, exists := u.create.mutation.BaselineDiffRatio(); exists {
+			s.SetIgnore(surfacecapture.FieldBaselineDiffRatio)
+		}
+		if _, exists := u.create.mutation.BaselineCaptureID(); exists {
+			s.SetIgnore(surfacecapture.FieldBaselineCaptureID)
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.SurfaceCapture.Create().
+//	    OnConflict(sql.ResolveWithIgnore()).
+//	    Exec(ctx)
+func (u *SurfaceCaptureUpsertOne) Ignore() *SurfaceCaptureUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *SurfaceCaptureUpsertOne) DoNothing() *SurfaceCaptureUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the SurfaceCaptureCreate.OnConflict
+// documentation for more info.
+func (u *SurfaceCaptureUpsertOne) Update(set func(*SurfaceCaptureUpsert)) *SurfaceCaptureUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&SurfaceCaptureUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetSupersededAt sets the "superseded_at" field.
+func (u *SurfaceCaptureUpsertOne) SetSupersededAt(v time.Time) *SurfaceCaptureUpsertOne {
+	return u.Update(func(s *SurfaceCaptureUpsert) {
+		s.SetSupersededAt(v)
+	})
+}
+
+// UpdateSupersededAt sets the "superseded_at" field to the value that was provided on create.
+func (u *SurfaceCaptureUpsertOne) UpdateSupersededAt() *SurfaceCaptureUpsertOne {
+	return u.Update(func(s *SurfaceCaptureUpsert) {
+		s.UpdateSupersededAt()
+	})
+}
+
+// ClearSupersededAt clears the value of the "superseded_at" field.
+func (u *SurfaceCaptureUpsertOne) ClearSupersededAt() *SurfaceCaptureUpsertOne {
+	return u.Update(func(s *SurfaceCaptureUpsert) {
+		s.ClearSupersededAt()
+	})
+}
+
+// Exec executes the query.
+func (u *SurfaceCaptureUpsertOne) Exec(ctx context.Context) error {
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for SurfaceCaptureCreate.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *SurfaceCaptureUpsertOne) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// Exec executes the UPSERT query and returns the inserted/updated ID.
+func (u *SurfaceCaptureUpsertOne) ID(ctx context.Context) (id string, err error) {
+	if u.create.driver.Dialect() == dialect.MySQL {
+		// In case of "ON CONFLICT", there is no way to get back non-numeric ID
+		// fields from the database since MySQL does not support the RETURNING clause.
+		return id, errors.New("ent: SurfaceCaptureUpsertOne.ID is not supported by MySQL driver. Use SurfaceCaptureUpsertOne.Exec instead")
+	}
+	node, err := u.create.Save(ctx)
+	if err != nil {
+		return id, err
+	}
+	return node.ID, nil
+}
+
+// IDX is like ID, but panics if an error occurs.
+func (u *SurfaceCaptureUpsertOne) IDX(ctx context.Context) string {
+	id, err := u.ID(ctx)
+	if err != nil {
+		panic(err)
+	}
+	return id
 }
 
 // SurfaceCaptureCreateBulk is the builder for creating many SurfaceCapture entities in bulk.
@@ -298,6 +556,7 @@ type SurfaceCaptureCreateBulk struct {
 	config
 	err      error
 	builders []*SurfaceCaptureCreate
+	conflict []sql.ConflictOption
 }
 
 // Save creates the SurfaceCapture entities in the database.
@@ -327,6 +586,7 @@ func (_c *SurfaceCaptureCreateBulk) Save(ctx context.Context) ([]*SurfaceCapture
 					_, err = mutators[i+1].Mutate(root, _c.builders[i+1].mutation)
 				} else {
 					spec := &sqlgraph.BatchCreateSpec{Nodes: specs}
+					spec.OnConflict = _c.conflict
 					// Invoke the actual operation on the latest mutation in the chain.
 					if err = sqlgraph.BatchCreate(ctx, _c.driver, spec); err != nil {
 						if sqlgraph.IsConstraintError(err) {
@@ -373,6 +633,171 @@ func (_c *SurfaceCaptureCreateBulk) Exec(ctx context.Context) error {
 // ExecX is like Exec, but panics if an error occurs.
 func (_c *SurfaceCaptureCreateBulk) ExecX(ctx context.Context) {
 	if err := _c.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.SurfaceCapture.CreateBulk(builders...).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.SurfaceCaptureUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *SurfaceCaptureCreateBulk) OnConflict(opts ...sql.ConflictOption) *SurfaceCaptureUpsertBulk {
+	_c.conflict = opts
+	return &SurfaceCaptureUpsertBulk{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.SurfaceCapture.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *SurfaceCaptureCreateBulk) OnConflictColumns(columns ...string) *SurfaceCaptureUpsertBulk {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &SurfaceCaptureUpsertBulk{
+		create: _c,
+	}
+}
+
+// SurfaceCaptureUpsertBulk is the builder for "upsert"-ing
+// a bulk of SurfaceCapture nodes.
+type SurfaceCaptureUpsertBulk struct {
+	create *SurfaceCaptureCreateBulk
+}
+
+// UpdateNewValues updates the mutable fields using the new values that
+// were set on create. Using this option is equivalent to using:
+//
+//	client.SurfaceCapture.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(surfacecapture.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *SurfaceCaptureUpsertBulk) UpdateNewValues() *SurfaceCaptureUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		for _, b := range u.create.builders {
+			if _, exists := b.mutation.ID(); exists {
+				s.SetIgnore(surfacecapture.FieldID)
+			}
+			if _, exists := b.mutation.OrganizationID(); exists {
+				s.SetIgnore(surfacecapture.FieldOrganizationID)
+			}
+			if _, exists := b.mutation.SurfaceID(); exists {
+				s.SetIgnore(surfacecapture.FieldSurfaceID)
+			}
+			if _, exists := b.mutation.AssetID(); exists {
+				s.SetIgnore(surfacecapture.FieldAssetID)
+			}
+			if _, exists := b.mutation.Source(); exists {
+				s.SetIgnore(surfacecapture.FieldSource)
+			}
+			if _, exists := b.mutation.SourceID(); exists {
+				s.SetIgnore(surfacecapture.FieldSourceID)
+			}
+			if _, exists := b.mutation.CapturedAt(); exists {
+				s.SetIgnore(surfacecapture.FieldCapturedAt)
+			}
+			if _, exists := b.mutation.ObservedRevision(); exists {
+				s.SetIgnore(surfacecapture.FieldObservedRevision)
+			}
+			if _, exists := b.mutation.Phash(); exists {
+				s.SetIgnore(surfacecapture.FieldPhash)
+			}
+			if _, exists := b.mutation.BaselineDiffRatio(); exists {
+				s.SetIgnore(surfacecapture.FieldBaselineDiffRatio)
+			}
+			if _, exists := b.mutation.BaselineCaptureID(); exists {
+				s.SetIgnore(surfacecapture.FieldBaselineCaptureID)
+			}
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.SurfaceCapture.Create().
+//		OnConflict(sql.ResolveWithIgnore()).
+//		Exec(ctx)
+func (u *SurfaceCaptureUpsertBulk) Ignore() *SurfaceCaptureUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *SurfaceCaptureUpsertBulk) DoNothing() *SurfaceCaptureUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the SurfaceCaptureCreateBulk.OnConflict
+// documentation for more info.
+func (u *SurfaceCaptureUpsertBulk) Update(set func(*SurfaceCaptureUpsert)) *SurfaceCaptureUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&SurfaceCaptureUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetSupersededAt sets the "superseded_at" field.
+func (u *SurfaceCaptureUpsertBulk) SetSupersededAt(v time.Time) *SurfaceCaptureUpsertBulk {
+	return u.Update(func(s *SurfaceCaptureUpsert) {
+		s.SetSupersededAt(v)
+	})
+}
+
+// UpdateSupersededAt sets the "superseded_at" field to the value that was provided on create.
+func (u *SurfaceCaptureUpsertBulk) UpdateSupersededAt() *SurfaceCaptureUpsertBulk {
+	return u.Update(func(s *SurfaceCaptureUpsert) {
+		s.UpdateSupersededAt()
+	})
+}
+
+// ClearSupersededAt clears the value of the "superseded_at" field.
+func (u *SurfaceCaptureUpsertBulk) ClearSupersededAt() *SurfaceCaptureUpsertBulk {
+	return u.Update(func(s *SurfaceCaptureUpsert) {
+		s.ClearSupersededAt()
+	})
+}
+
+// Exec executes the query.
+func (u *SurfaceCaptureUpsertBulk) Exec(ctx context.Context) error {
+	if u.create.err != nil {
+		return u.create.err
+	}
+	for i, b := range u.create.builders {
+		if len(b.conflict) != 0 {
+			return fmt.Errorf("ent: OnConflict was set for builder %d. Set it on the SurfaceCaptureCreateBulk instead", i)
+		}
+	}
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for SurfaceCaptureCreateBulk.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *SurfaceCaptureUpsertBulk) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
 		panic(err)
 	}
 }

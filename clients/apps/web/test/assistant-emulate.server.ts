@@ -233,8 +233,8 @@ test('the reply streams in pieces through the real provider, with the privacy pr
   assert.equal(reply.text, 'Hello from emulate.')
   assert.equal(events.map((event) => event.text ?? '').join(''), reply.text)
   assert.equal(reply.done, true)
-  // Prompts carry customer data: every request refuses providers that may keep it.
-  assert.deepEqual(sent.at(-1)?.provider, { data_collection: 'deny' })
+  // Prompts carry customer data: every request refuses providers that may keep it and enforces ZDR.
+  assert.deepEqual(sent.at(-1)?.provider, { data_collection: 'deny', zdr: true })
 })
 
 for (const [surface, tool] of SURFACES) {
@@ -364,7 +364,7 @@ test('a connected workspace BYOK key unlocks balanced/deep, routes with the work
     assert.equal(balanced.text, 'Hello from emulate.')
     assert.equal(sent.at(-1)?.model, 'anthropic/claude-sonnet-5.5')
     assert.equal(sentAuth.at(-1), 'Bearer sk-or-v1-workspace-byok-key-9999')
-    assert.deepEqual(sent.at(-1)?.provider, { data_collection: 'deny' })
+    assert.deepEqual(sent.at(-1)?.provider, { data_collection: 'deny', zdr: true })
     assert.equal(quotaConsumeCalls, quotaBefore, 'BYOK balanced turns must not bill Shots credits')
 
     // Rotating to a second key on `deep` never reuses cached credentials from the first key.

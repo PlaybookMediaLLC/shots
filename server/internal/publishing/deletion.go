@@ -41,6 +41,7 @@ type DeletionPlan struct {
 // catch a follow-up that landed during the first pass. Only a PUBLISHED post
 // with a remote ID qualifies.
 func (r *Repository) PlanDeletion(ctx context.Context, organizationID, postID, requestedBy string) (*DeletionPlan, error) {
+	ctx = ensureTenantViewer(ctx, organizationID, nil, "")
 	post, err := r.client.ScheduledPost.Query().
 		Where(scheduledpost.ID(postID), scheduledpost.OrganizationID(organizationID)).
 		WithChannelConnection().Only(ctx)
@@ -128,6 +129,7 @@ func deletionParts(rootID string, thread []postoptions.ThreadReceipt, runs []*en
 // RecordDeletion counts a try of a pending part and settles it with status
 // unless that is pending. It changes only a pending receipt.
 func (r *Repository) RecordDeletion(ctx context.Context, postID, key, status, failureCode string) error {
+	ctx = ensureSystemViewer(ctx, "publishing:record-deletion")
 	update := r.client.PostDeletion.Update().
 		Where(postdeletion.ScheduledPostID(postID), postdeletion.Key(key), postdeletion.StatusEQ(postdeletion.StatusPending)).
 		AddAttempts(1).SetStatus(postdeletion.Status(status))
@@ -143,6 +145,7 @@ func (r *Repository) RecordDeletion(ctx context.Context, postID, key, status, fa
 // SettleDeletion marks the post deleted once its root part is done, and
 // reports whether it is.
 func (r *Repository) SettleDeletion(ctx context.Context, postID string) (bool, error) {
+	ctx = ensureSystemViewer(ctx, "publishing:settle-deletion")
 	root, err := r.client.PostDeletion.Query().
 		Where(postdeletion.ScheduledPostID(postID), postdeletion.Key("root")).Only(ctx)
 	if ent.IsNotFound(err) {

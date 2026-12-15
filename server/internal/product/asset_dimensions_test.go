@@ -8,7 +8,46 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/database/paging"
 )
+
+type assetCursor struct {
+	ID             string    `json:"id"`
+	CreatedAt      time.Time `json:"at"`
+	OrganizationID string    `json:"org"`
+	Type           string    `json:"type"`
+	Sort           string    `json:"sort"`
+}
+
+func encodeAssetCursor(cursor assetCursor) string {
+	encoded, err := paging.DefaultCodecFromEnv().Encode(
+		assetCursorScope(cursor.OrganizationID, cursor.Type),
+		assetSortDirection(cursor.Sort),
+		paging.NewTimeKey(cursor.CreatedAt, cursor.ID),
+	)
+	if err != nil {
+		return ""
+	}
+	return encoded
+}
+
+func decodeAssetCursor(value, org, kind, sort string) (*assetCursor, error) {
+	if len(value) > 512 {
+		return nil, ErrInvalidInput
+	}
+	cur, err := paging.DefaultCodecFromEnv().Decode(value, assetCursorScope(org, kind), assetSortDirection(sort))
+	if err != nil || cur.Key.Kind != paging.KindTime || !validAssetSegment(cur.Key.ID) || cur.Key.Time.IsZero() {
+		return nil, ErrInvalidInput
+	}
+	return &assetCursor{
+		ID:             cur.Key.ID,
+		CreatedAt:      cur.Key.Time,
+		OrganizationID: org,
+		Type:           kind,
+		Sort:           sort,
+	}, nil
+}
 
 func TestAssetDimensions(t *testing.T) {
 	var body bytes.Buffer

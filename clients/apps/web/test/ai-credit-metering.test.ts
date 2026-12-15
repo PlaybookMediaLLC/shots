@@ -6,10 +6,13 @@ import { createAiCreditMeter } from '@/lib/ai/metering/meter'
 import {
   callCostUsd,
   callTokens,
+  MODEL_PRICES,
   settleCredits,
   splitCredits,
   tokenCostUsd,
 } from '@/lib/ai/metering/pricing'
+import { DEFAULT_MODEL_IDS } from '@/lib/ai/models/catalog'
+import { createLoggingMiddleware } from '@/lib/ai/models/middleware/logging'
 import { createMeterMiddleware, type ModelCallMeter } from '@/lib/ai/models/middleware/meter'
 import {
   getWorkspaceLimit,
@@ -412,4 +415,242 @@ test('scheduleSettlement defers remainder settlement when accepted and falls bac
     )(0.002)
   })
   assert.deepEqual(charges, [0, 1, 0, 1, 0, 1])
+})
+
+test('catalog defaults map transcription to live ZDR Gemini 3.1 Flash Lite and deep to Sonnet 5.5', () => {
+  assert.equal(DEFAULT_MODEL_IDS.transcription, 'google/gemini-3.1-flash-lite')
+  assert.equal(DEFAULT_MODEL_IDS.deep, 'anthropic/claude-sonnet-5.5')
+  assert.deepEqual(MODEL_PRICES['google/gemini-3.1-flash-lite'], {
+    cacheRead: 0.0625,
+    cacheWrite: 0.3125,
+    input: 1.0,
+    output: 1.5,
+  })
+  assert.equal(MODEL_PRICES['google/gemini-2.5-flash']?.input, 1.0)
+})
+
+test('a reported cost of 0 falls back to list-price token cost when tokens > 0', () => {
+  const usage = { inputTokens: { total: 1_000_000 }, outputTokens: { total: 0 } }
+  assert.equal(callCostUsd(SONNET, usage, { openrouter: { usage: { cost: 0 } } }), 2)
+  assert.equal(callCostUsd(SONNET, usage, { openrouter: { usage: { cost: -1 } } }), 2)
+  assert.equal(callCostUsd(SONNET, {}, { openrouter: { usage: { cost: 0 } } }), 0)
+})
+
+test('wrapStream records cost exactly once across finish + EOF (no double-billing)', async () => {
+  const recorded: number[] = []
+  const meter: ModelCallMeter = {
+    admit: async () => async (cost) => {
+      recorded.push(cost)
+    },
+  }
+  const upstream = new ReadableStream({
+    start(controller) {
+      controller.enqueue({ type: 'text-delta', delta: 'Hello world' })
+      controller.enqueue({
+        type: 'finish',
+        finishReason: 'stop',
+        usage: { inputTokens: { total: 1000 }, outputTokens: { total: 500 } },
+        providerMetadata: { openrouter: { usage: { cost: 0.017 } } },
+      })
+      controller.close()
+    },
+  })
+  const middleware = createMeterMiddleware(SONNET, meter)
+  const wrapped = await middleware.wrapStream!({
+    doGenerate: async () => {
+      throw new Error('unused')
+    },
+    doStream: async () => ({ stream: upstream }),
+    model: {},
+    params: { prompt: [{ role: 'user', content: 'Say hi' }] },
+  } as unknown as Parameters<
+    NonNullable<ReturnType<typeof createMeterMiddleware>['wrapStream']>
+  >[0])
+
+  const reader = (wrapped.stream as ReadableStream<unknown>).getReader()
+  while (!(await reader.read()).done) {
+    // drain to EOF
+  }
+  assert.deepEqual(recorded, [0.017])
+})
+
+test('wrapStream charges conservative fallback cost when cancelled mid-stream after emitting output', async () => {
+  const recorded: number[] = []
+  const meter: ModelCallMeter = {
+    admit: async () => async (cost) => {
+      recorded.push(cost)
+    },
+  }
+  let pulls = 0
+  const upstream = new ReadableStream({
+    pull(controller) {
+      pulls += 1
+      if (pulls === 1) {
+        controller.enqueue({ type: 'text-delta', delta: 'A'.repeat(400) })
+      } else {
+        controller.enqueue({ type: 'text-delta', delta: 'B'.repeat(400) })
+      }
+    },
+  })
+  const middleware = createMeterMiddleware(SONNET, meter)
+  const wrapped = await middleware.wrapStream!({
+    doGenerate: async () => {
+      throw new Error('unused')
+    },
+    doStream: async () => ({ stream: upstream }),
+    model: {},
+    params: { prompt: [{ role: 'user', content: 'x'.repeat(2000) }] },
+  } as unknown as Parameters<
+    NonNullable<ReturnType<typeof createMeterMiddleware>['wrapStream']>
+  >[0])
+
+  const reader = (wrapped.stream as ReadableStream<unknown>).getReader()
+  await reader.read()
+  await reader.cancel(new DOMException('client aborted', 'AbortError'))
+
+  assert.equal(recorded.length, 1)
+  assert.ok(recorded[0]! > 0, `expected positive fallback cost, got ${recorded[0]}`)
+})
+
+test('wrapStream falls back to streamed-character estimate when finish reports zero cost and empty usage after output chunks', async () => {
+  const recorded: number[] = []
+  const meter: ModelCallMeter = {
+    admit: async () => async (cost) => {
+      recorded.push(cost)
+    },
+  }
+  const upstream = new ReadableStream({
+    start(controller) {
+      controller.enqueue({ type: 'text-delta', delta: 'Generated answer '.repeat(20) })
+      controller.enqueue({
+        type: 'finish',
+        finishReason: 'stop',
+        usage: {},
+        providerMetadata: { openrouter: { usage: { cost: 0 } } },
+      })
+      controller.close()
+    },
+  })
+  const middleware = createMeterMiddleware(SONNET, meter)
+  const wrapped = await middleware.wrapStream!({
+    doGenerate: async () => {
+      throw new Error('unused')
+    },
+    doStream: async () => ({ stream: upstream }),
+    model: {},
+    params: { prompt: [{ role: 'user', content: 'x'.repeat(1000) }] },
+  } as unknown as Parameters<
+    NonNullable<ReturnType<typeof createMeterMiddleware>['wrapStream']>
+  >[0])
+
+  const reader = (wrapped.stream as ReadableStream<unknown>).getReader()
+  while (!(await reader.read()).done) {
+    // drain to EOF
+  }
+  assert.equal(recorded.length, 1)
+  assert.ok(recorded[0]! > 0, `expected positive fallback cost, got ${recorded[0]}`)
+})
+
+test('createLoggingMiddleware wraps streams with one-shot structured logs and never logs text', async () => {
+  const debugLogs: Array<{ event: string; fields: Record<string, unknown> }> = []
+  const errorLogs: Array<{ event: string; fields: Record<string, unknown> }> = []
+  let tick = 100
+  const logger = {
+    debug: (event: string, fields: unknown) => {
+      debugLogs.push({ event, fields: fields as Record<string, unknown> })
+    },
+    error: (event: string, fields: unknown) => {
+      errorLogs.push({ event, fields: fields as Record<string, unknown> })
+    },
+  }
+  const middleware = createLoggingMiddleware('drafting', SONNET, logger, () => {
+    tick += 25
+    return tick
+  })
+
+  const okStream = new ReadableStream({
+    start(controller) {
+      controller.enqueue({ type: 'text-delta', delta: 'SECRET_COMPLETION_TEXT' })
+      controller.enqueue({
+        type: 'finish',
+        finishReason: 'stop',
+        usage: { inputTokens: { total: 42 }, outputTokens: { total: 18 } },
+      })
+      controller.close()
+    },
+  })
+  const wrappedOk = await middleware.wrapStream!({
+    doGenerate: async () => {
+      throw new Error('unused')
+    },
+    doStream: async () => ({ stream: okStream }),
+    model: {},
+    params: {},
+  } as unknown as Parameters<
+    NonNullable<ReturnType<typeof createLoggingMiddleware>['wrapStream']>
+  >[0])
+  const okReader = (wrappedOk.stream as ReadableStream<unknown>).getReader()
+  while (!(await okReader.read()).done) {
+    // drain
+  }
+
+  assert.equal(debugLogs.length, 1)
+  assert.equal(errorLogs.length, 0)
+  assert.equal(debugLogs[0]?.event, 'ai.model.stream')
+  assert.equal(debugLogs[0]?.fields.role, 'drafting')
+  assert.equal(debugLogs[0]?.fields.modelId, SONNET)
+  assert.equal(debugLogs[0]?.fields.inputTokens, 42)
+  assert.equal(debugLogs[0]?.fields.outputTokens, 18)
+  assert.equal(debugLogs[0]?.fields.durationMs, 25)
+  assert.ok(!JSON.stringify(debugLogs[0]).includes('SECRET_COMPLETION_TEXT'))
+
+  const cancelledStream = new ReadableStream({
+    pull(controller) {
+      controller.enqueue({ type: 'text-delta', delta: 'SECRET_PARTIAL' })
+    },
+  })
+  const wrappedCancel = await middleware.wrapStream!({
+    doGenerate: async () => {
+      throw new Error('unused')
+    },
+    doStream: async () => ({ stream: cancelledStream }),
+    model: {},
+    params: {},
+  } as unknown as Parameters<
+    NonNullable<ReturnType<typeof createLoggingMiddleware>['wrapStream']>
+  >[0])
+  const cancelReader = (wrappedCancel.stream as ReadableStream<unknown>).getReader()
+  await cancelReader.read()
+  await cancelReader.cancel('client-gone')
+
+  assert.equal(errorLogs.length, 1)
+  assert.equal(errorLogs[0]?.event, 'ai.model.stream.failed')
+  assert.equal(errorLogs[0]?.fields.outcome, 'cancel')
+  assert.ok(!JSON.stringify(errorLogs[0]).includes('SECRET_PARTIAL'))
+})
+
+test('concurrent low-balance scopes serialize per org so 1 remaining credit cannot overrun N×', async () => {
+  const { ledger, meter, withAiCredits } = fakeBackend(1)
+  let ranCount = 0
+  const results = await Promise.allSettled(
+    Array.from({ length: 5 }, () =>
+      withAiCredits(tenant, async () => {
+        ranCount += 1
+        await new Promise((resolve) => setTimeout(resolve, 10))
+        await (
+          await meter.admit()
+        )(0.006)
+        return 'ok'
+      })
+    )
+  )
+  const fulfilled = results.filter((r) => r.status === 'fulfilled')
+  const rejected = results.filter((r) => r.status === 'rejected')
+  assert.equal(fulfilled.length, 1)
+  assert.equal(rejected.length, 4)
+  assert.equal(ranCount, 1)
+  assert.equal(ledger.remaining, 0)
+  for (const failure of rejected) {
+    assert.equal((failure.reason as { name?: string })?.name, 'WorkspaceQuotaError')
+  }
 })

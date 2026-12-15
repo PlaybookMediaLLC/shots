@@ -101,7 +101,7 @@ func TestImportCode(t *testing.T) {
 	if _, err := w.repo.ImportCode(w.ctx, w.owner, "https://github.com/acme/api/blob/main/a.bin"); !errors.Is(err, ErrInvalidInput) {
 		t.Fatalf("binary import=%v", err)
 	}
-	events, err := w.db.Client.AuditLog.Query().Where(auditlog.OrganizationID(w.org), auditlog.Action("product.code_imported")).All(w.ctx)
+	events, err := w.db.Client.AuditLog.Query().Where(auditlog.OrganizationID(w.org), auditlog.Action("product.code_imported")).All(testFixtureCtx(w.ctx))
 	if err != nil || len(events) != 2 {
 		t.Fatalf("audit=%d %v", len(events), err)
 	}

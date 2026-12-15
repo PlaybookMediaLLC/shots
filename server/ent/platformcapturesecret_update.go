@@ -18,8 +18,9 @@ import (
 // PlatformCaptureSecretUpdate is the builder for updating PlatformCaptureSecret entities.
 type PlatformCaptureSecretUpdate struct {
 	config
-	hooks    []Hook
-	mutation *PlatformCaptureSecretMutation
+	hooks     []Hook
+	mutation  *PlatformCaptureSecretMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the PlatformCaptureSecretUpdate builder.
@@ -176,7 +177,9 @@ func (_u *PlatformCaptureSecretUpdate) Mutation() *PlatformCaptureSecretMutation
 
 // Save executes the query and returns the number of nodes affected by the update operation.
 func (_u *PlatformCaptureSecretUpdate) Save(ctx context.Context) (int, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return 0, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -203,11 +206,15 @@ func (_u *PlatformCaptureSecretUpdate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *PlatformCaptureSecretUpdate) defaults() {
+func (_u *PlatformCaptureSecretUpdate) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if platformcapturesecret.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized platformcapturesecret.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := platformcapturesecret.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -218,6 +225,12 @@ func (_u *PlatformCaptureSecretUpdate) check() error {
 		}
 	}
 	return nil
+}
+
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *PlatformCaptureSecretUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *PlatformCaptureSecretUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
 }
 
 func (_u *PlatformCaptureSecretUpdate) sqlSave(ctx context.Context) (_node int, err error) {
@@ -274,6 +287,7 @@ func (_u *PlatformCaptureSecretUpdate) sqlSave(ctx context.Context) (_node int, 
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(platformcapturesecret.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{platformcapturesecret.Label}
@@ -289,9 +303,10 @@ func (_u *PlatformCaptureSecretUpdate) sqlSave(ctx context.Context) (_node int, 
 // PlatformCaptureSecretUpdateOne is the builder for updating a single PlatformCaptureSecret entity.
 type PlatformCaptureSecretUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *PlatformCaptureSecretMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *PlatformCaptureSecretMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // SetKind sets the "kind" field.
@@ -455,7 +470,9 @@ func (_u *PlatformCaptureSecretUpdateOne) Select(field string, fields ...string)
 
 // Save executes the query and returns the updated PlatformCaptureSecret entity.
 func (_u *PlatformCaptureSecretUpdateOne) Save(ctx context.Context) (*PlatformCaptureSecret, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -482,11 +499,15 @@ func (_u *PlatformCaptureSecretUpdateOne) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *PlatformCaptureSecretUpdateOne) defaults() {
+func (_u *PlatformCaptureSecretUpdateOne) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if platformcapturesecret.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized platformcapturesecret.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := platformcapturesecret.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -497,6 +518,12 @@ func (_u *PlatformCaptureSecretUpdateOne) check() error {
 		}
 	}
 	return nil
+}
+
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *PlatformCaptureSecretUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *PlatformCaptureSecretUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
 }
 
 func (_u *PlatformCaptureSecretUpdateOne) sqlSave(ctx context.Context) (_node *PlatformCaptureSecret, err error) {
@@ -570,6 +597,7 @@ func (_u *PlatformCaptureSecretUpdateOne) sqlSave(ctx context.Context) (_node *P
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(platformcapturesecret.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &PlatformCaptureSecret{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

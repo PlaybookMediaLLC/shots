@@ -46,6 +46,7 @@ func verifyAutomationUnsubscribeToken(token, secret string) (string, bool) {
 // UnsubscribeAutomationEmails verifies a signed one-click unsubscribe token and
 // sets user_preference.automation_emails = false for the bound user.
 func (c *Configuration) UnsubscribeAutomationEmails(ctx context.Context, token string) error {
+	ctx = withSystemViewer(ctx, "product:automation-unsubscribe")
 	userID, ok := verifyAutomationUnsubscribeToken(token, config.EmailUnsubscribeSecret())
 	if !ok {
 		return invalid("This unsubscribe link is invalid or expired.")

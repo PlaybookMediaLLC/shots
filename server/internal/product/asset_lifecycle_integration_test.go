@@ -88,7 +88,7 @@ func TestDeletingAnAssetKeepsMediaThatIsStillNeeded(t *testing.T) {
 	if _, err := repo.UpdateContentDraft(w.ctx, w.owner, queued.ID, ContentDraftUpdate{BaseVersion: scheduled.Draft.Version, Status: &archived}); err != nil {
 		t.Fatal(err)
 	}
-	set, err := repo.defaultSocialSet(w.ctx, w.org)
+	set, err := repo.defaultSocialSet(testFixtureCtx(w.ctx), w.org)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -123,7 +123,7 @@ func TestDeletingAnAssetKeepsMediaThatIsStillNeeded(t *testing.T) {
 	if result, err := repo.DeleteAsset(w.ctx, w.owner, free); err != nil || result != AssetDeleted {
 		t.Fatalf("unused asset: %s %v", result, err)
 	}
-	if row := w.db.Client.Asset.GetX(w.ctx, poster); row.Status != asset.StatusDELETED {
+	if row := w.db.Client.Asset.GetX(testFixtureCtx(w.ctx), poster); row.Status != asset.StatusDELETED {
 		t.Fatalf("poster status %s after deleting its video", row.Status)
 	}
 	// Once the post is published and the draft no longer shows it, it can go.
@@ -131,7 +131,7 @@ func TestDeletingAnAssetKeepsMediaThatIsStillNeeded(t *testing.T) {
 	if result, err := repo.DeleteAsset(w.ctx, w.owner, inPost); err != nil || result != AssetDeleted {
 		t.Fatalf("published media: %s %v", result, err)
 	}
-	if row := w.db.Client.Asset.GetX(w.ctx, inDraft); row.Status != asset.StatusUPLOADED {
+	if row := w.db.Client.Asset.GetX(testFixtureCtx(w.ctx), inDraft); row.Status != asset.StatusUPLOADED {
 		t.Fatalf("draft media status %s", row.Status)
 	}
 	_ = draft

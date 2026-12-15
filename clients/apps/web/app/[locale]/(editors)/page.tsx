@@ -1,6 +1,7 @@
 import { headers } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { getLocalizedPath, getPageAccess } from '@/lib/auth/page-access'
+import { signedInRootTarget } from '@/lib/platform/navigation'
 
 type RootPageProps = {
   params: Promise<{ locale: string }>
@@ -8,9 +9,10 @@ type RootPageProps = {
 }
 
 /**
- * The editor lives at `/editor`. Every older link and bookmark to `/` keeps
- * working, with its query (a project, an asset, UTM tags). Signed out, the bare
- * address opens sign-in directly; `/editor` sends everyone else on from there.
+ * Signed-in `/` lands on `/home` so the root address and the brand logo agree.
+ * Legacy editor bookmarks (`?project=`, `?editor=`, `?storeProject=`, `?asset=`,
+ * `?design=`, `?template=`, `?start=`) keep redirecting to `/editor` with their
+ * query string intact; signed-out visitors open sign-in directly.
  */
 export default async function RootPage({ params, searchParams }: RootPageProps) {
   const [{ locale }, requestHeaders] = await Promise.all([params, headers()])
@@ -19,5 +21,5 @@ export default async function RootPage({ params, searchParams }: RootPageProps) 
     for (const item of [value ?? []].flat()) query.append(key, item)
   const search = query.size ? `?${query}` : ''
   const access = await getPageAccess(requestHeaders)
-  redirect(getLocalizedPath(locale, access ? `/editor${search}` : `/sign-in${search}`))
+  redirect(getLocalizedPath(locale, access ? signedInRootTarget(query) : `/sign-in${search}`))
 }

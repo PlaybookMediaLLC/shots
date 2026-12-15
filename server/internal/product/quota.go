@@ -103,6 +103,7 @@ func (c *Configuration) workspacePlan(ctx context.Context, org string) (string, 
 // ConsumeWorkspaceQuota records amount against a quota and returns what is
 // left. An amount of 0 reads the quota without consuming it.
 func (c *Configuration) ConsumeWorkspaceQuota(ctx context.Context, actor Actor, name string, amount int) (int, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.AuthorizeRead(ctx, actor); err != nil {
 		return 0, err
 	}
@@ -207,6 +208,7 @@ func (c *Configuration) meterAICredits(ctx context.Context, org, plan string, am
 // before work that costs money. The returned refund gives it back if that
 // work then fails, so a rolled-back schedule does not use the allowance.
 func (c *Configuration) ChargeMonthlyQuota(ctx context.Context, org, name string, amount int) (func(), error) {
+	ctx = ensureOrgViewer(ctx, org)
 	if !monthlyQuotas[name] || amount <= 0 || amount > maxQuotaAmount(name) {
 		return nil, ErrInvalidInput
 	}

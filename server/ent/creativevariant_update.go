@@ -12,15 +12,18 @@ import (
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/approval"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/campaignpost"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/creativevariant"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/predicate"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/scheduledpost"
 )
 
 // CreativeVariantUpdate is the builder for updating CreativeVariant entities.
 type CreativeVariantUpdate struct {
 	config
-	hooks    []Hook
-	mutation *CreativeVariantMutation
+	hooks     []Hook
+	mutation  *CreativeVariantMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the CreativeVariantUpdate builder.
@@ -68,6 +71,36 @@ func (_u *CreativeVariantUpdate) SetApproval(v *Approval) *CreativeVariantUpdate
 	return _u.SetApprovalID(v.ID)
 }
 
+// AddCampaignPostIDs adds the "campaign_posts" edge to the CampaignPost entity by IDs.
+func (_u *CreativeVariantUpdate) AddCampaignPostIDs(ids ...string) *CreativeVariantUpdate {
+	_u.mutation.AddCampaignPostIDs(ids...)
+	return _u
+}
+
+// AddCampaignPosts adds the "campaign_posts" edges to the CampaignPost entity.
+func (_u *CreativeVariantUpdate) AddCampaignPosts(v ...*CampaignPost) *CreativeVariantUpdate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddCampaignPostIDs(ids...)
+}
+
+// AddScheduledPostIDs adds the "scheduled_posts" edge to the ScheduledPost entity by IDs.
+func (_u *CreativeVariantUpdate) AddScheduledPostIDs(ids ...string) *CreativeVariantUpdate {
+	_u.mutation.AddScheduledPostIDs(ids...)
+	return _u
+}
+
+// AddScheduledPosts adds the "scheduled_posts" edges to the ScheduledPost entity.
+func (_u *CreativeVariantUpdate) AddScheduledPosts(v ...*ScheduledPost) *CreativeVariantUpdate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddScheduledPostIDs(ids...)
+}
+
 // Mutation returns the CreativeVariantMutation object of the builder.
 func (_u *CreativeVariantUpdate) Mutation() *CreativeVariantMutation {
 	return _u.mutation
@@ -79,9 +112,53 @@ func (_u *CreativeVariantUpdate) ClearApproval() *CreativeVariantUpdate {
 	return _u
 }
 
+// ClearCampaignPosts clears all "campaign_posts" edges to the CampaignPost entity.
+func (_u *CreativeVariantUpdate) ClearCampaignPosts() *CreativeVariantUpdate {
+	_u.mutation.ClearCampaignPosts()
+	return _u
+}
+
+// RemoveCampaignPostIDs removes the "campaign_posts" edge to CampaignPost entities by IDs.
+func (_u *CreativeVariantUpdate) RemoveCampaignPostIDs(ids ...string) *CreativeVariantUpdate {
+	_u.mutation.RemoveCampaignPostIDs(ids...)
+	return _u
+}
+
+// RemoveCampaignPosts removes "campaign_posts" edges to CampaignPost entities.
+func (_u *CreativeVariantUpdate) RemoveCampaignPosts(v ...*CampaignPost) *CreativeVariantUpdate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveCampaignPostIDs(ids...)
+}
+
+// ClearScheduledPosts clears all "scheduled_posts" edges to the ScheduledPost entity.
+func (_u *CreativeVariantUpdate) ClearScheduledPosts() *CreativeVariantUpdate {
+	_u.mutation.ClearScheduledPosts()
+	return _u
+}
+
+// RemoveScheduledPostIDs removes the "scheduled_posts" edge to ScheduledPost entities by IDs.
+func (_u *CreativeVariantUpdate) RemoveScheduledPostIDs(ids ...string) *CreativeVariantUpdate {
+	_u.mutation.RemoveScheduledPostIDs(ids...)
+	return _u
+}
+
+// RemoveScheduledPosts removes "scheduled_posts" edges to ScheduledPost entities.
+func (_u *CreativeVariantUpdate) RemoveScheduledPosts(v ...*ScheduledPost) *CreativeVariantUpdate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveScheduledPostIDs(ids...)
+}
+
 // Save executes the query and returns the number of nodes affected by the update operation.
 func (_u *CreativeVariantUpdate) Save(ctx context.Context) (int, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return 0, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -108,11 +185,15 @@ func (_u *CreativeVariantUpdate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *CreativeVariantUpdate) defaults() {
+func (_u *CreativeVariantUpdate) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if creativevariant.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized creativevariant.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := creativevariant.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -125,7 +206,16 @@ func (_u *CreativeVariantUpdate) check() error {
 	if _u.mutation.SourceAssetCleared() && len(_u.mutation.SourceAssetIDs()) > 0 {
 		return errors.New(`ent: clearing a required unique edge "CreativeVariant.source_asset"`)
 	}
+	if _u.mutation.ReleaseCleared() && len(_u.mutation.ReleaseIDs()) > 0 {
+		return errors.New(`ent: clearing a required unique edge "CreativeVariant.release"`)
+	}
 	return nil
+}
+
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *CreativeVariantUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *CreativeVariantUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
 }
 
 func (_u *CreativeVariantUpdate) sqlSave(ctx context.Context) (_node int, err error) {
@@ -190,6 +280,97 @@ func (_u *CreativeVariantUpdate) sqlSave(ctx context.Context) (_node int, err er
 		}
 		_spec.Edges.Add = append(_spec.Edges.Add, edge)
 	}
+	if _u.mutation.CampaignPostsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   creativevariant.CampaignPostsTable,
+			Columns: []string{creativevariant.CampaignPostsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(campaignpost.FieldID, field.TypeString),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedCampaignPostsIDs(); len(nodes) > 0 && !_u.mutation.CampaignPostsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   creativevariant.CampaignPostsTable,
+			Columns: []string{creativevariant.CampaignPostsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(campaignpost.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.CampaignPostsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   creativevariant.CampaignPostsTable,
+			Columns: []string{creativevariant.CampaignPostsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(campaignpost.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.ScheduledPostsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   creativevariant.ScheduledPostsTable,
+			Columns: []string{creativevariant.ScheduledPostsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(scheduledpost.FieldID, field.TypeString),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedScheduledPostsIDs(); len(nodes) > 0 && !_u.mutation.ScheduledPostsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   creativevariant.ScheduledPostsTable,
+			Columns: []string{creativevariant.ScheduledPostsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(scheduledpost.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.ScheduledPostsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   creativevariant.ScheduledPostsTable,
+			Columns: []string{creativevariant.ScheduledPostsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(scheduledpost.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{creativevariant.Label}
@@ -205,9 +386,10 @@ func (_u *CreativeVariantUpdate) sqlSave(ctx context.Context) (_node int, err er
 // CreativeVariantUpdateOne is the builder for updating a single CreativeVariant entity.
 type CreativeVariantUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *CreativeVariantMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *CreativeVariantMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // SetStatus sets the "status" field.
@@ -249,6 +431,36 @@ func (_u *CreativeVariantUpdateOne) SetApproval(v *Approval) *CreativeVariantUpd
 	return _u.SetApprovalID(v.ID)
 }
 
+// AddCampaignPostIDs adds the "campaign_posts" edge to the CampaignPost entity by IDs.
+func (_u *CreativeVariantUpdateOne) AddCampaignPostIDs(ids ...string) *CreativeVariantUpdateOne {
+	_u.mutation.AddCampaignPostIDs(ids...)
+	return _u
+}
+
+// AddCampaignPosts adds the "campaign_posts" edges to the CampaignPost entity.
+func (_u *CreativeVariantUpdateOne) AddCampaignPosts(v ...*CampaignPost) *CreativeVariantUpdateOne {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddCampaignPostIDs(ids...)
+}
+
+// AddScheduledPostIDs adds the "scheduled_posts" edge to the ScheduledPost entity by IDs.
+func (_u *CreativeVariantUpdateOne) AddScheduledPostIDs(ids ...string) *CreativeVariantUpdateOne {
+	_u.mutation.AddScheduledPostIDs(ids...)
+	return _u
+}
+
+// AddScheduledPosts adds the "scheduled_posts" edges to the ScheduledPost entity.
+func (_u *CreativeVariantUpdateOne) AddScheduledPosts(v ...*ScheduledPost) *CreativeVariantUpdateOne {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddScheduledPostIDs(ids...)
+}
+
 // Mutation returns the CreativeVariantMutation object of the builder.
 func (_u *CreativeVariantUpdateOne) Mutation() *CreativeVariantMutation {
 	return _u.mutation
@@ -258,6 +470,48 @@ func (_u *CreativeVariantUpdateOne) Mutation() *CreativeVariantMutation {
 func (_u *CreativeVariantUpdateOne) ClearApproval() *CreativeVariantUpdateOne {
 	_u.mutation.ClearApproval()
 	return _u
+}
+
+// ClearCampaignPosts clears all "campaign_posts" edges to the CampaignPost entity.
+func (_u *CreativeVariantUpdateOne) ClearCampaignPosts() *CreativeVariantUpdateOne {
+	_u.mutation.ClearCampaignPosts()
+	return _u
+}
+
+// RemoveCampaignPostIDs removes the "campaign_posts" edge to CampaignPost entities by IDs.
+func (_u *CreativeVariantUpdateOne) RemoveCampaignPostIDs(ids ...string) *CreativeVariantUpdateOne {
+	_u.mutation.RemoveCampaignPostIDs(ids...)
+	return _u
+}
+
+// RemoveCampaignPosts removes "campaign_posts" edges to CampaignPost entities.
+func (_u *CreativeVariantUpdateOne) RemoveCampaignPosts(v ...*CampaignPost) *CreativeVariantUpdateOne {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveCampaignPostIDs(ids...)
+}
+
+// ClearScheduledPosts clears all "scheduled_posts" edges to the ScheduledPost entity.
+func (_u *CreativeVariantUpdateOne) ClearScheduledPosts() *CreativeVariantUpdateOne {
+	_u.mutation.ClearScheduledPosts()
+	return _u
+}
+
+// RemoveScheduledPostIDs removes the "scheduled_posts" edge to ScheduledPost entities by IDs.
+func (_u *CreativeVariantUpdateOne) RemoveScheduledPostIDs(ids ...string) *CreativeVariantUpdateOne {
+	_u.mutation.RemoveScheduledPostIDs(ids...)
+	return _u
+}
+
+// RemoveScheduledPosts removes "scheduled_posts" edges to ScheduledPost entities.
+func (_u *CreativeVariantUpdateOne) RemoveScheduledPosts(v ...*ScheduledPost) *CreativeVariantUpdateOne {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveScheduledPostIDs(ids...)
 }
 
 // Where appends a list predicates to the CreativeVariantUpdate builder.
@@ -275,7 +529,9 @@ func (_u *CreativeVariantUpdateOne) Select(field string, fields ...string) *Crea
 
 // Save executes the query and returns the updated CreativeVariant entity.
 func (_u *CreativeVariantUpdateOne) Save(ctx context.Context) (*CreativeVariant, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -302,11 +558,15 @@ func (_u *CreativeVariantUpdateOne) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *CreativeVariantUpdateOne) defaults() {
+func (_u *CreativeVariantUpdateOne) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if creativevariant.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized creativevariant.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := creativevariant.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -319,7 +579,16 @@ func (_u *CreativeVariantUpdateOne) check() error {
 	if _u.mutation.SourceAssetCleared() && len(_u.mutation.SourceAssetIDs()) > 0 {
 		return errors.New(`ent: clearing a required unique edge "CreativeVariant.source_asset"`)
 	}
+	if _u.mutation.ReleaseCleared() && len(_u.mutation.ReleaseIDs()) > 0 {
+		return errors.New(`ent: clearing a required unique edge "CreativeVariant.release"`)
+	}
 	return nil
+}
+
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *CreativeVariantUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *CreativeVariantUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
 }
 
 func (_u *CreativeVariantUpdateOne) sqlSave(ctx context.Context) (_node *CreativeVariant, err error) {
@@ -401,6 +670,97 @@ func (_u *CreativeVariantUpdateOne) sqlSave(ctx context.Context) (_node *Creativ
 		}
 		_spec.Edges.Add = append(_spec.Edges.Add, edge)
 	}
+	if _u.mutation.CampaignPostsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   creativevariant.CampaignPostsTable,
+			Columns: []string{creativevariant.CampaignPostsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(campaignpost.FieldID, field.TypeString),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedCampaignPostsIDs(); len(nodes) > 0 && !_u.mutation.CampaignPostsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   creativevariant.CampaignPostsTable,
+			Columns: []string{creativevariant.CampaignPostsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(campaignpost.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.CampaignPostsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   creativevariant.CampaignPostsTable,
+			Columns: []string{creativevariant.CampaignPostsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(campaignpost.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.ScheduledPostsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   creativevariant.ScheduledPostsTable,
+			Columns: []string{creativevariant.ScheduledPostsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(scheduledpost.FieldID, field.TypeString),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedScheduledPostsIDs(); len(nodes) > 0 && !_u.mutation.ScheduledPostsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   creativevariant.ScheduledPostsTable,
+			Columns: []string{creativevariant.ScheduledPostsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(scheduledpost.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.ScheduledPostsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   creativevariant.ScheduledPostsTable,
+			Columns: []string{creativevariant.ScheduledPostsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(scheduledpost.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &CreativeVariant{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

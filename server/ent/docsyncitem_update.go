@@ -11,6 +11,7 @@ import (
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/docsyncconflict"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/docsyncitem"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/predicate"
 )
@@ -18,8 +19,9 @@ import (
 // DocSyncItemUpdate is the builder for updating DocSyncItem entities.
 type DocSyncItemUpdate struct {
 	config
-	hooks    []Hook
-	mutation *DocSyncItemMutation
+	hooks     []Hook
+	mutation  *DocSyncItemMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the DocSyncItemUpdate builder.
@@ -403,14 +405,52 @@ func (_u *DocSyncItemUpdate) SetUpdatedAt(v time.Time) *DocSyncItemUpdate {
 	return _u
 }
 
+// AddConflictIDs adds the "conflicts" edge to the DocSyncConflict entity by IDs.
+func (_u *DocSyncItemUpdate) AddConflictIDs(ids ...string) *DocSyncItemUpdate {
+	_u.mutation.AddConflictIDs(ids...)
+	return _u
+}
+
+// AddConflicts adds the "conflicts" edges to the DocSyncConflict entity.
+func (_u *DocSyncItemUpdate) AddConflicts(v ...*DocSyncConflict) *DocSyncItemUpdate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddConflictIDs(ids...)
+}
+
 // Mutation returns the DocSyncItemMutation object of the builder.
 func (_u *DocSyncItemUpdate) Mutation() *DocSyncItemMutation {
 	return _u.mutation
 }
 
+// ClearConflicts clears all "conflicts" edges to the DocSyncConflict entity.
+func (_u *DocSyncItemUpdate) ClearConflicts() *DocSyncItemUpdate {
+	_u.mutation.ClearConflicts()
+	return _u
+}
+
+// RemoveConflictIDs removes the "conflicts" edge to DocSyncConflict entities by IDs.
+func (_u *DocSyncItemUpdate) RemoveConflictIDs(ids ...string) *DocSyncItemUpdate {
+	_u.mutation.RemoveConflictIDs(ids...)
+	return _u
+}
+
+// RemoveConflicts removes "conflicts" edges to DocSyncConflict entities.
+func (_u *DocSyncItemUpdate) RemoveConflicts(v ...*DocSyncConflict) *DocSyncItemUpdate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveConflictIDs(ids...)
+}
+
 // Save executes the query and returns the number of nodes affected by the update operation.
 func (_u *DocSyncItemUpdate) Save(ctx context.Context) (int, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return 0, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -437,11 +477,15 @@ func (_u *DocSyncItemUpdate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *DocSyncItemUpdate) defaults() {
+func (_u *DocSyncItemUpdate) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if docsyncitem.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized docsyncitem.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := docsyncitem.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -451,7 +495,19 @@ func (_u *DocSyncItemUpdate) check() error {
 			return &ValidationError{Name: "sync_state", err: fmt.Errorf(`ent: validator failed for field "DocSyncItem.sync_state": %w`, err)}
 		}
 	}
+	if _u.mutation.BindingCleared() && len(_u.mutation.BindingIDs()) > 0 {
+		return errors.New(`ent: clearing a required unique edge "DocSyncItem.binding"`)
+	}
+	if _u.mutation.ConnectionCleared() && len(_u.mutation.ConnectionIDs()) > 0 {
+		return errors.New(`ent: clearing a required unique edge "DocSyncItem.connection"`)
+	}
 	return nil
+}
+
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *DocSyncItemUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *DocSyncItemUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
 }
 
 func (_u *DocSyncItemUpdate) sqlSave(ctx context.Context) (_node int, err error) {
@@ -565,6 +621,52 @@ func (_u *DocSyncItemUpdate) sqlSave(ctx context.Context) (_node int, err error)
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(docsyncitem.FieldUpdatedAt, field.TypeTime, value)
 	}
+	if _u.mutation.ConflictsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   docsyncitem.ConflictsTable,
+			Columns: []string{docsyncitem.ConflictsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(docsyncconflict.FieldID, field.TypeString),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedConflictsIDs(); len(nodes) > 0 && !_u.mutation.ConflictsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   docsyncitem.ConflictsTable,
+			Columns: []string{docsyncitem.ConflictsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(docsyncconflict.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.ConflictsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   docsyncitem.ConflictsTable,
+			Columns: []string{docsyncitem.ConflictsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(docsyncconflict.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{docsyncitem.Label}
@@ -580,9 +682,10 @@ func (_u *DocSyncItemUpdate) sqlSave(ctx context.Context) (_node int, err error)
 // DocSyncItemUpdateOne is the builder for updating a single DocSyncItem entity.
 type DocSyncItemUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *DocSyncItemMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *DocSyncItemMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // SetExternalParentID sets the "external_parent_id" field.
@@ -960,9 +1063,45 @@ func (_u *DocSyncItemUpdateOne) SetUpdatedAt(v time.Time) *DocSyncItemUpdateOne 
 	return _u
 }
 
+// AddConflictIDs adds the "conflicts" edge to the DocSyncConflict entity by IDs.
+func (_u *DocSyncItemUpdateOne) AddConflictIDs(ids ...string) *DocSyncItemUpdateOne {
+	_u.mutation.AddConflictIDs(ids...)
+	return _u
+}
+
+// AddConflicts adds the "conflicts" edges to the DocSyncConflict entity.
+func (_u *DocSyncItemUpdateOne) AddConflicts(v ...*DocSyncConflict) *DocSyncItemUpdateOne {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddConflictIDs(ids...)
+}
+
 // Mutation returns the DocSyncItemMutation object of the builder.
 func (_u *DocSyncItemUpdateOne) Mutation() *DocSyncItemMutation {
 	return _u.mutation
+}
+
+// ClearConflicts clears all "conflicts" edges to the DocSyncConflict entity.
+func (_u *DocSyncItemUpdateOne) ClearConflicts() *DocSyncItemUpdateOne {
+	_u.mutation.ClearConflicts()
+	return _u
+}
+
+// RemoveConflictIDs removes the "conflicts" edge to DocSyncConflict entities by IDs.
+func (_u *DocSyncItemUpdateOne) RemoveConflictIDs(ids ...string) *DocSyncItemUpdateOne {
+	_u.mutation.RemoveConflictIDs(ids...)
+	return _u
+}
+
+// RemoveConflicts removes "conflicts" edges to DocSyncConflict entities.
+func (_u *DocSyncItemUpdateOne) RemoveConflicts(v ...*DocSyncConflict) *DocSyncItemUpdateOne {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveConflictIDs(ids...)
 }
 
 // Where appends a list predicates to the DocSyncItemUpdate builder.
@@ -980,7 +1119,9 @@ func (_u *DocSyncItemUpdateOne) Select(field string, fields ...string) *DocSyncI
 
 // Save executes the query and returns the updated DocSyncItem entity.
 func (_u *DocSyncItemUpdateOne) Save(ctx context.Context) (*DocSyncItem, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -1007,11 +1148,15 @@ func (_u *DocSyncItemUpdateOne) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *DocSyncItemUpdateOne) defaults() {
+func (_u *DocSyncItemUpdateOne) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if docsyncitem.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized docsyncitem.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := docsyncitem.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -1021,7 +1166,19 @@ func (_u *DocSyncItemUpdateOne) check() error {
 			return &ValidationError{Name: "sync_state", err: fmt.Errorf(`ent: validator failed for field "DocSyncItem.sync_state": %w`, err)}
 		}
 	}
+	if _u.mutation.BindingCleared() && len(_u.mutation.BindingIDs()) > 0 {
+		return errors.New(`ent: clearing a required unique edge "DocSyncItem.binding"`)
+	}
+	if _u.mutation.ConnectionCleared() && len(_u.mutation.ConnectionIDs()) > 0 {
+		return errors.New(`ent: clearing a required unique edge "DocSyncItem.connection"`)
+	}
 	return nil
+}
+
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *DocSyncItemUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *DocSyncItemUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
 }
 
 func (_u *DocSyncItemUpdateOne) sqlSave(ctx context.Context) (_node *DocSyncItem, err error) {
@@ -1152,6 +1309,52 @@ func (_u *DocSyncItemUpdateOne) sqlSave(ctx context.Context) (_node *DocSyncItem
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(docsyncitem.FieldUpdatedAt, field.TypeTime, value)
 	}
+	if _u.mutation.ConflictsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   docsyncitem.ConflictsTable,
+			Columns: []string{docsyncitem.ConflictsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(docsyncconflict.FieldID, field.TypeString),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedConflictsIDs(); len(nodes) > 0 && !_u.mutation.ConflictsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   docsyncitem.ConflictsTable,
+			Columns: []string{docsyncitem.ConflictsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(docsyncconflict.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.ConflictsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   docsyncitem.ConflictsTable,
+			Columns: []string{docsyncitem.ConflictsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(docsyncconflict.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &DocSyncItem{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

@@ -15,6 +15,7 @@ import (
 	"sync"
 	"time"
 
+	"entgo.io/ent/privacy"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/channelconnection"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/scheduledpost"
@@ -29,6 +30,7 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/socialapi"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/socialplatform"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/temporalpublishing"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/tenantctx"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/whitelabel"
 )
 
@@ -348,6 +350,7 @@ type ReadyCheck struct {
 
 type Server struct {
 	configuration ConfigurationStore
+	graphql       http.Handler
 	onboarding    OnboardingService
 	readyChecks   []ReadyCheck
 	scheduler     WorkflowScheduler
@@ -366,7 +369,13 @@ func NewWithConfiguration(store Store, scheduler WorkflowScheduler, verifier Des
 
 // NewWithOnboarding also serves the onboarding agent's runs.
 func NewWithOnboarding(store Store, scheduler WorkflowScheduler, verifier DestinationVerifier, serviceToken string, configuration ConfigurationStore, onboarding OnboardingService, readyChecks ...ReadyCheck) http.Handler {
-	s := &Server{store: store, scheduler: scheduler, verifier: verifier, serviceToken: serviceToken, configuration: configuration, onboarding: onboarding, readyChecks: readyChecks}
+	return NewWithGraphQL(store, scheduler, verifier, serviceToken, configuration, onboarding, nil, readyChecks...)
+}
+
+// NewWithGraphQL constructs the internal HTTP API server with an optional
+// hardened GraphQL handler mounted strictly on POST /v1/graphql.
+func NewWithGraphQL(store Store, scheduler WorkflowScheduler, verifier DestinationVerifier, serviceToken string, configuration ConfigurationStore, onboarding OnboardingService, graphqlHandler http.Handler, readyChecks ...ReadyCheck) http.Handler {
+	s := &Server{store: store, scheduler: scheduler, verifier: verifier, serviceToken: serviceToken, configuration: configuration, graphql: graphqlHandler, onboarding: onboarding, readyChecks: readyChecks}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /healthz", s.health)
 	mux.HandleFunc("GET /readyz", s.ready)
@@ -419,6 +428,7 @@ func NewWithOnboarding(store Store, scheduler WorkflowScheduler, verifier Destin
 		s.registerVoiceCommands(mux)
 		s.registerNotifications(mux)
 		s.registerOnboarding(mux)
+		mux.Handle("POST /v1/graphql", s.authenticateProduct(http.HandlerFunc(s.serveGraphQL)))
 	}
 	return internalMiddleware(mux)
 }
@@ -498,7 +508,12 @@ func (s *Server) authenticateSession(next http.Handler) http.Handler {
 func (s *Server) authenticateService(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if s.serviceAuthenticated(w, r) {
-			next.ServeHTTP(w, r)
+			ctx := tenantctx.WithSystemViewer(r.Context(), tenantctx.SystemViewer{
+				Reason:    "httpapi:service",
+				Source:    "httpapi",
+				RequestID: httpguard.RequestIDFromContext(r.Context()),
+			})
+			next.ServeHTTP(w, r.WithContext(ctx))
 		}
 	})
 }
@@ -576,7 +591,8 @@ func (s *Server) authenticateWithOptions(next http.Handler, organizationRequired
 			writeStoreError(w, err)
 			return
 		}
-		next.ServeHTTP(w, r.WithContext(publishing.ReplayAuthorization(ctx, &memo)))
+		ctx = tenantctx.WithTenantViewer(publishing.ReplayAuthorization(ctx, &memo), actor.TenantViewer())
+		next.ServeHTTP(w, r.WithContext(ctx))
 	})
 }
 
@@ -1035,6 +1051,8 @@ func writeStoreError(w http.ResponseWriter, err error) {
 		writeError(w, http.StatusUnauthorized, err.Error())
 	case errors.Is(err, publishing.ErrForbidden):
 		writeError(w, http.StatusForbidden, err.Error())
+	case errors.Is(err, privacy.Deny):
+		writeError(w, http.StatusForbidden, publishing.ErrForbidden.Error())
 	case errors.Is(err, publishing.ErrNotFound):
 		writeError(w, http.StatusNotFound, err.Error())
 	case errors.Is(err, publishing.ErrConflict), errors.Is(err, publishing.ErrInvalidState):

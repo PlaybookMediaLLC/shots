@@ -62,6 +62,7 @@ func mentionQuery(channel, query string) (string, error) {
 
 // LookupMentions finds what a set's account for a channel can mention.
 func (c *Configuration) LookupMentions(ctx context.Context, actor Actor, setID, channel, query string) ([]Mention, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if actor.Kind == "api_key" {
 		if err := c.auth.AuthorizeAPIKeyScope(ctx, actor.OrganizationID, actor.KeyID, "artifact:read"); err != nil {
 			return nil, err
@@ -176,6 +177,7 @@ type PeopleMentionFinder interface {
 // LookupPeopleMentions uses the same workspace/set boundary as organization
 // mentions. Recent people come from this set's own saved draft documents.
 func (c *Configuration) LookupPeopleMentions(ctx context.Context, actor Actor, setID, query string) ([]Mention, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeContentDrafts(ctx, actor, true); err != nil {
 		return nil, err
 	}

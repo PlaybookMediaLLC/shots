@@ -62,6 +62,7 @@ export function WorkspaceSecuritySettings({ twoFactorEnabled }: WorkspaceSecurit
     try {
       const result = await authClient.twoFactor.verifyTotp({ code: code.data })
       if (result.error) throw new Error(result.error.message ?? 'The code could not be verified.')
+      setSetup(null)
       router.refresh()
     } catch (requestError) {
       setError(getAuthErrorMessage(requestError, 'The code could not be verified.'))
@@ -79,6 +80,7 @@ export function WorkspaceSecuritySettings({ twoFactorEnabled }: WorkspaceSecurit
       const result = await authClient.twoFactor.disable({ password })
       if (result.error)
         throw new Error(result.error.message ?? 'Could not disable two-factor authentication.')
+      setSetup(null)
       router.refresh()
     } catch (requestError) {
       setError(getAuthErrorMessage(requestError, 'Could not disable two-factor authentication.'))

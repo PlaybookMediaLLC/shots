@@ -20,8 +20,9 @@ import (
 // ProductProfileUpdate is the builder for updating ProductProfile entities.
 type ProductProfileUpdate struct {
 	config
-	hooks    []Hook
-	mutation *ProductProfileMutation
+	hooks     []Hook
+	mutation  *ProductProfileMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the ProductProfileUpdate builder.
@@ -169,7 +170,9 @@ func (_u *ProductProfileUpdate) Mutation() *ProductProfileMutation {
 
 // Save executes the query and returns the number of nodes affected by the update operation.
 func (_u *ProductProfileUpdate) Save(ctx context.Context) (int, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return 0, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -196,11 +199,21 @@ func (_u *ProductProfileUpdate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *ProductProfileUpdate) defaults() {
+func (_u *ProductProfileUpdate) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if productprofile.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized productprofile.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := productprofile.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
+}
+
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *ProductProfileUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *ProductProfileUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
 }
 
 func (_u *ProductProfileUpdate) sqlSave(ctx context.Context) (_node int, err error) {
@@ -260,6 +273,7 @@ func (_u *ProductProfileUpdate) sqlSave(ctx context.Context) (_node int, err err
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(productprofile.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{productprofile.Label}
@@ -275,9 +289,10 @@ func (_u *ProductProfileUpdate) sqlSave(ctx context.Context) (_node int, err err
 // ProductProfileUpdateOne is the builder for updating a single ProductProfile entity.
 type ProductProfileUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *ProductProfileMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *ProductProfileMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // SetName sets the "name" field.
@@ -432,7 +447,9 @@ func (_u *ProductProfileUpdateOne) Select(field string, fields ...string) *Produ
 
 // Save executes the query and returns the updated ProductProfile entity.
 func (_u *ProductProfileUpdateOne) Save(ctx context.Context) (*ProductProfile, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -459,11 +476,21 @@ func (_u *ProductProfileUpdateOne) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *ProductProfileUpdateOne) defaults() {
+func (_u *ProductProfileUpdateOne) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if productprofile.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized productprofile.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := productprofile.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
+}
+
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *ProductProfileUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *ProductProfileUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
 }
 
 func (_u *ProductProfileUpdateOne) sqlSave(ctx context.Context) (_node *ProductProfile, err error) {
@@ -540,6 +567,7 @@ func (_u *ProductProfileUpdateOne) sqlSave(ctx context.Context) (_node *ProductP
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(productprofile.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &ProductProfile{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

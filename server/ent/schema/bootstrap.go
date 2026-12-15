@@ -6,6 +6,7 @@ import (
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/entsql"
 	"entgo.io/ent/schema"
+	"entgo.io/ent/schema/edge"
 	"entgo.io/ent/schema/field"
 	"entgo.io/ent/schema/index"
 )
@@ -40,6 +41,15 @@ func (CampaignPost) Fields() []ent.Field {
 		field.String("scheduled_post_id").StorageKey("scheduledPostId").Optional().Nillable(),
 		field.Time("created_at").StorageKey("createdAt").Default(time.Now).Immutable(),
 		field.Time("updated_at").StorageKey("updatedAt").Default(time.Now).UpdateDefault(time.Now),
+	}
+}
+func (CampaignPost) Edges() []ent.Edge {
+	return []ent.Edge{
+		edge.From("campaign", Campaign.Type).Ref("posts").Field("campaign_id").Unique().Required().Immutable(),
+		edge.From("angle", ContentAngle.Type).Ref("posts").Field("angle_id").Unique(),
+		edge.From("creative_variant", CreativeVariant.Type).Ref("campaign_posts").Field("creative_variant_id").Unique(),
+		edge.From("scheduled_post", ScheduledPost.Type).Ref("campaign_post").Field("scheduled_post_id").Unique(),
+		edge.To("content_drafts", ContentDraft.Type),
 	}
 }
 func (CampaignPost) Indexes() []ent.Index {

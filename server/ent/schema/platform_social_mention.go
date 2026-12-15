@@ -17,7 +17,7 @@ func (PlatformSocialMention) Annotations() []schema.Annotation {
 }
 func (PlatformSocialMention) Fields() []ent.Field {
 	return []ent.Field{
-		field.String("id"), field.String("organization_id").StorageKey("organizationId"),
+		field.String("id").Immutable(), field.String("organization_id").StorageKey("organizationId"),
 		field.String("social_set_id").StorageKey("socialSetId"),
 		field.Enum("kind").Values("organization", "person"),
 		field.String("provider_id").StorageKey("providerId"), field.String("label"),

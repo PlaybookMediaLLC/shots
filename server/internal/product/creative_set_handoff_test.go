@@ -18,7 +18,7 @@ func TestCreativeSetDeliveryHandoff(t *testing.T) {
 	t.Setenv("PLATFORM_CREATIVE_SETS", "enabled")
 	subscribe(t, w.ctx, w.repo, w.org, "pro")
 	media := uuid.NewString()
-	if err := w.db.Client.Asset.Create().SetID(media).SetOrganizationID(w.org).SetObjectKey("org/" + w.org + "/input/" + media + "/1/screen.png").SetMediaType("image/png").SetWidth(1600).SetHeight(900).SetBytes(100).SetStatus(asset.StatusUPLOADED).Exec(w.ctx); err != nil {
+	if err := w.db.Client.Asset.Create().SetID(media).SetOrganizationID(w.org).SetObjectKey("org/" + w.org + "/input/" + media + "/1/screen.png").SetMediaType("image/png").SetWidth(1600).SetHeight(900).SetBytes(100).SetStatus(asset.StatusUPLOADED).Exec(testFixtureCtx(w.ctx)); err != nil {
 		t.Fatal(err)
 	}
 	setID, campaignID := cuid.New(), cuid.New()
@@ -54,7 +54,7 @@ func TestCreativeSetDeliveryHandoff(t *testing.T) {
 	if err != nil || *attached != *replay {
 		t.Fatalf("handoff replay=%+v %v", replay, err)
 	}
-	if count, err := w.db.Client.CampaignPost.Query().Where(campaignpost.CampaignID(campaignID)).Count(w.ctx); err != nil || count != 1 {
+	if count, err := w.db.Client.CampaignPost.Query().Where(campaignpost.CampaignID(campaignID)).Count(testFixtureCtx(w.ctx)); err != nil || count != 1 {
 		t.Fatalf("post count=%d %v", count, err)
 	}
 	original, err := w.repo.GetDesign(w.ctx, w.owner, attached.DesignID)

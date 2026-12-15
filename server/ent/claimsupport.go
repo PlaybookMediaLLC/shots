@@ -11,6 +11,8 @@ import (
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/sql"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/claimsupport"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/claimsupportset"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/evidenceversion"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/releasefacts"
 )
 
@@ -40,8 +42,44 @@ type ClaimSupport struct {
 	// ExclusionReason holds the value of the "exclusion_reason" field.
 	ExclusionReason string `json:"exclusion_reason,omitempty"`
 	// CreatedAt holds the value of the "created_at" field.
-	CreatedAt    time.Time `json:"created_at,omitempty"`
+	CreatedAt time.Time `json:"created_at,omitempty"`
+	// Edges holds the relations/edges for other nodes in the graph.
+	// The values are being populated by the ClaimSupportQuery when eager-loading is set.
+	Edges        ClaimSupportEdges `json:"edges"`
 	selectValues sql.SelectValues
+}
+
+// ClaimSupportEdges holds the relations/edges for other nodes in the graph.
+type ClaimSupportEdges struct {
+	// SupportSet holds the value of the support_set edge.
+	SupportSet *ClaimSupportSet `json:"support_set,omitempty"`
+	// EvidenceVersion holds the value of the evidence_version edge.
+	EvidenceVersion *EvidenceVersion `json:"evidence_version,omitempty"`
+	// loadedTypes holds the information for reporting if a
+	// type was loaded (or requested) in eager-loading or not.
+	loadedTypes [2]bool
+}
+
+// SupportSetOrErr returns the SupportSet value or an error if the edge
+// was not loaded in eager-loading, or loaded but was not found.
+func (e ClaimSupportEdges) SupportSetOrErr() (*ClaimSupportSet, error) {
+	if e.SupportSet != nil {
+		return e.SupportSet, nil
+	} else if e.loadedTypes[0] {
+		return nil, &NotFoundError{label: claimsupportset.Label}
+	}
+	return nil, &NotLoadedError{edge: "support_set"}
+}
+
+// EvidenceVersionOrErr returns the EvidenceVersion value or an error if the edge
+// was not loaded in eager-loading, or loaded but was not found.
+func (e ClaimSupportEdges) EvidenceVersionOrErr() (*EvidenceVersion, error) {
+	if e.EvidenceVersion != nil {
+		return e.EvidenceVersion, nil
+	} else if e.loadedTypes[1] {
+		return nil, &NotFoundError{label: evidenceversion.Label}
+	}
+	return nil, &NotLoadedError{edge: "evidence_version"}
 }
 
 // scanValues returns the types for scanning values from sql.Rows.
@@ -155,6 +193,16 @@ func (_m *ClaimSupport) assignValues(columns []string, values []any) error {
 // This includes values selected through modifiers, order, etc.
 func (_m *ClaimSupport) Value(name string) (ent.Value, error) {
 	return _m.selectValues.Get(name)
+}
+
+// QuerySupportSet queries the "support_set" edge of the ClaimSupport entity.
+func (_m *ClaimSupport) QuerySupportSet() *ClaimSupportSetQuery {
+	return NewClaimSupportClient(_m.config).QuerySupportSet(_m)
+}
+
+// QueryEvidenceVersion queries the "evidence_version" edge of the ClaimSupport entity.
+func (_m *ClaimSupport) QueryEvidenceVersion() *EvidenceVersionQuery {
+	return NewClaimSupportClient(_m.config).QueryEvidenceVersion(_m)
 }
 
 // Update returns a builder for updating this ClaimSupport.

@@ -16,6 +16,7 @@ const WhitelabelFeature = "enterprise:white-label"
 // when the plan no longer grants the feature, so an admin can see what lapsed;
 // PageAccess decides whether it is applied.
 func (c *Configuration) GetWhitelabel(ctx context.Context, actor Actor) (*whitelabel.Settings, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.AuthorizeRead(ctx, actor); err != nil {
 		return nil, err
 	}
@@ -37,6 +38,7 @@ func (c *Configuration) storedWhitelabel(ctx context.Context, organizationID str
 // UpdateWhitelabel replaces the branding. It needs the same fresh, two-factor
 // owner or admin session as the other enterprise controls, and the plan feature.
 func (c *Configuration) UpdateWhitelabel(ctx context.Context, actor Actor, input whitelabel.Settings, request AuditRequest) (*whitelabel.Settings, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeAuditManage(ctx, actor); err != nil {
 		return nil, err
 	}

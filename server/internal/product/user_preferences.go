@@ -116,6 +116,7 @@ func (c *Configuration) authorizePerson(ctx context.Context, actor Actor) error 
 // GetUserPreferences returns the signed-in person's preferences, or the
 // defaults when they never saved any.
 func (c *Configuration) GetUserPreferences(ctx context.Context, actor Actor) (*UserPreferences, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizePerson(ctx, actor); err != nil {
 		return nil, err
 	}
@@ -250,6 +251,7 @@ func (c *Configuration) applyPreferenceUpdate(ctx context.Context, actor Actor, 
 // guarded by the version it read, so two windows saving at once cannot lose a
 // change: the slower one retries on the newer row.
 func (c *Configuration) UpdateUserPreferences(ctx context.Context, actor Actor, input UserPreferencesUpdate) (*UserPreferences, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizePerson(ctx, actor); err != nil {
 		return nil, err
 	}

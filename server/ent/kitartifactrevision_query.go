@@ -4,24 +4,35 @@ package ent
 
 import (
 	"context"
+	"database/sql/driver"
+	"errors"
 	"fmt"
 	"math"
 
 	"entgo.io/ent"
+	"entgo.io/ent/dialect"
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/kitartifactclaim"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/kitartifactrevision"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/kitmember"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/predicate"
 )
 
 // KitArtifactRevisionQuery is the builder for querying KitArtifactRevision entities.
 type KitArtifactRevisionQuery struct {
 	config
-	ctx        *QueryContext
-	order      []kitartifactrevision.OrderOption
-	inters     []Interceptor
-	predicates []predicate.KitArtifactRevision
+	ctx                     *QueryContext
+	order                   []kitartifactrevision.OrderOption
+	inters                  []Interceptor
+	predicates              []predicate.KitArtifactRevision
+	withKitMembers          *KitMemberQuery
+	withArtifactClaims      *KitArtifactClaimQuery
+	loadTotal               []func(context.Context, []*KitArtifactRevision) error
+	modifiers               []func(*sql.Selector)
+	withNamedKitMembers     map[string]*KitMemberQuery
+	withNamedArtifactClaims map[string]*KitArtifactClaimQuery
 	// intermediate query (i.e. traversal path).
 	sql  *sql.Selector
 	path func(context.Context) (*sql.Selector, error)
@@ -56,6 +67,50 @@ func (_q *KitArtifactRevisionQuery) Unique(unique bool) *KitArtifactRevisionQuer
 func (_q *KitArtifactRevisionQuery) Order(o ...kitartifactrevision.OrderOption) *KitArtifactRevisionQuery {
 	_q.order = append(_q.order, o...)
 	return _q
+}
+
+// QueryKitMembers chains the current query on the "kit_members" edge.
+func (_q *KitArtifactRevisionQuery) QueryKitMembers() *KitMemberQuery {
+	query := (&KitMemberClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(kitartifactrevision.Table, kitartifactrevision.FieldID, selector),
+			sqlgraph.To(kitmember.Table, kitmember.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, kitartifactrevision.KitMembersTable, kitartifactrevision.KitMembersColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QueryArtifactClaims chains the current query on the "artifact_claims" edge.
+func (_q *KitArtifactRevisionQuery) QueryArtifactClaims() *KitArtifactClaimQuery {
+	query := (&KitArtifactClaimClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(kitartifactrevision.Table, kitartifactrevision.FieldID, selector),
+			sqlgraph.To(kitartifactclaim.Table, kitartifactclaim.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, kitartifactrevision.ArtifactClaimsTable, kitartifactrevision.ArtifactClaimsColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
 }
 
 // First returns the first KitArtifactRevision entity from the query.
@@ -245,15 +300,40 @@ func (_q *KitArtifactRevisionQuery) Clone() *KitArtifactRevisionQuery {
 		return nil
 	}
 	return &KitArtifactRevisionQuery{
-		config:     _q.config,
-		ctx:        _q.ctx.Clone(),
-		order:      append([]kitartifactrevision.OrderOption{}, _q.order...),
-		inters:     append([]Interceptor{}, _q.inters...),
-		predicates: append([]predicate.KitArtifactRevision{}, _q.predicates...),
+		config:             _q.config,
+		ctx:                _q.ctx.Clone(),
+		order:              append([]kitartifactrevision.OrderOption{}, _q.order...),
+		inters:             append([]Interceptor{}, _q.inters...),
+		predicates:         append([]predicate.KitArtifactRevision{}, _q.predicates...),
+		withKitMembers:     _q.withKitMembers.Clone(),
+		withArtifactClaims: _q.withArtifactClaims.Clone(),
 		// clone intermediate query.
-		sql:  _q.sql.Clone(),
-		path: _q.path,
+		sql:       _q.sql.Clone(),
+		path:      _q.path,
+		modifiers: append([]func(*sql.Selector){}, _q.modifiers...),
 	}
+}
+
+// WithKitMembers tells the query-builder to eager-load the nodes that are connected to
+// the "kit_members" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *KitArtifactRevisionQuery) WithKitMembers(opts ...func(*KitMemberQuery)) *KitArtifactRevisionQuery {
+	query := (&KitMemberClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withKitMembers = query
+	return _q
+}
+
+// WithArtifactClaims tells the query-builder to eager-load the nodes that are connected to
+// the "artifact_claims" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *KitArtifactRevisionQuery) WithArtifactClaims(opts ...func(*KitArtifactClaimQuery)) *KitArtifactRevisionQuery {
+	query := (&KitArtifactClaimClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withArtifactClaims = query
+	return _q
 }
 
 // GroupBy is used to group vertices by one or more fields/columns.
@@ -327,13 +407,23 @@ func (_q *KitArtifactRevisionQuery) prepareQuery(ctx context.Context) error {
 		}
 		_q.sql = prev
 	}
+	if kitartifactrevision.Policy == nil {
+		return errors.New("ent: uninitialized kitartifactrevision.Policy (forgotten import ent/runtime?)")
+	}
+	if err := kitartifactrevision.Policy.EvalQuery(ctx, _q); err != nil {
+		return err
+	}
 	return nil
 }
 
 func (_q *KitArtifactRevisionQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*KitArtifactRevision, error) {
 	var (
-		nodes = []*KitArtifactRevision{}
-		_spec = _q.querySpec()
+		nodes       = []*KitArtifactRevision{}
+		_spec       = _q.querySpec()
+		loadedTypes = [2]bool{
+			_q.withKitMembers != nil,
+			_q.withArtifactClaims != nil,
+		}
 	)
 	_spec.ScanValues = func(columns []string) ([]any, error) {
 		return (*KitArtifactRevision).scanValues(nil, columns)
@@ -341,7 +431,11 @@ func (_q *KitArtifactRevisionQuery) sqlAll(ctx context.Context, hooks ...queryHo
 	_spec.Assign = func(columns []string, values []any) error {
 		node := &KitArtifactRevision{config: _q.config}
 		nodes = append(nodes, node)
+		node.Edges.loadedTypes = loadedTypes
 		return node.assignValues(columns, values)
+	}
+	if len(_q.modifiers) > 0 {
+		_spec.Modifiers = _q.modifiers
 	}
 	for i := range hooks {
 		hooks[i](ctx, _spec)
@@ -352,11 +446,110 @@ func (_q *KitArtifactRevisionQuery) sqlAll(ctx context.Context, hooks ...queryHo
 	if len(nodes) == 0 {
 		return nodes, nil
 	}
+	if query := _q.withKitMembers; query != nil {
+		if err := _q.loadKitMembers(ctx, query, nodes,
+			func(n *KitArtifactRevision) { n.Edges.KitMembers = []*KitMember{} },
+			func(n *KitArtifactRevision, e *KitMember) { n.Edges.KitMembers = append(n.Edges.KitMembers, e) }); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withArtifactClaims; query != nil {
+		if err := _q.loadArtifactClaims(ctx, query, nodes,
+			func(n *KitArtifactRevision) { n.Edges.ArtifactClaims = []*KitArtifactClaim{} },
+			func(n *KitArtifactRevision, e *KitArtifactClaim) {
+				n.Edges.ArtifactClaims = append(n.Edges.ArtifactClaims, e)
+			}); err != nil {
+			return nil, err
+		}
+	}
+	for name, query := range _q.withNamedKitMembers {
+		if err := _q.loadKitMembers(ctx, query, nodes,
+			func(n *KitArtifactRevision) { n.appendNamedKitMembers(name) },
+			func(n *KitArtifactRevision, e *KitMember) { n.appendNamedKitMembers(name, e) }); err != nil {
+			return nil, err
+		}
+	}
+	for name, query := range _q.withNamedArtifactClaims {
+		if err := _q.loadArtifactClaims(ctx, query, nodes,
+			func(n *KitArtifactRevision) { n.appendNamedArtifactClaims(name) },
+			func(n *KitArtifactRevision, e *KitArtifactClaim) { n.appendNamedArtifactClaims(name, e) }); err != nil {
+			return nil, err
+		}
+	}
+	for i := range _q.loadTotal {
+		if err := _q.loadTotal[i](ctx, nodes); err != nil {
+			return nil, err
+		}
+	}
 	return nodes, nil
+}
+
+func (_q *KitArtifactRevisionQuery) loadKitMembers(ctx context.Context, query *KitMemberQuery, nodes []*KitArtifactRevision, init func(*KitArtifactRevision), assign func(*KitArtifactRevision, *KitMember)) error {
+	fks := make([]driver.Value, 0, len(nodes))
+	nodeids := make(map[string]*KitArtifactRevision)
+	for i := range nodes {
+		fks = append(fks, nodes[i].ID)
+		nodeids[nodes[i].ID] = nodes[i]
+		if init != nil {
+			init(nodes[i])
+		}
+	}
+	if len(query.ctx.Fields) > 0 {
+		query.ctx.AppendFieldOnce(kitmember.FieldArtifactRevisionID)
+	}
+	query.Where(predicate.KitMember(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(kitartifactrevision.KitMembersColumn), fks...))
+	}))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		fk := n.ArtifactRevisionID
+		node, ok := nodeids[fk]
+		if !ok {
+			return fmt.Errorf(`unexpected referenced foreign-key "artifact_revision_id" returned %v for node %v`, fk, n.ID)
+		}
+		assign(node, n)
+	}
+	return nil
+}
+func (_q *KitArtifactRevisionQuery) loadArtifactClaims(ctx context.Context, query *KitArtifactClaimQuery, nodes []*KitArtifactRevision, init func(*KitArtifactRevision), assign func(*KitArtifactRevision, *KitArtifactClaim)) error {
+	fks := make([]driver.Value, 0, len(nodes))
+	nodeids := make(map[string]*KitArtifactRevision)
+	for i := range nodes {
+		fks = append(fks, nodes[i].ID)
+		nodeids[nodes[i].ID] = nodes[i]
+		if init != nil {
+			init(nodes[i])
+		}
+	}
+	if len(query.ctx.Fields) > 0 {
+		query.ctx.AppendFieldOnce(kitartifactclaim.FieldArtifactRevisionID)
+	}
+	query.Where(predicate.KitArtifactClaim(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(kitartifactrevision.ArtifactClaimsColumn), fks...))
+	}))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		fk := n.ArtifactRevisionID
+		node, ok := nodeids[fk]
+		if !ok {
+			return fmt.Errorf(`unexpected referenced foreign-key "artifact_revision_id" returned %v for node %v`, fk, n.ID)
+		}
+		assign(node, n)
+	}
+	return nil
 }
 
 func (_q *KitArtifactRevisionQuery) sqlCount(ctx context.Context) (int, error) {
 	_spec := _q.querySpec()
+	if len(_q.modifiers) > 0 {
+		_spec.Modifiers = _q.modifiers
+	}
 	_spec.Node.Columns = _q.ctx.Fields
 	if len(_q.ctx.Fields) > 0 {
 		_spec.Unique = _q.ctx.Unique != nil && *_q.ctx.Unique
@@ -419,6 +612,9 @@ func (_q *KitArtifactRevisionQuery) sqlQuery(ctx context.Context) *sql.Selector 
 	if _q.ctx.Unique != nil && *_q.ctx.Unique {
 		selector.Distinct()
 	}
+	for _, m := range _q.modifiers {
+		m(selector)
+	}
 	for _, p := range _q.predicates {
 		p(selector)
 	}
@@ -434,6 +630,66 @@ func (_q *KitArtifactRevisionQuery) sqlQuery(ctx context.Context) *sql.Selector 
 		selector.Limit(*limit)
 	}
 	return selector
+}
+
+// ForUpdate locks the selected rows against concurrent updates, and prevent them from being
+// updated, deleted or "selected ... for update" by other sessions, until the transaction is
+// either committed or rolled-back.
+func (_q *KitArtifactRevisionQuery) ForUpdate(opts ...sql.LockOption) *KitArtifactRevisionQuery {
+	if _q.driver.Dialect() == dialect.Postgres {
+		_q.Unique(false)
+	}
+	_q.modifiers = append(_q.modifiers, func(s *sql.Selector) {
+		s.ForUpdate(opts...)
+	})
+	return _q
+}
+
+// ForShare behaves similarly to ForUpdate, except that it acquires a shared mode lock
+// on any rows that are read. Other sessions can read the rows, but cannot modify them
+// until your transaction commits.
+func (_q *KitArtifactRevisionQuery) ForShare(opts ...sql.LockOption) *KitArtifactRevisionQuery {
+	if _q.driver.Dialect() == dialect.Postgres {
+		_q.Unique(false)
+	}
+	_q.modifiers = append(_q.modifiers, func(s *sql.Selector) {
+		s.ForShare(opts...)
+	})
+	return _q
+}
+
+// Modify adds a query modifier for attaching custom logic to queries.
+func (_q *KitArtifactRevisionQuery) Modify(modifiers ...func(s *sql.Selector)) *KitArtifactRevisionSelect {
+	_q.modifiers = append(_q.modifiers, modifiers...)
+	return _q.Select()
+}
+
+// WithNamedKitMembers tells the query-builder to eager-load the nodes that are connected to the "kit_members"
+// edge with the given name. The optional arguments are used to configure the query builder of the edge.
+func (_q *KitArtifactRevisionQuery) WithNamedKitMembers(name string, opts ...func(*KitMemberQuery)) *KitArtifactRevisionQuery {
+	query := (&KitMemberClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	if _q.withNamedKitMembers == nil {
+		_q.withNamedKitMembers = make(map[string]*KitMemberQuery)
+	}
+	_q.withNamedKitMembers[name] = query
+	return _q
+}
+
+// WithNamedArtifactClaims tells the query-builder to eager-load the nodes that are connected to the "artifact_claims"
+// edge with the given name. The optional arguments are used to configure the query builder of the edge.
+func (_q *KitArtifactRevisionQuery) WithNamedArtifactClaims(name string, opts ...func(*KitArtifactClaimQuery)) *KitArtifactRevisionQuery {
+	query := (&KitArtifactClaimClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	if _q.withNamedArtifactClaims == nil {
+		_q.withNamedArtifactClaims = make(map[string]*KitArtifactClaimQuery)
+	}
+	_q.withNamedArtifactClaims[name] = query
+	return _q
 }
 
 // KitArtifactRevisionGroupBy is the group-by builder for KitArtifactRevision entities.
@@ -524,4 +780,10 @@ func (_s *KitArtifactRevisionSelect) sqlScan(ctx context.Context, root *KitArtif
 	}
 	defer rows.Close()
 	return sql.ScanSlice(rows, v)
+}
+
+// Modify adds a query modifier for attaching custom logic to queries.
+func (_s *KitArtifactRevisionSelect) Modify(modifiers ...func(s *sql.Selector)) *KitArtifactRevisionSelect {
+	_s.modifiers = append(_s.modifiers, modifiers...)
+	return _s
 }

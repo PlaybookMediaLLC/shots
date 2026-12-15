@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"time"
 
+	"entgo.io/ent/dialect"
+	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/docsyncidempotency"
@@ -18,6 +20,7 @@ type DocSyncIdempotencyCreate struct {
 	config
 	mutation *DocSyncIdempotencyMutation
 	hooks    []Hook
+	conflict []sql.ConflictOption
 }
 
 // SetOrganizationID sets the "organization_id" field.
@@ -101,7 +104,9 @@ func (_c *DocSyncIdempotencyCreate) Mutation() *DocSyncIdempotencyMutation {
 
 // Save creates the DocSyncIdempotency in the database.
 func (_c *DocSyncIdempotencyCreate) Save(ctx context.Context) (*DocSyncIdempotency, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -128,11 +133,15 @@ func (_c *DocSyncIdempotencyCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *DocSyncIdempotencyCreate) defaults() {
+func (_c *DocSyncIdempotencyCreate) defaults() error {
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if docsyncidempotency.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized docsyncidempotency.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := docsyncidempotency.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -198,6 +207,7 @@ func (_c *DocSyncIdempotencyCreate) createSpec() (*DocSyncIdempotency, *sqlgraph
 		_node = &DocSyncIdempotency{config: _c.config}
 		_spec = sqlgraph.NewCreateSpec(docsyncidempotency.Table, sqlgraph.NewFieldSpec(docsyncidempotency.FieldID, field.TypeString))
 	)
+	_spec.OnConflict = _c.conflict
 	if id, ok := _c.mutation.ID(); ok {
 		_node.ID = id
 		_spec.ID.Value = id
@@ -245,11 +255,259 @@ func (_c *DocSyncIdempotencyCreate) createSpec() (*DocSyncIdempotency, *sqlgraph
 	return _node, _spec
 }
 
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.DocSyncIdempotency.Create().
+//		SetOrganizationID(v).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.DocSyncIdempotencyUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *DocSyncIdempotencyCreate) OnConflict(opts ...sql.ConflictOption) *DocSyncIdempotencyUpsertOne {
+	_c.conflict = opts
+	return &DocSyncIdempotencyUpsertOne{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.DocSyncIdempotency.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *DocSyncIdempotencyCreate) OnConflictColumns(columns ...string) *DocSyncIdempotencyUpsertOne {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &DocSyncIdempotencyUpsertOne{
+		create: _c,
+	}
+}
+
+type (
+	// DocSyncIdempotencyUpsertOne is the builder for "upsert"-ing
+	//  one DocSyncIdempotency node.
+	DocSyncIdempotencyUpsertOne struct {
+		create *DocSyncIdempotencyCreate
+	}
+
+	// DocSyncIdempotencyUpsert is the "OnConflict" setter.
+	DocSyncIdempotencyUpsert struct {
+		*sql.UpdateSet
+	}
+)
+
+// SetStatusCode sets the "status_code" field.
+func (u *DocSyncIdempotencyUpsert) SetStatusCode(v int) *DocSyncIdempotencyUpsert {
+	u.Set(docsyncidempotency.FieldStatusCode, v)
+	return u
+}
+
+// UpdateStatusCode sets the "status_code" field to the value that was provided on create.
+func (u *DocSyncIdempotencyUpsert) UpdateStatusCode() *DocSyncIdempotencyUpsert {
+	u.SetExcluded(docsyncidempotency.FieldStatusCode)
+	return u
+}
+
+// AddStatusCode adds v to the "status_code" field.
+func (u *DocSyncIdempotencyUpsert) AddStatusCode(v int) *DocSyncIdempotencyUpsert {
+	u.Add(docsyncidempotency.FieldStatusCode, v)
+	return u
+}
+
+// SetResponseJSON sets the "response_json" field.
+func (u *DocSyncIdempotencyUpsert) SetResponseJSON(v string) *DocSyncIdempotencyUpsert {
+	u.Set(docsyncidempotency.FieldResponseJSON, v)
+	return u
+}
+
+// UpdateResponseJSON sets the "response_json" field to the value that was provided on create.
+func (u *DocSyncIdempotencyUpsert) UpdateResponseJSON() *DocSyncIdempotencyUpsert {
+	u.SetExcluded(docsyncidempotency.FieldResponseJSON)
+	return u
+}
+
+// SetExpiresAt sets the "expires_at" field.
+func (u *DocSyncIdempotencyUpsert) SetExpiresAt(v time.Time) *DocSyncIdempotencyUpsert {
+	u.Set(docsyncidempotency.FieldExpiresAt, v)
+	return u
+}
+
+// UpdateExpiresAt sets the "expires_at" field to the value that was provided on create.
+func (u *DocSyncIdempotencyUpsert) UpdateExpiresAt() *DocSyncIdempotencyUpsert {
+	u.SetExcluded(docsyncidempotency.FieldExpiresAt)
+	return u
+}
+
+// UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
+// Using this option is equivalent to using:
+//
+//	client.DocSyncIdempotency.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(docsyncidempotency.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *DocSyncIdempotencyUpsertOne) UpdateNewValues() *DocSyncIdempotencyUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		if _, exists := u.create.mutation.ID(); exists {
+			s.SetIgnore(docsyncidempotency.FieldID)
+		}
+		if _, exists := u.create.mutation.OrganizationID(); exists {
+			s.SetIgnore(docsyncidempotency.FieldOrganizationID)
+		}
+		if _, exists := u.create.mutation.OwnerUserID(); exists {
+			s.SetIgnore(docsyncidempotency.FieldOwnerUserID)
+		}
+		if _, exists := u.create.mutation.IdempotencyKey(); exists {
+			s.SetIgnore(docsyncidempotency.FieldIdempotencyKey)
+		}
+		if _, exists := u.create.mutation.Operation(); exists {
+			s.SetIgnore(docsyncidempotency.FieldOperation)
+		}
+		if _, exists := u.create.mutation.TargetID(); exists {
+			s.SetIgnore(docsyncidempotency.FieldTargetID)
+		}
+		if _, exists := u.create.mutation.RequestSha256(); exists {
+			s.SetIgnore(docsyncidempotency.FieldRequestSha256)
+		}
+		if _, exists := u.create.mutation.CreatedAt(); exists {
+			s.SetIgnore(docsyncidempotency.FieldCreatedAt)
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.DocSyncIdempotency.Create().
+//	    OnConflict(sql.ResolveWithIgnore()).
+//	    Exec(ctx)
+func (u *DocSyncIdempotencyUpsertOne) Ignore() *DocSyncIdempotencyUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *DocSyncIdempotencyUpsertOne) DoNothing() *DocSyncIdempotencyUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the DocSyncIdempotencyCreate.OnConflict
+// documentation for more info.
+func (u *DocSyncIdempotencyUpsertOne) Update(set func(*DocSyncIdempotencyUpsert)) *DocSyncIdempotencyUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&DocSyncIdempotencyUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetStatusCode sets the "status_code" field.
+func (u *DocSyncIdempotencyUpsertOne) SetStatusCode(v int) *DocSyncIdempotencyUpsertOne {
+	return u.Update(func(s *DocSyncIdempotencyUpsert) {
+		s.SetStatusCode(v)
+	})
+}
+
+// AddStatusCode adds v to the "status_code" field.
+func (u *DocSyncIdempotencyUpsertOne) AddStatusCode(v int) *DocSyncIdempotencyUpsertOne {
+	return u.Update(func(s *DocSyncIdempotencyUpsert) {
+		s.AddStatusCode(v)
+	})
+}
+
+// UpdateStatusCode sets the "status_code" field to the value that was provided on create.
+func (u *DocSyncIdempotencyUpsertOne) UpdateStatusCode() *DocSyncIdempotencyUpsertOne {
+	return u.Update(func(s *DocSyncIdempotencyUpsert) {
+		s.UpdateStatusCode()
+	})
+}
+
+// SetResponseJSON sets the "response_json" field.
+func (u *DocSyncIdempotencyUpsertOne) SetResponseJSON(v string) *DocSyncIdempotencyUpsertOne {
+	return u.Update(func(s *DocSyncIdempotencyUpsert) {
+		s.SetResponseJSON(v)
+	})
+}
+
+// UpdateResponseJSON sets the "response_json" field to the value that was provided on create.
+func (u *DocSyncIdempotencyUpsertOne) UpdateResponseJSON() *DocSyncIdempotencyUpsertOne {
+	return u.Update(func(s *DocSyncIdempotencyUpsert) {
+		s.UpdateResponseJSON()
+	})
+}
+
+// SetExpiresAt sets the "expires_at" field.
+func (u *DocSyncIdempotencyUpsertOne) SetExpiresAt(v time.Time) *DocSyncIdempotencyUpsertOne {
+	return u.Update(func(s *DocSyncIdempotencyUpsert) {
+		s.SetExpiresAt(v)
+	})
+}
+
+// UpdateExpiresAt sets the "expires_at" field to the value that was provided on create.
+func (u *DocSyncIdempotencyUpsertOne) UpdateExpiresAt() *DocSyncIdempotencyUpsertOne {
+	return u.Update(func(s *DocSyncIdempotencyUpsert) {
+		s.UpdateExpiresAt()
+	})
+}
+
+// Exec executes the query.
+func (u *DocSyncIdempotencyUpsertOne) Exec(ctx context.Context) error {
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for DocSyncIdempotencyCreate.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *DocSyncIdempotencyUpsertOne) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// Exec executes the UPSERT query and returns the inserted/updated ID.
+func (u *DocSyncIdempotencyUpsertOne) ID(ctx context.Context) (id string, err error) {
+	if u.create.driver.Dialect() == dialect.MySQL {
+		// In case of "ON CONFLICT", there is no way to get back non-numeric ID
+		// fields from the database since MySQL does not support the RETURNING clause.
+		return id, errors.New("ent: DocSyncIdempotencyUpsertOne.ID is not supported by MySQL driver. Use DocSyncIdempotencyUpsertOne.Exec instead")
+	}
+	node, err := u.create.Save(ctx)
+	if err != nil {
+		return id, err
+	}
+	return node.ID, nil
+}
+
+// IDX is like ID, but panics if an error occurs.
+func (u *DocSyncIdempotencyUpsertOne) IDX(ctx context.Context) string {
+	id, err := u.ID(ctx)
+	if err != nil {
+		panic(err)
+	}
+	return id
+}
+
 // DocSyncIdempotencyCreateBulk is the builder for creating many DocSyncIdempotency entities in bulk.
 type DocSyncIdempotencyCreateBulk struct {
 	config
 	err      error
 	builders []*DocSyncIdempotencyCreate
+	conflict []sql.ConflictOption
 }
 
 // Save creates the DocSyncIdempotency entities in the database.
@@ -279,6 +537,7 @@ func (_c *DocSyncIdempotencyCreateBulk) Save(ctx context.Context) ([]*DocSyncIde
 					_, err = mutators[i+1].Mutate(root, _c.builders[i+1].mutation)
 				} else {
 					spec := &sqlgraph.BatchCreateSpec{Nodes: specs}
+					spec.OnConflict = _c.conflict
 					// Invoke the actual operation on the latest mutation in the chain.
 					if err = sqlgraph.BatchCreate(ctx, _c.driver, spec); err != nil {
 						if sqlgraph.IsConstraintError(err) {
@@ -325,6 +584,190 @@ func (_c *DocSyncIdempotencyCreateBulk) Exec(ctx context.Context) error {
 // ExecX is like Exec, but panics if an error occurs.
 func (_c *DocSyncIdempotencyCreateBulk) ExecX(ctx context.Context) {
 	if err := _c.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.DocSyncIdempotency.CreateBulk(builders...).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.DocSyncIdempotencyUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *DocSyncIdempotencyCreateBulk) OnConflict(opts ...sql.ConflictOption) *DocSyncIdempotencyUpsertBulk {
+	_c.conflict = opts
+	return &DocSyncIdempotencyUpsertBulk{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.DocSyncIdempotency.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *DocSyncIdempotencyCreateBulk) OnConflictColumns(columns ...string) *DocSyncIdempotencyUpsertBulk {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &DocSyncIdempotencyUpsertBulk{
+		create: _c,
+	}
+}
+
+// DocSyncIdempotencyUpsertBulk is the builder for "upsert"-ing
+// a bulk of DocSyncIdempotency nodes.
+type DocSyncIdempotencyUpsertBulk struct {
+	create *DocSyncIdempotencyCreateBulk
+}
+
+// UpdateNewValues updates the mutable fields using the new values that
+// were set on create. Using this option is equivalent to using:
+//
+//	client.DocSyncIdempotency.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(docsyncidempotency.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *DocSyncIdempotencyUpsertBulk) UpdateNewValues() *DocSyncIdempotencyUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		for _, b := range u.create.builders {
+			if _, exists := b.mutation.ID(); exists {
+				s.SetIgnore(docsyncidempotency.FieldID)
+			}
+			if _, exists := b.mutation.OrganizationID(); exists {
+				s.SetIgnore(docsyncidempotency.FieldOrganizationID)
+			}
+			if _, exists := b.mutation.OwnerUserID(); exists {
+				s.SetIgnore(docsyncidempotency.FieldOwnerUserID)
+			}
+			if _, exists := b.mutation.IdempotencyKey(); exists {
+				s.SetIgnore(docsyncidempotency.FieldIdempotencyKey)
+			}
+			if _, exists := b.mutation.Operation(); exists {
+				s.SetIgnore(docsyncidempotency.FieldOperation)
+			}
+			if _, exists := b.mutation.TargetID(); exists {
+				s.SetIgnore(docsyncidempotency.FieldTargetID)
+			}
+			if _, exists := b.mutation.RequestSha256(); exists {
+				s.SetIgnore(docsyncidempotency.FieldRequestSha256)
+			}
+			if _, exists := b.mutation.CreatedAt(); exists {
+				s.SetIgnore(docsyncidempotency.FieldCreatedAt)
+			}
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.DocSyncIdempotency.Create().
+//		OnConflict(sql.ResolveWithIgnore()).
+//		Exec(ctx)
+func (u *DocSyncIdempotencyUpsertBulk) Ignore() *DocSyncIdempotencyUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *DocSyncIdempotencyUpsertBulk) DoNothing() *DocSyncIdempotencyUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the DocSyncIdempotencyCreateBulk.OnConflict
+// documentation for more info.
+func (u *DocSyncIdempotencyUpsertBulk) Update(set func(*DocSyncIdempotencyUpsert)) *DocSyncIdempotencyUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&DocSyncIdempotencyUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetStatusCode sets the "status_code" field.
+func (u *DocSyncIdempotencyUpsertBulk) SetStatusCode(v int) *DocSyncIdempotencyUpsertBulk {
+	return u.Update(func(s *DocSyncIdempotencyUpsert) {
+		s.SetStatusCode(v)
+	})
+}
+
+// AddStatusCode adds v to the "status_code" field.
+func (u *DocSyncIdempotencyUpsertBulk) AddStatusCode(v int) *DocSyncIdempotencyUpsertBulk {
+	return u.Update(func(s *DocSyncIdempotencyUpsert) {
+		s.AddStatusCode(v)
+	})
+}
+
+// UpdateStatusCode sets the "status_code" field to the value that was provided on create.
+func (u *DocSyncIdempotencyUpsertBulk) UpdateStatusCode() *DocSyncIdempotencyUpsertBulk {
+	return u.Update(func(s *DocSyncIdempotencyUpsert) {
+		s.UpdateStatusCode()
+	})
+}
+
+// SetResponseJSON sets the "response_json" field.
+func (u *DocSyncIdempotencyUpsertBulk) SetResponseJSON(v string) *DocSyncIdempotencyUpsertBulk {
+	return u.Update(func(s *DocSyncIdempotencyUpsert) {
+		s.SetResponseJSON(v)
+	})
+}
+
+// UpdateResponseJSON sets the "response_json" field to the value that was provided on create.
+func (u *DocSyncIdempotencyUpsertBulk) UpdateResponseJSON() *DocSyncIdempotencyUpsertBulk {
+	return u.Update(func(s *DocSyncIdempotencyUpsert) {
+		s.UpdateResponseJSON()
+	})
+}
+
+// SetExpiresAt sets the "expires_at" field.
+func (u *DocSyncIdempotencyUpsertBulk) SetExpiresAt(v time.Time) *DocSyncIdempotencyUpsertBulk {
+	return u.Update(func(s *DocSyncIdempotencyUpsert) {
+		s.SetExpiresAt(v)
+	})
+}
+
+// UpdateExpiresAt sets the "expires_at" field to the value that was provided on create.
+func (u *DocSyncIdempotencyUpsertBulk) UpdateExpiresAt() *DocSyncIdempotencyUpsertBulk {
+	return u.Update(func(s *DocSyncIdempotencyUpsert) {
+		s.UpdateExpiresAt()
+	})
+}
+
+// Exec executes the query.
+func (u *DocSyncIdempotencyUpsertBulk) Exec(ctx context.Context) error {
+	if u.create.err != nil {
+		return u.create.err
+	}
+	for i, b := range u.create.builders {
+		if len(b.conflict) != 0 {
+			return fmt.Errorf("ent: OnConflict was set for builder %d. Set it on the DocSyncIdempotencyCreateBulk instead", i)
+		}
+	}
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for DocSyncIdempotencyCreateBulk.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *DocSyncIdempotencyUpsertBulk) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
 		panic(err)
 	}
 }

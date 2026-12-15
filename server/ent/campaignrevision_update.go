@@ -20,8 +20,9 @@ import (
 // CampaignRevisionUpdate is the builder for updating CampaignRevision entities.
 type CampaignRevisionUpdate struct {
 	config
-	hooks    []Hook
-	mutation *CampaignRevisionMutation
+	hooks     []Hook
+	mutation  *CampaignRevisionMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the CampaignRevisionUpdate builder.
@@ -211,7 +212,9 @@ func (_u *CampaignRevisionUpdate) Mutation() *CampaignRevisionMutation {
 
 // Save executes the query and returns the number of nodes affected by the update operation.
 func (_u *CampaignRevisionUpdate) Save(ctx context.Context) (int, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return 0, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -238,11 +241,15 @@ func (_u *CampaignRevisionUpdate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *CampaignRevisionUpdate) defaults() {
+func (_u *CampaignRevisionUpdate) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if campaignrevision.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized campaignrevision.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := campaignrevision.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -253,6 +260,12 @@ func (_u *CampaignRevisionUpdate) check() error {
 		}
 	}
 	return nil
+}
+
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *CampaignRevisionUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *CampaignRevisionUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
 }
 
 func (_u *CampaignRevisionUpdate) sqlSave(ctx context.Context) (_node int, err error) {
@@ -320,6 +333,7 @@ func (_u *CampaignRevisionUpdate) sqlSave(ctx context.Context) (_node int, err e
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(campaignrevision.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{campaignrevision.Label}
@@ -335,9 +349,10 @@ func (_u *CampaignRevisionUpdate) sqlSave(ctx context.Context) (_node int, err e
 // CampaignRevisionUpdateOne is the builder for updating a single CampaignRevision entity.
 type CampaignRevisionUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *CampaignRevisionMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *CampaignRevisionMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // SetTargetType sets the "target_type" field.
@@ -534,7 +549,9 @@ func (_u *CampaignRevisionUpdateOne) Select(field string, fields ...string) *Cam
 
 // Save executes the query and returns the updated CampaignRevision entity.
 func (_u *CampaignRevisionUpdateOne) Save(ctx context.Context) (*CampaignRevision, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -561,11 +578,15 @@ func (_u *CampaignRevisionUpdateOne) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *CampaignRevisionUpdateOne) defaults() {
+func (_u *CampaignRevisionUpdateOne) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if campaignrevision.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized campaignrevision.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := campaignrevision.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -576,6 +597,12 @@ func (_u *CampaignRevisionUpdateOne) check() error {
 		}
 	}
 	return nil
+}
+
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *CampaignRevisionUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *CampaignRevisionUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
 }
 
 func (_u *CampaignRevisionUpdateOne) sqlSave(ctx context.Context) (_node *CampaignRevision, err error) {
@@ -660,6 +687,7 @@ func (_u *CampaignRevisionUpdateOne) sqlSave(ctx context.Context) (_node *Campai
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(campaignrevision.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &CampaignRevision{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

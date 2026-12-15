@@ -99,7 +99,7 @@ func TestAnnouncementsAndAudience(t *testing.T) {
 	if err := repo.UnsubscribeAudienceMember(ctx, foreign, "a@example.test"); err != nil {
 		t.Fatal(err)
 	}
-	unsubscribed, err := db.Client.AuditLog.Query().Where(auditlog.OrganizationID(org), auditlog.Action("audience.unsubscribed")).All(ctx)
+	unsubscribed, err := db.Client.AuditLog.Query().Where(auditlog.OrganizationID(org), auditlog.Action("audience.unsubscribed")).All(testFixtureCtx(ctx))
 	if err != nil || len(unsubscribed) != 1 || unsubscribed[0].RequestID != "b@example.test" || unsubscribed[0].ActorType != auditlog.ActorTypeSERVICE {
 		t.Fatalf("unsubscribe audits=%+v err=%v", unsubscribed, err)
 	}
@@ -161,7 +161,7 @@ func TestAnnouncementsAndAudience(t *testing.T) {
 	if err := db.SQL.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM customer_communication WHERE id=$1 AND channel='EMAIL' AND status='SCHEDULED' AND "scheduledFor"<=now())`, first.Announcement.ID).Scan(&due); err != nil || !due {
 		t.Fatalf("maintenance would not pick up the announcement: due=%v err=%v", due, err)
 	}
-	scheduled, err := db.Client.AuditLog.Query().Where(auditlog.OrganizationID(org), auditlog.Action("communication.scheduled")).Only(ctx)
+	scheduled, err := db.Client.AuditLog.Query().Where(auditlog.OrganizationID(org), auditlog.Action("communication.scheduled")).Only(testFixtureCtx(ctx))
 	if err != nil || scheduled.RequestID != "launch" || scheduled.Metadata["releaseId"] != "release"+id || scheduled.ActorType != auditlog.ActorTypeUSER {
 		t.Fatalf("schedule audit=%+v err=%v", scheduled, err)
 	}
@@ -183,7 +183,7 @@ func TestAnnouncementsAndAudience(t *testing.T) {
 			t.Fatalf("cancel = %v want %v err=%v", cancelled, want, err)
 		}
 	}
-	if count, err := db.Client.AuditLog.Query().Where(auditlog.OrganizationID(org), auditlog.Action("communication.cancelled")).Count(ctx); err != nil || count != 1 {
+	if count, err := db.Client.AuditLog.Query().Where(auditlog.OrganizationID(org), auditlog.Action("communication.cancelled")).Count(testFixtureCtx(ctx)); err != nil || count != 1 {
 		t.Fatalf("cancel audits=%d err=%v", count, err)
 	}
 }

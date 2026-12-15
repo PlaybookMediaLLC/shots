@@ -651,7 +651,8 @@ func (c *AnnouncementClient) GetX(ctx context.Context, id string) *Announcement 
 
 // Hooks returns the client hooks.
 func (c *AnnouncementClient) Hooks() []Hook {
-	return c.hooks.Announcement
+	hooks := c.hooks.Announcement
+	return append(hooks[:len(hooks):len(hooks)], announcement.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -800,7 +801,8 @@ func (c *AutoPostClient) QueryOrganization(_m *AutoPost) *OrganizationQuery {
 
 // Hooks returns the client hooks.
 func (c *AutoPostClient) Hooks() []Hook {
-	return c.hooks.AutoPost
+	hooks := c.hooks.AutoPost
+	return append(hooks[:len(hooks):len(hooks)], autopost.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -965,7 +967,8 @@ func (c *ClippingClient) QueryClips(_m *Clipping) *ClippingClipQuery {
 
 // Hooks returns the client hooks.
 func (c *ClippingClient) Hooks() []Hook {
-	return c.hooks.Clipping
+	hooks := c.hooks.Clipping
+	return append(hooks[:len(hooks):len(hooks)], clipping.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -1114,7 +1117,8 @@ func (c *ClippingClipClient) QueryClipping(_m *ClippingClip) *ClippingQuery {
 
 // Hooks returns the client hooks.
 func (c *ClippingClipClient) Hooks() []Hook {
-	return c.hooks.ClippingClip
+	hooks := c.hooks.ClippingClip
+	return append(hooks[:len(hooks):len(hooks)], clippingclip.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -1327,7 +1331,8 @@ func (c *CommentsClient) QueryReplies(_m *Comments) *CommentsQuery {
 
 // Hooks returns the client hooks.
 func (c *CommentsClient) Hooks() []Hook {
-	return c.hooks.Comments
+	hooks := c.hooks.Comments
+	return append(hooks[:len(hooks):len(hooks)], comments.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -1476,7 +1481,8 @@ func (c *CreditsClient) QueryOrganization(_m *Credits) *OrganizationQuery {
 
 // Hooks returns the client hooks.
 func (c *CreditsClient) Hooks() []Hook {
-	return c.hooks.Credits
+	hooks := c.hooks.Credits
+	return append(hooks[:len(hooks):len(hooks)], credits.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -1641,7 +1647,8 @@ func (c *CustomerClient) QueryIntegrations(_m *Customer) *IntegrationQuery {
 
 // Hooks returns the client hooks.
 func (c *CustomerClient) Hooks() []Hook {
-	return c.hooks.Customer
+	hooks := c.hooks.Customer
+	return append(hooks[:len(hooks):len(hooks)], customer.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -1806,7 +1813,8 @@ func (c *ErrorsClient) QueryPost(_m *Errors) *PostQuery {
 
 // Hooks returns the client hooks.
 func (c *ErrorsClient) Hooks() []Hook {
-	return c.hooks.Errors
+	hooks := c.hooks.Errors
+	return append(hooks[:len(hooks):len(hooks)], enterrors.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -1955,7 +1963,8 @@ func (c *ExisingPlugDataClient) QueryIntegration(_m *ExisingPlugData) *Integrati
 
 // Hooks returns the client hooks.
 func (c *ExisingPlugDataClient) Hooks() []Hook {
-	return c.hooks.ExisingPlugData
+	hooks := c.hooks.ExisingPlugData
+	return append(hooks[:len(hooks):len(hooks)], exisingplugdata.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -2104,7 +2113,8 @@ func (c *GitHubClient) QueryOrganization(_m *GitHub) *OrganizationQuery {
 
 // Hooks returns the client hooks.
 func (c *GitHubClient) Hooks() []Hook {
-	return c.hooks.GitHub
+	hooks := c.hooks.GitHub
+	return append(hooks[:len(hooks):len(hooks)], github.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -2365,7 +2375,8 @@ func (c *IntegrationClient) QueryWebhooks(_m *Integration) *IntegrationsWebhooks
 
 // Hooks returns the client hooks.
 func (c *IntegrationClient) Hooks() []Hook {
-	return c.hooks.Integration
+	hooks := c.hooks.Integration
+	return append(hooks[:len(hooks):len(hooks)], integration.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -2481,7 +2492,8 @@ func (c *IntegrationsWebhooksClient) QueryWebhook(_m *IntegrationsWebhooks) *Web
 
 // Hooks returns the client hooks.
 func (c *IntegrationsWebhooksClient) Hooks() []Hook {
-	return c.hooks.IntegrationsWebhooks
+	hooks := c.hooks.IntegrationsWebhooks
+	return append(hooks[:len(hooks):len(hooks)], integrationswebhooks.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -2630,7 +2642,8 @@ func (c *ItemUserClient) QueryUser(_m *ItemUser) *UserQuery {
 
 // Hooks returns the client hooks.
 func (c *ItemUserClient) Hooks() []Hook {
-	return c.hooks.ItemUser
+	hooks := c.hooks.ItemUser
+	return append(hooks[:len(hooks):len(hooks)], itemuser.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -2827,7 +2840,8 @@ func (c *MediaClient) QueryOauthApps(_m *Media) *OAuthAppQuery {
 
 // Hooks returns the client hooks.
 func (c *MediaClient) Hooks() []Hook {
-	return c.hooks.Media
+	hooks := c.hooks.Media
+	return append(hooks[:len(hooks):len(hooks)], media.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -2992,7 +3006,8 @@ func (c *MessagesClient) QueryPosts(_m *Messages) *PostQuery {
 
 // Hooks returns the client hooks.
 func (c *MessagesClient) Hooks() []Hook {
-	return c.hooks.Messages
+	hooks := c.hooks.Messages
+	return append(hooks[:len(hooks):len(hooks)], messages.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -3205,7 +3220,8 @@ func (c *MessagesGroupClient) QueryOrders(_m *MessagesGroup) *OrdersQuery {
 
 // Hooks returns the client hooks.
 func (c *MessagesGroupClient) Hooks() []Hook {
-	return c.hooks.MessagesGroup
+	hooks := c.hooks.MessagesGroup
+	return append(hooks[:len(hooks):len(hooks)], messagesgroup.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -3354,7 +3370,8 @@ func (c *NotificationsClient) QueryOrganization(_m *Notifications) *Organization
 
 // Hooks returns the client hooks.
 func (c *NotificationsClient) Hooks() []Hook {
-	return c.hooks.Notifications
+	hooks := c.hooks.Notifications
+	return append(hooks[:len(hooks):len(hooks)], notifications.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -3551,7 +3568,8 @@ func (c *OAuthAppClient) QuerySelfHostedAuthorizations(_m *OAuthApp) *OAuthSelfH
 
 // Hooks returns the client hooks.
 func (c *OAuthAppClient) Hooks() []Hook {
-	return c.hooks.OAuthApp
+	hooks := c.hooks.OAuthApp
+	return append(hooks[:len(hooks):len(hooks)], oauthapp.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -3732,7 +3750,8 @@ func (c *OAuthAuthorizationClient) QueryOrganization(_m *OAuthAuthorization) *Or
 
 // Hooks returns the client hooks.
 func (c *OAuthAuthorizationClient) Hooks() []Hook {
-	return c.hooks.OAuthAuthorization
+	hooks := c.hooks.OAuthAuthorization
+	return append(hooks[:len(hooks):len(hooks)], oauthauthorization.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -3881,7 +3900,8 @@ func (c *OAuthSelfHostedAuthorizationClient) QueryOauthApp(_m *OAuthSelfHostedAu
 
 // Hooks returns the client hooks.
 func (c *OAuthSelfHostedAuthorizationClient) Hooks() []Hook {
-	return c.hooks.OAuthSelfHostedAuthorization
+	hooks := c.hooks.OAuthSelfHostedAuthorization
+	return append(hooks[:len(hooks):len(hooks)], oauthselfhostedauthorization.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -4046,7 +4066,8 @@ func (c *OrderItemsClient) QueryOrder(_m *OrderItems) *OrdersQuery {
 
 // Hooks returns the client hooks.
 func (c *OrderItemsClient) Hooks() []Hook {
-	return c.hooks.OrderItems
+	hooks := c.hooks.OrderItems
+	return append(hooks[:len(hooks):len(hooks)], orderitems.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -4275,7 +4296,8 @@ func (c *OrdersClient) QueryPosts(_m *Orders) *PostQuery {
 
 // Hooks returns the client hooks.
 func (c *OrdersClient) Hooks() []Hook {
-	return c.hooks.Orders
+	hooks := c.hooks.Orders
+	return append(hooks[:len(hooks):len(hooks)], orders.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -4792,7 +4814,8 @@ func (c *OrganizationClient) QueryOauthAuthorizations(_m *Organization) *OAuthAu
 
 // Hooks returns the client hooks.
 func (c *OrganizationClient) Hooks() []Hook {
-	return c.hooks.Organization
+	hooks := c.hooks.Organization
+	return append(hooks[:len(hooks):len(hooks)], organization.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -4973,7 +4996,8 @@ func (c *PayoutProblemsClient) QueryUser(_m *PayoutProblems) *UserQuery {
 
 // Hooks returns the client hooks.
 func (c *PayoutProblemsClient) Hooks() []Hook {
-	return c.hooks.PayoutProblems
+	hooks := c.hooks.PayoutProblems
+	return append(hooks[:len(hooks):len(hooks)], payoutproblems.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -5138,7 +5162,8 @@ func (c *PlugsClient) QueryOrganization(_m *Plugs) *OrganizationQuery {
 
 // Hooks returns the client hooks.
 func (c *PlugsClient) Hooks() []Hook {
-	return c.hooks.Plugs
+	hooks := c.hooks.Plugs
+	return append(hooks[:len(hooks):len(hooks)], plugs.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -5271,7 +5296,8 @@ func (c *PopularPostsClient) GetX(ctx context.Context, id string) *PopularPosts 
 
 // Hooks returns the client hooks.
 func (c *PopularPostsClient) Hooks() []Hook {
-	return c.hooks.PopularPosts
+	hooks := c.hooks.PopularPosts
+	return append(hooks[:len(hooks):len(hooks)], popularposts.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -5596,7 +5622,8 @@ func (c *PostClient) QueryTags(_m *Post) *TagsPostsQuery {
 
 // Hooks returns the client hooks.
 func (c *PostClient) Hooks() []Hook {
-	return c.hooks.Post
+	hooks := c.hooks.Post
+	return append(hooks[:len(hooks):len(hooks)], post.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -5745,7 +5772,8 @@ func (c *SetsClient) QueryOrganization(_m *Sets) *OrganizationQuery {
 
 // Hooks returns the client hooks.
 func (c *SetsClient) Hooks() []Hook {
-	return c.hooks.Sets
+	hooks := c.hooks.Sets
+	return append(hooks[:len(hooks):len(hooks)], sets.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -5894,7 +5922,8 @@ func (c *SignaturesClient) QueryOrganization(_m *Signatures) *OrganizationQuery 
 
 // Hooks returns the client hooks.
 func (c *SignaturesClient) Hooks() []Hook {
-	return c.hooks.Signatures
+	hooks := c.hooks.Signatures
+	return append(hooks[:len(hooks):len(hooks)], signatures.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -6059,7 +6088,8 @@ func (c *SocialMediaAgencyClient) QueryUser(_m *SocialMediaAgency) *UserQuery {
 
 // Hooks returns the client hooks.
 func (c *SocialMediaAgencyClient) Hooks() []Hook {
-	return c.hooks.SocialMediaAgency
+	hooks := c.hooks.SocialMediaAgency
+	return append(hooks[:len(hooks):len(hooks)], socialmediaagency.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -6192,7 +6222,8 @@ func (c *StarClient) GetX(ctx context.Context, id string) *Star {
 
 // Hooks returns the client hooks.
 func (c *StarClient) Hooks() []Hook {
-	return c.hooks.Star
+	hooks := c.hooks.Star
+	return append(hooks[:len(hooks):len(hooks)], star.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -6341,7 +6372,8 @@ func (c *SubscriptionClient) QueryOrganization(_m *Subscription) *OrganizationQu
 
 // Hooks returns the client hooks.
 func (c *SubscriptionClient) Hooks() []Hook {
-	return c.hooks.Subscription
+	hooks := c.hooks.Subscription
+	return append(hooks[:len(hooks):len(hooks)], subscription.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -6522,7 +6554,8 @@ func (c *TagsClient) QueryPosts(_m *Tags) *TagsPostsQuery {
 
 // Hooks returns the client hooks.
 func (c *TagsClient) Hooks() []Hook {
-	return c.hooks.Tags
+	hooks := c.hooks.Tags
+	return append(hooks[:len(hooks):len(hooks)], tags.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -6638,7 +6671,8 @@ func (c *TagsPostsClient) QueryTag(_m *TagsPosts) *TagsQuery {
 
 // Hooks returns the client hooks.
 func (c *TagsPostsClient) Hooks() []Hook {
-	return c.hooks.TagsPosts
+	hooks := c.hooks.TagsPosts
+	return append(hooks[:len(hooks):len(hooks)], tagsposts.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -6787,7 +6821,8 @@ func (c *ThirdPartyClient) QueryOrganization(_m *ThirdParty) *OrganizationQuery 
 
 // Hooks returns the client hooks.
 func (c *ThirdPartyClient) Hooks() []Hook {
-	return c.hooks.ThirdParty
+	hooks := c.hooks.ThirdParty
+	return append(hooks[:len(hooks):len(hooks)], thirdparty.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -6920,7 +6955,8 @@ func (c *TrendingClient) GetX(ctx context.Context, id string) *Trending {
 
 // Hooks returns the client hooks.
 func (c *TrendingClient) Hooks() []Hook {
-	return c.hooks.Trending
+	hooks := c.hooks.Trending
+	return append(hooks[:len(hooks):len(hooks)], trending.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -7053,7 +7089,8 @@ func (c *TrendingLogClient) GetX(ctx context.Context, id string) *TrendingLog {
 
 // Hooks returns the client hooks.
 func (c *TrendingLogClient) Hooks() []Hook {
-	return c.hooks.TrendingLog
+	hooks := c.hooks.TrendingLog
+	return append(hooks[:len(hooks):len(hooks)], trendinglog.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -7202,7 +7239,8 @@ func (c *UsedCodesClient) QueryOrganization(_m *UsedCodes) *OrganizationQuery {
 
 // Hooks returns the client hooks.
 func (c *UsedCodesClient) Hooks() []Hook {
-	return c.hooks.UsedCodes
+	hooks := c.hooks.UsedCodes
+	return append(hooks[:len(hooks):len(hooks)], usedcodes.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -7511,7 +7549,8 @@ func (c *UserClient) QueryOauthAuthorizations(_m *User) *OAuthAuthorizationQuery
 
 // Hooks returns the client hooks.
 func (c *UserClient) Hooks() []Hook {
-	return c.hooks.User
+	hooks := c.hooks.User
+	return append(hooks[:len(hooks):len(hooks)], user.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -7676,7 +7715,8 @@ func (c *UserOrganizationClient) QueryUser(_m *UserOrganization) *UserQuery {
 
 // Hooks returns the client hooks.
 func (c *UserOrganizationClient) Hooks() []Hook {
-	return c.hooks.UserOrganization
+	hooks := c.hooks.UserOrganization
+	return append(hooks[:len(hooks):len(hooks)], userorganization.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.
@@ -7857,7 +7897,8 @@ func (c *WebhooksClient) QueryIntegrations(_m *Webhooks) *IntegrationsWebhooksQu
 
 // Hooks returns the client hooks.
 func (c *WebhooksClient) Hooks() []Hook {
-	return c.hooks.Webhooks
+	hooks := c.hooks.Webhooks
+	return append(hooks[:len(hooks):len(hooks)], webhooks.Hooks[:]...)
 }
 
 // Interceptors returns the client interceptors.

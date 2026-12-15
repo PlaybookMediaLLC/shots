@@ -87,6 +87,7 @@ func (c *Configuration) sealAssetDownload(grant assetDownloadGrant) (string, err
 // ReadAssetDownload redeems one expiring grant through the original principal's
 // current authorization. The web service's own authority cannot replace it.
 func (c *Configuration) ReadAssetDownload(ctx context.Context, assetID, token, requestID string) ([]byte, string, error) {
+	ctx = withSystemViewer(ctx, "product:asset-download")
 	grant, err := c.openDownloadGrant(token)
 	if err != nil {
 		return nil, "", err
@@ -101,6 +102,7 @@ func (c *Configuration) ReadAssetDownload(ctx context.Context, assetID, token, r
 // OpenAssetDownloadStream streams an expiring download grant directly from
 // object storage with Range and ETag/304 revalidation support.
 func (c *Configuration) OpenAssetDownloadStream(ctx context.Context, assetID, token, requestID, rangeHeader, ifNoneMatch string) (*AssetStream, error) {
+	ctx = withSystemViewer(ctx, "product:asset-download")
 	grant, err := c.openDownloadGrant(token)
 	if err != nil {
 		return nil, err

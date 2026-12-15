@@ -13,9 +13,12 @@ import (
 	"unicode/utf8"
 
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/organization"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/outboxevent"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/productsurface"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/release"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/database"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/database/modifiers"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/publishing"
 	"github.com/google/uuid"
 	"github.com/lucsky/cuid"
@@ -161,6 +164,7 @@ func validReleaseBrief(title, benefit string, audience, description *string, url
 }
 
 func (c *Configuration) ListReleases(ctx context.Context, actor Actor, limit int, searches ...string) ([]ReleaseListItem, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.AuthorizeRead(ctx, actor); err != nil {
 		return nil, err
 	}
@@ -189,6 +193,7 @@ func (c *Configuration) ListReleases(ctx context.Context, actor Actor, limit int
 }
 
 func (c *Configuration) GetRelease(ctx context.Context, actor Actor, id string) (*ReleaseDetail, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.AuthorizeRead(ctx, actor); err != nil {
 		return nil, err
 	}
@@ -234,6 +239,7 @@ func (c *Configuration) GetRelease(ctx context.Context, actor Actor, id string) 
 }
 
 func (c *Configuration) CreateRelease(ctx context.Context, actor Actor, input CreateReleaseInput) (*ReleaseCreation, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeRoles(ctx, actor,
 		"owner", "admin", "creator"); err != nil {
 		return nil, err
@@ -248,47 +254,43 @@ func (c *Configuration) CreateRelease(ctx context.Context, actor Actor, input Cr
 		return nil, ErrInvalidInput
 	}
 	for attempt := 0; attempt < 3; attempt++ {
-		tx, err := c.client.Tx(ctx)
-		if err != nil {
-			return nil, err
-		}
-		existing, err := tx.OutboxEvent.Query().Where(outboxevent.OrganizationID(actor.OrganizationID),
-			outboxevent.IdempotencyKey(input.IdempotencyKey)).Only(ctx)
-		if err != nil && !ent.IsNotFound(err) {
-			_ = tx.Rollback()
-			return nil, err
-		}
-		if existing != nil {
-			if existing.AggregateType != "release" {
-				_ = tx.Rollback()
-				return nil, publishing.ErrConflict
+		var result *ReleaseCreation
+		err := database.WithTx(ctx, c.client, func(tx *ent.Tx) error {
+			existing, err := tx.OutboxEvent.Query().Where(outboxevent.OrganizationID(actor.OrganizationID),
+				outboxevent.IdempotencyKey(input.IdempotencyKey)).Only(ctx)
+			if err != nil && !ent.IsNotFound(err) {
+				return err
 			}
-			row, err := tx.Release.Query().Where(release.ID(existing.AggregateID),
-				release.OrganizationID(actor.OrganizationID)).Only(ctx)
-			_ = tx.Rollback()
+			if existing != nil {
+				if existing.AggregateType != "release" {
+					return publishing.ErrConflict
+				}
+				row, err := tx.Release.Query().Where(release.ID(existing.AggregateID),
+					release.OrganizationID(actor.OrganizationID)).Only(ctx)
+				if err != nil {
+					return err
+				}
+				result = &ReleaseCreation{Created: false, Release: releaseSummary(row)}
+				return nil
+			}
+			row, err := createReleaseInTx(ctx, tx, actor, input)
 			if err != nil {
-				return nil, err
+				return err
 			}
-			return &ReleaseCreation{Created: false, Release: releaseSummary(row)}, nil
-		}
-		row, err := createReleaseInTx(ctx, tx, actor, input)
+			if err := appendConfigurationAudit(ctx, tx, actor, "product.release_created", "release", row.ID,
+				map[string]any{"productSurfaceId": input.ProductSurfaceID}); err != nil {
+				return err
+			}
+			result = &ReleaseCreation{Created: true, Release: releaseSummary(row.Unwrap())}
+			return nil
+		})
 		if ent.IsConstraintError(err) {
-			_ = tx.Rollback()
 			continue
 		}
 		if err != nil {
-			_ = tx.Rollback()
 			return nil, err
 		}
-		if err := appendConfigurationAudit(ctx, tx, actor, "product.release_created", "release", row.ID,
-			map[string]any{"productSurfaceId": input.ProductSurfaceID}); err != nil {
-			_ = tx.Rollback()
-			return nil, err
-		}
-		if err := tx.Commit(); err != nil {
-			return nil, err
-		}
-		return &ReleaseCreation{Created: true, Release: releaseSummary(row.Unwrap())}, nil
+		return result, nil
 	}
 	return nil, publishing.ErrConflict
 }
@@ -333,127 +335,130 @@ func createReleaseInTx(ctx context.Context, tx *ent.Tx, actor Actor, input Creat
 }
 
 func (c *Configuration) UpdateRelease(ctx context.Context, actor Actor, id string, input UpdateReleaseInput) (*ReleaseDetail, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeRoles(ctx, actor,
 		"owner", "admin", "creator"); err != nil {
 		return nil, err
 	}
-	tx, err := c.client.Tx(ctx)
-	if err != nil {
-		return nil, err
-	}
-	defer tx.Rollback()
-	if actor.IsSession() {
-		if err := lockWorkspaceMembership(ctx, tx, actor); err != nil {
-			return nil, err
-		}
-	}
-	if err := NewConfiguration(tx.Client()).authorizeRoles(ctx, actor, launchEditRoles...); err != nil {
-		return nil, err
-	}
-	if _, err := tx.PlatformExec(ctx, `SELECT id FROM organization WHERE id=$1 FOR KEY SHARE`, actor.OrganizationID); err != nil {
-		return nil, err
-	}
-	if err := requireCanonicalRelease(ctx, tx.Client(), actor.OrganizationID, id); err != nil {
-		return nil, err
-	}
-	if _, err := tx.PlatformExec(ctx, `SELECT id FROM release WHERE "organizationId"=$1 AND id=$2 FOR UPDATE`, actor.OrganizationID, id); err != nil {
-		return nil, err
-	}
-	if err := mutableReleaseCampaigns(ctx, tx, actor, id); err != nil {
-		return nil, err
-	}
-	current, err := tx.Release.Query().Where(release.ID(id), release.OrganizationID(actor.OrganizationID)).Only(ctx)
-	if ent.IsNotFound(err) {
-		return nil, publishing.ErrNotFound
-	}
-	if err != nil {
-		return nil, err
-	}
-	if current.Status == release.StatusARCHIVED || current.Status == release.StatusCANCELLED {
-		return nil, conflict("Archived or cancelled releases cannot be edited.")
-	}
-	title, benefit, audience, description, urls := current.Title, current.BenefitStatement,
-		current.Audience, current.Description, current.SourceUrls
-	fields := make([]string, 0, 6)
-	if input.Title.Set {
-		if input.Title.Value == nil {
-			return nil, ErrInvalidInput
-		}
-		title = strings.TrimSpace(*input.Title.Value)
-		fields = append(fields, "title")
-	}
-	if input.BenefitStatement.Set {
-		if input.BenefitStatement.Value == nil {
-			return nil, ErrInvalidInput
-		}
-		benefit = strings.TrimSpace(*input.BenefitStatement.Value)
-		fields = append(fields, "benefitStatement")
-	}
-	if input.Audience.Set {
-		audience = input.Audience.Value
-		fields = append(fields, "audience")
-	}
-	if input.Description.Set {
-		description = input.Description.Value
-		fields = append(fields, "description")
-	}
-	if input.SourceURLs.Set {
-		if input.SourceURLs.Value == nil {
-			return nil, ErrInvalidInput
-		}
-		urls = *input.SourceURLs.Value
-		fields = append(fields, "sourceUrls")
-	}
-	if !validReleaseBrief(title, benefit, audience, description, urls) {
-		return nil, ErrInvalidInput
-	}
-	var surfaceID *string = current.ProductSurfaceID
-	if input.ProductSurfaceID.Set {
-		surfaceID = input.ProductSurfaceID.Value
-		fields = append(fields, "productSurfaceId")
-		if surfaceID != nil {
-			owned, err := tx.ProductSurface.Query().Where(productsurface.ID(*surfaceID),
-				productsurface.OrganizationID(actor.OrganizationID)).Exist(ctx)
-			if err != nil {
-				return nil, err
-			}
-			if !owned {
-				return nil, publishing.ErrNotFound
+	err := database.WithTx(ctx, c.client, func(tx *ent.Tx) error {
+		if actor.IsSession() {
+			if err := lockWorkspaceMembership(ctx, tx, actor); err != nil {
+				return err
 			}
 		}
-	}
-	update := tx.Release.UpdateOneID(id).SetTitle(title).SetBenefitStatement(benefit).SetSourceUrls(urls)
-	if audience == nil || *audience == "" {
-		update.ClearAudience()
-	} else {
-		update.SetAudience(*audience)
-	}
-	if description == nil || *description == "" {
-		update.ClearDescription()
-	} else {
-		update.SetDescription(*description)
-	}
-	if surfaceID == nil {
-		update.ClearProductSurfaceID()
-	} else {
-		update.SetProductSurfaceID(*surfaceID)
-	}
-	if _, err := update.Save(ctx); err != nil {
-		return nil, err
-	}
-	// Titles are part of the factual brief; a no-op save must not invalidate review.
-	if title != current.Title || benefit != current.BenefitStatement || optionalText(audience) != optionalText(current.Audience) ||
-		optionalText(description) != optionalText(current.Description) || optionalText(surfaceID) != optionalText(current.ProductSurfaceID) || !slices.Equal(urls, current.SourceUrls) {
-		if err := invalidateReleaseQualification(ctx, tx, actor, id); err != nil {
-			return nil, err
+		if err := c.withClient(tx.Client()).authorizeRoles(ctx, actor, launchEditRoles...); err != nil {
+			return err
 		}
-	}
-	slices.Sort(fields)
-	if err := appendConfigurationAudit(ctx, tx, actor, "product.release_updated", "release", id,
-		map[string]any{"fields": strings.Join(fields, ",")}); err != nil {
-		return nil, err
-	}
-	if err := tx.Commit(); err != nil {
+		if _, err := tx.Organization.Query().
+			Where(organization.ID(actor.OrganizationID)).
+			Select(organization.FieldID).
+			Modify(modifiers.ForKeyShare()).
+			Strings(ctx); err != nil {
+			return err
+		}
+		if err := requireCanonicalRelease(ctx, tx.Client(), actor.OrganizationID, id); err != nil {
+			return err
+		}
+		if _, err := tx.Release.Query().
+			Where(release.OrganizationID(actor.OrganizationID), release.ID(id)).
+			ForUpdate().
+			IDs(ctx); err != nil {
+			return err
+		}
+		if err := mutableReleaseCampaigns(ctx, tx, actor, id); err != nil {
+			return err
+		}
+		current, err := tx.Release.Query().Where(release.ID(id), release.OrganizationID(actor.OrganizationID)).Only(ctx)
+		if ent.IsNotFound(err) {
+			return publishing.ErrNotFound
+		}
+		if err != nil {
+			return err
+		}
+		if current.Status == release.StatusARCHIVED || current.Status == release.StatusCANCELLED {
+			return conflict("Archived or cancelled releases cannot be edited.")
+		}
+		title, benefit, audience, description, urls := current.Title, current.BenefitStatement,
+			current.Audience, current.Description, current.SourceUrls
+		fields := make([]string, 0, 6)
+		if input.Title.Set {
+			if input.Title.Value == nil {
+				return ErrInvalidInput
+			}
+			title = strings.TrimSpace(*input.Title.Value)
+			fields = append(fields, "title")
+		}
+		if input.BenefitStatement.Set {
+			if input.BenefitStatement.Value == nil {
+				return ErrInvalidInput
+			}
+			benefit = strings.TrimSpace(*input.BenefitStatement.Value)
+			fields = append(fields, "benefitStatement")
+		}
+		if input.Audience.Set {
+			audience = input.Audience.Value
+			fields = append(fields, "audience")
+		}
+		if input.Description.Set {
+			description = input.Description.Value
+			fields = append(fields, "description")
+		}
+		if input.SourceURLs.Set {
+			if input.SourceURLs.Value == nil {
+				return ErrInvalidInput
+			}
+			urls = *input.SourceURLs.Value
+			fields = append(fields, "sourceUrls")
+		}
+		if !validReleaseBrief(title, benefit, audience, description, urls) {
+			return ErrInvalidInput
+		}
+		surfaceID := current.ProductSurfaceID
+		if input.ProductSurfaceID.Set {
+			surfaceID = input.ProductSurfaceID.Value
+			fields = append(fields, "productSurfaceId")
+			if surfaceID != nil {
+				owned, err := tx.ProductSurface.Query().Where(productsurface.ID(*surfaceID),
+					productsurface.OrganizationID(actor.OrganizationID)).Exist(ctx)
+				if err != nil {
+					return err
+				}
+				if !owned {
+					return publishing.ErrNotFound
+				}
+			}
+		}
+		update := tx.Release.UpdateOneID(id).SetTitle(title).SetBenefitStatement(benefit).SetSourceUrls(urls)
+		if audience == nil || *audience == "" {
+			update.ClearAudience()
+		} else {
+			update.SetAudience(*audience)
+		}
+		if description == nil || *description == "" {
+			update.ClearDescription()
+		} else {
+			update.SetDescription(*description)
+		}
+		if surfaceID == nil {
+			update.ClearProductSurfaceID()
+		} else {
+			update.SetProductSurfaceID(*surfaceID)
+		}
+		if _, err := update.Save(ctx); err != nil {
+			return err
+		}
+		// Titles are part of the factual brief; a no-op save must not invalidate review.
+		if title != current.Title || benefit != current.BenefitStatement || optionalText(audience) != optionalText(current.Audience) ||
+			optionalText(description) != optionalText(current.Description) || optionalText(surfaceID) != optionalText(current.ProductSurfaceID) || !slices.Equal(urls, current.SourceUrls) {
+			if err := invalidateReleaseQualification(ctx, tx, actor, id); err != nil {
+				return err
+			}
+		}
+		slices.Sort(fields)
+		return appendConfigurationAudit(ctx, tx, actor, "product.release_updated", "release", id,
+			map[string]any{"fields": strings.Join(fields, ",")})
+	})
+	if err != nil {
 		return nil, err
 	}
 	return c.GetRelease(ctx, actor, id)

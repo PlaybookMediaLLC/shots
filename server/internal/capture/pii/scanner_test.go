@@ -51,13 +51,24 @@ func TestScanTextDetectsSecretsWithoutEchoingValues(t *testing.T) {
 		t.Fatalf("expected Amex card number to trigger payment_card, got %v", got)
 	}
 
-	// GitHub PAT, AI provider key, Slack token, JWT bearer token, and PEM key detection.
+	// GitHub PAT, AI provider key, Slack token, JWT bearer token, PEM key, and extended credentials/PII.
 	tokenSamples := []struct {
 		text string
 		want string
 	}{
 		{"token " + "ghp_" + "1234567890abcdefghijklmnopqrstuvwxyz", "github_token"},
 		{"key " + "sk-proj-" + "1234567890abcdefghijklmnop", "ai_provider_key"},
+		{"openrouter " + "sk-or-v1-" + "1234567890abcdefghijklmnop", "ai_provider_key"},
+		{"shots " + "ss_" + "1234567890abcdefghij", "shots_credential"},
+		{"code " + "shc_" + "1234567890abcdefghij", "shots_credential"},
+		{"client " + "pcs_" + "1234567890abcdefghij", "shots_credential"},
+		{"gcp " + "AIza" + "SyDaGmWKa4JsXZ-HjGw7ISLn_3namBGewQe", "google_api_key"},
+		{"webhook " + "whsec_" + "1234567890abcdefghij", "webhook_secret"},
+		{"hf " + "hf_" + "1234567890abcdefghijklmnop", "huggingface_token"},
+		{"resend " + "re_" + "1234567890abcdefghijklmnop", "resend_api_key"},
+		{"sendgrid " + "SG." + "1234567890abcdef." + "1234567890abcdef", "sendgrid_api_key"},
+		{"dsn postgres://" + "admin:supersecret@db.internal:5432/prod", "database_url"},
+		{"ssn 123-45-6789", "ssn"},
 		{"slack " + "xoxb-" + "1234567890-1234567890-abcdefghijklmnopqrstuvwx", "slack_token"},
 		{"Authorization: Bearer " + "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9" + ".eyJzdWIiOiIxMjM0NTY3ODkwIn0.abcDEF123456", "jwt_bearer_token"},
 		{"-----BEGIN " + "PRIVATE KEY-----", "private_key_pem"},
@@ -66,5 +77,15 @@ func TestScanTextDetectsSecretsWithoutEchoingValues(t *testing.T) {
 		if got := ScanText(tc.text, ScanOptions{}); !slices.Contains(got, tc.want) {
 			t.Errorf("sample %q: expected %q, got %v", tc.want, tc.want, got)
 		}
+	}
+
+	// Emails and cards past the old 50/20 match-count caps must still be detected.
+	manySafeEmails := strings.Repeat("demo@acme.io ", 60) + "private@customer-corp.com"
+	if got := ScanText(manySafeEmails, ScanOptions{}); !slices.Contains(got, "unmasked_email") {
+		t.Fatalf("expected unmasked_email past 50 safe emails, got %v", got)
+	}
+	manyNumericIDs := strings.Repeat("1733200000125 ", 30) + "4242 4242 4242 4242"
+	if got := ScanText(manyNumericIDs, ScanOptions{}); !slices.Contains(got, "payment_card") {
+		t.Fatalf("expected payment_card past 20 numeric candidates, got %v", got)
 	}
 }

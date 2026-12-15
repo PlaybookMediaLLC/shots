@@ -18,8 +18,9 @@ import (
 // PlatformAutoDMOptOutUpdate is the builder for updating PlatformAutoDMOptOut entities.
 type PlatformAutoDMOptOutUpdate struct {
 	config
-	hooks    []Hook
-	mutation *PlatformAutoDMOptOutMutation
+	hooks     []Hook
+	mutation  *PlatformAutoDMOptOutMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the PlatformAutoDMOptOutUpdate builder.
@@ -116,6 +117,12 @@ func (_u *PlatformAutoDMOptOutUpdate) ExecX(ctx context.Context) {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *PlatformAutoDMOptOutUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *PlatformAutoDMOptOutUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *PlatformAutoDMOptOutUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	_spec := sqlgraph.NewUpdateSpec(platformautodmoptout.Table, platformautodmoptout.Columns, sqlgraph.NewFieldSpec(platformautodmoptout.FieldID, field.TypeString))
 	if ps := _u.mutation.predicates; len(ps) > 0 {
@@ -137,6 +144,7 @@ func (_u *PlatformAutoDMOptOutUpdate) sqlSave(ctx context.Context) (_node int, e
 	if value, ok := _u.mutation.ObservedAt(); ok {
 		_spec.SetField(platformautodmoptout.FieldObservedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{platformautodmoptout.Label}
@@ -152,9 +160,10 @@ func (_u *PlatformAutoDMOptOutUpdate) sqlSave(ctx context.Context) (_node int, e
 // PlatformAutoDMOptOutUpdateOne is the builder for updating a single PlatformAutoDMOptOut entity.
 type PlatformAutoDMOptOutUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *PlatformAutoDMOptOutMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *PlatformAutoDMOptOutMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // SetAccountID sets the "account_id" field.
@@ -258,6 +267,12 @@ func (_u *PlatformAutoDMOptOutUpdateOne) ExecX(ctx context.Context) {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *PlatformAutoDMOptOutUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *PlatformAutoDMOptOutUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *PlatformAutoDMOptOutUpdateOne) sqlSave(ctx context.Context) (_node *PlatformAutoDMOptOut, err error) {
 	_spec := sqlgraph.NewUpdateSpec(platformautodmoptout.Table, platformautodmoptout.Columns, sqlgraph.NewFieldSpec(platformautodmoptout.FieldID, field.TypeString))
 	id, ok := _u.mutation.ID()
@@ -296,6 +311,7 @@ func (_u *PlatformAutoDMOptOutUpdateOne) sqlSave(ctx context.Context) (_node *Pl
 	if value, ok := _u.mutation.ObservedAt(); ok {
 		_spec.SetField(platformautodmoptout.FieldObservedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &PlatformAutoDMOptOut{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

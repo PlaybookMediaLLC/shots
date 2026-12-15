@@ -1098,6 +1098,75 @@ func HasVariantsWith(preds ...predicate.CreativeVariant) predicate.Asset {
 	})
 }
 
+// HasCampaignAssets applies the HasEdge predicate on the "campaign_assets" edge.
+func HasCampaignAssets() predicate.Asset {
+	return predicate.Asset(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, CampaignAssetsTable, CampaignAssetsColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasCampaignAssetsWith applies the HasEdge predicate on the "campaign_assets" edge with a given conditions (other predicates).
+func HasCampaignAssetsWith(preds ...predicate.CampaignAsset) predicate.Asset {
+	return predicate.Asset(func(s *sql.Selector) {
+		step := newCampaignAssetsStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
+}
+
+// HasSurfaceCaptures applies the HasEdge predicate on the "surface_captures" edge.
+func HasSurfaceCaptures() predicate.Asset {
+	return predicate.Asset(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, SurfaceCapturesTable, SurfaceCapturesColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasSurfaceCapturesWith applies the HasEdge predicate on the "surface_captures" edge with a given conditions (other predicates).
+func HasSurfaceCapturesWith(preds ...predicate.SurfaceCapture) predicate.Asset {
+	return predicate.Asset(func(s *sql.Selector) {
+		step := newSurfaceCapturesStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
+}
+
+// HasScheduledPosts applies the HasEdge predicate on the "scheduled_posts" edge.
+func HasScheduledPosts() predicate.Asset {
+	return predicate.Asset(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, ScheduledPostsTable, ScheduledPostsColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasScheduledPostsWith applies the HasEdge predicate on the "scheduled_posts" edge with a given conditions (other predicates).
+func HasScheduledPostsWith(preds ...predicate.ScheduledPost) predicate.Asset {
+	return predicate.Asset(func(s *sql.Selector) {
+		step := newScheduledPostsStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
+}
+
 // And groups predicates with the AND operator between them.
 func And(predicates ...predicate.Asset) predicate.Asset {
 	return predicate.Asset(sql.AndPredicates(predicates...))

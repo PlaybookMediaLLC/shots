@@ -88,6 +88,7 @@ func entitlementReplay(ctx context.Context, client *ent.Client, input Entitlemen
 // ID. Each change names the version it expects, so a stale event never
 // overwrites newer contract state. Facade-only: no tenant principal exists.
 func (c *Configuration) SyncWorkspaceEntitlement(ctx context.Context, input EntitlementSyncInput) (*EntitlementSyncResult, error) {
+	ctx = withSystemViewer(ctx, "billing:sync-entitlement")
 	if !validEntitlementSync(input) {
 		return nil, ErrInvalidInput
 	}
@@ -202,6 +203,7 @@ func (c *Configuration) syncWorkspaceEntitlement(ctx context.Context, input Enti
 
 // GetWorkspaceEntitlement is the owner's sensitive view of the contract.
 func (c *Configuration) GetWorkspaceEntitlement(ctx context.Context, actor Actor) (*WorkspaceEntitlementRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.AuthorizeSensitive(ctx, actor); err != nil {
 		return nil, err
 	}

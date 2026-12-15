@@ -29,6 +29,7 @@ const BrandKitDialog = dynamic(
 )
 
 const SETTINGS_HREF = '/settings/brand-kit'
+const PRODUCT_BRIEF_HREF = '/settings/product'
 
 function errorMessage(error: unknown): string {
   return error instanceof Error ? error.message : 'That did not work. Try again.'
@@ -127,7 +128,7 @@ export function BrandAssets({ organizationId }: { organizationId?: string } = {}
         <EmptyState
           icon={BrushIcon}
           title="No brand kits yet"
-          description="A brand kit holds the logos, colours, and fonts applied across Shots."
+          description="Create a visual brand kit here with the logos, colours, and fonts applied across Shots."
           action={
             <div className="flex flex-wrap items-center justify-center gap-2">
               {canManage ? (
@@ -138,6 +139,9 @@ export function BrandAssets({ organizationId }: { organizationId?: string } = {}
               <ButtonLink href={SETTINGS_HREF} variant={canManage ? 'outline' : 'default'}>
                 Brand settings
               </ButtonLink>
+              <ButtonLink href={PRODUCT_BRIEF_HREF} variant="outline">
+                Product brief
+              </ButtonLink>
             </div>
           }
         />
@@ -145,7 +149,8 @@ export function BrandAssets({ organizationId }: { organizationId?: string } = {}
         <div className="grid gap-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <p className="text-sm text-muted-foreground">
-              Visual brand kits · Applied from the editors
+              Visual brand kits · Create and edit logos, colours, and fonts here; applied across
+              editors.
             </p>
             <div className="flex flex-wrap items-center gap-2">
               {canManage ? (
@@ -153,6 +158,9 @@ export function BrandAssets({ organizationId }: { organizationId?: string } = {}
                   New brand kit
                 </Button>
               ) : null}
+              <ButtonLink href={PRODUCT_BRIEF_HREF} size="sm" variant="outline">
+                Product brief
+              </ButtonLink>
               <ButtonLink href={SETTINGS_HREF} size="sm" variant="outline" className="gap-2">
                 Brand settings <ArrowRight size={15} aria-hidden="true" />
               </ButtonLink>

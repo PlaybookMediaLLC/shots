@@ -150,20 +150,32 @@ func TestCaptureOptionsAndPublicPageURL(t *testing.T) {
 
 func TestPublicPageURLE2EAllowlist(t *testing.T) {
 	t.Setenv("NODE_ENV", "")
+	t.Setenv("PLATFORM_E2E_HOOKS", "")
 	t.Setenv("SCREENSHOT_E2E_ALLOWED_DOWNLOAD_HOSTS", "")
 	if PublicPageURL("http://screenshot-mock:5678/product") {
 		t.Fatal("screenshot-mock must be rejected when not allowlisted")
 	}
 
 	t.Setenv("SCREENSHOT_E2E_ALLOWED_DOWNLOAD_HOSTS", "screenshot-mock,host.docker.internal")
+	if PublicPageURL("http://screenshot-mock:5678/product") {
+		t.Fatal("E2E allowlist must fail closed when NODE_ENV is unset and PLATFORM_E2E_HOOKS is unset")
+	}
+
+	t.Setenv("NODE_ENV", "test")
 	if !PublicPageURL("http://screenshot-mock:5678/product") {
-		t.Fatal("allowlisted E2E host must be accepted outside production")
+		t.Fatal("allowlisted E2E host must be accepted in test environment")
 	}
 	if PublicPageURL("http://user:pass@screenshot-mock:5678/product") {
 		t.Fatal("credentials in URL must still be rejected for allowlisted E2E host")
 	}
 	if PublicPageURL("http://redis:6379/") {
 		t.Fatal("non-allowlisted single-label host must remain rejected")
+	}
+
+	t.Setenv("NODE_ENV", "")
+	t.Setenv("PLATFORM_E2E_HOOKS", "1")
+	if !PublicPageURL("http://screenshot-mock:5678/product") {
+		t.Fatal("allowlisted E2E host must be accepted when PLATFORM_E2E_HOOKS=1")
 	}
 
 	t.Setenv("NODE_ENV", "production")

@@ -8,8 +8,12 @@ import (
 	"fmt"
 	"time"
 
+	"entgo.io/ent/dialect"
+	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/evidencesource"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/kitrevision"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/kitsourcepin"
 )
 
@@ -18,6 +22,7 @@ type KitSourcePinCreate struct {
 	config
 	mutation *KitSourcePinMutation
 	hooks    []Hook
+	conflict []sql.ConflictOption
 }
 
 // SetOrganizationID sets the "organization_id" field.
@@ -76,6 +81,16 @@ func (_c *KitSourcePinCreate) SetID(v string) *KitSourcePinCreate {
 	return _c
 }
 
+// SetKitRevision sets the "kit_revision" edge to the KitRevision entity.
+func (_c *KitSourcePinCreate) SetKitRevision(v *KitRevision) *KitSourcePinCreate {
+	return _c.SetKitRevisionID(v.ID)
+}
+
+// SetSource sets the "source" edge to the EvidenceSource entity.
+func (_c *KitSourcePinCreate) SetSource(v *EvidenceSource) *KitSourcePinCreate {
+	return _c.SetSourceID(v.ID)
+}
+
 // Mutation returns the KitSourcePinMutation object of the builder.
 func (_c *KitSourcePinCreate) Mutation() *KitSourcePinMutation {
 	return _c.mutation
@@ -83,7 +98,9 @@ func (_c *KitSourcePinCreate) Mutation() *KitSourcePinMutation {
 
 // Save creates the KitSourcePin in the database.
 func (_c *KitSourcePinCreate) Save(ctx context.Context) (*KitSourcePin, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -110,11 +127,15 @@ func (_c *KitSourcePinCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *KitSourcePinCreate) defaults() {
+func (_c *KitSourcePinCreate) defaults() error {
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if kitsourcepin.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized kitsourcepin.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := kitsourcepin.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -144,6 +165,12 @@ func (_c *KitSourcePinCreate) check() error {
 	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
 		return &ValidationError{Name: "created_at", err: errors.New(`ent: missing required field "KitSourcePin.created_at"`)}
+	}
+	if len(_c.mutation.KitRevisionIDs()) == 0 {
+		return &ValidationError{Name: "kit_revision", err: errors.New(`ent: missing required edge "KitSourcePin.kit_revision"`)}
+	}
+	if len(_c.mutation.SourceIDs()) == 0 {
+		return &ValidationError{Name: "source", err: errors.New(`ent: missing required edge "KitSourcePin.source"`)}
 	}
 	return nil
 }
@@ -176,6 +203,7 @@ func (_c *KitSourcePinCreate) createSpec() (*KitSourcePin, *sqlgraph.CreateSpec)
 		_node = &KitSourcePin{config: _c.config}
 		_spec = sqlgraph.NewCreateSpec(kitsourcepin.Table, sqlgraph.NewFieldSpec(kitsourcepin.FieldID, field.TypeString))
 	)
+	_spec.OnConflict = _c.conflict
 	if id, ok := _c.mutation.ID(); ok {
 		_node.ID = id
 		_spec.ID.Value = id
@@ -187,14 +215,6 @@ func (_c *KitSourcePinCreate) createSpec() (*KitSourcePin, *sqlgraph.CreateSpec)
 	if value, ok := _c.mutation.ReleaseID(); ok {
 		_spec.SetField(kitsourcepin.FieldReleaseID, field.TypeString, value)
 		_node.ReleaseID = value
-	}
-	if value, ok := _c.mutation.KitRevisionID(); ok {
-		_spec.SetField(kitsourcepin.FieldKitRevisionID, field.TypeString, value)
-		_node.KitRevisionID = value
-	}
-	if value, ok := _c.mutation.SourceID(); ok {
-		_spec.SetField(kitsourcepin.FieldSourceID, field.TypeString, value)
-		_node.SourceID = value
 	}
 	if value, ok := _c.mutation.AcknowledgedSequence(); ok {
 		_spec.SetField(kitsourcepin.FieldAcknowledgedSequence, field.TypeInt64, value)
@@ -208,7 +228,197 @@ func (_c *KitSourcePinCreate) createSpec() (*KitSourcePin, *sqlgraph.CreateSpec)
 		_spec.SetField(kitsourcepin.FieldCreatedAt, field.TypeTime, value)
 		_node.CreatedAt = value
 	}
+	if nodes := _c.mutation.KitRevisionIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   kitsourcepin.KitRevisionTable,
+			Columns: []string{kitsourcepin.KitRevisionColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(kitrevision.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_node.KitRevisionID = nodes[0]
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.SourceIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   kitsourcepin.SourceTable,
+			Columns: []string{kitsourcepin.SourceColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(evidencesource.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_node.SourceID = nodes[0]
+		_spec.Edges = append(_spec.Edges, edge)
+	}
 	return _node, _spec
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.KitSourcePin.Create().
+//		SetOrganizationID(v).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.KitSourcePinUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *KitSourcePinCreate) OnConflict(opts ...sql.ConflictOption) *KitSourcePinUpsertOne {
+	_c.conflict = opts
+	return &KitSourcePinUpsertOne{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.KitSourcePin.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *KitSourcePinCreate) OnConflictColumns(columns ...string) *KitSourcePinUpsertOne {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &KitSourcePinUpsertOne{
+		create: _c,
+	}
+}
+
+type (
+	// KitSourcePinUpsertOne is the builder for "upsert"-ing
+	//  one KitSourcePin node.
+	KitSourcePinUpsertOne struct {
+		create *KitSourcePinCreate
+	}
+
+	// KitSourcePinUpsert is the "OnConflict" setter.
+	KitSourcePinUpsert struct {
+		*sql.UpdateSet
+	}
+)
+
+// UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
+// Using this option is equivalent to using:
+//
+//	client.KitSourcePin.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(kitsourcepin.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *KitSourcePinUpsertOne) UpdateNewValues() *KitSourcePinUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		if _, exists := u.create.mutation.ID(); exists {
+			s.SetIgnore(kitsourcepin.FieldID)
+		}
+		if _, exists := u.create.mutation.OrganizationID(); exists {
+			s.SetIgnore(kitsourcepin.FieldOrganizationID)
+		}
+		if _, exists := u.create.mutation.ReleaseID(); exists {
+			s.SetIgnore(kitsourcepin.FieldReleaseID)
+		}
+		if _, exists := u.create.mutation.KitRevisionID(); exists {
+			s.SetIgnore(kitsourcepin.FieldKitRevisionID)
+		}
+		if _, exists := u.create.mutation.SourceID(); exists {
+			s.SetIgnore(kitsourcepin.FieldSourceID)
+		}
+		if _, exists := u.create.mutation.AcknowledgedSequence(); exists {
+			s.SetIgnore(kitsourcepin.FieldAcknowledgedSequence)
+		}
+		if _, exists := u.create.mutation.EvidenceVersionIds(); exists {
+			s.SetIgnore(kitsourcepin.FieldEvidenceVersionIds)
+		}
+		if _, exists := u.create.mutation.CreatedAt(); exists {
+			s.SetIgnore(kitsourcepin.FieldCreatedAt)
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.KitSourcePin.Create().
+//	    OnConflict(sql.ResolveWithIgnore()).
+//	    Exec(ctx)
+func (u *KitSourcePinUpsertOne) Ignore() *KitSourcePinUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *KitSourcePinUpsertOne) DoNothing() *KitSourcePinUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the KitSourcePinCreate.OnConflict
+// documentation for more info.
+func (u *KitSourcePinUpsertOne) Update(set func(*KitSourcePinUpsert)) *KitSourcePinUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&KitSourcePinUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// Exec executes the query.
+func (u *KitSourcePinUpsertOne) Exec(ctx context.Context) error {
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for KitSourcePinCreate.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *KitSourcePinUpsertOne) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// Exec executes the UPSERT query and returns the inserted/updated ID.
+func (u *KitSourcePinUpsertOne) ID(ctx context.Context) (id string, err error) {
+	if u.create.driver.Dialect() == dialect.MySQL {
+		// In case of "ON CONFLICT", there is no way to get back non-numeric ID
+		// fields from the database since MySQL does not support the RETURNING clause.
+		return id, errors.New("ent: KitSourcePinUpsertOne.ID is not supported by MySQL driver. Use KitSourcePinUpsertOne.Exec instead")
+	}
+	node, err := u.create.Save(ctx)
+	if err != nil {
+		return id, err
+	}
+	return node.ID, nil
+}
+
+// IDX is like ID, but panics if an error occurs.
+func (u *KitSourcePinUpsertOne) IDX(ctx context.Context) string {
+	id, err := u.ID(ctx)
+	if err != nil {
+		panic(err)
+	}
+	return id
 }
 
 // KitSourcePinCreateBulk is the builder for creating many KitSourcePin entities in bulk.
@@ -216,6 +426,7 @@ type KitSourcePinCreateBulk struct {
 	config
 	err      error
 	builders []*KitSourcePinCreate
+	conflict []sql.ConflictOption
 }
 
 // Save creates the KitSourcePin entities in the database.
@@ -245,6 +456,7 @@ func (_c *KitSourcePinCreateBulk) Save(ctx context.Context) ([]*KitSourcePin, er
 					_, err = mutators[i+1].Mutate(root, _c.builders[i+1].mutation)
 				} else {
 					spec := &sqlgraph.BatchCreateSpec{Nodes: specs}
+					spec.OnConflict = _c.conflict
 					// Invoke the actual operation on the latest mutation in the chain.
 					if err = sqlgraph.BatchCreate(ctx, _c.driver, spec); err != nil {
 						if sqlgraph.IsConstraintError(err) {
@@ -291,6 +503,141 @@ func (_c *KitSourcePinCreateBulk) Exec(ctx context.Context) error {
 // ExecX is like Exec, but panics if an error occurs.
 func (_c *KitSourcePinCreateBulk) ExecX(ctx context.Context) {
 	if err := _c.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.KitSourcePin.CreateBulk(builders...).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.KitSourcePinUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *KitSourcePinCreateBulk) OnConflict(opts ...sql.ConflictOption) *KitSourcePinUpsertBulk {
+	_c.conflict = opts
+	return &KitSourcePinUpsertBulk{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.KitSourcePin.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *KitSourcePinCreateBulk) OnConflictColumns(columns ...string) *KitSourcePinUpsertBulk {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &KitSourcePinUpsertBulk{
+		create: _c,
+	}
+}
+
+// KitSourcePinUpsertBulk is the builder for "upsert"-ing
+// a bulk of KitSourcePin nodes.
+type KitSourcePinUpsertBulk struct {
+	create *KitSourcePinCreateBulk
+}
+
+// UpdateNewValues updates the mutable fields using the new values that
+// were set on create. Using this option is equivalent to using:
+//
+//	client.KitSourcePin.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(kitsourcepin.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *KitSourcePinUpsertBulk) UpdateNewValues() *KitSourcePinUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		for _, b := range u.create.builders {
+			if _, exists := b.mutation.ID(); exists {
+				s.SetIgnore(kitsourcepin.FieldID)
+			}
+			if _, exists := b.mutation.OrganizationID(); exists {
+				s.SetIgnore(kitsourcepin.FieldOrganizationID)
+			}
+			if _, exists := b.mutation.ReleaseID(); exists {
+				s.SetIgnore(kitsourcepin.FieldReleaseID)
+			}
+			if _, exists := b.mutation.KitRevisionID(); exists {
+				s.SetIgnore(kitsourcepin.FieldKitRevisionID)
+			}
+			if _, exists := b.mutation.SourceID(); exists {
+				s.SetIgnore(kitsourcepin.FieldSourceID)
+			}
+			if _, exists := b.mutation.AcknowledgedSequence(); exists {
+				s.SetIgnore(kitsourcepin.FieldAcknowledgedSequence)
+			}
+			if _, exists := b.mutation.EvidenceVersionIds(); exists {
+				s.SetIgnore(kitsourcepin.FieldEvidenceVersionIds)
+			}
+			if _, exists := b.mutation.CreatedAt(); exists {
+				s.SetIgnore(kitsourcepin.FieldCreatedAt)
+			}
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.KitSourcePin.Create().
+//		OnConflict(sql.ResolveWithIgnore()).
+//		Exec(ctx)
+func (u *KitSourcePinUpsertBulk) Ignore() *KitSourcePinUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *KitSourcePinUpsertBulk) DoNothing() *KitSourcePinUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the KitSourcePinCreateBulk.OnConflict
+// documentation for more info.
+func (u *KitSourcePinUpsertBulk) Update(set func(*KitSourcePinUpsert)) *KitSourcePinUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&KitSourcePinUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// Exec executes the query.
+func (u *KitSourcePinUpsertBulk) Exec(ctx context.Context) error {
+	if u.create.err != nil {
+		return u.create.err
+	}
+	for i, b := range u.create.builders {
+		if len(b.conflict) != 0 {
+			return fmt.Errorf("ent: OnConflict was set for builder %d. Set it on the KitSourcePinCreateBulk instead", i)
+		}
+	}
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for KitSourcePinCreateBulk.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *KitSourcePinUpsertBulk) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
 		panic(err)
 	}
 }

@@ -20,6 +20,9 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/agentauthorization"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/apikey"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/organization"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/workspacedeletion"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/database"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/publishing"
 	"github.com/lucsky/cuid"
 )
@@ -115,6 +118,7 @@ func (c *Configuration) authorizeAgentConsent(ctx context.Context, actor Actor) 
 // client exists, the redirect URI is one it registered, and a public client
 // sent an S256 PKCE challenge.
 func (c *Configuration) DescribeAgentClient(ctx context.Context, actor Actor, request AgentAuthorizationRequest) (*AgentConsent, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeAgentConsent(ctx, actor); err != nil {
 		return nil, err
 	}
@@ -162,6 +166,7 @@ func (c *Configuration) DescribeAgentClient(ctx context.Context, actor Actor, re
 // client exchanges, once and within ten minutes, for a workspace API key
 // holding exactly the approved scopes.
 func (c *Configuration) ApproveAgentAccess(ctx context.Context, actor Actor, request AgentAuthorizationRequest) (*AgentAuthorizationCode, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	consent, err := c.DescribeAgentClient(ctx, actor, request)
 	if err != nil {
 		return nil, err
@@ -188,25 +193,19 @@ func (c *Configuration) ApproveAgentAccess(ctx context.Context, actor Actor, req
 		return nil, err
 	}
 	code := agentCodePrefix + base64.RawURLEncoding.EncodeToString(random)
-	tx, err := c.client.Tx(ctx)
-	if err != nil {
-		return nil, err
-	}
-	defer tx.Rollback()
-	id := cuid.New()
-	if _, err := tx.AgentAuthorization.Create().SetID(id).SetOrganizationID(actor.OrganizationID).SetUserID(actor.UserID).
-		SetClientID(consent.ClientID).SetClientName(truncateRunes(consent.ClientName, 120)).SetRedirectURI(consent.RedirectURI).
-		SetCodeHash(hashAgentCode(code)).SetNillableCodeChallenge(request.CodeChallenge).
-		SetNillableCodeChallengeMethod(request.CodeChallengeMethod).SetScopes(scopes).SetNillableResource(request.Resource).
-		SetNillableKeyExpiresInDays(request.ExpiresInDays).SetExpiresAt(time.Now().UTC().Add(agentCodeLifetime)).
-		Save(ctx); err != nil {
-		return nil, err
-	}
-	if err := appendConfigurationAudit(ctx, tx, actor, "product.agent_access_granted", "agent_authorization", id,
-		map[string]any{"clientId": consent.ClientID, "clientName": consent.ClientName, "scopes": scopes}); err != nil {
-		return nil, err
-	}
-	if err := tx.Commit(); err != nil {
+	if err := database.WithTx(ctx, c.client, func(tx *ent.Tx) error {
+		id := cuid.New()
+		if _, err := tx.AgentAuthorization.Create().SetID(id).SetOrganizationID(actor.OrganizationID).SetUserID(actor.UserID).
+			SetClientID(consent.ClientID).SetClientName(truncateRunes(consent.ClientName, 120)).SetRedirectURI(consent.RedirectURI).
+			SetCodeHash(hashAgentCode(code)).SetNillableCodeChallenge(request.CodeChallenge).
+			SetNillableCodeChallengeMethod(request.CodeChallengeMethod).SetScopes(scopes).SetNillableResource(request.Resource).
+			SetNillableKeyExpiresInDays(request.ExpiresInDays).SetExpiresAt(time.Now().UTC().Add(agentCodeLifetime)).
+			Save(ctx); err != nil {
+			return err
+		}
+		return appendConfigurationAudit(ctx, tx, actor, "product.agent_access_granted", "agent_authorization", id,
+			map[string]any{"clientId": consent.ClientID, "clientName": consent.ClientName, "scopes": scopes})
+	}); err != nil {
 		return nil, err
 	}
 	return &AgentAuthorizationCode{Code: code, RedirectURI: consent.RedirectURI}, nil
@@ -216,110 +215,115 @@ func (c *Configuration) ApproveAgentAccess(ctx context.Context, actor Actor, req
 // token endpoint has already authenticated clientID. A code that was already
 // exchanged disables the key it produced: a replayed code means it leaked.
 func (c *Configuration) ExchangeAgentCode(ctx context.Context, clientID, code, codeVerifier, redirectURI string) (*AgentToken, error) {
+	ctx = withSystemViewer(ctx, "auth:exchange-agent-code")
 	if !strings.HasPrefix(code, agentCodePrefix) || len(code) > 128 {
 		return nil, ErrInvalidGrant
 	}
-	tx, err := c.client.Tx(ctx)
-	if err != nil {
-		return nil, err
-	}
-	defer tx.Rollback()
-	// Enforce canonical lock order (organization FOR SHARE -> agent_authorization FOR UPDATE ->
-	// member/workspace_deletion FOR SHARE). FOR SHARE conflicts with RequestDeletion and
-	// purgeWorkspace's FOR NO KEY UPDATE on organization, preventing both phantom-row races
-	// and AB-BA deadlocks (SQLSTATE 40P01).
-	codeHash := hashAgentCode(code)
-	initialGrant, err := tx.AgentAuthorization.Query().Where(agentauthorization.CodeHash(codeHash)).Only(ctx)
-	if ent.IsNotFound(err) {
-		return nil, ErrInvalidGrant
-	}
-	if err != nil {
-		return nil, err
-	}
-	if _, err := tx.PlatformExec(ctx, `SELECT id FROM organization WHERE id=$1 FOR SHARE`, initialGrant.OrganizationID); err != nil {
-		return nil, err
-	}
-	if _, err := tx.PlatformExec(ctx, `SELECT id FROM agent_authorization WHERE "codeHash"=$1 FOR UPDATE`, codeHash); err != nil {
-		return nil, err
-	}
-	grant, err := tx.AgentAuthorization.Query().Where(agentauthorization.CodeHash(codeHash)).Only(ctx)
-	if ent.IsNotFound(err) {
-		return nil, ErrInvalidGrant
-	}
-	if err != nil {
-		return nil, err
-	}
-	if grant.ExchangedAt != nil {
-		if grant.APIKeyID != nil {
-			if err := tx.Apikey.Update().Where(apikey.ID(*grant.APIKeyID), apikey.ReferenceID(grant.OrganizationID)).
-				SetEnabled(false).SetUpdatedAt(time.Now().UTC()).Exec(ctx); err != nil {
-				return nil, err
-			}
-			if err := tx.Commit(); err != nil {
-				return nil, err
-			}
+	var (
+		token          *AgentToken
+		replayDetected bool
+	)
+	err := database.WithTx(ctx, c.client, func(tx *ent.Tx) error {
+		// Enforce canonical lock order (organization FOR SHARE -> agent_authorization FOR UPDATE ->
+		// member/workspace_deletion FOR SHARE). FOR SHARE conflicts with RequestDeletion and
+		// purgeWorkspace's FOR NO KEY UPDATE on organization, preventing both phantom-row races
+		// and AB-BA deadlocks (SQLSTATE 40P01).
+		codeHash := hashAgentCode(code)
+		initialGrant, err := tx.AgentAuthorization.Query().Where(agentauthorization.CodeHash(codeHash)).Only(ctx)
+		if ent.IsNotFound(err) {
+			return ErrInvalidGrant
 		}
-		return nil, ErrInvalidGrant
-	}
-	if subtle.ConstantTimeCompare([]byte(grant.ClientID), []byte(clientID)) != 1 ||
-		!time.Now().UTC().Before(grant.ExpiresAt) || (grant.RedirectURI != "" && redirectURI != grant.RedirectURI) ||
-		!verifierMatches(grant.CodeChallenge, codeVerifier) {
-		return nil, ErrInvalidGrant
-	}
-	// The consenting member may have left or been demoted since: their consent leaves with their authority.
-	// The row lock orders this exchange with a removal or demotion.
-	current := false
-	if err := tx.PlatformQuery(ctx, `SELECT id FROM member WHERE "organizationId"=$1 AND "userId"=$2 AND role IN ('owner', 'admin') FOR SHARE`, []any{grant.OrganizationID, grant.UserID},
-		func(row entsql.ColumnScanner) error { current = true; var id string; return row.Scan(&id) }); err != nil {
-		return nil, err
-	}
-	if !current {
-		return nil, ErrInvalidGrant
-	}
-	// Do not mint new agent keys while workspace deletion is pending, processing, or purged,
-	// or if the consenting member's brand:manage permission was subsequently denied.
-	deleting := false
-	if err := tx.PlatformQuery(ctx, `SELECT id FROM workspace_deletion WHERE "organizationId"=$1 AND status <> 'CANCELLED' FOR SHARE`, []any{grant.OrganizationID},
-		func(row entsql.ColumnScanner) error { deleting = true; var id string; return row.Scan(&id) }); err != nil {
-		return nil, err
-	}
-	if deleting {
-		return nil, ErrInvalidGrant
-	}
-	if err := requireNotDenied(ctx, tx.Client(), Actor{OrganizationID: grant.OrganizationID, UserID: grant.UserID}, "brand:manage"); err != nil {
-		if errors.Is(err, publishing.ErrForbidden) {
-			return nil, ErrInvalidGrant
+		if err != nil {
+			return err
 		}
-		return nil, err
-	}
-	var expiresAt *time.Time
-	if grant.KeyExpiresInDays != nil {
-		at := time.Now().UTC().AddDate(0, 0, *grant.KeyExpiresInDays)
-		expiresAt = &at
-	}
-	key, row, err := mintAPIKey(ctx, tx, grant.OrganizationID, truncateRunes(grant.ClientName+" (AI agent)", 100), grant.Scopes,
-		expiresAt, agentKeyMetadata{ClientID: grant.ClientID, ClientName: grant.ClientName, GrantID: grant.ID, Source: "agent"})
+		if _, err := tx.Organization.Query().Where(organization.ID(initialGrant.OrganizationID)).ForShare().IDs(ctx); err != nil {
+			return err
+		}
+		grant, err := tx.AgentAuthorization.Query().Where(agentauthorization.CodeHash(codeHash)).ForUpdate().Only(ctx)
+		if ent.IsNotFound(err) {
+			return ErrInvalidGrant
+		}
+		if err != nil {
+			return err
+		}
+		if grant.ExchangedAt != nil {
+			if grant.APIKeyID != nil {
+				if err := tx.Apikey.Update().Where(apikey.ID(*grant.APIKeyID), apikey.ReferenceID(grant.OrganizationID)).
+					SetEnabled(false).SetUpdatedAt(time.Now().UTC()).Exec(ctx); err != nil {
+					return err
+				}
+				replayDetected = true
+				return nil
+			}
+			return ErrInvalidGrant
+		}
+		if subtle.ConstantTimeCompare([]byte(grant.ClientID), []byte(clientID)) != 1 ||
+			!time.Now().UTC().Before(grant.ExpiresAt) || (grant.RedirectURI != "" && redirectURI != grant.RedirectURI) ||
+			!verifierMatches(grant.CodeChallenge, codeVerifier) {
+			return ErrInvalidGrant
+		}
+		// The consenting member may have left or been demoted since: their consent leaves with their authority.
+		// The row lock orders this exchange with a removal or demotion.
+		current := false
+		if err := tx.PlatformQuery(ctx, `SELECT id FROM member WHERE "organizationId"=$1 AND "userId"=$2 AND role IN ('owner', 'admin') FOR SHARE`, []any{grant.OrganizationID, grant.UserID},
+			func(row entsql.ColumnScanner) error { current = true; var id string; return row.Scan(&id) }); err != nil {
+			return err
+		}
+		if !current {
+			return ErrInvalidGrant
+		}
+		// Do not mint new agent keys while workspace deletion is pending, processing, or purged,
+		// or if the consenting member's brand:manage permission was subsequently denied.
+		deletionIDs, err := tx.WorkspaceDeletion.Query().
+			Where(workspacedeletion.OrganizationID(grant.OrganizationID), workspacedeletion.StatusNEQ(workspacedeletion.StatusCANCELLED)).
+			ForShare().
+			IDs(ctx)
+		if err != nil {
+			return err
+		}
+		if len(deletionIDs) > 0 {
+			return ErrInvalidGrant
+		}
+		if err := requireNotDenied(ctx, tx.Client(), Actor{OrganizationID: grant.OrganizationID, UserID: grant.UserID}, "brand:manage"); err != nil {
+			if errors.Is(err, publishing.ErrForbidden) {
+				return ErrInvalidGrant
+			}
+			return err
+		}
+		var expiresAt *time.Time
+		if grant.KeyExpiresInDays != nil {
+			at := time.Now().UTC().AddDate(0, 0, *grant.KeyExpiresInDays)
+			expiresAt = &at
+		}
+		key, row, err := mintAPIKey(ctx, tx, grant.OrganizationID, truncateRunes(grant.ClientName+" (AI agent)", 100), grant.Scopes,
+			expiresAt, agentKeyMetadata{ClientID: grant.ClientID, ClientName: grant.ClientName, GrantID: grant.ID, Source: "agent"})
+		if err != nil {
+			return err
+		}
+		claimed, err := tx.AgentAuthorization.Update().Where(agentauthorization.ID(grant.ID), agentauthorization.ExchangedAtIsNil()).
+			SetExchangedAt(time.Now().UTC()).SetAPIKeyID(row.ID).Save(ctx)
+		if err != nil {
+			return err
+		}
+		if claimed != 1 {
+			return ErrInvalidGrant
+		}
+		// The member who consented is the actor of record for the key.
+		consenter := Actor{OrganizationID: grant.OrganizationID, UserID: grant.UserID, Display: grant.ClientName}
+		if err := appendConfigurationAudit(ctx, tx, consenter, "product.api_key_created", "api_key", row.ID,
+			map[string]any{"clientId": grant.ClientID, "grantId": grant.ID, "scopes": grant.Scopes, "source": "agent"}); err != nil {
+			return err
+		}
+		token = &AgentToken{AccessToken: key, Scopes: grant.Scopes, ExpiresAt: expiresAt}
+		return nil
+	})
 	if err != nil {
 		return nil, err
 	}
-	claimed, err := tx.AgentAuthorization.Update().Where(agentauthorization.ID(grant.ID), agentauthorization.ExchangedAtIsNil()).
-		SetExchangedAt(time.Now().UTC()).SetAPIKeyID(row.ID).Save(ctx)
-	if err != nil {
-		return nil, err
-	}
-	if claimed != 1 {
+	if replayDetected {
 		return nil, ErrInvalidGrant
 	}
-	// The member who consented is the actor of record for the key.
-	consenter := Actor{OrganizationID: grant.OrganizationID, UserID: grant.UserID, Display: grant.ClientName}
-	if err := appendConfigurationAudit(ctx, tx, consenter, "product.api_key_created", "api_key", row.ID,
-		map[string]any{"clientId": grant.ClientID, "grantId": grant.ID, "scopes": grant.Scopes, "source": "agent"}); err != nil {
-		return nil, err
-	}
-	if err := tx.Commit(); err != nil {
-		return nil, err
-	}
-	return &AgentToken{AccessToken: key, Scopes: grant.Scopes, ExpiresAt: expiresAt}, nil
+	return token, nil
 }
 
 func hashAgentCode(code string) string {
@@ -356,6 +360,7 @@ type RevokeAgentClientResult struct {
 // named client group in actor.OrganizationID, leaving manually created REST/CLI
 // API keys and unrelated agent client groups untouched.
 func (c *Configuration) RevokeAgentClient(ctx context.Context, actor Actor, input RevokeAgentClientInput) (*RevokeAgentClientResult, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeAgentConsent(ctx, actor); err != nil {
 		return nil, err
 	}
@@ -364,130 +369,133 @@ func (c *Configuration) RevokeAgentClient(ctx context.Context, actor Actor, inpu
 	if (clientID == "" && clientName == "") || len(clientID) > 200 || len(clientName) > 200 {
 		return nil, invalid("Specify the connected agent to revoke.")
 	}
-	tx, err := c.client.Tx(ctx)
-	if err != nil {
-		return nil, err
-	}
-	defer tx.Rollback()
-
-	// Delete unexchanged OAuth authorization codes BEFORE querying/deleting
-	// apikey rows so a concurrent ExchangeAgentCode either fails its conditional
-	// claim or commits its new key before our READ COMMITTED apikey snapshot.
-	var revokedPending int
-	if clientID != "" {
-		revokedPending, err = tx.AgentAuthorization.Delete().Where(
-			agentauthorization.OrganizationID(actor.OrganizationID),
-			agentauthorization.ExchangedAtIsNil(),
-			agentauthorization.ClientID(clientID),
-		).Exec(ctx)
-		if err != nil {
-			return nil, err
-		}
-	} else {
-		pendingRows, qErr := tx.AgentAuthorization.Query().Where(
-			agentauthorization.OrganizationID(actor.OrganizationID),
-			agentauthorization.ExchangedAtIsNil(),
-			agentauthorization.ClientID(""),
-		).Select(agentauthorization.FieldID, agentauthorization.FieldClientName).All(ctx)
-		if qErr != nil {
-			return nil, qErr
-		}
-		pendingIDs := make([]string, 0, len(pendingRows))
-		for _, p := range pendingRows {
-			name := strings.TrimSpace(p.ClientName)
-			if name == "" {
-				name = "AI agent"
-			}
-			if strings.EqualFold(name, clientName) {
-				pendingIDs = append(pendingIDs, p.ID)
-			}
-		}
-		if len(pendingIDs) > 0 {
+	var result *RevokeAgentClientResult
+	err := database.WithTx(ctx, c.client, func(tx *ent.Tx) error {
+		// Delete unexchanged OAuth authorization codes BEFORE querying/deleting
+		// apikey rows so a concurrent ExchangeAgentCode either fails its conditional
+		// claim or commits its new key before our READ COMMITTED apikey snapshot.
+		var (
+			revokedPending int
+			err            error
+		)
+		if clientID != "" {
 			revokedPending, err = tx.AgentAuthorization.Delete().Where(
-				agentauthorization.IDIn(pendingIDs...),
 				agentauthorization.OrganizationID(actor.OrganizationID),
 				agentauthorization.ExchangedAtIsNil(),
+				agentauthorization.ClientID(clientID),
 			).Exec(ctx)
 			if err != nil {
-				return nil, err
+				return err
+			}
+		} else {
+			pendingRows, qErr := tx.AgentAuthorization.Query().Where(
+				agentauthorization.OrganizationID(actor.OrganizationID),
+				agentauthorization.ExchangedAtIsNil(),
+				agentauthorization.ClientID(""),
+			).Select(agentauthorization.FieldID, agentauthorization.FieldClientName).All(ctx)
+			if qErr != nil {
+				return qErr
+			}
+			pendingIDs := make([]string, 0, len(pendingRows))
+			for _, p := range pendingRows {
+				name := strings.TrimSpace(p.ClientName)
+				if name == "" {
+					name = "AI agent"
+				}
+				if strings.EqualFold(name, clientName) {
+					pendingIDs = append(pendingIDs, p.ID)
+				}
+			}
+			if len(pendingIDs) > 0 {
+				revokedPending, err = tx.AgentAuthorization.Delete().Where(
+					agentauthorization.IDIn(pendingIDs...),
+					agentauthorization.OrganizationID(actor.OrganizationID),
+					agentauthorization.ExchangedAtIsNil(),
+				).Exec(ctx)
+				if err != nil {
+					return err
+				}
 			}
 		}
-	}
 
-	rows, err := tx.Apikey.Query().
-		Where(apikey.ReferenceID(actor.OrganizationID), apikey.MetadataNotNil()).
-		Select(apikey.FieldID, apikey.FieldMetadata).
-		All(ctx)
+		rows, err := tx.Apikey.Query().
+			Where(apikey.ReferenceID(actor.OrganizationID), apikey.MetadataNotNil()).
+			Select(apikey.FieldID, apikey.FieldMetadata).
+			All(ctx)
+		if err != nil {
+			return err
+		}
+		matched := []string{}
+		resolvedName := clientName
+		for _, row := range rows {
+			if row.Metadata == nil || *row.Metadata == "" {
+				continue
+			}
+			var meta agentKeyMetadata
+			if unmarshalErr := json.Unmarshal([]byte(*row.Metadata), &meta); unmarshalErr != nil || meta.Source != "agent" {
+				continue
+			}
+			metaClientID := strings.TrimSpace(meta.ClientID)
+			metaClientName := strings.TrimSpace(meta.ClientName)
+			normalizedName := metaClientName
+			if normalizedName == "" {
+				normalizedName = "AI agent"
+			}
+			var matches bool
+			if clientID != "" {
+				matches = metaClientID == clientID
+			} else {
+				matches = metaClientID == "" && strings.EqualFold(normalizedName, clientName)
+			}
+			if !matches {
+				continue
+			}
+			matched = append(matched, row.ID)
+			if resolvedName == "" {
+				resolvedName = normalizedName
+			}
+		}
+
+		deletedKeys := 0
+		if len(matched) > 0 {
+			n, delErr := tx.Apikey.Delete().
+				Where(apikey.IDIn(matched...), apikey.ReferenceID(actor.OrganizationID)).
+				Exec(ctx)
+			if delErr != nil {
+				return delErr
+			}
+			deletedKeys = n
+		}
+
+		if deletedKeys == 0 && revokedPending == 0 {
+			result = &RevokeAgentClientResult{RevokedCount: 0, RevokedKeyIDs: []string{}}
+			return nil
+		}
+		entityID := clientID
+		if entityID == "" {
+			entityID = resolvedName
+		}
+		reportedKeys := matched
+		if deletedKeys == 0 {
+			reportedKeys = []string{}
+		}
+		if err := appendConfigurationAudit(ctx, tx, actor, "product.agent_access_revoked", "agent_client", entityID,
+			map[string]any{
+				"clientId":       clientID,
+				"clientName":     resolvedName,
+				"revokedCount":   deletedKeys,
+				"revokedPending": revokedPending,
+				"revokedKeyIds":  reportedKeys,
+			}); err != nil {
+			return err
+		}
+		result = &RevokeAgentClientResult{RevokedCount: deletedKeys, RevokedKeyIDs: reportedKeys}
+		return nil
+	})
 	if err != nil {
 		return nil, err
 	}
-	matched := []string{}
-	resolvedName := clientName
-	for _, row := range rows {
-		if row.Metadata == nil || *row.Metadata == "" {
-			continue
-		}
-		var meta agentKeyMetadata
-		if unmarshalErr := json.Unmarshal([]byte(*row.Metadata), &meta); unmarshalErr != nil || meta.Source != "agent" {
-			continue
-		}
-		metaClientID := strings.TrimSpace(meta.ClientID)
-		metaClientName := strings.TrimSpace(meta.ClientName)
-		normalizedName := metaClientName
-		if normalizedName == "" {
-			normalizedName = "AI agent"
-		}
-		var matches bool
-		if clientID != "" {
-			matches = metaClientID == clientID
-		} else {
-			matches = metaClientID == "" && strings.EqualFold(normalizedName, clientName)
-		}
-		if !matches {
-			continue
-		}
-		matched = append(matched, row.ID)
-		if resolvedName == "" {
-			resolvedName = normalizedName
-		}
-	}
-
-	deletedKeys := 0
-	if len(matched) > 0 {
-		n, delErr := tx.Apikey.Delete().
-			Where(apikey.IDIn(matched...), apikey.ReferenceID(actor.OrganizationID)).
-			Exec(ctx)
-		if delErr != nil {
-			return nil, delErr
-		}
-		deletedKeys = n
-	}
-
-	if deletedKeys == 0 && revokedPending == 0 {
-		return &RevokeAgentClientResult{RevokedCount: 0, RevokedKeyIDs: []string{}}, nil
-	}
-	entityID := clientID
-	if entityID == "" {
-		entityID = resolvedName
-	}
-	reportedKeys := matched
-	if deletedKeys == 0 {
-		reportedKeys = []string{}
-	}
-	if err := appendConfigurationAudit(ctx, tx, actor, "product.agent_access_revoked", "agent_client", entityID,
-		map[string]any{
-			"clientId":       clientID,
-			"clientName":     resolvedName,
-			"revokedCount":   deletedKeys,
-			"revokedPending": revokedPending,
-			"revokedKeyIds":  reportedKeys,
-		}); err != nil {
-		return nil, err
-	}
-	if err := tx.Commit(); err != nil {
-		return nil, err
-	}
-	return &RevokeAgentClientResult{RevokedCount: deletedKeys, RevokedKeyIDs: reportedKeys}, nil
+	return result, nil
 }
 
 func truncateRunes(value string, limit int) string {

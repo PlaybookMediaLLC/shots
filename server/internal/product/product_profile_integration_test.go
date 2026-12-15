@@ -40,7 +40,7 @@ func TestProductProfileKeepsManualEdits(t *testing.T) {
 		t.Fatalf("refreshed=%+v err=%v", refreshed, err)
 	}
 	skip, err := w.db.Client.AuditLog.Query().Where(auditlog.OrganizationID(w.org), auditlog.Action("product.product_profile_updated")).
-		Order(auditlog.ByCreatedAt()).All(ctx)
+		Order(auditlog.ByCreatedAt()).All(testFixtureCtx(ctx))
 	if err != nil || len(skip) != 3 || skip[2].Metadata["skipped"] != "audience" || skip[2].Metadata["changed"] != "summary" {
 		t.Fatalf("profile audits=%+v err=%v", skip, err)
 	}

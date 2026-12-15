@@ -11,6 +11,8 @@ import (
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/sql"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/kitrevision"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/release"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/releasekit"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/releasekits"
 )
 
@@ -48,8 +50,95 @@ type KitRevision struct {
 	// PreparedAt holds the value of the "prepared_at" field.
 	PreparedAt *time.Time `json:"prepared_at,omitempty"`
 	// CreatedAt holds the value of the "created_at" field.
-	CreatedAt    time.Time `json:"created_at,omitempty"`
+	CreatedAt time.Time `json:"created_at,omitempty"`
+	// Edges holds the relations/edges for other nodes in the graph.
+	// The values are being populated by the KitRevisionQuery when eager-loading is set.
+	Edges        KitRevisionEdges `json:"edges"`
 	selectValues sql.SelectValues
+}
+
+// KitRevisionEdges holds the relations/edges for other nodes in the graph.
+type KitRevisionEdges struct {
+	// Kit holds the value of the kit edge.
+	Kit *ReleaseKit `json:"kit,omitempty"`
+	// Release holds the value of the release edge.
+	Release *Release `json:"release,omitempty"`
+	// Members holds the value of the members edge.
+	Members []*KitMember `json:"members,omitempty"`
+	// SourcePins holds the value of the source_pins edge.
+	SourcePins []*KitSourcePin `json:"source_pins,omitempty"`
+	// ReviewDecisions holds the value of the review_decisions edge.
+	ReviewDecisions []*KitReviewDecision `json:"review_decisions,omitempty"`
+	// Exports holds the value of the exports edge.
+	Exports []*KitExport `json:"exports,omitempty"`
+	// loadedTypes holds the information for reporting if a
+	// type was loaded (or requested) in eager-loading or not.
+	loadedTypes [6]bool
+	// totalCount holds the count of the edges above.
+	totalCount [1]map[string]int
+
+	namedMembers         map[string][]*KitMember
+	namedSourcePins      map[string][]*KitSourcePin
+	namedReviewDecisions map[string][]*KitReviewDecision
+	namedExports         map[string][]*KitExport
+}
+
+// KitOrErr returns the Kit value or an error if the edge
+// was not loaded in eager-loading, or loaded but was not found.
+func (e KitRevisionEdges) KitOrErr() (*ReleaseKit, error) {
+	if e.Kit != nil {
+		return e.Kit, nil
+	} else if e.loadedTypes[0] {
+		return nil, &NotFoundError{label: releasekit.Label}
+	}
+	return nil, &NotLoadedError{edge: "kit"}
+}
+
+// ReleaseOrErr returns the Release value or an error if the edge
+// was not loaded in eager-loading, or loaded but was not found.
+func (e KitRevisionEdges) ReleaseOrErr() (*Release, error) {
+	if e.Release != nil {
+		return e.Release, nil
+	} else if e.loadedTypes[1] {
+		return nil, &NotFoundError{label: release.Label}
+	}
+	return nil, &NotLoadedError{edge: "release"}
+}
+
+// MembersOrErr returns the Members value or an error if the edge
+// was not loaded in eager-loading.
+func (e KitRevisionEdges) MembersOrErr() ([]*KitMember, error) {
+	if e.loadedTypes[2] {
+		return e.Members, nil
+	}
+	return nil, &NotLoadedError{edge: "members"}
+}
+
+// SourcePinsOrErr returns the SourcePins value or an error if the edge
+// was not loaded in eager-loading.
+func (e KitRevisionEdges) SourcePinsOrErr() ([]*KitSourcePin, error) {
+	if e.loadedTypes[3] {
+		return e.SourcePins, nil
+	}
+	return nil, &NotLoadedError{edge: "source_pins"}
+}
+
+// ReviewDecisionsOrErr returns the ReviewDecisions value or an error if the edge
+// was not loaded in eager-loading.
+func (e KitRevisionEdges) ReviewDecisionsOrErr() ([]*KitReviewDecision, error) {
+	if e.loadedTypes[4] {
+		return e.ReviewDecisions, nil
+	}
+	return nil, &NotLoadedError{edge: "review_decisions"}
+}
+
+// ExportsOrErr returns the Exports value or an error if the edge
+// was not loaded in eager-loading.
+func (e KitRevisionEdges) ExportsOrErr() ([]*KitExport, error) {
+	if e.loadedTypes[5] {
+		return e.Exports, nil
+	}
+	return nil, &NotLoadedError{edge: "exports"}
 }
 
 // scanValues returns the types for scanning values from sql.Rows.
@@ -193,6 +282,36 @@ func (_m *KitRevision) Value(name string) (ent.Value, error) {
 	return _m.selectValues.Get(name)
 }
 
+// QueryKit queries the "kit" edge of the KitRevision entity.
+func (_m *KitRevision) QueryKit() *ReleaseKitQuery {
+	return NewKitRevisionClient(_m.config).QueryKit(_m)
+}
+
+// QueryRelease queries the "release" edge of the KitRevision entity.
+func (_m *KitRevision) QueryRelease() *ReleaseQuery {
+	return NewKitRevisionClient(_m.config).QueryRelease(_m)
+}
+
+// QueryMembers queries the "members" edge of the KitRevision entity.
+func (_m *KitRevision) QueryMembers() *KitMemberQuery {
+	return NewKitRevisionClient(_m.config).QueryMembers(_m)
+}
+
+// QuerySourcePins queries the "source_pins" edge of the KitRevision entity.
+func (_m *KitRevision) QuerySourcePins() *KitSourcePinQuery {
+	return NewKitRevisionClient(_m.config).QuerySourcePins(_m)
+}
+
+// QueryReviewDecisions queries the "review_decisions" edge of the KitRevision entity.
+func (_m *KitRevision) QueryReviewDecisions() *KitReviewDecisionQuery {
+	return NewKitRevisionClient(_m.config).QueryReviewDecisions(_m)
+}
+
+// QueryExports queries the "exports" edge of the KitRevision entity.
+func (_m *KitRevision) QueryExports() *KitExportQuery {
+	return NewKitRevisionClient(_m.config).QueryExports(_m)
+}
+
 // Update returns a builder for updating this KitRevision.
 // Note that you need to call KitRevision.Unwrap() before calling this method if this KitRevision
 // was returned from a transaction, and the transaction was committed or rolled back.
@@ -266,6 +385,102 @@ func (_m *KitRevision) String() string {
 	builder.WriteString(_m.CreatedAt.Format(time.ANSIC))
 	builder.WriteByte(')')
 	return builder.String()
+}
+
+// NamedMembers returns the Members named value or an error if the edge was not
+// loaded in eager-loading with this name.
+func (_m *KitRevision) NamedMembers(name string) ([]*KitMember, error) {
+	if _m.Edges.namedMembers == nil {
+		return nil, &NotLoadedError{edge: name}
+	}
+	nodes, ok := _m.Edges.namedMembers[name]
+	if !ok {
+		return nil, &NotLoadedError{edge: name}
+	}
+	return nodes, nil
+}
+
+func (_m *KitRevision) appendNamedMembers(name string, edges ...*KitMember) {
+	if _m.Edges.namedMembers == nil {
+		_m.Edges.namedMembers = make(map[string][]*KitMember)
+	}
+	if len(edges) == 0 {
+		_m.Edges.namedMembers[name] = []*KitMember{}
+	} else {
+		_m.Edges.namedMembers[name] = append(_m.Edges.namedMembers[name], edges...)
+	}
+}
+
+// NamedSourcePins returns the SourcePins named value or an error if the edge was not
+// loaded in eager-loading with this name.
+func (_m *KitRevision) NamedSourcePins(name string) ([]*KitSourcePin, error) {
+	if _m.Edges.namedSourcePins == nil {
+		return nil, &NotLoadedError{edge: name}
+	}
+	nodes, ok := _m.Edges.namedSourcePins[name]
+	if !ok {
+		return nil, &NotLoadedError{edge: name}
+	}
+	return nodes, nil
+}
+
+func (_m *KitRevision) appendNamedSourcePins(name string, edges ...*KitSourcePin) {
+	if _m.Edges.namedSourcePins == nil {
+		_m.Edges.namedSourcePins = make(map[string][]*KitSourcePin)
+	}
+	if len(edges) == 0 {
+		_m.Edges.namedSourcePins[name] = []*KitSourcePin{}
+	} else {
+		_m.Edges.namedSourcePins[name] = append(_m.Edges.namedSourcePins[name], edges...)
+	}
+}
+
+// NamedReviewDecisions returns the ReviewDecisions named value or an error if the edge was not
+// loaded in eager-loading with this name.
+func (_m *KitRevision) NamedReviewDecisions(name string) ([]*KitReviewDecision, error) {
+	if _m.Edges.namedReviewDecisions == nil {
+		return nil, &NotLoadedError{edge: name}
+	}
+	nodes, ok := _m.Edges.namedReviewDecisions[name]
+	if !ok {
+		return nil, &NotLoadedError{edge: name}
+	}
+	return nodes, nil
+}
+
+func (_m *KitRevision) appendNamedReviewDecisions(name string, edges ...*KitReviewDecision) {
+	if _m.Edges.namedReviewDecisions == nil {
+		_m.Edges.namedReviewDecisions = make(map[string][]*KitReviewDecision)
+	}
+	if len(edges) == 0 {
+		_m.Edges.namedReviewDecisions[name] = []*KitReviewDecision{}
+	} else {
+		_m.Edges.namedReviewDecisions[name] = append(_m.Edges.namedReviewDecisions[name], edges...)
+	}
+}
+
+// NamedExports returns the Exports named value or an error if the edge was not
+// loaded in eager-loading with this name.
+func (_m *KitRevision) NamedExports(name string) ([]*KitExport, error) {
+	if _m.Edges.namedExports == nil {
+		return nil, &NotLoadedError{edge: name}
+	}
+	nodes, ok := _m.Edges.namedExports[name]
+	if !ok {
+		return nil, &NotLoadedError{edge: name}
+	}
+	return nodes, nil
+}
+
+func (_m *KitRevision) appendNamedExports(name string, edges ...*KitExport) {
+	if _m.Edges.namedExports == nil {
+		_m.Edges.namedExports = make(map[string][]*KitExport)
+	}
+	if len(edges) == 0 {
+		_m.Edges.namedExports[name] = []*KitExport{}
+	} else {
+		_m.Edges.namedExports[name] = append(_m.Edges.namedExports[name], edges...)
+	}
 }
 
 // KitRevisions is a parsable slice of KitRevision.

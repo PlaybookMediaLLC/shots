@@ -18,8 +18,9 @@ import (
 // PlatformOAuthConsentUpdate is the builder for updating PlatformOAuthConsent entities.
 type PlatformOAuthConsentUpdate struct {
 	config
-	hooks    []Hook
-	mutation *PlatformOAuthConsentMutation
+	hooks     []Hook
+	mutation  *PlatformOAuthConsentMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the PlatformOAuthConsentUpdate builder.
@@ -150,6 +151,12 @@ func (_u *PlatformOAuthConsentUpdate) ExecX(ctx context.Context) {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *PlatformOAuthConsentUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *PlatformOAuthConsentUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *PlatformOAuthConsentUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	_spec := sqlgraph.NewUpdateSpec(platformoauthconsent.Table, platformoauthconsent.Columns, sqlgraph.NewFieldSpec(platformoauthconsent.FieldID, field.TypeString))
 	if ps := _u.mutation.predicates; len(ps) > 0 {
@@ -180,6 +187,7 @@ func (_u *PlatformOAuthConsentUpdate) sqlSave(ctx context.Context) (_node int, e
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(platformoauthconsent.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{platformoauthconsent.Label}
@@ -195,9 +203,10 @@ func (_u *PlatformOAuthConsentUpdate) sqlSave(ctx context.Context) (_node int, e
 // PlatformOAuthConsentUpdateOne is the builder for updating a single PlatformOAuthConsent entity.
 type PlatformOAuthConsentUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *PlatformOAuthConsentMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *PlatformOAuthConsentMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // SetClientID sets the "client_id" field.
@@ -335,6 +344,12 @@ func (_u *PlatformOAuthConsentUpdateOne) ExecX(ctx context.Context) {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *PlatformOAuthConsentUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *PlatformOAuthConsentUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *PlatformOAuthConsentUpdateOne) sqlSave(ctx context.Context) (_node *PlatformOAuthConsent, err error) {
 	_spec := sqlgraph.NewUpdateSpec(platformoauthconsent.Table, platformoauthconsent.Columns, sqlgraph.NewFieldSpec(platformoauthconsent.FieldID, field.TypeString))
 	id, ok := _u.mutation.ID()
@@ -382,6 +397,7 @@ func (_u *PlatformOAuthConsentUpdateOne) sqlSave(ctx context.Context) (_node *Pl
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(platformoauthconsent.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &PlatformOAuthConsent{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

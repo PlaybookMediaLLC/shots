@@ -13,11 +13,20 @@ import (
 // `s.HubClient` (`/internal/accounts/{id}/deletion*`) instead of direct SQL
 // into `founder_hub.*` schemas (Separate-DB Phase 4).
 func (s *Store) AccountDeletions(ctx context.Context) (int, error) {
-	due, err := ids(ctx, s.DB, `SELECT id FROM account_deletion_request request WHERE
-		((status='REQUESTED'
-		AND NOT EXISTS (SELECT 1 FROM member m WHERE m."userId"=request."userId" AND m.role LIKE '%owner%'
-			AND NOT EXISTS (SELECT 1 FROM workspace_deletion w WHERE w."organizationId"=m."organizationId" AND w.status IN ('PURGED','PROCESSING'))))
-		OR status='PROCESSING') AND "executeAfter" <= now() ORDER BY "executeAfter", id LIMIT 20`)
+	// Keep separate batch budgets for REQUESTED and PROCESSING rows so a
+	// backlog of in-flight Hub cleanups cannot starve newly due requests.
+	due, err := ids(ctx, s.DB, `SELECT id FROM (
+		(SELECT id, "executeAfter", 0 AS prio FROM account_deletion_request request WHERE
+			status='REQUESTED'
+			AND NOT EXISTS (SELECT 1 FROM member m WHERE m."userId"=request."userId" AND m.role LIKE '%owner%'
+				AND NOT EXISTS (SELECT 1 FROM workspace_deletion w WHERE w."organizationId"=m."organizationId" AND w.status IN ('PURGED','PROCESSING')))
+			AND "executeAfter" <= now()
+			ORDER BY "executeAfter", id LIMIT 20)
+		UNION ALL
+		(SELECT id, "executeAfter", 1 AS prio FROM account_deletion_request request WHERE
+			status='PROCESSING' AND "executeAfter" <= now()
+			ORDER BY "executeAfter", id LIMIT 20)
+	) due ORDER BY prio, "executeAfter", id`)
 	if err != nil {
 		return 0, err
 	}
@@ -85,23 +94,27 @@ func (s *Store) AccountDeletions(ctx context.Context) (int, error) {
 			}
 			for _, query := range []string{
 				`DELETE FROM account WHERE "userId"=$1`,
-				`DELETE FROM two_factor WHERE "userId"=$1`,
-				`DELETE FROM passkey WHERE "userId"=$1`,
-				`DELETE FROM invitation WHERE "inviterId"=$1 AND status='pending'`,
+				`DELETE FROM "twoFactor" WHERE "userId"=$1`,
+				`DELETE FROM social_oauth_start WHERE "userId"=$1`,
+				`DELETE FROM user_preference WHERE "userId"=$1`,
+				`DELETE FROM user_automation_email_log WHERE "userId"=$1`,
+				`DELETE FROM platform_founder_hub_settings WHERE "userId"=$1`,
+				`DELETE FROM platform_founder_hub_device WHERE "userId"=$1`,
+				`DELETE FROM platform_founder_hub_device_command WHERE "userId"=$1`,
+				`DELETE FROM platform_founder_hub_template WHERE "userId"=$1`,
+				`DELETE FROM "oauthConsent" WHERE "userId"=$1`,
+				`DELETE FROM apikey WHERE "referenceId"=$1`,
 				`DELETE FROM member WHERE "userId"=$1`,
-				`DELETE FROM user_notification_preference WHERE "userId"=$1`,
-				`DELETE FROM user_workspace_notification_preference WHERE "userId"=$1`,
-				`DELETE FROM user_tour_state WHERE "userId"=$1`,
-				`DELETE FROM user_product_preference WHERE "userId"=$1`,
-				`UPDATE "user" SET name='Deleted user', email='deleted-'||id||'@deleted.invalid', image=NULL, "emailVerified"=false, "twoFactorEnabled"=false WHERE id=$1`,
-				`UPDATE account_deletion_request SET status='COMPLETED', "completedAt"=now() WHERE id=$1`,
+				`UPDATE "user" SET name='Deleted user', email='deleted-' || id || '@deleted.invalid', "emailVerified"=false,
+					image=NULL, "twoFactorEnabled"=false, "updatedAt"=now() WHERE id=$1`,
+				`UPDATE account_deletion_request SET status='COMPLETED', "completedAt"=now() WHERE "userId"=$1 AND status='PROCESSING'`,
 			} {
 				if _, err := tx.ExecContext(ctx, query, userID); err != nil {
 					return err
 				}
 			}
 			for _, org := range workspaces {
-				if err := audit(ctx, tx, org, "user.account_deleted", "user", userID, "SUCCESS", map[string]any{"requestId": id}); err != nil {
+				if err := audit(ctx, tx, org, "product.account_deleted", "user", userID, "SUCCEEDED", nil); err != nil {
 					return err
 				}
 			}

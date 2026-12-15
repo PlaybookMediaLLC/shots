@@ -119,6 +119,8 @@ export function StoreGroupsLayer({
   const settledZoom = useCanvasViewport((state) => state.settledZoom)
   const selected = useCanvasUi((state) => state.storeSelection)
   const [drag, setDrag] = useState<{ id: string; dx: number; dy: number } | null>(null)
+  const dragCleanupRef = useRef<(() => void) | null>(null)
+  useEffect(() => () => { dragCleanupRef.current?.() }, [])
   const view = visibleWorldRect(viewport, screen)
   return (
     <>
@@ -133,6 +135,7 @@ export function StoreGroupsLayer({
           event.stopPropagation()
           useCanvasUi.getState().selectStore(id)
           if (!canEdit) return
+          dragCleanupRef.current?.()
           const origin = { x: event.clientX, y: event.clientY }
           const zoom = viewport.zoom
           const move = (next: PointerEvent) =>
@@ -141,9 +144,19 @@ export function StoreGroupsLayer({
               dx: (next.clientX - origin.x) / zoom,
               dy: (next.clientY - origin.y) / zoom,
             })
-          const end = (next: PointerEvent) => {
+          const detach = () => {
             window.removeEventListener('pointermove', move)
             window.removeEventListener('pointerup', end)
+            window.removeEventListener('pointercancel', cancel)
+            window.removeEventListener('blur', cancel)
+            if (dragCleanupRef.current === cancel) dragCleanupRef.current = null
+          }
+          const cancel = () => {
+            detach()
+            setDrag(null)
+          }
+          const end = (next: PointerEvent) => {
+            detach()
             setDrag(null)
             const dx = (next.clientX - origin.x) / zoom
             const dy = (next.clientY - origin.y) / zoom
@@ -161,8 +174,11 @@ export function StoreGroupsLayer({
               )
             }
           }
+          dragCleanupRef.current = cancel
           window.addEventListener('pointermove', move)
           window.addEventListener('pointerup', end)
+          window.addEventListener('pointercancel', cancel)
+          window.addEventListener('blur', cancel)
         }
         return (
           <div

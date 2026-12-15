@@ -19,8 +19,9 @@ import (
 // OnboardingRunUpdate is the builder for updating OnboardingRun entities.
 type OnboardingRunUpdate struct {
 	config
-	hooks    []Hook
-	mutation *OnboardingRunMutation
+	hooks     []Hook
+	mutation  *OnboardingRunMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the OnboardingRunUpdate builder.
@@ -378,7 +379,9 @@ func (_u *OnboardingRunUpdate) Mutation() *OnboardingRunMutation {
 
 // Save executes the query and returns the number of nodes affected by the update operation.
 func (_u *OnboardingRunUpdate) Save(ctx context.Context) (int, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return 0, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -405,11 +408,15 @@ func (_u *OnboardingRunUpdate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *OnboardingRunUpdate) defaults() {
+func (_u *OnboardingRunUpdate) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if onboardingrun.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized onboardingrun.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := onboardingrun.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -420,6 +427,12 @@ func (_u *OnboardingRunUpdate) check() error {
 		}
 	}
 	return nil
+}
+
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *OnboardingRunUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *OnboardingRunUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
 }
 
 func (_u *OnboardingRunUpdate) sqlSave(ctx context.Context) (_node int, err error) {
@@ -543,6 +556,7 @@ func (_u *OnboardingRunUpdate) sqlSave(ctx context.Context) (_node int, err erro
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(onboardingrun.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{onboardingrun.Label}
@@ -558,9 +572,10 @@ func (_u *OnboardingRunUpdate) sqlSave(ctx context.Context) (_node int, err erro
 // OnboardingRunUpdateOne is the builder for updating a single OnboardingRun entity.
 type OnboardingRunUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *OnboardingRunMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *OnboardingRunMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // SetStatus sets the "status" field.
@@ -925,7 +940,9 @@ func (_u *OnboardingRunUpdateOne) Select(field string, fields ...string) *Onboar
 
 // Save executes the query and returns the updated OnboardingRun entity.
 func (_u *OnboardingRunUpdateOne) Save(ctx context.Context) (*OnboardingRun, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -952,11 +969,15 @@ func (_u *OnboardingRunUpdateOne) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *OnboardingRunUpdateOne) defaults() {
+func (_u *OnboardingRunUpdateOne) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if onboardingrun.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized onboardingrun.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := onboardingrun.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -967,6 +988,12 @@ func (_u *OnboardingRunUpdateOne) check() error {
 		}
 	}
 	return nil
+}
+
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *OnboardingRunUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *OnboardingRunUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
 }
 
 func (_u *OnboardingRunUpdateOne) sqlSave(ctx context.Context) (_node *OnboardingRun, err error) {
@@ -1107,6 +1134,7 @@ func (_u *OnboardingRunUpdateOne) sqlSave(ctx context.Context) (_node *Onboardin
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(onboardingrun.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &OnboardingRun{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

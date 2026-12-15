@@ -6526,10 +6526,10 @@ type CustomerMutation struct {
 	op                  Op
 	typ                 string
 	id                  *string
-	name                *string
 	created_at          *time.Time
 	updated_at          *time.Time
 	deleted_at          *time.Time
+	name                *string
 	clearedFields       map[string]struct{}
 	organization        *string
 	clearedorganization bool
@@ -6643,42 +6643,6 @@ func (m *CustomerMutation) IDs(ctx context.Context) ([]string, error) {
 	default:
 		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
 	}
-}
-
-// SetName sets the "name" field.
-func (m *CustomerMutation) SetName(s string) {
-	m.name = &s
-}
-
-// Name returns the value of the "name" field in the mutation.
-func (m *CustomerMutation) Name() (r string, exists bool) {
-	v := m.name
-	if v == nil {
-		return
-	}
-	return *v, true
-}
-
-// OldName returns the old "name" field's value of the Customer entity.
-// If the Customer object wasn't provided to the builder, the object is fetched from the database.
-// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *CustomerMutation) OldName(ctx context.Context) (v string, err error) {
-	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldName is only allowed on UpdateOne operations")
-	}
-	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldName requires an ID field in the mutation")
-	}
-	oldValue, err := m.oldValue(ctx)
-	if err != nil {
-		return v, fmt.Errorf("querying old value for OldName: %w", err)
-	}
-	return oldValue.Name, nil
-}
-
-// ResetName resets all changes to the "name" field.
-func (m *CustomerMutation) ResetName() {
-	m.name = nil
 }
 
 // SetOrgID sets the "org_id" field.
@@ -6838,6 +6802,42 @@ func (m *CustomerMutation) ResetDeletedAt() {
 	delete(m.clearedFields, customer.FieldDeletedAt)
 }
 
+// SetName sets the "name" field.
+func (m *CustomerMutation) SetName(s string) {
+	m.name = &s
+}
+
+// Name returns the value of the "name" field in the mutation.
+func (m *CustomerMutation) Name() (r string, exists bool) {
+	v := m.name
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldName returns the old "name" field's value of the Customer entity.
+// If the Customer object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *CustomerMutation) OldName(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldName is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldName requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldName: %w", err)
+	}
+	return oldValue.Name, nil
+}
+
+// ResetName resets all changes to the "name" field.
+func (m *CustomerMutation) ResetName() {
+	m.name = nil
+}
+
 // SetOrganizationID sets the "organization" edge to the Organization entity by id.
 func (m *CustomerMutation) SetOrganizationID(id string) {
 	m.organization = &id
@@ -6967,9 +6967,6 @@ func (m *CustomerMutation) Type() string {
 // AddedFields().
 func (m *CustomerMutation) Fields() []string {
 	fields := make([]string, 0, 5)
-	if m.name != nil {
-		fields = append(fields, customer.FieldName)
-	}
 	if m.organization != nil {
 		fields = append(fields, customer.FieldOrgID)
 	}
@@ -6982,6 +6979,9 @@ func (m *CustomerMutation) Fields() []string {
 	if m.deleted_at != nil {
 		fields = append(fields, customer.FieldDeletedAt)
 	}
+	if m.name != nil {
+		fields = append(fields, customer.FieldName)
+	}
 	return fields
 }
 
@@ -6990,8 +6990,6 @@ func (m *CustomerMutation) Fields() []string {
 // schema.
 func (m *CustomerMutation) Field(name string) (ent.Value, bool) {
 	switch name {
-	case customer.FieldName:
-		return m.Name()
 	case customer.FieldOrgID:
 		return m.OrgID()
 	case customer.FieldCreatedAt:
@@ -7000,6 +6998,8 @@ func (m *CustomerMutation) Field(name string) (ent.Value, bool) {
 		return m.UpdatedAt()
 	case customer.FieldDeletedAt:
 		return m.DeletedAt()
+	case customer.FieldName:
+		return m.Name()
 	}
 	return nil, false
 }
@@ -7009,8 +7009,6 @@ func (m *CustomerMutation) Field(name string) (ent.Value, bool) {
 // database failed.
 func (m *CustomerMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
 	switch name {
-	case customer.FieldName:
-		return m.OldName(ctx)
 	case customer.FieldOrgID:
 		return m.OldOrgID(ctx)
 	case customer.FieldCreatedAt:
@@ -7019,6 +7017,8 @@ func (m *CustomerMutation) OldField(ctx context.Context, name string) (ent.Value
 		return m.OldUpdatedAt(ctx)
 	case customer.FieldDeletedAt:
 		return m.OldDeletedAt(ctx)
+	case customer.FieldName:
+		return m.OldName(ctx)
 	}
 	return nil, fmt.Errorf("unknown Customer field %s", name)
 }
@@ -7028,13 +7028,6 @@ func (m *CustomerMutation) OldField(ctx context.Context, name string) (ent.Value
 // type.
 func (m *CustomerMutation) SetField(name string, value ent.Value) error {
 	switch name {
-	case customer.FieldName:
-		v, ok := value.(string)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.SetName(v)
-		return nil
 	case customer.FieldOrgID:
 		v, ok := value.(string)
 		if !ok {
@@ -7062,6 +7055,13 @@ func (m *CustomerMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetDeletedAt(v)
+		return nil
+	case customer.FieldName:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetName(v)
 		return nil
 	}
 	return fmt.Errorf("unknown Customer field %s", name)
@@ -7121,9 +7121,6 @@ func (m *CustomerMutation) ClearField(name string) error {
 // It returns an error if the field is not defined in the schema.
 func (m *CustomerMutation) ResetField(name string) error {
 	switch name {
-	case customer.FieldName:
-		m.ResetName()
-		return nil
 	case customer.FieldOrgID:
 		m.ResetOrgID()
 		return nil
@@ -7135,6 +7132,9 @@ func (m *CustomerMutation) ResetField(name string) error {
 		return nil
 	case customer.FieldDeletedAt:
 		m.ResetDeletedAt()
+		return nil
+	case customer.FieldName:
+		m.ResetName()
 		return nil
 	}
 	return fmt.Errorf("unknown Customer field %s", name)
@@ -9268,6 +9268,9 @@ type IntegrationMutation struct {
 	op                      Op
 	typ                     string
 	id                      *string
+	created_at              *time.Time
+	updated_at              *time.Time
+	deleted_at              *time.Time
 	internal_id             *string
 	name                    *string
 	custom_name             *string
@@ -9285,9 +9288,6 @@ type IntegrationMutation struct {
 	token_expiration        *time.Time
 	refresh_token           **string
 	profile                 *string
-	deleted_at              *time.Time
-	created_at              *time.Time
-	updated_at              *time.Time
 	in_between_steps        *bool
 	refresh_needed          *bool
 	posting_times           *string
@@ -9423,42 +9423,6 @@ func (m *IntegrationMutation) IDs(ctx context.Context) ([]string, error) {
 	}
 }
 
-// SetInternalID sets the "internal_id" field.
-func (m *IntegrationMutation) SetInternalID(s string) {
-	m.internal_id = &s
-}
-
-// InternalID returns the value of the "internal_id" field in the mutation.
-func (m *IntegrationMutation) InternalID() (r string, exists bool) {
-	v := m.internal_id
-	if v == nil {
-		return
-	}
-	return *v, true
-}
-
-// OldInternalID returns the old "internal_id" field's value of the Integration entity.
-// If the Integration object wasn't provided to the builder, the object is fetched from the database.
-// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *IntegrationMutation) OldInternalID(ctx context.Context) (v string, err error) {
-	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldInternalID is only allowed on UpdateOne operations")
-	}
-	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldInternalID requires an ID field in the mutation")
-	}
-	oldValue, err := m.oldValue(ctx)
-	if err != nil {
-		return v, fmt.Errorf("querying old value for OldInternalID: %w", err)
-	}
-	return oldValue.InternalID, nil
-}
-
-// ResetInternalID resets all changes to the "internal_id" field.
-func (m *IntegrationMutation) ResetInternalID() {
-	m.internal_id = nil
-}
-
 // SetOrganizationID sets the "organization_id" field.
 func (m *IntegrationMutation) SetOrganizationID(s string) {
 	m.organization = &s
@@ -9493,6 +9457,176 @@ func (m *IntegrationMutation) OldOrganizationID(ctx context.Context) (v string, 
 // ResetOrganizationID resets all changes to the "organization_id" field.
 func (m *IntegrationMutation) ResetOrganizationID() {
 	m.organization = nil
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (m *IntegrationMutation) SetCreatedAt(t time.Time) {
+	m.created_at = &t
+}
+
+// CreatedAt returns the value of the "created_at" field in the mutation.
+func (m *IntegrationMutation) CreatedAt() (r time.Time, exists bool) {
+	v := m.created_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCreatedAt returns the old "created_at" field's value of the Integration entity.
+// If the Integration object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *IntegrationMutation) OldCreatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCreatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCreatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCreatedAt: %w", err)
+	}
+	return oldValue.CreatedAt, nil
+}
+
+// ResetCreatedAt resets all changes to the "created_at" field.
+func (m *IntegrationMutation) ResetCreatedAt() {
+	m.created_at = nil
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (m *IntegrationMutation) SetUpdatedAt(t time.Time) {
+	m.updated_at = &t
+}
+
+// UpdatedAt returns the value of the "updated_at" field in the mutation.
+func (m *IntegrationMutation) UpdatedAt() (r time.Time, exists bool) {
+	v := m.updated_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldUpdatedAt returns the old "updated_at" field's value of the Integration entity.
+// If the Integration object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *IntegrationMutation) OldUpdatedAt(ctx context.Context) (v *time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldUpdatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldUpdatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldUpdatedAt: %w", err)
+	}
+	return oldValue.UpdatedAt, nil
+}
+
+// ClearUpdatedAt clears the value of the "updated_at" field.
+func (m *IntegrationMutation) ClearUpdatedAt() {
+	m.updated_at = nil
+	m.clearedFields[integration.FieldUpdatedAt] = struct{}{}
+}
+
+// UpdatedAtCleared returns if the "updated_at" field was cleared in this mutation.
+func (m *IntegrationMutation) UpdatedAtCleared() bool {
+	_, ok := m.clearedFields[integration.FieldUpdatedAt]
+	return ok
+}
+
+// ResetUpdatedAt resets all changes to the "updated_at" field.
+func (m *IntegrationMutation) ResetUpdatedAt() {
+	m.updated_at = nil
+	delete(m.clearedFields, integration.FieldUpdatedAt)
+}
+
+// SetDeletedAt sets the "deleted_at" field.
+func (m *IntegrationMutation) SetDeletedAt(t time.Time) {
+	m.deleted_at = &t
+}
+
+// DeletedAt returns the value of the "deleted_at" field in the mutation.
+func (m *IntegrationMutation) DeletedAt() (r time.Time, exists bool) {
+	v := m.deleted_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldDeletedAt returns the old "deleted_at" field's value of the Integration entity.
+// If the Integration object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *IntegrationMutation) OldDeletedAt(ctx context.Context) (v *time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldDeletedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldDeletedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDeletedAt: %w", err)
+	}
+	return oldValue.DeletedAt, nil
+}
+
+// ClearDeletedAt clears the value of the "deleted_at" field.
+func (m *IntegrationMutation) ClearDeletedAt() {
+	m.deleted_at = nil
+	m.clearedFields[integration.FieldDeletedAt] = struct{}{}
+}
+
+// DeletedAtCleared returns if the "deleted_at" field was cleared in this mutation.
+func (m *IntegrationMutation) DeletedAtCleared() bool {
+	_, ok := m.clearedFields[integration.FieldDeletedAt]
+	return ok
+}
+
+// ResetDeletedAt resets all changes to the "deleted_at" field.
+func (m *IntegrationMutation) ResetDeletedAt() {
+	m.deleted_at = nil
+	delete(m.clearedFields, integration.FieldDeletedAt)
+}
+
+// SetInternalID sets the "internal_id" field.
+func (m *IntegrationMutation) SetInternalID(s string) {
+	m.internal_id = &s
+}
+
+// InternalID returns the value of the "internal_id" field in the mutation.
+func (m *IntegrationMutation) InternalID() (r string, exists bool) {
+	v := m.internal_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldInternalID returns the old "internal_id" field's value of the Integration entity.
+// If the Integration object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *IntegrationMutation) OldInternalID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldInternalID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldInternalID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldInternalID: %w", err)
+	}
+	return oldValue.InternalID, nil
+}
+
+// ResetInternalID resets all changes to the "internal_id" field.
+func (m *IntegrationMutation) ResetInternalID() {
+	m.internal_id = nil
 }
 
 // SetName sets the "name" field.
@@ -10181,140 +10315,6 @@ func (m *IntegrationMutation) ResetProfile() {
 	delete(m.clearedFields, integration.FieldProfile)
 }
 
-// SetDeletedAt sets the "deleted_at" field.
-func (m *IntegrationMutation) SetDeletedAt(t time.Time) {
-	m.deleted_at = &t
-}
-
-// DeletedAt returns the value of the "deleted_at" field in the mutation.
-func (m *IntegrationMutation) DeletedAt() (r time.Time, exists bool) {
-	v := m.deleted_at
-	if v == nil {
-		return
-	}
-	return *v, true
-}
-
-// OldDeletedAt returns the old "deleted_at" field's value of the Integration entity.
-// If the Integration object wasn't provided to the builder, the object is fetched from the database.
-// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *IntegrationMutation) OldDeletedAt(ctx context.Context) (v *time.Time, err error) {
-	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldDeletedAt is only allowed on UpdateOne operations")
-	}
-	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldDeletedAt requires an ID field in the mutation")
-	}
-	oldValue, err := m.oldValue(ctx)
-	if err != nil {
-		return v, fmt.Errorf("querying old value for OldDeletedAt: %w", err)
-	}
-	return oldValue.DeletedAt, nil
-}
-
-// ClearDeletedAt clears the value of the "deleted_at" field.
-func (m *IntegrationMutation) ClearDeletedAt() {
-	m.deleted_at = nil
-	m.clearedFields[integration.FieldDeletedAt] = struct{}{}
-}
-
-// DeletedAtCleared returns if the "deleted_at" field was cleared in this mutation.
-func (m *IntegrationMutation) DeletedAtCleared() bool {
-	_, ok := m.clearedFields[integration.FieldDeletedAt]
-	return ok
-}
-
-// ResetDeletedAt resets all changes to the "deleted_at" field.
-func (m *IntegrationMutation) ResetDeletedAt() {
-	m.deleted_at = nil
-	delete(m.clearedFields, integration.FieldDeletedAt)
-}
-
-// SetCreatedAt sets the "created_at" field.
-func (m *IntegrationMutation) SetCreatedAt(t time.Time) {
-	m.created_at = &t
-}
-
-// CreatedAt returns the value of the "created_at" field in the mutation.
-func (m *IntegrationMutation) CreatedAt() (r time.Time, exists bool) {
-	v := m.created_at
-	if v == nil {
-		return
-	}
-	return *v, true
-}
-
-// OldCreatedAt returns the old "created_at" field's value of the Integration entity.
-// If the Integration object wasn't provided to the builder, the object is fetched from the database.
-// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *IntegrationMutation) OldCreatedAt(ctx context.Context) (v time.Time, err error) {
-	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldCreatedAt is only allowed on UpdateOne operations")
-	}
-	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldCreatedAt requires an ID field in the mutation")
-	}
-	oldValue, err := m.oldValue(ctx)
-	if err != nil {
-		return v, fmt.Errorf("querying old value for OldCreatedAt: %w", err)
-	}
-	return oldValue.CreatedAt, nil
-}
-
-// ResetCreatedAt resets all changes to the "created_at" field.
-func (m *IntegrationMutation) ResetCreatedAt() {
-	m.created_at = nil
-}
-
-// SetUpdatedAt sets the "updated_at" field.
-func (m *IntegrationMutation) SetUpdatedAt(t time.Time) {
-	m.updated_at = &t
-}
-
-// UpdatedAt returns the value of the "updated_at" field in the mutation.
-func (m *IntegrationMutation) UpdatedAt() (r time.Time, exists bool) {
-	v := m.updated_at
-	if v == nil {
-		return
-	}
-	return *v, true
-}
-
-// OldUpdatedAt returns the old "updated_at" field's value of the Integration entity.
-// If the Integration object wasn't provided to the builder, the object is fetched from the database.
-// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *IntegrationMutation) OldUpdatedAt(ctx context.Context) (v *time.Time, err error) {
-	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldUpdatedAt is only allowed on UpdateOne operations")
-	}
-	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldUpdatedAt requires an ID field in the mutation")
-	}
-	oldValue, err := m.oldValue(ctx)
-	if err != nil {
-		return v, fmt.Errorf("querying old value for OldUpdatedAt: %w", err)
-	}
-	return oldValue.UpdatedAt, nil
-}
-
-// ClearUpdatedAt clears the value of the "updated_at" field.
-func (m *IntegrationMutation) ClearUpdatedAt() {
-	m.updated_at = nil
-	m.clearedFields[integration.FieldUpdatedAt] = struct{}{}
-}
-
-// UpdatedAtCleared returns if the "updated_at" field was cleared in this mutation.
-func (m *IntegrationMutation) UpdatedAtCleared() bool {
-	_, ok := m.clearedFields[integration.FieldUpdatedAt]
-	return ok
-}
-
-// ResetUpdatedAt resets all changes to the "updated_at" field.
-func (m *IntegrationMutation) ResetUpdatedAt() {
-	m.updated_at = nil
-	delete(m.clearedFields, integration.FieldUpdatedAt)
-}
-
 // SetInBetweenSteps sets the "in_between_steps" field.
 func (m *IntegrationMutation) SetInBetweenSteps(b bool) {
 	m.in_between_steps = &b
@@ -10978,11 +10978,20 @@ func (m *IntegrationMutation) Type() string {
 // AddedFields().
 func (m *IntegrationMutation) Fields() []string {
 	fields := make([]string, 0, 27)
-	if m.internal_id != nil {
-		fields = append(fields, integration.FieldInternalID)
-	}
 	if m.organization != nil {
 		fields = append(fields, integration.FieldOrganizationID)
+	}
+	if m.created_at != nil {
+		fields = append(fields, integration.FieldCreatedAt)
+	}
+	if m.updated_at != nil {
+		fields = append(fields, integration.FieldUpdatedAt)
+	}
+	if m.deleted_at != nil {
+		fields = append(fields, integration.FieldDeletedAt)
+	}
+	if m.internal_id != nil {
+		fields = append(fields, integration.FieldInternalID)
 	}
 	if m.name != nil {
 		fields = append(fields, integration.FieldName)
@@ -11029,15 +11038,6 @@ func (m *IntegrationMutation) Fields() []string {
 	if m.profile != nil {
 		fields = append(fields, integration.FieldProfile)
 	}
-	if m.deleted_at != nil {
-		fields = append(fields, integration.FieldDeletedAt)
-	}
-	if m.created_at != nil {
-		fields = append(fields, integration.FieldCreatedAt)
-	}
-	if m.updated_at != nil {
-		fields = append(fields, integration.FieldUpdatedAt)
-	}
 	if m.in_between_steps != nil {
 		fields = append(fields, integration.FieldInBetweenSteps)
 	}
@@ -11067,10 +11067,16 @@ func (m *IntegrationMutation) Fields() []string {
 // schema.
 func (m *IntegrationMutation) Field(name string) (ent.Value, bool) {
 	switch name {
-	case integration.FieldInternalID:
-		return m.InternalID()
 	case integration.FieldOrganizationID:
 		return m.OrganizationID()
+	case integration.FieldCreatedAt:
+		return m.CreatedAt()
+	case integration.FieldUpdatedAt:
+		return m.UpdatedAt()
+	case integration.FieldDeletedAt:
+		return m.DeletedAt()
+	case integration.FieldInternalID:
+		return m.InternalID()
 	case integration.FieldName:
 		return m.Name()
 	case integration.FieldCustomName:
@@ -11101,12 +11107,6 @@ func (m *IntegrationMutation) Field(name string) (ent.Value, bool) {
 		return m.RefreshToken()
 	case integration.FieldProfile:
 		return m.Profile()
-	case integration.FieldDeletedAt:
-		return m.DeletedAt()
-	case integration.FieldCreatedAt:
-		return m.CreatedAt()
-	case integration.FieldUpdatedAt:
-		return m.UpdatedAt()
 	case integration.FieldInBetweenSteps:
 		return m.InBetweenSteps()
 	case integration.FieldRefreshNeeded:
@@ -11130,10 +11130,16 @@ func (m *IntegrationMutation) Field(name string) (ent.Value, bool) {
 // database failed.
 func (m *IntegrationMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
 	switch name {
-	case integration.FieldInternalID:
-		return m.OldInternalID(ctx)
 	case integration.FieldOrganizationID:
 		return m.OldOrganizationID(ctx)
+	case integration.FieldCreatedAt:
+		return m.OldCreatedAt(ctx)
+	case integration.FieldUpdatedAt:
+		return m.OldUpdatedAt(ctx)
+	case integration.FieldDeletedAt:
+		return m.OldDeletedAt(ctx)
+	case integration.FieldInternalID:
+		return m.OldInternalID(ctx)
 	case integration.FieldName:
 		return m.OldName(ctx)
 	case integration.FieldCustomName:
@@ -11164,12 +11170,6 @@ func (m *IntegrationMutation) OldField(ctx context.Context, name string) (ent.Va
 		return m.OldRefreshToken(ctx)
 	case integration.FieldProfile:
 		return m.OldProfile(ctx)
-	case integration.FieldDeletedAt:
-		return m.OldDeletedAt(ctx)
-	case integration.FieldCreatedAt:
-		return m.OldCreatedAt(ctx)
-	case integration.FieldUpdatedAt:
-		return m.OldUpdatedAt(ctx)
 	case integration.FieldInBetweenSteps:
 		return m.OldInBetweenSteps(ctx)
 	case integration.FieldRefreshNeeded:
@@ -11193,19 +11193,40 @@ func (m *IntegrationMutation) OldField(ctx context.Context, name string) (ent.Va
 // type.
 func (m *IntegrationMutation) SetField(name string, value ent.Value) error {
 	switch name {
-	case integration.FieldInternalID:
-		v, ok := value.(string)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.SetInternalID(v)
-		return nil
 	case integration.FieldOrganizationID:
 		v, ok := value.(string)
 		if !ok {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetOrganizationID(v)
+		return nil
+	case integration.FieldCreatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCreatedAt(v)
+		return nil
+	case integration.FieldUpdatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetUpdatedAt(v)
+		return nil
+	case integration.FieldDeletedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDeletedAt(v)
+		return nil
+	case integration.FieldInternalID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetInternalID(v)
 		return nil
 	case integration.FieldName:
 		v, ok := value.(string)
@@ -11312,27 +11333,6 @@ func (m *IntegrationMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetProfile(v)
 		return nil
-	case integration.FieldDeletedAt:
-		v, ok := value.(time.Time)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.SetDeletedAt(v)
-		return nil
-	case integration.FieldCreatedAt:
-		v, ok := value.(time.Time)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.SetCreatedAt(v)
-		return nil
-	case integration.FieldUpdatedAt:
-		v, ok := value.(time.Time)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.SetUpdatedAt(v)
-		return nil
 	case integration.FieldInBetweenSteps:
 		v, ok := value.(bool)
 		if !ok {
@@ -11412,6 +11412,12 @@ func (m *IntegrationMutation) AddField(name string, value ent.Value) error {
 // mutation.
 func (m *IntegrationMutation) ClearedFields() []string {
 	var fields []string
+	if m.FieldCleared(integration.FieldUpdatedAt) {
+		fields = append(fields, integration.FieldUpdatedAt)
+	}
+	if m.FieldCleared(integration.FieldDeletedAt) {
+		fields = append(fields, integration.FieldDeletedAt)
+	}
 	if m.FieldCleared(integration.FieldCustomName) {
 		fields = append(fields, integration.FieldCustomName)
 	}
@@ -11442,12 +11448,6 @@ func (m *IntegrationMutation) ClearedFields() []string {
 	if m.FieldCleared(integration.FieldProfile) {
 		fields = append(fields, integration.FieldProfile)
 	}
-	if m.FieldCleared(integration.FieldDeletedAt) {
-		fields = append(fields, integration.FieldDeletedAt)
-	}
-	if m.FieldCleared(integration.FieldUpdatedAt) {
-		fields = append(fields, integration.FieldUpdatedAt)
-	}
 	if m.FieldCleared(integration.FieldCustomInstanceDetails) {
 		fields = append(fields, integration.FieldCustomInstanceDetails)
 	}
@@ -11474,6 +11474,12 @@ func (m *IntegrationMutation) FieldCleared(name string) bool {
 // error if the field is not defined in the schema.
 func (m *IntegrationMutation) ClearField(name string) error {
 	switch name {
+	case integration.FieldUpdatedAt:
+		m.ClearUpdatedAt()
+		return nil
+	case integration.FieldDeletedAt:
+		m.ClearDeletedAt()
+		return nil
 	case integration.FieldCustomName:
 		m.ClearCustomName()
 		return nil
@@ -11504,12 +11510,6 @@ func (m *IntegrationMutation) ClearField(name string) error {
 	case integration.FieldProfile:
 		m.ClearProfile()
 		return nil
-	case integration.FieldDeletedAt:
-		m.ClearDeletedAt()
-		return nil
-	case integration.FieldUpdatedAt:
-		m.ClearUpdatedAt()
-		return nil
 	case integration.FieldCustomInstanceDetails:
 		m.ClearCustomInstanceDetails()
 		return nil
@@ -11530,11 +11530,20 @@ func (m *IntegrationMutation) ClearField(name string) error {
 // It returns an error if the field is not defined in the schema.
 func (m *IntegrationMutation) ResetField(name string) error {
 	switch name {
-	case integration.FieldInternalID:
-		m.ResetInternalID()
-		return nil
 	case integration.FieldOrganizationID:
 		m.ResetOrganizationID()
+		return nil
+	case integration.FieldCreatedAt:
+		m.ResetCreatedAt()
+		return nil
+	case integration.FieldUpdatedAt:
+		m.ResetUpdatedAt()
+		return nil
+	case integration.FieldDeletedAt:
+		m.ResetDeletedAt()
+		return nil
+	case integration.FieldInternalID:
+		m.ResetInternalID()
 		return nil
 	case integration.FieldName:
 		m.ResetName()
@@ -11580,15 +11589,6 @@ func (m *IntegrationMutation) ResetField(name string) error {
 		return nil
 	case integration.FieldProfile:
 		m.ResetProfile()
-		return nil
-	case integration.FieldDeletedAt:
-		m.ResetDeletedAt()
-		return nil
-	case integration.FieldCreatedAt:
-		m.ResetCreatedAt()
-		return nil
-	case integration.FieldUpdatedAt:
-		m.ResetUpdatedAt()
 		return nil
 	case integration.FieldInBetweenSteps:
 		m.ResetInBetweenSteps()
@@ -12664,12 +12664,12 @@ type MediaMutation struct {
 	op                     Op
 	typ                    string
 	id                     *string
-	name                   *string
-	original_name          *string
-	_path                  *string
 	created_at             *time.Time
 	updated_at             *time.Time
 	deleted_at             *time.Time
+	name                   *string
+	original_name          *string
+	_path                  *string
 	file_size              *int
 	addfile_size           *int
 	_type                  *string
@@ -12798,127 +12798,6 @@ func (m *MediaMutation) IDs(ctx context.Context) ([]string, error) {
 	default:
 		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
 	}
-}
-
-// SetName sets the "name" field.
-func (m *MediaMutation) SetName(s string) {
-	m.name = &s
-}
-
-// Name returns the value of the "name" field in the mutation.
-func (m *MediaMutation) Name() (r string, exists bool) {
-	v := m.name
-	if v == nil {
-		return
-	}
-	return *v, true
-}
-
-// OldName returns the old "name" field's value of the Media entity.
-// If the Media object wasn't provided to the builder, the object is fetched from the database.
-// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *MediaMutation) OldName(ctx context.Context) (v string, err error) {
-	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldName is only allowed on UpdateOne operations")
-	}
-	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldName requires an ID field in the mutation")
-	}
-	oldValue, err := m.oldValue(ctx)
-	if err != nil {
-		return v, fmt.Errorf("querying old value for OldName: %w", err)
-	}
-	return oldValue.Name, nil
-}
-
-// ResetName resets all changes to the "name" field.
-func (m *MediaMutation) ResetName() {
-	m.name = nil
-}
-
-// SetOriginalName sets the "original_name" field.
-func (m *MediaMutation) SetOriginalName(s string) {
-	m.original_name = &s
-}
-
-// OriginalName returns the value of the "original_name" field in the mutation.
-func (m *MediaMutation) OriginalName() (r string, exists bool) {
-	v := m.original_name
-	if v == nil {
-		return
-	}
-	return *v, true
-}
-
-// OldOriginalName returns the old "original_name" field's value of the Media entity.
-// If the Media object wasn't provided to the builder, the object is fetched from the database.
-// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *MediaMutation) OldOriginalName(ctx context.Context) (v *string, err error) {
-	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldOriginalName is only allowed on UpdateOne operations")
-	}
-	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldOriginalName requires an ID field in the mutation")
-	}
-	oldValue, err := m.oldValue(ctx)
-	if err != nil {
-		return v, fmt.Errorf("querying old value for OldOriginalName: %w", err)
-	}
-	return oldValue.OriginalName, nil
-}
-
-// ClearOriginalName clears the value of the "original_name" field.
-func (m *MediaMutation) ClearOriginalName() {
-	m.original_name = nil
-	m.clearedFields[media.FieldOriginalName] = struct{}{}
-}
-
-// OriginalNameCleared returns if the "original_name" field was cleared in this mutation.
-func (m *MediaMutation) OriginalNameCleared() bool {
-	_, ok := m.clearedFields[media.FieldOriginalName]
-	return ok
-}
-
-// ResetOriginalName resets all changes to the "original_name" field.
-func (m *MediaMutation) ResetOriginalName() {
-	m.original_name = nil
-	delete(m.clearedFields, media.FieldOriginalName)
-}
-
-// SetPath sets the "path" field.
-func (m *MediaMutation) SetPath(s string) {
-	m._path = &s
-}
-
-// Path returns the value of the "path" field in the mutation.
-func (m *MediaMutation) Path() (r string, exists bool) {
-	v := m._path
-	if v == nil {
-		return
-	}
-	return *v, true
-}
-
-// OldPath returns the old "path" field's value of the Media entity.
-// If the Media object wasn't provided to the builder, the object is fetched from the database.
-// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *MediaMutation) OldPath(ctx context.Context) (v string, err error) {
-	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldPath is only allowed on UpdateOne operations")
-	}
-	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldPath requires an ID field in the mutation")
-	}
-	oldValue, err := m.oldValue(ctx)
-	if err != nil {
-		return v, fmt.Errorf("querying old value for OldPath: %w", err)
-	}
-	return oldValue.Path, nil
-}
-
-// ResetPath resets all changes to the "path" field.
-func (m *MediaMutation) ResetPath() {
-	m._path = nil
 }
 
 // SetOrganizationID sets the "organization_id" field.
@@ -13076,6 +12955,127 @@ func (m *MediaMutation) DeletedAtCleared() bool {
 func (m *MediaMutation) ResetDeletedAt() {
 	m.deleted_at = nil
 	delete(m.clearedFields, media.FieldDeletedAt)
+}
+
+// SetName sets the "name" field.
+func (m *MediaMutation) SetName(s string) {
+	m.name = &s
+}
+
+// Name returns the value of the "name" field in the mutation.
+func (m *MediaMutation) Name() (r string, exists bool) {
+	v := m.name
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldName returns the old "name" field's value of the Media entity.
+// If the Media object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *MediaMutation) OldName(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldName is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldName requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldName: %w", err)
+	}
+	return oldValue.Name, nil
+}
+
+// ResetName resets all changes to the "name" field.
+func (m *MediaMutation) ResetName() {
+	m.name = nil
+}
+
+// SetOriginalName sets the "original_name" field.
+func (m *MediaMutation) SetOriginalName(s string) {
+	m.original_name = &s
+}
+
+// OriginalName returns the value of the "original_name" field in the mutation.
+func (m *MediaMutation) OriginalName() (r string, exists bool) {
+	v := m.original_name
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldOriginalName returns the old "original_name" field's value of the Media entity.
+// If the Media object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *MediaMutation) OldOriginalName(ctx context.Context) (v *string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldOriginalName is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldOriginalName requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldOriginalName: %w", err)
+	}
+	return oldValue.OriginalName, nil
+}
+
+// ClearOriginalName clears the value of the "original_name" field.
+func (m *MediaMutation) ClearOriginalName() {
+	m.original_name = nil
+	m.clearedFields[media.FieldOriginalName] = struct{}{}
+}
+
+// OriginalNameCleared returns if the "original_name" field was cleared in this mutation.
+func (m *MediaMutation) OriginalNameCleared() bool {
+	_, ok := m.clearedFields[media.FieldOriginalName]
+	return ok
+}
+
+// ResetOriginalName resets all changes to the "original_name" field.
+func (m *MediaMutation) ResetOriginalName() {
+	m.original_name = nil
+	delete(m.clearedFields, media.FieldOriginalName)
+}
+
+// SetPath sets the "path" field.
+func (m *MediaMutation) SetPath(s string) {
+	m._path = &s
+}
+
+// Path returns the value of the "path" field in the mutation.
+func (m *MediaMutation) Path() (r string, exists bool) {
+	v := m._path
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldPath returns the old "path" field's value of the Media entity.
+// If the Media object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *MediaMutation) OldPath(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldPath is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldPath requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldPath: %w", err)
+	}
+	return oldValue.Path, nil
+}
+
+// ResetPath resets all changes to the "path" field.
+func (m *MediaMutation) ResetPath() {
+	m._path = nil
 }
 
 // SetFileSize sets the "file_size" field.
@@ -13647,15 +13647,6 @@ func (m *MediaMutation) Type() string {
 // AddedFields().
 func (m *MediaMutation) Fields() []string {
 	fields := make([]string, 0, 14)
-	if m.name != nil {
-		fields = append(fields, media.FieldName)
-	}
-	if m.original_name != nil {
-		fields = append(fields, media.FieldOriginalName)
-	}
-	if m._path != nil {
-		fields = append(fields, media.FieldPath)
-	}
 	if m.organization != nil {
 		fields = append(fields, media.FieldOrganizationID)
 	}
@@ -13667,6 +13658,15 @@ func (m *MediaMutation) Fields() []string {
 	}
 	if m.deleted_at != nil {
 		fields = append(fields, media.FieldDeletedAt)
+	}
+	if m.name != nil {
+		fields = append(fields, media.FieldName)
+	}
+	if m.original_name != nil {
+		fields = append(fields, media.FieldOriginalName)
+	}
+	if m._path != nil {
+		fields = append(fields, media.FieldPath)
 	}
 	if m.file_size != nil {
 		fields = append(fields, media.FieldFileSize)
@@ -13697,12 +13697,6 @@ func (m *MediaMutation) Fields() []string {
 // schema.
 func (m *MediaMutation) Field(name string) (ent.Value, bool) {
 	switch name {
-	case media.FieldName:
-		return m.Name()
-	case media.FieldOriginalName:
-		return m.OriginalName()
-	case media.FieldPath:
-		return m.Path()
 	case media.FieldOrganizationID:
 		return m.OrganizationID()
 	case media.FieldCreatedAt:
@@ -13711,6 +13705,12 @@ func (m *MediaMutation) Field(name string) (ent.Value, bool) {
 		return m.UpdatedAt()
 	case media.FieldDeletedAt:
 		return m.DeletedAt()
+	case media.FieldName:
+		return m.Name()
+	case media.FieldOriginalName:
+		return m.OriginalName()
+	case media.FieldPath:
+		return m.Path()
 	case media.FieldFileSize:
 		return m.FileSize()
 	case media.FieldType:
@@ -13734,12 +13734,6 @@ func (m *MediaMutation) Field(name string) (ent.Value, bool) {
 // database failed.
 func (m *MediaMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
 	switch name {
-	case media.FieldName:
-		return m.OldName(ctx)
-	case media.FieldOriginalName:
-		return m.OldOriginalName(ctx)
-	case media.FieldPath:
-		return m.OldPath(ctx)
 	case media.FieldOrganizationID:
 		return m.OldOrganizationID(ctx)
 	case media.FieldCreatedAt:
@@ -13748,6 +13742,12 @@ func (m *MediaMutation) OldField(ctx context.Context, name string) (ent.Value, e
 		return m.OldUpdatedAt(ctx)
 	case media.FieldDeletedAt:
 		return m.OldDeletedAt(ctx)
+	case media.FieldName:
+		return m.OldName(ctx)
+	case media.FieldOriginalName:
+		return m.OldOriginalName(ctx)
+	case media.FieldPath:
+		return m.OldPath(ctx)
 	case media.FieldFileSize:
 		return m.OldFileSize(ctx)
 	case media.FieldType:
@@ -13771,27 +13771,6 @@ func (m *MediaMutation) OldField(ctx context.Context, name string) (ent.Value, e
 // type.
 func (m *MediaMutation) SetField(name string, value ent.Value) error {
 	switch name {
-	case media.FieldName:
-		v, ok := value.(string)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.SetName(v)
-		return nil
-	case media.FieldOriginalName:
-		v, ok := value.(string)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.SetOriginalName(v)
-		return nil
-	case media.FieldPath:
-		v, ok := value.(string)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.SetPath(v)
-		return nil
 	case media.FieldOrganizationID:
 		v, ok := value.(string)
 		if !ok {
@@ -13819,6 +13798,27 @@ func (m *MediaMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetDeletedAt(v)
+		return nil
+	case media.FieldName:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetName(v)
+		return nil
+	case media.FieldOriginalName:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetOriginalName(v)
+		return nil
+	case media.FieldPath:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetPath(v)
 		return nil
 	case media.FieldFileSize:
 		v, ok := value.(int)
@@ -13926,11 +13926,11 @@ func (m *MediaMutation) AddField(name string, value ent.Value) error {
 // mutation.
 func (m *MediaMutation) ClearedFields() []string {
 	var fields []string
-	if m.FieldCleared(media.FieldOriginalName) {
-		fields = append(fields, media.FieldOriginalName)
-	}
 	if m.FieldCleared(media.FieldDeletedAt) {
 		fields = append(fields, media.FieldDeletedAt)
+	}
+	if m.FieldCleared(media.FieldOriginalName) {
+		fields = append(fields, media.FieldOriginalName)
 	}
 	if m.FieldCleared(media.FieldThumbnail) {
 		fields = append(fields, media.FieldThumbnail)
@@ -13958,11 +13958,11 @@ func (m *MediaMutation) FieldCleared(name string) bool {
 // error if the field is not defined in the schema.
 func (m *MediaMutation) ClearField(name string) error {
 	switch name {
-	case media.FieldOriginalName:
-		m.ClearOriginalName()
-		return nil
 	case media.FieldDeletedAt:
 		m.ClearDeletedAt()
+		return nil
+	case media.FieldOriginalName:
+		m.ClearOriginalName()
 		return nil
 	case media.FieldThumbnail:
 		m.ClearThumbnail()
@@ -13984,15 +13984,6 @@ func (m *MediaMutation) ClearField(name string) error {
 // It returns an error if the field is not defined in the schema.
 func (m *MediaMutation) ResetField(name string) error {
 	switch name {
-	case media.FieldName:
-		m.ResetName()
-		return nil
-	case media.FieldOriginalName:
-		m.ResetOriginalName()
-		return nil
-	case media.FieldPath:
-		m.ResetPath()
-		return nil
 	case media.FieldOrganizationID:
 		m.ResetOrganizationID()
 		return nil
@@ -14004,6 +13995,15 @@ func (m *MediaMutation) ResetField(name string) error {
 		return nil
 	case media.FieldDeletedAt:
 		m.ResetDeletedAt()
+		return nil
+	case media.FieldName:
+		m.ResetName()
+		return nil
+	case media.FieldOriginalName:
+		m.ResetOriginalName()
+		return nil
+	case media.FieldPath:
+		m.ResetPath()
 		return nil
 	case media.FieldFileSize:
 		m.ResetFileSize()
@@ -16604,6 +16604,9 @@ type OAuthAppMutation struct {
 	op                              Op
 	typ                             string
 	id                              *string
+	created_at                      *time.Time
+	updated_at                      *time.Time
+	deleted_at                      *time.Time
 	name                            *string
 	description                     *string
 	redirect_url                    *string
@@ -16612,9 +16615,6 @@ type OAuthAppMutation struct {
 	client_secret                   *string
 	dynamic                         *bool
 	token_endpoint_auth_method      *string
-	created_at                      *time.Time
-	updated_at                      *time.Time
-	deleted_at                      *time.Time
 	clearedFields                   map[string]struct{}
 	organization                    *string
 	clearedorganization             bool
@@ -16782,6 +16782,127 @@ func (m *OAuthAppMutation) OrganizationIDCleared() bool {
 func (m *OAuthAppMutation) ResetOrganizationID() {
 	m.organization = nil
 	delete(m.clearedFields, oauthapp.FieldOrganizationID)
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (m *OAuthAppMutation) SetCreatedAt(t time.Time) {
+	m.created_at = &t
+}
+
+// CreatedAt returns the value of the "created_at" field in the mutation.
+func (m *OAuthAppMutation) CreatedAt() (r time.Time, exists bool) {
+	v := m.created_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCreatedAt returns the old "created_at" field's value of the OAuthApp entity.
+// If the OAuthApp object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *OAuthAppMutation) OldCreatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCreatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCreatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCreatedAt: %w", err)
+	}
+	return oldValue.CreatedAt, nil
+}
+
+// ResetCreatedAt resets all changes to the "created_at" field.
+func (m *OAuthAppMutation) ResetCreatedAt() {
+	m.created_at = nil
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (m *OAuthAppMutation) SetUpdatedAt(t time.Time) {
+	m.updated_at = &t
+}
+
+// UpdatedAt returns the value of the "updated_at" field in the mutation.
+func (m *OAuthAppMutation) UpdatedAt() (r time.Time, exists bool) {
+	v := m.updated_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldUpdatedAt returns the old "updated_at" field's value of the OAuthApp entity.
+// If the OAuthApp object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *OAuthAppMutation) OldUpdatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldUpdatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldUpdatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldUpdatedAt: %w", err)
+	}
+	return oldValue.UpdatedAt, nil
+}
+
+// ResetUpdatedAt resets all changes to the "updated_at" field.
+func (m *OAuthAppMutation) ResetUpdatedAt() {
+	m.updated_at = nil
+}
+
+// SetDeletedAt sets the "deleted_at" field.
+func (m *OAuthAppMutation) SetDeletedAt(t time.Time) {
+	m.deleted_at = &t
+}
+
+// DeletedAt returns the value of the "deleted_at" field in the mutation.
+func (m *OAuthAppMutation) DeletedAt() (r time.Time, exists bool) {
+	v := m.deleted_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldDeletedAt returns the old "deleted_at" field's value of the OAuthApp entity.
+// If the OAuthApp object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *OAuthAppMutation) OldDeletedAt(ctx context.Context) (v *time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldDeletedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldDeletedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDeletedAt: %w", err)
+	}
+	return oldValue.DeletedAt, nil
+}
+
+// ClearDeletedAt clears the value of the "deleted_at" field.
+func (m *OAuthAppMutation) ClearDeletedAt() {
+	m.deleted_at = nil
+	m.clearedFields[oauthapp.FieldDeletedAt] = struct{}{}
+}
+
+// DeletedAtCleared returns if the "deleted_at" field was cleared in this mutation.
+func (m *OAuthAppMutation) DeletedAtCleared() bool {
+	_, ok := m.clearedFields[oauthapp.FieldDeletedAt]
+	return ok
+}
+
+// ResetDeletedAt resets all changes to the "deleted_at" field.
+func (m *OAuthAppMutation) ResetDeletedAt() {
+	m.deleted_at = nil
+	delete(m.clearedFields, oauthapp.FieldDeletedAt)
 }
 
 // SetName sets the "name" field.
@@ -17173,127 +17294,6 @@ func (m *OAuthAppMutation) ResetTokenEndpointAuthMethod() {
 	delete(m.clearedFields, oauthapp.FieldTokenEndpointAuthMethod)
 }
 
-// SetCreatedAt sets the "created_at" field.
-func (m *OAuthAppMutation) SetCreatedAt(t time.Time) {
-	m.created_at = &t
-}
-
-// CreatedAt returns the value of the "created_at" field in the mutation.
-func (m *OAuthAppMutation) CreatedAt() (r time.Time, exists bool) {
-	v := m.created_at
-	if v == nil {
-		return
-	}
-	return *v, true
-}
-
-// OldCreatedAt returns the old "created_at" field's value of the OAuthApp entity.
-// If the OAuthApp object wasn't provided to the builder, the object is fetched from the database.
-// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *OAuthAppMutation) OldCreatedAt(ctx context.Context) (v time.Time, err error) {
-	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldCreatedAt is only allowed on UpdateOne operations")
-	}
-	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldCreatedAt requires an ID field in the mutation")
-	}
-	oldValue, err := m.oldValue(ctx)
-	if err != nil {
-		return v, fmt.Errorf("querying old value for OldCreatedAt: %w", err)
-	}
-	return oldValue.CreatedAt, nil
-}
-
-// ResetCreatedAt resets all changes to the "created_at" field.
-func (m *OAuthAppMutation) ResetCreatedAt() {
-	m.created_at = nil
-}
-
-// SetUpdatedAt sets the "updated_at" field.
-func (m *OAuthAppMutation) SetUpdatedAt(t time.Time) {
-	m.updated_at = &t
-}
-
-// UpdatedAt returns the value of the "updated_at" field in the mutation.
-func (m *OAuthAppMutation) UpdatedAt() (r time.Time, exists bool) {
-	v := m.updated_at
-	if v == nil {
-		return
-	}
-	return *v, true
-}
-
-// OldUpdatedAt returns the old "updated_at" field's value of the OAuthApp entity.
-// If the OAuthApp object wasn't provided to the builder, the object is fetched from the database.
-// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *OAuthAppMutation) OldUpdatedAt(ctx context.Context) (v time.Time, err error) {
-	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldUpdatedAt is only allowed on UpdateOne operations")
-	}
-	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldUpdatedAt requires an ID field in the mutation")
-	}
-	oldValue, err := m.oldValue(ctx)
-	if err != nil {
-		return v, fmt.Errorf("querying old value for OldUpdatedAt: %w", err)
-	}
-	return oldValue.UpdatedAt, nil
-}
-
-// ResetUpdatedAt resets all changes to the "updated_at" field.
-func (m *OAuthAppMutation) ResetUpdatedAt() {
-	m.updated_at = nil
-}
-
-// SetDeletedAt sets the "deleted_at" field.
-func (m *OAuthAppMutation) SetDeletedAt(t time.Time) {
-	m.deleted_at = &t
-}
-
-// DeletedAt returns the value of the "deleted_at" field in the mutation.
-func (m *OAuthAppMutation) DeletedAt() (r time.Time, exists bool) {
-	v := m.deleted_at
-	if v == nil {
-		return
-	}
-	return *v, true
-}
-
-// OldDeletedAt returns the old "deleted_at" field's value of the OAuthApp entity.
-// If the OAuthApp object wasn't provided to the builder, the object is fetched from the database.
-// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *OAuthAppMutation) OldDeletedAt(ctx context.Context) (v *time.Time, err error) {
-	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldDeletedAt is only allowed on UpdateOne operations")
-	}
-	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldDeletedAt requires an ID field in the mutation")
-	}
-	oldValue, err := m.oldValue(ctx)
-	if err != nil {
-		return v, fmt.Errorf("querying old value for OldDeletedAt: %w", err)
-	}
-	return oldValue.DeletedAt, nil
-}
-
-// ClearDeletedAt clears the value of the "deleted_at" field.
-func (m *OAuthAppMutation) ClearDeletedAt() {
-	m.deleted_at = nil
-	m.clearedFields[oauthapp.FieldDeletedAt] = struct{}{}
-}
-
-// DeletedAtCleared returns if the "deleted_at" field was cleared in this mutation.
-func (m *OAuthAppMutation) DeletedAtCleared() bool {
-	_, ok := m.clearedFields[oauthapp.FieldDeletedAt]
-	return ok
-}
-
-// ResetDeletedAt resets all changes to the "deleted_at" field.
-func (m *OAuthAppMutation) ResetDeletedAt() {
-	m.deleted_at = nil
-	delete(m.clearedFields, oauthapp.FieldDeletedAt)
-}
-
 // ClearOrganization clears the "organization" edge to the Organization entity.
 func (m *OAuthAppMutation) ClearOrganization() {
 	m.clearedorganization = true
@@ -17494,6 +17494,15 @@ func (m *OAuthAppMutation) Fields() []string {
 	if m.organization != nil {
 		fields = append(fields, oauthapp.FieldOrganizationID)
 	}
+	if m.created_at != nil {
+		fields = append(fields, oauthapp.FieldCreatedAt)
+	}
+	if m.updated_at != nil {
+		fields = append(fields, oauthapp.FieldUpdatedAt)
+	}
+	if m.deleted_at != nil {
+		fields = append(fields, oauthapp.FieldDeletedAt)
+	}
 	if m.name != nil {
 		fields = append(fields, oauthapp.FieldName)
 	}
@@ -17521,15 +17530,6 @@ func (m *OAuthAppMutation) Fields() []string {
 	if m.token_endpoint_auth_method != nil {
 		fields = append(fields, oauthapp.FieldTokenEndpointAuthMethod)
 	}
-	if m.created_at != nil {
-		fields = append(fields, oauthapp.FieldCreatedAt)
-	}
-	if m.updated_at != nil {
-		fields = append(fields, oauthapp.FieldUpdatedAt)
-	}
-	if m.deleted_at != nil {
-		fields = append(fields, oauthapp.FieldDeletedAt)
-	}
 	return fields
 }
 
@@ -17540,6 +17540,12 @@ func (m *OAuthAppMutation) Field(name string) (ent.Value, bool) {
 	switch name {
 	case oauthapp.FieldOrganizationID:
 		return m.OrganizationID()
+	case oauthapp.FieldCreatedAt:
+		return m.CreatedAt()
+	case oauthapp.FieldUpdatedAt:
+		return m.UpdatedAt()
+	case oauthapp.FieldDeletedAt:
+		return m.DeletedAt()
 	case oauthapp.FieldName:
 		return m.Name()
 	case oauthapp.FieldDescription:
@@ -17558,12 +17564,6 @@ func (m *OAuthAppMutation) Field(name string) (ent.Value, bool) {
 		return m.Dynamic()
 	case oauthapp.FieldTokenEndpointAuthMethod:
 		return m.TokenEndpointAuthMethod()
-	case oauthapp.FieldCreatedAt:
-		return m.CreatedAt()
-	case oauthapp.FieldUpdatedAt:
-		return m.UpdatedAt()
-	case oauthapp.FieldDeletedAt:
-		return m.DeletedAt()
 	}
 	return nil, false
 }
@@ -17575,6 +17575,12 @@ func (m *OAuthAppMutation) OldField(ctx context.Context, name string) (ent.Value
 	switch name {
 	case oauthapp.FieldOrganizationID:
 		return m.OldOrganizationID(ctx)
+	case oauthapp.FieldCreatedAt:
+		return m.OldCreatedAt(ctx)
+	case oauthapp.FieldUpdatedAt:
+		return m.OldUpdatedAt(ctx)
+	case oauthapp.FieldDeletedAt:
+		return m.OldDeletedAt(ctx)
 	case oauthapp.FieldName:
 		return m.OldName(ctx)
 	case oauthapp.FieldDescription:
@@ -17593,12 +17599,6 @@ func (m *OAuthAppMutation) OldField(ctx context.Context, name string) (ent.Value
 		return m.OldDynamic(ctx)
 	case oauthapp.FieldTokenEndpointAuthMethod:
 		return m.OldTokenEndpointAuthMethod(ctx)
-	case oauthapp.FieldCreatedAt:
-		return m.OldCreatedAt(ctx)
-	case oauthapp.FieldUpdatedAt:
-		return m.OldUpdatedAt(ctx)
-	case oauthapp.FieldDeletedAt:
-		return m.OldDeletedAt(ctx)
 	}
 	return nil, fmt.Errorf("unknown OAuthApp field %s", name)
 }
@@ -17614,6 +17614,27 @@ func (m *OAuthAppMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetOrganizationID(v)
+		return nil
+	case oauthapp.FieldCreatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCreatedAt(v)
+		return nil
+	case oauthapp.FieldUpdatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetUpdatedAt(v)
+		return nil
+	case oauthapp.FieldDeletedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDeletedAt(v)
 		return nil
 	case oauthapp.FieldName:
 		v, ok := value.(string)
@@ -17678,27 +17699,6 @@ func (m *OAuthAppMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetTokenEndpointAuthMethod(v)
 		return nil
-	case oauthapp.FieldCreatedAt:
-		v, ok := value.(time.Time)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.SetCreatedAt(v)
-		return nil
-	case oauthapp.FieldUpdatedAt:
-		v, ok := value.(time.Time)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.SetUpdatedAt(v)
-		return nil
-	case oauthapp.FieldDeletedAt:
-		v, ok := value.(time.Time)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.SetDeletedAt(v)
-		return nil
 	}
 	return fmt.Errorf("unknown OAuthApp field %s", name)
 }
@@ -17732,6 +17732,9 @@ func (m *OAuthAppMutation) ClearedFields() []string {
 	if m.FieldCleared(oauthapp.FieldOrganizationID) {
 		fields = append(fields, oauthapp.FieldOrganizationID)
 	}
+	if m.FieldCleared(oauthapp.FieldDeletedAt) {
+		fields = append(fields, oauthapp.FieldDeletedAt)
+	}
 	if m.FieldCleared(oauthapp.FieldDescription) {
 		fields = append(fields, oauthapp.FieldDescription)
 	}
@@ -17746,9 +17749,6 @@ func (m *OAuthAppMutation) ClearedFields() []string {
 	}
 	if m.FieldCleared(oauthapp.FieldTokenEndpointAuthMethod) {
 		fields = append(fields, oauthapp.FieldTokenEndpointAuthMethod)
-	}
-	if m.FieldCleared(oauthapp.FieldDeletedAt) {
-		fields = append(fields, oauthapp.FieldDeletedAt)
 	}
 	return fields
 }
@@ -17767,6 +17767,9 @@ func (m *OAuthAppMutation) ClearField(name string) error {
 	case oauthapp.FieldOrganizationID:
 		m.ClearOrganizationID()
 		return nil
+	case oauthapp.FieldDeletedAt:
+		m.ClearDeletedAt()
+		return nil
 	case oauthapp.FieldDescription:
 		m.ClearDescription()
 		return nil
@@ -17782,9 +17785,6 @@ func (m *OAuthAppMutation) ClearField(name string) error {
 	case oauthapp.FieldTokenEndpointAuthMethod:
 		m.ClearTokenEndpointAuthMethod()
 		return nil
-	case oauthapp.FieldDeletedAt:
-		m.ClearDeletedAt()
-		return nil
 	}
 	return fmt.Errorf("unknown OAuthApp nullable field %s", name)
 }
@@ -17795,6 +17795,15 @@ func (m *OAuthAppMutation) ResetField(name string) error {
 	switch name {
 	case oauthapp.FieldOrganizationID:
 		m.ResetOrganizationID()
+		return nil
+	case oauthapp.FieldCreatedAt:
+		m.ResetCreatedAt()
+		return nil
+	case oauthapp.FieldUpdatedAt:
+		m.ResetUpdatedAt()
+		return nil
+	case oauthapp.FieldDeletedAt:
+		m.ResetDeletedAt()
 		return nil
 	case oauthapp.FieldName:
 		m.ResetName()
@@ -17822,15 +17831,6 @@ func (m *OAuthAppMutation) ResetField(name string) error {
 		return nil
 	case oauthapp.FieldTokenEndpointAuthMethod:
 		m.ResetTokenEndpointAuthMethod()
-		return nil
-	case oauthapp.FieldCreatedAt:
-		m.ResetCreatedAt()
-		return nil
-	case oauthapp.FieldUpdatedAt:
-		m.ResetUpdatedAt()
-		return nil
-	case oauthapp.FieldDeletedAt:
-		m.ResetDeletedAt()
 		return nil
 	}
 	return fmt.Errorf("unknown OAuthApp field %s", name)
@@ -17988,6 +17988,8 @@ type OAuthAuthorizationMutation struct {
 	op                    Op
 	typ                   string
 	id                    *string
+	created_at            *time.Time
+	updated_at            *time.Time
 	access_token          *string
 	authorization_code    *string
 	code_expires_at       *time.Time
@@ -17995,8 +17997,6 @@ type OAuthAuthorizationMutation struct {
 	code_challenge_method *string
 	redirect_uri          *string
 	revoked_at            *time.Time
-	created_at            *time.Time
-	updated_at            *time.Time
 	clearedFields         map[string]struct{}
 	oauthApp              *string
 	clearedoauthApp       bool
@@ -18113,6 +18113,114 @@ func (m *OAuthAuthorizationMutation) IDs(ctx context.Context) ([]string, error) 
 	}
 }
 
+// SetOrganizationID sets the "organization_id" field.
+func (m *OAuthAuthorizationMutation) SetOrganizationID(s string) {
+	m.organization = &s
+}
+
+// OrganizationID returns the value of the "organization_id" field in the mutation.
+func (m *OAuthAuthorizationMutation) OrganizationID() (r string, exists bool) {
+	v := m.organization
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldOrganizationID returns the old "organization_id" field's value of the OAuthAuthorization entity.
+// If the OAuthAuthorization object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *OAuthAuthorizationMutation) OldOrganizationID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldOrganizationID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldOrganizationID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldOrganizationID: %w", err)
+	}
+	return oldValue.OrganizationID, nil
+}
+
+// ResetOrganizationID resets all changes to the "organization_id" field.
+func (m *OAuthAuthorizationMutation) ResetOrganizationID() {
+	m.organization = nil
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (m *OAuthAuthorizationMutation) SetCreatedAt(t time.Time) {
+	m.created_at = &t
+}
+
+// CreatedAt returns the value of the "created_at" field in the mutation.
+func (m *OAuthAuthorizationMutation) CreatedAt() (r time.Time, exists bool) {
+	v := m.created_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCreatedAt returns the old "created_at" field's value of the OAuthAuthorization entity.
+// If the OAuthAuthorization object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *OAuthAuthorizationMutation) OldCreatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCreatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCreatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCreatedAt: %w", err)
+	}
+	return oldValue.CreatedAt, nil
+}
+
+// ResetCreatedAt resets all changes to the "created_at" field.
+func (m *OAuthAuthorizationMutation) ResetCreatedAt() {
+	m.created_at = nil
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (m *OAuthAuthorizationMutation) SetUpdatedAt(t time.Time) {
+	m.updated_at = &t
+}
+
+// UpdatedAt returns the value of the "updated_at" field in the mutation.
+func (m *OAuthAuthorizationMutation) UpdatedAt() (r time.Time, exists bool) {
+	v := m.updated_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldUpdatedAt returns the old "updated_at" field's value of the OAuthAuthorization entity.
+// If the OAuthAuthorization object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *OAuthAuthorizationMutation) OldUpdatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldUpdatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldUpdatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldUpdatedAt: %w", err)
+	}
+	return oldValue.UpdatedAt, nil
+}
+
+// ResetUpdatedAt resets all changes to the "updated_at" field.
+func (m *OAuthAuthorizationMutation) ResetUpdatedAt() {
+	m.updated_at = nil
+}
+
 // SetOauthAppID sets the "oauth_app_id" field.
 func (m *OAuthAuthorizationMutation) SetOauthAppID(s string) {
 	m.oauthApp = &s
@@ -18183,42 +18291,6 @@ func (m *OAuthAuthorizationMutation) OldUserID(ctx context.Context) (v string, e
 // ResetUserID resets all changes to the "user_id" field.
 func (m *OAuthAuthorizationMutation) ResetUserID() {
 	m.user = nil
-}
-
-// SetOrganizationID sets the "organization_id" field.
-func (m *OAuthAuthorizationMutation) SetOrganizationID(s string) {
-	m.organization = &s
-}
-
-// OrganizationID returns the value of the "organization_id" field in the mutation.
-func (m *OAuthAuthorizationMutation) OrganizationID() (r string, exists bool) {
-	v := m.organization
-	if v == nil {
-		return
-	}
-	return *v, true
-}
-
-// OldOrganizationID returns the old "organization_id" field's value of the OAuthAuthorization entity.
-// If the OAuthAuthorization object wasn't provided to the builder, the object is fetched from the database.
-// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *OAuthAuthorizationMutation) OldOrganizationID(ctx context.Context) (v string, err error) {
-	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldOrganizationID is only allowed on UpdateOne operations")
-	}
-	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldOrganizationID requires an ID field in the mutation")
-	}
-	oldValue, err := m.oldValue(ctx)
-	if err != nil {
-		return v, fmt.Errorf("querying old value for OldOrganizationID: %w", err)
-	}
-	return oldValue.OrganizationID, nil
-}
-
-// ResetOrganizationID resets all changes to the "organization_id" field.
-func (m *OAuthAuthorizationMutation) ResetOrganizationID() {
-	m.organization = nil
 }
 
 // SetAccessToken sets the "access_token" field.
@@ -18564,78 +18636,6 @@ func (m *OAuthAuthorizationMutation) ResetRevokedAt() {
 	delete(m.clearedFields, oauthauthorization.FieldRevokedAt)
 }
 
-// SetCreatedAt sets the "created_at" field.
-func (m *OAuthAuthorizationMutation) SetCreatedAt(t time.Time) {
-	m.created_at = &t
-}
-
-// CreatedAt returns the value of the "created_at" field in the mutation.
-func (m *OAuthAuthorizationMutation) CreatedAt() (r time.Time, exists bool) {
-	v := m.created_at
-	if v == nil {
-		return
-	}
-	return *v, true
-}
-
-// OldCreatedAt returns the old "created_at" field's value of the OAuthAuthorization entity.
-// If the OAuthAuthorization object wasn't provided to the builder, the object is fetched from the database.
-// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *OAuthAuthorizationMutation) OldCreatedAt(ctx context.Context) (v time.Time, err error) {
-	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldCreatedAt is only allowed on UpdateOne operations")
-	}
-	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldCreatedAt requires an ID field in the mutation")
-	}
-	oldValue, err := m.oldValue(ctx)
-	if err != nil {
-		return v, fmt.Errorf("querying old value for OldCreatedAt: %w", err)
-	}
-	return oldValue.CreatedAt, nil
-}
-
-// ResetCreatedAt resets all changes to the "created_at" field.
-func (m *OAuthAuthorizationMutation) ResetCreatedAt() {
-	m.created_at = nil
-}
-
-// SetUpdatedAt sets the "updated_at" field.
-func (m *OAuthAuthorizationMutation) SetUpdatedAt(t time.Time) {
-	m.updated_at = &t
-}
-
-// UpdatedAt returns the value of the "updated_at" field in the mutation.
-func (m *OAuthAuthorizationMutation) UpdatedAt() (r time.Time, exists bool) {
-	v := m.updated_at
-	if v == nil {
-		return
-	}
-	return *v, true
-}
-
-// OldUpdatedAt returns the old "updated_at" field's value of the OAuthAuthorization entity.
-// If the OAuthAuthorization object wasn't provided to the builder, the object is fetched from the database.
-// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *OAuthAuthorizationMutation) OldUpdatedAt(ctx context.Context) (v time.Time, err error) {
-	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldUpdatedAt is only allowed on UpdateOne operations")
-	}
-	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldUpdatedAt requires an ID field in the mutation")
-	}
-	oldValue, err := m.oldValue(ctx)
-	if err != nil {
-		return v, fmt.Errorf("querying old value for OldUpdatedAt: %w", err)
-	}
-	return oldValue.UpdatedAt, nil
-}
-
-// ResetUpdatedAt resets all changes to the "updated_at" field.
-func (m *OAuthAuthorizationMutation) ResetUpdatedAt() {
-	m.updated_at = nil
-}
-
 // ClearOauthApp clears the "oauthApp" edge to the OAuthApp entity.
 func (m *OAuthAuthorizationMutation) ClearOauthApp() {
 	m.clearedoauthApp = true
@@ -18752,14 +18752,20 @@ func (m *OAuthAuthorizationMutation) Type() string {
 // AddedFields().
 func (m *OAuthAuthorizationMutation) Fields() []string {
 	fields := make([]string, 0, 12)
+	if m.organization != nil {
+		fields = append(fields, oauthauthorization.FieldOrganizationID)
+	}
+	if m.created_at != nil {
+		fields = append(fields, oauthauthorization.FieldCreatedAt)
+	}
+	if m.updated_at != nil {
+		fields = append(fields, oauthauthorization.FieldUpdatedAt)
+	}
 	if m.oauthApp != nil {
 		fields = append(fields, oauthauthorization.FieldOauthAppID)
 	}
 	if m.user != nil {
 		fields = append(fields, oauthauthorization.FieldUserID)
-	}
-	if m.organization != nil {
-		fields = append(fields, oauthauthorization.FieldOrganizationID)
 	}
 	if m.access_token != nil {
 		fields = append(fields, oauthauthorization.FieldAccessToken)
@@ -18782,12 +18788,6 @@ func (m *OAuthAuthorizationMutation) Fields() []string {
 	if m.revoked_at != nil {
 		fields = append(fields, oauthauthorization.FieldRevokedAt)
 	}
-	if m.created_at != nil {
-		fields = append(fields, oauthauthorization.FieldCreatedAt)
-	}
-	if m.updated_at != nil {
-		fields = append(fields, oauthauthorization.FieldUpdatedAt)
-	}
 	return fields
 }
 
@@ -18796,12 +18796,16 @@ func (m *OAuthAuthorizationMutation) Fields() []string {
 // schema.
 func (m *OAuthAuthorizationMutation) Field(name string) (ent.Value, bool) {
 	switch name {
+	case oauthauthorization.FieldOrganizationID:
+		return m.OrganizationID()
+	case oauthauthorization.FieldCreatedAt:
+		return m.CreatedAt()
+	case oauthauthorization.FieldUpdatedAt:
+		return m.UpdatedAt()
 	case oauthauthorization.FieldOauthAppID:
 		return m.OauthAppID()
 	case oauthauthorization.FieldUserID:
 		return m.UserID()
-	case oauthauthorization.FieldOrganizationID:
-		return m.OrganizationID()
 	case oauthauthorization.FieldAccessToken:
 		return m.AccessToken()
 	case oauthauthorization.FieldAuthorizationCode:
@@ -18816,10 +18820,6 @@ func (m *OAuthAuthorizationMutation) Field(name string) (ent.Value, bool) {
 		return m.RedirectURI()
 	case oauthauthorization.FieldRevokedAt:
 		return m.RevokedAt()
-	case oauthauthorization.FieldCreatedAt:
-		return m.CreatedAt()
-	case oauthauthorization.FieldUpdatedAt:
-		return m.UpdatedAt()
 	}
 	return nil, false
 }
@@ -18829,12 +18829,16 @@ func (m *OAuthAuthorizationMutation) Field(name string) (ent.Value, bool) {
 // database failed.
 func (m *OAuthAuthorizationMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
 	switch name {
+	case oauthauthorization.FieldOrganizationID:
+		return m.OldOrganizationID(ctx)
+	case oauthauthorization.FieldCreatedAt:
+		return m.OldCreatedAt(ctx)
+	case oauthauthorization.FieldUpdatedAt:
+		return m.OldUpdatedAt(ctx)
 	case oauthauthorization.FieldOauthAppID:
 		return m.OldOauthAppID(ctx)
 	case oauthauthorization.FieldUserID:
 		return m.OldUserID(ctx)
-	case oauthauthorization.FieldOrganizationID:
-		return m.OldOrganizationID(ctx)
 	case oauthauthorization.FieldAccessToken:
 		return m.OldAccessToken(ctx)
 	case oauthauthorization.FieldAuthorizationCode:
@@ -18849,10 +18853,6 @@ func (m *OAuthAuthorizationMutation) OldField(ctx context.Context, name string) 
 		return m.OldRedirectURI(ctx)
 	case oauthauthorization.FieldRevokedAt:
 		return m.OldRevokedAt(ctx)
-	case oauthauthorization.FieldCreatedAt:
-		return m.OldCreatedAt(ctx)
-	case oauthauthorization.FieldUpdatedAt:
-		return m.OldUpdatedAt(ctx)
 	}
 	return nil, fmt.Errorf("unknown OAuthAuthorization field %s", name)
 }
@@ -18862,6 +18862,27 @@ func (m *OAuthAuthorizationMutation) OldField(ctx context.Context, name string) 
 // type.
 func (m *OAuthAuthorizationMutation) SetField(name string, value ent.Value) error {
 	switch name {
+	case oauthauthorization.FieldOrganizationID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetOrganizationID(v)
+		return nil
+	case oauthauthorization.FieldCreatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCreatedAt(v)
+		return nil
+	case oauthauthorization.FieldUpdatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetUpdatedAt(v)
+		return nil
 	case oauthauthorization.FieldOauthAppID:
 		v, ok := value.(string)
 		if !ok {
@@ -18875,13 +18896,6 @@ func (m *OAuthAuthorizationMutation) SetField(name string, value ent.Value) erro
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetUserID(v)
-		return nil
-	case oauthauthorization.FieldOrganizationID:
-		v, ok := value.(string)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.SetOrganizationID(v)
 		return nil
 	case oauthauthorization.FieldAccessToken:
 		v, ok := value.(string)
@@ -18931,20 +18945,6 @@ func (m *OAuthAuthorizationMutation) SetField(name string, value ent.Value) erro
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetRevokedAt(v)
-		return nil
-	case oauthauthorization.FieldCreatedAt:
-		v, ok := value.(time.Time)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.SetCreatedAt(v)
-		return nil
-	case oauthauthorization.FieldUpdatedAt:
-		v, ok := value.(time.Time)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.SetUpdatedAt(v)
 		return nil
 	}
 	return fmt.Errorf("unknown OAuthAuthorization field %s", name)
@@ -19040,14 +19040,20 @@ func (m *OAuthAuthorizationMutation) ClearField(name string) error {
 // It returns an error if the field is not defined in the schema.
 func (m *OAuthAuthorizationMutation) ResetField(name string) error {
 	switch name {
+	case oauthauthorization.FieldOrganizationID:
+		m.ResetOrganizationID()
+		return nil
+	case oauthauthorization.FieldCreatedAt:
+		m.ResetCreatedAt()
+		return nil
+	case oauthauthorization.FieldUpdatedAt:
+		m.ResetUpdatedAt()
+		return nil
 	case oauthauthorization.FieldOauthAppID:
 		m.ResetOauthAppID()
 		return nil
 	case oauthauthorization.FieldUserID:
 		m.ResetUserID()
-		return nil
-	case oauthauthorization.FieldOrganizationID:
-		m.ResetOrganizationID()
 		return nil
 	case oauthauthorization.FieldAccessToken:
 		m.ResetAccessToken()
@@ -19069,12 +19075,6 @@ func (m *OAuthAuthorizationMutation) ResetField(name string) error {
 		return nil
 	case oauthauthorization.FieldRevokedAt:
 		m.ResetRevokedAt()
-		return nil
-	case oauthauthorization.FieldCreatedAt:
-		m.ResetCreatedAt()
-		return nil
-	case oauthauthorization.FieldUpdatedAt:
-		m.ResetUpdatedAt()
 		return nil
 	}
 	return fmt.Errorf("unknown OAuthAuthorization field %s", name)
@@ -22123,14 +22123,14 @@ type OrganizationMutation struct {
 	op                         Op
 	typ                        string
 	id                         *string
+	created_at                 *time.Time
+	updated_at                 *time.Time
+	deleted_at                 *time.Time
 	name                       *string
 	description                *string
 	api_key                    *string
 	payment_id                 *string
 	streak_since               *time.Time
-	created_at                 *time.Time
-	updated_at                 *time.Time
-	deleted_at                 *time.Time
 	allow_trial                *bool
 	is_trailing                *bool
 	shortlink                  *organization.Shortlink
@@ -22313,6 +22313,127 @@ func (m *OrganizationMutation) IDs(ctx context.Context) ([]string, error) {
 	default:
 		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
 	}
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (m *OrganizationMutation) SetCreatedAt(t time.Time) {
+	m.created_at = &t
+}
+
+// CreatedAt returns the value of the "created_at" field in the mutation.
+func (m *OrganizationMutation) CreatedAt() (r time.Time, exists bool) {
+	v := m.created_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCreatedAt returns the old "created_at" field's value of the Organization entity.
+// If the Organization object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *OrganizationMutation) OldCreatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCreatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCreatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCreatedAt: %w", err)
+	}
+	return oldValue.CreatedAt, nil
+}
+
+// ResetCreatedAt resets all changes to the "created_at" field.
+func (m *OrganizationMutation) ResetCreatedAt() {
+	m.created_at = nil
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (m *OrganizationMutation) SetUpdatedAt(t time.Time) {
+	m.updated_at = &t
+}
+
+// UpdatedAt returns the value of the "updated_at" field in the mutation.
+func (m *OrganizationMutation) UpdatedAt() (r time.Time, exists bool) {
+	v := m.updated_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldUpdatedAt returns the old "updated_at" field's value of the Organization entity.
+// If the Organization object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *OrganizationMutation) OldUpdatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldUpdatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldUpdatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldUpdatedAt: %w", err)
+	}
+	return oldValue.UpdatedAt, nil
+}
+
+// ResetUpdatedAt resets all changes to the "updated_at" field.
+func (m *OrganizationMutation) ResetUpdatedAt() {
+	m.updated_at = nil
+}
+
+// SetDeletedAt sets the "deleted_at" field.
+func (m *OrganizationMutation) SetDeletedAt(t time.Time) {
+	m.deleted_at = &t
+}
+
+// DeletedAt returns the value of the "deleted_at" field in the mutation.
+func (m *OrganizationMutation) DeletedAt() (r time.Time, exists bool) {
+	v := m.deleted_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldDeletedAt returns the old "deleted_at" field's value of the Organization entity.
+// If the Organization object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *OrganizationMutation) OldDeletedAt(ctx context.Context) (v *time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldDeletedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldDeletedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDeletedAt: %w", err)
+	}
+	return oldValue.DeletedAt, nil
+}
+
+// ClearDeletedAt clears the value of the "deleted_at" field.
+func (m *OrganizationMutation) ClearDeletedAt() {
+	m.deleted_at = nil
+	m.clearedFields[organization.FieldDeletedAt] = struct{}{}
+}
+
+// DeletedAtCleared returns if the "deleted_at" field was cleared in this mutation.
+func (m *OrganizationMutation) DeletedAtCleared() bool {
+	_, ok := m.clearedFields[organization.FieldDeletedAt]
+	return ok
+}
+
+// ResetDeletedAt resets all changes to the "deleted_at" field.
+func (m *OrganizationMutation) ResetDeletedAt() {
+	m.deleted_at = nil
+	delete(m.clearedFields, organization.FieldDeletedAt)
 }
 
 // SetName sets the "name" field.
@@ -22545,127 +22666,6 @@ func (m *OrganizationMutation) StreakSinceCleared() bool {
 func (m *OrganizationMutation) ResetStreakSince() {
 	m.streak_since = nil
 	delete(m.clearedFields, organization.FieldStreakSince)
-}
-
-// SetCreatedAt sets the "created_at" field.
-func (m *OrganizationMutation) SetCreatedAt(t time.Time) {
-	m.created_at = &t
-}
-
-// CreatedAt returns the value of the "created_at" field in the mutation.
-func (m *OrganizationMutation) CreatedAt() (r time.Time, exists bool) {
-	v := m.created_at
-	if v == nil {
-		return
-	}
-	return *v, true
-}
-
-// OldCreatedAt returns the old "created_at" field's value of the Organization entity.
-// If the Organization object wasn't provided to the builder, the object is fetched from the database.
-// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *OrganizationMutation) OldCreatedAt(ctx context.Context) (v time.Time, err error) {
-	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldCreatedAt is only allowed on UpdateOne operations")
-	}
-	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldCreatedAt requires an ID field in the mutation")
-	}
-	oldValue, err := m.oldValue(ctx)
-	if err != nil {
-		return v, fmt.Errorf("querying old value for OldCreatedAt: %w", err)
-	}
-	return oldValue.CreatedAt, nil
-}
-
-// ResetCreatedAt resets all changes to the "created_at" field.
-func (m *OrganizationMutation) ResetCreatedAt() {
-	m.created_at = nil
-}
-
-// SetUpdatedAt sets the "updated_at" field.
-func (m *OrganizationMutation) SetUpdatedAt(t time.Time) {
-	m.updated_at = &t
-}
-
-// UpdatedAt returns the value of the "updated_at" field in the mutation.
-func (m *OrganizationMutation) UpdatedAt() (r time.Time, exists bool) {
-	v := m.updated_at
-	if v == nil {
-		return
-	}
-	return *v, true
-}
-
-// OldUpdatedAt returns the old "updated_at" field's value of the Organization entity.
-// If the Organization object wasn't provided to the builder, the object is fetched from the database.
-// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *OrganizationMutation) OldUpdatedAt(ctx context.Context) (v time.Time, err error) {
-	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldUpdatedAt is only allowed on UpdateOne operations")
-	}
-	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldUpdatedAt requires an ID field in the mutation")
-	}
-	oldValue, err := m.oldValue(ctx)
-	if err != nil {
-		return v, fmt.Errorf("querying old value for OldUpdatedAt: %w", err)
-	}
-	return oldValue.UpdatedAt, nil
-}
-
-// ResetUpdatedAt resets all changes to the "updated_at" field.
-func (m *OrganizationMutation) ResetUpdatedAt() {
-	m.updated_at = nil
-}
-
-// SetDeletedAt sets the "deleted_at" field.
-func (m *OrganizationMutation) SetDeletedAt(t time.Time) {
-	m.deleted_at = &t
-}
-
-// DeletedAt returns the value of the "deleted_at" field in the mutation.
-func (m *OrganizationMutation) DeletedAt() (r time.Time, exists bool) {
-	v := m.deleted_at
-	if v == nil {
-		return
-	}
-	return *v, true
-}
-
-// OldDeletedAt returns the old "deleted_at" field's value of the Organization entity.
-// If the Organization object wasn't provided to the builder, the object is fetched from the database.
-// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *OrganizationMutation) OldDeletedAt(ctx context.Context) (v *time.Time, err error) {
-	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldDeletedAt is only allowed on UpdateOne operations")
-	}
-	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldDeletedAt requires an ID field in the mutation")
-	}
-	oldValue, err := m.oldValue(ctx)
-	if err != nil {
-		return v, fmt.Errorf("querying old value for OldDeletedAt: %w", err)
-	}
-	return oldValue.DeletedAt, nil
-}
-
-// ClearDeletedAt clears the value of the "deleted_at" field.
-func (m *OrganizationMutation) ClearDeletedAt() {
-	m.deleted_at = nil
-	m.clearedFields[organization.FieldDeletedAt] = struct{}{}
-}
-
-// DeletedAtCleared returns if the "deleted_at" field was cleared in this mutation.
-func (m *OrganizationMutation) DeletedAtCleared() bool {
-	_, ok := m.clearedFields[organization.FieldDeletedAt]
-	return ok
-}
-
-// ResetDeletedAt resets all changes to the "deleted_at" field.
-func (m *OrganizationMutation) ResetDeletedAt() {
-	m.deleted_at = nil
-	delete(m.clearedFields, organization.FieldDeletedAt)
 }
 
 // SetAllowTrial sets the "allow_trial" field.
@@ -24092,6 +24092,15 @@ func (m *OrganizationMutation) Type() string {
 // AddedFields().
 func (m *OrganizationMutation) Fields() []string {
 	fields := make([]string, 0, 11)
+	if m.created_at != nil {
+		fields = append(fields, organization.FieldCreatedAt)
+	}
+	if m.updated_at != nil {
+		fields = append(fields, organization.FieldUpdatedAt)
+	}
+	if m.deleted_at != nil {
+		fields = append(fields, organization.FieldDeletedAt)
+	}
 	if m.name != nil {
 		fields = append(fields, organization.FieldName)
 	}
@@ -24106,15 +24115,6 @@ func (m *OrganizationMutation) Fields() []string {
 	}
 	if m.streak_since != nil {
 		fields = append(fields, organization.FieldStreakSince)
-	}
-	if m.created_at != nil {
-		fields = append(fields, organization.FieldCreatedAt)
-	}
-	if m.updated_at != nil {
-		fields = append(fields, organization.FieldUpdatedAt)
-	}
-	if m.deleted_at != nil {
-		fields = append(fields, organization.FieldDeletedAt)
 	}
 	if m.allow_trial != nil {
 		fields = append(fields, organization.FieldAllowTrial)
@@ -24133,6 +24133,12 @@ func (m *OrganizationMutation) Fields() []string {
 // schema.
 func (m *OrganizationMutation) Field(name string) (ent.Value, bool) {
 	switch name {
+	case organization.FieldCreatedAt:
+		return m.CreatedAt()
+	case organization.FieldUpdatedAt:
+		return m.UpdatedAt()
+	case organization.FieldDeletedAt:
+		return m.DeletedAt()
 	case organization.FieldName:
 		return m.Name()
 	case organization.FieldDescription:
@@ -24143,12 +24149,6 @@ func (m *OrganizationMutation) Field(name string) (ent.Value, bool) {
 		return m.PaymentID()
 	case organization.FieldStreakSince:
 		return m.StreakSince()
-	case organization.FieldCreatedAt:
-		return m.CreatedAt()
-	case organization.FieldUpdatedAt:
-		return m.UpdatedAt()
-	case organization.FieldDeletedAt:
-		return m.DeletedAt()
 	case organization.FieldAllowTrial:
 		return m.AllowTrial()
 	case organization.FieldIsTrailing:
@@ -24164,6 +24164,12 @@ func (m *OrganizationMutation) Field(name string) (ent.Value, bool) {
 // database failed.
 func (m *OrganizationMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
 	switch name {
+	case organization.FieldCreatedAt:
+		return m.OldCreatedAt(ctx)
+	case organization.FieldUpdatedAt:
+		return m.OldUpdatedAt(ctx)
+	case organization.FieldDeletedAt:
+		return m.OldDeletedAt(ctx)
 	case organization.FieldName:
 		return m.OldName(ctx)
 	case organization.FieldDescription:
@@ -24174,12 +24180,6 @@ func (m *OrganizationMutation) OldField(ctx context.Context, name string) (ent.V
 		return m.OldPaymentID(ctx)
 	case organization.FieldStreakSince:
 		return m.OldStreakSince(ctx)
-	case organization.FieldCreatedAt:
-		return m.OldCreatedAt(ctx)
-	case organization.FieldUpdatedAt:
-		return m.OldUpdatedAt(ctx)
-	case organization.FieldDeletedAt:
-		return m.OldDeletedAt(ctx)
 	case organization.FieldAllowTrial:
 		return m.OldAllowTrial(ctx)
 	case organization.FieldIsTrailing:
@@ -24195,6 +24195,27 @@ func (m *OrganizationMutation) OldField(ctx context.Context, name string) (ent.V
 // type.
 func (m *OrganizationMutation) SetField(name string, value ent.Value) error {
 	switch name {
+	case organization.FieldCreatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCreatedAt(v)
+		return nil
+	case organization.FieldUpdatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetUpdatedAt(v)
+		return nil
+	case organization.FieldDeletedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDeletedAt(v)
+		return nil
 	case organization.FieldName:
 		v, ok := value.(string)
 		if !ok {
@@ -24229,27 +24250,6 @@ func (m *OrganizationMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetStreakSince(v)
-		return nil
-	case organization.FieldCreatedAt:
-		v, ok := value.(time.Time)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.SetCreatedAt(v)
-		return nil
-	case organization.FieldUpdatedAt:
-		v, ok := value.(time.Time)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.SetUpdatedAt(v)
-		return nil
-	case organization.FieldDeletedAt:
-		v, ok := value.(time.Time)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.SetDeletedAt(v)
 		return nil
 	case organization.FieldAllowTrial:
 		v, ok := value.(bool)
@@ -24302,6 +24302,9 @@ func (m *OrganizationMutation) AddField(name string, value ent.Value) error {
 // mutation.
 func (m *OrganizationMutation) ClearedFields() []string {
 	var fields []string
+	if m.FieldCleared(organization.FieldDeletedAt) {
+		fields = append(fields, organization.FieldDeletedAt)
+	}
 	if m.FieldCleared(organization.FieldDescription) {
 		fields = append(fields, organization.FieldDescription)
 	}
@@ -24313,9 +24316,6 @@ func (m *OrganizationMutation) ClearedFields() []string {
 	}
 	if m.FieldCleared(organization.FieldStreakSince) {
 		fields = append(fields, organization.FieldStreakSince)
-	}
-	if m.FieldCleared(organization.FieldDeletedAt) {
-		fields = append(fields, organization.FieldDeletedAt)
 	}
 	return fields
 }
@@ -24331,6 +24331,9 @@ func (m *OrganizationMutation) FieldCleared(name string) bool {
 // error if the field is not defined in the schema.
 func (m *OrganizationMutation) ClearField(name string) error {
 	switch name {
+	case organization.FieldDeletedAt:
+		m.ClearDeletedAt()
+		return nil
 	case organization.FieldDescription:
 		m.ClearDescription()
 		return nil
@@ -24343,9 +24346,6 @@ func (m *OrganizationMutation) ClearField(name string) error {
 	case organization.FieldStreakSince:
 		m.ClearStreakSince()
 		return nil
-	case organization.FieldDeletedAt:
-		m.ClearDeletedAt()
-		return nil
 	}
 	return fmt.Errorf("unknown Organization nullable field %s", name)
 }
@@ -24354,6 +24354,15 @@ func (m *OrganizationMutation) ClearField(name string) error {
 // It returns an error if the field is not defined in the schema.
 func (m *OrganizationMutation) ResetField(name string) error {
 	switch name {
+	case organization.FieldCreatedAt:
+		m.ResetCreatedAt()
+		return nil
+	case organization.FieldUpdatedAt:
+		m.ResetUpdatedAt()
+		return nil
+	case organization.FieldDeletedAt:
+		m.ResetDeletedAt()
+		return nil
 	case organization.FieldName:
 		m.ResetName()
 		return nil
@@ -24368,15 +24377,6 @@ func (m *OrganizationMutation) ResetField(name string) error {
 		return nil
 	case organization.FieldStreakSince:
 		m.ResetStreakSince()
-		return nil
-	case organization.FieldCreatedAt:
-		m.ResetCreatedAt()
-		return nil
-	case organization.FieldUpdatedAt:
-		m.ResetUpdatedAt()
-		return nil
-	case organization.FieldDeletedAt:
-		m.ResetDeletedAt()
 		return nil
 	case organization.FieldAllowTrial:
 		m.ResetAllowTrial()
@@ -27181,6 +27181,9 @@ type PostMutation struct {
 	op                              Op
 	typ                             string
 	id                              *string
+	created_at                      *time.Time
+	updated_at                      *time.Time
+	deleted_at                      *time.Time
 	state                           *post.State
 	publish_date                    *time.Time
 	content                         *string
@@ -27199,9 +27202,6 @@ type PostMutation struct {
 	interval_in_days                *int
 	addinterval_in_days             *int
 	error                           *string
-	created_at                      *time.Time
-	updated_at                      *time.Time
-	deleted_at                      *time.Time
 	clearedFields                   map[string]struct{}
 	comments                        map[string]struct{}
 	removedcomments                 map[string]struct{}
@@ -27339,6 +27339,163 @@ func (m *PostMutation) IDs(ctx context.Context) ([]string, error) {
 	}
 }
 
+// SetOrganizationID sets the "organization_id" field.
+func (m *PostMutation) SetOrganizationID(s string) {
+	m.organization = &s
+}
+
+// OrganizationID returns the value of the "organization_id" field in the mutation.
+func (m *PostMutation) OrganizationID() (r string, exists bool) {
+	v := m.organization
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldOrganizationID returns the old "organization_id" field's value of the Post entity.
+// If the Post object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PostMutation) OldOrganizationID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldOrganizationID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldOrganizationID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldOrganizationID: %w", err)
+	}
+	return oldValue.OrganizationID, nil
+}
+
+// ResetOrganizationID resets all changes to the "organization_id" field.
+func (m *PostMutation) ResetOrganizationID() {
+	m.organization = nil
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (m *PostMutation) SetCreatedAt(t time.Time) {
+	m.created_at = &t
+}
+
+// CreatedAt returns the value of the "created_at" field in the mutation.
+func (m *PostMutation) CreatedAt() (r time.Time, exists bool) {
+	v := m.created_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCreatedAt returns the old "created_at" field's value of the Post entity.
+// If the Post object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PostMutation) OldCreatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCreatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCreatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCreatedAt: %w", err)
+	}
+	return oldValue.CreatedAt, nil
+}
+
+// ResetCreatedAt resets all changes to the "created_at" field.
+func (m *PostMutation) ResetCreatedAt() {
+	m.created_at = nil
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (m *PostMutation) SetUpdatedAt(t time.Time) {
+	m.updated_at = &t
+}
+
+// UpdatedAt returns the value of the "updated_at" field in the mutation.
+func (m *PostMutation) UpdatedAt() (r time.Time, exists bool) {
+	v := m.updated_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldUpdatedAt returns the old "updated_at" field's value of the Post entity.
+// If the Post object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PostMutation) OldUpdatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldUpdatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldUpdatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldUpdatedAt: %w", err)
+	}
+	return oldValue.UpdatedAt, nil
+}
+
+// ResetUpdatedAt resets all changes to the "updated_at" field.
+func (m *PostMutation) ResetUpdatedAt() {
+	m.updated_at = nil
+}
+
+// SetDeletedAt sets the "deleted_at" field.
+func (m *PostMutation) SetDeletedAt(t time.Time) {
+	m.deleted_at = &t
+}
+
+// DeletedAt returns the value of the "deleted_at" field in the mutation.
+func (m *PostMutation) DeletedAt() (r time.Time, exists bool) {
+	v := m.deleted_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldDeletedAt returns the old "deleted_at" field's value of the Post entity.
+// If the Post object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PostMutation) OldDeletedAt(ctx context.Context) (v *time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldDeletedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldDeletedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDeletedAt: %w", err)
+	}
+	return oldValue.DeletedAt, nil
+}
+
+// ClearDeletedAt clears the value of the "deleted_at" field.
+func (m *PostMutation) ClearDeletedAt() {
+	m.deleted_at = nil
+	m.clearedFields[post.FieldDeletedAt] = struct{}{}
+}
+
+// DeletedAtCleared returns if the "deleted_at" field was cleared in this mutation.
+func (m *PostMutation) DeletedAtCleared() bool {
+	_, ok := m.clearedFields[post.FieldDeletedAt]
+	return ok
+}
+
+// ResetDeletedAt resets all changes to the "deleted_at" field.
+func (m *PostMutation) ResetDeletedAt() {
+	m.deleted_at = nil
+	delete(m.clearedFields, post.FieldDeletedAt)
+}
+
 // SetState sets the "state" field.
 func (m *PostMutation) SetState(po post.State) {
 	m.state = &po
@@ -27409,42 +27566,6 @@ func (m *PostMutation) OldPublishDate(ctx context.Context) (v time.Time, err err
 // ResetPublishDate resets all changes to the "publish_date" field.
 func (m *PostMutation) ResetPublishDate() {
 	m.publish_date = nil
-}
-
-// SetOrganizationID sets the "organization_id" field.
-func (m *PostMutation) SetOrganizationID(s string) {
-	m.organization = &s
-}
-
-// OrganizationID returns the value of the "organization_id" field in the mutation.
-func (m *PostMutation) OrganizationID() (r string, exists bool) {
-	v := m.organization
-	if v == nil {
-		return
-	}
-	return *v, true
-}
-
-// OldOrganizationID returns the old "organization_id" field's value of the Post entity.
-// If the Post object wasn't provided to the builder, the object is fetched from the database.
-// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *PostMutation) OldOrganizationID(ctx context.Context) (v string, err error) {
-	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldOrganizationID is only allowed on UpdateOne operations")
-	}
-	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldOrganizationID requires an ID field in the mutation")
-	}
-	oldValue, err := m.oldValue(ctx)
-	if err != nil {
-		return v, fmt.Errorf("querying old value for OldOrganizationID: %w", err)
-	}
-	return oldValue.OrganizationID, nil
-}
-
-// ResetOrganizationID resets all changes to the "organization_id" field.
-func (m *PostMutation) ResetOrganizationID() {
-	m.organization = nil
 }
 
 // SetIntegrationID sets the "integration_id" field.
@@ -28341,127 +28462,6 @@ func (m *PostMutation) ResetError() {
 	delete(m.clearedFields, post.FieldError)
 }
 
-// SetCreatedAt sets the "created_at" field.
-func (m *PostMutation) SetCreatedAt(t time.Time) {
-	m.created_at = &t
-}
-
-// CreatedAt returns the value of the "created_at" field in the mutation.
-func (m *PostMutation) CreatedAt() (r time.Time, exists bool) {
-	v := m.created_at
-	if v == nil {
-		return
-	}
-	return *v, true
-}
-
-// OldCreatedAt returns the old "created_at" field's value of the Post entity.
-// If the Post object wasn't provided to the builder, the object is fetched from the database.
-// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *PostMutation) OldCreatedAt(ctx context.Context) (v time.Time, err error) {
-	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldCreatedAt is only allowed on UpdateOne operations")
-	}
-	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldCreatedAt requires an ID field in the mutation")
-	}
-	oldValue, err := m.oldValue(ctx)
-	if err != nil {
-		return v, fmt.Errorf("querying old value for OldCreatedAt: %w", err)
-	}
-	return oldValue.CreatedAt, nil
-}
-
-// ResetCreatedAt resets all changes to the "created_at" field.
-func (m *PostMutation) ResetCreatedAt() {
-	m.created_at = nil
-}
-
-// SetUpdatedAt sets the "updated_at" field.
-func (m *PostMutation) SetUpdatedAt(t time.Time) {
-	m.updated_at = &t
-}
-
-// UpdatedAt returns the value of the "updated_at" field in the mutation.
-func (m *PostMutation) UpdatedAt() (r time.Time, exists bool) {
-	v := m.updated_at
-	if v == nil {
-		return
-	}
-	return *v, true
-}
-
-// OldUpdatedAt returns the old "updated_at" field's value of the Post entity.
-// If the Post object wasn't provided to the builder, the object is fetched from the database.
-// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *PostMutation) OldUpdatedAt(ctx context.Context) (v time.Time, err error) {
-	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldUpdatedAt is only allowed on UpdateOne operations")
-	}
-	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldUpdatedAt requires an ID field in the mutation")
-	}
-	oldValue, err := m.oldValue(ctx)
-	if err != nil {
-		return v, fmt.Errorf("querying old value for OldUpdatedAt: %w", err)
-	}
-	return oldValue.UpdatedAt, nil
-}
-
-// ResetUpdatedAt resets all changes to the "updated_at" field.
-func (m *PostMutation) ResetUpdatedAt() {
-	m.updated_at = nil
-}
-
-// SetDeletedAt sets the "deleted_at" field.
-func (m *PostMutation) SetDeletedAt(t time.Time) {
-	m.deleted_at = &t
-}
-
-// DeletedAt returns the value of the "deleted_at" field in the mutation.
-func (m *PostMutation) DeletedAt() (r time.Time, exists bool) {
-	v := m.deleted_at
-	if v == nil {
-		return
-	}
-	return *v, true
-}
-
-// OldDeletedAt returns the old "deleted_at" field's value of the Post entity.
-// If the Post object wasn't provided to the builder, the object is fetched from the database.
-// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *PostMutation) OldDeletedAt(ctx context.Context) (v *time.Time, err error) {
-	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldDeletedAt is only allowed on UpdateOne operations")
-	}
-	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldDeletedAt requires an ID field in the mutation")
-	}
-	oldValue, err := m.oldValue(ctx)
-	if err != nil {
-		return v, fmt.Errorf("querying old value for OldDeletedAt: %w", err)
-	}
-	return oldValue.DeletedAt, nil
-}
-
-// ClearDeletedAt clears the value of the "deleted_at" field.
-func (m *PostMutation) ClearDeletedAt() {
-	m.deleted_at = nil
-	m.clearedFields[post.FieldDeletedAt] = struct{}{}
-}
-
-// DeletedAtCleared returns if the "deleted_at" field was cleared in this mutation.
-func (m *PostMutation) DeletedAtCleared() bool {
-	_, ok := m.clearedFields[post.FieldDeletedAt]
-	return ok
-}
-
-// ResetDeletedAt resets all changes to the "deleted_at" field.
-func (m *PostMutation) ResetDeletedAt() {
-	m.deleted_at = nil
-	delete(m.clearedFields, post.FieldDeletedAt)
-}
-
 // AddCommentIDs adds the "comments" edge to the Comments entity by ids.
 func (m *PostMutation) AddCommentIDs(ids ...string) {
 	if m.comments == nil {
@@ -28929,14 +28929,23 @@ func (m *PostMutation) Type() string {
 // AddedFields().
 func (m *PostMutation) Fields() []string {
 	fields := make([]string, 0, 25)
+	if m.organization != nil {
+		fields = append(fields, post.FieldOrganizationID)
+	}
+	if m.created_at != nil {
+		fields = append(fields, post.FieldCreatedAt)
+	}
+	if m.updated_at != nil {
+		fields = append(fields, post.FieldUpdatedAt)
+	}
+	if m.deleted_at != nil {
+		fields = append(fields, post.FieldDeletedAt)
+	}
 	if m.state != nil {
 		fields = append(fields, post.FieldState)
 	}
 	if m.publish_date != nil {
 		fields = append(fields, post.FieldPublishDate)
-	}
-	if m.organization != nil {
-		fields = append(fields, post.FieldOrganizationID)
 	}
 	if m.integration != nil {
 		fields = append(fields, post.FieldIntegrationID)
@@ -28995,15 +29004,6 @@ func (m *PostMutation) Fields() []string {
 	if m.error != nil {
 		fields = append(fields, post.FieldError)
 	}
-	if m.created_at != nil {
-		fields = append(fields, post.FieldCreatedAt)
-	}
-	if m.updated_at != nil {
-		fields = append(fields, post.FieldUpdatedAt)
-	}
-	if m.deleted_at != nil {
-		fields = append(fields, post.FieldDeletedAt)
-	}
 	return fields
 }
 
@@ -29012,12 +29012,18 @@ func (m *PostMutation) Fields() []string {
 // schema.
 func (m *PostMutation) Field(name string) (ent.Value, bool) {
 	switch name {
+	case post.FieldOrganizationID:
+		return m.OrganizationID()
+	case post.FieldCreatedAt:
+		return m.CreatedAt()
+	case post.FieldUpdatedAt:
+		return m.UpdatedAt()
+	case post.FieldDeletedAt:
+		return m.DeletedAt()
 	case post.FieldState:
 		return m.State()
 	case post.FieldPublishDate:
 		return m.PublishDate()
-	case post.FieldOrganizationID:
-		return m.OrganizationID()
 	case post.FieldIntegrationID:
 		return m.IntegrationID()
 	case post.FieldContent:
@@ -29056,12 +29062,6 @@ func (m *PostMutation) Field(name string) (ent.Value, bool) {
 		return m.IntervalInDays()
 	case post.FieldError:
 		return m.Error()
-	case post.FieldCreatedAt:
-		return m.CreatedAt()
-	case post.FieldUpdatedAt:
-		return m.UpdatedAt()
-	case post.FieldDeletedAt:
-		return m.DeletedAt()
 	}
 	return nil, false
 }
@@ -29071,12 +29071,18 @@ func (m *PostMutation) Field(name string) (ent.Value, bool) {
 // database failed.
 func (m *PostMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
 	switch name {
+	case post.FieldOrganizationID:
+		return m.OldOrganizationID(ctx)
+	case post.FieldCreatedAt:
+		return m.OldCreatedAt(ctx)
+	case post.FieldUpdatedAt:
+		return m.OldUpdatedAt(ctx)
+	case post.FieldDeletedAt:
+		return m.OldDeletedAt(ctx)
 	case post.FieldState:
 		return m.OldState(ctx)
 	case post.FieldPublishDate:
 		return m.OldPublishDate(ctx)
-	case post.FieldOrganizationID:
-		return m.OldOrganizationID(ctx)
 	case post.FieldIntegrationID:
 		return m.OldIntegrationID(ctx)
 	case post.FieldContent:
@@ -29115,12 +29121,6 @@ func (m *PostMutation) OldField(ctx context.Context, name string) (ent.Value, er
 		return m.OldIntervalInDays(ctx)
 	case post.FieldError:
 		return m.OldError(ctx)
-	case post.FieldCreatedAt:
-		return m.OldCreatedAt(ctx)
-	case post.FieldUpdatedAt:
-		return m.OldUpdatedAt(ctx)
-	case post.FieldDeletedAt:
-		return m.OldDeletedAt(ctx)
 	}
 	return nil, fmt.Errorf("unknown Post field %s", name)
 }
@@ -29130,6 +29130,34 @@ func (m *PostMutation) OldField(ctx context.Context, name string) (ent.Value, er
 // type.
 func (m *PostMutation) SetField(name string, value ent.Value) error {
 	switch name {
+	case post.FieldOrganizationID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetOrganizationID(v)
+		return nil
+	case post.FieldCreatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCreatedAt(v)
+		return nil
+	case post.FieldUpdatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetUpdatedAt(v)
+		return nil
+	case post.FieldDeletedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDeletedAt(v)
+		return nil
 	case post.FieldState:
 		v, ok := value.(post.State)
 		if !ok {
@@ -29143,13 +29171,6 @@ func (m *PostMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetPublishDate(v)
-		return nil
-	case post.FieldOrganizationID:
-		v, ok := value.(string)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.SetOrganizationID(v)
 		return nil
 	case post.FieldIntegrationID:
 		v, ok := value.(string)
@@ -29284,27 +29305,6 @@ func (m *PostMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetError(v)
 		return nil
-	case post.FieldCreatedAt:
-		v, ok := value.(time.Time)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.SetCreatedAt(v)
-		return nil
-	case post.FieldUpdatedAt:
-		v, ok := value.(time.Time)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.SetUpdatedAt(v)
-		return nil
-	case post.FieldDeletedAt:
-		v, ok := value.(time.Time)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.SetDeletedAt(v)
-		return nil
 	}
 	return fmt.Errorf("unknown Post field %s", name)
 }
@@ -29362,6 +29362,9 @@ func (m *PostMutation) AddField(name string, value ent.Value) error {
 // mutation.
 func (m *PostMutation) ClearedFields() []string {
 	var fields []string
+	if m.FieldCleared(post.FieldDeletedAt) {
+		fields = append(fields, post.FieldDeletedAt)
+	}
 	if m.FieldCleared(post.FieldBatchID) {
 		fields = append(fields, post.FieldBatchID)
 	}
@@ -29401,9 +29404,6 @@ func (m *PostMutation) ClearedFields() []string {
 	if m.FieldCleared(post.FieldError) {
 		fields = append(fields, post.FieldError)
 	}
-	if m.FieldCleared(post.FieldDeletedAt) {
-		fields = append(fields, post.FieldDeletedAt)
-	}
 	return fields
 }
 
@@ -29418,6 +29418,9 @@ func (m *PostMutation) FieldCleared(name string) bool {
 // error if the field is not defined in the schema.
 func (m *PostMutation) ClearField(name string) error {
 	switch name {
+	case post.FieldDeletedAt:
+		m.ClearDeletedAt()
+		return nil
 	case post.FieldBatchID:
 		m.ClearBatchID()
 		return nil
@@ -29457,9 +29460,6 @@ func (m *PostMutation) ClearField(name string) error {
 	case post.FieldError:
 		m.ClearError()
 		return nil
-	case post.FieldDeletedAt:
-		m.ClearDeletedAt()
-		return nil
 	}
 	return fmt.Errorf("unknown Post nullable field %s", name)
 }
@@ -29468,14 +29468,23 @@ func (m *PostMutation) ClearField(name string) error {
 // It returns an error if the field is not defined in the schema.
 func (m *PostMutation) ResetField(name string) error {
 	switch name {
+	case post.FieldOrganizationID:
+		m.ResetOrganizationID()
+		return nil
+	case post.FieldCreatedAt:
+		m.ResetCreatedAt()
+		return nil
+	case post.FieldUpdatedAt:
+		m.ResetUpdatedAt()
+		return nil
+	case post.FieldDeletedAt:
+		m.ResetDeletedAt()
+		return nil
 	case post.FieldState:
 		m.ResetState()
 		return nil
 	case post.FieldPublishDate:
 		m.ResetPublishDate()
-		return nil
-	case post.FieldOrganizationID:
-		m.ResetOrganizationID()
 		return nil
 	case post.FieldIntegrationID:
 		m.ResetIntegrationID()
@@ -29533,15 +29542,6 @@ func (m *PostMutation) ResetField(name string) error {
 		return nil
 	case post.FieldError:
 		m.ResetError()
-		return nil
-	case post.FieldCreatedAt:
-		m.ResetCreatedAt()
-		return nil
-	case post.FieldUpdatedAt:
-		m.ResetUpdatedAt()
-		return nil
-	case post.FieldDeletedAt:
-		m.ResetDeletedAt()
 		return nil
 	}
 	return fmt.Errorf("unknown Post field %s", name)
@@ -34558,11 +34558,11 @@ type TagsMutation struct {
 	op                  Op
 	typ                 string
 	id                  *string
-	name                *string
-	color               *string
-	deleted_at          *time.Time
 	created_at          *time.Time
 	updated_at          *time.Time
+	deleted_at          *time.Time
+	name                *string
+	color               *string
 	clearedFields       map[string]struct{}
 	organization        *string
 	clearedorganization bool
@@ -34678,78 +34678,6 @@ func (m *TagsMutation) IDs(ctx context.Context) ([]string, error) {
 	}
 }
 
-// SetName sets the "name" field.
-func (m *TagsMutation) SetName(s string) {
-	m.name = &s
-}
-
-// Name returns the value of the "name" field in the mutation.
-func (m *TagsMutation) Name() (r string, exists bool) {
-	v := m.name
-	if v == nil {
-		return
-	}
-	return *v, true
-}
-
-// OldName returns the old "name" field's value of the Tags entity.
-// If the Tags object wasn't provided to the builder, the object is fetched from the database.
-// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *TagsMutation) OldName(ctx context.Context) (v string, err error) {
-	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldName is only allowed on UpdateOne operations")
-	}
-	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldName requires an ID field in the mutation")
-	}
-	oldValue, err := m.oldValue(ctx)
-	if err != nil {
-		return v, fmt.Errorf("querying old value for OldName: %w", err)
-	}
-	return oldValue.Name, nil
-}
-
-// ResetName resets all changes to the "name" field.
-func (m *TagsMutation) ResetName() {
-	m.name = nil
-}
-
-// SetColor sets the "color" field.
-func (m *TagsMutation) SetColor(s string) {
-	m.color = &s
-}
-
-// Color returns the value of the "color" field in the mutation.
-func (m *TagsMutation) Color() (r string, exists bool) {
-	v := m.color
-	if v == nil {
-		return
-	}
-	return *v, true
-}
-
-// OldColor returns the old "color" field's value of the Tags entity.
-// If the Tags object wasn't provided to the builder, the object is fetched from the database.
-// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *TagsMutation) OldColor(ctx context.Context) (v string, err error) {
-	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldColor is only allowed on UpdateOne operations")
-	}
-	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldColor requires an ID field in the mutation")
-	}
-	oldValue, err := m.oldValue(ctx)
-	if err != nil {
-		return v, fmt.Errorf("querying old value for OldColor: %w", err)
-	}
-	return oldValue.Color, nil
-}
-
-// ResetColor resets all changes to the "color" field.
-func (m *TagsMutation) ResetColor() {
-	m.color = nil
-}
-
 // SetOrgID sets the "org_id" field.
 func (m *TagsMutation) SetOrgID(s string) {
 	m.organization = &s
@@ -34784,55 +34712,6 @@ func (m *TagsMutation) OldOrgID(ctx context.Context) (v string, err error) {
 // ResetOrgID resets all changes to the "org_id" field.
 func (m *TagsMutation) ResetOrgID() {
 	m.organization = nil
-}
-
-// SetDeletedAt sets the "deleted_at" field.
-func (m *TagsMutation) SetDeletedAt(t time.Time) {
-	m.deleted_at = &t
-}
-
-// DeletedAt returns the value of the "deleted_at" field in the mutation.
-func (m *TagsMutation) DeletedAt() (r time.Time, exists bool) {
-	v := m.deleted_at
-	if v == nil {
-		return
-	}
-	return *v, true
-}
-
-// OldDeletedAt returns the old "deleted_at" field's value of the Tags entity.
-// If the Tags object wasn't provided to the builder, the object is fetched from the database.
-// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *TagsMutation) OldDeletedAt(ctx context.Context) (v *time.Time, err error) {
-	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldDeletedAt is only allowed on UpdateOne operations")
-	}
-	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldDeletedAt requires an ID field in the mutation")
-	}
-	oldValue, err := m.oldValue(ctx)
-	if err != nil {
-		return v, fmt.Errorf("querying old value for OldDeletedAt: %w", err)
-	}
-	return oldValue.DeletedAt, nil
-}
-
-// ClearDeletedAt clears the value of the "deleted_at" field.
-func (m *TagsMutation) ClearDeletedAt() {
-	m.deleted_at = nil
-	m.clearedFields[tags.FieldDeletedAt] = struct{}{}
-}
-
-// DeletedAtCleared returns if the "deleted_at" field was cleared in this mutation.
-func (m *TagsMutation) DeletedAtCleared() bool {
-	_, ok := m.clearedFields[tags.FieldDeletedAt]
-	return ok
-}
-
-// ResetDeletedAt resets all changes to the "deleted_at" field.
-func (m *TagsMutation) ResetDeletedAt() {
-	m.deleted_at = nil
-	delete(m.clearedFields, tags.FieldDeletedAt)
 }
 
 // SetCreatedAt sets the "created_at" field.
@@ -34905,6 +34784,127 @@ func (m *TagsMutation) OldUpdatedAt(ctx context.Context) (v time.Time, err error
 // ResetUpdatedAt resets all changes to the "updated_at" field.
 func (m *TagsMutation) ResetUpdatedAt() {
 	m.updated_at = nil
+}
+
+// SetDeletedAt sets the "deleted_at" field.
+func (m *TagsMutation) SetDeletedAt(t time.Time) {
+	m.deleted_at = &t
+}
+
+// DeletedAt returns the value of the "deleted_at" field in the mutation.
+func (m *TagsMutation) DeletedAt() (r time.Time, exists bool) {
+	v := m.deleted_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldDeletedAt returns the old "deleted_at" field's value of the Tags entity.
+// If the Tags object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *TagsMutation) OldDeletedAt(ctx context.Context) (v *time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldDeletedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldDeletedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDeletedAt: %w", err)
+	}
+	return oldValue.DeletedAt, nil
+}
+
+// ClearDeletedAt clears the value of the "deleted_at" field.
+func (m *TagsMutation) ClearDeletedAt() {
+	m.deleted_at = nil
+	m.clearedFields[tags.FieldDeletedAt] = struct{}{}
+}
+
+// DeletedAtCleared returns if the "deleted_at" field was cleared in this mutation.
+func (m *TagsMutation) DeletedAtCleared() bool {
+	_, ok := m.clearedFields[tags.FieldDeletedAt]
+	return ok
+}
+
+// ResetDeletedAt resets all changes to the "deleted_at" field.
+func (m *TagsMutation) ResetDeletedAt() {
+	m.deleted_at = nil
+	delete(m.clearedFields, tags.FieldDeletedAt)
+}
+
+// SetName sets the "name" field.
+func (m *TagsMutation) SetName(s string) {
+	m.name = &s
+}
+
+// Name returns the value of the "name" field in the mutation.
+func (m *TagsMutation) Name() (r string, exists bool) {
+	v := m.name
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldName returns the old "name" field's value of the Tags entity.
+// If the Tags object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *TagsMutation) OldName(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldName is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldName requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldName: %w", err)
+	}
+	return oldValue.Name, nil
+}
+
+// ResetName resets all changes to the "name" field.
+func (m *TagsMutation) ResetName() {
+	m.name = nil
+}
+
+// SetColor sets the "color" field.
+func (m *TagsMutation) SetColor(s string) {
+	m.color = &s
+}
+
+// Color returns the value of the "color" field in the mutation.
+func (m *TagsMutation) Color() (r string, exists bool) {
+	v := m.color
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldColor returns the old "color" field's value of the Tags entity.
+// If the Tags object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *TagsMutation) OldColor(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldColor is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldColor requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldColor: %w", err)
+	}
+	return oldValue.Color, nil
+}
+
+// ResetColor resets all changes to the "color" field.
+func (m *TagsMutation) ResetColor() {
+	m.color = nil
 }
 
 // SetOrganizationID sets the "organization" edge to the Organization entity by id.
@@ -35036,23 +35036,23 @@ func (m *TagsMutation) Type() string {
 // AddedFields().
 func (m *TagsMutation) Fields() []string {
 	fields := make([]string, 0, 6)
-	if m.name != nil {
-		fields = append(fields, tags.FieldName)
-	}
-	if m.color != nil {
-		fields = append(fields, tags.FieldColor)
-	}
 	if m.organization != nil {
 		fields = append(fields, tags.FieldOrgID)
-	}
-	if m.deleted_at != nil {
-		fields = append(fields, tags.FieldDeletedAt)
 	}
 	if m.created_at != nil {
 		fields = append(fields, tags.FieldCreatedAt)
 	}
 	if m.updated_at != nil {
 		fields = append(fields, tags.FieldUpdatedAt)
+	}
+	if m.deleted_at != nil {
+		fields = append(fields, tags.FieldDeletedAt)
+	}
+	if m.name != nil {
+		fields = append(fields, tags.FieldName)
+	}
+	if m.color != nil {
+		fields = append(fields, tags.FieldColor)
 	}
 	return fields
 }
@@ -35062,18 +35062,18 @@ func (m *TagsMutation) Fields() []string {
 // schema.
 func (m *TagsMutation) Field(name string) (ent.Value, bool) {
 	switch name {
-	case tags.FieldName:
-		return m.Name()
-	case tags.FieldColor:
-		return m.Color()
 	case tags.FieldOrgID:
 		return m.OrgID()
-	case tags.FieldDeletedAt:
-		return m.DeletedAt()
 	case tags.FieldCreatedAt:
 		return m.CreatedAt()
 	case tags.FieldUpdatedAt:
 		return m.UpdatedAt()
+	case tags.FieldDeletedAt:
+		return m.DeletedAt()
+	case tags.FieldName:
+		return m.Name()
+	case tags.FieldColor:
+		return m.Color()
 	}
 	return nil, false
 }
@@ -35083,18 +35083,18 @@ func (m *TagsMutation) Field(name string) (ent.Value, bool) {
 // database failed.
 func (m *TagsMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
 	switch name {
-	case tags.FieldName:
-		return m.OldName(ctx)
-	case tags.FieldColor:
-		return m.OldColor(ctx)
 	case tags.FieldOrgID:
 		return m.OldOrgID(ctx)
-	case tags.FieldDeletedAt:
-		return m.OldDeletedAt(ctx)
 	case tags.FieldCreatedAt:
 		return m.OldCreatedAt(ctx)
 	case tags.FieldUpdatedAt:
 		return m.OldUpdatedAt(ctx)
+	case tags.FieldDeletedAt:
+		return m.OldDeletedAt(ctx)
+	case tags.FieldName:
+		return m.OldName(ctx)
+	case tags.FieldColor:
+		return m.OldColor(ctx)
 	}
 	return nil, fmt.Errorf("unknown Tags field %s", name)
 }
@@ -35104,33 +35104,12 @@ func (m *TagsMutation) OldField(ctx context.Context, name string) (ent.Value, er
 // type.
 func (m *TagsMutation) SetField(name string, value ent.Value) error {
 	switch name {
-	case tags.FieldName:
-		v, ok := value.(string)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.SetName(v)
-		return nil
-	case tags.FieldColor:
-		v, ok := value.(string)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.SetColor(v)
-		return nil
 	case tags.FieldOrgID:
 		v, ok := value.(string)
 		if !ok {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetOrgID(v)
-		return nil
-	case tags.FieldDeletedAt:
-		v, ok := value.(time.Time)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.SetDeletedAt(v)
 		return nil
 	case tags.FieldCreatedAt:
 		v, ok := value.(time.Time)
@@ -35145,6 +35124,27 @@ func (m *TagsMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetUpdatedAt(v)
+		return nil
+	case tags.FieldDeletedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDeletedAt(v)
+		return nil
+	case tags.FieldName:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetName(v)
+		return nil
+	case tags.FieldColor:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetColor(v)
 		return nil
 	}
 	return fmt.Errorf("unknown Tags field %s", name)
@@ -35204,23 +35204,23 @@ func (m *TagsMutation) ClearField(name string) error {
 // It returns an error if the field is not defined in the schema.
 func (m *TagsMutation) ResetField(name string) error {
 	switch name {
-	case tags.FieldName:
-		m.ResetName()
-		return nil
-	case tags.FieldColor:
-		m.ResetColor()
-		return nil
 	case tags.FieldOrgID:
 		m.ResetOrgID()
-		return nil
-	case tags.FieldDeletedAt:
-		m.ResetDeletedAt()
 		return nil
 	case tags.FieldCreatedAt:
 		m.ResetCreatedAt()
 		return nil
 	case tags.FieldUpdatedAt:
 		m.ResetUpdatedAt()
+		return nil
+	case tags.FieldDeletedAt:
+		m.ResetDeletedAt()
+		return nil
+	case tags.FieldName:
+		m.ResetName()
+		return nil
+	case tags.FieldColor:
+		m.ResetColor()
 		return nil
 	}
 	return fmt.Errorf("unknown Tags field %s", name)
@@ -37601,9 +37601,9 @@ type UsedCodesMutation struct {
 	op                  Op
 	typ                 string
 	id                  *string
-	code                *string
 	created_at          *time.Time
 	updated_at          *time.Time
+	code                *string
 	clearedFields       map[string]struct{}
 	organization        *string
 	clearedorganization bool
@@ -37716,42 +37716,6 @@ func (m *UsedCodesMutation) IDs(ctx context.Context) ([]string, error) {
 	}
 }
 
-// SetCode sets the "code" field.
-func (m *UsedCodesMutation) SetCode(s string) {
-	m.code = &s
-}
-
-// Code returns the value of the "code" field in the mutation.
-func (m *UsedCodesMutation) Code() (r string, exists bool) {
-	v := m.code
-	if v == nil {
-		return
-	}
-	return *v, true
-}
-
-// OldCode returns the old "code" field's value of the UsedCodes entity.
-// If the UsedCodes object wasn't provided to the builder, the object is fetched from the database.
-// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *UsedCodesMutation) OldCode(ctx context.Context) (v string, err error) {
-	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldCode is only allowed on UpdateOne operations")
-	}
-	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldCode requires an ID field in the mutation")
-	}
-	oldValue, err := m.oldValue(ctx)
-	if err != nil {
-		return v, fmt.Errorf("querying old value for OldCode: %w", err)
-	}
-	return oldValue.Code, nil
-}
-
-// ResetCode resets all changes to the "code" field.
-func (m *UsedCodesMutation) ResetCode() {
-	m.code = nil
-}
-
 // SetOrgID sets the "org_id" field.
 func (m *UsedCodesMutation) SetOrgID(s string) {
 	m.organization = &s
@@ -37860,6 +37824,42 @@ func (m *UsedCodesMutation) ResetUpdatedAt() {
 	m.updated_at = nil
 }
 
+// SetCode sets the "code" field.
+func (m *UsedCodesMutation) SetCode(s string) {
+	m.code = &s
+}
+
+// Code returns the value of the "code" field in the mutation.
+func (m *UsedCodesMutation) Code() (r string, exists bool) {
+	v := m.code
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCode returns the old "code" field's value of the UsedCodes entity.
+// If the UsedCodes object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *UsedCodesMutation) OldCode(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCode is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCode requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCode: %w", err)
+	}
+	return oldValue.Code, nil
+}
+
+// ResetCode resets all changes to the "code" field.
+func (m *UsedCodesMutation) ResetCode() {
+	m.code = nil
+}
+
 // SetOrganizationID sets the "organization" edge to the Organization entity by id.
 func (m *UsedCodesMutation) SetOrganizationID(id string) {
 	m.organization = &id
@@ -37935,9 +37935,6 @@ func (m *UsedCodesMutation) Type() string {
 // AddedFields().
 func (m *UsedCodesMutation) Fields() []string {
 	fields := make([]string, 0, 4)
-	if m.code != nil {
-		fields = append(fields, usedcodes.FieldCode)
-	}
 	if m.organization != nil {
 		fields = append(fields, usedcodes.FieldOrgID)
 	}
@@ -37947,6 +37944,9 @@ func (m *UsedCodesMutation) Fields() []string {
 	if m.updated_at != nil {
 		fields = append(fields, usedcodes.FieldUpdatedAt)
 	}
+	if m.code != nil {
+		fields = append(fields, usedcodes.FieldCode)
+	}
 	return fields
 }
 
@@ -37955,14 +37955,14 @@ func (m *UsedCodesMutation) Fields() []string {
 // schema.
 func (m *UsedCodesMutation) Field(name string) (ent.Value, bool) {
 	switch name {
-	case usedcodes.FieldCode:
-		return m.Code()
 	case usedcodes.FieldOrgID:
 		return m.OrgID()
 	case usedcodes.FieldCreatedAt:
 		return m.CreatedAt()
 	case usedcodes.FieldUpdatedAt:
 		return m.UpdatedAt()
+	case usedcodes.FieldCode:
+		return m.Code()
 	}
 	return nil, false
 }
@@ -37972,14 +37972,14 @@ func (m *UsedCodesMutation) Field(name string) (ent.Value, bool) {
 // database failed.
 func (m *UsedCodesMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
 	switch name {
-	case usedcodes.FieldCode:
-		return m.OldCode(ctx)
 	case usedcodes.FieldOrgID:
 		return m.OldOrgID(ctx)
 	case usedcodes.FieldCreatedAt:
 		return m.OldCreatedAt(ctx)
 	case usedcodes.FieldUpdatedAt:
 		return m.OldUpdatedAt(ctx)
+	case usedcodes.FieldCode:
+		return m.OldCode(ctx)
 	}
 	return nil, fmt.Errorf("unknown UsedCodes field %s", name)
 }
@@ -37989,13 +37989,6 @@ func (m *UsedCodesMutation) OldField(ctx context.Context, name string) (ent.Valu
 // type.
 func (m *UsedCodesMutation) SetField(name string, value ent.Value) error {
 	switch name {
-	case usedcodes.FieldCode:
-		v, ok := value.(string)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.SetCode(v)
-		return nil
 	case usedcodes.FieldOrgID:
 		v, ok := value.(string)
 		if !ok {
@@ -38016,6 +38009,13 @@ func (m *UsedCodesMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetUpdatedAt(v)
+		return nil
+	case usedcodes.FieldCode:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCode(v)
 		return nil
 	}
 	return fmt.Errorf("unknown UsedCodes field %s", name)
@@ -38066,9 +38066,6 @@ func (m *UsedCodesMutation) ClearField(name string) error {
 // It returns an error if the field is not defined in the schema.
 func (m *UsedCodesMutation) ResetField(name string) error {
 	switch name {
-	case usedcodes.FieldCode:
-		m.ResetCode()
-		return nil
 	case usedcodes.FieldOrgID:
 		m.ResetOrgID()
 		return nil
@@ -38077,6 +38074,9 @@ func (m *UsedCodesMutation) ResetField(name string) error {
 		return nil
 	case usedcodes.FieldUpdatedAt:
 		m.ResetUpdatedAt()
+		return nil
+	case usedcodes.FieldCode:
+		m.ResetCode()
 		return nil
 	}
 	return fmt.Errorf("unknown UsedCodes field %s", name)
@@ -41635,11 +41635,11 @@ type WebhooksMutation struct {
 	op                     Op
 	typ                    string
 	id                     *string
-	name                   *string
-	url                    *string
-	deleted_at             *time.Time
 	created_at             *time.Time
 	updated_at             *time.Time
+	deleted_at             *time.Time
+	name                   *string
+	url                    *string
 	clearedFields          map[string]struct{}
 	integrationList        map[string]struct{}
 	removedintegrationList map[string]struct{}
@@ -41755,42 +41755,6 @@ func (m *WebhooksMutation) IDs(ctx context.Context) ([]string, error) {
 	}
 }
 
-// SetName sets the "name" field.
-func (m *WebhooksMutation) SetName(s string) {
-	m.name = &s
-}
-
-// Name returns the value of the "name" field in the mutation.
-func (m *WebhooksMutation) Name() (r string, exists bool) {
-	v := m.name
-	if v == nil {
-		return
-	}
-	return *v, true
-}
-
-// OldName returns the old "name" field's value of the Webhooks entity.
-// If the Webhooks object wasn't provided to the builder, the object is fetched from the database.
-// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *WebhooksMutation) OldName(ctx context.Context) (v string, err error) {
-	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldName is only allowed on UpdateOne operations")
-	}
-	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldName requires an ID field in the mutation")
-	}
-	oldValue, err := m.oldValue(ctx)
-	if err != nil {
-		return v, fmt.Errorf("querying old value for OldName: %w", err)
-	}
-	return oldValue.Name, nil
-}
-
-// ResetName resets all changes to the "name" field.
-func (m *WebhooksMutation) ResetName() {
-	m.name = nil
-}
-
 // SetOrganizationID sets the "organization_id" field.
 func (m *WebhooksMutation) SetOrganizationID(s string) {
 	m.organization = &s
@@ -41825,91 +41789,6 @@ func (m *WebhooksMutation) OldOrganizationID(ctx context.Context) (v string, err
 // ResetOrganizationID resets all changes to the "organization_id" field.
 func (m *WebhooksMutation) ResetOrganizationID() {
 	m.organization = nil
-}
-
-// SetURL sets the "url" field.
-func (m *WebhooksMutation) SetURL(s string) {
-	m.url = &s
-}
-
-// URL returns the value of the "url" field in the mutation.
-func (m *WebhooksMutation) URL() (r string, exists bool) {
-	v := m.url
-	if v == nil {
-		return
-	}
-	return *v, true
-}
-
-// OldURL returns the old "url" field's value of the Webhooks entity.
-// If the Webhooks object wasn't provided to the builder, the object is fetched from the database.
-// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *WebhooksMutation) OldURL(ctx context.Context) (v string, err error) {
-	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldURL is only allowed on UpdateOne operations")
-	}
-	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldURL requires an ID field in the mutation")
-	}
-	oldValue, err := m.oldValue(ctx)
-	if err != nil {
-		return v, fmt.Errorf("querying old value for OldURL: %w", err)
-	}
-	return oldValue.URL, nil
-}
-
-// ResetURL resets all changes to the "url" field.
-func (m *WebhooksMutation) ResetURL() {
-	m.url = nil
-}
-
-// SetDeletedAt sets the "deleted_at" field.
-func (m *WebhooksMutation) SetDeletedAt(t time.Time) {
-	m.deleted_at = &t
-}
-
-// DeletedAt returns the value of the "deleted_at" field in the mutation.
-func (m *WebhooksMutation) DeletedAt() (r time.Time, exists bool) {
-	v := m.deleted_at
-	if v == nil {
-		return
-	}
-	return *v, true
-}
-
-// OldDeletedAt returns the old "deleted_at" field's value of the Webhooks entity.
-// If the Webhooks object wasn't provided to the builder, the object is fetched from the database.
-// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *WebhooksMutation) OldDeletedAt(ctx context.Context) (v *time.Time, err error) {
-	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldDeletedAt is only allowed on UpdateOne operations")
-	}
-	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldDeletedAt requires an ID field in the mutation")
-	}
-	oldValue, err := m.oldValue(ctx)
-	if err != nil {
-		return v, fmt.Errorf("querying old value for OldDeletedAt: %w", err)
-	}
-	return oldValue.DeletedAt, nil
-}
-
-// ClearDeletedAt clears the value of the "deleted_at" field.
-func (m *WebhooksMutation) ClearDeletedAt() {
-	m.deleted_at = nil
-	m.clearedFields[webhooks.FieldDeletedAt] = struct{}{}
-}
-
-// DeletedAtCleared returns if the "deleted_at" field was cleared in this mutation.
-func (m *WebhooksMutation) DeletedAtCleared() bool {
-	_, ok := m.clearedFields[webhooks.FieldDeletedAt]
-	return ok
-}
-
-// ResetDeletedAt resets all changes to the "deleted_at" field.
-func (m *WebhooksMutation) ResetDeletedAt() {
-	m.deleted_at = nil
-	delete(m.clearedFields, webhooks.FieldDeletedAt)
 }
 
 // SetCreatedAt sets the "created_at" field.
@@ -41982,6 +41861,127 @@ func (m *WebhooksMutation) OldUpdatedAt(ctx context.Context) (v time.Time, err e
 // ResetUpdatedAt resets all changes to the "updated_at" field.
 func (m *WebhooksMutation) ResetUpdatedAt() {
 	m.updated_at = nil
+}
+
+// SetDeletedAt sets the "deleted_at" field.
+func (m *WebhooksMutation) SetDeletedAt(t time.Time) {
+	m.deleted_at = &t
+}
+
+// DeletedAt returns the value of the "deleted_at" field in the mutation.
+func (m *WebhooksMutation) DeletedAt() (r time.Time, exists bool) {
+	v := m.deleted_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldDeletedAt returns the old "deleted_at" field's value of the Webhooks entity.
+// If the Webhooks object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *WebhooksMutation) OldDeletedAt(ctx context.Context) (v *time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldDeletedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldDeletedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDeletedAt: %w", err)
+	}
+	return oldValue.DeletedAt, nil
+}
+
+// ClearDeletedAt clears the value of the "deleted_at" field.
+func (m *WebhooksMutation) ClearDeletedAt() {
+	m.deleted_at = nil
+	m.clearedFields[webhooks.FieldDeletedAt] = struct{}{}
+}
+
+// DeletedAtCleared returns if the "deleted_at" field was cleared in this mutation.
+func (m *WebhooksMutation) DeletedAtCleared() bool {
+	_, ok := m.clearedFields[webhooks.FieldDeletedAt]
+	return ok
+}
+
+// ResetDeletedAt resets all changes to the "deleted_at" field.
+func (m *WebhooksMutation) ResetDeletedAt() {
+	m.deleted_at = nil
+	delete(m.clearedFields, webhooks.FieldDeletedAt)
+}
+
+// SetName sets the "name" field.
+func (m *WebhooksMutation) SetName(s string) {
+	m.name = &s
+}
+
+// Name returns the value of the "name" field in the mutation.
+func (m *WebhooksMutation) Name() (r string, exists bool) {
+	v := m.name
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldName returns the old "name" field's value of the Webhooks entity.
+// If the Webhooks object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *WebhooksMutation) OldName(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldName is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldName requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldName: %w", err)
+	}
+	return oldValue.Name, nil
+}
+
+// ResetName resets all changes to the "name" field.
+func (m *WebhooksMutation) ResetName() {
+	m.name = nil
+}
+
+// SetURL sets the "url" field.
+func (m *WebhooksMutation) SetURL(s string) {
+	m.url = &s
+}
+
+// URL returns the value of the "url" field in the mutation.
+func (m *WebhooksMutation) URL() (r string, exists bool) {
+	v := m.url
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldURL returns the old "url" field's value of the Webhooks entity.
+// If the Webhooks object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *WebhooksMutation) OldURL(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldURL is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldURL requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldURL: %w", err)
+	}
+	return oldValue.URL, nil
+}
+
+// ResetURL resets all changes to the "url" field.
+func (m *WebhooksMutation) ResetURL() {
+	m.url = nil
 }
 
 // AddIntegrationListIDs adds the "integrationList" edge to the Integration entity by ids.
@@ -42100,23 +42100,23 @@ func (m *WebhooksMutation) Type() string {
 // AddedFields().
 func (m *WebhooksMutation) Fields() []string {
 	fields := make([]string, 0, 6)
-	if m.name != nil {
-		fields = append(fields, webhooks.FieldName)
-	}
 	if m.organization != nil {
 		fields = append(fields, webhooks.FieldOrganizationID)
-	}
-	if m.url != nil {
-		fields = append(fields, webhooks.FieldURL)
-	}
-	if m.deleted_at != nil {
-		fields = append(fields, webhooks.FieldDeletedAt)
 	}
 	if m.created_at != nil {
 		fields = append(fields, webhooks.FieldCreatedAt)
 	}
 	if m.updated_at != nil {
 		fields = append(fields, webhooks.FieldUpdatedAt)
+	}
+	if m.deleted_at != nil {
+		fields = append(fields, webhooks.FieldDeletedAt)
+	}
+	if m.name != nil {
+		fields = append(fields, webhooks.FieldName)
+	}
+	if m.url != nil {
+		fields = append(fields, webhooks.FieldURL)
 	}
 	return fields
 }
@@ -42126,18 +42126,18 @@ func (m *WebhooksMutation) Fields() []string {
 // schema.
 func (m *WebhooksMutation) Field(name string) (ent.Value, bool) {
 	switch name {
-	case webhooks.FieldName:
-		return m.Name()
 	case webhooks.FieldOrganizationID:
 		return m.OrganizationID()
-	case webhooks.FieldURL:
-		return m.URL()
-	case webhooks.FieldDeletedAt:
-		return m.DeletedAt()
 	case webhooks.FieldCreatedAt:
 		return m.CreatedAt()
 	case webhooks.FieldUpdatedAt:
 		return m.UpdatedAt()
+	case webhooks.FieldDeletedAt:
+		return m.DeletedAt()
+	case webhooks.FieldName:
+		return m.Name()
+	case webhooks.FieldURL:
+		return m.URL()
 	}
 	return nil, false
 }
@@ -42147,18 +42147,18 @@ func (m *WebhooksMutation) Field(name string) (ent.Value, bool) {
 // database failed.
 func (m *WebhooksMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
 	switch name {
-	case webhooks.FieldName:
-		return m.OldName(ctx)
 	case webhooks.FieldOrganizationID:
 		return m.OldOrganizationID(ctx)
-	case webhooks.FieldURL:
-		return m.OldURL(ctx)
-	case webhooks.FieldDeletedAt:
-		return m.OldDeletedAt(ctx)
 	case webhooks.FieldCreatedAt:
 		return m.OldCreatedAt(ctx)
 	case webhooks.FieldUpdatedAt:
 		return m.OldUpdatedAt(ctx)
+	case webhooks.FieldDeletedAt:
+		return m.OldDeletedAt(ctx)
+	case webhooks.FieldName:
+		return m.OldName(ctx)
+	case webhooks.FieldURL:
+		return m.OldURL(ctx)
 	}
 	return nil, fmt.Errorf("unknown Webhooks field %s", name)
 }
@@ -42168,33 +42168,12 @@ func (m *WebhooksMutation) OldField(ctx context.Context, name string) (ent.Value
 // type.
 func (m *WebhooksMutation) SetField(name string, value ent.Value) error {
 	switch name {
-	case webhooks.FieldName:
-		v, ok := value.(string)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.SetName(v)
-		return nil
 	case webhooks.FieldOrganizationID:
 		v, ok := value.(string)
 		if !ok {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetOrganizationID(v)
-		return nil
-	case webhooks.FieldURL:
-		v, ok := value.(string)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.SetURL(v)
-		return nil
-	case webhooks.FieldDeletedAt:
-		v, ok := value.(time.Time)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.SetDeletedAt(v)
 		return nil
 	case webhooks.FieldCreatedAt:
 		v, ok := value.(time.Time)
@@ -42209,6 +42188,27 @@ func (m *WebhooksMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetUpdatedAt(v)
+		return nil
+	case webhooks.FieldDeletedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDeletedAt(v)
+		return nil
+	case webhooks.FieldName:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetName(v)
+		return nil
+	case webhooks.FieldURL:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetURL(v)
 		return nil
 	}
 	return fmt.Errorf("unknown Webhooks field %s", name)
@@ -42268,23 +42268,23 @@ func (m *WebhooksMutation) ClearField(name string) error {
 // It returns an error if the field is not defined in the schema.
 func (m *WebhooksMutation) ResetField(name string) error {
 	switch name {
-	case webhooks.FieldName:
-		m.ResetName()
-		return nil
 	case webhooks.FieldOrganizationID:
 		m.ResetOrganizationID()
-		return nil
-	case webhooks.FieldURL:
-		m.ResetURL()
-		return nil
-	case webhooks.FieldDeletedAt:
-		m.ResetDeletedAt()
 		return nil
 	case webhooks.FieldCreatedAt:
 		m.ResetCreatedAt()
 		return nil
 	case webhooks.FieldUpdatedAt:
 		m.ResetUpdatedAt()
+		return nil
+	case webhooks.FieldDeletedAt:
+		m.ResetDeletedAt()
+		return nil
+	case webhooks.FieldName:
+		m.ResetName()
+		return nil
+	case webhooks.FieldURL:
+		m.ResetURL()
 		return nil
 	}
 	return fmt.Errorf("unknown Webhooks field %s", name)

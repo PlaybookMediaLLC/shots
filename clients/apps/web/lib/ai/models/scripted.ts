@@ -778,7 +778,7 @@ function scriptVariants(text: string, done: number): ToolCall[] {
 /** Alt text and captions built from the design's own text, within each platform's limit. */
 function scriptCaptions(text: string) {
   const channels = (text.match(/<channels>([^<]*)<\/channels>/)?.[1] ?? 'x').split(',').filter(Boolean)
-  const visible = text.match(/<visible-text>([^<]*)<\/visible-text>/)?.[1] ?? ''
+  const visible = text.match(/<visible-text(?:\s[^>]*)?>([^<]*)<\/visible-text>/)?.[1] ?? ''
   const headline = visible && visible !== '(none)' ? visible.split(' | ')[0]!.trim() : ''
   const subject = headline ? `“${headline}”` : 'the new release'
   return {
@@ -846,18 +846,50 @@ function jsonAfter(text: string, label: string): unknown {
   }
 }
 
+function tagBody(text: string, tag: string): string | null {
+  const match = text.match(new RegExp(`<${tag}(?:\\s[^>]*)?>\\s*([\\s\\S]*?)\\s*</${tag}>`))
+  return match?.[1]?.trim() ?? null
+}
+
+function jsonInTag(text: string, tag: string): unknown {
+  const raw = tagBody(text, tag)
+  if (!raw) return null
+  try {
+    return JSON.parse(raw.replaceAll('‹', '<'))
+  } catch {
+    return null
+  }
+}
+
 /** A visible pseudo-translation: locale marker plus the source, tags untouched. */
 function scriptTranslations(text: string) {
   const locale = field(text, 'Target locale') || 'xx'
-  const items = (jsonAfter(text, 'Items') as Array<{ id: string; text: string }> | null) ?? []
+  const items =
+    (jsonInTag(text, 'items') as Array<{ id: string; text: string }> | null) ??
+    (jsonAfter(text, 'Items') as Array<{ id: string; text: string }> | null) ??
+    []
   const language = locale.split('-')[0]!.toUpperCase()
   return { translations: items.map((item) => ({ id: item.id, text: `${language}: ${item.text}` })) }
 }
 
 /** Plain headlines built from the brief's first sentence and each slide's topic; no numbers. */
 function scriptCopySuggestions(text: string, system: string) {
-  const slides = (jsonAfter(text, 'Slides') as Array<{ id: string; topic: string; currentHeadline: string }> | null) ?? []
-  const brief = text.match(/Product brief:\n([^\n]+)/)?.[1] ?? ''
+  const slides =
+    (jsonInTag(text, 'slides') as Array<{
+      id: string
+      topic: string
+      currentHeadline: string
+    }> | null) ??
+    (jsonAfter(text, 'Slides') as Array<{
+      id: string
+      topic: string
+      currentHeadline: string
+    }> | null) ??
+    []
+  const brief =
+    tagBody(text, 'product_brief')?.split('\n')[0] ??
+    text.match(/Product brief:\n([^\n]+)/)?.[1] ??
+    ''
   const count = Number(system.match(/Give (\d+) distinct variants/)?.[1] ?? 2)
   const words = (value: string) => value.replace(/[0-9]/g, '').split(/\s+/).filter(Boolean)
   return {
@@ -884,9 +916,9 @@ function escapeOpenUiString(value: string): string {
 
 function scriptOpenUiEmail(text: string): LanguageModelV4Content[] {
   const briefMatch = text.match(/Release brief:\n([\s\S]*?)(?:\n\nPrimary CTA URL:|$)/)
-  const brief = (briefMatch?.[1] ?? text).trim()
+  const brief = (tagBody(text, 'release_brief') ?? briefMatch?.[1] ?? text).trim()
   const ctaMatch = text.match(/Primary CTA URL:\s*(\S+)/)
-  const ctaUrl = ctaMatch?.[1]?.trim()
+  const ctaUrl = (tagBody(text, 'primary_cta_url') ?? ctaMatch?.[1])?.trim()
   const headline = clip(firstSentence(brief) || 'Release update', 84)
   const preview = clip(brief.replace(/\s+/g, ' '), 130)
   const lines = [
@@ -913,9 +945,11 @@ function scriptOpenUiEmail(text: string): LanguageModelV4Content[] {
  * context arrived and the tools ran.
  */
 function scriptAssistant(system: string, text: string, results: ToolResult[]): LanguageModelV4Content[] {
-  const page = system.match(/^Page: (.+?) \(/m)?.[1] ?? 'this page'
-  // Ignore trailing OpenUI "Selected values:" / "Context:" metadata when reading the user's ask.
-  const paragraphs = text
+  const page =
+    (text.match(/^Page: (.+?) \(/m) ?? system.match(/^Page: (.+?) \(/m))?.[1] ?? 'this page'
+  // Strip untrusted page_context wrapper and trailing OpenUI metadata when reading the user's ask.
+  const withoutPageContext = text.replace(/<page_context[^>]*>[\s\S]*?<\/page_context>/g, '')
+  const paragraphs = withoutPageContext
     .split('\n\n')
     .map((part) => part.trim())
     .filter((part) => part.length > 0 && !/^(?:Selected values|Context):/i.test(part))
@@ -1096,7 +1130,7 @@ function scriptPostEditor(system: string, text: string): string | null {
   if (system.startsWith(DOCUMENT_COPILOT_INSTRUCTIONS)) return ' and measure the result.'
   if (system.startsWith(DOCUMENT_REVIEW_INSTRUCTIONS)) {
     // Quote the opening words of the first line of the document the editor sent.
-    const document = text.match(/<Document>([\s\S]*?)<\/Document>/)?.[1] ?? ''
+    const document = text.match(/[<‹]Document>([\s\S]*?)[<‹]\/Document>/)?.[1] ?? ''
     const line = document.split('\n').find((part) => /^[A-Za-z]/.test(part.trim()))?.trim()
     const content = line?.split(' ').slice(0, 3).join(' ')
     return JSON.stringify({

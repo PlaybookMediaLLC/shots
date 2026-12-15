@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"entgo.io/ent/dialect/sql"
+	"entgo.io/ent/dialect/sql/sqlgraph"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/predicate"
 )
 
@@ -572,6 +573,98 @@ func CreatedAtLT(v time.Time) predicate.ClaimSupportSet {
 // CreatedAtLTE applies the LTE predicate on the "created_at" field.
 func CreatedAtLTE(v time.Time) predicate.ClaimSupportSet {
 	return predicate.ClaimSupportSet(sql.FieldLTE(FieldCreatedAt, v))
+}
+
+// HasClaimVersion applies the HasEdge predicate on the "claim_version" edge.
+func HasClaimVersion() predicate.ClaimSupportSet {
+	return predicate.ClaimSupportSet(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, ClaimVersionTable, ClaimVersionColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasClaimVersionWith applies the HasEdge predicate on the "claim_version" edge with a given conditions (other predicates).
+func HasClaimVersionWith(preds ...predicate.ReleaseClaimVersion) predicate.ClaimSupportSet {
+	return predicate.ClaimSupportSet(func(s *sql.Selector) {
+		step := newClaimVersionStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
+}
+
+// HasSupports applies the HasEdge predicate on the "supports" edge.
+func HasSupports() predicate.ClaimSupportSet {
+	return predicate.ClaimSupportSet(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, SupportsTable, SupportsColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasSupportsWith applies the HasEdge predicate on the "supports" edge with a given conditions (other predicates).
+func HasSupportsWith(preds ...predicate.ClaimSupport) predicate.ClaimSupportSet {
+	return predicate.ClaimSupportSet(func(s *sql.Selector) {
+		step := newSupportsStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
+}
+
+// HasVerifications applies the HasEdge predicate on the "verifications" edge.
+func HasVerifications() predicate.ClaimSupportSet {
+	return predicate.ClaimSupportSet(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, VerificationsTable, VerificationsColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasVerificationsWith applies the HasEdge predicate on the "verifications" edge with a given conditions (other predicates).
+func HasVerificationsWith(preds ...predicate.ClaimVerification) predicate.ClaimSupportSet {
+	return predicate.ClaimSupportSet(func(s *sql.Selector) {
+		step := newVerificationsStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
+}
+
+// HasKitArtifactClaims applies the HasEdge predicate on the "kit_artifact_claims" edge.
+func HasKitArtifactClaims() predicate.ClaimSupportSet {
+	return predicate.ClaimSupportSet(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, KitArtifactClaimsTable, KitArtifactClaimsColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasKitArtifactClaimsWith applies the HasEdge predicate on the "kit_artifact_claims" edge with a given conditions (other predicates).
+func HasKitArtifactClaimsWith(preds ...predicate.KitArtifactClaim) predicate.ClaimSupportSet {
+	return predicate.ClaimSupportSet(func(s *sql.Selector) {
+		step := newKitArtifactClaimsStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
 }
 
 // And groups predicates with the AND operator between them.

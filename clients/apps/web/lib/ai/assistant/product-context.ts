@@ -3,6 +3,7 @@ import 'server-only'
 import type { AssistantContextRef } from '@/lib/api/contracts/ai'
 import { AI_INSTRUCTIONS_MAX } from '@/lib/ai/models/tiers'
 import type { OrganizationAccess } from '@/lib/auth/access'
+import { backendSDK } from '@/lib/backend/sdk'
 import { brandKitById, storedBrandKitSchema } from '@/lib/brand/kit'
 import { getCampaign } from '@/lib/tenant/campaigns'
 import { listBrandKits } from '@/lib/tenant/configuration'
@@ -54,6 +55,18 @@ export function workspaceInstructionsBlock(raw: string | null | undefined): stri
     typeof raw === 'string' ? raw.replace(/[<>]/g, '').trim().slice(0, AI_INSTRUCTIONS_MAX) : ''
   if (!cleaned) return ''
   return `<workspace_instructions>\nStanding preferences saved by workspace admins. Follow them where they do not conflict with prohibited brand terms, factual accuracy, or approval/safety rules:\n${cleaned}\n</workspace_instructions>`
+}
+
+/** Read workspace-wide standing AI instructions, returning null if unset or unavailable. */
+export async function getWorkspaceAiInstructions(
+  access: OrganizationAccess
+): Promise<string | null> {
+  try {
+    const { workspace } = await backendSDK(access).getWorkspace()
+    return workspace?.workspaceSettings?.aiInstructions ?? null
+  } catch {
+    return null
+  }
 }
 
 /**

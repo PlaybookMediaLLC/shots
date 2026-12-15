@@ -11,15 +11,20 @@ import (
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/claimsupport"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/evidenceclearance"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/evidencesource"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/evidenceversion"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/predicate"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/releaseevidence"
 )
 
 // EvidenceVersionUpdate is the builder for updating EvidenceVersion entities.
 type EvidenceVersionUpdate struct {
 	config
-	hooks    []Hook
-	mutation *EvidenceVersionMutation
+	hooks     []Hook
+	mutation  *EvidenceVersionMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the EvidenceVersionUpdate builder.
@@ -406,9 +411,128 @@ func (_u *EvidenceVersionUpdate) ClearTombstonedAt() *EvidenceVersionUpdate {
 	return _u
 }
 
+// SetSource sets the "source" edge to the EvidenceSource entity.
+func (_u *EvidenceVersionUpdate) SetSource(v *EvidenceSource) *EvidenceVersionUpdate {
+	return _u.SetSourceID(v.ID)
+}
+
+// AddReleaseLinkIDs adds the "release_links" edge to the ReleaseEvidence entity by IDs.
+func (_u *EvidenceVersionUpdate) AddReleaseLinkIDs(ids ...string) *EvidenceVersionUpdate {
+	_u.mutation.AddReleaseLinkIDs(ids...)
+	return _u
+}
+
+// AddReleaseLinks adds the "release_links" edges to the ReleaseEvidence entity.
+func (_u *EvidenceVersionUpdate) AddReleaseLinks(v ...*ReleaseEvidence) *EvidenceVersionUpdate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddReleaseLinkIDs(ids...)
+}
+
+// AddClearanceIDs adds the "clearances" edge to the EvidenceClearance entity by IDs.
+func (_u *EvidenceVersionUpdate) AddClearanceIDs(ids ...string) *EvidenceVersionUpdate {
+	_u.mutation.AddClearanceIDs(ids...)
+	return _u
+}
+
+// AddClearances adds the "clearances" edges to the EvidenceClearance entity.
+func (_u *EvidenceVersionUpdate) AddClearances(v ...*EvidenceClearance) *EvidenceVersionUpdate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddClearanceIDs(ids...)
+}
+
+// AddClaimSupportIDs adds the "claim_supports" edge to the ClaimSupport entity by IDs.
+func (_u *EvidenceVersionUpdate) AddClaimSupportIDs(ids ...string) *EvidenceVersionUpdate {
+	_u.mutation.AddClaimSupportIDs(ids...)
+	return _u
+}
+
+// AddClaimSupports adds the "claim_supports" edges to the ClaimSupport entity.
+func (_u *EvidenceVersionUpdate) AddClaimSupports(v ...*ClaimSupport) *EvidenceVersionUpdate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddClaimSupportIDs(ids...)
+}
+
 // Mutation returns the EvidenceVersionMutation object of the builder.
 func (_u *EvidenceVersionUpdate) Mutation() *EvidenceVersionMutation {
 	return _u.mutation
+}
+
+// ClearSource clears the "source" edge to the EvidenceSource entity.
+func (_u *EvidenceVersionUpdate) ClearSource() *EvidenceVersionUpdate {
+	_u.mutation.ClearSource()
+	return _u
+}
+
+// ClearReleaseLinks clears all "release_links" edges to the ReleaseEvidence entity.
+func (_u *EvidenceVersionUpdate) ClearReleaseLinks() *EvidenceVersionUpdate {
+	_u.mutation.ClearReleaseLinks()
+	return _u
+}
+
+// RemoveReleaseLinkIDs removes the "release_links" edge to ReleaseEvidence entities by IDs.
+func (_u *EvidenceVersionUpdate) RemoveReleaseLinkIDs(ids ...string) *EvidenceVersionUpdate {
+	_u.mutation.RemoveReleaseLinkIDs(ids...)
+	return _u
+}
+
+// RemoveReleaseLinks removes "release_links" edges to ReleaseEvidence entities.
+func (_u *EvidenceVersionUpdate) RemoveReleaseLinks(v ...*ReleaseEvidence) *EvidenceVersionUpdate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveReleaseLinkIDs(ids...)
+}
+
+// ClearClearances clears all "clearances" edges to the EvidenceClearance entity.
+func (_u *EvidenceVersionUpdate) ClearClearances() *EvidenceVersionUpdate {
+	_u.mutation.ClearClearances()
+	return _u
+}
+
+// RemoveClearanceIDs removes the "clearances" edge to EvidenceClearance entities by IDs.
+func (_u *EvidenceVersionUpdate) RemoveClearanceIDs(ids ...string) *EvidenceVersionUpdate {
+	_u.mutation.RemoveClearanceIDs(ids...)
+	return _u
+}
+
+// RemoveClearances removes "clearances" edges to EvidenceClearance entities.
+func (_u *EvidenceVersionUpdate) RemoveClearances(v ...*EvidenceClearance) *EvidenceVersionUpdate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveClearanceIDs(ids...)
+}
+
+// ClearClaimSupports clears all "claim_supports" edges to the ClaimSupport entity.
+func (_u *EvidenceVersionUpdate) ClearClaimSupports() *EvidenceVersionUpdate {
+	_u.mutation.ClearClaimSupports()
+	return _u
+}
+
+// RemoveClaimSupportIDs removes the "claim_supports" edge to ClaimSupport entities by IDs.
+func (_u *EvidenceVersionUpdate) RemoveClaimSupportIDs(ids ...string) *EvidenceVersionUpdate {
+	_u.mutation.RemoveClaimSupportIDs(ids...)
+	return _u
+}
+
+// RemoveClaimSupports removes "claim_supports" edges to ClaimSupport entities.
+func (_u *EvidenceVersionUpdate) RemoveClaimSupports(v ...*ClaimSupport) *EvidenceVersionUpdate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveClaimSupportIDs(ids...)
 }
 
 // Save executes the query and returns the number of nodes affected by the update operation.
@@ -470,7 +594,16 @@ func (_u *EvidenceVersionUpdate) check() error {
 			return &ValidationError{Name: "image_height", err: fmt.Errorf(`ent: validator failed for field "EvidenceVersion.image_height": %w`, err)}
 		}
 	}
+	if _u.mutation.SourceCleared() && len(_u.mutation.SourceIDs()) > 0 {
+		return errors.New(`ent: clearing a required unique edge "EvidenceVersion.source"`)
+	}
 	return nil
+}
+
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *EvidenceVersionUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *EvidenceVersionUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
 }
 
 func (_u *EvidenceVersionUpdate) sqlSave(ctx context.Context) (_node int, err error) {
@@ -484,9 +617,6 @@ func (_u *EvidenceVersionUpdate) sqlSave(ctx context.Context) (_node int, err er
 				ps[i](selector)
 			}
 		}
-	}
-	if value, ok := _u.mutation.SourceID(); ok {
-		_spec.SetField(evidenceversion.FieldSourceID, field.TypeString, value)
 	}
 	if value, ok := _u.mutation.Version(); ok {
 		_spec.SetField(evidenceversion.FieldVersion, field.TypeInt64, value)
@@ -584,6 +714,171 @@ func (_u *EvidenceVersionUpdate) sqlSave(ctx context.Context) (_node int, err er
 	if _u.mutation.TombstonedAtCleared() {
 		_spec.ClearField(evidenceversion.FieldTombstonedAt, field.TypeTime)
 	}
+	if _u.mutation.SourceCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   evidenceversion.SourceTable,
+			Columns: []string{evidenceversion.SourceColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(evidencesource.FieldID, field.TypeString),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.SourceIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   evidenceversion.SourceTable,
+			Columns: []string{evidenceversion.SourceColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(evidencesource.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.ReleaseLinksCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   evidenceversion.ReleaseLinksTable,
+			Columns: []string{evidenceversion.ReleaseLinksColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(releaseevidence.FieldID, field.TypeString),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedReleaseLinksIDs(); len(nodes) > 0 && !_u.mutation.ReleaseLinksCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   evidenceversion.ReleaseLinksTable,
+			Columns: []string{evidenceversion.ReleaseLinksColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(releaseevidence.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.ReleaseLinksIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   evidenceversion.ReleaseLinksTable,
+			Columns: []string{evidenceversion.ReleaseLinksColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(releaseevidence.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.ClearancesCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   evidenceversion.ClearancesTable,
+			Columns: []string{evidenceversion.ClearancesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(evidenceclearance.FieldID, field.TypeString),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedClearancesIDs(); len(nodes) > 0 && !_u.mutation.ClearancesCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   evidenceversion.ClearancesTable,
+			Columns: []string{evidenceversion.ClearancesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(evidenceclearance.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.ClearancesIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   evidenceversion.ClearancesTable,
+			Columns: []string{evidenceversion.ClearancesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(evidenceclearance.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.ClaimSupportsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   evidenceversion.ClaimSupportsTable,
+			Columns: []string{evidenceversion.ClaimSupportsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(claimsupport.FieldID, field.TypeString),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedClaimSupportsIDs(); len(nodes) > 0 && !_u.mutation.ClaimSupportsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   evidenceversion.ClaimSupportsTable,
+			Columns: []string{evidenceversion.ClaimSupportsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(claimsupport.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.ClaimSupportsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   evidenceversion.ClaimSupportsTable,
+			Columns: []string{evidenceversion.ClaimSupportsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(claimsupport.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{evidenceversion.Label}
@@ -599,9 +894,10 @@ func (_u *EvidenceVersionUpdate) sqlSave(ctx context.Context) (_node int, err er
 // EvidenceVersionUpdateOne is the builder for updating a single EvidenceVersion entity.
 type EvidenceVersionUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *EvidenceVersionMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *EvidenceVersionMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // SetSourceID sets the "source_id" field.
@@ -982,9 +1278,128 @@ func (_u *EvidenceVersionUpdateOne) ClearTombstonedAt() *EvidenceVersionUpdateOn
 	return _u
 }
 
+// SetSource sets the "source" edge to the EvidenceSource entity.
+func (_u *EvidenceVersionUpdateOne) SetSource(v *EvidenceSource) *EvidenceVersionUpdateOne {
+	return _u.SetSourceID(v.ID)
+}
+
+// AddReleaseLinkIDs adds the "release_links" edge to the ReleaseEvidence entity by IDs.
+func (_u *EvidenceVersionUpdateOne) AddReleaseLinkIDs(ids ...string) *EvidenceVersionUpdateOne {
+	_u.mutation.AddReleaseLinkIDs(ids...)
+	return _u
+}
+
+// AddReleaseLinks adds the "release_links" edges to the ReleaseEvidence entity.
+func (_u *EvidenceVersionUpdateOne) AddReleaseLinks(v ...*ReleaseEvidence) *EvidenceVersionUpdateOne {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddReleaseLinkIDs(ids...)
+}
+
+// AddClearanceIDs adds the "clearances" edge to the EvidenceClearance entity by IDs.
+func (_u *EvidenceVersionUpdateOne) AddClearanceIDs(ids ...string) *EvidenceVersionUpdateOne {
+	_u.mutation.AddClearanceIDs(ids...)
+	return _u
+}
+
+// AddClearances adds the "clearances" edges to the EvidenceClearance entity.
+func (_u *EvidenceVersionUpdateOne) AddClearances(v ...*EvidenceClearance) *EvidenceVersionUpdateOne {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddClearanceIDs(ids...)
+}
+
+// AddClaimSupportIDs adds the "claim_supports" edge to the ClaimSupport entity by IDs.
+func (_u *EvidenceVersionUpdateOne) AddClaimSupportIDs(ids ...string) *EvidenceVersionUpdateOne {
+	_u.mutation.AddClaimSupportIDs(ids...)
+	return _u
+}
+
+// AddClaimSupports adds the "claim_supports" edges to the ClaimSupport entity.
+func (_u *EvidenceVersionUpdateOne) AddClaimSupports(v ...*ClaimSupport) *EvidenceVersionUpdateOne {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddClaimSupportIDs(ids...)
+}
+
 // Mutation returns the EvidenceVersionMutation object of the builder.
 func (_u *EvidenceVersionUpdateOne) Mutation() *EvidenceVersionMutation {
 	return _u.mutation
+}
+
+// ClearSource clears the "source" edge to the EvidenceSource entity.
+func (_u *EvidenceVersionUpdateOne) ClearSource() *EvidenceVersionUpdateOne {
+	_u.mutation.ClearSource()
+	return _u
+}
+
+// ClearReleaseLinks clears all "release_links" edges to the ReleaseEvidence entity.
+func (_u *EvidenceVersionUpdateOne) ClearReleaseLinks() *EvidenceVersionUpdateOne {
+	_u.mutation.ClearReleaseLinks()
+	return _u
+}
+
+// RemoveReleaseLinkIDs removes the "release_links" edge to ReleaseEvidence entities by IDs.
+func (_u *EvidenceVersionUpdateOne) RemoveReleaseLinkIDs(ids ...string) *EvidenceVersionUpdateOne {
+	_u.mutation.RemoveReleaseLinkIDs(ids...)
+	return _u
+}
+
+// RemoveReleaseLinks removes "release_links" edges to ReleaseEvidence entities.
+func (_u *EvidenceVersionUpdateOne) RemoveReleaseLinks(v ...*ReleaseEvidence) *EvidenceVersionUpdateOne {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveReleaseLinkIDs(ids...)
+}
+
+// ClearClearances clears all "clearances" edges to the EvidenceClearance entity.
+func (_u *EvidenceVersionUpdateOne) ClearClearances() *EvidenceVersionUpdateOne {
+	_u.mutation.ClearClearances()
+	return _u
+}
+
+// RemoveClearanceIDs removes the "clearances" edge to EvidenceClearance entities by IDs.
+func (_u *EvidenceVersionUpdateOne) RemoveClearanceIDs(ids ...string) *EvidenceVersionUpdateOne {
+	_u.mutation.RemoveClearanceIDs(ids...)
+	return _u
+}
+
+// RemoveClearances removes "clearances" edges to EvidenceClearance entities.
+func (_u *EvidenceVersionUpdateOne) RemoveClearances(v ...*EvidenceClearance) *EvidenceVersionUpdateOne {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveClearanceIDs(ids...)
+}
+
+// ClearClaimSupports clears all "claim_supports" edges to the ClaimSupport entity.
+func (_u *EvidenceVersionUpdateOne) ClearClaimSupports() *EvidenceVersionUpdateOne {
+	_u.mutation.ClearClaimSupports()
+	return _u
+}
+
+// RemoveClaimSupportIDs removes the "claim_supports" edge to ClaimSupport entities by IDs.
+func (_u *EvidenceVersionUpdateOne) RemoveClaimSupportIDs(ids ...string) *EvidenceVersionUpdateOne {
+	_u.mutation.RemoveClaimSupportIDs(ids...)
+	return _u
+}
+
+// RemoveClaimSupports removes "claim_supports" edges to ClaimSupport entities.
+func (_u *EvidenceVersionUpdateOne) RemoveClaimSupports(v ...*ClaimSupport) *EvidenceVersionUpdateOne {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveClaimSupportIDs(ids...)
 }
 
 // Where appends a list predicates to the EvidenceVersionUpdate builder.
@@ -1059,7 +1474,16 @@ func (_u *EvidenceVersionUpdateOne) check() error {
 			return &ValidationError{Name: "image_height", err: fmt.Errorf(`ent: validator failed for field "EvidenceVersion.image_height": %w`, err)}
 		}
 	}
+	if _u.mutation.SourceCleared() && len(_u.mutation.SourceIDs()) > 0 {
+		return errors.New(`ent: clearing a required unique edge "EvidenceVersion.source"`)
+	}
 	return nil
+}
+
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *EvidenceVersionUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *EvidenceVersionUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
 }
 
 func (_u *EvidenceVersionUpdateOne) sqlSave(ctx context.Context) (_node *EvidenceVersion, err error) {
@@ -1090,9 +1514,6 @@ func (_u *EvidenceVersionUpdateOne) sqlSave(ctx context.Context) (_node *Evidenc
 				ps[i](selector)
 			}
 		}
-	}
-	if value, ok := _u.mutation.SourceID(); ok {
-		_spec.SetField(evidenceversion.FieldSourceID, field.TypeString, value)
 	}
 	if value, ok := _u.mutation.Version(); ok {
 		_spec.SetField(evidenceversion.FieldVersion, field.TypeInt64, value)
@@ -1190,6 +1611,171 @@ func (_u *EvidenceVersionUpdateOne) sqlSave(ctx context.Context) (_node *Evidenc
 	if _u.mutation.TombstonedAtCleared() {
 		_spec.ClearField(evidenceversion.FieldTombstonedAt, field.TypeTime)
 	}
+	if _u.mutation.SourceCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   evidenceversion.SourceTable,
+			Columns: []string{evidenceversion.SourceColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(evidencesource.FieldID, field.TypeString),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.SourceIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   evidenceversion.SourceTable,
+			Columns: []string{evidenceversion.SourceColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(evidencesource.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.ReleaseLinksCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   evidenceversion.ReleaseLinksTable,
+			Columns: []string{evidenceversion.ReleaseLinksColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(releaseevidence.FieldID, field.TypeString),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedReleaseLinksIDs(); len(nodes) > 0 && !_u.mutation.ReleaseLinksCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   evidenceversion.ReleaseLinksTable,
+			Columns: []string{evidenceversion.ReleaseLinksColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(releaseevidence.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.ReleaseLinksIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   evidenceversion.ReleaseLinksTable,
+			Columns: []string{evidenceversion.ReleaseLinksColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(releaseevidence.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.ClearancesCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   evidenceversion.ClearancesTable,
+			Columns: []string{evidenceversion.ClearancesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(evidenceclearance.FieldID, field.TypeString),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedClearancesIDs(); len(nodes) > 0 && !_u.mutation.ClearancesCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   evidenceversion.ClearancesTable,
+			Columns: []string{evidenceversion.ClearancesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(evidenceclearance.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.ClearancesIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   evidenceversion.ClearancesTable,
+			Columns: []string{evidenceversion.ClearancesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(evidenceclearance.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.ClaimSupportsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   evidenceversion.ClaimSupportsTable,
+			Columns: []string{evidenceversion.ClaimSupportsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(claimsupport.FieldID, field.TypeString),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedClaimSupportsIDs(); len(nodes) > 0 && !_u.mutation.ClaimSupportsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   evidenceversion.ClaimSupportsTable,
+			Columns: []string{evidenceversion.ClaimSupportsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(claimsupport.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.ClaimSupportsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   evidenceversion.ClaimSupportsTable,
+			Columns: []string{evidenceversion.ClaimSupportsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(claimsupport.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &EvidenceVersion{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

@@ -19,8 +19,9 @@ import (
 // IntegrationConnectionUpdate is the builder for updating IntegrationConnection entities.
 type IntegrationConnectionUpdate struct {
 	config
-	hooks    []Hook
-	mutation *IntegrationConnectionMutation
+	hooks     []Hook
+	mutation  *IntegrationConnectionMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the IntegrationConnectionUpdate builder.
@@ -122,7 +123,9 @@ func (_u *IntegrationConnectionUpdate) Mutation() *IntegrationConnectionMutation
 
 // Save executes the query and returns the number of nodes affected by the update operation.
 func (_u *IntegrationConnectionUpdate) Save(ctx context.Context) (int, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return 0, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -149,11 +152,21 @@ func (_u *IntegrationConnectionUpdate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *IntegrationConnectionUpdate) defaults() {
+func (_u *IntegrationConnectionUpdate) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if integrationconnection.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized integrationconnection.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := integrationconnection.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
+}
+
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *IntegrationConnectionUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *IntegrationConnectionUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
 }
 
 func (_u *IntegrationConnectionUpdate) sqlSave(ctx context.Context) (_node int, err error) {
@@ -194,6 +207,7 @@ func (_u *IntegrationConnectionUpdate) sqlSave(ctx context.Context) (_node int, 
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(integrationconnection.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{integrationconnection.Label}
@@ -209,9 +223,10 @@ func (_u *IntegrationConnectionUpdate) sqlSave(ctx context.Context) (_node int, 
 // IntegrationConnectionUpdateOne is the builder for updating a single IntegrationConnection entity.
 type IntegrationConnectionUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *IntegrationConnectionMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *IntegrationConnectionMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // SetDisplayName sets the "display_name" field.
@@ -320,7 +335,9 @@ func (_u *IntegrationConnectionUpdateOne) Select(field string, fields ...string)
 
 // Save executes the query and returns the updated IntegrationConnection entity.
 func (_u *IntegrationConnectionUpdateOne) Save(ctx context.Context) (*IntegrationConnection, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -347,11 +364,21 @@ func (_u *IntegrationConnectionUpdateOne) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *IntegrationConnectionUpdateOne) defaults() {
+func (_u *IntegrationConnectionUpdateOne) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if integrationconnection.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized integrationconnection.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := integrationconnection.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
+}
+
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *IntegrationConnectionUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *IntegrationConnectionUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
 }
 
 func (_u *IntegrationConnectionUpdateOne) sqlSave(ctx context.Context) (_node *IntegrationConnection, err error) {
@@ -409,6 +436,7 @@ func (_u *IntegrationConnectionUpdateOne) sqlSave(ctx context.Context) (_node *I
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(integrationconnection.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &IntegrationConnection{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

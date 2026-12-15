@@ -68,6 +68,7 @@ type CurrentUser struct {
 }
 
 func (c *Configuration) GetCurrentUser(ctx context.Context, actor Actor) (*CurrentUser, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.AuthorizeSession(ctx, actor); err != nil {
 		return nil, err
 	}
@@ -79,6 +80,7 @@ func (c *Configuration) GetCurrentUser(ctx context.Context, actor Actor) (*Curre
 }
 
 func (c *Configuration) Bootstrap(ctx context.Context, actor Actor) (*BootstrapSnapshot, error) {
+	ctx = withSystemViewer(ctx, "product:bootstrap")
 	var (
 		foundCore            bool
 		userID               string

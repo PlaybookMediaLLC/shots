@@ -18,8 +18,9 @@ import (
 // CaptureAuthAttemptUpdate is the builder for updating CaptureAuthAttempt entities.
 type CaptureAuthAttemptUpdate struct {
 	config
-	hooks    []Hook
-	mutation *CaptureAuthAttemptMutation
+	hooks     []Hook
+	mutation  *CaptureAuthAttemptMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the CaptureAuthAttemptUpdate builder.
@@ -230,7 +231,9 @@ func (_u *CaptureAuthAttemptUpdate) Mutation() *CaptureAuthAttemptMutation {
 
 // Save executes the query and returns the number of nodes affected by the update operation.
 func (_u *CaptureAuthAttemptUpdate) Save(ctx context.Context) (int, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return 0, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -257,11 +260,15 @@ func (_u *CaptureAuthAttemptUpdate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *CaptureAuthAttemptUpdate) defaults() {
+func (_u *CaptureAuthAttemptUpdate) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if captureauthattempt.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized captureauthattempt.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := captureauthattempt.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -272,6 +279,12 @@ func (_u *CaptureAuthAttemptUpdate) check() error {
 		}
 	}
 	return nil
+}
+
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *CaptureAuthAttemptUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *CaptureAuthAttemptUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
 }
 
 func (_u *CaptureAuthAttemptUpdate) sqlSave(ctx context.Context) (_node int, err error) {
@@ -349,6 +362,7 @@ func (_u *CaptureAuthAttemptUpdate) sqlSave(ctx context.Context) (_node int, err
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(captureauthattempt.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{captureauthattempt.Label}
@@ -364,9 +378,10 @@ func (_u *CaptureAuthAttemptUpdate) sqlSave(ctx context.Context) (_node int, err
 // CaptureAuthAttemptUpdateOne is the builder for updating a single CaptureAuthAttempt entity.
 type CaptureAuthAttemptUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *CaptureAuthAttemptMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *CaptureAuthAttemptMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // SetState sets the "state" field.
@@ -584,7 +599,9 @@ func (_u *CaptureAuthAttemptUpdateOne) Select(field string, fields ...string) *C
 
 // Save executes the query and returns the updated CaptureAuthAttempt entity.
 func (_u *CaptureAuthAttemptUpdateOne) Save(ctx context.Context) (*CaptureAuthAttempt, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -611,11 +628,15 @@ func (_u *CaptureAuthAttemptUpdateOne) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *CaptureAuthAttemptUpdateOne) defaults() {
+func (_u *CaptureAuthAttemptUpdateOne) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if captureauthattempt.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized captureauthattempt.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := captureauthattempt.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -626,6 +647,12 @@ func (_u *CaptureAuthAttemptUpdateOne) check() error {
 		}
 	}
 	return nil
+}
+
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *CaptureAuthAttemptUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *CaptureAuthAttemptUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
 }
 
 func (_u *CaptureAuthAttemptUpdateOne) sqlSave(ctx context.Context) (_node *CaptureAuthAttempt, err error) {
@@ -720,6 +747,7 @@ func (_u *CaptureAuthAttemptUpdateOne) sqlSave(ctx context.Context) (_node *Capt
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(captureauthattempt.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &CaptureAuthAttempt{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

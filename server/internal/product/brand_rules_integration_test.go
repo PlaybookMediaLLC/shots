@@ -8,11 +8,27 @@ import (
 	"strings"
 	"testing"
 
+	"entgo.io/ent/dialect"
+	entsql "entgo.io/ent/dialect/sql"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/campaignpost"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/brand"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/database"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/database/dbtest"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/tenantctx"
 	"github.com/lucsky/cuid"
 )
+
+// testFixtureCtx attaches an explicit audited SystemViewer for direct
+// db.Client.<Entity> fixture setup and assertion queries in integration tests.
+// Never pass testFixtureCtx to production Configuration methods so production
+// viewer wiring remains exercised end-to-end.
+func testFixtureCtx(ctx context.Context) context.Context {
+	if _, ok := tenantctx.FromContext(ctx); ok {
+		return ctx
+	}
+	return tenantctx.WithSystemViewer(ctx, tenantctx.SystemViewer{Reason: "test:fixture"})
+}
 
 // testWorkspace is one workspace with an owner session on the product test
 // database, removed when the test ends.
@@ -31,6 +47,30 @@ func newTestWorkspace(t *testing.T) *testWorkspace {
 	if url == "" {
 		t.Skip("PUBLISHING_TEST_DATABASE_URL is not set")
 	}
+	shared := dbtest.OpenSharedPool(t, url)
+	// Wrap the shared *sql.DB in a per-test *ent.Client so tests that register
+	// Ent hooks or interceptors (e.g. AuditLog.Use, Intercept) cannot leak into
+	// subsequent tests while still reusing the single process-wide pool.
+	isolated := &database.Database{
+		Client: ent.NewClient(ent.Driver(entsql.OpenDB(dialect.Postgres, shared.SQL))),
+		SQL:    shared.SQL,
+	}
+	return newTestWorkspaceWithDB(t, isolated)
+}
+
+// newDedicatedTestWorkspace opens a per-test database pool that is closed on
+// t.Cleanup. Tests that mutate pool settings (such as SetMaxOpenConns(1)) MUST
+// use this helper so they never starve the process-shared pool used by other
+// integration tests in the package.
+func newDedicatedTestWorkspace(t *testing.T) *testWorkspace {
+	t.Helper()
+	url := os.Getenv("PUBLISHING_TEST_DATABASE_URL")
+	if url == "" {
+		t.Skip("PUBLISHING_TEST_DATABASE_URL is not set")
+	}
+	if _, err := dbtest.ValidateTestDatabaseURL(url); err != nil {
+		t.Fatal(err)
+	}
 	ctx := context.Background()
 	db, err := database.Open(ctx, url)
 	if err != nil {
@@ -38,9 +78,15 @@ func newTestWorkspace(t *testing.T) *testWorkspace {
 	}
 	t.Cleanup(func() { _ = db.Close() })
 	var name string
-	if err := db.SQL.QueryRowContext(ctx, `SELECT current_database()`).Scan(&name); err != nil || !strings.Contains(name, "test") {
+	if err := db.SQL.QueryRowContext(ctx, `SELECT current_database()`).Scan(&name); err != nil || !strings.Contains(strings.ToLower(name), "test") {
 		t.Fatalf("refusing database %q: %v", name, err)
 	}
+	return newTestWorkspaceWithDB(t, db)
+}
+
+func newTestWorkspaceWithDB(t *testing.T, db *database.Database) *testWorkspace {
+	t.Helper()
+	ctx := context.Background()
 	id := cuid.New()
 	w := &testWorkspace{ctx: ctx, db: db, repo: NewConfiguration(db.Client), id: id, org: "org_" + id}
 	w.addMember(t, "owner", "owner")
@@ -122,7 +168,7 @@ func TestProhibitedTermsBlockCopy(t *testing.T) {
 	w.exec(t, `UPDATE campaign_post SET status='APPROVED', copy='Acme who?' WHERE id=$1`, postID)
 	_, err = repo.ScheduleCampaignPost(ctx, owner, campaign.ID, postID, ScheduleCampaignPostInput{ChannelConnectionID: "connection"})
 	blocked(err, "Acme", "schedule")
-	if post := w.db.Client.CampaignPost.GetX(ctx, postID); post.Status != campaignpost.StatusAPPROVED {
+	if post := w.db.Client.CampaignPost.GetX(testFixtureCtx(ctx), postID); post.Status != campaignpost.StatusAPPROVED {
 		t.Fatalf("blocked schedule changed the post: %+v", post)
 	}
 }

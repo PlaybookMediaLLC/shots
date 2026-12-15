@@ -52,7 +52,7 @@ func TestUpdateCampaignPost(t *testing.T) {
 	if _, err := repo.UpdateCampaignPost(ctx, owner, created.ID, publishedID, UpdateCampaignPostInput{ExpectedCopy: text("Shipped"), Copy: text("New")}); !errors.Is(err, publishing.ErrConflict) {
 		t.Fatalf("published edit: %v", err)
 	}
-	if row := w.db.Client.CampaignPost.GetX(ctx, publishedID); row.Status != campaignpost.StatusPUBLISHED || row.Copy != "Shipped" {
+	if row := w.db.Client.CampaignPost.GetX(testFixtureCtx(ctx), publishedID); row.Status != campaignpost.StatusPUBLISHED || row.Copy != "Shipped" {
 		t.Fatalf("published post changed: %+v", row)
 	}
 	w.addMember(t, "viewer", "viewer")

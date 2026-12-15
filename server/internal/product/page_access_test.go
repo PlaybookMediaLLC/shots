@@ -66,7 +66,7 @@ func TestWorkflowOverviewLoadsInstallationLinksInBulk(t *testing.T) {
 	for i := 0; i < 20; i++ {
 		_, err := f.db.Client.SourceApp.Create().SetID("perf-" + strconv.Itoa(i) + f.id).
 			SetOrganizationID(f.org).SetName("Repo " + strconv.Itoa(i)).SetProvider("github").SetStatus("ACTIVE").
-			SetGithubInstallationID("gi" + f.id).SetAllowedHosts([]string{}).Save(f.ctx)
+			SetGithubInstallationID("gi" + f.id).SetAllowedHosts([]string{}).Save(testFixtureCtx(f.ctx))
 		if err != nil {
 			t.Fatal(err)
 		}

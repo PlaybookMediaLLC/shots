@@ -8,9 +8,12 @@ import (
 	"fmt"
 	"time"
 
+	"entgo.io/ent/dialect"
+	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/schema"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/voicenote"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/voicetranscriptrevision"
 )
 
@@ -19,6 +22,7 @@ type VoiceTranscriptRevisionCreate struct {
 	config
 	mutation *VoiceTranscriptRevisionMutation
 	hooks    []Hook
+	conflict []sql.ConflictOption
 }
 
 // SetOrganizationID sets the "organization_id" field.
@@ -139,6 +143,11 @@ func (_c *VoiceTranscriptRevisionCreate) SetID(v string) *VoiceTranscriptRevisio
 	return _c
 }
 
+// SetNote sets the "note" edge to the VoiceNote entity.
+func (_c *VoiceTranscriptRevisionCreate) SetNote(v *VoiceNote) *VoiceTranscriptRevisionCreate {
+	return _c.SetNoteID(v.ID)
+}
+
 // Mutation returns the VoiceTranscriptRevisionMutation object of the builder.
 func (_c *VoiceTranscriptRevisionCreate) Mutation() *VoiceTranscriptRevisionMutation {
 	return _c.mutation
@@ -146,7 +155,9 @@ func (_c *VoiceTranscriptRevisionCreate) Mutation() *VoiceTranscriptRevisionMuta
 
 // Save creates the VoiceTranscriptRevision in the database.
 func (_c *VoiceTranscriptRevisionCreate) Save(ctx context.Context) (*VoiceTranscriptRevision, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -173,15 +184,19 @@ func (_c *VoiceTranscriptRevisionCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *VoiceTranscriptRevisionCreate) defaults() {
+func (_c *VoiceTranscriptRevisionCreate) defaults() error {
 	if _, ok := _c.mutation.Segments(); !ok {
 		v := voicetranscriptrevision.DefaultSegments
 		_c.mutation.SetSegments(v)
 	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if voicetranscriptrevision.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized voicetranscriptrevision.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := voicetranscriptrevision.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -215,6 +230,9 @@ func (_c *VoiceTranscriptRevisionCreate) check() error {
 	if _, ok := _c.mutation.CreatedAt(); !ok {
 		return &ValidationError{Name: "created_at", err: errors.New(`ent: missing required field "VoiceTranscriptRevision.created_at"`)}
 	}
+	if len(_c.mutation.NoteIDs()) == 0 {
+		return &ValidationError{Name: "note", err: errors.New(`ent: missing required edge "VoiceTranscriptRevision.note"`)}
+	}
 	return nil
 }
 
@@ -246,6 +264,7 @@ func (_c *VoiceTranscriptRevisionCreate) createSpec() (*VoiceTranscriptRevision,
 		_node = &VoiceTranscriptRevision{config: _c.config}
 		_spec = sqlgraph.NewCreateSpec(voicetranscriptrevision.Table, sqlgraph.NewFieldSpec(voicetranscriptrevision.FieldID, field.TypeString))
 	)
+	_spec.OnConflict = _c.conflict
 	if id, ok := _c.mutation.ID(); ok {
 		_node.ID = id
 		_spec.ID.Value = id
@@ -253,10 +272,6 @@ func (_c *VoiceTranscriptRevisionCreate) createSpec() (*VoiceTranscriptRevision,
 	if value, ok := _c.mutation.OrganizationID(); ok {
 		_spec.SetField(voicetranscriptrevision.FieldOrganizationID, field.TypeString, value)
 		_node.OrganizationID = value
-	}
-	if value, ok := _c.mutation.NoteID(); ok {
-		_spec.SetField(voicetranscriptrevision.FieldNoteID, field.TypeString, value)
-		_node.NoteID = value
 	}
 	if value, ok := _c.mutation.ClientRevisionID(); ok {
 		_spec.SetField(voicetranscriptrevision.FieldClientRevisionID, field.TypeString, value)
@@ -298,7 +313,277 @@ func (_c *VoiceTranscriptRevisionCreate) createSpec() (*VoiceTranscriptRevision,
 		_spec.SetField(voicetranscriptrevision.FieldCreatedAt, field.TypeTime, value)
 		_node.CreatedAt = value
 	}
+	if nodes := _c.mutation.NoteIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   voicetranscriptrevision.NoteTable,
+			Columns: []string{voicetranscriptrevision.NoteColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(voicenote.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_node.NoteID = nodes[0]
+		_spec.Edges = append(_spec.Edges, edge)
+	}
 	return _node, _spec
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.VoiceTranscriptRevision.Create().
+//		SetOrganizationID(v).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.VoiceTranscriptRevisionUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *VoiceTranscriptRevisionCreate) OnConflict(opts ...sql.ConflictOption) *VoiceTranscriptRevisionUpsertOne {
+	_c.conflict = opts
+	return &VoiceTranscriptRevisionUpsertOne{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.VoiceTranscriptRevision.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *VoiceTranscriptRevisionCreate) OnConflictColumns(columns ...string) *VoiceTranscriptRevisionUpsertOne {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &VoiceTranscriptRevisionUpsertOne{
+		create: _c,
+	}
+}
+
+type (
+	// VoiceTranscriptRevisionUpsertOne is the builder for "upsert"-ing
+	//  one VoiceTranscriptRevision node.
+	VoiceTranscriptRevisionUpsertOne struct {
+		create *VoiceTranscriptRevisionCreate
+	}
+
+	// VoiceTranscriptRevisionUpsert is the "OnConflict" setter.
+	VoiceTranscriptRevisionUpsert struct {
+		*sql.UpdateSet
+	}
+)
+
+// SetText sets the "text" field.
+func (u *VoiceTranscriptRevisionUpsert) SetText(v string) *VoiceTranscriptRevisionUpsert {
+	u.Set(voicetranscriptrevision.FieldText, v)
+	return u
+}
+
+// UpdateText sets the "text" field to the value that was provided on create.
+func (u *VoiceTranscriptRevisionUpsert) UpdateText() *VoiceTranscriptRevisionUpsert {
+	u.SetExcluded(voicetranscriptrevision.FieldText)
+	return u
+}
+
+// SetSegments sets the "segments" field.
+func (u *VoiceTranscriptRevisionUpsert) SetSegments(v []schema.VoiceSegment) *VoiceTranscriptRevisionUpsert {
+	u.Set(voicetranscriptrevision.FieldSegments, v)
+	return u
+}
+
+// UpdateSegments sets the "segments" field to the value that was provided on create.
+func (u *VoiceTranscriptRevisionUpsert) UpdateSegments() *VoiceTranscriptRevisionUpsert {
+	u.SetExcluded(voicetranscriptrevision.FieldSegments)
+	return u
+}
+
+// SetRedactedAt sets the "redacted_at" field.
+func (u *VoiceTranscriptRevisionUpsert) SetRedactedAt(v time.Time) *VoiceTranscriptRevisionUpsert {
+	u.Set(voicetranscriptrevision.FieldRedactedAt, v)
+	return u
+}
+
+// UpdateRedactedAt sets the "redacted_at" field to the value that was provided on create.
+func (u *VoiceTranscriptRevisionUpsert) UpdateRedactedAt() *VoiceTranscriptRevisionUpsert {
+	u.SetExcluded(voicetranscriptrevision.FieldRedactedAt)
+	return u
+}
+
+// ClearRedactedAt clears the value of the "redacted_at" field.
+func (u *VoiceTranscriptRevisionUpsert) ClearRedactedAt() *VoiceTranscriptRevisionUpsert {
+	u.SetNull(voicetranscriptrevision.FieldRedactedAt)
+	return u
+}
+
+// UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
+// Using this option is equivalent to using:
+//
+//	client.VoiceTranscriptRevision.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(voicetranscriptrevision.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *VoiceTranscriptRevisionUpsertOne) UpdateNewValues() *VoiceTranscriptRevisionUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		if _, exists := u.create.mutation.ID(); exists {
+			s.SetIgnore(voicetranscriptrevision.FieldID)
+		}
+		if _, exists := u.create.mutation.OrganizationID(); exists {
+			s.SetIgnore(voicetranscriptrevision.FieldOrganizationID)
+		}
+		if _, exists := u.create.mutation.NoteID(); exists {
+			s.SetIgnore(voicetranscriptrevision.FieldNoteID)
+		}
+		if _, exists := u.create.mutation.ClientRevisionID(); exists {
+			s.SetIgnore(voicetranscriptrevision.FieldClientRevisionID)
+		}
+		if _, exists := u.create.mutation.ParentID(); exists {
+			s.SetIgnore(voicetranscriptrevision.FieldParentID)
+		}
+		if _, exists := u.create.mutation.Origin(); exists {
+			s.SetIgnore(voicetranscriptrevision.FieldOrigin)
+		}
+		if _, exists := u.create.mutation.Locale(); exists {
+			s.SetIgnore(voicetranscriptrevision.FieldLocale)
+		}
+		if _, exists := u.create.mutation.Engine(); exists {
+			s.SetIgnore(voicetranscriptrevision.FieldEngine)
+		}
+		if _, exists := u.create.mutation.CreatedByUserID(); exists {
+			s.SetIgnore(voicetranscriptrevision.FieldCreatedByUserID)
+		}
+		if _, exists := u.create.mutation.CreatedAt(); exists {
+			s.SetIgnore(voicetranscriptrevision.FieldCreatedAt)
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.VoiceTranscriptRevision.Create().
+//	    OnConflict(sql.ResolveWithIgnore()).
+//	    Exec(ctx)
+func (u *VoiceTranscriptRevisionUpsertOne) Ignore() *VoiceTranscriptRevisionUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *VoiceTranscriptRevisionUpsertOne) DoNothing() *VoiceTranscriptRevisionUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the VoiceTranscriptRevisionCreate.OnConflict
+// documentation for more info.
+func (u *VoiceTranscriptRevisionUpsertOne) Update(set func(*VoiceTranscriptRevisionUpsert)) *VoiceTranscriptRevisionUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&VoiceTranscriptRevisionUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetText sets the "text" field.
+func (u *VoiceTranscriptRevisionUpsertOne) SetText(v string) *VoiceTranscriptRevisionUpsertOne {
+	return u.Update(func(s *VoiceTranscriptRevisionUpsert) {
+		s.SetText(v)
+	})
+}
+
+// UpdateText sets the "text" field to the value that was provided on create.
+func (u *VoiceTranscriptRevisionUpsertOne) UpdateText() *VoiceTranscriptRevisionUpsertOne {
+	return u.Update(func(s *VoiceTranscriptRevisionUpsert) {
+		s.UpdateText()
+	})
+}
+
+// SetSegments sets the "segments" field.
+func (u *VoiceTranscriptRevisionUpsertOne) SetSegments(v []schema.VoiceSegment) *VoiceTranscriptRevisionUpsertOne {
+	return u.Update(func(s *VoiceTranscriptRevisionUpsert) {
+		s.SetSegments(v)
+	})
+}
+
+// UpdateSegments sets the "segments" field to the value that was provided on create.
+func (u *VoiceTranscriptRevisionUpsertOne) UpdateSegments() *VoiceTranscriptRevisionUpsertOne {
+	return u.Update(func(s *VoiceTranscriptRevisionUpsert) {
+		s.UpdateSegments()
+	})
+}
+
+// SetRedactedAt sets the "redacted_at" field.
+func (u *VoiceTranscriptRevisionUpsertOne) SetRedactedAt(v time.Time) *VoiceTranscriptRevisionUpsertOne {
+	return u.Update(func(s *VoiceTranscriptRevisionUpsert) {
+		s.SetRedactedAt(v)
+	})
+}
+
+// UpdateRedactedAt sets the "redacted_at" field to the value that was provided on create.
+func (u *VoiceTranscriptRevisionUpsertOne) UpdateRedactedAt() *VoiceTranscriptRevisionUpsertOne {
+	return u.Update(func(s *VoiceTranscriptRevisionUpsert) {
+		s.UpdateRedactedAt()
+	})
+}
+
+// ClearRedactedAt clears the value of the "redacted_at" field.
+func (u *VoiceTranscriptRevisionUpsertOne) ClearRedactedAt() *VoiceTranscriptRevisionUpsertOne {
+	return u.Update(func(s *VoiceTranscriptRevisionUpsert) {
+		s.ClearRedactedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *VoiceTranscriptRevisionUpsertOne) Exec(ctx context.Context) error {
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for VoiceTranscriptRevisionCreate.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *VoiceTranscriptRevisionUpsertOne) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// Exec executes the UPSERT query and returns the inserted/updated ID.
+func (u *VoiceTranscriptRevisionUpsertOne) ID(ctx context.Context) (id string, err error) {
+	if u.create.driver.Dialect() == dialect.MySQL {
+		// In case of "ON CONFLICT", there is no way to get back non-numeric ID
+		// fields from the database since MySQL does not support the RETURNING clause.
+		return id, errors.New("ent: VoiceTranscriptRevisionUpsertOne.ID is not supported by MySQL driver. Use VoiceTranscriptRevisionUpsertOne.Exec instead")
+	}
+	node, err := u.create.Save(ctx)
+	if err != nil {
+		return id, err
+	}
+	return node.ID, nil
+}
+
+// IDX is like ID, but panics if an error occurs.
+func (u *VoiceTranscriptRevisionUpsertOne) IDX(ctx context.Context) string {
+	id, err := u.ID(ctx)
+	if err != nil {
+		panic(err)
+	}
+	return id
 }
 
 // VoiceTranscriptRevisionCreateBulk is the builder for creating many VoiceTranscriptRevision entities in bulk.
@@ -306,6 +591,7 @@ type VoiceTranscriptRevisionCreateBulk struct {
 	config
 	err      error
 	builders []*VoiceTranscriptRevisionCreate
+	conflict []sql.ConflictOption
 }
 
 // Save creates the VoiceTranscriptRevision entities in the database.
@@ -335,6 +621,7 @@ func (_c *VoiceTranscriptRevisionCreateBulk) Save(ctx context.Context) ([]*Voice
 					_, err = mutators[i+1].Mutate(root, _c.builders[i+1].mutation)
 				} else {
 					spec := &sqlgraph.BatchCreateSpec{Nodes: specs}
+					spec.OnConflict = _c.conflict
 					// Invoke the actual operation on the latest mutation in the chain.
 					if err = sqlgraph.BatchCreate(ctx, _c.driver, spec); err != nil {
 						if sqlgraph.IsConstraintError(err) {
@@ -381,6 +668,196 @@ func (_c *VoiceTranscriptRevisionCreateBulk) Exec(ctx context.Context) error {
 // ExecX is like Exec, but panics if an error occurs.
 func (_c *VoiceTranscriptRevisionCreateBulk) ExecX(ctx context.Context) {
 	if err := _c.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.VoiceTranscriptRevision.CreateBulk(builders...).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.VoiceTranscriptRevisionUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *VoiceTranscriptRevisionCreateBulk) OnConflict(opts ...sql.ConflictOption) *VoiceTranscriptRevisionUpsertBulk {
+	_c.conflict = opts
+	return &VoiceTranscriptRevisionUpsertBulk{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.VoiceTranscriptRevision.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *VoiceTranscriptRevisionCreateBulk) OnConflictColumns(columns ...string) *VoiceTranscriptRevisionUpsertBulk {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &VoiceTranscriptRevisionUpsertBulk{
+		create: _c,
+	}
+}
+
+// VoiceTranscriptRevisionUpsertBulk is the builder for "upsert"-ing
+// a bulk of VoiceTranscriptRevision nodes.
+type VoiceTranscriptRevisionUpsertBulk struct {
+	create *VoiceTranscriptRevisionCreateBulk
+}
+
+// UpdateNewValues updates the mutable fields using the new values that
+// were set on create. Using this option is equivalent to using:
+//
+//	client.VoiceTranscriptRevision.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(voicetranscriptrevision.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *VoiceTranscriptRevisionUpsertBulk) UpdateNewValues() *VoiceTranscriptRevisionUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		for _, b := range u.create.builders {
+			if _, exists := b.mutation.ID(); exists {
+				s.SetIgnore(voicetranscriptrevision.FieldID)
+			}
+			if _, exists := b.mutation.OrganizationID(); exists {
+				s.SetIgnore(voicetranscriptrevision.FieldOrganizationID)
+			}
+			if _, exists := b.mutation.NoteID(); exists {
+				s.SetIgnore(voicetranscriptrevision.FieldNoteID)
+			}
+			if _, exists := b.mutation.ClientRevisionID(); exists {
+				s.SetIgnore(voicetranscriptrevision.FieldClientRevisionID)
+			}
+			if _, exists := b.mutation.ParentID(); exists {
+				s.SetIgnore(voicetranscriptrevision.FieldParentID)
+			}
+			if _, exists := b.mutation.Origin(); exists {
+				s.SetIgnore(voicetranscriptrevision.FieldOrigin)
+			}
+			if _, exists := b.mutation.Locale(); exists {
+				s.SetIgnore(voicetranscriptrevision.FieldLocale)
+			}
+			if _, exists := b.mutation.Engine(); exists {
+				s.SetIgnore(voicetranscriptrevision.FieldEngine)
+			}
+			if _, exists := b.mutation.CreatedByUserID(); exists {
+				s.SetIgnore(voicetranscriptrevision.FieldCreatedByUserID)
+			}
+			if _, exists := b.mutation.CreatedAt(); exists {
+				s.SetIgnore(voicetranscriptrevision.FieldCreatedAt)
+			}
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.VoiceTranscriptRevision.Create().
+//		OnConflict(sql.ResolveWithIgnore()).
+//		Exec(ctx)
+func (u *VoiceTranscriptRevisionUpsertBulk) Ignore() *VoiceTranscriptRevisionUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *VoiceTranscriptRevisionUpsertBulk) DoNothing() *VoiceTranscriptRevisionUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the VoiceTranscriptRevisionCreateBulk.OnConflict
+// documentation for more info.
+func (u *VoiceTranscriptRevisionUpsertBulk) Update(set func(*VoiceTranscriptRevisionUpsert)) *VoiceTranscriptRevisionUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&VoiceTranscriptRevisionUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetText sets the "text" field.
+func (u *VoiceTranscriptRevisionUpsertBulk) SetText(v string) *VoiceTranscriptRevisionUpsertBulk {
+	return u.Update(func(s *VoiceTranscriptRevisionUpsert) {
+		s.SetText(v)
+	})
+}
+
+// UpdateText sets the "text" field to the value that was provided on create.
+func (u *VoiceTranscriptRevisionUpsertBulk) UpdateText() *VoiceTranscriptRevisionUpsertBulk {
+	return u.Update(func(s *VoiceTranscriptRevisionUpsert) {
+		s.UpdateText()
+	})
+}
+
+// SetSegments sets the "segments" field.
+func (u *VoiceTranscriptRevisionUpsertBulk) SetSegments(v []schema.VoiceSegment) *VoiceTranscriptRevisionUpsertBulk {
+	return u.Update(func(s *VoiceTranscriptRevisionUpsert) {
+		s.SetSegments(v)
+	})
+}
+
+// UpdateSegments sets the "segments" field to the value that was provided on create.
+func (u *VoiceTranscriptRevisionUpsertBulk) UpdateSegments() *VoiceTranscriptRevisionUpsertBulk {
+	return u.Update(func(s *VoiceTranscriptRevisionUpsert) {
+		s.UpdateSegments()
+	})
+}
+
+// SetRedactedAt sets the "redacted_at" field.
+func (u *VoiceTranscriptRevisionUpsertBulk) SetRedactedAt(v time.Time) *VoiceTranscriptRevisionUpsertBulk {
+	return u.Update(func(s *VoiceTranscriptRevisionUpsert) {
+		s.SetRedactedAt(v)
+	})
+}
+
+// UpdateRedactedAt sets the "redacted_at" field to the value that was provided on create.
+func (u *VoiceTranscriptRevisionUpsertBulk) UpdateRedactedAt() *VoiceTranscriptRevisionUpsertBulk {
+	return u.Update(func(s *VoiceTranscriptRevisionUpsert) {
+		s.UpdateRedactedAt()
+	})
+}
+
+// ClearRedactedAt clears the value of the "redacted_at" field.
+func (u *VoiceTranscriptRevisionUpsertBulk) ClearRedactedAt() *VoiceTranscriptRevisionUpsertBulk {
+	return u.Update(func(s *VoiceTranscriptRevisionUpsert) {
+		s.ClearRedactedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *VoiceTranscriptRevisionUpsertBulk) Exec(ctx context.Context) error {
+	if u.create.err != nil {
+		return u.create.err
+	}
+	for i, b := range u.create.builders {
+		if len(b.conflict) != 0 {
+			return fmt.Errorf("ent: OnConflict was set for builder %d. Set it on the VoiceTranscriptRevisionCreateBulk instead", i)
+		}
+	}
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for VoiceTranscriptRevisionCreateBulk.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *VoiceTranscriptRevisionUpsertBulk) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
 		panic(err)
 	}
 }

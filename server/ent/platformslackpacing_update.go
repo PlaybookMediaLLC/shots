@@ -18,8 +18,9 @@ import (
 // PlatformSlackPacingUpdate is the builder for updating PlatformSlackPacing entities.
 type PlatformSlackPacingUpdate struct {
 	config
-	hooks    []Hook
-	mutation *PlatformSlackPacingMutation
+	hooks     []Hook
+	mutation  *PlatformSlackPacingMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the PlatformSlackPacingUpdate builder.
@@ -102,6 +103,12 @@ func (_u *PlatformSlackPacingUpdate) ExecX(ctx context.Context) {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *PlatformSlackPacingUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *PlatformSlackPacingUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *PlatformSlackPacingUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	_spec := sqlgraph.NewUpdateSpec(platformslackpacing.Table, platformslackpacing.Columns, sqlgraph.NewFieldSpec(platformslackpacing.FieldID, field.TypeString))
 	if ps := _u.mutation.predicates; len(ps) > 0 {
@@ -120,6 +127,7 @@ func (_u *PlatformSlackPacingUpdate) sqlSave(ctx context.Context) (_node int, er
 	if value, ok := _u.mutation.NextAt(); ok {
 		_spec.SetField(platformslackpacing.FieldNextAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{platformslackpacing.Label}
@@ -135,9 +143,10 @@ func (_u *PlatformSlackPacingUpdate) sqlSave(ctx context.Context) (_node int, er
 // PlatformSlackPacingUpdateOne is the builder for updating a single PlatformSlackPacing entity.
 type PlatformSlackPacingUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *PlatformSlackPacingMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *PlatformSlackPacingMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // SetInstallationID sets the "installation_id" field.
@@ -227,6 +236,12 @@ func (_u *PlatformSlackPacingUpdateOne) ExecX(ctx context.Context) {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *PlatformSlackPacingUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *PlatformSlackPacingUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *PlatformSlackPacingUpdateOne) sqlSave(ctx context.Context) (_node *PlatformSlackPacing, err error) {
 	_spec := sqlgraph.NewUpdateSpec(platformslackpacing.Table, platformslackpacing.Columns, sqlgraph.NewFieldSpec(platformslackpacing.FieldID, field.TypeString))
 	id, ok := _u.mutation.ID()
@@ -262,6 +277,7 @@ func (_u *PlatformSlackPacingUpdateOne) sqlSave(ctx context.Context) (_node *Pla
 	if value, ok := _u.mutation.NextAt(); ok {
 		_spec.SetField(platformslackpacing.FieldNextAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &PlatformSlackPacing{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

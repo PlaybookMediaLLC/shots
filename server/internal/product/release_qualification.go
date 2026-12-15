@@ -11,10 +11,10 @@ import (
 	"path"
 	"slices"
 	"strconv"
-	"strings"
 	"time"
 
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/apikey"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/asset"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/member"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/readinesscommandreceipt"
@@ -26,6 +26,8 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/user"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/workspacesettings"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/activity"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/database"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/database/modifiers"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/publishing"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/releasefacts"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/workspaceplan"
@@ -162,76 +164,85 @@ func qualificationEnabled(ctx context.Context, client *ent.Client, org string) (
 
 // GetReleaseQualification uses one snapshot so a concurrent decision cannot mix heads and facts.
 func (c *Configuration) GetReleaseQualification(ctx context.Context, actor Actor, id string) (*ReleaseQualificationDetail, error) {
-	tx, err := c.client.BeginTx(ctx, &sql.TxOptions{Isolation: sql.LevelRepeatableRead, ReadOnly: true})
-	if err != nil {
-		return nil, err
-	}
-	defer tx.Rollback()
-	if err = NewConfiguration(tx.Client()).authorizeQualification(ctx, actor, "artifact:read"); err != nil {
-		return nil, err
-	}
-	if _, err = tx.Release.Query().Where(release.OrganizationID(actor.OrganizationID), release.ID(id)).Only(ctx); ent.IsNotFound(err) {
-		return nil, publishing.ErrNotFound
-	} else if err != nil {
-		return nil, err
-	}
-	enabled, err := qualificationEnabled(ctx, tx.Client(), actor.OrganizationID)
-	if err != nil {
-		return nil, err
-	}
-	detail := &ReleaseQualificationDetail{ReleaseID: id, CanonicalReleaseID: id, CanonicalState: "ACTIVE", Revision: "0", Enabled: enabled,
-		State: "NEEDS_FACTS", MissingFacts: qualificationMissingFacts(releasefacts.Facts{Rollout: "UNKNOWN"}, "QUALIFIED", 0)}
-	root, err := tx.ReleaseReadiness.Query().Where(releasereadiness.OrganizationID(actor.OrganizationID), releasereadiness.ReleaseID(id)).Only(ctx)
-	if ent.IsNotFound(err) {
-		return detail, tx.Commit()
-	}
-	if err != nil {
-		return nil, err
-	}
-	detail.Revision, detail.FirstQualifiedAt, detail.CanonicalState, detail.NeedsReview = strconv.FormatInt(root.HeadRevision, 10), root.FirstQualifiedAt, string(root.CanonicalState), root.NeedsReview
-	sourceReview, err := qualificationSourcesNeedReview(ctx, tx.Client(), actor.OrganizationID, id)
-	if err != nil {
-		return nil, err
-	}
-	detail.NeedsReview = detail.NeedsReview || sourceReview
-	if root.MergedIntoReleaseID != nil {
-		detail.CanonicalReleaseID, err = canonicalReleaseID(ctx, tx.Client(), actor.OrganizationID, id)
+	ctx = ensureActorViewer(ctx, actor)
+	var detail *ReleaseQualificationDetail
+	err := database.WithTxOptions(ctx, c.client, &sql.TxOptions{Isolation: sql.LevelRepeatableRead, ReadOnly: true}, func(tx *ent.Tx) error {
+		if err := c.withClient(tx.Client()).authorizeQualification(ctx, actor, "artifact:read"); err != nil {
+			return err
+		}
+		if _, err := tx.Release.Query().Where(release.OrganizationID(actor.OrganizationID), release.ID(id)).Only(ctx); ent.IsNotFound(err) {
+			return publishing.ErrNotFound
+		} else if err != nil {
+			return err
+		}
+		enabled, err := qualificationEnabled(ctx, tx.Client(), actor.OrganizationID)
 		if err != nil {
-			return nil, err
+			return err
 		}
-	}
-	if root.QualificationRevisionID != nil {
-		current, err := qualificationRevision(ctx, tx.Client(), actor.OrganizationID, id, *root.QualificationRevisionID)
+		out := &ReleaseQualificationDetail{ReleaseID: id, CanonicalReleaseID: id, CanonicalState: "ACTIVE", Revision: "0", Enabled: enabled,
+			State: "NEEDS_FACTS", MissingFacts: qualificationMissingFacts(releasefacts.Facts{Rollout: "UNKNOWN"}, "QUALIFIED", 0)}
+		root, err := tx.ReleaseReadiness.Query().Where(releasereadiness.OrganizationID(actor.OrganizationID), releasereadiness.ReleaseID(id)).Only(ctx)
+		if ent.IsNotFound(err) {
+			detail = out
+			return nil
+		}
 		if err != nil {
-			return nil, err
+			return err
 		}
-		detail.Current = current
-		detail.MissingFacts = qualificationMissingFacts(current.Facts, "QUALIFIED", len(current.Sources))
-		if current.Decision != nil && !detail.NeedsReview {
-			detail.State = current.Decision.Decision
+		out.Revision, out.FirstQualifiedAt, out.CanonicalState, out.NeedsReview = strconv.FormatInt(root.HeadRevision, 10), root.FirstQualifiedAt, string(root.CanonicalState), root.NeedsReview
+		sourceReview, err := qualificationSourcesNeedReview(ctx, tx.Client(), actor.OrganizationID, id)
+		if err != nil {
+			return err
 		}
+		out.NeedsReview = out.NeedsReview || sourceReview
+		if root.MergedIntoReleaseID != nil {
+			out.CanonicalReleaseID, err = canonicalReleaseID(ctx, tx.Client(), actor.OrganizationID, id)
+			if err != nil {
+				return err
+			}
+		}
+		if root.QualificationRevisionID != nil {
+			current, err := qualificationRevision(ctx, tx.Client(), actor.OrganizationID, id, *root.QualificationRevisionID)
+			if err != nil {
+				return err
+			}
+			out.Current = current
+			out.MissingFacts = qualificationMissingFacts(current.Facts, "QUALIFIED", len(current.Sources))
+			if current.Decision != nil && !out.NeedsReview {
+				out.State = current.Decision.Decision
+			}
+		}
+		if root.CanonicalState == releasereadiness.CanonicalStateWITHDRAWN {
+			out.State = "WITHDRAWN"
+		}
+		detail = out
+		return nil
+	})
+	if err != nil {
+		return nil, err
 	}
-	if root.CanonicalState == releasereadiness.CanonicalStateWITHDRAWN {
-		detail.State = "WITHDRAWN"
-	}
-	return detail, tx.Commit()
+	return detail, nil
 }
 
 // GetQualificationRevision keeps prior decisions readable without changing the effective head.
 func (c *Configuration) GetQualificationRevision(ctx context.Context, actor Actor, releaseID, id string) (*QualificationRevision, error) {
-	tx, err := c.client.BeginTx(ctx, &sql.TxOptions{Isolation: sql.LevelRepeatableRead, ReadOnly: true})
+	ctx = ensureActorViewer(ctx, actor)
+	var result *QualificationRevision
+	err := database.WithTxOptions(ctx, c.client, &sql.TxOptions{Isolation: sql.LevelRepeatableRead, ReadOnly: true}, func(tx *ent.Tx) error {
+		if err := c.withClient(tx.Client()).authorizeQualification(ctx, actor, "artifact:read"); err != nil {
+			return err
+		}
+		rev, err := qualificationRevision(ctx, tx.Client(), actor.OrganizationID, releaseID, id)
+		if err != nil {
+			return err
+		}
+		result = rev
+		return nil
+	})
 	if err != nil {
 		return nil, err
 	}
-	defer tx.Rollback()
-	if err := NewConfiguration(tx.Client()).authorizeQualification(ctx, actor, "artifact:read"); err != nil {
-		return nil, err
-	}
-	result, err := qualificationRevision(ctx, tx.Client(), actor.OrganizationID, releaseID, id)
-	if err != nil {
-		return nil, err
-	}
-	return result, tx.Commit()
+	return result, nil
 }
 
 func qualificationRevision(ctx context.Context, client *ent.Client, org, releaseID, id string) (*QualificationRevision, error) {
@@ -296,7 +307,10 @@ func lockQualificationAuthority(ctx context.Context, tx *ent.Tx, actor Actor, pe
 			err = publishing.ErrNotFound
 		}
 		if err == nil {
-			_, err = tx.PlatformExec(ctx, `SELECT id FROM apikey WHERE id=$1 AND "referenceId"=$2 FOR SHARE`, actor.KeyID, actor.OrganizationID)
+			_, err = tx.Apikey.Query().
+				Where(apikey.ID(actor.KeyID), apikey.ReferenceID(actor.OrganizationID)).
+				ForShare().
+				IDs(ctx)
 		}
 	} else {
 		err = publishing.ErrForbidden
@@ -342,109 +356,113 @@ func (c *Configuration) readinessCommand(ctx context.Context, actor Actor, id, k
 			failure = qualificationConflict("QUALIFICATION_UNAVAILABLE", revision)
 		}
 	}()
-	tx, err := c.client.Tx(ctx)
-	if err != nil {
-		return nil, err
-	}
-	defer tx.Rollback()
-	if _, err = tx.PlatformExec(ctx, `SET LOCAL lock_timeout = '2s'`); err != nil {
-		return nil, err
-	}
-	if err = lockQualificationAuthority(ctx, tx, actor, permission); err != nil {
-		return nil, err
-	}
-	enabled, err := qualificationEnabled(ctx, tx.Client(), actor.OrganizationID)
-	if err != nil {
-		return nil, err
-	}
-	if !enabled {
-		return nil, qualificationConflict("READINESS_DISABLED", revision)
-	}
-	if policy.authorize != nil {
-		if err = policy.authorize(ctx, tx); err != nil {
-			return nil, err
+	var out *releasefacts.Result
+	err = database.WithTx(ctx, c.client, func(tx *ent.Tx) error {
+		if err := database.SetLocalLockTimeout(ctx, tx, 2*time.Second); err != nil {
+			return err
 		}
-	}
-	if reviewerRevision != "" {
-		facts, err := tx.ReleaseQualification.Query().Where(releasequalification.OrganizationID(actor.OrganizationID), releasequalification.ReleaseID(id), releasequalification.ID(reviewerRevision)).Only(ctx)
+		if err := lockQualificationAuthority(ctx, tx, actor, permission); err != nil {
+			return err
+		}
+		enabled, err := qualificationEnabled(ctx, tx.Client(), actor.OrganizationID)
+		if err != nil {
+			return err
+		}
+		if !enabled {
+			return qualificationConflict("READINESS_DISABLED", revision)
+		}
+		if policy.authorize != nil {
+			if err := policy.authorize(ctx, tx); err != nil {
+				return err
+			}
+		}
+		if reviewerRevision != "" {
+			facts, err := tx.ReleaseQualification.Query().Where(releasequalification.OrganizationID(actor.OrganizationID), releasequalification.ReleaseID(id), releasequalification.ID(reviewerRevision)).Only(ctx)
+			if ent.IsNotFound(err) {
+				return publishing.ErrNotFound
+			} else if err != nil {
+				return err
+			}
+			if facts.FactReviewerUserID == nil || *facts.FactReviewerUserID != actor.UserID {
+				return publishing.ErrForbidden
+			}
+			references.OwnerUserID, references.FactReviewerUserID, references.HumanBriefAuthorUserID = facts.OwnerUserID, facts.FactReviewerUserID, facts.HumanBriefAuthorUserID
+		}
+		kind, actorID := qualificationActor(actor)
+		raw, err := json.Marshal(struct {
+			ReleaseID string `json:"releaseId"`
+			Input     any    `json:"input"`
+		}{id, input})
+		if err != nil {
+			return ErrInvalidInput
+		}
+		hash := sha256.Sum256(raw)
+		digest := hex.EncodeToString(hash[:])
+		receipt, err := tx.ReadinessCommandReceipt.Query().Where(readinesscommandreceipt.OrganizationID(actor.OrganizationID), readinesscommandreceipt.ActorKindEQ(readinesscommandreceipt.ActorKind(kind)),
+			readinesscommandreceipt.ActorID(actorID), readinesscommandreceipt.Operation(operation), readinesscommandreceipt.CommandKey(key)).Only(ctx)
+		if err != nil && !ent.IsNotFound(err) {
+			return err
+		}
+		if receipt != nil {
+			if receipt.RequestSha256 != digest {
+				return qualificationConflict("COMMAND_KEY_REUSED", revision)
+			}
+			result := receipt.ResponseRef
+			result.Created = false
+			out = &result
+			return nil
+		}
+		if err := validateQualificationMembers(ctx, tx, actor, references); err != nil {
+			return err
+		}
+		if policy.lockInputs != nil {
+			if err := policy.lockInputs(ctx, tx); err != nil {
+				return err
+			}
+		}
+		releaseRow, err := tx.Release.Query().
+			Where(release.OrganizationID(actor.OrganizationID), release.ID(id)).
+			ForUpdate().
+			Only(ctx)
 		if ent.IsNotFound(err) {
-			return nil, publishing.ErrNotFound
+			return publishing.ErrNotFound
 		} else if err != nil {
-			return nil, err
+			return err
 		}
-		if facts.FactReviewerUserID == nil || *facts.FactReviewerUserID != actor.UserID {
-			return nil, publishing.ErrForbidden
+		if releaseRow.Status == release.StatusARCHIVED || releaseRow.Status == release.StatusCANCELLED {
+			return qualificationConflict("RELEASE_INACTIVE", revision)
 		}
-		references.OwnerUserID, references.FactReviewerUserID, references.HumanBriefAuthorUserID = facts.OwnerUserID, facts.FactReviewerUserID, facts.HumanBriefAuthorUserID
-	}
-	kind, actorID := qualificationActor(actor)
-	raw, err := json.Marshal(struct {
-		ReleaseID string `json:"releaseId"`
-		Input     any    `json:"input"`
-	}{id, input})
-	if err != nil {
-		return nil, ErrInvalidInput
-	}
-	hash := sha256.Sum256(raw)
-	digest := hex.EncodeToString(hash[:])
-	receipt, err := tx.ReadinessCommandReceipt.Query().Where(readinesscommandreceipt.OrganizationID(actor.OrganizationID), readinesscommandreceipt.ActorKindEQ(readinesscommandreceipt.ActorKind(kind)),
-		readinesscommandreceipt.ActorID(actorID), readinesscommandreceipt.Operation(operation), readinesscommandreceipt.CommandKey(key)).Only(ctx)
-	if err != nil && !ent.IsNotFound(err) {
-		return nil, err
-	}
-	if receipt != nil {
-		if receipt.RequestSha256 != digest {
-			return nil, qualificationConflict("COMMAND_KEY_REUSED", revision)
+		root, err := tx.ReleaseReadiness.Query().
+			Where(releasereadiness.OrganizationID(actor.OrganizationID), releasereadiness.ReleaseID(id)).
+			ForUpdate().
+			Only(ctx)
+		if ent.IsNotFound(err) {
+			root, err = tx.ReleaseReadiness.Create().SetID(cuid.New()).SetOrganizationID(actor.OrganizationID).SetReleaseID(id).Save(ctx)
 		}
-		result := receipt.ResponseRef
-		result.Created = false
-		return &result, tx.Commit()
-	}
-	if err = validateQualificationMembers(ctx, tx, actor, references); err != nil {
-		return nil, err
-	}
-	if policy.lockInputs != nil {
-		if err = policy.lockInputs(ctx, tx); err != nil {
-			return nil, err
+		if err != nil {
+			return err
 		}
-	}
-	if _, err = tx.PlatformExec(ctx, `SELECT id FROM release WHERE "organizationId"=$1 AND id=$2 FOR UPDATE`, actor.OrganizationID, id); err != nil {
-		return nil, err
-	}
-	releaseRow, err := tx.Release.Query().Where(release.OrganizationID(actor.OrganizationID), release.ID(id)).Only(ctx)
-	if ent.IsNotFound(err) {
-		return nil, publishing.ErrNotFound
-	} else if err != nil {
-		return nil, err
-	}
-	if releaseRow.Status == release.StatusARCHIVED || releaseRow.Status == release.StatusCANCELLED {
-		return nil, qualificationConflict("RELEASE_INACTIVE", revision)
-	}
-	if _, err = tx.PlatformExec(ctx, `SELECT id FROM platform_release_readiness WHERE "organizationId"=$1 AND "releaseId"=$2 FOR UPDATE`, actor.OrganizationID, id); err != nil {
-		return nil, err
-	}
-	root, err := tx.ReleaseReadiness.Query().Where(releasereadiness.OrganizationID(actor.OrganizationID), releasereadiness.ReleaseID(id)).Only(ctx)
-	if ent.IsNotFound(err) {
-		root, err = tx.ReleaseReadiness.Create().SetID(cuid.New()).SetOrganizationID(actor.OrganizationID).SetReleaseID(id).Save(ctx)
-	}
+		if root.CanonicalState == releasereadiness.CanonicalStateMERGED {
+			return requireCanonicalRelease(ctx, tx.Client(), actor.OrganizationID, id)
+		}
+		if root.HeadRevision != revision || root.HeadRevision == math.MaxInt64 {
+			return qualificationConflict("REVISION_CONFLICT", root.HeadRevision)
+		}
+		result, err := apply(ctx, tx, root)
+		if err != nil {
+			return err
+		}
+		if err := tx.ReadinessCommandReceipt.Create().SetID(cuid.New()).SetOrganizationID(actor.OrganizationID).SetReleaseID(id).
+			SetActorKind(readinesscommandreceipt.ActorKind(kind)).SetActorID(actorID).SetOperation(operation).SetCommandKey(key).SetRequestSha256(digest).SetResponseRef(*result).Exec(ctx); err != nil {
+			return err
+		}
+		out = result
+		return nil
+	})
 	if err != nil {
 		return nil, err
 	}
-	if root.CanonicalState == releasereadiness.CanonicalStateMERGED {
-		return nil, requireCanonicalRelease(ctx, tx.Client(), actor.OrganizationID, id)
-	}
-	if root.HeadRevision != revision || root.HeadRevision == math.MaxInt64 {
-		return nil, qualificationConflict("REVISION_CONFLICT", root.HeadRevision)
-	}
-	result, err := apply(ctx, tx, root)
-	if err != nil {
-		return nil, err
-	}
-	if err = tx.ReadinessCommandReceipt.Create().SetID(cuid.New()).SetOrganizationID(actor.OrganizationID).SetReleaseID(id).
-		SetActorKind(readinesscommandreceipt.ActorKind(kind)).SetActorID(actorID).SetOperation(operation).SetCommandKey(key).SetRequestSha256(digest).SetResponseRef(*result).Exec(ctx); err != nil {
-		return nil, err
-	}
-	return result, tx.Commit()
+	return out, nil
 }
 
 func validateQualificationMembers(ctx context.Context, tx *ent.Tx, actor Actor, facts releasefacts.Facts) error {
@@ -489,7 +507,13 @@ func validateQualificationAssets(ctx context.Context, tx *ent.Tx, actor Actor, f
 		return nil
 	}
 	// IDs are validated before building the array; stable order avoids opposing source locks.
-	if _, err := tx.PlatformExec(ctx, `SELECT id FROM asset WHERE "organizationId"=$1 AND id=ANY($2::text[]) ORDER BY id FOR SHARE`, actor.OrganizationID, "{"+strings.Join(ids, ",")+"}"); err != nil {
+	if _, err := tx.Asset.Query().
+		Where(asset.OrganizationID(actor.OrganizationID)).
+		Order(ent.Asc(asset.FieldID)).
+		ForShare().
+		Select(asset.FieldID).
+		Modify(modifiers.WhereTextArrayAny(asset.FieldID, ids)).
+		Strings(ctx); err != nil {
 		return err
 	}
 	count, err := tx.Asset.Query().Where(asset.OrganizationID(actor.OrganizationID), asset.IDIn(ids...), asset.StatusEQ(asset.StatusUPLOADED), asset.Not(asset.ObjectKeyHasPrefix(videoPosterPrefix(actor.OrganizationID)))).Count(ctx)
@@ -581,6 +605,7 @@ func qualificationActivity(ctx context.Context, tx *ent.Tx, actor Actor, root *e
 }
 
 func (c *Configuration) CreateQualificationRevision(ctx context.Context, actor Actor, id, key string, input CreateQualificationInput) (*releasefacts.Result, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if !validQualificationFacts(input.Facts) || !qualificationText(input.Reason, 4000) {
 		return nil, ErrInvalidInput
 	}
@@ -631,6 +656,7 @@ func reviseQualification(ctx context.Context, tx *ent.Tx, actor Actor, root *ent
 }
 
 func (c *Configuration) DecideQualification(ctx context.Context, actor Actor, id, key string, input DecideQualificationInput) (*releasefacts.Result, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if !actor.IsSession() {
 		return nil, publishing.ErrForbidden
 	}
@@ -710,10 +736,10 @@ func (c *Configuration) DecideQualification(ctx context.Context, actor Actor, id
 // The caller holds the release row lock. Legacy writes preserve facts and decisions
 // but advance the fence even while qualification is disabled for new commands.
 func invalidateReleaseQualification(ctx context.Context, tx *ent.Tx, actor Actor, id string) error {
-	if _, err := tx.PlatformExec(ctx, `SELECT id FROM platform_release_readiness WHERE "organizationId"=$1 AND "releaseId"=$2 FOR UPDATE`, actor.OrganizationID, id); err != nil {
-		return err
-	}
-	root, err := tx.ReleaseReadiness.Query().Where(releasereadiness.OrganizationID(actor.OrganizationID), releasereadiness.ReleaseID(id)).Only(ctx)
+	root, err := tx.ReleaseReadiness.Query().
+		Where(releasereadiness.OrganizationID(actor.OrganizationID), releasereadiness.ReleaseID(id)).
+		ForUpdate().
+		Only(ctx)
 	if ent.IsNotFound(err) {
 		return nil
 	}

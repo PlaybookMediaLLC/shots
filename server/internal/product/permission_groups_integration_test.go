@@ -167,7 +167,7 @@ func TestPermissionGroups(t *testing.T) {
 	if got := denied(publisher); !slices.Equal(got, []string{"publish:manage"}) {
 		t.Fatalf("assigned member took the default: %v", got)
 	}
-	if writable, err := collabWritable(ctx, db.Client, org, creator.UserID, "creator"); err != nil || writable {
+	if writable, err := collabWritable(testFixtureCtx(ctx), db.Client, org, creator.UserID, "creator"); err != nil || writable {
 		t.Fatalf("group did not close live editing: writable=%v err=%v", writable, err)
 	}
 

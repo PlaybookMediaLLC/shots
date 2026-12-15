@@ -30,7 +30,27 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/integrations/social"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/temporalx"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/socialapi"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/tenantctx"
 )
+
+// withSocialTenantViewer propagates the resolved social organization ID
+// (goOrganizationId from social_tenant_binding) on a TenantViewer for social
+// Ent queries and mutations. Existing SystemViewer contexts are preserved.
+func withSocialTenantViewer(ctx context.Context, platformOrgID, socialOrgID, source string) context.Context {
+	v, ok := tenantctx.FromContext(ctx)
+	if ok && v.IsSystem() {
+		return ctx
+	}
+	if ok && v.IsTenant() {
+		return tenantctx.WithSocialOrganizationID(ctx, socialOrgID)
+	}
+	return tenantctx.WithTenantViewer(ctx, tenantctx.TenantViewer{
+		OrganizationID:       platformOrgID,
+		SocialOrganizationID: socialOrgID,
+		ActorKind:            tenantctx.ActorKindService,
+		Source:               source,
+	})
+}
 
 type BindingLookup interface {
 	Binding(context.Context, string) (*productent.SocialTenantBinding, error)
@@ -158,7 +178,8 @@ func (p *Publisher) resolveAccount(ctx context.Context, organizationID, destinat
 	if binding == nil || binding.SecretReference != secretReference {
 		return nil, nil, nil, socialapi.NewError(http.StatusForbidden, false, "social credential does not belong to workspace")
 	}
-	account, err := p.integrations.FindIntegration(ctx, binding.GoOrganizationID, destinationID, platform)
+	socialCtx := withSocialTenantViewer(ctx, organizationID, binding.GoOrganizationID, "tenantpublishing")
+	account, err := p.integrations.FindIntegration(socialCtx, binding.GoOrganizationID, destinationID, platform)
 	if err != nil {
 		return nil, nil, nil, err
 	}
@@ -167,7 +188,7 @@ func (p *Publisher) resolveAccount(ctx context.Context, organizationID, destinat
 		// A lapsed token nothing can renew needs a person; one with a refresh
 		// token is the maintenance refresh's to renew (or to flag when it cannot).
 		if expired && account.ID == destinationID && account.RefreshToken == nil && !account.RefreshNeeded {
-			p.requireReconnect(ctx, account)
+			p.requireReconnect(socialCtx, account)
 		}
 		return nil, nil, nil, socialapi.NewCodedError(http.StatusConflict, publishing.FailureAccountReconnect, "social credentials have expired or been disabled")
 	}
@@ -204,7 +225,8 @@ func (p *Publisher) requireReconnect(ctx context.Context, account *socialent.Int
 	if p.refresh == nil || account == nil {
 		return
 	}
-	err := p.refresh.RequireReconnect(ctx, account)
+	socialCtx := withSocialTenantViewer(ctx, "", account.OrganizationID, "tenantpublishing.reconnect")
+	err := p.refresh.RequireReconnect(socialCtx, account)
 	if err == nil {
 		p.notifyReconnect(ctx, account, "credentials_rejected")
 		return

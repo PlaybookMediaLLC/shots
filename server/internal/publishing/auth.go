@@ -257,6 +257,7 @@ func (r *Repository) recordRole(ctx context.Context, organizationID, userID, ses
 
 // requireOperational rejects a workspace that is scheduled for deletion.
 func (r *Repository) requireOperational(ctx context.Context, organizationID string) error {
+	ctx = withSystemViewer(ctx, "auth:workspace-operational")
 	deleting, err := r.client.WorkspaceDeletion.Query().Where(
 		workspacedeletion.OrganizationID(organizationID),
 		workspacedeletion.StatusNEQ(workspacedeletion.StatusCANCELLED),
@@ -299,6 +300,7 @@ func (r *Repository) authorizeSession(ctx context.Context, userID, sessionID str
 	if userID == "" || sessionID == "" {
 		return nil, ErrUnauthorized
 	}
+	ctx = withSystemViewer(ctx, "auth:session-lookup")
 	now := time.Now().UTC()
 	// One query admits a live session of an active account. A refusal classifies
 	// expired/missing vs banned in a single lightweight lookup.
@@ -434,7 +436,7 @@ func (r *Repository) apiKey(ctx context.Context, organizationID, keyID string) (
 			return last.key, nil
 		}
 	}
-	key, err := r.client.Apikey.Query().Where(apikey.ID(keyID), apikey.ReferenceID(organizationID)).Only(ctx)
+	key, err := r.client.Apikey.Query().Where(apikey.ID(keyID), apikey.ReferenceID(organizationID)).Only(withSystemViewer(ctx, "auth:api-key-lookup"))
 	if ent.IsNotFound(err) {
 		return nil, ErrUnauthorized
 	}
@@ -466,7 +468,7 @@ func (r *Repository) AuthorizeSupportGrant(ctx context.Context, organizationID, 
 		supportaccessgrant.ID(grantID), supportaccessgrant.OrganizationID(organizationID),
 		supportaccessgrant.UserID(userID), supportaccessgrant.ExpiresAtGT(now),
 		supportaccessgrant.RevokedAtIsNil(),
-	).Select(supportaccessgrant.FieldID, supportaccessgrant.FieldExpiresAt).Only(ctx)
+	).Select(supportaccessgrant.FieldID, supportaccessgrant.FieldExpiresAt).Only(withSystemViewer(ctx, "auth:support-grant-lookup"))
 	if ent.IsNotFound(err) {
 		return ErrForbidden
 	}

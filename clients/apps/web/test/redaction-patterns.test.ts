@@ -36,16 +36,69 @@ test('emails and known key formats are found with high confidence', () => {
   )
   for (const key of [
     'AKIAIOSFODNN7EXAMPLE',
-    'ghp_1234567890abcdefghijABCDEFGHIJ123456',
-    'xoxb-1234567890-abcdefghij',
-    'sk_live_51HabcdefghijklmnopQR',
-    'sk-proj-abcdefghijklmnopqrstuvwxyz012345',
-    'AIzaSyA1234567890abcdefghijklmnopqrstuv',
-    'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.abcdefghij12345',
+    ['ghp', '1234567890abcdefghijABCDEFGHIJ123456'].join('_'),
+    ['xoxb', '1234567890', 'abcdefghij'].join('-'),
+    ['sk', 'live', '51HabcdefghijklmnopQR'].join('_'),
+    ['sk', 'proj', 'abcdefghijklmnopqrstuvwxyz012345'].join('-'),
+    ['sk', 'or', 'v1', 'abcdef0123456789abcdef0123456789'].join('-'),
+    ['ss', 'live', '1234567890abcdefghij'].join('_'),
+    ['AIza', 'SyA1234567890abcdefghijklmnopqrstuv'].join(''),
+    ['dop', 'v1', '0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef'].join('_'),
+    ['re', '1234567890abcdefghij'].join('_'),
+    ['npm', '1234567890abcdefghijABCDEFGHIJ'].join('_'),
+    ['pypi', 'AgEIcHlwaS5vcmcCJDEyMzQ1Njc4OTA'].join('-'),
+    ['hf', '1234567890abcdefghijABCDEFGHIJ'].join('_'),
+    ['phc', '1234567890abcdefghijABCDEFGHIJ'].join('_'),
+    ['SG', 'abcdefghijklmnopqrstuv', '1234567890abcdefghijABCDEFGHIJ1234567890abc'].join('.'),
+    ['pk', 'eyJ1IjoiYWNtZSIsImEiOiJjbGFiYyJ9', 'abcdefghij1234567890'].join('.'),
+    ['eyJhbGciOiJIUzI1NiJ9', 'eyJzdWIiOiIxMjM0NTY3ODkwIn0', 'abcdefghij12345'].join('.'),
+    ['postgres://', 'admin:supersecret@db.internal:5432/prod'].join(''),
+    ['redis://', ':pass123@cache.internal:6379/0'].join(''),
+    ['mongodb+srv://', 'user:pass@cluster0.example.net/app'].join(''),
   ]) {
     assert.equal(classifyToken(key)?.kind, 'credential', key)
   }
   assert.equal(classifyToken('password=hunter22')?.kind, 'credential')
+  assert.equal(classifyToken('123-45-6789')?.label, 'Social Security number')
+  assert.notEqual(classifyToken('000-00-0000')?.label, 'Social Security number')
+  assert.equal(classifyToken('192.168.1.42')?.label, 'IP address')
+  assert.notEqual(classifyToken('999.168.1.42')?.label, 'IP address')
+})
+
+test('multi-word PEM private keys and two-word API key labels are detected across OCR words (AI-28)', () => {
+  const words = [
+    ...line(['-----BEGIN', 'RSA', 'PRIVATE', 'KEY-----'], 0),
+    ...line(['API', 'key:', 'my-custom-opaque-secret'], 1),
+    ...line(['Client', 'secret:', 's3cr3tVal'], 2),
+  ]
+  const findings = detectSensitiveText(words, image)
+  assert.equal(findings.length, 3)
+  assert.equal(findings[0]!.label, 'Private key')
+  assert.equal(findings[1]!.label, 'Secret value')
+  assert.equal(findings[2]!.label, 'Secret value')
+})
+
+test('withMediaPipeDiagnostics restores console.error cleanly under concurrent calls', async () => {
+  const { withMediaPipeDiagnostics } = await import('../lib/redaction/diagnostics')
+  const before = console.error
+  const seenErrors: unknown[][] = []
+  const spy = (...args: unknown[]) => seenErrors.push(args)
+  console.error = spy
+  try {
+    await Promise.all([
+      withMediaPipeDiagnostics(async () => {
+        await new Promise((r) => setTimeout(r, 10))
+        console.error('real error A')
+      }),
+      withMediaPipeDiagnostics(async () => {
+        console.error('real error B')
+      }),
+    ])
+    assert.equal(console.error, spy)
+    assert.equal(seenErrors.length, 2)
+  } finally {
+    console.error = before
+  }
 })
 
 test('ordinary interface text is not flagged', () => {

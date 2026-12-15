@@ -231,7 +231,7 @@ export function WorkspaceAiModelsSettings({
     <div className="flex flex-col gap-10">
       <form className="flex flex-col gap-10" onSubmit={handleSubmit}>
         <Section
-          description="Claude Haiku 5.5 is included out of the box for every feature. Connect your own OpenRouter API key below to unlock Claude Sonnet 5.5 and Claude Opus 5.5."
+          description="Choose default models and reasoning effort for Ask AI across workspace and editor surfaces. Claude Haiku 5.5 is included out of the box; connect your own OpenRouter API key below to unlock Claude Sonnet 5.5 and Claude Opus 5.5 for workspace editors, creators, and admins."
           title="Default models"
         >
           {error ? (
@@ -364,8 +364,8 @@ export function WorkspaceAiModelsSettings({
       </form>
 
       <Section
-        description="Claude Haiku 5.5 runs out of the box on managed Shots credits. Connect your own OpenRouter API key to unlock Claude Sonnet 5.5 and Claude Opus 5.5 — billed directly to your OpenRouter account with zero data retention."
-        title="Use your own OpenRouter key"
+        description="Claude Haiku 5.5 runs out of the box on managed Shots credits. Connect your own OpenRouter API key to unlock Claude Sonnet 5.5 and Claude Opus 5.5 in Ask AI and surface copilots for workspace editors, creators, and admins — billed directly to your OpenRouter account with zero data retention."
+        title="Your API key"
       >
         {keyError ? (
           <Alert variant="destructive">
@@ -377,7 +377,7 @@ export function WorkspaceAiModelsSettings({
           <Row
             description={
               hasAiProviderKey
-                ? 'Balanced (Sonnet 5.5) and Deep (Opus 5.5) tiers are unlocked for all workspace members and bypass Shots credit billing.'
+                ? 'Balanced (Sonnet 5.5) and Deep (Opus 5.5) tiers are unlocked in Ask AI and surface copilots for workspace editors, creators, and admins, bypassing Shots credit billing.'
                 : 'Required only for Claude Sonnet 5.5 and Claude Opus 5.5. Claude Haiku 5.5 works with no key.'
             }
             label="OpenRouter API key"
@@ -466,19 +466,6 @@ export function WorkspaceAiModelsSettings({
                 {summaryQuery.error ? getErrorMessage(summaryQuery.error) : 'Loading credit usage…'}
               </p>
             </Row>
-          ) : !summary.paid ? (
-            <Row
-              description="Choose a Pro or Business plan to unlock monthly AI credits and workspace assistants."
-              label="No active plan"
-              layout="inline"
-            >
-              <SidebarLink
-                className="text-sm font-medium text-foreground underline underline-offset-4"
-                href="/settings/billing"
-              >
-                View plans
-              </SidebarLink>
-            </Row>
           ) : (
             <>
               <UsageMeterRow
@@ -490,51 +477,68 @@ export function WorkspaceAiModelsSettings({
                 label="Monthly AI credits"
               />
 
-              <Row
-                description="Rollover credits spent automatically after your monthly allowance. Never expire."
-                label="Extra launch credits"
-                layout="split"
-              >
-                <div className="flex flex-wrap items-center justify-end gap-3">
-                  <span className="text-sm font-medium text-foreground tabular-nums">
-                    {summary.creditBalance.toLocaleString('en-US')} left
-                  </span>
-                  {canManageBilling ? (
-                    <CheckoutButton
-                      choices={[{ body: { pack: 'launch' }, label: 'Buy 500 credits ($12)' }]}
-                      className="w-auto"
-                      location="ai_models_extra_launch"
-                      path={checkoutPathSchema.enum['/api/billing/credits']}
-                      surface="app"
-                    />
-                  ) : null}
-                </div>
-              </Row>
+              {summary.paid ? (
+                <>
+                  <Row
+                    description="Rollover credits spent automatically after your monthly allowance. Never expire."
+                    label="Extra launch credits"
+                    layout="split"
+                  >
+                    <div className="flex flex-wrap items-center justify-end gap-3">
+                      <span className="text-sm font-medium text-foreground tabular-nums">
+                        {summary.creditBalance.toLocaleString('en-US')} left
+                      </span>
+                      {canManageBilling ? (
+                        <CheckoutButton
+                          choices={[{ body: { pack: 'launch' }, label: 'Buy 500 credits ($12)' }]}
+                          className="w-auto"
+                          location="ai_models_extra_launch"
+                          path={checkoutPathSchema.enum['/api/billing/credits']}
+                          surface="app"
+                        />
+                      ) : null}
+                    </div>
+                  </Row>
 
-              <UsageMeterRow
-                allowance={summary.posts}
-                description="Scheduled social posts left this month."
-                label="Scheduled posts"
-              />
+                  <UsageMeterRow
+                    allowance={summary.posts}
+                    description="Scheduled social posts left this month."
+                    label="Scheduled posts"
+                  />
 
-              <UsageMeterRow
-                allowance={summary.emails}
-                description="Release emails left this month, counted per recipient."
-                label="Release emails"
-              />
+                  <UsageMeterRow
+                    allowance={summary.emails}
+                    description="Release emails left this month, counted per recipient."
+                    label="Release emails"
+                  />
 
-              <Row
-                description="Manage your subscription, payment method, and invoices."
-                label="Billing & plan"
-                layout="inline"
-              >
-                <SidebarLink
-                  className="text-sm font-medium text-foreground underline underline-offset-4"
-                  href="/settings/billing"
+                  <Row
+                    description="Manage your subscription, payment method, and invoices."
+                    label="Billing & plan"
+                    layout="inline"
+                  >
+                    <SidebarLink
+                      className="text-sm font-medium text-foreground underline underline-offset-4"
+                      href="/settings/billing"
+                    >
+                      Open billing
+                    </SidebarLink>
+                  </Row>
+                </>
+              ) : (
+                <Row
+                  description="Your Free workspace includes monthly AI credits. Upgrade to Pro or Business for higher monthly limits and rollover credit packs."
+                  label="Free plan"
+                  layout="inline"
                 >
-                  Open billing
-                </SidebarLink>
-              </Row>
+                  <SidebarLink
+                    className="text-sm font-medium text-foreground underline underline-offset-4"
+                    href="/settings/billing"
+                  >
+                    View plans
+                  </SidebarLink>
+                </Row>
+              )}
             </>
           )}
         </Group>

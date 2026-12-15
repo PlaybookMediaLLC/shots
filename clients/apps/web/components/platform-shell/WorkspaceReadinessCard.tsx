@@ -13,13 +13,14 @@ import { useTRPC } from '@/lib/trpc/react'
 
 const STORAGE_KEY_PREFIX = 'shots:readiness-card-hidden'
 
-const SETUP_PROMPT =
-  'Review my workspace setup, tell me what is still missing, and walk me step by step through configuring my product profile, brand kit, product pages, and first campaign or AI agent. I will review and enter any secrets myself.'
+/** Plain-English setup prompt sent to the assistant; tool choice stays in the system prompt. */
+export const WORKSPACE_SETUP_PROMPT =
+  'Review my workspace setup, tell me what is still missing, and walk me step by step through configuring my product brief, brand kit, product pages, and first campaign or AI agent. I will review and enter any secrets myself.'
 
 /**
  * Bottom-left workspace readiness card anchored above the sidebar footer.
- * Tracks product profile, brand kit, product pages, and first campaign/agent
- * with a single hairline progress bar and an "Ask Shots to set up" action.
+ * Tracks product brief, brand kit, product pages, and first campaign/agent
+ * with a single hairline progress bar and a "Set up with AI" action.
  */
 export function WorkspaceReadinessCard({
   onNavigate,
@@ -137,7 +138,7 @@ export function WorkspaceReadinessCard({
           className="mt-3 h-7 w-full justify-center gap-1.5 rounded-lg text-xs"
           onClick={() => {
             onNavigate?.()
-            openAssistantWithPrompt(SETUP_PROMPT)
+            openAssistantWithPrompt(WORKSPACE_SETUP_PROMPT)
           }}
           size="sm"
           type="button"

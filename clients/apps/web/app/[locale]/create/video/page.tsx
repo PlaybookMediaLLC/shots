@@ -1,5 +1,6 @@
 import { headers } from 'next/headers'
 import { PlatformShell } from '@/components/platform-shell/PlatformShell'
+import { ShellBreadcrumb } from '@/components/platform-shell/ShellBreadcrumb'
 import { VideoStudioApp } from '@/components/video-studio/VideoStudioApp'
 import { requirePaidPageAccess } from '@/lib/auth/page-access'
 import { accessAllows } from '@/lib/auth/permissions'
@@ -26,12 +27,19 @@ export default async function VideoStudioPage({
       campaignsEnabled={access.campaignWorkflowEnabled}
       organizationName={access.organization?.name}
     >
-      <VideoStudioApp
-        canEdit={canEdit}
-        canStartPost={canEdit && contentDraftsEnabled() && access.hasBasicScheduling}
-        initialAssetId={typeof query.assetId === 'string' ? query.assetId : undefined}
-        initialDraftId={typeof query.draftId === 'string' ? query.draftId : undefined}
-      />
+      <div className="flex h-full min-h-0 flex-col">
+        <div className="shrink-0 border-b border-border/70 bg-background px-4 py-1.5">
+          <ShellBreadcrumb items={[{ href: '/create', label: 'Create' }, { label: 'Video Studio' }]} />
+        </div>
+        <div className="min-h-0 flex-1 overflow-hidden">
+          <VideoStudioApp
+            canEdit={canEdit}
+            canStartPost={canEdit && contentDraftsEnabled() && access.hasBasicScheduling}
+            initialAssetId={typeof query.assetId === 'string' ? query.assetId : undefined}
+            initialDraftId={typeof query.draftId === 'string' ? query.draftId : undefined}
+          />
+        </div>
+      </div>
     </PlatformShell>
   )
 }

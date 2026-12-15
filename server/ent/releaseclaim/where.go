@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"entgo.io/ent/dialect/sql"
+	"entgo.io/ent/dialect/sql/sqlgraph"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/predicate"
 )
 
@@ -487,6 +488,75 @@ func CreatedAtLT(v time.Time) predicate.ReleaseClaim {
 // CreatedAtLTE applies the LTE predicate on the "created_at" field.
 func CreatedAtLTE(v time.Time) predicate.ReleaseClaim {
 	return predicate.ReleaseClaim(sql.FieldLTE(FieldCreatedAt, v))
+}
+
+// HasRelease applies the HasEdge predicate on the "release" edge.
+func HasRelease() predicate.ReleaseClaim {
+	return predicate.ReleaseClaim(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, ReleaseTable, ReleaseColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasReleaseWith applies the HasEdge predicate on the "release" edge with a given conditions (other predicates).
+func HasReleaseWith(preds ...predicate.Release) predicate.ReleaseClaim {
+	return predicate.ReleaseClaim(func(s *sql.Selector) {
+		step := newReleaseStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
+}
+
+// HasVersions applies the HasEdge predicate on the "versions" edge.
+func HasVersions() predicate.ReleaseClaim {
+	return predicate.ReleaseClaim(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, VersionsTable, VersionsColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasVersionsWith applies the HasEdge predicate on the "versions" edge with a given conditions (other predicates).
+func HasVersionsWith(preds ...predicate.ReleaseClaimVersion) predicate.ReleaseClaim {
+	return predicate.ReleaseClaim(func(s *sql.Selector) {
+		step := newVersionsStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
+}
+
+// HasKitArtifactClaims applies the HasEdge predicate on the "kit_artifact_claims" edge.
+func HasKitArtifactClaims() predicate.ReleaseClaim {
+	return predicate.ReleaseClaim(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, KitArtifactClaimsTable, KitArtifactClaimsColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasKitArtifactClaimsWith applies the HasEdge predicate on the "kit_artifact_claims" edge with a given conditions (other predicates).
+func HasKitArtifactClaimsWith(preds ...predicate.KitArtifactClaim) predicate.ReleaseClaim {
+	return predicate.ReleaseClaim(func(s *sql.Selector) {
+		step := newKitArtifactClaimsStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
 }
 
 // And groups predicates with the AND operator between them.

@@ -221,6 +221,7 @@ func contentPillarRecord(row *ent.ContentPillar) ContentPillarRecord {
 
 // ListContentPillars lists the content pillars for a visible social set.
 func (c *Configuration) ListContentPillars(ctx context.Context, actor Actor, setID string) ([]ContentPillarRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeContentDrafts(ctx, actor, false); err != nil {
 		return nil, err
 	}
@@ -244,6 +245,7 @@ func (c *Configuration) ListContentPillars(ctx context.Context, actor Actor, set
 
 // SeedDefaultContentPillars creates the 4 default pillars atomically under a social-set lock if none exist.
 func (c *Configuration) SeedDefaultContentPillars(ctx context.Context, actor Actor, setID string) ([]ContentPillarRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeWriting(ctx, actor); err != nil {
 		return nil, err
 	}
@@ -309,6 +311,7 @@ func (c *Configuration) seedDefaultContentPillarsForSet(ctx context.Context, org
 
 // CreateContentPillar adds a content pillar to a visible social set (max 10).
 func (c *Configuration) CreateContentPillar(ctx context.Context, actor Actor, setID string, input ContentPillarInput) (*ContentPillarRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeWriting(ctx, actor); err != nil {
 		return nil, err
 	}
@@ -397,6 +400,7 @@ func (c *Configuration) CreateContentPillar(ctx context.Context, actor Actor, se
 // UpdateContentPillar edits an existing content pillar in a visible social set
 // without overwriting omitted optional fields.
 func (c *Configuration) UpdateContentPillar(ctx context.Context, actor Actor, setID, pillarID string, input ContentPillarInput) (*ContentPillarRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeWriting(ctx, actor); err != nil {
 		return nil, err
 	}
@@ -462,6 +466,7 @@ func (c *Configuration) UpdateContentPillar(ctx context.Context, actor Actor, se
 
 // DeleteContentPillar removes a content pillar.
 func (c *Configuration) DeleteContentPillar(ctx context.Context, actor Actor, setID, pillarID string) error {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeWriting(ctx, actor); err != nil {
 		return err
 	}
@@ -535,6 +540,7 @@ func localISOWeek(now time.Time, tzName string) (int, int) {
 // GetWeeklyDigestConfig returns the weekly proof digest config for a social set,
 // returning defaults if none has been saved yet.
 func (c *Configuration) GetWeeklyDigestConfig(ctx context.Context, actor Actor, setID string) (*WeeklyDigestConfigRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeContentDrafts(ctx, actor, false); err != nil {
 		return nil, err
 	}
@@ -587,6 +593,7 @@ func normalizeDigestChannels(raw []string) []string {
 
 // UpsertWeeklyDigestConfig creates or updates the weekly proof digest schedule.
 func (c *Configuration) UpsertWeeklyDigestConfig(ctx context.Context, actor Actor, setID string, input WeeklyDigestConfigInput) (*WeeklyDigestConfigRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeWriting(ctx, actor); err != nil {
 		return nil, err
 	}
@@ -773,6 +780,7 @@ func digestRunRecord(row *ent.WeeklyDigestRun) WeeklyDigestRunRecord {
 
 // ListWeeklyDigestRuns lists recent weekly proof digest batches for a social set.
 func (c *Configuration) ListWeeklyDigestRuns(ctx context.Context, actor Actor, setID string, limit int) ([]WeeklyDigestRunRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeContentDrafts(ctx, actor, false); err != nil {
 		return nil, err
 	}
@@ -811,6 +819,7 @@ type proofSignal struct {
 // Works for both session users and API keys / MCP with draft:write scope.
 // Drafts ALWAYS start in draft status; this NEVER auto-approves or auto-publishes.
 func (c *Configuration) RunWeeklyProofDigest(ctx context.Context, actor Actor, setID string, force bool) (*WeeklyDigestRunRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeContentDrafts(ctx, actor, true); err != nil {
 		return nil, err
 	}
@@ -1241,6 +1250,7 @@ func (c *Configuration) generateWeeklyProofDigest(
 // nextRunAt <= now in oldest-due-first order. It generates real review-ready drafts
 // (omitting user-private voice notes) and never publishes or approves anything.
 func (c *Configuration) RunDueWeeklyDigests(ctx context.Context) (int, error) {
+	ctx = withSystemViewer(ctx, "worker:weekly-digests")
 	now := time.Now().UTC()
 	due, err := c.client.WeeklyDigestConfig.Query().Where(
 		weeklydigestconfig.Enabled(true),
@@ -1313,6 +1323,7 @@ type voiceScoredPost struct {
 // ExtractVoiceDNA analyzes up to 30 real published posts and writing samples for a
 // social set (prioritizing highest engagement) to build a measurable VoiceDNA profile.
 func (c *Configuration) ExtractVoiceDNA(ctx context.Context, actor Actor, setID string, apply bool) (*VoiceDNAExtractionResult, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeWriting(ctx, actor); err != nil {
 		return nil, err
 	}
@@ -1594,6 +1605,7 @@ func swipeItemRecord(row *ent.SwipeItem) SwipeItemRecord {
 // ListSwipeItems returns the workspace's saved inspiration / swipe items,
 // excluding items attached to private social sets the actor cannot view.
 func (c *Configuration) ListSwipeItems(ctx context.Context, actor Actor, socialSetID string, limit int) ([]SwipeItemRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeContentDrafts(ctx, actor, false); err != nil {
 		return nil, err
 	}
@@ -1628,6 +1640,7 @@ func (c *Configuration) ListSwipeItems(ctx context.Context, actor Actor, socialS
 
 // CreateSwipeItem saves a quote, hook, or bookmarked post to the workspace Swipe File.
 func (c *Configuration) CreateSwipeItem(ctx context.Context, actor Actor, input SwipeItemInput) (*SwipeItemRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeContentDrafts(ctx, actor, true); err != nil {
 		return nil, err
 	}
@@ -1689,6 +1702,7 @@ func (c *Configuration) CreateSwipeItem(ctx context.Context, actor Actor, input 
 
 // DeleteSwipeItem removes a visible swipe file item scoped to the workspace.
 func (c *Configuration) DeleteSwipeItem(ctx context.Context, actor Actor, id string) error {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeContentDrafts(ctx, actor, true); err != nil {
 		return err
 	}

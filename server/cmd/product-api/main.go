@@ -23,6 +23,7 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/database"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/docsync"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/githubapp"
+	internalgraphql "github.com/PlaybookMediaLLC/screenshot-studio/services/internal/graphql"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/httpapi"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/hubclient"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/mcp"
@@ -44,6 +45,7 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/temporaldocsync"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/temporalonboarding"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/temporalpublishing"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/tenantctx"
 	"github.com/getsentry/sentry-go"
 	goredis "github.com/redis/go-redis/v9"
 )
@@ -68,6 +70,7 @@ func apiPoolConfig() database.PoolConfig {
 func run(ctx context.Context) error {
 	runCtx, cancel := context.WithCancel(ctx)
 	defer cancel()
+	runCtx = tenantctx.WithSystemViewer(runCtx, tenantctx.SystemViewer{Reason: "cmd:product-api", Source: "product-api"})
 
 	// First, so clients built below use the traced default transport.
 	defer telemetry.Start(runCtx, "publishing-backend")()
@@ -149,7 +152,11 @@ func run(ctx context.Context) error {
 	if err != nil {
 		return fmt.Errorf("invalid webhook configuration: %w", err)
 	}
-	configuration.WithWebhooks(webhookKey, nil)
+	aiKey, aiKeyPrev, err := config.AIKeyEncryptionKeys()
+	if err != nil {
+		return fmt.Errorf("invalid AI key encryption configuration: %w", err)
+	}
+	configuration.WithWebhooks(webhookKey, nil).WithAIKeyEncryptionKeys(aiKey, aiKeyPrev)
 	// End-to-end runs publish drafts through the local provider fixture (RFC 025).
 	// Fail closed in production so test fixtures can never be enabled on live pods.
 	product.EnableE2EDraftPlatformFromEnv()
@@ -229,11 +236,20 @@ func run(ctx context.Context) error {
 		}
 		verifier = connector
 	}
+	graphqlHandler, err := internalgraphql.NewServer(internalgraphql.Config{
+		SQL:                 db.SQL,
+		Scheduler:           scheduler,
+		EnableIntrospection: os.Getenv("GRAPHQL_ENABLE_INTROSPECTION") == "true",
+		EnablePlayground:    false,
+	})
+	if err != nil {
+		return fmt.Errorf("internal GraphQL server unavailable: %w", err)
+	}
 	server := &http.Server{
 		Addr: fmt.Sprintf(":%d", cfg.Port),
-		Handler: telemetry.Handler(httpx.Compress(httpapi.NewWithOnboarding(publishing.NewRepository(db.Client), scheduler, verifier, cfg.ServiceToken, configuration,
+		Handler: telemetry.Handler(httpx.Compress(httpapi.NewWithGraphQL(publishing.NewRepository(db.Client), scheduler, verifier, cfg.ServiceToken, configuration,
 			&onboarding.Service{Background: &temporalonboarding.Client{SeedSurfaces: os.Getenv("PLATFORM_ONBOARDING_SURFACES") == "enabled", Temporal: temporalClient},
-				FastPath: &onboarding.FastPath{Fetcher: onboarding.NewFetcher(), Model: model}, Store: configuration}, readyChecks...)), false),
+				FastPath: &onboarding.FastPath{Fetcher: onboarding.NewFetcher(), Model: model}, Store: configuration}, graphqlHandler, readyChecks...)), false),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       60 * time.Second,
 		// Above ReadTimeout so slow bodies or heavy endpoints are bounded by route

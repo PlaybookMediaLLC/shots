@@ -28,7 +28,7 @@ func TestAgentQueueDefaultsDoNotPublishOrMoveExistingWork(t *testing.T) {
 		t.Fatal("draft key changed queue", err)
 	}
 	w.exec(t, `UPDATE apikey SET permissions='{"artifact":["read"],"queue":["write"]}' WHERE id=$1`, keyID)
-	connection := w.db.Client.ChannelConnection.Create().SetID(cuid.New()).SetOrganizationID(w.org).SetPlatform("x").SetExternalAccountID("queue-account").SetSecretReference("fixture").SetCreatedByUserID(w.owner.UserID).SetSocialSetID(set.ID).SaveX(w.ctx)
+	connection := w.db.Client.ChannelConnection.Create().SetID(cuid.New()).SetOrganizationID(w.org).SetPlatform("x").SetExternalAccountID("queue-account").SetSecretReference("fixture").SetCreatedByUserID(w.owner.UserID).SetSocialSetID(set.ID).SaveX(testFixtureCtx(w.ctx))
 	draft, err := w.repo.CreateContentDraft(w.ctx, w.owner, ContentDraftInput{SocialSetID: set.ID, ChannelConnectionIDs: []string{connection.ID}, PlainText: "Keep this plan"})
 	if err != nil {
 		t.Fatal(err)

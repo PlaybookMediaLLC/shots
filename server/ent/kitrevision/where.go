@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"entgo.io/ent/dialect/sql"
+	"entgo.io/ent/dialect/sql/sqlgraph"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/predicate"
 )
 
@@ -937,6 +938,144 @@ func CreatedAtLT(v time.Time) predicate.KitRevision {
 // CreatedAtLTE applies the LTE predicate on the "created_at" field.
 func CreatedAtLTE(v time.Time) predicate.KitRevision {
 	return predicate.KitRevision(sql.FieldLTE(FieldCreatedAt, v))
+}
+
+// HasKit applies the HasEdge predicate on the "kit" edge.
+func HasKit() predicate.KitRevision {
+	return predicate.KitRevision(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, KitTable, KitColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasKitWith applies the HasEdge predicate on the "kit" edge with a given conditions (other predicates).
+func HasKitWith(preds ...predicate.ReleaseKit) predicate.KitRevision {
+	return predicate.KitRevision(func(s *sql.Selector) {
+		step := newKitStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
+}
+
+// HasRelease applies the HasEdge predicate on the "release" edge.
+func HasRelease() predicate.KitRevision {
+	return predicate.KitRevision(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, ReleaseTable, ReleaseColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasReleaseWith applies the HasEdge predicate on the "release" edge with a given conditions (other predicates).
+func HasReleaseWith(preds ...predicate.Release) predicate.KitRevision {
+	return predicate.KitRevision(func(s *sql.Selector) {
+		step := newReleaseStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
+}
+
+// HasMembers applies the HasEdge predicate on the "members" edge.
+func HasMembers() predicate.KitRevision {
+	return predicate.KitRevision(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, MembersTable, MembersColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasMembersWith applies the HasEdge predicate on the "members" edge with a given conditions (other predicates).
+func HasMembersWith(preds ...predicate.KitMember) predicate.KitRevision {
+	return predicate.KitRevision(func(s *sql.Selector) {
+		step := newMembersStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
+}
+
+// HasSourcePins applies the HasEdge predicate on the "source_pins" edge.
+func HasSourcePins() predicate.KitRevision {
+	return predicate.KitRevision(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, SourcePinsTable, SourcePinsColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasSourcePinsWith applies the HasEdge predicate on the "source_pins" edge with a given conditions (other predicates).
+func HasSourcePinsWith(preds ...predicate.KitSourcePin) predicate.KitRevision {
+	return predicate.KitRevision(func(s *sql.Selector) {
+		step := newSourcePinsStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
+}
+
+// HasReviewDecisions applies the HasEdge predicate on the "review_decisions" edge.
+func HasReviewDecisions() predicate.KitRevision {
+	return predicate.KitRevision(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, ReviewDecisionsTable, ReviewDecisionsColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasReviewDecisionsWith applies the HasEdge predicate on the "review_decisions" edge with a given conditions (other predicates).
+func HasReviewDecisionsWith(preds ...predicate.KitReviewDecision) predicate.KitRevision {
+	return predicate.KitRevision(func(s *sql.Selector) {
+		step := newReviewDecisionsStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
+}
+
+// HasExports applies the HasEdge predicate on the "exports" edge.
+func HasExports() predicate.KitRevision {
+	return predicate.KitRevision(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, ExportsTable, ExportsColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasExportsWith applies the HasEdge predicate on the "exports" edge with a given conditions (other predicates).
+func HasExportsWith(preds ...predicate.KitExport) predicate.KitRevision {
+	return predicate.KitRevision(func(s *sql.Selector) {
+		step := newExportsStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
 }
 
 // And groups predicates with the AND operator between them.

@@ -1,4 +1,5 @@
 -- +migrate no-transaction
+-- atlas:txmode none
 -- Extended worker/sweep indexes, missing FK & workspace-purge organizationId
 -- indexes, trigram/JSONB GIN search indexes, and removal of strictly superseded
 -- non-partial legacy indexes.

@@ -62,7 +62,7 @@ func TestFounderHubSettingsArePrivateVersionedAndDeviceScoped(t *testing.T) {
 func TestFounderHubDeviceProfilesCannotExceedLimitDuringConcurrentFirstSync(t *testing.T) {
 	w := newTestWorkspace(t)
 	for i := range 99 {
-		if _, err := w.repo.client.PlatformFounderHubSettings.Create().SetID(fmt.Sprintf("%s-profile-%d", w.id, i)).SetUserID(w.owner.UserID).SetDeviceID(fmt.Sprintf("desktop-%d", i)).SetValues(map[string]any{}).Save(w.ctx); err != nil {
+		if _, err := w.repo.client.PlatformFounderHubSettings.Create().SetID(fmt.Sprintf("%s-profile-%d", w.id, i)).SetUserID(w.owner.UserID).SetDeviceID(fmt.Sprintf("desktop-%d", i)).SetValues(map[string]any{}).Save(testFixtureCtx(w.ctx)); err != nil {
 			t.Fatal(err)
 		}
 	}

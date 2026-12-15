@@ -19,8 +19,8 @@ func TestNativeQuoteReceiptsPersistAndCannotRetryPublishedRoot(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	connection := w.db.Client.ChannelConnection.Create().SetID(cuid.New()).SetOrganizationID(w.org).SetPlatform("mastodon").SetExternalAccountID("quote").SetSecretReference("fixture").SetCreatedByUserID(w.owner.UserID).SetSocialSetID(*draft.SocialSetID).SaveX(w.ctx)
-	post := w.db.Client.ScheduledPost.Create().SetID(cuid.New()).SetOrganizationID(w.org).SetChannelConnectionID(connection.ID).SetContentDraftID(draft.ID).SetSocialSetID(*draft.SocialSetID).SetStatus(scheduledpost.StatusPUBLISHED).SetScheduledFor(time.Now().Add(-time.Hour)).SetPublishedAt(time.Now()).SetCaption("A native quote").SetRemotePostID("remote-root").SetIdempotencyKey(cuid.New()).SaveX(w.ctx)
+	connection := w.db.Client.ChannelConnection.Create().SetID(cuid.New()).SetOrganizationID(w.org).SetPlatform("mastodon").SetExternalAccountID("quote").SetSecretReference("fixture").SetCreatedByUserID(w.owner.UserID).SetSocialSetID(*draft.SocialSetID).SaveX(testFixtureCtx(w.ctx))
+	post := w.db.Client.ScheduledPost.Create().SetID(cuid.New()).SetOrganizationID(w.org).SetChannelConnectionID(connection.ID).SetContentDraftID(draft.ID).SetSocialSetID(*draft.SocialSetID).SetStatus(scheduledpost.StatusPUBLISHED).SetScheduledFor(time.Now().Add(-time.Hour)).SetPublishedAt(time.Now()).SetCaption("A native quote").SetRemotePostID("remote-root").SetIdempotencyKey(cuid.New()).SaveX(testFixtureCtx(w.ctx))
 	receipts := []postoptions.QuoteReceipt{{PostID: "root", State: "pending"}, {PostID: "reply-1", State: "rejected"}, {PostID: "reply-2", State: "unconfirmed"}}
 	if err := publishing.NewRepository(w.db.Client).RecordThread(w.ctx, post.ID, postoptions.ThreadProgress{Posted: 2, Total: 2, LastReplyID: "reply-2", Quotes: receipts}); err != nil {
 		t.Fatal(err)

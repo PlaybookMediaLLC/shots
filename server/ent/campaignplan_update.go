@@ -20,8 +20,9 @@ import (
 // CampaignPlanUpdate is the builder for updating CampaignPlan entities.
 type CampaignPlanUpdate struct {
 	config
-	hooks    []Hook
-	mutation *CampaignPlanMutation
+	hooks     []Hook
+	mutation  *CampaignPlanMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the CampaignPlanUpdate builder.
@@ -232,6 +233,12 @@ func (_u *CampaignPlanUpdate) check() error {
 	return nil
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *CampaignPlanUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *CampaignPlanUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *CampaignPlanUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	if err := _u.check(); err != nil {
 		return _node, err
@@ -294,6 +301,7 @@ func (_u *CampaignPlanUpdate) sqlSave(ctx context.Context) (_node int, err error
 	if _u.mutation.ApprovedAtCleared() {
 		_spec.ClearField(campaignplan.FieldApprovedAt, field.TypeTime)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{campaignplan.Label}
@@ -309,9 +317,10 @@ func (_u *CampaignPlanUpdate) sqlSave(ctx context.Context) (_node int, err error
 // CampaignPlanUpdateOne is the builder for updating a single CampaignPlan entity.
 type CampaignPlanUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *CampaignPlanMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *CampaignPlanMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // SetSpecID sets the "spec_id" field.
@@ -529,6 +538,12 @@ func (_u *CampaignPlanUpdateOne) check() error {
 	return nil
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *CampaignPlanUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *CampaignPlanUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *CampaignPlanUpdateOne) sqlSave(ctx context.Context) (_node *CampaignPlan, err error) {
 	if err := _u.check(); err != nil {
 		return _node, err
@@ -608,6 +623,7 @@ func (_u *CampaignPlanUpdateOne) sqlSave(ctx context.Context) (_node *CampaignPl
 	if _u.mutation.ApprovedAtCleared() {
 		_spec.ClearField(campaignplan.FieldApprovedAt, field.TypeTime)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &CampaignPlan{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

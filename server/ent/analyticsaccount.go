@@ -31,7 +31,7 @@ type AnalyticsAccount struct {
 	// LeaseUntil holds the value of the "lease_until" field.
 	LeaseUntil *time.Time `json:"lease_until,omitempty"`
 	// PublicToken holds the value of the "public_token" field.
-	PublicToken *string `json:"public_token,omitempty"`
+	PublicToken *string `json:"-"`
 	// Goal holds the value of the "goal" field.
 	Goal         map[string]interface{} `json:"goal,omitempty"`
 	selectValues sql.SelectValues
@@ -182,10 +182,7 @@ func (_m *AnalyticsAccount) String() string {
 		builder.WriteString(v.Format(time.ANSIC))
 	}
 	builder.WriteString(", ")
-	if v := _m.PublicToken; v != nil {
-		builder.WriteString("public_token=")
-		builder.WriteString(*v)
-	}
+	builder.WriteString("public_token=<sensitive>")
 	builder.WriteString(", ")
 	builder.WriteString("goal=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Goal))

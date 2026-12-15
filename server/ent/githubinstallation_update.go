@@ -18,8 +18,9 @@ import (
 // GitHubInstallationUpdate is the builder for updating GitHubInstallation entities.
 type GitHubInstallationUpdate struct {
 	config
-	hooks    []Hook
-	mutation *GitHubInstallationMutation
+	hooks     []Hook
+	mutation  *GitHubInstallationMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the GitHubInstallationUpdate builder.
@@ -97,7 +98,9 @@ func (_u *GitHubInstallationUpdate) Mutation() *GitHubInstallationMutation {
 
 // Save executes the query and returns the number of nodes affected by the update operation.
 func (_u *GitHubInstallationUpdate) Save(ctx context.Context) (int, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return 0, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -124,11 +127,15 @@ func (_u *GitHubInstallationUpdate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *GitHubInstallationUpdate) defaults() {
+func (_u *GitHubInstallationUpdate) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if githubinstallation.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized githubinstallation.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := githubinstallation.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -139,6 +146,12 @@ func (_u *GitHubInstallationUpdate) check() error {
 		}
 	}
 	return nil
+}
+
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *GitHubInstallationUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *GitHubInstallationUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
 }
 
 func (_u *GitHubInstallationUpdate) sqlSave(ctx context.Context) (_node int, err error) {
@@ -168,6 +181,7 @@ func (_u *GitHubInstallationUpdate) sqlSave(ctx context.Context) (_node int, err
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(githubinstallation.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{githubinstallation.Label}
@@ -183,9 +197,10 @@ func (_u *GitHubInstallationUpdate) sqlSave(ctx context.Context) (_node int, err
 // GitHubInstallationUpdateOne is the builder for updating a single GitHubInstallation entity.
 type GitHubInstallationUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *GitHubInstallationMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *GitHubInstallationMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // SetAccountLogin sets the "account_login" field.
@@ -270,7 +285,9 @@ func (_u *GitHubInstallationUpdateOne) Select(field string, fields ...string) *G
 
 // Save executes the query and returns the updated GitHubInstallation entity.
 func (_u *GitHubInstallationUpdateOne) Save(ctx context.Context) (*GitHubInstallation, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -297,11 +314,15 @@ func (_u *GitHubInstallationUpdateOne) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *GitHubInstallationUpdateOne) defaults() {
+func (_u *GitHubInstallationUpdateOne) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if githubinstallation.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized githubinstallation.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := githubinstallation.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -312,6 +333,12 @@ func (_u *GitHubInstallationUpdateOne) check() error {
 		}
 	}
 	return nil
+}
+
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *GitHubInstallationUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *GitHubInstallationUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
 }
 
 func (_u *GitHubInstallationUpdateOne) sqlSave(ctx context.Context) (_node *GitHubInstallation, err error) {
@@ -358,6 +385,7 @@ func (_u *GitHubInstallationUpdateOne) sqlSave(ctx context.Context) (_node *GitH
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(githubinstallation.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &GitHubInstallation{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

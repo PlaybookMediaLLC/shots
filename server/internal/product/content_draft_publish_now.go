@@ -17,6 +17,7 @@ import (
 // immediate commitment with its exact snapshot. The old id is a concurrency
 // token; a retry returns its successor even if the response was lost.
 func (c *Configuration) PublishQueuedContentDraftPost(ctx context.Context, actor Actor, id string) (*MovedDraftPost, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeScheduling(ctx, actor); err != nil {
 		return nil, err
 	}

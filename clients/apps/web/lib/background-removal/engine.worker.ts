@@ -165,20 +165,53 @@ async function toModelInput(bitmap: ImageBitmap): Promise<RawImage> {
   return new RawImage(context.getImageData(0, 0, width, height).data, width, height, 4).rgb();
 }
 
-async function segment(session: Session, input: RawImage): Promise<Segmentation> {
-  const { pixel_values } = (await session.processor(input)) as { pixel_values?: Tensor };
-  if (!pixel_values) throw new Error("Preprocessing produced no pixel values");
+async function disposeSession(backend: Backend): Promise<void> {
+  const pending = sessions[backend];
+  delete sessions[backend];
+  if (!pending) return;
+  const session = await pending.catch(() => null);
+  if (!session) return;
+  const disposable = session.model as unknown as { dispose?: () => Promise<void> | void };
+  await Promise.resolve(disposable.dispose?.()).catch(() => undefined);
+}
 
-  const outputs = (await session.model({ input_image: pixel_values })) as Record<string, Tensor>;
-  // Some exports emit raw logits, others an already-activated map.
-  const map = outputs.logits ? outputs.logits.sigmoid() : outputs.output_image;
-  if (!map) throw new Error("The model produced no output");
-
-  const [height, width] = map.dims.slice(-2);
-  if (!(map.data instanceof Float32Array) || !width || !height) {
-    throw new Error("The model output has an unexpected shape");
+function disposeTensor(tensor: Tensor | undefined) {
+  const disposable = tensor as unknown as { dispose?: () => void } | undefined;
+  try {
+    disposable?.dispose?.();
+  } catch {
+    // Ignore already-disposed tensors.
   }
-  return { mask: map.data, width, height };
+}
+
+async function segment(session: Session, input: RawImage): Promise<Segmentation> {
+  let pixelValues: Tensor | undefined;
+  let outputs: Record<string, Tensor> | undefined;
+  let map: Tensor | undefined;
+  try {
+    const processed = (await session.processor(input)) as { pixel_values?: Tensor };
+    pixelValues = processed.pixel_values;
+    if (!pixelValues) throw new Error("Preprocessing produced no pixel values");
+
+    outputs = (await session.model({ input_image: pixelValues })) as Record<string, Tensor>;
+    // Some exports emit raw logits, others an already-activated map.
+    map = outputs.logits ? outputs.logits.sigmoid() : outputs.output_image;
+    if (!map) throw new Error("The model produced no output");
+
+    const [height, width] = map.dims.slice(-2);
+    if (!(map.data instanceof Float32Array) || !width || !height) {
+      throw new Error("The model output has an unexpected shape");
+    }
+    // Copy mask data before disposing the underlying tensor/GPU buffer.
+    return { mask: new Float32Array(map.data), width, height };
+  } finally {
+    const seen = new Set<Tensor>();
+    for (const tensor of [pixelValues, map, ...Object.values(outputs ?? {})]) {
+      if (!tensor || seen.has(tensor)) continue;
+      seen.add(tensor);
+      disposeTensor(tensor);
+    }
+  }
 }
 
 async function compose(bitmap: ImageBitmap, seg: Segmentation, edgeStyle: EdgeStyle): Promise<Blob> {
@@ -256,6 +289,7 @@ async function remove(request: Extract<WorkerRequest, { type: "remove" }>) {
     } catch (error) {
       if (request.backend !== "webgpu") throw modelUnavailable(error);
       send({ type: "gpu-unusable" });
+      await disposeSession("webgpu");
       try {
         session = await load("wasm", 0.05, 0.65);
       } catch (cpuError) {
@@ -274,6 +308,7 @@ async function remove(request: Extract<WorkerRequest, { type: "remove" }>) {
 
     if (session.backend === "webgpu" && (!seg || !health?.wellFormed || !health.hasSubject)) {
       send({ type: "gpu-unusable" });
+      await disposeSession("webgpu");
       stopIfAborted(id);
       progress("loading-model", 0.72, "Graphics card unavailable, using the CPU");
       try {
@@ -317,8 +352,8 @@ async function remove(request: Extract<WorkerRequest, { type: "remove" }>) {
   }
 }
 
-async function restyle({ id, edgeStyle }: Extract<WorkerRequest, { type: "restyle" }>) {
-  if (!latest || latest.id !== id) {
+async function restyle({ id, cutoutId, edgeStyle }: Extract<WorkerRequest, { type: "restyle" }>) {
+  if (!latest || latest.id !== cutoutId) {
     throw new BackgroundRemovalError("segmentation-failed", "That cutout has expired. Process the image again.");
   }
   const startedAt = performance.now();
@@ -327,6 +362,7 @@ async function restyle({ id, edgeStyle }: Extract<WorkerRequest, { type: "restyl
   send({
     type: "result",
     id,
+    cutoutId: current.id,
     blob,
     width: current.bitmap.width,
     height: current.bitmap.height,

@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"time"
 
+	"entgo.io/ent/dialect"
+	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/workspaceentitlement"
@@ -18,6 +20,7 @@ type WorkspaceEntitlementCreate struct {
 	config
 	mutation *WorkspaceEntitlementMutation
 	hooks    []Hook
+	conflict []sql.ConflictOption
 }
 
 // SetPlan sets the "plan" field.
@@ -193,7 +196,9 @@ func (_c *WorkspaceEntitlementCreate) Mutation() *WorkspaceEntitlementMutation {
 
 // Save creates the WorkspaceEntitlement in the database.
 func (_c *WorkspaceEntitlementCreate) Save(ctx context.Context) (*WorkspaceEntitlement, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -220,7 +225,7 @@ func (_c *WorkspaceEntitlementCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *WorkspaceEntitlementCreate) defaults() {
+func (_c *WorkspaceEntitlementCreate) defaults() error {
 	if _, ok := _c.mutation.Plan(); !ok {
 		v := workspaceentitlement.DefaultPlan
 		_c.mutation.SetPlan(v)
@@ -234,13 +239,20 @@ func (_c *WorkspaceEntitlementCreate) defaults() {
 		_c.mutation.SetVersion(v)
 	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if workspaceentitlement.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized workspaceentitlement.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := workspaceentitlement.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
 	if _, ok := _c.mutation.UpdatedAt(); !ok {
+		if workspaceentitlement.DefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized workspaceentitlement.DefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := workspaceentitlement.DefaultUpdatedAt()
 		_c.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -291,6 +303,7 @@ func (_c *WorkspaceEntitlementCreate) createSpec() (*WorkspaceEntitlement, *sqlg
 		_node = &WorkspaceEntitlement{config: _c.config}
 		_spec = sqlgraph.NewCreateSpec(workspaceentitlement.Table, sqlgraph.NewFieldSpec(workspaceentitlement.FieldID, field.TypeString))
 	)
+	_spec.OnConflict = _c.conflict
 	if id, ok := _c.mutation.ID(); ok {
 		_node.ID = id
 		_spec.ID.Value = id
@@ -346,11 +359,540 @@ func (_c *WorkspaceEntitlementCreate) createSpec() (*WorkspaceEntitlement, *sqlg
 	return _node, _spec
 }
 
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.WorkspaceEntitlement.Create().
+//		SetPlan(v).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.WorkspaceEntitlementUpsert) {
+//			SetPlan(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *WorkspaceEntitlementCreate) OnConflict(opts ...sql.ConflictOption) *WorkspaceEntitlementUpsertOne {
+	_c.conflict = opts
+	return &WorkspaceEntitlementUpsertOne{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.WorkspaceEntitlement.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *WorkspaceEntitlementCreate) OnConflictColumns(columns ...string) *WorkspaceEntitlementUpsertOne {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &WorkspaceEntitlementUpsertOne{
+		create: _c,
+	}
+}
+
+type (
+	// WorkspaceEntitlementUpsertOne is the builder for "upsert"-ing
+	//  one WorkspaceEntitlement node.
+	WorkspaceEntitlementUpsertOne struct {
+		create *WorkspaceEntitlementCreate
+	}
+
+	// WorkspaceEntitlementUpsert is the "OnConflict" setter.
+	WorkspaceEntitlementUpsert struct {
+		*sql.UpdateSet
+	}
+)
+
+// SetPlan sets the "plan" field.
+func (u *WorkspaceEntitlementUpsert) SetPlan(v string) *WorkspaceEntitlementUpsert {
+	u.Set(workspaceentitlement.FieldPlan, v)
+	return u
+}
+
+// UpdatePlan sets the "plan" field to the value that was provided on create.
+func (u *WorkspaceEntitlementUpsert) UpdatePlan() *WorkspaceEntitlementUpsert {
+	u.SetExcluded(workspaceentitlement.FieldPlan)
+	return u
+}
+
+// SetStatus sets the "status" field.
+func (u *WorkspaceEntitlementUpsert) SetStatus(v string) *WorkspaceEntitlementUpsert {
+	u.Set(workspaceentitlement.FieldStatus, v)
+	return u
+}
+
+// UpdateStatus sets the "status" field to the value that was provided on create.
+func (u *WorkspaceEntitlementUpsert) UpdateStatus() *WorkspaceEntitlementUpsert {
+	u.SetExcluded(workspaceentitlement.FieldStatus)
+	return u
+}
+
+// SetFeatureOverrides sets the "feature_overrides" field.
+func (u *WorkspaceEntitlementUpsert) SetFeatureOverrides(v map[string]interface{}) *WorkspaceEntitlementUpsert {
+	u.Set(workspaceentitlement.FieldFeatureOverrides, v)
+	return u
+}
+
+// UpdateFeatureOverrides sets the "feature_overrides" field to the value that was provided on create.
+func (u *WorkspaceEntitlementUpsert) UpdateFeatureOverrides() *WorkspaceEntitlementUpsert {
+	u.SetExcluded(workspaceentitlement.FieldFeatureOverrides)
+	return u
+}
+
+// ClearFeatureOverrides clears the value of the "feature_overrides" field.
+func (u *WorkspaceEntitlementUpsert) ClearFeatureOverrides() *WorkspaceEntitlementUpsert {
+	u.SetNull(workspaceentitlement.FieldFeatureOverrides)
+	return u
+}
+
+// SetValidUntil sets the "valid_until" field.
+func (u *WorkspaceEntitlementUpsert) SetValidUntil(v time.Time) *WorkspaceEntitlementUpsert {
+	u.Set(workspaceentitlement.FieldValidUntil, v)
+	return u
+}
+
+// UpdateValidUntil sets the "valid_until" field to the value that was provided on create.
+func (u *WorkspaceEntitlementUpsert) UpdateValidUntil() *WorkspaceEntitlementUpsert {
+	u.SetExcluded(workspaceentitlement.FieldValidUntil)
+	return u
+}
+
+// ClearValidUntil clears the value of the "valid_until" field.
+func (u *WorkspaceEntitlementUpsert) ClearValidUntil() *WorkspaceEntitlementUpsert {
+	u.SetNull(workspaceentitlement.FieldValidUntil)
+	return u
+}
+
+// SetGraceUntil sets the "grace_until" field.
+func (u *WorkspaceEntitlementUpsert) SetGraceUntil(v time.Time) *WorkspaceEntitlementUpsert {
+	u.Set(workspaceentitlement.FieldGraceUntil, v)
+	return u
+}
+
+// UpdateGraceUntil sets the "grace_until" field to the value that was provided on create.
+func (u *WorkspaceEntitlementUpsert) UpdateGraceUntil() *WorkspaceEntitlementUpsert {
+	u.SetExcluded(workspaceentitlement.FieldGraceUntil)
+	return u
+}
+
+// ClearGraceUntil clears the value of the "grace_until" field.
+func (u *WorkspaceEntitlementUpsert) ClearGraceUntil() *WorkspaceEntitlementUpsert {
+	u.SetNull(workspaceentitlement.FieldGraceUntil)
+	return u
+}
+
+// SetVersion sets the "version" field.
+func (u *WorkspaceEntitlementUpsert) SetVersion(v int) *WorkspaceEntitlementUpsert {
+	u.Set(workspaceentitlement.FieldVersion, v)
+	return u
+}
+
+// UpdateVersion sets the "version" field to the value that was provided on create.
+func (u *WorkspaceEntitlementUpsert) UpdateVersion() *WorkspaceEntitlementUpsert {
+	u.SetExcluded(workspaceentitlement.FieldVersion)
+	return u
+}
+
+// AddVersion adds v to the "version" field.
+func (u *WorkspaceEntitlementUpsert) AddVersion(v int) *WorkspaceEntitlementUpsert {
+	u.Add(workspaceentitlement.FieldVersion, v)
+	return u
+}
+
+// SetProvider sets the "provider" field.
+func (u *WorkspaceEntitlementUpsert) SetProvider(v string) *WorkspaceEntitlementUpsert {
+	u.Set(workspaceentitlement.FieldProvider, v)
+	return u
+}
+
+// UpdateProvider sets the "provider" field to the value that was provided on create.
+func (u *WorkspaceEntitlementUpsert) UpdateProvider() *WorkspaceEntitlementUpsert {
+	u.SetExcluded(workspaceentitlement.FieldProvider)
+	return u
+}
+
+// ClearProvider clears the value of the "provider" field.
+func (u *WorkspaceEntitlementUpsert) ClearProvider() *WorkspaceEntitlementUpsert {
+	u.SetNull(workspaceentitlement.FieldProvider)
+	return u
+}
+
+// SetExternalCustomerID sets the "external_customer_id" field.
+func (u *WorkspaceEntitlementUpsert) SetExternalCustomerID(v string) *WorkspaceEntitlementUpsert {
+	u.Set(workspaceentitlement.FieldExternalCustomerID, v)
+	return u
+}
+
+// UpdateExternalCustomerID sets the "external_customer_id" field to the value that was provided on create.
+func (u *WorkspaceEntitlementUpsert) UpdateExternalCustomerID() *WorkspaceEntitlementUpsert {
+	u.SetExcluded(workspaceentitlement.FieldExternalCustomerID)
+	return u
+}
+
+// ClearExternalCustomerID clears the value of the "external_customer_id" field.
+func (u *WorkspaceEntitlementUpsert) ClearExternalCustomerID() *WorkspaceEntitlementUpsert {
+	u.SetNull(workspaceentitlement.FieldExternalCustomerID)
+	return u
+}
+
+// SetExternalSubscriptionID sets the "external_subscription_id" field.
+func (u *WorkspaceEntitlementUpsert) SetExternalSubscriptionID(v string) *WorkspaceEntitlementUpsert {
+	u.Set(workspaceentitlement.FieldExternalSubscriptionID, v)
+	return u
+}
+
+// UpdateExternalSubscriptionID sets the "external_subscription_id" field to the value that was provided on create.
+func (u *WorkspaceEntitlementUpsert) UpdateExternalSubscriptionID() *WorkspaceEntitlementUpsert {
+	u.SetExcluded(workspaceentitlement.FieldExternalSubscriptionID)
+	return u
+}
+
+// ClearExternalSubscriptionID clears the value of the "external_subscription_id" field.
+func (u *WorkspaceEntitlementUpsert) ClearExternalSubscriptionID() *WorkspaceEntitlementUpsert {
+	u.SetNull(workspaceentitlement.FieldExternalSubscriptionID)
+	return u
+}
+
+// SetLastSyncedAt sets the "last_synced_at" field.
+func (u *WorkspaceEntitlementUpsert) SetLastSyncedAt(v time.Time) *WorkspaceEntitlementUpsert {
+	u.Set(workspaceentitlement.FieldLastSyncedAt, v)
+	return u
+}
+
+// UpdateLastSyncedAt sets the "last_synced_at" field to the value that was provided on create.
+func (u *WorkspaceEntitlementUpsert) UpdateLastSyncedAt() *WorkspaceEntitlementUpsert {
+	u.SetExcluded(workspaceentitlement.FieldLastSyncedAt)
+	return u
+}
+
+// ClearLastSyncedAt clears the value of the "last_synced_at" field.
+func (u *WorkspaceEntitlementUpsert) ClearLastSyncedAt() *WorkspaceEntitlementUpsert {
+	u.SetNull(workspaceentitlement.FieldLastSyncedAt)
+	return u
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *WorkspaceEntitlementUpsert) SetUpdatedAt(v time.Time) *WorkspaceEntitlementUpsert {
+	u.Set(workspaceentitlement.FieldUpdatedAt, v)
+	return u
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *WorkspaceEntitlementUpsert) UpdateUpdatedAt() *WorkspaceEntitlementUpsert {
+	u.SetExcluded(workspaceentitlement.FieldUpdatedAt)
+	return u
+}
+
+// UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
+// Using this option is equivalent to using:
+//
+//	client.WorkspaceEntitlement.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(workspaceentitlement.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *WorkspaceEntitlementUpsertOne) UpdateNewValues() *WorkspaceEntitlementUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		if _, exists := u.create.mutation.ID(); exists {
+			s.SetIgnore(workspaceentitlement.FieldID)
+		}
+		if _, exists := u.create.mutation.CreatedAt(); exists {
+			s.SetIgnore(workspaceentitlement.FieldCreatedAt)
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.WorkspaceEntitlement.Create().
+//	    OnConflict(sql.ResolveWithIgnore()).
+//	    Exec(ctx)
+func (u *WorkspaceEntitlementUpsertOne) Ignore() *WorkspaceEntitlementUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *WorkspaceEntitlementUpsertOne) DoNothing() *WorkspaceEntitlementUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the WorkspaceEntitlementCreate.OnConflict
+// documentation for more info.
+func (u *WorkspaceEntitlementUpsertOne) Update(set func(*WorkspaceEntitlementUpsert)) *WorkspaceEntitlementUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&WorkspaceEntitlementUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetPlan sets the "plan" field.
+func (u *WorkspaceEntitlementUpsertOne) SetPlan(v string) *WorkspaceEntitlementUpsertOne {
+	return u.Update(func(s *WorkspaceEntitlementUpsert) {
+		s.SetPlan(v)
+	})
+}
+
+// UpdatePlan sets the "plan" field to the value that was provided on create.
+func (u *WorkspaceEntitlementUpsertOne) UpdatePlan() *WorkspaceEntitlementUpsertOne {
+	return u.Update(func(s *WorkspaceEntitlementUpsert) {
+		s.UpdatePlan()
+	})
+}
+
+// SetStatus sets the "status" field.
+func (u *WorkspaceEntitlementUpsertOne) SetStatus(v string) *WorkspaceEntitlementUpsertOne {
+	return u.Update(func(s *WorkspaceEntitlementUpsert) {
+		s.SetStatus(v)
+	})
+}
+
+// UpdateStatus sets the "status" field to the value that was provided on create.
+func (u *WorkspaceEntitlementUpsertOne) UpdateStatus() *WorkspaceEntitlementUpsertOne {
+	return u.Update(func(s *WorkspaceEntitlementUpsert) {
+		s.UpdateStatus()
+	})
+}
+
+// SetFeatureOverrides sets the "feature_overrides" field.
+func (u *WorkspaceEntitlementUpsertOne) SetFeatureOverrides(v map[string]interface{}) *WorkspaceEntitlementUpsertOne {
+	return u.Update(func(s *WorkspaceEntitlementUpsert) {
+		s.SetFeatureOverrides(v)
+	})
+}
+
+// UpdateFeatureOverrides sets the "feature_overrides" field to the value that was provided on create.
+func (u *WorkspaceEntitlementUpsertOne) UpdateFeatureOverrides() *WorkspaceEntitlementUpsertOne {
+	return u.Update(func(s *WorkspaceEntitlementUpsert) {
+		s.UpdateFeatureOverrides()
+	})
+}
+
+// ClearFeatureOverrides clears the value of the "feature_overrides" field.
+func (u *WorkspaceEntitlementUpsertOne) ClearFeatureOverrides() *WorkspaceEntitlementUpsertOne {
+	return u.Update(func(s *WorkspaceEntitlementUpsert) {
+		s.ClearFeatureOverrides()
+	})
+}
+
+// SetValidUntil sets the "valid_until" field.
+func (u *WorkspaceEntitlementUpsertOne) SetValidUntil(v time.Time) *WorkspaceEntitlementUpsertOne {
+	return u.Update(func(s *WorkspaceEntitlementUpsert) {
+		s.SetValidUntil(v)
+	})
+}
+
+// UpdateValidUntil sets the "valid_until" field to the value that was provided on create.
+func (u *WorkspaceEntitlementUpsertOne) UpdateValidUntil() *WorkspaceEntitlementUpsertOne {
+	return u.Update(func(s *WorkspaceEntitlementUpsert) {
+		s.UpdateValidUntil()
+	})
+}
+
+// ClearValidUntil clears the value of the "valid_until" field.
+func (u *WorkspaceEntitlementUpsertOne) ClearValidUntil() *WorkspaceEntitlementUpsertOne {
+	return u.Update(func(s *WorkspaceEntitlementUpsert) {
+		s.ClearValidUntil()
+	})
+}
+
+// SetGraceUntil sets the "grace_until" field.
+func (u *WorkspaceEntitlementUpsertOne) SetGraceUntil(v time.Time) *WorkspaceEntitlementUpsertOne {
+	return u.Update(func(s *WorkspaceEntitlementUpsert) {
+		s.SetGraceUntil(v)
+	})
+}
+
+// UpdateGraceUntil sets the "grace_until" field to the value that was provided on create.
+func (u *WorkspaceEntitlementUpsertOne) UpdateGraceUntil() *WorkspaceEntitlementUpsertOne {
+	return u.Update(func(s *WorkspaceEntitlementUpsert) {
+		s.UpdateGraceUntil()
+	})
+}
+
+// ClearGraceUntil clears the value of the "grace_until" field.
+func (u *WorkspaceEntitlementUpsertOne) ClearGraceUntil() *WorkspaceEntitlementUpsertOne {
+	return u.Update(func(s *WorkspaceEntitlementUpsert) {
+		s.ClearGraceUntil()
+	})
+}
+
+// SetVersion sets the "version" field.
+func (u *WorkspaceEntitlementUpsertOne) SetVersion(v int) *WorkspaceEntitlementUpsertOne {
+	return u.Update(func(s *WorkspaceEntitlementUpsert) {
+		s.SetVersion(v)
+	})
+}
+
+// AddVersion adds v to the "version" field.
+func (u *WorkspaceEntitlementUpsertOne) AddVersion(v int) *WorkspaceEntitlementUpsertOne {
+	return u.Update(func(s *WorkspaceEntitlementUpsert) {
+		s.AddVersion(v)
+	})
+}
+
+// UpdateVersion sets the "version" field to the value that was provided on create.
+func (u *WorkspaceEntitlementUpsertOne) UpdateVersion() *WorkspaceEntitlementUpsertOne {
+	return u.Update(func(s *WorkspaceEntitlementUpsert) {
+		s.UpdateVersion()
+	})
+}
+
+// SetProvider sets the "provider" field.
+func (u *WorkspaceEntitlementUpsertOne) SetProvider(v string) *WorkspaceEntitlementUpsertOne {
+	return u.Update(func(s *WorkspaceEntitlementUpsert) {
+		s.SetProvider(v)
+	})
+}
+
+// UpdateProvider sets the "provider" field to the value that was provided on create.
+func (u *WorkspaceEntitlementUpsertOne) UpdateProvider() *WorkspaceEntitlementUpsertOne {
+	return u.Update(func(s *WorkspaceEntitlementUpsert) {
+		s.UpdateProvider()
+	})
+}
+
+// ClearProvider clears the value of the "provider" field.
+func (u *WorkspaceEntitlementUpsertOne) ClearProvider() *WorkspaceEntitlementUpsertOne {
+	return u.Update(func(s *WorkspaceEntitlementUpsert) {
+		s.ClearProvider()
+	})
+}
+
+// SetExternalCustomerID sets the "external_customer_id" field.
+func (u *WorkspaceEntitlementUpsertOne) SetExternalCustomerID(v string) *WorkspaceEntitlementUpsertOne {
+	return u.Update(func(s *WorkspaceEntitlementUpsert) {
+		s.SetExternalCustomerID(v)
+	})
+}
+
+// UpdateExternalCustomerID sets the "external_customer_id" field to the value that was provided on create.
+func (u *WorkspaceEntitlementUpsertOne) UpdateExternalCustomerID() *WorkspaceEntitlementUpsertOne {
+	return u.Update(func(s *WorkspaceEntitlementUpsert) {
+		s.UpdateExternalCustomerID()
+	})
+}
+
+// ClearExternalCustomerID clears the value of the "external_customer_id" field.
+func (u *WorkspaceEntitlementUpsertOne) ClearExternalCustomerID() *WorkspaceEntitlementUpsertOne {
+	return u.Update(func(s *WorkspaceEntitlementUpsert) {
+		s.ClearExternalCustomerID()
+	})
+}
+
+// SetExternalSubscriptionID sets the "external_subscription_id" field.
+func (u *WorkspaceEntitlementUpsertOne) SetExternalSubscriptionID(v string) *WorkspaceEntitlementUpsertOne {
+	return u.Update(func(s *WorkspaceEntitlementUpsert) {
+		s.SetExternalSubscriptionID(v)
+	})
+}
+
+// UpdateExternalSubscriptionID sets the "external_subscription_id" field to the value that was provided on create.
+func (u *WorkspaceEntitlementUpsertOne) UpdateExternalSubscriptionID() *WorkspaceEntitlementUpsertOne {
+	return u.Update(func(s *WorkspaceEntitlementUpsert) {
+		s.UpdateExternalSubscriptionID()
+	})
+}
+
+// ClearExternalSubscriptionID clears the value of the "external_subscription_id" field.
+func (u *WorkspaceEntitlementUpsertOne) ClearExternalSubscriptionID() *WorkspaceEntitlementUpsertOne {
+	return u.Update(func(s *WorkspaceEntitlementUpsert) {
+		s.ClearExternalSubscriptionID()
+	})
+}
+
+// SetLastSyncedAt sets the "last_synced_at" field.
+func (u *WorkspaceEntitlementUpsertOne) SetLastSyncedAt(v time.Time) *WorkspaceEntitlementUpsertOne {
+	return u.Update(func(s *WorkspaceEntitlementUpsert) {
+		s.SetLastSyncedAt(v)
+	})
+}
+
+// UpdateLastSyncedAt sets the "last_synced_at" field to the value that was provided on create.
+func (u *WorkspaceEntitlementUpsertOne) UpdateLastSyncedAt() *WorkspaceEntitlementUpsertOne {
+	return u.Update(func(s *WorkspaceEntitlementUpsert) {
+		s.UpdateLastSyncedAt()
+	})
+}
+
+// ClearLastSyncedAt clears the value of the "last_synced_at" field.
+func (u *WorkspaceEntitlementUpsertOne) ClearLastSyncedAt() *WorkspaceEntitlementUpsertOne {
+	return u.Update(func(s *WorkspaceEntitlementUpsert) {
+		s.ClearLastSyncedAt()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *WorkspaceEntitlementUpsertOne) SetUpdatedAt(v time.Time) *WorkspaceEntitlementUpsertOne {
+	return u.Update(func(s *WorkspaceEntitlementUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *WorkspaceEntitlementUpsertOne) UpdateUpdatedAt() *WorkspaceEntitlementUpsertOne {
+	return u.Update(func(s *WorkspaceEntitlementUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *WorkspaceEntitlementUpsertOne) Exec(ctx context.Context) error {
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for WorkspaceEntitlementCreate.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *WorkspaceEntitlementUpsertOne) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// Exec executes the UPSERT query and returns the inserted/updated ID.
+func (u *WorkspaceEntitlementUpsertOne) ID(ctx context.Context) (id string, err error) {
+	if u.create.driver.Dialect() == dialect.MySQL {
+		// In case of "ON CONFLICT", there is no way to get back non-numeric ID
+		// fields from the database since MySQL does not support the RETURNING clause.
+		return id, errors.New("ent: WorkspaceEntitlementUpsertOne.ID is not supported by MySQL driver. Use WorkspaceEntitlementUpsertOne.Exec instead")
+	}
+	node, err := u.create.Save(ctx)
+	if err != nil {
+		return id, err
+	}
+	return node.ID, nil
+}
+
+// IDX is like ID, but panics if an error occurs.
+func (u *WorkspaceEntitlementUpsertOne) IDX(ctx context.Context) string {
+	id, err := u.ID(ctx)
+	if err != nil {
+		panic(err)
+	}
+	return id
+}
+
 // WorkspaceEntitlementCreateBulk is the builder for creating many WorkspaceEntitlement entities in bulk.
 type WorkspaceEntitlementCreateBulk struct {
 	config
 	err      error
 	builders []*WorkspaceEntitlementCreate
+	conflict []sql.ConflictOption
 }
 
 // Save creates the WorkspaceEntitlement entities in the database.
@@ -380,6 +922,7 @@ func (_c *WorkspaceEntitlementCreateBulk) Save(ctx context.Context) ([]*Workspac
 					_, err = mutators[i+1].Mutate(root, _c.builders[i+1].mutation)
 				} else {
 					spec := &sqlgraph.BatchCreateSpec{Nodes: specs}
+					spec.OnConflict = _c.conflict
 					// Invoke the actual operation on the latest mutation in the chain.
 					if err = sqlgraph.BatchCreate(ctx, _c.driver, spec); err != nil {
 						if sqlgraph.IsConstraintError(err) {
@@ -426,6 +969,333 @@ func (_c *WorkspaceEntitlementCreateBulk) Exec(ctx context.Context) error {
 // ExecX is like Exec, but panics if an error occurs.
 func (_c *WorkspaceEntitlementCreateBulk) ExecX(ctx context.Context) {
 	if err := _c.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.WorkspaceEntitlement.CreateBulk(builders...).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.WorkspaceEntitlementUpsert) {
+//			SetPlan(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *WorkspaceEntitlementCreateBulk) OnConflict(opts ...sql.ConflictOption) *WorkspaceEntitlementUpsertBulk {
+	_c.conflict = opts
+	return &WorkspaceEntitlementUpsertBulk{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.WorkspaceEntitlement.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *WorkspaceEntitlementCreateBulk) OnConflictColumns(columns ...string) *WorkspaceEntitlementUpsertBulk {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &WorkspaceEntitlementUpsertBulk{
+		create: _c,
+	}
+}
+
+// WorkspaceEntitlementUpsertBulk is the builder for "upsert"-ing
+// a bulk of WorkspaceEntitlement nodes.
+type WorkspaceEntitlementUpsertBulk struct {
+	create *WorkspaceEntitlementCreateBulk
+}
+
+// UpdateNewValues updates the mutable fields using the new values that
+// were set on create. Using this option is equivalent to using:
+//
+//	client.WorkspaceEntitlement.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(workspaceentitlement.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *WorkspaceEntitlementUpsertBulk) UpdateNewValues() *WorkspaceEntitlementUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		for _, b := range u.create.builders {
+			if _, exists := b.mutation.ID(); exists {
+				s.SetIgnore(workspaceentitlement.FieldID)
+			}
+			if _, exists := b.mutation.CreatedAt(); exists {
+				s.SetIgnore(workspaceentitlement.FieldCreatedAt)
+			}
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.WorkspaceEntitlement.Create().
+//		OnConflict(sql.ResolveWithIgnore()).
+//		Exec(ctx)
+func (u *WorkspaceEntitlementUpsertBulk) Ignore() *WorkspaceEntitlementUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *WorkspaceEntitlementUpsertBulk) DoNothing() *WorkspaceEntitlementUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the WorkspaceEntitlementCreateBulk.OnConflict
+// documentation for more info.
+func (u *WorkspaceEntitlementUpsertBulk) Update(set func(*WorkspaceEntitlementUpsert)) *WorkspaceEntitlementUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&WorkspaceEntitlementUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetPlan sets the "plan" field.
+func (u *WorkspaceEntitlementUpsertBulk) SetPlan(v string) *WorkspaceEntitlementUpsertBulk {
+	return u.Update(func(s *WorkspaceEntitlementUpsert) {
+		s.SetPlan(v)
+	})
+}
+
+// UpdatePlan sets the "plan" field to the value that was provided on create.
+func (u *WorkspaceEntitlementUpsertBulk) UpdatePlan() *WorkspaceEntitlementUpsertBulk {
+	return u.Update(func(s *WorkspaceEntitlementUpsert) {
+		s.UpdatePlan()
+	})
+}
+
+// SetStatus sets the "status" field.
+func (u *WorkspaceEntitlementUpsertBulk) SetStatus(v string) *WorkspaceEntitlementUpsertBulk {
+	return u.Update(func(s *WorkspaceEntitlementUpsert) {
+		s.SetStatus(v)
+	})
+}
+
+// UpdateStatus sets the "status" field to the value that was provided on create.
+func (u *WorkspaceEntitlementUpsertBulk) UpdateStatus() *WorkspaceEntitlementUpsertBulk {
+	return u.Update(func(s *WorkspaceEntitlementUpsert) {
+		s.UpdateStatus()
+	})
+}
+
+// SetFeatureOverrides sets the "feature_overrides" field.
+func (u *WorkspaceEntitlementUpsertBulk) SetFeatureOverrides(v map[string]interface{}) *WorkspaceEntitlementUpsertBulk {
+	return u.Update(func(s *WorkspaceEntitlementUpsert) {
+		s.SetFeatureOverrides(v)
+	})
+}
+
+// UpdateFeatureOverrides sets the "feature_overrides" field to the value that was provided on create.
+func (u *WorkspaceEntitlementUpsertBulk) UpdateFeatureOverrides() *WorkspaceEntitlementUpsertBulk {
+	return u.Update(func(s *WorkspaceEntitlementUpsert) {
+		s.UpdateFeatureOverrides()
+	})
+}
+
+// ClearFeatureOverrides clears the value of the "feature_overrides" field.
+func (u *WorkspaceEntitlementUpsertBulk) ClearFeatureOverrides() *WorkspaceEntitlementUpsertBulk {
+	return u.Update(func(s *WorkspaceEntitlementUpsert) {
+		s.ClearFeatureOverrides()
+	})
+}
+
+// SetValidUntil sets the "valid_until" field.
+func (u *WorkspaceEntitlementUpsertBulk) SetValidUntil(v time.Time) *WorkspaceEntitlementUpsertBulk {
+	return u.Update(func(s *WorkspaceEntitlementUpsert) {
+		s.SetValidUntil(v)
+	})
+}
+
+// UpdateValidUntil sets the "valid_until" field to the value that was provided on create.
+func (u *WorkspaceEntitlementUpsertBulk) UpdateValidUntil() *WorkspaceEntitlementUpsertBulk {
+	return u.Update(func(s *WorkspaceEntitlementUpsert) {
+		s.UpdateValidUntil()
+	})
+}
+
+// ClearValidUntil clears the value of the "valid_until" field.
+func (u *WorkspaceEntitlementUpsertBulk) ClearValidUntil() *WorkspaceEntitlementUpsertBulk {
+	return u.Update(func(s *WorkspaceEntitlementUpsert) {
+		s.ClearValidUntil()
+	})
+}
+
+// SetGraceUntil sets the "grace_until" field.
+func (u *WorkspaceEntitlementUpsertBulk) SetGraceUntil(v time.Time) *WorkspaceEntitlementUpsertBulk {
+	return u.Update(func(s *WorkspaceEntitlementUpsert) {
+		s.SetGraceUntil(v)
+	})
+}
+
+// UpdateGraceUntil sets the "grace_until" field to the value that was provided on create.
+func (u *WorkspaceEntitlementUpsertBulk) UpdateGraceUntil() *WorkspaceEntitlementUpsertBulk {
+	return u.Update(func(s *WorkspaceEntitlementUpsert) {
+		s.UpdateGraceUntil()
+	})
+}
+
+// ClearGraceUntil clears the value of the "grace_until" field.
+func (u *WorkspaceEntitlementUpsertBulk) ClearGraceUntil() *WorkspaceEntitlementUpsertBulk {
+	return u.Update(func(s *WorkspaceEntitlementUpsert) {
+		s.ClearGraceUntil()
+	})
+}
+
+// SetVersion sets the "version" field.
+func (u *WorkspaceEntitlementUpsertBulk) SetVersion(v int) *WorkspaceEntitlementUpsertBulk {
+	return u.Update(func(s *WorkspaceEntitlementUpsert) {
+		s.SetVersion(v)
+	})
+}
+
+// AddVersion adds v to the "version" field.
+func (u *WorkspaceEntitlementUpsertBulk) AddVersion(v int) *WorkspaceEntitlementUpsertBulk {
+	return u.Update(func(s *WorkspaceEntitlementUpsert) {
+		s.AddVersion(v)
+	})
+}
+
+// UpdateVersion sets the "version" field to the value that was provided on create.
+func (u *WorkspaceEntitlementUpsertBulk) UpdateVersion() *WorkspaceEntitlementUpsertBulk {
+	return u.Update(func(s *WorkspaceEntitlementUpsert) {
+		s.UpdateVersion()
+	})
+}
+
+// SetProvider sets the "provider" field.
+func (u *WorkspaceEntitlementUpsertBulk) SetProvider(v string) *WorkspaceEntitlementUpsertBulk {
+	return u.Update(func(s *WorkspaceEntitlementUpsert) {
+		s.SetProvider(v)
+	})
+}
+
+// UpdateProvider sets the "provider" field to the value that was provided on create.
+func (u *WorkspaceEntitlementUpsertBulk) UpdateProvider() *WorkspaceEntitlementUpsertBulk {
+	return u.Update(func(s *WorkspaceEntitlementUpsert) {
+		s.UpdateProvider()
+	})
+}
+
+// ClearProvider clears the value of the "provider" field.
+func (u *WorkspaceEntitlementUpsertBulk) ClearProvider() *WorkspaceEntitlementUpsertBulk {
+	return u.Update(func(s *WorkspaceEntitlementUpsert) {
+		s.ClearProvider()
+	})
+}
+
+// SetExternalCustomerID sets the "external_customer_id" field.
+func (u *WorkspaceEntitlementUpsertBulk) SetExternalCustomerID(v string) *WorkspaceEntitlementUpsertBulk {
+	return u.Update(func(s *WorkspaceEntitlementUpsert) {
+		s.SetExternalCustomerID(v)
+	})
+}
+
+// UpdateExternalCustomerID sets the "external_customer_id" field to the value that was provided on create.
+func (u *WorkspaceEntitlementUpsertBulk) UpdateExternalCustomerID() *WorkspaceEntitlementUpsertBulk {
+	return u.Update(func(s *WorkspaceEntitlementUpsert) {
+		s.UpdateExternalCustomerID()
+	})
+}
+
+// ClearExternalCustomerID clears the value of the "external_customer_id" field.
+func (u *WorkspaceEntitlementUpsertBulk) ClearExternalCustomerID() *WorkspaceEntitlementUpsertBulk {
+	return u.Update(func(s *WorkspaceEntitlementUpsert) {
+		s.ClearExternalCustomerID()
+	})
+}
+
+// SetExternalSubscriptionID sets the "external_subscription_id" field.
+func (u *WorkspaceEntitlementUpsertBulk) SetExternalSubscriptionID(v string) *WorkspaceEntitlementUpsertBulk {
+	return u.Update(func(s *WorkspaceEntitlementUpsert) {
+		s.SetExternalSubscriptionID(v)
+	})
+}
+
+// UpdateExternalSubscriptionID sets the "external_subscription_id" field to the value that was provided on create.
+func (u *WorkspaceEntitlementUpsertBulk) UpdateExternalSubscriptionID() *WorkspaceEntitlementUpsertBulk {
+	return u.Update(func(s *WorkspaceEntitlementUpsert) {
+		s.UpdateExternalSubscriptionID()
+	})
+}
+
+// ClearExternalSubscriptionID clears the value of the "external_subscription_id" field.
+func (u *WorkspaceEntitlementUpsertBulk) ClearExternalSubscriptionID() *WorkspaceEntitlementUpsertBulk {
+	return u.Update(func(s *WorkspaceEntitlementUpsert) {
+		s.ClearExternalSubscriptionID()
+	})
+}
+
+// SetLastSyncedAt sets the "last_synced_at" field.
+func (u *WorkspaceEntitlementUpsertBulk) SetLastSyncedAt(v time.Time) *WorkspaceEntitlementUpsertBulk {
+	return u.Update(func(s *WorkspaceEntitlementUpsert) {
+		s.SetLastSyncedAt(v)
+	})
+}
+
+// UpdateLastSyncedAt sets the "last_synced_at" field to the value that was provided on create.
+func (u *WorkspaceEntitlementUpsertBulk) UpdateLastSyncedAt() *WorkspaceEntitlementUpsertBulk {
+	return u.Update(func(s *WorkspaceEntitlementUpsert) {
+		s.UpdateLastSyncedAt()
+	})
+}
+
+// ClearLastSyncedAt clears the value of the "last_synced_at" field.
+func (u *WorkspaceEntitlementUpsertBulk) ClearLastSyncedAt() *WorkspaceEntitlementUpsertBulk {
+	return u.Update(func(s *WorkspaceEntitlementUpsert) {
+		s.ClearLastSyncedAt()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *WorkspaceEntitlementUpsertBulk) SetUpdatedAt(v time.Time) *WorkspaceEntitlementUpsertBulk {
+	return u.Update(func(s *WorkspaceEntitlementUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *WorkspaceEntitlementUpsertBulk) UpdateUpdatedAt() *WorkspaceEntitlementUpsertBulk {
+	return u.Update(func(s *WorkspaceEntitlementUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *WorkspaceEntitlementUpsertBulk) Exec(ctx context.Context) error {
+	if u.create.err != nil {
+		return u.create.err
+	}
+	for i, b := range u.create.builders {
+		if len(b.conflict) != 0 {
+			return fmt.Errorf("ent: OnConflict was set for builder %d. Set it on the WorkspaceEntitlementCreateBulk instead", i)
+		}
+	}
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for WorkspaceEntitlementCreateBulk.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *WorkspaceEntitlementUpsertBulk) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
 		panic(err)
 	}
 }

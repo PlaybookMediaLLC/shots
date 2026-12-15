@@ -34,6 +34,7 @@ func renderAsset(row *ent.Asset) RenderAsset {
 // FindAssets reads the actor's assets in any status, either by id (up to 100)
 // or by object key. Callers decide which statuses they accept.
 func (c *Configuration) FindAssets(ctx context.Context, actor Actor, ids []string, objectKey string) ([]RenderAsset, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.AuthorizeRead(ctx, actor); err != nil {
 		return nil, err
 	}
@@ -66,6 +67,7 @@ func (c *Configuration) FindAssets(ctx context.Context, actor Actor, ids []strin
 // FindDesignRender returns the image of the most recently updated design in
 // the workspace rendered under renderKey, so an identical render is reused.
 func (c *Configuration) FindDesignRender(ctx context.Context, actor Actor, renderKey string) (*RenderAsset, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.AuthorizeRead(ctx, actor); err != nil {
 		return nil, err
 	}

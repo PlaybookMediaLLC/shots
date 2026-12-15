@@ -63,7 +63,7 @@ export function AudioSection() {
   }
 
   return (
-    <SectionWrapper title="Audio">
+    <SectionWrapper defaultOpen title="Audio">
       <Input
         accept={ACCEPT_AUDIO}
         aria-label="Audio file"
@@ -231,7 +231,7 @@ export function CaptionsSection() {
   const { style } = captions
 
   return (
-    <SectionWrapper title="Captions">
+    <SectionWrapper defaultOpen title="Captions">
       <Button variant="custom" size={null}
         className="flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-md border border-foreground/10 py-2 text-xs font-medium text-foreground hover:bg-foreground/[0.06]"
         onClick={() => {

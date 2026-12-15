@@ -5,6 +5,7 @@ package ent
 import (
 	"context"
 	"database/sql/driver"
+	"errors"
 	"fmt"
 	"math"
 
@@ -29,6 +30,7 @@ type ClippingQuery struct {
 	withOrganization *OrganizationQuery
 	withClips        *ClippingClipQuery
 	modifiers        []func(*sql.Selector)
+	withNamedClips   map[string]*ClippingClipQuery
 	// intermediate query (i.e. traversal path).
 	sql  *sql.Selector
 	path func(context.Context) (*sql.Selector, error)
@@ -403,6 +405,12 @@ func (_q *ClippingQuery) prepareQuery(ctx context.Context) error {
 		}
 		_q.sql = prev
 	}
+	if clipping.Policy == nil {
+		return errors.New("ent: uninitialized clipping.Policy (forgotten import ent/runtime?)")
+	}
+	if err := clipping.Policy.EvalQuery(ctx, _q); err != nil {
+		return err
+	}
 	return nil
 }
 
@@ -446,6 +454,13 @@ func (_q *ClippingQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Cli
 		if err := _q.loadClips(ctx, query, nodes,
 			func(n *Clipping) { n.Edges.Clips = []*ClippingClip{} },
 			func(n *Clipping, e *ClippingClip) { n.Edges.Clips = append(n.Edges.Clips, e) }); err != nil {
+			return nil, err
+		}
+	}
+	for name, query := range _q.withNamedClips {
+		if err := _q.loadClips(ctx, query, nodes,
+			func(n *Clipping) { n.appendNamedClips(name) },
+			func(n *Clipping, e *ClippingClip) { n.appendNamedClips(name, e) }); err != nil {
 			return nil, err
 		}
 	}
@@ -632,6 +647,20 @@ func (_q *ClippingQuery) ForShare(opts ...sql.LockOption) *ClippingQuery {
 func (_q *ClippingQuery) Modify(modifiers ...func(s *sql.Selector)) *ClippingSelect {
 	_q.modifiers = append(_q.modifiers, modifiers...)
 	return _q.Select()
+}
+
+// WithNamedClips tells the query-builder to eager-load the nodes that are connected to the "clips"
+// edge with the given name. The optional arguments are used to configure the query builder of the edge.
+func (_q *ClippingQuery) WithNamedClips(name string, opts ...func(*ClippingClipQuery)) *ClippingQuery {
+	query := (&ClippingClipClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	if _q.withNamedClips == nil {
+		_q.withNamedClips = make(map[string]*ClippingClipQuery)
+	}
+	_q.withNamedClips[name] = query
+	return _q
 }
 
 // ClippingGroupBy is the group-by builder for Clipping entities.

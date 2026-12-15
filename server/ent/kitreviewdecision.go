@@ -10,6 +10,7 @@ import (
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/sql"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/kitreviewdecision"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/kitrevision"
 )
 
 // KitReviewDecision is the model entity for the KitReviewDecision schema.
@@ -46,8 +47,31 @@ type KitReviewDecision struct {
 	// AudienceConfirmed holds the value of the "audience_confirmed" field.
 	AudienceConfirmed bool `json:"audience_confirmed,omitempty"`
 	// CreatedAt holds the value of the "created_at" field.
-	CreatedAt    time.Time `json:"created_at,omitempty"`
+	CreatedAt time.Time `json:"created_at,omitempty"`
+	// Edges holds the relations/edges for other nodes in the graph.
+	// The values are being populated by the KitReviewDecisionQuery when eager-loading is set.
+	Edges        KitReviewDecisionEdges `json:"edges"`
 	selectValues sql.SelectValues
+}
+
+// KitReviewDecisionEdges holds the relations/edges for other nodes in the graph.
+type KitReviewDecisionEdges struct {
+	// KitRevision holds the value of the kit_revision edge.
+	KitRevision *KitRevision `json:"kit_revision,omitempty"`
+	// loadedTypes holds the information for reporting if a
+	// type was loaded (or requested) in eager-loading or not.
+	loadedTypes [1]bool
+}
+
+// KitRevisionOrErr returns the KitRevision value or an error if the edge
+// was not loaded in eager-loading, or loaded but was not found.
+func (e KitReviewDecisionEdges) KitRevisionOrErr() (*KitRevision, error) {
+	if e.KitRevision != nil {
+		return e.KitRevision, nil
+	} else if e.loadedTypes[0] {
+		return nil, &NotFoundError{label: kitrevision.Label}
+	}
+	return nil, &NotLoadedError{edge: "kit_revision"}
 }
 
 // scanValues returns the types for scanning values from sql.Rows.
@@ -185,6 +209,11 @@ func (_m *KitReviewDecision) assignValues(columns []string, values []any) error 
 // This includes values selected through modifiers, order, etc.
 func (_m *KitReviewDecision) Value(name string) (ent.Value, error) {
 	return _m.selectValues.Get(name)
+}
+
+// QueryKitRevision queries the "kit_revision" edge of the KitReviewDecision entity.
+func (_m *KitReviewDecision) QueryKitRevision() *KitRevisionQuery {
+	return NewKitReviewDecisionClient(_m.config).QueryKitRevision(_m)
 }
 
 // Update returns a builder for updating this KitReviewDecision.

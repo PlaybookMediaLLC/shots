@@ -17,8 +17,9 @@ import (
 // EvidenceClearanceUpdate is the builder for updating EvidenceClearance entities.
 type EvidenceClearanceUpdate struct {
 	config
-	hooks    []Hook
-	mutation *EvidenceClearanceMutation
+	hooks     []Hook
+	mutation  *EvidenceClearanceMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the EvidenceClearanceUpdate builder.
@@ -59,7 +60,24 @@ func (_u *EvidenceClearanceUpdate) ExecX(ctx context.Context) {
 	}
 }
 
+// check runs all checks and user-defined validators on the builder.
+func (_u *EvidenceClearanceUpdate) check() error {
+	if _u.mutation.EvidenceVersionCleared() && len(_u.mutation.EvidenceVersionIDs()) > 0 {
+		return errors.New(`ent: clearing a required unique edge "EvidenceClearance.evidence_version"`)
+	}
+	return nil
+}
+
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *EvidenceClearanceUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *EvidenceClearanceUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *EvidenceClearanceUpdate) sqlSave(ctx context.Context) (_node int, err error) {
+	if err := _u.check(); err != nil {
+		return _node, err
+	}
 	_spec := sqlgraph.NewUpdateSpec(evidenceclearance.Table, evidenceclearance.Columns, sqlgraph.NewFieldSpec(evidenceclearance.FieldID, field.TypeString))
 	if ps := _u.mutation.predicates; len(ps) > 0 {
 		_spec.Predicate = func(selector *sql.Selector) {
@@ -68,6 +86,7 @@ func (_u *EvidenceClearanceUpdate) sqlSave(ctx context.Context) (_node int, err 
 			}
 		}
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{evidenceclearance.Label}
@@ -83,9 +102,10 @@ func (_u *EvidenceClearanceUpdate) sqlSave(ctx context.Context) (_node int, err 
 // EvidenceClearanceUpdateOne is the builder for updating a single EvidenceClearance entity.
 type EvidenceClearanceUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *EvidenceClearanceMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *EvidenceClearanceMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Mutation returns the EvidenceClearanceMutation object of the builder.
@@ -133,7 +153,24 @@ func (_u *EvidenceClearanceUpdateOne) ExecX(ctx context.Context) {
 	}
 }
 
+// check runs all checks and user-defined validators on the builder.
+func (_u *EvidenceClearanceUpdateOne) check() error {
+	if _u.mutation.EvidenceVersionCleared() && len(_u.mutation.EvidenceVersionIDs()) > 0 {
+		return errors.New(`ent: clearing a required unique edge "EvidenceClearance.evidence_version"`)
+	}
+	return nil
+}
+
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *EvidenceClearanceUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *EvidenceClearanceUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *EvidenceClearanceUpdateOne) sqlSave(ctx context.Context) (_node *EvidenceClearance, err error) {
+	if err := _u.check(); err != nil {
+		return _node, err
+	}
 	_spec := sqlgraph.NewUpdateSpec(evidenceclearance.Table, evidenceclearance.Columns, sqlgraph.NewFieldSpec(evidenceclearance.FieldID, field.TypeString))
 	id, ok := _u.mutation.ID()
 	if !ok {
@@ -159,6 +196,7 @@ func (_u *EvidenceClearanceUpdateOne) sqlSave(ctx context.Context) (_node *Evide
 			}
 		}
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &EvidenceClearance{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

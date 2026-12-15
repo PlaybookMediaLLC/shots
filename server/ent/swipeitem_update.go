@@ -18,8 +18,9 @@ import (
 // SwipeItemUpdate is the builder for updating SwipeItem entities.
 type SwipeItemUpdate struct {
 	config
-	hooks    []Hook
-	mutation *SwipeItemMutation
+	hooks     []Hook
+	mutation  *SwipeItemMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the SwipeItemUpdate builder.
@@ -180,6 +181,12 @@ func (_u *SwipeItemUpdate) ExecX(ctx context.Context) {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *SwipeItemUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *SwipeItemUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *SwipeItemUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	_spec := sqlgraph.NewUpdateSpec(swipeitem.Table, swipeitem.Columns, sqlgraph.NewFieldSpec(swipeitem.FieldID, field.TypeString))
 	if ps := _u.mutation.predicates; len(ps) > 0 {
@@ -230,6 +237,7 @@ func (_u *SwipeItemUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	if _u.mutation.CreatedByUserIDCleared() {
 		_spec.ClearField(swipeitem.FieldCreatedByUserID, field.TypeString)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{swipeitem.Label}
@@ -245,9 +253,10 @@ func (_u *SwipeItemUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 // SwipeItemUpdateOne is the builder for updating a single SwipeItem entity.
 type SwipeItemUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *SwipeItemMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *SwipeItemMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // SetSocialSetID sets the "social_set_id" field.
@@ -415,6 +424,12 @@ func (_u *SwipeItemUpdateOne) ExecX(ctx context.Context) {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *SwipeItemUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *SwipeItemUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *SwipeItemUpdateOne) sqlSave(ctx context.Context) (_node *SwipeItem, err error) {
 	_spec := sqlgraph.NewUpdateSpec(swipeitem.Table, swipeitem.Columns, sqlgraph.NewFieldSpec(swipeitem.FieldID, field.TypeString))
 	id, ok := _u.mutation.ID()
@@ -482,6 +497,7 @@ func (_u *SwipeItemUpdateOne) sqlSave(ctx context.Context) (_node *SwipeItem, er
 	if _u.mutation.CreatedByUserIDCleared() {
 		_spec.ClearField(swipeitem.FieldCreatedByUserID, field.TypeString)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &SwipeItem{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

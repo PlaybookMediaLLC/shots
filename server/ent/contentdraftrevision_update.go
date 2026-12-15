@@ -17,8 +17,9 @@ import (
 // ContentDraftRevisionUpdate is the builder for updating ContentDraftRevision entities.
 type ContentDraftRevisionUpdate struct {
 	config
-	hooks    []Hook
-	mutation *ContentDraftRevisionMutation
+	hooks     []Hook
+	mutation  *ContentDraftRevisionMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the ContentDraftRevisionUpdate builder.
@@ -59,7 +60,24 @@ func (_u *ContentDraftRevisionUpdate) ExecX(ctx context.Context) {
 	}
 }
 
+// check runs all checks and user-defined validators on the builder.
+func (_u *ContentDraftRevisionUpdate) check() error {
+	if _u.mutation.ContentDraftCleared() && len(_u.mutation.ContentDraftIDs()) > 0 {
+		return errors.New(`ent: clearing a required unique edge "ContentDraftRevision.content_draft"`)
+	}
+	return nil
+}
+
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *ContentDraftRevisionUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *ContentDraftRevisionUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *ContentDraftRevisionUpdate) sqlSave(ctx context.Context) (_node int, err error) {
+	if err := _u.check(); err != nil {
+		return _node, err
+	}
 	_spec := sqlgraph.NewUpdateSpec(contentdraftrevision.Table, contentdraftrevision.Columns, sqlgraph.NewFieldSpec(contentdraftrevision.FieldID, field.TypeString))
 	if ps := _u.mutation.predicates; len(ps) > 0 {
 		_spec.Predicate = func(selector *sql.Selector) {
@@ -77,6 +95,7 @@ func (_u *ContentDraftRevisionUpdate) sqlSave(ctx context.Context) (_node int, e
 	if _u.mutation.CreatedByUserIDCleared() {
 		_spec.ClearField(contentdraftrevision.FieldCreatedByUserID, field.TypeString)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{contentdraftrevision.Label}
@@ -92,9 +111,10 @@ func (_u *ContentDraftRevisionUpdate) sqlSave(ctx context.Context) (_node int, e
 // ContentDraftRevisionUpdateOne is the builder for updating a single ContentDraftRevision entity.
 type ContentDraftRevisionUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *ContentDraftRevisionMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *ContentDraftRevisionMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Mutation returns the ContentDraftRevisionMutation object of the builder.
@@ -142,7 +162,24 @@ func (_u *ContentDraftRevisionUpdateOne) ExecX(ctx context.Context) {
 	}
 }
 
+// check runs all checks and user-defined validators on the builder.
+func (_u *ContentDraftRevisionUpdateOne) check() error {
+	if _u.mutation.ContentDraftCleared() && len(_u.mutation.ContentDraftIDs()) > 0 {
+		return errors.New(`ent: clearing a required unique edge "ContentDraftRevision.content_draft"`)
+	}
+	return nil
+}
+
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *ContentDraftRevisionUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *ContentDraftRevisionUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *ContentDraftRevisionUpdateOne) sqlSave(ctx context.Context) (_node *ContentDraftRevision, err error) {
+	if err := _u.check(); err != nil {
+		return _node, err
+	}
 	_spec := sqlgraph.NewUpdateSpec(contentdraftrevision.Table, contentdraftrevision.Columns, sqlgraph.NewFieldSpec(contentdraftrevision.FieldID, field.TypeString))
 	id, ok := _u.mutation.ID()
 	if !ok {
@@ -177,6 +214,7 @@ func (_u *ContentDraftRevisionUpdateOne) sqlSave(ctx context.Context) (_node *Co
 	if _u.mutation.CreatedByUserIDCleared() {
 		_spec.ClearField(contentdraftrevision.FieldCreatedByUserID, field.TypeString)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &ContentDraftRevision{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

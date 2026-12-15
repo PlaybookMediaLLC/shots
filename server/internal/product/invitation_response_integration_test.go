@@ -36,7 +36,7 @@ func inviteRecipient(t *testing.T, w *testWorkspace, name string) (Actor, *Invit
 
 func invitationMembershipCount(t *testing.T, w *testWorkspace, actor Actor) int {
 	t.Helper()
-	n, err := w.db.Client.Member.Query().Where(member.OrganizationID(w.org), member.UserID(actor.UserID)).Count(w.ctx)
+	n, err := w.db.Client.Member.Query().Where(member.OrganizationID(w.org), member.UserID(actor.UserID)).Count(testFixtureCtx(w.ctx))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -64,7 +64,7 @@ func TestInvitationResponsesAreAtomicAndRecipientBound(t *testing.T) {
 	if result.Invitation.Status != "accepted" || result.Member == nil || result.Member.Role != "viewer" || result.Member.OrganizationID != w.org {
 		t.Fatalf("result=%+v", result)
 	}
-	active, err := w.db.Client.Session.Get(w.ctx, recipient.SessionID)
+	active, err := w.db.Client.Session.Get(testFixtureCtx(w.ctx), recipient.SessionID)
 	if err != nil || active.ActiveOrganizationID == nil || *active.ActiveOrganizationID != w.org {
 		t.Fatalf("active destination: %+v %v", active, err)
 	}
@@ -76,11 +76,11 @@ func TestInvitationResponsesAreAtomicAndRecipientBound(t *testing.T) {
 	if invitationMembershipCount(t, w, recipient) != 1 {
 		t.Fatal("duplicate membership")
 	}
-	n, err := w.db.Client.AuditLog.Query().Where(auditlog.OrganizationID(w.org), auditlog.Action("product.member_invitation_accepted")).Count(w.ctx)
+	n, err := w.db.Client.AuditLog.Query().Where(auditlog.OrganizationID(w.org), auditlog.Action("product.member_invitation_accepted")).Count(testFixtureCtx(w.ctx))
 	if err != nil || n != 1 {
 		t.Fatalf("accept audits=%d %v", n, err)
 	}
-	n, err = w.db.Client.OutboxEvent.Query().Where(outboxevent.OrganizationID(w.org), outboxevent.Type("activity.member.joined")).Count(w.ctx)
+	n, err = w.db.Client.OutboxEvent.Query().Where(outboxevent.OrganizationID(w.org), outboxevent.Type("activity.member.joined")).Count(testFixtureCtx(w.ctx))
 	// The workspace owner is created by the fixture before this acceptance.
 	if err != nil || n != 2 {
 		t.Fatalf("membership events=%d %v", n, err)
@@ -151,15 +151,15 @@ func TestInvitationFinalWriteFailureRollsBackMembershipSessionAndAudit(t *testin
 	if invitationMembershipCount(t, w, recipient) != 0 {
 		t.Fatal("partial membership survived rollback")
 	}
-	saved, err := w.db.Client.Invitation.Get(w.ctx, item.ID)
+	saved, err := w.db.Client.Invitation.Get(testFixtureCtx(w.ctx), item.ID)
 	if err != nil || saved.Status != "pending" {
 		t.Fatalf("invitation consumed %+v %v", saved, err)
 	}
-	active, err := w.db.Client.Session.Get(w.ctx, recipient.SessionID)
+	active, err := w.db.Client.Session.Get(testFixtureCtx(w.ctx), recipient.SessionID)
 	if err != nil || active.ActiveOrganizationID != nil {
 		t.Fatalf("partial active workspace %+v %v", active, err)
 	}
-	count, err := w.db.Client.AuditLog.Query().Where(auditlog.OrganizationID(w.org), auditlog.Action("product.member_invitation_accepted")).Count(w.ctx)
+	count, err := w.db.Client.AuditLog.Query().Where(auditlog.OrganizationID(w.org), auditlog.Action("product.member_invitation_accepted")).Count(testFixtureCtx(w.ctx))
 	if err != nil || count != 0 {
 		t.Fatalf("partial audit %d %v", count, err)
 	}
@@ -206,12 +206,12 @@ func TestInvitationConcurrentLastSeatAndTerminalStates(t *testing.T) {
 	if accepted != 1 || denied != 1 {
 		t.Fatalf("seat outcomes %v", errs)
 	}
-	count, err := w.db.Client.Member.Query().Where(member.OrganizationID(w.org)).Count(w.ctx)
+	count, err := w.db.Client.Member.Query().Where(member.OrganizationID(w.org)).Count(testFixtureCtx(w.ctx))
 	if err != nil || count != proSeats {
 		t.Fatalf("seats=%d %v", count, err)
 	}
 	for i, input := range inputs {
-		saved, err := w.db.Client.Invitation.Get(w.ctx, input.id)
+		saved, err := w.db.Client.Invitation.Get(testFixtureCtx(w.ctx), input.id)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -243,7 +243,7 @@ func TestInvitationConcurrentLastSeatAndTerminalStates(t *testing.T) {
 	if successes != 1 {
 		t.Fatalf("terminal outcomes %v", errs)
 	}
-	saved, err := w.db.Client.Invitation.Get(w.ctx, item.ID)
+	saved, err := w.db.Client.Invitation.Get(testFixtureCtx(w.ctx), item.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -290,7 +290,7 @@ func TestInvitationConcurrentCreationReservesLastSeat(t *testing.T) {
 }
 
 func TestInvitationRechecksIdentityAndInviterAuthority(t *testing.T) {
-	w := newTestWorkspace(t)
+	w := newDedicatedTestWorkspace(t)
 	w.repo.WithInvitationMailer(&recordingInvitationMailer{})
 	subscribe(t, w.ctx, w.repo, w.org, "business")
 	recipient, item := inviteRecipient(t, w, "identity")

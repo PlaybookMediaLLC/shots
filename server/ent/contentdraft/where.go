@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"entgo.io/ent/dialect/sql"
+	"entgo.io/ent/dialect/sql/sqlgraph"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/predicate"
 )
 
@@ -67,6 +68,16 @@ func IDContainsFold(id string) predicate.ContentDraft {
 // OrganizationID applies equality check predicate on the "organization_id" field. It's identical to OrganizationIDEQ.
 func OrganizationID(v string) predicate.ContentDraft {
 	return predicate.ContentDraft(sql.FieldEQ(FieldOrganizationID, v))
+}
+
+// CreatedAt applies equality check predicate on the "created_at" field. It's identical to CreatedAtEQ.
+func CreatedAt(v time.Time) predicate.ContentDraft {
+	return predicate.ContentDraft(sql.FieldEQ(FieldCreatedAt, v))
+}
+
+// UpdatedAt applies equality check predicate on the "updated_at" field. It's identical to UpdatedAtEQ.
+func UpdatedAt(v time.Time) predicate.ContentDraft {
+	return predicate.ContentDraft(sql.FieldEQ(FieldUpdatedAt, v))
 }
 
 // Title applies equality check predicate on the "title" field. It's identical to TitleEQ.
@@ -199,16 +210,6 @@ func UpdatedByUserID(v string) predicate.ContentDraft {
 	return predicate.ContentDraft(sql.FieldEQ(FieldUpdatedByUserID, v))
 }
 
-// CreatedAt applies equality check predicate on the "created_at" field. It's identical to CreatedAtEQ.
-func CreatedAt(v time.Time) predicate.ContentDraft {
-	return predicate.ContentDraft(sql.FieldEQ(FieldCreatedAt, v))
-}
-
-// UpdatedAt applies equality check predicate on the "updated_at" field. It's identical to UpdatedAtEQ.
-func UpdatedAt(v time.Time) predicate.ContentDraft {
-	return predicate.ContentDraft(sql.FieldEQ(FieldUpdatedAt, v))
-}
-
 // OrganizationIDEQ applies the EQ predicate on the "organization_id" field.
 func OrganizationIDEQ(v string) predicate.ContentDraft {
 	return predicate.ContentDraft(sql.FieldEQ(FieldOrganizationID, v))
@@ -272,6 +273,86 @@ func OrganizationIDEqualFold(v string) predicate.ContentDraft {
 // OrganizationIDContainsFold applies the ContainsFold predicate on the "organization_id" field.
 func OrganizationIDContainsFold(v string) predicate.ContentDraft {
 	return predicate.ContentDraft(sql.FieldContainsFold(FieldOrganizationID, v))
+}
+
+// CreatedAtEQ applies the EQ predicate on the "created_at" field.
+func CreatedAtEQ(v time.Time) predicate.ContentDraft {
+	return predicate.ContentDraft(sql.FieldEQ(FieldCreatedAt, v))
+}
+
+// CreatedAtNEQ applies the NEQ predicate on the "created_at" field.
+func CreatedAtNEQ(v time.Time) predicate.ContentDraft {
+	return predicate.ContentDraft(sql.FieldNEQ(FieldCreatedAt, v))
+}
+
+// CreatedAtIn applies the In predicate on the "created_at" field.
+func CreatedAtIn(vs ...time.Time) predicate.ContentDraft {
+	return predicate.ContentDraft(sql.FieldIn(FieldCreatedAt, vs...))
+}
+
+// CreatedAtNotIn applies the NotIn predicate on the "created_at" field.
+func CreatedAtNotIn(vs ...time.Time) predicate.ContentDraft {
+	return predicate.ContentDraft(sql.FieldNotIn(FieldCreatedAt, vs...))
+}
+
+// CreatedAtGT applies the GT predicate on the "created_at" field.
+func CreatedAtGT(v time.Time) predicate.ContentDraft {
+	return predicate.ContentDraft(sql.FieldGT(FieldCreatedAt, v))
+}
+
+// CreatedAtGTE applies the GTE predicate on the "created_at" field.
+func CreatedAtGTE(v time.Time) predicate.ContentDraft {
+	return predicate.ContentDraft(sql.FieldGTE(FieldCreatedAt, v))
+}
+
+// CreatedAtLT applies the LT predicate on the "created_at" field.
+func CreatedAtLT(v time.Time) predicate.ContentDraft {
+	return predicate.ContentDraft(sql.FieldLT(FieldCreatedAt, v))
+}
+
+// CreatedAtLTE applies the LTE predicate on the "created_at" field.
+func CreatedAtLTE(v time.Time) predicate.ContentDraft {
+	return predicate.ContentDraft(sql.FieldLTE(FieldCreatedAt, v))
+}
+
+// UpdatedAtEQ applies the EQ predicate on the "updated_at" field.
+func UpdatedAtEQ(v time.Time) predicate.ContentDraft {
+	return predicate.ContentDraft(sql.FieldEQ(FieldUpdatedAt, v))
+}
+
+// UpdatedAtNEQ applies the NEQ predicate on the "updated_at" field.
+func UpdatedAtNEQ(v time.Time) predicate.ContentDraft {
+	return predicate.ContentDraft(sql.FieldNEQ(FieldUpdatedAt, v))
+}
+
+// UpdatedAtIn applies the In predicate on the "updated_at" field.
+func UpdatedAtIn(vs ...time.Time) predicate.ContentDraft {
+	return predicate.ContentDraft(sql.FieldIn(FieldUpdatedAt, vs...))
+}
+
+// UpdatedAtNotIn applies the NotIn predicate on the "updated_at" field.
+func UpdatedAtNotIn(vs ...time.Time) predicate.ContentDraft {
+	return predicate.ContentDraft(sql.FieldNotIn(FieldUpdatedAt, vs...))
+}
+
+// UpdatedAtGT applies the GT predicate on the "updated_at" field.
+func UpdatedAtGT(v time.Time) predicate.ContentDraft {
+	return predicate.ContentDraft(sql.FieldGT(FieldUpdatedAt, v))
+}
+
+// UpdatedAtGTE applies the GTE predicate on the "updated_at" field.
+func UpdatedAtGTE(v time.Time) predicate.ContentDraft {
+	return predicate.ContentDraft(sql.FieldGTE(FieldUpdatedAt, v))
+}
+
+// UpdatedAtLT applies the LT predicate on the "updated_at" field.
+func UpdatedAtLT(v time.Time) predicate.ContentDraft {
+	return predicate.ContentDraft(sql.FieldLT(FieldUpdatedAt, v))
+}
+
+// UpdatedAtLTE applies the LTE predicate on the "updated_at" field.
+func UpdatedAtLTE(v time.Time) predicate.ContentDraft {
+	return predicate.ContentDraft(sql.FieldLTE(FieldUpdatedAt, v))
 }
 
 // TitleEQ applies the EQ predicate on the "title" field.
@@ -1884,84 +1965,142 @@ func UpdatedByUserIDContainsFold(v string) predicate.ContentDraft {
 	return predicate.ContentDraft(sql.FieldContainsFold(FieldUpdatedByUserID, v))
 }
 
-// CreatedAtEQ applies the EQ predicate on the "created_at" field.
-func CreatedAtEQ(v time.Time) predicate.ContentDraft {
-	return predicate.ContentDraft(sql.FieldEQ(FieldCreatedAt, v))
+// HasSocialSet applies the HasEdge predicate on the "social_set" edge.
+func HasSocialSet() predicate.ContentDraft {
+	return predicate.ContentDraft(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, SocialSetTable, SocialSetColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
 }
 
-// CreatedAtNEQ applies the NEQ predicate on the "created_at" field.
-func CreatedAtNEQ(v time.Time) predicate.ContentDraft {
-	return predicate.ContentDraft(sql.FieldNEQ(FieldCreatedAt, v))
+// HasSocialSetWith applies the HasEdge predicate on the "social_set" edge with a given conditions (other predicates).
+func HasSocialSetWith(preds ...predicate.SocialSet) predicate.ContentDraft {
+	return predicate.ContentDraft(func(s *sql.Selector) {
+		step := newSocialSetStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
 }
 
-// CreatedAtIn applies the In predicate on the "created_at" field.
-func CreatedAtIn(vs ...time.Time) predicate.ContentDraft {
-	return predicate.ContentDraft(sql.FieldIn(FieldCreatedAt, vs...))
+// HasCampaign applies the HasEdge predicate on the "campaign" edge.
+func HasCampaign() predicate.ContentDraft {
+	return predicate.ContentDraft(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, CampaignTable, CampaignColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
 }
 
-// CreatedAtNotIn applies the NotIn predicate on the "created_at" field.
-func CreatedAtNotIn(vs ...time.Time) predicate.ContentDraft {
-	return predicate.ContentDraft(sql.FieldNotIn(FieldCreatedAt, vs...))
+// HasCampaignWith applies the HasEdge predicate on the "campaign" edge with a given conditions (other predicates).
+func HasCampaignWith(preds ...predicate.Campaign) predicate.ContentDraft {
+	return predicate.ContentDraft(func(s *sql.Selector) {
+		step := newCampaignStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
 }
 
-// CreatedAtGT applies the GT predicate on the "created_at" field.
-func CreatedAtGT(v time.Time) predicate.ContentDraft {
-	return predicate.ContentDraft(sql.FieldGT(FieldCreatedAt, v))
+// HasRelease applies the HasEdge predicate on the "release" edge.
+func HasRelease() predicate.ContentDraft {
+	return predicate.ContentDraft(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, ReleaseTable, ReleaseColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
 }
 
-// CreatedAtGTE applies the GTE predicate on the "created_at" field.
-func CreatedAtGTE(v time.Time) predicate.ContentDraft {
-	return predicate.ContentDraft(sql.FieldGTE(FieldCreatedAt, v))
+// HasReleaseWith applies the HasEdge predicate on the "release" edge with a given conditions (other predicates).
+func HasReleaseWith(preds ...predicate.Release) predicate.ContentDraft {
+	return predicate.ContentDraft(func(s *sql.Selector) {
+		step := newReleaseStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
 }
 
-// CreatedAtLT applies the LT predicate on the "created_at" field.
-func CreatedAtLT(v time.Time) predicate.ContentDraft {
-	return predicate.ContentDraft(sql.FieldLT(FieldCreatedAt, v))
+// HasCampaignPost applies the HasEdge predicate on the "campaign_post" edge.
+func HasCampaignPost() predicate.ContentDraft {
+	return predicate.ContentDraft(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, CampaignPostTable, CampaignPostColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
 }
 
-// CreatedAtLTE applies the LTE predicate on the "created_at" field.
-func CreatedAtLTE(v time.Time) predicate.ContentDraft {
-	return predicate.ContentDraft(sql.FieldLTE(FieldCreatedAt, v))
+// HasCampaignPostWith applies the HasEdge predicate on the "campaign_post" edge with a given conditions (other predicates).
+func HasCampaignPostWith(preds ...predicate.CampaignPost) predicate.ContentDraft {
+	return predicate.ContentDraft(func(s *sql.Selector) {
+		step := newCampaignPostStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
 }
 
-// UpdatedAtEQ applies the EQ predicate on the "updated_at" field.
-func UpdatedAtEQ(v time.Time) predicate.ContentDraft {
-	return predicate.ContentDraft(sql.FieldEQ(FieldUpdatedAt, v))
+// HasRevisions applies the HasEdge predicate on the "revisions" edge.
+func HasRevisions() predicate.ContentDraft {
+	return predicate.ContentDraft(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, RevisionsTable, RevisionsColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
 }
 
-// UpdatedAtNEQ applies the NEQ predicate on the "updated_at" field.
-func UpdatedAtNEQ(v time.Time) predicate.ContentDraft {
-	return predicate.ContentDraft(sql.FieldNEQ(FieldUpdatedAt, v))
+// HasRevisionsWith applies the HasEdge predicate on the "revisions" edge with a given conditions (other predicates).
+func HasRevisionsWith(preds ...predicate.ContentDraftRevision) predicate.ContentDraft {
+	return predicate.ContentDraft(func(s *sql.Selector) {
+		step := newRevisionsStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
 }
 
-// UpdatedAtIn applies the In predicate on the "updated_at" field.
-func UpdatedAtIn(vs ...time.Time) predicate.ContentDraft {
-	return predicate.ContentDraft(sql.FieldIn(FieldUpdatedAt, vs...))
+// HasScheduledPosts applies the HasEdge predicate on the "scheduled_posts" edge.
+func HasScheduledPosts() predicate.ContentDraft {
+	return predicate.ContentDraft(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, ScheduledPostsTable, ScheduledPostsColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
 }
 
-// UpdatedAtNotIn applies the NotIn predicate on the "updated_at" field.
-func UpdatedAtNotIn(vs ...time.Time) predicate.ContentDraft {
-	return predicate.ContentDraft(sql.FieldNotIn(FieldUpdatedAt, vs...))
-}
-
-// UpdatedAtGT applies the GT predicate on the "updated_at" field.
-func UpdatedAtGT(v time.Time) predicate.ContentDraft {
-	return predicate.ContentDraft(sql.FieldGT(FieldUpdatedAt, v))
-}
-
-// UpdatedAtGTE applies the GTE predicate on the "updated_at" field.
-func UpdatedAtGTE(v time.Time) predicate.ContentDraft {
-	return predicate.ContentDraft(sql.FieldGTE(FieldUpdatedAt, v))
-}
-
-// UpdatedAtLT applies the LT predicate on the "updated_at" field.
-func UpdatedAtLT(v time.Time) predicate.ContentDraft {
-	return predicate.ContentDraft(sql.FieldLT(FieldUpdatedAt, v))
-}
-
-// UpdatedAtLTE applies the LTE predicate on the "updated_at" field.
-func UpdatedAtLTE(v time.Time) predicate.ContentDraft {
-	return predicate.ContentDraft(sql.FieldLTE(FieldUpdatedAt, v))
+// HasScheduledPostsWith applies the HasEdge predicate on the "scheduled_posts" edge with a given conditions (other predicates).
+func HasScheduledPostsWith(preds ...predicate.ScheduledPost) predicate.ContentDraft {
+	return predicate.ContentDraft(func(s *sql.Selector) {
+		step := newScheduledPostsStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
 }
 
 // And groups predicates with the AND operator between them.

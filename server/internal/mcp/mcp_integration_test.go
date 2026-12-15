@@ -39,6 +39,7 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/product"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/publishing"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/quota"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/tenantctx"
 )
 
 // memoryMeter meters the monthly posts allowance without Redis.
@@ -140,7 +141,7 @@ func newFixture(t *testing.T) *fixture {
 	t.Setenv("PLATFORM_CAMPAIGN_WORKFLOW", "")
 	t.Setenv("PLATFORM_MCP_URL", "https://api.shots.test/mcp")
 	t.Setenv("FRONTEND_URL", "https://shots.test")
-	ctx := context.Background()
+	ctx := tenantctx.WithSystemViewer(context.Background(), tenantctx.SystemViewer{Reason: "test:mcp-integration"})
 	db, err := platformdb.Open(ctx, url)
 	if err != nil {
 		t.Fatal(err)

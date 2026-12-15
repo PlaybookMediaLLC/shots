@@ -8,8 +8,14 @@ import (
 	"fmt"
 	"time"
 
+	"entgo.io/ent/dialect"
+	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/claimsupportset"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/claimverification"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/kitartifactclaim"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/releaseclaim"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/releaseclaimversion"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/releasefacts"
 )
@@ -19,6 +25,7 @@ type ReleaseClaimVersionCreate struct {
 	config
 	mutation *ReleaseClaimVersionMutation
 	hooks    []Hook
+	conflict []sql.ConflictOption
 }
 
 // SetOrganizationID sets the "organization_id" field.
@@ -117,6 +124,56 @@ func (_c *ReleaseClaimVersionCreate) SetID(v string) *ReleaseClaimVersionCreate 
 	return _c
 }
 
+// SetClaim sets the "claim" edge to the ReleaseClaim entity.
+func (_c *ReleaseClaimVersionCreate) SetClaim(v *ReleaseClaim) *ReleaseClaimVersionCreate {
+	return _c.SetClaimID(v.ID)
+}
+
+// AddSupportSetIDs adds the "support_sets" edge to the ClaimSupportSet entity by IDs.
+func (_c *ReleaseClaimVersionCreate) AddSupportSetIDs(ids ...string) *ReleaseClaimVersionCreate {
+	_c.mutation.AddSupportSetIDs(ids...)
+	return _c
+}
+
+// AddSupportSets adds the "support_sets" edges to the ClaimSupportSet entity.
+func (_c *ReleaseClaimVersionCreate) AddSupportSets(v ...*ClaimSupportSet) *ReleaseClaimVersionCreate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddSupportSetIDs(ids...)
+}
+
+// AddVerificationIDs adds the "verifications" edge to the ClaimVerification entity by IDs.
+func (_c *ReleaseClaimVersionCreate) AddVerificationIDs(ids ...string) *ReleaseClaimVersionCreate {
+	_c.mutation.AddVerificationIDs(ids...)
+	return _c
+}
+
+// AddVerifications adds the "verifications" edges to the ClaimVerification entity.
+func (_c *ReleaseClaimVersionCreate) AddVerifications(v ...*ClaimVerification) *ReleaseClaimVersionCreate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddVerificationIDs(ids...)
+}
+
+// AddKitArtifactClaimIDs adds the "kit_artifact_claims" edge to the KitArtifactClaim entity by IDs.
+func (_c *ReleaseClaimVersionCreate) AddKitArtifactClaimIDs(ids ...string) *ReleaseClaimVersionCreate {
+	_c.mutation.AddKitArtifactClaimIDs(ids...)
+	return _c
+}
+
+// AddKitArtifactClaims adds the "kit_artifact_claims" edges to the KitArtifactClaim entity.
+func (_c *ReleaseClaimVersionCreate) AddKitArtifactClaims(v ...*KitArtifactClaim) *ReleaseClaimVersionCreate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddKitArtifactClaimIDs(ids...)
+}
+
 // Mutation returns the ReleaseClaimVersionMutation object of the builder.
 func (_c *ReleaseClaimVersionCreate) Mutation() *ReleaseClaimVersionMutation {
 	return _c.mutation
@@ -124,7 +181,9 @@ func (_c *ReleaseClaimVersionCreate) Mutation() *ReleaseClaimVersionMutation {
 
 // Save creates the ReleaseClaimVersion in the database.
 func (_c *ReleaseClaimVersionCreate) Save(ctx context.Context) (*ReleaseClaimVersion, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -151,15 +210,19 @@ func (_c *ReleaseClaimVersionCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *ReleaseClaimVersionCreate) defaults() {
+func (_c *ReleaseClaimVersionCreate) defaults() error {
 	if _, ok := _c.mutation.Version(); !ok {
 		v := releaseclaimversion.DefaultVersion
 		_c.mutation.SetVersion(v)
 	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if releaseclaimversion.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized releaseclaimversion.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := releaseclaimversion.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -204,6 +267,9 @@ func (_c *ReleaseClaimVersionCreate) check() error {
 	if _, ok := _c.mutation.CreatedAt(); !ok {
 		return &ValidationError{Name: "created_at", err: errors.New(`ent: missing required field "ReleaseClaimVersion.created_at"`)}
 	}
+	if len(_c.mutation.ClaimIDs()) == 0 {
+		return &ValidationError{Name: "claim", err: errors.New(`ent: missing required edge "ReleaseClaimVersion.claim"`)}
+	}
 	return nil
 }
 
@@ -235,6 +301,7 @@ func (_c *ReleaseClaimVersionCreate) createSpec() (*ReleaseClaimVersion, *sqlgra
 		_node = &ReleaseClaimVersion{config: _c.config}
 		_spec = sqlgraph.NewCreateSpec(releaseclaimversion.Table, sqlgraph.NewFieldSpec(releaseclaimversion.FieldID, field.TypeString))
 	)
+	_spec.OnConflict = _c.conflict
 	if id, ok := _c.mutation.ID(); ok {
 		_node.ID = id
 		_spec.ID.Value = id
@@ -246,10 +313,6 @@ func (_c *ReleaseClaimVersionCreate) createSpec() (*ReleaseClaimVersion, *sqlgra
 	if value, ok := _c.mutation.ReleaseID(); ok {
 		_spec.SetField(releaseclaimversion.FieldReleaseID, field.TypeString, value)
 		_node.ReleaseID = value
-	}
-	if value, ok := _c.mutation.ClaimID(); ok {
-		_spec.SetField(releaseclaimversion.FieldClaimID, field.TypeString, value)
-		_node.ClaimID = value
 	}
 	if value, ok := _c.mutation.Version(); ok {
 		_spec.SetField(releaseclaimversion.FieldVersion, field.TypeInt64, value)
@@ -283,7 +346,240 @@ func (_c *ReleaseClaimVersionCreate) createSpec() (*ReleaseClaimVersion, *sqlgra
 		_spec.SetField(releaseclaimversion.FieldCreatedAt, field.TypeTime, value)
 		_node.CreatedAt = value
 	}
+	if nodes := _c.mutation.ClaimIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   releaseclaimversion.ClaimTable,
+			Columns: []string{releaseclaimversion.ClaimColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(releaseclaim.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_node.ClaimID = nodes[0]
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.SupportSetsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   releaseclaimversion.SupportSetsTable,
+			Columns: []string{releaseclaimversion.SupportSetsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(claimsupportset.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.VerificationsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   releaseclaimversion.VerificationsTable,
+			Columns: []string{releaseclaimversion.VerificationsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(claimverification.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.KitArtifactClaimsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   releaseclaimversion.KitArtifactClaimsTable,
+			Columns: []string{releaseclaimversion.KitArtifactClaimsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(kitartifactclaim.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
 	return _node, _spec
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.ReleaseClaimVersion.Create().
+//		SetOrganizationID(v).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.ReleaseClaimVersionUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *ReleaseClaimVersionCreate) OnConflict(opts ...sql.ConflictOption) *ReleaseClaimVersionUpsertOne {
+	_c.conflict = opts
+	return &ReleaseClaimVersionUpsertOne{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.ReleaseClaimVersion.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *ReleaseClaimVersionCreate) OnConflictColumns(columns ...string) *ReleaseClaimVersionUpsertOne {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &ReleaseClaimVersionUpsertOne{
+		create: _c,
+	}
+}
+
+type (
+	// ReleaseClaimVersionUpsertOne is the builder for "upsert"-ing
+	//  one ReleaseClaimVersion node.
+	ReleaseClaimVersionUpsertOne struct {
+		create *ReleaseClaimVersionCreate
+	}
+
+	// ReleaseClaimVersionUpsert is the "OnConflict" setter.
+	ReleaseClaimVersionUpsert struct {
+		*sql.UpdateSet
+	}
+)
+
+// UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
+// Using this option is equivalent to using:
+//
+//	client.ReleaseClaimVersion.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(releaseclaimversion.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *ReleaseClaimVersionUpsertOne) UpdateNewValues() *ReleaseClaimVersionUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		if _, exists := u.create.mutation.ID(); exists {
+			s.SetIgnore(releaseclaimversion.FieldID)
+		}
+		if _, exists := u.create.mutation.OrganizationID(); exists {
+			s.SetIgnore(releaseclaimversion.FieldOrganizationID)
+		}
+		if _, exists := u.create.mutation.ReleaseID(); exists {
+			s.SetIgnore(releaseclaimversion.FieldReleaseID)
+		}
+		if _, exists := u.create.mutation.ClaimID(); exists {
+			s.SetIgnore(releaseclaimversion.FieldClaimID)
+		}
+		if _, exists := u.create.mutation.Version(); exists {
+			s.SetIgnore(releaseclaimversion.FieldVersion)
+		}
+		if _, exists := u.create.mutation.SpecID(); exists {
+			s.SetIgnore(releaseclaimversion.FieldSpecID)
+		}
+		if _, exists := u.create.mutation.Text(); exists {
+			s.SetIgnore(releaseclaimversion.FieldText)
+		}
+		if _, exists := u.create.mutation.Qualifiers(); exists {
+			s.SetIgnore(releaseclaimversion.FieldQualifiers)
+		}
+		if _, exists := u.create.mutation.ContentSha256(); exists {
+			s.SetIgnore(releaseclaimversion.FieldContentSha256)
+		}
+		if _, exists := u.create.mutation.Origin(); exists {
+			s.SetIgnore(releaseclaimversion.FieldOrigin)
+		}
+		if _, exists := u.create.mutation.AuthorID(); exists {
+			s.SetIgnore(releaseclaimversion.FieldAuthorID)
+		}
+		if _, exists := u.create.mutation.CreatedAt(); exists {
+			s.SetIgnore(releaseclaimversion.FieldCreatedAt)
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.ReleaseClaimVersion.Create().
+//	    OnConflict(sql.ResolveWithIgnore()).
+//	    Exec(ctx)
+func (u *ReleaseClaimVersionUpsertOne) Ignore() *ReleaseClaimVersionUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *ReleaseClaimVersionUpsertOne) DoNothing() *ReleaseClaimVersionUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the ReleaseClaimVersionCreate.OnConflict
+// documentation for more info.
+func (u *ReleaseClaimVersionUpsertOne) Update(set func(*ReleaseClaimVersionUpsert)) *ReleaseClaimVersionUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&ReleaseClaimVersionUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// Exec executes the query.
+func (u *ReleaseClaimVersionUpsertOne) Exec(ctx context.Context) error {
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for ReleaseClaimVersionCreate.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *ReleaseClaimVersionUpsertOne) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// Exec executes the UPSERT query and returns the inserted/updated ID.
+func (u *ReleaseClaimVersionUpsertOne) ID(ctx context.Context) (id string, err error) {
+	if u.create.driver.Dialect() == dialect.MySQL {
+		// In case of "ON CONFLICT", there is no way to get back non-numeric ID
+		// fields from the database since MySQL does not support the RETURNING clause.
+		return id, errors.New("ent: ReleaseClaimVersionUpsertOne.ID is not supported by MySQL driver. Use ReleaseClaimVersionUpsertOne.Exec instead")
+	}
+	node, err := u.create.Save(ctx)
+	if err != nil {
+		return id, err
+	}
+	return node.ID, nil
+}
+
+// IDX is like ID, but panics if an error occurs.
+func (u *ReleaseClaimVersionUpsertOne) IDX(ctx context.Context) string {
+	id, err := u.ID(ctx)
+	if err != nil {
+		panic(err)
+	}
+	return id
 }
 
 // ReleaseClaimVersionCreateBulk is the builder for creating many ReleaseClaimVersion entities in bulk.
@@ -291,6 +587,7 @@ type ReleaseClaimVersionCreateBulk struct {
 	config
 	err      error
 	builders []*ReleaseClaimVersionCreate
+	conflict []sql.ConflictOption
 }
 
 // Save creates the ReleaseClaimVersion entities in the database.
@@ -320,6 +617,7 @@ func (_c *ReleaseClaimVersionCreateBulk) Save(ctx context.Context) ([]*ReleaseCl
 					_, err = mutators[i+1].Mutate(root, _c.builders[i+1].mutation)
 				} else {
 					spec := &sqlgraph.BatchCreateSpec{Nodes: specs}
+					spec.OnConflict = _c.conflict
 					// Invoke the actual operation on the latest mutation in the chain.
 					if err = sqlgraph.BatchCreate(ctx, _c.driver, spec); err != nil {
 						if sqlgraph.IsConstraintError(err) {
@@ -366,6 +664,153 @@ func (_c *ReleaseClaimVersionCreateBulk) Exec(ctx context.Context) error {
 // ExecX is like Exec, but panics if an error occurs.
 func (_c *ReleaseClaimVersionCreateBulk) ExecX(ctx context.Context) {
 	if err := _c.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.ReleaseClaimVersion.CreateBulk(builders...).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.ReleaseClaimVersionUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *ReleaseClaimVersionCreateBulk) OnConflict(opts ...sql.ConflictOption) *ReleaseClaimVersionUpsertBulk {
+	_c.conflict = opts
+	return &ReleaseClaimVersionUpsertBulk{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.ReleaseClaimVersion.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *ReleaseClaimVersionCreateBulk) OnConflictColumns(columns ...string) *ReleaseClaimVersionUpsertBulk {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &ReleaseClaimVersionUpsertBulk{
+		create: _c,
+	}
+}
+
+// ReleaseClaimVersionUpsertBulk is the builder for "upsert"-ing
+// a bulk of ReleaseClaimVersion nodes.
+type ReleaseClaimVersionUpsertBulk struct {
+	create *ReleaseClaimVersionCreateBulk
+}
+
+// UpdateNewValues updates the mutable fields using the new values that
+// were set on create. Using this option is equivalent to using:
+//
+//	client.ReleaseClaimVersion.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(releaseclaimversion.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *ReleaseClaimVersionUpsertBulk) UpdateNewValues() *ReleaseClaimVersionUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		for _, b := range u.create.builders {
+			if _, exists := b.mutation.ID(); exists {
+				s.SetIgnore(releaseclaimversion.FieldID)
+			}
+			if _, exists := b.mutation.OrganizationID(); exists {
+				s.SetIgnore(releaseclaimversion.FieldOrganizationID)
+			}
+			if _, exists := b.mutation.ReleaseID(); exists {
+				s.SetIgnore(releaseclaimversion.FieldReleaseID)
+			}
+			if _, exists := b.mutation.ClaimID(); exists {
+				s.SetIgnore(releaseclaimversion.FieldClaimID)
+			}
+			if _, exists := b.mutation.Version(); exists {
+				s.SetIgnore(releaseclaimversion.FieldVersion)
+			}
+			if _, exists := b.mutation.SpecID(); exists {
+				s.SetIgnore(releaseclaimversion.FieldSpecID)
+			}
+			if _, exists := b.mutation.Text(); exists {
+				s.SetIgnore(releaseclaimversion.FieldText)
+			}
+			if _, exists := b.mutation.Qualifiers(); exists {
+				s.SetIgnore(releaseclaimversion.FieldQualifiers)
+			}
+			if _, exists := b.mutation.ContentSha256(); exists {
+				s.SetIgnore(releaseclaimversion.FieldContentSha256)
+			}
+			if _, exists := b.mutation.Origin(); exists {
+				s.SetIgnore(releaseclaimversion.FieldOrigin)
+			}
+			if _, exists := b.mutation.AuthorID(); exists {
+				s.SetIgnore(releaseclaimversion.FieldAuthorID)
+			}
+			if _, exists := b.mutation.CreatedAt(); exists {
+				s.SetIgnore(releaseclaimversion.FieldCreatedAt)
+			}
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.ReleaseClaimVersion.Create().
+//		OnConflict(sql.ResolveWithIgnore()).
+//		Exec(ctx)
+func (u *ReleaseClaimVersionUpsertBulk) Ignore() *ReleaseClaimVersionUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *ReleaseClaimVersionUpsertBulk) DoNothing() *ReleaseClaimVersionUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the ReleaseClaimVersionCreateBulk.OnConflict
+// documentation for more info.
+func (u *ReleaseClaimVersionUpsertBulk) Update(set func(*ReleaseClaimVersionUpsert)) *ReleaseClaimVersionUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&ReleaseClaimVersionUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// Exec executes the query.
+func (u *ReleaseClaimVersionUpsertBulk) Exec(ctx context.Context) error {
+	if u.create.err != nil {
+		return u.create.err
+	}
+	for i, b := range u.create.builders {
+		if len(b.conflict) != 0 {
+			return fmt.Errorf("ent: OnConflict was set for builder %d. Set it on the ReleaseClaimVersionCreateBulk instead", i)
+		}
+	}
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for ReleaseClaimVersionCreateBulk.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *ReleaseClaimVersionUpsertBulk) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
 		panic(err)
 	}
 }

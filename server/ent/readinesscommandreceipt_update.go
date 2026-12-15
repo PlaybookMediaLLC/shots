@@ -17,8 +17,9 @@ import (
 // ReadinessCommandReceiptUpdate is the builder for updating ReadinessCommandReceipt entities.
 type ReadinessCommandReceiptUpdate struct {
 	config
-	hooks    []Hook
-	mutation *ReadinessCommandReceiptMutation
+	hooks     []Hook
+	mutation  *ReadinessCommandReceiptMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the ReadinessCommandReceiptUpdate builder.
@@ -59,6 +60,12 @@ func (_u *ReadinessCommandReceiptUpdate) ExecX(ctx context.Context) {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *ReadinessCommandReceiptUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *ReadinessCommandReceiptUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *ReadinessCommandReceiptUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	_spec := sqlgraph.NewUpdateSpec(readinesscommandreceipt.Table, readinesscommandreceipt.Columns, sqlgraph.NewFieldSpec(readinesscommandreceipt.FieldID, field.TypeString))
 	if ps := _u.mutation.predicates; len(ps) > 0 {
@@ -68,6 +75,7 @@ func (_u *ReadinessCommandReceiptUpdate) sqlSave(ctx context.Context) (_node int
 			}
 		}
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{readinesscommandreceipt.Label}
@@ -83,9 +91,10 @@ func (_u *ReadinessCommandReceiptUpdate) sqlSave(ctx context.Context) (_node int
 // ReadinessCommandReceiptUpdateOne is the builder for updating a single ReadinessCommandReceipt entity.
 type ReadinessCommandReceiptUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *ReadinessCommandReceiptMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *ReadinessCommandReceiptMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Mutation returns the ReadinessCommandReceiptMutation object of the builder.
@@ -133,6 +142,12 @@ func (_u *ReadinessCommandReceiptUpdateOne) ExecX(ctx context.Context) {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *ReadinessCommandReceiptUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *ReadinessCommandReceiptUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *ReadinessCommandReceiptUpdateOne) sqlSave(ctx context.Context) (_node *ReadinessCommandReceipt, err error) {
 	_spec := sqlgraph.NewUpdateSpec(readinesscommandreceipt.Table, readinesscommandreceipt.Columns, sqlgraph.NewFieldSpec(readinesscommandreceipt.FieldID, field.TypeString))
 	id, ok := _u.mutation.ID()
@@ -159,6 +174,7 @@ func (_u *ReadinessCommandReceiptUpdateOne) sqlSave(ctx context.Context) (_node 
 			}
 		}
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &ReadinessCommandReceipt{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

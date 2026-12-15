@@ -213,6 +213,7 @@ type CreateCaptureConnectionInput struct {
 
 // CreateCaptureConnection registers an app; signing in comes next.
 func (c *Configuration) CreateCaptureConnection(ctx context.Context, actor Actor, input CreateCaptureConnectionInput) (*CaptureConnectionRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeAutomationAdmin(ctx, actor); err != nil {
 		return nil, err
 	}
@@ -415,6 +416,7 @@ func (c *Configuration) CreateCaptureConnection(ctx context.Context, actor Actor
 
 // ListCaptureConnections shows the workspace's connections to any member.
 func (c *Configuration) ListCaptureConnections(ctx context.Context, actor Actor) ([]CaptureConnectionRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.AuthorizeRead(ctx, actor); err != nil {
 		return nil, err
 	}
@@ -440,6 +442,7 @@ type CaptureConnectStart struct {
 // StartCaptureConnect opens a browser for an owner or admin to sign in through.
 // A reconnect replaces any unfinished sign-in, whose browser closes.
 func (c *Configuration) StartCaptureConnect(ctx context.Context, actor Actor, id string) (*CaptureConnectStart, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeAutomationAdmin(ctx, actor); err != nil {
 		return nil, err
 	}
@@ -567,6 +570,7 @@ func lockCaptureConnection(ctx context.Context, tx *ent.Tx, org, id string) (*en
 // RefreshCaptureConnect reopens the same person's unfinished sign-in without
 // replacing its browser, intent or deadline. The bearer link is never stored.
 func (c *Configuration) RefreshCaptureConnect(ctx context.Context, actor Actor, id string) (*CaptureConnectStart, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeAutomationAdmin(ctx, actor); err != nil {
 		return nil, err
 	}
@@ -616,6 +620,7 @@ func (c *Configuration) RefreshCaptureConnect(ctx context.Context, actor Actor, 
 // exact sign-in, once. It proves nothing: the worker must restore the state in
 // a fresh browser before the connection counts as ready.
 func (c *Configuration) FinishCaptureConnect(ctx context.Context, actor Actor, id, intent string) error {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeAutomationAdmin(ctx, actor); err != nil {
 		return err
 	}
@@ -648,6 +653,7 @@ func (c *Configuration) FinishCaptureConnect(ctx context.Context, actor Actor, i
 // close their browser, then prove a fresh browser restores it as the expected
 // account. Only then is the connection ready and waiting jobs resume.
 func (c *Configuration) CompleteCaptureConnection(ctx context.Context, org, id string) error {
+	ctx = ensureOrgViewer(ctx, org)
 	if !c.CaptureAvailable() {
 		return ErrAuthenticatedCaptureUnavailable
 	}
@@ -960,6 +966,7 @@ func fetchBootstrapState(ctx context.Context, client *http.Client, endpoint stri
 // approved BootstrapURL for short-lived demo session cookies/localStorage,
 // verifies them in a fresh isolated browser, seals them, and resumes parked work.
 func (c *Configuration) BootstrapCaptureConnection(ctx context.Context, actor Actor, id string) (*CaptureConnectionRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeAutomationAdmin(ctx, actor); err != nil {
 		return nil, err
 	}
@@ -1120,6 +1127,7 @@ func (c *Configuration) admitBootstrapRecovery(ctx context.Context, tx *ent.Tx, 
 // BootstrapURL, proves it in a fresh browser, seals it, and resumes parked
 // capture jobs and release automation runs.
 func (c *Configuration) RunCaptureBootstrapRecovery(ctx context.Context, org, id string) error {
+	ctx = ensureOrgViewer(ctx, org)
 	if !c.CaptureAvailable() {
 		return ErrAuthenticatedCaptureUnavailable
 	}
@@ -1279,6 +1287,7 @@ func (c *Configuration) failCaptureConnection(ctx context.Context, org, id, inte
 // same commit, cancels waiting work, and then closes any browser still open.
 // A late result fails on the generation and the fencing token.
 func (c *Configuration) RevokeCaptureConnection(ctx context.Context, actor Actor, id string) error {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeAutomationAdmin(ctx, actor); err != nil {
 		return err
 	}
@@ -1471,6 +1480,7 @@ func createCaptureRecipeInTx(ctx context.Context, tx *ent.Tx, actor Actor, input
 // CreateCaptureRecipe saves a draft version. It can run only as a test until a
 // successful test lets an owner or admin activate this exact version.
 func (c *Configuration) CreateCaptureRecipe(ctx context.Context, actor Actor, input CreateCaptureRecipeInput) (*CaptureRecipeRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeAutomationAdmin(ctx, actor); err != nil {
 		return nil, err
 	}
@@ -1492,6 +1502,7 @@ func (c *Configuration) CreateCaptureRecipe(ctx context.Context, actor Actor, in
 
 // ListCaptureRecipes shows recipes to any member.
 func (c *Configuration) ListCaptureRecipes(ctx context.Context, actor Actor) ([]CaptureRecipeRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.AuthorizeRead(ctx, actor); err != nil {
 		return nil, err
 	}
@@ -1509,6 +1520,7 @@ func (c *Configuration) ListCaptureRecipes(ctx context.Context, actor Actor) ([]
 // ActivateCaptureRecipe enables capture after deployment for a tested version,
 // replacing any earlier active version of the same recipe.
 func (c *Configuration) ActivateCaptureRecipe(ctx context.Context, actor Actor, id string) (*CaptureRecipeRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeAutomationAdmin(ctx, actor); err != nil {
 		return nil, err
 	}
@@ -1546,6 +1558,7 @@ func (c *Configuration) ActivateCaptureRecipe(ctx context.Context, actor Actor, 
 
 // ArchiveCaptureRecipe stops a recipe from running for future work.
 func (c *Configuration) ArchiveCaptureRecipe(ctx context.Context, actor Actor, id string) error {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeAutomationAdmin(ctx, actor); err != nil {
 		return err
 	}

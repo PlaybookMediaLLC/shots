@@ -22,14 +22,23 @@ function escapeHtml(value: string): string {
     .replaceAll("'", '&#39;')
 }
 
-function renderNode(node: ElementNode, htmlParts: string[], textParts: string[]): void {
+const MAX_RENDER_DEPTH = 20
+const DEFAULT_UNSUBSCRIBE_PLACEHOLDER = '{{unsubscribe_url}}'
+
+function renderNode(
+  node: ElementNode,
+  htmlParts: string[],
+  textParts: string[],
+  depth = 0
+): void {
+  if (depth >= MAX_RENDER_DEPTH) return
   const props = node.props ?? {}
   switch (node.typeName) {
     case 'EmailSection': {
       const children = Array.isArray(props.children) ? props.children : []
       for (const child of children) {
         if (child && typeof child === 'object' && 'typeName' in child) {
-          renderNode(child as ElementNode, htmlParts, textParts)
+          renderNode(child as ElementNode, htmlParts, textParts, depth + 1)
         }
       }
       break
@@ -174,13 +183,16 @@ export function renderEmailOpenUiProgram({
 
   for (const child of children) {
     if (child && typeof child === 'object' && 'typeName' in child) {
-      renderNode(child as ElementNode, htmlParts, textParts)
+      renderNode(child as ElementNode, htmlParts, textParts, 0)
     }
   }
 
+  const trimmedUnsub = unsubscribeUrl.trim()
   const safeUnsub =
-    safeExternalHttpUrl(unsubscribeUrl, { requireHttps: true }) ??
-    'https://shots.so/api/v1/email/unsubscribe'
+    trimmedUnsub === DEFAULT_UNSUBSCRIBE_PLACEHOLDER
+      ? DEFAULT_UNSUBSCRIBE_PLACEHOLDER
+      : (safeExternalHttpUrl(trimmedUnsub, { requireHttps: true }) ??
+        DEFAULT_UNSUBSCRIBE_PLACEHOLDER)
   const footerParts = [
     `<a href="${escapeHtml(safeUnsub)}" style="color:#6b7280;text-decoration:underline;">Unsubscribe</a>`,
     ...(postalAddress?.trim() ? [`<span>${escapeHtml(postalAddress.trim())}</span>`] : []),

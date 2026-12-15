@@ -12,14 +12,16 @@ import (
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/docsyncbinding"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/docsyncitem"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/predicate"
 )
 
 // DocSyncBindingUpdate is the builder for updating DocSyncBinding entities.
 type DocSyncBindingUpdate struct {
 	config
-	hooks    []Hook
-	mutation *DocSyncBindingMutation
+	hooks     []Hook
+	mutation  *DocSyncBindingMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the DocSyncBindingUpdate builder.
@@ -158,14 +160,52 @@ func (_u *DocSyncBindingUpdate) SetUpdatedAt(v time.Time) *DocSyncBindingUpdate 
 	return _u
 }
 
+// AddItemIDs adds the "items" edge to the DocSyncItem entity by IDs.
+func (_u *DocSyncBindingUpdate) AddItemIDs(ids ...string) *DocSyncBindingUpdate {
+	_u.mutation.AddItemIDs(ids...)
+	return _u
+}
+
+// AddItems adds the "items" edges to the DocSyncItem entity.
+func (_u *DocSyncBindingUpdate) AddItems(v ...*DocSyncItem) *DocSyncBindingUpdate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddItemIDs(ids...)
+}
+
 // Mutation returns the DocSyncBindingMutation object of the builder.
 func (_u *DocSyncBindingUpdate) Mutation() *DocSyncBindingMutation {
 	return _u.mutation
 }
 
+// ClearItems clears all "items" edges to the DocSyncItem entity.
+func (_u *DocSyncBindingUpdate) ClearItems() *DocSyncBindingUpdate {
+	_u.mutation.ClearItems()
+	return _u
+}
+
+// RemoveItemIDs removes the "items" edge to DocSyncItem entities by IDs.
+func (_u *DocSyncBindingUpdate) RemoveItemIDs(ids ...string) *DocSyncBindingUpdate {
+	_u.mutation.RemoveItemIDs(ids...)
+	return _u
+}
+
+// RemoveItems removes "items" edges to DocSyncItem entities.
+func (_u *DocSyncBindingUpdate) RemoveItems(v ...*DocSyncItem) *DocSyncBindingUpdate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveItemIDs(ids...)
+}
+
 // Save executes the query and returns the number of nodes affected by the update operation.
 func (_u *DocSyncBindingUpdate) Save(ctx context.Context) (int, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return 0, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -192,11 +232,15 @@ func (_u *DocSyncBindingUpdate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *DocSyncBindingUpdate) defaults() {
+func (_u *DocSyncBindingUpdate) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if docsyncbinding.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized docsyncbinding.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := docsyncbinding.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -216,7 +260,16 @@ func (_u *DocSyncBindingUpdate) check() error {
 			return &ValidationError{Name: "status", err: fmt.Errorf(`ent: validator failed for field "DocSyncBinding.status": %w`, err)}
 		}
 	}
+	if _u.mutation.ConnectionCleared() && len(_u.mutation.ConnectionIDs()) > 0 {
+		return errors.New(`ent: clearing a required unique edge "DocSyncBinding.connection"`)
+	}
 	return nil
+}
+
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *DocSyncBindingUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *DocSyncBindingUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
 }
 
 func (_u *DocSyncBindingUpdate) sqlSave(ctx context.Context) (_node int, err error) {
@@ -264,6 +317,52 @@ func (_u *DocSyncBindingUpdate) sqlSave(ctx context.Context) (_node int, err err
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(docsyncbinding.FieldUpdatedAt, field.TypeTime, value)
 	}
+	if _u.mutation.ItemsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   docsyncbinding.ItemsTable,
+			Columns: []string{docsyncbinding.ItemsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(docsyncitem.FieldID, field.TypeString),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedItemsIDs(); len(nodes) > 0 && !_u.mutation.ItemsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   docsyncbinding.ItemsTable,
+			Columns: []string{docsyncbinding.ItemsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(docsyncitem.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.ItemsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   docsyncbinding.ItemsTable,
+			Columns: []string{docsyncbinding.ItemsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(docsyncitem.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{docsyncbinding.Label}
@@ -279,9 +378,10 @@ func (_u *DocSyncBindingUpdate) sqlSave(ctx context.Context) (_node int, err err
 // DocSyncBindingUpdateOne is the builder for updating a single DocSyncBinding entity.
 type DocSyncBindingUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *DocSyncBindingMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *DocSyncBindingMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // SetDisplayName sets the "display_name" field.
@@ -414,9 +514,45 @@ func (_u *DocSyncBindingUpdateOne) SetUpdatedAt(v time.Time) *DocSyncBindingUpda
 	return _u
 }
 
+// AddItemIDs adds the "items" edge to the DocSyncItem entity by IDs.
+func (_u *DocSyncBindingUpdateOne) AddItemIDs(ids ...string) *DocSyncBindingUpdateOne {
+	_u.mutation.AddItemIDs(ids...)
+	return _u
+}
+
+// AddItems adds the "items" edges to the DocSyncItem entity.
+func (_u *DocSyncBindingUpdateOne) AddItems(v ...*DocSyncItem) *DocSyncBindingUpdateOne {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddItemIDs(ids...)
+}
+
 // Mutation returns the DocSyncBindingMutation object of the builder.
 func (_u *DocSyncBindingUpdateOne) Mutation() *DocSyncBindingMutation {
 	return _u.mutation
+}
+
+// ClearItems clears all "items" edges to the DocSyncItem entity.
+func (_u *DocSyncBindingUpdateOne) ClearItems() *DocSyncBindingUpdateOne {
+	_u.mutation.ClearItems()
+	return _u
+}
+
+// RemoveItemIDs removes the "items" edge to DocSyncItem entities by IDs.
+func (_u *DocSyncBindingUpdateOne) RemoveItemIDs(ids ...string) *DocSyncBindingUpdateOne {
+	_u.mutation.RemoveItemIDs(ids...)
+	return _u
+}
+
+// RemoveItems removes "items" edges to DocSyncItem entities.
+func (_u *DocSyncBindingUpdateOne) RemoveItems(v ...*DocSyncItem) *DocSyncBindingUpdateOne {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveItemIDs(ids...)
 }
 
 // Where appends a list predicates to the DocSyncBindingUpdate builder.
@@ -434,7 +570,9 @@ func (_u *DocSyncBindingUpdateOne) Select(field string, fields ...string) *DocSy
 
 // Save executes the query and returns the updated DocSyncBinding entity.
 func (_u *DocSyncBindingUpdateOne) Save(ctx context.Context) (*DocSyncBinding, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -461,11 +599,15 @@ func (_u *DocSyncBindingUpdateOne) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *DocSyncBindingUpdateOne) defaults() {
+func (_u *DocSyncBindingUpdateOne) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if docsyncbinding.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized docsyncbinding.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := docsyncbinding.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -485,7 +627,16 @@ func (_u *DocSyncBindingUpdateOne) check() error {
 			return &ValidationError{Name: "status", err: fmt.Errorf(`ent: validator failed for field "DocSyncBinding.status": %w`, err)}
 		}
 	}
+	if _u.mutation.ConnectionCleared() && len(_u.mutation.ConnectionIDs()) > 0 {
+		return errors.New(`ent: clearing a required unique edge "DocSyncBinding.connection"`)
+	}
 	return nil
+}
+
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *DocSyncBindingUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *DocSyncBindingUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
 }
 
 func (_u *DocSyncBindingUpdateOne) sqlSave(ctx context.Context) (_node *DocSyncBinding, err error) {
@@ -550,6 +701,52 @@ func (_u *DocSyncBindingUpdateOne) sqlSave(ctx context.Context) (_node *DocSyncB
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(docsyncbinding.FieldUpdatedAt, field.TypeTime, value)
 	}
+	if _u.mutation.ItemsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   docsyncbinding.ItemsTable,
+			Columns: []string{docsyncbinding.ItemsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(docsyncitem.FieldID, field.TypeString),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedItemsIDs(); len(nodes) > 0 && !_u.mutation.ItemsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   docsyncbinding.ItemsTable,
+			Columns: []string{docsyncbinding.ItemsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(docsyncitem.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.ItemsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   docsyncbinding.ItemsTable,
+			Columns: []string{docsyncbinding.ItemsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(docsyncitem.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &DocSyncBinding{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

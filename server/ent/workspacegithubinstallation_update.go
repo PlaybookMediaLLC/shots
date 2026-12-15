@@ -17,8 +17,9 @@ import (
 // WorkspaceGitHubInstallationUpdate is the builder for updating WorkspaceGitHubInstallation entities.
 type WorkspaceGitHubInstallationUpdate struct {
 	config
-	hooks    []Hook
-	mutation *WorkspaceGitHubInstallationMutation
+	hooks     []Hook
+	mutation  *WorkspaceGitHubInstallationMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the WorkspaceGitHubInstallationUpdate builder.
@@ -59,6 +60,12 @@ func (_u *WorkspaceGitHubInstallationUpdate) ExecX(ctx context.Context) {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *WorkspaceGitHubInstallationUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *WorkspaceGitHubInstallationUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *WorkspaceGitHubInstallationUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	_spec := sqlgraph.NewUpdateSpec(workspacegithubinstallation.Table, workspacegithubinstallation.Columns, sqlgraph.NewFieldSpec(workspacegithubinstallation.FieldID, field.TypeString))
 	if ps := _u.mutation.predicates; len(ps) > 0 {
@@ -68,6 +75,7 @@ func (_u *WorkspaceGitHubInstallationUpdate) sqlSave(ctx context.Context) (_node
 			}
 		}
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{workspacegithubinstallation.Label}
@@ -83,9 +91,10 @@ func (_u *WorkspaceGitHubInstallationUpdate) sqlSave(ctx context.Context) (_node
 // WorkspaceGitHubInstallationUpdateOne is the builder for updating a single WorkspaceGitHubInstallation entity.
 type WorkspaceGitHubInstallationUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *WorkspaceGitHubInstallationMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *WorkspaceGitHubInstallationMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Mutation returns the WorkspaceGitHubInstallationMutation object of the builder.
@@ -133,6 +142,12 @@ func (_u *WorkspaceGitHubInstallationUpdateOne) ExecX(ctx context.Context) {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *WorkspaceGitHubInstallationUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *WorkspaceGitHubInstallationUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *WorkspaceGitHubInstallationUpdateOne) sqlSave(ctx context.Context) (_node *WorkspaceGitHubInstallation, err error) {
 	_spec := sqlgraph.NewUpdateSpec(workspacegithubinstallation.Table, workspacegithubinstallation.Columns, sqlgraph.NewFieldSpec(workspacegithubinstallation.FieldID, field.TypeString))
 	id, ok := _u.mutation.ID()
@@ -159,6 +174,7 @@ func (_u *WorkspaceGitHubInstallationUpdateOne) sqlSave(ctx context.Context) (_n
 			}
 		}
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &WorkspaceGitHubInstallation{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

@@ -53,7 +53,7 @@ func TestAgentCommentsKeepIdentityApprovalAndScope(t *testing.T) {
 	if _, err = w.repo.MutateContentDraftComment(w.ctx, key, draft.ID, input); !errors.Is(err, publishing.ErrConflict) {
 		t.Fatal("retry duplicated comment", err)
 	}
-	events, err := w.db.Client.OutboxEvent.Query().Where(outboxevent.OrganizationID(w.org), outboxevent.Type("activity.comment.created")).All(w.ctx)
+	events, err := w.db.Client.OutboxEvent.Query().Where(outboxevent.OrganizationID(w.org), outboxevent.Type("activity.comment.created")).All(testFixtureCtx(w.ctx))
 	if err != nil || len(events) != 1 || events[0].Payload["actorUserId"] != "" {
 		t.Fatalf("nonhuman activity impersonated a member: %+v %v", events, err)
 	}

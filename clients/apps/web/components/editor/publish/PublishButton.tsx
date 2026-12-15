@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button'
 import { Label } from '@/components/ui/label'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
+import { hasMotionContent } from '@/lib/animation/motion-schema'
 import { getAspectRatioPreset } from '@/lib/aspect-ratio-utils'
 import { authClient, useHydratedSession } from '@/lib/auth/client'
 import { DraftRequestError, draftsApi } from '@/lib/content-drafts/client'
@@ -64,7 +65,10 @@ export function PublishButton({
     useShallow((state) => ({
       canAnimate: canExportMotion(state),
       customDimensions: state.customDimensions,
-      hasTimeline: state.timeline.tracks.length > 0,
+      hasTimeline:
+        state.timeline.tracks.length > 0 ||
+        state.animationClips.length > 0 ||
+        hasMotionContent(state.motion),
       imageName: state.imageName,
       selectedAspectRatio: state.selectedAspectRatio,
       slideCount: state.slides.length,
@@ -147,7 +151,7 @@ export function PublishButton({
           name: safeBaseName(design.imageName ?? ''),
           onProgress,
           projectId: useProjectSession.getState().projectId ?? undefined,
-          scope: workspaceId,
+          scope: workspace ?? '',
           settings,
           trpcClient,
         })
@@ -194,9 +198,9 @@ export function PublishButton({
           variant="custom"
         >
           <PaperPlaneTiltIcon size={15} />
-          {/* Named in full from xl up, like Export Video, so the header fits a laptop. */}
+          {/* Named in full from lg up so the label stays visible on 1024px and 1280px laptops. */}
           {!compact ? (
-            <span className="hidden xl:inline">{busy ? 'Opening…' : 'Publish'}</span>
+            <span className="hidden lg:inline">{busy ? 'Opening…' : 'Publish'}</span>
           ) : null}
         </Button>
       </PopoverTrigger>

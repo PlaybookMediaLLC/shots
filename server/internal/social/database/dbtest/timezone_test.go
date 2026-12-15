@@ -1,7 +1,6 @@
 package dbtest_test
 
 import (
-	"context"
 	"testing"
 	"time"
 
@@ -18,7 +17,7 @@ func TestTimestampsAreStoredInUTC(t *testing.T) {
 	}
 	time.Local = newYork
 	t.Cleanup(func() { time.Local = time.UTC })
-	ctx := context.Background()
+	ctx := dbtest.SystemContext("dbtest:timezone")
 
 	at := time.Date(2030, 1, 1, 0, 0, 0, 0, time.UTC).In(newYork)
 	org := client.Organization.Create().SetName("tz").SetStreakSince(at).SaveX(ctx)

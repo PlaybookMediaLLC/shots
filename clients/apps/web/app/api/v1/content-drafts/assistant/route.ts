@@ -4,6 +4,9 @@ import { organizationAccess } from '@/lib/api/route-auth'
 import { aiUnavailable, writingContext } from '@/lib/write/ai-route'
 import { assistantReply } from '@/lib/write/refine'
 
+/** Writing assistant replies run up to 3 model steps. */
+export const maxDuration = 60
+
 /** Ask the writing assistant about a draft, in its set's voice. */
 export const POST = route(assistantContract, {
   auth: organizationAccess('artifact:edit'),

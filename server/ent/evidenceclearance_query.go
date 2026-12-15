@@ -4,24 +4,30 @@ package ent
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"math"
 
 	"entgo.io/ent"
+	"entgo.io/ent/dialect"
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/evidenceclearance"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/evidenceversion"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/predicate"
 )
 
 // EvidenceClearanceQuery is the builder for querying EvidenceClearance entities.
 type EvidenceClearanceQuery struct {
 	config
-	ctx        *QueryContext
-	order      []evidenceclearance.OrderOption
-	inters     []Interceptor
-	predicates []predicate.EvidenceClearance
+	ctx                 *QueryContext
+	order               []evidenceclearance.OrderOption
+	inters              []Interceptor
+	predicates          []predicate.EvidenceClearance
+	withEvidenceVersion *EvidenceVersionQuery
+	loadTotal           []func(context.Context, []*EvidenceClearance) error
+	modifiers           []func(*sql.Selector)
 	// intermediate query (i.e. traversal path).
 	sql  *sql.Selector
 	path func(context.Context) (*sql.Selector, error)
@@ -56,6 +62,28 @@ func (_q *EvidenceClearanceQuery) Unique(unique bool) *EvidenceClearanceQuery {
 func (_q *EvidenceClearanceQuery) Order(o ...evidenceclearance.OrderOption) *EvidenceClearanceQuery {
 	_q.order = append(_q.order, o...)
 	return _q
+}
+
+// QueryEvidenceVersion chains the current query on the "evidence_version" edge.
+func (_q *EvidenceClearanceQuery) QueryEvidenceVersion() *EvidenceVersionQuery {
+	query := (&EvidenceVersionClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(evidenceclearance.Table, evidenceclearance.FieldID, selector),
+			sqlgraph.To(evidenceversion.Table, evidenceversion.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, evidenceclearance.EvidenceVersionTable, evidenceclearance.EvidenceVersionColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
 }
 
 // First returns the first EvidenceClearance entity from the query.
@@ -245,15 +273,28 @@ func (_q *EvidenceClearanceQuery) Clone() *EvidenceClearanceQuery {
 		return nil
 	}
 	return &EvidenceClearanceQuery{
-		config:     _q.config,
-		ctx:        _q.ctx.Clone(),
-		order:      append([]evidenceclearance.OrderOption{}, _q.order...),
-		inters:     append([]Interceptor{}, _q.inters...),
-		predicates: append([]predicate.EvidenceClearance{}, _q.predicates...),
+		config:              _q.config,
+		ctx:                 _q.ctx.Clone(),
+		order:               append([]evidenceclearance.OrderOption{}, _q.order...),
+		inters:              append([]Interceptor{}, _q.inters...),
+		predicates:          append([]predicate.EvidenceClearance{}, _q.predicates...),
+		withEvidenceVersion: _q.withEvidenceVersion.Clone(),
 		// clone intermediate query.
-		sql:  _q.sql.Clone(),
-		path: _q.path,
+		sql:       _q.sql.Clone(),
+		path:      _q.path,
+		modifiers: append([]func(*sql.Selector){}, _q.modifiers...),
 	}
+}
+
+// WithEvidenceVersion tells the query-builder to eager-load the nodes that are connected to
+// the "evidence_version" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *EvidenceClearanceQuery) WithEvidenceVersion(opts ...func(*EvidenceVersionQuery)) *EvidenceClearanceQuery {
+	query := (&EvidenceVersionClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withEvidenceVersion = query
+	return _q
 }
 
 // GroupBy is used to group vertices by one or more fields/columns.
@@ -327,13 +368,22 @@ func (_q *EvidenceClearanceQuery) prepareQuery(ctx context.Context) error {
 		}
 		_q.sql = prev
 	}
+	if evidenceclearance.Policy == nil {
+		return errors.New("ent: uninitialized evidenceclearance.Policy (forgotten import ent/runtime?)")
+	}
+	if err := evidenceclearance.Policy.EvalQuery(ctx, _q); err != nil {
+		return err
+	}
 	return nil
 }
 
 func (_q *EvidenceClearanceQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*EvidenceClearance, error) {
 	var (
-		nodes = []*EvidenceClearance{}
-		_spec = _q.querySpec()
+		nodes       = []*EvidenceClearance{}
+		_spec       = _q.querySpec()
+		loadedTypes = [1]bool{
+			_q.withEvidenceVersion != nil,
+		}
 	)
 	_spec.ScanValues = func(columns []string) ([]any, error) {
 		return (*EvidenceClearance).scanValues(nil, columns)
@@ -341,7 +391,11 @@ func (_q *EvidenceClearanceQuery) sqlAll(ctx context.Context, hooks ...queryHook
 	_spec.Assign = func(columns []string, values []any) error {
 		node := &EvidenceClearance{config: _q.config}
 		nodes = append(nodes, node)
+		node.Edges.loadedTypes = loadedTypes
 		return node.assignValues(columns, values)
+	}
+	if len(_q.modifiers) > 0 {
+		_spec.Modifiers = _q.modifiers
 	}
 	for i := range hooks {
 		hooks[i](ctx, _spec)
@@ -352,11 +406,55 @@ func (_q *EvidenceClearanceQuery) sqlAll(ctx context.Context, hooks ...queryHook
 	if len(nodes) == 0 {
 		return nodes, nil
 	}
+	if query := _q.withEvidenceVersion; query != nil {
+		if err := _q.loadEvidenceVersion(ctx, query, nodes, nil,
+			func(n *EvidenceClearance, e *EvidenceVersion) { n.Edges.EvidenceVersion = e }); err != nil {
+			return nil, err
+		}
+	}
+	for i := range _q.loadTotal {
+		if err := _q.loadTotal[i](ctx, nodes); err != nil {
+			return nil, err
+		}
+	}
 	return nodes, nil
+}
+
+func (_q *EvidenceClearanceQuery) loadEvidenceVersion(ctx context.Context, query *EvidenceVersionQuery, nodes []*EvidenceClearance, init func(*EvidenceClearance), assign func(*EvidenceClearance, *EvidenceVersion)) error {
+	ids := make([]string, 0, len(nodes))
+	nodeids := make(map[string][]*EvidenceClearance)
+	for i := range nodes {
+		fk := nodes[i].EvidenceVersionID
+		if _, ok := nodeids[fk]; !ok {
+			ids = append(ids, fk)
+		}
+		nodeids[fk] = append(nodeids[fk], nodes[i])
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	query.Where(evidenceversion.IDIn(ids...))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		nodes, ok := nodeids[n.ID]
+		if !ok {
+			return fmt.Errorf(`unexpected foreign-key "evidence_version_id" returned %v`, n.ID)
+		}
+		for i := range nodes {
+			assign(nodes[i], n)
+		}
+	}
+	return nil
 }
 
 func (_q *EvidenceClearanceQuery) sqlCount(ctx context.Context) (int, error) {
 	_spec := _q.querySpec()
+	if len(_q.modifiers) > 0 {
+		_spec.Modifiers = _q.modifiers
+	}
 	_spec.Node.Columns = _q.ctx.Fields
 	if len(_q.ctx.Fields) > 0 {
 		_spec.Unique = _q.ctx.Unique != nil && *_q.ctx.Unique
@@ -379,6 +477,9 @@ func (_q *EvidenceClearanceQuery) querySpec() *sqlgraph.QuerySpec {
 			if fields[i] != evidenceclearance.FieldID {
 				_spec.Node.Columns = append(_spec.Node.Columns, fields[i])
 			}
+		}
+		if _q.withEvidenceVersion != nil {
+			_spec.Node.AddColumnOnce(evidenceclearance.FieldEvidenceVersionID)
 		}
 	}
 	if ps := _q.predicates; len(ps) > 0 {
@@ -419,6 +520,9 @@ func (_q *EvidenceClearanceQuery) sqlQuery(ctx context.Context) *sql.Selector {
 	if _q.ctx.Unique != nil && *_q.ctx.Unique {
 		selector.Distinct()
 	}
+	for _, m := range _q.modifiers {
+		m(selector)
+	}
 	for _, p := range _q.predicates {
 		p(selector)
 	}
@@ -434,6 +538,38 @@ func (_q *EvidenceClearanceQuery) sqlQuery(ctx context.Context) *sql.Selector {
 		selector.Limit(*limit)
 	}
 	return selector
+}
+
+// ForUpdate locks the selected rows against concurrent updates, and prevent them from being
+// updated, deleted or "selected ... for update" by other sessions, until the transaction is
+// either committed or rolled-back.
+func (_q *EvidenceClearanceQuery) ForUpdate(opts ...sql.LockOption) *EvidenceClearanceQuery {
+	if _q.driver.Dialect() == dialect.Postgres {
+		_q.Unique(false)
+	}
+	_q.modifiers = append(_q.modifiers, func(s *sql.Selector) {
+		s.ForUpdate(opts...)
+	})
+	return _q
+}
+
+// ForShare behaves similarly to ForUpdate, except that it acquires a shared mode lock
+// on any rows that are read. Other sessions can read the rows, but cannot modify them
+// until your transaction commits.
+func (_q *EvidenceClearanceQuery) ForShare(opts ...sql.LockOption) *EvidenceClearanceQuery {
+	if _q.driver.Dialect() == dialect.Postgres {
+		_q.Unique(false)
+	}
+	_q.modifiers = append(_q.modifiers, func(s *sql.Selector) {
+		s.ForShare(opts...)
+	})
+	return _q
+}
+
+// Modify adds a query modifier for attaching custom logic to queries.
+func (_q *EvidenceClearanceQuery) Modify(modifiers ...func(s *sql.Selector)) *EvidenceClearanceSelect {
+	_q.modifiers = append(_q.modifiers, modifiers...)
+	return _q.Select()
 }
 
 // EvidenceClearanceGroupBy is the group-by builder for EvidenceClearance entities.
@@ -524,4 +660,10 @@ func (_s *EvidenceClearanceSelect) sqlScan(ctx context.Context, root *EvidenceCl
 	}
 	defer rows.Close()
 	return sql.ScanSlice(rows, v)
+}
+
+// Modify adds a query modifier for attaching custom logic to queries.
+func (_s *EvidenceClearanceSelect) Modify(modifiers ...func(s *sql.Selector)) *EvidenceClearanceSelect {
+	_s.modifiers = append(_s.modifiers, modifiers...)
+	return _s
 }

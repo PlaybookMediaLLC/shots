@@ -90,7 +90,7 @@ test(
     const saved = page.waitForResponse(
       (response) => response.url().includes('asset.completeUpload') && response.ok()
     )
-    await page.getByRole('button', { name: 'Save to workspace' }).click()
+    await page.getByRole('button', { name: 'Save to Library' }).click()
     const completed = await (await saved).json()
     await expect(page.getByRole('button', { name: 'Saved', exact: true })).toBeVisible()
     const assetId = completed[0].result.data.json.asset.id

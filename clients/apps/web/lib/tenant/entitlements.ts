@@ -93,6 +93,11 @@ export async function requireWorkspaceFeatures(
   }
 }
 
+/** Epoch milliseconds for the start of the next UTC calendar month. */
+export function nextUtcMonthStartMs(now: Date = new Date()): number {
+  return Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 1)
+}
+
 /**
  * Metered quotas count in the backend's shared counter and fail closed when
  * it is unavailable. Returns what is left; an amount of 0 only reads it.
@@ -107,10 +112,13 @@ export async function consumeWorkspaceQuota(
   } catch (error) {
     if (error instanceof BackendSDKError && error.status === 429) {
       const { limit, resetAt } = error.details
+      const fallbackResetAt = quota.endsWith(':monthly')
+        ? nextUtcMonthStartMs()
+        : Date.now() + 60_000
       throw new WorkspaceQuotaError(
         quota,
         typeof limit === 'number' ? limit : 0,
-        typeof resetAt === 'number' ? resetAt : Date.now() + 60_000
+        typeof resetAt === 'number' ? resetAt : fallbackResetAt
       )
     }
     throw error

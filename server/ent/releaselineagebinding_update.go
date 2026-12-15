@@ -17,8 +17,9 @@ import (
 // ReleaseLineageBindingUpdate is the builder for updating ReleaseLineageBinding entities.
 type ReleaseLineageBindingUpdate struct {
 	config
-	hooks    []Hook
-	mutation *ReleaseLineageBindingMutation
+	hooks     []Hook
+	mutation  *ReleaseLineageBindingMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the ReleaseLineageBindingUpdate builder.
@@ -59,6 +60,12 @@ func (_u *ReleaseLineageBindingUpdate) ExecX(ctx context.Context) {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *ReleaseLineageBindingUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *ReleaseLineageBindingUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *ReleaseLineageBindingUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	_spec := sqlgraph.NewUpdateSpec(releaselineagebinding.Table, releaselineagebinding.Columns, sqlgraph.NewFieldSpec(releaselineagebinding.FieldID, field.TypeString))
 	if ps := _u.mutation.predicates; len(ps) > 0 {
@@ -68,6 +75,7 @@ func (_u *ReleaseLineageBindingUpdate) sqlSave(ctx context.Context) (_node int, 
 			}
 		}
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{releaselineagebinding.Label}
@@ -83,9 +91,10 @@ func (_u *ReleaseLineageBindingUpdate) sqlSave(ctx context.Context) (_node int, 
 // ReleaseLineageBindingUpdateOne is the builder for updating a single ReleaseLineageBinding entity.
 type ReleaseLineageBindingUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *ReleaseLineageBindingMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *ReleaseLineageBindingMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Mutation returns the ReleaseLineageBindingMutation object of the builder.
@@ -133,6 +142,12 @@ func (_u *ReleaseLineageBindingUpdateOne) ExecX(ctx context.Context) {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *ReleaseLineageBindingUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *ReleaseLineageBindingUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *ReleaseLineageBindingUpdateOne) sqlSave(ctx context.Context) (_node *ReleaseLineageBinding, err error) {
 	_spec := sqlgraph.NewUpdateSpec(releaselineagebinding.Table, releaselineagebinding.Columns, sqlgraph.NewFieldSpec(releaselineagebinding.FieldID, field.TypeString))
 	id, ok := _u.mutation.ID()
@@ -159,6 +174,7 @@ func (_u *ReleaseLineageBindingUpdateOne) sqlSave(ctx context.Context) (_node *R
 			}
 		}
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &ReleaseLineageBinding{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

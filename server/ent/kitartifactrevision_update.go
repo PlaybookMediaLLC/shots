@@ -11,15 +11,18 @@ import (
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/kitartifactclaim"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/kitartifactrevision"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/kitmember"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/predicate"
 )
 
 // KitArtifactRevisionUpdate is the builder for updating KitArtifactRevision entities.
 type KitArtifactRevisionUpdate struct {
 	config
-	hooks    []Hook
-	mutation *KitArtifactRevisionMutation
+	hooks     []Hook
+	mutation  *KitArtifactRevisionMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the KitArtifactRevisionUpdate builder.
@@ -137,9 +140,81 @@ func (_u *KitArtifactRevisionUpdate) ClearPreparedAt() *KitArtifactRevisionUpdat
 	return _u
 }
 
+// AddKitMemberIDs adds the "kit_members" edge to the KitMember entity by IDs.
+func (_u *KitArtifactRevisionUpdate) AddKitMemberIDs(ids ...string) *KitArtifactRevisionUpdate {
+	_u.mutation.AddKitMemberIDs(ids...)
+	return _u
+}
+
+// AddKitMembers adds the "kit_members" edges to the KitMember entity.
+func (_u *KitArtifactRevisionUpdate) AddKitMembers(v ...*KitMember) *KitArtifactRevisionUpdate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddKitMemberIDs(ids...)
+}
+
+// AddArtifactClaimIDs adds the "artifact_claims" edge to the KitArtifactClaim entity by IDs.
+func (_u *KitArtifactRevisionUpdate) AddArtifactClaimIDs(ids ...string) *KitArtifactRevisionUpdate {
+	_u.mutation.AddArtifactClaimIDs(ids...)
+	return _u
+}
+
+// AddArtifactClaims adds the "artifact_claims" edges to the KitArtifactClaim entity.
+func (_u *KitArtifactRevisionUpdate) AddArtifactClaims(v ...*KitArtifactClaim) *KitArtifactRevisionUpdate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddArtifactClaimIDs(ids...)
+}
+
 // Mutation returns the KitArtifactRevisionMutation object of the builder.
 func (_u *KitArtifactRevisionUpdate) Mutation() *KitArtifactRevisionMutation {
 	return _u.mutation
+}
+
+// ClearKitMembers clears all "kit_members" edges to the KitMember entity.
+func (_u *KitArtifactRevisionUpdate) ClearKitMembers() *KitArtifactRevisionUpdate {
+	_u.mutation.ClearKitMembers()
+	return _u
+}
+
+// RemoveKitMemberIDs removes the "kit_members" edge to KitMember entities by IDs.
+func (_u *KitArtifactRevisionUpdate) RemoveKitMemberIDs(ids ...string) *KitArtifactRevisionUpdate {
+	_u.mutation.RemoveKitMemberIDs(ids...)
+	return _u
+}
+
+// RemoveKitMembers removes "kit_members" edges to KitMember entities.
+func (_u *KitArtifactRevisionUpdate) RemoveKitMembers(v ...*KitMember) *KitArtifactRevisionUpdate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveKitMemberIDs(ids...)
+}
+
+// ClearArtifactClaims clears all "artifact_claims" edges to the KitArtifactClaim entity.
+func (_u *KitArtifactRevisionUpdate) ClearArtifactClaims() *KitArtifactRevisionUpdate {
+	_u.mutation.ClearArtifactClaims()
+	return _u
+}
+
+// RemoveArtifactClaimIDs removes the "artifact_claims" edge to KitArtifactClaim entities by IDs.
+func (_u *KitArtifactRevisionUpdate) RemoveArtifactClaimIDs(ids ...string) *KitArtifactRevisionUpdate {
+	_u.mutation.RemoveArtifactClaimIDs(ids...)
+	return _u
+}
+
+// RemoveArtifactClaims removes "artifact_claims" edges to KitArtifactClaim entities.
+func (_u *KitArtifactRevisionUpdate) RemoveArtifactClaims(v ...*KitArtifactClaim) *KitArtifactRevisionUpdate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveArtifactClaimIDs(ids...)
 }
 
 // Save executes the query and returns the number of nodes affected by the update operation.
@@ -177,6 +252,12 @@ func (_u *KitArtifactRevisionUpdate) check() error {
 		}
 	}
 	return nil
+}
+
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *KitArtifactRevisionUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *KitArtifactRevisionUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
 }
 
 func (_u *KitArtifactRevisionUpdate) sqlSave(ctx context.Context) (_node int, err error) {
@@ -221,6 +302,97 @@ func (_u *KitArtifactRevisionUpdate) sqlSave(ctx context.Context) (_node int, er
 	if _u.mutation.PreparedAtCleared() {
 		_spec.ClearField(kitartifactrevision.FieldPreparedAt, field.TypeTime)
 	}
+	if _u.mutation.KitMembersCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   kitartifactrevision.KitMembersTable,
+			Columns: []string{kitartifactrevision.KitMembersColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(kitmember.FieldID, field.TypeString),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedKitMembersIDs(); len(nodes) > 0 && !_u.mutation.KitMembersCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   kitartifactrevision.KitMembersTable,
+			Columns: []string{kitartifactrevision.KitMembersColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(kitmember.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.KitMembersIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   kitartifactrevision.KitMembersTable,
+			Columns: []string{kitartifactrevision.KitMembersColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(kitmember.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.ArtifactClaimsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   kitartifactrevision.ArtifactClaimsTable,
+			Columns: []string{kitartifactrevision.ArtifactClaimsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(kitartifactclaim.FieldID, field.TypeString),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedArtifactClaimsIDs(); len(nodes) > 0 && !_u.mutation.ArtifactClaimsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   kitartifactrevision.ArtifactClaimsTable,
+			Columns: []string{kitartifactrevision.ArtifactClaimsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(kitartifactclaim.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.ArtifactClaimsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   kitartifactrevision.ArtifactClaimsTable,
+			Columns: []string{kitartifactrevision.ArtifactClaimsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(kitartifactclaim.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{kitartifactrevision.Label}
@@ -236,9 +408,10 @@ func (_u *KitArtifactRevisionUpdate) sqlSave(ctx context.Context) (_node int, er
 // KitArtifactRevisionUpdateOne is the builder for updating a single KitArtifactRevision entity.
 type KitArtifactRevisionUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *KitArtifactRevisionMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *KitArtifactRevisionMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // SetOutputKey sets the "output_key" field.
@@ -350,9 +523,81 @@ func (_u *KitArtifactRevisionUpdateOne) ClearPreparedAt() *KitArtifactRevisionUp
 	return _u
 }
 
+// AddKitMemberIDs adds the "kit_members" edge to the KitMember entity by IDs.
+func (_u *KitArtifactRevisionUpdateOne) AddKitMemberIDs(ids ...string) *KitArtifactRevisionUpdateOne {
+	_u.mutation.AddKitMemberIDs(ids...)
+	return _u
+}
+
+// AddKitMembers adds the "kit_members" edges to the KitMember entity.
+func (_u *KitArtifactRevisionUpdateOne) AddKitMembers(v ...*KitMember) *KitArtifactRevisionUpdateOne {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddKitMemberIDs(ids...)
+}
+
+// AddArtifactClaimIDs adds the "artifact_claims" edge to the KitArtifactClaim entity by IDs.
+func (_u *KitArtifactRevisionUpdateOne) AddArtifactClaimIDs(ids ...string) *KitArtifactRevisionUpdateOne {
+	_u.mutation.AddArtifactClaimIDs(ids...)
+	return _u
+}
+
+// AddArtifactClaims adds the "artifact_claims" edges to the KitArtifactClaim entity.
+func (_u *KitArtifactRevisionUpdateOne) AddArtifactClaims(v ...*KitArtifactClaim) *KitArtifactRevisionUpdateOne {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddArtifactClaimIDs(ids...)
+}
+
 // Mutation returns the KitArtifactRevisionMutation object of the builder.
 func (_u *KitArtifactRevisionUpdateOne) Mutation() *KitArtifactRevisionMutation {
 	return _u.mutation
+}
+
+// ClearKitMembers clears all "kit_members" edges to the KitMember entity.
+func (_u *KitArtifactRevisionUpdateOne) ClearKitMembers() *KitArtifactRevisionUpdateOne {
+	_u.mutation.ClearKitMembers()
+	return _u
+}
+
+// RemoveKitMemberIDs removes the "kit_members" edge to KitMember entities by IDs.
+func (_u *KitArtifactRevisionUpdateOne) RemoveKitMemberIDs(ids ...string) *KitArtifactRevisionUpdateOne {
+	_u.mutation.RemoveKitMemberIDs(ids...)
+	return _u
+}
+
+// RemoveKitMembers removes "kit_members" edges to KitMember entities.
+func (_u *KitArtifactRevisionUpdateOne) RemoveKitMembers(v ...*KitMember) *KitArtifactRevisionUpdateOne {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveKitMemberIDs(ids...)
+}
+
+// ClearArtifactClaims clears all "artifact_claims" edges to the KitArtifactClaim entity.
+func (_u *KitArtifactRevisionUpdateOne) ClearArtifactClaims() *KitArtifactRevisionUpdateOne {
+	_u.mutation.ClearArtifactClaims()
+	return _u
+}
+
+// RemoveArtifactClaimIDs removes the "artifact_claims" edge to KitArtifactClaim entities by IDs.
+func (_u *KitArtifactRevisionUpdateOne) RemoveArtifactClaimIDs(ids ...string) *KitArtifactRevisionUpdateOne {
+	_u.mutation.RemoveArtifactClaimIDs(ids...)
+	return _u
+}
+
+// RemoveArtifactClaims removes "artifact_claims" edges to KitArtifactClaim entities.
+func (_u *KitArtifactRevisionUpdateOne) RemoveArtifactClaims(v ...*KitArtifactClaim) *KitArtifactRevisionUpdateOne {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveArtifactClaimIDs(ids...)
 }
 
 // Where appends a list predicates to the KitArtifactRevisionUpdate builder.
@@ -403,6 +648,12 @@ func (_u *KitArtifactRevisionUpdateOne) check() error {
 		}
 	}
 	return nil
+}
+
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *KitArtifactRevisionUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *KitArtifactRevisionUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
 }
 
 func (_u *KitArtifactRevisionUpdateOne) sqlSave(ctx context.Context) (_node *KitArtifactRevision, err error) {
@@ -464,6 +715,97 @@ func (_u *KitArtifactRevisionUpdateOne) sqlSave(ctx context.Context) (_node *Kit
 	if _u.mutation.PreparedAtCleared() {
 		_spec.ClearField(kitartifactrevision.FieldPreparedAt, field.TypeTime)
 	}
+	if _u.mutation.KitMembersCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   kitartifactrevision.KitMembersTable,
+			Columns: []string{kitartifactrevision.KitMembersColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(kitmember.FieldID, field.TypeString),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedKitMembersIDs(); len(nodes) > 0 && !_u.mutation.KitMembersCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   kitartifactrevision.KitMembersTable,
+			Columns: []string{kitartifactrevision.KitMembersColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(kitmember.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.KitMembersIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   kitartifactrevision.KitMembersTable,
+			Columns: []string{kitartifactrevision.KitMembersColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(kitmember.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.ArtifactClaimsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   kitartifactrevision.ArtifactClaimsTable,
+			Columns: []string{kitartifactrevision.ArtifactClaimsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(kitartifactclaim.FieldID, field.TypeString),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedArtifactClaimsIDs(); len(nodes) > 0 && !_u.mutation.ArtifactClaimsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   kitartifactrevision.ArtifactClaimsTable,
+			Columns: []string{kitartifactrevision.ArtifactClaimsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(kitartifactclaim.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.ArtifactClaimsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   kitartifactrevision.ArtifactClaimsTable,
+			Columns: []string{kitartifactrevision.ArtifactClaimsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(kitartifactclaim.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &KitArtifactRevision{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

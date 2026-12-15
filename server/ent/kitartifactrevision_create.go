@@ -8,9 +8,13 @@ import (
 	"fmt"
 	"time"
 
+	"entgo.io/ent/dialect"
+	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/kitartifactclaim"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/kitartifactrevision"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/kitmember"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/releasekits"
 )
 
@@ -19,6 +23,7 @@ type KitArtifactRevisionCreate struct {
 	config
 	mutation *KitArtifactRevisionMutation
 	hooks    []Hook
+	conflict []sql.ConflictOption
 }
 
 // SetOrganizationID sets the "organization_id" field.
@@ -179,6 +184,36 @@ func (_c *KitArtifactRevisionCreate) SetID(v string) *KitArtifactRevisionCreate 
 	return _c
 }
 
+// AddKitMemberIDs adds the "kit_members" edge to the KitMember entity by IDs.
+func (_c *KitArtifactRevisionCreate) AddKitMemberIDs(ids ...string) *KitArtifactRevisionCreate {
+	_c.mutation.AddKitMemberIDs(ids...)
+	return _c
+}
+
+// AddKitMembers adds the "kit_members" edges to the KitMember entity.
+func (_c *KitArtifactRevisionCreate) AddKitMembers(v ...*KitMember) *KitArtifactRevisionCreate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddKitMemberIDs(ids...)
+}
+
+// AddArtifactClaimIDs adds the "artifact_claims" edge to the KitArtifactClaim entity by IDs.
+func (_c *KitArtifactRevisionCreate) AddArtifactClaimIDs(ids ...string) *KitArtifactRevisionCreate {
+	_c.mutation.AddArtifactClaimIDs(ids...)
+	return _c
+}
+
+// AddArtifactClaims adds the "artifact_claims" edges to the KitArtifactClaim entity.
+func (_c *KitArtifactRevisionCreate) AddArtifactClaims(v ...*KitArtifactClaim) *KitArtifactRevisionCreate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddArtifactClaimIDs(ids...)
+}
+
 // Mutation returns the KitArtifactRevisionMutation object of the builder.
 func (_c *KitArtifactRevisionCreate) Mutation() *KitArtifactRevisionMutation {
 	return _c.mutation
@@ -186,7 +221,9 @@ func (_c *KitArtifactRevisionCreate) Mutation() *KitArtifactRevisionMutation {
 
 // Save creates the KitArtifactRevision in the database.
 func (_c *KitArtifactRevisionCreate) Save(ctx context.Context) (*KitArtifactRevision, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -213,7 +250,7 @@ func (_c *KitArtifactRevisionCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *KitArtifactRevisionCreate) defaults() {
+func (_c *KitArtifactRevisionCreate) defaults() error {
 	if _, ok := _c.mutation.OutputBytes(); !ok {
 		v := kitartifactrevision.DefaultOutputBytes
 		_c.mutation.SetOutputBytes(v)
@@ -227,9 +264,13 @@ func (_c *KitArtifactRevisionCreate) defaults() {
 		_c.mutation.SetRendererVersion(v)
 	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if kitartifactrevision.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized kitartifactrevision.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := kitartifactrevision.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -319,6 +360,7 @@ func (_c *KitArtifactRevisionCreate) createSpec() (*KitArtifactRevision, *sqlgra
 		_node = &KitArtifactRevision{config: _c.config}
 		_spec = sqlgraph.NewCreateSpec(kitartifactrevision.Table, sqlgraph.NewFieldSpec(kitartifactrevision.FieldID, field.TypeString))
 	)
+	_spec.OnConflict = _c.conflict
 	if id, ok := _c.mutation.ID(); ok {
 		_node.ID = id
 		_spec.ID.Value = id
@@ -387,7 +429,412 @@ func (_c *KitArtifactRevisionCreate) createSpec() (*KitArtifactRevision, *sqlgra
 		_spec.SetField(kitartifactrevision.FieldCreatedAt, field.TypeTime, value)
 		_node.CreatedAt = value
 	}
+	if nodes := _c.mutation.KitMembersIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   kitartifactrevision.KitMembersTable,
+			Columns: []string{kitartifactrevision.KitMembersColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(kitmember.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.ArtifactClaimsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   kitartifactrevision.ArtifactClaimsTable,
+			Columns: []string{kitartifactrevision.ArtifactClaimsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(kitartifactclaim.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
 	return _node, _spec
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.KitArtifactRevision.Create().
+//		SetOrganizationID(v).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.KitArtifactRevisionUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *KitArtifactRevisionCreate) OnConflict(opts ...sql.ConflictOption) *KitArtifactRevisionUpsertOne {
+	_c.conflict = opts
+	return &KitArtifactRevisionUpsertOne{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.KitArtifactRevision.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *KitArtifactRevisionCreate) OnConflictColumns(columns ...string) *KitArtifactRevisionUpsertOne {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &KitArtifactRevisionUpsertOne{
+		create: _c,
+	}
+}
+
+type (
+	// KitArtifactRevisionUpsertOne is the builder for "upsert"-ing
+	//  one KitArtifactRevision node.
+	KitArtifactRevisionUpsertOne struct {
+		create *KitArtifactRevisionCreate
+	}
+
+	// KitArtifactRevisionUpsert is the "OnConflict" setter.
+	KitArtifactRevisionUpsert struct {
+		*sql.UpdateSet
+	}
+)
+
+// SetOutputKey sets the "output_key" field.
+func (u *KitArtifactRevisionUpsert) SetOutputKey(v string) *KitArtifactRevisionUpsert {
+	u.Set(kitartifactrevision.FieldOutputKey, v)
+	return u
+}
+
+// UpdateOutputKey sets the "output_key" field to the value that was provided on create.
+func (u *KitArtifactRevisionUpsert) UpdateOutputKey() *KitArtifactRevisionUpsert {
+	u.SetExcluded(kitartifactrevision.FieldOutputKey)
+	return u
+}
+
+// ClearOutputKey clears the value of the "output_key" field.
+func (u *KitArtifactRevisionUpsert) ClearOutputKey() *KitArtifactRevisionUpsert {
+	u.SetNull(kitartifactrevision.FieldOutputKey)
+	return u
+}
+
+// SetOutputSha256 sets the "output_sha256" field.
+func (u *KitArtifactRevisionUpsert) SetOutputSha256(v string) *KitArtifactRevisionUpsert {
+	u.Set(kitartifactrevision.FieldOutputSha256, v)
+	return u
+}
+
+// UpdateOutputSha256 sets the "output_sha256" field to the value that was provided on create.
+func (u *KitArtifactRevisionUpsert) UpdateOutputSha256() *KitArtifactRevisionUpsert {
+	u.SetExcluded(kitartifactrevision.FieldOutputSha256)
+	return u
+}
+
+// ClearOutputSha256 clears the value of the "output_sha256" field.
+func (u *KitArtifactRevisionUpsert) ClearOutputSha256() *KitArtifactRevisionUpsert {
+	u.SetNull(kitartifactrevision.FieldOutputSha256)
+	return u
+}
+
+// SetOutputBytes sets the "output_bytes" field.
+func (u *KitArtifactRevisionUpsert) SetOutputBytes(v int64) *KitArtifactRevisionUpsert {
+	u.Set(kitartifactrevision.FieldOutputBytes, v)
+	return u
+}
+
+// UpdateOutputBytes sets the "output_bytes" field to the value that was provided on create.
+func (u *KitArtifactRevisionUpsert) UpdateOutputBytes() *KitArtifactRevisionUpsert {
+	u.SetExcluded(kitartifactrevision.FieldOutputBytes)
+	return u
+}
+
+// AddOutputBytes adds v to the "output_bytes" field.
+func (u *KitArtifactRevisionUpsert) AddOutputBytes(v int64) *KitArtifactRevisionUpsert {
+	u.Add(kitartifactrevision.FieldOutputBytes, v)
+	return u
+}
+
+// SetMediaType sets the "media_type" field.
+func (u *KitArtifactRevisionUpsert) SetMediaType(v string) *KitArtifactRevisionUpsert {
+	u.Set(kitartifactrevision.FieldMediaType, v)
+	return u
+}
+
+// UpdateMediaType sets the "media_type" field to the value that was provided on create.
+func (u *KitArtifactRevisionUpsert) UpdateMediaType() *KitArtifactRevisionUpsert {
+	u.SetExcluded(kitartifactrevision.FieldMediaType)
+	return u
+}
+
+// SetRendererVersion sets the "renderer_version" field.
+func (u *KitArtifactRevisionUpsert) SetRendererVersion(v string) *KitArtifactRevisionUpsert {
+	u.Set(kitartifactrevision.FieldRendererVersion, v)
+	return u
+}
+
+// UpdateRendererVersion sets the "renderer_version" field to the value that was provided on create.
+func (u *KitArtifactRevisionUpsert) UpdateRendererVersion() *KitArtifactRevisionUpsert {
+	u.SetExcluded(kitartifactrevision.FieldRendererVersion)
+	return u
+}
+
+// SetPreparedAt sets the "prepared_at" field.
+func (u *KitArtifactRevisionUpsert) SetPreparedAt(v time.Time) *KitArtifactRevisionUpsert {
+	u.Set(kitartifactrevision.FieldPreparedAt, v)
+	return u
+}
+
+// UpdatePreparedAt sets the "prepared_at" field to the value that was provided on create.
+func (u *KitArtifactRevisionUpsert) UpdatePreparedAt() *KitArtifactRevisionUpsert {
+	u.SetExcluded(kitartifactrevision.FieldPreparedAt)
+	return u
+}
+
+// ClearPreparedAt clears the value of the "prepared_at" field.
+func (u *KitArtifactRevisionUpsert) ClearPreparedAt() *KitArtifactRevisionUpsert {
+	u.SetNull(kitartifactrevision.FieldPreparedAt)
+	return u
+}
+
+// UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
+// Using this option is equivalent to using:
+//
+//	client.KitArtifactRevision.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(kitartifactrevision.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *KitArtifactRevisionUpsertOne) UpdateNewValues() *KitArtifactRevisionUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		if _, exists := u.create.mutation.ID(); exists {
+			s.SetIgnore(kitartifactrevision.FieldID)
+		}
+		if _, exists := u.create.mutation.OrganizationID(); exists {
+			s.SetIgnore(kitartifactrevision.FieldOrganizationID)
+		}
+		if _, exists := u.create.mutation.ReleaseID(); exists {
+			s.SetIgnore(kitartifactrevision.FieldReleaseID)
+		}
+		if _, exists := u.create.mutation.Kind(); exists {
+			s.SetIgnore(kitartifactrevision.FieldKind)
+		}
+		if _, exists := u.create.mutation.AudienceID(); exists {
+			s.SetIgnore(kitartifactrevision.FieldAudienceID)
+		}
+		if _, exists := u.create.mutation.Classification(); exists {
+			s.SetIgnore(kitartifactrevision.FieldClassification)
+		}
+		if _, exists := u.create.mutation.Snapshot(); exists {
+			s.SetIgnore(kitartifactrevision.FieldSnapshot)
+		}
+		if _, exists := u.create.mutation.SnapshotSha256(); exists {
+			s.SetIgnore(kitartifactrevision.FieldSnapshotSha256)
+		}
+		if _, exists := u.create.mutation.ClaimLinks(); exists {
+			s.SetIgnore(kitartifactrevision.FieldClaimLinks)
+		}
+		if _, exists := u.create.mutation.ClaimMapSha256(); exists {
+			s.SetIgnore(kitartifactrevision.FieldClaimMapSha256)
+		}
+		if _, exists := u.create.mutation.CreatedAt(); exists {
+			s.SetIgnore(kitartifactrevision.FieldCreatedAt)
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.KitArtifactRevision.Create().
+//	    OnConflict(sql.ResolveWithIgnore()).
+//	    Exec(ctx)
+func (u *KitArtifactRevisionUpsertOne) Ignore() *KitArtifactRevisionUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *KitArtifactRevisionUpsertOne) DoNothing() *KitArtifactRevisionUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the KitArtifactRevisionCreate.OnConflict
+// documentation for more info.
+func (u *KitArtifactRevisionUpsertOne) Update(set func(*KitArtifactRevisionUpsert)) *KitArtifactRevisionUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&KitArtifactRevisionUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetOutputKey sets the "output_key" field.
+func (u *KitArtifactRevisionUpsertOne) SetOutputKey(v string) *KitArtifactRevisionUpsertOne {
+	return u.Update(func(s *KitArtifactRevisionUpsert) {
+		s.SetOutputKey(v)
+	})
+}
+
+// UpdateOutputKey sets the "output_key" field to the value that was provided on create.
+func (u *KitArtifactRevisionUpsertOne) UpdateOutputKey() *KitArtifactRevisionUpsertOne {
+	return u.Update(func(s *KitArtifactRevisionUpsert) {
+		s.UpdateOutputKey()
+	})
+}
+
+// ClearOutputKey clears the value of the "output_key" field.
+func (u *KitArtifactRevisionUpsertOne) ClearOutputKey() *KitArtifactRevisionUpsertOne {
+	return u.Update(func(s *KitArtifactRevisionUpsert) {
+		s.ClearOutputKey()
+	})
+}
+
+// SetOutputSha256 sets the "output_sha256" field.
+func (u *KitArtifactRevisionUpsertOne) SetOutputSha256(v string) *KitArtifactRevisionUpsertOne {
+	return u.Update(func(s *KitArtifactRevisionUpsert) {
+		s.SetOutputSha256(v)
+	})
+}
+
+// UpdateOutputSha256 sets the "output_sha256" field to the value that was provided on create.
+func (u *KitArtifactRevisionUpsertOne) UpdateOutputSha256() *KitArtifactRevisionUpsertOne {
+	return u.Update(func(s *KitArtifactRevisionUpsert) {
+		s.UpdateOutputSha256()
+	})
+}
+
+// ClearOutputSha256 clears the value of the "output_sha256" field.
+func (u *KitArtifactRevisionUpsertOne) ClearOutputSha256() *KitArtifactRevisionUpsertOne {
+	return u.Update(func(s *KitArtifactRevisionUpsert) {
+		s.ClearOutputSha256()
+	})
+}
+
+// SetOutputBytes sets the "output_bytes" field.
+func (u *KitArtifactRevisionUpsertOne) SetOutputBytes(v int64) *KitArtifactRevisionUpsertOne {
+	return u.Update(func(s *KitArtifactRevisionUpsert) {
+		s.SetOutputBytes(v)
+	})
+}
+
+// AddOutputBytes adds v to the "output_bytes" field.
+func (u *KitArtifactRevisionUpsertOne) AddOutputBytes(v int64) *KitArtifactRevisionUpsertOne {
+	return u.Update(func(s *KitArtifactRevisionUpsert) {
+		s.AddOutputBytes(v)
+	})
+}
+
+// UpdateOutputBytes sets the "output_bytes" field to the value that was provided on create.
+func (u *KitArtifactRevisionUpsertOne) UpdateOutputBytes() *KitArtifactRevisionUpsertOne {
+	return u.Update(func(s *KitArtifactRevisionUpsert) {
+		s.UpdateOutputBytes()
+	})
+}
+
+// SetMediaType sets the "media_type" field.
+func (u *KitArtifactRevisionUpsertOne) SetMediaType(v string) *KitArtifactRevisionUpsertOne {
+	return u.Update(func(s *KitArtifactRevisionUpsert) {
+		s.SetMediaType(v)
+	})
+}
+
+// UpdateMediaType sets the "media_type" field to the value that was provided on create.
+func (u *KitArtifactRevisionUpsertOne) UpdateMediaType() *KitArtifactRevisionUpsertOne {
+	return u.Update(func(s *KitArtifactRevisionUpsert) {
+		s.UpdateMediaType()
+	})
+}
+
+// SetRendererVersion sets the "renderer_version" field.
+func (u *KitArtifactRevisionUpsertOne) SetRendererVersion(v string) *KitArtifactRevisionUpsertOne {
+	return u.Update(func(s *KitArtifactRevisionUpsert) {
+		s.SetRendererVersion(v)
+	})
+}
+
+// UpdateRendererVersion sets the "renderer_version" field to the value that was provided on create.
+func (u *KitArtifactRevisionUpsertOne) UpdateRendererVersion() *KitArtifactRevisionUpsertOne {
+	return u.Update(func(s *KitArtifactRevisionUpsert) {
+		s.UpdateRendererVersion()
+	})
+}
+
+// SetPreparedAt sets the "prepared_at" field.
+func (u *KitArtifactRevisionUpsertOne) SetPreparedAt(v time.Time) *KitArtifactRevisionUpsertOne {
+	return u.Update(func(s *KitArtifactRevisionUpsert) {
+		s.SetPreparedAt(v)
+	})
+}
+
+// UpdatePreparedAt sets the "prepared_at" field to the value that was provided on create.
+func (u *KitArtifactRevisionUpsertOne) UpdatePreparedAt() *KitArtifactRevisionUpsertOne {
+	return u.Update(func(s *KitArtifactRevisionUpsert) {
+		s.UpdatePreparedAt()
+	})
+}
+
+// ClearPreparedAt clears the value of the "prepared_at" field.
+func (u *KitArtifactRevisionUpsertOne) ClearPreparedAt() *KitArtifactRevisionUpsertOne {
+	return u.Update(func(s *KitArtifactRevisionUpsert) {
+		s.ClearPreparedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *KitArtifactRevisionUpsertOne) Exec(ctx context.Context) error {
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for KitArtifactRevisionCreate.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *KitArtifactRevisionUpsertOne) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// Exec executes the UPSERT query and returns the inserted/updated ID.
+func (u *KitArtifactRevisionUpsertOne) ID(ctx context.Context) (id string, err error) {
+	if u.create.driver.Dialect() == dialect.MySQL {
+		// In case of "ON CONFLICT", there is no way to get back non-numeric ID
+		// fields from the database since MySQL does not support the RETURNING clause.
+		return id, errors.New("ent: KitArtifactRevisionUpsertOne.ID is not supported by MySQL driver. Use KitArtifactRevisionUpsertOne.Exec instead")
+	}
+	node, err := u.create.Save(ctx)
+	if err != nil {
+		return id, err
+	}
+	return node.ID, nil
+}
+
+// IDX is like ID, but panics if an error occurs.
+func (u *KitArtifactRevisionUpsertOne) IDX(ctx context.Context) string {
+	id, err := u.ID(ctx)
+	if err != nil {
+		panic(err)
+	}
+	return id
 }
 
 // KitArtifactRevisionCreateBulk is the builder for creating many KitArtifactRevision entities in bulk.
@@ -395,6 +842,7 @@ type KitArtifactRevisionCreateBulk struct {
 	config
 	err      error
 	builders []*KitArtifactRevisionCreate
+	conflict []sql.ConflictOption
 }
 
 // Save creates the KitArtifactRevision entities in the database.
@@ -424,6 +872,7 @@ func (_c *KitArtifactRevisionCreateBulk) Save(ctx context.Context) ([]*KitArtifa
 					_, err = mutators[i+1].Mutate(root, _c.builders[i+1].mutation)
 				} else {
 					spec := &sqlgraph.BatchCreateSpec{Nodes: specs}
+					spec.OnConflict = _c.conflict
 					// Invoke the actual operation on the latest mutation in the chain.
 					if err = sqlgraph.BatchCreate(ctx, _c.driver, spec); err != nil {
 						if sqlgraph.IsConstraintError(err) {
@@ -470,6 +919,262 @@ func (_c *KitArtifactRevisionCreateBulk) Exec(ctx context.Context) error {
 // ExecX is like Exec, but panics if an error occurs.
 func (_c *KitArtifactRevisionCreateBulk) ExecX(ctx context.Context) {
 	if err := _c.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.KitArtifactRevision.CreateBulk(builders...).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.KitArtifactRevisionUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *KitArtifactRevisionCreateBulk) OnConflict(opts ...sql.ConflictOption) *KitArtifactRevisionUpsertBulk {
+	_c.conflict = opts
+	return &KitArtifactRevisionUpsertBulk{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.KitArtifactRevision.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *KitArtifactRevisionCreateBulk) OnConflictColumns(columns ...string) *KitArtifactRevisionUpsertBulk {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &KitArtifactRevisionUpsertBulk{
+		create: _c,
+	}
+}
+
+// KitArtifactRevisionUpsertBulk is the builder for "upsert"-ing
+// a bulk of KitArtifactRevision nodes.
+type KitArtifactRevisionUpsertBulk struct {
+	create *KitArtifactRevisionCreateBulk
+}
+
+// UpdateNewValues updates the mutable fields using the new values that
+// were set on create. Using this option is equivalent to using:
+//
+//	client.KitArtifactRevision.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(kitartifactrevision.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *KitArtifactRevisionUpsertBulk) UpdateNewValues() *KitArtifactRevisionUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		for _, b := range u.create.builders {
+			if _, exists := b.mutation.ID(); exists {
+				s.SetIgnore(kitartifactrevision.FieldID)
+			}
+			if _, exists := b.mutation.OrganizationID(); exists {
+				s.SetIgnore(kitartifactrevision.FieldOrganizationID)
+			}
+			if _, exists := b.mutation.ReleaseID(); exists {
+				s.SetIgnore(kitartifactrevision.FieldReleaseID)
+			}
+			if _, exists := b.mutation.Kind(); exists {
+				s.SetIgnore(kitartifactrevision.FieldKind)
+			}
+			if _, exists := b.mutation.AudienceID(); exists {
+				s.SetIgnore(kitartifactrevision.FieldAudienceID)
+			}
+			if _, exists := b.mutation.Classification(); exists {
+				s.SetIgnore(kitartifactrevision.FieldClassification)
+			}
+			if _, exists := b.mutation.Snapshot(); exists {
+				s.SetIgnore(kitartifactrevision.FieldSnapshot)
+			}
+			if _, exists := b.mutation.SnapshotSha256(); exists {
+				s.SetIgnore(kitartifactrevision.FieldSnapshotSha256)
+			}
+			if _, exists := b.mutation.ClaimLinks(); exists {
+				s.SetIgnore(kitartifactrevision.FieldClaimLinks)
+			}
+			if _, exists := b.mutation.ClaimMapSha256(); exists {
+				s.SetIgnore(kitartifactrevision.FieldClaimMapSha256)
+			}
+			if _, exists := b.mutation.CreatedAt(); exists {
+				s.SetIgnore(kitartifactrevision.FieldCreatedAt)
+			}
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.KitArtifactRevision.Create().
+//		OnConflict(sql.ResolveWithIgnore()).
+//		Exec(ctx)
+func (u *KitArtifactRevisionUpsertBulk) Ignore() *KitArtifactRevisionUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *KitArtifactRevisionUpsertBulk) DoNothing() *KitArtifactRevisionUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the KitArtifactRevisionCreateBulk.OnConflict
+// documentation for more info.
+func (u *KitArtifactRevisionUpsertBulk) Update(set func(*KitArtifactRevisionUpsert)) *KitArtifactRevisionUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&KitArtifactRevisionUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetOutputKey sets the "output_key" field.
+func (u *KitArtifactRevisionUpsertBulk) SetOutputKey(v string) *KitArtifactRevisionUpsertBulk {
+	return u.Update(func(s *KitArtifactRevisionUpsert) {
+		s.SetOutputKey(v)
+	})
+}
+
+// UpdateOutputKey sets the "output_key" field to the value that was provided on create.
+func (u *KitArtifactRevisionUpsertBulk) UpdateOutputKey() *KitArtifactRevisionUpsertBulk {
+	return u.Update(func(s *KitArtifactRevisionUpsert) {
+		s.UpdateOutputKey()
+	})
+}
+
+// ClearOutputKey clears the value of the "output_key" field.
+func (u *KitArtifactRevisionUpsertBulk) ClearOutputKey() *KitArtifactRevisionUpsertBulk {
+	return u.Update(func(s *KitArtifactRevisionUpsert) {
+		s.ClearOutputKey()
+	})
+}
+
+// SetOutputSha256 sets the "output_sha256" field.
+func (u *KitArtifactRevisionUpsertBulk) SetOutputSha256(v string) *KitArtifactRevisionUpsertBulk {
+	return u.Update(func(s *KitArtifactRevisionUpsert) {
+		s.SetOutputSha256(v)
+	})
+}
+
+// UpdateOutputSha256 sets the "output_sha256" field to the value that was provided on create.
+func (u *KitArtifactRevisionUpsertBulk) UpdateOutputSha256() *KitArtifactRevisionUpsertBulk {
+	return u.Update(func(s *KitArtifactRevisionUpsert) {
+		s.UpdateOutputSha256()
+	})
+}
+
+// ClearOutputSha256 clears the value of the "output_sha256" field.
+func (u *KitArtifactRevisionUpsertBulk) ClearOutputSha256() *KitArtifactRevisionUpsertBulk {
+	return u.Update(func(s *KitArtifactRevisionUpsert) {
+		s.ClearOutputSha256()
+	})
+}
+
+// SetOutputBytes sets the "output_bytes" field.
+func (u *KitArtifactRevisionUpsertBulk) SetOutputBytes(v int64) *KitArtifactRevisionUpsertBulk {
+	return u.Update(func(s *KitArtifactRevisionUpsert) {
+		s.SetOutputBytes(v)
+	})
+}
+
+// AddOutputBytes adds v to the "output_bytes" field.
+func (u *KitArtifactRevisionUpsertBulk) AddOutputBytes(v int64) *KitArtifactRevisionUpsertBulk {
+	return u.Update(func(s *KitArtifactRevisionUpsert) {
+		s.AddOutputBytes(v)
+	})
+}
+
+// UpdateOutputBytes sets the "output_bytes" field to the value that was provided on create.
+func (u *KitArtifactRevisionUpsertBulk) UpdateOutputBytes() *KitArtifactRevisionUpsertBulk {
+	return u.Update(func(s *KitArtifactRevisionUpsert) {
+		s.UpdateOutputBytes()
+	})
+}
+
+// SetMediaType sets the "media_type" field.
+func (u *KitArtifactRevisionUpsertBulk) SetMediaType(v string) *KitArtifactRevisionUpsertBulk {
+	return u.Update(func(s *KitArtifactRevisionUpsert) {
+		s.SetMediaType(v)
+	})
+}
+
+// UpdateMediaType sets the "media_type" field to the value that was provided on create.
+func (u *KitArtifactRevisionUpsertBulk) UpdateMediaType() *KitArtifactRevisionUpsertBulk {
+	return u.Update(func(s *KitArtifactRevisionUpsert) {
+		s.UpdateMediaType()
+	})
+}
+
+// SetRendererVersion sets the "renderer_version" field.
+func (u *KitArtifactRevisionUpsertBulk) SetRendererVersion(v string) *KitArtifactRevisionUpsertBulk {
+	return u.Update(func(s *KitArtifactRevisionUpsert) {
+		s.SetRendererVersion(v)
+	})
+}
+
+// UpdateRendererVersion sets the "renderer_version" field to the value that was provided on create.
+func (u *KitArtifactRevisionUpsertBulk) UpdateRendererVersion() *KitArtifactRevisionUpsertBulk {
+	return u.Update(func(s *KitArtifactRevisionUpsert) {
+		s.UpdateRendererVersion()
+	})
+}
+
+// SetPreparedAt sets the "prepared_at" field.
+func (u *KitArtifactRevisionUpsertBulk) SetPreparedAt(v time.Time) *KitArtifactRevisionUpsertBulk {
+	return u.Update(func(s *KitArtifactRevisionUpsert) {
+		s.SetPreparedAt(v)
+	})
+}
+
+// UpdatePreparedAt sets the "prepared_at" field to the value that was provided on create.
+func (u *KitArtifactRevisionUpsertBulk) UpdatePreparedAt() *KitArtifactRevisionUpsertBulk {
+	return u.Update(func(s *KitArtifactRevisionUpsert) {
+		s.UpdatePreparedAt()
+	})
+}
+
+// ClearPreparedAt clears the value of the "prepared_at" field.
+func (u *KitArtifactRevisionUpsertBulk) ClearPreparedAt() *KitArtifactRevisionUpsertBulk {
+	return u.Update(func(s *KitArtifactRevisionUpsert) {
+		s.ClearPreparedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *KitArtifactRevisionUpsertBulk) Exec(ctx context.Context) error {
+	if u.create.err != nil {
+		return u.create.err
+	}
+	for i, b := range u.create.builders {
+		if len(b.conflict) != 0 {
+			return fmt.Errorf("ent: OnConflict was set for builder %d. Set it on the KitArtifactRevisionCreateBulk instead", i)
+		}
+	}
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for KitArtifactRevisionCreateBulk.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *KitArtifactRevisionUpsertBulk) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
 		panic(err)
 	}
 }

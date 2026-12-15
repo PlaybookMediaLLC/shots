@@ -1,4 +1,5 @@
 -- +migrate no-transaction
+-- atlas:txmode none
 
 -- Partial cleanup & scheduling due-sweep indexes (BE-05, BE-07).
 CREATE INDEX CONCURRENTLY IF NOT EXISTS "asset_pending_failed_updatedAt_idx"

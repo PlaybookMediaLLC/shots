@@ -20,6 +20,7 @@ type BoardFinder interface {
 // LookupPinterestBoards lists the boards of the visible social set's Pinterest
 // account, for choosing where a pin is saved.
 func (c *Configuration) LookupPinterestBoards(ctx context.Context, actor Actor, setID string) ([]PinterestBoard, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeContentDrafts(ctx, actor, true); err != nil {
 		return nil, err
 	}

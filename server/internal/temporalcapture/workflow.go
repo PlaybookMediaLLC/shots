@@ -11,6 +11,7 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/capture/browser"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/capture/privaterunner"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/product"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/tenantctx"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/videoprocessing"
 	enumspb "go.temporal.io/api/enums/v1"
 	"go.temporal.io/api/serviceerror"
@@ -244,8 +245,20 @@ func safeError(err error) error {
 	return temporal.NewApplicationError("Capture activity failed", "CaptureInfrastructure")
 }
 
+func captureViewerContext(ctx context.Context, organizationID string) context.Context {
+	if organizationID != "" {
+		return tenantctx.WithTenantViewer(ctx, tenantctx.TenantViewer{
+			OrganizationID: organizationID,
+			ActorKind:      tenantctx.ActorKindService,
+			Source:         "temporalcapture",
+		})
+	}
+	return tenantctx.WithSystemViewer(ctx, tenantctx.SystemViewer{Reason: "worker:capture", Source: "temporalcapture"})
+}
+
 // Run performs one attempt.
 func (a *Activities) Run(ctx context.Context, input Input) (*product.CaptureJobOutcome, error) {
+	ctx = captureViewerContext(ctx, input.OrganizationID)
 	defer keepAlive(ctx)()
 	outcome, err := a.Store.RunCaptureJob(ctx, input.OrganizationID, input.ID)
 	return outcome, safeError(err)
@@ -253,6 +266,7 @@ func (a *Activities) Run(ctx context.Context, input Input) (*product.CaptureJobO
 
 // CompletePrivate evaluates and commits a PNG uploaded by an outbound-only VPC runner.
 func (a *Activities) CompletePrivate(ctx context.Context, input PrivateCompleteInput) (*product.CaptureJobOutcome, error) {
+	ctx = captureViewerContext(ctx, input.OrganizationID)
 	defer keepAlive(ctx)()
 	outcome, err := a.Store.CompletePrivateCaptureAttempt(ctx, input.OrganizationID, input.JobID, input.Dispatch, input.Result)
 	return outcome, safeError(err)
@@ -260,23 +274,27 @@ func (a *Activities) CompletePrivate(ctx context.Context, input PrivateCompleteI
 
 // CompleteMotionClip marks a rendered MP4 motion clip Asset UPLOADED or FAILED.
 func (a *Activities) CompleteMotionClip(ctx context.Context, input MotionClipCompleteInput) error {
+	ctx = captureViewerContext(ctx, input.OrganizationID)
 	return safeError(a.Store.CompleteMotionClipAsset(ctx, input.OrganizationID, input.AssetID, input.SizeBytes, input.Ready))
 }
 
 // Complete validates a finished sign-in in a fresh browser.
 func (a *Activities) Complete(ctx context.Context, input Input) error {
+	ctx = captureViewerContext(ctx, input.OrganizationID)
 	defer keepAlive(ctx)()
 	return safeError(a.Store.CompleteCaptureConnection(ctx, input.OrganizationID, input.ID))
 }
 
 // Bootstrap executes one unattended session bootstrap renewal.
 func (a *Activities) Bootstrap(ctx context.Context, input Input) error {
+	ctx = captureViewerContext(ctx, input.OrganizationID)
 	defer keepAlive(ctx)()
 	return safeError(a.Store.RunCaptureBootstrapRecovery(ctx, input.OrganizationID, input.ID))
 }
 
 // VaultRecovery executes one unattended vault credential / token-exchange sign-in.
 func (a *Activities) VaultRecovery(ctx context.Context, input Input) error {
+	ctx = captureViewerContext(ctx, input.OrganizationID)
 	defer keepAlive(ctx)()
 	return safeError(a.Store.RunCaptureVaultRecovery(ctx, input.OrganizationID, input.ID))
 }
@@ -285,6 +303,7 @@ func (a *Activities) VaultRecovery(ctx context.Context, input Input) error {
 // attempts allow transient screenshot failures to trigger a retry; the final
 // attempt persists surface failures and finalizes the DeploymentEvent row.
 func (a *Activities) CaptureDeployment(ctx context.Context, input Input) error {
+	ctx = captureViewerContext(ctx, input.OrganizationID)
 	defer keepAlive(ctx)()
 	retryTransient := int(activity.GetInfo(ctx).Attempt) < deploymentCaptureMaxAttempts
 	return safeError(a.Store.RunDeploymentCapture(ctx, input.OrganizationID, input.ID, retryTransient))

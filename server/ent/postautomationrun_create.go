@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"time"
 
+	"entgo.io/ent/dialect"
+	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/postautomationrun"
@@ -18,6 +20,7 @@ type PostAutomationRunCreate struct {
 	config
 	mutation *PostAutomationRunMutation
 	hooks    []Hook
+	conflict []sql.ConflictOption
 }
 
 // SetOrganizationID sets the "organization_id" field.
@@ -161,7 +164,9 @@ func (_c *PostAutomationRunCreate) Mutation() *PostAutomationRunMutation {
 
 // Save creates the PostAutomationRun in the database.
 func (_c *PostAutomationRunCreate) Save(ctx context.Context) (*PostAutomationRun, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -188,7 +193,7 @@ func (_c *PostAutomationRunCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *PostAutomationRunCreate) defaults() {
+func (_c *PostAutomationRunCreate) defaults() error {
 	if _, ok := _c.mutation.Status(); !ok {
 		v := postautomationrun.DefaultStatus
 		_c.mutation.SetStatus(v)
@@ -198,13 +203,20 @@ func (_c *PostAutomationRunCreate) defaults() {
 		_c.mutation.SetAttempts(v)
 	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if postautomationrun.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized postautomationrun.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := postautomationrun.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
 	if _, ok := _c.mutation.UpdatedAt(); !ok {
+		if postautomationrun.DefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized postautomationrun.DefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := postautomationrun.DefaultUpdatedAt()
 		_c.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -277,6 +289,7 @@ func (_c *PostAutomationRunCreate) createSpec() (*PostAutomationRun, *sqlgraph.C
 		_node = &PostAutomationRun{config: _c.config}
 		_spec = sqlgraph.NewCreateSpec(postautomationrun.Table, sqlgraph.NewFieldSpec(postautomationrun.FieldID, field.TypeString))
 	)
+	_spec.OnConflict = _c.conflict
 	if id, ok := _c.mutation.ID(); ok {
 		_node.ID = id
 		_spec.ID.Value = id
@@ -332,11 +345,396 @@ func (_c *PostAutomationRunCreate) createSpec() (*PostAutomationRun, *sqlgraph.C
 	return _node, _spec
 }
 
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.PostAutomationRun.Create().
+//		SetOrganizationID(v).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.PostAutomationRunUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *PostAutomationRunCreate) OnConflict(opts ...sql.ConflictOption) *PostAutomationRunUpsertOne {
+	_c.conflict = opts
+	return &PostAutomationRunUpsertOne{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.PostAutomationRun.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *PostAutomationRunCreate) OnConflictColumns(columns ...string) *PostAutomationRunUpsertOne {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &PostAutomationRunUpsertOne{
+		create: _c,
+	}
+}
+
+type (
+	// PostAutomationRunUpsertOne is the builder for "upsert"-ing
+	//  one PostAutomationRun node.
+	PostAutomationRunUpsertOne struct {
+		create *PostAutomationRunCreate
+	}
+
+	// PostAutomationRunUpsert is the "OnConflict" setter.
+	PostAutomationRunUpsert struct {
+		*sql.UpdateSet
+	}
+)
+
+// SetStatus sets the "status" field.
+func (u *PostAutomationRunUpsert) SetStatus(v postautomationrun.Status) *PostAutomationRunUpsert {
+	u.Set(postautomationrun.FieldStatus, v)
+	return u
+}
+
+// UpdateStatus sets the "status" field to the value that was provided on create.
+func (u *PostAutomationRunUpsert) UpdateStatus() *PostAutomationRunUpsert {
+	u.SetExcluded(postautomationrun.FieldStatus)
+	return u
+}
+
+// SetDueAt sets the "due_at" field.
+func (u *PostAutomationRunUpsert) SetDueAt(v time.Time) *PostAutomationRunUpsert {
+	u.Set(postautomationrun.FieldDueAt, v)
+	return u
+}
+
+// UpdateDueAt sets the "due_at" field to the value that was provided on create.
+func (u *PostAutomationRunUpsert) UpdateDueAt() *PostAutomationRunUpsert {
+	u.SetExcluded(postautomationrun.FieldDueAt)
+	return u
+}
+
+// SetRemoteID sets the "remote_id" field.
+func (u *PostAutomationRunUpsert) SetRemoteID(v string) *PostAutomationRunUpsert {
+	u.Set(postautomationrun.FieldRemoteID, v)
+	return u
+}
+
+// UpdateRemoteID sets the "remote_id" field to the value that was provided on create.
+func (u *PostAutomationRunUpsert) UpdateRemoteID() *PostAutomationRunUpsert {
+	u.SetExcluded(postautomationrun.FieldRemoteID)
+	return u
+}
+
+// ClearRemoteID clears the value of the "remote_id" field.
+func (u *PostAutomationRunUpsert) ClearRemoteID() *PostAutomationRunUpsert {
+	u.SetNull(postautomationrun.FieldRemoteID)
+	return u
+}
+
+// SetAttempts sets the "attempts" field.
+func (u *PostAutomationRunUpsert) SetAttempts(v int) *PostAutomationRunUpsert {
+	u.Set(postautomationrun.FieldAttempts, v)
+	return u
+}
+
+// UpdateAttempts sets the "attempts" field to the value that was provided on create.
+func (u *PostAutomationRunUpsert) UpdateAttempts() *PostAutomationRunUpsert {
+	u.SetExcluded(postautomationrun.FieldAttempts)
+	return u
+}
+
+// AddAttempts adds v to the "attempts" field.
+func (u *PostAutomationRunUpsert) AddAttempts(v int) *PostAutomationRunUpsert {
+	u.Add(postautomationrun.FieldAttempts, v)
+	return u
+}
+
+// SetFailureCode sets the "failure_code" field.
+func (u *PostAutomationRunUpsert) SetFailureCode(v string) *PostAutomationRunUpsert {
+	u.Set(postautomationrun.FieldFailureCode, v)
+	return u
+}
+
+// UpdateFailureCode sets the "failure_code" field to the value that was provided on create.
+func (u *PostAutomationRunUpsert) UpdateFailureCode() *PostAutomationRunUpsert {
+	u.SetExcluded(postautomationrun.FieldFailureCode)
+	return u
+}
+
+// ClearFailureCode clears the value of the "failure_code" field.
+func (u *PostAutomationRunUpsert) ClearFailureCode() *PostAutomationRunUpsert {
+	u.SetNull(postautomationrun.FieldFailureCode)
+	return u
+}
+
+// SetProviderMessage sets the "provider_message" field.
+func (u *PostAutomationRunUpsert) SetProviderMessage(v string) *PostAutomationRunUpsert {
+	u.Set(postautomationrun.FieldProviderMessage, v)
+	return u
+}
+
+// UpdateProviderMessage sets the "provider_message" field to the value that was provided on create.
+func (u *PostAutomationRunUpsert) UpdateProviderMessage() *PostAutomationRunUpsert {
+	u.SetExcluded(postautomationrun.FieldProviderMessage)
+	return u
+}
+
+// ClearProviderMessage clears the value of the "provider_message" field.
+func (u *PostAutomationRunUpsert) ClearProviderMessage() *PostAutomationRunUpsert {
+	u.SetNull(postautomationrun.FieldProviderMessage)
+	return u
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *PostAutomationRunUpsert) SetUpdatedAt(v time.Time) *PostAutomationRunUpsert {
+	u.Set(postautomationrun.FieldUpdatedAt, v)
+	return u
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *PostAutomationRunUpsert) UpdateUpdatedAt() *PostAutomationRunUpsert {
+	u.SetExcluded(postautomationrun.FieldUpdatedAt)
+	return u
+}
+
+// UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
+// Using this option is equivalent to using:
+//
+//	client.PostAutomationRun.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(postautomationrun.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *PostAutomationRunUpsertOne) UpdateNewValues() *PostAutomationRunUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		if _, exists := u.create.mutation.ID(); exists {
+			s.SetIgnore(postautomationrun.FieldID)
+		}
+		if _, exists := u.create.mutation.OrganizationID(); exists {
+			s.SetIgnore(postautomationrun.FieldOrganizationID)
+		}
+		if _, exists := u.create.mutation.ScheduledPostID(); exists {
+			s.SetIgnore(postautomationrun.FieldScheduledPostID)
+		}
+		if _, exists := u.create.mutation.Key(); exists {
+			s.SetIgnore(postautomationrun.FieldKey)
+		}
+		if _, exists := u.create.mutation.Kind(); exists {
+			s.SetIgnore(postautomationrun.FieldKind)
+		}
+		if _, exists := u.create.mutation.CreatedAt(); exists {
+			s.SetIgnore(postautomationrun.FieldCreatedAt)
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.PostAutomationRun.Create().
+//	    OnConflict(sql.ResolveWithIgnore()).
+//	    Exec(ctx)
+func (u *PostAutomationRunUpsertOne) Ignore() *PostAutomationRunUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *PostAutomationRunUpsertOne) DoNothing() *PostAutomationRunUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the PostAutomationRunCreate.OnConflict
+// documentation for more info.
+func (u *PostAutomationRunUpsertOne) Update(set func(*PostAutomationRunUpsert)) *PostAutomationRunUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&PostAutomationRunUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetStatus sets the "status" field.
+func (u *PostAutomationRunUpsertOne) SetStatus(v postautomationrun.Status) *PostAutomationRunUpsertOne {
+	return u.Update(func(s *PostAutomationRunUpsert) {
+		s.SetStatus(v)
+	})
+}
+
+// UpdateStatus sets the "status" field to the value that was provided on create.
+func (u *PostAutomationRunUpsertOne) UpdateStatus() *PostAutomationRunUpsertOne {
+	return u.Update(func(s *PostAutomationRunUpsert) {
+		s.UpdateStatus()
+	})
+}
+
+// SetDueAt sets the "due_at" field.
+func (u *PostAutomationRunUpsertOne) SetDueAt(v time.Time) *PostAutomationRunUpsertOne {
+	return u.Update(func(s *PostAutomationRunUpsert) {
+		s.SetDueAt(v)
+	})
+}
+
+// UpdateDueAt sets the "due_at" field to the value that was provided on create.
+func (u *PostAutomationRunUpsertOne) UpdateDueAt() *PostAutomationRunUpsertOne {
+	return u.Update(func(s *PostAutomationRunUpsert) {
+		s.UpdateDueAt()
+	})
+}
+
+// SetRemoteID sets the "remote_id" field.
+func (u *PostAutomationRunUpsertOne) SetRemoteID(v string) *PostAutomationRunUpsertOne {
+	return u.Update(func(s *PostAutomationRunUpsert) {
+		s.SetRemoteID(v)
+	})
+}
+
+// UpdateRemoteID sets the "remote_id" field to the value that was provided on create.
+func (u *PostAutomationRunUpsertOne) UpdateRemoteID() *PostAutomationRunUpsertOne {
+	return u.Update(func(s *PostAutomationRunUpsert) {
+		s.UpdateRemoteID()
+	})
+}
+
+// ClearRemoteID clears the value of the "remote_id" field.
+func (u *PostAutomationRunUpsertOne) ClearRemoteID() *PostAutomationRunUpsertOne {
+	return u.Update(func(s *PostAutomationRunUpsert) {
+		s.ClearRemoteID()
+	})
+}
+
+// SetAttempts sets the "attempts" field.
+func (u *PostAutomationRunUpsertOne) SetAttempts(v int) *PostAutomationRunUpsertOne {
+	return u.Update(func(s *PostAutomationRunUpsert) {
+		s.SetAttempts(v)
+	})
+}
+
+// AddAttempts adds v to the "attempts" field.
+func (u *PostAutomationRunUpsertOne) AddAttempts(v int) *PostAutomationRunUpsertOne {
+	return u.Update(func(s *PostAutomationRunUpsert) {
+		s.AddAttempts(v)
+	})
+}
+
+// UpdateAttempts sets the "attempts" field to the value that was provided on create.
+func (u *PostAutomationRunUpsertOne) UpdateAttempts() *PostAutomationRunUpsertOne {
+	return u.Update(func(s *PostAutomationRunUpsert) {
+		s.UpdateAttempts()
+	})
+}
+
+// SetFailureCode sets the "failure_code" field.
+func (u *PostAutomationRunUpsertOne) SetFailureCode(v string) *PostAutomationRunUpsertOne {
+	return u.Update(func(s *PostAutomationRunUpsert) {
+		s.SetFailureCode(v)
+	})
+}
+
+// UpdateFailureCode sets the "failure_code" field to the value that was provided on create.
+func (u *PostAutomationRunUpsertOne) UpdateFailureCode() *PostAutomationRunUpsertOne {
+	return u.Update(func(s *PostAutomationRunUpsert) {
+		s.UpdateFailureCode()
+	})
+}
+
+// ClearFailureCode clears the value of the "failure_code" field.
+func (u *PostAutomationRunUpsertOne) ClearFailureCode() *PostAutomationRunUpsertOne {
+	return u.Update(func(s *PostAutomationRunUpsert) {
+		s.ClearFailureCode()
+	})
+}
+
+// SetProviderMessage sets the "provider_message" field.
+func (u *PostAutomationRunUpsertOne) SetProviderMessage(v string) *PostAutomationRunUpsertOne {
+	return u.Update(func(s *PostAutomationRunUpsert) {
+		s.SetProviderMessage(v)
+	})
+}
+
+// UpdateProviderMessage sets the "provider_message" field to the value that was provided on create.
+func (u *PostAutomationRunUpsertOne) UpdateProviderMessage() *PostAutomationRunUpsertOne {
+	return u.Update(func(s *PostAutomationRunUpsert) {
+		s.UpdateProviderMessage()
+	})
+}
+
+// ClearProviderMessage clears the value of the "provider_message" field.
+func (u *PostAutomationRunUpsertOne) ClearProviderMessage() *PostAutomationRunUpsertOne {
+	return u.Update(func(s *PostAutomationRunUpsert) {
+		s.ClearProviderMessage()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *PostAutomationRunUpsertOne) SetUpdatedAt(v time.Time) *PostAutomationRunUpsertOne {
+	return u.Update(func(s *PostAutomationRunUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *PostAutomationRunUpsertOne) UpdateUpdatedAt() *PostAutomationRunUpsertOne {
+	return u.Update(func(s *PostAutomationRunUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *PostAutomationRunUpsertOne) Exec(ctx context.Context) error {
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for PostAutomationRunCreate.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *PostAutomationRunUpsertOne) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// Exec executes the UPSERT query and returns the inserted/updated ID.
+func (u *PostAutomationRunUpsertOne) ID(ctx context.Context) (id string, err error) {
+	if u.create.driver.Dialect() == dialect.MySQL {
+		// In case of "ON CONFLICT", there is no way to get back non-numeric ID
+		// fields from the database since MySQL does not support the RETURNING clause.
+		return id, errors.New("ent: PostAutomationRunUpsertOne.ID is not supported by MySQL driver. Use PostAutomationRunUpsertOne.Exec instead")
+	}
+	node, err := u.create.Save(ctx)
+	if err != nil {
+		return id, err
+	}
+	return node.ID, nil
+}
+
+// IDX is like ID, but panics if an error occurs.
+func (u *PostAutomationRunUpsertOne) IDX(ctx context.Context) string {
+	id, err := u.ID(ctx)
+	if err != nil {
+		panic(err)
+	}
+	return id
+}
+
 // PostAutomationRunCreateBulk is the builder for creating many PostAutomationRun entities in bulk.
 type PostAutomationRunCreateBulk struct {
 	config
 	err      error
 	builders []*PostAutomationRunCreate
+	conflict []sql.ConflictOption
 }
 
 // Save creates the PostAutomationRun entities in the database.
@@ -366,6 +764,7 @@ func (_c *PostAutomationRunCreateBulk) Save(ctx context.Context) ([]*PostAutomat
 					_, err = mutators[i+1].Mutate(root, _c.builders[i+1].mutation)
 				} else {
 					spec := &sqlgraph.BatchCreateSpec{Nodes: specs}
+					spec.OnConflict = _c.conflict
 					// Invoke the actual operation on the latest mutation in the chain.
 					if err = sqlgraph.BatchCreate(ctx, _c.driver, spec); err != nil {
 						if sqlgraph.IsConstraintError(err) {
@@ -412,6 +811,261 @@ func (_c *PostAutomationRunCreateBulk) Exec(ctx context.Context) error {
 // ExecX is like Exec, but panics if an error occurs.
 func (_c *PostAutomationRunCreateBulk) ExecX(ctx context.Context) {
 	if err := _c.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.PostAutomationRun.CreateBulk(builders...).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.PostAutomationRunUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *PostAutomationRunCreateBulk) OnConflict(opts ...sql.ConflictOption) *PostAutomationRunUpsertBulk {
+	_c.conflict = opts
+	return &PostAutomationRunUpsertBulk{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.PostAutomationRun.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *PostAutomationRunCreateBulk) OnConflictColumns(columns ...string) *PostAutomationRunUpsertBulk {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &PostAutomationRunUpsertBulk{
+		create: _c,
+	}
+}
+
+// PostAutomationRunUpsertBulk is the builder for "upsert"-ing
+// a bulk of PostAutomationRun nodes.
+type PostAutomationRunUpsertBulk struct {
+	create *PostAutomationRunCreateBulk
+}
+
+// UpdateNewValues updates the mutable fields using the new values that
+// were set on create. Using this option is equivalent to using:
+//
+//	client.PostAutomationRun.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(postautomationrun.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *PostAutomationRunUpsertBulk) UpdateNewValues() *PostAutomationRunUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		for _, b := range u.create.builders {
+			if _, exists := b.mutation.ID(); exists {
+				s.SetIgnore(postautomationrun.FieldID)
+			}
+			if _, exists := b.mutation.OrganizationID(); exists {
+				s.SetIgnore(postautomationrun.FieldOrganizationID)
+			}
+			if _, exists := b.mutation.ScheduledPostID(); exists {
+				s.SetIgnore(postautomationrun.FieldScheduledPostID)
+			}
+			if _, exists := b.mutation.Key(); exists {
+				s.SetIgnore(postautomationrun.FieldKey)
+			}
+			if _, exists := b.mutation.Kind(); exists {
+				s.SetIgnore(postautomationrun.FieldKind)
+			}
+			if _, exists := b.mutation.CreatedAt(); exists {
+				s.SetIgnore(postautomationrun.FieldCreatedAt)
+			}
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.PostAutomationRun.Create().
+//		OnConflict(sql.ResolveWithIgnore()).
+//		Exec(ctx)
+func (u *PostAutomationRunUpsertBulk) Ignore() *PostAutomationRunUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *PostAutomationRunUpsertBulk) DoNothing() *PostAutomationRunUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the PostAutomationRunCreateBulk.OnConflict
+// documentation for more info.
+func (u *PostAutomationRunUpsertBulk) Update(set func(*PostAutomationRunUpsert)) *PostAutomationRunUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&PostAutomationRunUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetStatus sets the "status" field.
+func (u *PostAutomationRunUpsertBulk) SetStatus(v postautomationrun.Status) *PostAutomationRunUpsertBulk {
+	return u.Update(func(s *PostAutomationRunUpsert) {
+		s.SetStatus(v)
+	})
+}
+
+// UpdateStatus sets the "status" field to the value that was provided on create.
+func (u *PostAutomationRunUpsertBulk) UpdateStatus() *PostAutomationRunUpsertBulk {
+	return u.Update(func(s *PostAutomationRunUpsert) {
+		s.UpdateStatus()
+	})
+}
+
+// SetDueAt sets the "due_at" field.
+func (u *PostAutomationRunUpsertBulk) SetDueAt(v time.Time) *PostAutomationRunUpsertBulk {
+	return u.Update(func(s *PostAutomationRunUpsert) {
+		s.SetDueAt(v)
+	})
+}
+
+// UpdateDueAt sets the "due_at" field to the value that was provided on create.
+func (u *PostAutomationRunUpsertBulk) UpdateDueAt() *PostAutomationRunUpsertBulk {
+	return u.Update(func(s *PostAutomationRunUpsert) {
+		s.UpdateDueAt()
+	})
+}
+
+// SetRemoteID sets the "remote_id" field.
+func (u *PostAutomationRunUpsertBulk) SetRemoteID(v string) *PostAutomationRunUpsertBulk {
+	return u.Update(func(s *PostAutomationRunUpsert) {
+		s.SetRemoteID(v)
+	})
+}
+
+// UpdateRemoteID sets the "remote_id" field to the value that was provided on create.
+func (u *PostAutomationRunUpsertBulk) UpdateRemoteID() *PostAutomationRunUpsertBulk {
+	return u.Update(func(s *PostAutomationRunUpsert) {
+		s.UpdateRemoteID()
+	})
+}
+
+// ClearRemoteID clears the value of the "remote_id" field.
+func (u *PostAutomationRunUpsertBulk) ClearRemoteID() *PostAutomationRunUpsertBulk {
+	return u.Update(func(s *PostAutomationRunUpsert) {
+		s.ClearRemoteID()
+	})
+}
+
+// SetAttempts sets the "attempts" field.
+func (u *PostAutomationRunUpsertBulk) SetAttempts(v int) *PostAutomationRunUpsertBulk {
+	return u.Update(func(s *PostAutomationRunUpsert) {
+		s.SetAttempts(v)
+	})
+}
+
+// AddAttempts adds v to the "attempts" field.
+func (u *PostAutomationRunUpsertBulk) AddAttempts(v int) *PostAutomationRunUpsertBulk {
+	return u.Update(func(s *PostAutomationRunUpsert) {
+		s.AddAttempts(v)
+	})
+}
+
+// UpdateAttempts sets the "attempts" field to the value that was provided on create.
+func (u *PostAutomationRunUpsertBulk) UpdateAttempts() *PostAutomationRunUpsertBulk {
+	return u.Update(func(s *PostAutomationRunUpsert) {
+		s.UpdateAttempts()
+	})
+}
+
+// SetFailureCode sets the "failure_code" field.
+func (u *PostAutomationRunUpsertBulk) SetFailureCode(v string) *PostAutomationRunUpsertBulk {
+	return u.Update(func(s *PostAutomationRunUpsert) {
+		s.SetFailureCode(v)
+	})
+}
+
+// UpdateFailureCode sets the "failure_code" field to the value that was provided on create.
+func (u *PostAutomationRunUpsertBulk) UpdateFailureCode() *PostAutomationRunUpsertBulk {
+	return u.Update(func(s *PostAutomationRunUpsert) {
+		s.UpdateFailureCode()
+	})
+}
+
+// ClearFailureCode clears the value of the "failure_code" field.
+func (u *PostAutomationRunUpsertBulk) ClearFailureCode() *PostAutomationRunUpsertBulk {
+	return u.Update(func(s *PostAutomationRunUpsert) {
+		s.ClearFailureCode()
+	})
+}
+
+// SetProviderMessage sets the "provider_message" field.
+func (u *PostAutomationRunUpsertBulk) SetProviderMessage(v string) *PostAutomationRunUpsertBulk {
+	return u.Update(func(s *PostAutomationRunUpsert) {
+		s.SetProviderMessage(v)
+	})
+}
+
+// UpdateProviderMessage sets the "provider_message" field to the value that was provided on create.
+func (u *PostAutomationRunUpsertBulk) UpdateProviderMessage() *PostAutomationRunUpsertBulk {
+	return u.Update(func(s *PostAutomationRunUpsert) {
+		s.UpdateProviderMessage()
+	})
+}
+
+// ClearProviderMessage clears the value of the "provider_message" field.
+func (u *PostAutomationRunUpsertBulk) ClearProviderMessage() *PostAutomationRunUpsertBulk {
+	return u.Update(func(s *PostAutomationRunUpsert) {
+		s.ClearProviderMessage()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *PostAutomationRunUpsertBulk) SetUpdatedAt(v time.Time) *PostAutomationRunUpsertBulk {
+	return u.Update(func(s *PostAutomationRunUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *PostAutomationRunUpsertBulk) UpdateUpdatedAt() *PostAutomationRunUpsertBulk {
+	return u.Update(func(s *PostAutomationRunUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *PostAutomationRunUpsertBulk) Exec(ctx context.Context) error {
+	if u.create.err != nil {
+		return u.create.err
+	}
+	for i, b := range u.create.builders {
+		if len(b.conflict) != 0 {
+			return fmt.Errorf("ent: OnConflict was set for builder %d. Set it on the PostAutomationRunCreateBulk instead", i)
+		}
+	}
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for PostAutomationRunCreateBulk.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *PostAutomationRunUpsertBulk) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
 		panic(err)
 	}
 }

@@ -10,6 +10,7 @@
 import type { LanguageModelMiddleware } from 'ai'
 import type { ModelRole } from '../catalog'
 import { normalizeTokenUsage } from './usage'
+import { tapStreamUsage } from './usage-stream'
 
 /**
  * The logger this middleware needs, injected so tests can observe emissions
@@ -95,6 +96,43 @@ export function createLoggingMiddleware(
         return result
       } catch (error) {
         log.error('ai.model.generate.failed', {
+          role,
+          modelId,
+          durationMs: now() - startedAt,
+          ...describeFailure(error),
+        })
+        throw error
+      }
+    },
+    wrapStream: async ({ doStream }) => {
+      const startedAt = now()
+      try {
+        const result = await doStream()
+        const stream = tapStreamUsage(
+          result.stream as unknown as Parameters<typeof tapStreamUsage>[0],
+          (terminal) => {
+            const usage = normalizeTokenUsage(terminal.usage)
+            const fields = {
+              role,
+              modelId,
+              durationMs: now() - startedAt,
+              outcome: terminal.outcome,
+              ...(terminal.finishReason !== undefined
+                ? { finishReason: terminal.finishReason }
+                : {}),
+              inputTokens: usage.inputTokens,
+              outputTokens: usage.outputTokens,
+            }
+            if (terminal.outcome === 'finish') {
+              log.debug('ai.model.stream', fields)
+            } else {
+              log.error('ai.model.stream.failed', fields)
+            }
+          }
+        )
+        return { ...result, stream: stream as unknown as typeof result.stream }
+      } catch (error) {
+        log.error('ai.model.stream.failed', {
           role,
           modelId,
           durationMs: now() - startedAt,

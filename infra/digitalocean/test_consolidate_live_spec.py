@@ -495,6 +495,41 @@ class ConsolidateLiveSpecTest(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "PLATFORM_DOCSYNC_URL"):
                 cutover.consolidate(live, self.digest, dict(secrets, PLATFORM_DOCSYNC_URL=bad_url))
 
+    def test_sets_production_node_env_and_optional_ai_capture_secrets(self):
+        secrets = self.deployment_secrets()
+        ai_keys = {
+            "PLATFORM_AI_MODEL_FAST": "anthropic/claude-haiku-5.5",
+            "PLATFORM_AI_MODEL_DRAFTING": "anthropic/claude-sonnet-5.5",
+            "PLATFORM_AI_MODEL_DEEP": "anthropic/claude-sonnet-5.5",
+            "PLATFORM_AI_MODEL_NANO": "anthropic/claude-haiku-5.5",
+            "PLATFORM_AI_KEY_ENCRYPTION_KEY": "ai-enc-key",
+            "PLATFORM_AI_KEY_ENCRYPTION_KEY_PREVIOUS": "ai-enc-prev",
+            "PLATFORM_CAPTURE_AGENT_URL": "https://capture-agent.example.com",
+            "PLATFORM_CAPTURE_AGENT_TOKEN": "agent-tok",
+            "PLATFORM_CAPTURE_DEFAULT_RUNTIME": "browserbase",
+            "PLATFORM_CAPTURE_BROWSERBASE_API_URL": "https://api.browserbase.com",
+            "DCR_VERIFIED_DOMAINS": "claude.ai,chatgpt.com",
+            "OPENAI_APP_CHALLENGE": "challenge-token",
+        }
+        spec = cutover.consolidate(self.base, self.digest, {**secrets, **ai_keys})
+        backend = next(item for item in spec["services"] if item["name"] == "screenshot-studio-backend")
+        web = next(item for item in spec["services"] if item["name"] == "web")
+        envs = {item["key"]: item for item in backend["envs"]}
+        web_keys = {item["key"] for item in web["envs"]}
+        self.assertEqual(envs["NODE_ENV"]["value"], "production")
+        self.assertEqual(envs["TENANT_NODE_ENV"]["value"], "production")
+        for key, value in ai_keys.items():
+            self.assertEqual(envs["TENANT_" + key]["value"], value)
+            self.assertEqual(envs["TENANT_" + key]["type"], "SECRET")
+            self.assertNotIn(key, web_keys)
+            self.assertNotIn("TENANT_" + key, web_keys)
+        # Removing optional AI keys from Infisical removes them cleanly.
+        stripped = cutover.consolidate(spec, self.digest, secrets)
+        stripped_backend = next(item for item in stripped["services"] if item["name"] == "screenshot-studio-backend")
+        stripped_keys = {item["key"] for item in stripped_backend["envs"]}
+        for key in ai_keys:
+            self.assertNotIn("TENANT_" + key, stripped_keys)
+
 
 if __name__ == "__main__":
     unittest.main()

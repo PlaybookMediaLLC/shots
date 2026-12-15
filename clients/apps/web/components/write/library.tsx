@@ -60,7 +60,7 @@ import { Input } from '@/components/ui/input'
 import { CHANNEL_META, ChannelIcon } from '@/components/drafts/channel-meta'
 import { openBrandSettings } from '@/components/drafts/DraftSettingsDrawer'
 import { LocalTime, useHydrated } from '@/components/drafts/local-time'
-import { draftsApi } from '@/lib/content-drafts/client'
+import { draftsApi, type DraftWire } from '@/lib/content-drafts/client'
 import { listedAttention, postState, stateLabel } from '@/lib/content-drafts/post-status'
 import {
   channelForPlatform,
@@ -1496,7 +1496,9 @@ export function DraftRowMenu({ draft, onSelect }: { draft: LibraryDraft; onSelec
               <DropdownMenuSeparator />
               {draft.status === 'archived' ? (
                 <DropdownMenuItem
-                  onSelect={() =>
+                  onSelect={() => {
+                    if (draft.id === activeId && archiveRef.current)
+                      return void archiveRef.current('draft')
                     void act(async () => {
                       const current = await draftsApi.get(draft.id)
                       await draftsApi.save(draft.id, {
@@ -1504,7 +1506,7 @@ export function DraftRowMenu({ draft, onSelect }: { draft: LibraryDraft; onSelec
                         status: 'draft',
                       })
                     }, 'Restored from archive.')
-                  }
+                  }}
                 >
                   Restore draft
                 </DropdownMenuItem>
@@ -1648,7 +1650,8 @@ export function BulkBar({
   selected: string[]
 }) {
   const router = useWriteRouter()
-  const { activeId, beforeLeaveRef, canEdit, data, hideDraft, canPublish } = useWrite()
+  const { activeId, beforeLeaveRef, canEdit, data, hideDraft, canPublish, syncActiveRef } =
+    useWrite()
   const [scheduling, setScheduling] = React.useState(openScheduler && canPublish)
   const [confirm, setConfirm] = React.useState(false)
   const [progress, setProgress] = React.useState<number | null>(null)
@@ -1666,10 +1669,16 @@ export function BulkBar({
     let failed = 0
     for (const id of selected) {
       try {
-        await work(id)
+        const result = await work(id)
         if (label === 'Deleted') {
           hideDraft(id)
           if (id === activeId) removedActive = true
+        } else if (id === activeId) {
+          const saved =
+            result && typeof result === 'object' && 'version' in result && 'id' in result
+              ? (result as DraftWire)
+              : undefined
+          await syncActiveRef.current?.(saved)
         }
       } catch {
         failed += 1
@@ -1992,6 +2001,7 @@ export function QueueList() {
       <QueueWarnings onSelect={setPicked} warnings={warnings} />
       {chosen.length > 0 ? (
         <QueueBulkBar
+          allRows={data.queue}
           onDone={() => {
             setPicked([])
             router.refresh()

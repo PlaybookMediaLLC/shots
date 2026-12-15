@@ -9,6 +9,8 @@ import (
 	"fmt"
 	"time"
 
+	"entgo.io/ent/dialect"
+	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/releasedocument"
@@ -19,6 +21,7 @@ type ReleaseDocumentCreate struct {
 	config
 	mutation *ReleaseDocumentMutation
 	hooks    []Hook
+	conflict []sql.ConflictOption
 }
 
 // SetOrganizationID sets the "organization_id" field.
@@ -134,7 +137,9 @@ func (_c *ReleaseDocumentCreate) Mutation() *ReleaseDocumentMutation {
 
 // Save creates the ReleaseDocument in the database.
 func (_c *ReleaseDocumentCreate) Save(ctx context.Context) (*ReleaseDocument, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -161,19 +166,26 @@ func (_c *ReleaseDocumentCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *ReleaseDocumentCreate) defaults() {
+func (_c *ReleaseDocumentCreate) defaults() error {
 	if _, ok := _c.mutation.Status(); !ok {
 		v := releasedocument.DefaultStatus
 		_c.mutation.SetStatus(v)
 	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if releasedocument.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized releasedocument.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := releasedocument.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
 	if _, ok := _c.mutation.UpdatedAt(); !ok {
+		if releasedocument.DefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized releasedocument.DefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := releasedocument.DefaultUpdatedAt()
 		_c.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -238,6 +250,7 @@ func (_c *ReleaseDocumentCreate) createSpec() (*ReleaseDocument, *sqlgraph.Creat
 		_node = &ReleaseDocument{config: _c.config}
 		_spec = sqlgraph.NewCreateSpec(releasedocument.Table, sqlgraph.NewFieldSpec(releasedocument.FieldID, field.TypeString))
 	)
+	_spec.OnConflict = _c.conflict
 	if id, ok := _c.mutation.ID(); ok {
 		_node.ID = id
 		_spec.ID.Value = id
@@ -285,11 +298,377 @@ func (_c *ReleaseDocumentCreate) createSpec() (*ReleaseDocument, *sqlgraph.Creat
 	return _node, _spec
 }
 
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.ReleaseDocument.Create().
+//		SetOrganizationID(v).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.ReleaseDocumentUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *ReleaseDocumentCreate) OnConflict(opts ...sql.ConflictOption) *ReleaseDocumentUpsertOne {
+	_c.conflict = opts
+	return &ReleaseDocumentUpsertOne{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.ReleaseDocument.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *ReleaseDocumentCreate) OnConflictColumns(columns ...string) *ReleaseDocumentUpsertOne {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &ReleaseDocumentUpsertOne{
+		create: _c,
+	}
+}
+
+type (
+	// ReleaseDocumentUpsertOne is the builder for "upsert"-ing
+	//  one ReleaseDocument node.
+	ReleaseDocumentUpsertOne struct {
+		create *ReleaseDocumentCreate
+	}
+
+	// ReleaseDocumentUpsert is the "OnConflict" setter.
+	ReleaseDocumentUpsert struct {
+		*sql.UpdateSet
+	}
+)
+
+// SetRevision sets the "revision" field.
+func (u *ReleaseDocumentUpsert) SetRevision(v int) *ReleaseDocumentUpsert {
+	u.Set(releasedocument.FieldRevision, v)
+	return u
+}
+
+// UpdateRevision sets the "revision" field to the value that was provided on create.
+func (u *ReleaseDocumentUpsert) UpdateRevision() *ReleaseDocumentUpsert {
+	u.SetExcluded(releasedocument.FieldRevision)
+	return u
+}
+
+// AddRevision adds v to the "revision" field.
+func (u *ReleaseDocumentUpsert) AddRevision(v int) *ReleaseDocumentUpsert {
+	u.Add(releasedocument.FieldRevision, v)
+	return u
+}
+
+// SetFrontMatter sets the "front_matter" field.
+func (u *ReleaseDocumentUpsert) SetFrontMatter(v json.RawMessage) *ReleaseDocumentUpsert {
+	u.Set(releasedocument.FieldFrontMatter, v)
+	return u
+}
+
+// UpdateFrontMatter sets the "front_matter" field to the value that was provided on create.
+func (u *ReleaseDocumentUpsert) UpdateFrontMatter() *ReleaseDocumentUpsert {
+	u.SetExcluded(releasedocument.FieldFrontMatter)
+	return u
+}
+
+// SetBodyMarkdown sets the "body_markdown" field.
+func (u *ReleaseDocumentUpsert) SetBodyMarkdown(v string) *ReleaseDocumentUpsert {
+	u.Set(releasedocument.FieldBodyMarkdown, v)
+	return u
+}
+
+// UpdateBodyMarkdown sets the "body_markdown" field to the value that was provided on create.
+func (u *ReleaseDocumentUpsert) UpdateBodyMarkdown() *ReleaseDocumentUpsert {
+	u.SetExcluded(releasedocument.FieldBodyMarkdown)
+	return u
+}
+
+// SetStatus sets the "status" field.
+func (u *ReleaseDocumentUpsert) SetStatus(v releasedocument.Status) *ReleaseDocumentUpsert {
+	u.Set(releasedocument.FieldStatus, v)
+	return u
+}
+
+// UpdateStatus sets the "status" field to the value that was provided on create.
+func (u *ReleaseDocumentUpsert) UpdateStatus() *ReleaseDocumentUpsert {
+	u.SetExcluded(releasedocument.FieldStatus)
+	return u
+}
+
+// SetApprovedByUserID sets the "approved_by_user_id" field.
+func (u *ReleaseDocumentUpsert) SetApprovedByUserID(v string) *ReleaseDocumentUpsert {
+	u.Set(releasedocument.FieldApprovedByUserID, v)
+	return u
+}
+
+// UpdateApprovedByUserID sets the "approved_by_user_id" field to the value that was provided on create.
+func (u *ReleaseDocumentUpsert) UpdateApprovedByUserID() *ReleaseDocumentUpsert {
+	u.SetExcluded(releasedocument.FieldApprovedByUserID)
+	return u
+}
+
+// ClearApprovedByUserID clears the value of the "approved_by_user_id" field.
+func (u *ReleaseDocumentUpsert) ClearApprovedByUserID() *ReleaseDocumentUpsert {
+	u.SetNull(releasedocument.FieldApprovedByUserID)
+	return u
+}
+
+// SetApprovedAt sets the "approved_at" field.
+func (u *ReleaseDocumentUpsert) SetApprovedAt(v time.Time) *ReleaseDocumentUpsert {
+	u.Set(releasedocument.FieldApprovedAt, v)
+	return u
+}
+
+// UpdateApprovedAt sets the "approved_at" field to the value that was provided on create.
+func (u *ReleaseDocumentUpsert) UpdateApprovedAt() *ReleaseDocumentUpsert {
+	u.SetExcluded(releasedocument.FieldApprovedAt)
+	return u
+}
+
+// ClearApprovedAt clears the value of the "approved_at" field.
+func (u *ReleaseDocumentUpsert) ClearApprovedAt() *ReleaseDocumentUpsert {
+	u.SetNull(releasedocument.FieldApprovedAt)
+	return u
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *ReleaseDocumentUpsert) SetUpdatedAt(v time.Time) *ReleaseDocumentUpsert {
+	u.Set(releasedocument.FieldUpdatedAt, v)
+	return u
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *ReleaseDocumentUpsert) UpdateUpdatedAt() *ReleaseDocumentUpsert {
+	u.SetExcluded(releasedocument.FieldUpdatedAt)
+	return u
+}
+
+// UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
+// Using this option is equivalent to using:
+//
+//	client.ReleaseDocument.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(releasedocument.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *ReleaseDocumentUpsertOne) UpdateNewValues() *ReleaseDocumentUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		if _, exists := u.create.mutation.ID(); exists {
+			s.SetIgnore(releasedocument.FieldID)
+		}
+		if _, exists := u.create.mutation.OrganizationID(); exists {
+			s.SetIgnore(releasedocument.FieldOrganizationID)
+		}
+		if _, exists := u.create.mutation.ReleaseID(); exists {
+			s.SetIgnore(releasedocument.FieldReleaseID)
+		}
+		if _, exists := u.create.mutation.CreatedAt(); exists {
+			s.SetIgnore(releasedocument.FieldCreatedAt)
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.ReleaseDocument.Create().
+//	    OnConflict(sql.ResolveWithIgnore()).
+//	    Exec(ctx)
+func (u *ReleaseDocumentUpsertOne) Ignore() *ReleaseDocumentUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *ReleaseDocumentUpsertOne) DoNothing() *ReleaseDocumentUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the ReleaseDocumentCreate.OnConflict
+// documentation for more info.
+func (u *ReleaseDocumentUpsertOne) Update(set func(*ReleaseDocumentUpsert)) *ReleaseDocumentUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&ReleaseDocumentUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetRevision sets the "revision" field.
+func (u *ReleaseDocumentUpsertOne) SetRevision(v int) *ReleaseDocumentUpsertOne {
+	return u.Update(func(s *ReleaseDocumentUpsert) {
+		s.SetRevision(v)
+	})
+}
+
+// AddRevision adds v to the "revision" field.
+func (u *ReleaseDocumentUpsertOne) AddRevision(v int) *ReleaseDocumentUpsertOne {
+	return u.Update(func(s *ReleaseDocumentUpsert) {
+		s.AddRevision(v)
+	})
+}
+
+// UpdateRevision sets the "revision" field to the value that was provided on create.
+func (u *ReleaseDocumentUpsertOne) UpdateRevision() *ReleaseDocumentUpsertOne {
+	return u.Update(func(s *ReleaseDocumentUpsert) {
+		s.UpdateRevision()
+	})
+}
+
+// SetFrontMatter sets the "front_matter" field.
+func (u *ReleaseDocumentUpsertOne) SetFrontMatter(v json.RawMessage) *ReleaseDocumentUpsertOne {
+	return u.Update(func(s *ReleaseDocumentUpsert) {
+		s.SetFrontMatter(v)
+	})
+}
+
+// UpdateFrontMatter sets the "front_matter" field to the value that was provided on create.
+func (u *ReleaseDocumentUpsertOne) UpdateFrontMatter() *ReleaseDocumentUpsertOne {
+	return u.Update(func(s *ReleaseDocumentUpsert) {
+		s.UpdateFrontMatter()
+	})
+}
+
+// SetBodyMarkdown sets the "body_markdown" field.
+func (u *ReleaseDocumentUpsertOne) SetBodyMarkdown(v string) *ReleaseDocumentUpsertOne {
+	return u.Update(func(s *ReleaseDocumentUpsert) {
+		s.SetBodyMarkdown(v)
+	})
+}
+
+// UpdateBodyMarkdown sets the "body_markdown" field to the value that was provided on create.
+func (u *ReleaseDocumentUpsertOne) UpdateBodyMarkdown() *ReleaseDocumentUpsertOne {
+	return u.Update(func(s *ReleaseDocumentUpsert) {
+		s.UpdateBodyMarkdown()
+	})
+}
+
+// SetStatus sets the "status" field.
+func (u *ReleaseDocumentUpsertOne) SetStatus(v releasedocument.Status) *ReleaseDocumentUpsertOne {
+	return u.Update(func(s *ReleaseDocumentUpsert) {
+		s.SetStatus(v)
+	})
+}
+
+// UpdateStatus sets the "status" field to the value that was provided on create.
+func (u *ReleaseDocumentUpsertOne) UpdateStatus() *ReleaseDocumentUpsertOne {
+	return u.Update(func(s *ReleaseDocumentUpsert) {
+		s.UpdateStatus()
+	})
+}
+
+// SetApprovedByUserID sets the "approved_by_user_id" field.
+func (u *ReleaseDocumentUpsertOne) SetApprovedByUserID(v string) *ReleaseDocumentUpsertOne {
+	return u.Update(func(s *ReleaseDocumentUpsert) {
+		s.SetApprovedByUserID(v)
+	})
+}
+
+// UpdateApprovedByUserID sets the "approved_by_user_id" field to the value that was provided on create.
+func (u *ReleaseDocumentUpsertOne) UpdateApprovedByUserID() *ReleaseDocumentUpsertOne {
+	return u.Update(func(s *ReleaseDocumentUpsert) {
+		s.UpdateApprovedByUserID()
+	})
+}
+
+// ClearApprovedByUserID clears the value of the "approved_by_user_id" field.
+func (u *ReleaseDocumentUpsertOne) ClearApprovedByUserID() *ReleaseDocumentUpsertOne {
+	return u.Update(func(s *ReleaseDocumentUpsert) {
+		s.ClearApprovedByUserID()
+	})
+}
+
+// SetApprovedAt sets the "approved_at" field.
+func (u *ReleaseDocumentUpsertOne) SetApprovedAt(v time.Time) *ReleaseDocumentUpsertOne {
+	return u.Update(func(s *ReleaseDocumentUpsert) {
+		s.SetApprovedAt(v)
+	})
+}
+
+// UpdateApprovedAt sets the "approved_at" field to the value that was provided on create.
+func (u *ReleaseDocumentUpsertOne) UpdateApprovedAt() *ReleaseDocumentUpsertOne {
+	return u.Update(func(s *ReleaseDocumentUpsert) {
+		s.UpdateApprovedAt()
+	})
+}
+
+// ClearApprovedAt clears the value of the "approved_at" field.
+func (u *ReleaseDocumentUpsertOne) ClearApprovedAt() *ReleaseDocumentUpsertOne {
+	return u.Update(func(s *ReleaseDocumentUpsert) {
+		s.ClearApprovedAt()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *ReleaseDocumentUpsertOne) SetUpdatedAt(v time.Time) *ReleaseDocumentUpsertOne {
+	return u.Update(func(s *ReleaseDocumentUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *ReleaseDocumentUpsertOne) UpdateUpdatedAt() *ReleaseDocumentUpsertOne {
+	return u.Update(func(s *ReleaseDocumentUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *ReleaseDocumentUpsertOne) Exec(ctx context.Context) error {
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for ReleaseDocumentCreate.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *ReleaseDocumentUpsertOne) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// Exec executes the UPSERT query and returns the inserted/updated ID.
+func (u *ReleaseDocumentUpsertOne) ID(ctx context.Context) (id string, err error) {
+	if u.create.driver.Dialect() == dialect.MySQL {
+		// In case of "ON CONFLICT", there is no way to get back non-numeric ID
+		// fields from the database since MySQL does not support the RETURNING clause.
+		return id, errors.New("ent: ReleaseDocumentUpsertOne.ID is not supported by MySQL driver. Use ReleaseDocumentUpsertOne.Exec instead")
+	}
+	node, err := u.create.Save(ctx)
+	if err != nil {
+		return id, err
+	}
+	return node.ID, nil
+}
+
+// IDX is like ID, but panics if an error occurs.
+func (u *ReleaseDocumentUpsertOne) IDX(ctx context.Context) string {
+	id, err := u.ID(ctx)
+	if err != nil {
+		panic(err)
+	}
+	return id
+}
+
 // ReleaseDocumentCreateBulk is the builder for creating many ReleaseDocument entities in bulk.
 type ReleaseDocumentCreateBulk struct {
 	config
 	err      error
 	builders []*ReleaseDocumentCreate
+	conflict []sql.ConflictOption
 }
 
 // Save creates the ReleaseDocument entities in the database.
@@ -319,6 +698,7 @@ func (_c *ReleaseDocumentCreateBulk) Save(ctx context.Context) ([]*ReleaseDocume
 					_, err = mutators[i+1].Mutate(root, _c.builders[i+1].mutation)
 				} else {
 					spec := &sqlgraph.BatchCreateSpec{Nodes: specs}
+					spec.OnConflict = _c.conflict
 					// Invoke the actual operation on the latest mutation in the chain.
 					if err = sqlgraph.BatchCreate(ctx, _c.driver, spec); err != nil {
 						if sqlgraph.IsConstraintError(err) {
@@ -365,6 +745,248 @@ func (_c *ReleaseDocumentCreateBulk) Exec(ctx context.Context) error {
 // ExecX is like Exec, but panics if an error occurs.
 func (_c *ReleaseDocumentCreateBulk) ExecX(ctx context.Context) {
 	if err := _c.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.ReleaseDocument.CreateBulk(builders...).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.ReleaseDocumentUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *ReleaseDocumentCreateBulk) OnConflict(opts ...sql.ConflictOption) *ReleaseDocumentUpsertBulk {
+	_c.conflict = opts
+	return &ReleaseDocumentUpsertBulk{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.ReleaseDocument.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *ReleaseDocumentCreateBulk) OnConflictColumns(columns ...string) *ReleaseDocumentUpsertBulk {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &ReleaseDocumentUpsertBulk{
+		create: _c,
+	}
+}
+
+// ReleaseDocumentUpsertBulk is the builder for "upsert"-ing
+// a bulk of ReleaseDocument nodes.
+type ReleaseDocumentUpsertBulk struct {
+	create *ReleaseDocumentCreateBulk
+}
+
+// UpdateNewValues updates the mutable fields using the new values that
+// were set on create. Using this option is equivalent to using:
+//
+//	client.ReleaseDocument.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(releasedocument.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *ReleaseDocumentUpsertBulk) UpdateNewValues() *ReleaseDocumentUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		for _, b := range u.create.builders {
+			if _, exists := b.mutation.ID(); exists {
+				s.SetIgnore(releasedocument.FieldID)
+			}
+			if _, exists := b.mutation.OrganizationID(); exists {
+				s.SetIgnore(releasedocument.FieldOrganizationID)
+			}
+			if _, exists := b.mutation.ReleaseID(); exists {
+				s.SetIgnore(releasedocument.FieldReleaseID)
+			}
+			if _, exists := b.mutation.CreatedAt(); exists {
+				s.SetIgnore(releasedocument.FieldCreatedAt)
+			}
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.ReleaseDocument.Create().
+//		OnConflict(sql.ResolveWithIgnore()).
+//		Exec(ctx)
+func (u *ReleaseDocumentUpsertBulk) Ignore() *ReleaseDocumentUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *ReleaseDocumentUpsertBulk) DoNothing() *ReleaseDocumentUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the ReleaseDocumentCreateBulk.OnConflict
+// documentation for more info.
+func (u *ReleaseDocumentUpsertBulk) Update(set func(*ReleaseDocumentUpsert)) *ReleaseDocumentUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&ReleaseDocumentUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetRevision sets the "revision" field.
+func (u *ReleaseDocumentUpsertBulk) SetRevision(v int) *ReleaseDocumentUpsertBulk {
+	return u.Update(func(s *ReleaseDocumentUpsert) {
+		s.SetRevision(v)
+	})
+}
+
+// AddRevision adds v to the "revision" field.
+func (u *ReleaseDocumentUpsertBulk) AddRevision(v int) *ReleaseDocumentUpsertBulk {
+	return u.Update(func(s *ReleaseDocumentUpsert) {
+		s.AddRevision(v)
+	})
+}
+
+// UpdateRevision sets the "revision" field to the value that was provided on create.
+func (u *ReleaseDocumentUpsertBulk) UpdateRevision() *ReleaseDocumentUpsertBulk {
+	return u.Update(func(s *ReleaseDocumentUpsert) {
+		s.UpdateRevision()
+	})
+}
+
+// SetFrontMatter sets the "front_matter" field.
+func (u *ReleaseDocumentUpsertBulk) SetFrontMatter(v json.RawMessage) *ReleaseDocumentUpsertBulk {
+	return u.Update(func(s *ReleaseDocumentUpsert) {
+		s.SetFrontMatter(v)
+	})
+}
+
+// UpdateFrontMatter sets the "front_matter" field to the value that was provided on create.
+func (u *ReleaseDocumentUpsertBulk) UpdateFrontMatter() *ReleaseDocumentUpsertBulk {
+	return u.Update(func(s *ReleaseDocumentUpsert) {
+		s.UpdateFrontMatter()
+	})
+}
+
+// SetBodyMarkdown sets the "body_markdown" field.
+func (u *ReleaseDocumentUpsertBulk) SetBodyMarkdown(v string) *ReleaseDocumentUpsertBulk {
+	return u.Update(func(s *ReleaseDocumentUpsert) {
+		s.SetBodyMarkdown(v)
+	})
+}
+
+// UpdateBodyMarkdown sets the "body_markdown" field to the value that was provided on create.
+func (u *ReleaseDocumentUpsertBulk) UpdateBodyMarkdown() *ReleaseDocumentUpsertBulk {
+	return u.Update(func(s *ReleaseDocumentUpsert) {
+		s.UpdateBodyMarkdown()
+	})
+}
+
+// SetStatus sets the "status" field.
+func (u *ReleaseDocumentUpsertBulk) SetStatus(v releasedocument.Status) *ReleaseDocumentUpsertBulk {
+	return u.Update(func(s *ReleaseDocumentUpsert) {
+		s.SetStatus(v)
+	})
+}
+
+// UpdateStatus sets the "status" field to the value that was provided on create.
+func (u *ReleaseDocumentUpsertBulk) UpdateStatus() *ReleaseDocumentUpsertBulk {
+	return u.Update(func(s *ReleaseDocumentUpsert) {
+		s.UpdateStatus()
+	})
+}
+
+// SetApprovedByUserID sets the "approved_by_user_id" field.
+func (u *ReleaseDocumentUpsertBulk) SetApprovedByUserID(v string) *ReleaseDocumentUpsertBulk {
+	return u.Update(func(s *ReleaseDocumentUpsert) {
+		s.SetApprovedByUserID(v)
+	})
+}
+
+// UpdateApprovedByUserID sets the "approved_by_user_id" field to the value that was provided on create.
+func (u *ReleaseDocumentUpsertBulk) UpdateApprovedByUserID() *ReleaseDocumentUpsertBulk {
+	return u.Update(func(s *ReleaseDocumentUpsert) {
+		s.UpdateApprovedByUserID()
+	})
+}
+
+// ClearApprovedByUserID clears the value of the "approved_by_user_id" field.
+func (u *ReleaseDocumentUpsertBulk) ClearApprovedByUserID() *ReleaseDocumentUpsertBulk {
+	return u.Update(func(s *ReleaseDocumentUpsert) {
+		s.ClearApprovedByUserID()
+	})
+}
+
+// SetApprovedAt sets the "approved_at" field.
+func (u *ReleaseDocumentUpsertBulk) SetApprovedAt(v time.Time) *ReleaseDocumentUpsertBulk {
+	return u.Update(func(s *ReleaseDocumentUpsert) {
+		s.SetApprovedAt(v)
+	})
+}
+
+// UpdateApprovedAt sets the "approved_at" field to the value that was provided on create.
+func (u *ReleaseDocumentUpsertBulk) UpdateApprovedAt() *ReleaseDocumentUpsertBulk {
+	return u.Update(func(s *ReleaseDocumentUpsert) {
+		s.UpdateApprovedAt()
+	})
+}
+
+// ClearApprovedAt clears the value of the "approved_at" field.
+func (u *ReleaseDocumentUpsertBulk) ClearApprovedAt() *ReleaseDocumentUpsertBulk {
+	return u.Update(func(s *ReleaseDocumentUpsert) {
+		s.ClearApprovedAt()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *ReleaseDocumentUpsertBulk) SetUpdatedAt(v time.Time) *ReleaseDocumentUpsertBulk {
+	return u.Update(func(s *ReleaseDocumentUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *ReleaseDocumentUpsertBulk) UpdateUpdatedAt() *ReleaseDocumentUpsertBulk {
+	return u.Update(func(s *ReleaseDocumentUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *ReleaseDocumentUpsertBulk) Exec(ctx context.Context) error {
+	if u.create.err != nil {
+		return u.create.err
+	}
+	for i, b := range u.create.builders {
+		if len(b.conflict) != 0 {
+			return fmt.Errorf("ent: OnConflict was set for builder %d. Set it on the ReleaseDocumentCreateBulk instead", i)
+		}
+	}
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for ReleaseDocumentCreateBulk.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *ReleaseDocumentUpsertBulk) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
 		panic(err)
 	}
 }

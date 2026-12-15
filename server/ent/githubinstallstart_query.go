@@ -4,10 +4,12 @@ package ent
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"math"
 
 	"entgo.io/ent"
+	"entgo.io/ent/dialect"
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
@@ -22,6 +24,8 @@ type GitHubInstallStartQuery struct {
 	order      []githubinstallstart.OrderOption
 	inters     []Interceptor
 	predicates []predicate.GitHubInstallStart
+	loadTotal  []func(context.Context, []*GitHubInstallStart) error
+	modifiers  []func(*sql.Selector)
 	// intermediate query (i.e. traversal path).
 	sql  *sql.Selector
 	path func(context.Context) (*sql.Selector, error)
@@ -251,8 +255,9 @@ func (_q *GitHubInstallStartQuery) Clone() *GitHubInstallStartQuery {
 		inters:     append([]Interceptor{}, _q.inters...),
 		predicates: append([]predicate.GitHubInstallStart{}, _q.predicates...),
 		// clone intermediate query.
-		sql:  _q.sql.Clone(),
-		path: _q.path,
+		sql:       _q.sql.Clone(),
+		path:      _q.path,
+		modifiers: append([]func(*sql.Selector){}, _q.modifiers...),
 	}
 }
 
@@ -327,6 +332,12 @@ func (_q *GitHubInstallStartQuery) prepareQuery(ctx context.Context) error {
 		}
 		_q.sql = prev
 	}
+	if githubinstallstart.Policy == nil {
+		return errors.New("ent: uninitialized githubinstallstart.Policy (forgotten import ent/runtime?)")
+	}
+	if err := githubinstallstart.Policy.EvalQuery(ctx, _q); err != nil {
+		return err
+	}
 	return nil
 }
 
@@ -343,6 +354,9 @@ func (_q *GitHubInstallStartQuery) sqlAll(ctx context.Context, hooks ...queryHoo
 		nodes = append(nodes, node)
 		return node.assignValues(columns, values)
 	}
+	if len(_q.modifiers) > 0 {
+		_spec.Modifiers = _q.modifiers
+	}
 	for i := range hooks {
 		hooks[i](ctx, _spec)
 	}
@@ -352,11 +366,19 @@ func (_q *GitHubInstallStartQuery) sqlAll(ctx context.Context, hooks ...queryHoo
 	if len(nodes) == 0 {
 		return nodes, nil
 	}
+	for i := range _q.loadTotal {
+		if err := _q.loadTotal[i](ctx, nodes); err != nil {
+			return nil, err
+		}
+	}
 	return nodes, nil
 }
 
 func (_q *GitHubInstallStartQuery) sqlCount(ctx context.Context) (int, error) {
 	_spec := _q.querySpec()
+	if len(_q.modifiers) > 0 {
+		_spec.Modifiers = _q.modifiers
+	}
 	_spec.Node.Columns = _q.ctx.Fields
 	if len(_q.ctx.Fields) > 0 {
 		_spec.Unique = _q.ctx.Unique != nil && *_q.ctx.Unique
@@ -419,6 +441,9 @@ func (_q *GitHubInstallStartQuery) sqlQuery(ctx context.Context) *sql.Selector {
 	if _q.ctx.Unique != nil && *_q.ctx.Unique {
 		selector.Distinct()
 	}
+	for _, m := range _q.modifiers {
+		m(selector)
+	}
 	for _, p := range _q.predicates {
 		p(selector)
 	}
@@ -434,6 +459,38 @@ func (_q *GitHubInstallStartQuery) sqlQuery(ctx context.Context) *sql.Selector {
 		selector.Limit(*limit)
 	}
 	return selector
+}
+
+// ForUpdate locks the selected rows against concurrent updates, and prevent them from being
+// updated, deleted or "selected ... for update" by other sessions, until the transaction is
+// either committed or rolled-back.
+func (_q *GitHubInstallStartQuery) ForUpdate(opts ...sql.LockOption) *GitHubInstallStartQuery {
+	if _q.driver.Dialect() == dialect.Postgres {
+		_q.Unique(false)
+	}
+	_q.modifiers = append(_q.modifiers, func(s *sql.Selector) {
+		s.ForUpdate(opts...)
+	})
+	return _q
+}
+
+// ForShare behaves similarly to ForUpdate, except that it acquires a shared mode lock
+// on any rows that are read. Other sessions can read the rows, but cannot modify them
+// until your transaction commits.
+func (_q *GitHubInstallStartQuery) ForShare(opts ...sql.LockOption) *GitHubInstallStartQuery {
+	if _q.driver.Dialect() == dialect.Postgres {
+		_q.Unique(false)
+	}
+	_q.modifiers = append(_q.modifiers, func(s *sql.Selector) {
+		s.ForShare(opts...)
+	})
+	return _q
+}
+
+// Modify adds a query modifier for attaching custom logic to queries.
+func (_q *GitHubInstallStartQuery) Modify(modifiers ...func(s *sql.Selector)) *GitHubInstallStartSelect {
+	_q.modifiers = append(_q.modifiers, modifiers...)
+	return _q.Select()
 }
 
 // GitHubInstallStartGroupBy is the group-by builder for GitHubInstallStart entities.
@@ -524,4 +581,10 @@ func (_s *GitHubInstallStartSelect) sqlScan(ctx context.Context, root *GitHubIns
 	}
 	defer rows.Close()
 	return sql.ScanSlice(rows, v)
+}
+
+// Modify adds a query modifier for attaching custom logic to queries.
+func (_s *GitHubInstallStartSelect) Modify(modifiers ...func(s *sql.Selector)) *GitHubInstallStartSelect {
+	_s.modifiers = append(_s.modifiers, modifiers...)
+	return _s
 }

@@ -70,6 +70,7 @@ const MaxReleaseNotesRunes = 50_000
 // GetWebhookSource is facade-only: it runs before the webhook signature, and
 // therefore the tenant, is established.
 func (c *Configuration) GetWebhookSource(ctx context.Context, sourceAppID string) (*WebhookSource, error) {
+	ctx = withSystemViewer(ctx, "webhook:get-source")
 	row, err := c.client.SourceApp.Query().Where(sourceapp.ID(sourceAppID), sourceapp.StatusEQ(sourceapp.StatusACTIVE)).Only(ctx)
 	if ent.IsNotFound(err) {
 		return nil, publishing.ErrNotFound
@@ -109,6 +110,7 @@ func ignoresAuthor(source *ent.SourceApp, login string) bool {
 // the source's collected changes, its outbox event, and the audit record in
 // one transaction; a replayed event returns the release it created.
 func (c *Configuration) IngestSourceRelease(ctx context.Context, actor Actor, input IngestSourceReleaseInput) (*SourceReleaseIngest, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if actor.Kind != "webhook" && !(actor.Kind == "service" && input.automationAssociation != nil) {
 		return nil, publishing.ErrForbidden
 	}
@@ -326,6 +328,7 @@ const MaxChangeBodyRunes = 10_000
 // release takes it. Each PR is collected once per source; a redelivery
 // returns the change it created.
 func (c *Configuration) CollectSourceChange(ctx context.Context, actor Actor, input CollectSourceChangeInput) (*SourceChangeCollect, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if actor.Kind != "webhook" {
 		return nil, publishing.ErrForbidden
 	}
@@ -427,6 +430,7 @@ type DeploymentIngest struct {
 // compares to what the source ran before; capturing the product it shipped
 // is the worker's job.
 func (c *Configuration) IngestDeployment(ctx context.Context, actor Actor, input IngestDeploymentInput) (*DeploymentIngest, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if actor.Kind != "webhook" {
 		return nil, publishing.ErrForbidden
 	}

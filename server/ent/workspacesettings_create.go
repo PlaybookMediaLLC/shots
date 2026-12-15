@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"time"
 
+	"entgo.io/ent/dialect"
+	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/workspacesettings"
@@ -18,6 +20,7 @@ type WorkspaceSettingsCreate struct {
 	config
 	mutation *WorkspaceSettingsMutation
 	hooks    []Hook
+	conflict []sql.ConflictOption
 }
 
 // SetDescription sets the "description" field.
@@ -227,7 +230,9 @@ func (_c *WorkspaceSettingsCreate) Mutation() *WorkspaceSettingsMutation {
 
 // Save creates the WorkspaceSettings in the database.
 func (_c *WorkspaceSettingsCreate) Save(ctx context.Context) (*WorkspaceSettings, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -254,7 +259,7 @@ func (_c *WorkspaceSettingsCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *WorkspaceSettingsCreate) defaults() {
+func (_c *WorkspaceSettingsCreate) defaults() error {
 	if _, ok := _c.mutation.Locale(); !ok {
 		v := workspacesettings.DefaultLocale
 		_c.mutation.SetLocale(v)
@@ -284,13 +289,20 @@ func (_c *WorkspaceSettingsCreate) defaults() {
 		_c.mutation.SetDisabledExperiments(v)
 	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if workspacesettings.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized workspacesettings.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := workspacesettings.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
 	if _, ok := _c.mutation.UpdatedAt(); !ok {
+		if workspacesettings.DefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized workspacesettings.DefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := workspacesettings.DefaultUpdatedAt()
 		_c.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -353,6 +365,7 @@ func (_c *WorkspaceSettingsCreate) createSpec() (*WorkspaceSettings, *sqlgraph.C
 		_node = &WorkspaceSettings{config: _c.config}
 		_spec = sqlgraph.NewCreateSpec(workspacesettings.Table, sqlgraph.NewFieldSpec(workspacesettings.FieldID, field.TypeString))
 	)
+	_spec.OnConflict = _c.conflict
 	if id, ok := _c.mutation.ID(); ok {
 		_node.ID = id
 		_spec.ID.Value = id
@@ -420,11 +433,605 @@ func (_c *WorkspaceSettingsCreate) createSpec() (*WorkspaceSettings, *sqlgraph.C
 	return _node, _spec
 }
 
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.WorkspaceSettings.Create().
+//		SetDescription(v).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.WorkspaceSettingsUpsert) {
+//			SetDescription(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *WorkspaceSettingsCreate) OnConflict(opts ...sql.ConflictOption) *WorkspaceSettingsUpsertOne {
+	_c.conflict = opts
+	return &WorkspaceSettingsUpsertOne{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.WorkspaceSettings.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *WorkspaceSettingsCreate) OnConflictColumns(columns ...string) *WorkspaceSettingsUpsertOne {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &WorkspaceSettingsUpsertOne{
+		create: _c,
+	}
+}
+
+type (
+	// WorkspaceSettingsUpsertOne is the builder for "upsert"-ing
+	//  one WorkspaceSettings node.
+	WorkspaceSettingsUpsertOne struct {
+		create *WorkspaceSettingsCreate
+	}
+
+	// WorkspaceSettingsUpsert is the "OnConflict" setter.
+	WorkspaceSettingsUpsert struct {
+		*sql.UpdateSet
+	}
+)
+
+// SetDescription sets the "description" field.
+func (u *WorkspaceSettingsUpsert) SetDescription(v string) *WorkspaceSettingsUpsert {
+	u.Set(workspacesettings.FieldDescription, v)
+	return u
+}
+
+// UpdateDescription sets the "description" field to the value that was provided on create.
+func (u *WorkspaceSettingsUpsert) UpdateDescription() *WorkspaceSettingsUpsert {
+	u.SetExcluded(workspacesettings.FieldDescription)
+	return u
+}
+
+// ClearDescription clears the value of the "description" field.
+func (u *WorkspaceSettingsUpsert) ClearDescription() *WorkspaceSettingsUpsert {
+	u.SetNull(workspacesettings.FieldDescription)
+	return u
+}
+
+// SetLocale sets the "locale" field.
+func (u *WorkspaceSettingsUpsert) SetLocale(v string) *WorkspaceSettingsUpsert {
+	u.Set(workspacesettings.FieldLocale, v)
+	return u
+}
+
+// UpdateLocale sets the "locale" field to the value that was provided on create.
+func (u *WorkspaceSettingsUpsert) UpdateLocale() *WorkspaceSettingsUpsert {
+	u.SetExcluded(workspacesettings.FieldLocale)
+	return u
+}
+
+// SetTimeZone sets the "time_zone" field.
+func (u *WorkspaceSettingsUpsert) SetTimeZone(v string) *WorkspaceSettingsUpsert {
+	u.Set(workspacesettings.FieldTimeZone, v)
+	return u
+}
+
+// UpdateTimeZone sets the "time_zone" field to the value that was provided on create.
+func (u *WorkspaceSettingsUpsert) UpdateTimeZone() *WorkspaceSettingsUpsert {
+	u.SetExcluded(workspacesettings.FieldTimeZone)
+	return u
+}
+
+// SetDefaultPublishTime sets the "default_publish_time" field.
+func (u *WorkspaceSettingsUpsert) SetDefaultPublishTime(v string) *WorkspaceSettingsUpsert {
+	u.Set(workspacesettings.FieldDefaultPublishTime, v)
+	return u
+}
+
+// UpdateDefaultPublishTime sets the "default_publish_time" field to the value that was provided on create.
+func (u *WorkspaceSettingsUpsert) UpdateDefaultPublishTime() *WorkspaceSettingsUpsert {
+	u.SetExcluded(workspacesettings.FieldDefaultPublishTime)
+	return u
+}
+
+// SetAiAgentEnabled sets the "ai_agent_enabled" field.
+func (u *WorkspaceSettingsUpsert) SetAiAgentEnabled(v bool) *WorkspaceSettingsUpsert {
+	u.Set(workspacesettings.FieldAiAgentEnabled, v)
+	return u
+}
+
+// UpdateAiAgentEnabled sets the "ai_agent_enabled" field to the value that was provided on create.
+func (u *WorkspaceSettingsUpsert) UpdateAiAgentEnabled() *WorkspaceSettingsUpsert {
+	u.SetExcluded(workspacesettings.FieldAiAgentEnabled)
+	return u
+}
+
+// SetAiModelDefaults sets the "ai_model_defaults" field.
+func (u *WorkspaceSettingsUpsert) SetAiModelDefaults(v map[string]interface{}) *WorkspaceSettingsUpsert {
+	u.Set(workspacesettings.FieldAiModelDefaults, v)
+	return u
+}
+
+// UpdateAiModelDefaults sets the "ai_model_defaults" field to the value that was provided on create.
+func (u *WorkspaceSettingsUpsert) UpdateAiModelDefaults() *WorkspaceSettingsUpsert {
+	u.SetExcluded(workspacesettings.FieldAiModelDefaults)
+	return u
+}
+
+// ClearAiModelDefaults clears the value of the "ai_model_defaults" field.
+func (u *WorkspaceSettingsUpsert) ClearAiModelDefaults() *WorkspaceSettingsUpsert {
+	u.SetNull(workspacesettings.FieldAiModelDefaults)
+	return u
+}
+
+// SetAiInstructions sets the "ai_instructions" field.
+func (u *WorkspaceSettingsUpsert) SetAiInstructions(v string) *WorkspaceSettingsUpsert {
+	u.Set(workspacesettings.FieldAiInstructions, v)
+	return u
+}
+
+// UpdateAiInstructions sets the "ai_instructions" field to the value that was provided on create.
+func (u *WorkspaceSettingsUpsert) UpdateAiInstructions() *WorkspaceSettingsUpsert {
+	u.SetExcluded(workspacesettings.FieldAiInstructions)
+	return u
+}
+
+// ClearAiInstructions clears the value of the "ai_instructions" field.
+func (u *WorkspaceSettingsUpsert) ClearAiInstructions() *WorkspaceSettingsUpsert {
+	u.SetNull(workspacesettings.FieldAiInstructions)
+	return u
+}
+
+// SetAiProviderKeyEncrypted sets the "ai_provider_key_encrypted" field.
+func (u *WorkspaceSettingsUpsert) SetAiProviderKeyEncrypted(v string) *WorkspaceSettingsUpsert {
+	u.Set(workspacesettings.FieldAiProviderKeyEncrypted, v)
+	return u
+}
+
+// UpdateAiProviderKeyEncrypted sets the "ai_provider_key_encrypted" field to the value that was provided on create.
+func (u *WorkspaceSettingsUpsert) UpdateAiProviderKeyEncrypted() *WorkspaceSettingsUpsert {
+	u.SetExcluded(workspacesettings.FieldAiProviderKeyEncrypted)
+	return u
+}
+
+// ClearAiProviderKeyEncrypted clears the value of the "ai_provider_key_encrypted" field.
+func (u *WorkspaceSettingsUpsert) ClearAiProviderKeyEncrypted() *WorkspaceSettingsUpsert {
+	u.SetNull(workspacesettings.FieldAiProviderKeyEncrypted)
+	return u
+}
+
+// SetAiProviderKeyHint sets the "ai_provider_key_hint" field.
+func (u *WorkspaceSettingsUpsert) SetAiProviderKeyHint(v string) *WorkspaceSettingsUpsert {
+	u.Set(workspacesettings.FieldAiProviderKeyHint, v)
+	return u
+}
+
+// UpdateAiProviderKeyHint sets the "ai_provider_key_hint" field to the value that was provided on create.
+func (u *WorkspaceSettingsUpsert) UpdateAiProviderKeyHint() *WorkspaceSettingsUpsert {
+	u.SetExcluded(workspacesettings.FieldAiProviderKeyHint)
+	return u
+}
+
+// ClearAiProviderKeyHint clears the value of the "ai_provider_key_hint" field.
+func (u *WorkspaceSettingsUpsert) ClearAiProviderKeyHint() *WorkspaceSettingsUpsert {
+	u.SetNull(workspacesettings.FieldAiProviderKeyHint)
+	return u
+}
+
+// SetReleaseReadinessEnabled sets the "release_readiness_enabled" field.
+func (u *WorkspaceSettingsUpsert) SetReleaseReadinessEnabled(v bool) *WorkspaceSettingsUpsert {
+	u.Set(workspacesettings.FieldReleaseReadinessEnabled, v)
+	return u
+}
+
+// UpdateReleaseReadinessEnabled sets the "release_readiness_enabled" field to the value that was provided on create.
+func (u *WorkspaceSettingsUpsert) UpdateReleaseReadinessEnabled() *WorkspaceSettingsUpsert {
+	u.SetExcluded(workspacesettings.FieldReleaseReadinessEnabled)
+	return u
+}
+
+// SetWeeklyPostingGoal sets the "weekly_posting_goal" field.
+func (u *WorkspaceSettingsUpsert) SetWeeklyPostingGoal(v int) *WorkspaceSettingsUpsert {
+	u.Set(workspacesettings.FieldWeeklyPostingGoal, v)
+	return u
+}
+
+// UpdateWeeklyPostingGoal sets the "weekly_posting_goal" field to the value that was provided on create.
+func (u *WorkspaceSettingsUpsert) UpdateWeeklyPostingGoal() *WorkspaceSettingsUpsert {
+	u.SetExcluded(workspacesettings.FieldWeeklyPostingGoal)
+	return u
+}
+
+// AddWeeklyPostingGoal adds v to the "weekly_posting_goal" field.
+func (u *WorkspaceSettingsUpsert) AddWeeklyPostingGoal(v int) *WorkspaceSettingsUpsert {
+	u.Add(workspacesettings.FieldWeeklyPostingGoal, v)
+	return u
+}
+
+// ClearWeeklyPostingGoal clears the value of the "weekly_posting_goal" field.
+func (u *WorkspaceSettingsUpsert) ClearWeeklyPostingGoal() *WorkspaceSettingsUpsert {
+	u.SetNull(workspacesettings.FieldWeeklyPostingGoal)
+	return u
+}
+
+// SetProcessVideosOnServer sets the "process_videos_on_server" field.
+func (u *WorkspaceSettingsUpsert) SetProcessVideosOnServer(v bool) *WorkspaceSettingsUpsert {
+	u.Set(workspacesettings.FieldProcessVideosOnServer, v)
+	return u
+}
+
+// UpdateProcessVideosOnServer sets the "process_videos_on_server" field to the value that was provided on create.
+func (u *WorkspaceSettingsUpsert) UpdateProcessVideosOnServer() *WorkspaceSettingsUpsert {
+	u.SetExcluded(workspacesettings.FieldProcessVideosOnServer)
+	return u
+}
+
+// SetDisabledExperiments sets the "disabled_experiments" field.
+func (u *WorkspaceSettingsUpsert) SetDisabledExperiments(v []string) *WorkspaceSettingsUpsert {
+	u.Set(workspacesettings.FieldDisabledExperiments, v)
+	return u
+}
+
+// UpdateDisabledExperiments sets the "disabled_experiments" field to the value that was provided on create.
+func (u *WorkspaceSettingsUpsert) UpdateDisabledExperiments() *WorkspaceSettingsUpsert {
+	u.SetExcluded(workspacesettings.FieldDisabledExperiments)
+	return u
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *WorkspaceSettingsUpsert) SetUpdatedAt(v time.Time) *WorkspaceSettingsUpsert {
+	u.Set(workspacesettings.FieldUpdatedAt, v)
+	return u
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *WorkspaceSettingsUpsert) UpdateUpdatedAt() *WorkspaceSettingsUpsert {
+	u.SetExcluded(workspacesettings.FieldUpdatedAt)
+	return u
+}
+
+// UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
+// Using this option is equivalent to using:
+//
+//	client.WorkspaceSettings.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(workspacesettings.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *WorkspaceSettingsUpsertOne) UpdateNewValues() *WorkspaceSettingsUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		if _, exists := u.create.mutation.ID(); exists {
+			s.SetIgnore(workspacesettings.FieldID)
+		}
+		if _, exists := u.create.mutation.CreatedAt(); exists {
+			s.SetIgnore(workspacesettings.FieldCreatedAt)
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.WorkspaceSettings.Create().
+//	    OnConflict(sql.ResolveWithIgnore()).
+//	    Exec(ctx)
+func (u *WorkspaceSettingsUpsertOne) Ignore() *WorkspaceSettingsUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *WorkspaceSettingsUpsertOne) DoNothing() *WorkspaceSettingsUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the WorkspaceSettingsCreate.OnConflict
+// documentation for more info.
+func (u *WorkspaceSettingsUpsertOne) Update(set func(*WorkspaceSettingsUpsert)) *WorkspaceSettingsUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&WorkspaceSettingsUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetDescription sets the "description" field.
+func (u *WorkspaceSettingsUpsertOne) SetDescription(v string) *WorkspaceSettingsUpsertOne {
+	return u.Update(func(s *WorkspaceSettingsUpsert) {
+		s.SetDescription(v)
+	})
+}
+
+// UpdateDescription sets the "description" field to the value that was provided on create.
+func (u *WorkspaceSettingsUpsertOne) UpdateDescription() *WorkspaceSettingsUpsertOne {
+	return u.Update(func(s *WorkspaceSettingsUpsert) {
+		s.UpdateDescription()
+	})
+}
+
+// ClearDescription clears the value of the "description" field.
+func (u *WorkspaceSettingsUpsertOne) ClearDescription() *WorkspaceSettingsUpsertOne {
+	return u.Update(func(s *WorkspaceSettingsUpsert) {
+		s.ClearDescription()
+	})
+}
+
+// SetLocale sets the "locale" field.
+func (u *WorkspaceSettingsUpsertOne) SetLocale(v string) *WorkspaceSettingsUpsertOne {
+	return u.Update(func(s *WorkspaceSettingsUpsert) {
+		s.SetLocale(v)
+	})
+}
+
+// UpdateLocale sets the "locale" field to the value that was provided on create.
+func (u *WorkspaceSettingsUpsertOne) UpdateLocale() *WorkspaceSettingsUpsertOne {
+	return u.Update(func(s *WorkspaceSettingsUpsert) {
+		s.UpdateLocale()
+	})
+}
+
+// SetTimeZone sets the "time_zone" field.
+func (u *WorkspaceSettingsUpsertOne) SetTimeZone(v string) *WorkspaceSettingsUpsertOne {
+	return u.Update(func(s *WorkspaceSettingsUpsert) {
+		s.SetTimeZone(v)
+	})
+}
+
+// UpdateTimeZone sets the "time_zone" field to the value that was provided on create.
+func (u *WorkspaceSettingsUpsertOne) UpdateTimeZone() *WorkspaceSettingsUpsertOne {
+	return u.Update(func(s *WorkspaceSettingsUpsert) {
+		s.UpdateTimeZone()
+	})
+}
+
+// SetDefaultPublishTime sets the "default_publish_time" field.
+func (u *WorkspaceSettingsUpsertOne) SetDefaultPublishTime(v string) *WorkspaceSettingsUpsertOne {
+	return u.Update(func(s *WorkspaceSettingsUpsert) {
+		s.SetDefaultPublishTime(v)
+	})
+}
+
+// UpdateDefaultPublishTime sets the "default_publish_time" field to the value that was provided on create.
+func (u *WorkspaceSettingsUpsertOne) UpdateDefaultPublishTime() *WorkspaceSettingsUpsertOne {
+	return u.Update(func(s *WorkspaceSettingsUpsert) {
+		s.UpdateDefaultPublishTime()
+	})
+}
+
+// SetAiAgentEnabled sets the "ai_agent_enabled" field.
+func (u *WorkspaceSettingsUpsertOne) SetAiAgentEnabled(v bool) *WorkspaceSettingsUpsertOne {
+	return u.Update(func(s *WorkspaceSettingsUpsert) {
+		s.SetAiAgentEnabled(v)
+	})
+}
+
+// UpdateAiAgentEnabled sets the "ai_agent_enabled" field to the value that was provided on create.
+func (u *WorkspaceSettingsUpsertOne) UpdateAiAgentEnabled() *WorkspaceSettingsUpsertOne {
+	return u.Update(func(s *WorkspaceSettingsUpsert) {
+		s.UpdateAiAgentEnabled()
+	})
+}
+
+// SetAiModelDefaults sets the "ai_model_defaults" field.
+func (u *WorkspaceSettingsUpsertOne) SetAiModelDefaults(v map[string]interface{}) *WorkspaceSettingsUpsertOne {
+	return u.Update(func(s *WorkspaceSettingsUpsert) {
+		s.SetAiModelDefaults(v)
+	})
+}
+
+// UpdateAiModelDefaults sets the "ai_model_defaults" field to the value that was provided on create.
+func (u *WorkspaceSettingsUpsertOne) UpdateAiModelDefaults() *WorkspaceSettingsUpsertOne {
+	return u.Update(func(s *WorkspaceSettingsUpsert) {
+		s.UpdateAiModelDefaults()
+	})
+}
+
+// ClearAiModelDefaults clears the value of the "ai_model_defaults" field.
+func (u *WorkspaceSettingsUpsertOne) ClearAiModelDefaults() *WorkspaceSettingsUpsertOne {
+	return u.Update(func(s *WorkspaceSettingsUpsert) {
+		s.ClearAiModelDefaults()
+	})
+}
+
+// SetAiInstructions sets the "ai_instructions" field.
+func (u *WorkspaceSettingsUpsertOne) SetAiInstructions(v string) *WorkspaceSettingsUpsertOne {
+	return u.Update(func(s *WorkspaceSettingsUpsert) {
+		s.SetAiInstructions(v)
+	})
+}
+
+// UpdateAiInstructions sets the "ai_instructions" field to the value that was provided on create.
+func (u *WorkspaceSettingsUpsertOne) UpdateAiInstructions() *WorkspaceSettingsUpsertOne {
+	return u.Update(func(s *WorkspaceSettingsUpsert) {
+		s.UpdateAiInstructions()
+	})
+}
+
+// ClearAiInstructions clears the value of the "ai_instructions" field.
+func (u *WorkspaceSettingsUpsertOne) ClearAiInstructions() *WorkspaceSettingsUpsertOne {
+	return u.Update(func(s *WorkspaceSettingsUpsert) {
+		s.ClearAiInstructions()
+	})
+}
+
+// SetAiProviderKeyEncrypted sets the "ai_provider_key_encrypted" field.
+func (u *WorkspaceSettingsUpsertOne) SetAiProviderKeyEncrypted(v string) *WorkspaceSettingsUpsertOne {
+	return u.Update(func(s *WorkspaceSettingsUpsert) {
+		s.SetAiProviderKeyEncrypted(v)
+	})
+}
+
+// UpdateAiProviderKeyEncrypted sets the "ai_provider_key_encrypted" field to the value that was provided on create.
+func (u *WorkspaceSettingsUpsertOne) UpdateAiProviderKeyEncrypted() *WorkspaceSettingsUpsertOne {
+	return u.Update(func(s *WorkspaceSettingsUpsert) {
+		s.UpdateAiProviderKeyEncrypted()
+	})
+}
+
+// ClearAiProviderKeyEncrypted clears the value of the "ai_provider_key_encrypted" field.
+func (u *WorkspaceSettingsUpsertOne) ClearAiProviderKeyEncrypted() *WorkspaceSettingsUpsertOne {
+	return u.Update(func(s *WorkspaceSettingsUpsert) {
+		s.ClearAiProviderKeyEncrypted()
+	})
+}
+
+// SetAiProviderKeyHint sets the "ai_provider_key_hint" field.
+func (u *WorkspaceSettingsUpsertOne) SetAiProviderKeyHint(v string) *WorkspaceSettingsUpsertOne {
+	return u.Update(func(s *WorkspaceSettingsUpsert) {
+		s.SetAiProviderKeyHint(v)
+	})
+}
+
+// UpdateAiProviderKeyHint sets the "ai_provider_key_hint" field to the value that was provided on create.
+func (u *WorkspaceSettingsUpsertOne) UpdateAiProviderKeyHint() *WorkspaceSettingsUpsertOne {
+	return u.Update(func(s *WorkspaceSettingsUpsert) {
+		s.UpdateAiProviderKeyHint()
+	})
+}
+
+// ClearAiProviderKeyHint clears the value of the "ai_provider_key_hint" field.
+func (u *WorkspaceSettingsUpsertOne) ClearAiProviderKeyHint() *WorkspaceSettingsUpsertOne {
+	return u.Update(func(s *WorkspaceSettingsUpsert) {
+		s.ClearAiProviderKeyHint()
+	})
+}
+
+// SetReleaseReadinessEnabled sets the "release_readiness_enabled" field.
+func (u *WorkspaceSettingsUpsertOne) SetReleaseReadinessEnabled(v bool) *WorkspaceSettingsUpsertOne {
+	return u.Update(func(s *WorkspaceSettingsUpsert) {
+		s.SetReleaseReadinessEnabled(v)
+	})
+}
+
+// UpdateReleaseReadinessEnabled sets the "release_readiness_enabled" field to the value that was provided on create.
+func (u *WorkspaceSettingsUpsertOne) UpdateReleaseReadinessEnabled() *WorkspaceSettingsUpsertOne {
+	return u.Update(func(s *WorkspaceSettingsUpsert) {
+		s.UpdateReleaseReadinessEnabled()
+	})
+}
+
+// SetWeeklyPostingGoal sets the "weekly_posting_goal" field.
+func (u *WorkspaceSettingsUpsertOne) SetWeeklyPostingGoal(v int) *WorkspaceSettingsUpsertOne {
+	return u.Update(func(s *WorkspaceSettingsUpsert) {
+		s.SetWeeklyPostingGoal(v)
+	})
+}
+
+// AddWeeklyPostingGoal adds v to the "weekly_posting_goal" field.
+func (u *WorkspaceSettingsUpsertOne) AddWeeklyPostingGoal(v int) *WorkspaceSettingsUpsertOne {
+	return u.Update(func(s *WorkspaceSettingsUpsert) {
+		s.AddWeeklyPostingGoal(v)
+	})
+}
+
+// UpdateWeeklyPostingGoal sets the "weekly_posting_goal" field to the value that was provided on create.
+func (u *WorkspaceSettingsUpsertOne) UpdateWeeklyPostingGoal() *WorkspaceSettingsUpsertOne {
+	return u.Update(func(s *WorkspaceSettingsUpsert) {
+		s.UpdateWeeklyPostingGoal()
+	})
+}
+
+// ClearWeeklyPostingGoal clears the value of the "weekly_posting_goal" field.
+func (u *WorkspaceSettingsUpsertOne) ClearWeeklyPostingGoal() *WorkspaceSettingsUpsertOne {
+	return u.Update(func(s *WorkspaceSettingsUpsert) {
+		s.ClearWeeklyPostingGoal()
+	})
+}
+
+// SetProcessVideosOnServer sets the "process_videos_on_server" field.
+func (u *WorkspaceSettingsUpsertOne) SetProcessVideosOnServer(v bool) *WorkspaceSettingsUpsertOne {
+	return u.Update(func(s *WorkspaceSettingsUpsert) {
+		s.SetProcessVideosOnServer(v)
+	})
+}
+
+// UpdateProcessVideosOnServer sets the "process_videos_on_server" field to the value that was provided on create.
+func (u *WorkspaceSettingsUpsertOne) UpdateProcessVideosOnServer() *WorkspaceSettingsUpsertOne {
+	return u.Update(func(s *WorkspaceSettingsUpsert) {
+		s.UpdateProcessVideosOnServer()
+	})
+}
+
+// SetDisabledExperiments sets the "disabled_experiments" field.
+func (u *WorkspaceSettingsUpsertOne) SetDisabledExperiments(v []string) *WorkspaceSettingsUpsertOne {
+	return u.Update(func(s *WorkspaceSettingsUpsert) {
+		s.SetDisabledExperiments(v)
+	})
+}
+
+// UpdateDisabledExperiments sets the "disabled_experiments" field to the value that was provided on create.
+func (u *WorkspaceSettingsUpsertOne) UpdateDisabledExperiments() *WorkspaceSettingsUpsertOne {
+	return u.Update(func(s *WorkspaceSettingsUpsert) {
+		s.UpdateDisabledExperiments()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *WorkspaceSettingsUpsertOne) SetUpdatedAt(v time.Time) *WorkspaceSettingsUpsertOne {
+	return u.Update(func(s *WorkspaceSettingsUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *WorkspaceSettingsUpsertOne) UpdateUpdatedAt() *WorkspaceSettingsUpsertOne {
+	return u.Update(func(s *WorkspaceSettingsUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *WorkspaceSettingsUpsertOne) Exec(ctx context.Context) error {
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for WorkspaceSettingsCreate.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *WorkspaceSettingsUpsertOne) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// Exec executes the UPSERT query and returns the inserted/updated ID.
+func (u *WorkspaceSettingsUpsertOne) ID(ctx context.Context) (id string, err error) {
+	if u.create.driver.Dialect() == dialect.MySQL {
+		// In case of "ON CONFLICT", there is no way to get back non-numeric ID
+		// fields from the database since MySQL does not support the RETURNING clause.
+		return id, errors.New("ent: WorkspaceSettingsUpsertOne.ID is not supported by MySQL driver. Use WorkspaceSettingsUpsertOne.Exec instead")
+	}
+	node, err := u.create.Save(ctx)
+	if err != nil {
+		return id, err
+	}
+	return node.ID, nil
+}
+
+// IDX is like ID, but panics if an error occurs.
+func (u *WorkspaceSettingsUpsertOne) IDX(ctx context.Context) string {
+	id, err := u.ID(ctx)
+	if err != nil {
+		panic(err)
+	}
+	return id
+}
+
 // WorkspaceSettingsCreateBulk is the builder for creating many WorkspaceSettings entities in bulk.
 type WorkspaceSettingsCreateBulk struct {
 	config
 	err      error
 	builders []*WorkspaceSettingsCreate
+	conflict []sql.ConflictOption
 }
 
 // Save creates the WorkspaceSettings entities in the database.
@@ -454,6 +1061,7 @@ func (_c *WorkspaceSettingsCreateBulk) Save(ctx context.Context) ([]*WorkspaceSe
 					_, err = mutators[i+1].Mutate(root, _c.builders[i+1].mutation)
 				} else {
 					spec := &sqlgraph.BatchCreateSpec{Nodes: specs}
+					spec.OnConflict = _c.conflict
 					// Invoke the actual operation on the latest mutation in the chain.
 					if err = sqlgraph.BatchCreate(ctx, _c.driver, spec); err != nil {
 						if sqlgraph.IsConstraintError(err) {
@@ -500,6 +1108,368 @@ func (_c *WorkspaceSettingsCreateBulk) Exec(ctx context.Context) error {
 // ExecX is like Exec, but panics if an error occurs.
 func (_c *WorkspaceSettingsCreateBulk) ExecX(ctx context.Context) {
 	if err := _c.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.WorkspaceSettings.CreateBulk(builders...).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.WorkspaceSettingsUpsert) {
+//			SetDescription(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *WorkspaceSettingsCreateBulk) OnConflict(opts ...sql.ConflictOption) *WorkspaceSettingsUpsertBulk {
+	_c.conflict = opts
+	return &WorkspaceSettingsUpsertBulk{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.WorkspaceSettings.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *WorkspaceSettingsCreateBulk) OnConflictColumns(columns ...string) *WorkspaceSettingsUpsertBulk {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &WorkspaceSettingsUpsertBulk{
+		create: _c,
+	}
+}
+
+// WorkspaceSettingsUpsertBulk is the builder for "upsert"-ing
+// a bulk of WorkspaceSettings nodes.
+type WorkspaceSettingsUpsertBulk struct {
+	create *WorkspaceSettingsCreateBulk
+}
+
+// UpdateNewValues updates the mutable fields using the new values that
+// were set on create. Using this option is equivalent to using:
+//
+//	client.WorkspaceSettings.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(workspacesettings.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *WorkspaceSettingsUpsertBulk) UpdateNewValues() *WorkspaceSettingsUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		for _, b := range u.create.builders {
+			if _, exists := b.mutation.ID(); exists {
+				s.SetIgnore(workspacesettings.FieldID)
+			}
+			if _, exists := b.mutation.CreatedAt(); exists {
+				s.SetIgnore(workspacesettings.FieldCreatedAt)
+			}
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.WorkspaceSettings.Create().
+//		OnConflict(sql.ResolveWithIgnore()).
+//		Exec(ctx)
+func (u *WorkspaceSettingsUpsertBulk) Ignore() *WorkspaceSettingsUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *WorkspaceSettingsUpsertBulk) DoNothing() *WorkspaceSettingsUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the WorkspaceSettingsCreateBulk.OnConflict
+// documentation for more info.
+func (u *WorkspaceSettingsUpsertBulk) Update(set func(*WorkspaceSettingsUpsert)) *WorkspaceSettingsUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&WorkspaceSettingsUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetDescription sets the "description" field.
+func (u *WorkspaceSettingsUpsertBulk) SetDescription(v string) *WorkspaceSettingsUpsertBulk {
+	return u.Update(func(s *WorkspaceSettingsUpsert) {
+		s.SetDescription(v)
+	})
+}
+
+// UpdateDescription sets the "description" field to the value that was provided on create.
+func (u *WorkspaceSettingsUpsertBulk) UpdateDescription() *WorkspaceSettingsUpsertBulk {
+	return u.Update(func(s *WorkspaceSettingsUpsert) {
+		s.UpdateDescription()
+	})
+}
+
+// ClearDescription clears the value of the "description" field.
+func (u *WorkspaceSettingsUpsertBulk) ClearDescription() *WorkspaceSettingsUpsertBulk {
+	return u.Update(func(s *WorkspaceSettingsUpsert) {
+		s.ClearDescription()
+	})
+}
+
+// SetLocale sets the "locale" field.
+func (u *WorkspaceSettingsUpsertBulk) SetLocale(v string) *WorkspaceSettingsUpsertBulk {
+	return u.Update(func(s *WorkspaceSettingsUpsert) {
+		s.SetLocale(v)
+	})
+}
+
+// UpdateLocale sets the "locale" field to the value that was provided on create.
+func (u *WorkspaceSettingsUpsertBulk) UpdateLocale() *WorkspaceSettingsUpsertBulk {
+	return u.Update(func(s *WorkspaceSettingsUpsert) {
+		s.UpdateLocale()
+	})
+}
+
+// SetTimeZone sets the "time_zone" field.
+func (u *WorkspaceSettingsUpsertBulk) SetTimeZone(v string) *WorkspaceSettingsUpsertBulk {
+	return u.Update(func(s *WorkspaceSettingsUpsert) {
+		s.SetTimeZone(v)
+	})
+}
+
+// UpdateTimeZone sets the "time_zone" field to the value that was provided on create.
+func (u *WorkspaceSettingsUpsertBulk) UpdateTimeZone() *WorkspaceSettingsUpsertBulk {
+	return u.Update(func(s *WorkspaceSettingsUpsert) {
+		s.UpdateTimeZone()
+	})
+}
+
+// SetDefaultPublishTime sets the "default_publish_time" field.
+func (u *WorkspaceSettingsUpsertBulk) SetDefaultPublishTime(v string) *WorkspaceSettingsUpsertBulk {
+	return u.Update(func(s *WorkspaceSettingsUpsert) {
+		s.SetDefaultPublishTime(v)
+	})
+}
+
+// UpdateDefaultPublishTime sets the "default_publish_time" field to the value that was provided on create.
+func (u *WorkspaceSettingsUpsertBulk) UpdateDefaultPublishTime() *WorkspaceSettingsUpsertBulk {
+	return u.Update(func(s *WorkspaceSettingsUpsert) {
+		s.UpdateDefaultPublishTime()
+	})
+}
+
+// SetAiAgentEnabled sets the "ai_agent_enabled" field.
+func (u *WorkspaceSettingsUpsertBulk) SetAiAgentEnabled(v bool) *WorkspaceSettingsUpsertBulk {
+	return u.Update(func(s *WorkspaceSettingsUpsert) {
+		s.SetAiAgentEnabled(v)
+	})
+}
+
+// UpdateAiAgentEnabled sets the "ai_agent_enabled" field to the value that was provided on create.
+func (u *WorkspaceSettingsUpsertBulk) UpdateAiAgentEnabled() *WorkspaceSettingsUpsertBulk {
+	return u.Update(func(s *WorkspaceSettingsUpsert) {
+		s.UpdateAiAgentEnabled()
+	})
+}
+
+// SetAiModelDefaults sets the "ai_model_defaults" field.
+func (u *WorkspaceSettingsUpsertBulk) SetAiModelDefaults(v map[string]interface{}) *WorkspaceSettingsUpsertBulk {
+	return u.Update(func(s *WorkspaceSettingsUpsert) {
+		s.SetAiModelDefaults(v)
+	})
+}
+
+// UpdateAiModelDefaults sets the "ai_model_defaults" field to the value that was provided on create.
+func (u *WorkspaceSettingsUpsertBulk) UpdateAiModelDefaults() *WorkspaceSettingsUpsertBulk {
+	return u.Update(func(s *WorkspaceSettingsUpsert) {
+		s.UpdateAiModelDefaults()
+	})
+}
+
+// ClearAiModelDefaults clears the value of the "ai_model_defaults" field.
+func (u *WorkspaceSettingsUpsertBulk) ClearAiModelDefaults() *WorkspaceSettingsUpsertBulk {
+	return u.Update(func(s *WorkspaceSettingsUpsert) {
+		s.ClearAiModelDefaults()
+	})
+}
+
+// SetAiInstructions sets the "ai_instructions" field.
+func (u *WorkspaceSettingsUpsertBulk) SetAiInstructions(v string) *WorkspaceSettingsUpsertBulk {
+	return u.Update(func(s *WorkspaceSettingsUpsert) {
+		s.SetAiInstructions(v)
+	})
+}
+
+// UpdateAiInstructions sets the "ai_instructions" field to the value that was provided on create.
+func (u *WorkspaceSettingsUpsertBulk) UpdateAiInstructions() *WorkspaceSettingsUpsertBulk {
+	return u.Update(func(s *WorkspaceSettingsUpsert) {
+		s.UpdateAiInstructions()
+	})
+}
+
+// ClearAiInstructions clears the value of the "ai_instructions" field.
+func (u *WorkspaceSettingsUpsertBulk) ClearAiInstructions() *WorkspaceSettingsUpsertBulk {
+	return u.Update(func(s *WorkspaceSettingsUpsert) {
+		s.ClearAiInstructions()
+	})
+}
+
+// SetAiProviderKeyEncrypted sets the "ai_provider_key_encrypted" field.
+func (u *WorkspaceSettingsUpsertBulk) SetAiProviderKeyEncrypted(v string) *WorkspaceSettingsUpsertBulk {
+	return u.Update(func(s *WorkspaceSettingsUpsert) {
+		s.SetAiProviderKeyEncrypted(v)
+	})
+}
+
+// UpdateAiProviderKeyEncrypted sets the "ai_provider_key_encrypted" field to the value that was provided on create.
+func (u *WorkspaceSettingsUpsertBulk) UpdateAiProviderKeyEncrypted() *WorkspaceSettingsUpsertBulk {
+	return u.Update(func(s *WorkspaceSettingsUpsert) {
+		s.UpdateAiProviderKeyEncrypted()
+	})
+}
+
+// ClearAiProviderKeyEncrypted clears the value of the "ai_provider_key_encrypted" field.
+func (u *WorkspaceSettingsUpsertBulk) ClearAiProviderKeyEncrypted() *WorkspaceSettingsUpsertBulk {
+	return u.Update(func(s *WorkspaceSettingsUpsert) {
+		s.ClearAiProviderKeyEncrypted()
+	})
+}
+
+// SetAiProviderKeyHint sets the "ai_provider_key_hint" field.
+func (u *WorkspaceSettingsUpsertBulk) SetAiProviderKeyHint(v string) *WorkspaceSettingsUpsertBulk {
+	return u.Update(func(s *WorkspaceSettingsUpsert) {
+		s.SetAiProviderKeyHint(v)
+	})
+}
+
+// UpdateAiProviderKeyHint sets the "ai_provider_key_hint" field to the value that was provided on create.
+func (u *WorkspaceSettingsUpsertBulk) UpdateAiProviderKeyHint() *WorkspaceSettingsUpsertBulk {
+	return u.Update(func(s *WorkspaceSettingsUpsert) {
+		s.UpdateAiProviderKeyHint()
+	})
+}
+
+// ClearAiProviderKeyHint clears the value of the "ai_provider_key_hint" field.
+func (u *WorkspaceSettingsUpsertBulk) ClearAiProviderKeyHint() *WorkspaceSettingsUpsertBulk {
+	return u.Update(func(s *WorkspaceSettingsUpsert) {
+		s.ClearAiProviderKeyHint()
+	})
+}
+
+// SetReleaseReadinessEnabled sets the "release_readiness_enabled" field.
+func (u *WorkspaceSettingsUpsertBulk) SetReleaseReadinessEnabled(v bool) *WorkspaceSettingsUpsertBulk {
+	return u.Update(func(s *WorkspaceSettingsUpsert) {
+		s.SetReleaseReadinessEnabled(v)
+	})
+}
+
+// UpdateReleaseReadinessEnabled sets the "release_readiness_enabled" field to the value that was provided on create.
+func (u *WorkspaceSettingsUpsertBulk) UpdateReleaseReadinessEnabled() *WorkspaceSettingsUpsertBulk {
+	return u.Update(func(s *WorkspaceSettingsUpsert) {
+		s.UpdateReleaseReadinessEnabled()
+	})
+}
+
+// SetWeeklyPostingGoal sets the "weekly_posting_goal" field.
+func (u *WorkspaceSettingsUpsertBulk) SetWeeklyPostingGoal(v int) *WorkspaceSettingsUpsertBulk {
+	return u.Update(func(s *WorkspaceSettingsUpsert) {
+		s.SetWeeklyPostingGoal(v)
+	})
+}
+
+// AddWeeklyPostingGoal adds v to the "weekly_posting_goal" field.
+func (u *WorkspaceSettingsUpsertBulk) AddWeeklyPostingGoal(v int) *WorkspaceSettingsUpsertBulk {
+	return u.Update(func(s *WorkspaceSettingsUpsert) {
+		s.AddWeeklyPostingGoal(v)
+	})
+}
+
+// UpdateWeeklyPostingGoal sets the "weekly_posting_goal" field to the value that was provided on create.
+func (u *WorkspaceSettingsUpsertBulk) UpdateWeeklyPostingGoal() *WorkspaceSettingsUpsertBulk {
+	return u.Update(func(s *WorkspaceSettingsUpsert) {
+		s.UpdateWeeklyPostingGoal()
+	})
+}
+
+// ClearWeeklyPostingGoal clears the value of the "weekly_posting_goal" field.
+func (u *WorkspaceSettingsUpsertBulk) ClearWeeklyPostingGoal() *WorkspaceSettingsUpsertBulk {
+	return u.Update(func(s *WorkspaceSettingsUpsert) {
+		s.ClearWeeklyPostingGoal()
+	})
+}
+
+// SetProcessVideosOnServer sets the "process_videos_on_server" field.
+func (u *WorkspaceSettingsUpsertBulk) SetProcessVideosOnServer(v bool) *WorkspaceSettingsUpsertBulk {
+	return u.Update(func(s *WorkspaceSettingsUpsert) {
+		s.SetProcessVideosOnServer(v)
+	})
+}
+
+// UpdateProcessVideosOnServer sets the "process_videos_on_server" field to the value that was provided on create.
+func (u *WorkspaceSettingsUpsertBulk) UpdateProcessVideosOnServer() *WorkspaceSettingsUpsertBulk {
+	return u.Update(func(s *WorkspaceSettingsUpsert) {
+		s.UpdateProcessVideosOnServer()
+	})
+}
+
+// SetDisabledExperiments sets the "disabled_experiments" field.
+func (u *WorkspaceSettingsUpsertBulk) SetDisabledExperiments(v []string) *WorkspaceSettingsUpsertBulk {
+	return u.Update(func(s *WorkspaceSettingsUpsert) {
+		s.SetDisabledExperiments(v)
+	})
+}
+
+// UpdateDisabledExperiments sets the "disabled_experiments" field to the value that was provided on create.
+func (u *WorkspaceSettingsUpsertBulk) UpdateDisabledExperiments() *WorkspaceSettingsUpsertBulk {
+	return u.Update(func(s *WorkspaceSettingsUpsert) {
+		s.UpdateDisabledExperiments()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *WorkspaceSettingsUpsertBulk) SetUpdatedAt(v time.Time) *WorkspaceSettingsUpsertBulk {
+	return u.Update(func(s *WorkspaceSettingsUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *WorkspaceSettingsUpsertBulk) UpdateUpdatedAt() *WorkspaceSettingsUpsertBulk {
+	return u.Update(func(s *WorkspaceSettingsUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *WorkspaceSettingsUpsertBulk) Exec(ctx context.Context) error {
+	if u.create.err != nil {
+		return u.create.err
+	}
+	for i, b := range u.create.builders {
+		if len(b.conflict) != 0 {
+			return fmt.Errorf("ent: OnConflict was set for builder %d. Set it on the WorkspaceSettingsCreateBulk instead", i)
+		}
+	}
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for WorkspaceSettingsCreateBulk.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *WorkspaceSettingsUpsertBulk) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
 		panic(err)
 	}
 }

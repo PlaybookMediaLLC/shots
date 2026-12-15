@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"time"
 
+	"entgo.io/ent/dialect"
+	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/storepublishingcredential"
@@ -18,6 +20,7 @@ type StorePublishingCredentialCreate struct {
 	config
 	mutation *StorePublishingCredentialMutation
 	hooks    []Hook
+	conflict []sql.ConflictOption
 }
 
 // SetOrganizationID sets the "organization_id" field.
@@ -119,7 +122,9 @@ func (_c *StorePublishingCredentialCreate) Mutation() *StorePublishingCredential
 
 // Save creates the StorePublishingCredential in the database.
 func (_c *StorePublishingCredentialCreate) Save(ctx context.Context) (*StorePublishingCredential, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -146,15 +151,22 @@ func (_c *StorePublishingCredentialCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *StorePublishingCredentialCreate) defaults() {
+func (_c *StorePublishingCredentialCreate) defaults() error {
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if storepublishingcredential.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized storepublishingcredential.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := storepublishingcredential.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
 	if _, ok := _c.mutation.UpdatedAt(); !ok {
+		if storepublishingcredential.DefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized storepublishingcredential.DefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := storepublishingcredential.DefaultUpdatedAt()
 		_c.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -216,6 +228,7 @@ func (_c *StorePublishingCredentialCreate) createSpec() (*StorePublishingCredent
 		_node = &StorePublishingCredential{config: _c.config}
 		_spec = sqlgraph.NewCreateSpec(storepublishingcredential.Table, sqlgraph.NewFieldSpec(storepublishingcredential.FieldID, field.TypeString))
 	)
+	_spec.OnConflict = _c.conflict
 	if id, ok := _c.mutation.ID(); ok {
 		_node.ID = id
 		_spec.ID.Value = id
@@ -259,11 +272,361 @@ func (_c *StorePublishingCredentialCreate) createSpec() (*StorePublishingCredent
 	return _node, _spec
 }
 
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.StorePublishingCredential.Create().
+//		SetOrganizationID(v).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.StorePublishingCredentialUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *StorePublishingCredentialCreate) OnConflict(opts ...sql.ConflictOption) *StorePublishingCredentialUpsertOne {
+	_c.conflict = opts
+	return &StorePublishingCredentialUpsertOne{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.StorePublishingCredential.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *StorePublishingCredentialCreate) OnConflictColumns(columns ...string) *StorePublishingCredentialUpsertOne {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &StorePublishingCredentialUpsertOne{
+		create: _c,
+	}
+}
+
+type (
+	// StorePublishingCredentialUpsertOne is the builder for "upsert"-ing
+	//  one StorePublishingCredential node.
+	StorePublishingCredentialUpsertOne struct {
+		create *StorePublishingCredentialCreate
+	}
+
+	// StorePublishingCredentialUpsert is the "OnConflict" setter.
+	StorePublishingCredentialUpsert struct {
+		*sql.UpdateSet
+	}
+)
+
+// SetProvider sets the "provider" field.
+func (u *StorePublishingCredentialUpsert) SetProvider(v storepublishingcredential.Provider) *StorePublishingCredentialUpsert {
+	u.Set(storepublishingcredential.FieldProvider, v)
+	return u
+}
+
+// UpdateProvider sets the "provider" field to the value that was provided on create.
+func (u *StorePublishingCredentialUpsert) UpdateProvider() *StorePublishingCredentialUpsert {
+	u.SetExcluded(storepublishingcredential.FieldProvider)
+	return u
+}
+
+// SetLabel sets the "label" field.
+func (u *StorePublishingCredentialUpsert) SetLabel(v string) *StorePublishingCredentialUpsert {
+	u.Set(storepublishingcredential.FieldLabel, v)
+	return u
+}
+
+// UpdateLabel sets the "label" field to the value that was provided on create.
+func (u *StorePublishingCredentialUpsert) UpdateLabel() *StorePublishingCredentialUpsert {
+	u.SetExcluded(storepublishingcredential.FieldLabel)
+	return u
+}
+
+// SetMetadata sets the "metadata" field.
+func (u *StorePublishingCredentialUpsert) SetMetadata(v map[string]string) *StorePublishingCredentialUpsert {
+	u.Set(storepublishingcredential.FieldMetadata, v)
+	return u
+}
+
+// UpdateMetadata sets the "metadata" field to the value that was provided on create.
+func (u *StorePublishingCredentialUpsert) UpdateMetadata() *StorePublishingCredentialUpsert {
+	u.SetExcluded(storepublishingcredential.FieldMetadata)
+	return u
+}
+
+// SetEncryptedSecret sets the "encrypted_secret" field.
+func (u *StorePublishingCredentialUpsert) SetEncryptedSecret(v string) *StorePublishingCredentialUpsert {
+	u.Set(storepublishingcredential.FieldEncryptedSecret, v)
+	return u
+}
+
+// UpdateEncryptedSecret sets the "encrypted_secret" field to the value that was provided on create.
+func (u *StorePublishingCredentialUpsert) UpdateEncryptedSecret() *StorePublishingCredentialUpsert {
+	u.SetExcluded(storepublishingcredential.FieldEncryptedSecret)
+	return u
+}
+
+// SetLastUsedAt sets the "last_used_at" field.
+func (u *StorePublishingCredentialUpsert) SetLastUsedAt(v time.Time) *StorePublishingCredentialUpsert {
+	u.Set(storepublishingcredential.FieldLastUsedAt, v)
+	return u
+}
+
+// UpdateLastUsedAt sets the "last_used_at" field to the value that was provided on create.
+func (u *StorePublishingCredentialUpsert) UpdateLastUsedAt() *StorePublishingCredentialUpsert {
+	u.SetExcluded(storepublishingcredential.FieldLastUsedAt)
+	return u
+}
+
+// ClearLastUsedAt clears the value of the "last_used_at" field.
+func (u *StorePublishingCredentialUpsert) ClearLastUsedAt() *StorePublishingCredentialUpsert {
+	u.SetNull(storepublishingcredential.FieldLastUsedAt)
+	return u
+}
+
+// SetCreatedByUserID sets the "created_by_user_id" field.
+func (u *StorePublishingCredentialUpsert) SetCreatedByUserID(v string) *StorePublishingCredentialUpsert {
+	u.Set(storepublishingcredential.FieldCreatedByUserID, v)
+	return u
+}
+
+// UpdateCreatedByUserID sets the "created_by_user_id" field to the value that was provided on create.
+func (u *StorePublishingCredentialUpsert) UpdateCreatedByUserID() *StorePublishingCredentialUpsert {
+	u.SetExcluded(storepublishingcredential.FieldCreatedByUserID)
+	return u
+}
+
+// ClearCreatedByUserID clears the value of the "created_by_user_id" field.
+func (u *StorePublishingCredentialUpsert) ClearCreatedByUserID() *StorePublishingCredentialUpsert {
+	u.SetNull(storepublishingcredential.FieldCreatedByUserID)
+	return u
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *StorePublishingCredentialUpsert) SetUpdatedAt(v time.Time) *StorePublishingCredentialUpsert {
+	u.Set(storepublishingcredential.FieldUpdatedAt, v)
+	return u
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *StorePublishingCredentialUpsert) UpdateUpdatedAt() *StorePublishingCredentialUpsert {
+	u.SetExcluded(storepublishingcredential.FieldUpdatedAt)
+	return u
+}
+
+// UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
+// Using this option is equivalent to using:
+//
+//	client.StorePublishingCredential.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(storepublishingcredential.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *StorePublishingCredentialUpsertOne) UpdateNewValues() *StorePublishingCredentialUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		if _, exists := u.create.mutation.ID(); exists {
+			s.SetIgnore(storepublishingcredential.FieldID)
+		}
+		if _, exists := u.create.mutation.OrganizationID(); exists {
+			s.SetIgnore(storepublishingcredential.FieldOrganizationID)
+		}
+		if _, exists := u.create.mutation.CreatedAt(); exists {
+			s.SetIgnore(storepublishingcredential.FieldCreatedAt)
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.StorePublishingCredential.Create().
+//	    OnConflict(sql.ResolveWithIgnore()).
+//	    Exec(ctx)
+func (u *StorePublishingCredentialUpsertOne) Ignore() *StorePublishingCredentialUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *StorePublishingCredentialUpsertOne) DoNothing() *StorePublishingCredentialUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the StorePublishingCredentialCreate.OnConflict
+// documentation for more info.
+func (u *StorePublishingCredentialUpsertOne) Update(set func(*StorePublishingCredentialUpsert)) *StorePublishingCredentialUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&StorePublishingCredentialUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetProvider sets the "provider" field.
+func (u *StorePublishingCredentialUpsertOne) SetProvider(v storepublishingcredential.Provider) *StorePublishingCredentialUpsertOne {
+	return u.Update(func(s *StorePublishingCredentialUpsert) {
+		s.SetProvider(v)
+	})
+}
+
+// UpdateProvider sets the "provider" field to the value that was provided on create.
+func (u *StorePublishingCredentialUpsertOne) UpdateProvider() *StorePublishingCredentialUpsertOne {
+	return u.Update(func(s *StorePublishingCredentialUpsert) {
+		s.UpdateProvider()
+	})
+}
+
+// SetLabel sets the "label" field.
+func (u *StorePublishingCredentialUpsertOne) SetLabel(v string) *StorePublishingCredentialUpsertOne {
+	return u.Update(func(s *StorePublishingCredentialUpsert) {
+		s.SetLabel(v)
+	})
+}
+
+// UpdateLabel sets the "label" field to the value that was provided on create.
+func (u *StorePublishingCredentialUpsertOne) UpdateLabel() *StorePublishingCredentialUpsertOne {
+	return u.Update(func(s *StorePublishingCredentialUpsert) {
+		s.UpdateLabel()
+	})
+}
+
+// SetMetadata sets the "metadata" field.
+func (u *StorePublishingCredentialUpsertOne) SetMetadata(v map[string]string) *StorePublishingCredentialUpsertOne {
+	return u.Update(func(s *StorePublishingCredentialUpsert) {
+		s.SetMetadata(v)
+	})
+}
+
+// UpdateMetadata sets the "metadata" field to the value that was provided on create.
+func (u *StorePublishingCredentialUpsertOne) UpdateMetadata() *StorePublishingCredentialUpsertOne {
+	return u.Update(func(s *StorePublishingCredentialUpsert) {
+		s.UpdateMetadata()
+	})
+}
+
+// SetEncryptedSecret sets the "encrypted_secret" field.
+func (u *StorePublishingCredentialUpsertOne) SetEncryptedSecret(v string) *StorePublishingCredentialUpsertOne {
+	return u.Update(func(s *StorePublishingCredentialUpsert) {
+		s.SetEncryptedSecret(v)
+	})
+}
+
+// UpdateEncryptedSecret sets the "encrypted_secret" field to the value that was provided on create.
+func (u *StorePublishingCredentialUpsertOne) UpdateEncryptedSecret() *StorePublishingCredentialUpsertOne {
+	return u.Update(func(s *StorePublishingCredentialUpsert) {
+		s.UpdateEncryptedSecret()
+	})
+}
+
+// SetLastUsedAt sets the "last_used_at" field.
+func (u *StorePublishingCredentialUpsertOne) SetLastUsedAt(v time.Time) *StorePublishingCredentialUpsertOne {
+	return u.Update(func(s *StorePublishingCredentialUpsert) {
+		s.SetLastUsedAt(v)
+	})
+}
+
+// UpdateLastUsedAt sets the "last_used_at" field to the value that was provided on create.
+func (u *StorePublishingCredentialUpsertOne) UpdateLastUsedAt() *StorePublishingCredentialUpsertOne {
+	return u.Update(func(s *StorePublishingCredentialUpsert) {
+		s.UpdateLastUsedAt()
+	})
+}
+
+// ClearLastUsedAt clears the value of the "last_used_at" field.
+func (u *StorePublishingCredentialUpsertOne) ClearLastUsedAt() *StorePublishingCredentialUpsertOne {
+	return u.Update(func(s *StorePublishingCredentialUpsert) {
+		s.ClearLastUsedAt()
+	})
+}
+
+// SetCreatedByUserID sets the "created_by_user_id" field.
+func (u *StorePublishingCredentialUpsertOne) SetCreatedByUserID(v string) *StorePublishingCredentialUpsertOne {
+	return u.Update(func(s *StorePublishingCredentialUpsert) {
+		s.SetCreatedByUserID(v)
+	})
+}
+
+// UpdateCreatedByUserID sets the "created_by_user_id" field to the value that was provided on create.
+func (u *StorePublishingCredentialUpsertOne) UpdateCreatedByUserID() *StorePublishingCredentialUpsertOne {
+	return u.Update(func(s *StorePublishingCredentialUpsert) {
+		s.UpdateCreatedByUserID()
+	})
+}
+
+// ClearCreatedByUserID clears the value of the "created_by_user_id" field.
+func (u *StorePublishingCredentialUpsertOne) ClearCreatedByUserID() *StorePublishingCredentialUpsertOne {
+	return u.Update(func(s *StorePublishingCredentialUpsert) {
+		s.ClearCreatedByUserID()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *StorePublishingCredentialUpsertOne) SetUpdatedAt(v time.Time) *StorePublishingCredentialUpsertOne {
+	return u.Update(func(s *StorePublishingCredentialUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *StorePublishingCredentialUpsertOne) UpdateUpdatedAt() *StorePublishingCredentialUpsertOne {
+	return u.Update(func(s *StorePublishingCredentialUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *StorePublishingCredentialUpsertOne) Exec(ctx context.Context) error {
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for StorePublishingCredentialCreate.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *StorePublishingCredentialUpsertOne) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// Exec executes the UPSERT query and returns the inserted/updated ID.
+func (u *StorePublishingCredentialUpsertOne) ID(ctx context.Context) (id string, err error) {
+	if u.create.driver.Dialect() == dialect.MySQL {
+		// In case of "ON CONFLICT", there is no way to get back non-numeric ID
+		// fields from the database since MySQL does not support the RETURNING clause.
+		return id, errors.New("ent: StorePublishingCredentialUpsertOne.ID is not supported by MySQL driver. Use StorePublishingCredentialUpsertOne.Exec instead")
+	}
+	node, err := u.create.Save(ctx)
+	if err != nil {
+		return id, err
+	}
+	return node.ID, nil
+}
+
+// IDX is like ID, but panics if an error occurs.
+func (u *StorePublishingCredentialUpsertOne) IDX(ctx context.Context) string {
+	id, err := u.ID(ctx)
+	if err != nil {
+		panic(err)
+	}
+	return id
+}
+
 // StorePublishingCredentialCreateBulk is the builder for creating many StorePublishingCredential entities in bulk.
 type StorePublishingCredentialCreateBulk struct {
 	config
 	err      error
 	builders []*StorePublishingCredentialCreate
+	conflict []sql.ConflictOption
 }
 
 // Save creates the StorePublishingCredential entities in the database.
@@ -293,6 +656,7 @@ func (_c *StorePublishingCredentialCreateBulk) Save(ctx context.Context) ([]*Sto
 					_, err = mutators[i+1].Mutate(root, _c.builders[i+1].mutation)
 				} else {
 					spec := &sqlgraph.BatchCreateSpec{Nodes: specs}
+					spec.OnConflict = _c.conflict
 					// Invoke the actual operation on the latest mutation in the chain.
 					if err = sqlgraph.BatchCreate(ctx, _c.driver, spec); err != nil {
 						if sqlgraph.IsConstraintError(err) {
@@ -339,6 +703,238 @@ func (_c *StorePublishingCredentialCreateBulk) Exec(ctx context.Context) error {
 // ExecX is like Exec, but panics if an error occurs.
 func (_c *StorePublishingCredentialCreateBulk) ExecX(ctx context.Context) {
 	if err := _c.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.StorePublishingCredential.CreateBulk(builders...).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.StorePublishingCredentialUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *StorePublishingCredentialCreateBulk) OnConflict(opts ...sql.ConflictOption) *StorePublishingCredentialUpsertBulk {
+	_c.conflict = opts
+	return &StorePublishingCredentialUpsertBulk{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.StorePublishingCredential.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *StorePublishingCredentialCreateBulk) OnConflictColumns(columns ...string) *StorePublishingCredentialUpsertBulk {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &StorePublishingCredentialUpsertBulk{
+		create: _c,
+	}
+}
+
+// StorePublishingCredentialUpsertBulk is the builder for "upsert"-ing
+// a bulk of StorePublishingCredential nodes.
+type StorePublishingCredentialUpsertBulk struct {
+	create *StorePublishingCredentialCreateBulk
+}
+
+// UpdateNewValues updates the mutable fields using the new values that
+// were set on create. Using this option is equivalent to using:
+//
+//	client.StorePublishingCredential.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(storepublishingcredential.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *StorePublishingCredentialUpsertBulk) UpdateNewValues() *StorePublishingCredentialUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		for _, b := range u.create.builders {
+			if _, exists := b.mutation.ID(); exists {
+				s.SetIgnore(storepublishingcredential.FieldID)
+			}
+			if _, exists := b.mutation.OrganizationID(); exists {
+				s.SetIgnore(storepublishingcredential.FieldOrganizationID)
+			}
+			if _, exists := b.mutation.CreatedAt(); exists {
+				s.SetIgnore(storepublishingcredential.FieldCreatedAt)
+			}
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.StorePublishingCredential.Create().
+//		OnConflict(sql.ResolveWithIgnore()).
+//		Exec(ctx)
+func (u *StorePublishingCredentialUpsertBulk) Ignore() *StorePublishingCredentialUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *StorePublishingCredentialUpsertBulk) DoNothing() *StorePublishingCredentialUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the StorePublishingCredentialCreateBulk.OnConflict
+// documentation for more info.
+func (u *StorePublishingCredentialUpsertBulk) Update(set func(*StorePublishingCredentialUpsert)) *StorePublishingCredentialUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&StorePublishingCredentialUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetProvider sets the "provider" field.
+func (u *StorePublishingCredentialUpsertBulk) SetProvider(v storepublishingcredential.Provider) *StorePublishingCredentialUpsertBulk {
+	return u.Update(func(s *StorePublishingCredentialUpsert) {
+		s.SetProvider(v)
+	})
+}
+
+// UpdateProvider sets the "provider" field to the value that was provided on create.
+func (u *StorePublishingCredentialUpsertBulk) UpdateProvider() *StorePublishingCredentialUpsertBulk {
+	return u.Update(func(s *StorePublishingCredentialUpsert) {
+		s.UpdateProvider()
+	})
+}
+
+// SetLabel sets the "label" field.
+func (u *StorePublishingCredentialUpsertBulk) SetLabel(v string) *StorePublishingCredentialUpsertBulk {
+	return u.Update(func(s *StorePublishingCredentialUpsert) {
+		s.SetLabel(v)
+	})
+}
+
+// UpdateLabel sets the "label" field to the value that was provided on create.
+func (u *StorePublishingCredentialUpsertBulk) UpdateLabel() *StorePublishingCredentialUpsertBulk {
+	return u.Update(func(s *StorePublishingCredentialUpsert) {
+		s.UpdateLabel()
+	})
+}
+
+// SetMetadata sets the "metadata" field.
+func (u *StorePublishingCredentialUpsertBulk) SetMetadata(v map[string]string) *StorePublishingCredentialUpsertBulk {
+	return u.Update(func(s *StorePublishingCredentialUpsert) {
+		s.SetMetadata(v)
+	})
+}
+
+// UpdateMetadata sets the "metadata" field to the value that was provided on create.
+func (u *StorePublishingCredentialUpsertBulk) UpdateMetadata() *StorePublishingCredentialUpsertBulk {
+	return u.Update(func(s *StorePublishingCredentialUpsert) {
+		s.UpdateMetadata()
+	})
+}
+
+// SetEncryptedSecret sets the "encrypted_secret" field.
+func (u *StorePublishingCredentialUpsertBulk) SetEncryptedSecret(v string) *StorePublishingCredentialUpsertBulk {
+	return u.Update(func(s *StorePublishingCredentialUpsert) {
+		s.SetEncryptedSecret(v)
+	})
+}
+
+// UpdateEncryptedSecret sets the "encrypted_secret" field to the value that was provided on create.
+func (u *StorePublishingCredentialUpsertBulk) UpdateEncryptedSecret() *StorePublishingCredentialUpsertBulk {
+	return u.Update(func(s *StorePublishingCredentialUpsert) {
+		s.UpdateEncryptedSecret()
+	})
+}
+
+// SetLastUsedAt sets the "last_used_at" field.
+func (u *StorePublishingCredentialUpsertBulk) SetLastUsedAt(v time.Time) *StorePublishingCredentialUpsertBulk {
+	return u.Update(func(s *StorePublishingCredentialUpsert) {
+		s.SetLastUsedAt(v)
+	})
+}
+
+// UpdateLastUsedAt sets the "last_used_at" field to the value that was provided on create.
+func (u *StorePublishingCredentialUpsertBulk) UpdateLastUsedAt() *StorePublishingCredentialUpsertBulk {
+	return u.Update(func(s *StorePublishingCredentialUpsert) {
+		s.UpdateLastUsedAt()
+	})
+}
+
+// ClearLastUsedAt clears the value of the "last_used_at" field.
+func (u *StorePublishingCredentialUpsertBulk) ClearLastUsedAt() *StorePublishingCredentialUpsertBulk {
+	return u.Update(func(s *StorePublishingCredentialUpsert) {
+		s.ClearLastUsedAt()
+	})
+}
+
+// SetCreatedByUserID sets the "created_by_user_id" field.
+func (u *StorePublishingCredentialUpsertBulk) SetCreatedByUserID(v string) *StorePublishingCredentialUpsertBulk {
+	return u.Update(func(s *StorePublishingCredentialUpsert) {
+		s.SetCreatedByUserID(v)
+	})
+}
+
+// UpdateCreatedByUserID sets the "created_by_user_id" field to the value that was provided on create.
+func (u *StorePublishingCredentialUpsertBulk) UpdateCreatedByUserID() *StorePublishingCredentialUpsertBulk {
+	return u.Update(func(s *StorePublishingCredentialUpsert) {
+		s.UpdateCreatedByUserID()
+	})
+}
+
+// ClearCreatedByUserID clears the value of the "created_by_user_id" field.
+func (u *StorePublishingCredentialUpsertBulk) ClearCreatedByUserID() *StorePublishingCredentialUpsertBulk {
+	return u.Update(func(s *StorePublishingCredentialUpsert) {
+		s.ClearCreatedByUserID()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *StorePublishingCredentialUpsertBulk) SetUpdatedAt(v time.Time) *StorePublishingCredentialUpsertBulk {
+	return u.Update(func(s *StorePublishingCredentialUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *StorePublishingCredentialUpsertBulk) UpdateUpdatedAt() *StorePublishingCredentialUpsertBulk {
+	return u.Update(func(s *StorePublishingCredentialUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *StorePublishingCredentialUpsertBulk) Exec(ctx context.Context) error {
+	if u.create.err != nil {
+		return u.create.err
+	}
+	for i, b := range u.create.builders {
+		if len(b.conflict) != 0 {
+			return fmt.Errorf("ent: OnConflict was set for builder %d. Set it on the StorePublishingCredentialCreateBulk instead", i)
+		}
+	}
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for StorePublishingCredentialCreateBulk.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *StorePublishingCredentialUpsertBulk) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
 		panic(err)
 	}
 }

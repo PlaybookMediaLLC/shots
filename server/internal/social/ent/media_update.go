@@ -33,6 +33,46 @@ func (_u *MediaUpdate) Where(ps ...predicate.Media) *MediaUpdate {
 	return _u
 }
 
+// SetOrganizationID sets the "organization_id" field.
+func (_u *MediaUpdate) SetOrganizationID(v string) *MediaUpdate {
+	_u.mutation.SetOrganizationID(v)
+	return _u
+}
+
+// SetNillableOrganizationID sets the "organization_id" field if the given value is not nil.
+func (_u *MediaUpdate) SetNillableOrganizationID(v *string) *MediaUpdate {
+	if v != nil {
+		_u.SetOrganizationID(*v)
+	}
+	return _u
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (_u *MediaUpdate) SetUpdatedAt(v time.Time) *MediaUpdate {
+	_u.mutation.SetUpdatedAt(v)
+	return _u
+}
+
+// SetDeletedAt sets the "deleted_at" field.
+func (_u *MediaUpdate) SetDeletedAt(v time.Time) *MediaUpdate {
+	_u.mutation.SetDeletedAt(v)
+	return _u
+}
+
+// SetNillableDeletedAt sets the "deleted_at" field if the given value is not nil.
+func (_u *MediaUpdate) SetNillableDeletedAt(v *time.Time) *MediaUpdate {
+	if v != nil {
+		_u.SetDeletedAt(*v)
+	}
+	return _u
+}
+
+// ClearDeletedAt clears the value of the "deleted_at" field.
+func (_u *MediaUpdate) ClearDeletedAt() *MediaUpdate {
+	_u.mutation.ClearDeletedAt()
+	return _u
+}
+
 // SetName sets the "name" field.
 func (_u *MediaUpdate) SetName(v string) *MediaUpdate {
 	_u.mutation.SetName(v)
@@ -78,46 +118,6 @@ func (_u *MediaUpdate) SetNillablePath(v *string) *MediaUpdate {
 	if v != nil {
 		_u.SetPath(*v)
 	}
-	return _u
-}
-
-// SetOrganizationID sets the "organization_id" field.
-func (_u *MediaUpdate) SetOrganizationID(v string) *MediaUpdate {
-	_u.mutation.SetOrganizationID(v)
-	return _u
-}
-
-// SetNillableOrganizationID sets the "organization_id" field if the given value is not nil.
-func (_u *MediaUpdate) SetNillableOrganizationID(v *string) *MediaUpdate {
-	if v != nil {
-		_u.SetOrganizationID(*v)
-	}
-	return _u
-}
-
-// SetUpdatedAt sets the "updated_at" field.
-func (_u *MediaUpdate) SetUpdatedAt(v time.Time) *MediaUpdate {
-	_u.mutation.SetUpdatedAt(v)
-	return _u
-}
-
-// SetDeletedAt sets the "deleted_at" field.
-func (_u *MediaUpdate) SetDeletedAt(v time.Time) *MediaUpdate {
-	_u.mutation.SetDeletedAt(v)
-	return _u
-}
-
-// SetNillableDeletedAt sets the "deleted_at" field if the given value is not nil.
-func (_u *MediaUpdate) SetNillableDeletedAt(v *time.Time) *MediaUpdate {
-	if v != nil {
-		_u.SetDeletedAt(*v)
-	}
-	return _u
-}
-
-// ClearDeletedAt clears the value of the "deleted_at" field.
-func (_u *MediaUpdate) ClearDeletedAt() *MediaUpdate {
-	_u.mutation.ClearDeletedAt()
 	return _u
 }
 
@@ -383,7 +383,9 @@ func (_u *MediaUpdate) RemoveOauthApps(v ...*OAuthApp) *MediaUpdate {
 
 // Save executes the query and returns the number of nodes affected by the update operation.
 func (_u *MediaUpdate) Save(ctx context.Context) (int, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return 0, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -410,11 +412,15 @@ func (_u *MediaUpdate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *MediaUpdate) defaults() {
+func (_u *MediaUpdate) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if media.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized media.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := media.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -443,6 +449,15 @@ func (_u *MediaUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 			}
 		}
 	}
+	if value, ok := _u.mutation.UpdatedAt(); ok {
+		_spec.SetField(media.FieldUpdatedAt, field.TypeTime, value)
+	}
+	if value, ok := _u.mutation.DeletedAt(); ok {
+		_spec.SetField(media.FieldDeletedAt, field.TypeTime, value)
+	}
+	if _u.mutation.DeletedAtCleared() {
+		_spec.ClearField(media.FieldDeletedAt, field.TypeTime)
+	}
 	if value, ok := _u.mutation.Name(); ok {
 		_spec.SetField(media.FieldName, field.TypeString, value)
 	}
@@ -454,15 +469,6 @@ func (_u *MediaUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if value, ok := _u.mutation.Path(); ok {
 		_spec.SetField(media.FieldPath, field.TypeString, value)
-	}
-	if value, ok := _u.mutation.UpdatedAt(); ok {
-		_spec.SetField(media.FieldUpdatedAt, field.TypeTime, value)
-	}
-	if value, ok := _u.mutation.DeletedAt(); ok {
-		_spec.SetField(media.FieldDeletedAt, field.TypeTime, value)
-	}
-	if _u.mutation.DeletedAtCleared() {
-		_spec.ClearField(media.FieldDeletedAt, field.TypeTime)
 	}
 	if value, ok := _u.mutation.FileSize(); ok {
 		_spec.SetField(media.FieldFileSize, field.TypeInt, value)
@@ -689,6 +695,46 @@ type MediaUpdateOne struct {
 	modifiers []func(*sql.UpdateBuilder)
 }
 
+// SetOrganizationID sets the "organization_id" field.
+func (_u *MediaUpdateOne) SetOrganizationID(v string) *MediaUpdateOne {
+	_u.mutation.SetOrganizationID(v)
+	return _u
+}
+
+// SetNillableOrganizationID sets the "organization_id" field if the given value is not nil.
+func (_u *MediaUpdateOne) SetNillableOrganizationID(v *string) *MediaUpdateOne {
+	if v != nil {
+		_u.SetOrganizationID(*v)
+	}
+	return _u
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (_u *MediaUpdateOne) SetUpdatedAt(v time.Time) *MediaUpdateOne {
+	_u.mutation.SetUpdatedAt(v)
+	return _u
+}
+
+// SetDeletedAt sets the "deleted_at" field.
+func (_u *MediaUpdateOne) SetDeletedAt(v time.Time) *MediaUpdateOne {
+	_u.mutation.SetDeletedAt(v)
+	return _u
+}
+
+// SetNillableDeletedAt sets the "deleted_at" field if the given value is not nil.
+func (_u *MediaUpdateOne) SetNillableDeletedAt(v *time.Time) *MediaUpdateOne {
+	if v != nil {
+		_u.SetDeletedAt(*v)
+	}
+	return _u
+}
+
+// ClearDeletedAt clears the value of the "deleted_at" field.
+func (_u *MediaUpdateOne) ClearDeletedAt() *MediaUpdateOne {
+	_u.mutation.ClearDeletedAt()
+	return _u
+}
+
 // SetName sets the "name" field.
 func (_u *MediaUpdateOne) SetName(v string) *MediaUpdateOne {
 	_u.mutation.SetName(v)
@@ -734,46 +780,6 @@ func (_u *MediaUpdateOne) SetNillablePath(v *string) *MediaUpdateOne {
 	if v != nil {
 		_u.SetPath(*v)
 	}
-	return _u
-}
-
-// SetOrganizationID sets the "organization_id" field.
-func (_u *MediaUpdateOne) SetOrganizationID(v string) *MediaUpdateOne {
-	_u.mutation.SetOrganizationID(v)
-	return _u
-}
-
-// SetNillableOrganizationID sets the "organization_id" field if the given value is not nil.
-func (_u *MediaUpdateOne) SetNillableOrganizationID(v *string) *MediaUpdateOne {
-	if v != nil {
-		_u.SetOrganizationID(*v)
-	}
-	return _u
-}
-
-// SetUpdatedAt sets the "updated_at" field.
-func (_u *MediaUpdateOne) SetUpdatedAt(v time.Time) *MediaUpdateOne {
-	_u.mutation.SetUpdatedAt(v)
-	return _u
-}
-
-// SetDeletedAt sets the "deleted_at" field.
-func (_u *MediaUpdateOne) SetDeletedAt(v time.Time) *MediaUpdateOne {
-	_u.mutation.SetDeletedAt(v)
-	return _u
-}
-
-// SetNillableDeletedAt sets the "deleted_at" field if the given value is not nil.
-func (_u *MediaUpdateOne) SetNillableDeletedAt(v *time.Time) *MediaUpdateOne {
-	if v != nil {
-		_u.SetDeletedAt(*v)
-	}
-	return _u
-}
-
-// ClearDeletedAt clears the value of the "deleted_at" field.
-func (_u *MediaUpdateOne) ClearDeletedAt() *MediaUpdateOne {
-	_u.mutation.ClearDeletedAt()
 	return _u
 }
 
@@ -1052,7 +1058,9 @@ func (_u *MediaUpdateOne) Select(field string, fields ...string) *MediaUpdateOne
 
 // Save executes the query and returns the updated Media entity.
 func (_u *MediaUpdateOne) Save(ctx context.Context) (*Media, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -1079,11 +1087,15 @@ func (_u *MediaUpdateOne) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *MediaUpdateOne) defaults() {
+func (_u *MediaUpdateOne) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if media.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized media.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := media.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -1129,6 +1141,15 @@ func (_u *MediaUpdateOne) sqlSave(ctx context.Context) (_node *Media, err error)
 			}
 		}
 	}
+	if value, ok := _u.mutation.UpdatedAt(); ok {
+		_spec.SetField(media.FieldUpdatedAt, field.TypeTime, value)
+	}
+	if value, ok := _u.mutation.DeletedAt(); ok {
+		_spec.SetField(media.FieldDeletedAt, field.TypeTime, value)
+	}
+	if _u.mutation.DeletedAtCleared() {
+		_spec.ClearField(media.FieldDeletedAt, field.TypeTime)
+	}
 	if value, ok := _u.mutation.Name(); ok {
 		_spec.SetField(media.FieldName, field.TypeString, value)
 	}
@@ -1140,15 +1161,6 @@ func (_u *MediaUpdateOne) sqlSave(ctx context.Context) (_node *Media, err error)
 	}
 	if value, ok := _u.mutation.Path(); ok {
 		_spec.SetField(media.FieldPath, field.TypeString, value)
-	}
-	if value, ok := _u.mutation.UpdatedAt(); ok {
-		_spec.SetField(media.FieldUpdatedAt, field.TypeTime, value)
-	}
-	if value, ok := _u.mutation.DeletedAt(); ok {
-		_spec.SetField(media.FieldDeletedAt, field.TypeTime, value)
-	}
-	if _u.mutation.DeletedAtCleared() {
-		_spec.ClearField(media.FieldDeletedAt, field.TypeTime)
 	}
 	if value, ok := _u.mutation.FileSize(); ok {
 		_spec.SetField(media.FieldFileSize, field.TypeInt, value)

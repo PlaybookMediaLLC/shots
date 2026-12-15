@@ -25,35 +25,9 @@ type TagsCreate struct {
 	conflict []sql.ConflictOption
 }
 
-// SetName sets the "name" field.
-func (_c *TagsCreate) SetName(v string) *TagsCreate {
-	_c.mutation.SetName(v)
-	return _c
-}
-
-// SetColor sets the "color" field.
-func (_c *TagsCreate) SetColor(v string) *TagsCreate {
-	_c.mutation.SetColor(v)
-	return _c
-}
-
 // SetOrgID sets the "org_id" field.
 func (_c *TagsCreate) SetOrgID(v string) *TagsCreate {
 	_c.mutation.SetOrgID(v)
-	return _c
-}
-
-// SetDeletedAt sets the "deleted_at" field.
-func (_c *TagsCreate) SetDeletedAt(v time.Time) *TagsCreate {
-	_c.mutation.SetDeletedAt(v)
-	return _c
-}
-
-// SetNillableDeletedAt sets the "deleted_at" field if the given value is not nil.
-func (_c *TagsCreate) SetNillableDeletedAt(v *time.Time) *TagsCreate {
-	if v != nil {
-		_c.SetDeletedAt(*v)
-	}
 	return _c
 }
 
@@ -82,6 +56,32 @@ func (_c *TagsCreate) SetNillableUpdatedAt(v *time.Time) *TagsCreate {
 	if v != nil {
 		_c.SetUpdatedAt(*v)
 	}
+	return _c
+}
+
+// SetDeletedAt sets the "deleted_at" field.
+func (_c *TagsCreate) SetDeletedAt(v time.Time) *TagsCreate {
+	_c.mutation.SetDeletedAt(v)
+	return _c
+}
+
+// SetNillableDeletedAt sets the "deleted_at" field if the given value is not nil.
+func (_c *TagsCreate) SetNillableDeletedAt(v *time.Time) *TagsCreate {
+	if v != nil {
+		_c.SetDeletedAt(*v)
+	}
+	return _c
+}
+
+// SetName sets the "name" field.
+func (_c *TagsCreate) SetName(v string) *TagsCreate {
+	_c.mutation.SetName(v)
+	return _c
+}
+
+// SetColor sets the "color" field.
+func (_c *TagsCreate) SetColor(v string) *TagsCreate {
+	_c.mutation.SetColor(v)
 	return _c
 }
 
@@ -132,7 +132,9 @@ func (_c *TagsCreate) Mutation() *TagsMutation {
 
 // Save creates the Tags in the database.
 func (_c *TagsCreate) Save(ctx context.Context) (*Tags, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -159,29 +161,33 @@ func (_c *TagsCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *TagsCreate) defaults() {
+func (_c *TagsCreate) defaults() error {
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if tags.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized tags.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := tags.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
 	if _, ok := _c.mutation.UpdatedAt(); !ok {
+		if tags.DefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized tags.DefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := tags.DefaultUpdatedAt()
 		_c.mutation.SetUpdatedAt(v)
 	}
 	if _, ok := _c.mutation.ID(); !ok {
+		if tags.DefaultID == nil {
+			return fmt.Errorf("ent: uninitialized tags.DefaultID (forgotten import ent/runtime?)")
+		}
 		v := tags.DefaultID()
 		_c.mutation.SetID(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
 func (_c *TagsCreate) check() error {
-	if _, ok := _c.mutation.Name(); !ok {
-		return &ValidationError{Name: "name", err: errors.New(`ent: missing required field "Tags.name"`)}
-	}
-	if _, ok := _c.mutation.Color(); !ok {
-		return &ValidationError{Name: "color", err: errors.New(`ent: missing required field "Tags.color"`)}
-	}
 	if _, ok := _c.mutation.OrgID(); !ok {
 		return &ValidationError{Name: "org_id", err: errors.New(`ent: missing required field "Tags.org_id"`)}
 	}
@@ -190,6 +196,12 @@ func (_c *TagsCreate) check() error {
 	}
 	if _, ok := _c.mutation.UpdatedAt(); !ok {
 		return &ValidationError{Name: "updated_at", err: errors.New(`ent: missing required field "Tags.updated_at"`)}
+	}
+	if _, ok := _c.mutation.Name(); !ok {
+		return &ValidationError{Name: "name", err: errors.New(`ent: missing required field "Tags.name"`)}
+	}
+	if _, ok := _c.mutation.Color(); !ok {
+		return &ValidationError{Name: "color", err: errors.New(`ent: missing required field "Tags.color"`)}
 	}
 	if len(_c.mutation.OrganizationIDs()) == 0 {
 		return &ValidationError{Name: "organization", err: errors.New(`ent: missing required edge "Tags.organization"`)}
@@ -230,18 +242,6 @@ func (_c *TagsCreate) createSpec() (*Tags, *sqlgraph.CreateSpec) {
 		_node.ID = id
 		_spec.ID.Value = id
 	}
-	if value, ok := _c.mutation.Name(); ok {
-		_spec.SetField(tags.FieldName, field.TypeString, value)
-		_node.Name = value
-	}
-	if value, ok := _c.mutation.Color(); ok {
-		_spec.SetField(tags.FieldColor, field.TypeString, value)
-		_node.Color = value
-	}
-	if value, ok := _c.mutation.DeletedAt(); ok {
-		_spec.SetField(tags.FieldDeletedAt, field.TypeTime, value)
-		_node.DeletedAt = &value
-	}
 	if value, ok := _c.mutation.CreatedAt(); ok {
 		_spec.SetField(tags.FieldCreatedAt, field.TypeTime, value)
 		_node.CreatedAt = value
@@ -249,6 +249,18 @@ func (_c *TagsCreate) createSpec() (*Tags, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.UpdatedAt(); ok {
 		_spec.SetField(tags.FieldUpdatedAt, field.TypeTime, value)
 		_node.UpdatedAt = value
+	}
+	if value, ok := _c.mutation.DeletedAt(); ok {
+		_spec.SetField(tags.FieldDeletedAt, field.TypeTime, value)
+		_node.DeletedAt = &value
+	}
+	if value, ok := _c.mutation.Name(); ok {
+		_spec.SetField(tags.FieldName, field.TypeString, value)
+		_node.Name = value
+	}
+	if value, ok := _c.mutation.Color(); ok {
+		_spec.SetField(tags.FieldColor, field.TypeString, value)
+		_node.Color = value
 	}
 	if nodes := _c.mutation.OrganizationIDs(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{
@@ -282,7 +294,7 @@ func (_c *TagsCreate) createSpec() (*Tags, *sqlgraph.CreateSpec) {
 			edge.Target.Nodes = append(edge.Target.Nodes, k)
 		}
 		createE := &TagsPostsCreate{config: _c.config, mutation: newTagsPostsMutation(_c.config, OpCreate)}
-		createE.defaults()
+		_ = createE.defaults()
 		_, specE := createE.createSpec()
 		edge.Target.Fields = specE.Fields
 		_spec.Edges = append(_spec.Edges, edge)
@@ -294,7 +306,7 @@ func (_c *TagsCreate) createSpec() (*Tags, *sqlgraph.CreateSpec) {
 // of the `INSERT` statement. For example:
 //
 //	client.Tags.Create().
-//		SetName(v).
+//		SetOrgID(v).
 //		OnConflict(
 //			// Update the row with the new values
 //			// the was proposed for insertion.
@@ -303,7 +315,7 @@ func (_c *TagsCreate) createSpec() (*Tags, *sqlgraph.CreateSpec) {
 //		// Override some of the fields with custom
 //		// update values.
 //		Update(func(u *ent.TagsUpsert) {
-//			SetName(v+v).
+//			SetOrgID(v+v).
 //		}).
 //		Exec(ctx)
 func (_c *TagsCreate) OnConflict(opts ...sql.ConflictOption) *TagsUpsertOne {
@@ -339,30 +351,6 @@ type (
 	}
 )
 
-// SetName sets the "name" field.
-func (u *TagsUpsert) SetName(v string) *TagsUpsert {
-	u.Set(tags.FieldName, v)
-	return u
-}
-
-// UpdateName sets the "name" field to the value that was provided on create.
-func (u *TagsUpsert) UpdateName() *TagsUpsert {
-	u.SetExcluded(tags.FieldName)
-	return u
-}
-
-// SetColor sets the "color" field.
-func (u *TagsUpsert) SetColor(v string) *TagsUpsert {
-	u.Set(tags.FieldColor, v)
-	return u
-}
-
-// UpdateColor sets the "color" field to the value that was provided on create.
-func (u *TagsUpsert) UpdateColor() *TagsUpsert {
-	u.SetExcluded(tags.FieldColor)
-	return u
-}
-
 // SetOrgID sets the "org_id" field.
 func (u *TagsUpsert) SetOrgID(v string) *TagsUpsert {
 	u.Set(tags.FieldOrgID, v)
@@ -372,6 +360,18 @@ func (u *TagsUpsert) SetOrgID(v string) *TagsUpsert {
 // UpdateOrgID sets the "org_id" field to the value that was provided on create.
 func (u *TagsUpsert) UpdateOrgID() *TagsUpsert {
 	u.SetExcluded(tags.FieldOrgID)
+	return u
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *TagsUpsert) SetUpdatedAt(v time.Time) *TagsUpsert {
+	u.Set(tags.FieldUpdatedAt, v)
+	return u
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *TagsUpsert) UpdateUpdatedAt() *TagsUpsert {
+	u.SetExcluded(tags.FieldUpdatedAt)
 	return u
 }
 
@@ -393,15 +393,27 @@ func (u *TagsUpsert) ClearDeletedAt() *TagsUpsert {
 	return u
 }
 
-// SetUpdatedAt sets the "updated_at" field.
-func (u *TagsUpsert) SetUpdatedAt(v time.Time) *TagsUpsert {
-	u.Set(tags.FieldUpdatedAt, v)
+// SetName sets the "name" field.
+func (u *TagsUpsert) SetName(v string) *TagsUpsert {
+	u.Set(tags.FieldName, v)
 	return u
 }
 
-// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
-func (u *TagsUpsert) UpdateUpdatedAt() *TagsUpsert {
-	u.SetExcluded(tags.FieldUpdatedAt)
+// UpdateName sets the "name" field to the value that was provided on create.
+func (u *TagsUpsert) UpdateName() *TagsUpsert {
+	u.SetExcluded(tags.FieldName)
+	return u
+}
+
+// SetColor sets the "color" field.
+func (u *TagsUpsert) SetColor(v string) *TagsUpsert {
+	u.Set(tags.FieldColor, v)
+	return u
+}
+
+// UpdateColor sets the "color" field to the value that was provided on create.
+func (u *TagsUpsert) UpdateColor() *TagsUpsert {
+	u.SetExcluded(tags.FieldColor)
 	return u
 }
 
@@ -456,6 +468,55 @@ func (u *TagsUpsertOne) Update(set func(*TagsUpsert)) *TagsUpsertOne {
 	return u
 }
 
+// SetOrgID sets the "org_id" field.
+func (u *TagsUpsertOne) SetOrgID(v string) *TagsUpsertOne {
+	return u.Update(func(s *TagsUpsert) {
+		s.SetOrgID(v)
+	})
+}
+
+// UpdateOrgID sets the "org_id" field to the value that was provided on create.
+func (u *TagsUpsertOne) UpdateOrgID() *TagsUpsertOne {
+	return u.Update(func(s *TagsUpsert) {
+		s.UpdateOrgID()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *TagsUpsertOne) SetUpdatedAt(v time.Time) *TagsUpsertOne {
+	return u.Update(func(s *TagsUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *TagsUpsertOne) UpdateUpdatedAt() *TagsUpsertOne {
+	return u.Update(func(s *TagsUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// SetDeletedAt sets the "deleted_at" field.
+func (u *TagsUpsertOne) SetDeletedAt(v time.Time) *TagsUpsertOne {
+	return u.Update(func(s *TagsUpsert) {
+		s.SetDeletedAt(v)
+	})
+}
+
+// UpdateDeletedAt sets the "deleted_at" field to the value that was provided on create.
+func (u *TagsUpsertOne) UpdateDeletedAt() *TagsUpsertOne {
+	return u.Update(func(s *TagsUpsert) {
+		s.UpdateDeletedAt()
+	})
+}
+
+// ClearDeletedAt clears the value of the "deleted_at" field.
+func (u *TagsUpsertOne) ClearDeletedAt() *TagsUpsertOne {
+	return u.Update(func(s *TagsUpsert) {
+		s.ClearDeletedAt()
+	})
+}
+
 // SetName sets the "name" field.
 func (u *TagsUpsertOne) SetName(v string) *TagsUpsertOne {
 	return u.Update(func(s *TagsUpsert) {
@@ -481,55 +542,6 @@ func (u *TagsUpsertOne) SetColor(v string) *TagsUpsertOne {
 func (u *TagsUpsertOne) UpdateColor() *TagsUpsertOne {
 	return u.Update(func(s *TagsUpsert) {
 		s.UpdateColor()
-	})
-}
-
-// SetOrgID sets the "org_id" field.
-func (u *TagsUpsertOne) SetOrgID(v string) *TagsUpsertOne {
-	return u.Update(func(s *TagsUpsert) {
-		s.SetOrgID(v)
-	})
-}
-
-// UpdateOrgID sets the "org_id" field to the value that was provided on create.
-func (u *TagsUpsertOne) UpdateOrgID() *TagsUpsertOne {
-	return u.Update(func(s *TagsUpsert) {
-		s.UpdateOrgID()
-	})
-}
-
-// SetDeletedAt sets the "deleted_at" field.
-func (u *TagsUpsertOne) SetDeletedAt(v time.Time) *TagsUpsertOne {
-	return u.Update(func(s *TagsUpsert) {
-		s.SetDeletedAt(v)
-	})
-}
-
-// UpdateDeletedAt sets the "deleted_at" field to the value that was provided on create.
-func (u *TagsUpsertOne) UpdateDeletedAt() *TagsUpsertOne {
-	return u.Update(func(s *TagsUpsert) {
-		s.UpdateDeletedAt()
-	})
-}
-
-// ClearDeletedAt clears the value of the "deleted_at" field.
-func (u *TagsUpsertOne) ClearDeletedAt() *TagsUpsertOne {
-	return u.Update(func(s *TagsUpsert) {
-		s.ClearDeletedAt()
-	})
-}
-
-// SetUpdatedAt sets the "updated_at" field.
-func (u *TagsUpsertOne) SetUpdatedAt(v time.Time) *TagsUpsertOne {
-	return u.Update(func(s *TagsUpsert) {
-		s.SetUpdatedAt(v)
-	})
-}
-
-// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
-func (u *TagsUpsertOne) UpdateUpdatedAt() *TagsUpsertOne {
-	return u.Update(func(s *TagsUpsert) {
-		s.UpdateUpdatedAt()
 	})
 }
 
@@ -669,7 +681,7 @@ func (_c *TagsCreateBulk) ExecX(ctx context.Context) {
 //		// Override some of the fields with custom
 //		// update values.
 //		Update(func(u *ent.TagsUpsert) {
-//			SetName(v+v).
+//			SetOrgID(v+v).
 //		}).
 //		Exec(ctx)
 func (_c *TagsCreateBulk) OnConflict(opts ...sql.ConflictOption) *TagsUpsertBulk {
@@ -751,6 +763,55 @@ func (u *TagsUpsertBulk) Update(set func(*TagsUpsert)) *TagsUpsertBulk {
 	return u
 }
 
+// SetOrgID sets the "org_id" field.
+func (u *TagsUpsertBulk) SetOrgID(v string) *TagsUpsertBulk {
+	return u.Update(func(s *TagsUpsert) {
+		s.SetOrgID(v)
+	})
+}
+
+// UpdateOrgID sets the "org_id" field to the value that was provided on create.
+func (u *TagsUpsertBulk) UpdateOrgID() *TagsUpsertBulk {
+	return u.Update(func(s *TagsUpsert) {
+		s.UpdateOrgID()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *TagsUpsertBulk) SetUpdatedAt(v time.Time) *TagsUpsertBulk {
+	return u.Update(func(s *TagsUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *TagsUpsertBulk) UpdateUpdatedAt() *TagsUpsertBulk {
+	return u.Update(func(s *TagsUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// SetDeletedAt sets the "deleted_at" field.
+func (u *TagsUpsertBulk) SetDeletedAt(v time.Time) *TagsUpsertBulk {
+	return u.Update(func(s *TagsUpsert) {
+		s.SetDeletedAt(v)
+	})
+}
+
+// UpdateDeletedAt sets the "deleted_at" field to the value that was provided on create.
+func (u *TagsUpsertBulk) UpdateDeletedAt() *TagsUpsertBulk {
+	return u.Update(func(s *TagsUpsert) {
+		s.UpdateDeletedAt()
+	})
+}
+
+// ClearDeletedAt clears the value of the "deleted_at" field.
+func (u *TagsUpsertBulk) ClearDeletedAt() *TagsUpsertBulk {
+	return u.Update(func(s *TagsUpsert) {
+		s.ClearDeletedAt()
+	})
+}
+
 // SetName sets the "name" field.
 func (u *TagsUpsertBulk) SetName(v string) *TagsUpsertBulk {
 	return u.Update(func(s *TagsUpsert) {
@@ -776,55 +837,6 @@ func (u *TagsUpsertBulk) SetColor(v string) *TagsUpsertBulk {
 func (u *TagsUpsertBulk) UpdateColor() *TagsUpsertBulk {
 	return u.Update(func(s *TagsUpsert) {
 		s.UpdateColor()
-	})
-}
-
-// SetOrgID sets the "org_id" field.
-func (u *TagsUpsertBulk) SetOrgID(v string) *TagsUpsertBulk {
-	return u.Update(func(s *TagsUpsert) {
-		s.SetOrgID(v)
-	})
-}
-
-// UpdateOrgID sets the "org_id" field to the value that was provided on create.
-func (u *TagsUpsertBulk) UpdateOrgID() *TagsUpsertBulk {
-	return u.Update(func(s *TagsUpsert) {
-		s.UpdateOrgID()
-	})
-}
-
-// SetDeletedAt sets the "deleted_at" field.
-func (u *TagsUpsertBulk) SetDeletedAt(v time.Time) *TagsUpsertBulk {
-	return u.Update(func(s *TagsUpsert) {
-		s.SetDeletedAt(v)
-	})
-}
-
-// UpdateDeletedAt sets the "deleted_at" field to the value that was provided on create.
-func (u *TagsUpsertBulk) UpdateDeletedAt() *TagsUpsertBulk {
-	return u.Update(func(s *TagsUpsert) {
-		s.UpdateDeletedAt()
-	})
-}
-
-// ClearDeletedAt clears the value of the "deleted_at" field.
-func (u *TagsUpsertBulk) ClearDeletedAt() *TagsUpsertBulk {
-	return u.Update(func(s *TagsUpsert) {
-		s.ClearDeletedAt()
-	})
-}
-
-// SetUpdatedAt sets the "updated_at" field.
-func (u *TagsUpsertBulk) SetUpdatedAt(v time.Time) *TagsUpsertBulk {
-	return u.Update(func(s *TagsUpsert) {
-		s.SetUpdatedAt(v)
-	})
-}
-
-// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
-func (u *TagsUpsertBulk) UpdateUpdatedAt() *TagsUpsertBulk {
-	return u.Update(func(s *TagsUpsert) {
-		s.UpdateUpdatedAt()
 	})
 }
 

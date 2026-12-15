@@ -4,6 +4,8 @@ import type { TRPCClient } from '@trpc/client'
 import type { AppRouter } from '@/lib/trpc/router'
 import { createCreativeSet } from '@/lib/creative-sets/recipes'
 import { CreativeSetSession } from '@/lib/creative-sets/session'
+import { RevisionedSession } from '@/lib/creative-sets/revisioned-session'
+import { MAX_PUBLISH_DRAFT_ASSETS, selectPublishExportItems } from '@/lib/creative-sets/delivery'
 import { applySetCommand } from '@/lib/creative-sets/commands'
 import { mergeNativeDelta } from '@/lib/creative-sets/native-session'
 import type { SetRecovery } from '@/lib/creative-sets/recovery'
@@ -277,4 +279,60 @@ test('simultaneous saves merge independent fields and retry against the current 
   } finally {
     session.dispose()
   }
+})
+
+test('RevisionedSession increments loadEpoch when upload normalization clears asset src', async () => {
+  type Doc = { id: string; asset: { src: string | null } }
+  let remote: { document: Doc; revision: number } = {
+    document: { id: 'doc', asset: { src: null } },
+    revision: 1,
+  }
+  const session = new RevisionedSession<Doc>(
+    { id: 'set-1', name: 'Set', organizationId: 'org-1', revision: 1, document: remote.document },
+    {} as unknown as TRPCClient<AppRouter>,
+    { write: async () => {}, remove: async () => {} },
+    {
+      label: 'test',
+      parse: (doc) => doc,
+      get: async () => remote,
+      update: async (baseRevision, document) => {
+        remote = { document, revision: baseRevision + 1 }
+        return { revision: remote.revision }
+      },
+      upload: async (doc) => ({ ...doc, asset: { src: null } }),
+      resolveUploads: (original, uploaded) => ({ ...original, asset: uploaded.asset }),
+      merge: (_base, current, incoming) => ({ ...current, ...incoming }),
+    }
+  )
+  try {
+    const initialEpoch = session.snapshot().loadEpoch
+    // Commit without loadCanvas bump (matches StoreGroupEditor.flush).
+    session.commit({ id: 'doc', asset: { src: 'https://cdn.example/bg.png' } }, false)
+    assert.equal(session.snapshot().loadEpoch, initialEpoch)
+    assert.equal(await session.save(), true)
+    assert.equal(session.snapshot().document.asset.src, null)
+    assert.equal(
+      session.snapshot().loadEpoch,
+      initialEpoch + 1,
+      'normalizing asset.src during save must bump loadEpoch so mounted editors resync'
+    )
+    // Saving a subsequent change whose asset src is already normalized must not spuriously bump loadEpoch.
+    const normalizedEpoch = session.snapshot().loadEpoch
+    session.commit({ id: 'doc-2', asset: { src: null } }, false)
+    assert.equal(await session.save(), true)
+    assert.equal(session.snapshot().loadEpoch, normalizedEpoch)
+  } finally {
+    session.dispose()
+  }
+})
+
+test('selectPublishExportItems skips unrendered outputs and caps at 20 assets', () => {
+  const items = Array.from({ length: 25 }, (_, index) => ({
+    outputId: `out-${index}`,
+    result: index === 0 ? undefined : { blob: {} },
+  }))
+  const selected = selectPublishExportItems(items)
+  assert.equal(selected.length, MAX_PUBLISH_DRAFT_ASSETS)
+  assert.equal(selected[0]!.outputId, 'out-1')
+  assert.equal(selected[selected.length - 1]!.outputId, 'out-20')
 })

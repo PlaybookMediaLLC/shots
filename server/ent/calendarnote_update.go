@@ -18,8 +18,9 @@ import (
 // CalendarNoteUpdate is the builder for updating CalendarNote entities.
 type CalendarNoteUpdate struct {
 	config
-	hooks    []Hook
-	mutation *CalendarNoteMutation
+	hooks     []Hook
+	mutation  *CalendarNoteMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the CalendarNoteUpdate builder.
@@ -69,7 +70,9 @@ func (_u *CalendarNoteUpdate) Mutation() *CalendarNoteMutation {
 
 // Save executes the query and returns the number of nodes affected by the update operation.
 func (_u *CalendarNoteUpdate) Save(ctx context.Context) (int, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return 0, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -96,11 +99,15 @@ func (_u *CalendarNoteUpdate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *CalendarNoteUpdate) defaults() {
+func (_u *CalendarNoteUpdate) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if calendarnote.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized calendarnote.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := calendarnote.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -111,6 +118,12 @@ func (_u *CalendarNoteUpdate) check() error {
 		}
 	}
 	return nil
+}
+
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *CalendarNoteUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *CalendarNoteUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
 }
 
 func (_u *CalendarNoteUpdate) sqlSave(ctx context.Context) (_node int, err error) {
@@ -134,6 +147,7 @@ func (_u *CalendarNoteUpdate) sqlSave(ctx context.Context) (_node int, err error
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(calendarnote.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{calendarnote.Label}
@@ -149,9 +163,10 @@ func (_u *CalendarNoteUpdate) sqlSave(ctx context.Context) (_node int, err error
 // CalendarNoteUpdateOne is the builder for updating a single CalendarNote entity.
 type CalendarNoteUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *CalendarNoteMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *CalendarNoteMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // SetTitle sets the "title" field.
@@ -208,7 +223,9 @@ func (_u *CalendarNoteUpdateOne) Select(field string, fields ...string) *Calenda
 
 // Save executes the query and returns the updated CalendarNote entity.
 func (_u *CalendarNoteUpdateOne) Save(ctx context.Context) (*CalendarNote, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -235,11 +252,15 @@ func (_u *CalendarNoteUpdateOne) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *CalendarNoteUpdateOne) defaults() {
+func (_u *CalendarNoteUpdateOne) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if calendarnote.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized calendarnote.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := calendarnote.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -250,6 +271,12 @@ func (_u *CalendarNoteUpdateOne) check() error {
 		}
 	}
 	return nil
+}
+
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *CalendarNoteUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *CalendarNoteUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
 }
 
 func (_u *CalendarNoteUpdateOne) sqlSave(ctx context.Context) (_node *CalendarNote, err error) {
@@ -290,6 +317,7 @@ func (_u *CalendarNoteUpdateOne) sqlSave(ctx context.Context) (_node *CalendarNo
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(calendarnote.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &CalendarNote{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

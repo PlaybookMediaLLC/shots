@@ -18,8 +18,9 @@ import (
 // PlatformOAuthJWKUpdate is the builder for updating PlatformOAuthJWK entities.
 type PlatformOAuthJWKUpdate struct {
 	config
-	hooks    []Hook
-	mutation *PlatformOAuthJWKMutation
+	hooks     []Hook
+	mutation  *PlatformOAuthJWKMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the PlatformOAuthJWKUpdate builder.
@@ -122,6 +123,12 @@ func (_u *PlatformOAuthJWKUpdate) ExecX(ctx context.Context) {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *PlatformOAuthJWKUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *PlatformOAuthJWKUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *PlatformOAuthJWKUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	_spec := sqlgraph.NewUpdateSpec(platformoauthjwk.Table, platformoauthjwk.Columns, sqlgraph.NewFieldSpec(platformoauthjwk.FieldID, field.TypeString))
 	if ps := _u.mutation.predicates; len(ps) > 0 {
@@ -146,6 +153,7 @@ func (_u *PlatformOAuthJWKUpdate) sqlSave(ctx context.Context) (_node int, err e
 	if _u.mutation.ExpiresAtCleared() {
 		_spec.ClearField(platformoauthjwk.FieldExpiresAt, field.TypeTime)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{platformoauthjwk.Label}
@@ -161,9 +169,10 @@ func (_u *PlatformOAuthJWKUpdate) sqlSave(ctx context.Context) (_node int, err e
 // PlatformOAuthJWKUpdateOne is the builder for updating a single PlatformOAuthJWK entity.
 type PlatformOAuthJWKUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *PlatformOAuthJWKMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *PlatformOAuthJWKMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // SetPublicKey sets the "public_key" field.
@@ -273,6 +282,12 @@ func (_u *PlatformOAuthJWKUpdateOne) ExecX(ctx context.Context) {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *PlatformOAuthJWKUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *PlatformOAuthJWKUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *PlatformOAuthJWKUpdateOne) sqlSave(ctx context.Context) (_node *PlatformOAuthJWK, err error) {
 	_spec := sqlgraph.NewUpdateSpec(platformoauthjwk.Table, platformoauthjwk.Columns, sqlgraph.NewFieldSpec(platformoauthjwk.FieldID, field.TypeString))
 	id, ok := _u.mutation.ID()
@@ -314,6 +329,7 @@ func (_u *PlatformOAuthJWKUpdateOne) sqlSave(ctx context.Context) (_node *Platfo
 	if _u.mutation.ExpiresAtCleared() {
 		_spec.ClearField(platformoauthjwk.FieldExpiresAt, field.TypeTime)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &PlatformOAuthJWK{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

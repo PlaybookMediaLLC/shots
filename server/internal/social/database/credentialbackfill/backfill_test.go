@@ -15,12 +15,13 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/database/dbtest"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/ent"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/helpers"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/tenantctx"
 )
 
 func TestBackfillPreservesLegacyCredentialsAndRotatesInBatches(t *testing.T) {
 	client := dbtest.Open(t)
 	t.Setenv("PLATFORM_SOCIAL_ENCRYPTION_KEY", base64.StdEncoding.EncodeToString(bytes.Repeat([]byte{1}, 32)))
-	ctx := context.Background()
+	ctx := dbtest.SystemContext("test:backfill")
 	org := client.Organization.Create().SetName("Backfill").SaveX(ctx)
 	t.Setenv("JWT_SECRET", "legacy-fixture")
 	legacy, err := helpers.FixedEncryption(`{"password":"private-fixture"}`)
@@ -58,7 +59,7 @@ func TestBackfillPreservesLegacyCredentialsAndRotatesInBatches(t *testing.T) {
 func TestBackfillRollsBackInvalidBatchAndPreservesNullAndEmpty(t *testing.T) {
 	client := dbtest.Open(t)
 	t.Setenv("PLATFORM_SOCIAL_ENCRYPTION_KEY", base64.StdEncoding.EncodeToString(bytes.Repeat([]byte{1}, 32)))
-	ctx := context.Background()
+	ctx := dbtest.SystemContext("test:backfill-rollback")
 	org := client.Organization.Create().SetName("Rollback").SaveX(ctx)
 	for _, id := range []string{"a-valid", "b-invalid"} {
 		client.Integration.Create().SetID(id).SetOrganization(org).SetInternalID(id).SetName(id).
@@ -99,7 +100,7 @@ func TestBackfillRollsBackInvalidBatchAndPreservesNullAndEmpty(t *testing.T) {
 
 func TestBackfillHandlesErasedAccountTombstonesWithoutAcceptingActiveCorruption(t *testing.T) {
 	client := dbtest.Open(t)
-	ctx := context.Background()
+	ctx := dbtest.SystemContext("test:backfill-tombstones")
 	org := client.Organization.Create().SetName("Erased").SaveX(ctx)
 	row := client.Integration.Create().SetOrganization(org).SetInternalID("erased").SetName("Erased").
 		SetProviderIdentifier("fake").SetType("social").SetToken("hashed-token").
@@ -111,7 +112,7 @@ func TestBackfillHandlesErasedAccountTombstonesWithoutAcceptingActiveCorruption(
 	if n, err := credentialbackfill.Run(ctx, client); err != nil || n != 1 {
 		t.Fatal("erased credential tombstone blocked backfill", n, err)
 	}
-	loaded := client.Integration.GetX(ctx, row.ID)
+	loaded := client.Integration.GetX(tenantctx.WithIncludeSoftDeleted(ctx), row.ID)
 	if loaded.DeletedAt == nil || loaded.CustomInstanceDetails == nil {
 		t.Fatal("erased account was changed")
 	}
@@ -145,7 +146,7 @@ func assertCredentials(t *testing.T, client *ent.Client, id string) {
 			t.Fatal("plaintext remained in storage")
 		}
 	}
-	record := client.Integration.GetX(context.Background(), id)
+	record := client.Integration.GetX(dbtest.SystemContext("test:backfill-assert"), id)
 	if record.Token != "access-fixture" || record.RefreshToken == nil || *record.RefreshToken != "refresh-fixture" || record.CustomInstanceDetails == nil {
 		t.Fatal("credentials changed")
 	}

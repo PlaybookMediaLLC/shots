@@ -18,6 +18,7 @@ type KitArtifactPreview struct {
 }
 
 func (c *Configuration) GetKitArtifactPreview(ctx context.Context, actor Actor, releaseID, revisionID, artifactID string) (*KitArtifactPreview, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if !actor.IsSession() {
 		return nil, publishing.ErrForbidden
 	}
@@ -72,6 +73,7 @@ func (c *Configuration) kitDownloadURL(actor Actor, releaseID, exportID string) 
 // Every redemption rechecks the original principal and current kit dependencies,
 // including after storage I/O; no unrevocable object-store redirect is exposed.
 func (c *Configuration) ReadKitExportDownload(ctx context.Context, releaseID, exportID, token, requestID string) ([]byte, error) {
+	ctx = withSystemViewer(ctx, "product:kit-export-download")
 	grant, err := c.openDownloadGrant(token)
 	if err != nil {
 		return nil, err

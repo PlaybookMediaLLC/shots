@@ -1,4 +1,5 @@
 -- +migrate no-transaction
+-- atlas:txmode none
 -- Partial indexes on capture for hot concurrency slot counting and browser
 -- session reclaim scans, built CONCURRENTLY to avoid write locks.
 

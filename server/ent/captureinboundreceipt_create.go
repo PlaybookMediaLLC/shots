@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"time"
 
+	"entgo.io/ent/dialect"
+	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/captureinboundreceipt"
@@ -18,6 +20,7 @@ type CaptureInboundReceiptCreate struct {
 	config
 	mutation *CaptureInboundReceiptMutation
 	hooks    []Hook
+	conflict []sql.ConflictOption
 }
 
 // SetProvider sets the "provider" field.
@@ -167,7 +170,9 @@ func (_c *CaptureInboundReceiptCreate) Mutation() *CaptureInboundReceiptMutation
 
 // Save creates the CaptureInboundReceipt in the database.
 func (_c *CaptureInboundReceiptCreate) Save(ctx context.Context) (*CaptureInboundReceipt, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -194,15 +199,19 @@ func (_c *CaptureInboundReceiptCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *CaptureInboundReceiptCreate) defaults() {
+func (_c *CaptureInboundReceiptCreate) defaults() error {
 	if _, ok := _c.mutation.State(); !ok {
 		v := captureinboundreceipt.DefaultState
 		_c.mutation.SetState(v)
 	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if captureinboundreceipt.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized captureinboundreceipt.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := captureinboundreceipt.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -267,6 +276,7 @@ func (_c *CaptureInboundReceiptCreate) createSpec() (*CaptureInboundReceipt, *sq
 		_node = &CaptureInboundReceipt{config: _c.config}
 		_spec = sqlgraph.NewCreateSpec(captureinboundreceipt.Table, sqlgraph.NewFieldSpec(captureinboundreceipt.FieldID, field.TypeString))
 	)
+	_spec.OnConflict = _c.conflict
 	if id, ok := _c.mutation.ID(); ok {
 		_node.ID = id
 		_spec.ID.Value = id
@@ -326,11 +336,435 @@ func (_c *CaptureInboundReceiptCreate) createSpec() (*CaptureInboundReceipt, *sq
 	return _node, _spec
 }
 
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.CaptureInboundReceipt.Create().
+//		SetProvider(v).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.CaptureInboundReceiptUpsert) {
+//			SetProvider(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *CaptureInboundReceiptCreate) OnConflict(opts ...sql.ConflictOption) *CaptureInboundReceiptUpsertOne {
+	_c.conflict = opts
+	return &CaptureInboundReceiptUpsertOne{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.CaptureInboundReceipt.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *CaptureInboundReceiptCreate) OnConflictColumns(columns ...string) *CaptureInboundReceiptUpsertOne {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &CaptureInboundReceiptUpsertOne{
+		create: _c,
+	}
+}
+
+type (
+	// CaptureInboundReceiptUpsertOne is the builder for "upsert"-ing
+	//  one CaptureInboundReceipt node.
+	CaptureInboundReceiptUpsertOne struct {
+		create *CaptureInboundReceiptCreate
+	}
+
+	// CaptureInboundReceiptUpsert is the "OnConflict" setter.
+	CaptureInboundReceiptUpsert struct {
+		*sql.UpdateSet
+	}
+)
+
+// SetOrganizationID sets the "organization_id" field.
+func (u *CaptureInboundReceiptUpsert) SetOrganizationID(v string) *CaptureInboundReceiptUpsert {
+	u.Set(captureinboundreceipt.FieldOrganizationID, v)
+	return u
+}
+
+// UpdateOrganizationID sets the "organization_id" field to the value that was provided on create.
+func (u *CaptureInboundReceiptUpsert) UpdateOrganizationID() *CaptureInboundReceiptUpsert {
+	u.SetExcluded(captureinboundreceipt.FieldOrganizationID)
+	return u
+}
+
+// ClearOrganizationID clears the value of the "organization_id" field.
+func (u *CaptureInboundReceiptUpsert) ClearOrganizationID() *CaptureInboundReceiptUpsert {
+	u.SetNull(captureinboundreceipt.FieldOrganizationID)
+	return u
+}
+
+// SetConfigID sets the "config_id" field.
+func (u *CaptureInboundReceiptUpsert) SetConfigID(v string) *CaptureInboundReceiptUpsert {
+	u.Set(captureinboundreceipt.FieldConfigID, v)
+	return u
+}
+
+// UpdateConfigID sets the "config_id" field to the value that was provided on create.
+func (u *CaptureInboundReceiptUpsert) UpdateConfigID() *CaptureInboundReceiptUpsert {
+	u.SetExcluded(captureinboundreceipt.FieldConfigID)
+	return u
+}
+
+// ClearConfigID clears the value of the "config_id" field.
+func (u *CaptureInboundReceiptUpsert) ClearConfigID() *CaptureInboundReceiptUpsert {
+	u.SetNull(captureinboundreceipt.FieldConfigID)
+	return u
+}
+
+// SetAttemptID sets the "attempt_id" field.
+func (u *CaptureInboundReceiptUpsert) SetAttemptID(v string) *CaptureInboundReceiptUpsert {
+	u.Set(captureinboundreceipt.FieldAttemptID, v)
+	return u
+}
+
+// UpdateAttemptID sets the "attempt_id" field to the value that was provided on create.
+func (u *CaptureInboundReceiptUpsert) UpdateAttemptID() *CaptureInboundReceiptUpsert {
+	u.SetExcluded(captureinboundreceipt.FieldAttemptID)
+	return u
+}
+
+// ClearAttemptID clears the value of the "attempt_id" field.
+func (u *CaptureInboundReceiptUpsert) ClearAttemptID() *CaptureInboundReceiptUpsert {
+	u.SetNull(captureinboundreceipt.FieldAttemptID)
+	return u
+}
+
+// SetState sets the "state" field.
+func (u *CaptureInboundReceiptUpsert) SetState(v captureinboundreceipt.State) *CaptureInboundReceiptUpsert {
+	u.Set(captureinboundreceipt.FieldState, v)
+	return u
+}
+
+// UpdateState sets the "state" field to the value that was provided on create.
+func (u *CaptureInboundReceiptUpsert) UpdateState() *CaptureInboundReceiptUpsert {
+	u.SetExcluded(captureinboundreceipt.FieldState)
+	return u
+}
+
+// SetFailureCode sets the "failure_code" field.
+func (u *CaptureInboundReceiptUpsert) SetFailureCode(v string) *CaptureInboundReceiptUpsert {
+	u.Set(captureinboundreceipt.FieldFailureCode, v)
+	return u
+}
+
+// UpdateFailureCode sets the "failure_code" field to the value that was provided on create.
+func (u *CaptureInboundReceiptUpsert) UpdateFailureCode() *CaptureInboundReceiptUpsert {
+	u.SetExcluded(captureinboundreceipt.FieldFailureCode)
+	return u
+}
+
+// ClearFailureCode clears the value of the "failure_code" field.
+func (u *CaptureInboundReceiptUpsert) ClearFailureCode() *CaptureInboundReceiptUpsert {
+	u.SetNull(captureinboundreceipt.FieldFailureCode)
+	return u
+}
+
+// SetReceivedAt sets the "received_at" field.
+func (u *CaptureInboundReceiptUpsert) SetReceivedAt(v time.Time) *CaptureInboundReceiptUpsert {
+	u.Set(captureinboundreceipt.FieldReceivedAt, v)
+	return u
+}
+
+// UpdateReceivedAt sets the "received_at" field to the value that was provided on create.
+func (u *CaptureInboundReceiptUpsert) UpdateReceivedAt() *CaptureInboundReceiptUpsert {
+	u.SetExcluded(captureinboundreceipt.FieldReceivedAt)
+	return u
+}
+
+// SetProcessedAt sets the "processed_at" field.
+func (u *CaptureInboundReceiptUpsert) SetProcessedAt(v time.Time) *CaptureInboundReceiptUpsert {
+	u.Set(captureinboundreceipt.FieldProcessedAt, v)
+	return u
+}
+
+// UpdateProcessedAt sets the "processed_at" field to the value that was provided on create.
+func (u *CaptureInboundReceiptUpsert) UpdateProcessedAt() *CaptureInboundReceiptUpsert {
+	u.SetExcluded(captureinboundreceipt.FieldProcessedAt)
+	return u
+}
+
+// ClearProcessedAt clears the value of the "processed_at" field.
+func (u *CaptureInboundReceiptUpsert) ClearProcessedAt() *CaptureInboundReceiptUpsert {
+	u.SetNull(captureinboundreceipt.FieldProcessedAt)
+	return u
+}
+
+// SetExpiresAt sets the "expires_at" field.
+func (u *CaptureInboundReceiptUpsert) SetExpiresAt(v time.Time) *CaptureInboundReceiptUpsert {
+	u.Set(captureinboundreceipt.FieldExpiresAt, v)
+	return u
+}
+
+// UpdateExpiresAt sets the "expires_at" field to the value that was provided on create.
+func (u *CaptureInboundReceiptUpsert) UpdateExpiresAt() *CaptureInboundReceiptUpsert {
+	u.SetExcluded(captureinboundreceipt.FieldExpiresAt)
+	return u
+}
+
+// UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
+// Using this option is equivalent to using:
+//
+//	client.CaptureInboundReceipt.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(captureinboundreceipt.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *CaptureInboundReceiptUpsertOne) UpdateNewValues() *CaptureInboundReceiptUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		if _, exists := u.create.mutation.ID(); exists {
+			s.SetIgnore(captureinboundreceipt.FieldID)
+		}
+		if _, exists := u.create.mutation.Provider(); exists {
+			s.SetIgnore(captureinboundreceipt.FieldProvider)
+		}
+		if _, exists := u.create.mutation.ProviderEventID(); exists {
+			s.SetIgnore(captureinboundreceipt.FieldProviderEventID)
+		}
+		if _, exists := u.create.mutation.ProviderEmailID(); exists {
+			s.SetIgnore(captureinboundreceipt.FieldProviderEmailID)
+		}
+		if _, exists := u.create.mutation.RecipientHash(); exists {
+			s.SetIgnore(captureinboundreceipt.FieldRecipientHash)
+		}
+		if _, exists := u.create.mutation.CreatedAt(); exists {
+			s.SetIgnore(captureinboundreceipt.FieldCreatedAt)
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.CaptureInboundReceipt.Create().
+//	    OnConflict(sql.ResolveWithIgnore()).
+//	    Exec(ctx)
+func (u *CaptureInboundReceiptUpsertOne) Ignore() *CaptureInboundReceiptUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *CaptureInboundReceiptUpsertOne) DoNothing() *CaptureInboundReceiptUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the CaptureInboundReceiptCreate.OnConflict
+// documentation for more info.
+func (u *CaptureInboundReceiptUpsertOne) Update(set func(*CaptureInboundReceiptUpsert)) *CaptureInboundReceiptUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&CaptureInboundReceiptUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetOrganizationID sets the "organization_id" field.
+func (u *CaptureInboundReceiptUpsertOne) SetOrganizationID(v string) *CaptureInboundReceiptUpsertOne {
+	return u.Update(func(s *CaptureInboundReceiptUpsert) {
+		s.SetOrganizationID(v)
+	})
+}
+
+// UpdateOrganizationID sets the "organization_id" field to the value that was provided on create.
+func (u *CaptureInboundReceiptUpsertOne) UpdateOrganizationID() *CaptureInboundReceiptUpsertOne {
+	return u.Update(func(s *CaptureInboundReceiptUpsert) {
+		s.UpdateOrganizationID()
+	})
+}
+
+// ClearOrganizationID clears the value of the "organization_id" field.
+func (u *CaptureInboundReceiptUpsertOne) ClearOrganizationID() *CaptureInboundReceiptUpsertOne {
+	return u.Update(func(s *CaptureInboundReceiptUpsert) {
+		s.ClearOrganizationID()
+	})
+}
+
+// SetConfigID sets the "config_id" field.
+func (u *CaptureInboundReceiptUpsertOne) SetConfigID(v string) *CaptureInboundReceiptUpsertOne {
+	return u.Update(func(s *CaptureInboundReceiptUpsert) {
+		s.SetConfigID(v)
+	})
+}
+
+// UpdateConfigID sets the "config_id" field to the value that was provided on create.
+func (u *CaptureInboundReceiptUpsertOne) UpdateConfigID() *CaptureInboundReceiptUpsertOne {
+	return u.Update(func(s *CaptureInboundReceiptUpsert) {
+		s.UpdateConfigID()
+	})
+}
+
+// ClearConfigID clears the value of the "config_id" field.
+func (u *CaptureInboundReceiptUpsertOne) ClearConfigID() *CaptureInboundReceiptUpsertOne {
+	return u.Update(func(s *CaptureInboundReceiptUpsert) {
+		s.ClearConfigID()
+	})
+}
+
+// SetAttemptID sets the "attempt_id" field.
+func (u *CaptureInboundReceiptUpsertOne) SetAttemptID(v string) *CaptureInboundReceiptUpsertOne {
+	return u.Update(func(s *CaptureInboundReceiptUpsert) {
+		s.SetAttemptID(v)
+	})
+}
+
+// UpdateAttemptID sets the "attempt_id" field to the value that was provided on create.
+func (u *CaptureInboundReceiptUpsertOne) UpdateAttemptID() *CaptureInboundReceiptUpsertOne {
+	return u.Update(func(s *CaptureInboundReceiptUpsert) {
+		s.UpdateAttemptID()
+	})
+}
+
+// ClearAttemptID clears the value of the "attempt_id" field.
+func (u *CaptureInboundReceiptUpsertOne) ClearAttemptID() *CaptureInboundReceiptUpsertOne {
+	return u.Update(func(s *CaptureInboundReceiptUpsert) {
+		s.ClearAttemptID()
+	})
+}
+
+// SetState sets the "state" field.
+func (u *CaptureInboundReceiptUpsertOne) SetState(v captureinboundreceipt.State) *CaptureInboundReceiptUpsertOne {
+	return u.Update(func(s *CaptureInboundReceiptUpsert) {
+		s.SetState(v)
+	})
+}
+
+// UpdateState sets the "state" field to the value that was provided on create.
+func (u *CaptureInboundReceiptUpsertOne) UpdateState() *CaptureInboundReceiptUpsertOne {
+	return u.Update(func(s *CaptureInboundReceiptUpsert) {
+		s.UpdateState()
+	})
+}
+
+// SetFailureCode sets the "failure_code" field.
+func (u *CaptureInboundReceiptUpsertOne) SetFailureCode(v string) *CaptureInboundReceiptUpsertOne {
+	return u.Update(func(s *CaptureInboundReceiptUpsert) {
+		s.SetFailureCode(v)
+	})
+}
+
+// UpdateFailureCode sets the "failure_code" field to the value that was provided on create.
+func (u *CaptureInboundReceiptUpsertOne) UpdateFailureCode() *CaptureInboundReceiptUpsertOne {
+	return u.Update(func(s *CaptureInboundReceiptUpsert) {
+		s.UpdateFailureCode()
+	})
+}
+
+// ClearFailureCode clears the value of the "failure_code" field.
+func (u *CaptureInboundReceiptUpsertOne) ClearFailureCode() *CaptureInboundReceiptUpsertOne {
+	return u.Update(func(s *CaptureInboundReceiptUpsert) {
+		s.ClearFailureCode()
+	})
+}
+
+// SetReceivedAt sets the "received_at" field.
+func (u *CaptureInboundReceiptUpsertOne) SetReceivedAt(v time.Time) *CaptureInboundReceiptUpsertOne {
+	return u.Update(func(s *CaptureInboundReceiptUpsert) {
+		s.SetReceivedAt(v)
+	})
+}
+
+// UpdateReceivedAt sets the "received_at" field to the value that was provided on create.
+func (u *CaptureInboundReceiptUpsertOne) UpdateReceivedAt() *CaptureInboundReceiptUpsertOne {
+	return u.Update(func(s *CaptureInboundReceiptUpsert) {
+		s.UpdateReceivedAt()
+	})
+}
+
+// SetProcessedAt sets the "processed_at" field.
+func (u *CaptureInboundReceiptUpsertOne) SetProcessedAt(v time.Time) *CaptureInboundReceiptUpsertOne {
+	return u.Update(func(s *CaptureInboundReceiptUpsert) {
+		s.SetProcessedAt(v)
+	})
+}
+
+// UpdateProcessedAt sets the "processed_at" field to the value that was provided on create.
+func (u *CaptureInboundReceiptUpsertOne) UpdateProcessedAt() *CaptureInboundReceiptUpsertOne {
+	return u.Update(func(s *CaptureInboundReceiptUpsert) {
+		s.UpdateProcessedAt()
+	})
+}
+
+// ClearProcessedAt clears the value of the "processed_at" field.
+func (u *CaptureInboundReceiptUpsertOne) ClearProcessedAt() *CaptureInboundReceiptUpsertOne {
+	return u.Update(func(s *CaptureInboundReceiptUpsert) {
+		s.ClearProcessedAt()
+	})
+}
+
+// SetExpiresAt sets the "expires_at" field.
+func (u *CaptureInboundReceiptUpsertOne) SetExpiresAt(v time.Time) *CaptureInboundReceiptUpsertOne {
+	return u.Update(func(s *CaptureInboundReceiptUpsert) {
+		s.SetExpiresAt(v)
+	})
+}
+
+// UpdateExpiresAt sets the "expires_at" field to the value that was provided on create.
+func (u *CaptureInboundReceiptUpsertOne) UpdateExpiresAt() *CaptureInboundReceiptUpsertOne {
+	return u.Update(func(s *CaptureInboundReceiptUpsert) {
+		s.UpdateExpiresAt()
+	})
+}
+
+// Exec executes the query.
+func (u *CaptureInboundReceiptUpsertOne) Exec(ctx context.Context) error {
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for CaptureInboundReceiptCreate.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *CaptureInboundReceiptUpsertOne) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// Exec executes the UPSERT query and returns the inserted/updated ID.
+func (u *CaptureInboundReceiptUpsertOne) ID(ctx context.Context) (id string, err error) {
+	if u.create.driver.Dialect() == dialect.MySQL {
+		// In case of "ON CONFLICT", there is no way to get back non-numeric ID
+		// fields from the database since MySQL does not support the RETURNING clause.
+		return id, errors.New("ent: CaptureInboundReceiptUpsertOne.ID is not supported by MySQL driver. Use CaptureInboundReceiptUpsertOne.Exec instead")
+	}
+	node, err := u.create.Save(ctx)
+	if err != nil {
+		return id, err
+	}
+	return node.ID, nil
+}
+
+// IDX is like ID, but panics if an error occurs.
+func (u *CaptureInboundReceiptUpsertOne) IDX(ctx context.Context) string {
+	id, err := u.ID(ctx)
+	if err != nil {
+		panic(err)
+	}
+	return id
+}
+
 // CaptureInboundReceiptCreateBulk is the builder for creating many CaptureInboundReceipt entities in bulk.
 type CaptureInboundReceiptCreateBulk struct {
 	config
 	err      error
 	builders []*CaptureInboundReceiptCreate
+	conflict []sql.ConflictOption
 }
 
 // Save creates the CaptureInboundReceipt entities in the database.
@@ -360,6 +794,7 @@ func (_c *CaptureInboundReceiptCreateBulk) Save(ctx context.Context) ([]*Capture
 					_, err = mutators[i+1].Mutate(root, _c.builders[i+1].mutation)
 				} else {
 					spec := &sqlgraph.BatchCreateSpec{Nodes: specs}
+					spec.OnConflict = _c.conflict
 					// Invoke the actual operation on the latest mutation in the chain.
 					if err = sqlgraph.BatchCreate(ctx, _c.driver, spec); err != nil {
 						if sqlgraph.IsConstraintError(err) {
@@ -406,6 +841,282 @@ func (_c *CaptureInboundReceiptCreateBulk) Exec(ctx context.Context) error {
 // ExecX is like Exec, but panics if an error occurs.
 func (_c *CaptureInboundReceiptCreateBulk) ExecX(ctx context.Context) {
 	if err := _c.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.CaptureInboundReceipt.CreateBulk(builders...).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.CaptureInboundReceiptUpsert) {
+//			SetProvider(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *CaptureInboundReceiptCreateBulk) OnConflict(opts ...sql.ConflictOption) *CaptureInboundReceiptUpsertBulk {
+	_c.conflict = opts
+	return &CaptureInboundReceiptUpsertBulk{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.CaptureInboundReceipt.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *CaptureInboundReceiptCreateBulk) OnConflictColumns(columns ...string) *CaptureInboundReceiptUpsertBulk {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &CaptureInboundReceiptUpsertBulk{
+		create: _c,
+	}
+}
+
+// CaptureInboundReceiptUpsertBulk is the builder for "upsert"-ing
+// a bulk of CaptureInboundReceipt nodes.
+type CaptureInboundReceiptUpsertBulk struct {
+	create *CaptureInboundReceiptCreateBulk
+}
+
+// UpdateNewValues updates the mutable fields using the new values that
+// were set on create. Using this option is equivalent to using:
+//
+//	client.CaptureInboundReceipt.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(captureinboundreceipt.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *CaptureInboundReceiptUpsertBulk) UpdateNewValues() *CaptureInboundReceiptUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		for _, b := range u.create.builders {
+			if _, exists := b.mutation.ID(); exists {
+				s.SetIgnore(captureinboundreceipt.FieldID)
+			}
+			if _, exists := b.mutation.Provider(); exists {
+				s.SetIgnore(captureinboundreceipt.FieldProvider)
+			}
+			if _, exists := b.mutation.ProviderEventID(); exists {
+				s.SetIgnore(captureinboundreceipt.FieldProviderEventID)
+			}
+			if _, exists := b.mutation.ProviderEmailID(); exists {
+				s.SetIgnore(captureinboundreceipt.FieldProviderEmailID)
+			}
+			if _, exists := b.mutation.RecipientHash(); exists {
+				s.SetIgnore(captureinboundreceipt.FieldRecipientHash)
+			}
+			if _, exists := b.mutation.CreatedAt(); exists {
+				s.SetIgnore(captureinboundreceipt.FieldCreatedAt)
+			}
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.CaptureInboundReceipt.Create().
+//		OnConflict(sql.ResolveWithIgnore()).
+//		Exec(ctx)
+func (u *CaptureInboundReceiptUpsertBulk) Ignore() *CaptureInboundReceiptUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *CaptureInboundReceiptUpsertBulk) DoNothing() *CaptureInboundReceiptUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the CaptureInboundReceiptCreateBulk.OnConflict
+// documentation for more info.
+func (u *CaptureInboundReceiptUpsertBulk) Update(set func(*CaptureInboundReceiptUpsert)) *CaptureInboundReceiptUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&CaptureInboundReceiptUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetOrganizationID sets the "organization_id" field.
+func (u *CaptureInboundReceiptUpsertBulk) SetOrganizationID(v string) *CaptureInboundReceiptUpsertBulk {
+	return u.Update(func(s *CaptureInboundReceiptUpsert) {
+		s.SetOrganizationID(v)
+	})
+}
+
+// UpdateOrganizationID sets the "organization_id" field to the value that was provided on create.
+func (u *CaptureInboundReceiptUpsertBulk) UpdateOrganizationID() *CaptureInboundReceiptUpsertBulk {
+	return u.Update(func(s *CaptureInboundReceiptUpsert) {
+		s.UpdateOrganizationID()
+	})
+}
+
+// ClearOrganizationID clears the value of the "organization_id" field.
+func (u *CaptureInboundReceiptUpsertBulk) ClearOrganizationID() *CaptureInboundReceiptUpsertBulk {
+	return u.Update(func(s *CaptureInboundReceiptUpsert) {
+		s.ClearOrganizationID()
+	})
+}
+
+// SetConfigID sets the "config_id" field.
+func (u *CaptureInboundReceiptUpsertBulk) SetConfigID(v string) *CaptureInboundReceiptUpsertBulk {
+	return u.Update(func(s *CaptureInboundReceiptUpsert) {
+		s.SetConfigID(v)
+	})
+}
+
+// UpdateConfigID sets the "config_id" field to the value that was provided on create.
+func (u *CaptureInboundReceiptUpsertBulk) UpdateConfigID() *CaptureInboundReceiptUpsertBulk {
+	return u.Update(func(s *CaptureInboundReceiptUpsert) {
+		s.UpdateConfigID()
+	})
+}
+
+// ClearConfigID clears the value of the "config_id" field.
+func (u *CaptureInboundReceiptUpsertBulk) ClearConfigID() *CaptureInboundReceiptUpsertBulk {
+	return u.Update(func(s *CaptureInboundReceiptUpsert) {
+		s.ClearConfigID()
+	})
+}
+
+// SetAttemptID sets the "attempt_id" field.
+func (u *CaptureInboundReceiptUpsertBulk) SetAttemptID(v string) *CaptureInboundReceiptUpsertBulk {
+	return u.Update(func(s *CaptureInboundReceiptUpsert) {
+		s.SetAttemptID(v)
+	})
+}
+
+// UpdateAttemptID sets the "attempt_id" field to the value that was provided on create.
+func (u *CaptureInboundReceiptUpsertBulk) UpdateAttemptID() *CaptureInboundReceiptUpsertBulk {
+	return u.Update(func(s *CaptureInboundReceiptUpsert) {
+		s.UpdateAttemptID()
+	})
+}
+
+// ClearAttemptID clears the value of the "attempt_id" field.
+func (u *CaptureInboundReceiptUpsertBulk) ClearAttemptID() *CaptureInboundReceiptUpsertBulk {
+	return u.Update(func(s *CaptureInboundReceiptUpsert) {
+		s.ClearAttemptID()
+	})
+}
+
+// SetState sets the "state" field.
+func (u *CaptureInboundReceiptUpsertBulk) SetState(v captureinboundreceipt.State) *CaptureInboundReceiptUpsertBulk {
+	return u.Update(func(s *CaptureInboundReceiptUpsert) {
+		s.SetState(v)
+	})
+}
+
+// UpdateState sets the "state" field to the value that was provided on create.
+func (u *CaptureInboundReceiptUpsertBulk) UpdateState() *CaptureInboundReceiptUpsertBulk {
+	return u.Update(func(s *CaptureInboundReceiptUpsert) {
+		s.UpdateState()
+	})
+}
+
+// SetFailureCode sets the "failure_code" field.
+func (u *CaptureInboundReceiptUpsertBulk) SetFailureCode(v string) *CaptureInboundReceiptUpsertBulk {
+	return u.Update(func(s *CaptureInboundReceiptUpsert) {
+		s.SetFailureCode(v)
+	})
+}
+
+// UpdateFailureCode sets the "failure_code" field to the value that was provided on create.
+func (u *CaptureInboundReceiptUpsertBulk) UpdateFailureCode() *CaptureInboundReceiptUpsertBulk {
+	return u.Update(func(s *CaptureInboundReceiptUpsert) {
+		s.UpdateFailureCode()
+	})
+}
+
+// ClearFailureCode clears the value of the "failure_code" field.
+func (u *CaptureInboundReceiptUpsertBulk) ClearFailureCode() *CaptureInboundReceiptUpsertBulk {
+	return u.Update(func(s *CaptureInboundReceiptUpsert) {
+		s.ClearFailureCode()
+	})
+}
+
+// SetReceivedAt sets the "received_at" field.
+func (u *CaptureInboundReceiptUpsertBulk) SetReceivedAt(v time.Time) *CaptureInboundReceiptUpsertBulk {
+	return u.Update(func(s *CaptureInboundReceiptUpsert) {
+		s.SetReceivedAt(v)
+	})
+}
+
+// UpdateReceivedAt sets the "received_at" field to the value that was provided on create.
+func (u *CaptureInboundReceiptUpsertBulk) UpdateReceivedAt() *CaptureInboundReceiptUpsertBulk {
+	return u.Update(func(s *CaptureInboundReceiptUpsert) {
+		s.UpdateReceivedAt()
+	})
+}
+
+// SetProcessedAt sets the "processed_at" field.
+func (u *CaptureInboundReceiptUpsertBulk) SetProcessedAt(v time.Time) *CaptureInboundReceiptUpsertBulk {
+	return u.Update(func(s *CaptureInboundReceiptUpsert) {
+		s.SetProcessedAt(v)
+	})
+}
+
+// UpdateProcessedAt sets the "processed_at" field to the value that was provided on create.
+func (u *CaptureInboundReceiptUpsertBulk) UpdateProcessedAt() *CaptureInboundReceiptUpsertBulk {
+	return u.Update(func(s *CaptureInboundReceiptUpsert) {
+		s.UpdateProcessedAt()
+	})
+}
+
+// ClearProcessedAt clears the value of the "processed_at" field.
+func (u *CaptureInboundReceiptUpsertBulk) ClearProcessedAt() *CaptureInboundReceiptUpsertBulk {
+	return u.Update(func(s *CaptureInboundReceiptUpsert) {
+		s.ClearProcessedAt()
+	})
+}
+
+// SetExpiresAt sets the "expires_at" field.
+func (u *CaptureInboundReceiptUpsertBulk) SetExpiresAt(v time.Time) *CaptureInboundReceiptUpsertBulk {
+	return u.Update(func(s *CaptureInboundReceiptUpsert) {
+		s.SetExpiresAt(v)
+	})
+}
+
+// UpdateExpiresAt sets the "expires_at" field to the value that was provided on create.
+func (u *CaptureInboundReceiptUpsertBulk) UpdateExpiresAt() *CaptureInboundReceiptUpsertBulk {
+	return u.Update(func(s *CaptureInboundReceiptUpsert) {
+		s.UpdateExpiresAt()
+	})
+}
+
+// Exec executes the query.
+func (u *CaptureInboundReceiptUpsertBulk) Exec(ctx context.Context) error {
+	if u.create.err != nil {
+		return u.create.err
+	}
+	for i, b := range u.create.builders {
+		if len(b.conflict) != 0 {
+			return fmt.Errorf("ent: OnConflict was set for builder %d. Set it on the CaptureInboundReceiptCreateBulk instead", i)
+		}
+	}
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for CaptureInboundReceiptCreateBulk.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *CaptureInboundReceiptUpsertBulk) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
 		panic(err)
 	}
 }

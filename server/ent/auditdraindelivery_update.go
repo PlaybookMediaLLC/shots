@@ -18,8 +18,9 @@ import (
 // AuditDrainDeliveryUpdate is the builder for updating AuditDrainDelivery entities.
 type AuditDrainDeliveryUpdate struct {
 	config
-	hooks    []Hook
-	mutation *AuditDrainDeliveryMutation
+	hooks     []Hook
+	mutation  *AuditDrainDeliveryMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the AuditDrainDeliveryUpdate builder.
@@ -90,7 +91,9 @@ func (_u *AuditDrainDeliveryUpdate) Mutation() *AuditDrainDeliveryMutation {
 
 // Save executes the query and returns the number of nodes affected by the update operation.
 func (_u *AuditDrainDeliveryUpdate) Save(ctx context.Context) (int, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return 0, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -117,11 +120,15 @@ func (_u *AuditDrainDeliveryUpdate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *AuditDrainDeliveryUpdate) defaults() {
+func (_u *AuditDrainDeliveryUpdate) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if auditdraindelivery.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized auditdraindelivery.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := auditdraindelivery.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -131,7 +138,19 @@ func (_u *AuditDrainDeliveryUpdate) check() error {
 			return &ValidationError{Name: "status", err: fmt.Errorf(`ent: validator failed for field "AuditDrainDelivery.status": %w`, err)}
 		}
 	}
+	if _u.mutation.DrainCleared() && len(_u.mutation.DrainIDs()) > 0 {
+		return errors.New(`ent: clearing a required unique edge "AuditDrainDelivery.drain"`)
+	}
+	if _u.mutation.OutboxCleared() && len(_u.mutation.OutboxIDs()) > 0 {
+		return errors.New(`ent: clearing a required unique edge "AuditDrainDelivery.outbox"`)
+	}
 	return nil
+}
+
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *AuditDrainDeliveryUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *AuditDrainDeliveryUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
 }
 
 func (_u *AuditDrainDeliveryUpdate) sqlSave(ctx context.Context) (_node int, err error) {
@@ -161,6 +180,7 @@ func (_u *AuditDrainDeliveryUpdate) sqlSave(ctx context.Context) (_node int, err
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(auditdraindelivery.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{auditdraindelivery.Label}
@@ -176,9 +196,10 @@ func (_u *AuditDrainDeliveryUpdate) sqlSave(ctx context.Context) (_node int, err
 // AuditDrainDeliveryUpdateOne is the builder for updating a single AuditDrainDelivery entity.
 type AuditDrainDeliveryUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *AuditDrainDeliveryMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *AuditDrainDeliveryMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // SetStatus sets the "status" field.
@@ -256,7 +277,9 @@ func (_u *AuditDrainDeliveryUpdateOne) Select(field string, fields ...string) *A
 
 // Save executes the query and returns the updated AuditDrainDelivery entity.
 func (_u *AuditDrainDeliveryUpdateOne) Save(ctx context.Context) (*AuditDrainDelivery, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -283,11 +306,15 @@ func (_u *AuditDrainDeliveryUpdateOne) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *AuditDrainDeliveryUpdateOne) defaults() {
+func (_u *AuditDrainDeliveryUpdateOne) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if auditdraindelivery.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized auditdraindelivery.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := auditdraindelivery.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -297,7 +324,19 @@ func (_u *AuditDrainDeliveryUpdateOne) check() error {
 			return &ValidationError{Name: "status", err: fmt.Errorf(`ent: validator failed for field "AuditDrainDelivery.status": %w`, err)}
 		}
 	}
+	if _u.mutation.DrainCleared() && len(_u.mutation.DrainIDs()) > 0 {
+		return errors.New(`ent: clearing a required unique edge "AuditDrainDelivery.drain"`)
+	}
+	if _u.mutation.OutboxCleared() && len(_u.mutation.OutboxIDs()) > 0 {
+		return errors.New(`ent: clearing a required unique edge "AuditDrainDelivery.outbox"`)
+	}
 	return nil
+}
+
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *AuditDrainDeliveryUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *AuditDrainDeliveryUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
 }
 
 func (_u *AuditDrainDeliveryUpdateOne) sqlSave(ctx context.Context) (_node *AuditDrainDelivery, err error) {
@@ -344,6 +383,7 @@ func (_u *AuditDrainDeliveryUpdateOne) sqlSave(ctx context.Context) (_node *Audi
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(auditdraindelivery.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &AuditDrainDelivery{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

@@ -40,6 +40,7 @@ type CampaignPublishDraftInput struct {
 // draft role and plan, because it writes in both places. A retry carrying the
 // same request key returns the first draft instead of writing a second.
 func (c *Configuration) CreateCampaignPublishDraft(ctx context.Context, actor Actor, campaignID string, input CampaignPublishDraftInput) (*ContentDraftRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeRoles(ctx, actor, launchEditRoles...); err != nil {
 		return nil, err
 	}

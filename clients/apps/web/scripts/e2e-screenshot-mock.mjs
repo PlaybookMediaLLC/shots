@@ -123,15 +123,50 @@ function fakeOnboardingDraft(text) {
   }
 }
 
+function fakeProposeCaptureRecipe(prompt) {
+  let payload = {}
+  try {
+    payload = JSON.parse(typeof prompt === 'string' ? prompt : '{}')
+  } catch {
+    payload = {}
+  }
+  const userPrompt = String(payload.prompt ?? '').trim() || 'AI product capture'
+  const lower = userPrompt.toLowerCase()
+  const fallbackPath =
+    typeof payload.defaultPath === 'string' && payload.defaultPath.startsWith('/')
+      ? payload.defaultPath
+      : '/'
+  return {
+    colorScheme: lower.includes('dark mode')
+      ? 'dark'
+      : lower.includes('light mode')
+        ? 'light'
+        : '',
+    maskStyle: lower.includes('solid') ? 'solid' : 'blur',
+    mobile: lower.includes('mobile') || lower.includes('phone'),
+    name: userPrompt.slice(0, 60),
+    objective: userPrompt,
+    path: fallbackPath,
+    reasoning: 'Proposed zero-config capture recipe from prompt.',
+    sequenceShots: lower.includes('walkthrough') ? 3 : 1,
+  }
+}
+
 async function fakeOpenRouter(request, response) {
   let body = ''
   for await (const chunk of request) body += chunk
-  const { messages = [] } = JSON.parse(body || '{}')
+  const parsed = JSON.parse(body || '{}')
+  const { messages = [], response_format: responseFormat } = parsed
   const prompt = messages.find((message) => message.role === 'user')?.content ?? ''
+  const schemaName = responseFormat?.json_schema?.name ?? ''
+  const result =
+    schemaName === 'propose_capture_recipe'
+      ? fakeProposeCaptureRecipe(prompt)
+      : fakeOnboardingDraft(prompt)
   response.writeHead(200, { 'content-type': 'application/json' })
   response.end(
     JSON.stringify({
-      choices: [{ message: { content: JSON.stringify(fakeOnboardingDraft(prompt)), role: 'assistant' } }],
+      choices: [{ message: { content: JSON.stringify(result), role: 'assistant' } }],
       usage: { completion_tokens: 300, cost: 0.004, prompt_tokens: 1200 },
     })
   )

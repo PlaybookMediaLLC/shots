@@ -7,8 +7,10 @@ import (
 	"net/http"
 	"os"
 
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/httpguard"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/product"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/publishing"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/tenantctx"
 )
 
 // The collaboration server's routes (RFC 013). It authenticates with its own
@@ -31,7 +33,12 @@ func (s *Server) registerCollab(mux *http.ServeMux) {
 				writeError(w, http.StatusUnauthorized, "unauthorized")
 				return
 			}
-			next(w, r)
+			ctx := tenantctx.WithSystemViewer(r.Context(), tenantctx.SystemViewer{
+				Reason:    "httpapi:collab",
+				Source:    "httpapi",
+				RequestID: httpguard.RequestIDFromContext(r.Context()),
+			})
+			next(w, r.WithContext(ctx))
 		})
 	}
 	mux.Handle("POST /v1/collab/authorize", guard(s.authorizeCollab))

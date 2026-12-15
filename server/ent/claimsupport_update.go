@@ -17,8 +17,9 @@ import (
 // ClaimSupportUpdate is the builder for updating ClaimSupport entities.
 type ClaimSupportUpdate struct {
 	config
-	hooks    []Hook
-	mutation *ClaimSupportMutation
+	hooks     []Hook
+	mutation  *ClaimSupportMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the ClaimSupportUpdate builder.
@@ -59,7 +60,27 @@ func (_u *ClaimSupportUpdate) ExecX(ctx context.Context) {
 	}
 }
 
+// check runs all checks and user-defined validators on the builder.
+func (_u *ClaimSupportUpdate) check() error {
+	if _u.mutation.SupportSetCleared() && len(_u.mutation.SupportSetIDs()) > 0 {
+		return errors.New(`ent: clearing a required unique edge "ClaimSupport.support_set"`)
+	}
+	if _u.mutation.EvidenceVersionCleared() && len(_u.mutation.EvidenceVersionIDs()) > 0 {
+		return errors.New(`ent: clearing a required unique edge "ClaimSupport.evidence_version"`)
+	}
+	return nil
+}
+
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *ClaimSupportUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *ClaimSupportUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *ClaimSupportUpdate) sqlSave(ctx context.Context) (_node int, err error) {
+	if err := _u.check(); err != nil {
+		return _node, err
+	}
 	_spec := sqlgraph.NewUpdateSpec(claimsupport.Table, claimsupport.Columns, sqlgraph.NewFieldSpec(claimsupport.FieldID, field.TypeString))
 	if ps := _u.mutation.predicates; len(ps) > 0 {
 		_spec.Predicate = func(selector *sql.Selector) {
@@ -68,6 +89,7 @@ func (_u *ClaimSupportUpdate) sqlSave(ctx context.Context) (_node int, err error
 			}
 		}
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{claimsupport.Label}
@@ -83,9 +105,10 @@ func (_u *ClaimSupportUpdate) sqlSave(ctx context.Context) (_node int, err error
 // ClaimSupportUpdateOne is the builder for updating a single ClaimSupport entity.
 type ClaimSupportUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *ClaimSupportMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *ClaimSupportMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Mutation returns the ClaimSupportMutation object of the builder.
@@ -133,7 +156,27 @@ func (_u *ClaimSupportUpdateOne) ExecX(ctx context.Context) {
 	}
 }
 
+// check runs all checks and user-defined validators on the builder.
+func (_u *ClaimSupportUpdateOne) check() error {
+	if _u.mutation.SupportSetCleared() && len(_u.mutation.SupportSetIDs()) > 0 {
+		return errors.New(`ent: clearing a required unique edge "ClaimSupport.support_set"`)
+	}
+	if _u.mutation.EvidenceVersionCleared() && len(_u.mutation.EvidenceVersionIDs()) > 0 {
+		return errors.New(`ent: clearing a required unique edge "ClaimSupport.evidence_version"`)
+	}
+	return nil
+}
+
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *ClaimSupportUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *ClaimSupportUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *ClaimSupportUpdateOne) sqlSave(ctx context.Context) (_node *ClaimSupport, err error) {
+	if err := _u.check(); err != nil {
+		return _node, err
+	}
 	_spec := sqlgraph.NewUpdateSpec(claimsupport.Table, claimsupport.Columns, sqlgraph.NewFieldSpec(claimsupport.FieldID, field.TypeString))
 	id, ok := _u.mutation.ID()
 	if !ok {
@@ -159,6 +202,7 @@ func (_u *ClaimSupportUpdateOne) sqlSave(ctx context.Context) (_node *ClaimSuppo
 			}
 		}
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &ClaimSupport{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

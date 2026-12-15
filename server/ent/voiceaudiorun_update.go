@@ -18,8 +18,9 @@ import (
 // VoiceAudioRunUpdate is the builder for updating VoiceAudioRun entities.
 type VoiceAudioRunUpdate struct {
 	config
-	hooks    []Hook
-	mutation *VoiceAudioRunMutation
+	hooks     []Hook
+	mutation  *VoiceAudioRunMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the VoiceAudioRunUpdate builder.
@@ -260,7 +261,9 @@ func (_u *VoiceAudioRunUpdate) Mutation() *VoiceAudioRunMutation {
 
 // Save executes the query and returns the number of nodes affected by the update operation.
 func (_u *VoiceAudioRunUpdate) Save(ctx context.Context) (int, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return 0, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -287,11 +290,15 @@ func (_u *VoiceAudioRunUpdate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *VoiceAudioRunUpdate) defaults() {
+func (_u *VoiceAudioRunUpdate) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if voiceaudiorun.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized voiceaudiorun.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := voiceaudiorun.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -311,7 +318,16 @@ func (_u *VoiceAudioRunUpdate) check() error {
 			return &ValidationError{Name: "status", err: fmt.Errorf(`ent: validator failed for field "VoiceAudioRun.status": %w`, err)}
 		}
 	}
+	if _u.mutation.NoteCleared() && len(_u.mutation.NoteIDs()) > 0 {
+		return errors.New(`ent: clearing a required unique edge "VoiceAudioRun.note"`)
+	}
 	return nil
+}
+
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *VoiceAudioRunUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *VoiceAudioRunUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
 }
 
 func (_u *VoiceAudioRunUpdate) sqlSave(ctx context.Context) (_node int, err error) {
@@ -392,6 +408,7 @@ func (_u *VoiceAudioRunUpdate) sqlSave(ctx context.Context) (_node int, err erro
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(voiceaudiorun.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{voiceaudiorun.Label}
@@ -407,9 +424,10 @@ func (_u *VoiceAudioRunUpdate) sqlSave(ctx context.Context) (_node int, err erro
 // VoiceAudioRunUpdateOne is the builder for updating a single VoiceAudioRun entity.
 type VoiceAudioRunUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *VoiceAudioRunMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *VoiceAudioRunMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // SetStartOffsetMs sets the "start_offset_ms" field.
@@ -657,7 +675,9 @@ func (_u *VoiceAudioRunUpdateOne) Select(field string, fields ...string) *VoiceA
 
 // Save executes the query and returns the updated VoiceAudioRun entity.
 func (_u *VoiceAudioRunUpdateOne) Save(ctx context.Context) (*VoiceAudioRun, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -684,11 +704,15 @@ func (_u *VoiceAudioRunUpdateOne) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *VoiceAudioRunUpdateOne) defaults() {
+func (_u *VoiceAudioRunUpdateOne) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if voiceaudiorun.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized voiceaudiorun.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := voiceaudiorun.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -708,7 +732,16 @@ func (_u *VoiceAudioRunUpdateOne) check() error {
 			return &ValidationError{Name: "status", err: fmt.Errorf(`ent: validator failed for field "VoiceAudioRun.status": %w`, err)}
 		}
 	}
+	if _u.mutation.NoteCleared() && len(_u.mutation.NoteIDs()) > 0 {
+		return errors.New(`ent: clearing a required unique edge "VoiceAudioRun.note"`)
+	}
 	return nil
+}
+
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *VoiceAudioRunUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *VoiceAudioRunUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
 }
 
 func (_u *VoiceAudioRunUpdateOne) sqlSave(ctx context.Context) (_node *VoiceAudioRun, err error) {
@@ -806,6 +839,7 @@ func (_u *VoiceAudioRunUpdateOne) sqlSave(ctx context.Context) (_node *VoiceAudi
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(voiceaudiorun.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &VoiceAudioRun{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

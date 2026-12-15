@@ -51,6 +51,7 @@ func calendarNoteFields(title, color string) (string, error) {
 
 // ListCalendarNotes reads the workspace's notes on the days from..to, inclusive.
 func (c *Configuration) ListCalendarNotes(ctx context.Context, actor Actor, from, to string) ([]CalendarNote, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeContentDrafts(ctx, actor, false); err != nil {
 		return nil, err
 	}
@@ -81,6 +82,7 @@ func (c *Configuration) ListCalendarNotes(ctx context.Context, actor Actor, from
 // CreateCalendarNote adds a note on a day. The audit records no title, which
 // is the customer's free text.
 func (c *Configuration) CreateCalendarNote(ctx context.Context, actor Actor, input CalendarNoteInput) (*CalendarNote, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeContentDrafts(ctx, actor, true); err != nil {
 		return nil, err
 	}
@@ -114,6 +116,7 @@ func (c *Configuration) CreateCalendarNote(ctx context.Context, actor Actor, inp
 
 // UpdateCalendarNote changes a note's title and color.
 func (c *Configuration) UpdateCalendarNote(ctx context.Context, actor Actor, id string, changes CalendarNoteChanges) (*CalendarNote, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeContentDrafts(ctx, actor, true); err != nil {
 		return nil, err
 	}
@@ -150,6 +153,7 @@ func (c *Configuration) UpdateCalendarNote(ctx context.Context, actor Actor, id 
 
 // DeleteCalendarNote removes a note.
 func (c *Configuration) DeleteCalendarNote(ctx context.Context, actor Actor, id string) error {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeContentDrafts(ctx, actor, true); err != nil {
 		return err
 	}

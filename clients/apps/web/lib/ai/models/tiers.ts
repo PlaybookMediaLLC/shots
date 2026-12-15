@@ -131,7 +131,7 @@ export const AI_SURFACE_SLOTS: readonly {
     label: 'Campaign assistant',
   },
   {
-    description: 'Fallback for every assistant surface without its own override.',
+    description: 'Fallback for every AI assistant area without its own override.',
     id: 'default',
     label: 'Workspace default',
   },

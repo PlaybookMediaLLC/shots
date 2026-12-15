@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"time"
 
+	"entgo.io/ent/dialect"
+	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/githubdeliveryrecovery"
@@ -18,6 +20,7 @@ type GitHubDeliveryRecoveryCreate struct {
 	config
 	mutation *GitHubDeliveryRecoveryMutation
 	hooks    []Hook
+	conflict []sql.ConflictOption
 }
 
 // SetGUID sets the "guid" field.
@@ -139,7 +142,9 @@ func (_c *GitHubDeliveryRecoveryCreate) Mutation() *GitHubDeliveryRecoveryMutati
 
 // Save creates the GitHubDeliveryRecovery in the database.
 func (_c *GitHubDeliveryRecoveryCreate) Save(ctx context.Context) (*GitHubDeliveryRecovery, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -166,7 +171,7 @@ func (_c *GitHubDeliveryRecoveryCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *GitHubDeliveryRecoveryCreate) defaults() {
+func (_c *GitHubDeliveryRecoveryCreate) defaults() error {
 	if _, ok := _c.mutation.Recovery(); !ok {
 		v := githubdeliveryrecovery.DefaultRecovery
 		_c.mutation.SetRecovery(v)
@@ -180,9 +185,13 @@ func (_c *GitHubDeliveryRecoveryCreate) defaults() {
 		_c.mutation.SetStatus(v)
 	}
 	if _, ok := _c.mutation.UpdatedAt(); !ok {
+		if githubdeliveryrecovery.DefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized githubdeliveryrecovery.DefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := githubdeliveryrecovery.DefaultUpdatedAt()
 		_c.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -248,6 +257,7 @@ func (_c *GitHubDeliveryRecoveryCreate) createSpec() (*GitHubDeliveryRecovery, *
 		_node = &GitHubDeliveryRecovery{config: _c.config}
 		_spec = sqlgraph.NewCreateSpec(githubdeliveryrecovery.Table, sqlgraph.NewFieldSpec(githubdeliveryrecovery.FieldID, field.TypeString))
 	)
+	_spec.OnConflict = _c.conflict
 	if id, ok := _c.mutation.ID(); ok {
 		_node.ID = id
 		_spec.ID.Value = id
@@ -299,11 +309,357 @@ func (_c *GitHubDeliveryRecoveryCreate) createSpec() (*GitHubDeliveryRecovery, *
 	return _node, _spec
 }
 
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.GitHubDeliveryRecovery.Create().
+//		SetGUID(v).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.GitHubDeliveryRecoveryUpsert) {
+//			SetGUID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *GitHubDeliveryRecoveryCreate) OnConflict(opts ...sql.ConflictOption) *GitHubDeliveryRecoveryUpsertOne {
+	_c.conflict = opts
+	return &GitHubDeliveryRecoveryUpsertOne{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.GitHubDeliveryRecovery.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *GitHubDeliveryRecoveryCreate) OnConflictColumns(columns ...string) *GitHubDeliveryRecoveryUpsertOne {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &GitHubDeliveryRecoveryUpsertOne{
+		create: _c,
+	}
+}
+
+type (
+	// GitHubDeliveryRecoveryUpsertOne is the builder for "upsert"-ing
+	//  one GitHubDeliveryRecovery node.
+	GitHubDeliveryRecoveryUpsertOne struct {
+		create *GitHubDeliveryRecoveryCreate
+	}
+
+	// GitHubDeliveryRecoveryUpsert is the "OnConflict" setter.
+	GitHubDeliveryRecoveryUpsert struct {
+		*sql.UpdateSet
+	}
+)
+
+// SetStatusCode sets the "status_code" field.
+func (u *GitHubDeliveryRecoveryUpsert) SetStatusCode(v int) *GitHubDeliveryRecoveryUpsert {
+	u.Set(githubdeliveryrecovery.FieldStatusCode, v)
+	return u
+}
+
+// UpdateStatusCode sets the "status_code" field to the value that was provided on create.
+func (u *GitHubDeliveryRecoveryUpsert) UpdateStatusCode() *GitHubDeliveryRecoveryUpsert {
+	u.SetExcluded(githubdeliveryrecovery.FieldStatusCode)
+	return u
+}
+
+// AddStatusCode adds v to the "status_code" field.
+func (u *GitHubDeliveryRecoveryUpsert) AddStatusCode(v int) *GitHubDeliveryRecoveryUpsert {
+	u.Add(githubdeliveryrecovery.FieldStatusCode, v)
+	return u
+}
+
+// SetRecovery sets the "recovery" field.
+func (u *GitHubDeliveryRecoveryUpsert) SetRecovery(v bool) *GitHubDeliveryRecoveryUpsert {
+	u.Set(githubdeliveryrecovery.FieldRecovery, v)
+	return u
+}
+
+// UpdateRecovery sets the "recovery" field to the value that was provided on create.
+func (u *GitHubDeliveryRecoveryUpsert) UpdateRecovery() *GitHubDeliveryRecoveryUpsert {
+	u.SetExcluded(githubdeliveryrecovery.FieldRecovery)
+	return u
+}
+
+// SetAttempts sets the "attempts" field.
+func (u *GitHubDeliveryRecoveryUpsert) SetAttempts(v int) *GitHubDeliveryRecoveryUpsert {
+	u.Set(githubdeliveryrecovery.FieldAttempts, v)
+	return u
+}
+
+// UpdateAttempts sets the "attempts" field to the value that was provided on create.
+func (u *GitHubDeliveryRecoveryUpsert) UpdateAttempts() *GitHubDeliveryRecoveryUpsert {
+	u.SetExcluded(githubdeliveryrecovery.FieldAttempts)
+	return u
+}
+
+// AddAttempts adds v to the "attempts" field.
+func (u *GitHubDeliveryRecoveryUpsert) AddAttempts(v int) *GitHubDeliveryRecoveryUpsert {
+	u.Add(githubdeliveryrecovery.FieldAttempts, v)
+	return u
+}
+
+// SetStatus sets the "status" field.
+func (u *GitHubDeliveryRecoveryUpsert) SetStatus(v string) *GitHubDeliveryRecoveryUpsert {
+	u.Set(githubdeliveryrecovery.FieldStatus, v)
+	return u
+}
+
+// UpdateStatus sets the "status" field to the value that was provided on create.
+func (u *GitHubDeliveryRecoveryUpsert) UpdateStatus() *GitHubDeliveryRecoveryUpsert {
+	u.SetExcluded(githubdeliveryrecovery.FieldStatus)
+	return u
+}
+
+// SetNextAttemptAt sets the "next_attempt_at" field.
+func (u *GitHubDeliveryRecoveryUpsert) SetNextAttemptAt(v time.Time) *GitHubDeliveryRecoveryUpsert {
+	u.Set(githubdeliveryrecovery.FieldNextAttemptAt, v)
+	return u
+}
+
+// UpdateNextAttemptAt sets the "next_attempt_at" field to the value that was provided on create.
+func (u *GitHubDeliveryRecoveryUpsert) UpdateNextAttemptAt() *GitHubDeliveryRecoveryUpsert {
+	u.SetExcluded(githubdeliveryrecovery.FieldNextAttemptAt)
+	return u
+}
+
+// ClearNextAttemptAt clears the value of the "next_attempt_at" field.
+func (u *GitHubDeliveryRecoveryUpsert) ClearNextAttemptAt() *GitHubDeliveryRecoveryUpsert {
+	u.SetNull(githubdeliveryrecovery.FieldNextAttemptAt)
+	return u
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *GitHubDeliveryRecoveryUpsert) SetUpdatedAt(v time.Time) *GitHubDeliveryRecoveryUpsert {
+	u.Set(githubdeliveryrecovery.FieldUpdatedAt, v)
+	return u
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *GitHubDeliveryRecoveryUpsert) UpdateUpdatedAt() *GitHubDeliveryRecoveryUpsert {
+	u.SetExcluded(githubdeliveryrecovery.FieldUpdatedAt)
+	return u
+}
+
+// UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
+// Using this option is equivalent to using:
+//
+//	client.GitHubDeliveryRecovery.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(githubdeliveryrecovery.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *GitHubDeliveryRecoveryUpsertOne) UpdateNewValues() *GitHubDeliveryRecoveryUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		if _, exists := u.create.mutation.ID(); exists {
+			s.SetIgnore(githubdeliveryrecovery.FieldID)
+		}
+		if _, exists := u.create.mutation.GUID(); exists {
+			s.SetIgnore(githubdeliveryrecovery.FieldGUID)
+		}
+		if _, exists := u.create.mutation.InstallationID(); exists {
+			s.SetIgnore(githubdeliveryrecovery.FieldInstallationID)
+		}
+		if _, exists := u.create.mutation.RepositoryID(); exists {
+			s.SetIgnore(githubdeliveryrecovery.FieldRepositoryID)
+		}
+		if _, exists := u.create.mutation.EventName(); exists {
+			s.SetIgnore(githubdeliveryrecovery.FieldEventName)
+		}
+		if _, exists := u.create.mutation.DeliveredAt(); exists {
+			s.SetIgnore(githubdeliveryrecovery.FieldDeliveredAt)
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.GitHubDeliveryRecovery.Create().
+//	    OnConflict(sql.ResolveWithIgnore()).
+//	    Exec(ctx)
+func (u *GitHubDeliveryRecoveryUpsertOne) Ignore() *GitHubDeliveryRecoveryUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *GitHubDeliveryRecoveryUpsertOne) DoNothing() *GitHubDeliveryRecoveryUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the GitHubDeliveryRecoveryCreate.OnConflict
+// documentation for more info.
+func (u *GitHubDeliveryRecoveryUpsertOne) Update(set func(*GitHubDeliveryRecoveryUpsert)) *GitHubDeliveryRecoveryUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&GitHubDeliveryRecoveryUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetStatusCode sets the "status_code" field.
+func (u *GitHubDeliveryRecoveryUpsertOne) SetStatusCode(v int) *GitHubDeliveryRecoveryUpsertOne {
+	return u.Update(func(s *GitHubDeliveryRecoveryUpsert) {
+		s.SetStatusCode(v)
+	})
+}
+
+// AddStatusCode adds v to the "status_code" field.
+func (u *GitHubDeliveryRecoveryUpsertOne) AddStatusCode(v int) *GitHubDeliveryRecoveryUpsertOne {
+	return u.Update(func(s *GitHubDeliveryRecoveryUpsert) {
+		s.AddStatusCode(v)
+	})
+}
+
+// UpdateStatusCode sets the "status_code" field to the value that was provided on create.
+func (u *GitHubDeliveryRecoveryUpsertOne) UpdateStatusCode() *GitHubDeliveryRecoveryUpsertOne {
+	return u.Update(func(s *GitHubDeliveryRecoveryUpsert) {
+		s.UpdateStatusCode()
+	})
+}
+
+// SetRecovery sets the "recovery" field.
+func (u *GitHubDeliveryRecoveryUpsertOne) SetRecovery(v bool) *GitHubDeliveryRecoveryUpsertOne {
+	return u.Update(func(s *GitHubDeliveryRecoveryUpsert) {
+		s.SetRecovery(v)
+	})
+}
+
+// UpdateRecovery sets the "recovery" field to the value that was provided on create.
+func (u *GitHubDeliveryRecoveryUpsertOne) UpdateRecovery() *GitHubDeliveryRecoveryUpsertOne {
+	return u.Update(func(s *GitHubDeliveryRecoveryUpsert) {
+		s.UpdateRecovery()
+	})
+}
+
+// SetAttempts sets the "attempts" field.
+func (u *GitHubDeliveryRecoveryUpsertOne) SetAttempts(v int) *GitHubDeliveryRecoveryUpsertOne {
+	return u.Update(func(s *GitHubDeliveryRecoveryUpsert) {
+		s.SetAttempts(v)
+	})
+}
+
+// AddAttempts adds v to the "attempts" field.
+func (u *GitHubDeliveryRecoveryUpsertOne) AddAttempts(v int) *GitHubDeliveryRecoveryUpsertOne {
+	return u.Update(func(s *GitHubDeliveryRecoveryUpsert) {
+		s.AddAttempts(v)
+	})
+}
+
+// UpdateAttempts sets the "attempts" field to the value that was provided on create.
+func (u *GitHubDeliveryRecoveryUpsertOne) UpdateAttempts() *GitHubDeliveryRecoveryUpsertOne {
+	return u.Update(func(s *GitHubDeliveryRecoveryUpsert) {
+		s.UpdateAttempts()
+	})
+}
+
+// SetStatus sets the "status" field.
+func (u *GitHubDeliveryRecoveryUpsertOne) SetStatus(v string) *GitHubDeliveryRecoveryUpsertOne {
+	return u.Update(func(s *GitHubDeliveryRecoveryUpsert) {
+		s.SetStatus(v)
+	})
+}
+
+// UpdateStatus sets the "status" field to the value that was provided on create.
+func (u *GitHubDeliveryRecoveryUpsertOne) UpdateStatus() *GitHubDeliveryRecoveryUpsertOne {
+	return u.Update(func(s *GitHubDeliveryRecoveryUpsert) {
+		s.UpdateStatus()
+	})
+}
+
+// SetNextAttemptAt sets the "next_attempt_at" field.
+func (u *GitHubDeliveryRecoveryUpsertOne) SetNextAttemptAt(v time.Time) *GitHubDeliveryRecoveryUpsertOne {
+	return u.Update(func(s *GitHubDeliveryRecoveryUpsert) {
+		s.SetNextAttemptAt(v)
+	})
+}
+
+// UpdateNextAttemptAt sets the "next_attempt_at" field to the value that was provided on create.
+func (u *GitHubDeliveryRecoveryUpsertOne) UpdateNextAttemptAt() *GitHubDeliveryRecoveryUpsertOne {
+	return u.Update(func(s *GitHubDeliveryRecoveryUpsert) {
+		s.UpdateNextAttemptAt()
+	})
+}
+
+// ClearNextAttemptAt clears the value of the "next_attempt_at" field.
+func (u *GitHubDeliveryRecoveryUpsertOne) ClearNextAttemptAt() *GitHubDeliveryRecoveryUpsertOne {
+	return u.Update(func(s *GitHubDeliveryRecoveryUpsert) {
+		s.ClearNextAttemptAt()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *GitHubDeliveryRecoveryUpsertOne) SetUpdatedAt(v time.Time) *GitHubDeliveryRecoveryUpsertOne {
+	return u.Update(func(s *GitHubDeliveryRecoveryUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *GitHubDeliveryRecoveryUpsertOne) UpdateUpdatedAt() *GitHubDeliveryRecoveryUpsertOne {
+	return u.Update(func(s *GitHubDeliveryRecoveryUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *GitHubDeliveryRecoveryUpsertOne) Exec(ctx context.Context) error {
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for GitHubDeliveryRecoveryCreate.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *GitHubDeliveryRecoveryUpsertOne) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// Exec executes the UPSERT query and returns the inserted/updated ID.
+func (u *GitHubDeliveryRecoveryUpsertOne) ID(ctx context.Context) (id string, err error) {
+	if u.create.driver.Dialect() == dialect.MySQL {
+		// In case of "ON CONFLICT", there is no way to get back non-numeric ID
+		// fields from the database since MySQL does not support the RETURNING clause.
+		return id, errors.New("ent: GitHubDeliveryRecoveryUpsertOne.ID is not supported by MySQL driver. Use GitHubDeliveryRecoveryUpsertOne.Exec instead")
+	}
+	node, err := u.create.Save(ctx)
+	if err != nil {
+		return id, err
+	}
+	return node.ID, nil
+}
+
+// IDX is like ID, but panics if an error occurs.
+func (u *GitHubDeliveryRecoveryUpsertOne) IDX(ctx context.Context) string {
+	id, err := u.ID(ctx)
+	if err != nil {
+		panic(err)
+	}
+	return id
+}
+
 // GitHubDeliveryRecoveryCreateBulk is the builder for creating many GitHubDeliveryRecovery entities in bulk.
 type GitHubDeliveryRecoveryCreateBulk struct {
 	config
 	err      error
 	builders []*GitHubDeliveryRecoveryCreate
+	conflict []sql.ConflictOption
 }
 
 // Save creates the GitHubDeliveryRecovery entities in the database.
@@ -333,6 +689,7 @@ func (_c *GitHubDeliveryRecoveryCreateBulk) Save(ctx context.Context) ([]*GitHub
 					_, err = mutators[i+1].Mutate(root, _c.builders[i+1].mutation)
 				} else {
 					spec := &sqlgraph.BatchCreateSpec{Nodes: specs}
+					spec.OnConflict = _c.conflict
 					// Invoke the actual operation on the latest mutation in the chain.
 					if err = sqlgraph.BatchCreate(ctx, _c.driver, spec); err != nil {
 						if sqlgraph.IsConstraintError(err) {
@@ -379,6 +736,240 @@ func (_c *GitHubDeliveryRecoveryCreateBulk) Exec(ctx context.Context) error {
 // ExecX is like Exec, but panics if an error occurs.
 func (_c *GitHubDeliveryRecoveryCreateBulk) ExecX(ctx context.Context) {
 	if err := _c.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.GitHubDeliveryRecovery.CreateBulk(builders...).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.GitHubDeliveryRecoveryUpsert) {
+//			SetGUID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *GitHubDeliveryRecoveryCreateBulk) OnConflict(opts ...sql.ConflictOption) *GitHubDeliveryRecoveryUpsertBulk {
+	_c.conflict = opts
+	return &GitHubDeliveryRecoveryUpsertBulk{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.GitHubDeliveryRecovery.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *GitHubDeliveryRecoveryCreateBulk) OnConflictColumns(columns ...string) *GitHubDeliveryRecoveryUpsertBulk {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &GitHubDeliveryRecoveryUpsertBulk{
+		create: _c,
+	}
+}
+
+// GitHubDeliveryRecoveryUpsertBulk is the builder for "upsert"-ing
+// a bulk of GitHubDeliveryRecovery nodes.
+type GitHubDeliveryRecoveryUpsertBulk struct {
+	create *GitHubDeliveryRecoveryCreateBulk
+}
+
+// UpdateNewValues updates the mutable fields using the new values that
+// were set on create. Using this option is equivalent to using:
+//
+//	client.GitHubDeliveryRecovery.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(githubdeliveryrecovery.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *GitHubDeliveryRecoveryUpsertBulk) UpdateNewValues() *GitHubDeliveryRecoveryUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		for _, b := range u.create.builders {
+			if _, exists := b.mutation.ID(); exists {
+				s.SetIgnore(githubdeliveryrecovery.FieldID)
+			}
+			if _, exists := b.mutation.GUID(); exists {
+				s.SetIgnore(githubdeliveryrecovery.FieldGUID)
+			}
+			if _, exists := b.mutation.InstallationID(); exists {
+				s.SetIgnore(githubdeliveryrecovery.FieldInstallationID)
+			}
+			if _, exists := b.mutation.RepositoryID(); exists {
+				s.SetIgnore(githubdeliveryrecovery.FieldRepositoryID)
+			}
+			if _, exists := b.mutation.EventName(); exists {
+				s.SetIgnore(githubdeliveryrecovery.FieldEventName)
+			}
+			if _, exists := b.mutation.DeliveredAt(); exists {
+				s.SetIgnore(githubdeliveryrecovery.FieldDeliveredAt)
+			}
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.GitHubDeliveryRecovery.Create().
+//		OnConflict(sql.ResolveWithIgnore()).
+//		Exec(ctx)
+func (u *GitHubDeliveryRecoveryUpsertBulk) Ignore() *GitHubDeliveryRecoveryUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *GitHubDeliveryRecoveryUpsertBulk) DoNothing() *GitHubDeliveryRecoveryUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the GitHubDeliveryRecoveryCreateBulk.OnConflict
+// documentation for more info.
+func (u *GitHubDeliveryRecoveryUpsertBulk) Update(set func(*GitHubDeliveryRecoveryUpsert)) *GitHubDeliveryRecoveryUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&GitHubDeliveryRecoveryUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetStatusCode sets the "status_code" field.
+func (u *GitHubDeliveryRecoveryUpsertBulk) SetStatusCode(v int) *GitHubDeliveryRecoveryUpsertBulk {
+	return u.Update(func(s *GitHubDeliveryRecoveryUpsert) {
+		s.SetStatusCode(v)
+	})
+}
+
+// AddStatusCode adds v to the "status_code" field.
+func (u *GitHubDeliveryRecoveryUpsertBulk) AddStatusCode(v int) *GitHubDeliveryRecoveryUpsertBulk {
+	return u.Update(func(s *GitHubDeliveryRecoveryUpsert) {
+		s.AddStatusCode(v)
+	})
+}
+
+// UpdateStatusCode sets the "status_code" field to the value that was provided on create.
+func (u *GitHubDeliveryRecoveryUpsertBulk) UpdateStatusCode() *GitHubDeliveryRecoveryUpsertBulk {
+	return u.Update(func(s *GitHubDeliveryRecoveryUpsert) {
+		s.UpdateStatusCode()
+	})
+}
+
+// SetRecovery sets the "recovery" field.
+func (u *GitHubDeliveryRecoveryUpsertBulk) SetRecovery(v bool) *GitHubDeliveryRecoveryUpsertBulk {
+	return u.Update(func(s *GitHubDeliveryRecoveryUpsert) {
+		s.SetRecovery(v)
+	})
+}
+
+// UpdateRecovery sets the "recovery" field to the value that was provided on create.
+func (u *GitHubDeliveryRecoveryUpsertBulk) UpdateRecovery() *GitHubDeliveryRecoveryUpsertBulk {
+	return u.Update(func(s *GitHubDeliveryRecoveryUpsert) {
+		s.UpdateRecovery()
+	})
+}
+
+// SetAttempts sets the "attempts" field.
+func (u *GitHubDeliveryRecoveryUpsertBulk) SetAttempts(v int) *GitHubDeliveryRecoveryUpsertBulk {
+	return u.Update(func(s *GitHubDeliveryRecoveryUpsert) {
+		s.SetAttempts(v)
+	})
+}
+
+// AddAttempts adds v to the "attempts" field.
+func (u *GitHubDeliveryRecoveryUpsertBulk) AddAttempts(v int) *GitHubDeliveryRecoveryUpsertBulk {
+	return u.Update(func(s *GitHubDeliveryRecoveryUpsert) {
+		s.AddAttempts(v)
+	})
+}
+
+// UpdateAttempts sets the "attempts" field to the value that was provided on create.
+func (u *GitHubDeliveryRecoveryUpsertBulk) UpdateAttempts() *GitHubDeliveryRecoveryUpsertBulk {
+	return u.Update(func(s *GitHubDeliveryRecoveryUpsert) {
+		s.UpdateAttempts()
+	})
+}
+
+// SetStatus sets the "status" field.
+func (u *GitHubDeliveryRecoveryUpsertBulk) SetStatus(v string) *GitHubDeliveryRecoveryUpsertBulk {
+	return u.Update(func(s *GitHubDeliveryRecoveryUpsert) {
+		s.SetStatus(v)
+	})
+}
+
+// UpdateStatus sets the "status" field to the value that was provided on create.
+func (u *GitHubDeliveryRecoveryUpsertBulk) UpdateStatus() *GitHubDeliveryRecoveryUpsertBulk {
+	return u.Update(func(s *GitHubDeliveryRecoveryUpsert) {
+		s.UpdateStatus()
+	})
+}
+
+// SetNextAttemptAt sets the "next_attempt_at" field.
+func (u *GitHubDeliveryRecoveryUpsertBulk) SetNextAttemptAt(v time.Time) *GitHubDeliveryRecoveryUpsertBulk {
+	return u.Update(func(s *GitHubDeliveryRecoveryUpsert) {
+		s.SetNextAttemptAt(v)
+	})
+}
+
+// UpdateNextAttemptAt sets the "next_attempt_at" field to the value that was provided on create.
+func (u *GitHubDeliveryRecoveryUpsertBulk) UpdateNextAttemptAt() *GitHubDeliveryRecoveryUpsertBulk {
+	return u.Update(func(s *GitHubDeliveryRecoveryUpsert) {
+		s.UpdateNextAttemptAt()
+	})
+}
+
+// ClearNextAttemptAt clears the value of the "next_attempt_at" field.
+func (u *GitHubDeliveryRecoveryUpsertBulk) ClearNextAttemptAt() *GitHubDeliveryRecoveryUpsertBulk {
+	return u.Update(func(s *GitHubDeliveryRecoveryUpsert) {
+		s.ClearNextAttemptAt()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *GitHubDeliveryRecoveryUpsertBulk) SetUpdatedAt(v time.Time) *GitHubDeliveryRecoveryUpsertBulk {
+	return u.Update(func(s *GitHubDeliveryRecoveryUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *GitHubDeliveryRecoveryUpsertBulk) UpdateUpdatedAt() *GitHubDeliveryRecoveryUpsertBulk {
+	return u.Update(func(s *GitHubDeliveryRecoveryUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *GitHubDeliveryRecoveryUpsertBulk) Exec(ctx context.Context) error {
+	if u.create.err != nil {
+		return u.create.err
+	}
+	for i, b := range u.create.builders {
+		if len(b.conflict) != 0 {
+			return fmt.Errorf("ent: OnConflict was set for builder %d. Set it on the GitHubDeliveryRecoveryCreateBulk instead", i)
+		}
+	}
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for GitHubDeliveryRecoveryCreateBulk.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *GitHubDeliveryRecoveryUpsertBulk) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
 		panic(err)
 	}
 }

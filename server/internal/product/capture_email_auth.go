@@ -239,6 +239,7 @@ func (c *Configuration) emailAuthConfig(ctx context.Context, org, connectionID s
 
 // GetCaptureEmailAuth shows a connection's email sign-in setup to an owner or admin.
 func (c *Configuration) GetCaptureEmailAuth(ctx context.Context, actor Actor, connectionID string) (*CaptureEmailAuthRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if _, err := c.emailAuthConnection(ctx, actor, connectionID); err != nil {
 		return nil, err
 	}
@@ -268,6 +269,7 @@ func (c *Configuration) createEmailAuthConfig(ctx context.Context, tx *ent.Tx, a
 // an account element, not an email address: otherwise the owner creates a new
 // connection with a Shots-assigned test address instead.
 func (c *Configuration) CreateCaptureEmailAuth(ctx context.Context, actor Actor, connectionID string) (*CaptureEmailAuthRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	connection, err := c.emailAuthConnection(ctx, actor, connectionID)
 	if err != nil {
 		return nil, err
@@ -308,6 +310,7 @@ type SaveCaptureEmailAuthRecipeInput struct {
 // returns the setup to DRAFT and turns automatic reconnects off until a new
 // test passes and the owner opts in again.
 func (c *Configuration) SaveCaptureEmailAuthRecipe(ctx context.Context, actor Actor, connectionID string, input SaveCaptureEmailAuthRecipeInput) (*CaptureEmailAuthRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	connection, err := c.emailAuthConnection(ctx, actor, connectionID)
 	if err != nil {
 		return nil, err
@@ -406,6 +409,7 @@ func lockEmailAuthConfig(ctx context.Context, tx *ent.Tx, org, connectionID stri
 // TestCaptureEmailAuth starts one sign-in an owner watches. A passing test is
 // what lets the owner turn on automatic reconnects for this exact revision.
 func (c *Configuration) TestCaptureEmailAuth(ctx context.Context, actor Actor, connectionID string) (*CaptureAuthAttemptRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if _, err := c.emailAuthConnection(ctx, actor, connectionID); err != nil {
 		return nil, err
 	}
@@ -575,6 +579,7 @@ type EnableCaptureEmailAuthInput struct {
 // EnableCaptureEmailAuth is the owner's opt-in to automatic reconnects. It
 // needs a passing test of this exact revision.
 func (c *Configuration) EnableCaptureEmailAuth(ctx context.Context, actor Actor, connectionID string, input EnableCaptureEmailAuthInput) (*CaptureEmailAuthRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if _, err := c.emailAuthConnection(ctx, actor, connectionID); err != nil {
 		return nil, err
 	}
@@ -615,12 +620,14 @@ func (c *Configuration) EnableCaptureEmailAuth(ctx context.Context, actor Actor,
 
 // PauseCaptureEmailAuth stops automatic reconnects and any running attempt.
 func (c *Configuration) PauseCaptureEmailAuth(ctx context.Context, actor Actor, connectionID string) (*CaptureEmailAuthRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	return c.stopCaptureEmailAuth(ctx, actor, connectionID, captureemailauthconfig.StatusPAUSED, "product.capture_email_auth_paused")
 }
 
 // RevokeCaptureEmailAuth ends the setup: the address stops routing, running
 // attempts stop, and only an audit record remains.
 func (c *Configuration) RevokeCaptureEmailAuth(ctx context.Context, actor Actor, connectionID string) error {
+	ctx = ensureActorViewer(ctx, actor)
 	_, err := c.stopCaptureEmailAuth(ctx, actor, connectionID, captureemailauthconfig.StatusREVOKED, "product.capture_email_auth_revoked")
 	return err
 }
@@ -675,6 +682,7 @@ func (c *Configuration) stopCaptureEmailAuth(ctx context.Context, actor Actor, c
 
 // GetCaptureAuthAttempt shows one attempt's safe progress.
 func (c *Configuration) GetCaptureAuthAttempt(ctx context.Context, actor Actor, attemptID string) (*CaptureAuthAttemptRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeAutomationAdmin(ctx, actor); err != nil {
 		return nil, err
 	}
@@ -691,6 +699,7 @@ func (c *Configuration) GetCaptureAuthAttempt(ctx context.Context, actor Actor, 
 
 // CancelCaptureAuthAttempt stops one attempt; cancelling a finished one is a no-op.
 func (c *Configuration) CancelCaptureAuthAttempt(ctx context.Context, actor Actor, attemptID string) error {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeAutomationAdmin(ctx, actor); err != nil {
 		return err
 	}
@@ -775,6 +784,7 @@ type InboundEmailHeaders struct {
 // attempt, and commits before acknowledging, so Resend retries a failure and
 // a retry is a no-op. It never fetches the email or touches a browser.
 func (c *Configuration) ReceiveCaptureAuthEmail(ctx context.Context, headers InboundEmailHeaders, body []byte) (*InboundEmailResult, error) {
+	ctx = withSystemViewer(ctx, "webhook:capture-auth-email")
 	if c.emailAuth == nil {
 		return nil, ErrCaptureEmailAuthUnavailable
 	}
@@ -1117,6 +1127,7 @@ func failureCode(err error) string {
 // open the sign-in page, and ask for one email. Allocation may be retried
 // because nothing was sent yet; the send itself never is.
 func (c *Configuration) RequestCaptureAuthChallenge(ctx context.Context, org, attemptID string) (*CaptureAuthStep, error) {
+	ctx = ensureOrgViewer(ctx, org)
 	runner, ok := c.captureRunner.(captureEmailAuthRunner)
 	if !ok || !c.CaptureAvailable() {
 		return &CaptureAuthStep{Done: true}, c.finishAuthAttempt(ctx, org, attemptID, authFeatureDisabled)
@@ -1190,6 +1201,7 @@ func (c *Configuration) RequestCaptureAuthChallenge(ctx context.Context, org, at
 // CheckCaptureAuthAttempt is the durable source of truth for the wait: the
 // email signal only wakes the workflow sooner. A passed deadline ends it.
 func (c *Configuration) CheckCaptureAuthAttempt(ctx context.Context, org, attemptID string) (*CaptureAuthStep, error) {
+	ctx = ensureOrgViewer(ctx, org)
 	attempt, err := c.client.CaptureAuthAttempt.Query().Where(captureauthattempt.ID(attemptID), captureauthattempt.OrganizationID(org)).Only(ctx)
 	if err != nil {
 		return nil, err
@@ -1257,6 +1269,7 @@ func (c *Configuration) reconcileAuthEmail(ctx context.Context, fence *authFence
 // commits under every fence. It returns nothing but an error code, and is
 // never retried: a spent link cannot be replayed.
 func (c *Configuration) ApplyCaptureAuthChallenge(ctx context.Context, org, attemptID string) error {
+	ctx = ensureOrgViewer(ctx, org)
 	err := c.applyCaptureAuthChallenge(ctx, org, attemptID)
 	if err != nil {
 		// The activity is never retried, so an infrastructure error ends the
@@ -1473,6 +1486,7 @@ func (c *Configuration) checkEmailAuthCommit(ctx context.Context, tx *ent.Tx, lo
 // workflow: it ends attempts past their deadline, closes their browsers, and
 // deletes receipt metadata past retention.
 func (c *Configuration) ReclaimCaptureAuthResources(ctx context.Context) error {
+	ctx = withSystemViewer(ctx, "worker:reclaim-capture-auth")
 	now := time.Now().UTC()
 	stale, err := c.client.CaptureAuthAttempt.Query().Where(captureauthattempt.StateIn(activeAuthStates...), captureauthattempt.DeadlineAtLT(now.Add(-time.Minute))).Limit(50).All(ctx)
 	if err != nil {

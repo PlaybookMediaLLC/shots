@@ -135,6 +135,7 @@ func (c *Configuration) openAccountDeletion(ctx context.Context, userID string) 
 
 // GetAccountDeletion reports the person's open deletion request and blockers.
 func (c *Configuration) GetAccountDeletion(ctx context.Context, actor Actor) (*AccountDeletionStatus, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.AuthorizeSession(ctx, actor); err != nil {
 		return nil, err
 	}
@@ -153,6 +154,7 @@ func (c *Configuration) GetAccountDeletion(ctx context.Context, actor Actor) (*A
 // confirmation must be their sign-in email, the session must be fresh, and no
 // owned workspace may remain. A repeat returns the open request.
 func (c *Configuration) RequestAccountDeletion(ctx context.Context, actor Actor, confirmation string) (*AccountDeletionStatus, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.AuthorizeSession(ctx, actor); err != nil {
 		return nil, err
 	}
@@ -211,6 +213,7 @@ func (c *Configuration) RequestAccountDeletion(ctx context.Context, actor Actor,
 
 // CancelAccountDeletion withdraws the person's open request.
 func (c *Configuration) CancelAccountDeletion(ctx context.Context, actor Actor) (*AccountDeletionStatus, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.AuthorizeSession(ctx, actor); err != nil {
 		return nil, err
 	}
@@ -245,7 +248,8 @@ func (c *Configuration) CancelAccountDeletion(ctx context.Context, actor Actor) 
 }
 
 func appendAccountDeletionAudit(ctx context.Context, tx *ent.Tx, actor Actor, action, requestID string, metadata ...map[string]any) error {
-	memberships, err := tx.Member.Query().Where(member.UserID(actor.UserID)).All(ctx)
+	auditCtx := withSystemViewer(ctx, "product:account-deletion-audit")
+	memberships, err := tx.Member.Query().Where(member.UserID(actor.UserID)).All(auditCtx)
 	if err != nil {
 		return err
 	}
@@ -253,7 +257,7 @@ func appendAccountDeletionAudit(ctx context.Context, tx *ent.Tx, actor Actor, ac
 	for _, membership := range memberships {
 		scoped := actor
 		scoped.OrganizationID = membership.OrganizationID
-		if err := appendConfigurationAudit(ctx, tx, scoped, action, "account_deletion_request", requestID, metadata...); err != nil {
+		if err := appendConfigurationAudit(auditCtx, tx, scoped, action, "account_deletion_request", requestID, metadata...); err != nil {
 			return err
 		}
 	}

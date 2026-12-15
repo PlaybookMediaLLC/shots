@@ -81,7 +81,7 @@ function KeyframesSection({ target }: { target: MotionTarget | null }) {
   const playhead = usePlaybackStore((state) => state.playhead)
   if (!target) {
     return (
-      <SectionWrapper title="Keyframes">
+      <SectionWrapper defaultOpen title="Keyframes">
         <p className="text-xs text-muted-foreground">
           Select the screenshot, a text, sticker, device, or element to animate it.
         </p>
@@ -89,7 +89,7 @@ function KeyframesSection({ target }: { target: MotionTarget | null }) {
     )
   }
   return (
-    <SectionWrapper title="Keyframes">
+    <SectionWrapper defaultOpen title="Keyframes">
       <p className="text-[0.6875rem] leading-snug text-muted-foreground">
         Values at the playhead ({formatSeconds(playhead)}). Changing one keys it there; ◆ adds or
         removes a keyframe.
@@ -195,7 +195,7 @@ function SelectedKeyframeSection() {
   const display = propertyDisplay(track.property)
 
   return (
-    <SectionWrapper title="Selected keyframe">
+    <SectionWrapper defaultOpen title="Selected keyframe">
       <p className="text-xs font-medium text-foreground" data-selected-keyframe={keyframe.id}>
         {layer ?? 'Missing layer'} · {PROPERTY_LABELS[track.property]}
       </p>
@@ -296,7 +296,7 @@ function TextRevealSection({ textId }: { textId: string }) {
   }
 
   return (
-    <SectionWrapper title="Text reveal">
+    <SectionWrapper defaultOpen title="Text reveal">
       <ChoiceField
         label="Reveal"
         onChange={setMode}
@@ -378,7 +378,7 @@ function ScrollSection({ target }: { target: ScrollTarget }) {
   const percent = (value: number) => `${Math.round(value * 100)}%`
 
   return (
-    <SectionWrapper title="Scroll-through">
+    <SectionWrapper defaultOpen title="Scroll-through">
       <ToggleField
         checked={Boolean(scroll)}
         label={

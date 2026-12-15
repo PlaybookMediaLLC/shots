@@ -51,6 +51,7 @@ export type TenantAccessRequirement = z.infer<typeof tenantAccessRequirementSche
  */
 export const editorUtilityAccess = tenantAccessRequirementSchema.parse({
   apiKeyScope: 'artifact:read',
+  feature: 'workspace:paid',
   permission: 'workspace:read',
 })
 

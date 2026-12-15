@@ -18,8 +18,9 @@ import (
 // PublicationAttemptUpdate is the builder for updating PublicationAttempt entities.
 type PublicationAttemptUpdate struct {
 	config
-	hooks    []Hook
-	mutation *PublicationAttemptMutation
+	hooks     []Hook
+	mutation  *PublicationAttemptMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the PublicationAttemptUpdate builder.
@@ -228,6 +229,12 @@ func (_u *PublicationAttemptUpdate) check() error {
 	return nil
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *PublicationAttemptUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *PublicationAttemptUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *PublicationAttemptUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	if err := _u.check(); err != nil {
 		return _node, err
@@ -285,6 +292,7 @@ func (_u *PublicationAttemptUpdate) sqlSave(ctx context.Context) (_node int, err
 	if value, ok := _u.mutation.XLinkQuotaConsumed(); ok {
 		_spec.SetField(publicationattempt.FieldXLinkQuotaConsumed, field.TypeBool, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{publicationattempt.Label}
@@ -300,9 +308,10 @@ func (_u *PublicationAttemptUpdate) sqlSave(ctx context.Context) (_node int, err
 // PublicationAttemptUpdateOne is the builder for updating a single PublicationAttempt entity.
 type PublicationAttemptUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *PublicationAttemptMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *PublicationAttemptMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // SetCompletedAt sets the "completed_at" field.
@@ -518,6 +527,12 @@ func (_u *PublicationAttemptUpdateOne) check() error {
 	return nil
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *PublicationAttemptUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *PublicationAttemptUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *PublicationAttemptUpdateOne) sqlSave(ctx context.Context) (_node *PublicationAttempt, err error) {
 	if err := _u.check(); err != nil {
 		return _node, err
@@ -592,6 +607,7 @@ func (_u *PublicationAttemptUpdateOne) sqlSave(ctx context.Context) (_node *Publ
 	if value, ok := _u.mutation.XLinkQuotaConsumed(); ok {
 		_spec.SetField(publicationattempt.FieldXLinkQuotaConsumed, field.TypeBool, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &PublicationAttempt{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

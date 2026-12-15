@@ -24,7 +24,7 @@ func TestAssetDiscoveryRetainsProvenanceAndTenantFilters(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := w.db.Client.Asset.UpdateOneID(signed.Asset.ID).SetStatus(asset.StatusUPLOADED).Save(w.ctx); err != nil {
+	if _, err := w.db.Client.Asset.UpdateOneID(signed.Asset.ID).SetStatus(asset.StatusUPLOADED).Save(testFixtureCtx(w.ctx)); err != nil {
 		t.Fatal(err)
 	}
 	original := upload
@@ -33,7 +33,7 @@ func TestAssetDiscoveryRetainsProvenanceAndTenantFilters(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := w.db.Client.Asset.UpdateOneID(raw.Asset.ID).SetStatus(asset.StatusUPLOADED).Save(w.ctx); err != nil {
+	if _, err := w.db.Client.Asset.UpdateOneID(raw.Asset.ID).SetStatus(asset.StatusUPLOADED).Save(testFixtureCtx(w.ctx)); err != nil {
 		t.Fatal(err)
 	}
 	page, err := w.repo.ListAssets(w.ctx, owner, AssetListOptions{Limit: 1, Search: "LAUNCH-HERO", Classification: "export"})

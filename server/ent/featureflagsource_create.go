@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"time"
 
+	"entgo.io/ent/dialect"
+	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/featureflagsource"
@@ -18,6 +20,7 @@ type FeatureFlagSourceCreate struct {
 	config
 	mutation *FeatureFlagSourceMutation
 	hooks    []Hook
+	conflict []sql.ConflictOption
 }
 
 // SetOrganizationID sets the "organization_id" field.
@@ -139,7 +142,9 @@ func (_c *FeatureFlagSourceCreate) Mutation() *FeatureFlagSourceMutation {
 
 // Save creates the FeatureFlagSource in the database.
 func (_c *FeatureFlagSourceCreate) Save(ctx context.Context) (*FeatureFlagSource, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -166,7 +171,7 @@ func (_c *FeatureFlagSourceCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *FeatureFlagSourceCreate) defaults() {
+func (_c *FeatureFlagSourceCreate) defaults() error {
 	if _, ok := _c.mutation.Environment(); !ok {
 		v := featureflagsource.DefaultEnvironment
 		_c.mutation.SetEnvironment(v)
@@ -176,13 +181,20 @@ func (_c *FeatureFlagSourceCreate) defaults() {
 		_c.mutation.SetEnabled(v)
 	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if featureflagsource.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized featureflagsource.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := featureflagsource.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
 	if _, ok := _c.mutation.UpdatedAt(); !ok {
+		if featureflagsource.DefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized featureflagsource.DefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := featureflagsource.DefaultUpdatedAt()
 		_c.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -250,6 +262,7 @@ func (_c *FeatureFlagSourceCreate) createSpec() (*FeatureFlagSource, *sqlgraph.C
 		_node = &FeatureFlagSource{config: _c.config}
 		_spec = sqlgraph.NewCreateSpec(featureflagsource.Table, sqlgraph.NewFieldSpec(featureflagsource.FieldID, field.TypeString))
 	)
+	_spec.OnConflict = _c.conflict
 	if id, ok := _c.mutation.ID(); ok {
 		_node.ID = id
 		_spec.ID.Value = id
@@ -301,11 +314,390 @@ func (_c *FeatureFlagSourceCreate) createSpec() (*FeatureFlagSource, *sqlgraph.C
 	return _node, _spec
 }
 
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.FeatureFlagSource.Create().
+//		SetOrganizationID(v).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.FeatureFlagSourceUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *FeatureFlagSourceCreate) OnConflict(opts ...sql.ConflictOption) *FeatureFlagSourceUpsertOne {
+	_c.conflict = opts
+	return &FeatureFlagSourceUpsertOne{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.FeatureFlagSource.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *FeatureFlagSourceCreate) OnConflictColumns(columns ...string) *FeatureFlagSourceUpsertOne {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &FeatureFlagSourceUpsertOne{
+		create: _c,
+	}
+}
+
+type (
+	// FeatureFlagSourceUpsertOne is the builder for "upsert"-ing
+	//  one FeatureFlagSource node.
+	FeatureFlagSourceUpsertOne struct {
+		create *FeatureFlagSourceCreate
+	}
+
+	// FeatureFlagSourceUpsert is the "OnConflict" setter.
+	FeatureFlagSourceUpsert struct {
+		*sql.UpdateSet
+	}
+)
+
+// SetSourceAppID sets the "source_app_id" field.
+func (u *FeatureFlagSourceUpsert) SetSourceAppID(v string) *FeatureFlagSourceUpsert {
+	u.Set(featureflagsource.FieldSourceAppID, v)
+	return u
+}
+
+// UpdateSourceAppID sets the "source_app_id" field to the value that was provided on create.
+func (u *FeatureFlagSourceUpsert) UpdateSourceAppID() *FeatureFlagSourceUpsert {
+	u.SetExcluded(featureflagsource.FieldSourceAppID)
+	return u
+}
+
+// ClearSourceAppID clears the value of the "source_app_id" field.
+func (u *FeatureFlagSourceUpsert) ClearSourceAppID() *FeatureFlagSourceUpsert {
+	u.SetNull(featureflagsource.FieldSourceAppID)
+	return u
+}
+
+// SetProvider sets the "provider" field.
+func (u *FeatureFlagSourceUpsert) SetProvider(v featureflagsource.Provider) *FeatureFlagSourceUpsert {
+	u.Set(featureflagsource.FieldProvider, v)
+	return u
+}
+
+// UpdateProvider sets the "provider" field to the value that was provided on create.
+func (u *FeatureFlagSourceUpsert) UpdateProvider() *FeatureFlagSourceUpsert {
+	u.SetExcluded(featureflagsource.FieldProvider)
+	return u
+}
+
+// SetName sets the "name" field.
+func (u *FeatureFlagSourceUpsert) SetName(v string) *FeatureFlagSourceUpsert {
+	u.Set(featureflagsource.FieldName, v)
+	return u
+}
+
+// UpdateName sets the "name" field to the value that was provided on create.
+func (u *FeatureFlagSourceUpsert) UpdateName() *FeatureFlagSourceUpsert {
+	u.SetExcluded(featureflagsource.FieldName)
+	return u
+}
+
+// SetEnvironment sets the "environment" field.
+func (u *FeatureFlagSourceUpsert) SetEnvironment(v string) *FeatureFlagSourceUpsert {
+	u.Set(featureflagsource.FieldEnvironment, v)
+	return u
+}
+
+// UpdateEnvironment sets the "environment" field to the value that was provided on create.
+func (u *FeatureFlagSourceUpsert) UpdateEnvironment() *FeatureFlagSourceUpsert {
+	u.SetExcluded(featureflagsource.FieldEnvironment)
+	return u
+}
+
+// SetSecretCiphertext sets the "secret_ciphertext" field.
+func (u *FeatureFlagSourceUpsert) SetSecretCiphertext(v string) *FeatureFlagSourceUpsert {
+	u.Set(featureflagsource.FieldSecretCiphertext, v)
+	return u
+}
+
+// UpdateSecretCiphertext sets the "secret_ciphertext" field to the value that was provided on create.
+func (u *FeatureFlagSourceUpsert) UpdateSecretCiphertext() *FeatureFlagSourceUpsert {
+	u.SetExcluded(featureflagsource.FieldSecretCiphertext)
+	return u
+}
+
+// SetFlagTagFilter sets the "flag_tag_filter" field.
+func (u *FeatureFlagSourceUpsert) SetFlagTagFilter(v []string) *FeatureFlagSourceUpsert {
+	u.Set(featureflagsource.FieldFlagTagFilter, v)
+	return u
+}
+
+// UpdateFlagTagFilter sets the "flag_tag_filter" field to the value that was provided on create.
+func (u *FeatureFlagSourceUpsert) UpdateFlagTagFilter() *FeatureFlagSourceUpsert {
+	u.SetExcluded(featureflagsource.FieldFlagTagFilter)
+	return u
+}
+
+// ClearFlagTagFilter clears the value of the "flag_tag_filter" field.
+func (u *FeatureFlagSourceUpsert) ClearFlagTagFilter() *FeatureFlagSourceUpsert {
+	u.SetNull(featureflagsource.FieldFlagTagFilter)
+	return u
+}
+
+// SetEnabled sets the "enabled" field.
+func (u *FeatureFlagSourceUpsert) SetEnabled(v bool) *FeatureFlagSourceUpsert {
+	u.Set(featureflagsource.FieldEnabled, v)
+	return u
+}
+
+// UpdateEnabled sets the "enabled" field to the value that was provided on create.
+func (u *FeatureFlagSourceUpsert) UpdateEnabled() *FeatureFlagSourceUpsert {
+	u.SetExcluded(featureflagsource.FieldEnabled)
+	return u
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *FeatureFlagSourceUpsert) SetUpdatedAt(v time.Time) *FeatureFlagSourceUpsert {
+	u.Set(featureflagsource.FieldUpdatedAt, v)
+	return u
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *FeatureFlagSourceUpsert) UpdateUpdatedAt() *FeatureFlagSourceUpsert {
+	u.SetExcluded(featureflagsource.FieldUpdatedAt)
+	return u
+}
+
+// UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
+// Using this option is equivalent to using:
+//
+//	client.FeatureFlagSource.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(featureflagsource.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *FeatureFlagSourceUpsertOne) UpdateNewValues() *FeatureFlagSourceUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		if _, exists := u.create.mutation.ID(); exists {
+			s.SetIgnore(featureflagsource.FieldID)
+		}
+		if _, exists := u.create.mutation.OrganizationID(); exists {
+			s.SetIgnore(featureflagsource.FieldOrganizationID)
+		}
+		if _, exists := u.create.mutation.CreatedByUserID(); exists {
+			s.SetIgnore(featureflagsource.FieldCreatedByUserID)
+		}
+		if _, exists := u.create.mutation.CreatedAt(); exists {
+			s.SetIgnore(featureflagsource.FieldCreatedAt)
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.FeatureFlagSource.Create().
+//	    OnConflict(sql.ResolveWithIgnore()).
+//	    Exec(ctx)
+func (u *FeatureFlagSourceUpsertOne) Ignore() *FeatureFlagSourceUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *FeatureFlagSourceUpsertOne) DoNothing() *FeatureFlagSourceUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the FeatureFlagSourceCreate.OnConflict
+// documentation for more info.
+func (u *FeatureFlagSourceUpsertOne) Update(set func(*FeatureFlagSourceUpsert)) *FeatureFlagSourceUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&FeatureFlagSourceUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetSourceAppID sets the "source_app_id" field.
+func (u *FeatureFlagSourceUpsertOne) SetSourceAppID(v string) *FeatureFlagSourceUpsertOne {
+	return u.Update(func(s *FeatureFlagSourceUpsert) {
+		s.SetSourceAppID(v)
+	})
+}
+
+// UpdateSourceAppID sets the "source_app_id" field to the value that was provided on create.
+func (u *FeatureFlagSourceUpsertOne) UpdateSourceAppID() *FeatureFlagSourceUpsertOne {
+	return u.Update(func(s *FeatureFlagSourceUpsert) {
+		s.UpdateSourceAppID()
+	})
+}
+
+// ClearSourceAppID clears the value of the "source_app_id" field.
+func (u *FeatureFlagSourceUpsertOne) ClearSourceAppID() *FeatureFlagSourceUpsertOne {
+	return u.Update(func(s *FeatureFlagSourceUpsert) {
+		s.ClearSourceAppID()
+	})
+}
+
+// SetProvider sets the "provider" field.
+func (u *FeatureFlagSourceUpsertOne) SetProvider(v featureflagsource.Provider) *FeatureFlagSourceUpsertOne {
+	return u.Update(func(s *FeatureFlagSourceUpsert) {
+		s.SetProvider(v)
+	})
+}
+
+// UpdateProvider sets the "provider" field to the value that was provided on create.
+func (u *FeatureFlagSourceUpsertOne) UpdateProvider() *FeatureFlagSourceUpsertOne {
+	return u.Update(func(s *FeatureFlagSourceUpsert) {
+		s.UpdateProvider()
+	})
+}
+
+// SetName sets the "name" field.
+func (u *FeatureFlagSourceUpsertOne) SetName(v string) *FeatureFlagSourceUpsertOne {
+	return u.Update(func(s *FeatureFlagSourceUpsert) {
+		s.SetName(v)
+	})
+}
+
+// UpdateName sets the "name" field to the value that was provided on create.
+func (u *FeatureFlagSourceUpsertOne) UpdateName() *FeatureFlagSourceUpsertOne {
+	return u.Update(func(s *FeatureFlagSourceUpsert) {
+		s.UpdateName()
+	})
+}
+
+// SetEnvironment sets the "environment" field.
+func (u *FeatureFlagSourceUpsertOne) SetEnvironment(v string) *FeatureFlagSourceUpsertOne {
+	return u.Update(func(s *FeatureFlagSourceUpsert) {
+		s.SetEnvironment(v)
+	})
+}
+
+// UpdateEnvironment sets the "environment" field to the value that was provided on create.
+func (u *FeatureFlagSourceUpsertOne) UpdateEnvironment() *FeatureFlagSourceUpsertOne {
+	return u.Update(func(s *FeatureFlagSourceUpsert) {
+		s.UpdateEnvironment()
+	})
+}
+
+// SetSecretCiphertext sets the "secret_ciphertext" field.
+func (u *FeatureFlagSourceUpsertOne) SetSecretCiphertext(v string) *FeatureFlagSourceUpsertOne {
+	return u.Update(func(s *FeatureFlagSourceUpsert) {
+		s.SetSecretCiphertext(v)
+	})
+}
+
+// UpdateSecretCiphertext sets the "secret_ciphertext" field to the value that was provided on create.
+func (u *FeatureFlagSourceUpsertOne) UpdateSecretCiphertext() *FeatureFlagSourceUpsertOne {
+	return u.Update(func(s *FeatureFlagSourceUpsert) {
+		s.UpdateSecretCiphertext()
+	})
+}
+
+// SetFlagTagFilter sets the "flag_tag_filter" field.
+func (u *FeatureFlagSourceUpsertOne) SetFlagTagFilter(v []string) *FeatureFlagSourceUpsertOne {
+	return u.Update(func(s *FeatureFlagSourceUpsert) {
+		s.SetFlagTagFilter(v)
+	})
+}
+
+// UpdateFlagTagFilter sets the "flag_tag_filter" field to the value that was provided on create.
+func (u *FeatureFlagSourceUpsertOne) UpdateFlagTagFilter() *FeatureFlagSourceUpsertOne {
+	return u.Update(func(s *FeatureFlagSourceUpsert) {
+		s.UpdateFlagTagFilter()
+	})
+}
+
+// ClearFlagTagFilter clears the value of the "flag_tag_filter" field.
+func (u *FeatureFlagSourceUpsertOne) ClearFlagTagFilter() *FeatureFlagSourceUpsertOne {
+	return u.Update(func(s *FeatureFlagSourceUpsert) {
+		s.ClearFlagTagFilter()
+	})
+}
+
+// SetEnabled sets the "enabled" field.
+func (u *FeatureFlagSourceUpsertOne) SetEnabled(v bool) *FeatureFlagSourceUpsertOne {
+	return u.Update(func(s *FeatureFlagSourceUpsert) {
+		s.SetEnabled(v)
+	})
+}
+
+// UpdateEnabled sets the "enabled" field to the value that was provided on create.
+func (u *FeatureFlagSourceUpsertOne) UpdateEnabled() *FeatureFlagSourceUpsertOne {
+	return u.Update(func(s *FeatureFlagSourceUpsert) {
+		s.UpdateEnabled()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *FeatureFlagSourceUpsertOne) SetUpdatedAt(v time.Time) *FeatureFlagSourceUpsertOne {
+	return u.Update(func(s *FeatureFlagSourceUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *FeatureFlagSourceUpsertOne) UpdateUpdatedAt() *FeatureFlagSourceUpsertOne {
+	return u.Update(func(s *FeatureFlagSourceUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *FeatureFlagSourceUpsertOne) Exec(ctx context.Context) error {
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for FeatureFlagSourceCreate.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *FeatureFlagSourceUpsertOne) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// Exec executes the UPSERT query and returns the inserted/updated ID.
+func (u *FeatureFlagSourceUpsertOne) ID(ctx context.Context) (id string, err error) {
+	if u.create.driver.Dialect() == dialect.MySQL {
+		// In case of "ON CONFLICT", there is no way to get back non-numeric ID
+		// fields from the database since MySQL does not support the RETURNING clause.
+		return id, errors.New("ent: FeatureFlagSourceUpsertOne.ID is not supported by MySQL driver. Use FeatureFlagSourceUpsertOne.Exec instead")
+	}
+	node, err := u.create.Save(ctx)
+	if err != nil {
+		return id, err
+	}
+	return node.ID, nil
+}
+
+// IDX is like ID, but panics if an error occurs.
+func (u *FeatureFlagSourceUpsertOne) IDX(ctx context.Context) string {
+	id, err := u.ID(ctx)
+	if err != nil {
+		panic(err)
+	}
+	return id
+}
+
 // FeatureFlagSourceCreateBulk is the builder for creating many FeatureFlagSource entities in bulk.
 type FeatureFlagSourceCreateBulk struct {
 	config
 	err      error
 	builders []*FeatureFlagSourceCreate
+	conflict []sql.ConflictOption
 }
 
 // Save creates the FeatureFlagSource entities in the database.
@@ -335,6 +727,7 @@ func (_c *FeatureFlagSourceCreateBulk) Save(ctx context.Context) ([]*FeatureFlag
 					_, err = mutators[i+1].Mutate(root, _c.builders[i+1].mutation)
 				} else {
 					spec := &sqlgraph.BatchCreateSpec{Nodes: specs}
+					spec.OnConflict = _c.conflict
 					// Invoke the actual operation on the latest mutation in the chain.
 					if err = sqlgraph.BatchCreate(ctx, _c.driver, spec); err != nil {
 						if sqlgraph.IsConstraintError(err) {
@@ -381,6 +774,255 @@ func (_c *FeatureFlagSourceCreateBulk) Exec(ctx context.Context) error {
 // ExecX is like Exec, but panics if an error occurs.
 func (_c *FeatureFlagSourceCreateBulk) ExecX(ctx context.Context) {
 	if err := _c.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.FeatureFlagSource.CreateBulk(builders...).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.FeatureFlagSourceUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *FeatureFlagSourceCreateBulk) OnConflict(opts ...sql.ConflictOption) *FeatureFlagSourceUpsertBulk {
+	_c.conflict = opts
+	return &FeatureFlagSourceUpsertBulk{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.FeatureFlagSource.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *FeatureFlagSourceCreateBulk) OnConflictColumns(columns ...string) *FeatureFlagSourceUpsertBulk {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &FeatureFlagSourceUpsertBulk{
+		create: _c,
+	}
+}
+
+// FeatureFlagSourceUpsertBulk is the builder for "upsert"-ing
+// a bulk of FeatureFlagSource nodes.
+type FeatureFlagSourceUpsertBulk struct {
+	create *FeatureFlagSourceCreateBulk
+}
+
+// UpdateNewValues updates the mutable fields using the new values that
+// were set on create. Using this option is equivalent to using:
+//
+//	client.FeatureFlagSource.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(featureflagsource.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *FeatureFlagSourceUpsertBulk) UpdateNewValues() *FeatureFlagSourceUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		for _, b := range u.create.builders {
+			if _, exists := b.mutation.ID(); exists {
+				s.SetIgnore(featureflagsource.FieldID)
+			}
+			if _, exists := b.mutation.OrganizationID(); exists {
+				s.SetIgnore(featureflagsource.FieldOrganizationID)
+			}
+			if _, exists := b.mutation.CreatedByUserID(); exists {
+				s.SetIgnore(featureflagsource.FieldCreatedByUserID)
+			}
+			if _, exists := b.mutation.CreatedAt(); exists {
+				s.SetIgnore(featureflagsource.FieldCreatedAt)
+			}
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.FeatureFlagSource.Create().
+//		OnConflict(sql.ResolveWithIgnore()).
+//		Exec(ctx)
+func (u *FeatureFlagSourceUpsertBulk) Ignore() *FeatureFlagSourceUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *FeatureFlagSourceUpsertBulk) DoNothing() *FeatureFlagSourceUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the FeatureFlagSourceCreateBulk.OnConflict
+// documentation for more info.
+func (u *FeatureFlagSourceUpsertBulk) Update(set func(*FeatureFlagSourceUpsert)) *FeatureFlagSourceUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&FeatureFlagSourceUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetSourceAppID sets the "source_app_id" field.
+func (u *FeatureFlagSourceUpsertBulk) SetSourceAppID(v string) *FeatureFlagSourceUpsertBulk {
+	return u.Update(func(s *FeatureFlagSourceUpsert) {
+		s.SetSourceAppID(v)
+	})
+}
+
+// UpdateSourceAppID sets the "source_app_id" field to the value that was provided on create.
+func (u *FeatureFlagSourceUpsertBulk) UpdateSourceAppID() *FeatureFlagSourceUpsertBulk {
+	return u.Update(func(s *FeatureFlagSourceUpsert) {
+		s.UpdateSourceAppID()
+	})
+}
+
+// ClearSourceAppID clears the value of the "source_app_id" field.
+func (u *FeatureFlagSourceUpsertBulk) ClearSourceAppID() *FeatureFlagSourceUpsertBulk {
+	return u.Update(func(s *FeatureFlagSourceUpsert) {
+		s.ClearSourceAppID()
+	})
+}
+
+// SetProvider sets the "provider" field.
+func (u *FeatureFlagSourceUpsertBulk) SetProvider(v featureflagsource.Provider) *FeatureFlagSourceUpsertBulk {
+	return u.Update(func(s *FeatureFlagSourceUpsert) {
+		s.SetProvider(v)
+	})
+}
+
+// UpdateProvider sets the "provider" field to the value that was provided on create.
+func (u *FeatureFlagSourceUpsertBulk) UpdateProvider() *FeatureFlagSourceUpsertBulk {
+	return u.Update(func(s *FeatureFlagSourceUpsert) {
+		s.UpdateProvider()
+	})
+}
+
+// SetName sets the "name" field.
+func (u *FeatureFlagSourceUpsertBulk) SetName(v string) *FeatureFlagSourceUpsertBulk {
+	return u.Update(func(s *FeatureFlagSourceUpsert) {
+		s.SetName(v)
+	})
+}
+
+// UpdateName sets the "name" field to the value that was provided on create.
+func (u *FeatureFlagSourceUpsertBulk) UpdateName() *FeatureFlagSourceUpsertBulk {
+	return u.Update(func(s *FeatureFlagSourceUpsert) {
+		s.UpdateName()
+	})
+}
+
+// SetEnvironment sets the "environment" field.
+func (u *FeatureFlagSourceUpsertBulk) SetEnvironment(v string) *FeatureFlagSourceUpsertBulk {
+	return u.Update(func(s *FeatureFlagSourceUpsert) {
+		s.SetEnvironment(v)
+	})
+}
+
+// UpdateEnvironment sets the "environment" field to the value that was provided on create.
+func (u *FeatureFlagSourceUpsertBulk) UpdateEnvironment() *FeatureFlagSourceUpsertBulk {
+	return u.Update(func(s *FeatureFlagSourceUpsert) {
+		s.UpdateEnvironment()
+	})
+}
+
+// SetSecretCiphertext sets the "secret_ciphertext" field.
+func (u *FeatureFlagSourceUpsertBulk) SetSecretCiphertext(v string) *FeatureFlagSourceUpsertBulk {
+	return u.Update(func(s *FeatureFlagSourceUpsert) {
+		s.SetSecretCiphertext(v)
+	})
+}
+
+// UpdateSecretCiphertext sets the "secret_ciphertext" field to the value that was provided on create.
+func (u *FeatureFlagSourceUpsertBulk) UpdateSecretCiphertext() *FeatureFlagSourceUpsertBulk {
+	return u.Update(func(s *FeatureFlagSourceUpsert) {
+		s.UpdateSecretCiphertext()
+	})
+}
+
+// SetFlagTagFilter sets the "flag_tag_filter" field.
+func (u *FeatureFlagSourceUpsertBulk) SetFlagTagFilter(v []string) *FeatureFlagSourceUpsertBulk {
+	return u.Update(func(s *FeatureFlagSourceUpsert) {
+		s.SetFlagTagFilter(v)
+	})
+}
+
+// UpdateFlagTagFilter sets the "flag_tag_filter" field to the value that was provided on create.
+func (u *FeatureFlagSourceUpsertBulk) UpdateFlagTagFilter() *FeatureFlagSourceUpsertBulk {
+	return u.Update(func(s *FeatureFlagSourceUpsert) {
+		s.UpdateFlagTagFilter()
+	})
+}
+
+// ClearFlagTagFilter clears the value of the "flag_tag_filter" field.
+func (u *FeatureFlagSourceUpsertBulk) ClearFlagTagFilter() *FeatureFlagSourceUpsertBulk {
+	return u.Update(func(s *FeatureFlagSourceUpsert) {
+		s.ClearFlagTagFilter()
+	})
+}
+
+// SetEnabled sets the "enabled" field.
+func (u *FeatureFlagSourceUpsertBulk) SetEnabled(v bool) *FeatureFlagSourceUpsertBulk {
+	return u.Update(func(s *FeatureFlagSourceUpsert) {
+		s.SetEnabled(v)
+	})
+}
+
+// UpdateEnabled sets the "enabled" field to the value that was provided on create.
+func (u *FeatureFlagSourceUpsertBulk) UpdateEnabled() *FeatureFlagSourceUpsertBulk {
+	return u.Update(func(s *FeatureFlagSourceUpsert) {
+		s.UpdateEnabled()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *FeatureFlagSourceUpsertBulk) SetUpdatedAt(v time.Time) *FeatureFlagSourceUpsertBulk {
+	return u.Update(func(s *FeatureFlagSourceUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *FeatureFlagSourceUpsertBulk) UpdateUpdatedAt() *FeatureFlagSourceUpsertBulk {
+	return u.Update(func(s *FeatureFlagSourceUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *FeatureFlagSourceUpsertBulk) Exec(ctx context.Context) error {
+	if u.create.err != nil {
+		return u.create.err
+	}
+	for i, b := range u.create.builders {
+		if len(b.conflict) != 0 {
+			return fmt.Errorf("ent: OnConflict was set for builder %d. Set it on the FeatureFlagSourceCreateBulk instead", i)
+		}
+	}
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for FeatureFlagSourceCreateBulk.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *FeatureFlagSourceUpsertBulk) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
 		panic(err)
 	}
 }

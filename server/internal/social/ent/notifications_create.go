@@ -118,7 +118,9 @@ func (_c *NotificationsCreate) Mutation() *NotificationsMutation {
 
 // Save creates the Notifications in the database.
 func (_c *NotificationsCreate) Save(ctx context.Context) (*Notifications, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -145,19 +147,29 @@ func (_c *NotificationsCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *NotificationsCreate) defaults() {
+func (_c *NotificationsCreate) defaults() error {
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if notifications.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized notifications.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := notifications.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
 	if _, ok := _c.mutation.UpdatedAt(); !ok {
+		if notifications.DefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized notifications.DefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := notifications.DefaultUpdatedAt()
 		_c.mutation.SetUpdatedAt(v)
 	}
 	if _, ok := _c.mutation.ID(); !ok {
+		if notifications.DefaultID == nil {
+			return fmt.Errorf("ent: uninitialized notifications.DefaultID (forgotten import ent/runtime?)")
+		}
 		v := notifications.DefaultID()
 		_c.mutation.SetID(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.

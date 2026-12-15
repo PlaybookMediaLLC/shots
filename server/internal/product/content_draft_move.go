@@ -17,6 +17,7 @@ import (
 // SwapContentDraftPosts atomically swaps two immutable commitments on the same
 // account. Their ids are concurrency tokens: a replaced/claimed id cannot move.
 func (c *Configuration) SwapContentDraftPosts(ctx context.Context, actor Actor, firstID, secondID string) ([]*MovedDraftPost, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeScheduling(ctx, actor); err != nil {
 		return nil, err
 	}

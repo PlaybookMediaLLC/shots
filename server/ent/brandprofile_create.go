@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"time"
 
+	"entgo.io/ent/dialect"
+	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/brandprofile"
@@ -19,6 +21,7 @@ type BrandProfileCreate struct {
 	config
 	mutation *BrandProfileMutation
 	hooks    []Hook
+	conflict []sql.ConflictOption
 }
 
 // SetOrganizationID sets the "organization_id" field.
@@ -132,7 +135,9 @@ func (_c *BrandProfileCreate) Mutation() *BrandProfileMutation {
 
 // Save creates the BrandProfile in the database.
 func (_c *BrandProfileCreate) Save(ctx context.Context) (*BrandProfile, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -159,15 +164,22 @@ func (_c *BrandProfileCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *BrandProfileCreate) defaults() {
+func (_c *BrandProfileCreate) defaults() error {
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if brandprofile.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized brandprofile.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := brandprofile.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
 	if _, ok := _c.mutation.UpdatedAt(); !ok {
+		if brandprofile.DefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized brandprofile.DefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := brandprofile.DefaultUpdatedAt()
 		_c.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -230,6 +242,7 @@ func (_c *BrandProfileCreate) createSpec() (*BrandProfile, *sqlgraph.CreateSpec)
 		_node = &BrandProfile{config: _c.config}
 		_spec = sqlgraph.NewCreateSpec(brandprofile.Table, sqlgraph.NewFieldSpec(brandprofile.FieldID, field.TypeString))
 	)
+	_spec.OnConflict = _c.conflict
 	if id, ok := _c.mutation.ID(); ok {
 		_node.ID = id
 		_spec.ID.Value = id
@@ -281,11 +294,413 @@ func (_c *BrandProfileCreate) createSpec() (*BrandProfile, *sqlgraph.CreateSpec)
 	return _node, _spec
 }
 
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.BrandProfile.Create().
+//		SetOrganizationID(v).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.BrandProfileUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *BrandProfileCreate) OnConflict(opts ...sql.ConflictOption) *BrandProfileUpsertOne {
+	_c.conflict = opts
+	return &BrandProfileUpsertOne{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.BrandProfile.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *BrandProfileCreate) OnConflictColumns(columns ...string) *BrandProfileUpsertOne {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &BrandProfileUpsertOne{
+		create: _c,
+	}
+}
+
+type (
+	// BrandProfileUpsertOne is the builder for "upsert"-ing
+	//  one BrandProfile node.
+	BrandProfileUpsertOne struct {
+		create *BrandProfileCreate
+	}
+
+	// BrandProfileUpsert is the "OnConflict" setter.
+	BrandProfileUpsert struct {
+		*sql.UpdateSet
+	}
+)
+
+// SetProductDescription sets the "product_description" field.
+func (u *BrandProfileUpsert) SetProductDescription(v string) *BrandProfileUpsert {
+	u.Set(brandprofile.FieldProductDescription, v)
+	return u
+}
+
+// UpdateProductDescription sets the "product_description" field to the value that was provided on create.
+func (u *BrandProfileUpsert) UpdateProductDescription() *BrandProfileUpsert {
+	u.SetExcluded(brandprofile.FieldProductDescription)
+	return u
+}
+
+// SetAudience sets the "audience" field.
+func (u *BrandProfileUpsert) SetAudience(v string) *BrandProfileUpsert {
+	u.Set(brandprofile.FieldAudience, v)
+	return u
+}
+
+// UpdateAudience sets the "audience" field to the value that was provided on create.
+func (u *BrandProfileUpsert) UpdateAudience() *BrandProfileUpsert {
+	u.SetExcluded(brandprofile.FieldAudience)
+	return u
+}
+
+// SetTone sets the "tone" field.
+func (u *BrandProfileUpsert) SetTone(v string) *BrandProfileUpsert {
+	u.Set(brandprofile.FieldTone, v)
+	return u
+}
+
+// UpdateTone sets the "tone" field to the value that was provided on create.
+func (u *BrandProfileUpsert) UpdateTone() *BrandProfileUpsert {
+	u.SetExcluded(brandprofile.FieldTone)
+	return u
+}
+
+// SetTagline sets the "tagline" field.
+func (u *BrandProfileUpsert) SetTagline(v string) *BrandProfileUpsert {
+	u.Set(brandprofile.FieldTagline, v)
+	return u
+}
+
+// UpdateTagline sets the "tagline" field to the value that was provided on create.
+func (u *BrandProfileUpsert) UpdateTagline() *BrandProfileUpsert {
+	u.SetExcluded(brandprofile.FieldTagline)
+	return u
+}
+
+// ClearTagline clears the value of the "tagline" field.
+func (u *BrandProfileUpsert) ClearTagline() *BrandProfileUpsert {
+	u.SetNull(brandprofile.FieldTagline)
+	return u
+}
+
+// SetCtaConventions sets the "cta_conventions" field.
+func (u *BrandProfileUpsert) SetCtaConventions(v string) *BrandProfileUpsert {
+	u.Set(brandprofile.FieldCtaConventions, v)
+	return u
+}
+
+// UpdateCtaConventions sets the "cta_conventions" field to the value that was provided on create.
+func (u *BrandProfileUpsert) UpdateCtaConventions() *BrandProfileUpsert {
+	u.SetExcluded(brandprofile.FieldCtaConventions)
+	return u
+}
+
+// ClearCtaConventions clears the value of the "cta_conventions" field.
+func (u *BrandProfileUpsert) ClearCtaConventions() *BrandProfileUpsert {
+	u.SetNull(brandprofile.FieldCtaConventions)
+	return u
+}
+
+// SetProhibitedTerms sets the "prohibited_terms" field.
+func (u *BrandProfileUpsert) SetProhibitedTerms(v []brand.ProhibitedTerm) *BrandProfileUpsert {
+	u.Set(brandprofile.FieldProhibitedTerms, v)
+	return u
+}
+
+// UpdateProhibitedTerms sets the "prohibited_terms" field to the value that was provided on create.
+func (u *BrandProfileUpsert) UpdateProhibitedTerms() *BrandProfileUpsert {
+	u.SetExcluded(brandprofile.FieldProhibitedTerms)
+	return u
+}
+
+// SetPreferredStyles sets the "preferred_styles" field.
+func (u *BrandProfileUpsert) SetPreferredStyles(v []string) *BrandProfileUpsert {
+	u.Set(brandprofile.FieldPreferredStyles, v)
+	return u
+}
+
+// UpdatePreferredStyles sets the "preferred_styles" field to the value that was provided on create.
+func (u *BrandProfileUpsert) UpdatePreferredStyles() *BrandProfileUpsert {
+	u.SetExcluded(brandprofile.FieldPreferredStyles)
+	return u
+}
+
+// SetSocialHandles sets the "social_handles" field.
+func (u *BrandProfileUpsert) SetSocialHandles(v map[string]string) *BrandProfileUpsert {
+	u.Set(brandprofile.FieldSocialHandles, v)
+	return u
+}
+
+// UpdateSocialHandles sets the "social_handles" field to the value that was provided on create.
+func (u *BrandProfileUpsert) UpdateSocialHandles() *BrandProfileUpsert {
+	u.SetExcluded(brandprofile.FieldSocialHandles)
+	return u
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *BrandProfileUpsert) SetUpdatedAt(v time.Time) *BrandProfileUpsert {
+	u.Set(brandprofile.FieldUpdatedAt, v)
+	return u
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *BrandProfileUpsert) UpdateUpdatedAt() *BrandProfileUpsert {
+	u.SetExcluded(brandprofile.FieldUpdatedAt)
+	return u
+}
+
+// UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
+// Using this option is equivalent to using:
+//
+//	client.BrandProfile.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(brandprofile.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *BrandProfileUpsertOne) UpdateNewValues() *BrandProfileUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		if _, exists := u.create.mutation.ID(); exists {
+			s.SetIgnore(brandprofile.FieldID)
+		}
+		if _, exists := u.create.mutation.OrganizationID(); exists {
+			s.SetIgnore(brandprofile.FieldOrganizationID)
+		}
+		if _, exists := u.create.mutation.CreatedAt(); exists {
+			s.SetIgnore(brandprofile.FieldCreatedAt)
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.BrandProfile.Create().
+//	    OnConflict(sql.ResolveWithIgnore()).
+//	    Exec(ctx)
+func (u *BrandProfileUpsertOne) Ignore() *BrandProfileUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *BrandProfileUpsertOne) DoNothing() *BrandProfileUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the BrandProfileCreate.OnConflict
+// documentation for more info.
+func (u *BrandProfileUpsertOne) Update(set func(*BrandProfileUpsert)) *BrandProfileUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&BrandProfileUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetProductDescription sets the "product_description" field.
+func (u *BrandProfileUpsertOne) SetProductDescription(v string) *BrandProfileUpsertOne {
+	return u.Update(func(s *BrandProfileUpsert) {
+		s.SetProductDescription(v)
+	})
+}
+
+// UpdateProductDescription sets the "product_description" field to the value that was provided on create.
+func (u *BrandProfileUpsertOne) UpdateProductDescription() *BrandProfileUpsertOne {
+	return u.Update(func(s *BrandProfileUpsert) {
+		s.UpdateProductDescription()
+	})
+}
+
+// SetAudience sets the "audience" field.
+func (u *BrandProfileUpsertOne) SetAudience(v string) *BrandProfileUpsertOne {
+	return u.Update(func(s *BrandProfileUpsert) {
+		s.SetAudience(v)
+	})
+}
+
+// UpdateAudience sets the "audience" field to the value that was provided on create.
+func (u *BrandProfileUpsertOne) UpdateAudience() *BrandProfileUpsertOne {
+	return u.Update(func(s *BrandProfileUpsert) {
+		s.UpdateAudience()
+	})
+}
+
+// SetTone sets the "tone" field.
+func (u *BrandProfileUpsertOne) SetTone(v string) *BrandProfileUpsertOne {
+	return u.Update(func(s *BrandProfileUpsert) {
+		s.SetTone(v)
+	})
+}
+
+// UpdateTone sets the "tone" field to the value that was provided on create.
+func (u *BrandProfileUpsertOne) UpdateTone() *BrandProfileUpsertOne {
+	return u.Update(func(s *BrandProfileUpsert) {
+		s.UpdateTone()
+	})
+}
+
+// SetTagline sets the "tagline" field.
+func (u *BrandProfileUpsertOne) SetTagline(v string) *BrandProfileUpsertOne {
+	return u.Update(func(s *BrandProfileUpsert) {
+		s.SetTagline(v)
+	})
+}
+
+// UpdateTagline sets the "tagline" field to the value that was provided on create.
+func (u *BrandProfileUpsertOne) UpdateTagline() *BrandProfileUpsertOne {
+	return u.Update(func(s *BrandProfileUpsert) {
+		s.UpdateTagline()
+	})
+}
+
+// ClearTagline clears the value of the "tagline" field.
+func (u *BrandProfileUpsertOne) ClearTagline() *BrandProfileUpsertOne {
+	return u.Update(func(s *BrandProfileUpsert) {
+		s.ClearTagline()
+	})
+}
+
+// SetCtaConventions sets the "cta_conventions" field.
+func (u *BrandProfileUpsertOne) SetCtaConventions(v string) *BrandProfileUpsertOne {
+	return u.Update(func(s *BrandProfileUpsert) {
+		s.SetCtaConventions(v)
+	})
+}
+
+// UpdateCtaConventions sets the "cta_conventions" field to the value that was provided on create.
+func (u *BrandProfileUpsertOne) UpdateCtaConventions() *BrandProfileUpsertOne {
+	return u.Update(func(s *BrandProfileUpsert) {
+		s.UpdateCtaConventions()
+	})
+}
+
+// ClearCtaConventions clears the value of the "cta_conventions" field.
+func (u *BrandProfileUpsertOne) ClearCtaConventions() *BrandProfileUpsertOne {
+	return u.Update(func(s *BrandProfileUpsert) {
+		s.ClearCtaConventions()
+	})
+}
+
+// SetProhibitedTerms sets the "prohibited_terms" field.
+func (u *BrandProfileUpsertOne) SetProhibitedTerms(v []brand.ProhibitedTerm) *BrandProfileUpsertOne {
+	return u.Update(func(s *BrandProfileUpsert) {
+		s.SetProhibitedTerms(v)
+	})
+}
+
+// UpdateProhibitedTerms sets the "prohibited_terms" field to the value that was provided on create.
+func (u *BrandProfileUpsertOne) UpdateProhibitedTerms() *BrandProfileUpsertOne {
+	return u.Update(func(s *BrandProfileUpsert) {
+		s.UpdateProhibitedTerms()
+	})
+}
+
+// SetPreferredStyles sets the "preferred_styles" field.
+func (u *BrandProfileUpsertOne) SetPreferredStyles(v []string) *BrandProfileUpsertOne {
+	return u.Update(func(s *BrandProfileUpsert) {
+		s.SetPreferredStyles(v)
+	})
+}
+
+// UpdatePreferredStyles sets the "preferred_styles" field to the value that was provided on create.
+func (u *BrandProfileUpsertOne) UpdatePreferredStyles() *BrandProfileUpsertOne {
+	return u.Update(func(s *BrandProfileUpsert) {
+		s.UpdatePreferredStyles()
+	})
+}
+
+// SetSocialHandles sets the "social_handles" field.
+func (u *BrandProfileUpsertOne) SetSocialHandles(v map[string]string) *BrandProfileUpsertOne {
+	return u.Update(func(s *BrandProfileUpsert) {
+		s.SetSocialHandles(v)
+	})
+}
+
+// UpdateSocialHandles sets the "social_handles" field to the value that was provided on create.
+func (u *BrandProfileUpsertOne) UpdateSocialHandles() *BrandProfileUpsertOne {
+	return u.Update(func(s *BrandProfileUpsert) {
+		s.UpdateSocialHandles()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *BrandProfileUpsertOne) SetUpdatedAt(v time.Time) *BrandProfileUpsertOne {
+	return u.Update(func(s *BrandProfileUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *BrandProfileUpsertOne) UpdateUpdatedAt() *BrandProfileUpsertOne {
+	return u.Update(func(s *BrandProfileUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *BrandProfileUpsertOne) Exec(ctx context.Context) error {
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for BrandProfileCreate.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *BrandProfileUpsertOne) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// Exec executes the UPSERT query and returns the inserted/updated ID.
+func (u *BrandProfileUpsertOne) ID(ctx context.Context) (id string, err error) {
+	if u.create.driver.Dialect() == dialect.MySQL {
+		// In case of "ON CONFLICT", there is no way to get back non-numeric ID
+		// fields from the database since MySQL does not support the RETURNING clause.
+		return id, errors.New("ent: BrandProfileUpsertOne.ID is not supported by MySQL driver. Use BrandProfileUpsertOne.Exec instead")
+	}
+	node, err := u.create.Save(ctx)
+	if err != nil {
+		return id, err
+	}
+	return node.ID, nil
+}
+
+// IDX is like ID, but panics if an error occurs.
+func (u *BrandProfileUpsertOne) IDX(ctx context.Context) string {
+	id, err := u.ID(ctx)
+	if err != nil {
+		panic(err)
+	}
+	return id
+}
+
 // BrandProfileCreateBulk is the builder for creating many BrandProfile entities in bulk.
 type BrandProfileCreateBulk struct {
 	config
 	err      error
 	builders []*BrandProfileCreate
+	conflict []sql.ConflictOption
 }
 
 // Save creates the BrandProfile entities in the database.
@@ -315,6 +730,7 @@ func (_c *BrandProfileCreateBulk) Save(ctx context.Context) ([]*BrandProfile, er
 					_, err = mutators[i+1].Mutate(root, _c.builders[i+1].mutation)
 				} else {
 					spec := &sqlgraph.BatchCreateSpec{Nodes: specs}
+					spec.OnConflict = _c.conflict
 					// Invoke the actual operation on the latest mutation in the chain.
 					if err = sqlgraph.BatchCreate(ctx, _c.driver, spec); err != nil {
 						if sqlgraph.IsConstraintError(err) {
@@ -361,6 +777,266 @@ func (_c *BrandProfileCreateBulk) Exec(ctx context.Context) error {
 // ExecX is like Exec, but panics if an error occurs.
 func (_c *BrandProfileCreateBulk) ExecX(ctx context.Context) {
 	if err := _c.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.BrandProfile.CreateBulk(builders...).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.BrandProfileUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *BrandProfileCreateBulk) OnConflict(opts ...sql.ConflictOption) *BrandProfileUpsertBulk {
+	_c.conflict = opts
+	return &BrandProfileUpsertBulk{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.BrandProfile.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *BrandProfileCreateBulk) OnConflictColumns(columns ...string) *BrandProfileUpsertBulk {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &BrandProfileUpsertBulk{
+		create: _c,
+	}
+}
+
+// BrandProfileUpsertBulk is the builder for "upsert"-ing
+// a bulk of BrandProfile nodes.
+type BrandProfileUpsertBulk struct {
+	create *BrandProfileCreateBulk
+}
+
+// UpdateNewValues updates the mutable fields using the new values that
+// were set on create. Using this option is equivalent to using:
+//
+//	client.BrandProfile.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(brandprofile.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *BrandProfileUpsertBulk) UpdateNewValues() *BrandProfileUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		for _, b := range u.create.builders {
+			if _, exists := b.mutation.ID(); exists {
+				s.SetIgnore(brandprofile.FieldID)
+			}
+			if _, exists := b.mutation.OrganizationID(); exists {
+				s.SetIgnore(brandprofile.FieldOrganizationID)
+			}
+			if _, exists := b.mutation.CreatedAt(); exists {
+				s.SetIgnore(brandprofile.FieldCreatedAt)
+			}
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.BrandProfile.Create().
+//		OnConflict(sql.ResolveWithIgnore()).
+//		Exec(ctx)
+func (u *BrandProfileUpsertBulk) Ignore() *BrandProfileUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *BrandProfileUpsertBulk) DoNothing() *BrandProfileUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the BrandProfileCreateBulk.OnConflict
+// documentation for more info.
+func (u *BrandProfileUpsertBulk) Update(set func(*BrandProfileUpsert)) *BrandProfileUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&BrandProfileUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetProductDescription sets the "product_description" field.
+func (u *BrandProfileUpsertBulk) SetProductDescription(v string) *BrandProfileUpsertBulk {
+	return u.Update(func(s *BrandProfileUpsert) {
+		s.SetProductDescription(v)
+	})
+}
+
+// UpdateProductDescription sets the "product_description" field to the value that was provided on create.
+func (u *BrandProfileUpsertBulk) UpdateProductDescription() *BrandProfileUpsertBulk {
+	return u.Update(func(s *BrandProfileUpsert) {
+		s.UpdateProductDescription()
+	})
+}
+
+// SetAudience sets the "audience" field.
+func (u *BrandProfileUpsertBulk) SetAudience(v string) *BrandProfileUpsertBulk {
+	return u.Update(func(s *BrandProfileUpsert) {
+		s.SetAudience(v)
+	})
+}
+
+// UpdateAudience sets the "audience" field to the value that was provided on create.
+func (u *BrandProfileUpsertBulk) UpdateAudience() *BrandProfileUpsertBulk {
+	return u.Update(func(s *BrandProfileUpsert) {
+		s.UpdateAudience()
+	})
+}
+
+// SetTone sets the "tone" field.
+func (u *BrandProfileUpsertBulk) SetTone(v string) *BrandProfileUpsertBulk {
+	return u.Update(func(s *BrandProfileUpsert) {
+		s.SetTone(v)
+	})
+}
+
+// UpdateTone sets the "tone" field to the value that was provided on create.
+func (u *BrandProfileUpsertBulk) UpdateTone() *BrandProfileUpsertBulk {
+	return u.Update(func(s *BrandProfileUpsert) {
+		s.UpdateTone()
+	})
+}
+
+// SetTagline sets the "tagline" field.
+func (u *BrandProfileUpsertBulk) SetTagline(v string) *BrandProfileUpsertBulk {
+	return u.Update(func(s *BrandProfileUpsert) {
+		s.SetTagline(v)
+	})
+}
+
+// UpdateTagline sets the "tagline" field to the value that was provided on create.
+func (u *BrandProfileUpsertBulk) UpdateTagline() *BrandProfileUpsertBulk {
+	return u.Update(func(s *BrandProfileUpsert) {
+		s.UpdateTagline()
+	})
+}
+
+// ClearTagline clears the value of the "tagline" field.
+func (u *BrandProfileUpsertBulk) ClearTagline() *BrandProfileUpsertBulk {
+	return u.Update(func(s *BrandProfileUpsert) {
+		s.ClearTagline()
+	})
+}
+
+// SetCtaConventions sets the "cta_conventions" field.
+func (u *BrandProfileUpsertBulk) SetCtaConventions(v string) *BrandProfileUpsertBulk {
+	return u.Update(func(s *BrandProfileUpsert) {
+		s.SetCtaConventions(v)
+	})
+}
+
+// UpdateCtaConventions sets the "cta_conventions" field to the value that was provided on create.
+func (u *BrandProfileUpsertBulk) UpdateCtaConventions() *BrandProfileUpsertBulk {
+	return u.Update(func(s *BrandProfileUpsert) {
+		s.UpdateCtaConventions()
+	})
+}
+
+// ClearCtaConventions clears the value of the "cta_conventions" field.
+func (u *BrandProfileUpsertBulk) ClearCtaConventions() *BrandProfileUpsertBulk {
+	return u.Update(func(s *BrandProfileUpsert) {
+		s.ClearCtaConventions()
+	})
+}
+
+// SetProhibitedTerms sets the "prohibited_terms" field.
+func (u *BrandProfileUpsertBulk) SetProhibitedTerms(v []brand.ProhibitedTerm) *BrandProfileUpsertBulk {
+	return u.Update(func(s *BrandProfileUpsert) {
+		s.SetProhibitedTerms(v)
+	})
+}
+
+// UpdateProhibitedTerms sets the "prohibited_terms" field to the value that was provided on create.
+func (u *BrandProfileUpsertBulk) UpdateProhibitedTerms() *BrandProfileUpsertBulk {
+	return u.Update(func(s *BrandProfileUpsert) {
+		s.UpdateProhibitedTerms()
+	})
+}
+
+// SetPreferredStyles sets the "preferred_styles" field.
+func (u *BrandProfileUpsertBulk) SetPreferredStyles(v []string) *BrandProfileUpsertBulk {
+	return u.Update(func(s *BrandProfileUpsert) {
+		s.SetPreferredStyles(v)
+	})
+}
+
+// UpdatePreferredStyles sets the "preferred_styles" field to the value that was provided on create.
+func (u *BrandProfileUpsertBulk) UpdatePreferredStyles() *BrandProfileUpsertBulk {
+	return u.Update(func(s *BrandProfileUpsert) {
+		s.UpdatePreferredStyles()
+	})
+}
+
+// SetSocialHandles sets the "social_handles" field.
+func (u *BrandProfileUpsertBulk) SetSocialHandles(v map[string]string) *BrandProfileUpsertBulk {
+	return u.Update(func(s *BrandProfileUpsert) {
+		s.SetSocialHandles(v)
+	})
+}
+
+// UpdateSocialHandles sets the "social_handles" field to the value that was provided on create.
+func (u *BrandProfileUpsertBulk) UpdateSocialHandles() *BrandProfileUpsertBulk {
+	return u.Update(func(s *BrandProfileUpsert) {
+		s.UpdateSocialHandles()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *BrandProfileUpsertBulk) SetUpdatedAt(v time.Time) *BrandProfileUpsertBulk {
+	return u.Update(func(s *BrandProfileUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *BrandProfileUpsertBulk) UpdateUpdatedAt() *BrandProfileUpsertBulk {
+	return u.Update(func(s *BrandProfileUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *BrandProfileUpsertBulk) Exec(ctx context.Context) error {
+	if u.create.err != nil {
+		return u.create.err
+	}
+	for i, b := range u.create.builders {
+		if len(b.conflict) != 0 {
+			return fmt.Errorf("ent: OnConflict was set for builder %d. Set it on the BrandProfileCreateBulk instead", i)
+		}
+	}
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for BrandProfileCreateBulk.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *BrandProfileUpsertBulk) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
 		panic(err)
 	}
 }

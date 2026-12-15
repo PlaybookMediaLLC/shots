@@ -73,7 +73,7 @@ func TestPlanAnalyzeDatabase(t *testing.T) {
 		if e != nil {
 			t.Fatal(e)
 		}
-		row, e := repo.client.ChannelConnection.Get(ctx, c.ID)
+		row, e := repo.client.ChannelConnection.Get(testFixtureCtx(ctx), c.ID)
 		if e != nil {
 			t.Fatal(e)
 		}
@@ -133,10 +133,10 @@ func TestPlanAnalyzeDatabase(t *testing.T) {
 
 	t.Run("P32 disconnected destinations cannot acquire a new plan", func(t *testing.T) {
 		d := draft("disconnected")
-		if _, e := repo.client.ChannelConnection.UpdateOneID(x.ID).SetStatus("DISABLED").Save(ctx); e != nil {
+		if _, e := repo.client.ChannelConnection.UpdateOneID(x.ID).SetStatus("DISABLED").Save(testFixtureCtx(ctx)); e != nil {
 			t.Fatal(e)
 		}
-		defer repo.client.ChannelConnection.UpdateOneID(x.ID).SetStatus("ACTIVE").Exec(ctx)
+		defer repo.client.ChannelConnection.UpdateOneID(x.ID).SetStatus("ACTIVE").Exec(testFixtureCtx(ctx))
 		if _, e := repo.PlanContentDraft(ctx, owner, d.ID, ContentDraftPlanInput{BaseCalendarVersion: d.CalendarVersion, PlannedFor: &at, TimeZone: "UTC"}); !errors.Is(e, publishing.ErrConflict) {
 			t.Fatalf("disconnected plan=%v", e)
 		}
@@ -144,7 +144,7 @@ func TestPlanAnalyzeDatabase(t *testing.T) {
 
 	t.Run("P33 planned placement never creates a publishing job and remove-date preserves content", func(t *testing.T) {
 		d := plan(draft("never publish from a plan"), at)
-		if n, e := repo.client.ScheduledPost.Query().Where(scheduledpost.ContentDraftID(d.ID)).Count(ctx); e != nil || n != 0 {
+		if n, e := repo.client.ScheduledPost.Query().Where(scheduledpost.ContentDraftID(d.ID)).Count(testFixtureCtx(ctx)); e != nil || n != 0 {
 			t.Fatalf("jobs=%d err=%v", n, e)
 		}
 		moved, e := repo.MutateCalendar(ctx, owner, CalendarCommand{Key: cuid.New(), Action: "remove_date", Items: []CalendarPlacement{place(d, nil)}})
@@ -163,7 +163,7 @@ func TestPlanAnalyzeDatabase(t *testing.T) {
 		if e != nil || replay.Drafts[0].CalendarVersion != result.Drafts[0].CalendarVersion {
 			t.Fatalf("replay=%+v %v", replay, e)
 		}
-		events, e := repo.client.AuditLog.Query().Where(auditlog.OrganizationID(w.org), auditlog.Action("product.content_draft_planned"), auditlog.EntityIDIn(a.ID, b.ID)).All(ctx)
+		events, e := repo.client.AuditLog.Query().Where(auditlog.OrganizationID(w.org), auditlog.Action("product.content_draft_planned"), auditlog.EntityIDIn(a.ID, b.ID)).All(testFixtureCtx(ctx))
 		if e != nil {
 			t.Fatal(e)
 		}
@@ -242,7 +242,7 @@ func TestPlanAnalyzeDatabase(t *testing.T) {
 			t.Fatalf("unversioned clear overwrote the plan: %v", e)
 		}
 		// A migrated pre-existing plan starts at revision 1, but is not empty.
-		if e := repo.client.ContentDraft.UpdateOneID(d.ID).SetCalendarVersion(1).Exec(ctx); e != nil {
+		if e := repo.client.ContentDraft.UpdateOneID(d.ID).SetCalendarVersion(1).Exec(testFixtureCtx(ctx)); e != nil {
 			t.Fatal(e)
 		}
 		next := at.Add(time.Hour)
@@ -250,7 +250,7 @@ func TestPlanAnalyzeDatabase(t *testing.T) {
 		if _, e := repo.PlanContentDraft(ctx, owner, d.ID, legacy); !errors.Is(e, publishing.ErrConflict) {
 			t.Fatalf("legacy request overwrote a migrated plan: %v", e)
 		}
-		stored, e := repo.client.ContentDraft.Get(ctx, d.ID)
+		stored, e := repo.client.ContentDraft.Get(testFixtureCtx(ctx), d.ID)
 		if e != nil || stored.PlannedFor == nil || !stored.PlannedFor.Equal(at) {
 			t.Fatalf("original placement was not preserved: %+v %v", stored, e)
 		}
@@ -297,11 +297,11 @@ func TestPlanAnalyzeDatabase(t *testing.T) {
 		if result2.Drafts[0].Status != "draft" || !result2.Drafts[0].PlannedFor.Equal(at) {
 			t.Fatalf("unscheduled=%+v", result2)
 		}
-		if n, e := repo.client.ScheduledPost.Query().Where(scheduledpost.ContentDraftID(d.ID), scheduledpost.StatusEQ(scheduledpost.StatusSCHEDULED)).Count(ctx); e != nil || n != 0 {
+		if n, e := repo.client.ScheduledPost.Query().Where(scheduledpost.ContentDraftID(d.ID), scheduledpost.StatusEQ(scheduledpost.StatusSCHEDULED)).Count(testFixtureCtx(ctx)); e != nil || n != 0 {
 			t.Fatalf("live jobs=%d %v", n, e)
 		}
 		// Teammates told the post was scheduled are told it was cancelled.
-		if n, e := repo.client.AuditLog.Query().Where(auditlog.Action("post.cancelled"), auditlog.EntityID(result.Posts[0].ID)).Count(ctx); e != nil || n != 1 {
+		if n, e := repo.client.AuditLog.Query().Where(auditlog.Action("post.cancelled"), auditlog.EntityID(result.Posts[0].ID)).Count(testFixtureCtx(ctx)); e != nil || n != 1 {
 			t.Fatalf("cancel records=%d %v", n, e)
 		}
 	})
@@ -337,7 +337,7 @@ func TestPlanAnalyzeDatabase(t *testing.T) {
 					if item.remote != "" {
 						update.SetRemotePostID(item.remote)
 					}
-					if _, e = update.Save(ctx); e != nil {
+					if _, e = update.Save(testFixtureCtx(ctx)); e != nil {
 						t.Fatal(e)
 					}
 				}
@@ -366,7 +366,7 @@ func TestPlanAnalyzeDatabase(t *testing.T) {
 				if _, e = repo.UpdateContentDraft(ctx, owner, d.ID, ContentDraftUpdate{BaseVersion: saved.Version, Status: &restore}); !errors.Is(e, publishing.ErrConflict) {
 					t.Fatalf("stale restoration accepted: %v", e)
 				}
-				posts, e := repo.client.ScheduledPost.Query().Where(scheduledpost.ContentDraftID(d.ID)).All(ctx)
+				posts, e := repo.client.ScheduledPost.Query().Where(scheduledpost.ContentDraftID(d.ID)).All(testFixtureCtx(ctx))
 				if e != nil {
 					t.Fatal(e)
 				}
@@ -459,7 +459,7 @@ func TestPlanAnalyzeDatabase(t *testing.T) {
 			t.Fatal(e)
 		}
 		for _, d := range undone.Drafts {
-			n, e := repo.client.ScheduledPost.Query().Where(scheduledpost.ContentDraftID(d.ID), scheduledpost.StatusEQ(scheduledpost.StatusSCHEDULED)).Count(ctx)
+			n, e := repo.client.ScheduledPost.Query().Where(scheduledpost.ContentDraftID(d.ID), scheduledpost.StatusEQ(scheduledpost.StatusSCHEDULED)).Count(testFixtureCtx(ctx))
 			if e != nil || n != 1 {
 				t.Fatalf("active jobs=%d %v", n, e)
 			}
@@ -474,13 +474,13 @@ func TestPlanAnalyzeDatabase(t *testing.T) {
 			ids[i] = cuid.New()
 			builders = append(builders, repo.client.ScheduledPost.Create().SetID(ids[i]).SetOrganizationID(w.org).SetContentDraftID(d.ID).SetChannelConnectionID(x.ID).SetStatus(scheduledpost.StatusPUBLISHED).SetScheduledFor(old).SetCaption("reconciliation fixture").SetIdempotencyKey(ids[i]).SetRemotePostID(ids[i]).SetUpdatedAt(old.Add(time.Duration(i)*time.Second)))
 		}
-		if _, e := repo.client.ScheduledPost.CreateBulk(builders...).Save(ctx); e != nil {
+		if _, e := repo.client.ScheduledPost.CreateBulk(builders...).Save(testFixtureCtx(ctx)); e != nil {
 			t.Fatal(e)
 		}
 		completed := old.Add(time.Hour)
 		attempt := func(index, number int, remote string, at *time.Time) {
 			t.Helper()
-			if _, e := repo.client.PublicationAttempt.Create().SetID(cuid.New()).SetOrganizationID(w.org).SetScheduledPostID(ids[index]).SetAttemptNumber(number).SetStartedAt(old).SetNillableCompletedAt(at).SetProviderPostID(remote).Save(ctx); e != nil {
+			if _, e := repo.client.PublicationAttempt.Create().SetID(cuid.New()).SetOrganizationID(w.org).SetScheduledPostID(ids[index]).SetAttemptNumber(number).SetStartedAt(old).SetNillableCompletedAt(at).SetProviderPostID(remote).Save(testFixtureCtx(ctx)); e != nil {
 				t.Fatal(e)
 			}
 		}
@@ -489,20 +489,20 @@ func TestPlanAnalyzeDatabase(t *testing.T) {
 		attempt(1, 1, ids[1], nil)
 		attempt(200, 1, ids[200], &completed)
 		for i := 0; i < 2; i++ {
-			if e := repo.importCanonicalAnalyticsPosts(ctx, x); e != nil {
+			if e := repo.importCanonicalAnalyticsPosts(testFixtureCtx(ctx), x); e != nil {
 				t.Fatal(e)
 			}
 		}
-		rows, e := repo.client.AnalyticsPost.Query().Where(analyticspost.ConnectionID(x.ID), analyticspost.RemoteIDIn(ids...)).All(ctx)
+		rows, e := repo.client.AnalyticsPost.Query().Where(analyticspost.ConnectionID(x.ID), analyticspost.RemoteIDIn(ids...)).All(testFixtureCtx(ctx))
 		if e != nil || len(rows) != 1 || rows[0].RemoteID != ids[200] || !rows[0].PublishedAt.Equal(completed) {
 			t.Fatalf("receiptless backlog blocked confirmed publication or invented dates: %+v %v", rows, e)
 		}
 		// A skipped publication becomes eligible as soon as its matching dated receipt arrives.
 		attempt(0, 2, ids[0], &completed)
-		if e := repo.importCanonicalAnalyticsPosts(ctx, x); e != nil {
+		if e := repo.importCanonicalAnalyticsPosts(testFixtureCtx(ctx), x); e != nil {
 			t.Fatal(e)
 		}
-		if count, e := repo.client.AnalyticsPost.Query().Where(analyticspost.ConnectionID(x.ID), analyticspost.RemoteIDIn(ids...)).Count(ctx); e != nil || count != 2 {
+		if count, e := repo.client.AnalyticsPost.Query().Where(analyticspost.ConnectionID(x.ID), analyticspost.RemoteIDIn(ids...)).Count(testFixtureCtx(ctx)); e != nil || count != 2 {
 			t.Fatalf("late receipt was never reconciled: %d %v", count, e)
 		}
 	})
@@ -514,7 +514,7 @@ func TestPlanAnalyzeDatabase(t *testing.T) {
 			id := cuid.New()
 			if _, e := repo.client.ScheduledPost.Create().SetID(id).SetOrganizationID(w.org).SetContentDraftID(d.ID).SetChannelConnectionID(x.ID).SetStatus(scheduledpost.StatusPUBLISHED).
 				SetScheduledFor(live).SetCaption("").SetIdempotencyKey(id).SetRemotePostID(id).SetPublishedAt(live).
-				SetPublishOptions(options).Save(ctx); e != nil {
+				SetPublishOptions(options).Save(testFixtureCtx(ctx)); e != nil {
 				t.Fatal(e)
 			}
 			return id
@@ -522,11 +522,11 @@ func TestPlanAnalyzeDatabase(t *testing.T) {
 		instagram := publish(postoptions.PublishOptions{Instagram: &postoptions.InstagramOptions{Placement: "story"}})
 		facebook := publish(postoptions.PublishOptions{Facebook: &postoptions.FacebookOptions{Placement: "story"}})
 		feed := publish(postoptions.PublishOptions{Facebook: &postoptions.FacebookOptions{}})
-		if e := repo.importCanonicalAnalyticsPosts(ctx, x); e != nil {
+		if e := repo.importCanonicalAnalyticsPosts(testFixtureCtx(ctx), x); e != nil {
 			t.Fatal(e)
 		}
 		for id, want := range map[string]int{instagram: 0, facebook: 0, feed: 1} {
-			if count, e := repo.client.AnalyticsPost.Query().Where(analyticspost.ConnectionID(x.ID), analyticspost.RemoteID(id)).Count(ctx); e != nil || count != want {
+			if count, e := repo.client.AnalyticsPost.Query().Where(analyticspost.ConnectionID(x.ID), analyticspost.RemoteID(id)).Count(testFixtureCtx(ctx)); e != nil || count != want {
 				t.Fatalf("post %s imported %d times, want %d: %v", id, count, want, e)
 			}
 		}
@@ -535,7 +535,7 @@ func TestPlanAnalyzeDatabase(t *testing.T) {
 		d := draft("confirmed by a person")
 		live := time.Date(2026, 5, 5, 16, 0, 0, 0, time.UTC)
 		id := cuid.New()
-		if _, e := repo.client.ScheduledPost.Create().SetID(id).SetOrganizationID(w.org).SetContentDraftID(d.ID).SetChannelConnectionID(x.ID).SetStatus(scheduledpost.StatusPUBLISHED).SetScheduledFor(live).SetCaption("confirmed").SetIdempotencyKey(id).SetRemotePostID(id).SetPublishedAt(live).Save(ctx); e != nil {
+		if _, e := repo.client.ScheduledPost.Create().SetID(id).SetOrganizationID(w.org).SetContentDraftID(d.ID).SetChannelConnectionID(x.ID).SetStatus(scheduledpost.StatusPUBLISHED).SetScheduledFor(live).SetCaption("confirmed").SetIdempotencyKey(id).SetRemotePostID(id).SetPublishedAt(live).Save(testFixtureCtx(ctx)); e != nil {
 			t.Fatal(e)
 		}
 		r, e := repo.GetAnalytics(ctx, owner, x.ID, AnalyticsQuery{From: "2026-05-01", To: "2026-05-31", TimeZone: "America/New_York", Grouping: "daily", Sort: "impressions", Limit: 10})
@@ -567,10 +567,10 @@ func TestPlanAnalyzeDatabase(t *testing.T) {
 				t.Fatal(e)
 			}
 		}
-		if e = repo.importCanonicalAnalyticsPosts(ctx, x); e != nil {
+		if e = repo.importCanonicalAnalyticsPosts(testFixtureCtx(ctx), x); e != nil {
 			t.Fatal(e)
 		}
-		row, e := repo.client.AnalyticsPost.Query().Where(analyticspost.ConnectionID(x.ID), analyticspost.RemoteID("confirmed-fixture-id")).Only(ctx)
+		row, e := repo.client.AnalyticsPost.Query().Where(analyticspost.ConnectionID(x.ID), analyticspost.RemoteID("confirmed-fixture-id")).Only(testFixtureCtx(ctx))
 		if e != nil || row.ScheduledPostID == nil || *row.ScheduledPostID != post.ID || row.PublishedAt.Equal(at) {
 			t.Fatalf("analytics attribution=%+v %v", row, e)
 		}
@@ -584,7 +584,7 @@ func TestPlanAnalyzeDatabase(t *testing.T) {
 	observed := time.Date(2026, 4, 1, 0, 0, 0, 0, time.UTC)
 	addPost := func(id string, at time.Time, counters map[string]float64) *ent.AnalyticsPost {
 		t.Helper()
-		p, e := repo.importAnalyticsPost(ctx, x, ImportedAnalyticsPost{ID: id, Text: "=formula, \"quoted\"", URL: "https://x.com/i/status/" + id, At: at}, nil)
+		p, e := repo.importAnalyticsPost(testFixtureCtx(ctx), x, ImportedAnalyticsPost{ID: id, Text: "=formula, \"quoted\"", URL: "https://x.com/i/status/" + id, At: at}, nil)
 		if e != nil {
 			t.Fatal(e)
 		}
@@ -595,7 +595,7 @@ func TestPlanAnalyzeDatabase(t *testing.T) {
 	}
 	root := addPost("root", time.Date(2026, 3, 8, 6, 30, 0, 0, time.UTC), map[string]float64{"impressions": 0, "likes": 0})
 	reply := addPost("reply", time.Date(2026, 3, 8, 7, 30, 0, 0, time.UTC), map[string]float64{"impressions": 100, "likes": 7, "replies": 2})
-	if _, e := repo.client.AnalyticsPost.UpdateOneID(reply.ID).SetIsReply(true).SetThreadPosition(1).SetThreadRootID(root.RemoteID).Save(ctx); e != nil {
+	if _, e := repo.client.AnalyticsPost.UpdateOneID(reply.ID).SetIsReply(true).SetThreadPosition(1).SetThreadRootID(root.RemoteID).Save(testFixtureCtx(ctx)); e != nil {
 		t.Fatal(e)
 	}
 	for i, count := range []float64{100, 90, 110} {
@@ -734,7 +734,7 @@ func TestPlanAnalyzeDatabase(t *testing.T) {
 		if _, e := repo.GetPublicAnalytics(ctx, *shared.PublicToken, q); !errors.Is(e, publishing.ErrNotFound) {
 			t.Fatalf("revoked token=%v", e)
 		}
-		events, e := repo.client.AuditLog.Query().Where(auditlog.OrganizationID(w.org), auditlog.EntityID(x.ID), auditlog.ActionIn("product.analytics_goal", "product.analytics_enable", "product.analytics_revoke")).All(ctx)
+		events, e := repo.client.AuditLog.Query().Where(auditlog.OrganizationID(w.org), auditlog.EntityID(x.ID), auditlog.ActionIn("product.analytics_goal", "product.analytics_enable", "product.analytics_revoke")).All(testFixtureCtx(ctx))
 		if e != nil || len(events) != 3 {
 			t.Fatalf("expected only three successful settings audits, got %d: %v", len(events), e)
 		}
@@ -747,7 +747,7 @@ func TestPlanAnalyzeDatabase(t *testing.T) {
 		}
 	})
 	t.Run("A19 A40 ingestion retries deduplicate observations and retain provider corrections", func(t *testing.T) {
-		before, e := repo.client.AnalyticsSnapshot.Query().Where(analyticssnapshot.ConnectionID(x.ID), analyticssnapshot.SubjectID(root.RemoteID)).Count(ctx)
+		before, e := repo.client.AnalyticsSnapshot.Query().Where(analyticssnapshot.ConnectionID(x.ID), analyticssnapshot.SubjectID(root.RemoteID)).Count(testFixtureCtx(ctx))
 		if e != nil {
 			t.Fatal(e)
 		}
@@ -756,7 +756,7 @@ func TestPlanAnalyzeDatabase(t *testing.T) {
 				t.Fatal(e)
 			}
 		}
-		after, _ := repo.client.AnalyticsSnapshot.Query().Where(analyticssnapshot.ConnectionID(x.ID), analyticssnapshot.SubjectID(root.RemoteID)).Count(ctx)
+		after, _ := repo.client.AnalyticsSnapshot.Query().Where(analyticssnapshot.ConnectionID(x.ID), analyticssnapshot.SubjectID(root.RemoteID)).Count(testFixtureCtx(ctx))
 		if before != after {
 			t.Fatalf("duplicate snapshots %d -> %d", before, after)
 		}
@@ -767,19 +767,19 @@ func TestPlanAnalyzeDatabase(t *testing.T) {
 			t.Fatal("invalid provider counter accepted")
 		}
 		fixture.err = errors.New("fixture provider failure")
-		if e := repo.collectAnalytics(ctx, x, true); e != nil {
+		if e := repo.collectAnalytics(testFixtureCtx(ctx), x, true); e != nil {
 			t.Fatal(e)
 		}
-		state, e := repo.client.AnalyticsAccount.Get(ctx, x.ID)
+		state, e := repo.client.AnalyticsAccount.Get(testFixtureCtx(ctx), x.ID)
 		if e != nil || state.Availability != analyticsaccount.AvailabilityFailed || state.LeaseUntil != nil {
 			t.Fatalf("failed state=%+v %v", state, e)
 		}
 		fixture.err = nil
 		fixture.posts = []ImportedAnalyticsPost{{ID: "fixture-post", At: time.Now().Add(-time.Hour), Counters: map[string]float64{"likes": 0}}}
-		if e := repo.collectAnalytics(ctx, x, true); e != nil {
+		if e := repo.collectAnalytics(testFixtureCtx(ctx), x, true); e != nil {
 			t.Fatal(e)
 		}
-		observations, e := repo.client.AnalyticsSnapshot.Query().Where(analyticssnapshot.ConnectionID(x.ID), analyticssnapshot.KindEQ(analyticssnapshot.KindAccount)).All(ctx)
+		observations, e := repo.client.AnalyticsSnapshot.Query().Where(analyticssnapshot.ConnectionID(x.ID), analyticssnapshot.KindEQ(analyticssnapshot.KindAccount)).All(testFixtureCtx(ctx))
 		if e != nil {
 			t.Fatal(e)
 		}
@@ -788,24 +788,24 @@ func TestPlanAnalyzeDatabase(t *testing.T) {
 				t.Fatal("collection timestamp predates the returned measurement")
 			}
 		}
-		if count, e := repo.client.AnalyticsPost.Query().Where(analyticspost.ConnectionID(x.ID), analyticspost.RemoteID("fixture-post")).Count(ctx); e != nil || count != 1 {
+		if count, e := repo.client.AnalyticsPost.Query().Where(analyticspost.ConnectionID(x.ID), analyticspost.RemoteID("fixture-post")).Count(testFixtureCtx(ctx)); e != nil || count != 1 {
 			t.Fatalf("recovery=%d %v", count, e)
 		}
 	})
 	t.Run("A19 imported partial counters do not postpone richer metrics or erase clicks", func(t *testing.T) {
 		fixture.posts = []ImportedAnalyticsPost{{ID: "rich-post", At: time.Now().Add(-time.Hour), Counters: map[string]float64{"likes": 1}}}
 		fixture.metrics = postoptions.Metrics{"likes": 2, "impressions": 100, "profileClicks": 3, "linkClicks": 0}
-		if e := repo.collectAnalytics(ctx, x, true); e != nil {
+		if e := repo.collectAnalytics(testFixtureCtx(ctx), x, true); e != nil {
 			t.Fatal(e)
 		}
-		post, e := repo.client.AnalyticsPost.Query().Where(analyticspost.ConnectionID(x.ID), analyticspost.RemoteID("rich-post")).Only(ctx)
+		post, e := repo.client.AnalyticsPost.Query().Where(analyticspost.ConnectionID(x.ID), analyticspost.RemoteID("rich-post")).Only(testFixtureCtx(ctx))
 		if e != nil {
 			t.Fatal(e)
 		}
 		if post.CheckedAt == nil {
 			t.Fatal("timeline import postponed per-post polling")
 		}
-		if e := repo.collectAnalytics(ctx, x, true); e != nil {
+		if e := repo.collectAnalytics(testFixtureCtx(ctx), x, true); e != nil {
 			t.Fatal(e)
 		}
 		today := time.Now().UTC().Format("2006-01-02")
@@ -838,58 +838,58 @@ func TestPlanAnalyzeDatabase(t *testing.T) {
 					postCalls:  map[string]int{},
 				}
 				before := time.Now().UTC()
-				gone, e := repo.importAnalyticsPost(ctx, x, ImportedAnalyticsPost{ID: goneID, At: before.Add(-time.Hour)}, nil)
+				gone, e := repo.importAnalyticsPost(testFixtureCtx(ctx), x, ImportedAnalyticsPost{ID: goneID, At: before.Add(-time.Hour)}, nil)
 				if e != nil {
 					t.Fatal(e)
 				}
 				// Encounter the deleted post before the healthy post in this batch.
-				if _, e = repo.client.AnalyticsPost.UpdateOneID(gone.ID).SetNextCheckAt(before.Add(-time.Hour)).Save(ctx); e != nil {
+				if _, e = repo.client.AnalyticsPost.UpdateOneID(gone.ID).SetNextCheckAt(before.Add(-time.Hour)).Save(testFixtureCtx(ctx)); e != nil {
 					t.Fatal(e)
 				}
-				live, e := repo.importAnalyticsPost(ctx, x, ImportedAnalyticsPost{ID: liveID, At: before.Add(-time.Hour)}, nil)
+				live, e := repo.importAnalyticsPost(testFixtureCtx(ctx), x, ImportedAnalyticsPost{ID: liveID, At: before.Add(-time.Hour)}, nil)
 				if e != nil {
 					t.Fatal(e)
 				}
-				if e = repo.collectAnalytics(ctx, x, true); e != nil {
+				if e = repo.collectAnalytics(testFixtureCtx(ctx), x, true); e != nil {
 					t.Fatal(e)
 				}
-				state, e := repo.client.AnalyticsAccount.Get(ctx, x.ID)
+				state, e := repo.client.AnalyticsAccount.Get(testFixtureCtx(ctx), x.ID)
 				if e != nil {
 					t.Fatal(e)
 				}
 				if state.Availability != analyticsaccount.AvailabilityAvailable || state.NextCheckAt.Before(before.Add(45*time.Minute)) || state.NextCheckAt.After(time.Now().Add(45*time.Minute)) {
 					t.Fatalf("deleted post changed account availability or polling interval: %+v", state)
 				}
-				gone, e = repo.client.AnalyticsPost.Get(ctx, gone.ID)
+				gone, e = repo.client.AnalyticsPost.Get(testFixtureCtx(ctx), gone.ID)
 				if e != nil || gone.Availability != analyticspost.AvailabilityDeleted || gone.NextCheckAt.Before(before.Add(29*24*time.Hour)) {
 					t.Fatalf("deleted post lost its own backoff: %+v %v", gone, e)
 				}
 				if fixture.postCalls[liveID] != 1 {
 					t.Fatal("deleted post stopped healthy post collection")
 				}
-				observations, e := repo.client.AnalyticsSnapshot.Query().Where(analyticssnapshot.ConnectionID(x.ID), analyticssnapshot.KindEQ(analyticssnapshot.KindAccount)).Count(ctx)
+				observations, e := repo.client.AnalyticsSnapshot.Query().Where(analyticssnapshot.ConnectionID(x.ID), analyticssnapshot.KindEQ(analyticssnapshot.KindAccount)).Count(testFixtureCtx(ctx))
 				if e != nil {
 					t.Fatal(e)
 				}
 				// Exercise the next account pass without waiting for its due time.
-				if _, e = repo.client.AnalyticsPost.UpdateOneID(live.ID).SetNextCheckAt(before).Save(ctx); e != nil {
+				if _, e = repo.client.AnalyticsPost.UpdateOneID(live.ID).SetNextCheckAt(before).Save(testFixtureCtx(ctx)); e != nil {
 					t.Fatal(e)
 				}
 				fixture.posts = []ImportedAnalyticsPost{{ID: discoveredID, At: before.Add(-time.Minute)}}
-				if e := repo.collectAnalytics(ctx, x, true); e != nil {
+				if e := repo.collectAnalytics(testFixtureCtx(ctx), x, true); e != nil {
 					t.Fatal(e)
 				}
 				if fixture.postCalls[goneID] != 1 || fixture.postCalls[liveID] != 2 || fixture.postCalls[discoveredID] != 1 {
 					t.Fatalf("subsequent post collection: %+v", fixture.postCalls)
 				}
-				if after, e := repo.client.AnalyticsSnapshot.Query().Where(analyticssnapshot.ConnectionID(x.ID), analyticssnapshot.KindEQ(analyticssnapshot.KindAccount)).Count(ctx); e != nil || after != observations+1 {
+				if after, e := repo.client.AnalyticsSnapshot.Query().Where(analyticssnapshot.ConnectionID(x.ID), analyticssnapshot.KindEQ(analyticssnapshot.KindAccount)).Count(testFixtureCtx(ctx)); e != nil || after != observations+1 {
 					t.Fatalf("follower collection did not continue: %d -> %d %v", observations, after, e)
 				}
 			})
 		}
 	})
 	t.Run("A19 revoked accounts reject new observations and public reads", func(t *testing.T) {
-		if _, e := repo.client.ChannelConnection.UpdateOneID(li.ID).SetStatus("REVOKED").Save(ctx); e != nil {
+		if _, e := repo.client.ChannelConnection.UpdateOneID(li.ID).SetStatus("REVOKED").Save(testFixtureCtx(ctx)); e != nil {
 			t.Fatal(e)
 		}
 		if e := repo.RecordAnalyticsSnapshot(ctx, w.org, li.ID, "account", li.ID, time.Now(), time.Now(), map[string]float64{"followers": 1}, 0); !errors.Is(e, publishing.ErrNotFound) {

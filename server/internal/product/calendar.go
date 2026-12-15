@@ -14,6 +14,7 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/channelconnection"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/contentdraft"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/scheduledpost"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/database"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/publishing"
 )
 
@@ -152,6 +153,7 @@ func ensurePlanningDestinations(ctx context.Context, client *ent.Client, draft *
 
 // MutateCalendar preserves publication state on movement and rejects stale inverse moves.
 func (c *Configuration) MutateCalendar(ctx context.Context, actor Actor, input CalendarCommand) (*CalendarResult, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeContentDrafts(ctx, actor, false); err != nil {
 		return nil, err
 	}
@@ -193,238 +195,242 @@ func (c *Configuration) MutateCalendar(ctx context.Context, actor Actor, input C
 	}
 	encoded, _ := json.Marshal(input)
 	hash := fmt.Sprintf("%x", sha256.Sum256(encoded))
-	tx, err := c.client.Tx(ctx)
-	if err != nil {
-		return nil, err
-	}
-	defer tx.Rollback()
-	// Lock the command key before checking replay, including first use.
-	if _, err = tx.PlatformExec(ctx, `SELECT pg_advisory_xact_lock(hashtext($1))`, "calendar:"+actor.OrganizationID+":"+input.Key); err != nil {
-		return nil, err
-	}
-	receipt, err := tx.CalendarMutation.Query().Where(calendarmutation.ID(calendarReceiptID(actor, input.Key)), calendarmutation.OrganizationID(actor.OrganizationID), calendarmutation.ActorID(actor.UserID)).Only(ctx)
-	if err == nil {
+	var result *CalendarResult
+	err := database.WithTx(ctx, c.client, func(tx *ent.Tx) error {
+		// Lock the command key before checking replay, including first use.
+		if _, err := tx.PlatformExec(ctx, `SELECT pg_advisory_xact_lock(hashtext($1))`, "calendar:"+actor.OrganizationID+":"+input.Key); err != nil {
+			return err
+		}
+		receipt, err := tx.CalendarMutation.Query().Where(calendarmutation.ID(calendarReceiptID(actor, input.Key)), calendarmutation.OrganizationID(actor.OrganizationID), calendarmutation.ActorID(actor.UserID)).Only(ctx)
+		if err == nil {
+			for _, item := range input.Items {
+				if _, e := visibleContentDraft(ctx, tx.Client(), actor, item.DraftID); e != nil {
+					return e
+				}
+			}
+			if receipt.InputHash != hash {
+				return conflict("This calendar request key was already used for another change.")
+			}
+			var replayed CalendarResult
+			b, _ := json.Marshal(receipt.Result)
+			if err = json.Unmarshal(b, &replayed); err != nil {
+				return err
+			}
+			result = &replayed
+			return nil
+		}
+		if !ent.IsNotFound(err) {
+			return err
+		}
+		ordered := append([]CalendarPlacement(nil), input.Items...)
+		sort.Slice(ordered, func(i, j int) bool { return ordered[i].DraftID < ordered[j].DraftID })
+		if len(ordered) == 2 && ordered[0].DraftID == ordered[1].DraftID {
+			return invalid("Swap different drafts from the same social set.")
+		}
+		drafts := map[string]*ent.ContentDraft{}
+		for _, item := range ordered {
+			if _, err = tx.ContentDraft.Query().
+				Where(contentdraft.ID(item.DraftID), contentdraft.OrganizationID(actor.OrganizationID)).
+				ForUpdate().
+				IDs(ctx); err != nil {
+				return err
+			}
+			d, e := visibleContentDraft(ctx, tx.Client(), actor, item.DraftID)
+			if e != nil {
+				return e
+			}
+			if d.Version != item.Version || d.CalendarVersion != item.CalendarVersion {
+				return conflict("This content changed. Reload before moving or undoing it.")
+			}
+			if d.Status == contentdraft.StatusArchived {
+				return conflict("Restore this draft first.")
+			}
+			drafts[d.ID] = d
+		}
+		if len(ordered) == 2 && !sameString(drafts[ordered[0].DraftID].SocialSetID, drafts[ordered[1].DraftID].SocialSetID) {
+			return invalid("Only content from the same social set can swap positions.")
+		}
+		if input.Action == "swap" {
+			originals := make([]time.Time, 2)
+			connections := make([]string, 2)
+			for i, item := range input.Items {
+				d := drafts[item.DraftID]
+				if item.At == nil {
+					return invalid("A swap requires two dated placements.")
+				}
+				if item.PostID != "" {
+					p, e := tx.ScheduledPost.Query().Where(scheduledpost.ID(item.PostID), scheduledpost.ContentDraftID(d.ID), scheduledpost.OrganizationID(actor.OrganizationID)).Only(ctx)
+					if e != nil {
+						return notFound("Post not found.")
+					}
+					originals[i], connections[i] = p.ScheduledFor, p.ChannelConnectionID
+					if p.SlotAt != nil {
+						originals[i] = *p.SlotAt
+					}
+				} else if d.PlannedFor != nil {
+					originals[i] = *d.PlannedFor
+				} else {
+					return invalid("An undated draft has no position to swap.")
+				}
+			}
+			if !input.Items[0].At.Equal(originals[1]) || !input.Items[1].At.Equal(originals[0]) {
+				return conflict("The positions changed. Reload before swapping.")
+			}
+			if connections[0] != "" && connections[1] != "" && connections[0] != connections[1] {
+				return invalid("Scheduled posts must belong to the same provider account to swap.")
+			}
+			for i, connection := range connections {
+				if connection != "" && connections[1-i] == "" && !slices.Contains(drafts[input.Items[1-i].DraftID].ChannelConnectionIds, connection) {
+					return invalid("The planned draft must include the scheduled provider account to swap.")
+				}
+			}
+		}
+		next := &CalendarResult{Drafts: []ContentDraftRecord{}, Posts: []ContentDraftPost{}, Undo: []CalendarPlacement{}}
 		for _, item := range input.Items {
-			if _, e := visibleContentDraft(ctx, tx.Client(), actor, item.DraftID); e != nil {
-				return nil, e
-			}
-		}
-		if receipt.InputHash != hash {
-			return nil, conflict("This calendar request key was already used for another change.")
-		}
-		var result CalendarResult
-		b, _ := json.Marshal(receipt.Result)
-		if err = json.Unmarshal(b, &result); err != nil {
-			return nil, err
-		}
-		return &result, nil
-	}
-	if !ent.IsNotFound(err) {
-		return nil, err
-	}
-	ordered := append([]CalendarPlacement(nil), input.Items...)
-	sort.Slice(ordered, func(i, j int) bool { return ordered[i].DraftID < ordered[j].DraftID })
-	if len(ordered) == 2 && ordered[0].DraftID == ordered[1].DraftID {
-		return nil, invalid("Swap different drafts from the same social set.")
-	}
-	drafts := map[string]*ent.ContentDraft{}
-	for _, item := range ordered {
-		if _, err = tx.PlatformExec(ctx, `SELECT id FROM content_draft WHERE id=$1 AND "organizationId"=$2 FOR UPDATE`, item.DraftID, actor.OrganizationID); err != nil {
-			return nil, err
-		}
-		d, e := visibleContentDraft(ctx, tx.Client(), actor, item.DraftID)
-		if e != nil {
-			return nil, e
-		}
-		if d.Version != item.Version || d.CalendarVersion != item.CalendarVersion {
-			return nil, conflict("This content changed. Reload before moving or undoing it.")
-		}
-		if d.Status == contentdraft.StatusArchived {
-			return nil, conflict("Restore this draft first.")
-		}
-		drafts[d.ID] = d
-	}
-	if len(ordered) == 2 && !sameString(drafts[ordered[0].DraftID].SocialSetID, drafts[ordered[1].DraftID].SocialSetID) {
-		return nil, invalid("Only content from the same social set can swap positions.")
-	}
-	if input.Action == "swap" {
-		originals := make([]time.Time, 2)
-		connections := make([]string, 2)
-		for i, item := range input.Items {
 			d := drafts[item.DraftID]
-			if item.At == nil {
-				return nil, invalid("A swap requires two dated placements.")
+			update := tx.ContentDraft.Update().Where(contentdraft.ID(d.ID), contentdraft.CalendarVersion(item.CalendarVersion), contentdraft.Version(item.Version)).AddCalendarVersion(1).SetUpdatedAt(d.UpdatedAt)
+			inverse := CalendarPlacement{DraftID: d.ID, Version: d.Version, CalendarVersion: d.CalendarVersion + 1, At: d.PlannedFor, TimeZone: item.TimeZone}
+			if d.PlanTimeZone != nil {
+				inverse.TimeZone = *d.PlanTimeZone
 			}
-			if item.PostID != "" {
-				p, e := tx.ScheduledPost.Query().Where(scheduledpost.ID(item.PostID), scheduledpost.ContentDraftID(d.ID), scheduledpost.OrganizationID(actor.OrganizationID)).Only(ctx)
+			if input.Action == "unschedule" {
+				if item.PostID == "" {
+					return invalid("Select the scheduled post to unschedule.")
+				}
+				posts, e := tx.ScheduledPost.Query().Where(scheduledpost.OrganizationID(actor.OrganizationID), scheduledpost.ContentDraftID(d.ID), scheduledpost.StatusIn(scheduledpost.StatusSCHEDULED, scheduledpost.StatusPROCESSING, scheduledpost.StatusUNKNOWN_DELIVERY)).All(ctx)
 				if e != nil {
-					return nil, notFound("Post not found.")
+					return e
 				}
-				originals[i], connections[i] = p.ScheduledFor, p.ChannelConnectionID
-				if p.SlotAt != nil {
-					originals[i] = *p.SlotAt
+				var selected *ent.ScheduledPost
+				for _, p := range posts {
+					if p.ID == item.PostID {
+						selected = p
+					}
+					if p.Status != scheduledpost.StatusSCHEDULED {
+						return conflict("Publication has started or needs reconciliation. Check its provider receipt first.")
+					}
 				}
-			} else if d.PlannedFor != nil {
-				originals[i] = *d.PlannedFor
-			} else {
-				return nil, invalid("An undated draft has no position to swap.")
-			}
-		}
-		if !input.Items[0].At.Equal(originals[1]) || !input.Items[1].At.Equal(originals[0]) {
-			return nil, conflict("The positions changed. Reload before swapping.")
-		}
-		if connections[0] != "" && connections[1] != "" && connections[0] != connections[1] {
-			return nil, invalid("Scheduled posts must belong to the same provider account to swap.")
-		}
-		for i, connection := range connections {
-			if connection != "" && connections[1-i] == "" && !slices.Contains(drafts[input.Items[1-i].DraftID].ChannelConnectionIds, connection) {
-				return nil, invalid("The planned draft must include the scheduled provider account to swap.")
-			}
-		}
-	}
-	result := &CalendarResult{Drafts: []ContentDraftRecord{}, Posts: []ContentDraftPost{}, Undo: []CalendarPlacement{}}
-	for _, item := range input.Items {
-		d := drafts[item.DraftID]
-		update := tx.ContentDraft.Update().Where(contentdraft.ID(d.ID), contentdraft.CalendarVersion(item.CalendarVersion), contentdraft.Version(item.Version)).AddCalendarVersion(1).SetUpdatedAt(d.UpdatedAt)
-		inverse := CalendarPlacement{DraftID: d.ID, Version: d.Version, CalendarVersion: d.CalendarVersion + 1, At: d.PlannedFor, TimeZone: item.TimeZone}
-		if d.PlanTimeZone != nil {
-			inverse.TimeZone = *d.PlanTimeZone
-		}
-		if input.Action == "unschedule" {
-			if item.PostID == "" {
-				return nil, invalid("Select the scheduled post to unschedule.")
-			}
-			posts, e := tx.ScheduledPost.Query().Where(scheduledpost.OrganizationID(actor.OrganizationID), scheduledpost.ContentDraftID(d.ID), scheduledpost.StatusIn(scheduledpost.StatusSCHEDULED, scheduledpost.StatusPROCESSING, scheduledpost.StatusUNKNOWN_DELIVERY)).All(ctx)
-			if e != nil {
-				return nil, e
-			}
-			var selected *ent.ScheduledPost
-			for _, p := range posts {
-				if p.ID == item.PostID {
-					selected = p
+				if selected == nil {
+					return conflict("This post is no longer scheduled.")
 				}
-				if p.Status != scheduledpost.StatusSCHEDULED {
-					return nil, conflict("Publication has started or needs reconciliation. Check its provider receipt first.")
+				for _, p := range posts {
+					count, e := tx.ScheduledPost.Update().Where(scheduledpost.ID(p.ID), scheduledpost.StatusEQ(scheduledpost.StatusSCHEDULED)).SetStatus(scheduledpost.StatusCANCELLED).Save(ctx)
+					if e != nil {
+						return e
+					}
+					if count != 1 {
+						return publishing.ErrConflict
+					}
+					if e := recordProductActivity(ctx, tx, actor, "post.cancelled", "post.cancelled", "scheduled_post", p.ID,
+						map[string]any{"contentDraftId": d.ID, "reason": "unscheduled"}); e != nil {
+						return e
+					}
+					next.Cancelled = append(next.Cancelled, p.ID)
 				}
-			}
-			if selected == nil {
-				return nil, conflict("This post is no longer scheduled.")
-			}
-			for _, p := range posts {
-				count, e := tx.ScheduledPost.Update().Where(scheduledpost.ID(p.ID), scheduledpost.StatusEQ(scheduledpost.StatusSCHEDULED)).SetStatus(scheduledpost.StatusCANCELLED).Save(ctx)
+				published, e := tx.ScheduledPost.Query().Where(scheduledpost.OrganizationID(actor.OrganizationID), scheduledpost.ContentDraftID(d.ID), scheduledpost.RemotePostIDNotNil()).Exist(ctx)
 				if e != nil {
-					return nil, e
+					return e
 				}
-				if count != 1 {
-					return nil, publishing.ErrConflict
+				if published {
+					return conflict("This content has published results. Cancel its remaining targets in the editor and duplicate it to create a new plan.")
 				}
-				if e := recordProductActivity(ctx, tx, actor, "post.cancelled", "post.cancelled", "scheduled_post", p.ID,
-					map[string]any{"contentDraftId": d.ID, "reason": "unscheduled"}); e != nil {
-					return nil, e
+				update.SetStatus(contentdraft.StatusDraft).SetPlannedFor(selected.ScheduledFor).SetPlanTimeZone("UTC")
+				if selected.ScheduleTimeZone != nil {
+					update.SetPlanTimeZone(*selected.ScheduleTimeZone)
 				}
-				result.Cancelled = append(result.Cancelled, p.ID)
-			}
-			published, e := tx.ScheduledPost.Query().Where(scheduledpost.OrganizationID(actor.OrganizationID), scheduledpost.ContentDraftID(d.ID), scheduledpost.RemotePostIDNotNil()).Exist(ctx)
-			if e != nil {
-				return nil, e
-			}
-			if published {
-				return nil, conflict("This content has published results. Cancel its remaining targets in the editor and duplicate it to create a new plan.")
-			}
-			update.SetStatus(contentdraft.StatusDraft).SetPlannedFor(selected.ScheduledFor).SetPlanTimeZone("UTC")
-			if selected.ScheduleTimeZone != nil {
-				update.SetPlanTimeZone(*selected.ScheduleTimeZone)
-			}
-		} else if item.PostID != "" {
-			if input.Action == "remove_date" || item.At == nil {
-				return nil, conflict("Unschedule this content before removing its date.")
-			}
-			if !item.At.After(time.Now().Add(time.Minute)) {
-				return nil, invalid("Pick a time at least one minute in the future.")
-			}
-			old, e := tx.ScheduledPost.Query().Where(scheduledpost.ID(item.PostID), scheduledpost.ContentDraftID(d.ID), scheduledpost.OrganizationID(actor.OrganizationID)).Only(ctx)
-			if e != nil {
-				return nil, notFound("Post not found.")
-			}
-			if _, e = time.LoadLocation(item.TimeZone); item.TimeZone == "" || e != nil {
-				return nil, invalid("Choose an IANA scheduling timezone.")
-			}
-			moved, e := c.moveDraftPostTx(ctx, tx, actor, item.PostID, *item.At, item.TimeZone)
-			if e != nil {
-				return nil, e
-			}
-			moved.Post.ScheduleTimeZone = &item.TimeZone
-			if old.ScheduleTimeZone != nil {
-				inverse.TimeZone = *old.ScheduleTimeZone
-			}
-			inverse.PostID = moved.Post.ID
-			inverse.At = &old.ScheduledFor
-			if old.SlotAt != nil {
-				inverse.At = old.SlotAt
-			}
-			result.Posts = append(result.Posts, moved.Post)
-			result.Cancelled = append(result.Cancelled, moved.Cancelled)
-			result.Scheduled = append(result.Scheduled, moved.Scheduled)
-			if inverse.At == nil || inverse.At.After(time.Now().Add(time.Minute)) {
-				result.Undo = append(result.Undo, inverse)
-			}
-		} else {
-			if err := ensureDraftCanPlan(ctx, tx.Client(), d.ID); err != nil {
-				return nil, err
-			}
-			if d.Status != contentdraft.StatusDraft {
-				return nil, conflict("Unschedule or duplicate this content before planning it.")
-			}
-			if item.At == nil {
-				update.ClearPlannedFor().ClearPlanTimeZone()
+			} else if item.PostID != "" {
+				if input.Action == "remove_date" || item.At == nil {
+					return conflict("Unschedule this content before removing its date.")
+				}
+				if !item.At.After(time.Now().Add(time.Minute)) {
+					return invalid("Pick a time at least one minute in the future.")
+				}
+				old, e := tx.ScheduledPost.Query().Where(scheduledpost.ID(item.PostID), scheduledpost.ContentDraftID(d.ID), scheduledpost.OrganizationID(actor.OrganizationID)).Only(ctx)
+				if e != nil {
+					return notFound("Post not found.")
+				}
+				if _, e = time.LoadLocation(item.TimeZone); item.TimeZone == "" || e != nil {
+					return invalid("Choose an IANA scheduling timezone.")
+				}
+				moved, e := c.moveDraftPostTx(ctx, tx, actor, item.PostID, *item.At, item.TimeZone)
+				if e != nil {
+					return e
+				}
+				moved.Post.ScheduleTimeZone = &item.TimeZone
+				if old.ScheduleTimeZone != nil {
+					inverse.TimeZone = *old.ScheduleTimeZone
+				}
+				inverse.PostID = moved.Post.ID
+				inverse.At = &old.ScheduledFor
+				if old.SlotAt != nil {
+					inverse.At = old.SlotAt
+				}
+				next.Posts = append(next.Posts, moved.Post)
+				next.Cancelled = append(next.Cancelled, moved.Cancelled)
+				next.Scheduled = append(next.Scheduled, moved.Scheduled)
+				if inverse.At == nil || inverse.At.After(time.Now().Add(time.Minute)) {
+					next.Undo = append(next.Undo, inverse)
+				}
 			} else {
-				if err := ensurePlanningDestinations(ctx, tx.Client(), d); err != nil {
-					return nil, err
+				if err := ensureDraftCanPlan(ctx, tx.Client(), d.ID); err != nil {
+					return err
 				}
-				if !item.At.After(time.Now()) {
-					return nil, invalid("Plan for a future time.")
+				if d.Status != contentdraft.StatusDraft {
+					return conflict("Unschedule or duplicate this content before planning it.")
 				}
-				if _, e := time.LoadLocation(item.TimeZone); item.TimeZone == "" || e != nil {
-					return nil, invalid("Choose an IANA scheduling timezone.")
+				if item.At == nil {
+					update.ClearPlannedFor().ClearPlanTimeZone()
+				} else {
+					if err := ensurePlanningDestinations(ctx, tx.Client(), d); err != nil {
+						return err
+					}
+					if !item.At.After(time.Now()) {
+						return invalid("Plan for a future time.")
+					}
+					if _, e := time.LoadLocation(item.TimeZone); item.TimeZone == "" || e != nil {
+						return invalid("Choose an IANA scheduling timezone.")
+					}
+					update.SetPlannedFor(item.At.UTC()).SetPlanTimeZone(item.TimeZone)
 				}
-				update.SetPlannedFor(item.At.UTC()).SetPlanTimeZone(item.TimeZone)
+				if inverse.At == nil || inverse.At.After(time.Now().Add(time.Minute)) {
+					next.Undo = append(next.Undo, inverse)
+				}
 			}
-			if inverse.At == nil || inverse.At.After(time.Now().Add(time.Minute)) {
-				result.Undo = append(result.Undo, inverse)
+			count, e := update.Save(ctx)
+			if e != nil {
+				return e
 			}
+			if count != 1 {
+				return publishing.ErrConflict
+			}
+			row, e := tx.ContentDraft.Get(ctx, d.ID)
+			if e != nil {
+				return e
+			}
+			if e = recordContentDraftRevision(ctx, tx, actor, row, true, "calendar."+input.Action); e != nil {
+				return e
+			}
+			if e = appendConfigurationAudit(ctx, tx, actor, "product.content_draft_planned", "content_draft", d.ID, map[string]any{"action": input.Action, "key": input.Key, "at": item.At}); e != nil {
+				return e
+			}
+			if e = emitDraftChanges(ctx, tx, d, row); e != nil {
+				return e
+			}
+			next.Drafts = append(next.Drafts, contentDraftRecord(row))
 		}
-		count, e := update.Save(ctx)
-		if e != nil {
-			return nil, e
+		if input.Action == "swap" && len(next.Undo) != 2 {
+			next.Undo = []CalendarPlacement{}
 		}
-		if count != 1 {
-			return nil, publishing.ErrConflict
+		raw, _ := json.Marshal(next)
+		saved := map[string]any{}
+		_ = json.Unmarshal(raw, &saved)
+		if _, err = tx.CalendarMutation.Create().SetID(calendarReceiptID(actor, input.Key)).SetOrganizationID(actor.OrganizationID).SetActorID(actor.UserID).SetInputHash(hash).SetResult(saved).Save(ctx); err != nil {
+			return err
 		}
-		row, e := tx.ContentDraft.Get(ctx, d.ID)
-		if e != nil {
-			return nil, e
-		}
-		if e = recordContentDraftRevision(ctx, tx, actor, row, true, "calendar."+input.Action); e != nil {
-			return nil, e
-		}
-		if e = appendConfigurationAudit(ctx, tx, actor, "product.content_draft_planned", "content_draft", d.ID, map[string]any{"action": input.Action, "key": input.Key, "at": item.At}); e != nil {
-			return nil, e
-		}
-		if e = emitDraftChanges(ctx, tx, d, row); e != nil {
-			return nil, e
-		}
-		result.Drafts = append(result.Drafts, contentDraftRecord(row))
-	}
-	if input.Action == "swap" && len(result.Undo) != 2 {
-		result.Undo = []CalendarPlacement{}
-	}
-	raw, _ := json.Marshal(result)
-	saved := map[string]any{}
-	_ = json.Unmarshal(raw, &saved)
-	if _, err = tx.CalendarMutation.Create().SetID(calendarReceiptID(actor, input.Key)).SetOrganizationID(actor.OrganizationID).SetActorID(actor.UserID).SetInputHash(hash).SetResult(saved).Save(ctx); err != nil {
-		return nil, err
-	}
-	if err = tx.Commit(); err != nil {
+		result = next
+		return nil
+	})
+	if err != nil {
 		return nil, err
 	}
 	return result, nil

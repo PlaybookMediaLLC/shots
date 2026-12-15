@@ -57,6 +57,7 @@ type ReleaseClaimsPage struct {
 }
 
 func (c *Configuration) ListReleaseClaims(ctx context.Context, actor Actor, releaseID, cursor string) (*ReleaseClaimsPage, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if !qualificationID(releaseID) || len(cursor) > 1024 {
 		return nil, ErrInvalidInput
 	}

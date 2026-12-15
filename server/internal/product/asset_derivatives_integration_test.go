@@ -97,14 +97,14 @@ func TestScheduledImageDerivativeRetainsOriginalDescriptionAndRetryIdentity(t *t
 	if targets[0].AssetIDs[0] != upload.Asset.ID {
 		t.Fatal("scheduling mutated caller selection")
 	}
-	derivative, err := w.db.Client.Asset.Query().Where(asset.ParentAssetID(upload.Asset.ID), asset.ObjectKeyHasPrefix(providerImagePrefix(w.org))).Only(w.ctx)
+	derivative, err := w.db.Client.Asset.Query().Where(asset.ParentAssetID(upload.Asset.ID), asset.ObjectKeyHasPrefix(providerImagePrefix(w.org))).Only(testFixtureCtx(w.ctx))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if derivative.Bytes > 5_000_000 || derivative.AltText == nil || *derivative.AltText != "Transparent original" || derivative.Width == nil || *derivative.Width != 1600 {
 		t.Fatalf("invalid derivative: %+v", derivative)
 	}
-	post := w.db.Client.ScheduledPost.GetX(w.ctx, scheduled.Posts[0].ID)
+	post := w.db.Client.ScheduledPost.GetX(testFixtureCtx(w.ctx), scheduled.Posts[0].ID)
 	if post.AssetIds[0] == spoof.Asset.ID || post.AssetIds[0] == generatedSpoof.ID {
 		t.Fatal("caller-supplied bytes were substituted for the approved source")
 	}
@@ -121,10 +121,10 @@ func TestScheduledImageDerivativeRetainsOriginalDescriptionAndRetryIdentity(t *t
 	if _, err = w.repo.SetAssetAltText(w.ctx, w.owner, upload.Asset.ID, ""); err != nil {
 		t.Fatal(err)
 	}
-	if err = w.repo.prepareDraftImages(w.ctx, w.owner, targets, nil); err != nil {
+	if err = w.repo.prepareDraftImages(testFixtureCtx(w.ctx), w.owner, targets, nil); err != nil {
 		t.Fatal(err)
 	}
-	if w.db.Client.Asset.GetX(w.ctx, derivative.ID).AltText != nil || objects.puts != initialPuts+1 {
+	if w.db.Client.Asset.GetX(testFixtureCtx(w.ctx), derivative.ID).AltText != nil || objects.puts != initialPuts+1 {
 		t.Fatal("cached derivative retained stale description or was uploaded twice")
 	}
 	other := newTestWorkspace(t)
@@ -162,13 +162,13 @@ func TestSmallWideImageStillGetsDurableProviderDerivative(t *testing.T) {
 		t.Fatal(err)
 	}
 	targets := []ContentDraftScheduleTarget{{ChannelConnectionID: connection.ID, AssetIDs: []string{upload.Asset.ID}}}
-	if err = w.repo.prepareDraftImages(w.ctx, w.owner, targets, nil); err != nil {
+	if err = w.repo.prepareDraftImages(testFixtureCtx(w.ctx), w.owner, targets, nil); err != nil {
 		t.Fatal(err)
 	}
 	if targets[0].AssetIDs[0] == upload.Asset.ID {
 		t.Fatal("dimension-only processing was skipped")
 	}
-	derived := w.db.Client.Asset.GetX(w.ctx, targets[0].AssetIDs[0])
+	derived := w.db.Client.Asset.GetX(testFixtureCtx(w.ctx), targets[0].AssetIDs[0])
 	if derived.Width == nil || *derived.Width != 4096 || derived.Height == nil || *derived.Height != 819 || derived.ParentAssetID == nil || *derived.ParentAssetID != upload.Asset.ID {
 		t.Fatalf("bad derivative dimensions or lineage: %+v", derived)
 	}

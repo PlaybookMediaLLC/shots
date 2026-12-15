@@ -4,6 +4,7 @@ import dynamic from 'next/dynamic'
 import { headers } from 'next/headers'
 import { notFound } from 'next/navigation'
 import { PlatformShell } from '@/components/platform-shell/PlatformShell'
+import { ShellBreadcrumb } from '@/components/platform-shell/ShellBreadcrumb'
 import { SidebarLink } from '@/components/platform-shell/SidebarLink'
 import {
   CompressIcon,
@@ -61,7 +62,19 @@ export default async function InAppToolPage({ params }: ToolPageProps) {
       organizationName={access.organization?.name}
     >
       <AssistantPageContext facts={[`The ${entry.title} image tool. Images stay on this device.`]} />
-      <Page title="Image tools" description="Edit images on this device. Nothing is uploaded.">
+      <Page
+        breadcrumb={
+          <ShellBreadcrumb
+            items={[
+              { href: '/create', label: 'Create' },
+              { href: '/create?view=tools', label: 'Tools' },
+              { label: entry.title },
+            ]}
+          />
+        }
+        title="Image tools"
+        description="Edit images on this device. Nothing is uploaded."
+      >
         <div className="grid gap-6 md:grid-cols-[15rem_minmax(0,1fr)]">
           <nav
             aria-label="Image tools"

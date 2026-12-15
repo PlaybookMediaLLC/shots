@@ -62,7 +62,7 @@ func TestPlanLimitsCapSeatsAndChannels(t *testing.T) {
 		}
 		if err := db.Client.ChannelConnection.Create().SetID(cuid.New()).SetOrganizationID(orgID).
 			SetExternalAccountID(ext).SetSecretReference("SOCIAL_API_KEY").
-			SetCreatedByUserID(userID).Exec(ctx); err != nil {
+			SetCreatedByUserID(userID).Exec(testFixtureCtx(ctx)); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -71,7 +71,7 @@ func TestPlanLimitsCapSeatsAndChannels(t *testing.T) {
 		err.Error() != "The Free plan includes 2 social channels. Upgrade the plan to add more." {
 		t.Fatalf("unsubscribed channel err=%v", err)
 	}
-	if _, err := db.Client.ChannelConnection.Delete().Where(channelconnection.OrganizationID(orgID)).Exec(ctx); err != nil {
+	if _, err := db.Client.ChannelConnection.Delete().Where(channelconnection.OrganizationID(orgID)).Exec(testFixtureCtx(ctx)); err != nil {
 		t.Fatal(err)
 	}
 
@@ -98,7 +98,7 @@ func TestPlanLimitsCapSeatsAndChannels(t *testing.T) {
 		}
 		if err := db.Client.ChannelConnection.Create().SetID(cuid.New()).SetOrganizationID(orgID).
 			SetExternalAccountID(fmt.Sprintf("integration-%d", i)).SetSecretReference("SOCIAL_API_KEY").
-			SetCreatedByUserID(userID).Exec(ctx); err != nil {
+			SetCreatedByUserID(userID).Exec(testFixtureCtx(ctx)); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -112,14 +112,14 @@ func TestPlanLimitsCapSeatsAndChannels(t *testing.T) {
 	}
 	// A disconnected channel frees its slot.
 	if err := db.Client.ChannelConnection.Update().Where(channelconnection.OrganizationID(orgID),
-		channelconnection.ExternalAccountID("integration-2")).SetStatus(channelconnection.StatusREVOKED).Exec(ctx); err != nil {
+		channelconnection.ExternalAccountID("integration-2")).SetStatus(channelconnection.StatusREVOKED).Exec(testFixtureCtx(ctx)); err != nil {
 		t.Fatal(err)
 	}
 	if err := repo.RequireChannel(ctx, orgID, over); err != nil {
 		t.Fatalf("channel after a disconnect err=%v", err)
 	}
 	if err := db.Client.ChannelConnection.Update().Where(channelconnection.OrganizationID(orgID),
-		channelconnection.ExternalAccountID("integration-2")).SetStatus(channelconnection.StatusACTIVE).Exec(ctx); err != nil {
+		channelconnection.ExternalAccountID("integration-2")).SetStatus(channelconnection.StatusACTIVE).Exec(testFixtureCtx(ctx)); err != nil {
 		t.Fatal(err)
 	}
 

@@ -9,9 +9,9 @@ import (
 	"strings"
 	"time"
 
-	entsql "entgo.io/ent/dialect/sql"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/channelconnection"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/organization"
 )
 
 const (
@@ -70,16 +70,17 @@ func Resolve(row *ent.WorkspaceEntitlement, now time.Time) (plan, status string,
 // LockWorkspace serializes capacity commitments and billing changes. Callers
 // hold this lock until their resource and audit writes commit together.
 func LockWorkspace(ctx context.Context, tx *ent.Tx, org string) (bool, error) {
-	found := false
-	err := tx.PlatformQuery(ctx, `SELECT id FROM organization WHERE id=$1 FOR UPDATE`, []any{org}, func(row entsql.ColumnScanner) error {
-		var id string
-		if err := row.Scan(&id); err != nil {
-			return err
-		}
-		found = true
-		return nil
-	})
-	return found, err
+	_, err := tx.Organization.Query().
+		Where(organization.ID(org)).
+		ForUpdate().
+		OnlyID(ctx)
+	if ent.IsNotFound(err) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	return true, nil
 }
 
 // RequireCapacity is a preflight unless client belongs to a transaction that

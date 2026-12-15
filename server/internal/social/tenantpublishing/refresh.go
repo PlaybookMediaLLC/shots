@@ -12,6 +12,7 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/ent/integration"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/ent/organization"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/integrations"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/tenantctx"
 )
 
 // TokenRefreshWindow is how long before expiry a channel token is renewed.
@@ -93,6 +94,15 @@ func (p *Publisher) clearRefreshFailure(id string) {
 // asks for a reconnect; a temporary failure enters exponential cooldown so
 // persistently failing tokens cannot starve healthy ones.
 func (p *Publisher) RefreshSocialTokens(ctx context.Context) (int, error) {
+	reqID := ""
+	if v, ok := tenantctx.FromContext(ctx); ok {
+		reqID = v.RequestID()
+	}
+	ctx = tenantctx.WithSystemViewer(ctx, tenantctx.SystemViewer{
+		Reason:    "social:token-refresh",
+		RequestID: reqID,
+		Source:    "tenantpublishing.RefreshSocialTokens",
+	})
 	now := p.currentTime()
 	query := p.channels.Integration.Query().Where(
 		integration.Or(

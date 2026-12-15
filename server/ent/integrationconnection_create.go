@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"time"
 
+	"entgo.io/ent/dialect"
+	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/integrationconnection"
@@ -18,6 +20,7 @@ type IntegrationConnectionCreate struct {
 	config
 	mutation *IntegrationConnectionMutation
 	hooks    []Hook
+	conflict []sql.ConflictOption
 }
 
 // SetOrganizationID sets the "organization_id" field.
@@ -125,7 +128,9 @@ func (_c *IntegrationConnectionCreate) Mutation() *IntegrationConnectionMutation
 
 // Save creates the IntegrationConnection in the database.
 func (_c *IntegrationConnectionCreate) Save(ctx context.Context) (*IntegrationConnection, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -152,19 +157,26 @@ func (_c *IntegrationConnectionCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *IntegrationConnectionCreate) defaults() {
+func (_c *IntegrationConnectionCreate) defaults() error {
 	if _, ok := _c.mutation.Scopes(); !ok {
 		v := integrationconnection.DefaultScopes
 		_c.mutation.SetScopes(v)
 	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if integrationconnection.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized integrationconnection.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := integrationconnection.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
 	if _, ok := _c.mutation.UpdatedAt(); !ok {
+		if integrationconnection.DefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized integrationconnection.DefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := integrationconnection.DefaultUpdatedAt()
 		_c.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -229,6 +241,7 @@ func (_c *IntegrationConnectionCreate) createSpec() (*IntegrationConnection, *sq
 		_node = &IntegrationConnection{config: _c.config}
 		_spec = sqlgraph.NewCreateSpec(integrationconnection.Table, sqlgraph.NewFieldSpec(integrationconnection.FieldID, field.TypeString))
 	)
+	_spec.OnConflict = _c.conflict
 	if id, ok := _c.mutation.ID(); ok {
 		_node.ID = id
 		_spec.ID.Value = id
@@ -276,11 +289,341 @@ func (_c *IntegrationConnectionCreate) createSpec() (*IntegrationConnection, *sq
 	return _node, _spec
 }
 
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.IntegrationConnection.Create().
+//		SetOrganizationID(v).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.IntegrationConnectionUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *IntegrationConnectionCreate) OnConflict(opts ...sql.ConflictOption) *IntegrationConnectionUpsertOne {
+	_c.conflict = opts
+	return &IntegrationConnectionUpsertOne{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.IntegrationConnection.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *IntegrationConnectionCreate) OnConflictColumns(columns ...string) *IntegrationConnectionUpsertOne {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &IntegrationConnectionUpsertOne{
+		create: _c,
+	}
+}
+
+type (
+	// IntegrationConnectionUpsertOne is the builder for "upsert"-ing
+	//  one IntegrationConnection node.
+	IntegrationConnectionUpsertOne struct {
+		create *IntegrationConnectionCreate
+	}
+
+	// IntegrationConnectionUpsert is the "OnConflict" setter.
+	IntegrationConnectionUpsert struct {
+		*sql.UpdateSet
+	}
+)
+
+// SetDisplayName sets the "display_name" field.
+func (u *IntegrationConnectionUpsert) SetDisplayName(v string) *IntegrationConnectionUpsert {
+	u.Set(integrationconnection.FieldDisplayName, v)
+	return u
+}
+
+// UpdateDisplayName sets the "display_name" field to the value that was provided on create.
+func (u *IntegrationConnectionUpsert) UpdateDisplayName() *IntegrationConnectionUpsert {
+	u.SetExcluded(integrationconnection.FieldDisplayName)
+	return u
+}
+
+// SetEncryptedCredentials sets the "encrypted_credentials" field.
+func (u *IntegrationConnectionUpsert) SetEncryptedCredentials(v string) *IntegrationConnectionUpsert {
+	u.Set(integrationconnection.FieldEncryptedCredentials, v)
+	return u
+}
+
+// UpdateEncryptedCredentials sets the "encrypted_credentials" field to the value that was provided on create.
+func (u *IntegrationConnectionUpsert) UpdateEncryptedCredentials() *IntegrationConnectionUpsert {
+	u.SetExcluded(integrationconnection.FieldEncryptedCredentials)
+	return u
+}
+
+// SetScopes sets the "scopes" field.
+func (u *IntegrationConnectionUpsert) SetScopes(v []string) *IntegrationConnectionUpsert {
+	u.Set(integrationconnection.FieldScopes, v)
+	return u
+}
+
+// UpdateScopes sets the "scopes" field to the value that was provided on create.
+func (u *IntegrationConnectionUpsert) UpdateScopes() *IntegrationConnectionUpsert {
+	u.SetExcluded(integrationconnection.FieldScopes)
+	return u
+}
+
+// SetTokenExpiresAt sets the "token_expires_at" field.
+func (u *IntegrationConnectionUpsert) SetTokenExpiresAt(v time.Time) *IntegrationConnectionUpsert {
+	u.Set(integrationconnection.FieldTokenExpiresAt, v)
+	return u
+}
+
+// UpdateTokenExpiresAt sets the "token_expires_at" field to the value that was provided on create.
+func (u *IntegrationConnectionUpsert) UpdateTokenExpiresAt() *IntegrationConnectionUpsert {
+	u.SetExcluded(integrationconnection.FieldTokenExpiresAt)
+	return u
+}
+
+// ClearTokenExpiresAt clears the value of the "token_expires_at" field.
+func (u *IntegrationConnectionUpsert) ClearTokenExpiresAt() *IntegrationConnectionUpsert {
+	u.SetNull(integrationconnection.FieldTokenExpiresAt)
+	return u
+}
+
+// SetCreatedByUserID sets the "created_by_user_id" field.
+func (u *IntegrationConnectionUpsert) SetCreatedByUserID(v string) *IntegrationConnectionUpsert {
+	u.Set(integrationconnection.FieldCreatedByUserID, v)
+	return u
+}
+
+// UpdateCreatedByUserID sets the "created_by_user_id" field to the value that was provided on create.
+func (u *IntegrationConnectionUpsert) UpdateCreatedByUserID() *IntegrationConnectionUpsert {
+	u.SetExcluded(integrationconnection.FieldCreatedByUserID)
+	return u
+}
+
+// ClearCreatedByUserID clears the value of the "created_by_user_id" field.
+func (u *IntegrationConnectionUpsert) ClearCreatedByUserID() *IntegrationConnectionUpsert {
+	u.SetNull(integrationconnection.FieldCreatedByUserID)
+	return u
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *IntegrationConnectionUpsert) SetUpdatedAt(v time.Time) *IntegrationConnectionUpsert {
+	u.Set(integrationconnection.FieldUpdatedAt, v)
+	return u
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *IntegrationConnectionUpsert) UpdateUpdatedAt() *IntegrationConnectionUpsert {
+	u.SetExcluded(integrationconnection.FieldUpdatedAt)
+	return u
+}
+
+// UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
+// Using this option is equivalent to using:
+//
+//	client.IntegrationConnection.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(integrationconnection.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *IntegrationConnectionUpsertOne) UpdateNewValues() *IntegrationConnectionUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		if _, exists := u.create.mutation.ID(); exists {
+			s.SetIgnore(integrationconnection.FieldID)
+		}
+		if _, exists := u.create.mutation.OrganizationID(); exists {
+			s.SetIgnore(integrationconnection.FieldOrganizationID)
+		}
+		if _, exists := u.create.mutation.Provider(); exists {
+			s.SetIgnore(integrationconnection.FieldProvider)
+		}
+		if _, exists := u.create.mutation.ExternalID(); exists {
+			s.SetIgnore(integrationconnection.FieldExternalID)
+		}
+		if _, exists := u.create.mutation.CreatedAt(); exists {
+			s.SetIgnore(integrationconnection.FieldCreatedAt)
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.IntegrationConnection.Create().
+//	    OnConflict(sql.ResolveWithIgnore()).
+//	    Exec(ctx)
+func (u *IntegrationConnectionUpsertOne) Ignore() *IntegrationConnectionUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *IntegrationConnectionUpsertOne) DoNothing() *IntegrationConnectionUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the IntegrationConnectionCreate.OnConflict
+// documentation for more info.
+func (u *IntegrationConnectionUpsertOne) Update(set func(*IntegrationConnectionUpsert)) *IntegrationConnectionUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&IntegrationConnectionUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetDisplayName sets the "display_name" field.
+func (u *IntegrationConnectionUpsertOne) SetDisplayName(v string) *IntegrationConnectionUpsertOne {
+	return u.Update(func(s *IntegrationConnectionUpsert) {
+		s.SetDisplayName(v)
+	})
+}
+
+// UpdateDisplayName sets the "display_name" field to the value that was provided on create.
+func (u *IntegrationConnectionUpsertOne) UpdateDisplayName() *IntegrationConnectionUpsertOne {
+	return u.Update(func(s *IntegrationConnectionUpsert) {
+		s.UpdateDisplayName()
+	})
+}
+
+// SetEncryptedCredentials sets the "encrypted_credentials" field.
+func (u *IntegrationConnectionUpsertOne) SetEncryptedCredentials(v string) *IntegrationConnectionUpsertOne {
+	return u.Update(func(s *IntegrationConnectionUpsert) {
+		s.SetEncryptedCredentials(v)
+	})
+}
+
+// UpdateEncryptedCredentials sets the "encrypted_credentials" field to the value that was provided on create.
+func (u *IntegrationConnectionUpsertOne) UpdateEncryptedCredentials() *IntegrationConnectionUpsertOne {
+	return u.Update(func(s *IntegrationConnectionUpsert) {
+		s.UpdateEncryptedCredentials()
+	})
+}
+
+// SetScopes sets the "scopes" field.
+func (u *IntegrationConnectionUpsertOne) SetScopes(v []string) *IntegrationConnectionUpsertOne {
+	return u.Update(func(s *IntegrationConnectionUpsert) {
+		s.SetScopes(v)
+	})
+}
+
+// UpdateScopes sets the "scopes" field to the value that was provided on create.
+func (u *IntegrationConnectionUpsertOne) UpdateScopes() *IntegrationConnectionUpsertOne {
+	return u.Update(func(s *IntegrationConnectionUpsert) {
+		s.UpdateScopes()
+	})
+}
+
+// SetTokenExpiresAt sets the "token_expires_at" field.
+func (u *IntegrationConnectionUpsertOne) SetTokenExpiresAt(v time.Time) *IntegrationConnectionUpsertOne {
+	return u.Update(func(s *IntegrationConnectionUpsert) {
+		s.SetTokenExpiresAt(v)
+	})
+}
+
+// UpdateTokenExpiresAt sets the "token_expires_at" field to the value that was provided on create.
+func (u *IntegrationConnectionUpsertOne) UpdateTokenExpiresAt() *IntegrationConnectionUpsertOne {
+	return u.Update(func(s *IntegrationConnectionUpsert) {
+		s.UpdateTokenExpiresAt()
+	})
+}
+
+// ClearTokenExpiresAt clears the value of the "token_expires_at" field.
+func (u *IntegrationConnectionUpsertOne) ClearTokenExpiresAt() *IntegrationConnectionUpsertOne {
+	return u.Update(func(s *IntegrationConnectionUpsert) {
+		s.ClearTokenExpiresAt()
+	})
+}
+
+// SetCreatedByUserID sets the "created_by_user_id" field.
+func (u *IntegrationConnectionUpsertOne) SetCreatedByUserID(v string) *IntegrationConnectionUpsertOne {
+	return u.Update(func(s *IntegrationConnectionUpsert) {
+		s.SetCreatedByUserID(v)
+	})
+}
+
+// UpdateCreatedByUserID sets the "created_by_user_id" field to the value that was provided on create.
+func (u *IntegrationConnectionUpsertOne) UpdateCreatedByUserID() *IntegrationConnectionUpsertOne {
+	return u.Update(func(s *IntegrationConnectionUpsert) {
+		s.UpdateCreatedByUserID()
+	})
+}
+
+// ClearCreatedByUserID clears the value of the "created_by_user_id" field.
+func (u *IntegrationConnectionUpsertOne) ClearCreatedByUserID() *IntegrationConnectionUpsertOne {
+	return u.Update(func(s *IntegrationConnectionUpsert) {
+		s.ClearCreatedByUserID()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *IntegrationConnectionUpsertOne) SetUpdatedAt(v time.Time) *IntegrationConnectionUpsertOne {
+	return u.Update(func(s *IntegrationConnectionUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *IntegrationConnectionUpsertOne) UpdateUpdatedAt() *IntegrationConnectionUpsertOne {
+	return u.Update(func(s *IntegrationConnectionUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *IntegrationConnectionUpsertOne) Exec(ctx context.Context) error {
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for IntegrationConnectionCreate.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *IntegrationConnectionUpsertOne) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// Exec executes the UPSERT query and returns the inserted/updated ID.
+func (u *IntegrationConnectionUpsertOne) ID(ctx context.Context) (id string, err error) {
+	if u.create.driver.Dialect() == dialect.MySQL {
+		// In case of "ON CONFLICT", there is no way to get back non-numeric ID
+		// fields from the database since MySQL does not support the RETURNING clause.
+		return id, errors.New("ent: IntegrationConnectionUpsertOne.ID is not supported by MySQL driver. Use IntegrationConnectionUpsertOne.Exec instead")
+	}
+	node, err := u.create.Save(ctx)
+	if err != nil {
+		return id, err
+	}
+	return node.ID, nil
+}
+
+// IDX is like ID, but panics if an error occurs.
+func (u *IntegrationConnectionUpsertOne) IDX(ctx context.Context) string {
+	id, err := u.ID(ctx)
+	if err != nil {
+		panic(err)
+	}
+	return id
+}
+
 // IntegrationConnectionCreateBulk is the builder for creating many IntegrationConnection entities in bulk.
 type IntegrationConnectionCreateBulk struct {
 	config
 	err      error
 	builders []*IntegrationConnectionCreate
+	conflict []sql.ConflictOption
 }
 
 // Save creates the IntegrationConnection entities in the database.
@@ -310,6 +653,7 @@ func (_c *IntegrationConnectionCreateBulk) Save(ctx context.Context) ([]*Integra
 					_, err = mutators[i+1].Mutate(root, _c.builders[i+1].mutation)
 				} else {
 					spec := &sqlgraph.BatchCreateSpec{Nodes: specs}
+					spec.OnConflict = _c.conflict
 					// Invoke the actual operation on the latest mutation in the chain.
 					if err = sqlgraph.BatchCreate(ctx, _c.driver, spec); err != nil {
 						if sqlgraph.IsConstraintError(err) {
@@ -356,6 +700,230 @@ func (_c *IntegrationConnectionCreateBulk) Exec(ctx context.Context) error {
 // ExecX is like Exec, but panics if an error occurs.
 func (_c *IntegrationConnectionCreateBulk) ExecX(ctx context.Context) {
 	if err := _c.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.IntegrationConnection.CreateBulk(builders...).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.IntegrationConnectionUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *IntegrationConnectionCreateBulk) OnConflict(opts ...sql.ConflictOption) *IntegrationConnectionUpsertBulk {
+	_c.conflict = opts
+	return &IntegrationConnectionUpsertBulk{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.IntegrationConnection.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *IntegrationConnectionCreateBulk) OnConflictColumns(columns ...string) *IntegrationConnectionUpsertBulk {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &IntegrationConnectionUpsertBulk{
+		create: _c,
+	}
+}
+
+// IntegrationConnectionUpsertBulk is the builder for "upsert"-ing
+// a bulk of IntegrationConnection nodes.
+type IntegrationConnectionUpsertBulk struct {
+	create *IntegrationConnectionCreateBulk
+}
+
+// UpdateNewValues updates the mutable fields using the new values that
+// were set on create. Using this option is equivalent to using:
+//
+//	client.IntegrationConnection.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(integrationconnection.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *IntegrationConnectionUpsertBulk) UpdateNewValues() *IntegrationConnectionUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		for _, b := range u.create.builders {
+			if _, exists := b.mutation.ID(); exists {
+				s.SetIgnore(integrationconnection.FieldID)
+			}
+			if _, exists := b.mutation.OrganizationID(); exists {
+				s.SetIgnore(integrationconnection.FieldOrganizationID)
+			}
+			if _, exists := b.mutation.Provider(); exists {
+				s.SetIgnore(integrationconnection.FieldProvider)
+			}
+			if _, exists := b.mutation.ExternalID(); exists {
+				s.SetIgnore(integrationconnection.FieldExternalID)
+			}
+			if _, exists := b.mutation.CreatedAt(); exists {
+				s.SetIgnore(integrationconnection.FieldCreatedAt)
+			}
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.IntegrationConnection.Create().
+//		OnConflict(sql.ResolveWithIgnore()).
+//		Exec(ctx)
+func (u *IntegrationConnectionUpsertBulk) Ignore() *IntegrationConnectionUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *IntegrationConnectionUpsertBulk) DoNothing() *IntegrationConnectionUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the IntegrationConnectionCreateBulk.OnConflict
+// documentation for more info.
+func (u *IntegrationConnectionUpsertBulk) Update(set func(*IntegrationConnectionUpsert)) *IntegrationConnectionUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&IntegrationConnectionUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetDisplayName sets the "display_name" field.
+func (u *IntegrationConnectionUpsertBulk) SetDisplayName(v string) *IntegrationConnectionUpsertBulk {
+	return u.Update(func(s *IntegrationConnectionUpsert) {
+		s.SetDisplayName(v)
+	})
+}
+
+// UpdateDisplayName sets the "display_name" field to the value that was provided on create.
+func (u *IntegrationConnectionUpsertBulk) UpdateDisplayName() *IntegrationConnectionUpsertBulk {
+	return u.Update(func(s *IntegrationConnectionUpsert) {
+		s.UpdateDisplayName()
+	})
+}
+
+// SetEncryptedCredentials sets the "encrypted_credentials" field.
+func (u *IntegrationConnectionUpsertBulk) SetEncryptedCredentials(v string) *IntegrationConnectionUpsertBulk {
+	return u.Update(func(s *IntegrationConnectionUpsert) {
+		s.SetEncryptedCredentials(v)
+	})
+}
+
+// UpdateEncryptedCredentials sets the "encrypted_credentials" field to the value that was provided on create.
+func (u *IntegrationConnectionUpsertBulk) UpdateEncryptedCredentials() *IntegrationConnectionUpsertBulk {
+	return u.Update(func(s *IntegrationConnectionUpsert) {
+		s.UpdateEncryptedCredentials()
+	})
+}
+
+// SetScopes sets the "scopes" field.
+func (u *IntegrationConnectionUpsertBulk) SetScopes(v []string) *IntegrationConnectionUpsertBulk {
+	return u.Update(func(s *IntegrationConnectionUpsert) {
+		s.SetScopes(v)
+	})
+}
+
+// UpdateScopes sets the "scopes" field to the value that was provided on create.
+func (u *IntegrationConnectionUpsertBulk) UpdateScopes() *IntegrationConnectionUpsertBulk {
+	return u.Update(func(s *IntegrationConnectionUpsert) {
+		s.UpdateScopes()
+	})
+}
+
+// SetTokenExpiresAt sets the "token_expires_at" field.
+func (u *IntegrationConnectionUpsertBulk) SetTokenExpiresAt(v time.Time) *IntegrationConnectionUpsertBulk {
+	return u.Update(func(s *IntegrationConnectionUpsert) {
+		s.SetTokenExpiresAt(v)
+	})
+}
+
+// UpdateTokenExpiresAt sets the "token_expires_at" field to the value that was provided on create.
+func (u *IntegrationConnectionUpsertBulk) UpdateTokenExpiresAt() *IntegrationConnectionUpsertBulk {
+	return u.Update(func(s *IntegrationConnectionUpsert) {
+		s.UpdateTokenExpiresAt()
+	})
+}
+
+// ClearTokenExpiresAt clears the value of the "token_expires_at" field.
+func (u *IntegrationConnectionUpsertBulk) ClearTokenExpiresAt() *IntegrationConnectionUpsertBulk {
+	return u.Update(func(s *IntegrationConnectionUpsert) {
+		s.ClearTokenExpiresAt()
+	})
+}
+
+// SetCreatedByUserID sets the "created_by_user_id" field.
+func (u *IntegrationConnectionUpsertBulk) SetCreatedByUserID(v string) *IntegrationConnectionUpsertBulk {
+	return u.Update(func(s *IntegrationConnectionUpsert) {
+		s.SetCreatedByUserID(v)
+	})
+}
+
+// UpdateCreatedByUserID sets the "created_by_user_id" field to the value that was provided on create.
+func (u *IntegrationConnectionUpsertBulk) UpdateCreatedByUserID() *IntegrationConnectionUpsertBulk {
+	return u.Update(func(s *IntegrationConnectionUpsert) {
+		s.UpdateCreatedByUserID()
+	})
+}
+
+// ClearCreatedByUserID clears the value of the "created_by_user_id" field.
+func (u *IntegrationConnectionUpsertBulk) ClearCreatedByUserID() *IntegrationConnectionUpsertBulk {
+	return u.Update(func(s *IntegrationConnectionUpsert) {
+		s.ClearCreatedByUserID()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *IntegrationConnectionUpsertBulk) SetUpdatedAt(v time.Time) *IntegrationConnectionUpsertBulk {
+	return u.Update(func(s *IntegrationConnectionUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *IntegrationConnectionUpsertBulk) UpdateUpdatedAt() *IntegrationConnectionUpsertBulk {
+	return u.Update(func(s *IntegrationConnectionUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *IntegrationConnectionUpsertBulk) Exec(ctx context.Context) error {
+	if u.create.err != nil {
+		return u.create.err
+	}
+	for i, b := range u.create.builders {
+		if len(b.conflict) != 0 {
+			return fmt.Errorf("ent: OnConflict was set for builder %d. Set it on the IntegrationConnectionCreateBulk instead", i)
+		}
+	}
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for IntegrationConnectionCreateBulk.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *IntegrationConnectionUpsertBulk) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
 		panic(err)
 	}
 }

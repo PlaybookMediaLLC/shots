@@ -13,7 +13,7 @@ type OnboardingPlanPageProps = {
   params: Promise<{ locale: string }>
 }
 
-/** A new workspace can start on Founder Hub ($14/mo), Pro, Business, or the Starter Free Sandbox. */
+/** A new workspace starts on Founder Hub ($14/mo), Pro, or Business. */
 export default async function OnboardingPlanPage({ params }: OnboardingPlanPageProps) {
   const [{ locale }, requestHeaders] = await Promise.all([params, headers()])
   const access = await getPageAccess(requestHeaders)

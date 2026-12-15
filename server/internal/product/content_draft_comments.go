@@ -99,6 +99,7 @@ func (c *Configuration) authorizeDraftComments(ctx context.Context, actor Actor)
 // comment without gaining document, publication or collaboration writes.
 // The draft lock and version compare preserve simultaneous editor/comment saves.
 func (c *Configuration) MutateContentDraftComment(ctx context.Context, actor Actor, id string, input ContentDraftCommentInput) (*ContentDraftRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeDraftComments(ctx, actor); err != nil {
 		return nil, err
 	}
@@ -445,6 +446,7 @@ type ContentDraftCommentList struct {
 
 // ListContentDraftComments reuses draft visibility; filters never reveal another set.
 func (c *Configuration) ListContentDraftComments(ctx context.Context, actor Actor, id, status, platform string) (*ContentDraftCommentList, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if status != "" && status != "all" && status != "open" && status != "resolved" {
 		return nil, invalid("Choose open, resolved, or all discussions.")
 	}

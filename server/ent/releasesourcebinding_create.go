@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"time"
 
+	"entgo.io/ent/dialect"
+	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/releasesourcebinding"
@@ -18,6 +20,7 @@ type ReleaseSourceBindingCreate struct {
 	config
 	mutation *ReleaseSourceBindingMutation
 	hooks    []Hook
+	conflict []sql.ConflictOption
 }
 
 // SetOrganizationID sets the "organization_id" field.
@@ -195,7 +198,9 @@ func (_c *ReleaseSourceBindingCreate) Mutation() *ReleaseSourceBindingMutation {
 
 // Save creates the ReleaseSourceBinding in the database.
 func (_c *ReleaseSourceBindingCreate) Save(ctx context.Context) (*ReleaseSourceBinding, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -222,7 +227,7 @@ func (_c *ReleaseSourceBindingCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *ReleaseSourceBindingCreate) defaults() {
+func (_c *ReleaseSourceBindingCreate) defaults() error {
 	if _, ok := _c.mutation.LastEventSequence(); !ok {
 		v := releasesourcebinding.DefaultLastEventSequence
 		_c.mutation.SetLastEventSequence(v)
@@ -240,13 +245,20 @@ func (_c *ReleaseSourceBindingCreate) defaults() {
 		_c.mutation.SetNeedsResolution(v)
 	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if releasesourcebinding.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized releasesourcebinding.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := releasesourcebinding.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
 	if _, ok := _c.mutation.UpdatedAt(); !ok {
+		if releasesourcebinding.DefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized releasesourcebinding.DefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := releasesourcebinding.DefaultUpdatedAt()
 		_c.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -353,6 +365,7 @@ func (_c *ReleaseSourceBindingCreate) createSpec() (*ReleaseSourceBinding, *sqlg
 		_node = &ReleaseSourceBinding{config: _c.config}
 		_spec = sqlgraph.NewCreateSpec(releasesourcebinding.Table, sqlgraph.NewFieldSpec(releasesourcebinding.FieldID, field.TypeString))
 	)
+	_spec.OnConflict = _c.conflict
 	if id, ok := _c.mutation.ID(); ok {
 		_node.ID = id
 		_spec.ID.Value = id
@@ -420,11 +433,454 @@ func (_c *ReleaseSourceBindingCreate) createSpec() (*ReleaseSourceBinding, *sqlg
 	return _node, _spec
 }
 
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.ReleaseSourceBinding.Create().
+//		SetOrganizationID(v).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.ReleaseSourceBindingUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *ReleaseSourceBindingCreate) OnConflict(opts ...sql.ConflictOption) *ReleaseSourceBindingUpsertOne {
+	_c.conflict = opts
+	return &ReleaseSourceBindingUpsertOne{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.ReleaseSourceBinding.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *ReleaseSourceBindingCreate) OnConflictColumns(columns ...string) *ReleaseSourceBindingUpsertOne {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &ReleaseSourceBindingUpsertOne{
+		create: _c,
+	}
+}
+
+type (
+	// ReleaseSourceBindingUpsertOne is the builder for "upsert"-ing
+	//  one ReleaseSourceBinding node.
+	ReleaseSourceBindingUpsertOne struct {
+		create *ReleaseSourceBindingCreate
+	}
+
+	// ReleaseSourceBindingUpsert is the "OnConflict" setter.
+	ReleaseSourceBindingUpsert struct {
+		*sql.UpdateSet
+	}
+)
+
+// SetCanonicalReleaseID sets the "canonical_release_id" field.
+func (u *ReleaseSourceBindingUpsert) SetCanonicalReleaseID(v string) *ReleaseSourceBindingUpsert {
+	u.Set(releasesourcebinding.FieldCanonicalReleaseID, v)
+	return u
+}
+
+// UpdateCanonicalReleaseID sets the "canonical_release_id" field to the value that was provided on create.
+func (u *ReleaseSourceBindingUpsert) UpdateCanonicalReleaseID() *ReleaseSourceBindingUpsert {
+	u.SetExcluded(releasesourcebinding.FieldCanonicalReleaseID)
+	return u
+}
+
+// ClearCanonicalReleaseID clears the value of the "canonical_release_id" field.
+func (u *ReleaseSourceBindingUpsert) ClearCanonicalReleaseID() *ReleaseSourceBindingUpsert {
+	u.SetNull(releasesourcebinding.FieldCanonicalReleaseID)
+	return u
+}
+
+// SetLastEventSequence sets the "last_event_sequence" field.
+func (u *ReleaseSourceBindingUpsert) SetLastEventSequence(v int64) *ReleaseSourceBindingUpsert {
+	u.Set(releasesourcebinding.FieldLastEventSequence, v)
+	return u
+}
+
+// UpdateLastEventSequence sets the "last_event_sequence" field to the value that was provided on create.
+func (u *ReleaseSourceBindingUpsert) UpdateLastEventSequence() *ReleaseSourceBindingUpsert {
+	u.SetExcluded(releasesourcebinding.FieldLastEventSequence)
+	return u
+}
+
+// AddLastEventSequence adds v to the "last_event_sequence" field.
+func (u *ReleaseSourceBindingUpsert) AddLastEventSequence(v int64) *ReleaseSourceBindingUpsert {
+	u.Add(releasesourcebinding.FieldLastEventSequence, v)
+	return u
+}
+
+// SetChangeSequence sets the "change_sequence" field.
+func (u *ReleaseSourceBindingUpsert) SetChangeSequence(v int64) *ReleaseSourceBindingUpsert {
+	u.Set(releasesourcebinding.FieldChangeSequence, v)
+	return u
+}
+
+// UpdateChangeSequence sets the "change_sequence" field to the value that was provided on create.
+func (u *ReleaseSourceBindingUpsert) UpdateChangeSequence() *ReleaseSourceBindingUpsert {
+	u.SetExcluded(releasesourcebinding.FieldChangeSequence)
+	return u
+}
+
+// AddChangeSequence adds v to the "change_sequence" field.
+func (u *ReleaseSourceBindingUpsert) AddChangeSequence(v int64) *ReleaseSourceBindingUpsert {
+	u.Add(releasesourcebinding.FieldChangeSequence, v)
+	return u
+}
+
+// SetCurrentObservationID sets the "current_observation_id" field.
+func (u *ReleaseSourceBindingUpsert) SetCurrentObservationID(v string) *ReleaseSourceBindingUpsert {
+	u.Set(releasesourcebinding.FieldCurrentObservationID, v)
+	return u
+}
+
+// UpdateCurrentObservationID sets the "current_observation_id" field to the value that was provided on create.
+func (u *ReleaseSourceBindingUpsert) UpdateCurrentObservationID() *ReleaseSourceBindingUpsert {
+	u.SetExcluded(releasesourcebinding.FieldCurrentObservationID)
+	return u
+}
+
+// ClearCurrentObservationID clears the value of the "current_observation_id" field.
+func (u *ReleaseSourceBindingUpsert) ClearCurrentObservationID() *ReleaseSourceBindingUpsert {
+	u.SetNull(releasesourcebinding.FieldCurrentObservationID)
+	return u
+}
+
+// SetSelectedObservationID sets the "selected_observation_id" field.
+func (u *ReleaseSourceBindingUpsert) SetSelectedObservationID(v string) *ReleaseSourceBindingUpsert {
+	u.Set(releasesourcebinding.FieldSelectedObservationID, v)
+	return u
+}
+
+// UpdateSelectedObservationID sets the "selected_observation_id" field to the value that was provided on create.
+func (u *ReleaseSourceBindingUpsert) UpdateSelectedObservationID() *ReleaseSourceBindingUpsert {
+	u.SetExcluded(releasesourcebinding.FieldSelectedObservationID)
+	return u
+}
+
+// ClearSelectedObservationID clears the value of the "selected_observation_id" field.
+func (u *ReleaseSourceBindingUpsert) ClearSelectedObservationID() *ReleaseSourceBindingUpsert {
+	u.SetNull(releasesourcebinding.FieldSelectedObservationID)
+	return u
+}
+
+// SetSelectedChangeSequence sets the "selected_change_sequence" field.
+func (u *ReleaseSourceBindingUpsert) SetSelectedChangeSequence(v int64) *ReleaseSourceBindingUpsert {
+	u.Set(releasesourcebinding.FieldSelectedChangeSequence, v)
+	return u
+}
+
+// UpdateSelectedChangeSequence sets the "selected_change_sequence" field to the value that was provided on create.
+func (u *ReleaseSourceBindingUpsert) UpdateSelectedChangeSequence() *ReleaseSourceBindingUpsert {
+	u.SetExcluded(releasesourcebinding.FieldSelectedChangeSequence)
+	return u
+}
+
+// AddSelectedChangeSequence adds v to the "selected_change_sequence" field.
+func (u *ReleaseSourceBindingUpsert) AddSelectedChangeSequence(v int64) *ReleaseSourceBindingUpsert {
+	u.Add(releasesourcebinding.FieldSelectedChangeSequence, v)
+	return u
+}
+
+// SetNeedsResolution sets the "needs_resolution" field.
+func (u *ReleaseSourceBindingUpsert) SetNeedsResolution(v bool) *ReleaseSourceBindingUpsert {
+	u.Set(releasesourcebinding.FieldNeedsResolution, v)
+	return u
+}
+
+// UpdateNeedsResolution sets the "needs_resolution" field to the value that was provided on create.
+func (u *ReleaseSourceBindingUpsert) UpdateNeedsResolution() *ReleaseSourceBindingUpsert {
+	u.SetExcluded(releasesourcebinding.FieldNeedsResolution)
+	return u
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *ReleaseSourceBindingUpsert) SetUpdatedAt(v time.Time) *ReleaseSourceBindingUpsert {
+	u.Set(releasesourcebinding.FieldUpdatedAt, v)
+	return u
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *ReleaseSourceBindingUpsert) UpdateUpdatedAt() *ReleaseSourceBindingUpsert {
+	u.SetExcluded(releasesourcebinding.FieldUpdatedAt)
+	return u
+}
+
+// UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
+// Using this option is equivalent to using:
+//
+//	client.ReleaseSourceBinding.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(releasesourcebinding.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *ReleaseSourceBindingUpsertOne) UpdateNewValues() *ReleaseSourceBindingUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		if _, exists := u.create.mutation.ID(); exists {
+			s.SetIgnore(releasesourcebinding.FieldID)
+		}
+		if _, exists := u.create.mutation.OrganizationID(); exists {
+			s.SetIgnore(releasesourcebinding.FieldOrganizationID)
+		}
+		if _, exists := u.create.mutation.SourceAppID(); exists {
+			s.SetIgnore(releasesourcebinding.FieldSourceAppID)
+		}
+		if _, exists := u.create.mutation.Provider(); exists {
+			s.SetIgnore(releasesourcebinding.FieldProvider)
+		}
+		if _, exists := u.create.mutation.ObjectKind(); exists {
+			s.SetIgnore(releasesourcebinding.FieldObjectKind)
+		}
+		if _, exists := u.create.mutation.RepositoryID(); exists {
+			s.SetIgnore(releasesourcebinding.FieldRepositoryID)
+		}
+		if _, exists := u.create.mutation.ProviderObjectID(); exists {
+			s.SetIgnore(releasesourcebinding.FieldProviderObjectID)
+		}
+		if _, exists := u.create.mutation.CreatedAt(); exists {
+			s.SetIgnore(releasesourcebinding.FieldCreatedAt)
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.ReleaseSourceBinding.Create().
+//	    OnConflict(sql.ResolveWithIgnore()).
+//	    Exec(ctx)
+func (u *ReleaseSourceBindingUpsertOne) Ignore() *ReleaseSourceBindingUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *ReleaseSourceBindingUpsertOne) DoNothing() *ReleaseSourceBindingUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the ReleaseSourceBindingCreate.OnConflict
+// documentation for more info.
+func (u *ReleaseSourceBindingUpsertOne) Update(set func(*ReleaseSourceBindingUpsert)) *ReleaseSourceBindingUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&ReleaseSourceBindingUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetCanonicalReleaseID sets the "canonical_release_id" field.
+func (u *ReleaseSourceBindingUpsertOne) SetCanonicalReleaseID(v string) *ReleaseSourceBindingUpsertOne {
+	return u.Update(func(s *ReleaseSourceBindingUpsert) {
+		s.SetCanonicalReleaseID(v)
+	})
+}
+
+// UpdateCanonicalReleaseID sets the "canonical_release_id" field to the value that was provided on create.
+func (u *ReleaseSourceBindingUpsertOne) UpdateCanonicalReleaseID() *ReleaseSourceBindingUpsertOne {
+	return u.Update(func(s *ReleaseSourceBindingUpsert) {
+		s.UpdateCanonicalReleaseID()
+	})
+}
+
+// ClearCanonicalReleaseID clears the value of the "canonical_release_id" field.
+func (u *ReleaseSourceBindingUpsertOne) ClearCanonicalReleaseID() *ReleaseSourceBindingUpsertOne {
+	return u.Update(func(s *ReleaseSourceBindingUpsert) {
+		s.ClearCanonicalReleaseID()
+	})
+}
+
+// SetLastEventSequence sets the "last_event_sequence" field.
+func (u *ReleaseSourceBindingUpsertOne) SetLastEventSequence(v int64) *ReleaseSourceBindingUpsertOne {
+	return u.Update(func(s *ReleaseSourceBindingUpsert) {
+		s.SetLastEventSequence(v)
+	})
+}
+
+// AddLastEventSequence adds v to the "last_event_sequence" field.
+func (u *ReleaseSourceBindingUpsertOne) AddLastEventSequence(v int64) *ReleaseSourceBindingUpsertOne {
+	return u.Update(func(s *ReleaseSourceBindingUpsert) {
+		s.AddLastEventSequence(v)
+	})
+}
+
+// UpdateLastEventSequence sets the "last_event_sequence" field to the value that was provided on create.
+func (u *ReleaseSourceBindingUpsertOne) UpdateLastEventSequence() *ReleaseSourceBindingUpsertOne {
+	return u.Update(func(s *ReleaseSourceBindingUpsert) {
+		s.UpdateLastEventSequence()
+	})
+}
+
+// SetChangeSequence sets the "change_sequence" field.
+func (u *ReleaseSourceBindingUpsertOne) SetChangeSequence(v int64) *ReleaseSourceBindingUpsertOne {
+	return u.Update(func(s *ReleaseSourceBindingUpsert) {
+		s.SetChangeSequence(v)
+	})
+}
+
+// AddChangeSequence adds v to the "change_sequence" field.
+func (u *ReleaseSourceBindingUpsertOne) AddChangeSequence(v int64) *ReleaseSourceBindingUpsertOne {
+	return u.Update(func(s *ReleaseSourceBindingUpsert) {
+		s.AddChangeSequence(v)
+	})
+}
+
+// UpdateChangeSequence sets the "change_sequence" field to the value that was provided on create.
+func (u *ReleaseSourceBindingUpsertOne) UpdateChangeSequence() *ReleaseSourceBindingUpsertOne {
+	return u.Update(func(s *ReleaseSourceBindingUpsert) {
+		s.UpdateChangeSequence()
+	})
+}
+
+// SetCurrentObservationID sets the "current_observation_id" field.
+func (u *ReleaseSourceBindingUpsertOne) SetCurrentObservationID(v string) *ReleaseSourceBindingUpsertOne {
+	return u.Update(func(s *ReleaseSourceBindingUpsert) {
+		s.SetCurrentObservationID(v)
+	})
+}
+
+// UpdateCurrentObservationID sets the "current_observation_id" field to the value that was provided on create.
+func (u *ReleaseSourceBindingUpsertOne) UpdateCurrentObservationID() *ReleaseSourceBindingUpsertOne {
+	return u.Update(func(s *ReleaseSourceBindingUpsert) {
+		s.UpdateCurrentObservationID()
+	})
+}
+
+// ClearCurrentObservationID clears the value of the "current_observation_id" field.
+func (u *ReleaseSourceBindingUpsertOne) ClearCurrentObservationID() *ReleaseSourceBindingUpsertOne {
+	return u.Update(func(s *ReleaseSourceBindingUpsert) {
+		s.ClearCurrentObservationID()
+	})
+}
+
+// SetSelectedObservationID sets the "selected_observation_id" field.
+func (u *ReleaseSourceBindingUpsertOne) SetSelectedObservationID(v string) *ReleaseSourceBindingUpsertOne {
+	return u.Update(func(s *ReleaseSourceBindingUpsert) {
+		s.SetSelectedObservationID(v)
+	})
+}
+
+// UpdateSelectedObservationID sets the "selected_observation_id" field to the value that was provided on create.
+func (u *ReleaseSourceBindingUpsertOne) UpdateSelectedObservationID() *ReleaseSourceBindingUpsertOne {
+	return u.Update(func(s *ReleaseSourceBindingUpsert) {
+		s.UpdateSelectedObservationID()
+	})
+}
+
+// ClearSelectedObservationID clears the value of the "selected_observation_id" field.
+func (u *ReleaseSourceBindingUpsertOne) ClearSelectedObservationID() *ReleaseSourceBindingUpsertOne {
+	return u.Update(func(s *ReleaseSourceBindingUpsert) {
+		s.ClearSelectedObservationID()
+	})
+}
+
+// SetSelectedChangeSequence sets the "selected_change_sequence" field.
+func (u *ReleaseSourceBindingUpsertOne) SetSelectedChangeSequence(v int64) *ReleaseSourceBindingUpsertOne {
+	return u.Update(func(s *ReleaseSourceBindingUpsert) {
+		s.SetSelectedChangeSequence(v)
+	})
+}
+
+// AddSelectedChangeSequence adds v to the "selected_change_sequence" field.
+func (u *ReleaseSourceBindingUpsertOne) AddSelectedChangeSequence(v int64) *ReleaseSourceBindingUpsertOne {
+	return u.Update(func(s *ReleaseSourceBindingUpsert) {
+		s.AddSelectedChangeSequence(v)
+	})
+}
+
+// UpdateSelectedChangeSequence sets the "selected_change_sequence" field to the value that was provided on create.
+func (u *ReleaseSourceBindingUpsertOne) UpdateSelectedChangeSequence() *ReleaseSourceBindingUpsertOne {
+	return u.Update(func(s *ReleaseSourceBindingUpsert) {
+		s.UpdateSelectedChangeSequence()
+	})
+}
+
+// SetNeedsResolution sets the "needs_resolution" field.
+func (u *ReleaseSourceBindingUpsertOne) SetNeedsResolution(v bool) *ReleaseSourceBindingUpsertOne {
+	return u.Update(func(s *ReleaseSourceBindingUpsert) {
+		s.SetNeedsResolution(v)
+	})
+}
+
+// UpdateNeedsResolution sets the "needs_resolution" field to the value that was provided on create.
+func (u *ReleaseSourceBindingUpsertOne) UpdateNeedsResolution() *ReleaseSourceBindingUpsertOne {
+	return u.Update(func(s *ReleaseSourceBindingUpsert) {
+		s.UpdateNeedsResolution()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *ReleaseSourceBindingUpsertOne) SetUpdatedAt(v time.Time) *ReleaseSourceBindingUpsertOne {
+	return u.Update(func(s *ReleaseSourceBindingUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *ReleaseSourceBindingUpsertOne) UpdateUpdatedAt() *ReleaseSourceBindingUpsertOne {
+	return u.Update(func(s *ReleaseSourceBindingUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *ReleaseSourceBindingUpsertOne) Exec(ctx context.Context) error {
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for ReleaseSourceBindingCreate.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *ReleaseSourceBindingUpsertOne) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// Exec executes the UPSERT query and returns the inserted/updated ID.
+func (u *ReleaseSourceBindingUpsertOne) ID(ctx context.Context) (id string, err error) {
+	if u.create.driver.Dialect() == dialect.MySQL {
+		// In case of "ON CONFLICT", there is no way to get back non-numeric ID
+		// fields from the database since MySQL does not support the RETURNING clause.
+		return id, errors.New("ent: ReleaseSourceBindingUpsertOne.ID is not supported by MySQL driver. Use ReleaseSourceBindingUpsertOne.Exec instead")
+	}
+	node, err := u.create.Save(ctx)
+	if err != nil {
+		return id, err
+	}
+	return node.ID, nil
+}
+
+// IDX is like ID, but panics if an error occurs.
+func (u *ReleaseSourceBindingUpsertOne) IDX(ctx context.Context) string {
+	id, err := u.ID(ctx)
+	if err != nil {
+		panic(err)
+	}
+	return id
+}
+
 // ReleaseSourceBindingCreateBulk is the builder for creating many ReleaseSourceBinding entities in bulk.
 type ReleaseSourceBindingCreateBulk struct {
 	config
 	err      error
 	builders []*ReleaseSourceBindingCreate
+	conflict []sql.ConflictOption
 }
 
 // Save creates the ReleaseSourceBinding entities in the database.
@@ -454,6 +910,7 @@ func (_c *ReleaseSourceBindingCreateBulk) Save(ctx context.Context) ([]*ReleaseS
 					_, err = mutators[i+1].Mutate(root, _c.builders[i+1].mutation)
 				} else {
 					spec := &sqlgraph.BatchCreateSpec{Nodes: specs}
+					spec.OnConflict = _c.conflict
 					// Invoke the actual operation on the latest mutation in the chain.
 					if err = sqlgraph.BatchCreate(ctx, _c.driver, spec); err != nil {
 						if sqlgraph.IsConstraintError(err) {
@@ -500,6 +957,295 @@ func (_c *ReleaseSourceBindingCreateBulk) Exec(ctx context.Context) error {
 // ExecX is like Exec, but panics if an error occurs.
 func (_c *ReleaseSourceBindingCreateBulk) ExecX(ctx context.Context) {
 	if err := _c.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.ReleaseSourceBinding.CreateBulk(builders...).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.ReleaseSourceBindingUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *ReleaseSourceBindingCreateBulk) OnConflict(opts ...sql.ConflictOption) *ReleaseSourceBindingUpsertBulk {
+	_c.conflict = opts
+	return &ReleaseSourceBindingUpsertBulk{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.ReleaseSourceBinding.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *ReleaseSourceBindingCreateBulk) OnConflictColumns(columns ...string) *ReleaseSourceBindingUpsertBulk {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &ReleaseSourceBindingUpsertBulk{
+		create: _c,
+	}
+}
+
+// ReleaseSourceBindingUpsertBulk is the builder for "upsert"-ing
+// a bulk of ReleaseSourceBinding nodes.
+type ReleaseSourceBindingUpsertBulk struct {
+	create *ReleaseSourceBindingCreateBulk
+}
+
+// UpdateNewValues updates the mutable fields using the new values that
+// were set on create. Using this option is equivalent to using:
+//
+//	client.ReleaseSourceBinding.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(releasesourcebinding.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *ReleaseSourceBindingUpsertBulk) UpdateNewValues() *ReleaseSourceBindingUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		for _, b := range u.create.builders {
+			if _, exists := b.mutation.ID(); exists {
+				s.SetIgnore(releasesourcebinding.FieldID)
+			}
+			if _, exists := b.mutation.OrganizationID(); exists {
+				s.SetIgnore(releasesourcebinding.FieldOrganizationID)
+			}
+			if _, exists := b.mutation.SourceAppID(); exists {
+				s.SetIgnore(releasesourcebinding.FieldSourceAppID)
+			}
+			if _, exists := b.mutation.Provider(); exists {
+				s.SetIgnore(releasesourcebinding.FieldProvider)
+			}
+			if _, exists := b.mutation.ObjectKind(); exists {
+				s.SetIgnore(releasesourcebinding.FieldObjectKind)
+			}
+			if _, exists := b.mutation.RepositoryID(); exists {
+				s.SetIgnore(releasesourcebinding.FieldRepositoryID)
+			}
+			if _, exists := b.mutation.ProviderObjectID(); exists {
+				s.SetIgnore(releasesourcebinding.FieldProviderObjectID)
+			}
+			if _, exists := b.mutation.CreatedAt(); exists {
+				s.SetIgnore(releasesourcebinding.FieldCreatedAt)
+			}
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.ReleaseSourceBinding.Create().
+//		OnConflict(sql.ResolveWithIgnore()).
+//		Exec(ctx)
+func (u *ReleaseSourceBindingUpsertBulk) Ignore() *ReleaseSourceBindingUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *ReleaseSourceBindingUpsertBulk) DoNothing() *ReleaseSourceBindingUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the ReleaseSourceBindingCreateBulk.OnConflict
+// documentation for more info.
+func (u *ReleaseSourceBindingUpsertBulk) Update(set func(*ReleaseSourceBindingUpsert)) *ReleaseSourceBindingUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&ReleaseSourceBindingUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetCanonicalReleaseID sets the "canonical_release_id" field.
+func (u *ReleaseSourceBindingUpsertBulk) SetCanonicalReleaseID(v string) *ReleaseSourceBindingUpsertBulk {
+	return u.Update(func(s *ReleaseSourceBindingUpsert) {
+		s.SetCanonicalReleaseID(v)
+	})
+}
+
+// UpdateCanonicalReleaseID sets the "canonical_release_id" field to the value that was provided on create.
+func (u *ReleaseSourceBindingUpsertBulk) UpdateCanonicalReleaseID() *ReleaseSourceBindingUpsertBulk {
+	return u.Update(func(s *ReleaseSourceBindingUpsert) {
+		s.UpdateCanonicalReleaseID()
+	})
+}
+
+// ClearCanonicalReleaseID clears the value of the "canonical_release_id" field.
+func (u *ReleaseSourceBindingUpsertBulk) ClearCanonicalReleaseID() *ReleaseSourceBindingUpsertBulk {
+	return u.Update(func(s *ReleaseSourceBindingUpsert) {
+		s.ClearCanonicalReleaseID()
+	})
+}
+
+// SetLastEventSequence sets the "last_event_sequence" field.
+func (u *ReleaseSourceBindingUpsertBulk) SetLastEventSequence(v int64) *ReleaseSourceBindingUpsertBulk {
+	return u.Update(func(s *ReleaseSourceBindingUpsert) {
+		s.SetLastEventSequence(v)
+	})
+}
+
+// AddLastEventSequence adds v to the "last_event_sequence" field.
+func (u *ReleaseSourceBindingUpsertBulk) AddLastEventSequence(v int64) *ReleaseSourceBindingUpsertBulk {
+	return u.Update(func(s *ReleaseSourceBindingUpsert) {
+		s.AddLastEventSequence(v)
+	})
+}
+
+// UpdateLastEventSequence sets the "last_event_sequence" field to the value that was provided on create.
+func (u *ReleaseSourceBindingUpsertBulk) UpdateLastEventSequence() *ReleaseSourceBindingUpsertBulk {
+	return u.Update(func(s *ReleaseSourceBindingUpsert) {
+		s.UpdateLastEventSequence()
+	})
+}
+
+// SetChangeSequence sets the "change_sequence" field.
+func (u *ReleaseSourceBindingUpsertBulk) SetChangeSequence(v int64) *ReleaseSourceBindingUpsertBulk {
+	return u.Update(func(s *ReleaseSourceBindingUpsert) {
+		s.SetChangeSequence(v)
+	})
+}
+
+// AddChangeSequence adds v to the "change_sequence" field.
+func (u *ReleaseSourceBindingUpsertBulk) AddChangeSequence(v int64) *ReleaseSourceBindingUpsertBulk {
+	return u.Update(func(s *ReleaseSourceBindingUpsert) {
+		s.AddChangeSequence(v)
+	})
+}
+
+// UpdateChangeSequence sets the "change_sequence" field to the value that was provided on create.
+func (u *ReleaseSourceBindingUpsertBulk) UpdateChangeSequence() *ReleaseSourceBindingUpsertBulk {
+	return u.Update(func(s *ReleaseSourceBindingUpsert) {
+		s.UpdateChangeSequence()
+	})
+}
+
+// SetCurrentObservationID sets the "current_observation_id" field.
+func (u *ReleaseSourceBindingUpsertBulk) SetCurrentObservationID(v string) *ReleaseSourceBindingUpsertBulk {
+	return u.Update(func(s *ReleaseSourceBindingUpsert) {
+		s.SetCurrentObservationID(v)
+	})
+}
+
+// UpdateCurrentObservationID sets the "current_observation_id" field to the value that was provided on create.
+func (u *ReleaseSourceBindingUpsertBulk) UpdateCurrentObservationID() *ReleaseSourceBindingUpsertBulk {
+	return u.Update(func(s *ReleaseSourceBindingUpsert) {
+		s.UpdateCurrentObservationID()
+	})
+}
+
+// ClearCurrentObservationID clears the value of the "current_observation_id" field.
+func (u *ReleaseSourceBindingUpsertBulk) ClearCurrentObservationID() *ReleaseSourceBindingUpsertBulk {
+	return u.Update(func(s *ReleaseSourceBindingUpsert) {
+		s.ClearCurrentObservationID()
+	})
+}
+
+// SetSelectedObservationID sets the "selected_observation_id" field.
+func (u *ReleaseSourceBindingUpsertBulk) SetSelectedObservationID(v string) *ReleaseSourceBindingUpsertBulk {
+	return u.Update(func(s *ReleaseSourceBindingUpsert) {
+		s.SetSelectedObservationID(v)
+	})
+}
+
+// UpdateSelectedObservationID sets the "selected_observation_id" field to the value that was provided on create.
+func (u *ReleaseSourceBindingUpsertBulk) UpdateSelectedObservationID() *ReleaseSourceBindingUpsertBulk {
+	return u.Update(func(s *ReleaseSourceBindingUpsert) {
+		s.UpdateSelectedObservationID()
+	})
+}
+
+// ClearSelectedObservationID clears the value of the "selected_observation_id" field.
+func (u *ReleaseSourceBindingUpsertBulk) ClearSelectedObservationID() *ReleaseSourceBindingUpsertBulk {
+	return u.Update(func(s *ReleaseSourceBindingUpsert) {
+		s.ClearSelectedObservationID()
+	})
+}
+
+// SetSelectedChangeSequence sets the "selected_change_sequence" field.
+func (u *ReleaseSourceBindingUpsertBulk) SetSelectedChangeSequence(v int64) *ReleaseSourceBindingUpsertBulk {
+	return u.Update(func(s *ReleaseSourceBindingUpsert) {
+		s.SetSelectedChangeSequence(v)
+	})
+}
+
+// AddSelectedChangeSequence adds v to the "selected_change_sequence" field.
+func (u *ReleaseSourceBindingUpsertBulk) AddSelectedChangeSequence(v int64) *ReleaseSourceBindingUpsertBulk {
+	return u.Update(func(s *ReleaseSourceBindingUpsert) {
+		s.AddSelectedChangeSequence(v)
+	})
+}
+
+// UpdateSelectedChangeSequence sets the "selected_change_sequence" field to the value that was provided on create.
+func (u *ReleaseSourceBindingUpsertBulk) UpdateSelectedChangeSequence() *ReleaseSourceBindingUpsertBulk {
+	return u.Update(func(s *ReleaseSourceBindingUpsert) {
+		s.UpdateSelectedChangeSequence()
+	})
+}
+
+// SetNeedsResolution sets the "needs_resolution" field.
+func (u *ReleaseSourceBindingUpsertBulk) SetNeedsResolution(v bool) *ReleaseSourceBindingUpsertBulk {
+	return u.Update(func(s *ReleaseSourceBindingUpsert) {
+		s.SetNeedsResolution(v)
+	})
+}
+
+// UpdateNeedsResolution sets the "needs_resolution" field to the value that was provided on create.
+func (u *ReleaseSourceBindingUpsertBulk) UpdateNeedsResolution() *ReleaseSourceBindingUpsertBulk {
+	return u.Update(func(s *ReleaseSourceBindingUpsert) {
+		s.UpdateNeedsResolution()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *ReleaseSourceBindingUpsertBulk) SetUpdatedAt(v time.Time) *ReleaseSourceBindingUpsertBulk {
+	return u.Update(func(s *ReleaseSourceBindingUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *ReleaseSourceBindingUpsertBulk) UpdateUpdatedAt() *ReleaseSourceBindingUpsertBulk {
+	return u.Update(func(s *ReleaseSourceBindingUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *ReleaseSourceBindingUpsertBulk) Exec(ctx context.Context) error {
+	if u.create.err != nil {
+		return u.create.err
+	}
+	for i, b := range u.create.builders {
+		if len(b.conflict) != 0 {
+			return fmt.Errorf("ent: OnConflict was set for builder %d. Set it on the ReleaseSourceBindingCreateBulk instead", i)
+		}
+	}
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for ReleaseSourceBindingCreateBulk.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *ReleaseSourceBindingUpsertBulk) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
 		panic(err)
 	}
 }
