@@ -208,8 +208,11 @@ function DayList({ children, ids }: { children: React.ReactNode; ids: string }) 
           onClick={() => {
             const element = list.current
             if (!element) return
-            // Focus moves to the first revealed card: this button goes once nothing is below.
-            belowFold(element)[0]?.focus({ preventScroll: true })
+            // Focus moves to the first revealed card button: this button goes once nothing is below.
+            const first = belowFold(element)[0]
+            ;(first?.querySelector<HTMLElement>('button, a[href]') ?? first)?.focus({
+              preventScroll: true,
+            })
             element.scrollBy({
               behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches
                 ? 'auto'

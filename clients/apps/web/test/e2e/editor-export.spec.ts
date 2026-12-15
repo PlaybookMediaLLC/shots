@@ -131,12 +131,14 @@ test(
     await page.getByRole('button', { exact: true, name: 'Export' }).click()
     await page.getByRole('button', { exact: true, name: 'PNG' }).click()
     await page.getByRole('button', { exact: true, name: 'Use in post' }).click()
-    // Converges onto the exact same Publish menu as the header Publish button (no Prepare post modal).
+    // Converges onto the canonical 1-click Publish side-sheet for a single still PNG
+    // (zero Prepare post modal, zero extra publish-menu confirmation popover).
     await expect(page.getByRole('dialog', { name: 'Prepare post' })).toHaveCount(0)
-    const publishMenu = page.getByTestId('publish-menu')
-    await expect(publishMenu).toBeVisible()
-    await publishMenu.getByRole('button', { exact: true, name: 'Open Publish' }).click()
-    await page.waitForURL((url) => /^\/publish\/[a-z0-9]+$/.test(url.pathname), { timeout: 90_000 })
+    await expect(page.getByTestId('publish-menu')).toHaveCount(0)
+    const workspace = page.getByTestId('publish-workspace')
+    await expect(workspace).toBeVisible({ timeout: 60_000 })
+    await expect(workspace).toHaveAttribute('data-layout', 'side-sheet')
+    await page.waitForURL((url) => /^\/publish\/[^/]+$/.test(url.pathname), { timeout: 90_000 })
     await expect(page.getByTestId('media-strip-item')).toHaveCount(1, { timeout: 60_000 })
     await expect(
       page.getByRole('textbox', { name: 'Draft body' }).locator('img[src*="/api/v1/assets/"]')
