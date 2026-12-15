@@ -10,7 +10,7 @@ import { notFound } from 'next/navigation'
 import { z } from 'zod'
 import { requireCampaignPageAccess } from '../page-access'
 
-export const metadata: Metadata = { title: 'New campaign' }
+export const metadata: Metadata = { title: 'New campaign · Campaigns' }
 
 type NewCampaignPageProps = {
   params: Promise<{ locale: string }>

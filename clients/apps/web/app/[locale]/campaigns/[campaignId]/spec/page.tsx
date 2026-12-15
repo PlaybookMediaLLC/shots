@@ -11,7 +11,7 @@ import { getReleaseSpecs, getSpecById } from '@/lib/launch/store'
 import { getCampaign } from '@/lib/tenant/campaigns'
 import { requireCampaignPageAccess } from '../../page-access'
 
-export const metadata: Metadata = { title: 'Campaign spec' }
+export const metadata: Metadata = { title: 'Spec · Campaigns' }
 
 type SpecPageProps = {
   params: Promise<{ campaignId: string; locale: string }>

@@ -10,6 +10,7 @@ import { ButtonLink } from '@/components/platform-shell/ButtonLink'
 import { AssistantPageContext } from '@/components/assistant/AssistantProvider'
 import { CampaignStatusPill } from '@/components/campaigns/CampaignStatusPill'
 import { PlatformShell } from '@/components/platform-shell/PlatformShell'
+import { ShellBreadcrumb } from '@/components/platform-shell/ShellBreadcrumb'
 import { Group, Page, Pill, type PillTone, Row, Section } from '@/components/platform-ui'
 import { Disclosure, DisclosureContent, DisclosureTrigger } from '@/components/ui/disclosure'
 import { MediaThumb } from '@/components/write/composer/media-thumb'
@@ -110,6 +111,14 @@ export default async function ReleasePage({
         facts={[`A release, status ${status.label}. Its evidence and approvals are decided on this page.`]}
       />
       <Page
+        breadcrumb={
+          <ShellBreadcrumb
+            items={[
+              { href: '/campaigns/releases', label: 'Releases' },
+              { label: release.title },
+            ]}
+          />
+        }
         title={release.title}
         width="md"
         description={
