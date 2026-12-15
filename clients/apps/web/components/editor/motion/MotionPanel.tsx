@@ -19,6 +19,11 @@ import {
   setScroll,
   updateKeyframe,
 } from '@/lib/animation/motion-commands'
+import {
+  applyMotionPreset,
+  MOTION_PRESETS,
+  type MotionPresetId,
+} from '@/lib/animation/motion-presets'
 import { findTrack, revealUnits, trackValueAt } from '@/lib/animation/motion-evaluate'
 import {
   type LayerProperty,
@@ -37,7 +42,7 @@ import {
   targetLabel,
 } from '@/lib/animation/motion-targets'
 import { useEditorSelection } from '@/lib/editor/selection'
-import { useImageStore } from '@/lib/store'
+import { useImageStore, withHistoryStep } from '@/lib/store'
 import { useMotionUI } from '@/lib/store/motion-ui'
 import { usePlaybackStore } from '@/lib/store/playback'
 import { cn } from '@/lib/utils'
@@ -48,9 +53,9 @@ import { Button } from '@/components/ui/button'
 
 /**
  * The Motion tab's own sections: keyframes for the selected layer, the
- * selected keyframe with its easing curve, text reveals, scroll-through,
- * audio, and captions. Every control edits the design through a motion
- * command; the canvas shows the result at the playhead.
+ * selected keyframe with its easing curve, quick motion presets, text reveals,
+ * scroll-through, audio, and captions. Every control edits the design through
+ * a motion command; the canvas shows the result at the playhead.
  */
 export function MotionPanel() {
   const selection = useEditorSelection()
@@ -62,6 +67,7 @@ export function MotionPanel() {
   )
   return (
     <div className="space-y-1" data-keep-selection="" data-motion-panel="">
+      <MotionPresetsSection target={target} />
       <KeyframesSection target={target} />
       <SelectedKeyframeSection />
       {target?.kind === 'text' ? <TextRevealSection textId={target.id} /> : null}
@@ -71,6 +77,48 @@ export function MotionPanel() {
       <AudioSection />
       <CaptionsSection />
     </div>
+  )
+}
+
+function MotionPresetsSection({ target }: { target: MotionTarget | null }) {
+  const updateMotion = useImageStore((state) => state.updateMotion)
+  const setShowTimeline = useImageStore((state) => state.setShowTimeline)
+  const effectiveTarget: MotionTarget = target ?? { kind: 'image' }
+
+  const handleApply = (presetId: MotionPresetId) => {
+    const startTime = usePlaybackStore.getState().playhead
+    withHistoryStep(() => {
+      updateMotion((motion) => applyMotionPreset(motion, effectiveTarget, presetId, startTime))
+    })
+    setShowTimeline(true)
+  }
+
+  return (
+    <SectionWrapper defaultOpen={false} title="Motion presets">
+      <div className="space-y-2">
+        <p className="text-[0.6875rem] leading-snug text-muted-foreground">
+          Add editable keyframes at the playhead for the selected layer.
+        </p>
+        <div className="grid grid-cols-2 gap-1.5">
+          {MOTION_PRESETS.map((preset) => (
+            <Button
+              key={preset.id}
+              variant="custom"
+              size={null}
+              type="button"
+              title={preset.description}
+              onClick={() => handleApply(preset.id)}
+              className="min-h-8 rounded-md border border-foreground/10 bg-foreground/[0.03] px-2.5 py-1.5 text-left transition-colors hover:border-foreground/20 hover:bg-foreground/[0.06]"
+            >
+              <span className="block text-xs font-medium text-foreground">{preset.label}</span>
+              <span className="block text-[0.625rem] text-muted-foreground">
+                {(preset.durationMs / 1000).toFixed(1)}s
+              </span>
+            </Button>
+          ))}
+        </div>
+      </div>
+    </SectionWrapper>
   )
 }
 

@@ -129,6 +129,7 @@ export function BrandSection({ defaultOpen = true }: { defaultOpen?: boolean } =
             </Button>
           ) : null
         }
+        badge="Workspace Brand"
         onOpenChange={setOpen}
         open={open}
         title="Visual brand kits"

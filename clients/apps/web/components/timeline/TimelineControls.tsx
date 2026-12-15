@@ -9,8 +9,10 @@ import { PlusIcon as Add01Icon } from '@phosphor-icons/react/dist/ssr/Plus'
 import { XIcon as Cancel01Icon } from '@phosphor-icons/react/dist/ssr/X'
 import { ClockIcon as Time02Icon } from '@phosphor-icons/react/dist/ssr/Clock'
 import { TrashIcon as Delete02Icon } from '@phosphor-icons/react/dist/ssr/Trash';
-import { useImageStore } from '@/lib/store';
+import { emptyMotion, hasMotionContent } from '@/lib/animation/motion-schema';
+import { useImageStore, withHistoryStep } from '@/lib/store';
 import { useShallow } from 'zustand/react/shallow';
+import { useMotionUI } from '@/lib/store/motion-ui';
 import { usePlaybackStore } from '@/lib/store/playback';
 import { Slider } from '@/components/ui/slider'
 import { cn } from '@/lib/utils';
@@ -35,6 +37,8 @@ export function TimelineControls({ onAddAnimation, onClose }: TimelineControlsPr
     setTimelineDuration,
     clearAnimationClips,
     animationClips,
+    motion,
+    updateMotion,
   } = useImageStore(
     useShallow((state) => ({
       timeline: state.timeline,
@@ -42,6 +46,8 @@ export function TimelineControls({ onAddAnimation, onClose }: TimelineControlsPr
       setTimelineDuration: state.setTimelineDuration,
       clearAnimationClips: state.clearAnimationClips,
       animationClips: state.animationClips,
+      motion: state.motion,
+      updateMotion: state.updateMotion,
     }))
   );
 
@@ -51,7 +57,14 @@ export function TimelineControls({ onAddAnimation, onClose }: TimelineControlsPr
   const togglePlayback = usePlaybackStore((state) => state.toggle);
 
   const handleToggleLoop = () => setTimeline({ isLooping: !isLooping });
-  const hasAnimations = animationClips.length > 0;
+  const hasAnimations = hasMotionContent(motion) || animationClips.length > 0;
+  const handleClearAll = () => {
+    withHistoryStep(() => {
+      if (animationClips.length > 0) clearAnimationClips();
+      if (hasMotionContent(motion)) updateMotion(() => emptyMotion());
+    });
+    useMotionUI.getState().selectKeyframe(null);
+  };
   const durationSeconds = duration / 1000;
   const durationLabel = Number.isInteger(durationSeconds)
     ? durationSeconds.toString()
@@ -144,7 +157,7 @@ export function TimelineControls({ onAddAnimation, onClose }: TimelineControlsPr
         {hasAnimations ? (
           <Button variant="custom" size={null}
             type="button"
-            onClick={clearAnimationClips}
+            onClick={handleClearAll}
             className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-md text-muted-foreground transition-colors duration-150 hover:bg-destructive/10 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/40"
             title="Clear animations"
             aria-label="Clear animations"

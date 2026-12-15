@@ -548,3 +548,28 @@ test('multi-keyframe edits avoid unselected collisions, handle right-anchor reti
   ])
   useMotionUI.getState().selectKeyframe(null)
 })
+
+test('unified motion presets populate standard state.motion tracks with finite keyframes', async () => {
+  const { applyMotionPreset, MOTION_PRESETS } = await import('../lib/animation/motion-presets')
+  const { hasMotionContent } = await import('../lib/animation/motion-schema')
+
+  assert.equal(new Set(MOTION_PRESETS.map((preset) => preset.id)).size, MOTION_PRESETS.length)
+  const target = { kind: 'image' } as const
+
+  for (const preset of MOTION_PRESETS) {
+    const startMs = 250
+    const next = applyMotionPreset(emptyMotion(), target, preset.id, startMs)
+    assert.equal(hasMotionContent(next), true, preset.id)
+    assert.ok(next.layerTracks.length >= 1, preset.id)
+    for (const track of next.layerTracks) {
+      assert.deepEqual(track.target, target)
+      assert.ok(track.keyframes.length >= 2)
+      assert.equal(track.keyframes[0]!.time, startMs)
+      assert.ok(track.keyframes.at(-1)!.time <= startMs + preset.durationMs)
+    }
+    for (const time of [0, startMs, startMs + preset.durationMs / 2, startMs + preset.durationMs]) {
+      const evaluated = layerMotionAt(next.layerTracks, target, time)
+      assert.ok(Object.values(evaluated).every(Number.isFinite), preset.id)
+    }
+  }
+})

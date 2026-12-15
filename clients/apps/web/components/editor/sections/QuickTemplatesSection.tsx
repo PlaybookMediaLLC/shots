@@ -2,7 +2,7 @@
 
 import * as React from "react";
 import { MagicWandIcon as MagicWand01Icon } from "@phosphor-icons/react/dist/ssr/MagicWand";
-import { useImageStore } from "@/lib/store";
+import { useImageStore, withHistoryStep } from "@/lib/store";
 import { toast } from "sonner";
 import { Button } from '@/components/ui/button'
 import { SectionWrapper } from "./SectionWrapper";
@@ -26,7 +26,7 @@ export const predefinedPresets = [
   },
   {
     id: "social-twitter",
-    name: "Twitter/X Post",
+    name: "X post",
     hint: "16:9 · Clean",
     apply: () => {
       const store = useImageStore.getState();
@@ -89,7 +89,7 @@ export const predefinedPresets = [
   },
   {
     id: "vibrant-gradient",
-    name: "Vibrant Gradient",
+    name: "Vibrant Glass",
     hint: "4:5 · Gradient",
     apply: () => {
       const store = useImageStore.getState();
@@ -97,17 +97,52 @@ export const predefinedPresets = [
       store.setImageBorder({ ...useImageStore.getInitialState().imageBorder, opacity: 1 });
       store.setImageStylePreset("glass-light");
       store.setAspectRatio("4_5");
-      store.setImageBorder({ enabled: true, type: "glass-light", width: 1, padding: 1, opacity: 0.2 });
+      store.setImageBorder({ enabled: true, type: "glass-light", width: 1, padding: 1, opacity: 0.25 });
       store.setImageShadow({ enabled: true, blur: 30, offsetX: 0, offsetY: 12, spread: 5, color: "rgba(0,0,0,0.5)", opacity: 0.4 });
       store.setBorderRadius(18);
-      store.setBackgroundConfig({ type: "gradient", value: "linear-gradient(135deg, #d946ef, #06b6d4)", opacity: 1 });
+      store.setBackgroundConfig({ type: "gradient", value: "cyan_magenta", opacity: 1 });
+    },
+  },
+  {
+    id: "vintage-film",
+    name: "Vintage",
+    hint: "4:3 · Warm film",
+    apply: () => {
+      const store = useImageStore.getState();
+      store.resetImageFilters();
+      store.setImageBorder({ ...useImageStore.getInitialState().imageBorder, opacity: 1 });
+      store.setImageStylePreset("default");
+      store.setAspectRatio("4_3");
+      store.setImageBorder({ enabled: true, type: "photograph", width: 12, color: "#ffffff", padding: 3 });
+      store.setImageShadow({ enabled: true, blur: 25, offsetX: 3, offsetY: 8, spread: 4, color: "rgba(0,0,0,0.5)", opacity: 0.45 });
+      store.setBorderRadius(4);
+      store.setImageFilter("sepia", 40);
+      store.setImageFilter("saturate", 80);
+      store.setBackgroundConfig({ type: "solid", value: "#faf6f0", opacity: 1 });
+    },
+  },
+  {
+    id: "polaroid-photo",
+    name: "Polaroid",
+    hint: "1:1 · Instant photo",
+    apply: () => {
+      const store = useImageStore.getState();
+      store.resetImageFilters();
+      store.setImageBorder({ ...useImageStore.getInitialState().imageBorder, opacity: 1 });
+      store.setImageStylePreset("default");
+      store.setAspectRatio("1_1");
+      store.setImageBorder({ enabled: true, type: "photograph", width: 20, color: "#ffffff", padding: 4, title: "polaroid moment" });
+      store.setImageShadow({ enabled: true, blur: 30, offsetX: 2, offsetY: 10, spread: 4, color: "rgba(0,0,0,0.4)", opacity: 0.5 });
+      store.setBorderRadius(2);
+      store.setImageFilter("contrast", 110);
+      store.setImageFilter("saturate", 105);
     },
   },
 ];
 
 function randomPreset() {
   const preset = predefinedPresets[Math.floor(Math.random() * predefinedPresets.length)];
-  preset.apply();
+  withHistoryStep(preset.apply);
   return preset;
 }
 
@@ -128,7 +163,7 @@ export function QuickTemplatesSection({
 
   return (
     <SectionWrapper
-      title="Quick Presets"
+      title="Templates & Looks"
       defaultOpen={defaultOpen}
       action={
         showTemplatesAction ? (
@@ -156,7 +191,7 @@ export function QuickTemplatesSection({
               size={null}
               key={preset.id}
               type="button"
-              onClick={preset.apply}
+              onClick={() => withHistoryStep(preset.apply)}
               className="min-h-8 px-2.5 py-2 rounded-lg border border-border/30 hover:border-border/60 hover:bg-accent/50 transition-all text-left active:scale-[0.98]"
             >
               <p className="text-xs font-medium text-foreground leading-snug">{preset.name}</p>

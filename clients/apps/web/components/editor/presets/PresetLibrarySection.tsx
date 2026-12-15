@@ -220,6 +220,7 @@ export function PresetLibrarySection({
             </Button>
           ) : null
         }
+        badge="Personal Presets"
         onOpenChange={setOpen}
         open={open}
         title="My presets"

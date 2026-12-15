@@ -77,12 +77,18 @@ const TOOLS: { id: AnnotationToolType; label: string; svg: React.ReactNode }[] =
   },
 ];
 
-const BLUR_STYLES: { id: BlurRegionStyle; label: string }[] = [
-  { id: 'mosaic', label: 'Mosaic' },
+export const BLUR_REGION_STYLES: readonly { id: BlurRegionStyle; label: string }[] = [
+  { id: 'mosaic', label: 'Pixelate' },
   { id: 'blur', label: 'Blur' },
 ];
 
-const COLORS = [
+export const BLUR_REGION_STRENGTH = {
+  max: 30,
+  min: 2,
+  step: 1,
+} as const;
+
+export const ANNOTATION_COLORS = [
   { value: '#ef4444', name: 'Red' },
   { value: '#f97316', name: 'Orange' },
   { value: '#eab308', name: 'Yellow' },
@@ -213,7 +219,7 @@ export function AnnotateSection({ defaultOpen = false }: { defaultOpen?: boolean
             <div className="space-y-2">
               <span className="text-xs font-medium text-muted-foreground">Color</span>
               <div className="flex items-center gap-1.5 flex-wrap">
-                {COLORS.map(({ value, name }) => (
+                {ANNOTATION_COLORS.map(({ value, name }) => (
                   <Button variant="custom" size={null}
                     key={value}
                     onClick={() => handleColorChange(value)}
@@ -301,7 +307,7 @@ export function AnnotateSection({ defaultOpen = false }: { defaultOpen?: boolean
                   <SegmentedControl
                     size="sm"
                     ariaLabel={`Region ${index + 1} style`}
-                    options={BLUR_STYLES}
+                    options={[...BLUR_REGION_STYLES]}
                     value={region.style ?? 'blur'}
                     onChange={(style) => updateBlurRegion(region.id, { style: style as BlurRegionStyle })}
                   />
@@ -318,9 +324,10 @@ export function AnnotateSection({ defaultOpen = false }: { defaultOpen?: boolean
                   onValueChange={(v) =>
                     updateBlurRegion(region.id, { blurAmount: v[0] })
                   }
-                  min={2}
-                  max={30}
-                  step={1}
+                  min={BLUR_REGION_STRENGTH.min}
+                  max={BLUR_REGION_STRENGTH.max}
+                  step={BLUR_REGION_STRENGTH.step}
+                  label="Strength"
                   valueDisplay={`${region.blurAmount}px`}
                 />
               </div>
@@ -343,6 +350,171 @@ export function AnnotateSection({ defaultOpen = false }: { defaultOpen?: boolean
             </Button>
           </div>
         )}
+      </div>
+    </SectionWrapper>
+  );
+}
+
+/**
+ * Focused inspector for a selected markup annotation or active drawing tool in
+ * Right > Edit, without duplicating the Left > Design tool picker or blur list.
+ */
+export function AnnotationProperties() {
+  const {
+    annotations,
+    activeAnnotationTool,
+    setActiveAnnotationTool,
+    selectedAnnotationId,
+    setSelectedAnnotationId,
+    annotationDefaults,
+    setAnnotationDefaults,
+    updateAnnotation,
+    removeAnnotation,
+  } = useImageStore(
+    useShallow((state) => ({
+      annotations: state.annotations,
+      activeAnnotationTool: state.activeAnnotationTool,
+      setActiveAnnotationTool: state.setActiveAnnotationTool,
+      selectedAnnotationId: state.selectedAnnotationId,
+      setSelectedAnnotationId: state.setSelectedAnnotationId,
+      annotationDefaults: state.annotationDefaults,
+      setAnnotationDefaults: state.setAnnotationDefaults,
+      updateAnnotation: state.updateAnnotation,
+      removeAnnotation: state.removeAnnotation,
+    }))
+  );
+
+  const selectedAnnotation = selectedAnnotationId
+    ? annotations.find((item) => item.id === selectedAnnotationId) ?? null
+    : null;
+  const currentColor = selectedAnnotation?.strokeColor ?? annotationDefaults.strokeColor;
+  const currentWidth = selectedAnnotation?.strokeWidth ?? annotationDefaults.strokeWidth;
+
+  const handleColorChange = (color: string) => {
+    if (selectedAnnotation) updateAnnotation(selectedAnnotation.id, { strokeColor: color });
+    setAnnotationDefaults({ strokeColor: color });
+  };
+
+  const handleWidthChange = (width: number) => {
+    if (selectedAnnotation) updateAnnotation(selectedAnnotation.id, { strokeWidth: width });
+    setAnnotationDefaults({ strokeWidth: width });
+  };
+
+  return (
+    <SectionWrapper title="Markup Style" defaultOpen>
+      <div className="space-y-3">
+        {activeAnnotationTool === 'blur' && !selectedAnnotation ? (
+          <p className="text-xs leading-relaxed text-muted-foreground">
+            Drag on the canvas to add a blur or pixelate region. Select any region to tune its
+            style and strength here.
+          </p>
+        ) : (
+          <>
+            {activeAnnotationTool && !selectedAnnotation ? (
+              <p className="text-xs text-muted-foreground">
+                Drawing <span className="font-medium capitalize text-foreground">{activeAnnotationTool.replace('-', ' ')}</span>.
+                Choose a tool from Design &gt; Draw &amp; Markup.
+              </p>
+            ) : null}
+            <div className="space-y-2">
+              <span className="text-xs font-medium text-muted-foreground">Color</span>
+              <div className="flex items-center gap-1.5 flex-wrap">
+                {ANNOTATION_COLORS.map(({ value, name }) => (
+                  <Button
+                    variant="custom"
+                    size={null}
+                    key={value}
+                    type="button"
+                    onClick={() => handleColorChange(value)}
+                    title={name}
+                    className={cn(
+                      'w-7 h-7 rounded-full transition-all duration-150 shrink-0',
+                      currentColor === value
+                        ? 'ring-1 ring-foreground/40 ring-offset-2 ring-offset-background scale-110'
+                        : 'hover:scale-110'
+                    )}
+                    style={{
+                      backgroundColor: value,
+                      boxShadow: value === '#ffffff'
+                        ? 'inset 0 0 0 1.5px color-mix(in srgb, var(--foreground) 20%, transparent)'
+                        : '0 1px 2px rgba(0,0,0,0.15)',
+                    }}
+                  />
+                ))}
+                <div className="w-px h-5 bg-foreground/10 mx-0.5" />
+                <Label
+                  title="Pick any color"
+                  className={cn(
+                    'relative flex h-7 w-7 shrink-0 cursor-pointer items-center justify-center overflow-hidden rounded-full',
+                    'border border-foreground/20 bg-foreground/[0.04] text-muted-foreground',
+                    'transition-colors hover:bg-foreground/[0.08] hover:text-foreground'
+                  )}
+                >
+                  <Input
+                    type="color"
+                    value={currentColor}
+                    onChange={(e) => handleColorChange(e.target.value)}
+                    aria-label="Pick any color"
+                    className="absolute inset-0 z-20 cursor-pointer opacity-0"
+                  />
+                  <ColorPickerIcon size={13} className="pointer-events-none relative z-10 mb-0.5" />
+                  <span
+                    aria-hidden
+                    className="pointer-events-none absolute inset-x-0 bottom-0 z-10 h-1.5 border-t border-background/25"
+                    style={{ backgroundColor: currentColor }}
+                  />
+                </Label>
+              </div>
+            </div>
+
+            <Slider
+              value={[currentWidth]}
+              onValueChange={(v) => handleWidthChange(v[0])}
+              min={1}
+              max={24}
+              step={1}
+              label="Stroke"
+              valueDisplay={`${currentWidth}px`}
+            />
+
+            {selectedAnnotation?.type === 'rectangle' ? (
+              <Slider
+                value={[Math.round((selectedAnnotation.radius ?? 0) * 100)]}
+                onValueChange={(v) => updateAnnotation(selectedAnnotation.id, { radius: v[0] / 100 })}
+                min={0}
+                max={50}
+                step={1}
+                label="Corner radius"
+                valueDisplay={`${Math.round((selectedAnnotation.radius ?? 0) * 100)}%`}
+              />
+            ) : null}
+          </>
+        )}
+
+        {selectedAnnotation ? (
+          <Button
+            variant="custom"
+            size={null}
+            type="button"
+            className="flex w-full items-center justify-center gap-1.5 rounded-md py-1.5 text-xs text-destructive hover:bg-destructive/10"
+            onClick={() => {
+              removeAnnotation(selectedAnnotation.id);
+              setSelectedAnnotationId(null);
+            }}
+          >
+            <Delete02Icon size={13} /> Remove markup
+          </Button>
+        ) : activeAnnotationTool ? (
+          <Button
+            variant="outline"
+            size="sm"
+            type="button"
+            className="w-full h-8 text-xs"
+            onClick={() => setActiveAnnotationTool(null)}
+          >
+            Done drawing
+          </Button>
+        ) : null}
       </div>
     </SectionWrapper>
   );

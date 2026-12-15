@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
@@ -16,11 +16,20 @@ import {
 } from '../components/editor/sections/BackgroundSection';
 import { ExportPresetsSection } from '../components/editor/sections/ExportPresetsSection';
 import { SectionWrapper } from '../components/editor/sections/SectionWrapper';
-import { EXPORT_SIZE_PRESETS } from '../lib/export/sizes';
+import {
+  BLUR_REGION_STRENGTH,
+  BLUR_REGION_STYLES,
+} from '../components/editor/sections/AnnotateSection';
+import {
+  DEFAULT_OVERLAY_SIZE,
+  LOCAL_OBJECT_ITEMS,
+} from '../components/editor/sections/ImageOverlaySection';
+import { EXPORT_SIZE_PRESETS, PLATFORM_SIZE_LABELS } from '../lib/export/sizes';
 import { predefinedPresets } from '../components/editor/sections/QuickTemplatesSection';
-import { themes } from '../components/editor/sections/ScreenshotDesignSection';
+import { socialSections } from '../components/aspect-ratio/aspect-ratio-picker';
 import { useImageStore } from '../lib/store';
 import { aspectRatios } from '../lib/constants/aspect-ratios';
+import { ASPECT_RATIO_PRESETS } from '../lib/constants';
 import { getAspectRatioPreset } from '../lib/aspect-ratio-utils';
 import { getBackgroundStyle } from '../lib/constants/backgrounds';
 import { ANIMATION_PRESETS, CATEGORY_LABELS } from '../lib/animation/presets';
@@ -65,7 +74,7 @@ test('designs and templates clear inherited filters and keep their explicit fram
       `${preset.id} hint "${preset.hint}" should advertise ${expectedRatioText}`
     );
   }
-  for (const preset of [...predefinedPresets, ...themes]) {
+  for (const preset of predefinedPresets) {
     useImageStore.setState(useImageStore.getInitialState());
     preset.apply();
     const expected = useImageStore.getState();
@@ -87,6 +96,8 @@ test('designs and templates clear inherited filters and keep their explicit fram
   assert.equal(useImageStore.getState().imageBorder.type, 'border-dark');
   assert.equal(useImageStore.getState().imageStylePreset, 'border-dark');
   assert.equal(useImageStore.getState().imageBorder.padding, 3);
+  assert.ok(predefinedPresets.some(({ id }) => id === 'vintage-film'));
+  assert.ok(predefinedPresets.some(({ id }) => id === 'polaroid-photo'));
 });
 
 test('new motion presets have unique IDs, visible categories and finite playable keyframes', () => {
@@ -231,4 +242,76 @@ test('UX-4 editor declutter contracts stay intact across shell scale, Publish la
   assert.match(header, /Include guides in exports/);
   assert.match(header, /Ruler interval/);
   assert.doesNotMatch(header, /invisible w-16/);
+});
+
+test('UX-5 consolidates presets/themes, enforces one canonical home per control, and unifies naming & motion', () => {
+  const webRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+
+  // 1. Retired duplicate Design Themes; clear Workspace Brand vs Personal Presets labeling.
+  assert.equal(existsSync(resolve(webRoot, 'components/editor/sections/ScreenshotDesignSection.tsx')), false);
+  const panelTabs = readFileSync(resolve(webRoot, 'components/editor/panels/panel-tabs.tsx'), 'utf8');
+  assert.doesNotMatch(panelTabs, /ScreenshotDesignSection/);
+  const quickTemplates = readFileSync(resolve(webRoot, 'components/editor/sections/QuickTemplatesSection.tsx'), 'utf8');
+  assert.doesNotMatch(quickTemplates, /linear-gradient\(135deg,\s*#d946ef,\s*#06b6d4\)/i);
+  const brandSection = readFileSync(resolve(webRoot, 'components/editor/brand/BrandSection.tsx'), 'utf8');
+  assert.match(brandSection, /Workspace Brand/);
+  const presetSection = readFileSync(resolve(webRoot, 'components/editor/presets/PresetLibrarySection.tsx'), 'utf8');
+  assert.match(presetSection, /Personal Presets/);
+
+  // 2. One canonical home for Scale + Position (Size & Position in Edit; 3D strictly tilt/perspective).
+  const borderSection = readFileSync(resolve(webRoot, 'components/editor/sections/BorderSection.tsx'), 'utf8');
+  assert.doesNotMatch(borderSection, /imageScale|ScaleSlider/);
+  const positionSection = readFileSync(resolve(webRoot, 'components/editor/sections/ImagePositionSection.tsx'), 'utf8');
+  assert.match(positionSection, /title="Size & Position"/);
+  assert.match(positionSection, /imageScale/);
+  const transformControls = readFileSync(resolve(webRoot, 'components/editor/panels/transform-motion-controls.tsx'), 'utf8');
+  assert.doesNotMatch(transformControls, /ZoomSlider|SNAP_POINTS|perspective3D\.scale\)/);
+
+  // 3. Single meshGradients source (removed from BackgroundEffectsSection).
+  const bgEffects = readFileSync(resolve(webRoot, 'components/editor/sections/BackgroundEffectsSection.tsx'), 'utf8');
+  assert.doesNotMatch(bgEffects, /meshGradients/);
+
+  // 4. Unified Assets & Stickers in Design; Layers strictly layer stack with one reorder toolbar.
+  assert.equal(DEFAULT_OVERLAY_SIZE, 200);
+  assert.equal(LOCAL_OBJECT_ITEMS.length, 25);
+  const overlaySection = readFileSync(resolve(webRoot, 'components/editor/sections/ImageOverlaySection.tsx'), 'utf8');
+  assert.match(overlaySection, /title="Assets & Stickers"/);
+  assert.match(overlaySection, /LOCAL_OBJECT_ITEMS/);
+  const depthSection = readFileSync(resolve(webRoot, 'components/editor/sections/DepthSection.tsx'), 'utf8');
+  assert.doesNotMatch(depthSection, /title="3D Objects"|Upload Image|LOCAL_OBJECT_ITEMS/);
+  assert.equal((depthSection.match(/data-layer-reorder-toolbar/g) ?? []).length, 1);
+
+  // 5. Unified Blur/Redact naming & range; no double-rendered AnnotateSection inside SelectionInspector.
+  assert.deepEqual(
+    BLUR_REGION_STYLES.map((style) => style.label),
+    ['Pixelate', 'Blur']
+  );
+  assert.deepEqual(BLUR_REGION_STRENGTH, { max: 30, min: 2, step: 1 });
+  const inspector = readFileSync(resolve(webRoot, 'components/editor/panels/SelectionInspector.tsx'), 'utf8');
+  assert.doesNotMatch(inspector, /<AnnotateSection/);
+  assert.match(inspector, /<AnnotationProperties/);
+  assert.match(inspector, /BLUR_REGION_STYLES/);
+  assert.match(inspector, /BLUR_REGION_STRENGTH/);
+
+  // 6. Consolidated platform size names (Twitter/Tweet -> X / X post / X banner).
+  assert.equal(PLATFORM_SIZE_LABELS.xPost, 'X post');
+  const xSection = socialSections.find((section) => section.name === 'X');
+  assert.ok(xSection);
+  assert.equal(socialSections.some((section) => section.name === 'Twitter'), false);
+  assert.ok(xSection.presets.some((preset) => preset.label === 'X post'));
+  assert.ok(xSection.presets.some((preset) => preset.label === 'X banner'));
+  assert.equal(aspectRatios.some((ratio) => /twitter/i.test(ratio.name)), false);
+  assert.equal(ASPECT_RATIO_PRESETS.some((preset) => /twitter/i.test(preset.name)), false);
+
+  // 7. Immediate Frame apply with undo support (no 2-step browsing state).
+  const frameSection = readFileSync(resolve(webRoot, 'components/editor/panels/FrameSection.tsx'), 'utf8');
+  assert.doesNotMatch(frameSection, /browsing|Browsing|Apply .* frame/);
+  assert.match(frameSection, /withHistoryStep\(\(\) => chooseFrame/);
+
+  // 8. Unified Motion timeline hides legacy AnimationTrack when empty and clears both models together.
+  const timelineEditor = readFileSync(resolve(webRoot, 'components/timeline/TimelineEditor.tsx'), 'utf8');
+  assert.match(timelineEditor, /\{hasLegacyClips \?/);
+  const timelineControls = readFileSync(resolve(webRoot, 'components/timeline/TimelineControls.tsx'), 'utf8');
+  assert.match(timelineControls, /hasMotionContent\(motion\)/);
+  assert.match(timelineControls, /emptyMotion\(\)/);
 });
