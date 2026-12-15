@@ -163,6 +163,7 @@ test(
     await page.getByRole('button', { name: 'Save brand voice', exact: true }).click()
     await expect(page.getByText('Brand voice saved.', { exact: true })).toBeVisible()
     await app.open(`/settings/publishing-brands/${setId}/writing-assistant`)
+    await expect(page.getByText('Optional override', { exact: true })).toBeVisible()
     await expect(page.getByText(/Workspace default: Direct and concrete/)).toBeVisible()
     await page.getByLabel('Tone', { exact: true }).fill('Playful')
     await page.getByRole('button', { name: 'Save style guide', exact: true }).click()

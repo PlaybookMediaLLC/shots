@@ -43,27 +43,27 @@ const STATUS: Record<
 > = {
   attention: {
     label: 'Needs attention',
-    text: 'The assistant is set up, but AI is turned off for this workspace, so it cannot help. An owner or admin can turn AI on in General settings.',
+    text: 'This optional profile override is set up, but Workspace AI is paused. An owner or admin can turn AI back on in Models & usage settings.',
     tone: 'yellow',
   },
   configured: {
     label: 'Ready',
-    text: "AI help in this profile's drafts writes with this style guide and these samples, on top of the workspace brand voice.",
+    text: "AI help in this profile's drafts applies this optional override on top of your canonical workspace brand voice.",
     tone: 'green',
   },
   disabled: {
     label: 'Turned off',
-    text: 'AI help uses only the workspace brand voice until you turn the assistant back on.',
+    text: 'AI help uses only your canonical workspace brand voice until you turn this profile override back on.',
     tone: 'gray',
   },
   in_progress: {
     label: 'Being set up',
-    text: 'You have started a style guide or samples. Create the assistant to have AI help use them.',
+    text: 'You have started an optional style guide or samples for this profile. Create the override to apply them in drafts.',
     tone: 'purple',
   },
   not_configured: {
-    label: 'Not set up',
-    text: 'Add a few writing samples or a style guide, then create the assistant so AI help writes like this profile.',
+    label: 'Inheriting brand voice',
+    text: 'Optional per-profile override. Leave blank to inherit workspace brand voice, or add samples and tone overrides for this profile.',
     tone: 'gray',
   },
 }
@@ -124,10 +124,24 @@ function Lifecycle({ canWrite, set }: { canWrite: boolean; set: SocialSetRecord 
   const ready = assistant.sampleCount > 0 || assistant.status === 'in_progress'
   return (
     <Row
-      description={status.text}
+      description={
+        <>
+          {status.text}{' '}
+          {assistant.status === 'attention' ? (
+            <Link className="underline" href="/settings/ai-models">
+              Open AI settings
+            </Link>
+          ) : (
+            <Link className="underline" href="/settings/brand-kit">
+              Edit workspace brand voice
+            </Link>
+          )}
+        </>
+      }
       label={
-        <span className="flex items-center gap-2">
-          Writing Assistant <Pill tone={status.tone}>{status.label}</Pill>
+        <span className="flex flex-wrap items-center gap-2">
+          Writing Assistant <Pill tone="gray">Optional override</Pill>{' '}
+          <Pill tone={status.tone}>{status.label}</Pill>
         </span>
       }
     >

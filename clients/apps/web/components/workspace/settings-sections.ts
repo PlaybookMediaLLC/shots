@@ -141,16 +141,17 @@ const SECTIONS = [
     title: 'Create workspace',
   },
   {
-    description: 'Default AI models per surface, reasoning effort, and monthly AI credit usage.',
+    description:
+      'Turn workspace AI on or off, choose default models per feature, and track monthly AI credits.',
     group: 'ai',
     id: 'ai-models',
-    keywords: 'model effort credits quota haiku sonnet opus claude tier usage',
+    keywords: 'model credits quota haiku sonnet opus claude tier usage enable ai toggle',
     slug: 'ai-models',
     title: 'Models & usage',
   },
   {
     description:
-      'Standing workspace rules followed by Shots AI across Ask AI and in-editor copilots.',
+      'Standing workspace rules followed by Shots AI across Ask AI and editor assistants.',
     group: 'ai',
     id: 'ai-instructions',
     keywords: 'prompt rules custom instructions guidelines memory system',
@@ -159,16 +160,16 @@ const SECTIONS = [
   },
   {
     description:
-      'Agents connect with OAuth and show up under connected agents. API keys are for the REST API, CLI, and clients without OAuth.',
+      'Connect Claude, ChatGPT, Cursor, and other AI agents with OAuth. Manage REST API keys and outbound webhooks in Developer API.',
     group: 'ai',
     id: 'agents',
     keywords:
-      'mcp oauth api key claude chatgpt cursor codex opencode grok openclaw hermes gemini muse cli plugin skill',
+      'mcp oauth claude chatgpt cursor codex opencode grok openclaw hermes gemini muse cli plugin skill',
     slug: 'ai-agents',
     title: 'Agents & API keys',
   },
   {
-    description: 'Brand voice for AI copy, plus colors and typography for visuals.',
+    description: 'Canonical brand voice for AI copy, plus colors and typography for visuals.',
     group: 'brand',
     id: 'brand',
     slug: 'brand-kit',
@@ -192,20 +193,21 @@ const SECTIONS = [
     description: 'Weekly posting slots, time zone, and randomized posting time windows.',
     group: 'publishing',
     id: 'queue-schedule',
-    keywords: 'queue schedule slots randomize posting time natural timing jitter',
+    keywords:
+      'queue schedule slots default publishing time randomize posting time natural timing jitter',
     slug: 'queue-schedule',
     title: 'Queue schedule',
   },
   {
-    description: 'Platform preferences, video processing, 24-hour clock, and weekly posting goal.',
+    description: 'Caption defaults, server-side video processing, and weekly posting goal.',
     group: 'publishing',
     id: 'publishing-preferences',
-    keywords: 'filename caption 24-hour video processing transcode weekly posting goal target',
+    keywords: 'filename caption video processing weekly posting goal target',
     slug: 'publishing-preferences',
     title: 'Preferences',
   },
   {
-    description: 'Every design published at a link: copy, restrict, or revoke.',
+    description: 'Every design shared at a link: copy, restrict, or revoke.',
     group: 'publishing',
     id: 'sharing',
     slug: 'shared-links',
@@ -213,10 +215,10 @@ const SECTIONS = [
   },
   {
     description:
-      'The people and companies you post as: their accounts, schedules, defaults, and voice.',
+      'The people and companies you post as: their accounts, schedules, defaults, and optional voice overrides.',
     group: 'publishing',
     id: 'social-sets',
-    keywords: 'queue schedule randomize posting time',
+    keywords: 'queue schedule randomize posting time publishing profile',
     slug: 'publishing-brands',
     title: 'Profiles',
   },
@@ -236,9 +238,10 @@ const SECTIONS = [
     title: 'Integrations',
   },
   {
-    description: 'Single sign-on and SCIM provisioning controls.',
+    description: 'Enterprise single sign-on and automatic member directory sync.',
     group: 'advanced',
     id: 'sso',
+    keywords: 'saml oidc scim provisioning enterprise identity',
     slug: 'sso',
     title: 'SSO',
   },
@@ -259,16 +262,18 @@ const SECTIONS = [
     title: 'White label',
   },
   {
-    description: 'Searchable events, retention, and SIEM log drains.',
+    description: 'Searchable workspace activity, retention rules, and external log forwarding.',
     group: 'advanced',
     id: 'audit',
+    keywords: 'siem legal hold compliance retention drains',
     slug: 'audit-log',
     title: 'Audit log',
   },
   {
-    description: 'API keys, outbound webhooks, development mode, and debug logs.',
+    description: 'Workspace API keys, outbound webhooks, inbound release sources, and debug tools.',
     group: 'advanced',
     id: 'api',
+    keywords: 'api keys webhooks rest cli inbound release source debug logs developer',
     slug: 'developers',
     title: 'Developer API',
   },
@@ -325,6 +330,55 @@ export function settingsSectionAt(pathname: string): SettingSection | undefined 
 /** A brand settings page by its slug; General when omitted. */
 export function findSocialSetPage(slug: string | undefined): SocialSetPage | undefined {
   return SOCIAL_SET_PAGES.find((page) => page.slug === (slug ?? 'general'))?.slug
+}
+
+/**
+ * Legacy or alias `/settings/<slug>` paths mapped to their canonical destination so
+ * old links, bookmarks, and external docs never 404.
+ */
+export const LEGACY_SETTINGS_REDIRECTS: Readonly<Record<string, string>> = {
+  agents: '/settings/ai-agents',
+  ai: '/settings/ai-models',
+  api: '/settings/developers',
+  'api-keys': '/settings/developers',
+  audit: '/settings/audit-log',
+  brand: '/settings/brand-kit',
+  'brand-voice': '/settings/brand-kit',
+  general: '/settings',
+  models: '/settings/ai-models',
+  preferences: '/settings/appearance',
+  profile: '/settings/account',
+  profiles: '/settings/publishing-brands',
+  publishing: '/settings/publishing-brands',
+  'release-automation': '/workflows',
+  schedule: '/settings/queue-schedule',
+  scheduling: '/settings/queue-schedule',
+  sharing: '/settings/shared-links',
+  'social-sets': '/settings/publishing-brands',
+  surfaces: '/settings/product-pages',
+  team: '/settings/members',
+  voice: '/settings/voice-notes',
+  webhooks: '/settings/developers',
+  whitelabel: '/settings/white-label',
+}
+
+/**
+ * Resolves a legacy `/settings/*` segment array to its canonical redirect path,
+ * including nested `/settings/social-sets/:id(/:page)` bookmarks.
+ */
+export function resolveLegacySettingsRedirect(segments: string[] | undefined): string | undefined {
+  if (!segments || segments.length === 0) return undefined
+  const [first, second, third] = segments
+  if (!first) return undefined
+  if (segments.length === 1) {
+    return LEGACY_SETTINGS_REDIRECTS[first]
+  }
+  if (first === 'social-sets' && second && segments.length <= 3) {
+    if (!/^[a-z0-9]{10,32}$/.test(second)) return undefined
+    if (third && !findSocialSetPage(third)) return undefined
+    return socialSetHref(second, (third as SocialSetPage | undefined) ?? 'general')
+  }
+  return undefined
 }
 
 export interface SettingsNavGroup {

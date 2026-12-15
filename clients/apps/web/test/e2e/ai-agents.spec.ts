@@ -3,7 +3,7 @@ import { browserRequest, chooseOption, db, expect, test } from './framework'
 
 test.use({ workspaceOptions: { plan: 'pro' } })
 
-test('an owner creates an API key from Agents & API keys, inspects tabs & markdown briefs, and verifies scope enforcement', async ({
+test('an owner inspects agent guides, creates a scoped API key in Developer API, and verifies scope enforcement', async ({
   app,
   page,
 }) => {
@@ -12,37 +12,30 @@ test('an owner creates an API key from Agents & API keys, inspects tabs & markdo
   await expect(page.getByRole('heading', { name: 'Agents & API keys' })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Connected agents' })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Connect an AI agent' })).toBeVisible()
+  await expect(page.getByRole('link', { name: 'Manage in Developer API' })).toHaveAttribute(
+    'href',
+    '/settings/developers'
+  )
 
-  // Open the modal API key creation dialog.
-  await page.getByRole('button', { name: 'Create API key' }).first().click()
-  const dialog = page.getByRole('dialog', { name: 'Create API key' })
-  await expect(dialog).toBeVisible()
-
-  // Default scopes allow reading, drafting, and uploading; publish/delete stay opt-in.
-  await expect(dialog.getByLabel(/artifact:read/)).toBeChecked()
-  await expect(dialog.getByLabel(/draft:write/)).toBeChecked()
-  await expect(dialog.getByLabel(/asset:write/)).toBeChecked()
-  await expect(dialog.getByLabel(/post:schedule/)).not.toBeChecked()
-  await expect(dialog.getByLabel(/post:publish/)).not.toBeChecked()
-  await expect(dialog.getByLabel(/post:delete/)).not.toBeChecked()
-
-  await dialog.getByLabel('Key name').fill('E2E agent key')
-  await dialog.getByRole('button', { name: 'Create API key' }).click()
-  const statusNotice = page.getByRole('status').filter({ hasText: 'Copy this key now' })
-  await expect(statusNotice).toBeVisible()
-  const key = (await statusNotice.locator('code').first().innerText()).trim()
-  expect(key).toMatch(/^ss_/)
-
-  // Switching to CLI / API and Muse auto-fills the freshly minted key; OAuth tabs never embed it.
+  // OAuth tabs never embed an API key, and CLI / API / Muse snippets show the placeholder.
   await page.getByRole('tab', { name: 'CLI / API' }).click()
-  await expect(page.locator('pre code').first()).toContainText(`X-API-Key: ${key}`)
   await expect(page.locator('pre code').first()).toContainText('/api/v1/auth/me')
   await page.getByRole('tab', { name: 'Muse' }).click()
-  await expect(page.locator('pre code').first()).toContainText(`X-API-Key: ${key}`)
+  await expect(page.locator('pre code').first()).toContainText('X-API-Key:')
   await page.getByRole('tab', { name: 'Cursor' }).click()
   const cursorSnippet = JSON.parse(await page.locator('pre code').first().innerText())
   expect(cursorSnippet.mcpServers.shots.type).toBe('http')
   expect(cursorSnippet.mcpServers.shots.headers).toBeUndefined()
+
+  // Follow canonical handoff to Developer API to mint a scoped REST API key.
+  await page.getByRole('link', { name: 'Manage in Developer API' }).click()
+  await expect(page).toHaveURL(/\/settings\/developers$/)
+  await page.getByLabel('Key name', { exact: true }).fill('E2E agent key')
+  await page.getByRole('button', { name: 'Create API key' }).click()
+  const statusNotice = page.getByRole('status').filter({ hasText: 'Copy this API key now' })
+  await expect(statusNotice).toBeVisible()
+  const key = (await statusNotice.locator('code').first().innerText()).trim()
+  expect(key).toMatch(/^ss_/)
 
   // Live Markdown agent brief serves 200 text/markdown with Claude brief content.
   const brief = await page.request.get('/docs/agents/claude.md')

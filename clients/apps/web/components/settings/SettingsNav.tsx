@@ -363,7 +363,7 @@ export function SettingsNav({
                         )
                       }
                     >
-                      More &amp; Enterprise
+                      Advanced &amp; Enterprise
                     </DisclosureTrigger>
                     <DisclosureContent className="grid gap-3 pt-2">
                       {moreOpen
