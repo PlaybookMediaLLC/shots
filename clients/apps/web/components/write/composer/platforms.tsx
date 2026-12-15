@@ -54,6 +54,8 @@ import { cn } from '@/lib/utils'
 import { healthLabel } from '../sets'
 import { optionsSummary } from './video-options'
 import type { WriteSet } from '../write-context'
+import { PlugsConnectedIcon } from '@phosphor-icons/react/dist/ssr/PlugsConnected'
+import { BlueskyForm } from '@/components/social-connections/BlueskyForm'
 import { CONNECT_PROVIDERS } from '@/components/settings/social-sets/api'
 import {
   providerComingSoon,
@@ -329,6 +331,135 @@ export function ConnectMenu({
         ))}
       </DropdownMenuContent>
     </DropdownMenu>
+  )
+}
+
+/**
+ * Inline 1-click channel connection banner rendered when 0 social accounts are
+ * connected so users connect X, LinkedIn, or Bluesky before hitting a blocking
+ * publish error, keeping their attached screenshot draft intact across return.
+ */
+export function InlineConnectBanner({
+  accounts,
+  canEdit,
+  canManageSets,
+  draftId,
+  onConnect,
+  socialSetId,
+}: {
+  accounts: ComposerAccount[]
+  canEdit: boolean
+  canManageSets: boolean
+  draftId: string
+  onConnect?: (provider: string) => Promise<void>
+  socialSetId: string | null
+}) {
+  const availability = useConnectionAvailability()
+  const [connecting, setConnecting] = React.useState<string | null>(null)
+  const [showBluesky, setShowBluesky] = React.useState(false)
+
+  const featuredOAuth = (['x', 'linkedin'] as const).filter(
+    (provider) => !providerComingSoon(availability.data, provider)
+  )
+  const blueskyAvailable = !providerComingSoon(availability.data, 'bluesky')
+
+  const startConnect = async (provider: string) => {
+    if (!onConnect || connecting) return
+    setConnecting(provider)
+    try {
+      await onConnect(provider)
+    } finally {
+      setConnecting(null)
+    }
+  }
+
+  return (
+    <section
+      aria-label="Connect a social account"
+      className="mx-4 mt-3 grid gap-3 rounded-xl border border-border bg-foreground/[0.025] p-4"
+      data-testid="inline-connect-banner"
+    >
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="flex min-w-0 items-start gap-2.5">
+          <span
+            aria-hidden="true"
+            className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-lg border border-border bg-background text-foreground"
+          >
+            <PlugsConnectedIcon className="size-4" />
+          </span>
+          <div className="min-w-0">
+            <p className="text-sm font-medium text-foreground">
+              Connect a social account to publish
+            </p>
+            <p className="mt-0.5 text-xs text-muted-foreground">
+              {canManageSets
+                ? 'Connect X, LinkedIn, or Bluesky in one click. Your draft and attached visuals stay saved and wait for you when you return.'
+                : canEdit
+                  ? 'An owner or admin can connect an account. You can write and save this draft now.'
+                  : 'An owner or admin can connect an account to publish this draft.'}
+            </p>
+          </div>
+        </div>
+        {canManageSets && onConnect ? (
+          <div className="flex flex-wrap items-center gap-2">
+            {featuredOAuth.map((provider) => {
+              const label = provider === 'x' ? 'X' : 'LinkedIn'
+              return (
+                <Button
+                  data-testid={`inline-connect-${provider}`}
+                  disabled={connecting !== null}
+                  key={provider}
+                  onClick={() => void startConnect(provider)}
+                  size="sm"
+                  type="button"
+                  variant="default"
+                >
+                  <ChannelIcon channel={provider} className="size-3.5" />
+                  {connecting === provider ? `Connecting ${label}…` : `Connect ${label}`}
+                </Button>
+              )
+            })}
+            {blueskyAvailable ? (
+              <Button
+                aria-expanded={showBluesky}
+                data-testid="inline-connect-bluesky"
+                disabled={connecting !== null}
+                onClick={() => setShowBluesky((current) => !current)}
+                size="sm"
+                type="button"
+                variant={showBluesky ? 'secondary' : 'outline'}
+              >
+                <ChannelIcon channel="bluesky" className="size-3.5" />
+                Connect Bluesky
+              </Button>
+            ) : null}
+            <ConnectMenu accounts={accounts} label="More channels" onConnect={onConnect} />
+          </div>
+        ) : null}
+      </div>
+      {canManageSets && showBluesky ? (
+        <div
+          className="rounded-lg border border-border bg-background p-4"
+          data-testid="inline-bluesky-connect"
+        >
+          <BlueskyForm
+            intent={
+              socialSetId
+                ? {
+                    operation: 'ADD_ACCOUNT',
+                    returnPath: `/publish/${draftId}`,
+                    socialSetId,
+                  }
+                : {
+                    creationVisibility: 'WORKSPACE',
+                    operation: 'CREATE_SET',
+                    returnPath: `/publish/${draftId}`,
+                  }
+            }
+          />
+        </div>
+      ) : null}
+    </section>
   )
 }
 

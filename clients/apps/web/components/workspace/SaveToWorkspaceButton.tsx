@@ -26,6 +26,7 @@ import {
  */
 
 export interface SaveToWorkspaceButtonProps {
+  className?: string
   /** Produces the bytes to save. Called only when the user asks to save,
    * because rendering an export is expensive. */
   createExport: () => Promise<Blob>
@@ -157,6 +158,7 @@ export function UseInPostButton({
 }
 
 export function SaveToWorkspaceButton({
+  className,
   createExport,
   disabled,
   fileName,
@@ -212,6 +214,7 @@ export function SaveToWorkspaceButton({
   return (
     <>
       <Button
+        className={className}
         disabled={disabled || state === 'saving'}
         onClick={handleSave}
         type="button"

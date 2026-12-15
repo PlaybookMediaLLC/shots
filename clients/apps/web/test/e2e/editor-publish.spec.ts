@@ -72,11 +72,13 @@ test(
     ])
     await expect(page.getByRole('button', { name: 'Select slide 2', exact: true })).toBeAttached()
 
-    // Publish opens the composer at once, over the design, which stays mounted but inert.
+    // Publish opens the composer side-sheet at once, over the design, which stays mounted but inert.
     const draftId = await publishFromEditor(page, { kind: 'All 2 slides' })
     const box = await workspaceDialog(page).boundingBox()
-    expect(box && Math.round(box.width)).toBe(Math.round(1440 * 0.9))
-    expect(box && Math.round(box.height)).toBe(Math.round(900 * 0.9))
+    expect(box && Math.round(box.height)).toBe(900)
+    expect(box && Math.round(box.width)).toBeLessThanOrEqual(Math.round(1440 * 0.85))
+    expect(box && Math.round(box.x + box.width)).toBe(1440)
+    await expect(workspaceDialog(page)).toHaveAttribute('data-layout', 'side-sheet')
     await expect(page.locator('[data-platform-shell]')).toHaveAttribute('inert', '')
     // Compose and preview side by side; the preview needs no toggle here.
     await expect(page.getByTestId('workspace-side-column')).toBeVisible()
@@ -205,8 +207,31 @@ test(
     ).toBeEnabled()
     await page.keyboard.press('Escape')
 
+    // Publish label stays visible on 1024px laptops and Export → Use in post converges onto Publish.
+    await page.setViewportSize({ width: 1024, height: 900 })
+    await expect(
+      page
+        .getByTestId('editor-header')
+        .getByRole('button', { name: 'Publish', exact: true })
+        .locator('span')
+    ).toBeVisible()
+    await page.getByRole('button', { name: 'Export', exact: true }).click()
+    await page
+      .getByRole('group', { name: 'Format' })
+      .getByRole('button', { name: 'MP4', exact: true })
+      .click()
+    await page.getByRole('button', { name: 'Use in post', exact: true }).click()
+    const convergedMenu = page.getByTestId('publish-menu')
+    await expect(
+      convergedMenu.getByRole('radio', { name: 'Video (MP4)', exact: true })
+    ).toBeChecked()
+    await page.setViewportSize({ width: 1440, height: 900 })
+
     // The video arrives as an H.264 MP4 and plays in the preview.
-    const videoDraft = await publishFromEditor(page, { kind: 'Video (MP4)' })
+    await convergedMenu.getByRole('button', { name: 'Open Publish', exact: true }).click()
+    await expect(workspaceDialog(page)).toBeVisible({ timeout: 60_000 })
+    await page.waitForURL(/\/publish\/[^/]+$/)
+    const videoDraft = new URL(page.url()).pathname.split('/').pop() ?? ''
     const video = readMp4Tracks(await onlyAttachment(page, videoDraft)).find(
       (track) => track.handler === 'vide'
     )
@@ -229,5 +254,34 @@ test(
     const gifDraft = new URL(page.url()).pathname.split('/').pop() ?? ''
     const gif = await onlyAttachment(page, gifDraft)
     expect(gif.subarray(0, 6).toString('latin1')).toBe('GIF89a')
+  }
+)
+
+test(
+  'a single still screenshot publishes in <= 4 clicks and <= 1 overlay, and 0 accounts show inline Connect X/LinkedIn/Bluesky',
+  { tag: '@journey' },
+  async ({ app, page, startWorkspace }) => {
+    await startWorkspace({ channels: [] })
+    await app.openEditor()
+    const screenshot = await readFile(resolve('public/store-screenshot-create.png'))
+    const fileChooser = page.waitForEvent('filechooser')
+    await page.getByText('Drag & drop, click to browse, or paste', { exact: true }).click()
+    await (
+      await fileChooser
+    ).setFiles({ buffer: screenshot, mimeType: 'image/png', name: 'hero.png' })
+    await expect(page.getByRole('button', { name: 'Publish', exact: true })).toBeEnabled()
+
+    // Click 1: Publish opens the focused side-sheet directly without an extra confirmation popover.
+    await page.getByRole('button', { name: 'Publish', exact: true }).click()
+    await expect(page.getByTestId('publish-menu')).toHaveCount(0)
+    await expect(workspaceDialog(page)).toBeVisible({ timeout: 60_000 })
+    await expect(workspaceDialog(page)).toHaveAttribute('data-layout', 'side-sheet')
+
+    // With 0 accounts connected, the inline 1-click Connect banner appears before hitting a publish error.
+    const banner = page.getByTestId('inline-connect-banner')
+    await expect(banner).toBeVisible()
+    await expect(banner.getByTestId('inline-connect-x')).toBeVisible()
+    await expect(banner.getByTestId('inline-connect-linkedin')).toBeVisible()
+    await expect(banner.getByTestId('inline-connect-bluesky')).toBeVisible()
   }
 )

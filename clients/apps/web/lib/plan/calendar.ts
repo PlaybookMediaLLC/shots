@@ -5,6 +5,9 @@ import { availableDaySlots } from '@/lib/write/calendar'
 import { wallTime } from '@/lib/write/zoned-time'
 import { statusGroup } from '@/lib/content-drafts/post-status'
 
+export const calendarSourceFilterSchema = z.enum(['all', 'freeform', 'campaigns'])
+export type CalendarSourceFilter = z.infer<typeof calendarSourceFilterSchema>
+
 export const planPreferencesSchema = z.object({
   view: z.enum(['flex', 'month', 'week']).default('flex'),
   density: z.enum(['expanded', 'compact']).default('expanded'),
@@ -17,12 +20,14 @@ export const planPreferencesSchema = z.object({
   statuses: z.array(z.string()).default([]),
   providers: z.array(z.string()).default([]),
   tagIds: z.array(z.string()).default([]),
+  source: calendarSourceFilterSchema.default('all'),
 })
 export type PlanPreferences = z.infer<typeof planPreferencesSchema>
 export type PlanItem = {
   id: string
   draftId: string
   campaignId?: string | null
+  campaignTitle?: string
   version: number
   calendarVersion: number
   postId?: string
@@ -83,13 +88,29 @@ export function shiftAnchor(
   at.setUTCDate(Math.min(Number(anchor.slice(8)), last))
   return at.toISOString().slice(0, 10)
 }
+
+/** Count calendar posts by origin so the unified calendar filter shows live totals. */
+export function calendarSourceCounts(items: PlanItem[]): {
+  all: number
+  campaigns: number
+  freeform: number
+} {
+  let campaigns = 0
+  for (const item of items) {
+    if (item.campaignId) campaigns += 1
+  }
+  return { all: items.length, campaigns, freeform: items.length - campaigns }
+}
+
 export function visibleItems(items: PlanItem[], p: PlanPreferences): PlanItem[] {
   return items.filter(
     (item) =>
       (p.visible === null || p.visible.includes(item.setId)) &&
       (!p.statuses.length || p.statuses.includes(statusGroup(item.status))) &&
       (!p.providers.length || p.providers.includes(item.platform)) &&
-      (!p.tagIds.length || p.tagIds.some((id) => item.tagIds.includes(id)))
+      (!p.tagIds.length || p.tagIds.some((id) => item.tagIds.includes(id))) &&
+      (p.source === 'all' ||
+        (p.source === 'campaigns' ? Boolean(item.campaignId) : !item.campaignId))
   )
 }
 

@@ -131,7 +131,7 @@ import {
   CompareDialog,
   ActivePlatform,
   allChannels,
-  ConnectMenu,
+  InlineConnectBanner,
   ResyncDialog,
   ManualVersionNotice,
   OptionsChip,
@@ -144,6 +144,7 @@ import { PostSettingRequestContext, PostSettingsTools, type PostSettingRequest }
 import { PreviewPanel, type PreviewItem, type PreviewSelection } from './preview'
 import { PropertiesPanel } from './properties'
 import {
+  InlinePublishConfirm,
   ScheduleDock,
   blockerFixLabel,
   PublishReview,
@@ -159,6 +160,7 @@ import { useWriteAbility } from './useWriteAbility'
 import { withAssetDescription } from '@/lib/write/media-operations'
 import { PreviewImageDescription } from './describe-images'
 import { IncomingMedia } from './incoming-media'
+import { waitForIncomingMedia } from '@/lib/platform/incoming-media'
 import { MediaImportDialog } from './media-import-dialog'
 import { MediaStrip } from './media-strip'
 import { withBrowserScope } from '@/lib/auth/browser-scope'
@@ -958,7 +960,10 @@ export function WriteComposer({
     : []
   const fixList = React.useRef<HTMLDivElement>(null)
   const [blockedAction, setBlockedAction] = React.useState<PublishAction | null>(null)
+  const [inlinePublishConfirm, setInlinePublishConfirm] = React.useState(false)
   const [postAgain, setPostAgain] = React.useState(false)
+  const canInlinePublishNow =
+    !requireApproval && !posts.some((post) => post.status === 'SCHEDULED')
   // Every way to schedule or publish comes through here: what is missing is fixed first.
   const startPublishing = (action: PublishAction) => {
     if (locked) return setPostAgain(true)
@@ -977,7 +982,15 @@ export function WriteComposer({
             requireApproval,
             saveState,
           })
-    if (liveBlockers.length === 0 || server.status === 'archived') return setDialog(action)
+    if (liveBlockers.length === 0 || server.status === 'archived') {
+      if (action === 'publish' && layout === 'workspace' && canInlinePublishNow && server.status !== 'archived') {
+        setInlinePublishConfirm(true)
+        return
+      }
+      setInlinePublishConfirm(false)
+      return setDialog(action)
+    }
+    setInlinePublishConfirm(false)
     setBlockedAction(action)
     fixList.current?.focus()
   }
@@ -1522,26 +1535,25 @@ export function WriteComposer({
       target={document.target}
     />
   )
-  const connectAccount =
-    canManageSets && set
-      ? async (provider: string) => {
-          try {
-            await flush()
-            window.location.assign(
-              withBrowserScope(
-                `${connectHref(provider, set.id)}&${new URLSearchParams({ returnTo: `/publish/${initial.id}` })}`,
-                window.location.origin
-              )
-            )
-          } catch (error) {
-            toast.error(
-              error instanceof Error
-                ? error.message
-                : 'Save the draft before connecting an account.'
-            )
-          }
+  const connectAccount = canManageSets
+    ? async (provider: string) => {
+        try {
+          await waitForIncomingMedia(initial.id)
+          await flush()
+          const returnQuery = new URLSearchParams({ returnTo: `/publish/${initial.id}` })
+          const target = set
+            ? `${connectHref(provider, set.id)}&${returnQuery}`
+            : `/integrations/social/${encodeURIComponent(provider)}/start?${returnQuery}`
+          window.location.assign(withBrowserScope(target, window.location.origin))
+        } catch (error) {
+          toast.error(
+            error instanceof Error
+              ? error.message
+              : 'Save the draft before connecting an account.'
+          )
         }
-      : undefined
+      }
+    : undefined
   // On the page, Preview takes the draft's place and every other panel sits
   // beside it. In the workspace the preview is the column beside the draft,
   // and another panel takes that column until it is closed.
@@ -2022,16 +2034,14 @@ export function WriteComposer({
           </div>
         ) : null}
         {accounts.length === 0 && !focus ? (
-          <div className="flex flex-wrap items-center gap-2 px-4 py-3 text-sm text-foreground">
-            <span>
-              {canManageSets
-                ? 'Connect an account to publish. You can write your draft now.'
-                : canEdit
-                  ? 'An owner or admin can connect an account. You can write your draft now.'
-                  : 'An owner or admin can connect an account to publish this draft.'}
-            </span>
-            {connectAccount ? <ConnectMenu accounts={accounts} onConnect={connectAccount} /> : null}
-          </div>
+          <InlineConnectBanner
+            accounts={accounts}
+            canEdit={canEdit}
+            canManageSets={canManageSets}
+            draftId={initial.id}
+            onConnect={connectAccount}
+            socialSetId={set?.id ?? null}
+          />
         ) : null}
         {/* Focus mode (⌘⇧F) keeps the posts and Schedule; everything else steps away. */}
         {focus ? null : (
@@ -2563,6 +2573,16 @@ export function WriteComposer({
                   }
                 />
               ) : null}
+              {showSchedule && inlinePublishConfirm ? (
+                <InlinePublishConfirm
+                  context={context}
+                  onCancel={() => setInlinePublishConfirm(false)}
+                  onFullReview={() => {
+                    setInlinePublishConfirm(false)
+                    setDialog('publish')
+                  }}
+                />
+              ) : null}
               {focus || !showSchedule ? null : (
                 <ScheduleDock
                   blocked={blockers.length > 0}
@@ -2570,6 +2590,11 @@ export function WriteComposer({
                   initialDay={params.get('day') ?? undefined}
                   initialTime={params.get('time') ?? undefined}
                   onMore={() => setDialog('schedule')}
+                  onPublishNow={
+                    canInlinePublishNow
+                      ? () => setInlinePublishConfirm((current) => !current)
+                      : undefined
+                  }
                 />
               )}
             </div>

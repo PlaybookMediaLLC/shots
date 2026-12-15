@@ -13,6 +13,7 @@ import {
 import {
   compositionRevision,
   publishExportConfig,
+  publishKindForExport,
   publishKindLabel,
   publishKinds,
   publishableFormat,
@@ -47,6 +48,34 @@ test('a design offers every kind it can publish, the canvas image first', () => 
   ])
   assert.equal(publishKindLabel('slides', 3), 'All 3 slides')
   assert.equal(publishKindLabel('video', 0), 'Video (MP4)')
+})
+
+test('Export → Use in post maps the active format and slide selection onto canonical PublishKind', () => {
+  assert.equal(
+    publishKindForExport({ allSlides: false, canAnimate: true, format: 'mp4', slideCount: 1 }),
+    'video'
+  )
+  assert.equal(
+    publishKindForExport({ allSlides: false, canAnimate: true, format: 'webm', slideCount: 1 }),
+    'video'
+  )
+  assert.equal(
+    publishKindForExport({ allSlides: false, canAnimate: true, format: 'gif', slideCount: 1 }),
+    'gif'
+  )
+  assert.equal(
+    publishKindForExport({ allSlides: true, canAnimate: true, format: 'png', slideCount: 3 }),
+    'slides'
+  )
+  assert.equal(
+    publishKindForExport({ allSlides: false, canAnimate: true, format: 'png', slideCount: 3 }),
+    'image'
+  )
+  // Without motion or slides, animated formats fall back cleanly to a still image post.
+  assert.equal(
+    publishKindForExport({ allSlides: false, canAnimate: false, format: 'mp4', slideCount: 0 }),
+    'image'
+  )
 })
 
 test('a still post carries a still image, whatever the export panel is set to', () => {

@@ -1,4 +1,5 @@
 import { campaignTabLinks } from '@/lib/platform/navigation'
+import { ButtonLink } from '@/components/platform-shell/ButtonLink'
 import { PlatformShell } from '@/components/platform-shell/PlatformShell'
 import { Page, Pill } from '@/components/platform-ui'
 import { SidebarLink } from '@/components/platform-shell/SidebarLink'
@@ -31,8 +32,13 @@ export default async function CampaignDeliveries({
       organizationName={access.organization.name}
     >
       <Page
+        actions={
+          <ButtonLink href="/publish/calendar" size="sm" variant="outline">
+            Open unified Calendar
+          </ButtonLink>
+        }
         title="Deliveries"
-        description="Campaign posts keep their original review and approval history. Choose a campaign to see where each of its posts is in delivery; freeform posts are in Publish › Calendar."
+        description="Inspect approval history and delivery status for each campaign post. Every scheduled campaign post also appears alongside freeform posts in Publish › Calendar."
       >
         <AreaNavigation alwaysShow label="Campaigns" items={campaignTabLinks(true)} />
         <nav aria-label="Choose campaign" className="flex flex-wrap gap-2">

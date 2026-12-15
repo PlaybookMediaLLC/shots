@@ -31,6 +31,33 @@ export const projectSaveStatusSchema = z.enum([
 /** One of {@link projectSaveStatusSchema}. */
 export type ProjectSaveStatus = z.infer<typeof projectSaveStatusSchema>
 
+/**
+ * Quiet inline autosave label shown in the editor's left project pill so users
+ * can distinguish an editable cloud project (`Saved` / `Saving…`) or local
+ * browser draft (`Local draft`) from exporting a flattened asset to Library.
+ */
+export function inlineProjectSaveStatus(
+  projectId: string | null,
+  status: ProjectSaveStatus
+): string {
+  if (!projectId) return 'Local draft'
+  switch (status) {
+    case 'saved':
+      return 'Saved'
+    case 'saving':
+    case 'unsaved':
+      return 'Saving…'
+    case 'loading':
+      return 'Opening…'
+    case 'offline':
+      return 'Local draft'
+    case 'error':
+      return 'Not saved'
+    case 'conflict':
+      return 'Conflict'
+  }
+}
+
 /** A project or version id (the backend issues cuids). */
 export const projectIdSchema = z.string().cuid()
 

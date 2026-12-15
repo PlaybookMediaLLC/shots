@@ -3,6 +3,8 @@ import {
   type AnimatedFormat,
   FRAME_RATES,
   GIF_WIDTHS,
+  isAnimatedFormat,
+  type OutputFormat,
   outputFormatSchema,
   pdfCompressionSchema,
   qualityPresetSchema,
@@ -82,4 +84,15 @@ export function withCurrentCanvas(
 export function frameRateFor(format: AnimatedFormat, fps: number): number {
   const offered = FRAME_RATES[format]
   return offered.includes(fps) ? fps : format === 'gif' ? 15 : 30
+}
+
+/**
+ * Choose the initial format when opening Export: auto-select MP4 when triggered
+ * from the Timeline or animated view unless an animated format is already chosen.
+ */
+export function resolveInitialExportFormat(
+  currentFormat: OutputFormat,
+  preferAnimated: boolean
+): OutputFormat {
+  return preferAnimated && !isAnimatedFormat(currentFormat) ? 'mp4' : currentFormat
 }
