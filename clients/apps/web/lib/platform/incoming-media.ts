@@ -1,6 +1,7 @@
 'use client'
 
 import * as React from 'react'
+import { trackFirstValueReached, trackFunnelEvent } from '@/lib/analytics'
 import type { PublicationNode } from './publish-handoff'
 
 /**
@@ -130,7 +131,15 @@ export function takeIncomingMedia(draftId: string): PublicationNode[] {
   if (ready.length === 0) return []
   for (const job of ready) job.taken = true
   publish(draftId)
-  return ready.flatMap((job) => job.nodes)
+  const nodes = ready.flatMap((job) => job.nodes)
+  if (nodes.length > 0) {
+    trackFunnelEvent('publish_handoff_completed', {
+      item_count: nodes.length,
+      kind: ready[0]?.label.slice(0, 32),
+    })
+    trackFirstValueReached('publish_handoff')
+  }
+  return nodes
 }
 
 function subscribe(listener: () => void) {

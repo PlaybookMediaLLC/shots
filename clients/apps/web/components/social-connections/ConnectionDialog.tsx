@@ -18,6 +18,7 @@ import { useSocialSetScope } from '@/components/settings/social-sets/scope'
 import { Button } from '@/components/ui/button'
 import { DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { channelForPlatform } from '@/lib/content-drafts/serialize'
+import { trackFunnelEvent } from '@/lib/analytics'
 import { settingsErrorMessage } from '@/lib/settings/client'
 import type { ConnectionLauncherProps } from './ConnectionLauncher'
 import { MastodonServer } from './MastodonServer'
@@ -116,6 +117,10 @@ function ProviderForm({
         ...intent,
         provider: supported.data,
         ...(supported.data === 'mastodon-custom' ? { instanceServer: mastodonServer } : {}),
+      })
+      trackFunnelEvent('social_account_connect_started', {
+        provider: supported.data,
+        surface: 'settings',
       })
       const result = await scope.request(
         '/api/v1/social-connection-attempts',

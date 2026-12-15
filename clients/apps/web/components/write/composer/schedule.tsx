@@ -2,6 +2,7 @@
 
 import { openBrandSettings } from '@/components/drafts/DraftSettingsDrawer'
 import * as React from 'react'
+import { trackFirstValueReached, trackFunnelEvent } from '@/lib/analytics'
 import { preparePublication } from '@/lib/write/publication'
 import { useQueryClient } from '@tanstack/react-query'
 import {
@@ -234,6 +235,13 @@ async function commitSchedule(
       context.items.map((item) => item.account.id)
     )
   context.onDone({ ...result, newDraft: options.newDraft })
+  if (result.created && context.items.length > 0) {
+    trackFunnelEvent('post_scheduled_or_published', {
+      channel_count: context.items.length,
+      mode: queued ? 'queued' : 'scheduled',
+    })
+    trackFirstValueReached('post_scheduled')
+  }
   // Undo cancels what this schedule queued. A reschedule replaced earlier posts,
   // which Undo cannot bring back, so it offers none.
   const undo = rescheduling ? undefined : context.undoSchedule
@@ -1482,6 +1490,14 @@ export function PublishReview({
         confirmDuplicate: duplicates !== null,
       })
       context.onDone(result)
+      if (result.created && context.items.length > 0) {
+        trackFunnelEvent('post_scheduled_or_published', {
+          channel_count: context.items.length,
+          inline_confirm: false,
+          mode: 'published_now',
+        })
+        trackFirstValueReached('post_published')
+      }
       toast.success(
         result.created
           ? 'Publishing now. Each destination reports its own result below.'
@@ -1655,6 +1671,14 @@ export function InlinePublishConfirm({
         confirmDuplicate: duplicates !== null,
       })
       context.onDone(result)
+      if (result.created && context.items.length > 0) {
+        trackFunnelEvent('post_scheduled_or_published', {
+          channel_count: context.items.length,
+          inline_confirm: true,
+          mode: 'published_now',
+        })
+        trackFirstValueReached('post_published')
+      }
       toast.success(
         result.created
           ? 'Publishing now. Each destination reports its own result below.'

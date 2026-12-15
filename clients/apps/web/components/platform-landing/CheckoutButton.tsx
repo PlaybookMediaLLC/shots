@@ -4,7 +4,7 @@ import Link from 'next/link'
 import { useEffect, useRef, useState } from 'react'
 import type { z } from 'zod'
 import { locales } from '@/i18n/routing'
-import { trackCTAClick } from '@/lib/analytics'
+import { trackCTAClick, trackFunnelEvent } from '@/lib/analytics'
 import { safeReturnPath } from '@/lib/platform/navigation'
 import { cn } from '@/lib/utils'
 import { ctaClassName } from './CtaLink'
@@ -59,6 +59,13 @@ export function CheckoutButton({
     if (busyRef.current) return
     busyRef.current = true
     trackCTAClick(location, choice.label)
+    if (choice.body.plan) {
+      trackFunnelEvent('plan_selected', {
+        interval: choice.body.interval === 'annual' ? 'annual' : 'monthly',
+        location: location.slice(0, 64),
+        plan: choice.body.plan.slice(0, 64),
+      })
+    }
     setBusy(true)
     setError(null)
     setNeedsWorkspace(false)

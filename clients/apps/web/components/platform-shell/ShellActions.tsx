@@ -9,6 +9,7 @@ import { z } from 'zod'
 import { useNewPost } from '@/components/write/pending-draft'
 import { loadWork, recentWorkQuery } from '@/components/platform-hub/work'
 import { useTRPCClient } from '@/lib/trpc/react'
+import { trackFunnelEvent } from '@/lib/analytics'
 import { cn } from '@/lib/utils'
 import { useKeys } from '@/components/write/shortcuts'
 import { Button } from '@/components/ui/button'
@@ -269,6 +270,8 @@ export function ShellSearch({
   const [contextActions, setContextActions] = useState<PaletteContextAction[]>([])
   const launcher = useRef<HTMLElement | null>(null)
   const suppressCloseFocusRef = useRef(false)
+  const triggerRef = useRef<'shortcut' | 'button'>('button')
+  const zeroResultTermRef = useRef<string | null>(null)
   const contextVersion = useSyncExternalStore(
     subscribePaletteContext,
     getPaletteContextVersion,
@@ -276,14 +279,18 @@ export function ShellSearch({
   )
 
   useEffect(() => {
-    const show = () => {
+    const show = (trigger: 'shortcut' | 'button') => {
       launcher.current = document.activeElement as HTMLElement | null
       suppressCloseFocusRef.current = false
+      triggerRef.current = trigger
+      zeroResultTermRef.current = null
       setQuery('')
       setVisits(recentPages().slice(1))
       setContextActions(readPaletteContextActions())
       setOpen(true)
+      trackFunnelEvent('command_palette_used', { result_kind: 'open', trigger })
     }
+    const onButtonShow = () => show('button')
     const key = (event: KeyboardEvent) => {
       if (
         !(event.metaKey || event.ctrlKey) ||
@@ -297,13 +304,13 @@ export function ShellSearch({
       if (target?.closest('[data-slate-editor]') && !window.getSelection()?.isCollapsed) return
       event.preventDefault()
       event.stopImmediatePropagation()
-      show()
+      show('shortcut')
     }
     window.addEventListener('keydown', key, true)
-    window.addEventListener('shots:search', show)
+    window.addEventListener('shots:search', onButtonShow)
     return () => {
       window.removeEventListener('keydown', key, true)
-      window.removeEventListener('shots:search', show)
+      window.removeEventListener('shots:search', onButtonShow)
     }
   }, [])
 
@@ -398,7 +405,34 @@ export function ShellSearch({
       ].filter((item) => !replacedCommands.has(item.command) && shows(item.label))
     : []
 
+  const isZeroResults = Boolean(
+    open &&
+      term.length >= 2 &&
+      term === query.trim() &&
+      !contextMatches.length &&
+      !showNewPost &&
+      !globalCommands.length &&
+      !items.length &&
+      !pageMatches.length &&
+      !workItems.length &&
+      !failed &&
+      (!searchesWork || !found.isFetching)
+  )
+
+  useEffect(() => {
+    if (!isZeroResults || zeroResultTermRef.current === term) return
+    zeroResultTermRef.current = term
+    trackFunnelEvent('command_palette_zero_results', {
+      query_length: term.length,
+      searches_work: searchesWork,
+    })
+  }, [isZeroResults, searchesWork, term])
+
   const runContextAction = (action: PaletteContextAction) => {
+    trackFunnelEvent('command_palette_used', {
+      result_kind: 'context',
+      trigger: triggerRef.current,
+    })
     if (action.opensDialog) suppressCloseFocusRef.current = true
     setOpen(false)
     action.run()

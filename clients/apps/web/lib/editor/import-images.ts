@@ -1,5 +1,6 @@
 'use client'
 
+import { trackFunnelEvent } from '@/lib/analytics'
 import { ALLOWED_IMAGE_TYPES, MAX_IMAGE_SIZE } from '@/lib/constants'
 import { useImageStore, withHistoryStep } from '@/lib/store'
 import { isTemplateDemoMedia } from '@/lib/templates/demo-media'
@@ -92,7 +93,9 @@ export async function importImages(files: readonly File[], asSlides = false): Pr
   if (accepted.length === 0) return { imported: 0, rejected, target }
 
   withHistoryStep(() => writeImport(target, accepted))
-  return { imported: target === 'template-media' ? 1 : accepted.length, rejected, target }
+  const imported = target === 'template-media' ? 1 : accepted.length
+  trackFunnelEvent('media_added', { count: imported, source: 'file', target })
+  return { imported, rejected, target }
 }
 
 function writeImport(target: ImageImportTarget, accepted: readonly File[]) {

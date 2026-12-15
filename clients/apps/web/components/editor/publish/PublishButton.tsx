@@ -9,6 +9,7 @@ import { Label } from '@/components/ui/label'
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { getAspectRatioPreset } from '@/lib/aspect-ratio-utils'
+import { trackFunnelEvent } from '@/lib/analytics'
 import { authClient, useHydratedSession } from '@/lib/auth/client'
 import { DraftRequestError, draftsApi } from '@/lib/content-drafts/client'
 import { hasMotionContent } from '@/lib/animation/motion-schema'
@@ -102,9 +103,19 @@ export function PublishButton({
 
   const chosen = kinds.includes(kind) ? kind : 'image'
 
-  const publish = async (what: PublishKind, to: Where, draft: string | null) => {
+  const publish = async (
+    what: PublishKind,
+    to: Where,
+    draft: string | null,
+    direct = false
+  ) => {
     setBusy(true)
     setError(null)
+    trackFunnelEvent('publish_handoff_started', {
+      destination: to,
+      direct,
+      kind: what,
+    })
     try {
       const origin = readEditorReturn(window.location.search)
       const editorCopy = useImageStore.getState().copy
@@ -143,6 +154,7 @@ export function PublishButton({
             throw createErr
           }
         }
+        trackFunnelEvent('draft_created', { source: 'editor_publish' })
       }
       requestKey.current = crypto.randomUUID()
       // A quick Publish can run before the session has loaded; wait for it, or the draft is forgotten.
@@ -196,7 +208,7 @@ export function PublishButton({
         preferredKind,
       })
     ) {
-      void publish(nextKind, 'new', null)
+      void publish(nextKind, 'new', null, true)
     } else {
       setOpen(true)
     }

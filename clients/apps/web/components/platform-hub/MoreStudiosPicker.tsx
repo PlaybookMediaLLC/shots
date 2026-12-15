@@ -26,8 +26,8 @@ const SECONDARY_STUDIOS: readonly {
   },
   {
     description: 'Sync one launch message across output formats.',
-    href: '/creative-sets',
-    label: CREATE_TOOLS.find((t) => t.create === '/creative-sets')?.label ?? 'Story Set',
+    href: '/library?type=story',
+    label: CREATE_TOOLS.find((t) => t.create === '/library?type=story')?.label ?? 'Story Set',
   },
   {
     description: 'Reframe, caption, and repurpose videos in-browser.',
