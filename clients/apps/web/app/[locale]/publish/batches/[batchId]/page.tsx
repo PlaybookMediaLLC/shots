@@ -1,6 +1,7 @@
 import { notFound } from 'next/navigation'
 import { WorkspaceNav } from '@/components/plan/WorkspaceNav'
 import { PlatformShell } from '@/components/platform-shell/PlatformShell'
+import { ShellBreadcrumb } from '@/components/platform-shell/ShellBreadcrumb'
 import { BatchWorkspace } from '@/components/write/batch/BatchWorkspace'
 import { contentBatchSchema } from '@/lib/api/contracts/content-batches'
 import { accessAllows } from '@/lib/auth/permissions'
@@ -51,6 +52,15 @@ export default async function BatchPage({
       organizationName={access.organization.name}
     >
       <WorkspaceNav active="batches" scope={scope} />
+      <div className="px-4 pt-3 md:px-10">
+        <ShellBreadcrumb
+          items={[
+            { href: `/publish${scope}`, label: 'Publish' },
+            { href: `/publish/batches${scope}`, label: 'Bulk tools' },
+            { label: batch.title },
+          ]}
+        />
+      </div>
       <BatchWorkspace
         accounts={accounts}
         canPublish={accessAllows(access, 'publish:manage')}

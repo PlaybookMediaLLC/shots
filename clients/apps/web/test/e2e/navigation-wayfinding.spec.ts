@@ -216,7 +216,7 @@ test(
     const createRow = destinations.getByRole('link', { name: 'Create', exact: true })
     await createRow.click()
     const createSubpages = sidebar.getByRole('navigation', { name: 'Create', exact: true })
-    for (const name of ['New', 'Recent', 'Templates', 'Tools']) {
+    for (const name of ['New', 'Templates', 'Tools']) {
       await createSubpages.getByRole('link', { name, exact: true }).click()
       await expect(createSubpages.getByRole('link', { name, exact: true })).toHaveAttribute(
         'aria-current',
@@ -368,6 +368,11 @@ test('a brand’s settings open over the Calendar, on the same pages as Settings
 
 test('old addresses open their new pages', async ({ page }) => {
   for (const [old, now] of [
+    ['/', '/home'],
+    ['/activity', '/home'],
+    ['/create?view=recent', '/library'],
+    ['/canvas', '/library?type=canvas'],
+    ['/creative-sets', '/library?type=story'],
     ['/write', '/publish'],
     ['/write/plan', '/publish/calendar'],
     ['/write/deliveries', '/campaigns/deliveries'],
@@ -388,4 +393,84 @@ test('old addresses open their new pages', async ({ page }) => {
     const url = new URL(page.url())
     expect(`${url.pathname}${url.search}`, old).toBe(now)
   }
+})
+
+test('mode switcher remembers last-visited route per mode and deep routes show breadcrumbs', async ({
+  app,
+  page,
+}) => {
+  const release = z.object({ release: z.object({ id: z.string() }) }).parse(
+    (
+      await trpcMutation(page, 'release.create', {
+        title: 'Breadcrumb release',
+        benefitStatement: 'Verify deep-route wayfinding.',
+      })
+    ).body
+  ).release
+  const campaign = z.object({ campaign: z.object({ id: z.string() }) }).parse(
+    (
+      await trpcMutation(page, 'campaign.create', {
+        name: 'Breadcrumb campaign',
+        objective: 'Verify campaign breadcrumbs',
+        releaseId: release.id,
+      })
+    ).body
+  ).campaign
+
+  await app.open('/library?type=canvas')
+  const sidebar = page.getByRole('complementary', { name: 'Primary navigation' })
+  const destinations = sidebar.getByRole('navigation', { name: 'Workspace' })
+  await destinations.getByRole('button', { name: 'Launches', exact: true }).click()
+  await expect(page).toHaveURL(/\/home$/)
+
+  await destinations.getByRole('link', { name: 'Releases', exact: true }).click()
+  await app.expectPath('/campaigns/releases')
+
+  await destinations.getByRole('button', { name: 'Studio', exact: true }).click()
+  await expect(page).toHaveURL(/\/library\?type=canvas$/)
+
+  await destinations.getByRole('button', { name: 'Launches', exact: true }).click()
+  await app.expectPath('/campaigns/releases')
+
+  // Deep campaign spec route renders breadcrumb trail back to Campaigns and campaign overview.
+  await app.open(`/campaigns/${campaign.id}/spec`)
+  const campaignCrumb = page.getByRole('navigation', { name: 'Breadcrumb' })
+  await expect(campaignCrumb.getByRole('link', { name: 'Campaigns', exact: true })).toHaveAttribute(
+    'href',
+    '/campaigns'
+  )
+  await expect(
+    campaignCrumb.getByRole('link', { name: 'Breadcrumb campaign', exact: true })
+  ).toHaveAttribute('href', `/campaigns/${campaign.id}`)
+  await expect(campaignCrumb).toContainText('Brief & evidence')
+
+  // Deep release route renders breadcrumb back to Releases.
+  await app.open(`/releases/${release.id}`)
+  const releaseCrumb = page.getByRole('navigation', { name: 'Breadcrumb' })
+  await expect(releaseCrumb.getByRole('link', { name: 'Releases', exact: true })).toHaveAttribute(
+    'href',
+    '/campaigns/releases'
+  )
+  await expect(releaseCrumb).toContainText('Breadcrumb release')
+
+  // /create includes Video Studio and mobile header shows current page title + sub-nav on /create/voice.
+  await app.open('/create')
+  await expect(page.getByRole('link', { name: /Video Studio/ })).toHaveAttribute(
+    'href',
+    '/create/video'
+  )
+  await page.setViewportSize({ width: 390, height: 844 })
+  await app.open('/create/voice')
+  await expect(page.getByTestId('mobile-header-title')).toHaveText('Voice notes')
+  const voiceCrumb = page.getByRole('navigation', { name: 'Breadcrumb' })
+  await expect(voiceCrumb.getByRole('link', { name: 'Create', exact: true })).toHaveAttribute(
+    'href',
+    '/create'
+  )
+  const createTabs = page.getByRole('navigation', { name: 'Create', exact: true })
+  await expect(createTabs.getByRole('link', { name: 'New', exact: true })).toBeVisible()
+  await expect(createTabs.getByRole('link', { name: 'Voice notes', exact: true })).toHaveAttribute(
+    'aria-current',
+    'page'
+  )
 })

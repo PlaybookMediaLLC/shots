@@ -1,17 +1,19 @@
 import { CREATE_TOOLS, CREATE_LINKS, STORE_SCREENSHOTS } from '@/lib/platform/navigation'
 import type { Metadata } from 'next'
 import { headers } from 'next/headers'
+import { redirect } from 'next/navigation'
 import { PlatformShell } from '@/components/platform-shell/PlatformShell'
 import { Page } from '@/components/platform-ui'
-import { AreaNavigation } from '@/components/platform-hub/AreaNavigation'
-import { RecentWork } from '@/components/platform-hub/RecentWork'
+import { CreateAreaNavigation } from '@/components/platform-hub/CreateAreaNavigation'
 import { ResourceCards } from '@/components/platform-hub/ResourceCards'
 import { CreateVisualAbility } from '@/components/platform-hub/CreateVisualAbility'
 import { TemplateBrowser, TemplateHighlights } from '@/components/platform-hub/TemplateBrowser'
 import { SidebarLink } from '@/components/platform-shell/SidebarLink'
 import { ArrowForwardIcon as ArrowRight } from '@/components/platform-shell/icons'
-import { requirePaidPageAccess } from '@/lib/auth/page-access'
+import { getLocalizedPath, requirePaidPageAccess, sessionTenant } from '@/lib/auth/page-access'
 import { accessAllows } from '@/lib/auth/permissions'
+import { voiceSettingsSchema } from '@/lib/api/contracts/voice-schemas'
+import { backendSDK } from '@/lib/backend/sdk'
 
 type CreatePageProps = {
   params: Promise<{ locale: string }>
@@ -32,20 +34,34 @@ function toolLabel(create: string): string {
 }
 
 export default async function CreatePage({ params, searchParams }: CreatePageProps) {
-  const [{ locale }, { view }] = await Promise.all([params, searchParams])
-  const access = await requirePaidPageAccess(await headers(), locale, '/create')
+  const [{ locale }, { view }, requestHeaders] = await Promise.all([
+    params,
+    searchParams,
+    headers(),
+  ])
+  if (view === 'recent') redirect(getLocalizedPath(locale, '/library'))
+  const access = await requirePaidPageAccess(requestHeaders, locale, '/create')
+  const voiceNotes = access.organization
+    ? await backendSDK(sessionTenant(access, access.organization.id, requestHeaders))
+        .getVoiceSettings()
+        .then(
+          (raw) => {
+            const parsed = voiceSettingsSchema.safeParse(raw)
+            return parsed.success ? parsed.data.workspace.voiceNotes : false
+          },
+          () => false
+        )
+    : false
+
   return (
     <PlatformShell
       campaignsEnabled={access.campaignWorkflowEnabled}
       organizationName={access.organization?.name}
     >
       <Page title="Create" description="Turn a screenshot into a finished visual.">
-        <AreaNavigation label="Create" items={CREATE_LINKS} />
+        <CreateAreaNavigation defaultVoiceNotes={voiceNotes} />
         {view === 'templates' ? (
           <TemplateBrowser />
-        ) : view === 'recent' ? (
-          // Recent screenshots and canvases, from the same list as Home's.
-          <RecentWork draftsEnabled={false} organizationId={access.organization!.id} />
         ) : (
           <ResourceCards
             items={
@@ -86,6 +102,14 @@ export default async function CreatePage({ params, searchParams }: CreatePagePro
                       add: true,
                     },
                     {
+                      title: toolLabel('/create/video'),
+                      description:
+                        'Prepare, trim, caption, and repurpose product videos for every destination.',
+                      href: '/create/video',
+                      scope: 'Video Studio · Workspace',
+                      pages: [{ kind: 'screen', ratio: '16:9' }],
+                    },
+                    {
                       title: toolLabel(STORE_SCREENSHOTS.href),
                       description: 'Prepare store listings across devices, sizes and languages.',
                       href: STORE_SCREENSHOTS.href,
@@ -98,11 +122,11 @@ export default async function CreatePage({ params, searchParams }: CreatePagePro
                       ],
                     },
                     {
-                      title: toolLabel('/creative-sets'),
+                      title: toolLabel('/library?type=story'),
                       description: access.creativeSetsEnabled
                         ? 'Keep related stories and output formats together.'
                         : 'Early access for design partners. Saved sets stay available here.',
-                      href: '/creative-sets',
+                      href: '/library?type=story',
                       scope: access.creativeSetsEnabled
                         ? 'Story Set · Workspace'
                         : 'Story Set · Early access',
@@ -117,7 +141,7 @@ export default async function CreatePage({ params, searchParams }: CreatePagePro
                       description:
                         'Turn a snippet, diff or pull request into an image, carousel or video, then post it.',
                       href: '/create/code',
-                      scope: 'Code image · Save to workspace',
+                      scope: 'Code image · Save to Library',
                     },
                   ]
             }
