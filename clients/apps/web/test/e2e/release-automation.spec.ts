@@ -86,6 +86,8 @@ test('Automate keeps failed connection reads distinct from missing setup and sco
     })
   })
   await app.open('/workflows/overview')
+  await expect(page.getByTestId('automate-wizard')).toBeVisible()
+  await expect(page.getByText('None yet', { exact: true })).toHaveCount(0)
   await expect(page.getByText('Hosts could not load', { exact: true })).toBeVisible()
   await expect(page.getByText('Capture status could not load', { exact: true })).toBeVisible()
   await expect(page.getByText('No hosts connected', { exact: true })).toHaveCount(0)

@@ -11,6 +11,7 @@ import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { getAspectRatioPreset } from '@/lib/aspect-ratio-utils'
 import { authClient, useHydratedSession } from '@/lib/auth/client'
 import { DraftRequestError, draftsApi } from '@/lib/content-drafts/client'
+import { hasMotionContent } from '@/lib/animation/motion-schema'
 import { canExportMotion } from '@/lib/editor/canvas-content'
 import { safeBaseName } from '@/lib/export/naming'
 import { useExportSettings } from '@/lib/export/use-export-settings'
@@ -22,6 +23,7 @@ import {
   preparePublication,
   publishKindLabel,
   publishKinds,
+  shouldOpenPublishDirectly,
   type PublishKind,
 } from '@/lib/platform/publish-handoff'
 import { suspendProjectAutosave, useProjectSession } from '@/lib/projects/session'
@@ -71,6 +73,11 @@ export function PublishButton({
     useShallow((state) => ({
       canAnimate: canExportMotion(state),
       customDimensions: state.customDimensions,
+      hasMotionOrMultiSlide:
+        state.slides.length > 1 ||
+        state.timeline.tracks.length > 0 ||
+        state.animationClips.length > 0 ||
+        hasMotionContent(state.motion),
       hasTimeline: state.timeline.tracks.length > 0,
       imageName: state.imageName,
       selectedAspectRatio: state.selectedAspectRatio,
@@ -172,7 +179,6 @@ export function PublishButton({
   const begin = (preferredKind?: PublishKind) => {
     const returned = readEditorReturn(window.location.search).draftId ?? null
     const draft = returned ?? (workspaceId ? (lastDraftByWorkspace.get(workspaceId) ?? null) : null)
-    const isSavedProject = Boolean(useProjectSession.getState().projectId)
     const nextKind =
       preferredKind && kinds.includes(preferredKind)
         ? preferredKind
@@ -182,11 +188,18 @@ export function PublishButton({
     setKind(nextKind)
     setTarget(draft ? { id: draft, returned: Boolean(returned) } : null)
     setWhere(draft ? 'draft' : 'new')
-    // Only skip the confirmation popover when the design is already a saved project
-    // and there is nothing to choose; unsaved designs always confirm first so canceling
-    // never creates an unintended project or draft.
-    if (kinds.length === 1 && !draft && isSavedProject) void publish(nextKind, 'new', null)
-    else setOpen(true)
+    if (
+      shouldOpenPublishDirectly({
+        hasExistingDraft: Boolean(draft),
+        hasMotionOrMultiSlide: design.hasMotionOrMultiSlide,
+        kindsCount: kinds.length,
+        preferredKind,
+      })
+    ) {
+      void publish(nextKind, 'new', null)
+    } else {
+      setOpen(true)
+    }
   }
 
   React.useImperativeHandle(ref, () => ({

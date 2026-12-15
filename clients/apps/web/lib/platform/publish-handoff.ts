@@ -94,6 +94,25 @@ export function publishKinds(design: { canAnimate: boolean; slideCount: number }
 }
 
 /**
+ * Open the Publish side-sheet in 1 click when there is only a single still
+ * screenshot to publish and no prior draft or explicit non-image format
+ * handoff to choose between. Multi-slide or animated designs, explicit
+ * video/GIF handoffs (`Export → Use in post`), and returning to an existing
+ * draft still show the choice popover cleanly.
+ */
+export function shouldOpenPublishDirectly(input: {
+  hasExistingDraft: boolean
+  hasMotionOrMultiSlide?: boolean
+  kindsCount: number
+  preferredKind?: PublishKind
+}): boolean {
+  if (input.hasExistingDraft) return false
+  if (input.preferredKind && input.preferredKind !== 'image') return false
+  if (input.hasMotionOrMultiSlide !== undefined) return !input.hasMotionOrMultiSlide
+  return input.kindsCount === 1
+}
+
+/**
  * Map the Export panel's current format and slide selection onto the canonical
  * Publish kind so `Export → Use in post` and header `Publish` share one flow.
  */
