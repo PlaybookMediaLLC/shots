@@ -15,6 +15,7 @@ import { openBrandSettings } from '@/components/drafts/DraftSettingsDrawer'
 import { useHydrated } from '@/components/drafts/local-time'
 import { ProductTourButton } from '@/components/platform-shell/ProductTour'
 import { SidebarLink as Link } from '@/components/platform-shell/SidebarLink'
+import { ConnectionLauncher } from '@/components/social-connections/ConnectionLauncher'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -148,6 +149,126 @@ function PostMetaBadges({ draft }: { draft: LibraryDraft }) {
         </Badge>
       ) : null}
     </>
+  )
+}
+
+const QUICK_CONNECT_PROVIDERS = [
+  { channel: 'x', label: 'Connect X', provider: 'x' },
+  { channel: 'linkedin', label: 'Connect LinkedIn', provider: 'linkedin' },
+  { channel: 'bluesky', label: 'Connect Bluesky', provider: 'bluesky' },
+] as const
+
+/**
+ * Prominent 1-click social connect card shown on `/publish?onboarding=audience`.
+ * Renders direct X, LinkedIn, and Bluesky connection launchers when 0 channels
+ * are connected, and respects workspace permissions for non-admin members.
+ */
+export function AudienceOnboardingCard({
+  activeSet,
+  canEdit,
+  canManageSets,
+  connectedAccountCount,
+  onDismiss,
+  onStartDraft,
+}: {
+  activeSet: WriteLibrary['activeSet']
+  canEdit: boolean
+  canManageSets: boolean
+  connectedAccountCount: number
+  onDismiss: () => void
+  onStartDraft: () => void
+}) {
+  const connectIntent = activeSet
+    ? ({ operation: 'ADD_ACCOUNT', socialSetId: activeSet.id } as const)
+    : ({ creationVisibility: 'WORKSPACE', operation: 'CREATE_SET' } as const)
+
+  return (
+    <section
+      aria-label="Get started publishing"
+      className="mt-4 flex flex-col gap-4 rounded-xl border border-border bg-card p-4 sm:p-5"
+      data-testid="audience-onboarding-banner"
+    >
+      <div className="flex items-start justify-between gap-3">
+        <div className="flex min-w-0 items-start gap-3">
+          <span
+            aria-hidden="true"
+            className="mt-0.5 grid size-9 shrink-0 place-items-center rounded-lg border border-border bg-foreground/[0.04] text-foreground"
+          >
+            <PlugsConnectedIcon className="size-4" />
+          </span>
+          <div className="min-w-0">
+            <p className="text-sm font-medium text-foreground">
+              {connectedAccountCount === 0
+                ? 'Connect X, LinkedIn, or Bluesky to start publishing'
+                : 'You’re ready to publish'}
+            </p>
+            <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
+              {connectedAccountCount === 0
+                ? canManageSets
+                  ? 'Pick a channel below to connect in one click, or start writing your first draft right now.'
+                  : 'Ask a workspace owner or admin to connect a social account, or write your first draft right now.'
+                : `${connectedAccountCount} ${connectedAccountCount === 1 ? 'account is' : 'accounts are'} connected. Write your first post or craft a visual in Studio.`}
+            </p>
+          </div>
+        </div>
+        <Button
+          aria-label="Dismiss welcome banner"
+          className="touch-hitbox grid size-7 shrink-0 place-items-center rounded-md text-muted-foreground hover:bg-foreground/[0.06] hover:text-foreground"
+          onClick={onDismiss}
+          size={null}
+          type="button"
+          variant="custom"
+        >
+          <XIcon aria-hidden="true" className="size-3.5" />
+        </Button>
+      </div>
+      <div className="flex flex-wrap items-center gap-2">
+        {connectedAccountCount === 0 ? (
+          <>
+            {canManageSets ? (
+              <>
+                {QUICK_CONNECT_PROVIDERS.map((item) => (
+                  <ConnectionLauncher
+                    initialProvider={item.provider}
+                    intent={connectIntent}
+                    key={item.provider}
+                    target={activeSet ?? undefined}
+                  >
+                    <Button
+                      size="sm"
+                      type="button"
+                      variant={item.provider === 'x' ? 'default' : 'outline'}
+                    >
+                      <ChannelIcon channel={item.channel} className="size-3.5" />
+                      {item.label}
+                    </Button>
+                  </ConnectionLauncher>
+                ))}
+                <ConnectionLauncher intent={connectIntent} target={activeSet ?? undefined}>
+                  <Button size="sm" type="button" variant="ghost">
+                    More channels
+                  </Button>
+                </ConnectionLauncher>
+              </>
+            ) : null}
+            {canEdit ? (
+              <Button onClick={onStartDraft} size="sm" type="button" variant="ghost">
+                Write your first draft
+              </Button>
+            ) : null}
+          </>
+        ) : canEdit ? (
+          <>
+            <Button onClick={onStartDraft} size="sm" type="button">
+              Write your first post
+            </Button>
+            <Button asChild size="sm" variant="outline">
+              <Link href="/home">Open Studio</Link>
+            </Button>
+          </>
+        ) : null}
+      </div>
+    </section>
   )
 }
 
@@ -351,76 +472,19 @@ export function PostsWorkspace() {
         </div>
       </header>
 
-      {/* Studio onboarding welcome banner (?onboarding=audience) */}
+      {/* Studio onboarding welcome card (?onboarding=audience) */}
       {showAudienceOnboarding ? (
-        <section
-          aria-label="Get started publishing"
-          className="mt-4 flex flex-wrap items-center justify-between gap-4 rounded-xl border border-border bg-card p-4"
-          data-testid="audience-onboarding-banner"
-        >
-          <div className="flex min-w-0 items-start gap-3">
-            <span
-              aria-hidden="true"
-              className="mt-0.5 grid size-8 shrink-0 place-items-center rounded-lg border border-border bg-foreground/[0.04] text-foreground"
-            >
-              <PlugsConnectedIcon className="size-4" />
-            </span>
-            <div className="min-w-0">
-              <p className="text-sm font-medium text-foreground">
-                {connectedAccountCount === 0
-                  ? 'Connect your first social account to start publishing'
-                  : 'You’re ready to publish'}
-              </p>
-              <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
-                {connectedAccountCount === 0
-                  ? 'Connect X, LinkedIn, Bluesky, or Threads — or draft your first post right now.'
-                  : `${connectedAccountCount} ${connectedAccountCount === 1 ? 'account is' : 'accounts are'} connected. Write your first post or craft a visual in Studio.`}
-              </p>
-            </div>
-          </div>
-          <div className="flex flex-wrap items-center gap-2">
-            {connectedAccountCount === 0 ? (
-              <>
-                {canManageSets ? (
-                  <Button asChild size="sm">
-                    <Link href="/settings/publishing-brands">Connect social accounts</Link>
-                  </Button>
-                ) : null}
-                {canEdit ? (
-                  <Button onClick={startDraft} size="sm" type="button" variant="outline">
-                    Write your first draft
-                  </Button>
-                ) : null}
-              </>
-            ) : (
-              <>
-                {canEdit ? (
-                  <>
-                    <Button onClick={startDraft} size="sm" type="button">
-                      Write your first post
-                    </Button>
-                    <Button asChild size="sm" variant="outline">
-                      <Link href="/create">Open Studio</Link>
-                    </Button>
-                  </>
-                ) : null}
-              </>
-            )}
-            <Button
-              aria-label="Dismiss welcome banner"
-              className="touch-hitbox grid size-7 place-items-center rounded-md text-muted-foreground hover:bg-foreground/[0.06] hover:text-foreground"
-              onClick={() => {
-                setDismissedOnboarding(true)
-                setQuery({ onboarding: undefined })
-              }}
-              size={null}
-              type="button"
-              variant="custom"
-            >
-              <XIcon aria-hidden="true" className="size-3.5" />
-            </Button>
-          </div>
-        </section>
+        <AudienceOnboardingCard
+          activeSet={data.activeSet}
+          canEdit={canEdit}
+          canManageSets={canManageSets}
+          connectedAccountCount={connectedAccountCount}
+          onDismiss={() => {
+            setDismissedOnboarding(true)
+            setQuery({ onboarding: undefined })
+          }}
+          onStartDraft={startDraft}
+        />
       ) : null}
 
       {/* Single-row lifecycle tabs with live server counts */}

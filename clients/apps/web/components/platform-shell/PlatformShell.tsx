@@ -67,7 +67,7 @@ export async function PlatformShell({
         {access?.whitelabel?.faviconUrl ? (
           <link href={access.whitelabel.faviconUrl} rel="icon" />
         ) : null}
-        <ProductTourProvider access={platformAccess} autoStart={variant === 'page'}>
+        <ProductTourProvider access={platformAccess} autoStart={false}>
           <div
             data-platform-shell
             data-platform-variant={variant}

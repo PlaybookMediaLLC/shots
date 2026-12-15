@@ -29,11 +29,14 @@ export function NotificationFeed({
   identity,
   view,
   close,
+  onItemCountKnown,
   onUnreadKnown,
 }: {
   identity: ReturnType<typeof useNotificationIdentity>
   view: NotificationView
   close: () => void
+  /** Told once the feed resolves with the visible item count (or -1 on error). */
+  onItemCountKnown?: (count: number) => void
   /** Told once the first page loads, and on changes, whether this feed has anything unread. */
   onUnreadKnown?: (unread: boolean) => void
 }) {
@@ -103,6 +106,10 @@ export function NotificationFeed({
   useEffect(() => {
     if (unread !== null) onUnreadKnown?.(unread)
   }, [unread, onUnreadKnown])
+  const knownCount = feed.isError ? -1 : feed.isSuccess ? uniqueItems.length : null
+  useEffect(() => {
+    if (knownCount !== null) onItemCountKnown?.(knownCount)
+  }, [knownCount, onItemCountKnown])
   const busy = change.isPending
   function mutate(action: NotificationStateInput['action'], ids: string[] = []) {
     const input = { action, ids, all: ids.length === 0, view, key: crypto.randomUUID() }

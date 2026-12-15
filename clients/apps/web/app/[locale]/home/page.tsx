@@ -2,10 +2,9 @@ import { AssistantPageContext } from '@/components/assistant/AssistantProvider'
 import { cookies, headers } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { Suspense } from 'react'
+import { HomeWorkspace } from '@/components/platform-hub/HomeWorkspace'
 import { NeedsAttention } from '@/components/platform-hub/NeedsAttention'
 import { QueueNudge } from '@/components/platform-hub/QueueNudge'
-import { RecentWork } from '@/components/platform-hub/RecentWork'
-import { StudioHomeHero } from '@/components/platform-hub/StudioHomeHero'
 import { ButtonLink } from '@/components/platform-shell/ButtonLink'
 import { AddIcon as Plus } from '@/components/platform-shell/icons'
 import { PlatformShell } from '@/components/platform-shell/PlatformShell'
@@ -21,6 +20,7 @@ import { contentDraftsEnabled } from '@/lib/content-drafts/flag'
 import { platformHref } from '@/lib/platform/navigation'
 import { parseWorkspaceMode, WORKSPACE_MODE_COOKIE } from '@/lib/platform/workspace-mode-shared'
 import { listContentDraftPostsBetween } from '@/lib/tenant/content-drafts'
+import { listSocialSets } from '@/lib/tenant/write'
 import { getWeeklyGoalProgress } from '@/lib/workspace/service'
 
 export const metadata = { title: 'Home' }
@@ -53,6 +53,19 @@ export default async function HomePage({
   const canCreateRelease = can('release:create')
   const canManageWorkflows = can('workspace:update')
   const draftsEnabled = contentDraftsEnabled()
+  const tenant = access.organization
+    ? sessionTenant(access, access.organization.id, requestHeaders)
+    : null
+  const socialSets =
+    tenant && draftsEnabled
+      ? await listSocialSets(tenant).catch((error: unknown) => {
+          console.error('Home could not read social accounts', error)
+          return null
+        })
+      : null
+  const connectedAccounts = socialSets
+    ? socialSets.reduce((sum, set) => sum + set.accounts.length, 0)
+    : 0
   const restricted =
     !canEdit ||
     (access.campaignWorkflowEnabled && !canCreateRelease) ||
@@ -96,32 +109,23 @@ export default async function HomePage({
           </Alert>
         ) : null}
 
-        <RecentWork
+        <HomeWorkspace
           campaignsEnabled={access.campaignWorkflowEnabled}
+          canCreateRelease={canCreateRelease}
           canEdit={canEdit}
-          organizationId={access.organization!.id}
+          canManageWorkflows={canManageWorkflows}
+          connectedAccounts={connectedAccounts}
           draftsEnabled={draftsEnabled}
+          initialMode={initialMode}
+          organizationId={access.organization!.id}
           paidPlan={paid}
-          intro={
-            <StudioHomeHero
-              campaignsEnabled={access.campaignWorkflowEnabled}
-              canCreateRelease={canCreateRelease}
-              canEdit={canEdit}
-              canManageWorkflows={canManageWorkflows}
-              draftsEnabled={draftsEnabled}
-              initialMode={initialMode}
-              paidPlan={paid}
-              releaseView={releaseView}
-              roleNotice={roleNotice}
-            />
-          }
+          releaseView={releaseView}
+          roleNotice={roleNotice}
         />
 
-        {paid && draftsEnabled && canEdit && access.organization ? (
+        {paid && draftsEnabled && canEdit && tenant && connectedAccounts > 0 ? (
           <Suspense fallback={null}>
-            <UpcomingQueue
-              tenant={sessionTenant(access, access.organization.id, requestHeaders)}
-            />
+            <UpcomingQueue connectedAccounts={connectedAccounts} tenant={tenant} />
           </Suspense>
         ) : null}
 
@@ -139,10 +143,17 @@ export default async function HomePage({
 
 /**
  * Drafts queued for the next seven days, streamed after the page: Home nudges
- * below three (or whenever a weekly goal is configured). A failed read is
- * logged and shows nothing.
+ * below three (or whenever a weekly goal is configured) only once at least one
+ * social account is connected. A failed read is logged and shows nothing.
  */
-async function UpcomingQueue({ tenant }: { tenant: OrganizationAccess }) {
+async function UpcomingQueue({
+  connectedAccounts,
+  tenant,
+}: {
+  connectedAccounts: number
+  tenant: OrganizationAccess
+}) {
+  if (connectedAccounts === 0) return null
   const now = new Date()
   const [posts, progress] = await Promise.all([
     listContentDraftPostsBetween(tenant, now, new Date(now.getTime() + 7 * 86_400_000)).catch(
@@ -173,5 +184,7 @@ async function UpcomingQueue({ tenant }: { tenant: OrganizationAccess }) {
         }
       : null
   if (queued >= 3 && !weeklyGoal) return null
-  return <QueueNudge queued={queued} weeklyGoal={weeklyGoal} />
+  return (
+    <QueueNudge connectedAccounts={connectedAccounts} queued={queued} weeklyGoal={weeklyGoal} />
+  )
 }

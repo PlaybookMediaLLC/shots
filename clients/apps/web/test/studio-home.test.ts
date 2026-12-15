@@ -1334,3 +1334,289 @@ test('PlatformSidebar renders non-duplicated dual rails on expanded desktop, hig
     queryClient.clear()
   }
 })
+
+test('QueueNudge stays silent when 0 social accounts are connected and renders once >= 1 account is connected', async () => {
+  const Module = createRequire(import.meta.url)('node:module') as {
+    _load: (request: string, parent: unknown, isMain: boolean) => unknown
+  }
+  const originalLoad = Module._load
+  Module._load = function patchedLoad(request: string, parent: unknown, isMain: boolean) {
+    if (request === 'facehash' || request.endsWith('.css')) return { Facehash: () => null }
+    return originalLoad.call(this, request, parent, isMain)
+  }
+  const router = {
+    back() {},
+    bfcacheId: '',
+    forward() {},
+    prefetch() {},
+    push() {},
+    refresh() {},
+    replace() {},
+  }
+  try {
+    const [{ AppRouterContext }, { PathnameContext }, { QueueNudge }] = await Promise.all([
+      import('next/dist/shared/lib/app-router-context.shared-runtime'),
+      import('next/dist/shared/lib/hooks-client-context.shared-runtime'),
+      import('@/components/platform-hub/QueueNudge'),
+    ])
+    const container = dom.window.document.createElement('div')
+    dom.window.document.body.appendChild(container)
+    const root = createRootFn(container)
+    roots.push({ container, root })
+
+    const renderNudge = (props: Parameters<typeof QueueNudge>[0]) => {
+      act(() => {
+        root.render(
+          createElement(
+            AppRouterContext.Provider,
+            { value: router },
+            createElement(
+              PathnameContext.Provider,
+              { value: '/home' },
+              createElement(QueueNudge, props)
+            )
+          )
+        )
+      })
+    }
+
+    renderNudge({
+      connectedAccounts: 0,
+      queued: 0,
+      weeklyGoal: { goal: 5, publishedCount: 0, scheduledCount: 0, totalCount: 0 },
+    })
+    assert.equal(container.querySelector('[data-testid="queue-nudge"]'), null)
+    assert.equal(container.querySelector('[data-testid="home-weekly-goal"]'), null)
+
+    renderNudge({ connectedAccounts: 1, queued: 0 })
+    assert.ok(container.querySelector('[data-testid="queue-nudge"]'))
+    assert.match(container.textContent ?? '', /Nothing is queued for the next 7 days/)
+  } finally {
+    Module._load = originalLoad
+  }
+})
+
+test('StudioHomeHero firstRun mode renders <= 1 calm dismissible next step matched to Studio and Launches modes', async () => {
+  const Module = createRequire(import.meta.url)('node:module') as {
+    _load: (request: string, parent: unknown, isMain: boolean) => unknown
+  }
+  const originalLoad = Module._load
+  Module._load = function patchedLoad(request: string, parent: unknown, isMain: boolean) {
+    if (request === 'facehash' || request.endsWith('.css')) return { Facehash: () => null }
+    return originalLoad.call(this, request, parent, isMain)
+  }
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  queryClient.setQueryData(['editor-ai', 'status'], { copilot: false })
+  const trpcClient = {
+    editorAi: { status: { query: async () => ({ copilot: false }) } },
+  } as unknown as import('@trpc/client').TRPCClient<AppRouter>
+  const router = {
+    back() {},
+    bfcacheId: '',
+    forward() {},
+    prefetch() {},
+    push() {},
+    refresh() {},
+    replace() {},
+  }
+  try {
+    const [{ AppRouterContext }, { PathnameContext }, { StudioHomeHero }] = await Promise.all([
+      import('next/dist/shared/lib/app-router-context.shared-runtime'),
+      import('next/dist/shared/lib/hooks-client-context.shared-runtime'),
+      import('@/components/platform-hub/StudioHomeHero'),
+    ])
+    const container = dom.window.document.createElement('div')
+    dom.window.document.body.appendChild(container)
+    const root = createRootFn(container)
+    roots.push({ container, root })
+
+    const renderHero = (props: Parameters<typeof StudioHomeHero>[0]) => {
+      act(() => {
+        root.render(
+          createElement(
+            QueryClientProvider,
+            { client: queryClient },
+            jsx(TRPCProvider, {
+              children: createElement(
+                AppRouterContext.Provider,
+                { value: router },
+                createElement(
+                  PathnameContext.Provider,
+                  { value: '/home' },
+                  createElement(StudioHomeHero, props)
+                )
+              ),
+              queryClient,
+              trpcClient,
+            })
+          )
+        )
+      })
+    }
+
+    // Studio firstRun with 0 connected accounts: single calm next step, no 5-card starter grid.
+    renderHero({
+      campaignsEnabled: true,
+      canCreateRelease: true,
+      canEdit: true,
+      canManageWorkflows: true,
+      connectedAccounts: 0,
+      draftsEnabled: true,
+      firstRun: true,
+      initialMode: 'studio',
+      organizationId: 'org-calm-1',
+      paidPlan: true,
+    })
+    assert.equal(container.querySelectorAll('[data-testid="home-next-step"]').length, 1)
+    assert.equal(container.querySelectorAll('.home-starters .home-starter').length, 0)
+    assert.match(container.textContent ?? '', /Connect a channel/)
+
+    // Launches firstRun: single calm next step tailored to releases & GitHub.
+    renderHero({
+      campaignsEnabled: true,
+      canCreateRelease: true,
+      canEdit: true,
+      canManageWorkflows: true,
+      connectedAccounts: 0,
+      draftsEnabled: true,
+      firstRun: true,
+      initialMode: 'launches',
+      organizationId: 'org-calm-1',
+      paidPlan: true,
+    })
+    assert.equal(container.querySelectorAll('[data-testid="home-next-step"]').length, 1)
+    assert.equal(container.querySelectorAll('.home-starters .home-starter').length, 0)
+    assert.match(container.textContent ?? '', /What did you ship\?/)
+    assert.match(container.textContent ?? '', /Connect GitHub/)
+
+    // Dismissing hides the next-step card and persists in localStorage.
+    const dismiss = container.querySelector(
+      'button[aria-label="Dismiss next step"]'
+    ) as HTMLButtonElement | null
+    assert.ok(dismiss)
+    act(() => dismiss.click())
+    assert.equal(container.querySelectorAll('[data-testid="home-next-step"]').length, 0)
+    assert.equal(dom.window.localStorage.getItem('shots:home-next-step-dismissed:org-calm-1'), '1')
+  } finally {
+    Module._load = originalLoad
+    queryClient.clear()
+  }
+})
+
+test('AudienceOnboardingCard renders 1-click Connect X, LinkedIn, and Bluesky buttons, enforces canManageSets, and dismisses cleanly', async () => {
+  const originalFetch = globalThis.fetch
+  globalThis.fetch = (async () =>
+    new Response(JSON.stringify(null), {
+      headers: { 'content-type': 'application/json' },
+      status: 200,
+    })) as typeof fetch
+  const Module = createRequire(import.meta.url)('node:module') as {
+    _load: (request: string, parent: unknown, isMain: boolean) => unknown
+  }
+  const originalLoad = Module._load
+  const authStub = {
+    authClient: {},
+    useHydratedSession: () => ({ data: null, isPending: false }),
+  }
+  Module._load = function patchedLoad(request: string, parent: unknown, isMain: boolean) {
+    if (request === '@/lib/auth/client' || request.endsWith('/lib/auth/client')) return authStub
+    if (request === 'facehash' || request.endsWith('.css')) return { Facehash: () => null }
+    return originalLoad.call(this, request, parent, isMain)
+  }
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } })
+  const router = {
+    back() {},
+    bfcacheId: '',
+    forward() {},
+    prefetch() {},
+    push() {},
+    refresh() {},
+    replace() {},
+  }
+  const container = dom.window.document.createElement('div')
+  dom.window.document.body.appendChild(container)
+  const root = createRootFn(container)
+  try {
+    const [{ AppRouterContext }, { PathnameContext }, { AudienceOnboardingCard }] =
+      await Promise.all([
+        import('next/dist/shared/lib/app-router-context.shared-runtime'),
+        import('next/dist/shared/lib/hooks-client-context.shared-runtime'),
+        import('@/components/write/PostsWorkspace'),
+      ])
+
+    let dismissed = 0
+    let drafted = 0
+    const renderCard = (props: { canManageSets?: boolean; connectedAccountCount?: number }) => {
+      act(() => {
+        root.render(
+          createElement(
+            QueryClientProvider,
+            { client: queryClient },
+            createElement(
+              AppRouterContext.Provider,
+              { value: router },
+              createElement(
+                PathnameContext.Provider,
+                { value: '/publish' },
+                jsx(AudienceOnboardingCard, {
+                  activeSet: null,
+                  canEdit: true,
+                  canManageSets: props.canManageSets ?? true,
+                  connectedAccountCount: props.connectedAccountCount ?? 0,
+                  onDismiss: () => {
+                    dismissed += 1
+                  },
+                  onStartDraft: () => {
+                    drafted += 1
+                  },
+                })
+              )
+            )
+          )
+        )
+      })
+    }
+
+    // 0 channels + admin: 1-click Connect X, LinkedIn, Bluesky, More channels, and draft CTA.
+    renderCard({ canManageSets: true, connectedAccountCount: 0 })
+    assert.match(container.textContent ?? '', /Connect X, LinkedIn, or Bluesky to start publishing/)
+    const buttonNodes = Array.from(container.querySelectorAll('button')) as HTMLButtonElement[]
+    const buttons = buttonNodes.map((b) => b.textContent?.trim())
+    assert.ok(buttons.includes('Connect X'))
+    assert.ok(buttons.includes('Connect LinkedIn'))
+    assert.ok(buttons.includes('Connect Bluesky'))
+    assert.ok(buttons.includes('More channels'))
+    const draftBtn = buttonNodes.find((b) => b.textContent?.trim() === 'Write your first draft')
+    assert.ok(draftBtn)
+    act(() => draftBtn.click())
+    assert.equal(drafted, 1)
+
+    const dismissBtn = container.querySelector(
+      'button[aria-label="Dismiss welcome banner"]'
+    ) as HTMLButtonElement | null
+    assert.ok(dismissBtn)
+    act(() => dismissBtn.click())
+    assert.equal(dismissed, 1)
+
+    // 0 channels + non-admin: hides Connect buttons (RBAC), keeps draft CTA.
+    renderCard({ canManageSets: false, connectedAccountCount: 0 })
+    const memberButtons = (
+      Array.from(container.querySelectorAll('button')) as HTMLButtonElement[]
+    ).map((b) => b.textContent?.trim())
+    assert.equal(memberButtons.includes('Connect X'), false)
+    assert.equal(memberButtons.includes('Connect LinkedIn'), false)
+    assert.equal(memberButtons.includes('Connect Bluesky'), false)
+    assert.match(container.textContent ?? '', /Ask a workspace owner or admin/)
+
+    // >= 1 connected channel: switches to ready state.
+    renderCard({ canManageSets: true, connectedAccountCount: 2 })
+    assert.match(container.textContent ?? '', /You’re ready to publish/)
+    assert.match(container.textContent ?? '', /2 accounts are connected/)
+  } finally {
+    act(() => root.unmount())
+    container.remove()
+    Module._load = originalLoad
+    globalThis.fetch = originalFetch
+    queryClient.clear()
+  }
+})
