@@ -25,7 +25,7 @@ import { getCampaign } from '@/lib/tenant/campaigns'
 import { listCampaignDesigns } from '@/lib/tenant/designs'
 import { requireCampaignPageAccess } from '../../page-access'
 
-export const metadata: Metadata = { title: 'Campaign copy' }
+export const metadata: Metadata = { title: 'Copy · Campaigns' }
 
 type CampaignCopyPageProps = {
   params: Promise<{ campaignId: string; locale: string }>
@@ -205,11 +205,9 @@ export default async function CampaignCopyPage({ params }: CampaignCopyPageProps
         permissions={{
           aiConfigured: isCampaignStudioConfigured(),
           campaignId: campaign.id,
-          canApprove:
-            campaign.status !== 'ARCHIVED' && accessAllows(access, 'release:approve'),
+          canApprove: campaign.status !== 'ARCHIVED' && accessAllows(access, 'release:approve'),
           canEdit: campaign.status !== 'ARCHIVED' && accessAllows(access, 'release:create'),
-          canSchedule:
-            campaign.status !== 'ARCHIVED' && accessAllows(access, 'publish:manage'),
+          canSchedule: campaign.status !== 'ARCHIVED' && accessAllows(access, 'publish:manage'),
         }}
         posts={posts}
       />

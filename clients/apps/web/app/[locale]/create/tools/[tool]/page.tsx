@@ -43,7 +43,7 @@ type ToolPageProps = { params: Promise<{ locale: string; tool: string }> }
 export async function generateMetadata({ params }: ToolPageProps): Promise<Metadata> {
   const { tool } = await params
   const title = IN_APP_TOOLS.find((entry) => entry.slug === tool)?.title
-  return { title: title ? `${title} · Image tools` : 'Image tools' }
+  return { title: title ? `${title} · Create` : 'Image tools · Create' }
 }
 
 /**
@@ -61,7 +61,9 @@ export default async function InAppToolPage({ params }: ToolPageProps) {
       campaignsEnabled={access.campaignWorkflowEnabled}
       organizationName={access.organization?.name}
     >
-      <AssistantPageContext facts={[`The ${entry.title} image tool. Images stay on this device.`]} />
+      <AssistantPageContext
+        facts={[`The ${entry.title} image tool. Images stay on this device.`]}
+      />
       <Page
         breadcrumb={
           <ShellBreadcrumb

@@ -6,7 +6,7 @@ import { requirePaidPageAccess } from '@/lib/auth/page-access'
 import { accessAllows } from '@/lib/auth/permissions'
 import { contentDraftsEnabled } from '@/lib/content-drafts/flag'
 
-export const metadata = { title: 'Video Studio' }
+export const metadata = { title: 'Video Studio · Create' }
 
 /** Destination-aware video preparation, editing, captioning, and repurposing studio. */
 export default async function VideoStudioPage({
@@ -29,7 +29,9 @@ export default async function VideoStudioPage({
     >
       <div className="flex h-full min-h-0 flex-col">
         <div className="shrink-0 border-b border-border/70 bg-background px-4 py-1.5">
-          <ShellBreadcrumb items={[{ href: '/create', label: 'Create' }, { label: 'Video Studio' }]} />
+          <ShellBreadcrumb
+            items={[{ href: '/create', label: 'Create' }, { label: 'Video Studio' }]}
+          />
         </div>
         <div className="min-h-0 flex-1 overflow-hidden">
           <VideoStudioApp

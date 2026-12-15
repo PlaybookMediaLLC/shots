@@ -1076,9 +1076,11 @@ export function PlatformSidebar({
       <ShellSearch
         campaignsEnabled={campaignsEnabled}
         canManage={accessAllows({ deniedPermissions, role }, 'workspace:update')}
+        canManageBilling={accessAllows({ deniedPermissions, role }, 'billing:manage')}
         // Posts are searched only where the plan can read them.
         draftsEnabled={draftsEnabled && draftsPlan}
         paidPlan={paidPlan}
+        userId={notificationIdentity?.userId}
         workspaceId={notificationIdentity?.workspaceId}
       />
       <aside
@@ -1191,6 +1193,7 @@ export function PlatformSidebar({
         </span>
         <MobileHeaderTitle />
         <div className="ms-auto flex shrink-0 items-center gap-1">
+          <SearchButton testId="mobile-header-search" />
           <ThemeToggle />
           <NotificationCenter initialIdentity={notificationIdentity} />
           <Sheet onOpenChange={setMobileOpen} open={mobileOpen && !isDesktop}>

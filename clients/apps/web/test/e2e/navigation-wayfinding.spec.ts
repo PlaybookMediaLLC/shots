@@ -474,3 +474,61 @@ test('mode switcher remembers last-visited route per mode and deep routes show b
     'page'
   )
 })
+
+test('unified ⌘K palette works consistently across /home, /editor, and /publish, and mobile header offers 1-tap search', async ({
+  app,
+  page,
+}) => {
+  // Pressing ⌘K opens the exact same ShellSearch dialog on /home, /editor, and /publish.
+  for (const route of ['/home', '/editor', '/publish'] as const) {
+    await app.open(route)
+    await page.keyboard.press('ControlOrMeta+k')
+    const dialog = page.getByTestId('shell-search-dialog')
+    await expect(dialog).toBeVisible()
+    await expect(dialog.getByRole('searchbox', { name: 'Search destinations' })).toBeVisible()
+    await page.keyboard.press('Escape')
+    await expect(dialog).toHaveCount(0)
+  }
+
+  // Inside /publish, ⌘K surfaces contextual Publish actions at the top while keeping tools & settings searchable.
+  await app.open('/publish')
+  await page.keyboard.press('ControlOrMeta+k')
+  const publishDialog = page.getByTestId('shell-search-dialog')
+  await expect(publishDialog).toBeVisible()
+  await expect(publishDialog.getByRole('button', { name: /New draft/ })).toBeVisible()
+  await expect(publishDialog.getByRole('button', { name: /Keyboard shortcuts/ })).toBeVisible()
+
+  const searchInput = publishDialog.getByRole('searchbox', { name: 'Search destinations' })
+  await searchInput.fill('crop')
+  await expect(publishDialog.getByRole('link', { name: /Crop an image · Create/ })).toHaveAttribute(
+    'href',
+    '/create/tools/crop-image'
+  )
+  await publishDialog.getByRole('link', { name: /Crop an image · Create/ }).click()
+  await app.expectPath('/create/tools/crop-image')
+  await expect(page).toHaveTitle('Crop an image · Create | Shots')
+
+  // From a tool route, ⌘K navigates directly to a setting by task synonym.
+  await page.keyboard.press('ControlOrMeta+k')
+  const toolDialog = page.getByTestId('shell-search-dialog')
+  await toolDialog.getByRole('searchbox', { name: 'Search destinations' }).fill('connect account')
+  await expect(toolDialog.getByRole('link', { name: /Channels · Settings/ })).toHaveAttribute(
+    'href',
+    '/settings/channels'
+  )
+  await toolDialog.getByRole('link', { name: /Channels · Settings/ }).click()
+  await app.expectPath('/settings/channels')
+
+  // /library?view=assets&type=video sets document title Videos · Library.
+  await app.open('/library?view=assets&type=video')
+  await expect(page).toHaveTitle('Videos · Library | Shots')
+
+  // Mobile header shows current page title alongside a direct 1-tap Search trigger.
+  await page.setViewportSize({ width: 390, height: 844 })
+  await app.open('/home')
+  await expect(page.getByTestId('mobile-header-title')).toHaveText('Home')
+  const mobileSearch = page.getByTestId('mobile-header-search')
+  await expect(mobileSearch).toBeVisible()
+  await mobileSearch.click()
+  await expect(page.getByTestId('shell-search-dialog')).toBeVisible()
+})

@@ -6,7 +6,7 @@ import { requirePaidPageAccess } from '@/lib/auth/page-access'
 import { accessAllows } from '@/lib/auth/permissions'
 import { contentDraftsEnabled } from '@/lib/content-drafts/flag'
 
-export const metadata = { title: 'Code Studio' }
+export const metadata = { title: 'Code Studio · Create' }
 
 /** A saved Code Studio project (RFC 053). */
 export default async function CodeProjectPage({
