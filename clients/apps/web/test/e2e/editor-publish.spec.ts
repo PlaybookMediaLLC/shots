@@ -205,6 +205,27 @@ test(
     ).toBeEnabled()
     await page.keyboard.press('Escape')
 
+    // Publish label stays visible on 1024px laptops and Export → Use in post converges onto Publish.
+    await page.setViewportSize({ width: 1024, height: 900 })
+    await expect(
+      page
+        .getByTestId('editor-header')
+        .getByRole('button', { name: 'Publish', exact: true })
+        .locator('span')
+    ).toBeVisible()
+    await page.getByRole('button', { name: 'Export', exact: true }).click()
+    await page
+      .getByRole('group', { name: 'Format' })
+      .getByRole('button', { name: 'MP4', exact: true })
+      .click()
+    await page.getByRole('button', { name: 'Use in post', exact: true }).click()
+    const convergedMenu = page.getByTestId('publish-menu')
+    await expect(
+      convergedMenu.getByRole('radio', { name: 'Video (MP4)', exact: true })
+    ).toBeChecked()
+    await page.keyboard.press('Escape')
+    await page.setViewportSize({ width: 1440, height: 900 })
+
     // The video arrives as an H.264 MP4 and plays in the preview.
     const videoDraft = await publishFromEditor(page, { kind: 'Video (MP4)' })
     const video = readMp4Tracks(await onlyAttachment(page, videoDraft)).find(

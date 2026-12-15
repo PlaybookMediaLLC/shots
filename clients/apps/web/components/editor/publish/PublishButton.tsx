@@ -48,12 +48,19 @@ const lastDraftByWorkspace = new Map<string, string>()
 
 type Where = 'new' | 'draft'
 
+/** Imperative trigger so `Export → Use in post` opens the exact same Publish flow. */
+export interface PublishButtonHandle {
+  open: (preferredKind?: PublishKind) => void
+}
+
 export function PublishButton({
   compact = false,
   disabled,
+  ref,
 }: {
   compact?: boolean
   disabled: boolean
+  ref?: React.Ref<PublishButtonHandle>
 }) {
   const canStartPost = useCanStartPost()
   const router = useRouter()
@@ -85,8 +92,6 @@ export function PublishButton({
     if (!open) return
     return suspendProjectAutosave()
   }, [open])
-
-  if (!canStartPost) return null
 
   const chosen = kinds.includes(kind) ? kind : 'image'
 
@@ -164,18 +169,34 @@ export function PublishButton({
     }
   }
 
-  const begin = () => {
+  const begin = (preferredKind?: PublishKind) => {
     const returned = readEditorReturn(window.location.search).draftId ?? null
     const draft = returned ?? (workspaceId ? (lastDraftByWorkspace.get(workspaceId) ?? null) : null)
     const isSavedProject = Boolean(useProjectSession.getState().projectId)
+    const nextKind =
+      preferredKind && kinds.includes(preferredKind)
+        ? preferredKind
+        : kinds.includes(kind)
+          ? kind
+          : 'image'
+    setKind(nextKind)
     setTarget(draft ? { id: draft, returned: Boolean(returned) } : null)
     setWhere(draft ? 'draft' : 'new')
     // Only skip the confirmation popover when the design is already a saved project
     // and there is nothing to choose; unsaved designs always confirm first so canceling
     // never creates an unintended project or draft.
-    if (kinds.length === 1 && !draft && isSavedProject) void publish('image', 'new', null)
+    if (kinds.length === 1 && !draft && isSavedProject) void publish(nextKind, 'new', null)
     else setOpen(true)
   }
+
+  React.useImperativeHandle(ref, () => ({
+    open: (preferredKind) => {
+      if (!canStartPost || disabled || busy) return
+      begin(preferredKind)
+    },
+  }))
+
+  if (!canStartPost) return null
 
   return (
     <Popover onOpenChange={(next) => (next ? begin() : !busy && setOpen(false))} open={open}>

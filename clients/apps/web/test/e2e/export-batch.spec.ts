@@ -383,6 +383,9 @@ test('GIF and MP4 render the real timeline', async ({ app, page }) => {
     .click()
 
   await openSave(page)
+  await expect(
+    page.getByRole('group', { name: 'Format' }).getByRole('button', { exact: true, name: 'MP4' })
+  ).toHaveAttribute('aria-pressed', 'true')
   await pickFormat(page, 'GIF')
   const duration = page.getByLabel('Duration (timeline)')
   await duration.fill('1')
