@@ -399,3 +399,36 @@ test('UX-7 retires dead legacy editors, wires inline editor tools, rationalizes 
     assert.ok(content.includes(marker), `${relativePath} missing ${marker}`);
   }
 });
+
+test('UX-7 inline crop geometry honors locked aspect ratio on height edits and handle drags', async () => {
+  const { resizeCropRect, updateCropDimension } = await import(
+    '../components/editor/tools/crop-geometry'
+  );
+  const source = { height: 900, width: 1600 };
+  const initial = { height: 900, width: 1600, x: 0, y: 0 };
+
+  // Editing height under 16:9 derives width = round(height * 16 / 9) instead of reverting height
+  const edited16x9 = updateCropDimension(initial, 'height', '450', source, 16 / 9);
+  assert.deepEqual(edited16x9, { height: 450, width: 800, x: 0, y: 0 });
+
+  // Editing height under 1:1 produces a matching square inside source bounds
+  const squareStart = { height: 600, width: 600, x: 100, y: 100 };
+  const edited1x1 = updateCropDimension(squareStart, 'height', '400', source, 1);
+  assert.deepEqual(edited1x1, { height: 400, width: 400, x: 100, y: 100 });
+
+  // Oversized locked height clamps cleanly to source dimensions while preserving ratio
+  const clamped = updateCropDimension(initial, 'height', '2000', source, 16 / 9);
+  assert.deepEqual(clamped, { height: 900, width: 1600, x: 0, y: 0 });
+
+  // Free mode edits height independently without changing width
+  const freeEdit = updateCropDimension(initial, 'height', '450', source, null);
+  assert.deepEqual(freeEdit, { height: 450, width: 1600, x: 0, y: 0 });
+
+  // Dragging south handle under 16:9 adjusts width proportionally
+  const draggedS = resizeCropRect(initial, 's', 0, -450, source, 16 / 9);
+  assert.deepEqual(draggedS, { height: 450, width: 800, x: 0, y: 0 });
+
+  // Dragging east handle under 1:1 adjusts height proportionally
+  const draggedE = resizeCropRect(squareStart, 'e', -200, 0, source, 1);
+  assert.deepEqual(draggedE, { height: 400, width: 400, x: 100, y: 100 });
+});

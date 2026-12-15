@@ -28,6 +28,12 @@ import {
 } from '@/lib/image-tools'
 import { useImageStore } from '@/lib/store'
 import { cn } from '@/lib/utils'
+import {
+  MIN_CROP_SIZE as MIN_CROP,
+  resizeCropRect,
+  updateCropDimension,
+  type CropHandle as Handle,
+} from './crop-geometry'
 import { commitProcessedScreenshot, fetchScreenshotBlob } from './replace-main-screenshot'
 
 const RATIO_PRESETS: readonly { id: string; label: string; ratio: number | null }[] = [
@@ -39,9 +45,6 @@ const RATIO_PRESETS: readonly { id: string; label: string; ratio: number | null 
   { id: '9:16', label: '9:16', ratio: 9 / 16 },
 ]
 
-const MIN_CROP = 16
-
-type Handle = 'nw' | 'n' | 'ne' | 'e' | 'se' | 's' | 'sw' | 'w'
 type DragMode = Handle | 'move'
 
 interface DragState {
@@ -61,38 +64,6 @@ const HANDLE_POSITIONS: Record<Handle, string> = {
   s: 'left-1/2 bottom-0 -translate-x-1/2 translate-y-1/2 cursor-ns-resize',
   sw: 'left-0 bottom-0 -translate-x-1/2 translate-y-1/2 cursor-nesw-resize',
   w: 'left-0 top-1/2 -translate-x-1/2 -translate-y-1/2 cursor-ew-resize',
-}
-
-function resizeCropRect(
-  rect: CropRect,
-  mode: Handle,
-  dx: number,
-  dy: number,
-  source: Dimensions,
-  ratio: number | null
-): CropRect {
-  let { x, y, width, height } = rect
-  if (mode.includes('w')) {
-    const nextX = Math.min(x + dx, x + width - MIN_CROP)
-    width += x - nextX
-    x = nextX
-  }
-  if (mode.includes('e')) width = Math.max(MIN_CROP, width + dx)
-  if (mode.includes('n')) {
-    const nextY = Math.min(y + dy, y + height - MIN_CROP)
-    height += y - nextY
-    y = nextY
-  }
-  if (mode.includes('s')) height = Math.max(MIN_CROP, height + dy)
-
-  if (ratio) {
-    if (mode === 'n' || mode === 's') width = height * ratio
-    else height = width / ratio
-    if (mode.includes('w')) x = rect.x + rect.width - width
-    if (mode.includes('n')) y = rect.y + rect.height - height
-  }
-
-  return clampCropRect({ x, y, width, height }, source, ratio)
 }
 
 /**
@@ -206,10 +177,7 @@ export function InlineCropDialog() {
 
   const updateDimension = (field: keyof CropRect, rawValue: string) => {
     if (!crop || !source) return
-    const parsed = Number(rawValue)
-    if (!Number.isFinite(parsed)) return
-    const next = { ...crop, [field]: Math.round(parsed) }
-    setCrop(clampCropRect(next, source, field === 'width' || field === 'height' ? activeRatio : null))
+    setCrop(updateCropDimension(crop, field, rawValue, source, activeRatio))
   }
 
   const handleApply = async () => {
