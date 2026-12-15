@@ -135,8 +135,9 @@ export const CREATE_TOOLS = [
 ] as const
 
 /**
- * The image tools Create opens inside the app at /create/tools/<slug>. Each
- * slug matches its public page (/<slug>), which stays outside the shell for search.
+ * The image and video utilities Create opens inside the app shell at
+ * `/create/tools/<slug>`. Matching standalone `/<slug>` routes remain sign-in
+ * gated via `lib/auth/sign-in-gate.ts`, while `/tools` stays public for search.
  */
 export const IN_APP_TOOLS = [
   {

@@ -14,14 +14,16 @@ import {
   NEUTRAL_IMAGE_FILTERS,
 } from '@/lib/editor/image-adjustments'
 import { useImageStore } from '@/lib/store'
+import { InlineCropDialog } from '../tools/InlineCropDialog'
+import { InlineRemoveBgButton } from '../tools/InlineRemoveBgButton'
 import { SectionWrapper } from './SectionWrapper'
 
 const GROUP_LABELS = { color: 'Color', effects: 'Effects', light: 'Light' } as const
 
 /**
- * The screenshot's image adjustments, in one place. Auto enhance is a
- * separate operation: it measures the screenshot and sets the manual
- * sliders, which stay editable afterwards.
+ * The screenshot's image adjustments and inline preprocessing tools (Crop,
+ * Remove background, Auto enhance) in one place, so users do not bounce out to
+ * `/create/tools/*`.
  */
 export function AdjustSection() {
   const imageFilters = useImageStore((state) => state.imageFilters)
@@ -54,6 +56,10 @@ export function AdjustSection() {
         <p className="text-[0.6875rem] leading-snug text-muted-foreground">
           Applies to the screenshot and every device screen showing it.
         </p>
+        <div className="grid grid-cols-2 gap-1.5" data-testid="inline-image-tools">
+          <InlineCropDialog />
+          <InlineRemoveBgButton />
+        </div>
         <div className="grid grid-cols-2 gap-1.5">
           <Button
             className="h-8 gap-1.5 text-xs"
