@@ -40,7 +40,7 @@ var Jobs = []string{
 	"workspace-cleanup", "audit-retention", "scheduled-posts", "notifications",
 	"notifications-maintain", "account-deletions", "automation-reminders", "webhooks", "social-analytics",
 	"social-token-refresh", "asset-cleanup", "outbox-retention", "voice-cleanup",
-	"voice-commands", "docsync-cleanup", "docsync-reconcile", "notification-retention", "weekly-digest", "ephemeral-retention",
+	"voice-commands", "launch-runs", "docsync-cleanup", "docsync-reconcile", "notification-retention", "weekly-digest", "ephemeral-retention",
 }
 
 // ScheduledJobs are the hourly and daily destructive, cleanup, and retention

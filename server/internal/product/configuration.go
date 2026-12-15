@@ -122,6 +122,19 @@ type Configuration struct {
 	// destinations (RFC 024).
 	webhookKey      []byte
 	webhookResolver webhooks.Resolver
+	// aiKey and aiKeyPrevious optionally seal and rotate workspace BYOK
+	// OpenRouter API keys separately from webhookKey (falling back to webhookKey
+	// for existing rows and when aiKey is unset).
+	aiKey         []byte
+	aiKeyPrevious []byte
+}
+
+// WithAIKeyEncryptionKeys sets the dedicated encryption key (and optional
+// previous key for rotation) for workspace BYOK OpenRouter keys.
+func (c *Configuration) WithAIKeyEncryptionKeys(current, previous []byte) *Configuration {
+	c.aiKey = current
+	c.aiKeyPrevious = previous
+	return c
 }
 
 // withClient returns a shallow copy of Configuration whose Ent client and

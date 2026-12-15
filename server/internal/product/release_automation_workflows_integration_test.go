@@ -317,8 +317,8 @@ func TestAutomationGenerationRejectsIncompleteOrInvalidCopy(t *testing.T) {
 				}
 				return posts
 			}
-			if _, err := f.repo.AutomationNode(f.ctx, f.org, runID, "copy", nil, 0); !errors.Is(err, platformai.ErrSchema) || PermanentAutomationError(err) {
-				t.Fatalf("invalid response should fail retryably: %v", err)
+			if _, err := f.repo.AutomationNode(f.ctx, f.org, runID, "copy", nil, 0); !errors.Is(err, platformai.ErrSchema) || !PermanentAutomationError(err) {
+				t.Fatalf("invalid response should fail permanently without unbilled retries: %v", err)
 			}
 			receipt := f.db.Client.ReleaseAutomationNode.Query().Where(releaseautomationnode.RunID(runID), releaseautomationnode.NodeID("copy")).OnlyX(testFixtureCtx(f.ctx))
 			if receipt.Status != "failed" || receipt.FailureCode != "model_output_invalid" || receipt.Generation != nil || receipt.Charged {

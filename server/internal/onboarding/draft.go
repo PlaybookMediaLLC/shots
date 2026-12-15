@@ -133,7 +133,7 @@ type modelDraft struct {
 // Prompt builds the user turn: the trusted brief, then the fenced sources.
 func (input DraftInput) Prompt() string {
 	var parts []string
-	brief := []string{`<brief id="brief" trust="trusted">`, "Product URL: " + input.Homepage}
+	brief := []string{`<brief id="brief" trust="trusted">`, "Product URL: " + DefuseMarkup(input.Homepage)}
 	if input.Brief != "" {
 		brief = append(brief, "In the founder's words: "+DefuseMarkup(input.Brief))
 	}
@@ -144,11 +144,14 @@ func (input DraftInput) Prompt() string {
 	}
 	var fenced, flagged []string
 	for _, source := range input.Sources {
-		fenced = append(fenced, Fence(source))
 		if source.Flagged {
 			flagged = append(flagged, source.ID)
+			redacted := source
+			redacted.Text = "[omitted: flagged for prompt injection]"
+			fenced = append(fenced, Fence(redacted))
 		} else {
 			citable = append(citable, source.ID)
+			fenced = append(fenced, Fence(source))
 		}
 	}
 	if len(fenced) > 0 {
@@ -210,15 +213,31 @@ func checkDraft(reply modelDraft, input DraftInput) *Draft {
 	}
 	profileConfidence := clamp01(reply.Confidence, 0.3, 0.9)
 	sourceURLs, confidence := map[string]string{}, map[string]float64{}
+	noteSources := func(field string, sources []string) {
+		if len(sources) == 0 {
+			return
+		}
+		sourceURLs[field] = sourceURL[sources[0]]
+		minConf := 1.0
+		anyThirdParty := false
+		for _, source := range sources {
+			conf := profileConfidence
+			if source == "brief" {
+				conf = 0.9
+			}
+			if thirdParty[source] {
+				anyThirdParty = true
+				conf = min(conf, 0.5)
+			}
+			minConf = min(minConf, conf)
+		}
+		confidence[field] = minConf
+		if anyThirdParty {
+			draft.ThirdParty[field] = true
+		}
+	}
 	note := func(field, source string) {
-		sourceURLs[field] = sourceURL[source]
-		confidence[field] = profileConfidence
-		if source == "brief" {
-			confidence[field] = 0.9
-		}
-		if thirdParty[source] {
-			draft.ThirdParty[field], confidence[field] = true, min(confidence[field], 0.5)
-		}
+		noteSources(field, []string{source})
 	}
 	text := func(field string, value citedText, limit int) *string {
 		if kept, ok := keep(field, value, limit); ok {
@@ -227,24 +246,22 @@ func checkDraft(reply modelDraft, input DraftInput) *Draft {
 		}
 		return nil
 	}
-	list := func(field string, values []citedText, items, limit int) (*[]string, string) {
+	list := func(field string, values []citedText, items, limit int) (*[]string, []string) {
 		var kept []string
-		first := ""
+		var sources []string
 		for i, value := range values {
 			if len(kept) == items {
 				break
 			}
 			if item, ok := keep(fmt.Sprintf("%s.%d", field, i), value, limit); ok && !slices.Contains(kept, item) {
 				kept = append(kept, item)
-				if first == "" {
-					first = value.Source
-				}
+				sources = append(sources, value.Source)
 			}
 		}
 		if len(kept) == 0 {
-			return nil, ""
+			return nil, nil
 		}
-		return &kept, first
+		return &kept, sources
 	}
 	p := &draft.Profile
 	p.Source = product.ProfileSourceAutomated
@@ -253,25 +270,25 @@ func checkDraft(reply modelDraft, input DraftInput) *Draft {
 	p.Problem = text("problem", reply.Problem, 2_000)
 	p.Audience = text("audience", reply.Audience, 1_000)
 	p.PricingNote = text("pricingNote", reply.PricingNote, 500)
-	if values, source := list("capabilities", reply.Capabilities, 12, 300); values != nil {
+	if values, sources := list("capabilities", reply.Capabilities, 12, 300); values != nil {
 		p.Capabilities = values
-		note("capabilities", source)
+		noteSources("capabilities", sources)
 	}
-	if values, source := list("competitors", reply.Competitors, 10, 100); values != nil {
+	if values, sources := list("competitors", reply.Competitors, 10, 100); values != nil {
 		p.Competitors = values
-		note("competitors", source)
+		noteSources("competitors", sources)
 	}
 	var points []profile.ProofPoint
+	var pointSources []string
 	for i, value := range reply.ProofPoints {
 		if claim, ok := keep(fmt.Sprintf("proofPoints.%d", i), value, 500); ok && len(points) < 10 {
 			points = append(points, profile.ProofPoint{Claim: claim, SourceURL: sourceURL[value.Source]})
-			if len(points) == 1 {
-				note("proofPoints", value.Source)
-			}
+			pointSources = append(pointSources, value.Source)
 		}
 	}
 	if len(points) > 0 {
 		p.ProofPoints = &points
+		noteSources("proofPoints", pointSources)
 	}
 	homepage := input.Homepage
 	p.URL = &homepage
@@ -281,16 +298,32 @@ func checkDraft(reply modelDraft, input DraftInput) *Draft {
 	icp := &draft.ICP
 	icp.Source = product.ProfileSourceAutomated
 	icp.SourceURLs, icp.Confidence = map[string]string{}, map[string]float64{}
-	icpList := func(field string, values []citedText) *[]string {
-		kept, source := list("icp."+field, values, 6, 300)
-		if kept != nil {
-			icp.Confidence[field] = icpConfidence
-			if url := sourceURL[source]; url != "" {
-				icp.SourceURLs[field] = url
-			}
+	noteICPSources := func(field string, sources []string) {
+		if len(sources) == 0 {
+			return
+		}
+		if u := sourceURL[sources[0]]; u != "" {
+			icp.SourceURLs[field] = u
+		}
+		minConf := icpConfidence
+		anyThirdParty := false
+		for _, source := range sources {
+			conf := icpConfidence
 			if thirdParty[source] {
-				draft.ThirdParty["icp."+field], icp.Confidence[field] = true, min(icpConfidence, 0.5)
+				anyThirdParty = true
+				conf = min(conf, 0.5)
 			}
+			minConf = min(minConf, conf)
+		}
+		icp.Confidence[field] = minConf
+		if anyThirdParty {
+			draft.ThirdParty["icp."+field] = true
+		}
+	}
+	icpList := func(field string, values []citedText) *[]string {
+		kept, sources := list("icp."+field, values, 6, 300)
+		if kept != nil {
+			noteICPSources(field, sources)
 		}
 		return kept
 	}
@@ -300,23 +333,30 @@ func checkDraft(reply modelDraft, input DraftInput) *Draft {
 	icp.Objections = icpList("objections", reply.ICP.Objections)
 	icp.Channels = icpList("channels", reply.ICP.Channels)
 	var personas []profile.Persona
+	var personaSources []string
 	for i, persona := range reply.ICP.Personas {
 		role, ok := keep(fmt.Sprintf("icp.personas.%d", i), citedText{Source: persona.Source, Text: persona.Role}, 120)
 		if !ok || len(personas) == 5 {
 			continue
 		}
-		personas = append(personas, profile.Persona{Role: role, Seniority: ClampText(strings.TrimSpace(persona.Seniority), 60),
-			TeamSize: ClampText(strings.TrimSpace(persona.TeamSize), 60)})
-		if len(personas) == 1 {
-			icp.Confidence["personas"] = icpConfidence
-			if url := sourceURL[persona.Source]; url != "" {
-				icp.SourceURLs["personas"] = url
+		seniority := ""
+		if strings.TrimSpace(persona.Seniority) != "" {
+			if cleaned, ok := keep(fmt.Sprintf("icp.personas.%d.seniority", i), citedText{Source: persona.Source, Text: persona.Seniority}, 60); ok {
+				seniority = cleaned
 			}
-			draft.ThirdParty["icp.personas"] = thirdParty[persona.Source]
 		}
+		teamSize := ""
+		if strings.TrimSpace(persona.TeamSize) != "" {
+			if cleaned, ok := keep(fmt.Sprintf("icp.personas.%d.teamSize", i), citedText{Source: persona.Source, Text: persona.TeamSize}, 60); ok {
+				teamSize = cleaned
+			}
+		}
+		personas = append(personas, profile.Persona{Role: role, Seniority: seniority, TeamSize: teamSize})
+		personaSources = append(personaSources, persona.Source)
 	}
 	if len(personas) > 0 {
 		icp.Personas = &personas
+		noteICPSources("personas", personaSources)
 	}
 	return draft
 }

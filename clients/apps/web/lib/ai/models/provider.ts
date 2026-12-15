@@ -16,10 +16,10 @@ export function toOpenRouterModelId(modelId: string): string {
 
 /**
  * Routing every OpenRouter request uses. Endpoints that may store or train on
- * prompts are skipped, which backs the public "no training on your content"
- * promise.
+ * prompts are skipped and Zero Data Retention (`zdr: true`) is required, which
+ * backs the public "no training on your content" and ZDR promises.
  */
-export const OPENROUTER_PROVIDER_PREFERENCES = { data_collection: 'deny' } as const
+export const OPENROUTER_PROVIDER_PREFERENCES = { data_collection: 'deny', zdr: true } as const
 
 /**
  * Settings every model gets. Usage accounting returns each call's cost, which

@@ -5,7 +5,7 @@ description: Verify Shots tenant isolation end to end. Use before releasing or c
 
 # Verify Tenant Isolation
 
-Read RFC 010, RFC 009, RFC 050, RFC 015, RFC 011, and RFC 035. Treat every
+Read RFC 009, RFC 010, RFC 011, RFC 015, RFC 026, and RFC 035. Treat every
 organization boundary as a security control, not a UI convention.
 
 ## Test setup

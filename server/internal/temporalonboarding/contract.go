@@ -95,9 +95,12 @@ type BatchInput struct {
 }
 
 // ModelOutcome is what a model-calling activity spent and whether it changed anything.
+// Failed is true when the call spent tokens/cost before encountering a failure,
+// allowing Temporal to deliver usage accounting instead of dropping it on error.
 type ModelOutcome struct {
 	Applied    bool  `json:"applied"`
 	CostMicros int64 `json:"costMicros"`
+	Failed     bool  `json:"failed,omitempty"`
 	Tokens     int   `json:"tokens"`
 }
 
@@ -105,6 +108,7 @@ type ModelOutcome struct {
 type EnrichOutcome struct {
 	Changed    bool  `json:"changed"`
 	CostMicros int64 `json:"costMicros"`
+	Failed     bool  `json:"failed,omitempty"`
 }
 
 // Outcome is how the pipeline ended. Partial with a Reason is a budget stop.

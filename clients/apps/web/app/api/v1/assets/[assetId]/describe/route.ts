@@ -6,6 +6,9 @@ import { aiUnavailable } from '@/lib/write/ai-route'
 import { describeDraftImage } from '@/lib/write/describe-image'
 import { createAssetThumbnail } from '@/lib/workspace/asset-thumbnail'
 
+/** Image alt-text generation runs a single multimodal model call. */
+export const maxDuration = 60
+
 /** Suggest editable alt text after workspace ownership and AI policy checks. */
 export const POST = route(describeAssetContract, {
   auth: organizationAccess('artifact:edit'),

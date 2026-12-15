@@ -129,7 +129,10 @@ const nextConfig: NextConfig = {
           { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
           {
             key: 'Content-Security-Policy',
-            value: "frame-ancestors 'self'; object-src 'none'; base-uri 'self'",
+            // Next.js hydration and dev HMR rely on inline scripts without per-request nonces,
+            // so script-src is intentionally omitted; worker-src restricts Web Workers to
+            // same-origin and blob: (used by background removal, FFmpeg, and Tesseract workers).
+            value: "frame-ancestors 'self'; object-src 'none'; base-uri 'self'; worker-src 'self' blob:",
           },
           { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
           { key: 'X-DNS-Prefetch-Control', value: 'on' },
@@ -144,7 +147,7 @@ const nextConfig: NextConfig = {
           { key: 'X-Frame-Options', value: 'ALLOWALL' },
           {
             key: 'Content-Security-Policy',
-            value: "frame-ancestors *; object-src 'none'; base-uri 'self'",
+            value: "frame-ancestors *; object-src 'none'; base-uri 'self'; worker-src 'self' blob:",
           },
         ],
       })),

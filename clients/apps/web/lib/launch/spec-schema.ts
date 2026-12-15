@@ -129,7 +129,7 @@ export const specSectionSchemas = {
     .max(15),
   problem: z.array(specClaimSchema).max(6),
   proofPoints: z.array(specClaimSchema).max(8),
-  summary: z.object({ ...stableClaimIdentity, sources: sourceRefs, text: text(1_200) }),
+  summary: z.object({ ...stableClaimIdentity, sources: z.array(sourceRefSchema).max(6), text: text(1_200) }),
   whatChanged: z.array(specClaimSchema).max(10),
 } satisfies Record<SpecSectionKey, z.ZodType>
 

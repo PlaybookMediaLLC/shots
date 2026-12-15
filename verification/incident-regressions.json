@@ -213,6 +213,82 @@
         "clients/apps/web/test/e2e/canvas.spec.ts",
         "clients/apps/web/test/e2e/editor-ux.spec.ts"
       ]
+    },
+    {
+      "id": "REG-16",
+      "riskId": "RISK-15",
+      "title": "Founder Hub ShotsAuth in-memory 10s session cache accepted revoked Shots sessions on /cloud/data/* and require_auth routes",
+      "discoveredDate": "2026-12-14",
+      "rootCause": "Commit e794769b85 (#836) added a 10-second process-local SessionCache to ShotsAuth::authenticate without out-of-band revocation invalidation from Shots, so /cloud/data/workspaces (shots.rs::principal) and require_auth routes (/sync/*, /v1/cloud-api/*) returned 200 after Shots session deletion.",
+      "systemicFix": "Removed the positive in-memory SessionCache from ShotsAuth::authenticate so all Founder Hub auth paths revalidate live against Shots on every request and fail closed with 401 immediately upon revocation.",
+      "goldenPaths": ["GP-01"],
+      "invariants": ["INV-02"],
+      "regressionTests": [
+        "founder-hub/crates/api-auth/src/shots.rs",
+        "founder-hub/apps/api/src/tests.rs",
+        "clients/apps/web/test/founder-hub-oauth.backend.ts"
+      ]
+    },
+    {
+      "id": "REG-17",
+      "riskId": "AI-02",
+      "title": "Streaming AI calls double-billed on EOF and mid-stream client aborts yielded 0-credit free generations",
+      "discoveredDate": "2026-12-14",
+      "rootCause": "createMeterMiddleware.wrapStream lacked a one-shot terminal guard so tapStreamUsage closeStream billed full list price a second time on EOF after the finish chunk, while mid-stream cancel/abort returned early without provider usage and settled carryUsd=0.",
+      "systemicFix": "Enforced single-terminal-report one-shot metering in createMeterMiddleware.wrapStream and tapStreamUsage, added conservative character/prompt fallback charging on stream cancel/abort/error, and added wrapStream finish/abort unit tests.",
+      "goldenPaths": ["GP-15", "GP-04"],
+      "invariants": ["INV-04", "INV-05"],
+      "regressionTests": [
+        "clients/apps/web/test/ai-credit-metering.test.ts",
+        "clients/apps/web/test/assistant-stream.test.ts"
+      ]
+    },
+    {
+      "id": "REG-18",
+      "riskId": "AI-07",
+      "title": "Workspace AI kill switch failed open on DB errors and was bypassed across Go/MCP surfaces, while Go prod containers lacked NODE_ENV=production",
+      "discoveredDate": "2026-12-14",
+      "rootCause": "workspaceAIEnabled returned err != nil || settings.AiAgentEnabled, 6 Go/Web/MCP AI entrypoints omitted AIAgentEnabled checks, and Go production deployments omitted NODE_ENV=production so OPENROUTER_BASE_URL and SSRF download overrides failed open.",
+      "systemicFix": "Failed closed on DB errors in workspaceAIEnabled, unified AIAgentEnabled enforcement across Go/Web/MCP AI surfaces, switched Go prod endpoint/download guards to fail closed with NODE_ENV=production set in deployment specs, and drained all leaked tenant tables from workspace purge.",
+      "goldenPaths": ["GP-15", "GP-16", "GP-03"],
+      "invariants": ["INV-17", "INV-18", "INV-19"],
+      "regressionTests": [
+        "server/internal/platformai/platformai_test.go",
+        "server/internal/capture/capture_test.go",
+        "server/internal/product/capture_navigation_test.go",
+        "server/internal/maintenance/maintenance_test.go"
+      ]
+    },
+    {
+      "id": "REG-19",
+      "riskId": "AI-16",
+      "title": "Case-sensitive OpenUI protocol stripping and XML prompt-fence replacers allowed injection and system-prompt takeover",
+      "discoveredDate": "2026-12-14",
+      "rootCause": "openui/detect.ts short-circuited on case-sensitive .includes(']]>openui:') before case-insensitive regexes, assistant/turn.ts injected raw client selection and page.facts into systemParts, and prompt XML replacers matched only uppercase closing tags.",
+      "systemicFix": "Replaced case-sensitive OpenUI guards with case-insensitive matching and recursive tool-result sanitization, moved client selection/page context into fenced untrusted user messages, standardized untrusted XML tag escaping, and excluded injection-flagged sources from Launch Spec knownIds.",
+      "goldenPaths": ["GP-15", "GP-16"],
+      "invariants": ["INV-20"],
+      "regressionTests": [
+        "clients/apps/web/test/openui-core.test.ts",
+        "clients/apps/web/test/assistant-page-context.test.ts",
+        "clients/apps/web/test/launch-sources.test.ts",
+        "server/internal/capture/browser/prompt_injection_test.go"
+      ]
+    },
+    {
+      "id": "REG-20",
+      "riskId": "AI-01/AI-04/AI-05/AI-10",
+      "title": "Retired transcription model slug, unmetered Thesys Autofix and voice command parser, and unthrottled AI routes",
+      "discoveredDate": "2026-12-14",
+      "rootCause": "Default transcription model referenced retired google/gemini-2.5-flash; OpenUI Autofix ran up to 3 unmetered calls outside withAiCredits and sent userPrompt while openui/email.ts leaked BYOK calls; Go voice_commands.go ran unmetered and unthrottled; multiple web and Go AI routes lacked rate limits and ZDR provider flags.",
+      "systemicFix": "Updated default transcription model off google/gemini-2.5-flash, metered and capped OpenUI Autofix at 1 attempt while stripping userPrompt and bypassing BYOK, enforced ZDR/no-training flags across OpenRouter calls, and added metering and rate limits across web and Go AI routes.",
+      "goldenPaths": ["GP-15", "GP-04"],
+      "invariants": ["INV-04", "INV-05", "INV-17", "INV-18"],
+      "regressionTests": [
+        "clients/apps/web/test/ai-stream1-regressions.server.ts",
+        "clients/apps/web/test/openui-gateway.server.ts",
+        "clients/apps/web/test/openrouter-privacy.test.ts"
+      ]
     }
   ]
 }

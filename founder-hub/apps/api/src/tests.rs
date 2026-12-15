@@ -1115,6 +1115,78 @@ async fn sync_composition_keeps_devices_and_sharing_available_when_credentials_a
 }
 
 #[tokio::test]
+async fn cloud_gateway_and_sync_routes_reject_revoked_shots_session_immediately() {
+    let server = MockServer::start().await;
+    let auth = test_auth(&server, true).await;
+    let shots = auth.shots().unwrap().clone();
+    let sync_state = test_sync_state(&server);
+    let replica_state = test_replica_state(&server);
+    let app = Router::new()
+        .nest("/cloud", shots::router(shots, test_database()))
+        .nest(
+            "/sync",
+            build_sync_routes(
+                Some(sync_state),
+                replica_state,
+                test_sync_rate_limit(10),
+                test_sync_rate_limit(10),
+                test_sync_rate_limit(10),
+                test_sync_rate_limit(10),
+                auth,
+            ),
+        );
+    let token = "revoked-immediately-token";
+    let workspaces_request = || {
+        Request::get("/cloud/data/workspaces")
+            .header(header::AUTHORIZATION, format!("Bearer {token}"))
+            .body(Body::empty())
+            .unwrap()
+    };
+    let devices_request = || {
+        Request::get("/sync/devices")
+            .header(header::AUTHORIZATION, format!("Bearer {token}"))
+            .body(Body::empty())
+            .unwrap()
+    };
+
+    // Initial calls succeed while the Shots session is active.
+    assert_eq!(
+        app.clone()
+            .oneshot(workspaces_request())
+            .await
+            .unwrap()
+            .status(),
+        StatusCode::OK
+    );
+    assert_eq!(
+        app.clone()
+            .oneshot(devices_request())
+            .await
+            .unwrap()
+            .status(),
+        StatusCode::OK
+    );
+
+    // Out-of-band session deletion in Shots must take effect immediately on the very next call
+    // across both /cloud/data/* gateway routes and require_auth-protected /sync/* routes.
+    server.reset().await;
+    Mock::given(method("GET"))
+        .and(path("/api/founder-hub/session"))
+        .respond_with(ResponseTemplate::new(401))
+        .mount(&server)
+        .await;
+
+    let revoked_workspaces = app.clone().oneshot(workspaces_request()).await.unwrap();
+    assert_eq!(revoked_workspaces.status(), StatusCode::UNAUTHORIZED);
+    let revoked_body: Value =
+        serde_json::from_slice(&response_bytes(revoked_workspaces).await).unwrap();
+    assert_eq!(revoked_body["code"], "invalid_token");
+
+    let revoked_devices = app.oneshot(devices_request()).await.unwrap();
+    assert_eq!(revoked_devices.status(), StatusCode::UNAUTHORIZED);
+}
+
+#[tokio::test]
 async fn readiness_requires_the_expected_role_configuration_and_accepting_state() {
     for service in [Service::Ai, Service::Sync, Service::Core, Service::All] {
         let gate = anlg_transcribe_proxy::SessionGate::new();

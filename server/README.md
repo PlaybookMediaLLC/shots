@@ -304,7 +304,7 @@ Besides the product API's settings it reads `PUBLIC_PORT`, `PLATFORM_MCP_URL`
 root for OAuth discovery: production is
 `https://shots-mcp.playbookmedia.io/mcp`; `JWT_SECRET` (required, the social
 backend's value), `FRONTEND_URL`, `SCREENSHOT_API_URL`, `SCREENSHOT_API_KEY`,
-`DCR_VERIFIED_DOMAINS`, `OPENAI_OAUTH_CLIENT_ID`, and `OPENAI_APP_CHALLANGE`.
+`DCR_VERIFIED_DOMAINS`, `OPENAI_OAUTH_CLIENT_ID`, and `OPENAI_APP_CHALLENGE` (with legacy `OPENAI_APP_CHALLANGE` fallback).
 Per-key call limits use the product API's `REDIS_URL`.
 
 Authenticated capture needs the same state key and configured browser provider

@@ -64,6 +64,9 @@ import {
 import { TextareaAutosize } from "./textarea";
 
 function hideAIMenu(editor: PlateEditor) {
+  editor.setOption(AIChatPlugin, "streaming", false);
+  editor.setOption(AIChatPlugin, "_blockChunks", "");
+  editor.setOption(AIChatPlugin, "_blockPath", null);
   editor.getApi(AIChatPlugin).aiChat.hide({ focus: false, undo: true });
   if (editor.getOption(BlockSelectionPlugin, "isSelectingSome")) {
     editor.getApi(BlockSelectionPlugin).blockSelection.focus();

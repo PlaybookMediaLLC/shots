@@ -51,6 +51,17 @@ config:
   screenshotApiUrl: 'https://api.microlink.io'
   # Content drafts (RFC 013): 'enabled' turns on the Drafts pages and API.
   contentDrafts: ''
+  # Optional AI model overrides and OpenUI Autofix base URL. Web AI secrets
+  # (OPENROUTER_API_KEY, OPENUI_GATEWAY_API_KEY, THESYS_API_KEY) live in
+  # existingSecret. BYOK encryption keys (PLATFORM_AI_KEY_ENCRYPTION_KEY*) are
+  # backend-only and must not be mounted in the web pod.
+  aiModelFast: ''
+  aiModelDrafting: ''
+  aiModelDeep: ''
+  aiModelNano: ''
+  aiModelTranscription: ''
+  aiImageModel: ''
+  openuiAutofixBaseUrl: ''
 
 # Optional Secret containing application connection, authentication, and audit
 # values. REDIS_URL is required when the screenshot API route is enabled.

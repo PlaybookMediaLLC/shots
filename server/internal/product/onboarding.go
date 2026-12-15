@@ -40,8 +40,10 @@ const (
 const (
 	// OnboardingDeadline is a run's hard wall clock.
 	OnboardingDeadline = 15 * time.Minute
-	// onboardingRunsPerHour caps how often a workspace starts a run.
+	// onboardingRunsPerHour and onboardingRunsPerDay cap how often a workspace
+	// starts a platform-funded onboarding run.
 	onboardingRunsPerHour = 3
+	onboardingRunsPerDay  = 10
 	// OnboardingCacheAge is how long a stored page is served without a fetch.
 	OnboardingCacheAge = time.Hour
 	// onboardingAbandonAfter is past the deadline and the workflow's own
@@ -178,6 +180,14 @@ func (c *Configuration) CreateOnboardingRun(ctx context.Context, actor Actor, in
 	}
 	if len(recent) >= onboardingRunsPerHour {
 		return nil, false, &QuotaExceededError{Limit: onboardingRunsPerHour, Quota: "onboarding:runs:hourly", ResetAt: recent[0].CreatedAt.Add(time.Hour)}
+	}
+	daily, err := c.client.OnboardingRun.Query().Where(onboardingrun.OrganizationID(actor.OrganizationID),
+		onboardingrun.CreatedAtGT(now.Add(-24*time.Hour))).Order(ent.Asc(onboardingrun.FieldCreatedAt)).All(ctx)
+	if err != nil {
+		return nil, false, err
+	}
+	if len(daily) >= onboardingRunsPerDay {
+		return nil, false, &QuotaExceededError{Limit: onboardingRunsPerDay, Quota: "onboarding:runs:daily", ResetAt: daily[0].CreatedAt.Add(24 * time.Hour)}
 	}
 	plan, _, err := c.workspacePlan(ctx, actor.OrganizationID)
 	if err != nil {

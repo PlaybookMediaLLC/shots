@@ -3,8 +3,18 @@
 # production serves it. There is no second lane; the few hooks the suite needs
 # are asked for here instead of being inferred from NODE_ENV.
 services:
+  publishing-backend:
+    environment:
+      # Override server/Dockerfile's NODE_ENV=production so E2E runs honor
+      # OPENROUTER_BASE_URL and SCREENSHOT_E2E_ALLOWED_DOWNLOAD_HOSTS.
+      NODE_ENV: test
+      PLATFORM_E2E_HOOKS: '1'
   publishing-orchestrator:
     environment:
+      # Override server/Dockerfile's NODE_ENV=production so E2E worker runs honor
+      # OPENROUTER_BASE_URL and SCREENSHOT_E2E_ALLOWED_DOWNLOAD_HOSTS.
+      NODE_ENV: test
+      PLATFORM_E2E_HOOKS: '1'
       # Exercise durable kit preparation/export through the production worker.
       RUN_MAINTENANCE: 'true'
       RESEND_API_KEY: re_e2e_no_delivery

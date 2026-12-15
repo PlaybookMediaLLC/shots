@@ -92,35 +92,6 @@ func CreateProcessor() MediaProcessor[MediaProcessorJob, MediaProcessorResult] {
 	return NewRunPodMediaProcessor[MediaProcessorJob, MediaProcessorResult](os.Getenv("RUNPOD_API_KEY"), os.Getenv("RUNPOD_ENDPOINT_ID"))
 }
 
-// ClippingEnabled reports whether clipping is available. Clipping hands
-// presigned URLs to the ingest and clip endpoints and to the transcriber, so
-// it is only available on cloud storage as well.
-func ClippingEnabled() bool {
-	return os.Getenv("STORAGE_PROVIDER") == "cloudflare" &&
-		os.Getenv("RUNPOD_API_KEY") != "" &&
-		os.Getenv("RUNPOD_INGEST_ENDPOINT_ID") != "" &&
-		os.Getenv("RUNPOD_CLIPPER_ENDPOINT_ID") != "" &&
-		os.Getenv("DEEPGRAM_API_KEY") != "" &&
-		// the clips are picked by the model
-		os.Getenv("OPENAI_API_KEY") != ""
-}
-
-// CreateIngestProcessor returns the ingest processor, nil when disabled.
-func CreateIngestProcessor() MediaProcessor[IngestJob, IngestResult] {
-	if !ClippingEnabled() {
-		return nil
-	}
-	return NewRunPodMediaProcessor[IngestJob, IngestResult](os.Getenv("RUNPOD_API_KEY"), os.Getenv("RUNPOD_INGEST_ENDPOINT_ID"))
-}
-
-// CreateClipProcessor returns the clip processor, nil when disabled.
-func CreateClipProcessor() MediaProcessor[ClipJob, ClipResult] {
-	if !ClippingEnabled() {
-		return nil
-	}
-	return NewRunPodMediaProcessor[ClipJob, ClipResult](os.Getenv("RUNPOD_API_KEY"), os.Getenv("RUNPOD_CLIPPER_ENDPOINT_ID"))
-}
-
 var dataURLRegex = regexp.MustCompile(`^data:([^;,]+)?(;base64)?,([\s\S]*)$`)
 
 // ParseDataURL parses a `data:` URL into its bytes and mime type; ok is false

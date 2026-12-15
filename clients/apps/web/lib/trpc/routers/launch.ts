@@ -196,7 +196,9 @@ export const launchRouter = router({
           )
         }
         const known = new Set(
-          base.sources.filter((source) => source.status === 'ok').map((source) => source.id)
+          base.sources
+            .filter((source) => source.status === 'ok' && !source.flagged)
+            .map((source) => source.id)
         )
         const issues = findCitationIssues(input.content, known)
         if (issues.length > 0) throw new LaunchError(issues.slice(0, 3).join(' '), 400)
@@ -349,20 +351,24 @@ export const launchRouter = router({
                   if (!design) continue
                   const render = await renderDesignForTenant(ctx.access, getRenderer, design)
                   completed += 1
-                  if (aiEnabled) {
-                    // Every render is reviewed, including the ones a reviewer asked for.
-                    const imageBytes = await render.readBytes()
-                    const critique = await withAiCredits(ctx.access, () =>
-                      reviewRevisedRender({
-                        campaignId: result.revision.campaignId,
-                        imageBytes,
-                        tenant: ctx.access,
-                        texts: design.document.texts.map((text) => text.text),
-                      })
-                    ).catch(() => null)
-                    if (critique) {
-                      await backendSDK(ctx.access).setLaunchDesignCritique(design.id, critique)
-                    }
+                  if (!aiEnabled) continue
+                  const limit = await checkRateLimit(
+                    `launch-ai:${ctx.access.organizationId}`,
+                    LAUNCH_AI_RATE_LIMIT
+                  )
+                  if (!limit.allowed) continue
+                  // Every render is reviewed when AI is enabled, including ones a reviewer asked for.
+                  const imageBytes = await render.readBytes()
+                  const critique = await withAiCredits(ctx.access, () =>
+                    reviewRevisedRender({
+                      campaignId: result.revision.campaignId,
+                      imageBytes,
+                      tenant: ctx.access,
+                      texts: design.document.texts.map((text) => text.text),
+                    })
+                  ).catch(() => null)
+                  if (critique) {
+                    await backendSDK(ctx.access).setLaunchDesignCritique(design.id, critique)
                   }
                 }
               })

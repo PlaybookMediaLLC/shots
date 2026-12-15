@@ -23,12 +23,19 @@ RETIRED_WEB_KEYS = {"PLATFORM_RENDER_SERVICE_URL", "PLATFORM_RENDER_SERVICE_SECR
 OPTIONAL_SERVICES = {"collab", "storage"}
 JOBS = {"platform-migrate"}
 LEGACY_JOBS = {"social-migrate", "postiz-migrate"}
-# Self-serve billing (docs/rfcs/035). Each key joins the web once it is in Infisical,
+# Self-serve billing (docs/rfcs/023). Each key joins the web once it is in Infisical,
 # so a deploy before Stripe is wired keeps checkout on the contact page.
 STRIPE_SECRET_KEYS = ("STRIPE_SECRET_KEY", "STRIPE_WEBHOOK_SECRET")
 STRIPE_PRICE_KEYS = ("STRIPE_PRICE_FOUNDER_HUB_MONTHLY", "STRIPE_PRICE_FOUNDER_HUB_ANNUAL",
                      "STRIPE_PRICE_PRO_MONTHLY", "STRIPE_PRICE_PRO_ANNUAL", "STRIPE_PRICE_BUSINESS_MONTHLY",
                      "STRIPE_PRICE_BUSINESS_ANNUAL", "STRIPE_PRICE_EXTRA_LAUNCH", "STRIPE_PRICE_X_LINKS_MONTHLY")
+# Optional web AI secrets and model/autofix overrides. Each key follows Infisical so
+# new AI keys can be provisioned cleanly and withdrawn keys do not fail deploys.
+WEB_AI_SECRET_KEYS = ("OPENROUTER_API_KEY", "OPENUI_GATEWAY_API_KEY", "THESYS_API_KEY")
+WEB_AI_GENERAL_KEYS = ("PLATFORM_AI_MODEL_FAST", "PLATFORM_AI_MODEL_DRAFTING",
+                       "PLATFORM_AI_MODEL_DEEP", "PLATFORM_AI_MODEL_NANO",
+                       "PLATFORM_AI_MODEL_TRANSCRIPTION", "PLATFORM_AI_IMAGE_MODEL",
+                       "OPENUI_AUTOFIX_BASE_URL")
 # The composer's Google Drive import. The Picker keys reach the browser, so they
 # are plain settings that follow Infisical: removing them turns the import off.
 GOOGLE_PICKER_KEYS = ("GOOGLE_PICKER_API_KEY", "GOOGLE_PICKER_APP_ID", "GOOGLE_PICKER_CLIENT_ID")
@@ -148,6 +155,11 @@ def update_web_image(base, tag, secrets=None):
         web_envs[:] = [item for item in web_envs if item["key"] not in GOOGLE_PICKER_KEYS]
         web_envs += [{"key": key, "value": secrets[key], "type": "GENERAL", "scope": "RUN_TIME"}
                      for key in GOOGLE_PICKER_KEYS if secrets.get(key)]
+        web_envs[:] = [item for item in web_envs if item["key"] not in set(WEB_AI_SECRET_KEYS) | set(WEB_AI_GENERAL_KEYS)]
+        web_envs += [{"key": key, "value": secrets[key], "type": "SECRET", "scope": "RUN_TIME"}
+                     for key in WEB_AI_SECRET_KEYS if secrets.get(key)]
+        web_envs += [{"key": key, "value": secrets[key], "type": "GENERAL", "scope": "RUN_TIME"}
+                     for key in WEB_AI_GENERAL_KEYS if secrets.get(key)]
         for key in FOUNDER_HUB_SECRET_KEYS:
             raw_token = secrets.get(key)
             if raw_token:

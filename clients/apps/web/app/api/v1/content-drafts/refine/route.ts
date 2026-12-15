@@ -4,6 +4,9 @@ import { organizationAccess } from '@/lib/api/route-auth'
 import { aiUnavailable, writingContext } from '@/lib/write/ai-route'
 import { refineTexts } from '@/lib/write/refine'
 
+/** Draft refinement can retry up to 4 tool steps within platform limits. */
+export const maxDuration = 60
+
 /** Refine a draft's texts with AI; the composer applies them only when accepted. */
 export const POST = route(refineContract, {
   auth: organizationAccess('artifact:edit'),

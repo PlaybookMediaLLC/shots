@@ -5,6 +5,9 @@ import { backendSDK, orNull } from '@/lib/backend/sdk'
 import { aiUnavailable, writingContext } from '@/lib/write/ai-route'
 import { generateHookAngles } from '@/lib/write/audience-ai'
 
+/** Hook generation runs a single structured model call. */
+export const maxDuration = 60
+
 /** Generate 4 distinct audience-growth hooks (story, proof, contrast, tactical) in the set's voice. */
 export const POST = route(generateHooksContract, {
   auth: organizationAccess('artifact:edit'),

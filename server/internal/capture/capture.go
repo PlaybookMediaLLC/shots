@@ -200,7 +200,11 @@ func PublicPageURL(raw string) bool {
 }
 
 func isAllowedE2EHost(host string) bool {
-	if os.Getenv("NODE_ENV") == "production" {
+	nodeEnv := strings.ToLower(strings.TrimSpace(os.Getenv("NODE_ENV")))
+	if nodeEnv == "production" {
+		return false
+	}
+	if nodeEnv != "test" && nodeEnv != "development" && os.Getenv("PLATFORM_E2E_HOOKS") != "1" {
 		return false
 	}
 	allowlist := os.Getenv("SCREENSHOT_E2E_ALLOWED_DOWNLOAD_HOSTS")

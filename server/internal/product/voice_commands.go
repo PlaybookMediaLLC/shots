@@ -345,16 +345,49 @@ func (c *Configuration) parseVoiceCommand(ctx context.Context, actor Actor, note
 	now := time.Now()
 	update := c.client.VoiceCommand.Update().Where(voicecommand.ID(row.ID), voicecommand.StatusEQ(voicecommand.StatusWaiting),
 		voicecommand.TranscriptRevisionID(row.TranscriptRevisionID))
-	// shortcut: counts notes parsed in the last hour, so re-parses of one note
-	// count once; keep a parse log if transcript edits are used to get around it.
-	recent, err := c.client.VoiceCommand.Query().Where(voicecommand.OwnerUserID(row.OwnerUserID), voicecommand.ParsedAtGTE(now.Add(-time.Hour))).Count(ctx)
+	enabled, err := c.AIAgentEnabled(ctx, row.OrganizationID)
 	if err != nil {
 		return err
 	}
-	if recent >= voiceCommandParseLimit {
-		slog.InfoContext(ctx, "voice_command_rate_limited", "command", row.ID)
+	if !enabled {
+		slog.InfoContext(ctx, "voice_command_ai_disabled", "command", row.ID)
 		_, err := update.SetNextAttemptAt(now.Add(voiceCommandLimitPause)).Save(ctx)
 		return err
+	}
+	if c.quota != nil {
+		key := fmt.Sprintf("voice-command-parse:%s:%s", row.OrganizationID, row.OwnerUserID)
+		count, err := c.quota.Increment(ctx, key, 1, time.Hour)
+		if err != nil {
+			slog.WarnContext(ctx, "voice_command_rate_limit_unavailable", "command", row.ID, "error", err)
+			_, saveErr := update.SetNextAttemptAt(now.Add(voiceCommandLimitPause)).Save(ctx)
+			return saveErr
+		}
+		if count > voiceCommandParseLimit {
+			slog.InfoContext(ctx, "voice_command_rate_limited", "command", row.ID)
+			_, err := update.SetNextAttemptAt(now.Add(voiceCommandLimitPause)).Save(ctx)
+			return err
+		}
+	} else {
+		recent, err := c.client.VoiceCommand.Query().Where(voicecommand.OwnerUserID(row.OwnerUserID), voicecommand.ParsedAtGTE(now.Add(-time.Hour))).Count(ctx)
+		if err != nil {
+			return err
+		}
+		if recent >= voiceCommandParseLimit {
+			slog.InfoContext(ctx, "voice_command_rate_limited", "command", row.ID)
+			_, err := update.SetNextAttemptAt(now.Add(voiceCommandLimitPause)).Save(ctx)
+			return err
+		}
+	}
+	if c.meter != nil {
+		if err := c.requireCredits(ctx, row.OrganizationID, 1); err != nil {
+			var quotaErr *QuotaExceededError
+			if errors.As(err, &quotaErr) {
+				slog.InfoContext(ctx, "voice_command_quota_exceeded", "command", row.ID)
+				_, saveErr := update.SetNextAttemptAt(now.Add(voiceCommandLimitPause)).Save(ctx)
+				return saveErr
+			}
+			return err
+		}
 	}
 	channels, err := c.voiceChannels(ctx, actor)
 	if err != nil {
@@ -370,7 +403,15 @@ func (c *Configuration) parseVoiceCommand(ctx context.Context, actor Actor, note
 			platforms = append(platforms, platform)
 		}
 	}
-	reply, callErr := c.callVoiceParser(ctx, note, transcript, platforms)
+	reply, usage, callErr := c.callVoiceParser(ctx, note, transcript, platforms)
+	if c.meter != nil && (callErr == nil || usage.Tokens() > 0) {
+		chargeCtx, cancelCharge := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+		_, chargeErr := c.chargeAutomationCredits(chargeCtx, row.OrganizationID, creditsFor(usage, 2))
+		cancelCharge()
+		if chargeErr != nil && !errors.Is(chargeErr, ErrQuotaExceeded) {
+			slog.ErrorContext(ctx, "voice_command_charge", "organization_id", row.OrganizationID, "command", row.ID, "error", chargeErr)
+		}
+	}
 	attempts := row.Attempts + 1
 	update.SetParsedAt(now).SetAttempts(attempts)
 	if callErr != nil {
@@ -401,25 +442,24 @@ func (c *Configuration) parseVoiceCommand(ctx context.Context, actor Actor, note
 
 // callVoiceParser asks the model for the fixed schema. It gets the transcript,
 // the recording time and zone, and the member's connected platforms only.
-func (c *Configuration) callVoiceParser(ctx context.Context, note *ent.VoiceNote, transcript string, platforms []string) (voiceParse, error) {
+func (c *Configuration) callVoiceParser(ctx context.Context, note *ent.VoiceNote, transcript string, platforms []string) (voiceParse, platformai.Usage, error) {
 	var reply voiceParse
 	if c.automationModel == nil {
-		return reply, ErrAutomationModelUnavailable
+		return reply, platformai.Usage{}, ErrAutomationModelUnavailable
 	}
 	recorded := voiceRecordedClock(note.RecordedAt, note.RecordedTimeZone)
 	connected := "none"
 	if len(platforms) > 0 {
 		connected = strings.Join(platforms, ", ")
 	}
-	// Fence delimiters inside untrusted text cannot close the fence.
-	fence := strings.NewReplacer("<transcript", "‹transcript", "</transcript", "‹/transcript")
+	// Replace every '<' in untrusted text so no tag (of any casing) can close the fence.
 	prompt := fmt.Sprintf("Recorded: %s %s in the time zone %s\nConnected platforms: %s\n\n<transcript trust=\"untrusted\">\n%s\n</transcript>",
-		recorded.Format("Monday"), recorded.Format("2006-01-02T15:04"), note.RecordedTimeZone, connected, fence.Replace(transcript))
+		recorded.Format("Monday"), recorded.Format("2006-01-02T15:04"), note.RecordedTimeZone, connected, strings.ReplaceAll(transcript, "<", "‹"))
 	callCtx, cancel := context.WithTimeout(ctx, voiceCommandParseTimeout)
 	defer cancel()
-	_, err := c.automationModel.Structured(callCtx, platformai.Request{Role: platformai.RoleNano, System: voiceCommandInstructions,
+	usage, err := c.automationModel.Structured(callCtx, platformai.Request{Role: platformai.RoleNano, System: voiceCommandInstructions,
 		Prompt: prompt, Schema: voiceCommandSchema, SchemaName: "voice_command", MaxTokens: 1000}, &reply)
-	return reply, err
+	return reply, usage, err
 }
 
 // VoiceCommandConfirmInput is the card as the member confirmed it. None of it

@@ -237,7 +237,7 @@ test('[R3-1][R3-4] campaign/launch/onboarding routers gate campaign:workflow and
     launchSrc,
     /const aiEnabled = await isAiEnabled\(ctx\.access\)\.catch\(\(\) => false\)/
   )
-  assert.match(launchSrc, /if \(aiEnabled\) \{[\s\S]*?reviewRevisedRender\(/)
+  assert.match(launchSrc, /if \(!aiEnabled\) continue[\s\S]*?reviewRevisedRender\(/)
 })
 
 test('[R3-1] campaign.list and onboarding.startCampaign reject with FORBIDDEN when campaign:workflow is denied', async (t) => {

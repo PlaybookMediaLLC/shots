@@ -5,6 +5,9 @@ import { backendSDK, orNull } from '@/lib/backend/sdk'
 import { aiUnavailable } from '@/lib/write/ai-route'
 import { draftHelpfulReply } from '@/lib/write/audience-ai'
 
+/** Engagement reply drafting runs a single model call. */
+export const maxDuration = 60
+
 /** Draft a helpful, zero-pitch technical reply for human review before posting manually. */
 export const POST = route(draftEngagementReplyContract, {
   auth: organizationAccess('artifact:edit'),

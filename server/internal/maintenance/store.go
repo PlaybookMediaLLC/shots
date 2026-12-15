@@ -109,6 +109,7 @@ func (s *Store) run(ctx context.Context, job string, wait bool) (int, error) {
 		"asset-cleanup":          s.AssetCleanup,
 		"voice-cleanup":          s.VoiceCleanup,
 		"voice-commands":         s.VoiceCommands,
+		"launch-runs":            s.SweepStaleLaunchRuns,
 		"docsync-cleanup":        s.DocSyncCleanup,
 		"docsync-reconcile":      s.DocSyncReconcile,
 		"social-analytics":       s.runSocialAnalytics,

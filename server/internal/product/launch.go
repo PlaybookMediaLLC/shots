@@ -16,6 +16,7 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/campaignpost"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/campaignrevision"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/contentangle"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/creativevariant"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/design"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/launchrun"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/organization"
@@ -1060,6 +1061,32 @@ func applyLaunchChange(ctx context.Context, tx *ent.Tx, actor Actor, revision *e
 		if err := tx.Design.UpdateOneID(row.ID).SetDocument(document).ClearCritique().ClearRenderKey().Exec(ctx); err != nil {
 			return "", nil, err
 		}
+		// Mutating a design invalidates approvals on its creative variants and
+		// linked campaign posts so changed visuals go back through human review.
+		variantIDs, err := tx.CreativeVariant.Query().Where(
+			creativevariant.OrganizationID(organizationID),
+			creativevariant.DesignID(row.ID),
+		).IDs(ctx)
+		if err != nil {
+			return "", nil, err
+		}
+		if len(variantIDs) > 0 {
+			if err := tx.CreativeVariant.Update().Where(
+				creativevariant.OrganizationID(organizationID),
+				creativevariant.IDIn(variantIDs...),
+				creativevariant.StatusEQ(creativevariant.StatusAPPROVED),
+			).SetStatus(creativevariant.StatusDRAFT).Exec(ctx); err != nil {
+				return "", nil, err
+			}
+			if err := tx.CampaignPost.Update().Where(
+				campaignpost.OrganizationID(organizationID),
+				campaignpost.CampaignID(revision.CampaignID),
+				campaignpost.CreativeVariantIDIn(variantIDs...),
+				campaignpost.StatusIn(campaignpost.StatusAPPROVED, campaignpost.StatusREADY_FOR_REVIEW),
+			).SetStatus(campaignpost.StatusDRAFT).ClearApprovedAt().ClearApprovedByUserID().Exec(ctx); err != nil {
+				return "", nil, err
+			}
+		}
 		return row.ID, nil, nil
 	}
 	return "", nil, ErrInvalidInput
@@ -1392,7 +1419,7 @@ func (c *Configuration) startLaunchRun(ctx context.Context, actor Actor, campaig
 			}
 		}
 		row, err := tx.LaunchRun.Create().SetID(cuid.New()).SetOrganizationID(actor.OrganizationID).SetNillableCampaignID(campaignID).
-			SetKind(kind).SetNillableCreatedByUserID(launchUserID(actor)).SetStartedAt(now).Save(ctx)
+			SetKind(kind).SetNillableCreatedByUserID(launchUserID(actor)).SetStartedAt(now).SetHeartbeatAt(now).Save(ctx)
 		if ent.IsConstraintError(err) {
 			return errLaunchRunActive
 		}

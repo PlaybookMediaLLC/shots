@@ -466,7 +466,7 @@ func run(ctx context.Context) error {
 			resourceClosers = append(resourceClosers, func() { _ = retention.Close() })
 			retentionSQL = retention.SQL
 		}
-		events := product.NewConfiguration(db.Client).WithWebhooks(cfg.WebhookEncryptionKey, nil).WithCapturer(capture.FromEnvironment()).WithPostMetrics(provider).WithAnalytics(provider)
+		events := product.NewConfiguration(db.Client).WithWebhooks(cfg.WebhookEncryptionKey, nil).WithAIKeyEncryptionKeys(cfg.AIKeyEncryptionKey, cfg.AIKeyEncryptionKeyPrevious).WithCapturer(capture.FromEnvironment()).WithPostMetrics(provider).WithAnalytics(provider)
 		if objectStore != nil {
 			events.WithObjectStore(objectStore)
 		}

@@ -226,6 +226,8 @@ func Pipeline(ctx workflow.Context, input Input) (Outcome, error) {
 				return Outcome{}, err
 			}
 			classifyFailed, stageFailed = true, true
+		} else if result.Failed {
+			classifyFailed, stageFailed = true, true
 		}
 		t.progress.TokensUsed, t.progress.ModelCostMicros = t.progress.TokensUsed+result.Tokens, t.progress.ModelCostMicros+result.CostMicros
 		t.report(onboarding.StageClassify, 55+20*min(start+batchPages, len(changed))/len(changed), false)
@@ -238,6 +240,8 @@ func Pipeline(ctx workflow.Context, input Input) (Outcome, error) {
 		if ctx.Err() != nil || isType(err, ErrRevoked) {
 			return Outcome{}, err
 		}
+		enrichFailed, stageFailed = true, true
+	} else if enriched.Failed {
 		enrichFailed, stageFailed = true, true
 	}
 	t.progress.EnrichmentCostMicros += enriched.CostMicros
@@ -253,6 +257,8 @@ func Pipeline(ctx workflow.Context, input Input) (Outcome, error) {
 			if ctx.Err() != nil || isType(err, ErrRevoked) {
 				return Outcome{}, err
 			}
+			icpFailed, stageFailed = true, true
+		} else if result.Failed {
 			icpFailed, stageFailed = true, true
 		}
 		t.progress.TokensUsed, t.progress.ModelCostMicros = t.progress.TokensUsed+result.Tokens, t.progress.ModelCostMicros+result.CostMicros

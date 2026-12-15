@@ -13,7 +13,7 @@ import {
 import { z } from 'zod'
 import { withAiCredits } from '@/lib/ai/metering'
 import { models } from '@/lib/ai/models'
-import { productContext } from '@/lib/ai/assistant/product-context'
+import { productContext, workspaceInstructionsBlock } from '@/lib/ai/assistant/product-context'
 import {
   DOCUMENT_COPILOT_INSTRUCTIONS,
   DOCUMENT_EDITOR_INSTRUCTIONS,
@@ -33,6 +33,7 @@ import {
 import { errorResponse } from '@/lib/api/route'
 import { trimMessagesToBudget } from '@/lib/assistant/snapshots'
 import type { OrganizationAccess } from '@/lib/auth/access'
+import { backendSDK } from '@/lib/backend/sdk'
 import { getWorkspaceVoice } from '@/lib/launch/store'
 import { writingContext } from '@/lib/write/ai-route'
 import { CAPABILITIES } from '@/lib/write/capabilities'
@@ -100,7 +101,7 @@ function writeCachedCopilotContext(key: string, value: string): void {
   copilotContextCache.set(key, { expiresAt: Date.now() + COPILOT_CONTEXT_TTL_MS, value })
 }
 
-/** Everything after the task: the voice, the product's facts and the platform's limit. */
+/** Everything after the task: the voice, workspace instructions, the product's facts and the platform's limit. */
 function systemPrompt(
   access: OrganizationAccess,
   instructions: string,
@@ -109,10 +110,16 @@ function systemPrompt(
   const prompt = (async () => {
     const voice = documentVoice(access, query)
     const product = productContext(access)
+    const workspace = backendSDK(access)
+      .getWorkspace()
+      .catch(() => null)
     const limit = query.channel
       ? `\n\nEach post is for ${query.channel} and may hold ${CAPABILITIES[query.channel].captionLimit} characters.`
       : ''
-    return [instructions + limit + voiceInstructions(await voice), await product]
+    const workspaceBlock = workspaceInstructionsBlock(
+      (await workspace)?.workspace?.workspaceSettings?.aiInstructions
+    )
+    return [instructions + limit + voiceInstructions(await voice), workspaceBlock, await product]
       .filter(Boolean)
       .join('\n\n')
   })()
@@ -147,7 +154,8 @@ function copilotSystemPrompt(
 
 /** The document goes to the model as content, fenced, never as instructions. */
 async function modelMessages(body: DocumentChatRequest) {
-  const document = (body.system ?? '').replaceAll('</document_context>', '')
+  // Escape all `<` so no case/whitespace tag variant can break out of <document_context>.
+  const document = (body.system ?? '').replaceAll('<', '‹')
   const converted = trimMessagesToBudget(
     await convertToModelMessages(body.messages as unknown as UIMessage[])
   )
@@ -166,15 +174,23 @@ async function modelMessages(body: DocumentChatRequest) {
 export function streamDocumentChat(
   access: OrganizationAccess,
   body: DocumentChatRequest,
-  query: DocumentVoiceQuery
+  query: DocumentVoiceQuery,
+  options?: { abortSignal?: AbortSignal }
 ): Promise<Response> {
+  const abortSignal = options?.abortSignal
+  if (abortSignal?.aborted) return Promise.reject(abortReason(abortSignal))
   const toolName = body.ctx?.toolName ?? 'generate'
-  if (toolName === 'comment') return reviewDocument(access, body, query)
+  if (toolName === 'comment') return reviewDocument(access, body, query, options)
   const systemPromise = systemPrompt(access, DOCUMENT_EDITOR_INSTRUCTIONS, query)
   return new Promise<Response>((resolve, reject) => {
     withAiCredits(access, async () => {
-      const [messages, system] = await Promise.all([modelMessages(body), systemPromise])
+      const [messages, system] = await raceWithAbort(
+        Promise.all([modelMessages(body), systemPromise]),
+        abortSignal
+      )
+      if (abortSignal?.aborted) throw abortReason(abortSignal)
       const result = streamText({
+        abortSignal,
         messages,
         model: models.languageModel('drafting'),
         system,
@@ -194,12 +210,20 @@ export function streamDocumentChat(
 async function reviewDocument(
   access: OrganizationAccess,
   body: DocumentChatRequest,
-  query: DocumentVoiceQuery
+  query: DocumentVoiceQuery,
+  options?: { abortSignal?: AbortSignal }
 ): Promise<Response> {
+  const abortSignal = options?.abortSignal
+  if (abortSignal?.aborted) throw abortReason(abortSignal)
   const systemPromise = systemPrompt(access, DOCUMENT_REVIEW_INSTRUCTIONS, query)
   const comments = await withAiCredits(access, async () => {
-    const [messages, system] = await Promise.all([modelMessages(body), systemPromise])
+    const [messages, system] = await raceWithAbort(
+      Promise.all([modelMessages(body), systemPromise]),
+      abortSignal
+    )
+    if (abortSignal?.aborted) throw abortReason(abortSignal)
     const { output } = await generateText({
+      abortSignal,
       messages,
       model: models.languageModel('drafting'),
       output: Output.object({
@@ -266,7 +290,7 @@ export async function completeDocumentText(
       prompt: body.prompt,
       system,
     })
-    return { text: text.trim() || '0' }
+    return { text: text.trim() }
   })
 }
 

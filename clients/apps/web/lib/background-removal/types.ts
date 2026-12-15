@@ -65,7 +65,7 @@ export type WorkerResponse =
   | {
       type: "result";
       id: string;
-      /** Cutout identifier retained for subsequent restyle() calls (defaults to `id` for remove). */
+      /** Cutout identifier to pass into future `restyle()` calls (defaults to `id`). */
       cutoutId?: string;
       blob: Blob;
       width: number;
