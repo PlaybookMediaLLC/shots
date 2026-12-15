@@ -235,7 +235,6 @@ const SETTINGS_CONTENT = {
   agents: ({ can, mcpUrl, organization }) => (
     <AgentsAndApiKeysPage
       canManageKeys={can('brand:manage')}
-      canManageWebhooks={can('workspace:update')}
       key={organization.id}
       mcpUrl={mcpUrl}
       organizationId={organization.id}

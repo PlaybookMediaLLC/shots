@@ -152,13 +152,13 @@ test(
           .status,
         endpoint
       ).toBe(404)
-    await app.open('/settings')
-    await page.getByRole('checkbox', { name: 'Let AI draft campaigns', exact: true }).uncheck()
-    await page.getByRole('button', { name: 'Save workspace', exact: true }).click()
-    await expect(page.getByRole('status').filter({ hasText: 'All changes saved' })).toBeVisible()
+    await app.open('/settings/ai-models')
+    await page.getByRole('switch', { name: 'Enable Workspace AI', exact: true }).click()
+    await page.getByRole('button', { name: 'Save changes', exact: true }).click()
+    await expect(page.getByText('AI model defaults saved.', { exact: true })).toBeVisible()
     await app.reload()
     await expect(
-      page.getByRole('checkbox', { name: 'Let AI draft campaigns', exact: true })
+      page.getByRole('switch', { name: 'Enable Workspace AI', exact: true })
     ).not.toBeChecked()
     expect(
       (

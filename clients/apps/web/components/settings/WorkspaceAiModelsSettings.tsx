@@ -231,7 +231,7 @@ export function WorkspaceAiModelsSettings({
     <div className="flex flex-col gap-10">
       <form className="flex flex-col gap-10" onSubmit={handleSubmit}>
         <Section
-          description="Claude Haiku 5.5 is included out of the box for every surface. Connect your own OpenRouter API key below to unlock Claude Sonnet 5.5 and Claude Opus 5.5."
+          description="Claude Haiku 5.5 is included out of the box for every feature. Connect your own OpenRouter API key below to unlock Claude Sonnet 5.5 and Claude Opus 5.5."
           title="Default models"
         >
           {error ? (
@@ -309,9 +309,9 @@ export function WorkspaceAiModelsSettings({
                                 </span>
                                 <span className="text-[0.6875rem] text-muted-foreground tabular-nums">
                                   {locked
-                                    ? 'API key required'
+                                    ? 'OpenRouter key required'
                                     : tier.requiresApiKey
-                                      ? 'BYOK'
+                                      ? 'Your API key'
                                       : 'Included'}
                                 </span>
                               </span>
@@ -327,7 +327,7 @@ export function WorkspaceAiModelsSettings({
                       value={effective.effort}
                     >
                       <SelectTrigger
-                        aria-label={`${slot.label} reasoning effort`}
+                        aria-label={`${slot.label} response depth`}
                         className="h-8 w-[6.5rem] rounded-lg text-xs"
                       >
                         <SelectValue />
@@ -365,7 +365,7 @@ export function WorkspaceAiModelsSettings({
 
       <Section
         description="Claude Haiku 5.5 runs out of the box on managed Shots credits. Connect your own OpenRouter API key to unlock Claude Sonnet 5.5 and Claude Opus 5.5 — billed directly to your OpenRouter account with zero data retention."
-        title="Your API key"
+        title="Use your own OpenRouter key"
       >
         {keyError ? (
           <Alert variant="destructive">
@@ -412,7 +412,7 @@ export function WorkspaceAiModelsSettings({
 
           {canManage ? (
             <Row
-              description="Encrypted at rest with AES-256-GCM and never shown again after saving."
+              description="Encrypted and hidden after saving."
               label={hasAiProviderKey ? 'Replace API key' : 'Connect OpenRouter key'}
               layout="split"
             >

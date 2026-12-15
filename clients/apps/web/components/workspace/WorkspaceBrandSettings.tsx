@@ -598,7 +598,7 @@ function BrandVoiceSection({
   return (
     <Section
       title="Brand voice"
-      description="Workspace defaults for writing. Profile instructions can refine these; prohibited terms always apply. Voice changes save separately from visual brand kits."
+      description="Single canonical workspace default for all AI writing. Per-profile Writing Assistant settings are optional overrides; prohibited terms always apply. Voice changes save separately from visual brand kits."
     >
       <form className="grid gap-4" onSubmit={handleSubmit}>
         <fieldset disabled={!canManage || saved === null || isSaving} className="grid gap-4">

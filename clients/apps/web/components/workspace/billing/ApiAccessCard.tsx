@@ -20,21 +20,21 @@ export function ApiAccessCard({ included }: { included: boolean }) {
           {included ? 'Included in your plan' : 'Available on paid plans'}
         </p>
         <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-          REST API, CLI and MCP access come with your plan. Create keys on the{' '}
-          <Link
-            className="font-medium text-foreground underline underline-offset-4 hover:text-foreground/80"
-            href="/settings/ai-agents"
-          >
-            AI agents
-          </Link>{' '}
-          or{' '}
+          REST API, CLI, and MCP access come with your plan. Create API keys and webhooks in{' '}
           <Link
             className="font-medium text-foreground underline underline-offset-4 hover:text-foreground/80"
             href="/settings/developers"
           >
             Developer API
-          </Link>{' '}
-          page.
+          </Link>
+          , or connect OAuth agents in{' '}
+          <Link
+            className="font-medium text-foreground underline underline-offset-4 hover:text-foreground/80"
+            href="/settings/ai-agents"
+          >
+            AI agents
+          </Link>
+          .
         </p>
       </div>
       <div className="shrink-0">
