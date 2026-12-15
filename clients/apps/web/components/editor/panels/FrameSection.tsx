@@ -1,7 +1,5 @@
 'use client'
 
-import { useState } from 'react'
-import { Button } from '@/components/ui/button'
 import { withHistoryStep } from '@/lib/store'
 import { BrowserOptions, WindowOptions } from '@/components/frames/panels/ChromeOptions'
 import { CompositionSection } from '@/components/frames/panels/CompositionSection'
@@ -41,9 +39,7 @@ const FRAME_CHOICES = [
  */
 export function FrameSection() {
   const target = useFrameTarget()
-  const scopeKey = `${target.screens.map((screen) => screen.id).join(',')}:${target.choice}`
-  const [browsing, setBrowsing] = useState<{ key: string; choice: FrameChoice } | null>(null)
-  const choice = browsing?.key === scopeKey ? browsing.choice : target.choice
+  const choice = target.choice
   const current = FRAME_CHOICES.find((item) => item.id === choice) ?? FRAME_CHOICES[0]
   const { screens } = target
   const mixed = !target.single && new Set(screens.map((screen) => screen.frame?.kind ?? 'device')).size > 1
@@ -53,8 +49,12 @@ export function FrameSection() {
       : target.single || screens.length === 1
         ? screenLabel(screens[0]!).toLowerCase()
         : `all ${screens.length} screens`
+  const onSelectFrame = (id: string) => {
+    const next = id as FrameChoice
+    if (next === target.choice) return
+    withHistoryStep(() => chooseFrame(target, next))
+  }
   const onChange = (changes: Parameters<typeof changeChrome>[1]) => withHistoryStep(() => {
-    if (choice !== target.choice) chooseFrame(target, choice)
     changeChrome(target, changes)
   })
 
@@ -65,24 +65,18 @@ export function FrameSection() {
       </p>
       <SegmentedControl
         ariaLabel="Frame"
-        onChange={(id) => setBrowsing({ key: scopeKey, choice: id as FrameChoice })}
-        options={FRAME_CHOICES.map((choice) => ({
-          ariaLabel: `${choice.label} frame`,
-          id: choice.id,
-          label: choice.label,
-          tooltip: choice.description,
+        onChange={onSelectFrame}
+        options={FRAME_CHOICES.map((item) => ({
+          ariaLabel: `${item.label} frame`,
+          id: item.id,
+          label: item.label,
+          tooltip: item.description,
         }))}
         value={choice}
       />
       <p className="px-0.5 text-[0.6875rem] leading-snug text-muted-foreground">
         {mixed ? 'These screens use different frames; a choice here applies to all of them.' : current.description}
       </p>
-      {choice !== target.choice ? (
-        <div className="space-y-2 rounded-md bg-foreground/[0.04] p-2.5 text-xs text-muted-foreground">
-          <p>Browsing {current.label.toLowerCase()} frames. Choose an option to apply it.</p>
-          {choice !== 'device' ? <Button size="sm" variant="outline" onClick={() => chooseFrame(target, choice)}>Apply {current.label.toLowerCase()} frame</Button> : null}
-        </div>
-      ) : null}
       <div className="space-y-1">
         {choice === 'device' ? (
           <DeviceOptions target={target} />

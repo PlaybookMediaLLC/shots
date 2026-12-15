@@ -526,6 +526,7 @@ test('StudioHomeHero validates uploads, surfaces URL errors, respects viewer can
 
     const starterLinksAndButtons = container.querySelectorAll('.home-starters .home-starter')
     assert.equal(starterLinksAndButtons.length, 5)
+    assert.ok(container.querySelector('[data-testid="more-studios-picker-trigger"]'))
 
     // Submitting non-URL text when AI is unavailable surfaces the alert instead of silently disabling Enter
     const urlInput = container.querySelector(
@@ -567,7 +568,7 @@ test('StudioHomeHero validates uploads, surfaces URL errors, respects viewer can
     })
     assert.ok(pushed.some((href) => href.startsWith('/editor?start=new&handoff=')))
 
-    // 2. Viewer role (canEdit=false): no drop bar, window drop is NOT intercepted
+    // 2. Viewer role (canEdit=false): no drop bar, no More studios picker, window drop is NOT intercepted
     renderHero({
       campaignsEnabled: true,
       canCreateRelease: false,
@@ -578,6 +579,7 @@ test('StudioHomeHero validates uploads, surfaces URL errors, respects viewer can
       paidPlan: true,
     })
     assert.equal(container.querySelector('input[type="file"]'), null)
+    assert.equal(container.querySelector('[data-testid="more-studios-picker-trigger"]'), null)
     const dropEvent = new dom.window.Event('drop', { cancelable: true }) as Event & {
       dataTransfer?: { files: File[]; types: string[] }
     }

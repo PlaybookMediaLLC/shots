@@ -5,6 +5,7 @@ import { selectScreenshot, useImageStore } from '@/lib/store';
 import { useShallow } from 'zustand/react/shallow';
 import { SectionWrapper } from './SectionWrapper';
 import { cn } from '@/lib/utils';
+import { Slider } from '@/components/ui/slider'
 import { Button } from '@/components/ui/button'
 
 type PositionKey = 'tl' | 'tc' | 'tr' | 'ml' | 'mc' | 'mr' | 'bl' | 'bc' | 'br';
@@ -59,6 +60,8 @@ export function ImagePositionSection() {
   const anchor = useImageStore((state) => state.imagePlacement.anchor);
   const screenshot = useImageStore(useShallow(selectScreenshot));
   const setScreenshot = useImageStore((state) => state.setImagePlacement);
+  const imageScale = useImageStore((state) => state.imageScale);
+  const setImageScale = useImageStore((state) => state.setImageScale);
 
   const [activePosition, setActivePosition] =
     React.useState<PositionKey | null>('mc');
@@ -103,35 +106,47 @@ export function ImagePositionSection() {
   }, [anchor, screenshot.offsetX, screenshot.offsetY, canvasDimensions]);
 
   return (
-    <SectionWrapper title="Position" defaultOpen={true}>
-      <div className="space-y-2">
-        <Button variant="custom" size={null}
-          type="button"
-          onClick={handleAuto}
-          className="flex h-9 w-full items-center justify-center rounded-md bg-foreground/[0.04] text-[0.6875rem] font-semibold tracking-wide text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground"
-        >
-          Auto
-        </Button>
+    <SectionWrapper title="Size & Position" defaultOpen={true}>
+      <div className="space-y-3">
+        <Slider
+          value={[imageScale / 100]}
+          onValueChange={(value) => setImageScale(Math.round(value[0] * 100))}
+          min={0.1}
+          max={2}
+          step={0.01}
+          label="Scale"
+          valueDisplay={`${Math.round(imageScale)}%`}
+        />
 
-        <div className="mx-auto grid w-full max-w-[220px] grid-cols-3 gap-1.5">
-          {positions.map((pos) => (
-            <Button variant="custom" size={null}
-              key={pos.key}
-              type="button"
-              title={pos.label}
-              aria-label={pos.label}
-              aria-pressed={activePosition === pos.key}
-              onClick={() => handlePosition(pos)}
-              className={cn(
-                'flex aspect-square items-center justify-center rounded-md transition-all',
-                activePosition === pos.key
-                  ? 'bg-foreground/[0.1] text-foreground ring-1 ring-foreground/20'
-                  : 'bg-foreground/[0.04] text-muted-foreground hover:bg-foreground/[0.06] hover:text-foreground',
-              )}
-            >
-              <PositionIcon x={pos.x} y={pos.y} />
-            </Button>
-          ))}
+        <div className="space-y-2">
+          <Button variant="custom" size={null}
+            type="button"
+            onClick={handleAuto}
+            className="flex h-9 w-full items-center justify-center rounded-md bg-foreground/[0.04] text-[0.6875rem] font-semibold tracking-wide text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground"
+          >
+            Auto
+          </Button>
+
+          <div className="mx-auto grid w-full max-w-[220px] grid-cols-3 gap-1.5">
+            {positions.map((pos) => (
+              <Button variant="custom" size={null}
+                key={pos.key}
+                type="button"
+                title={pos.label}
+                aria-label={pos.label}
+                aria-pressed={activePosition === pos.key}
+                onClick={() => handlePosition(pos)}
+                className={cn(
+                  'flex aspect-square items-center justify-center rounded-md transition-all',
+                  activePosition === pos.key
+                    ? 'bg-foreground/[0.1] text-foreground ring-1 ring-foreground/20'
+                    : 'bg-foreground/[0.04] text-muted-foreground hover:bg-foreground/[0.06] hover:text-foreground',
+                )}
+              >
+                <PositionIcon x={pos.x} y={pos.y} />
+              </Button>
+            ))}
+          </div>
         </div>
       </div>
     </SectionWrapper>

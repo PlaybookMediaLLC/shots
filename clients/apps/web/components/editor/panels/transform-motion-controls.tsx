@@ -1,22 +1,16 @@
 'use client';
 
 import * as React from 'react';
-import { TrashIcon as Delete02Icon } from '@phosphor-icons/react/dist/ssr/Trash'
-import { PlusIcon as Add01Icon } from '@phosphor-icons/react/dist/ssr/Plus';
-import {
-  SectionWrapper,
-} from '../sections';
+import { ArrowsClockwiseIcon as RefreshIcon } from '@phosphor-icons/react/dist/ssr/ArrowsClockwise';
+import { XIcon as Cancel01Icon } from '@phosphor-icons/react/dist/ssr/X';
+import { SectionWrapper } from '../sections';
 import { cn } from '@/lib/utils';
 import { DocumentPreview } from '@/components/design/DocumentPreview';
-import { PRESET_PREVIEW_PROGRESS, withAnimationPreset } from '@/lib/animation/preview';
 import { useEditorDocument } from '@/lib/design/use-editor-document';
 import { selectScreenshot, useImageStore } from '@/lib/store';
 import { useShallow } from 'zustand/react/shallow';
-import { ANIMATION_PRESETS, CATEGORY_LABELS } from '@/lib/animation/presets';
-import type { AnimationPreset } from '@/types/animation';
-import { Slider } from '@/components/ui/slider'
-import { Button } from '@/components/ui/button'
-import { SegmentedControl } from '@/components/ui/segmented-control'
+import { Slider } from '@/components/ui/slider';
+import { Button } from '@/components/ui/button';
 import { getBackgroundCSS } from '@/lib/constants/backgrounds';
 import { useDrag } from '@use-gesture/react';
 import { aspectRatios } from '@/lib/constants/aspect-ratios';
@@ -28,16 +22,7 @@ function useCanvasAspectRatio(): string {
   return `${ar.width} / ${ar.height}`;
 }
 
-type ControlMode = 'zoom' | 'tilt';
-
-// Snap grid: 3x3 positions mapped to translateX/Y ranges
-const SNAP_POINTS = [
-  { x: -15, y: -15 }, { x: 0, y: -15 }, { x: 15, y: -15 },
-  { x: -15, y: 0 },   { x: 0, y: 0 },   { x: 15, y: 0 },
-  { x: -15, y: 15 },  { x: 0, y: 15 },  { x: 15, y: 15 },
-];
-
-function TransformPreview({ mode }: { mode: ControlMode }) {
+function TiltPreview() {
   const {
     uploadedImageUrl,
     perspective3D,
@@ -64,7 +49,6 @@ function TransformPreview({ mode }: { mode: ControlMode }) {
   const composition = useImageStore((state) => state.editorMode === 'device' && state.mockups.length > 0);
   const previewDocument = useEditorDocument(150);
   const screenshot = useImageStore(useShallow(selectScreenshot));
-  const setScreenshot = useImageStore((state) => state.setImagePlacement);
   const cssAspectRatio = useCanvasAspectRatio();
 
   const containerRef = React.useRef<HTMLDivElement>(null);
@@ -72,31 +56,8 @@ function TransformPreview({ mode }: { mode: ControlMode }) {
 
   const previewImageUrl = uploadedImageUrl || screenshot?.src || null;
 
-  // Max offset the image can travel from center (in canvas pixels)
-  const maxOffsetX = canvasDimensions ? Math.max(1, canvasDimensions.canvasW / 2) : 1;
-  const maxOffsetY = canvasDimensions ? Math.max(1, canvasDimensions.canvasH / 2) : 1;
-
-  // Store initial values at drag start
-  const startRef = React.useRef({ oX: 0, oY: 0, rX: 0, rY: 0 });
-
-  // Snap threshold in canvas pixels — percentage of max offset
-  const snapThresholdX = maxOffsetX * 0.08;
-  const snapThresholdY = maxOffsetY * 0.08;
-
-  const snapOffset = React.useCallback((rawX: number, rawY: number) => {
-    // Check each grid point (mapped to canvas pixel offsets)
-    for (const point of SNAP_POINTS) {
-      const pointOffsetX = (point.x / 15) * maxOffsetX;
-      const pointOffsetY = (point.y / 15) * maxOffsetY;
-      if (
-        Math.abs(rawX - pointOffsetX) < snapThresholdX &&
-        Math.abs(rawY - pointOffsetY) < snapThresholdY
-      ) {
-        return { x: Math.round(pointOffsetX), y: Math.round(pointOffsetY) };
-      }
-    }
-    return { x: Math.round(rawX), y: Math.round(rawY) };
-  }, [maxOffsetX, maxOffsetY, snapThresholdX, snapThresholdY]);
+  // Store initial rotation at drag start
+  const startRef = React.useRef({ rX: 0, rY: 0 });
 
   const bind = useDrag(
     ({ first, active, movement: [mx, my] }) => {
@@ -105,8 +66,6 @@ function TransformPreview({ mode }: { mode: ControlMode }) {
 
       if (first) {
         startRef.current = {
-          oX: screenshot.offsetX,
-          oY: screenshot.offsetY,
           rX: perspective3D.rotateX,
           rY: perspective3D.rotateY,
         };
@@ -117,25 +76,16 @@ function TransformPreview({ mode }: { mode: ControlMode }) {
       const dxNorm = mx / rect.width;
       const dyNorm = my / rect.height;
 
-      if (mode === 'zoom') {
-        // Map preview drag to 2D canvas offset with snap-to-grid
-        const rawX = startRef.current.oX + dxNorm * maxOffsetX * 2;
-        const rawY = startRef.current.oY + dyNorm * maxOffsetY * 2;
-        const snapped = snapOffset(rawX, rawY);
-        setScreenshot({ offsetX: snapped.x, offsetY: snapped.y });
-      } else {
-        setPerspective3D({
-          rotateY: Math.max(-45, Math.min(45, startRef.current.rY + dxNorm * 90)),
-          rotateX: Math.max(-45, Math.min(45, startRef.current.rX - dyNorm * 90)),
-        });
-      }
+      setPerspective3D({
+        rotateY: Math.max(-45, Math.min(45, Math.round(startRef.current.rY + dxNorm * 90))),
+        rotateX: Math.max(-45, Math.min(45, Math.round(startRef.current.rX - dyNorm * 90))),
+      });
     },
     { pointer: { touch: true }, filterTaps: true }
   );
 
   const backgroundStyle = getBackgroundCSS(backgroundConfig, 384);
 
-  // Convert pixel offset to percentage for the preview image transform
   const offsetXPct = canvasDimensions && canvasDimensions.canvasW > 0
     ? (screenshot.offsetX / canvasDimensions.canvasW) * 100
     : 0;
@@ -149,39 +99,17 @@ function TransformPreview({ mode }: { mode: ControlMode }) {
     transformOrigin: 'center center',
   };
 
-  // Handle position: zoom mode shows 2D offset, tilt mode shows rotation
-  const handleX =
-    mode === 'zoom'
-      ? 50 + (screenshot.offsetX / maxOffsetX) * 50
-      : 50 + (perspective3D.rotateY / 45) * 50;
-  const handleY =
-    mode === 'zoom'
-      ? 50 + (screenshot.offsetY / maxOffsetY) * 50
-      : 50 - (perspective3D.rotateX / 45) * 50;
+  const handleX = 50 + (perspective3D.rotateY / 45) * 50;
+  const handleY = 50 - (perspective3D.rotateX / 45) * 50;
 
   const previewBorderRadius = Math.round(backgroundBorderRadius * 0.15);
   const previewImageRadius = Math.round(Math.min(borderRadius, 20) * 0.3);
-
-  // Check if currently snapped to a grid point
-  const getSnappedPoint = () => {
-    for (const point of SNAP_POINTS) {
-      const pointOffsetX = (point.x / 15) * maxOffsetX;
-      const pointOffsetY = (point.y / 15) * maxOffsetY;
-      if (
-        Math.abs(screenshot.offsetX - pointOffsetX) < snapThresholdX &&
-        Math.abs(screenshot.offsetY - pointOffsetY) < snapThresholdY
-      ) {
-        return point;
-      }
-    }
-    return null;
-  };
-  const snappedPoint = getSnappedPoint();
 
   return (
     <div
       ref={containerRef}
       {...bind()}
+      aria-label="Drag to tilt in 3D"
       className={cn(
         'relative w-full rounded-xl overflow-hidden border border-border/20 touch-none select-none',
         dragging ? 'cursor-grabbing' : 'cursor-grab'
@@ -201,38 +129,6 @@ function TransformPreview({ mode }: { mode: ControlMode }) {
           <DocumentPreview alt="Composition transform preview" document={previewDocument} />
         </div>
       ) : null}
-      {mode === 'zoom' && (
-        <div className="absolute inset-0 pointer-events-none">
-          <div className="absolute left-1/2 top-[12%] bottom-[12%] w-px bg-foreground/15" />
-          <div className="absolute top-1/2 left-[12%] right-[12%] h-px bg-foreground/15" />
-
-          <div className="absolute left-[12%] right-[12%] top-[25%] h-px bg-foreground/8" />
-          <div className="absolute left-[12%] right-[12%] bottom-[25%] h-px bg-foreground/8" />
-          <div className="absolute top-[12%] bottom-[12%] left-[25%] w-px bg-foreground/8" />
-          <div className="absolute top-[12%] bottom-[12%] right-[25%] w-px bg-foreground/8" />
-
-          {SNAP_POINTS.map((point, i) => {
-            const left = 50 + (point.x / 15) * 50;
-            const top = 50 + (point.y / 15) * 50;
-            const isCenter = point.x === 0 && point.y === 0;
-            const isSnapped = snappedPoint === point;
-            return (
-              <div
-                key={i}
-                className={cn(
-                  'absolute -translate-x-1/2 -translate-y-1/2 rounded-full transition-all duration-150',
-                  isSnapped
-                    ? 'w-2.5 h-2.5 bg-primary ring-2 ring-foreground/30'
-                    : isCenter
-                      ? 'w-2.5 h-2.5 bg-foreground/40 ring-1 ring-foreground/10'
-                      : 'w-2 h-2 bg-foreground/30'
-                )}
-                style={{ left: `${left}%`, top: `${top}%` }}
-              />
-            );
-          })}
-        </div>
-      )}
 
       <div
         className="absolute inset-0 flex items-center justify-center pointer-events-none"
@@ -266,8 +162,7 @@ function TransformPreview({ mode }: { mode: ControlMode }) {
           'absolute w-7 h-7 -translate-x-1/2 -translate-y-1/2 rounded-full pointer-events-none',
           'bg-foreground/70 backdrop-blur-sm border-2 border-background/50',
           'transition-all duration-150',
-          dragging && 'scale-110',
-          snappedPoint && 'ring-2 ring-foreground/50'
+          dragging && 'scale-110'
         )}
         style={{
           left: `${Math.max(8, Math.min(92, handleX))}%`,
@@ -282,7 +177,7 @@ function TransformPreview({ mode }: { mode: ControlMode }) {
   );
 }
 
-/** Part of the inspector's 3D or Motion tab. */
+/** Part of the inspector's 3D tab: fine-tune perspective depth and tilt angles. */
 export function PerspectiveSliders() {
   const { perspective3D, setPerspective3D } = useImageStore(
     useShallow((state) => ({
@@ -330,250 +225,106 @@ export function PerspectiveSliders() {
           label="Rotate Z"
           valueDisplay={`${perspective3D.rotateZ}°`}
         />
-        <Slider
-          value={[perspective3D.scale]}
-          onValueChange={(value) => setPerspective3D({ scale: value[0] })}
-          min={0.5}
-          max={1.5}
-          step={0.01}
-          label="Scale"
-          valueDisplay={perspective3D.scale.toFixed(2)}
-        />
       </div>
     </SectionWrapper>
   );
 }
 
-function ZoomSlider() {
-  const {
-    imageScale,
-    setImageScale,
-    imageOverlays,
-    updateImageOverlay,
-    selectedOverlayId,
-  } = useImageStore(
-    useShallow((state) => ({
-      imageScale: state.imageScale,
-      setImageScale: state.setImageScale,
-      imageOverlays: state.imageOverlays,
-      updateImageOverlay: state.updateImageOverlay,
-      selectedOverlayId: state.selectedOverlayId,
-    }))
-  );
-
-  const selectedOverlay = selectedOverlayId
-    ? imageOverlays.find((o) => o.id === selectedOverlayId)
-    : null;
-  // If a second image / overlay is selected, zoom/scale its size:
-  if (selectedOverlay) {
-    return (
-      <Slider
-        value={[selectedOverlay.size]}
-        onValueChange={(value) =>
-          updateImageOverlay(selectedOverlay.id, { size: value[0] })
-        }
-        min={20}
-        max={1200}
-        step={5}
-        label="Size / Zoom (Selected Overlay)"
-        valueDisplay={`${selectedOverlay.size}px`}
-      />
-    );
-  }
-  // Otherwise, scale the main base image:
-  return (
-    <Slider
-      value={[imageScale / 100]}
-      onValueChange={(value) => setImageScale(Math.round(value[0] * 100))}
-      min={0.1}
-      max={2}
-      step={0.01}
-      label="Zoom"
-      valueDisplay={`${Math.round(imageScale)}%`}
-    />
-  );
-}
-
-/** Part of the inspector's 3D or Motion tab. */
+/** Part of the inspector's 3D tab: interactive tilt pad and Z rotation. */
 export function TransformControls() {
   const perspective3D = useImageStore((s) => s.perspective3D);
   const setPerspective3D = useImageStore((s) => s.setPerspective3D);
-  const [controlMode, setControlMode] = React.useState<ControlMode>('zoom');
+  const isTilted =
+    perspective3D.rotateX !== 0 ||
+    perspective3D.rotateY !== 0 ||
+    perspective3D.rotateZ !== 0 ||
+    perspective3D.translateX !== 0 ||
+    perspective3D.translateY !== 0 ||
+    perspective3D.scale !== 1 ||
+    perspective3D.perspective !== 2400;
 
   return (
     <div className="space-y-3">
-      <SegmentedControl
-        options={[
-          { id: 'zoom', label: 'Zoom' },
-          { id: 'tilt', label: 'Tilt' },
-        ]}
-        value={controlMode}
-        onChange={(v) => setControlMode(v as ControlMode)}
-        size="sm"
+      <div className="flex items-center justify-between px-0.5">
+        <span className="text-xs font-medium text-muted-foreground">3D Tilt</span>
+        {isTilted ? (
+          <Button
+            variant="custom"
+            size={null}
+            type="button"
+            onClick={() =>
+              setPerspective3D({
+                perspective: 2400,
+                rotateX: 0,
+                rotateY: 0,
+                rotateZ: 0,
+                translateX: 0,
+                translateY: 0,
+                scale: 1,
+              })
+            }
+            className="inline-flex h-6 items-center gap-1 rounded-md border border-foreground/10 px-2 text-[0.625rem] font-medium text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground"
+          >
+            <RefreshIcon size={11} />
+            Reset 3D
+          </Button>
+        ) : null}
+      </div>
+
+      <TiltPreview />
+
+      <Slider
+        value={[perspective3D.rotateZ]}
+        onValueChange={(value) => setPerspective3D({ rotateZ: value[0] })}
+        min={-45}
+        max={45}
+        step={1}
+        label="Rotation"
+        valueDisplay={`${perspective3D.rotateZ}°`}
       />
-
-      <TransformPreview mode={controlMode} />
-
-      {controlMode === 'zoom' ? (
-        <ZoomSlider />
-      ) : (
-        <Slider
-          value={[perspective3D.rotateZ]}
-          onValueChange={(value) => setPerspective3D({ rotateZ: value[0] })}
-          min={-45}
-          max={45}
-          step={1}
-          label="Rotation"
-          valueDisplay={`${perspective3D.rotateZ}°`}
-        />
-      )}
     </div>
   );
 }
 
-// ─── Animation Tab (same pattern as 3D) ────────────────────────────────────
-
-const ANIM_PRESET_BY_CATEGORY = ANIMATION_PRESETS.reduce(
-  (acc, preset) => {
-    if (!acc[preset.category]) {
-      acc[preset.category] = [];
-    }
-    acc[preset.category].push(preset);
-    return acc;
-  },
-  {} as Record<string, AnimationPreset[]>
-);
-
-/** Part of the inspector's 3D or Motion tab. */
+/**
+ * Legacy animation clips compatibility section. Hidden when empty so the
+ * Motion tab presents a single unified keyframe timeline workflow.
+ */
 export function AnimationControls() {
-  const {
-    animationClips,
-    addAnimationClip,
-    clearAnimationClips,
-    setShowTimeline,
-    setTimelineDuration,
-    timeline,
-  } = useImageStore(
-    useShallow((state) => ({
-      animationClips: state.animationClips,
-      addAnimationClip: state.addAnimationClip,
-      clearAnimationClips: state.clearAnimationClips,
-      setShowTimeline: state.setShowTimeline,
-      setTimelineDuration: state.setTimelineDuration,
-      timeline: state.timeline,
-    }))
-  );
+  const animationClips = useImageStore((state) => state.animationClips);
+  const removeAnimationClip = useImageStore((state) => state.removeAnimationClip);
 
-  const cssAspectRatio = useCanvasAspectRatio();
-  const editorDocument = useEditorDocument();
-  const firstCategory = Object.keys(ANIM_PRESET_BY_CATEGORY)[0];
-
-  const handlePresetClick = (preset: AnimationPreset) => {
-    const lastClipEnd = animationClips.reduce((max, clip) => {
-      return Math.max(max, clip.startTime + clip.duration);
-    }, 0);
-    const newEndTime = lastClipEnd + preset.duration;
-    if (newEndTime > timeline.duration) {
-      setTimelineDuration(newEndTime);
-    }
-    addAnimationClip(preset.id, lastClipEnd);
-    setShowTimeline(true);
-  };
-
-  const hasAnimation = animationClips.length > 0;
+  if (animationClips.length === 0) {
+    return null;
+  }
 
   return (
-    <div className="space-y-1">
-      {hasAnimation && (
-        <div className="flex items-center justify-between px-2 py-1.5 mb-2 rounded-md bg-foreground/5 border border-foreground/10">
-          <span className="text-xs font-medium text-foreground">
-            {animationClips.length} clip{animationClips.length > 1 ? 's' : ''}
-          </span>
-          <Button
-            variant="ghost"
-            size="sm"
-            className="h-6 px-2 text-[0.625rem] text-destructive hover:text-destructive hover:bg-destructive/10"
-            onClick={clearAnimationClips}
+    <SectionWrapper title="Legacy clips" defaultOpen>
+      <div className="space-y-1.5">
+        <p className="text-[0.6875rem] leading-snug text-muted-foreground">
+          This design includes legacy animation clips. Use the timeline to edit or clear all motion.
+        </p>
+        {animationClips.map((clip) => (
+          <div
+            key={clip.id}
+            className="flex items-center justify-between gap-2 rounded-md border border-foreground/10 bg-foreground/[0.04] px-2.5 py-1.5"
           >
-            <Delete02Icon size={12} className="mr-1" />
-            Clear
-          </Button>
-        </div>
-      )}
-
-      {Object.entries(ANIM_PRESET_BY_CATEGORY).map(([category, presets]) => {
-        const categoryLabel = CATEGORY_LABELS[category as keyof typeof CATEGORY_LABELS] || category;
-        return (
-          <SectionWrapper
-            key={category}
-            title={categoryLabel}
-            defaultOpen={category === firstCategory}
-          >
-            <div className="space-y-2">
-              {presets.map((preset) => {
-                const isApplied = animationClips.some((c) => c.presetId === preset.id);
-                return (
-                  <Button variant="custom" size={null}
-                    key={preset.id}
-                    type="button"
-                    onClick={() => handlePresetClick(preset)}
-                    className={cn(
-                      'relative w-full rounded-md overflow-hidden transition-all duration-200 group/card cursor-pointer',
-                      'border',
-                      isApplied
-                        ? 'border-primary ring-1 ring-foreground/20'
-                        : 'border-foreground/10 hover:border-foreground/20'
-                    )}
-                    style={{ aspectRatio: cssAspectRatio }}
-                  >
-                    <DocumentPreview
-                      alt={`${preset.name} animation`}
-                      document={editorDocument ? withAnimationPreset(editorDocument, preset) : null}
-                      time={preset.duration * PRESET_PREVIEW_PROGRESS}
-                    />
-
-                    <div className="absolute inset-0 bg-background/40 opacity-0 group-hover/card:opacity-100 transition-opacity flex items-center justify-center">
-                      <div className="bg-foreground/[0.12] border border-foreground/15 rounded-md p-2">
-                        <Add01Icon size={16} className="text-foreground" />
-                      </div>
-                    </div>
-
-                    <div className="absolute top-1.5 right-1.5 px-1.5 py-0.5 bg-background/80 border border-foreground/10 rounded-md text-[0.5625rem] font-medium text-muted-foreground">
-                      {(preset.duration / 1000).toFixed(1)}s
-                    </div>
-
-                    <div
-                      className={cn(
-                        'absolute bottom-0 inset-x-0 flex justify-center pb-1.5 transition-opacity duration-150',
-                        isApplied ? 'opacity-100' : 'opacity-0 group-hover/card:opacity-100'
-                      )}
-                    >
-                      <span
-                        className={cn(
-                          'px-2 py-0.5 rounded-md text-[0.625rem] font-medium border',
-                          isApplied
-                            ? 'bg-card text-foreground border-foreground/20'
-                            : 'bg-background/90 text-muted-foreground border-foreground/10'
-                        )}
-                      >
-                        {preset.name}
-                      </span>
-                    </div>
-                  </Button>
-                );
-              })}
-            </div>
-          </SectionWrapper>
-        );
-      })}
-
-      {!editorDocument && (
-        <div className="p-3 rounded-md bg-foreground/[0.04] border border-foreground/10 text-center">
-          <p className="text-xs text-muted-foreground">
-            Add a screenshot to preview animations on your design
-          </p>
-        </div>
-      )}
-    </div>
+            <span className="min-w-0 truncate text-xs font-medium text-foreground">
+              {clip.name}
+            </span>
+            <Button
+              variant="custom"
+              size={null}
+              type="button"
+              aria-label={`Remove ${clip.name} clip`}
+              onClick={() => removeAnimationClip(clip.id)}
+              className="grid size-6 shrink-0 place-items-center rounded text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+            >
+              <Cancel01Icon size={12} />
+            </Button>
+          </div>
+        ))}
+      </div>
+    </SectionWrapper>
   );
 }

@@ -57,12 +57,12 @@ function errorMessage(error: unknown): string {
  * apply. Applying again keeps what the user changed since, and says so.
  * Owners and admins also create, edit, and delete kits here.
  */
-export function BrandSection() {
+export function BrandSection({ defaultOpen = true }: { defaultOpen?: boolean } = {}) {
   const { data: session, isPending } = useHydratedSession()
   const trpcClient = useTRPCClient()
   const { canManage, error, kits, loading } = useBrandKits()
   const binding = useImageStore((state) => state.brand)
-  const [open, setOpen] = React.useState(false)
+  const [open, setOpen] = React.useState(defaultOpen)
   const [selectedName, setSelectedName] = React.useState<string | null>(null)
   const [categories, setCategories] = React.useState<ReadonlySet<BrandCategory>>(
     new Set(BRAND_CATEGORIES)
@@ -120,15 +120,16 @@ export function BrandSection() {
               variant="custom"
               size={null}
               aria-label="New brand kit"
-              className="flex h-6 items-center gap-1 rounded-md bg-muted/60 px-2 text-[0.625rem] text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+              className="flex h-8 items-center gap-1 rounded-md bg-muted/60 px-2 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
               onClick={() => setEditing({})}
               type="button"
             >
-              <PlusSignIcon size={10} />
+              <PlusSignIcon size={12} />
               New
             </Button>
           ) : null
         }
+        badge="Workspace Brand"
         onOpenChange={setOpen}
         open={open}
         title="Visual brand kits"

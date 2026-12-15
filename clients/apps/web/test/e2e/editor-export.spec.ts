@@ -75,9 +75,9 @@ test('cached shadow and object thumbnails remain readable by the canvas and PNG 
       .getByRole('img', { name: /^(Shadow overlay|Overlay)$/ })
     await expect(overlays).toHaveCount(1)
 
-    await editor.getByRole('button', { name: 'Layers', exact: true }).click()
-    const objects = editor.getByRole('button', { name: '3D Objects', exact: true })
-    if ((await objects.getAttribute('aria-expanded')) !== 'true') await objects.click()
+    await editor.getByRole('button', { name: 'Design', exact: true }).click()
+    const assets = editor.getByRole('button', { name: 'Assets & Stickers', exact: true })
+    if ((await assets.getAttribute('aria-expanded')) !== 'true') await assets.click()
     const cube = editor.getByRole('button', { name: 'Add Cube Black', exact: true })
     await cube.locator('img').evaluate((image: HTMLImageElement) => image.decode())
     await cube.click()

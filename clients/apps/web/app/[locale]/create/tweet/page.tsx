@@ -6,7 +6,7 @@ import { requirePaidPageAccess } from '@/lib/auth/page-access'
 
 export const metadata = { title: 'Tweet image · Create' }
 
-/** The tweet image editor inside the app shell; the public page at /tweet stays for search. */
+/** The tweet image editor inside the app shell; `/tweet` is sign-in gated via `sign-in-gate.ts`. */
 export default async function InAppTweetPage({ params }: { params: Promise<{ locale: string }> }) {
   const { locale } = await params
   const access = await requirePaidPageAccess(await headers(), locale, '/create/tweet')

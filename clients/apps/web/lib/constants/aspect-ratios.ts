@@ -1,3 +1,5 @@
+import { PLATFORM_SIZE_LABELS } from '@/lib/export/sizes';
+
 export interface AspectRatio {
   id: string;
   name: string;
@@ -11,13 +13,13 @@ export interface AspectRatio {
 
 export const aspectRatios: AspectRatio[] = [
   {
-    id: 'chrome_web_store', name: 'Chrome Web Store', ratio: 1.6,
-    width: 1280, height: 800, category: 'Chrome Web Store',
+    id: 'chrome_web_store', name: PLATFORM_SIZE_LABELS.chromeWebStore, ratio: 1.6,
+    width: 1280, height: 800, category: PLATFORM_SIZE_LABELS.chromeWebStore,
     description: 'Extension listing screenshot (1280×800px)',
   },
   {
-    id: 'chrome_web_store_small', name: 'Chrome Web Store Small', ratio: 1.6,
-    width: 640, height: 400, category: 'Chrome Web Store',
+    id: 'chrome_web_store_small', name: PLATFORM_SIZE_LABELS.chromeWebStoreSmall, ratio: 1.6,
+    width: 640, height: 400, category: PLATFORM_SIZE_LABELS.chromeWebStore,
     description: 'Extension listing screenshot (640×400px)',
   },
   // Instagram Formats
@@ -61,7 +63,7 @@ export const aspectRatios: AspectRatio[] = [
     height: 9,
     category: 'Social Media',
     description: 'Widescreen format for videos and posts',
-    useCase: 'YouTube, Twitter/X, Facebook Posts',
+    useCase: 'YouTube, X, Facebook Posts',
   },
   {
     id: '3_4',
@@ -85,23 +87,23 @@ export const aspectRatios: AspectRatio[] = [
   },
   {
     id: 'og_image',
-    name: 'Open Graph',
+    name: PLATFORM_SIZE_LABELS.openGraph,
     ratio: 1200 / 630,
     width: 40,
     height: 21,
     category: 'Social Media',
     description: 'Standard Open Graph image format (1200×630px)',
-    useCase: 'Open Graph Images, Facebook, LinkedIn, Twitter/X Cards',
+    useCase: 'Open Graph Images, Facebook, LinkedIn, X Cards',
   },
   {
     id: 'twitter_banner',
-    name: 'Twitter Banner',
+    name: PLATFORM_SIZE_LABELS.xBanner,
     ratio: 3 / 1,
     width: 3,
     height: 1,
     category: 'Social Media',
-    description: 'Twitter/X profile banner format',
-    useCase: 'Twitter/X Profile Banners',
+    description: 'X profile banner format',
+    useCase: 'X Profile Banners',
   },
   {
     id: 'instagram_banner',
@@ -115,7 +117,7 @@ export const aspectRatios: AspectRatio[] = [
   },
   {
     id: 'youtube_banner',
-    name: 'YouTube Banner',
+    name: PLATFORM_SIZE_LABELS.youtubeBanner,
     ratio: 16 / 9,
     width: 16,
     height: 9,
@@ -179,7 +181,7 @@ export const aspectRatios: AspectRatio[] = [
   // YouTube Specific
   {
     id: 'youtube_thumbnail',
-    name: 'YouTube Thumbnail',
+    name: PLATFORM_SIZE_LABELS.youtubeThumbnail,
     ratio: 16 / 9,
     width: 16,
     height: 9,
@@ -189,7 +191,7 @@ export const aspectRatios: AspectRatio[] = [
   },
   {
     id: 'youtube_video',
-    name: 'YouTube Video',
+    name: PLATFORM_SIZE_LABELS.youtubeVideo,
     ratio: 16 / 9,
     width: 16,
     height: 9,

@@ -33,23 +33,6 @@ function BorderPreview({ radius }: { radius: number }) {
   );
 }
 
-function ScaleSlider() {
-  const imageScale = useImageStore((s) => s.imageScale);
-  const setImageScale = useImageStore((s) => s.setImageScale);
-
-  return (
-    <Slider
-      value={[imageScale / 100]}
-      onValueChange={(value) => setImageScale(Math.round(value[0] * 100))}
-      min={0.1}
-      max={2}
-      step={0.01}
-      label="Scale"
-      valueDisplay={`${Math.round(imageScale)}%`}
-    />
-  );
-}
-
 export function BorderSection() {
   const deviceScene = useImageStore((s) => s.editorMode === 'device' && s.mockups.some((mockup) => !mockup.frame || mockup.frame.kind !== 'none'));
   const borderRadius = useImageStore((s) => s.borderRadius);
@@ -103,7 +86,6 @@ export function BorderSection() {
           label="Radius"
           valueDisplay={borderRadius}
         />
-        <ScaleSlider />
       </div>
     </SectionWrapper>
   );

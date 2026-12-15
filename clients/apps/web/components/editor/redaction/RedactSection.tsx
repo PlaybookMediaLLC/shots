@@ -38,8 +38,8 @@ export function RedactSection() {
     <SectionWrapper defaultOpen={false} title="Redact">
       <div className="space-y-2">
         <p className="text-[0.6875rem] leading-snug text-muted-foreground">
-          Find emails, API keys, card numbers, names, and faces, review them, and cover them for
-          good. Runs on this device.
+          Find emails, API keys, card numbers, names, and faces, then permanently cover, pixelate,
+          or blur them in the image. Runs on this device.
         </p>
         {screens.length > 0 ? (
           <Label className="grid gap-1 text-xs">

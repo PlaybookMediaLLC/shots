@@ -47,8 +47,9 @@ export async function generateMetadata({ params }: ToolPageProps): Promise<Metad
 }
 
 /**
- * The image tools inside the app: the tools on the left, the open one on the
- * right. Each tool keeps its URL; the public page at /<tool> stays for search.
+ * The image tools inside the app shell: the tools on the left, the open one on
+ * the right. Matching standalone `/<tool>` routes are sign-in gated via
+ * `lib/auth/sign-in-gate.ts`, while `/tools` stays public for discovery.
  */
 export default async function InAppToolPage({ params }: ToolPageProps) {
   const { locale, tool: slug } = await params

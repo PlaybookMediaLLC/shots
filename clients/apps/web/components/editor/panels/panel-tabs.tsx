@@ -8,8 +8,16 @@ import { PaletteIcon as PaintBoardIcon } from '@phosphor-icons/react/dist/ssr/Pa
 import { SelectionIcon as RotateSquareIcon } from '@phosphor-icons/react/dist/ssr/Selection'
 import { SlidersHorizontalIcon as SlidersHorizontalIcon } from '@phosphor-icons/react/dist/ssr/SlidersHorizontal'
 import { SquareIcon as SquareIcon } from '@phosphor-icons/react/dist/ssr/Square'
+import { MagicWandIcon as MagicWand01Icon } from '@phosphor-icons/react/dist/ssr/MagicWand'
+import { PlusIcon as Add01Icon } from '@phosphor-icons/react/dist/ssr/Plus'
 import { FilmScriptIcon as VideoReplayIcon } from '@phosphor-icons/react/dist/ssr/FilmScript'
-import type { ComposeTab, EditorPanelTab, InspectorTab } from '@/lib/store/editor-panels'
+import { Button } from '@/components/ui/button'
+import {
+  type ComposeTab,
+  type EditorPanelTab,
+  type InspectorTab,
+  useEditorPanels,
+} from '@/lib/store/editor-panels'
 import { hasEditorContent } from '@/lib/editor/canvas-content'
 import { useImageStore } from '@/lib/store'
 import {
@@ -20,7 +28,6 @@ import {
   ElementsSection,
   ImageOverlaySection,
   QuickTemplatesSection,
-  ScreenshotDesignSection,
   TextSection,
   TransformsGallery,
 } from '../sections'
@@ -52,22 +59,73 @@ export type PanelTabDefinition<Tab extends EditorPanelTab> = {
   label: string
 }
 
+function EmptyDesignStart() {
+  const showTemplates = useImageStore((state) => state.showTemplates)
+  const setShowTemplates = useImageStore((state) => state.setShowTemplates)
+  const addTextOverlay = useImageStore((state) => state.addTextOverlay)
+  const setSelectedTextId = useImageStore((state) => state.setSelectedTextId)
+
+  const handleAddText = () => {
+    setSelectedTextId(addTextOverlay())
+    useEditorPanels.getState().showTab('edit')
+  }
+
+  return (
+    <div className="space-y-3">
+      <div className="space-y-2 rounded-lg border border-foreground/10 bg-foreground/[0.02] p-3">
+        <p className="text-xs font-medium text-foreground">Start a design</p>
+        <p className="text-xs leading-relaxed text-muted-foreground">
+          Drop or paste a screenshot on the canvas, pick a template, or begin with text.
+        </p>
+        <div className="grid grid-cols-2 gap-1.5 pt-1">
+          <Button
+            variant="outline"
+            size="sm"
+            type="button"
+            id="editor-templates-trigger"
+            aria-expanded={showTemplates}
+            aria-label="Templates"
+            onClick={() => setShowTemplates(!showTemplates)}
+            className="h-8 gap-1.5 text-xs"
+          >
+            <MagicWand01Icon size={14} />
+            <span>Templates</span>
+          </Button>
+          <Button
+            variant="outline"
+            size="sm"
+            type="button"
+            aria-label="Add Text"
+            onClick={handleAddText}
+            className="h-8 gap-1.5 text-xs"
+          >
+            <Add01Icon size={14} />
+            <span>Add Text</span>
+          </Button>
+        </div>
+      </div>
+      <QuickTemplatesSection defaultOpen={false} showTemplatesAction={false} />
+    </div>
+  )
+}
+
 function DesignTabContent() {
   const hasContent = useImageStore(hasEditorContent)
+  const [presetsOpen, setPresetsOpen] = React.useState(false)
+  if (!hasContent) {
+    return <EmptyDesignStart />
+  }
   return (
     <div className="space-y-1">
-      <QuickTemplatesSection />
-      <BrandSection />
+      <QuickTemplatesSection defaultOpen showTemplatesAction />
+      <BrandSection defaultOpen />
       <TextSection />
-      <PresetLibrarySection />
+      <PresetLibrarySection onOpenChange={setPresetsOpen} open={presetsOpen} />
       <ElementsSection />
       <ImageOverlaySection />
       <AnnotateSection />
-      <div className={hasContent ? 'space-y-1' : 'hidden'}>
-        <ScreenshotDesignSection />
-        <TypographySection />
-        <RedactSection />
-      </div>
+      <TypographySection />
+      <RedactSection />
     </div>
   )
 }
@@ -76,7 +134,7 @@ function DesignTabContent() {
 export const COMPOSE_TABS: readonly PanelTabDefinition<ComposeTab>[] = [
   {
     content: () => <DesignTabContent />,
-    hint: 'Templates, brand, presets, text, elements, stickers, markup, and redaction',
+    hint: 'Templates, brand, presets, text, elements, assets & stickers, markup, and redaction',
     icon: <PaintBoardIcon size={14} />,
     id: 'design',
     label: 'Design',

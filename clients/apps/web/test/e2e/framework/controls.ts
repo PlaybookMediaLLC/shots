@@ -73,11 +73,22 @@ export async function openDisclosureFor(control: Locator): Promise<void> {
 
 /**
  * Open the canvas's Artboards & tools panel, as a person does from the
- * toolbar: the board opens with it closed. Does nothing when it is open.
+ * header View menu: the board opens with it closed. Does nothing when open.
  */
 export async function openCanvasTools(page: Page): Promise<void> {
-  const toggle = page.getByRole('button', { name: 'Artboards & tools', exact: true })
-  await expect(toggle).toBeVisible()
-  if ((await toggle.getAttribute('aria-pressed')) !== 'true') await toggle.click()
-  await expect(page.getByRole('tablist', { name: 'Canvas tools' })).toBeVisible()
+  const tablist = page.getByRole('tablist', { name: 'Canvas tools' })
+  if (await tablist.isVisible()) return
+  const viewMenu = page
+    .locator('[data-studio-header="canvas"]')
+    .getByRole('button', { name: 'View', exact: true })
+  await expect(viewMenu).toBeVisible()
+  await viewMenu.click()
+  const item = page.getByRole('menuitemcheckbox', { name: 'Artboards & tools', exact: true })
+  await expect(item).toBeVisible()
+  if ((await item.getAttribute('aria-checked')) !== 'true') {
+    await item.click()
+  }
+  await page.keyboard.press('Escape')
+  await expect(item).toBeHidden()
+  await expect(tablist).toBeVisible()
 }
