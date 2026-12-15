@@ -97,11 +97,12 @@ export function AnimationDialog({ open, onOpenChange, strict = false, beforeExpo
     let frame = 0
     let last = performance.now()
     const tick = (now: number) => {
+      const delta = Math.max(0, (now - last) / 1000)
+      last = now
       setTime((current) => {
-        const next = current + (now - last) / 1000
+        const next = current + delta
         return next >= total ? 0 : next
       })
-      last = now
       frame = requestAnimationFrame(tick)
     }
     frame = requestAnimationFrame(tick)

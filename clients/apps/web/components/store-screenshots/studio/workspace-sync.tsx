@@ -45,6 +45,8 @@ export function useWorkspaceSync(store: StoreApi<EditorState>) {
   const linkRef = React.useRef<WorkspaceLink | null>(null)
   const chainRef = React.useRef<Promise<void>>(Promise.resolve())
   const timerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null)
+  const unmountedRef = React.useRef(false)
+  const pushRef = React.useRef<(first?: boolean) => Promise<void>>(async () => {})
   const uploadsRef = React.useRef(new Map<string, string>())
 
   const setStatus = React.useCallback((next: WorkspaceSyncStatus) => {
@@ -106,7 +108,16 @@ export function useWorkspaceSync(store: StoreApi<EditorState>) {
         setStatus('saving')
         try {
           await link(document.id, await pushStoreProject(client, document, current, uploadsRef.current))
-          setStatus(store.getState().document === document ? 'saved' : 'pending')
+          if (store.getState().document === document) {
+            setStatus('saved')
+          } else {
+            setStatus('pending')
+            if (unmountedRef.current) {
+              void pushRef.current()
+            } else if (!timerRef.current) {
+              timerRef.current = setTimeout(() => void pushRef.current(), SYNC_DELAY_MS)
+            }
+          }
         } catch (cause) {
           if (errorCode(cause) === 'CONFLICT') {
             setStatus('conflict')
@@ -124,6 +135,10 @@ export function useWorkspaceSync(store: StoreApi<EditorState>) {
       }),
     [client, forget, link, queue, setStatus, store]
   )
+
+  React.useEffect(() => {
+    pushRef.current = push
+  }, [push])
 
   // Compare with the workspace copy on open, and again whenever the studio is shown.
   React.useEffect(() => {
@@ -160,6 +175,7 @@ export function useWorkspaceSync(store: StoreApi<EditorState>) {
   }, [adoptRemote, client, forget, organizationId, push, queue, setStatus, store])
 
   React.useEffect(() => {
+    unmountedRef.current = false
     let previous = store.getState().document
     const unsubscribe = store.subscribe((state) => {
       if (state.document === previous) return
@@ -170,9 +186,10 @@ export function useWorkspaceSync(store: StoreApi<EditorState>) {
       timerRef.current = setTimeout(() => void push(), SYNC_DELAY_MS)
     })
     return () => {
+      unmountedRef.current = true
       unsubscribe()
       // Leaving the project or the studio writes what is waiting instead of dropping it.
-      if (timerRef.current) void push()
+      if (timerRef.current || statusRef.current === 'pending') void push()
     }
   }, [push, setStatus, store])
 

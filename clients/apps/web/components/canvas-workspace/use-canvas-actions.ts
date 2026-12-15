@@ -198,8 +198,8 @@ export function useCanvasActions(session: CanvasSession, flush: () => void) {
       rename(id: string, name: string) {
         if (name.trim()) run({ type: 'rename-artboard', id, name: name.trim() })
       },
-      resize(id: string, width: number, height: number) {
-        run({ type: 'resize-artboard', id, width: Math.round(width), height: Math.round(height) })
+      resize(id: string, width: number, height: number): boolean {
+        return run({ type: 'resize-artboard', id, width: Math.round(width), height: Math.round(height) })
       },
       stack(move: 'front' | 'back', ids = ui().selection) {
         if (ids.length) run({ type: 'stack-artboards', ids: [...ids], move })

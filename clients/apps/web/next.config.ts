@@ -136,7 +136,7 @@ const nextConfig: NextConfig = {
           },
           { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
           { key: 'X-DNS-Prefetch-Control', value: 'on' },
-          { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=()' },
+          { key: 'Permissions-Policy', value: 'camera=(), microphone=(self), geolocation=()' },
         ],
       },
       // Share embeds exist to be framed by other sites (blogs, docs). The
@@ -382,15 +382,6 @@ const nextConfig: NextConfig = {
       {
         source: '/.well-known/openapi.json',
         destination: '/api/openapi',
-      },
-      // PostHog reverse proxy — static assets must come first
-      {
-        source: '/svc/static/:path*',
-        destination: 'https://us-assets.i.posthog.com/static/:path*',
-      },
-      {
-        source: '/svc/:path*',
-        destination: 'https://us.i.posthog.com/:path*',
       },
     ]
   },

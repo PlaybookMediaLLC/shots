@@ -315,6 +315,9 @@ export class WebCodecsVideoEncoder {
     if (this.encoderError) {
       throw this.encoderError;
     }
+    if (this.encoder.state === 'closed') {
+      throw new Error('VideoEncoder is closed');
+    }
 
     const { fps } = this.options;
     const timestamp = Math.round((frameIndex / fps) * 1_000_000);
@@ -332,9 +335,11 @@ export class WebCodecsVideoEncoder {
     });
 
     const isKeyFrame = frameIndex % (fps * 2) === 0;
-    this.encoder.encode(frame, { keyFrame: isKeyFrame });
-
-    frame.close();
+    try {
+      this.encoder.encode(frame, { keyFrame: isKeyFrame });
+    } finally {
+      frame.close();
+    }
     this.frameCount++;
   }
 
@@ -350,6 +355,9 @@ export class WebCodecsVideoEncoder {
     }
     if (this.encoderError) {
       throw this.encoderError;
+    }
+    if (this.encoder.state === 'closed') {
+      throw new Error('VideoEncoder is closed');
     }
 
     const { fps } = this.options;
@@ -374,23 +382,33 @@ export class WebCodecsVideoEncoder {
     });
 
     const isKeyFrame = frameIndex % (fps * 2) === 0;
-    this.encoder.encode(frame, { keyFrame: isKeyFrame });
-
-    frame.close();
+    try {
+      this.encoder.encode(frame, { keyFrame: isKeyFrame });
+    } finally {
+      frame.close();
+    }
     this.frameCount++;
 
-    // Backpressure: if encoder queue is building up, yield to the browser.
+    // Backpressure: if encoder queue is building up, yield via timer (not rAF,
+    // which pauses in background tabs) and abort immediately on encoder error/close.
     if (this.encoder.encodeQueueSize > 8) {
       while (this.encoder && this.encoder.encodeQueueSize > 2) {
-        await new Promise<void>((resolve) => {
-          if (typeof requestAnimationFrame !== 'undefined') {
-            requestAnimationFrame(() => resolve());
-          } else {
-            setTimeout(resolve, 8);
-          }
-        });
+        if (this.encoderError) {
+          throw this.encoderError;
+        }
+        if (this.isEncoderClosed()) {
+          throw new Error('VideoEncoder closed unexpectedly during encoding');
+        }
+        await new Promise<void>((resolve) => setTimeout(resolve, 8));
+      }
+      if (this.encoderError) {
+        throw this.encoderError;
       }
     }
+  }
+
+  private isEncoderClosed(): boolean {
+    return this.encoder?.state === 'closed';
   }
 
   /**
@@ -401,30 +419,35 @@ export class WebCodecsVideoEncoder {
       throw new Error('Encoder not initialized');
     }
 
-    // Flush remaining frames
-    await this.encoder.flush();
+    try {
+      if (this.encoderError) {
+        throw this.encoderError;
+      }
 
-    // The audio track, timed from 0 like the frames.
-    const { audio, container } = this.options;
-    if (audio) {
-      const muxer = this.muxer;
-      await encodeAudioBuffer(audio, container, (chunk, meta) => muxer.addAudioChunk(chunk, meta));
+      // Flush remaining frames
+      await this.encoder.flush();
+      if (this.encoderError) {
+        throw this.encoderError;
+      }
+
+      // The audio track, timed from 0 like the frames.
+      const { audio, container } = this.options;
+      if (audio) {
+        const muxer = this.muxer;
+        await encodeAudioBuffer(audio, container, (chunk, meta) => muxer.addAudioChunk(chunk, meta));
+      }
+
+      // Finalize the muxer
+      this.muxer.finalize();
+
+      // Get the muxed data
+      const { buffer } = this.muxer.target;
+
+      const mimeType = this.options.container === 'webm' ? 'video/webm' : 'video/mp4';
+      return new Blob([buffer], { type: mimeType });
+    } finally {
+      this.dispose();
     }
-
-    // Finalize the muxer
-    this.muxer.finalize();
-
-    // Get the muxed data
-    const { buffer } = this.muxer.target;
-
-    // Cleanup
-    this.encoder.close();
-    this.encoder = null;
-    this.muxer = null;
-    this.isInitialized = false;
-
-    const mimeType = this.options.container === 'webm' ? 'video/webm' : 'video/mp4';
-    return new Blob([buffer], { type: mimeType });
   }
 
   /**
@@ -461,23 +484,27 @@ export async function encodeFramesToMP4(
   options: WebCodecsEncoderOptions
 ): Promise<Blob> {
   const encoder = new WebCodecsVideoEncoder(options);
-  await encoder.initialize();
+  try {
+    await encoder.initialize();
 
-  const totalFrames = frames.length;
+    const totalFrames = frames.length;
 
-  for (let i = 0; i < frames.length; i++) {
-    await encoder.encodeFromCanvas(frames[i].canvas, i);
+    for (let i = 0; i < frames.length; i++) {
+      await encoder.encodeFromCanvas(frames[i].canvas, i);
 
-    // Report progress
-    options.onProgress?.((i + 1) / totalFrames * 100);
+      // Report progress
+      options.onProgress?.((i + 1) / totalFrames * 100);
 
-    // Yield to main thread periodically
-    if (i % 10 === 0) {
-      await new Promise((r) => setTimeout(r, 0));
+      // Yield to main thread periodically
+      if (i % 10 === 0) {
+        await new Promise((r) => setTimeout(r, 0));
+      }
     }
-  }
 
-  return encoder.finalize();
+    return await encoder.finalize();
+  } finally {
+    encoder.dispose();
+  }
 }
 
 /**
@@ -488,20 +515,24 @@ export async function encodeImageDataToMP4(
   options: WebCodecsEncoderOptions
 ): Promise<Blob> {
   const encoder = new WebCodecsVideoEncoder(options);
-  await encoder.initialize();
+  try {
+    await encoder.initialize();
 
-  const totalFrames = frames.length;
+    const totalFrames = frames.length;
 
-  for (let i = 0; i < frames.length; i++) {
-    await encoder.encodeFrame(frames[i], i);
+    for (let i = 0; i < frames.length; i++) {
+      await encoder.encodeFrame(frames[i], i);
 
-    options.onProgress?.((i + 1) / totalFrames * 100);
+      options.onProgress?.((i + 1) / totalFrames * 100);
 
-    // Yield to main thread periodically
-    if (i % 10 === 0) {
-      await new Promise((r) => setTimeout(r, 0));
+      // Yield to main thread periodically
+      if (i % 10 === 0) {
+        await new Promise((r) => setTimeout(r, 0));
+      }
     }
-  }
 
-  return encoder.finalize();
+    return await encoder.finalize();
+  } finally {
+    encoder.dispose();
+  }
 }

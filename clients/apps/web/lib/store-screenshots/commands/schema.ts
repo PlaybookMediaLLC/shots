@@ -112,6 +112,7 @@ export const commandSchema = z.discriminatedUnion('type', [
     slides: z.array(slideSchema).min(1).max(30),
     assets: z.array(assetSchema).max(60),
     index: z.number().int().min(0).optional(),
+    replace: z.boolean().optional(),
   }),
   z.object({ type: z.literal('slides.duplicate'), slideIds }),
   z.object({ type: z.literal('slides.delete'), slideIds }),

@@ -114,7 +114,7 @@ export function GlobalDropZone({ children }: GlobalDropZoneProps) {
   // Handle image pastes before and after the editor's upload state unmounts.
   React.useEffect(() => {
     const handlePaste = (e: ClipboardEvent) => {
-      if (shouldIgnoreEditorShortcut(e)) return;
+      if (e.defaultPrevented || shouldIgnoreEditorShortcut(e)) return;
       const files = transferImageFiles(e.clipboardData);
       if (files.length === 0) return;
       e.preventDefault();

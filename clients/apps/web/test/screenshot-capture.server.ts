@@ -3,7 +3,12 @@ import { test, type TestContext } from 'node:test'
 import sharp from 'sharp'
 import type { OrganizationAccess } from '../lib/auth/access'
 import { getDesignTemplate } from '../lib/design/templates'
-import { captureScreenshot, getScreenshotFailure } from '../lib/screenshot-service'
+import {
+  captureScreenshot,
+  getScreenshotFailure,
+  type ScreenshotCaptureOptions,
+} from '../lib/screenshot-service'
+import { readRenderedHead } from '../lib/link-preview/fetch'
 import {
   captureProductSurface,
   isCaptureAssetKey,
@@ -36,8 +41,23 @@ function rendered(): Promise<Buffer> {
     .toBuffer()
 }
 
+const publicResolve: NonNullable<ScreenshotCaptureOptions['resolve']> = async () => [
+  { address: '93.184.216.34', family: 4 },
+]
+
+function bufferBody(bytes: Buffer): AsyncIterable<Buffer> {
+  return {
+    async *[Symbol.asyncIterator]() {
+      yield bytes
+    },
+  }
+}
+
 /** Serves each capture in turn and records the capture-service requests. */
-function stubCaptures(t: TestContext, images: Buffer[]): string[] {
+function stubCaptures(
+  t: TestContext,
+  images: Buffer[]
+): { options: ScreenshotCaptureOptions; requests: string[] } {
   const requests: string[] = []
   t.mock.method(globalThis, 'fetch', async (url: string | URL) => {
     if (String(url).includes('screenshot=true')) {
@@ -45,17 +65,24 @@ function stubCaptures(t: TestContext, images: Buffer[]): string[] {
       const screenshot = { url: `https://cdn.example.com/${requests.length}.png` }
       return Response.json({ data: { screenshot }, status: 'success' })
     }
-    return new Response(new Uint8Array(images.shift()!), {
-      headers: { 'content-type': 'image/png' },
-    })
+    throw new Error(`unexpected global fetch to ${String(url)}`)
   })
-  return requests
+  const options: ScreenshotCaptureOptions = {
+    resolve: publicResolve,
+    transport: async () => ({
+      body: bufferBody(images.shift()!),
+      destroy: () => undefined,
+      headers: { 'content-type': 'image/png' },
+      status: 200,
+    }),
+  }
+  return { options, requests }
 }
 
 test('a blank capture is retried once after the page settles', async (t) => {
   const page = await rendered()
-  const requests = stubCaptures(t, [await blank(), page])
-  const capture = await captureScreenshot(input)
+  const { options, requests } = stubCaptures(t, [await blank(), page])
+  const capture = await captureScreenshot(input, options)
   assert.equal(capture.screenshot, page.toString('base64'))
   assert.equal(requests.length, 2)
   assert.doesNotMatch(requests[0]!, /waitForTimeout/)
@@ -63,19 +90,19 @@ test('a blank capture is retried once after the page settles', async (t) => {
 })
 
 test('a page that stays blank fails as a 502 without caching anything', async (t) => {
-  stubCaptures(t, [await blank(), await blank()])
-  const error = await captureScreenshot(input).catch((caught: unknown) => caught)
+  const { options } = stubCaptures(t, [await blank(), await blank()])
+  const error = await captureScreenshot(input, options).catch((caught: unknown) => caught)
   assert.equal(getScreenshotFailure(error).status, 502)
 })
 
 test('a rendered page is captured once', async (t) => {
-  const requests = stubCaptures(t, [await rendered()])
-  await captureScreenshot(input)
+  const { options, requests } = stubCaptures(t, [await rendered()])
+  await captureScreenshot(input, options)
   assert.equal(requests.length, 1)
 })
 
 test('every caller is refused a private page before the service is asked', async (t) => {
-  const requests = stubCaptures(t, [])
+  const { options, requests } = stubCaptures(t, [])
   for (const url of [
     'http://127.0.0.1/admin',
     'https://10.1.2.3/',
@@ -83,10 +110,98 @@ test('every caller is refused a private page before the service is asked', async
     'https://metadata.google.internal/computeMetadata/v1/',
     'http://host.docker.internal:5678/internal',
   ]) {
-    const error = await captureScreenshot({ ...input, url }).catch((caught: unknown) => caught)
+    const error = await captureScreenshot({ ...input, url }, options).catch(
+      (caught: unknown) => caught
+    )
     assert.equal(getScreenshotFailure(error).status, 400)
   }
   assert.equal(requests.length, 0)
+})
+
+test('captureScreenshot and readRenderedHead reject domains whose DNS resolves to private IPs', async (t) => {
+  const { requests } = stubCaptures(t, [])
+  const privateResolve: NonNullable<ScreenshotCaptureOptions['resolve']> = async () => [
+    { address: '169.254.169.254', family: 4 },
+  ]
+  const captureError = await captureScreenshot(
+    { ...input, url: 'https://169-254-169-254.nip.io/latest/meta-data/' },
+    { resolve: privateResolve }
+  ).catch((caught: unknown) => caught)
+  assert.ok(captureError instanceof Error && captureError.message === 'unsafe_capture_url')
+  assert.equal(getScreenshotFailure(captureError).status, 400)
+  assert.equal(requests.length, 0)
+
+  const renderedResult = await readRenderedHead('https://127-0-0-1.nip.io/admin', {
+    resolve: async () => [{ address: '127.0.0.1', family: 4 }],
+  })
+  assert.equal(renderedResult.ok, false)
+  if (!renderedResult.ok) {
+    assert.equal(renderedResult.status, 'blocked')
+  }
+  assert.equal(requests.length, 0)
+})
+
+test('screenshot download blocks DNS-rebound private CDN hosts via safeFetchBytes', async (t) => {
+  t.mock.method(globalThis, 'fetch', async () =>
+    Response.json({
+      data: { screenshot: { url: 'https://rebound.evil.example/image.png' } },
+      status: 'success',
+    })
+  )
+  let transportCalls = 0
+  const error = await captureScreenshot(input, {
+    resolve: async (hostname) =>
+      hostname === 'rebound.evil.example'
+        ? [{ address: '10.0.0.5', family: 4 }]
+        : [{ address: '93.184.216.34', family: 4 }],
+    transport: async () => {
+      transportCalls += 1
+      throw new Error('transport must not be reached for private IP')
+    },
+  }).catch((caught: unknown) => caught)
+  assert.ok(error instanceof Error && error.message === 'unsafe_screenshot_download')
+  assert.equal(getScreenshotFailure(error).status, 500)
+  assert.equal(transportCalls, 0)
+})
+
+test('non-JSON upstream gateway errors never surface as SyntaxError or 400 invalid_request', async (t) => {
+  const cases = [
+    { body: '<html>502 Bad Gateway</html>', expectedStatus: 503, status: 502 },
+    { body: '<html>503 Service Unavailable</html>', expectedStatus: 503, status: 503 },
+    { body: '<html>504 Gateway Timeout</html>', expectedStatus: 408, status: 504 },
+    { body: '<html>unexpected html</html>', expectedStatus: 500, status: 200 },
+  ]
+  for (const tc of cases) {
+    t.mock.restoreAll()
+    t.mock.method(
+      globalThis,
+      'fetch',
+      async () =>
+        new Response(tc.body, {
+          headers: { 'content-type': 'text/html' },
+          status: tc.status,
+        })
+    )
+    const error = await captureScreenshot(input, { resolve: publicResolve }).catch(
+      (caught: unknown) => caught
+    )
+    assert.ok(error instanceof Error)
+    assert.equal(
+      error instanceof SyntaxError,
+      false,
+      `HTTP ${tc.status} must not throw SyntaxError`
+    )
+    assert.equal(getScreenshotFailure(error).status, tc.expectedStatus)
+  }
+
+  t.mock.restoreAll()
+  t.mock.method(globalThis, 'fetch', async () => {
+    throw new DOMException('The operation was aborted due to timeout', 'TimeoutError')
+  })
+  const timeoutError = await captureScreenshot(input, { resolve: publicResolve }).catch(
+    (caught: unknown) => caught
+  )
+  assert.equal(getScreenshotFailure(timeoutError).status, 408)
 })
 
 test('provider downloads from host.docker.internal require active E2E hooks and still block private redirects', async (t) => {
@@ -114,14 +229,27 @@ test('provider downloads from host.docker.internal require active E2E hooks and 
         status: 'success',
       })
     }
-    if (target === 'http://host.docker.internal:59999/redirect-private') {
-      return new Response(null, {
-        headers: { location: 'http://127.0.0.1/private-image' },
-        status: 302,
-      })
-    }
     throw new Error(`unexpected fetch to ${target}`)
   })
+
+  const downloadOptions: ScreenshotCaptureOptions = {
+    resolve: async (hostname) =>
+      hostname === 'host.docker.internal'
+        ? [{ address: '127.0.0.1', family: 4 }]
+        : [{ address: '93.184.216.34', family: 4 }],
+    transport: async ({ url }) => {
+      fetched.push(url.toString())
+      if (url.toString() === 'http://host.docker.internal:59999/redirect-private') {
+        return {
+          body: bufferBody(Buffer.alloc(0)),
+          destroy: () => undefined,
+          headers: { location: 'http://127.0.0.1/private-image' },
+          status: 302,
+        }
+      }
+      throw new Error(`unexpected transport to ${url.toString()}`)
+    },
+  }
 
   // Deployed production blocks host.docker.internal even if both env vars are set.
   env.NODE_ENV = 'production'
@@ -129,7 +257,9 @@ test('provider downloads from host.docker.internal require active E2E hooks and 
   env.BETTER_AUTH_URL = 'https://shots.playbookmedia.io'
   env.SCREENSHOT_E2E_ALLOWED_DOWNLOAD_HOSTS = 'screenshot-mock,host.docker.internal'
 
-  const prodError = await captureScreenshot(input).catch((caught: unknown) => caught)
+  const prodError = await captureScreenshot(input, downloadOptions).catch(
+    (caught: unknown) => caught
+  )
   assert.ok(prodError instanceof Error && prodError.message === 'unsafe_screenshot_download')
   assert.equal(getScreenshotFailure(prodError).status, 500)
   assert.equal(fetched.length, 1, 'only the provider API request should be issued')
@@ -146,7 +276,9 @@ test('provider downloads from host.docker.internal require active E2E hooks and 
   env.BETTER_AUTH_URL = 'http://localhost:3000'
   env.SCREENSHOT_E2E_ALLOWED_DOWNLOAD_HOSTS = 'screenshot-mock,host.docker.internal'
 
-  const e2eError = await captureScreenshot(input).catch((caught: unknown) => caught)
+  const e2eError = await captureScreenshot(input, downloadOptions).catch(
+    (caught: unknown) => caught
+  )
   assert.ok(e2eError instanceof Error && e2eError.message === 'unsafe_screenshot_download')
   assert.equal(getScreenshotFailure(e2eError).status, 500)
   assert.equal(fetched.filter((u) => u.includes('host.docker.internal')).length, 1)

@@ -1,4 +1,4 @@
-import type { DesignDocument } from '@/lib/design/document'
+import { getDesignAssetIds, type DesignDocument } from '@/lib/design/document'
 import type { StageCapture, StageOutput } from './capture'
 
 /** Messages between the editor and its render frame (`/render/local`). Same origin only. */
@@ -7,6 +7,8 @@ export type RenderRequest =
       type: 'render'
       id: string
       document: DesignDocument
+      /** Maps `asset:` references to loadable URLs for this document without rewriting the schema. */
+      sources?: Record<string, string>
       output: StageOutput
       /** Timeline position in milliseconds. */
       time?: number
@@ -16,6 +18,7 @@ export type RenderRequest =
       raster?: boolean
     }
   | { type: 'cancel'; id: string }
+  | { type: 'ping' }
 
 export type RenderResponse =
   | { type: 'ready' }
@@ -25,3 +28,16 @@ export type RenderResponse =
   | { type: 'drawn'; id: string }
 
 export const RENDER_FRAME_PATH = '/render/local'
+
+/** Keep only the asset source entries referenced by a single document. */
+export function pickDesignSources(
+  document: DesignDocument,
+  sources: Record<string, string>
+): Record<string, string> {
+  const picked: Record<string, string> = {}
+  for (const assetId of getDesignAssetIds(document)) {
+    const ref = `asset:${assetId}`
+    if (ref in sources) picked[ref] = sources[ref]!
+  }
+  return picked
+}

@@ -56,7 +56,14 @@ import {
   SelectContent,
   SelectItem,
 } from '@/components/ui/select'
-import { Table, TableBody, TableCaption, TableCell, TableHead, TableRow } from '@/components/ui/table'
+import {
+  Table,
+  TableBody,
+  TableCaption,
+  TableCell,
+  TableHead,
+  TableRow,
+} from '@/components/ui/table'
 import { cn } from '@/lib/utils'
 import { useTRPC, useTRPCClient } from '@/lib/trpc/react'
 import { actionAvailability, savedGraph } from '@/lib/workflows/actions'
@@ -66,12 +73,7 @@ import { getErrorMessage } from '@/components/workspace/settings-client'
 import { ActionEditor } from './ActionEditor'
 import { ClassifyEditor, DEFAULT_CLASSIFY } from './ClassifyEditor'
 import { automationSelectClass, ConditionEditor } from './ConditionEditor'
-import {
-  canvasEdges,
-  canvasNodes,
-  nodeLabel,
-  workflowNodeTypes,
-} from './workflow-canvas'
+import { canvasEdges, canvasNodes, nodeLabel, workflowNodeTypes } from './workflow-canvas'
 import { DeploymentHint, FAMILY_NAMES } from './workflow-ui'
 import { WorkflowTemplateSetup } from './WorkflowTemplateSetup'
 
@@ -309,7 +311,9 @@ export function WorkflowEditor({
     }
   }
 
-  async function save(): Promise<AutomationDefinition> {
+  async function save({
+    notifySaved = true,
+  }: { notifySaved?: boolean } = {}): Promise<AutomationDefinition> {
     if (priorityError) {
       setPanel('workflow')
       setMobilePanel('inspector')
@@ -336,7 +340,7 @@ export function WorkflowEditor({
     setIssues(saved.issues)
     setDirty(false)
     void queryClient.invalidateQueries({ queryKey: trpc.releaseAutomation.overview.queryKey() })
-    onSaved(saved)
+    if (notifySaved) onSaved(saved)
     setMessage(
       saved.issues.length
         ? 'Draft saved with validation errors. Activation is blocked.'
@@ -526,7 +530,8 @@ export function WorkflowEditor({
                 type="button"
                 onClick={() =>
                   void perform(async () => {
-                    const saved = unsaved ? await save() : record
+                    const saved = unsaved ? await save({ notifySaved: false }) : record
+                    if (saved.issues.length > 0) return
                     const active = await client.releaseAutomation.activate.mutate({
                       id: saved.id,
                       revision: saved.revision,
@@ -788,8 +793,8 @@ export function WorkflowEditor({
                         {selectedNode.type === 'trigger' ? (
                           <div className="space-y-3">
                             <p className="text-sm">
-                              This workflow starts on {FAMILY_NAMES[graph.family]}. For a different event,
-                              create another workflow.
+                              This workflow starts on {FAMILY_NAMES[graph.family]}. For a different
+                              event, create another workflow.
                             </p>
                             <Table
                               aria-label="Event fields"

@@ -65,9 +65,10 @@ export default async function AgentConsentPage({ params, searchParams }: Consent
   }
   if (!access.hasOrganization) redirect(getLocalizedPath(locale, '/onboarding'))
 
+  let member
   let consent
   try {
-    const member = await requireActiveOrganizationPermission(requestHeaders, 'brand:manage')
+    member = await requireActiveOrganizationPermission(requestHeaders, 'brand:manage')
     consent = await previewAgentAuthorization(member, query.data)
   } catch (error) {
     if (error instanceof AuthorizationError) {
@@ -89,6 +90,7 @@ export default async function AgentConsentPage({ params, searchParams }: Consent
       title={`Connect ${consent.clientName}?`}
     >
       <form className="flex flex-col gap-6">
+        <Input name="organizationId" type="hidden" value={member.organizationId} />
         {hidden.map(([key, value]) => (
           <Input key={key} name={key} type="hidden" value={value} />
         ))}

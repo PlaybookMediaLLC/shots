@@ -56,6 +56,7 @@ import { organizationProcedure } from '../procedures'
  */
 
 const campaignInput = z.object({ campaignId: z.string().cuid() })
+const CAMPAIGN_FEATURES = ['workspace:use', 'campaign:workflow'] as const
 
 /**
  * Refuses an AI action when AI is not configured, the workspace turned AI
@@ -127,7 +128,7 @@ const revisionTarget = z.discriminatedUnion('type', [
 
 export const launchRouter = router({
   /** Everything the campaign pages need to show where the pipeline stands. */
-  overview: organizationProcedure('artifact:read')
+  overview: organizationProcedure('artifact:read', CAMPAIGN_FEATURES)
     .input(campaignInput)
     .query(async ({ ctx, input }) => {
       const campaign = await loadLaunchCampaign(ctx.access, input.campaignId)
@@ -147,19 +148,19 @@ export const launchRouter = router({
     }),
 
   /** Poll a background run started by spec, plan, produce, or revision. */
-  run: organizationProcedure('artifact:read')
+  run: organizationProcedure('artifact:read', CAMPAIGN_FEATURES)
     .input(z.object({ runId: z.string().cuid() }))
     .query(async ({ ctx, input }) => ({
       run: await getLaunchRun(ctx.access, input.runId),
     })),
 
   /** Cancel a running spec, plan, produce, or revision run. */
-  cancelRun: organizationProcedure('release:create')
+  cancelRun: organizationProcedure('release:create', CAMPAIGN_FEATURES)
     .input(z.object({ runId: z.string().cuid() }))
     .mutation(async ({ ctx, input }) => cancelLaunchRun(ctx.access, input.runId)),
 
   spec: router({
-    generate: organizationProcedure('release:create')
+    generate: organizationProcedure('release:create', CAMPAIGN_FEATURES)
       .input(campaignInput)
       .mutation(async ({ ctx, input }) => {
         await allowAiAction(ctx.access)
@@ -174,7 +175,7 @@ export const launchRouter = router({
         return { run }
       }),
     /** Save a person's edit as a new version, keeping the base version's sources. */
-    update: organizationProcedure('release:create')
+    update: organizationProcedure('release:create', CAMPAIGN_FEATURES)
       .input(
         z.object({
           baseSpecId: z.string().cuid(),
@@ -211,14 +212,14 @@ export const launchRouter = router({
           }),
         }
       }),
-    approve: organizationProcedure('release:approve')
+    approve: organizationProcedure('release:approve', CAMPAIGN_FEATURES)
       .input(z.object({ specId: z.string().cuid() }))
       .mutation(async ({ ctx, input }) => ({ spec: await approveSpec(ctx.access, input.specId) })),
   }),
 
   plan: router({
     /** `timelineItems` fixes the post count on the schedulable channels (onboarding). */
-    generate: organizationProcedure('release:create')
+    generate: organizationProcedure('release:create', CAMPAIGN_FEATURES)
       .input(campaignInput.extend({ timelineItems: z.number().int().min(1).max(24).optional() }))
       .mutation(async ({ ctx, input }) => {
         await allowAiAction(ctx.access)
@@ -234,7 +235,7 @@ export const launchRouter = router({
         })
         return { run }
       }),
-    update: organizationProcedure('release:create')
+    update: organizationProcedure('release:create', CAMPAIGN_FEATURES)
       .input(
         z.object({
           basePlanId: z.string().cuid(),
@@ -271,13 +272,13 @@ export const launchRouter = router({
           }),
         }
       }),
-    approve: organizationProcedure('release:approve')
+    approve: organizationProcedure('release:approve', CAMPAIGN_FEATURES)
       .input(z.object({ planId: z.string().cuid() }))
       .mutation(async ({ ctx, input }) => ({ plan: await approvePlan(ctx.access, input.planId) })),
   }),
 
   /** Visuals and copy from the plan. Long-running: the route allows up to five minutes. */
-  produce: organizationProcedure('release:create')
+  produce: organizationProcedure('release:create', CAMPAIGN_FEATURES)
     .input(campaignInput)
     .mutation(async ({ ctx, input }) => {
       await allowAiAction(ctx.access)
@@ -296,7 +297,7 @@ export const launchRouter = router({
     }),
 
   revision: router({
-    propose: organizationProcedure('release:create')
+    propose: organizationProcedure('release:create', CAMPAIGN_FEATURES)
       .input(
         z.object({
           campaignId: z.string().cuid(),
@@ -316,13 +317,13 @@ export const launchRouter = router({
         })
         return { run }
       }),
-    get: organizationProcedure('artifact:read')
+    get: organizationProcedure('artifact:read', CAMPAIGN_FEATURES)
       .input(z.object({ revisionId: z.string().cuid() }))
       .query(async ({ ctx, input }) => {
         return { revision: await getRevision(ctx.access, input.revisionId) }
       }),
     /** Apply the primary change and the chosen related updates; re-render changed designs asynchronously. */
-    accept: organizationProcedure('release:create')
+    accept: organizationProcedure('release:create', CAMPAIGN_FEATURES)
       .input(
         z.object({
           related: z.array(z.number().int().min(0).max(20)).max(20).default([]),
@@ -334,12 +335,12 @@ export const launchRouter = router({
         let rendered = 0
         let renderingInBackground = false
         if (result.designIds.length > 0 && (await isDesignRendererReady())) {
+          const aiEnabled = await isAiEnabled(ctx.access).catch(() => false)
           const rerenderDesigns = async (): Promise<number> => {
             const lazy: { renderer: Promise<DesignRenderer> | null } = { renderer: null }
             const getRenderer = () => (lazy.renderer ??= createDesignRenderer())
             let completed = 0
             try {
-              const aiEnabled = await isAiEnabled(ctx.access)
               const queue = [...result.designIds]
               const concurrency = Math.min(4, queue.length)
               const workers = Array.from({ length: concurrency }, async () => {
@@ -375,8 +376,7 @@ export const launchRouter = router({
               for (const outcome of settled) {
                 if (outcome.status === 'rejected') {
                   console.error('Re-render after revision failed.', {
-                    reason:
-                      outcome.reason instanceof Error ? outcome.reason.message : 'unknown',
+                    reason: outcome.reason instanceof Error ? outcome.reason.message : 'unknown',
                   })
                 }
               }
@@ -393,7 +393,7 @@ export const launchRouter = router({
         }
         return { rendered, renderingInBackground, revision: result.revision }
       }),
-    discard: organizationProcedure('release:create')
+    discard: organizationProcedure('release:create', CAMPAIGN_FEATURES)
       .input(z.object({ revisionId: z.string().cuid() }))
       .mutation(async ({ ctx, input }) => ({
         revision: await discardRevision(ctx.access, input.revisionId),

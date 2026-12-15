@@ -1,6 +1,5 @@
+import type { z } from 'zod'
 import {
-  calendarNoteListSchema,
-  calendarNoteSchema,
   createCalendarNoteContract,
   listCalendarNotesContract,
 } from '@/lib/api/contracts/calendar-notes'
@@ -14,9 +13,9 @@ export const GET = route(listCalendarNotesContract, {
   auth: memberAccess(listCalendarNotesContract.access),
   handler: async ({ access, query }) => {
     if (!contentDraftsEnabled()) return errorResponse(404, 'Content workspace is unavailable.')
-    return calendarNoteListSchema.parse(
-      await backendSDK(access).listCalendarNotes(query.from, query.to)
-    )
+    return (await backendSDK(access).listCalendarNotes(query.from, query.to)) as z.input<
+      typeof listCalendarNotesContract.output
+    >
   },
 })
 
@@ -25,6 +24,8 @@ export const POST = route(createCalendarNoteContract, {
   auth: memberAccess(createCalendarNoteContract.access),
   handler: async ({ access, body }) => {
     if (!contentDraftsEnabled()) return errorResponse(404, 'Content workspace is unavailable.')
-    return calendarNoteSchema.parse(await backendSDK(access).createCalendarNote(body))
+    return (await backendSDK(access).createCalendarNote(body)) as z.input<
+      typeof createCalendarNoteContract.output
+    >
   },
 })

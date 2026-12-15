@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { DesignDocument } from '@/lib/design/document'
 import { RENDER_FRAME_PATH, type RenderRequest, type RenderResponse } from '@/lib/render/protocol'
 
@@ -17,6 +17,8 @@ export type PrintArtboard = {
   width: number
   height: number
   document: DesignDocument
+  /** Maps `asset:` references for this artboard to inline data URLs. */
+  sources?: Record<string, string>
   /** Visible redactions: print the flattened pixels so nothing hidden is in the file. */
   raster: boolean
 }
@@ -29,6 +31,7 @@ export type PrintArtboard = {
  */
 export function CanvasPrint({ artboards }: { artboards: PrintArtboard[] }) {
   const frames = useRef<(HTMLIFrameElement | null)[]>([])
+  const [listenerReady, setListenerReady] = useState(false)
   useEffect(() => {
     const drawn = new Set<string>()
     const sent = new Set<string>()
@@ -44,6 +47,7 @@ export function CanvasPrint({ artboards }: { artboards: PrintArtboard[] }) {
           type: 'render',
           id: artboard.id,
           document: artboard.document,
+          sources: artboard.sources,
           output: { format: 'png', strict: true },
           hold: true,
           raster: artboard.raster,
@@ -57,6 +61,11 @@ export function CanvasPrint({ artboards }: { artboards: PrintArtboard[] }) {
       }
     }
     window.addEventListener('message', listen)
+    setListenerReady(true)
+    const ping: RenderRequest = { type: 'ping' }
+    for (const frame of frames.current) {
+      frame?.contentWindow?.postMessage(ping, window.location.origin)
+    }
     return () => window.removeEventListener('message', listen)
   }, [artboards])
   return (
@@ -95,7 +104,11 @@ export function CanvasPrint({ artboards }: { artboards: PrintArtboard[] }) {
               ref={(element) => {
                 frames.current[index] = element
               }}
-              src={`${RENDER_FRAME_PATH}?print=1`}
+              src={listenerReady ? `${RENDER_FRAME_PATH}?print=1` : undefined}
+              onLoad={(event) => {
+                const ping: RenderRequest = { type: 'ping' }
+                event.currentTarget.contentWindow?.postMessage(ping, window.location.origin)
+              }}
               title={`Artboard ${index + 1}`}
               width={artboard.width}
               height={artboard.height}

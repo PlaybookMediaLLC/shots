@@ -60,10 +60,8 @@ function DecisionDetails({ decision }: { decision: Decision }) {
       <ul className="space-y-1 text-sm">
         {decision.checks.map((check, index) => (
           <li key={`${check.condition}:${index}`}>
-            <strong>
-              {CHECK_NAMES[check.condition] ?? check.condition.replaceAll('_', ' ')}
-            </strong>
-            : {check.status.replaceAll('_', ' ')} — {check.reason}
+            <strong>{CHECK_NAMES[check.condition] ?? check.condition.replaceAll('_', ' ')}</strong>:{' '}
+            {check.status.replaceAll('_', ' ')} — {check.reason}
           </li>
         ))}
       </ul>
@@ -116,15 +114,15 @@ export function GitHubProduction({
   const [error, setError] = useState('')
   const latest = state.data?.policies[0]
   const revision = draft?.revision ?? latest?.revision ?? 0
-  const policy: GitHubProductionPolicy =
+  const basePolicy: GitHubProductionPolicy =
     draft?.policy ??
     (latest?.policy.schemaVersion === 1
       ? latest.policy
       : {
           schemaVersion: 1,
           enabled: false,
-          installationId: catalog.data?.installationId ?? 0,
-          repositoryId: catalog.data?.repositoryId ?? '',
+          installationId: 0,
+          repositoryId: '',
           environments: ['production'],
           refs: [],
           signal: 'deployment_status',
@@ -135,6 +133,11 @@ export function GitHubProduction({
           trustActionsOutcome: false,
           definitionId: '',
         })
+  const policy: GitHubProductionPolicy = {
+    ...basePolicy,
+    installationId: basePolicy.installationId || catalog.data?.installationId || 0,
+    repositoryId: basePolicy.repositoryId || catalog.data?.repositoryId || '',
+  }
   const change = (patch: Partial<GitHubProductionPolicy>) => {
     setDraft({ revision, policy: { ...policy, ...patch } })
     setPreview(null)
@@ -488,6 +491,7 @@ export function GitHubProduction({
             Turn on for new events
           </Label>
           <Button
+            disabled={busy || catalog.isPending}
             onClick={() =>
               void perform(async () => {
                 await requestJson(`${base}/production`, githubPolicyVersionSchema, {
@@ -499,6 +503,7 @@ export function GitHubProduction({
                   throw cause
                 })
                 setDraft(null)
+                setAppIdsText(null)
                 setPreview(null)
                 await state.refetch()
                 setMessage('Policy saved. Past events were not run again.')
@@ -541,7 +546,7 @@ export function GitHubProduction({
         </Select>
         <Button
           variant="outline"
-          disabled={busy || !observationId || !policy.definitionId}
+          disabled={busy || catalog.isPending || !observationId || !policy.definitionId}
           onClick={() =>
             void perform(async () => {
               setPreview(

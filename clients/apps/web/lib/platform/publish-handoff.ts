@@ -230,11 +230,13 @@ export function rememberedPublication(
   scope: string,
   revision: string
 ): PublicationAsset | undefined {
+  if (!scope.trim()) return undefined
   return remembered.get(`${scope}\n${revision}`)
 }
 
 /** Remember a stored asset for {@link rememberedPublication}, dropping the oldest past the limit. */
 export function rememberPublication(scope: string, asset: PublicationAsset): void {
+  if (!scope.trim()) return
   const key = `${scope}\n${asset.revision}`
   remembered.delete(key)
   remembered.set(key, asset)

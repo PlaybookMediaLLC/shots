@@ -212,6 +212,8 @@ export function VideoStudioApp({
   )
   const completedCacheRef = React.useRef<Map<string, ProcessedVideoOutput>>(new Map())
   const batchAbortRef = React.useRef<AbortController | null>(null)
+  const probeRunRef = React.useRef(0)
+  const mountedRef = React.useRef(true)
   const [batchRunning, setBatchRunning] = React.useState(false)
   const [savingAll, setSavingAll] = React.useState(false)
   const [sendingToWrite, setSendingToWrite] = React.useState(false)
@@ -225,7 +227,12 @@ export function VideoStudioApp({
   outputPreviewUrlsRef.current = outputPreviewUrls
 
   React.useEffect(() => {
+    mountedRef.current = true
     return () => {
+      mountedRef.current = false
+      probeRunRef.current += 1
+      batchAbortRef.current?.abort()
+      batchAbortRef.current = null
       if (sourceUrlRef.current) URL.revokeObjectURL(sourceUrlRef.current)
       if (coverUrlRef.current) URL.revokeObjectURL(coverUrlRef.current)
       for (const url of outputPreviewUrlsRef.current.values()) {
@@ -273,6 +280,8 @@ export function VideoStudioApp({
   }
 
   const handleSelectSourceFile = async (file: File, existingAssetId?: string) => {
+    const probeRunId = ++probeRunRef.current
+    batchAbortRef.current?.abort()
     if (sourceUrlRef.current) URL.revokeObjectURL(sourceUrlRef.current)
     if (coverUrlRef.current) URL.revokeObjectURL(coverUrlRef.current)
     revokeAllOutputPreviews()
@@ -292,8 +301,10 @@ export function VideoStudioApp({
     setProbing(true)
     try {
       const probed = await probeVideo(file)
+      if (!mountedRef.current || probeRunRef.current !== probeRunId) return
       setVideoInfo(probed)
     } catch (err) {
+      if (!mountedRef.current || probeRunRef.current !== probeRunId) return
       toast.warning(
         err instanceof Error
           ? `${err.message} Using browser video metadata instead.`
@@ -306,7 +317,9 @@ export function VideoStudioApp({
         hasAudio: true,
       })
     } finally {
-      setProbing(false)
+      if (mountedRef.current && probeRunRef.current === probeRunId) {
+        setProbing(false)
+      }
     }
   }
 
@@ -633,10 +646,12 @@ export function VideoStudioApp({
             signal,
           }),
         onUpdate: (updatedTasks, updatedOutputs) => {
+          if (!mountedRef.current || controller.signal.aborted) return
           setBatchTasks(updatedTasks)
           setBatchOutputs(updatedOutputs)
         },
       })
+      if (!mountedRef.current || controller.signal.aborted) return
       setBatchTasks(tasks)
       setBatchOutputs(outputs)
 
@@ -665,8 +680,12 @@ export function VideoStudioApp({
         toast.success(`Generated ${done} verified video variant${done === 1 ? '' : 's'}.`)
       }
     } finally {
-      setBatchRunning(false)
-      batchAbortRef.current = null
+      if (batchAbortRef.current === controller) {
+        batchAbortRef.current = null
+      }
+      if (mountedRef.current) {
+        setBatchRunning(false)
+      }
     }
   }
 

@@ -3,7 +3,8 @@
 import { type FormEvent, type ReactNode, useCallback, useEffect, useState } from 'react'
 import { z } from 'zod'
 import { useQuery } from '@tanstack/react-query'
-import { useHydratedSession } from '@/lib/auth/client'
+import { authClient, useHydratedSession } from '@/lib/auth/client'
+import { needsShotsTwoFactor } from '@/lib/auth/permissions'
 import { useTRPCClient } from '@/lib/trpc/react'
 import { ButtonLink } from '@/components/platform-shell/ButtonLink'
 import { Group, Pill, Row, Section } from '@/components/platform-ui'
@@ -53,6 +54,16 @@ export function WorkspaceIdentitySettings({
 }: WorkspaceIdentitySettingsProps) {
   const trpcClient = useTRPCClient()
   const { data: session, isPending: sessionPending } = useHydratedSession()
+  const accounts = useQuery({
+    enabled: Boolean(session),
+    queryFn: async () => {
+      const result = await authClient.listAccounts()
+      if (result.error) throw new Error(result.error.message || 'Could not load sign-in methods.')
+      return result.data ?? []
+    },
+    queryKey: ['auth', 'accounts'],
+    retry: false,
+  })
   const billing = useQuery({
     enabled: canManage,
     queryFn: () => trpcClient.billing.summary.query(),
@@ -66,7 +77,14 @@ export function WorkspaceIdentitySettings({
   const fresh = Boolean(
     session && now - new Date(session.session.createdAt).getTime() < 15 * 60 * 1000
   )
-  const twoFactor = session?.user.twoFactorEnabled === true
+  const twoFactorChecking = sessionPending || (Boolean(session) && accounts.isPending)
+  const twoFactor =
+    !twoFactorChecking &&
+    !accounts.isError &&
+    !needsShotsTwoFactor(
+      Boolean(session?.user.twoFactorEnabled),
+      accounts.data?.map((account) => account.providerId) ?? null
+    )
   const enterprise = billing.data?.plan === 'enterprise' && billing.data.paid
   const ready = canManage && enterprise && fresh && twoFactor
   const [error, setError] = useState<string | null>(null)
@@ -225,8 +243,8 @@ export function WorkspaceIdentitySettings({
             description="Protect identity provider changes with an authenticator app."
             label="Two-factor authentication"
           >
-            <Pill tone={sessionPending ? 'gray' : twoFactor ? 'green' : 'yellow'}>
-              {sessionPending ? 'Checking…' : twoFactor ? 'Enabled' : 'Required'}
+            <Pill tone={twoFactorChecking ? 'gray' : twoFactor ? 'green' : 'yellow'}>
+              {twoFactorChecking ? 'Checking…' : twoFactor ? 'Enabled' : 'Required'}
             </Pill>
             <ButtonLink href="/settings/security" size="sm" variant="outline">
               Security settings

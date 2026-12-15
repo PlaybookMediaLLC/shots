@@ -1,12 +1,25 @@
 import 'server-only'
+import { lookup } from 'node:dns/promises'
+import { isIP } from 'node:net'
 import { z } from 'zod'
 import type { ScreenshotRequest } from '@/lib/api/schemas'
-import { allowedTestHosts, isBlockedAddressOrHost } from '@/lib/launch/safe-fetch'
+import { testHooksAllowed } from '@/lib/e2e-hooks'
+import {
+  allowedTestHosts,
+  isBlockedAddressOrHost,
+  isPublicAddress,
+  safeFetchBytes,
+  type Resolver,
+  type Transport,
+} from '@/lib/launch/safe-fetch'
 import { isBlankImage } from '@/lib/screenshot-blank'
 
 const MICROLINK_API_URL = process.env.SCREENSHOT_API_URL || 'https://api.microlink.io'
 const MAX_SCREENSHOT_BYTES = 10 * 1024 * 1024
-const MAX_SCREENSHOT_REDIRECTS = 3
+const WEB_PORTS = new Set(['', '80', '443', '8080', '8443'])
+
+const defaultResolver: Resolver = async (hostname) =>
+  lookup(hostname, { all: true, verbatim: true })
 
 const microlinkResponseSchema = z.object({
   data: z
@@ -35,6 +48,11 @@ export type ScreenshotFailure = {
   status: number
 }
 
+export type ScreenshotCaptureOptions = {
+  resolve?: Resolver
+  transport?: Transport
+}
+
 class UnsafeCaptureUrlError extends Error {
   constructor() {
     super('unsafe_capture_url')
@@ -47,21 +65,60 @@ class UnsafeScreenshotDownloadError extends Error {
   }
 }
 
+function normalizeHostname(hostname: string): string {
+  return hostname
+    .trim()
+    .toLowerCase()
+    .replace(/^\[|\]$/g, '')
+    .replace(/\.+$/, '')
+}
+
+function isSyntheticTestExampleHost(hostname: string): boolean {
+  return (
+    hostname.endsWith('.example') || hostname === 'example.com' || hostname.endsWith('.example.com')
+  )
+}
+
 export function assertPublicCaptureUrl(value: string): void {
   const url = new URL(value)
-  if (!['http:', 'https:'].includes(url.protocol) || isBlockedAddressOrHost(url.hostname)) {
+  if (
+    !['http:', 'https:'].includes(url.protocol) ||
+    url.username ||
+    url.password ||
+    !WEB_PORTS.has(url.port) ||
+    isBlockedAddressOrHost(url.hostname)
+  ) {
     throw new UnsafeCaptureUrlError()
   }
 }
 
-function assertSafeScreenshotDownloadUrl(url: URL): void {
-  const hostname = url.hostname.toLowerCase().replace(/^\[|\]$/g, '')
-  const allowedE2EHost = allowedTestHosts().has(hostname)
-  if (
-    !['http:', 'https:'].includes(url.protocol) ||
-    (isBlockedAddressOrHost(hostname) && !allowedE2EHost)
-  ) {
-    throw new UnsafeScreenshotDownloadError()
+/**
+ * Validates that a capture target is a public HTTP(S) URL whose DNS records
+ * resolve exclusively to publicly routable IP addresses (blocking DNS rebinding
+ * and internal/metadata aliases such as `*.nip.io`).
+ */
+export async function assertPublicCaptureUrlResolved(
+  value: string,
+  options: { resolve?: Resolver } = {}
+): Promise<void> {
+  assertPublicCaptureUrl(value)
+  const hostname = normalizeHostname(new URL(value).hostname)
+  if (isIP(hostname)) {
+    return
+  }
+
+  let addresses: Array<{ address: string; family: number }>
+  try {
+    addresses = await (options.resolve ?? defaultResolver)(hostname)
+  } catch {
+    if (testHooksAllowed() && isSyntheticTestExampleHost(hostname)) {
+      return
+    }
+    throw new UnsafeCaptureUrlError()
+  }
+
+  if (addresses.length === 0 || addresses.some((entry) => !isPublicAddress(entry.address))) {
+    throw new UnsafeCaptureUrlError()
   }
 }
 
@@ -95,7 +152,7 @@ function getServiceError(response: Response, data: z.infer<typeof microlinkRespo
   if (response.status === 408 || response.status === 504) {
     return new Error('timeout')
   }
-  if (response.status === 429) {
+  if (response.status === 429 || response.status >= 500) {
     return new Error('connection_error')
   }
 
@@ -112,7 +169,7 @@ async function requestScreenshotUrl(
     method: 'GET',
     signal: AbortSignal.timeout(30_000),
   })
-  const data: unknown = await response.json()
+  const data: unknown = await response.json().catch(() => null)
   const parsed = microlinkResponseSchema.safeParse(data)
 
   if (!parsed.success || parsed.data.status !== 'success' || !parsed.data.data?.screenshot?.url) {
@@ -128,80 +185,50 @@ function isSupportedImage(buffer: Buffer): boolean {
   return isPng || isJpeg
 }
 
-function isRedirect(response: Response): boolean {
-  return response.status >= 300 && response.status < 400
-}
+async function downloadScreenshot(
+  url: string,
+  options?: ScreenshotCaptureOptions
+): Promise<Buffer> {
+  const downloaded = await safeFetchBytes(url, {
+    allowedPrivateHosts: allowedTestHosts(),
+    maxBytes: MAX_SCREENSHOT_BYTES,
+    resolve: options?.resolve,
+    timeoutMs: 25_000,
+    transport: options?.transport,
+  })
 
-async function readScreenshot(response: Response): Promise<Buffer> {
-  const contentLength = Number(response.headers.get('content-length'))
-  if (Number.isFinite(contentLength) && contentLength > MAX_SCREENSHOT_BYTES) {
+  if (!downloaded.ok) {
+    if (downloaded.status === 'blocked') {
+      throw new UnsafeScreenshotDownloadError()
+    }
+    if (downloaded.reason.toLowerCase().includes('too long')) {
+      throw new Error('timeout')
+    }
+    throw new Error(downloaded.reason)
+  }
+
+  if (downloaded.truncated) {
     throw new Error('Screenshot exceeds the maximum allowed size')
   }
-
-  if (!response.body) {
+  if (!downloaded.bytes.length) {
     throw new Error('Empty response from screenshot API')
   }
-
-  const chunks: Uint8Array[] = []
-  let bytes = 0
-  const reader = response.body.getReader()
-  while (true) {
-    const { done, value } = await reader.read()
-    if (done) {
-      break
-    }
-    bytes += value.byteLength
-    if (bytes > MAX_SCREENSHOT_BYTES) {
-      await reader.cancel()
-      throw new Error('Screenshot exceeds the maximum allowed size')
-    }
-    chunks.push(value)
+  if (!isSupportedImage(downloaded.bytes)) {
+    throw new Error('Invalid image format received from screenshot API: expected PNG or JPEG')
   }
 
-  return Buffer.concat(chunks, bytes)
-}
-
-async function downloadScreenshot(url: string): Promise<Buffer> {
-  let screenshotUrl = new URL(url)
-  for (let redirectCount = 0; redirectCount <= MAX_SCREENSHOT_REDIRECTS; redirectCount += 1) {
-    assertSafeScreenshotDownloadUrl(screenshotUrl)
-    const response = await fetch(screenshotUrl, {
-      redirect: 'manual',
-      signal: AbortSignal.timeout(25_000),
-    })
-
-    if (isRedirect(response)) {
-      const location = response.headers.get('location')
-      if (!location) {
-        throw new Error('Screenshot API returned a redirect without a destination')
-      }
-      screenshotUrl = new URL(location, screenshotUrl)
-      continue
-    }
-    if (!response.ok) {
-      throw new Error(`Screenshot API returned ${response.status}`)
-    }
-
-    const buffer = await readScreenshot(response)
-    if (!buffer.length) {
-      throw new Error('Empty response from screenshot API')
-    }
-    if (!isSupportedImage(buffer)) {
-      throw new Error('Invalid image format received from screenshot API: expected PNG or JPEG')
-    }
-
-    return buffer
-  }
-
-  throw new Error('Screenshot API returned too many redirects')
+  return downloaded.bytes
 }
 
 function normalizeCaptureError(error: unknown): Error {
-  if (error instanceof Error && error.name === 'AbortError') {
+  if (error instanceof Error && (error.name === 'AbortError' || error.name === 'TimeoutError')) {
     return new Error('timeout')
   }
   if (error instanceof TypeError && error.message.includes('fetch')) {
     return new Error('connection_error')
+  }
+  if (error instanceof SyntaxError) {
+    return new Error('Screenshot service returned an invalid response')
   }
   if (error instanceof Error) {
     return error
@@ -213,8 +240,12 @@ function normalizeCaptureError(error: unknown): Error {
 /** How long a blank capture's retry waits after page load, for intro and fade-in animations. */
 const SETTLE_WAIT_MS = 4000
 
-async function captureOnce(input: ScreenshotRequest, waitForTimeout?: number): Promise<Buffer> {
-  return downloadScreenshot(await requestScreenshotUrl(input, waitForTimeout))
+async function captureOnce(
+  input: ScreenshotRequest,
+  waitForTimeout?: number,
+  options?: ScreenshotCaptureOptions
+): Promise<Buffer> {
+  return downloadScreenshot(await requestScreenshotUrl(input, waitForTimeout), options)
 }
 
 /**
@@ -222,13 +253,16 @@ async function captureOnce(input: ScreenshotRequest, waitForTimeout?: number): P
  * letting the page settle. Pages with an intro animation are still blank when
  * the service shoots right after load. Throws 'blank_capture' if it stays blank.
  */
-export async function captureScreenshot(input: ScreenshotRequest): Promise<ScreenshotCapture> {
+export async function captureScreenshot(
+  input: ScreenshotRequest,
+  options?: ScreenshotCaptureOptions
+): Promise<ScreenshotCapture> {
   try {
     // Checked here, below every caller, not only in the routes that remember to.
-    assertPublicCaptureUrl(input.url)
-    let image = await captureOnce(input)
+    await assertPublicCaptureUrlResolved(input.url, options)
+    let image = await captureOnce(input, undefined, options)
     if (await isBlankImage(image)) {
-      image = await captureOnce(input, SETTLE_WAIT_MS)
+      image = await captureOnce(input, SETTLE_WAIT_MS, options)
       if (await isBlankImage(image)) throw new Error('blank_capture')
     }
     return { screenshot: image.toString('base64'), strategy: 'microlink' }

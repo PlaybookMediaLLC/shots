@@ -168,18 +168,25 @@ export function resolveOutputDimensions(
   }
 
   const srcLongEdge = Math.max(w, h)
+  const hasValidSource = Number.isFinite(w) && Number.isFinite(h) && w > 0 && h > 0 && srcLongEdge > 0
 
   if (recipe.aspectPreset !== 'original' && recipe.reframeMode !== 'original') {
     const preset = canvasForAspectPreset(recipe.aspectPreset as AspectPresetId)
     if (preset) {
       const presetLongEdge = Math.max(preset.width, preset.height)
-      const capEdge = recipe.avoidUpscale ? Math.min(maxEdge, srcLongEdge) : maxEdge
+      const capEdge = recipe.avoidUpscale && hasValidSource ? Math.min(maxEdge, srcLongEdge) : maxEdge
       const scale = Math.min(1, capEdge / presetLongEdge)
       return {
         width: even(preset.width * scale),
         height: even(preset.height * scale),
       }
     }
+  }
+
+  if (!hasValidSource) {
+    const fallbackWidth = even(Math.min(maxEdge, 1920))
+    const fallbackHeight = even((fallbackWidth * 9) / 16)
+    return { width: fallbackWidth, height: fallbackHeight }
   }
 
   if (srcLongEdge > maxEdge) {

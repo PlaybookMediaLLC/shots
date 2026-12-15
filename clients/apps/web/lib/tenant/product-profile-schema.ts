@@ -36,7 +36,14 @@ const profileUrlSchema = z
   .trim()
   .url()
   .max(2_000)
-  .refine((value) => ['http:', 'https:'].includes(new URL(value).protocol), 'Use an http(s) URL.')
+  .refine((value) => {
+    try {
+      const protocol = new URL(value).protocol
+      return protocol === 'http:' || protocol === 'https:'
+    } catch {
+      return false
+    }
+  }, 'Use an http(s) URL.')
 
 /** A claim about the product and the page it came from. */
 export const productProofPointSchema = z.object({

@@ -33,7 +33,13 @@ function relativeTime(iso?: string): string {
 }
 
 /** Searchable list of the person's saved assistant threads in this workspace. */
-export function AssistantThreads({ abilityId, disabled }: { abilityId: string; disabled: boolean }) {
+export function AssistantThreads({
+  abilityId,
+  disabled,
+}: {
+  abilityId: string
+  disabled: boolean
+}) {
   const client = useTRPCClient()
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
@@ -84,7 +90,8 @@ export function AssistantThreads({ abilityId, disabled }: { abilityId: string; d
       },
       () => {
         toast.error('That chat could not be deleted.')
-        void queueChatWrite(load)
+        // `load()` already queues on `queueChatWrite`; wrapping it again deadlocks the queue.
+        void load()
       }
     )
   }

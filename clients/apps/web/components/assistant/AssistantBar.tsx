@@ -842,6 +842,7 @@ export function AssistantBar({
         aria-label="Assistant"
         data-board-control
         data-export-exclude
+        data-local-dropzone=""
         data-mode="dock"
         onDragLeave={onPanelDragLeave}
         onDragOver={onPanelDragOver}
@@ -924,6 +925,7 @@ export function AssistantBar({
         aria-label="Assistant"
         data-board-control
         data-export-exclude
+        data-local-dropzone=""
         data-mode="bar"
         onDragLeave={onPanelDragLeave}
         onDragOver={onPanelDragOver}

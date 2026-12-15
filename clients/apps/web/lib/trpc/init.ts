@@ -37,6 +37,16 @@ const domainErrorMiddleware = middleware(async ({ next }) => {
     if (result.error.code === 'INTERNAL_SERVER_ERROR' && result.error.cause instanceof ZodError) {
       return result
     }
+    // Preserve intentional TRPCErrors thrown by procedures (e.g. CONFLICT with a
+    // user-facing message or SERVICE_UNAVAILABLE wrapping an upstream failure);
+    // only remap raw domain errors (wrapped by tRPC as INTERNAL_SERVER_ERROR) and
+    // tRPC's own input ZodErrors (wrapped as BAD_REQUEST).
+    const shouldRemapCause =
+      result.error.code === 'INTERNAL_SERVER_ERROR' ||
+      (result.error.code === 'BAD_REQUEST' && result.error.cause instanceof ZodError)
+    if (!shouldRemapCause) {
+      return result
+    }
     const mapped = getDomainTRPCError(result.error.cause ?? result.error)
     if (mapped && mapped !== result.error) {
       throw mapped

@@ -47,6 +47,8 @@ export function PropertiesPanel({
   aiEnabled = false,
   canEdit,
   draft,
+  flushScratchpadRef,
+  onPropertiesSaved,
   plainText,
   publications,
   status,
@@ -57,6 +59,10 @@ export function PropertiesPanel({
   aiEnabled?: boolean
   canEdit: boolean
   draft: DraftWire
+  /** Registered so leaving the draft flushes any debounced scratchpad edit first. */
+  flushScratchpadRef?: React.MutableRefObject<(() => Promise<void>) | null>
+  /** Keeps the mounted composer's server state current after a properties PATCH succeeds. */
+  onPropertiesSaved?: (saved: DraftWire) => void
   plainText: string
   publications: { channel: Publication['serialized']['channel']; publication: Publication }[]
   /** The status the header shows, derived from the draft's posts. */
@@ -70,22 +76,61 @@ export function PropertiesPanel({
   const [tagIds, setTagIds] = React.useState(draft.tagIds)
   const [managing, setManaging] = React.useState(false)
   const timer = React.useRef<ReturnType<typeof setTimeout> | null>(null)
+  const dirtyScratchpad = React.useRef<string | null>(null)
+  const draftIdRef = React.useRef(draft.id)
+  draftIdRef.current = draft.id
+  const savedCallback = React.useRef(onPropertiesSaved)
+  savedCallback.current = onPropertiesSaved
   const [naming, setNaming] = React.useState(false)
-  const [skipSlack,setSkipSlack] = React.useState(Boolean(draft.suppressSlackOnPublish))
-  const [savingSlack,setSavingSlack] = React.useState(false)
-  React.useEffect(() => setSkipSlack(Boolean(draft.suppressSlackOnPublish)),[draft.suppressSlackOnPublish])
+  const [skipSlack, setSkipSlack] = React.useState(Boolean(draft.suppressSlackOnPublish))
+  const [savingSlack, setSavingSlack] = React.useState(false)
+  React.useEffect(() => {
+    if (dirtyScratchpad.current === null) setScratchpad(draft.scratchpad)
+  }, [draft.scratchpad])
+  React.useEffect(() => setTagIds(draft.tagIds), [draft.tagIds])
+  React.useEffect(
+    () => setSkipSlack(Boolean(draft.suppressSlackOnPublish)),
+    [draft.suppressSlackOnPublish]
+  )
   const setId = draft.socialSetId ?? data.sets.find((set) => set.visibility === 'WORKSPACE')?.id
   const tags = data.sets.find((set) => set.id === setId)?.id === data.activeSet?.id ? data.tags : []
-  React.useEffect(() => () => void (timer.current && clearTimeout(timer.current)), [])
+  const flushScratchpad = React.useCallback(async () => {
+    if (timer.current) {
+      clearTimeout(timer.current)
+      timer.current = null
+    }
+    const pending = dirtyScratchpad.current
+    if (pending === null) return
+    dirtyScratchpad.current = null
+    try {
+      const saved = await writeApi.properties(draftIdRef.current, { scratchpad: pending })
+      savedCallback.current?.(saved)
+    } catch (error: unknown) {
+      if (dirtyScratchpad.current === null) dirtyScratchpad.current = pending
+      toast.error(error instanceof Error ? error.message : 'The scratchpad was not saved.')
+      throw error
+    }
+  }, [])
+  React.useEffect(() => {
+    if (!flushScratchpadRef) return
+    flushScratchpadRef.current = flushScratchpad
+    return () => {
+      if (flushScratchpadRef.current === flushScratchpad) flushScratchpadRef.current = null
+    }
+  }, [flushScratchpad, flushScratchpadRef])
+  React.useEffect(
+    () => () => {
+      void flushScratchpad().catch(() => undefined)
+    },
+    [flushScratchpad]
+  )
   const saveScratchpad = (value: string) => {
     setScratchpad(value)
+    dirtyScratchpad.current = value
     if (timer.current) clearTimeout(timer.current)
     timer.current = setTimeout(() => {
-      void writeApi
-        .properties(draft.id, { scratchpad: value })
-        .catch((error: unknown) =>
-          toast.error(error instanceof Error ? error.message : 'The scratchpad was not saved.')
-        )
+      timer.current = null
+      void flushScratchpad().catch(() => undefined)
     }, 600)
   }
   const toggleTag = async (id: string) => {
@@ -96,6 +141,7 @@ export function PropertiesPanel({
         on ? { removeTagIds: [id] } : { addTagIds: [id] }
       )
       setTagIds(saved.tagIds)
+      savedCallback.current?.(saved)
       router.refresh()
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'The tag did not change.')
@@ -109,7 +155,21 @@ export function PropertiesPanel({
         <span>Skip Slack publish notice<span className="block text-xs text-muted-foreground">Only this draft’s shared-channel success notice. Failure alerts and personal notifications still follow workspace rules.</span></span>
         <Switch aria-label="Skip Slack publish notice" checked={skipSlack} disabled={!canEdit || savingSlack} onCheckedChange={(suppressSlackOnPublish) => {
           setSavingSlack(true)
-          void writeApi.properties(draft.id,{suppressSlackOnPublish}).then((saved) => {setSkipSlack(Boolean(saved.suppressSlackOnPublish));router.refresh()}).catch((error:unknown) => toast.error(error instanceof Error ? error.message : 'The notification preference was not saved.')).finally(() => setSavingSlack(false))
+          void writeApi
+            .properties(draft.id, { suppressSlackOnPublish })
+            .then((saved) => {
+              setSkipSlack(Boolean(saved.suppressSlackOnPublish))
+              savedCallback.current?.(saved)
+              router.refresh()
+            })
+            .catch((error: unknown) =>
+              toast.error(
+                error instanceof Error
+                  ? error.message
+                  : 'The notification preference was not saved.'
+              )
+            )
+            .finally(() => setSavingSlack(false))
         }}/>
       </Label>
       <Label className="grid gap-1 text-xs text-muted-foreground">

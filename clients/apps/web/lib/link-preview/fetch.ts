@@ -16,6 +16,7 @@ import {
 import {
   allowedTestHosts,
   type FetchedText,
+  type Resolver,
   safeFetchBytes,
   safeFetchPage,
   safeFetchText,
@@ -28,7 +29,7 @@ import { oembedLink } from '@/lib/link-preview/extras'
 import { parseLinkPreview } from '@/lib/link-preview/metadata'
 import { crawlerAccess } from '@/lib/link-preview/robots'
 import { discoverSitemap, parseSitemap, robotsSitemaps } from '@/lib/link-preview/sitemap'
-import { assertPublicCaptureUrl } from '@/lib/screenshot-service'
+import { assertPublicCaptureUrlResolved } from '@/lib/screenshot-service'
 
 const SIDE_TIMEOUT_MS = 5_000
 const IMAGE_TIMEOUT_MS = 8_000
@@ -192,7 +193,10 @@ export async function readLinkPreview(
   )
   const oembedUrl = oembedLink(parsed)
   const { canonical: CANONICAL } = linkTargetKindSchema.enum
-  const robotsRequest = safeFetchText(`${origin}/robots.txt`, { ...side, maxBytes: ROBOTS_MAX_BYTES })
+  const robotsRequest = safeFetchText(`${origin}/robots.txt`, {
+    ...side,
+    maxBytes: ROBOTS_MAX_BYTES,
+  })
   const sitemapRequest = robotsRequest.then((robots) =>
     discoverSitemap(robots.ok ? robots.body : '', origin, (url) => safeProbe(url, side))
   )
@@ -392,10 +396,11 @@ const renderResponseSchema = z.object({
  * leaves the server, as they are for screenshots.
  */
 export async function readRenderedHead(
-  url: string
+  url: string,
+  options: { resolve?: Resolver } = {}
 ): Promise<{ ok: true; rendered: LinkPreviewRendered } | Extract<FetchedText, { ok: false }>> {
   try {
-    assertPublicCaptureUrl(url)
+    await assertPublicCaptureUrlResolved(url, options)
   } catch {
     return { ok: false, reason: 'This address cannot be rendered.', status: 'blocked' }
   }

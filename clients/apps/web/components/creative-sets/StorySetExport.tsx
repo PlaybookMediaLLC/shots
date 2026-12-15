@@ -6,9 +6,16 @@ import JSZip from 'jszip'
 import { trackEvent } from '@/lib/analytics'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog'
-import { startPostWithAssets } from '@/components/write/pending-draft'
+import { isPlanRefusal } from '@/lib/api/platform-errors'
+import { draftsApi } from '@/lib/content-drafts/client'
+import { draftAssetNode } from '@/lib/platform/asset-handoff'
+import { postBreak } from '@/lib/write/versions'
 import { saveExportToWorkspace } from '@/lib/workspace/save-export'
-import { renderStoryOutput, downloadBlob } from '@/lib/creative-sets/delivery'
+import {
+  renderStoryOutput,
+  downloadBlob,
+  selectPublishExportItems,
+} from '@/lib/creative-sets/delivery'
 import { outputDimensions, storyForOutput } from '@/lib/creative-sets/document'
 import type { CreativeSetSession } from '@/lib/creative-sets/session'
 
@@ -177,11 +184,15 @@ export function StorySetExport({
     setBusy(true)
     setError(null)
     try {
+      const candidates = selectPublishExportItems(items)
       const assets: { id: string; mediaType: string }[] = []
-      for (const item of items) {
+      for (const item of candidates) {
         if (!item.result) continue
         if (item.asset?.startsWith('asset:')) {
-          assets.push({ id: item.asset.slice('asset:'.length), mediaType: item.result.blob.type || 'image/png' })
+          assets.push({
+            id: item.asset.slice('asset:'.length),
+            mediaType: item.result.blob.type || 'image/png',
+          })
           continue
         }
         const uploaded = await saveExportToWorkspace({
@@ -193,10 +204,21 @@ export function StorySetExport({
         assets.push({ id: uploaded.assetId, mediaType: item.result.blob.type || 'image/png' })
       }
       if (assets.length > 0) {
-        await startPostWithAssets(assets, (id) => router.push(`/publish/${encodeURIComponent(id)}`))
+        const draft = await draftsApi.create({
+          assetIds: assets.map((asset) => asset.id),
+          body: [postBreak(), { type: 'p', children: [{ text: '' }] }, ...assets.map(draftAssetNode)],
+        })
+        onClose()
+        router.push(`/publish/${encodeURIComponent(draft.id)}`)
       }
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not open Publish draft.')
+      setError(
+        isPlanRefusal(err)
+          ? 'Writing posts needs Pro.'
+          : err instanceof Error
+            ? err.message
+            : 'Could not open Publish draft.'
+      )
     } finally {
       setBusy(false)
     }
