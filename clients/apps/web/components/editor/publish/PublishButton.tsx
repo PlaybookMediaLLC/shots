@@ -10,6 +10,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { hasMotionContent } from '@/lib/animation/motion-schema'
 import { getAspectRatioPreset } from '@/lib/aspect-ratio-utils'
+import { trackFunnelEvent } from '@/lib/analytics'
 import { authClient, useHydratedSession } from '@/lib/auth/client'
 import { DraftRequestError, draftsApi } from '@/lib/content-drafts/client'
 import { canExportMotion } from '@/lib/editor/canvas-content'
@@ -23,6 +24,7 @@ import {
   preparePublication,
   publishKindLabel,
   publishKinds,
+  shouldOpenPublishDirectly,
   type PublishKind,
 } from '@/lib/platform/publish-handoff'
 import { suspendProjectAutosave, useProjectSession } from '@/lib/projects/session'
@@ -49,12 +51,19 @@ const lastDraftByWorkspace = new Map<string, string>()
 
 type Where = 'new' | 'draft'
 
+/** Imperative trigger so `Export → Use in post` opens the exact same Publish flow. */
+export interface PublishButtonHandle {
+  open: (preferredKind?: PublishKind) => void
+}
+
 export function PublishButton({
   compact = false,
   disabled,
+  ref,
 }: {
   compact?: boolean
   disabled: boolean
+  ref?: React.Ref<PublishButtonHandle>
 }) {
   const canStartPost = useCanStartPost()
   const router = useRouter()
@@ -65,6 +74,11 @@ export function PublishButton({
     useShallow((state) => ({
       canAnimate: canExportMotion(state),
       customDimensions: state.customDimensions,
+      hasMotionOrMultiSlide:
+        state.slides.length > 1 ||
+        state.timeline.tracks.length > 0 ||
+        state.animationClips.length > 0 ||
+        hasMotionContent(state.motion),
       hasTimeline:
         state.timeline.tracks.length > 0 ||
         state.animationClips.length > 0 ||
@@ -90,13 +104,21 @@ export function PublishButton({
     return suspendProjectAutosave()
   }, [open])
 
-  if (!canStartPost) return null
-
   const chosen = kinds.includes(kind) ? kind : 'image'
 
-  const publish = async (what: PublishKind, to: Where, draft: string | null) => {
+  const publish = async (
+    what: PublishKind,
+    to: Where,
+    draft: string | null,
+    direct = false
+  ) => {
     setBusy(true)
     setError(null)
+    trackFunnelEvent('publish_handoff_started', {
+      destination: to,
+      direct,
+      kind: what,
+    })
     try {
       const origin = readEditorReturn(window.location.search)
       const editorCopy = useImageStore.getState().copy
@@ -135,6 +157,7 @@ export function PublishButton({
             throw createErr
           }
         }
+        trackFunnelEvent('draft_created', { source: 'editor_publish' })
       }
       requestKey.current = crypto.randomUUID()
       // A quick Publish can run before the session has loaded; wait for it, or the draft is forgotten.
@@ -168,18 +191,40 @@ export function PublishButton({
     }
   }
 
-  const begin = () => {
+  const begin = (preferredKind?: PublishKind) => {
     const returned = readEditorReturn(window.location.search).draftId ?? null
     const draft = returned ?? (workspaceId ? (lastDraftByWorkspace.get(workspaceId) ?? null) : null)
-    const isSavedProject = Boolean(useProjectSession.getState().projectId)
+    const nextKind =
+      preferredKind && kinds.includes(preferredKind)
+        ? preferredKind
+        : kinds.includes(kind)
+          ? kind
+          : 'image'
+    setKind(nextKind)
     setTarget(draft ? { id: draft, returned: Boolean(returned) } : null)
     setWhere(draft ? 'draft' : 'new')
-    // Only skip the confirmation popover when the design is already a saved project
-    // and there is nothing to choose; unsaved designs always confirm first so canceling
-    // never creates an unintended project or draft.
-    if (kinds.length === 1 && !draft && isSavedProject) void publish('image', 'new', null)
-    else setOpen(true)
+    if (
+      shouldOpenPublishDirectly({
+        hasExistingDraft: Boolean(draft),
+        hasMotionOrMultiSlide: design.hasMotionOrMultiSlide,
+        kindsCount: kinds.length,
+        preferredKind,
+      })
+    ) {
+      void publish(nextKind, 'new', null, true)
+    } else {
+      setOpen(true)
+    }
   }
+
+  React.useImperativeHandle(ref, () => ({
+    open: (preferredKind) => {
+      if (!canStartPost || disabled || busy) return
+      begin(preferredKind)
+    },
+  }))
+
+  if (!canStartPost) return null
 
   return (
     <Popover onOpenChange={(next) => (next ? begin() : !busy && setOpen(false))} open={open}>

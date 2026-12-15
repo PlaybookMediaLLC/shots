@@ -14,6 +14,7 @@ import { FloppyDiskIcon } from '@phosphor-icons/react/dist/ssr/FloppyDisk'
 import { GithubLogoIcon } from '@phosphor-icons/react/dist/ssr/GithubLogo'
 import { PaperPlaneTiltIcon } from '@phosphor-icons/react/dist/ssr/PaperPlaneTilt'
 import { PlusIcon } from '@phosphor-icons/react/dist/ssr/Plus'
+import { ShareNetworkIcon } from '@phosphor-icons/react/dist/ssr/ShareNetwork'
 import { TrashIcon } from '@phosphor-icons/react/dist/ssr/Trash'
 import { VideoCameraIcon } from '@phosphor-icons/react/dist/ssr/VideoCamera'
 import { toast } from 'sonner'
@@ -308,13 +309,21 @@ function DraftWorkspace({
       name={name}
       onRename={setName}
       status={
-        canEdit ? (
-          <Button size="sm" variant="outline" onClick={save} disabled={saving}>
-            <FloppyDiskIcon /> {saving ? 'Saving…' : 'Save to workspace'}
-          </Button>
-        ) : (
-          <span className="text-xs text-muted-foreground">In this browser only</span>
-        )
+        <span className="flex items-center gap-1.5">
+          <span
+            data-testid="code-save-status"
+            role="status"
+            aria-live="polite"
+            className="shrink-0 whitespace-nowrap rounded px-1.5 py-0.5 text-[0.6875rem] text-muted-foreground"
+          >
+            {canEdit ? 'Local draft' : 'In this browser only'}
+          </span>
+          {canEdit ? (
+            <Button size="sm" variant="outline" className="h-7 text-xs" onClick={save} disabled={saving}>
+              <FloppyDiskIcon /> {saving ? 'Saving…' : 'Save to workspace'}
+            </Button>
+          ) : null}
+        </span>
       }
       hint="Your code stays in this browser until you save it."
       canEdit={canEdit}
@@ -397,40 +406,43 @@ function SavedWorkspace({
       onRenameDone={rename}
       flush={canEdit ? save : undefined}
       projectId={session.record.id}
+      history={
+        canEdit ? (
+          <>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="size-8"
+              aria-label="Undo"
+              disabled={!state.canUndo}
+              onClick={() => {
+                flush()
+                session.undo()
+              }}
+            >
+              <ArrowUUpLeftIcon />
+            </Button>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="size-8"
+              aria-label="Redo"
+              disabled={!state.canRedo}
+              onClick={() => session.redo()}
+            >
+              <ArrowUUpRightIcon />
+            </Button>
+          </>
+        ) : null
+      }
       status={
-        <span className="flex items-center gap-1">
-          {canEdit ? (
-            <>
-              <Button
-                variant="ghost"
-                size="icon"
-                aria-label="Undo"
-                disabled={!state.canUndo}
-                onClick={() => {
-                  flush()
-                  session.undo()
-                }}
-              >
-                <ArrowUUpLeftIcon />
-              </Button>
-              <Button
-                variant="ghost"
-                size="icon"
-                aria-label="Redo"
-                disabled={!state.canRedo}
-                onClick={() => session.redo()}
-              >
-                <ArrowUUpRightIcon />
-              </Button>
-            </>
-          ) : null}
-          <span
-            data-testid="code-save-status"
-            role="status"
-            className="text-xs whitespace-nowrap text-muted-foreground"
-          >
-            {canEdit ? STATUS_TEXT[state.status] : 'View only'}
-          </span>
+        <span
+          data-testid="code-save-status"
+          role="status"
+          aria-live="polite"
+          className="shrink-0 whitespace-nowrap rounded px-1.5 py-0.5 text-[0.6875rem] text-muted-foreground"
+        >
+          {canEdit ? STATUS_TEXT[state.status] : 'View only'}
         </span>
       }
       banner={
@@ -479,6 +491,7 @@ type WorkspaceProps = {
   onRenameDone?: () => void
   flush?: () => Promise<boolean>
   projectId?: string
+  history?: React.ReactNode
   status: React.ReactNode
   banner?: React.ReactNode
   hint?: string
@@ -495,6 +508,7 @@ function Workspace({
   onRenameDone,
   flush,
   projectId,
+  history,
   status,
   banner,
   hint,
@@ -602,33 +616,97 @@ function Workspace({
 
   return (
     <div className="flex h-full min-h-0 flex-col" data-code-studio>
-      <header className="flex flex-wrap items-center gap-2 border-b px-3 py-2">
-        <Button variant="ghost" size="icon" asChild aria-label="Back to Library">
-          <Link href="/library?type=code">
-            <ArrowLeftIcon />
-          </Link>
-        </Button>
-        <Input
-          aria-label="Project name"
-          className="h-8 w-56 max-w-[40vw]"
-          placeholder="Untitled code"
-          maxLength={200}
-          value={name}
-          disabled={!canEdit}
-          onChange={(event) => onRename(event.target.value)}
-          onBlur={onRenameDone}
-          onKeyDown={(event) => event.key === 'Enter' && event.currentTarget.blur()}
-        />
-        {status}
-        <div className="ms-auto flex items-center gap-2">
+      <header
+        className="flex min-h-14 shrink-0 flex-wrap items-center gap-2 border-b border-foreground/10 bg-background px-3 py-2 lg:h-14 lg:flex-nowrap lg:py-0"
+        data-studio-header="code"
+      >
+        {/* Left: Back, inline rename, and save status */}
+        <div className="flex min-w-0 items-center gap-2">
+          <Button variant="ghost" size="icon" asChild className="size-8 shrink-0" aria-label="Back to Library">
+            <Link href="/library?type=code">
+              <ArrowLeftIcon />
+            </Link>
+          </Button>
+          <Input
+            aria-label="Project name"
+            className="h-8 w-48 max-w-[36vw]"
+            placeholder="Untitled code"
+            maxLength={200}
+            value={name}
+            disabled={!canEdit}
+            onChange={(event) => onRename(event.target.value)}
+            onBlur={onRenameDone}
+            onKeyDown={(event) => event.key === 'Enter' && event.currentTarget.blur()}
+          />
+          {status}
+        </div>
+
+        {/* Center: Undo / Redo and View menu */}
+        <div className="mx-auto flex items-center gap-1">
+          {history ? (
+            <>
+              {history}
+              <span aria-hidden="true" className="mx-1 h-4 w-px bg-foreground/10" />
+            </>
+          ) : null}
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="ghost" size="sm" className="h-8 text-xs">
+                View
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="center" className="w-52">
+              <DropdownMenuLabel className="text-xs">
+                Slides ({current + 1} / {document.slides.length})
+              </DropdownMenuLabel>
+              {document.slides.map((item, index) => (
+                <DropdownMenuItem
+                  className="text-xs"
+                  key={item.id}
+                  onSelect={() => setSlideIndex(index)}
+                >
+                  Slide {index + 1}
+                  {index === current ? ' · Current' : ''}
+                </DropdownMenuItem>
+              ))}
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
+
+        {/* Right: Import -> Share -> Publish (Post this) -> Export */}
+        <div className="flex shrink-0 items-center gap-1.5">
           {canEdit ? (
-            <Button size="sm" variant="ghost" onClick={() => setImporting(true)}>
+            <Button size="sm" variant="ghost" className="h-8 text-xs" onClick={() => setImporting(true)}>
               <GithubLogoIcon /> Import
+            </Button>
+          ) : null}
+          {canEdit || projectId ? (
+            <Button
+              size="sm"
+              variant="ghost"
+              className="h-8 text-xs"
+              onClick={() => {
+                if (canEdit) {
+                  setEmbedding(true)
+                  return
+                }
+                void navigator.clipboard.writeText(window.location.href).then(
+                  () => toast.success('Link copied. Only workspace members can open it.'),
+                  () => toast.error('Could not copy the link')
+                )
+              }}
+            >
+              <ShareNetworkIcon /> Share
+            </Button>
+          ) : null}
+          {canStartPost ? (
+            <Button size="sm" variant="outline" className="h-8 text-xs" onClick={() => setPosting(true)}>
+              <PaperPlaneTiltIcon /> Post this
             </Button>
           ) : null}
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button size="sm" variant="outline" disabled={busy}>
+              <Button size="sm" className="h-8 text-xs" disabled={busy}>
                 <DownloadSimpleIcon /> {busy ? 'Exporting…' : 'Export'}
               </Button>
             </DropdownMenuTrigger>
@@ -765,11 +843,6 @@ function Workspace({
               ) : null}
             </DropdownMenuContent>
           </DropdownMenu>
-          {canStartPost ? (
-            <Button size="sm" onClick={() => setPosting(true)}>
-              <PaperPlaneTiltIcon /> Post this
-            </Button>
-          ) : null}
         </div>
       </header>
       {banner}

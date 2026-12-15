@@ -436,117 +436,141 @@ function SetWorkspace({
   const dimensions = outputDimensions(active)
   return (
     <main className="flex h-dvh min-h-[640px] flex-col bg-background">
-      <header className="flex min-h-16 shrink-0 items-center gap-3 border-b px-4">
-        <SidebarLink
-          href="/creative-sets"
-          aria-label="Back to Story Sets"
-          className="text-sm text-muted-foreground"
-        >
-          ← Sets
-        </SidebarLink>
-        <h1 className="min-w-0 flex-1 truncate text-ui-lg font-semibold">{session.record.name}</h1>
-        <SetCollaborators
-          session={session}
-          url={collabUrl}
-          user={user}
-          outputId={storeGroup?.id ?? active.id}
-          revision={state.revision}
-        />
-        <span
-          data-testid="set-save-status"
-          role="status"
-          className="text-xs text-muted-foreground"
-          title={`Revision ${state.revision}`}
-        >
-          {state.status === 'saved'
-            ? 'Saved'
-            : state.status === 'offline'
-              ? 'Offline · recovery draft'
-              : state.status === 'conflict'
-                ? 'Save conflict'
-                : state.status === 'saving'
-                  ? 'Saving…'
-                  : state.status === 'error'
-                    ? 'Save failed'
-                    : 'Unsaved'}
-        </span>
-        {canEdit ? (
-          <>
-            <Button
-              size="sm"
-              variant="ghost"
-              disabled={!ready || !state.canUndo}
-              onClick={() => {
-                flushActive()
-                session.undo()
-              }}
-            >
-              Undo
-            </Button>
-            <Button
-              size="sm"
-              variant="ghost"
-              disabled={!ready || !state.canRedo}
-              onClick={() => {
-                flushActive()
-                session.redo()
-              }}
-            >
-              Redo
-            </Button>
-          </>
-        ) : null}
-        <Button
-          size="sm"
-          variant="outline"
-          onClick={() => {
-            flushActive()
-            setHistory(true)
-          }}
-        >
-          History
-        </Button>
-        <Button
-          size="sm"
-          variant="outline"
-          disabled={canEdit && !ready}
-          title="Copy every format onto a Canvas board; this set stays as it is."
-          onClick={() =>
-            void attempt(async () => {
-              if (canEdit && !(await session.save()))
-                throw new Error('Save the set before creating a Canvas copy.')
-              router.push(`/canvas/new?set=${session.record.id}`)
-            })
-          }
-        >
-          Create Canvas copy
-        </Button>
-        {canEdit ? (
+      <header
+        className="flex min-h-14 shrink-0 flex-wrap items-center gap-2 border-b border-foreground/10 bg-background px-3 py-2 lg:h-14 lg:flex-nowrap lg:py-0"
+        data-studio-header="story-set"
+      >
+        {/* Left: Back, Story Set title, and cloud save status */}
+        <div className="flex min-w-0 items-center gap-2">
+          <SidebarLink
+            href="/creative-sets"
+            aria-label="Back to Story Sets"
+            className="shrink-0 text-xs text-muted-foreground hover:text-foreground"
+          >
+            ← Sets
+          </SidebarLink>
+          <h1 className="min-w-0 max-w-[min(30vw,240px)] truncate text-ui-lg font-semibold">
+            {session.record.name}
+          </h1>
+          <span
+            data-testid="set-save-status"
+            role="status"
+            aria-live="polite"
+            className="shrink-0 whitespace-nowrap rounded px-1.5 py-0.5 text-[0.6875rem] text-muted-foreground"
+            title={`Revision ${state.revision}`}
+          >
+            {state.status === 'saved'
+              ? 'Saved'
+              : state.status === 'offline'
+                ? 'Offline · recovery draft'
+                : state.status === 'conflict'
+                  ? 'Save conflict'
+                  : state.status === 'saving'
+                    ? 'Saving…'
+                    : state.status === 'error'
+                      ? 'Save failed'
+                      : 'Unsaved'}
+          </span>
+        </div>
+
+        {/* Center: Undo / Redo and Version history */}
+        <div className="mx-auto flex flex-wrap items-center gap-1">
+          {canEdit ? (
+            <>
+              <Button
+                size="sm"
+                variant="ghost"
+                className="h-8 text-xs"
+                disabled={!ready || !state.canUndo}
+                onClick={() => {
+                  flushActive()
+                  session.undo()
+                }}
+              >
+                Undo
+              </Button>
+              <Button
+                size="sm"
+                variant="ghost"
+                className="h-8 text-xs"
+                disabled={!ready || !state.canRedo}
+                onClick={() => {
+                  flushActive()
+                  session.redo()
+                }}
+              >
+                Redo
+              </Button>
+              <span aria-hidden="true" className="mx-1 h-4 w-px bg-foreground/10" />
+            </>
+          ) : null}
           <Button
-            variant="outline"
             size="sm"
-            disabled={!ready}
+            variant="ghost"
+            className="h-8 text-xs"
             onClick={() => {
               flushActive()
-              setCampaignOpen(true)
+              setHistory(true)
             }}
           >
-            Campaign…
+            History
           </Button>
-        ) : null}
-        <Button
-          size="sm"
-          disabled={canEdit && !ready}
-          onClick={() =>
-            void attempt(async () => {
-              if (canEdit && !(await session.save()))
-                throw new Error('Save the set before exporting.')
-              setExporting(true)
-            })
-          }
-        >
-          Export
-        </Button>
+        </div>
+
+        {/* Right: Collaborators, Canvas copy, Campaign, and primary Export */}
+        <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+          <SetCollaborators
+            session={session}
+            url={collabUrl}
+            user={user}
+            outputId={storeGroup?.id ?? active.id}
+            revision={state.revision}
+          />
+          <Button
+            size="sm"
+            variant="ghost"
+            className="h-8 text-xs"
+            disabled={canEdit && !ready}
+            title="Copy every format onto a Canvas board; this set stays as it is."
+            onClick={() =>
+              void attempt(async () => {
+                if (canEdit && !(await session.save()))
+                  throw new Error('Save the set before creating a Canvas copy.')
+                router.push(`/canvas/new?set=${session.record.id}`)
+              })
+            }
+          >
+            Create Canvas copy
+          </Button>
+          {canEdit ? (
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-8 text-xs"
+              disabled={!ready}
+              onClick={() => {
+                flushActive()
+                setCampaignOpen(true)
+              }}
+            >
+              Campaign…
+            </Button>
+          ) : null}
+          <Button
+            size="sm"
+            className="h-8 text-xs"
+            disabled={canEdit && !ready}
+            onClick={() =>
+              void attempt(async () => {
+                if (canEdit && !(await session.save()))
+                  throw new Error('Save the set before exporting.')
+                setExporting(true)
+              })
+            }
+          >
+            Export
+          </Button>
+        </div>
       </header>
       <div aria-live="polite" className="sr-only">
         {announcement}

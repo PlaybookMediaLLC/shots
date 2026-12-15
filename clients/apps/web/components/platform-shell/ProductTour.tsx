@@ -18,6 +18,7 @@ import { usePreferences } from '@/components/settings/PreferencesProvider'
 import { Button } from '@/components/ui/button'
 import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from '@/components/ui/popover'
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip'
+import { trackFunnelEvent } from '@/lib/analytics'
 import { type PlatformAccess, platformHref } from '@/lib/platform/navigation'
 import { prepareLinkNavigation } from '@/lib/platform/navigation-guard'
 import {
@@ -286,6 +287,7 @@ export function ProductTourProvider({
         ) &&
         !document.activeElement?.closest('input, textarea, select, [contenteditable="true"]')
       ) {
+        trackFunnelEvent('tour_started', { tour_id: unseen.id, trigger: 'auto' })
         setSession({ tourId: unseen.id, stepIndex: 0 })
       }
     }, AUTO_START_DELAY_MS)
@@ -294,14 +296,24 @@ export function ProductTourProvider({
 
   /** Ends the tour as seen; with `then`, starts the tour that follows. */
   const finish = useCallback(
-    (then?: ProductTourId) => {
+    (then?: ProductTourId, dismissReason?: 'skip' | 'escape') => {
       if (!tour) return
+      if (dismissReason && session && step) {
+        trackFunnelEvent('tour_dismissed_at_step', {
+          reason: dismissReason,
+          step_id: step.id,
+          step_index: session.stepIndex,
+          total_steps: tour.steps.length,
+          tour_id: tour.id,
+        })
+      }
       const tip = tourTipId(tour)
       setResolved([...new Set([...resolved, tip])])
       void save({ dismissTip: tip }).then((result) => {
         if (!result.ok) toast.error(`${result.error} The tour can start again on your next visit.`)
       })
       if (then) {
+        trackFunnelEvent('tour_started', { tour_id: then, trigger: 'next_tour' })
         go({ tourId: then, stepIndex: 0 })
         return
       }
@@ -309,7 +321,7 @@ export function ProductTourProvider({
       setTarget(null)
       setSession(null)
     },
-    [go, resolved, save, setResolved, setSession, tour]
+    [go, resolved, save, session, setResolved, setSession, step, tour]
   )
 
   const next = useCallback(() => {
@@ -326,15 +338,25 @@ export function ProductTourProvider({
     (tourId: ProductTourId, returnTo?: HTMLElement | null) => {
       returnFocus.current =
         returnTo ?? (document.activeElement instanceof HTMLElement ? document.activeElement : null)
+      trackFunnelEvent('tour_started', { tour_id: tourId, trigger: 'manual' })
       go({ tourId, stepIndex: 0 })
     },
     [go]
   )
 
   const dismiss = useCallback(() => {
+    if (tour && session && step) {
+      trackFunnelEvent('tour_dismissed_at_step', {
+        reason: 'outside',
+        step_id: step.id,
+        step_index: session.stepIndex,
+        total_steps: tour.steps.length,
+        tour_id: tour.id,
+      })
+    }
     setTarget(null)
     setSession(null)
-  }, [setSession])
+  }, [session, setSession, step, tour])
 
   const controller = useMemo(() => ({ tours, start }), [start, tours])
   const shown = session && tour && step && target ? { session, step, tour } : null
@@ -373,7 +395,7 @@ export function ProductTourProvider({
             // Escape typed in a field belongs to the field, not to the tour.
             onEscapeKeyDown={(event) => {
               event.preventDefault()
-              if (!isEditable(event.target)) finish()
+              if (!isEditable(event.target)) finish(undefined, 'escape')
             }}
             // The arrow keys move the tour only while focus is in the card.
             onKeyDown={(event) => {
@@ -393,7 +415,7 @@ export function ProductTourProvider({
             <Button
               aria-label="Skip the tour"
               className="absolute end-2 top-2 size-8 text-muted-foreground hover:text-foreground"
-              onClick={() => finish()}
+              onClick={() => finish(undefined, 'skip')}
               size="icon"
               type="button"
               variant="ghost"

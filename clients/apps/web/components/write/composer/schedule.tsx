@@ -2,6 +2,7 @@
 
 import { openBrandSettings } from '@/components/drafts/DraftSettingsDrawer'
 import * as React from 'react'
+import { trackFirstValueReached, trackFunnelEvent } from '@/lib/analytics'
 import { preparePublication } from '@/lib/write/publication'
 import { useQueryClient } from '@tanstack/react-query'
 import {
@@ -236,6 +237,13 @@ async function commitSchedule(
       context.items.map((item) => item.account.id)
     )
   context.onDone({ ...result, newDraft: options.newDraft })
+  if (result.created && context.items.length > 0) {
+    trackFunnelEvent('post_scheduled_or_published', {
+      channel_count: context.items.length,
+      mode: queued ? 'queued' : 'scheduled',
+    })
+    trackFirstValueReached('post_scheduled')
+  }
   // Undo cancels what this schedule queued. A reschedule replaced earlier posts,
   // which Undo cannot bring back, so it offers none.
   const undo = rescheduling ? undefined : context.undoSchedule
@@ -267,6 +275,7 @@ export function ScheduleDock({
   initialDay,
   initialTime,
   onMore,
+  onPublishNow,
 }: {
   /** Something in the fix list stops this draft from scheduling. */
   blocked: boolean
@@ -275,6 +284,8 @@ export function ScheduleDock({
   initialDay?: string
   initialTime?: string
   onMore: () => void
+  /** Inline publish-now trigger for solo workspaces (avoids a stacked modal). */
+  onPublishNow?: () => void
 }) {
   const { data } = useWrite()
   const formatWhen = useWhen()
@@ -456,6 +467,18 @@ export function ScheduleDock({
           >
             {busy === 'next' ? 'Scheduling…' : 'Schedule & next'}
           </Button>
+          {onPublishNow ? (
+            <Button
+              data-testid="dock-publish-now-button"
+              disabled={blocked || busy !== null}
+              onClick={onPublishNow}
+              size="sm"
+              type="button"
+              variant="outline"
+            >
+              Publish now
+            </Button>
+          ) : null}
         </>
       )}
       <Button onClick={onMore} size="sm" type="button" variant="ghost">
@@ -1459,6 +1482,14 @@ export function PublishReview({
         confirmDuplicate: duplicates !== null,
       })
       context.onDone(result)
+      if (result.created && context.items.length > 0) {
+        trackFunnelEvent('post_scheduled_or_published', {
+          channel_count: context.items.length,
+          inline_confirm: false,
+          mode: 'published_now',
+        })
+        trackFirstValueReached('post_published')
+      }
       toast.success(
         result.created
           ? 'Publishing now. Each destination reports its own result below.'
@@ -1598,6 +1629,108 @@ export function PublishReview({
         </div>
       </DialogContent>
     </Dialog>
+  )
+}
+
+/**
+ * Inline publish-now confirmation for solo workspaces (when no team approval is
+ * required), keeping the screenshot-to-post flow to <= 1 overlay instead of
+ * stacking a 3rd modal over the Publish side-sheet.
+ */
+export function InlinePublishConfirm({
+  context,
+  onCancel,
+  onFullReview,
+}: {
+  context: ScheduleContext
+  onCancel: () => void
+  onFullReview: () => void
+}) {
+  const [busy, setBusy] = React.useState(false)
+  const [error, setError] = React.useState('')
+  const [duplicates, setDuplicates] = React.useState<DuplicatePost[] | null>(null)
+  const problems = blocking(context)
+
+  const publish = async () => {
+    setBusy(true)
+    setError('')
+    try {
+      const prepared = await preparePublication(context)
+      const result = await draftsApi.schedule(context.draft.id, {
+        ...prepared,
+        channelConnectionIds: context.items.map((item) => item.account.id),
+        publishNow: true,
+        confirmDuplicate: duplicates !== null,
+      })
+      context.onDone(result)
+      if (result.created && context.items.length > 0) {
+        trackFunnelEvent('post_scheduled_or_published', {
+          channel_count: context.items.length,
+          inline_confirm: true,
+          mode: 'published_now',
+        })
+        trackFirstValueReached('post_published')
+      }
+      toast.success(
+        result.created
+          ? 'Publishing now. Each destination reports its own result below.'
+          : 'Already published at this version: nothing new was sent.'
+      )
+      onCancel()
+    } catch (failure) {
+      const repeats = duplicatePosts(failure)
+      if (repeats) setDuplicates(repeats)
+      else setError(failure instanceof Error ? failure.message : 'The draft could not be published.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return (
+    <section
+      aria-label="Confirm publish now"
+      className="grid gap-2.5 rounded-lg border border-border bg-foreground/[0.03] px-3.5 py-3"
+      data-testid="inline-publish-confirm"
+    >
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="text-xs font-medium text-foreground">Publish now to:</span>
+        <ul className="flex flex-wrap items-center gap-1.5">
+          {context.items.map(({ account }) => (
+            <li
+              className="inline-flex items-center gap-1 rounded-md border border-border bg-background px-2 py-0.5 text-xs text-foreground"
+              key={account.id}
+            >
+              <ChannelIcon channel={account.channel} className="size-3 text-muted-foreground" />
+              {account.handle ? `@${account.handle}` : (account.displayName ?? CHANNEL_META[account.channel].label)}
+            </li>
+          ))}
+        </ul>
+        <div className="ms-auto flex flex-wrap items-center gap-1.5">
+          <Button onClick={onFullReview} size="sm" type="button" variant="ghost">
+            Full review…
+          </Button>
+          <Button disabled={busy} onClick={onCancel} size="sm" type="button" variant="outline">
+            Cancel
+          </Button>
+          <Button
+            data-testid="inline-publish-confirm-button"
+            disabled={busy || problems.length > 0}
+            onClick={() => void publish()}
+            size="sm"
+            type="button"
+          >
+            {busy ? 'Publishing…' : duplicates ? 'Publish anyway' : 'Confirm publish now'}
+          </Button>
+        </div>
+      </div>
+      <Problems context={context} problems={problems} />
+      <DuplicateWarning
+        context={context}
+        duplicates={duplicates}
+        timeZone={context.setTimeZone ?? 'UTC'}
+      />
+      <ActionError message={error} />
+    </section>
   )
 }
 

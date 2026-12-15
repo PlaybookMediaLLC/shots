@@ -5,10 +5,10 @@ import { aspectRatios } from '@/lib/constants/aspect-ratios';
 import { useImageStore } from '@/lib/store';
 import { useShallow } from 'zustand/react/shallow';
 import { getAspectRatioPreset } from '@/lib/aspect-ratio-utils';
-import { exportTargetSchema, TARGET_SIDE_LIMITS } from '@/lib/export/sizes';
+import { exportTargetSchema, PLATFORM_SIZE_LABELS, TARGET_SIDE_LIMITS } from '@/lib/export/sizes';
 import { cn } from '@/lib/utils';
 import { InstagramLogoIcon as InstagramIcon } from '@phosphor-icons/react/dist/ssr/InstagramLogo'
-import { XLogoIcon as NewTwitterIcon } from '@phosphor-icons/react/dist/ssr/XLogo'
+import { XLogoIcon as XPlatformIcon } from '@phosphor-icons/react/dist/ssr/XLogo'
 import { YoutubeLogoIcon as YoutubeIcon } from '@phosphor-icons/react/dist/ssr/YoutubeLogo'
 import { PinterestLogoIcon as PinterestIcon } from '@phosphor-icons/react/dist/ssr/PinterestLogo'
 import { DribbbleLogoIcon as DribbbleIcon } from '@phosphor-icons/react/dist/ssr/DribbbleLogo'
@@ -24,9 +24,9 @@ interface AspectRatioPickerProps {
 
 const standardRatioIds = ['16_9', '3_2', '4_3', '5_4', '1_1', '4_5', '3_4', '2_3', '9_16'];
 
-const socialSections = [
+export const socialSections = [
   {
-    name: 'Chrome Web Store',
+    name: PLATFORM_SIZE_LABELS.chromeWebStore,
     icon: ChromeIcon,
     presets: [
       { label: '1280 × 800', ratio: '1280:800', id: 'chrome_web_store' },
@@ -43,11 +43,11 @@ const socialSections = [
     ],
   },
   {
-    name: 'Twitter',
-    icon: NewTwitterIcon,
+    name: 'X',
+    icon: XPlatformIcon,
     presets: [
-      { label: 'Tweet', ratio: '16:9', id: '16_9' },
-      { label: 'Cover', ratio: '3:1', id: 'twitter_banner' },
+      { label: PLATFORM_SIZE_LABELS.xPost, ratio: '16:9', id: '16_9' },
+      { label: PLATFORM_SIZE_LABELS.xBanner, ratio: '3:1', id: 'twitter_banner' },
     ],
   },
   {

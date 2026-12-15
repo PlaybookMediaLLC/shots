@@ -28,7 +28,6 @@ import {
   ElementsSection,
   ImageOverlaySection,
   QuickTemplatesSection,
-  ScreenshotDesignSection,
   TextSection,
   TransformsGallery,
 } from '../sections'
@@ -125,7 +124,6 @@ function DesignTabContent() {
       <ElementsSection />
       <ImageOverlaySection />
       <AnnotateSection />
-      <ScreenshotDesignSection />
       <TypographySection />
       <RedactSection />
     </div>
@@ -136,7 +134,7 @@ function DesignTabContent() {
 export const COMPOSE_TABS: readonly PanelTabDefinition<ComposeTab>[] = [
   {
     content: () => <DesignTabContent />,
-    hint: 'Templates, brand, presets, text, elements, stickers, markup, and redaction',
+    hint: 'Templates, brand, presets, text, elements, assets & stickers, markup, and redaction',
     icon: <PaintBoardIcon size={14} />,
     id: 'design',
     label: 'Design',

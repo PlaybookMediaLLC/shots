@@ -14,6 +14,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
+import { trackFunnelEvent } from '@/lib/analytics'
 import { platformHref } from '@/lib/platform/navigation'
 import { browserTimeZone } from '@/lib/time-zones'
 import { useTRPCClient } from '@/lib/trpc/react'
@@ -142,6 +143,10 @@ export function OnboardingForm() {
     setIsSubmitting(true)
     try {
       await trpcClient.workspace.create.mutate(attempt.current)
+      trackFunnelEvent('workspace_created', {
+        custom_slug: slugEdited.current,
+        has_attribution: Boolean(attempt.current.heardAbout),
+      })
       window.location.assign(platformHref(window.location.pathname, '/onboarding/plan'))
     } catch (requestError) {
       const message = getAuthErrorMessage(requestError, 'Could not create the workspace.')

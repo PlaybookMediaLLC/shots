@@ -19,7 +19,7 @@ import { getCampaign } from '@/lib/tenant/campaigns'
 import { listCampaignDesigns } from '@/lib/tenant/designs'
 import { requireCampaignPageAccess } from '../../page-access'
 
-export const metadata: Metadata = { title: 'Campaign assets' }
+export const metadata: Metadata = { title: 'Assets · Campaigns' }
 
 /**
  * The campaign asset kinds the board shows as visuals, and what it calls
@@ -161,8 +161,7 @@ export default async function CampaignAssetsPage({ params }: CampaignAssetsPageP
         options={{
           aiConfigured,
           campaignId: campaign.id,
-          canApprove:
-            campaign.status !== 'ARCHIVED' && accessAllows(access, 'release:approve'),
+          canApprove: campaign.status !== 'ARCHIVED' && accessAllows(access, 'release:approve'),
           canEdit,
         }}
         plan={plan?.content ?? null}

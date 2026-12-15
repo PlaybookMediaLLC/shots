@@ -45,6 +45,9 @@ export async function proxy(request: NextRequest): Promise<Response> {
   )
   if (moved) return NextResponse.redirect(moved, 308)
 
+  // Standalone interactive editors and utilities (`SIGNED_IN_PATHS`) require an
+  // operational paid workspace here (`GP-01`); `/tools` stays public for SEO
+  // discovery, and in-app `/create/*` pages enforce `requirePaidPageAccess`.
   const gate =
     request.method === 'GET' || request.method === 'HEAD'
       ? await productPageRedirect(request, getPageAccess)

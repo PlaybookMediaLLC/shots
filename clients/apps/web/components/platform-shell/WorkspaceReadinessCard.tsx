@@ -9,6 +9,7 @@ import { openAssistantWithPrompt } from '@/components/assistant/assistant-store'
 import { useAiAvailable } from '@/components/assistant/useAiAvailable'
 import { SidebarLink } from '@/components/platform-shell/SidebarLink'
 import { Button } from '@/components/ui/button'
+import { trackFunnelEvent } from '@/lib/analytics'
 import { useTRPC } from '@/lib/trpc/react'
 
 const STORAGE_KEY_PREFIX = 'shots:readiness-card-hidden'
@@ -73,6 +74,10 @@ export function WorkspaceReadinessCard({
   const percent = Math.round((completed / total) * 100)
 
   function dismiss() {
+    trackFunnelEvent('readiness_card_dismissed', {
+      completed_steps: completed,
+      total_steps: total,
+    })
     setHidden(true)
     try {
       window.localStorage.setItem(storageKey, '1')

@@ -7,6 +7,7 @@ import { useIsMobile } from '@/hooks/use-mobile';
 import { SegmentedControl } from '@/components/ui/segmented-control'
 import { Switch } from '@/components/ui/switch'
 import { Button } from '@/components/ui/button'
+import { DropdownMenuCheckboxItem, DropdownMenuLabel } from '@/components/ui/dropdown-menu'
 import { BackgroundPicker } from '@/components/code-image/BackgroundPicker';
 import {
   frameBackgroundStyle,
@@ -432,10 +433,32 @@ export function TweetImageEditor() {
   return (
     <div className="flex min-h-dvh flex-col bg-[#181818]">
       <EditorTopBar
-        title="Tweet Images"
+        title="Tweet Image"
         description={ABOUT}
         shortcuts={SHORTCUTS}
         frameExport={frameExport}
+        statusLabel="URL draft"
+        viewControls={
+          <>
+            <DropdownMenuLabel className="text-xs">Card view</DropdownMenuLabel>
+            <DropdownMenuCheckboxItem
+              checked={state.showBackground}
+              className="text-xs"
+              onCheckedChange={onShowBackgroundChange}
+              onSelect={(event) => event.preventDefault()}
+            >
+              Show background
+            </DropdownMenuCheckboxItem>
+            <DropdownMenuCheckboxItem
+              checked={state.theme === 'dark'}
+              className="text-xs"
+              onCheckedChange={(checked) => onThemeChange(checked ? 'dark' : 'light')}
+              onSelect={(event) => event.preventDefault()}
+            >
+              Dark card theme
+            </DropdownMenuCheckboxItem>
+          </>
+        }
       />
 
       <EditorStage

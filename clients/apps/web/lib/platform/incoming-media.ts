@@ -1,6 +1,7 @@
 'use client'
 
 import * as React from 'react'
+import { trackFirstValueReached, trackFunnelEvent } from '@/lib/analytics'
 import type { PublicationNode } from './publish-handoff'
 
 /**
@@ -130,7 +131,15 @@ export function takeIncomingMedia(draftId: string): PublicationNode[] {
   if (ready.length === 0) return []
   for (const job of ready) job.taken = true
   publish(draftId)
-  return ready.flatMap((job) => job.nodes)
+  const nodes = ready.flatMap((job) => job.nodes)
+  if (nodes.length > 0) {
+    trackFunnelEvent('publish_handoff_completed', {
+      item_count: nodes.length,
+      kind: ready[0]?.label.slice(0, 32),
+    })
+    trackFirstValueReached('publish_handoff')
+  }
+  return nodes
 }
 
 function subscribe(listener: () => void) {
@@ -152,4 +161,27 @@ export function useIncomingMedia(draftId: string): readonly IncomingJob[] {
 /** The exports headed for a draft right now, outside React. */
 export function incomingMedia(draftId: string): readonly IncomingJob[] {
   return snapshots.get(draftId) ?? EMPTY
+}
+
+/**
+ * Wait for any active editor export for this draft to finish uploading (up to
+ * `timeoutMs`) so navigating away for OAuth never drops an attached screenshot.
+ */
+export function waitForIncomingMedia(draftId: string, timeoutMs = 15_000): Promise<void> {
+  const isSettled = () =>
+    (jobs.get(draftId) ?? []).every(
+      (job) => job.state === 'failed' || (job.state === 'ready' && job.taken)
+    )
+  if (isSettled()) return Promise.resolve()
+  return new Promise((resolve) => {
+    const finish = () => {
+      clearTimeout(timer)
+      unsubscribe()
+      resolve()
+    }
+    const timer = setTimeout(finish, timeoutMs)
+    const unsubscribe = subscribe(() => {
+      if (isSettled()) finish()
+    })
+  })
 }

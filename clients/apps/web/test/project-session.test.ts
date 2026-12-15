@@ -4,6 +4,7 @@ import { type TRPCClient, TRPCClientError } from '@trpc/client'
 import { exportDesignDocument } from '@/lib/design/export'
 import { changedSections } from '@/lib/projects/compare'
 import { trackDraftRestore } from '@/lib/projects/draft-ready'
+import { inlineProjectSaveStatus } from '@/lib/projects/schema'
 import {
   autosaveDesignAsProject,
   closeProject,
@@ -289,4 +290,16 @@ test('suspendProjectAutosave defers automatic project creation while a handoff d
   await startNewDesign(fake.client, true)
   assert.equal(useExportProgress.getState().lastExport, null)
   useImageStore.setState(useImageStore.getInitialState(), true)
+})
+
+test('inlineProjectSaveStatus clearly distinguishes local drafts from cloud autosave states', () => {
+  assert.equal(inlineProjectSaveStatus(null, 'saved'), 'Local draft')
+  assert.equal(inlineProjectSaveStatus(null, 'unsaved'), 'Local draft')
+  assert.equal(inlineProjectSaveStatus('cproject0000000000000001', 'saved'), 'Saved')
+  assert.equal(inlineProjectSaveStatus('cproject0000000000000001', 'saving'), 'Saving…')
+  assert.equal(inlineProjectSaveStatus('cproject0000000000000001', 'unsaved'), 'Saving…')
+  assert.equal(inlineProjectSaveStatus('cproject0000000000000001', 'loading'), 'Opening…')
+  assert.equal(inlineProjectSaveStatus('cproject0000000000000001', 'offline'), 'Local draft')
+  assert.equal(inlineProjectSaveStatus('cproject0000000000000001', 'error'), 'Not saved')
+  assert.equal(inlineProjectSaveStatus('cproject0000000000000001', 'conflict'), 'Conflict')
 })

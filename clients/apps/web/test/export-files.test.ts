@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict'
+import { existsSync, readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import test from 'node:test'
 import { MAX_LAST_EXPORT_BYTES, useExportProgress } from '@/hooks/useExportProgress'
 import {
@@ -11,6 +13,7 @@ import {
   DEFAULT_EXPORT_SETTINGS,
   frameRateFor,
   loadExportSettings,
+  resolveInitialExportFormat,
   withCurrentCanvas,
 } from '@/lib/export/export-settings'
 import {
@@ -265,4 +268,57 @@ test('transparent WebM fails fast when WebCodecs is unavailable without mutating
 
   assert.equal(useImageStore.getState().backgroundConfig.opacity, opacityBefore)
   assert.equal(useImageStore.temporal.getState().pastStates.length, pastBefore)
+})
+
+test('resolveInitialExportFormat auto-selects MP4 from Timeline/animated views while keeping animated choices', () => {
+  for (const still of ['png', 'jpeg', 'webp', 'svg', 'pdf'] as const) {
+    assert.equal(resolveInitialExportFormat(still, true), 'mp4', `${still} switches to mp4`)
+    assert.equal(resolveInitialExportFormat(still, false), still, `${still} stays still`)
+  }
+  for (const animated of ['gif', 'mp4', 'webm'] as const) {
+    assert.equal(
+      resolveInitialExportFormat(animated, true),
+      animated,
+      `${animated} stays selected in animated view`
+    )
+    assert.equal(resolveInitialExportFormat(animated, false), animated)
+  }
+})
+
+test('editor output flows retire ExportSlideshowDialog and enforce 3 non-overlapping verbs', () => {
+  const webRoot = process.cwd()
+  assert.equal(
+    existsSync(resolve(webRoot, 'lib/export-slideshow-dialog.tsx')),
+    false,
+    'legacy ExportSlideshowDialog must be deleted'
+  )
+
+  const editorHeader = readFileSync(resolve(webRoot, 'components/editor/EditorHeader.tsx'), 'utf8')
+  assert.ok(!editorHeader.includes('ExportSlideshowDialog'))
+  assert.ok(!editorHeader.includes('Export video…'))
+  assert.ok(!editorHeader.includes('Embed or share a link'))
+
+  const exportPanel = readFileSync(resolve(webRoot, 'components/export/ExportPanel.tsx'), 'utf8')
+  assert.ok(!exportPanel.includes('UseInPostButton'))
+  assert.ok(!exportPanel.includes('PrepareScreenshotPost'))
+  assert.ok(!exportPanel.includes('embed?:'))
+
+  const shareDialog = readFileSync(
+    resolve(webRoot, 'components/editor/share/ShareDialog.tsx'),
+    'utf8'
+  )
+  assert.ok(shareDialog.includes('Create share link'))
+  assert.ok(shareDialog.includes('Creating link…'))
+  assert.ok(shareDialog.includes('Link ready'))
+  for (const banned of ['Publish link', 'Publishing…', 'Published', 'Publishes this design']) {
+    assert.ok(!shareDialog.includes(banned), `ShareDialog must not include "${banned}"`)
+  }
+
+  const saveButton = readFileSync(
+    resolve(webRoot, 'components/workspace/SaveToWorkspaceButton.tsx'),
+    'utf8'
+  )
+  assert.ok(saveButton.includes('Save to Library'))
+  assert.ok(saveButton.includes('Saved to Library'))
+  assert.ok(!saveButton.includes('Save to workspace'))
 })

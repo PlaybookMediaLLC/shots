@@ -3,7 +3,6 @@
 import { useWriteRouter } from '@/components/write/write-context'
 
 import * as React from 'react'
-import dynamic from 'next/dynamic'
 import { Button } from '@/components/ui/button'
 import {
   Dialog,
@@ -22,21 +21,12 @@ import {
 import { DraftSettingsDrawer } from '@/components/drafts/DraftSettingsDrawer'
 import { WorkspaceNav } from '@/components/plan/WorkspaceNav'
 import { cn } from '@/lib/utils'
+import { WritePaletteContext } from './CommandPalette'
 import { useLauncherFocus } from './launcher-focus'
 import { WriteRail } from './library'
 import { PendingDraftInput, useBlankDraft } from './pending-draft'
 import { COMMAND_SHORTCUTS, type Shortcut, useKeys, useShortcuts } from './shortcuts'
-import {
-  type DraftCommand,
-  draftHref,
-  useNewDraft,
-  useWrite,
-  type WriteLibrary,
-  WriteProvider,
-} from './write-context'
-
-// The palette is not part of reading a draft: it loads after the page, ahead of first use.
-const CommandPalette = dynamic(() => import('./CommandPalette'), { ssr: false })
+import { draftHref, useNewDraft, useWrite, type WriteLibrary, WriteProvider } from './write-context'
 
 /** Publish pages that are not drafts: /publish/<one of these> opens no editor. */
 const PUBLISH_SECTIONS = new Set([
@@ -98,7 +88,8 @@ export const SHORTCUT_REFERENCE: {
       // keyboard lives in the field where the time is typed.
       {
         key: 'enter',
-        label: 'In the dock’s “Or type it” field: schedule (with ⇧: schedule and open the next draft)',
+        label:
+          'In the dock’s “Or type it” field: schedule (with ⇧: schedule and open the next draft)',
       },
       { alt: true, key: 'arrowup', label: 'Move the post up' },
       { alt: true, key: 'arrowdown', label: 'Move the post down' },
@@ -126,7 +117,6 @@ export const SHORTCUT_REFERENCE: {
  */
 export function WriteFrame({
   activeId,
-  campaignsEnabled = false,
   canEdit,
   canManageSets,
   canPublish,
@@ -136,7 +126,7 @@ export function WriteFrame({
   section = 'drafts',
 }: {
   activeId?: string
-  /** Campaigns are usable here: the rollout and a paid plan. */
+  /** Kept for caller compatibility; unified ShellSearch owns campaign visibility. */
   campaignsEnabled?: boolean
   canEdit: boolean
   canManageSets: boolean
@@ -156,7 +146,7 @@ export function WriteFrame({
       canReview={canReview}
       data={data}
     >
-      <FrameLayout activeId={activeId} campaignsEnabled={campaignsEnabled} section={section}>
+      <FrameLayout activeId={activeId} section={section}>
         {children}
       </FrameLayout>
       {/* Every Publish page opens its brand's settings over itself (?settings=scheduling). */}
@@ -176,25 +166,20 @@ export const DraftsDrawerContext = React.createContext<() => void>(() => {})
 
 function FrameLayout({
   activeId,
-  campaignsEnabled,
   children,
   section,
 }: {
   activeId?: string
-  campaignsEnabled: boolean
   children: React.ReactNode
   section: 'analyze' | 'drafts'
 }) {
   const router = useWriteRouter()
   const keys = useKeys()
-  const { canEdit, data, draftCommandsRef } = useWrite()
+  const { canEdit, data } = useWrite()
   // On a phone a new post takes the screen, as an open draft does.
   const blank = useBlankDraft()
   const [railOpen, setRailOpen] = React.useState(true)
   const [drawer, setDrawer] = React.useState(false)
-  const [palette, setPalette] = React.useState(false)
-  // The open draft's actions as they were when the palette opened.
-  const [draftCommands, setDraftCommands] = React.useState<DraftCommand[]>([])
   const [reference, setReference] = React.useState(false)
   const [creating, setCreating] = React.useState(false)
   const [keyboardInset, setKeyboardInset] = React.useState(0)
@@ -226,15 +211,6 @@ function FrameLayout({
     rememberLauncher()
     setter(true)
   }
-  React.useEffect(() => {
-    const show = () => {
-      rememberLauncher()
-      setDraftCommands(draftCommandsRef.current)
-      setPalette(true)
-    }
-    window.addEventListener('shots:search-write', show)
-    return () => window.removeEventListener('shots:search-write', show)
-  }, [draftCommandsRef, rememberLauncher])
   const step = (delta: number) => {
     const ids = data.library.map((draft) => draft.id)
     const index = activeId ? ids.indexOf(activeId) : -1
@@ -269,7 +245,8 @@ function FrameLayout({
       key: '@',
       label: 'Calendar',
       mod: true,
-      run: () => router.push(`/publish/calendar${data.activeSet ? `?set=${data.activeSet.id}` : ''}`),
+      run: () =>
+        router.push(`/publish/calendar${data.activeSet ? `?set=${data.activeSet.id}` : ''}`),
       shift: true,
       inEditor: true,
     },
@@ -277,7 +254,8 @@ function FrameLayout({
       key: '2',
       label: 'Calendar',
       mod: true,
-      run: () => router.push(`/publish/calendar${data.activeSet ? `?set=${data.activeSet.id}` : ''}`),
+      run: () =>
+        router.push(`/publish/calendar${data.activeSet ? `?set=${data.activeSet.id}` : ''}`),
       shift: true,
       inEditor: true,
     },
@@ -322,13 +300,10 @@ function FrameLayout({
     },
   ])
   React.useEffect(() => {
-    // Loaded ahead, so the palette's input is there for the first keystroke.
-    const timer = setTimeout(() => void import('./CommandPalette'), 0)
     // The editor is about 1 MB compressed, so it loads when the pointer or keyboard focus
     // reaches something that opens it. A visit that only reads the list never downloads it.
     const intent = ['pointerover', 'focusin'] as const
-    const stop = () =>
-      intent.forEach((type) => document.removeEventListener(type, onIntent, true))
+    const stop = () => intent.forEach((type) => document.removeEventListener(type, onIntent, true))
     function onIntent(event: Event) {
       if (!(event.target instanceof Element) || !opensEditor(event.target)) return
       stop()
@@ -338,7 +313,6 @@ function FrameLayout({
       document.addEventListener(type, onIntent, { capture: true, passive: true })
     )
     return () => {
-      clearTimeout(timer)
       stop()
     }
   }, [])
@@ -420,17 +394,7 @@ function FrameLayout({
           <WriteRail key={data.activeSet?.id ?? 'none'} />
         </SheetContent>
       </Sheet>
-      {palette ? (
-        <CommandPalette
-          campaignsEnabled={campaignsEnabled}
-          draftCommands={draftCommands}
-          onClose={() => {
-            setPalette(false)
-            restoreFocus()
-          }}
-          onShortcuts={() => setReference(true)}
-        />
-      ) : null}
+      <WritePaletteContext onShortcuts={() => open(setReference)} />
       <Dialog onOpenChange={setReference} open={reference}>
         <DialogContent
           className="max-h-[85dvh] max-w-lg overflow-y-auto"

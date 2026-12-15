@@ -1,3 +1,4 @@
+import type { Metadata } from 'next'
 import { notFound } from 'next/navigation'
 import { CampaignBrief } from '@/components/campaigns/CampaignBrief'
 import { PipelineSteps } from '@/components/launch/PipelineSteps'
@@ -8,6 +9,8 @@ import { getCampaignPlans, getReleaseSpecs, listRevisions } from '@/lib/launch/s
 import { getCampaign } from '@/lib/tenant/campaigns'
 import { listCampaignDesigns } from '@/lib/tenant/designs'
 import { requireCampaignPageAccess } from '../page-access'
+
+export const metadata: Metadata = { title: 'Overview · Campaigns' }
 
 type CampaignPageProps = {
   params: Promise<{ campaignId: string; locale: string }>

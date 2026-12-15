@@ -254,3 +254,62 @@ test('empty and loaded /editor stay calm, bounded in control density, and readab
   await page.setViewportSize({ width: 1440, height: 900 })
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(1440)
 })
+
+test('UX-5 consolidated presets, single-home controls, single Layers toolbar, immediate Frame apply, and unified Motion timeline', async ({
+  app,
+  page,
+}) => {
+  await page.setViewportSize({ width: 1440, height: 900 })
+  await app.openEditor()
+  await dispatchImages(page, 'drop', '[data-local-dropzone]', 1)
+  await expect(mainImage(page)).toHaveCount(1)
+
+  const compose = page.getByRole('complementary', { name: 'Compose', exact: true })
+  const inspector = page.getByRole('complementary', { name: 'Inspector', exact: true })
+
+  // Design tab: Templates & Looks (no Design Themes), Workspace Brand vs Personal Presets, Assets & Stickers.
+  await expect(
+    compose.getByRole('button', { name: 'Templates & Looks', exact: true })
+  ).toBeVisible()
+  await expect(compose.getByRole('button', { name: 'Design Themes', exact: true })).toHaveCount(0)
+  await expect(compose.getByText('Workspace Brand', { exact: true })).toBeVisible()
+  await expect(compose.getByText('Personal Presets', { exact: true })).toBeVisible()
+  await compose.getByRole('button', { name: 'Assets & Stickers', exact: true }).click()
+  await compose.getByRole('button', { name: 'Add Cube Black', exact: true }).click()
+  await expect(layers(page)).toHaveCount(1)
+
+  // Layers tab: strictly layer stack with ONE reorder toolbar per layer and no 3D Objects section.
+  await compose.getByRole('button', { name: 'Layers', exact: true }).click()
+  await expect(compose.getByRole('button', { name: '3D Objects', exact: true })).toHaveCount(0)
+  await expect(compose.locator('[data-layer-reorder-toolbar="true"]')).toHaveCount(1)
+
+  // Frame tab: clicking Browser frame applies immediately and Undo reverts it.
+  await compose.getByRole('button', { name: 'Frame', exact: true }).click()
+  await compose.getByRole('button', { name: 'Browser frame' }).click()
+  await expect(compose.getByRole('button', { name: /Apply .* frame/ })).toHaveCount(0)
+  await expect(page.locator('[data-frame-box="browser"]')).toHaveCount(1)
+  await page.keyboard.press('ControlOrMeta+z')
+  await expect(page.locator('[data-frame-box="browser"]')).toHaveCount(0)
+
+  // Right > Edit: Size & Position owns Scale + 9-point Position; Right > 3D has no Zoom/Scale toggle.
+  await page
+    .getByRole('button', { name: 'Clear selection', exact: true })
+    .click()
+    .catch(() => undefined)
+  await expect(
+    inspector.getByRole('button', { name: 'Size & Position', exact: true })
+  ).toBeVisible()
+  await expect(inspector.getByRole('slider', { name: 'Scale' })).toHaveCount(1)
+  await inspector.getByRole('button', { name: '3D', exact: true }).click()
+  await expect(inspector.getByRole('button', { name: 'Zoom', exact: true })).toHaveCount(0)
+  await expect(inspector.getByText('3D Tilt', { exact: true })).toBeVisible()
+
+  // Right > Motion + Timeline: one unified timeline with Motion presets populating standard tracks.
+  await inspector.getByRole('button', { name: 'Motion', exact: true }).click()
+  await inspector.getByRole('button', { name: 'Motion presets', exact: true }).click()
+  await inspector.getByRole('button', { name: /Fade in/ }).click()
+  await expect(page.locator('[data-motion-tracks] [data-keyframe]')).toHaveCount(2)
+  await expect(page.getByRole('button', { name: 'Clear animations', exact: true })).toHaveCount(1)
+  await page.getByRole('button', { name: 'Clear animations', exact: true }).click()
+  await expect(page.locator('[data-motion-tracks] [data-keyframe]')).toHaveCount(0)
+})

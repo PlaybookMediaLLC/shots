@@ -36,7 +36,6 @@ import { DownloadIcon as Download04Icon } from '@phosphor-icons/react/dist/ssr/D
 import { CopyIcon as Copy01Icon } from '@phosphor-icons/react/dist/ssr/Copy'
 import { RectangleIcon as AspectRatioIcon } from '@phosphor-icons/react/dist/ssr/Rectangle'
 import { PlusIcon as Add01Icon } from '@phosphor-icons/react/dist/ssr/Plus'
-import { VideoIcon as Video01Icon } from '@phosphor-icons/react/dist/ssr/Video'
 import { TrashIcon as Delete02Icon } from '@phosphor-icons/react/dist/ssr/Trash'
 import { ArrowBendUpLeftIcon as ArrowTurnBackwardIcon } from '@phosphor-icons/react/dist/ssr/ArrowBendUpLeft'
 import { ArrowBendUpRightIcon as ArrowTurnForwardIcon } from '@phosphor-icons/react/dist/ssr/ArrowBendUpRight'
@@ -46,6 +45,7 @@ import { KeyboardIcon as KeyboardIcon } from '@phosphor-icons/react/dist/ssr/Key
 import { DotsThreeIcon as MoreHorizontalIcon } from '@phosphor-icons/react/dist/ssr/DotsThree'
 import { selectScreenshot, useImageStore } from '@/lib/store'
 import { type SafeZone, safeZoneSchema, useCanvasGuides } from '@/lib/store/canvas-guides'
+import { useEditorPanels } from '@/lib/store/editor-panels'
 import { SAFE_ZONES } from '@/lib/editor/snapping'
 import { useShallow } from 'zustand/react/shallow'
 import { useExport } from '@/hooks/useExport'
@@ -61,10 +61,6 @@ import { formatHasControl } from '@/lib/export/formats'
 import { ExportPanel } from '@/components/export/ExportPanel'
 import { useLibraryStyleSources } from '@/components/export/batch/use-library-styles'
 
-const ExportSlideshowDialog = dynamic(
-  () => import('@/lib/export-slideshow-dialog').then((m) => m.ExportSlideshowDialog),
-  { ssr: false }
-)
 const BatchWorkspace = dynamic(
   () => import('@/components/export/batch/BatchWorkspace').then((m) => m.BatchWorkspace),
   { ssr: false }
@@ -72,14 +68,14 @@ const BatchWorkspace = dynamic(
 import { cn } from '@/lib/utils'
 import { ProjectMenu } from '@/components/projects/ProjectMenu'
 import { ShareButton } from './share/ShareButton'
-import { PublishButton } from './publish/PublishButton'
+import { PublishButton, type PublishButtonHandle } from './publish/PublishButton'
 import { FeedbackWidget } from '@/components/FeedbackWidget'
 import { AccountMenu } from '@/components/auth/AccountMenu'
 import { useIsMobile } from '@/hooks/use-mobile'
 import { hasVisibleMockups, shouldRenderSourceImage } from '@/lib/device-mockups/layouts'
 import { removeScreenshot } from '@/lib/editor/remove-screenshot'
 import { importImages } from '@/lib/editor/import-images'
-import { canExportMotion, hasEditorContent } from '@/lib/editor/canvas-content'
+import { hasEditorContent } from '@/lib/editor/canvas-content'
 import { Input } from '@/components/ui/input'
 import { Button } from '@/components/ui/button'
 
@@ -151,6 +147,8 @@ export function EditorHeader() {
     resetCanvasSettings,
     showTemplates,
     setShowTemplates,
+    showTimeline,
+    isPreviewing,
     showRulers,
     showGrid,
     rulerInterval,
@@ -167,6 +165,8 @@ export function EditorHeader() {
       resetCanvasSettings: state.resetCanvasSettings,
       showTemplates: state.showTemplates,
       setShowTemplates: state.setShowTemplates,
+      showTimeline: state.showTimeline,
+      isPreviewing: state.isPreviewing,
       showRulers: state.showRulers,
       showGrid: state.showGrid,
       rulerInterval: state.rulerInterval,
@@ -175,9 +175,13 @@ export function EditorHeader() {
       setRulerInterval: state.setRulerInterval,
     }))
   )
+  const activeMotionTab = useEditorPanels((state) =>
+    isMobile ? state.mobileTab === 'motion' : state.inspectorTab === 'motion'
+  )
+  const preferAnimatedExport = showTimeline || isPreviewing || activeMotionTab
+  const publishRef = React.useRef<PublishButtonHandle>(null)
   const [aspectRatioOpen, setAspectRatioOpen] = React.useState(false)
   const [exportOpen, setExportOpen] = React.useState(false)
-  const [exportSlideshowOpen, setExportSlideshowOpen] = React.useState(false)
   const [exportBusy, setExportBusy] = React.useState(false)
   const [batchOpen, setBatchOpen] = React.useState(false)
   const [batchMounted, setBatchMounted] = React.useState(false)
@@ -236,8 +240,6 @@ export function EditorHeader() {
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
   }, [handleUndo, handleRedo])
-
-  const showVideoExport = useImageStore(canExportMotion)
 
   const { copyImage, isCopying, copyProgress, renderExportBlob } = useExport(selectedAspectRatio)
   const [shareOpen, setShareOpen] = React.useState(false)
@@ -521,7 +523,7 @@ export function EditorHeader() {
                 render={renderExportBlob}
               />
 
-              <PublishButton compact={isMobile} disabled={false} />
+              <PublishButton compact={isMobile} disabled={false} ref={publishRef} />
             </>
           ) : null}
 
@@ -563,33 +565,17 @@ export function EditorHeader() {
                 sideOffset={10}
               >
                 <ExportPanel
-                  embed={
-                    <Button
-                      variant="custom"
-                      size={null}
-                      className="flex w-full cursor-pointer items-center gap-2.5 rounded-md border border-foreground/[0.08] p-2.5 text-left text-xs transition-colors hover:bg-foreground/[0.04]"
-                      onClick={() => {
-                        setExportOpen(false)
-                        setShareOpen(true)
-                      }}
-                      type="button"
-                    >
-                      <span>
-                        <span className="block font-medium text-foreground">
-                          Embed or share a link
-                        </span>
-                        <span className="block text-muted-foreground">
-                          Publish this design, then copy an iframe, HTML, or Markdown embed.
-                        </span>
-                      </span>
-                    </Button>
-                  }
                   onBusyChange={setExportBusy}
                   onExported={() => setExportOpen(false)}
                   onOpenBatch={() => {
                     setExportOpen(false)
                     setBatchOpen(true)
                   }}
+                  onUseInPost={(kind) => {
+                    setExportOpen(false)
+                    publishRef.current?.open(kind)
+                  }}
+                  preferAnimated={preferAnimatedExport}
                 />
               </PopoverContent>
             </Popover>
@@ -639,12 +625,6 @@ export function EditorHeader() {
                 <DropdownMenuItem onSelect={() => addSlideInputRef.current?.click()}>
                   <Add01Icon size={15} />
                   Upload image…
-                </DropdownMenuItem>
-              ) : null}
-              {hasImage && showVideoExport ? (
-                <DropdownMenuItem onSelect={() => setExportSlideshowOpen(true)}>
-                  <Video01Icon size={15} />
-                  Export video…
                 </DropdownMenuItem>
               ) : null}
               {hasContent || uploadedImageUrl ? (
@@ -703,10 +683,6 @@ export function EditorHeader() {
       />
 
       <CopyProgressDialog open={isCopying} progress={copyProgress} />
-
-      {exportSlideshowOpen ? (
-        <ExportSlideshowDialog open={exportSlideshowOpen} onOpenChange={setExportSlideshowOpen} />
-      ) : null}
 
       {batchMounted ? (
         <BatchWorkspace onOpenChange={setBatchOpen} open={batchOpen} styleSources={libraryStyles} />
