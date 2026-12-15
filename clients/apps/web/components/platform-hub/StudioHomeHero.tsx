@@ -16,6 +16,7 @@ import {
   StarterArt,
   type HomeStarterCard,
 } from '@/components/platform-hub/StarterArt'
+import { MoreStudiosPicker } from '@/components/platform-hub/MoreStudiosPicker'
 import { SidebarLink } from '@/components/platform-shell/SidebarLink'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
@@ -65,10 +66,12 @@ export interface StudioHomeHeroProps {
 type HeroBusyState = 'file' | 'url' | 'navigating' | null
 
 function StarterCardsGrid({
+  action,
   cards,
   heading,
   startPost,
 }: {
+  action?: React.ReactNode
   cards: HomeStarterCard[]
   heading: string
   startPost: () => void
@@ -76,7 +79,10 @@ function StarterCardsGrid({
   if (cards.length === 0) return null
   return (
     <div className="home-starters-scope w-full">
-      <h2 className="home-eyebrow">{heading}</h2>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="home-eyebrow">{heading}</h2>
+        {action}
+      </div>
       <ul className="home-starters">
         {cards.map((card) => {
           const content = (
@@ -372,12 +378,14 @@ function LaunchesHero({
 function StudioHero({
   canEdit,
   cards,
+  gated,
   paidPlan,
   roleNotice,
   startPost,
 }: {
   canEdit: boolean
   cards: HomeStarterCard[]
+  gated: (href: string) => string
   paidPlan: boolean
   roleNotice?: string | null
   startPost: () => void
@@ -642,7 +650,12 @@ function StudioHero({
         </div>
       ) : null}
 
-      <StarterCardsGrid cards={cards} heading="Start something new" startPost={startPost} />
+      <StarterCardsGrid
+        action={canEdit ? <MoreStudiosPicker gated={gated} /> : null}
+        cards={cards}
+        heading="Start something new"
+        startPost={startPost}
+      />
     </section>
   )
 }
@@ -699,6 +712,7 @@ export function StudioHomeHero({
     <StudioHero
       canEdit={canEdit}
       cards={cards}
+      gated={gated}
       paidPlan={paidPlan}
       roleNotice={roleNotice}
       startPost={startPost}

@@ -315,3 +315,87 @@ test('UX-5 consolidates presets/themes, enforces one canonical home per control,
   assert.match(timelineControls, /hasMotionContent\(motion\)/);
   assert.match(timelineControls, /emptyMotion\(\)/);
 });
+
+test('UX-7 inline crop/bg helper preserves undo history and updates active slide & linked mockups', async () => {
+  const { buildDerivedScreenshotName, commitProcessedScreenshot } = await import(
+    '../components/editor/tools/replace-main-screenshot'
+  );
+
+  assert.equal(buildDerivedScreenshotName('release-hero.png', 'cropped'), 'release-hero-cropped.png');
+  assert.equal(
+    buildDerivedScreenshotName('release-hero-cropped.png', 'cropped'),
+    'release-hero-cropped.png'
+  );
+  assert.equal(buildDerivedScreenshotName('photo.webp', 'cutout'), 'photo-cutout.png');
+  assert.equal(buildDerivedScreenshotName(null, 'cutout'), 'screenshot-cutout.png');
+
+  useImageStore.setState({
+    ...useImageStore.getInitialState(),
+    activeSlideId: 'slide-1',
+    imageName: 'dashboard.png',
+    slides: [{ duration: 3, id: 'slide-1', name: 'dashboard.png', src: 'blob:original-shot' }],
+    uploadedImageUrl: 'blob:original-shot',
+  });
+  useImageStore.temporal.getState().clear();
+
+  const next = commitProcessedScreenshot(
+    new Blob([new Uint8Array([137, 80, 78, 71])], { type: 'image/png' }),
+    'cropped'
+  );
+  assert.equal(next.name, 'dashboard-cropped.png');
+  assert.equal(useImageStore.getState().uploadedImageUrl, next.url);
+  assert.equal(useImageStore.getState().slides[0]?.src, next.url);
+
+  useImageStore.temporal.getState().undo();
+  assert.equal(useImageStore.getState().uploadedImageUrl, 'blob:original-shot');
+  assert.equal(useImageStore.getState().slides[0]?.src, 'blob:original-shot');
+});
+
+test('UX-7 retires dead legacy editors, wires inline editor tools, rationalizes /create, and aligns studio headers', () => {
+  const webRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+  const repoRoot = resolve(webRoot, '../../..');
+
+  // 1. ADR exists with shared header grammar and persistence contract.
+  const adrPath = resolve(repoRoot, 'docs/adr/editor-studio-consolidation.md');
+  assert.equal(existsSync(adrPath), true);
+  const adr = readFileSync(adrPath, 'utf8');
+  assert.match(adr, /StudioHeader\.tsx/);
+  assert.match(adr, /Cloud-Autosave \+ Local-Draft/i);
+
+  // 2. Confirmed dead legacy editors are deleted.
+  assert.equal(
+    existsSync(resolve(webRoot, 'components/store-screenshots/StoreScreenshotWorkspace.tsx')),
+    false
+  );
+  assert.equal(existsSync(resolve(webRoot, 'components/code-image/CodeImageEditor.tsx')), false);
+  assert.equal(
+    existsSync(resolve(webRoot, 'components/code-image/CodeImageEditorLoader.tsx')),
+    false
+  );
+
+  // 3. AdjustSection wires inline Crop & Background Removal.
+  const adjustSection = readFileSync(
+    resolve(webRoot, 'components/editor/sections/AdjustSection.tsx'),
+    'utf8'
+  );
+  assert.match(adjustSection, /InlineCropDialog/);
+  assert.match(adjustSection, /InlineRemoveBgButton/);
+
+  // 4. /create groups into Core Editors (including Video Studio) vs Quick Utilities.
+  const createPage = readFileSync(resolve(webRoot, 'app/[locale]/create/page.tsx'), 'utf8');
+  assert.match(createPage, /Core Editors/);
+  assert.match(createPage, /Quick Utilities/);
+  assert.match(createPage, /\/create\/video/);
+
+  // 5. All 5 secondary studio headers follow the shared 3-zone header contract.
+  for (const [relativePath, marker] of [
+    ['components/canvas-workspace/CanvasHeader.tsx', 'data-studio-header="canvas"'],
+    ['components/code-studio/CodeStudio.tsx', 'data-studio-header="code"'],
+    ['components/code-image/EditorShell.tsx', 'data-studio-header="tweet"'],
+    ['components/video-studio/VideoStudioApp.tsx', 'data-studio-header="video"'],
+    ['components/creative-sets/StorySetEditor.tsx', 'data-studio-header="story-set"'],
+  ] as const) {
+    const content = readFileSync(resolve(webRoot, relativePath), 'utf8');
+    assert.ok(content.includes(marker), `${relativePath} missing ${marker}`);
+  }
+});
