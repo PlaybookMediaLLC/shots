@@ -45,7 +45,7 @@ const SNIPPETS: readonly { label: string; value: Snippet }[] = [
 ]
 
 function errorMessage(error: unknown): string {
-  return error instanceof Error ? error.message : 'Publishing failed. Try again.'
+  return error instanceof Error ? error.message : 'Could not create the share link. Try again.'
 }
 
 async function copy(text: string, what: string) {
@@ -58,7 +58,7 @@ async function copy(text: string, what: string) {
 }
 
 /**
- * Publish the design at a link: the export uploads to the workspace, and the
+ * Create a share link for the design: the export uploads to the workspace, and the
  * link page previews as that image wherever it is pasted. Then copy the link
  * or an embed, check its preview, post it, or send it to Slack, Notion, or Figma.
  */
@@ -71,7 +71,7 @@ export function ShareDialog({
   defaultTitle?: string
   onOpenChange: (open: boolean) => void
   open: boolean
-  /** The design as the file to publish, rendered by the export pipeline. */
+  /** The design as the file to share, rendered by the export pipeline. */
   render: () => Promise<Blob>
 }) {
   const trpcClient = useTRPCClient()
@@ -160,8 +160,8 @@ export function ShareDialog({
             <DialogHeader>
               <DialogTitle>Share design</DialogTitle>
               <DialogDescription>
-                Publishes this design as an image at a link. Anyone you choose can open it; you can
-                revoke it any time.
+                Creates a shareable link to this design as an image. Anyone you choose can open it,
+                and you can revoke it any time.
               </DialogDescription>
             </DialogHeader>
             <div className="grid gap-2">
@@ -228,14 +228,14 @@ export function ShareDialog({
                 Cancel
               </Button>
               <Button disabled={pending} type="submit">
-                {pending ? 'Publishing…' : 'Publish link'}
+                {pending ? 'Creating link…' : 'Create share link'}
               </Button>
             </DialogFooter>
           </form>
         ) : (
           <div className="grid gap-5">
             <DialogHeader>
-              <DialogTitle>Published</DialogTitle>
+              <DialogTitle>Link ready</DialogTitle>
               <DialogDescription>
                 {SHARE_ACCESS_LABELS[link.access]}
                 {link.expiresAt ? `, until ${link.expiresAt.toLocaleString()}` : ''}.

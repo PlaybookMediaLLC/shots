@@ -203,13 +203,13 @@ export function AccountMenu({
                   className="rounded-md px-2 py-2 text-sm hover:bg-muted"
                   href="/settings/account"
                 >
-                  Profile
+                  Account
                 </Link>
                 <Link
                   className="rounded-md px-2 py-2 text-sm hover:bg-muted"
                   href="/settings/appearance"
                 >
-                  Preferences
+                  Appearance
                 </Link>
                 <Link className="rounded-md px-2 py-2 text-sm hover:bg-muted" href="/settings">
                   Settings
