@@ -592,12 +592,13 @@ function SlideDurationHandle({
 
 /* ─── Main Timeline Editor ───────────────────────────────────── */
 export function TimelineEditor() {
-  const { timeline, hasContent, showTimeline, toggleTimeline } = useImageStore(
+  const { timeline, hasContent, showTimeline, toggleTimeline, hasLegacyClips } = useImageStore(
     useShallow((state) => ({
       timeline: state.timeline,
       hasContent: hasCanvasContent(state) || state.slides.length > 0,
       showTimeline: state.showTimeline,
       toggleTimeline: state.toggleTimeline,
+      hasLegacyClips: state.animationClips.length > 0,
     }))
   );
   const motionRows = useImageStore((state) => motionRowCount(state.motion));
@@ -681,7 +682,7 @@ export function TimelineEditor() {
   const timelineWidth = trackContentWidth + TRACK_LABEL_WIDTH;
   const playheadPosition = (playhead / timeline.duration) * trackContentWidth + TRACK_LABEL_WIDTH;
   const playheadTimeLabel = formatTime(playhead);
-  const totalTrackHeight = 25 + 49 + motionRows * MOTION_ROW_HEIGHT + 57;
+  const totalTrackHeight = 25 + (hasLegacyClips ? 49 : 0) + motionRows * MOTION_ROW_HEIGHT + 57;
 
   const handleAddAnimation = () => {
     useEditorPanels.getState().showTab('motion');
@@ -716,10 +717,12 @@ export function TimelineEditor() {
             <div className="min-w-0 flex-1" aria-hidden />
           </div>
 
-          <div className="flex w-full border-b border-foreground/10">
-            <AnimationTrack width={timelineWidth} onAddAnimation={handleAddAnimation} />
-            <div className="min-w-0 flex-1" aria-hidden />
-          </div>
+          {hasLegacyClips ? (
+            <div className="flex w-full border-b border-foreground/10">
+              <AnimationTrack width={timelineWidth} onAddAnimation={handleAddAnimation} />
+              <div className="min-w-0 flex-1" aria-hidden />
+            </div>
+          ) : null}
 
           <MotionTracks
             duration={timeline.duration}

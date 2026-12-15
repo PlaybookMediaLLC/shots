@@ -98,8 +98,8 @@ test(
     await page.getByRole('button', { name: 'Design', exact: true }).click()
     await page.getByRole('button', { name: 'Elements', exact: true }).click()
     await page.getByRole('button', { name: 'Step badge', exact: true }).click()
-    await page.getByRole('button', { name: 'Stickers', exact: true }).click()
-    await expect(page.getByRole('button', { name: /2 overlays Manage depth/ })).toBeVisible()
+    await page.getByRole('button', { name: 'Assets & Stickers', exact: true }).click()
+    await expect(page.getByRole('button', { name: /2 layers Manage order/ })).toBeVisible()
     await page.getByRole('button', { name: 'Layers', exact: true }).click()
     const selected = page
       .getByRole('tabpanel', { name: 'Layers', exact: true })

@@ -7,13 +7,11 @@ import { useImageStore } from "@/lib/store";
 import { useShallow } from "zustand/react/shallow";
 import { cn } from "@/lib/utils";
 
-import { meshGradients } from "@/lib/constants/mesh-gradients";
 import { Button } from '@/components/ui/button'
 
 export function BackgroundEffectsSection() {
-  const { setBackgroundConfig, backgroundNoise, setBackgroundNoise, backgroundBlur, setBackgroundBlur, pattern, setPattern } = useImageStore(
+  const { backgroundNoise, setBackgroundNoise, backgroundBlur, setBackgroundBlur, pattern, setPattern } = useImageStore(
     useShallow((state) => ({
-      setBackgroundConfig: state.setBackgroundConfig,
       backgroundNoise: state.backgroundNoise,
       setBackgroundNoise: state.setBackgroundNoise,
       backgroundBlur: state.backgroundBlur,
@@ -26,36 +24,6 @@ export function BackgroundEffectsSection() {
   return (
     <SectionWrapper title="Background Effects" defaultOpen={false}>
       <div className="space-y-3">
-        {/* Mesh Gradients */}
-        <div>
-          <p className="text-[0.625rem] font-semibold uppercase tracking-widest text-muted-foreground mb-2">
-            Mesh Gradients
-          </p>
-          <div className="grid grid-cols-3 gap-1.5">
-            {Object.entries(meshGradients).map(([id, gradient]) => (
-              <Button variant="custom" size={null}
-                key={id}
-                onClick={() =>
-                  setBackgroundConfig({
-                    type: "gradient",
-                    value: `mesh:${id}`,
-                    opacity: 1,
-                  })
-                }
-                className={cn(
-                  "h-10 rounded-lg border transition-all duration-200 active:scale-[0.97]",
-                  "border-border/30 hover:border-border/60 hover:ring-1 hover:ring-primary/30"
-                )}
-                style={{
-                  background: gradient,
-                }}
-                aria-label={id.replace("mesh_", "")}
-                title={id.replace("mesh_", "")}
-              />
-            ))}
-          </div>
-        </div>
-
         <Slider
           value={[backgroundBlur]}
           onValueChange={(value) => setBackgroundBlur(value[0])}

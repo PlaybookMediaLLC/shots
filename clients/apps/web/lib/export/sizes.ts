@@ -51,29 +51,67 @@ export const exportTargetSchema = z.object({
 /** A target size. */
 export type ExportTarget = z.infer<typeof exportTargetSchema>
 
+/**
+ * Canonical platform labels shared across the canvas aspect-ratio picker,
+ * export presets section, and multi-size export picker so platform names
+ * stay consistent everywhere (e.g. "X post" instead of "Twitter" / "Tweet").
+ */
+export const PLATFORM_SIZE_LABELS = {
+  chromeWebStore: 'Chrome Web Store',
+  chromeWebStoreSmall: 'Chrome Web Store small',
+  instagramPortrait: 'Instagram portrait',
+  instagramSquare: 'Instagram square',
+  instagramStory: 'Instagram story',
+  openGraph: 'Open Graph',
+  pinterestPin: 'Pinterest pin',
+  xBanner: 'X banner',
+  xPost: 'X post',
+  youtubeBanner: 'YouTube banner',
+  youtubeThumbnail: 'YouTube thumbnail',
+  youtubeVideo: 'YouTube video',
+} as const
+
 /** The built-in target sizes, by platform. */
 export const EXPORT_SIZE_PRESETS: readonly ExportTarget[] = [
-  { group: 'social', height: 900, id: 'x-post', label: 'X post', width: 1600 },
+  { group: 'social', height: 900, id: 'x-post', label: PLATFORM_SIZE_LABELS.xPost, width: 1600 },
   { group: 'social', height: 627, id: 'linkedin-post', label: 'LinkedIn post', width: 1200 },
-  { group: 'social', height: 1080, id: 'instagram-square', label: 'Instagram square', width: 1080 },
+  {
+    group: 'social',
+    height: 1080,
+    id: 'instagram-square',
+    label: PLATFORM_SIZE_LABELS.instagramSquare,
+    width: 1080,
+  },
   {
     group: 'social',
     height: 1350,
     id: 'instagram-portrait',
-    label: 'Instagram portrait',
+    label: PLATFORM_SIZE_LABELS.instagramPortrait,
     width: 1080,
   },
-  { group: 'social', height: 1920, id: 'instagram-story', label: 'Instagram story', width: 1080 },
+  {
+    group: 'social',
+    height: 1920,
+    id: 'instagram-story',
+    label: PLATFORM_SIZE_LABELS.instagramStory,
+    width: 1080,
+  },
   { group: 'social', height: 630, id: 'facebook-post', label: 'Facebook post', width: 1200 },
-  { group: 'social', height: 1500, id: 'pinterest-pin', label: 'Pinterest pin', width: 1000 },
+  {
+    group: 'social',
+    height: 1500,
+    id: 'pinterest-pin',
+    label: PLATFORM_SIZE_LABELS.pinterestPin,
+    width: 1000,
+  },
   {
     group: 'social',
     height: 720,
     id: 'youtube-thumbnail',
-    label: 'YouTube thumbnail',
+    label: PLATFORM_SIZE_LABELS.youtubeThumbnail,
     width: 1280,
   },
-  { group: 'marketing', height: 630, id: 'open-graph', label: 'Open Graph', width: 1200 },
+  { group: 'marketing', height: 630, id: 'open-graph', label: PLATFORM_SIZE_LABELS.openGraph, width: 1200 },
   { group: 'marketing', height: 900, id: 'blog-hero', label: 'Blog hero', width: 1600 },
   {
     group: 'marketing',
@@ -95,14 +133,14 @@ export const EXPORT_SIZE_PRESETS: readonly ExportTarget[] = [
     group: 'app-store',
     height: 800,
     id: 'chrome-web-store',
-    label: 'Chrome Web Store',
+    label: PLATFORM_SIZE_LABELS.chromeWebStore,
     width: 1280,
   },
   {
     group: 'app-store',
     height: 400,
     id: 'chrome-web-store-small',
-    label: 'Chrome Web Store small',
+    label: PLATFORM_SIZE_LABELS.chromeWebStoreSmall,
     width: 640,
   },
 ]

@@ -1,10 +1,5 @@
 'use client';
 
-import { publicImageUrl } from '@/lib/assets/public-image'
-
-import { validateImageContents } from '@/lib/editor/import-images';
-import { toast } from 'sonner';
-
 import * as React from 'react';
 import { orderedLayerIds } from '@/lib/editor/layer-order';
 import { reorderLayer } from '@/lib/editor/use-layer-depth';
@@ -15,67 +10,27 @@ import { useEditorPanels } from '@/lib/store/editor-panels';
 import type { ImageOverlay, ImageOverlayTilt, ImageShadow } from '@/lib/store';
 import { SectionWrapper } from './SectionWrapper';
 import { cn } from '@/lib/utils';
-import { Slider } from '@/components/ui/slider'
-import { Switch } from '@/components/ui/switch'
+import { Slider } from '@/components/ui/slider';
+import { Switch } from '@/components/ui/switch';
 import { DEFAULT_OVERLAY_SHADOW, DEFAULT_OVERLAY_TILT } from '@/lib/overlay-style';
 import { getR2ImageUrl } from '@/lib/r2';
 import { isOverlayPath, overlayAssetLabel } from '@/lib/r2-overlays';
-import { TrashIcon as Delete02Icon } from '@phosphor-icons/react/dist/ssr/Trash'
-import { EyeIcon as ViewIcon } from '@phosphor-icons/react/dist/ssr/Eye'
-import { EyeSlashIcon as ViewOffSlashIcon } from '@phosphor-icons/react/dist/ssr/EyeSlash'
-import { ArrowUpIcon as ArrowUp01Icon } from '@phosphor-icons/react/dist/ssr/ArrowUp'
-import { ArrowDownIcon as ArrowDown01Icon } from '@phosphor-icons/react/dist/ssr/ArrowDown'
-import { UploadIcon as Upload04Icon } from '@phosphor-icons/react/dist/ssr/Upload'
-import { ArrowClockwiseIcon as RotateRight01Icon } from '@phosphor-icons/react/dist/ssr/ArrowClockwise'
-import { ArrowCounterClockwiseIcon as RotateLeft01Icon } from '@phosphor-icons/react/dist/ssr/ArrowCounterClockwise'
-import { ArrowsClockwiseIcon as RefreshIcon } from '@phosphor-icons/react/dist/ssr/ArrowsClockwise'
-import { ImageIcon as Image01Icon } from '@phosphor-icons/react/dist/ssr/Image'
-import { TextTIcon as TextIcon } from '@phosphor-icons/react/dist/ssr/TextT'
-import { NotePencilIcon as PencilEdit02Icon } from '@phosphor-icons/react/dist/ssr/NotePencil'
-import { DropHalfIcon as BlurIcon } from '@phosphor-icons/react/dist/ssr/DropHalf'
-import { StackIcon as LayersLogoIcon } from '@phosphor-icons/react/dist/ssr/Stack'
-import { SelectionForegroundIcon as LayerBringForwardIcon } from '@phosphor-icons/react/dist/ssr/SelectionForeground'
-import { SelectionBackgroundIcon as LayerSendBackwardIcon } from '@phosphor-icons/react/dist/ssr/SelectionBackground'
+import { TrashIcon as Delete02Icon } from '@phosphor-icons/react/dist/ssr/Trash';
+import { EyeIcon as ViewIcon } from '@phosphor-icons/react/dist/ssr/Eye';
+import { EyeSlashIcon as ViewOffSlashIcon } from '@phosphor-icons/react/dist/ssr/EyeSlash';
+import { ArrowClockwiseIcon as RotateRight01Icon } from '@phosphor-icons/react/dist/ssr/ArrowClockwise';
+import { ArrowCounterClockwiseIcon as RotateLeft01Icon } from '@phosphor-icons/react/dist/ssr/ArrowCounterClockwise';
+import { ArrowsClockwiseIcon as RefreshIcon } from '@phosphor-icons/react/dist/ssr/ArrowsClockwise';
+import { ImageIcon as Image01Icon } from '@phosphor-icons/react/dist/ssr/Image';
+import { TextTIcon as TextIcon } from '@phosphor-icons/react/dist/ssr/TextT';
+import { NotePencilIcon as PencilEdit02Icon } from '@phosphor-icons/react/dist/ssr/NotePencil';
+import { DropHalfIcon as BlurIcon } from '@phosphor-icons/react/dist/ssr/DropHalf';
+import { StackIcon as LayersLogoIcon } from '@phosphor-icons/react/dist/ssr/Stack';
 import { TargetIcon as Target01Icon } from '@phosphor-icons/react/dist/ssr/Target';
 import { ELEMENT_LABELS } from '@/components/editor/inspector/ElementInspector';
 import { ScreenLayerList } from '@/components/frames/panels/ScreenLayerList';
 import { isScreenScene } from '@/lib/frames/commands';
-import { Input } from '@/components/ui/input'
-import { Button } from '@/components/ui/button'
-
-// ── Local overlay assets ─────────────────────────────────────────────────────
-
-const LOCAL_OBJECT_ITEMS = [
-  publicImageUrl('/overlay/Sphere-Black_J0R1G4FTa.webp'),
-  publicImageUrl('/overlay/Cube Black.png'),
-  publicImageUrl('/overlay/Cube-Blue_5neS6XLEm.webp'),
-  publicImageUrl('/overlay/Cone-Black_MA6nEafnH.webp'),
-  publicImageUrl('/overlay/Cylinder-Black.webp'),
-  publicImageUrl('/overlay/Cuboid-Black.webp'),
-  publicImageUrl('/overlay/Hemisphere-Black.webp'),
-  publicImageUrl('/overlay/Icosahedron-Black.webp'),
-  publicImageUrl('/overlay/Pill-Black.webp'),
-  publicImageUrl('/overlay/Torus-Black.webp'),
-  publicImageUrl('/overlay/Torus-Knot-Black.webp'),
-  publicImageUrl('/overlay/Circle1-Blue_FcSXRpwI5.webp'),
-  publicImageUrl('/overlay/Circle2-Blue_dbyn-_NY_6.webp'),
-  publicImageUrl('/overlay/Circle3-Blue_QVRHMAzwt.webp'),
-  publicImageUrl('/overlay/Circle4-Blue_XuA_U_Gsl.webp'),
-  publicImageUrl('/overlay/Circle5-Blue_UO9IKLT23.webp'),
-  publicImageUrl('/overlay/Circle6-Blue_qRAqS7z5q.webp'),
-  publicImageUrl('/overlay/Circle7-Blue_ldTpkiWch.webp'),
-  publicImageUrl('/overlay/Circle8-Blue_Gu4BG_oiD.webp'),
-  publicImageUrl('/overlay/Circle9-Blue_xUeQSO_R4.webp'),
-  publicImageUrl('/overlay/Circle10-Blue_2-PyL3V8e.webp'),
-  publicImageUrl('/overlay/Circle11-Blue_Z6rqYW4kb.webp'),
-  publicImageUrl('/overlay/Circle12-Blue_xVHP9isTC.webp'),
-  publicImageUrl('/overlay/Circle13-Blue_WifYa5D9W.webp'),
-  publicImageUrl('/overlay/Circle14-Blue_Q6rPGEiJM.webp'),
-].map((assetPath, index) => ({
-  assetPath,
-  isSvg: assetPath.endsWith('.svg'),
-  label: overlayAssetLabel(assetPath) ?? `3D object ${index + 1}`,
-}));
+import { Button } from '@/components/ui/button';
 
 // ── Layer type helpers ───────────────────────────────────────────────────────
 
@@ -102,7 +57,6 @@ export function DepthSection() {
     selectedOverlayId,
     isMainImageSelected,
     setIsMainImageSelected,
-    addImageOverlay,
     updateImageOverlay,
     removeImageOverlay,
     updateTextOverlay,
@@ -120,7 +74,6 @@ export function DepthSection() {
       selectedOverlayId: state.selectedOverlayId,
       isMainImageSelected: state.isMainImageSelected,
       setIsMainImageSelected: state.setIsMainImageSelected,
-      addImageOverlay: state.addImageOverlay,
       updateImageOverlay: state.updateImageOverlay,
       removeImageOverlay: state.removeImageOverlay,
       updateTextOverlay: state.updateTextOverlay,
@@ -158,30 +111,25 @@ export function DepthSection() {
       useEditorPanels.getState().showTab('edit');
     }
   };
-  const fileInputRef = React.useRef<HTMLInputElement>(null);
-  const [failedAssets, setFailedAssets] = React.useState<Record<string, boolean>>({});
 
   // Build unified layer list (bottom to top: image overlays order, then text, then annotations, then blur)
   const layers = React.useMemo<LayerItem[]>(() => {
     const items: LayerItem[] = [];
 
-    // Image overlays (array order = z-order, first = bottom)
     imageOverlays.forEach((overlay, i) => {
       const isR2 = isOverlayPath(overlay.src) || (typeof overlay.src === 'string' && overlay.src.startsWith('overlays/'));
       const thumbSrc = isR2 && !overlay.isCustom ? getR2ImageUrl({ src: overlay.src }) : overlay.src;
-      // Derive a readable label from the filename
       const nameFromPath = overlayAssetLabel(overlay.src);
       items.push({
         id: overlay.id,
         type: 'image-overlay',
-        label: nameFromPath || (overlay.isCustom ? `Upload ${i + 1}` : `Overlay ${i + 1}`),
+        label: nameFromPath || `Sticker ${i + 1}`,
         isVisible: overlay.isVisible,
         thumbnailSrc: thumbSrc,
         layerPosition: overlay.layer || 'front',
       });
     });
 
-    // Text overlays
     textOverlays.forEach((text, i) => {
       items.push({
         id: text.id,
@@ -191,7 +139,6 @@ export function DepthSection() {
       });
     });
 
-    // Composition elements (array order = z-order)
     elements.forEach((element) => {
       items.push({
         id: element.id,
@@ -204,7 +151,6 @@ export function DepthSection() {
       });
     });
 
-    // Annotations
     annotations.forEach((ann, i) => {
       items.push({
         id: ann.id,
@@ -214,7 +160,6 @@ export function DepthSection() {
       });
     });
 
-    // Blur regions
     blurRegions.forEach((blur, i) => {
       items.push({
         id: blur.id,
@@ -224,60 +169,21 @@ export function DepthSection() {
       });
     });
 
-    if (hasScreens) mockups.forEach((screen, index) => items.push({ id: screen.id, type: 'screen', label: screen.screen.name || `Screen ${index + 1}`, isVisible: screen.isVisible, thumbnailSrc: screen.screen.src ?? undefined }));
+    if (hasScreens) {
+      mockups.forEach((screen, index) =>
+        items.push({
+          id: screen.id,
+          type: 'screen',
+          label: screen.screen.name || `Screen ${index + 1}`,
+          isVisible: screen.isVisible,
+          thumbnailSrc: screen.screen.src ?? undefined,
+        })
+      );
+    }
     const ids = orderedLayerIds({ ...useImageStore.getState(), layerOrder: order });
     return items.sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id));
   }, [imageOverlays, textOverlays, elements, annotations, blurRegions, hasScreens, mockups, order]);
 
-  // Handle file upload for custom overlay
-  const handleFileUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    e.target.value = '';
-    const error = await validateImageContents(file);
-    if (error) { toast.error(error); return; }
-
-    const blobUrl = URL.createObjectURL(file);
-    addImageOverlay({
-      src: blobUrl,
-      position: { x: 200 + Math.random() * 100, y: 200 + Math.random() * 100 },
-      size: 150,
-      rotation: 0,
-      opacity: 1,
-      flipX: false,
-      flipY: false,
-      isVisible: true,
-      isCustom: true,
-    });
-
-    // Reset input so same file can be re-uploaded
-    e.target.value = '';
-  };
-
-  // Handle adding an asset from the gallery (or retrying a failed thumbnail load)
-  const handleAddAsset = (assetPath: string) => {
-    if (failedAssets[assetPath]) {
-      setFailedAssets((prev) => {
-        const next = { ...prev };
-        delete next[assetPath];
-        return next;
-      });
-      return;
-    }
-    addImageOverlay({
-      src: assetPath,
-      position: { x: 250 + Math.random() * 60, y: 250 + Math.random() * 60 },
-      size: 150,
-      rotation: 0,
-      opacity: 1,
-      flipX: false,
-      flipY: false,
-      isVisible: true,
-      isCustom: false,
-    });
-  };
-
-  // Toggle visibility for any layer type
   const handleToggleVisibility = (layer: LayerItem) => {
     switch (layer.type) {
       case 'screen':
@@ -296,12 +202,10 @@ export function DepthSection() {
         updateAnnotation(layer.id, { isVisible: !layer.isVisible });
         break;
       case 'blur':
-        // BlurRegion doesn't have isVisible toggle in store, skip
         break;
     }
   };
 
-  // Remove any layer type
   const handleRemoveLayer = (layer: LayerItem) => {
     switch (layer.type) {
       case 'screen':
@@ -326,7 +230,6 @@ export function DepthSection() {
     if (selectedLayerId === layer.id) selectLayer(null);
   };
 
-  // Get icon for layer type
   const getLayerIcon = (type: LayerType) => {
     switch (type) {
       case 'screen':
@@ -361,7 +264,9 @@ export function DepthSection() {
           <div className="flex flex-col items-center gap-2 py-6 text-center">
             <LayersLogoIcon size={28} className="text-muted-foreground/50" />
             <p className="text-xs text-muted-foreground">
-              {hasScreens ? 'Your screenshots are listed under Screens above. Add text, elements or assets to create more layers.' : 'No layers yet. Add assets below or use the Edit tab.'}
+              {hasScreens
+                ? 'Your screenshots are listed under Screens above. Add text, elements, or stickers from Design.'
+                : 'No layers yet. Add text, elements, or stickers from the Design tab.'}
             </p>
           </div>
         ) : (
@@ -373,6 +278,7 @@ export function DepthSection() {
               return (
                 <div
                   key={layer.id}
+                  data-layer-row={layer.id}
                   className={cn(
                     'rounded-md transition-all duration-150',
                     isSelected && 'bg-foreground/[0.04]'
@@ -384,8 +290,10 @@ export function DepthSection() {
                     aria-pressed={isSelected}
                     onKeyDown={(event) => {
                       if (event.altKey && ['ArrowUp', 'ArrowDown'].includes(event.key)) {
-                        event.preventDefault(); event.stopPropagation();
-                        reorderLayer(layer.id, event.key === 'ArrowUp' ? 'up' : 'down'); return;
+                        event.preventDefault();
+                        event.stopPropagation();
+                        reorderLayer(layer.id, event.key === 'ArrowUp' ? 'up' : 'down');
+                        return;
                       }
                       if (event.target === event.currentTarget && (event.key === 'Enter' || event.key === ' ')) {
                         event.preventDefault();
@@ -432,7 +340,7 @@ export function DepthSection() {
                       </p>
                       <div className="flex items-center gap-1.5 mt-0.5">
                         <p className="text-[0.625rem] text-muted-foreground capitalize">
-                          {layer.type === 'image-overlay' ? 'Image' : layer.type === 'text-overlay' ? 'Text' : layer.type === 'annotation' ? 'Drawing' : layer.type.replace('-', ' ')}
+                          {layer.type === 'image-overlay' ? 'Sticker' : layer.type === 'text-overlay' ? 'Text' : layer.type === 'annotation' ? 'Markup' : layer.type.replace('-', ' ')}
                         </p>
                         {isImageOverlay && layer.layerPosition === 'back' && (
                           <span className="text-[0.5625rem] px-1 py-px rounded bg-foreground/[0.06] text-muted-foreground leading-none border border-foreground/10">
@@ -472,54 +380,12 @@ export function DepthSection() {
                     </div>
                   </div>
 
-                  <div className="flex gap-1 px-2.5 pb-2">
+                  <div className="flex gap-1 px-2.5 pb-2" data-layer-reorder-toolbar="true">
                     <Button aria-label={`Move ${layer.label} forward`} variant="ghost" size="sm" onClick={() => reorderLayer(layer.id, 'up')}>↑</Button>
                     <Button aria-label={`Move ${layer.label} backward`} variant="ghost" size="sm" onClick={() => reorderLayer(layer.id, 'down')}>↓</Button>
                     <Button variant="ghost" size="sm" onClick={() => reorderLayer(layer.id, 'top')}>Front</Button>
                     <Button variant="ghost" size="sm" onClick={() => reorderLayer(layer.id, 'bottom')}>Back</Button>
                   </div>
-                  {isSelected && isImageOverlay && (
-                    <div className="flex items-center gap-1 px-2.5 pb-2 pt-0.5">
-                      <Button variant="custom" size={null}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          reorderLayer(layer.id, 'up');
-                        }}
-                        className="flex items-center gap-1 px-2 py-1 rounded-md text-[0.625rem] font-medium text-muted-foreground hover:text-foreground hover:bg-foreground/[0.06] transition-colors border border-foreground/10"
-                        title="Move forward"
-                      >
-                        <ArrowUp01Icon size={12} />
-                      </Button>
-                      <Button variant="custom" size={null}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          reorderLayer(layer.id, 'down');
-                        }}
-                        className="flex items-center gap-1 px-2 py-1 rounded-md text-[0.625rem] font-medium text-muted-foreground hover:text-foreground hover:bg-foreground/[0.06] transition-colors border border-foreground/10"
-                        title="Move backward"
-                      >
-                        <ArrowDown01Icon size={12} />
-                      </Button>
-                      <Button variant="custom" size={null}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          const newLayer = layer.layerPosition === 'back' ? 'front' : 'back';
-                          updateImageOverlay(layer.id, { layer: newLayer });
-                        }}
-                        className={cn(
-                          'flex items-center gap-1 px-2 py-1 rounded-md text-[0.625rem] font-medium transition-colors border',
-                          layer.layerPosition === 'back'
-                            ? 'text-foreground border-foreground/20 bg-foreground/[0.08] hover:bg-foreground/[0.1]'
-                            : 'text-muted-foreground border-foreground/10 hover:text-foreground hover:bg-foreground/[0.06]'
-                        )}
-                        title={layer.layerPosition === 'back' ? 'Move to front' : 'Move behind image'}
-                      >
-                        {layer.layerPosition === 'back'
-                          ? <><LayerBringForwardIcon size={12} /> Front</>
-                          : <><LayerSendBackwardIcon size={12} /> Back</>}
-                      </Button>
-                    </div>
-                  )}
                 </div>
               );
             })}
@@ -556,67 +422,6 @@ export function DepthSection() {
             )}
           </div>
         )}
-      </SectionWrapper>
-
-      <SectionWrapper title="3D Objects" defaultOpen={layers.length === 0}>
-        <div className="space-y-3">
-          <Button variant="custom" size={null}
-            onClick={() => fileInputRef.current?.click()}
-            className="w-full flex items-center justify-center gap-2 py-2.5 rounded-md border border-dashed border-foreground/15 hover:border-foreground/30 hover:bg-foreground/[0.04] text-muted-foreground hover:text-foreground transition-all duration-150"
-          >
-            <Upload04Icon size={16} />
-            <span className="text-xs font-medium">Upload Image</span>
-          </Button>
-          <Input
-            ref={fileInputRef}
-            type="file"
-            accept="image/png,image/jpeg,image/webp"
-            onChange={handleFileUpload}
-            className="hidden"
-          />
-
-          <div className="grid grid-cols-3 gap-2 p-1">
-            {LOCAL_OBJECT_ITEMS.map(({ assetPath, isSvg, label }) => {
-              const url = getR2ImageUrl({ src: assetPath });
-              const failed = Boolean(failedAssets[assetPath]);
-              return (
-                <Button variant="custom" size={null}
-                  key={assetPath}
-                  aria-label={failed ? `${label} unavailable, click to retry` : `Add ${label}`}
-                  onClick={() => handleAddAsset(assetPath)}
-                  className={cn(
-                    'aspect-square rounded-md border border-foreground/10 bg-foreground/[0.04] hover:bg-foreground/[0.06] hover:border-foreground/20 transition-all duration-150 overflow-hidden p-2.5 group flex items-center justify-center',
-                    failed && 'border-destructive/30 bg-destructive/[0.04]'
-                  )}
-                  title={failed ? `${label} unavailable — click to retry` : `Add ${label}`}
-                  type="button"
-                >
-                  {failed ? (
-                    <span className="text-[0.625rem] leading-tight text-center text-muted-foreground px-0.5 line-clamp-2">
-                      {label}
-                    </span>
-                  ) : (
-                    <img
-                      src={url}
-                      crossOrigin="anonymous"
-                      alt=""
-                      decoding="async"
-                      draggable={false}
-                      loading="lazy"
-                      onError={() =>
-                        setFailedAssets((prev) => (prev[assetPath] ? prev : { ...prev, [assetPath]: true }))
-                      }
-                      className={cn(
-                        'w-full h-full object-contain group-hover:scale-110 transition-transform duration-150',
-                        isSvg && 'dark:invert dark:opacity-80'
-                      )}
-                    />
-                  )}
-                </Button>
-              );
-            })}
-          </div>
-        </div>
       </SectionWrapper>
     </div>
   );

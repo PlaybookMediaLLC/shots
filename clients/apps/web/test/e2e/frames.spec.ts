@@ -162,9 +162,12 @@ test('framed screenshots compose, preview, and export the same everywhere (Workf
   await deselect()
   await expect(framePanel.getByText('all 3 screens')).toBeVisible()
   const before = await thumbnail(bento)
-  // Choosing a frame kind browses its options; applying it frames the screens.
+  // Choosing a frame kind applies immediately with undo support.
   await framePanel.getByRole('button', { name: 'Browser frame' }).click()
-  await framePanel.getByRole('button', { exact: true, name: 'Apply browser frame' }).click()
+  await expect(stage.locator('[data-frame-box="browser"]')).toHaveCount(3)
+  await page.keyboard.press('ControlOrMeta+z')
+  await expect(stage.locator('[data-frame-box="browser"]')).toHaveCount(0)
+  await page.keyboard.press('ControlOrMeta+Shift+z')
   await expect(stage.locator('[data-frame-box="browser"]')).toHaveCount(3)
   await framePanel.getByRole('button', { exact: true, name: 'Light' }).click()
   await expect(stage.locator('[data-frame-box="browser"][data-tone="light"]')).toHaveCount(3)
