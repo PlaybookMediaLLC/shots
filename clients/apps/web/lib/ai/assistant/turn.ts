@@ -40,7 +40,10 @@ import {
   type AssistantProgress,
 } from '@/lib/api/contracts/ai'
 import { ASSISTANT_AI_RATE_LIMIT } from '@/lib/api/rate-limit-policy'
-import { describePage, type PageContext } from '@/lib/assistant/page-context'
+import {
+  describeUntrustedPageContext,
+  type PageContext,
+} from '@/lib/assistant/page-context'
 import { trimMessagesToBudget, trimSnapshots } from '@/lib/assistant/snapshots'
 import type { OrganizationAccess } from '@/lib/auth/access'
 import { accessAllows } from '@/lib/auth/permissions'
@@ -60,8 +63,73 @@ const MAX_STEPS = 6
 /** Maximum assistant steps within one user turn across client-tool round-trips. */
 const MAX_STEPS_PER_TURN = 16
 
+/** Wall-clock ceiling for one assistant turn (leaves headroom below route `maxDuration = 120`). */
+const ASSISTANT_TURN_DEADLINE_MS = 105_000
+
+const MAX_SANITIZE_DEPTH = 20
+
+/**
+ * Recursively strip `]]>openui:` protocol markers from every string leaf inside
+ * structured tool-result outputs (strings, arrays, and plain JSON objects).
+ */
+export function sanitizeToolOutputValue(value: unknown, depth = 0): unknown {
+  if (typeof value === 'string') return stripOpenUiProtocolForModel(value)
+  if (!value || typeof value !== 'object') return value
+  if (depth >= MAX_SANITIZE_DEPTH) return '[truncated]'
+  if (Array.isArray(value)) {
+    return value.map((entry) => sanitizeToolOutputValue(entry, depth + 1))
+  }
+  const next: Record<string, unknown> = {}
+  for (const [key, entry] of Object.entries(value)) {
+    next[stripOpenUiProtocolForModel(key)] = sanitizeToolOutputValue(entry, depth + 1)
+  }
+  return next
+}
+
+/**
+ * Strip `]]>openui:` markers from every message role (text strings, text parts,
+ * and nested JSON leaves inside tool-result outputs) before passing history to an LLM.
+ */
+export function sanitizeMessagesForModel(messages: readonly ModelMessage[]): ModelMessage[] {
+  return messages.map((message) => {
+    if (typeof message.content === 'string') {
+      return { ...message, content: stripOpenUiProtocolForModel(message.content) } as ModelMessage
+    }
+    if (Array.isArray(message.content)) {
+      const cleanedParts = message.content.map((part) => {
+        if (part && typeof part === 'object' && 'type' in part) {
+          if (part.type === 'text' && 'text' in part && typeof part.text === 'string') {
+            return { ...part, text: stripOpenUiProtocolForModel(part.text) }
+          }
+          if (
+            part.type === 'tool-result' &&
+            'output' in part &&
+            part.output &&
+            typeof part.output === 'object' &&
+            'value' in part.output
+          ) {
+            return {
+              ...part,
+              output: {
+                ...part.output,
+                value: sanitizeToolOutputValue(part.output.value),
+              },
+            }
+          }
+        }
+        return part
+      })
+      return { ...message, content: cleanedParts } as ModelMessage
+    }
+    return message
+  })
+}
+
 const BYOK_REQUIRED_MESSAGE =
   'Claude Sonnet 5.5 and Claude Opus 5.5 require your own OpenRouter API key. Add one in Settings → Models & usage.'
+
+const BYOK_PERMISSION_REQUIRED_MESSAGE =
+  'Workspace BYOK models require editor permissions. Switch to the default model or ask a workspace editor.'
 
 const BYOK_KEY_REJECTED_MESSAGE =
   'Your workspace OpenRouter API key was rejected or has insufficient credits. Check it in Settings → Models & usage.'
@@ -175,6 +243,9 @@ export async function runWorkspaceAssistantTurn(
     effectiveTier === 'fast' && effectiveEffort !== 'high' ? undefined : effectiveEffort
   const needsByok = tierRequiresApiKey(effectiveTier)
   if (needsByok) {
+    if (!accessAllows(access, 'artifact:edit')) {
+      throw new AssistantRefusal(BYOK_PERMISSION_REQUIRED_MESSAGE, 403)
+    }
     if (!workspace.workspace?.workspaceSettings?.hasAiProviderKey) {
       throw new AssistantRefusal(BYOK_REQUIRED_MESSAGE, 403)
     }
@@ -212,13 +283,26 @@ export async function runWorkspaceAssistantTurn(
   const hasSurfaceTools = activeClientTools.length > 0
   const activeSelection = selection ?? page.selection ?? null
 
-  const run = createToolRun({ access, audit: (event) => backend.appendAuditEvent(event), signal })
+  const deadlineController = new AbortController()
+  const deadlineTimer = setTimeout(() => {
+    deadlineController.abort(new DOMException('Assistant turn timed out.', 'TimeoutError'))
+  }, ASSISTANT_TURN_DEADLINE_MS)
+  deadlineTimer.unref?.()
+  const turnSignal = signal
+    ? AbortSignal.any([signal, deadlineController.signal])
+    : deadlineController.signal
+
+  const run = createToolRun({
+    access,
+    audit: (event) => backend.appendAuditEvent(event),
+    signal: turnSignal,
+  })
   // The page's own address is always offerable; the rest must come from a tool.
   const state: AssistantTurnState = { known: new Set([page.path]), links: [], posts: [] }
 
   const workspaceTools = workspaceAssistantTools(run, state)
   const tools = hasSurfaceTools
-    ? { ...workspaceTools, ...createEditorCopilotTools(activeClientTools) }
+    ? { ...workspaceTools, ...createEditorCopilotTools(activeClientTools, run) }
     : workspaceTools
 
   // Start voice, product, pinned context, and BYOK key lookup so they overlap with credit admission.
@@ -232,6 +316,7 @@ export async function runWorkspaceAssistantTurn(
 
   const executeTurn = async () => {
     const [voice, product, pinned, byokResult] = await contextPromise
+    turnSignal.throwIfAborted()
     const byokApiKey = byokResult.apiKey?.trim() || undefined
     if (needsByok && !byokApiKey) {
       throw new AssistantRefusal(BYOK_REQUIRED_MESSAGE, 403)
@@ -249,7 +334,7 @@ export async function runWorkspaceAssistantTurn(
       } else if (page.surface !== 'screenshot-editor' && page.surface !== 'canvas') {
         systemParts.push(SURFACE_COPILOT_INSTRUCTIONS)
       } else {
-        systemParts.push(EDITOR_COPILOT_INSTRUCTIONS + scopeInstructions(activeSelection))
+        systemParts.push(EDITOR_COPILOT_INSTRUCTIONS)
       }
     }
     const voiceBlock = voiceInstructions(voice)
@@ -260,60 +345,32 @@ export async function runWorkspaceAssistantTurn(
     if (instructionsBlock) systemParts.push(instructionsBlock)
     if (product) systemParts.push(product)
     if (pinned) systemParts.push(pinned)
-    systemParts.push(describePage(page))
+
+    // Client-supplied page metadata and selection travel strictly as untrusted
+    // user-role context, never inside the system prompt.
+    const scopeNote =
+      hasSurfaceTools &&
+      (page.surface === 'screenshot-editor' || page.surface === 'canvas')
+        ? scopeInstructions(activeSelection).trim()
+        : ''
+    const pageContextContent = [
+      describeUntrustedPageContext(page, activeSelection),
+      scopeNote,
+    ]
+      .filter(Boolean)
+      .join('\n')
 
     // Strip any ]]>openui: protocol markers from every role (string or structured parts) before LLM input.
-    const cleanedMessages = trimMessagesToBudget(trimSnapshots(messages)).map((message) => {
-      if (typeof message.content === 'string') {
-        return { ...message, content: stripOpenUiProtocolForModel(message.content) } as ModelMessage
-      }
-      if (Array.isArray(message.content)) {
-        const cleanedParts = message.content.map((part) => {
-          if (part && typeof part === 'object' && 'type' in part) {
-            if (part.type === 'text' && 'text' in part && typeof part.text === 'string') {
-              return { ...part, text: stripOpenUiProtocolForModel(part.text) }
-            }
-            if (
-              part.type === 'tool-result' &&
-              'output' in part &&
-              part.output &&
-              typeof part.output === 'object' &&
-              'value' in part.output &&
-              typeof part.output.value === 'string'
-            ) {
-              return {
-                ...part,
-                output: { ...part.output, value: stripOpenUiProtocolForModel(part.output.value) },
-              }
-            }
-          }
-          return part
-        })
-        return { ...message, content: cleanedParts } as ModelMessage
-      }
-      return message
-    })
-    const latestUserText = (() => {
-      const last = cleanedMessages.findLast((message) => message.role === 'user')
-      if (!last) return undefined
-      if (typeof last.content === 'string') return last.content
-      if (Array.isArray(last.content)) {
-        return last.content
-          .map((part) =>
-            part && typeof part === 'object' && 'text' in part && typeof part.text === 'string'
-              ? part.text
-              : ''
-          )
-          .filter(Boolean)
-          .join(' ')
-      }
-      return undefined
-    })()
+    const cleanedMessages = sanitizeMessagesForModel(trimMessagesToBudget(trimSnapshots(messages)))
+    const modelMessages: ModelMessage[] = [
+      { content: pageContextContent, role: 'user' },
+      ...cleanedMessages,
+    ]
 
     const started = Date.now()
     const result = streamText({
-      abortSignal: signal,
-      messages: cleanedMessages,
+      abortSignal: turnSignal,
+      messages: modelMessages,
       model: models.tieredModel(effectiveTier, providerEffort, byokApiKey),
       stopWhen: [stepCountIs(MAX_STEPS), isRunStopped(run)],
       system: systemParts.join('\n\n'),
@@ -338,9 +395,8 @@ export async function runWorkspaceAssistantTurn(
       ? await validateAndMaybeRepairOpenUiReply({
           allowExternalAutofix: !byokApiKey,
           reply: sanitizedText,
-          signal,
+          signal: turnSignal,
           surface: page.surface ?? 'none',
-          userPrompt: latestUserText,
         })
       : {
           autofixAttempted: false,
@@ -419,6 +475,7 @@ export async function runWorkspaceAssistantTurn(
     }
     throw error
   } finally {
+    clearTimeout(deadlineTimer)
     if (!scheduleAfterResponse(() => flushToolRun(run))) {
       await flushToolRun(run)
     }

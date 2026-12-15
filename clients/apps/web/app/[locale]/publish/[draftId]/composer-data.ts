@@ -62,8 +62,9 @@ export async function loadDraftComposer(
       organizationName: access.organization.name,
     },
     composer: {
-      // The page access already read the plan and the workspace settings.
-      aiEnabled: aiAllowed(access.hasPaidPlan, access.organization.workspaceSettings),
+      // Align with workspace:use (same gate as /api/ai/document and /api/v1/content-drafts/*)
+      // so Free workspaces with monthly AI credits can use Composer AI unless disabled in settings.
+      aiEnabled: aiAllowed(access.isWorkspaceOperational, access.organization.workspaceSettings),
       collabToken,
       collabUrl,
       draft: contentDraftSchema.parse(draft),

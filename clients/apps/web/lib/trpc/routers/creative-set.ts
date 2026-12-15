@@ -35,6 +35,7 @@ import { router } from '../init'
 import { tenantProcedure } from '../procedures'
 import { organizationProcedure } from '../procedures'
 import { allowAiAction } from './launch'
+import { getWorkspaceAiInstructions } from '@/lib/ai/assistant/product-context'
 import { withAiCredits } from '@/lib/ai/metering'
 import { suggestCopy } from '@/lib/ai/store-screenshots/copy'
 import { getWorkspaceVoice } from '@/lib/launch/store'
@@ -79,7 +80,10 @@ export const creativeSetRouter = router({
       if (!story || !output)
         throw new TRPCError({ code: 'NOT_FOUND', message: 'Story or format not found.' })
       await allowAiAction(ctx.access)
-      const voice = await getWorkspaceVoice(ctx.access)
+      const [voice, aiInstructions] = await Promise.all([
+        getWorkspaceVoice(ctx.access),
+        getWorkspaceAiInstructions(ctx.access),
+      ])
       const result = await withAiCredits(ctx.access, () =>
         suggestCopy(
           {
@@ -96,7 +100,8 @@ export const creativeSetRouter = router({
               },
             ],
           },
-          voice
+          voice,
+          aiInstructions
         )
       )
       const proposals = (

@@ -6,11 +6,13 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"net/url"
 	"regexp"
 	"sort"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/onboarding"
@@ -53,7 +55,11 @@ type Firmographics struct {
 	Size         string `json:"size,omitempty"`
 }
 
-var vendor = &http.Client{Timeout: 15 * time.Second}
+var (
+	vendor = &http.Client{Timeout: 15 * time.Second}
+	// exaVendor is shared across Exa searches so TLS/HTTP2 connections are pooled.
+	exaVendor = &http.Client{Timeout: 35 * time.Second}
+)
 
 // getJSON calls a fixed vendor host and decodes its JSON answer.
 func getJSON(ctx context.Context, client *http.Client, target string, headers map[string]string, out any) (int, error) {
@@ -414,8 +420,8 @@ func (e *Exa) search(ctx context.Context, query, domain string, schema map[strin
 	request.Header.Set("X-Api-Key", e.APIKey)
 	client := e.Client
 	if client == nil {
-		// Structured output adds synthesis time to the search.
-		client = &http.Client{Timeout: 30 * time.Second}
+		// Structured output adds synthesis time to the search; reuse pooled client.
+		client = exaVendor
 	}
 	response, err := client.Do(request)
 	if err != nil {
@@ -468,64 +474,119 @@ func (e *Exa) Enrich(ctx context.Context, subject Subject) ([]Result, error) {
 	name := firstNonEmpty(subject.Name, subject.Domain)
 	about := fmt.Sprintf("%s (%s)", name, subject.Homepage)
 
-	var rivals struct {
-		Competitors []struct {
-			Name   string `json:"name"`
-			Reason string `json:"reason"`
-			URL    string `json:"url"`
-		} `json:"competitors"`
+	type slot struct {
+		result     *Result
+		costMicros int64
+		err        error
 	}
-	answer, err := e.search(ctx, "Alternatives and competitors to "+about, subject.Domain, competitorsSchema, &rivals)
-	if err != nil {
-		return nil, err
-	}
-	competitors := []Snippet{}
-	for _, rival := range rivals.Competitors {
-		parsed, err := url.Parse(rival.URL)
-		if strings.TrimSpace(rival.Name) == "" || (rival.URL != "" && (err != nil || (parsed.Scheme != "https" && parsed.Scheme != "http") || Domain(rival.URL) == subject.Domain)) {
-			continue
-		}
-		competitors = append(competitors, Snippet{Text: clampSnippet(rival.Reason), Title: clampSnippet(rival.Name), URL: rival.URL})
-	}
-	results := []Result{{Confidence: answer.confidence(), CostMicros: micros(answer.CostDollars.Total), Field: FieldCompetitors,
-		SourceURL: answer.cite("competitors"), Value: competitors}}
+	var slots [3]slot
+	var wg sync.WaitGroup
 
-	var voice struct {
-		Channels   []string `json:"channels"`
-		Complaints []string `json:"complaints"`
-		Praise     []string `json:"praise"`
-	}
-	answer, err = e.search(ctx, "What customers say about "+about+": reviews, praise, complaints, and where they discuss it", subject.Domain, voiceSchema, &voice)
-	if err != nil {
-		return nil, err
-	}
-	mentions := []Snippet{}
-	for _, group := range []struct {
-		items []string
-		path  string
-		title string
-	}{{voice.Praise, "praise", "Customers like"}, {voice.Complaints, "complaints", "Customers complain"}, {voice.Channels, "channels", "Discussed on"}} {
-		for _, item := range group.items[:min(len(group.items), 6)] {
-			if item = clampSnippet(item); item != "" {
-				mentions = append(mentions, Snippet{Text: item, Title: group.title, URL: answer.cite(group.path)})
+	// Run all three Exa structured searches concurrently so wall time is bounded
+	// by the slowest single call and partial results/costs are preserved on failure.
+	wg.Add(3)
+	go func() {
+		defer wg.Done()
+		var rivals struct {
+			Competitors []struct {
+				Name   string `json:"name"`
+				Reason string `json:"reason"`
+				URL    string `json:"url"`
+			} `json:"competitors"`
+		}
+		answer, err := e.search(ctx, "Alternatives and competitors to "+about, subject.Domain, competitorsSchema, &rivals)
+		cost := micros(answer.CostDollars.Total)
+		if err != nil {
+			slots[0] = slot{costMicros: cost, err: err}
+			return
+		}
+		competitors := []Snippet{}
+		for _, rival := range rivals.Competitors {
+			parsed, parseErr := url.Parse(rival.URL)
+			if strings.TrimSpace(rival.Name) == "" || (rival.URL != "" && (parseErr != nil || (parsed.Scheme != "https" && parsed.Scheme != "http") || Domain(rival.URL) == subject.Domain)) {
+				continue
+			}
+			competitors = append(competitors, Snippet{Text: clampSnippet(rival.Reason), Title: clampSnippet(rival.Name), URL: rival.URL})
+		}
+		res := Result{Confidence: answer.confidence(), CostMicros: cost, Field: FieldCompetitors,
+			SourceURL: answer.cite("competitors"), Value: competitors}
+		slots[0] = slot{result: &res, costMicros: cost}
+	}()
+
+	go func() {
+		defer wg.Done()
+		var voice struct {
+			Channels   []string `json:"channels"`
+			Complaints []string `json:"complaints"`
+			Praise     []string `json:"praise"`
+		}
+		answer, err := e.search(ctx, "What customers say about "+about+": reviews, praise, complaints, and where they discuss it", subject.Domain, voiceSchema, &voice)
+		cost := micros(answer.CostDollars.Total)
+		if err != nil {
+			slots[1] = slot{costMicros: cost, err: err}
+			return
+		}
+		mentions := []Snippet{}
+		for _, group := range []struct {
+			items []string
+			path  string
+			title string
+		}{{voice.Praise, "praise", "Customers like"}, {voice.Complaints, "complaints", "Customers complain"}, {voice.Channels, "channels", "Discussed on"}} {
+			for _, item := range group.items[:min(len(group.items), 6)] {
+				if item = clampSnippet(item); item != "" {
+					mentions = append(mentions, Snippet{Text: item, Title: group.title, URL: answer.cite(group.path)})
+				}
+			}
+		}
+		res := Result{Confidence: min(answer.confidence(), 0.5), CostMicros: cost, Field: FieldMentions,
+			SourceURL: answer.cite(""), Value: mentions}
+		slots[1] = slot{result: &res, costMicros: cost}
+	}()
+
+	go func() {
+		defer wg.Done()
+		var facts Firmographics
+		answer, err := e.search(ctx, "Company profile of "+about+": headcount, industry, total funding raised, latest funding stage, headquarters, founding year", "",
+			firmographicsSchema, &facts)
+		cost := micros(answer.CostDollars.Total)
+		if err != nil {
+			slots[2] = slot{costMicros: cost, err: err}
+			return
+		}
+		if facts == (Firmographics{}) {
+			slots[2] = slot{costMicros: cost}
+			return
+		}
+		facts = Firmographics{Employees: facts.Employees, Founded: clampSnippet(facts.Founded), FundingStage: clampSnippet(facts.FundingStage),
+			FundingTotal: facts.FundingTotal, Headquarters: clampSnippet(facts.Headquarters), Industry: clampSnippet(facts.Industry), Size: clampSnippet(facts.Size)}
+		res := Result{Confidence: answer.confidence(), CostMicros: cost, Field: FieldFirmographics,
+			SourceURL: answer.cite(""), Value: facts}
+		slots[2] = slot{result: &res, costMicros: cost}
+	}()
+
+	wg.Wait()
+
+	var results []Result
+	var unattachedCost int64
+	var firstErr error
+	for _, s := range slots {
+		if s.result != nil {
+			results = append(results, *s.result)
+		} else {
+			unattachedCost += s.costMicros
+			if s.err != nil && firstErr == nil {
+				firstErr = s.err
 			}
 		}
 	}
-	results = append(results, Result{Confidence: min(answer.confidence(), 0.5), CostMicros: micros(answer.CostDollars.Total), Field: FieldMentions,
-		SourceURL: answer.cite(""), Value: mentions})
-
-	var facts Firmographics
-	answer, err = e.search(ctx, "Company profile of "+about+": headcount, industry, total funding raised, latest funding stage, headquarters, founding year", "",
-		firmographicsSchema, &facts)
-	switch {
-	case err == nil && facts != (Firmographics{}):
-		facts = Firmographics{Employees: facts.Employees, Founded: clampSnippet(facts.Founded), FundingStage: clampSnippet(facts.FundingStage),
-			FundingTotal: facts.FundingTotal, Headquarters: clampSnippet(facts.Headquarters), Industry: clampSnippet(facts.Industry), Size: clampSnippet(facts.Size)}
-		results = append(results, Result{Confidence: answer.confidence(), CostMicros: micros(answer.CostDollars.Total), Field: FieldFirmographics,
-			SourceURL: answer.cite(""), Value: facts})
-	case answer.CostDollars.Total > 0:
-		// Nothing usable came back, but the call still cost something.
-		results[1].CostMicros += micros(answer.CostDollars.Total)
+	if len(results) == 0 {
+		return nil, firstErr
+	}
+	if firstErr != nil {
+		slog.Warn("exa partial enrichment failure", "error", firstErr, "returned", len(results))
+	}
+	if unattachedCost > 0 {
+		results[len(results)-1].CostMicros += unattachedCost
 	}
 	return results, nil
 }

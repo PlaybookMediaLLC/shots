@@ -422,7 +422,7 @@ type UpdateWorkspaceAISettingsInput struct {
 }
 
 func validAIProviderAPIKey(key string) bool {
-	if len(key) < 16 || len(key) > 512 {
+	if !strings.HasPrefix(key, "sk-or-") || len(key) < 16 || len(key) > 512 {
 		return false
 	}
 	for i := 0; i < len(key); i++ {
@@ -431,6 +431,35 @@ func validAIProviderAPIKey(key string) bool {
 		}
 	}
 	return true
+}
+
+func (c *Configuration) workspaceAISealKey() []byte {
+	if len(c.aiKey) == 32 {
+		return c.aiKey
+	}
+	return c.webhookKey
+}
+
+func (c *Configuration) openWorkspaceAIKeyWithFallback(organizationID, sealed string) (string, error) {
+	candidates := [][]byte{c.aiKey, c.aiKeyPrevious, c.webhookKey}
+	tried := 0
+	for _, key := range candidates {
+		if len(key) != 32 {
+			continue
+		}
+		tried++
+		plain, err := openWorkspaceAIKey(key, organizationID, sealed)
+		if err == nil {
+			return plain, nil
+		}
+		if !errors.Is(err, ErrAIKeyDecryptionFailed) {
+			return "", err
+		}
+	}
+	if tried == 0 {
+		return "", ErrAIKeyEncryptionUnavailable
+	}
+	return "", ErrAIKeyDecryptionFailed
 }
 
 func formatAPIKeyHint(apiKey string) string {
@@ -580,7 +609,7 @@ func (c *Configuration) UpdateWorkspaceAISettings(ctx context.Context, actor Act
 			if !validAIProviderAPIKey(trimmed) {
 				return nil, invalid("Enter a valid OpenRouter API key.")
 			}
-			sealed, err := sealWorkspaceAIKey(c.webhookKey, org.ID, trimmed)
+			sealed, err := sealWorkspaceAIKey(c.workspaceAISealKey(), org.ID, trimmed)
 			if err != nil {
 				return nil, err
 			}
@@ -639,10 +668,16 @@ func (c *Configuration) GetWorkspaceAIProviderKey(ctx context.Context, actor Act
 	if !actor.IsSession() {
 		return nil, publishing.ErrForbidden
 	}
-	if err := c.AuthorizeRead(ctx, actor); err != nil {
+	if err := c.authorizeRoles(ctx, actor, launchEditRoles...); err != nil {
 		return nil, err
 	}
 	if err := requireNotDenied(ctx, c.client, actor, "workspace:read"); err != nil {
+		return nil, err
+	}
+	if err := requireNotDenied(ctx, c.client, actor, "artifact:edit"); err != nil {
+		return nil, err
+	}
+	if err := c.requireWorkspaceFeature(ctx, actor.OrganizationID, "workspace:use"); err != nil {
 		return nil, err
 	}
 	settings, err := c.client.WorkspaceSettings.Query().
@@ -661,8 +696,11 @@ func (c *Configuration) GetWorkspaceAIProviderKey(ctx context.Context, actor Act
 	if settings.AiProviderKeyEncrypted == nil || *settings.AiProviderKeyEncrypted == "" {
 		return nil, nil
 	}
-	plain, err := openWorkspaceAIKey(c.webhookKey, actor.OrganizationID, *settings.AiProviderKeyEncrypted)
+	plain, err := c.openWorkspaceAIKeyWithFallback(actor.OrganizationID, *settings.AiProviderKeyEncrypted)
 	if err != nil {
+		return nil, err
+	}
+	if err := c.appendAudit(ctx, actor, "product.workspace_ai_provider_key_accessed", "organization", actor.OrganizationID, nil); err != nil {
 		return nil, err
 	}
 	return &plain, nil

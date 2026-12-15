@@ -55,19 +55,24 @@ OPTIONAL_SOCIAL_SECRETS = (
     # The workspaces, such as an app reviewer's, that can still connect them.
     "PLATFORM_SOCIAL_HIDDEN_PROVIDER_WORKSPACES",
 )
-# The onboarding agent's model and enrichment (docs/rfcs/032); without them it
+# The onboarding agent's model and enrichment (docs/rfcs/034); without them it
 # drafts from page metadata and skips Exa.
 OPTIONAL_TENANT_SECRETS = (
     "OPENROUTER_API_KEY", "PLATFORM_ENRICHMENT_EXA_API_KEY",
+    "PLATFORM_AI_MODEL_FAST", "PLATFORM_AI_MODEL_DRAFTING",
+    "PLATFORM_AI_MODEL_DEEP", "PLATFORM_AI_MODEL_NANO",
+    "PLATFORM_AI_KEY_ENCRYPTION_KEY", "PLATFORM_AI_KEY_ENCRYPTION_KEY_PREVIOUS",
     "PLATFORM_NOTIFICATION_ENCRYPTION_KEY", "SLACK_CLIENT_ID", "SLACK_CLIENT_SECRET",
     "PLATFORM_SLACK_CALLBACK_URL", "INTEGRATION_ENCRYPTION_KEY",
-    # Outbound webhooks (docs/rfcs/043); without it the API answers 503.
+    # Outbound webhooks (docs/rfcs/024); without it the API answers 503.
     "PLATFORM_WEBHOOK_ENCRYPTION_KEY",
     # Authenticated capture; without all three it stays off. The token is separate
     # from the design renderer's and never reaches the web.
     "PLATFORM_CAPTURE_CDP_URL", "PLATFORM_CAPTURE_CDP_TOKEN", "PLATFORM_CAPTURE_STATE_KEY",
     "PLATFORM_CAPTURE_STATE_KEY_PREVIOUS", "PLATFORM_CAPTURE_STATE_MAX_AGE",
     "PLATFORM_CAPTURE_TENANT_CONCURRENCY", "PLATFORM_CAPTURE_GLOBAL_CONCURRENCY",
+    "PLATFORM_CAPTURE_AGENT_URL", "PLATFORM_CAPTURE_AGENT_TOKEN",
+    "PLATFORM_CAPTURE_DEFAULT_RUNTIME", "PLATFORM_CAPTURE_BROWSERBASE_API_URL",
     # Unattended first-factor email sign-in (RFC 007A).
     "PLATFORM_CAPTURE_EMAIL_AUTH_ENABLED", "PLATFORM_CAPTURE_EMAIL_AUTH_AUTO_RECONNECT",
     "PLATFORM_CAPTURE_RESEND_DOMAIN", "PLATFORM_CAPTURE_RESEND_WEBHOOK_SECRET",
@@ -77,6 +82,9 @@ OPTIONAL_TENANT_SECRETS = (
     "PLATFORM_CAPTURE_AWS_KMS_KEY_ID", "PLATFORM_CAPTURE_AWS_KMS_REGION",
     "PLATFORM_CAPTURE_AWS_ACCESS_KEY_ID", "PLATFORM_CAPTURE_AWS_SECRET_ACCESS_KEY",
     "PLATFORM_CAPTURE_BROWSERBASE_API_KEY", "PLATFORM_CAPTURE_BROWSERBASE_PROJECT_ID",
+    # MCP OAuth DCR verified redirect domains & OpenAI Apps domain verification challenge.
+    "DCR_VERIFIED_DOMAINS",
+    "OPENAI_APP_CHALLENGE",
     "NANGO_API_KEY",
     # Dante DocSync (two-way Notion & Google Drive/Docs): strictly backend-owned
     # to keep Next.js outside the Google CASA Tier 2 assessment boundary.
@@ -153,6 +161,9 @@ def configure_publishing_api(backend, web, token, direct_enabled=False):
     set_secret_env(backend["envs"], "TENANT_PUBLISHING_SERVICE_TOKEN", token)
     set_env(backend["envs"], "TENANT_PUBLISHING_DIRECT_PROVIDER", "true" if direct_enabled else "false")
     set_env(backend["envs"], "CLIENT_IP_SOURCE", "digitalocean")
+    # Ensure both the Go API and Temporal worker processes run with production guards active.
+    set_env(backend["envs"], "NODE_ENV", "production")
+    set_env(backend["envs"], "TENANT_NODE_ENV", "production")
     if direct_enabled:
         social = {item["key"]: item for item in backend["envs"]}
         for key in ("SOCIAL_PRIVATE_MEDIA", "STORAGE_PROVIDER", "CLOUDFLARE_ACCOUNT_ID",

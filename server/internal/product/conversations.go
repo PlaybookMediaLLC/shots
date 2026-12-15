@@ -402,9 +402,10 @@ func (c *Configuration) AppendConversationMessage(ctx context.Context, actor Act
 			return nil, launchNotFound("Run")
 		}
 	}
+	content := redactSecretText(input.Content)
 	now := time.Now().UTC()
 	create := tx.ConversationMessage.Create().SetID(cuid.New()).SetOrganizationID(actor.OrganizationID).SetConversationID(id).
-		SetRole(role).SetKind(kind).SetContent(input.Content).SetNillableLaunchRunID(input.LaunchRunID).
+		SetRole(role).SetKind(kind).SetContent(content).SetNillableLaunchRunID(input.LaunchRunID).
 		SetNillableToolName(input.ToolName).SetCreatedAt(now)
 	if metadata != nil {
 		create.SetMetadata(metadata)

@@ -6,11 +6,14 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"image"
 	"image/jpeg"
 	_ "image/png"
+	"log/slog"
 	"math"
 	"strings"
+	"sync"
 	"time"
 	"unicode/utf8"
 
@@ -80,9 +83,39 @@ var captureVisionSchema = mustAutomationJSON(map[string]any{
 	},
 })
 
+// captureNavigationState shares reservation and credit state between an
+// external sidecar attempt and its built-in CDP fallback for one capture run so
+// fallback never double-increments NavigationAttempts or double-charges credits.
+type captureNavigationState struct {
+	mu               sync.Mutex
+	externalReserved bool
+	externalCharged  int
+}
+
+func (s *captureNavigationState) markExternalReserved(credits int) {
+	if s == nil {
+		return
+	}
+	s.mu.Lock()
+	s.externalReserved = true
+	s.externalCharged += credits
+	s.mu.Unlock()
+}
+
+func (s *captureNavigationState) consumeExternalReservation() (reserved bool, charged int) {
+	if s == nil {
+		return false, 0
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	reserved, charged = s.externalReserved, s.externalCharged
+	s.externalCharged = 0
+	return reserved, charged
+}
+
 // captureNavigator uses the same model, plan check and meter as release copy.
 // Reserve at most three model attempts durably, including interrupted calls.
-func (c *Configuration) captureNavigator(claim *captureClaim, navigation *browser.Navigation) browser.NextNavigationAction {
+func (c *Configuration) captureNavigator(claim *captureClaim, navigation *browser.Navigation, state *captureNavigationState) browser.NextNavigationAction {
 	if navigation == nil || c.automationModel == nil || c.meter == nil {
 		return nil
 	}
@@ -92,6 +125,17 @@ func (c *Configuration) captureNavigator(claim *captureClaim, navigation *browse
 	return func(ctx context.Context, observation browser.NavigationObservation) (browser.NavigationChoice, error) {
 		ctx = ensureOrgViewer(ctx, org)
 		var choice browser.NavigationChoice
+		enabled, err := c.AIAgentEnabled(ctx, org)
+		if err != nil {
+			return choice, &browser.Failure{Code: browser.NavigationUnavailable}
+		}
+		if !enabled {
+			return choice, &browser.Failure{Code: browser.NavigationUnconfigured}
+		}
+		if extReserved, extCharged := state.consumeExternalReservation(); extReserved {
+			started = true
+			remaining -= extCharged
+		}
 		if remaining <= 0 {
 			return choice, &browser.Failure{Code: browser.NavigationBudget}
 		}
@@ -141,13 +185,20 @@ func (c *Configuration) captureNavigator(claim *captureClaim, navigation *browse
 
 // reserveExternalNavigation enforces the same 3-attempt cap and credit metering
 // when AgentRunner delegates an AI-navigated capture to an external sidecar.
-func (c *Configuration) reserveExternalNavigation(claim *captureClaim, navigation *browser.Navigation) func(context.Context) error {
+func (c *Configuration) reserveExternalNavigation(claim *captureClaim, navigation *browser.Navigation, state *captureNavigationState) func(context.Context) error {
 	if navigation == nil {
 		return nil
 	}
 	org := claim.job.OrganizationID
 	return func(ctx context.Context) error {
 		ctx = ensureOrgViewer(ctx, org)
+		enabled, err := c.AIAgentEnabled(ctx, org)
+		if err != nil {
+			return &browser.Failure{Code: browser.NavigationUnavailable}
+		}
+		if !enabled {
+			return &browser.Failure{Code: browser.NavigationUnconfigured}
+		}
 		if c.meter == nil {
 			return &browser.Failure{Code: browser.NavigationUnconfigured}
 		}
@@ -168,6 +219,7 @@ func (c *Configuration) reserveExternalNavigation(claim *captureClaim, navigatio
 		if chargeErr != nil {
 			return &browser.Failure{Code: browser.NavigationBudget}
 		}
+		state.markExternalReserved(1)
 		return nil
 	}
 }
@@ -232,10 +284,12 @@ func runVisionVerification(ctx context.Context, model AutomationModel, objective
 	if err != nil {
 		return platformai.Usage{}, nil, nil, &browser.Failure{Code: browser.ImageInvalid}
 	}
-	payload, _ := json.Marshal(struct {
-		Objective string `json:"objective"`
-		Change    string `json:"untrustedReleaseChange,omitempty"`
-	}{Objective: objective, Change: change})
+	safeObjective := strings.ReplaceAll(strings.TrimSpace(objective), "<", "‹")
+	safeChange := strings.ReplaceAll(strings.TrimSpace(change), "<", "‹")
+	prompt := fmt.Sprintf("<objective trust=\"trusted\">\n%s\n</objective>", safeObjective)
+	if safeChange != "" {
+		prompt += fmt.Sprintf("\n\n<untrustedReleaseChange trust=\"untrusted\">\n%s\n</untrustedReleaseChange>", safeChange)
+	}
 	var reply struct {
 		Verified bool            `json:"verified"`
 		Reason   string          `json:"reason"`
@@ -246,7 +300,7 @@ func runVisionVerification(ctx context.Context, model AutomationModel, objective
 	usage, callErr := model.Structured(visionCtx, platformai.Request{
 		Role:       platformai.RoleFast,
 		System:     captureVisionInstructions,
-		Prompt:     string(payload),
+		Prompt:     prompt,
 		Images:     []platformai.ImageInput{{MediaType: mime, Base64: encoded}},
 		Schema:     captureVisionSchema,
 		SchemaName: "capture_vision_verify",
@@ -299,6 +353,13 @@ func (c *Configuration) verifyCaptureWithVision(ctx context.Context, claim *capt
 		return nil, nil, &browser.Failure{Code: browser.NavigationUnconfigured}
 	}
 	org := claim.job.OrganizationID
+	enabled, err := c.AIAgentEnabled(ctx, org)
+	if err != nil {
+		return nil, nil, &browser.Failure{Code: browser.NavigationUnavailable}
+	}
+	if !enabled {
+		return nil, nil, &browser.Failure{Code: browser.NavigationUnconfigured}
+	}
 	if err := c.requireCredits(ctx, org, 1); err != nil {
 		return nil, nil, &browser.Failure{Code: browser.NavigationBudget}
 	}
@@ -312,7 +373,7 @@ func (c *Configuration) verifyCaptureWithVision(ctx context.Context, claim *capt
 		chargeCtx, chargeCancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
 		_, chargeErr := c.chargeAutomationCredits(chargeCtx, org, credits)
 		chargeCancel()
-		if chargeErr != nil {
+		if chargeErr != nil && !errors.Is(chargeErr, ErrQuotaExceeded) {
 			var bf *browser.Failure
 			if errors.As(verifyErr, &bf) && bf.Code == browser.ForbiddenView {
 				return nil, rubric, verifyErr
@@ -338,6 +399,7 @@ type ProposedCaptureRecipe struct {
 	Name       string         `json:"name"`
 	Definition browser.Recipe `json:"definition"`
 	Reasoning  string         `json:"reasoning"`
+	Degraded   bool           `json:"degraded,omitempty"`
 }
 
 const proposeRecipeInstructions = `Turn a user's plain-English screenshot request into a zero-config, AI-driven capture recipe for their signed-in app.
@@ -477,11 +539,73 @@ func buildProposedRecipe(prompt, fallbackPath string, routes []map[string]string
 	}
 }
 
+const captureProposePerOrgHour = 30
+
+func (c *Configuration) checkCaptureProposeRateLimit(ctx context.Context, orgID string) error {
+	if c.quota == nil {
+		return nil
+	}
+	count, err := c.quota.Increment(ctx, "capture-propose:"+orgID, 1, time.Hour)
+	if err != nil {
+		return ErrRateLimited
+	}
+	if count > captureProposePerOrgHour {
+		return &QuotaExceededError{Limit: captureProposePerOrgHour, Quota: "capture:propose:hourly", ResetAt: time.Now().UTC().Add(time.Hour)}
+	}
+	return nil
+}
+
+func proposeCaptureRecipeWithModel(
+	ctx context.Context,
+	model AutomationModel,
+	reqBody []byte,
+	charge func(ctx context.Context, credits int) error,
+) (*proposedRecipeReply, error) {
+	var parsed proposedRecipeReply
+	modelCtx, cancel := context.WithTimeout(ctx, 15*time.Second)
+	usage, callErr := model.Structured(modelCtx, platformai.Request{
+		Role:       platformai.RoleFast,
+		System:     proposeRecipeInstructions,
+		Prompt:     string(reqBody),
+		Schema:     proposeRecipeSchema,
+		SchemaName: "propose_capture_recipe",
+		MaxTokens:  1024,
+	}, &parsed)
+	cancel()
+	if math.IsNaN(usage.CostUSD) || math.IsInf(usage.CostUSD, 0) || usage.CostUSD < 0 {
+		usage.CostUSD = 0
+	}
+	if usage.Tokens() > 0 || callErr == nil {
+		chargeCtx, chargeCancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+		chargeErr := charge(chargeCtx, creditsFor(usage, 1))
+		chargeCancel()
+		if chargeErr != nil && !errors.Is(chargeErr, ErrQuotaExceeded) {
+			if callErr == nil {
+				return nil, chargeErr
+			}
+			slog.ErrorContext(ctx, "capture_propose_charge_failed_attempt", "error", chargeErr)
+		}
+	}
+	if callErr != nil {
+		if errors.Is(callErr, platformai.ErrSchema) {
+			return nil, invalid("Could not generate a capture recipe from this prompt. Try rephrasing.")
+		}
+		return nil, ErrAutomationModelUnavailable
+	}
+	return &parsed, nil
+}
+
 // ProposeCaptureRecipe synthesizes a validated zero-config AI capture recipe
 // from a single plain-English prompt and the connection's discovered routes.
 func (c *Configuration) ProposeCaptureRecipe(ctx context.Context, actor Actor, input ProposeCaptureRecipeInput) (*ProposedCaptureRecipe, error) {
 	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeAutomationAdmin(ctx, actor); err != nil {
+		return nil, err
+	}
+	if err := c.RequireAIAgent(ctx, actor); err != nil {
+		return nil, err
+	}
+	if err := c.checkCaptureProposeRateLimit(ctx, actor.OrganizationID); err != nil {
 		return nil, err
 	}
 	prompt := strings.TrimSpace(input.Prompt)
@@ -515,6 +639,7 @@ func (c *Configuration) ProposeCaptureRecipe(ctx context.Context, actor Actor, i
 		return nil, invalid(err.Error())
 	}
 	var reply *proposedRecipeReply
+	degraded := false
 	if c.automationModel != nil && c.meter != nil && c.requireCredits(ctx, actor.OrganizationID, 1) == nil {
 		reqBody, _ := json.Marshal(map[string]any{
 			"request":          prompt,
@@ -522,33 +647,22 @@ func (c *Configuration) ProposeCaptureRecipe(ctx context.Context, actor Actor, i
 			"fallbackPath":     conn.ProtectedPath,
 			"discoveredRoutes": conn.DiscoveredRoutes,
 		})
-		var parsed proposedRecipeReply
-		modelCtx, cancel := context.WithTimeout(ctx, 15*time.Second)
-		usage, callErr := c.automationModel.Structured(modelCtx, platformai.Request{
-			Role:       platformai.RoleFast,
-			System:     proposeRecipeInstructions,
-			Prompt:     string(reqBody),
-			Schema:     proposeRecipeSchema,
-			SchemaName: "propose_capture_recipe",
-			MaxTokens:  1024,
-		}, &parsed)
-		cancel()
-		if math.IsNaN(usage.CostUSD) || math.IsInf(usage.CostUSD, 0) || usage.CostUSD < 0 {
-			usage.CostUSD = 0
+		parsed, err := proposeCaptureRecipeWithModel(ctx, c.automationModel, reqBody, func(chargeCtx context.Context, credits int) error {
+			_, err := c.chargeAutomationCredits(chargeCtx, actor.OrganizationID, credits)
+			return err
+		})
+		if err != nil {
+			return nil, err
 		}
-		if callErr == nil || usage.Tokens() > 0 {
-			chargeCtx, chargeCancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
-			_, chargeErr := c.chargeAutomationCredits(chargeCtx, actor.OrganizationID, creditsFor(usage, 1))
-			chargeCancel()
-			if chargeErr != nil {
-				return nil, chargeErr
-			}
-		}
-		if callErr == nil {
-			reply = &parsed
-		}
+		reply = parsed
+	} else {
+		degraded = true
 	}
 	proposed := buildProposedRecipe(prompt, conn.ProtectedPath, conn.DiscoveredRoutes, input.SequenceShots, reply)
+	if degraded {
+		proposed.Degraded = true
+		proposed.Reasoning = "Generated heuristic capture recipe (AI model unavailable)."
+	}
 	// Only a customer-supplied path or selector may establish revision proof.
 	proposed.Definition.Version = input.Version
 	if err := proposed.Definition.Validate(); err != nil {
@@ -569,6 +683,9 @@ type AutoCaptureResult struct {
 func (c *Configuration) AutoCaptureFromPrompt(ctx context.Context, actor Actor, input ProposeCaptureRecipeInput) (*AutoCaptureResult, error) {
 	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeAutomationAdmin(ctx, actor); err != nil {
+		return nil, err
+	}
+	if err := c.RequireAIAgent(ctx, actor); err != nil {
 		return nil, err
 	}
 	if !c.CaptureAvailable() {

@@ -16,10 +16,10 @@ export const POST = route(openUiEmailGenerateContract, {
   auth: organizationAccess('publish:manage'),
   handler: async ({ access, body, request }) => {
     try {
-      return await streamLines((send) =>
+      return await streamLines((send, cancelSignal) =>
         runOpenUiEmailGeneration(access, body, {
           onChunk: (text) => send({ text, type: 'text' }),
-          signal: request.signal,
+          signal: AbortSignal.any([request.signal, cancelSignal]),
         }).then((reply) => send({ reply, type: 'reply' }))
       )
     } catch (error) {

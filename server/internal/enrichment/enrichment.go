@@ -141,7 +141,9 @@ func (e *Enricher) Enrich(ctx context.Context, actor product.Actor, siteURL stri
 			results, err := e.call(ctx, provider, subject)
 			if err != nil {
 				slog.Warn("enrichment provider failed", "provider", provider.Name(), "organizationId", actor.OrganizationID, "error", err.Error())
-				continue
+				if len(results) == 0 {
+					continue
+				}
 			}
 			for _, result := range results {
 				value, err := json.Marshal(result.Value)
@@ -180,18 +182,23 @@ func fresh(records []product.EnrichmentRecordRecord, provider string) []product.
 	return out
 }
 
-// call tries a provider three times on retryable failures, with backoff.
+// call tries a provider up to three times on retryable failures, with backoff.
+// Paid Exa calls are capped at a single attempt to avoid multiplying provider spend.
 func (e *Enricher) call(ctx context.Context, provider EnrichmentProvider, subject Subject) ([]Result, error) {
 	wait := e.wait
 	if wait == 0 {
 		wait = time.Second
 	}
+	maxAttempts := 3
+	if provider.Name() == "exa" {
+		maxAttempts = 1
+	}
 	for attempt := 1; ; attempt++ {
-		callCtx, cancel := context.WithTimeout(ctx, 20*time.Second)
+		callCtx, cancel := context.WithTimeout(ctx, 45*time.Second)
 		results, err := provider.Enrich(callCtx, subject)
 		cancel()
 		var failure *ProviderError
-		if err == nil || attempt == 3 || (errors.As(err, &failure) && !failure.Retryable) {
+		if err == nil || len(results) > 0 || attempt >= maxAttempts || (errors.As(err, &failure) && !failure.Retryable) {
 			return results, err
 		}
 		select {

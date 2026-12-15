@@ -30,8 +30,25 @@ var (
 	launchToolName     = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9_]{0,63}$`)
 	launchErrorCode    = regexp.MustCompile(`^[a-z][a-z0-9_.-]{0,63}$`)
 	// Keys whose values never reach a trace, whatever a tool declared.
-	launchSecretKey = regexp.MustCompile(`(?i)^(authorization|cookie|set-cookie|password|secret|client_?secret|api_?key|x-api-key|access_?token|refresh_?token|token|signed_?url|signature)$`)
+	launchSecretKey     = regexp.MustCompile(`(?i)(secret|password|api_?key|credential|private_?key|authorization|cookie|signature|signed_?url|dsn|connection_?string|^token$|(?:^|_|-)(?:access|refresh|id|auth|bearer|oauth|api|session|csrf|personal|client|secret|service|webhook|bot|slack|github|runner|mcp)[_-]?token$)`)
+	secretValuePatterns = []*regexp.Regexp{
+		regexp.MustCompile(`(?s)-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----.*?-----END [A-Z0-9 ]*PRIVATE KEY-----`),
+		regexp.MustCompile(`-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----`),
+		regexp.MustCompile(`\b(?:sk-or-v1-[A-Za-z0-9_-]{16,}|sk-ant-[A-Za-z0-9_-]{16,}|sk-proj-[A-Za-z0-9_-]{16,}|ss_[A-Za-z0-9_-]{16,}|shc_[A-Za-z0-9_-]{16,}|ghp_[A-Za-z0-9]{20,}|gho_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|AIza[0-9A-Za-z_-]{20,})\b`),
+		regexp.MustCompile(`(?i)\bBearer\s+[A-Za-z0-9._~+/=-]{8,}`),
+		regexp.MustCompile(`(?i)\b(?:postgres(?:ql)?|mysql|mongodb(?:\+srv)?|rediss?)://[^:\s/]+:[^@\s]+@`),
+	}
 )
+
+// redactSecretText strips credential patterns embedded inside free-form text
+// before persisting agent traces, assistant threads, or conversation messages.
+func redactSecretText(text string) string {
+	redacted := text
+	for _, pattern := range secretValuePatterns {
+		redacted = pattern.ReplaceAllString(redacted, "[redacted]")
+	}
+	return redacted
+}
 
 const launchStepSummaryMax = 16 << 10
 
@@ -39,7 +56,7 @@ const launchStepSummaryMax = 16 << 10
 // a settings row has the default: on.
 func (c *Configuration) AIAgentEnabled(ctx context.Context, organizationID string) (bool, error) {
 	ctx = ensureOrgViewer(ctx, organizationID)
-	if err := c.requireWorkspaceFeature(ctx, organizationID, "workspace:paid"); err != nil {
+	if err := c.requireWorkspaceFeature(ctx, organizationID, "workspace:use"); err != nil {
 		var gate *FeatureNotEntitledError
 		if errors.As(err, &gate) {
 			return false, nil
@@ -279,6 +296,8 @@ func redactLaunchValue(value any) any {
 		for i, item := range typed {
 			typed[i] = redactLaunchValue(item)
 		}
+	case string:
+		return redactSecretText(typed)
 	}
 	return value
 }

@@ -1025,7 +1025,8 @@ func (c *Configuration) RunCaptureJob(ctx context.Context, org, id string) (*Cap
 	if err != nil {
 		return c.failCapture(ctx, claim, &browser.Failure{Code: browser.NeedsAuth})
 	}
-	navigate := c.captureNavigator(claim, recipe.Navigation)
+	navState := &captureNavigationState{}
+	navigate := c.captureNavigator(claim, recipe.Navigation, navState)
 	if recipe.Navigation != nil && navigate == nil && len(cachedSteps) == 0 {
 		return c.failCapture(ctx, claim, &browser.Failure{Code: browser.NavigationUnconfigured})
 	}
@@ -1085,7 +1086,7 @@ func (c *Configuration) RunCaptureJob(ctx context.Context, org, id string) (*Cap
 		State:              state,
 		ExpectedRevision:   expected,
 		NextNavigation:     navigate,
-		ReserveExternalRun: c.reserveExternalNavigation(claim, recipe.Navigation),
+		ReserveExternalRun: c.reserveExternalNavigation(claim, recipe.Navigation, navState),
 		CachedSteps:        cachedSteps,
 	}
 	claim.stage = captureattempt.FailureStageCapture

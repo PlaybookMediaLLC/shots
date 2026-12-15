@@ -1,6 +1,6 @@
 import 'server-only'
 
-import { asSchema, generateText, stepCountIs } from 'ai'
+import { APICallError, asSchema, generateText, stepCountIs } from 'ai'
 import { after } from 'next/server'
 import type {
   BackendAgentRun,
@@ -46,8 +46,13 @@ import { voiceInstructions } from '@/lib/write/voice'
 
 /** Model steps one turn may take. */
 const MAX_STEPS = 12
+/** Maximum wall-clock duration for a single retried tool step. */
+const RETRY_STEP_TIMEOUT_MS = 120_000
 /** The backend's title for a conversation created without one. */
 const DEFAULT_TITLE = 'New conversation'
+
+/** In-flight retry guard so concurrent requests cannot double-run the same failed step. */
+const activeStepRetries = new Set<string>()
 
 const MODEL_UNREACHABLE = 'I could not reach the model. Retry.'
 const NO_PRODUCT =
@@ -56,6 +61,44 @@ const STEP_CAP =
   'I reached this turn’s step limit. Everything made so far is kept; send another message to continue.'
 const LOOPED = 'I repeated a step and stopped. Everything made so far is kept.'
 const STOPPED = 'The run stopped before it finished.'
+const TIMED_OUT = 'This turn took too long and stopped. Everything made so far is kept.'
+
+/** Classify a conversation turn failure into a user-facing message and optional recovery action. */
+export function classifyConversationFailure(
+  error: unknown,
+  modelCalled: boolean
+): { action?: MessageAction; message: string } {
+  if (error instanceof Error && error.name === 'WorkspaceQuotaError') {
+    return {
+      message:
+        'This workspace has reached its AI credit limit. Upgrade your plan or wait for your next credit cycle.',
+    }
+  }
+  const status = APICallError.isInstance(error)
+    ? error.statusCode
+    : (error as { statusCode?: unknown } | null)?.statusCode
+  if (status === 401 || status === 403) {
+    return {
+      message:
+        'The AI provider rejected its credentials. An administrator needs to check the AI configuration.',
+    }
+  }
+  if (status === 402) {
+    return {
+      message: 'The AI provider account is out of credit. An administrator needs to top it up.',
+    }
+  }
+  if (status === 429) {
+    return {
+      action: 'resend',
+      message: 'The AI provider is rate limiting requests. Wait a moment and retry.',
+    }
+  }
+  return {
+    action: 'resend',
+    message: modelCalled ? MODEL_UNREACHABLE : 'Something went wrong before I started. Retry.',
+  }
+}
 
 /** What a person can do from an assistant message. */
 export const messageActionSchema = z.enum([
@@ -136,29 +179,38 @@ export async function runTurn(
   if (await activeRun(access, messages)) {
     throw new LaunchError('Wait for the current turn to finish, or cancel it.', 409)
   }
-  // First, so the message is kept whatever happens to the run.
-  const message = await backend.appendConversationMessage(conversation.id, {
-    content: input.content,
-    kind: 'text',
-    role: 'user',
-  })
-  if (messages.length === 0 && conversation.title === DEFAULT_TITLE) {
-    // The title comes from the first message; only the author or an admin may rename.
-    await backend
-      .updateConversation(conversation.id, { title: clip(input.content, 80) })
-      .catch(() => undefined)
-  }
+  // Start the agent run BEFORE persisting the user message so authorization,
+  // kill-switch, or plan rejections never leave an orphaned message behind.
   const run = await backend.startAgentRun({
     campaignId: conversation.campaignId,
     kind: 'conversation',
   })
-  // The run's place in the conversation, so a reload finds it while it runs.
-  await backend.appendConversationMessage(conversation.id, {
-    content: 'Agent run',
-    kind: 'tool',
-    launchRunId: run.id,
-    role: 'tool',
-  })
+  let message: BackendConversationMessage
+  try {
+    message = await backend.appendConversationMessage(conversation.id, {
+      content: input.content,
+      kind: 'text',
+      role: 'user',
+    })
+    if (messages.length === 0 && conversation.title === DEFAULT_TITLE) {
+      // The title comes from the first message; only the author or an admin may rename.
+      await backend
+        .updateConversation(conversation.id, { title: clip(input.content, 80) })
+        .catch(() => undefined)
+    }
+    // The run's place in the conversation, so a reload finds it while it runs.
+    await backend.appendConversationMessage(conversation.id, {
+      content: 'Agent run',
+      kind: 'tool',
+      launchRunId: run.id,
+      role: 'tool',
+    })
+  } catch (error) {
+    await backend
+      .finishLaunchRun(run.id, { error: 'Could not save the message.', status: 'FAILED' })
+      .catch(() => undefined)
+    throw error
+  }
   after(() => executeTurn(access, { conversation, history: [...messages, message], runId: run.id }))
   return { messageId: message.id, runId: run.id }
 }
@@ -272,6 +324,16 @@ ${productSurfaces
   } catch (error) {
     await flushToolRun(toolRun)
     if (abort.signal.aborted) {
+      const reason = abort.signal.reason
+      const timedOut =
+        reason instanceof Error && (reason.name === 'TimeoutError' || /timed out/i.test(reason.message))
+      if (timedOut) {
+        await reply(TIMED_OUT, 'text', 'resend').catch(() => undefined)
+        await backend
+          .finishLaunchRun(runId, { error: TIMED_OUT, status: 'FAILED' })
+          .catch(() => undefined)
+        return
+      }
       // Cancelled: the backend already finished the run; what was made stays.
       await reply('Cancelled. Everything made before that is kept.', 'text').catch(() => undefined)
       return
@@ -280,10 +342,8 @@ ${productSurfaces
       reason: error instanceof Error ? error.message : 'unknown',
       runId,
     })
-    const message = modelCalled
-      ? MODEL_UNREACHABLE
-      : 'Something went wrong before I started. Retry.'
-    await reply(message, 'text', 'resend').catch(() => undefined)
+    const { action, message } = classifyConversationFailure(error, modelCalled)
+    await reply(message, 'text', action).catch(() => undefined)
     await backend
       .finishLaunchRun(runId, { error: message, status: 'FAILED' })
       .catch(() => undefined)
@@ -315,53 +375,93 @@ export async function retryStep(
   if (!step) throw new LaunchError('Step not found.', 404)
   if (!isRetryableStep(step, steps)) throw new LaunchError('This step cannot be retried.', 409)
 
-  const toolRun = createToolRun({
-    access,
-    audit: (event) => backend.appendAuditEvent(event),
-    launchRunId: run.id,
-    recordStep: (entry) => backend.appendLaunchRunStep(run.id, entry),
-  })
-  // The retry is the run's next step, after every recorded one.
-  toolRun.stepIndex = Math.max(...steps.map((entry) => entry.index)) + 1
-  const state: TurnState = {
-    campaignId: conversation.campaignId,
-    clarification: null,
-    conversationId: conversation.id,
+  const retryKey = `${access.organizationId}:${run.id}:${step.id}`
+  if (activeStepRetries.has(retryKey)) {
+    throw new LaunchError('This step is already being retried.', 409)
   }
-  const tools = conversationTools(toolRun, state, { canAsk: false }) as Record<
-    string,
-    DefinedTool<unknown, unknown> | undefined
-  >
-  const tool = step.toolName ? tools[step.toolName] : undefined
-  const parsed = tool && (await asSchema(tool.inputSchema).validate?.(step.inputSummary ?? {}))
-  if (!tool || !parsed?.success) {
-    throw new LaunchError(
-      'This step’s input was not recorded in full. Send a message instead.',
-      409
-    )
-  }
-  const label = describeStep(step, steps).label
-  after(async () => {
-    try {
-      const result = await withAiCredits(access, () =>
-        tool.execute(parsed.value, { context: {}, messages: [], toolCallId: `retry-${step.id}` })
-      )
-      await flushToolRun(toolRun)
-      const ok = (result as { ok?: unknown } | null)?.ok !== false
-      await backend.appendConversationMessage(conversation.id, {
-        content: ok ? `I retried “${label}”. It worked.` : `I retried “${label}”. It failed again.`,
-        kind: 'text',
-        launchRunId: run.id,
-        role: 'assistant',
-      })
-    } catch (error) {
-      console.error('Step retry failed.', {
-        reason: error instanceof Error ? error.message : 'unknown',
-        runId: run.id,
-      })
+  activeStepRetries.add(retryKey)
+  let scheduled = false
+  try {
+    const retryController = new AbortController()
+    const retrySignal = retryController.signal
+    const toolRun = createToolRun({
+      access,
+      audit: (event) => backend.appendAuditEvent(event),
+      launchRunId: run.id,
+      recordStep: (entry) => backend.appendLaunchRunStep(run.id, entry),
+      signal: retrySignal,
+    })
+    // The retry is the run's next step, after every recorded one.
+    toolRun.stepIndex = Math.max(...steps.map((entry) => entry.index)) + 1
+    const state: TurnState = {
+      campaignId: conversation.campaignId,
+      clarification: null,
+      conversationId: conversation.id,
     }
-  })
-  return { retrying: true }
+    const tools = conversationTools(toolRun, state, { canAsk: false }) as Record<
+      string,
+      DefinedTool<unknown, unknown> | undefined
+    >
+    const tool = step.toolName ? tools[step.toolName] : undefined
+    const parsed = tool && (await asSchema(tool.inputSchema).validate?.(step.inputSummary ?? {}))
+    if (!tool || !parsed?.success) {
+      throw new LaunchError(
+        'This step’s input was not recorded in full. Send a message instead.',
+        409
+      )
+    }
+    const label = describeStep(step, steps).label
+    after(async () => {
+      const retryTimer = setTimeout(() => {
+        retryController.abort(new DOMException('Step retry timed out.', 'TimeoutError'))
+      }, RETRY_STEP_TIMEOUT_MS)
+      retryTimer.unref?.()
+      try {
+        const result = await withAiCredits(access, () =>
+          tool.execute(parsed.value, {
+            abortSignal: retrySignal,
+            context: {},
+            messages: [],
+            toolCallId: `retry-${step.id}`,
+          })
+        )
+        await flushToolRun(toolRun)
+        const ok = (result as { ok?: unknown } | null)?.ok !== false
+        await backend.appendConversationMessage(conversation.id, {
+          content: ok
+            ? `I retried “${label}”. It worked.`
+            : `I retried “${label}”. It failed again.`,
+          kind: 'text',
+          launchRunId: run.id,
+          role: 'assistant',
+        })
+      } catch (error) {
+        await flushToolRun(toolRun)
+        console.error('Step retry failed.', {
+          reason: error instanceof Error ? error.message : 'unknown',
+          runId: run.id,
+        })
+        const { message } = classifyConversationFailure(error, true)
+        await backend
+          .appendConversationMessage(conversation.id, {
+            content: `I retried “${label}”, but it failed. ${message}`,
+            kind: 'text',
+            launchRunId: run.id,
+            role: 'assistant',
+          })
+          .catch(() => undefined)
+      } finally {
+        clearTimeout(retryTimer)
+        activeStepRetries.delete(retryKey)
+      }
+    })
+    scheduled = true
+    return { retrying: true }
+  } finally {
+    if (!scheduled) {
+      activeStepRetries.delete(retryKey)
+    }
+  }
 }
 
 /** A run as the conversation panel shows it. */

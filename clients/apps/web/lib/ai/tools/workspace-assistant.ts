@@ -432,7 +432,7 @@ export function workspaceAssistantTools(run: ToolRun, state: AssistantTurnState)
     }),
     maxCallsPerRun: 2,
     name: 'proposeCaptureRecipe',
-    permission: 'artifact:edit',
+    permission: 'workspace:update',
     timeoutMs: 60_000,
   })
 

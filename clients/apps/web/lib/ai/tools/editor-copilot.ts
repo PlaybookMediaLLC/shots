@@ -15,7 +15,7 @@ import {
   tweetEditSchema,
 } from '@/lib/assistant/surface-commands'
 import { storeModelCommandSchema } from '@/lib/store-screenshots/commands/schema'
-import type { ToolCapability } from './executor'
+import { defineTool, type ToolCapability, type ToolRun } from './executor'
 
 /**
  * Tools for the in-editor and studio copilots.
@@ -100,7 +100,40 @@ export const editorCopilotCapabilities = {
 const brandCategorySchema = z.enum(['colors', 'typography', 'background', 'frame', 'logo'])
 
 /** The tools of one turn: only those the mounted surface says it can run. */
-export function createEditorCopilotTools(allowedClientTools: readonly string[]) {
+export function createEditorCopilotTools(allowedClientTools: readonly string[], run?: ToolRun) {
+  let listDesignOptionsCalls = 0
+  const listDesignOptionsSpec = {
+    description:
+      'Look up option ids: templates, aspectRatios, backgrounds, fonts, mockups, frames, ' +
+      'overlays, animation.',
+    effect: 'read' as const,
+    execute: async ({ section }: { section: (typeof designCatalogSections)[number] }) => ({
+      options: describeDesignCatalog(section),
+      section,
+    }),
+    inputSchema: z.object({ section: z.enum(designCatalogSections) }),
+    maxCallsPerRun: editorCopilotCapabilities.listDesignOptions.maxCallsPerRun,
+    name: 'listDesignOptions',
+    permission: editorCopilotCapabilities.listDesignOptions.permission,
+    timeoutMs: 5_000,
+  }
+  const listDesignOptionsTool = run
+    ? defineTool(run, listDesignOptionsSpec)
+    : tool({
+        description: listDesignOptionsSpec.description,
+        execute: async ({ section }) => {
+          if (listDesignOptionsCalls >= listDesignOptionsSpec.maxCallsPerRun) {
+            return {
+              code: 'CALL_LIMIT' as const,
+              error: `At most ${listDesignOptionsSpec.maxCallsPerRun} listDesignOptions calls per run.`,
+              ok: false as const,
+            }
+          }
+          listDesignOptionsCalls += 1
+          return { options: describeDesignCatalog(section), section }
+        },
+        inputSchema: listDesignOptionsSpec.inputSchema,
+      })
   const allTools = {
     editBoard: tool({
       description:
@@ -166,7 +199,12 @@ export function createEditorCopilotTools(allowedClientTools: readonly string[]) 
       inputSchema: z.object({
         colorScheme: z.enum(['light', 'dark']).default('dark'),
         deviceType: z.enum(['desktop', 'mobile']).default('desktop'),
-        url: z.string().url().max(2_000).describe('Public https:// URL to capture into the canvas.'),
+        url: z
+          .string()
+          .url()
+          .max(2_000)
+          .refine((value) => /^https?:\/\//i.test(value), 'URL must use http:// or https://.')
+          .describe('Public https:// URL to capture into the canvas.'),
       }),
     }),
     dispatchStoreCommands: tool({
@@ -224,13 +262,7 @@ export function createEditorCopilotTools(allowedClientTools: readonly string[]) 
         'Inspect the active Store Screenshots project: slides, active slide index, headlines, locales, backgrounds, and compliance issues.',
       inputSchema: z.object({}),
     }),
-    listDesignOptions: tool({
-      description:
-        'Look up option ids: templates, aspectRatios, backgrounds, fonts, mockups, frames, ' +
-        'overlays, animation.',
-      execute: async ({ section }) => ({ options: describeDesignCatalog(section), section }),
-      inputSchema: z.object({ section: z.enum(designCatalogSections) }),
-    }),
+    listDesignOptions: listDesignOptionsTool,
     applySavedPreset: tool({
       description:
         'Apply one of the workspace’s saved design presets to the screenshot in one undo step. Without a name, lists them.',

@@ -26,12 +26,21 @@ func TestRedirectURIs(t *testing.T) {
 		"http://localhost:3000/cb":      "",
 		"http://[::1]:3000/cb":          "",
 		"cursor://anysphere/oauth/cb":   "",
+		"com.example.app:/oauth/cb":     "",
 		"javascript:alert(1)":           `redirect_uri scheme "javascript:" is not allowed`,
+		"ws://example.com/cb":           `redirect_uri scheme "ws:" is not allowed`,
+		"wss://example.com/cb":          `redirect_uri scheme "wss:" is not allowed`,
+		"ftp://example.com/cb":          `redirect_uri scheme "ftp:" is not allowed`,
+		"evilcustom://cb":               `redirect_uri scheme "evilcustom:" is not allowed`,
 		"http://evil.com/cb":            "redirect_uris must use https or a private-use scheme (http is allowed for loopback only)",
 		"https://evilclaude.ai/cb":      `redirect_uri host "evilclaude.ai" is not a verified domain`,
 		"https://claude.ai.evil.com/cb": `redirect_uri host "claude.ai.evil.com" is not a verified domain`,
 		"not a url":                     "Invalid redirect_uri: not a url",
 		"https:///cb":                   "Invalid redirect_uri: https:///cb",
+		"://bad":                        "Invalid redirect_uri: ://bad",
+		"http://example.com/\u007f":     "Invalid redirect_uri: http://example.com/\u007f",
+		"http://[::1":                   "Invalid redirect_uri: http://[::1",
+		"https://user:pass@claude.ai/c": "Invalid redirect_uri: https://user:pass@claude.ai/c",
 	} {
 		err := checkRedirectURI(uri, []string{"claude.ai"})
 		var refused *RegistrationError
@@ -39,8 +48,16 @@ func TestRedirectURIs(t *testing.T) {
 			t.Errorf("%s: %v", uri, err)
 		}
 	}
+	t.Setenv("NODE_ENV", "test")
 	if err := checkRedirectURI("https://anyone.example/cb", nil); err != nil {
-		t.Fatalf("open registration refused a web callback: %v", err)
+		t.Fatalf("open registration refused a web callback outside production: %v", err)
+	}
+	t.Setenv("NODE_ENV", "production")
+	if err := checkRedirectURI("https://anyone.example/cb", nil); err == nil {
+		t.Fatal("production must fail closed when DCR_VERIFIED_DOMAINS is empty")
+	}
+	if err := checkRedirectURI("http://127.0.0.1:8080/cb", nil); err != nil {
+		t.Fatalf("loopback callback must still work in production: %v", err)
 	}
 }
 

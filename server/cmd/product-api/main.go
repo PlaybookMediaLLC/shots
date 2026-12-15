@@ -152,7 +152,11 @@ func run(ctx context.Context) error {
 	if err != nil {
 		return fmt.Errorf("invalid webhook configuration: %w", err)
 	}
-	configuration.WithWebhooks(webhookKey, nil)
+	aiKey, aiKeyPrev, err := config.AIKeyEncryptionKeys()
+	if err != nil {
+		return fmt.Errorf("invalid AI key encryption configuration: %w", err)
+	}
+	configuration.WithWebhooks(webhookKey, nil).WithAIKeyEncryptionKeys(aiKey, aiKeyPrev)
 	// End-to-end runs publish drafts through the local provider fixture (RFC 025).
 	// Fail closed in production so test fixtures can never be enabled on live pods.
 	product.EnableE2EDraftPlatformFromEnv()

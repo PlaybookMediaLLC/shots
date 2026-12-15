@@ -145,4 +145,21 @@ func TestAgentRegistrationEndpoint(t *testing.T) {
 	if recorder.Code != 204 || recorder.Header().Get("Access-Control-Allow-Headers") != "Authorization, Content-Type" {
 		t.Fatalf("preflight: %d %v", recorder.Code, recorder.Header())
 	}
+
+	// Per-IP rate limit blocks burst floods on POST /oauth/register.
+	limited := false
+	for i := 0; i < dcrRegisterBurst+5; i++ {
+		req := httptest.NewRequest(http.MethodPost, "/oauth/register", strings.NewReader(`{"redirect_uris":["https://claude.ai/cb"],"client_name":"Claude"}`))
+		req.Header.Set("Content-Type", "application/json")
+		req.RemoteAddr = "198.51.100.77:5555"
+		rec := httptest.NewRecorder()
+		handler.ServeHTTP(rec, req)
+		if rec.Code == http.StatusTooManyRequests {
+			limited = true
+			break
+		}
+	}
+	if !limited {
+		t.Fatal("expected /oauth/register burst from one IP to be rate limited")
+	}
 }

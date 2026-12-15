@@ -9,6 +9,8 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"os"
+	"strconv"
 	"strings"
 	"time"
 
@@ -91,6 +93,11 @@ type AgentCodeExchanger interface {
 	ExchangeAgentCode(ctx context.Context, clientID, code, codeVerifier, redirectURI string) (*product.AgentToken, error)
 }
 
+const (
+	dcrRegisterRequestsPerMinute = 20
+	dcrRegisterBurst             = 10
+)
+
 // NewAgentOAuth serves the MCP authorization server's endpoints, with the
 // social backend's request and response formats: dynamic client registration
 // (RFC 7591) and the token endpoint, which trades a consent code for a
@@ -98,12 +105,25 @@ type AgentCodeExchanger interface {
 // send no cookies, so any origin may.
 func NewAgentOAuth(clients AgentClientRegistry, codes AgentCodeExchanger) http.Handler {
 	mux := http.NewServeMux()
+	registerLimiter := newBoundedIPRateLimiter(nil)
+	registerPolicy := rateLimitPolicy{Requests: dcrRegisterRequestsPerMinute, Window: time.Minute, Burst: dcrRegisterBurst}
+	ipSource := strings.ToLower(strings.TrimSpace(os.Getenv("CLIENT_IP_SOURCE")))
 	mux.HandleFunc("OPTIONS /oauth/register", oauthPreflight)
 	mux.HandleFunc("OPTIONS /oauth/token", oauthPreflight)
 	mux.HandleFunc("POST /oauth/register", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Access-Control-Allow-Origin", "*")
 		w.Header().Set("Cache-Control", "no-store")
 		w.Header().Set("Pragma", "no-cache")
+		ip := clientIP(r, ipSource)
+		if allowed, retryAfter := registerLimiter.allow("oauth_register", "oauth_register:"+ip, registerPolicy); !allowed {
+			retrySeconds := max(1, int(retryAfter.Seconds()))
+			w.Header().Set("Retry-After", strconv.Itoa(retrySeconds))
+			writeJSON(w, http.StatusTooManyRequests, map[string]string{
+				"error":             "too_many_requests",
+				"error_description": "Too many client registration requests. Try again later.",
+			})
+			return
+		}
 		var request agentclients.Registration
 		if err := decodeOAuthBody(w, r, &request); err != nil {
 			var tooLarge *http.MaxBytesError

@@ -1,7 +1,7 @@
 # AI Use Policy (draft)
 
 > **DRAFT — requires counsel review.** Not legal advice. Do not publish. Shots has no AI policy
-> today. Code baseline: commit `bad06b3e`.
+> today. Updated for AI privacy, ZDR, BYOK, and control audit (2026-12-14).
 
 ## Summary
 
@@ -14,17 +14,18 @@
 
 ## What the code does today
 
-| Topic                 | Behavior in code                                                                                   |
-| --------------------- | -------------------------------------------------------------------------------------------------- |
-| Providers             | OpenRouter. Default text models from Anthropic. Default image model from Google.                   |
-| Inputs                | Prompts, workspace context, release sources, website text, and canvas or draft images.             |
-| Storage               | AI conversations and step summaries stay in the workspace.                                         |
-| Approval              | Publishing requires an approved variant. AI tools can submit drafts for review but cannot approve. |
-| Off switch            | A workspace setting turns AI features off.                                                         |
-| Untrusted sources     | Release and website text is fenced as untrusted data in prompts.                                   |
-| Autonomous publishing | Not built (RFC 044 is not started).                                                                |
-| Output labels         | None in the product yet (P13).                                                                     |
-| Provider training     | No code-level setting yet (P11).                                                                   |
+| Topic                 | Behavior in code                                                                                                                                           |
+| --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Providers             | OpenRouter (default Anthropic text/vision, Google Gemini image & audio transcription); optional Thesys OpenUI Autofix; optional Exa onboarding enrichment. |
+| ZDR & no-training     | OpenRouter requests send `data_collection: deny` and `zdr: true` across text, image, and audio transcription calls.                                        |
+| BYOK routing          | Workspaces may supply an OpenRouter API key encrypted at rest (`PLATFORM_AI_KEY_ENCRYPTION_KEY`); BYOK calls bypass external Thesys Autofix.               |
+| Inputs                | Prompts, workspace context, release sources, website text, canvas/capture images, and voice/video audio submitted for transcription.                       |
+| Storage               | AI conversations, assistant threads, and step summaries stay in the workspace and are purged on workspace deletion.                                        |
+| Approval              | Publishing requires an approved variant. AI tools, voice commands, and MCP agents can draft or submit for review but can never approve or publish.         |
+| Off switch            | Workspace `aiAgentEnabled` setting turns off AI features across web routes, Go background workflows, voice AI, capture AI, and MCP tools.                  |
+| Untrusted sources     | Release text, website scrapes, and client page context are fenced as untrusted data outside system prompts.                                                |
+| Autonomous publishing | Not built (RFC 044 is not started).                                                                                                                        |
+| Output labels         | None in the product yet (P13).                                                                                                                             |
 
 ---
 
@@ -48,17 +49,35 @@ AI features can:
 
 ### 2. Where your data goes
 
-1. AI features send your prompt and the context that the feature needs to OpenRouter. OpenRouter
-   sends the request to a model provider. See the [subprocessor list](subprocessors.md).
+1. AI features send your prompt and the context that the feature needs to OpenRouter with
+   `data_collection: deny` and Zero Data Retention (`zdr: true`) enabled across text, image, and
+   audio transcription requests. OpenRouter routes each request to a ZDR-eligible model provider
+   (Anthropic for default text/vision models; Google Gemini for default image generation and audio
+   transcription). See the [subprocessor list](subprocessors.md).
 2. The context can include brand data, release notes, text from websites that you ask us to read,
-   and images of your canvas or drafts.
-3. We do not use your content to train AI models. `[[COUNSEL: confirm the OpenRouter, Anthropic, and Google terms on training and retention, and state them here.]]` ⚑ Requires product change P11.
+   images of your canvas, drafts, or product captures, and audio recordings submitted for
+   transcription.
+3. **Bring Your Own Key (BYOK):** If your workspace configures its own OpenRouter API key, Shots
+   encrypts that key at rest using dedicated AI key encryption (`PLATFORM_AI_KEY_ENCRYPTION_KEY`)
+   and routes eligible workspace requests through your key under your OpenRouter account terms.
+   Workspaces using BYOK bypass external Thesys OpenUI Autofix.
+4. **OpenUI Autofix (Thesys):** For platform-billed interactive UI replies when OpenUI Autofix is
+   configured, Shots may send malformed OpenUI output and schema metadata to Thesys to repair
+   syntax errors. BYOK workspaces are excluded from external Autofix.
+5. **Onboarding enrichment (Exa):** During workspace onboarding (when AI features are enabled),
+   Shots may send your product name, domain, and public website URL to Exa to gather public product
+   and market context.
+6. We do not use your content to train AI models. `[[COUNSEL: confirm the OpenRouter ZDR, Anthropic, Google, Thesys, and Exa DPAs and retention terms, and state them here.]]`
 
 ### 3. Human control
 
-1. AI does not approve, schedule, or publish a post on its own. A teammate with the approve
-   permission approves each post.
-2. A workspace owner or admin can turn off AI features in the workspace settings.
+1. AI does not approve, schedule, or publish a post on its own. Every AI surface — including the
+   web assistant, background release automation, voice commands, and connected MCP agents — is
+   blocked from approval and publication; a human teammate with the `release:approve` permission
+   must approve each post.
+2. A workspace owner or admin can turn off AI features (`aiAgentEnabled`) in workspace settings.
+   Turning AI off stops web AI endpoints, Go automation/onboarding/capture/voice AI workflows, and
+   connected MCP agent tools.
 3. If we add features that act with less human review, we will update this policy and the Terms
    first, and we will make those features opt-in.
 
