@@ -18,7 +18,7 @@ interface SectionWrapperProps {
 export function SectionWrapper({
   title,
   children,
-  defaultOpen = true,
+  defaultOpen = false,
   open,
   onOpenChange,
   className,
