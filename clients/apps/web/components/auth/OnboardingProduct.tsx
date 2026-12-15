@@ -95,8 +95,18 @@ export function OnboardingProduct({
   const readingRef = useRef(false)
   const launchingRef = useRef(false)
 
-  function enterStudio(href: '/create' | '/publish?onboarding=audience') {
+  // Persist the selected starting mode as the workspace default.
+  useEffect(() => {
+    writeWorkspaceMode(goal === 'audience' ? 'studio' : 'launches')
+  }, [goal])
+
+  function enterStudio(href: '/home' | '/publish?onboarding=audience') {
     writeWorkspaceMode('studio')
+    window.location.assign(platformHref(window.location.pathname, href))
+  }
+
+  function enterLaunches(href: '/workflows/sources' | '/home') {
+    writeWorkspaceMode('launches')
     window.location.assign(platformHref(window.location.pathname, href))
   }
 
@@ -350,7 +360,7 @@ export function OnboardingProduct({
                 <Button
                   className="h-9 flex-1 rounded-lg border-white/[0.14] bg-transparent text-white hover:bg-white/[0.06] hover:text-white"
                   disabled={stage.kind === 'reading'}
-                  onClick={() => enterStudio('/create')}
+                  onClick={() => enterStudio('/home')}
                   type="button"
                   variant="outline"
                 >
@@ -412,20 +422,46 @@ export function OnboardingProduct({
         <SubmitButton busy={stage.kind === 'reading'} busyLabel="Reading your site…">
           Read my site
         </SubmitButton>
-        {stage.kind === 'url' && !stage.manual ? (
-          <Button
-            variant="custom"
-            size={null}
-            className="w-fit text-sm text-neutral-400 underline underline-offset-4 hover:text-white"
-            onClick={() => {
-              trackOnboarding('onboarding_product_started', { path: 'manual' })
-              setStage({ kind: 'url', manual: true, problem: null })
-            }}
-            type="button"
-          >
-            Describe it yourself instead
-          </Button>
-        ) : null}
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+          {stage.kind === 'url' && !stage.manual ? (
+            <Button
+              variant="custom"
+              size={null}
+              className="w-fit text-sm text-neutral-400 underline underline-offset-4 hover:text-white"
+              onClick={() => {
+                trackOnboarding('onboarding_product_started', { path: 'manual' })
+                setStage({ kind: 'url', manual: true, problem: null })
+              }}
+              type="button"
+            >
+              Describe it yourself instead
+            </Button>
+          ) : null}
+          {!showStudioFastPath ? (
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+              <Button
+                className="h-auto p-0 text-sm text-neutral-400 hover:text-white"
+                disabled={stage.kind === 'reading'}
+                onClick={() => enterLaunches('/workflows/sources')}
+                size={null}
+                type="button"
+                variant="link"
+              >
+                Connect GitHub
+              </Button>
+              <Button
+                className="h-auto p-0 text-sm text-neutral-300 hover:text-white"
+                disabled={stage.kind === 'reading'}
+                onClick={() => enterStudio('/publish?onboarding=audience')}
+                size={null}
+                type="button"
+                variant="link"
+              >
+                Skip to Publish →
+              </Button>
+            </div>
+          ) : null}
+        </div>
       </form>
       {stage.kind === 'url' && stage.manual ? (
         <section

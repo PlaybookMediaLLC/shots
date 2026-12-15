@@ -155,19 +155,19 @@ test(
       await db.rows('SELECT id FROM campaign_post WHERE "campaignId" = $1', [campaignId])
     ).toEqual([])
 
-    // After onboarding, a card in the corner of the app reports how far enrichment got.
+    // After onboarding, a compact pill in the corner reports the product brief status.
     await app.open('/settings')
-    const card = page.getByRole('complementary', { name: 'Profile enrichment' })
-    await expect(card).toContainText('Your profile is enriched', { timeout: 30_000 })
-    await expect(card.getByRole('progressbar', { name: 'Enrichment progress' })).toHaveAttribute(
+    const pill = page.getByRole('complementary', { name: 'Product brief setup' })
+    await expect(pill).toContainText('Product brief ready', { timeout: 30_000 })
+    await expect(pill.getByRole('progressbar', { name: 'Product brief progress' })).toHaveAttribute(
       'aria-valuenow',
       '100'
     )
-    await card.getByRole('button', { name: 'Dismiss' }).click()
-    await expect(card).toBeHidden()
+    await pill.getByRole('button', { name: 'Dismiss' }).click()
+    await expect(pill).toBeHidden()
     await app.reload()
     await expect(page.getByRole('heading').first()).toBeVisible()
-    await expect(card).toBeHidden()
+    await expect(pill).toBeHidden()
   }
 )
 

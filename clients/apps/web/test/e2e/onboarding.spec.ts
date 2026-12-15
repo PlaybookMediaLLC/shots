@@ -1,4 +1,4 @@
-import { db, expect, signUp, test } from './framework'
+import { chooseOption, db, expect, signUp, test } from './framework'
 
 test.beforeEach(async ({ app }) => {
   await app.open('/')
@@ -12,10 +12,12 @@ test(
     // The sign-up form; a production build signs in after it (no auto sign-in).
     await signUp(identity, page)
     await page.getByLabel('Workspace name').fill(identity.workspaceName)
-    // Where they heard about Shots: optional, one answer, and "Other" takes a few words.
-    // The enabled button means the form has hydrated, so the radio responds to a click.
+    // Workspace URL slug stays tucked behind "Edit URL" by default.
+    await expect(page.getByLabel('Workspace URL')).toHaveCount(0)
+    await expect(page.getByRole('button', { name: 'Edit URL' })).toBeVisible()
+    // Where they heard about Shots: optional compact select, and "Other" takes a few words.
     await expect(page.getByRole('button', { name: 'Create workspace' })).toBeEnabled()
-    await page.getByRole('radio', { name: 'Other' }).click()
+    await chooseOption(page.getByLabel(/Where did you hear about us/), 'Other')
     await page.getByLabel('Where else did you hear about us?').fill('A conference talk')
     await page.getByRole('button', { name: 'Create workspace' }).click()
 
@@ -28,6 +30,7 @@ test(
       )
     ).toEqual({ detail: 'A conference talk', source: 'other' })
     await expect(page.getByRole('heading', { name: 'Choose a plan' })).toBeVisible()
+    await expect(page.getByText(/Starter Free Sandbox|free sandbox/i)).toHaveCount(0)
     await expect(page.getByRole('link', { name: 'Continue with free scheduling' })).toHaveCount(0)
     await app.open('/onboarding')
     await app.expectPath('/onboarding')

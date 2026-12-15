@@ -47,73 +47,54 @@ export const productTourSchema = z.object({
 })
 export type ProductTour = z.infer<typeof productTourSchema>
 
-/** Every tour, in the order the Product tours menu lists them. */
+/** Every tour, in the order the Product tours menu lists them. All tours are strictly opt-in. */
 export const PRODUCT_TOURS = [
   {
     id: 'workspace',
     title: 'Find your way around',
-    summary: 'New, the main areas, search and settings.',
+    summary: 'Studio, Launches, Releases, Campaigns, and search.',
     version: 1,
-    autoStart: true,
     next: 'publish',
     steps: [
-      {
-        id: 'new',
-        anchor: 'new',
-        title: 'Start anything from New',
-        description: 'Create a post, a campaign, a screenshot or a design from any page.',
-      },
-      {
-        id: 'home',
-        anchor: 'nav-home',
-        title: 'Home',
-        description: 'Your starting point. Pick up recent work and see what needs you.',
-      },
-      {
-        id: 'create',
-        anchor: 'nav-create',
-        title: 'Create',
-        description:
-          'Start a screenshot, canvas or store image, pick up recent work, or begin from a template.',
-      },
-      {
-        id: 'publish',
-        anchor: 'nav-publish',
-        title: 'Publish',
-        description:
-          'Write a draft once, adapt it for each network, then schedule or publish it. The calendar and analytics are here too.',
-      },
-      {
-        id: 'library',
-        anchor: 'nav-library',
-        title: 'Library',
-        description: 'Find your screenshots, canvases, Story Sets, assets and brand assets.',
-      },
       {
         id: 'mode-switcher',
         anchor: 'mode-switcher',
         title: 'Studio and Launches',
         description:
-          'Switch between Studio visuals and Launches campaigns and automation any time.',
+          'Switch between Studio for visuals and publishing, or Launches for releases, campaigns, and automation.',
+      },
+      {
+        id: 'home',
+        anchor: 'nav-home',
+        title: 'Home',
+        description: 'Your starting point. Drop a screenshot, capture a URL, or resume recent work.',
+      },
+      {
+        id: 'create',
+        anchor: 'nav-create',
+        title: 'Create and Library',
+        description:
+          'Start a screenshot, canvas, or video in Studio, and find saved visuals and brand assets in Library.',
+      },
+      {
+        id: 'campaigns',
+        anchor: 'nav-campaigns',
+        title: 'Releases and Campaigns',
+        description:
+          'Turn shipped changes into reviewed specs, launch kits, and scheduled multi-channel campaigns.',
       },
       {
         id: 'search',
         anchor: 'search',
         title: 'Search and commands',
-        description: 'Jump to any page, post or action. The shortcut is ⌘K, or Ctrl K on Windows.',
-      },
-      {
-        id: 'settings',
-        anchor: 'nav-settings',
-        title: 'Settings',
-        description: 'Connect social accounts in Profiles, invite your team and manage your plan.',
+        description: 'Jump to any page, tool, draft, or setting with ⌘K, or Ctrl K on Windows.',
       },
     ],
   },
   {
     id: 'publish',
     title: 'Publish your first post',
-    summary: 'Profiles, drafts and the posting queue.',
+    summary: 'Publishing profiles, drafts, and the queue.',
     version: 1,
     // Publish opens drafts only where they are rolled out and in the plan.
     available: (access: PlatformAccess) => access.draftsEnabled && !areaLocked('publish', access),
@@ -123,9 +104,9 @@ export const PRODUCT_TOURS = [
         id: 'brand',
         anchor: 'write-brand',
         route: '/publish',
-        title: 'Choose a profile',
+        title: 'Choose a publishing profile',
         description:
-          'A profile is a set of social accounts. Drafts in it publish to those accounts. Settings opens its accounts and posting schedule.',
+          'Connect your social accounts and manage the posting schedule for each publishing profile.',
       },
       {
         id: 'new-draft',
@@ -133,7 +114,7 @@ export const PRODUCT_TOURS = [
         route: '/publish',
         title: 'Start a draft',
         description:
-          'Write the post once. You can adapt it for each network before you schedule it.',
+          'Write the post once, then adapt it for each network before you publish or schedule it.',
       },
       {
         id: 'tabs',
@@ -143,19 +124,12 @@ export const PRODUCT_TOURS = [
         description:
           'Drafts holds work in progress. Queue shows what is scheduled. Posted and Archived keep the history.',
       },
-      {
-        id: 'bulk',
-        anchor: 'write-bulk',
-        route: '/publish',
-        title: 'Schedule many posts at once',
-        description: 'Bulk tools plan a batch of separate posts in one pass.',
-      },
     ],
   },
   {
     id: 'automate',
     title: 'Automate your launches',
-    summary: 'Watch a repository, pick a template, activate it, see a run.',
+    summary: 'Watch a repository, pick a template, and review runs.',
     version: 1,
     available: (access: PlatformAccess) => !areaLocked('automate', access),
     steps: [
@@ -172,22 +146,15 @@ export const PRODUCT_TOURS = [
         route: '/workflows/new',
         title: 'Pick a template',
         description:
-          'Each one opens as a draft you can change, with its trigger already filled in.',
-      },
-      {
-        id: 'activate',
-        anchor: 'nav-automate',
-        title: 'Activate it',
-        description:
-          'Test the draft, then select Activate version in the editor. Only then does it run on new events.',
+          'Open a pre-filled launch workflow draft, test it, and activate it when ready.',
       },
       {
         id: 'runs',
         anchor: 'automate-runs',
         route: '/workflows/runs',
-        title: 'See each run',
+        title: 'Review each run',
         description:
-          'When you ship, the run shows what the workflow did. Its campaign drafts wait for a person to approve them.',
+          'When you ship, each run shows what the workflow drafted. Campaign posts wait for your approval.',
       },
     ],
   },

@@ -114,13 +114,13 @@ function tourArrow(event: ReactKeyboardEvent): 'back' | 'next' | null {
  */
 export function ProductTourProvider({
   access,
-  autoStart,
+  autoStart = false,
   children,
 }: {
   /** What the plan and flags open, so only the workspace's features get tours. */
   access: PlatformAccess
-  /** Start an unseen tour by itself; off in the editor, where it would cover the work. */
-  autoStart: boolean
+  /** Strictly opt-in by default; tours open only when started from Help/Tour controls. */
+  autoStart?: boolean
   children: ReactNode
 }) {
   const { preferences, save, status } = usePreferences()
@@ -331,6 +331,11 @@ export function ProductTourProvider({
     [go]
   )
 
+  const dismiss = useCallback(() => {
+    setTarget(null)
+    setSession(null)
+  }, [setSession])
+
   const controller = useMemo(() => ({ tours, start }), [start, tours])
   const shown = session && tour && step && target ? { session, step, tour } : null
   const last = shown ? shown.session.stepIndex === shown.tour.steps.length - 1 : false
@@ -338,7 +343,13 @@ export function ProductTourProvider({
     <ProductTourContext value={controller}>
       {children}
       {shown ? (
-        <Popover open modal={false}>
+        <Popover
+          modal={false}
+          onOpenChange={(open) => {
+            if (!open) dismiss()
+          }}
+          open
+        >
           <PopoverAnchor virtualRef={{ current: element ?? CORNER }} />
           <PopoverContent
             align={element ? 'start' : 'end'}
@@ -361,10 +372,9 @@ export function ProductTourProvider({
             }}
             // Escape typed in a field belongs to the field, not to the tour.
             onEscapeKeyDown={(event) => {
+              event.preventDefault()
               if (!isEditable(event.target)) finish()
             }}
-            // The page stays usable around the card; only Skip or Finish ends the tour.
-            onInteractOutside={(event) => event.preventDefault()}
             // The arrow keys move the tour only while focus is in the card.
             onKeyDown={(event) => {
               const arrow = tourArrow(event)

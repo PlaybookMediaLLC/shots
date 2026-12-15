@@ -70,14 +70,37 @@ test('a tour is offered only where the workspace has its feature', () => {
   )
 })
 
-test('a tour starts by itself only until it is finished or skipped, here or on another device', () => {
+test('no registered tour auto-starts on first visit, and opt-in autoStart honors seen/version state', () => {
+  for (const tour of PRODUCT_TOURS) {
+    assert.equal(
+      shouldAutoStartTour(tour, everything, [], []),
+      false,
+      `${tour.id} must be strictly opt-in`
+    )
+  }
   const workspace = getProductTour('workspace')
-  assert.equal(shouldAutoStartTour(workspace, everything, [], []), true)
-  assert.equal(shouldAutoStartTour(workspace, everything, ['tour-workspace-v1'], []), false)
-  assert.equal(shouldAutoStartTour(workspace, everything, [], ['tour-workspace-v1']), false)
-  // A new version of the tour is new to everyone.
+  assert.ok(workspace.steps.some((step) => step.anchor === 'mode-switcher'))
+  assert.ok(workspace.steps.some((step) => step.anchor === 'nav-campaigns'))
+  const totalSteps = PRODUCT_TOURS.reduce((sum, tour) => sum + tour.steps.length, 0)
+  assert.ok(totalSteps <= 12, `expected concise opt-in tours (<= 12 steps), got ${totalSteps}`)
+
+  // PlatformShell passes autoStart={false} and ProductTour does not lock outside clicks.
+  const shellSource = readFileSync('components/platform-shell/PlatformShell.tsx', 'utf8')
+  assert.ok(shellSource.includes('autoStart={false}'), 'PlatformShell disables autoStart')
+  const tourSource = readFileSync('components/platform-shell/ProductTour.tsx', 'utf8')
   assert.equal(
-    shouldAutoStartTour({ ...workspace, version: 2 }, everything, ['tour-workspace-v1'], []),
+    tourSource.includes('onInteractOutside={(event) => event.preventDefault()}'),
+    false,
+    'ProductTour must not lock outside clicks'
+  )
+
+  const optedIn = { ...workspace, autoStart: true }
+  assert.equal(shouldAutoStartTour(optedIn, everything, [], []), true)
+  assert.equal(shouldAutoStartTour(optedIn, everything, ['tour-workspace-v1'], []), false)
+  assert.equal(shouldAutoStartTour(optedIn, everything, [], ['tour-workspace-v1']), false)
+  // A new version of a tour is new to everyone.
+  assert.equal(
+    shouldAutoStartTour({ ...optedIn, version: 2 }, everything, ['tour-workspace-v1'], []),
     true
   )
   // A tour opened from its button or the menu never starts by itself.
