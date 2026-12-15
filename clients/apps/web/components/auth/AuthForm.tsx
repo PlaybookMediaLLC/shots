@@ -7,6 +7,7 @@ import Link from 'next/link'
 import { usePathname, useSearchParams } from 'next/navigation'
 import { z } from 'zod'
 import { Button } from '@/components/ui/button'
+import { trackFunnelEvent } from '@/lib/analytics'
 import { authClient } from '@/lib/auth/client'
 import { authPageSearch, authRedirect } from '@/lib/auth/oauth-navigation'
 import type { SocialProvider } from '@/lib/auth/methods'
@@ -80,6 +81,7 @@ export function AuthForm({ mode, passwordAuthEnabled, socialProviders }: AuthFor
           throw new Error(
             result.error.message || 'Account creation is unavailable. Please try again.'
           )
+        trackFunnelEvent('signup_completed', { method: 'email' })
         if (result.data?.token || (result.data && 'redirect' in result.data)) {
           window.location.assign(
             authRedirect(

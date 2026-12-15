@@ -61,6 +61,7 @@ import {
   providerComingSoon,
   useConnectionAvailability,
 } from '@/components/social-connections/availability'
+import { trackFunnelEvent } from '@/lib/analytics'
 
 /** A set's account as the composer shows it. */
 export type ComposerAccount = WriteSet['accounts'][number]
@@ -325,7 +326,16 @@ export function ConnectMenu({
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end">
         {providers.map((provider) => (
-          <DropdownMenuItem key={provider.provider} onSelect={() => void onConnect(provider.provider)}>
+          <DropdownMenuItem
+            key={provider.provider}
+            onSelect={() => {
+              trackFunnelEvent('social_account_connect_started', {
+                provider: provider.provider,
+                surface: 'composer',
+              })
+              void onConnect(provider.provider)
+            }}
+          >
             Connect {provider.label}
           </DropdownMenuItem>
         ))}
@@ -365,6 +375,10 @@ export function InlineConnectBanner({
 
   const startConnect = async (provider: string) => {
     if (!onConnect || connecting) return
+    trackFunnelEvent('social_account_connect_started', {
+      provider,
+      surface: 'composer',
+    })
     setConnecting(provider)
     try {
       await onConnect(provider)

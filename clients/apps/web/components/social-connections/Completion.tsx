@@ -6,6 +6,7 @@ import type { z } from 'zod'
 import { ArrowUpRightIcon as ArrowUpRight } from '@phosphor-icons/react/dist/ssr/ArrowUpRight'
 import { CheckIcon as Check } from '@phosphor-icons/react/dist/ssr/Check'
 import { Button } from '@/components/ui/button'
+import { trackFunnelEvent } from '@/lib/analytics'
 import { useHydratedSession } from '@/lib/auth/client'
 import { activateOrganizationContract } from '@/lib/api/contracts/shell'
 import { settingsErrorMessage, settingsRequest } from '@/lib/settings/client'
@@ -20,7 +21,17 @@ export function ConnectionCompletion(props: z.output<typeof socialOAuthCompletio
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const pending = useRef<AbortController | null>(null)
+  const tracked = useRef(false)
   useEffect(() => () => pending.current?.abort(), [session?.user.id, session?.session.id])
+  useEffect(() => {
+    if (tracked.current) return
+    if (session?.user.id !== props.userId || session.session.id !== props.sessionId) return
+    tracked.current = true
+    trackFunnelEvent('social_account_connect_completed', {
+      provider: props.provider,
+      surface: 'oauth_completion',
+    })
+  }, [props.provider, props.sessionId, props.userId, session?.session.id, session?.user.id])
   if (isPending) return <p role="status">Checking your session…</p>
   if (session?.user.id !== props.userId || session.session.id !== props.sessionId)
     return <p role="alert">Your sign-in changed. Reload this page to check the connection.</p>

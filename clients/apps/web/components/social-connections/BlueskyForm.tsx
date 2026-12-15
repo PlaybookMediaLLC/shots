@@ -18,6 +18,7 @@ import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { settingsErrorMessage } from '@/lib/settings/client'
+import { trackFunnelEvent } from '@/lib/analytics'
 import type { ConnectionLauncherProps } from './ConnectionLauncher'
 
 /** App passwords live only in the form and its POST; recovery sends state alone. */
@@ -59,6 +60,12 @@ export function BlueskyForm({
     inFlight.current = true
     setBusy(true)
     setError('')
+    if (!recover) {
+      trackFunnelEvent('social_account_connect_started', {
+        provider: 'bluesky',
+        surface: intent.returnPath?.startsWith('/publish') ? 'composer' : 'settings',
+      })
+    }
     try {
       let state = attempt
       if (!recover) {
@@ -94,6 +101,10 @@ export function BlueskyForm({
         setError('The account connected in its original workspace. Open that workspace to view it.')
         return
       }
+      trackFunnelEvent('social_account_connect_completed', {
+        provider: 'bluesky',
+        surface: 'bluesky_form',
+      })
       setCompleted(result)
       await queryClient.invalidateQueries({ queryKey: scope.key })
       if (!controller.signal.aborted) router.refresh()

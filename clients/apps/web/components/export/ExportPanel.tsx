@@ -13,7 +13,12 @@ import { SaveToWorkspaceButton } from '@/components/workspace/SaveToWorkspaceBut
 import { useCanStartPost } from '@/lib/platform/can-start-post'
 import { publishKindForExport, type PublishKind } from '@/lib/platform/publish-handoff'
 import { useExportProgress } from '@/hooks/useExportProgress'
-import { trackExportComplete, trackExportError, trackExportStart } from '@/lib/analytics'
+import {
+  trackExportComplete,
+  trackExportError,
+  trackExportStart,
+  trackFirstExportCompleted,
+} from '@/lib/analytics'
 import { getAspectRatioPreset } from '@/lib/aspect-ratio-utils'
 import { hasMotionContent } from '@/lib/animation/motion-schema'
 import {
@@ -311,6 +316,11 @@ export function ExportPanel({
     setError(null)
     try {
       const downloaded = animated ? await exportVideo() : await exportStillFiles()
+      trackFirstExportCompleted({
+        format,
+        kind: animated ? 'video' : 'still',
+        scale: animated ? 1 : settings.scale,
+      })
       confetti({ origin: { y: 0.6 }, particleCount: 100, spread: 70 })
       toast.success('Export ready', { description: `Saved as ${downloaded}` })
       onExported?.()

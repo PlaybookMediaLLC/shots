@@ -12,6 +12,7 @@ import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { OnboardingReview } from '@/components/onboarding/OnboardingReview'
 import { IdealCustomerProfileForm } from '@/components/workspace/WorkspaceIdealCustomerProfile'
 import { ProductProfileForm } from '@/components/workspace/WorkspaceProductProfile'
+import { trackFirstValueReached, trackFunnelEvent } from '@/lib/analytics'
 import { trackOnboarding } from '@/lib/onboarding/funnel'
 import { platformHref } from '@/lib/platform/navigation'
 import { writeWorkspaceMode } from '@/lib/platform/workspace-mode'
@@ -100,12 +101,17 @@ export function OnboardingProduct({
     writeWorkspaceMode(goal === 'audience' ? 'studio' : 'launches')
   }, [goal])
 
-  function enterStudio(href: '/home' | '/publish?onboarding=audience') {
+  function enterStudio(
+    href: '/home' | '/publish?onboarding=audience',
+    path: 'audience' | 'skip' = 'audience'
+  ) {
+    trackFunnelEvent('onboarding_path_chosen', { mode: 'studio', path })
     writeWorkspaceMode('studio')
     window.location.assign(platformHref(window.location.pathname, href))
   }
 
   function enterLaunches(href: '/workflows/sources' | '/home') {
+    trackFunnelEvent('onboarding_path_chosen', { mode: 'launches', path: 'releases' })
     writeWorkspaceMode('launches')
     window.location.assign(platformHref(window.location.pathname, href))
   }
@@ -114,6 +120,10 @@ export function OnboardingProduct({
     event.preventDefault()
     if (readingRef.current) return
     readingRef.current = true
+    trackFunnelEvent('onboarding_path_chosen', {
+      mode: goal === 'audience' ? 'studio' : 'launches',
+      path: goal === 'audience' ? 'audience' : 'releases',
+    })
     trackOnboarding('onboarding_product_started', { path: 'url' })
     setStage({ kind: 'reading', startedAt: Date.now() })
     try {
@@ -153,6 +163,7 @@ export function OnboardingProduct({
       extracted: stage.kind === 'review' && stage.extracted,
     })
     if (goal === 'audience' || !campaignsEnabled) {
+      trackFunnelEvent('onboarding_path_chosen', { mode: 'studio', path: 'audience' })
       writeWorkspaceMode('studio')
       window.location.assign(platformHref(window.location.pathname, '/publish?onboarding=audience'))
       return
@@ -162,12 +173,18 @@ export function OnboardingProduct({
     const startedAt = Date.now()
     try {
       const started = await trpcClient.onboarding.startCampaign.mutate({ pages })
+      const durationMs = Date.now() - startedAt
       trackOnboarding(
         started.created ? 'onboarding_campaign_created' : 'onboarding_campaign_resumed',
         {
-          duration_ms: Date.now() - startedAt,
+          duration_ms: durationMs,
         }
       )
+      trackOnboarding('onboarding_campaign_ready', {
+        duration_ms: durationMs,
+        source: 'onboarding_product',
+      })
+      trackFirstValueReached('campaign_ready')
       window.location.assign(
         platformHref(window.location.pathname, `/campaigns/${started.campaignId}/spec`)
       )
@@ -452,7 +469,7 @@ export function OnboardingProduct({
               <Button
                 className="h-auto p-0 text-sm text-neutral-300 hover:text-white"
                 disabled={stage.kind === 'reading'}
-                onClick={() => enterStudio('/publish?onboarding=audience')}
+                onClick={() => enterStudio('/publish?onboarding=audience', 'skip')}
                 size={null}
                 type="button"
                 variant="link"

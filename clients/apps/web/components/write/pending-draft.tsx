@@ -3,6 +3,7 @@
 import * as React from 'react'
 import dynamic from 'next/dynamic'
 import { usePathname, useRouter } from 'next/navigation'
+import { trackFunnelEvent } from '@/lib/analytics'
 import { draftsApi } from '@/lib/content-drafts/client'
 import { draftAssetNode } from '@/lib/platform/asset-handoff'
 import type { DraftChannel } from '@/lib/write/document'
@@ -182,6 +183,9 @@ function prepareCreation(
         })
         created.push(draft.id)
       }
+      if (created.length > 0) {
+        trackFunnelEvent('draft_created', { source: 'import' })
+      }
       update(null)
       resolvePaste = null
       retry = null
@@ -215,6 +219,7 @@ function prepareCreation(
     try {
       await beforeLeave?.()
       const draft = await draftsApi.create(request)
+      trackFunnelEvent('draft_created', { source: 'new_menu' })
       update({ ...shown(), id: draft.id, text: pending?.text ?? '' })
       navigate(draft.id)
     } catch (error) {
