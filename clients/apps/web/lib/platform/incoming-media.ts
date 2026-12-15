@@ -153,3 +153,26 @@ export function useIncomingMedia(draftId: string): readonly IncomingJob[] {
 export function incomingMedia(draftId: string): readonly IncomingJob[] {
   return snapshots.get(draftId) ?? EMPTY
 }
+
+/**
+ * Wait for any active editor export for this draft to finish uploading (up to
+ * `timeoutMs`) so navigating away for OAuth never drops an attached screenshot.
+ */
+export function waitForIncomingMedia(draftId: string, timeoutMs = 15_000): Promise<void> {
+  const isSettled = () =>
+    (jobs.get(draftId) ?? []).every(
+      (job) => job.state === 'failed' || (job.state === 'ready' && job.taken)
+    )
+  if (isSettled()) return Promise.resolve()
+  return new Promise((resolve) => {
+    const finish = () => {
+      clearTimeout(timer)
+      unsubscribe()
+      resolve()
+    }
+    const timer = setTimeout(finish, timeoutMs)
+    const unsubscribe = subscribe(() => {
+      if (isSettled()) finish()
+    })
+  })
+}

@@ -59,9 +59,16 @@ test('Plan acceptance: authenticated account selection, creation, lifecycle, mov
   expect(sourceDraft.status, JSON.stringify(sourceDraft.body)).toBe(201)
   const sourceId = (sourceDraft.body as { id: string }).id
   await app.open(`/publish/calendar?day=${day}`)
-  await test.step('P01 Calendar retains shared Publish navigation', async () => {
+  await test.step('P01 Calendar retains shared Publish navigation and unified source filter', async () => {
     await expect(page.getByRole('link', { name: 'Analyze', exact: true })).toBeVisible()
     await expect(page.getByRole('link', { name: 'Posts', exact: true }).first()).toBeVisible()
+    const sourceFilter = page.getByTestId('calendar-source-filter')
+    await expect(sourceFilter.getByTestId('calendar-source-all')).toHaveAttribute(
+      'aria-pressed',
+      'true'
+    )
+    await expect(sourceFilter.getByTestId('calendar-source-freeform')).toBeVisible()
+    await expect(sourceFilter.getByTestId('calendar-source-campaigns')).toBeVisible()
   })
   await test.step('P02 same-named provider identities are distinguishable', async () => {
     await expect(

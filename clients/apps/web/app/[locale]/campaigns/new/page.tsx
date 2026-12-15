@@ -42,7 +42,7 @@ export default async function NewCampaignPage({ params, searchParams }: NewCampa
         description={
           release
             ? `From release: ${release.title}`
-            : 'Tell us what you just shipped. The campaign draft is saved as soon as you submit.'
+            : 'Describe what shipped to generate a review-ready launch kit in two steps — no product setup required.'
         }
         actions={
           release ? (
@@ -52,7 +52,7 @@ export default async function NewCampaignPage({ params, searchParams }: NewCampa
           ) : undefined
         }
         title="New campaign"
-        width="sm"
+        width="md"
       >
         {inactive ? (
           <p role="status">

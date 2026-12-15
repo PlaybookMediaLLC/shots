@@ -131,11 +131,16 @@ function WorkspaceDialog({ children }: { children: React.ReactNode }) {
   return (
     <DialogPrimitive.Root modal={false} onOpenChange={(open) => !open && void close()} open>
       <DialogPrimitive.Portal>
-        <div aria-hidden className="fixed inset-0 z-50 bg-background/70 backdrop-blur-[2px]" />
+        <div
+          aria-hidden
+          className="fixed inset-0 z-50 bg-background/45 backdrop-blur-[1px] transition-opacity"
+          onClick={() => void close()}
+        />
         <DialogPrimitive.Content
           aria-describedby={undefined}
-          className="platform-overlay fixed top-1/2 left-1/2 z-50 flex h-[90dvh] max-h-[90dvh] w-[90vw] max-w-none -translate-x-1/2 -translate-y-1/2 flex-col overflow-hidden rounded-lg border border-foreground/10 bg-card shadow-2xl max-md:h-[96dvh] max-md:max-h-[96dvh] max-md:w-[96vw]"
-          data-slot="dialog-content"
+          className="platform-overlay fixed inset-y-0 right-0 z-50 flex h-dvh max-h-dvh w-[min(64rem,82vw)] max-w-full flex-col overflow-hidden border-l border-foreground/10 bg-card shadow-2xl max-md:w-full"
+          data-layout="side-sheet"
+          data-slot="sheet-content"
           data-testid="publish-workspace"
           // Popups the composer opens elsewhere on the page (its menus, Plate's
           // slash menu, dialogs over it) are not a reason to close.
@@ -144,12 +149,12 @@ function WorkspaceDialog({ children }: { children: React.ReactNode }) {
             if (escapeIsTaken(event.target)) event.preventDefault()
           }}
         >
-          <header className="flex h-11 shrink-0 items-center gap-3 border-b border-border px-4">
+          <header className="flex h-12 shrink-0 items-center gap-3 border-b border-border px-4">
             <DialogPrimitive.Title className="text-ui-lg font-medium text-foreground">
               Publish
             </DialogPrimitive.Title>
             <span className="truncate text-xs text-muted-foreground">
-              Your design stays open behind this; close to keep editing it.
+              Your design stays open on the left; close to keep editing it.
             </span>
             <Button
               aria-label="Close Publish"

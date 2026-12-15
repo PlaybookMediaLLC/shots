@@ -290,3 +290,24 @@ test(
     await expect(page.getByRole('heading', { level: 1, name: 'Dark mode' })).toBeVisible()
   }
 )
+
+test(
+  'Fast Launch generates and reviews a release campaign kit in 2 screens without ProductSurface',
+  { tag: '@journey' },
+  async ({ app, page }) => {
+    await app.open('/campaigns/new')
+    await expect(page.getByTestId('fast-launch-banner')).toBeVisible()
+    await page.getByLabel('Release title').fill('Instant CSV exports')
+    await page.getByLabel('Why it matters').fill('Download clean tables in one click.')
+    await page.getByTestId('fast-launch-submit').click()
+    const review = page.getByTestId('fast-launch-review')
+    await expect(review).toBeVisible()
+    await expect(review.getByTestId('fast-launch-draft-x')).toContainText('Instant CSV exports')
+    await expect(review.getByTestId('fast-launch-draft-linkedin')).toContainText(
+      'Download clean tables in one click.'
+    )
+    await expect(
+      review.getByRole('link', { name: 'View unified Calendar', exact: true })
+    ).toHaveAttribute('href', '/publish/calendar')
+  }
+)
