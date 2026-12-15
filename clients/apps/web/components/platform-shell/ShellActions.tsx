@@ -2,9 +2,10 @@
 
 import { useTranslations } from 'next-intl'
 import { AddIcon, SearchIcon } from './icons'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { usePathname } from 'next/navigation'
+import { founderHubDeviceSchema } from 'screenshot-studio-backend-sdk'
+import { z } from 'zod'
 import { useNewPost } from '@/components/write/pending-draft'
 import { loadWork, recentWorkQuery } from '@/components/platform-hub/work'
 import { useTRPCClient } from '@/lib/trpc/react'
@@ -30,15 +31,39 @@ import { roleLabels } from '@/lib/auth/role-descriptions'
 import { accessAllows, normalizeOrganizationRole, type Permission } from '@/lib/auth/permissions'
 import { Input } from '@/components/ui/input'
 import {
+  CREATE_TOOLS,
   matchesDestination,
   PLATFORM_DESTINATIONS,
-  platformArea,
-  CREATE_TOOLS,
   withPublishAccess,
 } from '@/lib/platform/navigation'
+import {
+  getPaletteContextVersion,
+  groupPaletteContextActions,
+  matchPaletteContextActions,
+  type PaletteContextAction,
+  readPaletteContextActions,
+  subscribePaletteContext,
+} from '@/lib/platform/palette-context'
+import { settingsRequest } from '@/lib/settings/client'
+import { useVoiceSettings } from '@/lib/voice/client'
 import { recentPages } from './PageVisits'
 import { type PalettePage, palettePages, searchPages, visitedPages } from './palette-pages'
 import { SidebarLink } from './SidebarLink'
+
+const founderHubDevicesSchema = z.array(founderHubDeviceSchema)
+
+function useFounderHubConnected(enabled: boolean, userId?: string): boolean {
+  const devices = useQuery({
+    enabled: enabled && Boolean(userId),
+    queryFn: ({ signal }) =>
+      settingsRequest('/api/founder-hub/devices', founderHubDevicesSchema, { signal }),
+    queryKey: ['founder-hub-devices', userId ?? ''],
+    refetchOnWindowFocus: false,
+    retry: false,
+    staleTime: 5 * 60_000,
+  })
+  return (devices.data?.length ?? 0) > 0
+}
 
 // `permission` is what the destination checks before it creates anything.
 // Store screenshots stay on this browser, so any role may make them.
@@ -59,17 +84,27 @@ const NEW_ITEMS: { href: string; label: string; paid: boolean; permission?: Perm
   { href: '/workflows/new', label: 'Workflow', paid: true, permission: 'workspace:update' },
 ]
 
-/** Search beside the logo: an icon that opens the command search (⌘K). */
-export function SearchButton() {
+/** Search beside the logo or in the mobile header: an icon that opens the unified command palette (⌘K). */
+export function SearchButton({
+  className,
+  testId,
+}: {
+  className?: string
+  testId?: string
+} = {}) {
   const t = useTranslations('platformNavigation')
   const keys = useKeys()
   return (
     <Button
       data-platform-action
+      data-testid={testId}
       data-tour-id="search"
       variant="ghost"
       size={null}
-      className="touch-hitbox grid size-8 place-items-center rounded-full p-0 text-muted-foreground hover:text-foreground"
+      className={cn(
+        'touch-hitbox grid size-8 place-items-center rounded-full p-0 text-muted-foreground hover:text-foreground',
+        className
+      )}
       aria-label={t('searchCommands')}
       title={`${t('searchCommands')} (${keys.label({ key: 'k', mod: true })})`}
       onClick={() => window.dispatchEvent(new Event('shots:search'))}
@@ -204,42 +239,49 @@ export function ShellActions({
   )
 }
 
-/** One shortcut listener owns the shell, including when the mobile menu is open. */
+/** One unified ⌘K command palette across every signed-in route, including Publish and editors. */
 export function ShellSearch({
   campaignsEnabled,
   canManage,
+  canManageBilling = canManage,
   draftsEnabled,
   paidPlan,
+  userId,
   workspaceId,
 }: {
   campaignsEnabled: boolean
   canManage: boolean
+  canManageBilling?: boolean
   draftsEnabled: boolean
   /** Screenshots and canvases are a paid feature; without it only posts are searched. */
   paidPlan: boolean
+  /** Signed-in user ID for Founder Hub connection check when the palette opens. */
+  userId?: string
   /** The workspace this page shows, so its recent work is shared with Home's. */
   workspaceId?: string
 }) {
   const t = useTranslations('platformNavigation')
-  const pathname = usePathname()
   const client = useTRPCClient()
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
   // The pages this tab visited before the one it is on, read when Search opens.
   const [visits, setVisits] = useState<string[]>([])
+  const [contextActions, setContextActions] = useState<PaletteContextAction[]>([])
   const launcher = useRef<HTMLElement | null>(null)
+  const suppressCloseFocusRef = useRef(false)
+  const contextVersion = useSyncExternalStore(
+    subscribePaletteContext,
+    getPaletteContextVersion,
+    () => 0
+  )
+
   useEffect(() => {
     const show = () => {
-      if (
-        platformArea(pathname) === 'publish' &&
-        document.querySelector('[data-testid="write-frame"]')
-      ) {
-        window.dispatchEvent(new Event('shots:search-write'))
-        return
-      }
       launcher.current = document.activeElement as HTMLElement | null
+      suppressCloseFocusRef.current = false
       setQuery('')
       setVisits(recentPages().slice(1))
+      setContextActions(readPaletteContextActions())
       setOpen(true)
     }
     const key = (event: KeyboardEvent) => {
@@ -263,23 +305,51 @@ export function ShellSearch({
       window.removeEventListener('keydown', key, true)
       window.removeEventListener('shots:search', show)
     }
-  }, [pathname])
+  }, [])
+
+  useEffect(() => {
+    if (open) setContextActions(readPaletteContextActions())
+  }, [open, contextVersion])
+
+  const voice = useVoiceSettings(open && paidPlan)
+  const founderHubConnected = useFounderHubConnected(open, userId)
+
   const items = PLATFORM_DESTINATIONS.filter(
     (item) =>
       (campaignsEnabled || item.key !== 'campaigns') &&
       matchesDestination(item.key, t(item.key), query)
   ).map((item) => withPublishAccess(item, draftsEnabled))
+
   const pages = palettePages({
     campaignsEnabled,
     canManage,
+    canManageBilling,
     draftsEnabled,
+    founderHubConnected,
+    paidPlan,
     sectionLabel: (key) => t(key),
+    voiceNotes: voice.data?.workspace.voiceNotes ?? false,
   })
   const visited = query.trim() ? [] : visitedPages(pages, visits).slice(0, 5)
   // A page that opens the same address as a place found above it is listed once.
   const pageMatches = searchPages(pages, query).filter(
     (page) => !items.some((item) => item.href === page.href)
   )
+  const contextMatches = useMemo(
+    () => matchPaletteContextActions(contextActions, query),
+    [contextActions, query]
+  )
+  const contextGroups = useMemo(() => groupPaletteContextActions(contextMatches), [contextMatches])
+  const replacedCommands = useMemo(
+    () =>
+      new Set(
+        contextActions
+          .map((action) => action.replacesGlobalCommand)
+          .filter((command): command is NonNullable<typeof command> => Boolean(command))
+      ),
+    [contextActions]
+  )
+
   const searchesWork = draftsEnabled || paidPlan
   // Work is found by its name or words too, a moment after typing stops.
   const [term, setTerm] = useState('')
@@ -319,28 +389,49 @@ export function ShellSearch({
   const newPost = useNewPost(() => setOpen(false))
   const wanted = query.trim().toLowerCase()
   const shows = (label: string) => !wanted || label.toLowerCase().includes(wanted)
+
+  const showNewPost = draftsEnabled && !replacedCommands.has('new-post') && shows('New post')
+  const globalCommands = draftsEnabled
+    ? [
+        { command: 'go-to-calendar' as const, href: '/publish/calendar', label: 'Go to calendar' },
+        { command: 'go-to-drafts' as const, href: '/publish', label: 'Go to drafts' },
+      ].filter((item) => !replacedCommands.has(item.command) && shows(item.label))
+    : []
+
+  const runContextAction = (action: PaletteContextAction) => {
+    if (action.opensDialog) suppressCloseFocusRef.current = true
+    setOpen(false)
+    action.run()
+  }
+
   return (
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogContent
+        data-testid="shell-search-dialog"
         // Pinned near the top, so the box stays put as results come and go.
         className="platform-overlay top-[12dvh] max-h-[calc(88dvh-1rem)] w-[calc(100%-2rem)] max-w-xl translate-y-0 gap-5 overflow-y-auto rounded-2xl p-5 sm:max-w-xl sm:p-6"
         onCloseAutoFocus={(event) => {
           event.preventDefault()
+          if (suppressCloseFocusRef.current) {
+            suppressCloseFocusRef.current = false
+            return
+          }
           launcher.current?.focus()
         }}
       >
         <DialogHeader className="text-start">
           <DialogTitle>{t('searchCommands')}</DialogTitle>
           <DialogDescription>
-            This workspace · Places{kinds ? `, plus ${kinds} by name or words` : ''}
+            This workspace · Tools, places, settings
+            {kinds ? `, plus ${kinds} by name or words` : ''}
           </DialogDescription>
         </DialogHeader>
         <Input
           aria-label="Search destinations"
           placeholder={
             searchesWork
-              ? 'Go to a place or find your work… try billing or a post’s words'
-              : 'Go to… try screenshot or billing'
+              ? 'Go to a tool, setting, or find your work… try video, crop, or billing'
+              : 'Go to a tool or setting… try crop or billing'
           }
           type="search"
           maxLength={200}
@@ -348,29 +439,52 @@ export function ShellSearch({
           onChange={(event) => setQuery(event.target.value)}
         />
         <nav aria-label="Search results" className="grid max-h-[50dvh] gap-1 overflow-y-auto">
-          {draftsEnabled && shows('New post') ? (
+          {contextGroups.map((group) => (
+            <div className="contents" key={group.group}>
+              <p className="px-3 pt-1 text-xs text-muted-foreground">{group.group}</p>
+              {group.actions.map((action) => (
+                <Button
+                  className={link}
+                  key={`${group.group}:${action.id}`}
+                  onClick={() => runContextAction(action)}
+                  type="button"
+                  variant="ghost"
+                >
+                  <span className="flex min-w-0 items-center gap-2 truncate">
+                    <span className="truncate">{action.label}</span>
+                    {action.detail ? (
+                      <span className="truncate text-xs text-muted-foreground">
+                        {action.detail}
+                      </span>
+                    ) : null}
+                  </span>
+                  {action.shortcut ? (
+                    <kbd className="shrink-0 font-sans text-xs text-muted-foreground">
+                      {action.shortcut}
+                    </kbd>
+                  ) : (
+                    <span className="shrink-0 text-xs text-muted-foreground">Action</span>
+                  )}
+                </Button>
+              ))}
+            </div>
+          ))}
+          {showNewPost ? (
             <Button className={link} onClick={newPost} variant="ghost">
               New post
               <span className="shrink-0 text-xs text-muted-foreground">Command</span>
             </Button>
           ) : null}
-          {draftsEnabled
-            ? [
-                { href: '/publish/calendar', label: 'Go to calendar' },
-                { href: '/publish', label: 'Go to drafts' },
-              ]
-                .filter((command) => shows(command.label))
-                .map((command) => (
-                  <Button asChild className={link} key={command.href} variant="ghost">
-                    <SidebarLink href={command.href} onClick={() => setOpen(false)}>
-                      {command.label}
-                      <span className="shrink-0 text-xs text-muted-foreground">Command</span>
-                    </SidebarLink>
-                  </Button>
-                ))
-            : null}
+          {globalCommands.map((command) => (
+            <Button asChild className={link} key={command.href} variant="ghost">
+              <SidebarLink href={command.href} onClick={() => setOpen(false)}>
+                {command.label}
+                <span className="shrink-0 text-xs text-muted-foreground">Command</span>
+              </SidebarLink>
+            </Button>
+          ))}
           {!query.trim() && workItems.length ? (
-            <p className="px-3 pt-1 text-xs text-muted-foreground">Recent work</p>
+            <p className="px-3 pt-2 text-xs text-muted-foreground">Recent work</p>
           ) : null}
           {!query.trim()
             ? workItems.map((item) => (
@@ -386,9 +500,13 @@ export function ShellSearch({
             <p className="px-3 pt-3 text-xs text-muted-foreground">Recently visited</p>
           ) : null}
           {visited.map((page) => (
-            <PageResult key={page.href} onSelect={() => setOpen(false)} page={page} />
+            <PageResult
+              key={`visited:${page.section}:${page.href}:${page.label}`}
+              onSelect={() => setOpen(false)}
+              page={page}
+            />
           ))}
-          {!query.trim() && (workItems.length || visited.length) ? (
+          {!query.trim() && (contextGroups.length || workItems.length || visited.length) ? (
             <p className="px-3 pt-3 text-xs text-muted-foreground">Places</p>
           ) : null}
           {items.map((item) => (
@@ -400,7 +518,11 @@ export function ShellSearch({
             </Button>
           ))}
           {pageMatches.map((page) => (
-            <PageResult key={page.label} onSelect={() => setOpen(false)} page={page} />
+            <PageResult
+              key={`${page.section}:${page.href}:${page.label}`}
+              onSelect={() => setOpen(false)}
+              page={page}
+            />
           ))}
           {query.trim()
             ? workItems.map((item) => (
@@ -422,7 +544,14 @@ export function ShellSearch({
               </Button>
             </p>
           ) : null}
-          {query.trim() && !items.length && !pageMatches.length && !workItems.length && !failed ? (
+          {query.trim() &&
+          !contextMatches.length &&
+          !showNewPost &&
+          !globalCommands.length &&
+          !items.length &&
+          !pageMatches.length &&
+          !workItems.length &&
+          !failed ? (
             <p role="status" className="p-3 text-sm text-muted-foreground">
               {searchesWork && (!searching || found.isFetching)
                 ? 'Searching…'
@@ -437,15 +566,16 @@ export function ShellSearch({
   )
 }
 
-/** A page Search found, named with its section, as "Deliveries · Campaigns". */
+/** A page or tool Search found, named with its section, as "Deliveries · Campaigns". */
 function PageResult({ onSelect, page }: { onSelect: () => void; page: PalettePage }) {
+  const badge = page.kind === 'tool' ? 'Tool' : page.kind === 'command' ? 'Command' : 'Page'
   return (
     <Button asChild className="min-h-11 justify-between rounded-lg font-normal" variant="ghost">
       <SidebarLink href={page.href} onClick={onSelect}>
         <span className="min-w-0 truncate">
           {page.section ? `${page.label} · ${page.section}` : page.label}
         </span>
-        <span className="shrink-0 text-xs text-muted-foreground">Page</span>
+        <span className="shrink-0 text-xs text-muted-foreground">{badge}</span>
       </SidebarLink>
     </Button>
   )

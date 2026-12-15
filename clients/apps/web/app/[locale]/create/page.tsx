@@ -1,4 +1,9 @@
-import { CREATE_TOOLS, CREATE_LINKS, STORE_SCREENSHOTS } from '@/lib/platform/navigation'
+import {
+  CREATE_LINKS,
+  CREATE_TOOLS,
+  firstQueryParam,
+  STORE_SCREENSHOTS,
+} from '@/lib/platform/navigation'
 import type { Metadata } from 'next'
 import { headers } from 'next/headers'
 import { redirect } from 'next/navigation'
@@ -17,12 +22,12 @@ import { backendSDK } from '@/lib/backend/sdk'
 
 type CreatePageProps = {
   params: Promise<{ locale: string }>
-  searchParams: Promise<{ view?: string }>
+  searchParams: Promise<{ view?: string | string[] }>
 }
 
 /** The tab title names the Create page shown, as the sidebar does. */
 export async function generateMetadata({ searchParams }: CreatePageProps): Promise<Metadata> {
-  const { view } = await searchParams
+  const view = firstQueryParam((await searchParams).view)
   const href = view ? `/create?view=${view}` : '/create'
   const page = CREATE_LINKS.find((link) => link.href === href)?.label ?? 'New'
   return { title: `${page} · Create` }
@@ -34,11 +39,12 @@ function toolLabel(create: string): string {
 }
 
 export default async function CreatePage({ params, searchParams }: CreatePageProps) {
-  const [{ locale }, { view }, requestHeaders] = await Promise.all([
+  const [{ locale }, rawSearchParams, requestHeaders] = await Promise.all([
     params,
     searchParams,
     headers(),
   ])
+  const view = firstQueryParam(rawSearchParams.view)
   if (view === 'recent') redirect(getLocalizedPath(locale, '/library'))
   const access = await requirePaidPageAccess(requestHeaders, locale, '/create')
   const voiceNotes = access.organization

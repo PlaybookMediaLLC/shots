@@ -210,11 +210,9 @@ test(
     await expectSaved(page)
     // The palette lists this draft's actions, with their shortcuts.
     await page.keyboard.press('ControlOrMeta+k')
-    const palette = page.getByRole('dialog')
-    await expect(palette.getByRole('option', { name: /^Add to the next free slot/ })).toBeVisible()
-    await expect(
-      palette.getByRole('option', { name: 'Duplicate draft', exact: true })
-    ).toBeVisible()
+    const palette = page.getByTestId('shell-search-dialog')
+    await expect(palette.getByRole('button', { name: /^Add to the next free slot/ })).toBeVisible()
+    await expect(palette.getByRole('button', { name: /^Duplicate draft/ })).toBeVisible()
     await page.keyboard.press('Escape')
     await expect(palette).toBeHidden()
     // From another tab, a blocker opens the platform it belongs to.
