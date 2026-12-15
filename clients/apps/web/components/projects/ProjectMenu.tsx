@@ -31,7 +31,7 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import { useHydratedSession } from '@/lib/auth/client'
-import type { ProjectSaveStatus } from '@/lib/projects/schema'
+import { inlineProjectSaveStatus, type ProjectSaveStatus } from '@/lib/projects/schema'
 import {
   closeProject,
   createProjectFromEditor,
@@ -171,19 +171,36 @@ export function ProjectMenu({ compact = false }: { compact?: boolean }) {
   )
 
   if (!project.projectId) {
+    const inlineStatus = inlineProjectSaveStatus(null, project.status)
     return (
       <>
         <Button
+          aria-label="Save as project"
           variant="custom"
           size={null}
           className="inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 rounded-lg px-2.5 text-[0.8125rem] font-medium text-muted-foreground transition-colors hover:bg-foreground/[0.06] hover:text-foreground"
+          data-testid="project-menu-pill"
           onClick={() => setNameDialog('create')}
           type="button"
         >
           <FloppyDiskIcon className="shrink-0" size={15} />
           {/* The editor header narrows this to its icon when the toolbar needs the room. */}
           {!compact ? (
-            <span className="whitespace-nowrap @max-[16rem]/editor-start:sr-only">Save as project</span>
+            <>
+              <span className="whitespace-nowrap @max-[16rem]/editor-start:sr-only">
+                Save as project
+              </span>
+              <span
+                className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap rounded-full bg-foreground/[0.05] px-1.5 py-0.5 text-[0.6875rem] font-normal text-muted-foreground @max-[14rem]/editor-start:hidden"
+                data-testid="project-inline-status"
+              >
+                <span
+                  aria-hidden
+                  className="size-1.5 shrink-0 rounded-full bg-muted-foreground/60"
+                />
+                {inlineStatus}
+              </span>
+            </>
           ) : null}
           {compact ? <span className="sr-only">Save as project</span> : null}
         </Button>
@@ -194,6 +211,7 @@ export function ProjectMenu({ compact = false }: { compact?: boolean }) {
 
   const busy = project.status === 'loading'
   const statusLabel = STATUS_LABELS[project.status]
+  const inlineStatus = inlineProjectSaveStatus(project.projectId, project.status)
 
   return (
     <>
@@ -203,7 +221,8 @@ export function ProjectMenu({ compact = false }: { compact?: boolean }) {
             variant="custom"
             size={null}
             aria-label={`Project ${project.name || ''}: ${statusLabel}`}
-            className="inline-flex h-8 min-w-0 max-w-[260px] cursor-pointer items-center gap-2 rounded-lg px-2.5 text-[0.8125rem] font-medium text-foreground transition-colors hover:bg-foreground/[0.06] data-[state=open]:bg-foreground/[0.08]"
+            className="inline-flex h-8 min-w-0 max-w-[320px] cursor-pointer items-center gap-2 rounded-lg px-2.5 text-[0.8125rem] font-medium text-foreground transition-colors hover:bg-foreground/[0.06] data-[state=open]:bg-foreground/[0.08]"
+            data-testid="project-menu-pill"
             type="button"
           >
             <span
@@ -211,7 +230,20 @@ export function ProjectMenu({ compact = false }: { compact?: boolean }) {
               className={cn('size-1.5 shrink-0 rounded-full', STATUS_TONES[project.status])}
             />
             {!compact ? (
-              <span className="truncate">{project.name || 'Opening project…'}</span>
+              <>
+                <span className="truncate">{project.name || 'Opening project…'}</span>
+                <span
+                  className={cn(
+                    'shrink-0 whitespace-nowrap rounded-full px-1.5 py-0.5 text-[0.6875rem] font-normal @max-[14rem]/editor-start:hidden',
+                    project.status === 'error' || project.status === 'conflict'
+                      ? 'bg-destructive/10 text-destructive'
+                      : 'bg-foreground/[0.05] text-muted-foreground'
+                  )}
+                  data-testid="project-inline-status"
+                >
+                  {inlineStatus}
+                </span>
+              </>
             ) : null}
             <ArrowDown01Icon className="shrink-0 text-muted-foreground" size={13} />
           </Button>

@@ -94,6 +94,24 @@ export function publishKinds(design: { canAnimate: boolean; slideCount: number }
 }
 
 /**
+ * Map the Export panel's current format and slide selection onto the canonical
+ * Publish kind so `Export → Use in post` and header `Publish` share one flow.
+ */
+export function publishKindForExport(input: {
+  allSlides: boolean
+  canAnimate: boolean
+  format: OutputFormat
+  slideCount: number
+}): PublishKind {
+  if (input.canAnimate) {
+    if (input.format === 'gif') return 'gif'
+    if (input.format === 'mp4' || input.format === 'webm') return 'video'
+  }
+  if (input.allSlides && input.slideCount > 1) return 'slides'
+  return 'image'
+}
+
+/**
  * A stable name for one composition exported one way.
  *
  * The design document is what the renderer draws, so hashing it keys the

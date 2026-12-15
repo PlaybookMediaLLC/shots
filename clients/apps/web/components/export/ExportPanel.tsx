@@ -9,11 +9,9 @@ import { toast } from 'sonner'
 import { useShallow } from 'zustand/react/shallow'
 import { ChoiceField, ToggleField } from '@/components/editor/inspector/fields'
 import { Button } from '@/components/ui/button'
-import {
-  SaveToWorkspaceButton,
-  UseInPostButton,
-} from '@/components/workspace/SaveToWorkspaceButton'
+import { SaveToWorkspaceButton } from '@/components/workspace/SaveToWorkspaceButton'
 import { useCanStartPost } from '@/lib/platform/can-start-post'
+import { publishKindForExport, type PublishKind } from '@/lib/platform/publish-handoff'
 import { useExportProgress } from '@/hooks/useExportProgress'
 import { trackExportComplete, trackExportError, trackExportStart } from '@/lib/analytics'
 import { getAspectRatioPreset } from '@/lib/aspect-ratio-utils'
@@ -25,7 +23,11 @@ import {
   stillFormatSchema,
 } from '@/lib/export/export-design'
 import { isAlphaWebmSupported } from '@/lib/export/webcodecs-encoder'
-import { frameRateFor, withCurrentCanvas } from '@/lib/export/export-settings'
+import {
+  frameRateFor,
+  resolveInitialExportFormat,
+  withCurrentCanvas,
+} from '@/lib/export/export-settings'
 import {
   animatedFormatSchema,
   FORMAT_INFO,
@@ -161,11 +163,10 @@ export type ExportPanelProps = {
   onBusyChange?: (busy: boolean) => void
   /** Opens the batch workspace; the entry is shown only when given. */
   onOpenBatch?: () => void
-  /**
-   * Share items (F06): rendered under the export actions when given. This is
-   * where the "Embed" snippet for a published share link belongs.
-   */
-  embed?: React.ReactNode
+  /** Hands off to the canonical Publish flow with the matching export kind. */
+  onUseInPost?: (kind: PublishKind) => void
+  /** When opened from Timeline or animated views, default to MP4 unless already animated. */
+  preferAnimated?: boolean
 }
 
 /**
@@ -174,8 +175,18 @@ export type ExportPanelProps = {
  * several target sizes in one export (a ZIP, or one PDF page per size), and
  * the entry to batch mode.
  */
-export function ExportPanel({ embed, onBusyChange, onExported, onOpenBatch }: ExportPanelProps) {
+export function ExportPanel({
+  onBusyChange,
+  onExported,
+  onOpenBatch,
+  onUseInPost,
+  preferAnimated = false,
+}: ExportPanelProps) {
   const [settings, update] = useExportSettings()
+  const [overrideFormat, setOverrideFormat] = React.useState<OutputFormat | null>(() => {
+    const resolved = resolveInitialExportFormat(settings.format, preferAnimated)
+    return resolved !== settings.format ? resolved : null
+  })
   const canStartPost = useCanStartPost()
   const editor = useImageStore(
     useShallow((state) => ({
@@ -210,7 +221,7 @@ export function ExportPanel({ embed, onBusyChange, onExported, onOpenBatch }: Ex
     ? { height: preset.height, width: preset.width }
     : { height: 1440, width: 1920 }
   const targets = withCurrentCanvas(settings.targets, canvas)
-  const { format } = settings
+  const format = overrideFormat ?? settings.format
   const info = FORMAT_INFO[format]
   const animated = isAnimatedFormat(format)
   const hasAnimation = editor.trackCount > 0 || editor.animationClipCount > 0 || editor.hasModernMotion
@@ -411,7 +422,10 @@ export function ExportPanel({ embed, onBusyChange, onExported, onOpenBatch }: Ex
               <FormatButton
                 format={option}
                 key={option}
-                onSelect={(next) => update({ format: next })}
+                onSelect={(next) => {
+                  setOverrideFormat(null)
+                  update({ format: next })
+                }}
                 selected={option === format}
               />
             ))}
@@ -599,19 +613,34 @@ export function ExportPanel({ embed, onBusyChange, onExported, onOpenBatch }: Ex
         ) : null}
 
         {info.kind === 'raster' || animated ? (
-          <>
-            {canStartPost ? (
-              <UseInPostButton
-                createExport={createWorkspaceExport}
+          <div className="grid gap-2">
+            <SaveToWorkspaceButton
+              className="w-full"
+              createExport={createWorkspaceExport}
+              disabled={missingSize}
+            />
+            {canStartPost && onUseInPost ? (
+              <Button
+                className="w-full"
                 disabled={missingSize}
-                mediaType={FORMAT_INFO[format].mime}
-              />
+                onClick={() =>
+                  onUseInPost(
+                    publishKindForExport({
+                      allSlides: settings.allSlides,
+                      canAnimate: hasAnimation || editor.slideCount > 0,
+                      format,
+                      slideCount: editor.slideCount,
+                    })
+                  )
+                }
+                type="button"
+                variant="outline"
+              >
+                Use in post
+              </Button>
             ) : null}
-            <SaveToWorkspaceButton createExport={createWorkspaceExport} disabled={missingSize} />
-          </>
+          </div>
         ) : null}
-
-        {embed}
 
         {onOpenBatch ? (
           <Button
