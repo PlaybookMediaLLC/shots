@@ -131,6 +131,16 @@ test('settings search groups destinations and workspace creation lives in the wo
   const moreTrigger = navigation.getByTestId('settings-more-trigger')
   await expect(moreTrigger).toContainText('Advanced & Enterprise')
   await expect(moreTrigger).toHaveAttribute('aria-expanded', 'false')
+  await expect(moreTrigger).toContainText(/\d+ more/)
+  const label = moreTrigger.getByText('Advanced & Enterprise', { exact: true })
+  expect(
+    await label.evaluate((element) => {
+      const range = document.createRange()
+      range.selectNodeContents(element)
+      return range.getClientRects().length
+    })
+  ).toBe(1)
+  await expect(page.locator('html')).toHaveCSS('font-size', '13.6px')
   await expect(navigation.getByRole('link', { name: 'Create workspace' })).toHaveCount(0)
   await navigation.getByRole('searchbox', { name: 'Search settings' }).fill('billing')
   await expect(navigation.getByRole('link')).toHaveCount(1)
@@ -144,6 +154,22 @@ test('settings search groups destinations and workspace creation lives in the wo
   await page.getByRole('button', { name: 'Open account menu' }).click()
   await page.getByRole('button', { name: 'Create workspace', exact: true }).click()
   await expect(page.getByRole('textbox', { name: 'Workspace name', exact: true })).toBeVisible()
+})
+
+test.describe('Tablet navigation', () => {
+  test.use({ hasTouch: true, viewport: { width: 820, height: 1100 } })
+
+  test('compact Settings links keep their full touch target', async ({ app, page }) => {
+    await app.open('/settings')
+    const sidebar = page.getByRole('complementary', { name: 'Primary navigation' })
+    await sidebar.getByRole('button', { name: 'Collapse navigation' }).click()
+    await expect(sidebar).toHaveAttribute('data-navigation', 'compact')
+    const account = sidebar.getByRole('link', { name: 'Account', exact: true })
+    await expect(account).toBeInViewport({ ratio: 1 })
+    const bounds = await account.boundingBox()
+    expect(bounds?.width).toBeGreaterThanOrEqual(44)
+    expect(bounds?.height).toBeGreaterThanOrEqual(44)
+  })
 })
 
 test('a brand draft survives reload and is published only by the publish action', async ({

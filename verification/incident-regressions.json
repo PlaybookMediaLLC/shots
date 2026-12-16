@@ -289,6 +289,19 @@
         "clients/apps/web/test/openui-gateway.server.ts",
         "clients/apps/web/test/openrouter-privacy.test.ts"
       ]
+    },
+    {
+      "id": "REG-21",
+      "title": "Founder Hub forced dark mode and the Settings disclosure split its label across three lines",
+      "discoveredDate": "2026-12-16",
+      "rootCause": "The theme route list omitted /hub. The Settings count competed for horizontal space with the disclosure label in the narrow navigation rail. The compact rail padding clipped touch targets at the reduced scale.",
+      "systemicFix": "Include /hub and its localized sections in the existing theme matcher and place the count under the label. Check the line count at 85% scale and leave enough room for full 44px touch targets on tablets.",
+      "goldenPaths": [],
+      "invariants": [],
+      "regressionTests": [
+        "clients/apps/web/test/platform-navigation.test.ts",
+        "clients/apps/web/test/e2e/settings-usability.spec.ts"
+      ]
     }
   ]
 }
