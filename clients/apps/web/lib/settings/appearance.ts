@@ -11,6 +11,7 @@ import { navigationLayoutSchema } from '@/lib/api/contracts/settings-platform'
 /** Route prefixes whose pages follow the chosen theme. */
 export const THEMED_ROUTE_PREFIXES = [
   '/home',
+  '/hub',
   '/editor',
   '/canvas',
   '/creative-sets',

@@ -154,7 +154,7 @@ function useFounderHubConnected(userId?: string, override?: boolean): boolean {
 /**
  * Simplified, role- and plan-aware settings sidebar: shows <=12 essential
  * sections by default and tucks advanced, enterprise, and secondary routes
- * inside a collapsible "More & Enterprise" disclosure. Search matches across
+ * inside a collapsible "Advanced & Enterprise" disclosure. Search matches across
  * every eligible section immediately, and visiting any tucked route expands
  * the disclosure automatically so the active item stays highlighted.
  */
@@ -209,7 +209,7 @@ export function SettingsNav({
   const moreOpen = manualOpen ?? nav.expandSecondaryByDefault
 
   // Only scroll an active tucked section into view on navigation/auto-expand, never
-  // when manually toggling More & Enterprise from a primary section at the top.
+  // when manually toggling Advanced & Enterprise from a primary section at the top.
   useEffect(() => {
     if (!current || collapsed || nav.searching || !nav.expandSecondaryByDefault || !moreOpen) return
     const navElement = navRef.current
@@ -355,15 +355,13 @@ export function SettingsNav({
                 <div className="border-t border-border pt-3">
                   <Disclosure onOpenChange={setManualOpen} open={moreOpen}>
                     <DisclosureTrigger
-                      className="rounded-lg px-2.5 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-foreground/[0.04] hover:text-foreground"
+                      className="gap-1 rounded-lg px-1 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:bg-foreground/[0.04] hover:text-foreground"
                       data-testid="settings-more-trigger"
-                      summary={
-                        moreOpen ? undefined : (
-                          <span className="tabular-nums">{nav.secondaryCount} more</span>
-                        )
-                      }
                     >
-                      Advanced &amp; Enterprise
+                      <span className="block tracking-tight">Advanced &amp; Enterprise</span>
+                      {!moreOpen && (
+                        <span className="block font-normal tabular-nums">{nav.secondaryCount} more</span>
+                      )}
                     </DisclosureTrigger>
                     <DisclosureContent className="grid gap-3 pt-2">
                       {moreOpen

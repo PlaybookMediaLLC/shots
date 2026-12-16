@@ -365,7 +365,7 @@ export function WorkspaceAiModelsSettings({
 
       <Section
         description="Claude Haiku 5.5 runs out of the box on managed Shots credits. Connect your own OpenRouter API key to unlock Claude Sonnet 5.5 and Claude Opus 5.5 in Ask AI and surface copilots for workspace editors, creators, and admins — billed directly to your OpenRouter account with zero data retention."
-        title="Your API key"
+        title="Use your own OpenRouter key"
       >
         {keyError ? (
           <Alert variant="destructive">

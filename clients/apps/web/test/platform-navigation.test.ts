@@ -231,6 +231,8 @@ test('workspace and editor routes follow appearance in every locale', () => {
     '/',
     '/fr',
     '/home',
+    '/hub',
+    '/fr/hub/appearance',
     '/fr/library',
     '/canvas/design',
     '/docs',

@@ -1089,7 +1089,7 @@ export function PlatformSidebar({
         className={cn(
           'hidden h-full shrink-0 md:flex',
           collapsed
-            ? 'w-[var(--platform-nav-compact)] flex-col items-center px-3 pt-4 pb-3'
+            ? 'w-[var(--platform-nav-compact)] flex-col items-center pt-4 pb-3'
             : 'w-[var(--platform-nav-expanded)] flex-row',
           surface.base
         )}
@@ -1105,7 +1105,7 @@ export function PlatformSidebar({
               </div>
             </div>
 
-            <div className="mt-5 min-h-0 w-full flex-1 overflow-y-auto overscroll-contain px-1.5 py-1.5">
+            <div className="mt-5 min-h-0 w-full flex-1 overflow-y-auto overscroll-contain px-1 py-1.5">
               <Suspense fallback={null}>
                 <Navigation
                   campaignsEnabled={campaignsEnabled}

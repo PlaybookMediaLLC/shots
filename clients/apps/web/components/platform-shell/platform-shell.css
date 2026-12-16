@@ -3,8 +3,8 @@
    rules out of canvas and export geometry. */
 .platform-shell,
 .platform-overlay {
-  --platform-nav-expanded: 15rem;
   --platform-nav-utility: 3rem;
+  --platform-nav-expanded: calc(var(--platform-nav-utility) + 12rem);
   --platform-nav-compact: 3.75rem;
   --platform-header-height: 3rem;
   --platform-form-width: 44rem;
@@ -176,9 +176,12 @@ html:has(.platform-shell[data-platform-variant='page']) {
   font-feature-settings: 'tnum';
 }
 
-/* Typography and hit targets stay at native 1rem = 16px across desktop and
-   mobile so console tokens (--text-ui 13px, --text-caption 12px) and 2rem
-   controls (32px) remain legible without whole-page zoom shrinkage. */
+/* Scale rem-based UI and portals together without changing canvas coordinates. */
+@media (min-width: 768px) {
+  html:has([data-platform-shell]) {
+    font-size: 85%;
+  }
+}
 
 body:has([data-platform-shell]) :where(h1, h2, h3, h4) {
   font-weight: 500;
@@ -507,6 +510,10 @@ body:has([data-platform-shell]) [data-slot='button']:active {
 }
 
 @media (pointer: coarse) {
+  .platform-shell {
+    --platform-nav-utility: max(48px, 3rem);
+  }
+
   :where([data-platform-sidebar], .platform-mobile-header, .platform-overlay)
     :where(button, [data-platform-nav], [data-slot='button'], [role='menuitem']):not(
       [role='switch'],
@@ -514,8 +521,8 @@ body:has([data-platform-shell]) [data-slot='button']:active {
       [role='checkbox'],
       [role='radio']
     ) {
-    min-width: 2.75rem;
-    min-height: 2.75rem;
+    min-width: max(44px, 2.75rem);
+    min-height: max(44px, 2.75rem);
   }
 
   .platform-shell[data-platform-variant='page']
@@ -525,7 +532,7 @@ body:has([data-platform-shell]) [data-slot='button']:active {
       [type='range'],
       [type='color']
     ) {
-    min-height: 2.75rem;
+    min-height: max(44px, 2.75rem);
   }
 }
 
@@ -574,8 +581,8 @@ body:has([data-platform-shell]) [data-slot='button']:active {
     position: absolute;
     top: 50%;
     left: 50%;
-    width: max(100%, 2.75rem);
-    height: max(100%, 2.75rem);
+    width: max(100%, 44px, 2.75rem);
+    height: max(100%, 44px, 2.75rem);
     content: '';
     transform: translate(-50%, -50%);
   }
