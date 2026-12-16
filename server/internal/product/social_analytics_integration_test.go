@@ -41,20 +41,20 @@ func TestSocialAnalyticsObservations(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	set, err := w.repo.defaultSocialSet(w.ctx, w.org)
+	set, err := w.repo.defaultSocialSet(testFixtureCtx(w.ctx), w.org)
 	if err != nil {
 		t.Fatal(err)
 	}
-	connection, err := w.db.Client.ChannelConnection.Create().SetID(cuid.New()).SetOrganizationID(w.org).SetExternalAccountID("analytics").SetPlatform("x").SetSecretReference("fixture").SetCreatedByUserID(w.owner.UserID).SetSocialSetID(set.ID).Save(w.ctx)
+	connection, err := w.db.Client.ChannelConnection.Create().SetID(cuid.New()).SetOrganizationID(w.org).SetExternalAccountID("analytics").SetPlatform("x").SetSecretReference("fixture").SetCreatedByUserID(w.owner.UserID).SetSocialSetID(set.ID).Save(testFixtureCtx(w.ctx))
 	if err != nil {
 		t.Fatal(err)
 	}
-	post, err := w.db.Client.ScheduledPost.Create().SetID(cuid.New()).SetOrganizationID(w.org).SetChannelConnectionID(connection.ID).SetContentDraftID(draft.ID).SetSocialSetID(set.ID).SetScheduledFor(time.Now().Add(-time.Hour)).SetPublishedAt(time.Now().Add(-time.Minute)).SetStatus(scheduledpost.StatusPUBLISHED).SetRemotePostID("remote").SetCaption("Published text").SetIdempotencyKey(cuid.New()).Save(w.ctx)
+	post, err := w.db.Client.ScheduledPost.Create().SetID(cuid.New()).SetOrganizationID(w.org).SetChannelConnectionID(connection.ID).SetContentDraftID(draft.ID).SetSocialSetID(set.ID).SetScheduledFor(time.Now().Add(-time.Hour)).SetPublishedAt(time.Now().Add(-time.Minute)).SetStatus(scheduledpost.StatusPUBLISHED).SetRemotePostID("remote").SetCaption("Published text").SetIdempotencyKey(cuid.New()).Save(testFixtureCtx(w.ctx))
 	if err != nil {
 		t.Fatal(err)
 	}
 	// A post deleted from its platform is not read: the counts below stay one post and one account.
-	if _, err := w.db.Client.ScheduledPost.Create().SetID(cuid.New()).SetOrganizationID(w.org).SetChannelConnectionID(connection.ID).SetContentDraftID(draft.ID).SetSocialSetID(set.ID).SetScheduledFor(time.Now().Add(-time.Hour)).SetPublishedAt(time.Now().Add(-time.Minute)).SetStatus(scheduledpost.StatusPUBLISHED).SetRemotePostID("deleted").SetDeletedAt(time.Now()).SetCaption("Deleted text").SetIdempotencyKey(cuid.New()).Save(w.ctx); err != nil {
+	if _, err := w.db.Client.ScheduledPost.Create().SetID(cuid.New()).SetOrganizationID(w.org).SetChannelConnectionID(connection.ID).SetContentDraftID(draft.ID).SetSocialSetID(set.ID).SetScheduledFor(time.Now().Add(-time.Hour)).SetPublishedAt(time.Now().Add(-time.Minute)).SetStatus(scheduledpost.StatusPUBLISHED).SetRemotePostID("deleted").SetDeletedAt(time.Now()).SetCaption("Deleted text").SetIdempotencyKey(cuid.New()).Save(testFixtureCtx(w.ctx)); err != nil {
 		t.Fatal(err)
 	}
 	provider := &observationMetricsFixture{org: w.org}
@@ -143,7 +143,7 @@ func TestSocialAnalyticsObservations(t *testing.T) {
 			t.Fatal("read did not recover")
 		}
 	}
-	if _, err := w.db.Client.ChannelConnection.UpdateOne(connection).SetStatus(channelconnection.StatusDISABLED).Save(w.ctx); err != nil {
+	if _, err := w.db.Client.ChannelConnection.UpdateOne(connection).SetStatus(channelconnection.StatusDISABLED).Save(testFixtureCtx(w.ctx)); err != nil {
 		t.Fatal(err)
 	}
 	w.exec(t, `DELETE FROM platform_social_observation WHERE "organizationId"=$1`, w.org)

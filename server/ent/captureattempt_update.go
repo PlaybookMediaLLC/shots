@@ -19,8 +19,9 @@ import (
 // CaptureAttemptUpdate is the builder for updating CaptureAttempt entities.
 type CaptureAttemptUpdate struct {
 	config
-	hooks    []Hook
-	mutation *CaptureAttemptMutation
+	hooks     []Hook
+	mutation  *CaptureAttemptMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the CaptureAttemptUpdate builder.
@@ -148,6 +149,26 @@ func (_u *CaptureAttemptUpdate) SetNillableFailureCode(v *string) *CaptureAttemp
 // ClearFailureCode clears the value of the "failure_code" field.
 func (_u *CaptureAttemptUpdate) ClearFailureCode() *CaptureAttemptUpdate {
 	_u.mutation.ClearFailureCode()
+	return _u
+}
+
+// SetFailureStage sets the "failure_stage" field.
+func (_u *CaptureAttemptUpdate) SetFailureStage(v captureattempt.FailureStage) *CaptureAttemptUpdate {
+	_u.mutation.SetFailureStage(v)
+	return _u
+}
+
+// SetNillableFailureStage sets the "failure_stage" field if the given value is not nil.
+func (_u *CaptureAttemptUpdate) SetNillableFailureStage(v *captureattempt.FailureStage) *CaptureAttemptUpdate {
+	if v != nil {
+		_u.SetFailureStage(*v)
+	}
+	return _u
+}
+
+// ClearFailureStage clears the value of the "failure_stage" field.
+func (_u *CaptureAttemptUpdate) ClearFailureStage() *CaptureAttemptUpdate {
+	_u.mutation.ClearFailureStage()
 	return _u
 }
 
@@ -348,7 +369,9 @@ func (_u *CaptureAttemptUpdate) Mutation() *CaptureAttemptMutation {
 
 // Save executes the query and returns the number of nodes affected by the update operation.
 func (_u *CaptureAttemptUpdate) Save(ctx context.Context) (int, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return 0, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -375,11 +398,15 @@ func (_u *CaptureAttemptUpdate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *CaptureAttemptUpdate) defaults() {
+func (_u *CaptureAttemptUpdate) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if captureattempt.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized captureattempt.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := captureattempt.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -389,7 +416,18 @@ func (_u *CaptureAttemptUpdate) check() error {
 			return &ValidationError{Name: "status", err: fmt.Errorf(`ent: validator failed for field "CaptureAttempt.status": %w`, err)}
 		}
 	}
+	if v, ok := _u.mutation.FailureStage(); ok {
+		if err := captureattempt.FailureStageValidator(v); err != nil {
+			return &ValidationError{Name: "failure_stage", err: fmt.Errorf(`ent: validator failed for field "CaptureAttempt.failure_stage": %w`, err)}
+		}
+	}
 	return nil
+}
+
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *CaptureAttemptUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *CaptureAttemptUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
 }
 
 func (_u *CaptureAttemptUpdate) sqlSave(ctx context.Context) (_node int, err error) {
@@ -436,6 +474,12 @@ func (_u *CaptureAttemptUpdate) sqlSave(ctx context.Context) (_node int, err err
 	}
 	if _u.mutation.FailureCodeCleared() {
 		_spec.ClearField(captureattempt.FieldFailureCode, field.TypeString)
+	}
+	if value, ok := _u.mutation.FailureStage(); ok {
+		_spec.SetField(captureattempt.FieldFailureStage, field.TypeEnum, value)
+	}
+	if _u.mutation.FailureStageCleared() {
+		_spec.ClearField(captureattempt.FieldFailureStage, field.TypeEnum)
 	}
 	if value, ok := _u.mutation.BrowserSessionID(); ok {
 		_spec.SetField(captureattempt.FieldBrowserSessionID, field.TypeString, value)
@@ -507,6 +551,7 @@ func (_u *CaptureAttemptUpdate) sqlSave(ctx context.Context) (_node int, err err
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(captureattempt.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{captureattempt.Label}
@@ -522,9 +567,10 @@ func (_u *CaptureAttemptUpdate) sqlSave(ctx context.Context) (_node int, err err
 // CaptureAttemptUpdateOne is the builder for updating a single CaptureAttempt entity.
 type CaptureAttemptUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *CaptureAttemptMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *CaptureAttemptMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // SetReleaseID sets the "release_id" field.
@@ -646,6 +692,26 @@ func (_u *CaptureAttemptUpdateOne) SetNillableFailureCode(v *string) *CaptureAtt
 // ClearFailureCode clears the value of the "failure_code" field.
 func (_u *CaptureAttemptUpdateOne) ClearFailureCode() *CaptureAttemptUpdateOne {
 	_u.mutation.ClearFailureCode()
+	return _u
+}
+
+// SetFailureStage sets the "failure_stage" field.
+func (_u *CaptureAttemptUpdateOne) SetFailureStage(v captureattempt.FailureStage) *CaptureAttemptUpdateOne {
+	_u.mutation.SetFailureStage(v)
+	return _u
+}
+
+// SetNillableFailureStage sets the "failure_stage" field if the given value is not nil.
+func (_u *CaptureAttemptUpdateOne) SetNillableFailureStage(v *captureattempt.FailureStage) *CaptureAttemptUpdateOne {
+	if v != nil {
+		_u.SetFailureStage(*v)
+	}
+	return _u
+}
+
+// ClearFailureStage clears the value of the "failure_stage" field.
+func (_u *CaptureAttemptUpdateOne) ClearFailureStage() *CaptureAttemptUpdateOne {
+	_u.mutation.ClearFailureStage()
 	return _u
 }
 
@@ -859,7 +925,9 @@ func (_u *CaptureAttemptUpdateOne) Select(field string, fields ...string) *Captu
 
 // Save executes the query and returns the updated CaptureAttempt entity.
 func (_u *CaptureAttemptUpdateOne) Save(ctx context.Context) (*CaptureAttempt, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -886,11 +954,15 @@ func (_u *CaptureAttemptUpdateOne) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *CaptureAttemptUpdateOne) defaults() {
+func (_u *CaptureAttemptUpdateOne) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if captureattempt.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized captureattempt.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := captureattempt.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -900,7 +972,18 @@ func (_u *CaptureAttemptUpdateOne) check() error {
 			return &ValidationError{Name: "status", err: fmt.Errorf(`ent: validator failed for field "CaptureAttempt.status": %w`, err)}
 		}
 	}
+	if v, ok := _u.mutation.FailureStage(); ok {
+		if err := captureattempt.FailureStageValidator(v); err != nil {
+			return &ValidationError{Name: "failure_stage", err: fmt.Errorf(`ent: validator failed for field "CaptureAttempt.failure_stage": %w`, err)}
+		}
+	}
 	return nil
+}
+
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *CaptureAttemptUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *CaptureAttemptUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
 }
 
 func (_u *CaptureAttemptUpdateOne) sqlSave(ctx context.Context) (_node *CaptureAttempt, err error) {
@@ -964,6 +1047,12 @@ func (_u *CaptureAttemptUpdateOne) sqlSave(ctx context.Context) (_node *CaptureA
 	}
 	if _u.mutation.FailureCodeCleared() {
 		_spec.ClearField(captureattempt.FieldFailureCode, field.TypeString)
+	}
+	if value, ok := _u.mutation.FailureStage(); ok {
+		_spec.SetField(captureattempt.FieldFailureStage, field.TypeEnum, value)
+	}
+	if _u.mutation.FailureStageCleared() {
+		_spec.ClearField(captureattempt.FieldFailureStage, field.TypeEnum)
 	}
 	if value, ok := _u.mutation.BrowserSessionID(); ok {
 		_spec.SetField(captureattempt.FieldBrowserSessionID, field.TypeString, value)
@@ -1035,6 +1124,7 @@ func (_u *CaptureAttemptUpdateOne) sqlSave(ctx context.Context) (_node *CaptureA
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(captureattempt.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &CaptureAttempt{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

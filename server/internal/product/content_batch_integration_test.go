@@ -990,7 +990,7 @@ func TestContentBatches(t *testing.T) {
 			}
 		}
 		statuses := []string{}
-		for _, post := range w.db.Client.ScheduledPost.Query().Where(scheduledpost.ContentDraftID(*first.DraftID)).AllX(ctx) {
+		for _, post := range w.db.Client.ScheduledPost.Query().Where(scheduledpost.ContentDraftID(*first.DraftID)).AllX(testFixtureCtx(ctx)) {
 			statuses = append(statuses, string(post.Status))
 		}
 		if strings.Join(statuses, ",") != "SCHEDULED,SCHEDULED" {

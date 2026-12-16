@@ -17,8 +17,9 @@ import (
 // CalendarMutationUpdate is the builder for updating CalendarMutation entities.
 type CalendarMutationUpdate struct {
 	config
-	hooks    []Hook
-	mutation *CalendarMutationMutation
+	hooks     []Hook
+	mutation  *CalendarMutationMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the CalendarMutationUpdate builder.
@@ -59,6 +60,12 @@ func (_u *CalendarMutationUpdate) ExecX(ctx context.Context) {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *CalendarMutationUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *CalendarMutationUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *CalendarMutationUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	_spec := sqlgraph.NewUpdateSpec(calendarmutation.Table, calendarmutation.Columns, sqlgraph.NewFieldSpec(calendarmutation.FieldID, field.TypeString))
 	if ps := _u.mutation.predicates; len(ps) > 0 {
@@ -68,6 +75,7 @@ func (_u *CalendarMutationUpdate) sqlSave(ctx context.Context) (_node int, err e
 			}
 		}
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{calendarmutation.Label}
@@ -83,9 +91,10 @@ func (_u *CalendarMutationUpdate) sqlSave(ctx context.Context) (_node int, err e
 // CalendarMutationUpdateOne is the builder for updating a single CalendarMutation entity.
 type CalendarMutationUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *CalendarMutationMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *CalendarMutationMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Mutation returns the CalendarMutationMutation object of the builder.
@@ -133,6 +142,12 @@ func (_u *CalendarMutationUpdateOne) ExecX(ctx context.Context) {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *CalendarMutationUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *CalendarMutationUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *CalendarMutationUpdateOne) sqlSave(ctx context.Context) (_node *CalendarMutation, err error) {
 	_spec := sqlgraph.NewUpdateSpec(calendarmutation.Table, calendarmutation.Columns, sqlgraph.NewFieldSpec(calendarmutation.FieldID, field.TypeString))
 	id, ok := _u.mutation.ID()
@@ -159,6 +174,7 @@ func (_u *CalendarMutationUpdateOne) sqlSave(ctx context.Context) (_node *Calend
 			}
 		}
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &CalendarMutation{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

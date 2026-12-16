@@ -80,10 +80,10 @@ func TestUnsubscribedWorkspaceCannotScheduleUntilItSubscribes(t *testing.T) {
 	if _, err := repo.ConsumeWorkspaceQuota(ctx, w.owner, QuotaPosts, 0); !errors.Is(err, ErrQuotaExceeded) {
 		t.Fatalf("paused posts: %v", err)
 	}
-	if kept, err := w.db.Client.ContentDraft.Get(ctx, draft.ID); err != nil || kept == nil {
+	if kept, err := w.db.Client.ContentDraft.Get(testFixtureCtx(ctx), draft.ID); err != nil || kept == nil {
 		t.Fatalf("pausing deleted a draft: %v", err)
 	}
-	if kept, err := w.db.Client.ContentDraft.Get(ctx, freeDraft.ID); err != nil || kept == nil {
+	if kept, err := w.db.Client.ContentDraft.Get(testFixtureCtx(ctx), freeDraft.ID); err != nil || kept == nil {
 		t.Fatalf("pausing deleted free draft: %v", err)
 	}
 }

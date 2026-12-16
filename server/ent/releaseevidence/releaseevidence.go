@@ -5,7 +5,9 @@ package releaseevidence
 import (
 	"time"
 
+	"entgo.io/ent"
 	"entgo.io/ent/dialect/sql"
+	"entgo.io/ent/dialect/sql/sqlgraph"
 )
 
 const (
@@ -25,8 +27,26 @@ const (
 	FieldAttachedByUserID = "attachedByUserId"
 	// FieldCreatedAt holds the string denoting the created_at field in the database.
 	FieldCreatedAt = "createdAt"
+	// EdgeRelease holds the string denoting the release edge name in mutations.
+	EdgeRelease = "release"
+	// EdgeEvidenceVersion holds the string denoting the evidence_version edge name in mutations.
+	EdgeEvidenceVersion = "evidence_version"
 	// Table holds the table name of the releaseevidence in the database.
 	Table = "platform_release_evidence"
+	// ReleaseTable is the table that holds the release relation/edge.
+	ReleaseTable = "platform_release_evidence"
+	// ReleaseInverseTable is the table name for the Release entity.
+	// It exists in this package in order to avoid circular dependency with the "release" package.
+	ReleaseInverseTable = "release"
+	// ReleaseColumn is the table column denoting the release relation/edge.
+	ReleaseColumn = "releaseId"
+	// EvidenceVersionTable is the table that holds the evidence_version relation/edge.
+	EvidenceVersionTable = "platform_release_evidence"
+	// EvidenceVersionInverseTable is the table name for the EvidenceVersion entity.
+	// It exists in this package in order to avoid circular dependency with the "evidenceversion" package.
+	EvidenceVersionInverseTable = "platform_evidence_version"
+	// EvidenceVersionColumn is the table column denoting the evidence_version relation/edge.
+	EvidenceVersionColumn = "evidenceVersionId"
 )
 
 // Columns holds all SQL columns for releaseevidence fields.
@@ -50,7 +70,14 @@ func ValidColumn(column string) bool {
 	return false
 }
 
+// Note that the variables below are initialized by the runtime
+// package on the initialization of the application. Therefore,
+// it should be imported in the main as follows:
+//
+//	import _ "github.com/PlaybookMediaLLC/screenshot-studio/services/ent/runtime"
 var (
+	Hooks  [2]ent.Hook
+	Policy ent.Policy
 	// DefaultCreatedAt holds the default value on creation for the "created_at" field.
 	DefaultCreatedAt func() time.Time
 )
@@ -91,4 +118,32 @@ func ByAttachedByUserID(opts ...sql.OrderTermOption) OrderOption {
 // ByCreatedAt orders the results by the created_at field.
 func ByCreatedAt(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldCreatedAt, opts...).ToFunc()
+}
+
+// ByReleaseField orders the results by release field.
+func ByReleaseField(field string, opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newReleaseStep(), sql.OrderByField(field, opts...))
+	}
+}
+
+// ByEvidenceVersionField orders the results by evidence_version field.
+func ByEvidenceVersionField(field string, opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newEvidenceVersionStep(), sql.OrderByField(field, opts...))
+	}
+}
+func newReleaseStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(ReleaseInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.M2O, true, ReleaseTable, ReleaseColumn),
+	)
+}
+func newEvidenceVersionStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(EvidenceVersionInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.M2O, true, EvidenceVersionTable, EvidenceVersionColumn),
+	)
 }

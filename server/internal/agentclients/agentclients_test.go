@@ -2,7 +2,10 @@ package agentclients
 
 import (
 	"context"
+	"database/sql"
+	sqldriver "database/sql/driver"
 	"errors"
+	"io"
 	"os"
 	"slices"
 	"strings"
@@ -12,6 +15,8 @@ import (
 
 	platformdb "github.com/PlaybookMediaLLC/screenshot-studio/services/internal/database"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/ent/oauthapp"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/ent/privacy"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/tenantctx"
 )
 
 func TestRedirectURIs(t *testing.T) {
@@ -21,12 +26,21 @@ func TestRedirectURIs(t *testing.T) {
 		"http://localhost:3000/cb":      "",
 		"http://[::1]:3000/cb":          "",
 		"cursor://anysphere/oauth/cb":   "",
+		"com.example.app:/oauth/cb":     "",
 		"javascript:alert(1)":           `redirect_uri scheme "javascript:" is not allowed`,
+		"ws://example.com/cb":           `redirect_uri scheme "ws:" is not allowed`,
+		"wss://example.com/cb":          `redirect_uri scheme "wss:" is not allowed`,
+		"ftp://example.com/cb":          `redirect_uri scheme "ftp:" is not allowed`,
+		"evilcustom://cb":               `redirect_uri scheme "evilcustom:" is not allowed`,
 		"http://evil.com/cb":            "redirect_uris must use https or a private-use scheme (http is allowed for loopback only)",
 		"https://evilclaude.ai/cb":      `redirect_uri host "evilclaude.ai" is not a verified domain`,
 		"https://claude.ai.evil.com/cb": `redirect_uri host "claude.ai.evil.com" is not a verified domain`,
 		"not a url":                     "Invalid redirect_uri: not a url",
 		"https:///cb":                   "Invalid redirect_uri: https:///cb",
+		"://bad":                        "Invalid redirect_uri: ://bad",
+		"http://example.com/\u007f":     "Invalid redirect_uri: http://example.com/\u007f",
+		"http://[::1":                   "Invalid redirect_uri: http://[::1",
+		"https://user:pass@claude.ai/c": "Invalid redirect_uri: https://user:pass@claude.ai/c",
 	} {
 		err := checkRedirectURI(uri, []string{"claude.ai"})
 		var refused *RegistrationError
@@ -34,8 +48,16 @@ func TestRedirectURIs(t *testing.T) {
 			t.Errorf("%s: %v", uri, err)
 		}
 	}
+	t.Setenv("NODE_ENV", "test")
 	if err := checkRedirectURI("https://anyone.example/cb", nil); err != nil {
-		t.Fatalf("open registration refused a web callback: %v", err)
+		t.Fatalf("open registration refused a web callback outside production: %v", err)
+	}
+	t.Setenv("NODE_ENV", "production")
+	if err := checkRedirectURI("https://anyone.example/cb", nil); err == nil {
+		t.Fatal("production must fail closed when DCR_VERIFIED_DOMAINS is empty")
+	}
+	if err := checkRedirectURI("http://127.0.0.1:8080/cb", nil); err != nil {
+		t.Fatalf("loopback callback must still work in production: %v", err)
 	}
 }
 
@@ -56,7 +78,10 @@ func TestRegisterAuthenticateAndPrune(t *testing.T) {
 	t.Cleanup(func() { _ = db.Close() })
 	r := New(db.SQL)
 	var clientIDs []string
-	t.Cleanup(func() { r.client.OAuthApp.Delete().Where(oauthapp.ClientIDIn(clientIDs...)).ExecX(ctx) })
+	t.Cleanup(func() {
+		cleanupCtx := tenantctx.WithSkipSoftDelete(tenantctx.WithSystemViewer(ctx, tenantctx.SystemViewer{Reason: "test:agentclients-cleanup"}))
+		r.client.OAuthApp.Delete().Where(oauthapp.ClientIDIn(clientIDs...)).ExecX(cleanupCtx)
+	})
 
 	name := "  Claude  "
 	confidential, err := r.RegisterAgentClient(ctx, Registration{RedirectURIs: []string{" https://claude.ai/cb "}, ClientName: &name,
@@ -82,9 +107,10 @@ func TestRegisterAuthenticateAndPrune(t *testing.T) {
 	}
 	// A client the social backend registered: pcs_social-fixture sealed with
 	// JWT_SECRET=test-secret.
+	fixtureCtx := tenantctx.WithSystemViewer(ctx, tenantctx.SystemViewer{Reason: "test:agentclients-legacy-fixture"})
 	legacy := r.client.OAuthApp.Create().SetName("Legacy").SetRedirectURL("https://claude.ai/cb").SetRedirectUris(`["https://claude.ai/cb"]`).
 		SetClientID("pcd_legacy_" + cuid.New()).SetClientSecret("a5ebe468d2d07dca0130db2c9ab29af095dbb2531195792c6d830c8be30ee369").
-		SetTokenEndpointAuthMethod("client_secret_post").SetDynamic(true).SaveX(ctx)
+		SetTokenEndpointAuthMethod("client_secret_post").SetDynamic(true).SaveX(fixtureCtx)
 	clientIDs = append(clientIDs, legacy.ClientID)
 
 	for label, c := range map[string]struct {
@@ -128,5 +154,79 @@ func TestRegisterAuthenticateAndPrune(t *testing.T) {
 	}
 	if pruned, _ := r.FindAgentClient(ctx, public.ClientID); pruned != nil {
 		t.Fatal("the prune kept an abandoned client")
+	}
+}
+
+type noopDriverConnector struct {
+	lastExec string
+}
+
+func (c *noopDriverConnector) Connect(context.Context) (sqldriver.Conn, error) {
+	return &noopDriverConn{parent: c}, nil
+}
+func (c *noopDriverConnector) Driver() sqldriver.Driver { return nil }
+
+type noopDriverConn struct{ parent *noopDriverConnector }
+
+func (c *noopDriverConn) Prepare(string) (sqldriver.Stmt, error) { return nil, errors.New("unused") }
+func (c *noopDriverConn) Close() error                           { return nil }
+func (c *noopDriverConn) Begin() (sqldriver.Tx, error)           { return noopDriverTx{}, nil }
+func (c *noopDriverConn) BeginTx(context.Context, sqldriver.TxOptions) (sqldriver.Tx, error) {
+	return noopDriverTx{}, nil
+}
+func (c *noopDriverConn) ExecContext(_ context.Context, query string, _ []sqldriver.NamedValue) (sqldriver.Result, error) {
+	c.parent.lastExec = query
+	return sqldriver.RowsAffected(0), nil
+}
+func (c *noopDriverConn) QueryContext(_ context.Context, _ string, _ []sqldriver.NamedValue) (sqldriver.Rows, error) {
+	return noopDriverRows{}, nil
+}
+
+type noopDriverTx struct{}
+
+func (noopDriverTx) Commit() error   { return nil }
+func (noopDriverTx) Rollback() error { return nil }
+
+type noopDriverRows struct{}
+
+func (noopDriverRows) Columns() []string            { return []string{"id"} }
+func (noopDriverRows) Close() error                 { return nil }
+func (noopDriverRows) Next([]sqldriver.Value) error { return io.EOF }
+
+func TestRegistryAttachesSystemViewerUnderFailClosedPrivacy(t *testing.T) {
+	conn := &noopDriverConnector{}
+	db := sql.OpenDB(conn)
+	t.Cleanup(func() { _ = db.Close() })
+
+	r := New(db)
+	ctx := context.Background()
+
+	// Verify the underlying client enforces fail-closed social privacy when called without a viewer.
+	if _, err := r.client.OAuthApp.Query().First(ctx); !errors.Is(err, privacy.Deny) {
+		t.Fatalf("expected raw OAuthApp query without viewer to return privacy.Deny, got %v", err)
+	}
+
+	// FindAgentClient and AuthenticateAgentClient must attach SystemViewer and reach the DB (not privacy.Deny).
+	if found, err := r.FindAgentClient(ctx, "pcd_missing"); err != nil || found != nil {
+		t.Fatalf("FindAgentClient(missing) = (%+v, %v), want (nil, nil)", found, err)
+	}
+	if ok, err := r.AuthenticateAgentClient(ctx, "pcd_missing", "secret"); err != nil || ok {
+		t.Fatalf("AuthenticateAgentClient(missing) = (%v, %v), want (false, nil)", ok, err)
+	}
+
+	// pruneAbandoned must attach SystemViewer + SkipSoftDelete (emitting hard DELETE, not soft-delete UPDATE).
+	if _, err := r.pruneAbandoned(ctx); err != nil {
+		t.Fatalf("pruneAbandoned failed: %v", err)
+	}
+	if !strings.HasPrefix(strings.ToUpper(strings.TrimSpace(conn.lastExec)), "DELETE FROM") {
+		t.Fatalf("expected pruneAbandoned to emit hard DELETE with SkipSoftDelete, got %q", conn.lastExec)
+	}
+
+	// Preserve correlation RequestID when upgrading a request context to SystemViewer.
+	reqCtx := tenantctx.WithTenantViewer(ctx, tenantctx.TenantViewer{OrganizationID: "org_1", RequestID: "req_xyz"})
+	sysCtx := withOAuthAppSystemViewer(reqCtx, "agentclients:test")
+	v, ok := tenantctx.FromContext(sysCtx)
+	if !ok || !v.IsSystem() || v.Reason() != "agentclients:test" || v.RequestID() != "req_xyz" {
+		t.Fatalf("unexpected upgraded SystemViewer: %+v ok=%v", v, ok)
 	}
 }

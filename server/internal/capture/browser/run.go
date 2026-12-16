@@ -906,7 +906,7 @@ type pageDiagnostics struct {
 // collectDiagnostics checks for broken visible images, FailIfContains phrases,
 // and samples unmasked visible text (excluding recipe Masks, OptionalMasks, and
 // IdentitySelector so properly masked secrets never false-positive fail PII checks).
-func (s *scope) collectDiagnostics(ctx context.Context, failIfContains, excludeSelectors []string) pageDiagnostics {
+func (s *scope) collectDiagnostics(ctx context.Context, failIfContains, excludeSelectors []string) (pageDiagnostics, error) {
 	var out pageDiagnostics
 	res, err := s.page.Context(ctx).Eval(`(forbiddenPhrases, maskedSelectors) => {
 		let broken = 0;
@@ -954,10 +954,12 @@ func (s *scope) collectDiagnostics(ctx context.Context, failIfContains, excludeS
 		});
 	}`, failIfContains, excludeSelectors)
 	if err != nil {
-		return out
+		return out, err
 	}
-	_ = json.Unmarshal([]byte(res.Value.Str()), &out)
-	return out
+	if err := json.Unmarshal([]byte(res.Value.Str()), &out); err != nil {
+		return out, err
+	}
+	return out, nil
 }
 
 func (s *scope) applyMasks(ctx context.Context, masks []string, style string, required bool) error {
@@ -988,6 +990,9 @@ func (s *scope) applyMasks(ctx context.Context, masks []string, style string, re
 // RunInput is one attempt at one recipe. ExpectedRevision is empty only for a
 // capture explicitly labeled as the current state.
 type RunInput struct {
+	// LearnRoute requires the bounded controller, even on the first run.
+	// External capture agents cannot return independently replayable actions.
+	LearnRoute         bool
 	Target             Target
 	Recipe             Recipe
 	State              *State
@@ -1114,36 +1119,8 @@ func Run(ctx context.Context, browser *rod.Browser, input RunInput) (*RunResult,
 				return nil, err
 			}
 		}
-		var partialActions []NavigationAction
-		var partialSeq []SequenceShot
-		var partialClicks []ClickPoint
-		var partialCompiled []CompiledStep
-		if len(input.CachedSteps) > 0 {
-			cActions, cSeq, cClicks, cCompiled, hit := s.replayCachedNavigation(ctx, input)
-			if hit {
-				result.NavigationActions = cActions
-				result.Sequence = cSeq
-				result.ClickPoints = cClicks
-				result.CompiledSteps = cCompiled
-				result.CacheHit = true
-			} else {
-				partialActions = cActions
-				partialSeq = cSeq
-				partialClicks = cClicks
-				partialCompiled = cCompiled
-			}
-		}
-		if !result.CacheHit {
-			hActions, hSeq, hClicks, hCompiled, err := s.navigateFeature(ctx, input)
-			if err != nil {
-				return nil, err
-			}
-			// Preserve steps already executed by partial cache replay so healed
-			// entries always replay cleanly from the starting page.
-			result.NavigationActions = append(partialActions, hActions...)
-			result.Sequence = append(partialSeq, hSeq...)
-			result.ClickPoints = append(partialClicks, hClicks...)
-			result.CompiledSteps = append(partialCompiled, hCompiled...)
+		if err := s.navigateFeature(ctx, input, result); err != nil {
+			return nil, err
 		}
 		if err := s.checkIdentity(ctx, input.Target, requested); err != nil {
 			return nil, err
@@ -1194,7 +1171,10 @@ func Run(ctx context.Context, browser *rod.Browser, input RunInput) (*RunResult,
 	if input.Target.IdentitySelector != "" {
 		diagExcludes = append(diagExcludes, input.Target.IdentitySelector)
 	}
-	diag := s.collectDiagnostics(ctx, input.Recipe.FailIfContains, diagExcludes)
+	diag, err := s.collectDiagnostics(ctx, input.Recipe.FailIfContains, diagExcludes)
+	if err != nil {
+		return nil, &Failure{Code: PageFailed}
+	}
 	if diag.FailIfContainsHit != "" {
 		return nil, &Failure{Code: ForbiddenView}
 	}

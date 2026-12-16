@@ -77,7 +77,7 @@ export function PinterestOptions({
       <div className="grid gap-2">
         <Label htmlFor="pinterest-board">Board</Label>
         {!setId ? (
-          <p>Choose a social set with a Pinterest account to pick a board.</p>
+          <p>Choose a publishing profile with a Pinterest account to pick a board.</p>
         ) : boards.status === 'loading' ? (
           <p>Loading boards…</p>
         ) : boards.status === 'error' ? (

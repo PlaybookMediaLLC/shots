@@ -12,15 +12,19 @@ import (
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/asset"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/campaignasset"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/creativevariant"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/predicate"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/scheduledpost"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/surfacecapture"
 )
 
 // AssetUpdate is the builder for updating Asset entities.
 type AssetUpdate struct {
 	config
-	hooks    []Hook
-	mutation *AssetMutation
+	hooks     []Hook
+	mutation  *AssetMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the AssetUpdate builder.
@@ -286,6 +290,51 @@ func (_u *AssetUpdate) AddVariants(v ...*CreativeVariant) *AssetUpdate {
 	return _u.AddVariantIDs(ids...)
 }
 
+// AddCampaignAssetIDs adds the "campaign_assets" edge to the CampaignAsset entity by IDs.
+func (_u *AssetUpdate) AddCampaignAssetIDs(ids ...string) *AssetUpdate {
+	_u.mutation.AddCampaignAssetIDs(ids...)
+	return _u
+}
+
+// AddCampaignAssets adds the "campaign_assets" edges to the CampaignAsset entity.
+func (_u *AssetUpdate) AddCampaignAssets(v ...*CampaignAsset) *AssetUpdate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddCampaignAssetIDs(ids...)
+}
+
+// AddSurfaceCaptureIDs adds the "surface_captures" edge to the SurfaceCapture entity by IDs.
+func (_u *AssetUpdate) AddSurfaceCaptureIDs(ids ...string) *AssetUpdate {
+	_u.mutation.AddSurfaceCaptureIDs(ids...)
+	return _u
+}
+
+// AddSurfaceCaptures adds the "surface_captures" edges to the SurfaceCapture entity.
+func (_u *AssetUpdate) AddSurfaceCaptures(v ...*SurfaceCapture) *AssetUpdate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddSurfaceCaptureIDs(ids...)
+}
+
+// AddScheduledPostIDs adds the "scheduled_posts" edge to the ScheduledPost entity by IDs.
+func (_u *AssetUpdate) AddScheduledPostIDs(ids ...string) *AssetUpdate {
+	_u.mutation.AddScheduledPostIDs(ids...)
+	return _u
+}
+
+// AddScheduledPosts adds the "scheduled_posts" edges to the ScheduledPost entity.
+func (_u *AssetUpdate) AddScheduledPosts(v ...*ScheduledPost) *AssetUpdate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddScheduledPostIDs(ids...)
+}
+
 // Mutation returns the AssetMutation object of the builder.
 func (_u *AssetUpdate) Mutation() *AssetMutation {
 	return _u.mutation
@@ -312,9 +361,74 @@ func (_u *AssetUpdate) RemoveVariants(v ...*CreativeVariant) *AssetUpdate {
 	return _u.RemoveVariantIDs(ids...)
 }
 
+// ClearCampaignAssets clears all "campaign_assets" edges to the CampaignAsset entity.
+func (_u *AssetUpdate) ClearCampaignAssets() *AssetUpdate {
+	_u.mutation.ClearCampaignAssets()
+	return _u
+}
+
+// RemoveCampaignAssetIDs removes the "campaign_assets" edge to CampaignAsset entities by IDs.
+func (_u *AssetUpdate) RemoveCampaignAssetIDs(ids ...string) *AssetUpdate {
+	_u.mutation.RemoveCampaignAssetIDs(ids...)
+	return _u
+}
+
+// RemoveCampaignAssets removes "campaign_assets" edges to CampaignAsset entities.
+func (_u *AssetUpdate) RemoveCampaignAssets(v ...*CampaignAsset) *AssetUpdate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveCampaignAssetIDs(ids...)
+}
+
+// ClearSurfaceCaptures clears all "surface_captures" edges to the SurfaceCapture entity.
+func (_u *AssetUpdate) ClearSurfaceCaptures() *AssetUpdate {
+	_u.mutation.ClearSurfaceCaptures()
+	return _u
+}
+
+// RemoveSurfaceCaptureIDs removes the "surface_captures" edge to SurfaceCapture entities by IDs.
+func (_u *AssetUpdate) RemoveSurfaceCaptureIDs(ids ...string) *AssetUpdate {
+	_u.mutation.RemoveSurfaceCaptureIDs(ids...)
+	return _u
+}
+
+// RemoveSurfaceCaptures removes "surface_captures" edges to SurfaceCapture entities.
+func (_u *AssetUpdate) RemoveSurfaceCaptures(v ...*SurfaceCapture) *AssetUpdate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveSurfaceCaptureIDs(ids...)
+}
+
+// ClearScheduledPosts clears all "scheduled_posts" edges to the ScheduledPost entity.
+func (_u *AssetUpdate) ClearScheduledPosts() *AssetUpdate {
+	_u.mutation.ClearScheduledPosts()
+	return _u
+}
+
+// RemoveScheduledPostIDs removes the "scheduled_posts" edge to ScheduledPost entities by IDs.
+func (_u *AssetUpdate) RemoveScheduledPostIDs(ids ...string) *AssetUpdate {
+	_u.mutation.RemoveScheduledPostIDs(ids...)
+	return _u
+}
+
+// RemoveScheduledPosts removes "scheduled_posts" edges to ScheduledPost entities.
+func (_u *AssetUpdate) RemoveScheduledPosts(v ...*ScheduledPost) *AssetUpdate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveScheduledPostIDs(ids...)
+}
+
 // Save executes the query and returns the number of nodes affected by the update operation.
 func (_u *AssetUpdate) Save(ctx context.Context) (int, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return 0, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -341,11 +455,15 @@ func (_u *AssetUpdate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *AssetUpdate) defaults() {
+func (_u *AssetUpdate) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if asset.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized asset.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := asset.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -356,6 +474,12 @@ func (_u *AssetUpdate) check() error {
 		}
 	}
 	return nil
+}
+
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *AssetUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *AssetUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
 }
 
 func (_u *AssetUpdate) sqlSave(ctx context.Context) (_node int, err error) {
@@ -490,6 +614,142 @@ func (_u *AssetUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 		}
 		_spec.Edges.Add = append(_spec.Edges.Add, edge)
 	}
+	if _u.mutation.CampaignAssetsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   asset.CampaignAssetsTable,
+			Columns: []string{asset.CampaignAssetsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(campaignasset.FieldID, field.TypeString),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedCampaignAssetsIDs(); len(nodes) > 0 && !_u.mutation.CampaignAssetsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   asset.CampaignAssetsTable,
+			Columns: []string{asset.CampaignAssetsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(campaignasset.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.CampaignAssetsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   asset.CampaignAssetsTable,
+			Columns: []string{asset.CampaignAssetsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(campaignasset.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.SurfaceCapturesCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   asset.SurfaceCapturesTable,
+			Columns: []string{asset.SurfaceCapturesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(surfacecapture.FieldID, field.TypeString),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedSurfaceCapturesIDs(); len(nodes) > 0 && !_u.mutation.SurfaceCapturesCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   asset.SurfaceCapturesTable,
+			Columns: []string{asset.SurfaceCapturesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(surfacecapture.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.SurfaceCapturesIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   asset.SurfaceCapturesTable,
+			Columns: []string{asset.SurfaceCapturesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(surfacecapture.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.ScheduledPostsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   asset.ScheduledPostsTable,
+			Columns: []string{asset.ScheduledPostsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(scheduledpost.FieldID, field.TypeString),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedScheduledPostsIDs(); len(nodes) > 0 && !_u.mutation.ScheduledPostsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   asset.ScheduledPostsTable,
+			Columns: []string{asset.ScheduledPostsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(scheduledpost.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.ScheduledPostsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   asset.ScheduledPostsTable,
+			Columns: []string{asset.ScheduledPostsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(scheduledpost.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{asset.Label}
@@ -505,9 +765,10 @@ func (_u *AssetUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 // AssetUpdateOne is the builder for updating a single Asset entity.
 type AssetUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *AssetMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *AssetMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // SetCaptureID sets the "capture_id" field.
@@ -767,6 +1028,51 @@ func (_u *AssetUpdateOne) AddVariants(v ...*CreativeVariant) *AssetUpdateOne {
 	return _u.AddVariantIDs(ids...)
 }
 
+// AddCampaignAssetIDs adds the "campaign_assets" edge to the CampaignAsset entity by IDs.
+func (_u *AssetUpdateOne) AddCampaignAssetIDs(ids ...string) *AssetUpdateOne {
+	_u.mutation.AddCampaignAssetIDs(ids...)
+	return _u
+}
+
+// AddCampaignAssets adds the "campaign_assets" edges to the CampaignAsset entity.
+func (_u *AssetUpdateOne) AddCampaignAssets(v ...*CampaignAsset) *AssetUpdateOne {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddCampaignAssetIDs(ids...)
+}
+
+// AddSurfaceCaptureIDs adds the "surface_captures" edge to the SurfaceCapture entity by IDs.
+func (_u *AssetUpdateOne) AddSurfaceCaptureIDs(ids ...string) *AssetUpdateOne {
+	_u.mutation.AddSurfaceCaptureIDs(ids...)
+	return _u
+}
+
+// AddSurfaceCaptures adds the "surface_captures" edges to the SurfaceCapture entity.
+func (_u *AssetUpdateOne) AddSurfaceCaptures(v ...*SurfaceCapture) *AssetUpdateOne {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddSurfaceCaptureIDs(ids...)
+}
+
+// AddScheduledPostIDs adds the "scheduled_posts" edge to the ScheduledPost entity by IDs.
+func (_u *AssetUpdateOne) AddScheduledPostIDs(ids ...string) *AssetUpdateOne {
+	_u.mutation.AddScheduledPostIDs(ids...)
+	return _u
+}
+
+// AddScheduledPosts adds the "scheduled_posts" edges to the ScheduledPost entity.
+func (_u *AssetUpdateOne) AddScheduledPosts(v ...*ScheduledPost) *AssetUpdateOne {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddScheduledPostIDs(ids...)
+}
+
 // Mutation returns the AssetMutation object of the builder.
 func (_u *AssetUpdateOne) Mutation() *AssetMutation {
 	return _u.mutation
@@ -793,6 +1099,69 @@ func (_u *AssetUpdateOne) RemoveVariants(v ...*CreativeVariant) *AssetUpdateOne 
 	return _u.RemoveVariantIDs(ids...)
 }
 
+// ClearCampaignAssets clears all "campaign_assets" edges to the CampaignAsset entity.
+func (_u *AssetUpdateOne) ClearCampaignAssets() *AssetUpdateOne {
+	_u.mutation.ClearCampaignAssets()
+	return _u
+}
+
+// RemoveCampaignAssetIDs removes the "campaign_assets" edge to CampaignAsset entities by IDs.
+func (_u *AssetUpdateOne) RemoveCampaignAssetIDs(ids ...string) *AssetUpdateOne {
+	_u.mutation.RemoveCampaignAssetIDs(ids...)
+	return _u
+}
+
+// RemoveCampaignAssets removes "campaign_assets" edges to CampaignAsset entities.
+func (_u *AssetUpdateOne) RemoveCampaignAssets(v ...*CampaignAsset) *AssetUpdateOne {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveCampaignAssetIDs(ids...)
+}
+
+// ClearSurfaceCaptures clears all "surface_captures" edges to the SurfaceCapture entity.
+func (_u *AssetUpdateOne) ClearSurfaceCaptures() *AssetUpdateOne {
+	_u.mutation.ClearSurfaceCaptures()
+	return _u
+}
+
+// RemoveSurfaceCaptureIDs removes the "surface_captures" edge to SurfaceCapture entities by IDs.
+func (_u *AssetUpdateOne) RemoveSurfaceCaptureIDs(ids ...string) *AssetUpdateOne {
+	_u.mutation.RemoveSurfaceCaptureIDs(ids...)
+	return _u
+}
+
+// RemoveSurfaceCaptures removes "surface_captures" edges to SurfaceCapture entities.
+func (_u *AssetUpdateOne) RemoveSurfaceCaptures(v ...*SurfaceCapture) *AssetUpdateOne {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveSurfaceCaptureIDs(ids...)
+}
+
+// ClearScheduledPosts clears all "scheduled_posts" edges to the ScheduledPost entity.
+func (_u *AssetUpdateOne) ClearScheduledPosts() *AssetUpdateOne {
+	_u.mutation.ClearScheduledPosts()
+	return _u
+}
+
+// RemoveScheduledPostIDs removes the "scheduled_posts" edge to ScheduledPost entities by IDs.
+func (_u *AssetUpdateOne) RemoveScheduledPostIDs(ids ...string) *AssetUpdateOne {
+	_u.mutation.RemoveScheduledPostIDs(ids...)
+	return _u
+}
+
+// RemoveScheduledPosts removes "scheduled_posts" edges to ScheduledPost entities.
+func (_u *AssetUpdateOne) RemoveScheduledPosts(v ...*ScheduledPost) *AssetUpdateOne {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveScheduledPostIDs(ids...)
+}
+
 // Where appends a list predicates to the AssetUpdate builder.
 func (_u *AssetUpdateOne) Where(ps ...predicate.Asset) *AssetUpdateOne {
 	_u.mutation.Where(ps...)
@@ -808,7 +1177,9 @@ func (_u *AssetUpdateOne) Select(field string, fields ...string) *AssetUpdateOne
 
 // Save executes the query and returns the updated Asset entity.
 func (_u *AssetUpdateOne) Save(ctx context.Context) (*Asset, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -835,11 +1206,15 @@ func (_u *AssetUpdateOne) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *AssetUpdateOne) defaults() {
+func (_u *AssetUpdateOne) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if asset.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized asset.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := asset.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -850,6 +1225,12 @@ func (_u *AssetUpdateOne) check() error {
 		}
 	}
 	return nil
+}
+
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *AssetUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *AssetUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
 }
 
 func (_u *AssetUpdateOne) sqlSave(ctx context.Context) (_node *Asset, err error) {
@@ -1001,6 +1382,142 @@ func (_u *AssetUpdateOne) sqlSave(ctx context.Context) (_node *Asset, err error)
 		}
 		_spec.Edges.Add = append(_spec.Edges.Add, edge)
 	}
+	if _u.mutation.CampaignAssetsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   asset.CampaignAssetsTable,
+			Columns: []string{asset.CampaignAssetsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(campaignasset.FieldID, field.TypeString),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedCampaignAssetsIDs(); len(nodes) > 0 && !_u.mutation.CampaignAssetsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   asset.CampaignAssetsTable,
+			Columns: []string{asset.CampaignAssetsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(campaignasset.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.CampaignAssetsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   asset.CampaignAssetsTable,
+			Columns: []string{asset.CampaignAssetsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(campaignasset.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.SurfaceCapturesCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   asset.SurfaceCapturesTable,
+			Columns: []string{asset.SurfaceCapturesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(surfacecapture.FieldID, field.TypeString),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedSurfaceCapturesIDs(); len(nodes) > 0 && !_u.mutation.SurfaceCapturesCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   asset.SurfaceCapturesTable,
+			Columns: []string{asset.SurfaceCapturesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(surfacecapture.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.SurfaceCapturesIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   asset.SurfaceCapturesTable,
+			Columns: []string{asset.SurfaceCapturesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(surfacecapture.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.ScheduledPostsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   asset.ScheduledPostsTable,
+			Columns: []string{asset.ScheduledPostsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(scheduledpost.FieldID, field.TypeString),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedScheduledPostsIDs(); len(nodes) > 0 && !_u.mutation.ScheduledPostsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   asset.ScheduledPostsTable,
+			Columns: []string{asset.ScheduledPostsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(scheduledpost.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.ScheduledPostsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   asset.ScheduledPostsTable,
+			Columns: []string{asset.ScheduledPostsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(scheduledpost.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &Asset{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

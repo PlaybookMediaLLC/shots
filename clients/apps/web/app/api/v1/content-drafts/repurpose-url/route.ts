@@ -5,6 +5,9 @@ import { backendSDK, orNull } from '@/lib/backend/sdk'
 import { aiUnavailable } from '@/lib/write/ai-route'
 import { repurposeUrlToPosts, UrlRepurposeError } from '@/lib/write/audience-ai'
 
+/** URL repurposing fetches the source page and runs a structured model call. */
+export const maxDuration = 60
+
 /** Fetch a public changelog or blog URL safely and repurpose it into channel-tailored drafts. */
 export const POST = route(repurposeUrlContract, {
   auth: organizationAccess('artifact:edit'),

@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"time"
 
+	"entgo.io/ent/dialect"
+	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/platformcreativeset"
@@ -18,6 +20,7 @@ type PlatformCreativeSetCreate struct {
 	config
 	mutation *PlatformCreativeSetMutation
 	hooks    []Hook
+	conflict []sql.ConflictOption
 }
 
 // SetOrganizationID sets the "organization_id" field.
@@ -155,7 +158,9 @@ func (_c *PlatformCreativeSetCreate) Mutation() *PlatformCreativeSetMutation {
 
 // Save creates the PlatformCreativeSet in the database.
 func (_c *PlatformCreativeSetCreate) Save(ctx context.Context) (*PlatformCreativeSet, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -182,7 +187,7 @@ func (_c *PlatformCreativeSetCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *PlatformCreativeSetCreate) defaults() {
+func (_c *PlatformCreativeSetCreate) defaults() error {
 	if _, ok := _c.mutation.Kind(); !ok {
 		v := platformcreativeset.DefaultKind
 		_c.mutation.SetKind(v)
@@ -196,13 +201,20 @@ func (_c *PlatformCreativeSetCreate) defaults() {
 		_c.mutation.SetArchived(v)
 	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if platformcreativeset.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized platformcreativeset.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := platformcreativeset.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
 	if _, ok := _c.mutation.UpdatedAt(); !ok {
+		if platformcreativeset.DefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized platformcreativeset.DefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := platformcreativeset.DefaultUpdatedAt()
 		_c.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -270,6 +282,7 @@ func (_c *PlatformCreativeSetCreate) createSpec() (*PlatformCreativeSet, *sqlgra
 		_node = &PlatformCreativeSet{config: _c.config}
 		_spec = sqlgraph.NewCreateSpec(platformcreativeset.Table, sqlgraph.NewFieldSpec(platformcreativeset.FieldID, field.TypeString))
 	)
+	_spec.OnConflict = _c.conflict
 	if id, ok := _c.mutation.ID(); ok {
 		_node.ID = id
 		_spec.ID.Value = id
@@ -321,11 +334,416 @@ func (_c *PlatformCreativeSetCreate) createSpec() (*PlatformCreativeSet, *sqlgra
 	return _node, _spec
 }
 
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.PlatformCreativeSet.Create().
+//		SetOrganizationID(v).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.PlatformCreativeSetUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *PlatformCreativeSetCreate) OnConflict(opts ...sql.ConflictOption) *PlatformCreativeSetUpsertOne {
+	_c.conflict = opts
+	return &PlatformCreativeSetUpsertOne{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.PlatformCreativeSet.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *PlatformCreativeSetCreate) OnConflictColumns(columns ...string) *PlatformCreativeSetUpsertOne {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &PlatformCreativeSetUpsertOne{
+		create: _c,
+	}
+}
+
+type (
+	// PlatformCreativeSetUpsertOne is the builder for "upsert"-ing
+	//  one PlatformCreativeSet node.
+	PlatformCreativeSetUpsertOne struct {
+		create *PlatformCreativeSetCreate
+	}
+
+	// PlatformCreativeSetUpsert is the "OnConflict" setter.
+	PlatformCreativeSetUpsert struct {
+		*sql.UpdateSet
+	}
+)
+
+// SetName sets the "name" field.
+func (u *PlatformCreativeSetUpsert) SetName(v string) *PlatformCreativeSetUpsert {
+	u.Set(platformcreativeset.FieldName, v)
+	return u
+}
+
+// UpdateName sets the "name" field to the value that was provided on create.
+func (u *PlatformCreativeSetUpsert) UpdateName() *PlatformCreativeSetUpsert {
+	u.SetExcluded(platformcreativeset.FieldName)
+	return u
+}
+
+// SetDocument sets the "document" field.
+func (u *PlatformCreativeSetUpsert) SetDocument(v map[string]interface{}) *PlatformCreativeSetUpsert {
+	u.Set(platformcreativeset.FieldDocument, v)
+	return u
+}
+
+// UpdateDocument sets the "document" field to the value that was provided on create.
+func (u *PlatformCreativeSetUpsert) UpdateDocument() *PlatformCreativeSetUpsert {
+	u.SetExcluded(platformcreativeset.FieldDocument)
+	return u
+}
+
+// SetDocumentVersion sets the "document_version" field.
+func (u *PlatformCreativeSetUpsert) SetDocumentVersion(v int) *PlatformCreativeSetUpsert {
+	u.Set(platformcreativeset.FieldDocumentVersion, v)
+	return u
+}
+
+// UpdateDocumentVersion sets the "document_version" field to the value that was provided on create.
+func (u *PlatformCreativeSetUpsert) UpdateDocumentVersion() *PlatformCreativeSetUpsert {
+	u.SetExcluded(platformcreativeset.FieldDocumentVersion)
+	return u
+}
+
+// AddDocumentVersion adds v to the "document_version" field.
+func (u *PlatformCreativeSetUpsert) AddDocumentVersion(v int) *PlatformCreativeSetUpsert {
+	u.Add(platformcreativeset.FieldDocumentVersion, v)
+	return u
+}
+
+// SetRevision sets the "revision" field.
+func (u *PlatformCreativeSetUpsert) SetRevision(v int) *PlatformCreativeSetUpsert {
+	u.Set(platformcreativeset.FieldRevision, v)
+	return u
+}
+
+// UpdateRevision sets the "revision" field to the value that was provided on create.
+func (u *PlatformCreativeSetUpsert) UpdateRevision() *PlatformCreativeSetUpsert {
+	u.SetExcluded(platformcreativeset.FieldRevision)
+	return u
+}
+
+// AddRevision adds v to the "revision" field.
+func (u *PlatformCreativeSetUpsert) AddRevision(v int) *PlatformCreativeSetUpsert {
+	u.Add(platformcreativeset.FieldRevision, v)
+	return u
+}
+
+// SetArchived sets the "archived" field.
+func (u *PlatformCreativeSetUpsert) SetArchived(v bool) *PlatformCreativeSetUpsert {
+	u.Set(platformcreativeset.FieldArchived, v)
+	return u
+}
+
+// UpdateArchived sets the "archived" field to the value that was provided on create.
+func (u *PlatformCreativeSetUpsert) UpdateArchived() *PlatformCreativeSetUpsert {
+	u.SetExcluded(platformcreativeset.FieldArchived)
+	return u
+}
+
+// SetCreatedByUserID sets the "created_by_user_id" field.
+func (u *PlatformCreativeSetUpsert) SetCreatedByUserID(v string) *PlatformCreativeSetUpsert {
+	u.Set(platformcreativeset.FieldCreatedByUserID, v)
+	return u
+}
+
+// UpdateCreatedByUserID sets the "created_by_user_id" field to the value that was provided on create.
+func (u *PlatformCreativeSetUpsert) UpdateCreatedByUserID() *PlatformCreativeSetUpsert {
+	u.SetExcluded(platformcreativeset.FieldCreatedByUserID)
+	return u
+}
+
+// ClearCreatedByUserID clears the value of the "created_by_user_id" field.
+func (u *PlatformCreativeSetUpsert) ClearCreatedByUserID() *PlatformCreativeSetUpsert {
+	u.SetNull(platformcreativeset.FieldCreatedByUserID)
+	return u
+}
+
+// SetUpdatedByUserID sets the "updated_by_user_id" field.
+func (u *PlatformCreativeSetUpsert) SetUpdatedByUserID(v string) *PlatformCreativeSetUpsert {
+	u.Set(platformcreativeset.FieldUpdatedByUserID, v)
+	return u
+}
+
+// UpdateUpdatedByUserID sets the "updated_by_user_id" field to the value that was provided on create.
+func (u *PlatformCreativeSetUpsert) UpdateUpdatedByUserID() *PlatformCreativeSetUpsert {
+	u.SetExcluded(platformcreativeset.FieldUpdatedByUserID)
+	return u
+}
+
+// ClearUpdatedByUserID clears the value of the "updated_by_user_id" field.
+func (u *PlatformCreativeSetUpsert) ClearUpdatedByUserID() *PlatformCreativeSetUpsert {
+	u.SetNull(platformcreativeset.FieldUpdatedByUserID)
+	return u
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *PlatformCreativeSetUpsert) SetUpdatedAt(v time.Time) *PlatformCreativeSetUpsert {
+	u.Set(platformcreativeset.FieldUpdatedAt, v)
+	return u
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *PlatformCreativeSetUpsert) UpdateUpdatedAt() *PlatformCreativeSetUpsert {
+	u.SetExcluded(platformcreativeset.FieldUpdatedAt)
+	return u
+}
+
+// UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
+// Using this option is equivalent to using:
+//
+//	client.PlatformCreativeSet.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(platformcreativeset.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *PlatformCreativeSetUpsertOne) UpdateNewValues() *PlatformCreativeSetUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		if _, exists := u.create.mutation.ID(); exists {
+			s.SetIgnore(platformcreativeset.FieldID)
+		}
+		if _, exists := u.create.mutation.OrganizationID(); exists {
+			s.SetIgnore(platformcreativeset.FieldOrganizationID)
+		}
+		if _, exists := u.create.mutation.Kind(); exists {
+			s.SetIgnore(platformcreativeset.FieldKind)
+		}
+		if _, exists := u.create.mutation.CreatedAt(); exists {
+			s.SetIgnore(platformcreativeset.FieldCreatedAt)
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.PlatformCreativeSet.Create().
+//	    OnConflict(sql.ResolveWithIgnore()).
+//	    Exec(ctx)
+func (u *PlatformCreativeSetUpsertOne) Ignore() *PlatformCreativeSetUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *PlatformCreativeSetUpsertOne) DoNothing() *PlatformCreativeSetUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the PlatformCreativeSetCreate.OnConflict
+// documentation for more info.
+func (u *PlatformCreativeSetUpsertOne) Update(set func(*PlatformCreativeSetUpsert)) *PlatformCreativeSetUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&PlatformCreativeSetUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetName sets the "name" field.
+func (u *PlatformCreativeSetUpsertOne) SetName(v string) *PlatformCreativeSetUpsertOne {
+	return u.Update(func(s *PlatformCreativeSetUpsert) {
+		s.SetName(v)
+	})
+}
+
+// UpdateName sets the "name" field to the value that was provided on create.
+func (u *PlatformCreativeSetUpsertOne) UpdateName() *PlatformCreativeSetUpsertOne {
+	return u.Update(func(s *PlatformCreativeSetUpsert) {
+		s.UpdateName()
+	})
+}
+
+// SetDocument sets the "document" field.
+func (u *PlatformCreativeSetUpsertOne) SetDocument(v map[string]interface{}) *PlatformCreativeSetUpsertOne {
+	return u.Update(func(s *PlatformCreativeSetUpsert) {
+		s.SetDocument(v)
+	})
+}
+
+// UpdateDocument sets the "document" field to the value that was provided on create.
+func (u *PlatformCreativeSetUpsertOne) UpdateDocument() *PlatformCreativeSetUpsertOne {
+	return u.Update(func(s *PlatformCreativeSetUpsert) {
+		s.UpdateDocument()
+	})
+}
+
+// SetDocumentVersion sets the "document_version" field.
+func (u *PlatformCreativeSetUpsertOne) SetDocumentVersion(v int) *PlatformCreativeSetUpsertOne {
+	return u.Update(func(s *PlatformCreativeSetUpsert) {
+		s.SetDocumentVersion(v)
+	})
+}
+
+// AddDocumentVersion adds v to the "document_version" field.
+func (u *PlatformCreativeSetUpsertOne) AddDocumentVersion(v int) *PlatformCreativeSetUpsertOne {
+	return u.Update(func(s *PlatformCreativeSetUpsert) {
+		s.AddDocumentVersion(v)
+	})
+}
+
+// UpdateDocumentVersion sets the "document_version" field to the value that was provided on create.
+func (u *PlatformCreativeSetUpsertOne) UpdateDocumentVersion() *PlatformCreativeSetUpsertOne {
+	return u.Update(func(s *PlatformCreativeSetUpsert) {
+		s.UpdateDocumentVersion()
+	})
+}
+
+// SetRevision sets the "revision" field.
+func (u *PlatformCreativeSetUpsertOne) SetRevision(v int) *PlatformCreativeSetUpsertOne {
+	return u.Update(func(s *PlatformCreativeSetUpsert) {
+		s.SetRevision(v)
+	})
+}
+
+// AddRevision adds v to the "revision" field.
+func (u *PlatformCreativeSetUpsertOne) AddRevision(v int) *PlatformCreativeSetUpsertOne {
+	return u.Update(func(s *PlatformCreativeSetUpsert) {
+		s.AddRevision(v)
+	})
+}
+
+// UpdateRevision sets the "revision" field to the value that was provided on create.
+func (u *PlatformCreativeSetUpsertOne) UpdateRevision() *PlatformCreativeSetUpsertOne {
+	return u.Update(func(s *PlatformCreativeSetUpsert) {
+		s.UpdateRevision()
+	})
+}
+
+// SetArchived sets the "archived" field.
+func (u *PlatformCreativeSetUpsertOne) SetArchived(v bool) *PlatformCreativeSetUpsertOne {
+	return u.Update(func(s *PlatformCreativeSetUpsert) {
+		s.SetArchived(v)
+	})
+}
+
+// UpdateArchived sets the "archived" field to the value that was provided on create.
+func (u *PlatformCreativeSetUpsertOne) UpdateArchived() *PlatformCreativeSetUpsertOne {
+	return u.Update(func(s *PlatformCreativeSetUpsert) {
+		s.UpdateArchived()
+	})
+}
+
+// SetCreatedByUserID sets the "created_by_user_id" field.
+func (u *PlatformCreativeSetUpsertOne) SetCreatedByUserID(v string) *PlatformCreativeSetUpsertOne {
+	return u.Update(func(s *PlatformCreativeSetUpsert) {
+		s.SetCreatedByUserID(v)
+	})
+}
+
+// UpdateCreatedByUserID sets the "created_by_user_id" field to the value that was provided on create.
+func (u *PlatformCreativeSetUpsertOne) UpdateCreatedByUserID() *PlatformCreativeSetUpsertOne {
+	return u.Update(func(s *PlatformCreativeSetUpsert) {
+		s.UpdateCreatedByUserID()
+	})
+}
+
+// ClearCreatedByUserID clears the value of the "created_by_user_id" field.
+func (u *PlatformCreativeSetUpsertOne) ClearCreatedByUserID() *PlatformCreativeSetUpsertOne {
+	return u.Update(func(s *PlatformCreativeSetUpsert) {
+		s.ClearCreatedByUserID()
+	})
+}
+
+// SetUpdatedByUserID sets the "updated_by_user_id" field.
+func (u *PlatformCreativeSetUpsertOne) SetUpdatedByUserID(v string) *PlatformCreativeSetUpsertOne {
+	return u.Update(func(s *PlatformCreativeSetUpsert) {
+		s.SetUpdatedByUserID(v)
+	})
+}
+
+// UpdateUpdatedByUserID sets the "updated_by_user_id" field to the value that was provided on create.
+func (u *PlatformCreativeSetUpsertOne) UpdateUpdatedByUserID() *PlatformCreativeSetUpsertOne {
+	return u.Update(func(s *PlatformCreativeSetUpsert) {
+		s.UpdateUpdatedByUserID()
+	})
+}
+
+// ClearUpdatedByUserID clears the value of the "updated_by_user_id" field.
+func (u *PlatformCreativeSetUpsertOne) ClearUpdatedByUserID() *PlatformCreativeSetUpsertOne {
+	return u.Update(func(s *PlatformCreativeSetUpsert) {
+		s.ClearUpdatedByUserID()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *PlatformCreativeSetUpsertOne) SetUpdatedAt(v time.Time) *PlatformCreativeSetUpsertOne {
+	return u.Update(func(s *PlatformCreativeSetUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *PlatformCreativeSetUpsertOne) UpdateUpdatedAt() *PlatformCreativeSetUpsertOne {
+	return u.Update(func(s *PlatformCreativeSetUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *PlatformCreativeSetUpsertOne) Exec(ctx context.Context) error {
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for PlatformCreativeSetCreate.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *PlatformCreativeSetUpsertOne) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// Exec executes the UPSERT query and returns the inserted/updated ID.
+func (u *PlatformCreativeSetUpsertOne) ID(ctx context.Context) (id string, err error) {
+	if u.create.driver.Dialect() == dialect.MySQL {
+		// In case of "ON CONFLICT", there is no way to get back non-numeric ID
+		// fields from the database since MySQL does not support the RETURNING clause.
+		return id, errors.New("ent: PlatformCreativeSetUpsertOne.ID is not supported by MySQL driver. Use PlatformCreativeSetUpsertOne.Exec instead")
+	}
+	node, err := u.create.Save(ctx)
+	if err != nil {
+		return id, err
+	}
+	return node.ID, nil
+}
+
+// IDX is like ID, but panics if an error occurs.
+func (u *PlatformCreativeSetUpsertOne) IDX(ctx context.Context) string {
+	id, err := u.ID(ctx)
+	if err != nil {
+		panic(err)
+	}
+	return id
+}
+
 // PlatformCreativeSetCreateBulk is the builder for creating many PlatformCreativeSet entities in bulk.
 type PlatformCreativeSetCreateBulk struct {
 	config
 	err      error
 	builders []*PlatformCreativeSetCreate
+	conflict []sql.ConflictOption
 }
 
 // Save creates the PlatformCreativeSet entities in the database.
@@ -355,6 +773,7 @@ func (_c *PlatformCreativeSetCreateBulk) Save(ctx context.Context) ([]*PlatformC
 					_, err = mutators[i+1].Mutate(root, _c.builders[i+1].mutation)
 				} else {
 					spec := &sqlgraph.BatchCreateSpec{Nodes: specs}
+					spec.OnConflict = _c.conflict
 					// Invoke the actual operation on the latest mutation in the chain.
 					if err = sqlgraph.BatchCreate(ctx, _c.driver, spec); err != nil {
 						if sqlgraph.IsConstraintError(err) {
@@ -401,6 +820,269 @@ func (_c *PlatformCreativeSetCreateBulk) Exec(ctx context.Context) error {
 // ExecX is like Exec, but panics if an error occurs.
 func (_c *PlatformCreativeSetCreateBulk) ExecX(ctx context.Context) {
 	if err := _c.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.PlatformCreativeSet.CreateBulk(builders...).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.PlatformCreativeSetUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *PlatformCreativeSetCreateBulk) OnConflict(opts ...sql.ConflictOption) *PlatformCreativeSetUpsertBulk {
+	_c.conflict = opts
+	return &PlatformCreativeSetUpsertBulk{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.PlatformCreativeSet.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *PlatformCreativeSetCreateBulk) OnConflictColumns(columns ...string) *PlatformCreativeSetUpsertBulk {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &PlatformCreativeSetUpsertBulk{
+		create: _c,
+	}
+}
+
+// PlatformCreativeSetUpsertBulk is the builder for "upsert"-ing
+// a bulk of PlatformCreativeSet nodes.
+type PlatformCreativeSetUpsertBulk struct {
+	create *PlatformCreativeSetCreateBulk
+}
+
+// UpdateNewValues updates the mutable fields using the new values that
+// were set on create. Using this option is equivalent to using:
+//
+//	client.PlatformCreativeSet.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(platformcreativeset.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *PlatformCreativeSetUpsertBulk) UpdateNewValues() *PlatformCreativeSetUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		for _, b := range u.create.builders {
+			if _, exists := b.mutation.ID(); exists {
+				s.SetIgnore(platformcreativeset.FieldID)
+			}
+			if _, exists := b.mutation.OrganizationID(); exists {
+				s.SetIgnore(platformcreativeset.FieldOrganizationID)
+			}
+			if _, exists := b.mutation.Kind(); exists {
+				s.SetIgnore(platformcreativeset.FieldKind)
+			}
+			if _, exists := b.mutation.CreatedAt(); exists {
+				s.SetIgnore(platformcreativeset.FieldCreatedAt)
+			}
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.PlatformCreativeSet.Create().
+//		OnConflict(sql.ResolveWithIgnore()).
+//		Exec(ctx)
+func (u *PlatformCreativeSetUpsertBulk) Ignore() *PlatformCreativeSetUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *PlatformCreativeSetUpsertBulk) DoNothing() *PlatformCreativeSetUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the PlatformCreativeSetCreateBulk.OnConflict
+// documentation for more info.
+func (u *PlatformCreativeSetUpsertBulk) Update(set func(*PlatformCreativeSetUpsert)) *PlatformCreativeSetUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&PlatformCreativeSetUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetName sets the "name" field.
+func (u *PlatformCreativeSetUpsertBulk) SetName(v string) *PlatformCreativeSetUpsertBulk {
+	return u.Update(func(s *PlatformCreativeSetUpsert) {
+		s.SetName(v)
+	})
+}
+
+// UpdateName sets the "name" field to the value that was provided on create.
+func (u *PlatformCreativeSetUpsertBulk) UpdateName() *PlatformCreativeSetUpsertBulk {
+	return u.Update(func(s *PlatformCreativeSetUpsert) {
+		s.UpdateName()
+	})
+}
+
+// SetDocument sets the "document" field.
+func (u *PlatformCreativeSetUpsertBulk) SetDocument(v map[string]interface{}) *PlatformCreativeSetUpsertBulk {
+	return u.Update(func(s *PlatformCreativeSetUpsert) {
+		s.SetDocument(v)
+	})
+}
+
+// UpdateDocument sets the "document" field to the value that was provided on create.
+func (u *PlatformCreativeSetUpsertBulk) UpdateDocument() *PlatformCreativeSetUpsertBulk {
+	return u.Update(func(s *PlatformCreativeSetUpsert) {
+		s.UpdateDocument()
+	})
+}
+
+// SetDocumentVersion sets the "document_version" field.
+func (u *PlatformCreativeSetUpsertBulk) SetDocumentVersion(v int) *PlatformCreativeSetUpsertBulk {
+	return u.Update(func(s *PlatformCreativeSetUpsert) {
+		s.SetDocumentVersion(v)
+	})
+}
+
+// AddDocumentVersion adds v to the "document_version" field.
+func (u *PlatformCreativeSetUpsertBulk) AddDocumentVersion(v int) *PlatformCreativeSetUpsertBulk {
+	return u.Update(func(s *PlatformCreativeSetUpsert) {
+		s.AddDocumentVersion(v)
+	})
+}
+
+// UpdateDocumentVersion sets the "document_version" field to the value that was provided on create.
+func (u *PlatformCreativeSetUpsertBulk) UpdateDocumentVersion() *PlatformCreativeSetUpsertBulk {
+	return u.Update(func(s *PlatformCreativeSetUpsert) {
+		s.UpdateDocumentVersion()
+	})
+}
+
+// SetRevision sets the "revision" field.
+func (u *PlatformCreativeSetUpsertBulk) SetRevision(v int) *PlatformCreativeSetUpsertBulk {
+	return u.Update(func(s *PlatformCreativeSetUpsert) {
+		s.SetRevision(v)
+	})
+}
+
+// AddRevision adds v to the "revision" field.
+func (u *PlatformCreativeSetUpsertBulk) AddRevision(v int) *PlatformCreativeSetUpsertBulk {
+	return u.Update(func(s *PlatformCreativeSetUpsert) {
+		s.AddRevision(v)
+	})
+}
+
+// UpdateRevision sets the "revision" field to the value that was provided on create.
+func (u *PlatformCreativeSetUpsertBulk) UpdateRevision() *PlatformCreativeSetUpsertBulk {
+	return u.Update(func(s *PlatformCreativeSetUpsert) {
+		s.UpdateRevision()
+	})
+}
+
+// SetArchived sets the "archived" field.
+func (u *PlatformCreativeSetUpsertBulk) SetArchived(v bool) *PlatformCreativeSetUpsertBulk {
+	return u.Update(func(s *PlatformCreativeSetUpsert) {
+		s.SetArchived(v)
+	})
+}
+
+// UpdateArchived sets the "archived" field to the value that was provided on create.
+func (u *PlatformCreativeSetUpsertBulk) UpdateArchived() *PlatformCreativeSetUpsertBulk {
+	return u.Update(func(s *PlatformCreativeSetUpsert) {
+		s.UpdateArchived()
+	})
+}
+
+// SetCreatedByUserID sets the "created_by_user_id" field.
+func (u *PlatformCreativeSetUpsertBulk) SetCreatedByUserID(v string) *PlatformCreativeSetUpsertBulk {
+	return u.Update(func(s *PlatformCreativeSetUpsert) {
+		s.SetCreatedByUserID(v)
+	})
+}
+
+// UpdateCreatedByUserID sets the "created_by_user_id" field to the value that was provided on create.
+func (u *PlatformCreativeSetUpsertBulk) UpdateCreatedByUserID() *PlatformCreativeSetUpsertBulk {
+	return u.Update(func(s *PlatformCreativeSetUpsert) {
+		s.UpdateCreatedByUserID()
+	})
+}
+
+// ClearCreatedByUserID clears the value of the "created_by_user_id" field.
+func (u *PlatformCreativeSetUpsertBulk) ClearCreatedByUserID() *PlatformCreativeSetUpsertBulk {
+	return u.Update(func(s *PlatformCreativeSetUpsert) {
+		s.ClearCreatedByUserID()
+	})
+}
+
+// SetUpdatedByUserID sets the "updated_by_user_id" field.
+func (u *PlatformCreativeSetUpsertBulk) SetUpdatedByUserID(v string) *PlatformCreativeSetUpsertBulk {
+	return u.Update(func(s *PlatformCreativeSetUpsert) {
+		s.SetUpdatedByUserID(v)
+	})
+}
+
+// UpdateUpdatedByUserID sets the "updated_by_user_id" field to the value that was provided on create.
+func (u *PlatformCreativeSetUpsertBulk) UpdateUpdatedByUserID() *PlatformCreativeSetUpsertBulk {
+	return u.Update(func(s *PlatformCreativeSetUpsert) {
+		s.UpdateUpdatedByUserID()
+	})
+}
+
+// ClearUpdatedByUserID clears the value of the "updated_by_user_id" field.
+func (u *PlatformCreativeSetUpsertBulk) ClearUpdatedByUserID() *PlatformCreativeSetUpsertBulk {
+	return u.Update(func(s *PlatformCreativeSetUpsert) {
+		s.ClearUpdatedByUserID()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *PlatformCreativeSetUpsertBulk) SetUpdatedAt(v time.Time) *PlatformCreativeSetUpsertBulk {
+	return u.Update(func(s *PlatformCreativeSetUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *PlatformCreativeSetUpsertBulk) UpdateUpdatedAt() *PlatformCreativeSetUpsertBulk {
+	return u.Update(func(s *PlatformCreativeSetUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *PlatformCreativeSetUpsertBulk) Exec(ctx context.Context) error {
+	if u.create.err != nil {
+		return u.create.err
+	}
+	for i, b := range u.create.builders {
+		if len(b.conflict) != 0 {
+			return fmt.Errorf("ent: OnConflict was set for builder %d. Set it on the PlatformCreativeSetCreateBulk instead", i)
+		}
+	}
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for PlatformCreativeSetCreateBulk.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *PlatformCreativeSetUpsertBulk) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
 		panic(err)
 	}
 }

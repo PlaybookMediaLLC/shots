@@ -3,11 +3,11 @@
    rules out of canvas and export geometry. */
 .platform-shell,
 .platform-overlay {
-  --platform-nav-expanded: 18.5rem;
-  --platform-nav-utility: 3.5rem;
-  --platform-nav-compact: 4.75rem;
-  --platform-header-height: 3.5rem;
-  --platform-form-width: 55rem;
+  --platform-nav-expanded: 15rem;
+  --platform-nav-utility: 3rem;
+  --platform-nav-compact: 3.75rem;
+  --platform-header-height: 3rem;
+  --platform-form-width: 44rem;
   --platform-control-radius: 6px;
   --platform-ease: cubic-bezier(0.2, 0, 0, 1);
   --platform-duration: 160ms;
@@ -176,15 +176,9 @@ html:has(.platform-shell[data-platform-variant='page']) {
   font-feature-settings: 'tnum';
 }
 
-/* The authenticated shell, pages and editors, renders at 80%, like browser
-   zoom: rem sizes follow the root font size. Not CSS zoom, which shrinks
-   h-dvh and skews popover positions. Canvas and export geometry are px, so
-   they keep their size. Phones keep full size for touch targets. */
-@media (min-width: 768px) {
-  html:has([data-platform-shell]) {
-    font-size: 80%;
-  }
-}
+/* Typography and hit targets stay at native 1rem = 16px across desktop and
+   mobile so console tokens (--text-ui 13px, --text-caption 12px) and 2rem
+   controls (32px) remain legible without whole-page zoom shrinkage. */
 
 body:has([data-platform-shell]) :where(h1, h2, h3, h4) {
   font-weight: 500;
@@ -585,6 +579,12 @@ body:has([data-platform-shell]) [data-slot='button']:active {
     content: '';
     transform: translate(-50%, -50%);
   }
+}
+/* The tooltip itself ignores clicks. Its portalled positioner must do the
+   same when a focused rail toggle shows a tip over the next control. */
+body:has([data-platform-shell])
+  [data-radix-popper-content-wrapper]:has(> [data-slot='tooltip-content']) {
+  pointer-events: none;
 }
 @media (prefers-reduced-motion: reduce) {
   body:has([data-platform-shell])

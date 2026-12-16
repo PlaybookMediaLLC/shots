@@ -41,6 +41,14 @@ class ConsolidateLiveSpecTest(unittest.TestCase):
         }}
         self.digest = "sha256:" + "a" * 64
 
+    def deployment_secrets(self):
+        return {key: "infisical-" + key for key in (
+            "SOCIAL_TEMPORAL_API_KEY", "PLATFORM_SOCIAL_ENCRYPTION_KEY", "DATABASE_URL", "MIGRATION_DATABASE_URL",
+            "TEMPORAL_API_KEY", "AUDIT_RETENTION_DATABASE_URL", "AUDIT_DRAIN_ENCRYPTION_KEY", "RESEND_API_KEY",
+            "STORAGE_SERVICE_KEY", "BETTER_AUTH_SECRET", "PUBLISHING_SERVICE_TOKEN", "R2_ENDPOINT", "R2_BUCKET_NAME",
+            "R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY", "REDIS_URL",
+        )}
+
     def test_preserves_unrelated_components_and_moves_legacy_names(self):
         spec = cutover.consolidate(self.base, self.digest)
         services = {item["name"]: item for item in spec["services"]}
@@ -193,12 +201,12 @@ class ConsolidateLiveSpecTest(unittest.TestCase):
             cutover.consolidate(self.base, self.digest, tag="latest")
 
     def test_uses_infisical_for_new_backend_credentials(self):
-        secrets = {key: "infisical-" + key for key in
-                   "SOCIAL_TEMPORAL_API_KEY PLATFORM_SOCIAL_ENCRYPTION_KEY DATABASE_URL MIGRATION_DATABASE_URL TEMPORAL_API_KEY AUDIT_RETENTION_DATABASE_URL AUDIT_DRAIN_ENCRYPTION_KEY RESEND_API_KEY STORAGE_SERVICE_KEY BETTER_AUTH_SECRET PUBLISHING_SERVICE_TOKEN R2_ENDPOINT R2_BUCKET_NAME R2_ACCESS_KEY_ID R2_SECRET_ACCESS_KEY REDIS_URL".split()}
+        secrets = self.deployment_secrets()
         secrets.update({cutover.SOCIAL_SECRET_SOURCES.get(key, key): "infisical-" + key
                         for key in cutover.OPTIONAL_SOCIAL_SECRETS})
         secrets.update({key: "other-service-" + key for key in cutover.OPTIONAL_SOCIAL_SECRETS
                         if key in cutover.SOCIAL_SECRET_SOURCES})
+        secrets["PLATFORM_SOCIAL_BLUESKY_ENABLED"] = "true"
         social = next(service for service in self.base["spec"]["services"] if service["name"] == "screenshot-studio-backend")
         social["envs"].append({"key": "FACEBOOK_APP_SECRET", "value": "old-plain-value", "type": "GENERAL", "scope": "RUN_TIME"})
         spec = cutover.consolidate(self.base, self.digest, secrets)
@@ -211,6 +219,7 @@ class ConsolidateLiveSpecTest(unittest.TestCase):
         self.assertEqual(values["TENANT_AUDIT_RETENTION_DATABASE_URL"], "infisical-AUDIT_RETENTION_DATABASE_URL")
         self.assertEqual(values["THREADS_APP_SECRET"], secrets["SOCIAL_THREADS_APP_SECRET"])
         self.assertEqual(values["HIDDEN_PROVIDERS"], secrets["HIDDEN_PROVIDERS"])
+        self.assertEqual(values.get("PLATFORM_SOCIAL_BLUESKY_ENABLED"), "true")
         for key in cutover.OPTIONAL_SOCIAL_SECRETS:
             entry = next(item for item in backend["envs"] if item["key"] == key)
             self.assertEqual(entry["value"], secrets[cutover.SOCIAL_SECRET_SOURCES.get(key, key)])
@@ -223,9 +232,11 @@ class ConsolidateLiveSpecTest(unittest.TestCase):
             self.assertEqual(next(item for item in updated["envs"] if item["key"] == key)["type"], "SECRET")
         withdrawn = dict(secrets)
         del withdrawn["SOCIAL_FACEBOOK_APP_SECRET"]
+        del withdrawn["PLATFORM_SOCIAL_BLUESKY_ENABLED"]
         retired = cutover.consolidate(spec, self.digest, withdrawn)
         retired_backend = next(item for item in retired["services"] if item["name"] == "screenshot-studio-backend")
         self.assertNotIn("FACEBOOK_APP_SECRET", {item["key"] for item in retired_backend["envs"]})
+        self.assertNotIn("PLATFORM_SOCIAL_BLUESKY_ENABLED", {item["key"] for item in retired_backend["envs"]})
         retired_initial = cutover.consolidate(self.base, self.digest, withdrawn)
         retired_initial_backend = next(item for item in retired_initial["services"] if item["name"] == "screenshot-studio-backend")
         self.assertNotIn("FACEBOOK_APP_SECRET", {item["key"] for item in retired_initial_backend["envs"]})
@@ -240,9 +251,41 @@ class ConsolidateLiveSpecTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Missing Infisical secret: GITHUB_APP_PRIVATE_KEY"):
             cutover.refresh_secrets(envs, {})
 
+    def test_workflow_render_settings_rotate_together_and_can_be_removed(self):
+        url, key = "PLATFORM_WORKFLOW_RENDER_URL", "PLATFORM_WORKFLOW_RENDER_KEY"
+        spec = self.base
+        for origin, value in (("http://web/", "a" * 32), ("http://web", "b" * 64)):
+            spec = cutover.consolidate(spec, self.digest, {**self.deployment_secrets(), url: origin, key: value})
+            expected = {
+                "web": [(key, value, "SECRET", "RUN_TIME")],
+                cutover.BACKEND: [("TENANT_" + key, value, "SECRET", "RUN_TIME"),
+                                  ("TENANT_" + url, "http://web", "GENERAL", "RUN_TIME")],
+            }
+            for component in spec["services"] + spec["jobs"]:
+                settings = [(e["key"], e["value"], e["type"], e["scope"]) for e in component.get("envs", [])
+                            if "WORKFLOW_RENDER" in e["key"]]
+                self.assertCountEqual(settings, expected.get(component["name"], []))
+
+        preserved = cutover.consolidate(spec, self.digest)
+        for service in preserved["services"]:
+            original = next(s for s in spec["services"] if s["name"] == service["name"])
+            self.assertEqual(service.get("envs"), original.get("envs"))
+        disabled = cutover.consolidate(spec, self.digest, self.deployment_secrets())
+        self.assertFalse(any("WORKFLOW_RENDER" in e["key"] for s in disabled["services"] for e in s.get("envs", [])))
+
+    def test_workflow_render_rejects_partial_or_invalid_configuration(self):
+        url, key = "PLATFORM_WORKFLOW_RENDER_URL", "PLATFORM_WORKFLOW_RENDER_KEY"
+        valid = "a" * 64
+        for settings in ({url: "http://web"}, {key: valid}, {url: "http://web", key: "a" * 31},
+                         {url: "http://web", key: valid + " "}, {url: "http://web@external.example", key: valid},
+                         {url: "http://web/api/internal/workflow-renders", key: valid}):
+            with self.subTest(settings=settings):
+                with self.assertRaisesRegex(ValueError, "PLATFORM_WORKFLOW_RENDER") as error:
+                    cutover.consolidate(self.base, self.digest, {**self.deployment_secrets(), **settings})
+                self.assertNotIn(valid, str(error.exception))
+
     def test_web_reaches_backend_and_go_owns_migrations(self):
-        secrets = {key: "infisical-" + key for key in
-                   "SOCIAL_TEMPORAL_API_KEY PLATFORM_SOCIAL_ENCRYPTION_KEY DATABASE_URL MIGRATION_DATABASE_URL TEMPORAL_API_KEY AUDIT_RETENTION_DATABASE_URL AUDIT_DRAIN_ENCRYPTION_KEY RESEND_API_KEY STORAGE_SERVICE_KEY BETTER_AUTH_SECRET PUBLISHING_SERVICE_TOKEN R2_ENDPOINT R2_BUCKET_NAME R2_ACCESS_KEY_ID R2_SECRET_ACCESS_KEY REDIS_URL".split()}
+        secrets = self.deployment_secrets()
         spec = cutover.consolidate(self.base, self.digest, secrets)
         web = next(item for item in spec["services"] if item["name"] == "web")
         envs = {item["key"]: item for item in web["envs"]}
@@ -256,8 +299,7 @@ class ConsolidateLiveSpecTest(unittest.TestCase):
             cutover.consolidate(spec, self.digest, secrets)
 
     def test_product_api_gets_storage_and_quota_counter(self):
-        secrets = {key: "infisical-" + key for key in
-                   "SOCIAL_TEMPORAL_API_KEY PLATFORM_SOCIAL_ENCRYPTION_KEY DATABASE_URL MIGRATION_DATABASE_URL TEMPORAL_API_KEY AUDIT_RETENTION_DATABASE_URL AUDIT_DRAIN_ENCRYPTION_KEY RESEND_API_KEY STORAGE_SERVICE_KEY BETTER_AUTH_SECRET PUBLISHING_SERVICE_TOKEN R2_ENDPOINT R2_BUCKET_NAME R2_ACCESS_KEY_ID R2_SECRET_ACCESS_KEY REDIS_URL".split()}
+        secrets = self.deployment_secrets()
         first = cutover.consolidate(self.base, self.digest, secrets)
         # The live production shape is the already-consolidated four services.
         for spec in (first, cutover.consolidate(first, self.digest, secrets)):
@@ -278,8 +320,7 @@ class ConsolidateLiveSpecTest(unittest.TestCase):
             cutover.consolidate(first, self.digest, secrets)
 
     def test_collab_service_ships_only_with_its_secrets(self):
-        secrets = {key: "infisical-" + key for key in
-                   "SOCIAL_TEMPORAL_API_KEY PLATFORM_SOCIAL_ENCRYPTION_KEY DATABASE_URL MIGRATION_DATABASE_URL TEMPORAL_API_KEY AUDIT_RETENTION_DATABASE_URL AUDIT_DRAIN_ENCRYPTION_KEY RESEND_API_KEY STORAGE_SERVICE_KEY BETTER_AUTH_SECRET PUBLISHING_SERVICE_TOKEN R2_ENDPOINT R2_BUCKET_NAME R2_ACCESS_KEY_ID R2_SECRET_ACCESS_KEY REDIS_URL".split()}
+        secrets = self.deployment_secrets()
         collab_tag = "collab-" + "c" * 40
         live = cutover.consolidate(self.base, self.digest, secrets)
         self.assertNotIn("collab", {item["name"] for item in cutover.consolidate(live, self.digest, secrets, None, collab_tag)["services"]})
@@ -329,8 +370,7 @@ class ConsolidateLiveSpecTest(unittest.TestCase):
         self.assertEqual(single_collab["instance_count"], 1)
 
     def test_onboarding_keys_follow_infisical(self):
-        secrets = {key: "infisical-" + key for key in
-                   "SOCIAL_TEMPORAL_API_KEY PLATFORM_SOCIAL_ENCRYPTION_KEY DATABASE_URL MIGRATION_DATABASE_URL TEMPORAL_API_KEY AUDIT_RETENTION_DATABASE_URL AUDIT_DRAIN_ENCRYPTION_KEY RESEND_API_KEY STORAGE_SERVICE_KEY BETTER_AUTH_SECRET PUBLISHING_SERVICE_TOKEN R2_ENDPOINT R2_BUCKET_NAME R2_ACCESS_KEY_ID R2_SECRET_ACCESS_KEY REDIS_URL".split()}
+        secrets = self.deployment_secrets()
         first = cutover.consolidate(self.base, self.digest, secrets)
         backend_envs = lambda spec: {item["key"]: item for item in next(
             item for item in spec["services"] if item["name"] == "screenshot-studio-backend")["envs"]}
@@ -345,8 +385,7 @@ class ConsolidateLiveSpecTest(unittest.TestCase):
         self.assertFalse(cutover.OPTIONAL_TENANT_KEYS & set(backend_envs(cutover.consolidate(keyed, self.digest, secrets))))
 
     def test_telemetry_settings_follow_infisical(self):
-        secrets = {key: "infisical-" + key for key in
-                   "SOCIAL_TEMPORAL_API_KEY PLATFORM_SOCIAL_ENCRYPTION_KEY DATABASE_URL MIGRATION_DATABASE_URL TEMPORAL_API_KEY AUDIT_RETENTION_DATABASE_URL AUDIT_DRAIN_ENCRYPTION_KEY RESEND_API_KEY STORAGE_SERVICE_KEY BETTER_AUTH_SECRET PUBLISHING_SERVICE_TOKEN R2_ENDPOINT R2_BUCKET_NAME R2_ACCESS_KEY_ID R2_SECRET_ACCESS_KEY REDIS_URL".split()}
+        secrets = self.deployment_secrets()
         envs = lambda spec, name: {item["key"]: item for item in next(
             item for item in spec["services"] if item["name"] == name)["envs"]}
         headers = "authorization=Bearer xaat-token,x-axiom-dataset=shots-traces"
@@ -363,8 +402,7 @@ class ConsolidateLiveSpecTest(unittest.TestCase):
         self.assertFalse(any(key.startswith("OTEL_") for key in envs(untraced, "web")))
 
     def test_mcp_host_follows_infisical(self):
-        secrets = {key: "infisical-" + key for key in
-                   "SOCIAL_TEMPORAL_API_KEY PLATFORM_SOCIAL_ENCRYPTION_KEY DATABASE_URL MIGRATION_DATABASE_URL TEMPORAL_API_KEY AUDIT_RETENTION_DATABASE_URL AUDIT_DRAIN_ENCRYPTION_KEY RESEND_API_KEY STORAGE_SERVICE_KEY BETTER_AUTH_SECRET PUBLISHING_SERVICE_TOKEN R2_ENDPOINT R2_BUCKET_NAME R2_ACCESS_KEY_ID R2_SECRET_ACCESS_KEY REDIS_URL".split()}
+        secrets = self.deployment_secrets()
         live = cutover.consolidate(self.base, self.digest, secrets)
         self.assertFalse(any(cutover.is_mcp_rule(rule) for rule in live["ingress"]["rules"]))
         enabled = dict(secrets, PLATFORM_MCP_URL="https://mcp.example.com/mcp")
@@ -415,8 +453,7 @@ class ConsolidateLiveSpecTest(unittest.TestCase):
         self.assertEqual([rule["component"]["name"] for rule in result["ingress"]["rules"]], ["screenshot-studio-backend", "web"])
 
     def test_docsync_host_and_casa_perimeter_follow_infisical(self):
-        secrets = {key: "infisical-" + key for key in
-                   "SOCIAL_TEMPORAL_API_KEY PLATFORM_SOCIAL_ENCRYPTION_KEY DATABASE_URL MIGRATION_DATABASE_URL TEMPORAL_API_KEY AUDIT_RETENTION_DATABASE_URL AUDIT_DRAIN_ENCRYPTION_KEY RESEND_API_KEY STORAGE_SERVICE_KEY BETTER_AUTH_SECRET PUBLISHING_SERVICE_TOKEN R2_ENDPOINT R2_BUCKET_NAME R2_ACCESS_KEY_ID R2_SECRET_ACCESS_KEY REDIS_URL".split()}
+        secrets = self.deployment_secrets()
         live = cutover.consolidate(self.base, self.digest, secrets)
         self.assertFalse(any(cutover.is_docsync_rule(rule) for rule in live["ingress"]["rules"]))
         enabled = dict(
@@ -457,6 +494,41 @@ class ConsolidateLiveSpecTest(unittest.TestCase):
         for bad_url in ("http://dante-sync.example.com", "https://dante-sync.example.com/v1", "https://user@dante-sync.example.com", "https://shots.example.com"):
             with self.assertRaisesRegex(ValueError, "PLATFORM_DOCSYNC_URL"):
                 cutover.consolidate(live, self.digest, dict(secrets, PLATFORM_DOCSYNC_URL=bad_url))
+
+    def test_sets_production_node_env_and_optional_ai_capture_secrets(self):
+        secrets = self.deployment_secrets()
+        ai_keys = {
+            "PLATFORM_AI_MODEL_FAST": "anthropic/claude-haiku-5.5",
+            "PLATFORM_AI_MODEL_DRAFTING": "anthropic/claude-sonnet-5.5",
+            "PLATFORM_AI_MODEL_DEEP": "anthropic/claude-sonnet-5.5",
+            "PLATFORM_AI_MODEL_NANO": "anthropic/claude-haiku-5.5",
+            "PLATFORM_AI_KEY_ENCRYPTION_KEY": "ai-enc-key",
+            "PLATFORM_AI_KEY_ENCRYPTION_KEY_PREVIOUS": "ai-enc-prev",
+            "PLATFORM_CAPTURE_AGENT_URL": "https://capture-agent.example.com",
+            "PLATFORM_CAPTURE_AGENT_TOKEN": "agent-tok",
+            "PLATFORM_CAPTURE_DEFAULT_RUNTIME": "browserbase",
+            "PLATFORM_CAPTURE_BROWSERBASE_API_URL": "https://api.browserbase.com",
+            "DCR_VERIFIED_DOMAINS": "claude.ai,chatgpt.com",
+            "OPENAI_APP_CHALLENGE": "challenge-token",
+        }
+        spec = cutover.consolidate(self.base, self.digest, {**secrets, **ai_keys})
+        backend = next(item for item in spec["services"] if item["name"] == "screenshot-studio-backend")
+        web = next(item for item in spec["services"] if item["name"] == "web")
+        envs = {item["key"]: item for item in backend["envs"]}
+        web_keys = {item["key"] for item in web["envs"]}
+        self.assertEqual(envs["NODE_ENV"]["value"], "production")
+        self.assertEqual(envs["TENANT_NODE_ENV"]["value"], "production")
+        for key, value in ai_keys.items():
+            self.assertEqual(envs["TENANT_" + key]["value"], value)
+            self.assertEqual(envs["TENANT_" + key]["type"], "SECRET")
+            self.assertNotIn(key, web_keys)
+            self.assertNotIn("TENANT_" + key, web_keys)
+        # Removing optional AI keys from Infisical removes them cleanly.
+        stripped = cutover.consolidate(spec, self.digest, secrets)
+        stripped_backend = next(item for item in stripped["services"] if item["name"] == "screenshot-studio-backend")
+        stripped_keys = {item["key"] for item in stripped_backend["envs"]}
+        for key in ai_keys:
+            self.assertNotIn("TENANT_" + key, stripped_keys)
 
 
 if __name__ == "__main__":

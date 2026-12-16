@@ -9,7 +9,9 @@ import (
 
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/sql"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/auditdrain"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/auditdraindelivery"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/auditoutbox"
 )
 
 // AuditDrainDelivery is the model entity for the AuditDrainDelivery schema.
@@ -30,8 +32,44 @@ type AuditDrainDelivery struct {
 	// CreatedAt holds the value of the "created_at" field.
 	CreatedAt time.Time `json:"created_at,omitempty"`
 	// UpdatedAt holds the value of the "updated_at" field.
-	UpdatedAt    time.Time `json:"updated_at,omitempty"`
+	UpdatedAt time.Time `json:"updated_at,omitempty"`
+	// Edges holds the relations/edges for other nodes in the graph.
+	// The values are being populated by the AuditDrainDeliveryQuery when eager-loading is set.
+	Edges        AuditDrainDeliveryEdges `json:"edges"`
 	selectValues sql.SelectValues
+}
+
+// AuditDrainDeliveryEdges holds the relations/edges for other nodes in the graph.
+type AuditDrainDeliveryEdges struct {
+	// Drain holds the value of the drain edge.
+	Drain *AuditDrain `json:"drain,omitempty"`
+	// Outbox holds the value of the outbox edge.
+	Outbox *AuditOutbox `json:"outbox,omitempty"`
+	// loadedTypes holds the information for reporting if a
+	// type was loaded (or requested) in eager-loading or not.
+	loadedTypes [2]bool
+}
+
+// DrainOrErr returns the Drain value or an error if the edge
+// was not loaded in eager-loading, or loaded but was not found.
+func (e AuditDrainDeliveryEdges) DrainOrErr() (*AuditDrain, error) {
+	if e.Drain != nil {
+		return e.Drain, nil
+	} else if e.loadedTypes[0] {
+		return nil, &NotFoundError{label: auditdrain.Label}
+	}
+	return nil, &NotLoadedError{edge: "drain"}
+}
+
+// OutboxOrErr returns the Outbox value or an error if the edge
+// was not loaded in eager-loading, or loaded but was not found.
+func (e AuditDrainDeliveryEdges) OutboxOrErr() (*AuditOutbox, error) {
+	if e.Outbox != nil {
+		return e.Outbox, nil
+	} else if e.loadedTypes[1] {
+		return nil, &NotFoundError{label: auditoutbox.Label}
+	}
+	return nil, &NotLoadedError{edge: "outbox"}
 }
 
 // scanValues returns the types for scanning values from sql.Rows.
@@ -119,6 +157,16 @@ func (_m *AuditDrainDelivery) assignValues(columns []string, values []any) error
 // This includes values selected through modifiers, order, etc.
 func (_m *AuditDrainDelivery) Value(name string) (ent.Value, error) {
 	return _m.selectValues.Get(name)
+}
+
+// QueryDrain queries the "drain" edge of the AuditDrainDelivery entity.
+func (_m *AuditDrainDelivery) QueryDrain() *AuditDrainQuery {
+	return NewAuditDrainDeliveryClient(_m.config).QueryDrain(_m)
+}
+
+// QueryOutbox queries the "outbox" edge of the AuditDrainDelivery entity.
+func (_m *AuditDrainDelivery) QueryOutbox() *AuditOutboxQuery {
+	return NewAuditDrainDeliveryClient(_m.config).QueryOutbox(_m)
 }
 
 // Update returns a builder for updating this AuditDrainDelivery.

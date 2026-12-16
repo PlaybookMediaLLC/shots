@@ -62,7 +62,7 @@ export function ShipInput({
     if (!value.trim()) return
     const product = products.find((entry) => entry.slug === productSlug)
     const content = product
-      ? `${value.trim()}\nUse product ${product.name} (surface slug: ${product.slug}, URL: ${product.url}).`
+      ? `${value.trim()}\nUse product ${product.name} (${product.url}).`
       : value.trim()
     setBusy(true)
     setError(null)

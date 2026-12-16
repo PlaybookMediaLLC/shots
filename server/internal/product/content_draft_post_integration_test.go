@@ -59,7 +59,7 @@ func (f *postFixture) input(text string, connections ...string) CreatePostInput 
 
 func (f *postFixture) drafts(t *testing.T) int {
 	t.Helper()
-	count, err := f.db.Client.ContentDraft.Query().Where(contentdraft.OrganizationID(f.org)).Count(f.ctx)
+	count, err := f.db.Client.ContentDraft.Query().Where(contentdraft.OrganizationID(f.org)).Count(testFixtureCtx(f.ctx))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -176,7 +176,7 @@ func TestCreatePostPublishNowThreadAndPerPlatformText(t *testing.T) {
 	if li.Caption != "Longer\n\nfor LinkedIn" || len(li.Replies) != 0 || li.PublishOptions.FirstComment != "Link in the comments" {
 		t.Fatalf("linkedin: %+v", li)
 	}
-	row, err := f.db.Client.ContentDraft.Get(f.ctx, result.Draft.ID)
+	row, err := f.db.Client.ContentDraft.Get(testFixtureCtx(f.ctx), result.Draft.ID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -268,7 +268,7 @@ func TestCreatePostWaitsWhereTheWorkspaceRequiresApproval(t *testing.T) {
 	if result.Status != PostStatusAwaitingApproval || result.ReviewPath != "/publish/"+result.Draft.ID || result.Created || len(result.Posts) != 0 {
 		t.Fatalf("result: %+v", result)
 	}
-	count, err := f.db.Client.ScheduledPost.Query().Where(scheduledpost.ContentDraftID(result.Draft.ID)).Count(f.ctx)
+	count, err := f.db.Client.ScheduledPost.Query().Where(scheduledpost.ContentDraftID(result.Draft.ID)).Count(testFixtureCtx(f.ctx))
 	if err != nil || count != 0 {
 		t.Fatalf("queued %d posts: %v", count, err)
 	}
@@ -323,7 +323,7 @@ func TestCancellingTheLastPostReopensItsDraft(t *testing.T) {
 	}
 	status := func() contentdraft.Status {
 		t.Helper()
-		row, err := f.db.Client.ContentDraft.Get(f.ctx, result.Draft.ID)
+		row, err := f.db.Client.ContentDraft.Get(testFixtureCtx(f.ctx), result.Draft.ID)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -413,7 +413,7 @@ func TestDeleteContentDraftPost(t *testing.T) {
 	if err != nil || request.PostID != postID || request.Platform != "x" || len(starter.started) != 1 || starter.started[0] != f.org+"/"+postID {
 		t.Fatalf("request=%+v err=%v started=%v", request, err, starter.started)
 	}
-	audits, err := f.db.Client.AuditLog.Query().Where(auditlog.OrganizationID(f.org), auditlog.Action("post.delete_requested")).Count(f.ctx)
+	audits, err := f.db.Client.AuditLog.Query().Where(auditlog.OrganizationID(f.org), auditlog.Action("post.delete_requested")).Count(testFixtureCtx(f.ctx))
 	if err != nil || audits != 2 {
 		t.Fatalf("audits=%d err=%v", audits, err)
 	}

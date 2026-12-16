@@ -60,6 +60,17 @@ func (r Runner) CreateContext(ctx context.Context, runtime string) (string, erro
 	return "", nil
 }
 
+// DeleteContext revokes a remote profile on its owning provider.
+func (r Runner) DeleteContext(ctx context.Context, runtime, id string) error {
+	p, ok := r.providerFor(runtime).(interface {
+		DeleteContext(context.Context, string) error
+	})
+	if !ok {
+		return &Failure{Code: ProviderUnavailable}
+	}
+	return p.DeleteContext(ctx, id)
+}
+
 // LiveViewForRuntime returns the bearer link a person signs in through.
 func (r Runner) LiveViewForRuntime(ctx context.Context, runtime, sessionID string, connectWithin time.Duration) (string, error) {
 	p := r.providerFor(runtime)
@@ -73,7 +84,7 @@ func (r Runner) LiveViewForRuntime(ctx context.Context, runtime, sessionID strin
 func (r Runner) CloseForRuntime(ctx context.Context, runtime, sessionID string) error {
 	p := r.providerFor(runtime)
 	if p == nil {
-		return nil
+		return &Failure{Code: ProviderUnavailable}
 	}
 	return p.Close(ctx, sessionID)
 }

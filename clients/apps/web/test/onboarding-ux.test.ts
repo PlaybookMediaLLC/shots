@@ -11,6 +11,7 @@ const dom = new JSDOM('<!doctype html><html><body></body></html>', { url: 'http:
 const originals = Object.getOwnPropertyDescriptors(globalThis)
 const browser = {
   window: dom.window,
+  self: dom.window,
   location: dom.window.location,
   document: dom.window.document,
   navigator: dom.window.navigator,
@@ -251,4 +252,135 @@ test('OnboardingProduct uses Radix RadioGroup for Studio vs Launches and omits L
   )
   assert.equal(studioOnly.querySelectorAll('[role="radio"]').length, 0)
   assert.ok(studioOnly.textContent?.includes('Jump straight into Studio'))
+})
+
+test('OnboardingForm uses a compact Select instead of a 12-pill radio grid for attribution', () => {
+  const container = mount(withProviders(createElement(ui.OnboardingForm)))
+  assert.equal(
+    container.querySelectorAll('[role="radio"]').length,
+    0,
+    'must not render 12 radio pills for attribution'
+  )
+  const trigger = container.querySelector<HTMLButtonElement>('#heard-about[role="combobox"]')
+  assert.ok(trigger, 'renders a single compact Select combobox trigger')
+  assert.match(container.textContent ?? '', /Where did you hear about us\?/)
+})
+
+test('OnboardingProduct persists workspace mode default and exposes Skip to Publish and Connect GitHub in Launches mode', async () => {
+  const { readWorkspaceMode } = await import('@/lib/platform/workspace-mode')
+  const container = mount(
+    withProviders(
+      createElement(ui.OnboardingProduct, {
+        agentEnabled: true,
+        campaignsEnabled: true,
+        initialIcp: null,
+        initialProfile: null,
+        initialRun: null,
+      })
+    )
+  )
+  assert.equal(readWorkspaceMode(), 'launches', 'persists Launches default on mount')
+  assert.ok(container.textContent?.includes('Connect GitHub'))
+  assert.ok(container.textContent?.includes('Skip to Publish →'))
+
+  const radios = Array.from(container.querySelectorAll<HTMLButtonElement>('[role="radio"]'))
+  act(() => radios[0]?.click())
+  assert.equal(readWorkspaceMode(), 'studio', 'persists Studio mode when switched')
+
+  const { readFileSync } = await import('node:fs')
+  for (const file of [
+    'app/[locale]/onboarding/plan/page.tsx',
+    'app/[locale]/onboarding/product/page.tsx',
+    'components/auth/OnboardingProduct.tsx',
+  ]) {
+    const src = readFileSync(file, 'utf8')
+    assert.equal(
+      /starter free sandbox|free sandbox/i.test(src),
+      false,
+      `${file} must not contain contradictory free sandbox copy`
+    )
+  }
+})
+
+test('OnboardingProgressCard uses plain glossary copy, avoids enrichment jargon, and expires quickly after completion', async () => {
+  const { OnboardingProgressCard, SHOW_FINISHED_MS } =
+    await import('@/components/onboarding/OnboardingProgressCard')
+  assert.ok(
+    SHOW_FINISHED_MS <= 30_000,
+    `finished status indicator must not linger (got ${SHOW_FINISHED_MS}ms)`
+  )
+
+  const mountWithRun = (run: Record<string, unknown>) => {
+    const queryClient = new QueryClient({
+      defaultOptions: { queries: { retry: false } },
+    })
+    const fakeClient = {
+      onboarding: {
+        latest: { query: async () => ({ run }) },
+        run: { query: async () => ({ run }) },
+      },
+    } as unknown as Parameters<typeof ui.TRPCProvider>[0]['trpcClient']
+    queryClient.setQueryData([['onboarding', 'latest'], { type: 'query' }], { run })
+    return mount(
+      createElement(
+        QueryClientProvider,
+        { client: queryClient },
+        jsx(ui.TRPCProvider, {
+          children: createElement(OnboardingProgressCard),
+          queryClient,
+          trpcClient: fakeClient,
+        })
+      )
+    )
+  }
+
+  // Active run: compact pill with plain glossary copy.
+  const active = mountWithRun({
+    completedAt: null,
+    completedStages: ['fast_path'],
+    discoveredUrls: [],
+    errorMessage: null,
+    id: 'run-active',
+    pagesDiscovered: 4,
+    pagesProcessed: 2,
+    progress: 45,
+    stage: 'crawl',
+    status: 'running',
+  })
+  assert.match(active.textContent ?? '', /Setting up your product brief/)
+  assert.equal(/enrich/i.test(active.textContent ?? ''), false)
+
+  // Recently finished run: shows Product brief ready and dismisses cleanly.
+  const recent = mountWithRun({
+    completedAt: new Date(Date.now() - 1_000),
+    completedStages: ['fast_path', 'crawl'],
+    discoveredUrls: [],
+    errorMessage: null,
+    id: 'run-recent',
+    pagesDiscovered: 4,
+    pagesProcessed: 4,
+    progress: 100,
+    stage: 'surfaces',
+    status: 'completed',
+  })
+  assert.match(recent.textContent ?? '', /Product brief ready/)
+  const dismiss = recent.querySelector<HTMLButtonElement>('button[aria-label="Dismiss"]')
+  assert.ok(dismiss)
+  act(() => dismiss.click())
+  assert.equal(recent.querySelector('[data-testid="onboarding-progress-pill"]'), null)
+
+  // Stale completed run (older than SHOW_FINISHED_MS): renders nothing.
+  const stale = mountWithRun({
+    completedAt: new Date(Date.now() - SHOW_FINISHED_MS - 5_000),
+    completedStages: ['fast_path'],
+    discoveredUrls: [],
+    errorMessage: null,
+    id: 'run-stale',
+    pagesDiscovered: 4,
+    pagesProcessed: 4,
+    progress: 100,
+    stage: 'surfaces',
+    status: 'completed',
+  })
+  assert.equal(stale.querySelector('[data-testid="onboarding-progress-pill"]'), null)
 })

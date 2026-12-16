@@ -18,7 +18,7 @@ import { useHistoryGestures } from '@/lib/editor/history-gestures'
 import { MobileBanner } from './MobileBanner'
 import { useImageStore } from '@/lib/store'
 import { useShallow } from 'zustand/react/shallow'
-import { trackEditorOpen } from '@/lib/analytics'
+import { trackEditorOpen, trackFunnelEvent } from '@/lib/analytics'
 import { cn } from '@/lib/utils'
 import {
   hasEditorContent,
@@ -98,6 +98,11 @@ function TemplateMediaPrompt() {
       temporalStore.pause()
       replaceTemplateMedia(src, file.name, target?.id)
       temporalStore.clear()
+      trackFunnelEvent('media_added', {
+        count: 1,
+        source: 'template',
+        target: 'template-media',
+      })
 
       const currentState = useImageStore.getState()
       const retainedUrls = new Set([
@@ -166,6 +171,7 @@ function EditorMain() {
   }, [showTemplates])
   React.useEffect(() => {
     trackEditorOpen()
+    trackFunnelEvent('editor_opened', { surface: 'screenshot_studio' })
   }, [])
 
   const handleMobileSheetOpenChange = (open: boolean): void => {

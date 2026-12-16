@@ -1,13 +1,19 @@
 package schema
 
 import (
+	"context"
+	"fmt"
+	"strings"
 	"time"
 
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/entsql"
 	"entgo.io/ent/schema"
+	"entgo.io/ent/schema/edge"
 	"entgo.io/ent/schema/field"
 	"entgo.io/ent/schema/index"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/schema/entmeta"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/schema/mixin"
 )
 
 // AuditLog is the shared enterprise audit record projection.
@@ -16,6 +22,13 @@ type AuditLog struct{ ent.Schema }
 func (AuditLog) Annotations() []schema.Annotation {
 	return []schema.Annotation{entsql.Annotation{Table: "audit_log"}}
 }
+
+func (AuditLog) Mixin() []ent.Mixin {
+	return []ent.Mixin{
+		mixin.ImmutableMixin{AllowRetentionDelete: true},
+	}
+}
+
 func (AuditLog) Fields() []ent.Field {
 	return []ent.Field{
 		field.String("id").StorageKey("id").Immutable(),
@@ -35,6 +48,11 @@ func (AuditLog) Fields() []ent.Field {
 		field.String("search_text").StorageKey("searchText").Default(""),
 	}
 }
+func (AuditLog) Edges() []ent.Edge {
+	return []ent.Edge{
+		edge.To("outbox", AuditOutbox.Type).Unique(),
+	}
+}
 func (AuditLog) Indexes() []ent.Index {
 	return []ent.Index{
 		index.Fields("organization_id", "created_at", "id"),
@@ -46,7 +64,10 @@ func (AuditLog) Indexes() []ent.Index {
 type AuditDrain struct{ ent.Schema }
 
 func (AuditDrain) Annotations() []schema.Annotation {
-	return []schema.Annotation{entsql.Annotation{Table: "audit_drain"}}
+	return []schema.Annotation{
+		entsql.Annotation{Table: "audit_drain"},
+		entmeta.TenantIndexExempt("low-cardinality workspace drain configuration table managed by reviewed SQL migrations"),
+	}
 }
 func (AuditDrain) Fields() []ent.Field {
 	return []ent.Field{
@@ -62,6 +83,38 @@ func (AuditDrain) Fields() []ent.Field {
 	}
 }
 
+func (AuditDrain) Edges() []ent.Edge {
+	return []ent.Edge{
+		edge.To("deliveries", AuditDrainDelivery.Type),
+	}
+}
+
+func (AuditDrain) Hooks() []ent.Hook {
+	return []ent.Hook{
+		func(next ent.Mutator) ent.Mutator {
+			return ent.MutateFunc(func(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+				if m.Op().Is(ent.OpCreate | ent.OpUpdate | ent.OpUpdateOne) {
+					if v, ok := m.Field("endpoint"); ok {
+						raw, _ := v.(string)
+						if err := validateOutboundHTTPSURL(raw, 2000); err != nil {
+							return nil, fmt.Errorf("audit_drain endpoint: %w", err)
+						}
+					}
+					if v, ok := m.Field("encryptedSigningSecret"); ok {
+						secret, _ := v.(string)
+						if strings.TrimSpace(secret) == "" {
+							return nil, fmt.Errorf("audit_drain encrypted_signing_secret must not be empty")
+						}
+					} else if m.Op().Is(ent.OpCreate) {
+						return nil, fmt.Errorf("audit_drain encrypted_signing_secret is required")
+					}
+				}
+				return next.Mutate(ctx, m)
+			})
+		},
+	}
+}
+
 type AuditOutbox struct{ ent.Schema }
 
 func (AuditOutbox) Annotations() []schema.Annotation {
@@ -72,6 +125,12 @@ func (AuditOutbox) Fields() []ent.Field {
 		field.String("id").StorageKey("id").Immutable(),
 		field.String("audit_log_id").StorageKey("auditLogId").Immutable(),
 		field.Time("created_at").StorageKey("createdAt").Default(time.Now).Immutable(),
+	}
+}
+func (AuditOutbox) Edges() []ent.Edge {
+	return []ent.Edge{
+		edge.From("audit_log", AuditLog.Type).Ref("outbox").Field("audit_log_id").Unique().Required().Immutable(),
+		edge.To("deliveries", AuditDrainDelivery.Type),
 	}
 }
 func (AuditOutbox) Indexes() []ent.Index { return []ent.Index{index.Fields("audit_log_id").Unique()} }
@@ -91,6 +150,12 @@ func (AuditDrainDelivery) Fields() []ent.Field {
 		field.Time("next_attempt_at").StorageKey("nextAttemptAt").Default(time.Now),
 		field.Time("created_at").StorageKey("createdAt").Default(time.Now).Immutable(),
 		field.Time("updated_at").StorageKey("updatedAt").Default(time.Now).UpdateDefault(time.Now),
+	}
+}
+func (AuditDrainDelivery) Edges() []ent.Edge {
+	return []ent.Edge{
+		edge.From("drain", AuditDrain.Type).Ref("deliveries").Field("drain_id").Unique().Required().Immutable(),
+		edge.From("outbox", AuditOutbox.Type).Ref("deliveries").Field("outbox_id").Unique().Required().Immutable(),
 	}
 }
 func (AuditDrainDelivery) Indexes() []ent.Index {

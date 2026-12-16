@@ -2,8 +2,6 @@
 
 import { useEffect, useState, type ReactNode } from 'react'
 import { ArrowForwardIcon as ArrowRight } from '@/components/platform-shell/icons'
-import { EmptyState } from '@/components/platform-ui'
-import { RecentIcon as Clock3 } from '@/components/platform-shell/icons'
 import { GridIcon, MenuIcon as ListIcon } from '@/components/platform-shell/icons'
 import { useQuery } from '@tanstack/react-query'
 import { useTRPCClient } from '@/lib/trpc/react'
@@ -65,11 +63,11 @@ function Thumb({ item, size }: { item: WorkItem; size: 'row' | 'card' }) {
 /** Bounded reads from existing tenant-authorized collections; failures stay visible. */
 export function RecentWork({
   campaignsEnabled = false,
-  canEdit = true,
   draftsEnabled,
   intro,
   organizationId,
   paidPlan = true,
+  renderIntro,
 }: {
   campaignsEnabled?: boolean
   canEdit?: boolean
@@ -79,6 +77,8 @@ export function RecentWork({
   organizationId: string
   /** Without it, screenshots and canvases are a paid feature, so only posts are listed. */
   paidPlan?: boolean
+  /** Client render callback receiving whether the workspace has no saved work yet. */
+  renderIntro?: (state: { isEmpty: boolean }) => ReactNode
 }) {
   const client = useTRPCClient()
   const query = useQuery({
@@ -122,13 +122,26 @@ export function RecentWork({
   const items = (query.data?.items ?? [])
     .filter((item) => !active || item.type === active)
     .slice(0, view === 'grid' ? 5 : 8)
+  const isEmpty = Boolean(query.data && !query.data.items.length && !query.data.partial)
+  const resolvedIntro = renderIntro ? renderIntro({ isEmpty }) : intro
 
   return (
     <div className="flex w-full min-w-0 flex-col gap-10">
-      {intro ? intro : null}
+      {resolvedIntro ? resolvedIntro : null}
 
       <section aria-label="Continue working" className="home-recent w-full">
-        <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+        {isEmpty ? (
+          <p className="text-xs text-muted-foreground" data-testid="recent-work-empty">
+            {paidPlan && campaignsEnabled
+              ? 'Your saved screenshots, drafts, releases, and campaigns will appear here.'
+              : paidPlan
+                ? 'Your saved screenshots, canvases, and posts will appear here.'
+                : draftsEnabled
+                  ? 'Drafts you write in Publish will appear here.'
+                  : 'Saved workspace items will appear here.'}
+          </p>
+        ) : (
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
           <div className="flex min-w-0 max-w-full flex-wrap items-center gap-3">
             <h2 className="text-sm font-medium text-foreground">Recent</h2>
             <div className="platform-tabs" role="group" aria-label="Show">
@@ -198,7 +211,8 @@ export function RecentWork({
               </Button>
             </div>
           </div>
-        </div>
+          </div>
+        )}
 
         {query.isPending ? (
           <div aria-busy="true" role="status">
@@ -271,30 +285,6 @@ export function RecentWork({
             No {activeFilter?.label.toLowerCase()} in this recent list. Open the full collection to
             find older work.
           </p>
-        ) : null}
-        {query.data && !query.data.items.length && !query.data.partial ? (
-          <EmptyState
-            icon={Clock3}
-            title="Your work will appear here"
-            description={
-              paidPlan && campaignsEnabled
-                ? 'Saved screenshots, canvases, posts, releases, and campaigns appear here.'
-                : paidPlan
-                  ? 'Save a screenshot, canvas, or post to keep everything close at hand.'
-                  : draftsEnabled
-                    ? 'Drafts you write in Publish appear here.'
-                    : 'Saved workspace items will appear here.'
-            }
-            action={
-              canEdit && (paidPlan || draftsEnabled) ? (
-                <Button asChild size="sm">
-                  <SidebarLink href={paidPlan ? '/create' : '/publish'}>
-                    {paidPlan ? 'Create your first visual' : 'Write your first post'}
-                  </SidebarLink>
-                </Button>
-              ) : undefined
-            }
-          />
         ) : null}
       </section>
     </div>

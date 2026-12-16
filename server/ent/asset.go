@@ -59,9 +59,22 @@ type Asset struct {
 type AssetEdges struct {
 	// Variants holds the value of the variants edge.
 	Variants []*CreativeVariant `json:"variants,omitempty"`
+	// CampaignAssets holds the value of the campaign_assets edge.
+	CampaignAssets []*CampaignAsset `json:"campaign_assets,omitempty"`
+	// SurfaceCaptures holds the value of the surface_captures edge.
+	SurfaceCaptures []*SurfaceCapture `json:"surface_captures,omitempty"`
+	// ScheduledPosts holds the value of the scheduled_posts edge.
+	ScheduledPosts []*ScheduledPost `json:"scheduled_posts,omitempty"`
 	// loadedTypes holds the information for reporting if a
 	// type was loaded (or requested) in eager-loading or not.
-	loadedTypes [1]bool
+	loadedTypes [4]bool
+	// totalCount holds the count of the edges above.
+	totalCount [1]map[string]int
+
+	namedVariants        map[string][]*CreativeVariant
+	namedCampaignAssets  map[string][]*CampaignAsset
+	namedSurfaceCaptures map[string][]*SurfaceCapture
+	namedScheduledPosts  map[string][]*ScheduledPost
 }
 
 // VariantsOrErr returns the Variants value or an error if the edge
@@ -71,6 +84,33 @@ func (e AssetEdges) VariantsOrErr() ([]*CreativeVariant, error) {
 		return e.Variants, nil
 	}
 	return nil, &NotLoadedError{edge: "variants"}
+}
+
+// CampaignAssetsOrErr returns the CampaignAssets value or an error if the edge
+// was not loaded in eager-loading.
+func (e AssetEdges) CampaignAssetsOrErr() ([]*CampaignAsset, error) {
+	if e.loadedTypes[1] {
+		return e.CampaignAssets, nil
+	}
+	return nil, &NotLoadedError{edge: "campaign_assets"}
+}
+
+// SurfaceCapturesOrErr returns the SurfaceCaptures value or an error if the edge
+// was not loaded in eager-loading.
+func (e AssetEdges) SurfaceCapturesOrErr() ([]*SurfaceCapture, error) {
+	if e.loadedTypes[2] {
+		return e.SurfaceCaptures, nil
+	}
+	return nil, &NotLoadedError{edge: "surface_captures"}
+}
+
+// ScheduledPostsOrErr returns the ScheduledPosts value or an error if the edge
+// was not loaded in eager-loading.
+func (e AssetEdges) ScheduledPostsOrErr() ([]*ScheduledPost, error) {
+	if e.loadedTypes[3] {
+		return e.ScheduledPosts, nil
+	}
+	return nil, &NotLoadedError{edge: "scheduled_posts"}
 }
 
 // scanValues returns the types for scanning values from sql.Rows.
@@ -228,6 +268,21 @@ func (_m *Asset) QueryVariants() *CreativeVariantQuery {
 	return NewAssetClient(_m.config).QueryVariants(_m)
 }
 
+// QueryCampaignAssets queries the "campaign_assets" edge of the Asset entity.
+func (_m *Asset) QueryCampaignAssets() *CampaignAssetQuery {
+	return NewAssetClient(_m.config).QueryCampaignAssets(_m)
+}
+
+// QuerySurfaceCaptures queries the "surface_captures" edge of the Asset entity.
+func (_m *Asset) QuerySurfaceCaptures() *SurfaceCaptureQuery {
+	return NewAssetClient(_m.config).QuerySurfaceCaptures(_m)
+}
+
+// QueryScheduledPosts queries the "scheduled_posts" edge of the Asset entity.
+func (_m *Asset) QueryScheduledPosts() *ScheduledPostQuery {
+	return NewAssetClient(_m.config).QueryScheduledPosts(_m)
+}
+
 // Update returns a builder for updating this Asset.
 // Note that you need to call Asset.Unwrap() before calling this method if this Asset
 // was returned from a transaction, and the transaction was committed or rolled back.
@@ -318,6 +373,102 @@ func (_m *Asset) String() string {
 	builder.WriteString(_m.UpdatedAt.Format(time.ANSIC))
 	builder.WriteByte(')')
 	return builder.String()
+}
+
+// NamedVariants returns the Variants named value or an error if the edge was not
+// loaded in eager-loading with this name.
+func (_m *Asset) NamedVariants(name string) ([]*CreativeVariant, error) {
+	if _m.Edges.namedVariants == nil {
+		return nil, &NotLoadedError{edge: name}
+	}
+	nodes, ok := _m.Edges.namedVariants[name]
+	if !ok {
+		return nil, &NotLoadedError{edge: name}
+	}
+	return nodes, nil
+}
+
+func (_m *Asset) appendNamedVariants(name string, edges ...*CreativeVariant) {
+	if _m.Edges.namedVariants == nil {
+		_m.Edges.namedVariants = make(map[string][]*CreativeVariant)
+	}
+	if len(edges) == 0 {
+		_m.Edges.namedVariants[name] = []*CreativeVariant{}
+	} else {
+		_m.Edges.namedVariants[name] = append(_m.Edges.namedVariants[name], edges...)
+	}
+}
+
+// NamedCampaignAssets returns the CampaignAssets named value or an error if the edge was not
+// loaded in eager-loading with this name.
+func (_m *Asset) NamedCampaignAssets(name string) ([]*CampaignAsset, error) {
+	if _m.Edges.namedCampaignAssets == nil {
+		return nil, &NotLoadedError{edge: name}
+	}
+	nodes, ok := _m.Edges.namedCampaignAssets[name]
+	if !ok {
+		return nil, &NotLoadedError{edge: name}
+	}
+	return nodes, nil
+}
+
+func (_m *Asset) appendNamedCampaignAssets(name string, edges ...*CampaignAsset) {
+	if _m.Edges.namedCampaignAssets == nil {
+		_m.Edges.namedCampaignAssets = make(map[string][]*CampaignAsset)
+	}
+	if len(edges) == 0 {
+		_m.Edges.namedCampaignAssets[name] = []*CampaignAsset{}
+	} else {
+		_m.Edges.namedCampaignAssets[name] = append(_m.Edges.namedCampaignAssets[name], edges...)
+	}
+}
+
+// NamedSurfaceCaptures returns the SurfaceCaptures named value or an error if the edge was not
+// loaded in eager-loading with this name.
+func (_m *Asset) NamedSurfaceCaptures(name string) ([]*SurfaceCapture, error) {
+	if _m.Edges.namedSurfaceCaptures == nil {
+		return nil, &NotLoadedError{edge: name}
+	}
+	nodes, ok := _m.Edges.namedSurfaceCaptures[name]
+	if !ok {
+		return nil, &NotLoadedError{edge: name}
+	}
+	return nodes, nil
+}
+
+func (_m *Asset) appendNamedSurfaceCaptures(name string, edges ...*SurfaceCapture) {
+	if _m.Edges.namedSurfaceCaptures == nil {
+		_m.Edges.namedSurfaceCaptures = make(map[string][]*SurfaceCapture)
+	}
+	if len(edges) == 0 {
+		_m.Edges.namedSurfaceCaptures[name] = []*SurfaceCapture{}
+	} else {
+		_m.Edges.namedSurfaceCaptures[name] = append(_m.Edges.namedSurfaceCaptures[name], edges...)
+	}
+}
+
+// NamedScheduledPosts returns the ScheduledPosts named value or an error if the edge was not
+// loaded in eager-loading with this name.
+func (_m *Asset) NamedScheduledPosts(name string) ([]*ScheduledPost, error) {
+	if _m.Edges.namedScheduledPosts == nil {
+		return nil, &NotLoadedError{edge: name}
+	}
+	nodes, ok := _m.Edges.namedScheduledPosts[name]
+	if !ok {
+		return nil, &NotLoadedError{edge: name}
+	}
+	return nodes, nil
+}
+
+func (_m *Asset) appendNamedScheduledPosts(name string, edges ...*ScheduledPost) {
+	if _m.Edges.namedScheduledPosts == nil {
+		_m.Edges.namedScheduledPosts = make(map[string][]*ScheduledPost)
+	}
+	if len(edges) == 0 {
+		_m.Edges.namedScheduledPosts[name] = []*ScheduledPost{}
+	} else {
+		_m.Edges.namedScheduledPosts[name] = append(_m.Edges.namedScheduledPosts[name], edges...)
+	}
 }
 
 // Assets is a parsable slice of Asset.

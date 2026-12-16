@@ -38,7 +38,9 @@ test(
 
     const surface = await trpcMutation(page, 'productSurface.create', {
       name: 'Ledgerly',
-      url: `${MOCK}/product`,
+      // The screenshot service fixture serves /product. Its internal Docker
+      // hostname is for fetching sources only and cannot be a public target.
+      url: 'https://ledgerly.example.com/product',
     })
     expect(surface.status).toBe(200)
     const surfaceId = (surface.body as { productSurface: { id: string } }).productSurface.id

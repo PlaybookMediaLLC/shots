@@ -11,6 +11,13 @@ import { settleCredits, splitCredits } from './pricing'
  */
 
 /**
+ * When a workspace's remaining balance is at or below this threshold, scopes
+ * serialize per organization through settlement so concurrent requests cannot
+ * overshoot the remaining balance N×.
+ */
+const LOW_BALANCE_SERIALIZE_THRESHOLD = 5
+
+/**
  * Takes `amount` credits from a workspace and resolves to what is left. An
  * amount of 0 only reads the balance; with none left it rejects with the
  * backend's quota error.
@@ -26,6 +33,11 @@ type Scope<Tenant> = {
   charges: Set<Promise<void>>
 }
 
+type OrgGate = {
+  tail: Promise<void>
+  waiters: number
+}
+
 /** Builds the scope runner and the model meter around one consume function. */
 export function createAiCreditMeter<Tenant extends { organizationId: string }>(
   consume: ConsumeCredits<Tenant>,
@@ -35,6 +47,33 @@ export function createAiCreditMeter<Tenant extends { organizationId: string }>(
   } = {}
 ) {
   const scopes = new AsyncLocalStorage<Scope<Tenant>>()
+  const orgGates = new Map<string, OrgGate>()
+
+  async function acquireOrgGate(organizationId: string): Promise<() => void> {
+    let gate = orgGates.get(organizationId)
+    if (!gate) {
+      gate = { tail: Promise.resolve(), waiters: 0 }
+      orgGates.set(organizationId, gate)
+    }
+    gate.waiters += 1
+    const previous = gate.tail
+    let releaseSelf!: () => void
+    const current = new Promise<void>((resolve) => {
+      releaseSelf = resolve
+    })
+    gate.tail = current
+    await previous
+    let released = false
+    return () => {
+      if (released) return
+      released = true
+      gate.waiters -= 1
+      if (gate.waiters === 0 && orgGates.get(organizationId) === gate) {
+        orgGates.delete(organizationId)
+      }
+      releaseSelf()
+    }
+  }
 
   async function charge(scope: Scope<Tenant>, credits: number): Promise<void> {
     if (credits <= 0) return
@@ -69,10 +108,31 @@ export function createAiCreditMeter<Tenant extends { organizationId: string }>(
    * ends, rounded up.
    */
   async function withAiCredits<T>(tenant: Tenant, run: () => Promise<T>): Promise<T> {
+    // Re-entrant calls within the same organization's active scope share it directly
+    // to avoid double balance probes or self-deadlocking the low-balance gate.
+    const existing = scopes.getStore()
+    if (existing && existing.tenant.organizationId === tenant.organizationId) {
+      return run()
+    }
+
+    const releaseGate = await acquireOrgGate(tenant.organizationId)
+    let remaining: number
+    try {
+      remaining = await consume(tenant, 0)
+    } catch (error) {
+      releaseGate()
+      throw error
+    }
+
+    const serializeScope = remaining <= LOW_BALANCE_SERIALIZE_THRESHOLD
+    if (!serializeScope) {
+      releaseGate()
+    }
+
     const scope: Scope<Tenant> = {
       carryUsd: 0,
       charges: new Set(),
-      remaining: await consume(tenant, 0),
+      remaining,
       tenant,
     }
     try {
@@ -84,8 +144,16 @@ export function createAiCreditMeter<Tenant extends { organizationId: string }>(
         scope.carryUsd = 0
         await charge(scope, credits)
       }
-      if (!options.scheduleSettlement?.(settle)) {
-        await settle()
+      try {
+        // Under low balance, settle inline before releasing the per-org gate so
+        // waiting requests observe the updated remaining balance immediately.
+        if (serializeScope || !options.scheduleSettlement?.(settle)) {
+          await settle()
+        }
+      } finally {
+        if (serializeScope) {
+          releaseGate()
+        }
       }
     }
   }

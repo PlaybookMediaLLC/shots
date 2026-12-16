@@ -84,7 +84,9 @@ func (_c *AnnouncementCreate) Mutation() *AnnouncementMutation {
 
 // Save creates the Announcement in the database.
 func (_c *AnnouncementCreate) Save(ctx context.Context) (*Announcement, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -111,19 +113,26 @@ func (_c *AnnouncementCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *AnnouncementCreate) defaults() {
+func (_c *AnnouncementCreate) defaults() error {
 	if _, ok := _c.mutation.Color(); !ok {
 		v := announcement.DefaultColor
 		_c.mutation.SetColor(v)
 	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if announcement.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized announcement.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := announcement.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
 	if _, ok := _c.mutation.ID(); !ok {
+		if announcement.DefaultID == nil {
+			return fmt.Errorf("ent: uninitialized announcement.DefaultID (forgotten import ent/runtime?)")
+		}
 		v := announcement.DefaultID()
 		_c.mutation.SetID(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.

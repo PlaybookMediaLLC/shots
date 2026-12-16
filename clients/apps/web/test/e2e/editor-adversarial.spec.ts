@@ -1,5 +1,12 @@
 import { resolve } from 'node:path'
-import { createWorkspace, type E2EIdentity, expect, type Page, test } from './framework'
+import {
+  createWorkspace,
+  type E2EIdentity,
+  expect,
+  openEditorMenu,
+  type Page,
+  test,
+} from './framework'
 
 test('an element-only composition stays visible and can export after its last text is removed', async ({
   app,
@@ -8,6 +15,7 @@ test('an element-only composition stays visible and can export after its last te
 }) => {
   await createWorkspace(identity, page)
   await app.openEditor()
+  await page.getByRole('button', { name: 'Elements', exact: true }).click()
   await page.getByRole('button', { name: 'Step badge', exact: true }).click()
   const canvas = page.locator('[data-html-canvas="true"]:visible')
   await expect(canvas).toBeVisible()
@@ -17,7 +25,12 @@ test('an element-only composition stays visible and can export after its last te
   await page.getByRole('button', { name: 'Delete text', exact: true }).click()
   await expect(canvas).toBeVisible()
   await expect(canvas.locator('[data-element-id]')).toHaveCount(1)
-  await expect(page.getByRole('button', { name: 'Remove screenshot', exact: true })).toBeDisabled()
+  const menu = await openEditorMenu(page)
+  await expect(menu.getByRole('menuitem', { name: 'Start over' })).toBeEnabled()
+  await expect(menu.getByRole('menuitem', { name: 'Remove screenshot', exact: true })).toHaveCount(
+    0
+  )
+  await page.keyboard.press('Escape')
   await page.getByRole('button', { name: 'Export', exact: true }).click()
   await page.getByRole('button', { name: 'PNG', exact: true }).click()
   const download = page.waitForEvent('download')
@@ -63,6 +76,7 @@ test('background replacements and uploaded-image removal undo in one step', asyn
   await bg.getByRole('button', { name: 'Transparent', exact: true }).click()
   await page.getByRole('button', { name: 'Undo (⌘Z)', exact: true }).click()
   await expect(image).toHaveAttribute('src', src!)
+  await bg.getByRole('button', { name: 'Light & Shadow', exact: true }).click()
   await bg.getByRole('button', { name: 'Shadow 1', exact: true }).click()
   const shadow = page
     .locator('[data-html-canvas="true"]:visible')
@@ -83,11 +97,14 @@ test('gradient Escape discards drafts and canvas sizing rejects invalid whole pi
   await createWorkspace(identity, page)
   await app.openEditor()
   await page.getByRole('button', { name: 'Add Text', exact: true }).first().click()
-  await page.getByRole('button', { name: 'Keyboard shortcuts', exact: true }).click()
+  const viewButton = page.getByTestId('editor-view-menu')
+  await viewButton.click()
+  await page.getByRole('menuitem', { name: 'Keyboard shortcuts', exact: true }).click()
   await expect(page.getByRole('dialog')).toContainText('Undo')
   await page.keyboard.press('Escape')
-  await expect(page.getByRole('button', { name: 'Keyboard shortcuts', exact: true })).toBeFocused()
+  await expect(viewButton).toBeFocused()
   await page.getByRole('button', { name: 'BG', exact: true }).click()
+  await page.getByRole('button', { name: 'Gradients', exact: true }).click()
   const hex = page.getByRole('textbox', { name: 'From gradient hex code', exact: true })
   const initial = await hex.inputValue()
   await hex.fill('#123456')

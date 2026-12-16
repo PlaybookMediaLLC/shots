@@ -18,8 +18,9 @@ import (
 // WorkspaceAddonUpdate is the builder for updating WorkspaceAddon entities.
 type WorkspaceAddonUpdate struct {
 	config
-	hooks    []Hook
-	mutation *WorkspaceAddonMutation
+	hooks     []Hook
+	mutation  *WorkspaceAddonMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the WorkspaceAddonUpdate builder.
@@ -231,7 +232,9 @@ func (_u *WorkspaceAddonUpdate) Mutation() *WorkspaceAddonMutation {
 
 // Save executes the query and returns the number of nodes affected by the update operation.
 func (_u *WorkspaceAddonUpdate) Save(ctx context.Context) (int, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return 0, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -258,11 +261,21 @@ func (_u *WorkspaceAddonUpdate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *WorkspaceAddonUpdate) defaults() {
+func (_u *WorkspaceAddonUpdate) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if workspaceaddon.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized workspaceaddon.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := workspaceaddon.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
+}
+
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *WorkspaceAddonUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *WorkspaceAddonUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
 }
 
 func (_u *WorkspaceAddonUpdate) sqlSave(ctx context.Context) (_node int, err error) {
@@ -331,6 +344,7 @@ func (_u *WorkspaceAddonUpdate) sqlSave(ctx context.Context) (_node int, err err
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(workspaceaddon.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{workspaceaddon.Label}
@@ -346,9 +360,10 @@ func (_u *WorkspaceAddonUpdate) sqlSave(ctx context.Context) (_node int, err err
 // WorkspaceAddonUpdateOne is the builder for updating a single WorkspaceAddon entity.
 type WorkspaceAddonUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *WorkspaceAddonMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *WorkspaceAddonMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // SetStatus sets the "status" field.
@@ -567,7 +582,9 @@ func (_u *WorkspaceAddonUpdateOne) Select(field string, fields ...string) *Works
 
 // Save executes the query and returns the updated WorkspaceAddon entity.
 func (_u *WorkspaceAddonUpdateOne) Save(ctx context.Context) (*WorkspaceAddon, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -594,11 +611,21 @@ func (_u *WorkspaceAddonUpdateOne) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *WorkspaceAddonUpdateOne) defaults() {
+func (_u *WorkspaceAddonUpdateOne) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if workspaceaddon.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized workspaceaddon.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := workspaceaddon.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
+}
+
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *WorkspaceAddonUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *WorkspaceAddonUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
 }
 
 func (_u *WorkspaceAddonUpdateOne) sqlSave(ctx context.Context) (_node *WorkspaceAddon, err error) {
@@ -684,6 +711,7 @@ func (_u *WorkspaceAddonUpdateOne) sqlSave(ctx context.Context) (_node *Workspac
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(workspaceaddon.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &WorkspaceAddon{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

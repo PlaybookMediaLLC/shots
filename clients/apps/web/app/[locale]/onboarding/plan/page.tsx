@@ -3,6 +3,7 @@ import { headers } from 'next/headers'
 import { redirect } from 'next/navigation'
 import { ONBOARDING_STEPS, OnboardingShell } from '@/components/auth/OnboardingShell'
 import { SignOutButton } from '@/components/auth/SignOutButton'
+import { OnboardingPlanTracker } from '@/components/onboarding/OnboardingPlanTracker'
 import { PlanCards } from '@/components/platform-landing/pricing'
 import { getLocalizedPath, getPageAccess } from '@/lib/auth/page-access'
 import { pageTenant, pathAfterPlan } from '@/lib/onboarding/next-step'
@@ -13,7 +14,7 @@ type OnboardingPlanPageProps = {
   params: Promise<{ locale: string }>
 }
 
-/** A new workspace can start on Founder Hub ($14/mo), Pro, Business, or the Starter Free Sandbox. */
+/** A new workspace starts on Founder Hub ($14/mo), Pro, or Business. */
 export default async function OnboardingPlanPage({ params }: OnboardingPlanPageProps) {
   const [{ locale }, requestHeaders] = await Promise.all([params, headers()])
   const access = await getPageAccess(requestHeaders)
@@ -40,6 +41,7 @@ export default async function OnboardingPlanPage({ params }: OnboardingPlanPageP
       }
       steps={ONBOARDING_STEPS}
     >
+      <OnboardingPlanTracker location="onboarding_plan" />
       <div className="flex flex-1 flex-col gap-6 px-6 py-8 md:py-9">
         <div>
           <h1 className="text-2xl font-semibold tracking-tight text-white">Choose a plan</h1>

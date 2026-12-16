@@ -19,8 +19,9 @@ import (
 // PrivateRunnerNodeUpdate is the builder for updating PrivateRunnerNode entities.
 type PrivateRunnerNodeUpdate struct {
 	config
-	hooks    []Hook
-	mutation *PrivateRunnerNodeMutation
+	hooks     []Hook
+	mutation  *PrivateRunnerNodeMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the PrivateRunnerNodeUpdate builder.
@@ -180,7 +181,9 @@ func (_u *PrivateRunnerNodeUpdate) Mutation() *PrivateRunnerNodeMutation {
 
 // Save executes the query and returns the number of nodes affected by the update operation.
 func (_u *PrivateRunnerNodeUpdate) Save(ctx context.Context) (int, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return 0, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -207,11 +210,15 @@ func (_u *PrivateRunnerNodeUpdate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *PrivateRunnerNodeUpdate) defaults() {
+func (_u *PrivateRunnerNodeUpdate) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if privaterunnernode.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized privaterunnernode.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := privaterunnernode.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -222,6 +229,12 @@ func (_u *PrivateRunnerNodeUpdate) check() error {
 		}
 	}
 	return nil
+}
+
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *PrivateRunnerNodeUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *PrivateRunnerNodeUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
 }
 
 func (_u *PrivateRunnerNodeUpdate) sqlSave(ctx context.Context) (_node int, err error) {
@@ -288,6 +301,7 @@ func (_u *PrivateRunnerNodeUpdate) sqlSave(ctx context.Context) (_node int, err 
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(privaterunnernode.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{privaterunnernode.Label}
@@ -303,9 +317,10 @@ func (_u *PrivateRunnerNodeUpdate) sqlSave(ctx context.Context) (_node int, err 
 // PrivateRunnerNodeUpdateOne is the builder for updating a single PrivateRunnerNode entity.
 type PrivateRunnerNodeUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *PrivateRunnerNodeMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *PrivateRunnerNodeMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // SetName sets the "name" field.
@@ -472,7 +487,9 @@ func (_u *PrivateRunnerNodeUpdateOne) Select(field string, fields ...string) *Pr
 
 // Save executes the query and returns the updated PrivateRunnerNode entity.
 func (_u *PrivateRunnerNodeUpdateOne) Save(ctx context.Context) (*PrivateRunnerNode, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -499,11 +516,15 @@ func (_u *PrivateRunnerNodeUpdateOne) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *PrivateRunnerNodeUpdateOne) defaults() {
+func (_u *PrivateRunnerNodeUpdateOne) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if privaterunnernode.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized privaterunnernode.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := privaterunnernode.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -514,6 +535,12 @@ func (_u *PrivateRunnerNodeUpdateOne) check() error {
 		}
 	}
 	return nil
+}
+
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *PrivateRunnerNodeUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *PrivateRunnerNodeUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
 }
 
 func (_u *PrivateRunnerNodeUpdateOne) sqlSave(ctx context.Context) (_node *PrivateRunnerNode, err error) {
@@ -597,6 +624,7 @@ func (_u *PrivateRunnerNodeUpdateOne) sqlSave(ctx context.Context) (_node *Priva
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(privaterunnernode.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &PrivateRunnerNode{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

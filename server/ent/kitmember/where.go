@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"entgo.io/ent/dialect/sql"
+	"entgo.io/ent/dialect/sql/sqlgraph"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/predicate"
 )
 
@@ -572,6 +573,52 @@ func CreatedAtLT(v time.Time) predicate.KitMember {
 // CreatedAtLTE applies the LTE predicate on the "created_at" field.
 func CreatedAtLTE(v time.Time) predicate.KitMember {
 	return predicate.KitMember(sql.FieldLTE(FieldCreatedAt, v))
+}
+
+// HasKitRevision applies the HasEdge predicate on the "kit_revision" edge.
+func HasKitRevision() predicate.KitMember {
+	return predicate.KitMember(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, KitRevisionTable, KitRevisionColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasKitRevisionWith applies the HasEdge predicate on the "kit_revision" edge with a given conditions (other predicates).
+func HasKitRevisionWith(preds ...predicate.KitRevision) predicate.KitMember {
+	return predicate.KitMember(func(s *sql.Selector) {
+		step := newKitRevisionStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
+}
+
+// HasArtifactRevision applies the HasEdge predicate on the "artifact_revision" edge.
+func HasArtifactRevision() predicate.KitMember {
+	return predicate.KitMember(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, ArtifactRevisionTable, ArtifactRevisionColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasArtifactRevisionWith applies the HasEdge predicate on the "artifact_revision" edge with a given conditions (other predicates).
+func HasArtifactRevisionWith(preds ...predicate.KitArtifactRevision) predicate.KitMember {
+	return predicate.KitMember(func(s *sql.Selector) {
+		step := newArtifactRevisionStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
 }
 
 // And groups predicates with the AND operator between them.

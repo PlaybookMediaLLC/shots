@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"time"
 
+	"entgo.io/ent/dialect"
+	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/communicationattempt"
@@ -18,6 +20,7 @@ type CommunicationAttemptCreate struct {
 	config
 	mutation *CommunicationAttemptMutation
 	hooks    []Hook
+	conflict []sql.ConflictOption
 }
 
 // SetOrganizationID sets the "organization_id" field.
@@ -121,7 +124,9 @@ func (_c *CommunicationAttemptCreate) Mutation() *CommunicationAttemptMutation {
 
 // Save creates the CommunicationAttempt in the database.
 func (_c *CommunicationAttemptCreate) Save(ctx context.Context) (*CommunicationAttempt, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -148,11 +153,15 @@ func (_c *CommunicationAttemptCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *CommunicationAttemptCreate) defaults() {
+func (_c *CommunicationAttemptCreate) defaults() error {
 	if _, ok := _c.mutation.StartedAt(); !ok {
+		if communicationattempt.DefaultStartedAt == nil {
+			return fmt.Errorf("ent: uninitialized communicationattempt.DefaultStartedAt (forgotten import ent/runtime?)")
+		}
 		v := communicationattempt.DefaultStartedAt()
 		_c.mutation.SetStartedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -205,6 +214,7 @@ func (_c *CommunicationAttemptCreate) createSpec() (*CommunicationAttempt, *sqlg
 		_node = &CommunicationAttempt{config: _c.config}
 		_spec = sqlgraph.NewCreateSpec(communicationattempt.Table, sqlgraph.NewFieldSpec(communicationattempt.FieldID, field.TypeString))
 	)
+	_spec.OnConflict = _c.conflict
 	if id, ok := _c.mutation.ID(); ok {
 		_node.ID = id
 		_spec.ID.Value = id
@@ -244,11 +254,351 @@ func (_c *CommunicationAttemptCreate) createSpec() (*CommunicationAttempt, *sqlg
 	return _node, _spec
 }
 
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.CommunicationAttempt.Create().
+//		SetOrganizationID(v).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.CommunicationAttemptUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *CommunicationAttemptCreate) OnConflict(opts ...sql.ConflictOption) *CommunicationAttemptUpsertOne {
+	_c.conflict = opts
+	return &CommunicationAttemptUpsertOne{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.CommunicationAttempt.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *CommunicationAttemptCreate) OnConflictColumns(columns ...string) *CommunicationAttemptUpsertOne {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &CommunicationAttemptUpsertOne{
+		create: _c,
+	}
+}
+
+type (
+	// CommunicationAttemptUpsertOne is the builder for "upsert"-ing
+	//  one CommunicationAttempt node.
+	CommunicationAttemptUpsertOne struct {
+		create *CommunicationAttemptCreate
+	}
+
+	// CommunicationAttemptUpsert is the "OnConflict" setter.
+	CommunicationAttemptUpsert struct {
+		*sql.UpdateSet
+	}
+)
+
+// SetAttemptNumber sets the "attempt_number" field.
+func (u *CommunicationAttemptUpsert) SetAttemptNumber(v int) *CommunicationAttemptUpsert {
+	u.Set(communicationattempt.FieldAttemptNumber, v)
+	return u
+}
+
+// UpdateAttemptNumber sets the "attempt_number" field to the value that was provided on create.
+func (u *CommunicationAttemptUpsert) UpdateAttemptNumber() *CommunicationAttemptUpsert {
+	u.SetExcluded(communicationattempt.FieldAttemptNumber)
+	return u
+}
+
+// AddAttemptNumber adds v to the "attempt_number" field.
+func (u *CommunicationAttemptUpsert) AddAttemptNumber(v int) *CommunicationAttemptUpsert {
+	u.Add(communicationattempt.FieldAttemptNumber, v)
+	return u
+}
+
+// SetCompletedAt sets the "completed_at" field.
+func (u *CommunicationAttemptUpsert) SetCompletedAt(v time.Time) *CommunicationAttemptUpsert {
+	u.Set(communicationattempt.FieldCompletedAt, v)
+	return u
+}
+
+// UpdateCompletedAt sets the "completed_at" field to the value that was provided on create.
+func (u *CommunicationAttemptUpsert) UpdateCompletedAt() *CommunicationAttemptUpsert {
+	u.SetExcluded(communicationattempt.FieldCompletedAt)
+	return u
+}
+
+// ClearCompletedAt clears the value of the "completed_at" field.
+func (u *CommunicationAttemptUpsert) ClearCompletedAt() *CommunicationAttemptUpsert {
+	u.SetNull(communicationattempt.FieldCompletedAt)
+	return u
+}
+
+// SetOutcome sets the "outcome" field.
+func (u *CommunicationAttemptUpsert) SetOutcome(v communicationattempt.Outcome) *CommunicationAttemptUpsert {
+	u.Set(communicationattempt.FieldOutcome, v)
+	return u
+}
+
+// UpdateOutcome sets the "outcome" field to the value that was provided on create.
+func (u *CommunicationAttemptUpsert) UpdateOutcome() *CommunicationAttemptUpsert {
+	u.SetExcluded(communicationattempt.FieldOutcome)
+	return u
+}
+
+// ClearOutcome clears the value of the "outcome" field.
+func (u *CommunicationAttemptUpsert) ClearOutcome() *CommunicationAttemptUpsert {
+	u.SetNull(communicationattempt.FieldOutcome)
+	return u
+}
+
+// SetProviderMessageID sets the "provider_message_id" field.
+func (u *CommunicationAttemptUpsert) SetProviderMessageID(v string) *CommunicationAttemptUpsert {
+	u.Set(communicationattempt.FieldProviderMessageID, v)
+	return u
+}
+
+// UpdateProviderMessageID sets the "provider_message_id" field to the value that was provided on create.
+func (u *CommunicationAttemptUpsert) UpdateProviderMessageID() *CommunicationAttemptUpsert {
+	u.SetExcluded(communicationattempt.FieldProviderMessageID)
+	return u
+}
+
+// ClearProviderMessageID clears the value of the "provider_message_id" field.
+func (u *CommunicationAttemptUpsert) ClearProviderMessageID() *CommunicationAttemptUpsert {
+	u.SetNull(communicationattempt.FieldProviderMessageID)
+	return u
+}
+
+// SetFailureCode sets the "failure_code" field.
+func (u *CommunicationAttemptUpsert) SetFailureCode(v string) *CommunicationAttemptUpsert {
+	u.Set(communicationattempt.FieldFailureCode, v)
+	return u
+}
+
+// UpdateFailureCode sets the "failure_code" field to the value that was provided on create.
+func (u *CommunicationAttemptUpsert) UpdateFailureCode() *CommunicationAttemptUpsert {
+	u.SetExcluded(communicationattempt.FieldFailureCode)
+	return u
+}
+
+// ClearFailureCode clears the value of the "failure_code" field.
+func (u *CommunicationAttemptUpsert) ClearFailureCode() *CommunicationAttemptUpsert {
+	u.SetNull(communicationattempt.FieldFailureCode)
+	return u
+}
+
+// UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
+// Using this option is equivalent to using:
+//
+//	client.CommunicationAttempt.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(communicationattempt.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *CommunicationAttemptUpsertOne) UpdateNewValues() *CommunicationAttemptUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		if _, exists := u.create.mutation.ID(); exists {
+			s.SetIgnore(communicationattempt.FieldID)
+		}
+		if _, exists := u.create.mutation.OrganizationID(); exists {
+			s.SetIgnore(communicationattempt.FieldOrganizationID)
+		}
+		if _, exists := u.create.mutation.CustomerCommunicationID(); exists {
+			s.SetIgnore(communicationattempt.FieldCustomerCommunicationID)
+		}
+		if _, exists := u.create.mutation.StartedAt(); exists {
+			s.SetIgnore(communicationattempt.FieldStartedAt)
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.CommunicationAttempt.Create().
+//	    OnConflict(sql.ResolveWithIgnore()).
+//	    Exec(ctx)
+func (u *CommunicationAttemptUpsertOne) Ignore() *CommunicationAttemptUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *CommunicationAttemptUpsertOne) DoNothing() *CommunicationAttemptUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the CommunicationAttemptCreate.OnConflict
+// documentation for more info.
+func (u *CommunicationAttemptUpsertOne) Update(set func(*CommunicationAttemptUpsert)) *CommunicationAttemptUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&CommunicationAttemptUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetAttemptNumber sets the "attempt_number" field.
+func (u *CommunicationAttemptUpsertOne) SetAttemptNumber(v int) *CommunicationAttemptUpsertOne {
+	return u.Update(func(s *CommunicationAttemptUpsert) {
+		s.SetAttemptNumber(v)
+	})
+}
+
+// AddAttemptNumber adds v to the "attempt_number" field.
+func (u *CommunicationAttemptUpsertOne) AddAttemptNumber(v int) *CommunicationAttemptUpsertOne {
+	return u.Update(func(s *CommunicationAttemptUpsert) {
+		s.AddAttemptNumber(v)
+	})
+}
+
+// UpdateAttemptNumber sets the "attempt_number" field to the value that was provided on create.
+func (u *CommunicationAttemptUpsertOne) UpdateAttemptNumber() *CommunicationAttemptUpsertOne {
+	return u.Update(func(s *CommunicationAttemptUpsert) {
+		s.UpdateAttemptNumber()
+	})
+}
+
+// SetCompletedAt sets the "completed_at" field.
+func (u *CommunicationAttemptUpsertOne) SetCompletedAt(v time.Time) *CommunicationAttemptUpsertOne {
+	return u.Update(func(s *CommunicationAttemptUpsert) {
+		s.SetCompletedAt(v)
+	})
+}
+
+// UpdateCompletedAt sets the "completed_at" field to the value that was provided on create.
+func (u *CommunicationAttemptUpsertOne) UpdateCompletedAt() *CommunicationAttemptUpsertOne {
+	return u.Update(func(s *CommunicationAttemptUpsert) {
+		s.UpdateCompletedAt()
+	})
+}
+
+// ClearCompletedAt clears the value of the "completed_at" field.
+func (u *CommunicationAttemptUpsertOne) ClearCompletedAt() *CommunicationAttemptUpsertOne {
+	return u.Update(func(s *CommunicationAttemptUpsert) {
+		s.ClearCompletedAt()
+	})
+}
+
+// SetOutcome sets the "outcome" field.
+func (u *CommunicationAttemptUpsertOne) SetOutcome(v communicationattempt.Outcome) *CommunicationAttemptUpsertOne {
+	return u.Update(func(s *CommunicationAttemptUpsert) {
+		s.SetOutcome(v)
+	})
+}
+
+// UpdateOutcome sets the "outcome" field to the value that was provided on create.
+func (u *CommunicationAttemptUpsertOne) UpdateOutcome() *CommunicationAttemptUpsertOne {
+	return u.Update(func(s *CommunicationAttemptUpsert) {
+		s.UpdateOutcome()
+	})
+}
+
+// ClearOutcome clears the value of the "outcome" field.
+func (u *CommunicationAttemptUpsertOne) ClearOutcome() *CommunicationAttemptUpsertOne {
+	return u.Update(func(s *CommunicationAttemptUpsert) {
+		s.ClearOutcome()
+	})
+}
+
+// SetProviderMessageID sets the "provider_message_id" field.
+func (u *CommunicationAttemptUpsertOne) SetProviderMessageID(v string) *CommunicationAttemptUpsertOne {
+	return u.Update(func(s *CommunicationAttemptUpsert) {
+		s.SetProviderMessageID(v)
+	})
+}
+
+// UpdateProviderMessageID sets the "provider_message_id" field to the value that was provided on create.
+func (u *CommunicationAttemptUpsertOne) UpdateProviderMessageID() *CommunicationAttemptUpsertOne {
+	return u.Update(func(s *CommunicationAttemptUpsert) {
+		s.UpdateProviderMessageID()
+	})
+}
+
+// ClearProviderMessageID clears the value of the "provider_message_id" field.
+func (u *CommunicationAttemptUpsertOne) ClearProviderMessageID() *CommunicationAttemptUpsertOne {
+	return u.Update(func(s *CommunicationAttemptUpsert) {
+		s.ClearProviderMessageID()
+	})
+}
+
+// SetFailureCode sets the "failure_code" field.
+func (u *CommunicationAttemptUpsertOne) SetFailureCode(v string) *CommunicationAttemptUpsertOne {
+	return u.Update(func(s *CommunicationAttemptUpsert) {
+		s.SetFailureCode(v)
+	})
+}
+
+// UpdateFailureCode sets the "failure_code" field to the value that was provided on create.
+func (u *CommunicationAttemptUpsertOne) UpdateFailureCode() *CommunicationAttemptUpsertOne {
+	return u.Update(func(s *CommunicationAttemptUpsert) {
+		s.UpdateFailureCode()
+	})
+}
+
+// ClearFailureCode clears the value of the "failure_code" field.
+func (u *CommunicationAttemptUpsertOne) ClearFailureCode() *CommunicationAttemptUpsertOne {
+	return u.Update(func(s *CommunicationAttemptUpsert) {
+		s.ClearFailureCode()
+	})
+}
+
+// Exec executes the query.
+func (u *CommunicationAttemptUpsertOne) Exec(ctx context.Context) error {
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for CommunicationAttemptCreate.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *CommunicationAttemptUpsertOne) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// Exec executes the UPSERT query and returns the inserted/updated ID.
+func (u *CommunicationAttemptUpsertOne) ID(ctx context.Context) (id string, err error) {
+	if u.create.driver.Dialect() == dialect.MySQL {
+		// In case of "ON CONFLICT", there is no way to get back non-numeric ID
+		// fields from the database since MySQL does not support the RETURNING clause.
+		return id, errors.New("ent: CommunicationAttemptUpsertOne.ID is not supported by MySQL driver. Use CommunicationAttemptUpsertOne.Exec instead")
+	}
+	node, err := u.create.Save(ctx)
+	if err != nil {
+		return id, err
+	}
+	return node.ID, nil
+}
+
+// IDX is like ID, but panics if an error occurs.
+func (u *CommunicationAttemptUpsertOne) IDX(ctx context.Context) string {
+	id, err := u.ID(ctx)
+	if err != nil {
+		panic(err)
+	}
+	return id
+}
+
 // CommunicationAttemptCreateBulk is the builder for creating many CommunicationAttempt entities in bulk.
 type CommunicationAttemptCreateBulk struct {
 	config
 	err      error
 	builders []*CommunicationAttemptCreate
+	conflict []sql.ConflictOption
 }
 
 // Save creates the CommunicationAttempt entities in the database.
@@ -278,6 +628,7 @@ func (_c *CommunicationAttemptCreateBulk) Save(ctx context.Context) ([]*Communic
 					_, err = mutators[i+1].Mutate(root, _c.builders[i+1].mutation)
 				} else {
 					spec := &sqlgraph.BatchCreateSpec{Nodes: specs}
+					spec.OnConflict = _c.conflict
 					// Invoke the actual operation on the latest mutation in the chain.
 					if err = sqlgraph.BatchCreate(ctx, _c.driver, spec); err != nil {
 						if sqlgraph.IsConstraintError(err) {
@@ -324,6 +675,234 @@ func (_c *CommunicationAttemptCreateBulk) Exec(ctx context.Context) error {
 // ExecX is like Exec, but panics if an error occurs.
 func (_c *CommunicationAttemptCreateBulk) ExecX(ctx context.Context) {
 	if err := _c.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.CommunicationAttempt.CreateBulk(builders...).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.CommunicationAttemptUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *CommunicationAttemptCreateBulk) OnConflict(opts ...sql.ConflictOption) *CommunicationAttemptUpsertBulk {
+	_c.conflict = opts
+	return &CommunicationAttemptUpsertBulk{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.CommunicationAttempt.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *CommunicationAttemptCreateBulk) OnConflictColumns(columns ...string) *CommunicationAttemptUpsertBulk {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &CommunicationAttemptUpsertBulk{
+		create: _c,
+	}
+}
+
+// CommunicationAttemptUpsertBulk is the builder for "upsert"-ing
+// a bulk of CommunicationAttempt nodes.
+type CommunicationAttemptUpsertBulk struct {
+	create *CommunicationAttemptCreateBulk
+}
+
+// UpdateNewValues updates the mutable fields using the new values that
+// were set on create. Using this option is equivalent to using:
+//
+//	client.CommunicationAttempt.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(communicationattempt.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *CommunicationAttemptUpsertBulk) UpdateNewValues() *CommunicationAttemptUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		for _, b := range u.create.builders {
+			if _, exists := b.mutation.ID(); exists {
+				s.SetIgnore(communicationattempt.FieldID)
+			}
+			if _, exists := b.mutation.OrganizationID(); exists {
+				s.SetIgnore(communicationattempt.FieldOrganizationID)
+			}
+			if _, exists := b.mutation.CustomerCommunicationID(); exists {
+				s.SetIgnore(communicationattempt.FieldCustomerCommunicationID)
+			}
+			if _, exists := b.mutation.StartedAt(); exists {
+				s.SetIgnore(communicationattempt.FieldStartedAt)
+			}
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.CommunicationAttempt.Create().
+//		OnConflict(sql.ResolveWithIgnore()).
+//		Exec(ctx)
+func (u *CommunicationAttemptUpsertBulk) Ignore() *CommunicationAttemptUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *CommunicationAttemptUpsertBulk) DoNothing() *CommunicationAttemptUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the CommunicationAttemptCreateBulk.OnConflict
+// documentation for more info.
+func (u *CommunicationAttemptUpsertBulk) Update(set func(*CommunicationAttemptUpsert)) *CommunicationAttemptUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&CommunicationAttemptUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetAttemptNumber sets the "attempt_number" field.
+func (u *CommunicationAttemptUpsertBulk) SetAttemptNumber(v int) *CommunicationAttemptUpsertBulk {
+	return u.Update(func(s *CommunicationAttemptUpsert) {
+		s.SetAttemptNumber(v)
+	})
+}
+
+// AddAttemptNumber adds v to the "attempt_number" field.
+func (u *CommunicationAttemptUpsertBulk) AddAttemptNumber(v int) *CommunicationAttemptUpsertBulk {
+	return u.Update(func(s *CommunicationAttemptUpsert) {
+		s.AddAttemptNumber(v)
+	})
+}
+
+// UpdateAttemptNumber sets the "attempt_number" field to the value that was provided on create.
+func (u *CommunicationAttemptUpsertBulk) UpdateAttemptNumber() *CommunicationAttemptUpsertBulk {
+	return u.Update(func(s *CommunicationAttemptUpsert) {
+		s.UpdateAttemptNumber()
+	})
+}
+
+// SetCompletedAt sets the "completed_at" field.
+func (u *CommunicationAttemptUpsertBulk) SetCompletedAt(v time.Time) *CommunicationAttemptUpsertBulk {
+	return u.Update(func(s *CommunicationAttemptUpsert) {
+		s.SetCompletedAt(v)
+	})
+}
+
+// UpdateCompletedAt sets the "completed_at" field to the value that was provided on create.
+func (u *CommunicationAttemptUpsertBulk) UpdateCompletedAt() *CommunicationAttemptUpsertBulk {
+	return u.Update(func(s *CommunicationAttemptUpsert) {
+		s.UpdateCompletedAt()
+	})
+}
+
+// ClearCompletedAt clears the value of the "completed_at" field.
+func (u *CommunicationAttemptUpsertBulk) ClearCompletedAt() *CommunicationAttemptUpsertBulk {
+	return u.Update(func(s *CommunicationAttemptUpsert) {
+		s.ClearCompletedAt()
+	})
+}
+
+// SetOutcome sets the "outcome" field.
+func (u *CommunicationAttemptUpsertBulk) SetOutcome(v communicationattempt.Outcome) *CommunicationAttemptUpsertBulk {
+	return u.Update(func(s *CommunicationAttemptUpsert) {
+		s.SetOutcome(v)
+	})
+}
+
+// UpdateOutcome sets the "outcome" field to the value that was provided on create.
+func (u *CommunicationAttemptUpsertBulk) UpdateOutcome() *CommunicationAttemptUpsertBulk {
+	return u.Update(func(s *CommunicationAttemptUpsert) {
+		s.UpdateOutcome()
+	})
+}
+
+// ClearOutcome clears the value of the "outcome" field.
+func (u *CommunicationAttemptUpsertBulk) ClearOutcome() *CommunicationAttemptUpsertBulk {
+	return u.Update(func(s *CommunicationAttemptUpsert) {
+		s.ClearOutcome()
+	})
+}
+
+// SetProviderMessageID sets the "provider_message_id" field.
+func (u *CommunicationAttemptUpsertBulk) SetProviderMessageID(v string) *CommunicationAttemptUpsertBulk {
+	return u.Update(func(s *CommunicationAttemptUpsert) {
+		s.SetProviderMessageID(v)
+	})
+}
+
+// UpdateProviderMessageID sets the "provider_message_id" field to the value that was provided on create.
+func (u *CommunicationAttemptUpsertBulk) UpdateProviderMessageID() *CommunicationAttemptUpsertBulk {
+	return u.Update(func(s *CommunicationAttemptUpsert) {
+		s.UpdateProviderMessageID()
+	})
+}
+
+// ClearProviderMessageID clears the value of the "provider_message_id" field.
+func (u *CommunicationAttemptUpsertBulk) ClearProviderMessageID() *CommunicationAttemptUpsertBulk {
+	return u.Update(func(s *CommunicationAttemptUpsert) {
+		s.ClearProviderMessageID()
+	})
+}
+
+// SetFailureCode sets the "failure_code" field.
+func (u *CommunicationAttemptUpsertBulk) SetFailureCode(v string) *CommunicationAttemptUpsertBulk {
+	return u.Update(func(s *CommunicationAttemptUpsert) {
+		s.SetFailureCode(v)
+	})
+}
+
+// UpdateFailureCode sets the "failure_code" field to the value that was provided on create.
+func (u *CommunicationAttemptUpsertBulk) UpdateFailureCode() *CommunicationAttemptUpsertBulk {
+	return u.Update(func(s *CommunicationAttemptUpsert) {
+		s.UpdateFailureCode()
+	})
+}
+
+// ClearFailureCode clears the value of the "failure_code" field.
+func (u *CommunicationAttemptUpsertBulk) ClearFailureCode() *CommunicationAttemptUpsertBulk {
+	return u.Update(func(s *CommunicationAttemptUpsert) {
+		s.ClearFailureCode()
+	})
+}
+
+// Exec executes the query.
+func (u *CommunicationAttemptUpsertBulk) Exec(ctx context.Context) error {
+	if u.create.err != nil {
+		return u.create.err
+	}
+	for i, b := range u.create.builders {
+		if len(b.conflict) != 0 {
+			return fmt.Errorf("ent: OnConflict was set for builder %d. Set it on the CommunicationAttemptCreateBulk instead", i)
+		}
+	}
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for CommunicationAttemptCreateBulk.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *CommunicationAttemptUpsertBulk) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
 		panic(err)
 	}
 }

@@ -50,6 +50,7 @@ type UpdateWorkspacePublishingSettingsInput struct {
 // UpdateWorkspacePublishingSettings persists workspace weekly posting goal and
 // server-side video processing defaults for future posts.
 func (c *Configuration) UpdateWorkspacePublishingSettings(ctx context.Context, actor Actor, input UpdateWorkspacePublishingSettingsInput) (*Workspace, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if input.WeeklyPostingGoal.Set && input.WeeklyPostingGoal.Value != nil {
 		goal := *input.WeeklyPostingGoal.Value
 		if goal < 1 || goal > 1000 {
@@ -149,6 +150,7 @@ func localWeekBounds(now time.Time, zone *time.Location, weekStart string) (time
 // GetWeeklyGoalProgress counts published and scheduled posts in the current
 // workspace week, respecting private social-set visibility boundaries.
 func (c *Configuration) GetWeeklyGoalProgress(ctx context.Context, actor Actor, weekStart string) (*WeeklyGoalProgress, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.AuthorizeRead(ctx, actor); err != nil {
 		return nil, err
 	}

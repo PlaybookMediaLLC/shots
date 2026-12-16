@@ -210,7 +210,7 @@ export const TextProperties = ({ autoFocus = false }: { autoFocus?: boolean }) =
           {/* Color */}
           <div className="space-y-1.5">
             <Label className="text-[0.625rem] font-medium text-muted-foreground uppercase tracking-wider">Color</Label>
-            <div className="flex items-center gap-1.5">
+            <div className="flex flex-wrap items-center gap-1.5">
               {QUICK_COLORS.map((color) => (
                 <Button variant="custom" size={null}
                   key={color}

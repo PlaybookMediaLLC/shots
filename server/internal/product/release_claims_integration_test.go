@@ -33,15 +33,15 @@ func claimReviewFixture(t *testing.T) (*testWorkspace, string, string, VerifyRel
 	if err != nil {
 		t.Fatal(err)
 	}
-	row := w.db.Client.EvidenceVersion.GetX(w.ctx, evidence.ID)
+	row := w.db.Client.EvidenceVersion.GetX(testFixtureCtx(w.ctx), evidence.ID)
 	selector := releasefacts.EvidenceSelector{Kind: "TEXT_SPAN", EndByte: len(*row.NormalizedText), QuoteSHA256: row.NormalizedSha256, ContextSHA256: row.NormalizedSha256}
 	supportInput := SetClaimSupportsInput{ExpectedRevision: "3", ClaimVersionID: claim.IDs[1], Supports: []ClaimSupportInput{{EvidenceVersionID: row.ID, ExpectedSourceSequence: "1", Relation: "SUPPORTS", Selector: selector}}}
 	support, err := w.repo.SetClaimSupports(w.ctx, w.owner, id, claim.ID, "support", supportInput)
 	if err != nil {
 		t.Fatal(err)
 	}
-	set := w.db.Client.ClaimSupportSet.GetX(w.ctx, support.ID)
-	version := w.db.Client.ReleaseClaimVersion.GetX(w.ctx, claim.IDs[1])
+	set := w.db.Client.ClaimSupportSet.GetX(testFixtureCtx(w.ctx), support.ID)
+	version := w.db.Client.ReleaseClaimVersion.GetX(testFixtureCtx(w.ctx), claim.IDs[1])
 	input := VerifyReleaseClaimInput{ExpectedRevision: "4", ClaimVersionID: version.ID, ClaimSHA256: version.ContentSha256, SupportSetID: set.ID, SupportSHA256: set.SupportSha256, Decision: "SUPPORTED", Reason: "The retained passage explicitly confirms the audience, availability and limitations."}
 	return w, id, claim.ID, input, supportInput
 }
@@ -89,10 +89,10 @@ func TestReleaseClaimDecisionAndSelectiveInvalidation(t *testing.T) {
 			t.Fatalf("edit kept verification: %+v", item)
 		}
 	}
-	if count := w.db.Client.ClaimVerification.Query().Where(claimverification.OrganizationID(w.org)).CountX(w.ctx); count != 1 {
+	if count := w.db.Client.ClaimVerification.Query().Where(claimverification.OrganizationID(w.org)).CountX(testFixtureCtx(w.ctx)); count != 1 {
 		t.Fatalf("lost historical decision: %d", count)
 	}
-	if unchanged := w.db.Client.ReleaseClaim.GetX(w.ctx, other.ID); unchanged.CurrentVersionID == nil || *unchanged.CurrentVersionID != other.IDs[1] {
+	if unchanged := w.db.Client.ReleaseClaim.GetX(testFixtureCtx(w.ctx), other.ID); unchanged.CurrentVersionID == nil || *unchanged.CurrentVersionID != other.IDs[1] {
 		t.Fatal("unrelated claim changed")
 	}
 	input.ExpectedRevision = "7"
@@ -142,7 +142,7 @@ func TestReleaseClaimReviewAuthorityAndRace(t *testing.T) {
 	if successes != 1 || conflicts != 1 {
 		t.Fatalf("success=%d conflict=%d", successes, conflicts)
 	}
-	if count := w.db.Client.ClaimVerification.Query().Where(claimverification.OrganizationID(w.org)).CountX(w.ctx); count != 1 {
+	if count := w.db.Client.ClaimVerification.Query().Where(claimverification.OrganizationID(w.org)).CountX(testFixtureCtx(w.ctx)); count != 1 {
 		t.Fatalf("race committed %d decisions", count)
 	}
 	w.exec(t, `UPDATE member SET role='viewer' WHERE "organizationId"=$1 AND "userId"=$2`, w.org, w.owner.UserID)
@@ -169,7 +169,7 @@ func TestReleaseClaimSelectorsContradictionsAndSourceFence(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	set := w.db.Client.ClaimSupportSet.GetX(w.ctx, changed.ID)
+	set := w.db.Client.ClaimSupportSet.GetX(testFixtureCtx(w.ctx), changed.ID)
 	input.ExpectedRevision, input.SupportSetID, input.SupportSHA256 = "5", set.ID, set.SupportSha256
 	_, err = w.repo.VerifyReleaseClaim(w.ctx, w.owner, id, claimID, "contradicted", input)
 	requireQualificationFailure(t, err, "CONTRADICTION_NOT_REVIEWED")
@@ -184,12 +184,12 @@ func TestReleaseClaimSelectorsContradictionsAndSourceFence(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	set = w.db.Client.ClaimSupportSet.GetX(w.ctx, changed.ID)
+	set = w.db.Client.ClaimSupportSet.GetX(testFixtureCtx(w.ctx), changed.ID)
 	input.ExpectedRevision, input.SupportSetID, input.SupportSHA256 = "6", set.ID, set.SupportSha256
 	if _, err = w.repo.VerifyReleaseClaim(w.ctx, w.owner, id, claimID, "verified", input); err != nil {
 		t.Fatal(err)
 	}
-	evidence := w.db.Client.EvidenceVersion.GetX(w.ctx, support.Supports[0].EvidenceVersionID)
+	evidence := w.db.Client.EvidenceVersion.GetX(testFixtureCtx(w.ctx), support.Supports[0].EvidenceVersionID)
 	sequence := "1"
 	replacement := evidenceInput()
 	replacement.ExpectedRevision, replacement.SourceID, replacement.ExpectedSourceSequence = "7", &evidence.SourceID, &sequence

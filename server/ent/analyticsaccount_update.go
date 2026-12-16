@@ -18,8 +18,9 @@ import (
 // AnalyticsAccountUpdate is the builder for updating AnalyticsAccount entities.
 type AnalyticsAccountUpdate struct {
 	config
-	hooks    []Hook
-	mutation *AnalyticsAccountMutation
+	hooks     []Hook
+	mutation  *AnalyticsAccountMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the AnalyticsAccountUpdate builder.
@@ -185,6 +186,12 @@ func (_u *AnalyticsAccountUpdate) check() error {
 	return nil
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *AnalyticsAccountUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *AnalyticsAccountUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *AnalyticsAccountUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	if err := _u.check(); err != nil {
 		return _node, err
@@ -230,6 +237,7 @@ func (_u *AnalyticsAccountUpdate) sqlSave(ctx context.Context) (_node int, err e
 	if value, ok := _u.mutation.Goal(); ok {
 		_spec.SetField(analyticsaccount.FieldGoal, field.TypeJSON, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{analyticsaccount.Label}
@@ -245,9 +253,10 @@ func (_u *AnalyticsAccountUpdate) sqlSave(ctx context.Context) (_node int, err e
 // AnalyticsAccountUpdateOne is the builder for updating a single AnalyticsAccount entity.
 type AnalyticsAccountUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *AnalyticsAccountMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *AnalyticsAccountMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // SetVersion sets the "version" field.
@@ -420,6 +429,12 @@ func (_u *AnalyticsAccountUpdateOne) check() error {
 	return nil
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *AnalyticsAccountUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *AnalyticsAccountUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *AnalyticsAccountUpdateOne) sqlSave(ctx context.Context) (_node *AnalyticsAccount, err error) {
 	if err := _u.check(); err != nil {
 		return _node, err
@@ -482,6 +497,7 @@ func (_u *AnalyticsAccountUpdateOne) sqlSave(ctx context.Context) (_node *Analyt
 	if value, ok := _u.mutation.Goal(); ok {
 		_spec.SetField(analyticsaccount.FieldGoal, field.TypeJSON, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &AnalyticsAccount{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

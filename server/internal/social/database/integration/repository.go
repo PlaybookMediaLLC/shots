@@ -28,6 +28,7 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/ids"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/integrations"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/socialidentity"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/tenantctx"
 )
 
 // Uploader is the part of the upload storage (UploadFactory.createStorage())
@@ -229,11 +230,15 @@ func md5hex(value string) string {
 
 func (r *Repository) CheckPreviousConnections(ctx context.Context, org, id string) (bool, error) {
 	// Deleted accounts keep their integrations with an md5 hashed
-	// rootInternalId, so match both the raw id and its hash to still catch
-	// channels that were connected by a deleted account.
+	// rootInternalId, so match both the raw id and its hash across all
+	// organizations to still catch channels connected by a deleted account.
+	sysCtx := tenantctx.WithIncludeSoftDeleted(tenantctx.WithSystemViewer(ctx, tenantctx.SystemViewer{
+		Reason: "social:check-previous-connections",
+		Source: "integration.repository",
+	}))
 	found, err := r.client.Integration.Query().
 		Where(integration.RootInternalIDIn(id, md5hex(id))).
-		Select(integration.FieldOrganizationID, integration.FieldID).All(ctx)
+		Select(integration.FieldOrganizationID, integration.FieldID).All(sysCtx)
 	if err != nil {
 		return false, err
 	}
@@ -330,7 +335,8 @@ func (r *Repository) UpdateIntegration(ctx context.Context, id string, params Up
 	}
 
 	existing, err := notFoundNil(r.client.Integration.Query().
-		Where(integration.OrganizationID(params.OrganizationID), integration.InternalID(params.InternalID)).Only(ctx))
+		Where(integration.OrganizationID(params.OrganizationID), integration.InternalID(params.InternalID)).
+		Only(tenantctx.WithIncludeSoftDeleted(ctx)))
 	if err != nil {
 		return nil, err
 	}
@@ -389,7 +395,8 @@ func (r *Repository) MigrateIntegration(ctx context.Context, org, id, internalID
 	// does, otherwise the organizationId_internalId unique constraint rejects
 	// the migration. Live channels are rejected by the service before this.
 	existing, err := notFoundNil(r.client.Integration.Query().
-		Where(integration.OrganizationID(org), integration.InternalID(internalID)).Only(ctx))
+		Where(integration.OrganizationID(org), integration.InternalID(internalID)).
+		Only(tenantctx.WithIncludeSoftDeleted(ctx)))
 	if err != nil {
 		return nil, err
 	}
@@ -554,6 +561,12 @@ func (r *Repository) CreateOrUpdateIntegration(ctx context.Context, p CreateOrUp
 }
 
 func (r *Repository) NeedsToBeRefreshed(ctx context.Context) ([]*ent.Integration, error) {
+	if v, ok := tenantctx.FromContext(ctx); !ok || !v.IsSystem() {
+		ctx = tenantctx.WithSystemViewer(ctx, tenantctx.SystemViewer{
+			Reason: "social:token-refresh",
+			Source: "integration.repository",
+		})
+	}
 	return r.client.Integration.Query().Where(
 		integration.TokenExpirationLTE(time.Now().AddDate(0, 0, 1)),
 		integration.InBetweenSteps(false),
@@ -587,7 +600,8 @@ func (r *Repository) UpdateNameAndURL(ctx context.Context, id, name, url string)
 // the original app it does not filter deleted integrations.
 func (r *Repository) GetIntegrationByID(ctx context.Context, org, id string) (*ent.Integration, error) {
 	return notFoundNil(r.client.Integration.Query().
-		Where(integration.OrganizationID(org), integration.ID(id)).First(ctx))
+		Where(integration.OrganizationID(org), integration.ID(id)).
+		First(tenantctx.WithIncludeSoftDeleted(ctx)))
 }
 
 func (r *Repository) GetIntegrationForOrder(ctx context.Context, id, order, user, org string) (*OrderIntegration, error) {
@@ -755,10 +769,14 @@ func (r *Repository) latestPostsFor(ctx context.Context, org string, state post.
 	if topLevelOnly {
 		q.Where(post.ParentPostIDIsNil())
 	}
+	queryCtx := ctx
+	if includeDeleted {
+		queryCtx = tenantctx.WithIncludeSoftDeleted(ctx)
+	}
 	list, err := q.Where(post.Or(or...)).
 		Order(post.ByID()).
 		Select(post.FieldID, post.FieldIntegrationID, post.FieldPublishDate, post.FieldUpdatedAt, post.FieldReleaseURL, post.FieldError).
-		All(ctx)
+		All(queryCtx)
 	if err != nil {
 		return nil, err
 	}
@@ -791,7 +809,7 @@ func (r *Repository) GetChannelHealth(ctx context.Context, org string, includeDe
 		Where(integration.OrganizationID(org)).
 		Order(integration.ByCreatedAt()).
 		WithCustomer(func(q *ent.CustomerQuery) { q.Select(customer.FieldID, customer.FieldName) }).
-		All(ctx)
+		All(tenantctx.WithIncludeSoftDeleted(ctx))
 	if err != nil {
 		return nil, err
 	}
@@ -886,7 +904,7 @@ func (r *Repository) DeleteIntegrationsForAccount(ctx context.Context, org strin
 		SetDeletedAt(time.Now()).Exec(ctx); err != nil {
 		return err
 	}
-	list, err := r.client.Integration.Query().Where(integration.OrganizationID(org)).All(ctx)
+	list, err := r.client.Integration.Query().Where(integration.OrganizationID(org)).All(tenantctx.WithIncludeSoftDeleted(ctx))
 	if err != nil {
 		return err
 	}
@@ -928,18 +946,19 @@ func (r *Repository) anonymize(ctx context.Context, i *ent.Integration) error {
 func (r *Repository) ProviderAccountIntegrationIDs(ctx context.Context, provider, internalID string) ([]string, error) {
 	return r.client.Integration.Query().
 		Where(integration.ProviderIdentifier(provider), integration.InternalID(internalID)).
-		IDs(ctx)
+		IDs(tenantctx.WithIncludeSoftDeleted(ctx))
 }
 
 // ForgetProviderAccount anonymizes those integrations. A later call finds none.
 func (r *Repository) ForgetProviderAccount(ctx context.Context, provider, internalID string) error {
+	includeCtx := tenantctx.WithIncludeSoftDeleted(ctx)
 	list, err := r.client.Integration.Query().
-		Where(integration.ProviderIdentifier(provider), integration.InternalID(internalID)).All(ctx)
+		Where(integration.ProviderIdentifier(provider), integration.InternalID(internalID)).All(includeCtx)
 	if err != nil {
 		return err
 	}
 	for _, i := range list {
-		if err := r.anonymize(ctx, i); err != nil {
+		if err := r.anonymize(includeCtx, i); err != nil {
 			return err
 		}
 	}
@@ -957,7 +976,7 @@ func setOrClear(v *string, set func(string) *ent.IntegrationUpdateOne, clear fun
 func (r *Repository) CheckForDeletedOnceAndUpdate(ctx context.Context, org, page string) (int, error) {
 	return r.client.Integration.Update().
 		Where(integration.OrganizationID(org), integration.InternalID(page), integration.DeletedAtNotNil()).
-		SetInternalID(ids.Make(10)).Save(ctx)
+		SetInternalID(ids.Make(10)).Save(tenantctx.WithIncludeSoftDeleted(ctx))
 }
 
 func (r *Repository) DisableIntegrations(ctx context.Context, org string, totalChannels int) error {

@@ -8,9 +8,15 @@ import (
 	"fmt"
 	"time"
 
+	"entgo.io/ent/dialect"
+	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/claimsupport"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/evidenceclearance"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/evidencesource"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/evidenceversion"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/releaseevidence"
 )
 
 // EvidenceVersionCreate is the builder for creating a EvidenceVersion entity.
@@ -18,6 +24,7 @@ type EvidenceVersionCreate struct {
 	config
 	mutation *EvidenceVersionMutation
 	hooks    []Hook
+	conflict []sql.ConflictOption
 }
 
 // SetOrganizationID sets the "organization_id" field.
@@ -290,6 +297,56 @@ func (_c *EvidenceVersionCreate) SetID(v string) *EvidenceVersionCreate {
 	return _c
 }
 
+// SetSource sets the "source" edge to the EvidenceSource entity.
+func (_c *EvidenceVersionCreate) SetSource(v *EvidenceSource) *EvidenceVersionCreate {
+	return _c.SetSourceID(v.ID)
+}
+
+// AddReleaseLinkIDs adds the "release_links" edge to the ReleaseEvidence entity by IDs.
+func (_c *EvidenceVersionCreate) AddReleaseLinkIDs(ids ...string) *EvidenceVersionCreate {
+	_c.mutation.AddReleaseLinkIDs(ids...)
+	return _c
+}
+
+// AddReleaseLinks adds the "release_links" edges to the ReleaseEvidence entity.
+func (_c *EvidenceVersionCreate) AddReleaseLinks(v ...*ReleaseEvidence) *EvidenceVersionCreate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddReleaseLinkIDs(ids...)
+}
+
+// AddClearanceIDs adds the "clearances" edge to the EvidenceClearance entity by IDs.
+func (_c *EvidenceVersionCreate) AddClearanceIDs(ids ...string) *EvidenceVersionCreate {
+	_c.mutation.AddClearanceIDs(ids...)
+	return _c
+}
+
+// AddClearances adds the "clearances" edges to the EvidenceClearance entity.
+func (_c *EvidenceVersionCreate) AddClearances(v ...*EvidenceClearance) *EvidenceVersionCreate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddClearanceIDs(ids...)
+}
+
+// AddClaimSupportIDs adds the "claim_supports" edge to the ClaimSupport entity by IDs.
+func (_c *EvidenceVersionCreate) AddClaimSupportIDs(ids ...string) *EvidenceVersionCreate {
+	_c.mutation.AddClaimSupportIDs(ids...)
+	return _c
+}
+
+// AddClaimSupports adds the "claim_supports" edges to the ClaimSupport entity.
+func (_c *EvidenceVersionCreate) AddClaimSupports(v ...*ClaimSupport) *EvidenceVersionCreate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddClaimSupportIDs(ids...)
+}
+
 // Mutation returns the EvidenceVersionMutation object of the builder.
 func (_c *EvidenceVersionCreate) Mutation() *EvidenceVersionMutation {
 	return _c.mutation
@@ -297,7 +354,9 @@ func (_c *EvidenceVersionCreate) Mutation() *EvidenceVersionMutation {
 
 // Save creates the EvidenceVersion in the database.
 func (_c *EvidenceVersionCreate) Save(ctx context.Context) (*EvidenceVersion, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -324,7 +383,7 @@ func (_c *EvidenceVersionCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *EvidenceVersionCreate) defaults() {
+func (_c *EvidenceVersionCreate) defaults() error {
 	if _, ok := _c.mutation.Version(); !ok {
 		v := evidenceversion.DefaultVersion
 		_c.mutation.SetVersion(v)
@@ -354,9 +413,13 @@ func (_c *EvidenceVersionCreate) defaults() {
 		_c.mutation.SetLimitations(v)
 	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if evidenceversion.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized evidenceversion.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := evidenceversion.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -442,6 +505,9 @@ func (_c *EvidenceVersionCreate) check() error {
 	if _, ok := _c.mutation.CreatedAt(); !ok {
 		return &ValidationError{Name: "created_at", err: errors.New(`ent: missing required field "EvidenceVersion.created_at"`)}
 	}
+	if len(_c.mutation.SourceIDs()) == 0 {
+		return &ValidationError{Name: "source", err: errors.New(`ent: missing required edge "EvidenceVersion.source"`)}
+	}
 	return nil
 }
 
@@ -473,6 +539,7 @@ func (_c *EvidenceVersionCreate) createSpec() (*EvidenceVersion, *sqlgraph.Creat
 		_node = &EvidenceVersion{config: _c.config}
 		_spec = sqlgraph.NewCreateSpec(evidenceversion.Table, sqlgraph.NewFieldSpec(evidenceversion.FieldID, field.TypeString))
 	)
+	_spec.OnConflict = _c.conflict
 	if id, ok := _c.mutation.ID(); ok {
 		_node.ID = id
 		_spec.ID.Value = id
@@ -480,10 +547,6 @@ func (_c *EvidenceVersionCreate) createSpec() (*EvidenceVersion, *sqlgraph.Creat
 	if value, ok := _c.mutation.OrganizationID(); ok {
 		_spec.SetField(evidenceversion.FieldOrganizationID, field.TypeString, value)
 		_node.OrganizationID = value
-	}
-	if value, ok := _c.mutation.SourceID(); ok {
-		_spec.SetField(evidenceversion.FieldSourceID, field.TypeString, value)
-		_node.SourceID = value
 	}
 	if value, ok := _c.mutation.Version(); ok {
 		_spec.SetField(evidenceversion.FieldVersion, field.TypeInt64, value)
@@ -573,7 +636,928 @@ func (_c *EvidenceVersionCreate) createSpec() (*EvidenceVersion, *sqlgraph.Creat
 		_spec.SetField(evidenceversion.FieldCreatedAt, field.TypeTime, value)
 		_node.CreatedAt = value
 	}
+	if nodes := _c.mutation.SourceIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   evidenceversion.SourceTable,
+			Columns: []string{evidenceversion.SourceColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(evidencesource.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_node.SourceID = nodes[0]
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.ReleaseLinksIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   evidenceversion.ReleaseLinksTable,
+			Columns: []string{evidenceversion.ReleaseLinksColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(releaseevidence.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.ClearancesIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   evidenceversion.ClearancesTable,
+			Columns: []string{evidenceversion.ClearancesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(evidenceclearance.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.ClaimSupportsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   evidenceversion.ClaimSupportsTable,
+			Columns: []string{evidenceversion.ClaimSupportsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(claimsupport.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
 	return _node, _spec
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.EvidenceVersion.Create().
+//		SetOrganizationID(v).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.EvidenceVersionUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *EvidenceVersionCreate) OnConflict(opts ...sql.ConflictOption) *EvidenceVersionUpsertOne {
+	_c.conflict = opts
+	return &EvidenceVersionUpsertOne{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.EvidenceVersion.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *EvidenceVersionCreate) OnConflictColumns(columns ...string) *EvidenceVersionUpsertOne {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &EvidenceVersionUpsertOne{
+		create: _c,
+	}
+}
+
+type (
+	// EvidenceVersionUpsertOne is the builder for "upsert"-ing
+	//  one EvidenceVersion node.
+	EvidenceVersionUpsertOne struct {
+		create *EvidenceVersionCreate
+	}
+
+	// EvidenceVersionUpsert is the "OnConflict" setter.
+	EvidenceVersionUpsert struct {
+		*sql.UpdateSet
+	}
+)
+
+// SetSourceID sets the "source_id" field.
+func (u *EvidenceVersionUpsert) SetSourceID(v string) *EvidenceVersionUpsert {
+	u.Set(evidenceversion.FieldSourceID, v)
+	return u
+}
+
+// UpdateSourceID sets the "source_id" field to the value that was provided on create.
+func (u *EvidenceVersionUpsert) UpdateSourceID() *EvidenceVersionUpsert {
+	u.SetExcluded(evidenceversion.FieldSourceID)
+	return u
+}
+
+// SetVersion sets the "version" field.
+func (u *EvidenceVersionUpsert) SetVersion(v int64) *EvidenceVersionUpsert {
+	u.Set(evidenceversion.FieldVersion, v)
+	return u
+}
+
+// UpdateVersion sets the "version" field to the value that was provided on create.
+func (u *EvidenceVersionUpsert) UpdateVersion() *EvidenceVersionUpsert {
+	u.SetExcluded(evidenceversion.FieldVersion)
+	return u
+}
+
+// AddVersion adds v to the "version" field.
+func (u *EvidenceVersionUpsert) AddVersion(v int64) *EvidenceVersionUpsert {
+	u.Add(evidenceversion.FieldVersion, v)
+	return u
+}
+
+// SetFormat sets the "format" field.
+func (u *EvidenceVersionUpsert) SetFormat(v evidenceversion.Format) *EvidenceVersionUpsert {
+	u.Set(evidenceversion.FieldFormat, v)
+	return u
+}
+
+// UpdateFormat sets the "format" field to the value that was provided on create.
+func (u *EvidenceVersionUpsert) UpdateFormat() *EvidenceVersionUpsert {
+	u.SetExcluded(evidenceversion.FieldFormat)
+	return u
+}
+
+// SetOrigin sets the "origin" field.
+func (u *EvidenceVersionUpsert) SetOrigin(v evidenceversion.Origin) *EvidenceVersionUpsert {
+	u.Set(evidenceversion.FieldOrigin, v)
+	return u
+}
+
+// UpdateOrigin sets the "origin" field to the value that was provided on create.
+func (u *EvidenceVersionUpsert) UpdateOrigin() *EvidenceVersionUpsert {
+	u.SetExcluded(evidenceversion.FieldOrigin)
+	return u
+}
+
+// SetRawSha256 sets the "raw_sha256" field.
+func (u *EvidenceVersionUpsert) SetRawSha256(v string) *EvidenceVersionUpsert {
+	u.Set(evidenceversion.FieldRawSha256, v)
+	return u
+}
+
+// UpdateRawSha256 sets the "raw_sha256" field to the value that was provided on create.
+func (u *EvidenceVersionUpsert) UpdateRawSha256() *EvidenceVersionUpsert {
+	u.SetExcluded(evidenceversion.FieldRawSha256)
+	return u
+}
+
+// SetNormalizedSha256 sets the "normalized_sha256" field.
+func (u *EvidenceVersionUpsert) SetNormalizedSha256(v string) *EvidenceVersionUpsert {
+	u.Set(evidenceversion.FieldNormalizedSha256, v)
+	return u
+}
+
+// UpdateNormalizedSha256 sets the "normalized_sha256" field to the value that was provided on create.
+func (u *EvidenceVersionUpsert) UpdateNormalizedSha256() *EvidenceVersionUpsert {
+	u.SetExcluded(evidenceversion.FieldNormalizedSha256)
+	return u
+}
+
+// SetNormalizationVersion sets the "normalization_version" field.
+func (u *EvidenceVersionUpsert) SetNormalizationVersion(v string) *EvidenceVersionUpsert {
+	u.Set(evidenceversion.FieldNormalizationVersion, v)
+	return u
+}
+
+// UpdateNormalizationVersion sets the "normalization_version" field to the value that was provided on create.
+func (u *EvidenceVersionUpsert) UpdateNormalizationVersion() *EvidenceVersionUpsert {
+	u.SetExcluded(evidenceversion.FieldNormalizationVersion)
+	return u
+}
+
+// SetNormalizedText sets the "normalized_text" field.
+func (u *EvidenceVersionUpsert) SetNormalizedText(v string) *EvidenceVersionUpsert {
+	u.Set(evidenceversion.FieldNormalizedText, v)
+	return u
+}
+
+// UpdateNormalizedText sets the "normalized_text" field to the value that was provided on create.
+func (u *EvidenceVersionUpsert) UpdateNormalizedText() *EvidenceVersionUpsert {
+	u.SetExcluded(evidenceversion.FieldNormalizedText)
+	return u
+}
+
+// ClearNormalizedText clears the value of the "normalized_text" field.
+func (u *EvidenceVersionUpsert) ClearNormalizedText() *EvidenceVersionUpsert {
+	u.SetNull(evidenceversion.FieldNormalizedText)
+	return u
+}
+
+// SetAssetID sets the "asset_id" field.
+func (u *EvidenceVersionUpsert) SetAssetID(v string) *EvidenceVersionUpsert {
+	u.Set(evidenceversion.FieldAssetID, v)
+	return u
+}
+
+// UpdateAssetID sets the "asset_id" field to the value that was provided on create.
+func (u *EvidenceVersionUpsert) UpdateAssetID() *EvidenceVersionUpsert {
+	u.SetExcluded(evidenceversion.FieldAssetID)
+	return u
+}
+
+// ClearAssetID clears the value of the "asset_id" field.
+func (u *EvidenceVersionUpsert) ClearAssetID() *EvidenceVersionUpsert {
+	u.SetNull(evidenceversion.FieldAssetID)
+	return u
+}
+
+// SetSourceURL sets the "source_url" field.
+func (u *EvidenceVersionUpsert) SetSourceURL(v string) *EvidenceVersionUpsert {
+	u.Set(evidenceversion.FieldSourceURL, v)
+	return u
+}
+
+// UpdateSourceURL sets the "source_url" field to the value that was provided on create.
+func (u *EvidenceVersionUpsert) UpdateSourceURL() *EvidenceVersionUpsert {
+	u.SetExcluded(evidenceversion.FieldSourceURL)
+	return u
+}
+
+// ClearSourceURL clears the value of the "source_url" field.
+func (u *EvidenceVersionUpsert) ClearSourceURL() *EvidenceVersionUpsert {
+	u.SetNull(evidenceversion.FieldSourceURL)
+	return u
+}
+
+// SetProviderRevision sets the "provider_revision" field.
+func (u *EvidenceVersionUpsert) SetProviderRevision(v string) *EvidenceVersionUpsert {
+	u.Set(evidenceversion.FieldProviderRevision, v)
+	return u
+}
+
+// UpdateProviderRevision sets the "provider_revision" field to the value that was provided on create.
+func (u *EvidenceVersionUpsert) UpdateProviderRevision() *EvidenceVersionUpsert {
+	u.SetExcluded(evidenceversion.FieldProviderRevision)
+	return u
+}
+
+// SetByteLength sets the "byte_length" field.
+func (u *EvidenceVersionUpsert) SetByteLength(v int64) *EvidenceVersionUpsert {
+	u.Set(evidenceversion.FieldByteLength, v)
+	return u
+}
+
+// UpdateByteLength sets the "byte_length" field to the value that was provided on create.
+func (u *EvidenceVersionUpsert) UpdateByteLength() *EvidenceVersionUpsert {
+	u.SetExcluded(evidenceversion.FieldByteLength)
+	return u
+}
+
+// AddByteLength adds v to the "byte_length" field.
+func (u *EvidenceVersionUpsert) AddByteLength(v int64) *EvidenceVersionUpsert {
+	u.Add(evidenceversion.FieldByteLength, v)
+	return u
+}
+
+// SetImageWidth sets the "image_width" field.
+func (u *EvidenceVersionUpsert) SetImageWidth(v int) *EvidenceVersionUpsert {
+	u.Set(evidenceversion.FieldImageWidth, v)
+	return u
+}
+
+// UpdateImageWidth sets the "image_width" field to the value that was provided on create.
+func (u *EvidenceVersionUpsert) UpdateImageWidth() *EvidenceVersionUpsert {
+	u.SetExcluded(evidenceversion.FieldImageWidth)
+	return u
+}
+
+// AddImageWidth adds v to the "image_width" field.
+func (u *EvidenceVersionUpsert) AddImageWidth(v int) *EvidenceVersionUpsert {
+	u.Add(evidenceversion.FieldImageWidth, v)
+	return u
+}
+
+// SetImageHeight sets the "image_height" field.
+func (u *EvidenceVersionUpsert) SetImageHeight(v int) *EvidenceVersionUpsert {
+	u.Set(evidenceversion.FieldImageHeight, v)
+	return u
+}
+
+// UpdateImageHeight sets the "image_height" field to the value that was provided on create.
+func (u *EvidenceVersionUpsert) UpdateImageHeight() *EvidenceVersionUpsert {
+	u.SetExcluded(evidenceversion.FieldImageHeight)
+	return u
+}
+
+// AddImageHeight adds v to the "image_height" field.
+func (u *EvidenceVersionUpsert) AddImageHeight(v int) *EvidenceVersionUpsert {
+	u.Add(evidenceversion.FieldImageHeight, v)
+	return u
+}
+
+// SetRedactionAssetID sets the "redaction_asset_id" field.
+func (u *EvidenceVersionUpsert) SetRedactionAssetID(v string) *EvidenceVersionUpsert {
+	u.Set(evidenceversion.FieldRedactionAssetID, v)
+	return u
+}
+
+// UpdateRedactionAssetID sets the "redaction_asset_id" field to the value that was provided on create.
+func (u *EvidenceVersionUpsert) UpdateRedactionAssetID() *EvidenceVersionUpsert {
+	u.SetExcluded(evidenceversion.FieldRedactionAssetID)
+	return u
+}
+
+// ClearRedactionAssetID clears the value of the "redaction_asset_id" field.
+func (u *EvidenceVersionUpsert) ClearRedactionAssetID() *EvidenceVersionUpsert {
+	u.SetNull(evidenceversion.FieldRedactionAssetID)
+	return u
+}
+
+// SetObservedAt sets the "observed_at" field.
+func (u *EvidenceVersionUpsert) SetObservedAt(v time.Time) *EvidenceVersionUpsert {
+	u.Set(evidenceversion.FieldObservedAt, v)
+	return u
+}
+
+// UpdateObservedAt sets the "observed_at" field to the value that was provided on create.
+func (u *EvidenceVersionUpsert) UpdateObservedAt() *EvidenceVersionUpsert {
+	u.SetExcluded(evidenceversion.FieldObservedAt)
+	return u
+}
+
+// SetAuthorID sets the "author_id" field.
+func (u *EvidenceVersionUpsert) SetAuthorID(v string) *EvidenceVersionUpsert {
+	u.Set(evidenceversion.FieldAuthorID, v)
+	return u
+}
+
+// UpdateAuthorID sets the "author_id" field to the value that was provided on create.
+func (u *EvidenceVersionUpsert) UpdateAuthorID() *EvidenceVersionUpsert {
+	u.SetExcluded(evidenceversion.FieldAuthorID)
+	return u
+}
+
+// SetConfirmedByUserID sets the "confirmed_by_user_id" field.
+func (u *EvidenceVersionUpsert) SetConfirmedByUserID(v string) *EvidenceVersionUpsert {
+	u.Set(evidenceversion.FieldConfirmedByUserID, v)
+	return u
+}
+
+// UpdateConfirmedByUserID sets the "confirmed_by_user_id" field to the value that was provided on create.
+func (u *EvidenceVersionUpsert) UpdateConfirmedByUserID() *EvidenceVersionUpsert {
+	u.SetExcluded(evidenceversion.FieldConfirmedByUserID)
+	return u
+}
+
+// ClearConfirmedByUserID clears the value of the "confirmed_by_user_id" field.
+func (u *EvidenceVersionUpsert) ClearConfirmedByUserID() *EvidenceVersionUpsert {
+	u.SetNull(evidenceversion.FieldConfirmedByUserID)
+	return u
+}
+
+// SetConfirmedAt sets the "confirmed_at" field.
+func (u *EvidenceVersionUpsert) SetConfirmedAt(v time.Time) *EvidenceVersionUpsert {
+	u.Set(evidenceversion.FieldConfirmedAt, v)
+	return u
+}
+
+// UpdateConfirmedAt sets the "confirmed_at" field to the value that was provided on create.
+func (u *EvidenceVersionUpsert) UpdateConfirmedAt() *EvidenceVersionUpsert {
+	u.SetExcluded(evidenceversion.FieldConfirmedAt)
+	return u
+}
+
+// ClearConfirmedAt clears the value of the "confirmed_at" field.
+func (u *EvidenceVersionUpsert) ClearConfirmedAt() *EvidenceVersionUpsert {
+	u.SetNull(evidenceversion.FieldConfirmedAt)
+	return u
+}
+
+// SetAttestationScope sets the "attestation_scope" field.
+func (u *EvidenceVersionUpsert) SetAttestationScope(v string) *EvidenceVersionUpsert {
+	u.Set(evidenceversion.FieldAttestationScope, v)
+	return u
+}
+
+// UpdateAttestationScope sets the "attestation_scope" field to the value that was provided on create.
+func (u *EvidenceVersionUpsert) UpdateAttestationScope() *EvidenceVersionUpsert {
+	u.SetExcluded(evidenceversion.FieldAttestationScope)
+	return u
+}
+
+// SetLimitations sets the "limitations" field.
+func (u *EvidenceVersionUpsert) SetLimitations(v string) *EvidenceVersionUpsert {
+	u.Set(evidenceversion.FieldLimitations, v)
+	return u
+}
+
+// UpdateLimitations sets the "limitations" field to the value that was provided on create.
+func (u *EvidenceVersionUpsert) UpdateLimitations() *EvidenceVersionUpsert {
+	u.SetExcluded(evidenceversion.FieldLimitations)
+	return u
+}
+
+// SetTombstonedAt sets the "tombstoned_at" field.
+func (u *EvidenceVersionUpsert) SetTombstonedAt(v time.Time) *EvidenceVersionUpsert {
+	u.Set(evidenceversion.FieldTombstonedAt, v)
+	return u
+}
+
+// UpdateTombstonedAt sets the "tombstoned_at" field to the value that was provided on create.
+func (u *EvidenceVersionUpsert) UpdateTombstonedAt() *EvidenceVersionUpsert {
+	u.SetExcluded(evidenceversion.FieldTombstonedAt)
+	return u
+}
+
+// ClearTombstonedAt clears the value of the "tombstoned_at" field.
+func (u *EvidenceVersionUpsert) ClearTombstonedAt() *EvidenceVersionUpsert {
+	u.SetNull(evidenceversion.FieldTombstonedAt)
+	return u
+}
+
+// UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
+// Using this option is equivalent to using:
+//
+//	client.EvidenceVersion.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(evidenceversion.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *EvidenceVersionUpsertOne) UpdateNewValues() *EvidenceVersionUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		if _, exists := u.create.mutation.ID(); exists {
+			s.SetIgnore(evidenceversion.FieldID)
+		}
+		if _, exists := u.create.mutation.OrganizationID(); exists {
+			s.SetIgnore(evidenceversion.FieldOrganizationID)
+		}
+		if _, exists := u.create.mutation.CreatedAt(); exists {
+			s.SetIgnore(evidenceversion.FieldCreatedAt)
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.EvidenceVersion.Create().
+//	    OnConflict(sql.ResolveWithIgnore()).
+//	    Exec(ctx)
+func (u *EvidenceVersionUpsertOne) Ignore() *EvidenceVersionUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *EvidenceVersionUpsertOne) DoNothing() *EvidenceVersionUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the EvidenceVersionCreate.OnConflict
+// documentation for more info.
+func (u *EvidenceVersionUpsertOne) Update(set func(*EvidenceVersionUpsert)) *EvidenceVersionUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&EvidenceVersionUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetSourceID sets the "source_id" field.
+func (u *EvidenceVersionUpsertOne) SetSourceID(v string) *EvidenceVersionUpsertOne {
+	return u.Update(func(s *EvidenceVersionUpsert) {
+		s.SetSourceID(v)
+	})
+}
+
+// UpdateSourceID sets the "source_id" field to the value that was provided on create.
+func (u *EvidenceVersionUpsertOne) UpdateSourceID() *EvidenceVersionUpsertOne {
+	return u.Update(func(s *EvidenceVersionUpsert) {
+		s.UpdateSourceID()
+	})
+}
+
+// SetVersion sets the "version" field.
+func (u *EvidenceVersionUpsertOne) SetVersion(v int64) *EvidenceVersionUpsertOne {
+	return u.Update(func(s *EvidenceVersionUpsert) {
+		s.SetVersion(v)
+	})
+}
+
+// AddVersion adds v to the "version" field.
+func (u *EvidenceVersionUpsertOne) AddVersion(v int64) *EvidenceVersionUpsertOne {
+	return u.Update(func(s *EvidenceVersionUpsert) {
+		s.AddVersion(v)
+	})
+}
+
+// UpdateVersion sets the "version" field to the value that was provided on create.
+func (u *EvidenceVersionUpsertOne) UpdateVersion() *EvidenceVersionUpsertOne {
+	return u.Update(func(s *EvidenceVersionUpsert) {
+		s.UpdateVersion()
+	})
+}
+
+// SetFormat sets the "format" field.
+func (u *EvidenceVersionUpsertOne) SetFormat(v evidenceversion.Format) *EvidenceVersionUpsertOne {
+	return u.Update(func(s *EvidenceVersionUpsert) {
+		s.SetFormat(v)
+	})
+}
+
+// UpdateFormat sets the "format" field to the value that was provided on create.
+func (u *EvidenceVersionUpsertOne) UpdateFormat() *EvidenceVersionUpsertOne {
+	return u.Update(func(s *EvidenceVersionUpsert) {
+		s.UpdateFormat()
+	})
+}
+
+// SetOrigin sets the "origin" field.
+func (u *EvidenceVersionUpsertOne) SetOrigin(v evidenceversion.Origin) *EvidenceVersionUpsertOne {
+	return u.Update(func(s *EvidenceVersionUpsert) {
+		s.SetOrigin(v)
+	})
+}
+
+// UpdateOrigin sets the "origin" field to the value that was provided on create.
+func (u *EvidenceVersionUpsertOne) UpdateOrigin() *EvidenceVersionUpsertOne {
+	return u.Update(func(s *EvidenceVersionUpsert) {
+		s.UpdateOrigin()
+	})
+}
+
+// SetRawSha256 sets the "raw_sha256" field.
+func (u *EvidenceVersionUpsertOne) SetRawSha256(v string) *EvidenceVersionUpsertOne {
+	return u.Update(func(s *EvidenceVersionUpsert) {
+		s.SetRawSha256(v)
+	})
+}
+
+// UpdateRawSha256 sets the "raw_sha256" field to the value that was provided on create.
+func (u *EvidenceVersionUpsertOne) UpdateRawSha256() *EvidenceVersionUpsertOne {
+	return u.Update(func(s *EvidenceVersionUpsert) {
+		s.UpdateRawSha256()
+	})
+}
+
+// SetNormalizedSha256 sets the "normalized_sha256" field.
+func (u *EvidenceVersionUpsertOne) SetNormalizedSha256(v string) *EvidenceVersionUpsertOne {
+	return u.Update(func(s *EvidenceVersionUpsert) {
+		s.SetNormalizedSha256(v)
+	})
+}
+
+// UpdateNormalizedSha256 sets the "normalized_sha256" field to the value that was provided on create.
+func (u *EvidenceVersionUpsertOne) UpdateNormalizedSha256() *EvidenceVersionUpsertOne {
+	return u.Update(func(s *EvidenceVersionUpsert) {
+		s.UpdateNormalizedSha256()
+	})
+}
+
+// SetNormalizationVersion sets the "normalization_version" field.
+func (u *EvidenceVersionUpsertOne) SetNormalizationVersion(v string) *EvidenceVersionUpsertOne {
+	return u.Update(func(s *EvidenceVersionUpsert) {
+		s.SetNormalizationVersion(v)
+	})
+}
+
+// UpdateNormalizationVersion sets the "normalization_version" field to the value that was provided on create.
+func (u *EvidenceVersionUpsertOne) UpdateNormalizationVersion() *EvidenceVersionUpsertOne {
+	return u.Update(func(s *EvidenceVersionUpsert) {
+		s.UpdateNormalizationVersion()
+	})
+}
+
+// SetNormalizedText sets the "normalized_text" field.
+func (u *EvidenceVersionUpsertOne) SetNormalizedText(v string) *EvidenceVersionUpsertOne {
+	return u.Update(func(s *EvidenceVersionUpsert) {
+		s.SetNormalizedText(v)
+	})
+}
+
+// UpdateNormalizedText sets the "normalized_text" field to the value that was provided on create.
+func (u *EvidenceVersionUpsertOne) UpdateNormalizedText() *EvidenceVersionUpsertOne {
+	return u.Update(func(s *EvidenceVersionUpsert) {
+		s.UpdateNormalizedText()
+	})
+}
+
+// ClearNormalizedText clears the value of the "normalized_text" field.
+func (u *EvidenceVersionUpsertOne) ClearNormalizedText() *EvidenceVersionUpsertOne {
+	return u.Update(func(s *EvidenceVersionUpsert) {
+		s.ClearNormalizedText()
+	})
+}
+
+// SetAssetID sets the "asset_id" field.
+func (u *EvidenceVersionUpsertOne) SetAssetID(v string) *EvidenceVersionUpsertOne {
+	return u.Update(func(s *EvidenceVersionUpsert) {
+		s.SetAssetID(v)
+	})
+}
+
+// UpdateAssetID sets the "asset_id" field to the value that was provided on create.
+func (u *EvidenceVersionUpsertOne) UpdateAssetID() *EvidenceVersionUpsertOne {
+	return u.Update(func(s *EvidenceVersionUpsert) {
+		s.UpdateAssetID()
+	})
+}
+
+// ClearAssetID clears the value of the "asset_id" field.
+func (u *EvidenceVersionUpsertOne) ClearAssetID() *EvidenceVersionUpsertOne {
+	return u.Update(func(s *EvidenceVersionUpsert) {
+		s.ClearAssetID()
+	})
+}
+
+// SetSourceURL sets the "source_url" field.
+func (u *EvidenceVersionUpsertOne) SetSourceURL(v string) *EvidenceVersionUpsertOne {
+	return u.Update(func(s *EvidenceVersionUpsert) {
+		s.SetSourceURL(v)
+	})
+}
+
+// UpdateSourceURL sets the "source_url" field to the value that was provided on create.
+func (u *EvidenceVersionUpsertOne) UpdateSourceURL() *EvidenceVersionUpsertOne {
+	return u.Update(func(s *EvidenceVersionUpsert) {
+		s.UpdateSourceURL()
+	})
+}
+
+// ClearSourceURL clears the value of the "source_url" field.
+func (u *EvidenceVersionUpsertOne) ClearSourceURL() *EvidenceVersionUpsertOne {
+	return u.Update(func(s *EvidenceVersionUpsert) {
+		s.ClearSourceURL()
+	})
+}
+
+// SetProviderRevision sets the "provider_revision" field.
+func (u *EvidenceVersionUpsertOne) SetProviderRevision(v string) *EvidenceVersionUpsertOne {
+	return u.Update(func(s *EvidenceVersionUpsert) {
+		s.SetProviderRevision(v)
+	})
+}
+
+// UpdateProviderRevision sets the "provider_revision" field to the value that was provided on create.
+func (u *EvidenceVersionUpsertOne) UpdateProviderRevision() *EvidenceVersionUpsertOne {
+	return u.Update(func(s *EvidenceVersionUpsert) {
+		s.UpdateProviderRevision()
+	})
+}
+
+// SetByteLength sets the "byte_length" field.
+func (u *EvidenceVersionUpsertOne) SetByteLength(v int64) *EvidenceVersionUpsertOne {
+	return u.Update(func(s *EvidenceVersionUpsert) {
+		s.SetByteLength(v)
+	})
+}
+
+// AddByteLength adds v to the "byte_length" field.
+func (u *EvidenceVersionUpsertOne) AddByteLength(v int64) *EvidenceVersionUpsertOne {
+	return u.Update(func(s *EvidenceVersionUpsert) {
+		s.AddByteLength(v)
+	})
+}
+
+// UpdateByteLength sets the "byte_length" field to the value that was provided on create.
+func (u *EvidenceVersionUpsertOne) UpdateByteLength() *EvidenceVersionUpsertOne {
+	return u.Update(func(s *EvidenceVersionUpsert) {
+		s.UpdateByteLength()
+	})
+}
+
+// SetImageWidth sets the "image_width" field.
+func (u *EvidenceVersionUpsertOne) SetImageWidth(v int) *EvidenceVersionUpsertOne {
+	return u.Update(func(s *EvidenceVersionUpsert) {
+		s.SetImageWidth(v)
+	})
+}
+
+// AddImageWidth adds v to the "image_width" field.
+func (u *EvidenceVersionUpsertOne) AddImageWidth(v int) *EvidenceVersionUpsertOne {
+	return u.Update(func(s *EvidenceVersionUpsert) {
+		s.AddImageWidth(v)
+	})
+}
+
+// UpdateImageWidth sets the "image_width" field to the value that was provided on create.
+func (u *EvidenceVersionUpsertOne) UpdateImageWidth() *EvidenceVersionUpsertOne {
+	return u.Update(func(s *EvidenceVersionUpsert) {
+		s.UpdateImageWidth()
+	})
+}
+
+// SetImageHeight sets the "image_height" field.
+func (u *EvidenceVersionUpsertOne) SetImageHeight(v int) *EvidenceVersionUpsertOne {
+	return u.Update(func(s *EvidenceVersionUpsert) {
+		s.SetImageHeight(v)
+	})
+}
+
+// AddImageHeight adds v to the "image_height" field.
+func (u *EvidenceVersionUpsertOne) AddImageHeight(v int) *EvidenceVersionUpsertOne {
+	return u.Update(func(s *EvidenceVersionUpsert) {
+		s.AddImageHeight(v)
+	})
+}
+
+// UpdateImageHeight sets the "image_height" field to the value that was provided on create.
+func (u *EvidenceVersionUpsertOne) UpdateImageHeight() *EvidenceVersionUpsertOne {
+	return u.Update(func(s *EvidenceVersionUpsert) {
+		s.UpdateImageHeight()
+	})
+}
+
+// SetRedactionAssetID sets the "redaction_asset_id" field.
+func (u *EvidenceVersionUpsertOne) SetRedactionAssetID(v string) *EvidenceVersionUpsertOne {
+	return u.Update(func(s *EvidenceVersionUpsert) {
+		s.SetRedactionAssetID(v)
+	})
+}
+
+// UpdateRedactionAssetID sets the "redaction_asset_id" field to the value that was provided on create.
+func (u *EvidenceVersionUpsertOne) UpdateRedactionAssetID() *EvidenceVersionUpsertOne {
+	return u.Update(func(s *EvidenceVersionUpsert) {
+		s.UpdateRedactionAssetID()
+	})
+}
+
+// ClearRedactionAssetID clears the value of the "redaction_asset_id" field.
+func (u *EvidenceVersionUpsertOne) ClearRedactionAssetID() *EvidenceVersionUpsertOne {
+	return u.Update(func(s *EvidenceVersionUpsert) {
+		s.ClearRedactionAssetID()
+	})
+}
+
+// SetObservedAt sets the "observed_at" field.
+func (u *EvidenceVersionUpsertOne) SetObservedAt(v time.Time) *EvidenceVersionUpsertOne {
+	return u.Update(func(s *EvidenceVersionUpsert) {
+		s.SetObservedAt(v)
+	})
+}
+
+// UpdateObservedAt sets the "observed_at" field to the value that was provided on create.
+func (u *EvidenceVersionUpsertOne) UpdateObservedAt() *EvidenceVersionUpsertOne {
+	return u.Update(func(s *EvidenceVersionUpsert) {
+		s.UpdateObservedAt()
+	})
+}
+
+// SetAuthorID sets the "author_id" field.
+func (u *EvidenceVersionUpsertOne) SetAuthorID(v string) *EvidenceVersionUpsertOne {
+	return u.Update(func(s *EvidenceVersionUpsert) {
+		s.SetAuthorID(v)
+	})
+}
+
+// UpdateAuthorID sets the "author_id" field to the value that was provided on create.
+func (u *EvidenceVersionUpsertOne) UpdateAuthorID() *EvidenceVersionUpsertOne {
+	return u.Update(func(s *EvidenceVersionUpsert) {
+		s.UpdateAuthorID()
+	})
+}
+
+// SetConfirmedByUserID sets the "confirmed_by_user_id" field.
+func (u *EvidenceVersionUpsertOne) SetConfirmedByUserID(v string) *EvidenceVersionUpsertOne {
+	return u.Update(func(s *EvidenceVersionUpsert) {
+		s.SetConfirmedByUserID(v)
+	})
+}
+
+// UpdateConfirmedByUserID sets the "confirmed_by_user_id" field to the value that was provided on create.
+func (u *EvidenceVersionUpsertOne) UpdateConfirmedByUserID() *EvidenceVersionUpsertOne {
+	return u.Update(func(s *EvidenceVersionUpsert) {
+		s.UpdateConfirmedByUserID()
+	})
+}
+
+// ClearConfirmedByUserID clears the value of the "confirmed_by_user_id" field.
+func (u *EvidenceVersionUpsertOne) ClearConfirmedByUserID() *EvidenceVersionUpsertOne {
+	return u.Update(func(s *EvidenceVersionUpsert) {
+		s.ClearConfirmedByUserID()
+	})
+}
+
+// SetConfirmedAt sets the "confirmed_at" field.
+func (u *EvidenceVersionUpsertOne) SetConfirmedAt(v time.Time) *EvidenceVersionUpsertOne {
+	return u.Update(func(s *EvidenceVersionUpsert) {
+		s.SetConfirmedAt(v)
+	})
+}
+
+// UpdateConfirmedAt sets the "confirmed_at" field to the value that was provided on create.
+func (u *EvidenceVersionUpsertOne) UpdateConfirmedAt() *EvidenceVersionUpsertOne {
+	return u.Update(func(s *EvidenceVersionUpsert) {
+		s.UpdateConfirmedAt()
+	})
+}
+
+// ClearConfirmedAt clears the value of the "confirmed_at" field.
+func (u *EvidenceVersionUpsertOne) ClearConfirmedAt() *EvidenceVersionUpsertOne {
+	return u.Update(func(s *EvidenceVersionUpsert) {
+		s.ClearConfirmedAt()
+	})
+}
+
+// SetAttestationScope sets the "attestation_scope" field.
+func (u *EvidenceVersionUpsertOne) SetAttestationScope(v string) *EvidenceVersionUpsertOne {
+	return u.Update(func(s *EvidenceVersionUpsert) {
+		s.SetAttestationScope(v)
+	})
+}
+
+// UpdateAttestationScope sets the "attestation_scope" field to the value that was provided on create.
+func (u *EvidenceVersionUpsertOne) UpdateAttestationScope() *EvidenceVersionUpsertOne {
+	return u.Update(func(s *EvidenceVersionUpsert) {
+		s.UpdateAttestationScope()
+	})
+}
+
+// SetLimitations sets the "limitations" field.
+func (u *EvidenceVersionUpsertOne) SetLimitations(v string) *EvidenceVersionUpsertOne {
+	return u.Update(func(s *EvidenceVersionUpsert) {
+		s.SetLimitations(v)
+	})
+}
+
+// UpdateLimitations sets the "limitations" field to the value that was provided on create.
+func (u *EvidenceVersionUpsertOne) UpdateLimitations() *EvidenceVersionUpsertOne {
+	return u.Update(func(s *EvidenceVersionUpsert) {
+		s.UpdateLimitations()
+	})
+}
+
+// SetTombstonedAt sets the "tombstoned_at" field.
+func (u *EvidenceVersionUpsertOne) SetTombstonedAt(v time.Time) *EvidenceVersionUpsertOne {
+	return u.Update(func(s *EvidenceVersionUpsert) {
+		s.SetTombstonedAt(v)
+	})
+}
+
+// UpdateTombstonedAt sets the "tombstoned_at" field to the value that was provided on create.
+func (u *EvidenceVersionUpsertOne) UpdateTombstonedAt() *EvidenceVersionUpsertOne {
+	return u.Update(func(s *EvidenceVersionUpsert) {
+		s.UpdateTombstonedAt()
+	})
+}
+
+// ClearTombstonedAt clears the value of the "tombstoned_at" field.
+func (u *EvidenceVersionUpsertOne) ClearTombstonedAt() *EvidenceVersionUpsertOne {
+	return u.Update(func(s *EvidenceVersionUpsert) {
+		s.ClearTombstonedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *EvidenceVersionUpsertOne) Exec(ctx context.Context) error {
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for EvidenceVersionCreate.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *EvidenceVersionUpsertOne) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// Exec executes the UPSERT query and returns the inserted/updated ID.
+func (u *EvidenceVersionUpsertOne) ID(ctx context.Context) (id string, err error) {
+	if u.create.driver.Dialect() == dialect.MySQL {
+		// In case of "ON CONFLICT", there is no way to get back non-numeric ID
+		// fields from the database since MySQL does not support the RETURNING clause.
+		return id, errors.New("ent: EvidenceVersionUpsertOne.ID is not supported by MySQL driver. Use EvidenceVersionUpsertOne.Exec instead")
+	}
+	node, err := u.create.Save(ctx)
+	if err != nil {
+		return id, err
+	}
+	return node.ID, nil
+}
+
+// IDX is like ID, but panics if an error occurs.
+func (u *EvidenceVersionUpsertOne) IDX(ctx context.Context) string {
+	id, err := u.ID(ctx)
+	if err != nil {
+		panic(err)
+	}
+	return id
 }
 
 // EvidenceVersionCreateBulk is the builder for creating many EvidenceVersion entities in bulk.
@@ -581,6 +1565,7 @@ type EvidenceVersionCreateBulk struct {
 	config
 	err      error
 	builders []*EvidenceVersionCreate
+	conflict []sql.ConflictOption
 }
 
 // Save creates the EvidenceVersion entities in the database.
@@ -610,6 +1595,7 @@ func (_c *EvidenceVersionCreateBulk) Save(ctx context.Context) ([]*EvidenceVersi
 					_, err = mutators[i+1].Mutate(root, _c.builders[i+1].mutation)
 				} else {
 					spec := &sqlgraph.BatchCreateSpec{Nodes: specs}
+					spec.OnConflict = _c.conflict
 					// Invoke the actual operation on the latest mutation in the chain.
 					if err = sqlgraph.BatchCreate(ctx, _c.driver, spec); err != nil {
 						if sqlgraph.IsConstraintError(err) {
@@ -656,6 +1642,511 @@ func (_c *EvidenceVersionCreateBulk) Exec(ctx context.Context) error {
 // ExecX is like Exec, but panics if an error occurs.
 func (_c *EvidenceVersionCreateBulk) ExecX(ctx context.Context) {
 	if err := _c.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.EvidenceVersion.CreateBulk(builders...).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.EvidenceVersionUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *EvidenceVersionCreateBulk) OnConflict(opts ...sql.ConflictOption) *EvidenceVersionUpsertBulk {
+	_c.conflict = opts
+	return &EvidenceVersionUpsertBulk{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.EvidenceVersion.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *EvidenceVersionCreateBulk) OnConflictColumns(columns ...string) *EvidenceVersionUpsertBulk {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &EvidenceVersionUpsertBulk{
+		create: _c,
+	}
+}
+
+// EvidenceVersionUpsertBulk is the builder for "upsert"-ing
+// a bulk of EvidenceVersion nodes.
+type EvidenceVersionUpsertBulk struct {
+	create *EvidenceVersionCreateBulk
+}
+
+// UpdateNewValues updates the mutable fields using the new values that
+// were set on create. Using this option is equivalent to using:
+//
+//	client.EvidenceVersion.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(evidenceversion.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *EvidenceVersionUpsertBulk) UpdateNewValues() *EvidenceVersionUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		for _, b := range u.create.builders {
+			if _, exists := b.mutation.ID(); exists {
+				s.SetIgnore(evidenceversion.FieldID)
+			}
+			if _, exists := b.mutation.OrganizationID(); exists {
+				s.SetIgnore(evidenceversion.FieldOrganizationID)
+			}
+			if _, exists := b.mutation.CreatedAt(); exists {
+				s.SetIgnore(evidenceversion.FieldCreatedAt)
+			}
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.EvidenceVersion.Create().
+//		OnConflict(sql.ResolveWithIgnore()).
+//		Exec(ctx)
+func (u *EvidenceVersionUpsertBulk) Ignore() *EvidenceVersionUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *EvidenceVersionUpsertBulk) DoNothing() *EvidenceVersionUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the EvidenceVersionCreateBulk.OnConflict
+// documentation for more info.
+func (u *EvidenceVersionUpsertBulk) Update(set func(*EvidenceVersionUpsert)) *EvidenceVersionUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&EvidenceVersionUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetSourceID sets the "source_id" field.
+func (u *EvidenceVersionUpsertBulk) SetSourceID(v string) *EvidenceVersionUpsertBulk {
+	return u.Update(func(s *EvidenceVersionUpsert) {
+		s.SetSourceID(v)
+	})
+}
+
+// UpdateSourceID sets the "source_id" field to the value that was provided on create.
+func (u *EvidenceVersionUpsertBulk) UpdateSourceID() *EvidenceVersionUpsertBulk {
+	return u.Update(func(s *EvidenceVersionUpsert) {
+		s.UpdateSourceID()
+	})
+}
+
+// SetVersion sets the "version" field.
+func (u *EvidenceVersionUpsertBulk) SetVersion(v int64) *EvidenceVersionUpsertBulk {
+	return u.Update(func(s *EvidenceVersionUpsert) {
+		s.SetVersion(v)
+	})
+}
+
+// AddVersion adds v to the "version" field.
+func (u *EvidenceVersionUpsertBulk) AddVersion(v int64) *EvidenceVersionUpsertBulk {
+	return u.Update(func(s *EvidenceVersionUpsert) {
+		s.AddVersion(v)
+	})
+}
+
+// UpdateVersion sets the "version" field to the value that was provided on create.
+func (u *EvidenceVersionUpsertBulk) UpdateVersion() *EvidenceVersionUpsertBulk {
+	return u.Update(func(s *EvidenceVersionUpsert) {
+		s.UpdateVersion()
+	})
+}
+
+// SetFormat sets the "format" field.
+func (u *EvidenceVersionUpsertBulk) SetFormat(v evidenceversion.Format) *EvidenceVersionUpsertBulk {
+	return u.Update(func(s *EvidenceVersionUpsert) {
+		s.SetFormat(v)
+	})
+}
+
+// UpdateFormat sets the "format" field to the value that was provided on create.
+func (u *EvidenceVersionUpsertBulk) UpdateFormat() *EvidenceVersionUpsertBulk {
+	return u.Update(func(s *EvidenceVersionUpsert) {
+		s.UpdateFormat()
+	})
+}
+
+// SetOrigin sets the "origin" field.
+func (u *EvidenceVersionUpsertBulk) SetOrigin(v evidenceversion.Origin) *EvidenceVersionUpsertBulk {
+	return u.Update(func(s *EvidenceVersionUpsert) {
+		s.SetOrigin(v)
+	})
+}
+
+// UpdateOrigin sets the "origin" field to the value that was provided on create.
+func (u *EvidenceVersionUpsertBulk) UpdateOrigin() *EvidenceVersionUpsertBulk {
+	return u.Update(func(s *EvidenceVersionUpsert) {
+		s.UpdateOrigin()
+	})
+}
+
+// SetRawSha256 sets the "raw_sha256" field.
+func (u *EvidenceVersionUpsertBulk) SetRawSha256(v string) *EvidenceVersionUpsertBulk {
+	return u.Update(func(s *EvidenceVersionUpsert) {
+		s.SetRawSha256(v)
+	})
+}
+
+// UpdateRawSha256 sets the "raw_sha256" field to the value that was provided on create.
+func (u *EvidenceVersionUpsertBulk) UpdateRawSha256() *EvidenceVersionUpsertBulk {
+	return u.Update(func(s *EvidenceVersionUpsert) {
+		s.UpdateRawSha256()
+	})
+}
+
+// SetNormalizedSha256 sets the "normalized_sha256" field.
+func (u *EvidenceVersionUpsertBulk) SetNormalizedSha256(v string) *EvidenceVersionUpsertBulk {
+	return u.Update(func(s *EvidenceVersionUpsert) {
+		s.SetNormalizedSha256(v)
+	})
+}
+
+// UpdateNormalizedSha256 sets the "normalized_sha256" field to the value that was provided on create.
+func (u *EvidenceVersionUpsertBulk) UpdateNormalizedSha256() *EvidenceVersionUpsertBulk {
+	return u.Update(func(s *EvidenceVersionUpsert) {
+		s.UpdateNormalizedSha256()
+	})
+}
+
+// SetNormalizationVersion sets the "normalization_version" field.
+func (u *EvidenceVersionUpsertBulk) SetNormalizationVersion(v string) *EvidenceVersionUpsertBulk {
+	return u.Update(func(s *EvidenceVersionUpsert) {
+		s.SetNormalizationVersion(v)
+	})
+}
+
+// UpdateNormalizationVersion sets the "normalization_version" field to the value that was provided on create.
+func (u *EvidenceVersionUpsertBulk) UpdateNormalizationVersion() *EvidenceVersionUpsertBulk {
+	return u.Update(func(s *EvidenceVersionUpsert) {
+		s.UpdateNormalizationVersion()
+	})
+}
+
+// SetNormalizedText sets the "normalized_text" field.
+func (u *EvidenceVersionUpsertBulk) SetNormalizedText(v string) *EvidenceVersionUpsertBulk {
+	return u.Update(func(s *EvidenceVersionUpsert) {
+		s.SetNormalizedText(v)
+	})
+}
+
+// UpdateNormalizedText sets the "normalized_text" field to the value that was provided on create.
+func (u *EvidenceVersionUpsertBulk) UpdateNormalizedText() *EvidenceVersionUpsertBulk {
+	return u.Update(func(s *EvidenceVersionUpsert) {
+		s.UpdateNormalizedText()
+	})
+}
+
+// ClearNormalizedText clears the value of the "normalized_text" field.
+func (u *EvidenceVersionUpsertBulk) ClearNormalizedText() *EvidenceVersionUpsertBulk {
+	return u.Update(func(s *EvidenceVersionUpsert) {
+		s.ClearNormalizedText()
+	})
+}
+
+// SetAssetID sets the "asset_id" field.
+func (u *EvidenceVersionUpsertBulk) SetAssetID(v string) *EvidenceVersionUpsertBulk {
+	return u.Update(func(s *EvidenceVersionUpsert) {
+		s.SetAssetID(v)
+	})
+}
+
+// UpdateAssetID sets the "asset_id" field to the value that was provided on create.
+func (u *EvidenceVersionUpsertBulk) UpdateAssetID() *EvidenceVersionUpsertBulk {
+	return u.Update(func(s *EvidenceVersionUpsert) {
+		s.UpdateAssetID()
+	})
+}
+
+// ClearAssetID clears the value of the "asset_id" field.
+func (u *EvidenceVersionUpsertBulk) ClearAssetID() *EvidenceVersionUpsertBulk {
+	return u.Update(func(s *EvidenceVersionUpsert) {
+		s.ClearAssetID()
+	})
+}
+
+// SetSourceURL sets the "source_url" field.
+func (u *EvidenceVersionUpsertBulk) SetSourceURL(v string) *EvidenceVersionUpsertBulk {
+	return u.Update(func(s *EvidenceVersionUpsert) {
+		s.SetSourceURL(v)
+	})
+}
+
+// UpdateSourceURL sets the "source_url" field to the value that was provided on create.
+func (u *EvidenceVersionUpsertBulk) UpdateSourceURL() *EvidenceVersionUpsertBulk {
+	return u.Update(func(s *EvidenceVersionUpsert) {
+		s.UpdateSourceURL()
+	})
+}
+
+// ClearSourceURL clears the value of the "source_url" field.
+func (u *EvidenceVersionUpsertBulk) ClearSourceURL() *EvidenceVersionUpsertBulk {
+	return u.Update(func(s *EvidenceVersionUpsert) {
+		s.ClearSourceURL()
+	})
+}
+
+// SetProviderRevision sets the "provider_revision" field.
+func (u *EvidenceVersionUpsertBulk) SetProviderRevision(v string) *EvidenceVersionUpsertBulk {
+	return u.Update(func(s *EvidenceVersionUpsert) {
+		s.SetProviderRevision(v)
+	})
+}
+
+// UpdateProviderRevision sets the "provider_revision" field to the value that was provided on create.
+func (u *EvidenceVersionUpsertBulk) UpdateProviderRevision() *EvidenceVersionUpsertBulk {
+	return u.Update(func(s *EvidenceVersionUpsert) {
+		s.UpdateProviderRevision()
+	})
+}
+
+// SetByteLength sets the "byte_length" field.
+func (u *EvidenceVersionUpsertBulk) SetByteLength(v int64) *EvidenceVersionUpsertBulk {
+	return u.Update(func(s *EvidenceVersionUpsert) {
+		s.SetByteLength(v)
+	})
+}
+
+// AddByteLength adds v to the "byte_length" field.
+func (u *EvidenceVersionUpsertBulk) AddByteLength(v int64) *EvidenceVersionUpsertBulk {
+	return u.Update(func(s *EvidenceVersionUpsert) {
+		s.AddByteLength(v)
+	})
+}
+
+// UpdateByteLength sets the "byte_length" field to the value that was provided on create.
+func (u *EvidenceVersionUpsertBulk) UpdateByteLength() *EvidenceVersionUpsertBulk {
+	return u.Update(func(s *EvidenceVersionUpsert) {
+		s.UpdateByteLength()
+	})
+}
+
+// SetImageWidth sets the "image_width" field.
+func (u *EvidenceVersionUpsertBulk) SetImageWidth(v int) *EvidenceVersionUpsertBulk {
+	return u.Update(func(s *EvidenceVersionUpsert) {
+		s.SetImageWidth(v)
+	})
+}
+
+// AddImageWidth adds v to the "image_width" field.
+func (u *EvidenceVersionUpsertBulk) AddImageWidth(v int) *EvidenceVersionUpsertBulk {
+	return u.Update(func(s *EvidenceVersionUpsert) {
+		s.AddImageWidth(v)
+	})
+}
+
+// UpdateImageWidth sets the "image_width" field to the value that was provided on create.
+func (u *EvidenceVersionUpsertBulk) UpdateImageWidth() *EvidenceVersionUpsertBulk {
+	return u.Update(func(s *EvidenceVersionUpsert) {
+		s.UpdateImageWidth()
+	})
+}
+
+// SetImageHeight sets the "image_height" field.
+func (u *EvidenceVersionUpsertBulk) SetImageHeight(v int) *EvidenceVersionUpsertBulk {
+	return u.Update(func(s *EvidenceVersionUpsert) {
+		s.SetImageHeight(v)
+	})
+}
+
+// AddImageHeight adds v to the "image_height" field.
+func (u *EvidenceVersionUpsertBulk) AddImageHeight(v int) *EvidenceVersionUpsertBulk {
+	return u.Update(func(s *EvidenceVersionUpsert) {
+		s.AddImageHeight(v)
+	})
+}
+
+// UpdateImageHeight sets the "image_height" field to the value that was provided on create.
+func (u *EvidenceVersionUpsertBulk) UpdateImageHeight() *EvidenceVersionUpsertBulk {
+	return u.Update(func(s *EvidenceVersionUpsert) {
+		s.UpdateImageHeight()
+	})
+}
+
+// SetRedactionAssetID sets the "redaction_asset_id" field.
+func (u *EvidenceVersionUpsertBulk) SetRedactionAssetID(v string) *EvidenceVersionUpsertBulk {
+	return u.Update(func(s *EvidenceVersionUpsert) {
+		s.SetRedactionAssetID(v)
+	})
+}
+
+// UpdateRedactionAssetID sets the "redaction_asset_id" field to the value that was provided on create.
+func (u *EvidenceVersionUpsertBulk) UpdateRedactionAssetID() *EvidenceVersionUpsertBulk {
+	return u.Update(func(s *EvidenceVersionUpsert) {
+		s.UpdateRedactionAssetID()
+	})
+}
+
+// ClearRedactionAssetID clears the value of the "redaction_asset_id" field.
+func (u *EvidenceVersionUpsertBulk) ClearRedactionAssetID() *EvidenceVersionUpsertBulk {
+	return u.Update(func(s *EvidenceVersionUpsert) {
+		s.ClearRedactionAssetID()
+	})
+}
+
+// SetObservedAt sets the "observed_at" field.
+func (u *EvidenceVersionUpsertBulk) SetObservedAt(v time.Time) *EvidenceVersionUpsertBulk {
+	return u.Update(func(s *EvidenceVersionUpsert) {
+		s.SetObservedAt(v)
+	})
+}
+
+// UpdateObservedAt sets the "observed_at" field to the value that was provided on create.
+func (u *EvidenceVersionUpsertBulk) UpdateObservedAt() *EvidenceVersionUpsertBulk {
+	return u.Update(func(s *EvidenceVersionUpsert) {
+		s.UpdateObservedAt()
+	})
+}
+
+// SetAuthorID sets the "author_id" field.
+func (u *EvidenceVersionUpsertBulk) SetAuthorID(v string) *EvidenceVersionUpsertBulk {
+	return u.Update(func(s *EvidenceVersionUpsert) {
+		s.SetAuthorID(v)
+	})
+}
+
+// UpdateAuthorID sets the "author_id" field to the value that was provided on create.
+func (u *EvidenceVersionUpsertBulk) UpdateAuthorID() *EvidenceVersionUpsertBulk {
+	return u.Update(func(s *EvidenceVersionUpsert) {
+		s.UpdateAuthorID()
+	})
+}
+
+// SetConfirmedByUserID sets the "confirmed_by_user_id" field.
+func (u *EvidenceVersionUpsertBulk) SetConfirmedByUserID(v string) *EvidenceVersionUpsertBulk {
+	return u.Update(func(s *EvidenceVersionUpsert) {
+		s.SetConfirmedByUserID(v)
+	})
+}
+
+// UpdateConfirmedByUserID sets the "confirmed_by_user_id" field to the value that was provided on create.
+func (u *EvidenceVersionUpsertBulk) UpdateConfirmedByUserID() *EvidenceVersionUpsertBulk {
+	return u.Update(func(s *EvidenceVersionUpsert) {
+		s.UpdateConfirmedByUserID()
+	})
+}
+
+// ClearConfirmedByUserID clears the value of the "confirmed_by_user_id" field.
+func (u *EvidenceVersionUpsertBulk) ClearConfirmedByUserID() *EvidenceVersionUpsertBulk {
+	return u.Update(func(s *EvidenceVersionUpsert) {
+		s.ClearConfirmedByUserID()
+	})
+}
+
+// SetConfirmedAt sets the "confirmed_at" field.
+func (u *EvidenceVersionUpsertBulk) SetConfirmedAt(v time.Time) *EvidenceVersionUpsertBulk {
+	return u.Update(func(s *EvidenceVersionUpsert) {
+		s.SetConfirmedAt(v)
+	})
+}
+
+// UpdateConfirmedAt sets the "confirmed_at" field to the value that was provided on create.
+func (u *EvidenceVersionUpsertBulk) UpdateConfirmedAt() *EvidenceVersionUpsertBulk {
+	return u.Update(func(s *EvidenceVersionUpsert) {
+		s.UpdateConfirmedAt()
+	})
+}
+
+// ClearConfirmedAt clears the value of the "confirmed_at" field.
+func (u *EvidenceVersionUpsertBulk) ClearConfirmedAt() *EvidenceVersionUpsertBulk {
+	return u.Update(func(s *EvidenceVersionUpsert) {
+		s.ClearConfirmedAt()
+	})
+}
+
+// SetAttestationScope sets the "attestation_scope" field.
+func (u *EvidenceVersionUpsertBulk) SetAttestationScope(v string) *EvidenceVersionUpsertBulk {
+	return u.Update(func(s *EvidenceVersionUpsert) {
+		s.SetAttestationScope(v)
+	})
+}
+
+// UpdateAttestationScope sets the "attestation_scope" field to the value that was provided on create.
+func (u *EvidenceVersionUpsertBulk) UpdateAttestationScope() *EvidenceVersionUpsertBulk {
+	return u.Update(func(s *EvidenceVersionUpsert) {
+		s.UpdateAttestationScope()
+	})
+}
+
+// SetLimitations sets the "limitations" field.
+func (u *EvidenceVersionUpsertBulk) SetLimitations(v string) *EvidenceVersionUpsertBulk {
+	return u.Update(func(s *EvidenceVersionUpsert) {
+		s.SetLimitations(v)
+	})
+}
+
+// UpdateLimitations sets the "limitations" field to the value that was provided on create.
+func (u *EvidenceVersionUpsertBulk) UpdateLimitations() *EvidenceVersionUpsertBulk {
+	return u.Update(func(s *EvidenceVersionUpsert) {
+		s.UpdateLimitations()
+	})
+}
+
+// SetTombstonedAt sets the "tombstoned_at" field.
+func (u *EvidenceVersionUpsertBulk) SetTombstonedAt(v time.Time) *EvidenceVersionUpsertBulk {
+	return u.Update(func(s *EvidenceVersionUpsert) {
+		s.SetTombstonedAt(v)
+	})
+}
+
+// UpdateTombstonedAt sets the "tombstoned_at" field to the value that was provided on create.
+func (u *EvidenceVersionUpsertBulk) UpdateTombstonedAt() *EvidenceVersionUpsertBulk {
+	return u.Update(func(s *EvidenceVersionUpsert) {
+		s.UpdateTombstonedAt()
+	})
+}
+
+// ClearTombstonedAt clears the value of the "tombstoned_at" field.
+func (u *EvidenceVersionUpsertBulk) ClearTombstonedAt() *EvidenceVersionUpsertBulk {
+	return u.Update(func(s *EvidenceVersionUpsert) {
+		s.ClearTombstonedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *EvidenceVersionUpsertBulk) Exec(ctx context.Context) error {
+	if u.create.err != nil {
+		return u.create.err
+	}
+	for i, b := range u.create.builders {
+		if len(b.conflict) != 0 {
+			return fmt.Errorf("ent: OnConflict was set for builder %d. Set it on the EvidenceVersionCreateBulk instead", i)
+		}
+	}
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for EvidenceVersionCreateBulk.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *EvidenceVersionUpsertBulk) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
 		panic(err)
 	}
 }

@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"time"
 
+	"entgo.io/ent/dialect"
+	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/voicemembersettings"
@@ -18,6 +20,7 @@ type VoiceMemberSettingsCreate struct {
 	config
 	mutation *VoiceMemberSettingsMutation
 	hooks    []Hook
+	conflict []sql.ConflictOption
 }
 
 // SetOrganizationID sets the "organization_id" field.
@@ -87,7 +90,9 @@ func (_c *VoiceMemberSettingsCreate) Mutation() *VoiceMemberSettingsMutation {
 
 // Save creates the VoiceMemberSettings in the database.
 func (_c *VoiceMemberSettingsCreate) Save(ctx context.Context) (*VoiceMemberSettings, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -114,15 +119,19 @@ func (_c *VoiceMemberSettingsCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *VoiceMemberSettingsCreate) defaults() {
+func (_c *VoiceMemberSettingsCreate) defaults() error {
 	if _, ok := _c.mutation.VoiceCommands(); !ok {
 		v := voicemembersettings.DefaultVoiceCommands
 		_c.mutation.SetVoiceCommands(v)
 	}
 	if _, ok := _c.mutation.UpdatedAt(); !ok {
+		if voicemembersettings.DefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized voicemembersettings.DefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := voicemembersettings.DefaultUpdatedAt()
 		_c.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -170,6 +179,7 @@ func (_c *VoiceMemberSettingsCreate) createSpec() (*VoiceMemberSettings, *sqlgra
 		_node = &VoiceMemberSettings{config: _c.config}
 		_spec = sqlgraph.NewCreateSpec(voicemembersettings.Table, sqlgraph.NewFieldSpec(voicemembersettings.FieldID, field.TypeString))
 	)
+	_spec.OnConflict = _c.conflict
 	if id, ok := _c.mutation.ID(); ok {
 		_node.ID = id
 		_spec.ID.Value = id
@@ -197,11 +207,244 @@ func (_c *VoiceMemberSettingsCreate) createSpec() (*VoiceMemberSettings, *sqlgra
 	return _node, _spec
 }
 
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.VoiceMemberSettings.Create().
+//		SetOrganizationID(v).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.VoiceMemberSettingsUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *VoiceMemberSettingsCreate) OnConflict(opts ...sql.ConflictOption) *VoiceMemberSettingsUpsertOne {
+	_c.conflict = opts
+	return &VoiceMemberSettingsUpsertOne{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.VoiceMemberSettings.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *VoiceMemberSettingsCreate) OnConflictColumns(columns ...string) *VoiceMemberSettingsUpsertOne {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &VoiceMemberSettingsUpsertOne{
+		create: _c,
+	}
+}
+
+type (
+	// VoiceMemberSettingsUpsertOne is the builder for "upsert"-ing
+	//  one VoiceMemberSettings node.
+	VoiceMemberSettingsUpsertOne struct {
+		create *VoiceMemberSettingsCreate
+	}
+
+	// VoiceMemberSettingsUpsert is the "OnConflict" setter.
+	VoiceMemberSettingsUpsert struct {
+		*sql.UpdateSet
+	}
+)
+
+// SetRemoteTextConsentAt sets the "remote_text_consent_at" field.
+func (u *VoiceMemberSettingsUpsert) SetRemoteTextConsentAt(v time.Time) *VoiceMemberSettingsUpsert {
+	u.Set(voicemembersettings.FieldRemoteTextConsentAt, v)
+	return u
+}
+
+// UpdateRemoteTextConsentAt sets the "remote_text_consent_at" field to the value that was provided on create.
+func (u *VoiceMemberSettingsUpsert) UpdateRemoteTextConsentAt() *VoiceMemberSettingsUpsert {
+	u.SetExcluded(voicemembersettings.FieldRemoteTextConsentAt)
+	return u
+}
+
+// ClearRemoteTextConsentAt clears the value of the "remote_text_consent_at" field.
+func (u *VoiceMemberSettingsUpsert) ClearRemoteTextConsentAt() *VoiceMemberSettingsUpsert {
+	u.SetNull(voicemembersettings.FieldRemoteTextConsentAt)
+	return u
+}
+
+// SetVoiceCommands sets the "voice_commands" field.
+func (u *VoiceMemberSettingsUpsert) SetVoiceCommands(v bool) *VoiceMemberSettingsUpsert {
+	u.Set(voicemembersettings.FieldVoiceCommands, v)
+	return u
+}
+
+// UpdateVoiceCommands sets the "voice_commands" field to the value that was provided on create.
+func (u *VoiceMemberSettingsUpsert) UpdateVoiceCommands() *VoiceMemberSettingsUpsert {
+	u.SetExcluded(voicemembersettings.FieldVoiceCommands)
+	return u
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *VoiceMemberSettingsUpsert) SetUpdatedAt(v time.Time) *VoiceMemberSettingsUpsert {
+	u.Set(voicemembersettings.FieldUpdatedAt, v)
+	return u
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *VoiceMemberSettingsUpsert) UpdateUpdatedAt() *VoiceMemberSettingsUpsert {
+	u.SetExcluded(voicemembersettings.FieldUpdatedAt)
+	return u
+}
+
+// UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
+// Using this option is equivalent to using:
+//
+//	client.VoiceMemberSettings.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(voicemembersettings.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *VoiceMemberSettingsUpsertOne) UpdateNewValues() *VoiceMemberSettingsUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		if _, exists := u.create.mutation.ID(); exists {
+			s.SetIgnore(voicemembersettings.FieldID)
+		}
+		if _, exists := u.create.mutation.OrganizationID(); exists {
+			s.SetIgnore(voicemembersettings.FieldOrganizationID)
+		}
+		if _, exists := u.create.mutation.UserID(); exists {
+			s.SetIgnore(voicemembersettings.FieldUserID)
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.VoiceMemberSettings.Create().
+//	    OnConflict(sql.ResolveWithIgnore()).
+//	    Exec(ctx)
+func (u *VoiceMemberSettingsUpsertOne) Ignore() *VoiceMemberSettingsUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *VoiceMemberSettingsUpsertOne) DoNothing() *VoiceMemberSettingsUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the VoiceMemberSettingsCreate.OnConflict
+// documentation for more info.
+func (u *VoiceMemberSettingsUpsertOne) Update(set func(*VoiceMemberSettingsUpsert)) *VoiceMemberSettingsUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&VoiceMemberSettingsUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetRemoteTextConsentAt sets the "remote_text_consent_at" field.
+func (u *VoiceMemberSettingsUpsertOne) SetRemoteTextConsentAt(v time.Time) *VoiceMemberSettingsUpsertOne {
+	return u.Update(func(s *VoiceMemberSettingsUpsert) {
+		s.SetRemoteTextConsentAt(v)
+	})
+}
+
+// UpdateRemoteTextConsentAt sets the "remote_text_consent_at" field to the value that was provided on create.
+func (u *VoiceMemberSettingsUpsertOne) UpdateRemoteTextConsentAt() *VoiceMemberSettingsUpsertOne {
+	return u.Update(func(s *VoiceMemberSettingsUpsert) {
+		s.UpdateRemoteTextConsentAt()
+	})
+}
+
+// ClearRemoteTextConsentAt clears the value of the "remote_text_consent_at" field.
+func (u *VoiceMemberSettingsUpsertOne) ClearRemoteTextConsentAt() *VoiceMemberSettingsUpsertOne {
+	return u.Update(func(s *VoiceMemberSettingsUpsert) {
+		s.ClearRemoteTextConsentAt()
+	})
+}
+
+// SetVoiceCommands sets the "voice_commands" field.
+func (u *VoiceMemberSettingsUpsertOne) SetVoiceCommands(v bool) *VoiceMemberSettingsUpsertOne {
+	return u.Update(func(s *VoiceMemberSettingsUpsert) {
+		s.SetVoiceCommands(v)
+	})
+}
+
+// UpdateVoiceCommands sets the "voice_commands" field to the value that was provided on create.
+func (u *VoiceMemberSettingsUpsertOne) UpdateVoiceCommands() *VoiceMemberSettingsUpsertOne {
+	return u.Update(func(s *VoiceMemberSettingsUpsert) {
+		s.UpdateVoiceCommands()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *VoiceMemberSettingsUpsertOne) SetUpdatedAt(v time.Time) *VoiceMemberSettingsUpsertOne {
+	return u.Update(func(s *VoiceMemberSettingsUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *VoiceMemberSettingsUpsertOne) UpdateUpdatedAt() *VoiceMemberSettingsUpsertOne {
+	return u.Update(func(s *VoiceMemberSettingsUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *VoiceMemberSettingsUpsertOne) Exec(ctx context.Context) error {
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for VoiceMemberSettingsCreate.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *VoiceMemberSettingsUpsertOne) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// Exec executes the UPSERT query and returns the inserted/updated ID.
+func (u *VoiceMemberSettingsUpsertOne) ID(ctx context.Context) (id string, err error) {
+	if u.create.driver.Dialect() == dialect.MySQL {
+		// In case of "ON CONFLICT", there is no way to get back non-numeric ID
+		// fields from the database since MySQL does not support the RETURNING clause.
+		return id, errors.New("ent: VoiceMemberSettingsUpsertOne.ID is not supported by MySQL driver. Use VoiceMemberSettingsUpsertOne.Exec instead")
+	}
+	node, err := u.create.Save(ctx)
+	if err != nil {
+		return id, err
+	}
+	return node.ID, nil
+}
+
+// IDX is like ID, but panics if an error occurs.
+func (u *VoiceMemberSettingsUpsertOne) IDX(ctx context.Context) string {
+	id, err := u.ID(ctx)
+	if err != nil {
+		panic(err)
+	}
+	return id
+}
+
 // VoiceMemberSettingsCreateBulk is the builder for creating many VoiceMemberSettings entities in bulk.
 type VoiceMemberSettingsCreateBulk struct {
 	config
 	err      error
 	builders []*VoiceMemberSettingsCreate
+	conflict []sql.ConflictOption
 }
 
 // Save creates the VoiceMemberSettings entities in the database.
@@ -231,6 +474,7 @@ func (_c *VoiceMemberSettingsCreateBulk) Save(ctx context.Context) ([]*VoiceMemb
 					_, err = mutators[i+1].Mutate(root, _c.builders[i+1].mutation)
 				} else {
 					spec := &sqlgraph.BatchCreateSpec{Nodes: specs}
+					spec.OnConflict = _c.conflict
 					// Invoke the actual operation on the latest mutation in the chain.
 					if err = sqlgraph.BatchCreate(ctx, _c.driver, spec); err != nil {
 						if sqlgraph.IsConstraintError(err) {
@@ -277,6 +521,175 @@ func (_c *VoiceMemberSettingsCreateBulk) Exec(ctx context.Context) error {
 // ExecX is like Exec, but panics if an error occurs.
 func (_c *VoiceMemberSettingsCreateBulk) ExecX(ctx context.Context) {
 	if err := _c.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.VoiceMemberSettings.CreateBulk(builders...).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.VoiceMemberSettingsUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *VoiceMemberSettingsCreateBulk) OnConflict(opts ...sql.ConflictOption) *VoiceMemberSettingsUpsertBulk {
+	_c.conflict = opts
+	return &VoiceMemberSettingsUpsertBulk{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.VoiceMemberSettings.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *VoiceMemberSettingsCreateBulk) OnConflictColumns(columns ...string) *VoiceMemberSettingsUpsertBulk {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &VoiceMemberSettingsUpsertBulk{
+		create: _c,
+	}
+}
+
+// VoiceMemberSettingsUpsertBulk is the builder for "upsert"-ing
+// a bulk of VoiceMemberSettings nodes.
+type VoiceMemberSettingsUpsertBulk struct {
+	create *VoiceMemberSettingsCreateBulk
+}
+
+// UpdateNewValues updates the mutable fields using the new values that
+// were set on create. Using this option is equivalent to using:
+//
+//	client.VoiceMemberSettings.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(voicemembersettings.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *VoiceMemberSettingsUpsertBulk) UpdateNewValues() *VoiceMemberSettingsUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		for _, b := range u.create.builders {
+			if _, exists := b.mutation.ID(); exists {
+				s.SetIgnore(voicemembersettings.FieldID)
+			}
+			if _, exists := b.mutation.OrganizationID(); exists {
+				s.SetIgnore(voicemembersettings.FieldOrganizationID)
+			}
+			if _, exists := b.mutation.UserID(); exists {
+				s.SetIgnore(voicemembersettings.FieldUserID)
+			}
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.VoiceMemberSettings.Create().
+//		OnConflict(sql.ResolveWithIgnore()).
+//		Exec(ctx)
+func (u *VoiceMemberSettingsUpsertBulk) Ignore() *VoiceMemberSettingsUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *VoiceMemberSettingsUpsertBulk) DoNothing() *VoiceMemberSettingsUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the VoiceMemberSettingsCreateBulk.OnConflict
+// documentation for more info.
+func (u *VoiceMemberSettingsUpsertBulk) Update(set func(*VoiceMemberSettingsUpsert)) *VoiceMemberSettingsUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&VoiceMemberSettingsUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetRemoteTextConsentAt sets the "remote_text_consent_at" field.
+func (u *VoiceMemberSettingsUpsertBulk) SetRemoteTextConsentAt(v time.Time) *VoiceMemberSettingsUpsertBulk {
+	return u.Update(func(s *VoiceMemberSettingsUpsert) {
+		s.SetRemoteTextConsentAt(v)
+	})
+}
+
+// UpdateRemoteTextConsentAt sets the "remote_text_consent_at" field to the value that was provided on create.
+func (u *VoiceMemberSettingsUpsertBulk) UpdateRemoteTextConsentAt() *VoiceMemberSettingsUpsertBulk {
+	return u.Update(func(s *VoiceMemberSettingsUpsert) {
+		s.UpdateRemoteTextConsentAt()
+	})
+}
+
+// ClearRemoteTextConsentAt clears the value of the "remote_text_consent_at" field.
+func (u *VoiceMemberSettingsUpsertBulk) ClearRemoteTextConsentAt() *VoiceMemberSettingsUpsertBulk {
+	return u.Update(func(s *VoiceMemberSettingsUpsert) {
+		s.ClearRemoteTextConsentAt()
+	})
+}
+
+// SetVoiceCommands sets the "voice_commands" field.
+func (u *VoiceMemberSettingsUpsertBulk) SetVoiceCommands(v bool) *VoiceMemberSettingsUpsertBulk {
+	return u.Update(func(s *VoiceMemberSettingsUpsert) {
+		s.SetVoiceCommands(v)
+	})
+}
+
+// UpdateVoiceCommands sets the "voice_commands" field to the value that was provided on create.
+func (u *VoiceMemberSettingsUpsertBulk) UpdateVoiceCommands() *VoiceMemberSettingsUpsertBulk {
+	return u.Update(func(s *VoiceMemberSettingsUpsert) {
+		s.UpdateVoiceCommands()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *VoiceMemberSettingsUpsertBulk) SetUpdatedAt(v time.Time) *VoiceMemberSettingsUpsertBulk {
+	return u.Update(func(s *VoiceMemberSettingsUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *VoiceMemberSettingsUpsertBulk) UpdateUpdatedAt() *VoiceMemberSettingsUpsertBulk {
+	return u.Update(func(s *VoiceMemberSettingsUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *VoiceMemberSettingsUpsertBulk) Exec(ctx context.Context) error {
+	if u.create.err != nil {
+		return u.create.err
+	}
+	for i, b := range u.create.builders {
+		if len(b.conflict) != 0 {
+			return fmt.Errorf("ent: OnConflict was set for builder %d. Set it on the VoiceMemberSettingsCreateBulk instead", i)
+		}
+	}
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for VoiceMemberSettingsCreateBulk.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *VoiceMemberSettingsUpsertBulk) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
 		panic(err)
 	}
 }

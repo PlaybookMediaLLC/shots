@@ -20,8 +20,9 @@ import (
 // BrandProfileUpdate is the builder for updating BrandProfile entities.
 type BrandProfileUpdate struct {
 	config
-	hooks    []Hook
-	mutation *BrandProfileMutation
+	hooks     []Hook
+	mutation  *BrandProfileMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the BrandProfileUpdate builder.
@@ -155,7 +156,9 @@ func (_u *BrandProfileUpdate) Mutation() *BrandProfileMutation {
 
 // Save executes the query and returns the number of nodes affected by the update operation.
 func (_u *BrandProfileUpdate) Save(ctx context.Context) (int, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return 0, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -182,11 +185,21 @@ func (_u *BrandProfileUpdate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *BrandProfileUpdate) defaults() {
+func (_u *BrandProfileUpdate) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if brandprofile.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized brandprofile.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := brandprofile.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
+}
+
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *BrandProfileUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *BrandProfileUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
 }
 
 func (_u *BrandProfileUpdate) sqlSave(ctx context.Context) (_node int, err error) {
@@ -241,6 +254,7 @@ func (_u *BrandProfileUpdate) sqlSave(ctx context.Context) (_node int, err error
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(brandprofile.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{brandprofile.Label}
@@ -256,9 +270,10 @@ func (_u *BrandProfileUpdate) sqlSave(ctx context.Context) (_node int, err error
 // BrandProfileUpdateOne is the builder for updating a single BrandProfile entity.
 type BrandProfileUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *BrandProfileMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *BrandProfileMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // SetProductDescription sets the "product_description" field.
@@ -399,7 +414,9 @@ func (_u *BrandProfileUpdateOne) Select(field string, fields ...string) *BrandPr
 
 // Save executes the query and returns the updated BrandProfile entity.
 func (_u *BrandProfileUpdateOne) Save(ctx context.Context) (*BrandProfile, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -426,11 +443,21 @@ func (_u *BrandProfileUpdateOne) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *BrandProfileUpdateOne) defaults() {
+func (_u *BrandProfileUpdateOne) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if brandprofile.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized brandprofile.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := brandprofile.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
+}
+
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *BrandProfileUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *BrandProfileUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
 }
 
 func (_u *BrandProfileUpdateOne) sqlSave(ctx context.Context) (_node *BrandProfile, err error) {
@@ -502,6 +529,7 @@ func (_u *BrandProfileUpdateOne) sqlSave(ctx context.Context) (_node *BrandProfi
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(brandprofile.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &BrandProfile{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

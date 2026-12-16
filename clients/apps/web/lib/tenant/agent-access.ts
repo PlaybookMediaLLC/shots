@@ -26,6 +26,7 @@ export const agentAuthorizationQuerySchema = z.object({
 /** The consent form: the request, carried in hidden fields, plus the member's choices. */
 export const agentConsentFormSchema = agentAuthorizationQuerySchema.extend({
   expiresInDays: z.coerce.number().int().min(1).max(365).optional(),
+  organizationId: z.string().min(1).max(128),
   scopes: z.array(z.enum(apiKeyScopes)).max(apiKeyScopes.length),
 })
 

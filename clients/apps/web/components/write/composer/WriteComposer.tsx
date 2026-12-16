@@ -131,7 +131,7 @@ import {
   CompareDialog,
   ActivePlatform,
   allChannels,
-  ConnectMenu,
+  InlineConnectBanner,
   ResyncDialog,
   ManualVersionNotice,
   OptionsChip,
@@ -144,6 +144,7 @@ import { PostSettingRequestContext, PostSettingsTools, type PostSettingRequest }
 import { PreviewPanel, type PreviewItem, type PreviewSelection } from './preview'
 import { PropertiesPanel } from './properties'
 import {
+  InlinePublishConfirm,
   ScheduleDock,
   blockerFixLabel,
   PublishReview,
@@ -159,6 +160,7 @@ import { useWriteAbility } from './useWriteAbility'
 import { withAssetDescription } from '@/lib/write/media-operations'
 import { PreviewImageDescription } from './describe-images'
 import { IncomingMedia } from './incoming-media'
+import { waitForIncomingMedia } from '@/lib/platform/incoming-media'
 import { MediaImportDialog } from './media-import-dialog'
 import { MediaStrip } from './media-strip'
 import { withBrowserScope } from '@/lib/auth/browser-scope'
@@ -312,6 +314,7 @@ export function WriteComposer({
     draftCommandsRef,
     openPreviewRef,
     archiveRef,
+    syncActiveRef,
     canEdit,
     canPublish,
     canReview,
@@ -321,12 +324,15 @@ export function WriteComposer({
     showSaved,
   } = useWrite()
   const {
+    bumpEditorKey,
     conflict,
     discardConflict,
+    discussions,
     document,
     editorKey,
     flush,
     onDiscussionsChange,
+    reloadLatest,
     restoreConflict,
     saveState,
     server,
@@ -379,10 +385,11 @@ export function WriteComposer({
         : null,
     [collabUrl, initial.id, issued, server.collabGeneration]
   )
+  const flushScratchpadRef = React.useRef<(() => Promise<void>) | null>(null)
   React.useEffect(() => {
     beforeLeaveRef.current = async () => {
       try {
-        await flush()
+        await Promise.all([flush(), flushScratchpadRef.current?.()])
       } catch (error) {
         toast.error('Your changes are not saved. Retry saving before leaving this draft.')
         throw error
@@ -392,6 +399,15 @@ export function WriteComposer({
       beforeLeaveRef.current = null
     }
   }, [beforeLeaveRef, flush])
+  React.useEffect(() => {
+    syncActiveRef.current = async (saved) => {
+      if (saved) setServer(saved)
+      else await reloadLatest(false)
+    }
+    return () => {
+      syncActiveRef.current = null
+    }
+  }, [reloadLatest, setServer, syncActiveRef])
   const textDirection = usePreferences().preferences?.textDirection ?? 'ltr'
   // In the workspace, a wide screen keeps a second column beside the draft:
   // the preview, or whichever panel was opened instead of it.
@@ -683,7 +699,7 @@ export function WriteComposer({
   }, [canEdit, snippetSet, snippetsRead])
   /** Another platform's own text, written from an accepted Refine review. */
   const writeVersion = (target: DraftChannel, body: PlateBody) => {
-    const before = document.versions
+    const previous = versionFor(document.versions, target)
     update((current) => {
       const versions =
         versionFor(current.versions, target).mode === 'manual'
@@ -697,9 +713,16 @@ export function WriteComposer({
             )
       return { versions: withVersion(versions, { ...versionFor(versions, target), body }) }
     })
+    bumpEditorKey()
     setTab(target)
     toast.success(`Written as ${CHANNEL_META[target].label}’s own text.`, {
-      action: { label: 'Undo', onClick: () => update({ versions: before }) },
+      action: {
+        label: 'Undo',
+        onClick: () => {
+          update((current) => ({ versions: withVersion(current.versions, previous) }))
+          bumpEditorKey()
+        },
+      },
     })
   }
   const refreshPosts = async () => {
@@ -958,7 +981,10 @@ export function WriteComposer({
     : []
   const fixList = React.useRef<HTMLDivElement>(null)
   const [blockedAction, setBlockedAction] = React.useState<PublishAction | null>(null)
+  const [inlinePublishConfirm, setInlinePublishConfirm] = React.useState(false)
   const [postAgain, setPostAgain] = React.useState(false)
+  const canInlinePublishNow =
+    !requireApproval && !posts.some((post) => post.status === 'SCHEDULED')
   // Every way to schedule or publish comes through here: what is missing is fixed first.
   const startPublishing = (action: PublishAction) => {
     if (locked) return setPostAgain(true)
@@ -977,7 +1003,15 @@ export function WriteComposer({
             requireApproval,
             saveState,
           })
-    if (liveBlockers.length === 0 || server.status === 'archived') return setDialog(action)
+    if (liveBlockers.length === 0 || server.status === 'archived') {
+      if (action === 'publish' && layout === 'workspace' && canInlinePublishNow && server.status !== 'archived') {
+        setInlinePublishConfirm(true)
+        return
+      }
+      setInlinePublishConfirm(false)
+      return setDialog(action)
+    }
+    setInlinePublishConfirm(false)
     setBlockedAction(action)
     fixList.current?.focus()
   }
@@ -1522,26 +1556,25 @@ export function WriteComposer({
       target={document.target}
     />
   )
-  const connectAccount =
-    canManageSets && set
-      ? async (provider: string) => {
-          try {
-            await flush()
-            window.location.assign(
-              withBrowserScope(
-                `${connectHref(provider, set.id)}&${new URLSearchParams({ returnTo: `/publish/${initial.id}` })}`,
-                window.location.origin
-              )
-            )
-          } catch (error) {
-            toast.error(
-              error instanceof Error
-                ? error.message
-                : 'Save the draft before connecting an account.'
-            )
-          }
+  const connectAccount = canManageSets
+    ? async (provider: string) => {
+        try {
+          await waitForIncomingMedia(initial.id)
+          await flush()
+          const returnQuery = new URLSearchParams({ returnTo: `/publish/${initial.id}` })
+          const target = set
+            ? `${connectHref(provider, set.id)}&${returnQuery}`
+            : `/integrations/social/${encodeURIComponent(provider)}/start?${returnQuery}`
+          window.location.assign(withBrowserScope(target, window.location.origin))
+        } catch (error) {
+          toast.error(
+            error instanceof Error
+              ? error.message
+              : 'Save the draft before connecting an account.'
+          )
         }
-      : undefined
+      }
+    : undefined
   // On the page, Preview takes the draft's place and every other panel sits
   // beside it. In the workspace the preview is the column beside the draft,
   // and another panel takes that column until it is closed.
@@ -1581,6 +1614,8 @@ export function WriteComposer({
         aiEnabled={aiEnabled}
         canEdit={canEdit}
         draft={server}
+        flushScratchpadRef={flushScratchpadRef}
+        onPropertiesSaved={setServer}
         onTitle={(title) => update({ title })}
         plainText={draftPlainText(document.value)}
         publications={items.map((item) => ({
@@ -2022,16 +2057,14 @@ export function WriteComposer({
           </div>
         ) : null}
         {accounts.length === 0 && !focus ? (
-          <div className="flex flex-wrap items-center gap-2 px-4 py-3 text-sm text-foreground">
-            <span>
-              {canManageSets
-                ? 'Connect an account to publish. You can write your draft now.'
-                : canEdit
-                  ? 'An owner or admin can connect an account. You can write your draft now.'
-                  : 'An owner or admin can connect an account to publish this draft.'}
-            </span>
-            {connectAccount ? <ConnectMenu accounts={accounts} onConnect={connectAccount} /> : null}
-          </div>
+          <InlineConnectBanner
+            accounts={accounts}
+            canEdit={canEdit}
+            canManageSets={canManageSets}
+            draftId={initial.id}
+            onConnect={connectAccount}
+            socialSetId={set?.id ?? null}
+          />
         ) : null}
         {/* Focus mode (⌘⇧F) keeps the posts and Schedule; everything else steps away. */}
         {focus ? null : (
@@ -2199,7 +2232,7 @@ export function WriteComposer({
             <DraftEditor
               {...editorProps}
               collaboration={collaboration}
-              initialDiscussions={readDiscussionsOnce(initial)}
+              initialDiscussions={discussions.current}
               initialValue={document.value}
               // A new generation is a new live room. Without one, every body save
               // bumps it, and keying on it remounted the editor (and lost focus) per save.
@@ -2563,6 +2596,16 @@ export function WriteComposer({
                   }
                 />
               ) : null}
+              {showSchedule && inlinePublishConfirm ? (
+                <InlinePublishConfirm
+                  context={context}
+                  onCancel={() => setInlinePublishConfirm(false)}
+                  onFullReview={() => {
+                    setInlinePublishConfirm(false)
+                    setDialog('publish')
+                  }}
+                />
+              ) : null}
               {focus || !showSchedule ? null : (
                 <ScheduleDock
                   blocked={blockers.length > 0}
@@ -2570,6 +2613,11 @@ export function WriteComposer({
                   initialDay={params.get('day') ?? undefined}
                   initialTime={params.get('time') ?? undefined}
                   onMore={() => setDialog('schedule')}
+                  onPublishNow={
+                    canInlinePublishNow
+                      ? () => setInlinePublishConfirm((current) => !current)
+                      : undefined
+                  }
                 />
               )}
             </div>
@@ -2982,18 +3030,6 @@ const PANEL_TITLES: Record<Panel, string> = {
   options: 'Post options',
   preview: 'Preview',
   properties: 'Draft details',
-}
-
-/** The stored discussions, read once for the editor's first render. */
-function readDiscussionsOnce(draft: DraftWire) {
-  const discussions = draft.discussions as {
-    threads?: unknown[]
-    users?: Record<string, { id: string; name: string }>
-  }
-  return {
-    threads: (discussions.threads ?? []) as never[],
-    users: discussions.users ?? {},
-  }
 }
 
 /** Extract unresolved review comments as concise strings for Voice Coach. */

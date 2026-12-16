@@ -115,6 +115,7 @@ test('an animated product screenshot exports as an MP4 with its audio and captio
 
   // A zoom callout whose magnification is keyframed like any property.
   await page.getByRole('button', { exact: true, name: 'Design' }).click()
+  await page.getByRole('button', { name: 'Elements', exact: true }).click()
   await page.getByRole('button', { name: 'Zoom callout' }).click()
   await page.getByRole('button', { exact: true, name: 'Motion' }).click()
   await page.getByRole('button', { name: 'Add Zoom keyframe' }).click()
@@ -133,15 +134,16 @@ test('an animated product screenshot exports as an MP4 with its audio and captio
   // The stage draws the caption at the playhead, where it was added.
   await expect(page.locator('[data-caption-id]')).toHaveText('Scroll through the release')
 
-  // Export a small MP4 of the whole timeline.
-  await page.getByRole('button', { name: 'Export Video' }).click()
-  const dialog = page.getByRole('dialog')
-  const expected = Number(
-    (await dialog.getByText(/^\d+\.\d seconds$/).textContent())!.replace(' seconds', '')
-  )
-  await dialog.getByRole('button', { name: /^Low/ }).click()
+  // Export a small MP4 of the whole timeline via the unified Export popover (auto-selects MP4).
+  await page.getByRole('button', { exact: true, name: 'Export' }).click()
+  await expect(
+    page.getByRole('group', { name: 'Format' }).getByRole('button', { exact: true, name: 'MP4' })
+  ).toHaveAttribute('aria-pressed', 'true')
+  const expected = Number(await page.getByLabel('Duration (timeline)').inputValue())
+  await page.getByRole('button', { name: /^Low/ }).click()
+  await page.getByRole('button', { exact: true, name: '60 fps' }).click()
   const download = page.waitForEvent('download', { timeout: 840_000 })
-  await dialog.getByRole('button', { name: 'Export as MP4' }).click()
+  await page.getByRole('button', { exact: true, name: 'Export as MP4' }).click()
   const file = await readFile((await (await download).path())!)
 
   const tracks = readMp4Tracks(file)

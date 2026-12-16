@@ -18,8 +18,9 @@ import (
 // SurfaceCaptureUpdate is the builder for updating SurfaceCapture entities.
 type SurfaceCaptureUpdate struct {
 	config
-	hooks    []Hook
-	mutation *SurfaceCaptureMutation
+	hooks     []Hook
+	mutation  *SurfaceCaptureMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the SurfaceCaptureUpdate builder.
@@ -80,7 +81,27 @@ func (_u *SurfaceCaptureUpdate) ExecX(ctx context.Context) {
 	}
 }
 
+// check runs all checks and user-defined validators on the builder.
+func (_u *SurfaceCaptureUpdate) check() error {
+	if _u.mutation.SurfaceCleared() && len(_u.mutation.SurfaceIDs()) > 0 {
+		return errors.New(`ent: clearing a required unique edge "SurfaceCapture.surface"`)
+	}
+	if _u.mutation.AssetCleared() && len(_u.mutation.AssetIDs()) > 0 {
+		return errors.New(`ent: clearing a required unique edge "SurfaceCapture.asset"`)
+	}
+	return nil
+}
+
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *SurfaceCaptureUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *SurfaceCaptureUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *SurfaceCaptureUpdate) sqlSave(ctx context.Context) (_node int, err error) {
+	if err := _u.check(); err != nil {
+		return _node, err
+	}
 	_spec := sqlgraph.NewUpdateSpec(surfacecapture.Table, surfacecapture.Columns, sqlgraph.NewFieldSpec(surfacecapture.FieldID, field.TypeString))
 	if ps := _u.mutation.predicates; len(ps) > 0 {
 		_spec.Predicate = func(selector *sql.Selector) {
@@ -110,6 +131,7 @@ func (_u *SurfaceCaptureUpdate) sqlSave(ctx context.Context) (_node int, err err
 	if _u.mutation.BaselineCaptureIDCleared() {
 		_spec.ClearField(surfacecapture.FieldBaselineCaptureID, field.TypeString)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{surfacecapture.Label}
@@ -125,9 +147,10 @@ func (_u *SurfaceCaptureUpdate) sqlSave(ctx context.Context) (_node int, err err
 // SurfaceCaptureUpdateOne is the builder for updating a single SurfaceCapture entity.
 type SurfaceCaptureUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *SurfaceCaptureMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *SurfaceCaptureMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // SetSupersededAt sets the "superseded_at" field.
@@ -195,7 +218,27 @@ func (_u *SurfaceCaptureUpdateOne) ExecX(ctx context.Context) {
 	}
 }
 
+// check runs all checks and user-defined validators on the builder.
+func (_u *SurfaceCaptureUpdateOne) check() error {
+	if _u.mutation.SurfaceCleared() && len(_u.mutation.SurfaceIDs()) > 0 {
+		return errors.New(`ent: clearing a required unique edge "SurfaceCapture.surface"`)
+	}
+	if _u.mutation.AssetCleared() && len(_u.mutation.AssetIDs()) > 0 {
+		return errors.New(`ent: clearing a required unique edge "SurfaceCapture.asset"`)
+	}
+	return nil
+}
+
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *SurfaceCaptureUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *SurfaceCaptureUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *SurfaceCaptureUpdateOne) sqlSave(ctx context.Context) (_node *SurfaceCapture, err error) {
+	if err := _u.check(); err != nil {
+		return _node, err
+	}
 	_spec := sqlgraph.NewUpdateSpec(surfacecapture.Table, surfacecapture.Columns, sqlgraph.NewFieldSpec(surfacecapture.FieldID, field.TypeString))
 	id, ok := _u.mutation.ID()
 	if !ok {
@@ -242,6 +285,7 @@ func (_u *SurfaceCaptureUpdateOne) sqlSave(ctx context.Context) (_node *SurfaceC
 	if _u.mutation.BaselineCaptureIDCleared() {
 		_spec.ClearField(surfacecapture.FieldBaselineCaptureID, field.TypeString)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &SurfaceCapture{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

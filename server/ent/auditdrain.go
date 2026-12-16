@@ -32,8 +32,31 @@ type AuditDrain struct {
 	// CreatedAt holds the value of the "created_at" field.
 	CreatedAt time.Time `json:"created_at,omitempty"`
 	// UpdatedAt holds the value of the "updated_at" field.
-	UpdatedAt    time.Time `json:"updated_at,omitempty"`
+	UpdatedAt time.Time `json:"updated_at,omitempty"`
+	// Edges holds the relations/edges for other nodes in the graph.
+	// The values are being populated by the AuditDrainQuery when eager-loading is set.
+	Edges        AuditDrainEdges `json:"edges"`
 	selectValues sql.SelectValues
+}
+
+// AuditDrainEdges holds the relations/edges for other nodes in the graph.
+type AuditDrainEdges struct {
+	// Deliveries holds the value of the deliveries edge.
+	Deliveries []*AuditDrainDelivery `json:"deliveries,omitempty"`
+	// loadedTypes holds the information for reporting if a
+	// type was loaded (or requested) in eager-loading or not.
+	loadedTypes [1]bool
+
+	namedDeliveries map[string][]*AuditDrainDelivery
+}
+
+// DeliveriesOrErr returns the Deliveries value or an error if the edge
+// was not loaded in eager-loading.
+func (e AuditDrainEdges) DeliveriesOrErr() ([]*AuditDrainDelivery, error) {
+	if e.loadedTypes[0] {
+		return e.Deliveries, nil
+	}
+	return nil, &NotLoadedError{edge: "deliveries"}
 }
 
 // scanValues returns the types for scanning values from sql.Rows.
@@ -129,6 +152,11 @@ func (_m *AuditDrain) Value(name string) (ent.Value, error) {
 	return _m.selectValues.Get(name)
 }
 
+// QueryDeliveries queries the "deliveries" edge of the AuditDrain entity.
+func (_m *AuditDrain) QueryDeliveries() *AuditDrainDeliveryQuery {
+	return NewAuditDrainClient(_m.config).QueryDeliveries(_m)
+}
+
 // Update returns a builder for updating this AuditDrain.
 // Note that you need to call AuditDrain.Unwrap() before calling this method if this AuditDrain
 // was returned from a transaction, and the transaction was committed or rolled back.
@@ -176,6 +204,30 @@ func (_m *AuditDrain) String() string {
 	builder.WriteString(_m.UpdatedAt.Format(time.ANSIC))
 	builder.WriteByte(')')
 	return builder.String()
+}
+
+// NamedDeliveries returns the Deliveries named value or an error if the edge was not
+// loaded in eager-loading with this name.
+func (_m *AuditDrain) NamedDeliveries(name string) ([]*AuditDrainDelivery, error) {
+	if _m.Edges.namedDeliveries == nil {
+		return nil, &NotLoadedError{edge: name}
+	}
+	nodes, ok := _m.Edges.namedDeliveries[name]
+	if !ok {
+		return nil, &NotLoadedError{edge: name}
+	}
+	return nodes, nil
+}
+
+func (_m *AuditDrain) appendNamedDeliveries(name string, edges ...*AuditDrainDelivery) {
+	if _m.Edges.namedDeliveries == nil {
+		_m.Edges.namedDeliveries = make(map[string][]*AuditDrainDelivery)
+	}
+	if len(edges) == 0 {
+		_m.Edges.namedDeliveries[name] = []*AuditDrainDelivery{}
+	} else {
+		_m.Edges.namedDeliveries[name] = append(_m.Edges.namedDeliveries[name], edges...)
+	}
 }
 
 // AuditDrains is a parsable slice of AuditDrain.

@@ -4,6 +4,7 @@ import dynamic from 'next/dynamic'
 import { headers } from 'next/headers'
 import { notFound } from 'next/navigation'
 import { PlatformShell } from '@/components/platform-shell/PlatformShell'
+import { ShellBreadcrumb } from '@/components/platform-shell/ShellBreadcrumb'
 import { SidebarLink } from '@/components/platform-shell/SidebarLink'
 import {
   CompressIcon,
@@ -42,12 +43,13 @@ type ToolPageProps = { params: Promise<{ locale: string; tool: string }> }
 export async function generateMetadata({ params }: ToolPageProps): Promise<Metadata> {
   const { tool } = await params
   const title = IN_APP_TOOLS.find((entry) => entry.slug === tool)?.title
-  return { title: title ? `${title} · Image tools` : 'Image tools' }
+  return { title: title ? `${title} · Create` : 'Image tools · Create' }
 }
 
 /**
- * The image tools inside the app: the tools on the left, the open one on the
- * right. Each tool keeps its URL; the public page at /<tool> stays for search.
+ * The image tools inside the app shell: the tools on the left, the open one on
+ * the right. Matching standalone `/<tool>` routes are sign-in gated via
+ * `lib/auth/sign-in-gate.ts`, while `/tools` stays public for discovery.
  */
 export default async function InAppToolPage({ params }: ToolPageProps) {
   const { locale, tool: slug } = await params
@@ -60,8 +62,22 @@ export default async function InAppToolPage({ params }: ToolPageProps) {
       campaignsEnabled={access.campaignWorkflowEnabled}
       organizationName={access.organization?.name}
     >
-      <AssistantPageContext facts={[`The ${entry.title} image tool. Images stay on this device.`]} />
-      <Page title="Image tools" description="Edit images on this device. Nothing is uploaded.">
+      <AssistantPageContext
+        facts={[`The ${entry.title} image tool. Images stay on this device.`]}
+      />
+      <Page
+        breadcrumb={
+          <ShellBreadcrumb
+            items={[
+              { href: '/create', label: 'Create' },
+              { href: '/create?view=tools', label: 'Tools' },
+              { label: entry.title },
+            ]}
+          />
+        }
+        title="Image tools"
+        description="Edit images on this device. Nothing is uploaded."
+      >
         <div className="grid gap-6 md:grid-cols-[15rem_minmax(0,1fr)]">
           <nav
             aria-label="Image tools"

@@ -10,6 +10,9 @@ import (
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/claimsupportset"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/claimverification"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/kitartifactclaim"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/predicate"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/releaseclaimversion"
 )
@@ -17,8 +20,9 @@ import (
 // ReleaseClaimVersionUpdate is the builder for updating ReleaseClaimVersion entities.
 type ReleaseClaimVersionUpdate struct {
 	config
-	hooks    []Hook
-	mutation *ReleaseClaimVersionMutation
+	hooks     []Hook
+	mutation  *ReleaseClaimVersionMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the ReleaseClaimVersionUpdate builder.
@@ -27,9 +31,117 @@ func (_u *ReleaseClaimVersionUpdate) Where(ps ...predicate.ReleaseClaimVersion) 
 	return _u
 }
 
+// AddSupportSetIDs adds the "support_sets" edge to the ClaimSupportSet entity by IDs.
+func (_u *ReleaseClaimVersionUpdate) AddSupportSetIDs(ids ...string) *ReleaseClaimVersionUpdate {
+	_u.mutation.AddSupportSetIDs(ids...)
+	return _u
+}
+
+// AddSupportSets adds the "support_sets" edges to the ClaimSupportSet entity.
+func (_u *ReleaseClaimVersionUpdate) AddSupportSets(v ...*ClaimSupportSet) *ReleaseClaimVersionUpdate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddSupportSetIDs(ids...)
+}
+
+// AddVerificationIDs adds the "verifications" edge to the ClaimVerification entity by IDs.
+func (_u *ReleaseClaimVersionUpdate) AddVerificationIDs(ids ...string) *ReleaseClaimVersionUpdate {
+	_u.mutation.AddVerificationIDs(ids...)
+	return _u
+}
+
+// AddVerifications adds the "verifications" edges to the ClaimVerification entity.
+func (_u *ReleaseClaimVersionUpdate) AddVerifications(v ...*ClaimVerification) *ReleaseClaimVersionUpdate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddVerificationIDs(ids...)
+}
+
+// AddKitArtifactClaimIDs adds the "kit_artifact_claims" edge to the KitArtifactClaim entity by IDs.
+func (_u *ReleaseClaimVersionUpdate) AddKitArtifactClaimIDs(ids ...string) *ReleaseClaimVersionUpdate {
+	_u.mutation.AddKitArtifactClaimIDs(ids...)
+	return _u
+}
+
+// AddKitArtifactClaims adds the "kit_artifact_claims" edges to the KitArtifactClaim entity.
+func (_u *ReleaseClaimVersionUpdate) AddKitArtifactClaims(v ...*KitArtifactClaim) *ReleaseClaimVersionUpdate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddKitArtifactClaimIDs(ids...)
+}
+
 // Mutation returns the ReleaseClaimVersionMutation object of the builder.
 func (_u *ReleaseClaimVersionUpdate) Mutation() *ReleaseClaimVersionMutation {
 	return _u.mutation
+}
+
+// ClearSupportSets clears all "support_sets" edges to the ClaimSupportSet entity.
+func (_u *ReleaseClaimVersionUpdate) ClearSupportSets() *ReleaseClaimVersionUpdate {
+	_u.mutation.ClearSupportSets()
+	return _u
+}
+
+// RemoveSupportSetIDs removes the "support_sets" edge to ClaimSupportSet entities by IDs.
+func (_u *ReleaseClaimVersionUpdate) RemoveSupportSetIDs(ids ...string) *ReleaseClaimVersionUpdate {
+	_u.mutation.RemoveSupportSetIDs(ids...)
+	return _u
+}
+
+// RemoveSupportSets removes "support_sets" edges to ClaimSupportSet entities.
+func (_u *ReleaseClaimVersionUpdate) RemoveSupportSets(v ...*ClaimSupportSet) *ReleaseClaimVersionUpdate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveSupportSetIDs(ids...)
+}
+
+// ClearVerifications clears all "verifications" edges to the ClaimVerification entity.
+func (_u *ReleaseClaimVersionUpdate) ClearVerifications() *ReleaseClaimVersionUpdate {
+	_u.mutation.ClearVerifications()
+	return _u
+}
+
+// RemoveVerificationIDs removes the "verifications" edge to ClaimVerification entities by IDs.
+func (_u *ReleaseClaimVersionUpdate) RemoveVerificationIDs(ids ...string) *ReleaseClaimVersionUpdate {
+	_u.mutation.RemoveVerificationIDs(ids...)
+	return _u
+}
+
+// RemoveVerifications removes "verifications" edges to ClaimVerification entities.
+func (_u *ReleaseClaimVersionUpdate) RemoveVerifications(v ...*ClaimVerification) *ReleaseClaimVersionUpdate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveVerificationIDs(ids...)
+}
+
+// ClearKitArtifactClaims clears all "kit_artifact_claims" edges to the KitArtifactClaim entity.
+func (_u *ReleaseClaimVersionUpdate) ClearKitArtifactClaims() *ReleaseClaimVersionUpdate {
+	_u.mutation.ClearKitArtifactClaims()
+	return _u
+}
+
+// RemoveKitArtifactClaimIDs removes the "kit_artifact_claims" edge to KitArtifactClaim entities by IDs.
+func (_u *ReleaseClaimVersionUpdate) RemoveKitArtifactClaimIDs(ids ...string) *ReleaseClaimVersionUpdate {
+	_u.mutation.RemoveKitArtifactClaimIDs(ids...)
+	return _u
+}
+
+// RemoveKitArtifactClaims removes "kit_artifact_claims" edges to KitArtifactClaim entities.
+func (_u *ReleaseClaimVersionUpdate) RemoveKitArtifactClaims(v ...*KitArtifactClaim) *ReleaseClaimVersionUpdate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveKitArtifactClaimIDs(ids...)
 }
 
 // Save executes the query and returns the number of nodes affected by the update operation.
@@ -59,7 +171,24 @@ func (_u *ReleaseClaimVersionUpdate) ExecX(ctx context.Context) {
 	}
 }
 
+// check runs all checks and user-defined validators on the builder.
+func (_u *ReleaseClaimVersionUpdate) check() error {
+	if _u.mutation.ClaimCleared() && len(_u.mutation.ClaimIDs()) > 0 {
+		return errors.New(`ent: clearing a required unique edge "ReleaseClaimVersion.claim"`)
+	}
+	return nil
+}
+
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *ReleaseClaimVersionUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *ReleaseClaimVersionUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *ReleaseClaimVersionUpdate) sqlSave(ctx context.Context) (_node int, err error) {
+	if err := _u.check(); err != nil {
+		return _node, err
+	}
 	_spec := sqlgraph.NewUpdateSpec(releaseclaimversion.Table, releaseclaimversion.Columns, sqlgraph.NewFieldSpec(releaseclaimversion.FieldID, field.TypeString))
 	if ps := _u.mutation.predicates; len(ps) > 0 {
 		_spec.Predicate = func(selector *sql.Selector) {
@@ -71,6 +200,142 @@ func (_u *ReleaseClaimVersionUpdate) sqlSave(ctx context.Context) (_node int, er
 	if _u.mutation.SpecIDCleared() {
 		_spec.ClearField(releaseclaimversion.FieldSpecID, field.TypeString)
 	}
+	if _u.mutation.SupportSetsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   releaseclaimversion.SupportSetsTable,
+			Columns: []string{releaseclaimversion.SupportSetsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(claimsupportset.FieldID, field.TypeString),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedSupportSetsIDs(); len(nodes) > 0 && !_u.mutation.SupportSetsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   releaseclaimversion.SupportSetsTable,
+			Columns: []string{releaseclaimversion.SupportSetsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(claimsupportset.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.SupportSetsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   releaseclaimversion.SupportSetsTable,
+			Columns: []string{releaseclaimversion.SupportSetsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(claimsupportset.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.VerificationsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   releaseclaimversion.VerificationsTable,
+			Columns: []string{releaseclaimversion.VerificationsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(claimverification.FieldID, field.TypeString),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedVerificationsIDs(); len(nodes) > 0 && !_u.mutation.VerificationsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   releaseclaimversion.VerificationsTable,
+			Columns: []string{releaseclaimversion.VerificationsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(claimverification.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.VerificationsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   releaseclaimversion.VerificationsTable,
+			Columns: []string{releaseclaimversion.VerificationsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(claimverification.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.KitArtifactClaimsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   releaseclaimversion.KitArtifactClaimsTable,
+			Columns: []string{releaseclaimversion.KitArtifactClaimsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(kitartifactclaim.FieldID, field.TypeString),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedKitArtifactClaimsIDs(); len(nodes) > 0 && !_u.mutation.KitArtifactClaimsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   releaseclaimversion.KitArtifactClaimsTable,
+			Columns: []string{releaseclaimversion.KitArtifactClaimsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(kitartifactclaim.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.KitArtifactClaimsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   releaseclaimversion.KitArtifactClaimsTable,
+			Columns: []string{releaseclaimversion.KitArtifactClaimsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(kitartifactclaim.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{releaseclaimversion.Label}
@@ -86,14 +351,123 @@ func (_u *ReleaseClaimVersionUpdate) sqlSave(ctx context.Context) (_node int, er
 // ReleaseClaimVersionUpdateOne is the builder for updating a single ReleaseClaimVersion entity.
 type ReleaseClaimVersionUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *ReleaseClaimVersionMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *ReleaseClaimVersionMutation
+	modifiers []func(*sql.UpdateBuilder)
+}
+
+// AddSupportSetIDs adds the "support_sets" edge to the ClaimSupportSet entity by IDs.
+func (_u *ReleaseClaimVersionUpdateOne) AddSupportSetIDs(ids ...string) *ReleaseClaimVersionUpdateOne {
+	_u.mutation.AddSupportSetIDs(ids...)
+	return _u
+}
+
+// AddSupportSets adds the "support_sets" edges to the ClaimSupportSet entity.
+func (_u *ReleaseClaimVersionUpdateOne) AddSupportSets(v ...*ClaimSupportSet) *ReleaseClaimVersionUpdateOne {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddSupportSetIDs(ids...)
+}
+
+// AddVerificationIDs adds the "verifications" edge to the ClaimVerification entity by IDs.
+func (_u *ReleaseClaimVersionUpdateOne) AddVerificationIDs(ids ...string) *ReleaseClaimVersionUpdateOne {
+	_u.mutation.AddVerificationIDs(ids...)
+	return _u
+}
+
+// AddVerifications adds the "verifications" edges to the ClaimVerification entity.
+func (_u *ReleaseClaimVersionUpdateOne) AddVerifications(v ...*ClaimVerification) *ReleaseClaimVersionUpdateOne {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddVerificationIDs(ids...)
+}
+
+// AddKitArtifactClaimIDs adds the "kit_artifact_claims" edge to the KitArtifactClaim entity by IDs.
+func (_u *ReleaseClaimVersionUpdateOne) AddKitArtifactClaimIDs(ids ...string) *ReleaseClaimVersionUpdateOne {
+	_u.mutation.AddKitArtifactClaimIDs(ids...)
+	return _u
+}
+
+// AddKitArtifactClaims adds the "kit_artifact_claims" edges to the KitArtifactClaim entity.
+func (_u *ReleaseClaimVersionUpdateOne) AddKitArtifactClaims(v ...*KitArtifactClaim) *ReleaseClaimVersionUpdateOne {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.AddKitArtifactClaimIDs(ids...)
 }
 
 // Mutation returns the ReleaseClaimVersionMutation object of the builder.
 func (_u *ReleaseClaimVersionUpdateOne) Mutation() *ReleaseClaimVersionMutation {
 	return _u.mutation
+}
+
+// ClearSupportSets clears all "support_sets" edges to the ClaimSupportSet entity.
+func (_u *ReleaseClaimVersionUpdateOne) ClearSupportSets() *ReleaseClaimVersionUpdateOne {
+	_u.mutation.ClearSupportSets()
+	return _u
+}
+
+// RemoveSupportSetIDs removes the "support_sets" edge to ClaimSupportSet entities by IDs.
+func (_u *ReleaseClaimVersionUpdateOne) RemoveSupportSetIDs(ids ...string) *ReleaseClaimVersionUpdateOne {
+	_u.mutation.RemoveSupportSetIDs(ids...)
+	return _u
+}
+
+// RemoveSupportSets removes "support_sets" edges to ClaimSupportSet entities.
+func (_u *ReleaseClaimVersionUpdateOne) RemoveSupportSets(v ...*ClaimSupportSet) *ReleaseClaimVersionUpdateOne {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveSupportSetIDs(ids...)
+}
+
+// ClearVerifications clears all "verifications" edges to the ClaimVerification entity.
+func (_u *ReleaseClaimVersionUpdateOne) ClearVerifications() *ReleaseClaimVersionUpdateOne {
+	_u.mutation.ClearVerifications()
+	return _u
+}
+
+// RemoveVerificationIDs removes the "verifications" edge to ClaimVerification entities by IDs.
+func (_u *ReleaseClaimVersionUpdateOne) RemoveVerificationIDs(ids ...string) *ReleaseClaimVersionUpdateOne {
+	_u.mutation.RemoveVerificationIDs(ids...)
+	return _u
+}
+
+// RemoveVerifications removes "verifications" edges to ClaimVerification entities.
+func (_u *ReleaseClaimVersionUpdateOne) RemoveVerifications(v ...*ClaimVerification) *ReleaseClaimVersionUpdateOne {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveVerificationIDs(ids...)
+}
+
+// ClearKitArtifactClaims clears all "kit_artifact_claims" edges to the KitArtifactClaim entity.
+func (_u *ReleaseClaimVersionUpdateOne) ClearKitArtifactClaims() *ReleaseClaimVersionUpdateOne {
+	_u.mutation.ClearKitArtifactClaims()
+	return _u
+}
+
+// RemoveKitArtifactClaimIDs removes the "kit_artifact_claims" edge to KitArtifactClaim entities by IDs.
+func (_u *ReleaseClaimVersionUpdateOne) RemoveKitArtifactClaimIDs(ids ...string) *ReleaseClaimVersionUpdateOne {
+	_u.mutation.RemoveKitArtifactClaimIDs(ids...)
+	return _u
+}
+
+// RemoveKitArtifactClaims removes "kit_artifact_claims" edges to KitArtifactClaim entities.
+func (_u *ReleaseClaimVersionUpdateOne) RemoveKitArtifactClaims(v ...*KitArtifactClaim) *ReleaseClaimVersionUpdateOne {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _u.RemoveKitArtifactClaimIDs(ids...)
 }
 
 // Where appends a list predicates to the ReleaseClaimVersionUpdate builder.
@@ -136,7 +510,24 @@ func (_u *ReleaseClaimVersionUpdateOne) ExecX(ctx context.Context) {
 	}
 }
 
+// check runs all checks and user-defined validators on the builder.
+func (_u *ReleaseClaimVersionUpdateOne) check() error {
+	if _u.mutation.ClaimCleared() && len(_u.mutation.ClaimIDs()) > 0 {
+		return errors.New(`ent: clearing a required unique edge "ReleaseClaimVersion.claim"`)
+	}
+	return nil
+}
+
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *ReleaseClaimVersionUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *ReleaseClaimVersionUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *ReleaseClaimVersionUpdateOne) sqlSave(ctx context.Context) (_node *ReleaseClaimVersion, err error) {
+	if err := _u.check(); err != nil {
+		return _node, err
+	}
 	_spec := sqlgraph.NewUpdateSpec(releaseclaimversion.Table, releaseclaimversion.Columns, sqlgraph.NewFieldSpec(releaseclaimversion.FieldID, field.TypeString))
 	id, ok := _u.mutation.ID()
 	if !ok {
@@ -165,6 +556,142 @@ func (_u *ReleaseClaimVersionUpdateOne) sqlSave(ctx context.Context) (_node *Rel
 	if _u.mutation.SpecIDCleared() {
 		_spec.ClearField(releaseclaimversion.FieldSpecID, field.TypeString)
 	}
+	if _u.mutation.SupportSetsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   releaseclaimversion.SupportSetsTable,
+			Columns: []string{releaseclaimversion.SupportSetsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(claimsupportset.FieldID, field.TypeString),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedSupportSetsIDs(); len(nodes) > 0 && !_u.mutation.SupportSetsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   releaseclaimversion.SupportSetsTable,
+			Columns: []string{releaseclaimversion.SupportSetsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(claimsupportset.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.SupportSetsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   releaseclaimversion.SupportSetsTable,
+			Columns: []string{releaseclaimversion.SupportSetsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(claimsupportset.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.VerificationsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   releaseclaimversion.VerificationsTable,
+			Columns: []string{releaseclaimversion.VerificationsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(claimverification.FieldID, field.TypeString),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedVerificationsIDs(); len(nodes) > 0 && !_u.mutation.VerificationsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   releaseclaimversion.VerificationsTable,
+			Columns: []string{releaseclaimversion.VerificationsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(claimverification.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.VerificationsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   releaseclaimversion.VerificationsTable,
+			Columns: []string{releaseclaimversion.VerificationsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(claimverification.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	if _u.mutation.KitArtifactClaimsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   releaseclaimversion.KitArtifactClaimsTable,
+			Columns: []string{releaseclaimversion.KitArtifactClaimsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(kitartifactclaim.FieldID, field.TypeString),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.RemovedKitArtifactClaimsIDs(); len(nodes) > 0 && !_u.mutation.KitArtifactClaimsCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   releaseclaimversion.KitArtifactClaimsTable,
+			Columns: []string{releaseclaimversion.KitArtifactClaimsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(kitartifactclaim.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.KitArtifactClaimsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   releaseclaimversion.KitArtifactClaimsTable,
+			Columns: []string{releaseclaimversion.KitArtifactClaimsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(kitartifactclaim.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &ReleaseClaimVersion{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

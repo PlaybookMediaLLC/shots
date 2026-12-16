@@ -79,7 +79,7 @@ func TestCreativeSetRevisionAndIsolation(t *testing.T) {
 	}
 	a, b := uuid.NewString(), uuid.NewString()
 	for id, owner := range map[string]string{a: org, b: other} {
-		if err := db.Client.Asset.Create().SetID(id).SetOrganizationID(owner).SetObjectKey("org/" + owner + "/input/" + id + "/1/screen.png").SetMediaType("image/png").SetBytes(100).SetStatus(asset.StatusUPLOADED).Exec(ctx); err != nil {
+		if err := db.Client.Asset.Create().SetID(id).SetOrganizationID(owner).SetObjectKey("org/" + owner + "/input/" + id + "/1/screen.png").SetMediaType("image/png").SetBytes(100).SetStatus(asset.StatusUPLOADED).Exec(testFixtureCtx(ctx)); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -202,7 +202,7 @@ func TestCreativeSetAssetLockSerializesWithDeleteAsset(t *testing.T) {
 		SetMediaType("image/png").
 		SetBytes(128).
 		SetStatus(asset.StatusUPLOADED).
-		Exec(w.ctx); err != nil {
+		Exec(testFixtureCtx(w.ctx)); err != nil {
 		t.Fatal(err)
 	}
 	doc := creativeSetFixture(assetID)
@@ -238,7 +238,7 @@ func TestCreativeSetAssetLockSerializesWithDeleteAsset(t *testing.T) {
 		SetKind(creativeSetKind(doc)).
 		SetDocument(doc).
 		SetDocumentVersion(1).
-		Save(w.ctx); err != nil {
+		Save(testFixtureCtx(w.ctx)); err != nil {
 		t.Fatal(err)
 	}
 	if err := tx.Commit(); err != nil {

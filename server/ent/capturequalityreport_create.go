@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"time"
 
+	"entgo.io/ent/dialect"
+	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/capturequalityreport"
@@ -18,6 +20,7 @@ type CaptureQualityReportCreate struct {
 	config
 	mutation *CaptureQualityReportMutation
 	hooks    []Hook
+	conflict []sql.ConflictOption
 }
 
 // SetOrganizationID sets the "organization_id" field.
@@ -175,7 +178,9 @@ func (_c *CaptureQualityReportCreate) Mutation() *CaptureQualityReportMutation {
 
 // Save creates the CaptureQualityReport in the database.
 func (_c *CaptureQualityReportCreate) Save(ctx context.Context) (*CaptureQualityReport, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -202,7 +207,7 @@ func (_c *CaptureQualityReportCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *CaptureQualityReportCreate) defaults() {
+func (_c *CaptureQualityReportCreate) defaults() error {
 	if _, ok := _c.mutation.PixelBlankPass(); !ok {
 		v := capturequalityreport.DefaultPixelBlankPass
 		_c.mutation.SetPixelBlankPass(v)
@@ -224,9 +229,13 @@ func (_c *CaptureQualityReportCreate) defaults() {
 		_c.mutation.SetPassed(v)
 	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if capturequalityreport.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized capturequalityreport.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := capturequalityreport.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -286,6 +295,7 @@ func (_c *CaptureQualityReportCreate) createSpec() (*CaptureQualityReport, *sqlg
 		_node = &CaptureQualityReport{config: _c.config}
 		_spec = sqlgraph.NewCreateSpec(capturequalityreport.Table, sqlgraph.NewFieldSpec(capturequalityreport.FieldID, field.TypeString))
 	)
+	_spec.OnConflict = _c.conflict
 	if id, ok := _c.mutation.ID(); ok {
 		_node.ID = id
 		_spec.ID.Value = id
@@ -345,11 +355,507 @@ func (_c *CaptureQualityReportCreate) createSpec() (*CaptureQualityReport, *sqlg
 	return _node, _spec
 }
 
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.CaptureQualityReport.Create().
+//		SetOrganizationID(v).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.CaptureQualityReportUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *CaptureQualityReportCreate) OnConflict(opts ...sql.ConflictOption) *CaptureQualityReportUpsertOne {
+	_c.conflict = opts
+	return &CaptureQualityReportUpsertOne{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.CaptureQualityReport.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *CaptureQualityReportCreate) OnConflictColumns(columns ...string) *CaptureQualityReportUpsertOne {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &CaptureQualityReportUpsertOne{
+		create: _c,
+	}
+}
+
+type (
+	// CaptureQualityReportUpsertOne is the builder for "upsert"-ing
+	//  one CaptureQualityReport node.
+	CaptureQualityReportUpsertOne struct {
+		create *CaptureQualityReportCreate
+	}
+
+	// CaptureQualityReportUpsert is the "OnConflict" setter.
+	CaptureQualityReportUpsert struct {
+		*sql.UpdateSet
+	}
+)
+
+// SetPixelBlankPass sets the "pixel_blank_pass" field.
+func (u *CaptureQualityReportUpsert) SetPixelBlankPass(v bool) *CaptureQualityReportUpsert {
+	u.Set(capturequalityreport.FieldPixelBlankPass, v)
+	return u
+}
+
+// UpdatePixelBlankPass sets the "pixel_blank_pass" field to the value that was provided on create.
+func (u *CaptureQualityReportUpsert) UpdatePixelBlankPass() *CaptureQualityReportUpsert {
+	u.SetExcluded(capturequalityreport.FieldPixelBlankPass)
+	return u
+}
+
+// SetBrokenImagesPass sets the "broken_images_pass" field.
+func (u *CaptureQualityReportUpsert) SetBrokenImagesPass(v bool) *CaptureQualityReportUpsert {
+	u.Set(capturequalityreport.FieldBrokenImagesPass, v)
+	return u
+}
+
+// UpdateBrokenImagesPass sets the "broken_images_pass" field to the value that was provided on create.
+func (u *CaptureQualityReportUpsert) UpdateBrokenImagesPass() *CaptureQualityReportUpsert {
+	u.SetExcluded(capturequalityreport.FieldBrokenImagesPass)
+	return u
+}
+
+// SetHTTPErrorCount sets the "http_error_count" field.
+func (u *CaptureQualityReportUpsert) SetHTTPErrorCount(v int) *CaptureQualityReportUpsert {
+	u.Set(capturequalityreport.FieldHTTPErrorCount, v)
+	return u
+}
+
+// UpdateHTTPErrorCount sets the "http_error_count" field to the value that was provided on create.
+func (u *CaptureQualityReportUpsert) UpdateHTTPErrorCount() *CaptureQualityReportUpsert {
+	u.SetExcluded(capturequalityreport.FieldHTTPErrorCount)
+	return u
+}
+
+// AddHTTPErrorCount adds v to the "http_error_count" field.
+func (u *CaptureQualityReportUpsert) AddHTTPErrorCount(v int) *CaptureQualityReportUpsert {
+	u.Add(capturequalityreport.FieldHTTPErrorCount, v)
+	return u
+}
+
+// SetPhashHex sets the "phash_hex" field.
+func (u *CaptureQualityReportUpsert) SetPhashHex(v string) *CaptureQualityReportUpsert {
+	u.Set(capturequalityreport.FieldPhashHex, v)
+	return u
+}
+
+// UpdatePhashHex sets the "phash_hex" field to the value that was provided on create.
+func (u *CaptureQualityReportUpsert) UpdatePhashHex() *CaptureQualityReportUpsert {
+	u.SetExcluded(capturequalityreport.FieldPhashHex)
+	return u
+}
+
+// SetBaselineDiffRatio sets the "baseline_diff_ratio" field.
+func (u *CaptureQualityReportUpsert) SetBaselineDiffRatio(v float64) *CaptureQualityReportUpsert {
+	u.Set(capturequalityreport.FieldBaselineDiffRatio, v)
+	return u
+}
+
+// UpdateBaselineDiffRatio sets the "baseline_diff_ratio" field to the value that was provided on create.
+func (u *CaptureQualityReportUpsert) UpdateBaselineDiffRatio() *CaptureQualityReportUpsert {
+	u.SetExcluded(capturequalityreport.FieldBaselineDiffRatio)
+	return u
+}
+
+// AddBaselineDiffRatio adds v to the "baseline_diff_ratio" field.
+func (u *CaptureQualityReportUpsert) AddBaselineDiffRatio(v float64) *CaptureQualityReportUpsert {
+	u.Add(capturequalityreport.FieldBaselineDiffRatio, v)
+	return u
+}
+
+// ClearBaselineDiffRatio clears the value of the "baseline_diff_ratio" field.
+func (u *CaptureQualityReportUpsert) ClearBaselineDiffRatio() *CaptureQualityReportUpsert {
+	u.SetNull(capturequalityreport.FieldBaselineDiffRatio)
+	return u
+}
+
+// SetBaselineSurfaceCaptureID sets the "baseline_surface_capture_id" field.
+func (u *CaptureQualityReportUpsert) SetBaselineSurfaceCaptureID(v string) *CaptureQualityReportUpsert {
+	u.Set(capturequalityreport.FieldBaselineSurfaceCaptureID, v)
+	return u
+}
+
+// UpdateBaselineSurfaceCaptureID sets the "baseline_surface_capture_id" field to the value that was provided on create.
+func (u *CaptureQualityReportUpsert) UpdateBaselineSurfaceCaptureID() *CaptureQualityReportUpsert {
+	u.SetExcluded(capturequalityreport.FieldBaselineSurfaceCaptureID)
+	return u
+}
+
+// ClearBaselineSurfaceCaptureID clears the value of the "baseline_surface_capture_id" field.
+func (u *CaptureQualityReportUpsert) ClearBaselineSurfaceCaptureID() *CaptureQualityReportUpsert {
+	u.SetNull(capturequalityreport.FieldBaselineSurfaceCaptureID)
+	return u
+}
+
+// SetVlmRubric sets the "vlm_rubric" field.
+func (u *CaptureQualityReportUpsert) SetVlmRubric(v map[string]interface{}) *CaptureQualityReportUpsert {
+	u.Set(capturequalityreport.FieldVlmRubric, v)
+	return u
+}
+
+// UpdateVlmRubric sets the "vlm_rubric" field to the value that was provided on create.
+func (u *CaptureQualityReportUpsert) UpdateVlmRubric() *CaptureQualityReportUpsert {
+	u.SetExcluded(capturequalityreport.FieldVlmRubric)
+	return u
+}
+
+// ClearVlmRubric clears the value of the "vlm_rubric" field.
+func (u *CaptureQualityReportUpsert) ClearVlmRubric() *CaptureQualityReportUpsert {
+	u.SetNull(capturequalityreport.FieldVlmRubric)
+	return u
+}
+
+// SetPiiFindings sets the "pii_findings" field.
+func (u *CaptureQualityReportUpsert) SetPiiFindings(v []string) *CaptureQualityReportUpsert {
+	u.Set(capturequalityreport.FieldPiiFindings, v)
+	return u
+}
+
+// UpdatePiiFindings sets the "pii_findings" field to the value that was provided on create.
+func (u *CaptureQualityReportUpsert) UpdatePiiFindings() *CaptureQualityReportUpsert {
+	u.SetExcluded(capturequalityreport.FieldPiiFindings)
+	return u
+}
+
+// ClearPiiFindings clears the value of the "pii_findings" field.
+func (u *CaptureQualityReportUpsert) ClearPiiFindings() *CaptureQualityReportUpsert {
+	u.SetNull(capturequalityreport.FieldPiiFindings)
+	return u
+}
+
+// SetPassed sets the "passed" field.
+func (u *CaptureQualityReportUpsert) SetPassed(v bool) *CaptureQualityReportUpsert {
+	u.Set(capturequalityreport.FieldPassed, v)
+	return u
+}
+
+// UpdatePassed sets the "passed" field to the value that was provided on create.
+func (u *CaptureQualityReportUpsert) UpdatePassed() *CaptureQualityReportUpsert {
+	u.SetExcluded(capturequalityreport.FieldPassed)
+	return u
+}
+
+// SetFailureReasons sets the "failure_reasons" field.
+func (u *CaptureQualityReportUpsert) SetFailureReasons(v []string) *CaptureQualityReportUpsert {
+	u.Set(capturequalityreport.FieldFailureReasons, v)
+	return u
+}
+
+// UpdateFailureReasons sets the "failure_reasons" field to the value that was provided on create.
+func (u *CaptureQualityReportUpsert) UpdateFailureReasons() *CaptureQualityReportUpsert {
+	u.SetExcluded(capturequalityreport.FieldFailureReasons)
+	return u
+}
+
+// ClearFailureReasons clears the value of the "failure_reasons" field.
+func (u *CaptureQualityReportUpsert) ClearFailureReasons() *CaptureQualityReportUpsert {
+	u.SetNull(capturequalityreport.FieldFailureReasons)
+	return u
+}
+
+// UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
+// Using this option is equivalent to using:
+//
+//	client.CaptureQualityReport.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(capturequalityreport.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *CaptureQualityReportUpsertOne) UpdateNewValues() *CaptureQualityReportUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		if _, exists := u.create.mutation.ID(); exists {
+			s.SetIgnore(capturequalityreport.FieldID)
+		}
+		if _, exists := u.create.mutation.OrganizationID(); exists {
+			s.SetIgnore(capturequalityreport.FieldOrganizationID)
+		}
+		if _, exists := u.create.mutation.CaptureAttemptID(); exists {
+			s.SetIgnore(capturequalityreport.FieldCaptureAttemptID)
+		}
+		if _, exists := u.create.mutation.CreatedAt(); exists {
+			s.SetIgnore(capturequalityreport.FieldCreatedAt)
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.CaptureQualityReport.Create().
+//	    OnConflict(sql.ResolveWithIgnore()).
+//	    Exec(ctx)
+func (u *CaptureQualityReportUpsertOne) Ignore() *CaptureQualityReportUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *CaptureQualityReportUpsertOne) DoNothing() *CaptureQualityReportUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the CaptureQualityReportCreate.OnConflict
+// documentation for more info.
+func (u *CaptureQualityReportUpsertOne) Update(set func(*CaptureQualityReportUpsert)) *CaptureQualityReportUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&CaptureQualityReportUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetPixelBlankPass sets the "pixel_blank_pass" field.
+func (u *CaptureQualityReportUpsertOne) SetPixelBlankPass(v bool) *CaptureQualityReportUpsertOne {
+	return u.Update(func(s *CaptureQualityReportUpsert) {
+		s.SetPixelBlankPass(v)
+	})
+}
+
+// UpdatePixelBlankPass sets the "pixel_blank_pass" field to the value that was provided on create.
+func (u *CaptureQualityReportUpsertOne) UpdatePixelBlankPass() *CaptureQualityReportUpsertOne {
+	return u.Update(func(s *CaptureQualityReportUpsert) {
+		s.UpdatePixelBlankPass()
+	})
+}
+
+// SetBrokenImagesPass sets the "broken_images_pass" field.
+func (u *CaptureQualityReportUpsertOne) SetBrokenImagesPass(v bool) *CaptureQualityReportUpsertOne {
+	return u.Update(func(s *CaptureQualityReportUpsert) {
+		s.SetBrokenImagesPass(v)
+	})
+}
+
+// UpdateBrokenImagesPass sets the "broken_images_pass" field to the value that was provided on create.
+func (u *CaptureQualityReportUpsertOne) UpdateBrokenImagesPass() *CaptureQualityReportUpsertOne {
+	return u.Update(func(s *CaptureQualityReportUpsert) {
+		s.UpdateBrokenImagesPass()
+	})
+}
+
+// SetHTTPErrorCount sets the "http_error_count" field.
+func (u *CaptureQualityReportUpsertOne) SetHTTPErrorCount(v int) *CaptureQualityReportUpsertOne {
+	return u.Update(func(s *CaptureQualityReportUpsert) {
+		s.SetHTTPErrorCount(v)
+	})
+}
+
+// AddHTTPErrorCount adds v to the "http_error_count" field.
+func (u *CaptureQualityReportUpsertOne) AddHTTPErrorCount(v int) *CaptureQualityReportUpsertOne {
+	return u.Update(func(s *CaptureQualityReportUpsert) {
+		s.AddHTTPErrorCount(v)
+	})
+}
+
+// UpdateHTTPErrorCount sets the "http_error_count" field to the value that was provided on create.
+func (u *CaptureQualityReportUpsertOne) UpdateHTTPErrorCount() *CaptureQualityReportUpsertOne {
+	return u.Update(func(s *CaptureQualityReportUpsert) {
+		s.UpdateHTTPErrorCount()
+	})
+}
+
+// SetPhashHex sets the "phash_hex" field.
+func (u *CaptureQualityReportUpsertOne) SetPhashHex(v string) *CaptureQualityReportUpsertOne {
+	return u.Update(func(s *CaptureQualityReportUpsert) {
+		s.SetPhashHex(v)
+	})
+}
+
+// UpdatePhashHex sets the "phash_hex" field to the value that was provided on create.
+func (u *CaptureQualityReportUpsertOne) UpdatePhashHex() *CaptureQualityReportUpsertOne {
+	return u.Update(func(s *CaptureQualityReportUpsert) {
+		s.UpdatePhashHex()
+	})
+}
+
+// SetBaselineDiffRatio sets the "baseline_diff_ratio" field.
+func (u *CaptureQualityReportUpsertOne) SetBaselineDiffRatio(v float64) *CaptureQualityReportUpsertOne {
+	return u.Update(func(s *CaptureQualityReportUpsert) {
+		s.SetBaselineDiffRatio(v)
+	})
+}
+
+// AddBaselineDiffRatio adds v to the "baseline_diff_ratio" field.
+func (u *CaptureQualityReportUpsertOne) AddBaselineDiffRatio(v float64) *CaptureQualityReportUpsertOne {
+	return u.Update(func(s *CaptureQualityReportUpsert) {
+		s.AddBaselineDiffRatio(v)
+	})
+}
+
+// UpdateBaselineDiffRatio sets the "baseline_diff_ratio" field to the value that was provided on create.
+func (u *CaptureQualityReportUpsertOne) UpdateBaselineDiffRatio() *CaptureQualityReportUpsertOne {
+	return u.Update(func(s *CaptureQualityReportUpsert) {
+		s.UpdateBaselineDiffRatio()
+	})
+}
+
+// ClearBaselineDiffRatio clears the value of the "baseline_diff_ratio" field.
+func (u *CaptureQualityReportUpsertOne) ClearBaselineDiffRatio() *CaptureQualityReportUpsertOne {
+	return u.Update(func(s *CaptureQualityReportUpsert) {
+		s.ClearBaselineDiffRatio()
+	})
+}
+
+// SetBaselineSurfaceCaptureID sets the "baseline_surface_capture_id" field.
+func (u *CaptureQualityReportUpsertOne) SetBaselineSurfaceCaptureID(v string) *CaptureQualityReportUpsertOne {
+	return u.Update(func(s *CaptureQualityReportUpsert) {
+		s.SetBaselineSurfaceCaptureID(v)
+	})
+}
+
+// UpdateBaselineSurfaceCaptureID sets the "baseline_surface_capture_id" field to the value that was provided on create.
+func (u *CaptureQualityReportUpsertOne) UpdateBaselineSurfaceCaptureID() *CaptureQualityReportUpsertOne {
+	return u.Update(func(s *CaptureQualityReportUpsert) {
+		s.UpdateBaselineSurfaceCaptureID()
+	})
+}
+
+// ClearBaselineSurfaceCaptureID clears the value of the "baseline_surface_capture_id" field.
+func (u *CaptureQualityReportUpsertOne) ClearBaselineSurfaceCaptureID() *CaptureQualityReportUpsertOne {
+	return u.Update(func(s *CaptureQualityReportUpsert) {
+		s.ClearBaselineSurfaceCaptureID()
+	})
+}
+
+// SetVlmRubric sets the "vlm_rubric" field.
+func (u *CaptureQualityReportUpsertOne) SetVlmRubric(v map[string]interface{}) *CaptureQualityReportUpsertOne {
+	return u.Update(func(s *CaptureQualityReportUpsert) {
+		s.SetVlmRubric(v)
+	})
+}
+
+// UpdateVlmRubric sets the "vlm_rubric" field to the value that was provided on create.
+func (u *CaptureQualityReportUpsertOne) UpdateVlmRubric() *CaptureQualityReportUpsertOne {
+	return u.Update(func(s *CaptureQualityReportUpsert) {
+		s.UpdateVlmRubric()
+	})
+}
+
+// ClearVlmRubric clears the value of the "vlm_rubric" field.
+func (u *CaptureQualityReportUpsertOne) ClearVlmRubric() *CaptureQualityReportUpsertOne {
+	return u.Update(func(s *CaptureQualityReportUpsert) {
+		s.ClearVlmRubric()
+	})
+}
+
+// SetPiiFindings sets the "pii_findings" field.
+func (u *CaptureQualityReportUpsertOne) SetPiiFindings(v []string) *CaptureQualityReportUpsertOne {
+	return u.Update(func(s *CaptureQualityReportUpsert) {
+		s.SetPiiFindings(v)
+	})
+}
+
+// UpdatePiiFindings sets the "pii_findings" field to the value that was provided on create.
+func (u *CaptureQualityReportUpsertOne) UpdatePiiFindings() *CaptureQualityReportUpsertOne {
+	return u.Update(func(s *CaptureQualityReportUpsert) {
+		s.UpdatePiiFindings()
+	})
+}
+
+// ClearPiiFindings clears the value of the "pii_findings" field.
+func (u *CaptureQualityReportUpsertOne) ClearPiiFindings() *CaptureQualityReportUpsertOne {
+	return u.Update(func(s *CaptureQualityReportUpsert) {
+		s.ClearPiiFindings()
+	})
+}
+
+// SetPassed sets the "passed" field.
+func (u *CaptureQualityReportUpsertOne) SetPassed(v bool) *CaptureQualityReportUpsertOne {
+	return u.Update(func(s *CaptureQualityReportUpsert) {
+		s.SetPassed(v)
+	})
+}
+
+// UpdatePassed sets the "passed" field to the value that was provided on create.
+func (u *CaptureQualityReportUpsertOne) UpdatePassed() *CaptureQualityReportUpsertOne {
+	return u.Update(func(s *CaptureQualityReportUpsert) {
+		s.UpdatePassed()
+	})
+}
+
+// SetFailureReasons sets the "failure_reasons" field.
+func (u *CaptureQualityReportUpsertOne) SetFailureReasons(v []string) *CaptureQualityReportUpsertOne {
+	return u.Update(func(s *CaptureQualityReportUpsert) {
+		s.SetFailureReasons(v)
+	})
+}
+
+// UpdateFailureReasons sets the "failure_reasons" field to the value that was provided on create.
+func (u *CaptureQualityReportUpsertOne) UpdateFailureReasons() *CaptureQualityReportUpsertOne {
+	return u.Update(func(s *CaptureQualityReportUpsert) {
+		s.UpdateFailureReasons()
+	})
+}
+
+// ClearFailureReasons clears the value of the "failure_reasons" field.
+func (u *CaptureQualityReportUpsertOne) ClearFailureReasons() *CaptureQualityReportUpsertOne {
+	return u.Update(func(s *CaptureQualityReportUpsert) {
+		s.ClearFailureReasons()
+	})
+}
+
+// Exec executes the query.
+func (u *CaptureQualityReportUpsertOne) Exec(ctx context.Context) error {
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for CaptureQualityReportCreate.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *CaptureQualityReportUpsertOne) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// Exec executes the UPSERT query and returns the inserted/updated ID.
+func (u *CaptureQualityReportUpsertOne) ID(ctx context.Context) (id string, err error) {
+	if u.create.driver.Dialect() == dialect.MySQL {
+		// In case of "ON CONFLICT", there is no way to get back non-numeric ID
+		// fields from the database since MySQL does not support the RETURNING clause.
+		return id, errors.New("ent: CaptureQualityReportUpsertOne.ID is not supported by MySQL driver. Use CaptureQualityReportUpsertOne.Exec instead")
+	}
+	node, err := u.create.Save(ctx)
+	if err != nil {
+		return id, err
+	}
+	return node.ID, nil
+}
+
+// IDX is like ID, but panics if an error occurs.
+func (u *CaptureQualityReportUpsertOne) IDX(ctx context.Context) string {
+	id, err := u.ID(ctx)
+	if err != nil {
+		panic(err)
+	}
+	return id
+}
+
 // CaptureQualityReportCreateBulk is the builder for creating many CaptureQualityReport entities in bulk.
 type CaptureQualityReportCreateBulk struct {
 	config
 	err      error
 	builders []*CaptureQualityReportCreate
+	conflict []sql.ConflictOption
 }
 
 // Save creates the CaptureQualityReport entities in the database.
@@ -379,6 +885,7 @@ func (_c *CaptureQualityReportCreateBulk) Save(ctx context.Context) ([]*CaptureQ
 					_, err = mutators[i+1].Mutate(root, _c.builders[i+1].mutation)
 				} else {
 					spec := &sqlgraph.BatchCreateSpec{Nodes: specs}
+					spec.OnConflict = _c.conflict
 					// Invoke the actual operation on the latest mutation in the chain.
 					if err = sqlgraph.BatchCreate(ctx, _c.driver, spec); err != nil {
 						if sqlgraph.IsConstraintError(err) {
@@ -425,6 +932,318 @@ func (_c *CaptureQualityReportCreateBulk) Exec(ctx context.Context) error {
 // ExecX is like Exec, but panics if an error occurs.
 func (_c *CaptureQualityReportCreateBulk) ExecX(ctx context.Context) {
 	if err := _c.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.CaptureQualityReport.CreateBulk(builders...).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.CaptureQualityReportUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *CaptureQualityReportCreateBulk) OnConflict(opts ...sql.ConflictOption) *CaptureQualityReportUpsertBulk {
+	_c.conflict = opts
+	return &CaptureQualityReportUpsertBulk{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.CaptureQualityReport.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *CaptureQualityReportCreateBulk) OnConflictColumns(columns ...string) *CaptureQualityReportUpsertBulk {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &CaptureQualityReportUpsertBulk{
+		create: _c,
+	}
+}
+
+// CaptureQualityReportUpsertBulk is the builder for "upsert"-ing
+// a bulk of CaptureQualityReport nodes.
+type CaptureQualityReportUpsertBulk struct {
+	create *CaptureQualityReportCreateBulk
+}
+
+// UpdateNewValues updates the mutable fields using the new values that
+// were set on create. Using this option is equivalent to using:
+//
+//	client.CaptureQualityReport.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(capturequalityreport.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *CaptureQualityReportUpsertBulk) UpdateNewValues() *CaptureQualityReportUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		for _, b := range u.create.builders {
+			if _, exists := b.mutation.ID(); exists {
+				s.SetIgnore(capturequalityreport.FieldID)
+			}
+			if _, exists := b.mutation.OrganizationID(); exists {
+				s.SetIgnore(capturequalityreport.FieldOrganizationID)
+			}
+			if _, exists := b.mutation.CaptureAttemptID(); exists {
+				s.SetIgnore(capturequalityreport.FieldCaptureAttemptID)
+			}
+			if _, exists := b.mutation.CreatedAt(); exists {
+				s.SetIgnore(capturequalityreport.FieldCreatedAt)
+			}
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.CaptureQualityReport.Create().
+//		OnConflict(sql.ResolveWithIgnore()).
+//		Exec(ctx)
+func (u *CaptureQualityReportUpsertBulk) Ignore() *CaptureQualityReportUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *CaptureQualityReportUpsertBulk) DoNothing() *CaptureQualityReportUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the CaptureQualityReportCreateBulk.OnConflict
+// documentation for more info.
+func (u *CaptureQualityReportUpsertBulk) Update(set func(*CaptureQualityReportUpsert)) *CaptureQualityReportUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&CaptureQualityReportUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetPixelBlankPass sets the "pixel_blank_pass" field.
+func (u *CaptureQualityReportUpsertBulk) SetPixelBlankPass(v bool) *CaptureQualityReportUpsertBulk {
+	return u.Update(func(s *CaptureQualityReportUpsert) {
+		s.SetPixelBlankPass(v)
+	})
+}
+
+// UpdatePixelBlankPass sets the "pixel_blank_pass" field to the value that was provided on create.
+func (u *CaptureQualityReportUpsertBulk) UpdatePixelBlankPass() *CaptureQualityReportUpsertBulk {
+	return u.Update(func(s *CaptureQualityReportUpsert) {
+		s.UpdatePixelBlankPass()
+	})
+}
+
+// SetBrokenImagesPass sets the "broken_images_pass" field.
+func (u *CaptureQualityReportUpsertBulk) SetBrokenImagesPass(v bool) *CaptureQualityReportUpsertBulk {
+	return u.Update(func(s *CaptureQualityReportUpsert) {
+		s.SetBrokenImagesPass(v)
+	})
+}
+
+// UpdateBrokenImagesPass sets the "broken_images_pass" field to the value that was provided on create.
+func (u *CaptureQualityReportUpsertBulk) UpdateBrokenImagesPass() *CaptureQualityReportUpsertBulk {
+	return u.Update(func(s *CaptureQualityReportUpsert) {
+		s.UpdateBrokenImagesPass()
+	})
+}
+
+// SetHTTPErrorCount sets the "http_error_count" field.
+func (u *CaptureQualityReportUpsertBulk) SetHTTPErrorCount(v int) *CaptureQualityReportUpsertBulk {
+	return u.Update(func(s *CaptureQualityReportUpsert) {
+		s.SetHTTPErrorCount(v)
+	})
+}
+
+// AddHTTPErrorCount adds v to the "http_error_count" field.
+func (u *CaptureQualityReportUpsertBulk) AddHTTPErrorCount(v int) *CaptureQualityReportUpsertBulk {
+	return u.Update(func(s *CaptureQualityReportUpsert) {
+		s.AddHTTPErrorCount(v)
+	})
+}
+
+// UpdateHTTPErrorCount sets the "http_error_count" field to the value that was provided on create.
+func (u *CaptureQualityReportUpsertBulk) UpdateHTTPErrorCount() *CaptureQualityReportUpsertBulk {
+	return u.Update(func(s *CaptureQualityReportUpsert) {
+		s.UpdateHTTPErrorCount()
+	})
+}
+
+// SetPhashHex sets the "phash_hex" field.
+func (u *CaptureQualityReportUpsertBulk) SetPhashHex(v string) *CaptureQualityReportUpsertBulk {
+	return u.Update(func(s *CaptureQualityReportUpsert) {
+		s.SetPhashHex(v)
+	})
+}
+
+// UpdatePhashHex sets the "phash_hex" field to the value that was provided on create.
+func (u *CaptureQualityReportUpsertBulk) UpdatePhashHex() *CaptureQualityReportUpsertBulk {
+	return u.Update(func(s *CaptureQualityReportUpsert) {
+		s.UpdatePhashHex()
+	})
+}
+
+// SetBaselineDiffRatio sets the "baseline_diff_ratio" field.
+func (u *CaptureQualityReportUpsertBulk) SetBaselineDiffRatio(v float64) *CaptureQualityReportUpsertBulk {
+	return u.Update(func(s *CaptureQualityReportUpsert) {
+		s.SetBaselineDiffRatio(v)
+	})
+}
+
+// AddBaselineDiffRatio adds v to the "baseline_diff_ratio" field.
+func (u *CaptureQualityReportUpsertBulk) AddBaselineDiffRatio(v float64) *CaptureQualityReportUpsertBulk {
+	return u.Update(func(s *CaptureQualityReportUpsert) {
+		s.AddBaselineDiffRatio(v)
+	})
+}
+
+// UpdateBaselineDiffRatio sets the "baseline_diff_ratio" field to the value that was provided on create.
+func (u *CaptureQualityReportUpsertBulk) UpdateBaselineDiffRatio() *CaptureQualityReportUpsertBulk {
+	return u.Update(func(s *CaptureQualityReportUpsert) {
+		s.UpdateBaselineDiffRatio()
+	})
+}
+
+// ClearBaselineDiffRatio clears the value of the "baseline_diff_ratio" field.
+func (u *CaptureQualityReportUpsertBulk) ClearBaselineDiffRatio() *CaptureQualityReportUpsertBulk {
+	return u.Update(func(s *CaptureQualityReportUpsert) {
+		s.ClearBaselineDiffRatio()
+	})
+}
+
+// SetBaselineSurfaceCaptureID sets the "baseline_surface_capture_id" field.
+func (u *CaptureQualityReportUpsertBulk) SetBaselineSurfaceCaptureID(v string) *CaptureQualityReportUpsertBulk {
+	return u.Update(func(s *CaptureQualityReportUpsert) {
+		s.SetBaselineSurfaceCaptureID(v)
+	})
+}
+
+// UpdateBaselineSurfaceCaptureID sets the "baseline_surface_capture_id" field to the value that was provided on create.
+func (u *CaptureQualityReportUpsertBulk) UpdateBaselineSurfaceCaptureID() *CaptureQualityReportUpsertBulk {
+	return u.Update(func(s *CaptureQualityReportUpsert) {
+		s.UpdateBaselineSurfaceCaptureID()
+	})
+}
+
+// ClearBaselineSurfaceCaptureID clears the value of the "baseline_surface_capture_id" field.
+func (u *CaptureQualityReportUpsertBulk) ClearBaselineSurfaceCaptureID() *CaptureQualityReportUpsertBulk {
+	return u.Update(func(s *CaptureQualityReportUpsert) {
+		s.ClearBaselineSurfaceCaptureID()
+	})
+}
+
+// SetVlmRubric sets the "vlm_rubric" field.
+func (u *CaptureQualityReportUpsertBulk) SetVlmRubric(v map[string]interface{}) *CaptureQualityReportUpsertBulk {
+	return u.Update(func(s *CaptureQualityReportUpsert) {
+		s.SetVlmRubric(v)
+	})
+}
+
+// UpdateVlmRubric sets the "vlm_rubric" field to the value that was provided on create.
+func (u *CaptureQualityReportUpsertBulk) UpdateVlmRubric() *CaptureQualityReportUpsertBulk {
+	return u.Update(func(s *CaptureQualityReportUpsert) {
+		s.UpdateVlmRubric()
+	})
+}
+
+// ClearVlmRubric clears the value of the "vlm_rubric" field.
+func (u *CaptureQualityReportUpsertBulk) ClearVlmRubric() *CaptureQualityReportUpsertBulk {
+	return u.Update(func(s *CaptureQualityReportUpsert) {
+		s.ClearVlmRubric()
+	})
+}
+
+// SetPiiFindings sets the "pii_findings" field.
+func (u *CaptureQualityReportUpsertBulk) SetPiiFindings(v []string) *CaptureQualityReportUpsertBulk {
+	return u.Update(func(s *CaptureQualityReportUpsert) {
+		s.SetPiiFindings(v)
+	})
+}
+
+// UpdatePiiFindings sets the "pii_findings" field to the value that was provided on create.
+func (u *CaptureQualityReportUpsertBulk) UpdatePiiFindings() *CaptureQualityReportUpsertBulk {
+	return u.Update(func(s *CaptureQualityReportUpsert) {
+		s.UpdatePiiFindings()
+	})
+}
+
+// ClearPiiFindings clears the value of the "pii_findings" field.
+func (u *CaptureQualityReportUpsertBulk) ClearPiiFindings() *CaptureQualityReportUpsertBulk {
+	return u.Update(func(s *CaptureQualityReportUpsert) {
+		s.ClearPiiFindings()
+	})
+}
+
+// SetPassed sets the "passed" field.
+func (u *CaptureQualityReportUpsertBulk) SetPassed(v bool) *CaptureQualityReportUpsertBulk {
+	return u.Update(func(s *CaptureQualityReportUpsert) {
+		s.SetPassed(v)
+	})
+}
+
+// UpdatePassed sets the "passed" field to the value that was provided on create.
+func (u *CaptureQualityReportUpsertBulk) UpdatePassed() *CaptureQualityReportUpsertBulk {
+	return u.Update(func(s *CaptureQualityReportUpsert) {
+		s.UpdatePassed()
+	})
+}
+
+// SetFailureReasons sets the "failure_reasons" field.
+func (u *CaptureQualityReportUpsertBulk) SetFailureReasons(v []string) *CaptureQualityReportUpsertBulk {
+	return u.Update(func(s *CaptureQualityReportUpsert) {
+		s.SetFailureReasons(v)
+	})
+}
+
+// UpdateFailureReasons sets the "failure_reasons" field to the value that was provided on create.
+func (u *CaptureQualityReportUpsertBulk) UpdateFailureReasons() *CaptureQualityReportUpsertBulk {
+	return u.Update(func(s *CaptureQualityReportUpsert) {
+		s.UpdateFailureReasons()
+	})
+}
+
+// ClearFailureReasons clears the value of the "failure_reasons" field.
+func (u *CaptureQualityReportUpsertBulk) ClearFailureReasons() *CaptureQualityReportUpsertBulk {
+	return u.Update(func(s *CaptureQualityReportUpsert) {
+		s.ClearFailureReasons()
+	})
+}
+
+// Exec executes the query.
+func (u *CaptureQualityReportUpsertBulk) Exec(ctx context.Context) error {
+	if u.create.err != nil {
+		return u.create.err
+	}
+	for i, b := range u.create.builders {
+		if len(b.conflict) != 0 {
+			return fmt.Errorf("ent: OnConflict was set for builder %d. Set it on the CaptureQualityReportCreateBulk instead", i)
+		}
+	}
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for CaptureQualityReportCreateBulk.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *CaptureQualityReportUpsertBulk) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
 		panic(err)
 	}
 }

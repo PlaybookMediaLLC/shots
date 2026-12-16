@@ -5,10 +5,13 @@ import { aiUnavailable, writingContext } from '@/lib/write/ai-route'
 import { transcribeVoiceMemo } from '@/lib/write/transcribe'
 import { validateVoiceMemo } from '@/lib/write/voice-memo'
 
+/** Voice memo transcription can take up to two minutes on longer recordings. */
+export const maxDuration = 120
+
 /** Metered, workspace-scoped transcription; does not save audio or mutate the draft. */
 export const POST = route(transcribeContract, {
   auth: organizationAccess('artifact:edit'),
-  handler: async ({ access, body }) => {
+  handler: async ({ access, body, request }) => {
     const unavailable = await aiUnavailable(access)
     if (unavailable) return unavailable
     if (
@@ -22,6 +25,6 @@ export const POST = route(transcribeContract, {
     } catch (error) {
       return errorResponse(422, error instanceof Error ? error.message : 'Invalid audio.')
     }
-    return transcribeVoiceMemo(access, audio, body.mediaType)
+    return transcribeVoiceMemo(access, audio, body.mediaType, request.signal)
   },
 })

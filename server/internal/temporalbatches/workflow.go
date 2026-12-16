@@ -19,6 +19,7 @@ import (
 
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/product"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/temporalpublishing"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/tenantctx"
 )
 
 const (
@@ -94,6 +95,11 @@ type Activities struct {
 // and wakes their posts. The posts are committed either way: the once-a-minute
 // dispatcher starts a due post whose wakeup failed.
 func (a *Activities) Next(ctx context.Context, input Input) (bool, error) {
+	ctx = tenantctx.WithTenantViewer(ctx, tenantctx.TenantViewer{
+		OrganizationID: input.OrganizationID,
+		ActorKind:      tenantctx.ActorKindService,
+		Source:         "temporalbatches",
+	})
 	if activity.IsActivity(ctx) {
 		hbCtx, cancelHB := context.WithCancel(ctx)
 		exited := make(chan struct{})
@@ -150,6 +156,11 @@ func (a *Activities) Next(ctx context.Context, input Input) (bool, error) {
 
 // Unconfirmed settles the item whose retries found no answer.
 func (a *Activities) Unconfirmed(ctx context.Context, input Input) error {
+	ctx = tenantctx.WithTenantViewer(ctx, tenantctx.TenantViewer{
+		OrganizationID: input.OrganizationID,
+		ActorKind:      tenantctx.ActorKindService,
+		Source:         "temporalbatches",
+	})
 	return a.Store.MarkBatchRunItemUnconfirmed(ctx, input.OrganizationID, input.RunID)
 }
 

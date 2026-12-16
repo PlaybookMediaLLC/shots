@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"entgo.io/ent/dialect/sql"
+	"entgo.io/ent/dialect/sql/sqlgraph"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/predicate"
 )
 
@@ -897,6 +898,52 @@ func CreatedAtLT(v time.Time) predicate.KitArtifactRevision {
 // CreatedAtLTE applies the LTE predicate on the "created_at" field.
 func CreatedAtLTE(v time.Time) predicate.KitArtifactRevision {
 	return predicate.KitArtifactRevision(sql.FieldLTE(FieldCreatedAt, v))
+}
+
+// HasKitMembers applies the HasEdge predicate on the "kit_members" edge.
+func HasKitMembers() predicate.KitArtifactRevision {
+	return predicate.KitArtifactRevision(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, KitMembersTable, KitMembersColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasKitMembersWith applies the HasEdge predicate on the "kit_members" edge with a given conditions (other predicates).
+func HasKitMembersWith(preds ...predicate.KitMember) predicate.KitArtifactRevision {
+	return predicate.KitArtifactRevision(func(s *sql.Selector) {
+		step := newKitMembersStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
+}
+
+// HasArtifactClaims applies the HasEdge predicate on the "artifact_claims" edge.
+func HasArtifactClaims() predicate.KitArtifactRevision {
+	return predicate.KitArtifactRevision(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, ArtifactClaimsTable, ArtifactClaimsColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasArtifactClaimsWith applies the HasEdge predicate on the "artifact_claims" edge with a given conditions (other predicates).
+func HasArtifactClaimsWith(preds ...predicate.KitArtifactClaim) predicate.KitArtifactRevision {
+	return predicate.KitArtifactRevision(func(s *sql.Selector) {
+		step := newArtifactClaimsStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
 }
 
 // And groups predicates with the AND operator between them.

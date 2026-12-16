@@ -17,8 +17,9 @@ import (
 // UserAutomationEmailLogUpdate is the builder for updating UserAutomationEmailLog entities.
 type UserAutomationEmailLogUpdate struct {
 	config
-	hooks    []Hook
-	mutation *UserAutomationEmailLogMutation
+	hooks     []Hook
+	mutation  *UserAutomationEmailLogMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the UserAutomationEmailLogUpdate builder.
@@ -87,6 +88,12 @@ func (_u *UserAutomationEmailLogUpdate) ExecX(ctx context.Context) {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *UserAutomationEmailLogUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *UserAutomationEmailLogUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *UserAutomationEmailLogUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	_spec := sqlgraph.NewUpdateSpec(userautomationemaillog.Table, userautomationemaillog.Columns, sqlgraph.NewFieldSpec(userautomationemaillog.FieldID, field.TypeString))
 	if ps := _u.mutation.predicates; len(ps) > 0 {
@@ -102,6 +109,7 @@ func (_u *UserAutomationEmailLogUpdate) sqlSave(ctx context.Context) (_node int,
 	if value, ok := _u.mutation.Status(); ok {
 		_spec.SetField(userautomationemaillog.FieldStatus, field.TypeString, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{userautomationemaillog.Label}
@@ -117,9 +125,10 @@ func (_u *UserAutomationEmailLogUpdate) sqlSave(ctx context.Context) (_node int,
 // UserAutomationEmailLogUpdateOne is the builder for updating a single UserAutomationEmailLog entity.
 type UserAutomationEmailLogUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *UserAutomationEmailLogMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *UserAutomationEmailLogMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // SetProviderReceipt sets the "provider_receipt" field.
@@ -195,6 +204,12 @@ func (_u *UserAutomationEmailLogUpdateOne) ExecX(ctx context.Context) {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *UserAutomationEmailLogUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *UserAutomationEmailLogUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *UserAutomationEmailLogUpdateOne) sqlSave(ctx context.Context) (_node *UserAutomationEmailLog, err error) {
 	_spec := sqlgraph.NewUpdateSpec(userautomationemaillog.Table, userautomationemaillog.Columns, sqlgraph.NewFieldSpec(userautomationemaillog.FieldID, field.TypeString))
 	id, ok := _u.mutation.ID()
@@ -227,6 +242,7 @@ func (_u *UserAutomationEmailLogUpdateOne) sqlSave(ctx context.Context) (_node *
 	if value, ok := _u.mutation.Status(); ok {
 		_spec.SetField(userautomationemaillog.FieldStatus, field.TypeString, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &UserAutomationEmailLog{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

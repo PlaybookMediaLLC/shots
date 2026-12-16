@@ -40,6 +40,7 @@ type AutomationRunInput struct {
 
 // LoadReleaseAutomation is an activity input snapshot, not a workflow-side DB read.
 func (c *Configuration) LoadReleaseAutomation(ctx context.Context, org, id string, attempt int) (*AutomationRunInput, error) {
+	ctx = ensureOrgViewer(ctx, org)
 	run, event, err := c.automationAttempt(ctx, org, id, attempt)
 	if err != nil {
 		return nil, err
@@ -77,6 +78,7 @@ func (c *Configuration) LoadReleaseAutomation(ctx context.Context, org, id strin
 // EnrichReleaseAutomation records bounded GitHub evidence once. Activity retry
 // can repeat the read before its commit, but can never reinterpret absence as [].
 func (c *Configuration) EnrichReleaseAutomation(ctx context.Context, org, id string, attempt int) (automation.Event, error) {
+	ctx = ensureOrgViewer(ctx, org)
 	run, event, err := c.automationAttempt(ctx, org, id, attempt)
 	if err != nil {
 		return automation.Event{}, err
@@ -117,6 +119,7 @@ func (c *Configuration) EnrichReleaseAutomation(ctx context.Context, org, id str
 }
 
 func (c *Configuration) SelectReleaseAutomation(ctx context.Context, org, id, versionID string, attempt int) error {
+	ctx = ensureOrgViewer(ctx, org)
 	run, event, err := c.automationAttempt(ctx, org, id, attempt)
 	if err != nil {
 		return err
@@ -148,6 +151,7 @@ func (c *Configuration) SelectReleaseAutomation(ctx context.Context, org, id, ve
 // AutomationNode executes one registered domain action, never chooses the next
 // node. Input references are resolved from receipts owned by this same run.
 func (c *Configuration) AutomationNode(ctx context.Context, org, id, nodeID string, decision *automation.Decision, attempt int) (outputs automation.Outputs, resultErr error) {
+	ctx = ensureOrgViewer(ctx, org)
 	run, event, err := c.automationAttempt(ctx, org, id, attempt)
 	if err != nil {
 		return automation.Outputs{}, err
@@ -480,6 +484,7 @@ func (c *Configuration) automationCreateCampaign(ctx context.Context, actor Acto
 // RunLegacyReleaseEvent preserves unconfigured sources' domain behavior while
 // moving it behind durable event acceptance. No workflow definition is implied.
 func (c *Configuration) RunLegacyReleaseEvent(ctx context.Context, org, id string, attempt int) error {
+	ctx = ensureOrgViewer(ctx, org)
 	run, event, err := c.automationAttempt(ctx, org, id, attempt)
 	if err != nil {
 		return err
@@ -527,6 +532,7 @@ func nonEmptyPointer(value string) *string {
 // deployment it returns how its commit compares with earlier ones (new,
 // redeploy or rollback); only a new commit goes on to the workflow.
 func (c *Configuration) CollectAutomationChange(ctx context.Context, org, id string, attempt int) (string, error) {
+	ctx = ensureOrgViewer(ctx, org)
 	run, event, err := c.automationAttempt(ctx, org, id, attempt)
 	if err != nil {
 		return "", err

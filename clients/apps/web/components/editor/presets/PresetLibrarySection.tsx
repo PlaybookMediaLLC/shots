@@ -168,10 +168,21 @@ function PresetLibraryBody({
   )
 }
 
-export function PresetLibrarySection() {
+export function PresetLibrarySection({
+  onOpenChange,
+  open: controlledOpen,
+}: {
+  onOpenChange?: (open: boolean) => void
+  open?: boolean
+} = {}) {
   const { data: session, isPending } = useHydratedSession()
   const trpcClient = useTRPCClient()
-  const [open, setOpen] = React.useState(false)
+  const [uncontrolledOpen, setUncontrolledOpen] = React.useState(false)
+  const open = controlledOpen ?? uncontrolledOpen
+  const setOpen = (next: boolean) => {
+    if (controlledOpen === undefined) setUncontrolledOpen(next)
+    onOpenChange?.(next)
+  }
   const [saving, setSaving] = React.useState(false)
   const [renaming, setRenaming] = React.useState<DesignPreset | null>(null)
   const [deleting, setDeleting] = React.useState<DesignPreset | null>(null)
@@ -200,15 +211,16 @@ export function PresetLibrarySection() {
               variant="custom"
               size={null}
               aria-label="Save design as preset"
-              className="flex h-6 items-center gap-1 rounded-md bg-muted/60 px-2 text-[0.625rem] text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+              className="flex h-8 items-center gap-1 rounded-md bg-muted/60 px-2 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
               onClick={() => setSaving(true)}
               type="button"
             >
-              <PlusSignIcon size={10} />
+              <PlusSignIcon size={12} />
               Save
             </Button>
           ) : null
         }
+        badge="Personal Presets"
         onOpenChange={setOpen}
         open={open}
         title="My presets"

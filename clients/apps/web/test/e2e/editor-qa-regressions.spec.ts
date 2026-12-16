@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
-import { expect, type Page, test, trpcQuery } from './framework'
+import { expect, openEditorMenu, type Page, removeScreenshot, test, trpcQuery } from './framework'
 
 test.use({ workspaceOptions: { plan: 'pro' } })
 
@@ -132,29 +132,27 @@ test('Remove keeps other slides and text, and screenshot upload remains availabl
   await expect(canvasText(page)).toHaveText('Text')
   await page.getByRole('button', { name: 'Redo (⌘⇧Z)', exact: true }).click()
   await expect(canvasText(page)).toHaveText('One typing burst')
-  await page.getByRole('button', { name: 'Remove screenshot', exact: true }).click()
+  await removeScreenshot(page)
   await expect(page.getByRole('button', { name: 'Select slide 3', exact: true })).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Select slide 2', exact: true })).toBeAttached()
-  await page.getByRole('button', { name: 'Export Video', exact: true }).click()
-  await page.getByRole('button', { name: /Slideshow/ }).click()
-  const duration = page.getByRole('spinbutton', { name: 'Slide Duration', exact: true })
-  await duration.fill('50')
-  await expect(duration).toHaveAttribute('aria-invalid', 'true')
-  await expect(page.getByRole('button', { name: /Export as MP4|Export as WEBM/ })).toBeDisabled()
-  await duration.fill('')
-  await expect(duration).toHaveValue('')
-  await duration.fill('0.5')
-  await duration.press('Tab')
-  await expect(duration).toHaveValue('0.5')
+  await page.getByRole('button', { name: 'Export', exact: true }).click()
+  await page
+    .getByRole('group', { name: 'Format' })
+    .getByRole('button', { name: 'MP4', exact: true })
+    .click()
+  await expect(page.getByText(/2 slides · /)).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Export as MP4', exact: true })).toBeEnabled()
   await page.keyboard.press('Escape')
-  await page.getByRole('button', { name: 'Remove screenshot', exact: true }).click()
-  await page.getByRole('button', { name: 'Remove screenshot', exact: true }).click()
+  await removeScreenshot(page)
+  await removeScreenshot(page)
   await expect(canvasText(page)).toHaveText('One typing burst')
   await expect(page.getByText('Upload image…', { exact: true })).toBeVisible()
   await page
     .getByLabel('Add slides', { exact: true })
     .setInputFiles({ buffer, mimeType: 'image/png', name: 'replacement.png' })
-  await expect(page.getByRole('button', { name: 'Remove screenshot', exact: true })).toBeEnabled()
+  const menu = await openEditorMenu(page)
+  await expect(menu.getByRole('menuitem', { name: 'Remove screenshot', exact: true })).toBeEnabled()
+  await page.keyboard.press('Escape')
   await expect(canvasText(page)).toHaveText('One typing burst')
 })
 

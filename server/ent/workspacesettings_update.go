@@ -19,8 +19,9 @@ import (
 // WorkspaceSettingsUpdate is the builder for updating WorkspaceSettings entities.
 type WorkspaceSettingsUpdate struct {
 	config
-	hooks    []Hook
-	mutation *WorkspaceSettingsMutation
+	hooks     []Hook
+	mutation  *WorkspaceSettingsMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the WorkspaceSettingsUpdate builder.
@@ -257,7 +258,9 @@ func (_u *WorkspaceSettingsUpdate) Mutation() *WorkspaceSettingsMutation {
 
 // Save executes the query and returns the number of nodes affected by the update operation.
 func (_u *WorkspaceSettingsUpdate) Save(ctx context.Context) (int, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return 0, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -284,11 +287,21 @@ func (_u *WorkspaceSettingsUpdate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *WorkspaceSettingsUpdate) defaults() {
+func (_u *WorkspaceSettingsUpdate) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if workspacesettings.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized workspacesettings.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := workspacesettings.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
+}
+
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *WorkspaceSettingsUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *WorkspaceSettingsUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
 }
 
 func (_u *WorkspaceSettingsUpdate) sqlSave(ctx context.Context) (_node int, err error) {
@@ -368,6 +381,7 @@ func (_u *WorkspaceSettingsUpdate) sqlSave(ctx context.Context) (_node int, err 
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(workspacesettings.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{workspacesettings.Label}
@@ -383,9 +397,10 @@ func (_u *WorkspaceSettingsUpdate) sqlSave(ctx context.Context) (_node int, err 
 // WorkspaceSettingsUpdateOne is the builder for updating a single WorkspaceSettings entity.
 type WorkspaceSettingsUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *WorkspaceSettingsMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *WorkspaceSettingsMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // SetDescription sets the "description" field.
@@ -629,7 +644,9 @@ func (_u *WorkspaceSettingsUpdateOne) Select(field string, fields ...string) *Wo
 
 // Save executes the query and returns the updated WorkspaceSettings entity.
 func (_u *WorkspaceSettingsUpdateOne) Save(ctx context.Context) (*WorkspaceSettings, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -656,11 +673,21 @@ func (_u *WorkspaceSettingsUpdateOne) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *WorkspaceSettingsUpdateOne) defaults() {
+func (_u *WorkspaceSettingsUpdateOne) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if workspacesettings.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized workspacesettings.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := workspacesettings.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
+}
+
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *WorkspaceSettingsUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *WorkspaceSettingsUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
 }
 
 func (_u *WorkspaceSettingsUpdateOne) sqlSave(ctx context.Context) (_node *WorkspaceSettings, err error) {
@@ -757,6 +784,7 @@ func (_u *WorkspaceSettingsUpdateOne) sqlSave(ctx context.Context) (_node *Works
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(workspacesettings.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &WorkspaceSettings{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

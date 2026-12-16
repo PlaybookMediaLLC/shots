@@ -11,6 +11,7 @@ import (
 
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/database"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/notifications"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/tenantctx"
 )
 
 func main() {
@@ -33,6 +34,7 @@ func main() {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 	defer cancel()
+	ctx = tenantctx.WithSystemViewer(ctx, tenantctx.SystemViewer{Reason: "cmd:notification-cutover", Source: "notification-cutover"})
 	db, err := database.Open(ctx, os.Getenv("DATABASE_URL"))
 	if err != nil {
 		log.Fatal(err)

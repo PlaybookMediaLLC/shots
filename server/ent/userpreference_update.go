@@ -19,8 +19,9 @@ import (
 // UserPreferenceUpdate is the builder for updating UserPreference entities.
 type UserPreferenceUpdate struct {
 	config
-	hooks    []Hook
-	mutation *UserPreferenceMutation
+	hooks     []Hook
+	mutation  *UserPreferenceMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the UserPreferenceUpdate builder.
@@ -283,7 +284,9 @@ func (_u *UserPreferenceUpdate) Mutation() *UserPreferenceMutation {
 
 // Save executes the query and returns the number of nodes affected by the update operation.
 func (_u *UserPreferenceUpdate) Save(ctx context.Context) (int, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return 0, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -310,11 +313,15 @@ func (_u *UserPreferenceUpdate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *UserPreferenceUpdate) defaults() {
+func (_u *UserPreferenceUpdate) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if userpreference.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized userpreference.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := userpreference.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -345,6 +352,12 @@ func (_u *UserPreferenceUpdate) check() error {
 		}
 	}
 	return nil
+}
+
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *UserPreferenceUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *UserPreferenceUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
 }
 
 func (_u *UserPreferenceUpdate) sqlSave(ctx context.Context) (_node int, err error) {
@@ -424,6 +437,7 @@ func (_u *UserPreferenceUpdate) sqlSave(ctx context.Context) (_node int, err err
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(userpreference.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{userpreference.Label}
@@ -439,9 +453,10 @@ func (_u *UserPreferenceUpdate) sqlSave(ctx context.Context) (_node int, err err
 // UserPreferenceUpdateOne is the builder for updating a single UserPreference entity.
 type UserPreferenceUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *UserPreferenceMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *UserPreferenceMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // SetTimeZone sets the "time_zone" field.
@@ -711,7 +726,9 @@ func (_u *UserPreferenceUpdateOne) Select(field string, fields ...string) *UserP
 
 // Save executes the query and returns the updated UserPreference entity.
 func (_u *UserPreferenceUpdateOne) Save(ctx context.Context) (*UserPreference, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -738,11 +755,15 @@ func (_u *UserPreferenceUpdateOne) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *UserPreferenceUpdateOne) defaults() {
+func (_u *UserPreferenceUpdateOne) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if userpreference.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized userpreference.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := userpreference.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -773,6 +794,12 @@ func (_u *UserPreferenceUpdateOne) check() error {
 		}
 	}
 	return nil
+}
+
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *UserPreferenceUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *UserPreferenceUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
 }
 
 func (_u *UserPreferenceUpdateOne) sqlSave(ctx context.Context) (_node *UserPreference, err error) {
@@ -869,6 +896,7 @@ func (_u *UserPreferenceUpdateOne) sqlSave(ctx context.Context) (_node *UserPref
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(userpreference.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &UserPreference{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

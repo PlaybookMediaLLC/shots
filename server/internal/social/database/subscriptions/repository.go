@@ -13,6 +13,7 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/ent/subscription"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/ent/usedcodes"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/ent/user"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/tenantctx"
 )
 
 type Repository struct {
@@ -73,14 +74,14 @@ func (r *Repository) DeleteSubscriptionByCustomerID(ctx context.Context, custome
 	return r.client.Subscription.Delete().Where(
 		subscription.Provider(provider),
 		subscription.HasOrganizationWith(organization.PaymentID(customerID)),
-	).Exec(ctx)
+	).Exec(tenantctx.WithSkipSoftDelete(ctx))
 }
 
 func (r *Repository) DeleteSubscriptionByOrgID(ctx context.Context, organizationID, provider string) (int, error) {
 	return r.client.Subscription.Delete().Where(
 		subscription.OrganizationID(organizationID),
 		subscription.Provider(provider),
-	).Exec(ctx)
+	).Exec(tenantctx.WithSkipSoftDelete(ctx))
 }
 
 func (r *Repository) UpdateCustomerID(ctx context.Context, organizationID, customerID string) (*ent.Organization, error) {
@@ -100,12 +101,12 @@ func (r *Repository) UpdateCancelAt(ctx context.Context, organizationID string, 
 }
 
 func (r *Repository) GetSubscriptionByOrgID(ctx context.Context, orgID string) (*ent.Subscription, error) {
-	return first(r.client.Subscription.Query().Where(subscription.OrganizationID(orgID)).First(ctx))
+	return first(r.client.Subscription.Query().Where(subscription.OrganizationID(orgID)).First(tenantctx.WithIncludeSoftDeleted(ctx)))
 }
 
 func (r *Repository) GetSubscriptionByCustomerID(ctx context.Context, customerID string) (*ent.Subscription, error) {
 	return first(r.client.Subscription.Query().
-		Where(subscription.HasOrganizationWith(organization.PaymentID(customerID))).First(ctx))
+		Where(subscription.HasOrganizationWith(organization.PaymentID(customerID))).First(tenantctx.WithIncludeSoftDeleted(ctx)))
 }
 
 func (r *Repository) GetOrganizationByCustomerID(ctx context.Context, customerID string) (*ent.Organization, error) {
@@ -131,7 +132,7 @@ func (r *Repository) CreateOrUpdateSubscription(ctx context.Context, provider st
 	if code == "" && customerID != "" {
 		query.Where(subscription.HasOrganizationWith(organization.PaymentID(customerID)))
 	}
-	current, err := first(query.First(ctx))
+	current, err := first(query.First(tenantctx.WithIncludeSoftDeleted(ctx)))
 	if err != nil {
 		return err
 	}

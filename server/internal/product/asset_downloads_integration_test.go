@@ -38,7 +38,7 @@ func downloadFixture(t *testing.T) (*testWorkspace, *downloadObjects, string) {
 	w.repo.WithObjectStore(objects).WithAssetDownloads(strings.Repeat("a", 32), "https://shots.example.test")
 	id := uuid.NewString()
 	_, err := w.db.Client.Asset.Create().SetID(id).SetOrganizationID(w.org).
-		SetObjectKey("org/" + w.org + "/input/" + id + "/1/private.png").SetMediaType("image/png").SetBytes(13).SetStatus("UPLOADED").Save(w.ctx)
+		SetObjectKey("org/" + w.org + "/input/" + id + "/1/private.png").SetMediaType("image/png").SetBytes(13).SetStatus("UPLOADED").Save(testFixtureCtx(w.ctx))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -171,7 +171,7 @@ func TestSignAssetDownloadsBatchIsolationAndLimits(t *testing.T) {
 	w, _, uploadedID := downloadFixture(t)
 	pendingID := uuid.NewString()
 	if _, err := w.db.Client.Asset.Create().SetID(pendingID).SetOrganizationID(w.org).
-		SetObjectKey("org/" + w.org + "/input/" + pendingID + "/1/pending.png").SetMediaType("image/png").SetBytes(13).SetStatus("PENDING").Save(w.ctx); err != nil {
+		SetObjectKey("org/" + w.org + "/input/" + pendingID + "/1/pending.png").SetMediaType("image/png").SetBytes(13).SetStatus("PENDING").Save(testFixtureCtx(w.ctx)); err != nil {
 		t.Fatal(err)
 	}
 	foreign, _, foreignID := downloadFixture(t)

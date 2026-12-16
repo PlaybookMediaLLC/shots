@@ -8,6 +8,8 @@ import (
 	"entgo.io/ent/schema"
 	"entgo.io/ent/schema/field"
 	"entgo.io/ent/schema/index"
+
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/schema/entmeta"
 )
 
 // UserPreference is one person's preferences (RFC 024), keyed by the person
@@ -49,7 +51,10 @@ func (UserPreference) Fields() []ent.Field {
 type UserAutomationEmailLog struct{ ent.Schema }
 
 func (UserAutomationEmailLog) Annotations() []schema.Annotation {
-	return []schema.Annotation{entsql.Annotation{Table: "user_automation_email_log"}}
+	return []schema.Annotation{
+		entsql.Annotation{Table: "user_automation_email_log"},
+		entmeta.TenantIndexExempt("user-led email deduplication table indexed by (userId, organizationId, kind, windowKey)"),
+	}
 }
 
 func (UserAutomationEmailLog) Fields() []ent.Field {

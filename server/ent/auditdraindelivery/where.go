@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"entgo.io/ent/dialect/sql"
+	"entgo.io/ent/dialect/sql/sqlgraph"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/predicate"
 )
 
@@ -402,6 +403,52 @@ func UpdatedAtLT(v time.Time) predicate.AuditDrainDelivery {
 // UpdatedAtLTE applies the LTE predicate on the "updated_at" field.
 func UpdatedAtLTE(v time.Time) predicate.AuditDrainDelivery {
 	return predicate.AuditDrainDelivery(sql.FieldLTE(FieldUpdatedAt, v))
+}
+
+// HasDrain applies the HasEdge predicate on the "drain" edge.
+func HasDrain() predicate.AuditDrainDelivery {
+	return predicate.AuditDrainDelivery(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, DrainTable, DrainColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasDrainWith applies the HasEdge predicate on the "drain" edge with a given conditions (other predicates).
+func HasDrainWith(preds ...predicate.AuditDrain) predicate.AuditDrainDelivery {
+	return predicate.AuditDrainDelivery(func(s *sql.Selector) {
+		step := newDrainStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
+}
+
+// HasOutbox applies the HasEdge predicate on the "outbox" edge.
+func HasOutbox() predicate.AuditDrainDelivery {
+	return predicate.AuditDrainDelivery(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, OutboxTable, OutboxColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasOutboxWith applies the HasEdge predicate on the "outbox" edge with a given conditions (other predicates).
+func HasOutboxWith(preds ...predicate.AuditOutbox) predicate.AuditDrainDelivery {
+	return predicate.AuditDrainDelivery(func(s *sql.Selector) {
+		step := newOutboxStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
 }
 
 // And groups predicates with the AND operator between them.

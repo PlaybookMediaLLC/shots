@@ -38,20 +38,6 @@ func (_u *IntegrationUpdate) Where(ps ...predicate.Integration) *IntegrationUpda
 	return _u
 }
 
-// SetInternalID sets the "internal_id" field.
-func (_u *IntegrationUpdate) SetInternalID(v string) *IntegrationUpdate {
-	_u.mutation.SetInternalID(v)
-	return _u
-}
-
-// SetNillableInternalID sets the "internal_id" field if the given value is not nil.
-func (_u *IntegrationUpdate) SetNillableInternalID(v *string) *IntegrationUpdate {
-	if v != nil {
-		_u.SetInternalID(*v)
-	}
-	return _u
-}
-
 // SetOrganizationID sets the "organization_id" field.
 func (_u *IntegrationUpdate) SetOrganizationID(v string) *IntegrationUpdate {
 	_u.mutation.SetOrganizationID(v)
@@ -62,6 +48,52 @@ func (_u *IntegrationUpdate) SetOrganizationID(v string) *IntegrationUpdate {
 func (_u *IntegrationUpdate) SetNillableOrganizationID(v *string) *IntegrationUpdate {
 	if v != nil {
 		_u.SetOrganizationID(*v)
+	}
+	return _u
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (_u *IntegrationUpdate) SetUpdatedAt(v time.Time) *IntegrationUpdate {
+	_u.mutation.SetUpdatedAt(v)
+	return _u
+}
+
+// ClearUpdatedAt clears the value of the "updated_at" field.
+func (_u *IntegrationUpdate) ClearUpdatedAt() *IntegrationUpdate {
+	_u.mutation.ClearUpdatedAt()
+	return _u
+}
+
+// SetDeletedAt sets the "deleted_at" field.
+func (_u *IntegrationUpdate) SetDeletedAt(v time.Time) *IntegrationUpdate {
+	_u.mutation.SetDeletedAt(v)
+	return _u
+}
+
+// SetNillableDeletedAt sets the "deleted_at" field if the given value is not nil.
+func (_u *IntegrationUpdate) SetNillableDeletedAt(v *time.Time) *IntegrationUpdate {
+	if v != nil {
+		_u.SetDeletedAt(*v)
+	}
+	return _u
+}
+
+// ClearDeletedAt clears the value of the "deleted_at" field.
+func (_u *IntegrationUpdate) ClearDeletedAt() *IntegrationUpdate {
+	_u.mutation.ClearDeletedAt()
+	return _u
+}
+
+// SetInternalID sets the "internal_id" field.
+func (_u *IntegrationUpdate) SetInternalID(v string) *IntegrationUpdate {
+	_u.mutation.SetInternalID(v)
+	return _u
+}
+
+// SetNillableInternalID sets the "internal_id" field if the given value is not nil.
+func (_u *IntegrationUpdate) SetNillableInternalID(v *string) *IntegrationUpdate {
+	if v != nil {
+		_u.SetInternalID(*v)
 	}
 	return _u
 }
@@ -315,38 +347,6 @@ func (_u *IntegrationUpdate) SetNillableProfile(v *string) *IntegrationUpdate {
 // ClearProfile clears the value of the "profile" field.
 func (_u *IntegrationUpdate) ClearProfile() *IntegrationUpdate {
 	_u.mutation.ClearProfile()
-	return _u
-}
-
-// SetDeletedAt sets the "deleted_at" field.
-func (_u *IntegrationUpdate) SetDeletedAt(v time.Time) *IntegrationUpdate {
-	_u.mutation.SetDeletedAt(v)
-	return _u
-}
-
-// SetNillableDeletedAt sets the "deleted_at" field if the given value is not nil.
-func (_u *IntegrationUpdate) SetNillableDeletedAt(v *time.Time) *IntegrationUpdate {
-	if v != nil {
-		_u.SetDeletedAt(*v)
-	}
-	return _u
-}
-
-// ClearDeletedAt clears the value of the "deleted_at" field.
-func (_u *IntegrationUpdate) ClearDeletedAt() *IntegrationUpdate {
-	_u.mutation.ClearDeletedAt()
-	return _u
-}
-
-// SetUpdatedAt sets the "updated_at" field.
-func (_u *IntegrationUpdate) SetUpdatedAt(v time.Time) *IntegrationUpdate {
-	_u.mutation.SetUpdatedAt(v)
-	return _u
-}
-
-// ClearUpdatedAt clears the value of the "updated_at" field.
-func (_u *IntegrationUpdate) ClearUpdatedAt() *IntegrationUpdate {
-	_u.mutation.ClearUpdatedAt()
 	return _u
 }
 
@@ -681,7 +681,9 @@ func (_u *IntegrationUpdate) RemovePosts(v ...*Post) *IntegrationUpdate {
 
 // Save executes the query and returns the number of nodes affected by the update operation.
 func (_u *IntegrationUpdate) Save(ctx context.Context) (int, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return 0, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -708,11 +710,15 @@ func (_u *IntegrationUpdate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *IntegrationUpdate) defaults() {
+func (_u *IntegrationUpdate) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok && !_u.mutation.UpdatedAtCleared() {
+		if integration.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized integration.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := integration.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -745,6 +751,18 @@ func (_u *IntegrationUpdate) sqlSave(ctx context.Context) (_node int, err error)
 				ps[i](selector)
 			}
 		}
+	}
+	if value, ok := _u.mutation.UpdatedAt(); ok {
+		_spec.SetField(integration.FieldUpdatedAt, field.TypeTime, value)
+	}
+	if _u.mutation.UpdatedAtCleared() {
+		_spec.ClearField(integration.FieldUpdatedAt, field.TypeTime)
+	}
+	if value, ok := _u.mutation.DeletedAt(); ok {
+		_spec.SetField(integration.FieldDeletedAt, field.TypeTime, value)
+	}
+	if _u.mutation.DeletedAtCleared() {
+		_spec.ClearField(integration.FieldDeletedAt, field.TypeTime)
 	}
 	if value, ok := _u.mutation.InternalID(); ok {
 		_spec.SetField(integration.FieldInternalID, field.TypeString, value)
@@ -836,18 +854,6 @@ func (_u *IntegrationUpdate) sqlSave(ctx context.Context) (_node int, err error)
 	}
 	if _u.mutation.ProfileCleared() {
 		_spec.ClearField(integration.FieldProfile, field.TypeString)
-	}
-	if value, ok := _u.mutation.DeletedAt(); ok {
-		_spec.SetField(integration.FieldDeletedAt, field.TypeTime, value)
-	}
-	if _u.mutation.DeletedAtCleared() {
-		_spec.ClearField(integration.FieldDeletedAt, field.TypeTime)
-	}
-	if value, ok := _u.mutation.UpdatedAt(); ok {
-		_spec.SetField(integration.FieldUpdatedAt, field.TypeTime, value)
-	}
-	if _u.mutation.UpdatedAtCleared() {
-		_spec.ClearField(integration.FieldUpdatedAt, field.TypeTime)
 	}
 	if value, ok := _u.mutation.InBetweenSteps(); ok {
 		_spec.SetField(integration.FieldInBetweenSteps, field.TypeBool, value)
@@ -1181,20 +1187,6 @@ type IntegrationUpdateOne struct {
 	modifiers []func(*sql.UpdateBuilder)
 }
 
-// SetInternalID sets the "internal_id" field.
-func (_u *IntegrationUpdateOne) SetInternalID(v string) *IntegrationUpdateOne {
-	_u.mutation.SetInternalID(v)
-	return _u
-}
-
-// SetNillableInternalID sets the "internal_id" field if the given value is not nil.
-func (_u *IntegrationUpdateOne) SetNillableInternalID(v *string) *IntegrationUpdateOne {
-	if v != nil {
-		_u.SetInternalID(*v)
-	}
-	return _u
-}
-
 // SetOrganizationID sets the "organization_id" field.
 func (_u *IntegrationUpdateOne) SetOrganizationID(v string) *IntegrationUpdateOne {
 	_u.mutation.SetOrganizationID(v)
@@ -1205,6 +1197,52 @@ func (_u *IntegrationUpdateOne) SetOrganizationID(v string) *IntegrationUpdateOn
 func (_u *IntegrationUpdateOne) SetNillableOrganizationID(v *string) *IntegrationUpdateOne {
 	if v != nil {
 		_u.SetOrganizationID(*v)
+	}
+	return _u
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (_u *IntegrationUpdateOne) SetUpdatedAt(v time.Time) *IntegrationUpdateOne {
+	_u.mutation.SetUpdatedAt(v)
+	return _u
+}
+
+// ClearUpdatedAt clears the value of the "updated_at" field.
+func (_u *IntegrationUpdateOne) ClearUpdatedAt() *IntegrationUpdateOne {
+	_u.mutation.ClearUpdatedAt()
+	return _u
+}
+
+// SetDeletedAt sets the "deleted_at" field.
+func (_u *IntegrationUpdateOne) SetDeletedAt(v time.Time) *IntegrationUpdateOne {
+	_u.mutation.SetDeletedAt(v)
+	return _u
+}
+
+// SetNillableDeletedAt sets the "deleted_at" field if the given value is not nil.
+func (_u *IntegrationUpdateOne) SetNillableDeletedAt(v *time.Time) *IntegrationUpdateOne {
+	if v != nil {
+		_u.SetDeletedAt(*v)
+	}
+	return _u
+}
+
+// ClearDeletedAt clears the value of the "deleted_at" field.
+func (_u *IntegrationUpdateOne) ClearDeletedAt() *IntegrationUpdateOne {
+	_u.mutation.ClearDeletedAt()
+	return _u
+}
+
+// SetInternalID sets the "internal_id" field.
+func (_u *IntegrationUpdateOne) SetInternalID(v string) *IntegrationUpdateOne {
+	_u.mutation.SetInternalID(v)
+	return _u
+}
+
+// SetNillableInternalID sets the "internal_id" field if the given value is not nil.
+func (_u *IntegrationUpdateOne) SetNillableInternalID(v *string) *IntegrationUpdateOne {
+	if v != nil {
+		_u.SetInternalID(*v)
 	}
 	return _u
 }
@@ -1458,38 +1496,6 @@ func (_u *IntegrationUpdateOne) SetNillableProfile(v *string) *IntegrationUpdate
 // ClearProfile clears the value of the "profile" field.
 func (_u *IntegrationUpdateOne) ClearProfile() *IntegrationUpdateOne {
 	_u.mutation.ClearProfile()
-	return _u
-}
-
-// SetDeletedAt sets the "deleted_at" field.
-func (_u *IntegrationUpdateOne) SetDeletedAt(v time.Time) *IntegrationUpdateOne {
-	_u.mutation.SetDeletedAt(v)
-	return _u
-}
-
-// SetNillableDeletedAt sets the "deleted_at" field if the given value is not nil.
-func (_u *IntegrationUpdateOne) SetNillableDeletedAt(v *time.Time) *IntegrationUpdateOne {
-	if v != nil {
-		_u.SetDeletedAt(*v)
-	}
-	return _u
-}
-
-// ClearDeletedAt clears the value of the "deleted_at" field.
-func (_u *IntegrationUpdateOne) ClearDeletedAt() *IntegrationUpdateOne {
-	_u.mutation.ClearDeletedAt()
-	return _u
-}
-
-// SetUpdatedAt sets the "updated_at" field.
-func (_u *IntegrationUpdateOne) SetUpdatedAt(v time.Time) *IntegrationUpdateOne {
-	_u.mutation.SetUpdatedAt(v)
-	return _u
-}
-
-// ClearUpdatedAt clears the value of the "updated_at" field.
-func (_u *IntegrationUpdateOne) ClearUpdatedAt() *IntegrationUpdateOne {
-	_u.mutation.ClearUpdatedAt()
 	return _u
 }
 
@@ -1837,7 +1843,9 @@ func (_u *IntegrationUpdateOne) Select(field string, fields ...string) *Integrat
 
 // Save executes the query and returns the updated Integration entity.
 func (_u *IntegrationUpdateOne) Save(ctx context.Context) (*Integration, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -1864,11 +1872,15 @@ func (_u *IntegrationUpdateOne) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *IntegrationUpdateOne) defaults() {
+func (_u *IntegrationUpdateOne) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok && !_u.mutation.UpdatedAtCleared() {
+		if integration.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized integration.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := integration.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -1918,6 +1930,18 @@ func (_u *IntegrationUpdateOne) sqlSave(ctx context.Context) (_node *Integration
 				ps[i](selector)
 			}
 		}
+	}
+	if value, ok := _u.mutation.UpdatedAt(); ok {
+		_spec.SetField(integration.FieldUpdatedAt, field.TypeTime, value)
+	}
+	if _u.mutation.UpdatedAtCleared() {
+		_spec.ClearField(integration.FieldUpdatedAt, field.TypeTime)
+	}
+	if value, ok := _u.mutation.DeletedAt(); ok {
+		_spec.SetField(integration.FieldDeletedAt, field.TypeTime, value)
+	}
+	if _u.mutation.DeletedAtCleared() {
+		_spec.ClearField(integration.FieldDeletedAt, field.TypeTime)
 	}
 	if value, ok := _u.mutation.InternalID(); ok {
 		_spec.SetField(integration.FieldInternalID, field.TypeString, value)
@@ -2009,18 +2033,6 @@ func (_u *IntegrationUpdateOne) sqlSave(ctx context.Context) (_node *Integration
 	}
 	if _u.mutation.ProfileCleared() {
 		_spec.ClearField(integration.FieldProfile, field.TypeString)
-	}
-	if value, ok := _u.mutation.DeletedAt(); ok {
-		_spec.SetField(integration.FieldDeletedAt, field.TypeTime, value)
-	}
-	if _u.mutation.DeletedAtCleared() {
-		_spec.ClearField(integration.FieldDeletedAt, field.TypeTime)
-	}
-	if value, ok := _u.mutation.UpdatedAt(); ok {
-		_spec.SetField(integration.FieldUpdatedAt, field.TypeTime, value)
-	}
-	if _u.mutation.UpdatedAtCleared() {
-		_spec.ClearField(integration.FieldUpdatedAt, field.TypeTime)
 	}
 	if value, ok := _u.mutation.InBetweenSteps(); ok {
 		_spec.SetField(integration.FieldInBetweenSteps, field.TypeBool, value)

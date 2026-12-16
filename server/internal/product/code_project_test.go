@@ -86,7 +86,7 @@ func TestCodeProjectLifecycle(t *testing.T) {
 	subscribe(t, foreign.ctx, foreign.repo, foreign.org, "pro")
 	w.addMember(t, "viewer", "viewer")
 	media := uuid.NewString()
-	if err := w.db.Client.Asset.Create().SetID(media).SetOrganizationID(foreign.org).SetObjectKey("org/" + foreign.org + "/input/" + media + "/1/logo.png").SetMediaType("image/png").SetBytes(100).SetStatus(asset.StatusUPLOADED).Exec(w.ctx); err != nil {
+	if err := w.db.Client.Asset.Create().SetID(media).SetOrganizationID(foreign.org).SetObjectKey("org/" + foreign.org + "/input/" + media + "/1/logo.png").SetMediaType("image/png").SetBytes(100).SetStatus(asset.StatusUPLOADED).Exec(testFixtureCtx(w.ctx)); err != nil {
 		t.Fatal(err)
 	}
 	id := cuid.New()
@@ -136,7 +136,7 @@ func TestCodeProjectLifecycle(t *testing.T) {
 	if _, err := w.repo.AttachCreativeSetDelivery(w.ctx, w.owner, id, CreativeSetHandoffInput{BaseRevision: 2, DeliveryID: uuid.NewString(), CampaignID: campaignID, Channel: "linkedin", Copy: "Hi"}); err == nil || !strings.Contains(err.Error(), "Code projects") {
 		t.Fatalf("a code project was handed off as a delivery: %v", err)
 	}
-	if exists, err := w.db.Client.AuditLog.Query().Where(auditlog.OrganizationID(w.org), auditlog.EntityID(id), auditlog.Action("product.code_project_created")).Exist(w.ctx); err != nil || !exists {
+	if exists, err := w.db.Client.AuditLog.Query().Where(auditlog.OrganizationID(w.org), auditlog.EntityID(id), auditlog.Action("product.code_project_created")).Exist(testFixtureCtx(w.ctx)); err != nil || !exists {
 		t.Fatalf("audit=%v %v", exists, err)
 	}
 }

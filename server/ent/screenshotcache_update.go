@@ -18,8 +18,9 @@ import (
 // ScreenshotCacheUpdate is the builder for updating ScreenshotCache entities.
 type ScreenshotCacheUpdate struct {
 	config
-	hooks    []Hook
-	mutation *ScreenshotCacheMutation
+	hooks     []Hook
+	mutation  *ScreenshotCacheMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the ScreenshotCacheUpdate builder.
@@ -97,7 +98,9 @@ func (_u *ScreenshotCacheUpdate) Mutation() *ScreenshotCacheMutation {
 
 // Save executes the query and returns the number of nodes affected by the update operation.
 func (_u *ScreenshotCacheUpdate) Save(ctx context.Context) (int, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return 0, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -124,11 +127,21 @@ func (_u *ScreenshotCacheUpdate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *ScreenshotCacheUpdate) defaults() {
+func (_u *ScreenshotCacheUpdate) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if screenshotcache.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized screenshotcache.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := screenshotcache.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
+}
+
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *ScreenshotCacheUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *ScreenshotCacheUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
 }
 
 func (_u *ScreenshotCacheUpdate) sqlSave(ctx context.Context) (_node int, err error) {
@@ -155,6 +168,7 @@ func (_u *ScreenshotCacheUpdate) sqlSave(ctx context.Context) (_node int, err er
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(screenshotcache.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{screenshotcache.Label}
@@ -170,9 +184,10 @@ func (_u *ScreenshotCacheUpdate) sqlSave(ctx context.Context) (_node int, err er
 // ScreenshotCacheUpdateOne is the builder for updating a single ScreenshotCache entity.
 type ScreenshotCacheUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *ScreenshotCacheMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *ScreenshotCacheMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // SetURLHash sets the "url_hash" field.
@@ -257,7 +272,9 @@ func (_u *ScreenshotCacheUpdateOne) Select(field string, fields ...string) *Scre
 
 // Save executes the query and returns the updated ScreenshotCache entity.
 func (_u *ScreenshotCacheUpdateOne) Save(ctx context.Context) (*ScreenshotCache, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -284,11 +301,21 @@ func (_u *ScreenshotCacheUpdateOne) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *ScreenshotCacheUpdateOne) defaults() {
+func (_u *ScreenshotCacheUpdateOne) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if screenshotcache.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized screenshotcache.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := screenshotcache.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
+}
+
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *ScreenshotCacheUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *ScreenshotCacheUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
 }
 
 func (_u *ScreenshotCacheUpdateOne) sqlSave(ctx context.Context) (_node *ScreenshotCache, err error) {
@@ -332,6 +359,7 @@ func (_u *ScreenshotCacheUpdateOne) sqlSave(ctx context.Context) (_node *Screens
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(screenshotcache.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &ScreenshotCache{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

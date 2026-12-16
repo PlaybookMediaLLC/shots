@@ -8,8 +8,12 @@ import (
 	"fmt"
 	"time"
 
+	"entgo.io/ent/dialect"
+	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/kitrevision"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/release"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/releasekit"
 )
 
@@ -18,6 +22,7 @@ type ReleaseKitCreate struct {
 	config
 	mutation *ReleaseKitMutation
 	hooks    []Hook
+	conflict []sql.ConflictOption
 }
 
 // SetOrganizationID sets the "organization_id" field.
@@ -94,6 +99,36 @@ func (_c *ReleaseKitCreate) SetID(v string) *ReleaseKitCreate {
 	return _c
 }
 
+// SetRelease sets the "release" edge to the Release entity.
+func (_c *ReleaseKitCreate) SetRelease(v *Release) *ReleaseKitCreate {
+	return _c.SetReleaseID(v.ID)
+}
+
+// AddRevisionIDs adds the "revisions" edge to the KitRevision entity by IDs.
+func (_c *ReleaseKitCreate) AddRevisionIDs(ids ...string) *ReleaseKitCreate {
+	_c.mutation.AddRevisionIDs(ids...)
+	return _c
+}
+
+// AddRevisions adds the "revisions" edges to the KitRevision entity.
+func (_c *ReleaseKitCreate) AddRevisions(v ...*KitRevision) *ReleaseKitCreate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddRevisionIDs(ids...)
+}
+
+// SetCurrentRevision sets the "current_revision" edge to the KitRevision entity.
+func (_c *ReleaseKitCreate) SetCurrentRevision(v *KitRevision) *ReleaseKitCreate {
+	return _c.SetCurrentRevisionID(v.ID)
+}
+
+// SetApprovedRevision sets the "approved_revision" edge to the KitRevision entity.
+func (_c *ReleaseKitCreate) SetApprovedRevision(v *KitRevision) *ReleaseKitCreate {
+	return _c.SetApprovedRevisionID(v.ID)
+}
+
 // Mutation returns the ReleaseKitMutation object of the builder.
 func (_c *ReleaseKitCreate) Mutation() *ReleaseKitMutation {
 	return _c.mutation
@@ -101,7 +136,9 @@ func (_c *ReleaseKitCreate) Mutation() *ReleaseKitMutation {
 
 // Save creates the ReleaseKit in the database.
 func (_c *ReleaseKitCreate) Save(ctx context.Context) (*ReleaseKit, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -128,15 +165,19 @@ func (_c *ReleaseKitCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *ReleaseKitCreate) defaults() {
+func (_c *ReleaseKitCreate) defaults() error {
 	if _, ok := _c.mutation.LastVersion(); !ok {
 		v := releasekit.DefaultLastVersion
 		_c.mutation.SetLastVersion(v)
 	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if releasekit.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized releasekit.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := releasekit.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -157,6 +198,9 @@ func (_c *ReleaseKitCreate) check() error {
 	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
 		return &ValidationError{Name: "created_at", err: errors.New(`ent: missing required field "ReleaseKit.created_at"`)}
+	}
+	if len(_c.mutation.ReleaseIDs()) == 0 {
+		return &ValidationError{Name: "release", err: errors.New(`ent: missing required edge "ReleaseKit.release"`)}
 	}
 	return nil
 }
@@ -189,6 +233,7 @@ func (_c *ReleaseKitCreate) createSpec() (*ReleaseKit, *sqlgraph.CreateSpec) {
 		_node = &ReleaseKit{config: _c.config}
 		_spec = sqlgraph.NewCreateSpec(releasekit.Table, sqlgraph.NewFieldSpec(releasekit.FieldID, field.TypeString))
 	)
+	_spec.OnConflict = _c.conflict
 	if id, ok := _c.mutation.ID(); ok {
 		_node.ID = id
 		_spec.ID.Value = id
@@ -196,18 +241,6 @@ func (_c *ReleaseKitCreate) createSpec() (*ReleaseKit, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.OrganizationID(); ok {
 		_spec.SetField(releasekit.FieldOrganizationID, field.TypeString, value)
 		_node.OrganizationID = value
-	}
-	if value, ok := _c.mutation.ReleaseID(); ok {
-		_spec.SetField(releasekit.FieldReleaseID, field.TypeString, value)
-		_node.ReleaseID = value
-	}
-	if value, ok := _c.mutation.CurrentRevisionID(); ok {
-		_spec.SetField(releasekit.FieldCurrentRevisionID, field.TypeString, value)
-		_node.CurrentRevisionID = &value
-	}
-	if value, ok := _c.mutation.ApprovedRevisionID(); ok {
-		_spec.SetField(releasekit.FieldApprovedRevisionID, field.TypeString, value)
-		_node.ApprovedRevisionID = &value
 	}
 	if value, ok := _c.mutation.LastVersion(); ok {
 		_spec.SetField(releasekit.FieldLastVersion, field.TypeInt64, value)
@@ -217,7 +250,335 @@ func (_c *ReleaseKitCreate) createSpec() (*ReleaseKit, *sqlgraph.CreateSpec) {
 		_spec.SetField(releasekit.FieldCreatedAt, field.TypeTime, value)
 		_node.CreatedAt = value
 	}
+	if nodes := _c.mutation.ReleaseIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2O,
+			Inverse: true,
+			Table:   releasekit.ReleaseTable,
+			Columns: []string{releasekit.ReleaseColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(release.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_node.ReleaseID = nodes[0]
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.RevisionsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   releasekit.RevisionsTable,
+			Columns: []string{releasekit.RevisionsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(kitrevision.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.CurrentRevisionIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: false,
+			Table:   releasekit.CurrentRevisionTable,
+			Columns: []string{releasekit.CurrentRevisionColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(kitrevision.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_node.CurrentRevisionID = &nodes[0]
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.ApprovedRevisionIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: false,
+			Table:   releasekit.ApprovedRevisionTable,
+			Columns: []string{releasekit.ApprovedRevisionColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(kitrevision.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_node.ApprovedRevisionID = &nodes[0]
+		_spec.Edges = append(_spec.Edges, edge)
+	}
 	return _node, _spec
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.ReleaseKit.Create().
+//		SetOrganizationID(v).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.ReleaseKitUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *ReleaseKitCreate) OnConflict(opts ...sql.ConflictOption) *ReleaseKitUpsertOne {
+	_c.conflict = opts
+	return &ReleaseKitUpsertOne{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.ReleaseKit.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *ReleaseKitCreate) OnConflictColumns(columns ...string) *ReleaseKitUpsertOne {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &ReleaseKitUpsertOne{
+		create: _c,
+	}
+}
+
+type (
+	// ReleaseKitUpsertOne is the builder for "upsert"-ing
+	//  one ReleaseKit node.
+	ReleaseKitUpsertOne struct {
+		create *ReleaseKitCreate
+	}
+
+	// ReleaseKitUpsert is the "OnConflict" setter.
+	ReleaseKitUpsert struct {
+		*sql.UpdateSet
+	}
+)
+
+// SetCurrentRevisionID sets the "current_revision_id" field.
+func (u *ReleaseKitUpsert) SetCurrentRevisionID(v string) *ReleaseKitUpsert {
+	u.Set(releasekit.FieldCurrentRevisionID, v)
+	return u
+}
+
+// UpdateCurrentRevisionID sets the "current_revision_id" field to the value that was provided on create.
+func (u *ReleaseKitUpsert) UpdateCurrentRevisionID() *ReleaseKitUpsert {
+	u.SetExcluded(releasekit.FieldCurrentRevisionID)
+	return u
+}
+
+// ClearCurrentRevisionID clears the value of the "current_revision_id" field.
+func (u *ReleaseKitUpsert) ClearCurrentRevisionID() *ReleaseKitUpsert {
+	u.SetNull(releasekit.FieldCurrentRevisionID)
+	return u
+}
+
+// SetApprovedRevisionID sets the "approved_revision_id" field.
+func (u *ReleaseKitUpsert) SetApprovedRevisionID(v string) *ReleaseKitUpsert {
+	u.Set(releasekit.FieldApprovedRevisionID, v)
+	return u
+}
+
+// UpdateApprovedRevisionID sets the "approved_revision_id" field to the value that was provided on create.
+func (u *ReleaseKitUpsert) UpdateApprovedRevisionID() *ReleaseKitUpsert {
+	u.SetExcluded(releasekit.FieldApprovedRevisionID)
+	return u
+}
+
+// ClearApprovedRevisionID clears the value of the "approved_revision_id" field.
+func (u *ReleaseKitUpsert) ClearApprovedRevisionID() *ReleaseKitUpsert {
+	u.SetNull(releasekit.FieldApprovedRevisionID)
+	return u
+}
+
+// SetLastVersion sets the "last_version" field.
+func (u *ReleaseKitUpsert) SetLastVersion(v int64) *ReleaseKitUpsert {
+	u.Set(releasekit.FieldLastVersion, v)
+	return u
+}
+
+// UpdateLastVersion sets the "last_version" field to the value that was provided on create.
+func (u *ReleaseKitUpsert) UpdateLastVersion() *ReleaseKitUpsert {
+	u.SetExcluded(releasekit.FieldLastVersion)
+	return u
+}
+
+// AddLastVersion adds v to the "last_version" field.
+func (u *ReleaseKitUpsert) AddLastVersion(v int64) *ReleaseKitUpsert {
+	u.Add(releasekit.FieldLastVersion, v)
+	return u
+}
+
+// UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
+// Using this option is equivalent to using:
+//
+//	client.ReleaseKit.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(releasekit.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *ReleaseKitUpsertOne) UpdateNewValues() *ReleaseKitUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		if _, exists := u.create.mutation.ID(); exists {
+			s.SetIgnore(releasekit.FieldID)
+		}
+		if _, exists := u.create.mutation.OrganizationID(); exists {
+			s.SetIgnore(releasekit.FieldOrganizationID)
+		}
+		if _, exists := u.create.mutation.ReleaseID(); exists {
+			s.SetIgnore(releasekit.FieldReleaseID)
+		}
+		if _, exists := u.create.mutation.CreatedAt(); exists {
+			s.SetIgnore(releasekit.FieldCreatedAt)
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.ReleaseKit.Create().
+//	    OnConflict(sql.ResolveWithIgnore()).
+//	    Exec(ctx)
+func (u *ReleaseKitUpsertOne) Ignore() *ReleaseKitUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *ReleaseKitUpsertOne) DoNothing() *ReleaseKitUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the ReleaseKitCreate.OnConflict
+// documentation for more info.
+func (u *ReleaseKitUpsertOne) Update(set func(*ReleaseKitUpsert)) *ReleaseKitUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&ReleaseKitUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetCurrentRevisionID sets the "current_revision_id" field.
+func (u *ReleaseKitUpsertOne) SetCurrentRevisionID(v string) *ReleaseKitUpsertOne {
+	return u.Update(func(s *ReleaseKitUpsert) {
+		s.SetCurrentRevisionID(v)
+	})
+}
+
+// UpdateCurrentRevisionID sets the "current_revision_id" field to the value that was provided on create.
+func (u *ReleaseKitUpsertOne) UpdateCurrentRevisionID() *ReleaseKitUpsertOne {
+	return u.Update(func(s *ReleaseKitUpsert) {
+		s.UpdateCurrentRevisionID()
+	})
+}
+
+// ClearCurrentRevisionID clears the value of the "current_revision_id" field.
+func (u *ReleaseKitUpsertOne) ClearCurrentRevisionID() *ReleaseKitUpsertOne {
+	return u.Update(func(s *ReleaseKitUpsert) {
+		s.ClearCurrentRevisionID()
+	})
+}
+
+// SetApprovedRevisionID sets the "approved_revision_id" field.
+func (u *ReleaseKitUpsertOne) SetApprovedRevisionID(v string) *ReleaseKitUpsertOne {
+	return u.Update(func(s *ReleaseKitUpsert) {
+		s.SetApprovedRevisionID(v)
+	})
+}
+
+// UpdateApprovedRevisionID sets the "approved_revision_id" field to the value that was provided on create.
+func (u *ReleaseKitUpsertOne) UpdateApprovedRevisionID() *ReleaseKitUpsertOne {
+	return u.Update(func(s *ReleaseKitUpsert) {
+		s.UpdateApprovedRevisionID()
+	})
+}
+
+// ClearApprovedRevisionID clears the value of the "approved_revision_id" field.
+func (u *ReleaseKitUpsertOne) ClearApprovedRevisionID() *ReleaseKitUpsertOne {
+	return u.Update(func(s *ReleaseKitUpsert) {
+		s.ClearApprovedRevisionID()
+	})
+}
+
+// SetLastVersion sets the "last_version" field.
+func (u *ReleaseKitUpsertOne) SetLastVersion(v int64) *ReleaseKitUpsertOne {
+	return u.Update(func(s *ReleaseKitUpsert) {
+		s.SetLastVersion(v)
+	})
+}
+
+// AddLastVersion adds v to the "last_version" field.
+func (u *ReleaseKitUpsertOne) AddLastVersion(v int64) *ReleaseKitUpsertOne {
+	return u.Update(func(s *ReleaseKitUpsert) {
+		s.AddLastVersion(v)
+	})
+}
+
+// UpdateLastVersion sets the "last_version" field to the value that was provided on create.
+func (u *ReleaseKitUpsertOne) UpdateLastVersion() *ReleaseKitUpsertOne {
+	return u.Update(func(s *ReleaseKitUpsert) {
+		s.UpdateLastVersion()
+	})
+}
+
+// Exec executes the query.
+func (u *ReleaseKitUpsertOne) Exec(ctx context.Context) error {
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for ReleaseKitCreate.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *ReleaseKitUpsertOne) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// Exec executes the UPSERT query and returns the inserted/updated ID.
+func (u *ReleaseKitUpsertOne) ID(ctx context.Context) (id string, err error) {
+	if u.create.driver.Dialect() == dialect.MySQL {
+		// In case of "ON CONFLICT", there is no way to get back non-numeric ID
+		// fields from the database since MySQL does not support the RETURNING clause.
+		return id, errors.New("ent: ReleaseKitUpsertOne.ID is not supported by MySQL driver. Use ReleaseKitUpsertOne.Exec instead")
+	}
+	node, err := u.create.Save(ctx)
+	if err != nil {
+		return id, err
+	}
+	return node.ID, nil
+}
+
+// IDX is like ID, but panics if an error occurs.
+func (u *ReleaseKitUpsertOne) IDX(ctx context.Context) string {
+	id, err := u.ID(ctx)
+	if err != nil {
+		panic(err)
+	}
+	return id
 }
 
 // ReleaseKitCreateBulk is the builder for creating many ReleaseKit entities in bulk.
@@ -225,6 +586,7 @@ type ReleaseKitCreateBulk struct {
 	config
 	err      error
 	builders []*ReleaseKitCreate
+	conflict []sql.ConflictOption
 }
 
 // Save creates the ReleaseKit entities in the database.
@@ -254,6 +616,7 @@ func (_c *ReleaseKitCreateBulk) Save(ctx context.Context) ([]*ReleaseKit, error)
 					_, err = mutators[i+1].Mutate(root, _c.builders[i+1].mutation)
 				} else {
 					spec := &sqlgraph.BatchCreateSpec{Nodes: specs}
+					spec.OnConflict = _c.conflict
 					// Invoke the actual operation on the latest mutation in the chain.
 					if err = sqlgraph.BatchCreate(ctx, _c.driver, spec); err != nil {
 						if sqlgraph.IsConstraintError(err) {
@@ -300,6 +663,192 @@ func (_c *ReleaseKitCreateBulk) Exec(ctx context.Context) error {
 // ExecX is like Exec, but panics if an error occurs.
 func (_c *ReleaseKitCreateBulk) ExecX(ctx context.Context) {
 	if err := _c.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.ReleaseKit.CreateBulk(builders...).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.ReleaseKitUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *ReleaseKitCreateBulk) OnConflict(opts ...sql.ConflictOption) *ReleaseKitUpsertBulk {
+	_c.conflict = opts
+	return &ReleaseKitUpsertBulk{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.ReleaseKit.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *ReleaseKitCreateBulk) OnConflictColumns(columns ...string) *ReleaseKitUpsertBulk {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &ReleaseKitUpsertBulk{
+		create: _c,
+	}
+}
+
+// ReleaseKitUpsertBulk is the builder for "upsert"-ing
+// a bulk of ReleaseKit nodes.
+type ReleaseKitUpsertBulk struct {
+	create *ReleaseKitCreateBulk
+}
+
+// UpdateNewValues updates the mutable fields using the new values that
+// were set on create. Using this option is equivalent to using:
+//
+//	client.ReleaseKit.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(releasekit.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *ReleaseKitUpsertBulk) UpdateNewValues() *ReleaseKitUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		for _, b := range u.create.builders {
+			if _, exists := b.mutation.ID(); exists {
+				s.SetIgnore(releasekit.FieldID)
+			}
+			if _, exists := b.mutation.OrganizationID(); exists {
+				s.SetIgnore(releasekit.FieldOrganizationID)
+			}
+			if _, exists := b.mutation.ReleaseID(); exists {
+				s.SetIgnore(releasekit.FieldReleaseID)
+			}
+			if _, exists := b.mutation.CreatedAt(); exists {
+				s.SetIgnore(releasekit.FieldCreatedAt)
+			}
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.ReleaseKit.Create().
+//		OnConflict(sql.ResolveWithIgnore()).
+//		Exec(ctx)
+func (u *ReleaseKitUpsertBulk) Ignore() *ReleaseKitUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *ReleaseKitUpsertBulk) DoNothing() *ReleaseKitUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the ReleaseKitCreateBulk.OnConflict
+// documentation for more info.
+func (u *ReleaseKitUpsertBulk) Update(set func(*ReleaseKitUpsert)) *ReleaseKitUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&ReleaseKitUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetCurrentRevisionID sets the "current_revision_id" field.
+func (u *ReleaseKitUpsertBulk) SetCurrentRevisionID(v string) *ReleaseKitUpsertBulk {
+	return u.Update(func(s *ReleaseKitUpsert) {
+		s.SetCurrentRevisionID(v)
+	})
+}
+
+// UpdateCurrentRevisionID sets the "current_revision_id" field to the value that was provided on create.
+func (u *ReleaseKitUpsertBulk) UpdateCurrentRevisionID() *ReleaseKitUpsertBulk {
+	return u.Update(func(s *ReleaseKitUpsert) {
+		s.UpdateCurrentRevisionID()
+	})
+}
+
+// ClearCurrentRevisionID clears the value of the "current_revision_id" field.
+func (u *ReleaseKitUpsertBulk) ClearCurrentRevisionID() *ReleaseKitUpsertBulk {
+	return u.Update(func(s *ReleaseKitUpsert) {
+		s.ClearCurrentRevisionID()
+	})
+}
+
+// SetApprovedRevisionID sets the "approved_revision_id" field.
+func (u *ReleaseKitUpsertBulk) SetApprovedRevisionID(v string) *ReleaseKitUpsertBulk {
+	return u.Update(func(s *ReleaseKitUpsert) {
+		s.SetApprovedRevisionID(v)
+	})
+}
+
+// UpdateApprovedRevisionID sets the "approved_revision_id" field to the value that was provided on create.
+func (u *ReleaseKitUpsertBulk) UpdateApprovedRevisionID() *ReleaseKitUpsertBulk {
+	return u.Update(func(s *ReleaseKitUpsert) {
+		s.UpdateApprovedRevisionID()
+	})
+}
+
+// ClearApprovedRevisionID clears the value of the "approved_revision_id" field.
+func (u *ReleaseKitUpsertBulk) ClearApprovedRevisionID() *ReleaseKitUpsertBulk {
+	return u.Update(func(s *ReleaseKitUpsert) {
+		s.ClearApprovedRevisionID()
+	})
+}
+
+// SetLastVersion sets the "last_version" field.
+func (u *ReleaseKitUpsertBulk) SetLastVersion(v int64) *ReleaseKitUpsertBulk {
+	return u.Update(func(s *ReleaseKitUpsert) {
+		s.SetLastVersion(v)
+	})
+}
+
+// AddLastVersion adds v to the "last_version" field.
+func (u *ReleaseKitUpsertBulk) AddLastVersion(v int64) *ReleaseKitUpsertBulk {
+	return u.Update(func(s *ReleaseKitUpsert) {
+		s.AddLastVersion(v)
+	})
+}
+
+// UpdateLastVersion sets the "last_version" field to the value that was provided on create.
+func (u *ReleaseKitUpsertBulk) UpdateLastVersion() *ReleaseKitUpsertBulk {
+	return u.Update(func(s *ReleaseKitUpsert) {
+		s.UpdateLastVersion()
+	})
+}
+
+// Exec executes the query.
+func (u *ReleaseKitUpsertBulk) Exec(ctx context.Context) error {
+	if u.create.err != nil {
+		return u.create.err
+	}
+	for i, b := range u.create.builders {
+		if len(b.conflict) != 0 {
+			return fmt.Errorf("ent: OnConflict was set for builder %d. Set it on the ReleaseKitCreateBulk instead", i)
+		}
+	}
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for ReleaseKitCreateBulk.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *ReleaseKitUpsertBulk) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
 		panic(err)
 	}
 }

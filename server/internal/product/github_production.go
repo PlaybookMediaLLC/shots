@@ -2,6 +2,8 @@ package product
 
 import (
 	"context"
+	stdsql "database/sql"
+	"encoding/json"
 	"errors"
 	"slices"
 	"time"
@@ -10,7 +12,6 @@ import (
 	"entgo.io/ent/dialect/sql/sqljson"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/deploymentevent"
-	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/frontendsource"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/githubdeliveryrecovery"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/githubinstallation"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/githubobservation"
@@ -80,6 +81,7 @@ func (c *Configuration) productionSource(ctx context.Context, actor Actor, id st
 	return row, err
 }
 func (c *Configuration) GetGitHubProduction(ctx context.Context, actor Actor, sourceID, cursor string) (*GitHubProductionState, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if _, err := c.productionSource(ctx, actor, sourceID); err != nil {
 		return nil, err
 	}
@@ -177,6 +179,7 @@ func (c *Configuration) GetGitHubProduction(ctx context.Context, actor Actor, so
 	return result, nil
 }
 func (c *Configuration) SaveGitHubProduction(ctx context.Context, actor Actor, sourceID string, input SaveProductionPolicyInput) (*ProductionPolicyVersion, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeAutomationAdmin(ctx, actor); err != nil {
 		return nil, err
 	}
@@ -240,6 +243,7 @@ type ProductionPreviewInput struct {
 }
 
 func (c *Configuration) PreviewGitHubProduction(ctx context.Context, actor Actor, sourceID string, input ProductionPreviewInput) (automation.ProductionDecision, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	source, err := c.productionSource(ctx, actor, sourceID)
 	if err != nil {
 		return automation.ProductionDecision{}, err
@@ -265,18 +269,86 @@ func (c *Configuration) PreviewGitHubProduction(ctx context.Context, actor Actor
 	return automation.EvaluateProduction(input.Policy, evidence), nil
 }
 
+type gitHubObservationContext struct {
+	policy          *ent.GitHubProductionPolicy
+	activeVersionID *string
+	directFrontend  bool
+	linkedFrontend  bool
+}
+
+func loadGitHubObservationContext(ctx context.Context, tx *ent.Tx, org, sourceID string) (gitHubObservationContext, error) {
+	var (
+		out             gitHubObservationContext
+		policyID        stdsql.NullString
+		policyRevision  stdsql.NullInt64
+		policyRaw       []byte
+		policyCreatedAt stdsql.NullTime
+		activeVersionID stdsql.NullString
+	)
+	err := tx.PlatformQuery(ctx, `SELECT
+		p.id, p.revision, p.policy, p."createdAt",
+		ra."activeVersionId",
+		EXISTS(SELECT 1 FROM frontend_source fs WHERE fs."organizationId" = $1 AND fs.id = $2) AS direct_frontend,
+		EXISTS(SELECT 1 FROM frontend_source fs WHERE fs."organizationId" = $1 AND fs."githubSourceId" = $2) AS linked_frontend
+		FROM (SELECT 1) AS _
+		LEFT JOIN LATERAL (
+			SELECT id, revision, policy, "createdAt"
+			FROM github_production_policy
+			WHERE "organizationId" = $1 AND "sourceAppId" = $2
+			ORDER BY revision DESC
+			LIMIT 1
+		) p ON true
+		LEFT JOIN release_automation ra
+			ON ra.id = (p.policy->>'definitionId')
+			AND ra."organizationId" = $1
+			AND ra."sourceAppId" = $2
+			AND ra.enabled = true
+			AND ra.archived = false`,
+		[]any{org, sourceID},
+		func(row sql.ColumnScanner) error {
+			return row.Scan(&policyID, &policyRevision, &policyRaw, &policyCreatedAt, &activeVersionID, &out.directFrontend, &out.linkedFrontend)
+		},
+	)
+	if err != nil {
+		return out, err
+	}
+	if policyID.Valid {
+		var parsed automation.ProductionPolicy
+		if len(policyRaw) > 0 {
+			if err := json.Unmarshal(policyRaw, &parsed); err != nil {
+				return out, err
+			}
+		}
+		out.policy = &ent.GitHubProductionPolicy{
+			ID:             policyID.String,
+			OrganizationID: org,
+			SourceAppID:    sourceID,
+			Revision:       int(policyRevision.Int64),
+			Policy:         parsed,
+			CreatedAt:      policyCreatedAt.Time,
+		}
+	}
+	if activeVersionID.Valid {
+		v := activeVersionID.String
+		out.activeVersionID = &v
+	}
+	return out, nil
+}
+
 // Called under the same source lock/transaction as legacy intake. Returning
 // true is permitted only for explicitly migrated legacy sources.
 func recordGitHubObservation(ctx context.Context, tx *ent.Tx, source *ent.SourceApp, delivery, origin string, e automation.GitHubEvidence) (legacy, duplicate bool, err error) {
-	policy, err := latestProductionPolicy(ctx, tx.Client(), source.OrganizationID, source.ID)
+	obsCtx, err := loadGitHubObservationContext(ctx, tx, source.OrganizationID, source.ID)
 	if err != nil {
 		return false, false, err
 	}
+	return recordGitHubObservationWithContext(ctx, tx, source, delivery, origin, e, obsCtx)
+}
+
+func recordGitHubObservationWithContext(ctx context.Context, tx *ent.Tx, source *ent.SourceApp, delivery, origin string, e automation.GitHubEvidence, obsCtx gitHubObservationContext) (legacy, duplicate bool, err error) {
+	policy := obsCtx.policy
 	legacy = policy != nil && policy.Policy.SchemaVersion == 0
-	frontend, err := tx.FrontendSource.Query().Where(frontendsource.OrganizationID(source.OrganizationID), frontendsource.Or(frontendsource.ID(source.ID), frontendsource.GithubSourceID(source.ID))).Exist(ctx)
-	if err != nil {
-		return false, false, err
-	}
+	frontend := obsCtx.directFrontend || obsCtx.linkedFrontend
 	if frontend {
 		legacy = false
 	}
@@ -285,7 +357,7 @@ func recordGitHubObservation(ctx context.Context, tx *ent.Tx, source *ent.Source
 		return false, false, err
 	}
 	if prior != nil {
-		return legacy, true, prior.Update().AddDuplicateCount(1).Exec(ctx)
+		return legacy, true, tx.GitHubObservation.Update().Where(githubobservation.ID(prior.ID)).AddDuplicateCount(1).Exec(ctx)
 	}
 	create := tx.GitHubObservation.Create().SetID(cuid.New()).SetOrganizationID(source.OrganizationID).SetSourceAppID(source.ID).SetDeliveryID(delivery).SetSemanticKey(e.Key).SetObjectKey(e.ObjectKey).SetEvidence(e).SetOrigin(origin)
 	if !e.OccurredAt.IsZero() {
@@ -304,14 +376,8 @@ func recordGitHubObservation(ctx context.Context, tx *ent.Tx, source *ent.Source
 		if legacy {
 			status = "legacy"
 			decision.Reason = "Counted by the older production rule, not by a policy."
-		} else {
-			definition, err := tx.ReleaseAutomation.Query().Where(releaseautomation.ID(policy.Policy.DefinitionID), releaseautomation.OrganizationID(source.OrganizationID), releaseautomation.SourceAppID(source.ID), releaseautomation.Enabled(true), releaseautomation.Archived(false)).Only(ctx)
-			if err != nil && !ent.IsNotFound(err) {
-				return false, false, err
-			}
-			if definition != nil && definition.ActiveVersionID != nil {
-				create.SetWorkflowVersionID(*definition.ActiveVersionID)
-			}
+		} else if obsCtx.activeVersionID != nil {
+			create.SetWorkflowVersionID(*obsCtx.activeVersionID)
 		}
 	} else {
 		status = "needs_attention"
@@ -597,6 +663,7 @@ type GitHubProductionCatalog struct {
 }
 
 func (c *Configuration) GitHubProductionCatalog(ctx context.Context, actor Actor, sourceID string, runID int64, attempt int) (*GitHubProductionCatalog, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	source, err := c.productionSource(ctx, actor, sourceID)
 	if err != nil {
 		return nil, err

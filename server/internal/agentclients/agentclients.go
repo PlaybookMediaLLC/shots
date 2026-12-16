@@ -16,6 +16,7 @@ import (
 	"log/slog"
 	"net/url"
 	"os"
+	"regexp"
 	"runtime/debug"
 	"slices"
 	"strings"
@@ -26,10 +27,12 @@ import (
 	entsql "entgo.io/ent/dialect/sql"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/agentauthorization"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/product"
+	socialdatabase "github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/database"
 	social "github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/ent"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/ent/oauthapp"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/helpers"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/ids"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/tenantctx"
 )
 
 const (
@@ -47,14 +50,32 @@ type Registry struct {
 	lastPruned time.Time
 }
 
-// New reads clients through db, the shared PostgreSQL database.
+// New reads clients through db, the shared PostgreSQL database, using the
+// canonical socialdatabase.NewClient factory so runtime hooks, interceptors,
+// and fail-closed privacy policies apply consistently.
 func New(db *sql.DB) *Registry {
-	return &Registry{client: social.NewClient(social.Driver(entsql.OpenDB(dialect.Postgres, db)))}
+	return &Registry{client: socialdatabase.NewClient(entsql.OpenDB(dialect.Postgres, db))}
+}
+
+// withOAuthAppSystemViewer attaches an explicit audited SystemViewer for
+// global dynamic OAuthApp operations (which have organizationId = NULL and
+// precede workspace consent), preserving any correlation RequestID from ctx.
+func withOAuthAppSystemViewer(ctx context.Context, reason string) context.Context {
+	var requestID string
+	if v, ok := tenantctx.FromContext(ctx); ok {
+		requestID = v.RequestID()
+	}
+	return tenantctx.WithSystemViewer(ctx, tenantctx.SystemViewer{
+		Reason:    reason,
+		RequestID: requestID,
+		Source:    "agentclients",
+	})
 }
 
 // FindAgentClient returns the live client with clientID, or nil.
 func (r *Registry) FindAgentClient(ctx context.Context, clientID string) (*product.AgentClient, error) {
-	app, err := r.client.OAuthApp.Query().Where(oauthapp.ClientID(clientID), oauthapp.DeletedAtIsNil()).First(ctx)
+	sysCtx := withOAuthAppSystemViewer(ctx, "agentclients:oauth-app-lookup")
+	app, err := r.client.OAuthApp.Query().Where(oauthapp.ClientID(clientID), oauthapp.DeletedAtIsNil()).First(sysCtx)
 	if social.IsNotFound(err) {
 		return nil, nil
 	}
@@ -105,14 +126,16 @@ func invalidRedirect(description string) error {
 	return &RegistrationError{Code: "invalid_redirect_uri", Description: description}
 }
 
-// browserSchemes would run in the consent page's origin instead of leaving
-// it, so they can never be a redirect_uri.
-var browserSchemes = []string{"javascript", "data", "blob", "file", "vbscript", "about"}
+// reverseDNSScheme matches RFC 8252 §7.1 private-use reverse-DNS URI schemes
+// (e.g. com.example.app), requiring at least two dot-separated labels.
+var reverseDNSScheme = regexp.MustCompile(`^[a-z][a-z0-9-]*(?:\.[a-z0-9-]+)+$`)
 
-var specialSchemes = []string{"http", "https", "ws", "wss", "ftp"}
+// knownDesktopClientSchemes are established MCP desktop IDE/client callback
+// schemes that predate strict reverse-DNS naming.
+var knownDesktopClientSchemes = []string{"cursor", "vscode", "vscode-insiders", "windsurf", "claude", "zed"}
 
 // verifiedDomains is DCR_VERIFIED_DOMAINS: the hosts web callbacks may use.
-// Empty means open registration.
+// Empty fails closed for https:// callbacks in production.
 func verifiedDomains() []string {
 	var out []string
 	for _, domain := range strings.Split(os.Getenv("DCR_VERIFIED_DOMAINS"), ",") {
@@ -123,32 +146,51 @@ func verifiedDomains() []string {
 	return out
 }
 
-// checkRedirectURI admits https, http on loopback, and private-use schemes
-// (RFC 8252 §7.1, cursor://...). Web callbacks must be on a verified domain
-// when DCR_VERIFIED_DOMAINS is set.
+// checkRedirectURI strictly allowlists https, loopback http, RFC 8252 §7.1
+// reverse-DNS private-use schemes, and known MCP desktop client schemes.
+// Web https:// callbacks require DCR_VERIFIED_DOMAINS in production.
 func checkRedirectURI(uri string, verified []string) error {
 	u, err := url.Parse(uri)
-	if err != nil || u.Scheme == "" || (slices.Contains(specialSchemes, u.Scheme) && u.Host == "") {
+	if err != nil || u == nil {
 		return invalidRedirect("Invalid redirect_uri: " + uri)
 	}
-	if slices.Contains(browserSchemes, u.Scheme) {
-		return invalidRedirect(fmt.Sprintf(`redirect_uri scheme "%s:" is not allowed`, u.Scheme))
+	scheme := strings.ToLower(u.Scheme)
+	if scheme == "" || u.User != nil {
+		return invalidRedirect("Invalid redirect_uri: " + uri)
 	}
-	host := strings.ToLower(u.Hostname())
-	loopback := u.Scheme == "http" && slices.Contains([]string{"localhost", "127.0.0.1", "::1"}, host)
-	if u.Scheme == "http" && !loopback {
-		return invalidRedirect("redirect_uris must use https or a private-use scheme (http is allowed for loopback only)")
-	}
-	// Loopback and private-use callbacks never leave the user's machine.
-	if u.Scheme != "https" || len(verified) == 0 {
-		return nil
-	}
-	for _, domain := range verified {
-		if host == domain || strings.HasSuffix(host, "."+domain) {
+	switch scheme {
+	case "https":
+		if u.Host == "" {
+			return invalidRedirect("Invalid redirect_uri: " + uri)
+		}
+		host := strings.ToLower(u.Hostname())
+		if len(verified) == 0 {
+			if strings.EqualFold(strings.TrimSpace(os.Getenv("NODE_ENV")), "production") {
+				return invalidRedirect("https redirect_uris require DCR_VERIFIED_DOMAINS to be configured")
+			}
 			return nil
 		}
+		for _, domain := range verified {
+			if host == domain || strings.HasSuffix(host, "."+domain) {
+				return nil
+			}
+		}
+		return invalidRedirect(fmt.Sprintf(`redirect_uri host "%s" is not a verified domain`, host))
+	case "http":
+		if u.Host == "" {
+			return invalidRedirect("Invalid redirect_uri: " + uri)
+		}
+		host := strings.ToLower(u.Hostname())
+		if slices.Contains([]string{"localhost", "127.0.0.1", "::1"}, host) {
+			return nil
+		}
+		return invalidRedirect("redirect_uris must use https or a private-use scheme (http is allowed for loopback only)")
+	default:
+		if reverseDNSScheme.MatchString(scheme) || slices.Contains(knownDesktopClientSchemes, scheme) {
+			return nil
+		}
+		return invalidRedirect(fmt.Sprintf(`redirect_uri scheme "%s:" is not allowed`, scheme))
 	}
-	return invalidRedirect(fmt.Sprintf(`redirect_uri host "%s" is not a verified domain`, host))
 }
 
 const clientSecretHashPrefix = "s256."
@@ -243,8 +285,9 @@ func (r *Registry) RegisterAgentClient(ctx context.Context, request Registration
 	if err != nil {
 		return nil, err
 	}
+	sysCtx := withOAuthAppSystemViewer(ctx, "agentclients:oauth-app-register")
 	app, err := r.client.OAuthApp.Create().SetName(out.ClientName).SetRedirectURL(redirectURIs[0]).SetRedirectUris(string(redirects)).
-		SetClientID(out.ClientID).SetNillableClientSecret(sealed).SetTokenEndpointAuthMethod(method).SetDynamic(true).Save(ctx)
+		SetClientID(out.ClientID).SetNillableClientSecret(sealed).SetTokenEndpointAuthMethod(method).SetDynamic(true).Save(sysCtx)
 	if err != nil {
 		return nil, err
 	}
@@ -290,14 +333,16 @@ func (r *Registry) pruneAbandoned(ctx context.Context) (int, error) {
 		s.Where(entsql.NotExists(entsql.Select(t.C(agentauthorization.FieldID)).From(t).
 			Where(entsql.ColumnsEQ(t.C(agentauthorization.FieldClientID), s.C(oauthapp.FieldClientID)))))
 	}
+	sysCtx := tenantctx.WithSkipSoftDelete(withOAuthAppSystemViewer(ctx, "agentclients:oauth-app-prune"))
 	return r.client.OAuthApp.Delete().Where(oauthapp.Dynamic(true), oauthapp.CreatedAtLT(time.Now().Add(-30*24*time.Hour)),
-		oauthapp.Not(oauthapp.HasAuthorizations()), oauthapp.Not(oauthapp.HasSelfHostedAuthorizations()), notConsented).Exec(ctx)
+		oauthapp.Not(oauthapp.HasAuthorizations()), oauthapp.Not(oauthapp.HasSelfHostedAuthorizations()), notConsented).Exec(sysCtx)
 }
 
 // AuthenticateAgentClient reports whether secret authenticates clientID at
 // the token endpoint. A public client proves itself with PKCE instead.
 func (r *Registry) AuthenticateAgentClient(ctx context.Context, clientID, secret string) (bool, error) {
-	app, err := r.client.OAuthApp.Query().Where(oauthapp.ClientID(clientID), oauthapp.DeletedAtIsNil()).First(ctx)
+	sysCtx := withOAuthAppSystemViewer(ctx, "agentclients:oauth-app-auth")
+	app, err := r.client.OAuthApp.Query().Where(oauthapp.ClientID(clientID), oauthapp.DeletedAtIsNil()).First(sysCtx)
 	if social.IsNotFound(err) {
 		return false, nil
 	}

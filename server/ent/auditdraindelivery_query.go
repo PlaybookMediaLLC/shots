@@ -4,14 +4,18 @@ package ent
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"math"
 
 	"entgo.io/ent"
+	"entgo.io/ent/dialect"
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/auditdrain"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/auditdraindelivery"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/auditoutbox"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/predicate"
 )
 
@@ -22,6 +26,10 @@ type AuditDrainDeliveryQuery struct {
 	order      []auditdraindelivery.OrderOption
 	inters     []Interceptor
 	predicates []predicate.AuditDrainDelivery
+	withDrain  *AuditDrainQuery
+	withOutbox *AuditOutboxQuery
+	loadTotal  []func(context.Context, []*AuditDrainDelivery) error
+	modifiers  []func(*sql.Selector)
 	// intermediate query (i.e. traversal path).
 	sql  *sql.Selector
 	path func(context.Context) (*sql.Selector, error)
@@ -56,6 +64,50 @@ func (_q *AuditDrainDeliveryQuery) Unique(unique bool) *AuditDrainDeliveryQuery 
 func (_q *AuditDrainDeliveryQuery) Order(o ...auditdraindelivery.OrderOption) *AuditDrainDeliveryQuery {
 	_q.order = append(_q.order, o...)
 	return _q
+}
+
+// QueryDrain chains the current query on the "drain" edge.
+func (_q *AuditDrainDeliveryQuery) QueryDrain() *AuditDrainQuery {
+	query := (&AuditDrainClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(auditdraindelivery.Table, auditdraindelivery.FieldID, selector),
+			sqlgraph.To(auditdrain.Table, auditdrain.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, auditdraindelivery.DrainTable, auditdraindelivery.DrainColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QueryOutbox chains the current query on the "outbox" edge.
+func (_q *AuditDrainDeliveryQuery) QueryOutbox() *AuditOutboxQuery {
+	query := (&AuditOutboxClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(auditdraindelivery.Table, auditdraindelivery.FieldID, selector),
+			sqlgraph.To(auditoutbox.Table, auditoutbox.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, auditdraindelivery.OutboxTable, auditdraindelivery.OutboxColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
 }
 
 // First returns the first AuditDrainDelivery entity from the query.
@@ -250,10 +302,35 @@ func (_q *AuditDrainDeliveryQuery) Clone() *AuditDrainDeliveryQuery {
 		order:      append([]auditdraindelivery.OrderOption{}, _q.order...),
 		inters:     append([]Interceptor{}, _q.inters...),
 		predicates: append([]predicate.AuditDrainDelivery{}, _q.predicates...),
+		withDrain:  _q.withDrain.Clone(),
+		withOutbox: _q.withOutbox.Clone(),
 		// clone intermediate query.
-		sql:  _q.sql.Clone(),
-		path: _q.path,
+		sql:       _q.sql.Clone(),
+		path:      _q.path,
+		modifiers: append([]func(*sql.Selector){}, _q.modifiers...),
 	}
+}
+
+// WithDrain tells the query-builder to eager-load the nodes that are connected to
+// the "drain" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *AuditDrainDeliveryQuery) WithDrain(opts ...func(*AuditDrainQuery)) *AuditDrainDeliveryQuery {
+	query := (&AuditDrainClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withDrain = query
+	return _q
+}
+
+// WithOutbox tells the query-builder to eager-load the nodes that are connected to
+// the "outbox" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *AuditDrainDeliveryQuery) WithOutbox(opts ...func(*AuditOutboxQuery)) *AuditDrainDeliveryQuery {
+	query := (&AuditOutboxClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withOutbox = query
+	return _q
 }
 
 // GroupBy is used to group vertices by one or more fields/columns.
@@ -327,13 +404,23 @@ func (_q *AuditDrainDeliveryQuery) prepareQuery(ctx context.Context) error {
 		}
 		_q.sql = prev
 	}
+	if auditdraindelivery.Policy == nil {
+		return errors.New("ent: uninitialized auditdraindelivery.Policy (forgotten import ent/runtime?)")
+	}
+	if err := auditdraindelivery.Policy.EvalQuery(ctx, _q); err != nil {
+		return err
+	}
 	return nil
 }
 
 func (_q *AuditDrainDeliveryQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*AuditDrainDelivery, error) {
 	var (
-		nodes = []*AuditDrainDelivery{}
-		_spec = _q.querySpec()
+		nodes       = []*AuditDrainDelivery{}
+		_spec       = _q.querySpec()
+		loadedTypes = [2]bool{
+			_q.withDrain != nil,
+			_q.withOutbox != nil,
+		}
 	)
 	_spec.ScanValues = func(columns []string) ([]any, error) {
 		return (*AuditDrainDelivery).scanValues(nil, columns)
@@ -341,7 +428,11 @@ func (_q *AuditDrainDeliveryQuery) sqlAll(ctx context.Context, hooks ...queryHoo
 	_spec.Assign = func(columns []string, values []any) error {
 		node := &AuditDrainDelivery{config: _q.config}
 		nodes = append(nodes, node)
+		node.Edges.loadedTypes = loadedTypes
 		return node.assignValues(columns, values)
+	}
+	if len(_q.modifiers) > 0 {
+		_spec.Modifiers = _q.modifiers
 	}
 	for i := range hooks {
 		hooks[i](ctx, _spec)
@@ -352,11 +443,90 @@ func (_q *AuditDrainDeliveryQuery) sqlAll(ctx context.Context, hooks ...queryHoo
 	if len(nodes) == 0 {
 		return nodes, nil
 	}
+	if query := _q.withDrain; query != nil {
+		if err := _q.loadDrain(ctx, query, nodes, nil,
+			func(n *AuditDrainDelivery, e *AuditDrain) { n.Edges.Drain = e }); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withOutbox; query != nil {
+		if err := _q.loadOutbox(ctx, query, nodes, nil,
+			func(n *AuditDrainDelivery, e *AuditOutbox) { n.Edges.Outbox = e }); err != nil {
+			return nil, err
+		}
+	}
+	for i := range _q.loadTotal {
+		if err := _q.loadTotal[i](ctx, nodes); err != nil {
+			return nil, err
+		}
+	}
 	return nodes, nil
+}
+
+func (_q *AuditDrainDeliveryQuery) loadDrain(ctx context.Context, query *AuditDrainQuery, nodes []*AuditDrainDelivery, init func(*AuditDrainDelivery), assign func(*AuditDrainDelivery, *AuditDrain)) error {
+	ids := make([]string, 0, len(nodes))
+	nodeids := make(map[string][]*AuditDrainDelivery)
+	for i := range nodes {
+		fk := nodes[i].DrainID
+		if _, ok := nodeids[fk]; !ok {
+			ids = append(ids, fk)
+		}
+		nodeids[fk] = append(nodeids[fk], nodes[i])
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	query.Where(auditdrain.IDIn(ids...))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		nodes, ok := nodeids[n.ID]
+		if !ok {
+			return fmt.Errorf(`unexpected foreign-key "drain_id" returned %v`, n.ID)
+		}
+		for i := range nodes {
+			assign(nodes[i], n)
+		}
+	}
+	return nil
+}
+func (_q *AuditDrainDeliveryQuery) loadOutbox(ctx context.Context, query *AuditOutboxQuery, nodes []*AuditDrainDelivery, init func(*AuditDrainDelivery), assign func(*AuditDrainDelivery, *AuditOutbox)) error {
+	ids := make([]string, 0, len(nodes))
+	nodeids := make(map[string][]*AuditDrainDelivery)
+	for i := range nodes {
+		fk := nodes[i].OutboxID
+		if _, ok := nodeids[fk]; !ok {
+			ids = append(ids, fk)
+		}
+		nodeids[fk] = append(nodeids[fk], nodes[i])
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	query.Where(auditoutbox.IDIn(ids...))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		nodes, ok := nodeids[n.ID]
+		if !ok {
+			return fmt.Errorf(`unexpected foreign-key "outbox_id" returned %v`, n.ID)
+		}
+		for i := range nodes {
+			assign(nodes[i], n)
+		}
+	}
+	return nil
 }
 
 func (_q *AuditDrainDeliveryQuery) sqlCount(ctx context.Context) (int, error) {
 	_spec := _q.querySpec()
+	if len(_q.modifiers) > 0 {
+		_spec.Modifiers = _q.modifiers
+	}
 	_spec.Node.Columns = _q.ctx.Fields
 	if len(_q.ctx.Fields) > 0 {
 		_spec.Unique = _q.ctx.Unique != nil && *_q.ctx.Unique
@@ -379,6 +549,12 @@ func (_q *AuditDrainDeliveryQuery) querySpec() *sqlgraph.QuerySpec {
 			if fields[i] != auditdraindelivery.FieldID {
 				_spec.Node.Columns = append(_spec.Node.Columns, fields[i])
 			}
+		}
+		if _q.withDrain != nil {
+			_spec.Node.AddColumnOnce(auditdraindelivery.FieldDrainID)
+		}
+		if _q.withOutbox != nil {
+			_spec.Node.AddColumnOnce(auditdraindelivery.FieldOutboxID)
 		}
 	}
 	if ps := _q.predicates; len(ps) > 0 {
@@ -419,6 +595,9 @@ func (_q *AuditDrainDeliveryQuery) sqlQuery(ctx context.Context) *sql.Selector {
 	if _q.ctx.Unique != nil && *_q.ctx.Unique {
 		selector.Distinct()
 	}
+	for _, m := range _q.modifiers {
+		m(selector)
+	}
 	for _, p := range _q.predicates {
 		p(selector)
 	}
@@ -434,6 +613,38 @@ func (_q *AuditDrainDeliveryQuery) sqlQuery(ctx context.Context) *sql.Selector {
 		selector.Limit(*limit)
 	}
 	return selector
+}
+
+// ForUpdate locks the selected rows against concurrent updates, and prevent them from being
+// updated, deleted or "selected ... for update" by other sessions, until the transaction is
+// either committed or rolled-back.
+func (_q *AuditDrainDeliveryQuery) ForUpdate(opts ...sql.LockOption) *AuditDrainDeliveryQuery {
+	if _q.driver.Dialect() == dialect.Postgres {
+		_q.Unique(false)
+	}
+	_q.modifiers = append(_q.modifiers, func(s *sql.Selector) {
+		s.ForUpdate(opts...)
+	})
+	return _q
+}
+
+// ForShare behaves similarly to ForUpdate, except that it acquires a shared mode lock
+// on any rows that are read. Other sessions can read the rows, but cannot modify them
+// until your transaction commits.
+func (_q *AuditDrainDeliveryQuery) ForShare(opts ...sql.LockOption) *AuditDrainDeliveryQuery {
+	if _q.driver.Dialect() == dialect.Postgres {
+		_q.Unique(false)
+	}
+	_q.modifiers = append(_q.modifiers, func(s *sql.Selector) {
+		s.ForShare(opts...)
+	})
+	return _q
+}
+
+// Modify adds a query modifier for attaching custom logic to queries.
+func (_q *AuditDrainDeliveryQuery) Modify(modifiers ...func(s *sql.Selector)) *AuditDrainDeliverySelect {
+	_q.modifiers = append(_q.modifiers, modifiers...)
+	return _q.Select()
 }
 
 // AuditDrainDeliveryGroupBy is the group-by builder for AuditDrainDelivery entities.
@@ -524,4 +735,10 @@ func (_s *AuditDrainDeliverySelect) sqlScan(ctx context.Context, root *AuditDrai
 	}
 	defer rows.Close()
 	return sql.ScanSlice(rows, v)
+}
+
+// Modify adds a query modifier for attaching custom logic to queries.
+func (_s *AuditDrainDeliverySelect) Modify(modifiers ...func(s *sql.Selector)) *AuditDrainDeliverySelect {
+	_s.modifiers = append(_s.modifiers, modifiers...)
+	return _s
 }

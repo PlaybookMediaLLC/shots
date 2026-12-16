@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"time"
 
+	"entgo.io/ent/dialect"
+	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/platformnotificationpolicy"
@@ -18,6 +20,7 @@ type PlatformNotificationPolicyCreate struct {
 	config
 	mutation *PlatformNotificationPolicyMutation
 	hooks    []Hook
+	conflict []sql.ConflictOption
 }
 
 // SetEvents sets the "events" field.
@@ -135,7 +138,9 @@ func (_c *PlatformNotificationPolicyCreate) Mutation() *PlatformNotificationPoli
 
 // Save creates the PlatformNotificationPolicy in the database.
 func (_c *PlatformNotificationPolicyCreate) Save(ctx context.Context) (*PlatformNotificationPolicy, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -162,7 +167,7 @@ func (_c *PlatformNotificationPolicyCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *PlatformNotificationPolicyCreate) defaults() {
+func (_c *PlatformNotificationPolicyCreate) defaults() error {
 	if _, ok := _c.mutation.Events(); !ok {
 		v := platformnotificationpolicy.DefaultEvents
 		_c.mutation.SetEvents(v)
@@ -192,13 +197,20 @@ func (_c *PlatformNotificationPolicyCreate) defaults() {
 		_c.mutation.SetSocialSetSlackChannels(v)
 	}
 	if _, ok := _c.mutation.EnabledAt(); !ok {
+		if platformnotificationpolicy.DefaultEnabledAt == nil {
+			return fmt.Errorf("ent: uninitialized platformnotificationpolicy.DefaultEnabledAt (forgotten import ent/runtime?)")
+		}
 		v := platformnotificationpolicy.DefaultEnabledAt()
 		_c.mutation.SetEnabledAt(v)
 	}
 	if _, ok := _c.mutation.UpdatedAt(); !ok {
+		if platformnotificationpolicy.DefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized platformnotificationpolicy.DefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := platformnotificationpolicy.DefaultUpdatedAt()
 		_c.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -261,6 +273,7 @@ func (_c *PlatformNotificationPolicyCreate) createSpec() (*PlatformNotificationP
 		_node = &PlatformNotificationPolicy{config: _c.config}
 		_spec = sqlgraph.NewCreateSpec(platformnotificationpolicy.Table, sqlgraph.NewFieldSpec(platformnotificationpolicy.FieldID, field.TypeString))
 	)
+	_spec.OnConflict = _c.conflict
 	if id, ok := _c.mutation.ID(); ok {
 		_node.ID = id
 		_spec.ID.Value = id
@@ -304,11 +317,394 @@ func (_c *PlatformNotificationPolicyCreate) createSpec() (*PlatformNotificationP
 	return _node, _spec
 }
 
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.PlatformNotificationPolicy.Create().
+//		SetEvents(v).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.PlatformNotificationPolicyUpsert) {
+//			SetEvents(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *PlatformNotificationPolicyCreate) OnConflict(opts ...sql.ConflictOption) *PlatformNotificationPolicyUpsertOne {
+	_c.conflict = opts
+	return &PlatformNotificationPolicyUpsertOne{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.PlatformNotificationPolicy.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *PlatformNotificationPolicyCreate) OnConflictColumns(columns ...string) *PlatformNotificationPolicyUpsertOne {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &PlatformNotificationPolicyUpsertOne{
+		create: _c,
+	}
+}
+
+type (
+	// PlatformNotificationPolicyUpsertOne is the builder for "upsert"-ing
+	//  one PlatformNotificationPolicy node.
+	PlatformNotificationPolicyUpsertOne struct {
+		create *PlatformNotificationPolicyCreate
+	}
+
+	// PlatformNotificationPolicyUpsert is the "OnConflict" setter.
+	PlatformNotificationPolicyUpsert struct {
+		*sql.UpdateSet
+	}
+)
+
+// SetEvents sets the "events" field.
+func (u *PlatformNotificationPolicyUpsert) SetEvents(v map[string]interface{}) *PlatformNotificationPolicyUpsert {
+	u.Set(platformnotificationpolicy.FieldEvents, v)
+	return u
+}
+
+// UpdateEvents sets the "events" field to the value that was provided on create.
+func (u *PlatformNotificationPolicyUpsert) UpdateEvents() *PlatformNotificationPolicyUpsert {
+	u.SetExcluded(platformnotificationpolicy.FieldEvents)
+	return u
+}
+
+// SetAvailability sets the "availability" field.
+func (u *PlatformNotificationPolicyUpsert) SetAvailability(v map[string]bool) *PlatformNotificationPolicyUpsert {
+	u.Set(platformnotificationpolicy.FieldAvailability, v)
+	return u
+}
+
+// UpdateAvailability sets the "availability" field to the value that was provided on create.
+func (u *PlatformNotificationPolicyUpsert) UpdateAvailability() *PlatformNotificationPolicyUpsert {
+	u.SetExcluded(platformnotificationpolicy.FieldAvailability)
+	return u
+}
+
+// SetGeneration sets the "generation" field.
+func (u *PlatformNotificationPolicyUpsert) SetGeneration(v int) *PlatformNotificationPolicyUpsert {
+	u.Set(platformnotificationpolicy.FieldGeneration, v)
+	return u
+}
+
+// UpdateGeneration sets the "generation" field to the value that was provided on create.
+func (u *PlatformNotificationPolicyUpsert) UpdateGeneration() *PlatformNotificationPolicyUpsert {
+	u.SetExcluded(platformnotificationpolicy.FieldGeneration)
+	return u
+}
+
+// AddGeneration adds v to the "generation" field.
+func (u *PlatformNotificationPolicyUpsert) AddGeneration(v int) *PlatformNotificationPolicyUpsert {
+	u.Add(platformnotificationpolicy.FieldGeneration, v)
+	return u
+}
+
+// SetSlackConnectionID sets the "slack_connection_id" field.
+func (u *PlatformNotificationPolicyUpsert) SetSlackConnectionID(v string) *PlatformNotificationPolicyUpsert {
+	u.Set(platformnotificationpolicy.FieldSlackConnectionID, v)
+	return u
+}
+
+// UpdateSlackConnectionID sets the "slack_connection_id" field to the value that was provided on create.
+func (u *PlatformNotificationPolicyUpsert) UpdateSlackConnectionID() *PlatformNotificationPolicyUpsert {
+	u.SetExcluded(platformnotificationpolicy.FieldSlackConnectionID)
+	return u
+}
+
+// SetSlackChannelID sets the "slack_channel_id" field.
+func (u *PlatformNotificationPolicyUpsert) SetSlackChannelID(v string) *PlatformNotificationPolicyUpsert {
+	u.Set(platformnotificationpolicy.FieldSlackChannelID, v)
+	return u
+}
+
+// UpdateSlackChannelID sets the "slack_channel_id" field to the value that was provided on create.
+func (u *PlatformNotificationPolicyUpsert) UpdateSlackChannelID() *PlatformNotificationPolicyUpsert {
+	u.SetExcluded(platformnotificationpolicy.FieldSlackChannelID)
+	return u
+}
+
+// SetSlackChannelName sets the "slack_channel_name" field.
+func (u *PlatformNotificationPolicyUpsert) SetSlackChannelName(v string) *PlatformNotificationPolicyUpsert {
+	u.Set(platformnotificationpolicy.FieldSlackChannelName, v)
+	return u
+}
+
+// UpdateSlackChannelName sets the "slack_channel_name" field to the value that was provided on create.
+func (u *PlatformNotificationPolicyUpsert) UpdateSlackChannelName() *PlatformNotificationPolicyUpsert {
+	u.SetExcluded(platformnotificationpolicy.FieldSlackChannelName)
+	return u
+}
+
+// SetSocialSetSlackChannels sets the "social_set_slack_channels" field.
+func (u *PlatformNotificationPolicyUpsert) SetSocialSetSlackChannels(v map[string]map[string]string) *PlatformNotificationPolicyUpsert {
+	u.Set(platformnotificationpolicy.FieldSocialSetSlackChannels, v)
+	return u
+}
+
+// UpdateSocialSetSlackChannels sets the "social_set_slack_channels" field to the value that was provided on create.
+func (u *PlatformNotificationPolicyUpsert) UpdateSocialSetSlackChannels() *PlatformNotificationPolicyUpsert {
+	u.SetExcluded(platformnotificationpolicy.FieldSocialSetSlackChannels)
+	return u
+}
+
+// SetEnabledAt sets the "enabled_at" field.
+func (u *PlatformNotificationPolicyUpsert) SetEnabledAt(v time.Time) *PlatformNotificationPolicyUpsert {
+	u.Set(platformnotificationpolicy.FieldEnabledAt, v)
+	return u
+}
+
+// UpdateEnabledAt sets the "enabled_at" field to the value that was provided on create.
+func (u *PlatformNotificationPolicyUpsert) UpdateEnabledAt() *PlatformNotificationPolicyUpsert {
+	u.SetExcluded(platformnotificationpolicy.FieldEnabledAt)
+	return u
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *PlatformNotificationPolicyUpsert) SetUpdatedAt(v time.Time) *PlatformNotificationPolicyUpsert {
+	u.Set(platformnotificationpolicy.FieldUpdatedAt, v)
+	return u
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *PlatformNotificationPolicyUpsert) UpdateUpdatedAt() *PlatformNotificationPolicyUpsert {
+	u.SetExcluded(platformnotificationpolicy.FieldUpdatedAt)
+	return u
+}
+
+// UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
+// Using this option is equivalent to using:
+//
+//	client.PlatformNotificationPolicy.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(platformnotificationpolicy.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *PlatformNotificationPolicyUpsertOne) UpdateNewValues() *PlatformNotificationPolicyUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		if _, exists := u.create.mutation.ID(); exists {
+			s.SetIgnore(platformnotificationpolicy.FieldID)
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.PlatformNotificationPolicy.Create().
+//	    OnConflict(sql.ResolveWithIgnore()).
+//	    Exec(ctx)
+func (u *PlatformNotificationPolicyUpsertOne) Ignore() *PlatformNotificationPolicyUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *PlatformNotificationPolicyUpsertOne) DoNothing() *PlatformNotificationPolicyUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the PlatformNotificationPolicyCreate.OnConflict
+// documentation for more info.
+func (u *PlatformNotificationPolicyUpsertOne) Update(set func(*PlatformNotificationPolicyUpsert)) *PlatformNotificationPolicyUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&PlatformNotificationPolicyUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetEvents sets the "events" field.
+func (u *PlatformNotificationPolicyUpsertOne) SetEvents(v map[string]interface{}) *PlatformNotificationPolicyUpsertOne {
+	return u.Update(func(s *PlatformNotificationPolicyUpsert) {
+		s.SetEvents(v)
+	})
+}
+
+// UpdateEvents sets the "events" field to the value that was provided on create.
+func (u *PlatformNotificationPolicyUpsertOne) UpdateEvents() *PlatformNotificationPolicyUpsertOne {
+	return u.Update(func(s *PlatformNotificationPolicyUpsert) {
+		s.UpdateEvents()
+	})
+}
+
+// SetAvailability sets the "availability" field.
+func (u *PlatformNotificationPolicyUpsertOne) SetAvailability(v map[string]bool) *PlatformNotificationPolicyUpsertOne {
+	return u.Update(func(s *PlatformNotificationPolicyUpsert) {
+		s.SetAvailability(v)
+	})
+}
+
+// UpdateAvailability sets the "availability" field to the value that was provided on create.
+func (u *PlatformNotificationPolicyUpsertOne) UpdateAvailability() *PlatformNotificationPolicyUpsertOne {
+	return u.Update(func(s *PlatformNotificationPolicyUpsert) {
+		s.UpdateAvailability()
+	})
+}
+
+// SetGeneration sets the "generation" field.
+func (u *PlatformNotificationPolicyUpsertOne) SetGeneration(v int) *PlatformNotificationPolicyUpsertOne {
+	return u.Update(func(s *PlatformNotificationPolicyUpsert) {
+		s.SetGeneration(v)
+	})
+}
+
+// AddGeneration adds v to the "generation" field.
+func (u *PlatformNotificationPolicyUpsertOne) AddGeneration(v int) *PlatformNotificationPolicyUpsertOne {
+	return u.Update(func(s *PlatformNotificationPolicyUpsert) {
+		s.AddGeneration(v)
+	})
+}
+
+// UpdateGeneration sets the "generation" field to the value that was provided on create.
+func (u *PlatformNotificationPolicyUpsertOne) UpdateGeneration() *PlatformNotificationPolicyUpsertOne {
+	return u.Update(func(s *PlatformNotificationPolicyUpsert) {
+		s.UpdateGeneration()
+	})
+}
+
+// SetSlackConnectionID sets the "slack_connection_id" field.
+func (u *PlatformNotificationPolicyUpsertOne) SetSlackConnectionID(v string) *PlatformNotificationPolicyUpsertOne {
+	return u.Update(func(s *PlatformNotificationPolicyUpsert) {
+		s.SetSlackConnectionID(v)
+	})
+}
+
+// UpdateSlackConnectionID sets the "slack_connection_id" field to the value that was provided on create.
+func (u *PlatformNotificationPolicyUpsertOne) UpdateSlackConnectionID() *PlatformNotificationPolicyUpsertOne {
+	return u.Update(func(s *PlatformNotificationPolicyUpsert) {
+		s.UpdateSlackConnectionID()
+	})
+}
+
+// SetSlackChannelID sets the "slack_channel_id" field.
+func (u *PlatformNotificationPolicyUpsertOne) SetSlackChannelID(v string) *PlatformNotificationPolicyUpsertOne {
+	return u.Update(func(s *PlatformNotificationPolicyUpsert) {
+		s.SetSlackChannelID(v)
+	})
+}
+
+// UpdateSlackChannelID sets the "slack_channel_id" field to the value that was provided on create.
+func (u *PlatformNotificationPolicyUpsertOne) UpdateSlackChannelID() *PlatformNotificationPolicyUpsertOne {
+	return u.Update(func(s *PlatformNotificationPolicyUpsert) {
+		s.UpdateSlackChannelID()
+	})
+}
+
+// SetSlackChannelName sets the "slack_channel_name" field.
+func (u *PlatformNotificationPolicyUpsertOne) SetSlackChannelName(v string) *PlatformNotificationPolicyUpsertOne {
+	return u.Update(func(s *PlatformNotificationPolicyUpsert) {
+		s.SetSlackChannelName(v)
+	})
+}
+
+// UpdateSlackChannelName sets the "slack_channel_name" field to the value that was provided on create.
+func (u *PlatformNotificationPolicyUpsertOne) UpdateSlackChannelName() *PlatformNotificationPolicyUpsertOne {
+	return u.Update(func(s *PlatformNotificationPolicyUpsert) {
+		s.UpdateSlackChannelName()
+	})
+}
+
+// SetSocialSetSlackChannels sets the "social_set_slack_channels" field.
+func (u *PlatformNotificationPolicyUpsertOne) SetSocialSetSlackChannels(v map[string]map[string]string) *PlatformNotificationPolicyUpsertOne {
+	return u.Update(func(s *PlatformNotificationPolicyUpsert) {
+		s.SetSocialSetSlackChannels(v)
+	})
+}
+
+// UpdateSocialSetSlackChannels sets the "social_set_slack_channels" field to the value that was provided on create.
+func (u *PlatformNotificationPolicyUpsertOne) UpdateSocialSetSlackChannels() *PlatformNotificationPolicyUpsertOne {
+	return u.Update(func(s *PlatformNotificationPolicyUpsert) {
+		s.UpdateSocialSetSlackChannels()
+	})
+}
+
+// SetEnabledAt sets the "enabled_at" field.
+func (u *PlatformNotificationPolicyUpsertOne) SetEnabledAt(v time.Time) *PlatformNotificationPolicyUpsertOne {
+	return u.Update(func(s *PlatformNotificationPolicyUpsert) {
+		s.SetEnabledAt(v)
+	})
+}
+
+// UpdateEnabledAt sets the "enabled_at" field to the value that was provided on create.
+func (u *PlatformNotificationPolicyUpsertOne) UpdateEnabledAt() *PlatformNotificationPolicyUpsertOne {
+	return u.Update(func(s *PlatformNotificationPolicyUpsert) {
+		s.UpdateEnabledAt()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *PlatformNotificationPolicyUpsertOne) SetUpdatedAt(v time.Time) *PlatformNotificationPolicyUpsertOne {
+	return u.Update(func(s *PlatformNotificationPolicyUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *PlatformNotificationPolicyUpsertOne) UpdateUpdatedAt() *PlatformNotificationPolicyUpsertOne {
+	return u.Update(func(s *PlatformNotificationPolicyUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *PlatformNotificationPolicyUpsertOne) Exec(ctx context.Context) error {
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for PlatformNotificationPolicyCreate.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *PlatformNotificationPolicyUpsertOne) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// Exec executes the UPSERT query and returns the inserted/updated ID.
+func (u *PlatformNotificationPolicyUpsertOne) ID(ctx context.Context) (id string, err error) {
+	if u.create.driver.Dialect() == dialect.MySQL {
+		// In case of "ON CONFLICT", there is no way to get back non-numeric ID
+		// fields from the database since MySQL does not support the RETURNING clause.
+		return id, errors.New("ent: PlatformNotificationPolicyUpsertOne.ID is not supported by MySQL driver. Use PlatformNotificationPolicyUpsertOne.Exec instead")
+	}
+	node, err := u.create.Save(ctx)
+	if err != nil {
+		return id, err
+	}
+	return node.ID, nil
+}
+
+// IDX is like ID, but panics if an error occurs.
+func (u *PlatformNotificationPolicyUpsertOne) IDX(ctx context.Context) string {
+	id, err := u.ID(ctx)
+	if err != nil {
+		panic(err)
+	}
+	return id
+}
+
 // PlatformNotificationPolicyCreateBulk is the builder for creating many PlatformNotificationPolicy entities in bulk.
 type PlatformNotificationPolicyCreateBulk struct {
 	config
 	err      error
 	builders []*PlatformNotificationPolicyCreate
+	conflict []sql.ConflictOption
 }
 
 // Save creates the PlatformNotificationPolicy entities in the database.
@@ -338,6 +734,7 @@ func (_c *PlatformNotificationPolicyCreateBulk) Save(ctx context.Context) ([]*Pl
 					_, err = mutators[i+1].Mutate(root, _c.builders[i+1].mutation)
 				} else {
 					spec := &sqlgraph.BatchCreateSpec{Nodes: specs}
+					spec.OnConflict = _c.conflict
 					// Invoke the actual operation on the latest mutation in the chain.
 					if err = sqlgraph.BatchCreate(ctx, _c.driver, spec); err != nil {
 						if sqlgraph.IsConstraintError(err) {
@@ -384,6 +781,253 @@ func (_c *PlatformNotificationPolicyCreateBulk) Exec(ctx context.Context) error 
 // ExecX is like Exec, but panics if an error occurs.
 func (_c *PlatformNotificationPolicyCreateBulk) ExecX(ctx context.Context) {
 	if err := _c.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.PlatformNotificationPolicy.CreateBulk(builders...).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.PlatformNotificationPolicyUpsert) {
+//			SetEvents(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *PlatformNotificationPolicyCreateBulk) OnConflict(opts ...sql.ConflictOption) *PlatformNotificationPolicyUpsertBulk {
+	_c.conflict = opts
+	return &PlatformNotificationPolicyUpsertBulk{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.PlatformNotificationPolicy.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *PlatformNotificationPolicyCreateBulk) OnConflictColumns(columns ...string) *PlatformNotificationPolicyUpsertBulk {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &PlatformNotificationPolicyUpsertBulk{
+		create: _c,
+	}
+}
+
+// PlatformNotificationPolicyUpsertBulk is the builder for "upsert"-ing
+// a bulk of PlatformNotificationPolicy nodes.
+type PlatformNotificationPolicyUpsertBulk struct {
+	create *PlatformNotificationPolicyCreateBulk
+}
+
+// UpdateNewValues updates the mutable fields using the new values that
+// were set on create. Using this option is equivalent to using:
+//
+//	client.PlatformNotificationPolicy.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(platformnotificationpolicy.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *PlatformNotificationPolicyUpsertBulk) UpdateNewValues() *PlatformNotificationPolicyUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		for _, b := range u.create.builders {
+			if _, exists := b.mutation.ID(); exists {
+				s.SetIgnore(platformnotificationpolicy.FieldID)
+			}
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.PlatformNotificationPolicy.Create().
+//		OnConflict(sql.ResolveWithIgnore()).
+//		Exec(ctx)
+func (u *PlatformNotificationPolicyUpsertBulk) Ignore() *PlatformNotificationPolicyUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *PlatformNotificationPolicyUpsertBulk) DoNothing() *PlatformNotificationPolicyUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the PlatformNotificationPolicyCreateBulk.OnConflict
+// documentation for more info.
+func (u *PlatformNotificationPolicyUpsertBulk) Update(set func(*PlatformNotificationPolicyUpsert)) *PlatformNotificationPolicyUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&PlatformNotificationPolicyUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetEvents sets the "events" field.
+func (u *PlatformNotificationPolicyUpsertBulk) SetEvents(v map[string]interface{}) *PlatformNotificationPolicyUpsertBulk {
+	return u.Update(func(s *PlatformNotificationPolicyUpsert) {
+		s.SetEvents(v)
+	})
+}
+
+// UpdateEvents sets the "events" field to the value that was provided on create.
+func (u *PlatformNotificationPolicyUpsertBulk) UpdateEvents() *PlatformNotificationPolicyUpsertBulk {
+	return u.Update(func(s *PlatformNotificationPolicyUpsert) {
+		s.UpdateEvents()
+	})
+}
+
+// SetAvailability sets the "availability" field.
+func (u *PlatformNotificationPolicyUpsertBulk) SetAvailability(v map[string]bool) *PlatformNotificationPolicyUpsertBulk {
+	return u.Update(func(s *PlatformNotificationPolicyUpsert) {
+		s.SetAvailability(v)
+	})
+}
+
+// UpdateAvailability sets the "availability" field to the value that was provided on create.
+func (u *PlatformNotificationPolicyUpsertBulk) UpdateAvailability() *PlatformNotificationPolicyUpsertBulk {
+	return u.Update(func(s *PlatformNotificationPolicyUpsert) {
+		s.UpdateAvailability()
+	})
+}
+
+// SetGeneration sets the "generation" field.
+func (u *PlatformNotificationPolicyUpsertBulk) SetGeneration(v int) *PlatformNotificationPolicyUpsertBulk {
+	return u.Update(func(s *PlatformNotificationPolicyUpsert) {
+		s.SetGeneration(v)
+	})
+}
+
+// AddGeneration adds v to the "generation" field.
+func (u *PlatformNotificationPolicyUpsertBulk) AddGeneration(v int) *PlatformNotificationPolicyUpsertBulk {
+	return u.Update(func(s *PlatformNotificationPolicyUpsert) {
+		s.AddGeneration(v)
+	})
+}
+
+// UpdateGeneration sets the "generation" field to the value that was provided on create.
+func (u *PlatformNotificationPolicyUpsertBulk) UpdateGeneration() *PlatformNotificationPolicyUpsertBulk {
+	return u.Update(func(s *PlatformNotificationPolicyUpsert) {
+		s.UpdateGeneration()
+	})
+}
+
+// SetSlackConnectionID sets the "slack_connection_id" field.
+func (u *PlatformNotificationPolicyUpsertBulk) SetSlackConnectionID(v string) *PlatformNotificationPolicyUpsertBulk {
+	return u.Update(func(s *PlatformNotificationPolicyUpsert) {
+		s.SetSlackConnectionID(v)
+	})
+}
+
+// UpdateSlackConnectionID sets the "slack_connection_id" field to the value that was provided on create.
+func (u *PlatformNotificationPolicyUpsertBulk) UpdateSlackConnectionID() *PlatformNotificationPolicyUpsertBulk {
+	return u.Update(func(s *PlatformNotificationPolicyUpsert) {
+		s.UpdateSlackConnectionID()
+	})
+}
+
+// SetSlackChannelID sets the "slack_channel_id" field.
+func (u *PlatformNotificationPolicyUpsertBulk) SetSlackChannelID(v string) *PlatformNotificationPolicyUpsertBulk {
+	return u.Update(func(s *PlatformNotificationPolicyUpsert) {
+		s.SetSlackChannelID(v)
+	})
+}
+
+// UpdateSlackChannelID sets the "slack_channel_id" field to the value that was provided on create.
+func (u *PlatformNotificationPolicyUpsertBulk) UpdateSlackChannelID() *PlatformNotificationPolicyUpsertBulk {
+	return u.Update(func(s *PlatformNotificationPolicyUpsert) {
+		s.UpdateSlackChannelID()
+	})
+}
+
+// SetSlackChannelName sets the "slack_channel_name" field.
+func (u *PlatformNotificationPolicyUpsertBulk) SetSlackChannelName(v string) *PlatformNotificationPolicyUpsertBulk {
+	return u.Update(func(s *PlatformNotificationPolicyUpsert) {
+		s.SetSlackChannelName(v)
+	})
+}
+
+// UpdateSlackChannelName sets the "slack_channel_name" field to the value that was provided on create.
+func (u *PlatformNotificationPolicyUpsertBulk) UpdateSlackChannelName() *PlatformNotificationPolicyUpsertBulk {
+	return u.Update(func(s *PlatformNotificationPolicyUpsert) {
+		s.UpdateSlackChannelName()
+	})
+}
+
+// SetSocialSetSlackChannels sets the "social_set_slack_channels" field.
+func (u *PlatformNotificationPolicyUpsertBulk) SetSocialSetSlackChannels(v map[string]map[string]string) *PlatformNotificationPolicyUpsertBulk {
+	return u.Update(func(s *PlatformNotificationPolicyUpsert) {
+		s.SetSocialSetSlackChannels(v)
+	})
+}
+
+// UpdateSocialSetSlackChannels sets the "social_set_slack_channels" field to the value that was provided on create.
+func (u *PlatformNotificationPolicyUpsertBulk) UpdateSocialSetSlackChannels() *PlatformNotificationPolicyUpsertBulk {
+	return u.Update(func(s *PlatformNotificationPolicyUpsert) {
+		s.UpdateSocialSetSlackChannels()
+	})
+}
+
+// SetEnabledAt sets the "enabled_at" field.
+func (u *PlatformNotificationPolicyUpsertBulk) SetEnabledAt(v time.Time) *PlatformNotificationPolicyUpsertBulk {
+	return u.Update(func(s *PlatformNotificationPolicyUpsert) {
+		s.SetEnabledAt(v)
+	})
+}
+
+// UpdateEnabledAt sets the "enabled_at" field to the value that was provided on create.
+func (u *PlatformNotificationPolicyUpsertBulk) UpdateEnabledAt() *PlatformNotificationPolicyUpsertBulk {
+	return u.Update(func(s *PlatformNotificationPolicyUpsert) {
+		s.UpdateEnabledAt()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *PlatformNotificationPolicyUpsertBulk) SetUpdatedAt(v time.Time) *PlatformNotificationPolicyUpsertBulk {
+	return u.Update(func(s *PlatformNotificationPolicyUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *PlatformNotificationPolicyUpsertBulk) UpdateUpdatedAt() *PlatformNotificationPolicyUpsertBulk {
+	return u.Update(func(s *PlatformNotificationPolicyUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *PlatformNotificationPolicyUpsertBulk) Exec(ctx context.Context) error {
+	if u.create.err != nil {
+		return u.create.err
+	}
+	for i, b := range u.create.builders {
+		if len(b.conflict) != 0 {
+			return fmt.Errorf("ent: OnConflict was set for builder %d. Set it on the PlatformNotificationPolicyCreateBulk instead", i)
+		}
+	}
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for PlatformNotificationPolicyCreateBulk.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *PlatformNotificationPolicyUpsertBulk) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
 		panic(err)
 	}
 }

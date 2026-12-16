@@ -17,8 +17,9 @@ import (
 // AttributionEventUpdate is the builder for updating AttributionEvent entities.
 type AttributionEventUpdate struct {
 	config
-	hooks    []Hook
-	mutation *AttributionEventMutation
+	hooks     []Hook
+	mutation  *AttributionEventMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the AttributionEventUpdate builder.
@@ -193,6 +194,12 @@ func (_u *AttributionEventUpdate) ExecX(ctx context.Context) {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *AttributionEventUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *AttributionEventUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *AttributionEventUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	_spec := sqlgraph.NewUpdateSpec(attributionevent.Table, attributionevent.Columns, sqlgraph.NewFieldSpec(attributionevent.FieldID, field.TypeString))
 	if ps := _u.mutation.predicates; len(ps) > 0 {
@@ -241,6 +248,7 @@ func (_u *AttributionEventUpdate) sqlSave(ctx context.Context) (_node int, err e
 	if _u.mutation.ExternalUserRefCleared() {
 		_spec.ClearField(attributionevent.FieldExternalUserRef, field.TypeString)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{attributionevent.Label}
@@ -256,9 +264,10 @@ func (_u *AttributionEventUpdate) sqlSave(ctx context.Context) (_node int, err e
 // AttributionEventUpdateOne is the builder for updating a single AttributionEvent entity.
 type AttributionEventUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *AttributionEventMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *AttributionEventMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // SetSource sets the "source" field.
@@ -440,6 +449,12 @@ func (_u *AttributionEventUpdateOne) ExecX(ctx context.Context) {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *AttributionEventUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *AttributionEventUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *AttributionEventUpdateOne) sqlSave(ctx context.Context) (_node *AttributionEvent, err error) {
 	_spec := sqlgraph.NewUpdateSpec(attributionevent.Table, attributionevent.Columns, sqlgraph.NewFieldSpec(attributionevent.FieldID, field.TypeString))
 	id, ok := _u.mutation.ID()
@@ -505,6 +520,7 @@ func (_u *AttributionEventUpdateOne) sqlSave(ctx context.Context) (_node *Attrib
 	if _u.mutation.ExternalUserRefCleared() {
 		_spec.ClearField(attributionevent.FieldExternalUserRef, field.TypeString)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &AttributionEvent{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

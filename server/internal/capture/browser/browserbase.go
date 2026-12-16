@@ -58,8 +58,8 @@ type SessionProvider interface {
 }
 
 // ContextProvider manages durable encrypted browser profile contexts (such as
-// Browserbase Contexts) that preserve cookies, localStorage, sessionStorage,
-// IndexedDB, and extension state across sessions.
+// Browserbase Contexts). Tab-specific sessionStorage is restored separately
+// from Shots' sealed, origin-scoped state.
 type ContextProvider interface {
 	CreateContext(ctx context.Context) (string, error)
 }
@@ -159,6 +159,8 @@ func (b *Browserbase) call(ctx context.Context, method, path string, body any, o
 		return &Failure{Code: ProviderUnavailable}
 	}
 	switch {
+	case method == http.MethodDelete && strings.HasPrefix(path, "/v1/contexts/") && (resp.StatusCode == http.StatusNotFound || resp.StatusCode == http.StatusGone):
+		return nil
 	case resp.StatusCode == http.StatusTooManyRequests || resp.StatusCode >= 500:
 		return &Failure{Code: ProviderUnavailable}
 	case (resp.StatusCode == http.StatusNotFound || resp.StatusCode == http.StatusGone) && strings.HasPrefix(path, "/v1/sessions/") && method == http.MethodPost:
@@ -166,7 +168,7 @@ func (b *Browserbase) call(ctx context.Context, method, path string, body any, o
 	case resp.StatusCode == http.StatusUnauthorized || resp.StatusCode == http.StatusForbidden:
 		slog.Error("browserbase refused the capture api key", "status", resp.StatusCode)
 		return &Failure{Code: ProviderUnavailable}
-	case resp.StatusCode >= 400:
+	case resp.StatusCode < 200 || resp.StatusCode >= 300:
 		return fmt.Errorf("browserbase refused the request: %d", resp.StatusCode)
 	}
 	if out == nil || len(data) == 0 {
@@ -190,6 +192,14 @@ func (b *Browserbase) CreateContext(ctx context.Context) (string, error) {
 		return "", errors.New("browserbase returned no context id")
 	}
 	return out.ID, nil
+}
+
+// DeleteContext is idempotent so reclamation can retry after a worker exits.
+func (b *Browserbase) DeleteContext(ctx context.Context, id string) error {
+	if strings.TrimSpace(id) == "" || strings.ContainsAny(id, "/.?#") {
+		return errors.New("invalid browserbase context id")
+	}
+	return b.call(ctx, http.MethodDelete, "/v1/contexts/"+url.PathEscape(id), nil, nil)
 }
 
 // Allocate starts an ephemeral Browserbase session bound to approved hosts.
@@ -222,7 +232,13 @@ func (b *Browserbase) AllocateWithOptions(ctx context.Context, opts AllocateOpti
 	if opts.StickyProxy {
 		payload["proxies"] = true
 	}
-	browserSettings := map[string]any{}
+	// Browserbase checks top-level navigations. The CDP guard must still
+	// enforce the subresource and request method policy on every page.
+	browserSettings := map[string]any{
+		"logSession":     false,
+		"recordSession":  false,
+		"allowedDomains": opts.Hosts,
+	}
 	if strings.TrimSpace(opts.ContextID) != "" {
 		browserSettings["context"] = map[string]any{
 			"id":      strings.TrimSpace(opts.ContextID),
@@ -232,9 +248,7 @@ func (b *Browserbase) AllocateWithOptions(ctx context.Context, opts AllocateOpti
 	if len(opts.ExtensionIDs) > 0 {
 		browserSettings["extensionId"] = strings.TrimSpace(opts.ExtensionIDs[0])
 	}
-	if len(browserSettings) > 0 {
-		payload["browserSettings"] = browserSettings
-	}
+	payload["browserSettings"] = browserSettings
 	var out struct {
 		ID         string `json:"id"`
 		ConnectURL string `json:"connectUrl"`

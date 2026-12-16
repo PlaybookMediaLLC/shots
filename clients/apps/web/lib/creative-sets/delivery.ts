@@ -89,3 +89,11 @@ export function downloadBlob(blob: Blob, name: string) {
   link.click()
   setTimeout(() => URL.revokeObjectURL(url), 30_000)
 }
+
+/** Maximum attachments `POST /api/v1/content-drafts` accepts in one draft. */
+export const MAX_PUBLISH_DRAFT_ASSETS = 20
+
+/** Slice rendered export items to the maximum attachments a Publish draft accepts. */
+export function selectPublishExportItems<T extends { result?: unknown }>(items: readonly T[]): T[] {
+  return items.filter((item) => Boolean(item.result)).slice(0, MAX_PUBLISH_DRAFT_ASSETS)
+}

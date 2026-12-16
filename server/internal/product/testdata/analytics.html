@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Northstar · Product analytics</title>
+<style>
+  * { box-sizing: border-box }
+  body { margin: 0; color: #152c35; background: #f4f7f8; font: 15px/1.5 system-ui, sans-serif }
+  header, nav, .row { display: flex; gap: 28px; align-items: center }
+  header { padding: 18px 6%; color: white; background: #112c34 }
+  strong { font-size: 19px; margin-right: 30px }
+  a { text-decoration: none; color: #b6c8c9 }
+  a[aria-current], a:hover { color: white; text-decoration: underline; text-underline-offset: 9px }
+  header span { margin-left: auto; border-radius: 50%; background: #a0f1d9; color: #112c34; padding: 5px 12px }
+  main { margin: 32px 6% }
+  h1 { font-size: 34px; letter-spacing: -1px; margin: 0 0 12px }
+  h2 { font-size: 23px; margin: 0 }
+  button { border: none; color: #54707b; border-bottom: 3px solid transparent; font: inherit; padding: 8px 0; background: transparent; cursor: pointer }
+  button[aria-selected=true] { color: #007760; border-color: currentColor; font-weight: 600 }
+  article { border: 1px solid #dce4e7; border-radius: 16px; background: white; padding: 28px; margin-top: 20px }
+  .row { justify-content: space-between }
+  small { color: #50717c; font-size: 14px }
+  .metric { color: #007059; font-size: 26px; font-weight: 600 }
+  table { margin: 20px -3px 14px; width: 100%; border-spacing: 4px; text-align: center; font-variant-numeric: tabular-nums }
+  th, td { height: 43px; border-radius: 5px }
+  th { font-size: 14px; color: #48606b; font-weight: 500 }
+  th:first-child { width: 110px; text-align: left }
+  td { width: 12%; font-weight: 600; color: #125143 }
+  .key { display: inline-block; vertical-align: middle; width: 120px; height: 10px; border-radius: 3px; background: linear-gradient(to right,#e1f6ed,#63d4b4,#007663) }
+</style>
+<header>
+  <strong>✦ Northstar</strong>
+  <nav>
+    <a href="/dashboard">Home</a>
+    <a href="/projects">Projects</a>
+    <a href="/analytics">Analytics</a>
+    <a href="/reports">Reports</a>
+  </nav>
+  <span data-testid="account">demo</span>
+</header>
+<main>
+  <h1></h1>
+  <section hidden>
+    <nav role="tablist">
+      <button role="tab" aria-selected="true">Overview</button>
+      <button role="tab">Acquisition</button>
+      <button role="tab">{{.}}</button>
+      <button role="tab">Engagement</button>
+    </nav>
+    <article id="summary"><h2>Active users</h2><p class="metric">12,460</p></article>
+    <article id="retention" hidden>
+      <div class="row">
+        <div><h2>Weekly cohort retention</h2><small>Share of new users who returned in each week</small></div>
+        <div><small>Week 1 average</small><div class="metric">72%</div></div>
+      </div>
+      <table aria-label="Retention by signup week">
+        <thead><tr><th>Joined</th><th>Week 0</th><th>Week 1</th><th>Week 2</th><th>Week 3</th><th>Week 4</th><th>Week 5</th><th>Week 6</th></tr></thead>
+        <tbody></tbody>
+      </table>
+      <div class="row"><small>6 cohorts · 8,124 new users</small><small>Low &nbsp; <span class="key"></span> &nbsp; High</small></div>
+    </article>
+  </section>
+</main>
+<script>
+  const active = document.querySelector('a[href="' + location.pathname + '"]')
+  active.setAttribute('aria-current', 'page')
+  document.querySelector('h1').textContent = active.textContent
+  if (location.pathname === '/analytics') {
+    document.querySelector('section').hidden = false
+    const tabs = document.querySelectorAll('[role=tab]')
+    tabs.forEach((tab, i) => tab.onclick = () => {
+      tabs.forEach(t => t.setAttribute('aria-selected', t === tab))
+      document.querySelector('#retention').hidden = i !== 2
+      document.querySelector('#summary').hidden = i === 2
+    })
+    const rows = [
+      ['Sep 7', 68, 59, 52, 46, 42, 38], ['Sep 14', 72, 61, 55, 52, 47],
+      ['Sep 21', 70, 60, 51, 49], ['Sep 28', 74, 63, 58],
+      ['Oct 5', 73, 65], ['Oct 12', 75]
+    ]
+    for (const [date, ...weekly] of rows) {
+      const row = document.querySelector('tbody').insertRow()
+      row.appendChild(document.createElement('th')).textContent = date
+      for (const value of [100, ...weekly]) {
+        const cell = row.insertCell()
+        cell.textContent = value + '%'
+        cell.style.background = 'hsl(166 60% ' + (131 - value * 1.04) + '%)'
+        if (value >= 80) cell.style.color = 'white'
+      }
+    }
+  }
+</script>
+</html>

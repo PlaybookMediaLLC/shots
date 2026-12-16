@@ -305,10 +305,12 @@ export async function collectReleaseSources(
             flagged: source.flagged,
             id: source.id,
             kind: source.kind,
-            text: clampText(
-              source === notesSource ? (notes ?? '') : read[index]!.text,
-              PROMPT_CHARS_PER_SOURCE
-            ),
+            text: source.flagged
+              ? '[Content redacted: this source contained potential prompt-injection text and cannot be cited.]'
+              : clampText(
+                  source === notesSource ? (notes ?? '') : read[index]!.text,
+                  PROMPT_CHARS_PER_SOURCE
+                ),
             title: source.title,
             url: source.url,
           })
@@ -319,7 +321,9 @@ export async function collectReleaseSources(
     brief: formatBrief(brief),
     fenced,
     knownIds: new Set(
-      sources.filter((source) => source.status === 'ok').map((source) => source.id)
+      sources
+        .filter((source) => source.status === 'ok' && !source.flagged)
+        .map((source) => source.id)
     ),
     // The brief is always citable; listed here only so its flags reach the reviewer.
     sources: briefSource ? [briefSource, ...sources] : sources,

@@ -24,12 +24,6 @@ type UsedCodesCreate struct {
 	conflict []sql.ConflictOption
 }
 
-// SetCode sets the "code" field.
-func (_c *UsedCodesCreate) SetCode(v string) *UsedCodesCreate {
-	_c.mutation.SetCode(v)
-	return _c
-}
-
 // SetOrgID sets the "org_id" field.
 func (_c *UsedCodesCreate) SetOrgID(v string) *UsedCodesCreate {
 	_c.mutation.SetOrgID(v)
@@ -61,6 +55,12 @@ func (_c *UsedCodesCreate) SetNillableUpdatedAt(v *time.Time) *UsedCodesCreate {
 	if v != nil {
 		_c.SetUpdatedAt(*v)
 	}
+	return _c
+}
+
+// SetCode sets the "code" field.
+func (_c *UsedCodesCreate) SetCode(v string) *UsedCodesCreate {
+	_c.mutation.SetCode(v)
 	return _c
 }
 
@@ -96,7 +96,9 @@ func (_c *UsedCodesCreate) Mutation() *UsedCodesMutation {
 
 // Save creates the UsedCodes in the database.
 func (_c *UsedCodesCreate) Save(ctx context.Context) (*UsedCodes, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -123,26 +125,33 @@ func (_c *UsedCodesCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *UsedCodesCreate) defaults() {
+func (_c *UsedCodesCreate) defaults() error {
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if usedcodes.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized usedcodes.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := usedcodes.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
 	if _, ok := _c.mutation.UpdatedAt(); !ok {
+		if usedcodes.DefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized usedcodes.DefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := usedcodes.DefaultUpdatedAt()
 		_c.mutation.SetUpdatedAt(v)
 	}
 	if _, ok := _c.mutation.ID(); !ok {
+		if usedcodes.DefaultID == nil {
+			return fmt.Errorf("ent: uninitialized usedcodes.DefaultID (forgotten import ent/runtime?)")
+		}
 		v := usedcodes.DefaultID()
 		_c.mutation.SetID(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
 func (_c *UsedCodesCreate) check() error {
-	if _, ok := _c.mutation.Code(); !ok {
-		return &ValidationError{Name: "code", err: errors.New(`ent: missing required field "UsedCodes.code"`)}
-	}
 	if _, ok := _c.mutation.OrgID(); !ok {
 		return &ValidationError{Name: "org_id", err: errors.New(`ent: missing required field "UsedCodes.org_id"`)}
 	}
@@ -151,6 +160,9 @@ func (_c *UsedCodesCreate) check() error {
 	}
 	if _, ok := _c.mutation.UpdatedAt(); !ok {
 		return &ValidationError{Name: "updated_at", err: errors.New(`ent: missing required field "UsedCodes.updated_at"`)}
+	}
+	if _, ok := _c.mutation.Code(); !ok {
+		return &ValidationError{Name: "code", err: errors.New(`ent: missing required field "UsedCodes.code"`)}
 	}
 	if len(_c.mutation.OrganizationIDs()) == 0 {
 		return &ValidationError{Name: "organization", err: errors.New(`ent: missing required edge "UsedCodes.organization"`)}
@@ -191,10 +203,6 @@ func (_c *UsedCodesCreate) createSpec() (*UsedCodes, *sqlgraph.CreateSpec) {
 		_node.ID = id
 		_spec.ID.Value = id
 	}
-	if value, ok := _c.mutation.Code(); ok {
-		_spec.SetField(usedcodes.FieldCode, field.TypeString, value)
-		_node.Code = value
-	}
 	if value, ok := _c.mutation.CreatedAt(); ok {
 		_spec.SetField(usedcodes.FieldCreatedAt, field.TypeTime, value)
 		_node.CreatedAt = value
@@ -202,6 +210,10 @@ func (_c *UsedCodesCreate) createSpec() (*UsedCodes, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.UpdatedAt(); ok {
 		_spec.SetField(usedcodes.FieldUpdatedAt, field.TypeTime, value)
 		_node.UpdatedAt = value
+	}
+	if value, ok := _c.mutation.Code(); ok {
+		_spec.SetField(usedcodes.FieldCode, field.TypeString, value)
+		_node.Code = value
 	}
 	if nodes := _c.mutation.OrganizationIDs(); len(nodes) > 0 {
 		edge := &sqlgraph.EdgeSpec{
@@ -227,7 +239,7 @@ func (_c *UsedCodesCreate) createSpec() (*UsedCodes, *sqlgraph.CreateSpec) {
 // of the `INSERT` statement. For example:
 //
 //	client.UsedCodes.Create().
-//		SetCode(v).
+//		SetOrgID(v).
 //		OnConflict(
 //			// Update the row with the new values
 //			// the was proposed for insertion.
@@ -236,7 +248,7 @@ func (_c *UsedCodesCreate) createSpec() (*UsedCodes, *sqlgraph.CreateSpec) {
 //		// Override some of the fields with custom
 //		// update values.
 //		Update(func(u *ent.UsedCodesUpsert) {
-//			SetCode(v+v).
+//			SetOrgID(v+v).
 //		}).
 //		Exec(ctx)
 func (_c *UsedCodesCreate) OnConflict(opts ...sql.ConflictOption) *UsedCodesUpsertOne {
@@ -272,18 +284,6 @@ type (
 	}
 )
 
-// SetCode sets the "code" field.
-func (u *UsedCodesUpsert) SetCode(v string) *UsedCodesUpsert {
-	u.Set(usedcodes.FieldCode, v)
-	return u
-}
-
-// UpdateCode sets the "code" field to the value that was provided on create.
-func (u *UsedCodesUpsert) UpdateCode() *UsedCodesUpsert {
-	u.SetExcluded(usedcodes.FieldCode)
-	return u
-}
-
 // SetOrgID sets the "org_id" field.
 func (u *UsedCodesUpsert) SetOrgID(v string) *UsedCodesUpsert {
 	u.Set(usedcodes.FieldOrgID, v)
@@ -305,6 +305,18 @@ func (u *UsedCodesUpsert) SetUpdatedAt(v time.Time) *UsedCodesUpsert {
 // UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
 func (u *UsedCodesUpsert) UpdateUpdatedAt() *UsedCodesUpsert {
 	u.SetExcluded(usedcodes.FieldUpdatedAt)
+	return u
+}
+
+// SetCode sets the "code" field.
+func (u *UsedCodesUpsert) SetCode(v string) *UsedCodesUpsert {
+	u.Set(usedcodes.FieldCode, v)
+	return u
+}
+
+// UpdateCode sets the "code" field to the value that was provided on create.
+func (u *UsedCodesUpsert) UpdateCode() *UsedCodesUpsert {
+	u.SetExcluded(usedcodes.FieldCode)
 	return u
 }
 
@@ -359,20 +371,6 @@ func (u *UsedCodesUpsertOne) Update(set func(*UsedCodesUpsert)) *UsedCodesUpsert
 	return u
 }
 
-// SetCode sets the "code" field.
-func (u *UsedCodesUpsertOne) SetCode(v string) *UsedCodesUpsertOne {
-	return u.Update(func(s *UsedCodesUpsert) {
-		s.SetCode(v)
-	})
-}
-
-// UpdateCode sets the "code" field to the value that was provided on create.
-func (u *UsedCodesUpsertOne) UpdateCode() *UsedCodesUpsertOne {
-	return u.Update(func(s *UsedCodesUpsert) {
-		s.UpdateCode()
-	})
-}
-
 // SetOrgID sets the "org_id" field.
 func (u *UsedCodesUpsertOne) SetOrgID(v string) *UsedCodesUpsertOne {
 	return u.Update(func(s *UsedCodesUpsert) {
@@ -398,6 +396,20 @@ func (u *UsedCodesUpsertOne) SetUpdatedAt(v time.Time) *UsedCodesUpsertOne {
 func (u *UsedCodesUpsertOne) UpdateUpdatedAt() *UsedCodesUpsertOne {
 	return u.Update(func(s *UsedCodesUpsert) {
 		s.UpdateUpdatedAt()
+	})
+}
+
+// SetCode sets the "code" field.
+func (u *UsedCodesUpsertOne) SetCode(v string) *UsedCodesUpsertOne {
+	return u.Update(func(s *UsedCodesUpsert) {
+		s.SetCode(v)
+	})
+}
+
+// UpdateCode sets the "code" field to the value that was provided on create.
+func (u *UsedCodesUpsertOne) UpdateCode() *UsedCodesUpsertOne {
+	return u.Update(func(s *UsedCodesUpsert) {
+		s.UpdateCode()
 	})
 }
 
@@ -537,7 +549,7 @@ func (_c *UsedCodesCreateBulk) ExecX(ctx context.Context) {
 //		// Override some of the fields with custom
 //		// update values.
 //		Update(func(u *ent.UsedCodesUpsert) {
-//			SetCode(v+v).
+//			SetOrgID(v+v).
 //		}).
 //		Exec(ctx)
 func (_c *UsedCodesCreateBulk) OnConflict(opts ...sql.ConflictOption) *UsedCodesUpsertBulk {
@@ -619,20 +631,6 @@ func (u *UsedCodesUpsertBulk) Update(set func(*UsedCodesUpsert)) *UsedCodesUpser
 	return u
 }
 
-// SetCode sets the "code" field.
-func (u *UsedCodesUpsertBulk) SetCode(v string) *UsedCodesUpsertBulk {
-	return u.Update(func(s *UsedCodesUpsert) {
-		s.SetCode(v)
-	})
-}
-
-// UpdateCode sets the "code" field to the value that was provided on create.
-func (u *UsedCodesUpsertBulk) UpdateCode() *UsedCodesUpsertBulk {
-	return u.Update(func(s *UsedCodesUpsert) {
-		s.UpdateCode()
-	})
-}
-
 // SetOrgID sets the "org_id" field.
 func (u *UsedCodesUpsertBulk) SetOrgID(v string) *UsedCodesUpsertBulk {
 	return u.Update(func(s *UsedCodesUpsert) {
@@ -658,6 +656,20 @@ func (u *UsedCodesUpsertBulk) SetUpdatedAt(v time.Time) *UsedCodesUpsertBulk {
 func (u *UsedCodesUpsertBulk) UpdateUpdatedAt() *UsedCodesUpsertBulk {
 	return u.Update(func(s *UsedCodesUpsert) {
 		s.UpdateUpdatedAt()
+	})
+}
+
+// SetCode sets the "code" field.
+func (u *UsedCodesUpsertBulk) SetCode(v string) *UsedCodesUpsertBulk {
+	return u.Update(func(s *UsedCodesUpsert) {
+		s.SetCode(v)
+	})
+}
+
+// UpdateCode sets the "code" field to the value that was provided on create.
+func (u *UsedCodesUpsertBulk) UpdateCode() *UsedCodesUpsertBulk {
+	return u.Update(func(s *UsedCodesUpsert) {
+		s.UpdateCode()
 	})
 }
 

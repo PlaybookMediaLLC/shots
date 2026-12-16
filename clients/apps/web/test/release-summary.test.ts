@@ -63,6 +63,8 @@ test('a summary no one approved, or resting on a bad source, stays unverified', 
     spec(approved, [source('s1', { flagged: true, flags: ['instruction'] })]),
     // A citation to a source the spec does not carry cannot be checked.
     spec(approved, []),
+    // An uncited summary (empty sources) is never verified.
+    spec(approved, [source('s1')], []),
   ]) {
     const summary = releaseSummary({ benefitStatement: 'Faster exports.', spec: input })
     assert.deepEqual(summary, { source: 'spec', text, verified: false })

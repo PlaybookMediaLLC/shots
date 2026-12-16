@@ -19,8 +19,9 @@ import (
 // PlatformFounderHubTemplateUpdate is the builder for updating PlatformFounderHubTemplate entities.
 type PlatformFounderHubTemplateUpdate struct {
 	config
-	hooks    []Hook
-	mutation *PlatformFounderHubTemplateMutation
+	hooks     []Hook
+	mutation  *PlatformFounderHubTemplateMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the PlatformFounderHubTemplateUpdate builder.
@@ -185,6 +186,12 @@ func (_u *PlatformFounderHubTemplateUpdate) ExecX(ctx context.Context) {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *PlatformFounderHubTemplateUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *PlatformFounderHubTemplateUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *PlatformFounderHubTemplateUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	_spec := sqlgraph.NewUpdateSpec(platformfounderhubtemplate.Table, platformfounderhubtemplate.Columns, sqlgraph.NewFieldSpec(platformfounderhubtemplate.FieldID, field.TypeString))
 	if ps := _u.mutation.predicates; len(ps) > 0 {
@@ -227,6 +234,7 @@ func (_u *PlatformFounderHubTemplateUpdate) sqlSave(ctx context.Context) (_node 
 	if _u.mutation.DeletedAtCleared() {
 		_spec.ClearField(platformfounderhubtemplate.FieldDeletedAt, field.TypeTime)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{platformfounderhubtemplate.Label}
@@ -242,9 +250,10 @@ func (_u *PlatformFounderHubTemplateUpdate) sqlSave(ctx context.Context) (_node 
 // PlatformFounderHubTemplateUpdateOne is the builder for updating a single PlatformFounderHubTemplate entity.
 type PlatformFounderHubTemplateUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *PlatformFounderHubTemplateMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *PlatformFounderHubTemplateMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // SetContent sets the "content" field.
@@ -416,6 +425,12 @@ func (_u *PlatformFounderHubTemplateUpdateOne) ExecX(ctx context.Context) {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *PlatformFounderHubTemplateUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *PlatformFounderHubTemplateUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *PlatformFounderHubTemplateUpdateOne) sqlSave(ctx context.Context) (_node *PlatformFounderHubTemplate, err error) {
 	_spec := sqlgraph.NewUpdateSpec(platformfounderhubtemplate.Table, platformfounderhubtemplate.Columns, sqlgraph.NewFieldSpec(platformfounderhubtemplate.FieldID, field.TypeString))
 	id, ok := _u.mutation.ID()
@@ -475,6 +490,7 @@ func (_u *PlatformFounderHubTemplateUpdateOne) sqlSave(ctx context.Context) (_no
 	if _u.mutation.DeletedAtCleared() {
 		_spec.ClearField(platformfounderhubtemplate.FieldDeletedAt, field.TypeTime)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &PlatformFounderHubTemplate{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

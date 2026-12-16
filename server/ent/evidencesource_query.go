@@ -4,24 +4,36 @@ package ent
 
 import (
 	"context"
+	"database/sql/driver"
+	"errors"
 	"fmt"
 	"math"
 
 	"entgo.io/ent"
+	"entgo.io/ent/dialect"
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/evidencesource"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/evidenceversion"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/kitsourcepin"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/predicate"
 )
 
 // EvidenceSourceQuery is the builder for querying EvidenceSource entities.
 type EvidenceSourceQuery struct {
 	config
-	ctx        *QueryContext
-	order      []evidencesource.OrderOption
-	inters     []Interceptor
-	predicates []predicate.EvidenceSource
+	ctx                    *QueryContext
+	order                  []evidencesource.OrderOption
+	inters                 []Interceptor
+	predicates             []predicate.EvidenceSource
+	withVersions           *EvidenceVersionQuery
+	withCurrentVersion     *EvidenceVersionQuery
+	withKitSourcePins      *KitSourcePinQuery
+	loadTotal              []func(context.Context, []*EvidenceSource) error
+	modifiers              []func(*sql.Selector)
+	withNamedVersions      map[string]*EvidenceVersionQuery
+	withNamedKitSourcePins map[string]*KitSourcePinQuery
 	// intermediate query (i.e. traversal path).
 	sql  *sql.Selector
 	path func(context.Context) (*sql.Selector, error)
@@ -56,6 +68,72 @@ func (_q *EvidenceSourceQuery) Unique(unique bool) *EvidenceSourceQuery {
 func (_q *EvidenceSourceQuery) Order(o ...evidencesource.OrderOption) *EvidenceSourceQuery {
 	_q.order = append(_q.order, o...)
 	return _q
+}
+
+// QueryVersions chains the current query on the "versions" edge.
+func (_q *EvidenceSourceQuery) QueryVersions() *EvidenceVersionQuery {
+	query := (&EvidenceVersionClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(evidencesource.Table, evidencesource.FieldID, selector),
+			sqlgraph.To(evidenceversion.Table, evidenceversion.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, evidencesource.VersionsTable, evidencesource.VersionsColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QueryCurrentVersion chains the current query on the "current_version" edge.
+func (_q *EvidenceSourceQuery) QueryCurrentVersion() *EvidenceVersionQuery {
+	query := (&EvidenceVersionClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(evidencesource.Table, evidencesource.FieldID, selector),
+			sqlgraph.To(evidenceversion.Table, evidenceversion.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, false, evidencesource.CurrentVersionTable, evidencesource.CurrentVersionColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QueryKitSourcePins chains the current query on the "kit_source_pins" edge.
+func (_q *EvidenceSourceQuery) QueryKitSourcePins() *KitSourcePinQuery {
+	query := (&KitSourcePinClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(evidencesource.Table, evidencesource.FieldID, selector),
+			sqlgraph.To(kitsourcepin.Table, kitsourcepin.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, evidencesource.KitSourcePinsTable, evidencesource.KitSourcePinsColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
 }
 
 // First returns the first EvidenceSource entity from the query.
@@ -245,15 +323,52 @@ func (_q *EvidenceSourceQuery) Clone() *EvidenceSourceQuery {
 		return nil
 	}
 	return &EvidenceSourceQuery{
-		config:     _q.config,
-		ctx:        _q.ctx.Clone(),
-		order:      append([]evidencesource.OrderOption{}, _q.order...),
-		inters:     append([]Interceptor{}, _q.inters...),
-		predicates: append([]predicate.EvidenceSource{}, _q.predicates...),
+		config:             _q.config,
+		ctx:                _q.ctx.Clone(),
+		order:              append([]evidencesource.OrderOption{}, _q.order...),
+		inters:             append([]Interceptor{}, _q.inters...),
+		predicates:         append([]predicate.EvidenceSource{}, _q.predicates...),
+		withVersions:       _q.withVersions.Clone(),
+		withCurrentVersion: _q.withCurrentVersion.Clone(),
+		withKitSourcePins:  _q.withKitSourcePins.Clone(),
 		// clone intermediate query.
-		sql:  _q.sql.Clone(),
-		path: _q.path,
+		sql:       _q.sql.Clone(),
+		path:      _q.path,
+		modifiers: append([]func(*sql.Selector){}, _q.modifiers...),
 	}
+}
+
+// WithVersions tells the query-builder to eager-load the nodes that are connected to
+// the "versions" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *EvidenceSourceQuery) WithVersions(opts ...func(*EvidenceVersionQuery)) *EvidenceSourceQuery {
+	query := (&EvidenceVersionClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withVersions = query
+	return _q
+}
+
+// WithCurrentVersion tells the query-builder to eager-load the nodes that are connected to
+// the "current_version" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *EvidenceSourceQuery) WithCurrentVersion(opts ...func(*EvidenceVersionQuery)) *EvidenceSourceQuery {
+	query := (&EvidenceVersionClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withCurrentVersion = query
+	return _q
+}
+
+// WithKitSourcePins tells the query-builder to eager-load the nodes that are connected to
+// the "kit_source_pins" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *EvidenceSourceQuery) WithKitSourcePins(opts ...func(*KitSourcePinQuery)) *EvidenceSourceQuery {
+	query := (&KitSourcePinClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withKitSourcePins = query
+	return _q
 }
 
 // GroupBy is used to group vertices by one or more fields/columns.
@@ -327,13 +442,24 @@ func (_q *EvidenceSourceQuery) prepareQuery(ctx context.Context) error {
 		}
 		_q.sql = prev
 	}
+	if evidencesource.Policy == nil {
+		return errors.New("ent: uninitialized evidencesource.Policy (forgotten import ent/runtime?)")
+	}
+	if err := evidencesource.Policy.EvalQuery(ctx, _q); err != nil {
+		return err
+	}
 	return nil
 }
 
 func (_q *EvidenceSourceQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*EvidenceSource, error) {
 	var (
-		nodes = []*EvidenceSource{}
-		_spec = _q.querySpec()
+		nodes       = []*EvidenceSource{}
+		_spec       = _q.querySpec()
+		loadedTypes = [3]bool{
+			_q.withVersions != nil,
+			_q.withCurrentVersion != nil,
+			_q.withKitSourcePins != nil,
+		}
 	)
 	_spec.ScanValues = func(columns []string) ([]any, error) {
 		return (*EvidenceSource).scanValues(nil, columns)
@@ -341,7 +467,11 @@ func (_q *EvidenceSourceQuery) sqlAll(ctx context.Context, hooks ...queryHook) (
 	_spec.Assign = func(columns []string, values []any) error {
 		node := &EvidenceSource{config: _q.config}
 		nodes = append(nodes, node)
+		node.Edges.loadedTypes = loadedTypes
 		return node.assignValues(columns, values)
+	}
+	if len(_q.modifiers) > 0 {
+		_spec.Modifiers = _q.modifiers
 	}
 	for i := range hooks {
 		hooks[i](ctx, _spec)
@@ -352,11 +482,146 @@ func (_q *EvidenceSourceQuery) sqlAll(ctx context.Context, hooks ...queryHook) (
 	if len(nodes) == 0 {
 		return nodes, nil
 	}
+	if query := _q.withVersions; query != nil {
+		if err := _q.loadVersions(ctx, query, nodes,
+			func(n *EvidenceSource) { n.Edges.Versions = []*EvidenceVersion{} },
+			func(n *EvidenceSource, e *EvidenceVersion) { n.Edges.Versions = append(n.Edges.Versions, e) }); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withCurrentVersion; query != nil {
+		if err := _q.loadCurrentVersion(ctx, query, nodes, nil,
+			func(n *EvidenceSource, e *EvidenceVersion) { n.Edges.CurrentVersion = e }); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withKitSourcePins; query != nil {
+		if err := _q.loadKitSourcePins(ctx, query, nodes,
+			func(n *EvidenceSource) { n.Edges.KitSourcePins = []*KitSourcePin{} },
+			func(n *EvidenceSource, e *KitSourcePin) { n.Edges.KitSourcePins = append(n.Edges.KitSourcePins, e) }); err != nil {
+			return nil, err
+		}
+	}
+	for name, query := range _q.withNamedVersions {
+		if err := _q.loadVersions(ctx, query, nodes,
+			func(n *EvidenceSource) { n.appendNamedVersions(name) },
+			func(n *EvidenceSource, e *EvidenceVersion) { n.appendNamedVersions(name, e) }); err != nil {
+			return nil, err
+		}
+	}
+	for name, query := range _q.withNamedKitSourcePins {
+		if err := _q.loadKitSourcePins(ctx, query, nodes,
+			func(n *EvidenceSource) { n.appendNamedKitSourcePins(name) },
+			func(n *EvidenceSource, e *KitSourcePin) { n.appendNamedKitSourcePins(name, e) }); err != nil {
+			return nil, err
+		}
+	}
+	for i := range _q.loadTotal {
+		if err := _q.loadTotal[i](ctx, nodes); err != nil {
+			return nil, err
+		}
+	}
 	return nodes, nil
+}
+
+func (_q *EvidenceSourceQuery) loadVersions(ctx context.Context, query *EvidenceVersionQuery, nodes []*EvidenceSource, init func(*EvidenceSource), assign func(*EvidenceSource, *EvidenceVersion)) error {
+	fks := make([]driver.Value, 0, len(nodes))
+	nodeids := make(map[string]*EvidenceSource)
+	for i := range nodes {
+		fks = append(fks, nodes[i].ID)
+		nodeids[nodes[i].ID] = nodes[i]
+		if init != nil {
+			init(nodes[i])
+		}
+	}
+	if len(query.ctx.Fields) > 0 {
+		query.ctx.AppendFieldOnce(evidenceversion.FieldSourceID)
+	}
+	query.Where(predicate.EvidenceVersion(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(evidencesource.VersionsColumn), fks...))
+	}))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		fk := n.SourceID
+		node, ok := nodeids[fk]
+		if !ok {
+			return fmt.Errorf(`unexpected referenced foreign-key "source_id" returned %v for node %v`, fk, n.ID)
+		}
+		assign(node, n)
+	}
+	return nil
+}
+func (_q *EvidenceSourceQuery) loadCurrentVersion(ctx context.Context, query *EvidenceVersionQuery, nodes []*EvidenceSource, init func(*EvidenceSource), assign func(*EvidenceSource, *EvidenceVersion)) error {
+	ids := make([]string, 0, len(nodes))
+	nodeids := make(map[string][]*EvidenceSource)
+	for i := range nodes {
+		if nodes[i].CurrentVersionID == nil {
+			continue
+		}
+		fk := *nodes[i].CurrentVersionID
+		if _, ok := nodeids[fk]; !ok {
+			ids = append(ids, fk)
+		}
+		nodeids[fk] = append(nodeids[fk], nodes[i])
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	query.Where(evidenceversion.IDIn(ids...))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		nodes, ok := nodeids[n.ID]
+		if !ok {
+			return fmt.Errorf(`unexpected foreign-key "current_version_id" returned %v`, n.ID)
+		}
+		for i := range nodes {
+			assign(nodes[i], n)
+		}
+	}
+	return nil
+}
+func (_q *EvidenceSourceQuery) loadKitSourcePins(ctx context.Context, query *KitSourcePinQuery, nodes []*EvidenceSource, init func(*EvidenceSource), assign func(*EvidenceSource, *KitSourcePin)) error {
+	fks := make([]driver.Value, 0, len(nodes))
+	nodeids := make(map[string]*EvidenceSource)
+	for i := range nodes {
+		fks = append(fks, nodes[i].ID)
+		nodeids[nodes[i].ID] = nodes[i]
+		if init != nil {
+			init(nodes[i])
+		}
+	}
+	if len(query.ctx.Fields) > 0 {
+		query.ctx.AppendFieldOnce(kitsourcepin.FieldSourceID)
+	}
+	query.Where(predicate.KitSourcePin(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(evidencesource.KitSourcePinsColumn), fks...))
+	}))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		fk := n.SourceID
+		node, ok := nodeids[fk]
+		if !ok {
+			return fmt.Errorf(`unexpected referenced foreign-key "source_id" returned %v for node %v`, fk, n.ID)
+		}
+		assign(node, n)
+	}
+	return nil
 }
 
 func (_q *EvidenceSourceQuery) sqlCount(ctx context.Context) (int, error) {
 	_spec := _q.querySpec()
+	if len(_q.modifiers) > 0 {
+		_spec.Modifiers = _q.modifiers
+	}
 	_spec.Node.Columns = _q.ctx.Fields
 	if len(_q.ctx.Fields) > 0 {
 		_spec.Unique = _q.ctx.Unique != nil && *_q.ctx.Unique
@@ -379,6 +644,9 @@ func (_q *EvidenceSourceQuery) querySpec() *sqlgraph.QuerySpec {
 			if fields[i] != evidencesource.FieldID {
 				_spec.Node.Columns = append(_spec.Node.Columns, fields[i])
 			}
+		}
+		if _q.withCurrentVersion != nil {
+			_spec.Node.AddColumnOnce(evidencesource.FieldCurrentVersionID)
 		}
 	}
 	if ps := _q.predicates; len(ps) > 0 {
@@ -419,6 +687,9 @@ func (_q *EvidenceSourceQuery) sqlQuery(ctx context.Context) *sql.Selector {
 	if _q.ctx.Unique != nil && *_q.ctx.Unique {
 		selector.Distinct()
 	}
+	for _, m := range _q.modifiers {
+		m(selector)
+	}
 	for _, p := range _q.predicates {
 		p(selector)
 	}
@@ -434,6 +705,66 @@ func (_q *EvidenceSourceQuery) sqlQuery(ctx context.Context) *sql.Selector {
 		selector.Limit(*limit)
 	}
 	return selector
+}
+
+// ForUpdate locks the selected rows against concurrent updates, and prevent them from being
+// updated, deleted or "selected ... for update" by other sessions, until the transaction is
+// either committed or rolled-back.
+func (_q *EvidenceSourceQuery) ForUpdate(opts ...sql.LockOption) *EvidenceSourceQuery {
+	if _q.driver.Dialect() == dialect.Postgres {
+		_q.Unique(false)
+	}
+	_q.modifiers = append(_q.modifiers, func(s *sql.Selector) {
+		s.ForUpdate(opts...)
+	})
+	return _q
+}
+
+// ForShare behaves similarly to ForUpdate, except that it acquires a shared mode lock
+// on any rows that are read. Other sessions can read the rows, but cannot modify them
+// until your transaction commits.
+func (_q *EvidenceSourceQuery) ForShare(opts ...sql.LockOption) *EvidenceSourceQuery {
+	if _q.driver.Dialect() == dialect.Postgres {
+		_q.Unique(false)
+	}
+	_q.modifiers = append(_q.modifiers, func(s *sql.Selector) {
+		s.ForShare(opts...)
+	})
+	return _q
+}
+
+// Modify adds a query modifier for attaching custom logic to queries.
+func (_q *EvidenceSourceQuery) Modify(modifiers ...func(s *sql.Selector)) *EvidenceSourceSelect {
+	_q.modifiers = append(_q.modifiers, modifiers...)
+	return _q.Select()
+}
+
+// WithNamedVersions tells the query-builder to eager-load the nodes that are connected to the "versions"
+// edge with the given name. The optional arguments are used to configure the query builder of the edge.
+func (_q *EvidenceSourceQuery) WithNamedVersions(name string, opts ...func(*EvidenceVersionQuery)) *EvidenceSourceQuery {
+	query := (&EvidenceVersionClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	if _q.withNamedVersions == nil {
+		_q.withNamedVersions = make(map[string]*EvidenceVersionQuery)
+	}
+	_q.withNamedVersions[name] = query
+	return _q
+}
+
+// WithNamedKitSourcePins tells the query-builder to eager-load the nodes that are connected to the "kit_source_pins"
+// edge with the given name. The optional arguments are used to configure the query builder of the edge.
+func (_q *EvidenceSourceQuery) WithNamedKitSourcePins(name string, opts ...func(*KitSourcePinQuery)) *EvidenceSourceQuery {
+	query := (&KitSourcePinClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	if _q.withNamedKitSourcePins == nil {
+		_q.withNamedKitSourcePins = make(map[string]*KitSourcePinQuery)
+	}
+	_q.withNamedKitSourcePins[name] = query
+	return _q
 }
 
 // EvidenceSourceGroupBy is the group-by builder for EvidenceSource entities.
@@ -524,4 +855,10 @@ func (_s *EvidenceSourceSelect) sqlScan(ctx context.Context, root *EvidenceSourc
 	}
 	defer rows.Close()
 	return sql.ScanSlice(rows, v)
+}
+
+// Modify adds a query modifier for attaching custom logic to queries.
+func (_s *EvidenceSourceSelect) Modify(modifiers ...func(s *sql.Selector)) *EvidenceSourceSelect {
+	_s.modifiers = append(_s.modifiers, modifiers...)
+	return _s
 }

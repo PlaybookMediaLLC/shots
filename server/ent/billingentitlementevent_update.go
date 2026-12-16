@@ -17,8 +17,9 @@ import (
 // BillingEntitlementEventUpdate is the builder for updating BillingEntitlementEvent entities.
 type BillingEntitlementEventUpdate struct {
 	config
-	hooks    []Hook
-	mutation *BillingEntitlementEventMutation
+	hooks     []Hook
+	mutation  *BillingEntitlementEventMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the BillingEntitlementEventUpdate builder.
@@ -122,6 +123,12 @@ func (_u *BillingEntitlementEventUpdate) ExecX(ctx context.Context) {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *BillingEntitlementEventUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *BillingEntitlementEventUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *BillingEntitlementEventUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	_spec := sqlgraph.NewUpdateSpec(billingentitlementevent.Table, billingentitlementevent.Columns, sqlgraph.NewFieldSpec(billingentitlementevent.FieldID, field.TypeString))
 	if ps := _u.mutation.predicates; len(ps) > 0 {
@@ -146,6 +153,7 @@ func (_u *BillingEntitlementEventUpdate) sqlSave(ctx context.Context) (_node int
 	if value, ok := _u.mutation.AddedEntitlementVersion(); ok {
 		_spec.AddField(billingentitlementevent.FieldEntitlementVersion, field.TypeInt, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{billingentitlementevent.Label}
@@ -161,9 +169,10 @@ func (_u *BillingEntitlementEventUpdate) sqlSave(ctx context.Context) (_node int
 // BillingEntitlementEventUpdateOne is the builder for updating a single BillingEntitlementEvent entity.
 type BillingEntitlementEventUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *BillingEntitlementEventMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *BillingEntitlementEventMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // SetProvider sets the "provider" field.
@@ -274,6 +283,12 @@ func (_u *BillingEntitlementEventUpdateOne) ExecX(ctx context.Context) {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *BillingEntitlementEventUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *BillingEntitlementEventUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *BillingEntitlementEventUpdateOne) sqlSave(ctx context.Context) (_node *BillingEntitlementEvent, err error) {
 	_spec := sqlgraph.NewUpdateSpec(billingentitlementevent.Table, billingentitlementevent.Columns, sqlgraph.NewFieldSpec(billingentitlementevent.FieldID, field.TypeString))
 	id, ok := _u.mutation.ID()
@@ -315,6 +330,7 @@ func (_u *BillingEntitlementEventUpdateOne) sqlSave(ctx context.Context) (_node 
 	if value, ok := _u.mutation.AddedEntitlementVersion(); ok {
 		_spec.AddField(billingentitlementevent.FieldEntitlementVersion, field.TypeInt, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &BillingEntitlementEvent{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

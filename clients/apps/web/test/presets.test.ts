@@ -151,3 +151,22 @@ test('a preset leaves out alt text, captions, the brand binding, audio, and the 
   assert.equal(applied.brand, undefined)
   assert.equal(applied.timeline?.clips.length, 1)
 })
+
+test('quick looks have unique ids/names and avoid raw duplicate CSS gradients', async () => {
+  const { predefinedPresets } = await import('@/components/editor/sections/QuickTemplatesSection')
+  const { useImageStore } = await import('@/lib/store')
+  const ids = predefinedPresets.map((item) => item.id)
+  const names = predefinedPresets.map((item) => item.name)
+  assert.equal(new Set(ids).size, ids.length)
+  assert.equal(new Set(names).size, names.length)
+  for (const preset of predefinedPresets) {
+    useImageStore.setState(useImageStore.getInitialState())
+    preset.apply()
+    const bg = useImageStore.getState().backgroundConfig
+    assert.doesNotMatch(
+      bg.value,
+      /linear-gradient\(135deg,\s*#d946ef,\s*#06b6d4\)/i,
+      `${preset.id} must use canonical gradient keys instead of duplicated raw CSS`
+    )
+  }
+})

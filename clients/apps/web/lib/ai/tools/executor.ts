@@ -64,6 +64,11 @@ export type ToolRunEntity = z.infer<typeof toolRunEntitySchema>
 /** Identical consecutive calls that end a run. */
 export const LOOP_LIMIT = 3
 
+/** Maximum number of recent tool calls tracked for alternating/periodic loop detection. */
+const RECENT_LOOP_WINDOW = 12
+/** Maximum identical `(tool, args)` calls allowed inside {@link RECENT_LOOP_WINDOW}. */
+const RECENT_REPEAT_LIMIT = 4
+
 /** One agent run's tool state: who is calling, counters, and the stop flag. */
 export type ToolRun = {
   /** The principal that started the run; tools act as it, with its role. */
@@ -76,6 +81,8 @@ export type ToolRun = {
   last: { key: string; repeats: number } | null
   /** Audit and step writes still in flight; {@link flushToolRun} waits for them. */
   readonly pending: Set<Promise<unknown>>
+  /** Bounded sliding window of recent `(tool, stableArgs)` call keys for loop detection. */
+  readonly recentCalls: string[]
   /** Appends one trace step; absent when the run keeps no trace. */
   readonly recordStep?: (step: BackendLaunchRunStepInput) => Promise<unknown>
   readonly runId: string
@@ -109,6 +116,7 @@ export function createToolRun(input: {
     entityType: input.launchRunId ? 'launch_run' : 'agent_run',
     last: null,
     pending: new Set(),
+    recentCalls: [],
     recordStep: input.recordStep,
     runId: input.launchRunId ?? randomUUID(),
     signal: input.signal,
@@ -310,9 +318,29 @@ async function call<INPUT, OUTPUT>(
   const key = `${spec.name}:${stableJson(input)}`
   const repeats = run.last?.key === key ? run.last.repeats + 1 : 1
   run.last = { key, repeats }
-  if (repeats >= LOOP_LIMIT) {
+  run.recentCalls.push(key)
+  if (run.recentCalls.length > RECENT_LOOP_WINDOW) {
+    run.recentCalls.shift()
+  }
+  const windowLen = run.recentCalls.length
+  const hasAlternatingLoop =
+    (windowLen >= 4 &&
+      run.recentCalls[windowLen - 4] === run.recentCalls[windowLen - 2] &&
+      run.recentCalls[windowLen - 3] === run.recentCalls[windowLen - 1] &&
+      run.recentCalls[windowLen - 2] !== run.recentCalls[windowLen - 1]) ||
+    (windowLen >= 6 &&
+      run.recentCalls[windowLen - 6] === run.recentCalls[windowLen - 3] &&
+      run.recentCalls[windowLen - 5] === run.recentCalls[windowLen - 2] &&
+      run.recentCalls[windowLen - 4] === run.recentCalls[windowLen - 1])
+  const recentKeyCount = run.recentCalls.filter((entry) => entry === key).length
+  if (repeats >= LOOP_LIMIT || hasAlternatingLoop || recentKeyCount >= RECENT_REPEAT_LIMIT) {
     run.stopReason = 'LOOP_DETECTED'
-    return fail('LOOP_DETECTED', `${spec.name} was called with the same input ${repeats} times.`)
+    return fail(
+      'LOOP_DETECTED',
+      hasAlternatingLoop
+        ? `${spec.name} is stuck in a repeating call loop.`
+        : `${spec.name} was called with the same input ${Math.max(repeats, recentKeyCount)} times.`
+    )
   }
   if (!accessAllows(run.access, spec.permission)) {
     return fail('DENIED', `This run is not allowed to call ${spec.name}.`)

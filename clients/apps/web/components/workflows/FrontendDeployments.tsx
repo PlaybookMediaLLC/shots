@@ -1,6 +1,6 @@
 'use client'
 
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
 import { useQuery } from '@tanstack/react-query'
@@ -32,6 +32,13 @@ import { Checkbox } from '@/components/ui/checkbox'
 import { Alert, AlertDescription } from '@/components/ui/alert'
 import { Disclosure, DisclosureContent, DisclosureTrigger } from '@/components/ui/disclosure'
 import { getErrorMessage, requestJson } from '@/components/workspace/settings-client'
+
+/** Parse comma-separated environment names into trimmed, non-empty policy entries. */
+const parseEnvironments = (value: string) =>
+  value
+    .split(',')
+    .map((item) => item.trim())
+    .filter(Boolean)
 
 /** The menu's stand-in for an empty value, which a Select item cannot hold. */
 const NONE = '__none'
@@ -281,7 +288,8 @@ const states = {
 }
 const healthLabels: Record<string, string> = {
   ready: 'Connected, and Shots can read your host.',
-  webhooks_only: 'Connected via signed webhooks. Shots listens for incoming deployment notifications.',
+  webhooks_only:
+    'Connected via signed webhooks. Shots listens for incoming deployment notifications.',
   baseline_pending: 'Waiting for the first poll to establish history without live alerts.',
   promotion_history_requires_webhooks:
     'Vercel promotions require signed webhooks. Its project API cannot reconstruct a missed promotion; check the delivery history in Vercel after an outage.',
@@ -313,6 +321,19 @@ export function FrontendDeployments({ canManage }: { canManage: boolean }) {
   const params = useSearchParams()
   const [selected, setSelected] = useState(params.get('source') ?? '')
   const [form, setForm] = useState<FrontendSourceInput>(initial)
+  const [environmentsText, setEnvironmentsText] = useState(() =>
+    initial.policy.environments.join(', ')
+  )
+  const catalogRequest = useRef<{ controller: AbortController | null; seq: number }>({
+    controller: null,
+    seq: 0,
+  })
+  const cancelCatalogRequest = useCallback(() => {
+    catalogRequest.current.seq += 1
+    catalogRequest.current.controller?.abort()
+    catalogRequest.current.controller = null
+  }, [])
+  useEffect(() => cancelCatalogRequest, [cancelCatalogRequest])
   const [error, setError] = useState<string | null>(null)
   const [message, setMessage] = useState('')
   const [busy, setBusy] = useState(false)
@@ -337,10 +358,11 @@ export function FrontendDeployments({ canManage }: { canManage: boolean }) {
     setPreview(null)
     setForm((old) => ({ ...old, policy: { ...old.policy, [key]: value } }))
   }
-  const choose = useCallback((source: FrontendSource) => {
-    setSelected(source.id)
-    setForm(
-      frontendSourceInputSchema.parse({
+  const choose = useCallback(
+    (source: FrontendSource) => {
+      cancelCatalogRequest()
+      setSelected(source.id)
+      const parsed = frontendSourceInputSchema.parse({
         githubSourceId: source.githubSourceId,
         id: source.id,
         name: source.name,
@@ -353,9 +375,12 @@ export function FrontendDeployments({ canManage }: { canManage: boolean }) {
         token: '',
         secret: '',
       })
-    )
-    setPreview(null)
-  }, [])
+      setForm(parsed)
+      setEnvironmentsText(parsed.policy.environments.join(', '))
+      setPreview(null)
+    },
+    [cancelCatalogRequest]
+  )
   async function perform(action: () => Promise<void>) {
     setBusy(true)
     setError(null)
@@ -420,7 +445,9 @@ export function FrontendDeployments({ canManage }: { canManage: boolean }) {
               <Button
                 variant="outline"
                 onClick={() => {
+                  cancelCatalogRequest()
                   setForm(initial)
+                  setEnvironmentsText(initial.policy.environments.join(', '))
                   setSelected('')
                   setPreview(null)
                   setConnecting(true)
@@ -548,6 +575,7 @@ export function FrontendDeployments({ canManage }: { canManage: boolean }) {
                 value={form.provider}
                 disabled={form.revision > 0}
                 onValueChange={(value) => {
+                  cancelCatalogRequest()
                   update('provider', frontendProviderSchema.parse(value))
                   update('id', '')
                   update('githubSourceId', '')
@@ -576,6 +604,7 @@ export function FrontendDeployments({ canManage }: { canManage: boolean }) {
                 value={form.githubSourceId || NONE}
                 disabled={form.revision > 0}
                 onValueChange={(choice) => {
+                  cancelCatalogRequest()
                   const value = choice === NONE ? '' : choice
                   const s = overview.data?.sources.find((s) => s.id === value)
                   update('githubSourceId', value)
@@ -585,13 +614,28 @@ export function FrontendDeployments({ canManage }: { canManage: boolean }) {
                   if (!s) return
                   update('projectId', s.repositoryId)
                   update('name', s.name)
+                  const controller = new AbortController()
+                  const seq = catalogRequest.current.seq
+                  catalogRequest.current.controller = controller
                   void perform(async () => {
-                    const { installationId, reason } = await requestJson(
-                      `/api/v1/github/sources/${encodeURIComponent(value)}/production-catalog`,
-                      githubProductionCatalogSchema
-                    )
-                    if (!installationId) throw new Error(reason)
-                    update('accountId', String(installationId))
+                    try {
+                      const { installationId, reason } = await requestJson(
+                        `/api/v1/github/sources/${encodeURIComponent(value)}/production-catalog`,
+                        githubProductionCatalogSchema,
+                        { signal: controller.signal }
+                      )
+                      if (catalogRequest.current.seq !== seq || controller.signal.aborted) return
+                      if (!installationId) throw new Error(reason)
+                      setPreview(null)
+                      setForm((old) =>
+                        old.provider === 'github' && old.githubSourceId === value
+                          ? { ...old, accountId: String(installationId) }
+                          : old
+                      )
+                    } catch (cause) {
+                      if (catalogRequest.current.seq !== seq || controller.signal.aborted) return
+                      throw cause
+                    }
                   })
                 }}
               >
@@ -676,13 +720,11 @@ export function FrontendDeployments({ canManage }: { canManage: boolean }) {
               </Label>
               <Input
                 id="frontend-environments"
-                value={form.policy.environments.join(', ')}
-                onChange={(e) =>
-                  policy(
-                    'environments',
-                    e.target.value.split(',').map((s) => s.trim())
-                  )
-                }
+                value={environmentsText}
+                onChange={(e) => {
+                  setEnvironmentsText(e.target.value)
+                  policy('environments', parseEnvironments(e.target.value))
+                }}
                 required
               />
             </div>

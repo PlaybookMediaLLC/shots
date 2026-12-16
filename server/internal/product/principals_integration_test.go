@@ -110,7 +110,7 @@ func TestNonSessionPrincipalsAndAuthEvents(t *testing.T) {
 		AuditEventInput{Action: "product.campaign_produced", EntityID: "c1", EntityType: "campaign"}); err != nil {
 		t.Fatal(err)
 	}
-	logged, err := db.Client.AuditLog.Query().Where(auditlog.OrganizationID(org), auditlog.Action("product.campaign_produced")).Only(ctx)
+	logged, err := db.Client.AuditLog.Query().Where(auditlog.OrganizationID(org), auditlog.Action("product.campaign_produced")).Only(testFixtureCtx(ctx))
 	if err != nil || logged.ActorType != auditlog.ActorTypeSERVICE || logged.ActorDisplay == nil || *logged.ActorDisplay != "CI key" {
 		t.Fatalf("api key audit = %+v err=%v", logged, err)
 	}

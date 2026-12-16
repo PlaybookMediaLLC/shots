@@ -87,46 +87,46 @@ func acquireAutomationSource(ctx context.Context, tx *ent.Tx, org, id, lockMode 
 	if _, err := tx.PlatformExec(ctx, `SELECT id FROM organization WHERE id=$1 FOR KEY SHARE`, org); err != nil {
 		return nil, err
 	}
-	found := false
-	err := tx.PlatformQuery(ctx, `SELECT id FROM source_app WHERE id=$1 AND "organizationId"=$2 `+lockMode, []any{id, org}, func(row entsql.ColumnScanner) error {
-		var rowID string
-		if err := row.Scan(&rowID); err != nil {
-			return err
+	row, err := tx.SourceApp.Query().Where(sourceapp.ID(id), sourceapp.OrganizationID(org), func(s *entsql.Selector) {
+		switch lockMode {
+		case "FOR SHARE":
+			s.ForShare()
+		case "FOR NO KEY UPDATE":
+			s.For(entsql.LockNoKeyUpdate)
+		default:
+			s.ForUpdate()
 		}
-		found = true
-		return nil
-	})
-	if err != nil {
-		return nil, err
-	}
-	if !found {
+	}).Only(ctx)
+	if ent.IsNotFound(err) {
 		return nil, publishing.ErrNotFound
 	}
-	return tx.SourceApp.Query().Where(sourceapp.ID(id), sourceapp.OrganizationID(org)).Only(ctx)
+	return row, err
 }
 
 func automationSourceAccess(ctx context.Context, client *ent.Client, source *ent.SourceApp) error {
 	if source.Status != sourceapp.StatusACTIVE || source.Provider != "github" || source.GithubInstallationID == nil || source.ExternalID == nil {
 		return publishing.ErrInvalidState
 	}
-	active, err := client.GitHubInstallation.Query().Where(githubinstallation.ID(*source.GithubInstallationID), githubinstallation.StatusEQ(githubinstallation.StatusACTIVE)).Exist(ctx)
+	accessible, err := client.WorkspaceGitHubInstallation.Query().Where(
+		workspacegithubinstallation.OrganizationID(source.OrganizationID),
+		workspacegithubinstallation.GithubInstallationID(*source.GithubInstallationID),
+		func(s *entsql.Selector) {
+			gi := entsql.Table(githubinstallation.Table)
+			s.Join(gi).On(gi.C(githubinstallation.FieldID), s.C(workspacegithubinstallation.FieldGithubInstallationID))
+			s.Where(entsql.EQ(gi.C(githubinstallation.FieldStatus), string(githubinstallation.StatusACTIVE)))
+		},
+	).Exist(ctx)
 	if err != nil {
 		return err
 	}
-	if !active {
-		return publishing.ErrForbidden
-	}
-	linked, err := client.WorkspaceGitHubInstallation.Query().Where(workspacegithubinstallation.OrganizationID(source.OrganizationID), workspacegithubinstallation.GithubInstallationID(*source.GithubInstallationID)).Exist(ctx)
-	if err != nil {
-		return err
-	}
-	if !linked {
+	if !accessible {
 		return publishing.ErrForbidden
 	}
 	return nil
 }
 
 func (c *Configuration) ListReleaseAutomations(ctx context.Context, actor Actor) ([]AutomationDefinition, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.AuthorizeRead(ctx, actor); err != nil {
 		return nil, err
 	}
@@ -142,6 +142,7 @@ func (c *Configuration) ListReleaseAutomations(ctx context.Context, actor Actor)
 }
 
 func (c *Configuration) SaveReleaseAutomation(ctx context.Context, actor Actor, input SaveAutomationInput) (*AutomationDefinition, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeAutomationAdmin(ctx, actor); err != nil {
 		return nil, err
 	}
@@ -275,6 +276,7 @@ type AutomationExecutor struct {
 
 // Executor availability is reported from live workers' short capability leases.
 func (c *Configuration) ReleaseAutomationExecutor(ctx context.Context) (AutomationExecutor, error) {
+	ctx = withSystemViewer(ctx, "product:release-automation-executor")
 	leases, err := c.client.ReleaseAutomationExecutor.Query().Where(releaseautomationexecutor.ExpiresAtGT(time.Now())).All(ctx)
 	result := AutomationExecutor{Capabilities: []string{}}
 	if err != nil {
@@ -336,6 +338,7 @@ func requiredCapabilities(graph automation.Graph) []string {
 }
 
 func (c *Configuration) ActivateReleaseAutomation(ctx context.Context, actor Actor, id string, revision int) (*AutomationDefinition, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeAutomationAdmin(ctx, actor); err != nil {
 		return nil, err
 	}
@@ -416,6 +419,7 @@ func (c *Configuration) ActivateReleaseAutomation(ctx context.Context, actor Act
 // AdvertiseReleaseAutomationExecutor renews a capability lease only after a
 // worker starts polling the queue. Expiry disables activation, not history.
 func (c *Configuration) AdvertiseReleaseAutomationExecutor(ctx context.Context, id string, capabilities ...string) error {
+	ctx = withSystemViewer(ctx, "worker:release-automation-executor")
 	expires := time.Now().Add(time.Minute)
 	if capabilities == nil {
 		capabilities = []string{}
@@ -445,6 +449,7 @@ func automationVersion(row *ent.ReleaseAutomationVersion) AutomationVersion {
 }
 
 func (c *Configuration) GetReleaseAutomationVersion(ctx context.Context, actor Actor, id string) (*AutomationVersion, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.AuthorizeRead(ctx, actor); err != nil {
 		return nil, err
 	}
@@ -459,6 +464,7 @@ func (c *Configuration) GetReleaseAutomationVersion(ctx context.Context, actor A
 // ListReleaseAutomationVersions returns a definition's immutable activated
 // revisions, newest first. Runs name the version they executed.
 func (c *Configuration) ListReleaseAutomationVersions(ctx context.Context, actor Actor, definitionID string) ([]AutomationVersion, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.AuthorizeRead(ctx, actor); err != nil {
 		return nil, err
 	}

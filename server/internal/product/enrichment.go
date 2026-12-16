@@ -54,6 +54,7 @@ func EnrichmentDomain(siteURL string) string {
 
 // ListOnboardingEnrichment returns what enrichment found for a run's site.
 func (c *Configuration) ListOnboardingEnrichment(ctx context.Context, actor Actor, runID string) ([]EnrichmentRecordRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	run, err := c.GetOnboardingRun(ctx, actor, runID)
 	if err != nil {
 		return nil, err
@@ -64,6 +65,7 @@ func (c *Configuration) ListOnboardingEnrichment(ctx context.Context, actor Acto
 // ListEnrichmentRecords returns the workspace's results for a domain,
 // expired ones included; callers check ExpiresAt.
 func (c *Configuration) ListEnrichmentRecords(ctx context.Context, actor Actor, domain string) ([]EnrichmentRecordRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.AuthorizeRead(ctx, actor); err != nil {
 		return nil, err
 	}
@@ -93,6 +95,7 @@ type SaveEnrichmentInput struct {
 
 // SaveEnrichmentRecord upserts a result. Changed reports a new or different value.
 func (c *Configuration) SaveEnrichmentRecord(ctx context.Context, actor Actor, input SaveEnrichmentInput) (bool, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeRoles(ctx, actor, "owner", "admin"); err != nil {
 		return false, err
 	}

@@ -1,7 +1,7 @@
 import { writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { dropSensitiveScreenshot, expect, ocr, SECRETS, test } from './framework'
+import { dropSensitiveScreenshot, expect, ocr, removeScreenshot, SECRETS, test } from './framework'
 
 test.use({ thirdPartyAssets: true, workspaceOptions: { plan: 'pro' } })
 
@@ -36,8 +36,8 @@ test('Workflow D: redacted work publishes without the sensitive text or face', a
   const share = page.getByRole('dialog', { name: 'Share design' })
   await share.getByLabel('Title').fill('Redacted dashboard')
   await share.getByRole('button', { name: 'Anyone with the link', exact: true }).click()
-  await share.getByRole('button', { name: 'Publish link' }).click()
-  const published = page.getByRole('dialog', { name: 'Published' })
+  await share.getByRole('button', { name: 'Create share link' }).click()
+  const published = page.getByRole('dialog', { name: 'Link ready' })
   await expect(published).toBeVisible({ timeout: 60_000 })
   const url = await published.getByLabel('Link').inputValue()
   await published.getByRole('button', { name: 'Done' }).click()
@@ -60,7 +60,7 @@ test('Workflow D: redacted work publishes without the sensitive text or face', a
   await visitor.close()
 
   // The app's own detectors find nothing in the published file either.
-  await page.getByRole('button', { exact: true, name: 'Remove screenshot' }).click()
+  await removeScreenshot(page)
   await expect(page.locator('img[alt="Main image"]')).toHaveCount(0)
   await page.locator('[data-local-dropzone]').waitFor()
   await page.evaluate(

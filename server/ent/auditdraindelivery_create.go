@@ -8,9 +8,13 @@ import (
 	"fmt"
 	"time"
 
+	"entgo.io/ent/dialect"
+	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/auditdrain"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/auditdraindelivery"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/auditoutbox"
 )
 
 // AuditDrainDeliveryCreate is the builder for creating a AuditDrainDelivery entity.
@@ -18,6 +22,7 @@ type AuditDrainDeliveryCreate struct {
 	config
 	mutation *AuditDrainDeliveryMutation
 	hooks    []Hook
+	conflict []sql.ConflictOption
 }
 
 // SetDrainID sets the "drain_id" field.
@@ -108,6 +113,16 @@ func (_c *AuditDrainDeliveryCreate) SetID(v string) *AuditDrainDeliveryCreate {
 	return _c
 }
 
+// SetDrain sets the "drain" edge to the AuditDrain entity.
+func (_c *AuditDrainDeliveryCreate) SetDrain(v *AuditDrain) *AuditDrainDeliveryCreate {
+	return _c.SetDrainID(v.ID)
+}
+
+// SetOutbox sets the "outbox" edge to the AuditOutbox entity.
+func (_c *AuditDrainDeliveryCreate) SetOutbox(v *AuditOutbox) *AuditDrainDeliveryCreate {
+	return _c.SetOutboxID(v.ID)
+}
+
 // Mutation returns the AuditDrainDeliveryMutation object of the builder.
 func (_c *AuditDrainDeliveryCreate) Mutation() *AuditDrainDeliveryMutation {
 	return _c.mutation
@@ -115,7 +130,9 @@ func (_c *AuditDrainDeliveryCreate) Mutation() *AuditDrainDeliveryMutation {
 
 // Save creates the AuditDrainDelivery in the database.
 func (_c *AuditDrainDeliveryCreate) Save(ctx context.Context) (*AuditDrainDelivery, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -142,7 +159,7 @@ func (_c *AuditDrainDeliveryCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *AuditDrainDeliveryCreate) defaults() {
+func (_c *AuditDrainDeliveryCreate) defaults() error {
 	if _, ok := _c.mutation.Status(); !ok {
 		v := auditdraindelivery.DefaultStatus
 		_c.mutation.SetStatus(v)
@@ -152,17 +169,27 @@ func (_c *AuditDrainDeliveryCreate) defaults() {
 		_c.mutation.SetAttemptCount(v)
 	}
 	if _, ok := _c.mutation.NextAttemptAt(); !ok {
+		if auditdraindelivery.DefaultNextAttemptAt == nil {
+			return fmt.Errorf("ent: uninitialized auditdraindelivery.DefaultNextAttemptAt (forgotten import ent/runtime?)")
+		}
 		v := auditdraindelivery.DefaultNextAttemptAt()
 		_c.mutation.SetNextAttemptAt(v)
 	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if auditdraindelivery.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized auditdraindelivery.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := auditdraindelivery.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
 	if _, ok := _c.mutation.UpdatedAt(); !ok {
+		if auditdraindelivery.DefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized auditdraindelivery.DefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := auditdraindelivery.DefaultUpdatedAt()
 		_c.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -192,6 +219,12 @@ func (_c *AuditDrainDeliveryCreate) check() error {
 	}
 	if _, ok := _c.mutation.UpdatedAt(); !ok {
 		return &ValidationError{Name: "updated_at", err: errors.New(`ent: missing required field "AuditDrainDelivery.updated_at"`)}
+	}
+	if len(_c.mutation.DrainIDs()) == 0 {
+		return &ValidationError{Name: "drain", err: errors.New(`ent: missing required edge "AuditDrainDelivery.drain"`)}
+	}
+	if len(_c.mutation.OutboxIDs()) == 0 {
+		return &ValidationError{Name: "outbox", err: errors.New(`ent: missing required edge "AuditDrainDelivery.outbox"`)}
 	}
 	return nil
 }
@@ -224,17 +257,10 @@ func (_c *AuditDrainDeliveryCreate) createSpec() (*AuditDrainDelivery, *sqlgraph
 		_node = &AuditDrainDelivery{config: _c.config}
 		_spec = sqlgraph.NewCreateSpec(auditdraindelivery.Table, sqlgraph.NewFieldSpec(auditdraindelivery.FieldID, field.TypeString))
 	)
+	_spec.OnConflict = _c.conflict
 	if id, ok := _c.mutation.ID(); ok {
 		_node.ID = id
 		_spec.ID.Value = id
-	}
-	if value, ok := _c.mutation.DrainID(); ok {
-		_spec.SetField(auditdraindelivery.FieldDrainID, field.TypeString, value)
-		_node.DrainID = value
-	}
-	if value, ok := _c.mutation.OutboxID(); ok {
-		_spec.SetField(auditdraindelivery.FieldOutboxID, field.TypeString, value)
-		_node.OutboxID = value
 	}
 	if value, ok := _c.mutation.Status(); ok {
 		_spec.SetField(auditdraindelivery.FieldStatus, field.TypeEnum, value)
@@ -256,7 +282,302 @@ func (_c *AuditDrainDeliveryCreate) createSpec() (*AuditDrainDelivery, *sqlgraph
 		_spec.SetField(auditdraindelivery.FieldUpdatedAt, field.TypeTime, value)
 		_node.UpdatedAt = value
 	}
+	if nodes := _c.mutation.DrainIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   auditdraindelivery.DrainTable,
+			Columns: []string{auditdraindelivery.DrainColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(auditdrain.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_node.DrainID = nodes[0]
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.OutboxIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   auditdraindelivery.OutboxTable,
+			Columns: []string{auditdraindelivery.OutboxColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(auditoutbox.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_node.OutboxID = nodes[0]
+		_spec.Edges = append(_spec.Edges, edge)
+	}
 	return _node, _spec
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.AuditDrainDelivery.Create().
+//		SetDrainID(v).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.AuditDrainDeliveryUpsert) {
+//			SetDrainID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *AuditDrainDeliveryCreate) OnConflict(opts ...sql.ConflictOption) *AuditDrainDeliveryUpsertOne {
+	_c.conflict = opts
+	return &AuditDrainDeliveryUpsertOne{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.AuditDrainDelivery.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *AuditDrainDeliveryCreate) OnConflictColumns(columns ...string) *AuditDrainDeliveryUpsertOne {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &AuditDrainDeliveryUpsertOne{
+		create: _c,
+	}
+}
+
+type (
+	// AuditDrainDeliveryUpsertOne is the builder for "upsert"-ing
+	//  one AuditDrainDelivery node.
+	AuditDrainDeliveryUpsertOne struct {
+		create *AuditDrainDeliveryCreate
+	}
+
+	// AuditDrainDeliveryUpsert is the "OnConflict" setter.
+	AuditDrainDeliveryUpsert struct {
+		*sql.UpdateSet
+	}
+)
+
+// SetStatus sets the "status" field.
+func (u *AuditDrainDeliveryUpsert) SetStatus(v auditdraindelivery.Status) *AuditDrainDeliveryUpsert {
+	u.Set(auditdraindelivery.FieldStatus, v)
+	return u
+}
+
+// UpdateStatus sets the "status" field to the value that was provided on create.
+func (u *AuditDrainDeliveryUpsert) UpdateStatus() *AuditDrainDeliveryUpsert {
+	u.SetExcluded(auditdraindelivery.FieldStatus)
+	return u
+}
+
+// SetAttemptCount sets the "attempt_count" field.
+func (u *AuditDrainDeliveryUpsert) SetAttemptCount(v int) *AuditDrainDeliveryUpsert {
+	u.Set(auditdraindelivery.FieldAttemptCount, v)
+	return u
+}
+
+// UpdateAttemptCount sets the "attempt_count" field to the value that was provided on create.
+func (u *AuditDrainDeliveryUpsert) UpdateAttemptCount() *AuditDrainDeliveryUpsert {
+	u.SetExcluded(auditdraindelivery.FieldAttemptCount)
+	return u
+}
+
+// AddAttemptCount adds v to the "attempt_count" field.
+func (u *AuditDrainDeliveryUpsert) AddAttemptCount(v int) *AuditDrainDeliveryUpsert {
+	u.Add(auditdraindelivery.FieldAttemptCount, v)
+	return u
+}
+
+// SetNextAttemptAt sets the "next_attempt_at" field.
+func (u *AuditDrainDeliveryUpsert) SetNextAttemptAt(v time.Time) *AuditDrainDeliveryUpsert {
+	u.Set(auditdraindelivery.FieldNextAttemptAt, v)
+	return u
+}
+
+// UpdateNextAttemptAt sets the "next_attempt_at" field to the value that was provided on create.
+func (u *AuditDrainDeliveryUpsert) UpdateNextAttemptAt() *AuditDrainDeliveryUpsert {
+	u.SetExcluded(auditdraindelivery.FieldNextAttemptAt)
+	return u
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *AuditDrainDeliveryUpsert) SetUpdatedAt(v time.Time) *AuditDrainDeliveryUpsert {
+	u.Set(auditdraindelivery.FieldUpdatedAt, v)
+	return u
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *AuditDrainDeliveryUpsert) UpdateUpdatedAt() *AuditDrainDeliveryUpsert {
+	u.SetExcluded(auditdraindelivery.FieldUpdatedAt)
+	return u
+}
+
+// UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
+// Using this option is equivalent to using:
+//
+//	client.AuditDrainDelivery.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(auditdraindelivery.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *AuditDrainDeliveryUpsertOne) UpdateNewValues() *AuditDrainDeliveryUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		if _, exists := u.create.mutation.ID(); exists {
+			s.SetIgnore(auditdraindelivery.FieldID)
+		}
+		if _, exists := u.create.mutation.DrainID(); exists {
+			s.SetIgnore(auditdraindelivery.FieldDrainID)
+		}
+		if _, exists := u.create.mutation.OutboxID(); exists {
+			s.SetIgnore(auditdraindelivery.FieldOutboxID)
+		}
+		if _, exists := u.create.mutation.CreatedAt(); exists {
+			s.SetIgnore(auditdraindelivery.FieldCreatedAt)
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.AuditDrainDelivery.Create().
+//	    OnConflict(sql.ResolveWithIgnore()).
+//	    Exec(ctx)
+func (u *AuditDrainDeliveryUpsertOne) Ignore() *AuditDrainDeliveryUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *AuditDrainDeliveryUpsertOne) DoNothing() *AuditDrainDeliveryUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the AuditDrainDeliveryCreate.OnConflict
+// documentation for more info.
+func (u *AuditDrainDeliveryUpsertOne) Update(set func(*AuditDrainDeliveryUpsert)) *AuditDrainDeliveryUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&AuditDrainDeliveryUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetStatus sets the "status" field.
+func (u *AuditDrainDeliveryUpsertOne) SetStatus(v auditdraindelivery.Status) *AuditDrainDeliveryUpsertOne {
+	return u.Update(func(s *AuditDrainDeliveryUpsert) {
+		s.SetStatus(v)
+	})
+}
+
+// UpdateStatus sets the "status" field to the value that was provided on create.
+func (u *AuditDrainDeliveryUpsertOne) UpdateStatus() *AuditDrainDeliveryUpsertOne {
+	return u.Update(func(s *AuditDrainDeliveryUpsert) {
+		s.UpdateStatus()
+	})
+}
+
+// SetAttemptCount sets the "attempt_count" field.
+func (u *AuditDrainDeliveryUpsertOne) SetAttemptCount(v int) *AuditDrainDeliveryUpsertOne {
+	return u.Update(func(s *AuditDrainDeliveryUpsert) {
+		s.SetAttemptCount(v)
+	})
+}
+
+// AddAttemptCount adds v to the "attempt_count" field.
+func (u *AuditDrainDeliveryUpsertOne) AddAttemptCount(v int) *AuditDrainDeliveryUpsertOne {
+	return u.Update(func(s *AuditDrainDeliveryUpsert) {
+		s.AddAttemptCount(v)
+	})
+}
+
+// UpdateAttemptCount sets the "attempt_count" field to the value that was provided on create.
+func (u *AuditDrainDeliveryUpsertOne) UpdateAttemptCount() *AuditDrainDeliveryUpsertOne {
+	return u.Update(func(s *AuditDrainDeliveryUpsert) {
+		s.UpdateAttemptCount()
+	})
+}
+
+// SetNextAttemptAt sets the "next_attempt_at" field.
+func (u *AuditDrainDeliveryUpsertOne) SetNextAttemptAt(v time.Time) *AuditDrainDeliveryUpsertOne {
+	return u.Update(func(s *AuditDrainDeliveryUpsert) {
+		s.SetNextAttemptAt(v)
+	})
+}
+
+// UpdateNextAttemptAt sets the "next_attempt_at" field to the value that was provided on create.
+func (u *AuditDrainDeliveryUpsertOne) UpdateNextAttemptAt() *AuditDrainDeliveryUpsertOne {
+	return u.Update(func(s *AuditDrainDeliveryUpsert) {
+		s.UpdateNextAttemptAt()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *AuditDrainDeliveryUpsertOne) SetUpdatedAt(v time.Time) *AuditDrainDeliveryUpsertOne {
+	return u.Update(func(s *AuditDrainDeliveryUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *AuditDrainDeliveryUpsertOne) UpdateUpdatedAt() *AuditDrainDeliveryUpsertOne {
+	return u.Update(func(s *AuditDrainDeliveryUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *AuditDrainDeliveryUpsertOne) Exec(ctx context.Context) error {
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for AuditDrainDeliveryCreate.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *AuditDrainDeliveryUpsertOne) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// Exec executes the UPSERT query and returns the inserted/updated ID.
+func (u *AuditDrainDeliveryUpsertOne) ID(ctx context.Context) (id string, err error) {
+	if u.create.driver.Dialect() == dialect.MySQL {
+		// In case of "ON CONFLICT", there is no way to get back non-numeric ID
+		// fields from the database since MySQL does not support the RETURNING clause.
+		return id, errors.New("ent: AuditDrainDeliveryUpsertOne.ID is not supported by MySQL driver. Use AuditDrainDeliveryUpsertOne.Exec instead")
+	}
+	node, err := u.create.Save(ctx)
+	if err != nil {
+		return id, err
+	}
+	return node.ID, nil
+}
+
+// IDX is like ID, but panics if an error occurs.
+func (u *AuditDrainDeliveryUpsertOne) IDX(ctx context.Context) string {
+	id, err := u.ID(ctx)
+	if err != nil {
+		panic(err)
+	}
+	return id
 }
 
 // AuditDrainDeliveryCreateBulk is the builder for creating many AuditDrainDelivery entities in bulk.
@@ -264,6 +585,7 @@ type AuditDrainDeliveryCreateBulk struct {
 	config
 	err      error
 	builders []*AuditDrainDeliveryCreate
+	conflict []sql.ConflictOption
 }
 
 // Save creates the AuditDrainDelivery entities in the database.
@@ -293,6 +615,7 @@ func (_c *AuditDrainDeliveryCreateBulk) Save(ctx context.Context) ([]*AuditDrain
 					_, err = mutators[i+1].Mutate(root, _c.builders[i+1].mutation)
 				} else {
 					spec := &sqlgraph.BatchCreateSpec{Nodes: specs}
+					spec.OnConflict = _c.conflict
 					// Invoke the actual operation on the latest mutation in the chain.
 					if err = sqlgraph.BatchCreate(ctx, _c.driver, spec); err != nil {
 						if sqlgraph.IsConstraintError(err) {
@@ -339,6 +662,192 @@ func (_c *AuditDrainDeliveryCreateBulk) Exec(ctx context.Context) error {
 // ExecX is like Exec, but panics if an error occurs.
 func (_c *AuditDrainDeliveryCreateBulk) ExecX(ctx context.Context) {
 	if err := _c.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.AuditDrainDelivery.CreateBulk(builders...).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.AuditDrainDeliveryUpsert) {
+//			SetDrainID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *AuditDrainDeliveryCreateBulk) OnConflict(opts ...sql.ConflictOption) *AuditDrainDeliveryUpsertBulk {
+	_c.conflict = opts
+	return &AuditDrainDeliveryUpsertBulk{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.AuditDrainDelivery.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *AuditDrainDeliveryCreateBulk) OnConflictColumns(columns ...string) *AuditDrainDeliveryUpsertBulk {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &AuditDrainDeliveryUpsertBulk{
+		create: _c,
+	}
+}
+
+// AuditDrainDeliveryUpsertBulk is the builder for "upsert"-ing
+// a bulk of AuditDrainDelivery nodes.
+type AuditDrainDeliveryUpsertBulk struct {
+	create *AuditDrainDeliveryCreateBulk
+}
+
+// UpdateNewValues updates the mutable fields using the new values that
+// were set on create. Using this option is equivalent to using:
+//
+//	client.AuditDrainDelivery.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(auditdraindelivery.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *AuditDrainDeliveryUpsertBulk) UpdateNewValues() *AuditDrainDeliveryUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		for _, b := range u.create.builders {
+			if _, exists := b.mutation.ID(); exists {
+				s.SetIgnore(auditdraindelivery.FieldID)
+			}
+			if _, exists := b.mutation.DrainID(); exists {
+				s.SetIgnore(auditdraindelivery.FieldDrainID)
+			}
+			if _, exists := b.mutation.OutboxID(); exists {
+				s.SetIgnore(auditdraindelivery.FieldOutboxID)
+			}
+			if _, exists := b.mutation.CreatedAt(); exists {
+				s.SetIgnore(auditdraindelivery.FieldCreatedAt)
+			}
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.AuditDrainDelivery.Create().
+//		OnConflict(sql.ResolveWithIgnore()).
+//		Exec(ctx)
+func (u *AuditDrainDeliveryUpsertBulk) Ignore() *AuditDrainDeliveryUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *AuditDrainDeliveryUpsertBulk) DoNothing() *AuditDrainDeliveryUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the AuditDrainDeliveryCreateBulk.OnConflict
+// documentation for more info.
+func (u *AuditDrainDeliveryUpsertBulk) Update(set func(*AuditDrainDeliveryUpsert)) *AuditDrainDeliveryUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&AuditDrainDeliveryUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetStatus sets the "status" field.
+func (u *AuditDrainDeliveryUpsertBulk) SetStatus(v auditdraindelivery.Status) *AuditDrainDeliveryUpsertBulk {
+	return u.Update(func(s *AuditDrainDeliveryUpsert) {
+		s.SetStatus(v)
+	})
+}
+
+// UpdateStatus sets the "status" field to the value that was provided on create.
+func (u *AuditDrainDeliveryUpsertBulk) UpdateStatus() *AuditDrainDeliveryUpsertBulk {
+	return u.Update(func(s *AuditDrainDeliveryUpsert) {
+		s.UpdateStatus()
+	})
+}
+
+// SetAttemptCount sets the "attempt_count" field.
+func (u *AuditDrainDeliveryUpsertBulk) SetAttemptCount(v int) *AuditDrainDeliveryUpsertBulk {
+	return u.Update(func(s *AuditDrainDeliveryUpsert) {
+		s.SetAttemptCount(v)
+	})
+}
+
+// AddAttemptCount adds v to the "attempt_count" field.
+func (u *AuditDrainDeliveryUpsertBulk) AddAttemptCount(v int) *AuditDrainDeliveryUpsertBulk {
+	return u.Update(func(s *AuditDrainDeliveryUpsert) {
+		s.AddAttemptCount(v)
+	})
+}
+
+// UpdateAttemptCount sets the "attempt_count" field to the value that was provided on create.
+func (u *AuditDrainDeliveryUpsertBulk) UpdateAttemptCount() *AuditDrainDeliveryUpsertBulk {
+	return u.Update(func(s *AuditDrainDeliveryUpsert) {
+		s.UpdateAttemptCount()
+	})
+}
+
+// SetNextAttemptAt sets the "next_attempt_at" field.
+func (u *AuditDrainDeliveryUpsertBulk) SetNextAttemptAt(v time.Time) *AuditDrainDeliveryUpsertBulk {
+	return u.Update(func(s *AuditDrainDeliveryUpsert) {
+		s.SetNextAttemptAt(v)
+	})
+}
+
+// UpdateNextAttemptAt sets the "next_attempt_at" field to the value that was provided on create.
+func (u *AuditDrainDeliveryUpsertBulk) UpdateNextAttemptAt() *AuditDrainDeliveryUpsertBulk {
+	return u.Update(func(s *AuditDrainDeliveryUpsert) {
+		s.UpdateNextAttemptAt()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *AuditDrainDeliveryUpsertBulk) SetUpdatedAt(v time.Time) *AuditDrainDeliveryUpsertBulk {
+	return u.Update(func(s *AuditDrainDeliveryUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *AuditDrainDeliveryUpsertBulk) UpdateUpdatedAt() *AuditDrainDeliveryUpsertBulk {
+	return u.Update(func(s *AuditDrainDeliveryUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *AuditDrainDeliveryUpsertBulk) Exec(ctx context.Context) error {
+	if u.create.err != nil {
+		return u.create.err
+	}
+	for i, b := range u.create.builders {
+		if len(b.conflict) != 0 {
+			return fmt.Errorf("ent: OnConflict was set for builder %d. Set it on the AuditDrainDeliveryCreateBulk instead", i)
+		}
+	}
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for AuditDrainDeliveryCreateBulk.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *AuditDrainDeliveryUpsertBulk) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
 		panic(err)
 	}
 }

@@ -158,6 +158,10 @@ Post editor (the Write brief: one look with the app, a social slash menu):
 - `src/plugins/ai-kit.tsx`, `src/plugins/ai-ownership.ts` (new): discarding
   removes only this editor's unaccepted AI text, by an `aiBy` stamp. Upstream
   undid the last history batch, which in a shared document also erased typing.
+- `src/plugins/ai-kit.tsx`, `src/plugins/ai-chat-chunk.ts` (new): `useOrderedChatChunk`
+  replaces upstream `useChatChunk` so `onChunk` runs before `onFinish` on fast
+  single-batch responses and chunk cursor state resets when messages clear or a
+  new assistant message starts.
 
 ## Pulling a later fix from oppulence-canvas
 

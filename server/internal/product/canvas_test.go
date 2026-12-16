@@ -77,7 +77,7 @@ func TestStoreProjectLifecycle(t *testing.T) {
 	w.addMember(t, "viewer", "viewer")
 	media, other := uuid.NewString(), uuid.NewString()
 	for id, org := range map[string]string{media: w.org, other: foreign.org} {
-		if err := w.db.Client.Asset.Create().SetID(id).SetOrganizationID(org).SetObjectKey("org/" + org + "/input/" + id + "/1/screen.png").SetMediaType("image/png").SetWidth(1320).SetHeight(2868).SetBytes(100).SetStatus(asset.StatusUPLOADED).Exec(w.ctx); err != nil {
+		if err := w.db.Client.Asset.Create().SetID(id).SetOrganizationID(org).SetObjectKey("org/" + org + "/input/" + id + "/1/screen.png").SetMediaType("image/png").SetWidth(1320).SetHeight(2868).SetBytes(100).SetStatus(asset.StatusUPLOADED).Exec(testFixtureCtx(w.ctx)); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -137,10 +137,10 @@ func TestStoreProjectLifecycle(t *testing.T) {
 	if _, err := w.repo.GetCreativeSet(w.ctx, w.owner, id); !errors.Is(err, publishing.ErrNotFound) {
 		t.Fatalf("deleted store project still reads: %v", err)
 	}
-	if count, err := w.db.Client.PlatformCreativeSetVersion.Query().Where(platformcreativesetversion.CreativeSetID(id)).Count(w.ctx); err != nil || count != 0 {
+	if count, err := w.db.Client.PlatformCreativeSetVersion.Query().Where(platformcreativesetversion.CreativeSetID(id)).Count(testFixtureCtx(w.ctx)); err != nil || count != 0 {
 		t.Fatalf("versions left=%d err=%v", count, err)
 	}
-	if count, err := w.db.Client.AuditLog.Query().Where(auditlog.Action("product.store_project_deleted"), auditlog.EntityID(id)).Count(w.ctx); err != nil || count != 1 {
+	if count, err := w.db.Client.AuditLog.Query().Where(auditlog.Action("product.store_project_deleted"), auditlog.EntityID(id)).Count(testFixtureCtx(w.ctx)); err != nil || count != 1 {
 		t.Fatalf("delete audit entries=%d err=%v", count, err)
 	}
 	// Saving the same project again after a delete starts a new copy.
@@ -235,7 +235,7 @@ func TestCanvasLifecycleAndHandoff(t *testing.T) {
 	subscribe(t, foreign.ctx, foreign.repo, foreign.org, "pro")
 	media, other := uuid.NewString(), uuid.NewString()
 	for id, org := range map[string]string{media: w.org, other: foreign.org} {
-		if err := w.db.Client.Asset.Create().SetID(id).SetOrganizationID(org).SetObjectKey("org/" + org + "/input/" + id + "/1/screen.png").SetMediaType("image/png").SetWidth(1600).SetHeight(900).SetBytes(100).SetStatus(asset.StatusUPLOADED).Exec(w.ctx); err != nil {
+		if err := w.db.Client.Asset.Create().SetID(id).SetOrganizationID(org).SetObjectKey("org/" + org + "/input/" + id + "/1/screen.png").SetMediaType("image/png").SetWidth(1600).SetHeight(900).SetBytes(100).SetStatus(asset.StatusUPLOADED).Exec(testFixtureCtx(w.ctx)); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -302,7 +302,7 @@ func TestCanvasLifecycleAndHandoff(t *testing.T) {
 	if err != nil || design.RenderedAssetID == nil || *design.RenderedAssetID != media || design.Name != "Launch board · canvas artboard" {
 		t.Fatalf("delivered design=%+v %v", design, err)
 	}
-	if exists, err := w.db.Client.CampaignAsset.Query().Where(campaignasset.CampaignID(campaignID), campaignasset.Kind("canvas-delivery")).Exist(w.ctx); err != nil || !exists {
+	if exists, err := w.db.Client.CampaignAsset.Query().Where(campaignasset.CampaignID(campaignID), campaignasset.Kind("canvas-delivery")).Exist(testFixtureCtx(w.ctx)); err != nil || !exists {
 		t.Fatalf("canvas delivery asset=%v %v", exists, err)
 	}
 	doc["artboards"].([]any)[0].(map[string]any)["name"] = "Edited after delivery"
@@ -319,7 +319,7 @@ func TestCanvasLifecycleAndHandoff(t *testing.T) {
 	if _, err := w.repo.GetDesign(w.ctx, w.owner, attached.DesignID); err != nil {
 		t.Fatalf("deleting the canvas removed its delivered design: %v", err)
 	}
-	if exists, err := w.db.Client.CampaignAsset.Query().Where(campaignasset.CampaignID(campaignID), campaignasset.Kind("canvas-delivery")).Exist(w.ctx); err != nil || !exists {
+	if exists, err := w.db.Client.CampaignAsset.Query().Where(campaignasset.CampaignID(campaignID), campaignasset.Kind("canvas-delivery")).Exist(testFixtureCtx(w.ctx)); err != nil || !exists {
 		t.Fatalf("deleting the canvas removed its campaign delivery: %v %v", exists, err)
 	}
 }
@@ -350,10 +350,10 @@ func TestCanvasPermanentDeletionIsTenantScoped(t *testing.T) {
 	if _, err := w.repo.GetCreativeSet(w.ctx, w.owner, id); !errors.Is(err, publishing.ErrNotFound) {
 		t.Fatalf("canvas survived: %v", err)
 	}
-	if exists, err := w.db.Client.PlatformCreativeSetVersion.Query().Where(platformcreativesetversion.CreativeSetID(id)).Exist(w.ctx); err != nil || exists {
+	if exists, err := w.db.Client.PlatformCreativeSetVersion.Query().Where(platformcreativesetversion.CreativeSetID(id)).Exist(testFixtureCtx(w.ctx)); err != nil || exists {
 		t.Fatalf("versions survived: %v %v", exists, err)
 	}
-	event, err := w.db.Client.AuditLog.Query().Where(auditlog.OrganizationID(w.org), auditlog.EntityID(id), auditlog.Action("product.canvas_deleted")).Only(w.ctx)
+	event, err := w.db.Client.AuditLog.Query().Where(auditlog.OrganizationID(w.org), auditlog.EntityID(id), auditlog.Action("product.canvas_deleted")).Only(testFixtureCtx(w.ctx))
 	if err != nil || event.Metadata["name"] != "Remove me" {
 		t.Fatalf("audit: %+v %v", event, err)
 	}

@@ -8,10 +8,15 @@ import (
 	"fmt"
 	"time"
 
+	"entgo.io/ent/dialect"
+	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/asset"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/campaignasset"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/creativevariant"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/scheduledpost"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/surfacecapture"
 )
 
 // AssetCreate is the builder for creating a Asset entity.
@@ -19,6 +24,7 @@ type AssetCreate struct {
 	config
 	mutation *AssetMutation
 	hooks    []Hook
+	conflict []sql.ConflictOption
 }
 
 // SetOrganizationID sets the "organization_id" field.
@@ -234,6 +240,51 @@ func (_c *AssetCreate) AddVariants(v ...*CreativeVariant) *AssetCreate {
 	return _c.AddVariantIDs(ids...)
 }
 
+// AddCampaignAssetIDs adds the "campaign_assets" edge to the CampaignAsset entity by IDs.
+func (_c *AssetCreate) AddCampaignAssetIDs(ids ...string) *AssetCreate {
+	_c.mutation.AddCampaignAssetIDs(ids...)
+	return _c
+}
+
+// AddCampaignAssets adds the "campaign_assets" edges to the CampaignAsset entity.
+func (_c *AssetCreate) AddCampaignAssets(v ...*CampaignAsset) *AssetCreate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddCampaignAssetIDs(ids...)
+}
+
+// AddSurfaceCaptureIDs adds the "surface_captures" edge to the SurfaceCapture entity by IDs.
+func (_c *AssetCreate) AddSurfaceCaptureIDs(ids ...string) *AssetCreate {
+	_c.mutation.AddSurfaceCaptureIDs(ids...)
+	return _c
+}
+
+// AddSurfaceCaptures adds the "surface_captures" edges to the SurfaceCapture entity.
+func (_c *AssetCreate) AddSurfaceCaptures(v ...*SurfaceCapture) *AssetCreate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddSurfaceCaptureIDs(ids...)
+}
+
+// AddScheduledPostIDs adds the "scheduled_posts" edge to the ScheduledPost entity by IDs.
+func (_c *AssetCreate) AddScheduledPostIDs(ids ...string) *AssetCreate {
+	_c.mutation.AddScheduledPostIDs(ids...)
+	return _c
+}
+
+// AddScheduledPosts adds the "scheduled_posts" edges to the ScheduledPost entity.
+func (_c *AssetCreate) AddScheduledPosts(v ...*ScheduledPost) *AssetCreate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddScheduledPostIDs(ids...)
+}
+
 // Mutation returns the AssetMutation object of the builder.
 func (_c *AssetCreate) Mutation() *AssetMutation {
 	return _c.mutation
@@ -241,7 +292,9 @@ func (_c *AssetCreate) Mutation() *AssetMutation {
 
 // Save creates the Asset in the database.
 func (_c *AssetCreate) Save(ctx context.Context) (*Asset, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -268,19 +321,26 @@ func (_c *AssetCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *AssetCreate) defaults() {
+func (_c *AssetCreate) defaults() error {
 	if _, ok := _c.mutation.Status(); !ok {
 		v := asset.DefaultStatus
 		_c.mutation.SetStatus(v)
 	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if asset.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized asset.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := asset.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
 	if _, ok := _c.mutation.UpdatedAt(); !ok {
+		if asset.DefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized asset.DefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := asset.DefaultUpdatedAt()
 		_c.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -342,6 +402,7 @@ func (_c *AssetCreate) createSpec() (*Asset, *sqlgraph.CreateSpec) {
 		_node = &Asset{config: _c.config}
 		_spec = sqlgraph.NewCreateSpec(asset.Table, sqlgraph.NewFieldSpec(asset.FieldID, field.TypeString))
 	)
+	_spec.OnConflict = _c.conflict
 	if id, ok := _c.mutation.ID(); ok {
 		_node.ID = id
 		_spec.ID.Value = id
@@ -426,7 +487,683 @@ func (_c *AssetCreate) createSpec() (*Asset, *sqlgraph.CreateSpec) {
 		}
 		_spec.Edges = append(_spec.Edges, edge)
 	}
+	if nodes := _c.mutation.CampaignAssetsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   asset.CampaignAssetsTable,
+			Columns: []string{asset.CampaignAssetsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(campaignasset.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.SurfaceCapturesIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   asset.SurfaceCapturesTable,
+			Columns: []string{asset.SurfaceCapturesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(surfacecapture.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.ScheduledPostsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   asset.ScheduledPostsTable,
+			Columns: []string{asset.ScheduledPostsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(scheduledpost.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
 	return _node, _spec
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.Asset.Create().
+//		SetOrganizationID(v).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.AssetUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *AssetCreate) OnConflict(opts ...sql.ConflictOption) *AssetUpsertOne {
+	_c.conflict = opts
+	return &AssetUpsertOne{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.Asset.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *AssetCreate) OnConflictColumns(columns ...string) *AssetUpsertOne {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &AssetUpsertOne{
+		create: _c,
+	}
+}
+
+type (
+	// AssetUpsertOne is the builder for "upsert"-ing
+	//  one Asset node.
+	AssetUpsertOne struct {
+		create *AssetCreate
+	}
+
+	// AssetUpsert is the "OnConflict" setter.
+	AssetUpsert struct {
+		*sql.UpdateSet
+	}
+)
+
+// SetCaptureID sets the "capture_id" field.
+func (u *AssetUpsert) SetCaptureID(v string) *AssetUpsert {
+	u.Set(asset.FieldCaptureID, v)
+	return u
+}
+
+// UpdateCaptureID sets the "capture_id" field to the value that was provided on create.
+func (u *AssetUpsert) UpdateCaptureID() *AssetUpsert {
+	u.SetExcluded(asset.FieldCaptureID)
+	return u
+}
+
+// ClearCaptureID clears the value of the "capture_id" field.
+func (u *AssetUpsert) ClearCaptureID() *AssetUpsert {
+	u.SetNull(asset.FieldCaptureID)
+	return u
+}
+
+// SetParentAssetID sets the "parent_asset_id" field.
+func (u *AssetUpsert) SetParentAssetID(v string) *AssetUpsert {
+	u.Set(asset.FieldParentAssetID, v)
+	return u
+}
+
+// UpdateParentAssetID sets the "parent_asset_id" field to the value that was provided on create.
+func (u *AssetUpsert) UpdateParentAssetID() *AssetUpsert {
+	u.SetExcluded(asset.FieldParentAssetID)
+	return u
+}
+
+// ClearParentAssetID clears the value of the "parent_asset_id" field.
+func (u *AssetUpsert) ClearParentAssetID() *AssetUpsert {
+	u.SetNull(asset.FieldParentAssetID)
+	return u
+}
+
+// SetSha256 sets the "sha256" field.
+func (u *AssetUpsert) SetSha256(v string) *AssetUpsert {
+	u.Set(asset.FieldSha256, v)
+	return u
+}
+
+// UpdateSha256 sets the "sha256" field to the value that was provided on create.
+func (u *AssetUpsert) UpdateSha256() *AssetUpsert {
+	u.SetExcluded(asset.FieldSha256)
+	return u
+}
+
+// ClearSha256 clears the value of the "sha256" field.
+func (u *AssetUpsert) ClearSha256() *AssetUpsert {
+	u.SetNull(asset.FieldSha256)
+	return u
+}
+
+// SetBytes sets the "bytes" field.
+func (u *AssetUpsert) SetBytes(v int) *AssetUpsert {
+	u.Set(asset.FieldBytes, v)
+	return u
+}
+
+// UpdateBytes sets the "bytes" field to the value that was provided on create.
+func (u *AssetUpsert) UpdateBytes() *AssetUpsert {
+	u.SetExcluded(asset.FieldBytes)
+	return u
+}
+
+// AddBytes adds v to the "bytes" field.
+func (u *AssetUpsert) AddBytes(v int) *AssetUpsert {
+	u.Add(asset.FieldBytes, v)
+	return u
+}
+
+// SetWidth sets the "width" field.
+func (u *AssetUpsert) SetWidth(v int) *AssetUpsert {
+	u.Set(asset.FieldWidth, v)
+	return u
+}
+
+// UpdateWidth sets the "width" field to the value that was provided on create.
+func (u *AssetUpsert) UpdateWidth() *AssetUpsert {
+	u.SetExcluded(asset.FieldWidth)
+	return u
+}
+
+// AddWidth adds v to the "width" field.
+func (u *AssetUpsert) AddWidth(v int) *AssetUpsert {
+	u.Add(asset.FieldWidth, v)
+	return u
+}
+
+// ClearWidth clears the value of the "width" field.
+func (u *AssetUpsert) ClearWidth() *AssetUpsert {
+	u.SetNull(asset.FieldWidth)
+	return u
+}
+
+// SetHeight sets the "height" field.
+func (u *AssetUpsert) SetHeight(v int) *AssetUpsert {
+	u.Set(asset.FieldHeight, v)
+	return u
+}
+
+// UpdateHeight sets the "height" field to the value that was provided on create.
+func (u *AssetUpsert) UpdateHeight() *AssetUpsert {
+	u.SetExcluded(asset.FieldHeight)
+	return u
+}
+
+// AddHeight adds v to the "height" field.
+func (u *AssetUpsert) AddHeight(v int) *AssetUpsert {
+	u.Add(asset.FieldHeight, v)
+	return u
+}
+
+// ClearHeight clears the value of the "height" field.
+func (u *AssetUpsert) ClearHeight() *AssetUpsert {
+	u.SetNull(asset.FieldHeight)
+	return u
+}
+
+// SetDurationMs sets the "duration_ms" field.
+func (u *AssetUpsert) SetDurationMs(v int) *AssetUpsert {
+	u.Set(asset.FieldDurationMs, v)
+	return u
+}
+
+// UpdateDurationMs sets the "duration_ms" field to the value that was provided on create.
+func (u *AssetUpsert) UpdateDurationMs() *AssetUpsert {
+	u.SetExcluded(asset.FieldDurationMs)
+	return u
+}
+
+// AddDurationMs adds v to the "duration_ms" field.
+func (u *AssetUpsert) AddDurationMs(v int) *AssetUpsert {
+	u.Add(asset.FieldDurationMs, v)
+	return u
+}
+
+// ClearDurationMs clears the value of the "duration_ms" field.
+func (u *AssetUpsert) ClearDurationMs() *AssetUpsert {
+	u.SetNull(asset.FieldDurationMs)
+	return u
+}
+
+// SetCodecs sets the "codecs" field.
+func (u *AssetUpsert) SetCodecs(v string) *AssetUpsert {
+	u.Set(asset.FieldCodecs, v)
+	return u
+}
+
+// UpdateCodecs sets the "codecs" field to the value that was provided on create.
+func (u *AssetUpsert) UpdateCodecs() *AssetUpsert {
+	u.SetExcluded(asset.FieldCodecs)
+	return u
+}
+
+// ClearCodecs clears the value of the "codecs" field.
+func (u *AssetUpsert) ClearCodecs() *AssetUpsert {
+	u.SetNull(asset.FieldCodecs)
+	return u
+}
+
+// SetUploadID sets the "upload_id" field.
+func (u *AssetUpsert) SetUploadID(v string) *AssetUpsert {
+	u.Set(asset.FieldUploadID, v)
+	return u
+}
+
+// UpdateUploadID sets the "upload_id" field to the value that was provided on create.
+func (u *AssetUpsert) UpdateUploadID() *AssetUpsert {
+	u.SetExcluded(asset.FieldUploadID)
+	return u
+}
+
+// ClearUploadID clears the value of the "upload_id" field.
+func (u *AssetUpsert) ClearUploadID() *AssetUpsert {
+	u.SetNull(asset.FieldUploadID)
+	return u
+}
+
+// SetStatus sets the "status" field.
+func (u *AssetUpsert) SetStatus(v asset.Status) *AssetUpsert {
+	u.Set(asset.FieldStatus, v)
+	return u
+}
+
+// UpdateStatus sets the "status" field to the value that was provided on create.
+func (u *AssetUpsert) UpdateStatus() *AssetUpsert {
+	u.SetExcluded(asset.FieldStatus)
+	return u
+}
+
+// SetAltText sets the "alt_text" field.
+func (u *AssetUpsert) SetAltText(v string) *AssetUpsert {
+	u.Set(asset.FieldAltText, v)
+	return u
+}
+
+// UpdateAltText sets the "alt_text" field to the value that was provided on create.
+func (u *AssetUpsert) UpdateAltText() *AssetUpsert {
+	u.SetExcluded(asset.FieldAltText)
+	return u
+}
+
+// ClearAltText clears the value of the "alt_text" field.
+func (u *AssetUpsert) ClearAltText() *AssetUpsert {
+	u.SetNull(asset.FieldAltText)
+	return u
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *AssetUpsert) SetUpdatedAt(v time.Time) *AssetUpsert {
+	u.Set(asset.FieldUpdatedAt, v)
+	return u
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *AssetUpsert) UpdateUpdatedAt() *AssetUpsert {
+	u.SetExcluded(asset.FieldUpdatedAt)
+	return u
+}
+
+// UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
+// Using this option is equivalent to using:
+//
+//	client.Asset.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(asset.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *AssetUpsertOne) UpdateNewValues() *AssetUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		if _, exists := u.create.mutation.ID(); exists {
+			s.SetIgnore(asset.FieldID)
+		}
+		if _, exists := u.create.mutation.OrganizationID(); exists {
+			s.SetIgnore(asset.FieldOrganizationID)
+		}
+		if _, exists := u.create.mutation.ObjectKey(); exists {
+			s.SetIgnore(asset.FieldObjectKey)
+		}
+		if _, exists := u.create.mutation.MediaType(); exists {
+			s.SetIgnore(asset.FieldMediaType)
+		}
+		if _, exists := u.create.mutation.CreatedAt(); exists {
+			s.SetIgnore(asset.FieldCreatedAt)
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.Asset.Create().
+//	    OnConflict(sql.ResolveWithIgnore()).
+//	    Exec(ctx)
+func (u *AssetUpsertOne) Ignore() *AssetUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *AssetUpsertOne) DoNothing() *AssetUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the AssetCreate.OnConflict
+// documentation for more info.
+func (u *AssetUpsertOne) Update(set func(*AssetUpsert)) *AssetUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&AssetUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetCaptureID sets the "capture_id" field.
+func (u *AssetUpsertOne) SetCaptureID(v string) *AssetUpsertOne {
+	return u.Update(func(s *AssetUpsert) {
+		s.SetCaptureID(v)
+	})
+}
+
+// UpdateCaptureID sets the "capture_id" field to the value that was provided on create.
+func (u *AssetUpsertOne) UpdateCaptureID() *AssetUpsertOne {
+	return u.Update(func(s *AssetUpsert) {
+		s.UpdateCaptureID()
+	})
+}
+
+// ClearCaptureID clears the value of the "capture_id" field.
+func (u *AssetUpsertOne) ClearCaptureID() *AssetUpsertOne {
+	return u.Update(func(s *AssetUpsert) {
+		s.ClearCaptureID()
+	})
+}
+
+// SetParentAssetID sets the "parent_asset_id" field.
+func (u *AssetUpsertOne) SetParentAssetID(v string) *AssetUpsertOne {
+	return u.Update(func(s *AssetUpsert) {
+		s.SetParentAssetID(v)
+	})
+}
+
+// UpdateParentAssetID sets the "parent_asset_id" field to the value that was provided on create.
+func (u *AssetUpsertOne) UpdateParentAssetID() *AssetUpsertOne {
+	return u.Update(func(s *AssetUpsert) {
+		s.UpdateParentAssetID()
+	})
+}
+
+// ClearParentAssetID clears the value of the "parent_asset_id" field.
+func (u *AssetUpsertOne) ClearParentAssetID() *AssetUpsertOne {
+	return u.Update(func(s *AssetUpsert) {
+		s.ClearParentAssetID()
+	})
+}
+
+// SetSha256 sets the "sha256" field.
+func (u *AssetUpsertOne) SetSha256(v string) *AssetUpsertOne {
+	return u.Update(func(s *AssetUpsert) {
+		s.SetSha256(v)
+	})
+}
+
+// UpdateSha256 sets the "sha256" field to the value that was provided on create.
+func (u *AssetUpsertOne) UpdateSha256() *AssetUpsertOne {
+	return u.Update(func(s *AssetUpsert) {
+		s.UpdateSha256()
+	})
+}
+
+// ClearSha256 clears the value of the "sha256" field.
+func (u *AssetUpsertOne) ClearSha256() *AssetUpsertOne {
+	return u.Update(func(s *AssetUpsert) {
+		s.ClearSha256()
+	})
+}
+
+// SetBytes sets the "bytes" field.
+func (u *AssetUpsertOne) SetBytes(v int) *AssetUpsertOne {
+	return u.Update(func(s *AssetUpsert) {
+		s.SetBytes(v)
+	})
+}
+
+// AddBytes adds v to the "bytes" field.
+func (u *AssetUpsertOne) AddBytes(v int) *AssetUpsertOne {
+	return u.Update(func(s *AssetUpsert) {
+		s.AddBytes(v)
+	})
+}
+
+// UpdateBytes sets the "bytes" field to the value that was provided on create.
+func (u *AssetUpsertOne) UpdateBytes() *AssetUpsertOne {
+	return u.Update(func(s *AssetUpsert) {
+		s.UpdateBytes()
+	})
+}
+
+// SetWidth sets the "width" field.
+func (u *AssetUpsertOne) SetWidth(v int) *AssetUpsertOne {
+	return u.Update(func(s *AssetUpsert) {
+		s.SetWidth(v)
+	})
+}
+
+// AddWidth adds v to the "width" field.
+func (u *AssetUpsertOne) AddWidth(v int) *AssetUpsertOne {
+	return u.Update(func(s *AssetUpsert) {
+		s.AddWidth(v)
+	})
+}
+
+// UpdateWidth sets the "width" field to the value that was provided on create.
+func (u *AssetUpsertOne) UpdateWidth() *AssetUpsertOne {
+	return u.Update(func(s *AssetUpsert) {
+		s.UpdateWidth()
+	})
+}
+
+// ClearWidth clears the value of the "width" field.
+func (u *AssetUpsertOne) ClearWidth() *AssetUpsertOne {
+	return u.Update(func(s *AssetUpsert) {
+		s.ClearWidth()
+	})
+}
+
+// SetHeight sets the "height" field.
+func (u *AssetUpsertOne) SetHeight(v int) *AssetUpsertOne {
+	return u.Update(func(s *AssetUpsert) {
+		s.SetHeight(v)
+	})
+}
+
+// AddHeight adds v to the "height" field.
+func (u *AssetUpsertOne) AddHeight(v int) *AssetUpsertOne {
+	return u.Update(func(s *AssetUpsert) {
+		s.AddHeight(v)
+	})
+}
+
+// UpdateHeight sets the "height" field to the value that was provided on create.
+func (u *AssetUpsertOne) UpdateHeight() *AssetUpsertOne {
+	return u.Update(func(s *AssetUpsert) {
+		s.UpdateHeight()
+	})
+}
+
+// ClearHeight clears the value of the "height" field.
+func (u *AssetUpsertOne) ClearHeight() *AssetUpsertOne {
+	return u.Update(func(s *AssetUpsert) {
+		s.ClearHeight()
+	})
+}
+
+// SetDurationMs sets the "duration_ms" field.
+func (u *AssetUpsertOne) SetDurationMs(v int) *AssetUpsertOne {
+	return u.Update(func(s *AssetUpsert) {
+		s.SetDurationMs(v)
+	})
+}
+
+// AddDurationMs adds v to the "duration_ms" field.
+func (u *AssetUpsertOne) AddDurationMs(v int) *AssetUpsertOne {
+	return u.Update(func(s *AssetUpsert) {
+		s.AddDurationMs(v)
+	})
+}
+
+// UpdateDurationMs sets the "duration_ms" field to the value that was provided on create.
+func (u *AssetUpsertOne) UpdateDurationMs() *AssetUpsertOne {
+	return u.Update(func(s *AssetUpsert) {
+		s.UpdateDurationMs()
+	})
+}
+
+// ClearDurationMs clears the value of the "duration_ms" field.
+func (u *AssetUpsertOne) ClearDurationMs() *AssetUpsertOne {
+	return u.Update(func(s *AssetUpsert) {
+		s.ClearDurationMs()
+	})
+}
+
+// SetCodecs sets the "codecs" field.
+func (u *AssetUpsertOne) SetCodecs(v string) *AssetUpsertOne {
+	return u.Update(func(s *AssetUpsert) {
+		s.SetCodecs(v)
+	})
+}
+
+// UpdateCodecs sets the "codecs" field to the value that was provided on create.
+func (u *AssetUpsertOne) UpdateCodecs() *AssetUpsertOne {
+	return u.Update(func(s *AssetUpsert) {
+		s.UpdateCodecs()
+	})
+}
+
+// ClearCodecs clears the value of the "codecs" field.
+func (u *AssetUpsertOne) ClearCodecs() *AssetUpsertOne {
+	return u.Update(func(s *AssetUpsert) {
+		s.ClearCodecs()
+	})
+}
+
+// SetUploadID sets the "upload_id" field.
+func (u *AssetUpsertOne) SetUploadID(v string) *AssetUpsertOne {
+	return u.Update(func(s *AssetUpsert) {
+		s.SetUploadID(v)
+	})
+}
+
+// UpdateUploadID sets the "upload_id" field to the value that was provided on create.
+func (u *AssetUpsertOne) UpdateUploadID() *AssetUpsertOne {
+	return u.Update(func(s *AssetUpsert) {
+		s.UpdateUploadID()
+	})
+}
+
+// ClearUploadID clears the value of the "upload_id" field.
+func (u *AssetUpsertOne) ClearUploadID() *AssetUpsertOne {
+	return u.Update(func(s *AssetUpsert) {
+		s.ClearUploadID()
+	})
+}
+
+// SetStatus sets the "status" field.
+func (u *AssetUpsertOne) SetStatus(v asset.Status) *AssetUpsertOne {
+	return u.Update(func(s *AssetUpsert) {
+		s.SetStatus(v)
+	})
+}
+
+// UpdateStatus sets the "status" field to the value that was provided on create.
+func (u *AssetUpsertOne) UpdateStatus() *AssetUpsertOne {
+	return u.Update(func(s *AssetUpsert) {
+		s.UpdateStatus()
+	})
+}
+
+// SetAltText sets the "alt_text" field.
+func (u *AssetUpsertOne) SetAltText(v string) *AssetUpsertOne {
+	return u.Update(func(s *AssetUpsert) {
+		s.SetAltText(v)
+	})
+}
+
+// UpdateAltText sets the "alt_text" field to the value that was provided on create.
+func (u *AssetUpsertOne) UpdateAltText() *AssetUpsertOne {
+	return u.Update(func(s *AssetUpsert) {
+		s.UpdateAltText()
+	})
+}
+
+// ClearAltText clears the value of the "alt_text" field.
+func (u *AssetUpsertOne) ClearAltText() *AssetUpsertOne {
+	return u.Update(func(s *AssetUpsert) {
+		s.ClearAltText()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *AssetUpsertOne) SetUpdatedAt(v time.Time) *AssetUpsertOne {
+	return u.Update(func(s *AssetUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *AssetUpsertOne) UpdateUpdatedAt() *AssetUpsertOne {
+	return u.Update(func(s *AssetUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *AssetUpsertOne) Exec(ctx context.Context) error {
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for AssetCreate.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *AssetUpsertOne) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// Exec executes the UPSERT query and returns the inserted/updated ID.
+func (u *AssetUpsertOne) ID(ctx context.Context) (id string, err error) {
+	if u.create.driver.Dialect() == dialect.MySQL {
+		// In case of "ON CONFLICT", there is no way to get back non-numeric ID
+		// fields from the database since MySQL does not support the RETURNING clause.
+		return id, errors.New("ent: AssetUpsertOne.ID is not supported by MySQL driver. Use AssetUpsertOne.Exec instead")
+	}
+	node, err := u.create.Save(ctx)
+	if err != nil {
+		return id, err
+	}
+	return node.ID, nil
+}
+
+// IDX is like ID, but panics if an error occurs.
+func (u *AssetUpsertOne) IDX(ctx context.Context) string {
+	id, err := u.ID(ctx)
+	if err != nil {
+		panic(err)
+	}
+	return id
 }
 
 // AssetCreateBulk is the builder for creating many Asset entities in bulk.
@@ -434,6 +1171,7 @@ type AssetCreateBulk struct {
 	config
 	err      error
 	builders []*AssetCreate
+	conflict []sql.ConflictOption
 }
 
 // Save creates the Asset entities in the database.
@@ -463,6 +1201,7 @@ func (_c *AssetCreateBulk) Save(ctx context.Context) ([]*Asset, error) {
 					_, err = mutators[i+1].Mutate(root, _c.builders[i+1].mutation)
 				} else {
 					spec := &sqlgraph.BatchCreateSpec{Nodes: specs}
+					spec.OnConflict = _c.conflict
 					// Invoke the actual operation on the latest mutation in the chain.
 					if err = sqlgraph.BatchCreate(ctx, _c.driver, spec); err != nil {
 						if sqlgraph.IsConstraintError(err) {
@@ -509,6 +1248,391 @@ func (_c *AssetCreateBulk) Exec(ctx context.Context) error {
 // ExecX is like Exec, but panics if an error occurs.
 func (_c *AssetCreateBulk) ExecX(ctx context.Context) {
 	if err := _c.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.Asset.CreateBulk(builders...).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.AssetUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *AssetCreateBulk) OnConflict(opts ...sql.ConflictOption) *AssetUpsertBulk {
+	_c.conflict = opts
+	return &AssetUpsertBulk{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.Asset.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *AssetCreateBulk) OnConflictColumns(columns ...string) *AssetUpsertBulk {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &AssetUpsertBulk{
+		create: _c,
+	}
+}
+
+// AssetUpsertBulk is the builder for "upsert"-ing
+// a bulk of Asset nodes.
+type AssetUpsertBulk struct {
+	create *AssetCreateBulk
+}
+
+// UpdateNewValues updates the mutable fields using the new values that
+// were set on create. Using this option is equivalent to using:
+//
+//	client.Asset.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(asset.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *AssetUpsertBulk) UpdateNewValues() *AssetUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		for _, b := range u.create.builders {
+			if _, exists := b.mutation.ID(); exists {
+				s.SetIgnore(asset.FieldID)
+			}
+			if _, exists := b.mutation.OrganizationID(); exists {
+				s.SetIgnore(asset.FieldOrganizationID)
+			}
+			if _, exists := b.mutation.ObjectKey(); exists {
+				s.SetIgnore(asset.FieldObjectKey)
+			}
+			if _, exists := b.mutation.MediaType(); exists {
+				s.SetIgnore(asset.FieldMediaType)
+			}
+			if _, exists := b.mutation.CreatedAt(); exists {
+				s.SetIgnore(asset.FieldCreatedAt)
+			}
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.Asset.Create().
+//		OnConflict(sql.ResolveWithIgnore()).
+//		Exec(ctx)
+func (u *AssetUpsertBulk) Ignore() *AssetUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *AssetUpsertBulk) DoNothing() *AssetUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the AssetCreateBulk.OnConflict
+// documentation for more info.
+func (u *AssetUpsertBulk) Update(set func(*AssetUpsert)) *AssetUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&AssetUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetCaptureID sets the "capture_id" field.
+func (u *AssetUpsertBulk) SetCaptureID(v string) *AssetUpsertBulk {
+	return u.Update(func(s *AssetUpsert) {
+		s.SetCaptureID(v)
+	})
+}
+
+// UpdateCaptureID sets the "capture_id" field to the value that was provided on create.
+func (u *AssetUpsertBulk) UpdateCaptureID() *AssetUpsertBulk {
+	return u.Update(func(s *AssetUpsert) {
+		s.UpdateCaptureID()
+	})
+}
+
+// ClearCaptureID clears the value of the "capture_id" field.
+func (u *AssetUpsertBulk) ClearCaptureID() *AssetUpsertBulk {
+	return u.Update(func(s *AssetUpsert) {
+		s.ClearCaptureID()
+	})
+}
+
+// SetParentAssetID sets the "parent_asset_id" field.
+func (u *AssetUpsertBulk) SetParentAssetID(v string) *AssetUpsertBulk {
+	return u.Update(func(s *AssetUpsert) {
+		s.SetParentAssetID(v)
+	})
+}
+
+// UpdateParentAssetID sets the "parent_asset_id" field to the value that was provided on create.
+func (u *AssetUpsertBulk) UpdateParentAssetID() *AssetUpsertBulk {
+	return u.Update(func(s *AssetUpsert) {
+		s.UpdateParentAssetID()
+	})
+}
+
+// ClearParentAssetID clears the value of the "parent_asset_id" field.
+func (u *AssetUpsertBulk) ClearParentAssetID() *AssetUpsertBulk {
+	return u.Update(func(s *AssetUpsert) {
+		s.ClearParentAssetID()
+	})
+}
+
+// SetSha256 sets the "sha256" field.
+func (u *AssetUpsertBulk) SetSha256(v string) *AssetUpsertBulk {
+	return u.Update(func(s *AssetUpsert) {
+		s.SetSha256(v)
+	})
+}
+
+// UpdateSha256 sets the "sha256" field to the value that was provided on create.
+func (u *AssetUpsertBulk) UpdateSha256() *AssetUpsertBulk {
+	return u.Update(func(s *AssetUpsert) {
+		s.UpdateSha256()
+	})
+}
+
+// ClearSha256 clears the value of the "sha256" field.
+func (u *AssetUpsertBulk) ClearSha256() *AssetUpsertBulk {
+	return u.Update(func(s *AssetUpsert) {
+		s.ClearSha256()
+	})
+}
+
+// SetBytes sets the "bytes" field.
+func (u *AssetUpsertBulk) SetBytes(v int) *AssetUpsertBulk {
+	return u.Update(func(s *AssetUpsert) {
+		s.SetBytes(v)
+	})
+}
+
+// AddBytes adds v to the "bytes" field.
+func (u *AssetUpsertBulk) AddBytes(v int) *AssetUpsertBulk {
+	return u.Update(func(s *AssetUpsert) {
+		s.AddBytes(v)
+	})
+}
+
+// UpdateBytes sets the "bytes" field to the value that was provided on create.
+func (u *AssetUpsertBulk) UpdateBytes() *AssetUpsertBulk {
+	return u.Update(func(s *AssetUpsert) {
+		s.UpdateBytes()
+	})
+}
+
+// SetWidth sets the "width" field.
+func (u *AssetUpsertBulk) SetWidth(v int) *AssetUpsertBulk {
+	return u.Update(func(s *AssetUpsert) {
+		s.SetWidth(v)
+	})
+}
+
+// AddWidth adds v to the "width" field.
+func (u *AssetUpsertBulk) AddWidth(v int) *AssetUpsertBulk {
+	return u.Update(func(s *AssetUpsert) {
+		s.AddWidth(v)
+	})
+}
+
+// UpdateWidth sets the "width" field to the value that was provided on create.
+func (u *AssetUpsertBulk) UpdateWidth() *AssetUpsertBulk {
+	return u.Update(func(s *AssetUpsert) {
+		s.UpdateWidth()
+	})
+}
+
+// ClearWidth clears the value of the "width" field.
+func (u *AssetUpsertBulk) ClearWidth() *AssetUpsertBulk {
+	return u.Update(func(s *AssetUpsert) {
+		s.ClearWidth()
+	})
+}
+
+// SetHeight sets the "height" field.
+func (u *AssetUpsertBulk) SetHeight(v int) *AssetUpsertBulk {
+	return u.Update(func(s *AssetUpsert) {
+		s.SetHeight(v)
+	})
+}
+
+// AddHeight adds v to the "height" field.
+func (u *AssetUpsertBulk) AddHeight(v int) *AssetUpsertBulk {
+	return u.Update(func(s *AssetUpsert) {
+		s.AddHeight(v)
+	})
+}
+
+// UpdateHeight sets the "height" field to the value that was provided on create.
+func (u *AssetUpsertBulk) UpdateHeight() *AssetUpsertBulk {
+	return u.Update(func(s *AssetUpsert) {
+		s.UpdateHeight()
+	})
+}
+
+// ClearHeight clears the value of the "height" field.
+func (u *AssetUpsertBulk) ClearHeight() *AssetUpsertBulk {
+	return u.Update(func(s *AssetUpsert) {
+		s.ClearHeight()
+	})
+}
+
+// SetDurationMs sets the "duration_ms" field.
+func (u *AssetUpsertBulk) SetDurationMs(v int) *AssetUpsertBulk {
+	return u.Update(func(s *AssetUpsert) {
+		s.SetDurationMs(v)
+	})
+}
+
+// AddDurationMs adds v to the "duration_ms" field.
+func (u *AssetUpsertBulk) AddDurationMs(v int) *AssetUpsertBulk {
+	return u.Update(func(s *AssetUpsert) {
+		s.AddDurationMs(v)
+	})
+}
+
+// UpdateDurationMs sets the "duration_ms" field to the value that was provided on create.
+func (u *AssetUpsertBulk) UpdateDurationMs() *AssetUpsertBulk {
+	return u.Update(func(s *AssetUpsert) {
+		s.UpdateDurationMs()
+	})
+}
+
+// ClearDurationMs clears the value of the "duration_ms" field.
+func (u *AssetUpsertBulk) ClearDurationMs() *AssetUpsertBulk {
+	return u.Update(func(s *AssetUpsert) {
+		s.ClearDurationMs()
+	})
+}
+
+// SetCodecs sets the "codecs" field.
+func (u *AssetUpsertBulk) SetCodecs(v string) *AssetUpsertBulk {
+	return u.Update(func(s *AssetUpsert) {
+		s.SetCodecs(v)
+	})
+}
+
+// UpdateCodecs sets the "codecs" field to the value that was provided on create.
+func (u *AssetUpsertBulk) UpdateCodecs() *AssetUpsertBulk {
+	return u.Update(func(s *AssetUpsert) {
+		s.UpdateCodecs()
+	})
+}
+
+// ClearCodecs clears the value of the "codecs" field.
+func (u *AssetUpsertBulk) ClearCodecs() *AssetUpsertBulk {
+	return u.Update(func(s *AssetUpsert) {
+		s.ClearCodecs()
+	})
+}
+
+// SetUploadID sets the "upload_id" field.
+func (u *AssetUpsertBulk) SetUploadID(v string) *AssetUpsertBulk {
+	return u.Update(func(s *AssetUpsert) {
+		s.SetUploadID(v)
+	})
+}
+
+// UpdateUploadID sets the "upload_id" field to the value that was provided on create.
+func (u *AssetUpsertBulk) UpdateUploadID() *AssetUpsertBulk {
+	return u.Update(func(s *AssetUpsert) {
+		s.UpdateUploadID()
+	})
+}
+
+// ClearUploadID clears the value of the "upload_id" field.
+func (u *AssetUpsertBulk) ClearUploadID() *AssetUpsertBulk {
+	return u.Update(func(s *AssetUpsert) {
+		s.ClearUploadID()
+	})
+}
+
+// SetStatus sets the "status" field.
+func (u *AssetUpsertBulk) SetStatus(v asset.Status) *AssetUpsertBulk {
+	return u.Update(func(s *AssetUpsert) {
+		s.SetStatus(v)
+	})
+}
+
+// UpdateStatus sets the "status" field to the value that was provided on create.
+func (u *AssetUpsertBulk) UpdateStatus() *AssetUpsertBulk {
+	return u.Update(func(s *AssetUpsert) {
+		s.UpdateStatus()
+	})
+}
+
+// SetAltText sets the "alt_text" field.
+func (u *AssetUpsertBulk) SetAltText(v string) *AssetUpsertBulk {
+	return u.Update(func(s *AssetUpsert) {
+		s.SetAltText(v)
+	})
+}
+
+// UpdateAltText sets the "alt_text" field to the value that was provided on create.
+func (u *AssetUpsertBulk) UpdateAltText() *AssetUpsertBulk {
+	return u.Update(func(s *AssetUpsert) {
+		s.UpdateAltText()
+	})
+}
+
+// ClearAltText clears the value of the "alt_text" field.
+func (u *AssetUpsertBulk) ClearAltText() *AssetUpsertBulk {
+	return u.Update(func(s *AssetUpsert) {
+		s.ClearAltText()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *AssetUpsertBulk) SetUpdatedAt(v time.Time) *AssetUpsertBulk {
+	return u.Update(func(s *AssetUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *AssetUpsertBulk) UpdateUpdatedAt() *AssetUpsertBulk {
+	return u.Update(func(s *AssetUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *AssetUpsertBulk) Exec(ctx context.Context) error {
+	if u.create.err != nil {
+		return u.create.err
+	}
+	for i, b := range u.create.builders {
+		if len(b.conflict) != 0 {
+			return fmt.Errorf("ent: OnConflict was set for builder %d. Set it on the AssetCreateBulk instead", i)
+		}
+	}
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for AssetCreateBulk.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *AssetUpsertBulk) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
 		panic(err)
 	}
 }

@@ -126,6 +126,38 @@ function CalloutSourceHandle({ callout }: { callout: ElementOf<'callout'> }) {
   )
 }
 
+export function computeElementBoxPatch(
+  box: { height: number; left: number; top: number; width: number },
+  canvas: { canvasH: number; canvasW: number },
+  element: Pick<CanvasElement, 'height' | 'width' | 'x' | 'y'>,
+  shown: Pick<CanvasElement, 'height' | 'width' | 'x' | 'y'>
+): { height: number; width: number; x: number; y: number } | null {
+  const { height, left, top, width } = box
+  const { canvasH, canvasW } = canvas
+  if (
+    !(canvasW > 0 && canvasH > 0) ||
+    !Number.isFinite(width) ||
+    !Number.isFinite(height) ||
+    !Number.isFinite(left) ||
+    !Number.isFinite(top)
+  ) {
+    return null
+  }
+  const nextWidth = shown.width > 0 ? (element.width * width) / canvasW / shown.width : element.width
+  const nextHeight = shown.height > 0 ? (element.height * height) / canvasH / shown.height : element.height
+  const nextX = element.x + (left + width / 2) / canvasW - shown.x
+  const nextY = element.y + (top + height / 2) / canvasH - shown.y
+  if (
+    !Number.isFinite(nextWidth) ||
+    !Number.isFinite(nextHeight) ||
+    !Number.isFinite(nextX) ||
+    !Number.isFinite(nextY)
+  ) {
+    return null
+  }
+  return { height: nextHeight, width: nextWidth, x: nextX, y: nextY }
+}
+
 /**
  * The canvas layer for composition elements: draws them in order and lets
  * the selected one move, resize, rotate, nudge with the arrow keys, and
@@ -159,17 +191,19 @@ export function ElementLayer({ zIndex: _zIndex }: { zIndex: number }) {
 
   const commitBox = useCallback(
     (node: HTMLElement | SVGElement, element: CanvasElement, shown: CanvasElement) => {
-      const width = parseFloat(node.style.width)
-      const height = parseFloat(node.style.height)
-      const left = parseFloat(node.style.left)
-      const top = parseFloat(node.style.top)
+      const patch = computeElementBoxPatch(
+        {
+          height: parseFloat(node.style.height),
+          left: parseFloat(node.style.left),
+          top: parseFloat(node.style.top),
+          width: parseFloat(node.style.width),
+        },
+        { canvasH, canvasW },
+        element,
+        shown
+      )
       // The box was moved as drawn; the change applies to the design under its motion.
-      updateElement(element.id, {
-        height: (element.height * height) / canvasH / shown.height,
-        width: (element.width * width) / canvasW / shown.width,
-        x: element.x + (left + width / 2) / canvasW - shown.x,
-        y: element.y + (top + height / 2) / canvasH - shown.y,
-      })
+      if (patch) updateElement(element.id, patch)
     },
     [canvasH, canvasW, updateElement]
   )

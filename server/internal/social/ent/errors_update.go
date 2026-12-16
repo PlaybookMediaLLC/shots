@@ -136,7 +136,9 @@ func (_u *ErrorsUpdate) ClearPost() *ErrorsUpdate {
 
 // Save executes the query and returns the number of nodes affected by the update operation.
 func (_u *ErrorsUpdate) Save(ctx context.Context) (int, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return 0, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -163,11 +165,15 @@ func (_u *ErrorsUpdate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *ErrorsUpdate) defaults() {
+func (_u *ErrorsUpdate) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if enterrors.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized enterrors.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := enterrors.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -409,7 +415,9 @@ func (_u *ErrorsUpdateOne) Select(field string, fields ...string) *ErrorsUpdateO
 
 // Save executes the query and returns the updated Errors entity.
 func (_u *ErrorsUpdateOne) Save(ctx context.Context) (*Errors, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -436,11 +444,15 @@ func (_u *ErrorsUpdateOne) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *ErrorsUpdateOne) defaults() {
+func (_u *ErrorsUpdateOne) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if enterrors.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized enterrors.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := enterrors.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.

@@ -4,8 +4,11 @@ package captureattempt
 
 import (
 	"fmt"
+	"io"
+	"strconv"
 	"time"
 
+	"entgo.io/ent"
 	"entgo.io/ent/dialect/sql"
 )
 
@@ -36,6 +39,8 @@ const (
 	FieldCompletedAt = "completedAt"
 	// FieldFailureCode holds the string denoting the failure_code field in the database.
 	FieldFailureCode = "failureCode"
+	// FieldFailureStage holds the string denoting the failure_stage field in the database.
+	FieldFailureStage = "failureStage"
 	// FieldAttemptNumber holds the string denoting the attempt_number field in the database.
 	FieldAttemptNumber = "attemptNumber"
 	// FieldBrowserSessionID holds the string denoting the browser_session_id field in the database.
@@ -80,6 +85,7 @@ var Columns = []string{
 	FieldStartedAt,
 	FieldCompletedAt,
 	FieldFailureCode,
+	FieldFailureStage,
 	FieldAttemptNumber,
 	FieldBrowserSessionID,
 	FieldBrowserClosedAt,
@@ -105,7 +111,14 @@ func ValidColumn(column string) bool {
 	return false
 }
 
+// Note that the variables below are initialized by the runtime
+// package on the initialization of the application. Therefore,
+// it should be imported in the main as follows:
+//
+//	import _ "github.com/PlaybookMediaLLC/screenshot-studio/services/ent/runtime"
 var (
+	Hooks  [1]ent.Hook
+	Policy ent.Policy
 	// DefaultFencingToken holds the default value on creation for the "fencing_token" field.
 	DefaultFencingToken int64
 	// DefaultRefusedRequests holds the default value on creation for the "refused_requests" field.
@@ -146,6 +159,37 @@ func StatusValidator(s Status) error {
 		return nil
 	default:
 		return fmt.Errorf("captureattempt: invalid enum value for status field: %q", s)
+	}
+}
+
+// FailureStage defines the type for the "failure_stage" enum field.
+type FailureStage string
+
+// FailureStage values.
+const (
+	FailureStageConfiguration  FailureStage = "configuration"
+	FailureStageAuthentication FailureStage = "authentication"
+	FailureStageAllocation     FailureStage = "allocation"
+	FailureStageDeployment     FailureStage = "deployment"
+	FailureStageNavigation     FailureStage = "navigation"
+	FailureStageCapture        FailureStage = "capture"
+	FailureStageVerification   FailureStage = "verification"
+	FailureStageStorage        FailureStage = "storage"
+	FailureStageCommit         FailureStage = "commit"
+	FailureStageWorker         FailureStage = "worker"
+)
+
+func (fs FailureStage) String() string {
+	return string(fs)
+}
+
+// FailureStageValidator is a validator for the "failure_stage" field enum values. It is called by the builders before save.
+func FailureStageValidator(fs FailureStage) error {
+	switch fs {
+	case FailureStageConfiguration, FailureStageAuthentication, FailureStageAllocation, FailureStageDeployment, FailureStageNavigation, FailureStageCapture, FailureStageVerification, FailureStageStorage, FailureStageCommit, FailureStageWorker:
+		return nil
+	default:
+		return fmt.Errorf("captureattempt: invalid enum value for failure_stage field: %q", fs)
 	}
 }
 
@@ -212,6 +256,11 @@ func ByFailureCode(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldFailureCode, opts...).ToFunc()
 }
 
+// ByFailureStage orders the results by the failure_stage field.
+func ByFailureStage(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldFailureStage, opts...).ToFunc()
+}
+
 // ByAttemptNumber orders the results by the attempt_number field.
 func ByAttemptNumber(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldAttemptNumber, opts...).ToFunc()
@@ -260,4 +309,40 @@ func ByCreatedAt(opts ...sql.OrderTermOption) OrderOption {
 // ByUpdatedAt orders the results by the updated_at field.
 func ByUpdatedAt(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldUpdatedAt, opts...).ToFunc()
+}
+
+// MarshalGQL implements graphql.Marshaler interface.
+func (e Status) MarshalGQL(w io.Writer) {
+	io.WriteString(w, strconv.Quote(e.String()))
+}
+
+// UnmarshalGQL implements graphql.Unmarshaler interface.
+func (e *Status) UnmarshalGQL(val interface{}) error {
+	str, ok := val.(string)
+	if !ok {
+		return fmt.Errorf("enum %T must be a string", val)
+	}
+	*e = Status(str)
+	if err := StatusValidator(*e); err != nil {
+		return fmt.Errorf("%s is not a valid Status", str)
+	}
+	return nil
+}
+
+// MarshalGQL implements graphql.Marshaler interface.
+func (e FailureStage) MarshalGQL(w io.Writer) {
+	io.WriteString(w, strconv.Quote(e.String()))
+}
+
+// UnmarshalGQL implements graphql.Unmarshaler interface.
+func (e *FailureStage) UnmarshalGQL(val interface{}) error {
+	str, ok := val.(string)
+	if !ok {
+		return fmt.Errorf("enum %T must be a string", val)
+	}
+	*e = FailureStage(str)
+	if err := FailureStageValidator(*e); err != nil {
+		return fmt.Errorf("%s is not a valid FailureStage", str)
+	}
+	return nil
 }

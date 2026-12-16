@@ -4,8 +4,12 @@ package webhookdeliveryattempt
 
 import (
 	"fmt"
+	"io"
+	"strconv"
 
+	"entgo.io/ent"
 	"entgo.io/ent/dialect/sql"
+	"entgo.io/ent/dialect/sql/sqlgraph"
 )
 
 const (
@@ -29,8 +33,17 @@ const (
 	FieldResponseStatus = "responseStatus"
 	// FieldErrorClass holds the string denoting the error_class field in the database.
 	FieldErrorClass = "errorClass"
+	// EdgeDelivery holds the string denoting the delivery edge name in mutations.
+	EdgeDelivery = "delivery"
 	// Table holds the table name of the webhookdeliveryattempt in the database.
 	Table = "webhook_delivery_attempt"
+	// DeliveryTable is the table that holds the delivery relation/edge.
+	DeliveryTable = "webhook_delivery_attempt"
+	// DeliveryInverseTable is the table name for the WebhookDelivery entity.
+	// It exists in this package in order to avoid circular dependency with the "webhookdelivery" package.
+	DeliveryInverseTable = "webhook_delivery"
+	// DeliveryColumn is the table column denoting the delivery relation/edge.
+	DeliveryColumn = "deliveryId"
 )
 
 // Columns holds all SQL columns for webhookdeliveryattempt fields.
@@ -55,6 +68,16 @@ func ValidColumn(column string) bool {
 	}
 	return false
 }
+
+// Note that the variables below are initialized by the runtime
+// package on the initialization of the application. Therefore,
+// it should be imported in the main as follows:
+//
+//	import _ "github.com/PlaybookMediaLLC/screenshot-studio/services/ent/runtime"
+var (
+	Hooks  [2]ent.Hook
+	Policy ent.Policy
+)
 
 // Outcome defines the type for the "outcome" enum field.
 type Outcome string
@@ -125,4 +148,36 @@ func ByResponseStatus(opts ...sql.OrderTermOption) OrderOption {
 // ByErrorClass orders the results by the error_class field.
 func ByErrorClass(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldErrorClass, opts...).ToFunc()
+}
+
+// ByDeliveryField orders the results by delivery field.
+func ByDeliveryField(field string, opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newDeliveryStep(), sql.OrderByField(field, opts...))
+	}
+}
+func newDeliveryStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(DeliveryInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.M2O, true, DeliveryTable, DeliveryColumn),
+	)
+}
+
+// MarshalGQL implements graphql.Marshaler interface.
+func (e Outcome) MarshalGQL(w io.Writer) {
+	io.WriteString(w, strconv.Quote(e.String()))
+}
+
+// UnmarshalGQL implements graphql.Unmarshaler interface.
+func (e *Outcome) UnmarshalGQL(val interface{}) error {
+	str, ok := val.(string)
+	if !ok {
+		return fmt.Errorf("enum %T must be a string", val)
+	}
+	*e = Outcome(str)
+	if err := OutcomeValidator(*e); err != nil {
+		return fmt.Errorf("%s is not a valid Outcome", str)
+	}
+	return nil
 }

@@ -203,6 +203,12 @@ export function SourceUpdate({
           <Button
             disabled={!after || busy}
             onClick={() => {
+              if (JSON.stringify(session.snapshot().document) !== JSON.stringify(before)) {
+                setError(
+                  'The Story Set changed while this dialog was open. Reopen it to review the current set.'
+                )
+                return
+              }
               if (after) session.commit(after)
               onClose()
             }}

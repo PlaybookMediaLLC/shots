@@ -5,6 +5,8 @@ import (
 	"entgo.io/ent/dialect/entsql"
 	"entgo.io/ent/schema"
 	"entgo.io/ent/schema/field"
+
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/schema/entmeta"
 )
 
 type PlatformOAuthClient struct{ ent.Schema }
@@ -36,7 +38,7 @@ func (PlatformOAuthClient) Fields() []ent.Field {
 		field.String("software_statement").StorageKey("softwareStatement").Optional().Nillable(),
 		field.String("redirect_uris").StorageKey("redirectUris"),
 		field.String("post_logout_redirect_uris").StorageKey("postLogoutRedirectUris").Optional().Nillable(),
-		field.String("token_endpoint_auth_method").StorageKey("tokenEndpointAuthMethod").Optional().Nillable(),
+		field.String("token_endpoint_auth_method").StorageKey("tokenEndpointAuthMethod").Optional().Nillable().Annotations(entmeta.ExemptSensitive("OAuth 2.0 client auth method metadata, not a secret")),
 		field.String("grant_types").StorageKey("grantTypes").Optional().Nillable(),
 		field.String("response_types").StorageKey("responseTypes").Optional().Nillable(),
 		field.Bool("public").StorageKey("public").Optional().Nillable(),

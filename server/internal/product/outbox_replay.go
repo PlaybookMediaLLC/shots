@@ -12,6 +12,7 @@ import (
 // with a fresh retry budget; the maintenance worker dispatches it next.
 // Facade-only: an operator replays by event ID, outside any tenant session.
 func (c *Configuration) ReplayOutboxEvent(ctx context.Context, eventID string) error {
+	ctx = withSystemViewer(ctx, "product:replay-outbox")
 	tx, err := c.client.Tx(ctx)
 	if err != nil {
 		return err

@@ -5,6 +5,7 @@ package ent
 import (
 	"context"
 	"database/sql/driver"
+	"errors"
 	"fmt"
 	"math"
 
@@ -25,17 +26,20 @@ import (
 // OrdersQuery is the builder for querying Orders entities.
 type OrdersQuery struct {
 	config
-	ctx                *QueryContext
-	order              []orders.OrderOption
-	inters             []Interceptor
-	predicates         []predicate.Orders
-	withOrdersItems    *OrderItemsQuery
-	withBuyer          *UserQuery
-	withMessageGroup   *MessagesGroupQuery
-	withSeller         *UserQuery
-	withPayoutProblems *PayoutProblemsQuery
-	withPosts          *PostQuery
-	modifiers          []func(*sql.Selector)
+	ctx                     *QueryContext
+	order                   []orders.OrderOption
+	inters                  []Interceptor
+	predicates              []predicate.Orders
+	withOrdersItems         *OrderItemsQuery
+	withBuyer               *UserQuery
+	withMessageGroup        *MessagesGroupQuery
+	withSeller              *UserQuery
+	withPayoutProblems      *PayoutProblemsQuery
+	withPosts               *PostQuery
+	modifiers               []func(*sql.Selector)
+	withNamedOrdersItems    map[string]*OrderItemsQuery
+	withNamedPayoutProblems map[string]*PayoutProblemsQuery
+	withNamedPosts          map[string]*PostQuery
 	// intermediate query (i.e. traversal path).
 	sql  *sql.Selector
 	path func(context.Context) (*sql.Selector, error)
@@ -546,6 +550,12 @@ func (_q *OrdersQuery) prepareQuery(ctx context.Context) error {
 		}
 		_q.sql = prev
 	}
+	if orders.Policy == nil {
+		return errors.New("ent: uninitialized orders.Policy (forgotten import ent/runtime?)")
+	}
+	if err := orders.Policy.EvalQuery(ctx, _q); err != nil {
+		return err
+	}
 	return nil
 }
 
@@ -619,6 +629,27 @@ func (_q *OrdersQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Order
 		if err := _q.loadPosts(ctx, query, nodes,
 			func(n *Orders) { n.Edges.Posts = []*Post{} },
 			func(n *Orders, e *Post) { n.Edges.Posts = append(n.Edges.Posts, e) }); err != nil {
+			return nil, err
+		}
+	}
+	for name, query := range _q.withNamedOrdersItems {
+		if err := _q.loadOrdersItems(ctx, query, nodes,
+			func(n *Orders) { n.appendNamedOrdersItems(name) },
+			func(n *Orders, e *OrderItems) { n.appendNamedOrdersItems(name, e) }); err != nil {
+			return nil, err
+		}
+	}
+	for name, query := range _q.withNamedPayoutProblems {
+		if err := _q.loadPayoutProblems(ctx, query, nodes,
+			func(n *Orders) { n.appendNamedPayoutProblems(name) },
+			func(n *Orders, e *PayoutProblems) { n.appendNamedPayoutProblems(name, e) }); err != nil {
+			return nil, err
+		}
+	}
+	for name, query := range _q.withNamedPosts {
+		if err := _q.loadPosts(ctx, query, nodes,
+			func(n *Orders) { n.appendNamedPosts(name) },
+			func(n *Orders, e *Post) { n.appendNamedPosts(name, e) }); err != nil {
 			return nil, err
 		}
 	}
@@ -932,6 +963,48 @@ func (_q *OrdersQuery) ForShare(opts ...sql.LockOption) *OrdersQuery {
 func (_q *OrdersQuery) Modify(modifiers ...func(s *sql.Selector)) *OrdersSelect {
 	_q.modifiers = append(_q.modifiers, modifiers...)
 	return _q.Select()
+}
+
+// WithNamedOrdersItems tells the query-builder to eager-load the nodes that are connected to the "ordersItems"
+// edge with the given name. The optional arguments are used to configure the query builder of the edge.
+func (_q *OrdersQuery) WithNamedOrdersItems(name string, opts ...func(*OrderItemsQuery)) *OrdersQuery {
+	query := (&OrderItemsClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	if _q.withNamedOrdersItems == nil {
+		_q.withNamedOrdersItems = make(map[string]*OrderItemsQuery)
+	}
+	_q.withNamedOrdersItems[name] = query
+	return _q
+}
+
+// WithNamedPayoutProblems tells the query-builder to eager-load the nodes that are connected to the "payoutProblems"
+// edge with the given name. The optional arguments are used to configure the query builder of the edge.
+func (_q *OrdersQuery) WithNamedPayoutProblems(name string, opts ...func(*PayoutProblemsQuery)) *OrdersQuery {
+	query := (&PayoutProblemsClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	if _q.withNamedPayoutProblems == nil {
+		_q.withNamedPayoutProblems = make(map[string]*PayoutProblemsQuery)
+	}
+	_q.withNamedPayoutProblems[name] = query
+	return _q
+}
+
+// WithNamedPosts tells the query-builder to eager-load the nodes that are connected to the "posts"
+// edge with the given name. The optional arguments are used to configure the query builder of the edge.
+func (_q *OrdersQuery) WithNamedPosts(name string, opts ...func(*PostQuery)) *OrdersQuery {
+	query := (&PostClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	if _q.withNamedPosts == nil {
+		_q.withNamedPosts = make(map[string]*PostQuery)
+	}
+	_q.withNamedPosts[name] = query
+	return _q
 }
 
 // OrdersGroupBy is the group-by builder for Orders entities.

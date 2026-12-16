@@ -21,6 +21,8 @@ const GPU_UNUSABLE_KEY = "screenshot-studio:bg-removal:gpu-unusable";
 /** How long to stay on WASM after WebGPU fails, so driver or browser updates get another chance. */
 const GPU_RETRY_AFTER_MS = 7 * 24 * 60 * 60 * 1000;
 const STARTUP_TIMEOUT_MS = 10_000;
+/** Terminate the idle worker after 5 minutes to release 98–192 MB of model RAM. */
+export const DEFAULT_IDLE_TERMINATE_MS = 5 * 60_000;
 
 interface Waiting {
   resolve: (result: RemovalResult) => void;
@@ -41,12 +43,30 @@ export interface Environment {
   gpu: boolean;
 }
 
-class BackgroundRemovalClient {
+export interface BackgroundRemovalClientOptions {
+  createWorker?: () => Worker;
+  idleTerminateMs?: number;
+}
+
+export class BackgroundRemovalClient {
   private workerPromise: Promise<Worker> | null = null;
+  private activeWorker: Worker | null = null;
+  private pendingStartup: { epoch: number; cancel: () => void } | null = null;
+  private workerEpoch = 0;
+  private idleTimer: ReturnType<typeof setTimeout> | null = null;
   private waiting = new Map<string, Waiting>();
   private sequence = 0;
   private gpuUnusableThisSession = false;
   private adapterPromise: Promise<boolean> | null = null;
+  private readonly createWorker: () => Worker;
+  private readonly idleTerminateMs: number;
+
+  constructor(options: BackgroundRemovalClientOptions = {}) {
+    this.createWorker =
+      options.createWorker ??
+      (() => new Worker(new URL("./engine.worker.ts", import.meta.url), { type: "module" }));
+    this.idleTerminateMs = options.idleTerminateMs ?? DEFAULT_IDLE_TERMINATE_MS;
+  }
 
   isSupported(): boolean {
     return (
@@ -85,18 +105,44 @@ class BackgroundRemovalClient {
   async preloadIfCached(backend: Backend): Promise<boolean> {
     if (!this.isSupported() || !(await this.hasCachedWeights(backend))) return false;
     this.post(await this.worker(), { type: "preload", backend });
+    this.scheduleIdleTermination();
     return true;
+  }
+
+  /** Terminate the background worker and release model/GPU memory. */
+  dispose(): void {
+    this.workerEpoch += 1;
+    this.clearIdleTimer();
+    const worker = this.activeWorker;
+    const startup = this.pendingStartup;
+    this.activeWorker = null;
+    this.workerPromise = null;
+    this.pendingStartup = null;
+    if (worker) {
+      worker.terminate();
+    } else if (startup) {
+      startup.cancel();
+    }
+    for (const entry of this.waiting.values()) entry.reject(abortedError());
+    this.waiting.clear();
   }
 
   async remove(file: Blob, options: RemoveOptions): Promise<RemovalResult> {
     if (options.signal?.aborted) throw abortedError();
+    this.clearIdleTimer();
     const [worker, backend] = await Promise.all([this.worker(), this.preferredBackend()]);
+    // Re-check abort after async startup so a cancelled caller never dispatches work.
+    if (options.signal?.aborted) {
+      this.scheduleIdleTermination();
+      throw abortedError();
+    }
     const id = `cutout-${++this.sequence}-${Date.now()}`;
 
     return new Promise<RemovalResult>((resolve, reject) => {
       const onAbort = () => {
         if (!this.waiting.delete(id)) return;
         this.post(worker, { type: "abort", id });
+        this.scheduleIdleTermination();
         reject(abortedError());
       };
       const cleanup = () => options.signal?.removeEventListener("abort", onAbort);
@@ -119,12 +165,30 @@ class BackgroundRemovalClient {
   }
 
   /** Recomposites the latest cutout with another edge style, without segmenting again. */
-  async restyle(id: string, edgeStyle: EdgeStyle): Promise<RemovalResult> {
+  async restyle(cutoutId: string, edgeStyle: EdgeStyle): Promise<RemovalResult> {
+    this.clearIdleTimer();
     const worker = await this.worker();
+    const requestId = `restyle-${++this.sequence}-${Date.now()}`;
     return new Promise<RemovalResult>((resolve, reject) => {
-      this.waiting.set(id, { resolve, reject });
-      this.post(worker, { type: "restyle", id, edgeStyle });
+      this.waiting.set(requestId, { resolve, reject });
+      this.post(worker, { type: "restyle", id: requestId, cutoutId, edgeStyle });
     });
+  }
+
+  private clearIdleTimer() {
+    if (this.idleTimer !== null) {
+      clearTimeout(this.idleTimer);
+      this.idleTimer = null;
+    }
+  }
+
+  private scheduleIdleTermination() {
+    this.clearIdleTimer();
+    if (this.waiting.size > 0 || !this.activeWorker || this.idleTerminateMs <= 0) return;
+    this.idleTimer = setTimeout(() => {
+      this.idleTimer = null;
+      if (this.waiting.size === 0) this.dispose();
+    }, this.idleTerminateMs);
   }
 
   private async gpuWorthTrying(): Promise<boolean> {
@@ -170,50 +234,86 @@ class BackgroundRemovalClient {
   }
 
   private worker(): Promise<Worker> {
-    this.workerPromise ??= new Promise<Worker>((resolve, reject) => {
-      if (!this.isSupported()) {
-        reject(
-          new BackgroundRemovalError(
-            "unsupported-browser",
-            "Your browser can't run the background remover. Please update it or switch to a current version of Chrome, Edge, Firefox, or Safari."
-          )
-        );
-        return;
-      }
-
-      let worker: Worker;
-      try {
-        worker = new Worker(new URL("./engine.worker.ts", import.meta.url), { type: "module" });
-      } catch {
-        reject(new BackgroundRemovalError("unsupported-browser", "The background remover failed to start."));
-        return;
-      }
-
-      const timer = setTimeout(() => {
-        worker.terminate();
-        reject(new BackgroundRemovalError("unsupported-browser", "The background remover took too long to start."));
-      }, STARTUP_TIMEOUT_MS);
-
-      worker.onmessage = (event: MessageEvent<WorkerResponse>) => {
-        if (event.data.type === "ready") {
-          clearTimeout(timer);
-          resolve(worker);
+    if (!this.workerPromise) {
+      const epoch = this.workerEpoch;
+      this.workerPromise = new Promise<Worker>((resolve, reject) => {
+        if (!this.isSupported()) {
+          reject(
+            new BackgroundRemovalError(
+              "unsupported-browser",
+              "Your browser can't run the background remover. Please update it or switch to a current version of Chrome, Edge, Firefox, or Safari."
+            )
+          );
           return;
         }
-        this.receive(event.data);
-      };
 
-      worker.onerror = (event) => {
-        clearTimeout(timer);
-        console.error("[background-removal] worker error", event);
-        worker.terminate();
-        this.failAll(new BackgroundRemovalError("unsupported-browser", "The background remover stopped. Please try again."));
-        reject(new BackgroundRemovalError("unsupported-browser", "The background remover failed to start."));
-      };
-    }).catch((error) => {
-      this.workerPromise = null;
-      throw error;
-    });
+        let worker: Worker;
+        try {
+          worker = this.createWorker();
+        } catch {
+          reject(new BackgroundRemovalError("unsupported-browser", "The background remover failed to start."));
+          return;
+        }
+
+        const clearPending = () => {
+          if (this.pendingStartup?.epoch === epoch) {
+            this.pendingStartup = null;
+          }
+        };
+
+        const timer = setTimeout(() => {
+          clearPending();
+          worker.terminate();
+          reject(new BackgroundRemovalError("unsupported-browser", "The background remover took too long to start."));
+        }, STARTUP_TIMEOUT_MS);
+
+        this.pendingStartup = {
+          epoch,
+          cancel: () => {
+            clearTimeout(timer);
+            worker.terminate();
+            reject(abortedError());
+          },
+        };
+
+        worker.onmessage = (event: MessageEvent<WorkerResponse>) => {
+          if (epoch !== this.workerEpoch) {
+            clearTimeout(timer);
+            clearPending();
+            worker.terminate();
+            reject(abortedError());
+            return;
+          }
+          if (event.data.type === "ready") {
+            clearTimeout(timer);
+            clearPending();
+            this.activeWorker = worker;
+            resolve(worker);
+            return;
+          }
+          this.receive(event.data);
+        };
+
+        worker.onerror = (event) => {
+          clearTimeout(timer);
+          clearPending();
+          worker.terminate();
+          if (epoch !== this.workerEpoch) {
+            reject(abortedError());
+            return;
+          }
+          console.error("[background-removal] worker error", event);
+          this.failAll(new BackgroundRemovalError("unsupported-browser", "The background remover stopped. Please try again."));
+          reject(new BackgroundRemovalError("unsupported-browser", "The background remover failed to start."));
+        };
+      }).catch((error) => {
+        if (epoch === this.workerEpoch) {
+          this.activeWorker = null;
+          this.workerPromise = null;
+        }
+        throw error;
+      });
+    }
 
     return this.workerPromise;
   }
@@ -227,14 +327,16 @@ class BackgroundRemovalClient {
         const entry = this.waiting.get(message.id);
         if (!entry) return;
         this.waiting.delete(message.id);
-        const { type: _type, ...result } = message;
-        entry.resolve(result);
+        const { type: _type, cutoutId, ...result } = message;
+        this.scheduleIdleTermination();
+        entry.resolve({ ...result, id: cutoutId ?? result.id });
         break;
       }
       case "failure": {
         const entry = this.waiting.get(message.id);
         if (!entry) return;
         this.waiting.delete(message.id);
+        this.scheduleIdleTermination();
         entry.reject(new BackgroundRemovalError(message.code, message.message));
         break;
       }
@@ -246,7 +348,11 @@ class BackgroundRemovalClient {
 
   /** Rejects every in-flight request and forgets the worker so the next call starts a fresh one. */
   private failAll(error: BackgroundRemovalError) {
+    this.workerEpoch += 1;
+    this.clearIdleTimer();
+    this.activeWorker = null;
     this.workerPromise = null;
+    this.pendingStartup = null;
     for (const entry of this.waiting.values()) entry.reject(error);
     this.waiting.clear();
   }

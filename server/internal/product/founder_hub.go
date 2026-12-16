@@ -8,18 +8,13 @@ import (
 	"strconv"
 	"time"
 
+	entsql "entgo.io/ent/dialect/sql"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent"
-	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/accountdeletionrequest"
-	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/member"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/permissiongroup"
-	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/permissiongroupmember"
-	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/platformfounderhubuser"
-	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/platformfounderhubworkspace"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/platformoauthclient"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/platformoauthconsent"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/platformoauthrefreshtoken"
-	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/user"
-	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/workspaceentitlement"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/workspacedeletion"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/publishing"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/workspaceroles"
 	"github.com/google/uuid"
@@ -71,6 +66,7 @@ type FounderHubAuthorization struct {
 
 // Frequent device polls need live grant checks, not every workspace member's identity.
 func (c *Configuration) AuthorizeFounderHubSession(ctx context.Context, actor Actor) (*FounderHubAuthorization, error) {
+	ctx = withSystemViewer(ctx, "auth:founder-hub-session")
 	current, err := c.authorizeFounderHubGrant(ctx, actor, "shots-founder-hub", "")
 	if err != nil {
 		return nil, err
@@ -80,15 +76,18 @@ func (c *Configuration) AuthorizeFounderHubSession(ctx context.Context, actor Ac
 
 // Founder Hub credentials are usable only while their Shots session and OAuth grant live.
 func (c *Configuration) GetFounderHubSession(ctx context.Context, actor Actor) (*FounderHubSession, error) {
+	ctx = withSystemViewer(ctx, "auth:founder-hub-session")
 	return c.founderHubSession(ctx, actor, "shots-founder-hub", "")
 }
 
 // Opaque API keys have no short JWT expiry, so a revoked refresh grant cannot authorize them.
 func (c *Configuration) GetFounderHubKeySession(ctx context.Context, actor Actor) (*FounderHubSession, error) {
+	ctx = withSystemViewer(ctx, "auth:founder-hub-session")
 	return c.founderHubSession(ctx, actor, "shots-founder-hub", "founder-hub")
 }
 
 func (c *Configuration) GetFounderHubConnectorSession(ctx context.Context, actor Actor, clientID string) (*FounderHubSession, error) {
+	ctx = withSystemViewer(ctx, "auth:founder-hub-session")
 	if clientID == "" || clientID == "shots-founder-hub" || len(clientID) > 160 {
 		return nil, publishing.ErrUnauthorized
 	}
@@ -112,7 +111,53 @@ func (c *Configuration) authorizeFounderHubGrant(ctx context.Context, actor Acto
 	if err != nil {
 		return nil, err
 	}
-	client, err := c.client.PlatformOAuthClient.Query().Where(platformoauthclient.ClientID(clientID)).Only(ctx)
+	if clientID == "shots-founder-hub" {
+		now := time.Now()
+		var active bool
+		if scope == "" {
+			err = c.client.PlatformQuery(ctx, `SELECT EXISTS(
+				SELECT 1
+				FROM "oauthRefreshToken" rt
+				JOIN "oauthClient" c ON c."clientId" = rt."clientId"
+				WHERE rt."clientId" = $1
+				  AND rt."userId" = $2
+				  AND rt."sessionId" = $3
+				  AND rt."expiresAt" > $4
+				  AND COALESCE(c.disabled, false) = false
+			)`, []any{clientID, actor.UserID, actor.SessionID, now}, func(row entsql.ColumnScanner) error {
+				return row.Scan(&active)
+			})
+		} else {
+			err = c.client.PlatformQuery(ctx, `SELECT rt.scopes
+				FROM "oauthRefreshToken" rt
+				JOIN "oauthClient" c ON c."clientId" = rt."clientId"
+				WHERE rt."clientId" = $1
+				  AND rt."userId" = $2
+				  AND rt."sessionId" = $3
+				  AND rt."expiresAt" > $4
+				  AND rt.revoked IS NULL
+				  AND COALESCE(c.disabled, false) = false`,
+				[]any{clientID, actor.UserID, actor.SessionID, now}, func(row entsql.ColumnScanner) error {
+					var raw string
+					if err := row.Scan(&raw); err != nil {
+						return err
+					}
+					if founderHubHasScope(raw, scope) && founderHubHasScope(raw, "offline_access") {
+						active = true
+					}
+					return nil
+				})
+		}
+		if err != nil {
+			return nil, err
+		}
+		if !active {
+			return nil, publishing.ErrUnauthorized
+		}
+		return current, nil
+	}
+	clientCtx := withSystemViewer(ctx, "product:oauth-client-lookup")
+	client, err := c.client.PlatformOAuthClient.Query().Where(platformoauthclient.ClientID(clientID)).Only(clientCtx)
 	if ent.IsNotFound(err) {
 		return nil, publishing.ErrUnauthorized
 	}
@@ -122,43 +167,32 @@ func (c *Configuration) authorizeFounderHubGrant(ctx context.Context, actor Acto
 	if client.Disabled != nil && *client.Disabled {
 		return nil, publishing.ErrUnauthorized
 	}
-	if clientID != "shots-founder-hub" {
-		if client.Scopes == nil || !founderHubHasScope(*client.Scopes, scope) || client.SkipConsent != nil && *client.SkipConsent {
-			return nil, publishing.ErrUnauthorized
-		}
-		consents, err := c.client.PlatformOAuthConsent.Query().Where(
-			platformoauthconsent.ClientID(clientID), platformoauthconsent.UserID(actor.UserID),
-		).Select(platformoauthconsent.FieldScopes).Strings(ctx)
-		if err != nil {
-			return nil, err
-		}
-		if !slices.ContainsFunc(consents, func(value string) bool { return founderHubHasScope(value, scope) }) {
-			return nil, publishing.ErrUnauthorized
-		}
+	if client.Scopes == nil || !founderHubHasScope(*client.Scopes, scope) || client.SkipConsent != nil && *client.SkipConsent {
+		return nil, publishing.ErrUnauthorized
+	}
+	consents, err := c.client.PlatformOAuthConsent.Query().Where(
+		platformoauthconsent.ClientID(clientID), platformoauthconsent.UserID(actor.UserID),
+	).Select(platformoauthconsent.FieldScopes).Strings(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if !slices.ContainsFunc(consents, func(value string) bool { return founderHubHasScope(value, scope) }) {
+		return nil, publishing.ErrUnauthorized
 	}
 	grants := c.client.PlatformOAuthRefreshToken.Query().Where(
 		platformoauthrefreshtoken.ClientID(clientID),
 		platformoauthrefreshtoken.UserID(actor.UserID),
 		platformoauthrefreshtoken.SessionID(actor.SessionID),
 		platformoauthrefreshtoken.ExpiresAtGT(time.Now()),
+		platformoauthrefreshtoken.RevokedIsNil(),
 	)
-	if scope != "" {
-		grants = grants.Where(platformoauthrefreshtoken.RevokedIsNil())
-	}
-	var active bool
-	if scope == "" {
-		active, err = grants.Exist(ctx)
-	} else {
-		var scopes []string
-		scopes, err = grants.Select(platformoauthrefreshtoken.FieldScopes).Strings(ctx)
-		active = slices.ContainsFunc(scopes, func(value string) bool {
-			return founderHubHasScope(value, scope) && founderHubHasScope(value, "offline_access")
-		})
-	}
+	scopes, err := grants.Select(platformoauthrefreshtoken.FieldScopes).Strings(ctx)
 	if err != nil {
 		return nil, err
 	}
-	if !active {
+	if !slices.ContainsFunc(scopes, func(value string) bool {
+		return founderHubHasScope(value, scope) && founderHubHasScope(value, "offline_access")
+	}) {
 		return nil, publishing.ErrUnauthorized
 	}
 	return current, nil
@@ -171,6 +205,7 @@ func founderHubHasScope(value, scope string) bool {
 
 // Private authority snapshot used by the issuer and trusted Founder Hub gateway.
 func (c *Configuration) GetFounderHubProfile(ctx context.Context, userID string) (*FounderHubProfile, error) {
+	ctx = withSystemViewer(ctx, "product:founder-hub-profile")
 	tx, err := c.client.BeginTx(ctx, &sql.TxOptions{Isolation: sql.LevelRepeatableRead, ReadOnly: true})
 	if err != nil {
 		return nil, err
@@ -189,87 +224,224 @@ func (c *Configuration) GetFounderHubProfile(ctx context.Context, userID string)
 }
 
 func (c *Configuration) founderHubProfile(ctx context.Context, userID string) (*FounderHubProfile, error) {
-	deleting, err := c.client.AccountDeletionRequest.Query().Where(accountdeletionrequest.UserID(userID),
-		accountdeletionrequest.StatusIn(accountdeletionrequest.StatusPROCESSING, accountdeletionrequest.StatusCOMPLETED)).Exist(ctx)
+	var (
+		deleting        bool
+		revision        sql.NullInt64
+		email, name     string
+		image           sql.NullString
+		emailVerified   bool
+		createdAt       time.Time
+		banned          sql.NullBool
+		banExpires      sql.NullTime
+		hubAccountIDRaw sql.NullString
+		foundUser       bool
+	)
+	err := c.client.PlatformQuery(ctx, `SELECT
+		EXISTS(SELECT 1 FROM account_deletion_request adr WHERE adr."userId" = $1 AND adr.status IN ('PROCESSING', 'COMPLETED')) AS deleting,
+		(SELECT rev.revision FROM platform_founder_hub_revision rev WHERE rev.id = 'authority') AS revision,
+		u.email, u.name, u.image, u."emailVerified", u."createdAt", u.banned, u."banExpires",
+		fhu."accountUserId"::text
+		FROM "user" u
+		LEFT JOIN platform_founder_hub_user fhu ON fhu."userId" = u.id
+		WHERE u.id = $1`,
+		[]any{userID},
+		func(row entsql.ColumnScanner) error {
+			foundUser = true
+			return row.Scan(&deleting, &revision, &email, &name, &image, &emailVerified, &createdAt, &banned, &banExpires, &hubAccountIDRaw)
+		},
+	)
 	if err != nil {
 		return nil, err
 	}
 	if deleting {
 		return nil, publishing.ErrUnauthorized
 	}
-	revision, err := c.client.PlatformFounderHubRevision.Get(ctx, "authority")
+	if !foundUser || !revision.Valid || !hubAccountIDRaw.Valid {
+		return nil, &ent.NotFoundError{}
+	}
+	accountUserID, err := uuid.Parse(hubAccountIDRaw.String)
 	if err != nil {
 		return nil, err
 	}
-	actor := Actor{UserID: userID}
-	person, err := c.client.User.Get(ctx, userID)
+	actorPerson := &ent.User{
+		ID:            userID,
+		Email:         email,
+		Name:          name,
+		Image:         nullStringPtr(image),
+		EmailVerified: emailVerified,
+		CreatedAt:     createdAt,
+		Banned:        nullBoolPtr(banned),
+		BanExpires:    nullTimePtr(banExpires),
+	}
+	result := &FounderHubProfile{
+		EmailVerified: actorPerson.EmailVerified,
+		Revision:      strconv.FormatInt(revision.Int64, 10),
+		User:          &CurrentUser{ID: actorPerson.ID, Email: actorPerson.Email, Name: actorPerson.Name, Image: actorPerson.Image},
+		AccountUserID: accountUserID,
+		CreatedAt:     actorPerson.CreatedAt,
+		Workspaces:    []FounderHubWorkspace{},
+	}
+	type activeWorkspace struct {
+		id          string
+		name        string
+		role        string
+		workspaceID uuid.UUID
+		entitlement *ent.WorkspaceEntitlement
+	}
+	activeWorkspaces := []activeWorkspace{}
+	orgIDs := []string{}
+	missingHubWorkspace := false
+	err = c.client.PlatformQuery(ctx, `SELECT
+		m."organizationId", m.role, o.name,
+		d.status,
+		fhw."workspaceId"::text,
+		we.plan, we.status, we."featureOverrides", we."validUntil", we."graceUntil"
+		FROM member m
+		JOIN organization o ON o.id = m."organizationId"
+		LEFT JOIN workspace_deletion d ON d."organizationId" = o.id
+		LEFT JOIN platform_founder_hub_workspace fhw ON fhw."organizationId" = o.id
+		LEFT JOIN workspace_entitlement we ON we."organizationId" = o.id
+		WHERE m."userId" = $1
+		ORDER BY m."createdAt" ASC`,
+		[]any{userID},
+		func(row entsql.ColumnScanner) error {
+			var (
+				orgID, role, wsName string
+				delStatus           sql.NullString
+				hubWorkspaceID      sql.NullString
+				wePlan, weStatus    sql.NullString
+				weOverridesRaw      []byte
+				weValidUntil        sql.NullTime
+				weGraceUntil        sql.NullTime
+			)
+			if err := row.Scan(&orgID, &role, &wsName, &delStatus, &hubWorkspaceID, &wePlan, &weStatus, &weOverridesRaw, &weValidUntil, &weGraceUntil); err != nil {
+				return err
+			}
+			if delStatus.Valid && delStatus.String != string(workspacedeletion.StatusCANCELLED) {
+				return nil
+			}
+			if role == "member" {
+				role = "viewer"
+			}
+			if !hubWorkspaceID.Valid {
+				missingHubWorkspace = true
+				return nil
+			}
+			parsedWSID, err := uuid.Parse(hubWorkspaceID.String)
+			if err != nil {
+				return err
+			}
+			var entRow *ent.WorkspaceEntitlement
+			if wePlan.Valid && weStatus.Valid {
+				var overrides map[string]any
+				if len(weOverridesRaw) > 0 {
+					if err := json.Unmarshal(weOverridesRaw, &overrides); err != nil {
+						return err
+					}
+				}
+				entRow = &ent.WorkspaceEntitlement{
+					ID:               orgID,
+					Plan:             wePlan.String,
+					Status:           weStatus.String,
+					FeatureOverrides: overrides,
+					ValidUntil:       nullTimePtr(weValidUntil),
+					GraceUntil:       nullTimePtr(weGraceUntil),
+				}
+			}
+			activeWorkspaces = append(activeWorkspaces, activeWorkspace{
+				id:          orgID,
+				name:        wsName,
+				role:        role,
+				workspaceID: parsedWSID,
+				entitlement: entRow,
+			})
+			orgIDs = append(orgIDs, orgID)
+			return nil
+		},
+	)
 	if err != nil {
 		return nil, err
 	}
-	accountUserID, err := c.founderHubUserID(ctx, actor.UserID)
-	if err != nil {
-		return nil, err
-	}
-	result := &FounderHubProfile{EmailVerified: person.EmailVerified, Revision: strconv.FormatInt(revision.Revision, 10), User: &CurrentUser{ID: person.ID, Email: person.Email, Name: person.Name, Image: person.Image},
-		AccountUserID: accountUserID, CreatedAt: person.CreatedAt, Workspaces: []FounderHubWorkspace{}}
-	memberships, err := c.ListWorkspaces(ctx, actor)
-	if err != nil {
-		return nil, err
-	}
-	activeMemberships := make([]ListedWorkspace, 0, len(memberships))
-	orgIDs := make([]string, 0, len(memberships))
-	for _, membership := range memberships {
-		if membership.IsScheduledForDeletion {
-			continue
-		}
-		activeMemberships = append(activeMemberships, membership)
-		orgIDs = append(orgIDs, membership.ID)
+	if missingHubWorkspace {
+		return nil, &ent.NotFoundError{}
 	}
 	if len(orgIDs) == 0 {
 		return result, nil
 	}
-	allMembers, err := c.client.Member.Query().Where(member.OrganizationIDIn(orgIDs...)).All(ctx)
+	type rosterRow struct {
+		memberID          string
+		userID            string
+		role              string
+		permissionGroupID *string
+	}
+	membersByOrg := make(map[string][]rosterRow, len(orgIDs))
+	peopleByID := map[string]*ent.User{userID: actorPerson}
+	deletingSet := map[string]bool{}
+	identitiesByID := map[string]uuid.UUID{userID: accountUserID}
+	err = c.client.PlatformQuery(ctx, `SELECT
+		m.id, m."organizationId", m."userId", m.role,
+		pgm."permissionGroupId",
+		u.email, u.name, u.image, u."emailVerified", u."createdAt", u.banned, u."banExpires",
+		(m."userId" <> $2 AND EXISTS(SELECT 1 FROM account_deletion_request adr WHERE adr."userId" = m."userId" AND adr.status IN ('PROCESSING', 'COMPLETED'))) AS deleting,
+		fhu."accountUserId"::text
+		FROM member m
+		LEFT JOIN permission_group_member pgm ON pgm."memberId" = m.id
+		LEFT JOIN "user" u ON u.id = m."userId" AND m."userId" <> $2
+		LEFT JOIN platform_founder_hub_user fhu ON fhu."userId" = m."userId" AND m."userId" <> $2
+		WHERE m."organizationId" = ANY($1::text[])`,
+		[]any{orgIDs, userID},
+		func(row entsql.ColumnScanner) error {
+			var (
+				mID, mOrgID, mUserID, mRole string
+				pgmGroupID                  sql.NullString
+				uEmail, uName, uImage       sql.NullString
+				uEmailVerified              sql.NullBool
+				uCreatedAt                  sql.NullTime
+				uBanned                     sql.NullBool
+				uBanExpires                 sql.NullTime
+				mDeleting                   bool
+				fhuAccountID                sql.NullString
+			)
+			if err := row.Scan(&mID, &mOrgID, &mUserID, &mRole, &pgmGroupID, &uEmail, &uName, &uImage, &uEmailVerified, &uCreatedAt, &uBanned, &uBanExpires, &mDeleting, &fhuAccountID); err != nil {
+				return err
+			}
+			membersByOrg[mOrgID] = append(membersByOrg[mOrgID], rosterRow{
+				memberID:          mID,
+				userID:            mUserID,
+				role:              mRole,
+				permissionGroupID: nullStringPtr(pgmGroupID),
+			})
+			if mUserID == userID {
+				return nil
+			}
+			if mDeleting {
+				deletingSet[mUserID] = true
+				return nil
+			}
+			if uEmail.Valid {
+				peopleByID[mUserID] = &ent.User{
+					ID:            mUserID,
+					Email:         uEmail.String,
+					Name:          uName.String,
+					Image:         nullStringPtr(uImage),
+					EmailVerified: uEmailVerified.Bool,
+					CreatedAt:     uCreatedAt.Time,
+					Banned:        nullBoolPtr(uBanned),
+					BanExpires:    nullTimePtr(uBanExpires),
+				}
+			}
+			if fhuAccountID.Valid {
+				parsed, err := uuid.Parse(fhuAccountID.String)
+				if err != nil {
+					return err
+				}
+				identitiesByID[mUserID] = parsed
+			}
+			return nil
+		},
+	)
 	if err != nil {
 		return nil, err
-	}
-	membersByOrg := make(map[string][]*ent.Member, len(orgIDs))
-	userIDSet := map[string]struct{}{}
-	allUserIDs := make([]string, 0, len(allMembers))
-	allMemberIDs := make([]string, 0, len(allMembers))
-	for _, row := range allMembers {
-		membersByOrg[row.OrganizationID] = append(membersByOrg[row.OrganizationID], row)
-		allMemberIDs = append(allMemberIDs, row.ID)
-		if _, seen := userIDSet[row.UserID]; !seen {
-			userIDSet[row.UserID] = struct{}{}
-			allUserIDs = append(allUserIDs, row.UserID)
-		}
-	}
-	peopleByID := map[string]*ent.User{}
-	deletingSet := map[string]bool{}
-	identitiesByID := map[string]uuid.UUID{}
-	if len(allUserIDs) > 0 {
-		people, err := c.client.User.Query().Where(user.IDIn(allUserIDs...)).All(ctx)
-		if err != nil {
-			return nil, err
-		}
-		for _, p := range people {
-			peopleByID[p.ID] = p
-		}
-		deletingList, err := c.client.AccountDeletionRequest.Query().Where(accountdeletionrequest.UserIDIn(allUserIDs...),
-			accountdeletionrequest.StatusIn(accountdeletionrequest.StatusPROCESSING, accountdeletionrequest.StatusCOMPLETED)).Select(accountdeletionrequest.FieldUserID).Strings(ctx)
-		if err != nil {
-			return nil, err
-		}
-		for _, id := range deletingList {
-			deletingSet[id] = true
-		}
-		identities, err := c.client.PlatformFounderHubUser.Query().Where(platformfounderhubuser.IDIn(allUserIDs...)).All(ctx)
-		if err != nil {
-			return nil, err
-		}
-		for _, identity := range identities {
-			identitiesByID[identity.ID] = identity.AccountUserID
-		}
 	}
 	allGroups, err := c.client.PermissionGroup.Query().Where(permissiongroup.OrganizationIDIn(orgIDs...)).All(ctx)
 	if err != nil {
@@ -279,56 +451,34 @@ func (c *Configuration) founderHubProfile(ctx context.Context, userID string) (*
 	for _, g := range allGroups {
 		groupsByOrg[g.OrganizationID] = append(groupsByOrg[g.OrganizationID], g)
 	}
-	assignmentsByID := map[string]*ent.PermissionGroupMember{}
-	if len(allMemberIDs) > 0 {
-		assignments, err := c.client.PermissionGroupMember.Query().Where(permissiongroupmember.IDIn(allMemberIDs...)).All(ctx)
-		if err != nil {
-			return nil, err
-		}
-		for _, assignment := range assignments {
-			assignmentsByID[assignment.ID] = assignment
-		}
-	}
-	workspaces, err := c.client.PlatformFounderHubWorkspace.Query().Where(platformfounderhubworkspace.IDIn(orgIDs...)).All(ctx)
-	if err != nil {
-		return nil, err
-	}
-	workspaceByOrg := make(map[string]*ent.PlatformFounderHubWorkspace, len(workspaces))
-	for _, ws := range workspaces {
-		workspaceByOrg[ws.ID] = ws
-	}
-	entitlements, err := c.client.WorkspaceEntitlement.Query().Where(workspaceentitlement.IDIn(orgIDs...)).All(ctx)
-	if err != nil {
-		return nil, err
-	}
-	entitlementByOrg := make(map[string]*ent.WorkspaceEntitlement, len(entitlements))
-	for _, e := range entitlements {
-		entitlementByOrg[e.ID] = e
-	}
 	now := time.Now()
-	for _, membership := range activeMemberships {
-		rows := membersByOrg[membership.ID]
-		groups := groupsByOrg[membership.ID]
+	for _, membership := range activeWorkspaces {
+		rows := membersByOrg[membership.id]
+		groups := groupsByOrg[membership.id]
 		var actorDenied []string
 		members := make([]FounderHubMember, 0, len(rows))
 		var owner *FounderHubMember
 		for _, row := range rows {
-			if deletingSet[row.UserID] {
+			if deletingSet[row.userID] {
 				continue
 			}
-			person := peopleByID[row.UserID]
-			mapped, exists := identitiesByID[row.UserID]
+			person := peopleByID[row.userID]
+			mapped, exists := identitiesByID[row.userID]
 			if person == nil || !exists {
 				return nil, publishing.ErrConflict
 			}
-			denied := memberDeniedPermissions(row.Role, groups, assignmentsByID[row.ID])
-			if row.UserID == actor.UserID {
+			var assignment *ent.PermissionGroupMember
+			if row.permissionGroupID != nil {
+				assignment = &ent.PermissionGroupMember{ID: row.memberID, PermissionGroupID: *row.permissionGroupID}
+			}
+			denied := memberDeniedPermissions(row.role, groups, assignment)
+			if row.userID == userID {
 				actorDenied = denied
 			}
 			projected := FounderHubMember{EmailVerified: person.EmailVerified, CreatedAt: person.CreatedAt, AccountUserID: mapped,
 				User: &CurrentUser{ID: person.ID, Email: person.Email, Name: person.Name, Image: person.Image},
-				Role: row.Role, DeniedPermissions: denied}
-			if row.Role == "owner" {
+				Role: row.role, DeniedPermissions: denied}
+			if row.role == "owner" {
 				if owner != nil {
 					return nil, publishing.ErrConflict
 				}
@@ -344,33 +494,38 @@ func (c *Configuration) founderHubProfile(ctx context.Context, userID string) (*
 		if owner == nil {
 			return nil, publishing.ErrConflict
 		}
-		workspace, ok := workspaceByOrg[membership.ID]
-		if !ok {
-			return nil, &ent.NotFoundError{}
-		}
-		_, _, features := evaluateBootstrapEntitlement(entitlementByOrg[membership.ID], now)
+		_, _, features := evaluateBootstrapEntitlement(membership.entitlement, now)
 		result.Workspaces = append(result.Workspaces, FounderHubWorkspace{
-			OrganizationID: membership.ID, WorkspaceID: workspace.WorkspaceID, Name: membership.Name,
+			OrganizationID: membership.id, WorkspaceID: membership.workspaceID, Name: membership.name,
 			OwnerUserID: owner.AccountUserID, Owner: owner, Members: members,
-			Role: membership.Role, DeniedPermissions: actorDenied, Permissions: founderHubPermissions(membership.Role, actorDenied), Features: features,
+			Role: membership.role, DeniedPermissions: actorDenied, Permissions: founderHubPermissions(membership.role, actorDenied), Features: features,
 		})
 	}
 	return result, nil
+}
+
+func nullBoolPtr(v sql.NullBool) *bool {
+	if !v.Valid {
+		return nil
+	}
+	b := v.Bool
+	return &b
+}
+
+func nullTimePtr(v sql.NullTime) *time.Time {
+	if !v.Valid {
+		return nil
+	}
+	t := v.Time
+	return &t
 }
 
 func founderHubPermissions(role string, denied []string) []string {
 	return slices.DeleteFunc(workspaceroles.ForRole(role), func(permission string) bool { return slices.Contains(denied, permission) })
 }
 
-func (c *Configuration) founderHubUserID(ctx context.Context, userID string) (uuid.UUID, error) {
-	mapping, err := c.client.PlatformFounderHubUser.Get(ctx, userID)
-	if err != nil {
-		return uuid.Nil, err
-	}
-	return mapping.AccountUserID, nil
-}
-
 func (c *Configuration) RevokeFounderHubSession(ctx context.Context, actor Actor) error {
+	ctx = withSystemViewer(ctx, "auth:founder-hub-session")
 	if err := c.AuthorizeSession(ctx, actor); err != nil {
 		return err
 	}

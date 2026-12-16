@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"time"
 
+	"entgo.io/ent/dialect"
+	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/videotranscodejob"
@@ -18,6 +20,7 @@ type VideoTranscodeJobCreate struct {
 	config
 	mutation *VideoTranscodeJobMutation
 	hooks    []Hook
+	conflict []sql.ConflictOption
 }
 
 // SetOrganizationID sets the "organization_id" field.
@@ -169,7 +172,9 @@ func (_c *VideoTranscodeJobCreate) Mutation() *VideoTranscodeJobMutation {
 
 // Save creates the VideoTranscodeJob in the database.
 func (_c *VideoTranscodeJobCreate) Save(ctx context.Context) (*VideoTranscodeJob, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -196,19 +201,26 @@ func (_c *VideoTranscodeJobCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *VideoTranscodeJobCreate) defaults() {
+func (_c *VideoTranscodeJobCreate) defaults() error {
 	if _, ok := _c.mutation.Status(); !ok {
 		v := videotranscodejob.DefaultStatus
 		_c.mutation.SetStatus(v)
 	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if videotranscodejob.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized videotranscodejob.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := videotranscodejob.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
 	if _, ok := _c.mutation.UpdatedAt(); !ok {
+		if videotranscodejob.DefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized videotranscodejob.DefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := videotranscodejob.DefaultUpdatedAt()
 		_c.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -270,6 +282,7 @@ func (_c *VideoTranscodeJobCreate) createSpec() (*VideoTranscodeJob, *sqlgraph.C
 		_node = &VideoTranscodeJob{config: _c.config}
 		_spec = sqlgraph.NewCreateSpec(videotranscodejob.Table, sqlgraph.NewFieldSpec(videotranscodejob.FieldID, field.TypeString))
 	)
+	_spec.OnConflict = _c.conflict
 	if id, ok := _c.mutation.ID(); ok {
 		_node.ID = id
 		_spec.ID.Value = id
@@ -325,11 +338,422 @@ func (_c *VideoTranscodeJobCreate) createSpec() (*VideoTranscodeJob, *sqlgraph.C
 	return _node, _spec
 }
 
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.VideoTranscodeJob.Create().
+//		SetOrganizationID(v).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.VideoTranscodeJobUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *VideoTranscodeJobCreate) OnConflict(opts ...sql.ConflictOption) *VideoTranscodeJobUpsertOne {
+	_c.conflict = opts
+	return &VideoTranscodeJobUpsertOne{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.VideoTranscodeJob.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *VideoTranscodeJobCreate) OnConflictColumns(columns ...string) *VideoTranscodeJobUpsertOne {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &VideoTranscodeJobUpsertOne{
+		create: _c,
+	}
+}
+
+type (
+	// VideoTranscodeJobUpsertOne is the builder for "upsert"-ing
+	//  one VideoTranscodeJob node.
+	VideoTranscodeJobUpsertOne struct {
+		create *VideoTranscodeJobCreate
+	}
+
+	// VideoTranscodeJobUpsert is the "OnConflict" setter.
+	VideoTranscodeJobUpsert struct {
+		*sql.UpdateSet
+	}
+)
+
+// SetStatus sets the "status" field.
+func (u *VideoTranscodeJobUpsert) SetStatus(v videotranscodejob.Status) *VideoTranscodeJobUpsert {
+	u.Set(videotranscodejob.FieldStatus, v)
+	return u
+}
+
+// UpdateStatus sets the "status" field to the value that was provided on create.
+func (u *VideoTranscodeJobUpsert) UpdateStatus() *VideoTranscodeJobUpsert {
+	u.SetExcluded(videotranscodejob.FieldStatus)
+	return u
+}
+
+// SetOutputAssetID sets the "output_asset_id" field.
+func (u *VideoTranscodeJobUpsert) SetOutputAssetID(v string) *VideoTranscodeJobUpsert {
+	u.Set(videotranscodejob.FieldOutputAssetID, v)
+	return u
+}
+
+// UpdateOutputAssetID sets the "output_asset_id" field to the value that was provided on create.
+func (u *VideoTranscodeJobUpsert) UpdateOutputAssetID() *VideoTranscodeJobUpsert {
+	u.SetExcluded(videotranscodejob.FieldOutputAssetID)
+	return u
+}
+
+// ClearOutputAssetID clears the value of the "output_asset_id" field.
+func (u *VideoTranscodeJobUpsert) ClearOutputAssetID() *VideoTranscodeJobUpsert {
+	u.SetNull(videotranscodejob.FieldOutputAssetID)
+	return u
+}
+
+// SetFailureCode sets the "failure_code" field.
+func (u *VideoTranscodeJobUpsert) SetFailureCode(v string) *VideoTranscodeJobUpsert {
+	u.Set(videotranscodejob.FieldFailureCode, v)
+	return u
+}
+
+// UpdateFailureCode sets the "failure_code" field to the value that was provided on create.
+func (u *VideoTranscodeJobUpsert) UpdateFailureCode() *VideoTranscodeJobUpsert {
+	u.SetExcluded(videotranscodejob.FieldFailureCode)
+	return u
+}
+
+// ClearFailureCode clears the value of the "failure_code" field.
+func (u *VideoTranscodeJobUpsert) ClearFailureCode() *VideoTranscodeJobUpsert {
+	u.SetNull(videotranscodejob.FieldFailureCode)
+	return u
+}
+
+// SetFailureMessage sets the "failure_message" field.
+func (u *VideoTranscodeJobUpsert) SetFailureMessage(v string) *VideoTranscodeJobUpsert {
+	u.Set(videotranscodejob.FieldFailureMessage, v)
+	return u
+}
+
+// UpdateFailureMessage sets the "failure_message" field to the value that was provided on create.
+func (u *VideoTranscodeJobUpsert) UpdateFailureMessage() *VideoTranscodeJobUpsert {
+	u.SetExcluded(videotranscodejob.FieldFailureMessage)
+	return u
+}
+
+// ClearFailureMessage clears the value of the "failure_message" field.
+func (u *VideoTranscodeJobUpsert) ClearFailureMessage() *VideoTranscodeJobUpsert {
+	u.SetNull(videotranscodejob.FieldFailureMessage)
+	return u
+}
+
+// SetDurationMs sets the "duration_ms" field.
+func (u *VideoTranscodeJobUpsert) SetDurationMs(v int) *VideoTranscodeJobUpsert {
+	u.Set(videotranscodejob.FieldDurationMs, v)
+	return u
+}
+
+// UpdateDurationMs sets the "duration_ms" field to the value that was provided on create.
+func (u *VideoTranscodeJobUpsert) UpdateDurationMs() *VideoTranscodeJobUpsert {
+	u.SetExcluded(videotranscodejob.FieldDurationMs)
+	return u
+}
+
+// AddDurationMs adds v to the "duration_ms" field.
+func (u *VideoTranscodeJobUpsert) AddDurationMs(v int) *VideoTranscodeJobUpsert {
+	u.Add(videotranscodejob.FieldDurationMs, v)
+	return u
+}
+
+// ClearDurationMs clears the value of the "duration_ms" field.
+func (u *VideoTranscodeJobUpsert) ClearDurationMs() *VideoTranscodeJobUpsert {
+	u.SetNull(videotranscodejob.FieldDurationMs)
+	return u
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *VideoTranscodeJobUpsert) SetUpdatedAt(v time.Time) *VideoTranscodeJobUpsert {
+	u.Set(videotranscodejob.FieldUpdatedAt, v)
+	return u
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *VideoTranscodeJobUpsert) UpdateUpdatedAt() *VideoTranscodeJobUpsert {
+	u.SetExcluded(videotranscodejob.FieldUpdatedAt)
+	return u
+}
+
+// SetCompletedAt sets the "completed_at" field.
+func (u *VideoTranscodeJobUpsert) SetCompletedAt(v time.Time) *VideoTranscodeJobUpsert {
+	u.Set(videotranscodejob.FieldCompletedAt, v)
+	return u
+}
+
+// UpdateCompletedAt sets the "completed_at" field to the value that was provided on create.
+func (u *VideoTranscodeJobUpsert) UpdateCompletedAt() *VideoTranscodeJobUpsert {
+	u.SetExcluded(videotranscodejob.FieldCompletedAt)
+	return u
+}
+
+// ClearCompletedAt clears the value of the "completed_at" field.
+func (u *VideoTranscodeJobUpsert) ClearCompletedAt() *VideoTranscodeJobUpsert {
+	u.SetNull(videotranscodejob.FieldCompletedAt)
+	return u
+}
+
+// UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
+// Using this option is equivalent to using:
+//
+//	client.VideoTranscodeJob.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(videotranscodejob.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *VideoTranscodeJobUpsertOne) UpdateNewValues() *VideoTranscodeJobUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		if _, exists := u.create.mutation.ID(); exists {
+			s.SetIgnore(videotranscodejob.FieldID)
+		}
+		if _, exists := u.create.mutation.OrganizationID(); exists {
+			s.SetIgnore(videotranscodejob.FieldOrganizationID)
+		}
+		if _, exists := u.create.mutation.SourceAssetID(); exists {
+			s.SetIgnore(videotranscodejob.FieldSourceAssetID)
+		}
+		if _, exists := u.create.mutation.ProfileHash(); exists {
+			s.SetIgnore(videotranscodejob.FieldProfileHash)
+		}
+		if _, exists := u.create.mutation.ProfileName(); exists {
+			s.SetIgnore(videotranscodejob.FieldProfileName)
+		}
+		if _, exists := u.create.mutation.CreatedAt(); exists {
+			s.SetIgnore(videotranscodejob.FieldCreatedAt)
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.VideoTranscodeJob.Create().
+//	    OnConflict(sql.ResolveWithIgnore()).
+//	    Exec(ctx)
+func (u *VideoTranscodeJobUpsertOne) Ignore() *VideoTranscodeJobUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *VideoTranscodeJobUpsertOne) DoNothing() *VideoTranscodeJobUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the VideoTranscodeJobCreate.OnConflict
+// documentation for more info.
+func (u *VideoTranscodeJobUpsertOne) Update(set func(*VideoTranscodeJobUpsert)) *VideoTranscodeJobUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&VideoTranscodeJobUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetStatus sets the "status" field.
+func (u *VideoTranscodeJobUpsertOne) SetStatus(v videotranscodejob.Status) *VideoTranscodeJobUpsertOne {
+	return u.Update(func(s *VideoTranscodeJobUpsert) {
+		s.SetStatus(v)
+	})
+}
+
+// UpdateStatus sets the "status" field to the value that was provided on create.
+func (u *VideoTranscodeJobUpsertOne) UpdateStatus() *VideoTranscodeJobUpsertOne {
+	return u.Update(func(s *VideoTranscodeJobUpsert) {
+		s.UpdateStatus()
+	})
+}
+
+// SetOutputAssetID sets the "output_asset_id" field.
+func (u *VideoTranscodeJobUpsertOne) SetOutputAssetID(v string) *VideoTranscodeJobUpsertOne {
+	return u.Update(func(s *VideoTranscodeJobUpsert) {
+		s.SetOutputAssetID(v)
+	})
+}
+
+// UpdateOutputAssetID sets the "output_asset_id" field to the value that was provided on create.
+func (u *VideoTranscodeJobUpsertOne) UpdateOutputAssetID() *VideoTranscodeJobUpsertOne {
+	return u.Update(func(s *VideoTranscodeJobUpsert) {
+		s.UpdateOutputAssetID()
+	})
+}
+
+// ClearOutputAssetID clears the value of the "output_asset_id" field.
+func (u *VideoTranscodeJobUpsertOne) ClearOutputAssetID() *VideoTranscodeJobUpsertOne {
+	return u.Update(func(s *VideoTranscodeJobUpsert) {
+		s.ClearOutputAssetID()
+	})
+}
+
+// SetFailureCode sets the "failure_code" field.
+func (u *VideoTranscodeJobUpsertOne) SetFailureCode(v string) *VideoTranscodeJobUpsertOne {
+	return u.Update(func(s *VideoTranscodeJobUpsert) {
+		s.SetFailureCode(v)
+	})
+}
+
+// UpdateFailureCode sets the "failure_code" field to the value that was provided on create.
+func (u *VideoTranscodeJobUpsertOne) UpdateFailureCode() *VideoTranscodeJobUpsertOne {
+	return u.Update(func(s *VideoTranscodeJobUpsert) {
+		s.UpdateFailureCode()
+	})
+}
+
+// ClearFailureCode clears the value of the "failure_code" field.
+func (u *VideoTranscodeJobUpsertOne) ClearFailureCode() *VideoTranscodeJobUpsertOne {
+	return u.Update(func(s *VideoTranscodeJobUpsert) {
+		s.ClearFailureCode()
+	})
+}
+
+// SetFailureMessage sets the "failure_message" field.
+func (u *VideoTranscodeJobUpsertOne) SetFailureMessage(v string) *VideoTranscodeJobUpsertOne {
+	return u.Update(func(s *VideoTranscodeJobUpsert) {
+		s.SetFailureMessage(v)
+	})
+}
+
+// UpdateFailureMessage sets the "failure_message" field to the value that was provided on create.
+func (u *VideoTranscodeJobUpsertOne) UpdateFailureMessage() *VideoTranscodeJobUpsertOne {
+	return u.Update(func(s *VideoTranscodeJobUpsert) {
+		s.UpdateFailureMessage()
+	})
+}
+
+// ClearFailureMessage clears the value of the "failure_message" field.
+func (u *VideoTranscodeJobUpsertOne) ClearFailureMessage() *VideoTranscodeJobUpsertOne {
+	return u.Update(func(s *VideoTranscodeJobUpsert) {
+		s.ClearFailureMessage()
+	})
+}
+
+// SetDurationMs sets the "duration_ms" field.
+func (u *VideoTranscodeJobUpsertOne) SetDurationMs(v int) *VideoTranscodeJobUpsertOne {
+	return u.Update(func(s *VideoTranscodeJobUpsert) {
+		s.SetDurationMs(v)
+	})
+}
+
+// AddDurationMs adds v to the "duration_ms" field.
+func (u *VideoTranscodeJobUpsertOne) AddDurationMs(v int) *VideoTranscodeJobUpsertOne {
+	return u.Update(func(s *VideoTranscodeJobUpsert) {
+		s.AddDurationMs(v)
+	})
+}
+
+// UpdateDurationMs sets the "duration_ms" field to the value that was provided on create.
+func (u *VideoTranscodeJobUpsertOne) UpdateDurationMs() *VideoTranscodeJobUpsertOne {
+	return u.Update(func(s *VideoTranscodeJobUpsert) {
+		s.UpdateDurationMs()
+	})
+}
+
+// ClearDurationMs clears the value of the "duration_ms" field.
+func (u *VideoTranscodeJobUpsertOne) ClearDurationMs() *VideoTranscodeJobUpsertOne {
+	return u.Update(func(s *VideoTranscodeJobUpsert) {
+		s.ClearDurationMs()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *VideoTranscodeJobUpsertOne) SetUpdatedAt(v time.Time) *VideoTranscodeJobUpsertOne {
+	return u.Update(func(s *VideoTranscodeJobUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *VideoTranscodeJobUpsertOne) UpdateUpdatedAt() *VideoTranscodeJobUpsertOne {
+	return u.Update(func(s *VideoTranscodeJobUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// SetCompletedAt sets the "completed_at" field.
+func (u *VideoTranscodeJobUpsertOne) SetCompletedAt(v time.Time) *VideoTranscodeJobUpsertOne {
+	return u.Update(func(s *VideoTranscodeJobUpsert) {
+		s.SetCompletedAt(v)
+	})
+}
+
+// UpdateCompletedAt sets the "completed_at" field to the value that was provided on create.
+func (u *VideoTranscodeJobUpsertOne) UpdateCompletedAt() *VideoTranscodeJobUpsertOne {
+	return u.Update(func(s *VideoTranscodeJobUpsert) {
+		s.UpdateCompletedAt()
+	})
+}
+
+// ClearCompletedAt clears the value of the "completed_at" field.
+func (u *VideoTranscodeJobUpsertOne) ClearCompletedAt() *VideoTranscodeJobUpsertOne {
+	return u.Update(func(s *VideoTranscodeJobUpsert) {
+		s.ClearCompletedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *VideoTranscodeJobUpsertOne) Exec(ctx context.Context) error {
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for VideoTranscodeJobCreate.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *VideoTranscodeJobUpsertOne) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// Exec executes the UPSERT query and returns the inserted/updated ID.
+func (u *VideoTranscodeJobUpsertOne) ID(ctx context.Context) (id string, err error) {
+	if u.create.driver.Dialect() == dialect.MySQL {
+		// In case of "ON CONFLICT", there is no way to get back non-numeric ID
+		// fields from the database since MySQL does not support the RETURNING clause.
+		return id, errors.New("ent: VideoTranscodeJobUpsertOne.ID is not supported by MySQL driver. Use VideoTranscodeJobUpsertOne.Exec instead")
+	}
+	node, err := u.create.Save(ctx)
+	if err != nil {
+		return id, err
+	}
+	return node.ID, nil
+}
+
+// IDX is like ID, but panics if an error occurs.
+func (u *VideoTranscodeJobUpsertOne) IDX(ctx context.Context) string {
+	id, err := u.ID(ctx)
+	if err != nil {
+		panic(err)
+	}
+	return id
+}
+
 // VideoTranscodeJobCreateBulk is the builder for creating many VideoTranscodeJob entities in bulk.
 type VideoTranscodeJobCreateBulk struct {
 	config
 	err      error
 	builders []*VideoTranscodeJobCreate
+	conflict []sql.ConflictOption
 }
 
 // Save creates the VideoTranscodeJob entities in the database.
@@ -359,6 +783,7 @@ func (_c *VideoTranscodeJobCreateBulk) Save(ctx context.Context) ([]*VideoTransc
 					_, err = mutators[i+1].Mutate(root, _c.builders[i+1].mutation)
 				} else {
 					spec := &sqlgraph.BatchCreateSpec{Nodes: specs}
+					spec.OnConflict = _c.conflict
 					// Invoke the actual operation on the latest mutation in the chain.
 					if err = sqlgraph.BatchCreate(ctx, _c.driver, spec); err != nil {
 						if sqlgraph.IsConstraintError(err) {
@@ -405,6 +830,275 @@ func (_c *VideoTranscodeJobCreateBulk) Exec(ctx context.Context) error {
 // ExecX is like Exec, but panics if an error occurs.
 func (_c *VideoTranscodeJobCreateBulk) ExecX(ctx context.Context) {
 	if err := _c.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.VideoTranscodeJob.CreateBulk(builders...).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.VideoTranscodeJobUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *VideoTranscodeJobCreateBulk) OnConflict(opts ...sql.ConflictOption) *VideoTranscodeJobUpsertBulk {
+	_c.conflict = opts
+	return &VideoTranscodeJobUpsertBulk{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.VideoTranscodeJob.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *VideoTranscodeJobCreateBulk) OnConflictColumns(columns ...string) *VideoTranscodeJobUpsertBulk {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &VideoTranscodeJobUpsertBulk{
+		create: _c,
+	}
+}
+
+// VideoTranscodeJobUpsertBulk is the builder for "upsert"-ing
+// a bulk of VideoTranscodeJob nodes.
+type VideoTranscodeJobUpsertBulk struct {
+	create *VideoTranscodeJobCreateBulk
+}
+
+// UpdateNewValues updates the mutable fields using the new values that
+// were set on create. Using this option is equivalent to using:
+//
+//	client.VideoTranscodeJob.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(videotranscodejob.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *VideoTranscodeJobUpsertBulk) UpdateNewValues() *VideoTranscodeJobUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		for _, b := range u.create.builders {
+			if _, exists := b.mutation.ID(); exists {
+				s.SetIgnore(videotranscodejob.FieldID)
+			}
+			if _, exists := b.mutation.OrganizationID(); exists {
+				s.SetIgnore(videotranscodejob.FieldOrganizationID)
+			}
+			if _, exists := b.mutation.SourceAssetID(); exists {
+				s.SetIgnore(videotranscodejob.FieldSourceAssetID)
+			}
+			if _, exists := b.mutation.ProfileHash(); exists {
+				s.SetIgnore(videotranscodejob.FieldProfileHash)
+			}
+			if _, exists := b.mutation.ProfileName(); exists {
+				s.SetIgnore(videotranscodejob.FieldProfileName)
+			}
+			if _, exists := b.mutation.CreatedAt(); exists {
+				s.SetIgnore(videotranscodejob.FieldCreatedAt)
+			}
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.VideoTranscodeJob.Create().
+//		OnConflict(sql.ResolveWithIgnore()).
+//		Exec(ctx)
+func (u *VideoTranscodeJobUpsertBulk) Ignore() *VideoTranscodeJobUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *VideoTranscodeJobUpsertBulk) DoNothing() *VideoTranscodeJobUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the VideoTranscodeJobCreateBulk.OnConflict
+// documentation for more info.
+func (u *VideoTranscodeJobUpsertBulk) Update(set func(*VideoTranscodeJobUpsert)) *VideoTranscodeJobUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&VideoTranscodeJobUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetStatus sets the "status" field.
+func (u *VideoTranscodeJobUpsertBulk) SetStatus(v videotranscodejob.Status) *VideoTranscodeJobUpsertBulk {
+	return u.Update(func(s *VideoTranscodeJobUpsert) {
+		s.SetStatus(v)
+	})
+}
+
+// UpdateStatus sets the "status" field to the value that was provided on create.
+func (u *VideoTranscodeJobUpsertBulk) UpdateStatus() *VideoTranscodeJobUpsertBulk {
+	return u.Update(func(s *VideoTranscodeJobUpsert) {
+		s.UpdateStatus()
+	})
+}
+
+// SetOutputAssetID sets the "output_asset_id" field.
+func (u *VideoTranscodeJobUpsertBulk) SetOutputAssetID(v string) *VideoTranscodeJobUpsertBulk {
+	return u.Update(func(s *VideoTranscodeJobUpsert) {
+		s.SetOutputAssetID(v)
+	})
+}
+
+// UpdateOutputAssetID sets the "output_asset_id" field to the value that was provided on create.
+func (u *VideoTranscodeJobUpsertBulk) UpdateOutputAssetID() *VideoTranscodeJobUpsertBulk {
+	return u.Update(func(s *VideoTranscodeJobUpsert) {
+		s.UpdateOutputAssetID()
+	})
+}
+
+// ClearOutputAssetID clears the value of the "output_asset_id" field.
+func (u *VideoTranscodeJobUpsertBulk) ClearOutputAssetID() *VideoTranscodeJobUpsertBulk {
+	return u.Update(func(s *VideoTranscodeJobUpsert) {
+		s.ClearOutputAssetID()
+	})
+}
+
+// SetFailureCode sets the "failure_code" field.
+func (u *VideoTranscodeJobUpsertBulk) SetFailureCode(v string) *VideoTranscodeJobUpsertBulk {
+	return u.Update(func(s *VideoTranscodeJobUpsert) {
+		s.SetFailureCode(v)
+	})
+}
+
+// UpdateFailureCode sets the "failure_code" field to the value that was provided on create.
+func (u *VideoTranscodeJobUpsertBulk) UpdateFailureCode() *VideoTranscodeJobUpsertBulk {
+	return u.Update(func(s *VideoTranscodeJobUpsert) {
+		s.UpdateFailureCode()
+	})
+}
+
+// ClearFailureCode clears the value of the "failure_code" field.
+func (u *VideoTranscodeJobUpsertBulk) ClearFailureCode() *VideoTranscodeJobUpsertBulk {
+	return u.Update(func(s *VideoTranscodeJobUpsert) {
+		s.ClearFailureCode()
+	})
+}
+
+// SetFailureMessage sets the "failure_message" field.
+func (u *VideoTranscodeJobUpsertBulk) SetFailureMessage(v string) *VideoTranscodeJobUpsertBulk {
+	return u.Update(func(s *VideoTranscodeJobUpsert) {
+		s.SetFailureMessage(v)
+	})
+}
+
+// UpdateFailureMessage sets the "failure_message" field to the value that was provided on create.
+func (u *VideoTranscodeJobUpsertBulk) UpdateFailureMessage() *VideoTranscodeJobUpsertBulk {
+	return u.Update(func(s *VideoTranscodeJobUpsert) {
+		s.UpdateFailureMessage()
+	})
+}
+
+// ClearFailureMessage clears the value of the "failure_message" field.
+func (u *VideoTranscodeJobUpsertBulk) ClearFailureMessage() *VideoTranscodeJobUpsertBulk {
+	return u.Update(func(s *VideoTranscodeJobUpsert) {
+		s.ClearFailureMessage()
+	})
+}
+
+// SetDurationMs sets the "duration_ms" field.
+func (u *VideoTranscodeJobUpsertBulk) SetDurationMs(v int) *VideoTranscodeJobUpsertBulk {
+	return u.Update(func(s *VideoTranscodeJobUpsert) {
+		s.SetDurationMs(v)
+	})
+}
+
+// AddDurationMs adds v to the "duration_ms" field.
+func (u *VideoTranscodeJobUpsertBulk) AddDurationMs(v int) *VideoTranscodeJobUpsertBulk {
+	return u.Update(func(s *VideoTranscodeJobUpsert) {
+		s.AddDurationMs(v)
+	})
+}
+
+// UpdateDurationMs sets the "duration_ms" field to the value that was provided on create.
+func (u *VideoTranscodeJobUpsertBulk) UpdateDurationMs() *VideoTranscodeJobUpsertBulk {
+	return u.Update(func(s *VideoTranscodeJobUpsert) {
+		s.UpdateDurationMs()
+	})
+}
+
+// ClearDurationMs clears the value of the "duration_ms" field.
+func (u *VideoTranscodeJobUpsertBulk) ClearDurationMs() *VideoTranscodeJobUpsertBulk {
+	return u.Update(func(s *VideoTranscodeJobUpsert) {
+		s.ClearDurationMs()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *VideoTranscodeJobUpsertBulk) SetUpdatedAt(v time.Time) *VideoTranscodeJobUpsertBulk {
+	return u.Update(func(s *VideoTranscodeJobUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *VideoTranscodeJobUpsertBulk) UpdateUpdatedAt() *VideoTranscodeJobUpsertBulk {
+	return u.Update(func(s *VideoTranscodeJobUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// SetCompletedAt sets the "completed_at" field.
+func (u *VideoTranscodeJobUpsertBulk) SetCompletedAt(v time.Time) *VideoTranscodeJobUpsertBulk {
+	return u.Update(func(s *VideoTranscodeJobUpsert) {
+		s.SetCompletedAt(v)
+	})
+}
+
+// UpdateCompletedAt sets the "completed_at" field to the value that was provided on create.
+func (u *VideoTranscodeJobUpsertBulk) UpdateCompletedAt() *VideoTranscodeJobUpsertBulk {
+	return u.Update(func(s *VideoTranscodeJobUpsert) {
+		s.UpdateCompletedAt()
+	})
+}
+
+// ClearCompletedAt clears the value of the "completed_at" field.
+func (u *VideoTranscodeJobUpsertBulk) ClearCompletedAt() *VideoTranscodeJobUpsertBulk {
+	return u.Update(func(s *VideoTranscodeJobUpsert) {
+		s.ClearCompletedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *VideoTranscodeJobUpsertBulk) Exec(ctx context.Context) error {
+	if u.create.err != nil {
+		return u.create.err
+	}
+	for i, b := range u.create.builders {
+		if len(b.conflict) != 0 {
+			return fmt.Errorf("ent: OnConflict was set for builder %d. Set it on the VideoTranscodeJobCreateBulk instead", i)
+		}
+	}
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for VideoTranscodeJobCreateBulk.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *VideoTranscodeJobUpsertBulk) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
 		panic(err)
 	}
 }

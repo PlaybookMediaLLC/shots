@@ -20,6 +20,7 @@ type SlackDesignInput struct {
 
 // SlackAvailable reports backend setup without exposing credentials.
 func (c *Configuration) SlackAvailable(ctx context.Context, actor Actor) (bool, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.AuthorizeRead(ctx, actor); err != nil {
 		return false, err
 	}
@@ -28,6 +29,7 @@ func (c *Configuration) SlackAvailable(ctx context.Context, actor Actor) (bool, 
 
 // SlackDesignChannels follows every provider cursor, including empty pages.
 func (c *Configuration) SlackDesignChannels(ctx context.Context, actor Actor, id string) ([]notifications.SlackChannel, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeRoles(ctx, actor, integrationUseRoles...); err != nil {
 		return nil, err
 	}
@@ -56,6 +58,7 @@ func (c *Configuration) SlackDesignChannels(ctx context.Context, actor Actor, id
 
 // DeliverSlackDesign reauthorizes the asset and live share link before uploading it.
 func (c *Configuration) DeliverSlackDesign(ctx context.Context, actor Actor, id string, input SlackDesignInput) error {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeRoles(ctx, actor, integrationUseRoles...); err != nil {
 		return err
 	}

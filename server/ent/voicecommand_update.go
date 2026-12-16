@@ -19,8 +19,9 @@ import (
 // VoiceCommandUpdate is the builder for updating VoiceCommand entities.
 type VoiceCommandUpdate struct {
 	config
-	hooks    []Hook
-	mutation *VoiceCommandMutation
+	hooks     []Hook
+	mutation  *VoiceCommandMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the VoiceCommandUpdate builder.
@@ -403,7 +404,9 @@ func (_u *VoiceCommandUpdate) Mutation() *VoiceCommandMutation {
 
 // Save executes the query and returns the number of nodes affected by the update operation.
 func (_u *VoiceCommandUpdate) Save(ctx context.Context) (int, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return 0, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -430,11 +433,15 @@ func (_u *VoiceCommandUpdate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *VoiceCommandUpdate) defaults() {
+func (_u *VoiceCommandUpdate) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if voicecommand.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized voicecommand.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := voicecommand.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -460,6 +467,12 @@ func (_u *VoiceCommandUpdate) check() error {
 		}
 	}
 	return nil
+}
+
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *VoiceCommandUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *VoiceCommandUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
 }
 
 func (_u *VoiceCommandUpdate) sqlSave(ctx context.Context) (_node int, err error) {
@@ -589,6 +602,7 @@ func (_u *VoiceCommandUpdate) sqlSave(ctx context.Context) (_node int, err error
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(voicecommand.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{voicecommand.Label}
@@ -604,9 +618,10 @@ func (_u *VoiceCommandUpdate) sqlSave(ctx context.Context) (_node int, err error
 // VoiceCommandUpdateOne is the builder for updating a single VoiceCommand entity.
 type VoiceCommandUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *VoiceCommandMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *VoiceCommandMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // SetTranscriptRevisionID sets the "transcript_revision_id" field.
@@ -996,7 +1011,9 @@ func (_u *VoiceCommandUpdateOne) Select(field string, fields ...string) *VoiceCo
 
 // Save executes the query and returns the updated VoiceCommand entity.
 func (_u *VoiceCommandUpdateOne) Save(ctx context.Context) (*VoiceCommand, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -1023,11 +1040,15 @@ func (_u *VoiceCommandUpdateOne) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *VoiceCommandUpdateOne) defaults() {
+func (_u *VoiceCommandUpdateOne) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if voicecommand.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized voicecommand.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := voicecommand.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -1053,6 +1074,12 @@ func (_u *VoiceCommandUpdateOne) check() error {
 		}
 	}
 	return nil
+}
+
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *VoiceCommandUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *VoiceCommandUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
 }
 
 func (_u *VoiceCommandUpdateOne) sqlSave(ctx context.Context) (_node *VoiceCommand, err error) {
@@ -1199,6 +1226,7 @@ func (_u *VoiceCommandUpdateOne) sqlSave(ctx context.Context) (_node *VoiceComma
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(voicecommand.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &VoiceCommand{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

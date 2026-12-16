@@ -4,11 +4,11 @@ import { KeyIcon as KeyRound } from '@phosphor-icons/react/dist/ssr/Key'
 import { type FormEvent, useState } from 'react'
 import { z } from 'zod'
 import { Button } from '@/components/ui/button'
+import { parseSsoRedirectUrl } from '@/lib/auth/sso-url'
 import { getAuthErrorMessage } from './error-message'
 import { AuthField, FormAlert, SubmitButton } from './fields'
 
 const ssoSignInSchema = z.object({ email: z.string().trim().email('Enter a valid work email.') })
-const ssoRedirectSchema = z.object({ url: z.string().url() })
 
 type SsoSignInFormProps = { callbackURL: string }
 
@@ -40,7 +40,7 @@ export function SsoSignInForm({ callbackURL }: SsoSignInFormProps) {
       if (!response.ok) {
         throw new Error('SSO sign-in is unavailable. Check your work email address.')
       }
-      window.location.assign(ssoRedirectSchema.parse(body).url)
+      window.location.assign(parseSsoRedirectUrl(body))
     } catch (requestError) {
       setError(getAuthErrorMessage(requestError, 'SSO sign-in failed. Please try again.'))
       setIsSubmitting(false)

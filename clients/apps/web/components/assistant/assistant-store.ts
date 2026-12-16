@@ -177,6 +177,15 @@ export function updateAssistantActivity(id: number, status: 'running' | 'done' |
   }))
 }
 
+/** Update a completed assistant entry's text in place (e.g. to persist OpenUI form/checklist state). */
+export function updateAssistantEntryText(id: number, text: string) {
+  useAssistantStore.setState((state) => ({
+    entries: state.entries.map((entry) =>
+      entry.id === id && entry.kind === 'assistant' ? { ...entry, text } : entry
+    ),
+  }))
+}
+
 /** Start a fresh conversation for `abilityId`. */
 export function startAssistantOver(abilityId: string | null) {
   useAssistantStore.setState({

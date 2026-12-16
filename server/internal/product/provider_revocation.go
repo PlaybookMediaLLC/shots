@@ -20,6 +20,7 @@ import (
 // provider go too. Published posts and their receipts stay with the workspace
 // that made them.
 func (c *Configuration) RevokeProviderConnections(ctx context.Context, integrationIDs []string, confirmationCode string) ([]string, error) {
+	ctx = withSystemViewer(ctx, "webhook:provider-revocation")
 	if len(integrationIDs) == 0 {
 		return nil, nil
 	}

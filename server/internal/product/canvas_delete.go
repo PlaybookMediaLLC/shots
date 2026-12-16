@@ -12,12 +12,14 @@ import (
 // DeleteCanvas removes this workspace's canvas and versions atomically. Campaign
 // deliveries are independent snapshots and remain available after deletion.
 func (c *Configuration) DeleteCanvas(ctx context.Context, actor Actor, id string) error {
+	ctx = ensureActorViewer(ctx, actor)
 	return c.deleteCreativeSetOfKind(ctx, actor, id, platformcreativeset.KindCanvas)
 }
 
 // DeleteStoreProject removes this workspace's copy of a store screenshot project
 // and its versions; the browsers that made it keep their own copies.
 func (c *Configuration) DeleteStoreProject(ctx context.Context, actor Actor, id string) error {
+	ctx = ensureActorViewer(ctx, actor)
 	return c.deleteCreativeSetOfKind(ctx, actor, id, platformcreativeset.KindStore)
 }
 

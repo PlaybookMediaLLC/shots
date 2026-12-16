@@ -20,8 +20,9 @@ import (
 // EnrichmentRecordUpdate is the builder for updating EnrichmentRecord entities.
 type EnrichmentRecordUpdate struct {
 	config
-	hooks    []Hook
-	mutation *EnrichmentRecordMutation
+	hooks     []Hook
+	mutation  *EnrichmentRecordMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the EnrichmentRecordUpdate builder.
@@ -145,7 +146,9 @@ func (_u *EnrichmentRecordUpdate) Mutation() *EnrichmentRecordMutation {
 
 // Save executes the query and returns the number of nodes affected by the update operation.
 func (_u *EnrichmentRecordUpdate) Save(ctx context.Context) (int, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return 0, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -172,11 +175,21 @@ func (_u *EnrichmentRecordUpdate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *EnrichmentRecordUpdate) defaults() {
+func (_u *EnrichmentRecordUpdate) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if enrichmentrecord.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized enrichmentrecord.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := enrichmentrecord.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
+}
+
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *EnrichmentRecordUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *EnrichmentRecordUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
 }
 
 func (_u *EnrichmentRecordUpdate) sqlSave(ctx context.Context) (_node int, err error) {
@@ -223,6 +236,7 @@ func (_u *EnrichmentRecordUpdate) sqlSave(ctx context.Context) (_node int, err e
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(enrichmentrecord.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{enrichmentrecord.Label}
@@ -238,9 +252,10 @@ func (_u *EnrichmentRecordUpdate) sqlSave(ctx context.Context) (_node int, err e
 // EnrichmentRecordUpdateOne is the builder for updating a single EnrichmentRecord entity.
 type EnrichmentRecordUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *EnrichmentRecordMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *EnrichmentRecordMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // SetValue sets the "value" field.
@@ -371,7 +386,9 @@ func (_u *EnrichmentRecordUpdateOne) Select(field string, fields ...string) *Enr
 
 // Save executes the query and returns the updated EnrichmentRecord entity.
 func (_u *EnrichmentRecordUpdateOne) Save(ctx context.Context) (*EnrichmentRecord, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -398,11 +415,21 @@ func (_u *EnrichmentRecordUpdateOne) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *EnrichmentRecordUpdateOne) defaults() {
+func (_u *EnrichmentRecordUpdateOne) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if enrichmentrecord.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized enrichmentrecord.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := enrichmentrecord.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
+}
+
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *EnrichmentRecordUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *EnrichmentRecordUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
 }
 
 func (_u *EnrichmentRecordUpdateOne) sqlSave(ctx context.Context) (_node *EnrichmentRecord, err error) {
@@ -466,6 +493,7 @@ func (_u *EnrichmentRecordUpdateOne) sqlSave(ctx context.Context) (_node *Enrich
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(enrichmentrecord.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &EnrichmentRecord{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

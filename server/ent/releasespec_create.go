@@ -9,6 +9,8 @@ import (
 	"fmt"
 	"time"
 
+	"entgo.io/ent/dialect"
+	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/releasespec"
@@ -19,6 +21,7 @@ type ReleaseSpecCreate struct {
 	config
 	mutation *ReleaseSpecMutation
 	hooks    []Hook
+	conflict []sql.ConflictOption
 }
 
 // SetOrganizationID sets the "organization_id" field.
@@ -168,7 +171,9 @@ func (_c *ReleaseSpecCreate) Mutation() *ReleaseSpecMutation {
 
 // Save creates the ReleaseSpec in the database.
 func (_c *ReleaseSpecCreate) Save(ctx context.Context) (*ReleaseSpec, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -195,7 +200,7 @@ func (_c *ReleaseSpecCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *ReleaseSpecCreate) defaults() {
+func (_c *ReleaseSpecCreate) defaults() error {
 	if _, ok := _c.mutation.Status(); !ok {
 		v := releasespec.DefaultStatus
 		_c.mutation.SetStatus(v)
@@ -205,9 +210,13 @@ func (_c *ReleaseSpecCreate) defaults() {
 		_c.mutation.SetSources(v)
 	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if releasespec.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized releasespec.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := releasespec.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -272,6 +281,7 @@ func (_c *ReleaseSpecCreate) createSpec() (*ReleaseSpec, *sqlgraph.CreateSpec) {
 		_node = &ReleaseSpec{config: _c.config}
 		_spec = sqlgraph.NewCreateSpec(releasespec.Table, sqlgraph.NewFieldSpec(releasespec.FieldID, field.TypeString))
 	)
+	_spec.OnConflict = _c.conflict
 	if id, ok := _c.mutation.ID(); ok {
 		_node.ID = id
 		_spec.ID.Value = id
@@ -331,11 +341,458 @@ func (_c *ReleaseSpecCreate) createSpec() (*ReleaseSpec, *sqlgraph.CreateSpec) {
 	return _node, _spec
 }
 
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.ReleaseSpec.Create().
+//		SetOrganizationID(v).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.ReleaseSpecUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *ReleaseSpecCreate) OnConflict(opts ...sql.ConflictOption) *ReleaseSpecUpsertOne {
+	_c.conflict = opts
+	return &ReleaseSpecUpsertOne{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.ReleaseSpec.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *ReleaseSpecCreate) OnConflictColumns(columns ...string) *ReleaseSpecUpsertOne {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &ReleaseSpecUpsertOne{
+		create: _c,
+	}
+}
+
+type (
+	// ReleaseSpecUpsertOne is the builder for "upsert"-ing
+	//  one ReleaseSpec node.
+	ReleaseSpecUpsertOne struct {
+		create *ReleaseSpecCreate
+	}
+
+	// ReleaseSpecUpsert is the "OnConflict" setter.
+	ReleaseSpecUpsert struct {
+		*sql.UpdateSet
+	}
+)
+
+// SetStatus sets the "status" field.
+func (u *ReleaseSpecUpsert) SetStatus(v releasespec.Status) *ReleaseSpecUpsert {
+	u.Set(releasespec.FieldStatus, v)
+	return u
+}
+
+// UpdateStatus sets the "status" field to the value that was provided on create.
+func (u *ReleaseSpecUpsert) UpdateStatus() *ReleaseSpecUpsert {
+	u.SetExcluded(releasespec.FieldStatus)
+	return u
+}
+
+// SetOrigin sets the "origin" field.
+func (u *ReleaseSpecUpsert) SetOrigin(v string) *ReleaseSpecUpsert {
+	u.Set(releasespec.FieldOrigin, v)
+	return u
+}
+
+// UpdateOrigin sets the "origin" field to the value that was provided on create.
+func (u *ReleaseSpecUpsert) UpdateOrigin() *ReleaseSpecUpsert {
+	u.SetExcluded(releasespec.FieldOrigin)
+	return u
+}
+
+// SetContent sets the "content" field.
+func (u *ReleaseSpecUpsert) SetContent(v json.RawMessage) *ReleaseSpecUpsert {
+	u.Set(releasespec.FieldContent, v)
+	return u
+}
+
+// UpdateContent sets the "content" field to the value that was provided on create.
+func (u *ReleaseSpecUpsert) UpdateContent() *ReleaseSpecUpsert {
+	u.SetExcluded(releasespec.FieldContent)
+	return u
+}
+
+// SetSources sets the "sources" field.
+func (u *ReleaseSpecUpsert) SetSources(v json.RawMessage) *ReleaseSpecUpsert {
+	u.Set(releasespec.FieldSources, v)
+	return u
+}
+
+// UpdateSources sets the "sources" field to the value that was provided on create.
+func (u *ReleaseSpecUpsert) UpdateSources() *ReleaseSpecUpsert {
+	u.SetExcluded(releasespec.FieldSources)
+	return u
+}
+
+// SetChangeSummary sets the "change_summary" field.
+func (u *ReleaseSpecUpsert) SetChangeSummary(v string) *ReleaseSpecUpsert {
+	u.Set(releasespec.FieldChangeSummary, v)
+	return u
+}
+
+// UpdateChangeSummary sets the "change_summary" field to the value that was provided on create.
+func (u *ReleaseSpecUpsert) UpdateChangeSummary() *ReleaseSpecUpsert {
+	u.SetExcluded(releasespec.FieldChangeSummary)
+	return u
+}
+
+// ClearChangeSummary clears the value of the "change_summary" field.
+func (u *ReleaseSpecUpsert) ClearChangeSummary() *ReleaseSpecUpsert {
+	u.SetNull(releasespec.FieldChangeSummary)
+	return u
+}
+
+// SetModelID sets the "model_id" field.
+func (u *ReleaseSpecUpsert) SetModelID(v string) *ReleaseSpecUpsert {
+	u.Set(releasespec.FieldModelID, v)
+	return u
+}
+
+// UpdateModelID sets the "model_id" field to the value that was provided on create.
+func (u *ReleaseSpecUpsert) UpdateModelID() *ReleaseSpecUpsert {
+	u.SetExcluded(releasespec.FieldModelID)
+	return u
+}
+
+// ClearModelID clears the value of the "model_id" field.
+func (u *ReleaseSpecUpsert) ClearModelID() *ReleaseSpecUpsert {
+	u.SetNull(releasespec.FieldModelID)
+	return u
+}
+
+// SetCreatedByUserID sets the "created_by_user_id" field.
+func (u *ReleaseSpecUpsert) SetCreatedByUserID(v string) *ReleaseSpecUpsert {
+	u.Set(releasespec.FieldCreatedByUserID, v)
+	return u
+}
+
+// UpdateCreatedByUserID sets the "created_by_user_id" field to the value that was provided on create.
+func (u *ReleaseSpecUpsert) UpdateCreatedByUserID() *ReleaseSpecUpsert {
+	u.SetExcluded(releasespec.FieldCreatedByUserID)
+	return u
+}
+
+// ClearCreatedByUserID clears the value of the "created_by_user_id" field.
+func (u *ReleaseSpecUpsert) ClearCreatedByUserID() *ReleaseSpecUpsert {
+	u.SetNull(releasespec.FieldCreatedByUserID)
+	return u
+}
+
+// SetApprovedByUserID sets the "approved_by_user_id" field.
+func (u *ReleaseSpecUpsert) SetApprovedByUserID(v string) *ReleaseSpecUpsert {
+	u.Set(releasespec.FieldApprovedByUserID, v)
+	return u
+}
+
+// UpdateApprovedByUserID sets the "approved_by_user_id" field to the value that was provided on create.
+func (u *ReleaseSpecUpsert) UpdateApprovedByUserID() *ReleaseSpecUpsert {
+	u.SetExcluded(releasespec.FieldApprovedByUserID)
+	return u
+}
+
+// ClearApprovedByUserID clears the value of the "approved_by_user_id" field.
+func (u *ReleaseSpecUpsert) ClearApprovedByUserID() *ReleaseSpecUpsert {
+	u.SetNull(releasespec.FieldApprovedByUserID)
+	return u
+}
+
+// SetApprovedAt sets the "approved_at" field.
+func (u *ReleaseSpecUpsert) SetApprovedAt(v time.Time) *ReleaseSpecUpsert {
+	u.Set(releasespec.FieldApprovedAt, v)
+	return u
+}
+
+// UpdateApprovedAt sets the "approved_at" field to the value that was provided on create.
+func (u *ReleaseSpecUpsert) UpdateApprovedAt() *ReleaseSpecUpsert {
+	u.SetExcluded(releasespec.FieldApprovedAt)
+	return u
+}
+
+// ClearApprovedAt clears the value of the "approved_at" field.
+func (u *ReleaseSpecUpsert) ClearApprovedAt() *ReleaseSpecUpsert {
+	u.SetNull(releasespec.FieldApprovedAt)
+	return u
+}
+
+// UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
+// Using this option is equivalent to using:
+//
+//	client.ReleaseSpec.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(releasespec.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *ReleaseSpecUpsertOne) UpdateNewValues() *ReleaseSpecUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		if _, exists := u.create.mutation.ID(); exists {
+			s.SetIgnore(releasespec.FieldID)
+		}
+		if _, exists := u.create.mutation.OrganizationID(); exists {
+			s.SetIgnore(releasespec.FieldOrganizationID)
+		}
+		if _, exists := u.create.mutation.ReleaseID(); exists {
+			s.SetIgnore(releasespec.FieldReleaseID)
+		}
+		if _, exists := u.create.mutation.Version(); exists {
+			s.SetIgnore(releasespec.FieldVersion)
+		}
+		if _, exists := u.create.mutation.CreatedAt(); exists {
+			s.SetIgnore(releasespec.FieldCreatedAt)
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.ReleaseSpec.Create().
+//	    OnConflict(sql.ResolveWithIgnore()).
+//	    Exec(ctx)
+func (u *ReleaseSpecUpsertOne) Ignore() *ReleaseSpecUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *ReleaseSpecUpsertOne) DoNothing() *ReleaseSpecUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the ReleaseSpecCreate.OnConflict
+// documentation for more info.
+func (u *ReleaseSpecUpsertOne) Update(set func(*ReleaseSpecUpsert)) *ReleaseSpecUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&ReleaseSpecUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetStatus sets the "status" field.
+func (u *ReleaseSpecUpsertOne) SetStatus(v releasespec.Status) *ReleaseSpecUpsertOne {
+	return u.Update(func(s *ReleaseSpecUpsert) {
+		s.SetStatus(v)
+	})
+}
+
+// UpdateStatus sets the "status" field to the value that was provided on create.
+func (u *ReleaseSpecUpsertOne) UpdateStatus() *ReleaseSpecUpsertOne {
+	return u.Update(func(s *ReleaseSpecUpsert) {
+		s.UpdateStatus()
+	})
+}
+
+// SetOrigin sets the "origin" field.
+func (u *ReleaseSpecUpsertOne) SetOrigin(v string) *ReleaseSpecUpsertOne {
+	return u.Update(func(s *ReleaseSpecUpsert) {
+		s.SetOrigin(v)
+	})
+}
+
+// UpdateOrigin sets the "origin" field to the value that was provided on create.
+func (u *ReleaseSpecUpsertOne) UpdateOrigin() *ReleaseSpecUpsertOne {
+	return u.Update(func(s *ReleaseSpecUpsert) {
+		s.UpdateOrigin()
+	})
+}
+
+// SetContent sets the "content" field.
+func (u *ReleaseSpecUpsertOne) SetContent(v json.RawMessage) *ReleaseSpecUpsertOne {
+	return u.Update(func(s *ReleaseSpecUpsert) {
+		s.SetContent(v)
+	})
+}
+
+// UpdateContent sets the "content" field to the value that was provided on create.
+func (u *ReleaseSpecUpsertOne) UpdateContent() *ReleaseSpecUpsertOne {
+	return u.Update(func(s *ReleaseSpecUpsert) {
+		s.UpdateContent()
+	})
+}
+
+// SetSources sets the "sources" field.
+func (u *ReleaseSpecUpsertOne) SetSources(v json.RawMessage) *ReleaseSpecUpsertOne {
+	return u.Update(func(s *ReleaseSpecUpsert) {
+		s.SetSources(v)
+	})
+}
+
+// UpdateSources sets the "sources" field to the value that was provided on create.
+func (u *ReleaseSpecUpsertOne) UpdateSources() *ReleaseSpecUpsertOne {
+	return u.Update(func(s *ReleaseSpecUpsert) {
+		s.UpdateSources()
+	})
+}
+
+// SetChangeSummary sets the "change_summary" field.
+func (u *ReleaseSpecUpsertOne) SetChangeSummary(v string) *ReleaseSpecUpsertOne {
+	return u.Update(func(s *ReleaseSpecUpsert) {
+		s.SetChangeSummary(v)
+	})
+}
+
+// UpdateChangeSummary sets the "change_summary" field to the value that was provided on create.
+func (u *ReleaseSpecUpsertOne) UpdateChangeSummary() *ReleaseSpecUpsertOne {
+	return u.Update(func(s *ReleaseSpecUpsert) {
+		s.UpdateChangeSummary()
+	})
+}
+
+// ClearChangeSummary clears the value of the "change_summary" field.
+func (u *ReleaseSpecUpsertOne) ClearChangeSummary() *ReleaseSpecUpsertOne {
+	return u.Update(func(s *ReleaseSpecUpsert) {
+		s.ClearChangeSummary()
+	})
+}
+
+// SetModelID sets the "model_id" field.
+func (u *ReleaseSpecUpsertOne) SetModelID(v string) *ReleaseSpecUpsertOne {
+	return u.Update(func(s *ReleaseSpecUpsert) {
+		s.SetModelID(v)
+	})
+}
+
+// UpdateModelID sets the "model_id" field to the value that was provided on create.
+func (u *ReleaseSpecUpsertOne) UpdateModelID() *ReleaseSpecUpsertOne {
+	return u.Update(func(s *ReleaseSpecUpsert) {
+		s.UpdateModelID()
+	})
+}
+
+// ClearModelID clears the value of the "model_id" field.
+func (u *ReleaseSpecUpsertOne) ClearModelID() *ReleaseSpecUpsertOne {
+	return u.Update(func(s *ReleaseSpecUpsert) {
+		s.ClearModelID()
+	})
+}
+
+// SetCreatedByUserID sets the "created_by_user_id" field.
+func (u *ReleaseSpecUpsertOne) SetCreatedByUserID(v string) *ReleaseSpecUpsertOne {
+	return u.Update(func(s *ReleaseSpecUpsert) {
+		s.SetCreatedByUserID(v)
+	})
+}
+
+// UpdateCreatedByUserID sets the "created_by_user_id" field to the value that was provided on create.
+func (u *ReleaseSpecUpsertOne) UpdateCreatedByUserID() *ReleaseSpecUpsertOne {
+	return u.Update(func(s *ReleaseSpecUpsert) {
+		s.UpdateCreatedByUserID()
+	})
+}
+
+// ClearCreatedByUserID clears the value of the "created_by_user_id" field.
+func (u *ReleaseSpecUpsertOne) ClearCreatedByUserID() *ReleaseSpecUpsertOne {
+	return u.Update(func(s *ReleaseSpecUpsert) {
+		s.ClearCreatedByUserID()
+	})
+}
+
+// SetApprovedByUserID sets the "approved_by_user_id" field.
+func (u *ReleaseSpecUpsertOne) SetApprovedByUserID(v string) *ReleaseSpecUpsertOne {
+	return u.Update(func(s *ReleaseSpecUpsert) {
+		s.SetApprovedByUserID(v)
+	})
+}
+
+// UpdateApprovedByUserID sets the "approved_by_user_id" field to the value that was provided on create.
+func (u *ReleaseSpecUpsertOne) UpdateApprovedByUserID() *ReleaseSpecUpsertOne {
+	return u.Update(func(s *ReleaseSpecUpsert) {
+		s.UpdateApprovedByUserID()
+	})
+}
+
+// ClearApprovedByUserID clears the value of the "approved_by_user_id" field.
+func (u *ReleaseSpecUpsertOne) ClearApprovedByUserID() *ReleaseSpecUpsertOne {
+	return u.Update(func(s *ReleaseSpecUpsert) {
+		s.ClearApprovedByUserID()
+	})
+}
+
+// SetApprovedAt sets the "approved_at" field.
+func (u *ReleaseSpecUpsertOne) SetApprovedAt(v time.Time) *ReleaseSpecUpsertOne {
+	return u.Update(func(s *ReleaseSpecUpsert) {
+		s.SetApprovedAt(v)
+	})
+}
+
+// UpdateApprovedAt sets the "approved_at" field to the value that was provided on create.
+func (u *ReleaseSpecUpsertOne) UpdateApprovedAt() *ReleaseSpecUpsertOne {
+	return u.Update(func(s *ReleaseSpecUpsert) {
+		s.UpdateApprovedAt()
+	})
+}
+
+// ClearApprovedAt clears the value of the "approved_at" field.
+func (u *ReleaseSpecUpsertOne) ClearApprovedAt() *ReleaseSpecUpsertOne {
+	return u.Update(func(s *ReleaseSpecUpsert) {
+		s.ClearApprovedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *ReleaseSpecUpsertOne) Exec(ctx context.Context) error {
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for ReleaseSpecCreate.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *ReleaseSpecUpsertOne) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// Exec executes the UPSERT query and returns the inserted/updated ID.
+func (u *ReleaseSpecUpsertOne) ID(ctx context.Context) (id string, err error) {
+	if u.create.driver.Dialect() == dialect.MySQL {
+		// In case of "ON CONFLICT", there is no way to get back non-numeric ID
+		// fields from the database since MySQL does not support the RETURNING clause.
+		return id, errors.New("ent: ReleaseSpecUpsertOne.ID is not supported by MySQL driver. Use ReleaseSpecUpsertOne.Exec instead")
+	}
+	node, err := u.create.Save(ctx)
+	if err != nil {
+		return id, err
+	}
+	return node.ID, nil
+}
+
+// IDX is like ID, but panics if an error occurs.
+func (u *ReleaseSpecUpsertOne) IDX(ctx context.Context) string {
+	id, err := u.ID(ctx)
+	if err != nil {
+		panic(err)
+	}
+	return id
+}
+
 // ReleaseSpecCreateBulk is the builder for creating many ReleaseSpec entities in bulk.
 type ReleaseSpecCreateBulk struct {
 	config
 	err      error
 	builders []*ReleaseSpecCreate
+	conflict []sql.ConflictOption
 }
 
 // Save creates the ReleaseSpec entities in the database.
@@ -365,6 +822,7 @@ func (_c *ReleaseSpecCreateBulk) Save(ctx context.Context) ([]*ReleaseSpec, erro
 					_, err = mutators[i+1].Mutate(root, _c.builders[i+1].mutation)
 				} else {
 					spec := &sqlgraph.BatchCreateSpec{Nodes: specs}
+					spec.OnConflict = _c.conflict
 					// Invoke the actual operation on the latest mutation in the chain.
 					if err = sqlgraph.BatchCreate(ctx, _c.driver, spec); err != nil {
 						if sqlgraph.IsConstraintError(err) {
@@ -411,6 +869,293 @@ func (_c *ReleaseSpecCreateBulk) Exec(ctx context.Context) error {
 // ExecX is like Exec, but panics if an error occurs.
 func (_c *ReleaseSpecCreateBulk) ExecX(ctx context.Context) {
 	if err := _c.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.ReleaseSpec.CreateBulk(builders...).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.ReleaseSpecUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *ReleaseSpecCreateBulk) OnConflict(opts ...sql.ConflictOption) *ReleaseSpecUpsertBulk {
+	_c.conflict = opts
+	return &ReleaseSpecUpsertBulk{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.ReleaseSpec.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *ReleaseSpecCreateBulk) OnConflictColumns(columns ...string) *ReleaseSpecUpsertBulk {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &ReleaseSpecUpsertBulk{
+		create: _c,
+	}
+}
+
+// ReleaseSpecUpsertBulk is the builder for "upsert"-ing
+// a bulk of ReleaseSpec nodes.
+type ReleaseSpecUpsertBulk struct {
+	create *ReleaseSpecCreateBulk
+}
+
+// UpdateNewValues updates the mutable fields using the new values that
+// were set on create. Using this option is equivalent to using:
+//
+//	client.ReleaseSpec.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(releasespec.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *ReleaseSpecUpsertBulk) UpdateNewValues() *ReleaseSpecUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		for _, b := range u.create.builders {
+			if _, exists := b.mutation.ID(); exists {
+				s.SetIgnore(releasespec.FieldID)
+			}
+			if _, exists := b.mutation.OrganizationID(); exists {
+				s.SetIgnore(releasespec.FieldOrganizationID)
+			}
+			if _, exists := b.mutation.ReleaseID(); exists {
+				s.SetIgnore(releasespec.FieldReleaseID)
+			}
+			if _, exists := b.mutation.Version(); exists {
+				s.SetIgnore(releasespec.FieldVersion)
+			}
+			if _, exists := b.mutation.CreatedAt(); exists {
+				s.SetIgnore(releasespec.FieldCreatedAt)
+			}
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.ReleaseSpec.Create().
+//		OnConflict(sql.ResolveWithIgnore()).
+//		Exec(ctx)
+func (u *ReleaseSpecUpsertBulk) Ignore() *ReleaseSpecUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *ReleaseSpecUpsertBulk) DoNothing() *ReleaseSpecUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the ReleaseSpecCreateBulk.OnConflict
+// documentation for more info.
+func (u *ReleaseSpecUpsertBulk) Update(set func(*ReleaseSpecUpsert)) *ReleaseSpecUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&ReleaseSpecUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetStatus sets the "status" field.
+func (u *ReleaseSpecUpsertBulk) SetStatus(v releasespec.Status) *ReleaseSpecUpsertBulk {
+	return u.Update(func(s *ReleaseSpecUpsert) {
+		s.SetStatus(v)
+	})
+}
+
+// UpdateStatus sets the "status" field to the value that was provided on create.
+func (u *ReleaseSpecUpsertBulk) UpdateStatus() *ReleaseSpecUpsertBulk {
+	return u.Update(func(s *ReleaseSpecUpsert) {
+		s.UpdateStatus()
+	})
+}
+
+// SetOrigin sets the "origin" field.
+func (u *ReleaseSpecUpsertBulk) SetOrigin(v string) *ReleaseSpecUpsertBulk {
+	return u.Update(func(s *ReleaseSpecUpsert) {
+		s.SetOrigin(v)
+	})
+}
+
+// UpdateOrigin sets the "origin" field to the value that was provided on create.
+func (u *ReleaseSpecUpsertBulk) UpdateOrigin() *ReleaseSpecUpsertBulk {
+	return u.Update(func(s *ReleaseSpecUpsert) {
+		s.UpdateOrigin()
+	})
+}
+
+// SetContent sets the "content" field.
+func (u *ReleaseSpecUpsertBulk) SetContent(v json.RawMessage) *ReleaseSpecUpsertBulk {
+	return u.Update(func(s *ReleaseSpecUpsert) {
+		s.SetContent(v)
+	})
+}
+
+// UpdateContent sets the "content" field to the value that was provided on create.
+func (u *ReleaseSpecUpsertBulk) UpdateContent() *ReleaseSpecUpsertBulk {
+	return u.Update(func(s *ReleaseSpecUpsert) {
+		s.UpdateContent()
+	})
+}
+
+// SetSources sets the "sources" field.
+func (u *ReleaseSpecUpsertBulk) SetSources(v json.RawMessage) *ReleaseSpecUpsertBulk {
+	return u.Update(func(s *ReleaseSpecUpsert) {
+		s.SetSources(v)
+	})
+}
+
+// UpdateSources sets the "sources" field to the value that was provided on create.
+func (u *ReleaseSpecUpsertBulk) UpdateSources() *ReleaseSpecUpsertBulk {
+	return u.Update(func(s *ReleaseSpecUpsert) {
+		s.UpdateSources()
+	})
+}
+
+// SetChangeSummary sets the "change_summary" field.
+func (u *ReleaseSpecUpsertBulk) SetChangeSummary(v string) *ReleaseSpecUpsertBulk {
+	return u.Update(func(s *ReleaseSpecUpsert) {
+		s.SetChangeSummary(v)
+	})
+}
+
+// UpdateChangeSummary sets the "change_summary" field to the value that was provided on create.
+func (u *ReleaseSpecUpsertBulk) UpdateChangeSummary() *ReleaseSpecUpsertBulk {
+	return u.Update(func(s *ReleaseSpecUpsert) {
+		s.UpdateChangeSummary()
+	})
+}
+
+// ClearChangeSummary clears the value of the "change_summary" field.
+func (u *ReleaseSpecUpsertBulk) ClearChangeSummary() *ReleaseSpecUpsertBulk {
+	return u.Update(func(s *ReleaseSpecUpsert) {
+		s.ClearChangeSummary()
+	})
+}
+
+// SetModelID sets the "model_id" field.
+func (u *ReleaseSpecUpsertBulk) SetModelID(v string) *ReleaseSpecUpsertBulk {
+	return u.Update(func(s *ReleaseSpecUpsert) {
+		s.SetModelID(v)
+	})
+}
+
+// UpdateModelID sets the "model_id" field to the value that was provided on create.
+func (u *ReleaseSpecUpsertBulk) UpdateModelID() *ReleaseSpecUpsertBulk {
+	return u.Update(func(s *ReleaseSpecUpsert) {
+		s.UpdateModelID()
+	})
+}
+
+// ClearModelID clears the value of the "model_id" field.
+func (u *ReleaseSpecUpsertBulk) ClearModelID() *ReleaseSpecUpsertBulk {
+	return u.Update(func(s *ReleaseSpecUpsert) {
+		s.ClearModelID()
+	})
+}
+
+// SetCreatedByUserID sets the "created_by_user_id" field.
+func (u *ReleaseSpecUpsertBulk) SetCreatedByUserID(v string) *ReleaseSpecUpsertBulk {
+	return u.Update(func(s *ReleaseSpecUpsert) {
+		s.SetCreatedByUserID(v)
+	})
+}
+
+// UpdateCreatedByUserID sets the "created_by_user_id" field to the value that was provided on create.
+func (u *ReleaseSpecUpsertBulk) UpdateCreatedByUserID() *ReleaseSpecUpsertBulk {
+	return u.Update(func(s *ReleaseSpecUpsert) {
+		s.UpdateCreatedByUserID()
+	})
+}
+
+// ClearCreatedByUserID clears the value of the "created_by_user_id" field.
+func (u *ReleaseSpecUpsertBulk) ClearCreatedByUserID() *ReleaseSpecUpsertBulk {
+	return u.Update(func(s *ReleaseSpecUpsert) {
+		s.ClearCreatedByUserID()
+	})
+}
+
+// SetApprovedByUserID sets the "approved_by_user_id" field.
+func (u *ReleaseSpecUpsertBulk) SetApprovedByUserID(v string) *ReleaseSpecUpsertBulk {
+	return u.Update(func(s *ReleaseSpecUpsert) {
+		s.SetApprovedByUserID(v)
+	})
+}
+
+// UpdateApprovedByUserID sets the "approved_by_user_id" field to the value that was provided on create.
+func (u *ReleaseSpecUpsertBulk) UpdateApprovedByUserID() *ReleaseSpecUpsertBulk {
+	return u.Update(func(s *ReleaseSpecUpsert) {
+		s.UpdateApprovedByUserID()
+	})
+}
+
+// ClearApprovedByUserID clears the value of the "approved_by_user_id" field.
+func (u *ReleaseSpecUpsertBulk) ClearApprovedByUserID() *ReleaseSpecUpsertBulk {
+	return u.Update(func(s *ReleaseSpecUpsert) {
+		s.ClearApprovedByUserID()
+	})
+}
+
+// SetApprovedAt sets the "approved_at" field.
+func (u *ReleaseSpecUpsertBulk) SetApprovedAt(v time.Time) *ReleaseSpecUpsertBulk {
+	return u.Update(func(s *ReleaseSpecUpsert) {
+		s.SetApprovedAt(v)
+	})
+}
+
+// UpdateApprovedAt sets the "approved_at" field to the value that was provided on create.
+func (u *ReleaseSpecUpsertBulk) UpdateApprovedAt() *ReleaseSpecUpsertBulk {
+	return u.Update(func(s *ReleaseSpecUpsert) {
+		s.UpdateApprovedAt()
+	})
+}
+
+// ClearApprovedAt clears the value of the "approved_at" field.
+func (u *ReleaseSpecUpsertBulk) ClearApprovedAt() *ReleaseSpecUpsertBulk {
+	return u.Update(func(s *ReleaseSpecUpsert) {
+		s.ClearApprovedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *ReleaseSpecUpsertBulk) Exec(ctx context.Context) error {
+	if u.create.err != nil {
+		return u.create.err
+	}
+	for i, b := range u.create.builders {
+		if len(b.conflict) != 0 {
+			return fmt.Errorf("ent: OnConflict was set for builder %d. Set it on the ReleaseSpecCreateBulk instead", i)
+		}
+	}
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for ReleaseSpecCreateBulk.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *ReleaseSpecUpsertBulk) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
 		panic(err)
 	}
 }

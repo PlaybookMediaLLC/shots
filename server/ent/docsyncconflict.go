@@ -10,6 +10,7 @@ import (
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/sql"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/docsyncconflict"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/docsyncitem"
 )
 
 // DocSyncConflict is the model entity for the DocSyncConflict schema.
@@ -57,7 +58,30 @@ type DocSyncConflict struct {
 	ResolvedAt *time.Time `json:"resolved_at,omitempty"`
 	// ResolutionStrategy holds the value of the "resolution_strategy" field.
 	ResolutionStrategy *string `json:"resolution_strategy,omitempty"`
-	selectValues       sql.SelectValues
+	// Edges holds the relations/edges for other nodes in the graph.
+	// The values are being populated by the DocSyncConflictQuery when eager-loading is set.
+	Edges        DocSyncConflictEdges `json:"edges"`
+	selectValues sql.SelectValues
+}
+
+// DocSyncConflictEdges holds the relations/edges for other nodes in the graph.
+type DocSyncConflictEdges struct {
+	// Item holds the value of the item edge.
+	Item *DocSyncItem `json:"item,omitempty"`
+	// loadedTypes holds the information for reporting if a
+	// type was loaded (or requested) in eager-loading or not.
+	loadedTypes [1]bool
+}
+
+// ItemOrErr returns the Item value or an error if the edge
+// was not loaded in eager-loading, or loaded but was not found.
+func (e DocSyncConflictEdges) ItemOrErr() (*DocSyncItem, error) {
+	if e.Item != nil {
+		return e.Item, nil
+	} else if e.loadedTypes[0] {
+		return nil, &NotFoundError{label: docsyncitem.Label}
+	}
+	return nil, &NotLoadedError{edge: "item"}
 }
 
 // scanValues returns the types for scanning values from sql.Rows.
@@ -231,6 +255,11 @@ func (_m *DocSyncConflict) assignValues(columns []string, values []any) error {
 // This includes values selected through modifiers, order, etc.
 func (_m *DocSyncConflict) Value(name string) (ent.Value, error) {
 	return _m.selectValues.Get(name)
+}
+
+// QueryItem queries the "item" edge of the DocSyncConflict entity.
+func (_m *DocSyncConflict) QueryItem() *DocSyncItemQuery {
+	return NewDocSyncConflictClient(_m.config).QueryItem(_m)
 }
 
 // Update returns a builder for updating this DocSyncConflict.

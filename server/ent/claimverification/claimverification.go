@@ -4,9 +4,13 @@ package claimverification
 
 import (
 	"fmt"
+	"io"
+	"strconv"
 	"time"
 
+	"entgo.io/ent"
 	"entgo.io/ent/dialect/sql"
+	"entgo.io/ent/dialect/sql/sqlgraph"
 )
 
 const (
@@ -40,8 +44,35 @@ const (
 	FieldSupersedesID = "supersedesId"
 	// FieldCreatedAt holds the string denoting the created_at field in the database.
 	FieldCreatedAt = "createdAt"
+	// EdgeClaimVersion holds the string denoting the claim_version edge name in mutations.
+	EdgeClaimVersion = "claim_version"
+	// EdgeSupportSet holds the string denoting the support_set edge name in mutations.
+	EdgeSupportSet = "support_set"
+	// EdgeKitArtifactClaims holds the string denoting the kit_artifact_claims edge name in mutations.
+	EdgeKitArtifactClaims = "kit_artifact_claims"
 	// Table holds the table name of the claimverification in the database.
 	Table = "platform_claim_verification"
+	// ClaimVersionTable is the table that holds the claim_version relation/edge.
+	ClaimVersionTable = "platform_claim_verification"
+	// ClaimVersionInverseTable is the table name for the ReleaseClaimVersion entity.
+	// It exists in this package in order to avoid circular dependency with the "releaseclaimversion" package.
+	ClaimVersionInverseTable = "platform_release_claim_version"
+	// ClaimVersionColumn is the table column denoting the claim_version relation/edge.
+	ClaimVersionColumn = "claimVersionId"
+	// SupportSetTable is the table that holds the support_set relation/edge.
+	SupportSetTable = "platform_claim_verification"
+	// SupportSetInverseTable is the table name for the ClaimSupportSet entity.
+	// It exists in this package in order to avoid circular dependency with the "claimsupportset" package.
+	SupportSetInverseTable = "platform_claim_support_set"
+	// SupportSetColumn is the table column denoting the support_set relation/edge.
+	SupportSetColumn = "supportSetId"
+	// KitArtifactClaimsTable is the table that holds the kit_artifact_claims relation/edge.
+	KitArtifactClaimsTable = "platform_kit_artifact_claim"
+	// KitArtifactClaimsInverseTable is the table name for the KitArtifactClaim entity.
+	// It exists in this package in order to avoid circular dependency with the "kitartifactclaim" package.
+	KitArtifactClaimsInverseTable = "platform_kit_artifact_claim"
+	// KitArtifactClaimsColumn is the table column denoting the kit_artifact_claims relation/edge.
+	KitArtifactClaimsColumn = "verificationId"
 )
 
 // Columns holds all SQL columns for claimverification fields.
@@ -72,7 +103,14 @@ func ValidColumn(column string) bool {
 	return false
 }
 
+// Note that the variables below are initialized by the runtime
+// package on the initialization of the application. Therefore,
+// it should be imported in the main as follows:
+//
+//	import _ "github.com/PlaybookMediaLLC/screenshot-studio/services/ent/runtime"
 var (
+	Hooks  [2]ent.Hook
+	Policy ent.Policy
 	// DefaultCreatedAt holds the default value on creation for the "created_at" field.
 	DefaultCreatedAt func() time.Time
 )
@@ -173,4 +211,71 @@ func BySupersedesID(opts ...sql.OrderTermOption) OrderOption {
 // ByCreatedAt orders the results by the created_at field.
 func ByCreatedAt(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldCreatedAt, opts...).ToFunc()
+}
+
+// ByClaimVersionField orders the results by claim_version field.
+func ByClaimVersionField(field string, opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newClaimVersionStep(), sql.OrderByField(field, opts...))
+	}
+}
+
+// BySupportSetField orders the results by support_set field.
+func BySupportSetField(field string, opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newSupportSetStep(), sql.OrderByField(field, opts...))
+	}
+}
+
+// ByKitArtifactClaimsCount orders the results by kit_artifact_claims count.
+func ByKitArtifactClaimsCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newKitArtifactClaimsStep(), opts...)
+	}
+}
+
+// ByKitArtifactClaims orders the results by kit_artifact_claims terms.
+func ByKitArtifactClaims(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newKitArtifactClaimsStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
+func newClaimVersionStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(ClaimVersionInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.M2O, true, ClaimVersionTable, ClaimVersionColumn),
+	)
+}
+func newSupportSetStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(SupportSetInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.M2O, true, SupportSetTable, SupportSetColumn),
+	)
+}
+func newKitArtifactClaimsStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(KitArtifactClaimsInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, KitArtifactClaimsTable, KitArtifactClaimsColumn),
+	)
+}
+
+// MarshalGQL implements graphql.Marshaler interface.
+func (e Decision) MarshalGQL(w io.Writer) {
+	io.WriteString(w, strconv.Quote(e.String()))
+}
+
+// UnmarshalGQL implements graphql.Unmarshaler interface.
+func (e *Decision) UnmarshalGQL(val interface{}) error {
+	str, ok := val.(string)
+	if !ok {
+		return fmt.Errorf("enum %T must be a string", val)
+	}
+	*e = Decision(str)
+	if err := DecisionValidator(*e); err != nil {
+		return fmt.Errorf("%s is not a valid Decision", str)
+	}
+	return nil
 }

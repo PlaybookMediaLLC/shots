@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"time"
 
+	"entgo.io/ent/dialect"
+	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/idealcustomerprofile"
@@ -19,6 +21,7 @@ type IdealCustomerProfileCreate struct {
 	config
 	mutation *IdealCustomerProfileMutation
 	hooks    []Hook
+	conflict []sql.ConflictOption
 }
 
 // SetOrganizationID sets the "organization_id" field.
@@ -110,7 +113,9 @@ func (_c *IdealCustomerProfileCreate) Mutation() *IdealCustomerProfileMutation {
 
 // Save creates the IdealCustomerProfile in the database.
 func (_c *IdealCustomerProfileCreate) Save(ctx context.Context) (*IdealCustomerProfile, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -137,7 +142,7 @@ func (_c *IdealCustomerProfileCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *IdealCustomerProfileCreate) defaults() {
+func (_c *IdealCustomerProfileCreate) defaults() error {
 	if _, ok := _c.mutation.Personas(); !ok {
 		v := idealcustomerprofile.DefaultPersonas
 		_c.mutation.SetPersonas(v)
@@ -167,13 +172,20 @@ func (_c *IdealCustomerProfileCreate) defaults() {
 		_c.mutation.SetProvenance(v)
 	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if idealcustomerprofile.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized idealcustomerprofile.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := idealcustomerprofile.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
 	if _, ok := _c.mutation.UpdatedAt(); !ok {
+		if idealcustomerprofile.DefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized idealcustomerprofile.DefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := idealcustomerprofile.DefaultUpdatedAt()
 		_c.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -239,6 +251,7 @@ func (_c *IdealCustomerProfileCreate) createSpec() (*IdealCustomerProfile, *sqlg
 		_node = &IdealCustomerProfile{config: _c.config}
 		_spec = sqlgraph.NewCreateSpec(idealcustomerprofile.Table, sqlgraph.NewFieldSpec(idealcustomerprofile.FieldID, field.TypeString))
 	)
+	_spec.OnConflict = _c.conflict
 	if id, ok := _c.mutation.ID(); ok {
 		_node.ID = id
 		_spec.ID.Value = id
@@ -286,11 +299,361 @@ func (_c *IdealCustomerProfileCreate) createSpec() (*IdealCustomerProfile, *sqlg
 	return _node, _spec
 }
 
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.IdealCustomerProfile.Create().
+//		SetOrganizationID(v).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.IdealCustomerProfileUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *IdealCustomerProfileCreate) OnConflict(opts ...sql.ConflictOption) *IdealCustomerProfileUpsertOne {
+	_c.conflict = opts
+	return &IdealCustomerProfileUpsertOne{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.IdealCustomerProfile.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *IdealCustomerProfileCreate) OnConflictColumns(columns ...string) *IdealCustomerProfileUpsertOne {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &IdealCustomerProfileUpsertOne{
+		create: _c,
+	}
+}
+
+type (
+	// IdealCustomerProfileUpsertOne is the builder for "upsert"-ing
+	//  one IdealCustomerProfile node.
+	IdealCustomerProfileUpsertOne struct {
+		create *IdealCustomerProfileCreate
+	}
+
+	// IdealCustomerProfileUpsert is the "OnConflict" setter.
+	IdealCustomerProfileUpsert struct {
+		*sql.UpdateSet
+	}
+)
+
+// SetPersonas sets the "personas" field.
+func (u *IdealCustomerProfileUpsert) SetPersonas(v []profile.Persona) *IdealCustomerProfileUpsert {
+	u.Set(idealcustomerprofile.FieldPersonas, v)
+	return u
+}
+
+// UpdatePersonas sets the "personas" field to the value that was provided on create.
+func (u *IdealCustomerProfileUpsert) UpdatePersonas() *IdealCustomerProfileUpsert {
+	u.SetExcluded(idealcustomerprofile.FieldPersonas)
+	return u
+}
+
+// SetPains sets the "pains" field.
+func (u *IdealCustomerProfileUpsert) SetPains(v []string) *IdealCustomerProfileUpsert {
+	u.Set(idealcustomerprofile.FieldPains, v)
+	return u
+}
+
+// UpdatePains sets the "pains" field to the value that was provided on create.
+func (u *IdealCustomerProfileUpsert) UpdatePains() *IdealCustomerProfileUpsert {
+	u.SetExcluded(idealcustomerprofile.FieldPains)
+	return u
+}
+
+// SetJobs sets the "jobs" field.
+func (u *IdealCustomerProfileUpsert) SetJobs(v []string) *IdealCustomerProfileUpsert {
+	u.Set(idealcustomerprofile.FieldJobs, v)
+	return u
+}
+
+// UpdateJobs sets the "jobs" field to the value that was provided on create.
+func (u *IdealCustomerProfileUpsert) UpdateJobs() *IdealCustomerProfileUpsert {
+	u.SetExcluded(idealcustomerprofile.FieldJobs)
+	return u
+}
+
+// SetBuyingTriggers sets the "buying_triggers" field.
+func (u *IdealCustomerProfileUpsert) SetBuyingTriggers(v []string) *IdealCustomerProfileUpsert {
+	u.Set(idealcustomerprofile.FieldBuyingTriggers, v)
+	return u
+}
+
+// UpdateBuyingTriggers sets the "buying_triggers" field to the value that was provided on create.
+func (u *IdealCustomerProfileUpsert) UpdateBuyingTriggers() *IdealCustomerProfileUpsert {
+	u.SetExcluded(idealcustomerprofile.FieldBuyingTriggers)
+	return u
+}
+
+// SetObjections sets the "objections" field.
+func (u *IdealCustomerProfileUpsert) SetObjections(v []string) *IdealCustomerProfileUpsert {
+	u.Set(idealcustomerprofile.FieldObjections, v)
+	return u
+}
+
+// UpdateObjections sets the "objections" field to the value that was provided on create.
+func (u *IdealCustomerProfileUpsert) UpdateObjections() *IdealCustomerProfileUpsert {
+	u.SetExcluded(idealcustomerprofile.FieldObjections)
+	return u
+}
+
+// SetChannels sets the "channels" field.
+func (u *IdealCustomerProfileUpsert) SetChannels(v []string) *IdealCustomerProfileUpsert {
+	u.Set(idealcustomerprofile.FieldChannels, v)
+	return u
+}
+
+// UpdateChannels sets the "channels" field to the value that was provided on create.
+func (u *IdealCustomerProfileUpsert) UpdateChannels() *IdealCustomerProfileUpsert {
+	u.SetExcluded(idealcustomerprofile.FieldChannels)
+	return u
+}
+
+// SetProvenance sets the "provenance" field.
+func (u *IdealCustomerProfileUpsert) SetProvenance(v map[string]profile.FieldProvenance) *IdealCustomerProfileUpsert {
+	u.Set(idealcustomerprofile.FieldProvenance, v)
+	return u
+}
+
+// UpdateProvenance sets the "provenance" field to the value that was provided on create.
+func (u *IdealCustomerProfileUpsert) UpdateProvenance() *IdealCustomerProfileUpsert {
+	u.SetExcluded(idealcustomerprofile.FieldProvenance)
+	return u
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *IdealCustomerProfileUpsert) SetUpdatedAt(v time.Time) *IdealCustomerProfileUpsert {
+	u.Set(idealcustomerprofile.FieldUpdatedAt, v)
+	return u
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *IdealCustomerProfileUpsert) UpdateUpdatedAt() *IdealCustomerProfileUpsert {
+	u.SetExcluded(idealcustomerprofile.FieldUpdatedAt)
+	return u
+}
+
+// UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
+// Using this option is equivalent to using:
+//
+//	client.IdealCustomerProfile.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(idealcustomerprofile.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *IdealCustomerProfileUpsertOne) UpdateNewValues() *IdealCustomerProfileUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		if _, exists := u.create.mutation.ID(); exists {
+			s.SetIgnore(idealcustomerprofile.FieldID)
+		}
+		if _, exists := u.create.mutation.OrganizationID(); exists {
+			s.SetIgnore(idealcustomerprofile.FieldOrganizationID)
+		}
+		if _, exists := u.create.mutation.CreatedAt(); exists {
+			s.SetIgnore(idealcustomerprofile.FieldCreatedAt)
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.IdealCustomerProfile.Create().
+//	    OnConflict(sql.ResolveWithIgnore()).
+//	    Exec(ctx)
+func (u *IdealCustomerProfileUpsertOne) Ignore() *IdealCustomerProfileUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *IdealCustomerProfileUpsertOne) DoNothing() *IdealCustomerProfileUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the IdealCustomerProfileCreate.OnConflict
+// documentation for more info.
+func (u *IdealCustomerProfileUpsertOne) Update(set func(*IdealCustomerProfileUpsert)) *IdealCustomerProfileUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&IdealCustomerProfileUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetPersonas sets the "personas" field.
+func (u *IdealCustomerProfileUpsertOne) SetPersonas(v []profile.Persona) *IdealCustomerProfileUpsertOne {
+	return u.Update(func(s *IdealCustomerProfileUpsert) {
+		s.SetPersonas(v)
+	})
+}
+
+// UpdatePersonas sets the "personas" field to the value that was provided on create.
+func (u *IdealCustomerProfileUpsertOne) UpdatePersonas() *IdealCustomerProfileUpsertOne {
+	return u.Update(func(s *IdealCustomerProfileUpsert) {
+		s.UpdatePersonas()
+	})
+}
+
+// SetPains sets the "pains" field.
+func (u *IdealCustomerProfileUpsertOne) SetPains(v []string) *IdealCustomerProfileUpsertOne {
+	return u.Update(func(s *IdealCustomerProfileUpsert) {
+		s.SetPains(v)
+	})
+}
+
+// UpdatePains sets the "pains" field to the value that was provided on create.
+func (u *IdealCustomerProfileUpsertOne) UpdatePains() *IdealCustomerProfileUpsertOne {
+	return u.Update(func(s *IdealCustomerProfileUpsert) {
+		s.UpdatePains()
+	})
+}
+
+// SetJobs sets the "jobs" field.
+func (u *IdealCustomerProfileUpsertOne) SetJobs(v []string) *IdealCustomerProfileUpsertOne {
+	return u.Update(func(s *IdealCustomerProfileUpsert) {
+		s.SetJobs(v)
+	})
+}
+
+// UpdateJobs sets the "jobs" field to the value that was provided on create.
+func (u *IdealCustomerProfileUpsertOne) UpdateJobs() *IdealCustomerProfileUpsertOne {
+	return u.Update(func(s *IdealCustomerProfileUpsert) {
+		s.UpdateJobs()
+	})
+}
+
+// SetBuyingTriggers sets the "buying_triggers" field.
+func (u *IdealCustomerProfileUpsertOne) SetBuyingTriggers(v []string) *IdealCustomerProfileUpsertOne {
+	return u.Update(func(s *IdealCustomerProfileUpsert) {
+		s.SetBuyingTriggers(v)
+	})
+}
+
+// UpdateBuyingTriggers sets the "buying_triggers" field to the value that was provided on create.
+func (u *IdealCustomerProfileUpsertOne) UpdateBuyingTriggers() *IdealCustomerProfileUpsertOne {
+	return u.Update(func(s *IdealCustomerProfileUpsert) {
+		s.UpdateBuyingTriggers()
+	})
+}
+
+// SetObjections sets the "objections" field.
+func (u *IdealCustomerProfileUpsertOne) SetObjections(v []string) *IdealCustomerProfileUpsertOne {
+	return u.Update(func(s *IdealCustomerProfileUpsert) {
+		s.SetObjections(v)
+	})
+}
+
+// UpdateObjections sets the "objections" field to the value that was provided on create.
+func (u *IdealCustomerProfileUpsertOne) UpdateObjections() *IdealCustomerProfileUpsertOne {
+	return u.Update(func(s *IdealCustomerProfileUpsert) {
+		s.UpdateObjections()
+	})
+}
+
+// SetChannels sets the "channels" field.
+func (u *IdealCustomerProfileUpsertOne) SetChannels(v []string) *IdealCustomerProfileUpsertOne {
+	return u.Update(func(s *IdealCustomerProfileUpsert) {
+		s.SetChannels(v)
+	})
+}
+
+// UpdateChannels sets the "channels" field to the value that was provided on create.
+func (u *IdealCustomerProfileUpsertOne) UpdateChannels() *IdealCustomerProfileUpsertOne {
+	return u.Update(func(s *IdealCustomerProfileUpsert) {
+		s.UpdateChannels()
+	})
+}
+
+// SetProvenance sets the "provenance" field.
+func (u *IdealCustomerProfileUpsertOne) SetProvenance(v map[string]profile.FieldProvenance) *IdealCustomerProfileUpsertOne {
+	return u.Update(func(s *IdealCustomerProfileUpsert) {
+		s.SetProvenance(v)
+	})
+}
+
+// UpdateProvenance sets the "provenance" field to the value that was provided on create.
+func (u *IdealCustomerProfileUpsertOne) UpdateProvenance() *IdealCustomerProfileUpsertOne {
+	return u.Update(func(s *IdealCustomerProfileUpsert) {
+		s.UpdateProvenance()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *IdealCustomerProfileUpsertOne) SetUpdatedAt(v time.Time) *IdealCustomerProfileUpsertOne {
+	return u.Update(func(s *IdealCustomerProfileUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *IdealCustomerProfileUpsertOne) UpdateUpdatedAt() *IdealCustomerProfileUpsertOne {
+	return u.Update(func(s *IdealCustomerProfileUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *IdealCustomerProfileUpsertOne) Exec(ctx context.Context) error {
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for IdealCustomerProfileCreate.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *IdealCustomerProfileUpsertOne) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// Exec executes the UPSERT query and returns the inserted/updated ID.
+func (u *IdealCustomerProfileUpsertOne) ID(ctx context.Context) (id string, err error) {
+	if u.create.driver.Dialect() == dialect.MySQL {
+		// In case of "ON CONFLICT", there is no way to get back non-numeric ID
+		// fields from the database since MySQL does not support the RETURNING clause.
+		return id, errors.New("ent: IdealCustomerProfileUpsertOne.ID is not supported by MySQL driver. Use IdealCustomerProfileUpsertOne.Exec instead")
+	}
+	node, err := u.create.Save(ctx)
+	if err != nil {
+		return id, err
+	}
+	return node.ID, nil
+}
+
+// IDX is like ID, but panics if an error occurs.
+func (u *IdealCustomerProfileUpsertOne) IDX(ctx context.Context) string {
+	id, err := u.ID(ctx)
+	if err != nil {
+		panic(err)
+	}
+	return id
+}
+
 // IdealCustomerProfileCreateBulk is the builder for creating many IdealCustomerProfile entities in bulk.
 type IdealCustomerProfileCreateBulk struct {
 	config
 	err      error
 	builders []*IdealCustomerProfileCreate
+	conflict []sql.ConflictOption
 }
 
 // Save creates the IdealCustomerProfile entities in the database.
@@ -320,6 +683,7 @@ func (_c *IdealCustomerProfileCreateBulk) Save(ctx context.Context) ([]*IdealCus
 					_, err = mutators[i+1].Mutate(root, _c.builders[i+1].mutation)
 				} else {
 					spec := &sqlgraph.BatchCreateSpec{Nodes: specs}
+					spec.OnConflict = _c.conflict
 					// Invoke the actual operation on the latest mutation in the chain.
 					if err = sqlgraph.BatchCreate(ctx, _c.driver, spec); err != nil {
 						if sqlgraph.IsConstraintError(err) {
@@ -366,6 +730,238 @@ func (_c *IdealCustomerProfileCreateBulk) Exec(ctx context.Context) error {
 // ExecX is like Exec, but panics if an error occurs.
 func (_c *IdealCustomerProfileCreateBulk) ExecX(ctx context.Context) {
 	if err := _c.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.IdealCustomerProfile.CreateBulk(builders...).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.IdealCustomerProfileUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *IdealCustomerProfileCreateBulk) OnConflict(opts ...sql.ConflictOption) *IdealCustomerProfileUpsertBulk {
+	_c.conflict = opts
+	return &IdealCustomerProfileUpsertBulk{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.IdealCustomerProfile.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *IdealCustomerProfileCreateBulk) OnConflictColumns(columns ...string) *IdealCustomerProfileUpsertBulk {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &IdealCustomerProfileUpsertBulk{
+		create: _c,
+	}
+}
+
+// IdealCustomerProfileUpsertBulk is the builder for "upsert"-ing
+// a bulk of IdealCustomerProfile nodes.
+type IdealCustomerProfileUpsertBulk struct {
+	create *IdealCustomerProfileCreateBulk
+}
+
+// UpdateNewValues updates the mutable fields using the new values that
+// were set on create. Using this option is equivalent to using:
+//
+//	client.IdealCustomerProfile.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(idealcustomerprofile.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *IdealCustomerProfileUpsertBulk) UpdateNewValues() *IdealCustomerProfileUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		for _, b := range u.create.builders {
+			if _, exists := b.mutation.ID(); exists {
+				s.SetIgnore(idealcustomerprofile.FieldID)
+			}
+			if _, exists := b.mutation.OrganizationID(); exists {
+				s.SetIgnore(idealcustomerprofile.FieldOrganizationID)
+			}
+			if _, exists := b.mutation.CreatedAt(); exists {
+				s.SetIgnore(idealcustomerprofile.FieldCreatedAt)
+			}
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.IdealCustomerProfile.Create().
+//		OnConflict(sql.ResolveWithIgnore()).
+//		Exec(ctx)
+func (u *IdealCustomerProfileUpsertBulk) Ignore() *IdealCustomerProfileUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *IdealCustomerProfileUpsertBulk) DoNothing() *IdealCustomerProfileUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the IdealCustomerProfileCreateBulk.OnConflict
+// documentation for more info.
+func (u *IdealCustomerProfileUpsertBulk) Update(set func(*IdealCustomerProfileUpsert)) *IdealCustomerProfileUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&IdealCustomerProfileUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetPersonas sets the "personas" field.
+func (u *IdealCustomerProfileUpsertBulk) SetPersonas(v []profile.Persona) *IdealCustomerProfileUpsertBulk {
+	return u.Update(func(s *IdealCustomerProfileUpsert) {
+		s.SetPersonas(v)
+	})
+}
+
+// UpdatePersonas sets the "personas" field to the value that was provided on create.
+func (u *IdealCustomerProfileUpsertBulk) UpdatePersonas() *IdealCustomerProfileUpsertBulk {
+	return u.Update(func(s *IdealCustomerProfileUpsert) {
+		s.UpdatePersonas()
+	})
+}
+
+// SetPains sets the "pains" field.
+func (u *IdealCustomerProfileUpsertBulk) SetPains(v []string) *IdealCustomerProfileUpsertBulk {
+	return u.Update(func(s *IdealCustomerProfileUpsert) {
+		s.SetPains(v)
+	})
+}
+
+// UpdatePains sets the "pains" field to the value that was provided on create.
+func (u *IdealCustomerProfileUpsertBulk) UpdatePains() *IdealCustomerProfileUpsertBulk {
+	return u.Update(func(s *IdealCustomerProfileUpsert) {
+		s.UpdatePains()
+	})
+}
+
+// SetJobs sets the "jobs" field.
+func (u *IdealCustomerProfileUpsertBulk) SetJobs(v []string) *IdealCustomerProfileUpsertBulk {
+	return u.Update(func(s *IdealCustomerProfileUpsert) {
+		s.SetJobs(v)
+	})
+}
+
+// UpdateJobs sets the "jobs" field to the value that was provided on create.
+func (u *IdealCustomerProfileUpsertBulk) UpdateJobs() *IdealCustomerProfileUpsertBulk {
+	return u.Update(func(s *IdealCustomerProfileUpsert) {
+		s.UpdateJobs()
+	})
+}
+
+// SetBuyingTriggers sets the "buying_triggers" field.
+func (u *IdealCustomerProfileUpsertBulk) SetBuyingTriggers(v []string) *IdealCustomerProfileUpsertBulk {
+	return u.Update(func(s *IdealCustomerProfileUpsert) {
+		s.SetBuyingTriggers(v)
+	})
+}
+
+// UpdateBuyingTriggers sets the "buying_triggers" field to the value that was provided on create.
+func (u *IdealCustomerProfileUpsertBulk) UpdateBuyingTriggers() *IdealCustomerProfileUpsertBulk {
+	return u.Update(func(s *IdealCustomerProfileUpsert) {
+		s.UpdateBuyingTriggers()
+	})
+}
+
+// SetObjections sets the "objections" field.
+func (u *IdealCustomerProfileUpsertBulk) SetObjections(v []string) *IdealCustomerProfileUpsertBulk {
+	return u.Update(func(s *IdealCustomerProfileUpsert) {
+		s.SetObjections(v)
+	})
+}
+
+// UpdateObjections sets the "objections" field to the value that was provided on create.
+func (u *IdealCustomerProfileUpsertBulk) UpdateObjections() *IdealCustomerProfileUpsertBulk {
+	return u.Update(func(s *IdealCustomerProfileUpsert) {
+		s.UpdateObjections()
+	})
+}
+
+// SetChannels sets the "channels" field.
+func (u *IdealCustomerProfileUpsertBulk) SetChannels(v []string) *IdealCustomerProfileUpsertBulk {
+	return u.Update(func(s *IdealCustomerProfileUpsert) {
+		s.SetChannels(v)
+	})
+}
+
+// UpdateChannels sets the "channels" field to the value that was provided on create.
+func (u *IdealCustomerProfileUpsertBulk) UpdateChannels() *IdealCustomerProfileUpsertBulk {
+	return u.Update(func(s *IdealCustomerProfileUpsert) {
+		s.UpdateChannels()
+	})
+}
+
+// SetProvenance sets the "provenance" field.
+func (u *IdealCustomerProfileUpsertBulk) SetProvenance(v map[string]profile.FieldProvenance) *IdealCustomerProfileUpsertBulk {
+	return u.Update(func(s *IdealCustomerProfileUpsert) {
+		s.SetProvenance(v)
+	})
+}
+
+// UpdateProvenance sets the "provenance" field to the value that was provided on create.
+func (u *IdealCustomerProfileUpsertBulk) UpdateProvenance() *IdealCustomerProfileUpsertBulk {
+	return u.Update(func(s *IdealCustomerProfileUpsert) {
+		s.UpdateProvenance()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *IdealCustomerProfileUpsertBulk) SetUpdatedAt(v time.Time) *IdealCustomerProfileUpsertBulk {
+	return u.Update(func(s *IdealCustomerProfileUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *IdealCustomerProfileUpsertBulk) UpdateUpdatedAt() *IdealCustomerProfileUpsertBulk {
+	return u.Update(func(s *IdealCustomerProfileUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *IdealCustomerProfileUpsertBulk) Exec(ctx context.Context) error {
+	if u.create.err != nil {
+		return u.create.err
+	}
+	for i, b := range u.create.builders {
+		if len(b.conflict) != 0 {
+			return fmt.Errorf("ent: OnConflict was set for builder %d. Set it on the IdealCustomerProfileCreateBulk instead", i)
+		}
+	}
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for IdealCustomerProfileCreateBulk.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *IdealCustomerProfileUpsertBulk) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
 		panic(err)
 	}
 }

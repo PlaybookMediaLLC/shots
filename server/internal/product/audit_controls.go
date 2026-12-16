@@ -90,6 +90,7 @@ func appendRequestAudit(ctx context.Context, tx *ent.Tx, actor Actor, request Au
 }
 
 func (c *Configuration) ListAuditDrains(ctx context.Context, actor Actor) ([]AuditDrainRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.Authorize(ctx, actor); err != nil {
 		return nil, err
 	}
@@ -120,6 +121,7 @@ func validDrainInput(input CreateAuditDrainInput) bool {
 }
 
 func (c *Configuration) CreateAuditDrain(ctx context.Context, actor Actor, input CreateAuditDrainInput, request AuditRequest) (*AuditDrainRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeAuditManage(ctx, actor); err != nil {
 		return nil, err
 	}
@@ -160,6 +162,7 @@ func (c *Configuration) CreateAuditDrain(ctx context.Context, actor Actor, input
 }
 
 func (c *Configuration) DeleteAuditDrain(ctx context.Context, actor Actor, drainID string, request AuditRequest) error {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeAuditManage(ctx, actor); err != nil {
 		return err
 	}
@@ -187,6 +190,7 @@ func (c *Configuration) DeleteAuditDrain(ctx context.Context, actor Actor, drain
 }
 
 func (c *Configuration) GetAuditRetention(ctx context.Context, actor Actor) (*AuditRetention, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.Authorize(ctx, actor); err != nil {
 		return nil, err
 	}
@@ -201,6 +205,7 @@ func (c *Configuration) GetAuditRetention(ctx context.Context, actor Actor) (*Au
 }
 
 func (c *Configuration) UpdateAuditRetention(ctx context.Context, actor Actor, input AuditRetention, request AuditRequest) (*AuditRetention, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeAuditManage(ctx, actor); err != nil {
 		return nil, err
 	}

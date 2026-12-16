@@ -40,6 +40,8 @@ type CaptureAttempt struct {
 	CompletedAt *time.Time `json:"completed_at,omitempty"`
 	// FailureCode holds the value of the "failure_code" field.
 	FailureCode *string `json:"failure_code,omitempty"`
+	// FailureStage holds the value of the "failure_stage" field.
+	FailureStage *captureattempt.FailureStage `json:"failure_stage,omitempty"`
 	// AttemptNumber holds the value of the "attempt_number" field.
 	AttemptNumber int `json:"attempt_number,omitempty"`
 	// BrowserSessionID holds the value of the "browser_session_id" field.
@@ -80,7 +82,7 @@ func (*CaptureAttempt) scanValues(columns []string) ([]any, error) {
 			values[i] = new(sql.NullBool)
 		case captureattempt.FieldRecipeVersion, captureattempt.FieldAttemptNumber, captureattempt.FieldFencingToken, captureattempt.FieldRefusedRequests:
 			values[i] = new(sql.NullInt64)
-		case captureattempt.FieldID, captureattempt.FieldOrganizationID, captureattempt.FieldReleaseID, captureattempt.FieldCaptureJobID, captureattempt.FieldRecipeID, captureattempt.FieldSourceURL, captureattempt.FieldProvider, captureattempt.FieldStatus, captureattempt.FieldFailureCode, captureattempt.FieldBrowserSessionID, captureattempt.FieldObservedRevision, captureattempt.FieldAssetID:
+		case captureattempt.FieldID, captureattempt.FieldOrganizationID, captureattempt.FieldReleaseID, captureattempt.FieldCaptureJobID, captureattempt.FieldRecipeID, captureattempt.FieldSourceURL, captureattempt.FieldProvider, captureattempt.FieldStatus, captureattempt.FieldFailureCode, captureattempt.FieldFailureStage, captureattempt.FieldBrowserSessionID, captureattempt.FieldObservedRevision, captureattempt.FieldAssetID:
 			values[i] = new(sql.NullString)
 		case captureattempt.FieldStartedAt, captureattempt.FieldCompletedAt, captureattempt.FieldBrowserClosedAt, captureattempt.FieldCreatedAt, captureattempt.FieldUpdatedAt:
 			values[i] = new(sql.NullTime)
@@ -174,6 +176,13 @@ func (_m *CaptureAttempt) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.FailureCode = new(string)
 				*_m.FailureCode = value.String
+			}
+		case captureattempt.FieldFailureStage:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field failure_stage", values[i])
+			} else if value.Valid {
+				_m.FailureStage = new(captureattempt.FailureStage)
+				*_m.FailureStage = captureattempt.FailureStage(value.String)
 			}
 		case captureattempt.FieldAttemptNumber:
 			if value, ok := values[i].(*sql.NullInt64); !ok {
@@ -338,6 +347,11 @@ func (_m *CaptureAttempt) String() string {
 	if v := _m.FailureCode; v != nil {
 		builder.WriteString("failure_code=")
 		builder.WriteString(*v)
+	}
+	builder.WriteString(", ")
+	if v := _m.FailureStage; v != nil {
+		builder.WriteString("failure_stage=")
+		builder.WriteString(fmt.Sprintf("%v", *v))
 	}
 	builder.WriteString(", ")
 	builder.WriteString("attempt_number=")

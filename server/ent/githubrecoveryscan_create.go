@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"time"
 
+	"entgo.io/ent/dialect"
+	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/githubrecoveryscan"
@@ -18,6 +20,7 @@ type GitHubRecoveryScanCreate struct {
 	config
 	mutation *GitHubRecoveryScanMutation
 	hooks    []Hook
+	conflict []sql.ConflictOption
 }
 
 // SetOrganizationID sets the "organization_id" field.
@@ -157,7 +160,9 @@ func (_c *GitHubRecoveryScanCreate) Mutation() *GitHubRecoveryScanMutation {
 
 // Save creates the GitHubRecoveryScan in the database.
 func (_c *GitHubRecoveryScanCreate) Save(ctx context.Context) (*GitHubRecoveryScan, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -184,7 +189,7 @@ func (_c *GitHubRecoveryScanCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *GitHubRecoveryScanCreate) defaults() {
+func (_c *GitHubRecoveryScanCreate) defaults() error {
 	if _, ok := _c.mutation.Cursor(); !ok {
 		v := githubrecoveryscan.DefaultCursor
 		_c.mutation.SetCursor(v)
@@ -202,9 +207,13 @@ func (_c *GitHubRecoveryScanCreate) defaults() {
 		_c.mutation.SetGap(v)
 	}
 	if _, ok := _c.mutation.UpdatedAt(); !ok {
+		if githubrecoveryscan.DefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized githubrecoveryscan.DefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := githubrecoveryscan.DefaultUpdatedAt()
 		_c.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -261,6 +270,7 @@ func (_c *GitHubRecoveryScanCreate) createSpec() (*GitHubRecoveryScan, *sqlgraph
 		_node = &GitHubRecoveryScan{config: _c.config}
 		_spec = sqlgraph.NewCreateSpec(githubrecoveryscan.Table, sqlgraph.NewFieldSpec(githubrecoveryscan.FieldID, field.TypeString))
 	)
+	_spec.OnConflict = _c.conflict
 	if id, ok := _c.mutation.ID(); ok {
 		_node.ID = id
 		_spec.ID.Value = id
@@ -308,11 +318,400 @@ func (_c *GitHubRecoveryScanCreate) createSpec() (*GitHubRecoveryScan, *sqlgraph
 	return _node, _spec
 }
 
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.GitHubRecoveryScan.Create().
+//		SetOrganizationID(v).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.GitHubRecoveryScanUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *GitHubRecoveryScanCreate) OnConflict(opts ...sql.ConflictOption) *GitHubRecoveryScanUpsertOne {
+	_c.conflict = opts
+	return &GitHubRecoveryScanUpsertOne{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.GitHubRecoveryScan.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *GitHubRecoveryScanCreate) OnConflictColumns(columns ...string) *GitHubRecoveryScanUpsertOne {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &GitHubRecoveryScanUpsertOne{
+		create: _c,
+	}
+}
+
+type (
+	// GitHubRecoveryScanUpsertOne is the builder for "upsert"-ing
+	//  one GitHubRecoveryScan node.
+	GitHubRecoveryScanUpsertOne struct {
+		create *GitHubRecoveryScanCreate
+	}
+
+	// GitHubRecoveryScanUpsert is the "OnConflict" setter.
+	GitHubRecoveryScanUpsert struct {
+		*sql.UpdateSet
+	}
+)
+
+// SetCursor sets the "cursor" field.
+func (u *GitHubRecoveryScanUpsert) SetCursor(v string) *GitHubRecoveryScanUpsert {
+	u.Set(githubrecoveryscan.FieldCursor, v)
+	return u
+}
+
+// UpdateCursor sets the "cursor" field to the value that was provided on create.
+func (u *GitHubRecoveryScanUpsert) UpdateCursor() *GitHubRecoveryScanUpsert {
+	u.SetExcluded(githubrecoveryscan.FieldCursor)
+	return u
+}
+
+// SetStatus sets the "status" field.
+func (u *GitHubRecoveryScanUpsert) SetStatus(v string) *GitHubRecoveryScanUpsert {
+	u.Set(githubrecoveryscan.FieldStatus, v)
+	return u
+}
+
+// UpdateStatus sets the "status" field to the value that was provided on create.
+func (u *GitHubRecoveryScanUpsert) UpdateStatus() *GitHubRecoveryScanUpsert {
+	u.SetExcluded(githubrecoveryscan.FieldStatus)
+	return u
+}
+
+// SetReason sets the "reason" field.
+func (u *GitHubRecoveryScanUpsert) SetReason(v string) *GitHubRecoveryScanUpsert {
+	u.Set(githubrecoveryscan.FieldReason, v)
+	return u
+}
+
+// UpdateReason sets the "reason" field to the value that was provided on create.
+func (u *GitHubRecoveryScanUpsert) UpdateReason() *GitHubRecoveryScanUpsert {
+	u.SetExcluded(githubrecoveryscan.FieldReason)
+	return u
+}
+
+// SetGap sets the "gap" field.
+func (u *GitHubRecoveryScanUpsert) SetGap(v bool) *GitHubRecoveryScanUpsert {
+	u.Set(githubrecoveryscan.FieldGap, v)
+	return u
+}
+
+// UpdateGap sets the "gap" field to the value that was provided on create.
+func (u *GitHubRecoveryScanUpsert) UpdateGap() *GitHubRecoveryScanUpsert {
+	u.SetExcluded(githubrecoveryscan.FieldGap)
+	return u
+}
+
+// SetWindowStart sets the "window_start" field.
+func (u *GitHubRecoveryScanUpsert) SetWindowStart(v time.Time) *GitHubRecoveryScanUpsert {
+	u.Set(githubrecoveryscan.FieldWindowStart, v)
+	return u
+}
+
+// UpdateWindowStart sets the "window_start" field to the value that was provided on create.
+func (u *GitHubRecoveryScanUpsert) UpdateWindowStart() *GitHubRecoveryScanUpsert {
+	u.SetExcluded(githubrecoveryscan.FieldWindowStart)
+	return u
+}
+
+// ClearWindowStart clears the value of the "window_start" field.
+func (u *GitHubRecoveryScanUpsert) ClearWindowStart() *GitHubRecoveryScanUpsert {
+	u.SetNull(githubrecoveryscan.FieldWindowStart)
+	return u
+}
+
+// SetLastCompleteAt sets the "last_complete_at" field.
+func (u *GitHubRecoveryScanUpsert) SetLastCompleteAt(v time.Time) *GitHubRecoveryScanUpsert {
+	u.Set(githubrecoveryscan.FieldLastCompleteAt, v)
+	return u
+}
+
+// UpdateLastCompleteAt sets the "last_complete_at" field to the value that was provided on create.
+func (u *GitHubRecoveryScanUpsert) UpdateLastCompleteAt() *GitHubRecoveryScanUpsert {
+	u.SetExcluded(githubrecoveryscan.FieldLastCompleteAt)
+	return u
+}
+
+// ClearLastCompleteAt clears the value of the "last_complete_at" field.
+func (u *GitHubRecoveryScanUpsert) ClearLastCompleteAt() *GitHubRecoveryScanUpsert {
+	u.SetNull(githubrecoveryscan.FieldLastCompleteAt)
+	return u
+}
+
+// SetNextAttemptAt sets the "next_attempt_at" field.
+func (u *GitHubRecoveryScanUpsert) SetNextAttemptAt(v time.Time) *GitHubRecoveryScanUpsert {
+	u.Set(githubrecoveryscan.FieldNextAttemptAt, v)
+	return u
+}
+
+// UpdateNextAttemptAt sets the "next_attempt_at" field to the value that was provided on create.
+func (u *GitHubRecoveryScanUpsert) UpdateNextAttemptAt() *GitHubRecoveryScanUpsert {
+	u.SetExcluded(githubrecoveryscan.FieldNextAttemptAt)
+	return u
+}
+
+// ClearNextAttemptAt clears the value of the "next_attempt_at" field.
+func (u *GitHubRecoveryScanUpsert) ClearNextAttemptAt() *GitHubRecoveryScanUpsert {
+	u.SetNull(githubrecoveryscan.FieldNextAttemptAt)
+	return u
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *GitHubRecoveryScanUpsert) SetUpdatedAt(v time.Time) *GitHubRecoveryScanUpsert {
+	u.Set(githubrecoveryscan.FieldUpdatedAt, v)
+	return u
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *GitHubRecoveryScanUpsert) UpdateUpdatedAt() *GitHubRecoveryScanUpsert {
+	u.SetExcluded(githubrecoveryscan.FieldUpdatedAt)
+	return u
+}
+
+// UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
+// Using this option is equivalent to using:
+//
+//	client.GitHubRecoveryScan.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(githubrecoveryscan.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *GitHubRecoveryScanUpsertOne) UpdateNewValues() *GitHubRecoveryScanUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		if _, exists := u.create.mutation.ID(); exists {
+			s.SetIgnore(githubrecoveryscan.FieldID)
+		}
+		if _, exists := u.create.mutation.OrganizationID(); exists {
+			s.SetIgnore(githubrecoveryscan.FieldOrganizationID)
+		}
+		if _, exists := u.create.mutation.SourceAppID(); exists {
+			s.SetIgnore(githubrecoveryscan.FieldSourceAppID)
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.GitHubRecoveryScan.Create().
+//	    OnConflict(sql.ResolveWithIgnore()).
+//	    Exec(ctx)
+func (u *GitHubRecoveryScanUpsertOne) Ignore() *GitHubRecoveryScanUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *GitHubRecoveryScanUpsertOne) DoNothing() *GitHubRecoveryScanUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the GitHubRecoveryScanCreate.OnConflict
+// documentation for more info.
+func (u *GitHubRecoveryScanUpsertOne) Update(set func(*GitHubRecoveryScanUpsert)) *GitHubRecoveryScanUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&GitHubRecoveryScanUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetCursor sets the "cursor" field.
+func (u *GitHubRecoveryScanUpsertOne) SetCursor(v string) *GitHubRecoveryScanUpsertOne {
+	return u.Update(func(s *GitHubRecoveryScanUpsert) {
+		s.SetCursor(v)
+	})
+}
+
+// UpdateCursor sets the "cursor" field to the value that was provided on create.
+func (u *GitHubRecoveryScanUpsertOne) UpdateCursor() *GitHubRecoveryScanUpsertOne {
+	return u.Update(func(s *GitHubRecoveryScanUpsert) {
+		s.UpdateCursor()
+	})
+}
+
+// SetStatus sets the "status" field.
+func (u *GitHubRecoveryScanUpsertOne) SetStatus(v string) *GitHubRecoveryScanUpsertOne {
+	return u.Update(func(s *GitHubRecoveryScanUpsert) {
+		s.SetStatus(v)
+	})
+}
+
+// UpdateStatus sets the "status" field to the value that was provided on create.
+func (u *GitHubRecoveryScanUpsertOne) UpdateStatus() *GitHubRecoveryScanUpsertOne {
+	return u.Update(func(s *GitHubRecoveryScanUpsert) {
+		s.UpdateStatus()
+	})
+}
+
+// SetReason sets the "reason" field.
+func (u *GitHubRecoveryScanUpsertOne) SetReason(v string) *GitHubRecoveryScanUpsertOne {
+	return u.Update(func(s *GitHubRecoveryScanUpsert) {
+		s.SetReason(v)
+	})
+}
+
+// UpdateReason sets the "reason" field to the value that was provided on create.
+func (u *GitHubRecoveryScanUpsertOne) UpdateReason() *GitHubRecoveryScanUpsertOne {
+	return u.Update(func(s *GitHubRecoveryScanUpsert) {
+		s.UpdateReason()
+	})
+}
+
+// SetGap sets the "gap" field.
+func (u *GitHubRecoveryScanUpsertOne) SetGap(v bool) *GitHubRecoveryScanUpsertOne {
+	return u.Update(func(s *GitHubRecoveryScanUpsert) {
+		s.SetGap(v)
+	})
+}
+
+// UpdateGap sets the "gap" field to the value that was provided on create.
+func (u *GitHubRecoveryScanUpsertOne) UpdateGap() *GitHubRecoveryScanUpsertOne {
+	return u.Update(func(s *GitHubRecoveryScanUpsert) {
+		s.UpdateGap()
+	})
+}
+
+// SetWindowStart sets the "window_start" field.
+func (u *GitHubRecoveryScanUpsertOne) SetWindowStart(v time.Time) *GitHubRecoveryScanUpsertOne {
+	return u.Update(func(s *GitHubRecoveryScanUpsert) {
+		s.SetWindowStart(v)
+	})
+}
+
+// UpdateWindowStart sets the "window_start" field to the value that was provided on create.
+func (u *GitHubRecoveryScanUpsertOne) UpdateWindowStart() *GitHubRecoveryScanUpsertOne {
+	return u.Update(func(s *GitHubRecoveryScanUpsert) {
+		s.UpdateWindowStart()
+	})
+}
+
+// ClearWindowStart clears the value of the "window_start" field.
+func (u *GitHubRecoveryScanUpsertOne) ClearWindowStart() *GitHubRecoveryScanUpsertOne {
+	return u.Update(func(s *GitHubRecoveryScanUpsert) {
+		s.ClearWindowStart()
+	})
+}
+
+// SetLastCompleteAt sets the "last_complete_at" field.
+func (u *GitHubRecoveryScanUpsertOne) SetLastCompleteAt(v time.Time) *GitHubRecoveryScanUpsertOne {
+	return u.Update(func(s *GitHubRecoveryScanUpsert) {
+		s.SetLastCompleteAt(v)
+	})
+}
+
+// UpdateLastCompleteAt sets the "last_complete_at" field to the value that was provided on create.
+func (u *GitHubRecoveryScanUpsertOne) UpdateLastCompleteAt() *GitHubRecoveryScanUpsertOne {
+	return u.Update(func(s *GitHubRecoveryScanUpsert) {
+		s.UpdateLastCompleteAt()
+	})
+}
+
+// ClearLastCompleteAt clears the value of the "last_complete_at" field.
+func (u *GitHubRecoveryScanUpsertOne) ClearLastCompleteAt() *GitHubRecoveryScanUpsertOne {
+	return u.Update(func(s *GitHubRecoveryScanUpsert) {
+		s.ClearLastCompleteAt()
+	})
+}
+
+// SetNextAttemptAt sets the "next_attempt_at" field.
+func (u *GitHubRecoveryScanUpsertOne) SetNextAttemptAt(v time.Time) *GitHubRecoveryScanUpsertOne {
+	return u.Update(func(s *GitHubRecoveryScanUpsert) {
+		s.SetNextAttemptAt(v)
+	})
+}
+
+// UpdateNextAttemptAt sets the "next_attempt_at" field to the value that was provided on create.
+func (u *GitHubRecoveryScanUpsertOne) UpdateNextAttemptAt() *GitHubRecoveryScanUpsertOne {
+	return u.Update(func(s *GitHubRecoveryScanUpsert) {
+		s.UpdateNextAttemptAt()
+	})
+}
+
+// ClearNextAttemptAt clears the value of the "next_attempt_at" field.
+func (u *GitHubRecoveryScanUpsertOne) ClearNextAttemptAt() *GitHubRecoveryScanUpsertOne {
+	return u.Update(func(s *GitHubRecoveryScanUpsert) {
+		s.ClearNextAttemptAt()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *GitHubRecoveryScanUpsertOne) SetUpdatedAt(v time.Time) *GitHubRecoveryScanUpsertOne {
+	return u.Update(func(s *GitHubRecoveryScanUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *GitHubRecoveryScanUpsertOne) UpdateUpdatedAt() *GitHubRecoveryScanUpsertOne {
+	return u.Update(func(s *GitHubRecoveryScanUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *GitHubRecoveryScanUpsertOne) Exec(ctx context.Context) error {
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for GitHubRecoveryScanCreate.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *GitHubRecoveryScanUpsertOne) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// Exec executes the UPSERT query and returns the inserted/updated ID.
+func (u *GitHubRecoveryScanUpsertOne) ID(ctx context.Context) (id string, err error) {
+	if u.create.driver.Dialect() == dialect.MySQL {
+		// In case of "ON CONFLICT", there is no way to get back non-numeric ID
+		// fields from the database since MySQL does not support the RETURNING clause.
+		return id, errors.New("ent: GitHubRecoveryScanUpsertOne.ID is not supported by MySQL driver. Use GitHubRecoveryScanUpsertOne.Exec instead")
+	}
+	node, err := u.create.Save(ctx)
+	if err != nil {
+		return id, err
+	}
+	return node.ID, nil
+}
+
+// IDX is like ID, but panics if an error occurs.
+func (u *GitHubRecoveryScanUpsertOne) IDX(ctx context.Context) string {
+	id, err := u.ID(ctx)
+	if err != nil {
+		panic(err)
+	}
+	return id
+}
+
 // GitHubRecoveryScanCreateBulk is the builder for creating many GitHubRecoveryScan entities in bulk.
 type GitHubRecoveryScanCreateBulk struct {
 	config
 	err      error
 	builders []*GitHubRecoveryScanCreate
+	conflict []sql.ConflictOption
 }
 
 // Save creates the GitHubRecoveryScan entities in the database.
@@ -342,6 +741,7 @@ func (_c *GitHubRecoveryScanCreateBulk) Save(ctx context.Context) ([]*GitHubReco
 					_, err = mutators[i+1].Mutate(root, _c.builders[i+1].mutation)
 				} else {
 					spec := &sqlgraph.BatchCreateSpec{Nodes: specs}
+					spec.OnConflict = _c.conflict
 					// Invoke the actual operation on the latest mutation in the chain.
 					if err = sqlgraph.BatchCreate(ctx, _c.driver, spec); err != nil {
 						if sqlgraph.IsConstraintError(err) {
@@ -388,6 +788,259 @@ func (_c *GitHubRecoveryScanCreateBulk) Exec(ctx context.Context) error {
 // ExecX is like Exec, but panics if an error occurs.
 func (_c *GitHubRecoveryScanCreateBulk) ExecX(ctx context.Context) {
 	if err := _c.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.GitHubRecoveryScan.CreateBulk(builders...).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.GitHubRecoveryScanUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *GitHubRecoveryScanCreateBulk) OnConflict(opts ...sql.ConflictOption) *GitHubRecoveryScanUpsertBulk {
+	_c.conflict = opts
+	return &GitHubRecoveryScanUpsertBulk{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.GitHubRecoveryScan.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *GitHubRecoveryScanCreateBulk) OnConflictColumns(columns ...string) *GitHubRecoveryScanUpsertBulk {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &GitHubRecoveryScanUpsertBulk{
+		create: _c,
+	}
+}
+
+// GitHubRecoveryScanUpsertBulk is the builder for "upsert"-ing
+// a bulk of GitHubRecoveryScan nodes.
+type GitHubRecoveryScanUpsertBulk struct {
+	create *GitHubRecoveryScanCreateBulk
+}
+
+// UpdateNewValues updates the mutable fields using the new values that
+// were set on create. Using this option is equivalent to using:
+//
+//	client.GitHubRecoveryScan.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(githubrecoveryscan.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *GitHubRecoveryScanUpsertBulk) UpdateNewValues() *GitHubRecoveryScanUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		for _, b := range u.create.builders {
+			if _, exists := b.mutation.ID(); exists {
+				s.SetIgnore(githubrecoveryscan.FieldID)
+			}
+			if _, exists := b.mutation.OrganizationID(); exists {
+				s.SetIgnore(githubrecoveryscan.FieldOrganizationID)
+			}
+			if _, exists := b.mutation.SourceAppID(); exists {
+				s.SetIgnore(githubrecoveryscan.FieldSourceAppID)
+			}
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.GitHubRecoveryScan.Create().
+//		OnConflict(sql.ResolveWithIgnore()).
+//		Exec(ctx)
+func (u *GitHubRecoveryScanUpsertBulk) Ignore() *GitHubRecoveryScanUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *GitHubRecoveryScanUpsertBulk) DoNothing() *GitHubRecoveryScanUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the GitHubRecoveryScanCreateBulk.OnConflict
+// documentation for more info.
+func (u *GitHubRecoveryScanUpsertBulk) Update(set func(*GitHubRecoveryScanUpsert)) *GitHubRecoveryScanUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&GitHubRecoveryScanUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetCursor sets the "cursor" field.
+func (u *GitHubRecoveryScanUpsertBulk) SetCursor(v string) *GitHubRecoveryScanUpsertBulk {
+	return u.Update(func(s *GitHubRecoveryScanUpsert) {
+		s.SetCursor(v)
+	})
+}
+
+// UpdateCursor sets the "cursor" field to the value that was provided on create.
+func (u *GitHubRecoveryScanUpsertBulk) UpdateCursor() *GitHubRecoveryScanUpsertBulk {
+	return u.Update(func(s *GitHubRecoveryScanUpsert) {
+		s.UpdateCursor()
+	})
+}
+
+// SetStatus sets the "status" field.
+func (u *GitHubRecoveryScanUpsertBulk) SetStatus(v string) *GitHubRecoveryScanUpsertBulk {
+	return u.Update(func(s *GitHubRecoveryScanUpsert) {
+		s.SetStatus(v)
+	})
+}
+
+// UpdateStatus sets the "status" field to the value that was provided on create.
+func (u *GitHubRecoveryScanUpsertBulk) UpdateStatus() *GitHubRecoveryScanUpsertBulk {
+	return u.Update(func(s *GitHubRecoveryScanUpsert) {
+		s.UpdateStatus()
+	})
+}
+
+// SetReason sets the "reason" field.
+func (u *GitHubRecoveryScanUpsertBulk) SetReason(v string) *GitHubRecoveryScanUpsertBulk {
+	return u.Update(func(s *GitHubRecoveryScanUpsert) {
+		s.SetReason(v)
+	})
+}
+
+// UpdateReason sets the "reason" field to the value that was provided on create.
+func (u *GitHubRecoveryScanUpsertBulk) UpdateReason() *GitHubRecoveryScanUpsertBulk {
+	return u.Update(func(s *GitHubRecoveryScanUpsert) {
+		s.UpdateReason()
+	})
+}
+
+// SetGap sets the "gap" field.
+func (u *GitHubRecoveryScanUpsertBulk) SetGap(v bool) *GitHubRecoveryScanUpsertBulk {
+	return u.Update(func(s *GitHubRecoveryScanUpsert) {
+		s.SetGap(v)
+	})
+}
+
+// UpdateGap sets the "gap" field to the value that was provided on create.
+func (u *GitHubRecoveryScanUpsertBulk) UpdateGap() *GitHubRecoveryScanUpsertBulk {
+	return u.Update(func(s *GitHubRecoveryScanUpsert) {
+		s.UpdateGap()
+	})
+}
+
+// SetWindowStart sets the "window_start" field.
+func (u *GitHubRecoveryScanUpsertBulk) SetWindowStart(v time.Time) *GitHubRecoveryScanUpsertBulk {
+	return u.Update(func(s *GitHubRecoveryScanUpsert) {
+		s.SetWindowStart(v)
+	})
+}
+
+// UpdateWindowStart sets the "window_start" field to the value that was provided on create.
+func (u *GitHubRecoveryScanUpsertBulk) UpdateWindowStart() *GitHubRecoveryScanUpsertBulk {
+	return u.Update(func(s *GitHubRecoveryScanUpsert) {
+		s.UpdateWindowStart()
+	})
+}
+
+// ClearWindowStart clears the value of the "window_start" field.
+func (u *GitHubRecoveryScanUpsertBulk) ClearWindowStart() *GitHubRecoveryScanUpsertBulk {
+	return u.Update(func(s *GitHubRecoveryScanUpsert) {
+		s.ClearWindowStart()
+	})
+}
+
+// SetLastCompleteAt sets the "last_complete_at" field.
+func (u *GitHubRecoveryScanUpsertBulk) SetLastCompleteAt(v time.Time) *GitHubRecoveryScanUpsertBulk {
+	return u.Update(func(s *GitHubRecoveryScanUpsert) {
+		s.SetLastCompleteAt(v)
+	})
+}
+
+// UpdateLastCompleteAt sets the "last_complete_at" field to the value that was provided on create.
+func (u *GitHubRecoveryScanUpsertBulk) UpdateLastCompleteAt() *GitHubRecoveryScanUpsertBulk {
+	return u.Update(func(s *GitHubRecoveryScanUpsert) {
+		s.UpdateLastCompleteAt()
+	})
+}
+
+// ClearLastCompleteAt clears the value of the "last_complete_at" field.
+func (u *GitHubRecoveryScanUpsertBulk) ClearLastCompleteAt() *GitHubRecoveryScanUpsertBulk {
+	return u.Update(func(s *GitHubRecoveryScanUpsert) {
+		s.ClearLastCompleteAt()
+	})
+}
+
+// SetNextAttemptAt sets the "next_attempt_at" field.
+func (u *GitHubRecoveryScanUpsertBulk) SetNextAttemptAt(v time.Time) *GitHubRecoveryScanUpsertBulk {
+	return u.Update(func(s *GitHubRecoveryScanUpsert) {
+		s.SetNextAttemptAt(v)
+	})
+}
+
+// UpdateNextAttemptAt sets the "next_attempt_at" field to the value that was provided on create.
+func (u *GitHubRecoveryScanUpsertBulk) UpdateNextAttemptAt() *GitHubRecoveryScanUpsertBulk {
+	return u.Update(func(s *GitHubRecoveryScanUpsert) {
+		s.UpdateNextAttemptAt()
+	})
+}
+
+// ClearNextAttemptAt clears the value of the "next_attempt_at" field.
+func (u *GitHubRecoveryScanUpsertBulk) ClearNextAttemptAt() *GitHubRecoveryScanUpsertBulk {
+	return u.Update(func(s *GitHubRecoveryScanUpsert) {
+		s.ClearNextAttemptAt()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *GitHubRecoveryScanUpsertBulk) SetUpdatedAt(v time.Time) *GitHubRecoveryScanUpsertBulk {
+	return u.Update(func(s *GitHubRecoveryScanUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *GitHubRecoveryScanUpsertBulk) UpdateUpdatedAt() *GitHubRecoveryScanUpsertBulk {
+	return u.Update(func(s *GitHubRecoveryScanUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *GitHubRecoveryScanUpsertBulk) Exec(ctx context.Context) error {
+	if u.create.err != nil {
+		return u.create.err
+	}
+	for i, b := range u.create.builders {
+		if len(b.conflict) != 0 {
+			return fmt.Errorf("ent: OnConflict was set for builder %d. Set it on the GitHubRecoveryScanCreateBulk instead", i)
+		}
+	}
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for GitHubRecoveryScanCreateBulk.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *GitHubRecoveryScanUpsertBulk) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
 		panic(err)
 	}
 }

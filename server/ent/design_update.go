@@ -18,8 +18,9 @@ import (
 // DesignUpdate is the builder for updating Design entities.
 type DesignUpdate struct {
 	config
-	hooks    []Hook
-	mutation *DesignMutation
+	hooks     []Hook
+	mutation  *DesignMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the DesignUpdate builder.
@@ -260,7 +261,9 @@ func (_u *DesignUpdate) Mutation() *DesignMutation {
 
 // Save executes the query and returns the number of nodes affected by the update operation.
 func (_u *DesignUpdate) Save(ctx context.Context) (int, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return 0, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -287,11 +290,21 @@ func (_u *DesignUpdate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *DesignUpdate) defaults() {
+func (_u *DesignUpdate) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if design.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized design.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := design.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
+}
+
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *DesignUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *DesignUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
 }
 
 func (_u *DesignUpdate) sqlSave(ctx context.Context) (_node int, err error) {
@@ -375,6 +388,7 @@ func (_u *DesignUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(design.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{design.Label}
@@ -390,9 +404,10 @@ func (_u *DesignUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 // DesignUpdateOne is the builder for updating a single Design entity.
 type DesignUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *DesignMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *DesignMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // SetCampaignID sets the "campaign_id" field.
@@ -640,7 +655,9 @@ func (_u *DesignUpdateOne) Select(field string, fields ...string) *DesignUpdateO
 
 // Save executes the query and returns the updated Design entity.
 func (_u *DesignUpdateOne) Save(ctx context.Context) (*Design, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -667,11 +684,21 @@ func (_u *DesignUpdateOne) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *DesignUpdateOne) defaults() {
+func (_u *DesignUpdateOne) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if design.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized design.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := design.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
+}
+
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *DesignUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *DesignUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
 }
 
 func (_u *DesignUpdateOne) sqlSave(ctx context.Context) (_node *Design, err error) {
@@ -772,6 +799,7 @@ func (_u *DesignUpdateOne) sqlSave(ctx context.Context) (_node *Design, err erro
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(design.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &Design{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

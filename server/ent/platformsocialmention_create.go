@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"time"
 
+	"entgo.io/ent/dialect"
+	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/platformsocialmention"
@@ -18,6 +20,7 @@ type PlatformSocialMentionCreate struct {
 	config
 	mutation *PlatformSocialMentionMutation
 	hooks    []Hook
+	conflict []sql.ConflictOption
 }
 
 // SetOrganizationID sets the "organization_id" field.
@@ -150,6 +153,7 @@ func (_c *PlatformSocialMentionCreate) createSpec() (*PlatformSocialMention, *sq
 		_node = &PlatformSocialMention{config: _c.config}
 		_spec = sqlgraph.NewCreateSpec(platformsocialmention.Table, sqlgraph.NewFieldSpec(platformsocialmention.FieldID, field.TypeString))
 	)
+	_spec.OnConflict = _c.conflict
 	if id, ok := _c.mutation.ID(); ok {
 		_node.ID = id
 		_spec.ID.Value = id
@@ -181,11 +185,303 @@ func (_c *PlatformSocialMentionCreate) createSpec() (*PlatformSocialMention, *sq
 	return _node, _spec
 }
 
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.PlatformSocialMention.Create().
+//		SetOrganizationID(v).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.PlatformSocialMentionUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *PlatformSocialMentionCreate) OnConflict(opts ...sql.ConflictOption) *PlatformSocialMentionUpsertOne {
+	_c.conflict = opts
+	return &PlatformSocialMentionUpsertOne{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.PlatformSocialMention.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *PlatformSocialMentionCreate) OnConflictColumns(columns ...string) *PlatformSocialMentionUpsertOne {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &PlatformSocialMentionUpsertOne{
+		create: _c,
+	}
+}
+
+type (
+	// PlatformSocialMentionUpsertOne is the builder for "upsert"-ing
+	//  one PlatformSocialMention node.
+	PlatformSocialMentionUpsertOne struct {
+		create *PlatformSocialMentionCreate
+	}
+
+	// PlatformSocialMentionUpsert is the "OnConflict" setter.
+	PlatformSocialMentionUpsert struct {
+		*sql.UpdateSet
+	}
+)
+
+// SetOrganizationID sets the "organization_id" field.
+func (u *PlatformSocialMentionUpsert) SetOrganizationID(v string) *PlatformSocialMentionUpsert {
+	u.Set(platformsocialmention.FieldOrganizationID, v)
+	return u
+}
+
+// UpdateOrganizationID sets the "organization_id" field to the value that was provided on create.
+func (u *PlatformSocialMentionUpsert) UpdateOrganizationID() *PlatformSocialMentionUpsert {
+	u.SetExcluded(platformsocialmention.FieldOrganizationID)
+	return u
+}
+
+// SetSocialSetID sets the "social_set_id" field.
+func (u *PlatformSocialMentionUpsert) SetSocialSetID(v string) *PlatformSocialMentionUpsert {
+	u.Set(platformsocialmention.FieldSocialSetID, v)
+	return u
+}
+
+// UpdateSocialSetID sets the "social_set_id" field to the value that was provided on create.
+func (u *PlatformSocialMentionUpsert) UpdateSocialSetID() *PlatformSocialMentionUpsert {
+	u.SetExcluded(platformsocialmention.FieldSocialSetID)
+	return u
+}
+
+// SetKind sets the "kind" field.
+func (u *PlatformSocialMentionUpsert) SetKind(v platformsocialmention.Kind) *PlatformSocialMentionUpsert {
+	u.Set(platformsocialmention.FieldKind, v)
+	return u
+}
+
+// UpdateKind sets the "kind" field to the value that was provided on create.
+func (u *PlatformSocialMentionUpsert) UpdateKind() *PlatformSocialMentionUpsert {
+	u.SetExcluded(platformsocialmention.FieldKind)
+	return u
+}
+
+// SetProviderID sets the "provider_id" field.
+func (u *PlatformSocialMentionUpsert) SetProviderID(v string) *PlatformSocialMentionUpsert {
+	u.Set(platformsocialmention.FieldProviderID, v)
+	return u
+}
+
+// UpdateProviderID sets the "provider_id" field to the value that was provided on create.
+func (u *PlatformSocialMentionUpsert) UpdateProviderID() *PlatformSocialMentionUpsert {
+	u.SetExcluded(platformsocialmention.FieldProviderID)
+	return u
+}
+
+// SetLabel sets the "label" field.
+func (u *PlatformSocialMentionUpsert) SetLabel(v string) *PlatformSocialMentionUpsert {
+	u.Set(platformsocialmention.FieldLabel, v)
+	return u
+}
+
+// UpdateLabel sets the "label" field to the value that was provided on create.
+func (u *PlatformSocialMentionUpsert) UpdateLabel() *PlatformSocialMentionUpsert {
+	u.SetExcluded(platformsocialmention.FieldLabel)
+	return u
+}
+
+// SetLastUsedAt sets the "last_used_at" field.
+func (u *PlatformSocialMentionUpsert) SetLastUsedAt(v time.Time) *PlatformSocialMentionUpsert {
+	u.Set(platformsocialmention.FieldLastUsedAt, v)
+	return u
+}
+
+// UpdateLastUsedAt sets the "last_used_at" field to the value that was provided on create.
+func (u *PlatformSocialMentionUpsert) UpdateLastUsedAt() *PlatformSocialMentionUpsert {
+	u.SetExcluded(platformsocialmention.FieldLastUsedAt)
+	return u
+}
+
+// UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
+// Using this option is equivalent to using:
+//
+//	client.PlatformSocialMention.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(platformsocialmention.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *PlatformSocialMentionUpsertOne) UpdateNewValues() *PlatformSocialMentionUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		if _, exists := u.create.mutation.ID(); exists {
+			s.SetIgnore(platformsocialmention.FieldID)
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.PlatformSocialMention.Create().
+//	    OnConflict(sql.ResolveWithIgnore()).
+//	    Exec(ctx)
+func (u *PlatformSocialMentionUpsertOne) Ignore() *PlatformSocialMentionUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *PlatformSocialMentionUpsertOne) DoNothing() *PlatformSocialMentionUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the PlatformSocialMentionCreate.OnConflict
+// documentation for more info.
+func (u *PlatformSocialMentionUpsertOne) Update(set func(*PlatformSocialMentionUpsert)) *PlatformSocialMentionUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&PlatformSocialMentionUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetOrganizationID sets the "organization_id" field.
+func (u *PlatformSocialMentionUpsertOne) SetOrganizationID(v string) *PlatformSocialMentionUpsertOne {
+	return u.Update(func(s *PlatformSocialMentionUpsert) {
+		s.SetOrganizationID(v)
+	})
+}
+
+// UpdateOrganizationID sets the "organization_id" field to the value that was provided on create.
+func (u *PlatformSocialMentionUpsertOne) UpdateOrganizationID() *PlatformSocialMentionUpsertOne {
+	return u.Update(func(s *PlatformSocialMentionUpsert) {
+		s.UpdateOrganizationID()
+	})
+}
+
+// SetSocialSetID sets the "social_set_id" field.
+func (u *PlatformSocialMentionUpsertOne) SetSocialSetID(v string) *PlatformSocialMentionUpsertOne {
+	return u.Update(func(s *PlatformSocialMentionUpsert) {
+		s.SetSocialSetID(v)
+	})
+}
+
+// UpdateSocialSetID sets the "social_set_id" field to the value that was provided on create.
+func (u *PlatformSocialMentionUpsertOne) UpdateSocialSetID() *PlatformSocialMentionUpsertOne {
+	return u.Update(func(s *PlatformSocialMentionUpsert) {
+		s.UpdateSocialSetID()
+	})
+}
+
+// SetKind sets the "kind" field.
+func (u *PlatformSocialMentionUpsertOne) SetKind(v platformsocialmention.Kind) *PlatformSocialMentionUpsertOne {
+	return u.Update(func(s *PlatformSocialMentionUpsert) {
+		s.SetKind(v)
+	})
+}
+
+// UpdateKind sets the "kind" field to the value that was provided on create.
+func (u *PlatformSocialMentionUpsertOne) UpdateKind() *PlatformSocialMentionUpsertOne {
+	return u.Update(func(s *PlatformSocialMentionUpsert) {
+		s.UpdateKind()
+	})
+}
+
+// SetProviderID sets the "provider_id" field.
+func (u *PlatformSocialMentionUpsertOne) SetProviderID(v string) *PlatformSocialMentionUpsertOne {
+	return u.Update(func(s *PlatformSocialMentionUpsert) {
+		s.SetProviderID(v)
+	})
+}
+
+// UpdateProviderID sets the "provider_id" field to the value that was provided on create.
+func (u *PlatformSocialMentionUpsertOne) UpdateProviderID() *PlatformSocialMentionUpsertOne {
+	return u.Update(func(s *PlatformSocialMentionUpsert) {
+		s.UpdateProviderID()
+	})
+}
+
+// SetLabel sets the "label" field.
+func (u *PlatformSocialMentionUpsertOne) SetLabel(v string) *PlatformSocialMentionUpsertOne {
+	return u.Update(func(s *PlatformSocialMentionUpsert) {
+		s.SetLabel(v)
+	})
+}
+
+// UpdateLabel sets the "label" field to the value that was provided on create.
+func (u *PlatformSocialMentionUpsertOne) UpdateLabel() *PlatformSocialMentionUpsertOne {
+	return u.Update(func(s *PlatformSocialMentionUpsert) {
+		s.UpdateLabel()
+	})
+}
+
+// SetLastUsedAt sets the "last_used_at" field.
+func (u *PlatformSocialMentionUpsertOne) SetLastUsedAt(v time.Time) *PlatformSocialMentionUpsertOne {
+	return u.Update(func(s *PlatformSocialMentionUpsert) {
+		s.SetLastUsedAt(v)
+	})
+}
+
+// UpdateLastUsedAt sets the "last_used_at" field to the value that was provided on create.
+func (u *PlatformSocialMentionUpsertOne) UpdateLastUsedAt() *PlatformSocialMentionUpsertOne {
+	return u.Update(func(s *PlatformSocialMentionUpsert) {
+		s.UpdateLastUsedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *PlatformSocialMentionUpsertOne) Exec(ctx context.Context) error {
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for PlatformSocialMentionCreate.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *PlatformSocialMentionUpsertOne) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// Exec executes the UPSERT query and returns the inserted/updated ID.
+func (u *PlatformSocialMentionUpsertOne) ID(ctx context.Context) (id string, err error) {
+	if u.create.driver.Dialect() == dialect.MySQL {
+		// In case of "ON CONFLICT", there is no way to get back non-numeric ID
+		// fields from the database since MySQL does not support the RETURNING clause.
+		return id, errors.New("ent: PlatformSocialMentionUpsertOne.ID is not supported by MySQL driver. Use PlatformSocialMentionUpsertOne.Exec instead")
+	}
+	node, err := u.create.Save(ctx)
+	if err != nil {
+		return id, err
+	}
+	return node.ID, nil
+}
+
+// IDX is like ID, but panics if an error occurs.
+func (u *PlatformSocialMentionUpsertOne) IDX(ctx context.Context) string {
+	id, err := u.ID(ctx)
+	if err != nil {
+		panic(err)
+	}
+	return id
+}
+
 // PlatformSocialMentionCreateBulk is the builder for creating many PlatformSocialMention entities in bulk.
 type PlatformSocialMentionCreateBulk struct {
 	config
 	err      error
 	builders []*PlatformSocialMentionCreate
+	conflict []sql.ConflictOption
 }
 
 // Save creates the PlatformSocialMention entities in the database.
@@ -214,6 +510,7 @@ func (_c *PlatformSocialMentionCreateBulk) Save(ctx context.Context) ([]*Platfor
 					_, err = mutators[i+1].Mutate(root, _c.builders[i+1].mutation)
 				} else {
 					spec := &sqlgraph.BatchCreateSpec{Nodes: specs}
+					spec.OnConflict = _c.conflict
 					// Invoke the actual operation on the latest mutation in the chain.
 					if err = sqlgraph.BatchCreate(ctx, _c.driver, spec); err != nil {
 						if sqlgraph.IsConstraintError(err) {
@@ -260,6 +557,204 @@ func (_c *PlatformSocialMentionCreateBulk) Exec(ctx context.Context) error {
 // ExecX is like Exec, but panics if an error occurs.
 func (_c *PlatformSocialMentionCreateBulk) ExecX(ctx context.Context) {
 	if err := _c.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.PlatformSocialMention.CreateBulk(builders...).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.PlatformSocialMentionUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *PlatformSocialMentionCreateBulk) OnConflict(opts ...sql.ConflictOption) *PlatformSocialMentionUpsertBulk {
+	_c.conflict = opts
+	return &PlatformSocialMentionUpsertBulk{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.PlatformSocialMention.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *PlatformSocialMentionCreateBulk) OnConflictColumns(columns ...string) *PlatformSocialMentionUpsertBulk {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &PlatformSocialMentionUpsertBulk{
+		create: _c,
+	}
+}
+
+// PlatformSocialMentionUpsertBulk is the builder for "upsert"-ing
+// a bulk of PlatformSocialMention nodes.
+type PlatformSocialMentionUpsertBulk struct {
+	create *PlatformSocialMentionCreateBulk
+}
+
+// UpdateNewValues updates the mutable fields using the new values that
+// were set on create. Using this option is equivalent to using:
+//
+//	client.PlatformSocialMention.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(platformsocialmention.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *PlatformSocialMentionUpsertBulk) UpdateNewValues() *PlatformSocialMentionUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		for _, b := range u.create.builders {
+			if _, exists := b.mutation.ID(); exists {
+				s.SetIgnore(platformsocialmention.FieldID)
+			}
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.PlatformSocialMention.Create().
+//		OnConflict(sql.ResolveWithIgnore()).
+//		Exec(ctx)
+func (u *PlatformSocialMentionUpsertBulk) Ignore() *PlatformSocialMentionUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *PlatformSocialMentionUpsertBulk) DoNothing() *PlatformSocialMentionUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the PlatformSocialMentionCreateBulk.OnConflict
+// documentation for more info.
+func (u *PlatformSocialMentionUpsertBulk) Update(set func(*PlatformSocialMentionUpsert)) *PlatformSocialMentionUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&PlatformSocialMentionUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetOrganizationID sets the "organization_id" field.
+func (u *PlatformSocialMentionUpsertBulk) SetOrganizationID(v string) *PlatformSocialMentionUpsertBulk {
+	return u.Update(func(s *PlatformSocialMentionUpsert) {
+		s.SetOrganizationID(v)
+	})
+}
+
+// UpdateOrganizationID sets the "organization_id" field to the value that was provided on create.
+func (u *PlatformSocialMentionUpsertBulk) UpdateOrganizationID() *PlatformSocialMentionUpsertBulk {
+	return u.Update(func(s *PlatformSocialMentionUpsert) {
+		s.UpdateOrganizationID()
+	})
+}
+
+// SetSocialSetID sets the "social_set_id" field.
+func (u *PlatformSocialMentionUpsertBulk) SetSocialSetID(v string) *PlatformSocialMentionUpsertBulk {
+	return u.Update(func(s *PlatformSocialMentionUpsert) {
+		s.SetSocialSetID(v)
+	})
+}
+
+// UpdateSocialSetID sets the "social_set_id" field to the value that was provided on create.
+func (u *PlatformSocialMentionUpsertBulk) UpdateSocialSetID() *PlatformSocialMentionUpsertBulk {
+	return u.Update(func(s *PlatformSocialMentionUpsert) {
+		s.UpdateSocialSetID()
+	})
+}
+
+// SetKind sets the "kind" field.
+func (u *PlatformSocialMentionUpsertBulk) SetKind(v platformsocialmention.Kind) *PlatformSocialMentionUpsertBulk {
+	return u.Update(func(s *PlatformSocialMentionUpsert) {
+		s.SetKind(v)
+	})
+}
+
+// UpdateKind sets the "kind" field to the value that was provided on create.
+func (u *PlatformSocialMentionUpsertBulk) UpdateKind() *PlatformSocialMentionUpsertBulk {
+	return u.Update(func(s *PlatformSocialMentionUpsert) {
+		s.UpdateKind()
+	})
+}
+
+// SetProviderID sets the "provider_id" field.
+func (u *PlatformSocialMentionUpsertBulk) SetProviderID(v string) *PlatformSocialMentionUpsertBulk {
+	return u.Update(func(s *PlatformSocialMentionUpsert) {
+		s.SetProviderID(v)
+	})
+}
+
+// UpdateProviderID sets the "provider_id" field to the value that was provided on create.
+func (u *PlatformSocialMentionUpsertBulk) UpdateProviderID() *PlatformSocialMentionUpsertBulk {
+	return u.Update(func(s *PlatformSocialMentionUpsert) {
+		s.UpdateProviderID()
+	})
+}
+
+// SetLabel sets the "label" field.
+func (u *PlatformSocialMentionUpsertBulk) SetLabel(v string) *PlatformSocialMentionUpsertBulk {
+	return u.Update(func(s *PlatformSocialMentionUpsert) {
+		s.SetLabel(v)
+	})
+}
+
+// UpdateLabel sets the "label" field to the value that was provided on create.
+func (u *PlatformSocialMentionUpsertBulk) UpdateLabel() *PlatformSocialMentionUpsertBulk {
+	return u.Update(func(s *PlatformSocialMentionUpsert) {
+		s.UpdateLabel()
+	})
+}
+
+// SetLastUsedAt sets the "last_used_at" field.
+func (u *PlatformSocialMentionUpsertBulk) SetLastUsedAt(v time.Time) *PlatformSocialMentionUpsertBulk {
+	return u.Update(func(s *PlatformSocialMentionUpsert) {
+		s.SetLastUsedAt(v)
+	})
+}
+
+// UpdateLastUsedAt sets the "last_used_at" field to the value that was provided on create.
+func (u *PlatformSocialMentionUpsertBulk) UpdateLastUsedAt() *PlatformSocialMentionUpsertBulk {
+	return u.Update(func(s *PlatformSocialMentionUpsert) {
+		s.UpdateLastUsedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *PlatformSocialMentionUpsertBulk) Exec(ctx context.Context) error {
+	if u.create.err != nil {
+		return u.create.err
+	}
+	for i, b := range u.create.builders {
+		if len(b.conflict) != 0 {
+			return fmt.Errorf("ent: OnConflict was set for builder %d. Set it on the PlatformSocialMentionCreateBulk instead", i)
+		}
+	}
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for PlatformSocialMentionCreateBulk.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *PlatformSocialMentionUpsertBulk) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
 		panic(err)
 	}
 }

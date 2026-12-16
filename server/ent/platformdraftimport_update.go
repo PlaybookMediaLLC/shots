@@ -17,8 +17,9 @@ import (
 // PlatformDraftImportUpdate is the builder for updating PlatformDraftImport entities.
 type PlatformDraftImportUpdate struct {
 	config
-	hooks    []Hook
-	mutation *PlatformDraftImportMutation
+	hooks     []Hook
+	mutation  *PlatformDraftImportMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the PlatformDraftImportUpdate builder.
@@ -59,6 +60,12 @@ func (_u *PlatformDraftImportUpdate) ExecX(ctx context.Context) {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *PlatformDraftImportUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *PlatformDraftImportUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *PlatformDraftImportUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	_spec := sqlgraph.NewUpdateSpec(platformdraftimport.Table, platformdraftimport.Columns, sqlgraph.NewFieldSpec(platformdraftimport.FieldID, field.TypeString))
 	if ps := _u.mutation.predicates; len(ps) > 0 {
@@ -68,6 +75,7 @@ func (_u *PlatformDraftImportUpdate) sqlSave(ctx context.Context) (_node int, er
 			}
 		}
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{platformdraftimport.Label}
@@ -83,9 +91,10 @@ func (_u *PlatformDraftImportUpdate) sqlSave(ctx context.Context) (_node int, er
 // PlatformDraftImportUpdateOne is the builder for updating a single PlatformDraftImport entity.
 type PlatformDraftImportUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *PlatformDraftImportMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *PlatformDraftImportMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Mutation returns the PlatformDraftImportMutation object of the builder.
@@ -133,6 +142,12 @@ func (_u *PlatformDraftImportUpdateOne) ExecX(ctx context.Context) {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *PlatformDraftImportUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *PlatformDraftImportUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *PlatformDraftImportUpdateOne) sqlSave(ctx context.Context) (_node *PlatformDraftImport, err error) {
 	_spec := sqlgraph.NewUpdateSpec(platformdraftimport.Table, platformdraftimport.Columns, sqlgraph.NewFieldSpec(platformdraftimport.FieldID, field.TypeString))
 	id, ok := _u.mutation.ID()
@@ -159,6 +174,7 @@ func (_u *PlatformDraftImportUpdateOne) sqlSave(ctx context.Context) (_node *Pla
 			}
 		}
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &PlatformDraftImport{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

@@ -118,7 +118,7 @@ export const CREATE_TOOLS = [
     library: { href: '/library?view=assets&type=video', label: 'Videos' },
   },
   {
-    create: '/creative-sets',
+    create: '/library?type=story',
     label: 'Story Set',
     library: { href: '/library?type=story', label: 'Story Sets' },
   },
@@ -135,8 +135,9 @@ export const CREATE_TOOLS = [
 ] as const
 
 /**
- * The image tools Create opens inside the app at /create/tools/<slug>. Each
- * slug matches its public page (/<slug>), which stays outside the shell for search.
+ * The image and video utilities Create opens inside the app shell at
+ * `/create/tools/<slug>`. Matching standalone `/<slug>` routes remain sign-in
+ * gated via `lib/auth/sign-in-gate.ts`, while `/tools` stays public for search.
  */
 export const IN_APP_TOOLS = [
   {
@@ -269,7 +270,6 @@ export const AUTOMATE_COMMANDS = [
 export const CREATE_LINKS = [
   { href: '/create', label: 'New' },
   STORE_SCREENSHOTS,
-  { href: '/create?view=recent', label: 'Recent' },
   { href: '/create?view=templates', label: 'Templates' },
   { href: '/create?view=tools', label: 'Tools' },
 ]
@@ -456,4 +456,98 @@ function needsSignInTool(path: string): string | null {
   )
     ? 'Image tools'
     : null
+}
+
+const LEGACY_ROOT_EDITOR_PARAMS = [
+  'project',
+  'editor',
+  'storeProject',
+  'asset',
+  'design',
+  'template',
+  'start',
+  'new',
+  'fromDraft',
+  'fromCampaign',
+  'fromRelease',
+  'kit',
+  'handoff',
+] as const
+
+/**
+ * Signed-in destination for `/`: opens `/home` by default so `/` and the brand
+ * logo agree, while legacy editor bookmarks (`?project=`, `?editor=`,
+ * `?storeProject=`, `?asset=`, `?design=`, `?template=`, `?start=`, etc.)
+ * continue resolving to `/editor` with their query string intact.
+ */
+export function signedInRootTarget(params: URLSearchParams): string {
+  const search = params.size ? `?${params}` : ''
+  const isLegacyEditor = LEGACY_ROOT_EDITOR_PARAMS.some((key) => params.has(key))
+  return isLegacyEditor ? `/editor${search}` : `/home${search}`
+}
+
+/**
+ * Build the canonical `/library?type=<type>` redirect URL for retired index
+ * routes (`/canvas`, `/creative-sets`), preserving filters such as `search` and `sort`.
+ */
+export function libraryRedirectHref(
+  type: 'canvas' | 'story',
+  searchParams: Record<string, string | string[] | undefined>
+): string {
+  const query = new URLSearchParams()
+  query.set('type', type)
+  for (const [key, value] of Object.entries(searchParams)) {
+    if (key === 'type' || key === 'view') continue
+    for (const item of [value ?? []].flat()) query.append(key, item)
+  }
+  return `/library?${query}`
+}
+
+/** Resolve the concise current page or area title shown in the mobile header bar. */
+export function mobileHeaderTitle(pathname: string, search = ''): string {
+  const path = withoutLocale(pathname.split(/[?#]/)[0]!).replace(/\/+$/, '') || '/'
+  const params = new URLSearchParams(search.startsWith('?') ? search.slice(1) : search)
+  if (path === '/hub' || path.startsWith('/hub/')) return 'Founder Hub'
+  if (path === '/home') return 'Home'
+  if (path === '/editor') return 'Editor'
+  if (path === '/library') {
+    if (params.get('view') === 'brand') return 'Brand'
+    const normalized = normalizeLibraryParams(params)
+    if (normalized.size === 0) return 'Library'
+    return activeLink(LIBRARY_CATEGORY_LINKS, '/library', normalized)?.label ?? 'Library'
+  }
+  if (path === '/create') {
+    const view = params.get('view')
+    if (view === 'templates') return 'Templates'
+    if (view === 'tools') return 'Tools'
+    return 'Create'
+  }
+  if (path === STORE_SCREENSHOTS.href || path.startsWith(`${STORE_SCREENSHOTS.href}/`))
+    return STORE_SCREENSHOTS.label
+  if (path === '/create/voice') return VOICE_NOTES.label
+  if (path === '/create/video') return 'Video Studio'
+  if (path === '/create/code' || path.startsWith('/create/code/')) return 'Code Studio'
+  if (path === '/create/tweet') return 'Tweet image'
+  if (path === '/create/tools' || path.startsWith('/create/tools/')) {
+    const slug = path.slice('/create/tools/'.length)
+    return IN_APP_TOOLS.find((tool) => tool.slug === slug)?.label ?? 'Image tools'
+  }
+  if (path.startsWith('/canvas/')) return 'Canvas'
+  if (path.startsWith('/creative-sets/')) return 'Story Set'
+  if (path === '/campaigns/releases' || path.startsWith('/releases/')) return 'Releases'
+  if (path === '/campaigns/deliveries') return 'Deliveries'
+  if (path === '/campaigns/new') return 'New campaign'
+  if (path === '/campaigns' || path.startsWith('/campaigns/')) return 'Campaigns'
+  if (path === '/publish/batches' || path.startsWith('/publish/batches/')) return 'Bulk tools'
+  if (path === '/publish' || path.startsWith('/publish/')) {
+    const matched = publishLinks().find((link) => link.href === path)
+    return matched ? (path === '/publish' ? 'Publish' : matched.label) : 'Publish'
+  }
+  if (path === '/workflows' || path.startsWith('/workflows/')) {
+    const matched = AUTOMATE_LINKS.find((link) => link.href === path)
+    return matched && path !== '/workflows/overview' ? matched.label : 'Automate'
+  }
+  if (path === '/settings' || path.startsWith('/settings/')) return 'Settings'
+  const area = platformArea(path)
+  return PLATFORM_DESTINATIONS.find((item) => item.key === area)?.label ?? 'Shots'
 }

@@ -12,6 +12,7 @@ import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
 import { OnboardingReview } from '@/components/onboarding/OnboardingReview'
 import { IdealCustomerProfileForm } from '@/components/workspace/WorkspaceIdealCustomerProfile'
 import { ProductProfileForm } from '@/components/workspace/WorkspaceProductProfile'
+import { trackFirstValueReached, trackFunnelEvent } from '@/lib/analytics'
 import { trackOnboarding } from '@/lib/onboarding/funnel'
 import { platformHref } from '@/lib/platform/navigation'
 import { writeWorkspaceMode } from '@/lib/platform/workspace-mode'
@@ -95,8 +96,23 @@ export function OnboardingProduct({
   const readingRef = useRef(false)
   const launchingRef = useRef(false)
 
-  function enterStudio(href: '/create' | '/publish?onboarding=audience') {
+  // Persist the selected starting mode as the workspace default.
+  useEffect(() => {
+    writeWorkspaceMode(goal === 'audience' ? 'studio' : 'launches')
+  }, [goal])
+
+  function enterStudio(
+    href: '/home' | '/publish?onboarding=audience',
+    path: 'audience' | 'skip' = 'audience'
+  ) {
+    trackFunnelEvent('onboarding_path_chosen', { mode: 'studio', path })
     writeWorkspaceMode('studio')
+    window.location.assign(platformHref(window.location.pathname, href))
+  }
+
+  function enterLaunches(href: '/workflows/sources' | '/home') {
+    trackFunnelEvent('onboarding_path_chosen', { mode: 'launches', path: 'releases' })
+    writeWorkspaceMode('launches')
     window.location.assign(platformHref(window.location.pathname, href))
   }
 
@@ -104,6 +120,10 @@ export function OnboardingProduct({
     event.preventDefault()
     if (readingRef.current) return
     readingRef.current = true
+    trackFunnelEvent('onboarding_path_chosen', {
+      mode: goal === 'audience' ? 'studio' : 'launches',
+      path: goal === 'audience' ? 'audience' : 'releases',
+    })
     trackOnboarding('onboarding_product_started', { path: 'url' })
     setStage({ kind: 'reading', startedAt: Date.now() })
     try {
@@ -143,6 +163,7 @@ export function OnboardingProduct({
       extracted: stage.kind === 'review' && stage.extracted,
     })
     if (goal === 'audience' || !campaignsEnabled) {
+      trackFunnelEvent('onboarding_path_chosen', { mode: 'studio', path: 'audience' })
       writeWorkspaceMode('studio')
       window.location.assign(platformHref(window.location.pathname, '/publish?onboarding=audience'))
       return
@@ -152,12 +173,18 @@ export function OnboardingProduct({
     const startedAt = Date.now()
     try {
       const started = await trpcClient.onboarding.startCampaign.mutate({ pages })
+      const durationMs = Date.now() - startedAt
       trackOnboarding(
         started.created ? 'onboarding_campaign_created' : 'onboarding_campaign_resumed',
         {
-          duration_ms: Date.now() - startedAt,
+          duration_ms: durationMs,
         }
       )
+      trackOnboarding('onboarding_campaign_ready', {
+        duration_ms: durationMs,
+        source: 'onboarding_product',
+      })
+      trackFirstValueReached('campaign_ready')
       window.location.assign(
         platformHref(window.location.pathname, `/campaigns/${started.campaignId}/spec`)
       )
@@ -350,7 +377,7 @@ export function OnboardingProduct({
                 <Button
                   className="h-9 flex-1 rounded-lg border-white/[0.14] bg-transparent text-white hover:bg-white/[0.06] hover:text-white"
                   disabled={stage.kind === 'reading'}
-                  onClick={() => enterStudio('/create')}
+                  onClick={() => enterStudio('/home')}
                   type="button"
                   variant="outline"
                 >
@@ -412,20 +439,46 @@ export function OnboardingProduct({
         <SubmitButton busy={stage.kind === 'reading'} busyLabel="Reading your site…">
           Read my site
         </SubmitButton>
-        {stage.kind === 'url' && !stage.manual ? (
-          <Button
-            variant="custom"
-            size={null}
-            className="w-fit text-sm text-neutral-400 underline underline-offset-4 hover:text-white"
-            onClick={() => {
-              trackOnboarding('onboarding_product_started', { path: 'manual' })
-              setStage({ kind: 'url', manual: true, problem: null })
-            }}
-            type="button"
-          >
-            Describe it yourself instead
-          </Button>
-        ) : null}
+        <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+          {stage.kind === 'url' && !stage.manual ? (
+            <Button
+              variant="custom"
+              size={null}
+              className="w-fit text-sm text-neutral-400 underline underline-offset-4 hover:text-white"
+              onClick={() => {
+                trackOnboarding('onboarding_product_started', { path: 'manual' })
+                setStage({ kind: 'url', manual: true, problem: null })
+              }}
+              type="button"
+            >
+              Describe it yourself instead
+            </Button>
+          ) : null}
+          {!showStudioFastPath ? (
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+              <Button
+                className="h-auto p-0 text-sm text-neutral-400 hover:text-white"
+                disabled={stage.kind === 'reading'}
+                onClick={() => enterLaunches('/workflows/sources')}
+                size={null}
+                type="button"
+                variant="link"
+              >
+                Connect GitHub
+              </Button>
+              <Button
+                className="h-auto p-0 text-sm text-neutral-300 hover:text-white"
+                disabled={stage.kind === 'reading'}
+                onClick={() => enterStudio('/publish?onboarding=audience', 'skip')}
+                size={null}
+                type="button"
+                variant="link"
+              >
+                Skip to Publish →
+              </Button>
+            </div>
+          ) : null}
+        </div>
       </form>
       {stage.kind === 'url' && stage.manual ? (
         <section

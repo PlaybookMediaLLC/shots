@@ -18,8 +18,9 @@ import (
 // CommunicationAttemptUpdate is the builder for updating CommunicationAttempt entities.
 type CommunicationAttemptUpdate struct {
 	config
-	hooks    []Hook
-	mutation *CommunicationAttemptMutation
+	hooks     []Hook
+	mutation  *CommunicationAttemptMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the CommunicationAttemptUpdate builder.
@@ -171,6 +172,12 @@ func (_u *CommunicationAttemptUpdate) check() error {
 	return nil
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *CommunicationAttemptUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *CommunicationAttemptUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *CommunicationAttemptUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	if err := _u.check(); err != nil {
 		return _node, err
@@ -213,6 +220,7 @@ func (_u *CommunicationAttemptUpdate) sqlSave(ctx context.Context) (_node int, e
 	if _u.mutation.FailureCodeCleared() {
 		_spec.ClearField(communicationattempt.FieldFailureCode, field.TypeString)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{communicationattempt.Label}
@@ -228,9 +236,10 @@ func (_u *CommunicationAttemptUpdate) sqlSave(ctx context.Context) (_node int, e
 // CommunicationAttemptUpdateOne is the builder for updating a single CommunicationAttempt entity.
 type CommunicationAttemptUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *CommunicationAttemptMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *CommunicationAttemptMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // SetAttemptNumber sets the "attempt_number" field.
@@ -389,6 +398,12 @@ func (_u *CommunicationAttemptUpdateOne) check() error {
 	return nil
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *CommunicationAttemptUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *CommunicationAttemptUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *CommunicationAttemptUpdateOne) sqlSave(ctx context.Context) (_node *CommunicationAttempt, err error) {
 	if err := _u.check(); err != nil {
 		return _node, err
@@ -448,6 +463,7 @@ func (_u *CommunicationAttemptUpdateOne) sqlSave(ctx context.Context) (_node *Co
 	if _u.mutation.FailureCodeCleared() {
 		_spec.ClearField(communicationattempt.FieldFailureCode, field.TypeString)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &CommunicationAttempt{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

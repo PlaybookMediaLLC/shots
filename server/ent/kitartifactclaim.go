@@ -9,7 +9,12 @@ import (
 
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/sql"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/claimsupportset"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/claimverification"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/kitartifactclaim"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/kitartifactrevision"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/releaseclaim"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/releaseclaimversion"
 )
 
 // KitArtifactClaim is the model entity for the KitArtifactClaim schema.
@@ -34,8 +39,83 @@ type KitArtifactClaim struct {
 	// VerificationID holds the value of the "verification_id" field.
 	VerificationID *string `json:"verification_id,omitempty"`
 	// CreatedAt holds the value of the "created_at" field.
-	CreatedAt    time.Time `json:"created_at,omitempty"`
+	CreatedAt time.Time `json:"created_at,omitempty"`
+	// Edges holds the relations/edges for other nodes in the graph.
+	// The values are being populated by the KitArtifactClaimQuery when eager-loading is set.
+	Edges        KitArtifactClaimEdges `json:"edges"`
 	selectValues sql.SelectValues
+}
+
+// KitArtifactClaimEdges holds the relations/edges for other nodes in the graph.
+type KitArtifactClaimEdges struct {
+	// ArtifactRevision holds the value of the artifact_revision edge.
+	ArtifactRevision *KitArtifactRevision `json:"artifact_revision,omitempty"`
+	// Claim holds the value of the claim edge.
+	Claim *ReleaseClaim `json:"claim,omitempty"`
+	// ClaimVersion holds the value of the claim_version edge.
+	ClaimVersion *ReleaseClaimVersion `json:"claim_version,omitempty"`
+	// SupportSet holds the value of the support_set edge.
+	SupportSet *ClaimSupportSet `json:"support_set,omitempty"`
+	// Verification holds the value of the verification edge.
+	Verification *ClaimVerification `json:"verification,omitempty"`
+	// loadedTypes holds the information for reporting if a
+	// type was loaded (or requested) in eager-loading or not.
+	loadedTypes [5]bool
+}
+
+// ArtifactRevisionOrErr returns the ArtifactRevision value or an error if the edge
+// was not loaded in eager-loading, or loaded but was not found.
+func (e KitArtifactClaimEdges) ArtifactRevisionOrErr() (*KitArtifactRevision, error) {
+	if e.ArtifactRevision != nil {
+		return e.ArtifactRevision, nil
+	} else if e.loadedTypes[0] {
+		return nil, &NotFoundError{label: kitartifactrevision.Label}
+	}
+	return nil, &NotLoadedError{edge: "artifact_revision"}
+}
+
+// ClaimOrErr returns the Claim value or an error if the edge
+// was not loaded in eager-loading, or loaded but was not found.
+func (e KitArtifactClaimEdges) ClaimOrErr() (*ReleaseClaim, error) {
+	if e.Claim != nil {
+		return e.Claim, nil
+	} else if e.loadedTypes[1] {
+		return nil, &NotFoundError{label: releaseclaim.Label}
+	}
+	return nil, &NotLoadedError{edge: "claim"}
+}
+
+// ClaimVersionOrErr returns the ClaimVersion value or an error if the edge
+// was not loaded in eager-loading, or loaded but was not found.
+func (e KitArtifactClaimEdges) ClaimVersionOrErr() (*ReleaseClaimVersion, error) {
+	if e.ClaimVersion != nil {
+		return e.ClaimVersion, nil
+	} else if e.loadedTypes[2] {
+		return nil, &NotFoundError{label: releaseclaimversion.Label}
+	}
+	return nil, &NotLoadedError{edge: "claim_version"}
+}
+
+// SupportSetOrErr returns the SupportSet value or an error if the edge
+// was not loaded in eager-loading, or loaded but was not found.
+func (e KitArtifactClaimEdges) SupportSetOrErr() (*ClaimSupportSet, error) {
+	if e.SupportSet != nil {
+		return e.SupportSet, nil
+	} else if e.loadedTypes[3] {
+		return nil, &NotFoundError{label: claimsupportset.Label}
+	}
+	return nil, &NotLoadedError{edge: "support_set"}
+}
+
+// VerificationOrErr returns the Verification value or an error if the edge
+// was not loaded in eager-loading, or loaded but was not found.
+func (e KitArtifactClaimEdges) VerificationOrErr() (*ClaimVerification, error) {
+	if e.Verification != nil {
+		return e.Verification, nil
+	} else if e.loadedTypes[4] {
+		return nil, &NotFoundError{label: claimverification.Label}
+	}
+	return nil, &NotLoadedError{edge: "verification"}
 }
 
 // scanValues returns the types for scanning values from sql.Rows.
@@ -135,6 +215,31 @@ func (_m *KitArtifactClaim) assignValues(columns []string, values []any) error {
 // This includes values selected through modifiers, order, etc.
 func (_m *KitArtifactClaim) Value(name string) (ent.Value, error) {
 	return _m.selectValues.Get(name)
+}
+
+// QueryArtifactRevision queries the "artifact_revision" edge of the KitArtifactClaim entity.
+func (_m *KitArtifactClaim) QueryArtifactRevision() *KitArtifactRevisionQuery {
+	return NewKitArtifactClaimClient(_m.config).QueryArtifactRevision(_m)
+}
+
+// QueryClaim queries the "claim" edge of the KitArtifactClaim entity.
+func (_m *KitArtifactClaim) QueryClaim() *ReleaseClaimQuery {
+	return NewKitArtifactClaimClient(_m.config).QueryClaim(_m)
+}
+
+// QueryClaimVersion queries the "claim_version" edge of the KitArtifactClaim entity.
+func (_m *KitArtifactClaim) QueryClaimVersion() *ReleaseClaimVersionQuery {
+	return NewKitArtifactClaimClient(_m.config).QueryClaimVersion(_m)
+}
+
+// QuerySupportSet queries the "support_set" edge of the KitArtifactClaim entity.
+func (_m *KitArtifactClaim) QuerySupportSet() *ClaimSupportSetQuery {
+	return NewKitArtifactClaimClient(_m.config).QuerySupportSet(_m)
+}
+
+// QueryVerification queries the "verification" edge of the KitArtifactClaim entity.
+func (_m *KitArtifactClaim) QueryVerification() *ClaimVerificationQuery {
+	return NewKitArtifactClaimClient(_m.config).QueryVerification(_m)
 }
 
 // Update returns a builder for updating this KitArtifactClaim.

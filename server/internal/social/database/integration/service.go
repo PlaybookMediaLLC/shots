@@ -21,6 +21,7 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/integrations"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/redis"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/temporalx"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/tenantctx"
 	"go.temporal.io/sdk/client"
 )
 
@@ -291,6 +292,12 @@ func (s *Service) SetBetweenRefreshSteps(ctx context.Context, id string) (*ent.I
 
 // RefreshTokens isolates failures so one account cannot starve the remaining sweep.
 func (s *Service) RefreshTokens(ctx context.Context) error {
+	if v, ok := tenantctx.FromContext(ctx); !ok || !v.IsSystem() {
+		ctx = tenantctx.WithSystemViewer(ctx, tenantctx.SystemViewer{
+			Reason: "social:token-refresh",
+			Source: "integration.service",
+		})
+	}
 	list, err := s.repo.NeedsToBeRefreshed(ctx)
 	if err != nil {
 		return err

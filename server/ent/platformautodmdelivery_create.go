@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"time"
 
+	"entgo.io/ent/dialect"
+	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/platformautodmdelivery"
@@ -18,6 +20,7 @@ type PlatformAutoDMDeliveryCreate struct {
 	config
 	mutation *PlatformAutoDMDeliveryMutation
 	hooks    []Hook
+	conflict []sql.ConflictOption
 }
 
 // SetOrganizationID sets the "organization_id" field.
@@ -91,7 +94,9 @@ func (_c *PlatformAutoDMDeliveryCreate) Mutation() *PlatformAutoDMDeliveryMutati
 
 // Save creates the PlatformAutoDMDelivery in the database.
 func (_c *PlatformAutoDMDeliveryCreate) Save(ctx context.Context) (*PlatformAutoDMDelivery, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -118,7 +123,7 @@ func (_c *PlatformAutoDMDeliveryCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *PlatformAutoDMDeliveryCreate) defaults() {
+func (_c *PlatformAutoDMDeliveryCreate) defaults() error {
 	if _, ok := _c.mutation.Status(); !ok {
 		v := platformautodmdelivery.DefaultStatus
 		_c.mutation.SetStatus(v)
@@ -127,6 +132,7 @@ func (_c *PlatformAutoDMDeliveryCreate) defaults() {
 		v := platformautodmdelivery.DefaultRemoteID
 		_c.mutation.SetRemoteID(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -188,6 +194,7 @@ func (_c *PlatformAutoDMDeliveryCreate) createSpec() (*PlatformAutoDMDelivery, *
 		_node = &PlatformAutoDMDelivery{config: _c.config}
 		_spec = sqlgraph.NewCreateSpec(platformautodmdelivery.Table, sqlgraph.NewFieldSpec(platformautodmdelivery.FieldID, field.TypeString))
 	)
+	_spec.OnConflict = _c.conflict
 	if id, ok := _c.mutation.ID(); ok {
 		_node.ID = id
 		_spec.ID.Value = id
@@ -223,11 +230,329 @@ func (_c *PlatformAutoDMDeliveryCreate) createSpec() (*PlatformAutoDMDelivery, *
 	return _node, _spec
 }
 
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.PlatformAutoDMDelivery.Create().
+//		SetOrganizationID(v).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.PlatformAutoDMDeliveryUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *PlatformAutoDMDeliveryCreate) OnConflict(opts ...sql.ConflictOption) *PlatformAutoDMDeliveryUpsertOne {
+	_c.conflict = opts
+	return &PlatformAutoDMDeliveryUpsertOne{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.PlatformAutoDMDelivery.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *PlatformAutoDMDeliveryCreate) OnConflictColumns(columns ...string) *PlatformAutoDMDeliveryUpsertOne {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &PlatformAutoDMDeliveryUpsertOne{
+		create: _c,
+	}
+}
+
+type (
+	// PlatformAutoDMDeliveryUpsertOne is the builder for "upsert"-ing
+	//  one PlatformAutoDMDelivery node.
+	PlatformAutoDMDeliveryUpsertOne struct {
+		create *PlatformAutoDMDeliveryCreate
+	}
+
+	// PlatformAutoDMDeliveryUpsert is the "OnConflict" setter.
+	PlatformAutoDMDeliveryUpsert struct {
+		*sql.UpdateSet
+	}
+)
+
+// SetOrganizationID sets the "organization_id" field.
+func (u *PlatformAutoDMDeliveryUpsert) SetOrganizationID(v string) *PlatformAutoDMDeliveryUpsert {
+	u.Set(platformautodmdelivery.FieldOrganizationID, v)
+	return u
+}
+
+// UpdateOrganizationID sets the "organization_id" field to the value that was provided on create.
+func (u *PlatformAutoDMDeliveryUpsert) UpdateOrganizationID() *PlatformAutoDMDeliveryUpsert {
+	u.SetExcluded(platformautodmdelivery.FieldOrganizationID)
+	return u
+}
+
+// SetAccountID sets the "account_id" field.
+func (u *PlatformAutoDMDeliveryUpsert) SetAccountID(v string) *PlatformAutoDMDeliveryUpsert {
+	u.Set(platformautodmdelivery.FieldAccountID, v)
+	return u
+}
+
+// UpdateAccountID sets the "account_id" field to the value that was provided on create.
+func (u *PlatformAutoDMDeliveryUpsert) UpdateAccountID() *PlatformAutoDMDeliveryUpsert {
+	u.SetExcluded(platformautodmdelivery.FieldAccountID)
+	return u
+}
+
+// SetCampaignID sets the "campaign_id" field.
+func (u *PlatformAutoDMDeliveryUpsert) SetCampaignID(v string) *PlatformAutoDMDeliveryUpsert {
+	u.Set(platformautodmdelivery.FieldCampaignID, v)
+	return u
+}
+
+// UpdateCampaignID sets the "campaign_id" field to the value that was provided on create.
+func (u *PlatformAutoDMDeliveryUpsert) UpdateCampaignID() *PlatformAutoDMDeliveryUpsert {
+	u.SetExcluded(platformautodmdelivery.FieldCampaignID)
+	return u
+}
+
+// SetRecipientID sets the "recipient_id" field.
+func (u *PlatformAutoDMDeliveryUpsert) SetRecipientID(v string) *PlatformAutoDMDeliveryUpsert {
+	u.Set(platformautodmdelivery.FieldRecipientID, v)
+	return u
+}
+
+// UpdateRecipientID sets the "recipient_id" field to the value that was provided on create.
+func (u *PlatformAutoDMDeliveryUpsert) UpdateRecipientID() *PlatformAutoDMDeliveryUpsert {
+	u.SetExcluded(platformautodmdelivery.FieldRecipientID)
+	return u
+}
+
+// SetStatus sets the "status" field.
+func (u *PlatformAutoDMDeliveryUpsert) SetStatus(v platformautodmdelivery.Status) *PlatformAutoDMDeliveryUpsert {
+	u.Set(platformautodmdelivery.FieldStatus, v)
+	return u
+}
+
+// UpdateStatus sets the "status" field to the value that was provided on create.
+func (u *PlatformAutoDMDeliveryUpsert) UpdateStatus() *PlatformAutoDMDeliveryUpsert {
+	u.SetExcluded(platformautodmdelivery.FieldStatus)
+	return u
+}
+
+// SetRemoteID sets the "remote_id" field.
+func (u *PlatformAutoDMDeliveryUpsert) SetRemoteID(v string) *PlatformAutoDMDeliveryUpsert {
+	u.Set(platformautodmdelivery.FieldRemoteID, v)
+	return u
+}
+
+// UpdateRemoteID sets the "remote_id" field to the value that was provided on create.
+func (u *PlatformAutoDMDeliveryUpsert) UpdateRemoteID() *PlatformAutoDMDeliveryUpsert {
+	u.SetExcluded(platformautodmdelivery.FieldRemoteID)
+	return u
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (u *PlatformAutoDMDeliveryUpsert) SetCreatedAt(v time.Time) *PlatformAutoDMDeliveryUpsert {
+	u.Set(platformautodmdelivery.FieldCreatedAt, v)
+	return u
+}
+
+// UpdateCreatedAt sets the "created_at" field to the value that was provided on create.
+func (u *PlatformAutoDMDeliveryUpsert) UpdateCreatedAt() *PlatformAutoDMDeliveryUpsert {
+	u.SetExcluded(platformautodmdelivery.FieldCreatedAt)
+	return u
+}
+
+// UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
+// Using this option is equivalent to using:
+//
+//	client.PlatformAutoDMDelivery.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(platformautodmdelivery.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *PlatformAutoDMDeliveryUpsertOne) UpdateNewValues() *PlatformAutoDMDeliveryUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		if _, exists := u.create.mutation.ID(); exists {
+			s.SetIgnore(platformautodmdelivery.FieldID)
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.PlatformAutoDMDelivery.Create().
+//	    OnConflict(sql.ResolveWithIgnore()).
+//	    Exec(ctx)
+func (u *PlatformAutoDMDeliveryUpsertOne) Ignore() *PlatformAutoDMDeliveryUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *PlatformAutoDMDeliveryUpsertOne) DoNothing() *PlatformAutoDMDeliveryUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the PlatformAutoDMDeliveryCreate.OnConflict
+// documentation for more info.
+func (u *PlatformAutoDMDeliveryUpsertOne) Update(set func(*PlatformAutoDMDeliveryUpsert)) *PlatformAutoDMDeliveryUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&PlatformAutoDMDeliveryUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetOrganizationID sets the "organization_id" field.
+func (u *PlatformAutoDMDeliveryUpsertOne) SetOrganizationID(v string) *PlatformAutoDMDeliveryUpsertOne {
+	return u.Update(func(s *PlatformAutoDMDeliveryUpsert) {
+		s.SetOrganizationID(v)
+	})
+}
+
+// UpdateOrganizationID sets the "organization_id" field to the value that was provided on create.
+func (u *PlatformAutoDMDeliveryUpsertOne) UpdateOrganizationID() *PlatformAutoDMDeliveryUpsertOne {
+	return u.Update(func(s *PlatformAutoDMDeliveryUpsert) {
+		s.UpdateOrganizationID()
+	})
+}
+
+// SetAccountID sets the "account_id" field.
+func (u *PlatformAutoDMDeliveryUpsertOne) SetAccountID(v string) *PlatformAutoDMDeliveryUpsertOne {
+	return u.Update(func(s *PlatformAutoDMDeliveryUpsert) {
+		s.SetAccountID(v)
+	})
+}
+
+// UpdateAccountID sets the "account_id" field to the value that was provided on create.
+func (u *PlatformAutoDMDeliveryUpsertOne) UpdateAccountID() *PlatformAutoDMDeliveryUpsertOne {
+	return u.Update(func(s *PlatformAutoDMDeliveryUpsert) {
+		s.UpdateAccountID()
+	})
+}
+
+// SetCampaignID sets the "campaign_id" field.
+func (u *PlatformAutoDMDeliveryUpsertOne) SetCampaignID(v string) *PlatformAutoDMDeliveryUpsertOne {
+	return u.Update(func(s *PlatformAutoDMDeliveryUpsert) {
+		s.SetCampaignID(v)
+	})
+}
+
+// UpdateCampaignID sets the "campaign_id" field to the value that was provided on create.
+func (u *PlatformAutoDMDeliveryUpsertOne) UpdateCampaignID() *PlatformAutoDMDeliveryUpsertOne {
+	return u.Update(func(s *PlatformAutoDMDeliveryUpsert) {
+		s.UpdateCampaignID()
+	})
+}
+
+// SetRecipientID sets the "recipient_id" field.
+func (u *PlatformAutoDMDeliveryUpsertOne) SetRecipientID(v string) *PlatformAutoDMDeliveryUpsertOne {
+	return u.Update(func(s *PlatformAutoDMDeliveryUpsert) {
+		s.SetRecipientID(v)
+	})
+}
+
+// UpdateRecipientID sets the "recipient_id" field to the value that was provided on create.
+func (u *PlatformAutoDMDeliveryUpsertOne) UpdateRecipientID() *PlatformAutoDMDeliveryUpsertOne {
+	return u.Update(func(s *PlatformAutoDMDeliveryUpsert) {
+		s.UpdateRecipientID()
+	})
+}
+
+// SetStatus sets the "status" field.
+func (u *PlatformAutoDMDeliveryUpsertOne) SetStatus(v platformautodmdelivery.Status) *PlatformAutoDMDeliveryUpsertOne {
+	return u.Update(func(s *PlatformAutoDMDeliveryUpsert) {
+		s.SetStatus(v)
+	})
+}
+
+// UpdateStatus sets the "status" field to the value that was provided on create.
+func (u *PlatformAutoDMDeliveryUpsertOne) UpdateStatus() *PlatformAutoDMDeliveryUpsertOne {
+	return u.Update(func(s *PlatformAutoDMDeliveryUpsert) {
+		s.UpdateStatus()
+	})
+}
+
+// SetRemoteID sets the "remote_id" field.
+func (u *PlatformAutoDMDeliveryUpsertOne) SetRemoteID(v string) *PlatformAutoDMDeliveryUpsertOne {
+	return u.Update(func(s *PlatformAutoDMDeliveryUpsert) {
+		s.SetRemoteID(v)
+	})
+}
+
+// UpdateRemoteID sets the "remote_id" field to the value that was provided on create.
+func (u *PlatformAutoDMDeliveryUpsertOne) UpdateRemoteID() *PlatformAutoDMDeliveryUpsertOne {
+	return u.Update(func(s *PlatformAutoDMDeliveryUpsert) {
+		s.UpdateRemoteID()
+	})
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (u *PlatformAutoDMDeliveryUpsertOne) SetCreatedAt(v time.Time) *PlatformAutoDMDeliveryUpsertOne {
+	return u.Update(func(s *PlatformAutoDMDeliveryUpsert) {
+		s.SetCreatedAt(v)
+	})
+}
+
+// UpdateCreatedAt sets the "created_at" field to the value that was provided on create.
+func (u *PlatformAutoDMDeliveryUpsertOne) UpdateCreatedAt() *PlatformAutoDMDeliveryUpsertOne {
+	return u.Update(func(s *PlatformAutoDMDeliveryUpsert) {
+		s.UpdateCreatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *PlatformAutoDMDeliveryUpsertOne) Exec(ctx context.Context) error {
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for PlatformAutoDMDeliveryCreate.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *PlatformAutoDMDeliveryUpsertOne) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// Exec executes the UPSERT query and returns the inserted/updated ID.
+func (u *PlatformAutoDMDeliveryUpsertOne) ID(ctx context.Context) (id string, err error) {
+	if u.create.driver.Dialect() == dialect.MySQL {
+		// In case of "ON CONFLICT", there is no way to get back non-numeric ID
+		// fields from the database since MySQL does not support the RETURNING clause.
+		return id, errors.New("ent: PlatformAutoDMDeliveryUpsertOne.ID is not supported by MySQL driver. Use PlatformAutoDMDeliveryUpsertOne.Exec instead")
+	}
+	node, err := u.create.Save(ctx)
+	if err != nil {
+		return id, err
+	}
+	return node.ID, nil
+}
+
+// IDX is like ID, but panics if an error occurs.
+func (u *PlatformAutoDMDeliveryUpsertOne) IDX(ctx context.Context) string {
+	id, err := u.ID(ctx)
+	if err != nil {
+		panic(err)
+	}
+	return id
+}
+
 // PlatformAutoDMDeliveryCreateBulk is the builder for creating many PlatformAutoDMDelivery entities in bulk.
 type PlatformAutoDMDeliveryCreateBulk struct {
 	config
 	err      error
 	builders []*PlatformAutoDMDeliveryCreate
+	conflict []sql.ConflictOption
 }
 
 // Save creates the PlatformAutoDMDelivery entities in the database.
@@ -257,6 +582,7 @@ func (_c *PlatformAutoDMDeliveryCreateBulk) Save(ctx context.Context) ([]*Platfo
 					_, err = mutators[i+1].Mutate(root, _c.builders[i+1].mutation)
 				} else {
 					spec := &sqlgraph.BatchCreateSpec{Nodes: specs}
+					spec.OnConflict = _c.conflict
 					// Invoke the actual operation on the latest mutation in the chain.
 					if err = sqlgraph.BatchCreate(ctx, _c.driver, spec); err != nil {
 						if sqlgraph.IsConstraintError(err) {
@@ -303,6 +629,218 @@ func (_c *PlatformAutoDMDeliveryCreateBulk) Exec(ctx context.Context) error {
 // ExecX is like Exec, but panics if an error occurs.
 func (_c *PlatformAutoDMDeliveryCreateBulk) ExecX(ctx context.Context) {
 	if err := _c.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.PlatformAutoDMDelivery.CreateBulk(builders...).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.PlatformAutoDMDeliveryUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *PlatformAutoDMDeliveryCreateBulk) OnConflict(opts ...sql.ConflictOption) *PlatformAutoDMDeliveryUpsertBulk {
+	_c.conflict = opts
+	return &PlatformAutoDMDeliveryUpsertBulk{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.PlatformAutoDMDelivery.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *PlatformAutoDMDeliveryCreateBulk) OnConflictColumns(columns ...string) *PlatformAutoDMDeliveryUpsertBulk {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &PlatformAutoDMDeliveryUpsertBulk{
+		create: _c,
+	}
+}
+
+// PlatformAutoDMDeliveryUpsertBulk is the builder for "upsert"-ing
+// a bulk of PlatformAutoDMDelivery nodes.
+type PlatformAutoDMDeliveryUpsertBulk struct {
+	create *PlatformAutoDMDeliveryCreateBulk
+}
+
+// UpdateNewValues updates the mutable fields using the new values that
+// were set on create. Using this option is equivalent to using:
+//
+//	client.PlatformAutoDMDelivery.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(platformautodmdelivery.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *PlatformAutoDMDeliveryUpsertBulk) UpdateNewValues() *PlatformAutoDMDeliveryUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		for _, b := range u.create.builders {
+			if _, exists := b.mutation.ID(); exists {
+				s.SetIgnore(platformautodmdelivery.FieldID)
+			}
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.PlatformAutoDMDelivery.Create().
+//		OnConflict(sql.ResolveWithIgnore()).
+//		Exec(ctx)
+func (u *PlatformAutoDMDeliveryUpsertBulk) Ignore() *PlatformAutoDMDeliveryUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *PlatformAutoDMDeliveryUpsertBulk) DoNothing() *PlatformAutoDMDeliveryUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the PlatformAutoDMDeliveryCreateBulk.OnConflict
+// documentation for more info.
+func (u *PlatformAutoDMDeliveryUpsertBulk) Update(set func(*PlatformAutoDMDeliveryUpsert)) *PlatformAutoDMDeliveryUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&PlatformAutoDMDeliveryUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetOrganizationID sets the "organization_id" field.
+func (u *PlatformAutoDMDeliveryUpsertBulk) SetOrganizationID(v string) *PlatformAutoDMDeliveryUpsertBulk {
+	return u.Update(func(s *PlatformAutoDMDeliveryUpsert) {
+		s.SetOrganizationID(v)
+	})
+}
+
+// UpdateOrganizationID sets the "organization_id" field to the value that was provided on create.
+func (u *PlatformAutoDMDeliveryUpsertBulk) UpdateOrganizationID() *PlatformAutoDMDeliveryUpsertBulk {
+	return u.Update(func(s *PlatformAutoDMDeliveryUpsert) {
+		s.UpdateOrganizationID()
+	})
+}
+
+// SetAccountID sets the "account_id" field.
+func (u *PlatformAutoDMDeliveryUpsertBulk) SetAccountID(v string) *PlatformAutoDMDeliveryUpsertBulk {
+	return u.Update(func(s *PlatformAutoDMDeliveryUpsert) {
+		s.SetAccountID(v)
+	})
+}
+
+// UpdateAccountID sets the "account_id" field to the value that was provided on create.
+func (u *PlatformAutoDMDeliveryUpsertBulk) UpdateAccountID() *PlatformAutoDMDeliveryUpsertBulk {
+	return u.Update(func(s *PlatformAutoDMDeliveryUpsert) {
+		s.UpdateAccountID()
+	})
+}
+
+// SetCampaignID sets the "campaign_id" field.
+func (u *PlatformAutoDMDeliveryUpsertBulk) SetCampaignID(v string) *PlatformAutoDMDeliveryUpsertBulk {
+	return u.Update(func(s *PlatformAutoDMDeliveryUpsert) {
+		s.SetCampaignID(v)
+	})
+}
+
+// UpdateCampaignID sets the "campaign_id" field to the value that was provided on create.
+func (u *PlatformAutoDMDeliveryUpsertBulk) UpdateCampaignID() *PlatformAutoDMDeliveryUpsertBulk {
+	return u.Update(func(s *PlatformAutoDMDeliveryUpsert) {
+		s.UpdateCampaignID()
+	})
+}
+
+// SetRecipientID sets the "recipient_id" field.
+func (u *PlatformAutoDMDeliveryUpsertBulk) SetRecipientID(v string) *PlatformAutoDMDeliveryUpsertBulk {
+	return u.Update(func(s *PlatformAutoDMDeliveryUpsert) {
+		s.SetRecipientID(v)
+	})
+}
+
+// UpdateRecipientID sets the "recipient_id" field to the value that was provided on create.
+func (u *PlatformAutoDMDeliveryUpsertBulk) UpdateRecipientID() *PlatformAutoDMDeliveryUpsertBulk {
+	return u.Update(func(s *PlatformAutoDMDeliveryUpsert) {
+		s.UpdateRecipientID()
+	})
+}
+
+// SetStatus sets the "status" field.
+func (u *PlatformAutoDMDeliveryUpsertBulk) SetStatus(v platformautodmdelivery.Status) *PlatformAutoDMDeliveryUpsertBulk {
+	return u.Update(func(s *PlatformAutoDMDeliveryUpsert) {
+		s.SetStatus(v)
+	})
+}
+
+// UpdateStatus sets the "status" field to the value that was provided on create.
+func (u *PlatformAutoDMDeliveryUpsertBulk) UpdateStatus() *PlatformAutoDMDeliveryUpsertBulk {
+	return u.Update(func(s *PlatformAutoDMDeliveryUpsert) {
+		s.UpdateStatus()
+	})
+}
+
+// SetRemoteID sets the "remote_id" field.
+func (u *PlatformAutoDMDeliveryUpsertBulk) SetRemoteID(v string) *PlatformAutoDMDeliveryUpsertBulk {
+	return u.Update(func(s *PlatformAutoDMDeliveryUpsert) {
+		s.SetRemoteID(v)
+	})
+}
+
+// UpdateRemoteID sets the "remote_id" field to the value that was provided on create.
+func (u *PlatformAutoDMDeliveryUpsertBulk) UpdateRemoteID() *PlatformAutoDMDeliveryUpsertBulk {
+	return u.Update(func(s *PlatformAutoDMDeliveryUpsert) {
+		s.UpdateRemoteID()
+	})
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (u *PlatformAutoDMDeliveryUpsertBulk) SetCreatedAt(v time.Time) *PlatformAutoDMDeliveryUpsertBulk {
+	return u.Update(func(s *PlatformAutoDMDeliveryUpsert) {
+		s.SetCreatedAt(v)
+	})
+}
+
+// UpdateCreatedAt sets the "created_at" field to the value that was provided on create.
+func (u *PlatformAutoDMDeliveryUpsertBulk) UpdateCreatedAt() *PlatformAutoDMDeliveryUpsertBulk {
+	return u.Update(func(s *PlatformAutoDMDeliveryUpsert) {
+		s.UpdateCreatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *PlatformAutoDMDeliveryUpsertBulk) Exec(ctx context.Context) error {
+	if u.create.err != nil {
+		return u.create.err
+	}
+	for i, b := range u.create.builders {
+		if len(b.conflict) != 0 {
+			return fmt.Errorf("ent: OnConflict was set for builder %d. Set it on the PlatformAutoDMDeliveryCreateBulk instead", i)
+		}
+	}
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for PlatformAutoDMDeliveryCreateBulk.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *PlatformAutoDMDeliveryUpsertBulk) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
 		panic(err)
 	}
 }

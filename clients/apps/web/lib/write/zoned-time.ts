@@ -1,5 +1,6 @@
 import { z } from 'zod'
-import { parseWhen } from '@/lib/content-drafts/when'
+import { parseRelativeOffsetMs, parseWhenWallUtc } from '@/lib/content-drafts/when'
+import { addDays } from '@/lib/settings/zoned-time'
 
 /**
  * Local wall times in an IANA time zone (RFC 025). A schedule is chosen as a
@@ -131,16 +132,40 @@ export function committedMessage(
 
 /**
  * A typed time ("tomorrow 9am", "in 3 hours") read in `zone`, as a wall
- * time rounded up to the quarter hour, or null. The parser works in the
- * runtime's own clock, so it is handed the zone's wall time as "now".
+ * time rounded up to the quarter hour, or null. Relative offsets advance the
+ * real instant before formatting in `zone`; calendar/clock expressions run in
+ * UTC wall-clock fields so the browser's time zone and DST rules never leak in.
  */
 export function readWhen(text: string, zone: string, now: Date = new Date()): string | null {
-  const parsed = parseWhen(text, new Date(`${wallTime(now, zone)}:00`))
+  const offsetMs = parseRelativeOffsetMs(text)
+  if (offsetMs !== null) {
+    const targetMs = now.getTime() + offsetMs
+    const roundedMs = Math.ceil(targetMs / (15 * 60_000)) * (15 * 60_000)
+    return wallTime(new Date(roundedMs), zone)
+  }
+  const parsed = parseWhenWallUtc(text, new Date(`${wallTime(now, zone)}:00Z`))
   if (!parsed) return null
-  const quarter = Math.ceil(parsed.getMinutes() / 15) * 15
+  const quarter = Math.ceil(parsed.getUTCMinutes() / 15) * 15
   return new Date(
-    Date.UTC(parsed.getFullYear(), parsed.getMonth(), parsed.getDate(), parsed.getHours(), quarter)
+    Date.UTC(
+      parsed.getUTCFullYear(),
+      parsed.getUTCMonth(),
+      parsed.getUTCDate(),
+      parsed.getUTCHours(),
+      quarter
+    )
   )
     .toISOString()
     .slice(0, 16)
+}
+
+/** 9:00 in `zone`, `days` calendar days from `now`. */
+export function atNineInZone(days: number, zone: string, now: Date = new Date()): Date {
+  const day = addDays(wallTime(now, zone).slice(0, 10), days)
+  const resolved = resolveLocalTime(`${day}T09:00`, zone)
+  return resolved.kind === 'exact'
+    ? resolved.at
+    : resolved.kind === 'ambiguous'
+      ? resolved.earlier
+      : new Date(now.getTime() + days * 86_400_000)
 }

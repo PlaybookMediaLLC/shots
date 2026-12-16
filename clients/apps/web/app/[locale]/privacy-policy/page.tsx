@@ -81,7 +81,7 @@ export default function PrivacyPolicyPage() {
         >
           Privacy Policy
         </h1>
-        <p className="mb-12 text-sm text-muted-foreground">Last updated: December 9, 2026</p>
+        <p className="mb-12 text-sm text-muted-foreground">Last updated: December 14, 2026</p>
 
         <div className="max-w-none space-y-8">
           <Section title="Overview">
@@ -148,13 +148,45 @@ export default function PrivacyPolicyPage() {
                 inside your browser.
               </li>
               <li>
-                <strong className="text-foreground">Capturing a screenshot from a URL:</strong> the
-                address you enter is sent to{' '}
+                <strong className="text-foreground">AI generation, assistance, and transcription:</strong>{' '}
+                when you use AI features (assistant, release specs, campaign copy, image
+                backgrounds, video covers, or audio/video transcription), the prompts, workspace
+                brand and product context, screenshots, or audio you submit are sent through{' '}
+                <ExternalLink href="https://openrouter.ai">OpenRouter</ExternalLink> to Anthropic
+                and Google text, vision, image, and audio models with{' '}
+                <Code>data_collection: deny</Code> and Zero Data Retention (<Code>zdr: true</Code>)
+                requested so inputs are not used to train models. Workspace administrators can
+                supply their own OpenRouter API key (BYOK) or turn off AI features in workspace
+                settings.
+              </li>
+              <li>
+                <strong className="text-foreground">OpenUI syntax repair (when enabled):</strong>{' '}
+                for managed (non-BYOK) workspaces when an Autofix key is configured on the
+                deployment, invalid generated OpenUI blocks and their schema validation errors —
+                excluding your raw prompt text — may be sent to{' '}
+                <ExternalLink href="https://thesys.dev">Thesys</ExternalLink> OpenUI Autofix solely
+                to repair UI markup syntax. BYOK workspaces opt out automatically.
+              </li>
+              <li>
+                <strong className="text-foreground">Onboarding research:</strong> when you run
+                automated workspace onboarding, your product name, domain, and submitted public URLs
+                may be queried via <ExternalLink href="https://exa.ai">Exa</ExternalLink> to gather
+                publicly available product context.
+              </li>
+              <li>
+                <strong className="text-foreground">Automated and authenticated product captures:</strong>{' '}
+                for public URL captures, the URL you submit is sent to{' '}
                 <ExternalLink href="https://microlink.io">Microlink</ExternalLink>, which loads that
-                page and captures it. The resulting image is cached in Cloudflare R2, and our
-                database stores the normalized URL, a hash of it, the device and color-scheme
-                options, and the storage key so repeat captures are fast. Only public web pages you
-                explicitly submit are captured.
+                page and captures it. When your workspace configures automated or signed-in captures
+                of your own product surfaces, target URLs and any session cookies, storage state, or
+                access headers you explicitly configure for that connection are processed by the
+                deployment&apos;s configured capture runner —{' '}
+                <ExternalLink href="https://www.cloudflare.com">Cloudflare Browser Run</ExternalLink>
+                ,{' '}
+                <ExternalLink href="https://www.browserbase.com">Browserbase</ExternalLink> (with
+                session logging and recording disabled), or a deployment-configured External Capture
+                Sidecar over authenticated HTTPS. Captured screenshots are stored in Cloudflare R2
+                scoped to your workspace (or cached by normalized URL hash for public captures).
               </li>
               <li>
                 <strong className="text-foreground">Importing a tweet:</strong> the numeric post id
@@ -162,12 +194,17 @@ export default function PrivacyPolicyPage() {
                 rendered on your canvas.
               </li>
               <li>
-                <strong className="text-foreground">Removing a background:</strong> the image is
-                processed entirely in your browser and is never uploaded. The first time you use it,
-                your browser downloads the AI model files directly from{' '}
-                <ExternalLink href="https://huggingface.co">Hugging Face</ExternalLink>, which
-                receives a standard file request (including your IP address) but no image data. The
-                model is then cached in your browser.
+                <strong className="text-foreground">Browser-local ML tools (background removal &amp; PII redaction):</strong>{' '}
+                background removal, OCR text scanning, and face detection run entirely inside your
+                browser tab — your images are never uploaded. On first use, your browser downloads
+                model weights and WebAssembly runtimes from{' '}
+                <ExternalLink href="https://huggingface.co">Hugging Face</ExternalLink> (background
+                removal weights),{' '}
+                <ExternalLink href="https://www.jsdelivr.com">jsDelivr</ExternalLink> (MediaPipe
+                face-detection runtime), and{' '}
+                <ExternalLink href="https://github.com/naptha/tesseract.js">Tesseract</ExternalLink>{' '}
+                language data CDNs. Those hosts receive standard HTTP file requests (including your
+                IP address and browser user agent) and never receive your image data.
               </li>
               <li>
                 <strong className="text-foreground">Compressing a video:</strong> the video is

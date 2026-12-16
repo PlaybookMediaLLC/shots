@@ -18,8 +18,9 @@ import (
 // CaptureQualityReportUpdate is the builder for updating CaptureQualityReport entities.
 type CaptureQualityReportUpdate struct {
 	config
-	hooks    []Hook
-	mutation *CaptureQualityReportMutation
+	hooks     []Hook
+	mutation  *CaptureQualityReportMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the CaptureQualityReportUpdate builder.
@@ -232,6 +233,12 @@ func (_u *CaptureQualityReportUpdate) ExecX(ctx context.Context) {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *CaptureQualityReportUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *CaptureQualityReportUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *CaptureQualityReportUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	_spec := sqlgraph.NewUpdateSpec(capturequalityreport.Table, capturequalityreport.Columns, sqlgraph.NewFieldSpec(capturequalityreport.FieldID, field.TypeString))
 	if ps := _u.mutation.predicates; len(ps) > 0 {
@@ -302,6 +309,7 @@ func (_u *CaptureQualityReportUpdate) sqlSave(ctx context.Context) (_node int, e
 	if _u.mutation.FailureReasonsCleared() {
 		_spec.ClearField(capturequalityreport.FieldFailureReasons, field.TypeJSON)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{capturequalityreport.Label}
@@ -317,9 +325,10 @@ func (_u *CaptureQualityReportUpdate) sqlSave(ctx context.Context) (_node int, e
 // CaptureQualityReportUpdateOne is the builder for updating a single CaptureQualityReport entity.
 type CaptureQualityReportUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *CaptureQualityReportMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *CaptureQualityReportMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // SetPixelBlankPass sets the "pixel_blank_pass" field.
@@ -539,6 +548,12 @@ func (_u *CaptureQualityReportUpdateOne) ExecX(ctx context.Context) {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *CaptureQualityReportUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *CaptureQualityReportUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *CaptureQualityReportUpdateOne) sqlSave(ctx context.Context) (_node *CaptureQualityReport, err error) {
 	_spec := sqlgraph.NewUpdateSpec(capturequalityreport.Table, capturequalityreport.Columns, sqlgraph.NewFieldSpec(capturequalityreport.FieldID, field.TypeString))
 	id, ok := _u.mutation.ID()
@@ -626,6 +641,7 @@ func (_u *CaptureQualityReportUpdateOne) sqlSave(ctx context.Context) (_node *Ca
 	if _u.mutation.FailureReasonsCleared() {
 		_spec.ClearField(capturequalityreport.FieldFailureReasons, field.TypeJSON)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &CaptureQualityReport{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

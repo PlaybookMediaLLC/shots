@@ -18,8 +18,9 @@ import (
 // ConversationUpdate is the builder for updating Conversation entities.
 type ConversationUpdate struct {
 	config
-	hooks    []Hook
-	mutation *ConversationMutation
+	hooks     []Hook
+	mutation  *ConversationMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the ConversationUpdate builder.
@@ -89,7 +90,9 @@ func (_u *ConversationUpdate) Mutation() *ConversationMutation {
 
 // Save executes the query and returns the number of nodes affected by the update operation.
 func (_u *ConversationUpdate) Save(ctx context.Context) (int, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return 0, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -116,11 +119,15 @@ func (_u *ConversationUpdate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *ConversationUpdate) defaults() {
+func (_u *ConversationUpdate) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if conversation.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized conversation.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := conversation.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -131,6 +138,12 @@ func (_u *ConversationUpdate) check() error {
 		}
 	}
 	return nil
+}
+
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *ConversationUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *ConversationUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
 }
 
 func (_u *ConversationUpdate) sqlSave(ctx context.Context) (_node int, err error) {
@@ -163,6 +176,7 @@ func (_u *ConversationUpdate) sqlSave(ctx context.Context) (_node int, err error
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(conversation.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{conversation.Label}
@@ -178,9 +192,10 @@ func (_u *ConversationUpdate) sqlSave(ctx context.Context) (_node int, err error
 // ConversationUpdateOne is the builder for updating a single Conversation entity.
 type ConversationUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *ConversationMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *ConversationMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // SetCampaignID sets the "campaign_id" field.
@@ -257,7 +272,9 @@ func (_u *ConversationUpdateOne) Select(field string, fields ...string) *Convers
 
 // Save executes the query and returns the updated Conversation entity.
 func (_u *ConversationUpdateOne) Save(ctx context.Context) (*Conversation, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -284,11 +301,15 @@ func (_u *ConversationUpdateOne) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *ConversationUpdateOne) defaults() {
+func (_u *ConversationUpdateOne) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if conversation.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized conversation.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := conversation.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -299,6 +320,12 @@ func (_u *ConversationUpdateOne) check() error {
 		}
 	}
 	return nil
+}
+
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *ConversationUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *ConversationUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
 }
 
 func (_u *ConversationUpdateOne) sqlSave(ctx context.Context) (_node *Conversation, err error) {
@@ -348,6 +375,7 @@ func (_u *ConversationUpdateOne) sqlSave(ctx context.Context) (_node *Conversati
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(conversation.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &Conversation{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"time"
 
+	"entgo.io/ent/dialect"
+	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/platformoauthjwk"
@@ -18,6 +20,7 @@ type PlatformOAuthJWKCreate struct {
 	config
 	mutation *PlatformOAuthJWKMutation
 	hooks    []Hook
+	conflict []sql.ConflictOption
 }
 
 // SetPublicKey sets the "public_key" field.
@@ -132,6 +135,7 @@ func (_c *PlatformOAuthJWKCreate) createSpec() (*PlatformOAuthJWK, *sqlgraph.Cre
 		_node = &PlatformOAuthJWK{config: _c.config}
 		_spec = sqlgraph.NewCreateSpec(platformoauthjwk.Table, sqlgraph.NewFieldSpec(platformoauthjwk.FieldID, field.TypeString))
 	)
+	_spec.OnConflict = _c.conflict
 	if id, ok := _c.mutation.ID(); ok {
 		_node.ID = id
 		_spec.ID.Value = id
@@ -155,11 +159,264 @@ func (_c *PlatformOAuthJWKCreate) createSpec() (*PlatformOAuthJWK, *sqlgraph.Cre
 	return _node, _spec
 }
 
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.PlatformOAuthJWK.Create().
+//		SetPublicKey(v).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.PlatformOAuthJWKUpsert) {
+//			SetPublicKey(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *PlatformOAuthJWKCreate) OnConflict(opts ...sql.ConflictOption) *PlatformOAuthJWKUpsertOne {
+	_c.conflict = opts
+	return &PlatformOAuthJWKUpsertOne{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.PlatformOAuthJWK.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *PlatformOAuthJWKCreate) OnConflictColumns(columns ...string) *PlatformOAuthJWKUpsertOne {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &PlatformOAuthJWKUpsertOne{
+		create: _c,
+	}
+}
+
+type (
+	// PlatformOAuthJWKUpsertOne is the builder for "upsert"-ing
+	//  one PlatformOAuthJWK node.
+	PlatformOAuthJWKUpsertOne struct {
+		create *PlatformOAuthJWKCreate
+	}
+
+	// PlatformOAuthJWKUpsert is the "OnConflict" setter.
+	PlatformOAuthJWKUpsert struct {
+		*sql.UpdateSet
+	}
+)
+
+// SetPublicKey sets the "public_key" field.
+func (u *PlatformOAuthJWKUpsert) SetPublicKey(v string) *PlatformOAuthJWKUpsert {
+	u.Set(platformoauthjwk.FieldPublicKey, v)
+	return u
+}
+
+// UpdatePublicKey sets the "public_key" field to the value that was provided on create.
+func (u *PlatformOAuthJWKUpsert) UpdatePublicKey() *PlatformOAuthJWKUpsert {
+	u.SetExcluded(platformoauthjwk.FieldPublicKey)
+	return u
+}
+
+// SetPrivateKey sets the "private_key" field.
+func (u *PlatformOAuthJWKUpsert) SetPrivateKey(v string) *PlatformOAuthJWKUpsert {
+	u.Set(platformoauthjwk.FieldPrivateKey, v)
+	return u
+}
+
+// UpdatePrivateKey sets the "private_key" field to the value that was provided on create.
+func (u *PlatformOAuthJWKUpsert) UpdatePrivateKey() *PlatformOAuthJWKUpsert {
+	u.SetExcluded(platformoauthjwk.FieldPrivateKey)
+	return u
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (u *PlatformOAuthJWKUpsert) SetCreatedAt(v time.Time) *PlatformOAuthJWKUpsert {
+	u.Set(platformoauthjwk.FieldCreatedAt, v)
+	return u
+}
+
+// UpdateCreatedAt sets the "created_at" field to the value that was provided on create.
+func (u *PlatformOAuthJWKUpsert) UpdateCreatedAt() *PlatformOAuthJWKUpsert {
+	u.SetExcluded(platformoauthjwk.FieldCreatedAt)
+	return u
+}
+
+// SetExpiresAt sets the "expires_at" field.
+func (u *PlatformOAuthJWKUpsert) SetExpiresAt(v time.Time) *PlatformOAuthJWKUpsert {
+	u.Set(platformoauthjwk.FieldExpiresAt, v)
+	return u
+}
+
+// UpdateExpiresAt sets the "expires_at" field to the value that was provided on create.
+func (u *PlatformOAuthJWKUpsert) UpdateExpiresAt() *PlatformOAuthJWKUpsert {
+	u.SetExcluded(platformoauthjwk.FieldExpiresAt)
+	return u
+}
+
+// ClearExpiresAt clears the value of the "expires_at" field.
+func (u *PlatformOAuthJWKUpsert) ClearExpiresAt() *PlatformOAuthJWKUpsert {
+	u.SetNull(platformoauthjwk.FieldExpiresAt)
+	return u
+}
+
+// UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
+// Using this option is equivalent to using:
+//
+//	client.PlatformOAuthJWK.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(platformoauthjwk.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *PlatformOAuthJWKUpsertOne) UpdateNewValues() *PlatformOAuthJWKUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		if _, exists := u.create.mutation.ID(); exists {
+			s.SetIgnore(platformoauthjwk.FieldID)
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.PlatformOAuthJWK.Create().
+//	    OnConflict(sql.ResolveWithIgnore()).
+//	    Exec(ctx)
+func (u *PlatformOAuthJWKUpsertOne) Ignore() *PlatformOAuthJWKUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *PlatformOAuthJWKUpsertOne) DoNothing() *PlatformOAuthJWKUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the PlatformOAuthJWKCreate.OnConflict
+// documentation for more info.
+func (u *PlatformOAuthJWKUpsertOne) Update(set func(*PlatformOAuthJWKUpsert)) *PlatformOAuthJWKUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&PlatformOAuthJWKUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetPublicKey sets the "public_key" field.
+func (u *PlatformOAuthJWKUpsertOne) SetPublicKey(v string) *PlatformOAuthJWKUpsertOne {
+	return u.Update(func(s *PlatformOAuthJWKUpsert) {
+		s.SetPublicKey(v)
+	})
+}
+
+// UpdatePublicKey sets the "public_key" field to the value that was provided on create.
+func (u *PlatformOAuthJWKUpsertOne) UpdatePublicKey() *PlatformOAuthJWKUpsertOne {
+	return u.Update(func(s *PlatformOAuthJWKUpsert) {
+		s.UpdatePublicKey()
+	})
+}
+
+// SetPrivateKey sets the "private_key" field.
+func (u *PlatformOAuthJWKUpsertOne) SetPrivateKey(v string) *PlatformOAuthJWKUpsertOne {
+	return u.Update(func(s *PlatformOAuthJWKUpsert) {
+		s.SetPrivateKey(v)
+	})
+}
+
+// UpdatePrivateKey sets the "private_key" field to the value that was provided on create.
+func (u *PlatformOAuthJWKUpsertOne) UpdatePrivateKey() *PlatformOAuthJWKUpsertOne {
+	return u.Update(func(s *PlatformOAuthJWKUpsert) {
+		s.UpdatePrivateKey()
+	})
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (u *PlatformOAuthJWKUpsertOne) SetCreatedAt(v time.Time) *PlatformOAuthJWKUpsertOne {
+	return u.Update(func(s *PlatformOAuthJWKUpsert) {
+		s.SetCreatedAt(v)
+	})
+}
+
+// UpdateCreatedAt sets the "created_at" field to the value that was provided on create.
+func (u *PlatformOAuthJWKUpsertOne) UpdateCreatedAt() *PlatformOAuthJWKUpsertOne {
+	return u.Update(func(s *PlatformOAuthJWKUpsert) {
+		s.UpdateCreatedAt()
+	})
+}
+
+// SetExpiresAt sets the "expires_at" field.
+func (u *PlatformOAuthJWKUpsertOne) SetExpiresAt(v time.Time) *PlatformOAuthJWKUpsertOne {
+	return u.Update(func(s *PlatformOAuthJWKUpsert) {
+		s.SetExpiresAt(v)
+	})
+}
+
+// UpdateExpiresAt sets the "expires_at" field to the value that was provided on create.
+func (u *PlatformOAuthJWKUpsertOne) UpdateExpiresAt() *PlatformOAuthJWKUpsertOne {
+	return u.Update(func(s *PlatformOAuthJWKUpsert) {
+		s.UpdateExpiresAt()
+	})
+}
+
+// ClearExpiresAt clears the value of the "expires_at" field.
+func (u *PlatformOAuthJWKUpsertOne) ClearExpiresAt() *PlatformOAuthJWKUpsertOne {
+	return u.Update(func(s *PlatformOAuthJWKUpsert) {
+		s.ClearExpiresAt()
+	})
+}
+
+// Exec executes the query.
+func (u *PlatformOAuthJWKUpsertOne) Exec(ctx context.Context) error {
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for PlatformOAuthJWKCreate.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *PlatformOAuthJWKUpsertOne) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// Exec executes the UPSERT query and returns the inserted/updated ID.
+func (u *PlatformOAuthJWKUpsertOne) ID(ctx context.Context) (id string, err error) {
+	if u.create.driver.Dialect() == dialect.MySQL {
+		// In case of "ON CONFLICT", there is no way to get back non-numeric ID
+		// fields from the database since MySQL does not support the RETURNING clause.
+		return id, errors.New("ent: PlatformOAuthJWKUpsertOne.ID is not supported by MySQL driver. Use PlatformOAuthJWKUpsertOne.Exec instead")
+	}
+	node, err := u.create.Save(ctx)
+	if err != nil {
+		return id, err
+	}
+	return node.ID, nil
+}
+
+// IDX is like ID, but panics if an error occurs.
+func (u *PlatformOAuthJWKUpsertOne) IDX(ctx context.Context) string {
+	id, err := u.ID(ctx)
+	if err != nil {
+		panic(err)
+	}
+	return id
+}
+
 // PlatformOAuthJWKCreateBulk is the builder for creating many PlatformOAuthJWK entities in bulk.
 type PlatformOAuthJWKCreateBulk struct {
 	config
 	err      error
 	builders []*PlatformOAuthJWKCreate
+	conflict []sql.ConflictOption
 }
 
 // Save creates the PlatformOAuthJWK entities in the database.
@@ -188,6 +445,7 @@ func (_c *PlatformOAuthJWKCreateBulk) Save(ctx context.Context) ([]*PlatformOAut
 					_, err = mutators[i+1].Mutate(root, _c.builders[i+1].mutation)
 				} else {
 					spec := &sqlgraph.BatchCreateSpec{Nodes: specs}
+					spec.OnConflict = _c.conflict
 					// Invoke the actual operation on the latest mutation in the chain.
 					if err = sqlgraph.BatchCreate(ctx, _c.driver, spec); err != nil {
 						if sqlgraph.IsConstraintError(err) {
@@ -234,6 +492,183 @@ func (_c *PlatformOAuthJWKCreateBulk) Exec(ctx context.Context) error {
 // ExecX is like Exec, but panics if an error occurs.
 func (_c *PlatformOAuthJWKCreateBulk) ExecX(ctx context.Context) {
 	if err := _c.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.PlatformOAuthJWK.CreateBulk(builders...).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.PlatformOAuthJWKUpsert) {
+//			SetPublicKey(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *PlatformOAuthJWKCreateBulk) OnConflict(opts ...sql.ConflictOption) *PlatformOAuthJWKUpsertBulk {
+	_c.conflict = opts
+	return &PlatformOAuthJWKUpsertBulk{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.PlatformOAuthJWK.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *PlatformOAuthJWKCreateBulk) OnConflictColumns(columns ...string) *PlatformOAuthJWKUpsertBulk {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &PlatformOAuthJWKUpsertBulk{
+		create: _c,
+	}
+}
+
+// PlatformOAuthJWKUpsertBulk is the builder for "upsert"-ing
+// a bulk of PlatformOAuthJWK nodes.
+type PlatformOAuthJWKUpsertBulk struct {
+	create *PlatformOAuthJWKCreateBulk
+}
+
+// UpdateNewValues updates the mutable fields using the new values that
+// were set on create. Using this option is equivalent to using:
+//
+//	client.PlatformOAuthJWK.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(platformoauthjwk.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *PlatformOAuthJWKUpsertBulk) UpdateNewValues() *PlatformOAuthJWKUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		for _, b := range u.create.builders {
+			if _, exists := b.mutation.ID(); exists {
+				s.SetIgnore(platformoauthjwk.FieldID)
+			}
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.PlatformOAuthJWK.Create().
+//		OnConflict(sql.ResolveWithIgnore()).
+//		Exec(ctx)
+func (u *PlatformOAuthJWKUpsertBulk) Ignore() *PlatformOAuthJWKUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *PlatformOAuthJWKUpsertBulk) DoNothing() *PlatformOAuthJWKUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the PlatformOAuthJWKCreateBulk.OnConflict
+// documentation for more info.
+func (u *PlatformOAuthJWKUpsertBulk) Update(set func(*PlatformOAuthJWKUpsert)) *PlatformOAuthJWKUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&PlatformOAuthJWKUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetPublicKey sets the "public_key" field.
+func (u *PlatformOAuthJWKUpsertBulk) SetPublicKey(v string) *PlatformOAuthJWKUpsertBulk {
+	return u.Update(func(s *PlatformOAuthJWKUpsert) {
+		s.SetPublicKey(v)
+	})
+}
+
+// UpdatePublicKey sets the "public_key" field to the value that was provided on create.
+func (u *PlatformOAuthJWKUpsertBulk) UpdatePublicKey() *PlatformOAuthJWKUpsertBulk {
+	return u.Update(func(s *PlatformOAuthJWKUpsert) {
+		s.UpdatePublicKey()
+	})
+}
+
+// SetPrivateKey sets the "private_key" field.
+func (u *PlatformOAuthJWKUpsertBulk) SetPrivateKey(v string) *PlatformOAuthJWKUpsertBulk {
+	return u.Update(func(s *PlatformOAuthJWKUpsert) {
+		s.SetPrivateKey(v)
+	})
+}
+
+// UpdatePrivateKey sets the "private_key" field to the value that was provided on create.
+func (u *PlatformOAuthJWKUpsertBulk) UpdatePrivateKey() *PlatformOAuthJWKUpsertBulk {
+	return u.Update(func(s *PlatformOAuthJWKUpsert) {
+		s.UpdatePrivateKey()
+	})
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (u *PlatformOAuthJWKUpsertBulk) SetCreatedAt(v time.Time) *PlatformOAuthJWKUpsertBulk {
+	return u.Update(func(s *PlatformOAuthJWKUpsert) {
+		s.SetCreatedAt(v)
+	})
+}
+
+// UpdateCreatedAt sets the "created_at" field to the value that was provided on create.
+func (u *PlatformOAuthJWKUpsertBulk) UpdateCreatedAt() *PlatformOAuthJWKUpsertBulk {
+	return u.Update(func(s *PlatformOAuthJWKUpsert) {
+		s.UpdateCreatedAt()
+	})
+}
+
+// SetExpiresAt sets the "expires_at" field.
+func (u *PlatformOAuthJWKUpsertBulk) SetExpiresAt(v time.Time) *PlatformOAuthJWKUpsertBulk {
+	return u.Update(func(s *PlatformOAuthJWKUpsert) {
+		s.SetExpiresAt(v)
+	})
+}
+
+// UpdateExpiresAt sets the "expires_at" field to the value that was provided on create.
+func (u *PlatformOAuthJWKUpsertBulk) UpdateExpiresAt() *PlatformOAuthJWKUpsertBulk {
+	return u.Update(func(s *PlatformOAuthJWKUpsert) {
+		s.UpdateExpiresAt()
+	})
+}
+
+// ClearExpiresAt clears the value of the "expires_at" field.
+func (u *PlatformOAuthJWKUpsertBulk) ClearExpiresAt() *PlatformOAuthJWKUpsertBulk {
+	return u.Update(func(s *PlatformOAuthJWKUpsert) {
+		s.ClearExpiresAt()
+	})
+}
+
+// Exec executes the query.
+func (u *PlatformOAuthJWKUpsertBulk) Exec(ctx context.Context) error {
+	if u.create.err != nil {
+		return u.create.err
+	}
+	for i, b := range u.create.builders {
+		if len(b.conflict) != 0 {
+			return fmt.Errorf("ent: OnConflict was set for builder %d. Set it on the PlatformOAuthJWKCreateBulk instead", i)
+		}
+	}
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for PlatformOAuthJWKCreateBulk.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *PlatformOAuthJWKUpsertBulk) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
 		panic(err)
 	}
 }

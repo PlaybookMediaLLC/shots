@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"time"
 
+	"entgo.io/ent/dialect"
+	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/engagementtopic"
@@ -18,6 +20,7 @@ type EngagementTopicCreate struct {
 	config
 	mutation *EngagementTopicMutation
 	hooks    []Hook
+	conflict []sql.ConflictOption
 }
 
 // SetOrganizationID sets the "organization_id" field.
@@ -121,7 +124,9 @@ func (_c *EngagementTopicCreate) Mutation() *EngagementTopicMutation {
 
 // Save creates the EngagementTopic in the database.
 func (_c *EngagementTopicCreate) Save(ctx context.Context) (*EngagementTopic, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -148,7 +153,7 @@ func (_c *EngagementTopicCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *EngagementTopicCreate) defaults() {
+func (_c *EngagementTopicCreate) defaults() error {
 	if _, ok := _c.mutation.Sources(); !ok {
 		v := engagementtopic.DefaultSources
 		_c.mutation.SetSources(v)
@@ -158,13 +163,20 @@ func (_c *EngagementTopicCreate) defaults() {
 		_c.mutation.SetActive(v)
 	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if engagementtopic.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized engagementtopic.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := engagementtopic.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
 	if _, ok := _c.mutation.UpdatedAt(); !ok {
+		if engagementtopic.DefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized engagementtopic.DefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := engagementtopic.DefaultUpdatedAt()
 		_c.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -218,6 +230,7 @@ func (_c *EngagementTopicCreate) createSpec() (*EngagementTopic, *sqlgraph.Creat
 		_node = &EngagementTopic{config: _c.config}
 		_spec = sqlgraph.NewCreateSpec(engagementtopic.Table, sqlgraph.NewFieldSpec(engagementtopic.FieldID, field.TypeString))
 	)
+	_spec.OnConflict = _c.conflict
 	if id, ok := _c.mutation.ID(); ok {
 		_node.ID = id
 		_spec.ID.Value = id
@@ -257,11 +270,335 @@ func (_c *EngagementTopicCreate) createSpec() (*EngagementTopic, *sqlgraph.Creat
 	return _node, _spec
 }
 
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.EngagementTopic.Create().
+//		SetOrganizationID(v).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.EngagementTopicUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *EngagementTopicCreate) OnConflict(opts ...sql.ConflictOption) *EngagementTopicUpsertOne {
+	_c.conflict = opts
+	return &EngagementTopicUpsertOne{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.EngagementTopic.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *EngagementTopicCreate) OnConflictColumns(columns ...string) *EngagementTopicUpsertOne {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &EngagementTopicUpsertOne{
+		create: _c,
+	}
+}
+
+type (
+	// EngagementTopicUpsertOne is the builder for "upsert"-ing
+	//  one EngagementTopic node.
+	EngagementTopicUpsertOne struct {
+		create *EngagementTopicCreate
+	}
+
+	// EngagementTopicUpsert is the "OnConflict" setter.
+	EngagementTopicUpsert struct {
+		*sql.UpdateSet
+	}
+)
+
+// SetSocialSetID sets the "social_set_id" field.
+func (u *EngagementTopicUpsert) SetSocialSetID(v string) *EngagementTopicUpsert {
+	u.Set(engagementtopic.FieldSocialSetID, v)
+	return u
+}
+
+// UpdateSocialSetID sets the "social_set_id" field to the value that was provided on create.
+func (u *EngagementTopicUpsert) UpdateSocialSetID() *EngagementTopicUpsert {
+	u.SetExcluded(engagementtopic.FieldSocialSetID)
+	return u
+}
+
+// ClearSocialSetID clears the value of the "social_set_id" field.
+func (u *EngagementTopicUpsert) ClearSocialSetID() *EngagementTopicUpsert {
+	u.SetNull(engagementtopic.FieldSocialSetID)
+	return u
+}
+
+// SetQuery sets the "query" field.
+func (u *EngagementTopicUpsert) SetQuery(v string) *EngagementTopicUpsert {
+	u.Set(engagementtopic.FieldQuery, v)
+	return u
+}
+
+// UpdateQuery sets the "query" field to the value that was provided on create.
+func (u *EngagementTopicUpsert) UpdateQuery() *EngagementTopicUpsert {
+	u.SetExcluded(engagementtopic.FieldQuery)
+	return u
+}
+
+// SetSources sets the "sources" field.
+func (u *EngagementTopicUpsert) SetSources(v []string) *EngagementTopicUpsert {
+	u.Set(engagementtopic.FieldSources, v)
+	return u
+}
+
+// UpdateSources sets the "sources" field to the value that was provided on create.
+func (u *EngagementTopicUpsert) UpdateSources() *EngagementTopicUpsert {
+	u.SetExcluded(engagementtopic.FieldSources)
+	return u
+}
+
+// SetActive sets the "active" field.
+func (u *EngagementTopicUpsert) SetActive(v bool) *EngagementTopicUpsert {
+	u.Set(engagementtopic.FieldActive, v)
+	return u
+}
+
+// UpdateActive sets the "active" field to the value that was provided on create.
+func (u *EngagementTopicUpsert) UpdateActive() *EngagementTopicUpsert {
+	u.SetExcluded(engagementtopic.FieldActive)
+	return u
+}
+
+// SetLastPolledAt sets the "last_polled_at" field.
+func (u *EngagementTopicUpsert) SetLastPolledAt(v time.Time) *EngagementTopicUpsert {
+	u.Set(engagementtopic.FieldLastPolledAt, v)
+	return u
+}
+
+// UpdateLastPolledAt sets the "last_polled_at" field to the value that was provided on create.
+func (u *EngagementTopicUpsert) UpdateLastPolledAt() *EngagementTopicUpsert {
+	u.SetExcluded(engagementtopic.FieldLastPolledAt)
+	return u
+}
+
+// ClearLastPolledAt clears the value of the "last_polled_at" field.
+func (u *EngagementTopicUpsert) ClearLastPolledAt() *EngagementTopicUpsert {
+	u.SetNull(engagementtopic.FieldLastPolledAt)
+	return u
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *EngagementTopicUpsert) SetUpdatedAt(v time.Time) *EngagementTopicUpsert {
+	u.Set(engagementtopic.FieldUpdatedAt, v)
+	return u
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *EngagementTopicUpsert) UpdateUpdatedAt() *EngagementTopicUpsert {
+	u.SetExcluded(engagementtopic.FieldUpdatedAt)
+	return u
+}
+
+// UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
+// Using this option is equivalent to using:
+//
+//	client.EngagementTopic.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(engagementtopic.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *EngagementTopicUpsertOne) UpdateNewValues() *EngagementTopicUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		if _, exists := u.create.mutation.ID(); exists {
+			s.SetIgnore(engagementtopic.FieldID)
+		}
+		if _, exists := u.create.mutation.OrganizationID(); exists {
+			s.SetIgnore(engagementtopic.FieldOrganizationID)
+		}
+		if _, exists := u.create.mutation.CreatedAt(); exists {
+			s.SetIgnore(engagementtopic.FieldCreatedAt)
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.EngagementTopic.Create().
+//	    OnConflict(sql.ResolveWithIgnore()).
+//	    Exec(ctx)
+func (u *EngagementTopicUpsertOne) Ignore() *EngagementTopicUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *EngagementTopicUpsertOne) DoNothing() *EngagementTopicUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the EngagementTopicCreate.OnConflict
+// documentation for more info.
+func (u *EngagementTopicUpsertOne) Update(set func(*EngagementTopicUpsert)) *EngagementTopicUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&EngagementTopicUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetSocialSetID sets the "social_set_id" field.
+func (u *EngagementTopicUpsertOne) SetSocialSetID(v string) *EngagementTopicUpsertOne {
+	return u.Update(func(s *EngagementTopicUpsert) {
+		s.SetSocialSetID(v)
+	})
+}
+
+// UpdateSocialSetID sets the "social_set_id" field to the value that was provided on create.
+func (u *EngagementTopicUpsertOne) UpdateSocialSetID() *EngagementTopicUpsertOne {
+	return u.Update(func(s *EngagementTopicUpsert) {
+		s.UpdateSocialSetID()
+	})
+}
+
+// ClearSocialSetID clears the value of the "social_set_id" field.
+func (u *EngagementTopicUpsertOne) ClearSocialSetID() *EngagementTopicUpsertOne {
+	return u.Update(func(s *EngagementTopicUpsert) {
+		s.ClearSocialSetID()
+	})
+}
+
+// SetQuery sets the "query" field.
+func (u *EngagementTopicUpsertOne) SetQuery(v string) *EngagementTopicUpsertOne {
+	return u.Update(func(s *EngagementTopicUpsert) {
+		s.SetQuery(v)
+	})
+}
+
+// UpdateQuery sets the "query" field to the value that was provided on create.
+func (u *EngagementTopicUpsertOne) UpdateQuery() *EngagementTopicUpsertOne {
+	return u.Update(func(s *EngagementTopicUpsert) {
+		s.UpdateQuery()
+	})
+}
+
+// SetSources sets the "sources" field.
+func (u *EngagementTopicUpsertOne) SetSources(v []string) *EngagementTopicUpsertOne {
+	return u.Update(func(s *EngagementTopicUpsert) {
+		s.SetSources(v)
+	})
+}
+
+// UpdateSources sets the "sources" field to the value that was provided on create.
+func (u *EngagementTopicUpsertOne) UpdateSources() *EngagementTopicUpsertOne {
+	return u.Update(func(s *EngagementTopicUpsert) {
+		s.UpdateSources()
+	})
+}
+
+// SetActive sets the "active" field.
+func (u *EngagementTopicUpsertOne) SetActive(v bool) *EngagementTopicUpsertOne {
+	return u.Update(func(s *EngagementTopicUpsert) {
+		s.SetActive(v)
+	})
+}
+
+// UpdateActive sets the "active" field to the value that was provided on create.
+func (u *EngagementTopicUpsertOne) UpdateActive() *EngagementTopicUpsertOne {
+	return u.Update(func(s *EngagementTopicUpsert) {
+		s.UpdateActive()
+	})
+}
+
+// SetLastPolledAt sets the "last_polled_at" field.
+func (u *EngagementTopicUpsertOne) SetLastPolledAt(v time.Time) *EngagementTopicUpsertOne {
+	return u.Update(func(s *EngagementTopicUpsert) {
+		s.SetLastPolledAt(v)
+	})
+}
+
+// UpdateLastPolledAt sets the "last_polled_at" field to the value that was provided on create.
+func (u *EngagementTopicUpsertOne) UpdateLastPolledAt() *EngagementTopicUpsertOne {
+	return u.Update(func(s *EngagementTopicUpsert) {
+		s.UpdateLastPolledAt()
+	})
+}
+
+// ClearLastPolledAt clears the value of the "last_polled_at" field.
+func (u *EngagementTopicUpsertOne) ClearLastPolledAt() *EngagementTopicUpsertOne {
+	return u.Update(func(s *EngagementTopicUpsert) {
+		s.ClearLastPolledAt()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *EngagementTopicUpsertOne) SetUpdatedAt(v time.Time) *EngagementTopicUpsertOne {
+	return u.Update(func(s *EngagementTopicUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *EngagementTopicUpsertOne) UpdateUpdatedAt() *EngagementTopicUpsertOne {
+	return u.Update(func(s *EngagementTopicUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *EngagementTopicUpsertOne) Exec(ctx context.Context) error {
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for EngagementTopicCreate.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *EngagementTopicUpsertOne) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// Exec executes the UPSERT query and returns the inserted/updated ID.
+func (u *EngagementTopicUpsertOne) ID(ctx context.Context) (id string, err error) {
+	if u.create.driver.Dialect() == dialect.MySQL {
+		// In case of "ON CONFLICT", there is no way to get back non-numeric ID
+		// fields from the database since MySQL does not support the RETURNING clause.
+		return id, errors.New("ent: EngagementTopicUpsertOne.ID is not supported by MySQL driver. Use EngagementTopicUpsertOne.Exec instead")
+	}
+	node, err := u.create.Save(ctx)
+	if err != nil {
+		return id, err
+	}
+	return node.ID, nil
+}
+
+// IDX is like ID, but panics if an error occurs.
+func (u *EngagementTopicUpsertOne) IDX(ctx context.Context) string {
+	id, err := u.ID(ctx)
+	if err != nil {
+		panic(err)
+	}
+	return id
+}
+
 // EngagementTopicCreateBulk is the builder for creating many EngagementTopic entities in bulk.
 type EngagementTopicCreateBulk struct {
 	config
 	err      error
 	builders []*EngagementTopicCreate
+	conflict []sql.ConflictOption
 }
 
 // Save creates the EngagementTopic entities in the database.
@@ -291,6 +628,7 @@ func (_c *EngagementTopicCreateBulk) Save(ctx context.Context) ([]*EngagementTop
 					_, err = mutators[i+1].Mutate(root, _c.builders[i+1].mutation)
 				} else {
 					spec := &sqlgraph.BatchCreateSpec{Nodes: specs}
+					spec.OnConflict = _c.conflict
 					// Invoke the actual operation on the latest mutation in the chain.
 					if err = sqlgraph.BatchCreate(ctx, _c.driver, spec); err != nil {
 						if sqlgraph.IsConstraintError(err) {
@@ -337,6 +675,224 @@ func (_c *EngagementTopicCreateBulk) Exec(ctx context.Context) error {
 // ExecX is like Exec, but panics if an error occurs.
 func (_c *EngagementTopicCreateBulk) ExecX(ctx context.Context) {
 	if err := _c.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.EngagementTopic.CreateBulk(builders...).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.EngagementTopicUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *EngagementTopicCreateBulk) OnConflict(opts ...sql.ConflictOption) *EngagementTopicUpsertBulk {
+	_c.conflict = opts
+	return &EngagementTopicUpsertBulk{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.EngagementTopic.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *EngagementTopicCreateBulk) OnConflictColumns(columns ...string) *EngagementTopicUpsertBulk {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &EngagementTopicUpsertBulk{
+		create: _c,
+	}
+}
+
+// EngagementTopicUpsertBulk is the builder for "upsert"-ing
+// a bulk of EngagementTopic nodes.
+type EngagementTopicUpsertBulk struct {
+	create *EngagementTopicCreateBulk
+}
+
+// UpdateNewValues updates the mutable fields using the new values that
+// were set on create. Using this option is equivalent to using:
+//
+//	client.EngagementTopic.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(engagementtopic.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *EngagementTopicUpsertBulk) UpdateNewValues() *EngagementTopicUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		for _, b := range u.create.builders {
+			if _, exists := b.mutation.ID(); exists {
+				s.SetIgnore(engagementtopic.FieldID)
+			}
+			if _, exists := b.mutation.OrganizationID(); exists {
+				s.SetIgnore(engagementtopic.FieldOrganizationID)
+			}
+			if _, exists := b.mutation.CreatedAt(); exists {
+				s.SetIgnore(engagementtopic.FieldCreatedAt)
+			}
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.EngagementTopic.Create().
+//		OnConflict(sql.ResolveWithIgnore()).
+//		Exec(ctx)
+func (u *EngagementTopicUpsertBulk) Ignore() *EngagementTopicUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *EngagementTopicUpsertBulk) DoNothing() *EngagementTopicUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the EngagementTopicCreateBulk.OnConflict
+// documentation for more info.
+func (u *EngagementTopicUpsertBulk) Update(set func(*EngagementTopicUpsert)) *EngagementTopicUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&EngagementTopicUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetSocialSetID sets the "social_set_id" field.
+func (u *EngagementTopicUpsertBulk) SetSocialSetID(v string) *EngagementTopicUpsertBulk {
+	return u.Update(func(s *EngagementTopicUpsert) {
+		s.SetSocialSetID(v)
+	})
+}
+
+// UpdateSocialSetID sets the "social_set_id" field to the value that was provided on create.
+func (u *EngagementTopicUpsertBulk) UpdateSocialSetID() *EngagementTopicUpsertBulk {
+	return u.Update(func(s *EngagementTopicUpsert) {
+		s.UpdateSocialSetID()
+	})
+}
+
+// ClearSocialSetID clears the value of the "social_set_id" field.
+func (u *EngagementTopicUpsertBulk) ClearSocialSetID() *EngagementTopicUpsertBulk {
+	return u.Update(func(s *EngagementTopicUpsert) {
+		s.ClearSocialSetID()
+	})
+}
+
+// SetQuery sets the "query" field.
+func (u *EngagementTopicUpsertBulk) SetQuery(v string) *EngagementTopicUpsertBulk {
+	return u.Update(func(s *EngagementTopicUpsert) {
+		s.SetQuery(v)
+	})
+}
+
+// UpdateQuery sets the "query" field to the value that was provided on create.
+func (u *EngagementTopicUpsertBulk) UpdateQuery() *EngagementTopicUpsertBulk {
+	return u.Update(func(s *EngagementTopicUpsert) {
+		s.UpdateQuery()
+	})
+}
+
+// SetSources sets the "sources" field.
+func (u *EngagementTopicUpsertBulk) SetSources(v []string) *EngagementTopicUpsertBulk {
+	return u.Update(func(s *EngagementTopicUpsert) {
+		s.SetSources(v)
+	})
+}
+
+// UpdateSources sets the "sources" field to the value that was provided on create.
+func (u *EngagementTopicUpsertBulk) UpdateSources() *EngagementTopicUpsertBulk {
+	return u.Update(func(s *EngagementTopicUpsert) {
+		s.UpdateSources()
+	})
+}
+
+// SetActive sets the "active" field.
+func (u *EngagementTopicUpsertBulk) SetActive(v bool) *EngagementTopicUpsertBulk {
+	return u.Update(func(s *EngagementTopicUpsert) {
+		s.SetActive(v)
+	})
+}
+
+// UpdateActive sets the "active" field to the value that was provided on create.
+func (u *EngagementTopicUpsertBulk) UpdateActive() *EngagementTopicUpsertBulk {
+	return u.Update(func(s *EngagementTopicUpsert) {
+		s.UpdateActive()
+	})
+}
+
+// SetLastPolledAt sets the "last_polled_at" field.
+func (u *EngagementTopicUpsertBulk) SetLastPolledAt(v time.Time) *EngagementTopicUpsertBulk {
+	return u.Update(func(s *EngagementTopicUpsert) {
+		s.SetLastPolledAt(v)
+	})
+}
+
+// UpdateLastPolledAt sets the "last_polled_at" field to the value that was provided on create.
+func (u *EngagementTopicUpsertBulk) UpdateLastPolledAt() *EngagementTopicUpsertBulk {
+	return u.Update(func(s *EngagementTopicUpsert) {
+		s.UpdateLastPolledAt()
+	})
+}
+
+// ClearLastPolledAt clears the value of the "last_polled_at" field.
+func (u *EngagementTopicUpsertBulk) ClearLastPolledAt() *EngagementTopicUpsertBulk {
+	return u.Update(func(s *EngagementTopicUpsert) {
+		s.ClearLastPolledAt()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *EngagementTopicUpsertBulk) SetUpdatedAt(v time.Time) *EngagementTopicUpsertBulk {
+	return u.Update(func(s *EngagementTopicUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *EngagementTopicUpsertBulk) UpdateUpdatedAt() *EngagementTopicUpsertBulk {
+	return u.Update(func(s *EngagementTopicUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *EngagementTopicUpsertBulk) Exec(ctx context.Context) error {
+	if u.create.err != nil {
+		return u.create.err
+	}
+	for i, b := range u.create.builders {
+		if len(b.conflict) != 0 {
+			return fmt.Errorf("ent: OnConflict was set for builder %d. Set it on the EngagementTopicCreateBulk instead", i)
+		}
+	}
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for EngagementTopicCreateBulk.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *EngagementTopicUpsertBulk) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
 		panic(err)
 	}
 }

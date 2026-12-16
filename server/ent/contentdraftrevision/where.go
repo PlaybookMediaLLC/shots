@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"entgo.io/ent/dialect/sql"
+	"entgo.io/ent/dialect/sql/sqlgraph"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/predicate"
 )
 
@@ -602,6 +603,29 @@ func CreatedAtLT(v time.Time) predicate.ContentDraftRevision {
 // CreatedAtLTE applies the LTE predicate on the "created_at" field.
 func CreatedAtLTE(v time.Time) predicate.ContentDraftRevision {
 	return predicate.ContentDraftRevision(sql.FieldLTE(FieldCreatedAt, v))
+}
+
+// HasContentDraft applies the HasEdge predicate on the "content_draft" edge.
+func HasContentDraft() predicate.ContentDraftRevision {
+	return predicate.ContentDraftRevision(func(s *sql.Selector) {
+		step := sqlgraph.NewStep(
+			sqlgraph.From(Table, FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, ContentDraftTable, ContentDraftColumn),
+		)
+		sqlgraph.HasNeighbors(s, step)
+	})
+}
+
+// HasContentDraftWith applies the HasEdge predicate on the "content_draft" edge with a given conditions (other predicates).
+func HasContentDraftWith(preds ...predicate.ContentDraft) predicate.ContentDraftRevision {
+	return predicate.ContentDraftRevision(func(s *sql.Selector) {
+		step := newContentDraftStep()
+		sqlgraph.HasNeighborsWith(s, step, func(s *sql.Selector) {
+			for _, p := range preds {
+				p(s)
+			}
+		})
+	})
 }
 
 // And groups predicates with the AND operator between them.

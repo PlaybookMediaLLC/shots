@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"time"
 
+	"entgo.io/ent/dialect"
+	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/platformworkspacecreation"
@@ -18,6 +20,7 @@ type PlatformWorkspaceCreationCreate struct {
 	config
 	mutation *PlatformWorkspaceCreationMutation
 	hooks    []Hook
+	conflict []sql.ConflictOption
 }
 
 // SetOrganizationID sets the "organization_id" field.
@@ -71,7 +74,9 @@ func (_c *PlatformWorkspaceCreationCreate) Mutation() *PlatformWorkspaceCreation
 
 // Save creates the PlatformWorkspaceCreation in the database.
 func (_c *PlatformWorkspaceCreationCreate) Save(ctx context.Context) (*PlatformWorkspaceCreation, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -98,11 +103,15 @@ func (_c *PlatformWorkspaceCreationCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *PlatformWorkspaceCreationCreate) defaults() {
+func (_c *PlatformWorkspaceCreationCreate) defaults() error {
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if platformworkspacecreation.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized platformworkspacecreation.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := platformworkspacecreation.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -163,6 +172,7 @@ func (_c *PlatformWorkspaceCreationCreate) createSpec() (*PlatformWorkspaceCreat
 		_node = &PlatformWorkspaceCreation{config: _c.config}
 		_spec = sqlgraph.NewCreateSpec(platformworkspacecreation.Table, sqlgraph.NewFieldSpec(platformworkspacecreation.FieldID, field.TypeString))
 	)
+	_spec.OnConflict = _c.conflict
 	if id, ok := _c.mutation.ID(); ok {
 		_node.ID = id
 		_spec.ID.Value = id
@@ -190,11 +200,162 @@ func (_c *PlatformWorkspaceCreationCreate) createSpec() (*PlatformWorkspaceCreat
 	return _node, _spec
 }
 
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.PlatformWorkspaceCreation.Create().
+//		SetOrganizationID(v).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.PlatformWorkspaceCreationUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *PlatformWorkspaceCreationCreate) OnConflict(opts ...sql.ConflictOption) *PlatformWorkspaceCreationUpsertOne {
+	_c.conflict = opts
+	return &PlatformWorkspaceCreationUpsertOne{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.PlatformWorkspaceCreation.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *PlatformWorkspaceCreationCreate) OnConflictColumns(columns ...string) *PlatformWorkspaceCreationUpsertOne {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &PlatformWorkspaceCreationUpsertOne{
+		create: _c,
+	}
+}
+
+type (
+	// PlatformWorkspaceCreationUpsertOne is the builder for "upsert"-ing
+	//  one PlatformWorkspaceCreation node.
+	PlatformWorkspaceCreationUpsertOne struct {
+		create *PlatformWorkspaceCreationCreate
+	}
+
+	// PlatformWorkspaceCreationUpsert is the "OnConflict" setter.
+	PlatformWorkspaceCreationUpsert struct {
+		*sql.UpdateSet
+	}
+)
+
+// UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
+// Using this option is equivalent to using:
+//
+//	client.PlatformWorkspaceCreation.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(platformworkspacecreation.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *PlatformWorkspaceCreationUpsertOne) UpdateNewValues() *PlatformWorkspaceCreationUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		if _, exists := u.create.mutation.ID(); exists {
+			s.SetIgnore(platformworkspacecreation.FieldID)
+		}
+		if _, exists := u.create.mutation.OrganizationID(); exists {
+			s.SetIgnore(platformworkspacecreation.FieldOrganizationID)
+		}
+		if _, exists := u.create.mutation.UserID(); exists {
+			s.SetIgnore(platformworkspacecreation.FieldUserID)
+		}
+		if _, exists := u.create.mutation.RequestKey(); exists {
+			s.SetIgnore(platformworkspacecreation.FieldRequestKey)
+		}
+		if _, exists := u.create.mutation.RequestHash(); exists {
+			s.SetIgnore(platformworkspacecreation.FieldRequestHash)
+		}
+		if _, exists := u.create.mutation.CreatedAt(); exists {
+			s.SetIgnore(platformworkspacecreation.FieldCreatedAt)
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.PlatformWorkspaceCreation.Create().
+//	    OnConflict(sql.ResolveWithIgnore()).
+//	    Exec(ctx)
+func (u *PlatformWorkspaceCreationUpsertOne) Ignore() *PlatformWorkspaceCreationUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *PlatformWorkspaceCreationUpsertOne) DoNothing() *PlatformWorkspaceCreationUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the PlatformWorkspaceCreationCreate.OnConflict
+// documentation for more info.
+func (u *PlatformWorkspaceCreationUpsertOne) Update(set func(*PlatformWorkspaceCreationUpsert)) *PlatformWorkspaceCreationUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&PlatformWorkspaceCreationUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// Exec executes the query.
+func (u *PlatformWorkspaceCreationUpsertOne) Exec(ctx context.Context) error {
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for PlatformWorkspaceCreationCreate.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *PlatformWorkspaceCreationUpsertOne) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// Exec executes the UPSERT query and returns the inserted/updated ID.
+func (u *PlatformWorkspaceCreationUpsertOne) ID(ctx context.Context) (id string, err error) {
+	if u.create.driver.Dialect() == dialect.MySQL {
+		// In case of "ON CONFLICT", there is no way to get back non-numeric ID
+		// fields from the database since MySQL does not support the RETURNING clause.
+		return id, errors.New("ent: PlatformWorkspaceCreationUpsertOne.ID is not supported by MySQL driver. Use PlatformWorkspaceCreationUpsertOne.Exec instead")
+	}
+	node, err := u.create.Save(ctx)
+	if err != nil {
+		return id, err
+	}
+	return node.ID, nil
+}
+
+// IDX is like ID, but panics if an error occurs.
+func (u *PlatformWorkspaceCreationUpsertOne) IDX(ctx context.Context) string {
+	id, err := u.ID(ctx)
+	if err != nil {
+		panic(err)
+	}
+	return id
+}
+
 // PlatformWorkspaceCreationCreateBulk is the builder for creating many PlatformWorkspaceCreation entities in bulk.
 type PlatformWorkspaceCreationCreateBulk struct {
 	config
 	err      error
 	builders []*PlatformWorkspaceCreationCreate
+	conflict []sql.ConflictOption
 }
 
 // Save creates the PlatformWorkspaceCreation entities in the database.
@@ -224,6 +385,7 @@ func (_c *PlatformWorkspaceCreationCreateBulk) Save(ctx context.Context) ([]*Pla
 					_, err = mutators[i+1].Mutate(root, _c.builders[i+1].mutation)
 				} else {
 					spec := &sqlgraph.BatchCreateSpec{Nodes: specs}
+					spec.OnConflict = _c.conflict
 					// Invoke the actual operation on the latest mutation in the chain.
 					if err = sqlgraph.BatchCreate(ctx, _c.driver, spec); err != nil {
 						if sqlgraph.IsConstraintError(err) {
@@ -270,6 +432,135 @@ func (_c *PlatformWorkspaceCreationCreateBulk) Exec(ctx context.Context) error {
 // ExecX is like Exec, but panics if an error occurs.
 func (_c *PlatformWorkspaceCreationCreateBulk) ExecX(ctx context.Context) {
 	if err := _c.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.PlatformWorkspaceCreation.CreateBulk(builders...).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.PlatformWorkspaceCreationUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *PlatformWorkspaceCreationCreateBulk) OnConflict(opts ...sql.ConflictOption) *PlatformWorkspaceCreationUpsertBulk {
+	_c.conflict = opts
+	return &PlatformWorkspaceCreationUpsertBulk{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.PlatformWorkspaceCreation.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *PlatformWorkspaceCreationCreateBulk) OnConflictColumns(columns ...string) *PlatformWorkspaceCreationUpsertBulk {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &PlatformWorkspaceCreationUpsertBulk{
+		create: _c,
+	}
+}
+
+// PlatformWorkspaceCreationUpsertBulk is the builder for "upsert"-ing
+// a bulk of PlatformWorkspaceCreation nodes.
+type PlatformWorkspaceCreationUpsertBulk struct {
+	create *PlatformWorkspaceCreationCreateBulk
+}
+
+// UpdateNewValues updates the mutable fields using the new values that
+// were set on create. Using this option is equivalent to using:
+//
+//	client.PlatformWorkspaceCreation.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(platformworkspacecreation.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *PlatformWorkspaceCreationUpsertBulk) UpdateNewValues() *PlatformWorkspaceCreationUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		for _, b := range u.create.builders {
+			if _, exists := b.mutation.ID(); exists {
+				s.SetIgnore(platformworkspacecreation.FieldID)
+			}
+			if _, exists := b.mutation.OrganizationID(); exists {
+				s.SetIgnore(platformworkspacecreation.FieldOrganizationID)
+			}
+			if _, exists := b.mutation.UserID(); exists {
+				s.SetIgnore(platformworkspacecreation.FieldUserID)
+			}
+			if _, exists := b.mutation.RequestKey(); exists {
+				s.SetIgnore(platformworkspacecreation.FieldRequestKey)
+			}
+			if _, exists := b.mutation.RequestHash(); exists {
+				s.SetIgnore(platformworkspacecreation.FieldRequestHash)
+			}
+			if _, exists := b.mutation.CreatedAt(); exists {
+				s.SetIgnore(platformworkspacecreation.FieldCreatedAt)
+			}
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.PlatformWorkspaceCreation.Create().
+//		OnConflict(sql.ResolveWithIgnore()).
+//		Exec(ctx)
+func (u *PlatformWorkspaceCreationUpsertBulk) Ignore() *PlatformWorkspaceCreationUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *PlatformWorkspaceCreationUpsertBulk) DoNothing() *PlatformWorkspaceCreationUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the PlatformWorkspaceCreationCreateBulk.OnConflict
+// documentation for more info.
+func (u *PlatformWorkspaceCreationUpsertBulk) Update(set func(*PlatformWorkspaceCreationUpsert)) *PlatformWorkspaceCreationUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&PlatformWorkspaceCreationUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// Exec executes the query.
+func (u *PlatformWorkspaceCreationUpsertBulk) Exec(ctx context.Context) error {
+	if u.create.err != nil {
+		return u.create.err
+	}
+	for i, b := range u.create.builders {
+		if len(b.conflict) != 0 {
+			return fmt.Errorf("ent: OnConflict was set for builder %d. Set it on the PlatformWorkspaceCreationCreateBulk instead", i)
+		}
+	}
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for PlatformWorkspaceCreationCreateBulk.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *PlatformWorkspaceCreationUpsertBulk) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
 		panic(err)
 	}
 }

@@ -30,7 +30,7 @@ export interface ExportOptions {
 }
 
 export interface ExportResult {
-  dataURL: string;
+  dataURL?: string;
   blob: Blob;
 }
 

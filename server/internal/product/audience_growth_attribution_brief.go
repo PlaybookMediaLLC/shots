@@ -15,6 +15,7 @@ import (
 	"entgo.io/ent/dialect/sql"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/analyticspost"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/attributionevent"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/channelconnection"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/growthbrief"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/organization"
@@ -22,6 +23,7 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/schema"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/shortlink"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/workspacedeletion"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/database"
 	"github.com/lucsky/cuid"
 )
 
@@ -204,6 +206,7 @@ func validateHTTPURL(raw string) (*url.URL, error) {
 
 // ListShortLinks lists tracked short links for the workspace.
 func (c *Configuration) ListShortLinks(ctx context.Context, actor Actor, limit int) ([]ShortLinkRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeContentDrafts(ctx, actor, false); err != nil {
 		return nil, err
 	}
@@ -226,6 +229,7 @@ func (c *Configuration) ListShortLinks(ctx context.Context, actor Actor, limit i
 // CreateShortLink creates a workspace-scoped tracked redirect link, automatically
 // appending any provided UTM query parameters onto the validated destination URL.
 func (c *Configuration) CreateShortLink(ctx context.Context, actor Actor, input CreateShortLinkInput) (*ShortLinkRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeContentDrafts(ctx, actor, true); err != nil {
 		return nil, err
 	}
@@ -314,6 +318,7 @@ func (c *Configuration) CreateShortLink(ctx context.Context, actor Actor, input 
 // ResolveShortLinkClick looks up a public short link code, increments its click count
 // atomically, and returns the validated destination URL.
 func (c *Configuration) ResolveShortLinkClick(ctx context.Context, code string) (string, error) {
+	ctx = withSystemViewer(ctx, "product:short-link-click")
 	code = strings.TrimSpace(code)
 	if len(code) < 4 || len(code) > 32 {
 		return "", notFound("Short link not found.")
@@ -338,6 +343,7 @@ func (c *Configuration) ResolveShortLinkClick(ctx context.Context, code string) 
 // RecordAttributionEvent stores a public signup/conversion attribution signal
 // (from the embeddable "Where did you hear about us?" widget or signup webhook).
 func (c *Configuration) RecordAttributionEvent(ctx context.Context, orgID string, input AttributionEventInput) error {
+	ctx = ensureOrgViewer(ctx, orgID)
 	orgID = strings.TrimSpace(orgID)
 	if orgID == "" || len(orgID) > 64 {
 		return notFound("Workspace not found.")
@@ -377,6 +383,7 @@ func (c *Configuration) RecordAttributionEvent(ctx context.Context, orgID string
 // GetAttributionSummary returns SQL-aggregated clicks by platform, attributed signups by source,
 // and the top 10 tracked links for the workspace.
 func (c *Configuration) GetAttributionSummary(ctx context.Context, actor Actor, days int) (*AttributionSummary, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeContentDrafts(ctx, actor, false); err != nil {
 		return nil, err
 	}
@@ -410,22 +417,23 @@ func (c *Configuration) GetAttributionSummary(ctx context.Context, actor Actor, 
 		}); err != nil {
 		return nil, err
 	}
-	if err := c.client.PlatformQuery(ctx, `SELECT source, COUNT(*)::int
-		FROM attribution_event
-		WHERE "organizationId" = $1 AND "createdAt" >= $2
-		GROUP BY source`,
-		[]any{actor.OrganizationID, since},
-		func(row sql.ColumnScanner) error {
-			var src string
-			var count int
-			if err := row.Scan(&src, &count); err != nil {
-				return err
-			}
-			summary.AttributedSignups += count
-			summary.SignupsBySource[src] = count
-			return nil
-		}); err != nil {
+	var signupRows []struct {
+		Source string `sql:"source"`
+		Count  int    `sql:"count"`
+	}
+	if err := c.client.AttributionEvent.Query().
+		Where(
+			attributionevent.OrganizationID(actor.OrganizationID),
+			attributionevent.CreatedAtGTE(since),
+		).
+		GroupBy(attributionevent.FieldSource).
+		Aggregate(ent.Count()).
+		Scan(ctx, &signupRows); err != nil {
 		return nil, err
+	}
+	for _, row := range signupRows {
+		summary.AttributedSignups += row.Count
+		summary.SignupsBySource[row.Source] = row.Count
 	}
 	topRows, err := c.client.ShortLink.Query().Where(
 		shortlink.OrganizationID(actor.OrganizationID),
@@ -462,6 +470,7 @@ func growthBriefRecord(row *ent.GrowthBrief) GrowthBriefRecord {
 
 // ListGrowthBriefs lists recent inspectable weekly growth briefs for a social set.
 func (c *Configuration) ListGrowthBriefs(ctx context.Context, actor Actor, setID string, limit int) ([]GrowthBriefRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeContentDrafts(ctx, actor, false); err != nil {
 		return nil, err
 	}
@@ -489,6 +498,7 @@ func (c *Configuration) ListGrowthBriefs(ctx context.Context, actor Actor, setID
 // GenerateGrowthBrief synthesizes an inspectable, evidence-backed weekly growth brief
 // from published ScheduledPosts, imported AnalyticsPosts, and tracked attribution data.
 func (c *Configuration) GenerateGrowthBrief(ctx context.Context, actor Actor, setID string, days int) (*GrowthBriefRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeContentDrafts(ctx, actor, true); err != nil {
 		return nil, err
 	}
@@ -750,74 +760,75 @@ func (c *Configuration) GenerateGrowthBrief(ctx context.Context, actor Actor, se
 // ApplyGrowthInsight appends an insight's suggested rule directly to the social set's
 // Writing Assistant MemoryRules and marks the insight as applied inside a locked transaction.
 func (c *Configuration) ApplyGrowthInsight(ctx context.Context, actor Actor, setID, briefID, insightID string) (*GrowthBriefRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeWriting(ctx, actor); err != nil {
 		return nil, err
 	}
 	if _, err := visibleSocialSet(ctx, c.client, actor, setID); err != nil {
 		return nil, err
 	}
-	tx, err := c.client.Tx(ctx)
-	if err != nil {
-		return nil, err
-	}
-	defer tx.Rollback()
-	if err := lockSocialSet(ctx, tx, actor.OrganizationID, setID); err != nil {
-		return nil, err
-	}
-	set, err := visibleSocialSet(ctx, tx.Client(), actor, setID)
-	if err != nil {
-		return nil, err
-	}
-	brief, err := tx.GrowthBrief.Query().Where(
-		growthbrief.ID(briefID),
-		growthbrief.OrganizationID(actor.OrganizationID),
-		growthbrief.SocialSetID(set.ID),
-	).Only(ctx)
-	if ent.IsNotFound(err) {
-		return nil, notFound("Growth brief not found.")
-	}
-	if err != nil {
-		return nil, err
-	}
-	insights := slices.Clone(brief.Insights)
-	var ruleToApply string
-	found := false
-	for i := range insights {
-		if insights[i].ID == insightID {
-			found = true
-			ruleToApply = strings.TrimSpace(insights[i].SuggestedRule)
-			insights[i].Applied = true
-			break
+	var result *GrowthBriefRecord
+	err := database.WithTx(ctx, c.client, func(tx *ent.Tx) error {
+		if err := lockSocialSet(ctx, tx, actor.OrganizationID, setID); err != nil {
+			return err
 		}
-	}
-	if !found {
-		return nil, notFound("Growth insight not found.")
-	}
-	if ruleToApply == "" {
-		return nil, invalid("This insight has no style rule to apply.")
-	}
-	assistant := set.WritingAssistant
-	if !slices.Contains(assistant.StyleGuide.MemoryRules, ruleToApply) {
-		if len(assistant.StyleGuide.MemoryRules) >= 30 {
-			return nil, conflict("This social set already has 30 memory rules. Remove one before applying another.")
+		set, err := visibleSocialSet(ctx, tx.Client(), actor, setID)
+		if err != nil {
+			return err
 		}
-		assistant.StyleGuide.MemoryRules = append(assistant.StyleGuide.MemoryRules, truncateRunes(ruleToApply, 240))
-		if _, err := tx.SocialSet.UpdateOneID(set.ID).SetWritingAssistant(assistant).AddVersion(1).Save(ctx); err != nil {
-			return nil, err
+		brief, err := tx.GrowthBrief.Query().Where(
+			growthbrief.ID(briefID),
+			growthbrief.OrganizationID(actor.OrganizationID),
+			growthbrief.SocialSetID(set.ID),
+		).Only(ctx)
+		if ent.IsNotFound(err) {
+			return notFound("Growth brief not found.")
 		}
-	}
-	savedBrief, err := tx.GrowthBrief.UpdateOneID(brief.ID).SetInsights(insights).Save(ctx)
+		if err != nil {
+			return err
+		}
+		insights := slices.Clone(brief.Insights)
+		var ruleToApply string
+		found := false
+		for i := range insights {
+			if insights[i].ID == insightID {
+				found = true
+				ruleToApply = strings.TrimSpace(insights[i].SuggestedRule)
+				insights[i].Applied = true
+				break
+			}
+		}
+		if !found {
+			return notFound("Growth insight not found.")
+		}
+		if ruleToApply == "" {
+			return invalid("This insight has no style rule to apply.")
+		}
+		assistant := set.WritingAssistant
+		if !slices.Contains(assistant.StyleGuide.MemoryRules, ruleToApply) {
+			if len(assistant.StyleGuide.MemoryRules) >= 30 {
+				return conflict("This social set already has 30 memory rules. Remove one before applying another.")
+			}
+			assistant.StyleGuide.MemoryRules = append(assistant.StyleGuide.MemoryRules, truncateRunes(ruleToApply, 240))
+			if _, err := tx.SocialSet.UpdateOneID(set.ID).SetWritingAssistant(assistant).AddVersion(1).Save(ctx); err != nil {
+				return err
+			}
+		}
+		savedBrief, err := tx.GrowthBrief.UpdateOneID(brief.ID).SetInsights(insights).Save(ctx)
+		if err != nil {
+			return err
+		}
+		if err := appendConfigurationAudit(ctx, tx, actor, "product.growth_insight_applied", "growth_brief", brief.ID, map[string]any{"insightId": insightID, "socialSetId": set.ID}); err != nil {
+			return err
+		}
+		rec := growthBriefRecord(savedBrief.Unwrap())
+		result = &rec
+		return nil
+	})
 	if err != nil {
 		return nil, err
 	}
-	if err := appendConfigurationAudit(ctx, tx, actor, "product.growth_insight_applied", "growth_brief", brief.ID, map[string]any{"insightId": insightID, "socialSetId": set.ID}); err != nil {
-		return nil, err
-	}
-	if err := tx.Commit(); err != nil {
-		return nil, err
-	}
-	rec := growthBriefRecord(savedBrief.Unwrap())
-	return &rec, nil
+	return result, nil
 }
 
 // mergeImportedBestTimeBuckets merges AnalyticsPost snapshot scores into BestPostingTimes

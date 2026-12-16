@@ -14,6 +14,7 @@ import (
 // MoveSocialSetAccount keeps a connection active while moving it between
 // profiles in the same workspace. Drafts and published history stay put.
 func (c *Configuration) MoveSocialSetAccount(ctx context.Context, actor Actor, sourceID, connectionID, destinationID string) (*SocialSetRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeSocialSetManage(ctx, actor); err != nil {
 		return nil, err
 	}

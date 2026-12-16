@@ -1,4 +1,5 @@
 -- +migrate no-transaction
+-- atlas:txmode none
 -- Covering index-only scans, keyset list indexes, missing foreign-key and
 -- workspace-purge indexes, and duplicate index cleanup.
 

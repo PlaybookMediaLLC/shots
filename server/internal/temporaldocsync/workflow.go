@@ -18,6 +18,7 @@ import (
 	"go.temporal.io/sdk/workflow"
 
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/docsync"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/tenantctx"
 )
 
 const (
@@ -134,6 +135,7 @@ type Activities struct {
 }
 
 func (a *Activities) SyncBinding(ctx context.Context, input BackfillInput) (int, error) {
+	ctx = tenantctx.WithSystemViewer(ctx, tenantctx.SystemViewer{Reason: "worker:docsync-sync-binding", Source: "temporaldocsync"})
 	stop := a.startHeartbeats(ctx)
 	defer stop()
 	n, err := a.Runner.SyncBinding(ctx, input.OrganizationID, input.OwnerUserID, input.BindingID)
@@ -141,6 +143,7 @@ func (a *Activities) SyncBinding(ctx context.Context, input BackfillInput) (int,
 }
 
 func (a *Activities) ProcessDriveChanges(ctx context.Context, input DriveChangesInput) (int, error) {
+	ctx = tenantctx.WithSystemViewer(ctx, tenantctx.SystemViewer{Reason: "worker:docsync-drive-changes", Source: "temporaldocsync"})
 	stop := a.startHeartbeats(ctx)
 	defer stop()
 	n, err := a.Runner.ProcessDriveChanges(ctx, input.OrganizationID, input.OwnerUserID, input.ConnectionID)

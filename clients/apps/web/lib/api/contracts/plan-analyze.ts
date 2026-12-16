@@ -48,7 +48,7 @@ export const analyticsQuerySchema = z
       ])
       .default('latest'),
     direction: z.enum(['asc', 'desc']).default('desc'),
-    cursor: z.string().max(64).default(''),
+    cursor: z.string().max(512).default(''),
     limit: z.coerce.number().int().min(1).max(10000).default(25),
     asOf: z.iso.datetime({ offset: true }).optional(),
   })

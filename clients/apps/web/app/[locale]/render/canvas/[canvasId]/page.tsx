@@ -5,8 +5,9 @@ import type { TenantContext } from '@/lib/auth/access'
 import { backendSDK } from '@/lib/backend/sdk'
 import { artboardRect, artboardSize } from '@/lib/canvas/document'
 import { readingOrder } from '@/lib/canvas/layout'
-import { getDesignAssetIds, mapDesignSources } from '@/lib/design/document'
+import { getDesignAssetIds } from '@/lib/design/document'
 import { verifyRenderToken } from '@/lib/design/render-token'
+import { pickDesignSources } from '@/lib/render/protocol'
 import { readTenantObject } from '@/lib/storage/client'
 import { getCanvas } from '@/lib/tenant/canvases'
 
@@ -61,7 +62,8 @@ export default async function CanvasPrintPage({ params, searchParams }: PrintPag
   const pages: PrintArtboard[] = artboards.map((artboard) => ({
     id: artboard.id,
     ...artboardSize(artboard),
-    document: mapDesignSources(artboard.document, (ref) => sources[ref] ?? ref),
+    document: artboard.document,
+    sources: pickDesignSources(artboard.document, sources),
     raster: artboard.document.redactions.some((region) => region.visible !== false),
   }))
   return <CanvasPrint artboards={pages} />

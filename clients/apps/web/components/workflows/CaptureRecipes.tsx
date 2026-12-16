@@ -279,6 +279,7 @@ function RecipeForm({
       connectionId: form.connectionId,
       surfaceId: form.surfaceId,
       prompt: aiPrompt,
+      version: captureRecipeInput(form).definition.version,
       ...(aiShots !== 'auto' ? { sequenceShots: Number(aiShots) } : {}),
     })
     if (!parsed.success) {
@@ -413,6 +414,32 @@ function RecipeForm({
             Fill form with AI
           </Button>
         </div>
+        <Disclosure>
+          <DisclosureTrigger
+            className="rounded-md border px-3 py-2 text-sm font-medium"
+            summary={
+              form.versionPath.trim() || form.versionSelector?.trim()
+                ? 'Version check configured'
+                : 'Current state only'
+            }
+          >
+            Deployment version proof
+          </DisclosureTrigger>
+          <DisclosureContent className="grid gap-4 pt-4 md:grid-cols-2">
+            {text(
+              'versionPath',
+              'Version proof path (optional)',
+              'Reports the deployed commit, such as /api/version. Without it, images are labeled as the current state.',
+              false
+            )}
+            {text(
+              'versionSelector',
+              'Version proof CSS selector (optional)',
+              'Use an element such as meta[name=build] when the commit is in the page. The path takes precedence.',
+              false
+            )}
+          </DisclosureContent>
+        </Disclosure>
         {aiNote ? <p className="text-sm text-muted-foreground">{aiNote}</p> : null}
         <CaptureError message={aiAction.error} />
       </div>
@@ -669,22 +696,10 @@ function RecipeForm({
             className="rounded-md border px-3 py-2 text-sm font-medium"
             summary="Optional — AI works without these"
           >
-            Advanced selectors, version proof & viewport
+            Advanced selectors & viewport
           </DisclosureTrigger>
           <DisclosureContent className="space-y-4 pt-4">
             <div className="grid gap-4 md:grid-cols-2">
-              {text(
-                'versionPath',
-                'Version proof path (optional)',
-                'Reports the deployed commit, such as /api/version. Without it, images are labeled as the current state.',
-                false
-              )}
-              {text(
-                'versionSelector',
-                'Version proof CSS selector (optional)',
-                'Alternative to a path: element whose text or content attribute holds the commit SHA, such as meta[name=build].',
-                false
-              )}
               <Label className="flex items-start gap-2 text-sm">
                 <Checkbox
                   checked={form.cropToMarker ?? false}

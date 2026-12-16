@@ -25,22 +25,24 @@ import {
 } from '@/lib/tenant/schemas'
 import { runCampaignStudio } from '@/lib/ai/agents/campaign-studio'
 import { withAiCredits } from '@/lib/ai/metering'
-import { requireActiveOrganizationPermission } from '@/lib/auth/access'
+import { requireActiveOrganizationAccess } from '@/lib/auth/access'
 import { backendSDK } from '@/lib/backend/sdk'
+import { requireWorkspaceFeatures } from '@/lib/tenant/entitlements'
 import { router, publicProcedure } from '../init'
 import { allowAiAction } from './launch'
 import { organizationProcedure } from '../procedures'
 
 const campaignIdSchema = z.object({ campaignId: z.string().cuid() })
+const CAMPAIGN_FEATURES = ['workspace:use', 'campaign:workflow'] as const
 
 export const campaignRouter = router({
-  list: organizationProcedure('artifact:read')
+  list: organizationProcedure('artifact:read', CAMPAIGN_FEATURES)
     .input(campaignListQuerySchema.optional())
     .query(async ({ ctx, input }) => {
       const campaigns = await listCampaigns(ctx.access, input)
       return { campaigns }
     }),
-  get: organizationProcedure('artifact:read')
+  get: organizationProcedure('artifact:read', CAMPAIGN_FEATURES)
     .input(campaignIdSchema)
     .query(async ({ ctx, input }) => {
       const campaign = await getCampaign(ctx.access, input.campaignId)
@@ -49,7 +51,7 @@ export const campaignRouter = router({
       }
       return { campaign }
     }),
-  create: organizationProcedure('release:create')
+  create: organizationProcedure('release:create', CAMPAIGN_FEATURES)
     .input(
       campaignCreateSchema.extend({ idempotencyKey: z.string().trim().min(1).max(128).optional() })
     )
@@ -61,7 +63,7 @@ export const campaignRouter = router({
    * Run the campaign studio agent: capture the product, composite product
    * shots, and draft posts. Charged to the workspace's AI credits.
    */
-  generate: organizationProcedure('release:create')
+  generate: organizationProcedure('release:create', CAMPAIGN_FEATURES)
     .input(z.object({ campaignId: z.string().cuid() }))
     .mutation(async ({ ctx, input, signal }) => {
       await allowAiAction(ctx.access)
@@ -70,7 +72,7 @@ export const campaignRouter = router({
       )
     }),
   /** The transition table decides the permission; artifact:read only gates membership. */
-  transition: organizationProcedure('artifact:read')
+  transition: organizationProcedure('artifact:read', CAMPAIGN_FEATURES)
     .input(campaignTransitionSchema)
     .mutation(async ({ ctx, input }) => ({
       campaign: await transitionCampaign(ctx.access, input.campaignId, input.status),
@@ -78,9 +80,11 @@ export const campaignRouter = router({
   decideApproval: publicProcedure
     .input(campaignApprovalSchema.safeExtend({ campaignId: z.string().cuid() }))
     .mutation(async ({ ctx, input }) => {
-      const access = await requireActiveOrganizationPermission(
+      const access = await requireActiveOrganizationAccess(
         ctx.headers,
-        campaignPostTransitions[input.decision].permission
+        campaignPostTransitions[input.decision].permission,
+        false,
+        (context) => requireWorkspaceFeatures(context, [...CAMPAIGN_FEATURES])
       )
       return transitionCampaignPosts(
         access,
@@ -91,14 +95,14 @@ export const campaignRouter = router({
       )
     }),
   /** Approve a design's current render so its posts can be scheduled with it. */
-  approveDesign: organizationProcedure('release:approve')
+  approveDesign: organizationProcedure('release:approve', CAMPAIGN_FEATURES)
     .input(campaignIdSchema.extend({ designId: z.string().cuid() }))
     .mutation(async ({ ctx, input }) => {
       await approveCampaignDesign(ctx.access, input.campaignId, input.designId)
       return { approved: true }
     }),
   /** Approve the current fallback product shot, preserving its exact render. */
-  approveAsset: organizationProcedure('release:approve')
+  approveAsset: organizationProcedure('release:approve', CAMPAIGN_FEATURES)
     .input(campaignIdSchema.extend({ assetId: z.string().uuid() }))
     .mutation(async ({ ctx, input }) => {
       await backendSDK(ctx.access).approveCampaignAsset(input.campaignId, input.assetId)
@@ -110,13 +114,13 @@ export const campaignRouter = router({
    * transaction; `release:create` here only gates membership and the role
    * that may change a campaign.
    */
-  publishDraft: organizationProcedure('release:create')
+  publishDraft: organizationProcedure('release:create', CAMPAIGN_FEATURES)
     .input(campaignPublishDraftSchema)
     .mutation(async ({ ctx, input }) => ({
       draft: await createCampaignPublishDraft(ctx.access, input),
     })),
   /** A hand edit to a post; stale copy and prohibited terms come back as outcomes. */
-  updatePost: organizationProcedure('release:create')
+  updatePost: organizationProcedure('release:create', CAMPAIGN_FEATURES)
     .input(
       campaignPostUpdateSchema.extend({
         campaignId: z.string().cuid(),
@@ -127,7 +131,7 @@ export const campaignRouter = router({
       const { campaignId, postId, ...edit } = input
       return updateCampaignPost(ctx.access, campaignId, postId, edit)
     }),
-  schedulePost: organizationProcedure('publish:manage')
+  schedulePost: organizationProcedure('publish:manage', CAMPAIGN_FEATURES)
     .input(
       campaignPostScheduleSchema.extend({
         campaignId: z.string().cuid(),

@@ -4,9 +4,13 @@ package release
 
 import (
 	"fmt"
+	"io"
+	"strconv"
 	"time"
 
+	"entgo.io/ent"
 	"entgo.io/ent/dialect/sql"
+	"entgo.io/ent/dialect/sql/sqlgraph"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/releasenotes"
 )
 
@@ -43,8 +47,80 @@ const (
 	FieldCreatedAt = "createdAt"
 	// FieldUpdatedAt holds the string denoting the updated_at field in the database.
 	FieldUpdatedAt = "updatedAt"
+	// EdgeProductSurface holds the string denoting the product_surface edge name in mutations.
+	EdgeProductSurface = "product_surface"
+	// EdgeCampaigns holds the string denoting the campaigns edge name in mutations.
+	EdgeCampaigns = "campaigns"
+	// EdgeCreativeVariants holds the string denoting the creative_variants edge name in mutations.
+	EdgeCreativeVariants = "creative_variants"
+	// EdgeContentDrafts holds the string denoting the content_drafts edge name in mutations.
+	EdgeContentDrafts = "content_drafts"
+	// EdgeEvidence holds the string denoting the evidence edge name in mutations.
+	EdgeEvidence = "evidence"
+	// EdgeClaims holds the string denoting the claims edge name in mutations.
+	EdgeClaims = "claims"
+	// EdgeReleaseKit holds the string denoting the release_kit edge name in mutations.
+	EdgeReleaseKit = "release_kit"
+	// EdgeKitRevisions holds the string denoting the kit_revisions edge name in mutations.
+	EdgeKitRevisions = "kit_revisions"
 	// Table holds the table name of the release in the database.
 	Table = "release"
+	// ProductSurfaceTable is the table that holds the product_surface relation/edge.
+	ProductSurfaceTable = "release"
+	// ProductSurfaceInverseTable is the table name for the ProductSurface entity.
+	// It exists in this package in order to avoid circular dependency with the "productsurface" package.
+	ProductSurfaceInverseTable = "product_surface"
+	// ProductSurfaceColumn is the table column denoting the product_surface relation/edge.
+	ProductSurfaceColumn = "productSurfaceId"
+	// CampaignsTable is the table that holds the campaigns relation/edge.
+	CampaignsTable = "campaign"
+	// CampaignsInverseTable is the table name for the Campaign entity.
+	// It exists in this package in order to avoid circular dependency with the "campaign" package.
+	CampaignsInverseTable = "campaign"
+	// CampaignsColumn is the table column denoting the campaigns relation/edge.
+	CampaignsColumn = "releaseId"
+	// CreativeVariantsTable is the table that holds the creative_variants relation/edge.
+	CreativeVariantsTable = "creative_variant"
+	// CreativeVariantsInverseTable is the table name for the CreativeVariant entity.
+	// It exists in this package in order to avoid circular dependency with the "creativevariant" package.
+	CreativeVariantsInverseTable = "creative_variant"
+	// CreativeVariantsColumn is the table column denoting the creative_variants relation/edge.
+	CreativeVariantsColumn = "releaseId"
+	// ContentDraftsTable is the table that holds the content_drafts relation/edge.
+	ContentDraftsTable = "content_draft"
+	// ContentDraftsInverseTable is the table name for the ContentDraft entity.
+	// It exists in this package in order to avoid circular dependency with the "contentdraft" package.
+	ContentDraftsInverseTable = "content_draft"
+	// ContentDraftsColumn is the table column denoting the content_drafts relation/edge.
+	ContentDraftsColumn = "releaseId"
+	// EvidenceTable is the table that holds the evidence relation/edge.
+	EvidenceTable = "platform_release_evidence"
+	// EvidenceInverseTable is the table name for the ReleaseEvidence entity.
+	// It exists in this package in order to avoid circular dependency with the "releaseevidence" package.
+	EvidenceInverseTable = "platform_release_evidence"
+	// EvidenceColumn is the table column denoting the evidence relation/edge.
+	EvidenceColumn = "releaseId"
+	// ClaimsTable is the table that holds the claims relation/edge.
+	ClaimsTable = "platform_release_claim"
+	// ClaimsInverseTable is the table name for the ReleaseClaim entity.
+	// It exists in this package in order to avoid circular dependency with the "releaseclaim" package.
+	ClaimsInverseTable = "platform_release_claim"
+	// ClaimsColumn is the table column denoting the claims relation/edge.
+	ClaimsColumn = "releaseId"
+	// ReleaseKitTable is the table that holds the release_kit relation/edge.
+	ReleaseKitTable = "platform_release_kit"
+	// ReleaseKitInverseTable is the table name for the ReleaseKit entity.
+	// It exists in this package in order to avoid circular dependency with the "releasekit" package.
+	ReleaseKitInverseTable = "platform_release_kit"
+	// ReleaseKitColumn is the table column denoting the release_kit relation/edge.
+	ReleaseKitColumn = "releaseId"
+	// KitRevisionsTable is the table that holds the kit_revisions relation/edge.
+	KitRevisionsTable = "platform_release_kit_revision"
+	// KitRevisionsInverseTable is the table name for the KitRevision entity.
+	// It exists in this package in order to avoid circular dependency with the "kitrevision" package.
+	KitRevisionsInverseTable = "platform_release_kit_revision"
+	// KitRevisionsColumn is the table column denoting the kit_revisions relation/edge.
+	KitRevisionsColumn = "releaseId"
 )
 
 // Columns holds all SQL columns for release fields.
@@ -76,7 +152,14 @@ func ValidColumn(column string) bool {
 	return false
 }
 
+// Note that the variables below are initialized by the runtime
+// package on the initialization of the application. Therefore,
+// it should be imported in the main as follows:
+//
+//	import _ "github.com/PlaybookMediaLLC/screenshot-studio/services/ent/runtime"
 var (
+	Hooks  [1]ent.Hook
+	Policy ent.Policy
 	// DefaultSourceUrls holds the default value on creation for the "source_urls" field.
 	DefaultSourceUrls []string
 	// DefaultFeatures holds the default value on creation for the "features" field.
@@ -180,4 +263,176 @@ func ByCreatedAt(opts ...sql.OrderTermOption) OrderOption {
 // ByUpdatedAt orders the results by the updated_at field.
 func ByUpdatedAt(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldUpdatedAt, opts...).ToFunc()
+}
+
+// ByProductSurfaceField orders the results by product_surface field.
+func ByProductSurfaceField(field string, opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newProductSurfaceStep(), sql.OrderByField(field, opts...))
+	}
+}
+
+// ByCampaignsCount orders the results by campaigns count.
+func ByCampaignsCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newCampaignsStep(), opts...)
+	}
+}
+
+// ByCampaigns orders the results by campaigns terms.
+func ByCampaigns(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newCampaignsStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
+
+// ByCreativeVariantsCount orders the results by creative_variants count.
+func ByCreativeVariantsCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newCreativeVariantsStep(), opts...)
+	}
+}
+
+// ByCreativeVariants orders the results by creative_variants terms.
+func ByCreativeVariants(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newCreativeVariantsStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
+
+// ByContentDraftsCount orders the results by content_drafts count.
+func ByContentDraftsCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newContentDraftsStep(), opts...)
+	}
+}
+
+// ByContentDrafts orders the results by content_drafts terms.
+func ByContentDrafts(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newContentDraftsStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
+
+// ByEvidenceCount orders the results by evidence count.
+func ByEvidenceCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newEvidenceStep(), opts...)
+	}
+}
+
+// ByEvidence orders the results by evidence terms.
+func ByEvidence(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newEvidenceStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
+
+// ByClaimsCount orders the results by claims count.
+func ByClaimsCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newClaimsStep(), opts...)
+	}
+}
+
+// ByClaims orders the results by claims terms.
+func ByClaims(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newClaimsStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
+
+// ByReleaseKitField orders the results by release_kit field.
+func ByReleaseKitField(field string, opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newReleaseKitStep(), sql.OrderByField(field, opts...))
+	}
+}
+
+// ByKitRevisionsCount orders the results by kit_revisions count.
+func ByKitRevisionsCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newKitRevisionsStep(), opts...)
+	}
+}
+
+// ByKitRevisions orders the results by kit_revisions terms.
+func ByKitRevisions(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newKitRevisionsStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
+func newProductSurfaceStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(ProductSurfaceInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.M2O, true, ProductSurfaceTable, ProductSurfaceColumn),
+	)
+}
+func newCampaignsStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(CampaignsInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, CampaignsTable, CampaignsColumn),
+	)
+}
+func newCreativeVariantsStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(CreativeVariantsInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, CreativeVariantsTable, CreativeVariantsColumn),
+	)
+}
+func newContentDraftsStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(ContentDraftsInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, ContentDraftsTable, ContentDraftsColumn),
+	)
+}
+func newEvidenceStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(EvidenceInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, EvidenceTable, EvidenceColumn),
+	)
+}
+func newClaimsStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(ClaimsInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, ClaimsTable, ClaimsColumn),
+	)
+}
+func newReleaseKitStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(ReleaseKitInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2O, false, ReleaseKitTable, ReleaseKitColumn),
+	)
+}
+func newKitRevisionsStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(KitRevisionsInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, KitRevisionsTable, KitRevisionsColumn),
+	)
+}
+
+// MarshalGQL implements graphql.Marshaler interface.
+func (e Status) MarshalGQL(w io.Writer) {
+	io.WriteString(w, strconv.Quote(e.String()))
+}
+
+// UnmarshalGQL implements graphql.Unmarshaler interface.
+func (e *Status) UnmarshalGQL(val interface{}) error {
+	str, ok := val.(string)
+	if !ok {
+		return fmt.Errorf("enum %T must be a string", val)
+	}
+	*e = Status(str)
+	if err := StatusValidator(*e); err != nil {
+		return fmt.Errorf("%s is not a valid Status", str)
+	}
+	return nil
 }

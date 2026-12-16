@@ -18,8 +18,9 @@ import (
 // PlatformNotificationInboxUpdate is the builder for updating PlatformNotificationInbox entities.
 type PlatformNotificationInboxUpdate struct {
 	config
-	hooks    []Hook
-	mutation *PlatformNotificationInboxMutation
+	hooks     []Hook
+	mutation  *PlatformNotificationInboxMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the PlatformNotificationInboxUpdate builder.
@@ -250,6 +251,12 @@ func (_u *PlatformNotificationInboxUpdate) check() error {
 	return nil
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *PlatformNotificationInboxUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *PlatformNotificationInboxUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *PlatformNotificationInboxUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	if err := _u.check(); err != nil {
 		return _node, err
@@ -304,6 +311,7 @@ func (_u *PlatformNotificationInboxUpdate) sqlSave(ctx context.Context) (_node i
 	if value, ok := _u.mutation.CreatedAt(); ok {
 		_spec.SetField(platformnotificationinbox.FieldCreatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{platformnotificationinbox.Label}
@@ -319,9 +327,10 @@ func (_u *PlatformNotificationInboxUpdate) sqlSave(ctx context.Context) (_node i
 // PlatformNotificationInboxUpdateOne is the builder for updating a single PlatformNotificationInbox entity.
 type PlatformNotificationInboxUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *PlatformNotificationInboxMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *PlatformNotificationInboxMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // SetOrganizationID sets the "organization_id" field.
@@ -559,6 +568,12 @@ func (_u *PlatformNotificationInboxUpdateOne) check() error {
 	return nil
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *PlatformNotificationInboxUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *PlatformNotificationInboxUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *PlatformNotificationInboxUpdateOne) sqlSave(ctx context.Context) (_node *PlatformNotificationInbox, err error) {
 	if err := _u.check(); err != nil {
 		return _node, err
@@ -630,6 +645,7 @@ func (_u *PlatformNotificationInboxUpdateOne) sqlSave(ctx context.Context) (_nod
 	if value, ok := _u.mutation.CreatedAt(); ok {
 		_spec.SetField(platformnotificationinbox.FieldCreatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &PlatformNotificationInbox{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

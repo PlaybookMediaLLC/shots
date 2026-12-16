@@ -86,6 +86,7 @@ func recipientInvitationRecord(ctx context.Context, client *ent.Client, item *en
 // GetRecipientInvitation returns current state so expired and consumed links have
 // distinct explanations and a lost successful response can be reconciled by read.
 func (c *Configuration) GetRecipientInvitation(ctx context.Context, actor Actor, id string) (*RecipientInvitation, error) {
+	ctx = withSystemViewer(ctx, "product:invitation-response")
 	item, err := c.recipientInvitation(ctx, c.client, actor, id)
 	if err != nil {
 		return nil, err
@@ -96,6 +97,7 @@ func (c *Configuration) GetRecipientInvitation(ctx context.Context, actor Actor,
 // RespondInvitation consumes exactly one pending invitation. All acceptance,
 // creation and cancellation paths serialize on the original destination workspace.
 func (c *Configuration) RespondInvitation(ctx context.Context, actor Actor, id, action string) (*InvitationResponse, error) {
+	ctx = withSystemViewer(ctx, "product:invitation-response")
 	if action != "accept" && action != "reject" {
 		return nil, ErrInvalidInput
 	}

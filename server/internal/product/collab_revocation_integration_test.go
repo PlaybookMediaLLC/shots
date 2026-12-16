@@ -12,7 +12,7 @@ import (
 )
 
 func TestCollaborationRechecksSessionAndUser(t *testing.T) {
-	w := newTestWorkspace(t)
+	w := newDedicatedTestWorkspace(t)
 	ctx, repo := w.ctx, w.repo.WithCollabKey([]byte(strings.Repeat("s", 32)))
 	subscribe(t, ctx, repo, w.org, "pro")
 	draft, err := repo.CreateContentDraft(ctx, w.owner, ContentDraftInput{Title: "Session revocation"})

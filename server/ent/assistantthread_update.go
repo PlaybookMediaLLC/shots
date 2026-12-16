@@ -20,8 +20,9 @@ import (
 // AssistantThreadUpdate is the builder for updating AssistantThread entities.
 type AssistantThreadUpdate struct {
 	config
-	hooks    []Hook
-	mutation *AssistantThreadMutation
+	hooks     []Hook
+	mutation  *AssistantThreadMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the AssistantThreadUpdate builder.
@@ -69,7 +70,9 @@ func (_u *AssistantThreadUpdate) Mutation() *AssistantThreadMutation {
 
 // Save executes the query and returns the number of nodes affected by the update operation.
 func (_u *AssistantThreadUpdate) Save(ctx context.Context) (int, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return 0, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -96,11 +99,21 @@ func (_u *AssistantThreadUpdate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *AssistantThreadUpdate) defaults() {
+func (_u *AssistantThreadUpdate) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if assistantthread.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized assistantthread.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := assistantthread.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
+}
+
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *AssistantThreadUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *AssistantThreadUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
 }
 
 func (_u *AssistantThreadUpdate) sqlSave(ctx context.Context) (_node int, err error) {
@@ -126,6 +139,7 @@ func (_u *AssistantThreadUpdate) sqlSave(ctx context.Context) (_node int, err er
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(assistantthread.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{assistantthread.Label}
@@ -141,9 +155,10 @@ func (_u *AssistantThreadUpdate) sqlSave(ctx context.Context) (_node int, err er
 // AssistantThreadUpdateOne is the builder for updating a single AssistantThread entity.
 type AssistantThreadUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *AssistantThreadMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *AssistantThreadMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // SetTitle sets the "title" field.
@@ -198,7 +213,9 @@ func (_u *AssistantThreadUpdateOne) Select(field string, fields ...string) *Assi
 
 // Save executes the query and returns the updated AssistantThread entity.
 func (_u *AssistantThreadUpdateOne) Save(ctx context.Context) (*AssistantThread, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -225,11 +242,21 @@ func (_u *AssistantThreadUpdateOne) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *AssistantThreadUpdateOne) defaults() {
+func (_u *AssistantThreadUpdateOne) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if assistantthread.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized assistantthread.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := assistantthread.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
+}
+
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *AssistantThreadUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *AssistantThreadUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
 }
 
 func (_u *AssistantThreadUpdateOne) sqlSave(ctx context.Context) (_node *AssistantThread, err error) {
@@ -272,6 +299,7 @@ func (_u *AssistantThreadUpdateOne) sqlSave(ctx context.Context) (_node *Assista
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(assistantthread.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &AssistantThread{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

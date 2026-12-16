@@ -4,13 +4,19 @@ package ent
 
 import (
 	"context"
+	"database/sql/driver"
+	"errors"
 	"fmt"
 	"math"
 
 	"entgo.io/ent"
+	"entgo.io/ent/dialect"
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/docsourceconnection"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/docsyncbinding"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/docsyncconflict"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/docsyncitem"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/predicate"
 )
@@ -18,10 +24,16 @@ import (
 // DocSyncItemQuery is the builder for querying DocSyncItem entities.
 type DocSyncItemQuery struct {
 	config
-	ctx        *QueryContext
-	order      []docsyncitem.OrderOption
-	inters     []Interceptor
-	predicates []predicate.DocSyncItem
+	ctx                *QueryContext
+	order              []docsyncitem.OrderOption
+	inters             []Interceptor
+	predicates         []predicate.DocSyncItem
+	withBinding        *DocSyncBindingQuery
+	withConnection     *DocSourceConnectionQuery
+	withConflicts      *DocSyncConflictQuery
+	loadTotal          []func(context.Context, []*DocSyncItem) error
+	modifiers          []func(*sql.Selector)
+	withNamedConflicts map[string]*DocSyncConflictQuery
 	// intermediate query (i.e. traversal path).
 	sql  *sql.Selector
 	path func(context.Context) (*sql.Selector, error)
@@ -56,6 +68,72 @@ func (_q *DocSyncItemQuery) Unique(unique bool) *DocSyncItemQuery {
 func (_q *DocSyncItemQuery) Order(o ...docsyncitem.OrderOption) *DocSyncItemQuery {
 	_q.order = append(_q.order, o...)
 	return _q
+}
+
+// QueryBinding chains the current query on the "binding" edge.
+func (_q *DocSyncItemQuery) QueryBinding() *DocSyncBindingQuery {
+	query := (&DocSyncBindingClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(docsyncitem.Table, docsyncitem.FieldID, selector),
+			sqlgraph.To(docsyncbinding.Table, docsyncbinding.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, docsyncitem.BindingTable, docsyncitem.BindingColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QueryConnection chains the current query on the "connection" edge.
+func (_q *DocSyncItemQuery) QueryConnection() *DocSourceConnectionQuery {
+	query := (&DocSourceConnectionClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(docsyncitem.Table, docsyncitem.FieldID, selector),
+			sqlgraph.To(docsourceconnection.Table, docsourceconnection.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, docsyncitem.ConnectionTable, docsyncitem.ConnectionColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QueryConflicts chains the current query on the "conflicts" edge.
+func (_q *DocSyncItemQuery) QueryConflicts() *DocSyncConflictQuery {
+	query := (&DocSyncConflictClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(docsyncitem.Table, docsyncitem.FieldID, selector),
+			sqlgraph.To(docsyncconflict.Table, docsyncconflict.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, docsyncitem.ConflictsTable, docsyncitem.ConflictsColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
 }
 
 // First returns the first DocSyncItem entity from the query.
@@ -245,15 +323,52 @@ func (_q *DocSyncItemQuery) Clone() *DocSyncItemQuery {
 		return nil
 	}
 	return &DocSyncItemQuery{
-		config:     _q.config,
-		ctx:        _q.ctx.Clone(),
-		order:      append([]docsyncitem.OrderOption{}, _q.order...),
-		inters:     append([]Interceptor{}, _q.inters...),
-		predicates: append([]predicate.DocSyncItem{}, _q.predicates...),
+		config:         _q.config,
+		ctx:            _q.ctx.Clone(),
+		order:          append([]docsyncitem.OrderOption{}, _q.order...),
+		inters:         append([]Interceptor{}, _q.inters...),
+		predicates:     append([]predicate.DocSyncItem{}, _q.predicates...),
+		withBinding:    _q.withBinding.Clone(),
+		withConnection: _q.withConnection.Clone(),
+		withConflicts:  _q.withConflicts.Clone(),
 		// clone intermediate query.
-		sql:  _q.sql.Clone(),
-		path: _q.path,
+		sql:       _q.sql.Clone(),
+		path:      _q.path,
+		modifiers: append([]func(*sql.Selector){}, _q.modifiers...),
 	}
+}
+
+// WithBinding tells the query-builder to eager-load the nodes that are connected to
+// the "binding" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *DocSyncItemQuery) WithBinding(opts ...func(*DocSyncBindingQuery)) *DocSyncItemQuery {
+	query := (&DocSyncBindingClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withBinding = query
+	return _q
+}
+
+// WithConnection tells the query-builder to eager-load the nodes that are connected to
+// the "connection" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *DocSyncItemQuery) WithConnection(opts ...func(*DocSourceConnectionQuery)) *DocSyncItemQuery {
+	query := (&DocSourceConnectionClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withConnection = query
+	return _q
+}
+
+// WithConflicts tells the query-builder to eager-load the nodes that are connected to
+// the "conflicts" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *DocSyncItemQuery) WithConflicts(opts ...func(*DocSyncConflictQuery)) *DocSyncItemQuery {
+	query := (&DocSyncConflictClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withConflicts = query
+	return _q
 }
 
 // GroupBy is used to group vertices by one or more fields/columns.
@@ -327,13 +442,24 @@ func (_q *DocSyncItemQuery) prepareQuery(ctx context.Context) error {
 		}
 		_q.sql = prev
 	}
+	if docsyncitem.Policy == nil {
+		return errors.New("ent: uninitialized docsyncitem.Policy (forgotten import ent/runtime?)")
+	}
+	if err := docsyncitem.Policy.EvalQuery(ctx, _q); err != nil {
+		return err
+	}
 	return nil
 }
 
 func (_q *DocSyncItemQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*DocSyncItem, error) {
 	var (
-		nodes = []*DocSyncItem{}
-		_spec = _q.querySpec()
+		nodes       = []*DocSyncItem{}
+		_spec       = _q.querySpec()
+		loadedTypes = [3]bool{
+			_q.withBinding != nil,
+			_q.withConnection != nil,
+			_q.withConflicts != nil,
+		}
 	)
 	_spec.ScanValues = func(columns []string) ([]any, error) {
 		return (*DocSyncItem).scanValues(nil, columns)
@@ -341,7 +467,11 @@ func (_q *DocSyncItemQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*
 	_spec.Assign = func(columns []string, values []any) error {
 		node := &DocSyncItem{config: _q.config}
 		nodes = append(nodes, node)
+		node.Edges.loadedTypes = loadedTypes
 		return node.assignValues(columns, values)
+	}
+	if len(_q.modifiers) > 0 {
+		_spec.Modifiers = _q.modifiers
 	}
 	for i := range hooks {
 		hooks[i](ctx, _spec)
@@ -352,11 +482,134 @@ func (_q *DocSyncItemQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*
 	if len(nodes) == 0 {
 		return nodes, nil
 	}
+	if query := _q.withBinding; query != nil {
+		if err := _q.loadBinding(ctx, query, nodes, nil,
+			func(n *DocSyncItem, e *DocSyncBinding) { n.Edges.Binding = e }); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withConnection; query != nil {
+		if err := _q.loadConnection(ctx, query, nodes, nil,
+			func(n *DocSyncItem, e *DocSourceConnection) { n.Edges.Connection = e }); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withConflicts; query != nil {
+		if err := _q.loadConflicts(ctx, query, nodes,
+			func(n *DocSyncItem) { n.Edges.Conflicts = []*DocSyncConflict{} },
+			func(n *DocSyncItem, e *DocSyncConflict) { n.Edges.Conflicts = append(n.Edges.Conflicts, e) }); err != nil {
+			return nil, err
+		}
+	}
+	for name, query := range _q.withNamedConflicts {
+		if err := _q.loadConflicts(ctx, query, nodes,
+			func(n *DocSyncItem) { n.appendNamedConflicts(name) },
+			func(n *DocSyncItem, e *DocSyncConflict) { n.appendNamedConflicts(name, e) }); err != nil {
+			return nil, err
+		}
+	}
+	for i := range _q.loadTotal {
+		if err := _q.loadTotal[i](ctx, nodes); err != nil {
+			return nil, err
+		}
+	}
 	return nodes, nil
+}
+
+func (_q *DocSyncItemQuery) loadBinding(ctx context.Context, query *DocSyncBindingQuery, nodes []*DocSyncItem, init func(*DocSyncItem), assign func(*DocSyncItem, *DocSyncBinding)) error {
+	ids := make([]string, 0, len(nodes))
+	nodeids := make(map[string][]*DocSyncItem)
+	for i := range nodes {
+		fk := nodes[i].BindingID
+		if _, ok := nodeids[fk]; !ok {
+			ids = append(ids, fk)
+		}
+		nodeids[fk] = append(nodeids[fk], nodes[i])
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	query.Where(docsyncbinding.IDIn(ids...))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		nodes, ok := nodeids[n.ID]
+		if !ok {
+			return fmt.Errorf(`unexpected foreign-key "binding_id" returned %v`, n.ID)
+		}
+		for i := range nodes {
+			assign(nodes[i], n)
+		}
+	}
+	return nil
+}
+func (_q *DocSyncItemQuery) loadConnection(ctx context.Context, query *DocSourceConnectionQuery, nodes []*DocSyncItem, init func(*DocSyncItem), assign func(*DocSyncItem, *DocSourceConnection)) error {
+	ids := make([]string, 0, len(nodes))
+	nodeids := make(map[string][]*DocSyncItem)
+	for i := range nodes {
+		fk := nodes[i].ConnectionID
+		if _, ok := nodeids[fk]; !ok {
+			ids = append(ids, fk)
+		}
+		nodeids[fk] = append(nodeids[fk], nodes[i])
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	query.Where(docsourceconnection.IDIn(ids...))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		nodes, ok := nodeids[n.ID]
+		if !ok {
+			return fmt.Errorf(`unexpected foreign-key "connection_id" returned %v`, n.ID)
+		}
+		for i := range nodes {
+			assign(nodes[i], n)
+		}
+	}
+	return nil
+}
+func (_q *DocSyncItemQuery) loadConflicts(ctx context.Context, query *DocSyncConflictQuery, nodes []*DocSyncItem, init func(*DocSyncItem), assign func(*DocSyncItem, *DocSyncConflict)) error {
+	fks := make([]driver.Value, 0, len(nodes))
+	nodeids := make(map[string]*DocSyncItem)
+	for i := range nodes {
+		fks = append(fks, nodes[i].ID)
+		nodeids[nodes[i].ID] = nodes[i]
+		if init != nil {
+			init(nodes[i])
+		}
+	}
+	if len(query.ctx.Fields) > 0 {
+		query.ctx.AppendFieldOnce(docsyncconflict.FieldItemID)
+	}
+	query.Where(predicate.DocSyncConflict(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(docsyncitem.ConflictsColumn), fks...))
+	}))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		fk := n.ItemID
+		node, ok := nodeids[fk]
+		if !ok {
+			return fmt.Errorf(`unexpected referenced foreign-key "item_id" returned %v for node %v`, fk, n.ID)
+		}
+		assign(node, n)
+	}
+	return nil
 }
 
 func (_q *DocSyncItemQuery) sqlCount(ctx context.Context) (int, error) {
 	_spec := _q.querySpec()
+	if len(_q.modifiers) > 0 {
+		_spec.Modifiers = _q.modifiers
+	}
 	_spec.Node.Columns = _q.ctx.Fields
 	if len(_q.ctx.Fields) > 0 {
 		_spec.Unique = _q.ctx.Unique != nil && *_q.ctx.Unique
@@ -379,6 +632,12 @@ func (_q *DocSyncItemQuery) querySpec() *sqlgraph.QuerySpec {
 			if fields[i] != docsyncitem.FieldID {
 				_spec.Node.Columns = append(_spec.Node.Columns, fields[i])
 			}
+		}
+		if _q.withBinding != nil {
+			_spec.Node.AddColumnOnce(docsyncitem.FieldBindingID)
+		}
+		if _q.withConnection != nil {
+			_spec.Node.AddColumnOnce(docsyncitem.FieldConnectionID)
 		}
 	}
 	if ps := _q.predicates; len(ps) > 0 {
@@ -419,6 +678,9 @@ func (_q *DocSyncItemQuery) sqlQuery(ctx context.Context) *sql.Selector {
 	if _q.ctx.Unique != nil && *_q.ctx.Unique {
 		selector.Distinct()
 	}
+	for _, m := range _q.modifiers {
+		m(selector)
+	}
 	for _, p := range _q.predicates {
 		p(selector)
 	}
@@ -434,6 +696,52 @@ func (_q *DocSyncItemQuery) sqlQuery(ctx context.Context) *sql.Selector {
 		selector.Limit(*limit)
 	}
 	return selector
+}
+
+// ForUpdate locks the selected rows against concurrent updates, and prevent them from being
+// updated, deleted or "selected ... for update" by other sessions, until the transaction is
+// either committed or rolled-back.
+func (_q *DocSyncItemQuery) ForUpdate(opts ...sql.LockOption) *DocSyncItemQuery {
+	if _q.driver.Dialect() == dialect.Postgres {
+		_q.Unique(false)
+	}
+	_q.modifiers = append(_q.modifiers, func(s *sql.Selector) {
+		s.ForUpdate(opts...)
+	})
+	return _q
+}
+
+// ForShare behaves similarly to ForUpdate, except that it acquires a shared mode lock
+// on any rows that are read. Other sessions can read the rows, but cannot modify them
+// until your transaction commits.
+func (_q *DocSyncItemQuery) ForShare(opts ...sql.LockOption) *DocSyncItemQuery {
+	if _q.driver.Dialect() == dialect.Postgres {
+		_q.Unique(false)
+	}
+	_q.modifiers = append(_q.modifiers, func(s *sql.Selector) {
+		s.ForShare(opts...)
+	})
+	return _q
+}
+
+// Modify adds a query modifier for attaching custom logic to queries.
+func (_q *DocSyncItemQuery) Modify(modifiers ...func(s *sql.Selector)) *DocSyncItemSelect {
+	_q.modifiers = append(_q.modifiers, modifiers...)
+	return _q.Select()
+}
+
+// WithNamedConflicts tells the query-builder to eager-load the nodes that are connected to the "conflicts"
+// edge with the given name. The optional arguments are used to configure the query builder of the edge.
+func (_q *DocSyncItemQuery) WithNamedConflicts(name string, opts ...func(*DocSyncConflictQuery)) *DocSyncItemQuery {
+	query := (&DocSyncConflictClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	if _q.withNamedConflicts == nil {
+		_q.withNamedConflicts = make(map[string]*DocSyncConflictQuery)
+	}
+	_q.withNamedConflicts[name] = query
+	return _q
 }
 
 // DocSyncItemGroupBy is the group-by builder for DocSyncItem entities.
@@ -524,4 +832,10 @@ func (_s *DocSyncItemSelect) sqlScan(ctx context.Context, root *DocSyncItemQuery
 	}
 	defer rows.Close()
 	return sql.ScanSlice(rows, v)
+}
+
+// Modify adds a query modifier for attaching custom logic to queries.
+func (_s *DocSyncItemSelect) Modify(modifiers ...func(s *sql.Selector)) *DocSyncItemSelect {
+	_s.modifiers = append(_s.modifiers, modifiers...)
+	return _s
 }

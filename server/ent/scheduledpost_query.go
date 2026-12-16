@@ -5,17 +5,24 @@ package ent
 import (
 	"context"
 	"database/sql/driver"
+	"errors"
 	"fmt"
 	"math"
 
 	"entgo.io/ent"
+	"entgo.io/ent/dialect"
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/asset"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/campaignpost"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/channelconnection"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/contentdraft"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/creativevariant"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/predicate"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/publicationattempt"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/scheduledpost"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/socialset"
 )
 
 // ScheduledPostQuery is the builder for querying ScheduledPost entities.
@@ -26,7 +33,15 @@ type ScheduledPostQuery struct {
 	inters                []Interceptor
 	predicates            []predicate.ScheduledPost
 	withChannelConnection *ChannelConnectionQuery
+	withSocialSet         *SocialSetQuery
+	withContentDraft      *ContentDraftQuery
+	withVariant           *CreativeVariantQuery
+	withAsset             *AssetQuery
 	withAttempts          *PublicationAttemptQuery
+	withCampaignPost      *CampaignPostQuery
+	loadTotal             []func(context.Context, []*ScheduledPost) error
+	modifiers             []func(*sql.Selector)
+	withNamedAttempts     map[string]*PublicationAttemptQuery
 	// intermediate query (i.e. traversal path).
 	sql  *sql.Selector
 	path func(context.Context) (*sql.Selector, error)
@@ -85,6 +100,94 @@ func (_q *ScheduledPostQuery) QueryChannelConnection() *ChannelConnectionQuery {
 	return query
 }
 
+// QuerySocialSet chains the current query on the "social_set" edge.
+func (_q *ScheduledPostQuery) QuerySocialSet() *SocialSetQuery {
+	query := (&SocialSetClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(scheduledpost.Table, scheduledpost.FieldID, selector),
+			sqlgraph.To(socialset.Table, socialset.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, scheduledpost.SocialSetTable, scheduledpost.SocialSetColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QueryContentDraft chains the current query on the "content_draft" edge.
+func (_q *ScheduledPostQuery) QueryContentDraft() *ContentDraftQuery {
+	query := (&ContentDraftClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(scheduledpost.Table, scheduledpost.FieldID, selector),
+			sqlgraph.To(contentdraft.Table, contentdraft.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, scheduledpost.ContentDraftTable, scheduledpost.ContentDraftColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QueryVariant chains the current query on the "variant" edge.
+func (_q *ScheduledPostQuery) QueryVariant() *CreativeVariantQuery {
+	query := (&CreativeVariantClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(scheduledpost.Table, scheduledpost.FieldID, selector),
+			sqlgraph.To(creativevariant.Table, creativevariant.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, scheduledpost.VariantTable, scheduledpost.VariantColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QueryAsset chains the current query on the "asset" edge.
+func (_q *ScheduledPostQuery) QueryAsset() *AssetQuery {
+	query := (&AssetClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(scheduledpost.Table, scheduledpost.FieldID, selector),
+			sqlgraph.To(asset.Table, asset.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, scheduledpost.AssetTable, scheduledpost.AssetColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
 // QueryAttempts chains the current query on the "attempts" edge.
 func (_q *ScheduledPostQuery) QueryAttempts() *PublicationAttemptQuery {
 	query := (&PublicationAttemptClient{config: _q.config}).Query()
@@ -100,6 +203,28 @@ func (_q *ScheduledPostQuery) QueryAttempts() *PublicationAttemptQuery {
 			sqlgraph.From(scheduledpost.Table, scheduledpost.FieldID, selector),
 			sqlgraph.To(publicationattempt.Table, publicationattempt.FieldID),
 			sqlgraph.Edge(sqlgraph.O2M, false, scheduledpost.AttemptsTable, scheduledpost.AttemptsColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QueryCampaignPost chains the current query on the "campaign_post" edge.
+func (_q *ScheduledPostQuery) QueryCampaignPost() *CampaignPostQuery {
+	query := (&CampaignPostClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(scheduledpost.Table, scheduledpost.FieldID, selector),
+			sqlgraph.To(campaignpost.Table, campaignpost.FieldID),
+			sqlgraph.Edge(sqlgraph.O2O, false, scheduledpost.CampaignPostTable, scheduledpost.CampaignPostColumn),
 		)
 		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
 		return fromU, nil
@@ -300,10 +425,16 @@ func (_q *ScheduledPostQuery) Clone() *ScheduledPostQuery {
 		inters:                append([]Interceptor{}, _q.inters...),
 		predicates:            append([]predicate.ScheduledPost{}, _q.predicates...),
 		withChannelConnection: _q.withChannelConnection.Clone(),
+		withSocialSet:         _q.withSocialSet.Clone(),
+		withContentDraft:      _q.withContentDraft.Clone(),
+		withVariant:           _q.withVariant.Clone(),
+		withAsset:             _q.withAsset.Clone(),
 		withAttempts:          _q.withAttempts.Clone(),
+		withCampaignPost:      _q.withCampaignPost.Clone(),
 		// clone intermediate query.
-		sql:  _q.sql.Clone(),
-		path: _q.path,
+		sql:       _q.sql.Clone(),
+		path:      _q.path,
+		modifiers: append([]func(*sql.Selector){}, _q.modifiers...),
 	}
 }
 
@@ -318,6 +449,50 @@ func (_q *ScheduledPostQuery) WithChannelConnection(opts ...func(*ChannelConnect
 	return _q
 }
 
+// WithSocialSet tells the query-builder to eager-load the nodes that are connected to
+// the "social_set" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *ScheduledPostQuery) WithSocialSet(opts ...func(*SocialSetQuery)) *ScheduledPostQuery {
+	query := (&SocialSetClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withSocialSet = query
+	return _q
+}
+
+// WithContentDraft tells the query-builder to eager-load the nodes that are connected to
+// the "content_draft" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *ScheduledPostQuery) WithContentDraft(opts ...func(*ContentDraftQuery)) *ScheduledPostQuery {
+	query := (&ContentDraftClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withContentDraft = query
+	return _q
+}
+
+// WithVariant tells the query-builder to eager-load the nodes that are connected to
+// the "variant" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *ScheduledPostQuery) WithVariant(opts ...func(*CreativeVariantQuery)) *ScheduledPostQuery {
+	query := (&CreativeVariantClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withVariant = query
+	return _q
+}
+
+// WithAsset tells the query-builder to eager-load the nodes that are connected to
+// the "asset" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *ScheduledPostQuery) WithAsset(opts ...func(*AssetQuery)) *ScheduledPostQuery {
+	query := (&AssetClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withAsset = query
+	return _q
+}
+
 // WithAttempts tells the query-builder to eager-load the nodes that are connected to
 // the "attempts" edge. The optional arguments are used to configure the query builder of the edge.
 func (_q *ScheduledPostQuery) WithAttempts(opts ...func(*PublicationAttemptQuery)) *ScheduledPostQuery {
@@ -326,6 +501,17 @@ func (_q *ScheduledPostQuery) WithAttempts(opts ...func(*PublicationAttemptQuery
 		opt(query)
 	}
 	_q.withAttempts = query
+	return _q
+}
+
+// WithCampaignPost tells the query-builder to eager-load the nodes that are connected to
+// the "campaign_post" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *ScheduledPostQuery) WithCampaignPost(opts ...func(*CampaignPostQuery)) *ScheduledPostQuery {
+	query := (&CampaignPostClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withCampaignPost = query
 	return _q
 }
 
@@ -400,6 +586,12 @@ func (_q *ScheduledPostQuery) prepareQuery(ctx context.Context) error {
 		}
 		_q.sql = prev
 	}
+	if scheduledpost.Policy == nil {
+		return errors.New("ent: uninitialized scheduledpost.Policy (forgotten import ent/runtime?)")
+	}
+	if err := scheduledpost.Policy.EvalQuery(ctx, _q); err != nil {
+		return err
+	}
 	return nil
 }
 
@@ -407,9 +599,14 @@ func (_q *ScheduledPostQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([
 	var (
 		nodes       = []*ScheduledPost{}
 		_spec       = _q.querySpec()
-		loadedTypes = [2]bool{
+		loadedTypes = [7]bool{
 			_q.withChannelConnection != nil,
+			_q.withSocialSet != nil,
+			_q.withContentDraft != nil,
+			_q.withVariant != nil,
+			_q.withAsset != nil,
 			_q.withAttempts != nil,
+			_q.withCampaignPost != nil,
 		}
 	)
 	_spec.ScanValues = func(columns []string) ([]any, error) {
@@ -420,6 +617,9 @@ func (_q *ScheduledPostQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([
 		nodes = append(nodes, node)
 		node.Edges.loadedTypes = loadedTypes
 		return node.assignValues(columns, values)
+	}
+	if len(_q.modifiers) > 0 {
+		_spec.Modifiers = _q.modifiers
 	}
 	for i := range hooks {
 		hooks[i](ctx, _spec)
@@ -436,10 +636,52 @@ func (_q *ScheduledPostQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([
 			return nil, err
 		}
 	}
+	if query := _q.withSocialSet; query != nil {
+		if err := _q.loadSocialSet(ctx, query, nodes, nil,
+			func(n *ScheduledPost, e *SocialSet) { n.Edges.SocialSet = e }); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withContentDraft; query != nil {
+		if err := _q.loadContentDraft(ctx, query, nodes, nil,
+			func(n *ScheduledPost, e *ContentDraft) { n.Edges.ContentDraft = e }); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withVariant; query != nil {
+		if err := _q.loadVariant(ctx, query, nodes, nil,
+			func(n *ScheduledPost, e *CreativeVariant) { n.Edges.Variant = e }); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withAsset; query != nil {
+		if err := _q.loadAsset(ctx, query, nodes, nil,
+			func(n *ScheduledPost, e *Asset) { n.Edges.Asset = e }); err != nil {
+			return nil, err
+		}
+	}
 	if query := _q.withAttempts; query != nil {
 		if err := _q.loadAttempts(ctx, query, nodes,
 			func(n *ScheduledPost) { n.Edges.Attempts = []*PublicationAttempt{} },
 			func(n *ScheduledPost, e *PublicationAttempt) { n.Edges.Attempts = append(n.Edges.Attempts, e) }); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withCampaignPost; query != nil {
+		if err := _q.loadCampaignPost(ctx, query, nodes, nil,
+			func(n *ScheduledPost, e *CampaignPost) { n.Edges.CampaignPost = e }); err != nil {
+			return nil, err
+		}
+	}
+	for name, query := range _q.withNamedAttempts {
+		if err := _q.loadAttempts(ctx, query, nodes,
+			func(n *ScheduledPost) { n.appendNamedAttempts(name) },
+			func(n *ScheduledPost, e *PublicationAttempt) { n.appendNamedAttempts(name, e) }); err != nil {
+			return nil, err
+		}
+	}
+	for i := range _q.loadTotal {
+		if err := _q.loadTotal[i](ctx, nodes); err != nil {
 			return nil, err
 		}
 	}
@@ -468,6 +710,134 @@ func (_q *ScheduledPostQuery) loadChannelConnection(ctx context.Context, query *
 		nodes, ok := nodeids[n.ID]
 		if !ok {
 			return fmt.Errorf(`unexpected foreign-key "channel_connection_id" returned %v`, n.ID)
+		}
+		for i := range nodes {
+			assign(nodes[i], n)
+		}
+	}
+	return nil
+}
+func (_q *ScheduledPostQuery) loadSocialSet(ctx context.Context, query *SocialSetQuery, nodes []*ScheduledPost, init func(*ScheduledPost), assign func(*ScheduledPost, *SocialSet)) error {
+	ids := make([]string, 0, len(nodes))
+	nodeids := make(map[string][]*ScheduledPost)
+	for i := range nodes {
+		if nodes[i].SocialSetID == nil {
+			continue
+		}
+		fk := *nodes[i].SocialSetID
+		if _, ok := nodeids[fk]; !ok {
+			ids = append(ids, fk)
+		}
+		nodeids[fk] = append(nodeids[fk], nodes[i])
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	query.Where(socialset.IDIn(ids...))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		nodes, ok := nodeids[n.ID]
+		if !ok {
+			return fmt.Errorf(`unexpected foreign-key "social_set_id" returned %v`, n.ID)
+		}
+		for i := range nodes {
+			assign(nodes[i], n)
+		}
+	}
+	return nil
+}
+func (_q *ScheduledPostQuery) loadContentDraft(ctx context.Context, query *ContentDraftQuery, nodes []*ScheduledPost, init func(*ScheduledPost), assign func(*ScheduledPost, *ContentDraft)) error {
+	ids := make([]string, 0, len(nodes))
+	nodeids := make(map[string][]*ScheduledPost)
+	for i := range nodes {
+		if nodes[i].ContentDraftID == nil {
+			continue
+		}
+		fk := *nodes[i].ContentDraftID
+		if _, ok := nodeids[fk]; !ok {
+			ids = append(ids, fk)
+		}
+		nodeids[fk] = append(nodeids[fk], nodes[i])
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	query.Where(contentdraft.IDIn(ids...))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		nodes, ok := nodeids[n.ID]
+		if !ok {
+			return fmt.Errorf(`unexpected foreign-key "content_draft_id" returned %v`, n.ID)
+		}
+		for i := range nodes {
+			assign(nodes[i], n)
+		}
+	}
+	return nil
+}
+func (_q *ScheduledPostQuery) loadVariant(ctx context.Context, query *CreativeVariantQuery, nodes []*ScheduledPost, init func(*ScheduledPost), assign func(*ScheduledPost, *CreativeVariant)) error {
+	ids := make([]string, 0, len(nodes))
+	nodeids := make(map[string][]*ScheduledPost)
+	for i := range nodes {
+		if nodes[i].VariantID == nil {
+			continue
+		}
+		fk := *nodes[i].VariantID
+		if _, ok := nodeids[fk]; !ok {
+			ids = append(ids, fk)
+		}
+		nodeids[fk] = append(nodeids[fk], nodes[i])
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	query.Where(creativevariant.IDIn(ids...))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		nodes, ok := nodeids[n.ID]
+		if !ok {
+			return fmt.Errorf(`unexpected foreign-key "variant_id" returned %v`, n.ID)
+		}
+		for i := range nodes {
+			assign(nodes[i], n)
+		}
+	}
+	return nil
+}
+func (_q *ScheduledPostQuery) loadAsset(ctx context.Context, query *AssetQuery, nodes []*ScheduledPost, init func(*ScheduledPost), assign func(*ScheduledPost, *Asset)) error {
+	ids := make([]string, 0, len(nodes))
+	nodeids := make(map[string][]*ScheduledPost)
+	for i := range nodes {
+		if nodes[i].AssetID == nil {
+			continue
+		}
+		fk := *nodes[i].AssetID
+		if _, ok := nodeids[fk]; !ok {
+			ids = append(ids, fk)
+		}
+		nodeids[fk] = append(nodeids[fk], nodes[i])
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	query.Where(asset.IDIn(ids...))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		nodes, ok := nodeids[n.ID]
+		if !ok {
+			return fmt.Errorf(`unexpected foreign-key "asset_id" returned %v`, n.ID)
 		}
 		for i := range nodes {
 			assign(nodes[i], n)
@@ -505,9 +875,42 @@ func (_q *ScheduledPostQuery) loadAttempts(ctx context.Context, query *Publicati
 	}
 	return nil
 }
+func (_q *ScheduledPostQuery) loadCampaignPost(ctx context.Context, query *CampaignPostQuery, nodes []*ScheduledPost, init func(*ScheduledPost), assign func(*ScheduledPost, *CampaignPost)) error {
+	fks := make([]driver.Value, 0, len(nodes))
+	nodeids := make(map[string]*ScheduledPost)
+	for i := range nodes {
+		fks = append(fks, nodes[i].ID)
+		nodeids[nodes[i].ID] = nodes[i]
+	}
+	if len(query.ctx.Fields) > 0 {
+		query.ctx.AppendFieldOnce(campaignpost.FieldScheduledPostID)
+	}
+	query.Where(predicate.CampaignPost(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(scheduledpost.CampaignPostColumn), fks...))
+	}))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		fk := n.ScheduledPostID
+		if fk == nil {
+			return fmt.Errorf(`foreign-key "scheduled_post_id" is nil for node %v`, n.ID)
+		}
+		node, ok := nodeids[*fk]
+		if !ok {
+			return fmt.Errorf(`unexpected referenced foreign-key "scheduled_post_id" returned %v for node %v`, *fk, n.ID)
+		}
+		assign(node, n)
+	}
+	return nil
+}
 
 func (_q *ScheduledPostQuery) sqlCount(ctx context.Context) (int, error) {
 	_spec := _q.querySpec()
+	if len(_q.modifiers) > 0 {
+		_spec.Modifiers = _q.modifiers
+	}
 	_spec.Node.Columns = _q.ctx.Fields
 	if len(_q.ctx.Fields) > 0 {
 		_spec.Unique = _q.ctx.Unique != nil && *_q.ctx.Unique
@@ -533,6 +936,18 @@ func (_q *ScheduledPostQuery) querySpec() *sqlgraph.QuerySpec {
 		}
 		if _q.withChannelConnection != nil {
 			_spec.Node.AddColumnOnce(scheduledpost.FieldChannelConnectionID)
+		}
+		if _q.withSocialSet != nil {
+			_spec.Node.AddColumnOnce(scheduledpost.FieldSocialSetID)
+		}
+		if _q.withContentDraft != nil {
+			_spec.Node.AddColumnOnce(scheduledpost.FieldContentDraftID)
+		}
+		if _q.withVariant != nil {
+			_spec.Node.AddColumnOnce(scheduledpost.FieldVariantID)
+		}
+		if _q.withAsset != nil {
+			_spec.Node.AddColumnOnce(scheduledpost.FieldAssetID)
 		}
 	}
 	if ps := _q.predicates; len(ps) > 0 {
@@ -573,6 +988,9 @@ func (_q *ScheduledPostQuery) sqlQuery(ctx context.Context) *sql.Selector {
 	if _q.ctx.Unique != nil && *_q.ctx.Unique {
 		selector.Distinct()
 	}
+	for _, m := range _q.modifiers {
+		m(selector)
+	}
 	for _, p := range _q.predicates {
 		p(selector)
 	}
@@ -588,6 +1006,52 @@ func (_q *ScheduledPostQuery) sqlQuery(ctx context.Context) *sql.Selector {
 		selector.Limit(*limit)
 	}
 	return selector
+}
+
+// ForUpdate locks the selected rows against concurrent updates, and prevent them from being
+// updated, deleted or "selected ... for update" by other sessions, until the transaction is
+// either committed or rolled-back.
+func (_q *ScheduledPostQuery) ForUpdate(opts ...sql.LockOption) *ScheduledPostQuery {
+	if _q.driver.Dialect() == dialect.Postgres {
+		_q.Unique(false)
+	}
+	_q.modifiers = append(_q.modifiers, func(s *sql.Selector) {
+		s.ForUpdate(opts...)
+	})
+	return _q
+}
+
+// ForShare behaves similarly to ForUpdate, except that it acquires a shared mode lock
+// on any rows that are read. Other sessions can read the rows, but cannot modify them
+// until your transaction commits.
+func (_q *ScheduledPostQuery) ForShare(opts ...sql.LockOption) *ScheduledPostQuery {
+	if _q.driver.Dialect() == dialect.Postgres {
+		_q.Unique(false)
+	}
+	_q.modifiers = append(_q.modifiers, func(s *sql.Selector) {
+		s.ForShare(opts...)
+	})
+	return _q
+}
+
+// Modify adds a query modifier for attaching custom logic to queries.
+func (_q *ScheduledPostQuery) Modify(modifiers ...func(s *sql.Selector)) *ScheduledPostSelect {
+	_q.modifiers = append(_q.modifiers, modifiers...)
+	return _q.Select()
+}
+
+// WithNamedAttempts tells the query-builder to eager-load the nodes that are connected to the "attempts"
+// edge with the given name. The optional arguments are used to configure the query builder of the edge.
+func (_q *ScheduledPostQuery) WithNamedAttempts(name string, opts ...func(*PublicationAttemptQuery)) *ScheduledPostQuery {
+	query := (&PublicationAttemptClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	if _q.withNamedAttempts == nil {
+		_q.withNamedAttempts = make(map[string]*PublicationAttemptQuery)
+	}
+	_q.withNamedAttempts[name] = query
+	return _q
 }
 
 // ScheduledPostGroupBy is the group-by builder for ScheduledPost entities.
@@ -678,4 +1142,10 @@ func (_s *ScheduledPostSelect) sqlScan(ctx context.Context, root *ScheduledPostQ
 	}
 	defer rows.Close()
 	return sql.ScanSlice(rows, v)
+}
+
+// Modify adds a query modifier for attaching custom logic to queries.
+func (_s *ScheduledPostSelect) Modify(modifiers ...func(s *sql.Selector)) *ScheduledPostSelect {
+	_s.modifiers = append(_s.modifiers, modifiers...)
+	return _s
 }

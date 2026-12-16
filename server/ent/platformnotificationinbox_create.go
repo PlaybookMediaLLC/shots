@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"time"
 
+	"entgo.io/ent/dialect"
+	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/platformnotificationinbox"
@@ -18,6 +20,7 @@ type PlatformNotificationInboxCreate struct {
 	config
 	mutation *PlatformNotificationInboxMutation
 	hooks    []Hook
+	conflict []sql.ConflictOption
 }
 
 // SetOrganizationID sets the "organization_id" field.
@@ -137,7 +140,9 @@ func (_c *PlatformNotificationInboxCreate) Mutation() *PlatformNotificationInbox
 
 // Save creates the PlatformNotificationInbox in the database.
 func (_c *PlatformNotificationInboxCreate) Save(ctx context.Context) (*PlatformNotificationInbox, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -164,15 +169,19 @@ func (_c *PlatformNotificationInboxCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *PlatformNotificationInboxCreate) defaults() {
+func (_c *PlatformNotificationInboxCreate) defaults() error {
 	if _, ok := _c.mutation.Category(); !ok {
 		v := platformnotificationinbox.DefaultCategory
 		_c.mutation.SetCategory(v)
 	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if platformnotificationinbox.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized platformnotificationinbox.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := platformnotificationinbox.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -243,6 +252,7 @@ func (_c *PlatformNotificationInboxCreate) createSpec() (*PlatformNotificationIn
 		_node = &PlatformNotificationInbox{config: _c.config}
 		_spec = sqlgraph.NewCreateSpec(platformnotificationinbox.Table, sqlgraph.NewFieldSpec(platformnotificationinbox.FieldID, field.TypeString))
 	)
+	_spec.OnConflict = _c.conflict
 	if id, ok := _c.mutation.ID(); ok {
 		_node.ID = id
 		_spec.ID.Value = id
@@ -298,11 +308,485 @@ func (_c *PlatformNotificationInboxCreate) createSpec() (*PlatformNotificationIn
 	return _node, _spec
 }
 
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.PlatformNotificationInbox.Create().
+//		SetOrganizationID(v).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.PlatformNotificationInboxUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *PlatformNotificationInboxCreate) OnConflict(opts ...sql.ConflictOption) *PlatformNotificationInboxUpsertOne {
+	_c.conflict = opts
+	return &PlatformNotificationInboxUpsertOne{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.PlatformNotificationInbox.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *PlatformNotificationInboxCreate) OnConflictColumns(columns ...string) *PlatformNotificationInboxUpsertOne {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &PlatformNotificationInboxUpsertOne{
+		create: _c,
+	}
+}
+
+type (
+	// PlatformNotificationInboxUpsertOne is the builder for "upsert"-ing
+	//  one PlatformNotificationInbox node.
+	PlatformNotificationInboxUpsertOne struct {
+		create *PlatformNotificationInboxCreate
+	}
+
+	// PlatformNotificationInboxUpsert is the "OnConflict" setter.
+	PlatformNotificationInboxUpsert struct {
+		*sql.UpdateSet
+	}
+)
+
+// SetOrganizationID sets the "organization_id" field.
+func (u *PlatformNotificationInboxUpsert) SetOrganizationID(v string) *PlatformNotificationInboxUpsert {
+	u.Set(platformnotificationinbox.FieldOrganizationID, v)
+	return u
+}
+
+// UpdateOrganizationID sets the "organization_id" field to the value that was provided on create.
+func (u *PlatformNotificationInboxUpsert) UpdateOrganizationID() *PlatformNotificationInboxUpsert {
+	u.SetExcluded(platformnotificationinbox.FieldOrganizationID)
+	return u
+}
+
+// SetUserID sets the "user_id" field.
+func (u *PlatformNotificationInboxUpsert) SetUserID(v string) *PlatformNotificationInboxUpsert {
+	u.Set(platformnotificationinbox.FieldUserID, v)
+	return u
+}
+
+// UpdateUserID sets the "user_id" field to the value that was provided on create.
+func (u *PlatformNotificationInboxUpsert) UpdateUserID() *PlatformNotificationInboxUpsert {
+	u.SetExcluded(platformnotificationinbox.FieldUserID)
+	return u
+}
+
+// SetEventID sets the "event_id" field.
+func (u *PlatformNotificationInboxUpsert) SetEventID(v string) *PlatformNotificationInboxUpsert {
+	u.Set(platformnotificationinbox.FieldEventID, v)
+	return u
+}
+
+// UpdateEventID sets the "event_id" field to the value that was provided on create.
+func (u *PlatformNotificationInboxUpsert) UpdateEventID() *PlatformNotificationInboxUpsert {
+	u.SetExcluded(platformnotificationinbox.FieldEventID)
+	return u
+}
+
+// SetKind sets the "kind" field.
+func (u *PlatformNotificationInboxUpsert) SetKind(v string) *PlatformNotificationInboxUpsert {
+	u.Set(platformnotificationinbox.FieldKind, v)
+	return u
+}
+
+// UpdateKind sets the "kind" field to the value that was provided on create.
+func (u *PlatformNotificationInboxUpsert) UpdateKind() *PlatformNotificationInboxUpsert {
+	u.SetExcluded(platformnotificationinbox.FieldKind)
+	return u
+}
+
+// SetResourceType sets the "resource_type" field.
+func (u *PlatformNotificationInboxUpsert) SetResourceType(v string) *PlatformNotificationInboxUpsert {
+	u.Set(platformnotificationinbox.FieldResourceType, v)
+	return u
+}
+
+// UpdateResourceType sets the "resource_type" field to the value that was provided on create.
+func (u *PlatformNotificationInboxUpsert) UpdateResourceType() *PlatformNotificationInboxUpsert {
+	u.SetExcluded(platformnotificationinbox.FieldResourceType)
+	return u
+}
+
+// SetResourceID sets the "resource_id" field.
+func (u *PlatformNotificationInboxUpsert) SetResourceID(v string) *PlatformNotificationInboxUpsert {
+	u.Set(platformnotificationinbox.FieldResourceID, v)
+	return u
+}
+
+// UpdateResourceID sets the "resource_id" field to the value that was provided on create.
+func (u *PlatformNotificationInboxUpsert) UpdateResourceID() *PlatformNotificationInboxUpsert {
+	u.SetExcluded(platformnotificationinbox.FieldResourceID)
+	return u
+}
+
+// SetDescription sets the "description" field.
+func (u *PlatformNotificationInboxUpsert) SetDescription(v string) *PlatformNotificationInboxUpsert {
+	u.Set(platformnotificationinbox.FieldDescription, v)
+	return u
+}
+
+// UpdateDescription sets the "description" field to the value that was provided on create.
+func (u *PlatformNotificationInboxUpsert) UpdateDescription() *PlatformNotificationInboxUpsert {
+	u.SetExcluded(platformnotificationinbox.FieldDescription)
+	return u
+}
+
+// SetHref sets the "href" field.
+func (u *PlatformNotificationInboxUpsert) SetHref(v string) *PlatformNotificationInboxUpsert {
+	u.Set(platformnotificationinbox.FieldHref, v)
+	return u
+}
+
+// UpdateHref sets the "href" field to the value that was provided on create.
+func (u *PlatformNotificationInboxUpsert) UpdateHref() *PlatformNotificationInboxUpsert {
+	u.SetExcluded(platformnotificationinbox.FieldHref)
+	return u
+}
+
+// SetCategory sets the "category" field.
+func (u *PlatformNotificationInboxUpsert) SetCategory(v platformnotificationinbox.Category) *PlatformNotificationInboxUpsert {
+	u.Set(platformnotificationinbox.FieldCategory, v)
+	return u
+}
+
+// UpdateCategory sets the "category" field to the value that was provided on create.
+func (u *PlatformNotificationInboxUpsert) UpdateCategory() *PlatformNotificationInboxUpsert {
+	u.SetExcluded(platformnotificationinbox.FieldCategory)
+	return u
+}
+
+// SetReadAt sets the "read_at" field.
+func (u *PlatformNotificationInboxUpsert) SetReadAt(v time.Time) *PlatformNotificationInboxUpsert {
+	u.Set(platformnotificationinbox.FieldReadAt, v)
+	return u
+}
+
+// UpdateReadAt sets the "read_at" field to the value that was provided on create.
+func (u *PlatformNotificationInboxUpsert) UpdateReadAt() *PlatformNotificationInboxUpsert {
+	u.SetExcluded(platformnotificationinbox.FieldReadAt)
+	return u
+}
+
+// ClearReadAt clears the value of the "read_at" field.
+func (u *PlatformNotificationInboxUpsert) ClearReadAt() *PlatformNotificationInboxUpsert {
+	u.SetNull(platformnotificationinbox.FieldReadAt)
+	return u
+}
+
+// SetArchivedAt sets the "archived_at" field.
+func (u *PlatformNotificationInboxUpsert) SetArchivedAt(v time.Time) *PlatformNotificationInboxUpsert {
+	u.Set(platformnotificationinbox.FieldArchivedAt, v)
+	return u
+}
+
+// UpdateArchivedAt sets the "archived_at" field to the value that was provided on create.
+func (u *PlatformNotificationInboxUpsert) UpdateArchivedAt() *PlatformNotificationInboxUpsert {
+	u.SetExcluded(platformnotificationinbox.FieldArchivedAt)
+	return u
+}
+
+// ClearArchivedAt clears the value of the "archived_at" field.
+func (u *PlatformNotificationInboxUpsert) ClearArchivedAt() *PlatformNotificationInboxUpsert {
+	u.SetNull(platformnotificationinbox.FieldArchivedAt)
+	return u
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (u *PlatformNotificationInboxUpsert) SetCreatedAt(v time.Time) *PlatformNotificationInboxUpsert {
+	u.Set(platformnotificationinbox.FieldCreatedAt, v)
+	return u
+}
+
+// UpdateCreatedAt sets the "created_at" field to the value that was provided on create.
+func (u *PlatformNotificationInboxUpsert) UpdateCreatedAt() *PlatformNotificationInboxUpsert {
+	u.SetExcluded(platformnotificationinbox.FieldCreatedAt)
+	return u
+}
+
+// UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
+// Using this option is equivalent to using:
+//
+//	client.PlatformNotificationInbox.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(platformnotificationinbox.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *PlatformNotificationInboxUpsertOne) UpdateNewValues() *PlatformNotificationInboxUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		if _, exists := u.create.mutation.ID(); exists {
+			s.SetIgnore(platformnotificationinbox.FieldID)
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.PlatformNotificationInbox.Create().
+//	    OnConflict(sql.ResolveWithIgnore()).
+//	    Exec(ctx)
+func (u *PlatformNotificationInboxUpsertOne) Ignore() *PlatformNotificationInboxUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *PlatformNotificationInboxUpsertOne) DoNothing() *PlatformNotificationInboxUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the PlatformNotificationInboxCreate.OnConflict
+// documentation for more info.
+func (u *PlatformNotificationInboxUpsertOne) Update(set func(*PlatformNotificationInboxUpsert)) *PlatformNotificationInboxUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&PlatformNotificationInboxUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetOrganizationID sets the "organization_id" field.
+func (u *PlatformNotificationInboxUpsertOne) SetOrganizationID(v string) *PlatformNotificationInboxUpsertOne {
+	return u.Update(func(s *PlatformNotificationInboxUpsert) {
+		s.SetOrganizationID(v)
+	})
+}
+
+// UpdateOrganizationID sets the "organization_id" field to the value that was provided on create.
+func (u *PlatformNotificationInboxUpsertOne) UpdateOrganizationID() *PlatformNotificationInboxUpsertOne {
+	return u.Update(func(s *PlatformNotificationInboxUpsert) {
+		s.UpdateOrganizationID()
+	})
+}
+
+// SetUserID sets the "user_id" field.
+func (u *PlatformNotificationInboxUpsertOne) SetUserID(v string) *PlatformNotificationInboxUpsertOne {
+	return u.Update(func(s *PlatformNotificationInboxUpsert) {
+		s.SetUserID(v)
+	})
+}
+
+// UpdateUserID sets the "user_id" field to the value that was provided on create.
+func (u *PlatformNotificationInboxUpsertOne) UpdateUserID() *PlatformNotificationInboxUpsertOne {
+	return u.Update(func(s *PlatformNotificationInboxUpsert) {
+		s.UpdateUserID()
+	})
+}
+
+// SetEventID sets the "event_id" field.
+func (u *PlatformNotificationInboxUpsertOne) SetEventID(v string) *PlatformNotificationInboxUpsertOne {
+	return u.Update(func(s *PlatformNotificationInboxUpsert) {
+		s.SetEventID(v)
+	})
+}
+
+// UpdateEventID sets the "event_id" field to the value that was provided on create.
+func (u *PlatformNotificationInboxUpsertOne) UpdateEventID() *PlatformNotificationInboxUpsertOne {
+	return u.Update(func(s *PlatformNotificationInboxUpsert) {
+		s.UpdateEventID()
+	})
+}
+
+// SetKind sets the "kind" field.
+func (u *PlatformNotificationInboxUpsertOne) SetKind(v string) *PlatformNotificationInboxUpsertOne {
+	return u.Update(func(s *PlatformNotificationInboxUpsert) {
+		s.SetKind(v)
+	})
+}
+
+// UpdateKind sets the "kind" field to the value that was provided on create.
+func (u *PlatformNotificationInboxUpsertOne) UpdateKind() *PlatformNotificationInboxUpsertOne {
+	return u.Update(func(s *PlatformNotificationInboxUpsert) {
+		s.UpdateKind()
+	})
+}
+
+// SetResourceType sets the "resource_type" field.
+func (u *PlatformNotificationInboxUpsertOne) SetResourceType(v string) *PlatformNotificationInboxUpsertOne {
+	return u.Update(func(s *PlatformNotificationInboxUpsert) {
+		s.SetResourceType(v)
+	})
+}
+
+// UpdateResourceType sets the "resource_type" field to the value that was provided on create.
+func (u *PlatformNotificationInboxUpsertOne) UpdateResourceType() *PlatformNotificationInboxUpsertOne {
+	return u.Update(func(s *PlatformNotificationInboxUpsert) {
+		s.UpdateResourceType()
+	})
+}
+
+// SetResourceID sets the "resource_id" field.
+func (u *PlatformNotificationInboxUpsertOne) SetResourceID(v string) *PlatformNotificationInboxUpsertOne {
+	return u.Update(func(s *PlatformNotificationInboxUpsert) {
+		s.SetResourceID(v)
+	})
+}
+
+// UpdateResourceID sets the "resource_id" field to the value that was provided on create.
+func (u *PlatformNotificationInboxUpsertOne) UpdateResourceID() *PlatformNotificationInboxUpsertOne {
+	return u.Update(func(s *PlatformNotificationInboxUpsert) {
+		s.UpdateResourceID()
+	})
+}
+
+// SetDescription sets the "description" field.
+func (u *PlatformNotificationInboxUpsertOne) SetDescription(v string) *PlatformNotificationInboxUpsertOne {
+	return u.Update(func(s *PlatformNotificationInboxUpsert) {
+		s.SetDescription(v)
+	})
+}
+
+// UpdateDescription sets the "description" field to the value that was provided on create.
+func (u *PlatformNotificationInboxUpsertOne) UpdateDescription() *PlatformNotificationInboxUpsertOne {
+	return u.Update(func(s *PlatformNotificationInboxUpsert) {
+		s.UpdateDescription()
+	})
+}
+
+// SetHref sets the "href" field.
+func (u *PlatformNotificationInboxUpsertOne) SetHref(v string) *PlatformNotificationInboxUpsertOne {
+	return u.Update(func(s *PlatformNotificationInboxUpsert) {
+		s.SetHref(v)
+	})
+}
+
+// UpdateHref sets the "href" field to the value that was provided on create.
+func (u *PlatformNotificationInboxUpsertOne) UpdateHref() *PlatformNotificationInboxUpsertOne {
+	return u.Update(func(s *PlatformNotificationInboxUpsert) {
+		s.UpdateHref()
+	})
+}
+
+// SetCategory sets the "category" field.
+func (u *PlatformNotificationInboxUpsertOne) SetCategory(v platformnotificationinbox.Category) *PlatformNotificationInboxUpsertOne {
+	return u.Update(func(s *PlatformNotificationInboxUpsert) {
+		s.SetCategory(v)
+	})
+}
+
+// UpdateCategory sets the "category" field to the value that was provided on create.
+func (u *PlatformNotificationInboxUpsertOne) UpdateCategory() *PlatformNotificationInboxUpsertOne {
+	return u.Update(func(s *PlatformNotificationInboxUpsert) {
+		s.UpdateCategory()
+	})
+}
+
+// SetReadAt sets the "read_at" field.
+func (u *PlatformNotificationInboxUpsertOne) SetReadAt(v time.Time) *PlatformNotificationInboxUpsertOne {
+	return u.Update(func(s *PlatformNotificationInboxUpsert) {
+		s.SetReadAt(v)
+	})
+}
+
+// UpdateReadAt sets the "read_at" field to the value that was provided on create.
+func (u *PlatformNotificationInboxUpsertOne) UpdateReadAt() *PlatformNotificationInboxUpsertOne {
+	return u.Update(func(s *PlatformNotificationInboxUpsert) {
+		s.UpdateReadAt()
+	})
+}
+
+// ClearReadAt clears the value of the "read_at" field.
+func (u *PlatformNotificationInboxUpsertOne) ClearReadAt() *PlatformNotificationInboxUpsertOne {
+	return u.Update(func(s *PlatformNotificationInboxUpsert) {
+		s.ClearReadAt()
+	})
+}
+
+// SetArchivedAt sets the "archived_at" field.
+func (u *PlatformNotificationInboxUpsertOne) SetArchivedAt(v time.Time) *PlatformNotificationInboxUpsertOne {
+	return u.Update(func(s *PlatformNotificationInboxUpsert) {
+		s.SetArchivedAt(v)
+	})
+}
+
+// UpdateArchivedAt sets the "archived_at" field to the value that was provided on create.
+func (u *PlatformNotificationInboxUpsertOne) UpdateArchivedAt() *PlatformNotificationInboxUpsertOne {
+	return u.Update(func(s *PlatformNotificationInboxUpsert) {
+		s.UpdateArchivedAt()
+	})
+}
+
+// ClearArchivedAt clears the value of the "archived_at" field.
+func (u *PlatformNotificationInboxUpsertOne) ClearArchivedAt() *PlatformNotificationInboxUpsertOne {
+	return u.Update(func(s *PlatformNotificationInboxUpsert) {
+		s.ClearArchivedAt()
+	})
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (u *PlatformNotificationInboxUpsertOne) SetCreatedAt(v time.Time) *PlatformNotificationInboxUpsertOne {
+	return u.Update(func(s *PlatformNotificationInboxUpsert) {
+		s.SetCreatedAt(v)
+	})
+}
+
+// UpdateCreatedAt sets the "created_at" field to the value that was provided on create.
+func (u *PlatformNotificationInboxUpsertOne) UpdateCreatedAt() *PlatformNotificationInboxUpsertOne {
+	return u.Update(func(s *PlatformNotificationInboxUpsert) {
+		s.UpdateCreatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *PlatformNotificationInboxUpsertOne) Exec(ctx context.Context) error {
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for PlatformNotificationInboxCreate.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *PlatformNotificationInboxUpsertOne) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// Exec executes the UPSERT query and returns the inserted/updated ID.
+func (u *PlatformNotificationInboxUpsertOne) ID(ctx context.Context) (id string, err error) {
+	if u.create.driver.Dialect() == dialect.MySQL {
+		// In case of "ON CONFLICT", there is no way to get back non-numeric ID
+		// fields from the database since MySQL does not support the RETURNING clause.
+		return id, errors.New("ent: PlatformNotificationInboxUpsertOne.ID is not supported by MySQL driver. Use PlatformNotificationInboxUpsertOne.Exec instead")
+	}
+	node, err := u.create.Save(ctx)
+	if err != nil {
+		return id, err
+	}
+	return node.ID, nil
+}
+
+// IDX is like ID, but panics if an error occurs.
+func (u *PlatformNotificationInboxUpsertOne) IDX(ctx context.Context) string {
+	id, err := u.ID(ctx)
+	if err != nil {
+		panic(err)
+	}
+	return id
+}
+
 // PlatformNotificationInboxCreateBulk is the builder for creating many PlatformNotificationInbox entities in bulk.
 type PlatformNotificationInboxCreateBulk struct {
 	config
 	err      error
 	builders []*PlatformNotificationInboxCreate
+	conflict []sql.ConflictOption
 }
 
 // Save creates the PlatformNotificationInbox entities in the database.
@@ -332,6 +816,7 @@ func (_c *PlatformNotificationInboxCreateBulk) Save(ctx context.Context) ([]*Pla
 					_, err = mutators[i+1].Mutate(root, _c.builders[i+1].mutation)
 				} else {
 					spec := &sqlgraph.BatchCreateSpec{Nodes: specs}
+					spec.OnConflict = _c.conflict
 					// Invoke the actual operation on the latest mutation in the chain.
 					if err = sqlgraph.BatchCreate(ctx, _c.driver, spec); err != nil {
 						if sqlgraph.IsConstraintError(err) {
@@ -378,6 +863,302 @@ func (_c *PlatformNotificationInboxCreateBulk) Exec(ctx context.Context) error {
 // ExecX is like Exec, but panics if an error occurs.
 func (_c *PlatformNotificationInboxCreateBulk) ExecX(ctx context.Context) {
 	if err := _c.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.PlatformNotificationInbox.CreateBulk(builders...).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.PlatformNotificationInboxUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *PlatformNotificationInboxCreateBulk) OnConflict(opts ...sql.ConflictOption) *PlatformNotificationInboxUpsertBulk {
+	_c.conflict = opts
+	return &PlatformNotificationInboxUpsertBulk{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.PlatformNotificationInbox.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *PlatformNotificationInboxCreateBulk) OnConflictColumns(columns ...string) *PlatformNotificationInboxUpsertBulk {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &PlatformNotificationInboxUpsertBulk{
+		create: _c,
+	}
+}
+
+// PlatformNotificationInboxUpsertBulk is the builder for "upsert"-ing
+// a bulk of PlatformNotificationInbox nodes.
+type PlatformNotificationInboxUpsertBulk struct {
+	create *PlatformNotificationInboxCreateBulk
+}
+
+// UpdateNewValues updates the mutable fields using the new values that
+// were set on create. Using this option is equivalent to using:
+//
+//	client.PlatformNotificationInbox.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(platformnotificationinbox.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *PlatformNotificationInboxUpsertBulk) UpdateNewValues() *PlatformNotificationInboxUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		for _, b := range u.create.builders {
+			if _, exists := b.mutation.ID(); exists {
+				s.SetIgnore(platformnotificationinbox.FieldID)
+			}
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.PlatformNotificationInbox.Create().
+//		OnConflict(sql.ResolveWithIgnore()).
+//		Exec(ctx)
+func (u *PlatformNotificationInboxUpsertBulk) Ignore() *PlatformNotificationInboxUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *PlatformNotificationInboxUpsertBulk) DoNothing() *PlatformNotificationInboxUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the PlatformNotificationInboxCreateBulk.OnConflict
+// documentation for more info.
+func (u *PlatformNotificationInboxUpsertBulk) Update(set func(*PlatformNotificationInboxUpsert)) *PlatformNotificationInboxUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&PlatformNotificationInboxUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetOrganizationID sets the "organization_id" field.
+func (u *PlatformNotificationInboxUpsertBulk) SetOrganizationID(v string) *PlatformNotificationInboxUpsertBulk {
+	return u.Update(func(s *PlatformNotificationInboxUpsert) {
+		s.SetOrganizationID(v)
+	})
+}
+
+// UpdateOrganizationID sets the "organization_id" field to the value that was provided on create.
+func (u *PlatformNotificationInboxUpsertBulk) UpdateOrganizationID() *PlatformNotificationInboxUpsertBulk {
+	return u.Update(func(s *PlatformNotificationInboxUpsert) {
+		s.UpdateOrganizationID()
+	})
+}
+
+// SetUserID sets the "user_id" field.
+func (u *PlatformNotificationInboxUpsertBulk) SetUserID(v string) *PlatformNotificationInboxUpsertBulk {
+	return u.Update(func(s *PlatformNotificationInboxUpsert) {
+		s.SetUserID(v)
+	})
+}
+
+// UpdateUserID sets the "user_id" field to the value that was provided on create.
+func (u *PlatformNotificationInboxUpsertBulk) UpdateUserID() *PlatformNotificationInboxUpsertBulk {
+	return u.Update(func(s *PlatformNotificationInboxUpsert) {
+		s.UpdateUserID()
+	})
+}
+
+// SetEventID sets the "event_id" field.
+func (u *PlatformNotificationInboxUpsertBulk) SetEventID(v string) *PlatformNotificationInboxUpsertBulk {
+	return u.Update(func(s *PlatformNotificationInboxUpsert) {
+		s.SetEventID(v)
+	})
+}
+
+// UpdateEventID sets the "event_id" field to the value that was provided on create.
+func (u *PlatformNotificationInboxUpsertBulk) UpdateEventID() *PlatformNotificationInboxUpsertBulk {
+	return u.Update(func(s *PlatformNotificationInboxUpsert) {
+		s.UpdateEventID()
+	})
+}
+
+// SetKind sets the "kind" field.
+func (u *PlatformNotificationInboxUpsertBulk) SetKind(v string) *PlatformNotificationInboxUpsertBulk {
+	return u.Update(func(s *PlatformNotificationInboxUpsert) {
+		s.SetKind(v)
+	})
+}
+
+// UpdateKind sets the "kind" field to the value that was provided on create.
+func (u *PlatformNotificationInboxUpsertBulk) UpdateKind() *PlatformNotificationInboxUpsertBulk {
+	return u.Update(func(s *PlatformNotificationInboxUpsert) {
+		s.UpdateKind()
+	})
+}
+
+// SetResourceType sets the "resource_type" field.
+func (u *PlatformNotificationInboxUpsertBulk) SetResourceType(v string) *PlatformNotificationInboxUpsertBulk {
+	return u.Update(func(s *PlatformNotificationInboxUpsert) {
+		s.SetResourceType(v)
+	})
+}
+
+// UpdateResourceType sets the "resource_type" field to the value that was provided on create.
+func (u *PlatformNotificationInboxUpsertBulk) UpdateResourceType() *PlatformNotificationInboxUpsertBulk {
+	return u.Update(func(s *PlatformNotificationInboxUpsert) {
+		s.UpdateResourceType()
+	})
+}
+
+// SetResourceID sets the "resource_id" field.
+func (u *PlatformNotificationInboxUpsertBulk) SetResourceID(v string) *PlatformNotificationInboxUpsertBulk {
+	return u.Update(func(s *PlatformNotificationInboxUpsert) {
+		s.SetResourceID(v)
+	})
+}
+
+// UpdateResourceID sets the "resource_id" field to the value that was provided on create.
+func (u *PlatformNotificationInboxUpsertBulk) UpdateResourceID() *PlatformNotificationInboxUpsertBulk {
+	return u.Update(func(s *PlatformNotificationInboxUpsert) {
+		s.UpdateResourceID()
+	})
+}
+
+// SetDescription sets the "description" field.
+func (u *PlatformNotificationInboxUpsertBulk) SetDescription(v string) *PlatformNotificationInboxUpsertBulk {
+	return u.Update(func(s *PlatformNotificationInboxUpsert) {
+		s.SetDescription(v)
+	})
+}
+
+// UpdateDescription sets the "description" field to the value that was provided on create.
+func (u *PlatformNotificationInboxUpsertBulk) UpdateDescription() *PlatformNotificationInboxUpsertBulk {
+	return u.Update(func(s *PlatformNotificationInboxUpsert) {
+		s.UpdateDescription()
+	})
+}
+
+// SetHref sets the "href" field.
+func (u *PlatformNotificationInboxUpsertBulk) SetHref(v string) *PlatformNotificationInboxUpsertBulk {
+	return u.Update(func(s *PlatformNotificationInboxUpsert) {
+		s.SetHref(v)
+	})
+}
+
+// UpdateHref sets the "href" field to the value that was provided on create.
+func (u *PlatformNotificationInboxUpsertBulk) UpdateHref() *PlatformNotificationInboxUpsertBulk {
+	return u.Update(func(s *PlatformNotificationInboxUpsert) {
+		s.UpdateHref()
+	})
+}
+
+// SetCategory sets the "category" field.
+func (u *PlatformNotificationInboxUpsertBulk) SetCategory(v platformnotificationinbox.Category) *PlatformNotificationInboxUpsertBulk {
+	return u.Update(func(s *PlatformNotificationInboxUpsert) {
+		s.SetCategory(v)
+	})
+}
+
+// UpdateCategory sets the "category" field to the value that was provided on create.
+func (u *PlatformNotificationInboxUpsertBulk) UpdateCategory() *PlatformNotificationInboxUpsertBulk {
+	return u.Update(func(s *PlatformNotificationInboxUpsert) {
+		s.UpdateCategory()
+	})
+}
+
+// SetReadAt sets the "read_at" field.
+func (u *PlatformNotificationInboxUpsertBulk) SetReadAt(v time.Time) *PlatformNotificationInboxUpsertBulk {
+	return u.Update(func(s *PlatformNotificationInboxUpsert) {
+		s.SetReadAt(v)
+	})
+}
+
+// UpdateReadAt sets the "read_at" field to the value that was provided on create.
+func (u *PlatformNotificationInboxUpsertBulk) UpdateReadAt() *PlatformNotificationInboxUpsertBulk {
+	return u.Update(func(s *PlatformNotificationInboxUpsert) {
+		s.UpdateReadAt()
+	})
+}
+
+// ClearReadAt clears the value of the "read_at" field.
+func (u *PlatformNotificationInboxUpsertBulk) ClearReadAt() *PlatformNotificationInboxUpsertBulk {
+	return u.Update(func(s *PlatformNotificationInboxUpsert) {
+		s.ClearReadAt()
+	})
+}
+
+// SetArchivedAt sets the "archived_at" field.
+func (u *PlatformNotificationInboxUpsertBulk) SetArchivedAt(v time.Time) *PlatformNotificationInboxUpsertBulk {
+	return u.Update(func(s *PlatformNotificationInboxUpsert) {
+		s.SetArchivedAt(v)
+	})
+}
+
+// UpdateArchivedAt sets the "archived_at" field to the value that was provided on create.
+func (u *PlatformNotificationInboxUpsertBulk) UpdateArchivedAt() *PlatformNotificationInboxUpsertBulk {
+	return u.Update(func(s *PlatformNotificationInboxUpsert) {
+		s.UpdateArchivedAt()
+	})
+}
+
+// ClearArchivedAt clears the value of the "archived_at" field.
+func (u *PlatformNotificationInboxUpsertBulk) ClearArchivedAt() *PlatformNotificationInboxUpsertBulk {
+	return u.Update(func(s *PlatformNotificationInboxUpsert) {
+		s.ClearArchivedAt()
+	})
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (u *PlatformNotificationInboxUpsertBulk) SetCreatedAt(v time.Time) *PlatformNotificationInboxUpsertBulk {
+	return u.Update(func(s *PlatformNotificationInboxUpsert) {
+		s.SetCreatedAt(v)
+	})
+}
+
+// UpdateCreatedAt sets the "created_at" field to the value that was provided on create.
+func (u *PlatformNotificationInboxUpsertBulk) UpdateCreatedAt() *PlatformNotificationInboxUpsertBulk {
+	return u.Update(func(s *PlatformNotificationInboxUpsert) {
+		s.UpdateCreatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *PlatformNotificationInboxUpsertBulk) Exec(ctx context.Context) error {
+	if u.create.err != nil {
+		return u.create.err
+	}
+	for i, b := range u.create.builders {
+		if len(b.conflict) != 0 {
+			return fmt.Errorf("ent: OnConflict was set for builder %d. Set it on the PlatformNotificationInboxCreateBulk instead", i)
+		}
+	}
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for PlatformNotificationInboxCreateBulk.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *PlatformNotificationInboxUpsertBulk) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
 		panic(err)
 	}
 }

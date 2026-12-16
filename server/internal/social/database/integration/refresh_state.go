@@ -11,6 +11,7 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/ent/integration"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/ent/organization"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/integrations"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/tenantctx"
 	"github.com/google/uuid"
 )
 
@@ -174,7 +175,7 @@ func (r *Repository) withCurrentRefresh(ctx context.Context, before *ent.Integra
 	if err != nil {
 		return err
 	}
-	current, err := tx.Integration.Query().Where(integration.ID(before.ID), integration.OrganizationID(before.OrganizationID)).ForUpdate().Only(ctx)
+	current, err := tx.Integration.Query().Where(integration.ID(before.ID), integration.OrganizationID(before.OrganizationID)).ForUpdate().Only(tenantctx.WithIncludeSoftDeleted(ctx))
 	if ent.IsNotFound(err) {
 		return ErrRefreshChanged
 	}
@@ -219,7 +220,7 @@ func (r *Repository) saveRefresh(ctx context.Context, snapshot *refreshSnapshot,
 			return err
 		}
 		for _, before := range snapshot.linked {
-			linked, err := tx.Integration.Query().Where(integration.ID(before.ID), integration.OrganizationID(before.OrganizationID)).ForUpdate().Only(ctx)
+			linked, err := tx.Integration.Query().Where(integration.ID(before.ID), integration.OrganizationID(before.OrganizationID)).ForUpdate().Only(tenantctx.WithIncludeSoftDeleted(ctx))
 			if ent.IsNotFound(err) {
 				continue
 			}

@@ -19,8 +19,9 @@ import (
 // PermissionGroupUpdate is the builder for updating PermissionGroup entities.
 type PermissionGroupUpdate struct {
 	config
-	hooks    []Hook
-	mutation *PermissionGroupMutation
+	hooks     []Hook
+	mutation  *PermissionGroupMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the PermissionGroupUpdate builder.
@@ -82,7 +83,9 @@ func (_u *PermissionGroupUpdate) Mutation() *PermissionGroupMutation {
 
 // Save executes the query and returns the number of nodes affected by the update operation.
 func (_u *PermissionGroupUpdate) Save(ctx context.Context) (int, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return 0, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -109,11 +112,21 @@ func (_u *PermissionGroupUpdate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *PermissionGroupUpdate) defaults() {
+func (_u *PermissionGroupUpdate) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if permissiongroup.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized permissiongroup.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := permissiongroup.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
+}
+
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *PermissionGroupUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *PermissionGroupUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
 }
 
 func (_u *PermissionGroupUpdate) sqlSave(ctx context.Context) (_node int, err error) {
@@ -142,6 +155,7 @@ func (_u *PermissionGroupUpdate) sqlSave(ctx context.Context) (_node int, err er
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(permissiongroup.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{permissiongroup.Label}
@@ -157,9 +171,10 @@ func (_u *PermissionGroupUpdate) sqlSave(ctx context.Context) (_node int, err er
 // PermissionGroupUpdateOne is the builder for updating a single PermissionGroup entity.
 type PermissionGroupUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *PermissionGroupMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *PermissionGroupMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // SetName sets the "name" field.
@@ -228,7 +243,9 @@ func (_u *PermissionGroupUpdateOne) Select(field string, fields ...string) *Perm
 
 // Save executes the query and returns the updated PermissionGroup entity.
 func (_u *PermissionGroupUpdateOne) Save(ctx context.Context) (*PermissionGroup, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -255,11 +272,21 @@ func (_u *PermissionGroupUpdateOne) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *PermissionGroupUpdateOne) defaults() {
+func (_u *PermissionGroupUpdateOne) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if permissiongroup.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized permissiongroup.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := permissiongroup.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
+}
+
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *PermissionGroupUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *PermissionGroupUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
 }
 
 func (_u *PermissionGroupUpdateOne) sqlSave(ctx context.Context) (_node *PermissionGroup, err error) {
@@ -305,6 +332,7 @@ func (_u *PermissionGroupUpdateOne) sqlSave(ctx context.Context) (_node *Permiss
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(permissiongroup.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &PermissionGroup{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

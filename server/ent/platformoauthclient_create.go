@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"time"
 
+	"entgo.io/ent/dialect"
+	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/platformoauthclient"
@@ -18,6 +20,7 @@ type PlatformOAuthClientCreate struct {
 	config
 	mutation *PlatformOAuthClientMutation
 	hooks    []Hook
+	conflict []sql.ConflictOption
 }
 
 // SetClientID sets the "client_id" field.
@@ -487,6 +490,7 @@ func (_c *PlatformOAuthClientCreate) createSpec() (*PlatformOAuthClient, *sqlgra
 		_node = &PlatformOAuthClient{config: _c.config}
 		_spec = sqlgraph.NewCreateSpec(platformoauthclient.Table, sqlgraph.NewFieldSpec(platformoauthclient.FieldID, field.TypeString))
 	)
+	_spec.OnConflict = _c.conflict
 	if id, ok := _c.mutation.ID(); ok {
 		_node.ID = id
 		_spec.ID.Value = id
@@ -610,11 +614,1252 @@ func (_c *PlatformOAuthClientCreate) createSpec() (*PlatformOAuthClient, *sqlgra
 	return _node, _spec
 }
 
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.PlatformOAuthClient.Create().
+//		SetClientID(v).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.PlatformOAuthClientUpsert) {
+//			SetClientID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *PlatformOAuthClientCreate) OnConflict(opts ...sql.ConflictOption) *PlatformOAuthClientUpsertOne {
+	_c.conflict = opts
+	return &PlatformOAuthClientUpsertOne{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.PlatformOAuthClient.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *PlatformOAuthClientCreate) OnConflictColumns(columns ...string) *PlatformOAuthClientUpsertOne {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &PlatformOAuthClientUpsertOne{
+		create: _c,
+	}
+}
+
+type (
+	// PlatformOAuthClientUpsertOne is the builder for "upsert"-ing
+	//  one PlatformOAuthClient node.
+	PlatformOAuthClientUpsertOne struct {
+		create *PlatformOAuthClientCreate
+	}
+
+	// PlatformOAuthClientUpsert is the "OnConflict" setter.
+	PlatformOAuthClientUpsert struct {
+		*sql.UpdateSet
+	}
+)
+
+// SetClientID sets the "client_id" field.
+func (u *PlatformOAuthClientUpsert) SetClientID(v string) *PlatformOAuthClientUpsert {
+	u.Set(platformoauthclient.FieldClientID, v)
+	return u
+}
+
+// UpdateClientID sets the "client_id" field to the value that was provided on create.
+func (u *PlatformOAuthClientUpsert) UpdateClientID() *PlatformOAuthClientUpsert {
+	u.SetExcluded(platformoauthclient.FieldClientID)
+	return u
+}
+
+// SetClientSecret sets the "client_secret" field.
+func (u *PlatformOAuthClientUpsert) SetClientSecret(v string) *PlatformOAuthClientUpsert {
+	u.Set(platformoauthclient.FieldClientSecret, v)
+	return u
+}
+
+// UpdateClientSecret sets the "client_secret" field to the value that was provided on create.
+func (u *PlatformOAuthClientUpsert) UpdateClientSecret() *PlatformOAuthClientUpsert {
+	u.SetExcluded(platformoauthclient.FieldClientSecret)
+	return u
+}
+
+// ClearClientSecret clears the value of the "client_secret" field.
+func (u *PlatformOAuthClientUpsert) ClearClientSecret() *PlatformOAuthClientUpsert {
+	u.SetNull(platformoauthclient.FieldClientSecret)
+	return u
+}
+
+// SetDisabled sets the "disabled" field.
+func (u *PlatformOAuthClientUpsert) SetDisabled(v bool) *PlatformOAuthClientUpsert {
+	u.Set(platformoauthclient.FieldDisabled, v)
+	return u
+}
+
+// UpdateDisabled sets the "disabled" field to the value that was provided on create.
+func (u *PlatformOAuthClientUpsert) UpdateDisabled() *PlatformOAuthClientUpsert {
+	u.SetExcluded(platformoauthclient.FieldDisabled)
+	return u
+}
+
+// ClearDisabled clears the value of the "disabled" field.
+func (u *PlatformOAuthClientUpsert) ClearDisabled() *PlatformOAuthClientUpsert {
+	u.SetNull(platformoauthclient.FieldDisabled)
+	return u
+}
+
+// SetSkipConsent sets the "skip_consent" field.
+func (u *PlatformOAuthClientUpsert) SetSkipConsent(v bool) *PlatformOAuthClientUpsert {
+	u.Set(platformoauthclient.FieldSkipConsent, v)
+	return u
+}
+
+// UpdateSkipConsent sets the "skip_consent" field to the value that was provided on create.
+func (u *PlatformOAuthClientUpsert) UpdateSkipConsent() *PlatformOAuthClientUpsert {
+	u.SetExcluded(platformoauthclient.FieldSkipConsent)
+	return u
+}
+
+// ClearSkipConsent clears the value of the "skip_consent" field.
+func (u *PlatformOAuthClientUpsert) ClearSkipConsent() *PlatformOAuthClientUpsert {
+	u.SetNull(platformoauthclient.FieldSkipConsent)
+	return u
+}
+
+// SetEnableEndSession sets the "enable_end_session" field.
+func (u *PlatformOAuthClientUpsert) SetEnableEndSession(v bool) *PlatformOAuthClientUpsert {
+	u.Set(platformoauthclient.FieldEnableEndSession, v)
+	return u
+}
+
+// UpdateEnableEndSession sets the "enable_end_session" field to the value that was provided on create.
+func (u *PlatformOAuthClientUpsert) UpdateEnableEndSession() *PlatformOAuthClientUpsert {
+	u.SetExcluded(platformoauthclient.FieldEnableEndSession)
+	return u
+}
+
+// ClearEnableEndSession clears the value of the "enable_end_session" field.
+func (u *PlatformOAuthClientUpsert) ClearEnableEndSession() *PlatformOAuthClientUpsert {
+	u.SetNull(platformoauthclient.FieldEnableEndSession)
+	return u
+}
+
+// SetSubjectType sets the "subject_type" field.
+func (u *PlatformOAuthClientUpsert) SetSubjectType(v string) *PlatformOAuthClientUpsert {
+	u.Set(platformoauthclient.FieldSubjectType, v)
+	return u
+}
+
+// UpdateSubjectType sets the "subject_type" field to the value that was provided on create.
+func (u *PlatformOAuthClientUpsert) UpdateSubjectType() *PlatformOAuthClientUpsert {
+	u.SetExcluded(platformoauthclient.FieldSubjectType)
+	return u
+}
+
+// ClearSubjectType clears the value of the "subject_type" field.
+func (u *PlatformOAuthClientUpsert) ClearSubjectType() *PlatformOAuthClientUpsert {
+	u.SetNull(platformoauthclient.FieldSubjectType)
+	return u
+}
+
+// SetScopes sets the "scopes" field.
+func (u *PlatformOAuthClientUpsert) SetScopes(v string) *PlatformOAuthClientUpsert {
+	u.Set(platformoauthclient.FieldScopes, v)
+	return u
+}
+
+// UpdateScopes sets the "scopes" field to the value that was provided on create.
+func (u *PlatformOAuthClientUpsert) UpdateScopes() *PlatformOAuthClientUpsert {
+	u.SetExcluded(platformoauthclient.FieldScopes)
+	return u
+}
+
+// ClearScopes clears the value of the "scopes" field.
+func (u *PlatformOAuthClientUpsert) ClearScopes() *PlatformOAuthClientUpsert {
+	u.SetNull(platformoauthclient.FieldScopes)
+	return u
+}
+
+// SetUserID sets the "user_id" field.
+func (u *PlatformOAuthClientUpsert) SetUserID(v string) *PlatformOAuthClientUpsert {
+	u.Set(platformoauthclient.FieldUserID, v)
+	return u
+}
+
+// UpdateUserID sets the "user_id" field to the value that was provided on create.
+func (u *PlatformOAuthClientUpsert) UpdateUserID() *PlatformOAuthClientUpsert {
+	u.SetExcluded(platformoauthclient.FieldUserID)
+	return u
+}
+
+// ClearUserID clears the value of the "user_id" field.
+func (u *PlatformOAuthClientUpsert) ClearUserID() *PlatformOAuthClientUpsert {
+	u.SetNull(platformoauthclient.FieldUserID)
+	return u
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (u *PlatformOAuthClientUpsert) SetCreatedAt(v time.Time) *PlatformOAuthClientUpsert {
+	u.Set(platformoauthclient.FieldCreatedAt, v)
+	return u
+}
+
+// UpdateCreatedAt sets the "created_at" field to the value that was provided on create.
+func (u *PlatformOAuthClientUpsert) UpdateCreatedAt() *PlatformOAuthClientUpsert {
+	u.SetExcluded(platformoauthclient.FieldCreatedAt)
+	return u
+}
+
+// ClearCreatedAt clears the value of the "created_at" field.
+func (u *PlatformOAuthClientUpsert) ClearCreatedAt() *PlatformOAuthClientUpsert {
+	u.SetNull(platformoauthclient.FieldCreatedAt)
+	return u
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *PlatformOAuthClientUpsert) SetUpdatedAt(v time.Time) *PlatformOAuthClientUpsert {
+	u.Set(platformoauthclient.FieldUpdatedAt, v)
+	return u
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *PlatformOAuthClientUpsert) UpdateUpdatedAt() *PlatformOAuthClientUpsert {
+	u.SetExcluded(platformoauthclient.FieldUpdatedAt)
+	return u
+}
+
+// ClearUpdatedAt clears the value of the "updated_at" field.
+func (u *PlatformOAuthClientUpsert) ClearUpdatedAt() *PlatformOAuthClientUpsert {
+	u.SetNull(platformoauthclient.FieldUpdatedAt)
+	return u
+}
+
+// SetName sets the "name" field.
+func (u *PlatformOAuthClientUpsert) SetName(v string) *PlatformOAuthClientUpsert {
+	u.Set(platformoauthclient.FieldName, v)
+	return u
+}
+
+// UpdateName sets the "name" field to the value that was provided on create.
+func (u *PlatformOAuthClientUpsert) UpdateName() *PlatformOAuthClientUpsert {
+	u.SetExcluded(platformoauthclient.FieldName)
+	return u
+}
+
+// ClearName clears the value of the "name" field.
+func (u *PlatformOAuthClientUpsert) ClearName() *PlatformOAuthClientUpsert {
+	u.SetNull(platformoauthclient.FieldName)
+	return u
+}
+
+// SetURI sets the "uri" field.
+func (u *PlatformOAuthClientUpsert) SetURI(v string) *PlatformOAuthClientUpsert {
+	u.Set(platformoauthclient.FieldURI, v)
+	return u
+}
+
+// UpdateURI sets the "uri" field to the value that was provided on create.
+func (u *PlatformOAuthClientUpsert) UpdateURI() *PlatformOAuthClientUpsert {
+	u.SetExcluded(platformoauthclient.FieldURI)
+	return u
+}
+
+// ClearURI clears the value of the "uri" field.
+func (u *PlatformOAuthClientUpsert) ClearURI() *PlatformOAuthClientUpsert {
+	u.SetNull(platformoauthclient.FieldURI)
+	return u
+}
+
+// SetIcon sets the "icon" field.
+func (u *PlatformOAuthClientUpsert) SetIcon(v string) *PlatformOAuthClientUpsert {
+	u.Set(platformoauthclient.FieldIcon, v)
+	return u
+}
+
+// UpdateIcon sets the "icon" field to the value that was provided on create.
+func (u *PlatformOAuthClientUpsert) UpdateIcon() *PlatformOAuthClientUpsert {
+	u.SetExcluded(platformoauthclient.FieldIcon)
+	return u
+}
+
+// ClearIcon clears the value of the "icon" field.
+func (u *PlatformOAuthClientUpsert) ClearIcon() *PlatformOAuthClientUpsert {
+	u.SetNull(platformoauthclient.FieldIcon)
+	return u
+}
+
+// SetContacts sets the "contacts" field.
+func (u *PlatformOAuthClientUpsert) SetContacts(v string) *PlatformOAuthClientUpsert {
+	u.Set(platformoauthclient.FieldContacts, v)
+	return u
+}
+
+// UpdateContacts sets the "contacts" field to the value that was provided on create.
+func (u *PlatformOAuthClientUpsert) UpdateContacts() *PlatformOAuthClientUpsert {
+	u.SetExcluded(platformoauthclient.FieldContacts)
+	return u
+}
+
+// ClearContacts clears the value of the "contacts" field.
+func (u *PlatformOAuthClientUpsert) ClearContacts() *PlatformOAuthClientUpsert {
+	u.SetNull(platformoauthclient.FieldContacts)
+	return u
+}
+
+// SetTos sets the "tos" field.
+func (u *PlatformOAuthClientUpsert) SetTos(v string) *PlatformOAuthClientUpsert {
+	u.Set(platformoauthclient.FieldTos, v)
+	return u
+}
+
+// UpdateTos sets the "tos" field to the value that was provided on create.
+func (u *PlatformOAuthClientUpsert) UpdateTos() *PlatformOAuthClientUpsert {
+	u.SetExcluded(platformoauthclient.FieldTos)
+	return u
+}
+
+// ClearTos clears the value of the "tos" field.
+func (u *PlatformOAuthClientUpsert) ClearTos() *PlatformOAuthClientUpsert {
+	u.SetNull(platformoauthclient.FieldTos)
+	return u
+}
+
+// SetPolicy sets the "policy" field.
+func (u *PlatformOAuthClientUpsert) SetPolicy(v string) *PlatformOAuthClientUpsert {
+	u.Set(platformoauthclient.FieldPolicy, v)
+	return u
+}
+
+// UpdatePolicy sets the "policy" field to the value that was provided on create.
+func (u *PlatformOAuthClientUpsert) UpdatePolicy() *PlatformOAuthClientUpsert {
+	u.SetExcluded(platformoauthclient.FieldPolicy)
+	return u
+}
+
+// ClearPolicy clears the value of the "policy" field.
+func (u *PlatformOAuthClientUpsert) ClearPolicy() *PlatformOAuthClientUpsert {
+	u.SetNull(platformoauthclient.FieldPolicy)
+	return u
+}
+
+// SetSoftwareID sets the "software_id" field.
+func (u *PlatformOAuthClientUpsert) SetSoftwareID(v string) *PlatformOAuthClientUpsert {
+	u.Set(platformoauthclient.FieldSoftwareID, v)
+	return u
+}
+
+// UpdateSoftwareID sets the "software_id" field to the value that was provided on create.
+func (u *PlatformOAuthClientUpsert) UpdateSoftwareID() *PlatformOAuthClientUpsert {
+	u.SetExcluded(platformoauthclient.FieldSoftwareID)
+	return u
+}
+
+// ClearSoftwareID clears the value of the "software_id" field.
+func (u *PlatformOAuthClientUpsert) ClearSoftwareID() *PlatformOAuthClientUpsert {
+	u.SetNull(platformoauthclient.FieldSoftwareID)
+	return u
+}
+
+// SetSoftwareVersion sets the "software_version" field.
+func (u *PlatformOAuthClientUpsert) SetSoftwareVersion(v string) *PlatformOAuthClientUpsert {
+	u.Set(platformoauthclient.FieldSoftwareVersion, v)
+	return u
+}
+
+// UpdateSoftwareVersion sets the "software_version" field to the value that was provided on create.
+func (u *PlatformOAuthClientUpsert) UpdateSoftwareVersion() *PlatformOAuthClientUpsert {
+	u.SetExcluded(platformoauthclient.FieldSoftwareVersion)
+	return u
+}
+
+// ClearSoftwareVersion clears the value of the "software_version" field.
+func (u *PlatformOAuthClientUpsert) ClearSoftwareVersion() *PlatformOAuthClientUpsert {
+	u.SetNull(platformoauthclient.FieldSoftwareVersion)
+	return u
+}
+
+// SetSoftwareStatement sets the "software_statement" field.
+func (u *PlatformOAuthClientUpsert) SetSoftwareStatement(v string) *PlatformOAuthClientUpsert {
+	u.Set(platformoauthclient.FieldSoftwareStatement, v)
+	return u
+}
+
+// UpdateSoftwareStatement sets the "software_statement" field to the value that was provided on create.
+func (u *PlatformOAuthClientUpsert) UpdateSoftwareStatement() *PlatformOAuthClientUpsert {
+	u.SetExcluded(platformoauthclient.FieldSoftwareStatement)
+	return u
+}
+
+// ClearSoftwareStatement clears the value of the "software_statement" field.
+func (u *PlatformOAuthClientUpsert) ClearSoftwareStatement() *PlatformOAuthClientUpsert {
+	u.SetNull(platformoauthclient.FieldSoftwareStatement)
+	return u
+}
+
+// SetRedirectUris sets the "redirect_uris" field.
+func (u *PlatformOAuthClientUpsert) SetRedirectUris(v string) *PlatformOAuthClientUpsert {
+	u.Set(platformoauthclient.FieldRedirectUris, v)
+	return u
+}
+
+// UpdateRedirectUris sets the "redirect_uris" field to the value that was provided on create.
+func (u *PlatformOAuthClientUpsert) UpdateRedirectUris() *PlatformOAuthClientUpsert {
+	u.SetExcluded(platformoauthclient.FieldRedirectUris)
+	return u
+}
+
+// SetPostLogoutRedirectUris sets the "post_logout_redirect_uris" field.
+func (u *PlatformOAuthClientUpsert) SetPostLogoutRedirectUris(v string) *PlatformOAuthClientUpsert {
+	u.Set(platformoauthclient.FieldPostLogoutRedirectUris, v)
+	return u
+}
+
+// UpdatePostLogoutRedirectUris sets the "post_logout_redirect_uris" field to the value that was provided on create.
+func (u *PlatformOAuthClientUpsert) UpdatePostLogoutRedirectUris() *PlatformOAuthClientUpsert {
+	u.SetExcluded(platformoauthclient.FieldPostLogoutRedirectUris)
+	return u
+}
+
+// ClearPostLogoutRedirectUris clears the value of the "post_logout_redirect_uris" field.
+func (u *PlatformOAuthClientUpsert) ClearPostLogoutRedirectUris() *PlatformOAuthClientUpsert {
+	u.SetNull(platformoauthclient.FieldPostLogoutRedirectUris)
+	return u
+}
+
+// SetTokenEndpointAuthMethod sets the "token_endpoint_auth_method" field.
+func (u *PlatformOAuthClientUpsert) SetTokenEndpointAuthMethod(v string) *PlatformOAuthClientUpsert {
+	u.Set(platformoauthclient.FieldTokenEndpointAuthMethod, v)
+	return u
+}
+
+// UpdateTokenEndpointAuthMethod sets the "token_endpoint_auth_method" field to the value that was provided on create.
+func (u *PlatformOAuthClientUpsert) UpdateTokenEndpointAuthMethod() *PlatformOAuthClientUpsert {
+	u.SetExcluded(platformoauthclient.FieldTokenEndpointAuthMethod)
+	return u
+}
+
+// ClearTokenEndpointAuthMethod clears the value of the "token_endpoint_auth_method" field.
+func (u *PlatformOAuthClientUpsert) ClearTokenEndpointAuthMethod() *PlatformOAuthClientUpsert {
+	u.SetNull(platformoauthclient.FieldTokenEndpointAuthMethod)
+	return u
+}
+
+// SetGrantTypes sets the "grant_types" field.
+func (u *PlatformOAuthClientUpsert) SetGrantTypes(v string) *PlatformOAuthClientUpsert {
+	u.Set(platformoauthclient.FieldGrantTypes, v)
+	return u
+}
+
+// UpdateGrantTypes sets the "grant_types" field to the value that was provided on create.
+func (u *PlatformOAuthClientUpsert) UpdateGrantTypes() *PlatformOAuthClientUpsert {
+	u.SetExcluded(platformoauthclient.FieldGrantTypes)
+	return u
+}
+
+// ClearGrantTypes clears the value of the "grant_types" field.
+func (u *PlatformOAuthClientUpsert) ClearGrantTypes() *PlatformOAuthClientUpsert {
+	u.SetNull(platformoauthclient.FieldGrantTypes)
+	return u
+}
+
+// SetResponseTypes sets the "response_types" field.
+func (u *PlatformOAuthClientUpsert) SetResponseTypes(v string) *PlatformOAuthClientUpsert {
+	u.Set(platformoauthclient.FieldResponseTypes, v)
+	return u
+}
+
+// UpdateResponseTypes sets the "response_types" field to the value that was provided on create.
+func (u *PlatformOAuthClientUpsert) UpdateResponseTypes() *PlatformOAuthClientUpsert {
+	u.SetExcluded(platformoauthclient.FieldResponseTypes)
+	return u
+}
+
+// ClearResponseTypes clears the value of the "response_types" field.
+func (u *PlatformOAuthClientUpsert) ClearResponseTypes() *PlatformOAuthClientUpsert {
+	u.SetNull(platformoauthclient.FieldResponseTypes)
+	return u
+}
+
+// SetPublic sets the "public" field.
+func (u *PlatformOAuthClientUpsert) SetPublic(v bool) *PlatformOAuthClientUpsert {
+	u.Set(platformoauthclient.FieldPublic, v)
+	return u
+}
+
+// UpdatePublic sets the "public" field to the value that was provided on create.
+func (u *PlatformOAuthClientUpsert) UpdatePublic() *PlatformOAuthClientUpsert {
+	u.SetExcluded(platformoauthclient.FieldPublic)
+	return u
+}
+
+// ClearPublic clears the value of the "public" field.
+func (u *PlatformOAuthClientUpsert) ClearPublic() *PlatformOAuthClientUpsert {
+	u.SetNull(platformoauthclient.FieldPublic)
+	return u
+}
+
+// SetType sets the "type" field.
+func (u *PlatformOAuthClientUpsert) SetType(v string) *PlatformOAuthClientUpsert {
+	u.Set(platformoauthclient.FieldType, v)
+	return u
+}
+
+// UpdateType sets the "type" field to the value that was provided on create.
+func (u *PlatformOAuthClientUpsert) UpdateType() *PlatformOAuthClientUpsert {
+	u.SetExcluded(platformoauthclient.FieldType)
+	return u
+}
+
+// ClearType clears the value of the "type" field.
+func (u *PlatformOAuthClientUpsert) ClearType() *PlatformOAuthClientUpsert {
+	u.SetNull(platformoauthclient.FieldType)
+	return u
+}
+
+// SetRequirePKCE sets the "require_p_k_c_e" field.
+func (u *PlatformOAuthClientUpsert) SetRequirePKCE(v bool) *PlatformOAuthClientUpsert {
+	u.Set(platformoauthclient.FieldRequirePKCE, v)
+	return u
+}
+
+// UpdateRequirePKCE sets the "require_p_k_c_e" field to the value that was provided on create.
+func (u *PlatformOAuthClientUpsert) UpdateRequirePKCE() *PlatformOAuthClientUpsert {
+	u.SetExcluded(platformoauthclient.FieldRequirePKCE)
+	return u
+}
+
+// ClearRequirePKCE clears the value of the "require_p_k_c_e" field.
+func (u *PlatformOAuthClientUpsert) ClearRequirePKCE() *PlatformOAuthClientUpsert {
+	u.SetNull(platformoauthclient.FieldRequirePKCE)
+	return u
+}
+
+// SetReferenceID sets the "reference_id" field.
+func (u *PlatformOAuthClientUpsert) SetReferenceID(v string) *PlatformOAuthClientUpsert {
+	u.Set(platformoauthclient.FieldReferenceID, v)
+	return u
+}
+
+// UpdateReferenceID sets the "reference_id" field to the value that was provided on create.
+func (u *PlatformOAuthClientUpsert) UpdateReferenceID() *PlatformOAuthClientUpsert {
+	u.SetExcluded(platformoauthclient.FieldReferenceID)
+	return u
+}
+
+// ClearReferenceID clears the value of the "reference_id" field.
+func (u *PlatformOAuthClientUpsert) ClearReferenceID() *PlatformOAuthClientUpsert {
+	u.SetNull(platformoauthclient.FieldReferenceID)
+	return u
+}
+
+// SetMetadata sets the "metadata" field.
+func (u *PlatformOAuthClientUpsert) SetMetadata(v string) *PlatformOAuthClientUpsert {
+	u.Set(platformoauthclient.FieldMetadata, v)
+	return u
+}
+
+// UpdateMetadata sets the "metadata" field to the value that was provided on create.
+func (u *PlatformOAuthClientUpsert) UpdateMetadata() *PlatformOAuthClientUpsert {
+	u.SetExcluded(platformoauthclient.FieldMetadata)
+	return u
+}
+
+// ClearMetadata clears the value of the "metadata" field.
+func (u *PlatformOAuthClientUpsert) ClearMetadata() *PlatformOAuthClientUpsert {
+	u.SetNull(platformoauthclient.FieldMetadata)
+	return u
+}
+
+// UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
+// Using this option is equivalent to using:
+//
+//	client.PlatformOAuthClient.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(platformoauthclient.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *PlatformOAuthClientUpsertOne) UpdateNewValues() *PlatformOAuthClientUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		if _, exists := u.create.mutation.ID(); exists {
+			s.SetIgnore(platformoauthclient.FieldID)
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.PlatformOAuthClient.Create().
+//	    OnConflict(sql.ResolveWithIgnore()).
+//	    Exec(ctx)
+func (u *PlatformOAuthClientUpsertOne) Ignore() *PlatformOAuthClientUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *PlatformOAuthClientUpsertOne) DoNothing() *PlatformOAuthClientUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the PlatformOAuthClientCreate.OnConflict
+// documentation for more info.
+func (u *PlatformOAuthClientUpsertOne) Update(set func(*PlatformOAuthClientUpsert)) *PlatformOAuthClientUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&PlatformOAuthClientUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetClientID sets the "client_id" field.
+func (u *PlatformOAuthClientUpsertOne) SetClientID(v string) *PlatformOAuthClientUpsertOne {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.SetClientID(v)
+	})
+}
+
+// UpdateClientID sets the "client_id" field to the value that was provided on create.
+func (u *PlatformOAuthClientUpsertOne) UpdateClientID() *PlatformOAuthClientUpsertOne {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.UpdateClientID()
+	})
+}
+
+// SetClientSecret sets the "client_secret" field.
+func (u *PlatformOAuthClientUpsertOne) SetClientSecret(v string) *PlatformOAuthClientUpsertOne {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.SetClientSecret(v)
+	})
+}
+
+// UpdateClientSecret sets the "client_secret" field to the value that was provided on create.
+func (u *PlatformOAuthClientUpsertOne) UpdateClientSecret() *PlatformOAuthClientUpsertOne {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.UpdateClientSecret()
+	})
+}
+
+// ClearClientSecret clears the value of the "client_secret" field.
+func (u *PlatformOAuthClientUpsertOne) ClearClientSecret() *PlatformOAuthClientUpsertOne {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.ClearClientSecret()
+	})
+}
+
+// SetDisabled sets the "disabled" field.
+func (u *PlatformOAuthClientUpsertOne) SetDisabled(v bool) *PlatformOAuthClientUpsertOne {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.SetDisabled(v)
+	})
+}
+
+// UpdateDisabled sets the "disabled" field to the value that was provided on create.
+func (u *PlatformOAuthClientUpsertOne) UpdateDisabled() *PlatformOAuthClientUpsertOne {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.UpdateDisabled()
+	})
+}
+
+// ClearDisabled clears the value of the "disabled" field.
+func (u *PlatformOAuthClientUpsertOne) ClearDisabled() *PlatformOAuthClientUpsertOne {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.ClearDisabled()
+	})
+}
+
+// SetSkipConsent sets the "skip_consent" field.
+func (u *PlatformOAuthClientUpsertOne) SetSkipConsent(v bool) *PlatformOAuthClientUpsertOne {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.SetSkipConsent(v)
+	})
+}
+
+// UpdateSkipConsent sets the "skip_consent" field to the value that was provided on create.
+func (u *PlatformOAuthClientUpsertOne) UpdateSkipConsent() *PlatformOAuthClientUpsertOne {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.UpdateSkipConsent()
+	})
+}
+
+// ClearSkipConsent clears the value of the "skip_consent" field.
+func (u *PlatformOAuthClientUpsertOne) ClearSkipConsent() *PlatformOAuthClientUpsertOne {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.ClearSkipConsent()
+	})
+}
+
+// SetEnableEndSession sets the "enable_end_session" field.
+func (u *PlatformOAuthClientUpsertOne) SetEnableEndSession(v bool) *PlatformOAuthClientUpsertOne {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.SetEnableEndSession(v)
+	})
+}
+
+// UpdateEnableEndSession sets the "enable_end_session" field to the value that was provided on create.
+func (u *PlatformOAuthClientUpsertOne) UpdateEnableEndSession() *PlatformOAuthClientUpsertOne {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.UpdateEnableEndSession()
+	})
+}
+
+// ClearEnableEndSession clears the value of the "enable_end_session" field.
+func (u *PlatformOAuthClientUpsertOne) ClearEnableEndSession() *PlatformOAuthClientUpsertOne {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.ClearEnableEndSession()
+	})
+}
+
+// SetSubjectType sets the "subject_type" field.
+func (u *PlatformOAuthClientUpsertOne) SetSubjectType(v string) *PlatformOAuthClientUpsertOne {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.SetSubjectType(v)
+	})
+}
+
+// UpdateSubjectType sets the "subject_type" field to the value that was provided on create.
+func (u *PlatformOAuthClientUpsertOne) UpdateSubjectType() *PlatformOAuthClientUpsertOne {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.UpdateSubjectType()
+	})
+}
+
+// ClearSubjectType clears the value of the "subject_type" field.
+func (u *PlatformOAuthClientUpsertOne) ClearSubjectType() *PlatformOAuthClientUpsertOne {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.ClearSubjectType()
+	})
+}
+
+// SetScopes sets the "scopes" field.
+func (u *PlatformOAuthClientUpsertOne) SetScopes(v string) *PlatformOAuthClientUpsertOne {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.SetScopes(v)
+	})
+}
+
+// UpdateScopes sets the "scopes" field to the value that was provided on create.
+func (u *PlatformOAuthClientUpsertOne) UpdateScopes() *PlatformOAuthClientUpsertOne {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.UpdateScopes()
+	})
+}
+
+// ClearScopes clears the value of the "scopes" field.
+func (u *PlatformOAuthClientUpsertOne) ClearScopes() *PlatformOAuthClientUpsertOne {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.ClearScopes()
+	})
+}
+
+// SetUserID sets the "user_id" field.
+func (u *PlatformOAuthClientUpsertOne) SetUserID(v string) *PlatformOAuthClientUpsertOne {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.SetUserID(v)
+	})
+}
+
+// UpdateUserID sets the "user_id" field to the value that was provided on create.
+func (u *PlatformOAuthClientUpsertOne) UpdateUserID() *PlatformOAuthClientUpsertOne {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.UpdateUserID()
+	})
+}
+
+// ClearUserID clears the value of the "user_id" field.
+func (u *PlatformOAuthClientUpsertOne) ClearUserID() *PlatformOAuthClientUpsertOne {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.ClearUserID()
+	})
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (u *PlatformOAuthClientUpsertOne) SetCreatedAt(v time.Time) *PlatformOAuthClientUpsertOne {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.SetCreatedAt(v)
+	})
+}
+
+// UpdateCreatedAt sets the "created_at" field to the value that was provided on create.
+func (u *PlatformOAuthClientUpsertOne) UpdateCreatedAt() *PlatformOAuthClientUpsertOne {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.UpdateCreatedAt()
+	})
+}
+
+// ClearCreatedAt clears the value of the "created_at" field.
+func (u *PlatformOAuthClientUpsertOne) ClearCreatedAt() *PlatformOAuthClientUpsertOne {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.ClearCreatedAt()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *PlatformOAuthClientUpsertOne) SetUpdatedAt(v time.Time) *PlatformOAuthClientUpsertOne {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *PlatformOAuthClientUpsertOne) UpdateUpdatedAt() *PlatformOAuthClientUpsertOne {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// ClearUpdatedAt clears the value of the "updated_at" field.
+func (u *PlatformOAuthClientUpsertOne) ClearUpdatedAt() *PlatformOAuthClientUpsertOne {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.ClearUpdatedAt()
+	})
+}
+
+// SetName sets the "name" field.
+func (u *PlatformOAuthClientUpsertOne) SetName(v string) *PlatformOAuthClientUpsertOne {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.SetName(v)
+	})
+}
+
+// UpdateName sets the "name" field to the value that was provided on create.
+func (u *PlatformOAuthClientUpsertOne) UpdateName() *PlatformOAuthClientUpsertOne {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.UpdateName()
+	})
+}
+
+// ClearName clears the value of the "name" field.
+func (u *PlatformOAuthClientUpsertOne) ClearName() *PlatformOAuthClientUpsertOne {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.ClearName()
+	})
+}
+
+// SetURI sets the "uri" field.
+func (u *PlatformOAuthClientUpsertOne) SetURI(v string) *PlatformOAuthClientUpsertOne {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.SetURI(v)
+	})
+}
+
+// UpdateURI sets the "uri" field to the value that was provided on create.
+func (u *PlatformOAuthClientUpsertOne) UpdateURI() *PlatformOAuthClientUpsertOne {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.UpdateURI()
+	})
+}
+
+// ClearURI clears the value of the "uri" field.
+func (u *PlatformOAuthClientUpsertOne) ClearURI() *PlatformOAuthClientUpsertOne {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.ClearURI()
+	})
+}
+
+// SetIcon sets the "icon" field.
+func (u *PlatformOAuthClientUpsertOne) SetIcon(v string) *PlatformOAuthClientUpsertOne {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.SetIcon(v)
+	})
+}
+
+// UpdateIcon sets the "icon" field to the value that was provided on create.
+func (u *PlatformOAuthClientUpsertOne) UpdateIcon() *PlatformOAuthClientUpsertOne {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.UpdateIcon()
+	})
+}
+
+// ClearIcon clears the value of the "icon" field.
+func (u *PlatformOAuthClientUpsertOne) ClearIcon() *PlatformOAuthClientUpsertOne {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.ClearIcon()
+	})
+}
+
+// SetContacts sets the "contacts" field.
+func (u *PlatformOAuthClientUpsertOne) SetContacts(v string) *PlatformOAuthClientUpsertOne {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.SetContacts(v)
+	})
+}
+
+// UpdateContacts sets the "contacts" field to the value that was provided on create.
+func (u *PlatformOAuthClientUpsertOne) UpdateContacts() *PlatformOAuthClientUpsertOne {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.UpdateContacts()
+	})
+}
+
+// ClearContacts clears the value of the "contacts" field.
+func (u *PlatformOAuthClientUpsertOne) ClearContacts() *PlatformOAuthClientUpsertOne {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.ClearContacts()
+	})
+}
+
+// SetTos sets the "tos" field.
+func (u *PlatformOAuthClientUpsertOne) SetTos(v string) *PlatformOAuthClientUpsertOne {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.SetTos(v)
+	})
+}
+
+// UpdateTos sets the "tos" field to the value that was provided on create.
+func (u *PlatformOAuthClientUpsertOne) UpdateTos() *PlatformOAuthClientUpsertOne {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.UpdateTos()
+	})
+}
+
+// ClearTos clears the value of the "tos" field.
+func (u *PlatformOAuthClientUpsertOne) ClearTos() *PlatformOAuthClientUpsertOne {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.ClearTos()
+	})
+}
+
+// SetPolicy sets the "policy" field.
+func (u *PlatformOAuthClientUpsertOne) SetPolicy(v string) *PlatformOAuthClientUpsertOne {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.SetPolicy(v)
+	})
+}
+
+// UpdatePolicy sets the "policy" field to the value that was provided on create.
+func (u *PlatformOAuthClientUpsertOne) UpdatePolicy() *PlatformOAuthClientUpsertOne {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.UpdatePolicy()
+	})
+}
+
+// ClearPolicy clears the value of the "policy" field.
+func (u *PlatformOAuthClientUpsertOne) ClearPolicy() *PlatformOAuthClientUpsertOne {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.ClearPolicy()
+	})
+}
+
+// SetSoftwareID sets the "software_id" field.
+func (u *PlatformOAuthClientUpsertOne) SetSoftwareID(v string) *PlatformOAuthClientUpsertOne {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.SetSoftwareID(v)
+	})
+}
+
+// UpdateSoftwareID sets the "software_id" field to the value that was provided on create.
+func (u *PlatformOAuthClientUpsertOne) UpdateSoftwareID() *PlatformOAuthClientUpsertOne {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.UpdateSoftwareID()
+	})
+}
+
+// ClearSoftwareID clears the value of the "software_id" field.
+func (u *PlatformOAuthClientUpsertOne) ClearSoftwareID() *PlatformOAuthClientUpsertOne {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.ClearSoftwareID()
+	})
+}
+
+// SetSoftwareVersion sets the "software_version" field.
+func (u *PlatformOAuthClientUpsertOne) SetSoftwareVersion(v string) *PlatformOAuthClientUpsertOne {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.SetSoftwareVersion(v)
+	})
+}
+
+// UpdateSoftwareVersion sets the "software_version" field to the value that was provided on create.
+func (u *PlatformOAuthClientUpsertOne) UpdateSoftwareVersion() *PlatformOAuthClientUpsertOne {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.UpdateSoftwareVersion()
+	})
+}
+
+// ClearSoftwareVersion clears the value of the "software_version" field.
+func (u *PlatformOAuthClientUpsertOne) ClearSoftwareVersion() *PlatformOAuthClientUpsertOne {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.ClearSoftwareVersion()
+	})
+}
+
+// SetSoftwareStatement sets the "software_statement" field.
+func (u *PlatformOAuthClientUpsertOne) SetSoftwareStatement(v string) *PlatformOAuthClientUpsertOne {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.SetSoftwareStatement(v)
+	})
+}
+
+// UpdateSoftwareStatement sets the "software_statement" field to the value that was provided on create.
+func (u *PlatformOAuthClientUpsertOne) UpdateSoftwareStatement() *PlatformOAuthClientUpsertOne {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.UpdateSoftwareStatement()
+	})
+}
+
+// ClearSoftwareStatement clears the value of the "software_statement" field.
+func (u *PlatformOAuthClientUpsertOne) ClearSoftwareStatement() *PlatformOAuthClientUpsertOne {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.ClearSoftwareStatement()
+	})
+}
+
+// SetRedirectUris sets the "redirect_uris" field.
+func (u *PlatformOAuthClientUpsertOne) SetRedirectUris(v string) *PlatformOAuthClientUpsertOne {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.SetRedirectUris(v)
+	})
+}
+
+// UpdateRedirectUris sets the "redirect_uris" field to the value that was provided on create.
+func (u *PlatformOAuthClientUpsertOne) UpdateRedirectUris() *PlatformOAuthClientUpsertOne {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.UpdateRedirectUris()
+	})
+}
+
+// SetPostLogoutRedirectUris sets the "post_logout_redirect_uris" field.
+func (u *PlatformOAuthClientUpsertOne) SetPostLogoutRedirectUris(v string) *PlatformOAuthClientUpsertOne {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.SetPostLogoutRedirectUris(v)
+	})
+}
+
+// UpdatePostLogoutRedirectUris sets the "post_logout_redirect_uris" field to the value that was provided on create.
+func (u *PlatformOAuthClientUpsertOne) UpdatePostLogoutRedirectUris() *PlatformOAuthClientUpsertOne {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.UpdatePostLogoutRedirectUris()
+	})
+}
+
+// ClearPostLogoutRedirectUris clears the value of the "post_logout_redirect_uris" field.
+func (u *PlatformOAuthClientUpsertOne) ClearPostLogoutRedirectUris() *PlatformOAuthClientUpsertOne {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.ClearPostLogoutRedirectUris()
+	})
+}
+
+// SetTokenEndpointAuthMethod sets the "token_endpoint_auth_method" field.
+func (u *PlatformOAuthClientUpsertOne) SetTokenEndpointAuthMethod(v string) *PlatformOAuthClientUpsertOne {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.SetTokenEndpointAuthMethod(v)
+	})
+}
+
+// UpdateTokenEndpointAuthMethod sets the "token_endpoint_auth_method" field to the value that was provided on create.
+func (u *PlatformOAuthClientUpsertOne) UpdateTokenEndpointAuthMethod() *PlatformOAuthClientUpsertOne {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.UpdateTokenEndpointAuthMethod()
+	})
+}
+
+// ClearTokenEndpointAuthMethod clears the value of the "token_endpoint_auth_method" field.
+func (u *PlatformOAuthClientUpsertOne) ClearTokenEndpointAuthMethod() *PlatformOAuthClientUpsertOne {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.ClearTokenEndpointAuthMethod()
+	})
+}
+
+// SetGrantTypes sets the "grant_types" field.
+func (u *PlatformOAuthClientUpsertOne) SetGrantTypes(v string) *PlatformOAuthClientUpsertOne {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.SetGrantTypes(v)
+	})
+}
+
+// UpdateGrantTypes sets the "grant_types" field to the value that was provided on create.
+func (u *PlatformOAuthClientUpsertOne) UpdateGrantTypes() *PlatformOAuthClientUpsertOne {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.UpdateGrantTypes()
+	})
+}
+
+// ClearGrantTypes clears the value of the "grant_types" field.
+func (u *PlatformOAuthClientUpsertOne) ClearGrantTypes() *PlatformOAuthClientUpsertOne {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.ClearGrantTypes()
+	})
+}
+
+// SetResponseTypes sets the "response_types" field.
+func (u *PlatformOAuthClientUpsertOne) SetResponseTypes(v string) *PlatformOAuthClientUpsertOne {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.SetResponseTypes(v)
+	})
+}
+
+// UpdateResponseTypes sets the "response_types" field to the value that was provided on create.
+func (u *PlatformOAuthClientUpsertOne) UpdateResponseTypes() *PlatformOAuthClientUpsertOne {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.UpdateResponseTypes()
+	})
+}
+
+// ClearResponseTypes clears the value of the "response_types" field.
+func (u *PlatformOAuthClientUpsertOne) ClearResponseTypes() *PlatformOAuthClientUpsertOne {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.ClearResponseTypes()
+	})
+}
+
+// SetPublic sets the "public" field.
+func (u *PlatformOAuthClientUpsertOne) SetPublic(v bool) *PlatformOAuthClientUpsertOne {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.SetPublic(v)
+	})
+}
+
+// UpdatePublic sets the "public" field to the value that was provided on create.
+func (u *PlatformOAuthClientUpsertOne) UpdatePublic() *PlatformOAuthClientUpsertOne {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.UpdatePublic()
+	})
+}
+
+// ClearPublic clears the value of the "public" field.
+func (u *PlatformOAuthClientUpsertOne) ClearPublic() *PlatformOAuthClientUpsertOne {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.ClearPublic()
+	})
+}
+
+// SetType sets the "type" field.
+func (u *PlatformOAuthClientUpsertOne) SetType(v string) *PlatformOAuthClientUpsertOne {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.SetType(v)
+	})
+}
+
+// UpdateType sets the "type" field to the value that was provided on create.
+func (u *PlatformOAuthClientUpsertOne) UpdateType() *PlatformOAuthClientUpsertOne {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.UpdateType()
+	})
+}
+
+// ClearType clears the value of the "type" field.
+func (u *PlatformOAuthClientUpsertOne) ClearType() *PlatformOAuthClientUpsertOne {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.ClearType()
+	})
+}
+
+// SetRequirePKCE sets the "require_p_k_c_e" field.
+func (u *PlatformOAuthClientUpsertOne) SetRequirePKCE(v bool) *PlatformOAuthClientUpsertOne {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.SetRequirePKCE(v)
+	})
+}
+
+// UpdateRequirePKCE sets the "require_p_k_c_e" field to the value that was provided on create.
+func (u *PlatformOAuthClientUpsertOne) UpdateRequirePKCE() *PlatformOAuthClientUpsertOne {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.UpdateRequirePKCE()
+	})
+}
+
+// ClearRequirePKCE clears the value of the "require_p_k_c_e" field.
+func (u *PlatformOAuthClientUpsertOne) ClearRequirePKCE() *PlatformOAuthClientUpsertOne {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.ClearRequirePKCE()
+	})
+}
+
+// SetReferenceID sets the "reference_id" field.
+func (u *PlatformOAuthClientUpsertOne) SetReferenceID(v string) *PlatformOAuthClientUpsertOne {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.SetReferenceID(v)
+	})
+}
+
+// UpdateReferenceID sets the "reference_id" field to the value that was provided on create.
+func (u *PlatformOAuthClientUpsertOne) UpdateReferenceID() *PlatformOAuthClientUpsertOne {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.UpdateReferenceID()
+	})
+}
+
+// ClearReferenceID clears the value of the "reference_id" field.
+func (u *PlatformOAuthClientUpsertOne) ClearReferenceID() *PlatformOAuthClientUpsertOne {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.ClearReferenceID()
+	})
+}
+
+// SetMetadata sets the "metadata" field.
+func (u *PlatformOAuthClientUpsertOne) SetMetadata(v string) *PlatformOAuthClientUpsertOne {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.SetMetadata(v)
+	})
+}
+
+// UpdateMetadata sets the "metadata" field to the value that was provided on create.
+func (u *PlatformOAuthClientUpsertOne) UpdateMetadata() *PlatformOAuthClientUpsertOne {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.UpdateMetadata()
+	})
+}
+
+// ClearMetadata clears the value of the "metadata" field.
+func (u *PlatformOAuthClientUpsertOne) ClearMetadata() *PlatformOAuthClientUpsertOne {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.ClearMetadata()
+	})
+}
+
+// Exec executes the query.
+func (u *PlatformOAuthClientUpsertOne) Exec(ctx context.Context) error {
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for PlatformOAuthClientCreate.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *PlatformOAuthClientUpsertOne) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// Exec executes the UPSERT query and returns the inserted/updated ID.
+func (u *PlatformOAuthClientUpsertOne) ID(ctx context.Context) (id string, err error) {
+	if u.create.driver.Dialect() == dialect.MySQL {
+		// In case of "ON CONFLICT", there is no way to get back non-numeric ID
+		// fields from the database since MySQL does not support the RETURNING clause.
+		return id, errors.New("ent: PlatformOAuthClientUpsertOne.ID is not supported by MySQL driver. Use PlatformOAuthClientUpsertOne.Exec instead")
+	}
+	node, err := u.create.Save(ctx)
+	if err != nil {
+		return id, err
+	}
+	return node.ID, nil
+}
+
+// IDX is like ID, but panics if an error occurs.
+func (u *PlatformOAuthClientUpsertOne) IDX(ctx context.Context) string {
+	id, err := u.ID(ctx)
+	if err != nil {
+		panic(err)
+	}
+	return id
+}
+
 // PlatformOAuthClientCreateBulk is the builder for creating many PlatformOAuthClient entities in bulk.
 type PlatformOAuthClientCreateBulk struct {
 	config
 	err      error
 	builders []*PlatformOAuthClientCreate
+	conflict []sql.ConflictOption
 }
 
 // Save creates the PlatformOAuthClient entities in the database.
@@ -643,6 +1888,7 @@ func (_c *PlatformOAuthClientCreateBulk) Save(ctx context.Context) ([]*PlatformO
 					_, err = mutators[i+1].Mutate(root, _c.builders[i+1].mutation)
 				} else {
 					spec := &sqlgraph.BatchCreateSpec{Nodes: specs}
+					spec.OnConflict = _c.conflict
 					// Invoke the actual operation on the latest mutation in the chain.
 					if err = sqlgraph.BatchCreate(ctx, _c.driver, spec); err != nil {
 						if sqlgraph.IsConstraintError(err) {
@@ -689,6 +1935,715 @@ func (_c *PlatformOAuthClientCreateBulk) Exec(ctx context.Context) error {
 // ExecX is like Exec, but panics if an error occurs.
 func (_c *PlatformOAuthClientCreateBulk) ExecX(ctx context.Context) {
 	if err := _c.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.PlatformOAuthClient.CreateBulk(builders...).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.PlatformOAuthClientUpsert) {
+//			SetClientID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *PlatformOAuthClientCreateBulk) OnConflict(opts ...sql.ConflictOption) *PlatformOAuthClientUpsertBulk {
+	_c.conflict = opts
+	return &PlatformOAuthClientUpsertBulk{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.PlatformOAuthClient.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *PlatformOAuthClientCreateBulk) OnConflictColumns(columns ...string) *PlatformOAuthClientUpsertBulk {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &PlatformOAuthClientUpsertBulk{
+		create: _c,
+	}
+}
+
+// PlatformOAuthClientUpsertBulk is the builder for "upsert"-ing
+// a bulk of PlatformOAuthClient nodes.
+type PlatformOAuthClientUpsertBulk struct {
+	create *PlatformOAuthClientCreateBulk
+}
+
+// UpdateNewValues updates the mutable fields using the new values that
+// were set on create. Using this option is equivalent to using:
+//
+//	client.PlatformOAuthClient.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(platformoauthclient.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *PlatformOAuthClientUpsertBulk) UpdateNewValues() *PlatformOAuthClientUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		for _, b := range u.create.builders {
+			if _, exists := b.mutation.ID(); exists {
+				s.SetIgnore(platformoauthclient.FieldID)
+			}
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.PlatformOAuthClient.Create().
+//		OnConflict(sql.ResolveWithIgnore()).
+//		Exec(ctx)
+func (u *PlatformOAuthClientUpsertBulk) Ignore() *PlatformOAuthClientUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *PlatformOAuthClientUpsertBulk) DoNothing() *PlatformOAuthClientUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the PlatformOAuthClientCreateBulk.OnConflict
+// documentation for more info.
+func (u *PlatformOAuthClientUpsertBulk) Update(set func(*PlatformOAuthClientUpsert)) *PlatformOAuthClientUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&PlatformOAuthClientUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetClientID sets the "client_id" field.
+func (u *PlatformOAuthClientUpsertBulk) SetClientID(v string) *PlatformOAuthClientUpsertBulk {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.SetClientID(v)
+	})
+}
+
+// UpdateClientID sets the "client_id" field to the value that was provided on create.
+func (u *PlatformOAuthClientUpsertBulk) UpdateClientID() *PlatformOAuthClientUpsertBulk {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.UpdateClientID()
+	})
+}
+
+// SetClientSecret sets the "client_secret" field.
+func (u *PlatformOAuthClientUpsertBulk) SetClientSecret(v string) *PlatformOAuthClientUpsertBulk {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.SetClientSecret(v)
+	})
+}
+
+// UpdateClientSecret sets the "client_secret" field to the value that was provided on create.
+func (u *PlatformOAuthClientUpsertBulk) UpdateClientSecret() *PlatformOAuthClientUpsertBulk {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.UpdateClientSecret()
+	})
+}
+
+// ClearClientSecret clears the value of the "client_secret" field.
+func (u *PlatformOAuthClientUpsertBulk) ClearClientSecret() *PlatformOAuthClientUpsertBulk {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.ClearClientSecret()
+	})
+}
+
+// SetDisabled sets the "disabled" field.
+func (u *PlatformOAuthClientUpsertBulk) SetDisabled(v bool) *PlatformOAuthClientUpsertBulk {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.SetDisabled(v)
+	})
+}
+
+// UpdateDisabled sets the "disabled" field to the value that was provided on create.
+func (u *PlatformOAuthClientUpsertBulk) UpdateDisabled() *PlatformOAuthClientUpsertBulk {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.UpdateDisabled()
+	})
+}
+
+// ClearDisabled clears the value of the "disabled" field.
+func (u *PlatformOAuthClientUpsertBulk) ClearDisabled() *PlatformOAuthClientUpsertBulk {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.ClearDisabled()
+	})
+}
+
+// SetSkipConsent sets the "skip_consent" field.
+func (u *PlatformOAuthClientUpsertBulk) SetSkipConsent(v bool) *PlatformOAuthClientUpsertBulk {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.SetSkipConsent(v)
+	})
+}
+
+// UpdateSkipConsent sets the "skip_consent" field to the value that was provided on create.
+func (u *PlatformOAuthClientUpsertBulk) UpdateSkipConsent() *PlatformOAuthClientUpsertBulk {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.UpdateSkipConsent()
+	})
+}
+
+// ClearSkipConsent clears the value of the "skip_consent" field.
+func (u *PlatformOAuthClientUpsertBulk) ClearSkipConsent() *PlatformOAuthClientUpsertBulk {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.ClearSkipConsent()
+	})
+}
+
+// SetEnableEndSession sets the "enable_end_session" field.
+func (u *PlatformOAuthClientUpsertBulk) SetEnableEndSession(v bool) *PlatformOAuthClientUpsertBulk {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.SetEnableEndSession(v)
+	})
+}
+
+// UpdateEnableEndSession sets the "enable_end_session" field to the value that was provided on create.
+func (u *PlatformOAuthClientUpsertBulk) UpdateEnableEndSession() *PlatformOAuthClientUpsertBulk {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.UpdateEnableEndSession()
+	})
+}
+
+// ClearEnableEndSession clears the value of the "enable_end_session" field.
+func (u *PlatformOAuthClientUpsertBulk) ClearEnableEndSession() *PlatformOAuthClientUpsertBulk {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.ClearEnableEndSession()
+	})
+}
+
+// SetSubjectType sets the "subject_type" field.
+func (u *PlatformOAuthClientUpsertBulk) SetSubjectType(v string) *PlatformOAuthClientUpsertBulk {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.SetSubjectType(v)
+	})
+}
+
+// UpdateSubjectType sets the "subject_type" field to the value that was provided on create.
+func (u *PlatformOAuthClientUpsertBulk) UpdateSubjectType() *PlatformOAuthClientUpsertBulk {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.UpdateSubjectType()
+	})
+}
+
+// ClearSubjectType clears the value of the "subject_type" field.
+func (u *PlatformOAuthClientUpsertBulk) ClearSubjectType() *PlatformOAuthClientUpsertBulk {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.ClearSubjectType()
+	})
+}
+
+// SetScopes sets the "scopes" field.
+func (u *PlatformOAuthClientUpsertBulk) SetScopes(v string) *PlatformOAuthClientUpsertBulk {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.SetScopes(v)
+	})
+}
+
+// UpdateScopes sets the "scopes" field to the value that was provided on create.
+func (u *PlatformOAuthClientUpsertBulk) UpdateScopes() *PlatformOAuthClientUpsertBulk {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.UpdateScopes()
+	})
+}
+
+// ClearScopes clears the value of the "scopes" field.
+func (u *PlatformOAuthClientUpsertBulk) ClearScopes() *PlatformOAuthClientUpsertBulk {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.ClearScopes()
+	})
+}
+
+// SetUserID sets the "user_id" field.
+func (u *PlatformOAuthClientUpsertBulk) SetUserID(v string) *PlatformOAuthClientUpsertBulk {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.SetUserID(v)
+	})
+}
+
+// UpdateUserID sets the "user_id" field to the value that was provided on create.
+func (u *PlatformOAuthClientUpsertBulk) UpdateUserID() *PlatformOAuthClientUpsertBulk {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.UpdateUserID()
+	})
+}
+
+// ClearUserID clears the value of the "user_id" field.
+func (u *PlatformOAuthClientUpsertBulk) ClearUserID() *PlatformOAuthClientUpsertBulk {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.ClearUserID()
+	})
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (u *PlatformOAuthClientUpsertBulk) SetCreatedAt(v time.Time) *PlatformOAuthClientUpsertBulk {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.SetCreatedAt(v)
+	})
+}
+
+// UpdateCreatedAt sets the "created_at" field to the value that was provided on create.
+func (u *PlatformOAuthClientUpsertBulk) UpdateCreatedAt() *PlatformOAuthClientUpsertBulk {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.UpdateCreatedAt()
+	})
+}
+
+// ClearCreatedAt clears the value of the "created_at" field.
+func (u *PlatformOAuthClientUpsertBulk) ClearCreatedAt() *PlatformOAuthClientUpsertBulk {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.ClearCreatedAt()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *PlatformOAuthClientUpsertBulk) SetUpdatedAt(v time.Time) *PlatformOAuthClientUpsertBulk {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *PlatformOAuthClientUpsertBulk) UpdateUpdatedAt() *PlatformOAuthClientUpsertBulk {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// ClearUpdatedAt clears the value of the "updated_at" field.
+func (u *PlatformOAuthClientUpsertBulk) ClearUpdatedAt() *PlatformOAuthClientUpsertBulk {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.ClearUpdatedAt()
+	})
+}
+
+// SetName sets the "name" field.
+func (u *PlatformOAuthClientUpsertBulk) SetName(v string) *PlatformOAuthClientUpsertBulk {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.SetName(v)
+	})
+}
+
+// UpdateName sets the "name" field to the value that was provided on create.
+func (u *PlatformOAuthClientUpsertBulk) UpdateName() *PlatformOAuthClientUpsertBulk {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.UpdateName()
+	})
+}
+
+// ClearName clears the value of the "name" field.
+func (u *PlatformOAuthClientUpsertBulk) ClearName() *PlatformOAuthClientUpsertBulk {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.ClearName()
+	})
+}
+
+// SetURI sets the "uri" field.
+func (u *PlatformOAuthClientUpsertBulk) SetURI(v string) *PlatformOAuthClientUpsertBulk {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.SetURI(v)
+	})
+}
+
+// UpdateURI sets the "uri" field to the value that was provided on create.
+func (u *PlatformOAuthClientUpsertBulk) UpdateURI() *PlatformOAuthClientUpsertBulk {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.UpdateURI()
+	})
+}
+
+// ClearURI clears the value of the "uri" field.
+func (u *PlatformOAuthClientUpsertBulk) ClearURI() *PlatformOAuthClientUpsertBulk {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.ClearURI()
+	})
+}
+
+// SetIcon sets the "icon" field.
+func (u *PlatformOAuthClientUpsertBulk) SetIcon(v string) *PlatformOAuthClientUpsertBulk {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.SetIcon(v)
+	})
+}
+
+// UpdateIcon sets the "icon" field to the value that was provided on create.
+func (u *PlatformOAuthClientUpsertBulk) UpdateIcon() *PlatformOAuthClientUpsertBulk {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.UpdateIcon()
+	})
+}
+
+// ClearIcon clears the value of the "icon" field.
+func (u *PlatformOAuthClientUpsertBulk) ClearIcon() *PlatformOAuthClientUpsertBulk {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.ClearIcon()
+	})
+}
+
+// SetContacts sets the "contacts" field.
+func (u *PlatformOAuthClientUpsertBulk) SetContacts(v string) *PlatformOAuthClientUpsertBulk {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.SetContacts(v)
+	})
+}
+
+// UpdateContacts sets the "contacts" field to the value that was provided on create.
+func (u *PlatformOAuthClientUpsertBulk) UpdateContacts() *PlatformOAuthClientUpsertBulk {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.UpdateContacts()
+	})
+}
+
+// ClearContacts clears the value of the "contacts" field.
+func (u *PlatformOAuthClientUpsertBulk) ClearContacts() *PlatformOAuthClientUpsertBulk {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.ClearContacts()
+	})
+}
+
+// SetTos sets the "tos" field.
+func (u *PlatformOAuthClientUpsertBulk) SetTos(v string) *PlatformOAuthClientUpsertBulk {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.SetTos(v)
+	})
+}
+
+// UpdateTos sets the "tos" field to the value that was provided on create.
+func (u *PlatformOAuthClientUpsertBulk) UpdateTos() *PlatformOAuthClientUpsertBulk {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.UpdateTos()
+	})
+}
+
+// ClearTos clears the value of the "tos" field.
+func (u *PlatformOAuthClientUpsertBulk) ClearTos() *PlatformOAuthClientUpsertBulk {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.ClearTos()
+	})
+}
+
+// SetPolicy sets the "policy" field.
+func (u *PlatformOAuthClientUpsertBulk) SetPolicy(v string) *PlatformOAuthClientUpsertBulk {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.SetPolicy(v)
+	})
+}
+
+// UpdatePolicy sets the "policy" field to the value that was provided on create.
+func (u *PlatformOAuthClientUpsertBulk) UpdatePolicy() *PlatformOAuthClientUpsertBulk {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.UpdatePolicy()
+	})
+}
+
+// ClearPolicy clears the value of the "policy" field.
+func (u *PlatformOAuthClientUpsertBulk) ClearPolicy() *PlatformOAuthClientUpsertBulk {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.ClearPolicy()
+	})
+}
+
+// SetSoftwareID sets the "software_id" field.
+func (u *PlatformOAuthClientUpsertBulk) SetSoftwareID(v string) *PlatformOAuthClientUpsertBulk {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.SetSoftwareID(v)
+	})
+}
+
+// UpdateSoftwareID sets the "software_id" field to the value that was provided on create.
+func (u *PlatformOAuthClientUpsertBulk) UpdateSoftwareID() *PlatformOAuthClientUpsertBulk {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.UpdateSoftwareID()
+	})
+}
+
+// ClearSoftwareID clears the value of the "software_id" field.
+func (u *PlatformOAuthClientUpsertBulk) ClearSoftwareID() *PlatformOAuthClientUpsertBulk {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.ClearSoftwareID()
+	})
+}
+
+// SetSoftwareVersion sets the "software_version" field.
+func (u *PlatformOAuthClientUpsertBulk) SetSoftwareVersion(v string) *PlatformOAuthClientUpsertBulk {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.SetSoftwareVersion(v)
+	})
+}
+
+// UpdateSoftwareVersion sets the "software_version" field to the value that was provided on create.
+func (u *PlatformOAuthClientUpsertBulk) UpdateSoftwareVersion() *PlatformOAuthClientUpsertBulk {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.UpdateSoftwareVersion()
+	})
+}
+
+// ClearSoftwareVersion clears the value of the "software_version" field.
+func (u *PlatformOAuthClientUpsertBulk) ClearSoftwareVersion() *PlatformOAuthClientUpsertBulk {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.ClearSoftwareVersion()
+	})
+}
+
+// SetSoftwareStatement sets the "software_statement" field.
+func (u *PlatformOAuthClientUpsertBulk) SetSoftwareStatement(v string) *PlatformOAuthClientUpsertBulk {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.SetSoftwareStatement(v)
+	})
+}
+
+// UpdateSoftwareStatement sets the "software_statement" field to the value that was provided on create.
+func (u *PlatformOAuthClientUpsertBulk) UpdateSoftwareStatement() *PlatformOAuthClientUpsertBulk {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.UpdateSoftwareStatement()
+	})
+}
+
+// ClearSoftwareStatement clears the value of the "software_statement" field.
+func (u *PlatformOAuthClientUpsertBulk) ClearSoftwareStatement() *PlatformOAuthClientUpsertBulk {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.ClearSoftwareStatement()
+	})
+}
+
+// SetRedirectUris sets the "redirect_uris" field.
+func (u *PlatformOAuthClientUpsertBulk) SetRedirectUris(v string) *PlatformOAuthClientUpsertBulk {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.SetRedirectUris(v)
+	})
+}
+
+// UpdateRedirectUris sets the "redirect_uris" field to the value that was provided on create.
+func (u *PlatformOAuthClientUpsertBulk) UpdateRedirectUris() *PlatformOAuthClientUpsertBulk {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.UpdateRedirectUris()
+	})
+}
+
+// SetPostLogoutRedirectUris sets the "post_logout_redirect_uris" field.
+func (u *PlatformOAuthClientUpsertBulk) SetPostLogoutRedirectUris(v string) *PlatformOAuthClientUpsertBulk {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.SetPostLogoutRedirectUris(v)
+	})
+}
+
+// UpdatePostLogoutRedirectUris sets the "post_logout_redirect_uris" field to the value that was provided on create.
+func (u *PlatformOAuthClientUpsertBulk) UpdatePostLogoutRedirectUris() *PlatformOAuthClientUpsertBulk {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.UpdatePostLogoutRedirectUris()
+	})
+}
+
+// ClearPostLogoutRedirectUris clears the value of the "post_logout_redirect_uris" field.
+func (u *PlatformOAuthClientUpsertBulk) ClearPostLogoutRedirectUris() *PlatformOAuthClientUpsertBulk {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.ClearPostLogoutRedirectUris()
+	})
+}
+
+// SetTokenEndpointAuthMethod sets the "token_endpoint_auth_method" field.
+func (u *PlatformOAuthClientUpsertBulk) SetTokenEndpointAuthMethod(v string) *PlatformOAuthClientUpsertBulk {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.SetTokenEndpointAuthMethod(v)
+	})
+}
+
+// UpdateTokenEndpointAuthMethod sets the "token_endpoint_auth_method" field to the value that was provided on create.
+func (u *PlatformOAuthClientUpsertBulk) UpdateTokenEndpointAuthMethod() *PlatformOAuthClientUpsertBulk {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.UpdateTokenEndpointAuthMethod()
+	})
+}
+
+// ClearTokenEndpointAuthMethod clears the value of the "token_endpoint_auth_method" field.
+func (u *PlatformOAuthClientUpsertBulk) ClearTokenEndpointAuthMethod() *PlatformOAuthClientUpsertBulk {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.ClearTokenEndpointAuthMethod()
+	})
+}
+
+// SetGrantTypes sets the "grant_types" field.
+func (u *PlatformOAuthClientUpsertBulk) SetGrantTypes(v string) *PlatformOAuthClientUpsertBulk {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.SetGrantTypes(v)
+	})
+}
+
+// UpdateGrantTypes sets the "grant_types" field to the value that was provided on create.
+func (u *PlatformOAuthClientUpsertBulk) UpdateGrantTypes() *PlatformOAuthClientUpsertBulk {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.UpdateGrantTypes()
+	})
+}
+
+// ClearGrantTypes clears the value of the "grant_types" field.
+func (u *PlatformOAuthClientUpsertBulk) ClearGrantTypes() *PlatformOAuthClientUpsertBulk {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.ClearGrantTypes()
+	})
+}
+
+// SetResponseTypes sets the "response_types" field.
+func (u *PlatformOAuthClientUpsertBulk) SetResponseTypes(v string) *PlatformOAuthClientUpsertBulk {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.SetResponseTypes(v)
+	})
+}
+
+// UpdateResponseTypes sets the "response_types" field to the value that was provided on create.
+func (u *PlatformOAuthClientUpsertBulk) UpdateResponseTypes() *PlatformOAuthClientUpsertBulk {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.UpdateResponseTypes()
+	})
+}
+
+// ClearResponseTypes clears the value of the "response_types" field.
+func (u *PlatformOAuthClientUpsertBulk) ClearResponseTypes() *PlatformOAuthClientUpsertBulk {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.ClearResponseTypes()
+	})
+}
+
+// SetPublic sets the "public" field.
+func (u *PlatformOAuthClientUpsertBulk) SetPublic(v bool) *PlatformOAuthClientUpsertBulk {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.SetPublic(v)
+	})
+}
+
+// UpdatePublic sets the "public" field to the value that was provided on create.
+func (u *PlatformOAuthClientUpsertBulk) UpdatePublic() *PlatformOAuthClientUpsertBulk {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.UpdatePublic()
+	})
+}
+
+// ClearPublic clears the value of the "public" field.
+func (u *PlatformOAuthClientUpsertBulk) ClearPublic() *PlatformOAuthClientUpsertBulk {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.ClearPublic()
+	})
+}
+
+// SetType sets the "type" field.
+func (u *PlatformOAuthClientUpsertBulk) SetType(v string) *PlatformOAuthClientUpsertBulk {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.SetType(v)
+	})
+}
+
+// UpdateType sets the "type" field to the value that was provided on create.
+func (u *PlatformOAuthClientUpsertBulk) UpdateType() *PlatformOAuthClientUpsertBulk {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.UpdateType()
+	})
+}
+
+// ClearType clears the value of the "type" field.
+func (u *PlatformOAuthClientUpsertBulk) ClearType() *PlatformOAuthClientUpsertBulk {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.ClearType()
+	})
+}
+
+// SetRequirePKCE sets the "require_p_k_c_e" field.
+func (u *PlatformOAuthClientUpsertBulk) SetRequirePKCE(v bool) *PlatformOAuthClientUpsertBulk {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.SetRequirePKCE(v)
+	})
+}
+
+// UpdateRequirePKCE sets the "require_p_k_c_e" field to the value that was provided on create.
+func (u *PlatformOAuthClientUpsertBulk) UpdateRequirePKCE() *PlatformOAuthClientUpsertBulk {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.UpdateRequirePKCE()
+	})
+}
+
+// ClearRequirePKCE clears the value of the "require_p_k_c_e" field.
+func (u *PlatformOAuthClientUpsertBulk) ClearRequirePKCE() *PlatformOAuthClientUpsertBulk {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.ClearRequirePKCE()
+	})
+}
+
+// SetReferenceID sets the "reference_id" field.
+func (u *PlatformOAuthClientUpsertBulk) SetReferenceID(v string) *PlatformOAuthClientUpsertBulk {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.SetReferenceID(v)
+	})
+}
+
+// UpdateReferenceID sets the "reference_id" field to the value that was provided on create.
+func (u *PlatformOAuthClientUpsertBulk) UpdateReferenceID() *PlatformOAuthClientUpsertBulk {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.UpdateReferenceID()
+	})
+}
+
+// ClearReferenceID clears the value of the "reference_id" field.
+func (u *PlatformOAuthClientUpsertBulk) ClearReferenceID() *PlatformOAuthClientUpsertBulk {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.ClearReferenceID()
+	})
+}
+
+// SetMetadata sets the "metadata" field.
+func (u *PlatformOAuthClientUpsertBulk) SetMetadata(v string) *PlatformOAuthClientUpsertBulk {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.SetMetadata(v)
+	})
+}
+
+// UpdateMetadata sets the "metadata" field to the value that was provided on create.
+func (u *PlatformOAuthClientUpsertBulk) UpdateMetadata() *PlatformOAuthClientUpsertBulk {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.UpdateMetadata()
+	})
+}
+
+// ClearMetadata clears the value of the "metadata" field.
+func (u *PlatformOAuthClientUpsertBulk) ClearMetadata() *PlatformOAuthClientUpsertBulk {
+	return u.Update(func(s *PlatformOAuthClientUpsert) {
+		s.ClearMetadata()
+	})
+}
+
+// Exec executes the query.
+func (u *PlatformOAuthClientUpsertBulk) Exec(ctx context.Context) error {
+	if u.create.err != nil {
+		return u.create.err
+	}
+	for i, b := range u.create.builders {
+		if len(b.conflict) != 0 {
+			return fmt.Errorf("ent: OnConflict was set for builder %d. Set it on the PlatformOAuthClientCreateBulk instead", i)
+		}
+	}
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for PlatformOAuthClientCreateBulk.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *PlatformOAuthClientUpsertBulk) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
 		panic(err)
 	}
 }

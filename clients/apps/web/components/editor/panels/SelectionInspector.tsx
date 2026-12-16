@@ -15,7 +15,9 @@ import {
 import { useImageStore } from '@/lib/store'
 import {
   AdjustSection,
-  AnnotateSection,
+  AnnotationProperties,
+  BLUR_REGION_STRENGTH,
+  BLUR_REGION_STYLES,
   BorderSection,
   ImagePositionSection,
   OverlayProperties,
@@ -47,20 +49,17 @@ function RedactionProperties({ id }: { id: string }) {
       <div className="space-y-3">
         <SegmentedControl
           onChange={(style) => updateBlurRegion(id, { style: style as 'blur' | 'mosaic' })}
-          options={[
-            { id: 'mosaic', label: 'Pixelate' },
-            { id: 'blur', label: 'Blur' },
-          ]}
+          options={[...BLUR_REGION_STYLES]}
           value={region.style ?? 'blur'}
         />
         <Slider
           label="Strength"
-          max={60}
-          min={1}
+          max={BLUR_REGION_STRENGTH.max}
+          min={BLUR_REGION_STRENGTH.min}
           onValueChange={(value) => updateBlurRegion(id, { blurAmount: value[0] })}
-          step={1}
+          step={BLUR_REGION_STRENGTH.step}
           value={[region.blurAmount]}
-          valueDisplay={`${region.blurAmount}`}
+          valueDisplay={`${region.blurAmount}px`}
         />
         <Button
           variant="custom"
@@ -154,6 +153,8 @@ export function SelectionInspector() {
           </Button>
         ) : null}
       </div>
+      {/* Platform AI layer trigger docks here so no floating chip collides with canvas controls. */}
+      <div className="empty:hidden" id="editor-inspector-ai-slot" />
       {kind === 'element' && id ? (
         <ElementInspector id={id} />
       ) : kind === 'text' ? (
@@ -165,7 +166,7 @@ export function SelectionInspector() {
       ) : kind === 'device' && id ? (
         <ScreenInspector id={id} />
       ) : kind === 'annotation' || drawingActive ? (
-        <AnnotateSection defaultOpen />
+        <AnnotationProperties />
       ) : kind === 'redaction' && id ? (
         <RedactionProperties id={id} />
       ) : (

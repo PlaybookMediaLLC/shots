@@ -33,16 +33,16 @@ const MCP_TOOLS_BY_SCOPE = MCP_TOOLS.reduce<
  * steps, collapsible manual/CLI/API-key fallbacks, and live tool explorer.
  */
 export function ConnectAgentHub({
-  apiKey,
+  apiKey = null,
   canCreateKey,
   mcpUrl,
   onOpenCreateKey,
   origin,
 }: {
-  apiKey: string | null
+  apiKey?: string | null
   canCreateKey: boolean
   mcpUrl: string
-  onOpenCreateKey: () => void
+  onOpenCreateKey?: () => void
   origin: string
 }) {
   const [clientId, setClientId] = useState(MCP_CLIENTS[0]!.id)
@@ -181,14 +181,23 @@ export function ConnectAgentHub({
                 <p className="text-xs leading-relaxed text-muted-foreground">
                   {client.note}{' '}
                   {client.auth === 'api-key' && canCreateKey ? (
-                    <Button
-                      className="h-auto p-0 text-xs underline underline-offset-4"
-                      onClick={onOpenCreateKey}
-                      type="button"
-                      variant="link"
-                    >
-                      Create API key
-                    </Button>
+                    onOpenCreateKey ? (
+                      <Button
+                        className="h-auto p-0 text-xs underline underline-offset-4"
+                        onClick={onOpenCreateKey}
+                        type="button"
+                        variant="link"
+                      >
+                        Create API key
+                      </Button>
+                    ) : (
+                      <Link
+                        className="font-medium text-foreground underline underline-offset-4 hover:text-foreground/80"
+                        href="/settings/developers"
+                      >
+                        Create API key in Developer API
+                      </Link>
+                    )
                   ) : null}
                 </p>
               ) : null}

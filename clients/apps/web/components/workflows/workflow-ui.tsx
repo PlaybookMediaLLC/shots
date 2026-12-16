@@ -87,7 +87,7 @@ export const FAILURE_CODES: Record<string, string> = {
   cancelled: 'Cancelled by an administrator or a configuration change.',
   configuration_invalid: 'Required configuration or evidence was unavailable.',
   destination_set_required:
-    'Assign each workflow account to a shared social set in Publish settings, then retry.',
+    'Assign each workflow account to a shared publishing profile in Publish settings, then retry.',
   insufficient_credits: 'Not enough AI credits for the generation budget.',
   not_entitled: 'The workspace plan does not include this action.',
   prohibited_terms: 'Copy used a term the brand prohibits.',
@@ -106,7 +106,7 @@ export const FAILURE_CODES: Record<string, string> = {
     'AI found no signed-in screen that shows what this release changed, so nothing was captured. Add a recipe for the changed screen, or capture a chosen page instead.',
   action_failed: 'The action failed; see the node for details.',
   missing: 'Event evidence was missing, so no branch was chosen.',
-  pending: 'Event enrichment was still pending, so no branch was chosen.',
+  pending: 'Release details are still loading, so no branch was chosen.',
   unavailable: 'Event evidence was unavailable, so no branch was chosen.',
   invalid: 'A condition was invalid for the recorded evidence.',
   no_match: 'No active workflow matched this event.',

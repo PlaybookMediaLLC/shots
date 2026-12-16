@@ -13,7 +13,11 @@
     "clients/apps/web/lib/billing/stripe-events.ts",
     "clients/apps/web/lib/tenant/campaign-status.ts",
     "clients/apps/web/lib/tenant/object-key.ts",
-    "server/internal/temporalpublishing/workflow_v*.go"
+    "server/internal/temporalpublishing/workflow_v*.go",
+    "clients/apps/web/app/api/ai/**/route.ts",
+    "clients/apps/web/lib/ai/models/**",
+    "clients/apps/web/lib/openui/gateway.ts",
+    "server/internal/platformai/*.go"
   ],
   "goldenPaths": [
     {
@@ -710,6 +714,7 @@
       "entryPoints": [
         "server/cmd/product-worker/main.go",
         "server/internal/httpapi/server.go",
+        "server/internal/httpapi/graphql.go",
         "server/internal/media/delivery.go"
       ],
       "canonicalImplementation": [
@@ -720,7 +725,14 @@
         "server/internal/temporalpublishing/recovery.go",
         "server/internal/publishing/repository.go",
         "server/internal/social/tenantpublishing/provider.go",
-        "server/internal/media/delivery.go"
+        "server/internal/media/delivery.go",
+        "server/internal/graphql/resolver.go",
+        "server/internal/graphql/globalid.go",
+        "server/internal/graphql/tenant.go",
+        "server/internal/graphql/tx.go",
+        "server/internal/graphql/limits.go",
+        "server/internal/graphql/errors.go",
+        "server/internal/graphql/nodes.go"
       ],
       "protectedFiles": [
         "server/internal/temporalpublishing/workflow_v2.go",
@@ -731,7 +743,17 @@
         "server/internal/temporalpublishing/missing_workflow.go",
         "server/internal/publishing/repository.go",
         "server/internal/social/tenantpublishing/provider.go",
-        "server/internal/media/delivery.go"
+        "server/internal/media/delivery.go",
+        "server/internal/httpapi/graphql.go",
+        "server/internal/graphql/resolver.go",
+        "server/internal/graphql/globalid.go",
+        "server/internal/graphql/tenant.go",
+        "server/internal/graphql/tx.go",
+        "server/internal/graphql/limits.go",
+        "server/internal/graphql/errors.go",
+        "server/internal/graphql/nodes.go",
+        "server/internal/graphql/ent.graphql",
+        "server/internal/graphql/shots.graphql"
       ],
       "transitiveDependencies": [
         "server/internal/publishing/auth.go",
@@ -753,15 +775,20 @@
           "server/internal/temporalpublishing/unknown_delivery_test.go",
           "server/internal/temporalpublishing/conformance_test.go",
           "server/internal/temporalpublishing/concurrency_test.go",
-          "server/internal/media/delivery_test.go"
+          "server/internal/media/delivery_test.go",
+          "server/internal/graphql/graphql_test.go",
+          "server/internal/graphql/schema_test.go",
+          "server/internal/httpapi/graphql_test.go"
         ],
         "integration": [
           "server/internal/publishing/recovery_integration_test.go",
           "server/internal/social/tenantpublishing/provider_integration_test.go",
-          "server/internal/social/tenantpublishing/reconnect_integration_test.go"
+          "server/internal/social/tenantpublishing/reconnect_integration_test.go",
+          "server/internal/graphql/integration_test.go"
         ],
         "contract": [
-          "server/internal/temporalpublishing/workflow_v2_replay_test.go"
+          "server/internal/temporalpublishing/workflow_v2_replay_test.go",
+          "server/internal/graphql/schema_test.go"
         ],
         "e2e": [
           "clients/apps/web/test/e2e/social-scheduling.spec.ts",
@@ -769,13 +796,16 @@
         ],
         "security": [
           "server/internal/media/delivery_test.go",
-          "server/internal/temporalpublishing/conformance_test.go"
+          "server/internal/temporalpublishing/conformance_test.go",
+          "server/internal/graphql/integration_test.go",
+          "server/internal/httpapi/graphql_test.go"
         ]
       },
       "securityRequirements": [
         "SubmitPost and RunAutomation run with MaximumAttempts=1.",
         "Ambiguous provider failures become UNKNOWN_DELIVERY and never auto-retry.",
-        "Provider media grants are AES-256-GCM encrypted with 24h max TTL and path-extension binding."
+        "Provider media grants are AES-256-GCM encrypted with 24h max TTL and path-extension binding.",
+        "Internal POST /v1/graphql is mounted strictly on :8080 behind authenticateProduct with 1 MiB cap, default-deny EntGQL schema exposure, fail-closed tenant interceptors, and complexity/depth/pagination limits."
       ],
       "performanceRequirements": {
         "description": "Due-post sweeps use indexed secondary lookups with zero sequential scans.",
@@ -1119,7 +1149,12 @@
         "server/internal/product/assets_media.go",
         "server/internal/product/asset_downloads.go",
         "server/internal/capture/capture.go",
-        "server/platformmigrations/migrations.go"
+        "server/platformmigrations/migrations.go",
+        "server/internal/entext/extension.go",
+        "server/internal/entext/manifest.go",
+        "server/internal/entmigrate/hooks.go",
+        "server/internal/entmigrate/checksum.go",
+        "server/ent/migrate/migratedata/migratedata.go"
       ],
       "protectedFiles": [
         "clients/apps/web/lib/launch/safe-fetch.ts",
@@ -1137,7 +1172,17 @@
         "server/internal/capture/capture.go",
         "server/internal/collab/token.go",
         "server/internal/collab/epochs.go",
-        "server/platformmigrations/migrations.go"
+        "server/platformmigrations/migrations.go",
+        "server/ent/entc.go",
+        "server/ent/migrate/main.go",
+        "server/ent/migrate/migratedata/migratedata.go",
+        "server/internal/entext/extension.go",
+        "server/internal/entext/manifest.go",
+        "server/internal/entmigrate/hooks.go",
+        "server/internal/entmigrate/checksum.go",
+        "server/atlas.hcl",
+        "server/platformmigrations/sql/atlas.sum",
+        "server/internal/social/migrations/atlas.sum"
       ],
       "transitiveDependencies": [
         "clients/apps/web/lib/e2e-hooks.ts",
@@ -1158,6 +1203,11 @@
           "clients/apps/web/test/vibe-guardrails.test.ts",
           "clients/apps/web/test/bundle-budget.test.ts",
           "server/platformmigrations/migrations_test.go",
+          "server/internal/entext/extension_test.go",
+          "server/internal/entmigrate/hooks_test.go",
+          "server/ent/migrate/migratedata/migratedata_test.go",
+          "server/internal/database/dbtest/pgtest_test.go",
+          "server/internal/database/dbtest/entunit/entunit_test.go",
           "server/internal/httpapi/guardrails_test.go"
         ],
         "integration": [
@@ -1191,6 +1241,210 @@
       },
       "adrs": ["docs/adr/0001-one-canonical-owner.md", "docs/adr/0002-explicit-architectural-boundaries.md", "docs/adr/0006-database-and-migration-integrity.md", "docs/adr/0012-safe-dependency-and-ssrf-management.md"],
       "requiredCiChecks": ["client-lint", "client-typecheck", "client-unit", "web-image", "collab-image", "go-checks", "integration", "golden-path-verification"]
+    },
+    {
+      "id": "GP-15",
+      "name": "AI Model Gateway, BYOK Vault, ZDR Egress & Credit Metering",
+      "description": "Web and Go OpenRouter model gateways, Zero Data Retention (data_collection: deny + zdr: true) enforcement, BYOK encryption and isolation, OpenUI protocol sanitization and Autofix metering, workspace AI kill-switch enforcement, and exact single-charge streaming/abort credit metering.",
+      "criticality": "P0",
+      "owningModule": "clients/apps/web/lib/ai/models",
+      "entryPoints": [
+        "clients/apps/web/app/api/ai/assistant/route.ts",
+        "clients/apps/web/app/api/ai/document/route.ts",
+        "clients/apps/web/app/api/ai/document/copilot/route.ts",
+        "clients/apps/web/app/api/ai/openui/email/route.ts",
+        "clients/apps/web/lib/openui/gateway.ts"
+      ],
+      "canonicalImplementation": [
+        "clients/apps/web/lib/ai/models/catalog.ts",
+        "clients/apps/web/lib/ai/models/provider.ts",
+        "clients/apps/web/lib/ai/models/registry.ts",
+        "clients/apps/web/lib/ai/models/tiers.ts",
+        "clients/apps/web/lib/ai/models/middleware/meter.ts",
+        "clients/apps/web/lib/ai/models/middleware/usage-stream.ts",
+        "clients/apps/web/lib/openui/gateway.ts",
+        "clients/apps/web/lib/openui/detect.ts",
+        "clients/apps/web/lib/ai/assistant/turn.ts",
+        "server/internal/platformai/platformai.go",
+        "server/internal/product/agent.go"
+      ],
+      "protectedFiles": [
+        "clients/apps/web/app/api/ai/assistant/route.ts",
+        "clients/apps/web/app/api/ai/document/route.ts",
+        "clients/apps/web/app/api/ai/document/copilot/route.ts",
+        "clients/apps/web/app/api/ai/openui/email/route.ts",
+        "clients/apps/web/lib/ai/models/catalog.ts",
+        "clients/apps/web/lib/ai/models/env.ts",
+        "clients/apps/web/lib/ai/models/index.ts",
+        "clients/apps/web/lib/ai/models/provider.ts",
+        "clients/apps/web/lib/ai/models/registry.ts",
+        "clients/apps/web/lib/ai/models/scripted.ts",
+        "clients/apps/web/lib/ai/models/tiers.ts",
+        "clients/apps/web/lib/ai/models/middleware/index.ts",
+        "clients/apps/web/lib/ai/models/middleware/logging.ts",
+        "clients/apps/web/lib/ai/models/middleware/meter.ts",
+        "clients/apps/web/lib/ai/models/middleware/settings.ts",
+        "clients/apps/web/lib/ai/models/middleware/usage.ts",
+        "clients/apps/web/lib/ai/models/middleware/usage-stream.ts",
+        "clients/apps/web/lib/ai/metering/meter.ts",
+        "clients/apps/web/lib/ai/metering/pricing.ts",
+        "clients/apps/web/lib/ai/assistant/turn.ts",
+        "clients/apps/web/lib/ai/images/background.ts",
+        "clients/apps/web/lib/ai/openui/email.ts",
+        "clients/apps/web/lib/openui/gateway.ts",
+        "clients/apps/web/lib/openui/detect.ts",
+        "server/internal/platformai/platformai.go",
+        "server/internal/product/agent.go",
+        "server/internal/product/assistant_threads.go",
+        "server/internal/product/social_sets.go",
+        "server/internal/product/voice_commands.go",
+        "server/internal/product/voice_drafts.go"
+      ],
+      "transitiveDependencies": [
+        "clients/apps/web/lib/auth/access.ts",
+        "clients/apps/web/lib/billing/plans.ts",
+        "clients/apps/web/lib/launch/safe-fetch.ts",
+        "server/internal/product/quota.go",
+        "server/internal/product/workspace.go"
+      ],
+      "databaseModels": [
+        "server/ent/schema/assistant_thread.go",
+        "server/ent/schema/records.go",
+        "server/ent/schema/credits.go"
+      ],
+      "invariants": ["INV-01", "INV-05", "INV-06", "INV-17", "INV-18", "INV-19", "INV-20"],
+      "specifications": [],
+      "tests": {
+        "unit": [
+          "clients/apps/web/test/ai-credit-metering.test.ts",
+          "clients/apps/web/test/ai-features.test.ts",
+          "clients/apps/web/test/openrouter-privacy.test.ts",
+          "clients/apps/web/test/openui-core.test.ts",
+          "clients/apps/web/test/assistant-page-context.test.ts",
+          "clients/apps/web/test/assistant-stream.test.ts",
+          "clients/apps/web/test/assistant-budget.test.ts",
+          "clients/apps/web/test/launch-sources.test.ts",
+          "server/internal/platformai/platformai_test.go"
+        ],
+        "integration": [
+          "clients/apps/web/test/openui-gateway.server.ts",
+          "clients/apps/web/test/openui-email-render.server.ts",
+          "clients/apps/web/test/ai-stream1-regressions.server.ts",
+          "clients/apps/web/test/workspace-assistant-tools.server.ts",
+          "server/internal/product/agent_integration_test.go",
+          "server/internal/maintenance/maintenance_test.go"
+        ],
+        "contract": [
+          "clients/apps/web/test/openapi-contracts.test.ts"
+        ],
+        "e2e": [
+          "clients/apps/web/test/e2e/ai-features.spec.ts",
+          "clients/apps/web/test/e2e/assistant-surfaces.spec.ts",
+          "clients/apps/web/test/e2e/ai-agents.spec.ts"
+        ],
+        "security": [
+          "clients/apps/web/test/adversarial-security.test.ts",
+          "clients/apps/web/test/openrouter-privacy.test.ts",
+          "clients/apps/web/test/ai-stream1-regressions.server.ts",
+          "server/internal/product/adversarial_security_test.go",
+          "server/internal/platformai/platformai_test.go"
+        ]
+      },
+      "securityRequirements": [
+        "All OpenRouter calls enforce data_collection: deny and zdr: true; production endpoint overrides fail closed.",
+        "BYOK keys use dedicated encryption keys with rotation, never route to external Thesys Autofix, and are purged with workspace deletion.",
+        "Streaming AI metering charges once per terminal stream (never double-bills) and charges a conservative floor on mid-stream abort.",
+        "Untrusted page context and OpenUI protocol markers are stripped case-insensitively and fenced outside system prompts; AI never approves or publishes."
+      ],
+      "performanceRequirements": {
+        "description": "AI credit metering, assistant history persistence, and workspace AI settings remain bounded with zero N+1 queries.",
+        "enforcement": "server/internal/product/query_performance_integration_test.go"
+      },
+      "adrs": ["docs/adr/0003-business-invariant-preservation.md", "docs/adr/0007-authorization-at-trusted-boundaries.md", "docs/adr/0012-safe-dependency-and-ssrf-management.md", "docs/adr/0013-new-feature-verification-onboarding.md"],
+      "requiredCiChecks": ["client-lint", "client-typecheck", "client-unit", "go-checks", "integration", "golden-path-verification"]
+    },
+    {
+      "id": "GP-16",
+      "name": "Capture AI Navigation, PII Redaction & External Sidecar Egress",
+      "description": "Authenticated browser capture AI navigation, vision rubric verification, deterministic PII/secret scanning, Browserbase and external capture sidecar egress controls, and complete credential/capture-table purge on workspace deletion.",
+      "criticality": "P0",
+      "owningModule": "server/internal/capture",
+      "entryPoints": [
+        "clients/apps/web/lib/trpc/routers/capture.ts",
+        "server/internal/httpapi/capture.go"
+      ],
+      "canonicalImplementation": [
+        "server/internal/capture/browser/agent_runner.go",
+        "server/internal/capture/pii/scanner.go",
+        "server/internal/capture/quality/quality.go",
+        "server/internal/product/capture_navigation.go"
+      ],
+      "protectedFiles": [
+        "clients/apps/web/lib/trpc/routers/capture.ts",
+        "server/internal/httpapi/capture.go",
+        "server/internal/capture/browser/agent_runner.go",
+        "server/internal/capture/browser/browserbase.go",
+        "server/internal/capture/browser/action_cache.go",
+        "server/internal/capture/pii/scanner.go",
+        "server/internal/capture/quality/quality.go",
+        "server/internal/product/capture_navigation.go"
+      ],
+      "transitiveDependencies": [
+        "server/internal/capture/capture.go",
+        "server/internal/platformai/platformai.go",
+        "server/internal/publicnet/address.go",
+        "server/internal/maintenance/workspaces.go"
+      ],
+      "databaseModels": [
+        "server/ent/schema/capture.go",
+        "server/ent/schema/capture_email_auth.go",
+        "server/ent/schema/capture_platform.go"
+      ],
+      "invariants": ["INV-01", "INV-09", "INV-17", "INV-18", "INV-19"],
+      "specifications": [],
+      "tests": {
+        "unit": [
+          "server/internal/capture/pii/scanner_test.go",
+          "server/internal/capture/quality/quality_test.go",
+          "server/internal/capture/browser/action_cache_test.go",
+          "server/internal/capture/browser/browserbase_test.go",
+          "server/internal/capture/browser/vault_auth_test.go",
+          "server/internal/capture/capture_test.go",
+          "server/internal/product/capture_navigation_test.go",
+          "clients/apps/web/test/capture.test.ts",
+          "clients/apps/web/test/redaction-patterns.test.ts"
+        ],
+        "integration": [
+          "server/internal/product/capture_integration_test.go",
+          "server/internal/product/capture_platform_integration_test.go",
+          "server/internal/product/capture_email_auth_integration_test.go",
+          "server/internal/maintenance/maintenance_test.go"
+        ],
+        "contract": [
+          "clients/apps/web/test/openapi-contracts.test.ts"
+        ],
+        "e2e": [
+          "clients/apps/web/test/e2e/capture-platform.spec.ts",
+          "clients/apps/web/test/e2e/signed-in-capture.spec.ts",
+          "clients/apps/web/test/e2e/capture-email-auth.spec.ts"
+        ],
+        "security": [
+          "server/internal/capture/browser/prompt_injection_test.go",
+          "server/internal/capture/pii/scanner_test.go",
+          "server/internal/product/adversarial_security_test.go"
+        ]
+      },
+      "securityRequirements": [
+        "Capture AI navigation, recipe proposals, and vision rubric checks enforce the workspace AI kill switch and fail-closed production SSRF/allowlist guards.",
+        "Capture PII scanner detects Shots, OpenRouter, Gemini, HuggingFace, Resend, Stripe, and private key tokens without silent match caps.",
+        "All capture credentials, session configs, auth attempts, and quality reports are purged on workspace deletion."
+      ],
+      "performanceRequirements": {
+        "description": "Capture platform queries and action cache lookups stay within SQL query count budgets.",
+        "enforcement": "server/internal/product/query_performance_integration_test.go"
+      },
+      "adrs": ["docs/adr/0003-business-invariant-preservation.md", "docs/adr/0007-authorization-at-trusted-boundaries.md", "docs/adr/0012-safe-dependency-and-ssrf-management.md", "docs/adr/0013-new-feature-verification-onboarding.md"],
+      "requiredCiChecks": ["client-lint", "client-typecheck", "client-unit", "go-checks", "integration", "golden-path-verification"]
     }
   ]
 }

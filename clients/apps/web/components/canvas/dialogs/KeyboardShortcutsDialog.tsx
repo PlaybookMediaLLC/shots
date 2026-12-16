@@ -35,23 +35,21 @@ const shortcutGroups: ShortcutGroup[] = [
 export function KeyboardShortcutsDialog({
   open,
   onOpenChange,
+  returnFocusRef,
 }: {
   open: boolean
   onOpenChange: (v: boolean) => void
+  returnFocusRef: React.RefObject<HTMLButtonElement | null>
 }) {
-  // Opened programmatically, so Radix has no trigger to refocus on close.
-  const launcher = React.useRef<HTMLElement | null>(null)
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         className="sm:max-w-md"
-        onOpenAutoFocus={() => {
-          launcher.current = document.activeElement as HTMLElement | null
-        }}
         onCloseAutoFocus={(event) => {
-          if (!launcher.current?.isConnected) return
+          // The menu item that opened the dialog unmounts on selection.
+          if (!returnFocusRef.current?.isConnected) return
           event.preventDefault()
-          launcher.current.focus()
+          returnFocusRef.current.focus()
         }}
       >
         <DialogHeader>

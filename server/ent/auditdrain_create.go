@@ -8,9 +8,12 @@ import (
 	"fmt"
 	"time"
 
+	"entgo.io/ent/dialect"
+	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/auditdrain"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/auditdraindelivery"
 )
 
 // AuditDrainCreate is the builder for creating a AuditDrain entity.
@@ -18,6 +21,7 @@ type AuditDrainCreate struct {
 	config
 	mutation *AuditDrainMutation
 	hooks    []Hook
+	conflict []sql.ConflictOption
 }
 
 // SetOrganizationID sets the "organization_id" field.
@@ -106,6 +110,21 @@ func (_c *AuditDrainCreate) SetID(v string) *AuditDrainCreate {
 	return _c
 }
 
+// AddDeliveryIDs adds the "deliveries" edge to the AuditDrainDelivery entity by IDs.
+func (_c *AuditDrainCreate) AddDeliveryIDs(ids ...string) *AuditDrainCreate {
+	_c.mutation.AddDeliveryIDs(ids...)
+	return _c
+}
+
+// AddDeliveries adds the "deliveries" edges to the AuditDrainDelivery entity.
+func (_c *AuditDrainCreate) AddDeliveries(v ...*AuditDrainDelivery) *AuditDrainCreate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddDeliveryIDs(ids...)
+}
+
 // Mutation returns the AuditDrainMutation object of the builder.
 func (_c *AuditDrainCreate) Mutation() *AuditDrainMutation {
 	return _c.mutation
@@ -113,7 +132,9 @@ func (_c *AuditDrainCreate) Mutation() *AuditDrainMutation {
 
 // Save creates the AuditDrain in the database.
 func (_c *AuditDrainCreate) Save(ctx context.Context) (*AuditDrain, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -140,7 +161,7 @@ func (_c *AuditDrainCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *AuditDrainCreate) defaults() {
+func (_c *AuditDrainCreate) defaults() error {
 	if _, ok := _c.mutation.Enabled(); !ok {
 		v := auditdrain.DefaultEnabled
 		_c.mutation.SetEnabled(v)
@@ -150,13 +171,20 @@ func (_c *AuditDrainCreate) defaults() {
 		_c.mutation.SetProvider(v)
 	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if auditdrain.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized auditdrain.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := auditdrain.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
 	if _, ok := _c.mutation.UpdatedAt(); !ok {
+		if auditdrain.DefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized auditdrain.DefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := auditdrain.DefaultUpdatedAt()
 		_c.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -221,6 +249,7 @@ func (_c *AuditDrainCreate) createSpec() (*AuditDrain, *sqlgraph.CreateSpec) {
 		_node = &AuditDrain{config: _c.config}
 		_spec = sqlgraph.NewCreateSpec(auditdrain.Table, sqlgraph.NewFieldSpec(auditdrain.FieldID, field.TypeString))
 	)
+	_spec.OnConflict = _c.conflict
 	if id, ok := _c.mutation.ID(); ok {
 		_node.ID = id
 		_spec.ID.Value = id
@@ -257,7 +286,320 @@ func (_c *AuditDrainCreate) createSpec() (*AuditDrain, *sqlgraph.CreateSpec) {
 		_spec.SetField(auditdrain.FieldUpdatedAt, field.TypeTime, value)
 		_node.UpdatedAt = value
 	}
+	if nodes := _c.mutation.DeliveriesIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   auditdrain.DeliveriesTable,
+			Columns: []string{auditdrain.DeliveriesColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(auditdraindelivery.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
 	return _node, _spec
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.AuditDrain.Create().
+//		SetOrganizationID(v).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.AuditDrainUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *AuditDrainCreate) OnConflict(opts ...sql.ConflictOption) *AuditDrainUpsertOne {
+	_c.conflict = opts
+	return &AuditDrainUpsertOne{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.AuditDrain.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *AuditDrainCreate) OnConflictColumns(columns ...string) *AuditDrainUpsertOne {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &AuditDrainUpsertOne{
+		create: _c,
+	}
+}
+
+type (
+	// AuditDrainUpsertOne is the builder for "upsert"-ing
+	//  one AuditDrain node.
+	AuditDrainUpsertOne struct {
+		create *AuditDrainCreate
+	}
+
+	// AuditDrainUpsert is the "OnConflict" setter.
+	AuditDrainUpsert struct {
+		*sql.UpdateSet
+	}
+)
+
+// SetEnabled sets the "enabled" field.
+func (u *AuditDrainUpsert) SetEnabled(v bool) *AuditDrainUpsert {
+	u.Set(auditdrain.FieldEnabled, v)
+	return u
+}
+
+// UpdateEnabled sets the "enabled" field to the value that was provided on create.
+func (u *AuditDrainUpsert) UpdateEnabled() *AuditDrainUpsert {
+	u.SetExcluded(auditdrain.FieldEnabled)
+	return u
+}
+
+// SetName sets the "name" field.
+func (u *AuditDrainUpsert) SetName(v string) *AuditDrainUpsert {
+	u.Set(auditdrain.FieldName, v)
+	return u
+}
+
+// UpdateName sets the "name" field to the value that was provided on create.
+func (u *AuditDrainUpsert) UpdateName() *AuditDrainUpsert {
+	u.SetExcluded(auditdrain.FieldName)
+	return u
+}
+
+// SetProvider sets the "provider" field.
+func (u *AuditDrainUpsert) SetProvider(v auditdrain.Provider) *AuditDrainUpsert {
+	u.Set(auditdrain.FieldProvider, v)
+	return u
+}
+
+// UpdateProvider sets the "provider" field to the value that was provided on create.
+func (u *AuditDrainUpsert) UpdateProvider() *AuditDrainUpsert {
+	u.SetExcluded(auditdrain.FieldProvider)
+	return u
+}
+
+// SetEndpoint sets the "endpoint" field.
+func (u *AuditDrainUpsert) SetEndpoint(v string) *AuditDrainUpsert {
+	u.Set(auditdrain.FieldEndpoint, v)
+	return u
+}
+
+// UpdateEndpoint sets the "endpoint" field to the value that was provided on create.
+func (u *AuditDrainUpsert) UpdateEndpoint() *AuditDrainUpsert {
+	u.SetExcluded(auditdrain.FieldEndpoint)
+	return u
+}
+
+// SetEncryptedSigningSecret sets the "encrypted_signing_secret" field.
+func (u *AuditDrainUpsert) SetEncryptedSigningSecret(v string) *AuditDrainUpsert {
+	u.Set(auditdrain.FieldEncryptedSigningSecret, v)
+	return u
+}
+
+// UpdateEncryptedSigningSecret sets the "encrypted_signing_secret" field to the value that was provided on create.
+func (u *AuditDrainUpsert) UpdateEncryptedSigningSecret() *AuditDrainUpsert {
+	u.SetExcluded(auditdrain.FieldEncryptedSigningSecret)
+	return u
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *AuditDrainUpsert) SetUpdatedAt(v time.Time) *AuditDrainUpsert {
+	u.Set(auditdrain.FieldUpdatedAt, v)
+	return u
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *AuditDrainUpsert) UpdateUpdatedAt() *AuditDrainUpsert {
+	u.SetExcluded(auditdrain.FieldUpdatedAt)
+	return u
+}
+
+// UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
+// Using this option is equivalent to using:
+//
+//	client.AuditDrain.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(auditdrain.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *AuditDrainUpsertOne) UpdateNewValues() *AuditDrainUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		if _, exists := u.create.mutation.ID(); exists {
+			s.SetIgnore(auditdrain.FieldID)
+		}
+		if _, exists := u.create.mutation.OrganizationID(); exists {
+			s.SetIgnore(auditdrain.FieldOrganizationID)
+		}
+		if _, exists := u.create.mutation.CreatedAt(); exists {
+			s.SetIgnore(auditdrain.FieldCreatedAt)
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.AuditDrain.Create().
+//	    OnConflict(sql.ResolveWithIgnore()).
+//	    Exec(ctx)
+func (u *AuditDrainUpsertOne) Ignore() *AuditDrainUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *AuditDrainUpsertOne) DoNothing() *AuditDrainUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the AuditDrainCreate.OnConflict
+// documentation for more info.
+func (u *AuditDrainUpsertOne) Update(set func(*AuditDrainUpsert)) *AuditDrainUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&AuditDrainUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetEnabled sets the "enabled" field.
+func (u *AuditDrainUpsertOne) SetEnabled(v bool) *AuditDrainUpsertOne {
+	return u.Update(func(s *AuditDrainUpsert) {
+		s.SetEnabled(v)
+	})
+}
+
+// UpdateEnabled sets the "enabled" field to the value that was provided on create.
+func (u *AuditDrainUpsertOne) UpdateEnabled() *AuditDrainUpsertOne {
+	return u.Update(func(s *AuditDrainUpsert) {
+		s.UpdateEnabled()
+	})
+}
+
+// SetName sets the "name" field.
+func (u *AuditDrainUpsertOne) SetName(v string) *AuditDrainUpsertOne {
+	return u.Update(func(s *AuditDrainUpsert) {
+		s.SetName(v)
+	})
+}
+
+// UpdateName sets the "name" field to the value that was provided on create.
+func (u *AuditDrainUpsertOne) UpdateName() *AuditDrainUpsertOne {
+	return u.Update(func(s *AuditDrainUpsert) {
+		s.UpdateName()
+	})
+}
+
+// SetProvider sets the "provider" field.
+func (u *AuditDrainUpsertOne) SetProvider(v auditdrain.Provider) *AuditDrainUpsertOne {
+	return u.Update(func(s *AuditDrainUpsert) {
+		s.SetProvider(v)
+	})
+}
+
+// UpdateProvider sets the "provider" field to the value that was provided on create.
+func (u *AuditDrainUpsertOne) UpdateProvider() *AuditDrainUpsertOne {
+	return u.Update(func(s *AuditDrainUpsert) {
+		s.UpdateProvider()
+	})
+}
+
+// SetEndpoint sets the "endpoint" field.
+func (u *AuditDrainUpsertOne) SetEndpoint(v string) *AuditDrainUpsertOne {
+	return u.Update(func(s *AuditDrainUpsert) {
+		s.SetEndpoint(v)
+	})
+}
+
+// UpdateEndpoint sets the "endpoint" field to the value that was provided on create.
+func (u *AuditDrainUpsertOne) UpdateEndpoint() *AuditDrainUpsertOne {
+	return u.Update(func(s *AuditDrainUpsert) {
+		s.UpdateEndpoint()
+	})
+}
+
+// SetEncryptedSigningSecret sets the "encrypted_signing_secret" field.
+func (u *AuditDrainUpsertOne) SetEncryptedSigningSecret(v string) *AuditDrainUpsertOne {
+	return u.Update(func(s *AuditDrainUpsert) {
+		s.SetEncryptedSigningSecret(v)
+	})
+}
+
+// UpdateEncryptedSigningSecret sets the "encrypted_signing_secret" field to the value that was provided on create.
+func (u *AuditDrainUpsertOne) UpdateEncryptedSigningSecret() *AuditDrainUpsertOne {
+	return u.Update(func(s *AuditDrainUpsert) {
+		s.UpdateEncryptedSigningSecret()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *AuditDrainUpsertOne) SetUpdatedAt(v time.Time) *AuditDrainUpsertOne {
+	return u.Update(func(s *AuditDrainUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *AuditDrainUpsertOne) UpdateUpdatedAt() *AuditDrainUpsertOne {
+	return u.Update(func(s *AuditDrainUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *AuditDrainUpsertOne) Exec(ctx context.Context) error {
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for AuditDrainCreate.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *AuditDrainUpsertOne) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// Exec executes the UPSERT query and returns the inserted/updated ID.
+func (u *AuditDrainUpsertOne) ID(ctx context.Context) (id string, err error) {
+	if u.create.driver.Dialect() == dialect.MySQL {
+		// In case of "ON CONFLICT", there is no way to get back non-numeric ID
+		// fields from the database since MySQL does not support the RETURNING clause.
+		return id, errors.New("ent: AuditDrainUpsertOne.ID is not supported by MySQL driver. Use AuditDrainUpsertOne.Exec instead")
+	}
+	node, err := u.create.Save(ctx)
+	if err != nil {
+		return id, err
+	}
+	return node.ID, nil
+}
+
+// IDX is like ID, but panics if an error occurs.
+func (u *AuditDrainUpsertOne) IDX(ctx context.Context) string {
+	id, err := u.ID(ctx)
+	if err != nil {
+		panic(err)
+	}
+	return id
 }
 
 // AuditDrainCreateBulk is the builder for creating many AuditDrain entities in bulk.
@@ -265,6 +607,7 @@ type AuditDrainCreateBulk struct {
 	config
 	err      error
 	builders []*AuditDrainCreate
+	conflict []sql.ConflictOption
 }
 
 // Save creates the AuditDrain entities in the database.
@@ -294,6 +637,7 @@ func (_c *AuditDrainCreateBulk) Save(ctx context.Context) ([]*AuditDrain, error)
 					_, err = mutators[i+1].Mutate(root, _c.builders[i+1].mutation)
 				} else {
 					spec := &sqlgraph.BatchCreateSpec{Nodes: specs}
+					spec.OnConflict = _c.conflict
 					// Invoke the actual operation on the latest mutation in the chain.
 					if err = sqlgraph.BatchCreate(ctx, _c.driver, spec); err != nil {
 						if sqlgraph.IsConstraintError(err) {
@@ -340,6 +684,210 @@ func (_c *AuditDrainCreateBulk) Exec(ctx context.Context) error {
 // ExecX is like Exec, but panics if an error occurs.
 func (_c *AuditDrainCreateBulk) ExecX(ctx context.Context) {
 	if err := _c.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.AuditDrain.CreateBulk(builders...).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.AuditDrainUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *AuditDrainCreateBulk) OnConflict(opts ...sql.ConflictOption) *AuditDrainUpsertBulk {
+	_c.conflict = opts
+	return &AuditDrainUpsertBulk{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.AuditDrain.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *AuditDrainCreateBulk) OnConflictColumns(columns ...string) *AuditDrainUpsertBulk {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &AuditDrainUpsertBulk{
+		create: _c,
+	}
+}
+
+// AuditDrainUpsertBulk is the builder for "upsert"-ing
+// a bulk of AuditDrain nodes.
+type AuditDrainUpsertBulk struct {
+	create *AuditDrainCreateBulk
+}
+
+// UpdateNewValues updates the mutable fields using the new values that
+// were set on create. Using this option is equivalent to using:
+//
+//	client.AuditDrain.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(auditdrain.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *AuditDrainUpsertBulk) UpdateNewValues() *AuditDrainUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		for _, b := range u.create.builders {
+			if _, exists := b.mutation.ID(); exists {
+				s.SetIgnore(auditdrain.FieldID)
+			}
+			if _, exists := b.mutation.OrganizationID(); exists {
+				s.SetIgnore(auditdrain.FieldOrganizationID)
+			}
+			if _, exists := b.mutation.CreatedAt(); exists {
+				s.SetIgnore(auditdrain.FieldCreatedAt)
+			}
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.AuditDrain.Create().
+//		OnConflict(sql.ResolveWithIgnore()).
+//		Exec(ctx)
+func (u *AuditDrainUpsertBulk) Ignore() *AuditDrainUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *AuditDrainUpsertBulk) DoNothing() *AuditDrainUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the AuditDrainCreateBulk.OnConflict
+// documentation for more info.
+func (u *AuditDrainUpsertBulk) Update(set func(*AuditDrainUpsert)) *AuditDrainUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&AuditDrainUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetEnabled sets the "enabled" field.
+func (u *AuditDrainUpsertBulk) SetEnabled(v bool) *AuditDrainUpsertBulk {
+	return u.Update(func(s *AuditDrainUpsert) {
+		s.SetEnabled(v)
+	})
+}
+
+// UpdateEnabled sets the "enabled" field to the value that was provided on create.
+func (u *AuditDrainUpsertBulk) UpdateEnabled() *AuditDrainUpsertBulk {
+	return u.Update(func(s *AuditDrainUpsert) {
+		s.UpdateEnabled()
+	})
+}
+
+// SetName sets the "name" field.
+func (u *AuditDrainUpsertBulk) SetName(v string) *AuditDrainUpsertBulk {
+	return u.Update(func(s *AuditDrainUpsert) {
+		s.SetName(v)
+	})
+}
+
+// UpdateName sets the "name" field to the value that was provided on create.
+func (u *AuditDrainUpsertBulk) UpdateName() *AuditDrainUpsertBulk {
+	return u.Update(func(s *AuditDrainUpsert) {
+		s.UpdateName()
+	})
+}
+
+// SetProvider sets the "provider" field.
+func (u *AuditDrainUpsertBulk) SetProvider(v auditdrain.Provider) *AuditDrainUpsertBulk {
+	return u.Update(func(s *AuditDrainUpsert) {
+		s.SetProvider(v)
+	})
+}
+
+// UpdateProvider sets the "provider" field to the value that was provided on create.
+func (u *AuditDrainUpsertBulk) UpdateProvider() *AuditDrainUpsertBulk {
+	return u.Update(func(s *AuditDrainUpsert) {
+		s.UpdateProvider()
+	})
+}
+
+// SetEndpoint sets the "endpoint" field.
+func (u *AuditDrainUpsertBulk) SetEndpoint(v string) *AuditDrainUpsertBulk {
+	return u.Update(func(s *AuditDrainUpsert) {
+		s.SetEndpoint(v)
+	})
+}
+
+// UpdateEndpoint sets the "endpoint" field to the value that was provided on create.
+func (u *AuditDrainUpsertBulk) UpdateEndpoint() *AuditDrainUpsertBulk {
+	return u.Update(func(s *AuditDrainUpsert) {
+		s.UpdateEndpoint()
+	})
+}
+
+// SetEncryptedSigningSecret sets the "encrypted_signing_secret" field.
+func (u *AuditDrainUpsertBulk) SetEncryptedSigningSecret(v string) *AuditDrainUpsertBulk {
+	return u.Update(func(s *AuditDrainUpsert) {
+		s.SetEncryptedSigningSecret(v)
+	})
+}
+
+// UpdateEncryptedSigningSecret sets the "encrypted_signing_secret" field to the value that was provided on create.
+func (u *AuditDrainUpsertBulk) UpdateEncryptedSigningSecret() *AuditDrainUpsertBulk {
+	return u.Update(func(s *AuditDrainUpsert) {
+		s.UpdateEncryptedSigningSecret()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *AuditDrainUpsertBulk) SetUpdatedAt(v time.Time) *AuditDrainUpsertBulk {
+	return u.Update(func(s *AuditDrainUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *AuditDrainUpsertBulk) UpdateUpdatedAt() *AuditDrainUpsertBulk {
+	return u.Update(func(s *AuditDrainUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *AuditDrainUpsertBulk) Exec(ctx context.Context) error {
+	if u.create.err != nil {
+		return u.create.err
+	}
+	for i, b := range u.create.builders {
+		if len(b.conflict) != 0 {
+			return fmt.Errorf("ent: OnConflict was set for builder %d. Set it on the AuditDrainCreateBulk instead", i)
+		}
+	}
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for AuditDrainCreateBulk.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *AuditDrainUpsertBulk) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
 		panic(err)
 	}
 }

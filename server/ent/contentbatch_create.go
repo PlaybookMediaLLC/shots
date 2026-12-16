@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"time"
 
+	"entgo.io/ent/dialect"
+	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/contentbatch"
@@ -18,6 +20,7 @@ type ContentBatchCreate struct {
 	config
 	mutation *ContentBatchMutation
 	hooks    []Hook
+	conflict []sql.ConflictOption
 }
 
 // SetOrganizationID sets the "organization_id" field.
@@ -107,7 +110,9 @@ func (_c *ContentBatchCreate) Mutation() *ContentBatchMutation {
 
 // Save creates the ContentBatch in the database.
 func (_c *ContentBatchCreate) Save(ctx context.Context) (*ContentBatch, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -134,15 +139,22 @@ func (_c *ContentBatchCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *ContentBatchCreate) defaults() {
+func (_c *ContentBatchCreate) defaults() error {
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if contentbatch.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized contentbatch.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := contentbatch.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
 	if _, ok := _c.mutation.UpdatedAt(); !ok {
+		if contentbatch.DefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized contentbatch.DefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := contentbatch.DefaultUpdatedAt()
 		_c.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -193,6 +205,7 @@ func (_c *ContentBatchCreate) createSpec() (*ContentBatch, *sqlgraph.CreateSpec)
 		_node = &ContentBatch{config: _c.config}
 		_spec = sqlgraph.NewCreateSpec(contentbatch.Table, sqlgraph.NewFieldSpec(contentbatch.FieldID, field.TypeString))
 	)
+	_spec.OnConflict = _c.conflict
 	if id, ok := _c.mutation.ID(); ok {
 		_node.ID = id
 		_spec.ID.Value = id
@@ -228,11 +241,250 @@ func (_c *ContentBatchCreate) createSpec() (*ContentBatch, *sqlgraph.CreateSpec)
 	return _node, _spec
 }
 
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.ContentBatch.Create().
+//		SetOrganizationID(v).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.ContentBatchUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *ContentBatchCreate) OnConflict(opts ...sql.ConflictOption) *ContentBatchUpsertOne {
+	_c.conflict = opts
+	return &ContentBatchUpsertOne{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.ContentBatch.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *ContentBatchCreate) OnConflictColumns(columns ...string) *ContentBatchUpsertOne {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &ContentBatchUpsertOne{
+		create: _c,
+	}
+}
+
+type (
+	// ContentBatchUpsertOne is the builder for "upsert"-ing
+	//  one ContentBatch node.
+	ContentBatchUpsertOne struct {
+		create *ContentBatchCreate
+	}
+
+	// ContentBatchUpsert is the "OnConflict" setter.
+	ContentBatchUpsert struct {
+		*sql.UpdateSet
+	}
+)
+
+// SetTitle sets the "title" field.
+func (u *ContentBatchUpsert) SetTitle(v string) *ContentBatchUpsert {
+	u.Set(contentbatch.FieldTitle, v)
+	return u
+}
+
+// UpdateTitle sets the "title" field to the value that was provided on create.
+func (u *ContentBatchUpsert) UpdateTitle() *ContentBatchUpsert {
+	u.SetExcluded(contentbatch.FieldTitle)
+	return u
+}
+
+// SetArchivedAt sets the "archived_at" field.
+func (u *ContentBatchUpsert) SetArchivedAt(v time.Time) *ContentBatchUpsert {
+	u.Set(contentbatch.FieldArchivedAt, v)
+	return u
+}
+
+// UpdateArchivedAt sets the "archived_at" field to the value that was provided on create.
+func (u *ContentBatchUpsert) UpdateArchivedAt() *ContentBatchUpsert {
+	u.SetExcluded(contentbatch.FieldArchivedAt)
+	return u
+}
+
+// ClearArchivedAt clears the value of the "archived_at" field.
+func (u *ContentBatchUpsert) ClearArchivedAt() *ContentBatchUpsert {
+	u.SetNull(contentbatch.FieldArchivedAt)
+	return u
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *ContentBatchUpsert) SetUpdatedAt(v time.Time) *ContentBatchUpsert {
+	u.Set(contentbatch.FieldUpdatedAt, v)
+	return u
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *ContentBatchUpsert) UpdateUpdatedAt() *ContentBatchUpsert {
+	u.SetExcluded(contentbatch.FieldUpdatedAt)
+	return u
+}
+
+// UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
+// Using this option is equivalent to using:
+//
+//	client.ContentBatch.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(contentbatch.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *ContentBatchUpsertOne) UpdateNewValues() *ContentBatchUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		if _, exists := u.create.mutation.ID(); exists {
+			s.SetIgnore(contentbatch.FieldID)
+		}
+		if _, exists := u.create.mutation.OrganizationID(); exists {
+			s.SetIgnore(contentbatch.FieldOrganizationID)
+		}
+		if _, exists := u.create.mutation.SocialSetID(); exists {
+			s.SetIgnore(contentbatch.FieldSocialSetID)
+		}
+		if _, exists := u.create.mutation.CreatedByUserID(); exists {
+			s.SetIgnore(contentbatch.FieldCreatedByUserID)
+		}
+		if _, exists := u.create.mutation.CreatedAt(); exists {
+			s.SetIgnore(contentbatch.FieldCreatedAt)
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.ContentBatch.Create().
+//	    OnConflict(sql.ResolveWithIgnore()).
+//	    Exec(ctx)
+func (u *ContentBatchUpsertOne) Ignore() *ContentBatchUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *ContentBatchUpsertOne) DoNothing() *ContentBatchUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the ContentBatchCreate.OnConflict
+// documentation for more info.
+func (u *ContentBatchUpsertOne) Update(set func(*ContentBatchUpsert)) *ContentBatchUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&ContentBatchUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetTitle sets the "title" field.
+func (u *ContentBatchUpsertOne) SetTitle(v string) *ContentBatchUpsertOne {
+	return u.Update(func(s *ContentBatchUpsert) {
+		s.SetTitle(v)
+	})
+}
+
+// UpdateTitle sets the "title" field to the value that was provided on create.
+func (u *ContentBatchUpsertOne) UpdateTitle() *ContentBatchUpsertOne {
+	return u.Update(func(s *ContentBatchUpsert) {
+		s.UpdateTitle()
+	})
+}
+
+// SetArchivedAt sets the "archived_at" field.
+func (u *ContentBatchUpsertOne) SetArchivedAt(v time.Time) *ContentBatchUpsertOne {
+	return u.Update(func(s *ContentBatchUpsert) {
+		s.SetArchivedAt(v)
+	})
+}
+
+// UpdateArchivedAt sets the "archived_at" field to the value that was provided on create.
+func (u *ContentBatchUpsertOne) UpdateArchivedAt() *ContentBatchUpsertOne {
+	return u.Update(func(s *ContentBatchUpsert) {
+		s.UpdateArchivedAt()
+	})
+}
+
+// ClearArchivedAt clears the value of the "archived_at" field.
+func (u *ContentBatchUpsertOne) ClearArchivedAt() *ContentBatchUpsertOne {
+	return u.Update(func(s *ContentBatchUpsert) {
+		s.ClearArchivedAt()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *ContentBatchUpsertOne) SetUpdatedAt(v time.Time) *ContentBatchUpsertOne {
+	return u.Update(func(s *ContentBatchUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *ContentBatchUpsertOne) UpdateUpdatedAt() *ContentBatchUpsertOne {
+	return u.Update(func(s *ContentBatchUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *ContentBatchUpsertOne) Exec(ctx context.Context) error {
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for ContentBatchCreate.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *ContentBatchUpsertOne) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// Exec executes the UPSERT query and returns the inserted/updated ID.
+func (u *ContentBatchUpsertOne) ID(ctx context.Context) (id string, err error) {
+	if u.create.driver.Dialect() == dialect.MySQL {
+		// In case of "ON CONFLICT", there is no way to get back non-numeric ID
+		// fields from the database since MySQL does not support the RETURNING clause.
+		return id, errors.New("ent: ContentBatchUpsertOne.ID is not supported by MySQL driver. Use ContentBatchUpsertOne.Exec instead")
+	}
+	node, err := u.create.Save(ctx)
+	if err != nil {
+		return id, err
+	}
+	return node.ID, nil
+}
+
+// IDX is like ID, but panics if an error occurs.
+func (u *ContentBatchUpsertOne) IDX(ctx context.Context) string {
+	id, err := u.ID(ctx)
+	if err != nil {
+		panic(err)
+	}
+	return id
+}
+
 // ContentBatchCreateBulk is the builder for creating many ContentBatch entities in bulk.
 type ContentBatchCreateBulk struct {
 	config
 	err      error
 	builders []*ContentBatchCreate
+	conflict []sql.ConflictOption
 }
 
 // Save creates the ContentBatch entities in the database.
@@ -262,6 +514,7 @@ func (_c *ContentBatchCreateBulk) Save(ctx context.Context) ([]*ContentBatch, er
 					_, err = mutators[i+1].Mutate(root, _c.builders[i+1].mutation)
 				} else {
 					spec := &sqlgraph.BatchCreateSpec{Nodes: specs}
+					spec.OnConflict = _c.conflict
 					// Invoke the actual operation on the latest mutation in the chain.
 					if err = sqlgraph.BatchCreate(ctx, _c.driver, spec); err != nil {
 						if sqlgraph.IsConstraintError(err) {
@@ -308,6 +561,181 @@ func (_c *ContentBatchCreateBulk) Exec(ctx context.Context) error {
 // ExecX is like Exec, but panics if an error occurs.
 func (_c *ContentBatchCreateBulk) ExecX(ctx context.Context) {
 	if err := _c.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.ContentBatch.CreateBulk(builders...).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.ContentBatchUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *ContentBatchCreateBulk) OnConflict(opts ...sql.ConflictOption) *ContentBatchUpsertBulk {
+	_c.conflict = opts
+	return &ContentBatchUpsertBulk{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.ContentBatch.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *ContentBatchCreateBulk) OnConflictColumns(columns ...string) *ContentBatchUpsertBulk {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &ContentBatchUpsertBulk{
+		create: _c,
+	}
+}
+
+// ContentBatchUpsertBulk is the builder for "upsert"-ing
+// a bulk of ContentBatch nodes.
+type ContentBatchUpsertBulk struct {
+	create *ContentBatchCreateBulk
+}
+
+// UpdateNewValues updates the mutable fields using the new values that
+// were set on create. Using this option is equivalent to using:
+//
+//	client.ContentBatch.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(contentbatch.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *ContentBatchUpsertBulk) UpdateNewValues() *ContentBatchUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		for _, b := range u.create.builders {
+			if _, exists := b.mutation.ID(); exists {
+				s.SetIgnore(contentbatch.FieldID)
+			}
+			if _, exists := b.mutation.OrganizationID(); exists {
+				s.SetIgnore(contentbatch.FieldOrganizationID)
+			}
+			if _, exists := b.mutation.SocialSetID(); exists {
+				s.SetIgnore(contentbatch.FieldSocialSetID)
+			}
+			if _, exists := b.mutation.CreatedByUserID(); exists {
+				s.SetIgnore(contentbatch.FieldCreatedByUserID)
+			}
+			if _, exists := b.mutation.CreatedAt(); exists {
+				s.SetIgnore(contentbatch.FieldCreatedAt)
+			}
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.ContentBatch.Create().
+//		OnConflict(sql.ResolveWithIgnore()).
+//		Exec(ctx)
+func (u *ContentBatchUpsertBulk) Ignore() *ContentBatchUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *ContentBatchUpsertBulk) DoNothing() *ContentBatchUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the ContentBatchCreateBulk.OnConflict
+// documentation for more info.
+func (u *ContentBatchUpsertBulk) Update(set func(*ContentBatchUpsert)) *ContentBatchUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&ContentBatchUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetTitle sets the "title" field.
+func (u *ContentBatchUpsertBulk) SetTitle(v string) *ContentBatchUpsertBulk {
+	return u.Update(func(s *ContentBatchUpsert) {
+		s.SetTitle(v)
+	})
+}
+
+// UpdateTitle sets the "title" field to the value that was provided on create.
+func (u *ContentBatchUpsertBulk) UpdateTitle() *ContentBatchUpsertBulk {
+	return u.Update(func(s *ContentBatchUpsert) {
+		s.UpdateTitle()
+	})
+}
+
+// SetArchivedAt sets the "archived_at" field.
+func (u *ContentBatchUpsertBulk) SetArchivedAt(v time.Time) *ContentBatchUpsertBulk {
+	return u.Update(func(s *ContentBatchUpsert) {
+		s.SetArchivedAt(v)
+	})
+}
+
+// UpdateArchivedAt sets the "archived_at" field to the value that was provided on create.
+func (u *ContentBatchUpsertBulk) UpdateArchivedAt() *ContentBatchUpsertBulk {
+	return u.Update(func(s *ContentBatchUpsert) {
+		s.UpdateArchivedAt()
+	})
+}
+
+// ClearArchivedAt clears the value of the "archived_at" field.
+func (u *ContentBatchUpsertBulk) ClearArchivedAt() *ContentBatchUpsertBulk {
+	return u.Update(func(s *ContentBatchUpsert) {
+		s.ClearArchivedAt()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *ContentBatchUpsertBulk) SetUpdatedAt(v time.Time) *ContentBatchUpsertBulk {
+	return u.Update(func(s *ContentBatchUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *ContentBatchUpsertBulk) UpdateUpdatedAt() *ContentBatchUpsertBulk {
+	return u.Update(func(s *ContentBatchUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *ContentBatchUpsertBulk) Exec(ctx context.Context) error {
+	if u.create.err != nil {
+		return u.create.err
+	}
+	for i, b := range u.create.builders {
+		if len(b.conflict) != 0 {
+			return fmt.Errorf("ent: OnConflict was set for builder %d. Set it on the ContentBatchCreateBulk instead", i)
+		}
+	}
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for ContentBatchCreateBulk.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *ContentBatchUpsertBulk) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
 		panic(err)
 	}
 }

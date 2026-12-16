@@ -2,7 +2,7 @@
 
 import { headers } from 'next/headers'
 import { redirect } from 'next/navigation'
-import { requireActiveOrganizationPermission } from '@/lib/auth/access'
+import { requireOrganizationPermission } from '@/lib/auth/access'
 import {
   agentConsentFormSchema,
   approveAgentAuthorization,
@@ -20,7 +20,11 @@ function readForm(formData: FormData) {
 /** Approve: the backend issues the code, then the browser returns to the agent. */
 export async function approveAgentConnection(formData: FormData): Promise<void> {
   const form = readForm(formData)
-  const access = await requireActiveOrganizationPermission(await headers(), 'brand:manage')
+  const access = await requireOrganizationPermission(
+    await headers(),
+    form.organizationId,
+    'brand:manage'
+  )
   const { code, redirectUri } = await approveAgentAuthorization(access, form)
   redirect(oauthRedirect(redirectUri, { code, state: form.state }))
 }
@@ -28,7 +32,11 @@ export async function approveAgentConnection(formData: FormData): Promise<void> 
 /** Deny: only a redirect the backend validated receives the refusal. */
 export async function denyAgentConnection(formData: FormData): Promise<void> {
   const form = readForm(formData)
-  const access = await requireActiveOrganizationPermission(await headers(), 'brand:manage')
+  const access = await requireOrganizationPermission(
+    await headers(),
+    form.organizationId,
+    'brand:manage'
+  )
   const consent = await previewAgentAuthorization(access, form)
   redirect(oauthRedirect(consent.redirectUri, { error: 'access_denied', state: form.state }))
 }

@@ -6,7 +6,7 @@ import { accessAllows } from '@/lib/auth/permissions'
 import { listSocialSets } from '@/lib/tenant/write'
 import { requireDraftsPageAccess } from '../../drafts/page-access'
 
-export const metadata: Metadata = { title: 'Weekly Digest · Publish' }
+export const metadata: Metadata = { title: 'Weekly digest · Publish' }
 
 /** Publish -> Weekly Digest: 5-minute weekly proof-of-work review cycle and content pillars. */
 export default async function WeeklyDigestPage({

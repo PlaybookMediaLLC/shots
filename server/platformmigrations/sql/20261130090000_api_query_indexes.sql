@@ -1,4 +1,5 @@
 -- +migrate no-transaction
+-- atlas:txmode none
 -- Indexes for API queries that scanned a whole workspace or table, found by
 -- EXPLAIN ANALYZE against production-sized data.
 

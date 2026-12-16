@@ -85,6 +85,7 @@ import { zoneLabel } from '@/lib/time-zones'
 import {
   brandDaySlots,
   calendarDays,
+  calendarSourceCounts,
   itemDay,
   occurrence,
   planPreferencesSchema,
@@ -97,6 +98,7 @@ import {
   visibleDayItems,
   visibleItems,
   weekCardLayout,
+  type CalendarSourceFilter,
   type PlanItem,
   type PlanPreferences,
 } from '@/lib/plan/calendar'
@@ -206,8 +208,11 @@ function DayList({ children, ids }: { children: React.ReactNode; ids: string }) 
           onClick={() => {
             const element = list.current
             if (!element) return
-            // Focus moves to the first revealed card: this button goes once nothing is below.
-            belowFold(element)[0]?.focus({ preventScroll: true })
+            // Focus moves to the first revealed card button: this button goes once nothing is below.
+            const first = belowFold(element)[0]
+            ;(first?.querySelector<HTMLElement>('button, a[href]') ?? first)?.focus({
+              preventScroll: true,
+            })
             element.scrollBy({
               behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches
                 ? 'auto'
@@ -393,6 +398,7 @@ export function PlanWorkspace({
             postId: p.id,
             draftId: p.draftId,
             campaignId: p.campaignId,
+            campaignTitle: p.campaignTitle,
             version: p.version,
             calendarVersion: p.calendarVersion,
             setId: p.socialSetId ?? '',
@@ -596,67 +602,98 @@ export function PlanWorkspace({
       toast.error((e as Error).message)
     }
   }
-  const card = (item: PlanItem, weekly = false) => (
-    <Button
-      key={item.id}
-      size={null}
-      type="button"
-      variant="custom"
-      data-testid={item.status === 'Planned' ? 'calendar-planned' : 'calendar-post'}
-      aria-label={`${item.status}: ${item.text || item.title}, ${sets.find((s) => s.id === item.setId)?.name ?? 'Account'}, ${platformLabel(item.platform)}`}
-      draggable={
-        !busy &&
-        !item.campaignId &&
-        (item.status === 'Planned'
-          ? canEdit
-          : ['Scheduled', 'Overdue'].includes(item.status) && canPublish)
-      }
-      onDragStart={(e) => {
-        e.dataTransfer.setData(DRAG, item.id)
-        e.dataTransfer.effectAllowed = 'move'
-      }}
-      onDragOver={(e) => {
-        if (e.dataTransfer.types.includes(DRAG)) e.preventDefault()
-      }}
-      onDrop={(e) => drop(e, itemDay(item), undefined, item)}
-      onClick={() =>
-        item.campaignId ? router.push(`/campaigns/${item.campaignId}`) : setDetail(item)
-      }
-      className={`block h-auto w-full min-w-0 rounded-lg border p-1.5 text-left text-xs font-normal whitespace-normal shadow-sm ${weekly ? 'h-full overflow-hidden' : ''} ${item.status === 'Planned' ? 'border-dashed border-violet-400' : item.status === 'Published' ? 'border-emerald-500' : item.status === 'Failed' ? 'border-red-500' : item.status === 'Needs check' || item.status === 'Overdue' ? 'border-amber-500' : 'border-sky-500'} bg-background`}
-    >
-      {/* One line while they fit, so the post text keeps its room in a fixed-height week
-          card; in a narrow column they wrap, and neither the time nor the status is cut. */}
-      <span className="flex flex-wrap items-center gap-x-1.5 text-muted-foreground">
-        <span>{when(item.at, item.zone, CARD_TIME)}</span>
-        <StatusWord status={item.status} />
-      </span>
-      {item.publishAt && new Date(item.publishAt).getTime() !== new Date(item.at).getTime() ? (
-        <span className="block text-muted-foreground" data-testid="calendar-publish-at">
-          publishes{' '}
-          {when(item.publishAt, item.zone, {
-            hour: 'numeric',
-            minute: '2-digit',
-            second: '2-digit',
-          })}
-        </span>
-      ) : null}
-      <strong className={weekly ? 'block truncate' : 'line-clamp-2 break-words'}>
-        {sets.find((s) => s.id === item.setId)?.name ?? 'Account'}{' '}
-        {prefs.platforms ? `· ${platformLabel(item.platform)}` : ''}
-      </strong>
-      <span className={prefs.density === 'compact' ? 'line-clamp-1' : 'line-clamp-3'}>
-        {item.text || item.title || 'Untitled draft'}
-      </span>
-      {prefs.tags && item.tagIds.length > 0 ? (
-        <span className="block truncate text-muted-foreground">
-          {item.tagIds
-            .map((id) => tags.find((t) => t.id === id)?.name)
-            .filter(Boolean)
-            .join(' · ')}
-        </span>
-      ) : null}
-    </Button>
-  )
+  const card = (item: PlanItem, weekly = false) => {
+    const isCampaign = Boolean(item.campaignId)
+    const borderTone = isCampaign
+      ? 'border-indigo-500/70 bg-indigo-500/[0.04]'
+      : item.status === 'Planned'
+        ? 'border-dashed border-violet-400 bg-background'
+        : item.status === 'Published'
+          ? 'border-emerald-500 bg-background'
+          : item.status === 'Failed'
+            ? 'border-red-500 bg-background'
+            : item.status === 'Needs check' || item.status === 'Overdue'
+              ? 'border-amber-500 bg-background'
+              : 'border-sky-500 bg-background'
+    return (
+      <div
+        key={item.id}
+        className={`min-w-0 rounded-lg border shadow-sm ${weekly ? 'flex h-full flex-col overflow-hidden' : ''} ${borderTone}`}
+      >
+        <Button
+          size={null}
+          type="button"
+          variant="custom"
+          data-testid={item.status === 'Planned' ? 'calendar-planned' : 'calendar-post'}
+          aria-label={`${item.status}: ${item.text || item.title}, ${sets.find((s) => s.id === item.setId)?.name ?? 'Account'}, ${platformLabel(item.platform)}`}
+          draggable={
+            !busy &&
+            !item.campaignId &&
+            (item.status === 'Planned'
+              ? canEdit
+              : ['Scheduled', 'Overdue'].includes(item.status) && canPublish)
+          }
+          onDragStart={(e) => {
+            e.dataTransfer.setData(DRAG, item.id)
+            e.dataTransfer.effectAllowed = 'move'
+          }}
+          onDragOver={(e) => {
+            if (e.dataTransfer.types.includes(DRAG)) e.preventDefault()
+          }}
+          onDrop={(e) => drop(e, itemDay(item), undefined, item)}
+          onClick={() =>
+            item.campaignId ? router.push(`/campaigns/${item.campaignId}`) : setDetail(item)
+          }
+          className={`block h-auto w-full min-w-0 p-1.5 text-left text-xs font-normal whitespace-normal ${weekly ? 'min-h-0 flex-1 overflow-hidden' : ''}`}
+        >
+          {/* One line while they fit, so the post text keeps its room in a fixed-height week
+              card; in a narrow column they wrap, and neither the time nor the status is cut. */}
+          <span className="flex flex-wrap items-center gap-x-1.5 text-muted-foreground">
+            <span>{when(item.at, item.zone, CARD_TIME)}</span>
+            <StatusWord status={item.status} />
+          </span>
+          {item.publishAt && new Date(item.publishAt).getTime() !== new Date(item.at).getTime() ? (
+            <span className="block text-muted-foreground" data-testid="calendar-publish-at">
+              publishes{' '}
+              {when(item.publishAt, item.zone, {
+                hour: 'numeric',
+                minute: '2-digit',
+                second: '2-digit',
+              })}
+            </span>
+          ) : null}
+          <strong className={weekly ? 'block truncate' : 'line-clamp-2 break-words'}>
+            {sets.find((s) => s.id === item.setId)?.name ?? 'Account'}{' '}
+            {prefs.platforms ? `· ${platformLabel(item.platform)}` : ''}
+          </strong>
+          <span className={prefs.density === 'compact' ? 'line-clamp-1' : 'line-clamp-3'}>
+            {item.text || item.title || 'Untitled draft'}
+          </span>
+          {prefs.tags && item.tagIds.length > 0 ? (
+            <span className="block truncate text-muted-foreground">
+              {item.tagIds
+                .map((id) => tags.find((t) => t.id === id)?.name)
+                .filter(Boolean)
+                .join(' · ')}
+            </span>
+          ) : null}
+        </Button>
+        {item.campaignId ? (
+          <div className="border-t border-indigo-500/20 px-1.5 py-1">
+            <Link
+              className="inline-flex max-w-full items-center gap-1 rounded bg-indigo-500/12 px-1.5 py-0.5 text-[0.6875rem] font-medium text-indigo-700 hover:underline dark:text-indigo-300"
+              data-testid="calendar-campaign-link"
+              href={`/campaigns/${item.campaignId}`}
+            >
+              <span className="truncate">
+                Campaign{item.campaignTitle ? ` · ${item.campaignTitle}` : ''} →
+              </span>
+            </Link>
+          </div>
+        ) : null}
+      </div>
+    )
+  }
   const dayCards = (day: string) => {
     const onDay = shown.filter((i) => itemDay(i) === day)
     const capped = prefs.view === 'month' && !prefs.showAll
@@ -905,6 +942,51 @@ export function PlanWorkspace({
                   : `${readable(days[0])} – ${readable(days.at(-1)!)}`}
               </span>
             </h1>
+            {(() => {
+              const counts = calendarSourceCounts(
+                items.filter((item) => days.includes(itemDay(item)))
+              )
+              const options: { id: CalendarSourceFilter; label: string; count: number }[] = [
+                { id: 'all', label: 'All', count: counts.all },
+                { id: 'freeform', label: 'Freeform', count: counts.freeform },
+                { id: 'campaigns', label: 'Campaigns', count: counts.campaigns },
+              ]
+              return (
+                <div
+                  aria-label="Post source"
+                  className="inline-flex items-center rounded-lg border border-border bg-muted/40 p-0.5"
+                  data-testid="calendar-source-filter"
+                  role="group"
+                >
+                  {options.map((option) => {
+                    const active = prefs.source === option.id
+                    return (
+                      <Button
+                        aria-pressed={active}
+                        className={`h-7 rounded-md px-2.5 text-xs font-medium transition-colors ${
+                          active
+                            ? 'bg-background text-foreground shadow-xs'
+                            : 'text-muted-foreground hover:text-foreground'
+                        }`}
+                        data-testid={`calendar-source-${option.id}`}
+                        key={option.id}
+                        onClick={() => setPref({ source: option.id })}
+                        size={null}
+                        type="button"
+                        variant="custom"
+                      >
+                        {option.label}
+                        {option.count > 0 ? (
+                          <span className="ml-1 text-[0.6875rem] text-muted-foreground tabular-nums">
+                            {option.count}
+                          </span>
+                        ) : null}
+                      </Button>
+                    )
+                  })}
+                </div>
+              )
+            })()}
             <WeeklyGoalBadge
               enabled={hydrated}
               weekStart={prefs.weekStart === 0 ? 'sunday' : 'monday'}
@@ -987,7 +1069,9 @@ export function PlanWorkspace({
                 <Button
                   size="sm"
                   variant="outline"
-                  onClick={() => setPref({ statuses: [], providers: [], tagIds: [] })}
+                  onClick={() =>
+                    setPref({ statuses: [], providers: [], tagIds: [], source: 'all' })
+                  }
                 >
                   Clear filters
                 </Button>

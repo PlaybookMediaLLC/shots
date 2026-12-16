@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"time"
 
+	"entgo.io/ent/dialect"
+	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/audiencesubscriber"
@@ -18,6 +20,7 @@ type AudienceSubscriberCreate struct {
 	config
 	mutation *AudienceSubscriberMutation
 	hooks    []Hook
+	conflict []sql.ConflictOption
 }
 
 // SetOrganizationID sets the "organization_id" field.
@@ -129,7 +132,9 @@ func (_c *AudienceSubscriberCreate) Mutation() *AudienceSubscriberMutation {
 
 // Save creates the AudienceSubscriber in the database.
 func (_c *AudienceSubscriberCreate) Save(ctx context.Context) (*AudienceSubscriber, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -156,15 +161,22 @@ func (_c *AudienceSubscriberCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *AudienceSubscriberCreate) defaults() {
+func (_c *AudienceSubscriberCreate) defaults() error {
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if audiencesubscriber.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized audiencesubscriber.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := audiencesubscriber.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
 	if _, ok := _c.mutation.UpdatedAt(); !ok {
+		if audiencesubscriber.DefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized audiencesubscriber.DefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := audiencesubscriber.DefaultUpdatedAt()
 		_c.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -212,6 +224,7 @@ func (_c *AudienceSubscriberCreate) createSpec() (*AudienceSubscriber, *sqlgraph
 		_node = &AudienceSubscriber{config: _c.config}
 		_spec = sqlgraph.NewCreateSpec(audiencesubscriber.Table, sqlgraph.NewFieldSpec(audiencesubscriber.FieldID, field.TypeString))
 	)
+	_spec.OnConflict = _c.conflict
 	if id, ok := _c.mutation.ID(); ok {
 		_node.ID = id
 		_spec.ID.Value = id
@@ -251,11 +264,361 @@ func (_c *AudienceSubscriberCreate) createSpec() (*AudienceSubscriber, *sqlgraph
 	return _node, _spec
 }
 
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.AudienceSubscriber.Create().
+//		SetOrganizationID(v).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.AudienceSubscriberUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *AudienceSubscriberCreate) OnConflict(opts ...sql.ConflictOption) *AudienceSubscriberUpsertOne {
+	_c.conflict = opts
+	return &AudienceSubscriberUpsertOne{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.AudienceSubscriber.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *AudienceSubscriberCreate) OnConflictColumns(columns ...string) *AudienceSubscriberUpsertOne {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &AudienceSubscriberUpsertOne{
+		create: _c,
+	}
+}
+
+type (
+	// AudienceSubscriberUpsertOne is the builder for "upsert"-ing
+	//  one AudienceSubscriber node.
+	AudienceSubscriberUpsertOne struct {
+		create *AudienceSubscriberCreate
+	}
+
+	// AudienceSubscriberUpsert is the "OnConflict" setter.
+	AudienceSubscriberUpsert struct {
+		*sql.UpdateSet
+	}
+)
+
+// SetEmail sets the "email" field.
+func (u *AudienceSubscriberUpsert) SetEmail(v string) *AudienceSubscriberUpsert {
+	u.Set(audiencesubscriber.FieldEmail, v)
+	return u
+}
+
+// UpdateEmail sets the "email" field to the value that was provided on create.
+func (u *AudienceSubscriberUpsert) UpdateEmail() *AudienceSubscriberUpsert {
+	u.SetExcluded(audiencesubscriber.FieldEmail)
+	return u
+}
+
+// SetName sets the "name" field.
+func (u *AudienceSubscriberUpsert) SetName(v string) *AudienceSubscriberUpsert {
+	u.Set(audiencesubscriber.FieldName, v)
+	return u
+}
+
+// UpdateName sets the "name" field to the value that was provided on create.
+func (u *AudienceSubscriberUpsert) UpdateName() *AudienceSubscriberUpsert {
+	u.SetExcluded(audiencesubscriber.FieldName)
+	return u
+}
+
+// ClearName clears the value of the "name" field.
+func (u *AudienceSubscriberUpsert) ClearName() *AudienceSubscriberUpsert {
+	u.SetNull(audiencesubscriber.FieldName)
+	return u
+}
+
+// SetUnsubscribedAt sets the "unsubscribed_at" field.
+func (u *AudienceSubscriberUpsert) SetUnsubscribedAt(v time.Time) *AudienceSubscriberUpsert {
+	u.Set(audiencesubscriber.FieldUnsubscribedAt, v)
+	return u
+}
+
+// UpdateUnsubscribedAt sets the "unsubscribed_at" field to the value that was provided on create.
+func (u *AudienceSubscriberUpsert) UpdateUnsubscribedAt() *AudienceSubscriberUpsert {
+	u.SetExcluded(audiencesubscriber.FieldUnsubscribedAt)
+	return u
+}
+
+// ClearUnsubscribedAt clears the value of the "unsubscribed_at" field.
+func (u *AudienceSubscriberUpsert) ClearUnsubscribedAt() *AudienceSubscriberUpsert {
+	u.SetNull(audiencesubscriber.FieldUnsubscribedAt)
+	return u
+}
+
+// SetSuppressedAt sets the "suppressed_at" field.
+func (u *AudienceSubscriberUpsert) SetSuppressedAt(v time.Time) *AudienceSubscriberUpsert {
+	u.Set(audiencesubscriber.FieldSuppressedAt, v)
+	return u
+}
+
+// UpdateSuppressedAt sets the "suppressed_at" field to the value that was provided on create.
+func (u *AudienceSubscriberUpsert) UpdateSuppressedAt() *AudienceSubscriberUpsert {
+	u.SetExcluded(audiencesubscriber.FieldSuppressedAt)
+	return u
+}
+
+// ClearSuppressedAt clears the value of the "suppressed_at" field.
+func (u *AudienceSubscriberUpsert) ClearSuppressedAt() *AudienceSubscriberUpsert {
+	u.SetNull(audiencesubscriber.FieldSuppressedAt)
+	return u
+}
+
+// SetSuppressionReason sets the "suppression_reason" field.
+func (u *AudienceSubscriberUpsert) SetSuppressionReason(v string) *AudienceSubscriberUpsert {
+	u.Set(audiencesubscriber.FieldSuppressionReason, v)
+	return u
+}
+
+// UpdateSuppressionReason sets the "suppression_reason" field to the value that was provided on create.
+func (u *AudienceSubscriberUpsert) UpdateSuppressionReason() *AudienceSubscriberUpsert {
+	u.SetExcluded(audiencesubscriber.FieldSuppressionReason)
+	return u
+}
+
+// ClearSuppressionReason clears the value of the "suppression_reason" field.
+func (u *AudienceSubscriberUpsert) ClearSuppressionReason() *AudienceSubscriberUpsert {
+	u.SetNull(audiencesubscriber.FieldSuppressionReason)
+	return u
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *AudienceSubscriberUpsert) SetUpdatedAt(v time.Time) *AudienceSubscriberUpsert {
+	u.Set(audiencesubscriber.FieldUpdatedAt, v)
+	return u
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *AudienceSubscriberUpsert) UpdateUpdatedAt() *AudienceSubscriberUpsert {
+	u.SetExcluded(audiencesubscriber.FieldUpdatedAt)
+	return u
+}
+
+// UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
+// Using this option is equivalent to using:
+//
+//	client.AudienceSubscriber.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(audiencesubscriber.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *AudienceSubscriberUpsertOne) UpdateNewValues() *AudienceSubscriberUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		if _, exists := u.create.mutation.ID(); exists {
+			s.SetIgnore(audiencesubscriber.FieldID)
+		}
+		if _, exists := u.create.mutation.OrganizationID(); exists {
+			s.SetIgnore(audiencesubscriber.FieldOrganizationID)
+		}
+		if _, exists := u.create.mutation.CreatedAt(); exists {
+			s.SetIgnore(audiencesubscriber.FieldCreatedAt)
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.AudienceSubscriber.Create().
+//	    OnConflict(sql.ResolveWithIgnore()).
+//	    Exec(ctx)
+func (u *AudienceSubscriberUpsertOne) Ignore() *AudienceSubscriberUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *AudienceSubscriberUpsertOne) DoNothing() *AudienceSubscriberUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the AudienceSubscriberCreate.OnConflict
+// documentation for more info.
+func (u *AudienceSubscriberUpsertOne) Update(set func(*AudienceSubscriberUpsert)) *AudienceSubscriberUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&AudienceSubscriberUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetEmail sets the "email" field.
+func (u *AudienceSubscriberUpsertOne) SetEmail(v string) *AudienceSubscriberUpsertOne {
+	return u.Update(func(s *AudienceSubscriberUpsert) {
+		s.SetEmail(v)
+	})
+}
+
+// UpdateEmail sets the "email" field to the value that was provided on create.
+func (u *AudienceSubscriberUpsertOne) UpdateEmail() *AudienceSubscriberUpsertOne {
+	return u.Update(func(s *AudienceSubscriberUpsert) {
+		s.UpdateEmail()
+	})
+}
+
+// SetName sets the "name" field.
+func (u *AudienceSubscriberUpsertOne) SetName(v string) *AudienceSubscriberUpsertOne {
+	return u.Update(func(s *AudienceSubscriberUpsert) {
+		s.SetName(v)
+	})
+}
+
+// UpdateName sets the "name" field to the value that was provided on create.
+func (u *AudienceSubscriberUpsertOne) UpdateName() *AudienceSubscriberUpsertOne {
+	return u.Update(func(s *AudienceSubscriberUpsert) {
+		s.UpdateName()
+	})
+}
+
+// ClearName clears the value of the "name" field.
+func (u *AudienceSubscriberUpsertOne) ClearName() *AudienceSubscriberUpsertOne {
+	return u.Update(func(s *AudienceSubscriberUpsert) {
+		s.ClearName()
+	})
+}
+
+// SetUnsubscribedAt sets the "unsubscribed_at" field.
+func (u *AudienceSubscriberUpsertOne) SetUnsubscribedAt(v time.Time) *AudienceSubscriberUpsertOne {
+	return u.Update(func(s *AudienceSubscriberUpsert) {
+		s.SetUnsubscribedAt(v)
+	})
+}
+
+// UpdateUnsubscribedAt sets the "unsubscribed_at" field to the value that was provided on create.
+func (u *AudienceSubscriberUpsertOne) UpdateUnsubscribedAt() *AudienceSubscriberUpsertOne {
+	return u.Update(func(s *AudienceSubscriberUpsert) {
+		s.UpdateUnsubscribedAt()
+	})
+}
+
+// ClearUnsubscribedAt clears the value of the "unsubscribed_at" field.
+func (u *AudienceSubscriberUpsertOne) ClearUnsubscribedAt() *AudienceSubscriberUpsertOne {
+	return u.Update(func(s *AudienceSubscriberUpsert) {
+		s.ClearUnsubscribedAt()
+	})
+}
+
+// SetSuppressedAt sets the "suppressed_at" field.
+func (u *AudienceSubscriberUpsertOne) SetSuppressedAt(v time.Time) *AudienceSubscriberUpsertOne {
+	return u.Update(func(s *AudienceSubscriberUpsert) {
+		s.SetSuppressedAt(v)
+	})
+}
+
+// UpdateSuppressedAt sets the "suppressed_at" field to the value that was provided on create.
+func (u *AudienceSubscriberUpsertOne) UpdateSuppressedAt() *AudienceSubscriberUpsertOne {
+	return u.Update(func(s *AudienceSubscriberUpsert) {
+		s.UpdateSuppressedAt()
+	})
+}
+
+// ClearSuppressedAt clears the value of the "suppressed_at" field.
+func (u *AudienceSubscriberUpsertOne) ClearSuppressedAt() *AudienceSubscriberUpsertOne {
+	return u.Update(func(s *AudienceSubscriberUpsert) {
+		s.ClearSuppressedAt()
+	})
+}
+
+// SetSuppressionReason sets the "suppression_reason" field.
+func (u *AudienceSubscriberUpsertOne) SetSuppressionReason(v string) *AudienceSubscriberUpsertOne {
+	return u.Update(func(s *AudienceSubscriberUpsert) {
+		s.SetSuppressionReason(v)
+	})
+}
+
+// UpdateSuppressionReason sets the "suppression_reason" field to the value that was provided on create.
+func (u *AudienceSubscriberUpsertOne) UpdateSuppressionReason() *AudienceSubscriberUpsertOne {
+	return u.Update(func(s *AudienceSubscriberUpsert) {
+		s.UpdateSuppressionReason()
+	})
+}
+
+// ClearSuppressionReason clears the value of the "suppression_reason" field.
+func (u *AudienceSubscriberUpsertOne) ClearSuppressionReason() *AudienceSubscriberUpsertOne {
+	return u.Update(func(s *AudienceSubscriberUpsert) {
+		s.ClearSuppressionReason()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *AudienceSubscriberUpsertOne) SetUpdatedAt(v time.Time) *AudienceSubscriberUpsertOne {
+	return u.Update(func(s *AudienceSubscriberUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *AudienceSubscriberUpsertOne) UpdateUpdatedAt() *AudienceSubscriberUpsertOne {
+	return u.Update(func(s *AudienceSubscriberUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *AudienceSubscriberUpsertOne) Exec(ctx context.Context) error {
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for AudienceSubscriberCreate.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *AudienceSubscriberUpsertOne) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// Exec executes the UPSERT query and returns the inserted/updated ID.
+func (u *AudienceSubscriberUpsertOne) ID(ctx context.Context) (id string, err error) {
+	if u.create.driver.Dialect() == dialect.MySQL {
+		// In case of "ON CONFLICT", there is no way to get back non-numeric ID
+		// fields from the database since MySQL does not support the RETURNING clause.
+		return id, errors.New("ent: AudienceSubscriberUpsertOne.ID is not supported by MySQL driver. Use AudienceSubscriberUpsertOne.Exec instead")
+	}
+	node, err := u.create.Save(ctx)
+	if err != nil {
+		return id, err
+	}
+	return node.ID, nil
+}
+
+// IDX is like ID, but panics if an error occurs.
+func (u *AudienceSubscriberUpsertOne) IDX(ctx context.Context) string {
+	id, err := u.ID(ctx)
+	if err != nil {
+		panic(err)
+	}
+	return id
+}
+
 // AudienceSubscriberCreateBulk is the builder for creating many AudienceSubscriber entities in bulk.
 type AudienceSubscriberCreateBulk struct {
 	config
 	err      error
 	builders []*AudienceSubscriberCreate
+	conflict []sql.ConflictOption
 }
 
 // Save creates the AudienceSubscriber entities in the database.
@@ -285,6 +648,7 @@ func (_c *AudienceSubscriberCreateBulk) Save(ctx context.Context) ([]*AudienceSu
 					_, err = mutators[i+1].Mutate(root, _c.builders[i+1].mutation)
 				} else {
 					spec := &sqlgraph.BatchCreateSpec{Nodes: specs}
+					spec.OnConflict = _c.conflict
 					// Invoke the actual operation on the latest mutation in the chain.
 					if err = sqlgraph.BatchCreate(ctx, _c.driver, spec); err != nil {
 						if sqlgraph.IsConstraintError(err) {
@@ -331,6 +695,238 @@ func (_c *AudienceSubscriberCreateBulk) Exec(ctx context.Context) error {
 // ExecX is like Exec, but panics if an error occurs.
 func (_c *AudienceSubscriberCreateBulk) ExecX(ctx context.Context) {
 	if err := _c.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.AudienceSubscriber.CreateBulk(builders...).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.AudienceSubscriberUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *AudienceSubscriberCreateBulk) OnConflict(opts ...sql.ConflictOption) *AudienceSubscriberUpsertBulk {
+	_c.conflict = opts
+	return &AudienceSubscriberUpsertBulk{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.AudienceSubscriber.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *AudienceSubscriberCreateBulk) OnConflictColumns(columns ...string) *AudienceSubscriberUpsertBulk {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &AudienceSubscriberUpsertBulk{
+		create: _c,
+	}
+}
+
+// AudienceSubscriberUpsertBulk is the builder for "upsert"-ing
+// a bulk of AudienceSubscriber nodes.
+type AudienceSubscriberUpsertBulk struct {
+	create *AudienceSubscriberCreateBulk
+}
+
+// UpdateNewValues updates the mutable fields using the new values that
+// were set on create. Using this option is equivalent to using:
+//
+//	client.AudienceSubscriber.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(audiencesubscriber.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *AudienceSubscriberUpsertBulk) UpdateNewValues() *AudienceSubscriberUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		for _, b := range u.create.builders {
+			if _, exists := b.mutation.ID(); exists {
+				s.SetIgnore(audiencesubscriber.FieldID)
+			}
+			if _, exists := b.mutation.OrganizationID(); exists {
+				s.SetIgnore(audiencesubscriber.FieldOrganizationID)
+			}
+			if _, exists := b.mutation.CreatedAt(); exists {
+				s.SetIgnore(audiencesubscriber.FieldCreatedAt)
+			}
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.AudienceSubscriber.Create().
+//		OnConflict(sql.ResolveWithIgnore()).
+//		Exec(ctx)
+func (u *AudienceSubscriberUpsertBulk) Ignore() *AudienceSubscriberUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *AudienceSubscriberUpsertBulk) DoNothing() *AudienceSubscriberUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the AudienceSubscriberCreateBulk.OnConflict
+// documentation for more info.
+func (u *AudienceSubscriberUpsertBulk) Update(set func(*AudienceSubscriberUpsert)) *AudienceSubscriberUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&AudienceSubscriberUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetEmail sets the "email" field.
+func (u *AudienceSubscriberUpsertBulk) SetEmail(v string) *AudienceSubscriberUpsertBulk {
+	return u.Update(func(s *AudienceSubscriberUpsert) {
+		s.SetEmail(v)
+	})
+}
+
+// UpdateEmail sets the "email" field to the value that was provided on create.
+func (u *AudienceSubscriberUpsertBulk) UpdateEmail() *AudienceSubscriberUpsertBulk {
+	return u.Update(func(s *AudienceSubscriberUpsert) {
+		s.UpdateEmail()
+	})
+}
+
+// SetName sets the "name" field.
+func (u *AudienceSubscriberUpsertBulk) SetName(v string) *AudienceSubscriberUpsertBulk {
+	return u.Update(func(s *AudienceSubscriberUpsert) {
+		s.SetName(v)
+	})
+}
+
+// UpdateName sets the "name" field to the value that was provided on create.
+func (u *AudienceSubscriberUpsertBulk) UpdateName() *AudienceSubscriberUpsertBulk {
+	return u.Update(func(s *AudienceSubscriberUpsert) {
+		s.UpdateName()
+	})
+}
+
+// ClearName clears the value of the "name" field.
+func (u *AudienceSubscriberUpsertBulk) ClearName() *AudienceSubscriberUpsertBulk {
+	return u.Update(func(s *AudienceSubscriberUpsert) {
+		s.ClearName()
+	})
+}
+
+// SetUnsubscribedAt sets the "unsubscribed_at" field.
+func (u *AudienceSubscriberUpsertBulk) SetUnsubscribedAt(v time.Time) *AudienceSubscriberUpsertBulk {
+	return u.Update(func(s *AudienceSubscriberUpsert) {
+		s.SetUnsubscribedAt(v)
+	})
+}
+
+// UpdateUnsubscribedAt sets the "unsubscribed_at" field to the value that was provided on create.
+func (u *AudienceSubscriberUpsertBulk) UpdateUnsubscribedAt() *AudienceSubscriberUpsertBulk {
+	return u.Update(func(s *AudienceSubscriberUpsert) {
+		s.UpdateUnsubscribedAt()
+	})
+}
+
+// ClearUnsubscribedAt clears the value of the "unsubscribed_at" field.
+func (u *AudienceSubscriberUpsertBulk) ClearUnsubscribedAt() *AudienceSubscriberUpsertBulk {
+	return u.Update(func(s *AudienceSubscriberUpsert) {
+		s.ClearUnsubscribedAt()
+	})
+}
+
+// SetSuppressedAt sets the "suppressed_at" field.
+func (u *AudienceSubscriberUpsertBulk) SetSuppressedAt(v time.Time) *AudienceSubscriberUpsertBulk {
+	return u.Update(func(s *AudienceSubscriberUpsert) {
+		s.SetSuppressedAt(v)
+	})
+}
+
+// UpdateSuppressedAt sets the "suppressed_at" field to the value that was provided on create.
+func (u *AudienceSubscriberUpsertBulk) UpdateSuppressedAt() *AudienceSubscriberUpsertBulk {
+	return u.Update(func(s *AudienceSubscriberUpsert) {
+		s.UpdateSuppressedAt()
+	})
+}
+
+// ClearSuppressedAt clears the value of the "suppressed_at" field.
+func (u *AudienceSubscriberUpsertBulk) ClearSuppressedAt() *AudienceSubscriberUpsertBulk {
+	return u.Update(func(s *AudienceSubscriberUpsert) {
+		s.ClearSuppressedAt()
+	})
+}
+
+// SetSuppressionReason sets the "suppression_reason" field.
+func (u *AudienceSubscriberUpsertBulk) SetSuppressionReason(v string) *AudienceSubscriberUpsertBulk {
+	return u.Update(func(s *AudienceSubscriberUpsert) {
+		s.SetSuppressionReason(v)
+	})
+}
+
+// UpdateSuppressionReason sets the "suppression_reason" field to the value that was provided on create.
+func (u *AudienceSubscriberUpsertBulk) UpdateSuppressionReason() *AudienceSubscriberUpsertBulk {
+	return u.Update(func(s *AudienceSubscriberUpsert) {
+		s.UpdateSuppressionReason()
+	})
+}
+
+// ClearSuppressionReason clears the value of the "suppression_reason" field.
+func (u *AudienceSubscriberUpsertBulk) ClearSuppressionReason() *AudienceSubscriberUpsertBulk {
+	return u.Update(func(s *AudienceSubscriberUpsert) {
+		s.ClearSuppressionReason()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *AudienceSubscriberUpsertBulk) SetUpdatedAt(v time.Time) *AudienceSubscriberUpsertBulk {
+	return u.Update(func(s *AudienceSubscriberUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *AudienceSubscriberUpsertBulk) UpdateUpdatedAt() *AudienceSubscriberUpsertBulk {
+	return u.Update(func(s *AudienceSubscriberUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *AudienceSubscriberUpsertBulk) Exec(ctx context.Context) error {
+	if u.create.err != nil {
+		return u.create.err
+	}
+	for i, b := range u.create.builders {
+		if len(b.conflict) != 0 {
+			return fmt.Errorf("ent: OnConflict was set for builder %d. Set it on the AudienceSubscriberCreateBulk instead", i)
+		}
+	}
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for AudienceSubscriberCreateBulk.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *AudienceSubscriberUpsertBulk) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
 		panic(err)
 	}
 }

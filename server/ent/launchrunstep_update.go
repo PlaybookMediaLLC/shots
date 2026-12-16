@@ -17,8 +17,9 @@ import (
 // LaunchRunStepUpdate is the builder for updating LaunchRunStep entities.
 type LaunchRunStepUpdate struct {
 	config
-	hooks    []Hook
-	mutation *LaunchRunStepMutation
+	hooks     []Hook
+	mutation  *LaunchRunStepMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the LaunchRunStepUpdate builder.
@@ -59,6 +60,12 @@ func (_u *LaunchRunStepUpdate) ExecX(ctx context.Context) {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *LaunchRunStepUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *LaunchRunStepUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *LaunchRunStepUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	_spec := sqlgraph.NewUpdateSpec(launchrunstep.Table, launchrunstep.Columns, sqlgraph.NewFieldSpec(launchrunstep.FieldID, field.TypeString))
 	if ps := _u.mutation.predicates; len(ps) > 0 {
@@ -83,6 +90,7 @@ func (_u *LaunchRunStepUpdate) sqlSave(ctx context.Context) (_node int, err erro
 	if _u.mutation.OutputSummaryCleared() {
 		_spec.ClearField(launchrunstep.FieldOutputSummary, field.TypeJSON)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{launchrunstep.Label}
@@ -98,9 +106,10 @@ func (_u *LaunchRunStepUpdate) sqlSave(ctx context.Context) (_node int, err erro
 // LaunchRunStepUpdateOne is the builder for updating a single LaunchRunStep entity.
 type LaunchRunStepUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *LaunchRunStepMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *LaunchRunStepMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Mutation returns the LaunchRunStepMutation object of the builder.
@@ -148,6 +157,12 @@ func (_u *LaunchRunStepUpdateOne) ExecX(ctx context.Context) {
 	}
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *LaunchRunStepUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *LaunchRunStepUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *LaunchRunStepUpdateOne) sqlSave(ctx context.Context) (_node *LaunchRunStep, err error) {
 	_spec := sqlgraph.NewUpdateSpec(launchrunstep.Table, launchrunstep.Columns, sqlgraph.NewFieldSpec(launchrunstep.FieldID, field.TypeString))
 	id, ok := _u.mutation.ID()
@@ -189,6 +204,7 @@ func (_u *LaunchRunStepUpdateOne) sqlSave(ctx context.Context) (_node *LaunchRun
 	if _u.mutation.OutputSummaryCleared() {
 		_spec.ClearField(launchrunstep.FieldOutputSummary, field.TypeJSON)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &LaunchRunStep{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

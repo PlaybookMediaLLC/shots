@@ -33,13 +33,32 @@ run_client_fast() {
 }
 
 run_go_fast() {
-  step "Go ci-check (fmt-check, vet), static guardrails, migration safety linter, and query budget tests"
+  step "Go ci-check (fmt-check, vet), static guardrails, Ent/Atlas/GraphQL unit checks, and migration safety linter"
   (
     cd "$ROOT_DIR/server"
     make ci-check
-    go test -count=1 ./internal/database/dbtest ./platformmigrations
-    go test -count=1 ./internal/httpapi -run 'TestServerStaticGuardrails'
+    go test -count=1 \
+      ./internal/database/dbtest \
+      ./internal/database/dbtest/entunit \
+      ./internal/entext \
+      ./internal/entmigrate \
+      ./ent/migrate/migratedata \
+      ./internal/graphql \
+      ./platformmigrations \
+      ./internal/social/migrations
+    go test -count=1 ./internal/httpapi -run 'TestServerStaticGuardrails|TestGraphQLEndpoint'
   )
+}
+
+find_ariga_atlas() {
+  local candidate
+  for candidate in "${ATLAS:-}" "$(command -v atlas 2>/dev/null || true)" "$(go env GOPATH 2>/dev/null || true)/bin/atlas"; do
+    if [[ -n "$candidate" && -x "$candidate" ]] && "$candidate" version 2>&1 | grep -q 'atlasgo\.io'; then
+      printf '%s\n' "$candidate"
+      return 0
+    fi
+  done
+  return 1
 }
 
 run_rfcs() {
@@ -57,9 +76,12 @@ cleanup_guardrails_pg() {
 }
 
 run_queries() {
-  step "PostgreSQL query performance, N+1 invariance, EXPLAIN index checks, and migration idempotency"
+  step "PostgreSQL query performance, N+1 invariance, EXPLAIN index, GraphQL, drift, and migration integrity checks"
   local pub_url="${PUBLISHING_TEST_DATABASE_URL:-}"
   local mig_url="${PLATFORM_MIGRATION_TEST_DATABASE_URL:-}"
+  local drift_url="${ATLAS_DEV_URL:-}"
+  local atlas_validate_url=""
+  local atlas_validate_social_url=""
 
   trap cleanup_guardrails_pg EXIT
   trap 'cleanup_guardrails_pg; exit 130' INT
@@ -120,6 +142,16 @@ run_queries() {
         -c 'CREATE DATABASE platform_migration_test' >/dev/null
       mig_url="postgresql://postgres:postgres@127.0.0.1:${host_port}/platform_migration_test?sslmode=disable"
     fi
+    if [[ -z "$drift_url" ]]; then
+      docker exec "$GUARDRAILS_PG_CONTAINER" psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 \
+        -c 'CREATE DATABASE atlas_drift_test' >/dev/null
+      drift_url="postgresql://postgres:postgres@127.0.0.1:${host_port}/atlas_drift_test?sslmode=disable"
+    fi
+    docker exec "$GUARDRAILS_PG_CONTAINER" psql -h 127.0.0.1 -U postgres -d postgres -v ON_ERROR_STOP=1 \
+      -c 'CREATE DATABASE atlas_validate_test' \
+      -c 'CREATE DATABASE atlas_validate_social_test' >/dev/null
+    atlas_validate_url="postgres://postgres:postgres@127.0.0.1:${host_port}/atlas_validate_test?sslmode=disable&search_path=public"
+    atlas_validate_social_url="postgres://postgres:postgres@127.0.0.1:${host_port}/atlas_validate_social_test?sslmode=disable&search_path=public"
   fi
 
   (
@@ -128,6 +160,21 @@ run_queries() {
       go test -v -count=1 ./platformmigrations
     PUBLISHING_TEST_DATABASE_URL="$pub_url" \
       go test -v -count=1 ./internal/product -run 'TestHotQueriesEnforceQueryCountNPlusOneAndLatencyBudgets|TestDatabaseIndexesAreValidAndHotQueriesUseIndexes'
+    PUBLISHING_TEST_DATABASE_URL="$pub_url" \
+      go test -v -count=1 ./internal/graphql
+    if [[ -n "$drift_url" ]]; then
+      go run ./ent/migrate/main.go drift --dev-url "$drift_url"
+    fi
+    local atlas_bin=""
+    if atlas_bin="$(find_ariga_atlas)"; then
+      if [[ -n "$atlas_validate_url" ]]; then
+        ATLAS="$atlas_bin" DEV_URL="$atlas_validate_url" SOCIAL_DEV_URL="$atlas_validate_social_url" make migrate-validate
+      else
+        ATLAS="$atlas_bin" make migrate-validate
+      fi
+    else
+      echo "Note: Ariga Atlas CLI not found on PATH; pure-Go atlas.sum integrity was verified in ./platformmigrations."
+    fi
   )
 
   cleanup_guardrails_pg
@@ -216,8 +263,8 @@ run_pre_push() {
       step "Pre-push Founder Hub lint guardrails"
       (
         cd "$ROOT_DIR/founder-hub"
-        pnpm exec oxlint --type-aware apps/desktop/src/ apps/web/src/ packages/
-        pnpm exec eslint apps/desktop apps/web apps/mobile packages
+        pnpm exec oxlint --type-aware apps/desktop/src/ packages/
+        pnpm exec eslint apps/desktop apps/mobile packages
       )
     fi
   fi

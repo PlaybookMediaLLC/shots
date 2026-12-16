@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"time"
 
+	"entgo.io/ent/dialect"
+	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/claimpathbinding"
@@ -18,6 +20,7 @@ type ClaimPathBindingCreate struct {
 	config
 	mutation *ClaimPathBindingMutation
 	hooks    []Hook
+	conflict []sql.ConflictOption
 }
 
 // SetOrganizationID sets the "organization_id" field.
@@ -83,7 +86,9 @@ func (_c *ClaimPathBindingCreate) Mutation() *ClaimPathBindingMutation {
 
 // Save creates the ClaimPathBinding in the database.
 func (_c *ClaimPathBindingCreate) Save(ctx context.Context) (*ClaimPathBinding, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -110,11 +115,15 @@ func (_c *ClaimPathBindingCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *ClaimPathBindingCreate) defaults() {
+func (_c *ClaimPathBindingCreate) defaults() error {
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if claimpathbinding.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized claimpathbinding.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := claimpathbinding.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -171,6 +180,7 @@ func (_c *ClaimPathBindingCreate) createSpec() (*ClaimPathBinding, *sqlgraph.Cre
 		_node = &ClaimPathBinding{config: _c.config}
 		_spec = sqlgraph.NewCreateSpec(claimpathbinding.Table, sqlgraph.NewFieldSpec(claimpathbinding.FieldID, field.TypeString))
 	)
+	_spec.OnConflict = _c.conflict
 	if id, ok := _c.mutation.ID(); ok {
 		_node.ID = id
 		_spec.ID.Value = id
@@ -206,11 +216,168 @@ func (_c *ClaimPathBindingCreate) createSpec() (*ClaimPathBinding, *sqlgraph.Cre
 	return _node, _spec
 }
 
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.ClaimPathBinding.Create().
+//		SetOrganizationID(v).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.ClaimPathBindingUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *ClaimPathBindingCreate) OnConflict(opts ...sql.ConflictOption) *ClaimPathBindingUpsertOne {
+	_c.conflict = opts
+	return &ClaimPathBindingUpsertOne{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.ClaimPathBinding.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *ClaimPathBindingCreate) OnConflictColumns(columns ...string) *ClaimPathBindingUpsertOne {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &ClaimPathBindingUpsertOne{
+		create: _c,
+	}
+}
+
+type (
+	// ClaimPathBindingUpsertOne is the builder for "upsert"-ing
+	//  one ClaimPathBinding node.
+	ClaimPathBindingUpsertOne struct {
+		create *ClaimPathBindingCreate
+	}
+
+	// ClaimPathBindingUpsert is the "OnConflict" setter.
+	ClaimPathBindingUpsert struct {
+		*sql.UpdateSet
+	}
+)
+
+// UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
+// Using this option is equivalent to using:
+//
+//	client.ClaimPathBinding.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(claimpathbinding.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *ClaimPathBindingUpsertOne) UpdateNewValues() *ClaimPathBindingUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		if _, exists := u.create.mutation.ID(); exists {
+			s.SetIgnore(claimpathbinding.FieldID)
+		}
+		if _, exists := u.create.mutation.OrganizationID(); exists {
+			s.SetIgnore(claimpathbinding.FieldOrganizationID)
+		}
+		if _, exists := u.create.mutation.ReleaseID(); exists {
+			s.SetIgnore(claimpathbinding.FieldReleaseID)
+		}
+		if _, exists := u.create.mutation.SpecID(); exists {
+			s.SetIgnore(claimpathbinding.FieldSpecID)
+		}
+		if _, exists := u.create.mutation.LegacyPath(); exists {
+			s.SetIgnore(claimpathbinding.FieldLegacyPath)
+		}
+		if _, exists := u.create.mutation.ClaimID(); exists {
+			s.SetIgnore(claimpathbinding.FieldClaimID)
+		}
+		if _, exists := u.create.mutation.ClaimVersionID(); exists {
+			s.SetIgnore(claimpathbinding.FieldClaimVersionID)
+		}
+		if _, exists := u.create.mutation.CreatedAt(); exists {
+			s.SetIgnore(claimpathbinding.FieldCreatedAt)
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.ClaimPathBinding.Create().
+//	    OnConflict(sql.ResolveWithIgnore()).
+//	    Exec(ctx)
+func (u *ClaimPathBindingUpsertOne) Ignore() *ClaimPathBindingUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *ClaimPathBindingUpsertOne) DoNothing() *ClaimPathBindingUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the ClaimPathBindingCreate.OnConflict
+// documentation for more info.
+func (u *ClaimPathBindingUpsertOne) Update(set func(*ClaimPathBindingUpsert)) *ClaimPathBindingUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&ClaimPathBindingUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// Exec executes the query.
+func (u *ClaimPathBindingUpsertOne) Exec(ctx context.Context) error {
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for ClaimPathBindingCreate.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *ClaimPathBindingUpsertOne) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// Exec executes the UPSERT query and returns the inserted/updated ID.
+func (u *ClaimPathBindingUpsertOne) ID(ctx context.Context) (id string, err error) {
+	if u.create.driver.Dialect() == dialect.MySQL {
+		// In case of "ON CONFLICT", there is no way to get back non-numeric ID
+		// fields from the database since MySQL does not support the RETURNING clause.
+		return id, errors.New("ent: ClaimPathBindingUpsertOne.ID is not supported by MySQL driver. Use ClaimPathBindingUpsertOne.Exec instead")
+	}
+	node, err := u.create.Save(ctx)
+	if err != nil {
+		return id, err
+	}
+	return node.ID, nil
+}
+
+// IDX is like ID, but panics if an error occurs.
+func (u *ClaimPathBindingUpsertOne) IDX(ctx context.Context) string {
+	id, err := u.ID(ctx)
+	if err != nil {
+		panic(err)
+	}
+	return id
+}
+
 // ClaimPathBindingCreateBulk is the builder for creating many ClaimPathBinding entities in bulk.
 type ClaimPathBindingCreateBulk struct {
 	config
 	err      error
 	builders []*ClaimPathBindingCreate
+	conflict []sql.ConflictOption
 }
 
 // Save creates the ClaimPathBinding entities in the database.
@@ -240,6 +407,7 @@ func (_c *ClaimPathBindingCreateBulk) Save(ctx context.Context) ([]*ClaimPathBin
 					_, err = mutators[i+1].Mutate(root, _c.builders[i+1].mutation)
 				} else {
 					spec := &sqlgraph.BatchCreateSpec{Nodes: specs}
+					spec.OnConflict = _c.conflict
 					// Invoke the actual operation on the latest mutation in the chain.
 					if err = sqlgraph.BatchCreate(ctx, _c.driver, spec); err != nil {
 						if sqlgraph.IsConstraintError(err) {
@@ -286,6 +454,141 @@ func (_c *ClaimPathBindingCreateBulk) Exec(ctx context.Context) error {
 // ExecX is like Exec, but panics if an error occurs.
 func (_c *ClaimPathBindingCreateBulk) ExecX(ctx context.Context) {
 	if err := _c.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.ClaimPathBinding.CreateBulk(builders...).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.ClaimPathBindingUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *ClaimPathBindingCreateBulk) OnConflict(opts ...sql.ConflictOption) *ClaimPathBindingUpsertBulk {
+	_c.conflict = opts
+	return &ClaimPathBindingUpsertBulk{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.ClaimPathBinding.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *ClaimPathBindingCreateBulk) OnConflictColumns(columns ...string) *ClaimPathBindingUpsertBulk {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &ClaimPathBindingUpsertBulk{
+		create: _c,
+	}
+}
+
+// ClaimPathBindingUpsertBulk is the builder for "upsert"-ing
+// a bulk of ClaimPathBinding nodes.
+type ClaimPathBindingUpsertBulk struct {
+	create *ClaimPathBindingCreateBulk
+}
+
+// UpdateNewValues updates the mutable fields using the new values that
+// were set on create. Using this option is equivalent to using:
+//
+//	client.ClaimPathBinding.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(claimpathbinding.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *ClaimPathBindingUpsertBulk) UpdateNewValues() *ClaimPathBindingUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		for _, b := range u.create.builders {
+			if _, exists := b.mutation.ID(); exists {
+				s.SetIgnore(claimpathbinding.FieldID)
+			}
+			if _, exists := b.mutation.OrganizationID(); exists {
+				s.SetIgnore(claimpathbinding.FieldOrganizationID)
+			}
+			if _, exists := b.mutation.ReleaseID(); exists {
+				s.SetIgnore(claimpathbinding.FieldReleaseID)
+			}
+			if _, exists := b.mutation.SpecID(); exists {
+				s.SetIgnore(claimpathbinding.FieldSpecID)
+			}
+			if _, exists := b.mutation.LegacyPath(); exists {
+				s.SetIgnore(claimpathbinding.FieldLegacyPath)
+			}
+			if _, exists := b.mutation.ClaimID(); exists {
+				s.SetIgnore(claimpathbinding.FieldClaimID)
+			}
+			if _, exists := b.mutation.ClaimVersionID(); exists {
+				s.SetIgnore(claimpathbinding.FieldClaimVersionID)
+			}
+			if _, exists := b.mutation.CreatedAt(); exists {
+				s.SetIgnore(claimpathbinding.FieldCreatedAt)
+			}
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.ClaimPathBinding.Create().
+//		OnConflict(sql.ResolveWithIgnore()).
+//		Exec(ctx)
+func (u *ClaimPathBindingUpsertBulk) Ignore() *ClaimPathBindingUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *ClaimPathBindingUpsertBulk) DoNothing() *ClaimPathBindingUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the ClaimPathBindingCreateBulk.OnConflict
+// documentation for more info.
+func (u *ClaimPathBindingUpsertBulk) Update(set func(*ClaimPathBindingUpsert)) *ClaimPathBindingUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&ClaimPathBindingUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// Exec executes the query.
+func (u *ClaimPathBindingUpsertBulk) Exec(ctx context.Context) error {
+	if u.create.err != nil {
+		return u.create.err
+	}
+	for i, b := range u.create.builders {
+		if len(b.conflict) != 0 {
+			return fmt.Errorf("ent: OnConflict was set for builder %d. Set it on the ClaimPathBindingCreateBulk instead", i)
+		}
+	}
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for ClaimPathBindingCreateBulk.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *ClaimPathBindingUpsertBulk) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
 		panic(err)
 	}
 }

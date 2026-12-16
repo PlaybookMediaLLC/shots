@@ -5,6 +5,8 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/json"
+	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"os"
 	"path/filepath"
@@ -348,5 +350,66 @@ func TestLiveRestoreAndCapture(t *testing.T) {
 	}
 	if err := os.WriteFile(filepath.Join(dir, "spike-capture.png"), result.Image, 0o600); err != nil {
 		t.Fatal(err)
+	}
+}
+
+// The adapter HTTP endpoints are local fixtures and CDP runs on local Chrome.
+// These timings measure controller overhead, never hosted provider latency.
+func TestLocalProviderAuthenticatedComparison(t *testing.T) {
+	for _, runtime := range []string{RuntimeCloudflare, RuntimeBrowserbase} {
+		t.Run(runtime, func(t *testing.T) {
+			app := newProtectedApp(t)
+			target := app.target()
+			ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+			defer cancel()
+			api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				switch r.Method + " " + r.URL.Path {
+				case "POST /v1/sessions":
+					_, _ = w.Write([]byte(`{"id":"browserbase"}`))
+				case "POST /devtools/browser":
+					_, _ = w.Write([]byte(`{"sessionId":"cloudflare"}`))
+				case "DELETE /devtools/browser/cloudflare", "POST /v1/sessions/browserbase":
+					w.WriteHeader(http.StatusNoContent)
+				default:
+					t.Errorf("unexpected fixture request %s", r.URL.Path)
+					w.WriteHeader(http.StatusBadRequest)
+				}
+			}))
+			defer api.Close()
+			router := &RuntimeRouter{Cloudflare: &Cloudflare{Base: api.URL, HTTP: api.Client()}, Browserbase: &Browserbase{Base: api.URL, HTTP: api.Client()}}
+			runner := Runner{Provider: router}
+			state := signIn(t, app)
+			allocateStart := time.Now()
+			session, err := runner.AllocateForRuntime(ctx, runtime, AllocateOptions{Hosts: target.Hosts, KeepAlive: time.Minute})
+			if err != nil || session != runtime {
+				t.Fatalf("wrong runtime or allocation failure: %v", err)
+			}
+			allocated := time.Since(allocateStart)
+			defer func() {
+				closeStart := time.Now()
+				if err := runner.CloseForRuntime(ctx, runtime, session); err != nil {
+					t.Error(err)
+					return
+				}
+				t.Logf("fixture=local adapter=%s allocation_us=%d close_us=%d", runtime, allocated.Microseconds(), time.Since(closeStart).Microseconds())
+			}()
+			chrome := localBrowser(t)
+			start := time.Now()
+			if err := Verify(ctx, chrome, target, state); err != nil {
+				t.Fatal(err)
+			}
+			recipe := validRecipe()
+			recipe.Masks = []string{"[data-testid=secret]"}
+			recipe.Version = &VersionCheck{Path: "/api/version"}
+			input := RunInput{Target: target, State: state, Recipe: recipe, ExpectedRevision: "abcdef1234567890"}
+			result, err := Run(ctx, chrome, input)
+			if err != nil || result.ObservedRevision != input.ExpectedRevision || result.Width != 800 || result.Height != 600 || len(result.Image) == 0 {
+				t.Fatalf("unproven capture: %v", err)
+			}
+			t.Logf("fixture=local adapter=%s signed_in_verified_ms=%d bytes=%d", runtime, time.Since(start).Milliseconds(), len(result.Image))
+			app.expired.Store(true)
+			_, err = Run(ctx, chrome, input)
+			failed(t, err, NeedsAuth)
+		})
 	}
 }

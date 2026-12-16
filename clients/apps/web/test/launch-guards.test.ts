@@ -68,6 +68,33 @@ test('links must be the product or a source, and emails are never included', () 
     checkLaunchPost(post({ copy: 'See https://evil.example/now' }), context).join(' '),
     /evil\.example/
   )
+  // Broadened TLD detection catches arbitrary TLDs and mixed/uppercase domains beyond the 9 legacy ones,
+  // without flagging files, versions, or common developer code identifiers.
+  assert.match(
+    checkLaunchPost(post({ copy: 'Check phish.xyz and spam.marketing' }), context).join(' '),
+    /phish\.xyz/
+  )
+  assert.match(
+    checkLaunchPost(post({ copy: 'Visit Evil.com for deals.' }), context).join(' '),
+    /Evil\.com/
+  )
+  assert.match(
+    checkLaunchPost(post({ copy: 'Try COMPETITOR.IO/signup today.' }), context).join(' '),
+    /COMPETITOR\.IO\/signup/
+  )
+  assert.match(
+    checkLaunchPost(post({ copy: 'See Phish.xyz right now.' }), context).join(' '),
+    /Phish\.xyz/
+  )
+  assert.deepEqual(
+    checkLaunchPost(
+      post({
+        copy: 'Shipped v2.4.1 with config.json, logo.png, console.log, process.env, next.config, docker.compose, window.location, document.body, Object.keys, Array.from, Promise.all, Math.max, Date.now, JSON.parse, and error.message.',
+      }),
+      context
+    ),
+    []
+  )
   assert.match(
     checkLaunchPost(post({ copy: 'Write to sales@ledgerly.example' }), context).join(' '),
     /email addresses/
@@ -75,6 +102,31 @@ test('links must be the product or a source, and emails are never included', () 
   assert.deepEqual(
     checkLaunchPost(post({ copy: 'Docs: https://app.ledgerly.example/settings' }), context),
     []
+  )
+  // X counts every URL (with a real public TLD) as 23 weighted characters regardless of actual URL length.
+  const xContext: GuardContext = {
+    ...context,
+    allowedHosts: allowedHostsFrom(['https://app.ledgerly.com']),
+  }
+  assert.deepEqual(
+    checkLaunchPost(
+      post({
+        callToAction: '',
+        copy: `Docs: https://app.ledgerly.com/${'a'.repeat(275)}`,
+      }),
+      xContext
+    ),
+    []
+  )
+  assert.match(
+    checkLaunchPost(
+      post({
+        callToAction: '',
+        copy: `${'a'.repeat(260)} https://app.ledgerly.com/x`,
+      }),
+      xContext
+    ).join(' '),
+    /284 characters.*limit is 280/
   )
 })
 

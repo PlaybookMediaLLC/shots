@@ -7,7 +7,14 @@ import { TimeZonePicker } from '@/components/settings/TimeZonePicker'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group'
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select'
+import { trackFunnelEvent } from '@/lib/analytics'
 import { platformHref } from '@/lib/platform/navigation'
 import { browserTimeZone } from '@/lib/time-zones'
 import { useTRPCClient } from '@/lib/trpc/react'
@@ -59,7 +66,7 @@ export function OnboardingForm() {
   // Where they heard about Shots: optional, so nothing is picked at first.
   const [heardAbout, setHeardAbout] = useState<SignupSource | null>(null)
   const [heardAboutDetail, setHeardAboutDetail] = useState('')
-  const heardAboutGroup = useRef<HTMLDivElement>(null)
+  const heardAboutTrigger = useRef<HTMLButtonElement>(null)
   const nameInputRef = useRef<HTMLInputElement>(null)
   const slugInputRef = useRef<HTMLInputElement>(null)
   const editUrlButtonRef = useRef<HTMLButtonElement>(null)
@@ -136,6 +143,10 @@ export function OnboardingForm() {
     setIsSubmitting(true)
     try {
       await trpcClient.workspace.create.mutate(attempt.current)
+      trackFunnelEvent('workspace_created', {
+        custom_slug: slugEdited.current,
+        has_attribution: Boolean(attempt.current.heardAbout),
+      })
       window.location.assign(platformHref(window.location.pathname, '/onboarding/plan'))
     } catch (requestError) {
       const message = getAuthErrorMessage(requestError, 'Could not create the workspace.')
@@ -250,12 +261,12 @@ export function OnboardingForm() {
           value={timeZone}
         />
 
-        <div className="space-y-2.5">
+        <div className="space-y-2">
           <div className="flex items-baseline justify-between gap-3">
-            <p className="text-sm font-medium text-neutral-200" id="heard-about">
+            <Label className="text-sm font-medium text-neutral-200" htmlFor="heard-about">
               Where did you hear about us?{' '}
               <span className="font-normal text-neutral-400">Optional</span>
-            </p>
+            </Label>
             {heardAbout ? (
               <Button
                 className="h-auto p-0 text-xs text-neutral-400 hover:text-neutral-200"
@@ -263,8 +274,8 @@ export function OnboardingForm() {
                 onClick={() => {
                   setHeardAbout(null)
                   setHeardAboutDetail('')
-                  // The button goes away with the answer: keep keyboard focus in the question.
-                  heardAboutGroup.current?.querySelector<HTMLElement>('[role="radio"]')?.focus()
+                  // The button goes away with the answer: keep keyboard focus on the select.
+                  heardAboutTrigger.current?.focus()
                 }}
                 size={null}
                 type="button"
@@ -274,26 +285,32 @@ export function OnboardingForm() {
               </Button>
             ) : null}
           </div>
-          <RadioGroup
-            aria-labelledby="heard-about"
-            className="flex flex-wrap gap-1.5"
+          <Select
             disabled={isSubmitting}
-            onValueChange={(value) => setHeardAbout(signupSourceSchema.parse(value))}
-            ref={heardAboutGroup}
+            onValueChange={(value) => {
+              const parsed = signupSourceSchema.parse(value)
+              setHeardAbout(parsed)
+              if (parsed !== 'other') setHeardAboutDetail('')
+            }}
             value={heardAbout ?? ''}
           >
-            {(Object.entries(SIGNUP_SOURCE_LABELS) as [SignupSource, string][]).map(
-              ([value, label]) => (
-                <Label
-                  className="flex h-8 cursor-pointer items-center gap-1.5 rounded-lg border border-white/[0.08] bg-white/[0.02] px-2.5 text-xs font-normal text-neutral-300 transition-colors hover:border-white/[0.18] hover:text-white has-[[data-state=checked]]:border-white/45 has-[[data-state=checked]]:bg-white/[0.1] has-[[data-state=checked]]:text-white"
-                  key={value}
-                >
-                  <RadioGroupItem className="size-3.5" value={value} />
-                  {label}
-                </Label>
-              )
-            )}
-          </RadioGroup>
+            <SelectTrigger
+              className="h-10 w-full rounded-lg border-white/[0.08] bg-white/[0.03] text-sm text-white data-[placeholder]:text-neutral-400"
+              id="heard-about"
+              ref={heardAboutTrigger}
+            >
+              <SelectValue placeholder="Choose an option" />
+            </SelectTrigger>
+            <SelectContent>
+              {(Object.entries(SIGNUP_SOURCE_LABELS) as [SignupSource, string][]).map(
+                ([value, label]) => (
+                  <SelectItem key={value} value={value}>
+                    {label}
+                  </SelectItem>
+                )
+              )}
+            </SelectContent>
+          </Select>
           {heardAbout === 'other' ? (
             <Input
               aria-label="Where else did you hear about us?"

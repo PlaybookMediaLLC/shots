@@ -778,7 +778,7 @@ function scriptVariants(text: string, done: number): ToolCall[] {
 /** Alt text and captions built from the design's own text, within each platform's limit. */
 function scriptCaptions(text: string) {
   const channels = (text.match(/<channels>([^<]*)<\/channels>/)?.[1] ?? 'x').split(',').filter(Boolean)
-  const visible = text.match(/<visible-text>([^<]*)<\/visible-text>/)?.[1] ?? ''
+  const visible = text.match(/<visible-text(?:\s[^>]*)?>([^<]*)<\/visible-text>/)?.[1] ?? ''
   const headline = visible && visible !== '(none)' ? visible.split(' | ')[0]!.trim() : ''
   const subject = headline ? `“${headline}”` : 'the new release'
   return {
@@ -846,18 +846,50 @@ function jsonAfter(text: string, label: string): unknown {
   }
 }
 
+function tagBody(text: string, tag: string): string | null {
+  const match = text.match(new RegExp(`<${tag}(?:\\s[^>]*)?>\\s*([\\s\\S]*?)\\s*</${tag}>`))
+  return match?.[1]?.trim() ?? null
+}
+
+function jsonInTag(text: string, tag: string): unknown {
+  const raw = tagBody(text, tag)
+  if (!raw) return null
+  try {
+    return JSON.parse(raw.replaceAll('‹', '<'))
+  } catch {
+    return null
+  }
+}
+
 /** A visible pseudo-translation: locale marker plus the source, tags untouched. */
 function scriptTranslations(text: string) {
   const locale = field(text, 'Target locale') || 'xx'
-  const items = (jsonAfter(text, 'Items') as Array<{ id: string; text: string }> | null) ?? []
+  const items =
+    (jsonInTag(text, 'items') as Array<{ id: string; text: string }> | null) ??
+    (jsonAfter(text, 'Items') as Array<{ id: string; text: string }> | null) ??
+    []
   const language = locale.split('-')[0]!.toUpperCase()
   return { translations: items.map((item) => ({ id: item.id, text: `${language}: ${item.text}` })) }
 }
 
 /** Plain headlines built from the brief's first sentence and each slide's topic; no numbers. */
 function scriptCopySuggestions(text: string, system: string) {
-  const slides = (jsonAfter(text, 'Slides') as Array<{ id: string; topic: string; currentHeadline: string }> | null) ?? []
-  const brief = text.match(/Product brief:\n([^\n]+)/)?.[1] ?? ''
+  const slides =
+    (jsonInTag(text, 'slides') as Array<{
+      id: string
+      topic: string
+      currentHeadline: string
+    }> | null) ??
+    (jsonAfter(text, 'Slides') as Array<{
+      id: string
+      topic: string
+      currentHeadline: string
+    }> | null) ??
+    []
+  const brief =
+    tagBody(text, 'product_brief')?.split('\n')[0] ??
+    text.match(/Product brief:\n([^\n]+)/)?.[1] ??
+    ''
   const count = Number(system.match(/Give (\d+) distinct variants/)?.[1] ?? 2)
   const words = (value: string) => value.replace(/[0-9]/g, '').split(/\s+/).filter(Boolean)
   return {
@@ -878,15 +910,101 @@ function scriptCopySuggestions(text: string, system: string) {
 
 // ------------------------------------------------ workspace assistant --
 
+function escapeOpenUiString(value: string): string {
+  return value.replaceAll('\\', '\\\\').replaceAll('"', '\\"').replaceAll('\n', ' ').trim()
+}
+
+function scriptOpenUiEmail(text: string): LanguageModelV4Content[] {
+  const briefMatch = text.match(/Release brief:\n([\s\S]*?)(?:\n\nPrimary CTA URL:|$)/)
+  const brief = (tagBody(text, 'release_brief') ?? briefMatch?.[1] ?? text).trim()
+  const ctaMatch = text.match(/Primary CTA URL:\s*(\S+)/)
+  const ctaUrl = (tagBody(text, 'primary_cta_url') ?? ctaMatch?.[1])?.trim()
+  const headline = clip(firstSentence(brief) || 'Release update', 84)
+  const preview = clip(brief.replace(/\s+/g, ' '), 130)
+  const lines = [
+    `root = EmailDoc("${escapeOpenUiString(headline)}", "${escapeOpenUiString(preview)}", [${ctaUrl ? 'intro, highlights, metrics, cta' : 'intro, highlights, metrics'}], "Release Update")`,
+    'intro = EmailSection([h1, p1])',
+    `h1 = EmailHeading("${escapeOpenUiString(headline)}", "lg")`,
+    `p1 = EmailParagraph("${escapeOpenUiString(clip(brief, 240))}")`,
+    'highlights = EmailHighlightList([hi1, hi2])',
+    'hi1 = EmailHighlightItem("What shipped", "Turn release notes into branded visuals and ready-to-publish channel copy.")',
+    'hi2 = EmailHighlightItem("Built for teams", "Review, approve, and ship with a complete audit trail.")',
+    'metrics = EmailMetricStrip([m1, m2])',
+    'm1 = EmailMetric("Delivery guard", "1-click opt-out")',
+    'm2 = EmailMetric("Format", "OpenUI + React Email")',
+    ...(ctaUrl
+      ? [`cta = EmailButton("Read the full update", "${escapeOpenUiString(ctaUrl)}")`]
+      : []),
+  ]
+  return [{ text: lines.join('\n'), type: 'text' }]
+}
+
 /**
  * The workspace assistant's turn: look up recent work, offer the newest item,
  * then answer naming the page it was asked from, so a test can see the page
  * context arrived and the tools ran.
  */
 function scriptAssistant(system: string, text: string, results: ToolResult[]): LanguageModelV4Content[] {
-  const page = system.match(/^Page: (.+?) \(/m)?.[1] ?? 'this page'
-  // A request to make something starts it: a canvas when it names one, else a visual.
-  const ask = text.split('\n\n').at(-1)?.trim() ?? ''
+  const page =
+    (text.match(/^Page: (.+?) \(/m) ?? system.match(/^Page: (.+?) \(/m))?.[1] ?? 'this page'
+  // Strip untrusted page_context wrapper and trailing OpenUI metadata when reading the user's ask.
+  const withoutPageContext = text.replace(/<page_context[^>]*>[\s\S]*?<\/page_context>/g, '')
+  const paragraphs = withoutPageContext
+    .split('\n\n')
+    .map((part) => part.trim())
+    .filter((part) => part.length > 0 && !/^(?:Selected values|Context):/i.test(part))
+  const ask = paragraphs.at(-1) ?? ''
+  // Interactive OpenUI workspace summary / attention triage / dashboard prompt.
+  if (/\b(attention|overview|dashboard|openui|checklist)\b/i.test(ask)) {
+    const work = results.find((result) => result.toolName === 'listRecentWork')
+    if (!work) return toolCalls([{ input: {}, toolName: 'listRecentWork' }])
+    const items =
+      (work.output as { items?: Array<{ href: string; kind: string; name: string; status?: string }> } | null)
+        ?.items ?? []
+    const safePage = escapeOpenUiString(page)
+    const countLabel = String(items.length)
+    const screenshotCount = items.filter((item) => item.kind === 'screenshot').length
+    const canvasCount = items.filter((item) => item.kind === 'canvas').length
+    const postCount = items.filter((item) => item.kind === 'post').length
+    const newest = items[0]
+    const newestName = escapeOpenUiString(newest?.name ?? 'Launch workspace')
+    const newestHref = escapeOpenUiString(newest?.href ?? '/library')
+    const newestKind =
+      newest?.kind === 'canvas' || newest?.kind === 'post' ? newest.kind : 'screenshot'
+
+    const openUiProgram = [
+      'root = Stack([alert, kpis, tabs, actions])',
+      `alert = Callout("info", "Workspace summary for ${safePage}", "Review recent work, check channel coverage, and track launch readiness.")`,
+      'kpis = MetricRow([m1, m2, m3])',
+      `m1 = MetricCard("Recent items", "${countLabel}", "Workspace", "up")`,
+      `m2 = MetricCard("Canvases", "${canvasCount}")`,
+      `m3 = MetricCard("Posts", "${postCount}")`,
+      'tabs = Tabs([tabOverview, tabChecklist], "overview")',
+      'tabOverview = TabItem("overview", "Overview", [chart, latestCard])',
+      'chart = BarChart("Work by format", [d1, d2, d3], "items", "horizontal")',
+      `d1 = ChartDatum("Visuals", ${Math.max(1, screenshotCount)})`,
+      `d2 = ChartDatum("Canvases", ${Math.max(1, canvasCount)})`,
+      `d3 = ChartDatum("Posts", ${Math.max(1, postCount)})`,
+      `latestCard = WorkItemCard("${newestName}", "${newestKind}", "Active", "Newest item in your workspace", "${newestHref}")`,
+      '$checkVisuals = false',
+      '$checkSchedule = false',
+      'tabChecklist = TabItem("checklist", "Checklist", [checklist])',
+      'checklist = Checklist("Launch readiness", [ci1, ci2])',
+      'ci1 = ChecklistItem("visuals", "Confirm hero screenshot & canvas", $checkVisuals, "Verify brand colors and contrast")',
+      'ci2 = ChecklistItem("schedule", "Queue release announcement posts", $checkSchedule, "Check upcoming publishing window")',
+      'actions = ButtonGroup([btnLib, btnCopy, btnFollow])',
+      'btnLib = Button("Open library", @Navigate("/library"), "default")',
+      `btnCopy = Button("Copy summary", @CopyText("Workspace on ${safePage}: ${countLabel} recent items.", "summary"), "outline")`,
+      'btnFollow = Button("Draft launch post", @ToAssistant("Draft a post about our latest release"), "secondary")',
+    ].join('\n')
+
+    return [
+      {
+        text: `Here is your interactive workspace summary for ${page}.\n\n\`\`\`openui\n${openUiProgram}\n\`\`\``,
+        type: 'text',
+      },
+    ]
+  }
   // A change to existing work: find it, then offer it open with the change ready.
   if (/^(change|edit|update)\b/i.test(ask)) {
     const found = results.find((result) => result.toolName === 'listRecentWork')
@@ -1012,7 +1130,7 @@ function scriptPostEditor(system: string, text: string): string | null {
   if (system.startsWith(DOCUMENT_COPILOT_INSTRUCTIONS)) return ' and measure the result.'
   if (system.startsWith(DOCUMENT_REVIEW_INSTRUCTIONS)) {
     // Quote the opening words of the first line of the document the editor sent.
-    const document = text.match(/<Document>([\s\S]*?)<\/Document>/)?.[1] ?? ''
+    const document = text.match(/[<‹]Document>([\s\S]*?)[<‹]\/Document>/)?.[1] ?? ''
     const line = document.split('\n').find((part) => /^[A-Za-z]/.test(part.trim()))?.trim()
     const content = line?.split(' ').slice(0, 3).join(' ')
     return JSON.stringify({
@@ -1187,6 +1305,9 @@ export function createScriptedModel(modelId: string): LanguageModelV4 {
         const next = scriptApproval(text, names, calls)
         if (next) return respond(toolCalls(next))
         return respond([{ text: 'Submitted the posts for review.', type: 'text' }])
+      }
+      if (systemText(options).includes('shots-email@1.0.0')) {
+        return respond(scriptOpenUiEmail(text))
       }
       return respond([{ text: 'Done.', type: 'text' }])
     },

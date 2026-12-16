@@ -19,8 +19,9 @@ import (
 // StoreReviewUpdate is the builder for updating StoreReview entities.
 type StoreReviewUpdate struct {
 	config
-	hooks    []Hook
-	mutation *StoreReviewMutation
+	hooks     []Hook
+	mutation  *StoreReviewMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the StoreReviewUpdate builder.
@@ -143,7 +144,9 @@ func (_u *StoreReviewUpdate) Mutation() *StoreReviewMutation {
 
 // Save executes the query and returns the number of nodes affected by the update operation.
 func (_u *StoreReviewUpdate) Save(ctx context.Context) (int, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return 0, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -170,11 +173,21 @@ func (_u *StoreReviewUpdate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *StoreReviewUpdate) defaults() {
+func (_u *StoreReviewUpdate) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if storereview.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized storereview.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := storereview.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
+}
+
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *StoreReviewUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *StoreReviewUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
 }
 
 func (_u *StoreReviewUpdate) sqlSave(ctx context.Context) (_node int, err error) {
@@ -221,6 +234,7 @@ func (_u *StoreReviewUpdate) sqlSave(ctx context.Context) (_node int, err error)
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(storereview.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{storereview.Label}
@@ -236,9 +250,10 @@ func (_u *StoreReviewUpdate) sqlSave(ctx context.Context) (_node int, err error)
 // StoreReviewUpdateOne is the builder for updating a single StoreReview entity.
 type StoreReviewUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *StoreReviewMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *StoreReviewMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // SetName sets the "name" field.
@@ -368,7 +383,9 @@ func (_u *StoreReviewUpdateOne) Select(field string, fields ...string) *StoreRev
 
 // Save executes the query and returns the updated StoreReview entity.
 func (_u *StoreReviewUpdateOne) Save(ctx context.Context) (*StoreReview, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -395,11 +412,21 @@ func (_u *StoreReviewUpdateOne) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *StoreReviewUpdateOne) defaults() {
+func (_u *StoreReviewUpdateOne) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if storereview.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized storereview.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := storereview.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
+}
+
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *StoreReviewUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *StoreReviewUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
 }
 
 func (_u *StoreReviewUpdateOne) sqlSave(ctx context.Context) (_node *StoreReview, err error) {
@@ -463,6 +490,7 @@ func (_u *StoreReviewUpdateOne) sqlSave(ctx context.Context) (_node *StoreReview
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(storereview.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &StoreReview{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

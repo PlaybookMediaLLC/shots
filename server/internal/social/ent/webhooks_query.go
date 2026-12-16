@@ -5,6 +5,7 @@ package ent
 import (
 	"context"
 	"database/sql/driver"
+	"errors"
 	"fmt"
 	"math"
 
@@ -23,14 +24,16 @@ import (
 // WebhooksQuery is the builder for querying Webhooks entities.
 type WebhooksQuery struct {
 	config
-	ctx                 *QueryContext
-	order               []webhooks.OrderOption
-	inters              []Interceptor
-	predicates          []predicate.Webhooks
-	withIntegrationList *IntegrationQuery
-	withOrganization    *OrganizationQuery
-	withIntegrations    *IntegrationsWebhooksQuery
-	modifiers           []func(*sql.Selector)
+	ctx                      *QueryContext
+	order                    []webhooks.OrderOption
+	inters                   []Interceptor
+	predicates               []predicate.Webhooks
+	withIntegrationList      *IntegrationQuery
+	withOrganization         *OrganizationQuery
+	withIntegrations         *IntegrationsWebhooksQuery
+	modifiers                []func(*sql.Selector)
+	withNamedIntegrationList map[string]*IntegrationQuery
+	withNamedIntegrations    map[string]*IntegrationsWebhooksQuery
 	// intermediate query (i.e. traversal path).
 	sql  *sql.Selector
 	path func(context.Context) (*sql.Selector, error)
@@ -374,12 +377,12 @@ func (_q *WebhooksQuery) WithIntegrations(opts ...func(*IntegrationsWebhooksQuer
 // Example:
 //
 //	var v []struct {
-//		Name string `json:"name,omitempty"`
+//		OrganizationID string `json:"organization_id,omitempty"`
 //		Count int `json:"count,omitempty"`
 //	}
 //
 //	client.Webhooks.Query().
-//		GroupBy(webhooks.FieldName).
+//		GroupBy(webhooks.FieldOrganizationID).
 //		Aggregate(ent.Count()).
 //		Scan(ctx, &v)
 func (_q *WebhooksQuery) GroupBy(field string, fields ...string) *WebhooksGroupBy {
@@ -397,11 +400,11 @@ func (_q *WebhooksQuery) GroupBy(field string, fields ...string) *WebhooksGroupB
 // Example:
 //
 //	var v []struct {
-//		Name string `json:"name,omitempty"`
+//		OrganizationID string `json:"organization_id,omitempty"`
 //	}
 //
 //	client.Webhooks.Query().
-//		Select(webhooks.FieldName).
+//		Select(webhooks.FieldOrganizationID).
 //		Scan(ctx, &v)
 func (_q *WebhooksQuery) Select(fields ...string) *WebhooksSelect {
 	_q.ctx.Fields = append(_q.ctx.Fields, fields...)
@@ -438,6 +441,12 @@ func (_q *WebhooksQuery) prepareQuery(ctx context.Context) error {
 			return err
 		}
 		_q.sql = prev
+	}
+	if webhooks.Policy == nil {
+		return errors.New("ent: uninitialized webhooks.Policy (forgotten import ent/runtime?)")
+	}
+	if err := webhooks.Policy.EvalQuery(ctx, _q); err != nil {
+		return err
 	}
 	return nil
 }
@@ -490,6 +499,20 @@ func (_q *WebhooksQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Web
 		if err := _q.loadIntegrations(ctx, query, nodes,
 			func(n *Webhooks) { n.Edges.Integrations = []*IntegrationsWebhooks{} },
 			func(n *Webhooks, e *IntegrationsWebhooks) { n.Edges.Integrations = append(n.Edges.Integrations, e) }); err != nil {
+			return nil, err
+		}
+	}
+	for name, query := range _q.withNamedIntegrationList {
+		if err := _q.loadIntegrationList(ctx, query, nodes,
+			func(n *Webhooks) { n.appendNamedIntegrationList(name) },
+			func(n *Webhooks, e *Integration) { n.appendNamedIntegrationList(name, e) }); err != nil {
+			return nil, err
+		}
+	}
+	for name, query := range _q.withNamedIntegrations {
+		if err := _q.loadIntegrations(ctx, query, nodes,
+			func(n *Webhooks) { n.appendNamedIntegrations(name) },
+			func(n *Webhooks, e *IntegrationsWebhooks) { n.appendNamedIntegrations(name, e) }); err != nil {
 			return nil, err
 		}
 	}
@@ -737,6 +760,34 @@ func (_q *WebhooksQuery) ForShare(opts ...sql.LockOption) *WebhooksQuery {
 func (_q *WebhooksQuery) Modify(modifiers ...func(s *sql.Selector)) *WebhooksSelect {
 	_q.modifiers = append(_q.modifiers, modifiers...)
 	return _q.Select()
+}
+
+// WithNamedIntegrationList tells the query-builder to eager-load the nodes that are connected to the "integrationList"
+// edge with the given name. The optional arguments are used to configure the query builder of the edge.
+func (_q *WebhooksQuery) WithNamedIntegrationList(name string, opts ...func(*IntegrationQuery)) *WebhooksQuery {
+	query := (&IntegrationClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	if _q.withNamedIntegrationList == nil {
+		_q.withNamedIntegrationList = make(map[string]*IntegrationQuery)
+	}
+	_q.withNamedIntegrationList[name] = query
+	return _q
+}
+
+// WithNamedIntegrations tells the query-builder to eager-load the nodes that are connected to the "integrations"
+// edge with the given name. The optional arguments are used to configure the query builder of the edge.
+func (_q *WebhooksQuery) WithNamedIntegrations(name string, opts ...func(*IntegrationsWebhooksQuery)) *WebhooksQuery {
+	query := (&IntegrationsWebhooksClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	if _q.withNamedIntegrations == nil {
+		_q.withNamedIntegrations = make(map[string]*IntegrationsWebhooksQuery)
+	}
+	_q.withNamedIntegrations[name] = query
+	return _q
 }
 
 // WebhooksGroupBy is the group-by builder for Webhooks entities.

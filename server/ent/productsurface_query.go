@@ -4,24 +4,38 @@ package ent
 
 import (
 	"context"
+	"database/sql/driver"
+	"errors"
 	"fmt"
 	"math"
 
 	"entgo.io/ent"
+	"entgo.io/ent/dialect"
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/campaign"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/predicate"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/productsurface"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/release"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/surfacecapture"
 )
 
 // ProductSurfaceQuery is the builder for querying ProductSurface entities.
 type ProductSurfaceQuery struct {
 	config
-	ctx        *QueryContext
-	order      []productsurface.OrderOption
-	inters     []Interceptor
-	predicates []predicate.ProductSurface
+	ctx                *QueryContext
+	order              []productsurface.OrderOption
+	inters             []Interceptor
+	predicates         []predicate.ProductSurface
+	withReleases       *ReleaseQuery
+	withCampaigns      *CampaignQuery
+	withCaptures       *SurfaceCaptureQuery
+	loadTotal          []func(context.Context, []*ProductSurface) error
+	modifiers          []func(*sql.Selector)
+	withNamedReleases  map[string]*ReleaseQuery
+	withNamedCampaigns map[string]*CampaignQuery
+	withNamedCaptures  map[string]*SurfaceCaptureQuery
 	// intermediate query (i.e. traversal path).
 	sql  *sql.Selector
 	path func(context.Context) (*sql.Selector, error)
@@ -56,6 +70,72 @@ func (_q *ProductSurfaceQuery) Unique(unique bool) *ProductSurfaceQuery {
 func (_q *ProductSurfaceQuery) Order(o ...productsurface.OrderOption) *ProductSurfaceQuery {
 	_q.order = append(_q.order, o...)
 	return _q
+}
+
+// QueryReleases chains the current query on the "releases" edge.
+func (_q *ProductSurfaceQuery) QueryReleases() *ReleaseQuery {
+	query := (&ReleaseClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(productsurface.Table, productsurface.FieldID, selector),
+			sqlgraph.To(release.Table, release.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, productsurface.ReleasesTable, productsurface.ReleasesColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QueryCampaigns chains the current query on the "campaigns" edge.
+func (_q *ProductSurfaceQuery) QueryCampaigns() *CampaignQuery {
+	query := (&CampaignClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(productsurface.Table, productsurface.FieldID, selector),
+			sqlgraph.To(campaign.Table, campaign.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, productsurface.CampaignsTable, productsurface.CampaignsColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QueryCaptures chains the current query on the "captures" edge.
+func (_q *ProductSurfaceQuery) QueryCaptures() *SurfaceCaptureQuery {
+	query := (&SurfaceCaptureClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(productsurface.Table, productsurface.FieldID, selector),
+			sqlgraph.To(surfacecapture.Table, surfacecapture.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, productsurface.CapturesTable, productsurface.CapturesColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
 }
 
 // First returns the first ProductSurface entity from the query.
@@ -245,15 +325,52 @@ func (_q *ProductSurfaceQuery) Clone() *ProductSurfaceQuery {
 		return nil
 	}
 	return &ProductSurfaceQuery{
-		config:     _q.config,
-		ctx:        _q.ctx.Clone(),
-		order:      append([]productsurface.OrderOption{}, _q.order...),
-		inters:     append([]Interceptor{}, _q.inters...),
-		predicates: append([]predicate.ProductSurface{}, _q.predicates...),
+		config:        _q.config,
+		ctx:           _q.ctx.Clone(),
+		order:         append([]productsurface.OrderOption{}, _q.order...),
+		inters:        append([]Interceptor{}, _q.inters...),
+		predicates:    append([]predicate.ProductSurface{}, _q.predicates...),
+		withReleases:  _q.withReleases.Clone(),
+		withCampaigns: _q.withCampaigns.Clone(),
+		withCaptures:  _q.withCaptures.Clone(),
 		// clone intermediate query.
-		sql:  _q.sql.Clone(),
-		path: _q.path,
+		sql:       _q.sql.Clone(),
+		path:      _q.path,
+		modifiers: append([]func(*sql.Selector){}, _q.modifiers...),
 	}
+}
+
+// WithReleases tells the query-builder to eager-load the nodes that are connected to
+// the "releases" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *ProductSurfaceQuery) WithReleases(opts ...func(*ReleaseQuery)) *ProductSurfaceQuery {
+	query := (&ReleaseClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withReleases = query
+	return _q
+}
+
+// WithCampaigns tells the query-builder to eager-load the nodes that are connected to
+// the "campaigns" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *ProductSurfaceQuery) WithCampaigns(opts ...func(*CampaignQuery)) *ProductSurfaceQuery {
+	query := (&CampaignClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withCampaigns = query
+	return _q
+}
+
+// WithCaptures tells the query-builder to eager-load the nodes that are connected to
+// the "captures" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *ProductSurfaceQuery) WithCaptures(opts ...func(*SurfaceCaptureQuery)) *ProductSurfaceQuery {
+	query := (&SurfaceCaptureClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withCaptures = query
+	return _q
 }
 
 // GroupBy is used to group vertices by one or more fields/columns.
@@ -327,13 +444,24 @@ func (_q *ProductSurfaceQuery) prepareQuery(ctx context.Context) error {
 		}
 		_q.sql = prev
 	}
+	if productsurface.Policy == nil {
+		return errors.New("ent: uninitialized productsurface.Policy (forgotten import ent/runtime?)")
+	}
+	if err := productsurface.Policy.EvalQuery(ctx, _q); err != nil {
+		return err
+	}
 	return nil
 }
 
 func (_q *ProductSurfaceQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*ProductSurface, error) {
 	var (
-		nodes = []*ProductSurface{}
-		_spec = _q.querySpec()
+		nodes       = []*ProductSurface{}
+		_spec       = _q.querySpec()
+		loadedTypes = [3]bool{
+			_q.withReleases != nil,
+			_q.withCampaigns != nil,
+			_q.withCaptures != nil,
+		}
 	)
 	_spec.ScanValues = func(columns []string) ([]any, error) {
 		return (*ProductSurface).scanValues(nil, columns)
@@ -341,7 +469,11 @@ func (_q *ProductSurfaceQuery) sqlAll(ctx context.Context, hooks ...queryHook) (
 	_spec.Assign = func(columns []string, values []any) error {
 		node := &ProductSurface{config: _q.config}
 		nodes = append(nodes, node)
+		node.Edges.loadedTypes = loadedTypes
 		return node.assignValues(columns, values)
+	}
+	if len(_q.modifiers) > 0 {
+		_spec.Modifiers = _q.modifiers
 	}
 	for i := range hooks {
 		hooks[i](ctx, _spec)
@@ -352,11 +484,158 @@ func (_q *ProductSurfaceQuery) sqlAll(ctx context.Context, hooks ...queryHook) (
 	if len(nodes) == 0 {
 		return nodes, nil
 	}
+	if query := _q.withReleases; query != nil {
+		if err := _q.loadReleases(ctx, query, nodes,
+			func(n *ProductSurface) { n.Edges.Releases = []*Release{} },
+			func(n *ProductSurface, e *Release) { n.Edges.Releases = append(n.Edges.Releases, e) }); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withCampaigns; query != nil {
+		if err := _q.loadCampaigns(ctx, query, nodes,
+			func(n *ProductSurface) { n.Edges.Campaigns = []*Campaign{} },
+			func(n *ProductSurface, e *Campaign) { n.Edges.Campaigns = append(n.Edges.Campaigns, e) }); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withCaptures; query != nil {
+		if err := _q.loadCaptures(ctx, query, nodes,
+			func(n *ProductSurface) { n.Edges.Captures = []*SurfaceCapture{} },
+			func(n *ProductSurface, e *SurfaceCapture) { n.Edges.Captures = append(n.Edges.Captures, e) }); err != nil {
+			return nil, err
+		}
+	}
+	for name, query := range _q.withNamedReleases {
+		if err := _q.loadReleases(ctx, query, nodes,
+			func(n *ProductSurface) { n.appendNamedReleases(name) },
+			func(n *ProductSurface, e *Release) { n.appendNamedReleases(name, e) }); err != nil {
+			return nil, err
+		}
+	}
+	for name, query := range _q.withNamedCampaigns {
+		if err := _q.loadCampaigns(ctx, query, nodes,
+			func(n *ProductSurface) { n.appendNamedCampaigns(name) },
+			func(n *ProductSurface, e *Campaign) { n.appendNamedCampaigns(name, e) }); err != nil {
+			return nil, err
+		}
+	}
+	for name, query := range _q.withNamedCaptures {
+		if err := _q.loadCaptures(ctx, query, nodes,
+			func(n *ProductSurface) { n.appendNamedCaptures(name) },
+			func(n *ProductSurface, e *SurfaceCapture) { n.appendNamedCaptures(name, e) }); err != nil {
+			return nil, err
+		}
+	}
+	for i := range _q.loadTotal {
+		if err := _q.loadTotal[i](ctx, nodes); err != nil {
+			return nil, err
+		}
+	}
 	return nodes, nil
+}
+
+func (_q *ProductSurfaceQuery) loadReleases(ctx context.Context, query *ReleaseQuery, nodes []*ProductSurface, init func(*ProductSurface), assign func(*ProductSurface, *Release)) error {
+	fks := make([]driver.Value, 0, len(nodes))
+	nodeids := make(map[string]*ProductSurface)
+	for i := range nodes {
+		fks = append(fks, nodes[i].ID)
+		nodeids[nodes[i].ID] = nodes[i]
+		if init != nil {
+			init(nodes[i])
+		}
+	}
+	if len(query.ctx.Fields) > 0 {
+		query.ctx.AppendFieldOnce(release.FieldProductSurfaceID)
+	}
+	query.Where(predicate.Release(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(productsurface.ReleasesColumn), fks...))
+	}))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		fk := n.ProductSurfaceID
+		if fk == nil {
+			return fmt.Errorf(`foreign-key "product_surface_id" is nil for node %v`, n.ID)
+		}
+		node, ok := nodeids[*fk]
+		if !ok {
+			return fmt.Errorf(`unexpected referenced foreign-key "product_surface_id" returned %v for node %v`, *fk, n.ID)
+		}
+		assign(node, n)
+	}
+	return nil
+}
+func (_q *ProductSurfaceQuery) loadCampaigns(ctx context.Context, query *CampaignQuery, nodes []*ProductSurface, init func(*ProductSurface), assign func(*ProductSurface, *Campaign)) error {
+	fks := make([]driver.Value, 0, len(nodes))
+	nodeids := make(map[string]*ProductSurface)
+	for i := range nodes {
+		fks = append(fks, nodes[i].ID)
+		nodeids[nodes[i].ID] = nodes[i]
+		if init != nil {
+			init(nodes[i])
+		}
+	}
+	if len(query.ctx.Fields) > 0 {
+		query.ctx.AppendFieldOnce(campaign.FieldProductSurfaceID)
+	}
+	query.Where(predicate.Campaign(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(productsurface.CampaignsColumn), fks...))
+	}))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		fk := n.ProductSurfaceID
+		if fk == nil {
+			return fmt.Errorf(`foreign-key "product_surface_id" is nil for node %v`, n.ID)
+		}
+		node, ok := nodeids[*fk]
+		if !ok {
+			return fmt.Errorf(`unexpected referenced foreign-key "product_surface_id" returned %v for node %v`, *fk, n.ID)
+		}
+		assign(node, n)
+	}
+	return nil
+}
+func (_q *ProductSurfaceQuery) loadCaptures(ctx context.Context, query *SurfaceCaptureQuery, nodes []*ProductSurface, init func(*ProductSurface), assign func(*ProductSurface, *SurfaceCapture)) error {
+	fks := make([]driver.Value, 0, len(nodes))
+	nodeids := make(map[string]*ProductSurface)
+	for i := range nodes {
+		fks = append(fks, nodes[i].ID)
+		nodeids[nodes[i].ID] = nodes[i]
+		if init != nil {
+			init(nodes[i])
+		}
+	}
+	if len(query.ctx.Fields) > 0 {
+		query.ctx.AppendFieldOnce(surfacecapture.FieldSurfaceID)
+	}
+	query.Where(predicate.SurfaceCapture(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(productsurface.CapturesColumn), fks...))
+	}))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		fk := n.SurfaceID
+		node, ok := nodeids[fk]
+		if !ok {
+			return fmt.Errorf(`unexpected referenced foreign-key "surface_id" returned %v for node %v`, fk, n.ID)
+		}
+		assign(node, n)
+	}
+	return nil
 }
 
 func (_q *ProductSurfaceQuery) sqlCount(ctx context.Context) (int, error) {
 	_spec := _q.querySpec()
+	if len(_q.modifiers) > 0 {
+		_spec.Modifiers = _q.modifiers
+	}
 	_spec.Node.Columns = _q.ctx.Fields
 	if len(_q.ctx.Fields) > 0 {
 		_spec.Unique = _q.ctx.Unique != nil && *_q.ctx.Unique
@@ -419,6 +698,9 @@ func (_q *ProductSurfaceQuery) sqlQuery(ctx context.Context) *sql.Selector {
 	if _q.ctx.Unique != nil && *_q.ctx.Unique {
 		selector.Distinct()
 	}
+	for _, m := range _q.modifiers {
+		m(selector)
+	}
 	for _, p := range _q.predicates {
 		p(selector)
 	}
@@ -434,6 +716,80 @@ func (_q *ProductSurfaceQuery) sqlQuery(ctx context.Context) *sql.Selector {
 		selector.Limit(*limit)
 	}
 	return selector
+}
+
+// ForUpdate locks the selected rows against concurrent updates, and prevent them from being
+// updated, deleted or "selected ... for update" by other sessions, until the transaction is
+// either committed or rolled-back.
+func (_q *ProductSurfaceQuery) ForUpdate(opts ...sql.LockOption) *ProductSurfaceQuery {
+	if _q.driver.Dialect() == dialect.Postgres {
+		_q.Unique(false)
+	}
+	_q.modifiers = append(_q.modifiers, func(s *sql.Selector) {
+		s.ForUpdate(opts...)
+	})
+	return _q
+}
+
+// ForShare behaves similarly to ForUpdate, except that it acquires a shared mode lock
+// on any rows that are read. Other sessions can read the rows, but cannot modify them
+// until your transaction commits.
+func (_q *ProductSurfaceQuery) ForShare(opts ...sql.LockOption) *ProductSurfaceQuery {
+	if _q.driver.Dialect() == dialect.Postgres {
+		_q.Unique(false)
+	}
+	_q.modifiers = append(_q.modifiers, func(s *sql.Selector) {
+		s.ForShare(opts...)
+	})
+	return _q
+}
+
+// Modify adds a query modifier for attaching custom logic to queries.
+func (_q *ProductSurfaceQuery) Modify(modifiers ...func(s *sql.Selector)) *ProductSurfaceSelect {
+	_q.modifiers = append(_q.modifiers, modifiers...)
+	return _q.Select()
+}
+
+// WithNamedReleases tells the query-builder to eager-load the nodes that are connected to the "releases"
+// edge with the given name. The optional arguments are used to configure the query builder of the edge.
+func (_q *ProductSurfaceQuery) WithNamedReleases(name string, opts ...func(*ReleaseQuery)) *ProductSurfaceQuery {
+	query := (&ReleaseClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	if _q.withNamedReleases == nil {
+		_q.withNamedReleases = make(map[string]*ReleaseQuery)
+	}
+	_q.withNamedReleases[name] = query
+	return _q
+}
+
+// WithNamedCampaigns tells the query-builder to eager-load the nodes that are connected to the "campaigns"
+// edge with the given name. The optional arguments are used to configure the query builder of the edge.
+func (_q *ProductSurfaceQuery) WithNamedCampaigns(name string, opts ...func(*CampaignQuery)) *ProductSurfaceQuery {
+	query := (&CampaignClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	if _q.withNamedCampaigns == nil {
+		_q.withNamedCampaigns = make(map[string]*CampaignQuery)
+	}
+	_q.withNamedCampaigns[name] = query
+	return _q
+}
+
+// WithNamedCaptures tells the query-builder to eager-load the nodes that are connected to the "captures"
+// edge with the given name. The optional arguments are used to configure the query builder of the edge.
+func (_q *ProductSurfaceQuery) WithNamedCaptures(name string, opts ...func(*SurfaceCaptureQuery)) *ProductSurfaceQuery {
+	query := (&SurfaceCaptureClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	if _q.withNamedCaptures == nil {
+		_q.withNamedCaptures = make(map[string]*SurfaceCaptureQuery)
+	}
+	_q.withNamedCaptures[name] = query
+	return _q
 }
 
 // ProductSurfaceGroupBy is the group-by builder for ProductSurface entities.
@@ -524,4 +880,10 @@ func (_s *ProductSurfaceSelect) sqlScan(ctx context.Context, root *ProductSurfac
 	}
 	defer rows.Close()
 	return sql.ScanSlice(rows, v)
+}
+
+// Modify adds a query modifier for attaching custom logic to queries.
+func (_s *ProductSurfaceSelect) Modify(modifiers ...func(s *sql.Selector)) *ProductSurfaceSelect {
+	_s.modifiers = append(_s.modifiers, modifiers...)
+	return _s
 }

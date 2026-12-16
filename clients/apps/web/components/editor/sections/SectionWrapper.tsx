@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button'
 
 interface SectionWrapperProps {
   title: string;
+  badge?: string;
   children: React.ReactNode;
   defaultOpen?: boolean;
   open?: boolean;
@@ -17,8 +18,9 @@ interface SectionWrapperProps {
 
 export function SectionWrapper({
   title,
+  badge,
   children,
-  defaultOpen = true,
+  defaultOpen = false,
   open,
   onOpenChange,
   className,
@@ -35,28 +37,35 @@ export function SectionWrapper({
 
   return (
     <div className={cn('mb-1', className)}>
-      <div
-        className="w-full flex items-center justify-between gap-2 px-2 group"
-      >
-        <Button variant="custom" size={null}
-          type="button"
-          onClick={toggle}
-          aria-expanded={isOpen}
-          aria-controls={contentId}
-          className="flex min-h-11 items-center gap-2 flex-1 py-3 text-left"
-        >
-          <ArrowDown01Icon
-            size={16}
-            className={cn(
-              'text-muted-foreground transition-transform duration-200',
-              !isOpen && '-rotate-90'
-            )}
-          />
-          <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground group-hover:text-foreground">
-            {title}
-          </span>
-        </Button>
-        {action && <div>{action}</div>}
+      <div className="w-full px-2 group">
+        <div className="flex items-center justify-between gap-1.5">
+          <Button variant="custom" size={null}
+            type="button"
+            onClick={toggle}
+            aria-expanded={isOpen}
+            aria-controls={contentId}
+            className="flex min-h-11 items-center gap-1.5 flex-1 min-w-0 py-3 text-left"
+          >
+            <ArrowDown01Icon
+              size={16}
+              className={cn(
+                'shrink-0 text-muted-foreground transition-transform duration-200',
+                !isOpen && '-rotate-90'
+              )}
+            />
+            <span className="truncate text-[0.7rem] font-semibold uppercase tracking-wide text-muted-foreground group-hover:text-foreground">
+              {title}
+            </span>
+          </Button>
+          {action && <div className="shrink-0">{action}</div>}
+        </div>
+        {badge ? (
+          <div className="-mt-2 pb-2 pl-[1.375rem]">
+            <span className="inline-flex rounded-md border border-foreground/10 bg-foreground/[0.04] px-1.5 py-0.5 text-[0.625rem] font-medium text-muted-foreground">
+              {badge}
+            </span>
+          </div>
+        ) : null}
       </div>
 
       <div id={contentId} hidden={!isOpen}>

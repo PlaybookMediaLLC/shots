@@ -2,6 +2,8 @@ package browser
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"strings"
 )
@@ -10,12 +12,17 @@ import (
 // during an AI capture run so subsequent runs replay at zero LLM token cost,
 // falling back to single-step AI healing only if the UI changed.
 type CompiledStep struct {
-	Kind        string `json:"kind"` // link, tab, button, fill, scroll
-	Role        string `json:"role,omitempty"`
-	Name        string `json:"name,omitempty"`
-	TestID      string `json:"testId,omitempty"`
-	Selector    string `json:"selector,omitempty"`
-	Path        string `json:"path,omitempty"`
+	Kind     string `json:"kind"` // link, tab, button, fill, scroll, frame
+	Role     string `json:"role,omitempty"`
+	Name     string `json:"name,omitempty"`
+	TestID   string `json:"testId,omitempty"`
+	Selector string `json:"selector,omitempty"`
+	Path     string `json:"path,omitempty"`
+	// Destination binds the last action to a safe path and visible landmarks.
+	// Never persist the heading or selected tab text as proof.
+	// ControlHash is the only control identifier carried by a private task.
+	ControlHash string `json:"controlHash,omitempty"`
+	Destination string `json:"destination,omitempty"`
 	SearchValue string `json:"searchValue,omitempty"`
 }
 
@@ -39,6 +46,10 @@ func normalizeCompiledSteps(steps []CompiledStep) []CompiledStep {
 	out := make([]CompiledStep, 0, limit)
 	for _, st := range steps[:limit] {
 		switch st.Kind {
+		case "frame":
+			if len(steps) == 1 && st.Destination != "" {
+				out = append(out, st)
+			}
 		case "link", "tab", "button", "fill", "scroll":
 			out = append(out, st)
 		}
@@ -76,145 +87,120 @@ func (s *scope) measureClickPoint(ctx context.Context, stepIdx int, kind, label,
 // findMatchingControl resolves a cached semantic step against the currently
 // observed safe navigation controls without invoking any LLM.
 func findMatchingControl(step CompiledStep, controls []NavigationControl) (NavigationControl, bool) {
-	wantLabel := strings.ToLower(strings.TrimSpace(step.Name))
+	kind := step.Kind
+	if kind == "fill" {
+		kind = "search"
+	}
+	label := strings.TrimSpace(step.Name)
+	var match NavigationControl
+	found := false
 	for _, c := range controls {
-		if c.Kind != step.Kind {
+		if c.Kind != kind {
 			continue
 		}
-		if step.Kind == "link" && step.Path != "" && c.Path == step.Path {
-			return c, true
+		if step.ControlHash != "" {
+			if controlHash(c.Kind, c.Label, c.Path) != step.ControlHash {
+				continue
+			}
+			if kind == "link" {
+				return c, true
+			}
+			if found {
+				return NavigationControl{}, false
+			}
+			match, found = c, true
+			continue
 		}
-		if wantLabel != "" && strings.ToLower(strings.TrimSpace(c.Label)) == wantLabel {
-			return c, true
+		if kind == "link" && step.Path != "" {
+			if c.Path == step.Path {
+				return c, true // links navigate to the validated URL, never click a selector
+			}
+			continue
+		}
+		if label != "" && strings.EqualFold(strings.TrimSpace(c.Label), label) {
+			if found {
+				return NavigationControl{}, false
+			}
+			match, found = c, true
 		}
 	}
-	return NavigationControl{}, false
+	return match, found
 }
 
-// replayCachedNavigation attempts deterministic zero-LLM replay of compiled
-// steps. If all cached steps succeed and the destination markers are ready, it
-// returns cacheHit=true without ever calling input.NextNavigation. If any step
-// fails to match (e.g. a renamed button), it reports cacheHit=false so the caller
-// can heal cleanly from the current screen via navigateFeature.
-func (s *scope) replayCachedNavigation(ctx context.Context, input RunInput) (actions []NavigationAction, sequence []SequenceShot, clicks []ClickPoint, compiled []CompiledStep, hit bool) {
-	steps := normalizeCompiledSteps(input.CachedSteps)
-	if len(steps) == 0 {
-		return nil, nil, nil, nil, false
+func controlHash(kind, label, path string) string {
+	key := strings.ToLower(strings.TrimSpace(label))
+	if kind == "link" {
+		key = path
 	}
-	maxIntermediate := max(0, input.Recipe.SequenceShots-1)
-	recordFrame := func() {
-		if len(sequence) >= maxIntermediate {
-			return
-		}
-		if frame, err := s.captureMaskedSequenceFrame(ctx, input); err == nil && frame != nil {
-			sequence = append(sequence, *frame)
-		}
+	sum := sha256.Sum256([]byte(kind + "\x00" + key))
+	return hex.EncodeToString(sum[:])
+}
+
+// PrivateRoute removes all page text and selectors before crossing a runner
+// boundary. A search needs its original value, so that route stays local.
+func PrivateRoute(steps []CompiledStep) []CompiledStep {
+	if len(steps) == 0 || len(steps) > MaxNavigationSteps {
+		return nil
 	}
-	for idx, step := range steps {
-		view, err := s.observeNavigation(ctx, input, false)
-		if err != nil {
-			return actions, sequence, clicks, compiled, false
-		}
+	out := make([]CompiledStep, len(steps))
+	for i, step := range steps {
+		out[i].Kind = step.Kind
 		switch step.Kind {
+		case "link", "tab", "button":
+			hash := step.ControlHash
+			if hash == "" {
+				hash = controlHash(step.Kind, step.Name, step.Path)
+			}
+			if raw, err := hex.DecodeString(hash); err != nil || len(raw) != sha256.Size {
+				return nil
+			}
+			out[i].ControlHash = hash
+		case "frame":
+			if len(steps) != 1 {
+				return nil
+			}
 		case "scroll":
-			if !view.CanScroll {
-				return actions, sequence, clicks, compiled, false
-			}
-			recordFrame()
-			scrolled, err := s.evalBool(ctx, `() => {
-				const before = window.scrollY || 0;
-				window.scrollBy({top: Math.max(200, Math.round(window.innerHeight * 0.7)), behavior: 'instant'});
-				return (window.scrollY || 0) > before;
-			}`)
-			if err != nil || !scrolled {
-				return actions, sequence, clicks, compiled, false
-			}
-			s.settle(ctx)
-			actions = append(actions, NavigationAction{Kind: "scroll", Path: view.Path})
-			compiled = append(compiled, step)
-		case "link":
-			ctrl, ok := findMatchingControl(step, view.Controls)
-			if !ok || ctrl.Path == "" {
-				return actions, sequence, clicks, compiled, false
-			}
-			recordFrame()
-			if pt := s.measureClickPoint(ctx, idx, ctrl.Kind, ctrl.Label, ctrl.selector); pt != nil {
-				clicks = append(clicks, *pt)
-			}
-			if err := s.navigate(ctx, input.Target, ctrl.Path, defaultStepTimeout); err != nil {
-				return actions, sequence, clicks, compiled, false
-			}
-			if err := s.waitNavigation(ctx, input, view); err != nil {
-				return actions, sequence, clicks, compiled, false
-			}
-			s.settle(ctx)
-			actions = append(actions, NavigationAction{Kind: "link", Path: ctrl.Path})
-			compiled = append(compiled, CompiledStep{Kind: "link", Name: ctrl.Label, Path: ctrl.Path})
-		case "tab":
-			ctrl, ok := findMatchingControl(step, view.Controls)
-			if !ok {
-				return actions, sequence, clicks, compiled, false
-			}
-			recordFrame()
-			if pt := s.measureClickPoint(ctx, idx, ctrl.Kind, ctrl.Label, ctrl.selector); pt != nil {
-				clicks = append(clicks, *pt)
-			}
-			if err := s.selectTab(ctx, Step{Selector: ctrl.selector}, view.Path, ctrl.Label); err != nil {
-				return actions, sequence, clicks, compiled, false
-			}
-			if err := s.waitNavigation(ctx, input, view); err != nil {
-				return actions, sequence, clicks, compiled, false
-			}
-			s.settle(ctx)
-			actions = append(actions, NavigationAction{Kind: "tab", Path: view.Path})
-			compiled = append(compiled, CompiledStep{Kind: "tab", Name: ctrl.Label})
-		case "button":
-			ctrl, ok := findMatchingControl(step, view.Controls)
-			if !ok {
-				return actions, sequence, clicks, compiled, false
-			}
-			recordFrame()
-			if pt := s.measureClickPoint(ctx, idx, ctrl.Kind, ctrl.Label, ctrl.selector); pt != nil {
-				clicks = append(clicks, *pt)
-			}
-			if err := s.pressButton(ctx, input, ctrl.selector, ctrl.Label); err != nil {
-				return actions, sequence, clicks, compiled, false
-			}
-			if err := s.waitNavigation(ctx, input, view); err != nil {
-				return actions, sequence, clicks, compiled, false
-			}
-			s.settle(ctx)
-			actions = append(actions, NavigationAction{Kind: "button", Path: view.Path})
-			compiled = append(compiled, CompiledStep{Kind: "button", Name: ctrl.Label})
-		case "fill":
-			if input.Recipe.Navigation == nil || !input.Recipe.Navigation.AllowSearchFill || len(input.Recipe.AllowedPostPaths) > 0 {
-				return actions, sequence, clicks, compiled, false
-			}
-			ctrl, ok := findMatchingControl(step, view.Controls)
-			if !ok {
-				return actions, sequence, clicks, compiled, false
-			}
-			recordFrame()
-			if pt := s.measureClickPoint(ctx, idx, ctrl.Kind, ctrl.Label, ctrl.selector); pt != nil {
-				clicks = append(clicks, *pt)
-			}
-			if err := s.fillSearch(ctx, input, ctrl.selector, ctrl.Label, step.SearchValue); err != nil {
-				return actions, sequence, clicks, compiled, false
-			}
-			if err := s.waitNavigation(ctx, input, view); err != nil {
-				return actions, sequence, clicks, compiled, false
-			}
-			s.settle(ctx)
-			actions = append(actions, NavigationAction{Kind: "fill", Path: view.Path})
-			compiled = append(compiled, CompiledStep{Kind: "fill", Name: ctrl.Label, SearchValue: step.SearchValue})
 		default:
-			return actions, sequence, clicks, compiled, false
+			return nil
 		}
 	}
-	finalView, err := s.observeNavigation(ctx, input, false)
-	if err != nil || !finalView.Ready {
-		return actions, sequence, clicks, compiled, false
+	last := len(steps) - 1
+	if raw, err := hex.DecodeString(steps[last].Destination); err != nil || len(raw) != sha256.Size {
+		return nil
 	}
-	actions = append(actions, NavigationAction{Kind: "frame", Path: finalView.Path})
-	return actions, sequence, clicks, compiled, true
+	out[last].Destination = steps[last].Destination
+	return out
+}
+
+func (view NavigationObservation) destination() string {
+	heading := ""
+	if len(view.Headings) != 0 {
+		heading = view.Headings[0]
+	}
+	data, _ := json.Marshal([]any{view.Path, heading, view.Current})
+	digest := sha256.Sum256(data)
+	return hex.EncodeToString(digest[:])
+}
+
+// replayChoice proposes only IDs from this observation. The same executor
+// enforces permissions, limits, framing and postconditions for both sources.
+func replayChoice(steps []CompiledStep, index int, view NavigationObservation) (NavigationChoice, bool) {
+	none := -1
+	if index == len(steps) || (len(steps) == 1 && steps[0].Kind == "frame") {
+		want := steps[len(steps)-1].Destination
+		return NavigationChoice{Action: "capture", ControlID: &none}, view.Ready && (want == "" || want == view.destination())
+	}
+	step := steps[index]
+	if step.Kind == "scroll" {
+		return NavigationChoice{Action: "scroll", ControlID: &none}, view.CanScroll
+	}
+	control, ok := findMatchingControl(step, view.Controls)
+	if !ok {
+		return NavigationChoice{}, false
+	}
+	if step.Kind == "fill" {
+		value, valid := validSearchValue(step.SearchValue)
+		return NavigationChoice{Action: "fill", ControlID: &control.ID, Value: value}, valid
+	}
+	return NavigationChoice{Action: "select", ControlID: &control.ID}, true
 }

@@ -39,6 +39,7 @@ var relevanceSchema = mustAutomationJSON(map[string]any{
 // AutomationClassify runs an AI relevance check node and returns the verdict
 // its receipt recorded. A completed receipt returns the original verdict.
 func (c *Configuration) AutomationClassify(ctx context.Context, org, id, nodeID string, attempt int) (automation.Decision, error) {
+	ctx = ensureOrgViewer(ctx, org)
 	if _, err := c.AutomationNode(ctx, org, id, nodeID, nil, attempt); err != nil {
 		return automation.Decision{}, err
 	}
@@ -98,6 +99,13 @@ func eventEvidence(e automation.Event) []string {
 }
 
 func (c *Configuration) judgeRelevance(ctx context.Context, org string, e automation.Event, classify *automation.Classify) (*automation.Generation, error) {
+	enabled, err := c.AIAgentEnabled(ctx, org)
+	if err != nil {
+		return nil, err
+	}
+	if !enabled {
+		return nil, errAIAgentDisabled
+	}
 	if c.automationModel == nil {
 		return nil, ErrAutomationModelUnavailable
 	}
@@ -113,10 +121,11 @@ func (c *Configuration) judgeRelevance(ctx context.Context, org string, e automa
 		product = "Product: " + profile.ProductDescription + "\nAudience: " + profile.Audience
 	}
 	evidence := eventEvidence(e)
-	// Fence delimiters inside untrusted text cannot close the fence.
-	fence := strings.NewReplacer("<change", "‹change", "</change", "‹/change")
+	// Replace every '<' in untrusted text so no tag (of any casing) can close the fence.
 	prompt := fmt.Sprintf("<workspace trust=\"trusted\">\n%s\n\nWorth marketing when: %s\n</workspace>\n\n<change trust=\"untrusted\">\n%s\n\nNotes:\n%s\n</change>",
-		releasenotes.Clean(product, 3000), releasenotes.Clean(classify.Criteria, 1000), fence.Replace(strings.Join(evidence, "\n")), fence.Replace(releasenotes.Clean(e.Notes, 8000)))
+		releasenotes.Clean(product, 3000), releasenotes.Clean(classify.Criteria, 1000),
+		strings.ReplaceAll(strings.Join(evidence, "\n"), "<", "‹"),
+		strings.ReplaceAll(releasenotes.Clean(e.Notes, 8000), "<", "‹"))
 	var reply struct {
 		MarketingWorthy bool    `json:"marketingWorthy"`
 		Confidence      float64 `json:"confidence"`
@@ -125,13 +134,14 @@ func (c *Configuration) judgeRelevance(ctx context.Context, org string, e automa
 	usage, err := c.automationModel.Structured(ctx, platformai.Request{Role: platformai.RoleFast, System: relevanceInstructions, Prompt: prompt, Schema: relevanceSchema, SchemaName: "workflow_relevance", MaxTokens: 600}, &reply)
 	if err != nil {
 		var provider *platformai.Error
-		if errors.As(err, &provider) && !provider.Retryable {
-			return nil, ErrInvalidInput
+		// A malformed reply is final: retrying the node would pay for the call again unbilled.
+		if (errors.As(err, &provider) && !provider.Retryable) || errors.Is(err, platformai.ErrSchema) {
+			return nil, fmt.Errorf("%w: %w", ErrInvalidInput, err)
 		}
 		return nil, err
 	}
 	if math.IsNaN(reply.Confidence) || reply.Confidence < 0 || reply.Confidence > 1 {
-		return nil, platformai.ErrSchema
+		return nil, fmt.Errorf("%w: %w", ErrInvalidInput, platformai.ErrSchema)
 	}
 	confidence := math.Round(reply.Confidence*100) / 100
 	match := reply.MarketingWorthy && confidence >= classify.Threshold

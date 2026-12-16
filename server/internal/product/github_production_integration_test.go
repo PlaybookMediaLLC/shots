@@ -23,6 +23,7 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/releaseautomationrun"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/releasesourcebinding"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/sourceapp"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/database/dbtest"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/githubapp"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/publishing"
 	automation "github.com/PlaybookMediaLLC/screenshot-studio/services/internal/releaseautomation"
@@ -106,11 +107,11 @@ func TestProductionObservationAtomicPinsAndDeduplicates(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	rows := f.db.Client.GitHubObservation.Query().Where(githubobservation.OrganizationID(f.org)).AllX(f.ctx)
+	rows := f.db.Client.GitHubObservation.Query().Where(githubobservation.OrganizationID(f.org)).AllX(testFixtureCtx(f.ctx))
 	if len(rows) != 1 || rows[0].DuplicateCount != 7 || rows[0].WorkflowVersionID == nil || *rows[0].WorkflowVersionID != *active.ActiveVersionID {
 		t.Fatalf("%+v", rows)
 	}
-	if n := f.db.Client.OutboxEvent.Query().Where(outboxevent.OrganizationID(f.org), outboxevent.Type(EventGitHubObservation)).CountX(f.ctx); n != 1 {
+	if n := f.db.Client.OutboxEvent.Query().Where(outboxevent.OrganizationID(f.org), outboxevent.Type(EventGitHubObservation)).CountX(testFixtureCtx(f.ctx)); n != 1 {
 		t.Fatalf("outbox=%d", n)
 	}
 	// Editing the policy cannot reinterpret this already accepted observation.
@@ -119,15 +120,15 @@ func TestProductionObservationAtomicPinsAndDeduplicates(t *testing.T) {
 		t.Fatal(err)
 	}
 	for i := 0; i < 2; i++ {
-		if err := f.repo.processGitHubObservation(f.ctx, f.org, rows[0].ID); err != nil {
+		if err := f.repo.processGitHubObservation(testFixtureCtx(f.ctx), f.org, rows[0].ID); err != nil {
 			t.Fatal(err)
 		}
 	}
-	observation := f.db.Client.GitHubObservation.GetX(f.ctx, rows[0].ID)
+	observation := f.db.Client.GitHubObservation.GetX(testFixtureCtx(f.ctx), rows[0].ID)
 	if observation.Status != "matched" || observation.EventID == nil {
 		t.Fatalf("%+v", observation)
 	}
-	run := f.db.Client.ReleaseAutomationRun.Query().Where(releaseautomationrun.OrganizationID(f.org), releaseautomationrun.EventID(*observation.EventID)).OnlyX(f.ctx)
+	run := f.db.Client.ReleaseAutomationRun.Query().Where(releaseautomationrun.OrganizationID(f.org), releaseautomationrun.EventID(*observation.EventID)).OnlyX(testFixtureCtx(f.ctx))
 	loaded, err := f.repo.LoadReleaseAutomation(f.ctx, f.org, run.ID, 0)
 	if err != nil || len(loaded.Plans) != 1 || loaded.Plans[0].VersionID != *active.ActiveVersionID {
 		t.Fatalf("%+v %v", loaded, err)
@@ -153,7 +154,7 @@ func TestProductionObservationAtomicPinsAndDeduplicates(t *testing.T) {
 	if err != nil || len(history.Observations) != 2 {
 		t.Fatal(history, err)
 	}
-	run = f.db.Client.ReleaseAutomationRun.GetX(f.ctx, run.ID)
+	run = f.db.Client.ReleaseAutomationRun.GetX(testFixtureCtx(f.ctx), run.ID)
 	if i := slices.IndexFunc(history.Observations, func(v GitHubObservationView) bool { return v.ID == observation.ID }); i < 0 ||
 		history.Observations[i].RunID == nil || *history.Observations[i].RunID != run.ID || history.Observations[i].DispatchStatus != run.Status {
 		t.Fatalf("run not linked: %+v", history.Observations)
@@ -175,30 +176,30 @@ func TestProductionOperationsOrderingAndHistoricalSafety(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	rows := f.db.Client.GitHubObservation.Query().Where(githubobservation.OrganizationID(f.org)).AllX(f.ctx)
+	rows := f.db.Client.GitHubObservation.Query().Where(githubobservation.OrganizationID(f.org)).AllX(testFixtureCtx(f.ctx))
 	for _, row := range rows {
-		if err := f.repo.processGitHubObservation(f.ctx, f.org, row.ID); err != nil {
+		if err := f.repo.processGitHubObservation(testFixtureCtx(f.ctx), f.org, row.ID); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if n := f.db.Client.ReleaseAutomationRun.Query().Where(releaseautomationrun.OrganizationID(f.org)).CountX(f.ctx); n != 2 {
-		for _, row := range f.db.Client.GitHubObservation.Query().Where(githubobservation.OrganizationID(f.org)).AllX(f.ctx) {
+	if n := f.db.Client.ReleaseAutomationRun.Query().Where(releaseautomationrun.OrganizationID(f.org)).CountX(testFixtureCtx(f.ctx)); n != 2 {
+		for _, row := range f.db.Client.GitHubObservation.Query().Where(githubobservation.OrganizationID(f.org)).AllX(testFixtureCtx(f.ctx)) {
 			t.Logf("status=%s origin=%s decision=%+v", row.Status, row.Origin, row.Decision)
 		}
 		t.Fatalf("separate same-SHA operations or old-status fence failed: %d", n)
 	}
-	previewBefore := f.db.Client.OutboxEvent.Query().Where(outboxevent.OrganizationID(f.org)).CountX(f.ctx)
+	previewBefore := f.db.Client.OutboxEvent.Query().Where(outboxevent.OrganizationID(f.org)).CountX(testFixtureCtx(f.ctx))
 	if _, err := f.repo.PreviewGitHubProduction(f.ctx, f.owner, f.source.ID, ProductionPreviewInput{Policy: p, ObservationID: rows[0].ID}); err != nil {
 		t.Fatal(err)
 	}
-	if n := f.db.Client.OutboxEvent.Query().Where(outboxevent.OrganizationID(f.org)).CountX(f.ctx); n != previewBefore {
+	if n := f.db.Client.OutboxEvent.Query().Where(outboxevent.OrganizationID(f.org)).CountX(testFixtureCtx(f.ctx)); n != previewBefore {
 		t.Fatal("preview wrote an outbox event")
 	}
 	input := productionDelivery(t, f, 40, 41, "success", "historical", now.Add(-24*time.Hour))
 	if _, err := f.repo.AcceptGitHubEvent(f.ctx, input); err != nil {
 		t.Fatal(err)
 	}
-	row := f.db.Client.GitHubObservation.Query().Where(githubobservation.OrganizationID(f.org), githubobservation.DeliveryID("historical")).OnlyX(f.ctx)
+	row := f.db.Client.GitHubObservation.Query().Where(githubobservation.OrganizationID(f.org), githubobservation.DeliveryID("historical")).OnlyX(testFixtureCtx(f.ctx))
 	if row.Status != "review_only" || row.Origin != "historical" {
 		t.Fatal(row)
 	}
@@ -233,26 +234,26 @@ func TestProductionConflictingTimestampsRequireReview(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			successRow := f.db.Client.GitHubObservation.Query().Where(githubobservation.OrganizationID(f.org), githubobservation.DeliveryID(success.DeliveryID)).OnlyX(f.ctx)
-			otherRow := f.db.Client.GitHubObservation.Query().Where(githubobservation.OrganizationID(f.org), githubobservation.DeliveryID(other.DeliveryID)).OnlyX(f.ctx)
+			successRow := f.db.Client.GitHubObservation.Query().Where(githubobservation.OrganizationID(f.org), githubobservation.DeliveryID(success.DeliveryID)).OnlyX(testFixtureCtx(f.ctx))
+			otherRow := f.db.Client.GitHubObservation.Query().Where(githubobservation.OrganizationID(f.org), githubobservation.DeliveryID(other.DeliveryID)).OnlyX(testFixtureCtx(f.ctx))
 			if tc.otherOffset >= 0 && !successRow.OccurredAt.Equal(*otherRow.OccurredAt) {
 				t.Fatal("fixture timestamps must share their persisted millisecond")
 			}
 			// Both statuses are known before the success can dispatch, regardless of
 			// their receipt order. A higher status ID is not an ordering guarantee.
 			for _, row := range []*ent.GitHubObservation{successRow, otherRow} {
-				if err := f.repo.processGitHubObservation(f.ctx, f.org, row.ID); err != nil {
+				if err := f.repo.processGitHubObservation(testFixtureCtx(f.ctx), f.org, row.ID); err != nil {
 					t.Fatal(err)
 				}
 			}
-			successRow = f.db.Client.GitHubObservation.GetX(f.ctx, successRow.ID)
+			successRow = f.db.Client.GitHubObservation.GetX(testFixtureCtx(f.ctx), successRow.ID)
 			if successRow.Status != tc.wantStatus {
 				t.Fatalf("success status=%s, want %s: %+v", successRow.Status, tc.wantStatus, successRow.Decision)
 			}
-			if n := f.db.Client.ReleaseAutomationRun.Query().Where(releaseautomationrun.OrganizationID(f.org)).CountX(f.ctx); n != tc.wantRuns {
+			if n := f.db.Client.ReleaseAutomationRun.Query().Where(releaseautomationrun.OrganizationID(f.org)).CountX(testFixtureCtx(f.ctx)); n != tc.wantRuns {
 				t.Fatalf("automation runs=%d, want %d", n, tc.wantRuns)
 			}
-			if n := f.db.Client.OutboxEvent.Query().Where(outboxevent.OrganizationID(f.org), outboxevent.Type(EventReleaseAutomationDispatch)).CountX(f.ctx); n != tc.wantRuns {
+			if n := f.db.Client.OutboxEvent.Query().Where(outboxevent.OrganizationID(f.org), outboxevent.Type(EventReleaseAutomationDispatch)).CountX(testFixtureCtx(f.ctx)); n != tc.wantRuns {
 				t.Fatalf("dispatch intents=%d, want %d", n, tc.wantRuns)
 			}
 			if tc.wantRuns == 0 && (successRow.EventID != nil || !strings.Contains(successRow.Decision.Reason, "same-time")) {
@@ -267,7 +268,7 @@ func TestProductionRecoveryIsBoundedAndSuppressesLiveEffects(t *testing.T) {
 	now := time.Now()
 	reader.page = githubapp.DeliveryPage{Deliveries: []githubapp.Delivery{{ID: 987654, GUID: "recovery-" + f.id, InstallationID: f.installation, RepositoryID: 1001, Event: "deployment_status", DeliveredAt: now, StatusCode: 500}}}
 	t.Cleanup(func() {
-		_, _ = f.db.Client.GitHubDeliveryRecovery.Delete().Where(githubdeliveryrecovery.InstallationID(f.installation)).Exec(f.ctx)
+		_, _ = f.db.Client.GitHubDeliveryRecovery.Delete().Where(githubdeliveryrecovery.InstallationID(f.installation)).Exec(testFixtureCtx(f.ctx))
 	})
 	state, err := f.repo.InspectGitHubRecovery(f.ctx, f.owner, f.source.ID, true)
 	if err != nil {
@@ -286,17 +287,17 @@ func TestProductionRecoveryIsBoundedAndSuppressesLiveEffects(t *testing.T) {
 	if _, err := f.repo.AcceptGitHubEvent(f.ctx, input); err != nil {
 		t.Fatal(err)
 	}
-	row := f.db.Client.GitHubObservation.Query().Where(githubobservation.OrganizationID(f.org)).OnlyX(f.ctx)
+	row := f.db.Client.GitHubObservation.Query().Where(githubobservation.OrganizationID(f.org)).OnlyX(testFixtureCtx(f.ctx))
 	if row.Status != "review_only" || row.Origin != "recovery" || row.EventID != nil {
 		t.Fatal(row)
 	}
-	if n := f.db.Client.ReleaseAutomationRun.Query().Where(releaseautomationrun.OrganizationID(f.org)).CountX(f.ctx); n != 0 {
+	if n := f.db.Client.ReleaseAutomationRun.Query().Where(releaseautomationrun.OrganizationID(f.org)).CountX(testFixtureCtx(f.ctx)); n != 0 {
 		t.Fatal("recovery ran marketing")
 	}
 	// Exhaustion is bounded even after process restart/lease expiry.
 	for i := 0; i < 4; i++ {
-		f.db.Client.GitHubRecoveryScan.Update().Where(githubrecoveryscan.OrganizationID(f.org)).ClearNextAttemptAt().ExecX(f.ctx)
-		f.db.Client.GitHubDeliveryRecovery.Update().Where(githubdeliveryrecovery.InstallationID(f.installation)).ClearNextAttemptAt().ExecX(f.ctx)
+		f.db.Client.GitHubRecoveryScan.Update().Where(githubrecoveryscan.OrganizationID(f.org)).ClearNextAttemptAt().ExecX(testFixtureCtx(f.ctx))
+		f.db.Client.GitHubDeliveryRecovery.Update().Where(githubdeliveryrecovery.InstallationID(f.installation)).ClearNextAttemptAt().ExecX(testFixtureCtx(f.ctx))
 		if _, err := f.repo.InspectGitHubRecovery(f.ctx, f.owner, f.source.ID, true); err != nil {
 			t.Fatal(err)
 		}
@@ -305,7 +306,7 @@ func TestProductionRecoveryIsBoundedAndSuppressesLiveEffects(t *testing.T) {
 		t.Fatalf("retry bound=%d", reader.calls.Load())
 	}
 	reader.fail = true
-	f.db.Client.GitHubRecoveryScan.Update().Where(githubrecoveryscan.OrganizationID(f.org)).ClearNextAttemptAt().ExecX(f.ctx)
+	f.db.Client.GitHubRecoveryScan.Update().Where(githubrecoveryscan.OrganizationID(f.org)).ClearNextAttemptAt().ExecX(testFixtureCtx(f.ctx))
 	state, err = f.repo.InspectGitHubRecovery(f.ctx, f.owner, f.source.ID, false)
 	if err != nil || state.Status != "failed" || !state.Gap {
 		t.Fatal(state, err)
@@ -316,7 +317,7 @@ func TestProductionIndependentTenantsAndAtomicAcceptance(t *testing.T) {
 	a, _, _, _ := productionWorkspace(t)
 	b, _, policy, _ := productionWorkspace(t)
 	b.exec(t, `INSERT INTO workspace_github_installation (id,"organizationId","githubInstallationId","connectedByUserId") VALUES ($1,$2,$3,$4)`, "shared"+b.id, b.org, "gi"+a.id, b.owner.UserID)
-	b.db.Client.SourceApp.UpdateOneID(b.source.ID).SetGithubInstallationID("gi" + a.id).ExecX(b.ctx)
+	b.db.Client.SourceApp.UpdateOneID(b.source.ID).SetGithubInstallationID("gi" + a.id).ExecX(testFixtureCtx(b.ctx))
 	policy.InstallationID = a.installation
 	policy.Environments = []string{"staging"}
 	if _, err := b.repo.SaveGitHubProduction(b.ctx, b.owner, b.source.ID, SaveProductionPolicyInput{ExpectedRevision: 1, Policy: policy}); err != nil {
@@ -333,10 +334,10 @@ func TestProductionIndependentTenantsAndAtomicAcceptance(t *testing.T) {
 	if _, err := a.repo.AcceptGitHubEvent(a.ctx, input); err == nil {
 		t.Fatal("partial tenant failure acknowledged")
 	}
-	if n := a.db.Client.GitHubObservation.Query().Where(githubobservation.OrganizationIDIn(a.org, b.org)).CountX(a.ctx); n != 0 {
+	if n := a.db.Client.GitHubObservation.Query().Where(githubobservation.OrganizationIDIn(a.org, b.org)).CountX(testFixtureCtx(a.ctx)); n != 0 {
 		t.Fatal("partial observation commit", n)
 	}
-	if n := a.db.Client.OutboxEvent.Query().Where(outboxevent.OrganizationIDIn(a.org, b.org), outboxevent.Type(EventGitHubObservation)).CountX(a.ctx); n != 0 {
+	if n := a.db.Client.OutboxEvent.Query().Where(outboxevent.OrganizationIDIn(a.org, b.org), outboxevent.Type(EventGitHubObservation)).CountX(testFixtureCtx(a.ctx)); n != 0 {
 		t.Fatal("partial outbox commit", n)
 	}
 	a.exec(t, fmt.Sprintf(`DROP TRIGGER %s ON github_observation`, name))
@@ -344,16 +345,16 @@ func TestProductionIndependentTenantsAndAtomicAcceptance(t *testing.T) {
 		t.Fatal(result, err)
 	}
 	for _, f := range []*automationFixture{a, b} {
-		row := f.db.Client.GitHubObservation.Query().Where(githubobservation.OrganizationID(f.org)).OnlyX(f.ctx)
-		if err := f.repo.processGitHubObservation(f.ctx, f.org, row.ID); err != nil {
+		row := f.db.Client.GitHubObservation.Query().Where(githubobservation.OrganizationID(f.org)).OnlyX(testFixtureCtx(f.ctx))
+		if err := f.repo.processGitHubObservation(testFixtureCtx(f.ctx), f.org, row.ID); err != nil {
 			t.Fatal(err)
 		}
-		row = f.db.Client.GitHubObservation.GetX(f.ctx, row.ID)
+		row = f.db.Client.GitHubObservation.GetX(testFixtureCtx(f.ctx), row.ID)
 		if (row.Status == "matched") != (f == a) {
 			t.Fatalf("tenant policy crossed: %+v", row)
 		}
 	}
-	foreign := b.db.Client.GitHubObservation.Query().Where(githubobservation.OrganizationID(b.org)).OnlyX(b.ctx)
+	foreign := b.db.Client.GitHubObservation.Query().Where(githubobservation.OrganizationID(b.org)).OnlyX(testFixtureCtx(b.ctx))
 	if _, err := a.repo.PreviewGitHubProduction(a.ctx, a.owner, a.source.ID, ProductionPreviewInput{Policy: policy, ObservationID: foreign.ID}); err == nil {
 		t.Fatal("cross-tenant preview")
 	}
@@ -366,21 +367,21 @@ func TestProductionUnavailableEvidenceAndRevocation(t *testing.T) {
 			if _, err := f.repo.AcceptGitHubEvent(f.ctx, productionDelivery(t, f, 81, 82, "success", kind, time.Now().Add(time.Second))); err != nil {
 				t.Fatal(err)
 			}
-			row := f.db.Client.GitHubObservation.Query().Where(githubobservation.OrganizationID(f.org)).OnlyX(f.ctx)
+			row := f.db.Client.GitHubObservation.Query().Where(githubobservation.OrganizationID(f.org)).OnlyX(testFixtureCtx(f.ctx))
 			switch kind {
 			case "transient":
 				reader.fail = true
 			case "permission":
 				reader.permissionMissing = true
 			case "suspended":
-				f.db.Client.GitHubInstallation.UpdateOneID("gi" + f.id).SetStatus(githubinstallation.StatusSUSPENDED).ExecX(f.ctx)
+				f.db.Client.GitHubInstallation.UpdateOneID("gi" + f.id).SetStatus(githubinstallation.StatusSUSPENDED).ExecX(testFixtureCtx(f.ctx))
 			}
-			err := f.repo.processGitHubObservation(f.ctx, f.org, row.ID)
+			err := f.repo.processGitHubObservation(testFixtureCtx(f.ctx), f.org, row.ID)
 			if kind == "transient" {
 				if err == nil {
 					t.Fatal("transient failure swallowed")
 				}
-				row = f.db.Client.GitHubObservation.GetX(f.ctx, row.ID)
+				row = f.db.Client.GitHubObservation.GetX(testFixtureCtx(f.ctx), row.ID)
 				if row.Status != "received" {
 					t.Fatal("retry not durable", row.Status)
 				}
@@ -393,34 +394,34 @@ func TestProductionUnavailableEvidenceAndRevocation(t *testing.T) {
 					}
 					return page.Observations[0]
 				}
-				work := f.db.Client.OutboxEvent.Query().Where(outboxevent.OrganizationID(f.org), outboxevent.Type(EventGitHubObservation), outboxevent.AggregateID(row.ID)).OnlyX(f.ctx)
+				work := f.db.Client.OutboxEvent.Query().Where(outboxevent.OrganizationID(f.org), outboxevent.Type(EventGitHubObservation), outboxevent.AggregateID(row.ID)).OnlyX(testFixtureCtx(f.ctx))
 				if v := dispatch(); v.DispatchStatus != "pending" || v.RunID != nil {
 					t.Fatalf("%+v", v)
 				}
-				f.db.Client.OutboxEvent.UpdateOne(work).SetAttempts(1).ExecX(f.ctx)
+				f.db.Client.OutboxEvent.UpdateOne(work).SetAttempts(1).ExecX(testFixtureCtx(f.ctx))
 				if v := dispatch(); v.DispatchStatus != "retrying" {
 					t.Fatalf("%+v", v)
 				}
-				f.db.Client.OutboxEvent.UpdateOne(work).SetDeadLetteredAt(time.Now()).ExecX(f.ctx)
+				f.db.Client.OutboxEvent.UpdateOne(work).SetDeadLetteredAt(time.Now()).ExecX(testFixtureCtx(f.ctx))
 				if v := dispatch(); v.DispatchStatus != "failed" || v.Status != "needs_attention" {
 					t.Fatalf("%+v", v)
 				}
-				f.db.Client.OutboxEvent.UpdateOne(work).SetAttempts(work.Attempts).ClearDeadLetteredAt().ExecX(f.ctx)
+				f.db.Client.OutboxEvent.UpdateOne(work).SetAttempts(work.Attempts).ClearDeadLetteredAt().ExecX(testFixtureCtx(f.ctx))
 				reader.fail = false
-				if err = f.repo.processGitHubObservation(f.ctx, f.org, row.ID); err != nil {
+				if err = f.repo.processGitHubObservation(testFixtureCtx(f.ctx), f.org, row.ID); err != nil {
 					t.Fatal(err)
 				}
-				if f.db.Client.GitHubObservation.GetX(f.ctx, row.ID).Status != "matched" {
+				if f.db.Client.GitHubObservation.GetX(testFixtureCtx(f.ctx), row.ID).Status != "matched" {
 					t.Fatal("restart did not recover")
 				}
 			} else {
 				if err != nil {
 					t.Fatal(err)
 				}
-				if f.db.Client.GitHubObservation.GetX(f.ctx, row.ID).Status != "needs_attention" {
+				if f.db.Client.GitHubObservation.GetX(testFixtureCtx(f.ctx), row.ID).Status != "needs_attention" {
 					t.Fatal("missing access hidden")
 				}
-				if n := f.db.Client.ReleaseAutomationRun.Query().Where(releaseautomationrun.OrganizationID(f.org)).CountX(f.ctx); n != 0 {
+				if n := f.db.Client.ReleaseAutomationRun.Query().Where(releaseautomationrun.OrganizationID(f.org)).CountX(testFixtureCtx(f.ctx)); n != 0 {
 					t.Fatal("revoked evidence executed")
 				}
 			}
@@ -464,13 +465,13 @@ func TestProductionActionsAttemptsAreDistinctAndPinned(t *testing.T) {
 					t.Fatal(err)
 				}
 			}
-			rows := f.db.Client.GitHubObservation.Query().Where(githubobservation.OrganizationID(f.org)).AllX(f.ctx)
+			rows := f.db.Client.GitHubObservation.Query().Where(githubobservation.OrganizationID(f.org)).AllX(testFixtureCtx(f.ctx))
 			for _, row := range rows {
-				if err := f.repo.processGitHubObservation(f.ctx, f.org, row.ID); err != nil {
+				if err := f.repo.processGitHubObservation(testFixtureCtx(f.ctx), f.org, row.ID); err != nil {
 					t.Fatal(err)
 				}
 			}
-			if n := f.db.Client.ReleaseAutomationRun.Query().Where(releaseautomationrun.OrganizationID(f.org)).CountX(f.ctx); n != 2 {
+			if n := f.db.Client.ReleaseAutomationRun.Query().Where(releaseautomationrun.OrganizationID(f.org)).CountX(testFixtureCtx(f.ctx)); n != 2 {
 				t.Fatal("same-SHA reruns merged", n)
 			}
 		})
@@ -481,7 +482,7 @@ func TestProductionRecoveryOutsideRetentionShowsGap(t *testing.T) {
 	f, _, _, reader := productionWorkspace(t)
 	reader.page = githubapp.DeliveryPage{Deliveries: []githubapp.Delivery{{ID: 987655, GUID: "expired-" + f.id, InstallationID: f.installation, RepositoryID: 1001, Event: "deployment_status", DeliveredAt: time.Now().Add(-96 * time.Hour), StatusCode: 500}}}
 	t.Cleanup(func() {
-		_, _ = f.db.Client.GitHubDeliveryRecovery.Delete().Where(githubdeliveryrecovery.InstallationID(f.installation)).Exec(f.ctx)
+		_, _ = f.db.Client.GitHubDeliveryRecovery.Delete().Where(githubdeliveryrecovery.InstallationID(f.installation)).Exec(testFixtureCtx(f.ctx))
 	})
 	state, err := f.repo.InspectGitHubRecovery(f.ctx, f.owner, f.source.ID, true)
 	if err != nil || !state.Gap || reader.calls.Load() != 0 || len(state.Deliveries) != 1 || state.Deliveries[0].Status != "history_gap" {
@@ -494,8 +495,8 @@ func TestProductionPolicySignalChangeDoesNotDoubleDispatchRun(t *testing.T) {
 	if _, err := f.repo.AcceptGitHubEvent(f.ctx, productionDelivery(t, f, 501, 601, "success", "deployment", time.Now().Add(time.Second))); err != nil {
 		t.Fatal(err)
 	}
-	row := f.db.Client.GitHubObservation.Query().Where(githubobservation.OrganizationID(f.org)).OnlyX(f.ctx)
-	if err := f.repo.processGitHubObservation(f.ctx, f.org, row.ID); err != nil {
+	row := f.db.Client.GitHubObservation.Query().Where(githubobservation.OrganizationID(f.org)).OnlyX(testFixtureCtx(f.ctx))
+	if err := f.repo.processGitHubObservation(testFixtureCtx(f.ctx), f.org, row.ID); err != nil {
 		t.Fatal(err)
 	}
 	policy.Signal = "workflow_run"
@@ -518,14 +519,14 @@ func TestProductionPolicySignalChangeDoesNotDoubleDispatchRun(t *testing.T) {
 	if _, err := f.repo.AcceptGitHubEvent(f.ctx, AcceptGitHubEventInput{DeliveryID: "overlapping-run", EventName: "workflow_run", Body: body}); err != nil {
 		t.Fatal(err)
 	}
-	row = f.db.Client.GitHubObservation.Query().Where(githubobservation.OrganizationID(f.org), githubobservation.DeliveryID("overlapping-run")).OnlyX(f.ctx)
-	if err := f.repo.processGitHubObservation(f.ctx, f.org, row.ID); err != nil {
+	row = f.db.Client.GitHubObservation.Query().Where(githubobservation.OrganizationID(f.org), githubobservation.DeliveryID("overlapping-run")).OnlyX(testFixtureCtx(f.ctx))
+	if err := f.repo.processGitHubObservation(testFixtureCtx(f.ctx), f.org, row.ID); err != nil {
 		t.Fatal(err)
 	}
-	if f.db.Client.GitHubObservation.GetX(f.ctx, row.ID).Status != "needs_attention" {
+	if f.db.Client.GitHubObservation.GetX(testFixtureCtx(f.ctx), row.ID).Status != "needs_attention" {
 		t.Fatal("overlap was silently merged or dispatched")
 	}
-	if n := f.db.Client.ReleaseAutomationRun.Query().Where(releaseautomationrun.OrganizationID(f.org)).CountX(f.ctx); n != 1 {
+	if n := f.db.Client.ReleaseAutomationRun.Query().Where(releaseautomationrun.OrganizationID(f.org)).CountX(testFixtureCtx(f.ctx)); n != 1 {
 		t.Fatal("overlap duplicated workflow", n)
 	}
 }
@@ -536,7 +537,7 @@ func TestProductionLateFirstReceiptCannotReplayOldLivePolicy(t *testing.T) {
 	if _, err := f.repo.AcceptGitHubEvent(f.ctx, productionDelivery(t, f, 91, 92, "success", "delayed-first-receipt", time.Now().Add(-time.Hour))); err != nil {
 		t.Fatal(err)
 	}
-	row := f.db.Client.GitHubObservation.Query().Where(githubobservation.OrganizationID(f.org)).OnlyX(f.ctx)
+	row := f.db.Client.GitHubObservation.Query().Where(githubobservation.OrganizationID(f.org)).OnlyX(testFixtureCtx(f.ctx))
 	if row.Status != "review_only" || row.EventID != nil || !strings.Contains(row.Decision.Reason, "15 minutes") {
 		t.Fatal(row)
 	}
@@ -544,7 +545,7 @@ func TestProductionLateFirstReceiptCannotReplayOldLivePolicy(t *testing.T) {
 	if err != nil || decision.Status != "matched" {
 		t.Fatal("delayed evidence was lost", decision, err)
 	}
-	if n := f.db.Client.OutboxEvent.Query().Where(outboxevent.OrganizationID(f.org), outboxevent.Type(EventGitHubObservation)).CountX(f.ctx); n != 0 {
+	if n := f.db.Client.OutboxEvent.Query().Where(outboxevent.OrganizationID(f.org), outboxevent.Type(EventGitHubObservation)).CountX(testFixtureCtx(f.ctx)); n != 0 {
 		t.Fatal("historical automation queued", n)
 	}
 }
@@ -566,14 +567,14 @@ func TestProductionMigrationDoesNotRetriggerLegacyDeployment(t *testing.T) {
 	if _, err := f.repo.AcceptGitHubEvent(f.ctx, productionDelivery(t, f, 101, 103, "success", "after-upgrade", time.Now().Add(time.Second))); err != nil {
 		t.Fatal(err)
 	}
-	row := f.db.Client.GitHubObservation.Query().Where(githubobservation.OrganizationID(f.org), githubobservation.DeliveryID("after-upgrade")).OnlyX(f.ctx)
-	if err := f.repo.processGitHubObservation(f.ctx, f.org, row.ID); err != nil {
+	row := f.db.Client.GitHubObservation.Query().Where(githubobservation.OrganizationID(f.org), githubobservation.DeliveryID("after-upgrade")).OnlyX(testFixtureCtx(f.ctx))
+	if err := f.repo.processGitHubObservation(testFixtureCtx(f.ctx), f.org, row.ID); err != nil {
 		t.Fatal(err)
 	}
-	if f.db.Client.GitHubObservation.GetX(f.ctx, row.ID).Status != "duplicate" {
+	if f.db.Client.GitHubObservation.GetX(testFixtureCtx(f.ctx), row.ID).Status != "duplicate" {
 		t.Fatal("legacy operation requalified as new")
 	}
-	if n := f.db.Client.ReleaseAutomationRun.Query().Where(releaseautomationrun.OrganizationID(f.org)).CountX(f.ctx); n != 1 {
+	if n := f.db.Client.ReleaseAutomationRun.Query().Where(releaseautomationrun.OrganizationID(f.org)).CountX(testFixtureCtx(f.ctx)); n != 1 {
 		t.Fatal("migration activated a second run", n)
 	}
 }
@@ -610,7 +611,7 @@ func workflowJobDelivery(t *testing.T, installation int64, jobID int, delivery s
 func TestGitHubWebhookAdmissionsShareSourceLockWithoutSerializing(t *testing.T) {
 	f, _, _, _ := productionWorkspace(t)
 	enableSourceSelection(t, f.testWorkspace)
-	before := f.db.Client.SourceApp.GetX(f.ctx, f.source.ID)
+	before := f.db.Client.SourceApp.GetX(testFixtureCtx(f.ctx), f.source.ID)
 
 	ctx, cancel := context.WithTimeout(f.ctx, 10*time.Second)
 	defer cancel()
@@ -619,7 +620,7 @@ func TestGitHubWebhookAdmissionsShareSourceLockWithoutSerializing(t *testing.T) 
 		t.Fatal(err)
 	}
 	defer held.Rollback()
-	if _, err := shareAutomationSource(ctx, held, f.org, f.source.ID); err != nil {
+	if _, err := shareAutomationSource(testFixtureCtx(ctx), held, f.org, f.source.ID); err != nil {
 		t.Fatal(err)
 	}
 
@@ -660,14 +661,14 @@ func TestGitHubWebhookAdmissionsShareSourceLockWithoutSerializing(t *testing.T) 
 		t.Fatal(err)
 	}
 
-	after := f.db.Client.SourceApp.GetX(f.ctx, f.source.ID)
+	after := f.db.Client.SourceApp.GetX(testFixtureCtx(f.ctx), f.source.ID)
 	if !after.UpdatedAt.Equal(before.UpdatedAt) {
 		t.Fatalf("webhook admission mutated source_app updatedAt: before=%s after=%s", before.UpdatedAt, after.UpdatedAt)
 	}
-	if n := f.db.Client.GitHubObservation.Query().Where(githubobservation.OrganizationID(f.org)).CountX(f.ctx); n != jobBurst {
+	if n := f.db.Client.GitHubObservation.Query().Where(githubobservation.OrganizationID(f.org)).CountX(testFixtureCtx(f.ctx)); n != jobBurst {
 		t.Fatalf("observations=%d, want %d", n, jobBurst)
 	}
-	if n := f.db.Client.ReleaseSourceBinding.Query().Where(releasesourcebinding.OrganizationID(f.org)).CountX(f.ctx); n != prBurst {
+	if n := f.db.Client.ReleaseSourceBinding.Query().Where(releasesourcebinding.OrganizationID(f.org)).CountX(testFixtureCtx(f.ctx)); n != prBurst {
 		t.Fatalf("bindings=%d, want %d", n, prBurst)
 	}
 }
@@ -682,7 +683,7 @@ func TestGitHubWebhookAdmissionStillFencesExclusiveSourceCommands(t *testing.T) 
 		t.Fatal(err)
 	}
 	defer command.Rollback()
-	if _, err := lockAutomationSource(ctx, command, f.org, f.source.ID); err != nil {
+	if _, err := lockAutomationSource(testFixtureCtx(ctx), command, f.org, f.source.ID); err != nil {
 		t.Fatal(err)
 	}
 	var blocker int
@@ -712,7 +713,7 @@ func TestGitHubWebhookAdmissionStillFencesExclusiveSourceCommands(t *testing.T) 
 		case <-ticker.C:
 		}
 	}
-	if err := command.SourceApp.UpdateOneID(f.source.ID).SetStatus(sourceapp.StatusARCHIVED).Exec(ctx); err != nil {
+	if err := command.SourceApp.UpdateOneID(f.source.ID).SetStatus(sourceapp.StatusARCHIVED).Exec(testFixtureCtx(ctx)); err != nil {
 		t.Fatal(err)
 	}
 	if err := command.Commit(); err != nil {
@@ -739,4 +740,60 @@ func TestGitHubWebhookUnwatchedRepositorySkipsWithoutError(t *testing.T) {
 	if err != nil || accepted == nil || accepted.Handled != 0 || accepted.Duplicates != 0 {
 		t.Fatalf("unwatched check_run=%+v err=%v", accepted, err)
 	}
+}
+
+func TestGitHubWebhookAcceptanceQueryBudgets(t *testing.T) {
+	f, _, _, _ := productionWorkspace(t)
+	recordedClient, recorder := dbtest.NewRecordedClient(f.db)
+	repo := NewConfiguration(recordedClient)
+
+	recorder.Reset()
+	accepted, err := repo.AcceptGitHubEvent(f.ctx, workflowJobDelivery(t, f.installation+999, 9101, "budget-unwatched-job"))
+	if err != nil || accepted == nil || accepted.Handled != 0 {
+		t.Fatalf("unwatched workflow_job=%+v err=%v", accepted, err)
+	}
+	recorder.AssertBudget(t, dbtest.QueryBudget{
+		Name:          "AcceptGitHubEvent(unwatched workflow_job)",
+		MaxQueries:    1,
+		MaxDuplicates: 1,
+	})
+
+	checkBody, _ := json.Marshal(map[string]any{
+		"action":       "completed",
+		"installation": map[string]any{"id": f.installation},
+		"repository":   map[string]any{"id": 1001, "full_name": "acme/app"},
+		"check_run":    map[string]any{"id": 9102, "name": "ci", "head_sha": "abc123", "status": "completed", "conclusion": "success", "completed_at": time.Now().UTC().Format(time.RFC3339Nano), "app": map[string]any{"id": 44}},
+	})
+	recorder.Reset()
+	accepted, err = repo.AcceptGitHubEvent(f.ctx, AcceptGitHubEventInput{DeliveryID: "budget-watched-check", EventName: "check_run", Body: checkBody})
+	if err != nil || accepted == nil || accepted.Handled != 0 {
+		t.Fatalf("watched check_run=%+v err=%v", accepted, err)
+	}
+	recorder.AssertBudget(t, dbtest.QueryBudget{
+		Name:          "AcceptGitHubEvent(watched check_run without frontend)",
+		MaxQueries:    1,
+		MaxDuplicates: 1,
+	})
+
+	recorder.Reset()
+	accepted, err = repo.AcceptGitHubEvent(f.ctx, workflowJobDelivery(t, f.installation, 9103, "budget-watched-job"))
+	if err != nil || accepted == nil || accepted.Handled != 1 {
+		t.Fatalf("watched workflow_job=%+v err=%v", accepted, err)
+	}
+	recorder.AssertBudget(t, dbtest.QueryBudget{
+		Name:          "AcceptGitHubEvent(watched workflow_job)",
+		MaxQueries:    9,
+		MaxDuplicates: 1,
+	})
+
+	recorder.Reset()
+	accepted, err = repo.AcceptGitHubEvent(f.ctx, workflowJobDelivery(t, f.installation, 9103, "budget-watched-job-dup"))
+	if err != nil || accepted == nil || accepted.Duplicates != 1 {
+		t.Fatalf("duplicate workflow_job=%+v err=%v", accepted, err)
+	}
+	recorder.AssertBudget(t, dbtest.QueryBudget{
+		Name:          "AcceptGitHubEvent(duplicate workflow_job)",
+		MaxQueries:    8,
+		MaxDuplicates: 1,
+	})
 }

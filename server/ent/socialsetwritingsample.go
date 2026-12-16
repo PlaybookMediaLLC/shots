@@ -9,6 +9,7 @@ import (
 
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/sql"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/socialset"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/socialsetwritingsample"
 )
 
@@ -30,8 +31,31 @@ type SocialSetWritingSample struct {
 	// CreatedByUserID holds the value of the "created_by_user_id" field.
 	CreatedByUserID *string `json:"created_by_user_id,omitempty"`
 	// CreatedAt holds the value of the "created_at" field.
-	CreatedAt    time.Time `json:"created_at,omitempty"`
+	CreatedAt time.Time `json:"created_at,omitempty"`
+	// Edges holds the relations/edges for other nodes in the graph.
+	// The values are being populated by the SocialSetWritingSampleQuery when eager-loading is set.
+	Edges        SocialSetWritingSampleEdges `json:"edges"`
 	selectValues sql.SelectValues
+}
+
+// SocialSetWritingSampleEdges holds the relations/edges for other nodes in the graph.
+type SocialSetWritingSampleEdges struct {
+	// SocialSet holds the value of the social_set edge.
+	SocialSet *SocialSet `json:"social_set,omitempty"`
+	// loadedTypes holds the information for reporting if a
+	// type was loaded (or requested) in eager-loading or not.
+	loadedTypes [1]bool
+}
+
+// SocialSetOrErr returns the SocialSet value or an error if the edge
+// was not loaded in eager-loading, or loaded but was not found.
+func (e SocialSetWritingSampleEdges) SocialSetOrErr() (*SocialSet, error) {
+	if e.SocialSet != nil {
+		return e.SocialSet, nil
+	} else if e.loadedTypes[0] {
+		return nil, &NotFoundError{label: socialset.Label}
+	}
+	return nil, &NotLoadedError{edge: "social_set"}
 }
 
 // scanValues returns the types for scanning values from sql.Rows.
@@ -119,6 +143,11 @@ func (_m *SocialSetWritingSample) assignValues(columns []string, values []any) e
 // This includes values selected through modifiers, order, etc.
 func (_m *SocialSetWritingSample) Value(name string) (ent.Value, error) {
 	return _m.selectValues.Get(name)
+}
+
+// QuerySocialSet queries the "social_set" edge of the SocialSetWritingSample entity.
+func (_m *SocialSetWritingSample) QuerySocialSet() *SocialSetQuery {
+	return NewSocialSetWritingSampleClient(_m.config).QuerySocialSet(_m)
 }
 
 // Update returns a builder for updating this SocialSetWritingSample.

@@ -12,6 +12,16 @@ export const captureEnvironmentSchema = z.enum(productEnvironments)
 /** Browser runtime provider executing captures for an environment or connection. */
 export const captureRuntimeProviderSchema = z.enum(['cloudflare', 'browserbase', 'private_runner'])
 
+/** One execution with the resolved browser runtime and safe failure details. */
+export const captureAttemptSchema = z.object({
+  attemptNumber: z.number().int().positive(),
+  provider: captureRuntimeProviderSchema.or(z.literal('unknown')),
+  status: z.enum(['QUEUED', 'RUNNING', 'SUCCEEDED', 'FAILED', 'CANCELLED']),
+  failureStage: z.string().nullable(),
+  failureCode: z.string().nullable(),
+  cacheHit: z.boolean(),
+})
+
 /** Automated authentication strategy configured on a connection. */
 export const captureAuthStrategySchema = z.enum([
   'live_view',

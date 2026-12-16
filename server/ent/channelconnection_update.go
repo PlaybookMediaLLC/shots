@@ -14,13 +14,15 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/channelconnection"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/predicate"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/scheduledpost"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/socialset"
 )
 
 // ChannelConnectionUpdate is the builder for updating ChannelConnection entities.
 type ChannelConnectionUpdate struct {
 	config
-	hooks    []Hook
-	mutation *ChannelConnectionMutation
+	hooks     []Hook
+	mutation  *ChannelConnectionMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the ChannelConnectionUpdate builder.
@@ -178,6 +180,11 @@ func (_u *ChannelConnectionUpdate) AddScheduledPosts(v ...*ScheduledPost) *Chann
 	return _u.AddScheduledPostIDs(ids...)
 }
 
+// SetSocialSet sets the "social_set" edge to the SocialSet entity.
+func (_u *ChannelConnectionUpdate) SetSocialSet(v *SocialSet) *ChannelConnectionUpdate {
+	return _u.SetSocialSetID(v.ID)
+}
+
 // Mutation returns the ChannelConnectionMutation object of the builder.
 func (_u *ChannelConnectionUpdate) Mutation() *ChannelConnectionMutation {
 	return _u.mutation
@@ -204,9 +211,17 @@ func (_u *ChannelConnectionUpdate) RemoveScheduledPosts(v ...*ScheduledPost) *Ch
 	return _u.RemoveScheduledPostIDs(ids...)
 }
 
+// ClearSocialSet clears the "social_set" edge to the SocialSet entity.
+func (_u *ChannelConnectionUpdate) ClearSocialSet() *ChannelConnectionUpdate {
+	_u.mutation.ClearSocialSet()
+	return _u
+}
+
 // Save executes the query and returns the number of nodes affected by the update operation.
 func (_u *ChannelConnectionUpdate) Save(ctx context.Context) (int, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return 0, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -233,11 +248,15 @@ func (_u *ChannelConnectionUpdate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *ChannelConnectionUpdate) defaults() {
+func (_u *ChannelConnectionUpdate) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if channelconnection.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized channelconnection.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := channelconnection.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -253,6 +272,12 @@ func (_u *ChannelConnectionUpdate) check() error {
 		}
 	}
 	return nil
+}
+
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *ChannelConnectionUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *ChannelConnectionUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
 }
 
 func (_u *ChannelConnectionUpdate) sqlSave(ctx context.Context) (_node int, err error) {
@@ -296,12 +321,6 @@ func (_u *ChannelConnectionUpdate) sqlSave(ctx context.Context) (_node int, err 
 	}
 	if _u.mutation.AvatarURLCleared() {
 		_spec.ClearField(channelconnection.FieldAvatarURL, field.TypeString)
-	}
-	if value, ok := _u.mutation.SocialSetID(); ok {
-		_spec.SetField(channelconnection.FieldSocialSetID, field.TypeString, value)
-	}
-	if _u.mutation.SocialSetIDCleared() {
-		_spec.ClearField(channelconnection.FieldSocialSetID, field.TypeString)
 	}
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(channelconnection.FieldUpdatedAt, field.TypeTime, value)
@@ -351,6 +370,36 @@ func (_u *ChannelConnectionUpdate) sqlSave(ctx context.Context) (_node int, err 
 		}
 		_spec.Edges.Add = append(_spec.Edges.Add, edge)
 	}
+	if _u.mutation.SocialSetCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   channelconnection.SocialSetTable,
+			Columns: []string{channelconnection.SocialSetColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(socialset.FieldID, field.TypeString),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.SocialSetIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   channelconnection.SocialSetTable,
+			Columns: []string{channelconnection.SocialSetColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(socialset.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{channelconnection.Label}
@@ -366,9 +415,10 @@ func (_u *ChannelConnectionUpdate) sqlSave(ctx context.Context) (_node int, err 
 // ChannelConnectionUpdateOne is the builder for updating a single ChannelConnection entity.
 type ChannelConnectionUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *ChannelConnectionMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *ChannelConnectionMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // SetPlatform sets the "platform" field.
@@ -520,6 +570,11 @@ func (_u *ChannelConnectionUpdateOne) AddScheduledPosts(v ...*ScheduledPost) *Ch
 	return _u.AddScheduledPostIDs(ids...)
 }
 
+// SetSocialSet sets the "social_set" edge to the SocialSet entity.
+func (_u *ChannelConnectionUpdateOne) SetSocialSet(v *SocialSet) *ChannelConnectionUpdateOne {
+	return _u.SetSocialSetID(v.ID)
+}
+
 // Mutation returns the ChannelConnectionMutation object of the builder.
 func (_u *ChannelConnectionUpdateOne) Mutation() *ChannelConnectionMutation {
 	return _u.mutation
@@ -546,6 +601,12 @@ func (_u *ChannelConnectionUpdateOne) RemoveScheduledPosts(v ...*ScheduledPost) 
 	return _u.RemoveScheduledPostIDs(ids...)
 }
 
+// ClearSocialSet clears the "social_set" edge to the SocialSet entity.
+func (_u *ChannelConnectionUpdateOne) ClearSocialSet() *ChannelConnectionUpdateOne {
+	_u.mutation.ClearSocialSet()
+	return _u
+}
+
 // Where appends a list predicates to the ChannelConnectionUpdate builder.
 func (_u *ChannelConnectionUpdateOne) Where(ps ...predicate.ChannelConnection) *ChannelConnectionUpdateOne {
 	_u.mutation.Where(ps...)
@@ -561,7 +622,9 @@ func (_u *ChannelConnectionUpdateOne) Select(field string, fields ...string) *Ch
 
 // Save executes the query and returns the updated ChannelConnection entity.
 func (_u *ChannelConnectionUpdateOne) Save(ctx context.Context) (*ChannelConnection, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -588,11 +651,15 @@ func (_u *ChannelConnectionUpdateOne) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *ChannelConnectionUpdateOne) defaults() {
+func (_u *ChannelConnectionUpdateOne) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if channelconnection.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized channelconnection.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := channelconnection.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -608,6 +675,12 @@ func (_u *ChannelConnectionUpdateOne) check() error {
 		}
 	}
 	return nil
+}
+
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *ChannelConnectionUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *ChannelConnectionUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
 }
 
 func (_u *ChannelConnectionUpdateOne) sqlSave(ctx context.Context) (_node *ChannelConnection, err error) {
@@ -669,12 +742,6 @@ func (_u *ChannelConnectionUpdateOne) sqlSave(ctx context.Context) (_node *Chann
 	if _u.mutation.AvatarURLCleared() {
 		_spec.ClearField(channelconnection.FieldAvatarURL, field.TypeString)
 	}
-	if value, ok := _u.mutation.SocialSetID(); ok {
-		_spec.SetField(channelconnection.FieldSocialSetID, field.TypeString, value)
-	}
-	if _u.mutation.SocialSetIDCleared() {
-		_spec.ClearField(channelconnection.FieldSocialSetID, field.TypeString)
-	}
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(channelconnection.FieldUpdatedAt, field.TypeTime, value)
 	}
@@ -723,6 +790,36 @@ func (_u *ChannelConnectionUpdateOne) sqlSave(ctx context.Context) (_node *Chann
 		}
 		_spec.Edges.Add = append(_spec.Edges.Add, edge)
 	}
+	if _u.mutation.SocialSetCleared() {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   channelconnection.SocialSetTable,
+			Columns: []string{channelconnection.SocialSetColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(socialset.FieldID, field.TypeString),
+			},
+		}
+		_spec.Edges.Clear = append(_spec.Edges.Clear, edge)
+	}
+	if nodes := _u.mutation.SocialSetIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   channelconnection.SocialSetTable,
+			Columns: []string{channelconnection.SocialSetColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(socialset.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges.Add = append(_spec.Edges.Add, edge)
+	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &ChannelConnection{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

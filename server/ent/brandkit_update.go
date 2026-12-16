@@ -18,8 +18,9 @@ import (
 // BrandKitUpdate is the builder for updating BrandKit entities.
 type BrandKitUpdate struct {
 	config
-	hooks    []Hook
-	mutation *BrandKitMutation
+	hooks     []Hook
+	mutation  *BrandKitMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the BrandKitUpdate builder.
@@ -96,7 +97,9 @@ func (_u *BrandKitUpdate) Mutation() *BrandKitMutation {
 
 // Save executes the query and returns the number of nodes affected by the update operation.
 func (_u *BrandKitUpdate) Save(ctx context.Context) (int, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return 0, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -123,11 +126,15 @@ func (_u *BrandKitUpdate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *BrandKitUpdate) defaults() {
+func (_u *BrandKitUpdate) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if brandkit.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized brandkit.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := brandkit.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -138,6 +145,12 @@ func (_u *BrandKitUpdate) check() error {
 		}
 	}
 	return nil
+}
+
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *BrandKitUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *BrandKitUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
 }
 
 func (_u *BrandKitUpdate) sqlSave(ctx context.Context) (_node int, err error) {
@@ -170,6 +183,7 @@ func (_u *BrandKitUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(brandkit.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{brandkit.Label}
@@ -185,9 +199,10 @@ func (_u *BrandKitUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 // BrandKitUpdateOne is the builder for updating a single BrandKit entity.
 type BrandKitUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *BrandKitMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *BrandKitMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // SetName sets the "name" field.
@@ -271,7 +286,9 @@ func (_u *BrandKitUpdateOne) Select(field string, fields ...string) *BrandKitUpd
 
 // Save executes the query and returns the updated BrandKit entity.
 func (_u *BrandKitUpdateOne) Save(ctx context.Context) (*BrandKit, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -298,11 +315,15 @@ func (_u *BrandKitUpdateOne) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *BrandKitUpdateOne) defaults() {
+func (_u *BrandKitUpdateOne) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if brandkit.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized brandkit.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := brandkit.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -313,6 +334,12 @@ func (_u *BrandKitUpdateOne) check() error {
 		}
 	}
 	return nil
+}
+
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *BrandKitUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *BrandKitUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
 }
 
 func (_u *BrandKitUpdateOne) sqlSave(ctx context.Context) (_node *BrandKit, err error) {
@@ -362,6 +389,7 @@ func (_u *BrandKitUpdateOne) sqlSave(ctx context.Context) (_node *BrandKit, err 
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(brandkit.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &BrandKit{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

@@ -28,8 +28,70 @@ runs:
         github-token: ${{ inputs.github-token }}
         script: |
           const { waitForImage } = require('./dev/ci-image.cjs');
+          const startedAt = Date.now();
           await waitForImage({ github, context, core, image: process.env.CI_IMAGE });
-    - uses: actions/download-artifact@v4
+          // When waitForImage polled a concurrent producer, the artifact was
+          // just finalized and Actions artifact read replicas can lag briefly
+          // behind the REST listing. Settle briefly before downloading.
+          if (Date.now() - startedAt >= 5_000) {
+            await new Promise((resolve) => setTimeout(resolve, 5_000));
+          }
+    # Actions artifact storage is eventually consistent right after upload
+    # finalization: a shard polling a concurrent producer can see the artifact
+    # in REST listWorkflowRunArtifacts before every download replica serves it
+    # ("Artifact not found for name" / "No artifacts found for ID"). Retry with
+    # backoff and leave the final attempt hard-failing.
+    - name: Download the ${{ inputs.image }} image (attempt 1)
+      id: download_1
+      continue-on-error: true
+      uses: actions/download-artifact@v4
+      with:
+        name: ${{ steps.artifact.outputs.name }}
+        path: ${{ runner.temp }}/ci-image-${{ inputs.image }}
+    - name: Wait before retrying ${{ inputs.image }} image download (attempt 2)
+      if: steps.download_1.outcome != 'success'
+      shell: bash
+      env:
+        IMAGE_DIR: ${{ runner.temp }}/ci-image-${{ inputs.image }}
+      run: |
+        rm -rf -- "$IMAGE_DIR"
+        sleep 5
+    - name: Download the ${{ inputs.image }} image (attempt 2)
+      id: download_2
+      if: steps.download_1.outcome != 'success'
+      continue-on-error: true
+      uses: actions/download-artifact@v4
+      with:
+        name: ${{ steps.artifact.outputs.name }}
+        path: ${{ runner.temp }}/ci-image-${{ inputs.image }}
+    - name: Wait before retrying ${{ inputs.image }} image download (attempt 3)
+      if: steps.download_1.outcome != 'success' && steps.download_2.outcome != 'success'
+      shell: bash
+      env:
+        IMAGE_DIR: ${{ runner.temp }}/ci-image-${{ inputs.image }}
+      run: |
+        rm -rf -- "$IMAGE_DIR"
+        sleep 10
+    - name: Download the ${{ inputs.image }} image (attempt 3)
+      id: download_3
+      if: steps.download_1.outcome != 'success' && steps.download_2.outcome != 'success'
+      continue-on-error: true
+      uses: actions/download-artifact@v4
+      with:
+        name: ${{ steps.artifact.outputs.name }}
+        path: ${{ runner.temp }}/ci-image-${{ inputs.image }}
+    - name: Wait before retrying ${{ inputs.image }} image download (attempt 4)
+      if: steps.download_1.outcome != 'success' && steps.download_2.outcome != 'success' && steps.download_3.outcome != 'success'
+      shell: bash
+      env:
+        IMAGE_DIR: ${{ runner.temp }}/ci-image-${{ inputs.image }}
+      run: |
+        rm -rf -- "$IMAGE_DIR"
+        sleep 20
+    - name: Download the ${{ inputs.image }} image (attempt 4)
+      id: download_4
+      if: steps.download_1.outcome != 'success' && steps.download_2.outcome != 'success' && steps.download_3.outcome != 'success'
+      uses: actions/download-artifact@v4
       with:
         name: ${{ steps.artifact.outputs.name }}
         path: ${{ runner.temp }}/ci-image-${{ inputs.image }}

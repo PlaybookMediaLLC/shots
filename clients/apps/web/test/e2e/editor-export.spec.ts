@@ -1,4 +1,12 @@
-import { expect, getE2EUrl, openEditor, type Page, quietProductToursIn, test } from './framework'
+import {
+  expect,
+  getE2EUrl,
+  openEditor,
+  type Page,
+  quietProductToursIn,
+  removeScreenshot,
+  test,
+} from './framework'
 
 test.use({ workspaceOptions: { plan: 'pro' } })
 
@@ -58,6 +66,7 @@ test('cached shadow and object thumbnails remain readable by the canvas and PNG 
     await openEditor(editor)
     await uploadImage(editor)
     await editor.getByRole('button', { name: 'BG', exact: true }).click()
+    await editor.getByRole('button', { name: 'Light & Shadow', exact: true }).click()
     const shadow = editor.getByRole('button', { name: 'Shadow 1', exact: true })
     await shadow.locator('img').evaluate((image: HTMLImageElement) => image.decode())
     await shadow.click()
@@ -66,10 +75,10 @@ test('cached shadow and object thumbnails remain readable by the canvas and PNG 
       .getByRole('img', { name: /^(Shadow overlay|Overlay)$/ })
     await expect(overlays).toHaveCount(1)
 
-    await editor.getByRole('button', { name: 'Layers', exact: true }).click()
-    const objects = editor.getByRole('button', { name: '3D Objects', exact: true })
-    if ((await objects.getAttribute('aria-expanded')) !== 'true') await objects.click()
-    const cube = editor.getByRole('button', { name: 'Click to add', exact: true }).nth(1)
+    await editor.getByRole('button', { name: 'Design', exact: true }).click()
+    const assets = editor.getByRole('button', { name: 'Assets & Stickers', exact: true })
+    if ((await assets.getAttribute('aria-expanded')) !== 'true') await assets.click()
+    const cube = editor.getByRole('button', { name: 'Add Cube Black', exact: true })
     await cube.locator('img').evaluate((image: HTMLImageElement) => image.decode())
     await cube.click()
     await expect(overlays).toHaveCount(2)
@@ -107,14 +116,14 @@ test('an authenticated user can prepare a social aspect ratio, style it, and cle
   await expect(page.getByText('Custom Background', { exact: true })).toBeVisible()
   await page.getByRole('button', { exact: true, name: 'Transparent' }).click()
 
-  await page.getByRole('button', { exact: true, name: 'Remove screenshot' }).click()
+  await removeScreenshot(page)
   await expect(
     page.getByText('Drag & drop, click to browse, or paste', { exact: true })
   ).toBeVisible()
 })
 
 test(
-  'Use in post opens a draft with the design attached',
+  'Use in post converges onto the canonical Publish handoff and attaches the design',
   { tag: '@journey' },
   async ({ app, page }) => {
     await app.openEditor()
@@ -122,16 +131,77 @@ test(
     await page.getByRole('button', { exact: true, name: 'Export' }).click()
     await page.getByRole('button', { exact: true, name: 'PNG' }).click()
     await page.getByRole('button', { exact: true, name: 'Use in post' }).click()
-    // The caption, thread and destination are chosen before the draft exists.
-    const prepare = page.getByRole('dialog', { name: 'Prepare post' })
-    await prepare.getByRole('button', { exact: true, name: 'Create draft' }).click()
-    await page.waitForURL((url) => /^\/publish\/[a-z0-9]+$/.test(url.pathname), { timeout: 90_000 })
+    // Converges onto the canonical 1-click Publish side-sheet for a single still PNG
+    // (zero Prepare post modal, zero extra publish-menu confirmation popover).
+    await expect(page.getByRole('dialog', { name: 'Prepare post' })).toHaveCount(0)
+    await expect(page.getByTestId('publish-menu')).toHaveCount(0)
+    const workspace = page.getByTestId('publish-workspace')
+    await expect(workspace).toBeVisible({ timeout: 60_000 })
+    await expect(workspace).toHaveAttribute('data-layout', 'side-sheet')
+    await page.waitForURL((url) => /^\/publish\/[^/]+$/.test(url.pathname), { timeout: 90_000 })
     await expect(page.getByTestId('media-strip-item')).toHaveCount(1, { timeout: 60_000 })
     await expect(
       page.getByRole('textbox', { name: 'Draft body' }).locator('img[src*="/api/v1/assets/"]')
     ).toHaveCount(1)
   }
 )
+
+test('editor output flows expose 3 clear verbs across 1024px/1280px/1440px, unified Export, Share link copy, and inline autosave pill', async ({
+  app,
+  page,
+}) => {
+  await app.openEditor()
+  await uploadImage(page)
+
+  // Left project pill shows quiet inline "Local draft" status before saving as a cloud project.
+  await expect(page.getByTestId('project-inline-status')).toHaveText('Local draft')
+
+  // Right header shows Share, Publish, and Export labels at 1024px, 1280px, and 1440px.
+  for (const width of [1024, 1280, 1440]) {
+    await page.setViewportSize({ width, height: 800 })
+    const header = page.getByTestId('editor-header')
+    await expect(header.getByRole('button', { exact: true, name: 'Share' })).toBeVisible()
+    await expect(
+      header.getByRole('button', { exact: true, name: 'Publish' }).locator('span')
+    ).toBeVisible()
+    await expect(header.getByRole('button', { exact: true, name: 'Export' })).toBeVisible()
+  }
+
+  // Legacy "Export video…" is retired from the More menu.
+  await page.getByRole('button', { exact: true, name: 'More' }).click()
+  await expect(page.getByRole('menuitem', { name: 'Export video…' })).toHaveCount(0)
+  await page.keyboard.press('Escape')
+
+  // Export popover uses "Save to Library" and omits duplicate "Embed or share a link".
+  await page.getByRole('button', { exact: true, name: 'Export' }).click()
+  await expect(page.getByRole('button', { exact: true, name: 'Save to Library' })).toBeVisible()
+  await expect(page.getByRole('button', { exact: true, name: 'Use in post' })).toBeVisible()
+  await expect(page.getByText('Embed or share a link')).toHaveCount(0)
+  await page.keyboard.press('Escape')
+
+  // Share dialog uses "Create share link" instead of "Publish link".
+  await page.getByRole('button', { exact: true, name: 'Share' }).click()
+  const shareDialog = page.getByRole('dialog', { name: 'Share design' })
+  await expect(
+    shareDialog.getByRole('button', { exact: true, name: 'Create share link' })
+  ).toBeVisible()
+  await expect(shareDialog.getByRole('button', { name: 'Publish link' })).toHaveCount(0)
+  await page.keyboard.press('Escape')
+
+  // Opening Export while Timeline is active auto-selects MP4.
+  await page.getByRole('button', { exact: true, name: 'Animate' }).click()
+  await page.getByRole('button', { exact: true, name: 'Export' }).click()
+  await expect(
+    page.getByRole('group', { name: 'Format' }).getByRole('button', { exact: true, name: 'MP4' })
+  ).toHaveAttribute('aria-pressed', 'true')
+  await page.keyboard.press('Escape')
+
+  // Saving as a cloud project switches the inline pill to "Saved".
+  await page.getByRole('button', { exact: true, name: 'Save as project' }).click()
+  await page.getByLabel('Project name').fill('Output flow check')
+  await page.getByRole('button', { exact: true, name: 'Save project' }).click()
+  await expect(page.getByTestId('project-inline-status')).toHaveText('Saved', { timeout: 30_000 })
+})
 
 test(
   'text can be typed on the canvas, and exports as typed',

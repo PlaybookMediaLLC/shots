@@ -106,6 +106,7 @@ export function useDraftDocument({
   const savedCallback = React.useRef(onSaved)
   savedCallback.current = onSaved
   const discussions = React.useRef(recovery?.discussions ?? readDiscussions(draft.discussions))
+  const discussionsSeq = React.useRef(0)
   const dirty = React.useRef(Boolean(recovery))
   const [retryCount, setRetryCount] = React.useState(0)
   const retryable = React.useRef(true)
@@ -151,6 +152,7 @@ export function useDraftDocument({
       setSaveState('saving')
       for (let attempt = 0; ; attempt += 1) {
         const next = latest.current
+        const sentDiscussionsSeq = discussionsSeq.current
         // An open "@", "#" or ":" lookup saves as the text typed so far, in the body and the plain text.
         const body = normalizeMentions(next.value)
         dirty.current = false
@@ -177,6 +179,9 @@ export function useDraftDocument({
           version.current = saved.version
           generation.current = saved.collabGeneration
           baseline.current = documentOf(saved)
+          if (discussionsSeq.current === sentDiscussionsSeq) {
+            discussions.current = readDiscussions(saved.discussions)
+          }
           if (saved.version >= serverRecord.current.version) {
             serverRecord.current = saved
             setServer(saved)
@@ -333,11 +338,14 @@ export function useDraftDocument({
 
   const onDiscussionsChange = React.useCallback(
     (next: DraftDiscussions) => {
+      discussionsSeq.current += 1
       discussions.current = next
       scheduleSave()
     },
     [scheduleSave]
   )
+
+  const bumpEditorKey = React.useCallback(() => setEditorKey((key) => key + 1), [])
 
   React.useEffect(() => {
     if (saveState !== 'error' || !retryable.current || retryCount >= 3) return
@@ -392,6 +400,7 @@ export function useDraftDocument({
     setEditorKey((key) => key + 1)
   }, [])
   return {
+    bumpEditorKey,
     conflict,
     discardConflict,
     discussions,

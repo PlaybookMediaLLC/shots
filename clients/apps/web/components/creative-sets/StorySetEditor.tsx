@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import Link from 'next/link'
 import dynamic from 'next/dynamic'
+import { SidebarLink } from '@/components/platform-shell/SidebarLink'
+import { registerNavigationGuard } from '@/lib/platform/navigation-guard'
 import { usePrivateCreativeSurface } from './use-private-surface'
 import { useRouter } from 'next/navigation'
 import { TRPCClientError } from '@trpc/client'
@@ -319,12 +321,27 @@ function SetWorkspace({
     }
   }, [session, flushActive])
   useEffect(() => {
-    if (storeGroupId) {
+    if (activeId !== active.id) setActiveId(active.id)
+  }, [activeId, active.id])
+  useEffect(() => {
+    if (storeGroupId && !storeGroup) setStoreGroupId(null)
+  }, [storeGroupId, storeGroup])
+  useEffect(
+    () =>
+      registerNavigationGuard(async () => {
+        flushActive()
+        if (canEdit && !(await session.save()))
+          throw new Error('Save the Story Set before leaving.')
+      }, true),
+    [session, flushActive, canEdit]
+  )
+  useEffect(() => {
+    if (storeGroup) {
       setReady(true)
       return
     }
     if (!canEdit) return
-    const bridge = new NativeSetSession(session, activeId)
+    const bridge = new NativeSetSession(session, active.id)
     native.current = bridge
     setReady(false)
     setError(null)
@@ -341,7 +358,7 @@ function SetWorkspace({
       bridge.close()
       if (native.current === bridge) native.current = null
     }
-  }, [session, activeId, state.loadEpoch, canEdit, storeGroupId])
+  }, [session, active.id, state.loadEpoch, canEdit, storeGroup])
   useEffect(() => {
     let active = true
     void session.client.brandKit.list
@@ -386,7 +403,7 @@ function SetWorkspace({
     }
   }, [session, canEdit, flushActive])
   useStorySetAbility({ activeOutputId: active.id, canEdit, flush: flushActive, session })
-  function run(command: SetCommand) {
+  function run(command: SetCommand): boolean {
     try {
       flushActive()
       session.command(command)
@@ -401,8 +418,10 @@ function SetWorkspace({
           `${storyOutputs.length - kept} formats updated; ${kept} keep custom ${command.field === 'headline' ? 'headlines' : 'supporting lines'}.`
         )
       } else setAnnouncement('Story Set updated. Undo is available.')
+      return true
     } catch (error) {
       setError(error instanceof Error ? error.message : 'The change could not be applied.')
+      return false
     }
   }
   async function attempt(action: () => Promise<void>) {
@@ -417,124 +436,141 @@ function SetWorkspace({
   const dimensions = outputDimensions(active)
   return (
     <main className="flex h-dvh min-h-[640px] flex-col bg-background">
-      <header className="flex min-h-16 shrink-0 items-center gap-3 border-b px-4">
-        <Link
-          href="/creative-sets"
-          aria-label="Back to Story Sets"
-          onClick={(event) => {
-            try {
-              flushActive()
-            } catch {
-              event.preventDefault()
-            }
-          }}
-          className="text-sm text-muted-foreground"
-        >
-          ← Sets
-        </Link>
-        <h1 className="min-w-0 flex-1 truncate text-ui-lg font-semibold">{session.record.name}</h1>
-        <SetCollaborators
-          session={session}
-          url={collabUrl}
-          user={user}
-          outputId={storeGroupId ?? activeId}
-          revision={state.revision}
-        />
-        <span
-          data-testid="set-save-status"
-          role="status"
-          className="text-xs text-muted-foreground"
-          title={`Revision ${state.revision}`}
-        >
-          {state.status === 'saved'
-            ? 'Saved'
-            : state.status === 'offline'
-              ? 'Offline · recovery draft'
-              : state.status === 'conflict'
-                ? 'Save conflict'
-                : state.status === 'saving'
-                  ? 'Saving…'
-                  : state.status === 'error'
-                    ? 'Save failed'
-                    : 'Unsaved'}
-        </span>
-        {canEdit ? (
-          <>
-            <Button
-              size="sm"
-              variant="ghost"
-              disabled={!ready || !state.canUndo}
-              onClick={() => {
-                flushActive()
-                session.undo()
-              }}
-            >
-              Undo
-            </Button>
-            <Button
-              size="sm"
-              variant="ghost"
-              disabled={!ready || !state.canRedo}
-              onClick={() => {
-                flushActive()
-                session.redo()
-              }}
-            >
-              Redo
-            </Button>
-          </>
-        ) : null}
-        <Button
-          size="sm"
-          variant="outline"
-          onClick={() => {
-            flushActive()
-            setHistory(true)
-          }}
-        >
-          History
-        </Button>
-        <Button
-          size="sm"
-          variant="outline"
-          disabled={canEdit && !ready}
-          title="Copy every format onto a Canvas board; this set stays as it is."
-          onClick={() =>
-            void attempt(async () => {
-              if (canEdit && !(await session.save()))
-                throw new Error('Save the set before creating a Canvas copy.')
-              router.push(`/canvas/new?set=${session.record.id}`)
-            })
-          }
-        >
-          Create Canvas copy
-        </Button>
-        {canEdit ? (
+      <header
+        className="flex min-h-14 shrink-0 flex-wrap items-center gap-2 border-b border-foreground/10 bg-background px-3 py-2 lg:h-14 lg:flex-nowrap lg:py-0"
+        data-studio-header="story-set"
+      >
+        {/* Left: Back, Story Set title, and cloud save status */}
+        <div className="flex min-w-0 items-center gap-2">
+          <SidebarLink
+            href="/creative-sets"
+            aria-label="Back to Story Sets"
+            className="shrink-0 text-xs text-muted-foreground hover:text-foreground"
+          >
+            ← Sets
+          </SidebarLink>
+          <h1 className="min-w-0 max-w-[min(30vw,240px)] truncate text-ui-lg font-semibold">
+            {session.record.name}
+          </h1>
+          <span
+            data-testid="set-save-status"
+            role="status"
+            aria-live="polite"
+            className="shrink-0 whitespace-nowrap rounded px-1.5 py-0.5 text-[0.6875rem] text-muted-foreground"
+            title={`Revision ${state.revision}`}
+          >
+            {state.status === 'saved'
+              ? 'Saved'
+              : state.status === 'offline'
+                ? 'Offline · recovery draft'
+                : state.status === 'conflict'
+                  ? 'Save conflict'
+                  : state.status === 'saving'
+                    ? 'Saving…'
+                    : state.status === 'error'
+                      ? 'Save failed'
+                      : 'Unsaved'}
+          </span>
+        </div>
+
+        {/* Center: Undo / Redo and Version history */}
+        <div className="mx-auto flex flex-wrap items-center gap-1">
+          {canEdit ? (
+            <>
+              <Button
+                size="sm"
+                variant="ghost"
+                className="h-8 text-xs"
+                disabled={!ready || !state.canUndo}
+                onClick={() => {
+                  flushActive()
+                  session.undo()
+                }}
+              >
+                Undo
+              </Button>
+              <Button
+                size="sm"
+                variant="ghost"
+                className="h-8 text-xs"
+                disabled={!ready || !state.canRedo}
+                onClick={() => {
+                  flushActive()
+                  session.redo()
+                }}
+              >
+                Redo
+              </Button>
+              <span aria-hidden="true" className="mx-1 h-4 w-px bg-foreground/10" />
+            </>
+          ) : null}
           <Button
-            variant="outline"
             size="sm"
-            disabled={!ready}
+            variant="ghost"
+            className="h-8 text-xs"
             onClick={() => {
               flushActive()
-              setCampaignOpen(true)
+              setHistory(true)
             }}
           >
-            Campaign…
+            History
           </Button>
-        ) : null}
-        <Button
-          size="sm"
-          disabled={canEdit && !ready}
-          onClick={() =>
-            void attempt(async () => {
-              if (canEdit && !(await session.save()))
-                throw new Error('Save the set before exporting.')
-              setExporting(true)
-            })
-          }
-        >
-          Export
-        </Button>
+        </div>
+
+        {/* Right: Collaborators, Canvas copy, Campaign, and primary Export */}
+        <div className="flex shrink-0 flex-wrap items-center gap-1.5">
+          <SetCollaborators
+            session={session}
+            url={collabUrl}
+            user={user}
+            outputId={storeGroup?.id ?? active.id}
+            revision={state.revision}
+          />
+          <Button
+            size="sm"
+            variant="ghost"
+            className="h-8 text-xs"
+            disabled={canEdit && !ready}
+            title="Copy every format onto a Canvas board; this set stays as it is."
+            onClick={() =>
+              void attempt(async () => {
+                if (canEdit && !(await session.save()))
+                  throw new Error('Save the set before creating a Canvas copy.')
+                router.push(`/canvas/new?set=${session.record.id}`)
+              })
+            }
+          >
+            Create Canvas copy
+          </Button>
+          {canEdit ? (
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-8 text-xs"
+              disabled={!ready}
+              onClick={() => {
+                flushActive()
+                setCampaignOpen(true)
+              }}
+            >
+              Campaign…
+            </Button>
+          ) : null}
+          <Button
+            size="sm"
+            className="h-8 text-xs"
+            disabled={canEdit && !ready}
+            onClick={() =>
+              void attempt(async () => {
+                if (canEdit && !(await session.save()))
+                  throw new Error('Save the set before exporting.')
+                setExporting(true)
+              })
+            }
+          >
+            Export
+          </Button>
+        </div>
       </header>
       <div aria-live="polite" className="sr-only">
         {announcement}
@@ -832,7 +868,7 @@ function SetWorkspace({
                         session.commit(
                           applyStoryMotion(
                             session.snapshot().document,
-                            activeId,
+                            active.id,
                             storyMotionSchema.parse(value)
                           )
                         )
@@ -1198,17 +1234,17 @@ function SetWorkspace({
       {reusableOpen ? (
         <ReusableDialog
           session={session}
-          outputId={activeId}
+          outputId={active.id}
           onClose={() => setReusableOpen(false)}
         />
       ) : null}
       {aiOpen ? (
-        <ProposalDialog session={session} outputId={activeId} onClose={() => setAiOpen(false)} />
+        <ProposalDialog session={session} outputId={active.id} onClose={() => setAiOpen(false)} />
       ) : null}
       {motionExport ? (
         <MotionDeliveryDialog
           session={session}
-          outputId={activeId}
+          outputId={active.id}
           onClose={() => setMotionExport(false)}
         />
       ) : null}
@@ -1240,15 +1276,18 @@ function SetWorkspace({
               onCancel={() => setAddingStory(false)}
               onAdd={(document) => {
                 const added = document.stories[0]!
-                run({
-                  type: 'add-story',
-                  story: added,
-                  treatment: treatmentSchema.parse(document.outputs[0]!.composition.id),
-                })
-                setActiveId(
-                  session.snapshot().document.outputs.find((output) => output.storyId === added.id)!
-                    .id
+                if (
+                  !run({
+                    type: 'add-story',
+                    story: added,
+                    treatment: treatmentSchema.parse(document.outputs[0]!.composition.id),
+                  })
                 )
+                  return
+                const addedOutputId = session
+                  .snapshot()
+                  .document.outputs.find((output) => output.storyId === added.id)?.id
+                if (addedOutputId) setActiveId(addedOutputId)
                 setAddingStory(false)
               }}
             />
@@ -1260,8 +1299,9 @@ function SetWorkspace({
           onClose={() => setImportingProject(false)}
           onImport={(document) => {
             const imported = document.stories[0]!
-            run({ type: 'import-story', story: imported, outputs: document.outputs })
-            setActiveId(document.outputs[0]!.id)
+            if (!run({ type: 'import-story', story: imported, outputs: document.outputs })) return
+            const importedOutputId = document.outputs[0]?.id
+            if (importedOutputId) setActiveId(importedOutputId)
           }}
         />
       ) : null}

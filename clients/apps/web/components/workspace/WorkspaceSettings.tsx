@@ -1,10 +1,16 @@
 import { ReturnToWork } from '@/components/platform-hub/ReturnToWork'
 import { Page } from '@/components/platform-ui'
+import {
+  SettingsBreadcrumb,
+  type SettingsBreadcrumbItem,
+} from '@/components/settings/SettingsBreadcrumb'
 import { WorkspaceDeletionRecovery } from './WorkspaceDeletionSettings'
 import { WorkspaceSettingContent } from './WorkspaceSettingDetail'
 import {
   SETTINGS_SECTIONS,
+  SOCIAL_SET_PAGES,
   settingsGroupTitle,
+  settingsHref,
   type SettingId,
   type SocialSetPage,
 } from './settings-sections'
@@ -50,12 +56,33 @@ export type WorkspaceSettingsProps = {
   userId: string
 }
 
+function buildBreadcrumbItems(
+  current: (typeof SETTINGS_SECTIONS)[number],
+  socialSet?: { id: string; page: SocialSetPage }
+): SettingsBreadcrumbItem[] {
+  if (current.id === 'general') return []
+  if (current.id === 'social-sets' && socialSet) {
+    const pageTitle =
+      SOCIAL_SET_PAGES.find((item) => item.slug === socialSet.page)?.title ?? 'General'
+    return [
+      { href: '/settings', label: 'Settings' },
+      { href: settingsHref(current), label: current.title },
+      { label: pageTitle },
+    ]
+  }
+  return [
+    { href: '/settings', label: 'Settings' },
+    { label: settingsGroupTitle(current.id) },
+    { label: current.title },
+  ]
+}
+
 /**
  * One settings section, after Polar: the sidebar lists the sections, and the
  * page is titled for the open one, so the address always says where you are.
  */
 export function WorkspaceSettings(props: WorkspaceSettingsProps) {
-  const { organization, section, userId } = props
+  const { organization, section, socialSet, userId } = props
   if (
     organization.workspaceDeletion?.status === 'PENDING' ||
     organization.workspaceDeletion?.status === 'PROCESSING'
@@ -79,12 +106,18 @@ export function WorkspaceSettings(props: WorkspaceSettingsProps) {
         <WorkspaceSettingContent {...props} />
       </>
     )
+  const breadcrumbItems = buildBreadcrumbItems(current, socialSet)
   return (
     <Page
       description={current.description}
       eyebrow={settingsGroupTitle(current.id)}
       title={current.title}
     >
+      {breadcrumbItems.length > 0 ? (
+        <div className="-mt-3">
+          <SettingsBreadcrumb items={breadcrumbItems} />
+        </div>
+      ) : null}
       <ReturnToWork />
       <WorkspaceSettingContent {...props} />
     </Page>

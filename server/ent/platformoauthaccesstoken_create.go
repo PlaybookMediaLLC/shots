@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"time"
 
+	"entgo.io/ent/dialect"
+	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/platformoauthaccesstoken"
@@ -18,6 +20,7 @@ type PlatformOAuthAccessTokenCreate struct {
 	config
 	mutation *PlatformOAuthAccessTokenMutation
 	hooks    []Hook
+	conflict []sql.ConflictOption
 }
 
 // SetToken sets the "token" field.
@@ -182,6 +185,7 @@ func (_c *PlatformOAuthAccessTokenCreate) createSpec() (*PlatformOAuthAccessToke
 		_node = &PlatformOAuthAccessToken{config: _c.config}
 		_spec = sqlgraph.NewCreateSpec(platformoauthaccesstoken.Table, sqlgraph.NewFieldSpec(platformoauthaccesstoken.FieldID, field.TypeString))
 	)
+	_spec.OnConflict = _c.conflict
 	if id, ok := _c.mutation.ID(); ok {
 		_node.ID = id
 		_spec.ID.Value = id
@@ -225,11 +229,407 @@ func (_c *PlatformOAuthAccessTokenCreate) createSpec() (*PlatformOAuthAccessToke
 	return _node, _spec
 }
 
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.PlatformOAuthAccessToken.Create().
+//		SetToken(v).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.PlatformOAuthAccessTokenUpsert) {
+//			SetToken(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *PlatformOAuthAccessTokenCreate) OnConflict(opts ...sql.ConflictOption) *PlatformOAuthAccessTokenUpsertOne {
+	_c.conflict = opts
+	return &PlatformOAuthAccessTokenUpsertOne{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.PlatformOAuthAccessToken.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *PlatformOAuthAccessTokenCreate) OnConflictColumns(columns ...string) *PlatformOAuthAccessTokenUpsertOne {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &PlatformOAuthAccessTokenUpsertOne{
+		create: _c,
+	}
+}
+
+type (
+	// PlatformOAuthAccessTokenUpsertOne is the builder for "upsert"-ing
+	//  one PlatformOAuthAccessToken node.
+	PlatformOAuthAccessTokenUpsertOne struct {
+		create *PlatformOAuthAccessTokenCreate
+	}
+
+	// PlatformOAuthAccessTokenUpsert is the "OnConflict" setter.
+	PlatformOAuthAccessTokenUpsert struct {
+		*sql.UpdateSet
+	}
+)
+
+// SetToken sets the "token" field.
+func (u *PlatformOAuthAccessTokenUpsert) SetToken(v string) *PlatformOAuthAccessTokenUpsert {
+	u.Set(platformoauthaccesstoken.FieldToken, v)
+	return u
+}
+
+// UpdateToken sets the "token" field to the value that was provided on create.
+func (u *PlatformOAuthAccessTokenUpsert) UpdateToken() *PlatformOAuthAccessTokenUpsert {
+	u.SetExcluded(platformoauthaccesstoken.FieldToken)
+	return u
+}
+
+// SetClientID sets the "client_id" field.
+func (u *PlatformOAuthAccessTokenUpsert) SetClientID(v string) *PlatformOAuthAccessTokenUpsert {
+	u.Set(platformoauthaccesstoken.FieldClientID, v)
+	return u
+}
+
+// UpdateClientID sets the "client_id" field to the value that was provided on create.
+func (u *PlatformOAuthAccessTokenUpsert) UpdateClientID() *PlatformOAuthAccessTokenUpsert {
+	u.SetExcluded(platformoauthaccesstoken.FieldClientID)
+	return u
+}
+
+// SetSessionID sets the "session_id" field.
+func (u *PlatformOAuthAccessTokenUpsert) SetSessionID(v string) *PlatformOAuthAccessTokenUpsert {
+	u.Set(platformoauthaccesstoken.FieldSessionID, v)
+	return u
+}
+
+// UpdateSessionID sets the "session_id" field to the value that was provided on create.
+func (u *PlatformOAuthAccessTokenUpsert) UpdateSessionID() *PlatformOAuthAccessTokenUpsert {
+	u.SetExcluded(platformoauthaccesstoken.FieldSessionID)
+	return u
+}
+
+// SetUserID sets the "user_id" field.
+func (u *PlatformOAuthAccessTokenUpsert) SetUserID(v string) *PlatformOAuthAccessTokenUpsert {
+	u.Set(platformoauthaccesstoken.FieldUserID, v)
+	return u
+}
+
+// UpdateUserID sets the "user_id" field to the value that was provided on create.
+func (u *PlatformOAuthAccessTokenUpsert) UpdateUserID() *PlatformOAuthAccessTokenUpsert {
+	u.SetExcluded(platformoauthaccesstoken.FieldUserID)
+	return u
+}
+
+// SetReferenceID sets the "reference_id" field.
+func (u *PlatformOAuthAccessTokenUpsert) SetReferenceID(v string) *PlatformOAuthAccessTokenUpsert {
+	u.Set(platformoauthaccesstoken.FieldReferenceID, v)
+	return u
+}
+
+// UpdateReferenceID sets the "reference_id" field to the value that was provided on create.
+func (u *PlatformOAuthAccessTokenUpsert) UpdateReferenceID() *PlatformOAuthAccessTokenUpsert {
+	u.SetExcluded(platformoauthaccesstoken.FieldReferenceID)
+	return u
+}
+
+// ClearReferenceID clears the value of the "reference_id" field.
+func (u *PlatformOAuthAccessTokenUpsert) ClearReferenceID() *PlatformOAuthAccessTokenUpsert {
+	u.SetNull(platformoauthaccesstoken.FieldReferenceID)
+	return u
+}
+
+// SetRefreshID sets the "refresh_id" field.
+func (u *PlatformOAuthAccessTokenUpsert) SetRefreshID(v string) *PlatformOAuthAccessTokenUpsert {
+	u.Set(platformoauthaccesstoken.FieldRefreshID, v)
+	return u
+}
+
+// UpdateRefreshID sets the "refresh_id" field to the value that was provided on create.
+func (u *PlatformOAuthAccessTokenUpsert) UpdateRefreshID() *PlatformOAuthAccessTokenUpsert {
+	u.SetExcluded(platformoauthaccesstoken.FieldRefreshID)
+	return u
+}
+
+// ClearRefreshID clears the value of the "refresh_id" field.
+func (u *PlatformOAuthAccessTokenUpsert) ClearRefreshID() *PlatformOAuthAccessTokenUpsert {
+	u.SetNull(platformoauthaccesstoken.FieldRefreshID)
+	return u
+}
+
+// SetExpiresAt sets the "expires_at" field.
+func (u *PlatformOAuthAccessTokenUpsert) SetExpiresAt(v time.Time) *PlatformOAuthAccessTokenUpsert {
+	u.Set(platformoauthaccesstoken.FieldExpiresAt, v)
+	return u
+}
+
+// UpdateExpiresAt sets the "expires_at" field to the value that was provided on create.
+func (u *PlatformOAuthAccessTokenUpsert) UpdateExpiresAt() *PlatformOAuthAccessTokenUpsert {
+	u.SetExcluded(platformoauthaccesstoken.FieldExpiresAt)
+	return u
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (u *PlatformOAuthAccessTokenUpsert) SetCreatedAt(v time.Time) *PlatformOAuthAccessTokenUpsert {
+	u.Set(platformoauthaccesstoken.FieldCreatedAt, v)
+	return u
+}
+
+// UpdateCreatedAt sets the "created_at" field to the value that was provided on create.
+func (u *PlatformOAuthAccessTokenUpsert) UpdateCreatedAt() *PlatformOAuthAccessTokenUpsert {
+	u.SetExcluded(platformoauthaccesstoken.FieldCreatedAt)
+	return u
+}
+
+// SetScopes sets the "scopes" field.
+func (u *PlatformOAuthAccessTokenUpsert) SetScopes(v string) *PlatformOAuthAccessTokenUpsert {
+	u.Set(platformoauthaccesstoken.FieldScopes, v)
+	return u
+}
+
+// UpdateScopes sets the "scopes" field to the value that was provided on create.
+func (u *PlatformOAuthAccessTokenUpsert) UpdateScopes() *PlatformOAuthAccessTokenUpsert {
+	u.SetExcluded(platformoauthaccesstoken.FieldScopes)
+	return u
+}
+
+// UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
+// Using this option is equivalent to using:
+//
+//	client.PlatformOAuthAccessToken.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(platformoauthaccesstoken.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *PlatformOAuthAccessTokenUpsertOne) UpdateNewValues() *PlatformOAuthAccessTokenUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		if _, exists := u.create.mutation.ID(); exists {
+			s.SetIgnore(platformoauthaccesstoken.FieldID)
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.PlatformOAuthAccessToken.Create().
+//	    OnConflict(sql.ResolveWithIgnore()).
+//	    Exec(ctx)
+func (u *PlatformOAuthAccessTokenUpsertOne) Ignore() *PlatformOAuthAccessTokenUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *PlatformOAuthAccessTokenUpsertOne) DoNothing() *PlatformOAuthAccessTokenUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the PlatformOAuthAccessTokenCreate.OnConflict
+// documentation for more info.
+func (u *PlatformOAuthAccessTokenUpsertOne) Update(set func(*PlatformOAuthAccessTokenUpsert)) *PlatformOAuthAccessTokenUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&PlatformOAuthAccessTokenUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetToken sets the "token" field.
+func (u *PlatformOAuthAccessTokenUpsertOne) SetToken(v string) *PlatformOAuthAccessTokenUpsertOne {
+	return u.Update(func(s *PlatformOAuthAccessTokenUpsert) {
+		s.SetToken(v)
+	})
+}
+
+// UpdateToken sets the "token" field to the value that was provided on create.
+func (u *PlatformOAuthAccessTokenUpsertOne) UpdateToken() *PlatformOAuthAccessTokenUpsertOne {
+	return u.Update(func(s *PlatformOAuthAccessTokenUpsert) {
+		s.UpdateToken()
+	})
+}
+
+// SetClientID sets the "client_id" field.
+func (u *PlatformOAuthAccessTokenUpsertOne) SetClientID(v string) *PlatformOAuthAccessTokenUpsertOne {
+	return u.Update(func(s *PlatformOAuthAccessTokenUpsert) {
+		s.SetClientID(v)
+	})
+}
+
+// UpdateClientID sets the "client_id" field to the value that was provided on create.
+func (u *PlatformOAuthAccessTokenUpsertOne) UpdateClientID() *PlatformOAuthAccessTokenUpsertOne {
+	return u.Update(func(s *PlatformOAuthAccessTokenUpsert) {
+		s.UpdateClientID()
+	})
+}
+
+// SetSessionID sets the "session_id" field.
+func (u *PlatformOAuthAccessTokenUpsertOne) SetSessionID(v string) *PlatformOAuthAccessTokenUpsertOne {
+	return u.Update(func(s *PlatformOAuthAccessTokenUpsert) {
+		s.SetSessionID(v)
+	})
+}
+
+// UpdateSessionID sets the "session_id" field to the value that was provided on create.
+func (u *PlatformOAuthAccessTokenUpsertOne) UpdateSessionID() *PlatformOAuthAccessTokenUpsertOne {
+	return u.Update(func(s *PlatformOAuthAccessTokenUpsert) {
+		s.UpdateSessionID()
+	})
+}
+
+// SetUserID sets the "user_id" field.
+func (u *PlatformOAuthAccessTokenUpsertOne) SetUserID(v string) *PlatformOAuthAccessTokenUpsertOne {
+	return u.Update(func(s *PlatformOAuthAccessTokenUpsert) {
+		s.SetUserID(v)
+	})
+}
+
+// UpdateUserID sets the "user_id" field to the value that was provided on create.
+func (u *PlatformOAuthAccessTokenUpsertOne) UpdateUserID() *PlatformOAuthAccessTokenUpsertOne {
+	return u.Update(func(s *PlatformOAuthAccessTokenUpsert) {
+		s.UpdateUserID()
+	})
+}
+
+// SetReferenceID sets the "reference_id" field.
+func (u *PlatformOAuthAccessTokenUpsertOne) SetReferenceID(v string) *PlatformOAuthAccessTokenUpsertOne {
+	return u.Update(func(s *PlatformOAuthAccessTokenUpsert) {
+		s.SetReferenceID(v)
+	})
+}
+
+// UpdateReferenceID sets the "reference_id" field to the value that was provided on create.
+func (u *PlatformOAuthAccessTokenUpsertOne) UpdateReferenceID() *PlatformOAuthAccessTokenUpsertOne {
+	return u.Update(func(s *PlatformOAuthAccessTokenUpsert) {
+		s.UpdateReferenceID()
+	})
+}
+
+// ClearReferenceID clears the value of the "reference_id" field.
+func (u *PlatformOAuthAccessTokenUpsertOne) ClearReferenceID() *PlatformOAuthAccessTokenUpsertOne {
+	return u.Update(func(s *PlatformOAuthAccessTokenUpsert) {
+		s.ClearReferenceID()
+	})
+}
+
+// SetRefreshID sets the "refresh_id" field.
+func (u *PlatformOAuthAccessTokenUpsertOne) SetRefreshID(v string) *PlatformOAuthAccessTokenUpsertOne {
+	return u.Update(func(s *PlatformOAuthAccessTokenUpsert) {
+		s.SetRefreshID(v)
+	})
+}
+
+// UpdateRefreshID sets the "refresh_id" field to the value that was provided on create.
+func (u *PlatformOAuthAccessTokenUpsertOne) UpdateRefreshID() *PlatformOAuthAccessTokenUpsertOne {
+	return u.Update(func(s *PlatformOAuthAccessTokenUpsert) {
+		s.UpdateRefreshID()
+	})
+}
+
+// ClearRefreshID clears the value of the "refresh_id" field.
+func (u *PlatformOAuthAccessTokenUpsertOne) ClearRefreshID() *PlatformOAuthAccessTokenUpsertOne {
+	return u.Update(func(s *PlatformOAuthAccessTokenUpsert) {
+		s.ClearRefreshID()
+	})
+}
+
+// SetExpiresAt sets the "expires_at" field.
+func (u *PlatformOAuthAccessTokenUpsertOne) SetExpiresAt(v time.Time) *PlatformOAuthAccessTokenUpsertOne {
+	return u.Update(func(s *PlatformOAuthAccessTokenUpsert) {
+		s.SetExpiresAt(v)
+	})
+}
+
+// UpdateExpiresAt sets the "expires_at" field to the value that was provided on create.
+func (u *PlatformOAuthAccessTokenUpsertOne) UpdateExpiresAt() *PlatformOAuthAccessTokenUpsertOne {
+	return u.Update(func(s *PlatformOAuthAccessTokenUpsert) {
+		s.UpdateExpiresAt()
+	})
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (u *PlatformOAuthAccessTokenUpsertOne) SetCreatedAt(v time.Time) *PlatformOAuthAccessTokenUpsertOne {
+	return u.Update(func(s *PlatformOAuthAccessTokenUpsert) {
+		s.SetCreatedAt(v)
+	})
+}
+
+// UpdateCreatedAt sets the "created_at" field to the value that was provided on create.
+func (u *PlatformOAuthAccessTokenUpsertOne) UpdateCreatedAt() *PlatformOAuthAccessTokenUpsertOne {
+	return u.Update(func(s *PlatformOAuthAccessTokenUpsert) {
+		s.UpdateCreatedAt()
+	})
+}
+
+// SetScopes sets the "scopes" field.
+func (u *PlatformOAuthAccessTokenUpsertOne) SetScopes(v string) *PlatformOAuthAccessTokenUpsertOne {
+	return u.Update(func(s *PlatformOAuthAccessTokenUpsert) {
+		s.SetScopes(v)
+	})
+}
+
+// UpdateScopes sets the "scopes" field to the value that was provided on create.
+func (u *PlatformOAuthAccessTokenUpsertOne) UpdateScopes() *PlatformOAuthAccessTokenUpsertOne {
+	return u.Update(func(s *PlatformOAuthAccessTokenUpsert) {
+		s.UpdateScopes()
+	})
+}
+
+// Exec executes the query.
+func (u *PlatformOAuthAccessTokenUpsertOne) Exec(ctx context.Context) error {
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for PlatformOAuthAccessTokenCreate.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *PlatformOAuthAccessTokenUpsertOne) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// Exec executes the UPSERT query and returns the inserted/updated ID.
+func (u *PlatformOAuthAccessTokenUpsertOne) ID(ctx context.Context) (id string, err error) {
+	if u.create.driver.Dialect() == dialect.MySQL {
+		// In case of "ON CONFLICT", there is no way to get back non-numeric ID
+		// fields from the database since MySQL does not support the RETURNING clause.
+		return id, errors.New("ent: PlatformOAuthAccessTokenUpsertOne.ID is not supported by MySQL driver. Use PlatformOAuthAccessTokenUpsertOne.Exec instead")
+	}
+	node, err := u.create.Save(ctx)
+	if err != nil {
+		return id, err
+	}
+	return node.ID, nil
+}
+
+// IDX is like ID, but panics if an error occurs.
+func (u *PlatformOAuthAccessTokenUpsertOne) IDX(ctx context.Context) string {
+	id, err := u.ID(ctx)
+	if err != nil {
+		panic(err)
+	}
+	return id
+}
+
 // PlatformOAuthAccessTokenCreateBulk is the builder for creating many PlatformOAuthAccessToken entities in bulk.
 type PlatformOAuthAccessTokenCreateBulk struct {
 	config
 	err      error
 	builders []*PlatformOAuthAccessTokenCreate
+	conflict []sql.ConflictOption
 }
 
 // Save creates the PlatformOAuthAccessToken entities in the database.
@@ -258,6 +658,7 @@ func (_c *PlatformOAuthAccessTokenCreateBulk) Save(ctx context.Context) ([]*Plat
 					_, err = mutators[i+1].Mutate(root, _c.builders[i+1].mutation)
 				} else {
 					spec := &sqlgraph.BatchCreateSpec{Nodes: specs}
+					spec.OnConflict = _c.conflict
 					// Invoke the actual operation on the latest mutation in the chain.
 					if err = sqlgraph.BatchCreate(ctx, _c.driver, spec); err != nil {
 						if sqlgraph.IsConstraintError(err) {
@@ -304,6 +705,260 @@ func (_c *PlatformOAuthAccessTokenCreateBulk) Exec(ctx context.Context) error {
 // ExecX is like Exec, but panics if an error occurs.
 func (_c *PlatformOAuthAccessTokenCreateBulk) ExecX(ctx context.Context) {
 	if err := _c.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.PlatformOAuthAccessToken.CreateBulk(builders...).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.PlatformOAuthAccessTokenUpsert) {
+//			SetToken(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *PlatformOAuthAccessTokenCreateBulk) OnConflict(opts ...sql.ConflictOption) *PlatformOAuthAccessTokenUpsertBulk {
+	_c.conflict = opts
+	return &PlatformOAuthAccessTokenUpsertBulk{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.PlatformOAuthAccessToken.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *PlatformOAuthAccessTokenCreateBulk) OnConflictColumns(columns ...string) *PlatformOAuthAccessTokenUpsertBulk {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &PlatformOAuthAccessTokenUpsertBulk{
+		create: _c,
+	}
+}
+
+// PlatformOAuthAccessTokenUpsertBulk is the builder for "upsert"-ing
+// a bulk of PlatformOAuthAccessToken nodes.
+type PlatformOAuthAccessTokenUpsertBulk struct {
+	create *PlatformOAuthAccessTokenCreateBulk
+}
+
+// UpdateNewValues updates the mutable fields using the new values that
+// were set on create. Using this option is equivalent to using:
+//
+//	client.PlatformOAuthAccessToken.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(platformoauthaccesstoken.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *PlatformOAuthAccessTokenUpsertBulk) UpdateNewValues() *PlatformOAuthAccessTokenUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		for _, b := range u.create.builders {
+			if _, exists := b.mutation.ID(); exists {
+				s.SetIgnore(platformoauthaccesstoken.FieldID)
+			}
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.PlatformOAuthAccessToken.Create().
+//		OnConflict(sql.ResolveWithIgnore()).
+//		Exec(ctx)
+func (u *PlatformOAuthAccessTokenUpsertBulk) Ignore() *PlatformOAuthAccessTokenUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *PlatformOAuthAccessTokenUpsertBulk) DoNothing() *PlatformOAuthAccessTokenUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the PlatformOAuthAccessTokenCreateBulk.OnConflict
+// documentation for more info.
+func (u *PlatformOAuthAccessTokenUpsertBulk) Update(set func(*PlatformOAuthAccessTokenUpsert)) *PlatformOAuthAccessTokenUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&PlatformOAuthAccessTokenUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetToken sets the "token" field.
+func (u *PlatformOAuthAccessTokenUpsertBulk) SetToken(v string) *PlatformOAuthAccessTokenUpsertBulk {
+	return u.Update(func(s *PlatformOAuthAccessTokenUpsert) {
+		s.SetToken(v)
+	})
+}
+
+// UpdateToken sets the "token" field to the value that was provided on create.
+func (u *PlatformOAuthAccessTokenUpsertBulk) UpdateToken() *PlatformOAuthAccessTokenUpsertBulk {
+	return u.Update(func(s *PlatformOAuthAccessTokenUpsert) {
+		s.UpdateToken()
+	})
+}
+
+// SetClientID sets the "client_id" field.
+func (u *PlatformOAuthAccessTokenUpsertBulk) SetClientID(v string) *PlatformOAuthAccessTokenUpsertBulk {
+	return u.Update(func(s *PlatformOAuthAccessTokenUpsert) {
+		s.SetClientID(v)
+	})
+}
+
+// UpdateClientID sets the "client_id" field to the value that was provided on create.
+func (u *PlatformOAuthAccessTokenUpsertBulk) UpdateClientID() *PlatformOAuthAccessTokenUpsertBulk {
+	return u.Update(func(s *PlatformOAuthAccessTokenUpsert) {
+		s.UpdateClientID()
+	})
+}
+
+// SetSessionID sets the "session_id" field.
+func (u *PlatformOAuthAccessTokenUpsertBulk) SetSessionID(v string) *PlatformOAuthAccessTokenUpsertBulk {
+	return u.Update(func(s *PlatformOAuthAccessTokenUpsert) {
+		s.SetSessionID(v)
+	})
+}
+
+// UpdateSessionID sets the "session_id" field to the value that was provided on create.
+func (u *PlatformOAuthAccessTokenUpsertBulk) UpdateSessionID() *PlatformOAuthAccessTokenUpsertBulk {
+	return u.Update(func(s *PlatformOAuthAccessTokenUpsert) {
+		s.UpdateSessionID()
+	})
+}
+
+// SetUserID sets the "user_id" field.
+func (u *PlatformOAuthAccessTokenUpsertBulk) SetUserID(v string) *PlatformOAuthAccessTokenUpsertBulk {
+	return u.Update(func(s *PlatformOAuthAccessTokenUpsert) {
+		s.SetUserID(v)
+	})
+}
+
+// UpdateUserID sets the "user_id" field to the value that was provided on create.
+func (u *PlatformOAuthAccessTokenUpsertBulk) UpdateUserID() *PlatformOAuthAccessTokenUpsertBulk {
+	return u.Update(func(s *PlatformOAuthAccessTokenUpsert) {
+		s.UpdateUserID()
+	})
+}
+
+// SetReferenceID sets the "reference_id" field.
+func (u *PlatformOAuthAccessTokenUpsertBulk) SetReferenceID(v string) *PlatformOAuthAccessTokenUpsertBulk {
+	return u.Update(func(s *PlatformOAuthAccessTokenUpsert) {
+		s.SetReferenceID(v)
+	})
+}
+
+// UpdateReferenceID sets the "reference_id" field to the value that was provided on create.
+func (u *PlatformOAuthAccessTokenUpsertBulk) UpdateReferenceID() *PlatformOAuthAccessTokenUpsertBulk {
+	return u.Update(func(s *PlatformOAuthAccessTokenUpsert) {
+		s.UpdateReferenceID()
+	})
+}
+
+// ClearReferenceID clears the value of the "reference_id" field.
+func (u *PlatformOAuthAccessTokenUpsertBulk) ClearReferenceID() *PlatformOAuthAccessTokenUpsertBulk {
+	return u.Update(func(s *PlatformOAuthAccessTokenUpsert) {
+		s.ClearReferenceID()
+	})
+}
+
+// SetRefreshID sets the "refresh_id" field.
+func (u *PlatformOAuthAccessTokenUpsertBulk) SetRefreshID(v string) *PlatformOAuthAccessTokenUpsertBulk {
+	return u.Update(func(s *PlatformOAuthAccessTokenUpsert) {
+		s.SetRefreshID(v)
+	})
+}
+
+// UpdateRefreshID sets the "refresh_id" field to the value that was provided on create.
+func (u *PlatformOAuthAccessTokenUpsertBulk) UpdateRefreshID() *PlatformOAuthAccessTokenUpsertBulk {
+	return u.Update(func(s *PlatformOAuthAccessTokenUpsert) {
+		s.UpdateRefreshID()
+	})
+}
+
+// ClearRefreshID clears the value of the "refresh_id" field.
+func (u *PlatformOAuthAccessTokenUpsertBulk) ClearRefreshID() *PlatformOAuthAccessTokenUpsertBulk {
+	return u.Update(func(s *PlatformOAuthAccessTokenUpsert) {
+		s.ClearRefreshID()
+	})
+}
+
+// SetExpiresAt sets the "expires_at" field.
+func (u *PlatformOAuthAccessTokenUpsertBulk) SetExpiresAt(v time.Time) *PlatformOAuthAccessTokenUpsertBulk {
+	return u.Update(func(s *PlatformOAuthAccessTokenUpsert) {
+		s.SetExpiresAt(v)
+	})
+}
+
+// UpdateExpiresAt sets the "expires_at" field to the value that was provided on create.
+func (u *PlatformOAuthAccessTokenUpsertBulk) UpdateExpiresAt() *PlatformOAuthAccessTokenUpsertBulk {
+	return u.Update(func(s *PlatformOAuthAccessTokenUpsert) {
+		s.UpdateExpiresAt()
+	})
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (u *PlatformOAuthAccessTokenUpsertBulk) SetCreatedAt(v time.Time) *PlatformOAuthAccessTokenUpsertBulk {
+	return u.Update(func(s *PlatformOAuthAccessTokenUpsert) {
+		s.SetCreatedAt(v)
+	})
+}
+
+// UpdateCreatedAt sets the "created_at" field to the value that was provided on create.
+func (u *PlatformOAuthAccessTokenUpsertBulk) UpdateCreatedAt() *PlatformOAuthAccessTokenUpsertBulk {
+	return u.Update(func(s *PlatformOAuthAccessTokenUpsert) {
+		s.UpdateCreatedAt()
+	})
+}
+
+// SetScopes sets the "scopes" field.
+func (u *PlatformOAuthAccessTokenUpsertBulk) SetScopes(v string) *PlatformOAuthAccessTokenUpsertBulk {
+	return u.Update(func(s *PlatformOAuthAccessTokenUpsert) {
+		s.SetScopes(v)
+	})
+}
+
+// UpdateScopes sets the "scopes" field to the value that was provided on create.
+func (u *PlatformOAuthAccessTokenUpsertBulk) UpdateScopes() *PlatformOAuthAccessTokenUpsertBulk {
+	return u.Update(func(s *PlatformOAuthAccessTokenUpsert) {
+		s.UpdateScopes()
+	})
+}
+
+// Exec executes the query.
+func (u *PlatformOAuthAccessTokenUpsertBulk) Exec(ctx context.Context) error {
+	if u.create.err != nil {
+		return u.create.err
+	}
+	for i, b := range u.create.builders {
+		if len(b.conflict) != 0 {
+			return fmt.Errorf("ent: OnConflict was set for builder %d. Set it on the PlatformOAuthAccessTokenCreateBulk instead", i)
+		}
+	}
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for PlatformOAuthAccessTokenCreateBulk.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *PlatformOAuthAccessTokenUpsertBulk) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
 		panic(err)
 	}
 }

@@ -52,6 +52,20 @@ class UpdateWebImageTest(unittest.TestCase):
         self.assertEqual(result["domains"], self.base["spec"]["domains"])
         self.assertEqual(self.base["spec"]["services"][0]["image"]["digest"], "sha256:" + "a" * 64)
 
+    def test_web_deploy_preserves_the_backend_managed_workflow_key(self):
+        key = "PLATFORM_WORKFLOW_RENDER_KEY"
+        live = {"key": key, "value": "EV[shared]", "type": "SECRET", "scope": "RUN_TIME"}
+        secrets = {"REDIS_URL": "runtime-redis", "PLATFORM_RENDER_CDP_URL": "wss://render.example/devtools",
+                   "PLATFORM_RENDER_CDP_TOKEN": "cdp-token"}
+        supplied = {**secrets, "PLATFORM_WORKFLOW_RENDER_URL": "http://web", key: "b" * 64}
+        first = module.update_web_image(self.base, "web-" + "a" * 40, supplied)
+        self.assertFalse(any("WORKFLOW_RENDER" in e["key"] for e in first["services"][0]["envs"]))
+
+        self.base["spec"]["services"][0]["envs"].append(live)
+        for settings in (secrets, supplied):
+            spec = module.update_web_image(self.base, "web-" + "b" * 40, settings)
+            self.assertEqual([e for e in spec["services"][0]["envs"] if "WORKFLOW_RENDER" in e["key"]], [live])
+
     def test_removes_backend_slack_credentials_from_web(self):
         keys = {"SLACK_CLIENT_ID", "SLACK_CLIENT_SECRET", "PLATFORM_SLACK_CALLBACK_URL",
                 "PLATFORM_NOTIFICATION_ENCRYPTION_KEY"}
@@ -233,3 +247,35 @@ class UpdateWebImageTest(unittest.TestCase):
         result = module.update_web_image(cleaned, "web-" + "b" * 40)
         self.assertEqual({item["name"] for item in result["services"]}, {"web", "screenshot-studio-backend"})
         self.assertEqual(result["jobs"], cleaned["spec"]["jobs"])
+
+    def test_provisions_and_withdraws_optional_web_ai_settings_from_infisical(self):
+        tag = "web-" + "b" * 40
+        base = {"REDIS_URL": "runtime-redis", "PLATFORM_RENDER_CDP_URL": "wss://render.example/devtools",
+                "PLATFORM_RENDER_CDP_TOKEN": "cdp-token"}
+        ai_secrets = {
+            "OPENROUTER_API_KEY": "or-live-key",
+            "OPENUI_GATEWAY_API_KEY": "openui-key",
+            "THESYS_API_KEY": "thesys-key",
+        }
+        ai_general = {
+            "PLATFORM_AI_MODEL_FAST": "anthropic/claude-haiku-5.5",
+            "PLATFORM_AI_MODEL_DRAFTING": "anthropic/claude-sonnet-5.5",
+            "PLATFORM_AI_MODEL_DEEP": "anthropic/claude-sonnet-5.5",
+            "PLATFORM_AI_MODEL_NANO": "anthropic/claude-haiku-5.5",
+            "PLATFORM_AI_MODEL_TRANSCRIPTION": "google/gemini-3.1-flash-lite",
+            "PLATFORM_AI_IMAGE_MODEL": "google/gemini-2.5-flash-image",
+            "OPENUI_AUTOFIX_BASE_URL": "https://api.thesys.dev/v1/autofix",
+        }
+        result = module.update_web_image(self.base, tag, {**base, **ai_secrets, **ai_general})
+        envs = {item["key"]: item for item in result["services"][0]["envs"]}
+        for key, value in ai_secrets.items():
+            self.assertEqual((envs[key]["type"], envs[key]["value"]), ("SECRET", value))
+        for key, value in ai_general.items():
+            self.assertEqual((envs[key]["type"], envs[key]["value"]), ("GENERAL", value))
+        # Idempotent re-run has no duplicate keys.
+        again = module.update_web_image(result, tag, {**base, **ai_secrets, **ai_general})
+        self.assertEqual(len(again["services"][0]["envs"]), len({item["key"] for item in again["services"][0]["envs"]}))
+        # Withdrawing optional AI keys from Infisical removes them cleanly without failing deploy.
+        removed = module.update_web_image(result, tag, base)
+        remaining_keys = {item["key"] for item in removed["services"][0]["envs"]}
+        self.assertFalse(remaining_keys & (set(ai_secrets) | set(ai_general)))

@@ -50,6 +50,7 @@ func lockKitDependencies(ctx context.Context, tx *ent.Tx, org, releaseID, revisi
 }
 
 func (c *Configuration) PrepareReleaseKit(ctx context.Context, actor Actor, releaseID, revisionID, key string, input PrepareReleaseKitInput) (*ReadinessMutation, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if !qualificationID(revisionID) || len(input.Snapshots) < 1 || len(input.Snapshots) > releasekits.MaxArtifacts {
 		return nil, ErrInvalidInput
 	}
@@ -192,6 +193,7 @@ type DecideReleaseKitInput struct {
 }
 
 func (c *Configuration) DecideReleaseKit(ctx context.Context, actor Actor, releaseID, revisionID, key string, input DecideReleaseKitInput) (*ReadinessMutation, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if !actor.IsSession() {
 		return nil, publishing.ErrForbidden
 	}

@@ -85,6 +85,7 @@ func (e *SourceSelectionError) Unwrap() error {
 }
 
 func (c *Configuration) SelectReleaseSources(ctx context.Context, actor Actor, key string, input SelectReleaseSourcesInput) (_ *ReleaseSourceSelection, failure error) {
+	ctx = ensureActorViewer(ctx, actor)
 	revision, err := strconv.ParseInt(input.ExpectedRevision, 10, 64)
 	if err != nil || revision < 0 || strconv.FormatInt(revision, 10) != input.ExpectedRevision || !qualificationCommandKey(key) ||
 		(input.ReleaseID == nil) == (input.NewRelease == nil) || len(input.Sources) == 0 || len(input.Sources) > 200 {

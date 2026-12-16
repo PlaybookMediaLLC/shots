@@ -13,6 +13,7 @@ import type { PlatformAccess } from '@/lib/platform/navigation'
 import { parseWorkspaceMode, WORKSPACE_MODE_COOKIE } from '@/lib/platform/workspace-mode-shared'
 import { brandIdentity, brandThemeCss } from '@/lib/whitelabeling'
 import { cn } from '@/lib/utils'
+import { AnalyticsIdentity } from './AnalyticsIdentity'
 import { PlatformSidebar } from './PlatformSidebar'
 import { ProductTourProvider } from './ProductTour'
 import { WorkspaceTabGuard } from './WorkspaceTabGuard'
@@ -67,7 +68,7 @@ export async function PlatformShell({
         {access?.whitelabel?.faviconUrl ? (
           <link href={access.whitelabel.faviconUrl} rel="icon" />
         ) : null}
-        <ProductTourProvider access={platformAccess} autoStart={variant === 'page'}>
+        <ProductTourProvider access={platformAccess} autoStart={false}>
           <div
             data-platform-shell
             data-platform-variant={variant}
@@ -100,6 +101,14 @@ export async function PlatformShell({
               role={access?.role ?? 'viewer'}
               variant={variant}
             />
+            {access?.session.user.id ? (
+              <AnalyticsIdentity
+                plan={platformAccess.paidPlan ? 'paid' : 'free'}
+                role={access.role ?? undefined}
+                userId={access.session.user.id}
+                workspaceId={access.organization?.id}
+              />
+            ) : null}
             {access?.organization ? (
               <WorkspaceTabGuard
                 workspaceId={access.organization.id}

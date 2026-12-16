@@ -175,6 +175,7 @@ func codeImportError(err error, private bool) error {
 // the result is returned, never stored, and the audit log records the link's
 // repository and kind but no code.
 func (c *Configuration) ImportCode(ctx context.Context, actor Actor, raw string) (*CodeImport, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if c.codeReader == nil {
 		return nil, ErrGitHubUnavailable
 	}

@@ -187,6 +187,19 @@ async function assertRolePermissions(
   await expect(releaseStarters.getByRole('button', { name: /Write a post/ })).toHaveCount(
     canEdit ? 1 : 0
   )
+
+  // Settings navigation hides billing and admin/enterprise rows for non-admins,
+  // while the server-side RBAC assertions above remain the security boundary.
+  await page.goto('/settings')
+  await waitForHydration(page)
+  const settingsNav = page.getByRole('navigation', { name: 'Settings sections', exact: true })
+  await expect(settingsNav.getByRole('link', { name: 'Billing', exact: true })).toHaveCount(
+    canManageWorkspace ? 1 : 0
+  )
+  await settingsNav.getByRole('searchbox', { name: 'Search settings' }).fill('scim')
+  await expect(settingsNav.getByRole('link', { name: 'SSO', exact: true })).toHaveCount(
+    canManageWorkspace ? 1 : 0
+  )
 }
 
 test(

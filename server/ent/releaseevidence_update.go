@@ -17,8 +17,9 @@ import (
 // ReleaseEvidenceUpdate is the builder for updating ReleaseEvidence entities.
 type ReleaseEvidenceUpdate struct {
 	config
-	hooks    []Hook
-	mutation *ReleaseEvidenceMutation
+	hooks     []Hook
+	mutation  *ReleaseEvidenceMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the ReleaseEvidenceUpdate builder.
@@ -59,7 +60,27 @@ func (_u *ReleaseEvidenceUpdate) ExecX(ctx context.Context) {
 	}
 }
 
+// check runs all checks and user-defined validators on the builder.
+func (_u *ReleaseEvidenceUpdate) check() error {
+	if _u.mutation.ReleaseCleared() && len(_u.mutation.ReleaseIDs()) > 0 {
+		return errors.New(`ent: clearing a required unique edge "ReleaseEvidence.release"`)
+	}
+	if _u.mutation.EvidenceVersionCleared() && len(_u.mutation.EvidenceVersionIDs()) > 0 {
+		return errors.New(`ent: clearing a required unique edge "ReleaseEvidence.evidence_version"`)
+	}
+	return nil
+}
+
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *ReleaseEvidenceUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *ReleaseEvidenceUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *ReleaseEvidenceUpdate) sqlSave(ctx context.Context) (_node int, err error) {
+	if err := _u.check(); err != nil {
+		return _node, err
+	}
 	_spec := sqlgraph.NewUpdateSpec(releaseevidence.Table, releaseevidence.Columns, sqlgraph.NewFieldSpec(releaseevidence.FieldID, field.TypeString))
 	if ps := _u.mutation.predicates; len(ps) > 0 {
 		_spec.Predicate = func(selector *sql.Selector) {
@@ -68,6 +89,7 @@ func (_u *ReleaseEvidenceUpdate) sqlSave(ctx context.Context) (_node int, err er
 			}
 		}
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{releaseevidence.Label}
@@ -83,9 +105,10 @@ func (_u *ReleaseEvidenceUpdate) sqlSave(ctx context.Context) (_node int, err er
 // ReleaseEvidenceUpdateOne is the builder for updating a single ReleaseEvidence entity.
 type ReleaseEvidenceUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *ReleaseEvidenceMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *ReleaseEvidenceMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Mutation returns the ReleaseEvidenceMutation object of the builder.
@@ -133,7 +156,27 @@ func (_u *ReleaseEvidenceUpdateOne) ExecX(ctx context.Context) {
 	}
 }
 
+// check runs all checks and user-defined validators on the builder.
+func (_u *ReleaseEvidenceUpdateOne) check() error {
+	if _u.mutation.ReleaseCleared() && len(_u.mutation.ReleaseIDs()) > 0 {
+		return errors.New(`ent: clearing a required unique edge "ReleaseEvidence.release"`)
+	}
+	if _u.mutation.EvidenceVersionCleared() && len(_u.mutation.EvidenceVersionIDs()) > 0 {
+		return errors.New(`ent: clearing a required unique edge "ReleaseEvidence.evidence_version"`)
+	}
+	return nil
+}
+
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *ReleaseEvidenceUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *ReleaseEvidenceUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *ReleaseEvidenceUpdateOne) sqlSave(ctx context.Context) (_node *ReleaseEvidence, err error) {
+	if err := _u.check(); err != nil {
+		return _node, err
+	}
 	_spec := sqlgraph.NewUpdateSpec(releaseevidence.Table, releaseevidence.Columns, sqlgraph.NewFieldSpec(releaseevidence.FieldID, field.TypeString))
 	id, ok := _u.mutation.ID()
 	if !ok {
@@ -159,6 +202,7 @@ func (_u *ReleaseEvidenceUpdateOne) sqlSave(ctx context.Context) (_node *Release
 			}
 		}
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &ReleaseEvidence{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

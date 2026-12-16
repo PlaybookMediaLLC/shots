@@ -1,6 +1,7 @@
 import { z } from 'zod'
 import {
   captureAccessHeaderSchema,
+  captureAttemptSchema,
   captureAuthStrategySchema,
   captureEnvironmentSchema,
   captureHygieneRuleSchema,
@@ -220,6 +221,7 @@ export const captureJobSchema = z.object({
   assetId: z.string().nullable(),
   failureCode: z.string().nullable(),
   attempts: z.number().int(),
+  attemptHistory: z.array(captureAttemptSchema).optional(),
   createdAt: z.string(),
   updatedAt: z.string(),
   /** What a release-matched capture was steered to show; untrusted text from release notes. */
@@ -240,6 +242,7 @@ export const captureJobSchema = z.object({
 export const proposeCaptureRecipeInputSchema = z.object({
   connectionId: idSchema,
   surfaceId: idSchema,
+  version: captureRecipeDefinitionSchema.shape.version,
   prompt: z.string().trim().min(1, 'Describe what you want captured.').max(600),
   sequenceShots: z.number().int().min(1).max(4).optional(),
 })

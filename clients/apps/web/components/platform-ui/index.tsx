@@ -19,6 +19,7 @@ const PAGE_WIDTH = { md: 'max-w-3xl', sm: 'max-w-2xl', full: '' } as const
  */
 export function Page({
   actions,
+  breadcrumb,
   children,
   description,
   eyebrow,
@@ -26,6 +27,7 @@ export function Page({
   width = 'full',
 }: {
   actions?: ReactNode
+  breadcrumb?: ReactNode
   children: ReactNode
   description?: ReactNode
   eyebrow?: ReactNode
@@ -41,6 +43,7 @@ export function Page({
     >
       <header className="flex min-w-0 flex-wrap items-end justify-between gap-x-8 gap-y-6">
         <div className="min-w-0">
+          {breadcrumb ? <div className="mb-2">{breadcrumb}</div> : null}
           {eyebrow ? (
             <p className="mb-1.5 text-caption font-medium text-muted-foreground">{eyebrow}</p>
           ) : null}

@@ -4,6 +4,7 @@ package ent
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"math"
 
@@ -301,12 +302,12 @@ func (_q *UsedCodesQuery) WithOrganization(opts ...func(*OrganizationQuery)) *Us
 // Example:
 //
 //	var v []struct {
-//		Code string `json:"code,omitempty"`
+//		OrgID string `json:"org_id,omitempty"`
 //		Count int `json:"count,omitempty"`
 //	}
 //
 //	client.UsedCodes.Query().
-//		GroupBy(usedcodes.FieldCode).
+//		GroupBy(usedcodes.FieldOrgID).
 //		Aggregate(ent.Count()).
 //		Scan(ctx, &v)
 func (_q *UsedCodesQuery) GroupBy(field string, fields ...string) *UsedCodesGroupBy {
@@ -324,11 +325,11 @@ func (_q *UsedCodesQuery) GroupBy(field string, fields ...string) *UsedCodesGrou
 // Example:
 //
 //	var v []struct {
-//		Code string `json:"code,omitempty"`
+//		OrgID string `json:"org_id,omitempty"`
 //	}
 //
 //	client.UsedCodes.Query().
-//		Select(usedcodes.FieldCode).
+//		Select(usedcodes.FieldOrgID).
 //		Scan(ctx, &v)
 func (_q *UsedCodesQuery) Select(fields ...string) *UsedCodesSelect {
 	_q.ctx.Fields = append(_q.ctx.Fields, fields...)
@@ -365,6 +366,12 @@ func (_q *UsedCodesQuery) prepareQuery(ctx context.Context) error {
 			return err
 		}
 		_q.sql = prev
+	}
+	if usedcodes.Policy == nil {
+		return errors.New("ent: uninitialized usedcodes.Policy (forgotten import ent/runtime?)")
+	}
+	if err := usedcodes.Policy.EvalQuery(ctx, _q); err != nil {
+		return err
 	}
 	return nil
 }

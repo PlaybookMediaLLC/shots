@@ -346,7 +346,7 @@ func TestGitHubConnectionsChangesAndReleases(t *testing.T) {
 	if err != nil || !release.Created {
 		t.Fatalf("release=%+v err=%v", release, err)
 	}
-	stored, err := db.Client.Release.Get(ctx, release.ReleaseID)
+	stored, err := db.Client.Release.Get(testFixtureCtx(ctx), release.ReleaseID)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -431,7 +431,7 @@ func TestGitHubRepositoryTransferNeedsReconnection(t *testing.T) {
 		}
 		return result
 	}
-	if result := transfer("transfer-replay"); result.Handled != 0 || f.db.Client.SourceApp.GetX(f.ctx, f.source.ID).Status != sourceapp.StatusACTIVE {
+	if result := transfer("transfer-replay"); result.Handled != 0 || f.db.Client.SourceApp.GetX(testFixtureCtx(f.ctx), f.source.ID).Status != sourceapp.StatusACTIVE {
 		t.Fatalf("an installation that still reads the repository lost it: %+v", result)
 	}
 	reader := f.repo.github.(fakeReader)
@@ -441,7 +441,7 @@ func TestGitHubRepositoryTransferNeedsReconnection(t *testing.T) {
 		f.repo.WithGitHubApp(movedReader{fakeReader: reader, from: f.installation, err: failure})
 		body := `{"action":"transferred","installation":{"id":` + strconv.FormatInt(f.installation+1, 10) + `},"repository":{"id":1001}}`
 		if _, err := f.repo.AcceptGitHubEvent(f.ctx, AcceptGitHubEventInput{DeliveryID: "transfer", EventName: "repository", Body: []byte(body)}); !errors.Is(err, failure) ||
-			f.db.Client.SourceApp.GetX(f.ctx, f.source.ID).Status != sourceapp.StatusACTIVE {
+			f.db.Client.SourceApp.GetX(testFixtureCtx(f.ctx), f.source.ID).Status != sourceapp.StatusACTIVE {
 			t.Fatalf("%v archived the source or was accepted: %v", failure, err)
 		}
 	}
@@ -457,11 +457,11 @@ func TestGitHubRepositoryTransferNeedsReconnection(t *testing.T) {
 	if i < 0 || overview.Sources[i].Status != "ARCHIVED" || overview.Sources[i].ConnectionState != "repository_access_removed" {
 		t.Fatalf("sources=%+v", overview.Sources)
 	}
-	audit := f.db.Client.AuditLog.Query().Where(auditlog.OrganizationID(f.org), auditlog.Action("product.source_app_archived"), auditlog.EntityID(f.source.ID)).OnlyX(f.ctx)
+	audit := f.db.Client.AuditLog.Query().Where(auditlog.OrganizationID(f.org), auditlog.Action("product.source_app_archived"), auditlog.EntityID(f.source.ID)).OnlyX(testFixtureCtx(f.ctx))
 	if audit.Metadata["reason"] != "repository_transferred" {
 		t.Fatalf("audit=%+v", audit.Metadata)
 	}
-	if n := f.db.Client.OutboxEvent.Query().Where(outboxevent.OrganizationID(f.org), outboxevent.Type("activity.integration.reconnect_required"), outboxevent.AggregateID(f.source.ID)).CountX(f.ctx); n != 1 {
+	if n := f.db.Client.OutboxEvent.Query().Where(outboxevent.OrganizationID(f.org), outboxevent.Type("activity.integration.reconnect_required"), outboxevent.AggregateID(f.source.ID)).CountX(testFixtureCtx(f.ctx)); n != 1 {
 		t.Fatalf("notifications=%d", n)
 	}
 	// A redelivery finds nothing left to archive; another action is ignored.

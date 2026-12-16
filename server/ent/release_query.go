@@ -4,24 +4,51 @@ package ent
 
 import (
 	"context"
+	"database/sql/driver"
+	"errors"
 	"fmt"
 	"math"
 
 	"entgo.io/ent"
+	"entgo.io/ent/dialect"
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/campaign"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/contentdraft"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/creativevariant"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/kitrevision"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/predicate"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/productsurface"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/release"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/releaseclaim"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/releaseevidence"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/releasekit"
 )
 
 // ReleaseQuery is the builder for querying Release entities.
 type ReleaseQuery struct {
 	config
-	ctx        *QueryContext
-	order      []release.OrderOption
-	inters     []Interceptor
-	predicates []predicate.Release
+	ctx                       *QueryContext
+	order                     []release.OrderOption
+	inters                    []Interceptor
+	predicates                []predicate.Release
+	withProductSurface        *ProductSurfaceQuery
+	withCampaigns             *CampaignQuery
+	withCreativeVariants      *CreativeVariantQuery
+	withContentDrafts         *ContentDraftQuery
+	withEvidence              *ReleaseEvidenceQuery
+	withClaims                *ReleaseClaimQuery
+	withReleaseKit            *ReleaseKitQuery
+	withKitRevisions          *KitRevisionQuery
+	loadTotal                 []func(context.Context, []*Release) error
+	modifiers                 []func(*sql.Selector)
+	withNamedCampaigns        map[string]*CampaignQuery
+	withNamedCreativeVariants map[string]*CreativeVariantQuery
+	withNamedContentDrafts    map[string]*ContentDraftQuery
+	withNamedEvidence         map[string]*ReleaseEvidenceQuery
+	withNamedClaims           map[string]*ReleaseClaimQuery
+	withNamedKitRevisions     map[string]*KitRevisionQuery
 	// intermediate query (i.e. traversal path).
 	sql  *sql.Selector
 	path func(context.Context) (*sql.Selector, error)
@@ -56,6 +83,182 @@ func (_q *ReleaseQuery) Unique(unique bool) *ReleaseQuery {
 func (_q *ReleaseQuery) Order(o ...release.OrderOption) *ReleaseQuery {
 	_q.order = append(_q.order, o...)
 	return _q
+}
+
+// QueryProductSurface chains the current query on the "product_surface" edge.
+func (_q *ReleaseQuery) QueryProductSurface() *ProductSurfaceQuery {
+	query := (&ProductSurfaceClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(release.Table, release.FieldID, selector),
+			sqlgraph.To(productsurface.Table, productsurface.FieldID),
+			sqlgraph.Edge(sqlgraph.M2O, true, release.ProductSurfaceTable, release.ProductSurfaceColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QueryCampaigns chains the current query on the "campaigns" edge.
+func (_q *ReleaseQuery) QueryCampaigns() *CampaignQuery {
+	query := (&CampaignClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(release.Table, release.FieldID, selector),
+			sqlgraph.To(campaign.Table, campaign.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, release.CampaignsTable, release.CampaignsColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QueryCreativeVariants chains the current query on the "creative_variants" edge.
+func (_q *ReleaseQuery) QueryCreativeVariants() *CreativeVariantQuery {
+	query := (&CreativeVariantClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(release.Table, release.FieldID, selector),
+			sqlgraph.To(creativevariant.Table, creativevariant.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, release.CreativeVariantsTable, release.CreativeVariantsColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QueryContentDrafts chains the current query on the "content_drafts" edge.
+func (_q *ReleaseQuery) QueryContentDrafts() *ContentDraftQuery {
+	query := (&ContentDraftClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(release.Table, release.FieldID, selector),
+			sqlgraph.To(contentdraft.Table, contentdraft.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, release.ContentDraftsTable, release.ContentDraftsColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QueryEvidence chains the current query on the "evidence" edge.
+func (_q *ReleaseQuery) QueryEvidence() *ReleaseEvidenceQuery {
+	query := (&ReleaseEvidenceClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(release.Table, release.FieldID, selector),
+			sqlgraph.To(releaseevidence.Table, releaseevidence.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, release.EvidenceTable, release.EvidenceColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QueryClaims chains the current query on the "claims" edge.
+func (_q *ReleaseQuery) QueryClaims() *ReleaseClaimQuery {
+	query := (&ReleaseClaimClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(release.Table, release.FieldID, selector),
+			sqlgraph.To(releaseclaim.Table, releaseclaim.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, release.ClaimsTable, release.ClaimsColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QueryReleaseKit chains the current query on the "release_kit" edge.
+func (_q *ReleaseQuery) QueryReleaseKit() *ReleaseKitQuery {
+	query := (&ReleaseKitClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(release.Table, release.FieldID, selector),
+			sqlgraph.To(releasekit.Table, releasekit.FieldID),
+			sqlgraph.Edge(sqlgraph.O2O, false, release.ReleaseKitTable, release.ReleaseKitColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
+}
+
+// QueryKitRevisions chains the current query on the "kit_revisions" edge.
+func (_q *ReleaseQuery) QueryKitRevisions() *KitRevisionQuery {
+	query := (&KitRevisionClient{config: _q.config}).Query()
+	query.path = func(ctx context.Context) (fromU *sql.Selector, err error) {
+		if err := _q.prepareQuery(ctx); err != nil {
+			return nil, err
+		}
+		selector := _q.sqlQuery(ctx)
+		if err := selector.Err(); err != nil {
+			return nil, err
+		}
+		step := sqlgraph.NewStep(
+			sqlgraph.From(release.Table, release.FieldID, selector),
+			sqlgraph.To(kitrevision.Table, kitrevision.FieldID),
+			sqlgraph.Edge(sqlgraph.O2M, false, release.KitRevisionsTable, release.KitRevisionsColumn),
+		)
+		fromU = sqlgraph.SetNeighbors(_q.driver.Dialect(), step)
+		return fromU, nil
+	}
+	return query
 }
 
 // First returns the first Release entity from the query.
@@ -245,15 +448,112 @@ func (_q *ReleaseQuery) Clone() *ReleaseQuery {
 		return nil
 	}
 	return &ReleaseQuery{
-		config:     _q.config,
-		ctx:        _q.ctx.Clone(),
-		order:      append([]release.OrderOption{}, _q.order...),
-		inters:     append([]Interceptor{}, _q.inters...),
-		predicates: append([]predicate.Release{}, _q.predicates...),
+		config:               _q.config,
+		ctx:                  _q.ctx.Clone(),
+		order:                append([]release.OrderOption{}, _q.order...),
+		inters:               append([]Interceptor{}, _q.inters...),
+		predicates:           append([]predicate.Release{}, _q.predicates...),
+		withProductSurface:   _q.withProductSurface.Clone(),
+		withCampaigns:        _q.withCampaigns.Clone(),
+		withCreativeVariants: _q.withCreativeVariants.Clone(),
+		withContentDrafts:    _q.withContentDrafts.Clone(),
+		withEvidence:         _q.withEvidence.Clone(),
+		withClaims:           _q.withClaims.Clone(),
+		withReleaseKit:       _q.withReleaseKit.Clone(),
+		withKitRevisions:     _q.withKitRevisions.Clone(),
 		// clone intermediate query.
-		sql:  _q.sql.Clone(),
-		path: _q.path,
+		sql:       _q.sql.Clone(),
+		path:      _q.path,
+		modifiers: append([]func(*sql.Selector){}, _q.modifiers...),
 	}
+}
+
+// WithProductSurface tells the query-builder to eager-load the nodes that are connected to
+// the "product_surface" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *ReleaseQuery) WithProductSurface(opts ...func(*ProductSurfaceQuery)) *ReleaseQuery {
+	query := (&ProductSurfaceClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withProductSurface = query
+	return _q
+}
+
+// WithCampaigns tells the query-builder to eager-load the nodes that are connected to
+// the "campaigns" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *ReleaseQuery) WithCampaigns(opts ...func(*CampaignQuery)) *ReleaseQuery {
+	query := (&CampaignClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withCampaigns = query
+	return _q
+}
+
+// WithCreativeVariants tells the query-builder to eager-load the nodes that are connected to
+// the "creative_variants" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *ReleaseQuery) WithCreativeVariants(opts ...func(*CreativeVariantQuery)) *ReleaseQuery {
+	query := (&CreativeVariantClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withCreativeVariants = query
+	return _q
+}
+
+// WithContentDrafts tells the query-builder to eager-load the nodes that are connected to
+// the "content_drafts" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *ReleaseQuery) WithContentDrafts(opts ...func(*ContentDraftQuery)) *ReleaseQuery {
+	query := (&ContentDraftClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withContentDrafts = query
+	return _q
+}
+
+// WithEvidence tells the query-builder to eager-load the nodes that are connected to
+// the "evidence" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *ReleaseQuery) WithEvidence(opts ...func(*ReleaseEvidenceQuery)) *ReleaseQuery {
+	query := (&ReleaseEvidenceClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withEvidence = query
+	return _q
+}
+
+// WithClaims tells the query-builder to eager-load the nodes that are connected to
+// the "claims" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *ReleaseQuery) WithClaims(opts ...func(*ReleaseClaimQuery)) *ReleaseQuery {
+	query := (&ReleaseClaimClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withClaims = query
+	return _q
+}
+
+// WithReleaseKit tells the query-builder to eager-load the nodes that are connected to
+// the "release_kit" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *ReleaseQuery) WithReleaseKit(opts ...func(*ReleaseKitQuery)) *ReleaseQuery {
+	query := (&ReleaseKitClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withReleaseKit = query
+	return _q
+}
+
+// WithKitRevisions tells the query-builder to eager-load the nodes that are connected to
+// the "kit_revisions" edge. The optional arguments are used to configure the query builder of the edge.
+func (_q *ReleaseQuery) WithKitRevisions(opts ...func(*KitRevisionQuery)) *ReleaseQuery {
+	query := (&KitRevisionClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	_q.withKitRevisions = query
+	return _q
 }
 
 // GroupBy is used to group vertices by one or more fields/columns.
@@ -327,13 +627,29 @@ func (_q *ReleaseQuery) prepareQuery(ctx context.Context) error {
 		}
 		_q.sql = prev
 	}
+	if release.Policy == nil {
+		return errors.New("ent: uninitialized release.Policy (forgotten import ent/runtime?)")
+	}
+	if err := release.Policy.EvalQuery(ctx, _q); err != nil {
+		return err
+	}
 	return nil
 }
 
 func (_q *ReleaseQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Release, error) {
 	var (
-		nodes = []*Release{}
-		_spec = _q.querySpec()
+		nodes       = []*Release{}
+		_spec       = _q.querySpec()
+		loadedTypes = [8]bool{
+			_q.withProductSurface != nil,
+			_q.withCampaigns != nil,
+			_q.withCreativeVariants != nil,
+			_q.withContentDrafts != nil,
+			_q.withEvidence != nil,
+			_q.withClaims != nil,
+			_q.withReleaseKit != nil,
+			_q.withKitRevisions != nil,
+		}
 	)
 	_spec.ScanValues = func(columns []string) ([]any, error) {
 		return (*Release).scanValues(nil, columns)
@@ -341,7 +657,11 @@ func (_q *ReleaseQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Rele
 	_spec.Assign = func(columns []string, values []any) error {
 		node := &Release{config: _q.config}
 		nodes = append(nodes, node)
+		node.Edges.loadedTypes = loadedTypes
 		return node.assignValues(columns, values)
+	}
+	if len(_q.modifiers) > 0 {
+		_spec.Modifiers = _q.modifiers
 	}
 	for i := range hooks {
 		hooks[i](ctx, _spec)
@@ -352,11 +672,361 @@ func (_q *ReleaseQuery) sqlAll(ctx context.Context, hooks ...queryHook) ([]*Rele
 	if len(nodes) == 0 {
 		return nodes, nil
 	}
+	if query := _q.withProductSurface; query != nil {
+		if err := _q.loadProductSurface(ctx, query, nodes, nil,
+			func(n *Release, e *ProductSurface) { n.Edges.ProductSurface = e }); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withCampaigns; query != nil {
+		if err := _q.loadCampaigns(ctx, query, nodes,
+			func(n *Release) { n.Edges.Campaigns = []*Campaign{} },
+			func(n *Release, e *Campaign) { n.Edges.Campaigns = append(n.Edges.Campaigns, e) }); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withCreativeVariants; query != nil {
+		if err := _q.loadCreativeVariants(ctx, query, nodes,
+			func(n *Release) { n.Edges.CreativeVariants = []*CreativeVariant{} },
+			func(n *Release, e *CreativeVariant) { n.Edges.CreativeVariants = append(n.Edges.CreativeVariants, e) }); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withContentDrafts; query != nil {
+		if err := _q.loadContentDrafts(ctx, query, nodes,
+			func(n *Release) { n.Edges.ContentDrafts = []*ContentDraft{} },
+			func(n *Release, e *ContentDraft) { n.Edges.ContentDrafts = append(n.Edges.ContentDrafts, e) }); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withEvidence; query != nil {
+		if err := _q.loadEvidence(ctx, query, nodes,
+			func(n *Release) { n.Edges.Evidence = []*ReleaseEvidence{} },
+			func(n *Release, e *ReleaseEvidence) { n.Edges.Evidence = append(n.Edges.Evidence, e) }); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withClaims; query != nil {
+		if err := _q.loadClaims(ctx, query, nodes,
+			func(n *Release) { n.Edges.Claims = []*ReleaseClaim{} },
+			func(n *Release, e *ReleaseClaim) { n.Edges.Claims = append(n.Edges.Claims, e) }); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withReleaseKit; query != nil {
+		if err := _q.loadReleaseKit(ctx, query, nodes, nil,
+			func(n *Release, e *ReleaseKit) { n.Edges.ReleaseKit = e }); err != nil {
+			return nil, err
+		}
+	}
+	if query := _q.withKitRevisions; query != nil {
+		if err := _q.loadKitRevisions(ctx, query, nodes,
+			func(n *Release) { n.Edges.KitRevisions = []*KitRevision{} },
+			func(n *Release, e *KitRevision) { n.Edges.KitRevisions = append(n.Edges.KitRevisions, e) }); err != nil {
+			return nil, err
+		}
+	}
+	for name, query := range _q.withNamedCampaigns {
+		if err := _q.loadCampaigns(ctx, query, nodes,
+			func(n *Release) { n.appendNamedCampaigns(name) },
+			func(n *Release, e *Campaign) { n.appendNamedCampaigns(name, e) }); err != nil {
+			return nil, err
+		}
+	}
+	for name, query := range _q.withNamedCreativeVariants {
+		if err := _q.loadCreativeVariants(ctx, query, nodes,
+			func(n *Release) { n.appendNamedCreativeVariants(name) },
+			func(n *Release, e *CreativeVariant) { n.appendNamedCreativeVariants(name, e) }); err != nil {
+			return nil, err
+		}
+	}
+	for name, query := range _q.withNamedContentDrafts {
+		if err := _q.loadContentDrafts(ctx, query, nodes,
+			func(n *Release) { n.appendNamedContentDrafts(name) },
+			func(n *Release, e *ContentDraft) { n.appendNamedContentDrafts(name, e) }); err != nil {
+			return nil, err
+		}
+	}
+	for name, query := range _q.withNamedEvidence {
+		if err := _q.loadEvidence(ctx, query, nodes,
+			func(n *Release) { n.appendNamedEvidence(name) },
+			func(n *Release, e *ReleaseEvidence) { n.appendNamedEvidence(name, e) }); err != nil {
+			return nil, err
+		}
+	}
+	for name, query := range _q.withNamedClaims {
+		if err := _q.loadClaims(ctx, query, nodes,
+			func(n *Release) { n.appendNamedClaims(name) },
+			func(n *Release, e *ReleaseClaim) { n.appendNamedClaims(name, e) }); err != nil {
+			return nil, err
+		}
+	}
+	for name, query := range _q.withNamedKitRevisions {
+		if err := _q.loadKitRevisions(ctx, query, nodes,
+			func(n *Release) { n.appendNamedKitRevisions(name) },
+			func(n *Release, e *KitRevision) { n.appendNamedKitRevisions(name, e) }); err != nil {
+			return nil, err
+		}
+	}
+	for i := range _q.loadTotal {
+		if err := _q.loadTotal[i](ctx, nodes); err != nil {
+			return nil, err
+		}
+	}
 	return nodes, nil
+}
+
+func (_q *ReleaseQuery) loadProductSurface(ctx context.Context, query *ProductSurfaceQuery, nodes []*Release, init func(*Release), assign func(*Release, *ProductSurface)) error {
+	ids := make([]string, 0, len(nodes))
+	nodeids := make(map[string][]*Release)
+	for i := range nodes {
+		if nodes[i].ProductSurfaceID == nil {
+			continue
+		}
+		fk := *nodes[i].ProductSurfaceID
+		if _, ok := nodeids[fk]; !ok {
+			ids = append(ids, fk)
+		}
+		nodeids[fk] = append(nodeids[fk], nodes[i])
+	}
+	if len(ids) == 0 {
+		return nil
+	}
+	query.Where(productsurface.IDIn(ids...))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		nodes, ok := nodeids[n.ID]
+		if !ok {
+			return fmt.Errorf(`unexpected foreign-key "product_surface_id" returned %v`, n.ID)
+		}
+		for i := range nodes {
+			assign(nodes[i], n)
+		}
+	}
+	return nil
+}
+func (_q *ReleaseQuery) loadCampaigns(ctx context.Context, query *CampaignQuery, nodes []*Release, init func(*Release), assign func(*Release, *Campaign)) error {
+	fks := make([]driver.Value, 0, len(nodes))
+	nodeids := make(map[string]*Release)
+	for i := range nodes {
+		fks = append(fks, nodes[i].ID)
+		nodeids[nodes[i].ID] = nodes[i]
+		if init != nil {
+			init(nodes[i])
+		}
+	}
+	if len(query.ctx.Fields) > 0 {
+		query.ctx.AppendFieldOnce(campaign.FieldReleaseID)
+	}
+	query.Where(predicate.Campaign(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(release.CampaignsColumn), fks...))
+	}))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		fk := n.ReleaseID
+		if fk == nil {
+			return fmt.Errorf(`foreign-key "release_id" is nil for node %v`, n.ID)
+		}
+		node, ok := nodeids[*fk]
+		if !ok {
+			return fmt.Errorf(`unexpected referenced foreign-key "release_id" returned %v for node %v`, *fk, n.ID)
+		}
+		assign(node, n)
+	}
+	return nil
+}
+func (_q *ReleaseQuery) loadCreativeVariants(ctx context.Context, query *CreativeVariantQuery, nodes []*Release, init func(*Release), assign func(*Release, *CreativeVariant)) error {
+	fks := make([]driver.Value, 0, len(nodes))
+	nodeids := make(map[string]*Release)
+	for i := range nodes {
+		fks = append(fks, nodes[i].ID)
+		nodeids[nodes[i].ID] = nodes[i]
+		if init != nil {
+			init(nodes[i])
+		}
+	}
+	if len(query.ctx.Fields) > 0 {
+		query.ctx.AppendFieldOnce(creativevariant.FieldReleaseID)
+	}
+	query.Where(predicate.CreativeVariant(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(release.CreativeVariantsColumn), fks...))
+	}))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		fk := n.ReleaseID
+		node, ok := nodeids[fk]
+		if !ok {
+			return fmt.Errorf(`unexpected referenced foreign-key "release_id" returned %v for node %v`, fk, n.ID)
+		}
+		assign(node, n)
+	}
+	return nil
+}
+func (_q *ReleaseQuery) loadContentDrafts(ctx context.Context, query *ContentDraftQuery, nodes []*Release, init func(*Release), assign func(*Release, *ContentDraft)) error {
+	fks := make([]driver.Value, 0, len(nodes))
+	nodeids := make(map[string]*Release)
+	for i := range nodes {
+		fks = append(fks, nodes[i].ID)
+		nodeids[nodes[i].ID] = nodes[i]
+		if init != nil {
+			init(nodes[i])
+		}
+	}
+	if len(query.ctx.Fields) > 0 {
+		query.ctx.AppendFieldOnce(contentdraft.FieldReleaseID)
+	}
+	query.Where(predicate.ContentDraft(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(release.ContentDraftsColumn), fks...))
+	}))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		fk := n.ReleaseID
+		if fk == nil {
+			return fmt.Errorf(`foreign-key "release_id" is nil for node %v`, n.ID)
+		}
+		node, ok := nodeids[*fk]
+		if !ok {
+			return fmt.Errorf(`unexpected referenced foreign-key "release_id" returned %v for node %v`, *fk, n.ID)
+		}
+		assign(node, n)
+	}
+	return nil
+}
+func (_q *ReleaseQuery) loadEvidence(ctx context.Context, query *ReleaseEvidenceQuery, nodes []*Release, init func(*Release), assign func(*Release, *ReleaseEvidence)) error {
+	fks := make([]driver.Value, 0, len(nodes))
+	nodeids := make(map[string]*Release)
+	for i := range nodes {
+		fks = append(fks, nodes[i].ID)
+		nodeids[nodes[i].ID] = nodes[i]
+		if init != nil {
+			init(nodes[i])
+		}
+	}
+	if len(query.ctx.Fields) > 0 {
+		query.ctx.AppendFieldOnce(releaseevidence.FieldReleaseID)
+	}
+	query.Where(predicate.ReleaseEvidence(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(release.EvidenceColumn), fks...))
+	}))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		fk := n.ReleaseID
+		node, ok := nodeids[fk]
+		if !ok {
+			return fmt.Errorf(`unexpected referenced foreign-key "release_id" returned %v for node %v`, fk, n.ID)
+		}
+		assign(node, n)
+	}
+	return nil
+}
+func (_q *ReleaseQuery) loadClaims(ctx context.Context, query *ReleaseClaimQuery, nodes []*Release, init func(*Release), assign func(*Release, *ReleaseClaim)) error {
+	fks := make([]driver.Value, 0, len(nodes))
+	nodeids := make(map[string]*Release)
+	for i := range nodes {
+		fks = append(fks, nodes[i].ID)
+		nodeids[nodes[i].ID] = nodes[i]
+		if init != nil {
+			init(nodes[i])
+		}
+	}
+	if len(query.ctx.Fields) > 0 {
+		query.ctx.AppendFieldOnce(releaseclaim.FieldReleaseID)
+	}
+	query.Where(predicate.ReleaseClaim(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(release.ClaimsColumn), fks...))
+	}))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		fk := n.ReleaseID
+		node, ok := nodeids[fk]
+		if !ok {
+			return fmt.Errorf(`unexpected referenced foreign-key "release_id" returned %v for node %v`, fk, n.ID)
+		}
+		assign(node, n)
+	}
+	return nil
+}
+func (_q *ReleaseQuery) loadReleaseKit(ctx context.Context, query *ReleaseKitQuery, nodes []*Release, init func(*Release), assign func(*Release, *ReleaseKit)) error {
+	fks := make([]driver.Value, 0, len(nodes))
+	nodeids := make(map[string]*Release)
+	for i := range nodes {
+		fks = append(fks, nodes[i].ID)
+		nodeids[nodes[i].ID] = nodes[i]
+	}
+	if len(query.ctx.Fields) > 0 {
+		query.ctx.AppendFieldOnce(releasekit.FieldReleaseID)
+	}
+	query.Where(predicate.ReleaseKit(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(release.ReleaseKitColumn), fks...))
+	}))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		fk := n.ReleaseID
+		node, ok := nodeids[fk]
+		if !ok {
+			return fmt.Errorf(`unexpected referenced foreign-key "release_id" returned %v for node %v`, fk, n.ID)
+		}
+		assign(node, n)
+	}
+	return nil
+}
+func (_q *ReleaseQuery) loadKitRevisions(ctx context.Context, query *KitRevisionQuery, nodes []*Release, init func(*Release), assign func(*Release, *KitRevision)) error {
+	fks := make([]driver.Value, 0, len(nodes))
+	nodeids := make(map[string]*Release)
+	for i := range nodes {
+		fks = append(fks, nodes[i].ID)
+		nodeids[nodes[i].ID] = nodes[i]
+		if init != nil {
+			init(nodes[i])
+		}
+	}
+	if len(query.ctx.Fields) > 0 {
+		query.ctx.AppendFieldOnce(kitrevision.FieldReleaseID)
+	}
+	query.Where(predicate.KitRevision(func(s *sql.Selector) {
+		s.Where(sql.InValues(s.C(release.KitRevisionsColumn), fks...))
+	}))
+	neighbors, err := query.All(ctx)
+	if err != nil {
+		return err
+	}
+	for _, n := range neighbors {
+		fk := n.ReleaseID
+		node, ok := nodeids[fk]
+		if !ok {
+			return fmt.Errorf(`unexpected referenced foreign-key "release_id" returned %v for node %v`, fk, n.ID)
+		}
+		assign(node, n)
+	}
+	return nil
 }
 
 func (_q *ReleaseQuery) sqlCount(ctx context.Context) (int, error) {
 	_spec := _q.querySpec()
+	if len(_q.modifiers) > 0 {
+		_spec.Modifiers = _q.modifiers
+	}
 	_spec.Node.Columns = _q.ctx.Fields
 	if len(_q.ctx.Fields) > 0 {
 		_spec.Unique = _q.ctx.Unique != nil && *_q.ctx.Unique
@@ -379,6 +1049,9 @@ func (_q *ReleaseQuery) querySpec() *sqlgraph.QuerySpec {
 			if fields[i] != release.FieldID {
 				_spec.Node.Columns = append(_spec.Node.Columns, fields[i])
 			}
+		}
+		if _q.withProductSurface != nil {
+			_spec.Node.AddColumnOnce(release.FieldProductSurfaceID)
 		}
 	}
 	if ps := _q.predicates; len(ps) > 0 {
@@ -419,6 +1092,9 @@ func (_q *ReleaseQuery) sqlQuery(ctx context.Context) *sql.Selector {
 	if _q.ctx.Unique != nil && *_q.ctx.Unique {
 		selector.Distinct()
 	}
+	for _, m := range _q.modifiers {
+		m(selector)
+	}
 	for _, p := range _q.predicates {
 		p(selector)
 	}
@@ -434,6 +1110,122 @@ func (_q *ReleaseQuery) sqlQuery(ctx context.Context) *sql.Selector {
 		selector.Limit(*limit)
 	}
 	return selector
+}
+
+// ForUpdate locks the selected rows against concurrent updates, and prevent them from being
+// updated, deleted or "selected ... for update" by other sessions, until the transaction is
+// either committed or rolled-back.
+func (_q *ReleaseQuery) ForUpdate(opts ...sql.LockOption) *ReleaseQuery {
+	if _q.driver.Dialect() == dialect.Postgres {
+		_q.Unique(false)
+	}
+	_q.modifiers = append(_q.modifiers, func(s *sql.Selector) {
+		s.ForUpdate(opts...)
+	})
+	return _q
+}
+
+// ForShare behaves similarly to ForUpdate, except that it acquires a shared mode lock
+// on any rows that are read. Other sessions can read the rows, but cannot modify them
+// until your transaction commits.
+func (_q *ReleaseQuery) ForShare(opts ...sql.LockOption) *ReleaseQuery {
+	if _q.driver.Dialect() == dialect.Postgres {
+		_q.Unique(false)
+	}
+	_q.modifiers = append(_q.modifiers, func(s *sql.Selector) {
+		s.ForShare(opts...)
+	})
+	return _q
+}
+
+// Modify adds a query modifier for attaching custom logic to queries.
+func (_q *ReleaseQuery) Modify(modifiers ...func(s *sql.Selector)) *ReleaseSelect {
+	_q.modifiers = append(_q.modifiers, modifiers...)
+	return _q.Select()
+}
+
+// WithNamedCampaigns tells the query-builder to eager-load the nodes that are connected to the "campaigns"
+// edge with the given name. The optional arguments are used to configure the query builder of the edge.
+func (_q *ReleaseQuery) WithNamedCampaigns(name string, opts ...func(*CampaignQuery)) *ReleaseQuery {
+	query := (&CampaignClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	if _q.withNamedCampaigns == nil {
+		_q.withNamedCampaigns = make(map[string]*CampaignQuery)
+	}
+	_q.withNamedCampaigns[name] = query
+	return _q
+}
+
+// WithNamedCreativeVariants tells the query-builder to eager-load the nodes that are connected to the "creative_variants"
+// edge with the given name. The optional arguments are used to configure the query builder of the edge.
+func (_q *ReleaseQuery) WithNamedCreativeVariants(name string, opts ...func(*CreativeVariantQuery)) *ReleaseQuery {
+	query := (&CreativeVariantClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	if _q.withNamedCreativeVariants == nil {
+		_q.withNamedCreativeVariants = make(map[string]*CreativeVariantQuery)
+	}
+	_q.withNamedCreativeVariants[name] = query
+	return _q
+}
+
+// WithNamedContentDrafts tells the query-builder to eager-load the nodes that are connected to the "content_drafts"
+// edge with the given name. The optional arguments are used to configure the query builder of the edge.
+func (_q *ReleaseQuery) WithNamedContentDrafts(name string, opts ...func(*ContentDraftQuery)) *ReleaseQuery {
+	query := (&ContentDraftClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	if _q.withNamedContentDrafts == nil {
+		_q.withNamedContentDrafts = make(map[string]*ContentDraftQuery)
+	}
+	_q.withNamedContentDrafts[name] = query
+	return _q
+}
+
+// WithNamedEvidence tells the query-builder to eager-load the nodes that are connected to the "evidence"
+// edge with the given name. The optional arguments are used to configure the query builder of the edge.
+func (_q *ReleaseQuery) WithNamedEvidence(name string, opts ...func(*ReleaseEvidenceQuery)) *ReleaseQuery {
+	query := (&ReleaseEvidenceClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	if _q.withNamedEvidence == nil {
+		_q.withNamedEvidence = make(map[string]*ReleaseEvidenceQuery)
+	}
+	_q.withNamedEvidence[name] = query
+	return _q
+}
+
+// WithNamedClaims tells the query-builder to eager-load the nodes that are connected to the "claims"
+// edge with the given name. The optional arguments are used to configure the query builder of the edge.
+func (_q *ReleaseQuery) WithNamedClaims(name string, opts ...func(*ReleaseClaimQuery)) *ReleaseQuery {
+	query := (&ReleaseClaimClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	if _q.withNamedClaims == nil {
+		_q.withNamedClaims = make(map[string]*ReleaseClaimQuery)
+	}
+	_q.withNamedClaims[name] = query
+	return _q
+}
+
+// WithNamedKitRevisions tells the query-builder to eager-load the nodes that are connected to the "kit_revisions"
+// edge with the given name. The optional arguments are used to configure the query builder of the edge.
+func (_q *ReleaseQuery) WithNamedKitRevisions(name string, opts ...func(*KitRevisionQuery)) *ReleaseQuery {
+	query := (&KitRevisionClient{config: _q.config}).Query()
+	for _, opt := range opts {
+		opt(query)
+	}
+	if _q.withNamedKitRevisions == nil {
+		_q.withNamedKitRevisions = make(map[string]*KitRevisionQuery)
+	}
+	_q.withNamedKitRevisions[name] = query
+	return _q
 }
 
 // ReleaseGroupBy is the group-by builder for Release entities.
@@ -524,4 +1316,10 @@ func (_s *ReleaseSelect) sqlScan(ctx context.Context, root *ReleaseQuery, v any)
 	}
 	defer rows.Close()
 	return sql.ScanSlice(rows, v)
+}
+
+// Modify adds a query modifier for attaching custom logic to queries.
+func (_s *ReleaseSelect) Modify(modifiers ...func(s *sql.Selector)) *ReleaseSelect {
+	_s.modifiers = append(_s.modifiers, modifiers...)
+	return _s
 }

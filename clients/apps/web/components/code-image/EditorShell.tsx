@@ -33,7 +33,6 @@ import {
   DialogHeader,
   DialogTitle,
   DialogDescription,
-  DialogTrigger,
 } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 
@@ -215,12 +214,22 @@ interface EditorTopBarProps {
   description: string;
   shortcuts: Shortcut[];
   frameExport: FrameExport;
+  statusLabel?: string;
+  viewControls?: React.ReactNode;
 }
 
-export function EditorTopBar({ title, description, shortcuts, frameExport }: EditorTopBarProps) {
+export function EditorTopBar({
+  title,
+  description,
+  shortcuts,
+  frameExport,
+  statusLabel = 'URL draft',
+  viewControls,
+}: EditorTopBarProps) {
   const router = useRouter();
   const trpcClient = useTRPCClient();
   const [posting, setPosting] = React.useState(false);
+  const [aboutOpen, setAboutOpen] = React.useState(false);
   const {
     exportScale,
     setExportScale,
@@ -232,6 +241,7 @@ export function EditorTopBar({ title, description, shortcuts, frameExport }: Edi
     exportPng,
     copyImage,
     copyUrl,
+    share,
   } = frameExport;
 
   const postInPublish = React.useCallback(async () => {
@@ -256,11 +266,15 @@ export function EditorTopBar({ title, description, shortcuts, frameExport }: Edi
   }, [captureBlob, fileName, router, trpcClient]);
 
   return (
-    <header className="flex h-[50px] shrink-0 items-center justify-between gap-3 border-b border-white/[0.06] px-4">
-      <div className="flex items-center gap-2">
+    <header
+      className="flex min-h-14 shrink-0 flex-wrap items-center gap-2 border-b border-white/[0.08] bg-[#181818] px-3 py-2 lg:h-14 lg:flex-nowrap lg:py-0"
+      data-studio-header="tweet"
+    >
+      {/* Left: Home link, title, and explicit persistence status */}
+      <div className="flex min-w-0 items-center gap-2">
         <Link
-          href="/"
-          aria-label="Choose a Shots tool"
+          href="/create"
+          aria-label="Back to Create"
           className="shrink-0 transition-opacity hover:opacity-80"
         >
           <Image
@@ -272,35 +286,54 @@ export function EditorTopBar({ title, description, shortcuts, frameExport }: Edi
             priority
           />
         </Link>
-        <span className="text-ui-lg font-medium text-white/90">{title}</span>
-        <span className="hidden text-xs text-white/40 sm:inline">
-          by Shots
+        <h1 className="truncate text-ui-lg font-medium text-white/90">{title}</h1>
+        <span
+          role="status"
+          aria-live="polite"
+          data-testid="tweet-save-status"
+          className="shrink-0 rounded bg-white/[0.07] px-1.5 py-0.5 text-[0.6875rem] text-white/65"
+        >
+          {statusLabel}
         </span>
       </div>
 
-      <div className="flex items-center gap-2">
-        <Dialog>
-          <DialogTrigger asChild>
-            <Button type="button" variant="ghost" size="sm" className="text-white/70 hover:bg-white/10 hover:text-white">
-              <InformationCircleIcon size={16} />
-              About
+      {/* Center: Consolidated View dropdown */}
+      <div className="mx-auto flex items-center gap-1">
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="h-8 text-xs text-white/75 hover:bg-white/10 hover:text-white"
+            >
+              View
             </Button>
-          </DialogTrigger>
-          <DialogContent>
-            <DialogHeader>
-              <DialogTitle>{title}</DialogTitle>
-              <DialogDescription>{description}</DialogDescription>
-            </DialogHeader>
-            <div className="space-y-1.5 text-sm text-muted-foreground">
-              {shortcuts.map((shortcut) => (
-                <div key={shortcut.label} className="flex items-center justify-between">
-                  <span>{shortcut.label}</span>
-                  <kbd className="rounded border border-border bg-muted px-1.5 py-0.5 text-xs">{shortcut.keys}</kbd>
-                </div>
-              ))}
-            </div>
-          </DialogContent>
-        </Dialog>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="center" className="w-52">
+            {viewControls}
+            {viewControls ? <DropdownMenuSeparator /> : null}
+            <DropdownMenuItem className="text-xs" onSelect={() => setAboutOpen(true)}>
+              <InformationCircleIcon size={15} />
+              About &amp; shortcuts
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
+
+      {/* Right: Share -> Publish -> Export */}
+      <div className="flex shrink-0 items-center gap-1.5">
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          onClick={() => void share()}
+          disabled={exporting}
+          className="hidden h-8 gap-1.5 text-xs text-white/75 hover:bg-white/10 hover:text-white sm:inline-flex"
+        >
+          <Share01Icon size={15} />
+          Share
+        </Button>
 
         <Button
           type="button"
@@ -308,7 +341,7 @@ export function EditorTopBar({ title, description, shortcuts, frameExport }: Edi
           size="sm"
           onClick={() => void postInPublish()}
           disabled={posting || exporting}
-          className="hidden border-white/15 bg-white/5 text-white hover:bg-white/10 lg:inline-flex"
+          className="hidden h-8 border-white/15 bg-white/5 text-xs text-white hover:bg-white/10 lg:inline-flex"
         >
           {posting ? 'Preparing…' : 'Post in Publish'}
         </Button>
@@ -319,14 +352,14 @@ export function EditorTopBar({ title, description, shortcuts, frameExport }: Edi
             size="sm"
             onClick={exportPng}
             disabled={exporting}
-            className="rounded-r-none"
+            className="h-8 rounded-r-none text-xs"
           >
             {justExported ? (
-              <CheckmarkCircle02Icon size={16} />
+              <CheckmarkCircle02Icon size={15} />
             ) : (
-              <Download04Icon size={16} />
+              <Download04Icon size={15} />
             )}
-            {justExported ? 'Exported' : exporting ? 'Exporting…' : 'Export Image'}
+            {justExported ? 'Exported' : exporting ? 'Exporting…' : 'Export'}
           </Button>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
@@ -334,7 +367,7 @@ export function EditorTopBar({ title, description, shortcuts, frameExport }: Edi
                 type="button"
                 size="sm"
                 aria-label="More export options"
-                className="rounded-l-none border-l border-l-black/15 px-2"
+                className="h-8 rounded-l-none border-l border-l-black/15 px-2"
               >
                 <ArrowDown01Icon size={14} />
               </Button>
@@ -364,6 +397,23 @@ export function EditorTopBar({ title, description, shortcuts, frameExport }: Edi
           </DropdownMenu>
         </div>
       </div>
+
+      <Dialog open={aboutOpen} onOpenChange={setAboutOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{title}</DialogTitle>
+            <DialogDescription>{description}</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-1.5 text-sm text-muted-foreground">
+            {shortcuts.map((shortcut) => (
+              <div key={shortcut.label} className="flex items-center justify-between">
+                <span>{shortcut.label}</span>
+                <kbd className="rounded border border-border bg-muted px-1.5 py-0.5 text-xs">{shortcut.keys}</kbd>
+              </div>
+            ))}
+          </div>
+        </DialogContent>
+      </Dialog>
     </header>
   );
 }

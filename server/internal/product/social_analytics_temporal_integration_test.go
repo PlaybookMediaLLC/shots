@@ -32,11 +32,11 @@ func TestSocialAnalyticsTemporalSchedule(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	connection, err := w.db.Client.ChannelConnection.Create().SetID(cuid.New()).SetOrganizationID(w.org).SetExternalAccountID("analytics").SetPlatform("x").SetSecretReference("fixture").SetCreatedByUserID(w.owner.UserID).SetSocialSetID(set.ID).Save(w.ctx)
+	connection, err := w.db.Client.ChannelConnection.Create().SetID(cuid.New()).SetOrganizationID(w.org).SetExternalAccountID("analytics").SetPlatform("x").SetSecretReference("fixture").SetCreatedByUserID(w.owner.UserID).SetSocialSetID(set.ID).Save(testFixtureCtx(w.ctx))
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = w.db.Client.ScheduledPost.Create().SetID(cuid.New()).SetOrganizationID(w.org).SetChannelConnectionID(connection.ID).SetContentDraftID(draft.ID).SetSocialSetID(set.ID).SetScheduledFor(time.Now().Add(-time.Hour)).SetPublishedAt(time.Now().Add(-time.Minute)).SetStatus(scheduledpost.StatusPUBLISHED).SetRemotePostID("remote").SetCaption("Analytics schedule").SetIdempotencyKey(cuid.New()).Save(w.ctx)
+	_, err = w.db.Client.ScheduledPost.Create().SetID(cuid.New()).SetOrganizationID(w.org).SetChannelConnectionID(connection.ID).SetContentDraftID(draft.ID).SetSocialSetID(set.ID).SetScheduledFor(time.Now().Add(-time.Hour)).SetPublishedAt(time.Now().Add(-time.Minute)).SetStatus(scheduledpost.StatusPUBLISHED).SetRemotePostID("remote").SetCaption("Analytics schedule").SetIdempotencyKey(cuid.New()).Save(testFixtureCtx(w.ctx))
 	if err != nil {
 		t.Fatal(err)
 	}

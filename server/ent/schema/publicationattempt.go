@@ -3,6 +3,7 @@ package schema
 import (
 	"time"
 
+	"entgo.io/contrib/entgql"
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/entsql"
 	"entgo.io/ent/schema"
@@ -15,7 +16,11 @@ import (
 type PublicationAttempt struct{ ent.Schema }
 
 func (PublicationAttempt) Annotations() []schema.Annotation {
-	return []schema.Annotation{entsql.Annotation{Table: "publication_attempt"}}
+	return []schema.Annotation{
+		entsql.Annotation{Table: "publication_attempt"},
+		entgql.RelayConnection(),
+		entgql.QueryField("publicationAttempts"),
+	}
 }
 
 func (PublicationAttempt) Fields() []ent.Field {
@@ -23,8 +28,8 @@ func (PublicationAttempt) Fields() []ent.Field {
 		field.String("id").StorageKey("id").Immutable(),
 		field.String("organization_id").StorageKey("organizationId").Immutable(),
 		field.String("scheduled_post_id").StorageKey("scheduledPostId").Immutable(),
-		field.Int("attempt_number").StorageKey("attemptNumber").Positive().Immutable(),
-		field.Time("started_at").StorageKey("startedAt").Default(time.Now).Immutable(),
+		field.Int("attempt_number").StorageKey("attemptNumber").Positive().Immutable().Annotations(entgql.OrderField("ATTEMPT_NUMBER")),
+		field.Time("started_at").StorageKey("startedAt").Default(time.Now).Immutable().Annotations(entgql.OrderField("STARTED_AT")),
 		field.Time("completed_at").StorageKey("completedAt").Optional().Nillable(),
 		field.Enum("outcome").StorageKey("outcome").Values("SUCCEEDED", "FAILED").Optional().Nillable(),
 		field.String("provider_post_id").StorageKey("providerPostId").Optional().Nillable(),
@@ -44,7 +49,8 @@ func (PublicationAttempt) Edges() []ent.Edge {
 			Field("scheduled_post_id").
 			Unique().
 			Required().
-			Immutable(),
+			Immutable().
+			Annotations(entgql.Bind()),
 	}
 }
 

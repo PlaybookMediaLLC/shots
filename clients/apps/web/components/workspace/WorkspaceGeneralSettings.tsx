@@ -1,16 +1,17 @@
 'use client'
 
+import Link from 'next/link'
 import { type FormEvent, useEffect, useState } from 'react'
 import { z } from 'zod'
 import { toast } from 'sonner'
 import { TimeZonePicker } from '@/components/settings/TimeZonePicker'
-import { TimePicker } from '@/components/ui/time-picker'
 import { LocalePicker } from '@/components/settings/LocalePicker'
 import { SettingsSaveBar } from '@/components/settings/SettingsSaveBar'
 import { useUnsavedSettings } from '@/components/settings/useUnsavedSettings'
 import { workspaceUpdateSchema } from '@/lib/workspace/schemas'
-import { Group, Row, Section } from '@/components/platform-ui'
+import { Group, Pill, Row, Section } from '@/components/platform-ui'
 import { Alert, AlertDescription } from '@/components/ui/alert'
+import { Button } from '@/components/ui/button'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input } from '@/components/ui/input'
 import { useTRPCClient } from '@/lib/trpc/react'
@@ -20,9 +21,7 @@ import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
 
 const generalDraftSchema = z.object({
-  aiAgentEnabled: z.boolean(),
   releaseReadinessEnabled: z.boolean().default(false),
-  defaultPublishTime: z.string(),
   description: z.string(),
   locale: z.string(),
   logo: z.string(),
@@ -62,10 +61,9 @@ export function WorkspaceGeneralSettings({
   const [message, setMessage] = useState<string | null>(null)
   const [isSaving, setIsSaving] = useState(false)
 
+  const aiEnabled = organization.workspaceSettings?.aiAgentEnabled ?? true
   const [saved, setSaved] = useState({
-    aiAgentEnabled: organization.workspaceSettings?.aiAgentEnabled ?? true,
     releaseReadinessEnabled: organization.workspaceSettings?.releaseReadinessEnabled ?? false,
-    defaultPublishTime: organization.workspaceSettings?.defaultPublishTime ?? '09:00',
     description: organization.workspaceSettings?.description ?? '',
     locale: organization.workspaceSettings?.locale ?? 'en',
     logo: organization.logo ?? '',
@@ -233,7 +231,7 @@ export function WorkspaceGeneralSettings({
         </Group>
 
         <Section
-          description="Used when content is scheduled without an explicit time."
+          description="Regional defaults for dates, copy, and workspace time."
           title="Publishing defaults"
         >
           <Group>
@@ -257,18 +255,13 @@ export function WorkspaceGeneralSettings({
               />
             </Row>
             <Row
-              description="When scheduled posts go out by default."
-              label={label('workspace-default-publish-time', 'Default publishing time')}
+              description="Manage weekly posting times and randomized windows in Queue schedule."
+              label="Posting schedule"
+              layout="inline"
             >
-              <TimePicker
-                className="w-40"
-                value={values.defaultPublishTime}
-                onChange={(defaultPublishTime) => update({ defaultPublishTime })}
-                disabled={!canManage}
-                id="workspace-default-publish-time"
-                name="defaultPublishTime"
-                required
-              />
+              <Button asChild size="sm" variant="outline">
+                <Link href="/settings/queue-schedule">Manage queue schedule</Link>
+              </Button>
             </Row>
           </Group>
         </Section>
@@ -289,19 +282,20 @@ export function WorkspaceGeneralSettings({
             </Row>
           </Group>
         </Section>
-        <Section title="AI">
+
+        <Section title="AI & Automation">
           <Group>
             <Row
-              description="When off, no AI runs start in this workspace."
-              label={label('workspace-ai-agent', 'Let AI draft campaigns')}
+              description="Manage workspace AI access, default models, and monthly credits in one place."
+              label="Workspace AI"
+              layout="inline"
             >
-              <Checkbox
-                checked={values.aiAgentEnabled}
-                onCheckedChange={(checked) => update({ aiAgentEnabled: checked === true })}
-                disabled={!canManage}
-                id="workspace-ai-agent"
-                name="aiAgentEnabled"
-              />
+              <div className="flex items-center gap-2.5">
+                <Pill tone={aiEnabled ? 'green' : 'gray'}>{aiEnabled ? 'Enabled' : 'Paused'}</Pill>
+                <Button asChild size="sm" variant="outline">
+                  <Link href="/settings/ai-models">Manage AI</Link>
+                </Button>
+              </div>
             </Row>
           </Group>
         </Section>

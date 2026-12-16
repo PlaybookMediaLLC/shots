@@ -26,6 +26,7 @@ type ImportReleaseSpecInput struct {
 }
 
 func (c *Configuration) ImportReleaseSpecClaims(ctx context.Context, actor Actor, releaseID, key string, input ImportReleaseSpecInput) (*ReadinessMutation, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if input.SpecID != "" && !qualificationID(input.SpecID) {
 		return nil, ErrInvalidInput
 	}

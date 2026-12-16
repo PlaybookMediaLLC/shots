@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"time"
 
+	"entgo.io/ent/dialect"
+	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/platformfounderhubtemplate"
@@ -19,6 +21,7 @@ type PlatformFounderHubTemplateCreate struct {
 	config
 	mutation *PlatformFounderHubTemplateMutation
 	hooks    []Hook
+	conflict []sql.ConflictOption
 }
 
 // SetUserID sets the "user_id" field.
@@ -150,7 +153,9 @@ func (_c *PlatformFounderHubTemplateCreate) Mutation() *PlatformFounderHubTempla
 
 // Save creates the PlatformFounderHubTemplate in the database.
 func (_c *PlatformFounderHubTemplateCreate) Save(ctx context.Context) (*PlatformFounderHubTemplate, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -177,7 +182,7 @@ func (_c *PlatformFounderHubTemplateCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *PlatformFounderHubTemplateCreate) defaults() {
+func (_c *PlatformFounderHubTemplateCreate) defaults() error {
 	if _, ok := _c.mutation.Pinned(); !ok {
 		v := platformfounderhubtemplate.DefaultPinned
 		_c.mutation.SetPinned(v)
@@ -191,13 +196,20 @@ func (_c *PlatformFounderHubTemplateCreate) defaults() {
 		_c.mutation.SetVersion(v)
 	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if platformfounderhubtemplate.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized platformfounderhubtemplate.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := platformfounderhubtemplate.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
 	if _, ok := _c.mutation.UpdatedAt(); !ok {
+		if platformfounderhubtemplate.DefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized platformfounderhubtemplate.DefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := platformfounderhubtemplate.DefaultUpdatedAt()
 		_c.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -257,6 +269,7 @@ func (_c *PlatformFounderHubTemplateCreate) createSpec() (*PlatformFounderHubTem
 		_node = &PlatformFounderHubTemplate{config: _c.config}
 		_spec = sqlgraph.NewCreateSpec(platformfounderhubtemplate.Table, sqlgraph.NewFieldSpec(platformfounderhubtemplate.FieldID, field.TypeString))
 	)
+	_spec.OnConflict = _c.conflict
 	if id, ok := _c.mutation.ID(); ok {
 		_node.ID = id
 		_spec.ID.Value = id
@@ -304,11 +317,390 @@ func (_c *PlatformFounderHubTemplateCreate) createSpec() (*PlatformFounderHubTem
 	return _node, _spec
 }
 
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.PlatformFounderHubTemplate.Create().
+//		SetUserID(v).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.PlatformFounderHubTemplateUpsert) {
+//			SetUserID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *PlatformFounderHubTemplateCreate) OnConflict(opts ...sql.ConflictOption) *PlatformFounderHubTemplateUpsertOne {
+	_c.conflict = opts
+	return &PlatformFounderHubTemplateUpsertOne{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.PlatformFounderHubTemplate.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *PlatformFounderHubTemplateCreate) OnConflictColumns(columns ...string) *PlatformFounderHubTemplateUpsertOne {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &PlatformFounderHubTemplateUpsertOne{
+		create: _c,
+	}
+}
+
+type (
+	// PlatformFounderHubTemplateUpsertOne is the builder for "upsert"-ing
+	//  one PlatformFounderHubTemplate node.
+	PlatformFounderHubTemplateUpsertOne struct {
+		create *PlatformFounderHubTemplateCreate
+	}
+
+	// PlatformFounderHubTemplateUpsert is the "OnConflict" setter.
+	PlatformFounderHubTemplateUpsert struct {
+		*sql.UpdateSet
+	}
+)
+
+// SetContent sets the "content" field.
+func (u *PlatformFounderHubTemplateUpsert) SetContent(v founderhub.TemplateContent) *PlatformFounderHubTemplateUpsert {
+	u.Set(platformfounderhubtemplate.FieldContent, v)
+	return u
+}
+
+// UpdateContent sets the "content" field to the value that was provided on create.
+func (u *PlatformFounderHubTemplateUpsert) UpdateContent() *PlatformFounderHubTemplateUpsert {
+	u.SetExcluded(platformfounderhubtemplate.FieldContent)
+	return u
+}
+
+// SetPinned sets the "pinned" field.
+func (u *PlatformFounderHubTemplateUpsert) SetPinned(v bool) *PlatformFounderHubTemplateUpsert {
+	u.Set(platformfounderhubtemplate.FieldPinned, v)
+	return u
+}
+
+// UpdatePinned sets the "pinned" field to the value that was provided on create.
+func (u *PlatformFounderHubTemplateUpsert) UpdatePinned() *PlatformFounderHubTemplateUpsert {
+	u.SetExcluded(platformfounderhubtemplate.FieldPinned)
+	return u
+}
+
+// SetSeeded sets the "seeded" field.
+func (u *PlatformFounderHubTemplateUpsert) SetSeeded(v bool) *PlatformFounderHubTemplateUpsert {
+	u.Set(platformfounderhubtemplate.FieldSeeded, v)
+	return u
+}
+
+// UpdateSeeded sets the "seeded" field to the value that was provided on create.
+func (u *PlatformFounderHubTemplateUpsert) UpdateSeeded() *PlatformFounderHubTemplateUpsert {
+	u.SetExcluded(platformfounderhubtemplate.FieldSeeded)
+	return u
+}
+
+// SetPinOrder sets the "pin_order" field.
+func (u *PlatformFounderHubTemplateUpsert) SetPinOrder(v int) *PlatformFounderHubTemplateUpsert {
+	u.Set(platformfounderhubtemplate.FieldPinOrder, v)
+	return u
+}
+
+// UpdatePinOrder sets the "pin_order" field to the value that was provided on create.
+func (u *PlatformFounderHubTemplateUpsert) UpdatePinOrder() *PlatformFounderHubTemplateUpsert {
+	u.SetExcluded(platformfounderhubtemplate.FieldPinOrder)
+	return u
+}
+
+// AddPinOrder adds v to the "pin_order" field.
+func (u *PlatformFounderHubTemplateUpsert) AddPinOrder(v int) *PlatformFounderHubTemplateUpsert {
+	u.Add(platformfounderhubtemplate.FieldPinOrder, v)
+	return u
+}
+
+// ClearPinOrder clears the value of the "pin_order" field.
+func (u *PlatformFounderHubTemplateUpsert) ClearPinOrder() *PlatformFounderHubTemplateUpsert {
+	u.SetNull(platformfounderhubtemplate.FieldPinOrder)
+	return u
+}
+
+// SetVersion sets the "version" field.
+func (u *PlatformFounderHubTemplateUpsert) SetVersion(v int) *PlatformFounderHubTemplateUpsert {
+	u.Set(platformfounderhubtemplate.FieldVersion, v)
+	return u
+}
+
+// UpdateVersion sets the "version" field to the value that was provided on create.
+func (u *PlatformFounderHubTemplateUpsert) UpdateVersion() *PlatformFounderHubTemplateUpsert {
+	u.SetExcluded(platformfounderhubtemplate.FieldVersion)
+	return u
+}
+
+// AddVersion adds v to the "version" field.
+func (u *PlatformFounderHubTemplateUpsert) AddVersion(v int) *PlatformFounderHubTemplateUpsert {
+	u.Add(platformfounderhubtemplate.FieldVersion, v)
+	return u
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *PlatformFounderHubTemplateUpsert) SetUpdatedAt(v time.Time) *PlatformFounderHubTemplateUpsert {
+	u.Set(platformfounderhubtemplate.FieldUpdatedAt, v)
+	return u
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *PlatformFounderHubTemplateUpsert) UpdateUpdatedAt() *PlatformFounderHubTemplateUpsert {
+	u.SetExcluded(platformfounderhubtemplate.FieldUpdatedAt)
+	return u
+}
+
+// SetDeletedAt sets the "deleted_at" field.
+func (u *PlatformFounderHubTemplateUpsert) SetDeletedAt(v time.Time) *PlatformFounderHubTemplateUpsert {
+	u.Set(platformfounderhubtemplate.FieldDeletedAt, v)
+	return u
+}
+
+// UpdateDeletedAt sets the "deleted_at" field to the value that was provided on create.
+func (u *PlatformFounderHubTemplateUpsert) UpdateDeletedAt() *PlatformFounderHubTemplateUpsert {
+	u.SetExcluded(platformfounderhubtemplate.FieldDeletedAt)
+	return u
+}
+
+// ClearDeletedAt clears the value of the "deleted_at" field.
+func (u *PlatformFounderHubTemplateUpsert) ClearDeletedAt() *PlatformFounderHubTemplateUpsert {
+	u.SetNull(platformfounderhubtemplate.FieldDeletedAt)
+	return u
+}
+
+// UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
+// Using this option is equivalent to using:
+//
+//	client.PlatformFounderHubTemplate.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(platformfounderhubtemplate.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *PlatformFounderHubTemplateUpsertOne) UpdateNewValues() *PlatformFounderHubTemplateUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		if _, exists := u.create.mutation.ID(); exists {
+			s.SetIgnore(platformfounderhubtemplate.FieldID)
+		}
+		if _, exists := u.create.mutation.UserID(); exists {
+			s.SetIgnore(platformfounderhubtemplate.FieldUserID)
+		}
+		if _, exists := u.create.mutation.TemplateID(); exists {
+			s.SetIgnore(platformfounderhubtemplate.FieldTemplateID)
+		}
+		if _, exists := u.create.mutation.CreatedAt(); exists {
+			s.SetIgnore(platformfounderhubtemplate.FieldCreatedAt)
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.PlatformFounderHubTemplate.Create().
+//	    OnConflict(sql.ResolveWithIgnore()).
+//	    Exec(ctx)
+func (u *PlatformFounderHubTemplateUpsertOne) Ignore() *PlatformFounderHubTemplateUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *PlatformFounderHubTemplateUpsertOne) DoNothing() *PlatformFounderHubTemplateUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the PlatformFounderHubTemplateCreate.OnConflict
+// documentation for more info.
+func (u *PlatformFounderHubTemplateUpsertOne) Update(set func(*PlatformFounderHubTemplateUpsert)) *PlatformFounderHubTemplateUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&PlatformFounderHubTemplateUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetContent sets the "content" field.
+func (u *PlatformFounderHubTemplateUpsertOne) SetContent(v founderhub.TemplateContent) *PlatformFounderHubTemplateUpsertOne {
+	return u.Update(func(s *PlatformFounderHubTemplateUpsert) {
+		s.SetContent(v)
+	})
+}
+
+// UpdateContent sets the "content" field to the value that was provided on create.
+func (u *PlatformFounderHubTemplateUpsertOne) UpdateContent() *PlatformFounderHubTemplateUpsertOne {
+	return u.Update(func(s *PlatformFounderHubTemplateUpsert) {
+		s.UpdateContent()
+	})
+}
+
+// SetPinned sets the "pinned" field.
+func (u *PlatformFounderHubTemplateUpsertOne) SetPinned(v bool) *PlatformFounderHubTemplateUpsertOne {
+	return u.Update(func(s *PlatformFounderHubTemplateUpsert) {
+		s.SetPinned(v)
+	})
+}
+
+// UpdatePinned sets the "pinned" field to the value that was provided on create.
+func (u *PlatformFounderHubTemplateUpsertOne) UpdatePinned() *PlatformFounderHubTemplateUpsertOne {
+	return u.Update(func(s *PlatformFounderHubTemplateUpsert) {
+		s.UpdatePinned()
+	})
+}
+
+// SetSeeded sets the "seeded" field.
+func (u *PlatformFounderHubTemplateUpsertOne) SetSeeded(v bool) *PlatformFounderHubTemplateUpsertOne {
+	return u.Update(func(s *PlatformFounderHubTemplateUpsert) {
+		s.SetSeeded(v)
+	})
+}
+
+// UpdateSeeded sets the "seeded" field to the value that was provided on create.
+func (u *PlatformFounderHubTemplateUpsertOne) UpdateSeeded() *PlatformFounderHubTemplateUpsertOne {
+	return u.Update(func(s *PlatformFounderHubTemplateUpsert) {
+		s.UpdateSeeded()
+	})
+}
+
+// SetPinOrder sets the "pin_order" field.
+func (u *PlatformFounderHubTemplateUpsertOne) SetPinOrder(v int) *PlatformFounderHubTemplateUpsertOne {
+	return u.Update(func(s *PlatformFounderHubTemplateUpsert) {
+		s.SetPinOrder(v)
+	})
+}
+
+// AddPinOrder adds v to the "pin_order" field.
+func (u *PlatformFounderHubTemplateUpsertOne) AddPinOrder(v int) *PlatformFounderHubTemplateUpsertOne {
+	return u.Update(func(s *PlatformFounderHubTemplateUpsert) {
+		s.AddPinOrder(v)
+	})
+}
+
+// UpdatePinOrder sets the "pin_order" field to the value that was provided on create.
+func (u *PlatformFounderHubTemplateUpsertOne) UpdatePinOrder() *PlatformFounderHubTemplateUpsertOne {
+	return u.Update(func(s *PlatformFounderHubTemplateUpsert) {
+		s.UpdatePinOrder()
+	})
+}
+
+// ClearPinOrder clears the value of the "pin_order" field.
+func (u *PlatformFounderHubTemplateUpsertOne) ClearPinOrder() *PlatformFounderHubTemplateUpsertOne {
+	return u.Update(func(s *PlatformFounderHubTemplateUpsert) {
+		s.ClearPinOrder()
+	})
+}
+
+// SetVersion sets the "version" field.
+func (u *PlatformFounderHubTemplateUpsertOne) SetVersion(v int) *PlatformFounderHubTemplateUpsertOne {
+	return u.Update(func(s *PlatformFounderHubTemplateUpsert) {
+		s.SetVersion(v)
+	})
+}
+
+// AddVersion adds v to the "version" field.
+func (u *PlatformFounderHubTemplateUpsertOne) AddVersion(v int) *PlatformFounderHubTemplateUpsertOne {
+	return u.Update(func(s *PlatformFounderHubTemplateUpsert) {
+		s.AddVersion(v)
+	})
+}
+
+// UpdateVersion sets the "version" field to the value that was provided on create.
+func (u *PlatformFounderHubTemplateUpsertOne) UpdateVersion() *PlatformFounderHubTemplateUpsertOne {
+	return u.Update(func(s *PlatformFounderHubTemplateUpsert) {
+		s.UpdateVersion()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *PlatformFounderHubTemplateUpsertOne) SetUpdatedAt(v time.Time) *PlatformFounderHubTemplateUpsertOne {
+	return u.Update(func(s *PlatformFounderHubTemplateUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *PlatformFounderHubTemplateUpsertOne) UpdateUpdatedAt() *PlatformFounderHubTemplateUpsertOne {
+	return u.Update(func(s *PlatformFounderHubTemplateUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// SetDeletedAt sets the "deleted_at" field.
+func (u *PlatformFounderHubTemplateUpsertOne) SetDeletedAt(v time.Time) *PlatformFounderHubTemplateUpsertOne {
+	return u.Update(func(s *PlatformFounderHubTemplateUpsert) {
+		s.SetDeletedAt(v)
+	})
+}
+
+// UpdateDeletedAt sets the "deleted_at" field to the value that was provided on create.
+func (u *PlatformFounderHubTemplateUpsertOne) UpdateDeletedAt() *PlatformFounderHubTemplateUpsertOne {
+	return u.Update(func(s *PlatformFounderHubTemplateUpsert) {
+		s.UpdateDeletedAt()
+	})
+}
+
+// ClearDeletedAt clears the value of the "deleted_at" field.
+func (u *PlatformFounderHubTemplateUpsertOne) ClearDeletedAt() *PlatformFounderHubTemplateUpsertOne {
+	return u.Update(func(s *PlatformFounderHubTemplateUpsert) {
+		s.ClearDeletedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *PlatformFounderHubTemplateUpsertOne) Exec(ctx context.Context) error {
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for PlatformFounderHubTemplateCreate.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *PlatformFounderHubTemplateUpsertOne) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// Exec executes the UPSERT query and returns the inserted/updated ID.
+func (u *PlatformFounderHubTemplateUpsertOne) ID(ctx context.Context) (id string, err error) {
+	if u.create.driver.Dialect() == dialect.MySQL {
+		// In case of "ON CONFLICT", there is no way to get back non-numeric ID
+		// fields from the database since MySQL does not support the RETURNING clause.
+		return id, errors.New("ent: PlatformFounderHubTemplateUpsertOne.ID is not supported by MySQL driver. Use PlatformFounderHubTemplateUpsertOne.Exec instead")
+	}
+	node, err := u.create.Save(ctx)
+	if err != nil {
+		return id, err
+	}
+	return node.ID, nil
+}
+
+// IDX is like ID, but panics if an error occurs.
+func (u *PlatformFounderHubTemplateUpsertOne) IDX(ctx context.Context) string {
+	id, err := u.ID(ctx)
+	if err != nil {
+		panic(err)
+	}
+	return id
+}
+
 // PlatformFounderHubTemplateCreateBulk is the builder for creating many PlatformFounderHubTemplate entities in bulk.
 type PlatformFounderHubTemplateCreateBulk struct {
 	config
 	err      error
 	builders []*PlatformFounderHubTemplateCreate
+	conflict []sql.ConflictOption
 }
 
 // Save creates the PlatformFounderHubTemplate entities in the database.
@@ -338,6 +730,7 @@ func (_c *PlatformFounderHubTemplateCreateBulk) Save(ctx context.Context) ([]*Pl
 					_, err = mutators[i+1].Mutate(root, _c.builders[i+1].mutation)
 				} else {
 					spec := &sqlgraph.BatchCreateSpec{Nodes: specs}
+					spec.OnConflict = _c.conflict
 					// Invoke the actual operation on the latest mutation in the chain.
 					if err = sqlgraph.BatchCreate(ctx, _c.driver, spec); err != nil {
 						if sqlgraph.IsConstraintError(err) {
@@ -384,6 +777,255 @@ func (_c *PlatformFounderHubTemplateCreateBulk) Exec(ctx context.Context) error 
 // ExecX is like Exec, but panics if an error occurs.
 func (_c *PlatformFounderHubTemplateCreateBulk) ExecX(ctx context.Context) {
 	if err := _c.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.PlatformFounderHubTemplate.CreateBulk(builders...).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.PlatformFounderHubTemplateUpsert) {
+//			SetUserID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *PlatformFounderHubTemplateCreateBulk) OnConflict(opts ...sql.ConflictOption) *PlatformFounderHubTemplateUpsertBulk {
+	_c.conflict = opts
+	return &PlatformFounderHubTemplateUpsertBulk{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.PlatformFounderHubTemplate.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *PlatformFounderHubTemplateCreateBulk) OnConflictColumns(columns ...string) *PlatformFounderHubTemplateUpsertBulk {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &PlatformFounderHubTemplateUpsertBulk{
+		create: _c,
+	}
+}
+
+// PlatformFounderHubTemplateUpsertBulk is the builder for "upsert"-ing
+// a bulk of PlatformFounderHubTemplate nodes.
+type PlatformFounderHubTemplateUpsertBulk struct {
+	create *PlatformFounderHubTemplateCreateBulk
+}
+
+// UpdateNewValues updates the mutable fields using the new values that
+// were set on create. Using this option is equivalent to using:
+//
+//	client.PlatformFounderHubTemplate.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(platformfounderhubtemplate.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *PlatformFounderHubTemplateUpsertBulk) UpdateNewValues() *PlatformFounderHubTemplateUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		for _, b := range u.create.builders {
+			if _, exists := b.mutation.ID(); exists {
+				s.SetIgnore(platformfounderhubtemplate.FieldID)
+			}
+			if _, exists := b.mutation.UserID(); exists {
+				s.SetIgnore(platformfounderhubtemplate.FieldUserID)
+			}
+			if _, exists := b.mutation.TemplateID(); exists {
+				s.SetIgnore(platformfounderhubtemplate.FieldTemplateID)
+			}
+			if _, exists := b.mutation.CreatedAt(); exists {
+				s.SetIgnore(platformfounderhubtemplate.FieldCreatedAt)
+			}
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.PlatformFounderHubTemplate.Create().
+//		OnConflict(sql.ResolveWithIgnore()).
+//		Exec(ctx)
+func (u *PlatformFounderHubTemplateUpsertBulk) Ignore() *PlatformFounderHubTemplateUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *PlatformFounderHubTemplateUpsertBulk) DoNothing() *PlatformFounderHubTemplateUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the PlatformFounderHubTemplateCreateBulk.OnConflict
+// documentation for more info.
+func (u *PlatformFounderHubTemplateUpsertBulk) Update(set func(*PlatformFounderHubTemplateUpsert)) *PlatformFounderHubTemplateUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&PlatformFounderHubTemplateUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetContent sets the "content" field.
+func (u *PlatformFounderHubTemplateUpsertBulk) SetContent(v founderhub.TemplateContent) *PlatformFounderHubTemplateUpsertBulk {
+	return u.Update(func(s *PlatformFounderHubTemplateUpsert) {
+		s.SetContent(v)
+	})
+}
+
+// UpdateContent sets the "content" field to the value that was provided on create.
+func (u *PlatformFounderHubTemplateUpsertBulk) UpdateContent() *PlatformFounderHubTemplateUpsertBulk {
+	return u.Update(func(s *PlatformFounderHubTemplateUpsert) {
+		s.UpdateContent()
+	})
+}
+
+// SetPinned sets the "pinned" field.
+func (u *PlatformFounderHubTemplateUpsertBulk) SetPinned(v bool) *PlatformFounderHubTemplateUpsertBulk {
+	return u.Update(func(s *PlatformFounderHubTemplateUpsert) {
+		s.SetPinned(v)
+	})
+}
+
+// UpdatePinned sets the "pinned" field to the value that was provided on create.
+func (u *PlatformFounderHubTemplateUpsertBulk) UpdatePinned() *PlatformFounderHubTemplateUpsertBulk {
+	return u.Update(func(s *PlatformFounderHubTemplateUpsert) {
+		s.UpdatePinned()
+	})
+}
+
+// SetSeeded sets the "seeded" field.
+func (u *PlatformFounderHubTemplateUpsertBulk) SetSeeded(v bool) *PlatformFounderHubTemplateUpsertBulk {
+	return u.Update(func(s *PlatformFounderHubTemplateUpsert) {
+		s.SetSeeded(v)
+	})
+}
+
+// UpdateSeeded sets the "seeded" field to the value that was provided on create.
+func (u *PlatformFounderHubTemplateUpsertBulk) UpdateSeeded() *PlatformFounderHubTemplateUpsertBulk {
+	return u.Update(func(s *PlatformFounderHubTemplateUpsert) {
+		s.UpdateSeeded()
+	})
+}
+
+// SetPinOrder sets the "pin_order" field.
+func (u *PlatformFounderHubTemplateUpsertBulk) SetPinOrder(v int) *PlatformFounderHubTemplateUpsertBulk {
+	return u.Update(func(s *PlatformFounderHubTemplateUpsert) {
+		s.SetPinOrder(v)
+	})
+}
+
+// AddPinOrder adds v to the "pin_order" field.
+func (u *PlatformFounderHubTemplateUpsertBulk) AddPinOrder(v int) *PlatformFounderHubTemplateUpsertBulk {
+	return u.Update(func(s *PlatformFounderHubTemplateUpsert) {
+		s.AddPinOrder(v)
+	})
+}
+
+// UpdatePinOrder sets the "pin_order" field to the value that was provided on create.
+func (u *PlatformFounderHubTemplateUpsertBulk) UpdatePinOrder() *PlatformFounderHubTemplateUpsertBulk {
+	return u.Update(func(s *PlatformFounderHubTemplateUpsert) {
+		s.UpdatePinOrder()
+	})
+}
+
+// ClearPinOrder clears the value of the "pin_order" field.
+func (u *PlatformFounderHubTemplateUpsertBulk) ClearPinOrder() *PlatformFounderHubTemplateUpsertBulk {
+	return u.Update(func(s *PlatformFounderHubTemplateUpsert) {
+		s.ClearPinOrder()
+	})
+}
+
+// SetVersion sets the "version" field.
+func (u *PlatformFounderHubTemplateUpsertBulk) SetVersion(v int) *PlatformFounderHubTemplateUpsertBulk {
+	return u.Update(func(s *PlatformFounderHubTemplateUpsert) {
+		s.SetVersion(v)
+	})
+}
+
+// AddVersion adds v to the "version" field.
+func (u *PlatformFounderHubTemplateUpsertBulk) AddVersion(v int) *PlatformFounderHubTemplateUpsertBulk {
+	return u.Update(func(s *PlatformFounderHubTemplateUpsert) {
+		s.AddVersion(v)
+	})
+}
+
+// UpdateVersion sets the "version" field to the value that was provided on create.
+func (u *PlatformFounderHubTemplateUpsertBulk) UpdateVersion() *PlatformFounderHubTemplateUpsertBulk {
+	return u.Update(func(s *PlatformFounderHubTemplateUpsert) {
+		s.UpdateVersion()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *PlatformFounderHubTemplateUpsertBulk) SetUpdatedAt(v time.Time) *PlatformFounderHubTemplateUpsertBulk {
+	return u.Update(func(s *PlatformFounderHubTemplateUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *PlatformFounderHubTemplateUpsertBulk) UpdateUpdatedAt() *PlatformFounderHubTemplateUpsertBulk {
+	return u.Update(func(s *PlatformFounderHubTemplateUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// SetDeletedAt sets the "deleted_at" field.
+func (u *PlatformFounderHubTemplateUpsertBulk) SetDeletedAt(v time.Time) *PlatformFounderHubTemplateUpsertBulk {
+	return u.Update(func(s *PlatformFounderHubTemplateUpsert) {
+		s.SetDeletedAt(v)
+	})
+}
+
+// UpdateDeletedAt sets the "deleted_at" field to the value that was provided on create.
+func (u *PlatformFounderHubTemplateUpsertBulk) UpdateDeletedAt() *PlatformFounderHubTemplateUpsertBulk {
+	return u.Update(func(s *PlatformFounderHubTemplateUpsert) {
+		s.UpdateDeletedAt()
+	})
+}
+
+// ClearDeletedAt clears the value of the "deleted_at" field.
+func (u *PlatformFounderHubTemplateUpsertBulk) ClearDeletedAt() *PlatformFounderHubTemplateUpsertBulk {
+	return u.Update(func(s *PlatformFounderHubTemplateUpsert) {
+		s.ClearDeletedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *PlatformFounderHubTemplateUpsertBulk) Exec(ctx context.Context) error {
+	if u.create.err != nil {
+		return u.create.err
+	}
+	for i, b := range u.create.builders {
+		if len(b.conflict) != 0 {
+			return fmt.Errorf("ent: OnConflict was set for builder %d. Set it on the PlatformFounderHubTemplateCreateBulk instead", i)
+		}
+	}
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for PlatformFounderHubTemplateCreateBulk.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *PlatformFounderHubTemplateUpsertBulk) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
 		panic(err)
 	}
 }

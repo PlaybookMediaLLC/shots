@@ -35,6 +35,7 @@ type GitHubEventAcceptance struct {
 // All tenant receipts and dispatch intents commit atomically: a failed fan-out
 // has no partial effects, and a redelivery can safely retry the whole envelope.
 func (c *Configuration) AcceptGitHubEvent(ctx context.Context, input AcceptGitHubEventInput) (result *GitHubEventAcceptance, resultErr error) {
+	ctx = withSystemViewer(ctx, "webhook:github-event")
 	started := time.Now()
 	defer func() {
 		accepted, duplicates, status := 0, 0, "ignored"
@@ -80,9 +81,12 @@ func (c *Configuration) AcceptGitHubEvent(ctx context.Context, input AcceptGitHu
 			event = &automation.Event{RepositoryID: evidence.RepositoryID}
 		}
 	}
-	var sources []*WebhookSource
+	var (
+		sources     []*WebhookSource
+		hasFrontend map[string]bool
+	)
 	if event != nil {
-		sources, err = c.GitHubSources(ctx, installation, event.RepositoryID)
+		sources, hasFrontend, err = c.gitHubSourcesWithFrontend(ctx, installation, event.RepositoryID)
 		if err != nil {
 			return nil, err
 		}
@@ -90,16 +94,25 @@ func (c *Configuration) AcceptGitHubEvent(ctx context.Context, input AcceptGitHu
 			return &GitHubEventAcceptance{}, nil
 		}
 	}
-	frontend, err := c.acceptGitHubFrontend(ctx, input, sources)
+	frontend, origin, err := c.acceptGitHubFrontendWithOrigin(ctx, input, sources, hasFrontend)
 	if err != nil {
 		return nil, err
 	}
 	if event == nil {
 		return &frontend, nil
 	}
+	if origin == "" {
+		origin, err = c.githubDeliveryOrigin(ctx, input.DeliveryID)
+		if err != nil {
+			return nil, err
+		}
+	}
+	if origin != "live" {
+		event.Origin = "historical"
+	}
 	slices.SortFunc(sources, func(a, b *WebhookSource) int { return strings.Compare(a.ID, b.ID) })
 	for attempt := 0; attempt < 5; attempt++ {
-		result, err := c.acceptGitHubEvent(ctx, input.DeliveryID, *event, sources, evidence)
+		result, err := c.acceptGitHubEventWithOrigin(ctx, input.DeliveryID, origin, *event, sources, evidence)
 		if ent.IsConstraintError(err) {
 			continue
 		}
@@ -113,19 +126,24 @@ func (c *Configuration) AcceptGitHubEvent(ctx context.Context, input AcceptGitHu
 }
 
 func (c *Configuration) acceptGitHubEvent(ctx context.Context, delivery string, event automation.Event, sources []*WebhookSource, evidence *automation.GitHubEvidence) (*GitHubEventAcceptance, error) {
-	tx, err := c.client.Tx(ctx)
-	if err != nil {
-		return nil, err
-	}
-	defer tx.Rollback()
-	result := &GitHubEventAcceptance{}
-	origin, err := githubDeliveryOriginWithClient(ctx, tx.Client(), delivery)
+	ctx = withSystemViewer(ctx, "product:accept-github-event")
+	origin, err := c.githubDeliveryOrigin(ctx, delivery)
 	if err != nil {
 		return nil, err
 	}
 	if origin != "live" {
 		event.Origin = "historical"
 	}
+	return c.acceptGitHubEventWithOrigin(ctx, delivery, origin, event, sources, evidence)
+}
+
+func (c *Configuration) acceptGitHubEventWithOrigin(ctx context.Context, delivery, origin string, event automation.Event, sources []*WebhookSource, evidence *automation.GitHubEvidence) (*GitHubEventAcceptance, error) {
+	tx, err := c.client.Tx(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback()
+	result := &GitHubEventAcceptance{}
 	for _, candidate := range sources {
 		source, err := shareAutomationSource(ctx, tx, candidate.OrganizationID, candidate.ID)
 		if err != nil {
@@ -134,7 +152,18 @@ func (c *Configuration) acceptGitHubEvent(ctx context.Context, delivery string, 
 		if err := automationSourceAccess(ctx, tx.Client(), source); err != nil {
 			return nil, err
 		}
-		if err := retainGitHubReleaseSource(ctx, tx, source, delivery, event); err != nil {
+		var (
+			obsCtx         gitHubObservationContext
+			directFrontend *bool
+		)
+		if evidence != nil {
+			obsCtx, err = loadGitHubObservationContext(ctx, tx, source.OrganizationID, source.ID)
+			if err != nil {
+				return nil, err
+			}
+			directFrontend = &obsCtx.directFrontend
+		}
+		if err := retainGitHubReleaseSourceWithFrontend(ctx, tx, source, delivery, event, directFrontend); err != nil {
 			return nil, err
 		}
 		if event.ObservationOnly {
@@ -142,7 +171,7 @@ func (c *Configuration) acceptGitHubEvent(ctx context.Context, delivery string, 
 			continue
 		}
 		if evidence != nil {
-			legacy, duplicate, err := recordGitHubObservation(ctx, tx, source, delivery, origin, *evidence)
+			legacy, duplicate, err := recordGitHubObservationWithContext(ctx, tx, source, delivery, origin, *evidence, obsCtx)
 			if err != nil {
 				return nil, err
 			}

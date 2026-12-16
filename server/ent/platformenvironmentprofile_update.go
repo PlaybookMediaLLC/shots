@@ -19,8 +19,9 @@ import (
 // PlatformEnvironmentProfileUpdate is the builder for updating PlatformEnvironmentProfile entities.
 type PlatformEnvironmentProfileUpdate struct {
 	config
-	hooks    []Hook
-	mutation *PlatformEnvironmentProfileMutation
+	hooks     []Hook
+	mutation  *PlatformEnvironmentProfileMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the PlatformEnvironmentProfileUpdate builder.
@@ -214,7 +215,9 @@ func (_u *PlatformEnvironmentProfileUpdate) Mutation() *PlatformEnvironmentProfi
 
 // Save executes the query and returns the number of nodes affected by the update operation.
 func (_u *PlatformEnvironmentProfileUpdate) Save(ctx context.Context) (int, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return 0, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -241,11 +244,15 @@ func (_u *PlatformEnvironmentProfileUpdate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *PlatformEnvironmentProfileUpdate) defaults() {
+func (_u *PlatformEnvironmentProfileUpdate) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if platformenvironmentprofile.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized platformenvironmentprofile.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := platformenvironmentprofile.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -256,6 +263,12 @@ func (_u *PlatformEnvironmentProfileUpdate) check() error {
 		}
 	}
 	return nil
+}
+
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *PlatformEnvironmentProfileUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *PlatformEnvironmentProfileUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
 }
 
 func (_u *PlatformEnvironmentProfileUpdate) sqlSave(ctx context.Context) (_node int, err error) {
@@ -331,6 +344,7 @@ func (_u *PlatformEnvironmentProfileUpdate) sqlSave(ctx context.Context) (_node 
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(platformenvironmentprofile.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{platformenvironmentprofile.Label}
@@ -346,9 +360,10 @@ func (_u *PlatformEnvironmentProfileUpdate) sqlSave(ctx context.Context) (_node 
 // PlatformEnvironmentProfileUpdateOne is the builder for updating a single PlatformEnvironmentProfile entity.
 type PlatformEnvironmentProfileUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *PlatformEnvironmentProfileMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *PlatformEnvironmentProfileMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // SetSourceAppID sets the "source_app_id" field.
@@ -549,7 +564,9 @@ func (_u *PlatformEnvironmentProfileUpdateOne) Select(field string, fields ...st
 
 // Save executes the query and returns the updated PlatformEnvironmentProfile entity.
 func (_u *PlatformEnvironmentProfileUpdateOne) Save(ctx context.Context) (*PlatformEnvironmentProfile, error) {
-	_u.defaults()
+	if err := _u.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _u.sqlSave, _u.mutation, _u.hooks)
 }
 
@@ -576,11 +593,15 @@ func (_u *PlatformEnvironmentProfileUpdateOne) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_u *PlatformEnvironmentProfileUpdateOne) defaults() {
+func (_u *PlatformEnvironmentProfileUpdateOne) defaults() error {
 	if _, ok := _u.mutation.UpdatedAt(); !ok {
+		if platformenvironmentprofile.UpdateDefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized platformenvironmentprofile.UpdateDefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := platformenvironmentprofile.UpdateDefaultUpdatedAt()
 		_u.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -591,6 +612,12 @@ func (_u *PlatformEnvironmentProfileUpdateOne) check() error {
 		}
 	}
 	return nil
+}
+
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *PlatformEnvironmentProfileUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *PlatformEnvironmentProfileUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
 }
 
 func (_u *PlatformEnvironmentProfileUpdateOne) sqlSave(ctx context.Context) (_node *PlatformEnvironmentProfile, err error) {
@@ -683,6 +710,7 @@ func (_u *PlatformEnvironmentProfileUpdateOne) sqlSave(ctx context.Context) (_no
 	if value, ok := _u.mutation.UpdatedAt(); ok {
 		_spec.SetField(platformenvironmentprofile.FieldUpdatedAt, field.TypeTime, value)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &PlatformEnvironmentProfile{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

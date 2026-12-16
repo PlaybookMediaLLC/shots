@@ -8,10 +8,18 @@ import (
 	"fmt"
 	"time"
 
+	"entgo.io/ent/dialect"
+	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/campaign"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/campaignpost"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/contentdraft"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/contentdraftrevision"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/release"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/scheduledpost"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/schema"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/socialset"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/draftdoc"
 )
 
@@ -20,11 +28,40 @@ type ContentDraftCreate struct {
 	config
 	mutation *ContentDraftMutation
 	hooks    []Hook
+	conflict []sql.ConflictOption
 }
 
 // SetOrganizationID sets the "organization_id" field.
 func (_c *ContentDraftCreate) SetOrganizationID(v string) *ContentDraftCreate {
 	_c.mutation.SetOrganizationID(v)
+	return _c
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (_c *ContentDraftCreate) SetCreatedAt(v time.Time) *ContentDraftCreate {
+	_c.mutation.SetCreatedAt(v)
+	return _c
+}
+
+// SetNillableCreatedAt sets the "created_at" field if the given value is not nil.
+func (_c *ContentDraftCreate) SetNillableCreatedAt(v *time.Time) *ContentDraftCreate {
+	if v != nil {
+		_c.SetCreatedAt(*v)
+	}
+	return _c
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (_c *ContentDraftCreate) SetUpdatedAt(v time.Time) *ContentDraftCreate {
+	_c.mutation.SetUpdatedAt(v)
+	return _c
+}
+
+// SetNillableUpdatedAt sets the "updated_at" field if the given value is not nil.
+func (_c *ContentDraftCreate) SetNillableUpdatedAt(v *time.Time) *ContentDraftCreate {
+	if v != nil {
+		_c.SetUpdatedAt(*v)
+	}
 	return _c
 }
 
@@ -492,38 +529,60 @@ func (_c *ContentDraftCreate) SetNillableUpdatedByUserID(v *string) *ContentDraf
 	return _c
 }
 
-// SetCreatedAt sets the "created_at" field.
-func (_c *ContentDraftCreate) SetCreatedAt(v time.Time) *ContentDraftCreate {
-	_c.mutation.SetCreatedAt(v)
-	return _c
-}
-
-// SetNillableCreatedAt sets the "created_at" field if the given value is not nil.
-func (_c *ContentDraftCreate) SetNillableCreatedAt(v *time.Time) *ContentDraftCreate {
-	if v != nil {
-		_c.SetCreatedAt(*v)
-	}
-	return _c
-}
-
-// SetUpdatedAt sets the "updated_at" field.
-func (_c *ContentDraftCreate) SetUpdatedAt(v time.Time) *ContentDraftCreate {
-	_c.mutation.SetUpdatedAt(v)
-	return _c
-}
-
-// SetNillableUpdatedAt sets the "updated_at" field if the given value is not nil.
-func (_c *ContentDraftCreate) SetNillableUpdatedAt(v *time.Time) *ContentDraftCreate {
-	if v != nil {
-		_c.SetUpdatedAt(*v)
-	}
-	return _c
-}
-
 // SetID sets the "id" field.
 func (_c *ContentDraftCreate) SetID(v string) *ContentDraftCreate {
 	_c.mutation.SetID(v)
 	return _c
+}
+
+// SetSocialSet sets the "social_set" edge to the SocialSet entity.
+func (_c *ContentDraftCreate) SetSocialSet(v *SocialSet) *ContentDraftCreate {
+	return _c.SetSocialSetID(v.ID)
+}
+
+// SetCampaign sets the "campaign" edge to the Campaign entity.
+func (_c *ContentDraftCreate) SetCampaign(v *Campaign) *ContentDraftCreate {
+	return _c.SetCampaignID(v.ID)
+}
+
+// SetRelease sets the "release" edge to the Release entity.
+func (_c *ContentDraftCreate) SetRelease(v *Release) *ContentDraftCreate {
+	return _c.SetReleaseID(v.ID)
+}
+
+// SetCampaignPost sets the "campaign_post" edge to the CampaignPost entity.
+func (_c *ContentDraftCreate) SetCampaignPost(v *CampaignPost) *ContentDraftCreate {
+	return _c.SetCampaignPostID(v.ID)
+}
+
+// AddRevisionIDs adds the "revisions" edge to the ContentDraftRevision entity by IDs.
+func (_c *ContentDraftCreate) AddRevisionIDs(ids ...string) *ContentDraftCreate {
+	_c.mutation.AddRevisionIDs(ids...)
+	return _c
+}
+
+// AddRevisions adds the "revisions" edges to the ContentDraftRevision entity.
+func (_c *ContentDraftCreate) AddRevisions(v ...*ContentDraftRevision) *ContentDraftCreate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddRevisionIDs(ids...)
+}
+
+// AddScheduledPostIDs adds the "scheduled_posts" edge to the ScheduledPost entity by IDs.
+func (_c *ContentDraftCreate) AddScheduledPostIDs(ids ...string) *ContentDraftCreate {
+	_c.mutation.AddScheduledPostIDs(ids...)
+	return _c
+}
+
+// AddScheduledPosts adds the "scheduled_posts" edges to the ScheduledPost entity.
+func (_c *ContentDraftCreate) AddScheduledPosts(v ...*ScheduledPost) *ContentDraftCreate {
+	ids := make([]string, len(v))
+	for i := range v {
+		ids[i] = v[i].ID
+	}
+	return _c.AddScheduledPostIDs(ids...)
 }
 
 // Mutation returns the ContentDraftMutation object of the builder.
@@ -533,7 +592,9 @@ func (_c *ContentDraftCreate) Mutation() *ContentDraftMutation {
 
 // Save creates the ContentDraft in the database.
 func (_c *ContentDraftCreate) Save(ctx context.Context) (*ContentDraft, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -560,7 +621,21 @@ func (_c *ContentDraftCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *ContentDraftCreate) defaults() {
+func (_c *ContentDraftCreate) defaults() error {
+	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if contentdraft.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized contentdraft.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
+		v := contentdraft.DefaultCreatedAt()
+		_c.mutation.SetCreatedAt(v)
+	}
+	if _, ok := _c.mutation.UpdatedAt(); !ok {
+		if contentdraft.DefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized contentdraft.DefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
+		v := contentdraft.DefaultUpdatedAt()
+		_c.mutation.SetUpdatedAt(v)
+	}
 	if _, ok := _c.mutation.Discussions(); !ok {
 		v := contentdraft.DefaultDiscussions
 		_c.mutation.SetDiscussions(v)
@@ -621,20 +696,19 @@ func (_c *ContentDraftCreate) defaults() {
 		v := contentdraft.DefaultCollabGeneration
 		_c.mutation.SetCollabGeneration(v)
 	}
-	if _, ok := _c.mutation.CreatedAt(); !ok {
-		v := contentdraft.DefaultCreatedAt()
-		_c.mutation.SetCreatedAt(v)
-	}
-	if _, ok := _c.mutation.UpdatedAt(); !ok {
-		v := contentdraft.DefaultUpdatedAt()
-		_c.mutation.SetUpdatedAt(v)
-	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
 func (_c *ContentDraftCreate) check() error {
 	if _, ok := _c.mutation.OrganizationID(); !ok {
 		return &ValidationError{Name: "organization_id", err: errors.New(`ent: missing required field "ContentDraft.organization_id"`)}
+	}
+	if _, ok := _c.mutation.CreatedAt(); !ok {
+		return &ValidationError{Name: "created_at", err: errors.New(`ent: missing required field "ContentDraft.created_at"`)}
+	}
+	if _, ok := _c.mutation.UpdatedAt(); !ok {
+		return &ValidationError{Name: "updated_at", err: errors.New(`ent: missing required field "ContentDraft.updated_at"`)}
 	}
 	if _, ok := _c.mutation.Title(); !ok {
 		return &ValidationError{Name: "title", err: errors.New(`ent: missing required field "ContentDraft.title"`)}
@@ -716,12 +790,6 @@ func (_c *ContentDraftCreate) check() error {
 			return &ValidationError{Name: "collab_generation", err: fmt.Errorf(`ent: validator failed for field "ContentDraft.collab_generation": %w`, err)}
 		}
 	}
-	if _, ok := _c.mutation.CreatedAt(); !ok {
-		return &ValidationError{Name: "created_at", err: errors.New(`ent: missing required field "ContentDraft.created_at"`)}
-	}
-	if _, ok := _c.mutation.UpdatedAt(); !ok {
-		return &ValidationError{Name: "updated_at", err: errors.New(`ent: missing required field "ContentDraft.updated_at"`)}
-	}
 	return nil
 }
 
@@ -753,6 +821,7 @@ func (_c *ContentDraftCreate) createSpec() (*ContentDraft, *sqlgraph.CreateSpec)
 		_node = &ContentDraft{config: _c.config}
 		_spec = sqlgraph.NewCreateSpec(contentdraft.Table, sqlgraph.NewFieldSpec(contentdraft.FieldID, field.TypeString))
 	)
+	_spec.OnConflict = _c.conflict
 	if id, ok := _c.mutation.ID(); ok {
 		_node.ID = id
 		_spec.ID.Value = id
@@ -760,6 +829,14 @@ func (_c *ContentDraftCreate) createSpec() (*ContentDraft, *sqlgraph.CreateSpec)
 	if value, ok := _c.mutation.OrganizationID(); ok {
 		_spec.SetField(contentdraft.FieldOrganizationID, field.TypeString, value)
 		_node.OrganizationID = value
+	}
+	if value, ok := _c.mutation.CreatedAt(); ok {
+		_spec.SetField(contentdraft.FieldCreatedAt, field.TypeTime, value)
+		_node.CreatedAt = value
+	}
+	if value, ok := _c.mutation.UpdatedAt(); ok {
+		_spec.SetField(contentdraft.FieldUpdatedAt, field.TypeTime, value)
+		_node.UpdatedAt = value
 	}
 	if value, ok := _c.mutation.Title(); ok {
 		_spec.SetField(contentdraft.FieldTitle, field.TypeString, value)
@@ -825,10 +902,6 @@ func (_c *ContentDraftCreate) createSpec() (*ContentDraft, *sqlgraph.CreateSpec)
 		_spec.SetField(contentdraft.FieldVersion, field.TypeInt, value)
 		_node.Version = value
 	}
-	if value, ok := _c.mutation.SocialSetID(); ok {
-		_spec.SetField(contentdraft.FieldSocialSetID, field.TypeString, value)
-		_node.SocialSetID = &value
-	}
 	if value, ok := _c.mutation.PrimaryPlatform(); ok {
 		_spec.SetField(contentdraft.FieldPrimaryPlatform, field.TypeString, value)
 		_node.PrimaryPlatform = &value
@@ -893,18 +966,6 @@ func (_c *ContentDraftCreate) createSpec() (*ContentDraft, *sqlgraph.CreateSpec)
 		_spec.SetField(contentdraft.FieldSourceVoiceRevisionID, field.TypeString, value)
 		_node.SourceVoiceRevisionID = &value
 	}
-	if value, ok := _c.mutation.CampaignID(); ok {
-		_spec.SetField(contentdraft.FieldCampaignID, field.TypeString, value)
-		_node.CampaignID = &value
-	}
-	if value, ok := _c.mutation.ReleaseID(); ok {
-		_spec.SetField(contentdraft.FieldReleaseID, field.TypeString, value)
-		_node.ReleaseID = &value
-	}
-	if value, ok := _c.mutation.CampaignPostID(); ok {
-		_spec.SetField(contentdraft.FieldCampaignPostID, field.TypeString, value)
-		_node.CampaignPostID = &value
-	}
 	if value, ok := _c.mutation.CollabGeneration(); ok {
 		_spec.SetField(contentdraft.FieldCollabGeneration, field.TypeInt, value)
 		_node.CollabGeneration = value
@@ -921,15 +982,1423 @@ func (_c *ContentDraftCreate) createSpec() (*ContentDraft, *sqlgraph.CreateSpec)
 		_spec.SetField(contentdraft.FieldUpdatedByUserID, field.TypeString, value)
 		_node.UpdatedByUserID = &value
 	}
-	if value, ok := _c.mutation.CreatedAt(); ok {
-		_spec.SetField(contentdraft.FieldCreatedAt, field.TypeTime, value)
-		_node.CreatedAt = value
+	if nodes := _c.mutation.SocialSetIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   contentdraft.SocialSetTable,
+			Columns: []string{contentdraft.SocialSetColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(socialset.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_node.SocialSetID = &nodes[0]
+		_spec.Edges = append(_spec.Edges, edge)
 	}
-	if value, ok := _c.mutation.UpdatedAt(); ok {
-		_spec.SetField(contentdraft.FieldUpdatedAt, field.TypeTime, value)
-		_node.UpdatedAt = value
+	if nodes := _c.mutation.CampaignIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   contentdraft.CampaignTable,
+			Columns: []string{contentdraft.CampaignColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(campaign.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_node.CampaignID = &nodes[0]
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.ReleaseIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   contentdraft.ReleaseTable,
+			Columns: []string{contentdraft.ReleaseColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(release.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_node.ReleaseID = &nodes[0]
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.CampaignPostIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   contentdraft.CampaignPostTable,
+			Columns: []string{contentdraft.CampaignPostColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(campaignpost.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_node.CampaignPostID = &nodes[0]
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.RevisionsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   contentdraft.RevisionsTable,
+			Columns: []string{contentdraft.RevisionsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(contentdraftrevision.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
+	}
+	if nodes := _c.mutation.ScheduledPostsIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.O2M,
+			Inverse: false,
+			Table:   contentdraft.ScheduledPostsTable,
+			Columns: []string{contentdraft.ScheduledPostsColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(scheduledpost.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_spec.Edges = append(_spec.Edges, edge)
 	}
 	return _node, _spec
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.ContentDraft.Create().
+//		SetOrganizationID(v).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.ContentDraftUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *ContentDraftCreate) OnConflict(opts ...sql.ConflictOption) *ContentDraftUpsertOne {
+	_c.conflict = opts
+	return &ContentDraftUpsertOne{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.ContentDraft.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *ContentDraftCreate) OnConflictColumns(columns ...string) *ContentDraftUpsertOne {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &ContentDraftUpsertOne{
+		create: _c,
+	}
+}
+
+type (
+	// ContentDraftUpsertOne is the builder for "upsert"-ing
+	//  one ContentDraft node.
+	ContentDraftUpsertOne struct {
+		create *ContentDraftCreate
+	}
+
+	// ContentDraftUpsert is the "OnConflict" setter.
+	ContentDraftUpsert struct {
+		*sql.UpdateSet
+	}
+)
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *ContentDraftUpsert) SetUpdatedAt(v time.Time) *ContentDraftUpsert {
+	u.Set(contentdraft.FieldUpdatedAt, v)
+	return u
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *ContentDraftUpsert) UpdateUpdatedAt() *ContentDraftUpsert {
+	u.SetExcluded(contentdraft.FieldUpdatedAt)
+	return u
+}
+
+// SetTitle sets the "title" field.
+func (u *ContentDraftUpsert) SetTitle(v string) *ContentDraftUpsert {
+	u.Set(contentdraft.FieldTitle, v)
+	return u
+}
+
+// UpdateTitle sets the "title" field to the value that was provided on create.
+func (u *ContentDraftUpsert) UpdateTitle() *ContentDraftUpsert {
+	u.SetExcluded(contentdraft.FieldTitle)
+	return u
+}
+
+// SetBody sets the "body" field.
+func (u *ContentDraftUpsert) SetBody(v []interface{}) *ContentDraftUpsert {
+	u.Set(contentdraft.FieldBody, v)
+	return u
+}
+
+// UpdateBody sets the "body" field to the value that was provided on create.
+func (u *ContentDraftUpsert) UpdateBody() *ContentDraftUpsert {
+	u.SetExcluded(contentdraft.FieldBody)
+	return u
+}
+
+// SetPlainText sets the "plain_text" field.
+func (u *ContentDraftUpsert) SetPlainText(v string) *ContentDraftUpsert {
+	u.Set(contentdraft.FieldPlainText, v)
+	return u
+}
+
+// UpdatePlainText sets the "plain_text" field to the value that was provided on create.
+func (u *ContentDraftUpsert) UpdatePlainText() *ContentDraftUpsert {
+	u.SetExcluded(contentdraft.FieldPlainText)
+	return u
+}
+
+// SetAssetIds sets the "asset_ids" field.
+func (u *ContentDraftUpsert) SetAssetIds(v []string) *ContentDraftUpsert {
+	u.Set(contentdraft.FieldAssetIds, v)
+	return u
+}
+
+// UpdateAssetIds sets the "asset_ids" field to the value that was provided on create.
+func (u *ContentDraftUpsert) UpdateAssetIds() *ContentDraftUpsert {
+	u.SetExcluded(contentdraft.FieldAssetIds)
+	return u
+}
+
+// SetChannelConnectionIds sets the "channel_connection_ids" field.
+func (u *ContentDraftUpsert) SetChannelConnectionIds(v []string) *ContentDraftUpsert {
+	u.Set(contentdraft.FieldChannelConnectionIds, v)
+	return u
+}
+
+// UpdateChannelConnectionIds sets the "channel_connection_ids" field to the value that was provided on create.
+func (u *ContentDraftUpsert) UpdateChannelConnectionIds() *ContentDraftUpsert {
+	u.SetExcluded(contentdraft.FieldChannelConnectionIds)
+	return u
+}
+
+// SetDiscussions sets the "discussions" field.
+func (u *ContentDraftUpsert) SetDiscussions(v map[string]interface{}) *ContentDraftUpsert {
+	u.Set(contentdraft.FieldDiscussions, v)
+	return u
+}
+
+// UpdateDiscussions sets the "discussions" field to the value that was provided on create.
+func (u *ContentDraftUpsert) UpdateDiscussions() *ContentDraftUpsert {
+	u.SetExcluded(contentdraft.FieldDiscussions)
+	return u
+}
+
+// SetChannelText sets the "channel_text" field.
+func (u *ContentDraftUpsert) SetChannelText(v map[string]string) *ContentDraftUpsert {
+	u.Set(contentdraft.FieldChannelText, v)
+	return u
+}
+
+// UpdateChannelText sets the "channel_text" field to the value that was provided on create.
+func (u *ContentDraftUpsert) UpdateChannelText() *ContentDraftUpsert {
+	u.SetExcluded(contentdraft.FieldChannelText)
+	return u
+}
+
+// SetStatus sets the "status" field.
+func (u *ContentDraftUpsert) SetStatus(v contentdraft.Status) *ContentDraftUpsert {
+	u.Set(contentdraft.FieldStatus, v)
+	return u
+}
+
+// UpdateStatus sets the "status" field to the value that was provided on create.
+func (u *ContentDraftUpsert) UpdateStatus() *ContentDraftUpsert {
+	u.SetExcluded(contentdraft.FieldStatus)
+	return u
+}
+
+// SetReviewStatus sets the "review_status" field.
+func (u *ContentDraftUpsert) SetReviewStatus(v contentdraft.ReviewStatus) *ContentDraftUpsert {
+	u.Set(contentdraft.FieldReviewStatus, v)
+	return u
+}
+
+// UpdateReviewStatus sets the "review_status" field to the value that was provided on create.
+func (u *ContentDraftUpsert) UpdateReviewStatus() *ContentDraftUpsert {
+	u.SetExcluded(contentdraft.FieldReviewStatus)
+	return u
+}
+
+// SetApprovedVersion sets the "approved_version" field.
+func (u *ContentDraftUpsert) SetApprovedVersion(v int) *ContentDraftUpsert {
+	u.Set(contentdraft.FieldApprovedVersion, v)
+	return u
+}
+
+// UpdateApprovedVersion sets the "approved_version" field to the value that was provided on create.
+func (u *ContentDraftUpsert) UpdateApprovedVersion() *ContentDraftUpsert {
+	u.SetExcluded(contentdraft.FieldApprovedVersion)
+	return u
+}
+
+// AddApprovedVersion adds v to the "approved_version" field.
+func (u *ContentDraftUpsert) AddApprovedVersion(v int) *ContentDraftUpsert {
+	u.Add(contentdraft.FieldApprovedVersion, v)
+	return u
+}
+
+// ClearApprovedVersion clears the value of the "approved_version" field.
+func (u *ContentDraftUpsert) ClearApprovedVersion() *ContentDraftUpsert {
+	u.SetNull(contentdraft.FieldApprovedVersion)
+	return u
+}
+
+// SetReviewedByUserID sets the "reviewed_by_user_id" field.
+func (u *ContentDraftUpsert) SetReviewedByUserID(v string) *ContentDraftUpsert {
+	u.Set(contentdraft.FieldReviewedByUserID, v)
+	return u
+}
+
+// UpdateReviewedByUserID sets the "reviewed_by_user_id" field to the value that was provided on create.
+func (u *ContentDraftUpsert) UpdateReviewedByUserID() *ContentDraftUpsert {
+	u.SetExcluded(contentdraft.FieldReviewedByUserID)
+	return u
+}
+
+// ClearReviewedByUserID clears the value of the "reviewed_by_user_id" field.
+func (u *ContentDraftUpsert) ClearReviewedByUserID() *ContentDraftUpsert {
+	u.SetNull(contentdraft.FieldReviewedByUserID)
+	return u
+}
+
+// SetReviewNote sets the "review_note" field.
+func (u *ContentDraftUpsert) SetReviewNote(v string) *ContentDraftUpsert {
+	u.Set(contentdraft.FieldReviewNote, v)
+	return u
+}
+
+// UpdateReviewNote sets the "review_note" field to the value that was provided on create.
+func (u *ContentDraftUpsert) UpdateReviewNote() *ContentDraftUpsert {
+	u.SetExcluded(contentdraft.FieldReviewNote)
+	return u
+}
+
+// ClearReviewNote clears the value of the "review_note" field.
+func (u *ContentDraftUpsert) ClearReviewNote() *ContentDraftUpsert {
+	u.SetNull(contentdraft.FieldReviewNote)
+	return u
+}
+
+// SetShareToken sets the "share_token" field.
+func (u *ContentDraftUpsert) SetShareToken(v string) *ContentDraftUpsert {
+	u.Set(contentdraft.FieldShareToken, v)
+	return u
+}
+
+// UpdateShareToken sets the "share_token" field to the value that was provided on create.
+func (u *ContentDraftUpsert) UpdateShareToken() *ContentDraftUpsert {
+	u.SetExcluded(contentdraft.FieldShareToken)
+	return u
+}
+
+// ClearShareToken clears the value of the "share_token" field.
+func (u *ContentDraftUpsert) ClearShareToken() *ContentDraftUpsert {
+	u.SetNull(contentdraft.FieldShareToken)
+	return u
+}
+
+// SetGuestComments sets the "guest_comments" field.
+func (u *ContentDraftUpsert) SetGuestComments(v []map[string]string) *ContentDraftUpsert {
+	u.Set(contentdraft.FieldGuestComments, v)
+	return u
+}
+
+// UpdateGuestComments sets the "guest_comments" field to the value that was provided on create.
+func (u *ContentDraftUpsert) UpdateGuestComments() *ContentDraftUpsert {
+	u.SetExcluded(contentdraft.FieldGuestComments)
+	return u
+}
+
+// SetCalendarVersion sets the "calendar_version" field.
+func (u *ContentDraftUpsert) SetCalendarVersion(v int) *ContentDraftUpsert {
+	u.Set(contentdraft.FieldCalendarVersion, v)
+	return u
+}
+
+// UpdateCalendarVersion sets the "calendar_version" field to the value that was provided on create.
+func (u *ContentDraftUpsert) UpdateCalendarVersion() *ContentDraftUpsert {
+	u.SetExcluded(contentdraft.FieldCalendarVersion)
+	return u
+}
+
+// AddCalendarVersion adds v to the "calendar_version" field.
+func (u *ContentDraftUpsert) AddCalendarVersion(v int) *ContentDraftUpsert {
+	u.Add(contentdraft.FieldCalendarVersion, v)
+	return u
+}
+
+// SetVersion sets the "version" field.
+func (u *ContentDraftUpsert) SetVersion(v int) *ContentDraftUpsert {
+	u.Set(contentdraft.FieldVersion, v)
+	return u
+}
+
+// UpdateVersion sets the "version" field to the value that was provided on create.
+func (u *ContentDraftUpsert) UpdateVersion() *ContentDraftUpsert {
+	u.SetExcluded(contentdraft.FieldVersion)
+	return u
+}
+
+// AddVersion adds v to the "version" field.
+func (u *ContentDraftUpsert) AddVersion(v int) *ContentDraftUpsert {
+	u.Add(contentdraft.FieldVersion, v)
+	return u
+}
+
+// SetSocialSetID sets the "social_set_id" field.
+func (u *ContentDraftUpsert) SetSocialSetID(v string) *ContentDraftUpsert {
+	u.Set(contentdraft.FieldSocialSetID, v)
+	return u
+}
+
+// UpdateSocialSetID sets the "social_set_id" field to the value that was provided on create.
+func (u *ContentDraftUpsert) UpdateSocialSetID() *ContentDraftUpsert {
+	u.SetExcluded(contentdraft.FieldSocialSetID)
+	return u
+}
+
+// ClearSocialSetID clears the value of the "social_set_id" field.
+func (u *ContentDraftUpsert) ClearSocialSetID() *ContentDraftUpsert {
+	u.SetNull(contentdraft.FieldSocialSetID)
+	return u
+}
+
+// SetPrimaryPlatform sets the "primary_platform" field.
+func (u *ContentDraftUpsert) SetPrimaryPlatform(v string) *ContentDraftUpsert {
+	u.Set(contentdraft.FieldPrimaryPlatform, v)
+	return u
+}
+
+// UpdatePrimaryPlatform sets the "primary_platform" field to the value that was provided on create.
+func (u *ContentDraftUpsert) UpdatePrimaryPlatform() *ContentDraftUpsert {
+	u.SetExcluded(contentdraft.FieldPrimaryPlatform)
+	return u
+}
+
+// ClearPrimaryPlatform clears the value of the "primary_platform" field.
+func (u *ContentDraftUpsert) ClearPrimaryPlatform() *ContentDraftUpsert {
+	u.SetNull(contentdraft.FieldPrimaryPlatform)
+	return u
+}
+
+// SetNaturalPostingTime sets the "natural_posting_time" field.
+func (u *ContentDraftUpsert) SetNaturalPostingTime(v bool) *ContentDraftUpsert {
+	u.Set(contentdraft.FieldNaturalPostingTime, v)
+	return u
+}
+
+// UpdateNaturalPostingTime sets the "natural_posting_time" field to the value that was provided on create.
+func (u *ContentDraftUpsert) UpdateNaturalPostingTime() *ContentDraftUpsert {
+	u.SetExcluded(contentdraft.FieldNaturalPostingTime)
+	return u
+}
+
+// SetProcessVideosOnServer sets the "process_videos_on_server" field.
+func (u *ContentDraftUpsert) SetProcessVideosOnServer(v bool) *ContentDraftUpsert {
+	u.Set(contentdraft.FieldProcessVideosOnServer, v)
+	return u
+}
+
+// UpdateProcessVideosOnServer sets the "process_videos_on_server" field to the value that was provided on create.
+func (u *ContentDraftUpsert) UpdateProcessVideosOnServer() *ContentDraftUpsert {
+	u.SetExcluded(contentdraft.FieldProcessVideosOnServer)
+	return u
+}
+
+// ClearProcessVideosOnServer clears the value of the "process_videos_on_server" field.
+func (u *ContentDraftUpsert) ClearProcessVideosOnServer() *ContentDraftUpsert {
+	u.SetNull(contentdraft.FieldProcessVideosOnServer)
+	return u
+}
+
+// SetEngagement sets the "engagement" field.
+func (u *ContentDraftUpsert) SetEngagement(v schema.Engagement) *ContentDraftUpsert {
+	u.Set(contentdraft.FieldEngagement, v)
+	return u
+}
+
+// UpdateEngagement sets the "engagement" field to the value that was provided on create.
+func (u *ContentDraftUpsert) UpdateEngagement() *ContentDraftUpsert {
+	u.SetExcluded(contentdraft.FieldEngagement)
+	return u
+}
+
+// SetPlannedFor sets the "planned_for" field.
+func (u *ContentDraftUpsert) SetPlannedFor(v time.Time) *ContentDraftUpsert {
+	u.Set(contentdraft.FieldPlannedFor, v)
+	return u
+}
+
+// UpdatePlannedFor sets the "planned_for" field to the value that was provided on create.
+func (u *ContentDraftUpsert) UpdatePlannedFor() *ContentDraftUpsert {
+	u.SetExcluded(contentdraft.FieldPlannedFor)
+	return u
+}
+
+// ClearPlannedFor clears the value of the "planned_for" field.
+func (u *ContentDraftUpsert) ClearPlannedFor() *ContentDraftUpsert {
+	u.SetNull(contentdraft.FieldPlannedFor)
+	return u
+}
+
+// SetTarget sets the "target" field.
+func (u *ContentDraftUpsert) SetTarget(v *draftdoc.Target) *ContentDraftUpsert {
+	u.Set(contentdraft.FieldTarget, v)
+	return u
+}
+
+// UpdateTarget sets the "target" field to the value that was provided on create.
+func (u *ContentDraftUpsert) UpdateTarget() *ContentDraftUpsert {
+	u.SetExcluded(contentdraft.FieldTarget)
+	return u
+}
+
+// ClearTarget clears the value of the "target" field.
+func (u *ContentDraftUpsert) ClearTarget() *ContentDraftUpsert {
+	u.SetNull(contentdraft.FieldTarget)
+	return u
+}
+
+// SetPlatformVersions sets the "platform_versions" field.
+func (u *ContentDraftUpsert) SetPlatformVersions(v draftdoc.PlatformVersions) *ContentDraftUpsert {
+	u.Set(contentdraft.FieldPlatformVersions, v)
+	return u
+}
+
+// UpdatePlatformVersions sets the "platform_versions" field to the value that was provided on create.
+func (u *ContentDraftUpsert) UpdatePlatformVersions() *ContentDraftUpsert {
+	u.SetExcluded(contentdraft.FieldPlatformVersions)
+	return u
+}
+
+// SetArticle sets the "article" field.
+func (u *ContentDraftUpsert) SetArticle(v *draftdoc.Article) *ContentDraftUpsert {
+	u.Set(contentdraft.FieldArticle, v)
+	return u
+}
+
+// UpdateArticle sets the "article" field to the value that was provided on create.
+func (u *ContentDraftUpsert) UpdateArticle() *ContentDraftUpsert {
+	u.SetExcluded(contentdraft.FieldArticle)
+	return u
+}
+
+// ClearArticle clears the value of the "article" field.
+func (u *ContentDraftUpsert) ClearArticle() *ContentDraftUpsert {
+	u.SetNull(contentdraft.FieldArticle)
+	return u
+}
+
+// SetScratchpad sets the "scratchpad" field.
+func (u *ContentDraftUpsert) SetScratchpad(v string) *ContentDraftUpsert {
+	u.Set(contentdraft.FieldScratchpad, v)
+	return u
+}
+
+// UpdateScratchpad sets the "scratchpad" field to the value that was provided on create.
+func (u *ContentDraftUpsert) UpdateScratchpad() *ContentDraftUpsert {
+	u.SetExcluded(contentdraft.FieldScratchpad)
+	return u
+}
+
+// SetSuppressSlackOnPublish sets the "suppress_slack_on_publish" field.
+func (u *ContentDraftUpsert) SetSuppressSlackOnPublish(v bool) *ContentDraftUpsert {
+	u.Set(contentdraft.FieldSuppressSlackOnPublish, v)
+	return u
+}
+
+// UpdateSuppressSlackOnPublish sets the "suppress_slack_on_publish" field to the value that was provided on create.
+func (u *ContentDraftUpsert) UpdateSuppressSlackOnPublish() *ContentDraftUpsert {
+	u.SetExcluded(contentdraft.FieldSuppressSlackOnPublish)
+	return u
+}
+
+// SetTagIds sets the "tag_ids" field.
+func (u *ContentDraftUpsert) SetTagIds(v []string) *ContentDraftUpsert {
+	u.Set(contentdraft.FieldTagIds, v)
+	return u
+}
+
+// UpdateTagIds sets the "tag_ids" field to the value that was provided on create.
+func (u *ContentDraftUpsert) UpdateTagIds() *ContentDraftUpsert {
+	u.SetExcluded(contentdraft.FieldTagIds)
+	return u
+}
+
+// SetPinnedAt sets the "pinned_at" field.
+func (u *ContentDraftUpsert) SetPinnedAt(v time.Time) *ContentDraftUpsert {
+	u.Set(contentdraft.FieldPinnedAt, v)
+	return u
+}
+
+// UpdatePinnedAt sets the "pinned_at" field to the value that was provided on create.
+func (u *ContentDraftUpsert) UpdatePinnedAt() *ContentDraftUpsert {
+	u.SetExcluded(contentdraft.FieldPinnedAt)
+	return u
+}
+
+// ClearPinnedAt clears the value of the "pinned_at" field.
+func (u *ContentDraftUpsert) ClearPinnedAt() *ContentDraftUpsert {
+	u.SetNull(contentdraft.FieldPinnedAt)
+	return u
+}
+
+// SetPlanTimeZone sets the "plan_time_zone" field.
+func (u *ContentDraftUpsert) SetPlanTimeZone(v string) *ContentDraftUpsert {
+	u.Set(contentdraft.FieldPlanTimeZone, v)
+	return u
+}
+
+// UpdatePlanTimeZone sets the "plan_time_zone" field to the value that was provided on create.
+func (u *ContentDraftUpsert) UpdatePlanTimeZone() *ContentDraftUpsert {
+	u.SetExcluded(contentdraft.FieldPlanTimeZone)
+	return u
+}
+
+// ClearPlanTimeZone clears the value of the "plan_time_zone" field.
+func (u *ContentDraftUpsert) ClearPlanTimeZone() *ContentDraftUpsert {
+	u.SetNull(contentdraft.FieldPlanTimeZone)
+	return u
+}
+
+// SetCollabGeneration sets the "collab_generation" field.
+func (u *ContentDraftUpsert) SetCollabGeneration(v int) *ContentDraftUpsert {
+	u.Set(contentdraft.FieldCollabGeneration, v)
+	return u
+}
+
+// UpdateCollabGeneration sets the "collab_generation" field to the value that was provided on create.
+func (u *ContentDraftUpsert) UpdateCollabGeneration() *ContentDraftUpsert {
+	u.SetExcluded(contentdraft.FieldCollabGeneration)
+	return u
+}
+
+// AddCollabGeneration adds v to the "collab_generation" field.
+func (u *ContentDraftUpsert) AddCollabGeneration(v int) *ContentDraftUpsert {
+	u.Add(contentdraft.FieldCollabGeneration, v)
+	return u
+}
+
+// SetCollabState sets the "collab_state" field.
+func (u *ContentDraftUpsert) SetCollabState(v []byte) *ContentDraftUpsert {
+	u.Set(contentdraft.FieldCollabState, v)
+	return u
+}
+
+// UpdateCollabState sets the "collab_state" field to the value that was provided on create.
+func (u *ContentDraftUpsert) UpdateCollabState() *ContentDraftUpsert {
+	u.SetExcluded(contentdraft.FieldCollabState)
+	return u
+}
+
+// ClearCollabState clears the value of the "collab_state" field.
+func (u *ContentDraftUpsert) ClearCollabState() *ContentDraftUpsert {
+	u.SetNull(contentdraft.FieldCollabState)
+	return u
+}
+
+// SetCreatedByUserID sets the "created_by_user_id" field.
+func (u *ContentDraftUpsert) SetCreatedByUserID(v string) *ContentDraftUpsert {
+	u.Set(contentdraft.FieldCreatedByUserID, v)
+	return u
+}
+
+// UpdateCreatedByUserID sets the "created_by_user_id" field to the value that was provided on create.
+func (u *ContentDraftUpsert) UpdateCreatedByUserID() *ContentDraftUpsert {
+	u.SetExcluded(contentdraft.FieldCreatedByUserID)
+	return u
+}
+
+// ClearCreatedByUserID clears the value of the "created_by_user_id" field.
+func (u *ContentDraftUpsert) ClearCreatedByUserID() *ContentDraftUpsert {
+	u.SetNull(contentdraft.FieldCreatedByUserID)
+	return u
+}
+
+// SetUpdatedByUserID sets the "updated_by_user_id" field.
+func (u *ContentDraftUpsert) SetUpdatedByUserID(v string) *ContentDraftUpsert {
+	u.Set(contentdraft.FieldUpdatedByUserID, v)
+	return u
+}
+
+// UpdateUpdatedByUserID sets the "updated_by_user_id" field to the value that was provided on create.
+func (u *ContentDraftUpsert) UpdateUpdatedByUserID() *ContentDraftUpsert {
+	u.SetExcluded(contentdraft.FieldUpdatedByUserID)
+	return u
+}
+
+// ClearUpdatedByUserID clears the value of the "updated_by_user_id" field.
+func (u *ContentDraftUpsert) ClearUpdatedByUserID() *ContentDraftUpsert {
+	u.SetNull(contentdraft.FieldUpdatedByUserID)
+	return u
+}
+
+// UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
+// Using this option is equivalent to using:
+//
+//	client.ContentDraft.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(contentdraft.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *ContentDraftUpsertOne) UpdateNewValues() *ContentDraftUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		if _, exists := u.create.mutation.ID(); exists {
+			s.SetIgnore(contentdraft.FieldID)
+		}
+		if _, exists := u.create.mutation.OrganizationID(); exists {
+			s.SetIgnore(contentdraft.FieldOrganizationID)
+		}
+		if _, exists := u.create.mutation.CreatedAt(); exists {
+			s.SetIgnore(contentdraft.FieldCreatedAt)
+		}
+		if _, exists := u.create.mutation.Kind(); exists {
+			s.SetIgnore(contentdraft.FieldKind)
+		}
+		if _, exists := u.create.mutation.SourceDraftID(); exists {
+			s.SetIgnore(contentdraft.FieldSourceDraftID)
+		}
+		if _, exists := u.create.mutation.SourceVoiceRevisionID(); exists {
+			s.SetIgnore(contentdraft.FieldSourceVoiceRevisionID)
+		}
+		if _, exists := u.create.mutation.CampaignID(); exists {
+			s.SetIgnore(contentdraft.FieldCampaignID)
+		}
+		if _, exists := u.create.mutation.ReleaseID(); exists {
+			s.SetIgnore(contentdraft.FieldReleaseID)
+		}
+		if _, exists := u.create.mutation.CampaignPostID(); exists {
+			s.SetIgnore(contentdraft.FieldCampaignPostID)
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.ContentDraft.Create().
+//	    OnConflict(sql.ResolveWithIgnore()).
+//	    Exec(ctx)
+func (u *ContentDraftUpsertOne) Ignore() *ContentDraftUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *ContentDraftUpsertOne) DoNothing() *ContentDraftUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the ContentDraftCreate.OnConflict
+// documentation for more info.
+func (u *ContentDraftUpsertOne) Update(set func(*ContentDraftUpsert)) *ContentDraftUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&ContentDraftUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *ContentDraftUpsertOne) SetUpdatedAt(v time.Time) *ContentDraftUpsertOne {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *ContentDraftUpsertOne) UpdateUpdatedAt() *ContentDraftUpsertOne {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// SetTitle sets the "title" field.
+func (u *ContentDraftUpsertOne) SetTitle(v string) *ContentDraftUpsertOne {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.SetTitle(v)
+	})
+}
+
+// UpdateTitle sets the "title" field to the value that was provided on create.
+func (u *ContentDraftUpsertOne) UpdateTitle() *ContentDraftUpsertOne {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.UpdateTitle()
+	})
+}
+
+// SetBody sets the "body" field.
+func (u *ContentDraftUpsertOne) SetBody(v []interface{}) *ContentDraftUpsertOne {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.SetBody(v)
+	})
+}
+
+// UpdateBody sets the "body" field to the value that was provided on create.
+func (u *ContentDraftUpsertOne) UpdateBody() *ContentDraftUpsertOne {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.UpdateBody()
+	})
+}
+
+// SetPlainText sets the "plain_text" field.
+func (u *ContentDraftUpsertOne) SetPlainText(v string) *ContentDraftUpsertOne {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.SetPlainText(v)
+	})
+}
+
+// UpdatePlainText sets the "plain_text" field to the value that was provided on create.
+func (u *ContentDraftUpsertOne) UpdatePlainText() *ContentDraftUpsertOne {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.UpdatePlainText()
+	})
+}
+
+// SetAssetIds sets the "asset_ids" field.
+func (u *ContentDraftUpsertOne) SetAssetIds(v []string) *ContentDraftUpsertOne {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.SetAssetIds(v)
+	})
+}
+
+// UpdateAssetIds sets the "asset_ids" field to the value that was provided on create.
+func (u *ContentDraftUpsertOne) UpdateAssetIds() *ContentDraftUpsertOne {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.UpdateAssetIds()
+	})
+}
+
+// SetChannelConnectionIds sets the "channel_connection_ids" field.
+func (u *ContentDraftUpsertOne) SetChannelConnectionIds(v []string) *ContentDraftUpsertOne {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.SetChannelConnectionIds(v)
+	})
+}
+
+// UpdateChannelConnectionIds sets the "channel_connection_ids" field to the value that was provided on create.
+func (u *ContentDraftUpsertOne) UpdateChannelConnectionIds() *ContentDraftUpsertOne {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.UpdateChannelConnectionIds()
+	})
+}
+
+// SetDiscussions sets the "discussions" field.
+func (u *ContentDraftUpsertOne) SetDiscussions(v map[string]interface{}) *ContentDraftUpsertOne {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.SetDiscussions(v)
+	})
+}
+
+// UpdateDiscussions sets the "discussions" field to the value that was provided on create.
+func (u *ContentDraftUpsertOne) UpdateDiscussions() *ContentDraftUpsertOne {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.UpdateDiscussions()
+	})
+}
+
+// SetChannelText sets the "channel_text" field.
+func (u *ContentDraftUpsertOne) SetChannelText(v map[string]string) *ContentDraftUpsertOne {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.SetChannelText(v)
+	})
+}
+
+// UpdateChannelText sets the "channel_text" field to the value that was provided on create.
+func (u *ContentDraftUpsertOne) UpdateChannelText() *ContentDraftUpsertOne {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.UpdateChannelText()
+	})
+}
+
+// SetStatus sets the "status" field.
+func (u *ContentDraftUpsertOne) SetStatus(v contentdraft.Status) *ContentDraftUpsertOne {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.SetStatus(v)
+	})
+}
+
+// UpdateStatus sets the "status" field to the value that was provided on create.
+func (u *ContentDraftUpsertOne) UpdateStatus() *ContentDraftUpsertOne {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.UpdateStatus()
+	})
+}
+
+// SetReviewStatus sets the "review_status" field.
+func (u *ContentDraftUpsertOne) SetReviewStatus(v contentdraft.ReviewStatus) *ContentDraftUpsertOne {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.SetReviewStatus(v)
+	})
+}
+
+// UpdateReviewStatus sets the "review_status" field to the value that was provided on create.
+func (u *ContentDraftUpsertOne) UpdateReviewStatus() *ContentDraftUpsertOne {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.UpdateReviewStatus()
+	})
+}
+
+// SetApprovedVersion sets the "approved_version" field.
+func (u *ContentDraftUpsertOne) SetApprovedVersion(v int) *ContentDraftUpsertOne {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.SetApprovedVersion(v)
+	})
+}
+
+// AddApprovedVersion adds v to the "approved_version" field.
+func (u *ContentDraftUpsertOne) AddApprovedVersion(v int) *ContentDraftUpsertOne {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.AddApprovedVersion(v)
+	})
+}
+
+// UpdateApprovedVersion sets the "approved_version" field to the value that was provided on create.
+func (u *ContentDraftUpsertOne) UpdateApprovedVersion() *ContentDraftUpsertOne {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.UpdateApprovedVersion()
+	})
+}
+
+// ClearApprovedVersion clears the value of the "approved_version" field.
+func (u *ContentDraftUpsertOne) ClearApprovedVersion() *ContentDraftUpsertOne {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.ClearApprovedVersion()
+	})
+}
+
+// SetReviewedByUserID sets the "reviewed_by_user_id" field.
+func (u *ContentDraftUpsertOne) SetReviewedByUserID(v string) *ContentDraftUpsertOne {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.SetReviewedByUserID(v)
+	})
+}
+
+// UpdateReviewedByUserID sets the "reviewed_by_user_id" field to the value that was provided on create.
+func (u *ContentDraftUpsertOne) UpdateReviewedByUserID() *ContentDraftUpsertOne {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.UpdateReviewedByUserID()
+	})
+}
+
+// ClearReviewedByUserID clears the value of the "reviewed_by_user_id" field.
+func (u *ContentDraftUpsertOne) ClearReviewedByUserID() *ContentDraftUpsertOne {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.ClearReviewedByUserID()
+	})
+}
+
+// SetReviewNote sets the "review_note" field.
+func (u *ContentDraftUpsertOne) SetReviewNote(v string) *ContentDraftUpsertOne {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.SetReviewNote(v)
+	})
+}
+
+// UpdateReviewNote sets the "review_note" field to the value that was provided on create.
+func (u *ContentDraftUpsertOne) UpdateReviewNote() *ContentDraftUpsertOne {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.UpdateReviewNote()
+	})
+}
+
+// ClearReviewNote clears the value of the "review_note" field.
+func (u *ContentDraftUpsertOne) ClearReviewNote() *ContentDraftUpsertOne {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.ClearReviewNote()
+	})
+}
+
+// SetShareToken sets the "share_token" field.
+func (u *ContentDraftUpsertOne) SetShareToken(v string) *ContentDraftUpsertOne {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.SetShareToken(v)
+	})
+}
+
+// UpdateShareToken sets the "share_token" field to the value that was provided on create.
+func (u *ContentDraftUpsertOne) UpdateShareToken() *ContentDraftUpsertOne {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.UpdateShareToken()
+	})
+}
+
+// ClearShareToken clears the value of the "share_token" field.
+func (u *ContentDraftUpsertOne) ClearShareToken() *ContentDraftUpsertOne {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.ClearShareToken()
+	})
+}
+
+// SetGuestComments sets the "guest_comments" field.
+func (u *ContentDraftUpsertOne) SetGuestComments(v []map[string]string) *ContentDraftUpsertOne {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.SetGuestComments(v)
+	})
+}
+
+// UpdateGuestComments sets the "guest_comments" field to the value that was provided on create.
+func (u *ContentDraftUpsertOne) UpdateGuestComments() *ContentDraftUpsertOne {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.UpdateGuestComments()
+	})
+}
+
+// SetCalendarVersion sets the "calendar_version" field.
+func (u *ContentDraftUpsertOne) SetCalendarVersion(v int) *ContentDraftUpsertOne {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.SetCalendarVersion(v)
+	})
+}
+
+// AddCalendarVersion adds v to the "calendar_version" field.
+func (u *ContentDraftUpsertOne) AddCalendarVersion(v int) *ContentDraftUpsertOne {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.AddCalendarVersion(v)
+	})
+}
+
+// UpdateCalendarVersion sets the "calendar_version" field to the value that was provided on create.
+func (u *ContentDraftUpsertOne) UpdateCalendarVersion() *ContentDraftUpsertOne {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.UpdateCalendarVersion()
+	})
+}
+
+// SetVersion sets the "version" field.
+func (u *ContentDraftUpsertOne) SetVersion(v int) *ContentDraftUpsertOne {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.SetVersion(v)
+	})
+}
+
+// AddVersion adds v to the "version" field.
+func (u *ContentDraftUpsertOne) AddVersion(v int) *ContentDraftUpsertOne {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.AddVersion(v)
+	})
+}
+
+// UpdateVersion sets the "version" field to the value that was provided on create.
+func (u *ContentDraftUpsertOne) UpdateVersion() *ContentDraftUpsertOne {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.UpdateVersion()
+	})
+}
+
+// SetSocialSetID sets the "social_set_id" field.
+func (u *ContentDraftUpsertOne) SetSocialSetID(v string) *ContentDraftUpsertOne {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.SetSocialSetID(v)
+	})
+}
+
+// UpdateSocialSetID sets the "social_set_id" field to the value that was provided on create.
+func (u *ContentDraftUpsertOne) UpdateSocialSetID() *ContentDraftUpsertOne {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.UpdateSocialSetID()
+	})
+}
+
+// ClearSocialSetID clears the value of the "social_set_id" field.
+func (u *ContentDraftUpsertOne) ClearSocialSetID() *ContentDraftUpsertOne {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.ClearSocialSetID()
+	})
+}
+
+// SetPrimaryPlatform sets the "primary_platform" field.
+func (u *ContentDraftUpsertOne) SetPrimaryPlatform(v string) *ContentDraftUpsertOne {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.SetPrimaryPlatform(v)
+	})
+}
+
+// UpdatePrimaryPlatform sets the "primary_platform" field to the value that was provided on create.
+func (u *ContentDraftUpsertOne) UpdatePrimaryPlatform() *ContentDraftUpsertOne {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.UpdatePrimaryPlatform()
+	})
+}
+
+// ClearPrimaryPlatform clears the value of the "primary_platform" field.
+func (u *ContentDraftUpsertOne) ClearPrimaryPlatform() *ContentDraftUpsertOne {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.ClearPrimaryPlatform()
+	})
+}
+
+// SetNaturalPostingTime sets the "natural_posting_time" field.
+func (u *ContentDraftUpsertOne) SetNaturalPostingTime(v bool) *ContentDraftUpsertOne {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.SetNaturalPostingTime(v)
+	})
+}
+
+// UpdateNaturalPostingTime sets the "natural_posting_time" field to the value that was provided on create.
+func (u *ContentDraftUpsertOne) UpdateNaturalPostingTime() *ContentDraftUpsertOne {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.UpdateNaturalPostingTime()
+	})
+}
+
+// SetProcessVideosOnServer sets the "process_videos_on_server" field.
+func (u *ContentDraftUpsertOne) SetProcessVideosOnServer(v bool) *ContentDraftUpsertOne {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.SetProcessVideosOnServer(v)
+	})
+}
+
+// UpdateProcessVideosOnServer sets the "process_videos_on_server" field to the value that was provided on create.
+func (u *ContentDraftUpsertOne) UpdateProcessVideosOnServer() *ContentDraftUpsertOne {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.UpdateProcessVideosOnServer()
+	})
+}
+
+// ClearProcessVideosOnServer clears the value of the "process_videos_on_server" field.
+func (u *ContentDraftUpsertOne) ClearProcessVideosOnServer() *ContentDraftUpsertOne {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.ClearProcessVideosOnServer()
+	})
+}
+
+// SetEngagement sets the "engagement" field.
+func (u *ContentDraftUpsertOne) SetEngagement(v schema.Engagement) *ContentDraftUpsertOne {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.SetEngagement(v)
+	})
+}
+
+// UpdateEngagement sets the "engagement" field to the value that was provided on create.
+func (u *ContentDraftUpsertOne) UpdateEngagement() *ContentDraftUpsertOne {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.UpdateEngagement()
+	})
+}
+
+// SetPlannedFor sets the "planned_for" field.
+func (u *ContentDraftUpsertOne) SetPlannedFor(v time.Time) *ContentDraftUpsertOne {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.SetPlannedFor(v)
+	})
+}
+
+// UpdatePlannedFor sets the "planned_for" field to the value that was provided on create.
+func (u *ContentDraftUpsertOne) UpdatePlannedFor() *ContentDraftUpsertOne {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.UpdatePlannedFor()
+	})
+}
+
+// ClearPlannedFor clears the value of the "planned_for" field.
+func (u *ContentDraftUpsertOne) ClearPlannedFor() *ContentDraftUpsertOne {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.ClearPlannedFor()
+	})
+}
+
+// SetTarget sets the "target" field.
+func (u *ContentDraftUpsertOne) SetTarget(v *draftdoc.Target) *ContentDraftUpsertOne {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.SetTarget(v)
+	})
+}
+
+// UpdateTarget sets the "target" field to the value that was provided on create.
+func (u *ContentDraftUpsertOne) UpdateTarget() *ContentDraftUpsertOne {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.UpdateTarget()
+	})
+}
+
+// ClearTarget clears the value of the "target" field.
+func (u *ContentDraftUpsertOne) ClearTarget() *ContentDraftUpsertOne {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.ClearTarget()
+	})
+}
+
+// SetPlatformVersions sets the "platform_versions" field.
+func (u *ContentDraftUpsertOne) SetPlatformVersions(v draftdoc.PlatformVersions) *ContentDraftUpsertOne {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.SetPlatformVersions(v)
+	})
+}
+
+// UpdatePlatformVersions sets the "platform_versions" field to the value that was provided on create.
+func (u *ContentDraftUpsertOne) UpdatePlatformVersions() *ContentDraftUpsertOne {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.UpdatePlatformVersions()
+	})
+}
+
+// SetArticle sets the "article" field.
+func (u *ContentDraftUpsertOne) SetArticle(v *draftdoc.Article) *ContentDraftUpsertOne {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.SetArticle(v)
+	})
+}
+
+// UpdateArticle sets the "article" field to the value that was provided on create.
+func (u *ContentDraftUpsertOne) UpdateArticle() *ContentDraftUpsertOne {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.UpdateArticle()
+	})
+}
+
+// ClearArticle clears the value of the "article" field.
+func (u *ContentDraftUpsertOne) ClearArticle() *ContentDraftUpsertOne {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.ClearArticle()
+	})
+}
+
+// SetScratchpad sets the "scratchpad" field.
+func (u *ContentDraftUpsertOne) SetScratchpad(v string) *ContentDraftUpsertOne {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.SetScratchpad(v)
+	})
+}
+
+// UpdateScratchpad sets the "scratchpad" field to the value that was provided on create.
+func (u *ContentDraftUpsertOne) UpdateScratchpad() *ContentDraftUpsertOne {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.UpdateScratchpad()
+	})
+}
+
+// SetSuppressSlackOnPublish sets the "suppress_slack_on_publish" field.
+func (u *ContentDraftUpsertOne) SetSuppressSlackOnPublish(v bool) *ContentDraftUpsertOne {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.SetSuppressSlackOnPublish(v)
+	})
+}
+
+// UpdateSuppressSlackOnPublish sets the "suppress_slack_on_publish" field to the value that was provided on create.
+func (u *ContentDraftUpsertOne) UpdateSuppressSlackOnPublish() *ContentDraftUpsertOne {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.UpdateSuppressSlackOnPublish()
+	})
+}
+
+// SetTagIds sets the "tag_ids" field.
+func (u *ContentDraftUpsertOne) SetTagIds(v []string) *ContentDraftUpsertOne {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.SetTagIds(v)
+	})
+}
+
+// UpdateTagIds sets the "tag_ids" field to the value that was provided on create.
+func (u *ContentDraftUpsertOne) UpdateTagIds() *ContentDraftUpsertOne {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.UpdateTagIds()
+	})
+}
+
+// SetPinnedAt sets the "pinned_at" field.
+func (u *ContentDraftUpsertOne) SetPinnedAt(v time.Time) *ContentDraftUpsertOne {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.SetPinnedAt(v)
+	})
+}
+
+// UpdatePinnedAt sets the "pinned_at" field to the value that was provided on create.
+func (u *ContentDraftUpsertOne) UpdatePinnedAt() *ContentDraftUpsertOne {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.UpdatePinnedAt()
+	})
+}
+
+// ClearPinnedAt clears the value of the "pinned_at" field.
+func (u *ContentDraftUpsertOne) ClearPinnedAt() *ContentDraftUpsertOne {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.ClearPinnedAt()
+	})
+}
+
+// SetPlanTimeZone sets the "plan_time_zone" field.
+func (u *ContentDraftUpsertOne) SetPlanTimeZone(v string) *ContentDraftUpsertOne {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.SetPlanTimeZone(v)
+	})
+}
+
+// UpdatePlanTimeZone sets the "plan_time_zone" field to the value that was provided on create.
+func (u *ContentDraftUpsertOne) UpdatePlanTimeZone() *ContentDraftUpsertOne {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.UpdatePlanTimeZone()
+	})
+}
+
+// ClearPlanTimeZone clears the value of the "plan_time_zone" field.
+func (u *ContentDraftUpsertOne) ClearPlanTimeZone() *ContentDraftUpsertOne {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.ClearPlanTimeZone()
+	})
+}
+
+// SetCollabGeneration sets the "collab_generation" field.
+func (u *ContentDraftUpsertOne) SetCollabGeneration(v int) *ContentDraftUpsertOne {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.SetCollabGeneration(v)
+	})
+}
+
+// AddCollabGeneration adds v to the "collab_generation" field.
+func (u *ContentDraftUpsertOne) AddCollabGeneration(v int) *ContentDraftUpsertOne {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.AddCollabGeneration(v)
+	})
+}
+
+// UpdateCollabGeneration sets the "collab_generation" field to the value that was provided on create.
+func (u *ContentDraftUpsertOne) UpdateCollabGeneration() *ContentDraftUpsertOne {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.UpdateCollabGeneration()
+	})
+}
+
+// SetCollabState sets the "collab_state" field.
+func (u *ContentDraftUpsertOne) SetCollabState(v []byte) *ContentDraftUpsertOne {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.SetCollabState(v)
+	})
+}
+
+// UpdateCollabState sets the "collab_state" field to the value that was provided on create.
+func (u *ContentDraftUpsertOne) UpdateCollabState() *ContentDraftUpsertOne {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.UpdateCollabState()
+	})
+}
+
+// ClearCollabState clears the value of the "collab_state" field.
+func (u *ContentDraftUpsertOne) ClearCollabState() *ContentDraftUpsertOne {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.ClearCollabState()
+	})
+}
+
+// SetCreatedByUserID sets the "created_by_user_id" field.
+func (u *ContentDraftUpsertOne) SetCreatedByUserID(v string) *ContentDraftUpsertOne {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.SetCreatedByUserID(v)
+	})
+}
+
+// UpdateCreatedByUserID sets the "created_by_user_id" field to the value that was provided on create.
+func (u *ContentDraftUpsertOne) UpdateCreatedByUserID() *ContentDraftUpsertOne {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.UpdateCreatedByUserID()
+	})
+}
+
+// ClearCreatedByUserID clears the value of the "created_by_user_id" field.
+func (u *ContentDraftUpsertOne) ClearCreatedByUserID() *ContentDraftUpsertOne {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.ClearCreatedByUserID()
+	})
+}
+
+// SetUpdatedByUserID sets the "updated_by_user_id" field.
+func (u *ContentDraftUpsertOne) SetUpdatedByUserID(v string) *ContentDraftUpsertOne {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.SetUpdatedByUserID(v)
+	})
+}
+
+// UpdateUpdatedByUserID sets the "updated_by_user_id" field to the value that was provided on create.
+func (u *ContentDraftUpsertOne) UpdateUpdatedByUserID() *ContentDraftUpsertOne {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.UpdateUpdatedByUserID()
+	})
+}
+
+// ClearUpdatedByUserID clears the value of the "updated_by_user_id" field.
+func (u *ContentDraftUpsertOne) ClearUpdatedByUserID() *ContentDraftUpsertOne {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.ClearUpdatedByUserID()
+	})
+}
+
+// Exec executes the query.
+func (u *ContentDraftUpsertOne) Exec(ctx context.Context) error {
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for ContentDraftCreate.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *ContentDraftUpsertOne) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// Exec executes the UPSERT query and returns the inserted/updated ID.
+func (u *ContentDraftUpsertOne) ID(ctx context.Context) (id string, err error) {
+	if u.create.driver.Dialect() == dialect.MySQL {
+		// In case of "ON CONFLICT", there is no way to get back non-numeric ID
+		// fields from the database since MySQL does not support the RETURNING clause.
+		return id, errors.New("ent: ContentDraftUpsertOne.ID is not supported by MySQL driver. Use ContentDraftUpsertOne.Exec instead")
+	}
+	node, err := u.create.Save(ctx)
+	if err != nil {
+		return id, err
+	}
+	return node.ID, nil
+}
+
+// IDX is like ID, but panics if an error occurs.
+func (u *ContentDraftUpsertOne) IDX(ctx context.Context) string {
+	id, err := u.ID(ctx)
+	if err != nil {
+		panic(err)
+	}
+	return id
 }
 
 // ContentDraftCreateBulk is the builder for creating many ContentDraft entities in bulk.
@@ -937,6 +2406,7 @@ type ContentDraftCreateBulk struct {
 	config
 	err      error
 	builders []*ContentDraftCreate
+	conflict []sql.ConflictOption
 }
 
 // Save creates the ContentDraft entities in the database.
@@ -966,6 +2436,7 @@ func (_c *ContentDraftCreateBulk) Save(ctx context.Context) ([]*ContentDraft, er
 					_, err = mutators[i+1].Mutate(root, _c.builders[i+1].mutation)
 				} else {
 					spec := &sqlgraph.BatchCreateSpec{Nodes: specs}
+					spec.OnConflict = _c.conflict
 					// Invoke the actual operation on the latest mutation in the chain.
 					if err = sqlgraph.BatchCreate(ctx, _c.driver, spec); err != nil {
 						if sqlgraph.IsConstraintError(err) {
@@ -1012,6 +2483,767 @@ func (_c *ContentDraftCreateBulk) Exec(ctx context.Context) error {
 // ExecX is like Exec, but panics if an error occurs.
 func (_c *ContentDraftCreateBulk) ExecX(ctx context.Context) {
 	if err := _c.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.ContentDraft.CreateBulk(builders...).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.ContentDraftUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *ContentDraftCreateBulk) OnConflict(opts ...sql.ConflictOption) *ContentDraftUpsertBulk {
+	_c.conflict = opts
+	return &ContentDraftUpsertBulk{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.ContentDraft.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *ContentDraftCreateBulk) OnConflictColumns(columns ...string) *ContentDraftUpsertBulk {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &ContentDraftUpsertBulk{
+		create: _c,
+	}
+}
+
+// ContentDraftUpsertBulk is the builder for "upsert"-ing
+// a bulk of ContentDraft nodes.
+type ContentDraftUpsertBulk struct {
+	create *ContentDraftCreateBulk
+}
+
+// UpdateNewValues updates the mutable fields using the new values that
+// were set on create. Using this option is equivalent to using:
+//
+//	client.ContentDraft.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(contentdraft.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *ContentDraftUpsertBulk) UpdateNewValues() *ContentDraftUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		for _, b := range u.create.builders {
+			if _, exists := b.mutation.ID(); exists {
+				s.SetIgnore(contentdraft.FieldID)
+			}
+			if _, exists := b.mutation.OrganizationID(); exists {
+				s.SetIgnore(contentdraft.FieldOrganizationID)
+			}
+			if _, exists := b.mutation.CreatedAt(); exists {
+				s.SetIgnore(contentdraft.FieldCreatedAt)
+			}
+			if _, exists := b.mutation.Kind(); exists {
+				s.SetIgnore(contentdraft.FieldKind)
+			}
+			if _, exists := b.mutation.SourceDraftID(); exists {
+				s.SetIgnore(contentdraft.FieldSourceDraftID)
+			}
+			if _, exists := b.mutation.SourceVoiceRevisionID(); exists {
+				s.SetIgnore(contentdraft.FieldSourceVoiceRevisionID)
+			}
+			if _, exists := b.mutation.CampaignID(); exists {
+				s.SetIgnore(contentdraft.FieldCampaignID)
+			}
+			if _, exists := b.mutation.ReleaseID(); exists {
+				s.SetIgnore(contentdraft.FieldReleaseID)
+			}
+			if _, exists := b.mutation.CampaignPostID(); exists {
+				s.SetIgnore(contentdraft.FieldCampaignPostID)
+			}
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.ContentDraft.Create().
+//		OnConflict(sql.ResolveWithIgnore()).
+//		Exec(ctx)
+func (u *ContentDraftUpsertBulk) Ignore() *ContentDraftUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *ContentDraftUpsertBulk) DoNothing() *ContentDraftUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the ContentDraftCreateBulk.OnConflict
+// documentation for more info.
+func (u *ContentDraftUpsertBulk) Update(set func(*ContentDraftUpsert)) *ContentDraftUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&ContentDraftUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *ContentDraftUpsertBulk) SetUpdatedAt(v time.Time) *ContentDraftUpsertBulk {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *ContentDraftUpsertBulk) UpdateUpdatedAt() *ContentDraftUpsertBulk {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// SetTitle sets the "title" field.
+func (u *ContentDraftUpsertBulk) SetTitle(v string) *ContentDraftUpsertBulk {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.SetTitle(v)
+	})
+}
+
+// UpdateTitle sets the "title" field to the value that was provided on create.
+func (u *ContentDraftUpsertBulk) UpdateTitle() *ContentDraftUpsertBulk {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.UpdateTitle()
+	})
+}
+
+// SetBody sets the "body" field.
+func (u *ContentDraftUpsertBulk) SetBody(v []interface{}) *ContentDraftUpsertBulk {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.SetBody(v)
+	})
+}
+
+// UpdateBody sets the "body" field to the value that was provided on create.
+func (u *ContentDraftUpsertBulk) UpdateBody() *ContentDraftUpsertBulk {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.UpdateBody()
+	})
+}
+
+// SetPlainText sets the "plain_text" field.
+func (u *ContentDraftUpsertBulk) SetPlainText(v string) *ContentDraftUpsertBulk {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.SetPlainText(v)
+	})
+}
+
+// UpdatePlainText sets the "plain_text" field to the value that was provided on create.
+func (u *ContentDraftUpsertBulk) UpdatePlainText() *ContentDraftUpsertBulk {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.UpdatePlainText()
+	})
+}
+
+// SetAssetIds sets the "asset_ids" field.
+func (u *ContentDraftUpsertBulk) SetAssetIds(v []string) *ContentDraftUpsertBulk {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.SetAssetIds(v)
+	})
+}
+
+// UpdateAssetIds sets the "asset_ids" field to the value that was provided on create.
+func (u *ContentDraftUpsertBulk) UpdateAssetIds() *ContentDraftUpsertBulk {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.UpdateAssetIds()
+	})
+}
+
+// SetChannelConnectionIds sets the "channel_connection_ids" field.
+func (u *ContentDraftUpsertBulk) SetChannelConnectionIds(v []string) *ContentDraftUpsertBulk {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.SetChannelConnectionIds(v)
+	})
+}
+
+// UpdateChannelConnectionIds sets the "channel_connection_ids" field to the value that was provided on create.
+func (u *ContentDraftUpsertBulk) UpdateChannelConnectionIds() *ContentDraftUpsertBulk {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.UpdateChannelConnectionIds()
+	})
+}
+
+// SetDiscussions sets the "discussions" field.
+func (u *ContentDraftUpsertBulk) SetDiscussions(v map[string]interface{}) *ContentDraftUpsertBulk {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.SetDiscussions(v)
+	})
+}
+
+// UpdateDiscussions sets the "discussions" field to the value that was provided on create.
+func (u *ContentDraftUpsertBulk) UpdateDiscussions() *ContentDraftUpsertBulk {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.UpdateDiscussions()
+	})
+}
+
+// SetChannelText sets the "channel_text" field.
+func (u *ContentDraftUpsertBulk) SetChannelText(v map[string]string) *ContentDraftUpsertBulk {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.SetChannelText(v)
+	})
+}
+
+// UpdateChannelText sets the "channel_text" field to the value that was provided on create.
+func (u *ContentDraftUpsertBulk) UpdateChannelText() *ContentDraftUpsertBulk {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.UpdateChannelText()
+	})
+}
+
+// SetStatus sets the "status" field.
+func (u *ContentDraftUpsertBulk) SetStatus(v contentdraft.Status) *ContentDraftUpsertBulk {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.SetStatus(v)
+	})
+}
+
+// UpdateStatus sets the "status" field to the value that was provided on create.
+func (u *ContentDraftUpsertBulk) UpdateStatus() *ContentDraftUpsertBulk {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.UpdateStatus()
+	})
+}
+
+// SetReviewStatus sets the "review_status" field.
+func (u *ContentDraftUpsertBulk) SetReviewStatus(v contentdraft.ReviewStatus) *ContentDraftUpsertBulk {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.SetReviewStatus(v)
+	})
+}
+
+// UpdateReviewStatus sets the "review_status" field to the value that was provided on create.
+func (u *ContentDraftUpsertBulk) UpdateReviewStatus() *ContentDraftUpsertBulk {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.UpdateReviewStatus()
+	})
+}
+
+// SetApprovedVersion sets the "approved_version" field.
+func (u *ContentDraftUpsertBulk) SetApprovedVersion(v int) *ContentDraftUpsertBulk {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.SetApprovedVersion(v)
+	})
+}
+
+// AddApprovedVersion adds v to the "approved_version" field.
+func (u *ContentDraftUpsertBulk) AddApprovedVersion(v int) *ContentDraftUpsertBulk {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.AddApprovedVersion(v)
+	})
+}
+
+// UpdateApprovedVersion sets the "approved_version" field to the value that was provided on create.
+func (u *ContentDraftUpsertBulk) UpdateApprovedVersion() *ContentDraftUpsertBulk {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.UpdateApprovedVersion()
+	})
+}
+
+// ClearApprovedVersion clears the value of the "approved_version" field.
+func (u *ContentDraftUpsertBulk) ClearApprovedVersion() *ContentDraftUpsertBulk {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.ClearApprovedVersion()
+	})
+}
+
+// SetReviewedByUserID sets the "reviewed_by_user_id" field.
+func (u *ContentDraftUpsertBulk) SetReviewedByUserID(v string) *ContentDraftUpsertBulk {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.SetReviewedByUserID(v)
+	})
+}
+
+// UpdateReviewedByUserID sets the "reviewed_by_user_id" field to the value that was provided on create.
+func (u *ContentDraftUpsertBulk) UpdateReviewedByUserID() *ContentDraftUpsertBulk {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.UpdateReviewedByUserID()
+	})
+}
+
+// ClearReviewedByUserID clears the value of the "reviewed_by_user_id" field.
+func (u *ContentDraftUpsertBulk) ClearReviewedByUserID() *ContentDraftUpsertBulk {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.ClearReviewedByUserID()
+	})
+}
+
+// SetReviewNote sets the "review_note" field.
+func (u *ContentDraftUpsertBulk) SetReviewNote(v string) *ContentDraftUpsertBulk {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.SetReviewNote(v)
+	})
+}
+
+// UpdateReviewNote sets the "review_note" field to the value that was provided on create.
+func (u *ContentDraftUpsertBulk) UpdateReviewNote() *ContentDraftUpsertBulk {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.UpdateReviewNote()
+	})
+}
+
+// ClearReviewNote clears the value of the "review_note" field.
+func (u *ContentDraftUpsertBulk) ClearReviewNote() *ContentDraftUpsertBulk {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.ClearReviewNote()
+	})
+}
+
+// SetShareToken sets the "share_token" field.
+func (u *ContentDraftUpsertBulk) SetShareToken(v string) *ContentDraftUpsertBulk {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.SetShareToken(v)
+	})
+}
+
+// UpdateShareToken sets the "share_token" field to the value that was provided on create.
+func (u *ContentDraftUpsertBulk) UpdateShareToken() *ContentDraftUpsertBulk {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.UpdateShareToken()
+	})
+}
+
+// ClearShareToken clears the value of the "share_token" field.
+func (u *ContentDraftUpsertBulk) ClearShareToken() *ContentDraftUpsertBulk {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.ClearShareToken()
+	})
+}
+
+// SetGuestComments sets the "guest_comments" field.
+func (u *ContentDraftUpsertBulk) SetGuestComments(v []map[string]string) *ContentDraftUpsertBulk {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.SetGuestComments(v)
+	})
+}
+
+// UpdateGuestComments sets the "guest_comments" field to the value that was provided on create.
+func (u *ContentDraftUpsertBulk) UpdateGuestComments() *ContentDraftUpsertBulk {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.UpdateGuestComments()
+	})
+}
+
+// SetCalendarVersion sets the "calendar_version" field.
+func (u *ContentDraftUpsertBulk) SetCalendarVersion(v int) *ContentDraftUpsertBulk {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.SetCalendarVersion(v)
+	})
+}
+
+// AddCalendarVersion adds v to the "calendar_version" field.
+func (u *ContentDraftUpsertBulk) AddCalendarVersion(v int) *ContentDraftUpsertBulk {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.AddCalendarVersion(v)
+	})
+}
+
+// UpdateCalendarVersion sets the "calendar_version" field to the value that was provided on create.
+func (u *ContentDraftUpsertBulk) UpdateCalendarVersion() *ContentDraftUpsertBulk {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.UpdateCalendarVersion()
+	})
+}
+
+// SetVersion sets the "version" field.
+func (u *ContentDraftUpsertBulk) SetVersion(v int) *ContentDraftUpsertBulk {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.SetVersion(v)
+	})
+}
+
+// AddVersion adds v to the "version" field.
+func (u *ContentDraftUpsertBulk) AddVersion(v int) *ContentDraftUpsertBulk {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.AddVersion(v)
+	})
+}
+
+// UpdateVersion sets the "version" field to the value that was provided on create.
+func (u *ContentDraftUpsertBulk) UpdateVersion() *ContentDraftUpsertBulk {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.UpdateVersion()
+	})
+}
+
+// SetSocialSetID sets the "social_set_id" field.
+func (u *ContentDraftUpsertBulk) SetSocialSetID(v string) *ContentDraftUpsertBulk {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.SetSocialSetID(v)
+	})
+}
+
+// UpdateSocialSetID sets the "social_set_id" field to the value that was provided on create.
+func (u *ContentDraftUpsertBulk) UpdateSocialSetID() *ContentDraftUpsertBulk {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.UpdateSocialSetID()
+	})
+}
+
+// ClearSocialSetID clears the value of the "social_set_id" field.
+func (u *ContentDraftUpsertBulk) ClearSocialSetID() *ContentDraftUpsertBulk {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.ClearSocialSetID()
+	})
+}
+
+// SetPrimaryPlatform sets the "primary_platform" field.
+func (u *ContentDraftUpsertBulk) SetPrimaryPlatform(v string) *ContentDraftUpsertBulk {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.SetPrimaryPlatform(v)
+	})
+}
+
+// UpdatePrimaryPlatform sets the "primary_platform" field to the value that was provided on create.
+func (u *ContentDraftUpsertBulk) UpdatePrimaryPlatform() *ContentDraftUpsertBulk {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.UpdatePrimaryPlatform()
+	})
+}
+
+// ClearPrimaryPlatform clears the value of the "primary_platform" field.
+func (u *ContentDraftUpsertBulk) ClearPrimaryPlatform() *ContentDraftUpsertBulk {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.ClearPrimaryPlatform()
+	})
+}
+
+// SetNaturalPostingTime sets the "natural_posting_time" field.
+func (u *ContentDraftUpsertBulk) SetNaturalPostingTime(v bool) *ContentDraftUpsertBulk {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.SetNaturalPostingTime(v)
+	})
+}
+
+// UpdateNaturalPostingTime sets the "natural_posting_time" field to the value that was provided on create.
+func (u *ContentDraftUpsertBulk) UpdateNaturalPostingTime() *ContentDraftUpsertBulk {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.UpdateNaturalPostingTime()
+	})
+}
+
+// SetProcessVideosOnServer sets the "process_videos_on_server" field.
+func (u *ContentDraftUpsertBulk) SetProcessVideosOnServer(v bool) *ContentDraftUpsertBulk {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.SetProcessVideosOnServer(v)
+	})
+}
+
+// UpdateProcessVideosOnServer sets the "process_videos_on_server" field to the value that was provided on create.
+func (u *ContentDraftUpsertBulk) UpdateProcessVideosOnServer() *ContentDraftUpsertBulk {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.UpdateProcessVideosOnServer()
+	})
+}
+
+// ClearProcessVideosOnServer clears the value of the "process_videos_on_server" field.
+func (u *ContentDraftUpsertBulk) ClearProcessVideosOnServer() *ContentDraftUpsertBulk {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.ClearProcessVideosOnServer()
+	})
+}
+
+// SetEngagement sets the "engagement" field.
+func (u *ContentDraftUpsertBulk) SetEngagement(v schema.Engagement) *ContentDraftUpsertBulk {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.SetEngagement(v)
+	})
+}
+
+// UpdateEngagement sets the "engagement" field to the value that was provided on create.
+func (u *ContentDraftUpsertBulk) UpdateEngagement() *ContentDraftUpsertBulk {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.UpdateEngagement()
+	})
+}
+
+// SetPlannedFor sets the "planned_for" field.
+func (u *ContentDraftUpsertBulk) SetPlannedFor(v time.Time) *ContentDraftUpsertBulk {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.SetPlannedFor(v)
+	})
+}
+
+// UpdatePlannedFor sets the "planned_for" field to the value that was provided on create.
+func (u *ContentDraftUpsertBulk) UpdatePlannedFor() *ContentDraftUpsertBulk {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.UpdatePlannedFor()
+	})
+}
+
+// ClearPlannedFor clears the value of the "planned_for" field.
+func (u *ContentDraftUpsertBulk) ClearPlannedFor() *ContentDraftUpsertBulk {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.ClearPlannedFor()
+	})
+}
+
+// SetTarget sets the "target" field.
+func (u *ContentDraftUpsertBulk) SetTarget(v *draftdoc.Target) *ContentDraftUpsertBulk {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.SetTarget(v)
+	})
+}
+
+// UpdateTarget sets the "target" field to the value that was provided on create.
+func (u *ContentDraftUpsertBulk) UpdateTarget() *ContentDraftUpsertBulk {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.UpdateTarget()
+	})
+}
+
+// ClearTarget clears the value of the "target" field.
+func (u *ContentDraftUpsertBulk) ClearTarget() *ContentDraftUpsertBulk {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.ClearTarget()
+	})
+}
+
+// SetPlatformVersions sets the "platform_versions" field.
+func (u *ContentDraftUpsertBulk) SetPlatformVersions(v draftdoc.PlatformVersions) *ContentDraftUpsertBulk {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.SetPlatformVersions(v)
+	})
+}
+
+// UpdatePlatformVersions sets the "platform_versions" field to the value that was provided on create.
+func (u *ContentDraftUpsertBulk) UpdatePlatformVersions() *ContentDraftUpsertBulk {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.UpdatePlatformVersions()
+	})
+}
+
+// SetArticle sets the "article" field.
+func (u *ContentDraftUpsertBulk) SetArticle(v *draftdoc.Article) *ContentDraftUpsertBulk {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.SetArticle(v)
+	})
+}
+
+// UpdateArticle sets the "article" field to the value that was provided on create.
+func (u *ContentDraftUpsertBulk) UpdateArticle() *ContentDraftUpsertBulk {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.UpdateArticle()
+	})
+}
+
+// ClearArticle clears the value of the "article" field.
+func (u *ContentDraftUpsertBulk) ClearArticle() *ContentDraftUpsertBulk {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.ClearArticle()
+	})
+}
+
+// SetScratchpad sets the "scratchpad" field.
+func (u *ContentDraftUpsertBulk) SetScratchpad(v string) *ContentDraftUpsertBulk {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.SetScratchpad(v)
+	})
+}
+
+// UpdateScratchpad sets the "scratchpad" field to the value that was provided on create.
+func (u *ContentDraftUpsertBulk) UpdateScratchpad() *ContentDraftUpsertBulk {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.UpdateScratchpad()
+	})
+}
+
+// SetSuppressSlackOnPublish sets the "suppress_slack_on_publish" field.
+func (u *ContentDraftUpsertBulk) SetSuppressSlackOnPublish(v bool) *ContentDraftUpsertBulk {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.SetSuppressSlackOnPublish(v)
+	})
+}
+
+// UpdateSuppressSlackOnPublish sets the "suppress_slack_on_publish" field to the value that was provided on create.
+func (u *ContentDraftUpsertBulk) UpdateSuppressSlackOnPublish() *ContentDraftUpsertBulk {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.UpdateSuppressSlackOnPublish()
+	})
+}
+
+// SetTagIds sets the "tag_ids" field.
+func (u *ContentDraftUpsertBulk) SetTagIds(v []string) *ContentDraftUpsertBulk {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.SetTagIds(v)
+	})
+}
+
+// UpdateTagIds sets the "tag_ids" field to the value that was provided on create.
+func (u *ContentDraftUpsertBulk) UpdateTagIds() *ContentDraftUpsertBulk {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.UpdateTagIds()
+	})
+}
+
+// SetPinnedAt sets the "pinned_at" field.
+func (u *ContentDraftUpsertBulk) SetPinnedAt(v time.Time) *ContentDraftUpsertBulk {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.SetPinnedAt(v)
+	})
+}
+
+// UpdatePinnedAt sets the "pinned_at" field to the value that was provided on create.
+func (u *ContentDraftUpsertBulk) UpdatePinnedAt() *ContentDraftUpsertBulk {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.UpdatePinnedAt()
+	})
+}
+
+// ClearPinnedAt clears the value of the "pinned_at" field.
+func (u *ContentDraftUpsertBulk) ClearPinnedAt() *ContentDraftUpsertBulk {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.ClearPinnedAt()
+	})
+}
+
+// SetPlanTimeZone sets the "plan_time_zone" field.
+func (u *ContentDraftUpsertBulk) SetPlanTimeZone(v string) *ContentDraftUpsertBulk {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.SetPlanTimeZone(v)
+	})
+}
+
+// UpdatePlanTimeZone sets the "plan_time_zone" field to the value that was provided on create.
+func (u *ContentDraftUpsertBulk) UpdatePlanTimeZone() *ContentDraftUpsertBulk {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.UpdatePlanTimeZone()
+	})
+}
+
+// ClearPlanTimeZone clears the value of the "plan_time_zone" field.
+func (u *ContentDraftUpsertBulk) ClearPlanTimeZone() *ContentDraftUpsertBulk {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.ClearPlanTimeZone()
+	})
+}
+
+// SetCollabGeneration sets the "collab_generation" field.
+func (u *ContentDraftUpsertBulk) SetCollabGeneration(v int) *ContentDraftUpsertBulk {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.SetCollabGeneration(v)
+	})
+}
+
+// AddCollabGeneration adds v to the "collab_generation" field.
+func (u *ContentDraftUpsertBulk) AddCollabGeneration(v int) *ContentDraftUpsertBulk {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.AddCollabGeneration(v)
+	})
+}
+
+// UpdateCollabGeneration sets the "collab_generation" field to the value that was provided on create.
+func (u *ContentDraftUpsertBulk) UpdateCollabGeneration() *ContentDraftUpsertBulk {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.UpdateCollabGeneration()
+	})
+}
+
+// SetCollabState sets the "collab_state" field.
+func (u *ContentDraftUpsertBulk) SetCollabState(v []byte) *ContentDraftUpsertBulk {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.SetCollabState(v)
+	})
+}
+
+// UpdateCollabState sets the "collab_state" field to the value that was provided on create.
+func (u *ContentDraftUpsertBulk) UpdateCollabState() *ContentDraftUpsertBulk {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.UpdateCollabState()
+	})
+}
+
+// ClearCollabState clears the value of the "collab_state" field.
+func (u *ContentDraftUpsertBulk) ClearCollabState() *ContentDraftUpsertBulk {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.ClearCollabState()
+	})
+}
+
+// SetCreatedByUserID sets the "created_by_user_id" field.
+func (u *ContentDraftUpsertBulk) SetCreatedByUserID(v string) *ContentDraftUpsertBulk {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.SetCreatedByUserID(v)
+	})
+}
+
+// UpdateCreatedByUserID sets the "created_by_user_id" field to the value that was provided on create.
+func (u *ContentDraftUpsertBulk) UpdateCreatedByUserID() *ContentDraftUpsertBulk {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.UpdateCreatedByUserID()
+	})
+}
+
+// ClearCreatedByUserID clears the value of the "created_by_user_id" field.
+func (u *ContentDraftUpsertBulk) ClearCreatedByUserID() *ContentDraftUpsertBulk {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.ClearCreatedByUserID()
+	})
+}
+
+// SetUpdatedByUserID sets the "updated_by_user_id" field.
+func (u *ContentDraftUpsertBulk) SetUpdatedByUserID(v string) *ContentDraftUpsertBulk {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.SetUpdatedByUserID(v)
+	})
+}
+
+// UpdateUpdatedByUserID sets the "updated_by_user_id" field to the value that was provided on create.
+func (u *ContentDraftUpsertBulk) UpdateUpdatedByUserID() *ContentDraftUpsertBulk {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.UpdateUpdatedByUserID()
+	})
+}
+
+// ClearUpdatedByUserID clears the value of the "updated_by_user_id" field.
+func (u *ContentDraftUpsertBulk) ClearUpdatedByUserID() *ContentDraftUpsertBulk {
+	return u.Update(func(s *ContentDraftUpsert) {
+		s.ClearUpdatedByUserID()
+	})
+}
+
+// Exec executes the query.
+func (u *ContentDraftUpsertBulk) Exec(ctx context.Context) error {
+	if u.create.err != nil {
+		return u.create.err
+	}
+	for i, b := range u.create.builders {
+		if len(b.conflict) != 0 {
+			return fmt.Errorf("ent: OnConflict was set for builder %d. Set it on the ContentDraftCreateBulk instead", i)
+		}
+	}
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for ContentDraftCreateBulk.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *ContentDraftUpsertBulk) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
 		panic(err)
 	}
 }

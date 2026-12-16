@@ -5,7 +5,9 @@ package contentdraftrevision
 import (
 	"time"
 
+	"entgo.io/ent"
 	"entgo.io/ent/dialect/sql"
+	"entgo.io/ent/dialect/sql/sqlgraph"
 )
 
 const (
@@ -35,8 +37,17 @@ const (
 	FieldCreatedByUserID = "createdByUserId"
 	// FieldCreatedAt holds the string denoting the created_at field in the database.
 	FieldCreatedAt = "createdAt"
+	// EdgeContentDraft holds the string denoting the content_draft edge name in mutations.
+	EdgeContentDraft = "content_draft"
 	// Table holds the table name of the contentdraftrevision in the database.
 	Table = "content_draft_revision"
+	// ContentDraftTable is the table that holds the content_draft relation/edge.
+	ContentDraftTable = "content_draft_revision"
+	// ContentDraftInverseTable is the table name for the ContentDraft entity.
+	// It exists in this package in order to avoid circular dependency with the "contentdraft" package.
+	ContentDraftInverseTable = "content_draft"
+	// ContentDraftColumn is the table column denoting the content_draft relation/edge.
+	ContentDraftColumn = "contentDraftId"
 )
 
 // Columns holds all SQL columns for contentdraftrevision fields.
@@ -65,7 +76,14 @@ func ValidColumn(column string) bool {
 	return false
 }
 
+// Note that the variables below are initialized by the runtime
+// package on the initialization of the application. Therefore,
+// it should be imported in the main as follows:
+//
+//	import _ "github.com/PlaybookMediaLLC/screenshot-studio/services/ent/runtime"
 var (
+	Hooks  [1]ent.Hook
+	Policy ent.Policy
 	// DefaultReason holds the default value on creation for the "reason" field.
 	DefaultReason string
 	// DefaultCreatedAt holds the default value on creation for the "created_at" field.
@@ -118,4 +136,18 @@ func ByCreatedByUserID(opts ...sql.OrderTermOption) OrderOption {
 // ByCreatedAt orders the results by the created_at field.
 func ByCreatedAt(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldCreatedAt, opts...).ToFunc()
+}
+
+// ByContentDraftField orders the results by content_draft field.
+func ByContentDraftField(field string, opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newContentDraftStep(), sql.OrderByField(field, opts...))
+	}
+}
+func newContentDraftStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(ContentDraftInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.M2O, true, ContentDraftTable, ContentDraftColumn),
+	)
 }

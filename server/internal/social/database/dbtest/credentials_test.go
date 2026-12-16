@@ -1,7 +1,6 @@
 package dbtest_test
 
 import (
-	"context"
 	"database/sql"
 	"encoding/json"
 	"strings"
@@ -13,7 +12,7 @@ import (
 
 func TestIntegrationCredentialsAreEncryptedAtRest(t *testing.T) {
 	client := dbtest.Open(t)
-	ctx := context.Background()
+	ctx := dbtest.SystemContext("dbtest:credentials")
 	org := client.Organization.Create().SetName("Credential fixture").SaveX(ctx)
 	connection := client.Integration.Create().SetOrganization(org).SetInternalID("account").
 		SetName("Fixture").SetProviderIdentifier("x").SetType("social").SetToken("access-fixture").

@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import {
   activeLink,
@@ -7,12 +8,16 @@ import {
   automateLinks,
   campaignLinks,
   campaignTabLinks,
+  createLinks,
+  libraryRedirectHref,
   matchesDestination,
+  mobileHeaderTitle,
   paidCapability,
   platformArea,
   publishLinks,
   platformHref,
   safeReturnPath,
+  signedInRootTarget,
   PLATFORM_DESTINATIONS,
   CREATE_LINKS,
   CREATE_TOOLS,
@@ -22,7 +27,18 @@ import {
   libraryPageTitle,
   normalizeLibraryParams,
   STORE_SCREENSHOTS,
+  VOICE_NOTES,
 } from '@/lib/platform/navigation'
+import {
+  readModeRoute,
+  readWorkspaceMode,
+  resetWorkspaceModeMemoryForTests,
+  resolveModeSwitchHref,
+  sanitizeModeRoute,
+  WORKSPACE_MODE_STORAGE_KEY,
+  writeModeRoute,
+  writeWorkspaceMode,
+} from '@/lib/platform/workspace-mode'
 import { palettePages, searchPages, visitedPages } from '@/components/platform-shell/palette-pages'
 import { SIGNED_IN_PATHS } from '@/lib/auth/sign-in-gate'
 import { followsTheme, parseNavigation } from '@/lib/settings/appearance'
@@ -517,4 +533,279 @@ test('Library category pills exclude Brand assets and libraryPageTitle resolves 
     campaignTabLinks(false).map((item) => item.label),
     ['All campaigns', 'Archived']
   )
+})
+
+test('signed-in root lands on /home while preserving legacy editor query redirects', () => {
+  assert.equal(signedInRootTarget(new URLSearchParams()), '/home')
+  assert.equal(signedInRootTarget(new URLSearchParams('utm_source=x')), '/home?utm_source=x')
+  assert.equal(signedInRootTarget(new URLSearchParams('project=proj_1')), '/editor?project=proj_1')
+  assert.equal(
+    signedInRootTarget(new URLSearchParams('editor=app-store&storeProject=store_1')),
+    '/editor?editor=app-store&storeProject=store_1'
+  )
+  assert.equal(
+    signedInRootTarget(new URLSearchParams('storeProject=store_1')),
+    '/editor?storeProject=store_1'
+  )
+  assert.equal(
+    signedInRootTarget(new URLSearchParams('start=new&template=minimal')),
+    '/editor?start=new&template=minimal'
+  )
+  assert.equal(signedInRootTarget(new URLSearchParams('asset=asset_1')), '/editor?asset=asset_1')
+})
+
+test('retired destinations redirect cleanly and /create stays synced with CREATE_TOOLS and voice notes', () => {
+  assert.equal(
+    CREATE_LINKS.some((link) => link.href === '/create?view=recent'),
+    false
+  )
+  assert.deepEqual(
+    CREATE_LINKS.map((link) => link.label),
+    ['New', 'Store screenshots', 'Templates', 'Tools']
+  )
+  assert.deepEqual(createLinks(false), CREATE_LINKS)
+  assert.deepEqual(createLinks(true), [...CREATE_LINKS, VOICE_NOTES])
+
+  assert.equal(libraryRedirectHref('canvas', {}), '/library?type=canvas')
+  assert.equal(
+    libraryRedirectHref('canvas', { search: 'launch', sort: 'name', type: 'other', view: 'brand' }),
+    '/library?type=canvas&search=launch&sort=name'
+  )
+  assert.equal(
+    libraryRedirectHref('story', { search: ['launch'] }),
+    '/library?type=story&search=launch'
+  )
+
+  const createPageSource = readFileSync('app/[locale]/create/page.tsx', 'utf8')
+  for (const tool of CREATE_TOOLS) {
+    assert.ok(
+      createPageSource.includes(tool.create) ||
+        (tool.create === STORE_SCREENSHOTS.href &&
+          createPageSource.includes('STORE_SCREENSHOTS.href')),
+      `/create page is missing CREATE_TOOLS entry ${tool.label} (${tool.create})`
+    )
+  }
+  assert.ok(createPageSource.includes("view === 'recent'"), '/create redirects legacy view=recent')
+  assert.ok(createPageSource.includes('CreateAreaNavigation'), '/create uses dynamic Create nav')
+
+  const voicePageSource = readFileSync('app/[locale]/create/voice/page.tsx', 'utf8')
+  assert.ok(
+    voicePageSource.includes('CreateAreaNavigation'),
+    '/create/voice mounts CreateAreaNavigation'
+  )
+  assert.ok(voicePageSource.includes('ShellBreadcrumb'), '/create/voice mounts ShellBreadcrumb')
+
+  const batchesPageSource = readFileSync('app/[locale]/publish/batches/page.tsx', 'utf8')
+  assert.ok(batchesPageSource.includes('WorkspaceNav'), '/publish/batches keeps WorkspaceNav')
+})
+
+test('per-user workspace mode memory isolates users and remembers last-visited routes per mode', () => {
+  resetWorkspaceModeMemoryForTests()
+  const store = new Map<string, string>()
+  const storage = {
+    getItem: (key: string) => store.get(key) ?? null,
+    setItem: (key: string, value: string) => {
+      store.set(key, value)
+    },
+  }
+
+  // Per-user mode isolation with legacy fallback.
+  store.set(WORKSPACE_MODE_STORAGE_KEY, 'launches')
+  assert.equal(readWorkspaceMode(storage, 'user-a'), 'launches')
+  writeWorkspaceMode('studio', storage, 'user-a')
+  assert.equal(readWorkspaceMode(storage, 'user-a'), 'studio')
+  assert.equal(readWorkspaceMode(storage, 'user-b'), 'launches')
+  writeWorkspaceMode('launches', storage, 'user-b')
+  assert.equal(readWorkspaceMode(storage, 'user-a'), 'studio')
+  assert.equal(readWorkspaceMode(storage, 'user-b'), 'launches')
+
+  // Last-visited routes are validated and isolated per user and mode.
+  writeModeRoute('studio', '/library?type=canvas', storage, 'user-a')
+  writeModeRoute('launches', '/campaigns/releases', storage, 'user-a')
+  writeModeRoute('studio', '/publish/calendar', storage, 'user-b')
+
+  assert.equal(readModeRoute('studio', storage, 'user-a'), '/library?type=canvas')
+  assert.equal(readModeRoute('launches', storage, 'user-a'), '/campaigns/releases')
+  assert.equal(readModeRoute('studio', storage, 'user-b'), '/publish/calendar')
+  assert.equal(readModeRoute('launches', storage, 'user-b'), null)
+
+  // Invalid, retired, shared, external, or wrong-mode routes are rejected.
+  for (const invalid of [
+    'https://evil.test/library',
+    '//evil.test/library',
+    '/activity',
+    '/canvas',
+    '/creative-sets',
+    '/create?view=recent',
+    '/library?view=brand',
+    '/settings/billing',
+    '/campaigns/releases',
+  ]) {
+    assert.equal(sanitizeModeRoute('studio', invalid), null, `studio should reject ${invalid}`)
+  }
+  assert.equal(sanitizeModeRoute('launches', '/library?type=canvas'), null)
+  assert.equal(sanitizeModeRoute('studio', '/fr/library?type=story'), '/library?type=story')
+  assert.equal(sanitizeModeRoute('launches', '/home'), '/home')
+
+  // Switching stays in place on shared routes and restores last-visited route across mode-owned routes.
+  assert.equal(resolveModeSwitchHref('launches', 'home', '/campaigns/releases'), null)
+  assert.equal(resolveModeSwitchHref('launches', undefined, '/campaigns/releases'), null)
+  assert.equal(resolveModeSwitchHref('studio', 'library', '/create'), null)
+  assert.equal(
+    resolveModeSwitchHref('launches', 'library', '/campaigns/releases'),
+    '/campaigns/releases'
+  )
+  assert.equal(resolveModeSwitchHref('launches', 'library', null), '/home')
+  assert.equal(
+    resolveModeSwitchHref('studio', 'campaigns', '/library?type=canvas'),
+    '/library?type=canvas'
+  )
+})
+
+test('unscoped useWorkspaceMode sibling updates immediately on per-user mode switch while isolating users', async () => {
+  const { createRequire } = await import('node:module')
+  const { act, createElement } = await import('react')
+  const { JSDOM } = createRequire(import.meta.url)('jsdom')
+  const dom = new JSDOM('<!doctype html><html><body></body></html>', { url: 'http://localhost' })
+  const originals = Object.getOwnPropertyDescriptors(globalThis)
+  const browser = {
+    window: dom.window,
+    self: dom.window,
+    document: dom.window.document,
+    navigator: dom.window.navigator,
+    Element: dom.window.Element,
+    HTMLElement: dom.window.HTMLElement,
+    Node: dom.window.Node,
+    Event: dom.window.Event,
+    MouseEvent: dom.window.MouseEvent,
+    IS_REACT_ACT_ENVIRONMENT: true,
+  }
+  Object.defineProperties(globalThis, Object.getOwnPropertyDescriptors(browser))
+
+  try {
+    resetWorkspaceModeMemoryForTests()
+    const { createRoot } = await import('react-dom/client')
+    const { setActiveWorkspaceModeUser, useWorkspaceMode } =
+      await import('@/lib/platform/workspace-mode')
+
+    // Pre-populate legacy unscoped key with 'studio' to verify it cannot freeze /home after switch.
+    dom.window.localStorage.setItem(WORKSPACE_MODE_STORAGE_KEY, 'studio')
+
+    function SidebarSwitch({ userId }: { userId: string }) {
+      const [mode, setMode] = useWorkspaceMode(true, 'home', 'studio', userId)
+      return createElement(
+        'div',
+        null,
+        createElement('span', { 'data-sidebar-mode': mode }, mode),
+        createElement(
+          'button',
+          { 'data-switch': 'launches', onClick: () => setMode('launches'), type: 'button' },
+          'Launches'
+        ),
+        createElement(
+          'button',
+          { 'data-switch': 'studio', onClick: () => setMode('studio'), type: 'button' },
+          'Studio'
+        )
+      )
+    }
+
+    function UnscopedHomeHero() {
+      const [mode] = useWorkspaceMode(true, 'home', 'studio')
+      return createElement('span', { 'data-hero-mode': mode }, mode)
+    }
+
+    const container = dom.window.document.createElement('div')
+    dom.window.document.body.appendChild(container)
+    const root = createRoot(container)
+
+    act(() => {
+      root.render(
+        createElement(
+          'div',
+          null,
+          createElement(SidebarSwitch, { userId: 'user-a' }),
+          createElement(UnscopedHomeHero)
+        )
+      )
+    })
+
+    const sidebarMode = () => container.querySelector('[data-sidebar-mode]')?.textContent
+    const heroMode = () => container.querySelector('[data-hero-mode]')?.textContent
+    assert.equal(sidebarMode(), 'studio')
+    assert.equal(heroMode(), 'studio')
+
+    // Clicking Launches in PlatformSidebar updates unscoped StudioHomeHero in-place immediately.
+    act(() => {
+      container
+        .querySelector('[data-switch="launches"]')
+        ?.dispatchEvent(new dom.window.MouseEvent('click', { bubbles: true }))
+    })
+    assert.equal(sidebarMode(), 'launches')
+    assert.equal(heroMode(), 'launches')
+    assert.equal(readWorkspaceMode(dom.window.localStorage, 'user-a'), 'launches')
+    // User B stays isolated from User A's per-user preference.
+    assert.equal(readWorkspaceMode(dom.window.localStorage, 'user-b'), 'studio')
+
+    // Switching active user to User B re-binds unscoped consumers to User B's mode.
+    act(() => {
+      setActiveWorkspaceModeUser('user-b')
+      root.render(
+        createElement(
+          'div',
+          null,
+          createElement(SidebarSwitch, { userId: 'user-b' }),
+          createElement(UnscopedHomeHero)
+        )
+      )
+    })
+    assert.equal(sidebarMode(), 'studio')
+    assert.equal(heroMode(), 'studio')
+
+    act(() => root.unmount())
+    container.remove()
+  } finally {
+    resetWorkspaceModeMemoryForTests()
+    for (const key of Object.keys(browser)) {
+      if (key in originals) Object.defineProperty(globalThis, key, originals[key]!)
+      else delete (globalThis as Record<string, unknown>)[key]
+    }
+    dom.window.close()
+  }
+})
+
+test('mobileHeaderTitle resolves concise page and area titles across localized routes', () => {
+  for (const [pathname, search, expected] of [
+    ['/home', '', 'Home'],
+    ['/create', '', 'Create'],
+    ['/create', 'view=templates', 'Templates'],
+    ['/create', 'view=tools', 'Tools'],
+    ['/create/voice', '', 'Voice notes'],
+    ['/fr/create/voice', '', 'Voice notes'],
+    ['/create/video', '', 'Video Studio'],
+    ['/create/code', '', 'Code Studio'],
+    ['/create/code/proj-1', '', 'Code Studio'],
+    ['/create/tweet', '', 'Tweet image'],
+    ['/create/store', '', 'Store screenshots'],
+    ['/create/tools/crop-image', '', 'Crop'],
+    ['/create/tools/remove-background', '', 'Remove background'],
+    ['/editor', '', 'Editor'],
+    ['/library', '', 'Library'],
+    ['/library', 'view=brand', 'Brand'],
+    ['/library', 'view=assets&type=video', 'Videos'],
+    ['/library', 'type=canvas', 'Canvas'],
+    ['/publish', '', 'Publish'],
+    ['/publish/calendar', '', 'Calendar'],
+    ['/publish/batches/batch-1', '', 'Bulk tools'],
+    ['/campaigns/releases', '', 'Releases'],
+    ['/releases/11111111-1111-4111-8111-111111111111', '', 'Releases'],
+    ['/campaigns/camp-1/spec', '', 'Campaigns'],
+    ['/campaigns/deliveries', '', 'Deliveries'],
+    ['/workflows/overview', '', 'Automate'],
+    ['/workflows/runs', '', 'Runs'],
+    ['/settings/billing', '', 'Settings'],
+    ['/hub/inbox', '', 'Founder Hub'],
+  ] as const) {
+    assert.equal(mobileHeaderTitle(pathname, search), expected, `${pathname}?${search}`)
+  }
 })

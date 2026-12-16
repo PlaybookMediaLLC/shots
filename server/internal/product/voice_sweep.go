@@ -111,6 +111,7 @@ func (c *Configuration) sweepPurgedWorkspaces(ctx context.Context) (int, error) 
 // purged workspace's voice data; and purges the objects of deleted and failed
 // runs until storage confirms each one.
 func (c *Configuration) SweepVoice(ctx context.Context) (int, error) {
+	ctx = withSystemViewer(ctx, "worker:sweep-voice")
 	now := time.Now().UTC()
 	expired, err := c.client.VoiceAudioRun.Update().Where(voiceaudiorun.StatusEQ(voiceaudiorun.StatusPending),
 		voiceaudiorun.UpdatedAtLT(now.Add(-voiceUploadWindow))).
@@ -207,6 +208,7 @@ func (c *Configuration) sweepVoiceNotes(ctx context.Context, reason string, due 
 // text. A record the restored database never had, or already deleted,
 // changes nothing. It reports whether anything was deleted again.
 func (c *Configuration) ReplayVoiceDeletion(ctx context.Context, kind, organizationID, id string) (bool, error) {
+	ctx = withSystemViewer(ctx, "worker:replay-voice-deletion")
 	noteID := id
 	switch kind {
 	case "voice_note", "voice_audio":

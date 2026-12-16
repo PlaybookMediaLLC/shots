@@ -269,6 +269,7 @@ func mapSealError(err error) error {
 
 // CreateEnvironmentProfile creates a unified staging/production/preview profile.
 func (c *Configuration) CreateEnvironmentProfile(ctx context.Context, actor Actor, input CreateEnvironmentProfileInput) (*EnvironmentProfileRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeAutomationAdmin(ctx, actor); err != nil {
 		return nil, err
 	}
@@ -383,6 +384,7 @@ func (c *Configuration) CreateEnvironmentProfile(ctx context.Context, actor Acto
 
 // ListEnvironmentProfiles returns all environment profiles for the workspace.
 func (c *Configuration) ListEnvironmentProfiles(ctx context.Context, actor Actor) ([]EnvironmentProfileRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.AuthorizeRead(ctx, actor); err != nil {
 		return nil, err
 	}
@@ -403,6 +405,7 @@ func (c *Configuration) ListEnvironmentProfiles(ctx context.Context, actor Actor
 
 // UpdateEnvironmentProfile updates connectivity, preview patterns, runtime, or access headers.
 func (c *Configuration) UpdateEnvironmentProfile(ctx context.Context, actor Actor, id string, input UpdateEnvironmentProfileInput) (*EnvironmentProfileRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeAutomationAdmin(ctx, actor); err != nil {
 		return nil, err
 	}
@@ -546,6 +549,7 @@ func (c *Configuration) UpdateEnvironmentProfile(ctx context.Context, actor Acto
 
 // DeleteEnvironmentProfile deletes an environment profile scoped to actor's org.
 func (c *Configuration) DeleteEnvironmentProfile(ctx context.Context, actor Actor, id string) error {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeAutomationAdmin(ctx, actor); err != nil {
 		return err
 	}
@@ -605,6 +609,7 @@ func validateBootstrapURLOnly(rawURL string, hosts []string) (string, error) {
 
 // UpdateCaptureConnection edits an existing authenticated capture connection in place.
 func (c *Configuration) UpdateCaptureConnection(ctx context.Context, actor Actor, id string, input UpdateCaptureConnectionInput) (*CaptureConnectionRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeAutomationAdmin(ctx, actor); err != nil {
 		return nil, err
 	}
@@ -780,9 +785,16 @@ func (c *Configuration) UpdateCaptureConnection(ctx context.Context, actor Actor
 	var bbContextID string
 	if nextRuntime != nil && *nextRuntime == browser.RuntimeBrowserbase && (snap.BrowserbaseContextID == nil || *snap.BrowserbaseContextID == "") {
 		if rr, ok := c.captureRunner.(runtimeCaptureRunner); ok {
-			if ctxID, ctxErr := rr.CreateContext(ctx, *nextRuntime); ctxErr == nil && ctxID != "" {
-				bbContextID = ctxID
+			ctxID, ctxErr := rr.CreateContext(ctx, *nextRuntime)
+			if ctxErr != nil || ctxID == "" {
+				return nil, &browser.Failure{Code: browser.ProviderUnavailable}
 			}
+			bbContextID = ctxID
+			defer func() {
+				if bbContextID != "" {
+					c.discardBrowserbaseContext(context.WithoutCancel(ctx), bbContextID)
+				}
+			}()
 		}
 	}
 
@@ -894,6 +906,9 @@ func (c *Configuration) UpdateCaptureConnection(ctx context.Context, actor Actor
 	if err := tx.Commit(); err != nil {
 		return nil, err
 	}
+	if saved.BrowserbaseContextID != nil && *saved.BrowserbaseContextID == bbContextID {
+		bbContextID = ""
+	}
 	rec := captureConnectionRecord(saved)
 	return &rec, nil
 }
@@ -961,6 +976,7 @@ type vaultedSecretPayload struct {
 
 // UpsertCaptureSecret encrypts and stores (or rotates) a write-only staging credential.
 func (c *Configuration) UpsertCaptureSecret(ctx context.Context, actor Actor, connectionID string, input UpsertCaptureSecretInput) (*CaptureSecretRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeAutomationAdmin(ctx, actor); err != nil {
 		return nil, err
 	}
@@ -1172,6 +1188,7 @@ func (c *Configuration) UpsertCaptureSecret(ctx context.Context, actor Actor, co
 
 // ListCaptureSecrets lists safe credential metadata for one connection (never ciphertexts or values).
 func (c *Configuration) ListCaptureSecrets(ctx context.Context, actor Actor, connectionID string) ([]CaptureSecretRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.AuthorizeRead(ctx, actor); err != nil {
 		return nil, err
 	}
@@ -1201,6 +1218,7 @@ func (c *Configuration) ListCaptureSecrets(ctx context.Context, actor Actor, con
 
 // RevokeCaptureSecret immediately revokes and wipes a stored vault credential.
 func (c *Configuration) RevokeCaptureSecret(ctx context.Context, actor Actor, connectionID, secretID string) error {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeAutomationAdmin(ctx, actor); err != nil {
 		return err
 	}
@@ -1232,6 +1250,7 @@ func (c *Configuration) RevokeCaptureSecret(ctx context.Context, actor Actor, co
 // DiscoverConnectionLoginRecipe inspects the connection's login screen in an
 // unauthenticated remote browser and suggests CSS selectors for VaultLoginRecipe.
 func (c *Configuration) DiscoverConnectionLoginRecipe(ctx context.Context, actor Actor, connectionID string) (*browser.VaultLoginRecipe, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeAutomationAdmin(ctx, actor); err != nil {
 		return nil, err
 	}
@@ -1349,7 +1368,7 @@ func (c *Configuration) resolveCaptureRuntimeAndTarget(ctx context.Context, row 
 	headers := []browser.AccessHeader{}
 	if prof != nil && prof.AccessHeadersCiphertext != nil && *prof.AccessHeadersCiphertext != "" {
 		if c.captureKeys == nil {
-			return "", browser.Target{}, ErrAuthenticatedCaptureUnavailable
+			return runtime, browser.Target{}, ErrAuthenticatedCaptureUnavailable
 		}
 		raw, _, err := c.captureKeys.OpenPurpose(ctx, *prof.AccessHeadersCiphertext, sessionstate.Binding{
 			Organization: row.OrganizationID,
@@ -1358,19 +1377,19 @@ func (c *Configuration) resolveCaptureRuntimeAndTarget(ctx context.Context, row 
 			Generation:   1,
 		}, sessionstate.PurposeAccessHeaders)
 		if err != nil {
-			return "", browser.Target{}, err
+			return runtime, browser.Target{}, err
 		}
 		var profHeaders []browser.AccessHeader
 		unmarshalErr := json.Unmarshal(raw, &profHeaders)
 		clear(raw)
 		if unmarshalErr != nil {
-			return "", browser.Target{}, unmarshalErr
+			return runtime, browser.Target{}, unmarshalErr
 		}
 		headers = append(headers, profHeaders...)
 	}
 	if row.AccessHeadersCiphertext != nil && *row.AccessHeadersCiphertext != "" {
 		if c.captureKeys == nil {
-			return "", browser.Target{}, ErrAuthenticatedCaptureUnavailable
+			return runtime, browser.Target{}, ErrAuthenticatedCaptureUnavailable
 		}
 		raw, _, err := c.captureKeys.OpenPurpose(ctx, *row.AccessHeadersCiphertext, sessionstate.Binding{
 			Organization: row.OrganizationID,
@@ -1379,13 +1398,13 @@ func (c *Configuration) resolveCaptureRuntimeAndTarget(ctx context.Context, row 
 			Generation:   0,
 		}, sessionstate.PurposeAccessHeaders)
 		if err != nil {
-			return "", browser.Target{}, err
+			return runtime, browser.Target{}, err
 		}
 		var connHeaders []browser.AccessHeader
 		unmarshalErr := json.Unmarshal(raw, &connHeaders)
 		clear(raw)
 		if unmarshalErr != nil {
-			return "", browser.Target{}, unmarshalErr
+			return runtime, browser.Target{}, unmarshalErr
 		}
 		headers = append(headers, connHeaders...)
 	}
@@ -1435,6 +1454,7 @@ func (c *Configuration) dispatchCaptureVaultRecovery(ctx context.Context, org, c
 // an expired connection, verifies & seals the refreshed session state, and
 // resumes paused NEEDS_AUTH capture jobs and blocked automation runs automatically.
 func (c *Configuration) RunCaptureVaultRecovery(ctx context.Context, org, connectionID string) error {
+	ctx = ensureOrgViewer(ctx, org)
 	if !c.CaptureAvailable() {
 		return ErrAuthenticatedCaptureUnavailable
 	}
@@ -1570,7 +1590,7 @@ func (c *Configuration) RunCaptureVaultRecovery(ctx context.Context, org, connec
 			return err
 		}
 		defer func() {
-			relCtx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+			relCtx, cancel := context.WithTimeout(withSystemViewer(context.Background(), "product:capture-lease-release"), 5*time.Second)
 			defer cancel()
 			_ = c.client.PlatformAppConnection.Update().Where(
 				platformappconnection.ID(row.ID),
@@ -1741,9 +1761,9 @@ func actionCacheObjectiveHash(objective string) string {
 	return hex.EncodeToString(sum[:16])
 }
 
-func (c *Configuration) loadCachedSteps(ctx context.Context, org, recipeID, recipeHash, objective string) []browser.CompiledStep {
+func (c *Configuration) loadCachedSteps(ctx context.Context, org, recipeID, recipeHash, objective string) ([]browser.CompiledStep, error) {
 	if recipeHash == "" || strings.TrimSpace(objective) == "" {
-		return nil
+		return nil, nil
 	}
 	row, err := c.client.CaptureActionCache.Query().Where(
 		captureactioncache.OrganizationID(org),
@@ -1751,42 +1771,42 @@ func (c *Configuration) loadCachedSteps(ctx context.Context, org, recipeID, reci
 		captureactioncache.RecipeHash(recipeHash),
 		captureactioncache.ObjectiveHash(actionCacheObjectiveHash(objective)),
 	).Only(ctx)
-	if err != nil || len(row.CompiledSteps) == 0 {
-		return nil
+	if ent.IsNotFound(err) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
 	}
 	raw, err := json.Marshal(row.CompiledSteps)
 	if err != nil {
-		return nil
+		return nil, err
 	}
 	var steps []browser.CompiledStep
-	if json.Unmarshal(raw, &steps) != nil {
-		return nil
+	if err := json.Unmarshal(raw, &steps); err != nil {
+		return nil, err
 	}
-	return steps
+	return steps, nil
 }
 
-func (c *Configuration) saveCachedSteps(ctx context.Context, org, recipeID, recipeHash, objective string, steps []browser.CompiledStep, cacheHit bool) {
-	if recipeHash == "" || strings.TrimSpace(objective) == "" || len(steps) == 0 {
-		return
-	}
+func saveCachedSteps(ctx context.Context, tx *ent.Tx, org, recipeID, recipeHash, objective string, steps []browser.CompiledStep, cacheHit bool) error {
 	objHash := actionCacheObjectiveHash(objective)
 	raw, err := json.Marshal(steps)
 	if err != nil {
-		return
+		return err
 	}
 	var asMaps []map[string]any
-	if json.Unmarshal(raw, &asMaps) != nil || len(asMaps) == 0 {
-		return
+	if err := json.Unmarshal(raw, &asMaps); err != nil {
+		return err
 	}
 	now := time.Now().UTC()
-	existing, err := c.client.CaptureActionCache.Query().Where(
+	existing, err := tx.CaptureActionCache.Query().Where(
 		captureactioncache.OrganizationID(org),
 		captureactioncache.RecipeID(recipeID),
 		captureactioncache.RecipeHash(recipeHash),
 		captureactioncache.ObjectiveHash(objHash),
 	).Only(ctx)
 	if err == nil {
-		upd := c.client.CaptureActionCache.UpdateOneID(existing.ID).
+		upd := tx.CaptureActionCache.UpdateOneID(existing.ID).
 			SetCompiledSteps(asMaps).
 			SetLastVerifiedAt(now)
 		if cacheHit {
@@ -1794,13 +1814,12 @@ func (c *Configuration) saveCachedSteps(ctx context.Context, org, recipeID, reci
 		} else {
 			upd.AddHealCount(1)
 		}
-		_ = upd.Exec(ctx)
-		return
+		return upd.Exec(ctx)
 	}
 	if !ent.IsNotFound(err) {
-		return
+		return err
 	}
-	_ = c.client.CaptureActionCache.Create().
+	return tx.CaptureActionCache.Create().
 		SetID(cuid.New()).
 		SetOrganizationID(org).
 		SetRecipeID(recipeID).
@@ -1860,6 +1879,7 @@ func captureQualityReportRecord(row *ent.CaptureQualityReport) CaptureQualityRep
 
 // GetCaptureQualityReport returns the quality report for a single capture attempt.
 func (c *Configuration) GetCaptureQualityReport(ctx context.Context, actor Actor, attemptID string) (*CaptureQualityReportRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.AuthorizeRead(ctx, actor); err != nil {
 		return nil, err
 	}
@@ -1879,6 +1899,7 @@ func (c *Configuration) GetCaptureQualityReport(ctx context.Context, actor Actor
 
 // ListCaptureQualityReportsForJob returns quality reports for all attempts of a job.
 func (c *Configuration) ListCaptureQualityReportsForJob(ctx context.Context, actor Actor, jobID string) ([]CaptureQualityReportRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.AuthorizeRead(ctx, actor); err != nil {
 		return nil, err
 	}
@@ -1991,6 +2012,7 @@ func verifyRunnerToken(stored, candidate string) bool {
 
 // RegisterPrivateRunner registers a new outbound-only VPC shots-runner node.
 func (c *Configuration) RegisterPrivateRunner(ctx context.Context, actor Actor, input RegisterPrivateRunnerInput) (*RegisterPrivateRunnerResult, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeAutomationAdmin(ctx, actor); err != nil {
 		return nil, err
 	}
@@ -2087,6 +2109,7 @@ func (c *Configuration) RegisterPrivateRunner(ctx context.Context, actor Actor, 
 
 // ListPrivateRunners lists all registered VPC runners in the workspace.
 func (c *Configuration) ListPrivateRunners(ctx context.Context, actor Actor) ([]PrivateRunnerRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.AuthorizeRead(ctx, actor); err != nil {
 		return nil, err
 	}
@@ -2107,6 +2130,7 @@ func (c *Configuration) ListPrivateRunners(ctx context.Context, actor Actor) ([]
 
 // RevokePrivateRunner revokes a VPC runner so it can no longer poll or heartbeat.
 func (c *Configuration) RevokePrivateRunner(ctx context.Context, actor Actor, id string) error {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeAutomationAdmin(ctx, actor); err != nil {
 		return err
 	}
@@ -2142,6 +2166,7 @@ func (c *Configuration) RevokePrivateRunner(ctx context.Context, actor Actor, id
 // Missing, revoked, or bad-token runners all return uniform ErrForbidden to prevent ID
 // enumeration, and the status update is atomically guarded against concurrent revocation.
 func (c *Configuration) HeartbeatPrivateRunner(ctx context.Context, runnerID, bearerToken, version string) (*PrivateRunnerRecord, error) {
+	ctx = withSystemViewer(ctx, "httpapi:private-runner-heartbeat")
 	row, err := c.client.PrivateRunnerNode.Query().Where(privaterunnernode.ID(runnerID)).Only(ctx)
 	if ent.IsNotFound(err) {
 		return nil, publishing.ErrForbidden
@@ -2225,6 +2250,7 @@ func featureFlagSourceRecord(row *ent.FeatureFlagSource) FeatureFlagSourceRecord
 
 // CreateFeatureFlagSource registers a LaunchDarkly or PostHog webhook receiver.
 func (c *Configuration) CreateFeatureFlagSource(ctx context.Context, actor Actor, input CreateFeatureFlagSourceInput) (*FeatureFlagSourceRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeAutomationAdmin(ctx, actor); err != nil {
 		return nil, err
 	}
@@ -2322,6 +2348,7 @@ func (c *Configuration) CreateFeatureFlagSource(ctx context.Context, actor Actor
 
 // ListFeatureFlagSources lists configured feature-flag sources for the workspace.
 func (c *Configuration) ListFeatureFlagSources(ctx context.Context, actor Actor) ([]FeatureFlagSourceRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.AuthorizeRead(ctx, actor); err != nil {
 		return nil, err
 	}
@@ -2342,6 +2369,7 @@ func (c *Configuration) ListFeatureFlagSources(ctx context.Context, actor Actor)
 
 // DeleteFeatureFlagSource removes a feature-flag rollout source.
 func (c *Configuration) DeleteFeatureFlagSource(ctx context.Context, actor Actor, id string) error {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeAutomationAdmin(ctx, actor); err != nil {
 		return err
 	}
@@ -2390,6 +2418,7 @@ func matchesFlagTagFilter(filter, eventTags []string) bool {
 // IngestFeatureFlagWebhook verifies an inbound LaunchDarkly or PostHog webhook,
 // normalizes a GA rollout, and records a ReleaseSourceEvent to trigger Shots workflows.
 func (c *Configuration) IngestFeatureFlagWebhook(ctx context.Context, sourceID, signatureHeader string, body []byte) (bool, error) {
+	ctx = withSystemViewer(ctx, "webhook:feature-flag")
 	if c.captureKeys == nil {
 		return false, ErrAuthenticatedCaptureUnavailable
 	}

@@ -169,3 +169,43 @@ export function queueWarnings(
     })
   return warnings
 }
+
+/** One deduplicated draft to unschedule, along with how many queued destinations it affects. */
+export type UnscheduleTarget = {
+  affectedCount: number
+  draftId: string
+  postId: string
+}
+
+/**
+ * Deduplicate selected scheduled rows by `draftId` and count every queued
+ * destination affected by unscheduling those drafts (since calendar unschedule
+ * cancels all scheduled posts for a draft).
+ */
+export function unscheduleTargets(
+  selectedRows: readonly QueueRow[],
+  allQueueRows: readonly QueueRow[] = selectedRows
+): {
+  affectedCount: number
+  extraCount: number
+  targets: UnscheduleTarget[]
+} {
+  const byDraft = new Map<string, QueueRow>()
+  for (const row of selectedRows) {
+    if (!byDraft.has(row.draftId)) byDraft.set(row.draftId, row)
+  }
+  const counts = new Map<string, number>()
+  for (const row of allQueueRows) {
+    if (row.kind !== 'scheduled' || !byDraft.has(row.draftId)) continue
+    counts.set(row.draftId, (counts.get(row.draftId) ?? 0) + 1)
+  }
+  const targets: UnscheduleTarget[] = []
+  let affectedCount = 0
+  for (const [draftId, row] of byDraft) {
+    const count = Math.max(1, counts.get(draftId) ?? 1)
+    affectedCount += count
+    targets.push({ affectedCount: count, draftId, postId: row.id })
+  }
+  const extraCount = Math.max(0, affectedCount - selectedRows.length)
+  return { affectedCount, extraCount, targets }
+}

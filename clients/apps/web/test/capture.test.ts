@@ -42,6 +42,8 @@ import {
   captureRecipeInput,
   latestCaptureTest,
   workflowCaptureRecipes,
+  captureSetupWarning,
+  deploymentCaptureEnvironment,
 } from '@/lib/workflows/capture'
 
 const recipeForm = {
@@ -331,6 +333,58 @@ test('a workflow offers only active recipes the backend would run for its reposi
   assert.deepEqual(list({ recipes: [{ ...recipe, status: 'DRAFT' }] }), [])
   assert.deepEqual(list({ connections: [{ ...connection, sourceAppId: 'source_2' }] }), [])
   assert.deepEqual(list({ connections: [{ ...connection, status: 'REVOKED' }] }), [])
+})
+
+test('deployment setup keeps current state and versioned recipes distinct', () => {
+  const current = {
+    ...overview,
+    recipes: [{ ...recipe, definition: { ...recipe.definition, version: undefined } }],
+  }
+  assert.match(captureSetupWarning(current, 'source_1', false) ?? '', /version path/)
+  assert.equal(captureSetupWarning(current, 'source_1', true), null)
+  assert.match(captureSetupWarning(current, 'other', true) ?? '', /repository/)
+  assert.match(
+    captureSetupWarning(
+      { ...current, connections: [{ ...connection, environment: 'staging' }] },
+      'source_1',
+      true,
+      'production'
+    ) ?? '',
+    /production/
+  )
+  const staging = { ...overview, connections: [{ ...connection, environment: 'staging' as const }] }
+  const production = { field: 'deployment.environment', operator: 'eq', values: ['production'] }
+  assert.match(
+    captureSetupWarning(staging, 'source_1', false, deploymentCaptureEnvironment(production)) ?? '',
+    /production/
+  )
+  assert.equal(deploymentCaptureEnvironment({ ...production, operator: 'ne' }), undefined)
+  assert.equal(deploymentCaptureEnvironment({ group: 'NOT', children: [production] }), undefined)
+  assert.equal(
+    deploymentCaptureEnvironment({ ...production, values: ['demo', 'staging'] }),
+    undefined
+  )
+  const parsed = captureOverviewSchema.parse({
+    ...current,
+    jobs: [
+      {
+        ...job,
+        attemptHistory: [
+          {
+            attemptNumber: 1,
+            provider: 'browserbase',
+            status: 'FAILED',
+            failureStage: 'verification',
+            failureCode: 'marker_missing',
+            cacheHit: false,
+            browserSessionId: 'redacted',
+          },
+        ],
+      },
+    ],
+  })
+  assert.equal(parsed.jobs[0]?.attemptHistory?.[0]?.failureStage, 'verification')
+  assert.doesNotMatch(JSON.stringify(parsed), /redacted/)
 })
 
 test('the SDK calls each capture route in the workspace scope', async () => {

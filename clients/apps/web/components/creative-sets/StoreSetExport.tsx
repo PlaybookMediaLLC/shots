@@ -105,12 +105,6 @@ export function StoreSetExport({
         beforeExport={async (native) => {
           if (canSave && !(await session.save())) throw new Error('Save this set before delivery.')
           const state = session.snapshot()
-          if (canSave)
-            await session.client.creativeSet.createVersion.mutate({
-              creativeSetId: session.record.id,
-              name: `Delivery revision ${state.revision}`,
-              baseRevision: state.revision,
-            })
           const group = state.document.storeGroups.find((group) => group.id === groupId)
           if (!group || group.review.source)
             throw new Error('Review changed store screenshots before delivery.')
@@ -119,6 +113,12 @@ export function StoreSetExport({
               'Assets changed during saving. Reopen export to preview the saved composition.'
             )
           await assertStoreAssetsReady(native, resolveAsset)
+          if (canSave)
+            await session.client.creativeSet.createVersion.mutate({
+              creativeSetId: session.record.id,
+              name: `Delivery revision ${state.revision}`,
+              baseRevision: state.revision,
+            })
           snapshot.current = { document: structuredClone(state.document), revision: state.revision }
         }}
         onExport={async (outputs, native, signal) => {

@@ -2802,9 +2802,42 @@ export class ScreenshotStudioBackendSDK {
       return response as T
     }
     if (init.responseType === 'bytes') {
-      return new Uint8Array(await response.arrayBuffer()) as T
+      try {
+        return new Uint8Array(await response.arrayBuffer()) as T
+      } catch (err) {
+        const timedOut = isTimeoutError(err)
+        throw new BackendSDKError(
+          timedOut
+            ? 'Publishing backend timed out while reading response.'
+            : 'Publishing backend response stream failed.',
+          timedOut ? 504 : 503,
+          {},
+          { cause: err }
+        )
+      }
     }
-    const payload: unknown = await response.json()
+    let payload: unknown
+    try {
+      payload = await response.json()
+    } catch (err) {
+      if (err instanceof SyntaxError) {
+        throw new BackendSDKError(
+          'Publishing backend returned invalid JSON.',
+          502,
+          {},
+          { cause: err }
+        )
+      }
+      const timedOut = isTimeoutError(err)
+      throw new BackendSDKError(
+        timedOut
+          ? 'Publishing backend timed out while reading response.'
+          : 'Publishing backend response stream failed.',
+        timedOut ? 504 : 503,
+        {},
+        { cause: err }
+      )
+    }
     if (init.schema) {
       const parsed = init.schema.safeParse(payload)
       if (!parsed.success) {
@@ -3350,17 +3383,13 @@ export class ScreenshotStudioBackendSDK {
 
   async getFounderHubAccountSnapshot(accountUserId: string) {
     return founderHubAccountSnapshotSchema.parse(
-      await this.request(
-        `v1/internal/founder-hub/accounts/${encodeURIComponent(accountUserId)}`
-      )
+      await this.request(`v1/internal/founder-hub/accounts/${encodeURIComponent(accountUserId)}`)
     )
   }
 
   async getFounderHubWorkspaceSnapshot(workspaceId: string) {
     return founderHubWorkspaceSnapshotSchema.parse(
-      await this.request(
-        `v1/internal/founder-hub/workspaces/${encodeURIComponent(workspaceId)}`
-      )
+      await this.request(`v1/internal/founder-hub/workspaces/${encodeURIComponent(workspaceId)}`)
     )
   }
 
@@ -6363,10 +6392,9 @@ export class ScreenshotStudioBackendSDK {
 
   /** Revokes a private VPC runner immediately. */
   async revokePrivateRunner(id: string) {
-    return this.request<{ revoked: true }>(
-      `v1/private-runners/${encodeURIComponent(id)}/revoke`,
-      { method: 'POST' }
-    )
+    return this.request<{ revoked: true }>(`v1/private-runners/${encodeURIComponent(id)}/revoke`, {
+      method: 'POST',
+    })
   }
 
   /** Lists LaunchDarkly and PostHog feature-flag rollout intake sources. */
@@ -6384,10 +6412,9 @@ export class ScreenshotStudioBackendSDK {
 
   /** Deletes a feature-flag rollout webhook source. */
   async deleteFeatureFlagSource(id: string) {
-    return this.request<{ deleted: true }>(
-      `v1/feature-flag-sources/${encodeURIComponent(id)}`,
-      { method: 'DELETE' }
-    )
+    return this.request<{ deleted: true }>(`v1/feature-flag-sources/${encodeURIComponent(id)}`, {
+      method: 'DELETE',
+    })
   }
 
   /** Facade-only: forwards a signed LaunchDarkly or PostHog rollout webhook to Go. */

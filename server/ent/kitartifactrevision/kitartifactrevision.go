@@ -4,9 +4,13 @@ package kitartifactrevision
 
 import (
 	"fmt"
+	"io"
+	"strconv"
 	"time"
 
+	"entgo.io/ent"
 	"entgo.io/ent/dialect/sql"
+	"entgo.io/ent/dialect/sql/sqlgraph"
 )
 
 const (
@@ -46,8 +50,26 @@ const (
 	FieldPreparedAt = "preparedAt"
 	// FieldCreatedAt holds the string denoting the created_at field in the database.
 	FieldCreatedAt = "createdAt"
+	// EdgeKitMembers holds the string denoting the kit_members edge name in mutations.
+	EdgeKitMembers = "kit_members"
+	// EdgeArtifactClaims holds the string denoting the artifact_claims edge name in mutations.
+	EdgeArtifactClaims = "artifact_claims"
 	// Table holds the table name of the kitartifactrevision in the database.
 	Table = "platform_kit_artifact_revision"
+	// KitMembersTable is the table that holds the kit_members relation/edge.
+	KitMembersTable = "platform_kit_member"
+	// KitMembersInverseTable is the table name for the KitMember entity.
+	// It exists in this package in order to avoid circular dependency with the "kitmember" package.
+	KitMembersInverseTable = "platform_kit_member"
+	// KitMembersColumn is the table column denoting the kit_members relation/edge.
+	KitMembersColumn = "artifactRevisionId"
+	// ArtifactClaimsTable is the table that holds the artifact_claims relation/edge.
+	ArtifactClaimsTable = "platform_kit_artifact_claim"
+	// ArtifactClaimsInverseTable is the table name for the KitArtifactClaim entity.
+	// It exists in this package in order to avoid circular dependency with the "kitartifactclaim" package.
+	ArtifactClaimsInverseTable = "platform_kit_artifact_claim"
+	// ArtifactClaimsColumn is the table column denoting the artifact_claims relation/edge.
+	ArtifactClaimsColumn = "artifactRevisionId"
 )
 
 // Columns holds all SQL columns for kitartifactrevision fields.
@@ -81,7 +103,14 @@ func ValidColumn(column string) bool {
 	return false
 }
 
+// Note that the variables below are initialized by the runtime
+// package on the initialization of the application. Therefore,
+// it should be imported in the main as follows:
+//
+//	import _ "github.com/PlaybookMediaLLC/screenshot-studio/services/ent/runtime"
 var (
+	Hooks  [1]ent.Hook
+	Policy ent.Policy
 	// DefaultOutputBytes holds the default value on creation for the "output_bytes" field.
 	DefaultOutputBytes int64
 	// OutputBytesValidator is a validator for the "output_bytes" field. It is called by the builders before save.
@@ -220,4 +249,82 @@ func ByPreparedAt(opts ...sql.OrderTermOption) OrderOption {
 // ByCreatedAt orders the results by the created_at field.
 func ByCreatedAt(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldCreatedAt, opts...).ToFunc()
+}
+
+// ByKitMembersCount orders the results by kit_members count.
+func ByKitMembersCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newKitMembersStep(), opts...)
+	}
+}
+
+// ByKitMembers orders the results by kit_members terms.
+func ByKitMembers(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newKitMembersStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
+
+// ByArtifactClaimsCount orders the results by artifact_claims count.
+func ByArtifactClaimsCount(opts ...sql.OrderTermOption) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborsCount(s, newArtifactClaimsStep(), opts...)
+	}
+}
+
+// ByArtifactClaims orders the results by artifact_claims terms.
+func ByArtifactClaims(term sql.OrderTerm, terms ...sql.OrderTerm) OrderOption {
+	return func(s *sql.Selector) {
+		sqlgraph.OrderByNeighborTerms(s, newArtifactClaimsStep(), append([]sql.OrderTerm{term}, terms...)...)
+	}
+}
+func newKitMembersStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(KitMembersInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, KitMembersTable, KitMembersColumn),
+	)
+}
+func newArtifactClaimsStep() *sqlgraph.Step {
+	return sqlgraph.NewStep(
+		sqlgraph.From(Table, FieldID),
+		sqlgraph.To(ArtifactClaimsInverseTable, FieldID),
+		sqlgraph.Edge(sqlgraph.O2M, false, ArtifactClaimsTable, ArtifactClaimsColumn),
+	)
+}
+
+// MarshalGQL implements graphql.Marshaler interface.
+func (e Kind) MarshalGQL(w io.Writer) {
+	io.WriteString(w, strconv.Quote(e.String()))
+}
+
+// UnmarshalGQL implements graphql.Unmarshaler interface.
+func (e *Kind) UnmarshalGQL(val interface{}) error {
+	str, ok := val.(string)
+	if !ok {
+		return fmt.Errorf("enum %T must be a string", val)
+	}
+	*e = Kind(str)
+	if err := KindValidator(*e); err != nil {
+		return fmt.Errorf("%s is not a valid Kind", str)
+	}
+	return nil
+}
+
+// MarshalGQL implements graphql.Marshaler interface.
+func (e Classification) MarshalGQL(w io.Writer) {
+	io.WriteString(w, strconv.Quote(e.String()))
+}
+
+// UnmarshalGQL implements graphql.Unmarshaler interface.
+func (e *Classification) UnmarshalGQL(val interface{}) error {
+	str, ok := val.(string)
+	if !ok {
+		return fmt.Errorf("enum %T must be a string", val)
+	}
+	*e = Classification(str)
+	if err := ClassificationValidator(*e); err != nil {
+		return fmt.Errorf("%s is not a valid Classification", str)
+	}
+	return nil
 }

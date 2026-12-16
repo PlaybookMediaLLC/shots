@@ -19,8 +19,9 @@ import (
 // SocialOAuthStartUpdate is the builder for updating SocialOAuthStart entities.
 type SocialOAuthStartUpdate struct {
 	config
-	hooks    []Hook
-	mutation *SocialOAuthStartMutation
+	hooks     []Hook
+	mutation  *SocialOAuthStartMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // Where appends a list predicates to the SocialOAuthStartUpdate builder.
@@ -185,6 +186,12 @@ func (_u *SocialOAuthStartUpdate) check() error {
 	return nil
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *SocialOAuthStartUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *SocialOAuthStartUpdate {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *SocialOAuthStartUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	if err := _u.check(); err != nil {
 		return _node, err
@@ -236,6 +243,7 @@ func (_u *SocialOAuthStartUpdate) sqlSave(ctx context.Context) (_node int, err e
 	if _u.mutation.CompletedAtCleared() {
 		_spec.ClearField(socialoauthstart.FieldCompletedAt, field.TypeTime)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
 		if _, ok := err.(*sqlgraph.NotFoundError); ok {
 			err = &NotFoundError{socialoauthstart.Label}
@@ -251,9 +259,10 @@ func (_u *SocialOAuthStartUpdate) sqlSave(ctx context.Context) (_node int, err e
 // SocialOAuthStartUpdateOne is the builder for updating a single SocialOAuthStart entity.
 type SocialOAuthStartUpdateOne struct {
 	config
-	fields   []string
-	hooks    []Hook
-	mutation *SocialOAuthStartMutation
+	fields    []string
+	hooks     []Hook
+	mutation  *SocialOAuthStartMutation
+	modifiers []func(*sql.UpdateBuilder)
 }
 
 // SetIntegrationID sets the "integration_id" field.
@@ -425,6 +434,12 @@ func (_u *SocialOAuthStartUpdateOne) check() error {
 	return nil
 }
 
+// Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
+func (_u *SocialOAuthStartUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *SocialOAuthStartUpdateOne {
+	_u.modifiers = append(_u.modifiers, modifiers...)
+	return _u
+}
+
 func (_u *SocialOAuthStartUpdateOne) sqlSave(ctx context.Context) (_node *SocialOAuthStart, err error) {
 	if err := _u.check(); err != nil {
 		return _node, err
@@ -493,6 +508,7 @@ func (_u *SocialOAuthStartUpdateOne) sqlSave(ctx context.Context) (_node *Social
 	if _u.mutation.CompletedAtCleared() {
 		_spec.ClearField(socialoauthstart.FieldCompletedAt, field.TypeTime)
 	}
+	_spec.AddModifiers(_u.modifiers...)
 	_node = &SocialOAuthStart{config: _u.config}
 	_spec.Assign = _node.assignValues
 	_spec.ScanValues = _node.scanValues

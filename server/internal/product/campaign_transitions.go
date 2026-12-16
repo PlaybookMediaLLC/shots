@@ -80,6 +80,7 @@ func campaignTransitionRoles(from, to campaign.Status) []string {
 }
 
 func (c *Configuration) TransitionCampaign(ctx context.Context, actor Actor, id, status string) (*CampaignTransition, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	to := campaign.Status(status)
 	// Approving is a decision only a person makes.
 	if to == campaign.StatusAPPROVED && !actor.IsSession() {
@@ -164,6 +165,7 @@ func postDecision(decision string) (from []campaignpost.Status, to campaignpost.
 }
 
 func (c *Configuration) TransitionCampaignPosts(ctx context.Context, actor Actor, campaignID string, input CampaignPostDecision) (*CampaignPostTransition, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	from, to, roles, ok := postDecision(input.Decision)
 
 	if !ok || len(input.PostIDs) > 100 || (input.Note != nil && len(*input.Note) > 1000) || len(input.IdempotencyKey) > 128 || (input.IdempotencyKey != "" && input.Decision != "submit") {

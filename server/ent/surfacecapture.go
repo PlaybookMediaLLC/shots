@@ -9,6 +9,8 @@ import (
 
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/sql"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/asset"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/productsurface"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/surfacecapture"
 )
 
@@ -39,7 +41,45 @@ type SurfaceCapture struct {
 	BaselineDiffRatio *float64 `json:"baseline_diff_ratio,omitempty"`
 	// BaselineCaptureID holds the value of the "baseline_capture_id" field.
 	BaselineCaptureID *string `json:"baseline_capture_id,omitempty"`
-	selectValues      sql.SelectValues
+	// Edges holds the relations/edges for other nodes in the graph.
+	// The values are being populated by the SurfaceCaptureQuery when eager-loading is set.
+	Edges        SurfaceCaptureEdges `json:"edges"`
+	selectValues sql.SelectValues
+}
+
+// SurfaceCaptureEdges holds the relations/edges for other nodes in the graph.
+type SurfaceCaptureEdges struct {
+	// Surface holds the value of the surface edge.
+	Surface *ProductSurface `json:"surface,omitempty"`
+	// Asset holds the value of the asset edge.
+	Asset *Asset `json:"asset,omitempty"`
+	// loadedTypes holds the information for reporting if a
+	// type was loaded (or requested) in eager-loading or not.
+	loadedTypes [2]bool
+	// totalCount holds the count of the edges above.
+	totalCount [1]map[string]int
+}
+
+// SurfaceOrErr returns the Surface value or an error if the edge
+// was not loaded in eager-loading, or loaded but was not found.
+func (e SurfaceCaptureEdges) SurfaceOrErr() (*ProductSurface, error) {
+	if e.Surface != nil {
+		return e.Surface, nil
+	} else if e.loadedTypes[0] {
+		return nil, &NotFoundError{label: productsurface.Label}
+	}
+	return nil, &NotLoadedError{edge: "surface"}
+}
+
+// AssetOrErr returns the Asset value or an error if the edge
+// was not loaded in eager-loading, or loaded but was not found.
+func (e SurfaceCaptureEdges) AssetOrErr() (*Asset, error) {
+	if e.Asset != nil {
+		return e.Asset, nil
+	} else if e.loadedTypes[1] {
+		return nil, &NotFoundError{label: asset.Label}
+	}
+	return nil, &NotLoadedError{edge: "asset"}
 }
 
 // scanValues returns the types for scanning values from sql.Rows.
@@ -157,6 +197,16 @@ func (_m *SurfaceCapture) assignValues(columns []string, values []any) error {
 // This includes values selected through modifiers, order, etc.
 func (_m *SurfaceCapture) Value(name string) (ent.Value, error) {
 	return _m.selectValues.Get(name)
+}
+
+// QuerySurface queries the "surface" edge of the SurfaceCapture entity.
+func (_m *SurfaceCapture) QuerySurface() *ProductSurfaceQuery {
+	return NewSurfaceCaptureClient(_m.config).QuerySurface(_m)
+}
+
+// QueryAsset queries the "asset" edge of the SurfaceCapture entity.
+func (_m *SurfaceCapture) QueryAsset() *AssetQuery {
+	return NewSurfaceCaptureClient(_m.config).QueryAsset(_m)
 }
 
 // Update returns a builder for updating this SurfaceCapture.

@@ -10,6 +10,7 @@ import (
 
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/sql"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/contentdraft"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/contentdraftrevision"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/draftdoc"
 )
@@ -40,8 +41,31 @@ type ContentDraftRevision struct {
 	// CreatedByUserID holds the value of the "created_by_user_id" field.
 	CreatedByUserID *string `json:"created_by_user_id,omitempty"`
 	// CreatedAt holds the value of the "created_at" field.
-	CreatedAt    time.Time `json:"created_at,omitempty"`
+	CreatedAt time.Time `json:"created_at,omitempty"`
+	// Edges holds the relations/edges for other nodes in the graph.
+	// The values are being populated by the ContentDraftRevisionQuery when eager-loading is set.
+	Edges        ContentDraftRevisionEdges `json:"edges"`
 	selectValues sql.SelectValues
+}
+
+// ContentDraftRevisionEdges holds the relations/edges for other nodes in the graph.
+type ContentDraftRevisionEdges struct {
+	// ContentDraft holds the value of the content_draft edge.
+	ContentDraft *ContentDraft `json:"content_draft,omitempty"`
+	// loadedTypes holds the information for reporting if a
+	// type was loaded (or requested) in eager-loading or not.
+	loadedTypes [1]bool
+}
+
+// ContentDraftOrErr returns the ContentDraft value or an error if the edge
+// was not loaded in eager-loading, or loaded but was not found.
+func (e ContentDraftRevisionEdges) ContentDraftOrErr() (*ContentDraft, error) {
+	if e.ContentDraft != nil {
+		return e.ContentDraft, nil
+	} else if e.loadedTypes[0] {
+		return nil, &NotFoundError{label: contentdraft.Label}
+	}
+	return nil, &NotLoadedError{edge: "content_draft"}
 }
 
 // scanValues returns the types for scanning values from sql.Rows.
@@ -162,6 +186,11 @@ func (_m *ContentDraftRevision) assignValues(columns []string, values []any) err
 // This includes values selected through modifiers, order, etc.
 func (_m *ContentDraftRevision) Value(name string) (ent.Value, error) {
 	return _m.selectValues.Get(name)
+}
+
+// QueryContentDraft queries the "content_draft" edge of the ContentDraftRevision entity.
+func (_m *ContentDraftRevision) QueryContentDraft() *ContentDraftQuery {
+	return NewContentDraftRevisionClient(_m.config).QueryContentDraft(_m)
 }
 
 // Update returns a builder for updating this ContentDraftRevision.

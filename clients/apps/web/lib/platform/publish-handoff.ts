@@ -94,6 +94,43 @@ export function publishKinds(design: { canAnimate: boolean; slideCount: number }
 }
 
 /**
+ * Open the Publish side-sheet in 1 click when there is only a single still
+ * screenshot to publish and no prior draft or explicit non-image format
+ * handoff to choose between. Multi-slide or animated designs, explicit
+ * video/GIF handoffs (`Export → Use in post`), and returning to an existing
+ * draft still show the choice popover cleanly.
+ */
+export function shouldOpenPublishDirectly(input: {
+  hasExistingDraft: boolean
+  hasMotionOrMultiSlide?: boolean
+  kindsCount: number
+  preferredKind?: PublishKind
+}): boolean {
+  if (input.hasExistingDraft) return false
+  if (input.preferredKind && input.preferredKind !== 'image') return false
+  if (input.hasMotionOrMultiSlide !== undefined) return !input.hasMotionOrMultiSlide
+  return input.kindsCount === 1
+}
+
+/**
+ * Map the Export panel's current format and slide selection onto the canonical
+ * Publish kind so `Export → Use in post` and header `Publish` share one flow.
+ */
+export function publishKindForExport(input: {
+  allSlides: boolean
+  canAnimate: boolean
+  format: OutputFormat
+  slideCount: number
+}): PublishKind {
+  if (input.canAnimate) {
+    if (input.format === 'gif') return 'gif'
+    if (input.format === 'mp4' || input.format === 'webm') return 'video'
+  }
+  if (input.allSlides && input.slideCount > 1) return 'slides'
+  return 'image'
+}
+
+/**
  * A stable name for one composition exported one way.
  *
  * The design document is what the renderer draws, so hashing it keys the
@@ -230,11 +267,13 @@ export function rememberedPublication(
   scope: string,
   revision: string
 ): PublicationAsset | undefined {
+  if (!scope.trim()) return undefined
   return remembered.get(`${scope}\n${revision}`)
 }
 
 /** Remember a stored asset for {@link rememberedPublication}, dropping the oldest past the limit. */
 export function rememberPublication(scope: string, asset: PublicationAsset): void {
+  if (!scope.trim()) return
   const key = `${scope}\n${asset.revision}`
   remembered.delete(key)
   remembered.set(key, asset)

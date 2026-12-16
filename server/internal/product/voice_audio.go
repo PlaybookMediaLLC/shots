@@ -99,6 +99,7 @@ func validVoiceRunIndex(runIndex int) error {
 // file for an index already used is a conflict. The URL carries the length
 // and SHA-256, so storage refuses a larger or different file (S5).
 func (c *Configuration) SignVoiceRunUpload(ctx context.Context, actor Actor, noteID string, runIndex int, input VoiceRunUploadInput) (*VoiceRunUpload, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	note, err := c.liveVoiceNote(ctx, actor, noteID)
 	if err != nil {
 		return nil, err
@@ -186,6 +187,7 @@ func (c *Configuration) SignVoiceRunUpload(ctx context.Context, actor Actor, not
 // shortcut: the check runs in the request, as CompleteAssetUpload's does; a
 // Temporal activity is the upgrade when runs grow.
 func (c *Configuration) CompleteVoiceRun(ctx context.Context, actor Actor, noteID string, runIndex int) (*VoiceAudioRun, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	note, err := c.liveVoiceNote(ctx, actor, noteID)
 	if err != nil {
 		return nil, err
@@ -292,6 +294,7 @@ func voiceUploadExpired() error {
 
 // SignVoiceRunAudio signs a read of an available run for its owner.
 func (c *Configuration) SignVoiceRunAudio(ctx context.Context, actor Actor, noteID string, runIndex int) (*VoiceRunAudio, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	note, err := c.ownedVoiceNote(ctx, actor, noteID)
 	if err != nil {
 		return nil, err
@@ -321,6 +324,7 @@ func (c *Configuration) SignVoiceRunAudio(ctx context.Context, actor Actor, note
 // DeleteVoiceAudio deletes every run of the member's note: the objects are
 // purged and the rows keep a deleted marker; the transcripts stay (D1).
 func (c *Configuration) DeleteVoiceAudio(ctx context.Context, actor Actor, noteID string) error {
+	ctx = ensureActorViewer(ctx, actor)
 	note, err := c.ownedVoiceNote(ctx, actor, noteID)
 	if err != nil {
 		return err

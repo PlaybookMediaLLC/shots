@@ -8,9 +8,12 @@ import (
 	"fmt"
 	"time"
 
+	"entgo.io/ent/dialect"
+	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/voiceaudiorun"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/voicenote"
 )
 
 // VoiceAudioRunCreate is the builder for creating a VoiceAudioRun entity.
@@ -18,6 +21,7 @@ type VoiceAudioRunCreate struct {
 	config
 	mutation *VoiceAudioRunMutation
 	hooks    []Hook
+	conflict []sql.ConflictOption
 }
 
 // SetOrganizationID sets the "organization_id" field.
@@ -186,6 +190,11 @@ func (_c *VoiceAudioRunCreate) SetID(v string) *VoiceAudioRunCreate {
 	return _c
 }
 
+// SetNote sets the "note" edge to the VoiceNote entity.
+func (_c *VoiceAudioRunCreate) SetNote(v *VoiceNote) *VoiceAudioRunCreate {
+	return _c.SetNoteID(v.ID)
+}
+
 // Mutation returns the VoiceAudioRunMutation object of the builder.
 func (_c *VoiceAudioRunCreate) Mutation() *VoiceAudioRunMutation {
 	return _c.mutation
@@ -193,7 +202,9 @@ func (_c *VoiceAudioRunCreate) Mutation() *VoiceAudioRunMutation {
 
 // Save creates the VoiceAudioRun in the database.
 func (_c *VoiceAudioRunCreate) Save(ctx context.Context) (*VoiceAudioRun, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -220,19 +231,26 @@ func (_c *VoiceAudioRunCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *VoiceAudioRunCreate) defaults() {
+func (_c *VoiceAudioRunCreate) defaults() error {
 	if _, ok := _c.mutation.Status(); !ok {
 		v := voiceaudiorun.DefaultStatus
 		_c.mutation.SetStatus(v)
 	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if voiceaudiorun.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized voiceaudiorun.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := voiceaudiorun.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
 	if _, ok := _c.mutation.UpdatedAt(); !ok {
+		if voiceaudiorun.DefaultUpdatedAt == nil {
+			return fmt.Errorf("ent: uninitialized voiceaudiorun.DefaultUpdatedAt (forgotten import ent/runtime?)")
+		}
 		v := voiceaudiorun.DefaultUpdatedAt()
 		_c.mutation.SetUpdatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -290,6 +308,9 @@ func (_c *VoiceAudioRunCreate) check() error {
 	if _, ok := _c.mutation.UpdatedAt(); !ok {
 		return &ValidationError{Name: "updated_at", err: errors.New(`ent: missing required field "VoiceAudioRun.updated_at"`)}
 	}
+	if len(_c.mutation.NoteIDs()) == 0 {
+		return &ValidationError{Name: "note", err: errors.New(`ent: missing required edge "VoiceAudioRun.note"`)}
+	}
 	return nil
 }
 
@@ -321,6 +342,7 @@ func (_c *VoiceAudioRunCreate) createSpec() (*VoiceAudioRun, *sqlgraph.CreateSpe
 		_node = &VoiceAudioRun{config: _c.config}
 		_spec = sqlgraph.NewCreateSpec(voiceaudiorun.Table, sqlgraph.NewFieldSpec(voiceaudiorun.FieldID, field.TypeString))
 	)
+	_spec.OnConflict = _c.conflict
 	if id, ok := _c.mutation.ID(); ok {
 		_node.ID = id
 		_spec.ID.Value = id
@@ -328,10 +350,6 @@ func (_c *VoiceAudioRunCreate) createSpec() (*VoiceAudioRun, *sqlgraph.CreateSpe
 	if value, ok := _c.mutation.OrganizationID(); ok {
 		_spec.SetField(voiceaudiorun.FieldOrganizationID, field.TypeString, value)
 		_node.OrganizationID = value
-	}
-	if value, ok := _c.mutation.NoteID(); ok {
-		_spec.SetField(voiceaudiorun.FieldNoteID, field.TypeString, value)
-		_node.NoteID = value
 	}
 	if value, ok := _c.mutation.RunIndex(); ok {
 		_spec.SetField(voiceaudiorun.FieldRunIndex, field.TypeInt, value)
@@ -389,7 +407,613 @@ func (_c *VoiceAudioRunCreate) createSpec() (*VoiceAudioRun, *sqlgraph.CreateSpe
 		_spec.SetField(voiceaudiorun.FieldUpdatedAt, field.TypeTime, value)
 		_node.UpdatedAt = value
 	}
+	if nodes := _c.mutation.NoteIDs(); len(nodes) > 0 {
+		edge := &sqlgraph.EdgeSpec{
+			Rel:     sqlgraph.M2O,
+			Inverse: true,
+			Table:   voiceaudiorun.NoteTable,
+			Columns: []string{voiceaudiorun.NoteColumn},
+			Bidi:    false,
+			Target: &sqlgraph.EdgeTarget{
+				IDSpec: sqlgraph.NewFieldSpec(voicenote.FieldID, field.TypeString),
+			},
+		}
+		for _, k := range nodes {
+			edge.Target.Nodes = append(edge.Target.Nodes, k)
+		}
+		_node.NoteID = nodes[0]
+		_spec.Edges = append(_spec.Edges, edge)
+	}
 	return _node, _spec
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.VoiceAudioRun.Create().
+//		SetOrganizationID(v).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.VoiceAudioRunUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *VoiceAudioRunCreate) OnConflict(opts ...sql.ConflictOption) *VoiceAudioRunUpsertOne {
+	_c.conflict = opts
+	return &VoiceAudioRunUpsertOne{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.VoiceAudioRun.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *VoiceAudioRunCreate) OnConflictColumns(columns ...string) *VoiceAudioRunUpsertOne {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &VoiceAudioRunUpsertOne{
+		create: _c,
+	}
+}
+
+type (
+	// VoiceAudioRunUpsertOne is the builder for "upsert"-ing
+	//  one VoiceAudioRun node.
+	VoiceAudioRunUpsertOne struct {
+		create *VoiceAudioRunCreate
+	}
+
+	// VoiceAudioRunUpsert is the "OnConflict" setter.
+	VoiceAudioRunUpsert struct {
+		*sql.UpdateSet
+	}
+)
+
+// SetStartOffsetMs sets the "start_offset_ms" field.
+func (u *VoiceAudioRunUpsert) SetStartOffsetMs(v int) *VoiceAudioRunUpsert {
+	u.Set(voiceaudiorun.FieldStartOffsetMs, v)
+	return u
+}
+
+// UpdateStartOffsetMs sets the "start_offset_ms" field to the value that was provided on create.
+func (u *VoiceAudioRunUpsert) UpdateStartOffsetMs() *VoiceAudioRunUpsert {
+	u.SetExcluded(voiceaudiorun.FieldStartOffsetMs)
+	return u
+}
+
+// AddStartOffsetMs adds v to the "start_offset_ms" field.
+func (u *VoiceAudioRunUpsert) AddStartOffsetMs(v int) *VoiceAudioRunUpsert {
+	u.Add(voiceaudiorun.FieldStartOffsetMs, v)
+	return u
+}
+
+// SetClientDurationMs sets the "client_duration_ms" field.
+func (u *VoiceAudioRunUpsert) SetClientDurationMs(v int) *VoiceAudioRunUpsert {
+	u.Set(voiceaudiorun.FieldClientDurationMs, v)
+	return u
+}
+
+// UpdateClientDurationMs sets the "client_duration_ms" field to the value that was provided on create.
+func (u *VoiceAudioRunUpsert) UpdateClientDurationMs() *VoiceAudioRunUpsert {
+	u.SetExcluded(voiceaudiorun.FieldClientDurationMs)
+	return u
+}
+
+// AddClientDurationMs adds v to the "client_duration_ms" field.
+func (u *VoiceAudioRunUpsert) AddClientDurationMs(v int) *VoiceAudioRunUpsert {
+	u.Add(voiceaudiorun.FieldClientDurationMs, v)
+	return u
+}
+
+// ClearClientDurationMs clears the value of the "client_duration_ms" field.
+func (u *VoiceAudioRunUpsert) ClearClientDurationMs() *VoiceAudioRunUpsert {
+	u.SetNull(voiceaudiorun.FieldClientDurationMs)
+	return u
+}
+
+// SetDurationMs sets the "duration_ms" field.
+func (u *VoiceAudioRunUpsert) SetDurationMs(v int) *VoiceAudioRunUpsert {
+	u.Set(voiceaudiorun.FieldDurationMs, v)
+	return u
+}
+
+// UpdateDurationMs sets the "duration_ms" field to the value that was provided on create.
+func (u *VoiceAudioRunUpsert) UpdateDurationMs() *VoiceAudioRunUpsert {
+	u.SetExcluded(voiceaudiorun.FieldDurationMs)
+	return u
+}
+
+// AddDurationMs adds v to the "duration_ms" field.
+func (u *VoiceAudioRunUpsert) AddDurationMs(v int) *VoiceAudioRunUpsert {
+	u.Add(voiceaudiorun.FieldDurationMs, v)
+	return u
+}
+
+// ClearDurationMs clears the value of the "duration_ms" field.
+func (u *VoiceAudioRunUpsert) ClearDurationMs() *VoiceAudioRunUpsert {
+	u.SetNull(voiceaudiorun.FieldDurationMs)
+	return u
+}
+
+// SetSampleRateHz sets the "sample_rate_hz" field.
+func (u *VoiceAudioRunUpsert) SetSampleRateHz(v int) *VoiceAudioRunUpsert {
+	u.Set(voiceaudiorun.FieldSampleRateHz, v)
+	return u
+}
+
+// UpdateSampleRateHz sets the "sample_rate_hz" field to the value that was provided on create.
+func (u *VoiceAudioRunUpsert) UpdateSampleRateHz() *VoiceAudioRunUpsert {
+	u.SetExcluded(voiceaudiorun.FieldSampleRateHz)
+	return u
+}
+
+// AddSampleRateHz adds v to the "sample_rate_hz" field.
+func (u *VoiceAudioRunUpsert) AddSampleRateHz(v int) *VoiceAudioRunUpsert {
+	u.Add(voiceaudiorun.FieldSampleRateHz, v)
+	return u
+}
+
+// ClearSampleRateHz clears the value of the "sample_rate_hz" field.
+func (u *VoiceAudioRunUpsert) ClearSampleRateHz() *VoiceAudioRunUpsert {
+	u.SetNull(voiceaudiorun.FieldSampleRateHz)
+	return u
+}
+
+// SetContentType sets the "content_type" field.
+func (u *VoiceAudioRunUpsert) SetContentType(v string) *VoiceAudioRunUpsert {
+	u.Set(voiceaudiorun.FieldContentType, v)
+	return u
+}
+
+// UpdateContentType sets the "content_type" field to the value that was provided on create.
+func (u *VoiceAudioRunUpsert) UpdateContentType() *VoiceAudioRunUpsert {
+	u.SetExcluded(voiceaudiorun.FieldContentType)
+	return u
+}
+
+// SetBytes sets the "bytes" field.
+func (u *VoiceAudioRunUpsert) SetBytes(v int64) *VoiceAudioRunUpsert {
+	u.Set(voiceaudiorun.FieldBytes, v)
+	return u
+}
+
+// UpdateBytes sets the "bytes" field to the value that was provided on create.
+func (u *VoiceAudioRunUpsert) UpdateBytes() *VoiceAudioRunUpsert {
+	u.SetExcluded(voiceaudiorun.FieldBytes)
+	return u
+}
+
+// AddBytes adds v to the "bytes" field.
+func (u *VoiceAudioRunUpsert) AddBytes(v int64) *VoiceAudioRunUpsert {
+	u.Add(voiceaudiorun.FieldBytes, v)
+	return u
+}
+
+// SetSha256 sets the "sha256" field.
+func (u *VoiceAudioRunUpsert) SetSha256(v string) *VoiceAudioRunUpsert {
+	u.Set(voiceaudiorun.FieldSha256, v)
+	return u
+}
+
+// UpdateSha256 sets the "sha256" field to the value that was provided on create.
+func (u *VoiceAudioRunUpsert) UpdateSha256() *VoiceAudioRunUpsert {
+	u.SetExcluded(voiceaudiorun.FieldSha256)
+	return u
+}
+
+// SetObjectKey sets the "object_key" field.
+func (u *VoiceAudioRunUpsert) SetObjectKey(v string) *VoiceAudioRunUpsert {
+	u.Set(voiceaudiorun.FieldObjectKey, v)
+	return u
+}
+
+// UpdateObjectKey sets the "object_key" field to the value that was provided on create.
+func (u *VoiceAudioRunUpsert) UpdateObjectKey() *VoiceAudioRunUpsert {
+	u.SetExcluded(voiceaudiorun.FieldObjectKey)
+	return u
+}
+
+// SetStatus sets the "status" field.
+func (u *VoiceAudioRunUpsert) SetStatus(v voiceaudiorun.Status) *VoiceAudioRunUpsert {
+	u.Set(voiceaudiorun.FieldStatus, v)
+	return u
+}
+
+// UpdateStatus sets the "status" field to the value that was provided on create.
+func (u *VoiceAudioRunUpsert) UpdateStatus() *VoiceAudioRunUpsert {
+	u.SetExcluded(voiceaudiorun.FieldStatus)
+	return u
+}
+
+// SetFailureReason sets the "failure_reason" field.
+func (u *VoiceAudioRunUpsert) SetFailureReason(v string) *VoiceAudioRunUpsert {
+	u.Set(voiceaudiorun.FieldFailureReason, v)
+	return u
+}
+
+// UpdateFailureReason sets the "failure_reason" field to the value that was provided on create.
+func (u *VoiceAudioRunUpsert) UpdateFailureReason() *VoiceAudioRunUpsert {
+	u.SetExcluded(voiceaudiorun.FieldFailureReason)
+	return u
+}
+
+// ClearFailureReason clears the value of the "failure_reason" field.
+func (u *VoiceAudioRunUpsert) ClearFailureReason() *VoiceAudioRunUpsert {
+	u.SetNull(voiceaudiorun.FieldFailureReason)
+	return u
+}
+
+// SetObjectPurgedAt sets the "object_purged_at" field.
+func (u *VoiceAudioRunUpsert) SetObjectPurgedAt(v time.Time) *VoiceAudioRunUpsert {
+	u.Set(voiceaudiorun.FieldObjectPurgedAt, v)
+	return u
+}
+
+// UpdateObjectPurgedAt sets the "object_purged_at" field to the value that was provided on create.
+func (u *VoiceAudioRunUpsert) UpdateObjectPurgedAt() *VoiceAudioRunUpsert {
+	u.SetExcluded(voiceaudiorun.FieldObjectPurgedAt)
+	return u
+}
+
+// ClearObjectPurgedAt clears the value of the "object_purged_at" field.
+func (u *VoiceAudioRunUpsert) ClearObjectPurgedAt() *VoiceAudioRunUpsert {
+	u.SetNull(voiceaudiorun.FieldObjectPurgedAt)
+	return u
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *VoiceAudioRunUpsert) SetUpdatedAt(v time.Time) *VoiceAudioRunUpsert {
+	u.Set(voiceaudiorun.FieldUpdatedAt, v)
+	return u
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *VoiceAudioRunUpsert) UpdateUpdatedAt() *VoiceAudioRunUpsert {
+	u.SetExcluded(voiceaudiorun.FieldUpdatedAt)
+	return u
+}
+
+// UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
+// Using this option is equivalent to using:
+//
+//	client.VoiceAudioRun.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(voiceaudiorun.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *VoiceAudioRunUpsertOne) UpdateNewValues() *VoiceAudioRunUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		if _, exists := u.create.mutation.ID(); exists {
+			s.SetIgnore(voiceaudiorun.FieldID)
+		}
+		if _, exists := u.create.mutation.OrganizationID(); exists {
+			s.SetIgnore(voiceaudiorun.FieldOrganizationID)
+		}
+		if _, exists := u.create.mutation.NoteID(); exists {
+			s.SetIgnore(voiceaudiorun.FieldNoteID)
+		}
+		if _, exists := u.create.mutation.RunIndex(); exists {
+			s.SetIgnore(voiceaudiorun.FieldRunIndex)
+		}
+		if _, exists := u.create.mutation.CreatedAt(); exists {
+			s.SetIgnore(voiceaudiorun.FieldCreatedAt)
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.VoiceAudioRun.Create().
+//	    OnConflict(sql.ResolveWithIgnore()).
+//	    Exec(ctx)
+func (u *VoiceAudioRunUpsertOne) Ignore() *VoiceAudioRunUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *VoiceAudioRunUpsertOne) DoNothing() *VoiceAudioRunUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the VoiceAudioRunCreate.OnConflict
+// documentation for more info.
+func (u *VoiceAudioRunUpsertOne) Update(set func(*VoiceAudioRunUpsert)) *VoiceAudioRunUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&VoiceAudioRunUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetStartOffsetMs sets the "start_offset_ms" field.
+func (u *VoiceAudioRunUpsertOne) SetStartOffsetMs(v int) *VoiceAudioRunUpsertOne {
+	return u.Update(func(s *VoiceAudioRunUpsert) {
+		s.SetStartOffsetMs(v)
+	})
+}
+
+// AddStartOffsetMs adds v to the "start_offset_ms" field.
+func (u *VoiceAudioRunUpsertOne) AddStartOffsetMs(v int) *VoiceAudioRunUpsertOne {
+	return u.Update(func(s *VoiceAudioRunUpsert) {
+		s.AddStartOffsetMs(v)
+	})
+}
+
+// UpdateStartOffsetMs sets the "start_offset_ms" field to the value that was provided on create.
+func (u *VoiceAudioRunUpsertOne) UpdateStartOffsetMs() *VoiceAudioRunUpsertOne {
+	return u.Update(func(s *VoiceAudioRunUpsert) {
+		s.UpdateStartOffsetMs()
+	})
+}
+
+// SetClientDurationMs sets the "client_duration_ms" field.
+func (u *VoiceAudioRunUpsertOne) SetClientDurationMs(v int) *VoiceAudioRunUpsertOne {
+	return u.Update(func(s *VoiceAudioRunUpsert) {
+		s.SetClientDurationMs(v)
+	})
+}
+
+// AddClientDurationMs adds v to the "client_duration_ms" field.
+func (u *VoiceAudioRunUpsertOne) AddClientDurationMs(v int) *VoiceAudioRunUpsertOne {
+	return u.Update(func(s *VoiceAudioRunUpsert) {
+		s.AddClientDurationMs(v)
+	})
+}
+
+// UpdateClientDurationMs sets the "client_duration_ms" field to the value that was provided on create.
+func (u *VoiceAudioRunUpsertOne) UpdateClientDurationMs() *VoiceAudioRunUpsertOne {
+	return u.Update(func(s *VoiceAudioRunUpsert) {
+		s.UpdateClientDurationMs()
+	})
+}
+
+// ClearClientDurationMs clears the value of the "client_duration_ms" field.
+func (u *VoiceAudioRunUpsertOne) ClearClientDurationMs() *VoiceAudioRunUpsertOne {
+	return u.Update(func(s *VoiceAudioRunUpsert) {
+		s.ClearClientDurationMs()
+	})
+}
+
+// SetDurationMs sets the "duration_ms" field.
+func (u *VoiceAudioRunUpsertOne) SetDurationMs(v int) *VoiceAudioRunUpsertOne {
+	return u.Update(func(s *VoiceAudioRunUpsert) {
+		s.SetDurationMs(v)
+	})
+}
+
+// AddDurationMs adds v to the "duration_ms" field.
+func (u *VoiceAudioRunUpsertOne) AddDurationMs(v int) *VoiceAudioRunUpsertOne {
+	return u.Update(func(s *VoiceAudioRunUpsert) {
+		s.AddDurationMs(v)
+	})
+}
+
+// UpdateDurationMs sets the "duration_ms" field to the value that was provided on create.
+func (u *VoiceAudioRunUpsertOne) UpdateDurationMs() *VoiceAudioRunUpsertOne {
+	return u.Update(func(s *VoiceAudioRunUpsert) {
+		s.UpdateDurationMs()
+	})
+}
+
+// ClearDurationMs clears the value of the "duration_ms" field.
+func (u *VoiceAudioRunUpsertOne) ClearDurationMs() *VoiceAudioRunUpsertOne {
+	return u.Update(func(s *VoiceAudioRunUpsert) {
+		s.ClearDurationMs()
+	})
+}
+
+// SetSampleRateHz sets the "sample_rate_hz" field.
+func (u *VoiceAudioRunUpsertOne) SetSampleRateHz(v int) *VoiceAudioRunUpsertOne {
+	return u.Update(func(s *VoiceAudioRunUpsert) {
+		s.SetSampleRateHz(v)
+	})
+}
+
+// AddSampleRateHz adds v to the "sample_rate_hz" field.
+func (u *VoiceAudioRunUpsertOne) AddSampleRateHz(v int) *VoiceAudioRunUpsertOne {
+	return u.Update(func(s *VoiceAudioRunUpsert) {
+		s.AddSampleRateHz(v)
+	})
+}
+
+// UpdateSampleRateHz sets the "sample_rate_hz" field to the value that was provided on create.
+func (u *VoiceAudioRunUpsertOne) UpdateSampleRateHz() *VoiceAudioRunUpsertOne {
+	return u.Update(func(s *VoiceAudioRunUpsert) {
+		s.UpdateSampleRateHz()
+	})
+}
+
+// ClearSampleRateHz clears the value of the "sample_rate_hz" field.
+func (u *VoiceAudioRunUpsertOne) ClearSampleRateHz() *VoiceAudioRunUpsertOne {
+	return u.Update(func(s *VoiceAudioRunUpsert) {
+		s.ClearSampleRateHz()
+	})
+}
+
+// SetContentType sets the "content_type" field.
+func (u *VoiceAudioRunUpsertOne) SetContentType(v string) *VoiceAudioRunUpsertOne {
+	return u.Update(func(s *VoiceAudioRunUpsert) {
+		s.SetContentType(v)
+	})
+}
+
+// UpdateContentType sets the "content_type" field to the value that was provided on create.
+func (u *VoiceAudioRunUpsertOne) UpdateContentType() *VoiceAudioRunUpsertOne {
+	return u.Update(func(s *VoiceAudioRunUpsert) {
+		s.UpdateContentType()
+	})
+}
+
+// SetBytes sets the "bytes" field.
+func (u *VoiceAudioRunUpsertOne) SetBytes(v int64) *VoiceAudioRunUpsertOne {
+	return u.Update(func(s *VoiceAudioRunUpsert) {
+		s.SetBytes(v)
+	})
+}
+
+// AddBytes adds v to the "bytes" field.
+func (u *VoiceAudioRunUpsertOne) AddBytes(v int64) *VoiceAudioRunUpsertOne {
+	return u.Update(func(s *VoiceAudioRunUpsert) {
+		s.AddBytes(v)
+	})
+}
+
+// UpdateBytes sets the "bytes" field to the value that was provided on create.
+func (u *VoiceAudioRunUpsertOne) UpdateBytes() *VoiceAudioRunUpsertOne {
+	return u.Update(func(s *VoiceAudioRunUpsert) {
+		s.UpdateBytes()
+	})
+}
+
+// SetSha256 sets the "sha256" field.
+func (u *VoiceAudioRunUpsertOne) SetSha256(v string) *VoiceAudioRunUpsertOne {
+	return u.Update(func(s *VoiceAudioRunUpsert) {
+		s.SetSha256(v)
+	})
+}
+
+// UpdateSha256 sets the "sha256" field to the value that was provided on create.
+func (u *VoiceAudioRunUpsertOne) UpdateSha256() *VoiceAudioRunUpsertOne {
+	return u.Update(func(s *VoiceAudioRunUpsert) {
+		s.UpdateSha256()
+	})
+}
+
+// SetObjectKey sets the "object_key" field.
+func (u *VoiceAudioRunUpsertOne) SetObjectKey(v string) *VoiceAudioRunUpsertOne {
+	return u.Update(func(s *VoiceAudioRunUpsert) {
+		s.SetObjectKey(v)
+	})
+}
+
+// UpdateObjectKey sets the "object_key" field to the value that was provided on create.
+func (u *VoiceAudioRunUpsertOne) UpdateObjectKey() *VoiceAudioRunUpsertOne {
+	return u.Update(func(s *VoiceAudioRunUpsert) {
+		s.UpdateObjectKey()
+	})
+}
+
+// SetStatus sets the "status" field.
+func (u *VoiceAudioRunUpsertOne) SetStatus(v voiceaudiorun.Status) *VoiceAudioRunUpsertOne {
+	return u.Update(func(s *VoiceAudioRunUpsert) {
+		s.SetStatus(v)
+	})
+}
+
+// UpdateStatus sets the "status" field to the value that was provided on create.
+func (u *VoiceAudioRunUpsertOne) UpdateStatus() *VoiceAudioRunUpsertOne {
+	return u.Update(func(s *VoiceAudioRunUpsert) {
+		s.UpdateStatus()
+	})
+}
+
+// SetFailureReason sets the "failure_reason" field.
+func (u *VoiceAudioRunUpsertOne) SetFailureReason(v string) *VoiceAudioRunUpsertOne {
+	return u.Update(func(s *VoiceAudioRunUpsert) {
+		s.SetFailureReason(v)
+	})
+}
+
+// UpdateFailureReason sets the "failure_reason" field to the value that was provided on create.
+func (u *VoiceAudioRunUpsertOne) UpdateFailureReason() *VoiceAudioRunUpsertOne {
+	return u.Update(func(s *VoiceAudioRunUpsert) {
+		s.UpdateFailureReason()
+	})
+}
+
+// ClearFailureReason clears the value of the "failure_reason" field.
+func (u *VoiceAudioRunUpsertOne) ClearFailureReason() *VoiceAudioRunUpsertOne {
+	return u.Update(func(s *VoiceAudioRunUpsert) {
+		s.ClearFailureReason()
+	})
+}
+
+// SetObjectPurgedAt sets the "object_purged_at" field.
+func (u *VoiceAudioRunUpsertOne) SetObjectPurgedAt(v time.Time) *VoiceAudioRunUpsertOne {
+	return u.Update(func(s *VoiceAudioRunUpsert) {
+		s.SetObjectPurgedAt(v)
+	})
+}
+
+// UpdateObjectPurgedAt sets the "object_purged_at" field to the value that was provided on create.
+func (u *VoiceAudioRunUpsertOne) UpdateObjectPurgedAt() *VoiceAudioRunUpsertOne {
+	return u.Update(func(s *VoiceAudioRunUpsert) {
+		s.UpdateObjectPurgedAt()
+	})
+}
+
+// ClearObjectPurgedAt clears the value of the "object_purged_at" field.
+func (u *VoiceAudioRunUpsertOne) ClearObjectPurgedAt() *VoiceAudioRunUpsertOne {
+	return u.Update(func(s *VoiceAudioRunUpsert) {
+		s.ClearObjectPurgedAt()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *VoiceAudioRunUpsertOne) SetUpdatedAt(v time.Time) *VoiceAudioRunUpsertOne {
+	return u.Update(func(s *VoiceAudioRunUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *VoiceAudioRunUpsertOne) UpdateUpdatedAt() *VoiceAudioRunUpsertOne {
+	return u.Update(func(s *VoiceAudioRunUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *VoiceAudioRunUpsertOne) Exec(ctx context.Context) error {
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for VoiceAudioRunCreate.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *VoiceAudioRunUpsertOne) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// Exec executes the UPSERT query and returns the inserted/updated ID.
+func (u *VoiceAudioRunUpsertOne) ID(ctx context.Context) (id string, err error) {
+	if u.create.driver.Dialect() == dialect.MySQL {
+		// In case of "ON CONFLICT", there is no way to get back non-numeric ID
+		// fields from the database since MySQL does not support the RETURNING clause.
+		return id, errors.New("ent: VoiceAudioRunUpsertOne.ID is not supported by MySQL driver. Use VoiceAudioRunUpsertOne.Exec instead")
+	}
+	node, err := u.create.Save(ctx)
+	if err != nil {
+		return id, err
+	}
+	return node.ID, nil
+}
+
+// IDX is like ID, but panics if an error occurs.
+func (u *VoiceAudioRunUpsertOne) IDX(ctx context.Context) string {
+	id, err := u.ID(ctx)
+	if err != nil {
+		panic(err)
+	}
+	return id
 }
 
 // VoiceAudioRunCreateBulk is the builder for creating many VoiceAudioRun entities in bulk.
@@ -397,6 +1021,7 @@ type VoiceAudioRunCreateBulk struct {
 	config
 	err      error
 	builders []*VoiceAudioRunCreate
+	conflict []sql.ConflictOption
 }
 
 // Save creates the VoiceAudioRun entities in the database.
@@ -426,6 +1051,7 @@ func (_c *VoiceAudioRunCreateBulk) Save(ctx context.Context) ([]*VoiceAudioRun, 
 					_, err = mutators[i+1].Mutate(root, _c.builders[i+1].mutation)
 				} else {
 					spec := &sqlgraph.BatchCreateSpec{Nodes: specs}
+					spec.OnConflict = _c.conflict
 					// Invoke the actual operation on the latest mutation in the chain.
 					if err = sqlgraph.BatchCreate(ctx, _c.driver, spec); err != nil {
 						if sqlgraph.IsConstraintError(err) {
@@ -472,6 +1098,370 @@ func (_c *VoiceAudioRunCreateBulk) Exec(ctx context.Context) error {
 // ExecX is like Exec, but panics if an error occurs.
 func (_c *VoiceAudioRunCreateBulk) ExecX(ctx context.Context) {
 	if err := _c.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.VoiceAudioRun.CreateBulk(builders...).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.VoiceAudioRunUpsert) {
+//			SetOrganizationID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *VoiceAudioRunCreateBulk) OnConflict(opts ...sql.ConflictOption) *VoiceAudioRunUpsertBulk {
+	_c.conflict = opts
+	return &VoiceAudioRunUpsertBulk{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.VoiceAudioRun.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *VoiceAudioRunCreateBulk) OnConflictColumns(columns ...string) *VoiceAudioRunUpsertBulk {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &VoiceAudioRunUpsertBulk{
+		create: _c,
+	}
+}
+
+// VoiceAudioRunUpsertBulk is the builder for "upsert"-ing
+// a bulk of VoiceAudioRun nodes.
+type VoiceAudioRunUpsertBulk struct {
+	create *VoiceAudioRunCreateBulk
+}
+
+// UpdateNewValues updates the mutable fields using the new values that
+// were set on create. Using this option is equivalent to using:
+//
+//	client.VoiceAudioRun.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(voiceaudiorun.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *VoiceAudioRunUpsertBulk) UpdateNewValues() *VoiceAudioRunUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		for _, b := range u.create.builders {
+			if _, exists := b.mutation.ID(); exists {
+				s.SetIgnore(voiceaudiorun.FieldID)
+			}
+			if _, exists := b.mutation.OrganizationID(); exists {
+				s.SetIgnore(voiceaudiorun.FieldOrganizationID)
+			}
+			if _, exists := b.mutation.NoteID(); exists {
+				s.SetIgnore(voiceaudiorun.FieldNoteID)
+			}
+			if _, exists := b.mutation.RunIndex(); exists {
+				s.SetIgnore(voiceaudiorun.FieldRunIndex)
+			}
+			if _, exists := b.mutation.CreatedAt(); exists {
+				s.SetIgnore(voiceaudiorun.FieldCreatedAt)
+			}
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.VoiceAudioRun.Create().
+//		OnConflict(sql.ResolveWithIgnore()).
+//		Exec(ctx)
+func (u *VoiceAudioRunUpsertBulk) Ignore() *VoiceAudioRunUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *VoiceAudioRunUpsertBulk) DoNothing() *VoiceAudioRunUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the VoiceAudioRunCreateBulk.OnConflict
+// documentation for more info.
+func (u *VoiceAudioRunUpsertBulk) Update(set func(*VoiceAudioRunUpsert)) *VoiceAudioRunUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&VoiceAudioRunUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetStartOffsetMs sets the "start_offset_ms" field.
+func (u *VoiceAudioRunUpsertBulk) SetStartOffsetMs(v int) *VoiceAudioRunUpsertBulk {
+	return u.Update(func(s *VoiceAudioRunUpsert) {
+		s.SetStartOffsetMs(v)
+	})
+}
+
+// AddStartOffsetMs adds v to the "start_offset_ms" field.
+func (u *VoiceAudioRunUpsertBulk) AddStartOffsetMs(v int) *VoiceAudioRunUpsertBulk {
+	return u.Update(func(s *VoiceAudioRunUpsert) {
+		s.AddStartOffsetMs(v)
+	})
+}
+
+// UpdateStartOffsetMs sets the "start_offset_ms" field to the value that was provided on create.
+func (u *VoiceAudioRunUpsertBulk) UpdateStartOffsetMs() *VoiceAudioRunUpsertBulk {
+	return u.Update(func(s *VoiceAudioRunUpsert) {
+		s.UpdateStartOffsetMs()
+	})
+}
+
+// SetClientDurationMs sets the "client_duration_ms" field.
+func (u *VoiceAudioRunUpsertBulk) SetClientDurationMs(v int) *VoiceAudioRunUpsertBulk {
+	return u.Update(func(s *VoiceAudioRunUpsert) {
+		s.SetClientDurationMs(v)
+	})
+}
+
+// AddClientDurationMs adds v to the "client_duration_ms" field.
+func (u *VoiceAudioRunUpsertBulk) AddClientDurationMs(v int) *VoiceAudioRunUpsertBulk {
+	return u.Update(func(s *VoiceAudioRunUpsert) {
+		s.AddClientDurationMs(v)
+	})
+}
+
+// UpdateClientDurationMs sets the "client_duration_ms" field to the value that was provided on create.
+func (u *VoiceAudioRunUpsertBulk) UpdateClientDurationMs() *VoiceAudioRunUpsertBulk {
+	return u.Update(func(s *VoiceAudioRunUpsert) {
+		s.UpdateClientDurationMs()
+	})
+}
+
+// ClearClientDurationMs clears the value of the "client_duration_ms" field.
+func (u *VoiceAudioRunUpsertBulk) ClearClientDurationMs() *VoiceAudioRunUpsertBulk {
+	return u.Update(func(s *VoiceAudioRunUpsert) {
+		s.ClearClientDurationMs()
+	})
+}
+
+// SetDurationMs sets the "duration_ms" field.
+func (u *VoiceAudioRunUpsertBulk) SetDurationMs(v int) *VoiceAudioRunUpsertBulk {
+	return u.Update(func(s *VoiceAudioRunUpsert) {
+		s.SetDurationMs(v)
+	})
+}
+
+// AddDurationMs adds v to the "duration_ms" field.
+func (u *VoiceAudioRunUpsertBulk) AddDurationMs(v int) *VoiceAudioRunUpsertBulk {
+	return u.Update(func(s *VoiceAudioRunUpsert) {
+		s.AddDurationMs(v)
+	})
+}
+
+// UpdateDurationMs sets the "duration_ms" field to the value that was provided on create.
+func (u *VoiceAudioRunUpsertBulk) UpdateDurationMs() *VoiceAudioRunUpsertBulk {
+	return u.Update(func(s *VoiceAudioRunUpsert) {
+		s.UpdateDurationMs()
+	})
+}
+
+// ClearDurationMs clears the value of the "duration_ms" field.
+func (u *VoiceAudioRunUpsertBulk) ClearDurationMs() *VoiceAudioRunUpsertBulk {
+	return u.Update(func(s *VoiceAudioRunUpsert) {
+		s.ClearDurationMs()
+	})
+}
+
+// SetSampleRateHz sets the "sample_rate_hz" field.
+func (u *VoiceAudioRunUpsertBulk) SetSampleRateHz(v int) *VoiceAudioRunUpsertBulk {
+	return u.Update(func(s *VoiceAudioRunUpsert) {
+		s.SetSampleRateHz(v)
+	})
+}
+
+// AddSampleRateHz adds v to the "sample_rate_hz" field.
+func (u *VoiceAudioRunUpsertBulk) AddSampleRateHz(v int) *VoiceAudioRunUpsertBulk {
+	return u.Update(func(s *VoiceAudioRunUpsert) {
+		s.AddSampleRateHz(v)
+	})
+}
+
+// UpdateSampleRateHz sets the "sample_rate_hz" field to the value that was provided on create.
+func (u *VoiceAudioRunUpsertBulk) UpdateSampleRateHz() *VoiceAudioRunUpsertBulk {
+	return u.Update(func(s *VoiceAudioRunUpsert) {
+		s.UpdateSampleRateHz()
+	})
+}
+
+// ClearSampleRateHz clears the value of the "sample_rate_hz" field.
+func (u *VoiceAudioRunUpsertBulk) ClearSampleRateHz() *VoiceAudioRunUpsertBulk {
+	return u.Update(func(s *VoiceAudioRunUpsert) {
+		s.ClearSampleRateHz()
+	})
+}
+
+// SetContentType sets the "content_type" field.
+func (u *VoiceAudioRunUpsertBulk) SetContentType(v string) *VoiceAudioRunUpsertBulk {
+	return u.Update(func(s *VoiceAudioRunUpsert) {
+		s.SetContentType(v)
+	})
+}
+
+// UpdateContentType sets the "content_type" field to the value that was provided on create.
+func (u *VoiceAudioRunUpsertBulk) UpdateContentType() *VoiceAudioRunUpsertBulk {
+	return u.Update(func(s *VoiceAudioRunUpsert) {
+		s.UpdateContentType()
+	})
+}
+
+// SetBytes sets the "bytes" field.
+func (u *VoiceAudioRunUpsertBulk) SetBytes(v int64) *VoiceAudioRunUpsertBulk {
+	return u.Update(func(s *VoiceAudioRunUpsert) {
+		s.SetBytes(v)
+	})
+}
+
+// AddBytes adds v to the "bytes" field.
+func (u *VoiceAudioRunUpsertBulk) AddBytes(v int64) *VoiceAudioRunUpsertBulk {
+	return u.Update(func(s *VoiceAudioRunUpsert) {
+		s.AddBytes(v)
+	})
+}
+
+// UpdateBytes sets the "bytes" field to the value that was provided on create.
+func (u *VoiceAudioRunUpsertBulk) UpdateBytes() *VoiceAudioRunUpsertBulk {
+	return u.Update(func(s *VoiceAudioRunUpsert) {
+		s.UpdateBytes()
+	})
+}
+
+// SetSha256 sets the "sha256" field.
+func (u *VoiceAudioRunUpsertBulk) SetSha256(v string) *VoiceAudioRunUpsertBulk {
+	return u.Update(func(s *VoiceAudioRunUpsert) {
+		s.SetSha256(v)
+	})
+}
+
+// UpdateSha256 sets the "sha256" field to the value that was provided on create.
+func (u *VoiceAudioRunUpsertBulk) UpdateSha256() *VoiceAudioRunUpsertBulk {
+	return u.Update(func(s *VoiceAudioRunUpsert) {
+		s.UpdateSha256()
+	})
+}
+
+// SetObjectKey sets the "object_key" field.
+func (u *VoiceAudioRunUpsertBulk) SetObjectKey(v string) *VoiceAudioRunUpsertBulk {
+	return u.Update(func(s *VoiceAudioRunUpsert) {
+		s.SetObjectKey(v)
+	})
+}
+
+// UpdateObjectKey sets the "object_key" field to the value that was provided on create.
+func (u *VoiceAudioRunUpsertBulk) UpdateObjectKey() *VoiceAudioRunUpsertBulk {
+	return u.Update(func(s *VoiceAudioRunUpsert) {
+		s.UpdateObjectKey()
+	})
+}
+
+// SetStatus sets the "status" field.
+func (u *VoiceAudioRunUpsertBulk) SetStatus(v voiceaudiorun.Status) *VoiceAudioRunUpsertBulk {
+	return u.Update(func(s *VoiceAudioRunUpsert) {
+		s.SetStatus(v)
+	})
+}
+
+// UpdateStatus sets the "status" field to the value that was provided on create.
+func (u *VoiceAudioRunUpsertBulk) UpdateStatus() *VoiceAudioRunUpsertBulk {
+	return u.Update(func(s *VoiceAudioRunUpsert) {
+		s.UpdateStatus()
+	})
+}
+
+// SetFailureReason sets the "failure_reason" field.
+func (u *VoiceAudioRunUpsertBulk) SetFailureReason(v string) *VoiceAudioRunUpsertBulk {
+	return u.Update(func(s *VoiceAudioRunUpsert) {
+		s.SetFailureReason(v)
+	})
+}
+
+// UpdateFailureReason sets the "failure_reason" field to the value that was provided on create.
+func (u *VoiceAudioRunUpsertBulk) UpdateFailureReason() *VoiceAudioRunUpsertBulk {
+	return u.Update(func(s *VoiceAudioRunUpsert) {
+		s.UpdateFailureReason()
+	})
+}
+
+// ClearFailureReason clears the value of the "failure_reason" field.
+func (u *VoiceAudioRunUpsertBulk) ClearFailureReason() *VoiceAudioRunUpsertBulk {
+	return u.Update(func(s *VoiceAudioRunUpsert) {
+		s.ClearFailureReason()
+	})
+}
+
+// SetObjectPurgedAt sets the "object_purged_at" field.
+func (u *VoiceAudioRunUpsertBulk) SetObjectPurgedAt(v time.Time) *VoiceAudioRunUpsertBulk {
+	return u.Update(func(s *VoiceAudioRunUpsert) {
+		s.SetObjectPurgedAt(v)
+	})
+}
+
+// UpdateObjectPurgedAt sets the "object_purged_at" field to the value that was provided on create.
+func (u *VoiceAudioRunUpsertBulk) UpdateObjectPurgedAt() *VoiceAudioRunUpsertBulk {
+	return u.Update(func(s *VoiceAudioRunUpsert) {
+		s.UpdateObjectPurgedAt()
+	})
+}
+
+// ClearObjectPurgedAt clears the value of the "object_purged_at" field.
+func (u *VoiceAudioRunUpsertBulk) ClearObjectPurgedAt() *VoiceAudioRunUpsertBulk {
+	return u.Update(func(s *VoiceAudioRunUpsert) {
+		s.ClearObjectPurgedAt()
+	})
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (u *VoiceAudioRunUpsertBulk) SetUpdatedAt(v time.Time) *VoiceAudioRunUpsertBulk {
+	return u.Update(func(s *VoiceAudioRunUpsert) {
+		s.SetUpdatedAt(v)
+	})
+}
+
+// UpdateUpdatedAt sets the "updated_at" field to the value that was provided on create.
+func (u *VoiceAudioRunUpsertBulk) UpdateUpdatedAt() *VoiceAudioRunUpsertBulk {
+	return u.Update(func(s *VoiceAudioRunUpsert) {
+		s.UpdateUpdatedAt()
+	})
+}
+
+// Exec executes the query.
+func (u *VoiceAudioRunUpsertBulk) Exec(ctx context.Context) error {
+	if u.create.err != nil {
+		return u.create.err
+	}
+	for i, b := range u.create.builders {
+		if len(b.conflict) != 0 {
+			return fmt.Errorf("ent: OnConflict was set for builder %d. Set it on the VoiceAudioRunCreateBulk instead", i)
+		}
+	}
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for VoiceAudioRunCreateBulk.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *VoiceAudioRunUpsertBulk) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
 		panic(err)
 	}
 }

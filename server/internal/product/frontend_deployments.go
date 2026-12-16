@@ -21,6 +21,8 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/releasesourceevent"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/sourceapp"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/activity"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/database"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/database/modifiers"
 	fd "github.com/PlaybookMediaLLC/screenshot-studio/services/internal/frontenddeploy"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/publishing"
 	ra "github.com/PlaybookMediaLLC/screenshot-studio/services/internal/releaseautomation"
@@ -81,6 +83,7 @@ func frontendRecord(s *ent.FrontendSource, name string) FrontendSourceRecord {
 }
 
 func (c *Configuration) FrontendSources(ctx context.Context, actor Actor) ([]FrontendSourceRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.AuthorizeRead(ctx, actor); err != nil {
 		return nil, err
 	}
@@ -120,6 +123,7 @@ func isWebhookOnlyFrontendProvider(provider string) bool {
 }
 
 func (c *Configuration) SaveFrontendSource(ctx context.Context, actor Actor, in FrontendSourceInput) (*FrontendSourceRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeAutomationAdmin(ctx, actor); err != nil {
 		return nil, err
 	}
@@ -156,119 +160,123 @@ func (c *Configuration) SaveFrontendSource(ctx context.Context, actor Actor, in 
 			return nil, invalid("Provider project access could not be verified; check the account, project and read permissions.")
 		}
 	}
-	tx, err := c.client.Tx(ctx)
+	var result *FrontendSourceRecord
+	err = database.WithTx(ctx, c.client, func(tx *ent.Tx) error {
+		var (
+			source *ent.SourceApp
+			err    error
+		)
+		if in.ID == "" {
+			source, err = tx.SourceApp.Create().SetID(cuid.New()).SetOrganizationID(actor.OrganizationID).SetName(in.Name).SetProvider(in.Provider).SetExternalID(in.ProjectID).SetAllowedHosts([]string{}).SetPlatformOwnerUserID(actor.UserID).SetStatus(sourceapp.StatusACTIVE).Save(ctx)
+		} else {
+			source, err = lockAutomationSource(ctx, tx, actor.OrganizationID, in.ID)
+		}
+		if err != nil {
+			return err
+		}
+		if source.Status != sourceapp.StatusACTIVE {
+			return publishing.ErrNotFound
+		}
+		if in.Provider == "github" {
+			if err := automationSourceAccess(ctx, tx.Client(), source); err != nil {
+				return err
+			}
+			install, err := tx.GitHubInstallation.Get(ctx, *source.GithubInstallationID)
+			if err != nil {
+				return err
+			}
+			if in.ProjectID != *source.ExternalID || in.AccountID != strconv.FormatInt(install.InstallationID, 10) {
+				return publishing.ErrForbidden
+			}
+		}
+		linked := source
+		if in.GitHubSourceID != "" {
+			linked, err = tx.SourceApp.Query().Where(sourceapp.ID(in.GitHubSourceID), sourceapp.OrganizationID(actor.OrganizationID)).Only(ctx)
+			if err != nil {
+				return publishing.ErrNotFound
+			}
+			if err := automationSourceAccess(ctx, tx.Client(), linked); err != nil {
+				return err
+			}
+		} else if source.Provider == "github" {
+			in.GitHubSourceID = source.ID
+		}
+		if in.Provider == "github" && in.GitHubSourceID != source.ID {
+			return ErrInvalidInput
+		}
+		if in.Policy.WorkflowVersionID != "" {
+			v, err := tx.ReleaseAutomationVersion.Query().Where(releaseautomationversion.ID(in.Policy.WorkflowVersionID), releaseautomationversion.OrganizationID(actor.OrganizationID)).Only(ctx)
+			if err != nil {
+				return publishing.ErrNotFound
+			}
+			d, err := tx.ReleaseAutomation.Query().Where(releaseautomation.ID(v.DefinitionID), releaseautomation.OrganizationID(actor.OrganizationID), releaseautomation.SourceAppID(linked.ID), releaseautomation.Archived(false)).Only(ctx)
+			if err != nil || d == nil || v.Graph.Family != ra.Deployed {
+				return invalid("Choose a deployment workflow version belonging to this source.")
+			}
+			if err := automationSourceAccess(ctx, tx.Client(), linked); err != nil {
+				return err
+			}
+		}
+		prior, err := tx.FrontendSource.Query().Where(frontendsource.ID(source.ID), frontendsource.OrganizationID(actor.OrganizationID)).Only(ctx)
+		if err != nil && !ent.IsNotFound(err) {
+			return err
+		}
+		now := time.Now().UTC()
+		var saved *ent.FrontendSource
+		if prior == nil {
+			if in.Revision != 0 {
+				return publishing.ErrConflict
+			}
+			webhookOnly := isWebhookOnlyFrontendProvider(in.Provider)
+			if in.Provider != "github" && !webhookOnly && token == "" {
+				return invalid("A read-only provider token is required for verification and recovery.")
+			}
+			if (in.Provider == "vercel" || in.Provider == "netlify" || webhookOnly) && secret == "" {
+				return invalid("Configure the provider webhook signing secret.")
+			}
+			create := tx.FrontendSource.Create().SetID(source.ID).SetOrganizationID(actor.OrganizationID).SetGithubSourceID(in.GitHubSourceID).SetProvider(in.Provider).SetAccountID(in.AccountID).SetProjectID(in.ProjectID).SetPolicy(in.Policy).SetEnabled(in.Enabled).SetEncryptedToken(token).SetEncryptedSecret(secret).SetBaselineAt(now).SetEffectiveAt(now)
+			if webhookOnly {
+				create.SetHealth("webhooks_only")
+			}
+			saved, err = create.Save(ctx)
+		} else {
+			if in.Revision != prior.Revision {
+				return publishing.ErrConflict
+			}
+			if in.GitHubSourceID != prior.GithubSourceID || in.Provider != prior.Provider || in.AccountID != prior.AccountID || in.ProjectID != prior.ProjectID {
+				return invalid("Connect a new source to change the provider project identity.")
+			}
+			u := prior.Update().SetPolicy(in.Policy).SetRevision(prior.Revision + 1).SetEnabled(in.Enabled).SetEffectiveAt(now).SetUpdatedAt(now)
+			if token != "" {
+				u.SetEncryptedToken(token)
+			}
+			if secret != "" {
+				u.SetEncryptedSecret(secret)
+			}
+			saved, err = u.Save(ctx)
+		}
+		if err != nil {
+			return err
+		}
+		if err := tx.SourceApp.UpdateOne(source).SetName(in.Name).Exec(ctx); err != nil {
+			return err
+		}
+		source.Name = in.Name
+		if err := appendConfigurationAudit(ctx, tx, actor, "product.frontend_policy_saved", "frontend_source", source.ID, map[string]any{"version": saved.Revision, "policy": in.Policy, "enabled": in.Enabled}); err != nil {
+			return err
+		}
+		r := frontendRecord(saved, source.Name)
+		result = &r
+		return nil
+	})
 	if err != nil {
 		return nil, err
 	}
-	defer tx.Rollback()
-	var source *ent.SourceApp
-	if in.ID == "" {
-		source, err = tx.SourceApp.Create().SetID(cuid.New()).SetOrganizationID(actor.OrganizationID).SetName(in.Name).SetProvider(in.Provider).SetExternalID(in.ProjectID).SetAllowedHosts([]string{}).SetPlatformOwnerUserID(actor.UserID).SetStatus(sourceapp.StatusACTIVE).Save(ctx)
-	} else {
-		source, err = lockAutomationSource(ctx, tx, actor.OrganizationID, in.ID)
-	}
-	if err != nil {
-		return nil, err
-	}
-	if source.Status != sourceapp.StatusACTIVE {
-		return nil, publishing.ErrNotFound
-	}
-	if in.Provider == "github" {
-		if err := automationSourceAccess(ctx, tx.Client(), source); err != nil {
-			return nil, err
-		}
-		install, err := tx.GitHubInstallation.Get(ctx, *source.GithubInstallationID)
-		if err != nil {
-			return nil, err
-		}
-		if in.ProjectID != *source.ExternalID || in.AccountID != strconv.FormatInt(install.InstallationID, 10) {
-			return nil, publishing.ErrForbidden
-		}
-	}
-	linked := source
-	if in.GitHubSourceID != "" {
-		linked, err = tx.SourceApp.Query().Where(sourceapp.ID(in.GitHubSourceID), sourceapp.OrganizationID(actor.OrganizationID)).Only(ctx)
-		if err != nil {
-			return nil, publishing.ErrNotFound
-		}
-		if err := automationSourceAccess(ctx, tx.Client(), linked); err != nil {
-			return nil, err
-		}
-	} else if source.Provider == "github" {
-		in.GitHubSourceID = source.ID
-	}
-	if in.Provider == "github" && in.GitHubSourceID != source.ID {
-		return nil, ErrInvalidInput
-	}
-	if in.Policy.WorkflowVersionID != "" {
-		v, err := tx.ReleaseAutomationVersion.Query().Where(releaseautomationversion.ID(in.Policy.WorkflowVersionID), releaseautomationversion.OrganizationID(actor.OrganizationID)).Only(ctx)
-		if err != nil {
-			return nil, publishing.ErrNotFound
-		}
-		d, err := tx.ReleaseAutomation.Query().Where(releaseautomation.ID(v.DefinitionID), releaseautomation.OrganizationID(actor.OrganizationID), releaseautomation.SourceAppID(linked.ID), releaseautomation.Archived(false)).Only(ctx)
-		if err != nil || d == nil || v.Graph.Family != ra.Deployed {
-			return nil, invalid("Choose a deployment workflow version belonging to this source.")
-		}
-		if err := automationSourceAccess(ctx, tx.Client(), linked); err != nil {
-			return nil, err
-		}
-	}
-	prior, err := tx.FrontendSource.Query().Where(frontendsource.ID(source.ID), frontendsource.OrganizationID(actor.OrganizationID)).Only(ctx)
-	if err != nil && !ent.IsNotFound(err) {
-		return nil, err
-	}
-	now := time.Now().UTC()
-	var saved *ent.FrontendSource
-	if prior == nil {
-		if in.Revision != 0 {
-			return nil, publishing.ErrConflict
-		}
-		webhookOnly := isWebhookOnlyFrontendProvider(in.Provider)
-		if in.Provider != "github" && !webhookOnly && token == "" {
-			return nil, invalid("A read-only provider token is required for verification and recovery.")
-		}
-		if (in.Provider == "vercel" || in.Provider == "netlify" || webhookOnly) && secret == "" {
-			return nil, invalid("Configure the provider webhook signing secret.")
-		}
-		create := tx.FrontendSource.Create().SetID(source.ID).SetOrganizationID(actor.OrganizationID).SetGithubSourceID(in.GitHubSourceID).SetProvider(in.Provider).SetAccountID(in.AccountID).SetProjectID(in.ProjectID).SetPolicy(in.Policy).SetEnabled(in.Enabled).SetEncryptedToken(token).SetEncryptedSecret(secret).SetBaselineAt(now).SetEffectiveAt(now)
-		if webhookOnly {
-			create.SetHealth("webhooks_only")
-		}
-		saved, err = create.Save(ctx)
-	} else {
-		if in.Revision != prior.Revision {
-			return nil, publishing.ErrConflict
-		}
-		if in.GitHubSourceID != prior.GithubSourceID || in.Provider != prior.Provider || in.AccountID != prior.AccountID || in.ProjectID != prior.ProjectID {
-			return nil, invalid("Connect a new source to change the provider project identity.")
-		}
-		u := prior.Update().SetPolicy(in.Policy).SetRevision(prior.Revision + 1).SetEnabled(in.Enabled).SetEffectiveAt(now).SetUpdatedAt(now)
-		if token != "" {
-			u.SetEncryptedToken(token)
-		}
-		if secret != "" {
-			u.SetEncryptedSecret(secret)
-		}
-		saved, err = u.Save(ctx)
-	}
-	if err != nil {
-		return nil, err
-	}
-	if err := tx.SourceApp.UpdateOne(source).SetName(in.Name).Exec(ctx); err != nil {
-		return nil, err
-	}
-	source.Name = in.Name
-	if err := appendConfigurationAudit(ctx, tx, actor, "product.frontend_policy_saved", "frontend_source", source.ID, map[string]any{"version": saved.Revision, "policy": in.Policy, "enabled": in.Enabled}); err != nil {
-		return nil, err
-	}
-	if err := tx.Commit(); err != nil {
-		return nil, err
-	}
-	r := frontendRecord(saved, source.Name)
-	return &r, nil
+	return result, nil
 }
 
 func (c *Configuration) FrontendHistory(ctx context.Context, actor Actor, sourceID string) ([]FrontendEvidenceRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.AuthorizeRead(ctx, actor); err != nil {
 		return nil, err
 	}
@@ -309,6 +317,7 @@ func (c *Configuration) FrontendHistory(ctx context.Context, actor Actor, source
 // AcceptFrontendWebhook authenticates before parsing, then commits evidence and
 // alert/workflow intents before acknowledging. Secrets never reach the facade.
 func (c *Configuration) AcceptFrontendWebhook(ctx context.Context, id, signature string, body []byte) error {
+	ctx = withSystemViewer(ctx, "webhook:frontend-deployment")
 	s, err := c.client.FrontendSource.Get(ctx, id)
 	if ent.IsNotFound(err) {
 		return publishing.ErrNotFound
@@ -334,6 +343,7 @@ func (c *Configuration) AcceptFrontendWebhook(ctx context.Context, id, signature
 }
 
 func (c *Configuration) acceptFrontendObservation(ctx context.Context, org, id string, o fd.Observation, historical bool) error {
+	ctx = ensureOrgViewer(ctx, org)
 	for attempt := 0; attempt < 3; attempt++ {
 		err := c.frontendObservationTx(ctx, org, id, o, historical)
 		if ent.IsConstraintError(err) {
@@ -345,202 +355,201 @@ func (c *Configuration) acceptFrontendObservation(ctx context.Context, org, id s
 }
 
 func (c *Configuration) frontendObservationTx(ctx context.Context, org, id string, o fd.Observation, historical bool) error {
-	tx, err := c.client.Tx(ctx)
-	if err != nil {
-		return err
-	}
-	defer tx.Rollback()
-	source, err := shareAutomationSource(ctx, tx, org, id)
-	if err != nil {
-		return err
-	}
-	if source.Status != sourceapp.StatusACTIVE {
-		return publishing.ErrNotFound
-	}
-	if _, err := tx.PlatformExec(ctx, `SELECT id FROM frontend_source WHERE id=$1 AND "organizationId"=$2 FOR NO KEY UPDATE`, id, org); err != nil {
-		return err
-	}
-	s, err := tx.FrontendSource.Query().Where(frontendsource.ID(id), frontendsource.OrganizationID(org)).Only(ctx)
-	if err != nil {
-		return err
-	}
-	src := source
-	if err := c.authorizeRoles(ctx, Actor{OrganizationID: org, Kind: "service"}); err != nil {
-		return err
-	}
-	if o.Provider == "github" {
-		if s.GithubSourceID != "" && s.GithubSourceID != src.ID {
-			src, err = tx.SourceApp.Query().Where(sourceapp.ID(s.GithubSourceID), sourceapp.OrganizationID(org)).Only(ctx)
-			if err != nil {
-				return err
-			}
-		}
-		if err := automationSourceAccess(ctx, tx.Client(), src); err != nil {
-			return err
-		}
-	}
-	// A workflow linked to a repository must not consume a different repository's
-	// deployment merely because both projects are configured in one workspace.
-	expectedRepository, linkProblem := "", ""
-	if s.GithubSourceID != "" {
-		linked, e := tx.SourceApp.Query().Where(sourceapp.ID(s.GithubSourceID), sourceapp.OrganizationID(org)).Only(ctx)
-		if e != nil && !ent.IsNotFound(e) {
-			return e
-		}
-		if linked == nil || automationSourceAccess(ctx, tx.Client(), linked) != nil {
-			linkProblem = "The linked GitHub source is unavailable; reconnect it before qualifying this deployment."
-		} else if linked.ExternalID != nil {
-			expectedRepository = *linked.ExternalID
-		}
-	}
-	evaluate := func(p fd.Policy, event fd.Observation) fd.Decision {
-		d := fd.Evaluate(p, event, time.Now().UTC())
-		if event.Provider != s.Provider || d.State == "not_matched" || d.State == "failed" {
-			return d
-		}
-		reason := linkProblem
-		if expectedRepository != "" && event.RepositoryID != "" && event.RepositoryID != expectedRepository {
-			reason = "Provider repository evidence conflicts with the linked GitHub source."
-		}
-		if p.WorkflowVersionID != "" && (event.RepositoryID == "" || event.RepositoryID != expectedRepository) {
-			reason = "The selected Shots workflow requires deployment evidence tied to its GitHub repository."
-		}
-		if reason != "" {
-			d.State = "needs_attention"
-			d.Reason = reason
-		}
-		return d
-	}
-	now := time.Now().UTC()
-	eventTime := o.OccurredAt
-	if o.ActivationObservedAt != nil {
-		eventTime = *o.ActivationObservedAt
-	}
-	historical = historical || !s.Enabled || !eventTime.After(s.EffectiveAt) || eventTime.After(now.Add(5*time.Minute))
-	if err := retainFrontendReleaseSource(ctx, tx, source, o, historical); err != nil {
-		return err
-	}
-	seen, err := tx.FrontendObservation.Query().Where(frontendobservation.SourceID(id), frontendobservation.OrganizationID(org), frontendobservation.EventKey(o.Key)).Exist(ctx)
-	if err != nil {
-		return err
-	}
-	if seen {
-		return tx.Commit()
-	}
-	incomingHistorical := historical
-	// A successful staging/preview activation does not supersede production,
-	// including when production is still waiting on its required checks.
-	if !eventTime.After(now.Add(5*time.Minute)) && o.Provider == s.Provider && o.Environment != "" && slices.Contains(s.Policy.Environments, o.Environment) && (o.Production == "active" || s.Provider == "cloudflare_workers" && o.Production == "pending" && o.ActivationID != "") {
-		previous, _ := time.Parse(time.RFC3339Nano, s.Checkpoint["latestActivationAt"])
-		if eventTime.After(previous) {
-			s.Checkpoint["latestActivationAt"] = eventTime.Format(time.RFC3339Nano)
-			if err := s.Update().SetCheckpoint(s.Checkpoint).Exec(ctx); err != nil {
-				return err
-			}
-		}
-	}
-	policy, version := s.Policy, s.Revision
-	decision := evaluate(policy, o)
-	if o.Provider != s.Provider {
-		decision = fd.Decision{State: "not_matched", Reason: "Related GitHub observation; the configured hosting provider is authoritative for activation.", Checks: "not_configured"}
-	}
-	if o.DeploymentID != "" && o.Provider == s.Provider {
-		key := frontendActivationKey(o)
-		a, err := tx.FrontendActivation.Query().Where(frontendactivation.SourceID(id), frontendactivation.OrganizationID(org), frontendactivation.ActivationKey(key)).Only(ctx)
-		if err != nil && !ent.IsNotFound(err) {
-			return err
-		}
-		if a != nil {
-			policy, version, historical = a.Policy, a.PolicyVersion, historical || a.Historical
-			if incomingHistorical && !a.Historical {
-				// Keep recovered evidence in the immutable receipt; it cannot
-				// replace live state or lend checks to a later live observation.
-				decision = evaluate(policy, o)
-			} else if o.OccurredAt.Before(a.Snapshot.OccurredAt) {
-				decision = fd.Decision{State: "not_matched", Reason: "Out-of-order evidence retained; a newer observation already determines this activation."}
-			} else {
-				o.Checks = mergeFrontendChecks(a.Snapshot.Checks, frontendRelevantChecks(policy, o, o.Checks))
-				decision = evaluate(policy, o)
-				a, err = a.Update().SetSnapshot(o).SetCommitSha(o.Revision).SetDecision(decision).SetUpdatedAt(now).Save(ctx)
-			}
-		} else {
-			// Prior check observations can arrive before a promotion; use only the
-			// exact repository/revision or deployment identity in the evaluator.
-			rows, e := tx.FrontendObservation.Query().Where(frontendobservation.OrganizationID(org), frontendobservation.SourceID(id), frontendobservation.Historical(false)).Order(ent.Desc(frontendobservation.FieldReceivedAt)).Limit(500).All(ctx)
-			if e != nil {
-				return e
-			}
-			for _, r := range rows {
-				o.Checks = mergeFrontendChecks(frontendRelevantChecks(policy, o, o.Checks), frontendRelevantChecks(policy, o, r.Snapshot.Checks))
-			}
-			decision = evaluate(policy, o)
-			a, err = tx.FrontendActivation.Create().SetID(cuid.New()).SetOrganizationID(org).SetSourceID(id).SetActivationKey(key).SetCommitSha(o.Revision).SetSnapshot(o).SetPolicy(policy).SetPolicyVersion(version).SetDecision(decision).SetHistorical(historical).Save(ctx)
-		}
+	return database.WithTx(ctx, c.client, func(tx *ent.Tx) error {
+		source, err := shareAutomationSource(ctx, tx, org, id)
 		if err != nil {
 			return err
 		}
-		if !historical && !o.OccurredAt.Before(a.Snapshot.OccurredAt) {
-			if err := c.emitFrontendDecision(ctx, tx, s, a); err != nil {
-				return err
-			}
+		if source.Status != sourceapp.StatusACTIVE {
+			return publishing.ErrNotFound
 		}
-	}
-	// Later checks reevaluate only this source's exact revision or deployment.
-	if len(o.Checks) > 0 {
-		targets := []predicate.FrontendActivation{}
-		for _, check := range o.Checks {
-			if check.Revision != "" && check.RepositoryID != "" {
-				targets = append(targets, frontendactivation.And(frontendactivation.CommitSha(check.Revision), func(s *sql.Selector) {
-					s.Where(sqljson.ValueEQ(frontendactivation.FieldSnapshot, check.RepositoryID, sqljson.Path("repositoryId")))
-				}))
-			}
-			if check.DeploymentID != "" {
-				targets = append(targets, func(s *sql.Selector) {
-					s.Where(sqljson.ValueEQ(frontendactivation.FieldSnapshot, check.DeploymentID, sqljson.Path("deploymentId")))
-				})
-			}
+		if _, err := tx.FrontendSource.Query().
+			Where(frontendsource.ID(id), frontendsource.OrganizationID(org)).
+			Select(frontendsource.FieldID).
+			Modify(modifiers.ForNoKeyUpdate()).
+			Strings(ctx); err != nil {
+			return err
 		}
-		cursor := ""
-		for len(targets) > 0 {
-			activations, err := tx.FrontendActivation.Query().Where(frontendactivation.OrganizationID(org), frontendactivation.SourceID(id), frontendactivation.IDGT(cursor), frontendactivation.Or(targets...)).Order(ent.Asc(frontendactivation.FieldID)).Limit(100).All(ctx)
-			if err != nil {
-				return err
-			}
-			for _, a := range activations {
-				if historical && !a.Historical {
-					continue
-				}
-				snapshot := a.Snapshot
-				checks := []fd.Check{}
-				for _, check := range o.Checks {
-					if check.Revision != "" && check.Revision == snapshot.Revision && check.RepositoryID == snapshot.RepositoryID || check.DeploymentID != "" && check.DeploymentID == snapshot.DeploymentID {
-						checks = append(checks, check)
-					}
-				}
-				if len(checks) == 0 {
-					continue
-				}
-				snapshot.Checks = mergeFrontendChecks(snapshot.Checks, frontendRelevantChecks(a.Policy, snapshot, checks))
-				d := evaluate(a.Policy, snapshot)
-				a, err = a.Update().SetSnapshot(snapshot).SetDecision(d).SetUpdatedAt(now).Save(ctx)
+		s, err := tx.FrontendSource.Query().Where(frontendsource.ID(id), frontendsource.OrganizationID(org)).Only(ctx)
+		if err != nil {
+			return err
+		}
+		src := source
+		if err := c.withClient(tx.Client()).authorizeRoles(ctx, Actor{OrganizationID: org, Kind: "service"}); err != nil {
+			return err
+		}
+		if o.Provider == "github" {
+			if s.GithubSourceID != "" && s.GithubSourceID != src.ID {
+				src, err = tx.SourceApp.Query().Where(sourceapp.ID(s.GithubSourceID), sourceapp.OrganizationID(org)).Only(ctx)
 				if err != nil {
 					return err
 				}
+			}
+			if err := automationSourceAccess(ctx, tx.Client(), src); err != nil {
+				return err
+			}
+		}
+		// A workflow linked to a repository must not consume a different repository's
+		// deployment merely because both projects are configured in one workspace.
+		expectedRepository, linkProblem := "", ""
+		if s.GithubSourceID != "" {
+			linked, e := tx.SourceApp.Query().Where(sourceapp.ID(s.GithubSourceID), sourceapp.OrganizationID(org)).Only(ctx)
+			if e != nil && !ent.IsNotFound(e) {
+				return e
+			}
+			if linked == nil || automationSourceAccess(ctx, tx.Client(), linked) != nil {
+				linkProblem = "The linked GitHub source is unavailable; reconnect it before qualifying this deployment."
+			} else if linked.ExternalID != nil {
+				expectedRepository = *linked.ExternalID
+			}
+		}
+		evaluate := func(p fd.Policy, event fd.Observation) fd.Decision {
+			d := fd.Evaluate(p, event, time.Now().UTC())
+			if event.Provider != s.Provider || d.State == "not_matched" || d.State == "failed" {
+				return d
+			}
+			reason := linkProblem
+			if expectedRepository != "" && event.RepositoryID != "" && event.RepositoryID != expectedRepository {
+				reason = "Provider repository evidence conflicts with the linked GitHub source."
+			}
+			if p.WorkflowVersionID != "" && (event.RepositoryID == "" || event.RepositoryID != expectedRepository) {
+				reason = "The selected Shots workflow requires deployment evidence tied to its GitHub repository."
+			}
+			if reason != "" {
+				d.State = "needs_attention"
+				d.Reason = reason
+			}
+			return d
+		}
+		now := time.Now().UTC()
+		eventTime := o.OccurredAt
+		if o.ActivationObservedAt != nil {
+			eventTime = *o.ActivationObservedAt
+		}
+		historical = historical || !s.Enabled || !eventTime.After(s.EffectiveAt) || eventTime.After(now.Add(5*time.Minute))
+		if err := retainFrontendReleaseSource(ctx, tx, source, o, historical); err != nil {
+			return err
+		}
+		seen, err := tx.FrontendObservation.Query().Where(frontendobservation.SourceID(id), frontendobservation.OrganizationID(org), frontendobservation.EventKey(o.Key)).Exist(ctx)
+		if err != nil {
+			return err
+		}
+		if seen {
+			return nil
+		}
+		incomingHistorical := historical
+		// A successful staging/preview activation does not supersede production,
+		// including when production is still waiting on its required checks.
+		if !eventTime.After(now.Add(5*time.Minute)) && o.Provider == s.Provider && o.Environment != "" && slices.Contains(s.Policy.Environments, o.Environment) && (o.Production == "active" || s.Provider == "cloudflare_workers" && o.Production == "pending" && o.ActivationID != "") {
+			previous, _ := time.Parse(time.RFC3339Nano, s.Checkpoint["latestActivationAt"])
+			if eventTime.After(previous) {
+				s.Checkpoint["latestActivationAt"] = eventTime.Format(time.RFC3339Nano)
+				if err := s.Update().SetCheckpoint(s.Checkpoint).Exec(ctx); err != nil {
+					return err
+				}
+			}
+		}
+		policy, version := s.Policy, s.Revision
+		decision := evaluate(policy, o)
+		if o.Provider != s.Provider {
+			decision = fd.Decision{State: "not_matched", Reason: "Related GitHub observation; the configured hosting provider is authoritative for activation.", Checks: "not_configured"}
+		}
+		if o.DeploymentID != "" && o.Provider == s.Provider {
+			key := frontendActivationKey(o)
+			a, err := tx.FrontendActivation.Query().Where(frontendactivation.SourceID(id), frontendactivation.OrganizationID(org), frontendactivation.ActivationKey(key)).Only(ctx)
+			if err != nil && !ent.IsNotFound(err) {
+				return err
+			}
+			if a != nil {
+				policy, version, historical = a.Policy, a.PolicyVersion, historical || a.Historical
+				if incomingHistorical && !a.Historical {
+					// Keep recovered evidence in the immutable receipt; it cannot
+					// replace live state or lend checks to a later live observation.
+					decision = evaluate(policy, o)
+				} else if o.OccurredAt.Before(a.Snapshot.OccurredAt) {
+					decision = fd.Decision{State: "not_matched", Reason: "Out-of-order evidence retained; a newer observation already determines this activation."}
+				} else {
+					o.Checks = mergeFrontendChecks(a.Snapshot.Checks, frontendRelevantChecks(policy, o, o.Checks))
+					decision = evaluate(policy, o)
+					a, err = a.Update().SetSnapshot(o).SetCommitSha(o.Revision).SetDecision(decision).SetUpdatedAt(now).Save(ctx)
+				}
+			} else {
+				// Prior check observations can arrive before a promotion; use only the
+				// exact repository/revision or deployment identity in the evaluator.
+				rows, e := tx.FrontendObservation.Query().Where(frontendobservation.OrganizationID(org), frontendobservation.SourceID(id), frontendobservation.Historical(false)).Order(ent.Desc(frontendobservation.FieldReceivedAt)).Limit(500).All(ctx)
+				if e != nil {
+					return e
+				}
+				for _, r := range rows {
+					o.Checks = mergeFrontendChecks(frontendRelevantChecks(policy, o, o.Checks), frontendRelevantChecks(policy, o, r.Snapshot.Checks))
+				}
+				decision = evaluate(policy, o)
+				a, err = tx.FrontendActivation.Create().SetID(cuid.New()).SetOrganizationID(org).SetSourceID(id).SetActivationKey(key).SetCommitSha(o.Revision).SetSnapshot(o).SetPolicy(policy).SetPolicyVersion(version).SetDecision(decision).SetHistorical(historical).Save(ctx)
+			}
+			if err != nil {
+				return err
+			}
+			if !historical && !o.OccurredAt.Before(a.Snapshot.OccurredAt) {
 				if err := c.emitFrontendDecision(ctx, tx, s, a); err != nil {
 					return err
 				}
-				decision = d
 			}
-			if len(activations) < 100 {
-				break
-			}
-			cursor = activations[len(activations)-1].ID
 		}
-	}
-	if _, err = tx.FrontendObservation.Create().SetID(cuid.New()).SetOrganizationID(org).SetSourceID(id).SetEventKey(o.Key).SetSnapshot(o).SetPolicy(policy).SetPolicyVersion(version).SetDecision(decision).SetHistorical(historical).SetOccurredAt(o.OccurredAt).SetReceivedAt(now).SetProcessedAt(now).Save(ctx); err != nil {
+		// Later checks reevaluate only this source's exact revision or deployment.
+		if len(o.Checks) > 0 {
+			targets := []predicate.FrontendActivation{}
+			for _, check := range o.Checks {
+				if check.Revision != "" && check.RepositoryID != "" {
+					targets = append(targets, frontendactivation.And(frontendactivation.CommitSha(check.Revision), func(s *sql.Selector) {
+						s.Where(sqljson.ValueEQ(frontendactivation.FieldSnapshot, check.RepositoryID, sqljson.Path("repositoryId")))
+					}))
+				}
+				if check.DeploymentID != "" {
+					targets = append(targets, func(s *sql.Selector) {
+						s.Where(sqljson.ValueEQ(frontendactivation.FieldSnapshot, check.DeploymentID, sqljson.Path("deploymentId")))
+					})
+				}
+			}
+			cursor := ""
+			for len(targets) > 0 {
+				activations, err := tx.FrontendActivation.Query().Where(frontendactivation.OrganizationID(org), frontendactivation.SourceID(id), frontendactivation.IDGT(cursor), frontendactivation.Or(targets...)).Order(ent.Asc(frontendactivation.FieldID)).Limit(100).All(ctx)
+				if err != nil {
+					return err
+				}
+				for _, a := range activations {
+					if historical && !a.Historical {
+						continue
+					}
+					snapshot := a.Snapshot
+					checks := []fd.Check{}
+					for _, check := range o.Checks {
+						if check.Revision != "" && check.Revision == snapshot.Revision && check.RepositoryID == snapshot.RepositoryID || check.DeploymentID != "" && check.DeploymentID == snapshot.DeploymentID {
+							checks = append(checks, check)
+						}
+					}
+					if len(checks) == 0 {
+						continue
+					}
+					snapshot.Checks = mergeFrontendChecks(snapshot.Checks, frontendRelevantChecks(a.Policy, snapshot, checks))
+					d := evaluate(a.Policy, snapshot)
+					a, err = a.Update().SetSnapshot(snapshot).SetDecision(d).SetUpdatedAt(now).Save(ctx)
+					if err != nil {
+						return err
+					}
+					if err := c.emitFrontendDecision(ctx, tx, s, a); err != nil {
+						return err
+					}
+					decision = d
+				}
+				if len(activations) < 100 {
+					break
+				}
+				cursor = activations[len(activations)-1].ID
+			}
+		}
+		_, err = tx.FrontendObservation.Create().SetID(cuid.New()).SetOrganizationID(org).SetSourceID(id).SetEventKey(o.Key).SetSnapshot(o).SetPolicy(policy).SetPolicyVersion(version).SetDecision(decision).SetHistorical(historical).SetOccurredAt(o.OccurredAt).SetReceivedAt(now).SetProcessedAt(now).Save(ctx)
 		return err
-	}
-	return tx.Commit()
+	})
 }
 
 func frontendActivationKey(o fd.Observation) string {
@@ -690,9 +699,14 @@ func frontendWorkflowEvent(a *ent.FrontendActivation) ra.Event {
 // acceptGitHubFrontend observes the same authenticated envelope for each opted-in
 // source. Other GitHub families continue through the existing release pipeline.
 func (c *Configuration) acceptGitHubFrontend(ctx context.Context, in AcceptGitHubEventInput, sources []*WebhookSource) (GitHubEventAcceptance, error) {
+	result, _, err := c.acceptGitHubFrontendWithOrigin(ctx, in, sources, nil)
+	return result, err
+}
+
+func (c *Configuration) acceptGitHubFrontendWithOrigin(ctx context.Context, in AcceptGitHubEventInput, sources []*WebhookSource, hasFrontend map[string]bool) (GitHubEventAcceptance, string, error) {
 	result := GitHubEventAcceptance{}
 	if !slices.Contains([]string{"deployment_status", "workflow_run", "workflow_job", "check_run", "status"}, in.EventName) {
-		return result, nil
+		return result, "", nil
 	}
 	if sources == nil {
 		var header struct {
@@ -704,23 +718,38 @@ func (c *Configuration) acceptGitHubFrontend(ctx context.Context, in AcceptGitHu
 			} `json:"repository"`
 		}
 		if len(in.Body) > ra.MaxGitHubPayloadBytes || json.Unmarshal(in.Body, &header) != nil {
-			return result, ErrInvalidInput
+			return result, "", ErrInvalidInput
 		}
 		var err error
-		sources, err = c.GitHubSources(ctx, header.Installation.ID, header.Repository.ID.String())
+		sources, hasFrontend, err = c.gitHubSourcesWithFrontend(ctx, header.Installation.ID, header.Repository.ID.String())
 		if err != nil {
-			return result, err
+			return result, "", err
 		}
 	}
 	if len(sources) == 0 {
-		return result, nil
+		return result, "", nil
+	}
+	if hasFrontend != nil {
+		anyFrontend := false
+		for _, source := range sources {
+			if hasFrontend[source.ID] {
+				anyFrontend = true
+				break
+			}
+		}
+		if !anyFrontend {
+			return result, "", nil
+		}
 	}
 	origin := ""
 	var normalized *fd.Observation
 	for _, source := range sources {
+		if hasFrontend != nil && !hasFrontend[source.ID] {
+			continue
+		}
 		linked, err := c.client.FrontendSource.Query().Where(frontendsource.OrganizationID(source.OrganizationID), frontendsource.Or(frontendsource.ID(source.ID), frontendsource.GithubSourceID(source.ID))).All(ctx)
 		if err != nil {
-			return result, err
+			return result, origin, err
 		}
 		if len(linked) == 0 {
 			continue
@@ -728,13 +757,13 @@ func (c *Configuration) acceptGitHubFrontend(ctx context.Context, in AcceptGitHu
 		if origin == "" {
 			origin, err = c.githubDeliveryOrigin(ctx, in.DeliveryID)
 			if err != nil {
-				return result, err
+				return result, origin, err
 			}
 		}
 		if normalized == nil {
 			o, err := fd.NormalizeGitHub(in.EventName, in.DeliveryID, in.Body)
 			if err != nil {
-				return result, ErrInvalidInput
+				return result, origin, ErrInvalidInput
 			}
 			normalized = &o
 		}
@@ -742,10 +771,10 @@ func (c *Configuration) acceptGitHubFrontend(ctx context.Context, in AcceptGitHu
 		for _, frontend := range linked {
 			seen, e := c.client.FrontendObservation.Query().Where(frontendobservation.OrganizationID(source.OrganizationID), frontendobservation.SourceID(frontend.ID), frontendobservation.EventKey(o.Key)).Exist(ctx)
 			if e != nil {
-				return result, e
+				return result, origin, e
 			}
 			if err := c.acceptFrontendObservation(ctx, source.OrganizationID, frontend.ID, o, origin != "live"); err != nil {
-				return result, err
+				return result, origin, err
 			}
 			if seen {
 				result.Duplicates++
@@ -754,7 +783,7 @@ func (c *Configuration) acceptGitHubFrontend(ctx context.Context, in AcceptGitHu
 			}
 		}
 	}
-	return result, nil
+	return result, origin, nil
 }
 
 func frontendGitHubSourceID(s *ent.FrontendSource) string {

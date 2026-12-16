@@ -7128,36 +7128,45 @@ func (m *ApprovalMutation) ResetEdge(name string) error {
 // AssetMutation represents an operation that mutates the Asset nodes in the graph.
 type AssetMutation struct {
 	config
-	op              Op
-	typ             string
-	id              *string
-	organization_id *string
-	capture_id      *string
-	parent_asset_id *string
-	object_key      *string
-	sha256          *string
-	media_type      *string
-	bytes           *int
-	addbytes        *int
-	width           *int
-	addwidth        *int
-	height          *int
-	addheight       *int
-	duration_ms     *int
-	addduration_ms  *int
-	codecs          *string
-	upload_id       *string
-	status          *asset.Status
-	alt_text        *string
-	created_at      *time.Time
-	updated_at      *time.Time
-	clearedFields   map[string]struct{}
-	variants        map[string]struct{}
-	removedvariants map[string]struct{}
-	clearedvariants bool
-	done            bool
-	oldValue        func(context.Context) (*Asset, error)
-	predicates      []predicate.Asset
+	op                      Op
+	typ                     string
+	id                      *string
+	organization_id         *string
+	capture_id              *string
+	parent_asset_id         *string
+	object_key              *string
+	sha256                  *string
+	media_type              *string
+	bytes                   *int
+	addbytes                *int
+	width                   *int
+	addwidth                *int
+	height                  *int
+	addheight               *int
+	duration_ms             *int
+	addduration_ms          *int
+	codecs                  *string
+	upload_id               *string
+	status                  *asset.Status
+	alt_text                *string
+	created_at              *time.Time
+	updated_at              *time.Time
+	clearedFields           map[string]struct{}
+	variants                map[string]struct{}
+	removedvariants         map[string]struct{}
+	clearedvariants         bool
+	campaign_assets         map[string]struct{}
+	removedcampaign_assets  map[string]struct{}
+	clearedcampaign_assets  bool
+	surface_captures        map[string]struct{}
+	removedsurface_captures map[string]struct{}
+	clearedsurface_captures bool
+	scheduled_posts         map[string]struct{}
+	removedscheduled_posts  map[string]struct{}
+	clearedscheduled_posts  bool
+	done                    bool
+	oldValue                func(context.Context) (*Asset, error)
+	predicates              []predicate.Asset
 }
 
 var _ ent.Mutation = (*AssetMutation)(nil)
@@ -8094,6 +8103,168 @@ func (m *AssetMutation) ResetVariants() {
 	m.removedvariants = nil
 }
 
+// AddCampaignAssetIDs adds the "campaign_assets" edge to the CampaignAsset entity by ids.
+func (m *AssetMutation) AddCampaignAssetIDs(ids ...string) {
+	if m.campaign_assets == nil {
+		m.campaign_assets = make(map[string]struct{})
+	}
+	for i := range ids {
+		m.campaign_assets[ids[i]] = struct{}{}
+	}
+}
+
+// ClearCampaignAssets clears the "campaign_assets" edge to the CampaignAsset entity.
+func (m *AssetMutation) ClearCampaignAssets() {
+	m.clearedcampaign_assets = true
+}
+
+// CampaignAssetsCleared reports if the "campaign_assets" edge to the CampaignAsset entity was cleared.
+func (m *AssetMutation) CampaignAssetsCleared() bool {
+	return m.clearedcampaign_assets
+}
+
+// RemoveCampaignAssetIDs removes the "campaign_assets" edge to the CampaignAsset entity by IDs.
+func (m *AssetMutation) RemoveCampaignAssetIDs(ids ...string) {
+	if m.removedcampaign_assets == nil {
+		m.removedcampaign_assets = make(map[string]struct{})
+	}
+	for i := range ids {
+		delete(m.campaign_assets, ids[i])
+		m.removedcampaign_assets[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedCampaignAssets returns the removed IDs of the "campaign_assets" edge to the CampaignAsset entity.
+func (m *AssetMutation) RemovedCampaignAssetsIDs() (ids []string) {
+	for id := range m.removedcampaign_assets {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// CampaignAssetsIDs returns the "campaign_assets" edge IDs in the mutation.
+func (m *AssetMutation) CampaignAssetsIDs() (ids []string) {
+	for id := range m.campaign_assets {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetCampaignAssets resets all changes to the "campaign_assets" edge.
+func (m *AssetMutation) ResetCampaignAssets() {
+	m.campaign_assets = nil
+	m.clearedcampaign_assets = false
+	m.removedcampaign_assets = nil
+}
+
+// AddSurfaceCaptureIDs adds the "surface_captures" edge to the SurfaceCapture entity by ids.
+func (m *AssetMutation) AddSurfaceCaptureIDs(ids ...string) {
+	if m.surface_captures == nil {
+		m.surface_captures = make(map[string]struct{})
+	}
+	for i := range ids {
+		m.surface_captures[ids[i]] = struct{}{}
+	}
+}
+
+// ClearSurfaceCaptures clears the "surface_captures" edge to the SurfaceCapture entity.
+func (m *AssetMutation) ClearSurfaceCaptures() {
+	m.clearedsurface_captures = true
+}
+
+// SurfaceCapturesCleared reports if the "surface_captures" edge to the SurfaceCapture entity was cleared.
+func (m *AssetMutation) SurfaceCapturesCleared() bool {
+	return m.clearedsurface_captures
+}
+
+// RemoveSurfaceCaptureIDs removes the "surface_captures" edge to the SurfaceCapture entity by IDs.
+func (m *AssetMutation) RemoveSurfaceCaptureIDs(ids ...string) {
+	if m.removedsurface_captures == nil {
+		m.removedsurface_captures = make(map[string]struct{})
+	}
+	for i := range ids {
+		delete(m.surface_captures, ids[i])
+		m.removedsurface_captures[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedSurfaceCaptures returns the removed IDs of the "surface_captures" edge to the SurfaceCapture entity.
+func (m *AssetMutation) RemovedSurfaceCapturesIDs() (ids []string) {
+	for id := range m.removedsurface_captures {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// SurfaceCapturesIDs returns the "surface_captures" edge IDs in the mutation.
+func (m *AssetMutation) SurfaceCapturesIDs() (ids []string) {
+	for id := range m.surface_captures {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetSurfaceCaptures resets all changes to the "surface_captures" edge.
+func (m *AssetMutation) ResetSurfaceCaptures() {
+	m.surface_captures = nil
+	m.clearedsurface_captures = false
+	m.removedsurface_captures = nil
+}
+
+// AddScheduledPostIDs adds the "scheduled_posts" edge to the ScheduledPost entity by ids.
+func (m *AssetMutation) AddScheduledPostIDs(ids ...string) {
+	if m.scheduled_posts == nil {
+		m.scheduled_posts = make(map[string]struct{})
+	}
+	for i := range ids {
+		m.scheduled_posts[ids[i]] = struct{}{}
+	}
+}
+
+// ClearScheduledPosts clears the "scheduled_posts" edge to the ScheduledPost entity.
+func (m *AssetMutation) ClearScheduledPosts() {
+	m.clearedscheduled_posts = true
+}
+
+// ScheduledPostsCleared reports if the "scheduled_posts" edge to the ScheduledPost entity was cleared.
+func (m *AssetMutation) ScheduledPostsCleared() bool {
+	return m.clearedscheduled_posts
+}
+
+// RemoveScheduledPostIDs removes the "scheduled_posts" edge to the ScheduledPost entity by IDs.
+func (m *AssetMutation) RemoveScheduledPostIDs(ids ...string) {
+	if m.removedscheduled_posts == nil {
+		m.removedscheduled_posts = make(map[string]struct{})
+	}
+	for i := range ids {
+		delete(m.scheduled_posts, ids[i])
+		m.removedscheduled_posts[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedScheduledPosts returns the removed IDs of the "scheduled_posts" edge to the ScheduledPost entity.
+func (m *AssetMutation) RemovedScheduledPostsIDs() (ids []string) {
+	for id := range m.removedscheduled_posts {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ScheduledPostsIDs returns the "scheduled_posts" edge IDs in the mutation.
+func (m *AssetMutation) ScheduledPostsIDs() (ids []string) {
+	for id := range m.scheduled_posts {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetScheduledPosts resets all changes to the "scheduled_posts" edge.
+func (m *AssetMutation) ResetScheduledPosts() {
+	m.scheduled_posts = nil
+	m.clearedscheduled_posts = false
+	m.removedscheduled_posts = nil
+}
+
 // Where appends a list predicates to the AssetMutation builder.
 func (m *AssetMutation) Where(ps ...predicate.Asset) {
 	m.predicates = append(m.predicates, ps...)
@@ -8590,9 +8761,18 @@ func (m *AssetMutation) ResetField(name string) error {
 
 // AddedEdges returns all edge names that were set/added in this mutation.
 func (m *AssetMutation) AddedEdges() []string {
-	edges := make([]string, 0, 1)
+	edges := make([]string, 0, 4)
 	if m.variants != nil {
 		edges = append(edges, asset.EdgeVariants)
+	}
+	if m.campaign_assets != nil {
+		edges = append(edges, asset.EdgeCampaignAssets)
+	}
+	if m.surface_captures != nil {
+		edges = append(edges, asset.EdgeSurfaceCaptures)
+	}
+	if m.scheduled_posts != nil {
+		edges = append(edges, asset.EdgeScheduledPosts)
 	}
 	return edges
 }
@@ -8607,15 +8787,42 @@ func (m *AssetMutation) AddedIDs(name string) []ent.Value {
 			ids = append(ids, id)
 		}
 		return ids
+	case asset.EdgeCampaignAssets:
+		ids := make([]ent.Value, 0, len(m.campaign_assets))
+		for id := range m.campaign_assets {
+			ids = append(ids, id)
+		}
+		return ids
+	case asset.EdgeSurfaceCaptures:
+		ids := make([]ent.Value, 0, len(m.surface_captures))
+		for id := range m.surface_captures {
+			ids = append(ids, id)
+		}
+		return ids
+	case asset.EdgeScheduledPosts:
+		ids := make([]ent.Value, 0, len(m.scheduled_posts))
+		for id := range m.scheduled_posts {
+			ids = append(ids, id)
+		}
+		return ids
 	}
 	return nil
 }
 
 // RemovedEdges returns all edge names that were removed in this mutation.
 func (m *AssetMutation) RemovedEdges() []string {
-	edges := make([]string, 0, 1)
+	edges := make([]string, 0, 4)
 	if m.removedvariants != nil {
 		edges = append(edges, asset.EdgeVariants)
+	}
+	if m.removedcampaign_assets != nil {
+		edges = append(edges, asset.EdgeCampaignAssets)
+	}
+	if m.removedsurface_captures != nil {
+		edges = append(edges, asset.EdgeSurfaceCaptures)
+	}
+	if m.removedscheduled_posts != nil {
+		edges = append(edges, asset.EdgeScheduledPosts)
 	}
 	return edges
 }
@@ -8630,15 +8837,42 @@ func (m *AssetMutation) RemovedIDs(name string) []ent.Value {
 			ids = append(ids, id)
 		}
 		return ids
+	case asset.EdgeCampaignAssets:
+		ids := make([]ent.Value, 0, len(m.removedcampaign_assets))
+		for id := range m.removedcampaign_assets {
+			ids = append(ids, id)
+		}
+		return ids
+	case asset.EdgeSurfaceCaptures:
+		ids := make([]ent.Value, 0, len(m.removedsurface_captures))
+		for id := range m.removedsurface_captures {
+			ids = append(ids, id)
+		}
+		return ids
+	case asset.EdgeScheduledPosts:
+		ids := make([]ent.Value, 0, len(m.removedscheduled_posts))
+		for id := range m.removedscheduled_posts {
+			ids = append(ids, id)
+		}
+		return ids
 	}
 	return nil
 }
 
 // ClearedEdges returns all edge names that were cleared in this mutation.
 func (m *AssetMutation) ClearedEdges() []string {
-	edges := make([]string, 0, 1)
+	edges := make([]string, 0, 4)
 	if m.clearedvariants {
 		edges = append(edges, asset.EdgeVariants)
+	}
+	if m.clearedcampaign_assets {
+		edges = append(edges, asset.EdgeCampaignAssets)
+	}
+	if m.clearedsurface_captures {
+		edges = append(edges, asset.EdgeSurfaceCaptures)
+	}
+	if m.clearedscheduled_posts {
+		edges = append(edges, asset.EdgeScheduledPosts)
 	}
 	return edges
 }
@@ -8649,6 +8883,12 @@ func (m *AssetMutation) EdgeCleared(name string) bool {
 	switch name {
 	case asset.EdgeVariants:
 		return m.clearedvariants
+	case asset.EdgeCampaignAssets:
+		return m.clearedcampaign_assets
+	case asset.EdgeSurfaceCaptures:
+		return m.clearedsurface_captures
+	case asset.EdgeScheduledPosts:
+		return m.clearedscheduled_posts
 	}
 	return false
 }
@@ -8667,6 +8907,15 @@ func (m *AssetMutation) ResetEdge(name string) error {
 	switch name {
 	case asset.EdgeVariants:
 		m.ResetVariants()
+		return nil
+	case asset.EdgeCampaignAssets:
+		m.ResetCampaignAssets()
+		return nil
+	case asset.EdgeSurfaceCaptures:
+		m.ResetSurfaceCaptures()
+		return nil
+	case asset.EdgeScheduledPosts:
+		m.ResetScheduledPosts()
 		return nil
 	}
 	return fmt.Errorf("unknown Asset edge %s", name)
@@ -10975,6 +11224,9 @@ type AuditDrainMutation struct {
 	created_at               *time.Time
 	updated_at               *time.Time
 	clearedFields            map[string]struct{}
+	deliveries               map[string]struct{}
+	removeddeliveries        map[string]struct{}
+	cleareddeliveries        bool
 	done                     bool
 	oldValue                 func(context.Context) (*AuditDrain, error)
 	predicates               []predicate.AuditDrain
@@ -11372,6 +11624,60 @@ func (m *AuditDrainMutation) ResetUpdatedAt() {
 	m.updated_at = nil
 }
 
+// AddDeliveryIDs adds the "deliveries" edge to the AuditDrainDelivery entity by ids.
+func (m *AuditDrainMutation) AddDeliveryIDs(ids ...string) {
+	if m.deliveries == nil {
+		m.deliveries = make(map[string]struct{})
+	}
+	for i := range ids {
+		m.deliveries[ids[i]] = struct{}{}
+	}
+}
+
+// ClearDeliveries clears the "deliveries" edge to the AuditDrainDelivery entity.
+func (m *AuditDrainMutation) ClearDeliveries() {
+	m.cleareddeliveries = true
+}
+
+// DeliveriesCleared reports if the "deliveries" edge to the AuditDrainDelivery entity was cleared.
+func (m *AuditDrainMutation) DeliveriesCleared() bool {
+	return m.cleareddeliveries
+}
+
+// RemoveDeliveryIDs removes the "deliveries" edge to the AuditDrainDelivery entity by IDs.
+func (m *AuditDrainMutation) RemoveDeliveryIDs(ids ...string) {
+	if m.removeddeliveries == nil {
+		m.removeddeliveries = make(map[string]struct{})
+	}
+	for i := range ids {
+		delete(m.deliveries, ids[i])
+		m.removeddeliveries[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedDeliveries returns the removed IDs of the "deliveries" edge to the AuditDrainDelivery entity.
+func (m *AuditDrainMutation) RemovedDeliveriesIDs() (ids []string) {
+	for id := range m.removeddeliveries {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// DeliveriesIDs returns the "deliveries" edge IDs in the mutation.
+func (m *AuditDrainMutation) DeliveriesIDs() (ids []string) {
+	for id := range m.deliveries {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetDeliveries resets all changes to the "deliveries" edge.
+func (m *AuditDrainMutation) ResetDeliveries() {
+	m.deliveries = nil
+	m.cleareddeliveries = false
+	m.removeddeliveries = nil
+}
+
 // Where appends a list predicates to the AuditDrainMutation builder.
 func (m *AuditDrainMutation) Where(ps ...predicate.AuditDrain) {
 	m.predicates = append(m.predicates, ps...)
@@ -11624,49 +11930,85 @@ func (m *AuditDrainMutation) ResetField(name string) error {
 
 // AddedEdges returns all edge names that were set/added in this mutation.
 func (m *AuditDrainMutation) AddedEdges() []string {
-	edges := make([]string, 0, 0)
+	edges := make([]string, 0, 1)
+	if m.deliveries != nil {
+		edges = append(edges, auditdrain.EdgeDeliveries)
+	}
 	return edges
 }
 
 // AddedIDs returns all IDs (to other nodes) that were added for the given edge
 // name in this mutation.
 func (m *AuditDrainMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case auditdrain.EdgeDeliveries:
+		ids := make([]ent.Value, 0, len(m.deliveries))
+		for id := range m.deliveries {
+			ids = append(ids, id)
+		}
+		return ids
+	}
 	return nil
 }
 
 // RemovedEdges returns all edge names that were removed in this mutation.
 func (m *AuditDrainMutation) RemovedEdges() []string {
-	edges := make([]string, 0, 0)
+	edges := make([]string, 0, 1)
+	if m.removeddeliveries != nil {
+		edges = append(edges, auditdrain.EdgeDeliveries)
+	}
 	return edges
 }
 
 // RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
 // the given name in this mutation.
 func (m *AuditDrainMutation) RemovedIDs(name string) []ent.Value {
+	switch name {
+	case auditdrain.EdgeDeliveries:
+		ids := make([]ent.Value, 0, len(m.removeddeliveries))
+		for id := range m.removeddeliveries {
+			ids = append(ids, id)
+		}
+		return ids
+	}
 	return nil
 }
 
 // ClearedEdges returns all edge names that were cleared in this mutation.
 func (m *AuditDrainMutation) ClearedEdges() []string {
-	edges := make([]string, 0, 0)
+	edges := make([]string, 0, 1)
+	if m.cleareddeliveries {
+		edges = append(edges, auditdrain.EdgeDeliveries)
+	}
 	return edges
 }
 
 // EdgeCleared returns a boolean which indicates if the edge with the given name
 // was cleared in this mutation.
 func (m *AuditDrainMutation) EdgeCleared(name string) bool {
+	switch name {
+	case auditdrain.EdgeDeliveries:
+		return m.cleareddeliveries
+	}
 	return false
 }
 
 // ClearEdge clears the value of the edge with the given name. It returns an error
 // if that edge is not defined in the schema.
 func (m *AuditDrainMutation) ClearEdge(name string) error {
+	switch name {
+	}
 	return fmt.Errorf("unknown AuditDrain unique edge %s", name)
 }
 
 // ResetEdge resets all changes to the edge with the given name in this mutation.
 // It returns an error if the edge is not defined in the schema.
 func (m *AuditDrainMutation) ResetEdge(name string) error {
+	switch name {
+	case auditdrain.EdgeDeliveries:
+		m.ResetDeliveries()
+		return nil
+	}
 	return fmt.Errorf("unknown AuditDrain edge %s", name)
 }
 
@@ -11676,8 +12018,6 @@ type AuditDrainDeliveryMutation struct {
 	op               Op
 	typ              string
 	id               *string
-	drain_id         *string
-	outbox_id        *string
 	status           *auditdraindelivery.Status
 	attempt_count    *int
 	addattempt_count *int
@@ -11685,6 +12025,10 @@ type AuditDrainDeliveryMutation struct {
 	created_at       *time.Time
 	updated_at       *time.Time
 	clearedFields    map[string]struct{}
+	drain            *string
+	cleareddrain     bool
+	outbox           *string
+	clearedoutbox    bool
 	done             bool
 	oldValue         func(context.Context) (*AuditDrainDelivery, error)
 	predicates       []predicate.AuditDrainDelivery
@@ -11796,12 +12140,12 @@ func (m *AuditDrainDeliveryMutation) IDs(ctx context.Context) ([]string, error) 
 
 // SetDrainID sets the "drain_id" field.
 func (m *AuditDrainDeliveryMutation) SetDrainID(s string) {
-	m.drain_id = &s
+	m.drain = &s
 }
 
 // DrainID returns the value of the "drain_id" field in the mutation.
 func (m *AuditDrainDeliveryMutation) DrainID() (r string, exists bool) {
-	v := m.drain_id
+	v := m.drain
 	if v == nil {
 		return
 	}
@@ -11827,17 +12171,17 @@ func (m *AuditDrainDeliveryMutation) OldDrainID(ctx context.Context) (v string, 
 
 // ResetDrainID resets all changes to the "drain_id" field.
 func (m *AuditDrainDeliveryMutation) ResetDrainID() {
-	m.drain_id = nil
+	m.drain = nil
 }
 
 // SetOutboxID sets the "outbox_id" field.
 func (m *AuditDrainDeliveryMutation) SetOutboxID(s string) {
-	m.outbox_id = &s
+	m.outbox = &s
 }
 
 // OutboxID returns the value of the "outbox_id" field in the mutation.
 func (m *AuditDrainDeliveryMutation) OutboxID() (r string, exists bool) {
-	v := m.outbox_id
+	v := m.outbox
 	if v == nil {
 		return
 	}
@@ -11863,7 +12207,7 @@ func (m *AuditDrainDeliveryMutation) OldOutboxID(ctx context.Context) (v string,
 
 // ResetOutboxID resets all changes to the "outbox_id" field.
 func (m *AuditDrainDeliveryMutation) ResetOutboxID() {
-	m.outbox_id = nil
+	m.outbox = nil
 }
 
 // SetStatus sets the "status" field.
@@ -12066,6 +12410,60 @@ func (m *AuditDrainDeliveryMutation) ResetUpdatedAt() {
 	m.updated_at = nil
 }
 
+// ClearDrain clears the "drain" edge to the AuditDrain entity.
+func (m *AuditDrainDeliveryMutation) ClearDrain() {
+	m.cleareddrain = true
+	m.clearedFields[auditdraindelivery.FieldDrainID] = struct{}{}
+}
+
+// DrainCleared reports if the "drain" edge to the AuditDrain entity was cleared.
+func (m *AuditDrainDeliveryMutation) DrainCleared() bool {
+	return m.cleareddrain
+}
+
+// DrainIDs returns the "drain" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// DrainID instead. It exists only for internal usage by the builders.
+func (m *AuditDrainDeliveryMutation) DrainIDs() (ids []string) {
+	if id := m.drain; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetDrain resets all changes to the "drain" edge.
+func (m *AuditDrainDeliveryMutation) ResetDrain() {
+	m.drain = nil
+	m.cleareddrain = false
+}
+
+// ClearOutbox clears the "outbox" edge to the AuditOutbox entity.
+func (m *AuditDrainDeliveryMutation) ClearOutbox() {
+	m.clearedoutbox = true
+	m.clearedFields[auditdraindelivery.FieldOutboxID] = struct{}{}
+}
+
+// OutboxCleared reports if the "outbox" edge to the AuditOutbox entity was cleared.
+func (m *AuditDrainDeliveryMutation) OutboxCleared() bool {
+	return m.clearedoutbox
+}
+
+// OutboxIDs returns the "outbox" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// OutboxID instead. It exists only for internal usage by the builders.
+func (m *AuditDrainDeliveryMutation) OutboxIDs() (ids []string) {
+	if id := m.outbox; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetOutbox resets all changes to the "outbox" edge.
+func (m *AuditDrainDeliveryMutation) ResetOutbox() {
+	m.outbox = nil
+	m.clearedoutbox = false
+}
+
 // Where appends a list predicates to the AuditDrainDeliveryMutation builder.
 func (m *AuditDrainDeliveryMutation) Where(ps ...predicate.AuditDrainDelivery) {
 	m.predicates = append(m.predicates, ps...)
@@ -12101,10 +12499,10 @@ func (m *AuditDrainDeliveryMutation) Type() string {
 // AddedFields().
 func (m *AuditDrainDeliveryMutation) Fields() []string {
 	fields := make([]string, 0, 7)
-	if m.drain_id != nil {
+	if m.drain != nil {
 		fields = append(fields, auditdraindelivery.FieldDrainID)
 	}
-	if m.outbox_id != nil {
+	if m.outbox != nil {
 		fields = append(fields, auditdraindelivery.FieldOutboxID)
 	}
 	if m.status != nil {
@@ -12316,19 +12714,35 @@ func (m *AuditDrainDeliveryMutation) ResetField(name string) error {
 
 // AddedEdges returns all edge names that were set/added in this mutation.
 func (m *AuditDrainDeliveryMutation) AddedEdges() []string {
-	edges := make([]string, 0, 0)
+	edges := make([]string, 0, 2)
+	if m.drain != nil {
+		edges = append(edges, auditdraindelivery.EdgeDrain)
+	}
+	if m.outbox != nil {
+		edges = append(edges, auditdraindelivery.EdgeOutbox)
+	}
 	return edges
 }
 
 // AddedIDs returns all IDs (to other nodes) that were added for the given edge
 // name in this mutation.
 func (m *AuditDrainDeliveryMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case auditdraindelivery.EdgeDrain:
+		if id := m.drain; id != nil {
+			return []ent.Value{*id}
+		}
+	case auditdraindelivery.EdgeOutbox:
+		if id := m.outbox; id != nil {
+			return []ent.Value{*id}
+		}
+	}
 	return nil
 }
 
 // RemovedEdges returns all edge names that were removed in this mutation.
 func (m *AuditDrainDeliveryMutation) RemovedEdges() []string {
-	edges := make([]string, 0, 0)
+	edges := make([]string, 0, 2)
 	return edges
 }
 
@@ -12340,25 +12754,53 @@ func (m *AuditDrainDeliveryMutation) RemovedIDs(name string) []ent.Value {
 
 // ClearedEdges returns all edge names that were cleared in this mutation.
 func (m *AuditDrainDeliveryMutation) ClearedEdges() []string {
-	edges := make([]string, 0, 0)
+	edges := make([]string, 0, 2)
+	if m.cleareddrain {
+		edges = append(edges, auditdraindelivery.EdgeDrain)
+	}
+	if m.clearedoutbox {
+		edges = append(edges, auditdraindelivery.EdgeOutbox)
+	}
 	return edges
 }
 
 // EdgeCleared returns a boolean which indicates if the edge with the given name
 // was cleared in this mutation.
 func (m *AuditDrainDeliveryMutation) EdgeCleared(name string) bool {
+	switch name {
+	case auditdraindelivery.EdgeDrain:
+		return m.cleareddrain
+	case auditdraindelivery.EdgeOutbox:
+		return m.clearedoutbox
+	}
 	return false
 }
 
 // ClearEdge clears the value of the edge with the given name. It returns an error
 // if that edge is not defined in the schema.
 func (m *AuditDrainDeliveryMutation) ClearEdge(name string) error {
+	switch name {
+	case auditdraindelivery.EdgeDrain:
+		m.ClearDrain()
+		return nil
+	case auditdraindelivery.EdgeOutbox:
+		m.ClearOutbox()
+		return nil
+	}
 	return fmt.Errorf("unknown AuditDrainDelivery unique edge %s", name)
 }
 
 // ResetEdge resets all changes to the edge with the given name in this mutation.
 // It returns an error if the edge is not defined in the schema.
 func (m *AuditDrainDeliveryMutation) ResetEdge(name string) error {
+	switch name {
+	case auditdraindelivery.EdgeDrain:
+		m.ResetDrain()
+		return nil
+	case auditdraindelivery.EdgeOutbox:
+		m.ResetOutbox()
+		return nil
+	}
 	return fmt.Errorf("unknown AuditDrainDelivery edge %s", name)
 }
 
@@ -12383,6 +12825,8 @@ type AuditLogMutation struct {
 	metadata           *map[string]interface{}
 	search_text        *string
 	clearedFields      map[string]struct{}
+	outbox             *string
+	clearedoutbox      bool
 	done               bool
 	oldValue           func(context.Context) (*AuditLog, error)
 	predicates         []predicate.AuditLog
@@ -13074,6 +13518,45 @@ func (m *AuditLogMutation) ResetSearchText() {
 	m.search_text = nil
 }
 
+// SetOutboxID sets the "outbox" edge to the AuditOutbox entity by id.
+func (m *AuditLogMutation) SetOutboxID(id string) {
+	m.outbox = &id
+}
+
+// ClearOutbox clears the "outbox" edge to the AuditOutbox entity.
+func (m *AuditLogMutation) ClearOutbox() {
+	m.clearedoutbox = true
+}
+
+// OutboxCleared reports if the "outbox" edge to the AuditOutbox entity was cleared.
+func (m *AuditLogMutation) OutboxCleared() bool {
+	return m.clearedoutbox
+}
+
+// OutboxID returns the "outbox" edge ID in the mutation.
+func (m *AuditLogMutation) OutboxID() (id string, exists bool) {
+	if m.outbox != nil {
+		return *m.outbox, true
+	}
+	return
+}
+
+// OutboxIDs returns the "outbox" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// OutboxID instead. It exists only for internal usage by the builders.
+func (m *AuditLogMutation) OutboxIDs() (ids []string) {
+	if id := m.outbox; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetOutbox resets all changes to the "outbox" edge.
+func (m *AuditLogMutation) ResetOutbox() {
+	m.outbox = nil
+	m.clearedoutbox = false
+}
+
 // Where appends a list predicates to the AuditLogMutation builder.
 func (m *AuditLogMutation) Where(ps ...predicate.AuditLog) {
 	m.predicates = append(m.predicates, ps...)
@@ -13467,19 +13950,28 @@ func (m *AuditLogMutation) ResetField(name string) error {
 
 // AddedEdges returns all edge names that were set/added in this mutation.
 func (m *AuditLogMutation) AddedEdges() []string {
-	edges := make([]string, 0, 0)
+	edges := make([]string, 0, 1)
+	if m.outbox != nil {
+		edges = append(edges, auditlog.EdgeOutbox)
+	}
 	return edges
 }
 
 // AddedIDs returns all IDs (to other nodes) that were added for the given edge
 // name in this mutation.
 func (m *AuditLogMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case auditlog.EdgeOutbox:
+		if id := m.outbox; id != nil {
+			return []ent.Value{*id}
+		}
+	}
 	return nil
 }
 
 // RemovedEdges returns all edge names that were removed in this mutation.
 func (m *AuditLogMutation) RemovedEdges() []string {
-	edges := make([]string, 0, 0)
+	edges := make([]string, 0, 1)
 	return edges
 }
 
@@ -13491,40 +13983,61 @@ func (m *AuditLogMutation) RemovedIDs(name string) []ent.Value {
 
 // ClearedEdges returns all edge names that were cleared in this mutation.
 func (m *AuditLogMutation) ClearedEdges() []string {
-	edges := make([]string, 0, 0)
+	edges := make([]string, 0, 1)
+	if m.clearedoutbox {
+		edges = append(edges, auditlog.EdgeOutbox)
+	}
 	return edges
 }
 
 // EdgeCleared returns a boolean which indicates if the edge with the given name
 // was cleared in this mutation.
 func (m *AuditLogMutation) EdgeCleared(name string) bool {
+	switch name {
+	case auditlog.EdgeOutbox:
+		return m.clearedoutbox
+	}
 	return false
 }
 
 // ClearEdge clears the value of the edge with the given name. It returns an error
 // if that edge is not defined in the schema.
 func (m *AuditLogMutation) ClearEdge(name string) error {
+	switch name {
+	case auditlog.EdgeOutbox:
+		m.ClearOutbox()
+		return nil
+	}
 	return fmt.Errorf("unknown AuditLog unique edge %s", name)
 }
 
 // ResetEdge resets all changes to the edge with the given name in this mutation.
 // It returns an error if the edge is not defined in the schema.
 func (m *AuditLogMutation) ResetEdge(name string) error {
+	switch name {
+	case auditlog.EdgeOutbox:
+		m.ResetOutbox()
+		return nil
+	}
 	return fmt.Errorf("unknown AuditLog edge %s", name)
 }
 
 // AuditOutboxMutation represents an operation that mutates the AuditOutbox nodes in the graph.
 type AuditOutboxMutation struct {
 	config
-	op            Op
-	typ           string
-	id            *string
-	audit_log_id  *string
-	created_at    *time.Time
-	clearedFields map[string]struct{}
-	done          bool
-	oldValue      func(context.Context) (*AuditOutbox, error)
-	predicates    []predicate.AuditOutbox
+	op                Op
+	typ               string
+	id                *string
+	created_at        *time.Time
+	clearedFields     map[string]struct{}
+	audit_log         *string
+	clearedaudit_log  bool
+	deliveries        map[string]struct{}
+	removeddeliveries map[string]struct{}
+	cleareddeliveries bool
+	done              bool
+	oldValue          func(context.Context) (*AuditOutbox, error)
+	predicates        []predicate.AuditOutbox
 }
 
 var _ ent.Mutation = (*AuditOutboxMutation)(nil)
@@ -13633,12 +14146,12 @@ func (m *AuditOutboxMutation) IDs(ctx context.Context) ([]string, error) {
 
 // SetAuditLogID sets the "audit_log_id" field.
 func (m *AuditOutboxMutation) SetAuditLogID(s string) {
-	m.audit_log_id = &s
+	m.audit_log = &s
 }
 
 // AuditLogID returns the value of the "audit_log_id" field in the mutation.
 func (m *AuditOutboxMutation) AuditLogID() (r string, exists bool) {
-	v := m.audit_log_id
+	v := m.audit_log
 	if v == nil {
 		return
 	}
@@ -13664,7 +14177,7 @@ func (m *AuditOutboxMutation) OldAuditLogID(ctx context.Context) (v string, err 
 
 // ResetAuditLogID resets all changes to the "audit_log_id" field.
 func (m *AuditOutboxMutation) ResetAuditLogID() {
-	m.audit_log_id = nil
+	m.audit_log = nil
 }
 
 // SetCreatedAt sets the "created_at" field.
@@ -13703,6 +14216,87 @@ func (m *AuditOutboxMutation) ResetCreatedAt() {
 	m.created_at = nil
 }
 
+// ClearAuditLog clears the "audit_log" edge to the AuditLog entity.
+func (m *AuditOutboxMutation) ClearAuditLog() {
+	m.clearedaudit_log = true
+	m.clearedFields[auditoutbox.FieldAuditLogID] = struct{}{}
+}
+
+// AuditLogCleared reports if the "audit_log" edge to the AuditLog entity was cleared.
+func (m *AuditOutboxMutation) AuditLogCleared() bool {
+	return m.clearedaudit_log
+}
+
+// AuditLogIDs returns the "audit_log" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// AuditLogID instead. It exists only for internal usage by the builders.
+func (m *AuditOutboxMutation) AuditLogIDs() (ids []string) {
+	if id := m.audit_log; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetAuditLog resets all changes to the "audit_log" edge.
+func (m *AuditOutboxMutation) ResetAuditLog() {
+	m.audit_log = nil
+	m.clearedaudit_log = false
+}
+
+// AddDeliveryIDs adds the "deliveries" edge to the AuditDrainDelivery entity by ids.
+func (m *AuditOutboxMutation) AddDeliveryIDs(ids ...string) {
+	if m.deliveries == nil {
+		m.deliveries = make(map[string]struct{})
+	}
+	for i := range ids {
+		m.deliveries[ids[i]] = struct{}{}
+	}
+}
+
+// ClearDeliveries clears the "deliveries" edge to the AuditDrainDelivery entity.
+func (m *AuditOutboxMutation) ClearDeliveries() {
+	m.cleareddeliveries = true
+}
+
+// DeliveriesCleared reports if the "deliveries" edge to the AuditDrainDelivery entity was cleared.
+func (m *AuditOutboxMutation) DeliveriesCleared() bool {
+	return m.cleareddeliveries
+}
+
+// RemoveDeliveryIDs removes the "deliveries" edge to the AuditDrainDelivery entity by IDs.
+func (m *AuditOutboxMutation) RemoveDeliveryIDs(ids ...string) {
+	if m.removeddeliveries == nil {
+		m.removeddeliveries = make(map[string]struct{})
+	}
+	for i := range ids {
+		delete(m.deliveries, ids[i])
+		m.removeddeliveries[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedDeliveries returns the removed IDs of the "deliveries" edge to the AuditDrainDelivery entity.
+func (m *AuditOutboxMutation) RemovedDeliveriesIDs() (ids []string) {
+	for id := range m.removeddeliveries {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// DeliveriesIDs returns the "deliveries" edge IDs in the mutation.
+func (m *AuditOutboxMutation) DeliveriesIDs() (ids []string) {
+	for id := range m.deliveries {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetDeliveries resets all changes to the "deliveries" edge.
+func (m *AuditOutboxMutation) ResetDeliveries() {
+	m.deliveries = nil
+	m.cleareddeliveries = false
+	m.removeddeliveries = nil
+}
+
 // Where appends a list predicates to the AuditOutboxMutation builder.
 func (m *AuditOutboxMutation) Where(ps ...predicate.AuditOutbox) {
 	m.predicates = append(m.predicates, ps...)
@@ -13738,7 +14332,7 @@ func (m *AuditOutboxMutation) Type() string {
 // AddedFields().
 func (m *AuditOutboxMutation) Fields() []string {
 	fields := make([]string, 0, 2)
-	if m.audit_log_id != nil {
+	if m.audit_log != nil {
 		fields = append(fields, auditoutbox.FieldAuditLogID)
 	}
 	if m.created_at != nil {
@@ -13853,49 +14447,103 @@ func (m *AuditOutboxMutation) ResetField(name string) error {
 
 // AddedEdges returns all edge names that were set/added in this mutation.
 func (m *AuditOutboxMutation) AddedEdges() []string {
-	edges := make([]string, 0, 0)
+	edges := make([]string, 0, 2)
+	if m.audit_log != nil {
+		edges = append(edges, auditoutbox.EdgeAuditLog)
+	}
+	if m.deliveries != nil {
+		edges = append(edges, auditoutbox.EdgeDeliveries)
+	}
 	return edges
 }
 
 // AddedIDs returns all IDs (to other nodes) that were added for the given edge
 // name in this mutation.
 func (m *AuditOutboxMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case auditoutbox.EdgeAuditLog:
+		if id := m.audit_log; id != nil {
+			return []ent.Value{*id}
+		}
+	case auditoutbox.EdgeDeliveries:
+		ids := make([]ent.Value, 0, len(m.deliveries))
+		for id := range m.deliveries {
+			ids = append(ids, id)
+		}
+		return ids
+	}
 	return nil
 }
 
 // RemovedEdges returns all edge names that were removed in this mutation.
 func (m *AuditOutboxMutation) RemovedEdges() []string {
-	edges := make([]string, 0, 0)
+	edges := make([]string, 0, 2)
+	if m.removeddeliveries != nil {
+		edges = append(edges, auditoutbox.EdgeDeliveries)
+	}
 	return edges
 }
 
 // RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
 // the given name in this mutation.
 func (m *AuditOutboxMutation) RemovedIDs(name string) []ent.Value {
+	switch name {
+	case auditoutbox.EdgeDeliveries:
+		ids := make([]ent.Value, 0, len(m.removeddeliveries))
+		for id := range m.removeddeliveries {
+			ids = append(ids, id)
+		}
+		return ids
+	}
 	return nil
 }
 
 // ClearedEdges returns all edge names that were cleared in this mutation.
 func (m *AuditOutboxMutation) ClearedEdges() []string {
-	edges := make([]string, 0, 0)
+	edges := make([]string, 0, 2)
+	if m.clearedaudit_log {
+		edges = append(edges, auditoutbox.EdgeAuditLog)
+	}
+	if m.cleareddeliveries {
+		edges = append(edges, auditoutbox.EdgeDeliveries)
+	}
 	return edges
 }
 
 // EdgeCleared returns a boolean which indicates if the edge with the given name
 // was cleared in this mutation.
 func (m *AuditOutboxMutation) EdgeCleared(name string) bool {
+	switch name {
+	case auditoutbox.EdgeAuditLog:
+		return m.clearedaudit_log
+	case auditoutbox.EdgeDeliveries:
+		return m.cleareddeliveries
+	}
 	return false
 }
 
 // ClearEdge clears the value of the edge with the given name. It returns an error
 // if that edge is not defined in the schema.
 func (m *AuditOutboxMutation) ClearEdge(name string) error {
+	switch name {
+	case auditoutbox.EdgeAuditLog:
+		m.ClearAuditLog()
+		return nil
+	}
 	return fmt.Errorf("unknown AuditOutbox unique edge %s", name)
 }
 
 // ResetEdge resets all changes to the edge with the given name in this mutation.
 // It returns an error if the edge is not defined in the schema.
 func (m *AuditOutboxMutation) ResetEdge(name string) error {
+	switch name {
+	case auditoutbox.EdgeAuditLog:
+		m.ResetAuditLog()
+		return nil
+	case auditoutbox.EdgeDeliveries:
+		m.ResetDeliveries()
+		return nil
+	}
 	return fmt.Errorf("unknown AuditOutbox edge %s", name)
 }
 
@@ -17911,26 +18559,40 @@ func (m *CalendarNoteMutation) ResetEdge(name string) error {
 // CampaignMutation represents an operation that mutates the Campaign nodes in the graph.
 type CampaignMutation struct {
 	config
-	op                 Op
-	typ                string
-	id                 *string
-	organization_id    *string
-	name               *string
-	objective          *string
-	audience           *string
-	feature            *string
-	messaging          *string
-	status             *campaign.Status
-	release_id         *string
-	product_surface_id *string
-	created_by_user_id *string
-	idempotency_key    *string
-	created_at         *time.Time
-	updated_at         *time.Time
-	clearedFields      map[string]struct{}
-	done               bool
-	oldValue           func(context.Context) (*Campaign, error)
-	predicates         []predicate.Campaign
+	op                     Op
+	typ                    string
+	id                     *string
+	organization_id        *string
+	name                   *string
+	objective              *string
+	audience               *string
+	feature                *string
+	messaging              *string
+	status                 *campaign.Status
+	created_by_user_id     *string
+	idempotency_key        *string
+	created_at             *time.Time
+	updated_at             *time.Time
+	clearedFields          map[string]struct{}
+	release                *string
+	clearedrelease         bool
+	product_surface        *string
+	clearedproduct_surface bool
+	angles                 map[string]struct{}
+	removedangles          map[string]struct{}
+	clearedangles          bool
+	posts                  map[string]struct{}
+	removedposts           map[string]struct{}
+	clearedposts           bool
+	assets                 map[string]struct{}
+	removedassets          map[string]struct{}
+	clearedassets          bool
+	content_drafts         map[string]struct{}
+	removedcontent_drafts  map[string]struct{}
+	clearedcontent_drafts  bool
+	done                   bool
+	oldValue               func(context.Context) (*Campaign, error)
+	predicates             []predicate.Campaign
 }
 
 var _ ent.Mutation = (*CampaignMutation)(nil)
@@ -18330,12 +18992,12 @@ func (m *CampaignMutation) ResetStatus() {
 
 // SetReleaseID sets the "release_id" field.
 func (m *CampaignMutation) SetReleaseID(s string) {
-	m.release_id = &s
+	m.release = &s
 }
 
 // ReleaseID returns the value of the "release_id" field in the mutation.
 func (m *CampaignMutation) ReleaseID() (r string, exists bool) {
-	v := m.release_id
+	v := m.release
 	if v == nil {
 		return
 	}
@@ -18361,7 +19023,7 @@ func (m *CampaignMutation) OldReleaseID(ctx context.Context) (v *string, err err
 
 // ClearReleaseID clears the value of the "release_id" field.
 func (m *CampaignMutation) ClearReleaseID() {
-	m.release_id = nil
+	m.release = nil
 	m.clearedFields[campaign.FieldReleaseID] = struct{}{}
 }
 
@@ -18373,18 +19035,18 @@ func (m *CampaignMutation) ReleaseIDCleared() bool {
 
 // ResetReleaseID resets all changes to the "release_id" field.
 func (m *CampaignMutation) ResetReleaseID() {
-	m.release_id = nil
+	m.release = nil
 	delete(m.clearedFields, campaign.FieldReleaseID)
 }
 
 // SetProductSurfaceID sets the "product_surface_id" field.
 func (m *CampaignMutation) SetProductSurfaceID(s string) {
-	m.product_surface_id = &s
+	m.product_surface = &s
 }
 
 // ProductSurfaceID returns the value of the "product_surface_id" field in the mutation.
 func (m *CampaignMutation) ProductSurfaceID() (r string, exists bool) {
-	v := m.product_surface_id
+	v := m.product_surface
 	if v == nil {
 		return
 	}
@@ -18410,7 +19072,7 @@ func (m *CampaignMutation) OldProductSurfaceID(ctx context.Context) (v *string, 
 
 // ClearProductSurfaceID clears the value of the "product_surface_id" field.
 func (m *CampaignMutation) ClearProductSurfaceID() {
-	m.product_surface_id = nil
+	m.product_surface = nil
 	m.clearedFields[campaign.FieldProductSurfaceID] = struct{}{}
 }
 
@@ -18422,7 +19084,7 @@ func (m *CampaignMutation) ProductSurfaceIDCleared() bool {
 
 // ResetProductSurfaceID resets all changes to the "product_surface_id" field.
 func (m *CampaignMutation) ResetProductSurfaceID() {
-	m.product_surface_id = nil
+	m.product_surface = nil
 	delete(m.clearedFields, campaign.FieldProductSurfaceID)
 }
 
@@ -18596,6 +19258,276 @@ func (m *CampaignMutation) ResetUpdatedAt() {
 	m.updated_at = nil
 }
 
+// ClearRelease clears the "release" edge to the Release entity.
+func (m *CampaignMutation) ClearRelease() {
+	m.clearedrelease = true
+	m.clearedFields[campaign.FieldReleaseID] = struct{}{}
+}
+
+// ReleaseCleared reports if the "release" edge to the Release entity was cleared.
+func (m *CampaignMutation) ReleaseCleared() bool {
+	return m.ReleaseIDCleared() || m.clearedrelease
+}
+
+// ReleaseIDs returns the "release" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// ReleaseID instead. It exists only for internal usage by the builders.
+func (m *CampaignMutation) ReleaseIDs() (ids []string) {
+	if id := m.release; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetRelease resets all changes to the "release" edge.
+func (m *CampaignMutation) ResetRelease() {
+	m.release = nil
+	m.clearedrelease = false
+}
+
+// ClearProductSurface clears the "product_surface" edge to the ProductSurface entity.
+func (m *CampaignMutation) ClearProductSurface() {
+	m.clearedproduct_surface = true
+	m.clearedFields[campaign.FieldProductSurfaceID] = struct{}{}
+}
+
+// ProductSurfaceCleared reports if the "product_surface" edge to the ProductSurface entity was cleared.
+func (m *CampaignMutation) ProductSurfaceCleared() bool {
+	return m.ProductSurfaceIDCleared() || m.clearedproduct_surface
+}
+
+// ProductSurfaceIDs returns the "product_surface" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// ProductSurfaceID instead. It exists only for internal usage by the builders.
+func (m *CampaignMutation) ProductSurfaceIDs() (ids []string) {
+	if id := m.product_surface; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetProductSurface resets all changes to the "product_surface" edge.
+func (m *CampaignMutation) ResetProductSurface() {
+	m.product_surface = nil
+	m.clearedproduct_surface = false
+}
+
+// AddAngleIDs adds the "angles" edge to the ContentAngle entity by ids.
+func (m *CampaignMutation) AddAngleIDs(ids ...string) {
+	if m.angles == nil {
+		m.angles = make(map[string]struct{})
+	}
+	for i := range ids {
+		m.angles[ids[i]] = struct{}{}
+	}
+}
+
+// ClearAngles clears the "angles" edge to the ContentAngle entity.
+func (m *CampaignMutation) ClearAngles() {
+	m.clearedangles = true
+}
+
+// AnglesCleared reports if the "angles" edge to the ContentAngle entity was cleared.
+func (m *CampaignMutation) AnglesCleared() bool {
+	return m.clearedangles
+}
+
+// RemoveAngleIDs removes the "angles" edge to the ContentAngle entity by IDs.
+func (m *CampaignMutation) RemoveAngleIDs(ids ...string) {
+	if m.removedangles == nil {
+		m.removedangles = make(map[string]struct{})
+	}
+	for i := range ids {
+		delete(m.angles, ids[i])
+		m.removedangles[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedAngles returns the removed IDs of the "angles" edge to the ContentAngle entity.
+func (m *CampaignMutation) RemovedAnglesIDs() (ids []string) {
+	for id := range m.removedangles {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// AnglesIDs returns the "angles" edge IDs in the mutation.
+func (m *CampaignMutation) AnglesIDs() (ids []string) {
+	for id := range m.angles {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetAngles resets all changes to the "angles" edge.
+func (m *CampaignMutation) ResetAngles() {
+	m.angles = nil
+	m.clearedangles = false
+	m.removedangles = nil
+}
+
+// AddPostIDs adds the "posts" edge to the CampaignPost entity by ids.
+func (m *CampaignMutation) AddPostIDs(ids ...string) {
+	if m.posts == nil {
+		m.posts = make(map[string]struct{})
+	}
+	for i := range ids {
+		m.posts[ids[i]] = struct{}{}
+	}
+}
+
+// ClearPosts clears the "posts" edge to the CampaignPost entity.
+func (m *CampaignMutation) ClearPosts() {
+	m.clearedposts = true
+}
+
+// PostsCleared reports if the "posts" edge to the CampaignPost entity was cleared.
+func (m *CampaignMutation) PostsCleared() bool {
+	return m.clearedposts
+}
+
+// RemovePostIDs removes the "posts" edge to the CampaignPost entity by IDs.
+func (m *CampaignMutation) RemovePostIDs(ids ...string) {
+	if m.removedposts == nil {
+		m.removedposts = make(map[string]struct{})
+	}
+	for i := range ids {
+		delete(m.posts, ids[i])
+		m.removedposts[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedPosts returns the removed IDs of the "posts" edge to the CampaignPost entity.
+func (m *CampaignMutation) RemovedPostsIDs() (ids []string) {
+	for id := range m.removedposts {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// PostsIDs returns the "posts" edge IDs in the mutation.
+func (m *CampaignMutation) PostsIDs() (ids []string) {
+	for id := range m.posts {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetPosts resets all changes to the "posts" edge.
+func (m *CampaignMutation) ResetPosts() {
+	m.posts = nil
+	m.clearedposts = false
+	m.removedposts = nil
+}
+
+// AddAssetIDs adds the "assets" edge to the CampaignAsset entity by ids.
+func (m *CampaignMutation) AddAssetIDs(ids ...string) {
+	if m.assets == nil {
+		m.assets = make(map[string]struct{})
+	}
+	for i := range ids {
+		m.assets[ids[i]] = struct{}{}
+	}
+}
+
+// ClearAssets clears the "assets" edge to the CampaignAsset entity.
+func (m *CampaignMutation) ClearAssets() {
+	m.clearedassets = true
+}
+
+// AssetsCleared reports if the "assets" edge to the CampaignAsset entity was cleared.
+func (m *CampaignMutation) AssetsCleared() bool {
+	return m.clearedassets
+}
+
+// RemoveAssetIDs removes the "assets" edge to the CampaignAsset entity by IDs.
+func (m *CampaignMutation) RemoveAssetIDs(ids ...string) {
+	if m.removedassets == nil {
+		m.removedassets = make(map[string]struct{})
+	}
+	for i := range ids {
+		delete(m.assets, ids[i])
+		m.removedassets[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedAssets returns the removed IDs of the "assets" edge to the CampaignAsset entity.
+func (m *CampaignMutation) RemovedAssetsIDs() (ids []string) {
+	for id := range m.removedassets {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// AssetsIDs returns the "assets" edge IDs in the mutation.
+func (m *CampaignMutation) AssetsIDs() (ids []string) {
+	for id := range m.assets {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetAssets resets all changes to the "assets" edge.
+func (m *CampaignMutation) ResetAssets() {
+	m.assets = nil
+	m.clearedassets = false
+	m.removedassets = nil
+}
+
+// AddContentDraftIDs adds the "content_drafts" edge to the ContentDraft entity by ids.
+func (m *CampaignMutation) AddContentDraftIDs(ids ...string) {
+	if m.content_drafts == nil {
+		m.content_drafts = make(map[string]struct{})
+	}
+	for i := range ids {
+		m.content_drafts[ids[i]] = struct{}{}
+	}
+}
+
+// ClearContentDrafts clears the "content_drafts" edge to the ContentDraft entity.
+func (m *CampaignMutation) ClearContentDrafts() {
+	m.clearedcontent_drafts = true
+}
+
+// ContentDraftsCleared reports if the "content_drafts" edge to the ContentDraft entity was cleared.
+func (m *CampaignMutation) ContentDraftsCleared() bool {
+	return m.clearedcontent_drafts
+}
+
+// RemoveContentDraftIDs removes the "content_drafts" edge to the ContentDraft entity by IDs.
+func (m *CampaignMutation) RemoveContentDraftIDs(ids ...string) {
+	if m.removedcontent_drafts == nil {
+		m.removedcontent_drafts = make(map[string]struct{})
+	}
+	for i := range ids {
+		delete(m.content_drafts, ids[i])
+		m.removedcontent_drafts[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedContentDrafts returns the removed IDs of the "content_drafts" edge to the ContentDraft entity.
+func (m *CampaignMutation) RemovedContentDraftsIDs() (ids []string) {
+	for id := range m.removedcontent_drafts {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ContentDraftsIDs returns the "content_drafts" edge IDs in the mutation.
+func (m *CampaignMutation) ContentDraftsIDs() (ids []string) {
+	for id := range m.content_drafts {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetContentDrafts resets all changes to the "content_drafts" edge.
+func (m *CampaignMutation) ResetContentDrafts() {
+	m.content_drafts = nil
+	m.clearedcontent_drafts = false
+	m.removedcontent_drafts = nil
+}
+
 // Where appends a list predicates to the CampaignMutation builder.
 func (m *CampaignMutation) Where(ps ...predicate.Campaign) {
 	m.predicates = append(m.predicates, ps...)
@@ -18652,10 +19584,10 @@ func (m *CampaignMutation) Fields() []string {
 	if m.status != nil {
 		fields = append(fields, campaign.FieldStatus)
 	}
-	if m.release_id != nil {
+	if m.release != nil {
 		fields = append(fields, campaign.FieldReleaseID)
 	}
-	if m.product_surface_id != nil {
+	if m.product_surface != nil {
 		fields = append(fields, campaign.FieldProductSurfaceID)
 	}
 	if m.created_by_user_id != nil {
@@ -18978,49 +19910,199 @@ func (m *CampaignMutation) ResetField(name string) error {
 
 // AddedEdges returns all edge names that were set/added in this mutation.
 func (m *CampaignMutation) AddedEdges() []string {
-	edges := make([]string, 0, 0)
+	edges := make([]string, 0, 6)
+	if m.release != nil {
+		edges = append(edges, campaign.EdgeRelease)
+	}
+	if m.product_surface != nil {
+		edges = append(edges, campaign.EdgeProductSurface)
+	}
+	if m.angles != nil {
+		edges = append(edges, campaign.EdgeAngles)
+	}
+	if m.posts != nil {
+		edges = append(edges, campaign.EdgePosts)
+	}
+	if m.assets != nil {
+		edges = append(edges, campaign.EdgeAssets)
+	}
+	if m.content_drafts != nil {
+		edges = append(edges, campaign.EdgeContentDrafts)
+	}
 	return edges
 }
 
 // AddedIDs returns all IDs (to other nodes) that were added for the given edge
 // name in this mutation.
 func (m *CampaignMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case campaign.EdgeRelease:
+		if id := m.release; id != nil {
+			return []ent.Value{*id}
+		}
+	case campaign.EdgeProductSurface:
+		if id := m.product_surface; id != nil {
+			return []ent.Value{*id}
+		}
+	case campaign.EdgeAngles:
+		ids := make([]ent.Value, 0, len(m.angles))
+		for id := range m.angles {
+			ids = append(ids, id)
+		}
+		return ids
+	case campaign.EdgePosts:
+		ids := make([]ent.Value, 0, len(m.posts))
+		for id := range m.posts {
+			ids = append(ids, id)
+		}
+		return ids
+	case campaign.EdgeAssets:
+		ids := make([]ent.Value, 0, len(m.assets))
+		for id := range m.assets {
+			ids = append(ids, id)
+		}
+		return ids
+	case campaign.EdgeContentDrafts:
+		ids := make([]ent.Value, 0, len(m.content_drafts))
+		for id := range m.content_drafts {
+			ids = append(ids, id)
+		}
+		return ids
+	}
 	return nil
 }
 
 // RemovedEdges returns all edge names that were removed in this mutation.
 func (m *CampaignMutation) RemovedEdges() []string {
-	edges := make([]string, 0, 0)
+	edges := make([]string, 0, 6)
+	if m.removedangles != nil {
+		edges = append(edges, campaign.EdgeAngles)
+	}
+	if m.removedposts != nil {
+		edges = append(edges, campaign.EdgePosts)
+	}
+	if m.removedassets != nil {
+		edges = append(edges, campaign.EdgeAssets)
+	}
+	if m.removedcontent_drafts != nil {
+		edges = append(edges, campaign.EdgeContentDrafts)
+	}
 	return edges
 }
 
 // RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
 // the given name in this mutation.
 func (m *CampaignMutation) RemovedIDs(name string) []ent.Value {
+	switch name {
+	case campaign.EdgeAngles:
+		ids := make([]ent.Value, 0, len(m.removedangles))
+		for id := range m.removedangles {
+			ids = append(ids, id)
+		}
+		return ids
+	case campaign.EdgePosts:
+		ids := make([]ent.Value, 0, len(m.removedposts))
+		for id := range m.removedposts {
+			ids = append(ids, id)
+		}
+		return ids
+	case campaign.EdgeAssets:
+		ids := make([]ent.Value, 0, len(m.removedassets))
+		for id := range m.removedassets {
+			ids = append(ids, id)
+		}
+		return ids
+	case campaign.EdgeContentDrafts:
+		ids := make([]ent.Value, 0, len(m.removedcontent_drafts))
+		for id := range m.removedcontent_drafts {
+			ids = append(ids, id)
+		}
+		return ids
+	}
 	return nil
 }
 
 // ClearedEdges returns all edge names that were cleared in this mutation.
 func (m *CampaignMutation) ClearedEdges() []string {
-	edges := make([]string, 0, 0)
+	edges := make([]string, 0, 6)
+	if m.clearedrelease {
+		edges = append(edges, campaign.EdgeRelease)
+	}
+	if m.clearedproduct_surface {
+		edges = append(edges, campaign.EdgeProductSurface)
+	}
+	if m.clearedangles {
+		edges = append(edges, campaign.EdgeAngles)
+	}
+	if m.clearedposts {
+		edges = append(edges, campaign.EdgePosts)
+	}
+	if m.clearedassets {
+		edges = append(edges, campaign.EdgeAssets)
+	}
+	if m.clearedcontent_drafts {
+		edges = append(edges, campaign.EdgeContentDrafts)
+	}
 	return edges
 }
 
 // EdgeCleared returns a boolean which indicates if the edge with the given name
 // was cleared in this mutation.
 func (m *CampaignMutation) EdgeCleared(name string) bool {
+	switch name {
+	case campaign.EdgeRelease:
+		return m.clearedrelease
+	case campaign.EdgeProductSurface:
+		return m.clearedproduct_surface
+	case campaign.EdgeAngles:
+		return m.clearedangles
+	case campaign.EdgePosts:
+		return m.clearedposts
+	case campaign.EdgeAssets:
+		return m.clearedassets
+	case campaign.EdgeContentDrafts:
+		return m.clearedcontent_drafts
+	}
 	return false
 }
 
 // ClearEdge clears the value of the edge with the given name. It returns an error
 // if that edge is not defined in the schema.
 func (m *CampaignMutation) ClearEdge(name string) error {
+	switch name {
+	case campaign.EdgeRelease:
+		m.ClearRelease()
+		return nil
+	case campaign.EdgeProductSurface:
+		m.ClearProductSurface()
+		return nil
+	}
 	return fmt.Errorf("unknown Campaign unique edge %s", name)
 }
 
 // ResetEdge resets all changes to the edge with the given name in this mutation.
 // It returns an error if the edge is not defined in the schema.
 func (m *CampaignMutation) ResetEdge(name string) error {
+	switch name {
+	case campaign.EdgeRelease:
+		m.ResetRelease()
+		return nil
+	case campaign.EdgeProductSurface:
+		m.ResetProductSurface()
+		return nil
+	case campaign.EdgeAngles:
+		m.ResetAngles()
+		return nil
+	case campaign.EdgePosts:
+		m.ResetPosts()
+		return nil
+	case campaign.EdgeAssets:
+		m.ResetAssets()
+		return nil
+	case campaign.EdgeContentDrafts:
+		m.ResetContentDrafts()
+		return nil
+	}
 	return fmt.Errorf("unknown Campaign edge %s", name)
 }
 
@@ -19031,8 +20113,6 @@ type CampaignAssetMutation struct {
 	typ             string
 	id              *string
 	organization_id *string
-	campaign_id     *string
-	asset_id        *string
 	kind            *string
 	caption         *string
 	plan_asset_key  *string
@@ -19041,6 +20121,10 @@ type CampaignAssetMutation struct {
 	addplan_version *int
 	created_at      *time.Time
 	clearedFields   map[string]struct{}
+	campaign        *string
+	clearedcampaign bool
+	asset           *string
+	clearedasset    bool
 	done            bool
 	oldValue        func(context.Context) (*CampaignAsset, error)
 	predicates      []predicate.CampaignAsset
@@ -19188,12 +20272,12 @@ func (m *CampaignAssetMutation) ResetOrganizationID() {
 
 // SetCampaignID sets the "campaign_id" field.
 func (m *CampaignAssetMutation) SetCampaignID(s string) {
-	m.campaign_id = &s
+	m.campaign = &s
 }
 
 // CampaignID returns the value of the "campaign_id" field in the mutation.
 func (m *CampaignAssetMutation) CampaignID() (r string, exists bool) {
-	v := m.campaign_id
+	v := m.campaign
 	if v == nil {
 		return
 	}
@@ -19219,17 +20303,17 @@ func (m *CampaignAssetMutation) OldCampaignID(ctx context.Context) (v string, er
 
 // ResetCampaignID resets all changes to the "campaign_id" field.
 func (m *CampaignAssetMutation) ResetCampaignID() {
-	m.campaign_id = nil
+	m.campaign = nil
 }
 
 // SetAssetID sets the "asset_id" field.
 func (m *CampaignAssetMutation) SetAssetID(s string) {
-	m.asset_id = &s
+	m.asset = &s
 }
 
 // AssetID returns the value of the "asset_id" field in the mutation.
 func (m *CampaignAssetMutation) AssetID() (r string, exists bool) {
-	v := m.asset_id
+	v := m.asset
 	if v == nil {
 		return
 	}
@@ -19255,7 +20339,7 @@ func (m *CampaignAssetMutation) OldAssetID(ctx context.Context) (v string, err e
 
 // ResetAssetID resets all changes to the "asset_id" field.
 func (m *CampaignAssetMutation) ResetAssetID() {
-	m.asset_id = nil
+	m.asset = nil
 }
 
 // SetKind sets the "kind" field.
@@ -19547,6 +20631,60 @@ func (m *CampaignAssetMutation) ResetCreatedAt() {
 	m.created_at = nil
 }
 
+// ClearCampaign clears the "campaign" edge to the Campaign entity.
+func (m *CampaignAssetMutation) ClearCampaign() {
+	m.clearedcampaign = true
+	m.clearedFields[campaignasset.FieldCampaignID] = struct{}{}
+}
+
+// CampaignCleared reports if the "campaign" edge to the Campaign entity was cleared.
+func (m *CampaignAssetMutation) CampaignCleared() bool {
+	return m.clearedcampaign
+}
+
+// CampaignIDs returns the "campaign" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// CampaignID instead. It exists only for internal usage by the builders.
+func (m *CampaignAssetMutation) CampaignIDs() (ids []string) {
+	if id := m.campaign; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetCampaign resets all changes to the "campaign" edge.
+func (m *CampaignAssetMutation) ResetCampaign() {
+	m.campaign = nil
+	m.clearedcampaign = false
+}
+
+// ClearAsset clears the "asset" edge to the Asset entity.
+func (m *CampaignAssetMutation) ClearAsset() {
+	m.clearedasset = true
+	m.clearedFields[campaignasset.FieldAssetID] = struct{}{}
+}
+
+// AssetCleared reports if the "asset" edge to the Asset entity was cleared.
+func (m *CampaignAssetMutation) AssetCleared() bool {
+	return m.clearedasset
+}
+
+// AssetIDs returns the "asset" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// AssetID instead. It exists only for internal usage by the builders.
+func (m *CampaignAssetMutation) AssetIDs() (ids []string) {
+	if id := m.asset; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetAsset resets all changes to the "asset" edge.
+func (m *CampaignAssetMutation) ResetAsset() {
+	m.asset = nil
+	m.clearedasset = false
+}
+
 // Where appends a list predicates to the CampaignAssetMutation builder.
 func (m *CampaignAssetMutation) Where(ps ...predicate.CampaignAsset) {
 	m.predicates = append(m.predicates, ps...)
@@ -19585,10 +20723,10 @@ func (m *CampaignAssetMutation) Fields() []string {
 	if m.organization_id != nil {
 		fields = append(fields, campaignasset.FieldOrganizationID)
 	}
-	if m.campaign_id != nil {
+	if m.campaign != nil {
 		fields = append(fields, campaignasset.FieldCampaignID)
 	}
-	if m.asset_id != nil {
+	if m.asset != nil {
 		fields = append(fields, campaignasset.FieldAssetID)
 	}
 	if m.kind != nil {
@@ -19858,19 +20996,35 @@ func (m *CampaignAssetMutation) ResetField(name string) error {
 
 // AddedEdges returns all edge names that were set/added in this mutation.
 func (m *CampaignAssetMutation) AddedEdges() []string {
-	edges := make([]string, 0, 0)
+	edges := make([]string, 0, 2)
+	if m.campaign != nil {
+		edges = append(edges, campaignasset.EdgeCampaign)
+	}
+	if m.asset != nil {
+		edges = append(edges, campaignasset.EdgeAsset)
+	}
 	return edges
 }
 
 // AddedIDs returns all IDs (to other nodes) that were added for the given edge
 // name in this mutation.
 func (m *CampaignAssetMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case campaignasset.EdgeCampaign:
+		if id := m.campaign; id != nil {
+			return []ent.Value{*id}
+		}
+	case campaignasset.EdgeAsset:
+		if id := m.asset; id != nil {
+			return []ent.Value{*id}
+		}
+	}
 	return nil
 }
 
 // RemovedEdges returns all edge names that were removed in this mutation.
 func (m *CampaignAssetMutation) RemovedEdges() []string {
-	edges := make([]string, 0, 0)
+	edges := make([]string, 0, 2)
 	return edges
 }
 
@@ -19882,25 +21036,53 @@ func (m *CampaignAssetMutation) RemovedIDs(name string) []ent.Value {
 
 // ClearedEdges returns all edge names that were cleared in this mutation.
 func (m *CampaignAssetMutation) ClearedEdges() []string {
-	edges := make([]string, 0, 0)
+	edges := make([]string, 0, 2)
+	if m.clearedcampaign {
+		edges = append(edges, campaignasset.EdgeCampaign)
+	}
+	if m.clearedasset {
+		edges = append(edges, campaignasset.EdgeAsset)
+	}
 	return edges
 }
 
 // EdgeCleared returns a boolean which indicates if the edge with the given name
 // was cleared in this mutation.
 func (m *CampaignAssetMutation) EdgeCleared(name string) bool {
+	switch name {
+	case campaignasset.EdgeCampaign:
+		return m.clearedcampaign
+	case campaignasset.EdgeAsset:
+		return m.clearedasset
+	}
 	return false
 }
 
 // ClearEdge clears the value of the edge with the given name. It returns an error
 // if that edge is not defined in the schema.
 func (m *CampaignAssetMutation) ClearEdge(name string) error {
+	switch name {
+	case campaignasset.EdgeCampaign:
+		m.ClearCampaign()
+		return nil
+	case campaignasset.EdgeAsset:
+		m.ClearAsset()
+		return nil
+	}
 	return fmt.Errorf("unknown CampaignAsset unique edge %s", name)
 }
 
 // ResetEdge resets all changes to the edge with the given name in this mutation.
 // It returns an error if the edge is not defined in the schema.
 func (m *CampaignAssetMutation) ResetEdge(name string) error {
+	switch name {
+	case campaignasset.EdgeCampaign:
+		m.ResetCampaign()
+		return nil
+	case campaignasset.EdgeAsset:
+		m.ResetAsset()
+		return nil
+	}
 	return fmt.Errorf("unknown CampaignAsset edge %s", name)
 }
 
@@ -21056,37 +22238,44 @@ func (m *CampaignPlanMutation) ResetEdge(name string) error {
 // CampaignPostMutation represents an operation that mutates the CampaignPost nodes in the graph.
 type CampaignPostMutation struct {
 	config
-	op                  Op
-	typ                 string
-	id                  *string
-	organization_id     *string
-	campaign_id         *string
-	angle_id            *string
-	channel             *string
-	copy                *string
-	call_to_action      *string
-	title               *string
-	phase               *string
-	plan_item_key       *string
-	spec_version        *int
-	addspec_version     *int
-	plan_version        *int
-	addplan_version     *int
-	claims              *[]map[string]interface{}
-	appendclaims        []map[string]interface{}
-	review_note         *string
-	approved_by_user_id *string
-	approved_at         *time.Time
-	status              *campaignpost.Status
-	scheduled_at        *time.Time
-	creative_variant_id *string
-	scheduled_post_id   *string
-	created_at          *time.Time
-	updated_at          *time.Time
-	clearedFields       map[string]struct{}
-	done                bool
-	oldValue            func(context.Context) (*CampaignPost, error)
-	predicates          []predicate.CampaignPost
+	op                      Op
+	typ                     string
+	id                      *string
+	organization_id         *string
+	channel                 *string
+	copy                    *string
+	call_to_action          *string
+	title                   *string
+	phase                   *string
+	plan_item_key           *string
+	spec_version            *int
+	addspec_version         *int
+	plan_version            *int
+	addplan_version         *int
+	claims                  *[]map[string]interface{}
+	appendclaims            []map[string]interface{}
+	review_note             *string
+	approved_by_user_id     *string
+	approved_at             *time.Time
+	status                  *campaignpost.Status
+	scheduled_at            *time.Time
+	created_at              *time.Time
+	updated_at              *time.Time
+	clearedFields           map[string]struct{}
+	campaign                *string
+	clearedcampaign         bool
+	angle                   *string
+	clearedangle            bool
+	creative_variant        *string
+	clearedcreative_variant bool
+	scheduled_post          *string
+	clearedscheduled_post   bool
+	content_drafts          map[string]struct{}
+	removedcontent_drafts   map[string]struct{}
+	clearedcontent_drafts   bool
+	done                    bool
+	oldValue                func(context.Context) (*CampaignPost, error)
+	predicates              []predicate.CampaignPost
 }
 
 var _ ent.Mutation = (*CampaignPostMutation)(nil)
@@ -21231,12 +22420,12 @@ func (m *CampaignPostMutation) ResetOrganizationID() {
 
 // SetCampaignID sets the "campaign_id" field.
 func (m *CampaignPostMutation) SetCampaignID(s string) {
-	m.campaign_id = &s
+	m.campaign = &s
 }
 
 // CampaignID returns the value of the "campaign_id" field in the mutation.
 func (m *CampaignPostMutation) CampaignID() (r string, exists bool) {
-	v := m.campaign_id
+	v := m.campaign
 	if v == nil {
 		return
 	}
@@ -21262,17 +22451,17 @@ func (m *CampaignPostMutation) OldCampaignID(ctx context.Context) (v string, err
 
 // ResetCampaignID resets all changes to the "campaign_id" field.
 func (m *CampaignPostMutation) ResetCampaignID() {
-	m.campaign_id = nil
+	m.campaign = nil
 }
 
 // SetAngleID sets the "angle_id" field.
 func (m *CampaignPostMutation) SetAngleID(s string) {
-	m.angle_id = &s
+	m.angle = &s
 }
 
 // AngleID returns the value of the "angle_id" field in the mutation.
 func (m *CampaignPostMutation) AngleID() (r string, exists bool) {
-	v := m.angle_id
+	v := m.angle
 	if v == nil {
 		return
 	}
@@ -21298,7 +22487,7 @@ func (m *CampaignPostMutation) OldAngleID(ctx context.Context) (v *string, err e
 
 // ClearAngleID clears the value of the "angle_id" field.
 func (m *CampaignPostMutation) ClearAngleID() {
-	m.angle_id = nil
+	m.angle = nil
 	m.clearedFields[campaignpost.FieldAngleID] = struct{}{}
 }
 
@@ -21310,7 +22499,7 @@ func (m *CampaignPostMutation) AngleIDCleared() bool {
 
 // ResetAngleID resets all changes to the "angle_id" field.
 func (m *CampaignPostMutation) ResetAngleID() {
-	m.angle_id = nil
+	m.angle = nil
 	delete(m.clearedFields, campaignpost.FieldAngleID)
 }
 
@@ -22007,12 +23196,12 @@ func (m *CampaignPostMutation) ResetScheduledAt() {
 
 // SetCreativeVariantID sets the "creative_variant_id" field.
 func (m *CampaignPostMutation) SetCreativeVariantID(s string) {
-	m.creative_variant_id = &s
+	m.creative_variant = &s
 }
 
 // CreativeVariantID returns the value of the "creative_variant_id" field in the mutation.
 func (m *CampaignPostMutation) CreativeVariantID() (r string, exists bool) {
-	v := m.creative_variant_id
+	v := m.creative_variant
 	if v == nil {
 		return
 	}
@@ -22038,7 +23227,7 @@ func (m *CampaignPostMutation) OldCreativeVariantID(ctx context.Context) (v *str
 
 // ClearCreativeVariantID clears the value of the "creative_variant_id" field.
 func (m *CampaignPostMutation) ClearCreativeVariantID() {
-	m.creative_variant_id = nil
+	m.creative_variant = nil
 	m.clearedFields[campaignpost.FieldCreativeVariantID] = struct{}{}
 }
 
@@ -22050,18 +23239,18 @@ func (m *CampaignPostMutation) CreativeVariantIDCleared() bool {
 
 // ResetCreativeVariantID resets all changes to the "creative_variant_id" field.
 func (m *CampaignPostMutation) ResetCreativeVariantID() {
-	m.creative_variant_id = nil
+	m.creative_variant = nil
 	delete(m.clearedFields, campaignpost.FieldCreativeVariantID)
 }
 
 // SetScheduledPostID sets the "scheduled_post_id" field.
 func (m *CampaignPostMutation) SetScheduledPostID(s string) {
-	m.scheduled_post_id = &s
+	m.scheduled_post = &s
 }
 
 // ScheduledPostID returns the value of the "scheduled_post_id" field in the mutation.
 func (m *CampaignPostMutation) ScheduledPostID() (r string, exists bool) {
-	v := m.scheduled_post_id
+	v := m.scheduled_post
 	if v == nil {
 		return
 	}
@@ -22087,7 +23276,7 @@ func (m *CampaignPostMutation) OldScheduledPostID(ctx context.Context) (v *strin
 
 // ClearScheduledPostID clears the value of the "scheduled_post_id" field.
 func (m *CampaignPostMutation) ClearScheduledPostID() {
-	m.scheduled_post_id = nil
+	m.scheduled_post = nil
 	m.clearedFields[campaignpost.FieldScheduledPostID] = struct{}{}
 }
 
@@ -22099,7 +23288,7 @@ func (m *CampaignPostMutation) ScheduledPostIDCleared() bool {
 
 // ResetScheduledPostID resets all changes to the "scheduled_post_id" field.
 func (m *CampaignPostMutation) ResetScheduledPostID() {
-	m.scheduled_post_id = nil
+	m.scheduled_post = nil
 	delete(m.clearedFields, campaignpost.FieldScheduledPostID)
 }
 
@@ -22175,6 +23364,168 @@ func (m *CampaignPostMutation) ResetUpdatedAt() {
 	m.updated_at = nil
 }
 
+// ClearCampaign clears the "campaign" edge to the Campaign entity.
+func (m *CampaignPostMutation) ClearCampaign() {
+	m.clearedcampaign = true
+	m.clearedFields[campaignpost.FieldCampaignID] = struct{}{}
+}
+
+// CampaignCleared reports if the "campaign" edge to the Campaign entity was cleared.
+func (m *CampaignPostMutation) CampaignCleared() bool {
+	return m.clearedcampaign
+}
+
+// CampaignIDs returns the "campaign" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// CampaignID instead. It exists only for internal usage by the builders.
+func (m *CampaignPostMutation) CampaignIDs() (ids []string) {
+	if id := m.campaign; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetCampaign resets all changes to the "campaign" edge.
+func (m *CampaignPostMutation) ResetCampaign() {
+	m.campaign = nil
+	m.clearedcampaign = false
+}
+
+// ClearAngle clears the "angle" edge to the ContentAngle entity.
+func (m *CampaignPostMutation) ClearAngle() {
+	m.clearedangle = true
+	m.clearedFields[campaignpost.FieldAngleID] = struct{}{}
+}
+
+// AngleCleared reports if the "angle" edge to the ContentAngle entity was cleared.
+func (m *CampaignPostMutation) AngleCleared() bool {
+	return m.AngleIDCleared() || m.clearedangle
+}
+
+// AngleIDs returns the "angle" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// AngleID instead. It exists only for internal usage by the builders.
+func (m *CampaignPostMutation) AngleIDs() (ids []string) {
+	if id := m.angle; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetAngle resets all changes to the "angle" edge.
+func (m *CampaignPostMutation) ResetAngle() {
+	m.angle = nil
+	m.clearedangle = false
+}
+
+// ClearCreativeVariant clears the "creative_variant" edge to the CreativeVariant entity.
+func (m *CampaignPostMutation) ClearCreativeVariant() {
+	m.clearedcreative_variant = true
+	m.clearedFields[campaignpost.FieldCreativeVariantID] = struct{}{}
+}
+
+// CreativeVariantCleared reports if the "creative_variant" edge to the CreativeVariant entity was cleared.
+func (m *CampaignPostMutation) CreativeVariantCleared() bool {
+	return m.CreativeVariantIDCleared() || m.clearedcreative_variant
+}
+
+// CreativeVariantIDs returns the "creative_variant" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// CreativeVariantID instead. It exists only for internal usage by the builders.
+func (m *CampaignPostMutation) CreativeVariantIDs() (ids []string) {
+	if id := m.creative_variant; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetCreativeVariant resets all changes to the "creative_variant" edge.
+func (m *CampaignPostMutation) ResetCreativeVariant() {
+	m.creative_variant = nil
+	m.clearedcreative_variant = false
+}
+
+// ClearScheduledPost clears the "scheduled_post" edge to the ScheduledPost entity.
+func (m *CampaignPostMutation) ClearScheduledPost() {
+	m.clearedscheduled_post = true
+	m.clearedFields[campaignpost.FieldScheduledPostID] = struct{}{}
+}
+
+// ScheduledPostCleared reports if the "scheduled_post" edge to the ScheduledPost entity was cleared.
+func (m *CampaignPostMutation) ScheduledPostCleared() bool {
+	return m.ScheduledPostIDCleared() || m.clearedscheduled_post
+}
+
+// ScheduledPostIDs returns the "scheduled_post" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// ScheduledPostID instead. It exists only for internal usage by the builders.
+func (m *CampaignPostMutation) ScheduledPostIDs() (ids []string) {
+	if id := m.scheduled_post; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetScheduledPost resets all changes to the "scheduled_post" edge.
+func (m *CampaignPostMutation) ResetScheduledPost() {
+	m.scheduled_post = nil
+	m.clearedscheduled_post = false
+}
+
+// AddContentDraftIDs adds the "content_drafts" edge to the ContentDraft entity by ids.
+func (m *CampaignPostMutation) AddContentDraftIDs(ids ...string) {
+	if m.content_drafts == nil {
+		m.content_drafts = make(map[string]struct{})
+	}
+	for i := range ids {
+		m.content_drafts[ids[i]] = struct{}{}
+	}
+}
+
+// ClearContentDrafts clears the "content_drafts" edge to the ContentDraft entity.
+func (m *CampaignPostMutation) ClearContentDrafts() {
+	m.clearedcontent_drafts = true
+}
+
+// ContentDraftsCleared reports if the "content_drafts" edge to the ContentDraft entity was cleared.
+func (m *CampaignPostMutation) ContentDraftsCleared() bool {
+	return m.clearedcontent_drafts
+}
+
+// RemoveContentDraftIDs removes the "content_drafts" edge to the ContentDraft entity by IDs.
+func (m *CampaignPostMutation) RemoveContentDraftIDs(ids ...string) {
+	if m.removedcontent_drafts == nil {
+		m.removedcontent_drafts = make(map[string]struct{})
+	}
+	for i := range ids {
+		delete(m.content_drafts, ids[i])
+		m.removedcontent_drafts[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedContentDrafts returns the removed IDs of the "content_drafts" edge to the ContentDraft entity.
+func (m *CampaignPostMutation) RemovedContentDraftsIDs() (ids []string) {
+	for id := range m.removedcontent_drafts {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ContentDraftsIDs returns the "content_drafts" edge IDs in the mutation.
+func (m *CampaignPostMutation) ContentDraftsIDs() (ids []string) {
+	for id := range m.content_drafts {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetContentDrafts resets all changes to the "content_drafts" edge.
+func (m *CampaignPostMutation) ResetContentDrafts() {
+	m.content_drafts = nil
+	m.clearedcontent_drafts = false
+	m.removedcontent_drafts = nil
+}
+
 // Where appends a list predicates to the CampaignPostMutation builder.
 func (m *CampaignPostMutation) Where(ps ...predicate.CampaignPost) {
 	m.predicates = append(m.predicates, ps...)
@@ -22213,10 +23564,10 @@ func (m *CampaignPostMutation) Fields() []string {
 	if m.organization_id != nil {
 		fields = append(fields, campaignpost.FieldOrganizationID)
 	}
-	if m.campaign_id != nil {
+	if m.campaign != nil {
 		fields = append(fields, campaignpost.FieldCampaignID)
 	}
-	if m.angle_id != nil {
+	if m.angle != nil {
 		fields = append(fields, campaignpost.FieldAngleID)
 	}
 	if m.channel != nil {
@@ -22261,10 +23612,10 @@ func (m *CampaignPostMutation) Fields() []string {
 	if m.scheduled_at != nil {
 		fields = append(fields, campaignpost.FieldScheduledAt)
 	}
-	if m.creative_variant_id != nil {
+	if m.creative_variant != nil {
 		fields = append(fields, campaignpost.FieldCreativeVariantID)
 	}
-	if m.scheduled_post_id != nil {
+	if m.scheduled_post != nil {
 		fields = append(fields, campaignpost.FieldScheduledPostID)
 	}
 	if m.created_at != nil {
@@ -22756,49 +24107,157 @@ func (m *CampaignPostMutation) ResetField(name string) error {
 
 // AddedEdges returns all edge names that were set/added in this mutation.
 func (m *CampaignPostMutation) AddedEdges() []string {
-	edges := make([]string, 0, 0)
+	edges := make([]string, 0, 5)
+	if m.campaign != nil {
+		edges = append(edges, campaignpost.EdgeCampaign)
+	}
+	if m.angle != nil {
+		edges = append(edges, campaignpost.EdgeAngle)
+	}
+	if m.creative_variant != nil {
+		edges = append(edges, campaignpost.EdgeCreativeVariant)
+	}
+	if m.scheduled_post != nil {
+		edges = append(edges, campaignpost.EdgeScheduledPost)
+	}
+	if m.content_drafts != nil {
+		edges = append(edges, campaignpost.EdgeContentDrafts)
+	}
 	return edges
 }
 
 // AddedIDs returns all IDs (to other nodes) that were added for the given edge
 // name in this mutation.
 func (m *CampaignPostMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case campaignpost.EdgeCampaign:
+		if id := m.campaign; id != nil {
+			return []ent.Value{*id}
+		}
+	case campaignpost.EdgeAngle:
+		if id := m.angle; id != nil {
+			return []ent.Value{*id}
+		}
+	case campaignpost.EdgeCreativeVariant:
+		if id := m.creative_variant; id != nil {
+			return []ent.Value{*id}
+		}
+	case campaignpost.EdgeScheduledPost:
+		if id := m.scheduled_post; id != nil {
+			return []ent.Value{*id}
+		}
+	case campaignpost.EdgeContentDrafts:
+		ids := make([]ent.Value, 0, len(m.content_drafts))
+		for id := range m.content_drafts {
+			ids = append(ids, id)
+		}
+		return ids
+	}
 	return nil
 }
 
 // RemovedEdges returns all edge names that were removed in this mutation.
 func (m *CampaignPostMutation) RemovedEdges() []string {
-	edges := make([]string, 0, 0)
+	edges := make([]string, 0, 5)
+	if m.removedcontent_drafts != nil {
+		edges = append(edges, campaignpost.EdgeContentDrafts)
+	}
 	return edges
 }
 
 // RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
 // the given name in this mutation.
 func (m *CampaignPostMutation) RemovedIDs(name string) []ent.Value {
+	switch name {
+	case campaignpost.EdgeContentDrafts:
+		ids := make([]ent.Value, 0, len(m.removedcontent_drafts))
+		for id := range m.removedcontent_drafts {
+			ids = append(ids, id)
+		}
+		return ids
+	}
 	return nil
 }
 
 // ClearedEdges returns all edge names that were cleared in this mutation.
 func (m *CampaignPostMutation) ClearedEdges() []string {
-	edges := make([]string, 0, 0)
+	edges := make([]string, 0, 5)
+	if m.clearedcampaign {
+		edges = append(edges, campaignpost.EdgeCampaign)
+	}
+	if m.clearedangle {
+		edges = append(edges, campaignpost.EdgeAngle)
+	}
+	if m.clearedcreative_variant {
+		edges = append(edges, campaignpost.EdgeCreativeVariant)
+	}
+	if m.clearedscheduled_post {
+		edges = append(edges, campaignpost.EdgeScheduledPost)
+	}
+	if m.clearedcontent_drafts {
+		edges = append(edges, campaignpost.EdgeContentDrafts)
+	}
 	return edges
 }
 
 // EdgeCleared returns a boolean which indicates if the edge with the given name
 // was cleared in this mutation.
 func (m *CampaignPostMutation) EdgeCleared(name string) bool {
+	switch name {
+	case campaignpost.EdgeCampaign:
+		return m.clearedcampaign
+	case campaignpost.EdgeAngle:
+		return m.clearedangle
+	case campaignpost.EdgeCreativeVariant:
+		return m.clearedcreative_variant
+	case campaignpost.EdgeScheduledPost:
+		return m.clearedscheduled_post
+	case campaignpost.EdgeContentDrafts:
+		return m.clearedcontent_drafts
+	}
 	return false
 }
 
 // ClearEdge clears the value of the edge with the given name. It returns an error
 // if that edge is not defined in the schema.
 func (m *CampaignPostMutation) ClearEdge(name string) error {
+	switch name {
+	case campaignpost.EdgeCampaign:
+		m.ClearCampaign()
+		return nil
+	case campaignpost.EdgeAngle:
+		m.ClearAngle()
+		return nil
+	case campaignpost.EdgeCreativeVariant:
+		m.ClearCreativeVariant()
+		return nil
+	case campaignpost.EdgeScheduledPost:
+		m.ClearScheduledPost()
+		return nil
+	}
 	return fmt.Errorf("unknown CampaignPost unique edge %s", name)
 }
 
 // ResetEdge resets all changes to the edge with the given name in this mutation.
 // It returns an error if the edge is not defined in the schema.
 func (m *CampaignPostMutation) ResetEdge(name string) error {
+	switch name {
+	case campaignpost.EdgeCampaign:
+		m.ResetCampaign()
+		return nil
+	case campaignpost.EdgeAngle:
+		m.ResetAngle()
+		return nil
+	case campaignpost.EdgeCreativeVariant:
+		m.ResetCreativeVariant()
+		return nil
+	case campaignpost.EdgeScheduledPost:
+		m.ResetScheduledPost()
+		return nil
+	case campaignpost.EdgeContentDrafts:
+		m.ResetContentDrafts()
+		return nil
+	}
 	return fmt.Errorf("unknown CampaignPost edge %s", name)
 }
 
@@ -24893,6 +26352,7 @@ type CaptureAttemptMutation struct {
 	started_at               *time.Time
 	completed_at             *time.Time
 	failure_code             *string
+	failure_stage            *captureattempt.FailureStage
 	attempt_number           *int
 	addattempt_number        *int
 	browser_session_id       *string
@@ -25487,6 +26947,55 @@ func (m *CaptureAttemptMutation) FailureCodeCleared() bool {
 func (m *CaptureAttemptMutation) ResetFailureCode() {
 	m.failure_code = nil
 	delete(m.clearedFields, captureattempt.FieldFailureCode)
+}
+
+// SetFailureStage sets the "failure_stage" field.
+func (m *CaptureAttemptMutation) SetFailureStage(cs captureattempt.FailureStage) {
+	m.failure_stage = &cs
+}
+
+// FailureStage returns the value of the "failure_stage" field in the mutation.
+func (m *CaptureAttemptMutation) FailureStage() (r captureattempt.FailureStage, exists bool) {
+	v := m.failure_stage
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldFailureStage returns the old "failure_stage" field's value of the CaptureAttempt entity.
+// If the CaptureAttempt object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *CaptureAttemptMutation) OldFailureStage(ctx context.Context) (v *captureattempt.FailureStage, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldFailureStage is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldFailureStage requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldFailureStage: %w", err)
+	}
+	return oldValue.FailureStage, nil
+}
+
+// ClearFailureStage clears the value of the "failure_stage" field.
+func (m *CaptureAttemptMutation) ClearFailureStage() {
+	m.failure_stage = nil
+	m.clearedFields[captureattempt.FieldFailureStage] = struct{}{}
+}
+
+// FailureStageCleared returns if the "failure_stage" field was cleared in this mutation.
+func (m *CaptureAttemptMutation) FailureStageCleared() bool {
+	_, ok := m.clearedFields[captureattempt.FieldFailureStage]
+	return ok
+}
+
+// ResetFailureStage resets all changes to the "failure_stage" field.
+func (m *CaptureAttemptMutation) ResetFailureStage() {
+	m.failure_stage = nil
+	delete(m.clearedFields, captureattempt.FieldFailureStage)
 }
 
 // SetAttemptNumber sets the "attempt_number" field.
@@ -26174,7 +27683,7 @@ func (m *CaptureAttemptMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *CaptureAttemptMutation) Fields() []string {
-	fields := make([]string, 0, 24)
+	fields := make([]string, 0, 25)
 	if m.organization_id != nil {
 		fields = append(fields, captureattempt.FieldOrganizationID)
 	}
@@ -26207,6 +27716,9 @@ func (m *CaptureAttemptMutation) Fields() []string {
 	}
 	if m.failure_code != nil {
 		fields = append(fields, captureattempt.FieldFailureCode)
+	}
+	if m.failure_stage != nil {
+		fields = append(fields, captureattempt.FieldFailureStage)
 	}
 	if m.attempt_number != nil {
 		fields = append(fields, captureattempt.FieldAttemptNumber)
@@ -26277,6 +27789,8 @@ func (m *CaptureAttemptMutation) Field(name string) (ent.Value, bool) {
 		return m.CompletedAt()
 	case captureattempt.FieldFailureCode:
 		return m.FailureCode()
+	case captureattempt.FieldFailureStage:
+		return m.FailureStage()
 	case captureattempt.FieldAttemptNumber:
 		return m.AttemptNumber()
 	case captureattempt.FieldBrowserSessionID:
@@ -26334,6 +27848,8 @@ func (m *CaptureAttemptMutation) OldField(ctx context.Context, name string) (ent
 		return m.OldCompletedAt(ctx)
 	case captureattempt.FieldFailureCode:
 		return m.OldFailureCode(ctx)
+	case captureattempt.FieldFailureStage:
+		return m.OldFailureStage(ctx)
 	case captureattempt.FieldAttemptNumber:
 		return m.OldAttemptNumber(ctx)
 	case captureattempt.FieldBrowserSessionID:
@@ -26445,6 +27961,13 @@ func (m *CaptureAttemptMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetFailureCode(v)
+		return nil
+	case captureattempt.FieldFailureStage:
+		v, ok := value.(captureattempt.FailureStage)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetFailureStage(v)
 		return nil
 	case captureattempt.FieldAttemptNumber:
 		v, ok := value.(int)
@@ -26630,6 +28153,9 @@ func (m *CaptureAttemptMutation) ClearedFields() []string {
 	if m.FieldCleared(captureattempt.FieldFailureCode) {
 		fields = append(fields, captureattempt.FieldFailureCode)
 	}
+	if m.FieldCleared(captureattempt.FieldFailureStage) {
+		fields = append(fields, captureattempt.FieldFailureStage)
+	}
 	if m.FieldCleared(captureattempt.FieldBrowserSessionID) {
 		fields = append(fields, captureattempt.FieldBrowserSessionID)
 	}
@@ -26676,6 +28202,9 @@ func (m *CaptureAttemptMutation) ClearField(name string) error {
 		return nil
 	case captureattempt.FieldFailureCode:
 		m.ClearFailureCode()
+		return nil
+	case captureattempt.FieldFailureStage:
+		m.ClearFailureStage()
 		return nil
 	case captureattempt.FieldBrowserSessionID:
 		m.ClearBrowserSessionID()
@@ -26738,6 +28267,9 @@ func (m *CaptureAttemptMutation) ResetField(name string) error {
 		return nil
 	case captureattempt.FieldFailureCode:
 		m.ResetFailureCode()
+		return nil
+	case captureattempt.FieldFailureStage:
+		m.ResetFailureStage()
 		return nil
 	case captureattempt.FieldAttemptNumber:
 		m.ResetAttemptNumber()
@@ -36803,7 +38335,6 @@ type ChannelConnectionMutation struct {
 	display_name           *string
 	handle                 *string
 	avatar_url             *string
-	social_set_id          *string
 	created_by_user_id     *string
 	created_at             *time.Time
 	updated_at             *time.Time
@@ -36811,6 +38342,8 @@ type ChannelConnectionMutation struct {
 	scheduled_posts        map[string]struct{}
 	removedscheduled_posts map[string]struct{}
 	clearedscheduled_posts bool
+	social_set             *string
+	clearedsocial_set      bool
 	done                   bool
 	oldValue               func(context.Context) (*ChannelConnection, error)
 	predicates             []predicate.ChannelConnection
@@ -37321,12 +38854,12 @@ func (m *ChannelConnectionMutation) ResetAvatarURL() {
 
 // SetSocialSetID sets the "social_set_id" field.
 func (m *ChannelConnectionMutation) SetSocialSetID(s string) {
-	m.social_set_id = &s
+	m.social_set = &s
 }
 
 // SocialSetID returns the value of the "social_set_id" field in the mutation.
 func (m *ChannelConnectionMutation) SocialSetID() (r string, exists bool) {
-	v := m.social_set_id
+	v := m.social_set
 	if v == nil {
 		return
 	}
@@ -37352,7 +38885,7 @@ func (m *ChannelConnectionMutation) OldSocialSetID(ctx context.Context) (v *stri
 
 // ClearSocialSetID clears the value of the "social_set_id" field.
 func (m *ChannelConnectionMutation) ClearSocialSetID() {
-	m.social_set_id = nil
+	m.social_set = nil
 	m.clearedFields[channelconnection.FieldSocialSetID] = struct{}{}
 }
 
@@ -37364,7 +38897,7 @@ func (m *ChannelConnectionMutation) SocialSetIDCleared() bool {
 
 // ResetSocialSetID resets all changes to the "social_set_id" field.
 func (m *ChannelConnectionMutation) ResetSocialSetID() {
-	m.social_set_id = nil
+	m.social_set = nil
 	delete(m.clearedFields, channelconnection.FieldSocialSetID)
 }
 
@@ -37530,6 +39063,33 @@ func (m *ChannelConnectionMutation) ResetScheduledPosts() {
 	m.removedscheduled_posts = nil
 }
 
+// ClearSocialSet clears the "social_set" edge to the SocialSet entity.
+func (m *ChannelConnectionMutation) ClearSocialSet() {
+	m.clearedsocial_set = true
+	m.clearedFields[channelconnection.FieldSocialSetID] = struct{}{}
+}
+
+// SocialSetCleared reports if the "social_set" edge to the SocialSet entity was cleared.
+func (m *ChannelConnectionMutation) SocialSetCleared() bool {
+	return m.SocialSetIDCleared() || m.clearedsocial_set
+}
+
+// SocialSetIDs returns the "social_set" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// SocialSetID instead. It exists only for internal usage by the builders.
+func (m *ChannelConnectionMutation) SocialSetIDs() (ids []string) {
+	if id := m.social_set; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetSocialSet resets all changes to the "social_set" edge.
+func (m *ChannelConnectionMutation) ResetSocialSet() {
+	m.social_set = nil
+	m.clearedsocial_set = false
+}
+
 // Where appends a list predicates to the ChannelConnectionMutation builder.
 func (m *ChannelConnectionMutation) Where(ps ...predicate.ChannelConnection) {
 	m.predicates = append(m.predicates, ps...)
@@ -37595,7 +39155,7 @@ func (m *ChannelConnectionMutation) Fields() []string {
 	if m.avatar_url != nil {
 		fields = append(fields, channelconnection.FieldAvatarURL)
 	}
-	if m.social_set_id != nil {
+	if m.social_set != nil {
 		fields = append(fields, channelconnection.FieldSocialSetID)
 	}
 	if m.created_by_user_id != nil {
@@ -37911,9 +39471,12 @@ func (m *ChannelConnectionMutation) ResetField(name string) error {
 
 // AddedEdges returns all edge names that were set/added in this mutation.
 func (m *ChannelConnectionMutation) AddedEdges() []string {
-	edges := make([]string, 0, 1)
+	edges := make([]string, 0, 2)
 	if m.scheduled_posts != nil {
 		edges = append(edges, channelconnection.EdgeScheduledPosts)
+	}
+	if m.social_set != nil {
+		edges = append(edges, channelconnection.EdgeSocialSet)
 	}
 	return edges
 }
@@ -37928,13 +39491,17 @@ func (m *ChannelConnectionMutation) AddedIDs(name string) []ent.Value {
 			ids = append(ids, id)
 		}
 		return ids
+	case channelconnection.EdgeSocialSet:
+		if id := m.social_set; id != nil {
+			return []ent.Value{*id}
+		}
 	}
 	return nil
 }
 
 // RemovedEdges returns all edge names that were removed in this mutation.
 func (m *ChannelConnectionMutation) RemovedEdges() []string {
-	edges := make([]string, 0, 1)
+	edges := make([]string, 0, 2)
 	if m.removedscheduled_posts != nil {
 		edges = append(edges, channelconnection.EdgeScheduledPosts)
 	}
@@ -37957,9 +39524,12 @@ func (m *ChannelConnectionMutation) RemovedIDs(name string) []ent.Value {
 
 // ClearedEdges returns all edge names that were cleared in this mutation.
 func (m *ChannelConnectionMutation) ClearedEdges() []string {
-	edges := make([]string, 0, 1)
+	edges := make([]string, 0, 2)
 	if m.clearedscheduled_posts {
 		edges = append(edges, channelconnection.EdgeScheduledPosts)
+	}
+	if m.clearedsocial_set {
+		edges = append(edges, channelconnection.EdgeSocialSet)
 	}
 	return edges
 }
@@ -37970,6 +39540,8 @@ func (m *ChannelConnectionMutation) EdgeCleared(name string) bool {
 	switch name {
 	case channelconnection.EdgeScheduledPosts:
 		return m.clearedscheduled_posts
+	case channelconnection.EdgeSocialSet:
+		return m.clearedsocial_set
 	}
 	return false
 }
@@ -37978,6 +39550,9 @@ func (m *ChannelConnectionMutation) EdgeCleared(name string) bool {
 // if that edge is not defined in the schema.
 func (m *ChannelConnectionMutation) ClearEdge(name string) error {
 	switch name {
+	case channelconnection.EdgeSocialSet:
+		m.ClearSocialSet()
+		return nil
 	}
 	return fmt.Errorf("unknown ChannelConnection unique edge %s", name)
 }
@@ -37988,6 +39563,9 @@ func (m *ChannelConnectionMutation) ResetEdge(name string) error {
 	switch name {
 	case channelconnection.EdgeScheduledPosts:
 		m.ResetScheduledPosts()
+		return nil
+	case channelconnection.EdgeSocialSet:
+		m.ResetSocialSet()
 		return nil
 	}
 	return fmt.Errorf("unknown ChannelConnection edge %s", name)
@@ -38652,24 +40230,26 @@ func (m *ClaimPathBindingMutation) ResetEdge(name string) error {
 // ClaimSupportMutation represents an operation that mutates the ClaimSupport nodes in the graph.
 type ClaimSupportMutation struct {
 	config
-	op                  Op
-	typ                 string
-	id                  *string
-	organization_id     *string
-	release_id          *string
-	claim_id            *string
-	claim_version_id    *string
-	support_set_id      *string
-	evidence_version_id *string
-	relation            *claimsupport.Relation
-	selector            *releasefacts.EvidenceSelector
-	selector_sha256     *string
-	exclusion_reason    *string
-	created_at          *time.Time
-	clearedFields       map[string]struct{}
-	done                bool
-	oldValue            func(context.Context) (*ClaimSupport, error)
-	predicates          []predicate.ClaimSupport
+	op                      Op
+	typ                     string
+	id                      *string
+	organization_id         *string
+	release_id              *string
+	claim_id                *string
+	claim_version_id        *string
+	relation                *claimsupport.Relation
+	selector                *releasefacts.EvidenceSelector
+	selector_sha256         *string
+	exclusion_reason        *string
+	created_at              *time.Time
+	clearedFields           map[string]struct{}
+	support_set             *string
+	clearedsupport_set      bool
+	evidence_version        *string
+	clearedevidence_version bool
+	done                    bool
+	oldValue                func(context.Context) (*ClaimSupport, error)
+	predicates              []predicate.ClaimSupport
 }
 
 var _ ent.Mutation = (*ClaimSupportMutation)(nil)
@@ -38922,12 +40502,12 @@ func (m *ClaimSupportMutation) ResetClaimVersionID() {
 
 // SetSupportSetID sets the "support_set_id" field.
 func (m *ClaimSupportMutation) SetSupportSetID(s string) {
-	m.support_set_id = &s
+	m.support_set = &s
 }
 
 // SupportSetID returns the value of the "support_set_id" field in the mutation.
 func (m *ClaimSupportMutation) SupportSetID() (r string, exists bool) {
-	v := m.support_set_id
+	v := m.support_set
 	if v == nil {
 		return
 	}
@@ -38953,17 +40533,17 @@ func (m *ClaimSupportMutation) OldSupportSetID(ctx context.Context) (v string, e
 
 // ResetSupportSetID resets all changes to the "support_set_id" field.
 func (m *ClaimSupportMutation) ResetSupportSetID() {
-	m.support_set_id = nil
+	m.support_set = nil
 }
 
 // SetEvidenceVersionID sets the "evidence_version_id" field.
 func (m *ClaimSupportMutation) SetEvidenceVersionID(s string) {
-	m.evidence_version_id = &s
+	m.evidence_version = &s
 }
 
 // EvidenceVersionID returns the value of the "evidence_version_id" field in the mutation.
 func (m *ClaimSupportMutation) EvidenceVersionID() (r string, exists bool) {
-	v := m.evidence_version_id
+	v := m.evidence_version
 	if v == nil {
 		return
 	}
@@ -38989,7 +40569,7 @@ func (m *ClaimSupportMutation) OldEvidenceVersionID(ctx context.Context) (v stri
 
 // ResetEvidenceVersionID resets all changes to the "evidence_version_id" field.
 func (m *ClaimSupportMutation) ResetEvidenceVersionID() {
-	m.evidence_version_id = nil
+	m.evidence_version = nil
 }
 
 // SetRelation sets the "relation" field.
@@ -39172,6 +40752,60 @@ func (m *ClaimSupportMutation) ResetCreatedAt() {
 	m.created_at = nil
 }
 
+// ClearSupportSet clears the "support_set" edge to the ClaimSupportSet entity.
+func (m *ClaimSupportMutation) ClearSupportSet() {
+	m.clearedsupport_set = true
+	m.clearedFields[claimsupport.FieldSupportSetID] = struct{}{}
+}
+
+// SupportSetCleared reports if the "support_set" edge to the ClaimSupportSet entity was cleared.
+func (m *ClaimSupportMutation) SupportSetCleared() bool {
+	return m.clearedsupport_set
+}
+
+// SupportSetIDs returns the "support_set" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// SupportSetID instead. It exists only for internal usage by the builders.
+func (m *ClaimSupportMutation) SupportSetIDs() (ids []string) {
+	if id := m.support_set; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetSupportSet resets all changes to the "support_set" edge.
+func (m *ClaimSupportMutation) ResetSupportSet() {
+	m.support_set = nil
+	m.clearedsupport_set = false
+}
+
+// ClearEvidenceVersion clears the "evidence_version" edge to the EvidenceVersion entity.
+func (m *ClaimSupportMutation) ClearEvidenceVersion() {
+	m.clearedevidence_version = true
+	m.clearedFields[claimsupport.FieldEvidenceVersionID] = struct{}{}
+}
+
+// EvidenceVersionCleared reports if the "evidence_version" edge to the EvidenceVersion entity was cleared.
+func (m *ClaimSupportMutation) EvidenceVersionCleared() bool {
+	return m.clearedevidence_version
+}
+
+// EvidenceVersionIDs returns the "evidence_version" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// EvidenceVersionID instead. It exists only for internal usage by the builders.
+func (m *ClaimSupportMutation) EvidenceVersionIDs() (ids []string) {
+	if id := m.evidence_version; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetEvidenceVersion resets all changes to the "evidence_version" edge.
+func (m *ClaimSupportMutation) ResetEvidenceVersion() {
+	m.evidence_version = nil
+	m.clearedevidence_version = false
+}
+
 // Where appends a list predicates to the ClaimSupportMutation builder.
 func (m *ClaimSupportMutation) Where(ps ...predicate.ClaimSupport) {
 	m.predicates = append(m.predicates, ps...)
@@ -39219,10 +40853,10 @@ func (m *ClaimSupportMutation) Fields() []string {
 	if m.claim_version_id != nil {
 		fields = append(fields, claimsupport.FieldClaimVersionID)
 	}
-	if m.support_set_id != nil {
+	if m.support_set != nil {
 		fields = append(fields, claimsupport.FieldSupportSetID)
 	}
-	if m.evidence_version_id != nil {
+	if m.evidence_version != nil {
 		fields = append(fields, claimsupport.FieldEvidenceVersionID)
 	}
 	if m.relation != nil {
@@ -39475,19 +41109,35 @@ func (m *ClaimSupportMutation) ResetField(name string) error {
 
 // AddedEdges returns all edge names that were set/added in this mutation.
 func (m *ClaimSupportMutation) AddedEdges() []string {
-	edges := make([]string, 0, 0)
+	edges := make([]string, 0, 2)
+	if m.support_set != nil {
+		edges = append(edges, claimsupport.EdgeSupportSet)
+	}
+	if m.evidence_version != nil {
+		edges = append(edges, claimsupport.EdgeEvidenceVersion)
+	}
 	return edges
 }
 
 // AddedIDs returns all IDs (to other nodes) that were added for the given edge
 // name in this mutation.
 func (m *ClaimSupportMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case claimsupport.EdgeSupportSet:
+		if id := m.support_set; id != nil {
+			return []ent.Value{*id}
+		}
+	case claimsupport.EdgeEvidenceVersion:
+		if id := m.evidence_version; id != nil {
+			return []ent.Value{*id}
+		}
+	}
 	return nil
 }
 
 // RemovedEdges returns all edge names that were removed in this mutation.
 func (m *ClaimSupportMutation) RemovedEdges() []string {
-	edges := make([]string, 0, 0)
+	edges := make([]string, 0, 2)
 	return edges
 }
 
@@ -39499,49 +41149,87 @@ func (m *ClaimSupportMutation) RemovedIDs(name string) []ent.Value {
 
 // ClearedEdges returns all edge names that were cleared in this mutation.
 func (m *ClaimSupportMutation) ClearedEdges() []string {
-	edges := make([]string, 0, 0)
+	edges := make([]string, 0, 2)
+	if m.clearedsupport_set {
+		edges = append(edges, claimsupport.EdgeSupportSet)
+	}
+	if m.clearedevidence_version {
+		edges = append(edges, claimsupport.EdgeEvidenceVersion)
+	}
 	return edges
 }
 
 // EdgeCleared returns a boolean which indicates if the edge with the given name
 // was cleared in this mutation.
 func (m *ClaimSupportMutation) EdgeCleared(name string) bool {
+	switch name {
+	case claimsupport.EdgeSupportSet:
+		return m.clearedsupport_set
+	case claimsupport.EdgeEvidenceVersion:
+		return m.clearedevidence_version
+	}
 	return false
 }
 
 // ClearEdge clears the value of the edge with the given name. It returns an error
 // if that edge is not defined in the schema.
 func (m *ClaimSupportMutation) ClearEdge(name string) error {
+	switch name {
+	case claimsupport.EdgeSupportSet:
+		m.ClearSupportSet()
+		return nil
+	case claimsupport.EdgeEvidenceVersion:
+		m.ClearEvidenceVersion()
+		return nil
+	}
 	return fmt.Errorf("unknown ClaimSupport unique edge %s", name)
 }
 
 // ResetEdge resets all changes to the edge with the given name in this mutation.
 // It returns an error if the edge is not defined in the schema.
 func (m *ClaimSupportMutation) ResetEdge(name string) error {
+	switch name {
+	case claimsupport.EdgeSupportSet:
+		m.ResetSupportSet()
+		return nil
+	case claimsupport.EdgeEvidenceVersion:
+		m.ResetEvidenceVersion()
+		return nil
+	}
 	return fmt.Errorf("unknown ClaimSupport edge %s", name)
 }
 
 // ClaimSupportSetMutation represents an operation that mutates the ClaimSupportSet nodes in the graph.
 type ClaimSupportSetMutation struct {
 	config
-	op                Op
-	typ               string
-	id                *string
-	organization_id   *string
-	release_id        *string
-	claim_id          *string
-	claim_version_id  *string
-	version           *int64
-	addversion        *int64
-	support_sha256    *string
-	source_pins       *[]releasefacts.SupportReference
-	appendsource_pins []releasefacts.SupportReference
-	author_id         *string
-	created_at        *time.Time
-	clearedFields     map[string]struct{}
-	done              bool
-	oldValue          func(context.Context) (*ClaimSupportSet, error)
-	predicates        []predicate.ClaimSupportSet
+	op                         Op
+	typ                        string
+	id                         *string
+	organization_id            *string
+	release_id                 *string
+	claim_id                   *string
+	version                    *int64
+	addversion                 *int64
+	support_sha256             *string
+	source_pins                *[]releasefacts.SupportReference
+	appendsource_pins          []releasefacts.SupportReference
+	author_id                  *string
+	created_at                 *time.Time
+	clearedFields              map[string]struct{}
+	claim_version              *string
+	clearedclaim_version       bool
+	supports                   map[string]struct{}
+	removedsupports            map[string]struct{}
+	clearedsupports            bool
+	verifications              map[string]struct{}
+	removedverifications       map[string]struct{}
+	clearedverifications       bool
+	kit_artifact_claims        map[string]struct{}
+	removedkit_artifact_claims map[string]struct{}
+	clearedkit_artifact_claims bool
+	done                       bool
+	oldValue                   func(context.Context) (*ClaimSupportSet, error)
+	predicates                 []predicate.ClaimSupportSet
 }
 
 var _ ent.Mutation = (*ClaimSupportSetMutation)(nil)
@@ -39758,12 +41446,12 @@ func (m *ClaimSupportSetMutation) ResetClaimID() {
 
 // SetClaimVersionID sets the "claim_version_id" field.
 func (m *ClaimSupportSetMutation) SetClaimVersionID(s string) {
-	m.claim_version_id = &s
+	m.claim_version = &s
 }
 
 // ClaimVersionID returns the value of the "claim_version_id" field in the mutation.
 func (m *ClaimSupportSetMutation) ClaimVersionID() (r string, exists bool) {
-	v := m.claim_version_id
+	v := m.claim_version
 	if v == nil {
 		return
 	}
@@ -39789,7 +41477,7 @@ func (m *ClaimSupportSetMutation) OldClaimVersionID(ctx context.Context) (v stri
 
 // ResetClaimVersionID resets all changes to the "claim_version_id" field.
 func (m *ClaimSupportSetMutation) ResetClaimVersionID() {
-	m.claim_version_id = nil
+	m.claim_version = nil
 }
 
 // SetVersion sets the "version" field.
@@ -40007,6 +41695,195 @@ func (m *ClaimSupportSetMutation) ResetCreatedAt() {
 	m.created_at = nil
 }
 
+// ClearClaimVersion clears the "claim_version" edge to the ReleaseClaimVersion entity.
+func (m *ClaimSupportSetMutation) ClearClaimVersion() {
+	m.clearedclaim_version = true
+	m.clearedFields[claimsupportset.FieldClaimVersionID] = struct{}{}
+}
+
+// ClaimVersionCleared reports if the "claim_version" edge to the ReleaseClaimVersion entity was cleared.
+func (m *ClaimSupportSetMutation) ClaimVersionCleared() bool {
+	return m.clearedclaim_version
+}
+
+// ClaimVersionIDs returns the "claim_version" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// ClaimVersionID instead. It exists only for internal usage by the builders.
+func (m *ClaimSupportSetMutation) ClaimVersionIDs() (ids []string) {
+	if id := m.claim_version; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetClaimVersion resets all changes to the "claim_version" edge.
+func (m *ClaimSupportSetMutation) ResetClaimVersion() {
+	m.claim_version = nil
+	m.clearedclaim_version = false
+}
+
+// AddSupportIDs adds the "supports" edge to the ClaimSupport entity by ids.
+func (m *ClaimSupportSetMutation) AddSupportIDs(ids ...string) {
+	if m.supports == nil {
+		m.supports = make(map[string]struct{})
+	}
+	for i := range ids {
+		m.supports[ids[i]] = struct{}{}
+	}
+}
+
+// ClearSupports clears the "supports" edge to the ClaimSupport entity.
+func (m *ClaimSupportSetMutation) ClearSupports() {
+	m.clearedsupports = true
+}
+
+// SupportsCleared reports if the "supports" edge to the ClaimSupport entity was cleared.
+func (m *ClaimSupportSetMutation) SupportsCleared() bool {
+	return m.clearedsupports
+}
+
+// RemoveSupportIDs removes the "supports" edge to the ClaimSupport entity by IDs.
+func (m *ClaimSupportSetMutation) RemoveSupportIDs(ids ...string) {
+	if m.removedsupports == nil {
+		m.removedsupports = make(map[string]struct{})
+	}
+	for i := range ids {
+		delete(m.supports, ids[i])
+		m.removedsupports[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedSupports returns the removed IDs of the "supports" edge to the ClaimSupport entity.
+func (m *ClaimSupportSetMutation) RemovedSupportsIDs() (ids []string) {
+	for id := range m.removedsupports {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// SupportsIDs returns the "supports" edge IDs in the mutation.
+func (m *ClaimSupportSetMutation) SupportsIDs() (ids []string) {
+	for id := range m.supports {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetSupports resets all changes to the "supports" edge.
+func (m *ClaimSupportSetMutation) ResetSupports() {
+	m.supports = nil
+	m.clearedsupports = false
+	m.removedsupports = nil
+}
+
+// AddVerificationIDs adds the "verifications" edge to the ClaimVerification entity by ids.
+func (m *ClaimSupportSetMutation) AddVerificationIDs(ids ...string) {
+	if m.verifications == nil {
+		m.verifications = make(map[string]struct{})
+	}
+	for i := range ids {
+		m.verifications[ids[i]] = struct{}{}
+	}
+}
+
+// ClearVerifications clears the "verifications" edge to the ClaimVerification entity.
+func (m *ClaimSupportSetMutation) ClearVerifications() {
+	m.clearedverifications = true
+}
+
+// VerificationsCleared reports if the "verifications" edge to the ClaimVerification entity was cleared.
+func (m *ClaimSupportSetMutation) VerificationsCleared() bool {
+	return m.clearedverifications
+}
+
+// RemoveVerificationIDs removes the "verifications" edge to the ClaimVerification entity by IDs.
+func (m *ClaimSupportSetMutation) RemoveVerificationIDs(ids ...string) {
+	if m.removedverifications == nil {
+		m.removedverifications = make(map[string]struct{})
+	}
+	for i := range ids {
+		delete(m.verifications, ids[i])
+		m.removedverifications[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedVerifications returns the removed IDs of the "verifications" edge to the ClaimVerification entity.
+func (m *ClaimSupportSetMutation) RemovedVerificationsIDs() (ids []string) {
+	for id := range m.removedverifications {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// VerificationsIDs returns the "verifications" edge IDs in the mutation.
+func (m *ClaimSupportSetMutation) VerificationsIDs() (ids []string) {
+	for id := range m.verifications {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetVerifications resets all changes to the "verifications" edge.
+func (m *ClaimSupportSetMutation) ResetVerifications() {
+	m.verifications = nil
+	m.clearedverifications = false
+	m.removedverifications = nil
+}
+
+// AddKitArtifactClaimIDs adds the "kit_artifact_claims" edge to the KitArtifactClaim entity by ids.
+func (m *ClaimSupportSetMutation) AddKitArtifactClaimIDs(ids ...string) {
+	if m.kit_artifact_claims == nil {
+		m.kit_artifact_claims = make(map[string]struct{})
+	}
+	for i := range ids {
+		m.kit_artifact_claims[ids[i]] = struct{}{}
+	}
+}
+
+// ClearKitArtifactClaims clears the "kit_artifact_claims" edge to the KitArtifactClaim entity.
+func (m *ClaimSupportSetMutation) ClearKitArtifactClaims() {
+	m.clearedkit_artifact_claims = true
+}
+
+// KitArtifactClaimsCleared reports if the "kit_artifact_claims" edge to the KitArtifactClaim entity was cleared.
+func (m *ClaimSupportSetMutation) KitArtifactClaimsCleared() bool {
+	return m.clearedkit_artifact_claims
+}
+
+// RemoveKitArtifactClaimIDs removes the "kit_artifact_claims" edge to the KitArtifactClaim entity by IDs.
+func (m *ClaimSupportSetMutation) RemoveKitArtifactClaimIDs(ids ...string) {
+	if m.removedkit_artifact_claims == nil {
+		m.removedkit_artifact_claims = make(map[string]struct{})
+	}
+	for i := range ids {
+		delete(m.kit_artifact_claims, ids[i])
+		m.removedkit_artifact_claims[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedKitArtifactClaims returns the removed IDs of the "kit_artifact_claims" edge to the KitArtifactClaim entity.
+func (m *ClaimSupportSetMutation) RemovedKitArtifactClaimsIDs() (ids []string) {
+	for id := range m.removedkit_artifact_claims {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// KitArtifactClaimsIDs returns the "kit_artifact_claims" edge IDs in the mutation.
+func (m *ClaimSupportSetMutation) KitArtifactClaimsIDs() (ids []string) {
+	for id := range m.kit_artifact_claims {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetKitArtifactClaims resets all changes to the "kit_artifact_claims" edge.
+func (m *ClaimSupportSetMutation) ResetKitArtifactClaims() {
+	m.kit_artifact_claims = nil
+	m.clearedkit_artifact_claims = false
+	m.removedkit_artifact_claims = nil
+}
+
 // Where appends a list predicates to the ClaimSupportSetMutation builder.
 func (m *ClaimSupportSetMutation) Where(ps ...predicate.ClaimSupportSet) {
 	m.predicates = append(m.predicates, ps...)
@@ -40051,7 +41928,7 @@ func (m *ClaimSupportSetMutation) Fields() []string {
 	if m.claim_id != nil {
 		fields = append(fields, claimsupportset.FieldClaimID)
 	}
-	if m.claim_version_id != nil {
+	if m.claim_version != nil {
 		fields = append(fields, claimsupportset.FieldClaimVersionID)
 	}
 	if m.version != nil {
@@ -40291,75 +42168,186 @@ func (m *ClaimSupportSetMutation) ResetField(name string) error {
 
 // AddedEdges returns all edge names that were set/added in this mutation.
 func (m *ClaimSupportSetMutation) AddedEdges() []string {
-	edges := make([]string, 0, 0)
+	edges := make([]string, 0, 4)
+	if m.claim_version != nil {
+		edges = append(edges, claimsupportset.EdgeClaimVersion)
+	}
+	if m.supports != nil {
+		edges = append(edges, claimsupportset.EdgeSupports)
+	}
+	if m.verifications != nil {
+		edges = append(edges, claimsupportset.EdgeVerifications)
+	}
+	if m.kit_artifact_claims != nil {
+		edges = append(edges, claimsupportset.EdgeKitArtifactClaims)
+	}
 	return edges
 }
 
 // AddedIDs returns all IDs (to other nodes) that were added for the given edge
 // name in this mutation.
 func (m *ClaimSupportSetMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case claimsupportset.EdgeClaimVersion:
+		if id := m.claim_version; id != nil {
+			return []ent.Value{*id}
+		}
+	case claimsupportset.EdgeSupports:
+		ids := make([]ent.Value, 0, len(m.supports))
+		for id := range m.supports {
+			ids = append(ids, id)
+		}
+		return ids
+	case claimsupportset.EdgeVerifications:
+		ids := make([]ent.Value, 0, len(m.verifications))
+		for id := range m.verifications {
+			ids = append(ids, id)
+		}
+		return ids
+	case claimsupportset.EdgeKitArtifactClaims:
+		ids := make([]ent.Value, 0, len(m.kit_artifact_claims))
+		for id := range m.kit_artifact_claims {
+			ids = append(ids, id)
+		}
+		return ids
+	}
 	return nil
 }
 
 // RemovedEdges returns all edge names that were removed in this mutation.
 func (m *ClaimSupportSetMutation) RemovedEdges() []string {
-	edges := make([]string, 0, 0)
+	edges := make([]string, 0, 4)
+	if m.removedsupports != nil {
+		edges = append(edges, claimsupportset.EdgeSupports)
+	}
+	if m.removedverifications != nil {
+		edges = append(edges, claimsupportset.EdgeVerifications)
+	}
+	if m.removedkit_artifact_claims != nil {
+		edges = append(edges, claimsupportset.EdgeKitArtifactClaims)
+	}
 	return edges
 }
 
 // RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
 // the given name in this mutation.
 func (m *ClaimSupportSetMutation) RemovedIDs(name string) []ent.Value {
+	switch name {
+	case claimsupportset.EdgeSupports:
+		ids := make([]ent.Value, 0, len(m.removedsupports))
+		for id := range m.removedsupports {
+			ids = append(ids, id)
+		}
+		return ids
+	case claimsupportset.EdgeVerifications:
+		ids := make([]ent.Value, 0, len(m.removedverifications))
+		for id := range m.removedverifications {
+			ids = append(ids, id)
+		}
+		return ids
+	case claimsupportset.EdgeKitArtifactClaims:
+		ids := make([]ent.Value, 0, len(m.removedkit_artifact_claims))
+		for id := range m.removedkit_artifact_claims {
+			ids = append(ids, id)
+		}
+		return ids
+	}
 	return nil
 }
 
 // ClearedEdges returns all edge names that were cleared in this mutation.
 func (m *ClaimSupportSetMutation) ClearedEdges() []string {
-	edges := make([]string, 0, 0)
+	edges := make([]string, 0, 4)
+	if m.clearedclaim_version {
+		edges = append(edges, claimsupportset.EdgeClaimVersion)
+	}
+	if m.clearedsupports {
+		edges = append(edges, claimsupportset.EdgeSupports)
+	}
+	if m.clearedverifications {
+		edges = append(edges, claimsupportset.EdgeVerifications)
+	}
+	if m.clearedkit_artifact_claims {
+		edges = append(edges, claimsupportset.EdgeKitArtifactClaims)
+	}
 	return edges
 }
 
 // EdgeCleared returns a boolean which indicates if the edge with the given name
 // was cleared in this mutation.
 func (m *ClaimSupportSetMutation) EdgeCleared(name string) bool {
+	switch name {
+	case claimsupportset.EdgeClaimVersion:
+		return m.clearedclaim_version
+	case claimsupportset.EdgeSupports:
+		return m.clearedsupports
+	case claimsupportset.EdgeVerifications:
+		return m.clearedverifications
+	case claimsupportset.EdgeKitArtifactClaims:
+		return m.clearedkit_artifact_claims
+	}
 	return false
 }
 
 // ClearEdge clears the value of the edge with the given name. It returns an error
 // if that edge is not defined in the schema.
 func (m *ClaimSupportSetMutation) ClearEdge(name string) error {
+	switch name {
+	case claimsupportset.EdgeClaimVersion:
+		m.ClearClaimVersion()
+		return nil
+	}
 	return fmt.Errorf("unknown ClaimSupportSet unique edge %s", name)
 }
 
 // ResetEdge resets all changes to the edge with the given name in this mutation.
 // It returns an error if the edge is not defined in the schema.
 func (m *ClaimSupportSetMutation) ResetEdge(name string) error {
+	switch name {
+	case claimsupportset.EdgeClaimVersion:
+		m.ResetClaimVersion()
+		return nil
+	case claimsupportset.EdgeSupports:
+		m.ResetSupports()
+		return nil
+	case claimsupportset.EdgeVerifications:
+		m.ResetVerifications()
+		return nil
+	case claimsupportset.EdgeKitArtifactClaims:
+		m.ResetKitArtifactClaims()
+		return nil
+	}
 	return fmt.Errorf("unknown ClaimSupportSet edge %s", name)
 }
 
 // ClaimVerificationMutation represents an operation that mutates the ClaimVerification nodes in the graph.
 type ClaimVerificationMutation struct {
 	config
-	op               Op
-	typ              string
-	id               *string
-	organization_id  *string
-	release_id       *string
-	claim_id         *string
-	claim_version_id *string
-	support_set_id   *string
-	support_sha256   *string
-	claim_sha256     *string
-	decision         *claimverification.Decision
-	human_user_id    *string
-	session_id       *string
-	reason           *string
-	supersedes_id    *string
-	created_at       *time.Time
-	clearedFields    map[string]struct{}
-	done             bool
-	oldValue         func(context.Context) (*ClaimVerification, error)
-	predicates       []predicate.ClaimVerification
+	op                         Op
+	typ                        string
+	id                         *string
+	organization_id            *string
+	release_id                 *string
+	claim_id                   *string
+	support_sha256             *string
+	claim_sha256               *string
+	decision                   *claimverification.Decision
+	human_user_id              *string
+	session_id                 *string
+	reason                     *string
+	supersedes_id              *string
+	created_at                 *time.Time
+	clearedFields              map[string]struct{}
+	claim_version              *string
+	clearedclaim_version       bool
+	support_set                *string
+	clearedsupport_set         bool
+	kit_artifact_claims        map[string]struct{}
+	removedkit_artifact_claims map[string]struct{}
+	clearedkit_artifact_claims bool
+	done                       bool
+	oldValue                   func(context.Context) (*ClaimVerification, error)
+	predicates                 []predicate.ClaimVerification
 }
 
 var _ ent.Mutation = (*ClaimVerificationMutation)(nil)
@@ -40576,12 +42564,12 @@ func (m *ClaimVerificationMutation) ResetClaimID() {
 
 // SetClaimVersionID sets the "claim_version_id" field.
 func (m *ClaimVerificationMutation) SetClaimVersionID(s string) {
-	m.claim_version_id = &s
+	m.claim_version = &s
 }
 
 // ClaimVersionID returns the value of the "claim_version_id" field in the mutation.
 func (m *ClaimVerificationMutation) ClaimVersionID() (r string, exists bool) {
-	v := m.claim_version_id
+	v := m.claim_version
 	if v == nil {
 		return
 	}
@@ -40607,17 +42595,17 @@ func (m *ClaimVerificationMutation) OldClaimVersionID(ctx context.Context) (v st
 
 // ResetClaimVersionID resets all changes to the "claim_version_id" field.
 func (m *ClaimVerificationMutation) ResetClaimVersionID() {
-	m.claim_version_id = nil
+	m.claim_version = nil
 }
 
 // SetSupportSetID sets the "support_set_id" field.
 func (m *ClaimVerificationMutation) SetSupportSetID(s string) {
-	m.support_set_id = &s
+	m.support_set = &s
 }
 
 // SupportSetID returns the value of the "support_set_id" field in the mutation.
 func (m *ClaimVerificationMutation) SupportSetID() (r string, exists bool) {
-	v := m.support_set_id
+	v := m.support_set
 	if v == nil {
 		return
 	}
@@ -40643,7 +42631,7 @@ func (m *ClaimVerificationMutation) OldSupportSetID(ctx context.Context) (v stri
 
 // ResetSupportSetID resets all changes to the "support_set_id" field.
 func (m *ClaimVerificationMutation) ResetSupportSetID() {
-	m.support_set_id = nil
+	m.support_set = nil
 }
 
 // SetSupportSha256 sets the "support_sha256" field.
@@ -40947,6 +42935,114 @@ func (m *ClaimVerificationMutation) ResetCreatedAt() {
 	m.created_at = nil
 }
 
+// ClearClaimVersion clears the "claim_version" edge to the ReleaseClaimVersion entity.
+func (m *ClaimVerificationMutation) ClearClaimVersion() {
+	m.clearedclaim_version = true
+	m.clearedFields[claimverification.FieldClaimVersionID] = struct{}{}
+}
+
+// ClaimVersionCleared reports if the "claim_version" edge to the ReleaseClaimVersion entity was cleared.
+func (m *ClaimVerificationMutation) ClaimVersionCleared() bool {
+	return m.clearedclaim_version
+}
+
+// ClaimVersionIDs returns the "claim_version" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// ClaimVersionID instead. It exists only for internal usage by the builders.
+func (m *ClaimVerificationMutation) ClaimVersionIDs() (ids []string) {
+	if id := m.claim_version; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetClaimVersion resets all changes to the "claim_version" edge.
+func (m *ClaimVerificationMutation) ResetClaimVersion() {
+	m.claim_version = nil
+	m.clearedclaim_version = false
+}
+
+// ClearSupportSet clears the "support_set" edge to the ClaimSupportSet entity.
+func (m *ClaimVerificationMutation) ClearSupportSet() {
+	m.clearedsupport_set = true
+	m.clearedFields[claimverification.FieldSupportSetID] = struct{}{}
+}
+
+// SupportSetCleared reports if the "support_set" edge to the ClaimSupportSet entity was cleared.
+func (m *ClaimVerificationMutation) SupportSetCleared() bool {
+	return m.clearedsupport_set
+}
+
+// SupportSetIDs returns the "support_set" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// SupportSetID instead. It exists only for internal usage by the builders.
+func (m *ClaimVerificationMutation) SupportSetIDs() (ids []string) {
+	if id := m.support_set; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetSupportSet resets all changes to the "support_set" edge.
+func (m *ClaimVerificationMutation) ResetSupportSet() {
+	m.support_set = nil
+	m.clearedsupport_set = false
+}
+
+// AddKitArtifactClaimIDs adds the "kit_artifact_claims" edge to the KitArtifactClaim entity by ids.
+func (m *ClaimVerificationMutation) AddKitArtifactClaimIDs(ids ...string) {
+	if m.kit_artifact_claims == nil {
+		m.kit_artifact_claims = make(map[string]struct{})
+	}
+	for i := range ids {
+		m.kit_artifact_claims[ids[i]] = struct{}{}
+	}
+}
+
+// ClearKitArtifactClaims clears the "kit_artifact_claims" edge to the KitArtifactClaim entity.
+func (m *ClaimVerificationMutation) ClearKitArtifactClaims() {
+	m.clearedkit_artifact_claims = true
+}
+
+// KitArtifactClaimsCleared reports if the "kit_artifact_claims" edge to the KitArtifactClaim entity was cleared.
+func (m *ClaimVerificationMutation) KitArtifactClaimsCleared() bool {
+	return m.clearedkit_artifact_claims
+}
+
+// RemoveKitArtifactClaimIDs removes the "kit_artifact_claims" edge to the KitArtifactClaim entity by IDs.
+func (m *ClaimVerificationMutation) RemoveKitArtifactClaimIDs(ids ...string) {
+	if m.removedkit_artifact_claims == nil {
+		m.removedkit_artifact_claims = make(map[string]struct{})
+	}
+	for i := range ids {
+		delete(m.kit_artifact_claims, ids[i])
+		m.removedkit_artifact_claims[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedKitArtifactClaims returns the removed IDs of the "kit_artifact_claims" edge to the KitArtifactClaim entity.
+func (m *ClaimVerificationMutation) RemovedKitArtifactClaimsIDs() (ids []string) {
+	for id := range m.removedkit_artifact_claims {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// KitArtifactClaimsIDs returns the "kit_artifact_claims" edge IDs in the mutation.
+func (m *ClaimVerificationMutation) KitArtifactClaimsIDs() (ids []string) {
+	for id := range m.kit_artifact_claims {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetKitArtifactClaims resets all changes to the "kit_artifact_claims" edge.
+func (m *ClaimVerificationMutation) ResetKitArtifactClaims() {
+	m.kit_artifact_claims = nil
+	m.clearedkit_artifact_claims = false
+	m.removedkit_artifact_claims = nil
+}
+
 // Where appends a list predicates to the ClaimVerificationMutation builder.
 func (m *ClaimVerificationMutation) Where(ps ...predicate.ClaimVerification) {
 	m.predicates = append(m.predicates, ps...)
@@ -40991,10 +43087,10 @@ func (m *ClaimVerificationMutation) Fields() []string {
 	if m.claim_id != nil {
 		fields = append(fields, claimverification.FieldClaimID)
 	}
-	if m.claim_version_id != nil {
+	if m.claim_version != nil {
 		fields = append(fields, claimverification.FieldClaimVersionID)
 	}
-	if m.support_set_id != nil {
+	if m.support_set != nil {
 		fields = append(fields, claimverification.FieldSupportSetID)
 	}
 	if m.support_sha256 != nil {
@@ -41293,49 +43389,121 @@ func (m *ClaimVerificationMutation) ResetField(name string) error {
 
 // AddedEdges returns all edge names that were set/added in this mutation.
 func (m *ClaimVerificationMutation) AddedEdges() []string {
-	edges := make([]string, 0, 0)
+	edges := make([]string, 0, 3)
+	if m.claim_version != nil {
+		edges = append(edges, claimverification.EdgeClaimVersion)
+	}
+	if m.support_set != nil {
+		edges = append(edges, claimverification.EdgeSupportSet)
+	}
+	if m.kit_artifact_claims != nil {
+		edges = append(edges, claimverification.EdgeKitArtifactClaims)
+	}
 	return edges
 }
 
 // AddedIDs returns all IDs (to other nodes) that were added for the given edge
 // name in this mutation.
 func (m *ClaimVerificationMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case claimverification.EdgeClaimVersion:
+		if id := m.claim_version; id != nil {
+			return []ent.Value{*id}
+		}
+	case claimverification.EdgeSupportSet:
+		if id := m.support_set; id != nil {
+			return []ent.Value{*id}
+		}
+	case claimverification.EdgeKitArtifactClaims:
+		ids := make([]ent.Value, 0, len(m.kit_artifact_claims))
+		for id := range m.kit_artifact_claims {
+			ids = append(ids, id)
+		}
+		return ids
+	}
 	return nil
 }
 
 // RemovedEdges returns all edge names that were removed in this mutation.
 func (m *ClaimVerificationMutation) RemovedEdges() []string {
-	edges := make([]string, 0, 0)
+	edges := make([]string, 0, 3)
+	if m.removedkit_artifact_claims != nil {
+		edges = append(edges, claimverification.EdgeKitArtifactClaims)
+	}
 	return edges
 }
 
 // RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
 // the given name in this mutation.
 func (m *ClaimVerificationMutation) RemovedIDs(name string) []ent.Value {
+	switch name {
+	case claimverification.EdgeKitArtifactClaims:
+		ids := make([]ent.Value, 0, len(m.removedkit_artifact_claims))
+		for id := range m.removedkit_artifact_claims {
+			ids = append(ids, id)
+		}
+		return ids
+	}
 	return nil
 }
 
 // ClearedEdges returns all edge names that were cleared in this mutation.
 func (m *ClaimVerificationMutation) ClearedEdges() []string {
-	edges := make([]string, 0, 0)
+	edges := make([]string, 0, 3)
+	if m.clearedclaim_version {
+		edges = append(edges, claimverification.EdgeClaimVersion)
+	}
+	if m.clearedsupport_set {
+		edges = append(edges, claimverification.EdgeSupportSet)
+	}
+	if m.clearedkit_artifact_claims {
+		edges = append(edges, claimverification.EdgeKitArtifactClaims)
+	}
 	return edges
 }
 
 // EdgeCleared returns a boolean which indicates if the edge with the given name
 // was cleared in this mutation.
 func (m *ClaimVerificationMutation) EdgeCleared(name string) bool {
+	switch name {
+	case claimverification.EdgeClaimVersion:
+		return m.clearedclaim_version
+	case claimverification.EdgeSupportSet:
+		return m.clearedsupport_set
+	case claimverification.EdgeKitArtifactClaims:
+		return m.clearedkit_artifact_claims
+	}
 	return false
 }
 
 // ClearEdge clears the value of the edge with the given name. It returns an error
 // if that edge is not defined in the schema.
 func (m *ClaimVerificationMutation) ClearEdge(name string) error {
+	switch name {
+	case claimverification.EdgeClaimVersion:
+		m.ClearClaimVersion()
+		return nil
+	case claimverification.EdgeSupportSet:
+		m.ClearSupportSet()
+		return nil
+	}
 	return fmt.Errorf("unknown ClaimVerification unique edge %s", name)
 }
 
 // ResetEdge resets all changes to the edge with the given name in this mutation.
 // It returns an error if the edge is not defined in the schema.
 func (m *ClaimVerificationMutation) ResetEdge(name string) error {
+	switch name {
+	case claimverification.EdgeClaimVersion:
+		m.ResetClaimVersion()
+		return nil
+	case claimverification.EdgeSupportSet:
+		m.ResetSupportSet()
+		return nil
+	case claimverification.EdgeKitArtifactClaims:
+		m.ResetKitArtifactClaims()
+		return nil
+	}
 	return fmt.Errorf("unknown ClaimVerification edge %s", name)
 }
 
@@ -42960,7 +45128,6 @@ type ContentAngleMutation struct {
 	typ             string
 	id              *string
 	organization_id *string
-	campaign_id     *string
 	title           *string
 	hook            *string
 	position        *int
@@ -42968,6 +45135,11 @@ type ContentAngleMutation struct {
 	created_at      *time.Time
 	updated_at      *time.Time
 	clearedFields   map[string]struct{}
+	campaign        *string
+	clearedcampaign bool
+	posts           map[string]struct{}
+	removedposts    map[string]struct{}
+	clearedposts    bool
 	done            bool
 	oldValue        func(context.Context) (*ContentAngle, error)
 	predicates      []predicate.ContentAngle
@@ -43115,12 +45287,12 @@ func (m *ContentAngleMutation) ResetOrganizationID() {
 
 // SetCampaignID sets the "campaign_id" field.
 func (m *ContentAngleMutation) SetCampaignID(s string) {
-	m.campaign_id = &s
+	m.campaign = &s
 }
 
 // CampaignID returns the value of the "campaign_id" field in the mutation.
 func (m *ContentAngleMutation) CampaignID() (r string, exists bool) {
-	v := m.campaign_id
+	v := m.campaign
 	if v == nil {
 		return
 	}
@@ -43146,7 +45318,7 @@ func (m *ContentAngleMutation) OldCampaignID(ctx context.Context) (v string, err
 
 // ResetCampaignID resets all changes to the "campaign_id" field.
 func (m *ContentAngleMutation) ResetCampaignID() {
-	m.campaign_id = nil
+	m.campaign = nil
 }
 
 // SetTitle sets the "title" field.
@@ -43349,6 +45521,87 @@ func (m *ContentAngleMutation) ResetUpdatedAt() {
 	m.updated_at = nil
 }
 
+// ClearCampaign clears the "campaign" edge to the Campaign entity.
+func (m *ContentAngleMutation) ClearCampaign() {
+	m.clearedcampaign = true
+	m.clearedFields[contentangle.FieldCampaignID] = struct{}{}
+}
+
+// CampaignCleared reports if the "campaign" edge to the Campaign entity was cleared.
+func (m *ContentAngleMutation) CampaignCleared() bool {
+	return m.clearedcampaign
+}
+
+// CampaignIDs returns the "campaign" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// CampaignID instead. It exists only for internal usage by the builders.
+func (m *ContentAngleMutation) CampaignIDs() (ids []string) {
+	if id := m.campaign; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetCampaign resets all changes to the "campaign" edge.
+func (m *ContentAngleMutation) ResetCampaign() {
+	m.campaign = nil
+	m.clearedcampaign = false
+}
+
+// AddPostIDs adds the "posts" edge to the CampaignPost entity by ids.
+func (m *ContentAngleMutation) AddPostIDs(ids ...string) {
+	if m.posts == nil {
+		m.posts = make(map[string]struct{})
+	}
+	for i := range ids {
+		m.posts[ids[i]] = struct{}{}
+	}
+}
+
+// ClearPosts clears the "posts" edge to the CampaignPost entity.
+func (m *ContentAngleMutation) ClearPosts() {
+	m.clearedposts = true
+}
+
+// PostsCleared reports if the "posts" edge to the CampaignPost entity was cleared.
+func (m *ContentAngleMutation) PostsCleared() bool {
+	return m.clearedposts
+}
+
+// RemovePostIDs removes the "posts" edge to the CampaignPost entity by IDs.
+func (m *ContentAngleMutation) RemovePostIDs(ids ...string) {
+	if m.removedposts == nil {
+		m.removedposts = make(map[string]struct{})
+	}
+	for i := range ids {
+		delete(m.posts, ids[i])
+		m.removedposts[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedPosts returns the removed IDs of the "posts" edge to the CampaignPost entity.
+func (m *ContentAngleMutation) RemovedPostsIDs() (ids []string) {
+	for id := range m.removedposts {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// PostsIDs returns the "posts" edge IDs in the mutation.
+func (m *ContentAngleMutation) PostsIDs() (ids []string) {
+	for id := range m.posts {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetPosts resets all changes to the "posts" edge.
+func (m *ContentAngleMutation) ResetPosts() {
+	m.posts = nil
+	m.clearedposts = false
+	m.removedposts = nil
+}
+
 // Where appends a list predicates to the ContentAngleMutation builder.
 func (m *ContentAngleMutation) Where(ps ...predicate.ContentAngle) {
 	m.predicates = append(m.predicates, ps...)
@@ -43387,7 +45640,7 @@ func (m *ContentAngleMutation) Fields() []string {
 	if m.organization_id != nil {
 		fields = append(fields, contentangle.FieldOrganizationID)
 	}
-	if m.campaign_id != nil {
+	if m.campaign != nil {
 		fields = append(fields, contentangle.FieldCampaignID)
 	}
 	if m.title != nil {
@@ -43599,49 +45852,103 @@ func (m *ContentAngleMutation) ResetField(name string) error {
 
 // AddedEdges returns all edge names that were set/added in this mutation.
 func (m *ContentAngleMutation) AddedEdges() []string {
-	edges := make([]string, 0, 0)
+	edges := make([]string, 0, 2)
+	if m.campaign != nil {
+		edges = append(edges, contentangle.EdgeCampaign)
+	}
+	if m.posts != nil {
+		edges = append(edges, contentangle.EdgePosts)
+	}
 	return edges
 }
 
 // AddedIDs returns all IDs (to other nodes) that were added for the given edge
 // name in this mutation.
 func (m *ContentAngleMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case contentangle.EdgeCampaign:
+		if id := m.campaign; id != nil {
+			return []ent.Value{*id}
+		}
+	case contentangle.EdgePosts:
+		ids := make([]ent.Value, 0, len(m.posts))
+		for id := range m.posts {
+			ids = append(ids, id)
+		}
+		return ids
+	}
 	return nil
 }
 
 // RemovedEdges returns all edge names that were removed in this mutation.
 func (m *ContentAngleMutation) RemovedEdges() []string {
-	edges := make([]string, 0, 0)
+	edges := make([]string, 0, 2)
+	if m.removedposts != nil {
+		edges = append(edges, contentangle.EdgePosts)
+	}
 	return edges
 }
 
 // RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
 // the given name in this mutation.
 func (m *ContentAngleMutation) RemovedIDs(name string) []ent.Value {
+	switch name {
+	case contentangle.EdgePosts:
+		ids := make([]ent.Value, 0, len(m.removedposts))
+		for id := range m.removedposts {
+			ids = append(ids, id)
+		}
+		return ids
+	}
 	return nil
 }
 
 // ClearedEdges returns all edge names that were cleared in this mutation.
 func (m *ContentAngleMutation) ClearedEdges() []string {
-	edges := make([]string, 0, 0)
+	edges := make([]string, 0, 2)
+	if m.clearedcampaign {
+		edges = append(edges, contentangle.EdgeCampaign)
+	}
+	if m.clearedposts {
+		edges = append(edges, contentangle.EdgePosts)
+	}
 	return edges
 }
 
 // EdgeCleared returns a boolean which indicates if the edge with the given name
 // was cleared in this mutation.
 func (m *ContentAngleMutation) EdgeCleared(name string) bool {
+	switch name {
+	case contentangle.EdgeCampaign:
+		return m.clearedcampaign
+	case contentangle.EdgePosts:
+		return m.clearedposts
+	}
 	return false
 }
 
 // ClearEdge clears the value of the edge with the given name. It returns an error
 // if that edge is not defined in the schema.
 func (m *ContentAngleMutation) ClearEdge(name string) error {
+	switch name {
+	case contentangle.EdgeCampaign:
+		m.ClearCampaign()
+		return nil
+	}
 	return fmt.Errorf("unknown ContentAngle unique edge %s", name)
 }
 
 // ResetEdge resets all changes to the edge with the given name in this mutation.
 // It returns an error if the edge is not defined in the schema.
 func (m *ContentAngleMutation) ResetEdge(name string) error {
+	switch name {
+	case contentangle.EdgeCampaign:
+		m.ResetCampaign()
+		return nil
+	case contentangle.EdgePosts:
+		m.ResetPosts()
+		return nil
+	}
 	return fmt.Errorf("unknown ContentAngle edge %s", name)
 }
 
@@ -46421,6 +48728,8 @@ type ContentDraftMutation struct {
 	typ                          string
 	id                           *string
 	organization_id              *string
+	created_at                   *time.Time
+	updated_at                   *time.Time
 	title                        *string
 	body                         *[]interface{}
 	appendbody                   []interface{}
@@ -46444,7 +48753,6 @@ type ContentDraftMutation struct {
 	addcalendar_version          *int
 	version                      *int
 	addversion                   *int
-	social_set_id                *string
 	primary_platform             *string
 	natural_posting_time         *bool
 	process_videos_on_server     *bool
@@ -46462,17 +48770,26 @@ type ContentDraftMutation struct {
 	plan_time_zone               *string
 	source_draft_id              *string
 	source_voice_revision_id     *string
-	campaign_id                  *string
-	release_id                   *string
-	campaign_post_id             *string
 	collab_generation            *int
 	addcollab_generation         *int
 	collab_state                 *[]byte
 	created_by_user_id           *string
 	updated_by_user_id           *string
-	created_at                   *time.Time
-	updated_at                   *time.Time
 	clearedFields                map[string]struct{}
+	social_set                   *string
+	clearedsocial_set            bool
+	campaign                     *string
+	clearedcampaign              bool
+	release                      *string
+	clearedrelease               bool
+	campaign_post                *string
+	clearedcampaign_post         bool
+	revisions                    map[string]struct{}
+	removedrevisions             map[string]struct{}
+	clearedrevisions             bool
+	scheduled_posts              map[string]struct{}
+	removedscheduled_posts       map[string]struct{}
+	clearedscheduled_posts       bool
 	done                         bool
 	oldValue                     func(context.Context) (*ContentDraft, error)
 	predicates                   []predicate.ContentDraft
@@ -46616,6 +48933,78 @@ func (m *ContentDraftMutation) OldOrganizationID(ctx context.Context) (v string,
 // ResetOrganizationID resets all changes to the "organization_id" field.
 func (m *ContentDraftMutation) ResetOrganizationID() {
 	m.organization_id = nil
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (m *ContentDraftMutation) SetCreatedAt(t time.Time) {
+	m.created_at = &t
+}
+
+// CreatedAt returns the value of the "created_at" field in the mutation.
+func (m *ContentDraftMutation) CreatedAt() (r time.Time, exists bool) {
+	v := m.created_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCreatedAt returns the old "created_at" field's value of the ContentDraft entity.
+// If the ContentDraft object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ContentDraftMutation) OldCreatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCreatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCreatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCreatedAt: %w", err)
+	}
+	return oldValue.CreatedAt, nil
+}
+
+// ResetCreatedAt resets all changes to the "created_at" field.
+func (m *ContentDraftMutation) ResetCreatedAt() {
+	m.created_at = nil
+}
+
+// SetUpdatedAt sets the "updated_at" field.
+func (m *ContentDraftMutation) SetUpdatedAt(t time.Time) {
+	m.updated_at = &t
+}
+
+// UpdatedAt returns the value of the "updated_at" field in the mutation.
+func (m *ContentDraftMutation) UpdatedAt() (r time.Time, exists bool) {
+	v := m.updated_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldUpdatedAt returns the old "updated_at" field's value of the ContentDraft entity.
+// If the ContentDraft object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ContentDraftMutation) OldUpdatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldUpdatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldUpdatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldUpdatedAt: %w", err)
+	}
+	return oldValue.UpdatedAt, nil
+}
+
+// ResetUpdatedAt resets all changes to the "updated_at" field.
+func (m *ContentDraftMutation) ResetUpdatedAt() {
+	m.updated_at = nil
 }
 
 // SetTitle sets the "title" field.
@@ -47369,12 +49758,12 @@ func (m *ContentDraftMutation) ResetVersion() {
 
 // SetSocialSetID sets the "social_set_id" field.
 func (m *ContentDraftMutation) SetSocialSetID(s string) {
-	m.social_set_id = &s
+	m.social_set = &s
 }
 
 // SocialSetID returns the value of the "social_set_id" field in the mutation.
 func (m *ContentDraftMutation) SocialSetID() (r string, exists bool) {
-	v := m.social_set_id
+	v := m.social_set
 	if v == nil {
 		return
 	}
@@ -47400,7 +49789,7 @@ func (m *ContentDraftMutation) OldSocialSetID(ctx context.Context) (v *string, e
 
 // ClearSocialSetID clears the value of the "social_set_id" field.
 func (m *ContentDraftMutation) ClearSocialSetID() {
-	m.social_set_id = nil
+	m.social_set = nil
 	m.clearedFields[contentdraft.FieldSocialSetID] = struct{}{}
 }
 
@@ -47412,7 +49801,7 @@ func (m *ContentDraftMutation) SocialSetIDCleared() bool {
 
 // ResetSocialSetID resets all changes to the "social_set_id" field.
 func (m *ContentDraftMutation) ResetSocialSetID() {
-	m.social_set_id = nil
+	m.social_set = nil
 	delete(m.clearedFields, contentdraft.FieldSocialSetID)
 }
 
@@ -48126,12 +50515,12 @@ func (m *ContentDraftMutation) ResetSourceVoiceRevisionID() {
 
 // SetCampaignID sets the "campaign_id" field.
 func (m *ContentDraftMutation) SetCampaignID(s string) {
-	m.campaign_id = &s
+	m.campaign = &s
 }
 
 // CampaignID returns the value of the "campaign_id" field in the mutation.
 func (m *ContentDraftMutation) CampaignID() (r string, exists bool) {
-	v := m.campaign_id
+	v := m.campaign
 	if v == nil {
 		return
 	}
@@ -48157,7 +50546,7 @@ func (m *ContentDraftMutation) OldCampaignID(ctx context.Context) (v *string, er
 
 // ClearCampaignID clears the value of the "campaign_id" field.
 func (m *ContentDraftMutation) ClearCampaignID() {
-	m.campaign_id = nil
+	m.campaign = nil
 	m.clearedFields[contentdraft.FieldCampaignID] = struct{}{}
 }
 
@@ -48169,18 +50558,18 @@ func (m *ContentDraftMutation) CampaignIDCleared() bool {
 
 // ResetCampaignID resets all changes to the "campaign_id" field.
 func (m *ContentDraftMutation) ResetCampaignID() {
-	m.campaign_id = nil
+	m.campaign = nil
 	delete(m.clearedFields, contentdraft.FieldCampaignID)
 }
 
 // SetReleaseID sets the "release_id" field.
 func (m *ContentDraftMutation) SetReleaseID(s string) {
-	m.release_id = &s
+	m.release = &s
 }
 
 // ReleaseID returns the value of the "release_id" field in the mutation.
 func (m *ContentDraftMutation) ReleaseID() (r string, exists bool) {
-	v := m.release_id
+	v := m.release
 	if v == nil {
 		return
 	}
@@ -48206,7 +50595,7 @@ func (m *ContentDraftMutation) OldReleaseID(ctx context.Context) (v *string, err
 
 // ClearReleaseID clears the value of the "release_id" field.
 func (m *ContentDraftMutation) ClearReleaseID() {
-	m.release_id = nil
+	m.release = nil
 	m.clearedFields[contentdraft.FieldReleaseID] = struct{}{}
 }
 
@@ -48218,18 +50607,18 @@ func (m *ContentDraftMutation) ReleaseIDCleared() bool {
 
 // ResetReleaseID resets all changes to the "release_id" field.
 func (m *ContentDraftMutation) ResetReleaseID() {
-	m.release_id = nil
+	m.release = nil
 	delete(m.clearedFields, contentdraft.FieldReleaseID)
 }
 
 // SetCampaignPostID sets the "campaign_post_id" field.
 func (m *ContentDraftMutation) SetCampaignPostID(s string) {
-	m.campaign_post_id = &s
+	m.campaign_post = &s
 }
 
 // CampaignPostID returns the value of the "campaign_post_id" field in the mutation.
 func (m *ContentDraftMutation) CampaignPostID() (r string, exists bool) {
-	v := m.campaign_post_id
+	v := m.campaign_post
 	if v == nil {
 		return
 	}
@@ -48255,7 +50644,7 @@ func (m *ContentDraftMutation) OldCampaignPostID(ctx context.Context) (v *string
 
 // ClearCampaignPostID clears the value of the "campaign_post_id" field.
 func (m *ContentDraftMutation) ClearCampaignPostID() {
-	m.campaign_post_id = nil
+	m.campaign_post = nil
 	m.clearedFields[contentdraft.FieldCampaignPostID] = struct{}{}
 }
 
@@ -48267,7 +50656,7 @@ func (m *ContentDraftMutation) CampaignPostIDCleared() bool {
 
 // ResetCampaignPostID resets all changes to the "campaign_post_id" field.
 func (m *ContentDraftMutation) ResetCampaignPostID() {
-	m.campaign_post_id = nil
+	m.campaign_post = nil
 	delete(m.clearedFields, contentdraft.FieldCampaignPostID)
 }
 
@@ -48474,76 +50863,220 @@ func (m *ContentDraftMutation) ResetUpdatedByUserID() {
 	delete(m.clearedFields, contentdraft.FieldUpdatedByUserID)
 }
 
-// SetCreatedAt sets the "created_at" field.
-func (m *ContentDraftMutation) SetCreatedAt(t time.Time) {
-	m.created_at = &t
+// ClearSocialSet clears the "social_set" edge to the SocialSet entity.
+func (m *ContentDraftMutation) ClearSocialSet() {
+	m.clearedsocial_set = true
+	m.clearedFields[contentdraft.FieldSocialSetID] = struct{}{}
 }
 
-// CreatedAt returns the value of the "created_at" field in the mutation.
-func (m *ContentDraftMutation) CreatedAt() (r time.Time, exists bool) {
-	v := m.created_at
-	if v == nil {
-		return
-	}
-	return *v, true
+// SocialSetCleared reports if the "social_set" edge to the SocialSet entity was cleared.
+func (m *ContentDraftMutation) SocialSetCleared() bool {
+	return m.SocialSetIDCleared() || m.clearedsocial_set
 }
 
-// OldCreatedAt returns the old "created_at" field's value of the ContentDraft entity.
-// If the ContentDraft object wasn't provided to the builder, the object is fetched from the database.
-// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *ContentDraftMutation) OldCreatedAt(ctx context.Context) (v time.Time, err error) {
-	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldCreatedAt is only allowed on UpdateOne operations")
+// SocialSetIDs returns the "social_set" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// SocialSetID instead. It exists only for internal usage by the builders.
+func (m *ContentDraftMutation) SocialSetIDs() (ids []string) {
+	if id := m.social_set; id != nil {
+		ids = append(ids, *id)
 	}
-	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldCreatedAt requires an ID field in the mutation")
-	}
-	oldValue, err := m.oldValue(ctx)
-	if err != nil {
-		return v, fmt.Errorf("querying old value for OldCreatedAt: %w", err)
-	}
-	return oldValue.CreatedAt, nil
+	return
 }
 
-// ResetCreatedAt resets all changes to the "created_at" field.
-func (m *ContentDraftMutation) ResetCreatedAt() {
-	m.created_at = nil
+// ResetSocialSet resets all changes to the "social_set" edge.
+func (m *ContentDraftMutation) ResetSocialSet() {
+	m.social_set = nil
+	m.clearedsocial_set = false
 }
 
-// SetUpdatedAt sets the "updated_at" field.
-func (m *ContentDraftMutation) SetUpdatedAt(t time.Time) {
-	m.updated_at = &t
+// ClearCampaign clears the "campaign" edge to the Campaign entity.
+func (m *ContentDraftMutation) ClearCampaign() {
+	m.clearedcampaign = true
+	m.clearedFields[contentdraft.FieldCampaignID] = struct{}{}
 }
 
-// UpdatedAt returns the value of the "updated_at" field in the mutation.
-func (m *ContentDraftMutation) UpdatedAt() (r time.Time, exists bool) {
-	v := m.updated_at
-	if v == nil {
-		return
-	}
-	return *v, true
+// CampaignCleared reports if the "campaign" edge to the Campaign entity was cleared.
+func (m *ContentDraftMutation) CampaignCleared() bool {
+	return m.CampaignIDCleared() || m.clearedcampaign
 }
 
-// OldUpdatedAt returns the old "updated_at" field's value of the ContentDraft entity.
-// If the ContentDraft object wasn't provided to the builder, the object is fetched from the database.
-// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *ContentDraftMutation) OldUpdatedAt(ctx context.Context) (v time.Time, err error) {
-	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldUpdatedAt is only allowed on UpdateOne operations")
+// CampaignIDs returns the "campaign" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// CampaignID instead. It exists only for internal usage by the builders.
+func (m *ContentDraftMutation) CampaignIDs() (ids []string) {
+	if id := m.campaign; id != nil {
+		ids = append(ids, *id)
 	}
-	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldUpdatedAt requires an ID field in the mutation")
-	}
-	oldValue, err := m.oldValue(ctx)
-	if err != nil {
-		return v, fmt.Errorf("querying old value for OldUpdatedAt: %w", err)
-	}
-	return oldValue.UpdatedAt, nil
+	return
 }
 
-// ResetUpdatedAt resets all changes to the "updated_at" field.
-func (m *ContentDraftMutation) ResetUpdatedAt() {
-	m.updated_at = nil
+// ResetCampaign resets all changes to the "campaign" edge.
+func (m *ContentDraftMutation) ResetCampaign() {
+	m.campaign = nil
+	m.clearedcampaign = false
+}
+
+// ClearRelease clears the "release" edge to the Release entity.
+func (m *ContentDraftMutation) ClearRelease() {
+	m.clearedrelease = true
+	m.clearedFields[contentdraft.FieldReleaseID] = struct{}{}
+}
+
+// ReleaseCleared reports if the "release" edge to the Release entity was cleared.
+func (m *ContentDraftMutation) ReleaseCleared() bool {
+	return m.ReleaseIDCleared() || m.clearedrelease
+}
+
+// ReleaseIDs returns the "release" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// ReleaseID instead. It exists only for internal usage by the builders.
+func (m *ContentDraftMutation) ReleaseIDs() (ids []string) {
+	if id := m.release; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetRelease resets all changes to the "release" edge.
+func (m *ContentDraftMutation) ResetRelease() {
+	m.release = nil
+	m.clearedrelease = false
+}
+
+// ClearCampaignPost clears the "campaign_post" edge to the CampaignPost entity.
+func (m *ContentDraftMutation) ClearCampaignPost() {
+	m.clearedcampaign_post = true
+	m.clearedFields[contentdraft.FieldCampaignPostID] = struct{}{}
+}
+
+// CampaignPostCleared reports if the "campaign_post" edge to the CampaignPost entity was cleared.
+func (m *ContentDraftMutation) CampaignPostCleared() bool {
+	return m.CampaignPostIDCleared() || m.clearedcampaign_post
+}
+
+// CampaignPostIDs returns the "campaign_post" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// CampaignPostID instead. It exists only for internal usage by the builders.
+func (m *ContentDraftMutation) CampaignPostIDs() (ids []string) {
+	if id := m.campaign_post; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetCampaignPost resets all changes to the "campaign_post" edge.
+func (m *ContentDraftMutation) ResetCampaignPost() {
+	m.campaign_post = nil
+	m.clearedcampaign_post = false
+}
+
+// AddRevisionIDs adds the "revisions" edge to the ContentDraftRevision entity by ids.
+func (m *ContentDraftMutation) AddRevisionIDs(ids ...string) {
+	if m.revisions == nil {
+		m.revisions = make(map[string]struct{})
+	}
+	for i := range ids {
+		m.revisions[ids[i]] = struct{}{}
+	}
+}
+
+// ClearRevisions clears the "revisions" edge to the ContentDraftRevision entity.
+func (m *ContentDraftMutation) ClearRevisions() {
+	m.clearedrevisions = true
+}
+
+// RevisionsCleared reports if the "revisions" edge to the ContentDraftRevision entity was cleared.
+func (m *ContentDraftMutation) RevisionsCleared() bool {
+	return m.clearedrevisions
+}
+
+// RemoveRevisionIDs removes the "revisions" edge to the ContentDraftRevision entity by IDs.
+func (m *ContentDraftMutation) RemoveRevisionIDs(ids ...string) {
+	if m.removedrevisions == nil {
+		m.removedrevisions = make(map[string]struct{})
+	}
+	for i := range ids {
+		delete(m.revisions, ids[i])
+		m.removedrevisions[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedRevisions returns the removed IDs of the "revisions" edge to the ContentDraftRevision entity.
+func (m *ContentDraftMutation) RemovedRevisionsIDs() (ids []string) {
+	for id := range m.removedrevisions {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// RevisionsIDs returns the "revisions" edge IDs in the mutation.
+func (m *ContentDraftMutation) RevisionsIDs() (ids []string) {
+	for id := range m.revisions {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetRevisions resets all changes to the "revisions" edge.
+func (m *ContentDraftMutation) ResetRevisions() {
+	m.revisions = nil
+	m.clearedrevisions = false
+	m.removedrevisions = nil
+}
+
+// AddScheduledPostIDs adds the "scheduled_posts" edge to the ScheduledPost entity by ids.
+func (m *ContentDraftMutation) AddScheduledPostIDs(ids ...string) {
+	if m.scheduled_posts == nil {
+		m.scheduled_posts = make(map[string]struct{})
+	}
+	for i := range ids {
+		m.scheduled_posts[ids[i]] = struct{}{}
+	}
+}
+
+// ClearScheduledPosts clears the "scheduled_posts" edge to the ScheduledPost entity.
+func (m *ContentDraftMutation) ClearScheduledPosts() {
+	m.clearedscheduled_posts = true
+}
+
+// ScheduledPostsCleared reports if the "scheduled_posts" edge to the ScheduledPost entity was cleared.
+func (m *ContentDraftMutation) ScheduledPostsCleared() bool {
+	return m.clearedscheduled_posts
+}
+
+// RemoveScheduledPostIDs removes the "scheduled_posts" edge to the ScheduledPost entity by IDs.
+func (m *ContentDraftMutation) RemoveScheduledPostIDs(ids ...string) {
+	if m.removedscheduled_posts == nil {
+		m.removedscheduled_posts = make(map[string]struct{})
+	}
+	for i := range ids {
+		delete(m.scheduled_posts, ids[i])
+		m.removedscheduled_posts[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedScheduledPosts returns the removed IDs of the "scheduled_posts" edge to the ScheduledPost entity.
+func (m *ContentDraftMutation) RemovedScheduledPostsIDs() (ids []string) {
+	for id := range m.removedscheduled_posts {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ScheduledPostsIDs returns the "scheduled_posts" edge IDs in the mutation.
+func (m *ContentDraftMutation) ScheduledPostsIDs() (ids []string) {
+	for id := range m.scheduled_posts {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetScheduledPosts resets all changes to the "scheduled_posts" edge.
+func (m *ContentDraftMutation) ResetScheduledPosts() {
+	m.scheduled_posts = nil
+	m.clearedscheduled_posts = false
+	m.removedscheduled_posts = nil
 }
 
 // Where appends a list predicates to the ContentDraftMutation builder.
@@ -48583,6 +51116,12 @@ func (m *ContentDraftMutation) Fields() []string {
 	fields := make([]string, 0, 43)
 	if m.organization_id != nil {
 		fields = append(fields, contentdraft.FieldOrganizationID)
+	}
+	if m.created_at != nil {
+		fields = append(fields, contentdraft.FieldCreatedAt)
+	}
+	if m.updated_at != nil {
+		fields = append(fields, contentdraft.FieldUpdatedAt)
 	}
 	if m.title != nil {
 		fields = append(fields, contentdraft.FieldTitle)
@@ -48632,7 +51171,7 @@ func (m *ContentDraftMutation) Fields() []string {
 	if m.version != nil {
 		fields = append(fields, contentdraft.FieldVersion)
 	}
-	if m.social_set_id != nil {
+	if m.social_set != nil {
 		fields = append(fields, contentdraft.FieldSocialSetID)
 	}
 	if m.primary_platform != nil {
@@ -48683,13 +51222,13 @@ func (m *ContentDraftMutation) Fields() []string {
 	if m.source_voice_revision_id != nil {
 		fields = append(fields, contentdraft.FieldSourceVoiceRevisionID)
 	}
-	if m.campaign_id != nil {
+	if m.campaign != nil {
 		fields = append(fields, contentdraft.FieldCampaignID)
 	}
-	if m.release_id != nil {
+	if m.release != nil {
 		fields = append(fields, contentdraft.FieldReleaseID)
 	}
-	if m.campaign_post_id != nil {
+	if m.campaign_post != nil {
 		fields = append(fields, contentdraft.FieldCampaignPostID)
 	}
 	if m.collab_generation != nil {
@@ -48704,12 +51243,6 @@ func (m *ContentDraftMutation) Fields() []string {
 	if m.updated_by_user_id != nil {
 		fields = append(fields, contentdraft.FieldUpdatedByUserID)
 	}
-	if m.created_at != nil {
-		fields = append(fields, contentdraft.FieldCreatedAt)
-	}
-	if m.updated_at != nil {
-		fields = append(fields, contentdraft.FieldUpdatedAt)
-	}
 	return fields
 }
 
@@ -48720,6 +51253,10 @@ func (m *ContentDraftMutation) Field(name string) (ent.Value, bool) {
 	switch name {
 	case contentdraft.FieldOrganizationID:
 		return m.OrganizationID()
+	case contentdraft.FieldCreatedAt:
+		return m.CreatedAt()
+	case contentdraft.FieldUpdatedAt:
+		return m.UpdatedAt()
 	case contentdraft.FieldTitle:
 		return m.Title()
 	case contentdraft.FieldBody:
@@ -48800,10 +51337,6 @@ func (m *ContentDraftMutation) Field(name string) (ent.Value, bool) {
 		return m.CreatedByUserID()
 	case contentdraft.FieldUpdatedByUserID:
 		return m.UpdatedByUserID()
-	case contentdraft.FieldCreatedAt:
-		return m.CreatedAt()
-	case contentdraft.FieldUpdatedAt:
-		return m.UpdatedAt()
 	}
 	return nil, false
 }
@@ -48815,6 +51348,10 @@ func (m *ContentDraftMutation) OldField(ctx context.Context, name string) (ent.V
 	switch name {
 	case contentdraft.FieldOrganizationID:
 		return m.OldOrganizationID(ctx)
+	case contentdraft.FieldCreatedAt:
+		return m.OldCreatedAt(ctx)
+	case contentdraft.FieldUpdatedAt:
+		return m.OldUpdatedAt(ctx)
 	case contentdraft.FieldTitle:
 		return m.OldTitle(ctx)
 	case contentdraft.FieldBody:
@@ -48895,10 +51432,6 @@ func (m *ContentDraftMutation) OldField(ctx context.Context, name string) (ent.V
 		return m.OldCreatedByUserID(ctx)
 	case contentdraft.FieldUpdatedByUserID:
 		return m.OldUpdatedByUserID(ctx)
-	case contentdraft.FieldCreatedAt:
-		return m.OldCreatedAt(ctx)
-	case contentdraft.FieldUpdatedAt:
-		return m.OldUpdatedAt(ctx)
 	}
 	return nil, fmt.Errorf("unknown ContentDraft field %s", name)
 }
@@ -48914,6 +51447,20 @@ func (m *ContentDraftMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetOrganizationID(v)
+		return nil
+	case contentdraft.FieldCreatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCreatedAt(v)
+		return nil
+	case contentdraft.FieldUpdatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetUpdatedAt(v)
 		return nil
 	case contentdraft.FieldTitle:
 		v, ok := value.(string)
@@ -49195,20 +51742,6 @@ func (m *ContentDraftMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetUpdatedByUserID(v)
 		return nil
-	case contentdraft.FieldCreatedAt:
-		v, ok := value.(time.Time)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.SetCreatedAt(v)
-		return nil
-	case contentdraft.FieldUpdatedAt:
-		v, ok := value.(time.Time)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.SetUpdatedAt(v)
-		return nil
 	}
 	return fmt.Errorf("unknown ContentDraft field %s", name)
 }
@@ -49435,6 +51968,12 @@ func (m *ContentDraftMutation) ResetField(name string) error {
 	case contentdraft.FieldOrganizationID:
 		m.ResetOrganizationID()
 		return nil
+	case contentdraft.FieldCreatedAt:
+		m.ResetCreatedAt()
+		return nil
+	case contentdraft.FieldUpdatedAt:
+		m.ResetUpdatedAt()
+		return nil
 	case contentdraft.FieldTitle:
 		m.ResetTitle()
 		return nil
@@ -49555,81 +52094,210 @@ func (m *ContentDraftMutation) ResetField(name string) error {
 	case contentdraft.FieldUpdatedByUserID:
 		m.ResetUpdatedByUserID()
 		return nil
-	case contentdraft.FieldCreatedAt:
-		m.ResetCreatedAt()
-		return nil
-	case contentdraft.FieldUpdatedAt:
-		m.ResetUpdatedAt()
-		return nil
 	}
 	return fmt.Errorf("unknown ContentDraft field %s", name)
 }
 
 // AddedEdges returns all edge names that were set/added in this mutation.
 func (m *ContentDraftMutation) AddedEdges() []string {
-	edges := make([]string, 0, 0)
+	edges := make([]string, 0, 6)
+	if m.social_set != nil {
+		edges = append(edges, contentdraft.EdgeSocialSet)
+	}
+	if m.campaign != nil {
+		edges = append(edges, contentdraft.EdgeCampaign)
+	}
+	if m.release != nil {
+		edges = append(edges, contentdraft.EdgeRelease)
+	}
+	if m.campaign_post != nil {
+		edges = append(edges, contentdraft.EdgeCampaignPost)
+	}
+	if m.revisions != nil {
+		edges = append(edges, contentdraft.EdgeRevisions)
+	}
+	if m.scheduled_posts != nil {
+		edges = append(edges, contentdraft.EdgeScheduledPosts)
+	}
 	return edges
 }
 
 // AddedIDs returns all IDs (to other nodes) that were added for the given edge
 // name in this mutation.
 func (m *ContentDraftMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case contentdraft.EdgeSocialSet:
+		if id := m.social_set; id != nil {
+			return []ent.Value{*id}
+		}
+	case contentdraft.EdgeCampaign:
+		if id := m.campaign; id != nil {
+			return []ent.Value{*id}
+		}
+	case contentdraft.EdgeRelease:
+		if id := m.release; id != nil {
+			return []ent.Value{*id}
+		}
+	case contentdraft.EdgeCampaignPost:
+		if id := m.campaign_post; id != nil {
+			return []ent.Value{*id}
+		}
+	case contentdraft.EdgeRevisions:
+		ids := make([]ent.Value, 0, len(m.revisions))
+		for id := range m.revisions {
+			ids = append(ids, id)
+		}
+		return ids
+	case contentdraft.EdgeScheduledPosts:
+		ids := make([]ent.Value, 0, len(m.scheduled_posts))
+		for id := range m.scheduled_posts {
+			ids = append(ids, id)
+		}
+		return ids
+	}
 	return nil
 }
 
 // RemovedEdges returns all edge names that were removed in this mutation.
 func (m *ContentDraftMutation) RemovedEdges() []string {
-	edges := make([]string, 0, 0)
+	edges := make([]string, 0, 6)
+	if m.removedrevisions != nil {
+		edges = append(edges, contentdraft.EdgeRevisions)
+	}
+	if m.removedscheduled_posts != nil {
+		edges = append(edges, contentdraft.EdgeScheduledPosts)
+	}
 	return edges
 }
 
 // RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
 // the given name in this mutation.
 func (m *ContentDraftMutation) RemovedIDs(name string) []ent.Value {
+	switch name {
+	case contentdraft.EdgeRevisions:
+		ids := make([]ent.Value, 0, len(m.removedrevisions))
+		for id := range m.removedrevisions {
+			ids = append(ids, id)
+		}
+		return ids
+	case contentdraft.EdgeScheduledPosts:
+		ids := make([]ent.Value, 0, len(m.removedscheduled_posts))
+		for id := range m.removedscheduled_posts {
+			ids = append(ids, id)
+		}
+		return ids
+	}
 	return nil
 }
 
 // ClearedEdges returns all edge names that were cleared in this mutation.
 func (m *ContentDraftMutation) ClearedEdges() []string {
-	edges := make([]string, 0, 0)
+	edges := make([]string, 0, 6)
+	if m.clearedsocial_set {
+		edges = append(edges, contentdraft.EdgeSocialSet)
+	}
+	if m.clearedcampaign {
+		edges = append(edges, contentdraft.EdgeCampaign)
+	}
+	if m.clearedrelease {
+		edges = append(edges, contentdraft.EdgeRelease)
+	}
+	if m.clearedcampaign_post {
+		edges = append(edges, contentdraft.EdgeCampaignPost)
+	}
+	if m.clearedrevisions {
+		edges = append(edges, contentdraft.EdgeRevisions)
+	}
+	if m.clearedscheduled_posts {
+		edges = append(edges, contentdraft.EdgeScheduledPosts)
+	}
 	return edges
 }
 
 // EdgeCleared returns a boolean which indicates if the edge with the given name
 // was cleared in this mutation.
 func (m *ContentDraftMutation) EdgeCleared(name string) bool {
+	switch name {
+	case contentdraft.EdgeSocialSet:
+		return m.clearedsocial_set
+	case contentdraft.EdgeCampaign:
+		return m.clearedcampaign
+	case contentdraft.EdgeRelease:
+		return m.clearedrelease
+	case contentdraft.EdgeCampaignPost:
+		return m.clearedcampaign_post
+	case contentdraft.EdgeRevisions:
+		return m.clearedrevisions
+	case contentdraft.EdgeScheduledPosts:
+		return m.clearedscheduled_posts
+	}
 	return false
 }
 
 // ClearEdge clears the value of the edge with the given name. It returns an error
 // if that edge is not defined in the schema.
 func (m *ContentDraftMutation) ClearEdge(name string) error {
+	switch name {
+	case contentdraft.EdgeSocialSet:
+		m.ClearSocialSet()
+		return nil
+	case contentdraft.EdgeCampaign:
+		m.ClearCampaign()
+		return nil
+	case contentdraft.EdgeRelease:
+		m.ClearRelease()
+		return nil
+	case contentdraft.EdgeCampaignPost:
+		m.ClearCampaignPost()
+		return nil
+	}
 	return fmt.Errorf("unknown ContentDraft unique edge %s", name)
 }
 
 // ResetEdge resets all changes to the edge with the given name in this mutation.
 // It returns an error if the edge is not defined in the schema.
 func (m *ContentDraftMutation) ResetEdge(name string) error {
+	switch name {
+	case contentdraft.EdgeSocialSet:
+		m.ResetSocialSet()
+		return nil
+	case contentdraft.EdgeCampaign:
+		m.ResetCampaign()
+		return nil
+	case contentdraft.EdgeRelease:
+		m.ResetRelease()
+		return nil
+	case contentdraft.EdgeCampaignPost:
+		m.ResetCampaignPost()
+		return nil
+	case contentdraft.EdgeRevisions:
+		m.ResetRevisions()
+		return nil
+	case contentdraft.EdgeScheduledPosts:
+		m.ResetScheduledPosts()
+		return nil
+	}
 	return fmt.Errorf("unknown ContentDraft edge %s", name)
 }
 
 // ContentDraftFinisherMutation represents an operation that mutates the ContentDraftFinisher nodes in the graph.
 type ContentDraftFinisherMutation struct {
 	config
-	op               Op
-	typ              string
-	id               *string
-	organization_id  *string
-	social_set_id    *string
-	name             *string
-	text             *string
-	quote_first_post *bool
-	created_at       *time.Time
-	updated_at       *time.Time
-	clearedFields    map[string]struct{}
-	done             bool
-	oldValue         func(context.Context) (*ContentDraftFinisher, error)
-	predicates       []predicate.ContentDraftFinisher
+	op                Op
+	typ               string
+	id                *string
+	organization_id   *string
+	name              *string
+	text              *string
+	quote_first_post  *bool
+	created_at        *time.Time
+	updated_at        *time.Time
+	clearedFields     map[string]struct{}
+	social_set        *string
+	clearedsocial_set bool
+	done              bool
+	oldValue          func(context.Context) (*ContentDraftFinisher, error)
+	predicates        []predicate.ContentDraftFinisher
 }
 
 var _ ent.Mutation = (*ContentDraftFinisherMutation)(nil)
@@ -49774,12 +52442,12 @@ func (m *ContentDraftFinisherMutation) ResetOrganizationID() {
 
 // SetSocialSetID sets the "social_set_id" field.
 func (m *ContentDraftFinisherMutation) SetSocialSetID(s string) {
-	m.social_set_id = &s
+	m.social_set = &s
 }
 
 // SocialSetID returns the value of the "social_set_id" field in the mutation.
 func (m *ContentDraftFinisherMutation) SocialSetID() (r string, exists bool) {
-	v := m.social_set_id
+	v := m.social_set
 	if v == nil {
 		return
 	}
@@ -49805,7 +52473,7 @@ func (m *ContentDraftFinisherMutation) OldSocialSetID(ctx context.Context) (v st
 
 // ResetSocialSetID resets all changes to the "social_set_id" field.
 func (m *ContentDraftFinisherMutation) ResetSocialSetID() {
-	m.social_set_id = nil
+	m.social_set = nil
 }
 
 // SetName sets the "name" field.
@@ -49988,6 +52656,33 @@ func (m *ContentDraftFinisherMutation) ResetUpdatedAt() {
 	m.updated_at = nil
 }
 
+// ClearSocialSet clears the "social_set" edge to the SocialSet entity.
+func (m *ContentDraftFinisherMutation) ClearSocialSet() {
+	m.clearedsocial_set = true
+	m.clearedFields[contentdraftfinisher.FieldSocialSetID] = struct{}{}
+}
+
+// SocialSetCleared reports if the "social_set" edge to the SocialSet entity was cleared.
+func (m *ContentDraftFinisherMutation) SocialSetCleared() bool {
+	return m.clearedsocial_set
+}
+
+// SocialSetIDs returns the "social_set" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// SocialSetID instead. It exists only for internal usage by the builders.
+func (m *ContentDraftFinisherMutation) SocialSetIDs() (ids []string) {
+	if id := m.social_set; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetSocialSet resets all changes to the "social_set" edge.
+func (m *ContentDraftFinisherMutation) ResetSocialSet() {
+	m.social_set = nil
+	m.clearedsocial_set = false
+}
+
 // Where appends a list predicates to the ContentDraftFinisherMutation builder.
 func (m *ContentDraftFinisherMutation) Where(ps ...predicate.ContentDraftFinisher) {
 	m.predicates = append(m.predicates, ps...)
@@ -50026,7 +52721,7 @@ func (m *ContentDraftFinisherMutation) Fields() []string {
 	if m.organization_id != nil {
 		fields = append(fields, contentdraftfinisher.FieldOrganizationID)
 	}
-	if m.social_set_id != nil {
+	if m.social_set != nil {
 		fields = append(fields, contentdraftfinisher.FieldSocialSetID)
 	}
 	if m.name != nil {
@@ -50223,19 +52918,28 @@ func (m *ContentDraftFinisherMutation) ResetField(name string) error {
 
 // AddedEdges returns all edge names that were set/added in this mutation.
 func (m *ContentDraftFinisherMutation) AddedEdges() []string {
-	edges := make([]string, 0, 0)
+	edges := make([]string, 0, 1)
+	if m.social_set != nil {
+		edges = append(edges, contentdraftfinisher.EdgeSocialSet)
+	}
 	return edges
 }
 
 // AddedIDs returns all IDs (to other nodes) that were added for the given edge
 // name in this mutation.
 func (m *ContentDraftFinisherMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case contentdraftfinisher.EdgeSocialSet:
+		if id := m.social_set; id != nil {
+			return []ent.Value{*id}
+		}
+	}
 	return nil
 }
 
 // RemovedEdges returns all edge names that were removed in this mutation.
 func (m *ContentDraftFinisherMutation) RemovedEdges() []string {
-	edges := make([]string, 0, 0)
+	edges := make([]string, 0, 1)
 	return edges
 }
 
@@ -50247,51 +52951,69 @@ func (m *ContentDraftFinisherMutation) RemovedIDs(name string) []ent.Value {
 
 // ClearedEdges returns all edge names that were cleared in this mutation.
 func (m *ContentDraftFinisherMutation) ClearedEdges() []string {
-	edges := make([]string, 0, 0)
+	edges := make([]string, 0, 1)
+	if m.clearedsocial_set {
+		edges = append(edges, contentdraftfinisher.EdgeSocialSet)
+	}
 	return edges
 }
 
 // EdgeCleared returns a boolean which indicates if the edge with the given name
 // was cleared in this mutation.
 func (m *ContentDraftFinisherMutation) EdgeCleared(name string) bool {
+	switch name {
+	case contentdraftfinisher.EdgeSocialSet:
+		return m.clearedsocial_set
+	}
 	return false
 }
 
 // ClearEdge clears the value of the edge with the given name. It returns an error
 // if that edge is not defined in the schema.
 func (m *ContentDraftFinisherMutation) ClearEdge(name string) error {
+	switch name {
+	case contentdraftfinisher.EdgeSocialSet:
+		m.ClearSocialSet()
+		return nil
+	}
 	return fmt.Errorf("unknown ContentDraftFinisher unique edge %s", name)
 }
 
 // ResetEdge resets all changes to the edge with the given name in this mutation.
 // It returns an error if the edge is not defined in the schema.
 func (m *ContentDraftFinisherMutation) ResetEdge(name string) error {
+	switch name {
+	case contentdraftfinisher.EdgeSocialSet:
+		m.ResetSocialSet()
+		return nil
+	}
 	return fmt.Errorf("unknown ContentDraftFinisher edge %s", name)
 }
 
 // ContentDraftRevisionMutation represents an operation that mutates the ContentDraftRevision nodes in the graph.
 type ContentDraftRevisionMutation struct {
 	config
-	op                 Op
-	typ                string
-	id                 *string
-	organization_id    *string
-	content_draft_id   *string
-	version            *int
-	addversion         *int
-	title              *string
-	body               *[]interface{}
-	appendbody         []interface{}
-	plain_text         *string
-	platform_versions  *draftdoc.PlatformVersions
-	article            **draftdoc.Article
-	reason             *string
-	created_by_user_id *string
-	created_at         *time.Time
-	clearedFields      map[string]struct{}
-	done               bool
-	oldValue           func(context.Context) (*ContentDraftRevision, error)
-	predicates         []predicate.ContentDraftRevision
+	op                   Op
+	typ                  string
+	id                   *string
+	organization_id      *string
+	version              *int
+	addversion           *int
+	title                *string
+	body                 *[]interface{}
+	appendbody           []interface{}
+	plain_text           *string
+	platform_versions    *draftdoc.PlatformVersions
+	article              **draftdoc.Article
+	reason               *string
+	created_by_user_id   *string
+	created_at           *time.Time
+	clearedFields        map[string]struct{}
+	content_draft        *string
+	clearedcontent_draft bool
+	done                 bool
+	oldValue             func(context.Context) (*ContentDraftRevision, error)
+	predicates           []predicate.ContentDraftRevision
 }
 
 var _ ent.Mutation = (*ContentDraftRevisionMutation)(nil)
@@ -50436,12 +53158,12 @@ func (m *ContentDraftRevisionMutation) ResetOrganizationID() {
 
 // SetContentDraftID sets the "content_draft_id" field.
 func (m *ContentDraftRevisionMutation) SetContentDraftID(s string) {
-	m.content_draft_id = &s
+	m.content_draft = &s
 }
 
 // ContentDraftID returns the value of the "content_draft_id" field in the mutation.
 func (m *ContentDraftRevisionMutation) ContentDraftID() (r string, exists bool) {
-	v := m.content_draft_id
+	v := m.content_draft
 	if v == nil {
 		return
 	}
@@ -50467,7 +53189,7 @@ func (m *ContentDraftRevisionMutation) OldContentDraftID(ctx context.Context) (v
 
 // ResetContentDraftID resets all changes to the "content_draft_id" field.
 func (m *ContentDraftRevisionMutation) ResetContentDraftID() {
-	m.content_draft_id = nil
+	m.content_draft = nil
 }
 
 // SetVersion sets the "version" field.
@@ -50868,6 +53590,33 @@ func (m *ContentDraftRevisionMutation) ResetCreatedAt() {
 	m.created_at = nil
 }
 
+// ClearContentDraft clears the "content_draft" edge to the ContentDraft entity.
+func (m *ContentDraftRevisionMutation) ClearContentDraft() {
+	m.clearedcontent_draft = true
+	m.clearedFields[contentdraftrevision.FieldContentDraftID] = struct{}{}
+}
+
+// ContentDraftCleared reports if the "content_draft" edge to the ContentDraft entity was cleared.
+func (m *ContentDraftRevisionMutation) ContentDraftCleared() bool {
+	return m.clearedcontent_draft
+}
+
+// ContentDraftIDs returns the "content_draft" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// ContentDraftID instead. It exists only for internal usage by the builders.
+func (m *ContentDraftRevisionMutation) ContentDraftIDs() (ids []string) {
+	if id := m.content_draft; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetContentDraft resets all changes to the "content_draft" edge.
+func (m *ContentDraftRevisionMutation) ResetContentDraft() {
+	m.content_draft = nil
+	m.clearedcontent_draft = false
+}
+
 // Where appends a list predicates to the ContentDraftRevisionMutation builder.
 func (m *ContentDraftRevisionMutation) Where(ps ...predicate.ContentDraftRevision) {
 	m.predicates = append(m.predicates, ps...)
@@ -50906,7 +53655,7 @@ func (m *ContentDraftRevisionMutation) Fields() []string {
 	if m.organization_id != nil {
 		fields = append(fields, contentdraftrevision.FieldOrganizationID)
 	}
-	if m.content_draft_id != nil {
+	if m.content_draft != nil {
 		fields = append(fields, contentdraftrevision.FieldContentDraftID)
 	}
 	if m.version != nil {
@@ -51207,19 +53956,28 @@ func (m *ContentDraftRevisionMutation) ResetField(name string) error {
 
 // AddedEdges returns all edge names that were set/added in this mutation.
 func (m *ContentDraftRevisionMutation) AddedEdges() []string {
-	edges := make([]string, 0, 0)
+	edges := make([]string, 0, 1)
+	if m.content_draft != nil {
+		edges = append(edges, contentdraftrevision.EdgeContentDraft)
+	}
 	return edges
 }
 
 // AddedIDs returns all IDs (to other nodes) that were added for the given edge
 // name in this mutation.
 func (m *ContentDraftRevisionMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case contentdraftrevision.EdgeContentDraft:
+		if id := m.content_draft; id != nil {
+			return []ent.Value{*id}
+		}
+	}
 	return nil
 }
 
 // RemovedEdges returns all edge names that were removed in this mutation.
 func (m *ContentDraftRevisionMutation) RemovedEdges() []string {
-	edges := make([]string, 0, 0)
+	edges := make([]string, 0, 1)
 	return edges
 }
 
@@ -51231,25 +53989,42 @@ func (m *ContentDraftRevisionMutation) RemovedIDs(name string) []ent.Value {
 
 // ClearedEdges returns all edge names that were cleared in this mutation.
 func (m *ContentDraftRevisionMutation) ClearedEdges() []string {
-	edges := make([]string, 0, 0)
+	edges := make([]string, 0, 1)
+	if m.clearedcontent_draft {
+		edges = append(edges, contentdraftrevision.EdgeContentDraft)
+	}
 	return edges
 }
 
 // EdgeCleared returns a boolean which indicates if the edge with the given name
 // was cleared in this mutation.
 func (m *ContentDraftRevisionMutation) EdgeCleared(name string) bool {
+	switch name {
+	case contentdraftrevision.EdgeContentDraft:
+		return m.clearedcontent_draft
+	}
 	return false
 }
 
 // ClearEdge clears the value of the edge with the given name. It returns an error
 // if that edge is not defined in the schema.
 func (m *ContentDraftRevisionMutation) ClearEdge(name string) error {
+	switch name {
+	case contentdraftrevision.EdgeContentDraft:
+		m.ClearContentDraft()
+		return nil
+	}
 	return fmt.Errorf("unknown ContentDraftRevision unique edge %s", name)
 }
 
 // ResetEdge resets all changes to the edge with the given name in this mutation.
 // It returns an error if the edge is not defined in the schema.
 func (m *ContentDraftRevisionMutation) ResetEdge(name string) error {
+	switch name {
+	case contentdraftrevision.EdgeContentDraft:
+		m.ResetContentDraft()
+		return nil
+	}
 	return fmt.Errorf("unknown ContentDraftRevision edge %s", name)
 }
 
@@ -51766,18 +54541,19 @@ func (m *ContentDraftSettingsMutation) ResetEdge(name string) error {
 // ContentDraftTagMutation represents an operation that mutates the ContentDraftTag nodes in the graph.
 type ContentDraftTagMutation struct {
 	config
-	op              Op
-	typ             string
-	id              *string
-	organization_id *string
-	social_set_id   *string
-	name            *string
-	color           *string
-	created_at      *time.Time
-	clearedFields   map[string]struct{}
-	done            bool
-	oldValue        func(context.Context) (*ContentDraftTag, error)
-	predicates      []predicate.ContentDraftTag
+	op                Op
+	typ               string
+	id                *string
+	organization_id   *string
+	name              *string
+	color             *string
+	created_at        *time.Time
+	clearedFields     map[string]struct{}
+	social_set        *string
+	clearedsocial_set bool
+	done              bool
+	oldValue          func(context.Context) (*ContentDraftTag, error)
+	predicates        []predicate.ContentDraftTag
 }
 
 var _ ent.Mutation = (*ContentDraftTagMutation)(nil)
@@ -51922,12 +54698,12 @@ func (m *ContentDraftTagMutation) ResetOrganizationID() {
 
 // SetSocialSetID sets the "social_set_id" field.
 func (m *ContentDraftTagMutation) SetSocialSetID(s string) {
-	m.social_set_id = &s
+	m.social_set = &s
 }
 
 // SocialSetID returns the value of the "social_set_id" field in the mutation.
 func (m *ContentDraftTagMutation) SocialSetID() (r string, exists bool) {
-	v := m.social_set_id
+	v := m.social_set
 	if v == nil {
 		return
 	}
@@ -51953,7 +54729,7 @@ func (m *ContentDraftTagMutation) OldSocialSetID(ctx context.Context) (v string,
 
 // ResetSocialSetID resets all changes to the "social_set_id" field.
 func (m *ContentDraftTagMutation) ResetSocialSetID() {
-	m.social_set_id = nil
+	m.social_set = nil
 }
 
 // SetName sets the "name" field.
@@ -52064,6 +54840,33 @@ func (m *ContentDraftTagMutation) ResetCreatedAt() {
 	m.created_at = nil
 }
 
+// ClearSocialSet clears the "social_set" edge to the SocialSet entity.
+func (m *ContentDraftTagMutation) ClearSocialSet() {
+	m.clearedsocial_set = true
+	m.clearedFields[contentdrafttag.FieldSocialSetID] = struct{}{}
+}
+
+// SocialSetCleared reports if the "social_set" edge to the SocialSet entity was cleared.
+func (m *ContentDraftTagMutation) SocialSetCleared() bool {
+	return m.clearedsocial_set
+}
+
+// SocialSetIDs returns the "social_set" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// SocialSetID instead. It exists only for internal usage by the builders.
+func (m *ContentDraftTagMutation) SocialSetIDs() (ids []string) {
+	if id := m.social_set; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetSocialSet resets all changes to the "social_set" edge.
+func (m *ContentDraftTagMutation) ResetSocialSet() {
+	m.social_set = nil
+	m.clearedsocial_set = false
+}
+
 // Where appends a list predicates to the ContentDraftTagMutation builder.
 func (m *ContentDraftTagMutation) Where(ps ...predicate.ContentDraftTag) {
 	m.predicates = append(m.predicates, ps...)
@@ -52102,7 +54905,7 @@ func (m *ContentDraftTagMutation) Fields() []string {
 	if m.organization_id != nil {
 		fields = append(fields, contentdrafttag.FieldOrganizationID)
 	}
-	if m.social_set_id != nil {
+	if m.social_set != nil {
 		fields = append(fields, contentdrafttag.FieldSocialSetID)
 	}
 	if m.name != nil {
@@ -52265,19 +55068,28 @@ func (m *ContentDraftTagMutation) ResetField(name string) error {
 
 // AddedEdges returns all edge names that were set/added in this mutation.
 func (m *ContentDraftTagMutation) AddedEdges() []string {
-	edges := make([]string, 0, 0)
+	edges := make([]string, 0, 1)
+	if m.social_set != nil {
+		edges = append(edges, contentdrafttag.EdgeSocialSet)
+	}
 	return edges
 }
 
 // AddedIDs returns all IDs (to other nodes) that were added for the given edge
 // name in this mutation.
 func (m *ContentDraftTagMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case contentdrafttag.EdgeSocialSet:
+		if id := m.social_set; id != nil {
+			return []ent.Value{*id}
+		}
+	}
 	return nil
 }
 
 // RemovedEdges returns all edge names that were removed in this mutation.
 func (m *ContentDraftTagMutation) RemovedEdges() []string {
-	edges := make([]string, 0, 0)
+	edges := make([]string, 0, 1)
 	return edges
 }
 
@@ -52289,25 +55101,42 @@ func (m *ContentDraftTagMutation) RemovedIDs(name string) []ent.Value {
 
 // ClearedEdges returns all edge names that were cleared in this mutation.
 func (m *ContentDraftTagMutation) ClearedEdges() []string {
-	edges := make([]string, 0, 0)
+	edges := make([]string, 0, 1)
+	if m.clearedsocial_set {
+		edges = append(edges, contentdrafttag.EdgeSocialSet)
+	}
 	return edges
 }
 
 // EdgeCleared returns a boolean which indicates if the edge with the given name
 // was cleared in this mutation.
 func (m *ContentDraftTagMutation) EdgeCleared(name string) bool {
+	switch name {
+	case contentdrafttag.EdgeSocialSet:
+		return m.clearedsocial_set
+	}
 	return false
 }
 
 // ClearEdge clears the value of the edge with the given name. It returns an error
 // if that edge is not defined in the schema.
 func (m *ContentDraftTagMutation) ClearEdge(name string) error {
+	switch name {
+	case contentdrafttag.EdgeSocialSet:
+		m.ClearSocialSet()
+		return nil
+	}
 	return fmt.Errorf("unknown ContentDraftTag unique edge %s", name)
 }
 
 // ResetEdge resets all changes to the edge with the given name in this mutation.
 // It returns an error if the edge is not defined in the schema.
 func (m *ContentDraftTagMutation) ResetEdge(name string) error {
+	switch name {
+	case contentdrafttag.EdgeSocialSet:
+		m.ResetSocialSet()
+		return nil
+	}
 	return fmt.Errorf("unknown ContentDraftTag edge %s", name)
 }
 
@@ -55523,33 +58352,40 @@ func (m *CreativeTemplateMutation) ResetEdge(name string) error {
 // CreativeVariantMutation represents an operation that mutates the CreativeVariant nodes in the graph.
 type CreativeVariantMutation struct {
 	config
-	op                   Op
-	typ                  string
-	id                   *string
-	organization_id      *string
-	release_id           *string
-	brand_kit_id         *string
-	brand_kit_version    *int
-	addbrand_kit_version *int
-	template_id          *string
-	template_version     *int
-	addtemplate_version  *int
-	design_id            *string
-	revision             *int
-	addrevision          *int
-	aspect_ratio         *string
-	status               *creativevariant.Status
-	created_by_user_id   *string
-	created_at           *time.Time
-	updated_at           *time.Time
-	clearedFields        map[string]struct{}
-	source_asset         *string
-	clearedsource_asset  bool
-	approval             *string
-	clearedapproval      bool
-	done                 bool
-	oldValue             func(context.Context) (*CreativeVariant, error)
-	predicates           []predicate.CreativeVariant
+	op                     Op
+	typ                    string
+	id                     *string
+	organization_id        *string
+	brand_kit_id           *string
+	brand_kit_version      *int
+	addbrand_kit_version   *int
+	template_id            *string
+	template_version       *int
+	addtemplate_version    *int
+	design_id              *string
+	revision               *int
+	addrevision            *int
+	aspect_ratio           *string
+	status                 *creativevariant.Status
+	created_by_user_id     *string
+	created_at             *time.Time
+	updated_at             *time.Time
+	clearedFields          map[string]struct{}
+	source_asset           *string
+	clearedsource_asset    bool
+	approval               *string
+	clearedapproval        bool
+	release                *string
+	clearedrelease         bool
+	campaign_posts         map[string]struct{}
+	removedcampaign_posts  map[string]struct{}
+	clearedcampaign_posts  bool
+	scheduled_posts        map[string]struct{}
+	removedscheduled_posts map[string]struct{}
+	clearedscheduled_posts bool
+	done                   bool
+	oldValue               func(context.Context) (*CreativeVariant, error)
+	predicates             []predicate.CreativeVariant
 }
 
 var _ ent.Mutation = (*CreativeVariantMutation)(nil)
@@ -55730,12 +58566,12 @@ func (m *CreativeVariantMutation) ResetSourceAssetID() {
 
 // SetReleaseID sets the "release_id" field.
 func (m *CreativeVariantMutation) SetReleaseID(s string) {
-	m.release_id = &s
+	m.release = &s
 }
 
 // ReleaseID returns the value of the "release_id" field in the mutation.
 func (m *CreativeVariantMutation) ReleaseID() (r string, exists bool) {
-	v := m.release_id
+	v := m.release
 	if v == nil {
 		return
 	}
@@ -55761,7 +58597,7 @@ func (m *CreativeVariantMutation) OldReleaseID(ctx context.Context) (v string, e
 
 // ResetReleaseID resets all changes to the "release_id" field.
 func (m *CreativeVariantMutation) ResetReleaseID() {
-	m.release_id = nil
+	m.release = nil
 }
 
 // SetBrandKitID sets the "brand_kit_id" field.
@@ -56353,6 +59189,141 @@ func (m *CreativeVariantMutation) ResetApproval() {
 	m.clearedapproval = false
 }
 
+// ClearRelease clears the "release" edge to the Release entity.
+func (m *CreativeVariantMutation) ClearRelease() {
+	m.clearedrelease = true
+	m.clearedFields[creativevariant.FieldReleaseID] = struct{}{}
+}
+
+// ReleaseCleared reports if the "release" edge to the Release entity was cleared.
+func (m *CreativeVariantMutation) ReleaseCleared() bool {
+	return m.clearedrelease
+}
+
+// ReleaseIDs returns the "release" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// ReleaseID instead. It exists only for internal usage by the builders.
+func (m *CreativeVariantMutation) ReleaseIDs() (ids []string) {
+	if id := m.release; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetRelease resets all changes to the "release" edge.
+func (m *CreativeVariantMutation) ResetRelease() {
+	m.release = nil
+	m.clearedrelease = false
+}
+
+// AddCampaignPostIDs adds the "campaign_posts" edge to the CampaignPost entity by ids.
+func (m *CreativeVariantMutation) AddCampaignPostIDs(ids ...string) {
+	if m.campaign_posts == nil {
+		m.campaign_posts = make(map[string]struct{})
+	}
+	for i := range ids {
+		m.campaign_posts[ids[i]] = struct{}{}
+	}
+}
+
+// ClearCampaignPosts clears the "campaign_posts" edge to the CampaignPost entity.
+func (m *CreativeVariantMutation) ClearCampaignPosts() {
+	m.clearedcampaign_posts = true
+}
+
+// CampaignPostsCleared reports if the "campaign_posts" edge to the CampaignPost entity was cleared.
+func (m *CreativeVariantMutation) CampaignPostsCleared() bool {
+	return m.clearedcampaign_posts
+}
+
+// RemoveCampaignPostIDs removes the "campaign_posts" edge to the CampaignPost entity by IDs.
+func (m *CreativeVariantMutation) RemoveCampaignPostIDs(ids ...string) {
+	if m.removedcampaign_posts == nil {
+		m.removedcampaign_posts = make(map[string]struct{})
+	}
+	for i := range ids {
+		delete(m.campaign_posts, ids[i])
+		m.removedcampaign_posts[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedCampaignPosts returns the removed IDs of the "campaign_posts" edge to the CampaignPost entity.
+func (m *CreativeVariantMutation) RemovedCampaignPostsIDs() (ids []string) {
+	for id := range m.removedcampaign_posts {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// CampaignPostsIDs returns the "campaign_posts" edge IDs in the mutation.
+func (m *CreativeVariantMutation) CampaignPostsIDs() (ids []string) {
+	for id := range m.campaign_posts {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetCampaignPosts resets all changes to the "campaign_posts" edge.
+func (m *CreativeVariantMutation) ResetCampaignPosts() {
+	m.campaign_posts = nil
+	m.clearedcampaign_posts = false
+	m.removedcampaign_posts = nil
+}
+
+// AddScheduledPostIDs adds the "scheduled_posts" edge to the ScheduledPost entity by ids.
+func (m *CreativeVariantMutation) AddScheduledPostIDs(ids ...string) {
+	if m.scheduled_posts == nil {
+		m.scheduled_posts = make(map[string]struct{})
+	}
+	for i := range ids {
+		m.scheduled_posts[ids[i]] = struct{}{}
+	}
+}
+
+// ClearScheduledPosts clears the "scheduled_posts" edge to the ScheduledPost entity.
+func (m *CreativeVariantMutation) ClearScheduledPosts() {
+	m.clearedscheduled_posts = true
+}
+
+// ScheduledPostsCleared reports if the "scheduled_posts" edge to the ScheduledPost entity was cleared.
+func (m *CreativeVariantMutation) ScheduledPostsCleared() bool {
+	return m.clearedscheduled_posts
+}
+
+// RemoveScheduledPostIDs removes the "scheduled_posts" edge to the ScheduledPost entity by IDs.
+func (m *CreativeVariantMutation) RemoveScheduledPostIDs(ids ...string) {
+	if m.removedscheduled_posts == nil {
+		m.removedscheduled_posts = make(map[string]struct{})
+	}
+	for i := range ids {
+		delete(m.scheduled_posts, ids[i])
+		m.removedscheduled_posts[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedScheduledPosts returns the removed IDs of the "scheduled_posts" edge to the ScheduledPost entity.
+func (m *CreativeVariantMutation) RemovedScheduledPostsIDs() (ids []string) {
+	for id := range m.removedscheduled_posts {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ScheduledPostsIDs returns the "scheduled_posts" edge IDs in the mutation.
+func (m *CreativeVariantMutation) ScheduledPostsIDs() (ids []string) {
+	for id := range m.scheduled_posts {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetScheduledPosts resets all changes to the "scheduled_posts" edge.
+func (m *CreativeVariantMutation) ResetScheduledPosts() {
+	m.scheduled_posts = nil
+	m.clearedscheduled_posts = false
+	m.removedscheduled_posts = nil
+}
+
 // Where appends a list predicates to the CreativeVariantMutation builder.
 func (m *CreativeVariantMutation) Where(ps ...predicate.CreativeVariant) {
 	m.predicates = append(m.predicates, ps...)
@@ -56394,7 +59365,7 @@ func (m *CreativeVariantMutation) Fields() []string {
 	if m.source_asset != nil {
 		fields = append(fields, creativevariant.FieldSourceAssetID)
 	}
-	if m.release_id != nil {
+	if m.release != nil {
 		fields = append(fields, creativevariant.FieldReleaseID)
 	}
 	if m.brand_kit_id != nil {
@@ -56779,12 +59750,21 @@ func (m *CreativeVariantMutation) ResetField(name string) error {
 
 // AddedEdges returns all edge names that were set/added in this mutation.
 func (m *CreativeVariantMutation) AddedEdges() []string {
-	edges := make([]string, 0, 2)
+	edges := make([]string, 0, 5)
 	if m.source_asset != nil {
 		edges = append(edges, creativevariant.EdgeSourceAsset)
 	}
 	if m.approval != nil {
 		edges = append(edges, creativevariant.EdgeApproval)
+	}
+	if m.release != nil {
+		edges = append(edges, creativevariant.EdgeRelease)
+	}
+	if m.campaign_posts != nil {
+		edges = append(edges, creativevariant.EdgeCampaignPosts)
+	}
+	if m.scheduled_posts != nil {
+		edges = append(edges, creativevariant.EdgeScheduledPosts)
 	}
 	return edges
 }
@@ -56801,30 +59781,75 @@ func (m *CreativeVariantMutation) AddedIDs(name string) []ent.Value {
 		if id := m.approval; id != nil {
 			return []ent.Value{*id}
 		}
+	case creativevariant.EdgeRelease:
+		if id := m.release; id != nil {
+			return []ent.Value{*id}
+		}
+	case creativevariant.EdgeCampaignPosts:
+		ids := make([]ent.Value, 0, len(m.campaign_posts))
+		for id := range m.campaign_posts {
+			ids = append(ids, id)
+		}
+		return ids
+	case creativevariant.EdgeScheduledPosts:
+		ids := make([]ent.Value, 0, len(m.scheduled_posts))
+		for id := range m.scheduled_posts {
+			ids = append(ids, id)
+		}
+		return ids
 	}
 	return nil
 }
 
 // RemovedEdges returns all edge names that were removed in this mutation.
 func (m *CreativeVariantMutation) RemovedEdges() []string {
-	edges := make([]string, 0, 2)
+	edges := make([]string, 0, 5)
+	if m.removedcampaign_posts != nil {
+		edges = append(edges, creativevariant.EdgeCampaignPosts)
+	}
+	if m.removedscheduled_posts != nil {
+		edges = append(edges, creativevariant.EdgeScheduledPosts)
+	}
 	return edges
 }
 
 // RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
 // the given name in this mutation.
 func (m *CreativeVariantMutation) RemovedIDs(name string) []ent.Value {
+	switch name {
+	case creativevariant.EdgeCampaignPosts:
+		ids := make([]ent.Value, 0, len(m.removedcampaign_posts))
+		for id := range m.removedcampaign_posts {
+			ids = append(ids, id)
+		}
+		return ids
+	case creativevariant.EdgeScheduledPosts:
+		ids := make([]ent.Value, 0, len(m.removedscheduled_posts))
+		for id := range m.removedscheduled_posts {
+			ids = append(ids, id)
+		}
+		return ids
+	}
 	return nil
 }
 
 // ClearedEdges returns all edge names that were cleared in this mutation.
 func (m *CreativeVariantMutation) ClearedEdges() []string {
-	edges := make([]string, 0, 2)
+	edges := make([]string, 0, 5)
 	if m.clearedsource_asset {
 		edges = append(edges, creativevariant.EdgeSourceAsset)
 	}
 	if m.clearedapproval {
 		edges = append(edges, creativevariant.EdgeApproval)
+	}
+	if m.clearedrelease {
+		edges = append(edges, creativevariant.EdgeRelease)
+	}
+	if m.clearedcampaign_posts {
+		edges = append(edges, creativevariant.EdgeCampaignPosts)
+	}
+	if m.clearedscheduled_posts {
+		edges = append(edges, creativevariant.EdgeScheduledPosts)
 	}
 	return edges
 }
@@ -56837,6 +59862,12 @@ func (m *CreativeVariantMutation) EdgeCleared(name string) bool {
 		return m.clearedsource_asset
 	case creativevariant.EdgeApproval:
 		return m.clearedapproval
+	case creativevariant.EdgeRelease:
+		return m.clearedrelease
+	case creativevariant.EdgeCampaignPosts:
+		return m.clearedcampaign_posts
+	case creativevariant.EdgeScheduledPosts:
+		return m.clearedscheduled_posts
 	}
 	return false
 }
@@ -56851,6 +59882,9 @@ func (m *CreativeVariantMutation) ClearEdge(name string) error {
 	case creativevariant.EdgeApproval:
 		m.ClearApproval()
 		return nil
+	case creativevariant.EdgeRelease:
+		m.ClearRelease()
+		return nil
 	}
 	return fmt.Errorf("unknown CreativeVariant unique edge %s", name)
 }
@@ -56864,6 +59898,15 @@ func (m *CreativeVariantMutation) ResetEdge(name string) error {
 		return nil
 	case creativevariant.EdgeApproval:
 		m.ResetApproval()
+		return nil
+	case creativevariant.EdgeRelease:
+		m.ResetRelease()
+		return nil
+	case creativevariant.EdgeCampaignPosts:
+		m.ResetCampaignPosts()
+		return nil
+	case creativevariant.EdgeScheduledPosts:
+		m.ResetScheduledPosts()
 		return nil
 	}
 	return fmt.Errorf("unknown CreativeVariant edge %s", name)
@@ -61226,6 +64269,12 @@ type DocSourceConnectionMutation struct {
 	created_at                  *time.Time
 	updated_at                  *time.Time
 	clearedFields               map[string]struct{}
+	bindings                    map[string]struct{}
+	removedbindings             map[string]struct{}
+	clearedbindings             bool
+	items                       map[string]struct{}
+	removeditems                map[string]struct{}
+	cleareditems                bool
 	done                        bool
 	oldValue                    func(context.Context) (*DocSourceConnection, error)
 	predicates                  []predicate.DocSourceConnection
@@ -62194,6 +65243,114 @@ func (m *DocSourceConnectionMutation) ResetUpdatedAt() {
 	m.updated_at = nil
 }
 
+// AddBindingIDs adds the "bindings" edge to the DocSyncBinding entity by ids.
+func (m *DocSourceConnectionMutation) AddBindingIDs(ids ...string) {
+	if m.bindings == nil {
+		m.bindings = make(map[string]struct{})
+	}
+	for i := range ids {
+		m.bindings[ids[i]] = struct{}{}
+	}
+}
+
+// ClearBindings clears the "bindings" edge to the DocSyncBinding entity.
+func (m *DocSourceConnectionMutation) ClearBindings() {
+	m.clearedbindings = true
+}
+
+// BindingsCleared reports if the "bindings" edge to the DocSyncBinding entity was cleared.
+func (m *DocSourceConnectionMutation) BindingsCleared() bool {
+	return m.clearedbindings
+}
+
+// RemoveBindingIDs removes the "bindings" edge to the DocSyncBinding entity by IDs.
+func (m *DocSourceConnectionMutation) RemoveBindingIDs(ids ...string) {
+	if m.removedbindings == nil {
+		m.removedbindings = make(map[string]struct{})
+	}
+	for i := range ids {
+		delete(m.bindings, ids[i])
+		m.removedbindings[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedBindings returns the removed IDs of the "bindings" edge to the DocSyncBinding entity.
+func (m *DocSourceConnectionMutation) RemovedBindingsIDs() (ids []string) {
+	for id := range m.removedbindings {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// BindingsIDs returns the "bindings" edge IDs in the mutation.
+func (m *DocSourceConnectionMutation) BindingsIDs() (ids []string) {
+	for id := range m.bindings {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetBindings resets all changes to the "bindings" edge.
+func (m *DocSourceConnectionMutation) ResetBindings() {
+	m.bindings = nil
+	m.clearedbindings = false
+	m.removedbindings = nil
+}
+
+// AddItemIDs adds the "items" edge to the DocSyncItem entity by ids.
+func (m *DocSourceConnectionMutation) AddItemIDs(ids ...string) {
+	if m.items == nil {
+		m.items = make(map[string]struct{})
+	}
+	for i := range ids {
+		m.items[ids[i]] = struct{}{}
+	}
+}
+
+// ClearItems clears the "items" edge to the DocSyncItem entity.
+func (m *DocSourceConnectionMutation) ClearItems() {
+	m.cleareditems = true
+}
+
+// ItemsCleared reports if the "items" edge to the DocSyncItem entity was cleared.
+func (m *DocSourceConnectionMutation) ItemsCleared() bool {
+	return m.cleareditems
+}
+
+// RemoveItemIDs removes the "items" edge to the DocSyncItem entity by IDs.
+func (m *DocSourceConnectionMutation) RemoveItemIDs(ids ...string) {
+	if m.removeditems == nil {
+		m.removeditems = make(map[string]struct{})
+	}
+	for i := range ids {
+		delete(m.items, ids[i])
+		m.removeditems[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedItems returns the removed IDs of the "items" edge to the DocSyncItem entity.
+func (m *DocSourceConnectionMutation) RemovedItemsIDs() (ids []string) {
+	for id := range m.removeditems {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ItemsIDs returns the "items" edge IDs in the mutation.
+func (m *DocSourceConnectionMutation) ItemsIDs() (ids []string) {
+	for id := range m.items {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetItems resets all changes to the "items" edge.
+func (m *DocSourceConnectionMutation) ResetItems() {
+	m.items = nil
+	m.cleareditems = false
+	m.removeditems = nil
+}
+
 // Where appends a list predicates to the DocSourceConnectionMutation builder.
 func (m *DocSourceConnectionMutation) Where(ps ...predicate.DocSourceConnection) {
 	m.predicates = append(m.predicates, ps...)
@@ -62716,49 +65873,111 @@ func (m *DocSourceConnectionMutation) ResetField(name string) error {
 
 // AddedEdges returns all edge names that were set/added in this mutation.
 func (m *DocSourceConnectionMutation) AddedEdges() []string {
-	edges := make([]string, 0, 0)
+	edges := make([]string, 0, 2)
+	if m.bindings != nil {
+		edges = append(edges, docsourceconnection.EdgeBindings)
+	}
+	if m.items != nil {
+		edges = append(edges, docsourceconnection.EdgeItems)
+	}
 	return edges
 }
 
 // AddedIDs returns all IDs (to other nodes) that were added for the given edge
 // name in this mutation.
 func (m *DocSourceConnectionMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case docsourceconnection.EdgeBindings:
+		ids := make([]ent.Value, 0, len(m.bindings))
+		for id := range m.bindings {
+			ids = append(ids, id)
+		}
+		return ids
+	case docsourceconnection.EdgeItems:
+		ids := make([]ent.Value, 0, len(m.items))
+		for id := range m.items {
+			ids = append(ids, id)
+		}
+		return ids
+	}
 	return nil
 }
 
 // RemovedEdges returns all edge names that were removed in this mutation.
 func (m *DocSourceConnectionMutation) RemovedEdges() []string {
-	edges := make([]string, 0, 0)
+	edges := make([]string, 0, 2)
+	if m.removedbindings != nil {
+		edges = append(edges, docsourceconnection.EdgeBindings)
+	}
+	if m.removeditems != nil {
+		edges = append(edges, docsourceconnection.EdgeItems)
+	}
 	return edges
 }
 
 // RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
 // the given name in this mutation.
 func (m *DocSourceConnectionMutation) RemovedIDs(name string) []ent.Value {
+	switch name {
+	case docsourceconnection.EdgeBindings:
+		ids := make([]ent.Value, 0, len(m.removedbindings))
+		for id := range m.removedbindings {
+			ids = append(ids, id)
+		}
+		return ids
+	case docsourceconnection.EdgeItems:
+		ids := make([]ent.Value, 0, len(m.removeditems))
+		for id := range m.removeditems {
+			ids = append(ids, id)
+		}
+		return ids
+	}
 	return nil
 }
 
 // ClearedEdges returns all edge names that were cleared in this mutation.
 func (m *DocSourceConnectionMutation) ClearedEdges() []string {
-	edges := make([]string, 0, 0)
+	edges := make([]string, 0, 2)
+	if m.clearedbindings {
+		edges = append(edges, docsourceconnection.EdgeBindings)
+	}
+	if m.cleareditems {
+		edges = append(edges, docsourceconnection.EdgeItems)
+	}
 	return edges
 }
 
 // EdgeCleared returns a boolean which indicates if the edge with the given name
 // was cleared in this mutation.
 func (m *DocSourceConnectionMutation) EdgeCleared(name string) bool {
+	switch name {
+	case docsourceconnection.EdgeBindings:
+		return m.clearedbindings
+	case docsourceconnection.EdgeItems:
+		return m.cleareditems
+	}
 	return false
 }
 
 // ClearEdge clears the value of the edge with the given name. It returns an error
 // if that edge is not defined in the schema.
 func (m *DocSourceConnectionMutation) ClearEdge(name string) error {
+	switch name {
+	}
 	return fmt.Errorf("unknown DocSourceConnection unique edge %s", name)
 }
 
 // ResetEdge resets all changes to the edge with the given name in this mutation.
 // It returns an error if the edge is not defined in the schema.
 func (m *DocSourceConnectionMutation) ResetEdge(name string) error {
+	switch name {
+	case docsourceconnection.EdgeBindings:
+		m.ResetBindings()
+		return nil
+	case docsourceconnection.EdgeItems:
+		m.ResetItems()
+		return nil
+	}
 	return fmt.Errorf("unknown DocSourceConnection edge %s", name)
 }
 
@@ -62770,7 +65989,6 @@ type DocSyncBindingMutation struct {
 	id                           *string
 	organization_id              *string
 	owner_user_id                *string
-	connection_id                *string
 	provider                     *docsyncbinding.Provider
 	external_container_id        *string
 	container_kind               *docsyncbinding.ContainerKind
@@ -62786,6 +66004,11 @@ type DocSyncBindingMutation struct {
 	created_at                   *time.Time
 	updated_at                   *time.Time
 	clearedFields                map[string]struct{}
+	connection                   *string
+	clearedconnection            bool
+	items                        map[string]struct{}
+	removeditems                 map[string]struct{}
+	cleareditems                 bool
 	done                         bool
 	oldValue                     func(context.Context) (*DocSyncBinding, error)
 	predicates                   []predicate.DocSyncBinding
@@ -62969,12 +66192,12 @@ func (m *DocSyncBindingMutation) ResetOwnerUserID() {
 
 // SetConnectionID sets the "connection_id" field.
 func (m *DocSyncBindingMutation) SetConnectionID(s string) {
-	m.connection_id = &s
+	m.connection = &s
 }
 
 // ConnectionID returns the value of the "connection_id" field in the mutation.
 func (m *DocSyncBindingMutation) ConnectionID() (r string, exists bool) {
-	v := m.connection_id
+	v := m.connection
 	if v == nil {
 		return
 	}
@@ -63000,7 +66223,7 @@ func (m *DocSyncBindingMutation) OldConnectionID(ctx context.Context) (v string,
 
 // ResetConnectionID resets all changes to the "connection_id" field.
 func (m *DocSyncBindingMutation) ResetConnectionID() {
-	m.connection_id = nil
+	m.connection = nil
 }
 
 // SetProvider sets the "provider" field.
@@ -63533,6 +66756,87 @@ func (m *DocSyncBindingMutation) ResetUpdatedAt() {
 	m.updated_at = nil
 }
 
+// ClearConnection clears the "connection" edge to the DocSourceConnection entity.
+func (m *DocSyncBindingMutation) ClearConnection() {
+	m.clearedconnection = true
+	m.clearedFields[docsyncbinding.FieldConnectionID] = struct{}{}
+}
+
+// ConnectionCleared reports if the "connection" edge to the DocSourceConnection entity was cleared.
+func (m *DocSyncBindingMutation) ConnectionCleared() bool {
+	return m.clearedconnection
+}
+
+// ConnectionIDs returns the "connection" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// ConnectionID instead. It exists only for internal usage by the builders.
+func (m *DocSyncBindingMutation) ConnectionIDs() (ids []string) {
+	if id := m.connection; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetConnection resets all changes to the "connection" edge.
+func (m *DocSyncBindingMutation) ResetConnection() {
+	m.connection = nil
+	m.clearedconnection = false
+}
+
+// AddItemIDs adds the "items" edge to the DocSyncItem entity by ids.
+func (m *DocSyncBindingMutation) AddItemIDs(ids ...string) {
+	if m.items == nil {
+		m.items = make(map[string]struct{})
+	}
+	for i := range ids {
+		m.items[ids[i]] = struct{}{}
+	}
+}
+
+// ClearItems clears the "items" edge to the DocSyncItem entity.
+func (m *DocSyncBindingMutation) ClearItems() {
+	m.cleareditems = true
+}
+
+// ItemsCleared reports if the "items" edge to the DocSyncItem entity was cleared.
+func (m *DocSyncBindingMutation) ItemsCleared() bool {
+	return m.cleareditems
+}
+
+// RemoveItemIDs removes the "items" edge to the DocSyncItem entity by IDs.
+func (m *DocSyncBindingMutation) RemoveItemIDs(ids ...string) {
+	if m.removeditems == nil {
+		m.removeditems = make(map[string]struct{})
+	}
+	for i := range ids {
+		delete(m.items, ids[i])
+		m.removeditems[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedItems returns the removed IDs of the "items" edge to the DocSyncItem entity.
+func (m *DocSyncBindingMutation) RemovedItemsIDs() (ids []string) {
+	for id := range m.removeditems {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ItemsIDs returns the "items" edge IDs in the mutation.
+func (m *DocSyncBindingMutation) ItemsIDs() (ids []string) {
+	for id := range m.items {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetItems resets all changes to the "items" edge.
+func (m *DocSyncBindingMutation) ResetItems() {
+	m.items = nil
+	m.cleareditems = false
+	m.removeditems = nil
+}
+
 // Where appends a list predicates to the DocSyncBindingMutation builder.
 func (m *DocSyncBindingMutation) Where(ps ...predicate.DocSyncBinding) {
 	m.predicates = append(m.predicates, ps...)
@@ -63574,7 +66878,7 @@ func (m *DocSyncBindingMutation) Fields() []string {
 	if m.owner_user_id != nil {
 		fields = append(fields, docsyncbinding.FieldOwnerUserID)
 	}
-	if m.connection_id != nil {
+	if m.connection != nil {
 		fields = append(fields, docsyncbinding.FieldConnectionID)
 	}
 	if m.provider != nil {
@@ -63953,49 +67257,103 @@ func (m *DocSyncBindingMutation) ResetField(name string) error {
 
 // AddedEdges returns all edge names that were set/added in this mutation.
 func (m *DocSyncBindingMutation) AddedEdges() []string {
-	edges := make([]string, 0, 0)
+	edges := make([]string, 0, 2)
+	if m.connection != nil {
+		edges = append(edges, docsyncbinding.EdgeConnection)
+	}
+	if m.items != nil {
+		edges = append(edges, docsyncbinding.EdgeItems)
+	}
 	return edges
 }
 
 // AddedIDs returns all IDs (to other nodes) that were added for the given edge
 // name in this mutation.
 func (m *DocSyncBindingMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case docsyncbinding.EdgeConnection:
+		if id := m.connection; id != nil {
+			return []ent.Value{*id}
+		}
+	case docsyncbinding.EdgeItems:
+		ids := make([]ent.Value, 0, len(m.items))
+		for id := range m.items {
+			ids = append(ids, id)
+		}
+		return ids
+	}
 	return nil
 }
 
 // RemovedEdges returns all edge names that were removed in this mutation.
 func (m *DocSyncBindingMutation) RemovedEdges() []string {
-	edges := make([]string, 0, 0)
+	edges := make([]string, 0, 2)
+	if m.removeditems != nil {
+		edges = append(edges, docsyncbinding.EdgeItems)
+	}
 	return edges
 }
 
 // RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
 // the given name in this mutation.
 func (m *DocSyncBindingMutation) RemovedIDs(name string) []ent.Value {
+	switch name {
+	case docsyncbinding.EdgeItems:
+		ids := make([]ent.Value, 0, len(m.removeditems))
+		for id := range m.removeditems {
+			ids = append(ids, id)
+		}
+		return ids
+	}
 	return nil
 }
 
 // ClearedEdges returns all edge names that were cleared in this mutation.
 func (m *DocSyncBindingMutation) ClearedEdges() []string {
-	edges := make([]string, 0, 0)
+	edges := make([]string, 0, 2)
+	if m.clearedconnection {
+		edges = append(edges, docsyncbinding.EdgeConnection)
+	}
+	if m.cleareditems {
+		edges = append(edges, docsyncbinding.EdgeItems)
+	}
 	return edges
 }
 
 // EdgeCleared returns a boolean which indicates if the edge with the given name
 // was cleared in this mutation.
 func (m *DocSyncBindingMutation) EdgeCleared(name string) bool {
+	switch name {
+	case docsyncbinding.EdgeConnection:
+		return m.clearedconnection
+	case docsyncbinding.EdgeItems:
+		return m.cleareditems
+	}
 	return false
 }
 
 // ClearEdge clears the value of the edge with the given name. It returns an error
 // if that edge is not defined in the schema.
 func (m *DocSyncBindingMutation) ClearEdge(name string) error {
+	switch name {
+	case docsyncbinding.EdgeConnection:
+		m.ClearConnection()
+		return nil
+	}
 	return fmt.Errorf("unknown DocSyncBinding unique edge %s", name)
 }
 
 // ResetEdge resets all changes to the edge with the given name in this mutation.
 // It returns an error if the edge is not defined in the schema.
 func (m *DocSyncBindingMutation) ResetEdge(name string) error {
+	switch name {
+	case docsyncbinding.EdgeConnection:
+		m.ResetConnection()
+		return nil
+	case docsyncbinding.EdgeItems:
+		m.ResetItems()
+		return nil
+	}
 	return fmt.Errorf("unknown DocSyncBinding edge %s", name)
 }
 
@@ -64007,7 +67365,6 @@ type DocSyncConflictMutation struct {
 	id                     *string
 	organization_id        *string
 	owner_user_id          *string
-	item_id                *string
 	base_markdown          *string
 	base_object_key        *string
 	base_sha256            *string
@@ -64026,6 +67383,8 @@ type DocSyncConflictMutation struct {
 	resolved_at            *time.Time
 	resolution_strategy    *string
 	clearedFields          map[string]struct{}
+	item                   *string
+	cleareditem            bool
 	done                   bool
 	oldValue               func(context.Context) (*DocSyncConflict, error)
 	predicates             []predicate.DocSyncConflict
@@ -64209,12 +67568,12 @@ func (m *DocSyncConflictMutation) ResetOwnerUserID() {
 
 // SetItemID sets the "item_id" field.
 func (m *DocSyncConflictMutation) SetItemID(s string) {
-	m.item_id = &s
+	m.item = &s
 }
 
 // ItemID returns the value of the "item_id" field in the mutation.
 func (m *DocSyncConflictMutation) ItemID() (r string, exists bool) {
-	v := m.item_id
+	v := m.item
 	if v == nil {
 		return
 	}
@@ -64240,7 +67599,7 @@ func (m *DocSyncConflictMutation) OldItemID(ctx context.Context) (v string, err 
 
 // ResetItemID resets all changes to the "item_id" field.
 func (m *DocSyncConflictMutation) ResetItemID() {
-	m.item_id = nil
+	m.item = nil
 }
 
 // SetBaseMarkdown sets the "base_markdown" field.
@@ -64959,6 +68318,33 @@ func (m *DocSyncConflictMutation) ResetResolutionStrategy() {
 	delete(m.clearedFields, docsyncconflict.FieldResolutionStrategy)
 }
 
+// ClearItem clears the "item" edge to the DocSyncItem entity.
+func (m *DocSyncConflictMutation) ClearItem() {
+	m.cleareditem = true
+	m.clearedFields[docsyncconflict.FieldItemID] = struct{}{}
+}
+
+// ItemCleared reports if the "item" edge to the DocSyncItem entity was cleared.
+func (m *DocSyncConflictMutation) ItemCleared() bool {
+	return m.cleareditem
+}
+
+// ItemIDs returns the "item" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// ItemID instead. It exists only for internal usage by the builders.
+func (m *DocSyncConflictMutation) ItemIDs() (ids []string) {
+	if id := m.item; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetItem resets all changes to the "item" edge.
+func (m *DocSyncConflictMutation) ResetItem() {
+	m.item = nil
+	m.cleareditem = false
+}
+
 // Where appends a list predicates to the DocSyncConflictMutation builder.
 func (m *DocSyncConflictMutation) Where(ps ...predicate.DocSyncConflict) {
 	m.predicates = append(m.predicates, ps...)
@@ -65000,7 +68386,7 @@ func (m *DocSyncConflictMutation) Fields() []string {
 	if m.owner_user_id != nil {
 		fields = append(fields, docsyncconflict.FieldOwnerUserID)
 	}
-	if m.item_id != nil {
+	if m.item != nil {
 		fields = append(fields, docsyncconflict.FieldItemID)
 	}
 	if m.base_markdown != nil {
@@ -65466,19 +68852,28 @@ func (m *DocSyncConflictMutation) ResetField(name string) error {
 
 // AddedEdges returns all edge names that were set/added in this mutation.
 func (m *DocSyncConflictMutation) AddedEdges() []string {
-	edges := make([]string, 0, 0)
+	edges := make([]string, 0, 1)
+	if m.item != nil {
+		edges = append(edges, docsyncconflict.EdgeItem)
+	}
 	return edges
 }
 
 // AddedIDs returns all IDs (to other nodes) that were added for the given edge
 // name in this mutation.
 func (m *DocSyncConflictMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case docsyncconflict.EdgeItem:
+		if id := m.item; id != nil {
+			return []ent.Value{*id}
+		}
+	}
 	return nil
 }
 
 // RemovedEdges returns all edge names that were removed in this mutation.
 func (m *DocSyncConflictMutation) RemovedEdges() []string {
-	edges := make([]string, 0, 0)
+	edges := make([]string, 0, 1)
 	return edges
 }
 
@@ -65490,25 +68885,42 @@ func (m *DocSyncConflictMutation) RemovedIDs(name string) []ent.Value {
 
 // ClearedEdges returns all edge names that were cleared in this mutation.
 func (m *DocSyncConflictMutation) ClearedEdges() []string {
-	edges := make([]string, 0, 0)
+	edges := make([]string, 0, 1)
+	if m.cleareditem {
+		edges = append(edges, docsyncconflict.EdgeItem)
+	}
 	return edges
 }
 
 // EdgeCleared returns a boolean which indicates if the edge with the given name
 // was cleared in this mutation.
 func (m *DocSyncConflictMutation) EdgeCleared(name string) bool {
+	switch name {
+	case docsyncconflict.EdgeItem:
+		return m.cleareditem
+	}
 	return false
 }
 
 // ClearEdge clears the value of the edge with the given name. It returns an error
 // if that edge is not defined in the schema.
 func (m *DocSyncConflictMutation) ClearEdge(name string) error {
+	switch name {
+	case docsyncconflict.EdgeItem:
+		m.ClearItem()
+		return nil
+	}
 	return fmt.Errorf("unknown DocSyncConflict unique edge %s", name)
 }
 
 // ResetEdge resets all changes to the edge with the given name in this mutation.
 // It returns an error if the edge is not defined in the schema.
 func (m *DocSyncConflictMutation) ResetEdge(name string) error {
+	switch name {
+	case docsyncconflict.EdgeItem:
+		m.ResetItem()
+		return nil
+	}
 	return fmt.Errorf("unknown DocSyncConflict edge %s", name)
 }
 
@@ -66374,8 +69786,6 @@ type DocSyncItemMutation struct {
 	id                         *string
 	organization_id            *string
 	owner_user_id              *string
-	binding_id                 *string
-	connection_id              *string
 	provider                   *docsyncitem.Provider
 	external_item_id           *string
 	external_parent_id         *string
@@ -66405,6 +69815,13 @@ type DocSyncItemMutation struct {
 	created_at                 *time.Time
 	updated_at                 *time.Time
 	clearedFields              map[string]struct{}
+	binding                    *string
+	clearedbinding             bool
+	connection                 *string
+	clearedconnection          bool
+	conflicts                  map[string]struct{}
+	removedconflicts           map[string]struct{}
+	clearedconflicts           bool
 	done                       bool
 	oldValue                   func(context.Context) (*DocSyncItem, error)
 	predicates                 []predicate.DocSyncItem
@@ -66588,12 +70005,12 @@ func (m *DocSyncItemMutation) ResetOwnerUserID() {
 
 // SetBindingID sets the "binding_id" field.
 func (m *DocSyncItemMutation) SetBindingID(s string) {
-	m.binding_id = &s
+	m.binding = &s
 }
 
 // BindingID returns the value of the "binding_id" field in the mutation.
 func (m *DocSyncItemMutation) BindingID() (r string, exists bool) {
-	v := m.binding_id
+	v := m.binding
 	if v == nil {
 		return
 	}
@@ -66619,17 +70036,17 @@ func (m *DocSyncItemMutation) OldBindingID(ctx context.Context) (v string, err e
 
 // ResetBindingID resets all changes to the "binding_id" field.
 func (m *DocSyncItemMutation) ResetBindingID() {
-	m.binding_id = nil
+	m.binding = nil
 }
 
 // SetConnectionID sets the "connection_id" field.
 func (m *DocSyncItemMutation) SetConnectionID(s string) {
-	m.connection_id = &s
+	m.connection = &s
 }
 
 // ConnectionID returns the value of the "connection_id" field in the mutation.
 func (m *DocSyncItemMutation) ConnectionID() (r string, exists bool) {
-	v := m.connection_id
+	v := m.connection
 	if v == nil {
 		return
 	}
@@ -66655,7 +70072,7 @@ func (m *DocSyncItemMutation) OldConnectionID(ctx context.Context) (v string, er
 
 // ResetConnectionID resets all changes to the "connection_id" field.
 func (m *DocSyncItemMutation) ResetConnectionID() {
-	m.connection_id = nil
+	m.connection = nil
 }
 
 // SetProvider sets the "provider" field.
@@ -67767,6 +71184,114 @@ func (m *DocSyncItemMutation) ResetUpdatedAt() {
 	m.updated_at = nil
 }
 
+// ClearBinding clears the "binding" edge to the DocSyncBinding entity.
+func (m *DocSyncItemMutation) ClearBinding() {
+	m.clearedbinding = true
+	m.clearedFields[docsyncitem.FieldBindingID] = struct{}{}
+}
+
+// BindingCleared reports if the "binding" edge to the DocSyncBinding entity was cleared.
+func (m *DocSyncItemMutation) BindingCleared() bool {
+	return m.clearedbinding
+}
+
+// BindingIDs returns the "binding" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// BindingID instead. It exists only for internal usage by the builders.
+func (m *DocSyncItemMutation) BindingIDs() (ids []string) {
+	if id := m.binding; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetBinding resets all changes to the "binding" edge.
+func (m *DocSyncItemMutation) ResetBinding() {
+	m.binding = nil
+	m.clearedbinding = false
+}
+
+// ClearConnection clears the "connection" edge to the DocSourceConnection entity.
+func (m *DocSyncItemMutation) ClearConnection() {
+	m.clearedconnection = true
+	m.clearedFields[docsyncitem.FieldConnectionID] = struct{}{}
+}
+
+// ConnectionCleared reports if the "connection" edge to the DocSourceConnection entity was cleared.
+func (m *DocSyncItemMutation) ConnectionCleared() bool {
+	return m.clearedconnection
+}
+
+// ConnectionIDs returns the "connection" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// ConnectionID instead. It exists only for internal usage by the builders.
+func (m *DocSyncItemMutation) ConnectionIDs() (ids []string) {
+	if id := m.connection; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetConnection resets all changes to the "connection" edge.
+func (m *DocSyncItemMutation) ResetConnection() {
+	m.connection = nil
+	m.clearedconnection = false
+}
+
+// AddConflictIDs adds the "conflicts" edge to the DocSyncConflict entity by ids.
+func (m *DocSyncItemMutation) AddConflictIDs(ids ...string) {
+	if m.conflicts == nil {
+		m.conflicts = make(map[string]struct{})
+	}
+	for i := range ids {
+		m.conflicts[ids[i]] = struct{}{}
+	}
+}
+
+// ClearConflicts clears the "conflicts" edge to the DocSyncConflict entity.
+func (m *DocSyncItemMutation) ClearConflicts() {
+	m.clearedconflicts = true
+}
+
+// ConflictsCleared reports if the "conflicts" edge to the DocSyncConflict entity was cleared.
+func (m *DocSyncItemMutation) ConflictsCleared() bool {
+	return m.clearedconflicts
+}
+
+// RemoveConflictIDs removes the "conflicts" edge to the DocSyncConflict entity by IDs.
+func (m *DocSyncItemMutation) RemoveConflictIDs(ids ...string) {
+	if m.removedconflicts == nil {
+		m.removedconflicts = make(map[string]struct{})
+	}
+	for i := range ids {
+		delete(m.conflicts, ids[i])
+		m.removedconflicts[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedConflicts returns the removed IDs of the "conflicts" edge to the DocSyncConflict entity.
+func (m *DocSyncItemMutation) RemovedConflictsIDs() (ids []string) {
+	for id := range m.removedconflicts {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ConflictsIDs returns the "conflicts" edge IDs in the mutation.
+func (m *DocSyncItemMutation) ConflictsIDs() (ids []string) {
+	for id := range m.conflicts {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetConflicts resets all changes to the "conflicts" edge.
+func (m *DocSyncItemMutation) ResetConflicts() {
+	m.conflicts = nil
+	m.clearedconflicts = false
+	m.removedconflicts = nil
+}
+
 // Where appends a list predicates to the DocSyncItemMutation builder.
 func (m *DocSyncItemMutation) Where(ps ...predicate.DocSyncItem) {
 	m.predicates = append(m.predicates, ps...)
@@ -67808,10 +71333,10 @@ func (m *DocSyncItemMutation) Fields() []string {
 	if m.owner_user_id != nil {
 		fields = append(fields, docsyncitem.FieldOwnerUserID)
 	}
-	if m.binding_id != nil {
+	if m.binding != nil {
 		fields = append(fields, docsyncitem.FieldBindingID)
 	}
-	if m.connection_id != nil {
+	if m.connection != nil {
 		fields = append(fields, docsyncitem.FieldConnectionID)
 	}
 	if m.provider != nil {
@@ -68482,49 +72007,121 @@ func (m *DocSyncItemMutation) ResetField(name string) error {
 
 // AddedEdges returns all edge names that were set/added in this mutation.
 func (m *DocSyncItemMutation) AddedEdges() []string {
-	edges := make([]string, 0, 0)
+	edges := make([]string, 0, 3)
+	if m.binding != nil {
+		edges = append(edges, docsyncitem.EdgeBinding)
+	}
+	if m.connection != nil {
+		edges = append(edges, docsyncitem.EdgeConnection)
+	}
+	if m.conflicts != nil {
+		edges = append(edges, docsyncitem.EdgeConflicts)
+	}
 	return edges
 }
 
 // AddedIDs returns all IDs (to other nodes) that were added for the given edge
 // name in this mutation.
 func (m *DocSyncItemMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case docsyncitem.EdgeBinding:
+		if id := m.binding; id != nil {
+			return []ent.Value{*id}
+		}
+	case docsyncitem.EdgeConnection:
+		if id := m.connection; id != nil {
+			return []ent.Value{*id}
+		}
+	case docsyncitem.EdgeConflicts:
+		ids := make([]ent.Value, 0, len(m.conflicts))
+		for id := range m.conflicts {
+			ids = append(ids, id)
+		}
+		return ids
+	}
 	return nil
 }
 
 // RemovedEdges returns all edge names that were removed in this mutation.
 func (m *DocSyncItemMutation) RemovedEdges() []string {
-	edges := make([]string, 0, 0)
+	edges := make([]string, 0, 3)
+	if m.removedconflicts != nil {
+		edges = append(edges, docsyncitem.EdgeConflicts)
+	}
 	return edges
 }
 
 // RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
 // the given name in this mutation.
 func (m *DocSyncItemMutation) RemovedIDs(name string) []ent.Value {
+	switch name {
+	case docsyncitem.EdgeConflicts:
+		ids := make([]ent.Value, 0, len(m.removedconflicts))
+		for id := range m.removedconflicts {
+			ids = append(ids, id)
+		}
+		return ids
+	}
 	return nil
 }
 
 // ClearedEdges returns all edge names that were cleared in this mutation.
 func (m *DocSyncItemMutation) ClearedEdges() []string {
-	edges := make([]string, 0, 0)
+	edges := make([]string, 0, 3)
+	if m.clearedbinding {
+		edges = append(edges, docsyncitem.EdgeBinding)
+	}
+	if m.clearedconnection {
+		edges = append(edges, docsyncitem.EdgeConnection)
+	}
+	if m.clearedconflicts {
+		edges = append(edges, docsyncitem.EdgeConflicts)
+	}
 	return edges
 }
 
 // EdgeCleared returns a boolean which indicates if the edge with the given name
 // was cleared in this mutation.
 func (m *DocSyncItemMutation) EdgeCleared(name string) bool {
+	switch name {
+	case docsyncitem.EdgeBinding:
+		return m.clearedbinding
+	case docsyncitem.EdgeConnection:
+		return m.clearedconnection
+	case docsyncitem.EdgeConflicts:
+		return m.clearedconflicts
+	}
 	return false
 }
 
 // ClearEdge clears the value of the edge with the given name. It returns an error
 // if that edge is not defined in the schema.
 func (m *DocSyncItemMutation) ClearEdge(name string) error {
+	switch name {
+	case docsyncitem.EdgeBinding:
+		m.ClearBinding()
+		return nil
+	case docsyncitem.EdgeConnection:
+		m.ClearConnection()
+		return nil
+	}
 	return fmt.Errorf("unknown DocSyncItem unique edge %s", name)
 }
 
 // ResetEdge resets all changes to the edge with the given name in this mutation.
 // It returns an error if the edge is not defined in the schema.
 func (m *DocSyncItemMutation) ResetEdge(name string) error {
+	switch name {
+	case docsyncitem.EdgeBinding:
+		m.ResetBinding()
+		return nil
+	case docsyncitem.EdgeConnection:
+		m.ResetConnection()
+		return nil
+	case docsyncitem.EdgeConflicts:
+		m.ResetConflicts()
+		return nil
+	}
 	return fmt.Errorf("unknown DocSyncItem edge %s", name)
 }
 
@@ -71461,21 +75058,22 @@ func (m *EnrichmentRecordMutation) ResetEdge(name string) error {
 // EvidenceClearanceMutation represents an operation that mutates the EvidenceClearance nodes in the graph.
 type EvidenceClearanceMutation struct {
 	config
-	op                  Op
-	typ                 string
-	id                  *string
-	organization_id     *string
-	evidence_version_id *string
-	audience_ids        *[]string
-	appendaudience_ids  []string
-	human_user_id       *string
-	session_id          *string
-	reason              *string
-	created_at          *time.Time
-	clearedFields       map[string]struct{}
-	done                bool
-	oldValue            func(context.Context) (*EvidenceClearance, error)
-	predicates          []predicate.EvidenceClearance
+	op                      Op
+	typ                     string
+	id                      *string
+	organization_id         *string
+	audience_ids            *[]string
+	appendaudience_ids      []string
+	human_user_id           *string
+	session_id              *string
+	reason                  *string
+	created_at              *time.Time
+	clearedFields           map[string]struct{}
+	evidence_version        *string
+	clearedevidence_version bool
+	done                    bool
+	oldValue                func(context.Context) (*EvidenceClearance, error)
+	predicates              []predicate.EvidenceClearance
 }
 
 var _ ent.Mutation = (*EvidenceClearanceMutation)(nil)
@@ -71620,12 +75218,12 @@ func (m *EvidenceClearanceMutation) ResetOrganizationID() {
 
 // SetEvidenceVersionID sets the "evidence_version_id" field.
 func (m *EvidenceClearanceMutation) SetEvidenceVersionID(s string) {
-	m.evidence_version_id = &s
+	m.evidence_version = &s
 }
 
 // EvidenceVersionID returns the value of the "evidence_version_id" field in the mutation.
 func (m *EvidenceClearanceMutation) EvidenceVersionID() (r string, exists bool) {
-	v := m.evidence_version_id
+	v := m.evidence_version
 	if v == nil {
 		return
 	}
@@ -71651,7 +75249,7 @@ func (m *EvidenceClearanceMutation) OldEvidenceVersionID(ctx context.Context) (v
 
 // ResetEvidenceVersionID resets all changes to the "evidence_version_id" field.
 func (m *EvidenceClearanceMutation) ResetEvidenceVersionID() {
-	m.evidence_version_id = nil
+	m.evidence_version = nil
 }
 
 // SetAudienceIds sets the "audience_ids" field.
@@ -71849,6 +75447,33 @@ func (m *EvidenceClearanceMutation) ResetCreatedAt() {
 	m.created_at = nil
 }
 
+// ClearEvidenceVersion clears the "evidence_version" edge to the EvidenceVersion entity.
+func (m *EvidenceClearanceMutation) ClearEvidenceVersion() {
+	m.clearedevidence_version = true
+	m.clearedFields[evidenceclearance.FieldEvidenceVersionID] = struct{}{}
+}
+
+// EvidenceVersionCleared reports if the "evidence_version" edge to the EvidenceVersion entity was cleared.
+func (m *EvidenceClearanceMutation) EvidenceVersionCleared() bool {
+	return m.clearedevidence_version
+}
+
+// EvidenceVersionIDs returns the "evidence_version" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// EvidenceVersionID instead. It exists only for internal usage by the builders.
+func (m *EvidenceClearanceMutation) EvidenceVersionIDs() (ids []string) {
+	if id := m.evidence_version; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetEvidenceVersion resets all changes to the "evidence_version" edge.
+func (m *EvidenceClearanceMutation) ResetEvidenceVersion() {
+	m.evidence_version = nil
+	m.clearedevidence_version = false
+}
+
 // Where appends a list predicates to the EvidenceClearanceMutation builder.
 func (m *EvidenceClearanceMutation) Where(ps ...predicate.EvidenceClearance) {
 	m.predicates = append(m.predicates, ps...)
@@ -71887,7 +75512,7 @@ func (m *EvidenceClearanceMutation) Fields() []string {
 	if m.organization_id != nil {
 		fields = append(fields, evidenceclearance.FieldOrganizationID)
 	}
-	if m.evidence_version_id != nil {
+	if m.evidence_version != nil {
 		fields = append(fields, evidenceclearance.FieldEvidenceVersionID)
 	}
 	if m.audience_ids != nil {
@@ -72084,19 +75709,28 @@ func (m *EvidenceClearanceMutation) ResetField(name string) error {
 
 // AddedEdges returns all edge names that were set/added in this mutation.
 func (m *EvidenceClearanceMutation) AddedEdges() []string {
-	edges := make([]string, 0, 0)
+	edges := make([]string, 0, 1)
+	if m.evidence_version != nil {
+		edges = append(edges, evidenceclearance.EdgeEvidenceVersion)
+	}
 	return edges
 }
 
 // AddedIDs returns all IDs (to other nodes) that were added for the given edge
 // name in this mutation.
 func (m *EvidenceClearanceMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case evidenceclearance.EdgeEvidenceVersion:
+		if id := m.evidence_version; id != nil {
+			return []ent.Value{*id}
+		}
+	}
 	return nil
 }
 
 // RemovedEdges returns all edge names that were removed in this mutation.
 func (m *EvidenceClearanceMutation) RemovedEdges() []string {
-	edges := make([]string, 0, 0)
+	edges := make([]string, 0, 1)
 	return edges
 }
 
@@ -72108,50 +75742,74 @@ func (m *EvidenceClearanceMutation) RemovedIDs(name string) []ent.Value {
 
 // ClearedEdges returns all edge names that were cleared in this mutation.
 func (m *EvidenceClearanceMutation) ClearedEdges() []string {
-	edges := make([]string, 0, 0)
+	edges := make([]string, 0, 1)
+	if m.clearedevidence_version {
+		edges = append(edges, evidenceclearance.EdgeEvidenceVersion)
+	}
 	return edges
 }
 
 // EdgeCleared returns a boolean which indicates if the edge with the given name
 // was cleared in this mutation.
 func (m *EvidenceClearanceMutation) EdgeCleared(name string) bool {
+	switch name {
+	case evidenceclearance.EdgeEvidenceVersion:
+		return m.clearedevidence_version
+	}
 	return false
 }
 
 // ClearEdge clears the value of the edge with the given name. It returns an error
 // if that edge is not defined in the schema.
 func (m *EvidenceClearanceMutation) ClearEdge(name string) error {
+	switch name {
+	case evidenceclearance.EdgeEvidenceVersion:
+		m.ClearEvidenceVersion()
+		return nil
+	}
 	return fmt.Errorf("unknown EvidenceClearance unique edge %s", name)
 }
 
 // ResetEdge resets all changes to the edge with the given name in this mutation.
 // It returns an error if the edge is not defined in the schema.
 func (m *EvidenceClearanceMutation) ResetEdge(name string) error {
+	switch name {
+	case evidenceclearance.EdgeEvidenceVersion:
+		m.ResetEvidenceVersion()
+		return nil
+	}
 	return fmt.Errorf("unknown EvidenceClearance edge %s", name)
 }
 
 // EvidenceSourceMutation represents an operation that mutates the EvidenceSource nodes in the graph.
 type EvidenceSourceMutation struct {
 	config
-	op                 Op
-	typ                string
-	id                 *string
-	organization_id    *string
-	kind               *evidencesource.Kind
-	identity_sha256    *string
-	access_class       *evidencesource.AccessClass
-	availability       *evidencesource.Availability
-	change_sequence    *int64
-	addchange_sequence *int64
-	current_version_id *string
-	source_binding_id  *string
-	last_attempted_at  *time.Time
-	last_success_at    *time.Time
-	created_at         *time.Time
-	clearedFields      map[string]struct{}
-	done               bool
-	oldValue           func(context.Context) (*EvidenceSource, error)
-	predicates         []predicate.EvidenceSource
+	op                     Op
+	typ                    string
+	id                     *string
+	organization_id        *string
+	kind                   *evidencesource.Kind
+	identity_sha256        *string
+	access_class           *evidencesource.AccessClass
+	availability           *evidencesource.Availability
+	change_sequence        *int64
+	addchange_sequence     *int64
+	source_binding_id      *string
+	last_attempted_at      *time.Time
+	last_success_at        *time.Time
+	created_at             *time.Time
+	clearedFields          map[string]struct{}
+	versions               map[string]struct{}
+	removedversions        map[string]struct{}
+	clearedversions        bool
+	current_version        *string
+	clearedcurrent_version bool
+	kit_source_pins        map[string]struct{}
+	removedkit_source_pins map[string]struct{}
+	clearedkit_source_pins bool
+	done                   bool
+	oldValue               func(context.Context) (*EvidenceSource, error)
+	predicates             []predicate.EvidenceSource
 }
 
 var _ ent.Mutation = (*EvidenceSourceMutation)(nil)
@@ -72496,12 +76154,12 @@ func (m *EvidenceSourceMutation) ResetChangeSequence() {
 
 // SetCurrentVersionID sets the "current_version_id" field.
 func (m *EvidenceSourceMutation) SetCurrentVersionID(s string) {
-	m.current_version_id = &s
+	m.current_version = &s
 }
 
 // CurrentVersionID returns the value of the "current_version_id" field in the mutation.
 func (m *EvidenceSourceMutation) CurrentVersionID() (r string, exists bool) {
-	v := m.current_version_id
+	v := m.current_version
 	if v == nil {
 		return
 	}
@@ -72527,7 +76185,7 @@ func (m *EvidenceSourceMutation) OldCurrentVersionID(ctx context.Context) (v *st
 
 // ClearCurrentVersionID clears the value of the "current_version_id" field.
 func (m *EvidenceSourceMutation) ClearCurrentVersionID() {
-	m.current_version_id = nil
+	m.current_version = nil
 	m.clearedFields[evidencesource.FieldCurrentVersionID] = struct{}{}
 }
 
@@ -72539,7 +76197,7 @@ func (m *EvidenceSourceMutation) CurrentVersionIDCleared() bool {
 
 // ResetCurrentVersionID resets all changes to the "current_version_id" field.
 func (m *EvidenceSourceMutation) ResetCurrentVersionID() {
-	m.current_version_id = nil
+	m.current_version = nil
 	delete(m.clearedFields, evidencesource.FieldCurrentVersionID)
 }
 
@@ -72726,6 +76384,141 @@ func (m *EvidenceSourceMutation) ResetCreatedAt() {
 	m.created_at = nil
 }
 
+// AddVersionIDs adds the "versions" edge to the EvidenceVersion entity by ids.
+func (m *EvidenceSourceMutation) AddVersionIDs(ids ...string) {
+	if m.versions == nil {
+		m.versions = make(map[string]struct{})
+	}
+	for i := range ids {
+		m.versions[ids[i]] = struct{}{}
+	}
+}
+
+// ClearVersions clears the "versions" edge to the EvidenceVersion entity.
+func (m *EvidenceSourceMutation) ClearVersions() {
+	m.clearedversions = true
+}
+
+// VersionsCleared reports if the "versions" edge to the EvidenceVersion entity was cleared.
+func (m *EvidenceSourceMutation) VersionsCleared() bool {
+	return m.clearedversions
+}
+
+// RemoveVersionIDs removes the "versions" edge to the EvidenceVersion entity by IDs.
+func (m *EvidenceSourceMutation) RemoveVersionIDs(ids ...string) {
+	if m.removedversions == nil {
+		m.removedversions = make(map[string]struct{})
+	}
+	for i := range ids {
+		delete(m.versions, ids[i])
+		m.removedversions[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedVersions returns the removed IDs of the "versions" edge to the EvidenceVersion entity.
+func (m *EvidenceSourceMutation) RemovedVersionsIDs() (ids []string) {
+	for id := range m.removedversions {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// VersionsIDs returns the "versions" edge IDs in the mutation.
+func (m *EvidenceSourceMutation) VersionsIDs() (ids []string) {
+	for id := range m.versions {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetVersions resets all changes to the "versions" edge.
+func (m *EvidenceSourceMutation) ResetVersions() {
+	m.versions = nil
+	m.clearedversions = false
+	m.removedversions = nil
+}
+
+// ClearCurrentVersion clears the "current_version" edge to the EvidenceVersion entity.
+func (m *EvidenceSourceMutation) ClearCurrentVersion() {
+	m.clearedcurrent_version = true
+	m.clearedFields[evidencesource.FieldCurrentVersionID] = struct{}{}
+}
+
+// CurrentVersionCleared reports if the "current_version" edge to the EvidenceVersion entity was cleared.
+func (m *EvidenceSourceMutation) CurrentVersionCleared() bool {
+	return m.CurrentVersionIDCleared() || m.clearedcurrent_version
+}
+
+// CurrentVersionIDs returns the "current_version" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// CurrentVersionID instead. It exists only for internal usage by the builders.
+func (m *EvidenceSourceMutation) CurrentVersionIDs() (ids []string) {
+	if id := m.current_version; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetCurrentVersion resets all changes to the "current_version" edge.
+func (m *EvidenceSourceMutation) ResetCurrentVersion() {
+	m.current_version = nil
+	m.clearedcurrent_version = false
+}
+
+// AddKitSourcePinIDs adds the "kit_source_pins" edge to the KitSourcePin entity by ids.
+func (m *EvidenceSourceMutation) AddKitSourcePinIDs(ids ...string) {
+	if m.kit_source_pins == nil {
+		m.kit_source_pins = make(map[string]struct{})
+	}
+	for i := range ids {
+		m.kit_source_pins[ids[i]] = struct{}{}
+	}
+}
+
+// ClearKitSourcePins clears the "kit_source_pins" edge to the KitSourcePin entity.
+func (m *EvidenceSourceMutation) ClearKitSourcePins() {
+	m.clearedkit_source_pins = true
+}
+
+// KitSourcePinsCleared reports if the "kit_source_pins" edge to the KitSourcePin entity was cleared.
+func (m *EvidenceSourceMutation) KitSourcePinsCleared() bool {
+	return m.clearedkit_source_pins
+}
+
+// RemoveKitSourcePinIDs removes the "kit_source_pins" edge to the KitSourcePin entity by IDs.
+func (m *EvidenceSourceMutation) RemoveKitSourcePinIDs(ids ...string) {
+	if m.removedkit_source_pins == nil {
+		m.removedkit_source_pins = make(map[string]struct{})
+	}
+	for i := range ids {
+		delete(m.kit_source_pins, ids[i])
+		m.removedkit_source_pins[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedKitSourcePins returns the removed IDs of the "kit_source_pins" edge to the KitSourcePin entity.
+func (m *EvidenceSourceMutation) RemovedKitSourcePinsIDs() (ids []string) {
+	for id := range m.removedkit_source_pins {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// KitSourcePinsIDs returns the "kit_source_pins" edge IDs in the mutation.
+func (m *EvidenceSourceMutation) KitSourcePinsIDs() (ids []string) {
+	for id := range m.kit_source_pins {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetKitSourcePins resets all changes to the "kit_source_pins" edge.
+func (m *EvidenceSourceMutation) ResetKitSourcePins() {
+	m.kit_source_pins = nil
+	m.clearedkit_source_pins = false
+	m.removedkit_source_pins = nil
+}
+
 // Where appends a list predicates to the EvidenceSourceMutation builder.
 func (m *EvidenceSourceMutation) Where(ps ...predicate.EvidenceSource) {
 	m.predicates = append(m.predicates, ps...)
@@ -72779,7 +76572,7 @@ func (m *EvidenceSourceMutation) Fields() []string {
 	if m.change_sequence != nil {
 		fields = append(fields, evidencesource.FieldChangeSequence)
 	}
-	if m.current_version_id != nil {
+	if m.current_version != nil {
 		fields = append(fields, evidencesource.FieldCurrentVersionID)
 	}
 	if m.source_binding_id != nil {
@@ -73071,49 +76864,129 @@ func (m *EvidenceSourceMutation) ResetField(name string) error {
 
 // AddedEdges returns all edge names that were set/added in this mutation.
 func (m *EvidenceSourceMutation) AddedEdges() []string {
-	edges := make([]string, 0, 0)
+	edges := make([]string, 0, 3)
+	if m.versions != nil {
+		edges = append(edges, evidencesource.EdgeVersions)
+	}
+	if m.current_version != nil {
+		edges = append(edges, evidencesource.EdgeCurrentVersion)
+	}
+	if m.kit_source_pins != nil {
+		edges = append(edges, evidencesource.EdgeKitSourcePins)
+	}
 	return edges
 }
 
 // AddedIDs returns all IDs (to other nodes) that were added for the given edge
 // name in this mutation.
 func (m *EvidenceSourceMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case evidencesource.EdgeVersions:
+		ids := make([]ent.Value, 0, len(m.versions))
+		for id := range m.versions {
+			ids = append(ids, id)
+		}
+		return ids
+	case evidencesource.EdgeCurrentVersion:
+		if id := m.current_version; id != nil {
+			return []ent.Value{*id}
+		}
+	case evidencesource.EdgeKitSourcePins:
+		ids := make([]ent.Value, 0, len(m.kit_source_pins))
+		for id := range m.kit_source_pins {
+			ids = append(ids, id)
+		}
+		return ids
+	}
 	return nil
 }
 
 // RemovedEdges returns all edge names that were removed in this mutation.
 func (m *EvidenceSourceMutation) RemovedEdges() []string {
-	edges := make([]string, 0, 0)
+	edges := make([]string, 0, 3)
+	if m.removedversions != nil {
+		edges = append(edges, evidencesource.EdgeVersions)
+	}
+	if m.removedkit_source_pins != nil {
+		edges = append(edges, evidencesource.EdgeKitSourcePins)
+	}
 	return edges
 }
 
 // RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
 // the given name in this mutation.
 func (m *EvidenceSourceMutation) RemovedIDs(name string) []ent.Value {
+	switch name {
+	case evidencesource.EdgeVersions:
+		ids := make([]ent.Value, 0, len(m.removedversions))
+		for id := range m.removedversions {
+			ids = append(ids, id)
+		}
+		return ids
+	case evidencesource.EdgeKitSourcePins:
+		ids := make([]ent.Value, 0, len(m.removedkit_source_pins))
+		for id := range m.removedkit_source_pins {
+			ids = append(ids, id)
+		}
+		return ids
+	}
 	return nil
 }
 
 // ClearedEdges returns all edge names that were cleared in this mutation.
 func (m *EvidenceSourceMutation) ClearedEdges() []string {
-	edges := make([]string, 0, 0)
+	edges := make([]string, 0, 3)
+	if m.clearedversions {
+		edges = append(edges, evidencesource.EdgeVersions)
+	}
+	if m.clearedcurrent_version {
+		edges = append(edges, evidencesource.EdgeCurrentVersion)
+	}
+	if m.clearedkit_source_pins {
+		edges = append(edges, evidencesource.EdgeKitSourcePins)
+	}
 	return edges
 }
 
 // EdgeCleared returns a boolean which indicates if the edge with the given name
 // was cleared in this mutation.
 func (m *EvidenceSourceMutation) EdgeCleared(name string) bool {
+	switch name {
+	case evidencesource.EdgeVersions:
+		return m.clearedversions
+	case evidencesource.EdgeCurrentVersion:
+		return m.clearedcurrent_version
+	case evidencesource.EdgeKitSourcePins:
+		return m.clearedkit_source_pins
+	}
 	return false
 }
 
 // ClearEdge clears the value of the edge with the given name. It returns an error
 // if that edge is not defined in the schema.
 func (m *EvidenceSourceMutation) ClearEdge(name string) error {
+	switch name {
+	case evidencesource.EdgeCurrentVersion:
+		m.ClearCurrentVersion()
+		return nil
+	}
 	return fmt.Errorf("unknown EvidenceSource unique edge %s", name)
 }
 
 // ResetEdge resets all changes to the edge with the given name in this mutation.
 // It returns an error if the edge is not defined in the schema.
 func (m *EvidenceSourceMutation) ResetEdge(name string) error {
+	switch name {
+	case evidencesource.EdgeVersions:
+		m.ResetVersions()
+		return nil
+	case evidencesource.EdgeCurrentVersion:
+		m.ResetCurrentVersion()
+		return nil
+	case evidencesource.EdgeKitSourcePins:
+		m.ResetKitSourcePins()
+		return nil
+	}
 	return fmt.Errorf("unknown EvidenceSource edge %s", name)
 }
 
@@ -73124,7 +76997,6 @@ type EvidenceVersionMutation struct {
 	typ                   string
 	id                    *string
 	organization_id       *string
-	source_id             *string
 	version               *int64
 	addversion            *int64
 	format                *evidenceversion.Format
@@ -73152,6 +77024,17 @@ type EvidenceVersionMutation struct {
 	tombstoned_at         *time.Time
 	created_at            *time.Time
 	clearedFields         map[string]struct{}
+	source                *string
+	clearedsource         bool
+	release_links         map[string]struct{}
+	removedrelease_links  map[string]struct{}
+	clearedrelease_links  bool
+	clearances            map[string]struct{}
+	removedclearances     map[string]struct{}
+	clearedclearances     bool
+	claim_supports        map[string]struct{}
+	removedclaim_supports map[string]struct{}
+	clearedclaim_supports bool
 	done                  bool
 	oldValue              func(context.Context) (*EvidenceVersion, error)
 	predicates            []predicate.EvidenceVersion
@@ -73299,12 +77182,12 @@ func (m *EvidenceVersionMutation) ResetOrganizationID() {
 
 // SetSourceID sets the "source_id" field.
 func (m *EvidenceVersionMutation) SetSourceID(s string) {
-	m.source_id = &s
+	m.source = &s
 }
 
 // SourceID returns the value of the "source_id" field in the mutation.
 func (m *EvidenceVersionMutation) SourceID() (r string, exists bool) {
-	v := m.source_id
+	v := m.source
 	if v == nil {
 		return
 	}
@@ -73330,7 +77213,7 @@ func (m *EvidenceVersionMutation) OldSourceID(ctx context.Context) (v string, er
 
 // ResetSourceID resets all changes to the "source_id" field.
 func (m *EvidenceVersionMutation) ResetSourceID() {
-	m.source_id = nil
+	m.source = nil
 }
 
 // SetVersion sets the "version" field.
@@ -74296,6 +78179,195 @@ func (m *EvidenceVersionMutation) ResetCreatedAt() {
 	m.created_at = nil
 }
 
+// ClearSource clears the "source" edge to the EvidenceSource entity.
+func (m *EvidenceVersionMutation) ClearSource() {
+	m.clearedsource = true
+	m.clearedFields[evidenceversion.FieldSourceID] = struct{}{}
+}
+
+// SourceCleared reports if the "source" edge to the EvidenceSource entity was cleared.
+func (m *EvidenceVersionMutation) SourceCleared() bool {
+	return m.clearedsource
+}
+
+// SourceIDs returns the "source" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// SourceID instead. It exists only for internal usage by the builders.
+func (m *EvidenceVersionMutation) SourceIDs() (ids []string) {
+	if id := m.source; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetSource resets all changes to the "source" edge.
+func (m *EvidenceVersionMutation) ResetSource() {
+	m.source = nil
+	m.clearedsource = false
+}
+
+// AddReleaseLinkIDs adds the "release_links" edge to the ReleaseEvidence entity by ids.
+func (m *EvidenceVersionMutation) AddReleaseLinkIDs(ids ...string) {
+	if m.release_links == nil {
+		m.release_links = make(map[string]struct{})
+	}
+	for i := range ids {
+		m.release_links[ids[i]] = struct{}{}
+	}
+}
+
+// ClearReleaseLinks clears the "release_links" edge to the ReleaseEvidence entity.
+func (m *EvidenceVersionMutation) ClearReleaseLinks() {
+	m.clearedrelease_links = true
+}
+
+// ReleaseLinksCleared reports if the "release_links" edge to the ReleaseEvidence entity was cleared.
+func (m *EvidenceVersionMutation) ReleaseLinksCleared() bool {
+	return m.clearedrelease_links
+}
+
+// RemoveReleaseLinkIDs removes the "release_links" edge to the ReleaseEvidence entity by IDs.
+func (m *EvidenceVersionMutation) RemoveReleaseLinkIDs(ids ...string) {
+	if m.removedrelease_links == nil {
+		m.removedrelease_links = make(map[string]struct{})
+	}
+	for i := range ids {
+		delete(m.release_links, ids[i])
+		m.removedrelease_links[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedReleaseLinks returns the removed IDs of the "release_links" edge to the ReleaseEvidence entity.
+func (m *EvidenceVersionMutation) RemovedReleaseLinksIDs() (ids []string) {
+	for id := range m.removedrelease_links {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ReleaseLinksIDs returns the "release_links" edge IDs in the mutation.
+func (m *EvidenceVersionMutation) ReleaseLinksIDs() (ids []string) {
+	for id := range m.release_links {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetReleaseLinks resets all changes to the "release_links" edge.
+func (m *EvidenceVersionMutation) ResetReleaseLinks() {
+	m.release_links = nil
+	m.clearedrelease_links = false
+	m.removedrelease_links = nil
+}
+
+// AddClearanceIDs adds the "clearances" edge to the EvidenceClearance entity by ids.
+func (m *EvidenceVersionMutation) AddClearanceIDs(ids ...string) {
+	if m.clearances == nil {
+		m.clearances = make(map[string]struct{})
+	}
+	for i := range ids {
+		m.clearances[ids[i]] = struct{}{}
+	}
+}
+
+// ClearClearances clears the "clearances" edge to the EvidenceClearance entity.
+func (m *EvidenceVersionMutation) ClearClearances() {
+	m.clearedclearances = true
+}
+
+// ClearancesCleared reports if the "clearances" edge to the EvidenceClearance entity was cleared.
+func (m *EvidenceVersionMutation) ClearancesCleared() bool {
+	return m.clearedclearances
+}
+
+// RemoveClearanceIDs removes the "clearances" edge to the EvidenceClearance entity by IDs.
+func (m *EvidenceVersionMutation) RemoveClearanceIDs(ids ...string) {
+	if m.removedclearances == nil {
+		m.removedclearances = make(map[string]struct{})
+	}
+	for i := range ids {
+		delete(m.clearances, ids[i])
+		m.removedclearances[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedClearances returns the removed IDs of the "clearances" edge to the EvidenceClearance entity.
+func (m *EvidenceVersionMutation) RemovedClearancesIDs() (ids []string) {
+	for id := range m.removedclearances {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ClearancesIDs returns the "clearances" edge IDs in the mutation.
+func (m *EvidenceVersionMutation) ClearancesIDs() (ids []string) {
+	for id := range m.clearances {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetClearances resets all changes to the "clearances" edge.
+func (m *EvidenceVersionMutation) ResetClearances() {
+	m.clearances = nil
+	m.clearedclearances = false
+	m.removedclearances = nil
+}
+
+// AddClaimSupportIDs adds the "claim_supports" edge to the ClaimSupport entity by ids.
+func (m *EvidenceVersionMutation) AddClaimSupportIDs(ids ...string) {
+	if m.claim_supports == nil {
+		m.claim_supports = make(map[string]struct{})
+	}
+	for i := range ids {
+		m.claim_supports[ids[i]] = struct{}{}
+	}
+}
+
+// ClearClaimSupports clears the "claim_supports" edge to the ClaimSupport entity.
+func (m *EvidenceVersionMutation) ClearClaimSupports() {
+	m.clearedclaim_supports = true
+}
+
+// ClaimSupportsCleared reports if the "claim_supports" edge to the ClaimSupport entity was cleared.
+func (m *EvidenceVersionMutation) ClaimSupportsCleared() bool {
+	return m.clearedclaim_supports
+}
+
+// RemoveClaimSupportIDs removes the "claim_supports" edge to the ClaimSupport entity by IDs.
+func (m *EvidenceVersionMutation) RemoveClaimSupportIDs(ids ...string) {
+	if m.removedclaim_supports == nil {
+		m.removedclaim_supports = make(map[string]struct{})
+	}
+	for i := range ids {
+		delete(m.claim_supports, ids[i])
+		m.removedclaim_supports[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedClaimSupports returns the removed IDs of the "claim_supports" edge to the ClaimSupport entity.
+func (m *EvidenceVersionMutation) RemovedClaimSupportsIDs() (ids []string) {
+	for id := range m.removedclaim_supports {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ClaimSupportsIDs returns the "claim_supports" edge IDs in the mutation.
+func (m *EvidenceVersionMutation) ClaimSupportsIDs() (ids []string) {
+	for id := range m.claim_supports {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetClaimSupports resets all changes to the "claim_supports" edge.
+func (m *EvidenceVersionMutation) ResetClaimSupports() {
+	m.claim_supports = nil
+	m.clearedclaim_supports = false
+	m.removedclaim_supports = nil
+}
+
 // Where appends a list predicates to the EvidenceVersionMutation builder.
 func (m *EvidenceVersionMutation) Where(ps ...predicate.EvidenceVersion) {
 	m.predicates = append(m.predicates, ps...)
@@ -74334,7 +78406,7 @@ func (m *EvidenceVersionMutation) Fields() []string {
 	if m.organization_id != nil {
 		fields = append(fields, evidenceversion.FieldOrganizationID)
 	}
-	if m.source_id != nil {
+	if m.source != nil {
 		fields = append(fields, evidenceversion.FieldSourceID)
 	}
 	if m.version != nil {
@@ -74916,49 +78988,155 @@ func (m *EvidenceVersionMutation) ResetField(name string) error {
 
 // AddedEdges returns all edge names that were set/added in this mutation.
 func (m *EvidenceVersionMutation) AddedEdges() []string {
-	edges := make([]string, 0, 0)
+	edges := make([]string, 0, 4)
+	if m.source != nil {
+		edges = append(edges, evidenceversion.EdgeSource)
+	}
+	if m.release_links != nil {
+		edges = append(edges, evidenceversion.EdgeReleaseLinks)
+	}
+	if m.clearances != nil {
+		edges = append(edges, evidenceversion.EdgeClearances)
+	}
+	if m.claim_supports != nil {
+		edges = append(edges, evidenceversion.EdgeClaimSupports)
+	}
 	return edges
 }
 
 // AddedIDs returns all IDs (to other nodes) that were added for the given edge
 // name in this mutation.
 func (m *EvidenceVersionMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case evidenceversion.EdgeSource:
+		if id := m.source; id != nil {
+			return []ent.Value{*id}
+		}
+	case evidenceversion.EdgeReleaseLinks:
+		ids := make([]ent.Value, 0, len(m.release_links))
+		for id := range m.release_links {
+			ids = append(ids, id)
+		}
+		return ids
+	case evidenceversion.EdgeClearances:
+		ids := make([]ent.Value, 0, len(m.clearances))
+		for id := range m.clearances {
+			ids = append(ids, id)
+		}
+		return ids
+	case evidenceversion.EdgeClaimSupports:
+		ids := make([]ent.Value, 0, len(m.claim_supports))
+		for id := range m.claim_supports {
+			ids = append(ids, id)
+		}
+		return ids
+	}
 	return nil
 }
 
 // RemovedEdges returns all edge names that were removed in this mutation.
 func (m *EvidenceVersionMutation) RemovedEdges() []string {
-	edges := make([]string, 0, 0)
+	edges := make([]string, 0, 4)
+	if m.removedrelease_links != nil {
+		edges = append(edges, evidenceversion.EdgeReleaseLinks)
+	}
+	if m.removedclearances != nil {
+		edges = append(edges, evidenceversion.EdgeClearances)
+	}
+	if m.removedclaim_supports != nil {
+		edges = append(edges, evidenceversion.EdgeClaimSupports)
+	}
 	return edges
 }
 
 // RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
 // the given name in this mutation.
 func (m *EvidenceVersionMutation) RemovedIDs(name string) []ent.Value {
+	switch name {
+	case evidenceversion.EdgeReleaseLinks:
+		ids := make([]ent.Value, 0, len(m.removedrelease_links))
+		for id := range m.removedrelease_links {
+			ids = append(ids, id)
+		}
+		return ids
+	case evidenceversion.EdgeClearances:
+		ids := make([]ent.Value, 0, len(m.removedclearances))
+		for id := range m.removedclearances {
+			ids = append(ids, id)
+		}
+		return ids
+	case evidenceversion.EdgeClaimSupports:
+		ids := make([]ent.Value, 0, len(m.removedclaim_supports))
+		for id := range m.removedclaim_supports {
+			ids = append(ids, id)
+		}
+		return ids
+	}
 	return nil
 }
 
 // ClearedEdges returns all edge names that were cleared in this mutation.
 func (m *EvidenceVersionMutation) ClearedEdges() []string {
-	edges := make([]string, 0, 0)
+	edges := make([]string, 0, 4)
+	if m.clearedsource {
+		edges = append(edges, evidenceversion.EdgeSource)
+	}
+	if m.clearedrelease_links {
+		edges = append(edges, evidenceversion.EdgeReleaseLinks)
+	}
+	if m.clearedclearances {
+		edges = append(edges, evidenceversion.EdgeClearances)
+	}
+	if m.clearedclaim_supports {
+		edges = append(edges, evidenceversion.EdgeClaimSupports)
+	}
 	return edges
 }
 
 // EdgeCleared returns a boolean which indicates if the edge with the given name
 // was cleared in this mutation.
 func (m *EvidenceVersionMutation) EdgeCleared(name string) bool {
+	switch name {
+	case evidenceversion.EdgeSource:
+		return m.clearedsource
+	case evidenceversion.EdgeReleaseLinks:
+		return m.clearedrelease_links
+	case evidenceversion.EdgeClearances:
+		return m.clearedclearances
+	case evidenceversion.EdgeClaimSupports:
+		return m.clearedclaim_supports
+	}
 	return false
 }
 
 // ClearEdge clears the value of the edge with the given name. It returns an error
 // if that edge is not defined in the schema.
 func (m *EvidenceVersionMutation) ClearEdge(name string) error {
+	switch name {
+	case evidenceversion.EdgeSource:
+		m.ClearSource()
+		return nil
+	}
 	return fmt.Errorf("unknown EvidenceVersion unique edge %s", name)
 }
 
 // ResetEdge resets all changes to the edge with the given name in this mutation.
 // It returns an error if the edge is not defined in the schema.
 func (m *EvidenceVersionMutation) ResetEdge(name string) error {
+	switch name {
+	case evidenceversion.EdgeSource:
+		m.ResetSource()
+		return nil
+	case evidenceversion.EdgeReleaseLinks:
+		m.ResetReleaseLinks()
+		return nil
+	case evidenceversion.EdgeClearances:
+		m.ResetClearances()
+		return nil
+	case evidenceversion.EdgeClaimSupports:
+		m.ResetClaimSupports()
+		return nil
+	}
 	return fmt.Errorf("unknown EvidenceVersion edge %s", name)
 }
 
@@ -86971,20 +91149,22 @@ func (m *IntegrationConnectionMutation) ResetEdge(name string) error {
 // InvitationMutation represents an operation that mutates the Invitation nodes in the graph.
 type InvitationMutation struct {
 	config
-	op              Op
-	typ             string
-	id              *string
-	organization_id *string
-	email           *string
-	role            *string
-	status          *string
-	expires_at      *time.Time
-	created_at      *time.Time
-	inviter_id      *string
-	clearedFields   map[string]struct{}
-	done            bool
-	oldValue        func(context.Context) (*Invitation, error)
-	predicates      []predicate.Invitation
+	op                  Op
+	typ                 string
+	id                  *string
+	email               *string
+	role                *string
+	status              *string
+	expires_at          *time.Time
+	created_at          *time.Time
+	clearedFields       map[string]struct{}
+	organization        *string
+	clearedorganization bool
+	inviter             *string
+	clearedinviter      bool
+	done                bool
+	oldValue            func(context.Context) (*Invitation, error)
+	predicates          []predicate.Invitation
 }
 
 var _ ent.Mutation = (*InvitationMutation)(nil)
@@ -87093,12 +91273,12 @@ func (m *InvitationMutation) IDs(ctx context.Context) ([]string, error) {
 
 // SetOrganizationID sets the "organization_id" field.
 func (m *InvitationMutation) SetOrganizationID(s string) {
-	m.organization_id = &s
+	m.organization = &s
 }
 
 // OrganizationID returns the value of the "organization_id" field in the mutation.
 func (m *InvitationMutation) OrganizationID() (r string, exists bool) {
-	v := m.organization_id
+	v := m.organization
 	if v == nil {
 		return
 	}
@@ -87124,7 +91304,7 @@ func (m *InvitationMutation) OldOrganizationID(ctx context.Context) (v string, e
 
 // ResetOrganizationID resets all changes to the "organization_id" field.
 func (m *InvitationMutation) ResetOrganizationID() {
-	m.organization_id = nil
+	m.organization = nil
 }
 
 // SetEmail sets the "email" field.
@@ -87322,12 +91502,12 @@ func (m *InvitationMutation) ResetCreatedAt() {
 
 // SetInviterID sets the "inviter_id" field.
 func (m *InvitationMutation) SetInviterID(s string) {
-	m.inviter_id = &s
+	m.inviter = &s
 }
 
 // InviterID returns the value of the "inviter_id" field in the mutation.
 func (m *InvitationMutation) InviterID() (r string, exists bool) {
-	v := m.inviter_id
+	v := m.inviter
 	if v == nil {
 		return
 	}
@@ -87353,7 +91533,61 @@ func (m *InvitationMutation) OldInviterID(ctx context.Context) (v string, err er
 
 // ResetInviterID resets all changes to the "inviter_id" field.
 func (m *InvitationMutation) ResetInviterID() {
-	m.inviter_id = nil
+	m.inviter = nil
+}
+
+// ClearOrganization clears the "organization" edge to the Organization entity.
+func (m *InvitationMutation) ClearOrganization() {
+	m.clearedorganization = true
+	m.clearedFields[invitation.FieldOrganizationID] = struct{}{}
+}
+
+// OrganizationCleared reports if the "organization" edge to the Organization entity was cleared.
+func (m *InvitationMutation) OrganizationCleared() bool {
+	return m.clearedorganization
+}
+
+// OrganizationIDs returns the "organization" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// OrganizationID instead. It exists only for internal usage by the builders.
+func (m *InvitationMutation) OrganizationIDs() (ids []string) {
+	if id := m.organization; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetOrganization resets all changes to the "organization" edge.
+func (m *InvitationMutation) ResetOrganization() {
+	m.organization = nil
+	m.clearedorganization = false
+}
+
+// ClearInviter clears the "inviter" edge to the User entity.
+func (m *InvitationMutation) ClearInviter() {
+	m.clearedinviter = true
+	m.clearedFields[invitation.FieldInviterID] = struct{}{}
+}
+
+// InviterCleared reports if the "inviter" edge to the User entity was cleared.
+func (m *InvitationMutation) InviterCleared() bool {
+	return m.clearedinviter
+}
+
+// InviterIDs returns the "inviter" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// InviterID instead. It exists only for internal usage by the builders.
+func (m *InvitationMutation) InviterIDs() (ids []string) {
+	if id := m.inviter; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetInviter resets all changes to the "inviter" edge.
+func (m *InvitationMutation) ResetInviter() {
+	m.inviter = nil
+	m.clearedinviter = false
 }
 
 // Where appends a list predicates to the InvitationMutation builder.
@@ -87391,7 +91625,7 @@ func (m *InvitationMutation) Type() string {
 // AddedFields().
 func (m *InvitationMutation) Fields() []string {
 	fields := make([]string, 0, 7)
-	if m.organization_id != nil {
+	if m.organization != nil {
 		fields = append(fields, invitation.FieldOrganizationID)
 	}
 	if m.email != nil {
@@ -87409,7 +91643,7 @@ func (m *InvitationMutation) Fields() []string {
 	if m.created_at != nil {
 		fields = append(fields, invitation.FieldCreatedAt)
 	}
-	if m.inviter_id != nil {
+	if m.inviter != nil {
 		fields = append(fields, invitation.FieldInviterID)
 	}
 	return fields
@@ -87600,19 +91834,35 @@ func (m *InvitationMutation) ResetField(name string) error {
 
 // AddedEdges returns all edge names that were set/added in this mutation.
 func (m *InvitationMutation) AddedEdges() []string {
-	edges := make([]string, 0, 0)
+	edges := make([]string, 0, 2)
+	if m.organization != nil {
+		edges = append(edges, invitation.EdgeOrganization)
+	}
+	if m.inviter != nil {
+		edges = append(edges, invitation.EdgeInviter)
+	}
 	return edges
 }
 
 // AddedIDs returns all IDs (to other nodes) that were added for the given edge
 // name in this mutation.
 func (m *InvitationMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case invitation.EdgeOrganization:
+		if id := m.organization; id != nil {
+			return []ent.Value{*id}
+		}
+	case invitation.EdgeInviter:
+		if id := m.inviter; id != nil {
+			return []ent.Value{*id}
+		}
+	}
 	return nil
 }
 
 // RemovedEdges returns all edge names that were removed in this mutation.
 func (m *InvitationMutation) RemovedEdges() []string {
-	edges := make([]string, 0, 0)
+	edges := make([]string, 0, 2)
 	return edges
 }
 
@@ -87624,47 +91874,80 @@ func (m *InvitationMutation) RemovedIDs(name string) []ent.Value {
 
 // ClearedEdges returns all edge names that were cleared in this mutation.
 func (m *InvitationMutation) ClearedEdges() []string {
-	edges := make([]string, 0, 0)
+	edges := make([]string, 0, 2)
+	if m.clearedorganization {
+		edges = append(edges, invitation.EdgeOrganization)
+	}
+	if m.clearedinviter {
+		edges = append(edges, invitation.EdgeInviter)
+	}
 	return edges
 }
 
 // EdgeCleared returns a boolean which indicates if the edge with the given name
 // was cleared in this mutation.
 func (m *InvitationMutation) EdgeCleared(name string) bool {
+	switch name {
+	case invitation.EdgeOrganization:
+		return m.clearedorganization
+	case invitation.EdgeInviter:
+		return m.clearedinviter
+	}
 	return false
 }
 
 // ClearEdge clears the value of the edge with the given name. It returns an error
 // if that edge is not defined in the schema.
 func (m *InvitationMutation) ClearEdge(name string) error {
+	switch name {
+	case invitation.EdgeOrganization:
+		m.ClearOrganization()
+		return nil
+	case invitation.EdgeInviter:
+		m.ClearInviter()
+		return nil
+	}
 	return fmt.Errorf("unknown Invitation unique edge %s", name)
 }
 
 // ResetEdge resets all changes to the edge with the given name in this mutation.
 // It returns an error if the edge is not defined in the schema.
 func (m *InvitationMutation) ResetEdge(name string) error {
+	switch name {
+	case invitation.EdgeOrganization:
+		m.ResetOrganization()
+		return nil
+	case invitation.EdgeInviter:
+		m.ResetInviter()
+		return nil
+	}
 	return fmt.Errorf("unknown Invitation edge %s", name)
 }
 
 // KitArtifactClaimMutation represents an operation that mutates the KitArtifactClaim nodes in the graph.
 type KitArtifactClaimMutation struct {
 	config
-	op                   Op
-	typ                  string
-	id                   *string
-	organization_id      *string
-	release_id           *string
-	artifact_revision_id *string
-	node_id              *string
-	claim_id             *string
-	claim_version_id     *string
-	support_set_id       *string
-	verification_id      *string
-	created_at           *time.Time
-	clearedFields        map[string]struct{}
-	done                 bool
-	oldValue             func(context.Context) (*KitArtifactClaim, error)
-	predicates           []predicate.KitArtifactClaim
+	op                       Op
+	typ                      string
+	id                       *string
+	organization_id          *string
+	release_id               *string
+	node_id                  *string
+	created_at               *time.Time
+	clearedFields            map[string]struct{}
+	artifact_revision        *string
+	clearedartifact_revision bool
+	claim                    *string
+	clearedclaim             bool
+	claim_version            *string
+	clearedclaim_version     bool
+	support_set              *string
+	clearedsupport_set       bool
+	verification             *string
+	clearedverification      bool
+	done                     bool
+	oldValue                 func(context.Context) (*KitArtifactClaim, error)
+	predicates               []predicate.KitArtifactClaim
 }
 
 var _ ent.Mutation = (*KitArtifactClaimMutation)(nil)
@@ -87845,12 +92128,12 @@ func (m *KitArtifactClaimMutation) ResetReleaseID() {
 
 // SetArtifactRevisionID sets the "artifact_revision_id" field.
 func (m *KitArtifactClaimMutation) SetArtifactRevisionID(s string) {
-	m.artifact_revision_id = &s
+	m.artifact_revision = &s
 }
 
 // ArtifactRevisionID returns the value of the "artifact_revision_id" field in the mutation.
 func (m *KitArtifactClaimMutation) ArtifactRevisionID() (r string, exists bool) {
-	v := m.artifact_revision_id
+	v := m.artifact_revision
 	if v == nil {
 		return
 	}
@@ -87876,7 +92159,7 @@ func (m *KitArtifactClaimMutation) OldArtifactRevisionID(ctx context.Context) (v
 
 // ResetArtifactRevisionID resets all changes to the "artifact_revision_id" field.
 func (m *KitArtifactClaimMutation) ResetArtifactRevisionID() {
-	m.artifact_revision_id = nil
+	m.artifact_revision = nil
 }
 
 // SetNodeID sets the "node_id" field.
@@ -87917,12 +92200,12 @@ func (m *KitArtifactClaimMutation) ResetNodeID() {
 
 // SetClaimID sets the "claim_id" field.
 func (m *KitArtifactClaimMutation) SetClaimID(s string) {
-	m.claim_id = &s
+	m.claim = &s
 }
 
 // ClaimID returns the value of the "claim_id" field in the mutation.
 func (m *KitArtifactClaimMutation) ClaimID() (r string, exists bool) {
-	v := m.claim_id
+	v := m.claim
 	if v == nil {
 		return
 	}
@@ -87948,17 +92231,17 @@ func (m *KitArtifactClaimMutation) OldClaimID(ctx context.Context) (v string, er
 
 // ResetClaimID resets all changes to the "claim_id" field.
 func (m *KitArtifactClaimMutation) ResetClaimID() {
-	m.claim_id = nil
+	m.claim = nil
 }
 
 // SetClaimVersionID sets the "claim_version_id" field.
 func (m *KitArtifactClaimMutation) SetClaimVersionID(s string) {
-	m.claim_version_id = &s
+	m.claim_version = &s
 }
 
 // ClaimVersionID returns the value of the "claim_version_id" field in the mutation.
 func (m *KitArtifactClaimMutation) ClaimVersionID() (r string, exists bool) {
-	v := m.claim_version_id
+	v := m.claim_version
 	if v == nil {
 		return
 	}
@@ -87984,17 +92267,17 @@ func (m *KitArtifactClaimMutation) OldClaimVersionID(ctx context.Context) (v str
 
 // ResetClaimVersionID resets all changes to the "claim_version_id" field.
 func (m *KitArtifactClaimMutation) ResetClaimVersionID() {
-	m.claim_version_id = nil
+	m.claim_version = nil
 }
 
 // SetSupportSetID sets the "support_set_id" field.
 func (m *KitArtifactClaimMutation) SetSupportSetID(s string) {
-	m.support_set_id = &s
+	m.support_set = &s
 }
 
 // SupportSetID returns the value of the "support_set_id" field in the mutation.
 func (m *KitArtifactClaimMutation) SupportSetID() (r string, exists bool) {
-	v := m.support_set_id
+	v := m.support_set
 	if v == nil {
 		return
 	}
@@ -88020,7 +92303,7 @@ func (m *KitArtifactClaimMutation) OldSupportSetID(ctx context.Context) (v *stri
 
 // ClearSupportSetID clears the value of the "support_set_id" field.
 func (m *KitArtifactClaimMutation) ClearSupportSetID() {
-	m.support_set_id = nil
+	m.support_set = nil
 	m.clearedFields[kitartifactclaim.FieldSupportSetID] = struct{}{}
 }
 
@@ -88032,18 +92315,18 @@ func (m *KitArtifactClaimMutation) SupportSetIDCleared() bool {
 
 // ResetSupportSetID resets all changes to the "support_set_id" field.
 func (m *KitArtifactClaimMutation) ResetSupportSetID() {
-	m.support_set_id = nil
+	m.support_set = nil
 	delete(m.clearedFields, kitartifactclaim.FieldSupportSetID)
 }
 
 // SetVerificationID sets the "verification_id" field.
 func (m *KitArtifactClaimMutation) SetVerificationID(s string) {
-	m.verification_id = &s
+	m.verification = &s
 }
 
 // VerificationID returns the value of the "verification_id" field in the mutation.
 func (m *KitArtifactClaimMutation) VerificationID() (r string, exists bool) {
-	v := m.verification_id
+	v := m.verification
 	if v == nil {
 		return
 	}
@@ -88069,7 +92352,7 @@ func (m *KitArtifactClaimMutation) OldVerificationID(ctx context.Context) (v *st
 
 // ClearVerificationID clears the value of the "verification_id" field.
 func (m *KitArtifactClaimMutation) ClearVerificationID() {
-	m.verification_id = nil
+	m.verification = nil
 	m.clearedFields[kitartifactclaim.FieldVerificationID] = struct{}{}
 }
 
@@ -88081,7 +92364,7 @@ func (m *KitArtifactClaimMutation) VerificationIDCleared() bool {
 
 // ResetVerificationID resets all changes to the "verification_id" field.
 func (m *KitArtifactClaimMutation) ResetVerificationID() {
-	m.verification_id = nil
+	m.verification = nil
 	delete(m.clearedFields, kitartifactclaim.FieldVerificationID)
 }
 
@@ -88119,6 +92402,141 @@ func (m *KitArtifactClaimMutation) OldCreatedAt(ctx context.Context) (v time.Tim
 // ResetCreatedAt resets all changes to the "created_at" field.
 func (m *KitArtifactClaimMutation) ResetCreatedAt() {
 	m.created_at = nil
+}
+
+// ClearArtifactRevision clears the "artifact_revision" edge to the KitArtifactRevision entity.
+func (m *KitArtifactClaimMutation) ClearArtifactRevision() {
+	m.clearedartifact_revision = true
+	m.clearedFields[kitartifactclaim.FieldArtifactRevisionID] = struct{}{}
+}
+
+// ArtifactRevisionCleared reports if the "artifact_revision" edge to the KitArtifactRevision entity was cleared.
+func (m *KitArtifactClaimMutation) ArtifactRevisionCleared() bool {
+	return m.clearedartifact_revision
+}
+
+// ArtifactRevisionIDs returns the "artifact_revision" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// ArtifactRevisionID instead. It exists only for internal usage by the builders.
+func (m *KitArtifactClaimMutation) ArtifactRevisionIDs() (ids []string) {
+	if id := m.artifact_revision; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetArtifactRevision resets all changes to the "artifact_revision" edge.
+func (m *KitArtifactClaimMutation) ResetArtifactRevision() {
+	m.artifact_revision = nil
+	m.clearedartifact_revision = false
+}
+
+// ClearClaim clears the "claim" edge to the ReleaseClaim entity.
+func (m *KitArtifactClaimMutation) ClearClaim() {
+	m.clearedclaim = true
+	m.clearedFields[kitartifactclaim.FieldClaimID] = struct{}{}
+}
+
+// ClaimCleared reports if the "claim" edge to the ReleaseClaim entity was cleared.
+func (m *KitArtifactClaimMutation) ClaimCleared() bool {
+	return m.clearedclaim
+}
+
+// ClaimIDs returns the "claim" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// ClaimID instead. It exists only for internal usage by the builders.
+func (m *KitArtifactClaimMutation) ClaimIDs() (ids []string) {
+	if id := m.claim; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetClaim resets all changes to the "claim" edge.
+func (m *KitArtifactClaimMutation) ResetClaim() {
+	m.claim = nil
+	m.clearedclaim = false
+}
+
+// ClearClaimVersion clears the "claim_version" edge to the ReleaseClaimVersion entity.
+func (m *KitArtifactClaimMutation) ClearClaimVersion() {
+	m.clearedclaim_version = true
+	m.clearedFields[kitartifactclaim.FieldClaimVersionID] = struct{}{}
+}
+
+// ClaimVersionCleared reports if the "claim_version" edge to the ReleaseClaimVersion entity was cleared.
+func (m *KitArtifactClaimMutation) ClaimVersionCleared() bool {
+	return m.clearedclaim_version
+}
+
+// ClaimVersionIDs returns the "claim_version" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// ClaimVersionID instead. It exists only for internal usage by the builders.
+func (m *KitArtifactClaimMutation) ClaimVersionIDs() (ids []string) {
+	if id := m.claim_version; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetClaimVersion resets all changes to the "claim_version" edge.
+func (m *KitArtifactClaimMutation) ResetClaimVersion() {
+	m.claim_version = nil
+	m.clearedclaim_version = false
+}
+
+// ClearSupportSet clears the "support_set" edge to the ClaimSupportSet entity.
+func (m *KitArtifactClaimMutation) ClearSupportSet() {
+	m.clearedsupport_set = true
+	m.clearedFields[kitartifactclaim.FieldSupportSetID] = struct{}{}
+}
+
+// SupportSetCleared reports if the "support_set" edge to the ClaimSupportSet entity was cleared.
+func (m *KitArtifactClaimMutation) SupportSetCleared() bool {
+	return m.SupportSetIDCleared() || m.clearedsupport_set
+}
+
+// SupportSetIDs returns the "support_set" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// SupportSetID instead. It exists only for internal usage by the builders.
+func (m *KitArtifactClaimMutation) SupportSetIDs() (ids []string) {
+	if id := m.support_set; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetSupportSet resets all changes to the "support_set" edge.
+func (m *KitArtifactClaimMutation) ResetSupportSet() {
+	m.support_set = nil
+	m.clearedsupport_set = false
+}
+
+// ClearVerification clears the "verification" edge to the ClaimVerification entity.
+func (m *KitArtifactClaimMutation) ClearVerification() {
+	m.clearedverification = true
+	m.clearedFields[kitartifactclaim.FieldVerificationID] = struct{}{}
+}
+
+// VerificationCleared reports if the "verification" edge to the ClaimVerification entity was cleared.
+func (m *KitArtifactClaimMutation) VerificationCleared() bool {
+	return m.VerificationIDCleared() || m.clearedverification
+}
+
+// VerificationIDs returns the "verification" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// VerificationID instead. It exists only for internal usage by the builders.
+func (m *KitArtifactClaimMutation) VerificationIDs() (ids []string) {
+	if id := m.verification; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetVerification resets all changes to the "verification" edge.
+func (m *KitArtifactClaimMutation) ResetVerification() {
+	m.verification = nil
+	m.clearedverification = false
 }
 
 // Where appends a list predicates to the KitArtifactClaimMutation builder.
@@ -88162,22 +92580,22 @@ func (m *KitArtifactClaimMutation) Fields() []string {
 	if m.release_id != nil {
 		fields = append(fields, kitartifactclaim.FieldReleaseID)
 	}
-	if m.artifact_revision_id != nil {
+	if m.artifact_revision != nil {
 		fields = append(fields, kitartifactclaim.FieldArtifactRevisionID)
 	}
 	if m.node_id != nil {
 		fields = append(fields, kitartifactclaim.FieldNodeID)
 	}
-	if m.claim_id != nil {
+	if m.claim != nil {
 		fields = append(fields, kitartifactclaim.FieldClaimID)
 	}
-	if m.claim_version_id != nil {
+	if m.claim_version != nil {
 		fields = append(fields, kitartifactclaim.FieldClaimVersionID)
 	}
-	if m.support_set_id != nil {
+	if m.support_set != nil {
 		fields = append(fields, kitartifactclaim.FieldSupportSetID)
 	}
-	if m.verification_id != nil {
+	if m.verification != nil {
 		fields = append(fields, kitartifactclaim.FieldVerificationID)
 	}
 	if m.created_at != nil {
@@ -88405,19 +92823,56 @@ func (m *KitArtifactClaimMutation) ResetField(name string) error {
 
 // AddedEdges returns all edge names that were set/added in this mutation.
 func (m *KitArtifactClaimMutation) AddedEdges() []string {
-	edges := make([]string, 0, 0)
+	edges := make([]string, 0, 5)
+	if m.artifact_revision != nil {
+		edges = append(edges, kitartifactclaim.EdgeArtifactRevision)
+	}
+	if m.claim != nil {
+		edges = append(edges, kitartifactclaim.EdgeClaim)
+	}
+	if m.claim_version != nil {
+		edges = append(edges, kitartifactclaim.EdgeClaimVersion)
+	}
+	if m.support_set != nil {
+		edges = append(edges, kitartifactclaim.EdgeSupportSet)
+	}
+	if m.verification != nil {
+		edges = append(edges, kitartifactclaim.EdgeVerification)
+	}
 	return edges
 }
 
 // AddedIDs returns all IDs (to other nodes) that were added for the given edge
 // name in this mutation.
 func (m *KitArtifactClaimMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case kitartifactclaim.EdgeArtifactRevision:
+		if id := m.artifact_revision; id != nil {
+			return []ent.Value{*id}
+		}
+	case kitartifactclaim.EdgeClaim:
+		if id := m.claim; id != nil {
+			return []ent.Value{*id}
+		}
+	case kitartifactclaim.EdgeClaimVersion:
+		if id := m.claim_version; id != nil {
+			return []ent.Value{*id}
+		}
+	case kitartifactclaim.EdgeSupportSet:
+		if id := m.support_set; id != nil {
+			return []ent.Value{*id}
+		}
+	case kitartifactclaim.EdgeVerification:
+		if id := m.verification; id != nil {
+			return []ent.Value{*id}
+		}
+	}
 	return nil
 }
 
 // RemovedEdges returns all edge names that were removed in this mutation.
 func (m *KitArtifactClaimMutation) RemovedEdges() []string {
-	edges := make([]string, 0, 0)
+	edges := make([]string, 0, 5)
 	return edges
 }
 
@@ -88429,56 +92884,123 @@ func (m *KitArtifactClaimMutation) RemovedIDs(name string) []ent.Value {
 
 // ClearedEdges returns all edge names that were cleared in this mutation.
 func (m *KitArtifactClaimMutation) ClearedEdges() []string {
-	edges := make([]string, 0, 0)
+	edges := make([]string, 0, 5)
+	if m.clearedartifact_revision {
+		edges = append(edges, kitartifactclaim.EdgeArtifactRevision)
+	}
+	if m.clearedclaim {
+		edges = append(edges, kitartifactclaim.EdgeClaim)
+	}
+	if m.clearedclaim_version {
+		edges = append(edges, kitartifactclaim.EdgeClaimVersion)
+	}
+	if m.clearedsupport_set {
+		edges = append(edges, kitartifactclaim.EdgeSupportSet)
+	}
+	if m.clearedverification {
+		edges = append(edges, kitartifactclaim.EdgeVerification)
+	}
 	return edges
 }
 
 // EdgeCleared returns a boolean which indicates if the edge with the given name
 // was cleared in this mutation.
 func (m *KitArtifactClaimMutation) EdgeCleared(name string) bool {
+	switch name {
+	case kitartifactclaim.EdgeArtifactRevision:
+		return m.clearedartifact_revision
+	case kitartifactclaim.EdgeClaim:
+		return m.clearedclaim
+	case kitartifactclaim.EdgeClaimVersion:
+		return m.clearedclaim_version
+	case kitartifactclaim.EdgeSupportSet:
+		return m.clearedsupport_set
+	case kitartifactclaim.EdgeVerification:
+		return m.clearedverification
+	}
 	return false
 }
 
 // ClearEdge clears the value of the edge with the given name. It returns an error
 // if that edge is not defined in the schema.
 func (m *KitArtifactClaimMutation) ClearEdge(name string) error {
+	switch name {
+	case kitartifactclaim.EdgeArtifactRevision:
+		m.ClearArtifactRevision()
+		return nil
+	case kitartifactclaim.EdgeClaim:
+		m.ClearClaim()
+		return nil
+	case kitartifactclaim.EdgeClaimVersion:
+		m.ClearClaimVersion()
+		return nil
+	case kitartifactclaim.EdgeSupportSet:
+		m.ClearSupportSet()
+		return nil
+	case kitartifactclaim.EdgeVerification:
+		m.ClearVerification()
+		return nil
+	}
 	return fmt.Errorf("unknown KitArtifactClaim unique edge %s", name)
 }
 
 // ResetEdge resets all changes to the edge with the given name in this mutation.
 // It returns an error if the edge is not defined in the schema.
 func (m *KitArtifactClaimMutation) ResetEdge(name string) error {
+	switch name {
+	case kitartifactclaim.EdgeArtifactRevision:
+		m.ResetArtifactRevision()
+		return nil
+	case kitartifactclaim.EdgeClaim:
+		m.ResetClaim()
+		return nil
+	case kitartifactclaim.EdgeClaimVersion:
+		m.ResetClaimVersion()
+		return nil
+	case kitartifactclaim.EdgeSupportSet:
+		m.ResetSupportSet()
+		return nil
+	case kitartifactclaim.EdgeVerification:
+		m.ResetVerification()
+		return nil
+	}
 	return fmt.Errorf("unknown KitArtifactClaim edge %s", name)
 }
 
 // KitArtifactRevisionMutation represents an operation that mutates the KitArtifactRevision nodes in the graph.
 type KitArtifactRevisionMutation struct {
 	config
-	op                Op
-	typ               string
-	id                *string
-	organization_id   *string
-	release_id        *string
-	kind              *kitartifactrevision.Kind
-	audience_id       *string
-	classification    *kitartifactrevision.Classification
-	snapshot          *releasekits.NativeSnapshot
-	snapshot_sha256   *string
-	claim_links       *[]releasekits.ClaimLink
-	appendclaim_links []releasekits.ClaimLink
-	claim_map_sha256  *string
-	output_key        *string
-	output_sha256     *string
-	output_bytes      *int64
-	addoutput_bytes   *int64
-	media_type        *string
-	renderer_version  *string
-	prepared_at       *time.Time
-	created_at        *time.Time
-	clearedFields     map[string]struct{}
-	done              bool
-	oldValue          func(context.Context) (*KitArtifactRevision, error)
-	predicates        []predicate.KitArtifactRevision
+	op                     Op
+	typ                    string
+	id                     *string
+	organization_id        *string
+	release_id             *string
+	kind                   *kitartifactrevision.Kind
+	audience_id            *string
+	classification         *kitartifactrevision.Classification
+	snapshot               *releasekits.NativeSnapshot
+	snapshot_sha256        *string
+	claim_links            *[]releasekits.ClaimLink
+	appendclaim_links      []releasekits.ClaimLink
+	claim_map_sha256       *string
+	output_key             *string
+	output_sha256          *string
+	output_bytes           *int64
+	addoutput_bytes        *int64
+	media_type             *string
+	renderer_version       *string
+	prepared_at            *time.Time
+	created_at             *time.Time
+	clearedFields          map[string]struct{}
+	kit_members            map[string]struct{}
+	removedkit_members     map[string]struct{}
+	clearedkit_members     bool
+	artifact_claims        map[string]struct{}
+	removedartifact_claims map[string]struct{}
+	clearedartifact_claims bool
+	done                   bool
+	oldValue               func(context.Context) (*KitArtifactRevision, error)
+	predicates             []predicate.KitArtifactRevision
 }
 
 var _ ent.Mutation = (*KitArtifactRevisionMutation)(nil)
@@ -89235,6 +93757,114 @@ func (m *KitArtifactRevisionMutation) ResetCreatedAt() {
 	m.created_at = nil
 }
 
+// AddKitMemberIDs adds the "kit_members" edge to the KitMember entity by ids.
+func (m *KitArtifactRevisionMutation) AddKitMemberIDs(ids ...string) {
+	if m.kit_members == nil {
+		m.kit_members = make(map[string]struct{})
+	}
+	for i := range ids {
+		m.kit_members[ids[i]] = struct{}{}
+	}
+}
+
+// ClearKitMembers clears the "kit_members" edge to the KitMember entity.
+func (m *KitArtifactRevisionMutation) ClearKitMembers() {
+	m.clearedkit_members = true
+}
+
+// KitMembersCleared reports if the "kit_members" edge to the KitMember entity was cleared.
+func (m *KitArtifactRevisionMutation) KitMembersCleared() bool {
+	return m.clearedkit_members
+}
+
+// RemoveKitMemberIDs removes the "kit_members" edge to the KitMember entity by IDs.
+func (m *KitArtifactRevisionMutation) RemoveKitMemberIDs(ids ...string) {
+	if m.removedkit_members == nil {
+		m.removedkit_members = make(map[string]struct{})
+	}
+	for i := range ids {
+		delete(m.kit_members, ids[i])
+		m.removedkit_members[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedKitMembers returns the removed IDs of the "kit_members" edge to the KitMember entity.
+func (m *KitArtifactRevisionMutation) RemovedKitMembersIDs() (ids []string) {
+	for id := range m.removedkit_members {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// KitMembersIDs returns the "kit_members" edge IDs in the mutation.
+func (m *KitArtifactRevisionMutation) KitMembersIDs() (ids []string) {
+	for id := range m.kit_members {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetKitMembers resets all changes to the "kit_members" edge.
+func (m *KitArtifactRevisionMutation) ResetKitMembers() {
+	m.kit_members = nil
+	m.clearedkit_members = false
+	m.removedkit_members = nil
+}
+
+// AddArtifactClaimIDs adds the "artifact_claims" edge to the KitArtifactClaim entity by ids.
+func (m *KitArtifactRevisionMutation) AddArtifactClaimIDs(ids ...string) {
+	if m.artifact_claims == nil {
+		m.artifact_claims = make(map[string]struct{})
+	}
+	for i := range ids {
+		m.artifact_claims[ids[i]] = struct{}{}
+	}
+}
+
+// ClearArtifactClaims clears the "artifact_claims" edge to the KitArtifactClaim entity.
+func (m *KitArtifactRevisionMutation) ClearArtifactClaims() {
+	m.clearedartifact_claims = true
+}
+
+// ArtifactClaimsCleared reports if the "artifact_claims" edge to the KitArtifactClaim entity was cleared.
+func (m *KitArtifactRevisionMutation) ArtifactClaimsCleared() bool {
+	return m.clearedartifact_claims
+}
+
+// RemoveArtifactClaimIDs removes the "artifact_claims" edge to the KitArtifactClaim entity by IDs.
+func (m *KitArtifactRevisionMutation) RemoveArtifactClaimIDs(ids ...string) {
+	if m.removedartifact_claims == nil {
+		m.removedartifact_claims = make(map[string]struct{})
+	}
+	for i := range ids {
+		delete(m.artifact_claims, ids[i])
+		m.removedartifact_claims[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedArtifactClaims returns the removed IDs of the "artifact_claims" edge to the KitArtifactClaim entity.
+func (m *KitArtifactRevisionMutation) RemovedArtifactClaimsIDs() (ids []string) {
+	for id := range m.removedartifact_claims {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ArtifactClaimsIDs returns the "artifact_claims" edge IDs in the mutation.
+func (m *KitArtifactRevisionMutation) ArtifactClaimsIDs() (ids []string) {
+	for id := range m.artifact_claims {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetArtifactClaims resets all changes to the "artifact_claims" edge.
+func (m *KitArtifactRevisionMutation) ResetArtifactClaims() {
+	m.artifact_claims = nil
+	m.clearedartifact_claims = false
+	m.removedartifact_claims = nil
+}
+
 // Where appends a list predicates to the KitArtifactRevisionMutation builder.
 func (m *KitArtifactRevisionMutation) Where(ps ...predicate.KitArtifactRevision) {
 	m.predicates = append(m.predicates, ps...)
@@ -89659,49 +94289,111 @@ func (m *KitArtifactRevisionMutation) ResetField(name string) error {
 
 // AddedEdges returns all edge names that were set/added in this mutation.
 func (m *KitArtifactRevisionMutation) AddedEdges() []string {
-	edges := make([]string, 0, 0)
+	edges := make([]string, 0, 2)
+	if m.kit_members != nil {
+		edges = append(edges, kitartifactrevision.EdgeKitMembers)
+	}
+	if m.artifact_claims != nil {
+		edges = append(edges, kitartifactrevision.EdgeArtifactClaims)
+	}
 	return edges
 }
 
 // AddedIDs returns all IDs (to other nodes) that were added for the given edge
 // name in this mutation.
 func (m *KitArtifactRevisionMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case kitartifactrevision.EdgeKitMembers:
+		ids := make([]ent.Value, 0, len(m.kit_members))
+		for id := range m.kit_members {
+			ids = append(ids, id)
+		}
+		return ids
+	case kitartifactrevision.EdgeArtifactClaims:
+		ids := make([]ent.Value, 0, len(m.artifact_claims))
+		for id := range m.artifact_claims {
+			ids = append(ids, id)
+		}
+		return ids
+	}
 	return nil
 }
 
 // RemovedEdges returns all edge names that were removed in this mutation.
 func (m *KitArtifactRevisionMutation) RemovedEdges() []string {
-	edges := make([]string, 0, 0)
+	edges := make([]string, 0, 2)
+	if m.removedkit_members != nil {
+		edges = append(edges, kitartifactrevision.EdgeKitMembers)
+	}
+	if m.removedartifact_claims != nil {
+		edges = append(edges, kitartifactrevision.EdgeArtifactClaims)
+	}
 	return edges
 }
 
 // RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
 // the given name in this mutation.
 func (m *KitArtifactRevisionMutation) RemovedIDs(name string) []ent.Value {
+	switch name {
+	case kitartifactrevision.EdgeKitMembers:
+		ids := make([]ent.Value, 0, len(m.removedkit_members))
+		for id := range m.removedkit_members {
+			ids = append(ids, id)
+		}
+		return ids
+	case kitartifactrevision.EdgeArtifactClaims:
+		ids := make([]ent.Value, 0, len(m.removedartifact_claims))
+		for id := range m.removedartifact_claims {
+			ids = append(ids, id)
+		}
+		return ids
+	}
 	return nil
 }
 
 // ClearedEdges returns all edge names that were cleared in this mutation.
 func (m *KitArtifactRevisionMutation) ClearedEdges() []string {
-	edges := make([]string, 0, 0)
+	edges := make([]string, 0, 2)
+	if m.clearedkit_members {
+		edges = append(edges, kitartifactrevision.EdgeKitMembers)
+	}
+	if m.clearedartifact_claims {
+		edges = append(edges, kitartifactrevision.EdgeArtifactClaims)
+	}
 	return edges
 }
 
 // EdgeCleared returns a boolean which indicates if the edge with the given name
 // was cleared in this mutation.
 func (m *KitArtifactRevisionMutation) EdgeCleared(name string) bool {
+	switch name {
+	case kitartifactrevision.EdgeKitMembers:
+		return m.clearedkit_members
+	case kitartifactrevision.EdgeArtifactClaims:
+		return m.clearedartifact_claims
+	}
 	return false
 }
 
 // ClearEdge clears the value of the edge with the given name. It returns an error
 // if that edge is not defined in the schema.
 func (m *KitArtifactRevisionMutation) ClearEdge(name string) error {
+	switch name {
+	}
 	return fmt.Errorf("unknown KitArtifactRevision unique edge %s", name)
 }
 
 // ResetEdge resets all changes to the edge with the given name in this mutation.
 // It returns an error if the edge is not defined in the schema.
 func (m *KitArtifactRevisionMutation) ResetEdge(name string) error {
+	switch name {
+	case kitartifactrevision.EdgeKitMembers:
+		m.ResetKitMembers()
+		return nil
+	case kitartifactrevision.EdgeArtifactClaims:
+		m.ResetArtifactClaims()
+		return nil
+	}
 	return fmt.Errorf("unknown KitArtifactRevision edge %s", name)
 }
 
@@ -89713,7 +94405,6 @@ type KitExportMutation struct {
 	id                   *string
 	organization_id      *string
 	release_id           *string
-	kit_revision_id      *string
 	audience_ids         *[]string
 	appendaudience_ids   []string
 	audience_scope       *string
@@ -89729,6 +94420,8 @@ type KitExportMutation struct {
 	failure_code         *string
 	created_at           *time.Time
 	clearedFields        map[string]struct{}
+	kit_revision         *string
+	clearedkit_revision  bool
 	done                 bool
 	oldValue             func(context.Context) (*KitExport, error)
 	predicates           []predicate.KitExport
@@ -89912,12 +94605,12 @@ func (m *KitExportMutation) ResetReleaseID() {
 
 // SetKitRevisionID sets the "kit_revision_id" field.
 func (m *KitExportMutation) SetKitRevisionID(s string) {
-	m.kit_revision_id = &s
+	m.kit_revision = &s
 }
 
 // KitRevisionID returns the value of the "kit_revision_id" field in the mutation.
 func (m *KitExportMutation) KitRevisionID() (r string, exists bool) {
-	v := m.kit_revision_id
+	v := m.kit_revision
 	if v == nil {
 		return
 	}
@@ -89943,7 +94636,7 @@ func (m *KitExportMutation) OldKitRevisionID(ctx context.Context) (v string, err
 
 // ResetKitRevisionID resets all changes to the "kit_revision_id" field.
 func (m *KitExportMutation) ResetKitRevisionID() {
-	m.kit_revision_id = nil
+	m.kit_revision = nil
 }
 
 // SetAudienceIds sets the "audience_ids" field.
@@ -90423,6 +95116,33 @@ func (m *KitExportMutation) ResetCreatedAt() {
 	m.created_at = nil
 }
 
+// ClearKitRevision clears the "kit_revision" edge to the KitRevision entity.
+func (m *KitExportMutation) ClearKitRevision() {
+	m.clearedkit_revision = true
+	m.clearedFields[kitexport.FieldKitRevisionID] = struct{}{}
+}
+
+// KitRevisionCleared reports if the "kit_revision" edge to the KitRevision entity was cleared.
+func (m *KitExportMutation) KitRevisionCleared() bool {
+	return m.clearedkit_revision
+}
+
+// KitRevisionIDs returns the "kit_revision" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// KitRevisionID instead. It exists only for internal usage by the builders.
+func (m *KitExportMutation) KitRevisionIDs() (ids []string) {
+	if id := m.kit_revision; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetKitRevision resets all changes to the "kit_revision" edge.
+func (m *KitExportMutation) ResetKitRevision() {
+	m.kit_revision = nil
+	m.clearedkit_revision = false
+}
+
 // Where appends a list predicates to the KitExportMutation builder.
 func (m *KitExportMutation) Where(ps ...predicate.KitExport) {
 	m.predicates = append(m.predicates, ps...)
@@ -90464,7 +95184,7 @@ func (m *KitExportMutation) Fields() []string {
 	if m.release_id != nil {
 		fields = append(fields, kitexport.FieldReleaseID)
 	}
-	if m.kit_revision_id != nil {
+	if m.kit_revision != nil {
 		fields = append(fields, kitexport.FieldKitRevisionID)
 	}
 	if m.audience_ids != nil {
@@ -90819,19 +95539,28 @@ func (m *KitExportMutation) ResetField(name string) error {
 
 // AddedEdges returns all edge names that were set/added in this mutation.
 func (m *KitExportMutation) AddedEdges() []string {
-	edges := make([]string, 0, 0)
+	edges := make([]string, 0, 1)
+	if m.kit_revision != nil {
+		edges = append(edges, kitexport.EdgeKitRevision)
+	}
 	return edges
 }
 
 // AddedIDs returns all IDs (to other nodes) that were added for the given edge
 // name in this mutation.
 func (m *KitExportMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case kitexport.EdgeKitRevision:
+		if id := m.kit_revision; id != nil {
+			return []ent.Value{*id}
+		}
+	}
 	return nil
 }
 
 // RemovedEdges returns all edge names that were removed in this mutation.
 func (m *KitExportMutation) RemovedEdges() []string {
-	edges := make([]string, 0, 0)
+	edges := make([]string, 0, 1)
 	return edges
 }
 
@@ -90843,47 +95572,66 @@ func (m *KitExportMutation) RemovedIDs(name string) []ent.Value {
 
 // ClearedEdges returns all edge names that were cleared in this mutation.
 func (m *KitExportMutation) ClearedEdges() []string {
-	edges := make([]string, 0, 0)
+	edges := make([]string, 0, 1)
+	if m.clearedkit_revision {
+		edges = append(edges, kitexport.EdgeKitRevision)
+	}
 	return edges
 }
 
 // EdgeCleared returns a boolean which indicates if the edge with the given name
 // was cleared in this mutation.
 func (m *KitExportMutation) EdgeCleared(name string) bool {
+	switch name {
+	case kitexport.EdgeKitRevision:
+		return m.clearedkit_revision
+	}
 	return false
 }
 
 // ClearEdge clears the value of the edge with the given name. It returns an error
 // if that edge is not defined in the schema.
 func (m *KitExportMutation) ClearEdge(name string) error {
+	switch name {
+	case kitexport.EdgeKitRevision:
+		m.ClearKitRevision()
+		return nil
+	}
 	return fmt.Errorf("unknown KitExport unique edge %s", name)
 }
 
 // ResetEdge resets all changes to the edge with the given name in this mutation.
 // It returns an error if the edge is not defined in the schema.
 func (m *KitExportMutation) ResetEdge(name string) error {
+	switch name {
+	case kitexport.EdgeKitRevision:
+		m.ResetKitRevision()
+		return nil
+	}
 	return fmt.Errorf("unknown KitExport edge %s", name)
 }
 
 // KitMemberMutation represents an operation that mutates the KitMember nodes in the graph.
 type KitMemberMutation struct {
 	config
-	op                   Op
-	typ                  string
-	id                   *string
-	organization_id      *string
-	release_id           *string
-	kit_revision_id      *string
-	artifact_revision_id *string
-	audience_id          *string
-	requirement_id       *string
-	display_order        *int
-	adddisplay_order     *int
-	created_at           *time.Time
-	clearedFields        map[string]struct{}
-	done                 bool
-	oldValue             func(context.Context) (*KitMember, error)
-	predicates           []predicate.KitMember
+	op                       Op
+	typ                      string
+	id                       *string
+	organization_id          *string
+	release_id               *string
+	audience_id              *string
+	requirement_id           *string
+	display_order            *int
+	adddisplay_order         *int
+	created_at               *time.Time
+	clearedFields            map[string]struct{}
+	kit_revision             *string
+	clearedkit_revision      bool
+	artifact_revision        *string
+	clearedartifact_revision bool
+	done                     bool
+	oldValue                 func(context.Context) (*KitMember, error)
+	predicates               []predicate.KitMember
 }
 
 var _ ent.Mutation = (*KitMemberMutation)(nil)
@@ -91064,12 +95812,12 @@ func (m *KitMemberMutation) ResetReleaseID() {
 
 // SetKitRevisionID sets the "kit_revision_id" field.
 func (m *KitMemberMutation) SetKitRevisionID(s string) {
-	m.kit_revision_id = &s
+	m.kit_revision = &s
 }
 
 // KitRevisionID returns the value of the "kit_revision_id" field in the mutation.
 func (m *KitMemberMutation) KitRevisionID() (r string, exists bool) {
-	v := m.kit_revision_id
+	v := m.kit_revision
 	if v == nil {
 		return
 	}
@@ -91095,17 +95843,17 @@ func (m *KitMemberMutation) OldKitRevisionID(ctx context.Context) (v string, err
 
 // ResetKitRevisionID resets all changes to the "kit_revision_id" field.
 func (m *KitMemberMutation) ResetKitRevisionID() {
-	m.kit_revision_id = nil
+	m.kit_revision = nil
 }
 
 // SetArtifactRevisionID sets the "artifact_revision_id" field.
 func (m *KitMemberMutation) SetArtifactRevisionID(s string) {
-	m.artifact_revision_id = &s
+	m.artifact_revision = &s
 }
 
 // ArtifactRevisionID returns the value of the "artifact_revision_id" field in the mutation.
 func (m *KitMemberMutation) ArtifactRevisionID() (r string, exists bool) {
-	v := m.artifact_revision_id
+	v := m.artifact_revision
 	if v == nil {
 		return
 	}
@@ -91131,7 +95879,7 @@ func (m *KitMemberMutation) OldArtifactRevisionID(ctx context.Context) (v string
 
 // ResetArtifactRevisionID resets all changes to the "artifact_revision_id" field.
 func (m *KitMemberMutation) ResetArtifactRevisionID() {
-	m.artifact_revision_id = nil
+	m.artifact_revision = nil
 }
 
 // SetAudienceID sets the "audience_id" field.
@@ -91298,6 +96046,60 @@ func (m *KitMemberMutation) ResetCreatedAt() {
 	m.created_at = nil
 }
 
+// ClearKitRevision clears the "kit_revision" edge to the KitRevision entity.
+func (m *KitMemberMutation) ClearKitRevision() {
+	m.clearedkit_revision = true
+	m.clearedFields[kitmember.FieldKitRevisionID] = struct{}{}
+}
+
+// KitRevisionCleared reports if the "kit_revision" edge to the KitRevision entity was cleared.
+func (m *KitMemberMutation) KitRevisionCleared() bool {
+	return m.clearedkit_revision
+}
+
+// KitRevisionIDs returns the "kit_revision" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// KitRevisionID instead. It exists only for internal usage by the builders.
+func (m *KitMemberMutation) KitRevisionIDs() (ids []string) {
+	if id := m.kit_revision; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetKitRevision resets all changes to the "kit_revision" edge.
+func (m *KitMemberMutation) ResetKitRevision() {
+	m.kit_revision = nil
+	m.clearedkit_revision = false
+}
+
+// ClearArtifactRevision clears the "artifact_revision" edge to the KitArtifactRevision entity.
+func (m *KitMemberMutation) ClearArtifactRevision() {
+	m.clearedartifact_revision = true
+	m.clearedFields[kitmember.FieldArtifactRevisionID] = struct{}{}
+}
+
+// ArtifactRevisionCleared reports if the "artifact_revision" edge to the KitArtifactRevision entity was cleared.
+func (m *KitMemberMutation) ArtifactRevisionCleared() bool {
+	return m.clearedartifact_revision
+}
+
+// ArtifactRevisionIDs returns the "artifact_revision" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// ArtifactRevisionID instead. It exists only for internal usage by the builders.
+func (m *KitMemberMutation) ArtifactRevisionIDs() (ids []string) {
+	if id := m.artifact_revision; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetArtifactRevision resets all changes to the "artifact_revision" edge.
+func (m *KitMemberMutation) ResetArtifactRevision() {
+	m.artifact_revision = nil
+	m.clearedartifact_revision = false
+}
+
 // Where appends a list predicates to the KitMemberMutation builder.
 func (m *KitMemberMutation) Where(ps ...predicate.KitMember) {
 	m.predicates = append(m.predicates, ps...)
@@ -91339,10 +96141,10 @@ func (m *KitMemberMutation) Fields() []string {
 	if m.release_id != nil {
 		fields = append(fields, kitmember.FieldReleaseID)
 	}
-	if m.kit_revision_id != nil {
+	if m.kit_revision != nil {
 		fields = append(fields, kitmember.FieldKitRevisionID)
 	}
-	if m.artifact_revision_id != nil {
+	if m.artifact_revision != nil {
 		fields = append(fields, kitmember.FieldArtifactRevisionID)
 	}
 	if m.audience_id != nil {
@@ -91565,19 +96367,35 @@ func (m *KitMemberMutation) ResetField(name string) error {
 
 // AddedEdges returns all edge names that were set/added in this mutation.
 func (m *KitMemberMutation) AddedEdges() []string {
-	edges := make([]string, 0, 0)
+	edges := make([]string, 0, 2)
+	if m.kit_revision != nil {
+		edges = append(edges, kitmember.EdgeKitRevision)
+	}
+	if m.artifact_revision != nil {
+		edges = append(edges, kitmember.EdgeArtifactRevision)
+	}
 	return edges
 }
 
 // AddedIDs returns all IDs (to other nodes) that were added for the given edge
 // name in this mutation.
 func (m *KitMemberMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case kitmember.EdgeKitRevision:
+		if id := m.kit_revision; id != nil {
+			return []ent.Value{*id}
+		}
+	case kitmember.EdgeArtifactRevision:
+		if id := m.artifact_revision; id != nil {
+			return []ent.Value{*id}
+		}
+	}
 	return nil
 }
 
 // RemovedEdges returns all edge names that were removed in this mutation.
 func (m *KitMemberMutation) RemovedEdges() []string {
-	edges := make([]string, 0, 0)
+	edges := make([]string, 0, 2)
 	return edges
 }
 
@@ -91589,25 +96407,53 @@ func (m *KitMemberMutation) RemovedIDs(name string) []ent.Value {
 
 // ClearedEdges returns all edge names that were cleared in this mutation.
 func (m *KitMemberMutation) ClearedEdges() []string {
-	edges := make([]string, 0, 0)
+	edges := make([]string, 0, 2)
+	if m.clearedkit_revision {
+		edges = append(edges, kitmember.EdgeKitRevision)
+	}
+	if m.clearedartifact_revision {
+		edges = append(edges, kitmember.EdgeArtifactRevision)
+	}
 	return edges
 }
 
 // EdgeCleared returns a boolean which indicates if the edge with the given name
 // was cleared in this mutation.
 func (m *KitMemberMutation) EdgeCleared(name string) bool {
+	switch name {
+	case kitmember.EdgeKitRevision:
+		return m.clearedkit_revision
+	case kitmember.EdgeArtifactRevision:
+		return m.clearedartifact_revision
+	}
 	return false
 }
 
 // ClearEdge clears the value of the edge with the given name. It returns an error
 // if that edge is not defined in the schema.
 func (m *KitMemberMutation) ClearEdge(name string) error {
+	switch name {
+	case kitmember.EdgeKitRevision:
+		m.ClearKitRevision()
+		return nil
+	case kitmember.EdgeArtifactRevision:
+		m.ClearArtifactRevision()
+		return nil
+	}
 	return fmt.Errorf("unknown KitMember unique edge %s", name)
 }
 
 // ResetEdge resets all changes to the edge with the given name in this mutation.
 // It returns an error if the edge is not defined in the schema.
 func (m *KitMemberMutation) ResetEdge(name string) error {
+	switch name {
+	case kitmember.EdgeKitRevision:
+		m.ResetKitRevision()
+		return nil
+	case kitmember.EdgeArtifactRevision:
+		m.ResetArtifactRevision()
+		return nil
+	}
 	return fmt.Errorf("unknown KitMember edge %s", name)
 }
 
@@ -91619,7 +96465,6 @@ type KitReviewDecisionMutation struct {
 	id                    *string
 	organization_id       *string
 	release_id            *string
-	kit_revision_id       *string
 	review_type           *kitreviewdecision.ReviewType
 	decision              *kitreviewdecision.Decision
 	manifest_sha256       *string
@@ -91634,6 +96479,8 @@ type KitReviewDecisionMutation struct {
 	audience_confirmed    *bool
 	created_at            *time.Time
 	clearedFields         map[string]struct{}
+	kit_revision          *string
+	clearedkit_revision   bool
 	done                  bool
 	oldValue              func(context.Context) (*KitReviewDecision, error)
 	predicates            []predicate.KitReviewDecision
@@ -91817,12 +96664,12 @@ func (m *KitReviewDecisionMutation) ResetReleaseID() {
 
 // SetKitRevisionID sets the "kit_revision_id" field.
 func (m *KitReviewDecisionMutation) SetKitRevisionID(s string) {
-	m.kit_revision_id = &s
+	m.kit_revision = &s
 }
 
 // KitRevisionID returns the value of the "kit_revision_id" field in the mutation.
 func (m *KitReviewDecisionMutation) KitRevisionID() (r string, exists bool) {
-	v := m.kit_revision_id
+	v := m.kit_revision
 	if v == nil {
 		return
 	}
@@ -91848,7 +96695,7 @@ func (m *KitReviewDecisionMutation) OldKitRevisionID(ctx context.Context) (v str
 
 // ResetKitRevisionID resets all changes to the "kit_revision_id" field.
 func (m *KitReviewDecisionMutation) ResetKitRevisionID() {
-	m.kit_revision_id = nil
+	m.kit_revision = nil
 }
 
 // SetReviewType sets the "review_type" field.
@@ -92303,6 +97150,33 @@ func (m *KitReviewDecisionMutation) ResetCreatedAt() {
 	m.created_at = nil
 }
 
+// ClearKitRevision clears the "kit_revision" edge to the KitRevision entity.
+func (m *KitReviewDecisionMutation) ClearKitRevision() {
+	m.clearedkit_revision = true
+	m.clearedFields[kitreviewdecision.FieldKitRevisionID] = struct{}{}
+}
+
+// KitRevisionCleared reports if the "kit_revision" edge to the KitRevision entity was cleared.
+func (m *KitReviewDecisionMutation) KitRevisionCleared() bool {
+	return m.clearedkit_revision
+}
+
+// KitRevisionIDs returns the "kit_revision" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// KitRevisionID instead. It exists only for internal usage by the builders.
+func (m *KitReviewDecisionMutation) KitRevisionIDs() (ids []string) {
+	if id := m.kit_revision; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetKitRevision resets all changes to the "kit_revision" edge.
+func (m *KitReviewDecisionMutation) ResetKitRevision() {
+	m.kit_revision = nil
+	m.clearedkit_revision = false
+}
+
 // Where appends a list predicates to the KitReviewDecisionMutation builder.
 func (m *KitReviewDecisionMutation) Where(ps ...predicate.KitReviewDecision) {
 	m.predicates = append(m.predicates, ps...)
@@ -92344,7 +97218,7 @@ func (m *KitReviewDecisionMutation) Fields() []string {
 	if m.release_id != nil {
 		fields = append(fields, kitreviewdecision.FieldReleaseID)
 	}
-	if m.kit_revision_id != nil {
+	if m.kit_revision != nil {
 		fields = append(fields, kitreviewdecision.FieldKitRevisionID)
 	}
 	if m.review_type != nil {
@@ -92689,19 +97563,28 @@ func (m *KitReviewDecisionMutation) ResetField(name string) error {
 
 // AddedEdges returns all edge names that were set/added in this mutation.
 func (m *KitReviewDecisionMutation) AddedEdges() []string {
-	edges := make([]string, 0, 0)
+	edges := make([]string, 0, 1)
+	if m.kit_revision != nil {
+		edges = append(edges, kitreviewdecision.EdgeKitRevision)
+	}
 	return edges
 }
 
 // AddedIDs returns all IDs (to other nodes) that were added for the given edge
 // name in this mutation.
 func (m *KitReviewDecisionMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case kitreviewdecision.EdgeKitRevision:
+		if id := m.kit_revision; id != nil {
+			return []ent.Value{*id}
+		}
+	}
 	return nil
 }
 
 // RemovedEdges returns all edge names that were removed in this mutation.
 func (m *KitReviewDecisionMutation) RemovedEdges() []string {
-	edges := make([]string, 0, 0)
+	edges := make([]string, 0, 1)
 	return edges
 }
 
@@ -92713,25 +97596,42 @@ func (m *KitReviewDecisionMutation) RemovedIDs(name string) []ent.Value {
 
 // ClearedEdges returns all edge names that were cleared in this mutation.
 func (m *KitReviewDecisionMutation) ClearedEdges() []string {
-	edges := make([]string, 0, 0)
+	edges := make([]string, 0, 1)
+	if m.clearedkit_revision {
+		edges = append(edges, kitreviewdecision.EdgeKitRevision)
+	}
 	return edges
 }
 
 // EdgeCleared returns a boolean which indicates if the edge with the given name
 // was cleared in this mutation.
 func (m *KitReviewDecisionMutation) EdgeCleared(name string) bool {
+	switch name {
+	case kitreviewdecision.EdgeKitRevision:
+		return m.clearedkit_revision
+	}
 	return false
 }
 
 // ClearEdge clears the value of the edge with the given name. It returns an error
 // if that edge is not defined in the schema.
 func (m *KitReviewDecisionMutation) ClearEdge(name string) error {
+	switch name {
+	case kitreviewdecision.EdgeKitRevision:
+		m.ClearKitRevision()
+		return nil
+	}
 	return fmt.Errorf("unknown KitReviewDecision unique edge %s", name)
 }
 
 // ResetEdge resets all changes to the edge with the given name in this mutation.
 // It returns an error if the edge is not defined in the schema.
 func (m *KitReviewDecisionMutation) ResetEdge(name string) error {
+	switch name {
+	case kitreviewdecision.EdgeKitRevision:
+		m.ResetKitRevision()
+		return nil
+	}
 	return fmt.Errorf("unknown KitReviewDecision edge %s", name)
 }
 
@@ -92742,8 +97642,6 @@ type KitRevisionMutation struct {
 	typ                       string
 	id                        *string
 	organization_id           *string
-	release_id                *string
-	kit_id                    *string
 	version                   *int64
 	addversion                *int64
 	qualification_revision_id *string
@@ -92758,6 +97656,22 @@ type KitRevisionMutation struct {
 	prepared_at               *time.Time
 	created_at                *time.Time
 	clearedFields             map[string]struct{}
+	kit                       *string
+	clearedkit                bool
+	release                   *string
+	clearedrelease            bool
+	members                   map[string]struct{}
+	removedmembers            map[string]struct{}
+	clearedmembers            bool
+	source_pins               map[string]struct{}
+	removedsource_pins        map[string]struct{}
+	clearedsource_pins        bool
+	review_decisions          map[string]struct{}
+	removedreview_decisions   map[string]struct{}
+	clearedreview_decisions   bool
+	exports                   map[string]struct{}
+	removedexports            map[string]struct{}
+	clearedexports            bool
 	done                      bool
 	oldValue                  func(context.Context) (*KitRevision, error)
 	predicates                []predicate.KitRevision
@@ -92905,12 +97819,12 @@ func (m *KitRevisionMutation) ResetOrganizationID() {
 
 // SetReleaseID sets the "release_id" field.
 func (m *KitRevisionMutation) SetReleaseID(s string) {
-	m.release_id = &s
+	m.release = &s
 }
 
 // ReleaseID returns the value of the "release_id" field in the mutation.
 func (m *KitRevisionMutation) ReleaseID() (r string, exists bool) {
-	v := m.release_id
+	v := m.release
 	if v == nil {
 		return
 	}
@@ -92936,17 +97850,17 @@ func (m *KitRevisionMutation) OldReleaseID(ctx context.Context) (v string, err e
 
 // ResetReleaseID resets all changes to the "release_id" field.
 func (m *KitRevisionMutation) ResetReleaseID() {
-	m.release_id = nil
+	m.release = nil
 }
 
 // SetKitID sets the "kit_id" field.
 func (m *KitRevisionMutation) SetKitID(s string) {
-	m.kit_id = &s
+	m.kit = &s
 }
 
 // KitID returns the value of the "kit_id" field in the mutation.
 func (m *KitRevisionMutation) KitID() (r string, exists bool) {
-	v := m.kit_id
+	v := m.kit
 	if v == nil {
 		return
 	}
@@ -92972,7 +97886,7 @@ func (m *KitRevisionMutation) OldKitID(ctx context.Context) (v string, err error
 
 // ResetKitID resets all changes to the "kit_id" field.
 func (m *KitRevisionMutation) ResetKitID() {
-	m.kit_id = nil
+	m.kit = nil
 }
 
 // SetVersion sets the "version" field.
@@ -93453,6 +98367,276 @@ func (m *KitRevisionMutation) ResetCreatedAt() {
 	m.created_at = nil
 }
 
+// ClearKit clears the "kit" edge to the ReleaseKit entity.
+func (m *KitRevisionMutation) ClearKit() {
+	m.clearedkit = true
+	m.clearedFields[kitrevision.FieldKitID] = struct{}{}
+}
+
+// KitCleared reports if the "kit" edge to the ReleaseKit entity was cleared.
+func (m *KitRevisionMutation) KitCleared() bool {
+	return m.clearedkit
+}
+
+// KitIDs returns the "kit" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// KitID instead. It exists only for internal usage by the builders.
+func (m *KitRevisionMutation) KitIDs() (ids []string) {
+	if id := m.kit; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetKit resets all changes to the "kit" edge.
+func (m *KitRevisionMutation) ResetKit() {
+	m.kit = nil
+	m.clearedkit = false
+}
+
+// ClearRelease clears the "release" edge to the Release entity.
+func (m *KitRevisionMutation) ClearRelease() {
+	m.clearedrelease = true
+	m.clearedFields[kitrevision.FieldReleaseID] = struct{}{}
+}
+
+// ReleaseCleared reports if the "release" edge to the Release entity was cleared.
+func (m *KitRevisionMutation) ReleaseCleared() bool {
+	return m.clearedrelease
+}
+
+// ReleaseIDs returns the "release" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// ReleaseID instead. It exists only for internal usage by the builders.
+func (m *KitRevisionMutation) ReleaseIDs() (ids []string) {
+	if id := m.release; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetRelease resets all changes to the "release" edge.
+func (m *KitRevisionMutation) ResetRelease() {
+	m.release = nil
+	m.clearedrelease = false
+}
+
+// AddMemberIDs adds the "members" edge to the KitMember entity by ids.
+func (m *KitRevisionMutation) AddMemberIDs(ids ...string) {
+	if m.members == nil {
+		m.members = make(map[string]struct{})
+	}
+	for i := range ids {
+		m.members[ids[i]] = struct{}{}
+	}
+}
+
+// ClearMembers clears the "members" edge to the KitMember entity.
+func (m *KitRevisionMutation) ClearMembers() {
+	m.clearedmembers = true
+}
+
+// MembersCleared reports if the "members" edge to the KitMember entity was cleared.
+func (m *KitRevisionMutation) MembersCleared() bool {
+	return m.clearedmembers
+}
+
+// RemoveMemberIDs removes the "members" edge to the KitMember entity by IDs.
+func (m *KitRevisionMutation) RemoveMemberIDs(ids ...string) {
+	if m.removedmembers == nil {
+		m.removedmembers = make(map[string]struct{})
+	}
+	for i := range ids {
+		delete(m.members, ids[i])
+		m.removedmembers[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedMembers returns the removed IDs of the "members" edge to the KitMember entity.
+func (m *KitRevisionMutation) RemovedMembersIDs() (ids []string) {
+	for id := range m.removedmembers {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// MembersIDs returns the "members" edge IDs in the mutation.
+func (m *KitRevisionMutation) MembersIDs() (ids []string) {
+	for id := range m.members {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetMembers resets all changes to the "members" edge.
+func (m *KitRevisionMutation) ResetMembers() {
+	m.members = nil
+	m.clearedmembers = false
+	m.removedmembers = nil
+}
+
+// AddSourcePinIDs adds the "source_pins" edge to the KitSourcePin entity by ids.
+func (m *KitRevisionMutation) AddSourcePinIDs(ids ...string) {
+	if m.source_pins == nil {
+		m.source_pins = make(map[string]struct{})
+	}
+	for i := range ids {
+		m.source_pins[ids[i]] = struct{}{}
+	}
+}
+
+// ClearSourcePins clears the "source_pins" edge to the KitSourcePin entity.
+func (m *KitRevisionMutation) ClearSourcePins() {
+	m.clearedsource_pins = true
+}
+
+// SourcePinsCleared reports if the "source_pins" edge to the KitSourcePin entity was cleared.
+func (m *KitRevisionMutation) SourcePinsCleared() bool {
+	return m.clearedsource_pins
+}
+
+// RemoveSourcePinIDs removes the "source_pins" edge to the KitSourcePin entity by IDs.
+func (m *KitRevisionMutation) RemoveSourcePinIDs(ids ...string) {
+	if m.removedsource_pins == nil {
+		m.removedsource_pins = make(map[string]struct{})
+	}
+	for i := range ids {
+		delete(m.source_pins, ids[i])
+		m.removedsource_pins[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedSourcePins returns the removed IDs of the "source_pins" edge to the KitSourcePin entity.
+func (m *KitRevisionMutation) RemovedSourcePinsIDs() (ids []string) {
+	for id := range m.removedsource_pins {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// SourcePinsIDs returns the "source_pins" edge IDs in the mutation.
+func (m *KitRevisionMutation) SourcePinsIDs() (ids []string) {
+	for id := range m.source_pins {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetSourcePins resets all changes to the "source_pins" edge.
+func (m *KitRevisionMutation) ResetSourcePins() {
+	m.source_pins = nil
+	m.clearedsource_pins = false
+	m.removedsource_pins = nil
+}
+
+// AddReviewDecisionIDs adds the "review_decisions" edge to the KitReviewDecision entity by ids.
+func (m *KitRevisionMutation) AddReviewDecisionIDs(ids ...string) {
+	if m.review_decisions == nil {
+		m.review_decisions = make(map[string]struct{})
+	}
+	for i := range ids {
+		m.review_decisions[ids[i]] = struct{}{}
+	}
+}
+
+// ClearReviewDecisions clears the "review_decisions" edge to the KitReviewDecision entity.
+func (m *KitRevisionMutation) ClearReviewDecisions() {
+	m.clearedreview_decisions = true
+}
+
+// ReviewDecisionsCleared reports if the "review_decisions" edge to the KitReviewDecision entity was cleared.
+func (m *KitRevisionMutation) ReviewDecisionsCleared() bool {
+	return m.clearedreview_decisions
+}
+
+// RemoveReviewDecisionIDs removes the "review_decisions" edge to the KitReviewDecision entity by IDs.
+func (m *KitRevisionMutation) RemoveReviewDecisionIDs(ids ...string) {
+	if m.removedreview_decisions == nil {
+		m.removedreview_decisions = make(map[string]struct{})
+	}
+	for i := range ids {
+		delete(m.review_decisions, ids[i])
+		m.removedreview_decisions[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedReviewDecisions returns the removed IDs of the "review_decisions" edge to the KitReviewDecision entity.
+func (m *KitRevisionMutation) RemovedReviewDecisionsIDs() (ids []string) {
+	for id := range m.removedreview_decisions {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ReviewDecisionsIDs returns the "review_decisions" edge IDs in the mutation.
+func (m *KitRevisionMutation) ReviewDecisionsIDs() (ids []string) {
+	for id := range m.review_decisions {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetReviewDecisions resets all changes to the "review_decisions" edge.
+func (m *KitRevisionMutation) ResetReviewDecisions() {
+	m.review_decisions = nil
+	m.clearedreview_decisions = false
+	m.removedreview_decisions = nil
+}
+
+// AddExportIDs adds the "exports" edge to the KitExport entity by ids.
+func (m *KitRevisionMutation) AddExportIDs(ids ...string) {
+	if m.exports == nil {
+		m.exports = make(map[string]struct{})
+	}
+	for i := range ids {
+		m.exports[ids[i]] = struct{}{}
+	}
+}
+
+// ClearExports clears the "exports" edge to the KitExport entity.
+func (m *KitRevisionMutation) ClearExports() {
+	m.clearedexports = true
+}
+
+// ExportsCleared reports if the "exports" edge to the KitExport entity was cleared.
+func (m *KitRevisionMutation) ExportsCleared() bool {
+	return m.clearedexports
+}
+
+// RemoveExportIDs removes the "exports" edge to the KitExport entity by IDs.
+func (m *KitRevisionMutation) RemoveExportIDs(ids ...string) {
+	if m.removedexports == nil {
+		m.removedexports = make(map[string]struct{})
+	}
+	for i := range ids {
+		delete(m.exports, ids[i])
+		m.removedexports[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedExports returns the removed IDs of the "exports" edge to the KitExport entity.
+func (m *KitRevisionMutation) RemovedExportsIDs() (ids []string) {
+	for id := range m.removedexports {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ExportsIDs returns the "exports" edge IDs in the mutation.
+func (m *KitRevisionMutation) ExportsIDs() (ids []string) {
+	for id := range m.exports {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetExports resets all changes to the "exports" edge.
+func (m *KitRevisionMutation) ResetExports() {
+	m.exports = nil
+	m.clearedexports = false
+	m.removedexports = nil
+}
+
 // Where appends a list predicates to the KitRevisionMutation builder.
 func (m *KitRevisionMutation) Where(ps ...predicate.KitRevision) {
 	m.predicates = append(m.predicates, ps...)
@@ -93491,10 +98675,10 @@ func (m *KitRevisionMutation) Fields() []string {
 	if m.organization_id != nil {
 		fields = append(fields, kitrevision.FieldOrganizationID)
 	}
-	if m.release_id != nil {
+	if m.release != nil {
 		fields = append(fields, kitrevision.FieldReleaseID)
 	}
-	if m.kit_id != nil {
+	if m.kit != nil {
 		fields = append(fields, kitrevision.FieldKitID)
 	}
 	if m.version != nil {
@@ -93854,49 +99038,199 @@ func (m *KitRevisionMutation) ResetField(name string) error {
 
 // AddedEdges returns all edge names that were set/added in this mutation.
 func (m *KitRevisionMutation) AddedEdges() []string {
-	edges := make([]string, 0, 0)
+	edges := make([]string, 0, 6)
+	if m.kit != nil {
+		edges = append(edges, kitrevision.EdgeKit)
+	}
+	if m.release != nil {
+		edges = append(edges, kitrevision.EdgeRelease)
+	}
+	if m.members != nil {
+		edges = append(edges, kitrevision.EdgeMembers)
+	}
+	if m.source_pins != nil {
+		edges = append(edges, kitrevision.EdgeSourcePins)
+	}
+	if m.review_decisions != nil {
+		edges = append(edges, kitrevision.EdgeReviewDecisions)
+	}
+	if m.exports != nil {
+		edges = append(edges, kitrevision.EdgeExports)
+	}
 	return edges
 }
 
 // AddedIDs returns all IDs (to other nodes) that were added for the given edge
 // name in this mutation.
 func (m *KitRevisionMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case kitrevision.EdgeKit:
+		if id := m.kit; id != nil {
+			return []ent.Value{*id}
+		}
+	case kitrevision.EdgeRelease:
+		if id := m.release; id != nil {
+			return []ent.Value{*id}
+		}
+	case kitrevision.EdgeMembers:
+		ids := make([]ent.Value, 0, len(m.members))
+		for id := range m.members {
+			ids = append(ids, id)
+		}
+		return ids
+	case kitrevision.EdgeSourcePins:
+		ids := make([]ent.Value, 0, len(m.source_pins))
+		for id := range m.source_pins {
+			ids = append(ids, id)
+		}
+		return ids
+	case kitrevision.EdgeReviewDecisions:
+		ids := make([]ent.Value, 0, len(m.review_decisions))
+		for id := range m.review_decisions {
+			ids = append(ids, id)
+		}
+		return ids
+	case kitrevision.EdgeExports:
+		ids := make([]ent.Value, 0, len(m.exports))
+		for id := range m.exports {
+			ids = append(ids, id)
+		}
+		return ids
+	}
 	return nil
 }
 
 // RemovedEdges returns all edge names that were removed in this mutation.
 func (m *KitRevisionMutation) RemovedEdges() []string {
-	edges := make([]string, 0, 0)
+	edges := make([]string, 0, 6)
+	if m.removedmembers != nil {
+		edges = append(edges, kitrevision.EdgeMembers)
+	}
+	if m.removedsource_pins != nil {
+		edges = append(edges, kitrevision.EdgeSourcePins)
+	}
+	if m.removedreview_decisions != nil {
+		edges = append(edges, kitrevision.EdgeReviewDecisions)
+	}
+	if m.removedexports != nil {
+		edges = append(edges, kitrevision.EdgeExports)
+	}
 	return edges
 }
 
 // RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
 // the given name in this mutation.
 func (m *KitRevisionMutation) RemovedIDs(name string) []ent.Value {
+	switch name {
+	case kitrevision.EdgeMembers:
+		ids := make([]ent.Value, 0, len(m.removedmembers))
+		for id := range m.removedmembers {
+			ids = append(ids, id)
+		}
+		return ids
+	case kitrevision.EdgeSourcePins:
+		ids := make([]ent.Value, 0, len(m.removedsource_pins))
+		for id := range m.removedsource_pins {
+			ids = append(ids, id)
+		}
+		return ids
+	case kitrevision.EdgeReviewDecisions:
+		ids := make([]ent.Value, 0, len(m.removedreview_decisions))
+		for id := range m.removedreview_decisions {
+			ids = append(ids, id)
+		}
+		return ids
+	case kitrevision.EdgeExports:
+		ids := make([]ent.Value, 0, len(m.removedexports))
+		for id := range m.removedexports {
+			ids = append(ids, id)
+		}
+		return ids
+	}
 	return nil
 }
 
 // ClearedEdges returns all edge names that were cleared in this mutation.
 func (m *KitRevisionMutation) ClearedEdges() []string {
-	edges := make([]string, 0, 0)
+	edges := make([]string, 0, 6)
+	if m.clearedkit {
+		edges = append(edges, kitrevision.EdgeKit)
+	}
+	if m.clearedrelease {
+		edges = append(edges, kitrevision.EdgeRelease)
+	}
+	if m.clearedmembers {
+		edges = append(edges, kitrevision.EdgeMembers)
+	}
+	if m.clearedsource_pins {
+		edges = append(edges, kitrevision.EdgeSourcePins)
+	}
+	if m.clearedreview_decisions {
+		edges = append(edges, kitrevision.EdgeReviewDecisions)
+	}
+	if m.clearedexports {
+		edges = append(edges, kitrevision.EdgeExports)
+	}
 	return edges
 }
 
 // EdgeCleared returns a boolean which indicates if the edge with the given name
 // was cleared in this mutation.
 func (m *KitRevisionMutation) EdgeCleared(name string) bool {
+	switch name {
+	case kitrevision.EdgeKit:
+		return m.clearedkit
+	case kitrevision.EdgeRelease:
+		return m.clearedrelease
+	case kitrevision.EdgeMembers:
+		return m.clearedmembers
+	case kitrevision.EdgeSourcePins:
+		return m.clearedsource_pins
+	case kitrevision.EdgeReviewDecisions:
+		return m.clearedreview_decisions
+	case kitrevision.EdgeExports:
+		return m.clearedexports
+	}
 	return false
 }
 
 // ClearEdge clears the value of the edge with the given name. It returns an error
 // if that edge is not defined in the schema.
 func (m *KitRevisionMutation) ClearEdge(name string) error {
+	switch name {
+	case kitrevision.EdgeKit:
+		m.ClearKit()
+		return nil
+	case kitrevision.EdgeRelease:
+		m.ClearRelease()
+		return nil
+	}
 	return fmt.Errorf("unknown KitRevision unique edge %s", name)
 }
 
 // ResetEdge resets all changes to the edge with the given name in this mutation.
 // It returns an error if the edge is not defined in the schema.
 func (m *KitRevisionMutation) ResetEdge(name string) error {
+	switch name {
+	case kitrevision.EdgeKit:
+		m.ResetKit()
+		return nil
+	case kitrevision.EdgeRelease:
+		m.ResetRelease()
+		return nil
+	case kitrevision.EdgeMembers:
+		m.ResetMembers()
+		return nil
+	case kitrevision.EdgeSourcePins:
+		m.ResetSourcePins()
+		return nil
+	case kitrevision.EdgeReviewDecisions:
+		m.ResetReviewDecisions()
+		return nil
+	case kitrevision.EdgeExports:
+		m.ResetExports()
+		return nil
+	}
 	return fmt.Errorf("unknown KitRevision edge %s", name)
 }
 
@@ -93908,14 +99242,16 @@ type KitSourcePinMutation struct {
 	id                         *string
 	organization_id            *string
 	release_id                 *string
-	kit_revision_id            *string
-	source_id                  *string
 	acknowledged_sequence      *int64
 	addacknowledged_sequence   *int64
 	evidence_version_ids       *[]string
 	appendevidence_version_ids []string
 	created_at                 *time.Time
 	clearedFields              map[string]struct{}
+	kit_revision               *string
+	clearedkit_revision        bool
+	source                     *string
+	clearedsource              bool
 	done                       bool
 	oldValue                   func(context.Context) (*KitSourcePin, error)
 	predicates                 []predicate.KitSourcePin
@@ -94099,12 +99435,12 @@ func (m *KitSourcePinMutation) ResetReleaseID() {
 
 // SetKitRevisionID sets the "kit_revision_id" field.
 func (m *KitSourcePinMutation) SetKitRevisionID(s string) {
-	m.kit_revision_id = &s
+	m.kit_revision = &s
 }
 
 // KitRevisionID returns the value of the "kit_revision_id" field in the mutation.
 func (m *KitSourcePinMutation) KitRevisionID() (r string, exists bool) {
-	v := m.kit_revision_id
+	v := m.kit_revision
 	if v == nil {
 		return
 	}
@@ -94130,17 +99466,17 @@ func (m *KitSourcePinMutation) OldKitRevisionID(ctx context.Context) (v string, 
 
 // ResetKitRevisionID resets all changes to the "kit_revision_id" field.
 func (m *KitSourcePinMutation) ResetKitRevisionID() {
-	m.kit_revision_id = nil
+	m.kit_revision = nil
 }
 
 // SetSourceID sets the "source_id" field.
 func (m *KitSourcePinMutation) SetSourceID(s string) {
-	m.source_id = &s
+	m.source = &s
 }
 
 // SourceID returns the value of the "source_id" field in the mutation.
 func (m *KitSourcePinMutation) SourceID() (r string, exists bool) {
-	v := m.source_id
+	v := m.source
 	if v == nil {
 		return
 	}
@@ -94166,7 +99502,7 @@ func (m *KitSourcePinMutation) OldSourceID(ctx context.Context) (v string, err e
 
 // ResetSourceID resets all changes to the "source_id" field.
 func (m *KitSourcePinMutation) ResetSourceID() {
-	m.source_id = nil
+	m.source = nil
 }
 
 // SetAcknowledgedSequence sets the "acknowledged_sequence" field.
@@ -94312,6 +99648,60 @@ func (m *KitSourcePinMutation) ResetCreatedAt() {
 	m.created_at = nil
 }
 
+// ClearKitRevision clears the "kit_revision" edge to the KitRevision entity.
+func (m *KitSourcePinMutation) ClearKitRevision() {
+	m.clearedkit_revision = true
+	m.clearedFields[kitsourcepin.FieldKitRevisionID] = struct{}{}
+}
+
+// KitRevisionCleared reports if the "kit_revision" edge to the KitRevision entity was cleared.
+func (m *KitSourcePinMutation) KitRevisionCleared() bool {
+	return m.clearedkit_revision
+}
+
+// KitRevisionIDs returns the "kit_revision" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// KitRevisionID instead. It exists only for internal usage by the builders.
+func (m *KitSourcePinMutation) KitRevisionIDs() (ids []string) {
+	if id := m.kit_revision; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetKitRevision resets all changes to the "kit_revision" edge.
+func (m *KitSourcePinMutation) ResetKitRevision() {
+	m.kit_revision = nil
+	m.clearedkit_revision = false
+}
+
+// ClearSource clears the "source" edge to the EvidenceSource entity.
+func (m *KitSourcePinMutation) ClearSource() {
+	m.clearedsource = true
+	m.clearedFields[kitsourcepin.FieldSourceID] = struct{}{}
+}
+
+// SourceCleared reports if the "source" edge to the EvidenceSource entity was cleared.
+func (m *KitSourcePinMutation) SourceCleared() bool {
+	return m.clearedsource
+}
+
+// SourceIDs returns the "source" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// SourceID instead. It exists only for internal usage by the builders.
+func (m *KitSourcePinMutation) SourceIDs() (ids []string) {
+	if id := m.source; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetSource resets all changes to the "source" edge.
+func (m *KitSourcePinMutation) ResetSource() {
+	m.source = nil
+	m.clearedsource = false
+}
+
 // Where appends a list predicates to the KitSourcePinMutation builder.
 func (m *KitSourcePinMutation) Where(ps ...predicate.KitSourcePin) {
 	m.predicates = append(m.predicates, ps...)
@@ -94353,10 +99743,10 @@ func (m *KitSourcePinMutation) Fields() []string {
 	if m.release_id != nil {
 		fields = append(fields, kitsourcepin.FieldReleaseID)
 	}
-	if m.kit_revision_id != nil {
+	if m.kit_revision != nil {
 		fields = append(fields, kitsourcepin.FieldKitRevisionID)
 	}
-	if m.source_id != nil {
+	if m.source != nil {
 		fields = append(fields, kitsourcepin.FieldSourceID)
 	}
 	if m.acknowledged_sequence != nil {
@@ -94562,19 +99952,35 @@ func (m *KitSourcePinMutation) ResetField(name string) error {
 
 // AddedEdges returns all edge names that were set/added in this mutation.
 func (m *KitSourcePinMutation) AddedEdges() []string {
-	edges := make([]string, 0, 0)
+	edges := make([]string, 0, 2)
+	if m.kit_revision != nil {
+		edges = append(edges, kitsourcepin.EdgeKitRevision)
+	}
+	if m.source != nil {
+		edges = append(edges, kitsourcepin.EdgeSource)
+	}
 	return edges
 }
 
 // AddedIDs returns all IDs (to other nodes) that were added for the given edge
 // name in this mutation.
 func (m *KitSourcePinMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case kitsourcepin.EdgeKitRevision:
+		if id := m.kit_revision; id != nil {
+			return []ent.Value{*id}
+		}
+	case kitsourcepin.EdgeSource:
+		if id := m.source; id != nil {
+			return []ent.Value{*id}
+		}
+	}
 	return nil
 }
 
 // RemovedEdges returns all edge names that were removed in this mutation.
 func (m *KitSourcePinMutation) RemovedEdges() []string {
-	edges := make([]string, 0, 0)
+	edges := make([]string, 0, 2)
 	return edges
 }
 
@@ -94586,25 +99992,53 @@ func (m *KitSourcePinMutation) RemovedIDs(name string) []ent.Value {
 
 // ClearedEdges returns all edge names that were cleared in this mutation.
 func (m *KitSourcePinMutation) ClearedEdges() []string {
-	edges := make([]string, 0, 0)
+	edges := make([]string, 0, 2)
+	if m.clearedkit_revision {
+		edges = append(edges, kitsourcepin.EdgeKitRevision)
+	}
+	if m.clearedsource {
+		edges = append(edges, kitsourcepin.EdgeSource)
+	}
 	return edges
 }
 
 // EdgeCleared returns a boolean which indicates if the edge with the given name
 // was cleared in this mutation.
 func (m *KitSourcePinMutation) EdgeCleared(name string) bool {
+	switch name {
+	case kitsourcepin.EdgeKitRevision:
+		return m.clearedkit_revision
+	case kitsourcepin.EdgeSource:
+		return m.clearedsource
+	}
 	return false
 }
 
 // ClearEdge clears the value of the edge with the given name. It returns an error
 // if that edge is not defined in the schema.
 func (m *KitSourcePinMutation) ClearEdge(name string) error {
+	switch name {
+	case kitsourcepin.EdgeKitRevision:
+		m.ClearKitRevision()
+		return nil
+	case kitsourcepin.EdgeSource:
+		m.ClearSource()
+		return nil
+	}
 	return fmt.Errorf("unknown KitSourcePin unique edge %s", name)
 }
 
 // ResetEdge resets all changes to the edge with the given name in this mutation.
 // It returns an error if the edge is not defined in the schema.
 func (m *KitSourcePinMutation) ResetEdge(name string) error {
+	switch name {
+	case kitsourcepin.EdgeKitRevision:
+		m.ResetKitRevision()
+		return nil
+	case kitsourcepin.EdgeSource:
+		m.ResetSource()
+		return nil
+	}
 	return fmt.Errorf("unknown KitSourcePin edge %s", name)
 }
 
@@ -97271,17 +102705,19 @@ func (m *LaunchRunStepMutation) ResetEdge(name string) error {
 // MemberMutation represents an operation that mutates the Member nodes in the graph.
 type MemberMutation struct {
 	config
-	op              Op
-	typ             string
-	id              *string
-	organization_id *string
-	user_id         *string
-	role            *string
-	created_at      *time.Time
-	clearedFields   map[string]struct{}
-	done            bool
-	oldValue        func(context.Context) (*Member, error)
-	predicates      []predicate.Member
+	op                  Op
+	typ                 string
+	id                  *string
+	role                *string
+	created_at          *time.Time
+	clearedFields       map[string]struct{}
+	organization        *string
+	clearedorganization bool
+	user                *string
+	cleareduser         bool
+	done                bool
+	oldValue            func(context.Context) (*Member, error)
+	predicates          []predicate.Member
 }
 
 var _ ent.Mutation = (*MemberMutation)(nil)
@@ -97390,12 +102826,12 @@ func (m *MemberMutation) IDs(ctx context.Context) ([]string, error) {
 
 // SetOrganizationID sets the "organization_id" field.
 func (m *MemberMutation) SetOrganizationID(s string) {
-	m.organization_id = &s
+	m.organization = &s
 }
 
 // OrganizationID returns the value of the "organization_id" field in the mutation.
 func (m *MemberMutation) OrganizationID() (r string, exists bool) {
-	v := m.organization_id
+	v := m.organization
 	if v == nil {
 		return
 	}
@@ -97421,17 +102857,17 @@ func (m *MemberMutation) OldOrganizationID(ctx context.Context) (v string, err e
 
 // ResetOrganizationID resets all changes to the "organization_id" field.
 func (m *MemberMutation) ResetOrganizationID() {
-	m.organization_id = nil
+	m.organization = nil
 }
 
 // SetUserID sets the "user_id" field.
 func (m *MemberMutation) SetUserID(s string) {
-	m.user_id = &s
+	m.user = &s
 }
 
 // UserID returns the value of the "user_id" field in the mutation.
 func (m *MemberMutation) UserID() (r string, exists bool) {
-	v := m.user_id
+	v := m.user
 	if v == nil {
 		return
 	}
@@ -97457,7 +102893,7 @@ func (m *MemberMutation) OldUserID(ctx context.Context) (v string, err error) {
 
 // ResetUserID resets all changes to the "user_id" field.
 func (m *MemberMutation) ResetUserID() {
-	m.user_id = nil
+	m.user = nil
 }
 
 // SetRole sets the "role" field.
@@ -97532,6 +102968,60 @@ func (m *MemberMutation) ResetCreatedAt() {
 	m.created_at = nil
 }
 
+// ClearOrganization clears the "organization" edge to the Organization entity.
+func (m *MemberMutation) ClearOrganization() {
+	m.clearedorganization = true
+	m.clearedFields[member.FieldOrganizationID] = struct{}{}
+}
+
+// OrganizationCleared reports if the "organization" edge to the Organization entity was cleared.
+func (m *MemberMutation) OrganizationCleared() bool {
+	return m.clearedorganization
+}
+
+// OrganizationIDs returns the "organization" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// OrganizationID instead. It exists only for internal usage by the builders.
+func (m *MemberMutation) OrganizationIDs() (ids []string) {
+	if id := m.organization; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetOrganization resets all changes to the "organization" edge.
+func (m *MemberMutation) ResetOrganization() {
+	m.organization = nil
+	m.clearedorganization = false
+}
+
+// ClearUser clears the "user" edge to the User entity.
+func (m *MemberMutation) ClearUser() {
+	m.cleareduser = true
+	m.clearedFields[member.FieldUserID] = struct{}{}
+}
+
+// UserCleared reports if the "user" edge to the User entity was cleared.
+func (m *MemberMutation) UserCleared() bool {
+	return m.cleareduser
+}
+
+// UserIDs returns the "user" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// UserID instead. It exists only for internal usage by the builders.
+func (m *MemberMutation) UserIDs() (ids []string) {
+	if id := m.user; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetUser resets all changes to the "user" edge.
+func (m *MemberMutation) ResetUser() {
+	m.user = nil
+	m.cleareduser = false
+}
+
 // Where appends a list predicates to the MemberMutation builder.
 func (m *MemberMutation) Where(ps ...predicate.Member) {
 	m.predicates = append(m.predicates, ps...)
@@ -97567,10 +103057,10 @@ func (m *MemberMutation) Type() string {
 // AddedFields().
 func (m *MemberMutation) Fields() []string {
 	fields := make([]string, 0, 4)
-	if m.organization_id != nil {
+	if m.organization != nil {
 		fields = append(fields, member.FieldOrganizationID)
 	}
-	if m.user_id != nil {
+	if m.user != nil {
 		fields = append(fields, member.FieldUserID)
 	}
 	if m.role != nil {
@@ -97716,19 +103206,35 @@ func (m *MemberMutation) ResetField(name string) error {
 
 // AddedEdges returns all edge names that were set/added in this mutation.
 func (m *MemberMutation) AddedEdges() []string {
-	edges := make([]string, 0, 0)
+	edges := make([]string, 0, 2)
+	if m.organization != nil {
+		edges = append(edges, member.EdgeOrganization)
+	}
+	if m.user != nil {
+		edges = append(edges, member.EdgeUser)
+	}
 	return edges
 }
 
 // AddedIDs returns all IDs (to other nodes) that were added for the given edge
 // name in this mutation.
 func (m *MemberMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case member.EdgeOrganization:
+		if id := m.organization; id != nil {
+			return []ent.Value{*id}
+		}
+	case member.EdgeUser:
+		if id := m.user; id != nil {
+			return []ent.Value{*id}
+		}
+	}
 	return nil
 }
 
 // RemovedEdges returns all edge names that were removed in this mutation.
 func (m *MemberMutation) RemovedEdges() []string {
-	edges := make([]string, 0, 0)
+	edges := make([]string, 0, 2)
 	return edges
 }
 
@@ -97740,25 +103246,53 @@ func (m *MemberMutation) RemovedIDs(name string) []ent.Value {
 
 // ClearedEdges returns all edge names that were cleared in this mutation.
 func (m *MemberMutation) ClearedEdges() []string {
-	edges := make([]string, 0, 0)
+	edges := make([]string, 0, 2)
+	if m.clearedorganization {
+		edges = append(edges, member.EdgeOrganization)
+	}
+	if m.cleareduser {
+		edges = append(edges, member.EdgeUser)
+	}
 	return edges
 }
 
 // EdgeCleared returns a boolean which indicates if the edge with the given name
 // was cleared in this mutation.
 func (m *MemberMutation) EdgeCleared(name string) bool {
+	switch name {
+	case member.EdgeOrganization:
+		return m.clearedorganization
+	case member.EdgeUser:
+		return m.cleareduser
+	}
 	return false
 }
 
 // ClearEdge clears the value of the edge with the given name. It returns an error
 // if that edge is not defined in the schema.
 func (m *MemberMutation) ClearEdge(name string) error {
+	switch name {
+	case member.EdgeOrganization:
+		m.ClearOrganization()
+		return nil
+	case member.EdgeUser:
+		m.ClearUser()
+		return nil
+	}
 	return fmt.Errorf("unknown Member unique edge %s", name)
 }
 
 // ResetEdge resets all changes to the edge with the given name in this mutation.
 // It returns an error if the edge is not defined in the schema.
 func (m *MemberMutation) ResetEdge(name string) error {
+	switch name {
+	case member.EdgeOrganization:
+		m.ResetOrganization()
+		return nil
+	case member.EdgeUser:
+		m.ResetUser()
+		return nil
+	}
 	return fmt.Errorf("unknown Member edge %s", name)
 }
 
@@ -99891,18 +105425,27 @@ func (m *OnboardingRunMutation) ResetEdge(name string) error {
 // OrganizationMutation represents an operation that mutates the Organization nodes in the graph.
 type OrganizationMutation struct {
 	config
-	op            Op
-	typ           string
-	id            *string
-	name          *string
-	slug          *string
-	logo          *string
-	metadata      *string
-	created_at    *time.Time
-	clearedFields map[string]struct{}
-	done          bool
-	oldValue      func(context.Context) (*Organization, error)
-	predicates    []predicate.Organization
+	op                 Op
+	typ                string
+	id                 *string
+	name               *string
+	slug               *string
+	logo               *string
+	metadata           *string
+	created_at         *time.Time
+	clearedFields      map[string]struct{}
+	members            map[string]struct{}
+	removedmembers     map[string]struct{}
+	clearedmembers     bool
+	sessions           map[string]struct{}
+	removedsessions    map[string]struct{}
+	clearedsessions    bool
+	invitations        map[string]struct{}
+	removedinvitations map[string]struct{}
+	clearedinvitations bool
+	done               bool
+	oldValue           func(context.Context) (*Organization, error)
+	predicates         []predicate.Organization
 }
 
 var _ ent.Mutation = (*OrganizationMutation)(nil)
@@ -100215,6 +105758,168 @@ func (m *OrganizationMutation) ResetCreatedAt() {
 	m.created_at = nil
 }
 
+// AddMemberIDs adds the "members" edge to the Member entity by ids.
+func (m *OrganizationMutation) AddMemberIDs(ids ...string) {
+	if m.members == nil {
+		m.members = make(map[string]struct{})
+	}
+	for i := range ids {
+		m.members[ids[i]] = struct{}{}
+	}
+}
+
+// ClearMembers clears the "members" edge to the Member entity.
+func (m *OrganizationMutation) ClearMembers() {
+	m.clearedmembers = true
+}
+
+// MembersCleared reports if the "members" edge to the Member entity was cleared.
+func (m *OrganizationMutation) MembersCleared() bool {
+	return m.clearedmembers
+}
+
+// RemoveMemberIDs removes the "members" edge to the Member entity by IDs.
+func (m *OrganizationMutation) RemoveMemberIDs(ids ...string) {
+	if m.removedmembers == nil {
+		m.removedmembers = make(map[string]struct{})
+	}
+	for i := range ids {
+		delete(m.members, ids[i])
+		m.removedmembers[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedMembers returns the removed IDs of the "members" edge to the Member entity.
+func (m *OrganizationMutation) RemovedMembersIDs() (ids []string) {
+	for id := range m.removedmembers {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// MembersIDs returns the "members" edge IDs in the mutation.
+func (m *OrganizationMutation) MembersIDs() (ids []string) {
+	for id := range m.members {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetMembers resets all changes to the "members" edge.
+func (m *OrganizationMutation) ResetMembers() {
+	m.members = nil
+	m.clearedmembers = false
+	m.removedmembers = nil
+}
+
+// AddSessionIDs adds the "sessions" edge to the Session entity by ids.
+func (m *OrganizationMutation) AddSessionIDs(ids ...string) {
+	if m.sessions == nil {
+		m.sessions = make(map[string]struct{})
+	}
+	for i := range ids {
+		m.sessions[ids[i]] = struct{}{}
+	}
+}
+
+// ClearSessions clears the "sessions" edge to the Session entity.
+func (m *OrganizationMutation) ClearSessions() {
+	m.clearedsessions = true
+}
+
+// SessionsCleared reports if the "sessions" edge to the Session entity was cleared.
+func (m *OrganizationMutation) SessionsCleared() bool {
+	return m.clearedsessions
+}
+
+// RemoveSessionIDs removes the "sessions" edge to the Session entity by IDs.
+func (m *OrganizationMutation) RemoveSessionIDs(ids ...string) {
+	if m.removedsessions == nil {
+		m.removedsessions = make(map[string]struct{})
+	}
+	for i := range ids {
+		delete(m.sessions, ids[i])
+		m.removedsessions[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedSessions returns the removed IDs of the "sessions" edge to the Session entity.
+func (m *OrganizationMutation) RemovedSessionsIDs() (ids []string) {
+	for id := range m.removedsessions {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// SessionsIDs returns the "sessions" edge IDs in the mutation.
+func (m *OrganizationMutation) SessionsIDs() (ids []string) {
+	for id := range m.sessions {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetSessions resets all changes to the "sessions" edge.
+func (m *OrganizationMutation) ResetSessions() {
+	m.sessions = nil
+	m.clearedsessions = false
+	m.removedsessions = nil
+}
+
+// AddInvitationIDs adds the "invitations" edge to the Invitation entity by ids.
+func (m *OrganizationMutation) AddInvitationIDs(ids ...string) {
+	if m.invitations == nil {
+		m.invitations = make(map[string]struct{})
+	}
+	for i := range ids {
+		m.invitations[ids[i]] = struct{}{}
+	}
+}
+
+// ClearInvitations clears the "invitations" edge to the Invitation entity.
+func (m *OrganizationMutation) ClearInvitations() {
+	m.clearedinvitations = true
+}
+
+// InvitationsCleared reports if the "invitations" edge to the Invitation entity was cleared.
+func (m *OrganizationMutation) InvitationsCleared() bool {
+	return m.clearedinvitations
+}
+
+// RemoveInvitationIDs removes the "invitations" edge to the Invitation entity by IDs.
+func (m *OrganizationMutation) RemoveInvitationIDs(ids ...string) {
+	if m.removedinvitations == nil {
+		m.removedinvitations = make(map[string]struct{})
+	}
+	for i := range ids {
+		delete(m.invitations, ids[i])
+		m.removedinvitations[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedInvitations returns the removed IDs of the "invitations" edge to the Invitation entity.
+func (m *OrganizationMutation) RemovedInvitationsIDs() (ids []string) {
+	for id := range m.removedinvitations {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// InvitationsIDs returns the "invitations" edge IDs in the mutation.
+func (m *OrganizationMutation) InvitationsIDs() (ids []string) {
+	for id := range m.invitations {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetInvitations resets all changes to the "invitations" edge.
+func (m *OrganizationMutation) ResetInvitations() {
+	m.invitations = nil
+	m.clearedinvitations = false
+	m.removedinvitations = nil
+}
+
 // Where appends a list predicates to the OrganizationMutation builder.
 func (m *OrganizationMutation) Where(ps ...predicate.Organization) {
 	m.predicates = append(m.predicates, ps...)
@@ -100431,49 +106136,137 @@ func (m *OrganizationMutation) ResetField(name string) error {
 
 // AddedEdges returns all edge names that were set/added in this mutation.
 func (m *OrganizationMutation) AddedEdges() []string {
-	edges := make([]string, 0, 0)
+	edges := make([]string, 0, 3)
+	if m.members != nil {
+		edges = append(edges, organization.EdgeMembers)
+	}
+	if m.sessions != nil {
+		edges = append(edges, organization.EdgeSessions)
+	}
+	if m.invitations != nil {
+		edges = append(edges, organization.EdgeInvitations)
+	}
 	return edges
 }
 
 // AddedIDs returns all IDs (to other nodes) that were added for the given edge
 // name in this mutation.
 func (m *OrganizationMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case organization.EdgeMembers:
+		ids := make([]ent.Value, 0, len(m.members))
+		for id := range m.members {
+			ids = append(ids, id)
+		}
+		return ids
+	case organization.EdgeSessions:
+		ids := make([]ent.Value, 0, len(m.sessions))
+		for id := range m.sessions {
+			ids = append(ids, id)
+		}
+		return ids
+	case organization.EdgeInvitations:
+		ids := make([]ent.Value, 0, len(m.invitations))
+		for id := range m.invitations {
+			ids = append(ids, id)
+		}
+		return ids
+	}
 	return nil
 }
 
 // RemovedEdges returns all edge names that were removed in this mutation.
 func (m *OrganizationMutation) RemovedEdges() []string {
-	edges := make([]string, 0, 0)
+	edges := make([]string, 0, 3)
+	if m.removedmembers != nil {
+		edges = append(edges, organization.EdgeMembers)
+	}
+	if m.removedsessions != nil {
+		edges = append(edges, organization.EdgeSessions)
+	}
+	if m.removedinvitations != nil {
+		edges = append(edges, organization.EdgeInvitations)
+	}
 	return edges
 }
 
 // RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
 // the given name in this mutation.
 func (m *OrganizationMutation) RemovedIDs(name string) []ent.Value {
+	switch name {
+	case organization.EdgeMembers:
+		ids := make([]ent.Value, 0, len(m.removedmembers))
+		for id := range m.removedmembers {
+			ids = append(ids, id)
+		}
+		return ids
+	case organization.EdgeSessions:
+		ids := make([]ent.Value, 0, len(m.removedsessions))
+		for id := range m.removedsessions {
+			ids = append(ids, id)
+		}
+		return ids
+	case organization.EdgeInvitations:
+		ids := make([]ent.Value, 0, len(m.removedinvitations))
+		for id := range m.removedinvitations {
+			ids = append(ids, id)
+		}
+		return ids
+	}
 	return nil
 }
 
 // ClearedEdges returns all edge names that were cleared in this mutation.
 func (m *OrganizationMutation) ClearedEdges() []string {
-	edges := make([]string, 0, 0)
+	edges := make([]string, 0, 3)
+	if m.clearedmembers {
+		edges = append(edges, organization.EdgeMembers)
+	}
+	if m.clearedsessions {
+		edges = append(edges, organization.EdgeSessions)
+	}
+	if m.clearedinvitations {
+		edges = append(edges, organization.EdgeInvitations)
+	}
 	return edges
 }
 
 // EdgeCleared returns a boolean which indicates if the edge with the given name
 // was cleared in this mutation.
 func (m *OrganizationMutation) EdgeCleared(name string) bool {
+	switch name {
+	case organization.EdgeMembers:
+		return m.clearedmembers
+	case organization.EdgeSessions:
+		return m.clearedsessions
+	case organization.EdgeInvitations:
+		return m.clearedinvitations
+	}
 	return false
 }
 
 // ClearEdge clears the value of the edge with the given name. It returns an error
 // if that edge is not defined in the schema.
 func (m *OrganizationMutation) ClearEdge(name string) error {
+	switch name {
+	}
 	return fmt.Errorf("unknown Organization unique edge %s", name)
 }
 
 // ResetEdge resets all changes to the edge with the given name in this mutation.
 // It returns an error if the edge is not defined in the schema.
 func (m *OrganizationMutation) ResetEdge(name string) error {
+	switch name {
+	case organization.EdgeMembers:
+		m.ResetMembers()
+		return nil
+	case organization.EdgeSessions:
+		m.ResetSessions()
+		return nil
+	case organization.EdgeInvitations:
+		m.ResetInvitations()
+		return nil
+	}
 	return fmt.Errorf("unknown Organization edge %s", name)
 }
 
@@ -137356,6 +143149,15 @@ type ProductSurfaceMutation struct {
 	created_at                 *time.Time
 	updated_at                 *time.Time
 	clearedFields              map[string]struct{}
+	releases                   map[string]struct{}
+	removedreleases            map[string]struct{}
+	clearedreleases            bool
+	campaigns                  map[string]struct{}
+	removedcampaigns           map[string]struct{}
+	clearedcampaigns           bool
+	captures                   map[string]struct{}
+	removedcaptures            map[string]struct{}
+	clearedcaptures            bool
 	done                       bool
 	oldValue                   func(context.Context) (*ProductSurface, error)
 	predicates                 []predicate.ProductSurface
@@ -138129,6 +143931,168 @@ func (m *ProductSurfaceMutation) ResetUpdatedAt() {
 	m.updated_at = nil
 }
 
+// AddReleaseIDs adds the "releases" edge to the Release entity by ids.
+func (m *ProductSurfaceMutation) AddReleaseIDs(ids ...string) {
+	if m.releases == nil {
+		m.releases = make(map[string]struct{})
+	}
+	for i := range ids {
+		m.releases[ids[i]] = struct{}{}
+	}
+}
+
+// ClearReleases clears the "releases" edge to the Release entity.
+func (m *ProductSurfaceMutation) ClearReleases() {
+	m.clearedreleases = true
+}
+
+// ReleasesCleared reports if the "releases" edge to the Release entity was cleared.
+func (m *ProductSurfaceMutation) ReleasesCleared() bool {
+	return m.clearedreleases
+}
+
+// RemoveReleaseIDs removes the "releases" edge to the Release entity by IDs.
+func (m *ProductSurfaceMutation) RemoveReleaseIDs(ids ...string) {
+	if m.removedreleases == nil {
+		m.removedreleases = make(map[string]struct{})
+	}
+	for i := range ids {
+		delete(m.releases, ids[i])
+		m.removedreleases[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedReleases returns the removed IDs of the "releases" edge to the Release entity.
+func (m *ProductSurfaceMutation) RemovedReleasesIDs() (ids []string) {
+	for id := range m.removedreleases {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ReleasesIDs returns the "releases" edge IDs in the mutation.
+func (m *ProductSurfaceMutation) ReleasesIDs() (ids []string) {
+	for id := range m.releases {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetReleases resets all changes to the "releases" edge.
+func (m *ProductSurfaceMutation) ResetReleases() {
+	m.releases = nil
+	m.clearedreleases = false
+	m.removedreleases = nil
+}
+
+// AddCampaignIDs adds the "campaigns" edge to the Campaign entity by ids.
+func (m *ProductSurfaceMutation) AddCampaignIDs(ids ...string) {
+	if m.campaigns == nil {
+		m.campaigns = make(map[string]struct{})
+	}
+	for i := range ids {
+		m.campaigns[ids[i]] = struct{}{}
+	}
+}
+
+// ClearCampaigns clears the "campaigns" edge to the Campaign entity.
+func (m *ProductSurfaceMutation) ClearCampaigns() {
+	m.clearedcampaigns = true
+}
+
+// CampaignsCleared reports if the "campaigns" edge to the Campaign entity was cleared.
+func (m *ProductSurfaceMutation) CampaignsCleared() bool {
+	return m.clearedcampaigns
+}
+
+// RemoveCampaignIDs removes the "campaigns" edge to the Campaign entity by IDs.
+func (m *ProductSurfaceMutation) RemoveCampaignIDs(ids ...string) {
+	if m.removedcampaigns == nil {
+		m.removedcampaigns = make(map[string]struct{})
+	}
+	for i := range ids {
+		delete(m.campaigns, ids[i])
+		m.removedcampaigns[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedCampaigns returns the removed IDs of the "campaigns" edge to the Campaign entity.
+func (m *ProductSurfaceMutation) RemovedCampaignsIDs() (ids []string) {
+	for id := range m.removedcampaigns {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// CampaignsIDs returns the "campaigns" edge IDs in the mutation.
+func (m *ProductSurfaceMutation) CampaignsIDs() (ids []string) {
+	for id := range m.campaigns {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetCampaigns resets all changes to the "campaigns" edge.
+func (m *ProductSurfaceMutation) ResetCampaigns() {
+	m.campaigns = nil
+	m.clearedcampaigns = false
+	m.removedcampaigns = nil
+}
+
+// AddCaptureIDs adds the "captures" edge to the SurfaceCapture entity by ids.
+func (m *ProductSurfaceMutation) AddCaptureIDs(ids ...string) {
+	if m.captures == nil {
+		m.captures = make(map[string]struct{})
+	}
+	for i := range ids {
+		m.captures[ids[i]] = struct{}{}
+	}
+}
+
+// ClearCaptures clears the "captures" edge to the SurfaceCapture entity.
+func (m *ProductSurfaceMutation) ClearCaptures() {
+	m.clearedcaptures = true
+}
+
+// CapturesCleared reports if the "captures" edge to the SurfaceCapture entity was cleared.
+func (m *ProductSurfaceMutation) CapturesCleared() bool {
+	return m.clearedcaptures
+}
+
+// RemoveCaptureIDs removes the "captures" edge to the SurfaceCapture entity by IDs.
+func (m *ProductSurfaceMutation) RemoveCaptureIDs(ids ...string) {
+	if m.removedcaptures == nil {
+		m.removedcaptures = make(map[string]struct{})
+	}
+	for i := range ids {
+		delete(m.captures, ids[i])
+		m.removedcaptures[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedCaptures returns the removed IDs of the "captures" edge to the SurfaceCapture entity.
+func (m *ProductSurfaceMutation) RemovedCapturesIDs() (ids []string) {
+	for id := range m.removedcaptures {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// CapturesIDs returns the "captures" edge IDs in the mutation.
+func (m *ProductSurfaceMutation) CapturesIDs() (ids []string) {
+	for id := range m.captures {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetCaptures resets all changes to the "captures" edge.
+func (m *ProductSurfaceMutation) ResetCaptures() {
+	m.captures = nil
+	m.clearedcaptures = false
+	m.removedcaptures = nil
+}
+
 // Where appends a list predicates to the ProductSurfaceMutation builder.
 func (m *ProductSurfaceMutation) Where(ps ...predicate.ProductSurface) {
 	m.predicates = append(m.predicates, ps...)
@@ -138539,49 +144503,137 @@ func (m *ProductSurfaceMutation) ResetField(name string) error {
 
 // AddedEdges returns all edge names that were set/added in this mutation.
 func (m *ProductSurfaceMutation) AddedEdges() []string {
-	edges := make([]string, 0, 0)
+	edges := make([]string, 0, 3)
+	if m.releases != nil {
+		edges = append(edges, productsurface.EdgeReleases)
+	}
+	if m.campaigns != nil {
+		edges = append(edges, productsurface.EdgeCampaigns)
+	}
+	if m.captures != nil {
+		edges = append(edges, productsurface.EdgeCaptures)
+	}
 	return edges
 }
 
 // AddedIDs returns all IDs (to other nodes) that were added for the given edge
 // name in this mutation.
 func (m *ProductSurfaceMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case productsurface.EdgeReleases:
+		ids := make([]ent.Value, 0, len(m.releases))
+		for id := range m.releases {
+			ids = append(ids, id)
+		}
+		return ids
+	case productsurface.EdgeCampaigns:
+		ids := make([]ent.Value, 0, len(m.campaigns))
+		for id := range m.campaigns {
+			ids = append(ids, id)
+		}
+		return ids
+	case productsurface.EdgeCaptures:
+		ids := make([]ent.Value, 0, len(m.captures))
+		for id := range m.captures {
+			ids = append(ids, id)
+		}
+		return ids
+	}
 	return nil
 }
 
 // RemovedEdges returns all edge names that were removed in this mutation.
 func (m *ProductSurfaceMutation) RemovedEdges() []string {
-	edges := make([]string, 0, 0)
+	edges := make([]string, 0, 3)
+	if m.removedreleases != nil {
+		edges = append(edges, productsurface.EdgeReleases)
+	}
+	if m.removedcampaigns != nil {
+		edges = append(edges, productsurface.EdgeCampaigns)
+	}
+	if m.removedcaptures != nil {
+		edges = append(edges, productsurface.EdgeCaptures)
+	}
 	return edges
 }
 
 // RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
 // the given name in this mutation.
 func (m *ProductSurfaceMutation) RemovedIDs(name string) []ent.Value {
+	switch name {
+	case productsurface.EdgeReleases:
+		ids := make([]ent.Value, 0, len(m.removedreleases))
+		for id := range m.removedreleases {
+			ids = append(ids, id)
+		}
+		return ids
+	case productsurface.EdgeCampaigns:
+		ids := make([]ent.Value, 0, len(m.removedcampaigns))
+		for id := range m.removedcampaigns {
+			ids = append(ids, id)
+		}
+		return ids
+	case productsurface.EdgeCaptures:
+		ids := make([]ent.Value, 0, len(m.removedcaptures))
+		for id := range m.removedcaptures {
+			ids = append(ids, id)
+		}
+		return ids
+	}
 	return nil
 }
 
 // ClearedEdges returns all edge names that were cleared in this mutation.
 func (m *ProductSurfaceMutation) ClearedEdges() []string {
-	edges := make([]string, 0, 0)
+	edges := make([]string, 0, 3)
+	if m.clearedreleases {
+		edges = append(edges, productsurface.EdgeReleases)
+	}
+	if m.clearedcampaigns {
+		edges = append(edges, productsurface.EdgeCampaigns)
+	}
+	if m.clearedcaptures {
+		edges = append(edges, productsurface.EdgeCaptures)
+	}
 	return edges
 }
 
 // EdgeCleared returns a boolean which indicates if the edge with the given name
 // was cleared in this mutation.
 func (m *ProductSurfaceMutation) EdgeCleared(name string) bool {
+	switch name {
+	case productsurface.EdgeReleases:
+		return m.clearedreleases
+	case productsurface.EdgeCampaigns:
+		return m.clearedcampaigns
+	case productsurface.EdgeCaptures:
+		return m.clearedcaptures
+	}
 	return false
 }
 
 // ClearEdge clears the value of the edge with the given name. It returns an error
 // if that edge is not defined in the schema.
 func (m *ProductSurfaceMutation) ClearEdge(name string) error {
+	switch name {
+	}
 	return fmt.Errorf("unknown ProductSurface unique edge %s", name)
 }
 
 // ResetEdge resets all changes to the edge with the given name in this mutation.
 // It returns an error if the edge is not defined in the schema.
 func (m *ProductSurfaceMutation) ResetEdge(name string) error {
+	switch name {
+	case productsurface.EdgeReleases:
+		m.ResetReleases()
+		return nil
+	case productsurface.EdgeCampaigns:
+		m.ResetCampaigns()
+		return nil
+	case productsurface.EdgeCaptures:
+		m.ResetCaptures()
+		return nil
+	}
 	return fmt.Errorf("unknown ProductSurface edge %s", name)
 }
 
@@ -142194,12 +148246,33 @@ type ReleaseMutation struct {
 	appendfeatures             []releasenotes.Feature
 	screenshot_asset_ids       *[]string
 	appendscreenshot_asset_ids []string
-	product_surface_id         *string
 	status                     *release.Status
 	created_by_user_id         *string
 	created_at                 *time.Time
 	updated_at                 *time.Time
 	clearedFields              map[string]struct{}
+	product_surface            *string
+	clearedproduct_surface     bool
+	campaigns                  map[string]struct{}
+	removedcampaigns           map[string]struct{}
+	clearedcampaigns           bool
+	creative_variants          map[string]struct{}
+	removedcreative_variants   map[string]struct{}
+	clearedcreative_variants   bool
+	content_drafts             map[string]struct{}
+	removedcontent_drafts      map[string]struct{}
+	clearedcontent_drafts      bool
+	evidence                   map[string]struct{}
+	removedevidence            map[string]struct{}
+	clearedevidence            bool
+	claims                     map[string]struct{}
+	removedclaims              map[string]struct{}
+	clearedclaims              bool
+	release_kit                *string
+	clearedrelease_kit         bool
+	kit_revisions              map[string]struct{}
+	removedkit_revisions       map[string]struct{}
+	clearedkit_revisions       bool
 	done                       bool
 	oldValue                   func(context.Context) (*Release, error)
 	predicates                 []predicate.Release
@@ -142719,12 +148792,12 @@ func (m *ReleaseMutation) ResetScreenshotAssetIds() {
 
 // SetProductSurfaceID sets the "product_surface_id" field.
 func (m *ReleaseMutation) SetProductSurfaceID(s string) {
-	m.product_surface_id = &s
+	m.product_surface = &s
 }
 
 // ProductSurfaceID returns the value of the "product_surface_id" field in the mutation.
 func (m *ReleaseMutation) ProductSurfaceID() (r string, exists bool) {
-	v := m.product_surface_id
+	v := m.product_surface
 	if v == nil {
 		return
 	}
@@ -142750,7 +148823,7 @@ func (m *ReleaseMutation) OldProductSurfaceID(ctx context.Context) (v *string, e
 
 // ClearProductSurfaceID clears the value of the "product_surface_id" field.
 func (m *ReleaseMutation) ClearProductSurfaceID() {
-	m.product_surface_id = nil
+	m.product_surface = nil
 	m.clearedFields[release.FieldProductSurfaceID] = struct{}{}
 }
 
@@ -142762,7 +148835,7 @@ func (m *ReleaseMutation) ProductSurfaceIDCleared() bool {
 
 // ResetProductSurfaceID resets all changes to the "product_surface_id" field.
 func (m *ReleaseMutation) ResetProductSurfaceID() {
-	m.product_surface_id = nil
+	m.product_surface = nil
 	delete(m.clearedFields, release.FieldProductSurfaceID)
 }
 
@@ -142923,6 +148996,396 @@ func (m *ReleaseMutation) ResetUpdatedAt() {
 	m.updated_at = nil
 }
 
+// ClearProductSurface clears the "product_surface" edge to the ProductSurface entity.
+func (m *ReleaseMutation) ClearProductSurface() {
+	m.clearedproduct_surface = true
+	m.clearedFields[release.FieldProductSurfaceID] = struct{}{}
+}
+
+// ProductSurfaceCleared reports if the "product_surface" edge to the ProductSurface entity was cleared.
+func (m *ReleaseMutation) ProductSurfaceCleared() bool {
+	return m.ProductSurfaceIDCleared() || m.clearedproduct_surface
+}
+
+// ProductSurfaceIDs returns the "product_surface" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// ProductSurfaceID instead. It exists only for internal usage by the builders.
+func (m *ReleaseMutation) ProductSurfaceIDs() (ids []string) {
+	if id := m.product_surface; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetProductSurface resets all changes to the "product_surface" edge.
+func (m *ReleaseMutation) ResetProductSurface() {
+	m.product_surface = nil
+	m.clearedproduct_surface = false
+}
+
+// AddCampaignIDs adds the "campaigns" edge to the Campaign entity by ids.
+func (m *ReleaseMutation) AddCampaignIDs(ids ...string) {
+	if m.campaigns == nil {
+		m.campaigns = make(map[string]struct{})
+	}
+	for i := range ids {
+		m.campaigns[ids[i]] = struct{}{}
+	}
+}
+
+// ClearCampaigns clears the "campaigns" edge to the Campaign entity.
+func (m *ReleaseMutation) ClearCampaigns() {
+	m.clearedcampaigns = true
+}
+
+// CampaignsCleared reports if the "campaigns" edge to the Campaign entity was cleared.
+func (m *ReleaseMutation) CampaignsCleared() bool {
+	return m.clearedcampaigns
+}
+
+// RemoveCampaignIDs removes the "campaigns" edge to the Campaign entity by IDs.
+func (m *ReleaseMutation) RemoveCampaignIDs(ids ...string) {
+	if m.removedcampaigns == nil {
+		m.removedcampaigns = make(map[string]struct{})
+	}
+	for i := range ids {
+		delete(m.campaigns, ids[i])
+		m.removedcampaigns[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedCampaigns returns the removed IDs of the "campaigns" edge to the Campaign entity.
+func (m *ReleaseMutation) RemovedCampaignsIDs() (ids []string) {
+	for id := range m.removedcampaigns {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// CampaignsIDs returns the "campaigns" edge IDs in the mutation.
+func (m *ReleaseMutation) CampaignsIDs() (ids []string) {
+	for id := range m.campaigns {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetCampaigns resets all changes to the "campaigns" edge.
+func (m *ReleaseMutation) ResetCampaigns() {
+	m.campaigns = nil
+	m.clearedcampaigns = false
+	m.removedcampaigns = nil
+}
+
+// AddCreativeVariantIDs adds the "creative_variants" edge to the CreativeVariant entity by ids.
+func (m *ReleaseMutation) AddCreativeVariantIDs(ids ...string) {
+	if m.creative_variants == nil {
+		m.creative_variants = make(map[string]struct{})
+	}
+	for i := range ids {
+		m.creative_variants[ids[i]] = struct{}{}
+	}
+}
+
+// ClearCreativeVariants clears the "creative_variants" edge to the CreativeVariant entity.
+func (m *ReleaseMutation) ClearCreativeVariants() {
+	m.clearedcreative_variants = true
+}
+
+// CreativeVariantsCleared reports if the "creative_variants" edge to the CreativeVariant entity was cleared.
+func (m *ReleaseMutation) CreativeVariantsCleared() bool {
+	return m.clearedcreative_variants
+}
+
+// RemoveCreativeVariantIDs removes the "creative_variants" edge to the CreativeVariant entity by IDs.
+func (m *ReleaseMutation) RemoveCreativeVariantIDs(ids ...string) {
+	if m.removedcreative_variants == nil {
+		m.removedcreative_variants = make(map[string]struct{})
+	}
+	for i := range ids {
+		delete(m.creative_variants, ids[i])
+		m.removedcreative_variants[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedCreativeVariants returns the removed IDs of the "creative_variants" edge to the CreativeVariant entity.
+func (m *ReleaseMutation) RemovedCreativeVariantsIDs() (ids []string) {
+	for id := range m.removedcreative_variants {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// CreativeVariantsIDs returns the "creative_variants" edge IDs in the mutation.
+func (m *ReleaseMutation) CreativeVariantsIDs() (ids []string) {
+	for id := range m.creative_variants {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetCreativeVariants resets all changes to the "creative_variants" edge.
+func (m *ReleaseMutation) ResetCreativeVariants() {
+	m.creative_variants = nil
+	m.clearedcreative_variants = false
+	m.removedcreative_variants = nil
+}
+
+// AddContentDraftIDs adds the "content_drafts" edge to the ContentDraft entity by ids.
+func (m *ReleaseMutation) AddContentDraftIDs(ids ...string) {
+	if m.content_drafts == nil {
+		m.content_drafts = make(map[string]struct{})
+	}
+	for i := range ids {
+		m.content_drafts[ids[i]] = struct{}{}
+	}
+}
+
+// ClearContentDrafts clears the "content_drafts" edge to the ContentDraft entity.
+func (m *ReleaseMutation) ClearContentDrafts() {
+	m.clearedcontent_drafts = true
+}
+
+// ContentDraftsCleared reports if the "content_drafts" edge to the ContentDraft entity was cleared.
+func (m *ReleaseMutation) ContentDraftsCleared() bool {
+	return m.clearedcontent_drafts
+}
+
+// RemoveContentDraftIDs removes the "content_drafts" edge to the ContentDraft entity by IDs.
+func (m *ReleaseMutation) RemoveContentDraftIDs(ids ...string) {
+	if m.removedcontent_drafts == nil {
+		m.removedcontent_drafts = make(map[string]struct{})
+	}
+	for i := range ids {
+		delete(m.content_drafts, ids[i])
+		m.removedcontent_drafts[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedContentDrafts returns the removed IDs of the "content_drafts" edge to the ContentDraft entity.
+func (m *ReleaseMutation) RemovedContentDraftsIDs() (ids []string) {
+	for id := range m.removedcontent_drafts {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ContentDraftsIDs returns the "content_drafts" edge IDs in the mutation.
+func (m *ReleaseMutation) ContentDraftsIDs() (ids []string) {
+	for id := range m.content_drafts {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetContentDrafts resets all changes to the "content_drafts" edge.
+func (m *ReleaseMutation) ResetContentDrafts() {
+	m.content_drafts = nil
+	m.clearedcontent_drafts = false
+	m.removedcontent_drafts = nil
+}
+
+// AddEvidenceIDs adds the "evidence" edge to the ReleaseEvidence entity by ids.
+func (m *ReleaseMutation) AddEvidenceIDs(ids ...string) {
+	if m.evidence == nil {
+		m.evidence = make(map[string]struct{})
+	}
+	for i := range ids {
+		m.evidence[ids[i]] = struct{}{}
+	}
+}
+
+// ClearEvidence clears the "evidence" edge to the ReleaseEvidence entity.
+func (m *ReleaseMutation) ClearEvidence() {
+	m.clearedevidence = true
+}
+
+// EvidenceCleared reports if the "evidence" edge to the ReleaseEvidence entity was cleared.
+func (m *ReleaseMutation) EvidenceCleared() bool {
+	return m.clearedevidence
+}
+
+// RemoveEvidenceIDs removes the "evidence" edge to the ReleaseEvidence entity by IDs.
+func (m *ReleaseMutation) RemoveEvidenceIDs(ids ...string) {
+	if m.removedevidence == nil {
+		m.removedevidence = make(map[string]struct{})
+	}
+	for i := range ids {
+		delete(m.evidence, ids[i])
+		m.removedevidence[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedEvidence returns the removed IDs of the "evidence" edge to the ReleaseEvidence entity.
+func (m *ReleaseMutation) RemovedEvidenceIDs() (ids []string) {
+	for id := range m.removedevidence {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// EvidenceIDs returns the "evidence" edge IDs in the mutation.
+func (m *ReleaseMutation) EvidenceIDs() (ids []string) {
+	for id := range m.evidence {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetEvidence resets all changes to the "evidence" edge.
+func (m *ReleaseMutation) ResetEvidence() {
+	m.evidence = nil
+	m.clearedevidence = false
+	m.removedevidence = nil
+}
+
+// AddClaimIDs adds the "claims" edge to the ReleaseClaim entity by ids.
+func (m *ReleaseMutation) AddClaimIDs(ids ...string) {
+	if m.claims == nil {
+		m.claims = make(map[string]struct{})
+	}
+	for i := range ids {
+		m.claims[ids[i]] = struct{}{}
+	}
+}
+
+// ClearClaims clears the "claims" edge to the ReleaseClaim entity.
+func (m *ReleaseMutation) ClearClaims() {
+	m.clearedclaims = true
+}
+
+// ClaimsCleared reports if the "claims" edge to the ReleaseClaim entity was cleared.
+func (m *ReleaseMutation) ClaimsCleared() bool {
+	return m.clearedclaims
+}
+
+// RemoveClaimIDs removes the "claims" edge to the ReleaseClaim entity by IDs.
+func (m *ReleaseMutation) RemoveClaimIDs(ids ...string) {
+	if m.removedclaims == nil {
+		m.removedclaims = make(map[string]struct{})
+	}
+	for i := range ids {
+		delete(m.claims, ids[i])
+		m.removedclaims[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedClaims returns the removed IDs of the "claims" edge to the ReleaseClaim entity.
+func (m *ReleaseMutation) RemovedClaimsIDs() (ids []string) {
+	for id := range m.removedclaims {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ClaimsIDs returns the "claims" edge IDs in the mutation.
+func (m *ReleaseMutation) ClaimsIDs() (ids []string) {
+	for id := range m.claims {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetClaims resets all changes to the "claims" edge.
+func (m *ReleaseMutation) ResetClaims() {
+	m.claims = nil
+	m.clearedclaims = false
+	m.removedclaims = nil
+}
+
+// SetReleaseKitID sets the "release_kit" edge to the ReleaseKit entity by id.
+func (m *ReleaseMutation) SetReleaseKitID(id string) {
+	m.release_kit = &id
+}
+
+// ClearReleaseKit clears the "release_kit" edge to the ReleaseKit entity.
+func (m *ReleaseMutation) ClearReleaseKit() {
+	m.clearedrelease_kit = true
+}
+
+// ReleaseKitCleared reports if the "release_kit" edge to the ReleaseKit entity was cleared.
+func (m *ReleaseMutation) ReleaseKitCleared() bool {
+	return m.clearedrelease_kit
+}
+
+// ReleaseKitID returns the "release_kit" edge ID in the mutation.
+func (m *ReleaseMutation) ReleaseKitID() (id string, exists bool) {
+	if m.release_kit != nil {
+		return *m.release_kit, true
+	}
+	return
+}
+
+// ReleaseKitIDs returns the "release_kit" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// ReleaseKitID instead. It exists only for internal usage by the builders.
+func (m *ReleaseMutation) ReleaseKitIDs() (ids []string) {
+	if id := m.release_kit; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetReleaseKit resets all changes to the "release_kit" edge.
+func (m *ReleaseMutation) ResetReleaseKit() {
+	m.release_kit = nil
+	m.clearedrelease_kit = false
+}
+
+// AddKitRevisionIDs adds the "kit_revisions" edge to the KitRevision entity by ids.
+func (m *ReleaseMutation) AddKitRevisionIDs(ids ...string) {
+	if m.kit_revisions == nil {
+		m.kit_revisions = make(map[string]struct{})
+	}
+	for i := range ids {
+		m.kit_revisions[ids[i]] = struct{}{}
+	}
+}
+
+// ClearKitRevisions clears the "kit_revisions" edge to the KitRevision entity.
+func (m *ReleaseMutation) ClearKitRevisions() {
+	m.clearedkit_revisions = true
+}
+
+// KitRevisionsCleared reports if the "kit_revisions" edge to the KitRevision entity was cleared.
+func (m *ReleaseMutation) KitRevisionsCleared() bool {
+	return m.clearedkit_revisions
+}
+
+// RemoveKitRevisionIDs removes the "kit_revisions" edge to the KitRevision entity by IDs.
+func (m *ReleaseMutation) RemoveKitRevisionIDs(ids ...string) {
+	if m.removedkit_revisions == nil {
+		m.removedkit_revisions = make(map[string]struct{})
+	}
+	for i := range ids {
+		delete(m.kit_revisions, ids[i])
+		m.removedkit_revisions[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedKitRevisions returns the removed IDs of the "kit_revisions" edge to the KitRevision entity.
+func (m *ReleaseMutation) RemovedKitRevisionsIDs() (ids []string) {
+	for id := range m.removedkit_revisions {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// KitRevisionsIDs returns the "kit_revisions" edge IDs in the mutation.
+func (m *ReleaseMutation) KitRevisionsIDs() (ids []string) {
+	for id := range m.kit_revisions {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetKitRevisions resets all changes to the "kit_revisions" edge.
+func (m *ReleaseMutation) ResetKitRevisions() {
+	m.kit_revisions = nil
+	m.clearedkit_revisions = false
+	m.removedkit_revisions = nil
+}
+
 // Where appends a list predicates to the ReleaseMutation builder.
 func (m *ReleaseMutation) Where(ps ...predicate.Release) {
 	m.predicates = append(m.predicates, ps...)
@@ -142985,7 +149448,7 @@ func (m *ReleaseMutation) Fields() []string {
 	if m.screenshot_asset_ids != nil {
 		fields = append(fields, release.FieldScreenshotAssetIds)
 	}
-	if m.product_surface_id != nil {
+	if m.product_surface != nil {
 		fields = append(fields, release.FieldProductSurfaceID)
 	}
 	if m.status != nil {
@@ -143310,49 +149773,251 @@ func (m *ReleaseMutation) ResetField(name string) error {
 
 // AddedEdges returns all edge names that were set/added in this mutation.
 func (m *ReleaseMutation) AddedEdges() []string {
-	edges := make([]string, 0, 0)
+	edges := make([]string, 0, 8)
+	if m.product_surface != nil {
+		edges = append(edges, release.EdgeProductSurface)
+	}
+	if m.campaigns != nil {
+		edges = append(edges, release.EdgeCampaigns)
+	}
+	if m.creative_variants != nil {
+		edges = append(edges, release.EdgeCreativeVariants)
+	}
+	if m.content_drafts != nil {
+		edges = append(edges, release.EdgeContentDrafts)
+	}
+	if m.evidence != nil {
+		edges = append(edges, release.EdgeEvidence)
+	}
+	if m.claims != nil {
+		edges = append(edges, release.EdgeClaims)
+	}
+	if m.release_kit != nil {
+		edges = append(edges, release.EdgeReleaseKit)
+	}
+	if m.kit_revisions != nil {
+		edges = append(edges, release.EdgeKitRevisions)
+	}
 	return edges
 }
 
 // AddedIDs returns all IDs (to other nodes) that were added for the given edge
 // name in this mutation.
 func (m *ReleaseMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case release.EdgeProductSurface:
+		if id := m.product_surface; id != nil {
+			return []ent.Value{*id}
+		}
+	case release.EdgeCampaigns:
+		ids := make([]ent.Value, 0, len(m.campaigns))
+		for id := range m.campaigns {
+			ids = append(ids, id)
+		}
+		return ids
+	case release.EdgeCreativeVariants:
+		ids := make([]ent.Value, 0, len(m.creative_variants))
+		for id := range m.creative_variants {
+			ids = append(ids, id)
+		}
+		return ids
+	case release.EdgeContentDrafts:
+		ids := make([]ent.Value, 0, len(m.content_drafts))
+		for id := range m.content_drafts {
+			ids = append(ids, id)
+		}
+		return ids
+	case release.EdgeEvidence:
+		ids := make([]ent.Value, 0, len(m.evidence))
+		for id := range m.evidence {
+			ids = append(ids, id)
+		}
+		return ids
+	case release.EdgeClaims:
+		ids := make([]ent.Value, 0, len(m.claims))
+		for id := range m.claims {
+			ids = append(ids, id)
+		}
+		return ids
+	case release.EdgeReleaseKit:
+		if id := m.release_kit; id != nil {
+			return []ent.Value{*id}
+		}
+	case release.EdgeKitRevisions:
+		ids := make([]ent.Value, 0, len(m.kit_revisions))
+		for id := range m.kit_revisions {
+			ids = append(ids, id)
+		}
+		return ids
+	}
 	return nil
 }
 
 // RemovedEdges returns all edge names that were removed in this mutation.
 func (m *ReleaseMutation) RemovedEdges() []string {
-	edges := make([]string, 0, 0)
+	edges := make([]string, 0, 8)
+	if m.removedcampaigns != nil {
+		edges = append(edges, release.EdgeCampaigns)
+	}
+	if m.removedcreative_variants != nil {
+		edges = append(edges, release.EdgeCreativeVariants)
+	}
+	if m.removedcontent_drafts != nil {
+		edges = append(edges, release.EdgeContentDrafts)
+	}
+	if m.removedevidence != nil {
+		edges = append(edges, release.EdgeEvidence)
+	}
+	if m.removedclaims != nil {
+		edges = append(edges, release.EdgeClaims)
+	}
+	if m.removedkit_revisions != nil {
+		edges = append(edges, release.EdgeKitRevisions)
+	}
 	return edges
 }
 
 // RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
 // the given name in this mutation.
 func (m *ReleaseMutation) RemovedIDs(name string) []ent.Value {
+	switch name {
+	case release.EdgeCampaigns:
+		ids := make([]ent.Value, 0, len(m.removedcampaigns))
+		for id := range m.removedcampaigns {
+			ids = append(ids, id)
+		}
+		return ids
+	case release.EdgeCreativeVariants:
+		ids := make([]ent.Value, 0, len(m.removedcreative_variants))
+		for id := range m.removedcreative_variants {
+			ids = append(ids, id)
+		}
+		return ids
+	case release.EdgeContentDrafts:
+		ids := make([]ent.Value, 0, len(m.removedcontent_drafts))
+		for id := range m.removedcontent_drafts {
+			ids = append(ids, id)
+		}
+		return ids
+	case release.EdgeEvidence:
+		ids := make([]ent.Value, 0, len(m.removedevidence))
+		for id := range m.removedevidence {
+			ids = append(ids, id)
+		}
+		return ids
+	case release.EdgeClaims:
+		ids := make([]ent.Value, 0, len(m.removedclaims))
+		for id := range m.removedclaims {
+			ids = append(ids, id)
+		}
+		return ids
+	case release.EdgeKitRevisions:
+		ids := make([]ent.Value, 0, len(m.removedkit_revisions))
+		for id := range m.removedkit_revisions {
+			ids = append(ids, id)
+		}
+		return ids
+	}
 	return nil
 }
 
 // ClearedEdges returns all edge names that were cleared in this mutation.
 func (m *ReleaseMutation) ClearedEdges() []string {
-	edges := make([]string, 0, 0)
+	edges := make([]string, 0, 8)
+	if m.clearedproduct_surface {
+		edges = append(edges, release.EdgeProductSurface)
+	}
+	if m.clearedcampaigns {
+		edges = append(edges, release.EdgeCampaigns)
+	}
+	if m.clearedcreative_variants {
+		edges = append(edges, release.EdgeCreativeVariants)
+	}
+	if m.clearedcontent_drafts {
+		edges = append(edges, release.EdgeContentDrafts)
+	}
+	if m.clearedevidence {
+		edges = append(edges, release.EdgeEvidence)
+	}
+	if m.clearedclaims {
+		edges = append(edges, release.EdgeClaims)
+	}
+	if m.clearedrelease_kit {
+		edges = append(edges, release.EdgeReleaseKit)
+	}
+	if m.clearedkit_revisions {
+		edges = append(edges, release.EdgeKitRevisions)
+	}
 	return edges
 }
 
 // EdgeCleared returns a boolean which indicates if the edge with the given name
 // was cleared in this mutation.
 func (m *ReleaseMutation) EdgeCleared(name string) bool {
+	switch name {
+	case release.EdgeProductSurface:
+		return m.clearedproduct_surface
+	case release.EdgeCampaigns:
+		return m.clearedcampaigns
+	case release.EdgeCreativeVariants:
+		return m.clearedcreative_variants
+	case release.EdgeContentDrafts:
+		return m.clearedcontent_drafts
+	case release.EdgeEvidence:
+		return m.clearedevidence
+	case release.EdgeClaims:
+		return m.clearedclaims
+	case release.EdgeReleaseKit:
+		return m.clearedrelease_kit
+	case release.EdgeKitRevisions:
+		return m.clearedkit_revisions
+	}
 	return false
 }
 
 // ClearEdge clears the value of the edge with the given name. It returns an error
 // if that edge is not defined in the schema.
 func (m *ReleaseMutation) ClearEdge(name string) error {
+	switch name {
+	case release.EdgeProductSurface:
+		m.ClearProductSurface()
+		return nil
+	case release.EdgeReleaseKit:
+		m.ClearReleaseKit()
+		return nil
+	}
 	return fmt.Errorf("unknown Release unique edge %s", name)
 }
 
 // ResetEdge resets all changes to the edge with the given name in this mutation.
 // It returns an error if the edge is not defined in the schema.
 func (m *ReleaseMutation) ResetEdge(name string) error {
+	switch name {
+	case release.EdgeProductSurface:
+		m.ResetProductSurface()
+		return nil
+	case release.EdgeCampaigns:
+		m.ResetCampaigns()
+		return nil
+	case release.EdgeCreativeVariants:
+		m.ResetCreativeVariants()
+		return nil
+	case release.EdgeContentDrafts:
+		m.ResetContentDrafts()
+		return nil
+	case release.EdgeEvidence:
+		m.ResetEvidence()
+		return nil
+	case release.EdgeClaims:
+		m.ResetClaims()
+		return nil
+	case release.EdgeReleaseKit:
+		m.ResetReleaseKit()
+		return nil
+	case release.EdgeKitRevisions:
+		m.ResetKitRevisions()
+		return nil
+	}
 	return fmt.Errorf("unknown Release edge %s", name)
 }
 
@@ -148142,19 +154807,26 @@ func (m *ReleaseAutomationVersionMutation) ResetEdge(name string) error {
 // ReleaseClaimMutation represents an operation that mutates the ReleaseClaim nodes in the graph.
 type ReleaseClaimMutation struct {
 	config
-	op                     Op
-	typ                    string
-	id                     *string
-	organization_id        *string
-	release_id             *string
-	current_version_id     *string
-	current_support_set_id *string
-	current_decision_id    *string
-	created_at             *time.Time
-	clearedFields          map[string]struct{}
-	done                   bool
-	oldValue               func(context.Context) (*ReleaseClaim, error)
-	predicates             []predicate.ReleaseClaim
+	op                         Op
+	typ                        string
+	id                         *string
+	organization_id            *string
+	current_version_id         *string
+	current_support_set_id     *string
+	current_decision_id        *string
+	created_at                 *time.Time
+	clearedFields              map[string]struct{}
+	release                    *string
+	clearedrelease             bool
+	versions                   map[string]struct{}
+	removedversions            map[string]struct{}
+	clearedversions            bool
+	kit_artifact_claims        map[string]struct{}
+	removedkit_artifact_claims map[string]struct{}
+	clearedkit_artifact_claims bool
+	done                       bool
+	oldValue                   func(context.Context) (*ReleaseClaim, error)
+	predicates                 []predicate.ReleaseClaim
 }
 
 var _ ent.Mutation = (*ReleaseClaimMutation)(nil)
@@ -148299,12 +154971,12 @@ func (m *ReleaseClaimMutation) ResetOrganizationID() {
 
 // SetReleaseID sets the "release_id" field.
 func (m *ReleaseClaimMutation) SetReleaseID(s string) {
-	m.release_id = &s
+	m.release = &s
 }
 
 // ReleaseID returns the value of the "release_id" field in the mutation.
 func (m *ReleaseClaimMutation) ReleaseID() (r string, exists bool) {
-	v := m.release_id
+	v := m.release
 	if v == nil {
 		return
 	}
@@ -148330,7 +155002,7 @@ func (m *ReleaseClaimMutation) OldReleaseID(ctx context.Context) (v string, err 
 
 // ResetReleaseID resets all changes to the "release_id" field.
 func (m *ReleaseClaimMutation) ResetReleaseID() {
-	m.release_id = nil
+	m.release = nil
 }
 
 // SetCurrentVersionID sets the "current_version_id" field.
@@ -148516,6 +155188,141 @@ func (m *ReleaseClaimMutation) ResetCreatedAt() {
 	m.created_at = nil
 }
 
+// ClearRelease clears the "release" edge to the Release entity.
+func (m *ReleaseClaimMutation) ClearRelease() {
+	m.clearedrelease = true
+	m.clearedFields[releaseclaim.FieldReleaseID] = struct{}{}
+}
+
+// ReleaseCleared reports if the "release" edge to the Release entity was cleared.
+func (m *ReleaseClaimMutation) ReleaseCleared() bool {
+	return m.clearedrelease
+}
+
+// ReleaseIDs returns the "release" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// ReleaseID instead. It exists only for internal usage by the builders.
+func (m *ReleaseClaimMutation) ReleaseIDs() (ids []string) {
+	if id := m.release; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetRelease resets all changes to the "release" edge.
+func (m *ReleaseClaimMutation) ResetRelease() {
+	m.release = nil
+	m.clearedrelease = false
+}
+
+// AddVersionIDs adds the "versions" edge to the ReleaseClaimVersion entity by ids.
+func (m *ReleaseClaimMutation) AddVersionIDs(ids ...string) {
+	if m.versions == nil {
+		m.versions = make(map[string]struct{})
+	}
+	for i := range ids {
+		m.versions[ids[i]] = struct{}{}
+	}
+}
+
+// ClearVersions clears the "versions" edge to the ReleaseClaimVersion entity.
+func (m *ReleaseClaimMutation) ClearVersions() {
+	m.clearedversions = true
+}
+
+// VersionsCleared reports if the "versions" edge to the ReleaseClaimVersion entity was cleared.
+func (m *ReleaseClaimMutation) VersionsCleared() bool {
+	return m.clearedversions
+}
+
+// RemoveVersionIDs removes the "versions" edge to the ReleaseClaimVersion entity by IDs.
+func (m *ReleaseClaimMutation) RemoveVersionIDs(ids ...string) {
+	if m.removedversions == nil {
+		m.removedversions = make(map[string]struct{})
+	}
+	for i := range ids {
+		delete(m.versions, ids[i])
+		m.removedversions[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedVersions returns the removed IDs of the "versions" edge to the ReleaseClaimVersion entity.
+func (m *ReleaseClaimMutation) RemovedVersionsIDs() (ids []string) {
+	for id := range m.removedversions {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// VersionsIDs returns the "versions" edge IDs in the mutation.
+func (m *ReleaseClaimMutation) VersionsIDs() (ids []string) {
+	for id := range m.versions {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetVersions resets all changes to the "versions" edge.
+func (m *ReleaseClaimMutation) ResetVersions() {
+	m.versions = nil
+	m.clearedversions = false
+	m.removedversions = nil
+}
+
+// AddKitArtifactClaimIDs adds the "kit_artifact_claims" edge to the KitArtifactClaim entity by ids.
+func (m *ReleaseClaimMutation) AddKitArtifactClaimIDs(ids ...string) {
+	if m.kit_artifact_claims == nil {
+		m.kit_artifact_claims = make(map[string]struct{})
+	}
+	for i := range ids {
+		m.kit_artifact_claims[ids[i]] = struct{}{}
+	}
+}
+
+// ClearKitArtifactClaims clears the "kit_artifact_claims" edge to the KitArtifactClaim entity.
+func (m *ReleaseClaimMutation) ClearKitArtifactClaims() {
+	m.clearedkit_artifact_claims = true
+}
+
+// KitArtifactClaimsCleared reports if the "kit_artifact_claims" edge to the KitArtifactClaim entity was cleared.
+func (m *ReleaseClaimMutation) KitArtifactClaimsCleared() bool {
+	return m.clearedkit_artifact_claims
+}
+
+// RemoveKitArtifactClaimIDs removes the "kit_artifact_claims" edge to the KitArtifactClaim entity by IDs.
+func (m *ReleaseClaimMutation) RemoveKitArtifactClaimIDs(ids ...string) {
+	if m.removedkit_artifact_claims == nil {
+		m.removedkit_artifact_claims = make(map[string]struct{})
+	}
+	for i := range ids {
+		delete(m.kit_artifact_claims, ids[i])
+		m.removedkit_artifact_claims[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedKitArtifactClaims returns the removed IDs of the "kit_artifact_claims" edge to the KitArtifactClaim entity.
+func (m *ReleaseClaimMutation) RemovedKitArtifactClaimsIDs() (ids []string) {
+	for id := range m.removedkit_artifact_claims {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// KitArtifactClaimsIDs returns the "kit_artifact_claims" edge IDs in the mutation.
+func (m *ReleaseClaimMutation) KitArtifactClaimsIDs() (ids []string) {
+	for id := range m.kit_artifact_claims {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetKitArtifactClaims resets all changes to the "kit_artifact_claims" edge.
+func (m *ReleaseClaimMutation) ResetKitArtifactClaims() {
+	m.kit_artifact_claims = nil
+	m.clearedkit_artifact_claims = false
+	m.removedkit_artifact_claims = nil
+}
+
 // Where appends a list predicates to the ReleaseClaimMutation builder.
 func (m *ReleaseClaimMutation) Where(ps ...predicate.ReleaseClaim) {
 	m.predicates = append(m.predicates, ps...)
@@ -148554,7 +155361,7 @@ func (m *ReleaseClaimMutation) Fields() []string {
 	if m.organization_id != nil {
 		fields = append(fields, releaseclaim.FieldOrganizationID)
 	}
-	if m.release_id != nil {
+	if m.release != nil {
 		fields = append(fields, releaseclaim.FieldReleaseID)
 	}
 	if m.current_version_id != nil {
@@ -148755,74 +155562,164 @@ func (m *ReleaseClaimMutation) ResetField(name string) error {
 
 // AddedEdges returns all edge names that were set/added in this mutation.
 func (m *ReleaseClaimMutation) AddedEdges() []string {
-	edges := make([]string, 0, 0)
+	edges := make([]string, 0, 3)
+	if m.release != nil {
+		edges = append(edges, releaseclaim.EdgeRelease)
+	}
+	if m.versions != nil {
+		edges = append(edges, releaseclaim.EdgeVersions)
+	}
+	if m.kit_artifact_claims != nil {
+		edges = append(edges, releaseclaim.EdgeKitArtifactClaims)
+	}
 	return edges
 }
 
 // AddedIDs returns all IDs (to other nodes) that were added for the given edge
 // name in this mutation.
 func (m *ReleaseClaimMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case releaseclaim.EdgeRelease:
+		if id := m.release; id != nil {
+			return []ent.Value{*id}
+		}
+	case releaseclaim.EdgeVersions:
+		ids := make([]ent.Value, 0, len(m.versions))
+		for id := range m.versions {
+			ids = append(ids, id)
+		}
+		return ids
+	case releaseclaim.EdgeKitArtifactClaims:
+		ids := make([]ent.Value, 0, len(m.kit_artifact_claims))
+		for id := range m.kit_artifact_claims {
+			ids = append(ids, id)
+		}
+		return ids
+	}
 	return nil
 }
 
 // RemovedEdges returns all edge names that were removed in this mutation.
 func (m *ReleaseClaimMutation) RemovedEdges() []string {
-	edges := make([]string, 0, 0)
+	edges := make([]string, 0, 3)
+	if m.removedversions != nil {
+		edges = append(edges, releaseclaim.EdgeVersions)
+	}
+	if m.removedkit_artifact_claims != nil {
+		edges = append(edges, releaseclaim.EdgeKitArtifactClaims)
+	}
 	return edges
 }
 
 // RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
 // the given name in this mutation.
 func (m *ReleaseClaimMutation) RemovedIDs(name string) []ent.Value {
+	switch name {
+	case releaseclaim.EdgeVersions:
+		ids := make([]ent.Value, 0, len(m.removedversions))
+		for id := range m.removedversions {
+			ids = append(ids, id)
+		}
+		return ids
+	case releaseclaim.EdgeKitArtifactClaims:
+		ids := make([]ent.Value, 0, len(m.removedkit_artifact_claims))
+		for id := range m.removedkit_artifact_claims {
+			ids = append(ids, id)
+		}
+		return ids
+	}
 	return nil
 }
 
 // ClearedEdges returns all edge names that were cleared in this mutation.
 func (m *ReleaseClaimMutation) ClearedEdges() []string {
-	edges := make([]string, 0, 0)
+	edges := make([]string, 0, 3)
+	if m.clearedrelease {
+		edges = append(edges, releaseclaim.EdgeRelease)
+	}
+	if m.clearedversions {
+		edges = append(edges, releaseclaim.EdgeVersions)
+	}
+	if m.clearedkit_artifact_claims {
+		edges = append(edges, releaseclaim.EdgeKitArtifactClaims)
+	}
 	return edges
 }
 
 // EdgeCleared returns a boolean which indicates if the edge with the given name
 // was cleared in this mutation.
 func (m *ReleaseClaimMutation) EdgeCleared(name string) bool {
+	switch name {
+	case releaseclaim.EdgeRelease:
+		return m.clearedrelease
+	case releaseclaim.EdgeVersions:
+		return m.clearedversions
+	case releaseclaim.EdgeKitArtifactClaims:
+		return m.clearedkit_artifact_claims
+	}
 	return false
 }
 
 // ClearEdge clears the value of the edge with the given name. It returns an error
 // if that edge is not defined in the schema.
 func (m *ReleaseClaimMutation) ClearEdge(name string) error {
+	switch name {
+	case releaseclaim.EdgeRelease:
+		m.ClearRelease()
+		return nil
+	}
 	return fmt.Errorf("unknown ReleaseClaim unique edge %s", name)
 }
 
 // ResetEdge resets all changes to the edge with the given name in this mutation.
 // It returns an error if the edge is not defined in the schema.
 func (m *ReleaseClaimMutation) ResetEdge(name string) error {
+	switch name {
+	case releaseclaim.EdgeRelease:
+		m.ResetRelease()
+		return nil
+	case releaseclaim.EdgeVersions:
+		m.ResetVersions()
+		return nil
+	case releaseclaim.EdgeKitArtifactClaims:
+		m.ResetKitArtifactClaims()
+		return nil
+	}
 	return fmt.Errorf("unknown ReleaseClaim edge %s", name)
 }
 
 // ReleaseClaimVersionMutation represents an operation that mutates the ReleaseClaimVersion nodes in the graph.
 type ReleaseClaimVersionMutation struct {
 	config
-	op              Op
-	typ             string
-	id              *string
-	organization_id *string
-	release_id      *string
-	claim_id        *string
-	version         *int64
-	addversion      *int64
-	spec_id         *string
-	text            *string
-	qualifiers      *releasefacts.ClaimQualifiers
-	content_sha256  *string
-	origin          *releaseclaimversion.Origin
-	author_id       *string
-	created_at      *time.Time
-	clearedFields   map[string]struct{}
-	done            bool
-	oldValue        func(context.Context) (*ReleaseClaimVersion, error)
-	predicates      []predicate.ReleaseClaimVersion
+	op                         Op
+	typ                        string
+	id                         *string
+	organization_id            *string
+	release_id                 *string
+	version                    *int64
+	addversion                 *int64
+	spec_id                    *string
+	text                       *string
+	qualifiers                 *releasefacts.ClaimQualifiers
+	content_sha256             *string
+	origin                     *releaseclaimversion.Origin
+	author_id                  *string
+	created_at                 *time.Time
+	clearedFields              map[string]struct{}
+	claim                      *string
+	clearedclaim               bool
+	support_sets               map[string]struct{}
+	removedsupport_sets        map[string]struct{}
+	clearedsupport_sets        bool
+	verifications              map[string]struct{}
+	removedverifications       map[string]struct{}
+	clearedverifications       bool
+	kit_artifact_claims        map[string]struct{}
+	removedkit_artifact_claims map[string]struct{}
+	clearedkit_artifact_claims bool
+	done                       bool
+	oldValue                   func(context.Context) (*ReleaseClaimVersion, error)
+	predicates                 []predicate.ReleaseClaimVersion
 }
 
 var _ ent.Mutation = (*ReleaseClaimVersionMutation)(nil)
@@ -149003,12 +155900,12 @@ func (m *ReleaseClaimVersionMutation) ResetReleaseID() {
 
 // SetClaimID sets the "claim_id" field.
 func (m *ReleaseClaimVersionMutation) SetClaimID(s string) {
-	m.claim_id = &s
+	m.claim = &s
 }
 
 // ClaimID returns the value of the "claim_id" field in the mutation.
 func (m *ReleaseClaimVersionMutation) ClaimID() (r string, exists bool) {
-	v := m.claim_id
+	v := m.claim
 	if v == nil {
 		return
 	}
@@ -149034,7 +155931,7 @@ func (m *ReleaseClaimVersionMutation) OldClaimID(ctx context.Context) (v string,
 
 // ResetClaimID resets all changes to the "claim_id" field.
 func (m *ReleaseClaimVersionMutation) ResetClaimID() {
-	m.claim_id = nil
+	m.claim = nil
 }
 
 // SetVersion sets the "version" field.
@@ -149358,6 +156255,195 @@ func (m *ReleaseClaimVersionMutation) ResetCreatedAt() {
 	m.created_at = nil
 }
 
+// ClearClaim clears the "claim" edge to the ReleaseClaim entity.
+func (m *ReleaseClaimVersionMutation) ClearClaim() {
+	m.clearedclaim = true
+	m.clearedFields[releaseclaimversion.FieldClaimID] = struct{}{}
+}
+
+// ClaimCleared reports if the "claim" edge to the ReleaseClaim entity was cleared.
+func (m *ReleaseClaimVersionMutation) ClaimCleared() bool {
+	return m.clearedclaim
+}
+
+// ClaimIDs returns the "claim" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// ClaimID instead. It exists only for internal usage by the builders.
+func (m *ReleaseClaimVersionMutation) ClaimIDs() (ids []string) {
+	if id := m.claim; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetClaim resets all changes to the "claim" edge.
+func (m *ReleaseClaimVersionMutation) ResetClaim() {
+	m.claim = nil
+	m.clearedclaim = false
+}
+
+// AddSupportSetIDs adds the "support_sets" edge to the ClaimSupportSet entity by ids.
+func (m *ReleaseClaimVersionMutation) AddSupportSetIDs(ids ...string) {
+	if m.support_sets == nil {
+		m.support_sets = make(map[string]struct{})
+	}
+	for i := range ids {
+		m.support_sets[ids[i]] = struct{}{}
+	}
+}
+
+// ClearSupportSets clears the "support_sets" edge to the ClaimSupportSet entity.
+func (m *ReleaseClaimVersionMutation) ClearSupportSets() {
+	m.clearedsupport_sets = true
+}
+
+// SupportSetsCleared reports if the "support_sets" edge to the ClaimSupportSet entity was cleared.
+func (m *ReleaseClaimVersionMutation) SupportSetsCleared() bool {
+	return m.clearedsupport_sets
+}
+
+// RemoveSupportSetIDs removes the "support_sets" edge to the ClaimSupportSet entity by IDs.
+func (m *ReleaseClaimVersionMutation) RemoveSupportSetIDs(ids ...string) {
+	if m.removedsupport_sets == nil {
+		m.removedsupport_sets = make(map[string]struct{})
+	}
+	for i := range ids {
+		delete(m.support_sets, ids[i])
+		m.removedsupport_sets[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedSupportSets returns the removed IDs of the "support_sets" edge to the ClaimSupportSet entity.
+func (m *ReleaseClaimVersionMutation) RemovedSupportSetsIDs() (ids []string) {
+	for id := range m.removedsupport_sets {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// SupportSetsIDs returns the "support_sets" edge IDs in the mutation.
+func (m *ReleaseClaimVersionMutation) SupportSetsIDs() (ids []string) {
+	for id := range m.support_sets {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetSupportSets resets all changes to the "support_sets" edge.
+func (m *ReleaseClaimVersionMutation) ResetSupportSets() {
+	m.support_sets = nil
+	m.clearedsupport_sets = false
+	m.removedsupport_sets = nil
+}
+
+// AddVerificationIDs adds the "verifications" edge to the ClaimVerification entity by ids.
+func (m *ReleaseClaimVersionMutation) AddVerificationIDs(ids ...string) {
+	if m.verifications == nil {
+		m.verifications = make(map[string]struct{})
+	}
+	for i := range ids {
+		m.verifications[ids[i]] = struct{}{}
+	}
+}
+
+// ClearVerifications clears the "verifications" edge to the ClaimVerification entity.
+func (m *ReleaseClaimVersionMutation) ClearVerifications() {
+	m.clearedverifications = true
+}
+
+// VerificationsCleared reports if the "verifications" edge to the ClaimVerification entity was cleared.
+func (m *ReleaseClaimVersionMutation) VerificationsCleared() bool {
+	return m.clearedverifications
+}
+
+// RemoveVerificationIDs removes the "verifications" edge to the ClaimVerification entity by IDs.
+func (m *ReleaseClaimVersionMutation) RemoveVerificationIDs(ids ...string) {
+	if m.removedverifications == nil {
+		m.removedverifications = make(map[string]struct{})
+	}
+	for i := range ids {
+		delete(m.verifications, ids[i])
+		m.removedverifications[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedVerifications returns the removed IDs of the "verifications" edge to the ClaimVerification entity.
+func (m *ReleaseClaimVersionMutation) RemovedVerificationsIDs() (ids []string) {
+	for id := range m.removedverifications {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// VerificationsIDs returns the "verifications" edge IDs in the mutation.
+func (m *ReleaseClaimVersionMutation) VerificationsIDs() (ids []string) {
+	for id := range m.verifications {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetVerifications resets all changes to the "verifications" edge.
+func (m *ReleaseClaimVersionMutation) ResetVerifications() {
+	m.verifications = nil
+	m.clearedverifications = false
+	m.removedverifications = nil
+}
+
+// AddKitArtifactClaimIDs adds the "kit_artifact_claims" edge to the KitArtifactClaim entity by ids.
+func (m *ReleaseClaimVersionMutation) AddKitArtifactClaimIDs(ids ...string) {
+	if m.kit_artifact_claims == nil {
+		m.kit_artifact_claims = make(map[string]struct{})
+	}
+	for i := range ids {
+		m.kit_artifact_claims[ids[i]] = struct{}{}
+	}
+}
+
+// ClearKitArtifactClaims clears the "kit_artifact_claims" edge to the KitArtifactClaim entity.
+func (m *ReleaseClaimVersionMutation) ClearKitArtifactClaims() {
+	m.clearedkit_artifact_claims = true
+}
+
+// KitArtifactClaimsCleared reports if the "kit_artifact_claims" edge to the KitArtifactClaim entity was cleared.
+func (m *ReleaseClaimVersionMutation) KitArtifactClaimsCleared() bool {
+	return m.clearedkit_artifact_claims
+}
+
+// RemoveKitArtifactClaimIDs removes the "kit_artifact_claims" edge to the KitArtifactClaim entity by IDs.
+func (m *ReleaseClaimVersionMutation) RemoveKitArtifactClaimIDs(ids ...string) {
+	if m.removedkit_artifact_claims == nil {
+		m.removedkit_artifact_claims = make(map[string]struct{})
+	}
+	for i := range ids {
+		delete(m.kit_artifact_claims, ids[i])
+		m.removedkit_artifact_claims[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedKitArtifactClaims returns the removed IDs of the "kit_artifact_claims" edge to the KitArtifactClaim entity.
+func (m *ReleaseClaimVersionMutation) RemovedKitArtifactClaimsIDs() (ids []string) {
+	for id := range m.removedkit_artifact_claims {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// KitArtifactClaimsIDs returns the "kit_artifact_claims" edge IDs in the mutation.
+func (m *ReleaseClaimVersionMutation) KitArtifactClaimsIDs() (ids []string) {
+	for id := range m.kit_artifact_claims {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetKitArtifactClaims resets all changes to the "kit_artifact_claims" edge.
+func (m *ReleaseClaimVersionMutation) ResetKitArtifactClaims() {
+	m.kit_artifact_claims = nil
+	m.clearedkit_artifact_claims = false
+	m.removedkit_artifact_claims = nil
+}
+
 // Where appends a list predicates to the ReleaseClaimVersionMutation builder.
 func (m *ReleaseClaimVersionMutation) Where(ps ...predicate.ReleaseClaimVersion) {
 	m.predicates = append(m.predicates, ps...)
@@ -149399,7 +156485,7 @@ func (m *ReleaseClaimVersionMutation) Fields() []string {
 	if m.release_id != nil {
 		fields = append(fields, releaseclaimversion.FieldReleaseID)
 	}
-	if m.claim_id != nil {
+	if m.claim != nil {
 		fields = append(fields, releaseclaimversion.FieldClaimID)
 	}
 	if m.version != nil {
@@ -149685,49 +156771,155 @@ func (m *ReleaseClaimVersionMutation) ResetField(name string) error {
 
 // AddedEdges returns all edge names that were set/added in this mutation.
 func (m *ReleaseClaimVersionMutation) AddedEdges() []string {
-	edges := make([]string, 0, 0)
+	edges := make([]string, 0, 4)
+	if m.claim != nil {
+		edges = append(edges, releaseclaimversion.EdgeClaim)
+	}
+	if m.support_sets != nil {
+		edges = append(edges, releaseclaimversion.EdgeSupportSets)
+	}
+	if m.verifications != nil {
+		edges = append(edges, releaseclaimversion.EdgeVerifications)
+	}
+	if m.kit_artifact_claims != nil {
+		edges = append(edges, releaseclaimversion.EdgeKitArtifactClaims)
+	}
 	return edges
 }
 
 // AddedIDs returns all IDs (to other nodes) that were added for the given edge
 // name in this mutation.
 func (m *ReleaseClaimVersionMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case releaseclaimversion.EdgeClaim:
+		if id := m.claim; id != nil {
+			return []ent.Value{*id}
+		}
+	case releaseclaimversion.EdgeSupportSets:
+		ids := make([]ent.Value, 0, len(m.support_sets))
+		for id := range m.support_sets {
+			ids = append(ids, id)
+		}
+		return ids
+	case releaseclaimversion.EdgeVerifications:
+		ids := make([]ent.Value, 0, len(m.verifications))
+		for id := range m.verifications {
+			ids = append(ids, id)
+		}
+		return ids
+	case releaseclaimversion.EdgeKitArtifactClaims:
+		ids := make([]ent.Value, 0, len(m.kit_artifact_claims))
+		for id := range m.kit_artifact_claims {
+			ids = append(ids, id)
+		}
+		return ids
+	}
 	return nil
 }
 
 // RemovedEdges returns all edge names that were removed in this mutation.
 func (m *ReleaseClaimVersionMutation) RemovedEdges() []string {
-	edges := make([]string, 0, 0)
+	edges := make([]string, 0, 4)
+	if m.removedsupport_sets != nil {
+		edges = append(edges, releaseclaimversion.EdgeSupportSets)
+	}
+	if m.removedverifications != nil {
+		edges = append(edges, releaseclaimversion.EdgeVerifications)
+	}
+	if m.removedkit_artifact_claims != nil {
+		edges = append(edges, releaseclaimversion.EdgeKitArtifactClaims)
+	}
 	return edges
 }
 
 // RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
 // the given name in this mutation.
 func (m *ReleaseClaimVersionMutation) RemovedIDs(name string) []ent.Value {
+	switch name {
+	case releaseclaimversion.EdgeSupportSets:
+		ids := make([]ent.Value, 0, len(m.removedsupport_sets))
+		for id := range m.removedsupport_sets {
+			ids = append(ids, id)
+		}
+		return ids
+	case releaseclaimversion.EdgeVerifications:
+		ids := make([]ent.Value, 0, len(m.removedverifications))
+		for id := range m.removedverifications {
+			ids = append(ids, id)
+		}
+		return ids
+	case releaseclaimversion.EdgeKitArtifactClaims:
+		ids := make([]ent.Value, 0, len(m.removedkit_artifact_claims))
+		for id := range m.removedkit_artifact_claims {
+			ids = append(ids, id)
+		}
+		return ids
+	}
 	return nil
 }
 
 // ClearedEdges returns all edge names that were cleared in this mutation.
 func (m *ReleaseClaimVersionMutation) ClearedEdges() []string {
-	edges := make([]string, 0, 0)
+	edges := make([]string, 0, 4)
+	if m.clearedclaim {
+		edges = append(edges, releaseclaimversion.EdgeClaim)
+	}
+	if m.clearedsupport_sets {
+		edges = append(edges, releaseclaimversion.EdgeSupportSets)
+	}
+	if m.clearedverifications {
+		edges = append(edges, releaseclaimversion.EdgeVerifications)
+	}
+	if m.clearedkit_artifact_claims {
+		edges = append(edges, releaseclaimversion.EdgeKitArtifactClaims)
+	}
 	return edges
 }
 
 // EdgeCleared returns a boolean which indicates if the edge with the given name
 // was cleared in this mutation.
 func (m *ReleaseClaimVersionMutation) EdgeCleared(name string) bool {
+	switch name {
+	case releaseclaimversion.EdgeClaim:
+		return m.clearedclaim
+	case releaseclaimversion.EdgeSupportSets:
+		return m.clearedsupport_sets
+	case releaseclaimversion.EdgeVerifications:
+		return m.clearedverifications
+	case releaseclaimversion.EdgeKitArtifactClaims:
+		return m.clearedkit_artifact_claims
+	}
 	return false
 }
 
 // ClearEdge clears the value of the edge with the given name. It returns an error
 // if that edge is not defined in the schema.
 func (m *ReleaseClaimVersionMutation) ClearEdge(name string) error {
+	switch name {
+	case releaseclaimversion.EdgeClaim:
+		m.ClearClaim()
+		return nil
+	}
 	return fmt.Errorf("unknown ReleaseClaimVersion unique edge %s", name)
 }
 
 // ResetEdge resets all changes to the edge with the given name in this mutation.
 // It returns an error if the edge is not defined in the schema.
 func (m *ReleaseClaimVersionMutation) ResetEdge(name string) error {
+	switch name {
+	case releaseclaimversion.EdgeClaim:
+		m.ResetClaim()
+		return nil
+	case releaseclaimversion.EdgeSupportSets:
+		m.ResetSupportSets()
+		return nil
+	case releaseclaimversion.EdgeVerifications:
+		m.ResetVerifications()
+		return nil
+	case releaseclaimversion.EdgeKitArtifactClaims:
+		m.ResetKitArtifactClaims()
+		return nil
+	}
 	return fmt.Errorf("unknown ReleaseClaimVersion edge %s", name)
 }
 
@@ -150645,19 +157837,21 @@ func (m *ReleaseDocumentMutation) ResetEdge(name string) error {
 // ReleaseEvidenceMutation represents an operation that mutates the ReleaseEvidence nodes in the graph.
 type ReleaseEvidenceMutation struct {
 	config
-	op                  Op
-	typ                 string
-	id                  *string
-	organization_id     *string
-	release_id          *string
-	evidence_version_id *string
-	purpose             *string
-	attached_by_user_id *string
-	created_at          *time.Time
-	clearedFields       map[string]struct{}
-	done                bool
-	oldValue            func(context.Context) (*ReleaseEvidence, error)
-	predicates          []predicate.ReleaseEvidence
+	op                      Op
+	typ                     string
+	id                      *string
+	organization_id         *string
+	purpose                 *string
+	attached_by_user_id     *string
+	created_at              *time.Time
+	clearedFields           map[string]struct{}
+	release                 *string
+	clearedrelease          bool
+	evidence_version        *string
+	clearedevidence_version bool
+	done                    bool
+	oldValue                func(context.Context) (*ReleaseEvidence, error)
+	predicates              []predicate.ReleaseEvidence
 }
 
 var _ ent.Mutation = (*ReleaseEvidenceMutation)(nil)
@@ -150802,12 +157996,12 @@ func (m *ReleaseEvidenceMutation) ResetOrganizationID() {
 
 // SetReleaseID sets the "release_id" field.
 func (m *ReleaseEvidenceMutation) SetReleaseID(s string) {
-	m.release_id = &s
+	m.release = &s
 }
 
 // ReleaseID returns the value of the "release_id" field in the mutation.
 func (m *ReleaseEvidenceMutation) ReleaseID() (r string, exists bool) {
-	v := m.release_id
+	v := m.release
 	if v == nil {
 		return
 	}
@@ -150833,17 +158027,17 @@ func (m *ReleaseEvidenceMutation) OldReleaseID(ctx context.Context) (v string, e
 
 // ResetReleaseID resets all changes to the "release_id" field.
 func (m *ReleaseEvidenceMutation) ResetReleaseID() {
-	m.release_id = nil
+	m.release = nil
 }
 
 // SetEvidenceVersionID sets the "evidence_version_id" field.
 func (m *ReleaseEvidenceMutation) SetEvidenceVersionID(s string) {
-	m.evidence_version_id = &s
+	m.evidence_version = &s
 }
 
 // EvidenceVersionID returns the value of the "evidence_version_id" field in the mutation.
 func (m *ReleaseEvidenceMutation) EvidenceVersionID() (r string, exists bool) {
-	v := m.evidence_version_id
+	v := m.evidence_version
 	if v == nil {
 		return
 	}
@@ -150869,7 +158063,7 @@ func (m *ReleaseEvidenceMutation) OldEvidenceVersionID(ctx context.Context) (v s
 
 // ResetEvidenceVersionID resets all changes to the "evidence_version_id" field.
 func (m *ReleaseEvidenceMutation) ResetEvidenceVersionID() {
-	m.evidence_version_id = nil
+	m.evidence_version = nil
 }
 
 // SetPurpose sets the "purpose" field.
@@ -150980,6 +158174,60 @@ func (m *ReleaseEvidenceMutation) ResetCreatedAt() {
 	m.created_at = nil
 }
 
+// ClearRelease clears the "release" edge to the Release entity.
+func (m *ReleaseEvidenceMutation) ClearRelease() {
+	m.clearedrelease = true
+	m.clearedFields[releaseevidence.FieldReleaseID] = struct{}{}
+}
+
+// ReleaseCleared reports if the "release" edge to the Release entity was cleared.
+func (m *ReleaseEvidenceMutation) ReleaseCleared() bool {
+	return m.clearedrelease
+}
+
+// ReleaseIDs returns the "release" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// ReleaseID instead. It exists only for internal usage by the builders.
+func (m *ReleaseEvidenceMutation) ReleaseIDs() (ids []string) {
+	if id := m.release; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetRelease resets all changes to the "release" edge.
+func (m *ReleaseEvidenceMutation) ResetRelease() {
+	m.release = nil
+	m.clearedrelease = false
+}
+
+// ClearEvidenceVersion clears the "evidence_version" edge to the EvidenceVersion entity.
+func (m *ReleaseEvidenceMutation) ClearEvidenceVersion() {
+	m.clearedevidence_version = true
+	m.clearedFields[releaseevidence.FieldEvidenceVersionID] = struct{}{}
+}
+
+// EvidenceVersionCleared reports if the "evidence_version" edge to the EvidenceVersion entity was cleared.
+func (m *ReleaseEvidenceMutation) EvidenceVersionCleared() bool {
+	return m.clearedevidence_version
+}
+
+// EvidenceVersionIDs returns the "evidence_version" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// EvidenceVersionID instead. It exists only for internal usage by the builders.
+func (m *ReleaseEvidenceMutation) EvidenceVersionIDs() (ids []string) {
+	if id := m.evidence_version; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetEvidenceVersion resets all changes to the "evidence_version" edge.
+func (m *ReleaseEvidenceMutation) ResetEvidenceVersion() {
+	m.evidence_version = nil
+	m.clearedevidence_version = false
+}
+
 // Where appends a list predicates to the ReleaseEvidenceMutation builder.
 func (m *ReleaseEvidenceMutation) Where(ps ...predicate.ReleaseEvidence) {
 	m.predicates = append(m.predicates, ps...)
@@ -151018,10 +158266,10 @@ func (m *ReleaseEvidenceMutation) Fields() []string {
 	if m.organization_id != nil {
 		fields = append(fields, releaseevidence.FieldOrganizationID)
 	}
-	if m.release_id != nil {
+	if m.release != nil {
 		fields = append(fields, releaseevidence.FieldReleaseID)
 	}
-	if m.evidence_version_id != nil {
+	if m.evidence_version != nil {
 		fields = append(fields, releaseevidence.FieldEvidenceVersionID)
 	}
 	if m.purpose != nil {
@@ -151198,19 +158446,35 @@ func (m *ReleaseEvidenceMutation) ResetField(name string) error {
 
 // AddedEdges returns all edge names that were set/added in this mutation.
 func (m *ReleaseEvidenceMutation) AddedEdges() []string {
-	edges := make([]string, 0, 0)
+	edges := make([]string, 0, 2)
+	if m.release != nil {
+		edges = append(edges, releaseevidence.EdgeRelease)
+	}
+	if m.evidence_version != nil {
+		edges = append(edges, releaseevidence.EdgeEvidenceVersion)
+	}
 	return edges
 }
 
 // AddedIDs returns all IDs (to other nodes) that were added for the given edge
 // name in this mutation.
 func (m *ReleaseEvidenceMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case releaseevidence.EdgeRelease:
+		if id := m.release; id != nil {
+			return []ent.Value{*id}
+		}
+	case releaseevidence.EdgeEvidenceVersion:
+		if id := m.evidence_version; id != nil {
+			return []ent.Value{*id}
+		}
+	}
 	return nil
 }
 
 // RemovedEdges returns all edge names that were removed in this mutation.
 func (m *ReleaseEvidenceMutation) RemovedEdges() []string {
-	edges := make([]string, 0, 0)
+	edges := make([]string, 0, 2)
 	return edges
 }
 
@@ -151222,45 +158486,79 @@ func (m *ReleaseEvidenceMutation) RemovedIDs(name string) []ent.Value {
 
 // ClearedEdges returns all edge names that were cleared in this mutation.
 func (m *ReleaseEvidenceMutation) ClearedEdges() []string {
-	edges := make([]string, 0, 0)
+	edges := make([]string, 0, 2)
+	if m.clearedrelease {
+		edges = append(edges, releaseevidence.EdgeRelease)
+	}
+	if m.clearedevidence_version {
+		edges = append(edges, releaseevidence.EdgeEvidenceVersion)
+	}
 	return edges
 }
 
 // EdgeCleared returns a boolean which indicates if the edge with the given name
 // was cleared in this mutation.
 func (m *ReleaseEvidenceMutation) EdgeCleared(name string) bool {
+	switch name {
+	case releaseevidence.EdgeRelease:
+		return m.clearedrelease
+	case releaseevidence.EdgeEvidenceVersion:
+		return m.clearedevidence_version
+	}
 	return false
 }
 
 // ClearEdge clears the value of the edge with the given name. It returns an error
 // if that edge is not defined in the schema.
 func (m *ReleaseEvidenceMutation) ClearEdge(name string) error {
+	switch name {
+	case releaseevidence.EdgeRelease:
+		m.ClearRelease()
+		return nil
+	case releaseevidence.EdgeEvidenceVersion:
+		m.ClearEvidenceVersion()
+		return nil
+	}
 	return fmt.Errorf("unknown ReleaseEvidence unique edge %s", name)
 }
 
 // ResetEdge resets all changes to the edge with the given name in this mutation.
 // It returns an error if the edge is not defined in the schema.
 func (m *ReleaseEvidenceMutation) ResetEdge(name string) error {
+	switch name {
+	case releaseevidence.EdgeRelease:
+		m.ResetRelease()
+		return nil
+	case releaseevidence.EdgeEvidenceVersion:
+		m.ResetEvidenceVersion()
+		return nil
+	}
 	return fmt.Errorf("unknown ReleaseEvidence edge %s", name)
 }
 
 // ReleaseKitMutation represents an operation that mutates the ReleaseKit nodes in the graph.
 type ReleaseKitMutation struct {
 	config
-	op                   Op
-	typ                  string
-	id                   *string
-	organization_id      *string
-	release_id           *string
-	current_revision_id  *string
-	approved_revision_id *string
-	last_version         *int64
-	addlast_version      *int64
-	created_at           *time.Time
-	clearedFields        map[string]struct{}
-	done                 bool
-	oldValue             func(context.Context) (*ReleaseKit, error)
-	predicates           []predicate.ReleaseKit
+	op                       Op
+	typ                      string
+	id                       *string
+	organization_id          *string
+	last_version             *int64
+	addlast_version          *int64
+	created_at               *time.Time
+	clearedFields            map[string]struct{}
+	release                  *string
+	clearedrelease           bool
+	revisions                map[string]struct{}
+	removedrevisions         map[string]struct{}
+	clearedrevisions         bool
+	current_revision         *string
+	clearedcurrent_revision  bool
+	approved_revision        *string
+	clearedapproved_revision bool
+	done                     bool
+	oldValue                 func(context.Context) (*ReleaseKit, error)
+	predicates               []predicate.ReleaseKit
 }
 
 var _ ent.Mutation = (*ReleaseKitMutation)(nil)
@@ -151405,12 +158703,12 @@ func (m *ReleaseKitMutation) ResetOrganizationID() {
 
 // SetReleaseID sets the "release_id" field.
 func (m *ReleaseKitMutation) SetReleaseID(s string) {
-	m.release_id = &s
+	m.release = &s
 }
 
 // ReleaseID returns the value of the "release_id" field in the mutation.
 func (m *ReleaseKitMutation) ReleaseID() (r string, exists bool) {
-	v := m.release_id
+	v := m.release
 	if v == nil {
 		return
 	}
@@ -151436,17 +158734,17 @@ func (m *ReleaseKitMutation) OldReleaseID(ctx context.Context) (v string, err er
 
 // ResetReleaseID resets all changes to the "release_id" field.
 func (m *ReleaseKitMutation) ResetReleaseID() {
-	m.release_id = nil
+	m.release = nil
 }
 
 // SetCurrentRevisionID sets the "current_revision_id" field.
 func (m *ReleaseKitMutation) SetCurrentRevisionID(s string) {
-	m.current_revision_id = &s
+	m.current_revision = &s
 }
 
 // CurrentRevisionID returns the value of the "current_revision_id" field in the mutation.
 func (m *ReleaseKitMutation) CurrentRevisionID() (r string, exists bool) {
-	v := m.current_revision_id
+	v := m.current_revision
 	if v == nil {
 		return
 	}
@@ -151472,7 +158770,7 @@ func (m *ReleaseKitMutation) OldCurrentRevisionID(ctx context.Context) (v *strin
 
 // ClearCurrentRevisionID clears the value of the "current_revision_id" field.
 func (m *ReleaseKitMutation) ClearCurrentRevisionID() {
-	m.current_revision_id = nil
+	m.current_revision = nil
 	m.clearedFields[releasekit.FieldCurrentRevisionID] = struct{}{}
 }
 
@@ -151484,18 +158782,18 @@ func (m *ReleaseKitMutation) CurrentRevisionIDCleared() bool {
 
 // ResetCurrentRevisionID resets all changes to the "current_revision_id" field.
 func (m *ReleaseKitMutation) ResetCurrentRevisionID() {
-	m.current_revision_id = nil
+	m.current_revision = nil
 	delete(m.clearedFields, releasekit.FieldCurrentRevisionID)
 }
 
 // SetApprovedRevisionID sets the "approved_revision_id" field.
 func (m *ReleaseKitMutation) SetApprovedRevisionID(s string) {
-	m.approved_revision_id = &s
+	m.approved_revision = &s
 }
 
 // ApprovedRevisionID returns the value of the "approved_revision_id" field in the mutation.
 func (m *ReleaseKitMutation) ApprovedRevisionID() (r string, exists bool) {
-	v := m.approved_revision_id
+	v := m.approved_revision
 	if v == nil {
 		return
 	}
@@ -151521,7 +158819,7 @@ func (m *ReleaseKitMutation) OldApprovedRevisionID(ctx context.Context) (v *stri
 
 // ClearApprovedRevisionID clears the value of the "approved_revision_id" field.
 func (m *ReleaseKitMutation) ClearApprovedRevisionID() {
-	m.approved_revision_id = nil
+	m.approved_revision = nil
 	m.clearedFields[releasekit.FieldApprovedRevisionID] = struct{}{}
 }
 
@@ -151533,7 +158831,7 @@ func (m *ReleaseKitMutation) ApprovedRevisionIDCleared() bool {
 
 // ResetApprovedRevisionID resets all changes to the "approved_revision_id" field.
 func (m *ReleaseKitMutation) ResetApprovedRevisionID() {
-	m.approved_revision_id = nil
+	m.approved_revision = nil
 	delete(m.clearedFields, releasekit.FieldApprovedRevisionID)
 }
 
@@ -151629,6 +158927,141 @@ func (m *ReleaseKitMutation) ResetCreatedAt() {
 	m.created_at = nil
 }
 
+// ClearRelease clears the "release" edge to the Release entity.
+func (m *ReleaseKitMutation) ClearRelease() {
+	m.clearedrelease = true
+	m.clearedFields[releasekit.FieldReleaseID] = struct{}{}
+}
+
+// ReleaseCleared reports if the "release" edge to the Release entity was cleared.
+func (m *ReleaseKitMutation) ReleaseCleared() bool {
+	return m.clearedrelease
+}
+
+// ReleaseIDs returns the "release" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// ReleaseID instead. It exists only for internal usage by the builders.
+func (m *ReleaseKitMutation) ReleaseIDs() (ids []string) {
+	if id := m.release; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetRelease resets all changes to the "release" edge.
+func (m *ReleaseKitMutation) ResetRelease() {
+	m.release = nil
+	m.clearedrelease = false
+}
+
+// AddRevisionIDs adds the "revisions" edge to the KitRevision entity by ids.
+func (m *ReleaseKitMutation) AddRevisionIDs(ids ...string) {
+	if m.revisions == nil {
+		m.revisions = make(map[string]struct{})
+	}
+	for i := range ids {
+		m.revisions[ids[i]] = struct{}{}
+	}
+}
+
+// ClearRevisions clears the "revisions" edge to the KitRevision entity.
+func (m *ReleaseKitMutation) ClearRevisions() {
+	m.clearedrevisions = true
+}
+
+// RevisionsCleared reports if the "revisions" edge to the KitRevision entity was cleared.
+func (m *ReleaseKitMutation) RevisionsCleared() bool {
+	return m.clearedrevisions
+}
+
+// RemoveRevisionIDs removes the "revisions" edge to the KitRevision entity by IDs.
+func (m *ReleaseKitMutation) RemoveRevisionIDs(ids ...string) {
+	if m.removedrevisions == nil {
+		m.removedrevisions = make(map[string]struct{})
+	}
+	for i := range ids {
+		delete(m.revisions, ids[i])
+		m.removedrevisions[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedRevisions returns the removed IDs of the "revisions" edge to the KitRevision entity.
+func (m *ReleaseKitMutation) RemovedRevisionsIDs() (ids []string) {
+	for id := range m.removedrevisions {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// RevisionsIDs returns the "revisions" edge IDs in the mutation.
+func (m *ReleaseKitMutation) RevisionsIDs() (ids []string) {
+	for id := range m.revisions {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetRevisions resets all changes to the "revisions" edge.
+func (m *ReleaseKitMutation) ResetRevisions() {
+	m.revisions = nil
+	m.clearedrevisions = false
+	m.removedrevisions = nil
+}
+
+// ClearCurrentRevision clears the "current_revision" edge to the KitRevision entity.
+func (m *ReleaseKitMutation) ClearCurrentRevision() {
+	m.clearedcurrent_revision = true
+	m.clearedFields[releasekit.FieldCurrentRevisionID] = struct{}{}
+}
+
+// CurrentRevisionCleared reports if the "current_revision" edge to the KitRevision entity was cleared.
+func (m *ReleaseKitMutation) CurrentRevisionCleared() bool {
+	return m.CurrentRevisionIDCleared() || m.clearedcurrent_revision
+}
+
+// CurrentRevisionIDs returns the "current_revision" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// CurrentRevisionID instead. It exists only for internal usage by the builders.
+func (m *ReleaseKitMutation) CurrentRevisionIDs() (ids []string) {
+	if id := m.current_revision; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetCurrentRevision resets all changes to the "current_revision" edge.
+func (m *ReleaseKitMutation) ResetCurrentRevision() {
+	m.current_revision = nil
+	m.clearedcurrent_revision = false
+}
+
+// ClearApprovedRevision clears the "approved_revision" edge to the KitRevision entity.
+func (m *ReleaseKitMutation) ClearApprovedRevision() {
+	m.clearedapproved_revision = true
+	m.clearedFields[releasekit.FieldApprovedRevisionID] = struct{}{}
+}
+
+// ApprovedRevisionCleared reports if the "approved_revision" edge to the KitRevision entity was cleared.
+func (m *ReleaseKitMutation) ApprovedRevisionCleared() bool {
+	return m.ApprovedRevisionIDCleared() || m.clearedapproved_revision
+}
+
+// ApprovedRevisionIDs returns the "approved_revision" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// ApprovedRevisionID instead. It exists only for internal usage by the builders.
+func (m *ReleaseKitMutation) ApprovedRevisionIDs() (ids []string) {
+	if id := m.approved_revision; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetApprovedRevision resets all changes to the "approved_revision" edge.
+func (m *ReleaseKitMutation) ResetApprovedRevision() {
+	m.approved_revision = nil
+	m.clearedapproved_revision = false
+}
+
 // Where appends a list predicates to the ReleaseKitMutation builder.
 func (m *ReleaseKitMutation) Where(ps ...predicate.ReleaseKit) {
 	m.predicates = append(m.predicates, ps...)
@@ -151667,13 +159100,13 @@ func (m *ReleaseKitMutation) Fields() []string {
 	if m.organization_id != nil {
 		fields = append(fields, releasekit.FieldOrganizationID)
 	}
-	if m.release_id != nil {
+	if m.release != nil {
 		fields = append(fields, releasekit.FieldReleaseID)
 	}
-	if m.current_revision_id != nil {
+	if m.current_revision != nil {
 		fields = append(fields, releasekit.FieldCurrentRevisionID)
 	}
-	if m.approved_revision_id != nil {
+	if m.approved_revision != nil {
 		fields = append(fields, releasekit.FieldApprovedRevisionID)
 	}
 	if m.last_version != nil {
@@ -151877,49 +159310,139 @@ func (m *ReleaseKitMutation) ResetField(name string) error {
 
 // AddedEdges returns all edge names that were set/added in this mutation.
 func (m *ReleaseKitMutation) AddedEdges() []string {
-	edges := make([]string, 0, 0)
+	edges := make([]string, 0, 4)
+	if m.release != nil {
+		edges = append(edges, releasekit.EdgeRelease)
+	}
+	if m.revisions != nil {
+		edges = append(edges, releasekit.EdgeRevisions)
+	}
+	if m.current_revision != nil {
+		edges = append(edges, releasekit.EdgeCurrentRevision)
+	}
+	if m.approved_revision != nil {
+		edges = append(edges, releasekit.EdgeApprovedRevision)
+	}
 	return edges
 }
 
 // AddedIDs returns all IDs (to other nodes) that were added for the given edge
 // name in this mutation.
 func (m *ReleaseKitMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case releasekit.EdgeRelease:
+		if id := m.release; id != nil {
+			return []ent.Value{*id}
+		}
+	case releasekit.EdgeRevisions:
+		ids := make([]ent.Value, 0, len(m.revisions))
+		for id := range m.revisions {
+			ids = append(ids, id)
+		}
+		return ids
+	case releasekit.EdgeCurrentRevision:
+		if id := m.current_revision; id != nil {
+			return []ent.Value{*id}
+		}
+	case releasekit.EdgeApprovedRevision:
+		if id := m.approved_revision; id != nil {
+			return []ent.Value{*id}
+		}
+	}
 	return nil
 }
 
 // RemovedEdges returns all edge names that were removed in this mutation.
 func (m *ReleaseKitMutation) RemovedEdges() []string {
-	edges := make([]string, 0, 0)
+	edges := make([]string, 0, 4)
+	if m.removedrevisions != nil {
+		edges = append(edges, releasekit.EdgeRevisions)
+	}
 	return edges
 }
 
 // RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
 // the given name in this mutation.
 func (m *ReleaseKitMutation) RemovedIDs(name string) []ent.Value {
+	switch name {
+	case releasekit.EdgeRevisions:
+		ids := make([]ent.Value, 0, len(m.removedrevisions))
+		for id := range m.removedrevisions {
+			ids = append(ids, id)
+		}
+		return ids
+	}
 	return nil
 }
 
 // ClearedEdges returns all edge names that were cleared in this mutation.
 func (m *ReleaseKitMutation) ClearedEdges() []string {
-	edges := make([]string, 0, 0)
+	edges := make([]string, 0, 4)
+	if m.clearedrelease {
+		edges = append(edges, releasekit.EdgeRelease)
+	}
+	if m.clearedrevisions {
+		edges = append(edges, releasekit.EdgeRevisions)
+	}
+	if m.clearedcurrent_revision {
+		edges = append(edges, releasekit.EdgeCurrentRevision)
+	}
+	if m.clearedapproved_revision {
+		edges = append(edges, releasekit.EdgeApprovedRevision)
+	}
 	return edges
 }
 
 // EdgeCleared returns a boolean which indicates if the edge with the given name
 // was cleared in this mutation.
 func (m *ReleaseKitMutation) EdgeCleared(name string) bool {
+	switch name {
+	case releasekit.EdgeRelease:
+		return m.clearedrelease
+	case releasekit.EdgeRevisions:
+		return m.clearedrevisions
+	case releasekit.EdgeCurrentRevision:
+		return m.clearedcurrent_revision
+	case releasekit.EdgeApprovedRevision:
+		return m.clearedapproved_revision
+	}
 	return false
 }
 
 // ClearEdge clears the value of the edge with the given name. It returns an error
 // if that edge is not defined in the schema.
 func (m *ReleaseKitMutation) ClearEdge(name string) error {
+	switch name {
+	case releasekit.EdgeRelease:
+		m.ClearRelease()
+		return nil
+	case releasekit.EdgeCurrentRevision:
+		m.ClearCurrentRevision()
+		return nil
+	case releasekit.EdgeApprovedRevision:
+		m.ClearApprovedRevision()
+		return nil
+	}
 	return fmt.Errorf("unknown ReleaseKit unique edge %s", name)
 }
 
 // ResetEdge resets all changes to the edge with the given name in this mutation.
 // It returns an error if the edge is not defined in the schema.
 func (m *ReleaseKitMutation) ResetEdge(name string) error {
+	switch name {
+	case releasekit.EdgeRelease:
+		m.ResetRelease()
+		return nil
+	case releasekit.EdgeRevisions:
+		m.ResetRevisions()
+		return nil
+	case releasekit.EdgeCurrentRevision:
+		m.ResetCurrentRevision()
+		return nil
+	case releasekit.EdgeApprovedRevision:
+		m.ResetApprovedRevision()
+		return nil
+	}
 	return fmt.Errorf("unknown ReleaseKit edge %s", name)
 }
 
@@ -162496,9 +170019,6 @@ type ScheduledPostMutation struct {
 	typ                       string
 	id                        *string
 	organization_id           *string
-	variant_id                *string
-	content_draft_id          *string
-	asset_id                  *string
 	asset_ids                 *[]string
 	appendasset_ids           []string
 	replies                   *[]thread.Reply
@@ -162518,7 +170038,6 @@ type ScheduledPostMutation struct {
 	caption                   *string
 	idempotency_key           *string
 	trigger_run_id            *string
-	social_set_id             *string
 	schedule_mode             *scheduledpost.ScheduleMode
 	slot_at                   *time.Time
 	natural_offset_seconds    *int
@@ -162538,9 +170057,19 @@ type ScheduledPostMutation struct {
 	clearedFields             map[string]struct{}
 	channel_connection        *string
 	clearedchannel_connection bool
+	social_set                *string
+	clearedsocial_set         bool
+	content_draft             *string
+	clearedcontent_draft      bool
+	variant                   *string
+	clearedvariant            bool
+	asset                     *string
+	clearedasset              bool
 	attempts                  map[string]struct{}
 	removedattempts           map[string]struct{}
 	clearedattempts           bool
+	campaign_post             *string
+	clearedcampaign_post      bool
 	done                      bool
 	oldValue                  func(context.Context) (*ScheduledPost, error)
 	predicates                []predicate.ScheduledPost
@@ -162688,12 +170217,12 @@ func (m *ScheduledPostMutation) ResetOrganizationID() {
 
 // SetVariantID sets the "variant_id" field.
 func (m *ScheduledPostMutation) SetVariantID(s string) {
-	m.variant_id = &s
+	m.variant = &s
 }
 
 // VariantID returns the value of the "variant_id" field in the mutation.
 func (m *ScheduledPostMutation) VariantID() (r string, exists bool) {
-	v := m.variant_id
+	v := m.variant
 	if v == nil {
 		return
 	}
@@ -162719,7 +170248,7 @@ func (m *ScheduledPostMutation) OldVariantID(ctx context.Context) (v *string, er
 
 // ClearVariantID clears the value of the "variant_id" field.
 func (m *ScheduledPostMutation) ClearVariantID() {
-	m.variant_id = nil
+	m.variant = nil
 	m.clearedFields[scheduledpost.FieldVariantID] = struct{}{}
 }
 
@@ -162731,18 +170260,18 @@ func (m *ScheduledPostMutation) VariantIDCleared() bool {
 
 // ResetVariantID resets all changes to the "variant_id" field.
 func (m *ScheduledPostMutation) ResetVariantID() {
-	m.variant_id = nil
+	m.variant = nil
 	delete(m.clearedFields, scheduledpost.FieldVariantID)
 }
 
 // SetContentDraftID sets the "content_draft_id" field.
 func (m *ScheduledPostMutation) SetContentDraftID(s string) {
-	m.content_draft_id = &s
+	m.content_draft = &s
 }
 
 // ContentDraftID returns the value of the "content_draft_id" field in the mutation.
 func (m *ScheduledPostMutation) ContentDraftID() (r string, exists bool) {
-	v := m.content_draft_id
+	v := m.content_draft
 	if v == nil {
 		return
 	}
@@ -162768,7 +170297,7 @@ func (m *ScheduledPostMutation) OldContentDraftID(ctx context.Context) (v *strin
 
 // ClearContentDraftID clears the value of the "content_draft_id" field.
 func (m *ScheduledPostMutation) ClearContentDraftID() {
-	m.content_draft_id = nil
+	m.content_draft = nil
 	m.clearedFields[scheduledpost.FieldContentDraftID] = struct{}{}
 }
 
@@ -162780,18 +170309,18 @@ func (m *ScheduledPostMutation) ContentDraftIDCleared() bool {
 
 // ResetContentDraftID resets all changes to the "content_draft_id" field.
 func (m *ScheduledPostMutation) ResetContentDraftID() {
-	m.content_draft_id = nil
+	m.content_draft = nil
 	delete(m.clearedFields, scheduledpost.FieldContentDraftID)
 }
 
 // SetAssetID sets the "asset_id" field.
 func (m *ScheduledPostMutation) SetAssetID(s string) {
-	m.asset_id = &s
+	m.asset = &s
 }
 
 // AssetID returns the value of the "asset_id" field in the mutation.
 func (m *ScheduledPostMutation) AssetID() (r string, exists bool) {
-	v := m.asset_id
+	v := m.asset
 	if v == nil {
 		return
 	}
@@ -162817,7 +170346,7 @@ func (m *ScheduledPostMutation) OldAssetID(ctx context.Context) (v *string, err 
 
 // ClearAssetID clears the value of the "asset_id" field.
 func (m *ScheduledPostMutation) ClearAssetID() {
-	m.asset_id = nil
+	m.asset = nil
 	m.clearedFields[scheduledpost.FieldAssetID] = struct{}{}
 }
 
@@ -162829,7 +170358,7 @@ func (m *ScheduledPostMutation) AssetIDCleared() bool {
 
 // ResetAssetID resets all changes to the "asset_id" field.
 func (m *ScheduledPostMutation) ResetAssetID() {
-	m.asset_id = nil
+	m.asset = nil
 	delete(m.clearedFields, scheduledpost.FieldAssetID)
 }
 
@@ -163684,12 +171213,12 @@ func (m *ScheduledPostMutation) ResetTriggerRunID() {
 
 // SetSocialSetID sets the "social_set_id" field.
 func (m *ScheduledPostMutation) SetSocialSetID(s string) {
-	m.social_set_id = &s
+	m.social_set = &s
 }
 
 // SocialSetID returns the value of the "social_set_id" field in the mutation.
 func (m *ScheduledPostMutation) SocialSetID() (r string, exists bool) {
-	v := m.social_set_id
+	v := m.social_set
 	if v == nil {
 		return
 	}
@@ -163715,7 +171244,7 @@ func (m *ScheduledPostMutation) OldSocialSetID(ctx context.Context) (v *string, 
 
 // ClearSocialSetID clears the value of the "social_set_id" field.
 func (m *ScheduledPostMutation) ClearSocialSetID() {
-	m.social_set_id = nil
+	m.social_set = nil
 	m.clearedFields[scheduledpost.FieldSocialSetID] = struct{}{}
 }
 
@@ -163727,7 +171256,7 @@ func (m *ScheduledPostMutation) SocialSetIDCleared() bool {
 
 // ResetSocialSetID resets all changes to the "social_set_id" field.
 func (m *ScheduledPostMutation) ResetSocialSetID() {
-	m.social_set_id = nil
+	m.social_set = nil
 	delete(m.clearedFields, scheduledpost.FieldSocialSetID)
 }
 
@@ -164418,6 +171947,114 @@ func (m *ScheduledPostMutation) ResetChannelConnection() {
 	m.clearedchannel_connection = false
 }
 
+// ClearSocialSet clears the "social_set" edge to the SocialSet entity.
+func (m *ScheduledPostMutation) ClearSocialSet() {
+	m.clearedsocial_set = true
+	m.clearedFields[scheduledpost.FieldSocialSetID] = struct{}{}
+}
+
+// SocialSetCleared reports if the "social_set" edge to the SocialSet entity was cleared.
+func (m *ScheduledPostMutation) SocialSetCleared() bool {
+	return m.SocialSetIDCleared() || m.clearedsocial_set
+}
+
+// SocialSetIDs returns the "social_set" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// SocialSetID instead. It exists only for internal usage by the builders.
+func (m *ScheduledPostMutation) SocialSetIDs() (ids []string) {
+	if id := m.social_set; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetSocialSet resets all changes to the "social_set" edge.
+func (m *ScheduledPostMutation) ResetSocialSet() {
+	m.social_set = nil
+	m.clearedsocial_set = false
+}
+
+// ClearContentDraft clears the "content_draft" edge to the ContentDraft entity.
+func (m *ScheduledPostMutation) ClearContentDraft() {
+	m.clearedcontent_draft = true
+	m.clearedFields[scheduledpost.FieldContentDraftID] = struct{}{}
+}
+
+// ContentDraftCleared reports if the "content_draft" edge to the ContentDraft entity was cleared.
+func (m *ScheduledPostMutation) ContentDraftCleared() bool {
+	return m.ContentDraftIDCleared() || m.clearedcontent_draft
+}
+
+// ContentDraftIDs returns the "content_draft" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// ContentDraftID instead. It exists only for internal usage by the builders.
+func (m *ScheduledPostMutation) ContentDraftIDs() (ids []string) {
+	if id := m.content_draft; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetContentDraft resets all changes to the "content_draft" edge.
+func (m *ScheduledPostMutation) ResetContentDraft() {
+	m.content_draft = nil
+	m.clearedcontent_draft = false
+}
+
+// ClearVariant clears the "variant" edge to the CreativeVariant entity.
+func (m *ScheduledPostMutation) ClearVariant() {
+	m.clearedvariant = true
+	m.clearedFields[scheduledpost.FieldVariantID] = struct{}{}
+}
+
+// VariantCleared reports if the "variant" edge to the CreativeVariant entity was cleared.
+func (m *ScheduledPostMutation) VariantCleared() bool {
+	return m.VariantIDCleared() || m.clearedvariant
+}
+
+// VariantIDs returns the "variant" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// VariantID instead. It exists only for internal usage by the builders.
+func (m *ScheduledPostMutation) VariantIDs() (ids []string) {
+	if id := m.variant; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetVariant resets all changes to the "variant" edge.
+func (m *ScheduledPostMutation) ResetVariant() {
+	m.variant = nil
+	m.clearedvariant = false
+}
+
+// ClearAsset clears the "asset" edge to the Asset entity.
+func (m *ScheduledPostMutation) ClearAsset() {
+	m.clearedasset = true
+	m.clearedFields[scheduledpost.FieldAssetID] = struct{}{}
+}
+
+// AssetCleared reports if the "asset" edge to the Asset entity was cleared.
+func (m *ScheduledPostMutation) AssetCleared() bool {
+	return m.AssetIDCleared() || m.clearedasset
+}
+
+// AssetIDs returns the "asset" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// AssetID instead. It exists only for internal usage by the builders.
+func (m *ScheduledPostMutation) AssetIDs() (ids []string) {
+	if id := m.asset; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetAsset resets all changes to the "asset" edge.
+func (m *ScheduledPostMutation) ResetAsset() {
+	m.asset = nil
+	m.clearedasset = false
+}
+
 // AddAttemptIDs adds the "attempts" edge to the PublicationAttempt entity by ids.
 func (m *ScheduledPostMutation) AddAttemptIDs(ids ...string) {
 	if m.attempts == nil {
@@ -164472,6 +172109,45 @@ func (m *ScheduledPostMutation) ResetAttempts() {
 	m.removedattempts = nil
 }
 
+// SetCampaignPostID sets the "campaign_post" edge to the CampaignPost entity by id.
+func (m *ScheduledPostMutation) SetCampaignPostID(id string) {
+	m.campaign_post = &id
+}
+
+// ClearCampaignPost clears the "campaign_post" edge to the CampaignPost entity.
+func (m *ScheduledPostMutation) ClearCampaignPost() {
+	m.clearedcampaign_post = true
+}
+
+// CampaignPostCleared reports if the "campaign_post" edge to the CampaignPost entity was cleared.
+func (m *ScheduledPostMutation) CampaignPostCleared() bool {
+	return m.clearedcampaign_post
+}
+
+// CampaignPostID returns the "campaign_post" edge ID in the mutation.
+func (m *ScheduledPostMutation) CampaignPostID() (id string, exists bool) {
+	if m.campaign_post != nil {
+		return *m.campaign_post, true
+	}
+	return
+}
+
+// CampaignPostIDs returns the "campaign_post" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// CampaignPostID instead. It exists only for internal usage by the builders.
+func (m *ScheduledPostMutation) CampaignPostIDs() (ids []string) {
+	if id := m.campaign_post; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetCampaignPost resets all changes to the "campaign_post" edge.
+func (m *ScheduledPostMutation) ResetCampaignPost() {
+	m.campaign_post = nil
+	m.clearedcampaign_post = false
+}
+
 // Where appends a list predicates to the ScheduledPostMutation builder.
 func (m *ScheduledPostMutation) Where(ps ...predicate.ScheduledPost) {
 	m.predicates = append(m.predicates, ps...)
@@ -164510,13 +172186,13 @@ func (m *ScheduledPostMutation) Fields() []string {
 	if m.organization_id != nil {
 		fields = append(fields, scheduledpost.FieldOrganizationID)
 	}
-	if m.variant_id != nil {
+	if m.variant != nil {
 		fields = append(fields, scheduledpost.FieldVariantID)
 	}
-	if m.content_draft_id != nil {
+	if m.content_draft != nil {
 		fields = append(fields, scheduledpost.FieldContentDraftID)
 	}
-	if m.asset_id != nil {
+	if m.asset != nil {
 		fields = append(fields, scheduledpost.FieldAssetID)
 	}
 	if m.asset_ids != nil {
@@ -164573,7 +172249,7 @@ func (m *ScheduledPostMutation) Fields() []string {
 	if m.trigger_run_id != nil {
 		fields = append(fields, scheduledpost.FieldTriggerRunID)
 	}
-	if m.social_set_id != nil {
+	if m.social_set != nil {
 		fields = append(fields, scheduledpost.FieldSocialSetID)
 	}
 	if m.schedule_mode != nil {
@@ -165404,12 +173080,27 @@ func (m *ScheduledPostMutation) ResetField(name string) error {
 
 // AddedEdges returns all edge names that were set/added in this mutation.
 func (m *ScheduledPostMutation) AddedEdges() []string {
-	edges := make([]string, 0, 2)
+	edges := make([]string, 0, 7)
 	if m.channel_connection != nil {
 		edges = append(edges, scheduledpost.EdgeChannelConnection)
 	}
+	if m.social_set != nil {
+		edges = append(edges, scheduledpost.EdgeSocialSet)
+	}
+	if m.content_draft != nil {
+		edges = append(edges, scheduledpost.EdgeContentDraft)
+	}
+	if m.variant != nil {
+		edges = append(edges, scheduledpost.EdgeVariant)
+	}
+	if m.asset != nil {
+		edges = append(edges, scheduledpost.EdgeAsset)
+	}
 	if m.attempts != nil {
 		edges = append(edges, scheduledpost.EdgeAttempts)
+	}
+	if m.campaign_post != nil {
+		edges = append(edges, scheduledpost.EdgeCampaignPost)
 	}
 	return edges
 }
@@ -165422,19 +173113,39 @@ func (m *ScheduledPostMutation) AddedIDs(name string) []ent.Value {
 		if id := m.channel_connection; id != nil {
 			return []ent.Value{*id}
 		}
+	case scheduledpost.EdgeSocialSet:
+		if id := m.social_set; id != nil {
+			return []ent.Value{*id}
+		}
+	case scheduledpost.EdgeContentDraft:
+		if id := m.content_draft; id != nil {
+			return []ent.Value{*id}
+		}
+	case scheduledpost.EdgeVariant:
+		if id := m.variant; id != nil {
+			return []ent.Value{*id}
+		}
+	case scheduledpost.EdgeAsset:
+		if id := m.asset; id != nil {
+			return []ent.Value{*id}
+		}
 	case scheduledpost.EdgeAttempts:
 		ids := make([]ent.Value, 0, len(m.attempts))
 		for id := range m.attempts {
 			ids = append(ids, id)
 		}
 		return ids
+	case scheduledpost.EdgeCampaignPost:
+		if id := m.campaign_post; id != nil {
+			return []ent.Value{*id}
+		}
 	}
 	return nil
 }
 
 // RemovedEdges returns all edge names that were removed in this mutation.
 func (m *ScheduledPostMutation) RemovedEdges() []string {
-	edges := make([]string, 0, 2)
+	edges := make([]string, 0, 7)
 	if m.removedattempts != nil {
 		edges = append(edges, scheduledpost.EdgeAttempts)
 	}
@@ -165457,12 +173168,27 @@ func (m *ScheduledPostMutation) RemovedIDs(name string) []ent.Value {
 
 // ClearedEdges returns all edge names that were cleared in this mutation.
 func (m *ScheduledPostMutation) ClearedEdges() []string {
-	edges := make([]string, 0, 2)
+	edges := make([]string, 0, 7)
 	if m.clearedchannel_connection {
 		edges = append(edges, scheduledpost.EdgeChannelConnection)
 	}
+	if m.clearedsocial_set {
+		edges = append(edges, scheduledpost.EdgeSocialSet)
+	}
+	if m.clearedcontent_draft {
+		edges = append(edges, scheduledpost.EdgeContentDraft)
+	}
+	if m.clearedvariant {
+		edges = append(edges, scheduledpost.EdgeVariant)
+	}
+	if m.clearedasset {
+		edges = append(edges, scheduledpost.EdgeAsset)
+	}
 	if m.clearedattempts {
 		edges = append(edges, scheduledpost.EdgeAttempts)
+	}
+	if m.clearedcampaign_post {
+		edges = append(edges, scheduledpost.EdgeCampaignPost)
 	}
 	return edges
 }
@@ -165473,8 +173199,18 @@ func (m *ScheduledPostMutation) EdgeCleared(name string) bool {
 	switch name {
 	case scheduledpost.EdgeChannelConnection:
 		return m.clearedchannel_connection
+	case scheduledpost.EdgeSocialSet:
+		return m.clearedsocial_set
+	case scheduledpost.EdgeContentDraft:
+		return m.clearedcontent_draft
+	case scheduledpost.EdgeVariant:
+		return m.clearedvariant
+	case scheduledpost.EdgeAsset:
+		return m.clearedasset
 	case scheduledpost.EdgeAttempts:
 		return m.clearedattempts
+	case scheduledpost.EdgeCampaignPost:
+		return m.clearedcampaign_post
 	}
 	return false
 }
@@ -165485,6 +173221,21 @@ func (m *ScheduledPostMutation) ClearEdge(name string) error {
 	switch name {
 	case scheduledpost.EdgeChannelConnection:
 		m.ClearChannelConnection()
+		return nil
+	case scheduledpost.EdgeSocialSet:
+		m.ClearSocialSet()
+		return nil
+	case scheduledpost.EdgeContentDraft:
+		m.ClearContentDraft()
+		return nil
+	case scheduledpost.EdgeVariant:
+		m.ClearVariant()
+		return nil
+	case scheduledpost.EdgeAsset:
+		m.ClearAsset()
+		return nil
+	case scheduledpost.EdgeCampaignPost:
+		m.ClearCampaignPost()
 		return nil
 	}
 	return fmt.Errorf("unknown ScheduledPost unique edge %s", name)
@@ -165497,8 +173248,23 @@ func (m *ScheduledPostMutation) ResetEdge(name string) error {
 	case scheduledpost.EdgeChannelConnection:
 		m.ResetChannelConnection()
 		return nil
+	case scheduledpost.EdgeSocialSet:
+		m.ResetSocialSet()
+		return nil
+	case scheduledpost.EdgeContentDraft:
+		m.ResetContentDraft()
+		return nil
+	case scheduledpost.EdgeVariant:
+		m.ResetVariant()
+		return nil
+	case scheduledpost.EdgeAsset:
+		m.ResetAsset()
+		return nil
 	case scheduledpost.EdgeAttempts:
 		m.ResetAttempts()
+		return nil
+	case scheduledpost.EdgeCampaignPost:
+		m.ResetCampaignPost()
 		return nil
 	}
 	return fmt.Errorf("unknown ScheduledPost edge %s", name)
@@ -166109,19 +173875,21 @@ func (m *ScreenshotCacheMutation) ResetEdge(name string) error {
 // SessionMutation represents an operation that mutates the Session nodes in the graph.
 type SessionMutation struct {
 	config
-	op                     Op
-	typ                    string
-	id                     *string
-	user_id                *string
-	token                  *string
-	expires_at             *time.Time
-	created_at             *time.Time
-	active_organization_id *string
-	updated_at             *time.Time
-	clearedFields          map[string]struct{}
-	done                   bool
-	oldValue               func(context.Context) (*Session, error)
-	predicates             []predicate.Session
+	op                         Op
+	typ                        string
+	id                         *string
+	token                      *string
+	expires_at                 *time.Time
+	created_at                 *time.Time
+	updated_at                 *time.Time
+	clearedFields              map[string]struct{}
+	user                       *string
+	cleareduser                bool
+	active_organization        *string
+	clearedactive_organization bool
+	done                       bool
+	oldValue                   func(context.Context) (*Session, error)
+	predicates                 []predicate.Session
 }
 
 var _ ent.Mutation = (*SessionMutation)(nil)
@@ -166230,12 +173998,12 @@ func (m *SessionMutation) IDs(ctx context.Context) ([]string, error) {
 
 // SetUserID sets the "user_id" field.
 func (m *SessionMutation) SetUserID(s string) {
-	m.user_id = &s
+	m.user = &s
 }
 
 // UserID returns the value of the "user_id" field in the mutation.
 func (m *SessionMutation) UserID() (r string, exists bool) {
-	v := m.user_id
+	v := m.user
 	if v == nil {
 		return
 	}
@@ -166261,7 +174029,7 @@ func (m *SessionMutation) OldUserID(ctx context.Context) (v string, err error) {
 
 // ResetUserID resets all changes to the "user_id" field.
 func (m *SessionMutation) ResetUserID() {
-	m.user_id = nil
+	m.user = nil
 }
 
 // SetToken sets the "token" field.
@@ -166374,12 +174142,12 @@ func (m *SessionMutation) ResetCreatedAt() {
 
 // SetActiveOrganizationID sets the "active_organization_id" field.
 func (m *SessionMutation) SetActiveOrganizationID(s string) {
-	m.active_organization_id = &s
+	m.active_organization = &s
 }
 
 // ActiveOrganizationID returns the value of the "active_organization_id" field in the mutation.
 func (m *SessionMutation) ActiveOrganizationID() (r string, exists bool) {
-	v := m.active_organization_id
+	v := m.active_organization
 	if v == nil {
 		return
 	}
@@ -166405,7 +174173,7 @@ func (m *SessionMutation) OldActiveOrganizationID(ctx context.Context) (v *strin
 
 // ClearActiveOrganizationID clears the value of the "active_organization_id" field.
 func (m *SessionMutation) ClearActiveOrganizationID() {
-	m.active_organization_id = nil
+	m.active_organization = nil
 	m.clearedFields[session.FieldActiveOrganizationID] = struct{}{}
 }
 
@@ -166417,7 +174185,7 @@ func (m *SessionMutation) ActiveOrganizationIDCleared() bool {
 
 // ResetActiveOrganizationID resets all changes to the "active_organization_id" field.
 func (m *SessionMutation) ResetActiveOrganizationID() {
-	m.active_organization_id = nil
+	m.active_organization = nil
 	delete(m.clearedFields, session.FieldActiveOrganizationID)
 }
 
@@ -166457,6 +174225,60 @@ func (m *SessionMutation) ResetUpdatedAt() {
 	m.updated_at = nil
 }
 
+// ClearUser clears the "user" edge to the User entity.
+func (m *SessionMutation) ClearUser() {
+	m.cleareduser = true
+	m.clearedFields[session.FieldUserID] = struct{}{}
+}
+
+// UserCleared reports if the "user" edge to the User entity was cleared.
+func (m *SessionMutation) UserCleared() bool {
+	return m.cleareduser
+}
+
+// UserIDs returns the "user" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// UserID instead. It exists only for internal usage by the builders.
+func (m *SessionMutation) UserIDs() (ids []string) {
+	if id := m.user; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetUser resets all changes to the "user" edge.
+func (m *SessionMutation) ResetUser() {
+	m.user = nil
+	m.cleareduser = false
+}
+
+// ClearActiveOrganization clears the "active_organization" edge to the Organization entity.
+func (m *SessionMutation) ClearActiveOrganization() {
+	m.clearedactive_organization = true
+	m.clearedFields[session.FieldActiveOrganizationID] = struct{}{}
+}
+
+// ActiveOrganizationCleared reports if the "active_organization" edge to the Organization entity was cleared.
+func (m *SessionMutation) ActiveOrganizationCleared() bool {
+	return m.ActiveOrganizationIDCleared() || m.clearedactive_organization
+}
+
+// ActiveOrganizationIDs returns the "active_organization" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// ActiveOrganizationID instead. It exists only for internal usage by the builders.
+func (m *SessionMutation) ActiveOrganizationIDs() (ids []string) {
+	if id := m.active_organization; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetActiveOrganization resets all changes to the "active_organization" edge.
+func (m *SessionMutation) ResetActiveOrganization() {
+	m.active_organization = nil
+	m.clearedactive_organization = false
+}
+
 // Where appends a list predicates to the SessionMutation builder.
 func (m *SessionMutation) Where(ps ...predicate.Session) {
 	m.predicates = append(m.predicates, ps...)
@@ -166492,7 +174314,7 @@ func (m *SessionMutation) Type() string {
 // AddedFields().
 func (m *SessionMutation) Fields() []string {
 	fields := make([]string, 0, 6)
-	if m.user_id != nil {
+	if m.user != nil {
 		fields = append(fields, session.FieldUserID)
 	}
 	if m.token != nil {
@@ -166504,7 +174326,7 @@ func (m *SessionMutation) Fields() []string {
 	if m.created_at != nil {
 		fields = append(fields, session.FieldCreatedAt)
 	}
-	if m.active_organization_id != nil {
+	if m.active_organization != nil {
 		fields = append(fields, session.FieldActiveOrganizationID)
 	}
 	if m.updated_at != nil {
@@ -166684,19 +174506,35 @@ func (m *SessionMutation) ResetField(name string) error {
 
 // AddedEdges returns all edge names that were set/added in this mutation.
 func (m *SessionMutation) AddedEdges() []string {
-	edges := make([]string, 0, 0)
+	edges := make([]string, 0, 2)
+	if m.user != nil {
+		edges = append(edges, session.EdgeUser)
+	}
+	if m.active_organization != nil {
+		edges = append(edges, session.EdgeActiveOrganization)
+	}
 	return edges
 }
 
 // AddedIDs returns all IDs (to other nodes) that were added for the given edge
 // name in this mutation.
 func (m *SessionMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case session.EdgeUser:
+		if id := m.user; id != nil {
+			return []ent.Value{*id}
+		}
+	case session.EdgeActiveOrganization:
+		if id := m.active_organization; id != nil {
+			return []ent.Value{*id}
+		}
+	}
 	return nil
 }
 
 // RemovedEdges returns all edge names that were removed in this mutation.
 func (m *SessionMutation) RemovedEdges() []string {
-	edges := make([]string, 0, 0)
+	edges := make([]string, 0, 2)
 	return edges
 }
 
@@ -166708,25 +174546,53 @@ func (m *SessionMutation) RemovedIDs(name string) []ent.Value {
 
 // ClearedEdges returns all edge names that were cleared in this mutation.
 func (m *SessionMutation) ClearedEdges() []string {
-	edges := make([]string, 0, 0)
+	edges := make([]string, 0, 2)
+	if m.cleareduser {
+		edges = append(edges, session.EdgeUser)
+	}
+	if m.clearedactive_organization {
+		edges = append(edges, session.EdgeActiveOrganization)
+	}
 	return edges
 }
 
 // EdgeCleared returns a boolean which indicates if the edge with the given name
 // was cleared in this mutation.
 func (m *SessionMutation) EdgeCleared(name string) bool {
+	switch name {
+	case session.EdgeUser:
+		return m.cleareduser
+	case session.EdgeActiveOrganization:
+		return m.clearedactive_organization
+	}
 	return false
 }
 
 // ClearEdge clears the value of the edge with the given name. It returns an error
 // if that edge is not defined in the schema.
 func (m *SessionMutation) ClearEdge(name string) error {
+	switch name {
+	case session.EdgeUser:
+		m.ClearUser()
+		return nil
+	case session.EdgeActiveOrganization:
+		m.ClearActiveOrganization()
+		return nil
+	}
 	return fmt.Errorf("unknown Session unique edge %s", name)
 }
 
 // ResetEdge resets all changes to the edge with the given name in this mutation.
 // It returns an error if the edge is not defined in the schema.
 func (m *SessionMutation) ResetEdge(name string) error {
+	switch name {
+	case session.EdgeUser:
+		m.ResetUser()
+		return nil
+	case session.EdgeActiveOrganization:
+		m.ResetActiveOrganization()
+		return nil
+	}
 	return fmt.Errorf("unknown Session edge %s", name)
 }
 
@@ -171659,6 +179525,24 @@ type SocialSetMutation struct {
 	updated_at                        *time.Time
 	deleted_at                        *time.Time
 	clearedFields                     map[string]struct{}
+	channel_connections               map[string]struct{}
+	removedchannel_connections        map[string]struct{}
+	clearedchannel_connections        bool
+	scheduled_posts                   map[string]struct{}
+	removedscheduled_posts            map[string]struct{}
+	clearedscheduled_posts            bool
+	content_drafts                    map[string]struct{}
+	removedcontent_drafts             map[string]struct{}
+	clearedcontent_drafts             bool
+	draft_tags                        map[string]struct{}
+	removeddraft_tags                 map[string]struct{}
+	cleareddraft_tags                 bool
+	draft_finishers                   map[string]struct{}
+	removeddraft_finishers            map[string]struct{}
+	cleareddraft_finishers            bool
+	writing_samples                   map[string]struct{}
+	removedwriting_samples            map[string]struct{}
+	clearedwriting_samples            bool
 	done                              bool
 	oldValue                          func(context.Context) (*SocialSet, error)
 	predicates                        []predicate.SocialSet
@@ -172780,6 +180664,330 @@ func (m *SocialSetMutation) ResetDeletedAt() {
 	delete(m.clearedFields, socialset.FieldDeletedAt)
 }
 
+// AddChannelConnectionIDs adds the "channel_connections" edge to the ChannelConnection entity by ids.
+func (m *SocialSetMutation) AddChannelConnectionIDs(ids ...string) {
+	if m.channel_connections == nil {
+		m.channel_connections = make(map[string]struct{})
+	}
+	for i := range ids {
+		m.channel_connections[ids[i]] = struct{}{}
+	}
+}
+
+// ClearChannelConnections clears the "channel_connections" edge to the ChannelConnection entity.
+func (m *SocialSetMutation) ClearChannelConnections() {
+	m.clearedchannel_connections = true
+}
+
+// ChannelConnectionsCleared reports if the "channel_connections" edge to the ChannelConnection entity was cleared.
+func (m *SocialSetMutation) ChannelConnectionsCleared() bool {
+	return m.clearedchannel_connections
+}
+
+// RemoveChannelConnectionIDs removes the "channel_connections" edge to the ChannelConnection entity by IDs.
+func (m *SocialSetMutation) RemoveChannelConnectionIDs(ids ...string) {
+	if m.removedchannel_connections == nil {
+		m.removedchannel_connections = make(map[string]struct{})
+	}
+	for i := range ids {
+		delete(m.channel_connections, ids[i])
+		m.removedchannel_connections[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedChannelConnections returns the removed IDs of the "channel_connections" edge to the ChannelConnection entity.
+func (m *SocialSetMutation) RemovedChannelConnectionsIDs() (ids []string) {
+	for id := range m.removedchannel_connections {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ChannelConnectionsIDs returns the "channel_connections" edge IDs in the mutation.
+func (m *SocialSetMutation) ChannelConnectionsIDs() (ids []string) {
+	for id := range m.channel_connections {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetChannelConnections resets all changes to the "channel_connections" edge.
+func (m *SocialSetMutation) ResetChannelConnections() {
+	m.channel_connections = nil
+	m.clearedchannel_connections = false
+	m.removedchannel_connections = nil
+}
+
+// AddScheduledPostIDs adds the "scheduled_posts" edge to the ScheduledPost entity by ids.
+func (m *SocialSetMutation) AddScheduledPostIDs(ids ...string) {
+	if m.scheduled_posts == nil {
+		m.scheduled_posts = make(map[string]struct{})
+	}
+	for i := range ids {
+		m.scheduled_posts[ids[i]] = struct{}{}
+	}
+}
+
+// ClearScheduledPosts clears the "scheduled_posts" edge to the ScheduledPost entity.
+func (m *SocialSetMutation) ClearScheduledPosts() {
+	m.clearedscheduled_posts = true
+}
+
+// ScheduledPostsCleared reports if the "scheduled_posts" edge to the ScheduledPost entity was cleared.
+func (m *SocialSetMutation) ScheduledPostsCleared() bool {
+	return m.clearedscheduled_posts
+}
+
+// RemoveScheduledPostIDs removes the "scheduled_posts" edge to the ScheduledPost entity by IDs.
+func (m *SocialSetMutation) RemoveScheduledPostIDs(ids ...string) {
+	if m.removedscheduled_posts == nil {
+		m.removedscheduled_posts = make(map[string]struct{})
+	}
+	for i := range ids {
+		delete(m.scheduled_posts, ids[i])
+		m.removedscheduled_posts[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedScheduledPosts returns the removed IDs of the "scheduled_posts" edge to the ScheduledPost entity.
+func (m *SocialSetMutation) RemovedScheduledPostsIDs() (ids []string) {
+	for id := range m.removedscheduled_posts {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ScheduledPostsIDs returns the "scheduled_posts" edge IDs in the mutation.
+func (m *SocialSetMutation) ScheduledPostsIDs() (ids []string) {
+	for id := range m.scheduled_posts {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetScheduledPosts resets all changes to the "scheduled_posts" edge.
+func (m *SocialSetMutation) ResetScheduledPosts() {
+	m.scheduled_posts = nil
+	m.clearedscheduled_posts = false
+	m.removedscheduled_posts = nil
+}
+
+// AddContentDraftIDs adds the "content_drafts" edge to the ContentDraft entity by ids.
+func (m *SocialSetMutation) AddContentDraftIDs(ids ...string) {
+	if m.content_drafts == nil {
+		m.content_drafts = make(map[string]struct{})
+	}
+	for i := range ids {
+		m.content_drafts[ids[i]] = struct{}{}
+	}
+}
+
+// ClearContentDrafts clears the "content_drafts" edge to the ContentDraft entity.
+func (m *SocialSetMutation) ClearContentDrafts() {
+	m.clearedcontent_drafts = true
+}
+
+// ContentDraftsCleared reports if the "content_drafts" edge to the ContentDraft entity was cleared.
+func (m *SocialSetMutation) ContentDraftsCleared() bool {
+	return m.clearedcontent_drafts
+}
+
+// RemoveContentDraftIDs removes the "content_drafts" edge to the ContentDraft entity by IDs.
+func (m *SocialSetMutation) RemoveContentDraftIDs(ids ...string) {
+	if m.removedcontent_drafts == nil {
+		m.removedcontent_drafts = make(map[string]struct{})
+	}
+	for i := range ids {
+		delete(m.content_drafts, ids[i])
+		m.removedcontent_drafts[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedContentDrafts returns the removed IDs of the "content_drafts" edge to the ContentDraft entity.
+func (m *SocialSetMutation) RemovedContentDraftsIDs() (ids []string) {
+	for id := range m.removedcontent_drafts {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ContentDraftsIDs returns the "content_drafts" edge IDs in the mutation.
+func (m *SocialSetMutation) ContentDraftsIDs() (ids []string) {
+	for id := range m.content_drafts {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetContentDrafts resets all changes to the "content_drafts" edge.
+func (m *SocialSetMutation) ResetContentDrafts() {
+	m.content_drafts = nil
+	m.clearedcontent_drafts = false
+	m.removedcontent_drafts = nil
+}
+
+// AddDraftTagIDs adds the "draft_tags" edge to the ContentDraftTag entity by ids.
+func (m *SocialSetMutation) AddDraftTagIDs(ids ...string) {
+	if m.draft_tags == nil {
+		m.draft_tags = make(map[string]struct{})
+	}
+	for i := range ids {
+		m.draft_tags[ids[i]] = struct{}{}
+	}
+}
+
+// ClearDraftTags clears the "draft_tags" edge to the ContentDraftTag entity.
+func (m *SocialSetMutation) ClearDraftTags() {
+	m.cleareddraft_tags = true
+}
+
+// DraftTagsCleared reports if the "draft_tags" edge to the ContentDraftTag entity was cleared.
+func (m *SocialSetMutation) DraftTagsCleared() bool {
+	return m.cleareddraft_tags
+}
+
+// RemoveDraftTagIDs removes the "draft_tags" edge to the ContentDraftTag entity by IDs.
+func (m *SocialSetMutation) RemoveDraftTagIDs(ids ...string) {
+	if m.removeddraft_tags == nil {
+		m.removeddraft_tags = make(map[string]struct{})
+	}
+	for i := range ids {
+		delete(m.draft_tags, ids[i])
+		m.removeddraft_tags[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedDraftTags returns the removed IDs of the "draft_tags" edge to the ContentDraftTag entity.
+func (m *SocialSetMutation) RemovedDraftTagsIDs() (ids []string) {
+	for id := range m.removeddraft_tags {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// DraftTagsIDs returns the "draft_tags" edge IDs in the mutation.
+func (m *SocialSetMutation) DraftTagsIDs() (ids []string) {
+	for id := range m.draft_tags {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetDraftTags resets all changes to the "draft_tags" edge.
+func (m *SocialSetMutation) ResetDraftTags() {
+	m.draft_tags = nil
+	m.cleareddraft_tags = false
+	m.removeddraft_tags = nil
+}
+
+// AddDraftFinisherIDs adds the "draft_finishers" edge to the ContentDraftFinisher entity by ids.
+func (m *SocialSetMutation) AddDraftFinisherIDs(ids ...string) {
+	if m.draft_finishers == nil {
+		m.draft_finishers = make(map[string]struct{})
+	}
+	for i := range ids {
+		m.draft_finishers[ids[i]] = struct{}{}
+	}
+}
+
+// ClearDraftFinishers clears the "draft_finishers" edge to the ContentDraftFinisher entity.
+func (m *SocialSetMutation) ClearDraftFinishers() {
+	m.cleareddraft_finishers = true
+}
+
+// DraftFinishersCleared reports if the "draft_finishers" edge to the ContentDraftFinisher entity was cleared.
+func (m *SocialSetMutation) DraftFinishersCleared() bool {
+	return m.cleareddraft_finishers
+}
+
+// RemoveDraftFinisherIDs removes the "draft_finishers" edge to the ContentDraftFinisher entity by IDs.
+func (m *SocialSetMutation) RemoveDraftFinisherIDs(ids ...string) {
+	if m.removeddraft_finishers == nil {
+		m.removeddraft_finishers = make(map[string]struct{})
+	}
+	for i := range ids {
+		delete(m.draft_finishers, ids[i])
+		m.removeddraft_finishers[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedDraftFinishers returns the removed IDs of the "draft_finishers" edge to the ContentDraftFinisher entity.
+func (m *SocialSetMutation) RemovedDraftFinishersIDs() (ids []string) {
+	for id := range m.removeddraft_finishers {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// DraftFinishersIDs returns the "draft_finishers" edge IDs in the mutation.
+func (m *SocialSetMutation) DraftFinishersIDs() (ids []string) {
+	for id := range m.draft_finishers {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetDraftFinishers resets all changes to the "draft_finishers" edge.
+func (m *SocialSetMutation) ResetDraftFinishers() {
+	m.draft_finishers = nil
+	m.cleareddraft_finishers = false
+	m.removeddraft_finishers = nil
+}
+
+// AddWritingSampleIDs adds the "writing_samples" edge to the SocialSetWritingSample entity by ids.
+func (m *SocialSetMutation) AddWritingSampleIDs(ids ...string) {
+	if m.writing_samples == nil {
+		m.writing_samples = make(map[string]struct{})
+	}
+	for i := range ids {
+		m.writing_samples[ids[i]] = struct{}{}
+	}
+}
+
+// ClearWritingSamples clears the "writing_samples" edge to the SocialSetWritingSample entity.
+func (m *SocialSetMutation) ClearWritingSamples() {
+	m.clearedwriting_samples = true
+}
+
+// WritingSamplesCleared reports if the "writing_samples" edge to the SocialSetWritingSample entity was cleared.
+func (m *SocialSetMutation) WritingSamplesCleared() bool {
+	return m.clearedwriting_samples
+}
+
+// RemoveWritingSampleIDs removes the "writing_samples" edge to the SocialSetWritingSample entity by IDs.
+func (m *SocialSetMutation) RemoveWritingSampleIDs(ids ...string) {
+	if m.removedwriting_samples == nil {
+		m.removedwriting_samples = make(map[string]struct{})
+	}
+	for i := range ids {
+		delete(m.writing_samples, ids[i])
+		m.removedwriting_samples[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedWritingSamples returns the removed IDs of the "writing_samples" edge to the SocialSetWritingSample entity.
+func (m *SocialSetMutation) RemovedWritingSamplesIDs() (ids []string) {
+	for id := range m.removedwriting_samples {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// WritingSamplesIDs returns the "writing_samples" edge IDs in the mutation.
+func (m *SocialSetMutation) WritingSamplesIDs() (ids []string) {
+	for id := range m.writing_samples {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetWritingSamples resets all changes to the "writing_samples" edge.
+func (m *SocialSetMutation) ResetWritingSamples() {
+	m.writing_samples = nil
+	m.clearedwriting_samples = false
+	m.removedwriting_samples = nil
+}
+
 // Where appends a list predicates to the SocialSetMutation builder.
 func (m *SocialSetMutation) Where(ps ...predicate.SocialSet) {
 	m.predicates = append(m.predicates, ps...)
@@ -173370,49 +181578,215 @@ func (m *SocialSetMutation) ResetField(name string) error {
 
 // AddedEdges returns all edge names that were set/added in this mutation.
 func (m *SocialSetMutation) AddedEdges() []string {
-	edges := make([]string, 0, 0)
+	edges := make([]string, 0, 6)
+	if m.channel_connections != nil {
+		edges = append(edges, socialset.EdgeChannelConnections)
+	}
+	if m.scheduled_posts != nil {
+		edges = append(edges, socialset.EdgeScheduledPosts)
+	}
+	if m.content_drafts != nil {
+		edges = append(edges, socialset.EdgeContentDrafts)
+	}
+	if m.draft_tags != nil {
+		edges = append(edges, socialset.EdgeDraftTags)
+	}
+	if m.draft_finishers != nil {
+		edges = append(edges, socialset.EdgeDraftFinishers)
+	}
+	if m.writing_samples != nil {
+		edges = append(edges, socialset.EdgeWritingSamples)
+	}
 	return edges
 }
 
 // AddedIDs returns all IDs (to other nodes) that were added for the given edge
 // name in this mutation.
 func (m *SocialSetMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case socialset.EdgeChannelConnections:
+		ids := make([]ent.Value, 0, len(m.channel_connections))
+		for id := range m.channel_connections {
+			ids = append(ids, id)
+		}
+		return ids
+	case socialset.EdgeScheduledPosts:
+		ids := make([]ent.Value, 0, len(m.scheduled_posts))
+		for id := range m.scheduled_posts {
+			ids = append(ids, id)
+		}
+		return ids
+	case socialset.EdgeContentDrafts:
+		ids := make([]ent.Value, 0, len(m.content_drafts))
+		for id := range m.content_drafts {
+			ids = append(ids, id)
+		}
+		return ids
+	case socialset.EdgeDraftTags:
+		ids := make([]ent.Value, 0, len(m.draft_tags))
+		for id := range m.draft_tags {
+			ids = append(ids, id)
+		}
+		return ids
+	case socialset.EdgeDraftFinishers:
+		ids := make([]ent.Value, 0, len(m.draft_finishers))
+		for id := range m.draft_finishers {
+			ids = append(ids, id)
+		}
+		return ids
+	case socialset.EdgeWritingSamples:
+		ids := make([]ent.Value, 0, len(m.writing_samples))
+		for id := range m.writing_samples {
+			ids = append(ids, id)
+		}
+		return ids
+	}
 	return nil
 }
 
 // RemovedEdges returns all edge names that were removed in this mutation.
 func (m *SocialSetMutation) RemovedEdges() []string {
-	edges := make([]string, 0, 0)
+	edges := make([]string, 0, 6)
+	if m.removedchannel_connections != nil {
+		edges = append(edges, socialset.EdgeChannelConnections)
+	}
+	if m.removedscheduled_posts != nil {
+		edges = append(edges, socialset.EdgeScheduledPosts)
+	}
+	if m.removedcontent_drafts != nil {
+		edges = append(edges, socialset.EdgeContentDrafts)
+	}
+	if m.removeddraft_tags != nil {
+		edges = append(edges, socialset.EdgeDraftTags)
+	}
+	if m.removeddraft_finishers != nil {
+		edges = append(edges, socialset.EdgeDraftFinishers)
+	}
+	if m.removedwriting_samples != nil {
+		edges = append(edges, socialset.EdgeWritingSamples)
+	}
 	return edges
 }
 
 // RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
 // the given name in this mutation.
 func (m *SocialSetMutation) RemovedIDs(name string) []ent.Value {
+	switch name {
+	case socialset.EdgeChannelConnections:
+		ids := make([]ent.Value, 0, len(m.removedchannel_connections))
+		for id := range m.removedchannel_connections {
+			ids = append(ids, id)
+		}
+		return ids
+	case socialset.EdgeScheduledPosts:
+		ids := make([]ent.Value, 0, len(m.removedscheduled_posts))
+		for id := range m.removedscheduled_posts {
+			ids = append(ids, id)
+		}
+		return ids
+	case socialset.EdgeContentDrafts:
+		ids := make([]ent.Value, 0, len(m.removedcontent_drafts))
+		for id := range m.removedcontent_drafts {
+			ids = append(ids, id)
+		}
+		return ids
+	case socialset.EdgeDraftTags:
+		ids := make([]ent.Value, 0, len(m.removeddraft_tags))
+		for id := range m.removeddraft_tags {
+			ids = append(ids, id)
+		}
+		return ids
+	case socialset.EdgeDraftFinishers:
+		ids := make([]ent.Value, 0, len(m.removeddraft_finishers))
+		for id := range m.removeddraft_finishers {
+			ids = append(ids, id)
+		}
+		return ids
+	case socialset.EdgeWritingSamples:
+		ids := make([]ent.Value, 0, len(m.removedwriting_samples))
+		for id := range m.removedwriting_samples {
+			ids = append(ids, id)
+		}
+		return ids
+	}
 	return nil
 }
 
 // ClearedEdges returns all edge names that were cleared in this mutation.
 func (m *SocialSetMutation) ClearedEdges() []string {
-	edges := make([]string, 0, 0)
+	edges := make([]string, 0, 6)
+	if m.clearedchannel_connections {
+		edges = append(edges, socialset.EdgeChannelConnections)
+	}
+	if m.clearedscheduled_posts {
+		edges = append(edges, socialset.EdgeScheduledPosts)
+	}
+	if m.clearedcontent_drafts {
+		edges = append(edges, socialset.EdgeContentDrafts)
+	}
+	if m.cleareddraft_tags {
+		edges = append(edges, socialset.EdgeDraftTags)
+	}
+	if m.cleareddraft_finishers {
+		edges = append(edges, socialset.EdgeDraftFinishers)
+	}
+	if m.clearedwriting_samples {
+		edges = append(edges, socialset.EdgeWritingSamples)
+	}
 	return edges
 }
 
 // EdgeCleared returns a boolean which indicates if the edge with the given name
 // was cleared in this mutation.
 func (m *SocialSetMutation) EdgeCleared(name string) bool {
+	switch name {
+	case socialset.EdgeChannelConnections:
+		return m.clearedchannel_connections
+	case socialset.EdgeScheduledPosts:
+		return m.clearedscheduled_posts
+	case socialset.EdgeContentDrafts:
+		return m.clearedcontent_drafts
+	case socialset.EdgeDraftTags:
+		return m.cleareddraft_tags
+	case socialset.EdgeDraftFinishers:
+		return m.cleareddraft_finishers
+	case socialset.EdgeWritingSamples:
+		return m.clearedwriting_samples
+	}
 	return false
 }
 
 // ClearEdge clears the value of the edge with the given name. It returns an error
 // if that edge is not defined in the schema.
 func (m *SocialSetMutation) ClearEdge(name string) error {
+	switch name {
+	}
 	return fmt.Errorf("unknown SocialSet unique edge %s", name)
 }
 
 // ResetEdge resets all changes to the edge with the given name in this mutation.
 // It returns an error if the edge is not defined in the schema.
 func (m *SocialSetMutation) ResetEdge(name string) error {
+	switch name {
+	case socialset.EdgeChannelConnections:
+		m.ResetChannelConnections()
+		return nil
+	case socialset.EdgeScheduledPosts:
+		m.ResetScheduledPosts()
+		return nil
+	case socialset.EdgeContentDrafts:
+		m.ResetContentDrafts()
+		return nil
+	case socialset.EdgeDraftTags:
+		m.ResetDraftTags()
+		return nil
+	case socialset.EdgeDraftFinishers:
+		m.ResetDraftFinishers()
+		return nil
+	case socialset.EdgeWritingSamples:
+		m.ResetWritingSamples()
+		return nil
+	}
 	return fmt.Errorf("unknown SocialSet edge %s", name)
 }
 
@@ -173423,13 +181797,14 @@ type SocialSetWritingSampleMutation struct {
 	typ                string
 	id                 *string
 	organization_id    *string
-	social_set_id      *string
 	text               *string
 	source             *socialsetwritingsample.Source
 	source_draft_id    *string
 	created_by_user_id *string
 	created_at         *time.Time
 	clearedFields      map[string]struct{}
+	social_set         *string
+	clearedsocial_set  bool
 	done               bool
 	oldValue           func(context.Context) (*SocialSetWritingSample, error)
 	predicates         []predicate.SocialSetWritingSample
@@ -173577,12 +181952,12 @@ func (m *SocialSetWritingSampleMutation) ResetOrganizationID() {
 
 // SetSocialSetID sets the "social_set_id" field.
 func (m *SocialSetWritingSampleMutation) SetSocialSetID(s string) {
-	m.social_set_id = &s
+	m.social_set = &s
 }
 
 // SocialSetID returns the value of the "social_set_id" field in the mutation.
 func (m *SocialSetWritingSampleMutation) SocialSetID() (r string, exists bool) {
-	v := m.social_set_id
+	v := m.social_set
 	if v == nil {
 		return
 	}
@@ -173608,7 +181983,7 @@ func (m *SocialSetWritingSampleMutation) OldSocialSetID(ctx context.Context) (v 
 
 // ResetSocialSetID resets all changes to the "social_set_id" field.
 func (m *SocialSetWritingSampleMutation) ResetSocialSetID() {
-	m.social_set_id = nil
+	m.social_set = nil
 }
 
 // SetText sets the "text" field.
@@ -173817,6 +182192,33 @@ func (m *SocialSetWritingSampleMutation) ResetCreatedAt() {
 	m.created_at = nil
 }
 
+// ClearSocialSet clears the "social_set" edge to the SocialSet entity.
+func (m *SocialSetWritingSampleMutation) ClearSocialSet() {
+	m.clearedsocial_set = true
+	m.clearedFields[socialsetwritingsample.FieldSocialSetID] = struct{}{}
+}
+
+// SocialSetCleared reports if the "social_set" edge to the SocialSet entity was cleared.
+func (m *SocialSetWritingSampleMutation) SocialSetCleared() bool {
+	return m.clearedsocial_set
+}
+
+// SocialSetIDs returns the "social_set" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// SocialSetID instead. It exists only for internal usage by the builders.
+func (m *SocialSetWritingSampleMutation) SocialSetIDs() (ids []string) {
+	if id := m.social_set; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetSocialSet resets all changes to the "social_set" edge.
+func (m *SocialSetWritingSampleMutation) ResetSocialSet() {
+	m.social_set = nil
+	m.clearedsocial_set = false
+}
+
 // Where appends a list predicates to the SocialSetWritingSampleMutation builder.
 func (m *SocialSetWritingSampleMutation) Where(ps ...predicate.SocialSetWritingSample) {
 	m.predicates = append(m.predicates, ps...)
@@ -173855,7 +182257,7 @@ func (m *SocialSetWritingSampleMutation) Fields() []string {
 	if m.organization_id != nil {
 		fields = append(fields, socialsetwritingsample.FieldOrganizationID)
 	}
-	if m.social_set_id != nil {
+	if m.social_set != nil {
 		fields = append(fields, socialsetwritingsample.FieldSocialSetID)
 	}
 	if m.text != nil {
@@ -174067,19 +182469,28 @@ func (m *SocialSetWritingSampleMutation) ResetField(name string) error {
 
 // AddedEdges returns all edge names that were set/added in this mutation.
 func (m *SocialSetWritingSampleMutation) AddedEdges() []string {
-	edges := make([]string, 0, 0)
+	edges := make([]string, 0, 1)
+	if m.social_set != nil {
+		edges = append(edges, socialsetwritingsample.EdgeSocialSet)
+	}
 	return edges
 }
 
 // AddedIDs returns all IDs (to other nodes) that were added for the given edge
 // name in this mutation.
 func (m *SocialSetWritingSampleMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case socialsetwritingsample.EdgeSocialSet:
+		if id := m.social_set; id != nil {
+			return []ent.Value{*id}
+		}
+	}
 	return nil
 }
 
 // RemovedEdges returns all edge names that were removed in this mutation.
 func (m *SocialSetWritingSampleMutation) RemovedEdges() []string {
-	edges := make([]string, 0, 0)
+	edges := make([]string, 0, 1)
 	return edges
 }
 
@@ -174091,25 +182502,42 @@ func (m *SocialSetWritingSampleMutation) RemovedIDs(name string) []ent.Value {
 
 // ClearedEdges returns all edge names that were cleared in this mutation.
 func (m *SocialSetWritingSampleMutation) ClearedEdges() []string {
-	edges := make([]string, 0, 0)
+	edges := make([]string, 0, 1)
+	if m.clearedsocial_set {
+		edges = append(edges, socialsetwritingsample.EdgeSocialSet)
+	}
 	return edges
 }
 
 // EdgeCleared returns a boolean which indicates if the edge with the given name
 // was cleared in this mutation.
 func (m *SocialSetWritingSampleMutation) EdgeCleared(name string) bool {
+	switch name {
+	case socialsetwritingsample.EdgeSocialSet:
+		return m.clearedsocial_set
+	}
 	return false
 }
 
 // ClearEdge clears the value of the edge with the given name. It returns an error
 // if that edge is not defined in the schema.
 func (m *SocialSetWritingSampleMutation) ClearEdge(name string) error {
+	switch name {
+	case socialsetwritingsample.EdgeSocialSet:
+		m.ClearSocialSet()
+		return nil
+	}
 	return fmt.Errorf("unknown SocialSetWritingSample unique edge %s", name)
 }
 
 // ResetEdge resets all changes to the edge with the given name in this mutation.
 // It returns an error if the edge is not defined in the schema.
 func (m *SocialSetWritingSampleMutation) ResetEdge(name string) error {
+	switch name {
+	case socialsetwritingsample.EdgeSocialSet:
+		m.ResetSocialSet()
+		return nil
+	}
 	return fmt.Errorf("unknown SocialSetWritingSample edge %s", name)
 }
 
@@ -180588,8 +189016,6 @@ type SurfaceCaptureMutation struct {
 	typ                    string
 	id                     *string
 	organization_id        *string
-	surface_id             *string
-	asset_id               *string
 	source                 *surfacecapture.Source
 	source_id              *string
 	captured_at            *time.Time
@@ -180600,6 +189026,10 @@ type SurfaceCaptureMutation struct {
 	addbaseline_diff_ratio *float64
 	baseline_capture_id    *string
 	clearedFields          map[string]struct{}
+	surface                *string
+	clearedsurface         bool
+	asset                  *string
+	clearedasset           bool
 	done                   bool
 	oldValue               func(context.Context) (*SurfaceCapture, error)
 	predicates             []predicate.SurfaceCapture
@@ -180747,12 +189177,12 @@ func (m *SurfaceCaptureMutation) ResetOrganizationID() {
 
 // SetSurfaceID sets the "surface_id" field.
 func (m *SurfaceCaptureMutation) SetSurfaceID(s string) {
-	m.surface_id = &s
+	m.surface = &s
 }
 
 // SurfaceID returns the value of the "surface_id" field in the mutation.
 func (m *SurfaceCaptureMutation) SurfaceID() (r string, exists bool) {
-	v := m.surface_id
+	v := m.surface
 	if v == nil {
 		return
 	}
@@ -180778,17 +189208,17 @@ func (m *SurfaceCaptureMutation) OldSurfaceID(ctx context.Context) (v string, er
 
 // ResetSurfaceID resets all changes to the "surface_id" field.
 func (m *SurfaceCaptureMutation) ResetSurfaceID() {
-	m.surface_id = nil
+	m.surface = nil
 }
 
 // SetAssetID sets the "asset_id" field.
 func (m *SurfaceCaptureMutation) SetAssetID(s string) {
-	m.asset_id = &s
+	m.asset = &s
 }
 
 // AssetID returns the value of the "asset_id" field in the mutation.
 func (m *SurfaceCaptureMutation) AssetID() (r string, exists bool) {
-	v := m.asset_id
+	v := m.asset
 	if v == nil {
 		return
 	}
@@ -180814,7 +189244,7 @@ func (m *SurfaceCaptureMutation) OldAssetID(ctx context.Context) (v string, err 
 
 // ResetAssetID resets all changes to the "asset_id" field.
 func (m *SurfaceCaptureMutation) ResetAssetID() {
-	m.asset_id = nil
+	m.asset = nil
 }
 
 // SetSource sets the "source" field.
@@ -181204,6 +189634,60 @@ func (m *SurfaceCaptureMutation) ResetBaselineCaptureID() {
 	delete(m.clearedFields, surfacecapture.FieldBaselineCaptureID)
 }
 
+// ClearSurface clears the "surface" edge to the ProductSurface entity.
+func (m *SurfaceCaptureMutation) ClearSurface() {
+	m.clearedsurface = true
+	m.clearedFields[surfacecapture.FieldSurfaceID] = struct{}{}
+}
+
+// SurfaceCleared reports if the "surface" edge to the ProductSurface entity was cleared.
+func (m *SurfaceCaptureMutation) SurfaceCleared() bool {
+	return m.clearedsurface
+}
+
+// SurfaceIDs returns the "surface" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// SurfaceID instead. It exists only for internal usage by the builders.
+func (m *SurfaceCaptureMutation) SurfaceIDs() (ids []string) {
+	if id := m.surface; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetSurface resets all changes to the "surface" edge.
+func (m *SurfaceCaptureMutation) ResetSurface() {
+	m.surface = nil
+	m.clearedsurface = false
+}
+
+// ClearAsset clears the "asset" edge to the Asset entity.
+func (m *SurfaceCaptureMutation) ClearAsset() {
+	m.clearedasset = true
+	m.clearedFields[surfacecapture.FieldAssetID] = struct{}{}
+}
+
+// AssetCleared reports if the "asset" edge to the Asset entity was cleared.
+func (m *SurfaceCaptureMutation) AssetCleared() bool {
+	return m.clearedasset
+}
+
+// AssetIDs returns the "asset" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// AssetID instead. It exists only for internal usage by the builders.
+func (m *SurfaceCaptureMutation) AssetIDs() (ids []string) {
+	if id := m.asset; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetAsset resets all changes to the "asset" edge.
+func (m *SurfaceCaptureMutation) ResetAsset() {
+	m.asset = nil
+	m.clearedasset = false
+}
+
 // Where appends a list predicates to the SurfaceCaptureMutation builder.
 func (m *SurfaceCaptureMutation) Where(ps ...predicate.SurfaceCapture) {
 	m.predicates = append(m.predicates, ps...)
@@ -181242,10 +189726,10 @@ func (m *SurfaceCaptureMutation) Fields() []string {
 	if m.organization_id != nil {
 		fields = append(fields, surfacecapture.FieldOrganizationID)
 	}
-	if m.surface_id != nil {
+	if m.surface != nil {
 		fields = append(fields, surfacecapture.FieldSurfaceID)
 	}
-	if m.asset_id != nil {
+	if m.asset != nil {
 		fields = append(fields, surfacecapture.FieldAssetID)
 	}
 	if m.source != nil {
@@ -181561,19 +190045,35 @@ func (m *SurfaceCaptureMutation) ResetField(name string) error {
 
 // AddedEdges returns all edge names that were set/added in this mutation.
 func (m *SurfaceCaptureMutation) AddedEdges() []string {
-	edges := make([]string, 0, 0)
+	edges := make([]string, 0, 2)
+	if m.surface != nil {
+		edges = append(edges, surfacecapture.EdgeSurface)
+	}
+	if m.asset != nil {
+		edges = append(edges, surfacecapture.EdgeAsset)
+	}
 	return edges
 }
 
 // AddedIDs returns all IDs (to other nodes) that were added for the given edge
 // name in this mutation.
 func (m *SurfaceCaptureMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case surfacecapture.EdgeSurface:
+		if id := m.surface; id != nil {
+			return []ent.Value{*id}
+		}
+	case surfacecapture.EdgeAsset:
+		if id := m.asset; id != nil {
+			return []ent.Value{*id}
+		}
+	}
 	return nil
 }
 
 // RemovedEdges returns all edge names that were removed in this mutation.
 func (m *SurfaceCaptureMutation) RemovedEdges() []string {
-	edges := make([]string, 0, 0)
+	edges := make([]string, 0, 2)
 	return edges
 }
 
@@ -181585,25 +190085,53 @@ func (m *SurfaceCaptureMutation) RemovedIDs(name string) []ent.Value {
 
 // ClearedEdges returns all edge names that were cleared in this mutation.
 func (m *SurfaceCaptureMutation) ClearedEdges() []string {
-	edges := make([]string, 0, 0)
+	edges := make([]string, 0, 2)
+	if m.clearedsurface {
+		edges = append(edges, surfacecapture.EdgeSurface)
+	}
+	if m.clearedasset {
+		edges = append(edges, surfacecapture.EdgeAsset)
+	}
 	return edges
 }
 
 // EdgeCleared returns a boolean which indicates if the edge with the given name
 // was cleared in this mutation.
 func (m *SurfaceCaptureMutation) EdgeCleared(name string) bool {
+	switch name {
+	case surfacecapture.EdgeSurface:
+		return m.clearedsurface
+	case surfacecapture.EdgeAsset:
+		return m.clearedasset
+	}
 	return false
 }
 
 // ClearEdge clears the value of the edge with the given name. It returns an error
 // if that edge is not defined in the schema.
 func (m *SurfaceCaptureMutation) ClearEdge(name string) error {
+	switch name {
+	case surfacecapture.EdgeSurface:
+		m.ClearSurface()
+		return nil
+	case surfacecapture.EdgeAsset:
+		m.ClearAsset()
+		return nil
+	}
 	return fmt.Errorf("unknown SurfaceCapture unique edge %s", name)
 }
 
 // ResetEdge resets all changes to the edge with the given name in this mutation.
 // It returns an error if the edge is not defined in the schema.
 func (m *SurfaceCaptureMutation) ResetEdge(name string) error {
+	switch name {
+	case surfacecapture.EdgeSurface:
+		m.ResetSurface()
+		return nil
+	case surfacecapture.EdgeAsset:
+		m.ResetAsset()
+		return nil
+	}
 	return fmt.Errorf("unknown SurfaceCapture edge %s", name)
 }
 
@@ -182542,22 +191070,31 @@ func (m *SwipeItemMutation) ResetEdge(name string) error {
 // UserMutation represents an operation that mutates the User nodes in the graph.
 type UserMutation struct {
 	config
-	op                 Op
-	typ                string
-	id                 *string
-	name               *string
-	email              *string
-	image              *string
-	email_verified     *bool
-	two_factor_enabled *bool
-	banned             *bool
-	ban_expires        *time.Time
-	created_at         *time.Time
-	updated_at         *time.Time
-	clearedFields      map[string]struct{}
-	done               bool
-	oldValue           func(context.Context) (*User, error)
-	predicates         []predicate.User
+	op                      Op
+	typ                     string
+	id                      *string
+	name                    *string
+	email                   *string
+	image                   *string
+	email_verified          *bool
+	two_factor_enabled      *bool
+	banned                  *bool
+	ban_expires             *time.Time
+	created_at              *time.Time
+	updated_at              *time.Time
+	clearedFields           map[string]struct{}
+	memberships             map[string]struct{}
+	removedmemberships      map[string]struct{}
+	clearedmemberships      bool
+	sessions                map[string]struct{}
+	removedsessions         map[string]struct{}
+	clearedsessions         bool
+	sent_invitations        map[string]struct{}
+	removedsent_invitations map[string]struct{}
+	clearedsent_invitations bool
+	done                    bool
+	oldValue                func(context.Context) (*User, error)
+	predicates              []predicate.User
 }
 
 var _ ent.Mutation = (*UserMutation)(nil)
@@ -183040,6 +191577,168 @@ func (m *UserMutation) ResetUpdatedAt() {
 	m.updated_at = nil
 }
 
+// AddMembershipIDs adds the "memberships" edge to the Member entity by ids.
+func (m *UserMutation) AddMembershipIDs(ids ...string) {
+	if m.memberships == nil {
+		m.memberships = make(map[string]struct{})
+	}
+	for i := range ids {
+		m.memberships[ids[i]] = struct{}{}
+	}
+}
+
+// ClearMemberships clears the "memberships" edge to the Member entity.
+func (m *UserMutation) ClearMemberships() {
+	m.clearedmemberships = true
+}
+
+// MembershipsCleared reports if the "memberships" edge to the Member entity was cleared.
+func (m *UserMutation) MembershipsCleared() bool {
+	return m.clearedmemberships
+}
+
+// RemoveMembershipIDs removes the "memberships" edge to the Member entity by IDs.
+func (m *UserMutation) RemoveMembershipIDs(ids ...string) {
+	if m.removedmemberships == nil {
+		m.removedmemberships = make(map[string]struct{})
+	}
+	for i := range ids {
+		delete(m.memberships, ids[i])
+		m.removedmemberships[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedMemberships returns the removed IDs of the "memberships" edge to the Member entity.
+func (m *UserMutation) RemovedMembershipsIDs() (ids []string) {
+	for id := range m.removedmemberships {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// MembershipsIDs returns the "memberships" edge IDs in the mutation.
+func (m *UserMutation) MembershipsIDs() (ids []string) {
+	for id := range m.memberships {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetMemberships resets all changes to the "memberships" edge.
+func (m *UserMutation) ResetMemberships() {
+	m.memberships = nil
+	m.clearedmemberships = false
+	m.removedmemberships = nil
+}
+
+// AddSessionIDs adds the "sessions" edge to the Session entity by ids.
+func (m *UserMutation) AddSessionIDs(ids ...string) {
+	if m.sessions == nil {
+		m.sessions = make(map[string]struct{})
+	}
+	for i := range ids {
+		m.sessions[ids[i]] = struct{}{}
+	}
+}
+
+// ClearSessions clears the "sessions" edge to the Session entity.
+func (m *UserMutation) ClearSessions() {
+	m.clearedsessions = true
+}
+
+// SessionsCleared reports if the "sessions" edge to the Session entity was cleared.
+func (m *UserMutation) SessionsCleared() bool {
+	return m.clearedsessions
+}
+
+// RemoveSessionIDs removes the "sessions" edge to the Session entity by IDs.
+func (m *UserMutation) RemoveSessionIDs(ids ...string) {
+	if m.removedsessions == nil {
+		m.removedsessions = make(map[string]struct{})
+	}
+	for i := range ids {
+		delete(m.sessions, ids[i])
+		m.removedsessions[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedSessions returns the removed IDs of the "sessions" edge to the Session entity.
+func (m *UserMutation) RemovedSessionsIDs() (ids []string) {
+	for id := range m.removedsessions {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// SessionsIDs returns the "sessions" edge IDs in the mutation.
+func (m *UserMutation) SessionsIDs() (ids []string) {
+	for id := range m.sessions {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetSessions resets all changes to the "sessions" edge.
+func (m *UserMutation) ResetSessions() {
+	m.sessions = nil
+	m.clearedsessions = false
+	m.removedsessions = nil
+}
+
+// AddSentInvitationIDs adds the "sent_invitations" edge to the Invitation entity by ids.
+func (m *UserMutation) AddSentInvitationIDs(ids ...string) {
+	if m.sent_invitations == nil {
+		m.sent_invitations = make(map[string]struct{})
+	}
+	for i := range ids {
+		m.sent_invitations[ids[i]] = struct{}{}
+	}
+}
+
+// ClearSentInvitations clears the "sent_invitations" edge to the Invitation entity.
+func (m *UserMutation) ClearSentInvitations() {
+	m.clearedsent_invitations = true
+}
+
+// SentInvitationsCleared reports if the "sent_invitations" edge to the Invitation entity was cleared.
+func (m *UserMutation) SentInvitationsCleared() bool {
+	return m.clearedsent_invitations
+}
+
+// RemoveSentInvitationIDs removes the "sent_invitations" edge to the Invitation entity by IDs.
+func (m *UserMutation) RemoveSentInvitationIDs(ids ...string) {
+	if m.removedsent_invitations == nil {
+		m.removedsent_invitations = make(map[string]struct{})
+	}
+	for i := range ids {
+		delete(m.sent_invitations, ids[i])
+		m.removedsent_invitations[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedSentInvitations returns the removed IDs of the "sent_invitations" edge to the Invitation entity.
+func (m *UserMutation) RemovedSentInvitationsIDs() (ids []string) {
+	for id := range m.removedsent_invitations {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// SentInvitationsIDs returns the "sent_invitations" edge IDs in the mutation.
+func (m *UserMutation) SentInvitationsIDs() (ids []string) {
+	for id := range m.sent_invitations {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetSentInvitations resets all changes to the "sent_invitations" edge.
+func (m *UserMutation) ResetSentInvitations() {
+	m.sent_invitations = nil
+	m.clearedsent_invitations = false
+	m.removedsent_invitations = nil
+}
+
 // Where appends a list predicates to the UserMutation builder.
 func (m *UserMutation) Where(ps ...predicate.User) {
 	m.predicates = append(m.predicates, ps...)
@@ -183336,49 +192035,137 @@ func (m *UserMutation) ResetField(name string) error {
 
 // AddedEdges returns all edge names that were set/added in this mutation.
 func (m *UserMutation) AddedEdges() []string {
-	edges := make([]string, 0, 0)
+	edges := make([]string, 0, 3)
+	if m.memberships != nil {
+		edges = append(edges, user.EdgeMemberships)
+	}
+	if m.sessions != nil {
+		edges = append(edges, user.EdgeSessions)
+	}
+	if m.sent_invitations != nil {
+		edges = append(edges, user.EdgeSentInvitations)
+	}
 	return edges
 }
 
 // AddedIDs returns all IDs (to other nodes) that were added for the given edge
 // name in this mutation.
 func (m *UserMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case user.EdgeMemberships:
+		ids := make([]ent.Value, 0, len(m.memberships))
+		for id := range m.memberships {
+			ids = append(ids, id)
+		}
+		return ids
+	case user.EdgeSessions:
+		ids := make([]ent.Value, 0, len(m.sessions))
+		for id := range m.sessions {
+			ids = append(ids, id)
+		}
+		return ids
+	case user.EdgeSentInvitations:
+		ids := make([]ent.Value, 0, len(m.sent_invitations))
+		for id := range m.sent_invitations {
+			ids = append(ids, id)
+		}
+		return ids
+	}
 	return nil
 }
 
 // RemovedEdges returns all edge names that were removed in this mutation.
 func (m *UserMutation) RemovedEdges() []string {
-	edges := make([]string, 0, 0)
+	edges := make([]string, 0, 3)
+	if m.removedmemberships != nil {
+		edges = append(edges, user.EdgeMemberships)
+	}
+	if m.removedsessions != nil {
+		edges = append(edges, user.EdgeSessions)
+	}
+	if m.removedsent_invitations != nil {
+		edges = append(edges, user.EdgeSentInvitations)
+	}
 	return edges
 }
 
 // RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
 // the given name in this mutation.
 func (m *UserMutation) RemovedIDs(name string) []ent.Value {
+	switch name {
+	case user.EdgeMemberships:
+		ids := make([]ent.Value, 0, len(m.removedmemberships))
+		for id := range m.removedmemberships {
+			ids = append(ids, id)
+		}
+		return ids
+	case user.EdgeSessions:
+		ids := make([]ent.Value, 0, len(m.removedsessions))
+		for id := range m.removedsessions {
+			ids = append(ids, id)
+		}
+		return ids
+	case user.EdgeSentInvitations:
+		ids := make([]ent.Value, 0, len(m.removedsent_invitations))
+		for id := range m.removedsent_invitations {
+			ids = append(ids, id)
+		}
+		return ids
+	}
 	return nil
 }
 
 // ClearedEdges returns all edge names that were cleared in this mutation.
 func (m *UserMutation) ClearedEdges() []string {
-	edges := make([]string, 0, 0)
+	edges := make([]string, 0, 3)
+	if m.clearedmemberships {
+		edges = append(edges, user.EdgeMemberships)
+	}
+	if m.clearedsessions {
+		edges = append(edges, user.EdgeSessions)
+	}
+	if m.clearedsent_invitations {
+		edges = append(edges, user.EdgeSentInvitations)
+	}
 	return edges
 }
 
 // EdgeCleared returns a boolean which indicates if the edge with the given name
 // was cleared in this mutation.
 func (m *UserMutation) EdgeCleared(name string) bool {
+	switch name {
+	case user.EdgeMemberships:
+		return m.clearedmemberships
+	case user.EdgeSessions:
+		return m.clearedsessions
+	case user.EdgeSentInvitations:
+		return m.clearedsent_invitations
+	}
 	return false
 }
 
 // ClearEdge clears the value of the edge with the given name. It returns an error
 // if that edge is not defined in the schema.
 func (m *UserMutation) ClearEdge(name string) error {
+	switch name {
+	}
 	return fmt.Errorf("unknown User unique edge %s", name)
 }
 
 // ResetEdge resets all changes to the edge with the given name in this mutation.
 // It returns an error if the edge is not defined in the schema.
 func (m *UserMutation) ResetEdge(name string) error {
+	switch name {
+	case user.EdgeMemberships:
+		m.ResetMemberships()
+		return nil
+	case user.EdgeSessions:
+		m.ResetSessions()
+		return nil
+	case user.EdgeSentInvitations:
+		m.ResetSentInvitations()
+		return nil
+	}
 	return fmt.Errorf("unknown User edge %s", name)
 }
 
@@ -186430,7 +195217,6 @@ type VoiceAudioRunMutation struct {
 	typ                   string
 	id                    *string
 	organization_id       *string
-	note_id               *string
 	run_index             *int
 	addrun_index          *int
 	start_offset_ms       *int
@@ -186452,6 +195238,8 @@ type VoiceAudioRunMutation struct {
 	created_at            *time.Time
 	updated_at            *time.Time
 	clearedFields         map[string]struct{}
+	note                  *string
+	clearednote           bool
 	done                  bool
 	oldValue              func(context.Context) (*VoiceAudioRun, error)
 	predicates            []predicate.VoiceAudioRun
@@ -186599,12 +195387,12 @@ func (m *VoiceAudioRunMutation) ResetOrganizationID() {
 
 // SetNoteID sets the "note_id" field.
 func (m *VoiceAudioRunMutation) SetNoteID(s string) {
-	m.note_id = &s
+	m.note = &s
 }
 
 // NoteID returns the value of the "note_id" field in the mutation.
 func (m *VoiceAudioRunMutation) NoteID() (r string, exists bool) {
-	v := m.note_id
+	v := m.note
 	if v == nil {
 		return
 	}
@@ -186630,7 +195418,7 @@ func (m *VoiceAudioRunMutation) OldNoteID(ctx context.Context) (v string, err er
 
 // ResetNoteID resets all changes to the "note_id" field.
 func (m *VoiceAudioRunMutation) ResetNoteID() {
-	m.note_id = nil
+	m.note = nil
 }
 
 // SetRunIndex sets the "run_index" field.
@@ -187325,6 +196113,33 @@ func (m *VoiceAudioRunMutation) ResetUpdatedAt() {
 	m.updated_at = nil
 }
 
+// ClearNote clears the "note" edge to the VoiceNote entity.
+func (m *VoiceAudioRunMutation) ClearNote() {
+	m.clearednote = true
+	m.clearedFields[voiceaudiorun.FieldNoteID] = struct{}{}
+}
+
+// NoteCleared reports if the "note" edge to the VoiceNote entity was cleared.
+func (m *VoiceAudioRunMutation) NoteCleared() bool {
+	return m.clearednote
+}
+
+// NoteIDs returns the "note" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// NoteID instead. It exists only for internal usage by the builders.
+func (m *VoiceAudioRunMutation) NoteIDs() (ids []string) {
+	if id := m.note; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetNote resets all changes to the "note" edge.
+func (m *VoiceAudioRunMutation) ResetNote() {
+	m.note = nil
+	m.clearednote = false
+}
+
 // Where appends a list predicates to the VoiceAudioRunMutation builder.
 func (m *VoiceAudioRunMutation) Where(ps ...predicate.VoiceAudioRun) {
 	m.predicates = append(m.predicates, ps...)
@@ -187363,7 +196178,7 @@ func (m *VoiceAudioRunMutation) Fields() []string {
 	if m.organization_id != nil {
 		fields = append(fields, voiceaudiorun.FieldOrganizationID)
 	}
-	if m.note_id != nil {
+	if m.note != nil {
 		fields = append(fields, voiceaudiorun.FieldNoteID)
 	}
 	if m.run_index != nil {
@@ -187821,19 +196636,28 @@ func (m *VoiceAudioRunMutation) ResetField(name string) error {
 
 // AddedEdges returns all edge names that were set/added in this mutation.
 func (m *VoiceAudioRunMutation) AddedEdges() []string {
-	edges := make([]string, 0, 0)
+	edges := make([]string, 0, 1)
+	if m.note != nil {
+		edges = append(edges, voiceaudiorun.EdgeNote)
+	}
 	return edges
 }
 
 // AddedIDs returns all IDs (to other nodes) that were added for the given edge
 // name in this mutation.
 func (m *VoiceAudioRunMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case voiceaudiorun.EdgeNote:
+		if id := m.note; id != nil {
+			return []ent.Value{*id}
+		}
+	}
 	return nil
 }
 
 // RemovedEdges returns all edge names that were removed in this mutation.
 func (m *VoiceAudioRunMutation) RemovedEdges() []string {
-	edges := make([]string, 0, 0)
+	edges := make([]string, 0, 1)
 	return edges
 }
 
@@ -187845,25 +196669,42 @@ func (m *VoiceAudioRunMutation) RemovedIDs(name string) []ent.Value {
 
 // ClearedEdges returns all edge names that were cleared in this mutation.
 func (m *VoiceAudioRunMutation) ClearedEdges() []string {
-	edges := make([]string, 0, 0)
+	edges := make([]string, 0, 1)
+	if m.clearednote {
+		edges = append(edges, voiceaudiorun.EdgeNote)
+	}
 	return edges
 }
 
 // EdgeCleared returns a boolean which indicates if the edge with the given name
 // was cleared in this mutation.
 func (m *VoiceAudioRunMutation) EdgeCleared(name string) bool {
+	switch name {
+	case voiceaudiorun.EdgeNote:
+		return m.clearednote
+	}
 	return false
 }
 
 // ClearEdge clears the value of the edge with the given name. It returns an error
 // if that edge is not defined in the schema.
 func (m *VoiceAudioRunMutation) ClearEdge(name string) error {
+	switch name {
+	case voiceaudiorun.EdgeNote:
+		m.ClearNote()
+		return nil
+	}
 	return fmt.Errorf("unknown VoiceAudioRun unique edge %s", name)
 }
 
 // ResetEdge resets all changes to the edge with the given name in this mutation.
 // It returns an error if the edge is not defined in the schema.
 func (m *VoiceAudioRunMutation) ResetEdge(name string) error {
+	switch name {
+	case voiceaudiorun.EdgeNote:
+		m.ResetNote()
+		return nil
+	}
 	return fmt.Errorf("unknown VoiceAudioRun edge %s", name)
 }
 
@@ -190386,32 +199227,39 @@ func (m *VoiceMemberSettingsMutation) ResetEdge(name string) error {
 // VoiceNoteMutation represents an operation that mutates the VoiceNote nodes in the graph.
 type VoiceNoteMutation struct {
 	config
-	op                             Op
-	typ                            string
-	id                             *string
-	organization_id                *string
-	owner_user_id                  *string
-	client_note_id                 *string
-	title                          *string
-	project_id                     *string
-	recorded_at                    *time.Time
-	recorded_time_zone             *string
-	received_at                    *time.Time
-	locale                         *string
-	duration_ms                    *int
-	addduration_ms                 *int
-	audio_upload_consent           *bool
-	revision                       *int
-	addrevision                    *int
-	current_transcript_revision_id *string
-	deleted_at                     *time.Time
-	owner_removed_at               *time.Time
-	created_at                     *time.Time
-	updated_at                     *time.Time
-	clearedFields                  map[string]struct{}
-	done                           bool
-	oldValue                       func(context.Context) (*VoiceNote, error)
-	predicates                     []predicate.VoiceNote
+	op                                 Op
+	typ                                string
+	id                                 *string
+	organization_id                    *string
+	owner_user_id                      *string
+	client_note_id                     *string
+	title                              *string
+	project_id                         *string
+	recorded_at                        *time.Time
+	recorded_time_zone                 *string
+	received_at                        *time.Time
+	locale                             *string
+	duration_ms                        *int
+	addduration_ms                     *int
+	audio_upload_consent               *bool
+	revision                           *int
+	addrevision                        *int
+	deleted_at                         *time.Time
+	owner_removed_at                   *time.Time
+	created_at                         *time.Time
+	updated_at                         *time.Time
+	clearedFields                      map[string]struct{}
+	transcript_revisions               map[string]struct{}
+	removedtranscript_revisions        map[string]struct{}
+	clearedtranscript_revisions        bool
+	current_transcript_revision        *string
+	clearedcurrent_transcript_revision bool
+	audio_runs                         map[string]struct{}
+	removedaudio_runs                  map[string]struct{}
+	clearedaudio_runs                  bool
+	done                               bool
+	oldValue                           func(context.Context) (*VoiceNote, error)
+	predicates                         []predicate.VoiceNote
 }
 
 var _ ent.Mutation = (*VoiceNoteMutation)(nil)
@@ -191032,12 +199880,12 @@ func (m *VoiceNoteMutation) ResetRevision() {
 
 // SetCurrentTranscriptRevisionID sets the "current_transcript_revision_id" field.
 func (m *VoiceNoteMutation) SetCurrentTranscriptRevisionID(s string) {
-	m.current_transcript_revision_id = &s
+	m.current_transcript_revision = &s
 }
 
 // CurrentTranscriptRevisionID returns the value of the "current_transcript_revision_id" field in the mutation.
 func (m *VoiceNoteMutation) CurrentTranscriptRevisionID() (r string, exists bool) {
-	v := m.current_transcript_revision_id
+	v := m.current_transcript_revision
 	if v == nil {
 		return
 	}
@@ -191063,7 +199911,7 @@ func (m *VoiceNoteMutation) OldCurrentTranscriptRevisionID(ctx context.Context) 
 
 // ClearCurrentTranscriptRevisionID clears the value of the "current_transcript_revision_id" field.
 func (m *VoiceNoteMutation) ClearCurrentTranscriptRevisionID() {
-	m.current_transcript_revision_id = nil
+	m.current_transcript_revision = nil
 	m.clearedFields[voicenote.FieldCurrentTranscriptRevisionID] = struct{}{}
 }
 
@@ -191075,7 +199923,7 @@ func (m *VoiceNoteMutation) CurrentTranscriptRevisionIDCleared() bool {
 
 // ResetCurrentTranscriptRevisionID resets all changes to the "current_transcript_revision_id" field.
 func (m *VoiceNoteMutation) ResetCurrentTranscriptRevisionID() {
-	m.current_transcript_revision_id = nil
+	m.current_transcript_revision = nil
 	delete(m.clearedFields, voicenote.FieldCurrentTranscriptRevisionID)
 }
 
@@ -191249,6 +200097,141 @@ func (m *VoiceNoteMutation) ResetUpdatedAt() {
 	m.updated_at = nil
 }
 
+// AddTranscriptRevisionIDs adds the "transcript_revisions" edge to the VoiceTranscriptRevision entity by ids.
+func (m *VoiceNoteMutation) AddTranscriptRevisionIDs(ids ...string) {
+	if m.transcript_revisions == nil {
+		m.transcript_revisions = make(map[string]struct{})
+	}
+	for i := range ids {
+		m.transcript_revisions[ids[i]] = struct{}{}
+	}
+}
+
+// ClearTranscriptRevisions clears the "transcript_revisions" edge to the VoiceTranscriptRevision entity.
+func (m *VoiceNoteMutation) ClearTranscriptRevisions() {
+	m.clearedtranscript_revisions = true
+}
+
+// TranscriptRevisionsCleared reports if the "transcript_revisions" edge to the VoiceTranscriptRevision entity was cleared.
+func (m *VoiceNoteMutation) TranscriptRevisionsCleared() bool {
+	return m.clearedtranscript_revisions
+}
+
+// RemoveTranscriptRevisionIDs removes the "transcript_revisions" edge to the VoiceTranscriptRevision entity by IDs.
+func (m *VoiceNoteMutation) RemoveTranscriptRevisionIDs(ids ...string) {
+	if m.removedtranscript_revisions == nil {
+		m.removedtranscript_revisions = make(map[string]struct{})
+	}
+	for i := range ids {
+		delete(m.transcript_revisions, ids[i])
+		m.removedtranscript_revisions[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedTranscriptRevisions returns the removed IDs of the "transcript_revisions" edge to the VoiceTranscriptRevision entity.
+func (m *VoiceNoteMutation) RemovedTranscriptRevisionsIDs() (ids []string) {
+	for id := range m.removedtranscript_revisions {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// TranscriptRevisionsIDs returns the "transcript_revisions" edge IDs in the mutation.
+func (m *VoiceNoteMutation) TranscriptRevisionsIDs() (ids []string) {
+	for id := range m.transcript_revisions {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetTranscriptRevisions resets all changes to the "transcript_revisions" edge.
+func (m *VoiceNoteMutation) ResetTranscriptRevisions() {
+	m.transcript_revisions = nil
+	m.clearedtranscript_revisions = false
+	m.removedtranscript_revisions = nil
+}
+
+// ClearCurrentTranscriptRevision clears the "current_transcript_revision" edge to the VoiceTranscriptRevision entity.
+func (m *VoiceNoteMutation) ClearCurrentTranscriptRevision() {
+	m.clearedcurrent_transcript_revision = true
+	m.clearedFields[voicenote.FieldCurrentTranscriptRevisionID] = struct{}{}
+}
+
+// CurrentTranscriptRevisionCleared reports if the "current_transcript_revision" edge to the VoiceTranscriptRevision entity was cleared.
+func (m *VoiceNoteMutation) CurrentTranscriptRevisionCleared() bool {
+	return m.CurrentTranscriptRevisionIDCleared() || m.clearedcurrent_transcript_revision
+}
+
+// CurrentTranscriptRevisionIDs returns the "current_transcript_revision" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// CurrentTranscriptRevisionID instead. It exists only for internal usage by the builders.
+func (m *VoiceNoteMutation) CurrentTranscriptRevisionIDs() (ids []string) {
+	if id := m.current_transcript_revision; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetCurrentTranscriptRevision resets all changes to the "current_transcript_revision" edge.
+func (m *VoiceNoteMutation) ResetCurrentTranscriptRevision() {
+	m.current_transcript_revision = nil
+	m.clearedcurrent_transcript_revision = false
+}
+
+// AddAudioRunIDs adds the "audio_runs" edge to the VoiceAudioRun entity by ids.
+func (m *VoiceNoteMutation) AddAudioRunIDs(ids ...string) {
+	if m.audio_runs == nil {
+		m.audio_runs = make(map[string]struct{})
+	}
+	for i := range ids {
+		m.audio_runs[ids[i]] = struct{}{}
+	}
+}
+
+// ClearAudioRuns clears the "audio_runs" edge to the VoiceAudioRun entity.
+func (m *VoiceNoteMutation) ClearAudioRuns() {
+	m.clearedaudio_runs = true
+}
+
+// AudioRunsCleared reports if the "audio_runs" edge to the VoiceAudioRun entity was cleared.
+func (m *VoiceNoteMutation) AudioRunsCleared() bool {
+	return m.clearedaudio_runs
+}
+
+// RemoveAudioRunIDs removes the "audio_runs" edge to the VoiceAudioRun entity by IDs.
+func (m *VoiceNoteMutation) RemoveAudioRunIDs(ids ...string) {
+	if m.removedaudio_runs == nil {
+		m.removedaudio_runs = make(map[string]struct{})
+	}
+	for i := range ids {
+		delete(m.audio_runs, ids[i])
+		m.removedaudio_runs[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedAudioRuns returns the removed IDs of the "audio_runs" edge to the VoiceAudioRun entity.
+func (m *VoiceNoteMutation) RemovedAudioRunsIDs() (ids []string) {
+	for id := range m.removedaudio_runs {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// AudioRunsIDs returns the "audio_runs" edge IDs in the mutation.
+func (m *VoiceNoteMutation) AudioRunsIDs() (ids []string) {
+	for id := range m.audio_runs {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetAudioRuns resets all changes to the "audio_runs" edge.
+func (m *VoiceNoteMutation) ResetAudioRuns() {
+	m.audio_runs = nil
+	m.clearedaudio_runs = false
+	m.removedaudio_runs = nil
+}
+
 // Where appends a list predicates to the VoiceNoteMutation builder.
 func (m *VoiceNoteMutation) Where(ps ...predicate.VoiceNote) {
 	m.predicates = append(m.predicates, ps...)
@@ -191320,7 +200303,7 @@ func (m *VoiceNoteMutation) Fields() []string {
 	if m.revision != nil {
 		fields = append(fields, voicenote.FieldRevision)
 	}
-	if m.current_transcript_revision_id != nil {
+	if m.current_transcript_revision != nil {
 		fields = append(fields, voicenote.FieldCurrentTranscriptRevisionID)
 	}
 	if m.deleted_at != nil {
@@ -191720,49 +200703,129 @@ func (m *VoiceNoteMutation) ResetField(name string) error {
 
 // AddedEdges returns all edge names that were set/added in this mutation.
 func (m *VoiceNoteMutation) AddedEdges() []string {
-	edges := make([]string, 0, 0)
+	edges := make([]string, 0, 3)
+	if m.transcript_revisions != nil {
+		edges = append(edges, voicenote.EdgeTranscriptRevisions)
+	}
+	if m.current_transcript_revision != nil {
+		edges = append(edges, voicenote.EdgeCurrentTranscriptRevision)
+	}
+	if m.audio_runs != nil {
+		edges = append(edges, voicenote.EdgeAudioRuns)
+	}
 	return edges
 }
 
 // AddedIDs returns all IDs (to other nodes) that were added for the given edge
 // name in this mutation.
 func (m *VoiceNoteMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case voicenote.EdgeTranscriptRevisions:
+		ids := make([]ent.Value, 0, len(m.transcript_revisions))
+		for id := range m.transcript_revisions {
+			ids = append(ids, id)
+		}
+		return ids
+	case voicenote.EdgeCurrentTranscriptRevision:
+		if id := m.current_transcript_revision; id != nil {
+			return []ent.Value{*id}
+		}
+	case voicenote.EdgeAudioRuns:
+		ids := make([]ent.Value, 0, len(m.audio_runs))
+		for id := range m.audio_runs {
+			ids = append(ids, id)
+		}
+		return ids
+	}
 	return nil
 }
 
 // RemovedEdges returns all edge names that were removed in this mutation.
 func (m *VoiceNoteMutation) RemovedEdges() []string {
-	edges := make([]string, 0, 0)
+	edges := make([]string, 0, 3)
+	if m.removedtranscript_revisions != nil {
+		edges = append(edges, voicenote.EdgeTranscriptRevisions)
+	}
+	if m.removedaudio_runs != nil {
+		edges = append(edges, voicenote.EdgeAudioRuns)
+	}
 	return edges
 }
 
 // RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
 // the given name in this mutation.
 func (m *VoiceNoteMutation) RemovedIDs(name string) []ent.Value {
+	switch name {
+	case voicenote.EdgeTranscriptRevisions:
+		ids := make([]ent.Value, 0, len(m.removedtranscript_revisions))
+		for id := range m.removedtranscript_revisions {
+			ids = append(ids, id)
+		}
+		return ids
+	case voicenote.EdgeAudioRuns:
+		ids := make([]ent.Value, 0, len(m.removedaudio_runs))
+		for id := range m.removedaudio_runs {
+			ids = append(ids, id)
+		}
+		return ids
+	}
 	return nil
 }
 
 // ClearedEdges returns all edge names that were cleared in this mutation.
 func (m *VoiceNoteMutation) ClearedEdges() []string {
-	edges := make([]string, 0, 0)
+	edges := make([]string, 0, 3)
+	if m.clearedtranscript_revisions {
+		edges = append(edges, voicenote.EdgeTranscriptRevisions)
+	}
+	if m.clearedcurrent_transcript_revision {
+		edges = append(edges, voicenote.EdgeCurrentTranscriptRevision)
+	}
+	if m.clearedaudio_runs {
+		edges = append(edges, voicenote.EdgeAudioRuns)
+	}
 	return edges
 }
 
 // EdgeCleared returns a boolean which indicates if the edge with the given name
 // was cleared in this mutation.
 func (m *VoiceNoteMutation) EdgeCleared(name string) bool {
+	switch name {
+	case voicenote.EdgeTranscriptRevisions:
+		return m.clearedtranscript_revisions
+	case voicenote.EdgeCurrentTranscriptRevision:
+		return m.clearedcurrent_transcript_revision
+	case voicenote.EdgeAudioRuns:
+		return m.clearedaudio_runs
+	}
 	return false
 }
 
 // ClearEdge clears the value of the edge with the given name. It returns an error
 // if that edge is not defined in the schema.
 func (m *VoiceNoteMutation) ClearEdge(name string) error {
+	switch name {
+	case voicenote.EdgeCurrentTranscriptRevision:
+		m.ClearCurrentTranscriptRevision()
+		return nil
+	}
 	return fmt.Errorf("unknown VoiceNote unique edge %s", name)
 }
 
 // ResetEdge resets all changes to the edge with the given name in this mutation.
 // It returns an error if the edge is not defined in the schema.
 func (m *VoiceNoteMutation) ResetEdge(name string) error {
+	switch name {
+	case voicenote.EdgeTranscriptRevisions:
+		m.ResetTranscriptRevisions()
+		return nil
+	case voicenote.EdgeCurrentTranscriptRevision:
+		m.ResetCurrentTranscriptRevision()
+		return nil
+	case voicenote.EdgeAudioRuns:
+		m.ResetAudioRuns()
+		return nil
+	}
 	return fmt.Errorf("unknown VoiceNote edge %s", name)
 }
 
@@ -192397,7 +201460,6 @@ type VoiceTranscriptRevisionMutation struct {
 	typ                string
 	id                 *string
 	organization_id    *string
-	note_id            *string
 	client_revision_id *string
 	parent_id          *string
 	origin             *voicetranscriptrevision.Origin
@@ -192410,6 +201472,8 @@ type VoiceTranscriptRevisionMutation struct {
 	created_by_user_id *string
 	created_at         *time.Time
 	clearedFields      map[string]struct{}
+	note               *string
+	clearednote        bool
 	done               bool
 	oldValue           func(context.Context) (*VoiceTranscriptRevision, error)
 	predicates         []predicate.VoiceTranscriptRevision
@@ -192557,12 +201621,12 @@ func (m *VoiceTranscriptRevisionMutation) ResetOrganizationID() {
 
 // SetNoteID sets the "note_id" field.
 func (m *VoiceTranscriptRevisionMutation) SetNoteID(s string) {
-	m.note_id = &s
+	m.note = &s
 }
 
 // NoteID returns the value of the "note_id" field in the mutation.
 func (m *VoiceTranscriptRevisionMutation) NoteID() (r string, exists bool) {
-	v := m.note_id
+	v := m.note
 	if v == nil {
 		return
 	}
@@ -192588,7 +201652,7 @@ func (m *VoiceTranscriptRevisionMutation) OldNoteID(ctx context.Context) (v stri
 
 // ResetNoteID resets all changes to the "note_id" field.
 func (m *VoiceTranscriptRevisionMutation) ResetNoteID() {
-	m.note_id = nil
+	m.note = nil
 }
 
 // SetClientRevisionID sets the "client_revision_id" field.
@@ -193018,6 +202082,33 @@ func (m *VoiceTranscriptRevisionMutation) ResetCreatedAt() {
 	m.created_at = nil
 }
 
+// ClearNote clears the "note" edge to the VoiceNote entity.
+func (m *VoiceTranscriptRevisionMutation) ClearNote() {
+	m.clearednote = true
+	m.clearedFields[voicetranscriptrevision.FieldNoteID] = struct{}{}
+}
+
+// NoteCleared reports if the "note" edge to the VoiceNote entity was cleared.
+func (m *VoiceTranscriptRevisionMutation) NoteCleared() bool {
+	return m.clearednote
+}
+
+// NoteIDs returns the "note" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// NoteID instead. It exists only for internal usage by the builders.
+func (m *VoiceTranscriptRevisionMutation) NoteIDs() (ids []string) {
+	if id := m.note; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetNote resets all changes to the "note" edge.
+func (m *VoiceTranscriptRevisionMutation) ResetNote() {
+	m.note = nil
+	m.clearednote = false
+}
+
 // Where appends a list predicates to the VoiceTranscriptRevisionMutation builder.
 func (m *VoiceTranscriptRevisionMutation) Where(ps ...predicate.VoiceTranscriptRevision) {
 	m.predicates = append(m.predicates, ps...)
@@ -193056,7 +202147,7 @@ func (m *VoiceTranscriptRevisionMutation) Fields() []string {
 	if m.organization_id != nil {
 		fields = append(fields, voicetranscriptrevision.FieldOrganizationID)
 	}
-	if m.note_id != nil {
+	if m.note != nil {
 		fields = append(fields, voicetranscriptrevision.FieldNoteID)
 	}
 	if m.client_revision_id != nil {
@@ -193365,19 +202456,28 @@ func (m *VoiceTranscriptRevisionMutation) ResetField(name string) error {
 
 // AddedEdges returns all edge names that were set/added in this mutation.
 func (m *VoiceTranscriptRevisionMutation) AddedEdges() []string {
-	edges := make([]string, 0, 0)
+	edges := make([]string, 0, 1)
+	if m.note != nil {
+		edges = append(edges, voicetranscriptrevision.EdgeNote)
+	}
 	return edges
 }
 
 // AddedIDs returns all IDs (to other nodes) that were added for the given edge
 // name in this mutation.
 func (m *VoiceTranscriptRevisionMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case voicetranscriptrevision.EdgeNote:
+		if id := m.note; id != nil {
+			return []ent.Value{*id}
+		}
+	}
 	return nil
 }
 
 // RemovedEdges returns all edge names that were removed in this mutation.
 func (m *VoiceTranscriptRevisionMutation) RemovedEdges() []string {
-	edges := make([]string, 0, 0)
+	edges := make([]string, 0, 1)
 	return edges
 }
 
@@ -193389,55 +202489,76 @@ func (m *VoiceTranscriptRevisionMutation) RemovedIDs(name string) []ent.Value {
 
 // ClearedEdges returns all edge names that were cleared in this mutation.
 func (m *VoiceTranscriptRevisionMutation) ClearedEdges() []string {
-	edges := make([]string, 0, 0)
+	edges := make([]string, 0, 1)
+	if m.clearednote {
+		edges = append(edges, voicetranscriptrevision.EdgeNote)
+	}
 	return edges
 }
 
 // EdgeCleared returns a boolean which indicates if the edge with the given name
 // was cleared in this mutation.
 func (m *VoiceTranscriptRevisionMutation) EdgeCleared(name string) bool {
+	switch name {
+	case voicetranscriptrevision.EdgeNote:
+		return m.clearednote
+	}
 	return false
 }
 
 // ClearEdge clears the value of the edge with the given name. It returns an error
 // if that edge is not defined in the schema.
 func (m *VoiceTranscriptRevisionMutation) ClearEdge(name string) error {
+	switch name {
+	case voicetranscriptrevision.EdgeNote:
+		m.ClearNote()
+		return nil
+	}
 	return fmt.Errorf("unknown VoiceTranscriptRevision unique edge %s", name)
 }
 
 // ResetEdge resets all changes to the edge with the given name in this mutation.
 // It returns an error if the edge is not defined in the schema.
 func (m *VoiceTranscriptRevisionMutation) ResetEdge(name string) error {
+	switch name {
+	case voicetranscriptrevision.EdgeNote:
+		m.ResetNote()
+		return nil
+	}
 	return fmt.Errorf("unknown VoiceTranscriptRevision edge %s", name)
 }
 
 // WebhookDeliveryMutation represents an operation that mutates the WebhookDelivery nodes in the graph.
 type WebhookDeliveryMutation struct {
 	config
-	op                 Op
-	typ                string
-	id                 *string
-	organization_id    *string
-	subscription_id    *string
-	event_id           *string
-	event_type         *string
-	body               *string
-	status             *webhookdelivery.Status
-	attempts           *int
-	addattempts        *int
-	next_attempt_at    *time.Time
-	lease_until        *time.Time
-	last_attempt_at    *time.Time
-	response_status    *int
-	addresponse_status *int
-	error_class        *string
-	manual             *bool
-	created_at         *time.Time
-	updated_at         *time.Time
-	clearedFields      map[string]struct{}
-	done               bool
-	oldValue           func(context.Context) (*WebhookDelivery, error)
-	predicates         []predicate.WebhookDelivery
+	op                       Op
+	typ                      string
+	id                       *string
+	organization_id          *string
+	event_id                 *string
+	event_type               *string
+	body                     *string
+	status                   *webhookdelivery.Status
+	attempts                 *int
+	addattempts              *int
+	next_attempt_at          *time.Time
+	lease_until              *time.Time
+	last_attempt_at          *time.Time
+	response_status          *int
+	addresponse_status       *int
+	error_class              *string
+	manual                   *bool
+	created_at               *time.Time
+	updated_at               *time.Time
+	clearedFields            map[string]struct{}
+	subscription             *string
+	clearedsubscription      bool
+	delivery_attempts        map[string]struct{}
+	removeddelivery_attempts map[string]struct{}
+	cleareddelivery_attempts bool
+	done                     bool
+	oldValue                 func(context.Context) (*WebhookDelivery, error)
+	predicates               []predicate.WebhookDelivery
 }
 
 var _ ent.Mutation = (*WebhookDeliveryMutation)(nil)
@@ -193582,12 +202703,12 @@ func (m *WebhookDeliveryMutation) ResetOrganizationID() {
 
 // SetSubscriptionID sets the "subscription_id" field.
 func (m *WebhookDeliveryMutation) SetSubscriptionID(s string) {
-	m.subscription_id = &s
+	m.subscription = &s
 }
 
 // SubscriptionID returns the value of the "subscription_id" field in the mutation.
 func (m *WebhookDeliveryMutation) SubscriptionID() (r string, exists bool) {
-	v := m.subscription_id
+	v := m.subscription
 	if v == nil {
 		return
 	}
@@ -193613,7 +202734,7 @@ func (m *WebhookDeliveryMutation) OldSubscriptionID(ctx context.Context) (v stri
 
 // ResetSubscriptionID resets all changes to the "subscription_id" field.
 func (m *WebhookDeliveryMutation) ResetSubscriptionID() {
-	m.subscription_id = nil
+	m.subscription = nil
 }
 
 // SetEventID sets the "event_id" field.
@@ -194177,6 +203298,87 @@ func (m *WebhookDeliveryMutation) ResetUpdatedAt() {
 	m.updated_at = nil
 }
 
+// ClearSubscription clears the "subscription" edge to the WebhookSubscription entity.
+func (m *WebhookDeliveryMutation) ClearSubscription() {
+	m.clearedsubscription = true
+	m.clearedFields[webhookdelivery.FieldSubscriptionID] = struct{}{}
+}
+
+// SubscriptionCleared reports if the "subscription" edge to the WebhookSubscription entity was cleared.
+func (m *WebhookDeliveryMutation) SubscriptionCleared() bool {
+	return m.clearedsubscription
+}
+
+// SubscriptionIDs returns the "subscription" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// SubscriptionID instead. It exists only for internal usage by the builders.
+func (m *WebhookDeliveryMutation) SubscriptionIDs() (ids []string) {
+	if id := m.subscription; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetSubscription resets all changes to the "subscription" edge.
+func (m *WebhookDeliveryMutation) ResetSubscription() {
+	m.subscription = nil
+	m.clearedsubscription = false
+}
+
+// AddDeliveryAttemptIDs adds the "delivery_attempts" edge to the WebhookDeliveryAttempt entity by ids.
+func (m *WebhookDeliveryMutation) AddDeliveryAttemptIDs(ids ...string) {
+	if m.delivery_attempts == nil {
+		m.delivery_attempts = make(map[string]struct{})
+	}
+	for i := range ids {
+		m.delivery_attempts[ids[i]] = struct{}{}
+	}
+}
+
+// ClearDeliveryAttempts clears the "delivery_attempts" edge to the WebhookDeliveryAttempt entity.
+func (m *WebhookDeliveryMutation) ClearDeliveryAttempts() {
+	m.cleareddelivery_attempts = true
+}
+
+// DeliveryAttemptsCleared reports if the "delivery_attempts" edge to the WebhookDeliveryAttempt entity was cleared.
+func (m *WebhookDeliveryMutation) DeliveryAttemptsCleared() bool {
+	return m.cleareddelivery_attempts
+}
+
+// RemoveDeliveryAttemptIDs removes the "delivery_attempts" edge to the WebhookDeliveryAttempt entity by IDs.
+func (m *WebhookDeliveryMutation) RemoveDeliveryAttemptIDs(ids ...string) {
+	if m.removeddelivery_attempts == nil {
+		m.removeddelivery_attempts = make(map[string]struct{})
+	}
+	for i := range ids {
+		delete(m.delivery_attempts, ids[i])
+		m.removeddelivery_attempts[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedDeliveryAttempts returns the removed IDs of the "delivery_attempts" edge to the WebhookDeliveryAttempt entity.
+func (m *WebhookDeliveryMutation) RemovedDeliveryAttemptsIDs() (ids []string) {
+	for id := range m.removeddelivery_attempts {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// DeliveryAttemptsIDs returns the "delivery_attempts" edge IDs in the mutation.
+func (m *WebhookDeliveryMutation) DeliveryAttemptsIDs() (ids []string) {
+	for id := range m.delivery_attempts {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetDeliveryAttempts resets all changes to the "delivery_attempts" edge.
+func (m *WebhookDeliveryMutation) ResetDeliveryAttempts() {
+	m.delivery_attempts = nil
+	m.cleareddelivery_attempts = false
+	m.removeddelivery_attempts = nil
+}
+
 // Where appends a list predicates to the WebhookDeliveryMutation builder.
 func (m *WebhookDeliveryMutation) Where(ps ...predicate.WebhookDelivery) {
 	m.predicates = append(m.predicates, ps...)
@@ -194215,7 +203417,7 @@ func (m *WebhookDeliveryMutation) Fields() []string {
 	if m.organization_id != nil {
 		fields = append(fields, webhookdelivery.FieldOrganizationID)
 	}
-	if m.subscription_id != nil {
+	if m.subscription != nil {
 		fields = append(fields, webhookdelivery.FieldSubscriptionID)
 	}
 	if m.event_id != nil {
@@ -194602,49 +203804,103 @@ func (m *WebhookDeliveryMutation) ResetField(name string) error {
 
 // AddedEdges returns all edge names that were set/added in this mutation.
 func (m *WebhookDeliveryMutation) AddedEdges() []string {
-	edges := make([]string, 0, 0)
+	edges := make([]string, 0, 2)
+	if m.subscription != nil {
+		edges = append(edges, webhookdelivery.EdgeSubscription)
+	}
+	if m.delivery_attempts != nil {
+		edges = append(edges, webhookdelivery.EdgeDeliveryAttempts)
+	}
 	return edges
 }
 
 // AddedIDs returns all IDs (to other nodes) that were added for the given edge
 // name in this mutation.
 func (m *WebhookDeliveryMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case webhookdelivery.EdgeSubscription:
+		if id := m.subscription; id != nil {
+			return []ent.Value{*id}
+		}
+	case webhookdelivery.EdgeDeliveryAttempts:
+		ids := make([]ent.Value, 0, len(m.delivery_attempts))
+		for id := range m.delivery_attempts {
+			ids = append(ids, id)
+		}
+		return ids
+	}
 	return nil
 }
 
 // RemovedEdges returns all edge names that were removed in this mutation.
 func (m *WebhookDeliveryMutation) RemovedEdges() []string {
-	edges := make([]string, 0, 0)
+	edges := make([]string, 0, 2)
+	if m.removeddelivery_attempts != nil {
+		edges = append(edges, webhookdelivery.EdgeDeliveryAttempts)
+	}
 	return edges
 }
 
 // RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
 // the given name in this mutation.
 func (m *WebhookDeliveryMutation) RemovedIDs(name string) []ent.Value {
+	switch name {
+	case webhookdelivery.EdgeDeliveryAttempts:
+		ids := make([]ent.Value, 0, len(m.removeddelivery_attempts))
+		for id := range m.removeddelivery_attempts {
+			ids = append(ids, id)
+		}
+		return ids
+	}
 	return nil
 }
 
 // ClearedEdges returns all edge names that were cleared in this mutation.
 func (m *WebhookDeliveryMutation) ClearedEdges() []string {
-	edges := make([]string, 0, 0)
+	edges := make([]string, 0, 2)
+	if m.clearedsubscription {
+		edges = append(edges, webhookdelivery.EdgeSubscription)
+	}
+	if m.cleareddelivery_attempts {
+		edges = append(edges, webhookdelivery.EdgeDeliveryAttempts)
+	}
 	return edges
 }
 
 // EdgeCleared returns a boolean which indicates if the edge with the given name
 // was cleared in this mutation.
 func (m *WebhookDeliveryMutation) EdgeCleared(name string) bool {
+	switch name {
+	case webhookdelivery.EdgeSubscription:
+		return m.clearedsubscription
+	case webhookdelivery.EdgeDeliveryAttempts:
+		return m.cleareddelivery_attempts
+	}
 	return false
 }
 
 // ClearEdge clears the value of the edge with the given name. It returns an error
 // if that edge is not defined in the schema.
 func (m *WebhookDeliveryMutation) ClearEdge(name string) error {
+	switch name {
+	case webhookdelivery.EdgeSubscription:
+		m.ClearSubscription()
+		return nil
+	}
 	return fmt.Errorf("unknown WebhookDelivery unique edge %s", name)
 }
 
 // ResetEdge resets all changes to the edge with the given name in this mutation.
 // It returns an error if the edge is not defined in the schema.
 func (m *WebhookDeliveryMutation) ResetEdge(name string) error {
+	switch name {
+	case webhookdelivery.EdgeSubscription:
+		m.ResetSubscription()
+		return nil
+	case webhookdelivery.EdgeDeliveryAttempts:
+		m.ResetDeliveryAttempts()
+		return nil
+	}
 	return fmt.Errorf("unknown WebhookDelivery edge %s", name)
 }
 
@@ -194655,7 +203911,6 @@ type WebhookDeliveryAttemptMutation struct {
 	typ                string
 	id                 *string
 	organization_id    *string
-	delivery_id        *string
 	attempt_number     *int
 	addattempt_number  *int
 	started_at         *time.Time
@@ -194666,6 +203921,8 @@ type WebhookDeliveryAttemptMutation struct {
 	addresponse_status *int
 	error_class        *string
 	clearedFields      map[string]struct{}
+	delivery           *string
+	cleareddelivery    bool
 	done               bool
 	oldValue           func(context.Context) (*WebhookDeliveryAttempt, error)
 	predicates         []predicate.WebhookDeliveryAttempt
@@ -194813,12 +204070,12 @@ func (m *WebhookDeliveryAttemptMutation) ResetOrganizationID() {
 
 // SetDeliveryID sets the "delivery_id" field.
 func (m *WebhookDeliveryAttemptMutation) SetDeliveryID(s string) {
-	m.delivery_id = &s
+	m.delivery = &s
 }
 
 // DeliveryID returns the value of the "delivery_id" field in the mutation.
 func (m *WebhookDeliveryAttemptMutation) DeliveryID() (r string, exists bool) {
-	v := m.delivery_id
+	v := m.delivery
 	if v == nil {
 		return
 	}
@@ -194844,7 +204101,7 @@ func (m *WebhookDeliveryAttemptMutation) OldDeliveryID(ctx context.Context) (v s
 
 // ResetDeliveryID resets all changes to the "delivery_id" field.
 func (m *WebhookDeliveryAttemptMutation) ResetDeliveryID() {
-	m.delivery_id = nil
+	m.delivery = nil
 }
 
 // SetAttemptNumber sets the "attempt_number" field.
@@ -195150,6 +204407,33 @@ func (m *WebhookDeliveryAttemptMutation) ResetErrorClass() {
 	delete(m.clearedFields, webhookdeliveryattempt.FieldErrorClass)
 }
 
+// ClearDelivery clears the "delivery" edge to the WebhookDelivery entity.
+func (m *WebhookDeliveryAttemptMutation) ClearDelivery() {
+	m.cleareddelivery = true
+	m.clearedFields[webhookdeliveryattempt.FieldDeliveryID] = struct{}{}
+}
+
+// DeliveryCleared reports if the "delivery" edge to the WebhookDelivery entity was cleared.
+func (m *WebhookDeliveryAttemptMutation) DeliveryCleared() bool {
+	return m.cleareddelivery
+}
+
+// DeliveryIDs returns the "delivery" edge IDs in the mutation.
+// Note that IDs always returns len(IDs) <= 1 for unique edges, and you should use
+// DeliveryID instead. It exists only for internal usage by the builders.
+func (m *WebhookDeliveryAttemptMutation) DeliveryIDs() (ids []string) {
+	if id := m.delivery; id != nil {
+		ids = append(ids, *id)
+	}
+	return
+}
+
+// ResetDelivery resets all changes to the "delivery" edge.
+func (m *WebhookDeliveryAttemptMutation) ResetDelivery() {
+	m.delivery = nil
+	m.cleareddelivery = false
+}
+
 // Where appends a list predicates to the WebhookDeliveryAttemptMutation builder.
 func (m *WebhookDeliveryAttemptMutation) Where(ps ...predicate.WebhookDeliveryAttempt) {
 	m.predicates = append(m.predicates, ps...)
@@ -195188,7 +204472,7 @@ func (m *WebhookDeliveryAttemptMutation) Fields() []string {
 	if m.organization_id != nil {
 		fields = append(fields, webhookdeliveryattempt.FieldOrganizationID)
 	}
-	if m.delivery_id != nil {
+	if m.delivery != nil {
 		fields = append(fields, webhookdeliveryattempt.FieldDeliveryID)
 	}
 	if m.attempt_number != nil {
@@ -195456,19 +204740,28 @@ func (m *WebhookDeliveryAttemptMutation) ResetField(name string) error {
 
 // AddedEdges returns all edge names that were set/added in this mutation.
 func (m *WebhookDeliveryAttemptMutation) AddedEdges() []string {
-	edges := make([]string, 0, 0)
+	edges := make([]string, 0, 1)
+	if m.delivery != nil {
+		edges = append(edges, webhookdeliveryattempt.EdgeDelivery)
+	}
 	return edges
 }
 
 // AddedIDs returns all IDs (to other nodes) that were added for the given edge
 // name in this mutation.
 func (m *WebhookDeliveryAttemptMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case webhookdeliveryattempt.EdgeDelivery:
+		if id := m.delivery; id != nil {
+			return []ent.Value{*id}
+		}
+	}
 	return nil
 }
 
 // RemovedEdges returns all edge names that were removed in this mutation.
 func (m *WebhookDeliveryAttemptMutation) RemovedEdges() []string {
-	edges := make([]string, 0, 0)
+	edges := make([]string, 0, 1)
 	return edges
 }
 
@@ -195480,25 +204773,42 @@ func (m *WebhookDeliveryAttemptMutation) RemovedIDs(name string) []ent.Value {
 
 // ClearedEdges returns all edge names that were cleared in this mutation.
 func (m *WebhookDeliveryAttemptMutation) ClearedEdges() []string {
-	edges := make([]string, 0, 0)
+	edges := make([]string, 0, 1)
+	if m.cleareddelivery {
+		edges = append(edges, webhookdeliveryattempt.EdgeDelivery)
+	}
 	return edges
 }
 
 // EdgeCleared returns a boolean which indicates if the edge with the given name
 // was cleared in this mutation.
 func (m *WebhookDeliveryAttemptMutation) EdgeCleared(name string) bool {
+	switch name {
+	case webhookdeliveryattempt.EdgeDelivery:
+		return m.cleareddelivery
+	}
 	return false
 }
 
 // ClearEdge clears the value of the edge with the given name. It returns an error
 // if that edge is not defined in the schema.
 func (m *WebhookDeliveryAttemptMutation) ClearEdge(name string) error {
+	switch name {
+	case webhookdeliveryattempt.EdgeDelivery:
+		m.ClearDelivery()
+		return nil
+	}
 	return fmt.Errorf("unknown WebhookDeliveryAttempt unique edge %s", name)
 }
 
 // ResetEdge resets all changes to the edge with the given name in this mutation.
 // It returns an error if the edge is not defined in the schema.
 func (m *WebhookDeliveryAttemptMutation) ResetEdge(name string) error {
+	switch name {
+	case webhookdeliveryattempt.EdgeDelivery:
+		m.ResetDelivery()
+		return nil
+	}
 	return fmt.Errorf("unknown WebhookDeliveryAttempt edge %s", name)
 }
 
@@ -195523,6 +204833,9 @@ type WebhookSubscriptionMutation struct {
 	last_success_at            *time.Time
 	last_failure_at            *time.Time
 	clearedFields              map[string]struct{}
+	deliveries                 map[string]struct{}
+	removeddeliveries          map[string]struct{}
+	cleareddeliveries          bool
 	done                       bool
 	oldValue                   func(context.Context) (*WebhookSubscription, error)
 	predicates                 []predicate.WebhookSubscription
@@ -196180,6 +205493,60 @@ func (m *WebhookSubscriptionMutation) ResetLastFailureAt() {
 	delete(m.clearedFields, webhooksubscription.FieldLastFailureAt)
 }
 
+// AddDeliveryIDs adds the "deliveries" edge to the WebhookDelivery entity by ids.
+func (m *WebhookSubscriptionMutation) AddDeliveryIDs(ids ...string) {
+	if m.deliveries == nil {
+		m.deliveries = make(map[string]struct{})
+	}
+	for i := range ids {
+		m.deliveries[ids[i]] = struct{}{}
+	}
+}
+
+// ClearDeliveries clears the "deliveries" edge to the WebhookDelivery entity.
+func (m *WebhookSubscriptionMutation) ClearDeliveries() {
+	m.cleareddeliveries = true
+}
+
+// DeliveriesCleared reports if the "deliveries" edge to the WebhookDelivery entity was cleared.
+func (m *WebhookSubscriptionMutation) DeliveriesCleared() bool {
+	return m.cleareddeliveries
+}
+
+// RemoveDeliveryIDs removes the "deliveries" edge to the WebhookDelivery entity by IDs.
+func (m *WebhookSubscriptionMutation) RemoveDeliveryIDs(ids ...string) {
+	if m.removeddeliveries == nil {
+		m.removeddeliveries = make(map[string]struct{})
+	}
+	for i := range ids {
+		delete(m.deliveries, ids[i])
+		m.removeddeliveries[ids[i]] = struct{}{}
+	}
+}
+
+// RemovedDeliveries returns the removed IDs of the "deliveries" edge to the WebhookDelivery entity.
+func (m *WebhookSubscriptionMutation) RemovedDeliveriesIDs() (ids []string) {
+	for id := range m.removeddeliveries {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// DeliveriesIDs returns the "deliveries" edge IDs in the mutation.
+func (m *WebhookSubscriptionMutation) DeliveriesIDs() (ids []string) {
+	for id := range m.deliveries {
+		ids = append(ids, id)
+	}
+	return
+}
+
+// ResetDeliveries resets all changes to the "deliveries" edge.
+func (m *WebhookSubscriptionMutation) ResetDeliveries() {
+	m.deliveries = nil
+	m.cleareddeliveries = false
+	m.removeddeliveries = nil
+}
+
 // Where appends a list predicates to the WebhookSubscriptionMutation builder.
 func (m *WebhookSubscriptionMutation) Where(ps ...predicate.WebhookSubscription) {
 	m.predicates = append(m.predicates, ps...)
@@ -196550,49 +205917,85 @@ func (m *WebhookSubscriptionMutation) ResetField(name string) error {
 
 // AddedEdges returns all edge names that were set/added in this mutation.
 func (m *WebhookSubscriptionMutation) AddedEdges() []string {
-	edges := make([]string, 0, 0)
+	edges := make([]string, 0, 1)
+	if m.deliveries != nil {
+		edges = append(edges, webhooksubscription.EdgeDeliveries)
+	}
 	return edges
 }
 
 // AddedIDs returns all IDs (to other nodes) that were added for the given edge
 // name in this mutation.
 func (m *WebhookSubscriptionMutation) AddedIDs(name string) []ent.Value {
+	switch name {
+	case webhooksubscription.EdgeDeliveries:
+		ids := make([]ent.Value, 0, len(m.deliveries))
+		for id := range m.deliveries {
+			ids = append(ids, id)
+		}
+		return ids
+	}
 	return nil
 }
 
 // RemovedEdges returns all edge names that were removed in this mutation.
 func (m *WebhookSubscriptionMutation) RemovedEdges() []string {
-	edges := make([]string, 0, 0)
+	edges := make([]string, 0, 1)
+	if m.removeddeliveries != nil {
+		edges = append(edges, webhooksubscription.EdgeDeliveries)
+	}
 	return edges
 }
 
 // RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
 // the given name in this mutation.
 func (m *WebhookSubscriptionMutation) RemovedIDs(name string) []ent.Value {
+	switch name {
+	case webhooksubscription.EdgeDeliveries:
+		ids := make([]ent.Value, 0, len(m.removeddeliveries))
+		for id := range m.removeddeliveries {
+			ids = append(ids, id)
+		}
+		return ids
+	}
 	return nil
 }
 
 // ClearedEdges returns all edge names that were cleared in this mutation.
 func (m *WebhookSubscriptionMutation) ClearedEdges() []string {
-	edges := make([]string, 0, 0)
+	edges := make([]string, 0, 1)
+	if m.cleareddeliveries {
+		edges = append(edges, webhooksubscription.EdgeDeliveries)
+	}
 	return edges
 }
 
 // EdgeCleared returns a boolean which indicates if the edge with the given name
 // was cleared in this mutation.
 func (m *WebhookSubscriptionMutation) EdgeCleared(name string) bool {
+	switch name {
+	case webhooksubscription.EdgeDeliveries:
+		return m.cleareddeliveries
+	}
 	return false
 }
 
 // ClearEdge clears the value of the edge with the given name. It returns an error
 // if that edge is not defined in the schema.
 func (m *WebhookSubscriptionMutation) ClearEdge(name string) error {
+	switch name {
+	}
 	return fmt.Errorf("unknown WebhookSubscription unique edge %s", name)
 }
 
 // ResetEdge resets all changes to the edge with the given name in this mutation.
 // It returns an error if the edge is not defined in the schema.
 func (m *WebhookSubscriptionMutation) ResetEdge(name string) error {
+	switch name {
+	case webhooksubscription.EdgeDeliveries:
+		m.ResetDeliveries()
+		return nil
+	}
 	return fmt.Errorf("unknown WebhookSubscription edge %s", name)
 }
 
@@ -200177,13 +209580,13 @@ type WorkspaceCreditGrantMutation struct {
 	typ             string
 	id              *string
 	organization_id *string
+	created_at      *time.Time
 	provider        *string
 	reference       *string
 	credits         *int
 	addcredits      *int
 	remaining       *int
 	addremaining    *int
-	created_at      *time.Time
 	clearedFields   map[string]struct{}
 	done            bool
 	oldValue        func(context.Context) (*WorkspaceCreditGrant, error)
@@ -200328,6 +209731,42 @@ func (m *WorkspaceCreditGrantMutation) OldOrganizationID(ctx context.Context) (v
 // ResetOrganizationID resets all changes to the "organization_id" field.
 func (m *WorkspaceCreditGrantMutation) ResetOrganizationID() {
 	m.organization_id = nil
+}
+
+// SetCreatedAt sets the "created_at" field.
+func (m *WorkspaceCreditGrantMutation) SetCreatedAt(t time.Time) {
+	m.created_at = &t
+}
+
+// CreatedAt returns the value of the "created_at" field in the mutation.
+func (m *WorkspaceCreditGrantMutation) CreatedAt() (r time.Time, exists bool) {
+	v := m.created_at
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCreatedAt returns the old "created_at" field's value of the WorkspaceCreditGrant entity.
+// If the WorkspaceCreditGrant object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *WorkspaceCreditGrantMutation) OldCreatedAt(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCreatedAt is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCreatedAt requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCreatedAt: %w", err)
+	}
+	return oldValue.CreatedAt, nil
+}
+
+// ResetCreatedAt resets all changes to the "created_at" field.
+func (m *WorkspaceCreditGrantMutation) ResetCreatedAt() {
+	m.created_at = nil
 }
 
 // SetProvider sets the "provider" field.
@@ -200514,42 +209953,6 @@ func (m *WorkspaceCreditGrantMutation) ResetRemaining() {
 	m.addremaining = nil
 }
 
-// SetCreatedAt sets the "created_at" field.
-func (m *WorkspaceCreditGrantMutation) SetCreatedAt(t time.Time) {
-	m.created_at = &t
-}
-
-// CreatedAt returns the value of the "created_at" field in the mutation.
-func (m *WorkspaceCreditGrantMutation) CreatedAt() (r time.Time, exists bool) {
-	v := m.created_at
-	if v == nil {
-		return
-	}
-	return *v, true
-}
-
-// OldCreatedAt returns the old "created_at" field's value of the WorkspaceCreditGrant entity.
-// If the WorkspaceCreditGrant object wasn't provided to the builder, the object is fetched from the database.
-// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
-func (m *WorkspaceCreditGrantMutation) OldCreatedAt(ctx context.Context) (v time.Time, err error) {
-	if !m.op.Is(OpUpdateOne) {
-		return v, errors.New("OldCreatedAt is only allowed on UpdateOne operations")
-	}
-	if m.id == nil || m.oldValue == nil {
-		return v, errors.New("OldCreatedAt requires an ID field in the mutation")
-	}
-	oldValue, err := m.oldValue(ctx)
-	if err != nil {
-		return v, fmt.Errorf("querying old value for OldCreatedAt: %w", err)
-	}
-	return oldValue.CreatedAt, nil
-}
-
-// ResetCreatedAt resets all changes to the "created_at" field.
-func (m *WorkspaceCreditGrantMutation) ResetCreatedAt() {
-	m.created_at = nil
-}
-
 // Where appends a list predicates to the WorkspaceCreditGrantMutation builder.
 func (m *WorkspaceCreditGrantMutation) Where(ps ...predicate.WorkspaceCreditGrant) {
 	m.predicates = append(m.predicates, ps...)
@@ -200588,6 +209991,9 @@ func (m *WorkspaceCreditGrantMutation) Fields() []string {
 	if m.organization_id != nil {
 		fields = append(fields, workspacecreditgrant.FieldOrganizationID)
 	}
+	if m.created_at != nil {
+		fields = append(fields, workspacecreditgrant.FieldCreatedAt)
+	}
 	if m.provider != nil {
 		fields = append(fields, workspacecreditgrant.FieldProvider)
 	}
@@ -200600,9 +210006,6 @@ func (m *WorkspaceCreditGrantMutation) Fields() []string {
 	if m.remaining != nil {
 		fields = append(fields, workspacecreditgrant.FieldRemaining)
 	}
-	if m.created_at != nil {
-		fields = append(fields, workspacecreditgrant.FieldCreatedAt)
-	}
 	return fields
 }
 
@@ -200613,6 +210016,8 @@ func (m *WorkspaceCreditGrantMutation) Field(name string) (ent.Value, bool) {
 	switch name {
 	case workspacecreditgrant.FieldOrganizationID:
 		return m.OrganizationID()
+	case workspacecreditgrant.FieldCreatedAt:
+		return m.CreatedAt()
 	case workspacecreditgrant.FieldProvider:
 		return m.Provider()
 	case workspacecreditgrant.FieldReference:
@@ -200621,8 +210026,6 @@ func (m *WorkspaceCreditGrantMutation) Field(name string) (ent.Value, bool) {
 		return m.Credits()
 	case workspacecreditgrant.FieldRemaining:
 		return m.Remaining()
-	case workspacecreditgrant.FieldCreatedAt:
-		return m.CreatedAt()
 	}
 	return nil, false
 }
@@ -200634,6 +210037,8 @@ func (m *WorkspaceCreditGrantMutation) OldField(ctx context.Context, name string
 	switch name {
 	case workspacecreditgrant.FieldOrganizationID:
 		return m.OldOrganizationID(ctx)
+	case workspacecreditgrant.FieldCreatedAt:
+		return m.OldCreatedAt(ctx)
 	case workspacecreditgrant.FieldProvider:
 		return m.OldProvider(ctx)
 	case workspacecreditgrant.FieldReference:
@@ -200642,8 +210047,6 @@ func (m *WorkspaceCreditGrantMutation) OldField(ctx context.Context, name string
 		return m.OldCredits(ctx)
 	case workspacecreditgrant.FieldRemaining:
 		return m.OldRemaining(ctx)
-	case workspacecreditgrant.FieldCreatedAt:
-		return m.OldCreatedAt(ctx)
 	}
 	return nil, fmt.Errorf("unknown WorkspaceCreditGrant field %s", name)
 }
@@ -200659,6 +210062,13 @@ func (m *WorkspaceCreditGrantMutation) SetField(name string, value ent.Value) er
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetOrganizationID(v)
+		return nil
+	case workspacecreditgrant.FieldCreatedAt:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCreatedAt(v)
 		return nil
 	case workspacecreditgrant.FieldProvider:
 		v, ok := value.(string)
@@ -200687,13 +210097,6 @@ func (m *WorkspaceCreditGrantMutation) SetField(name string, value ent.Value) er
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetRemaining(v)
-		return nil
-	case workspacecreditgrant.FieldCreatedAt:
-		v, ok := value.(time.Time)
-		if !ok {
-			return fmt.Errorf("unexpected type %T for field %s", value, name)
-		}
-		m.SetCreatedAt(v)
 		return nil
 	}
 	return fmt.Errorf("unknown WorkspaceCreditGrant field %s", name)
@@ -200774,6 +210177,9 @@ func (m *WorkspaceCreditGrantMutation) ResetField(name string) error {
 	case workspacecreditgrant.FieldOrganizationID:
 		m.ResetOrganizationID()
 		return nil
+	case workspacecreditgrant.FieldCreatedAt:
+		m.ResetCreatedAt()
+		return nil
 	case workspacecreditgrant.FieldProvider:
 		m.ResetProvider()
 		return nil
@@ -200785,9 +210191,6 @@ func (m *WorkspaceCreditGrantMutation) ResetField(name string) error {
 		return nil
 	case workspacecreditgrant.FieldRemaining:
 		m.ResetRemaining()
-		return nil
-	case workspacecreditgrant.FieldCreatedAt:
-		m.ResetCreatedAt()
 		return nil
 	}
 	return fmt.Errorf("unknown WorkspaceCreditGrant field %s", name)

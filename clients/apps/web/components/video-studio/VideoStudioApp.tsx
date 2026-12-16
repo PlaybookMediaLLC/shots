@@ -1,8 +1,10 @@
 'use client'
 
 import * as React from 'react'
+import Link from 'next/link'
 import { useRouter } from 'next/navigation'
 import { ArrowClockwiseIcon } from '@phosphor-icons/react/dist/ssr/ArrowClockwise'
+import { ArrowLeftIcon } from '@phosphor-icons/react/dist/ssr/ArrowLeft'
 import { CameraIcon } from '@phosphor-icons/react/dist/ssr/Camera'
 import { ClosedCaptioningIcon } from '@phosphor-icons/react/dist/ssr/ClosedCaptioning'
 import { DownloadSimpleIcon } from '@phosphor-icons/react/dist/ssr/DownloadSimple'
@@ -38,6 +40,14 @@ import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu'
 import { FileDropZone } from '@/components/ui/file-drop-zone'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
@@ -212,6 +222,8 @@ export function VideoStudioApp({
   )
   const completedCacheRef = React.useRef<Map<string, ProcessedVideoOutput>>(new Map())
   const batchAbortRef = React.useRef<AbortController | null>(null)
+  const probeRunRef = React.useRef(0)
+  const mountedRef = React.useRef(true)
   const [batchRunning, setBatchRunning] = React.useState(false)
   const [savingAll, setSavingAll] = React.useState(false)
   const [sendingToWrite, setSendingToWrite] = React.useState(false)
@@ -225,7 +237,12 @@ export function VideoStudioApp({
   outputPreviewUrlsRef.current = outputPreviewUrls
 
   React.useEffect(() => {
+    mountedRef.current = true
     return () => {
+      mountedRef.current = false
+      probeRunRef.current += 1
+      batchAbortRef.current?.abort()
+      batchAbortRef.current = null
       if (sourceUrlRef.current) URL.revokeObjectURL(sourceUrlRef.current)
       if (coverUrlRef.current) URL.revokeObjectURL(coverUrlRef.current)
       for (const url of outputPreviewUrlsRef.current.values()) {
@@ -273,6 +290,8 @@ export function VideoStudioApp({
   }
 
   const handleSelectSourceFile = async (file: File, existingAssetId?: string) => {
+    const probeRunId = ++probeRunRef.current
+    batchAbortRef.current?.abort()
     if (sourceUrlRef.current) URL.revokeObjectURL(sourceUrlRef.current)
     if (coverUrlRef.current) URL.revokeObjectURL(coverUrlRef.current)
     revokeAllOutputPreviews()
@@ -292,8 +311,10 @@ export function VideoStudioApp({
     setProbing(true)
     try {
       const probed = await probeVideo(file)
+      if (!mountedRef.current || probeRunRef.current !== probeRunId) return
       setVideoInfo(probed)
     } catch (err) {
+      if (!mountedRef.current || probeRunRef.current !== probeRunId) return
       toast.warning(
         err instanceof Error
           ? `${err.message} Using browser video metadata instead.`
@@ -306,7 +327,9 @@ export function VideoStudioApp({
         hasAudio: true,
       })
     } finally {
-      setProbing(false)
+      if (mountedRef.current && probeRunRef.current === probeRunId) {
+        setProbing(false)
+      }
     }
   }
 
@@ -633,10 +656,12 @@ export function VideoStudioApp({
             signal,
           }),
         onUpdate: (updatedTasks, updatedOutputs) => {
+          if (!mountedRef.current || controller.signal.aborted) return
           setBatchTasks(updatedTasks)
           setBatchOutputs(updatedOutputs)
         },
       })
+      if (!mountedRef.current || controller.signal.aborted) return
       setBatchTasks(tasks)
       setBatchOutputs(outputs)
 
@@ -665,8 +690,12 @@ export function VideoStudioApp({
         toast.success(`Generated ${done} verified video variant${done === 1 ? '' : 's'}.`)
       }
     } finally {
-      setBatchRunning(false)
-      batchAbortRef.current = null
+      if (batchAbortRef.current === controller) {
+        batchAbortRef.current = null
+      }
+      if (mountedRef.current) {
+        setBatchRunning(false)
+      }
     }
   }
 
@@ -1025,39 +1054,73 @@ export function VideoStudioApp({
       className="flex h-full min-h-0 w-full flex-col overflow-hidden bg-background"
       data-testid="video-studio-app"
     >
-      {/* Top Studio Command Bar */}
-      <header className="flex shrink-0 flex-wrap items-center justify-between gap-4 border-b border-border/70 bg-card/75 px-5 py-3.5 backdrop-blur-md sm:px-6">
-        <div className="flex min-w-0 items-center gap-3.5">
-          <div className="flex size-9 shrink-0 items-center justify-center rounded-xl border border-primary/25 bg-primary/10 text-primary">
-            <FilmSlateIcon className="size-4.5" weight="duotone" />
-          </div>
-          <div className="grid min-w-0 gap-0.5">
-            <div className="flex flex-wrap items-center gap-2">
-              <h1 className="text-base font-semibold tracking-tight text-foreground sm:text-lg">
-                Video Studio
-              </h1>
-              <Badge
-                className="border-emerald-500/30 bg-emerald-500/12 text-[11px] text-emerald-700 dark:text-emerald-300"
-                variant="outline"
-              >
-                Preserves original
-              </Badge>
-              <Badge className="text-[11px] text-muted-foreground" variant="outline">
-                Browser FFmpeg WASM
-              </Badge>
-            </div>
-            <p className="truncate text-xs text-muted-foreground">
-              Prepare, reframe, caption, repurpose, and send destination-approved variants straight
-              to Write &amp; Schedule.
-            </p>
-          </div>
+      {/* Top Studio Command Bar (shared 3-zone studio header grammar) */}
+      <header
+        className="flex min-h-14 shrink-0 flex-wrap items-center gap-2 border-b border-foreground/10 bg-background px-3 py-2 lg:h-14 lg:flex-nowrap lg:py-0"
+        data-studio-header="video"
+      >
+        {/* Left: Back, Studio title, and explicit local-session status */}
+        <div className="flex min-w-0 items-center gap-2">
+          <Button variant="ghost" size="icon" asChild className="size-8 shrink-0" aria-label="Back to Video Library">
+            <Link href="/library?view=assets&type=video">
+              <ArrowLeftIcon className="size-4" aria-hidden="true" />
+            </Link>
+          </Button>
+          <span
+            aria-hidden="true"
+            className="flex size-7 shrink-0 items-center justify-center rounded-md border border-primary/25 bg-primary/10 text-primary"
+          >
+            <FilmSlateIcon className="size-4" weight="duotone" />
+          </span>
+          <h1 className="truncate text-ui-lg font-semibold tracking-tight text-foreground">
+            Video Studio
+          </h1>
+          <span
+            role="status"
+            aria-live="polite"
+            data-testid="video-save-status"
+            className="hidden shrink-0 whitespace-nowrap rounded px-1.5 py-0.5 text-[0.6875rem] text-muted-foreground sm:inline"
+          >
+            {savingAll
+              ? 'Saving…'
+              : completedCount > 0
+                ? `${completedCount} variant${completedCount === 1 ? '' : 's'} ready · Preserves original`
+                : 'Local session · Preserves original'}
+          </span>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        {/* Center: View menu */}
+        <div className="mx-auto flex items-center gap-1">
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button variant="ghost" size="sm" className="h-8 text-xs">
+                View
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="center" className="w-56">
+              <DropdownMenuLabel className="text-xs">Video Studio engine</DropdownMenuLabel>
+              <DropdownMenuItem className="text-xs" disabled>
+                Browser FFmpeg WASM (local processing)
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem asChild className="text-xs">
+                <Link href="/library?view=assets&type=video">Open Video Library</Link>
+              </DropdownMenuItem>
+              <DropdownMenuItem asChild className="text-xs">
+                <Link href="/create/tools/compress-video">Open Compress Video utility</Link>
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
+
+        {/* Right: Generate -> Publish -> Save to Library (Export) */}
+        <div className="flex shrink-0 flex-wrap items-center gap-1.5">
           <Button
-            className="gap-1.5"
+            className="h-8 gap-1.5 text-xs"
             disabled={!sourceFile || batchRunning || plannedBatchTasks.length === 0}
             onClick={() => void executeBatch(false)}
+            size="sm"
+            variant={completedCount > 0 ? 'outline' : 'default'}
           >
             <PlayIcon className="size-3.5" weight="fill" />
             {batchRunning
@@ -1066,8 +1129,9 @@ export function VideoStudioApp({
           </Button>
           {batchRunning ? (
             <Button
-              className="gap-1.5"
+              className="h-8 gap-1.5 text-xs"
               onClick={() => batchAbortRef.current?.abort()}
+              size="sm"
               variant="destructive"
             >
               <StopIcon className="size-3.5" weight="fill" />
@@ -1075,28 +1139,35 @@ export function VideoStudioApp({
             </Button>
           ) : null}
           {hasFailed && !batchRunning ? (
-            <Button className="gap-1.5" onClick={() => void executeBatch(true)} variant="outline">
+            <Button
+              className="h-8 gap-1.5 text-xs"
+              onClick={() => void executeBatch(true)}
+              size="sm"
+              variant="outline"
+            >
               <ArrowClockwiseIcon className="size-3.5" />
               Retry failed only
             </Button>
           ) : null}
           <Button
-            className="gap-1.5"
-            disabled={completedCount === 0 || savingAll || !canEdit}
-            onClick={() => void handleSaveVariantsToLibrary()}
-            variant="outline"
-          >
-            <FloppyDiskIcon className="size-3.5" />
-            {savingAll ? 'Saving…' : 'Save to Library'}
-          </Button>
-          <Button
-            className="gap-1.5"
+            className="h-8 gap-1.5 text-xs"
             disabled={completedCount === 0 || sendingToWrite || !canStartPost}
             onClick={() => void handleSendToWrite()}
-            variant="secondary"
+            size="sm"
+            variant="outline"
           >
             <PaperPlaneTiltIcon className="size-3.5" weight="fill" />
             {sendingToWrite ? 'Opening Write…' : 'Send to Write & Schedule'}
+          </Button>
+          <Button
+            className="h-8 gap-1.5 text-xs"
+            disabled={completedCount === 0 || savingAll || !canEdit}
+            onClick={() => void handleSaveVariantsToLibrary()}
+            size="sm"
+            variant={completedCount > 0 ? 'default' : 'outline'}
+          >
+            <FloppyDiskIcon className="size-3.5" />
+            {savingAll ? 'Saving…' : 'Save to Library'}
           </Button>
         </div>
       </header>

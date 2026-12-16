@@ -76,8 +76,8 @@
           }
         ],
         "x-shots-entitlement": {
-          "feature": "workspace:use",
-          "minimumPlan": "free"
+          "feature": "workspace:paid",
+          "minimumPlan": "founder_hub"
         },
         "requestBody": {
           "required": true,
@@ -248,8 +248,8 @@
           }
         ],
         "x-shots-entitlement": {
-          "feature": "workspace:use",
-          "minimumPlan": "free"
+          "feature": "workspace:paid",
+          "minimumPlan": "founder_hub"
         },
         "requestBody": {
           "required": true,
@@ -382,8 +382,8 @@
           }
         ],
         "x-shots-entitlement": {
-          "feature": "workspace:use",
-          "minimumPlan": "free"
+          "feature": "workspace:paid",
+          "minimumPlan": "founder_hub"
         },
         "parameters": [
           {
@@ -470,8 +470,8 @@
           }
         ],
         "x-shots-entitlement": {
-          "feature": "workspace:use",
-          "minimumPlan": "free"
+          "feature": "workspace:paid",
+          "minimumPlan": "founder_hub"
         },
         "parameters": [
           {
@@ -10516,7 +10516,7 @@
             "schema": {
               "default": "",
               "type": "string",
-              "maxLength": 64
+              "maxLength": 512
             }
           },
           {
@@ -12692,7 +12692,8 @@
             "required": false,
             "schema": {
               "type": "string",
-              "pattern": "^[A-Za-z0-9_-]{1,128}$"
+              "minLength": 1,
+              "maxLength": 512
             }
           }
         ],
@@ -14332,7 +14333,7 @@
         "security": [
           {
             "workspaceApiKey": [
-              "artifact:read"
+              "asset:write"
             ]
           },
           {
@@ -15886,8 +15887,8 @@
             "required": false,
             "schema": {
               "type": "string",
-              "format": "cuid",
-              "pattern": "^[cC][0-9a-z]{6,}$"
+              "minLength": 1,
+              "maxLength": 512
             }
           },
           {
@@ -31936,6 +31937,69 @@
                 "minimum": -9007199254740991,
                 "maximum": 9007199254740991
               },
+              "attemptHistory": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "attemptNumber": {
+                      "type": "integer",
+                      "exclusiveMinimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "provider": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "enum": [
+                            "cloudflare",
+                            "browserbase",
+                            "private_runner"
+                          ]
+                        },
+                        {
+                          "type": "string",
+                          "const": "unknown"
+                        }
+                      ]
+                    },
+                    "status": {
+                      "type": "string",
+                      "enum": [
+                        "QUEUED",
+                        "RUNNING",
+                        "SUCCEEDED",
+                        "FAILED",
+                        "CANCELLED"
+                      ]
+                    },
+                    "failureStage": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "failureCode": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
+                    },
+                    "cacheHit": {
+                      "type": "boolean"
+                    }
+                  },
+                  "required": [
+                    "attemptNumber",
+                    "provider",
+                    "status",
+                    "failureStage",
+                    "failureCode",
+                    "cacheHit"
+                  ],
+                  "additionalProperties": false
+                }
+              },
               "createdAt": {
                 "type": "string"
               },
@@ -33138,6 +33202,69 @@
                   "type": "integer",
                   "minimum": -9007199254740991,
                   "maximum": 9007199254740991
+                },
+                "attemptHistory": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "attemptNumber": {
+                        "type": "integer",
+                        "exclusiveMinimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      "provider": {
+                        "anyOf": [
+                          {
+                            "type": "string",
+                            "enum": [
+                              "cloudflare",
+                              "browserbase",
+                              "private_runner"
+                            ]
+                          },
+                          {
+                            "type": "string",
+                            "const": "unknown"
+                          }
+                        ]
+                      },
+                      "status": {
+                        "type": "string",
+                        "enum": [
+                          "QUEUED",
+                          "RUNNING",
+                          "SUCCEEDED",
+                          "FAILED",
+                          "CANCELLED"
+                        ]
+                      },
+                      "failureStage": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "failureCode": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "cacheHit": {
+                        "type": "boolean"
+                      }
+                    },
+                    "required": [
+                      "attemptNumber",
+                      "provider",
+                      "status",
+                      "failureStage",
+                      "failureCode",
+                      "cacheHit"
+                    ],
+                    "additionalProperties": false
+                  }
                 },
                 "createdAt": {
                   "type": "string"
@@ -36004,7 +36131,7 @@
               "cursor": {
                 "default": "",
                 "type": "string",
-                "maxLength": 64
+                "maxLength": 512
               },
               "limit": {
                 "default": 25,

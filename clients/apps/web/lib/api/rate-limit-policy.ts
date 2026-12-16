@@ -153,3 +153,10 @@ export const PUBLIC_PROFILE_SUBSCRIBE_RATE_LIMIT: RateLimitPolicy = {
   name: 'public-profile-subscribe',
   windowMs: 10 * 60_000,
 }
+
+/** OpenUI release email generation requests per workspace. */
+export const OPENUI_EMAIL_RATE_LIMIT: RateLimitPolicy = {
+  maxRequests: 30,
+  name: 'openui-email',
+  windowMs: 60_000,
+}

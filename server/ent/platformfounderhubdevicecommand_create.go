@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"time"
 
+	"entgo.io/ent/dialect"
+	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/platformfounderhubdevicecommand"
@@ -18,6 +20,7 @@ type PlatformFounderHubDeviceCommandCreate struct {
 	config
 	mutation *PlatformFounderHubDeviceCommandMutation
 	hooks    []Hook
+	conflict []sql.ConflictOption
 }
 
 // SetUserID sets the "user_id" field.
@@ -119,7 +122,9 @@ func (_c *PlatformFounderHubDeviceCommandCreate) Mutation() *PlatformFounderHubD
 
 // Save creates the PlatformFounderHubDeviceCommand in the database.
 func (_c *PlatformFounderHubDeviceCommandCreate) Save(ctx context.Context) (*PlatformFounderHubDeviceCommand, error) {
-	_c.defaults()
+	if err := _c.defaults(); err != nil {
+		return nil, err
+	}
 	return withHooks(ctx, _c.sqlSave, _c.mutation, _c.hooks)
 }
 
@@ -146,7 +151,7 @@ func (_c *PlatformFounderHubDeviceCommandCreate) ExecX(ctx context.Context) {
 }
 
 // defaults sets the default values of the builder before save.
-func (_c *PlatformFounderHubDeviceCommandCreate) defaults() {
+func (_c *PlatformFounderHubDeviceCommandCreate) defaults() error {
 	if _, ok := _c.mutation.Status(); !ok {
 		v := platformfounderhubdevicecommand.DefaultStatus
 		_c.mutation.SetStatus(v)
@@ -160,9 +165,13 @@ func (_c *PlatformFounderHubDeviceCommandCreate) defaults() {
 		_c.mutation.SetResult(v)
 	}
 	if _, ok := _c.mutation.CreatedAt(); !ok {
+		if platformfounderhubdevicecommand.DefaultCreatedAt == nil {
+			return fmt.Errorf("ent: uninitialized platformfounderhubdevicecommand.DefaultCreatedAt (forgotten import ent/runtime?)")
+		}
 		v := platformfounderhubdevicecommand.DefaultCreatedAt()
 		_c.mutation.SetCreatedAt(v)
 	}
+	return nil
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -225,6 +234,7 @@ func (_c *PlatformFounderHubDeviceCommandCreate) createSpec() (*PlatformFounderH
 		_node = &PlatformFounderHubDeviceCommand{config: _c.config}
 		_spec = sqlgraph.NewCreateSpec(platformfounderhubdevicecommand.Table, sqlgraph.NewFieldSpec(platformfounderhubdevicecommand.FieldID, field.TypeString))
 	)
+	_spec.OnConflict = _c.conflict
 	if id, ok := _c.mutation.ID(); ok {
 		_node.ID = id
 		_spec.ID.Value = id
@@ -268,11 +278,243 @@ func (_c *PlatformFounderHubDeviceCommandCreate) createSpec() (*PlatformFounderH
 	return _node, _spec
 }
 
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.PlatformFounderHubDeviceCommand.Create().
+//		SetUserID(v).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.PlatformFounderHubDeviceCommandUpsert) {
+//			SetUserID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *PlatformFounderHubDeviceCommandCreate) OnConflict(opts ...sql.ConflictOption) *PlatformFounderHubDeviceCommandUpsertOne {
+	_c.conflict = opts
+	return &PlatformFounderHubDeviceCommandUpsertOne{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.PlatformFounderHubDeviceCommand.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *PlatformFounderHubDeviceCommandCreate) OnConflictColumns(columns ...string) *PlatformFounderHubDeviceCommandUpsertOne {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &PlatformFounderHubDeviceCommandUpsertOne{
+		create: _c,
+	}
+}
+
+type (
+	// PlatformFounderHubDeviceCommandUpsertOne is the builder for "upsert"-ing
+	//  one PlatformFounderHubDeviceCommand node.
+	PlatformFounderHubDeviceCommandUpsertOne struct {
+		create *PlatformFounderHubDeviceCommandCreate
+	}
+
+	// PlatformFounderHubDeviceCommandUpsert is the "OnConflict" setter.
+	PlatformFounderHubDeviceCommandUpsert struct {
+		*sql.UpdateSet
+	}
+)
+
+// SetStatus sets the "status" field.
+func (u *PlatformFounderHubDeviceCommandUpsert) SetStatus(v string) *PlatformFounderHubDeviceCommandUpsert {
+	u.Set(platformfounderhubdevicecommand.FieldStatus, v)
+	return u
+}
+
+// UpdateStatus sets the "status" field to the value that was provided on create.
+func (u *PlatformFounderHubDeviceCommandUpsert) UpdateStatus() *PlatformFounderHubDeviceCommandUpsert {
+	u.SetExcluded(platformfounderhubdevicecommand.FieldStatus)
+	return u
+}
+
+// SetError sets the "error" field.
+func (u *PlatformFounderHubDeviceCommandUpsert) SetError(v string) *PlatformFounderHubDeviceCommandUpsert {
+	u.Set(platformfounderhubdevicecommand.FieldError, v)
+	return u
+}
+
+// UpdateError sets the "error" field to the value that was provided on create.
+func (u *PlatformFounderHubDeviceCommandUpsert) UpdateError() *PlatformFounderHubDeviceCommandUpsert {
+	u.SetExcluded(platformfounderhubdevicecommand.FieldError)
+	return u
+}
+
+// SetResult sets the "result" field.
+func (u *PlatformFounderHubDeviceCommandUpsert) SetResult(v string) *PlatformFounderHubDeviceCommandUpsert {
+	u.Set(platformfounderhubdevicecommand.FieldResult, v)
+	return u
+}
+
+// UpdateResult sets the "result" field to the value that was provided on create.
+func (u *PlatformFounderHubDeviceCommandUpsert) UpdateResult() *PlatformFounderHubDeviceCommandUpsert {
+	u.SetExcluded(platformfounderhubdevicecommand.FieldResult)
+	return u
+}
+
+// UpdateNewValues updates the mutable fields using the new values that were set on create except the ID field.
+// Using this option is equivalent to using:
+//
+//	client.PlatformFounderHubDeviceCommand.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(platformfounderhubdevicecommand.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *PlatformFounderHubDeviceCommandUpsertOne) UpdateNewValues() *PlatformFounderHubDeviceCommandUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		if _, exists := u.create.mutation.ID(); exists {
+			s.SetIgnore(platformfounderhubdevicecommand.FieldID)
+		}
+		if _, exists := u.create.mutation.UserID(); exists {
+			s.SetIgnore(platformfounderhubdevicecommand.FieldUserID)
+		}
+		if _, exists := u.create.mutation.DeviceID(); exists {
+			s.SetIgnore(platformfounderhubdevicecommand.FieldDeviceID)
+		}
+		if _, exists := u.create.mutation.Kind(); exists {
+			s.SetIgnore(platformfounderhubdevicecommand.FieldKind)
+		}
+		if _, exists := u.create.mutation.Argument(); exists {
+			s.SetIgnore(platformfounderhubdevicecommand.FieldArgument)
+		}
+		if _, exists := u.create.mutation.CreatedAt(); exists {
+			s.SetIgnore(platformfounderhubdevicecommand.FieldCreatedAt)
+		}
+		if _, exists := u.create.mutation.ExpiresAt(); exists {
+			s.SetIgnore(platformfounderhubdevicecommand.FieldExpiresAt)
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.PlatformFounderHubDeviceCommand.Create().
+//	    OnConflict(sql.ResolveWithIgnore()).
+//	    Exec(ctx)
+func (u *PlatformFounderHubDeviceCommandUpsertOne) Ignore() *PlatformFounderHubDeviceCommandUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *PlatformFounderHubDeviceCommandUpsertOne) DoNothing() *PlatformFounderHubDeviceCommandUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the PlatformFounderHubDeviceCommandCreate.OnConflict
+// documentation for more info.
+func (u *PlatformFounderHubDeviceCommandUpsertOne) Update(set func(*PlatformFounderHubDeviceCommandUpsert)) *PlatformFounderHubDeviceCommandUpsertOne {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&PlatformFounderHubDeviceCommandUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetStatus sets the "status" field.
+func (u *PlatformFounderHubDeviceCommandUpsertOne) SetStatus(v string) *PlatformFounderHubDeviceCommandUpsertOne {
+	return u.Update(func(s *PlatformFounderHubDeviceCommandUpsert) {
+		s.SetStatus(v)
+	})
+}
+
+// UpdateStatus sets the "status" field to the value that was provided on create.
+func (u *PlatformFounderHubDeviceCommandUpsertOne) UpdateStatus() *PlatformFounderHubDeviceCommandUpsertOne {
+	return u.Update(func(s *PlatformFounderHubDeviceCommandUpsert) {
+		s.UpdateStatus()
+	})
+}
+
+// SetError sets the "error" field.
+func (u *PlatformFounderHubDeviceCommandUpsertOne) SetError(v string) *PlatformFounderHubDeviceCommandUpsertOne {
+	return u.Update(func(s *PlatformFounderHubDeviceCommandUpsert) {
+		s.SetError(v)
+	})
+}
+
+// UpdateError sets the "error" field to the value that was provided on create.
+func (u *PlatformFounderHubDeviceCommandUpsertOne) UpdateError() *PlatformFounderHubDeviceCommandUpsertOne {
+	return u.Update(func(s *PlatformFounderHubDeviceCommandUpsert) {
+		s.UpdateError()
+	})
+}
+
+// SetResult sets the "result" field.
+func (u *PlatformFounderHubDeviceCommandUpsertOne) SetResult(v string) *PlatformFounderHubDeviceCommandUpsertOne {
+	return u.Update(func(s *PlatformFounderHubDeviceCommandUpsert) {
+		s.SetResult(v)
+	})
+}
+
+// UpdateResult sets the "result" field to the value that was provided on create.
+func (u *PlatformFounderHubDeviceCommandUpsertOne) UpdateResult() *PlatformFounderHubDeviceCommandUpsertOne {
+	return u.Update(func(s *PlatformFounderHubDeviceCommandUpsert) {
+		s.UpdateResult()
+	})
+}
+
+// Exec executes the query.
+func (u *PlatformFounderHubDeviceCommandUpsertOne) Exec(ctx context.Context) error {
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for PlatformFounderHubDeviceCommandCreate.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *PlatformFounderHubDeviceCommandUpsertOne) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// Exec executes the UPSERT query and returns the inserted/updated ID.
+func (u *PlatformFounderHubDeviceCommandUpsertOne) ID(ctx context.Context) (id string, err error) {
+	if u.create.driver.Dialect() == dialect.MySQL {
+		// In case of "ON CONFLICT", there is no way to get back non-numeric ID
+		// fields from the database since MySQL does not support the RETURNING clause.
+		return id, errors.New("ent: PlatformFounderHubDeviceCommandUpsertOne.ID is not supported by MySQL driver. Use PlatformFounderHubDeviceCommandUpsertOne.Exec instead")
+	}
+	node, err := u.create.Save(ctx)
+	if err != nil {
+		return id, err
+	}
+	return node.ID, nil
+}
+
+// IDX is like ID, but panics if an error occurs.
+func (u *PlatformFounderHubDeviceCommandUpsertOne) IDX(ctx context.Context) string {
+	id, err := u.ID(ctx)
+	if err != nil {
+		panic(err)
+	}
+	return id
+}
+
 // PlatformFounderHubDeviceCommandCreateBulk is the builder for creating many PlatformFounderHubDeviceCommand entities in bulk.
 type PlatformFounderHubDeviceCommandCreateBulk struct {
 	config
 	err      error
 	builders []*PlatformFounderHubDeviceCommandCreate
+	conflict []sql.ConflictOption
 }
 
 // Save creates the PlatformFounderHubDeviceCommand entities in the database.
@@ -302,6 +544,7 @@ func (_c *PlatformFounderHubDeviceCommandCreateBulk) Save(ctx context.Context) (
 					_, err = mutators[i+1].Mutate(root, _c.builders[i+1].mutation)
 				} else {
 					spec := &sqlgraph.BatchCreateSpec{Nodes: specs}
+					spec.OnConflict = _c.conflict
 					// Invoke the actual operation on the latest mutation in the chain.
 					if err = sqlgraph.BatchCreate(ctx, _c.driver, spec); err != nil {
 						if sqlgraph.IsConstraintError(err) {
@@ -348,6 +591,180 @@ func (_c *PlatformFounderHubDeviceCommandCreateBulk) Exec(ctx context.Context) e
 // ExecX is like Exec, but panics if an error occurs.
 func (_c *PlatformFounderHubDeviceCommandCreateBulk) ExecX(ctx context.Context) {
 	if err := _c.Exec(ctx); err != nil {
+		panic(err)
+	}
+}
+
+// OnConflict allows configuring the `ON CONFLICT` / `ON DUPLICATE KEY` clause
+// of the `INSERT` statement. For example:
+//
+//	client.PlatformFounderHubDeviceCommand.CreateBulk(builders...).
+//		OnConflict(
+//			// Update the row with the new values
+//			// the was proposed for insertion.
+//			sql.ResolveWithNewValues(),
+//		).
+//		// Override some of the fields with custom
+//		// update values.
+//		Update(func(u *ent.PlatformFounderHubDeviceCommandUpsert) {
+//			SetUserID(v+v).
+//		}).
+//		Exec(ctx)
+func (_c *PlatformFounderHubDeviceCommandCreateBulk) OnConflict(opts ...sql.ConflictOption) *PlatformFounderHubDeviceCommandUpsertBulk {
+	_c.conflict = opts
+	return &PlatformFounderHubDeviceCommandUpsertBulk{
+		create: _c,
+	}
+}
+
+// OnConflictColumns calls `OnConflict` and configures the columns
+// as conflict target. Using this option is equivalent to using:
+//
+//	client.PlatformFounderHubDeviceCommand.Create().
+//		OnConflict(sql.ConflictColumns(columns...)).
+//		Exec(ctx)
+func (_c *PlatformFounderHubDeviceCommandCreateBulk) OnConflictColumns(columns ...string) *PlatformFounderHubDeviceCommandUpsertBulk {
+	_c.conflict = append(_c.conflict, sql.ConflictColumns(columns...))
+	return &PlatformFounderHubDeviceCommandUpsertBulk{
+		create: _c,
+	}
+}
+
+// PlatformFounderHubDeviceCommandUpsertBulk is the builder for "upsert"-ing
+// a bulk of PlatformFounderHubDeviceCommand nodes.
+type PlatformFounderHubDeviceCommandUpsertBulk struct {
+	create *PlatformFounderHubDeviceCommandCreateBulk
+}
+
+// UpdateNewValues updates the mutable fields using the new values that
+// were set on create. Using this option is equivalent to using:
+//
+//	client.PlatformFounderHubDeviceCommand.Create().
+//		OnConflict(
+//			sql.ResolveWithNewValues(),
+//			sql.ResolveWith(func(u *sql.UpdateSet) {
+//				u.SetIgnore(platformfounderhubdevicecommand.FieldID)
+//			}),
+//		).
+//		Exec(ctx)
+func (u *PlatformFounderHubDeviceCommandUpsertBulk) UpdateNewValues() *PlatformFounderHubDeviceCommandUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithNewValues())
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(s *sql.UpdateSet) {
+		for _, b := range u.create.builders {
+			if _, exists := b.mutation.ID(); exists {
+				s.SetIgnore(platformfounderhubdevicecommand.FieldID)
+			}
+			if _, exists := b.mutation.UserID(); exists {
+				s.SetIgnore(platformfounderhubdevicecommand.FieldUserID)
+			}
+			if _, exists := b.mutation.DeviceID(); exists {
+				s.SetIgnore(platformfounderhubdevicecommand.FieldDeviceID)
+			}
+			if _, exists := b.mutation.Kind(); exists {
+				s.SetIgnore(platformfounderhubdevicecommand.FieldKind)
+			}
+			if _, exists := b.mutation.Argument(); exists {
+				s.SetIgnore(platformfounderhubdevicecommand.FieldArgument)
+			}
+			if _, exists := b.mutation.CreatedAt(); exists {
+				s.SetIgnore(platformfounderhubdevicecommand.FieldCreatedAt)
+			}
+			if _, exists := b.mutation.ExpiresAt(); exists {
+				s.SetIgnore(platformfounderhubdevicecommand.FieldExpiresAt)
+			}
+		}
+	}))
+	return u
+}
+
+// Ignore sets each column to itself in case of conflict.
+// Using this option is equivalent to using:
+//
+//	client.PlatformFounderHubDeviceCommand.Create().
+//		OnConflict(sql.ResolveWithIgnore()).
+//		Exec(ctx)
+func (u *PlatformFounderHubDeviceCommandUpsertBulk) Ignore() *PlatformFounderHubDeviceCommandUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWithIgnore())
+	return u
+}
+
+// DoNothing configures the conflict_action to `DO NOTHING`.
+// Supported only by SQLite and PostgreSQL.
+func (u *PlatformFounderHubDeviceCommandUpsertBulk) DoNothing() *PlatformFounderHubDeviceCommandUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.DoNothing())
+	return u
+}
+
+// Update allows overriding fields `UPDATE` values. See the PlatformFounderHubDeviceCommandCreateBulk.OnConflict
+// documentation for more info.
+func (u *PlatformFounderHubDeviceCommandUpsertBulk) Update(set func(*PlatformFounderHubDeviceCommandUpsert)) *PlatformFounderHubDeviceCommandUpsertBulk {
+	u.create.conflict = append(u.create.conflict, sql.ResolveWith(func(update *sql.UpdateSet) {
+		set(&PlatformFounderHubDeviceCommandUpsert{UpdateSet: update})
+	}))
+	return u
+}
+
+// SetStatus sets the "status" field.
+func (u *PlatformFounderHubDeviceCommandUpsertBulk) SetStatus(v string) *PlatformFounderHubDeviceCommandUpsertBulk {
+	return u.Update(func(s *PlatformFounderHubDeviceCommandUpsert) {
+		s.SetStatus(v)
+	})
+}
+
+// UpdateStatus sets the "status" field to the value that was provided on create.
+func (u *PlatformFounderHubDeviceCommandUpsertBulk) UpdateStatus() *PlatformFounderHubDeviceCommandUpsertBulk {
+	return u.Update(func(s *PlatformFounderHubDeviceCommandUpsert) {
+		s.UpdateStatus()
+	})
+}
+
+// SetError sets the "error" field.
+func (u *PlatformFounderHubDeviceCommandUpsertBulk) SetError(v string) *PlatformFounderHubDeviceCommandUpsertBulk {
+	return u.Update(func(s *PlatformFounderHubDeviceCommandUpsert) {
+		s.SetError(v)
+	})
+}
+
+// UpdateError sets the "error" field to the value that was provided on create.
+func (u *PlatformFounderHubDeviceCommandUpsertBulk) UpdateError() *PlatformFounderHubDeviceCommandUpsertBulk {
+	return u.Update(func(s *PlatformFounderHubDeviceCommandUpsert) {
+		s.UpdateError()
+	})
+}
+
+// SetResult sets the "result" field.
+func (u *PlatformFounderHubDeviceCommandUpsertBulk) SetResult(v string) *PlatformFounderHubDeviceCommandUpsertBulk {
+	return u.Update(func(s *PlatformFounderHubDeviceCommandUpsert) {
+		s.SetResult(v)
+	})
+}
+
+// UpdateResult sets the "result" field to the value that was provided on create.
+func (u *PlatformFounderHubDeviceCommandUpsertBulk) UpdateResult() *PlatformFounderHubDeviceCommandUpsertBulk {
+	return u.Update(func(s *PlatformFounderHubDeviceCommandUpsert) {
+		s.UpdateResult()
+	})
+}
+
+// Exec executes the query.
+func (u *PlatformFounderHubDeviceCommandUpsertBulk) Exec(ctx context.Context) error {
+	if u.create.err != nil {
+		return u.create.err
+	}
+	for i, b := range u.create.builders {
+		if len(b.conflict) != 0 {
+			return fmt.Errorf("ent: OnConflict was set for builder %d. Set it on the PlatformFounderHubDeviceCommandCreateBulk instead", i)
+		}
+	}
+	if len(u.create.conflict) == 0 {
+		return errors.New("ent: missing options for PlatformFounderHubDeviceCommandCreateBulk.OnConflict")
+	}
+	return u.create.Exec(ctx)
+}
+
+// ExecX is like Exec, but panics if an error occurs.
+func (u *PlatformFounderHubDeviceCommandUpsertBulk) ExecX(ctx context.Context) {
+	if err := u.create.Exec(ctx); err != nil {
 		panic(err)
 	}
 }

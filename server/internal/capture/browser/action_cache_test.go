@@ -23,8 +23,21 @@ func TestNormalizeCompiledStepsAndControlMatching(t *testing.T) {
 	}
 
 	controls := []NavigationControl{
+		{ID: 0, Kind: "link", Label: "Billing", Path: "/billing-history"},
 		{ID: 1, Kind: "link", Label: "Billing", Path: "/billing"},
 		{ID: 2, Kind: "tab", Label: "Invoices", Path: ""},
+	}
+	for _, st := range []CompiledStep{
+		{Kind: "link", Name: "Billing", Path: "/gone"},
+		{Kind: "link", Name: "Billing"},
+		{Kind: "button", Name: "Expand"},
+	} {
+		if _, ok := findMatchingControl(st, append(controls, NavigationControl{Kind: "button", Label: "Expand"}, NavigationControl{Kind: "button", Label: "expand"})); ok {
+			t.Errorf("unsafe fallback for %+v", st)
+		}
+	}
+	if _, ok := findMatchingControl(CompiledStep{Kind: "fill", Name: "Search"}, []NavigationControl{{Kind: "search", Label: "Search"}}); !ok {
+		t.Error("compiled fill must bind to observed search field")
 	}
 	if match, ok := findMatchingControl(CompiledStep{Kind: "link", Name: "billing", Path: "/billing"}, controls); !ok || match.ID != 1 {
 		t.Fatalf("expected match on ID 1, got %+v ok=%v", match, ok)
@@ -37,6 +50,36 @@ func TestNormalizeCompiledStepsAndControlMatching(t *testing.T) {
 	}
 }
 
+func TestPrivateRouteContainsNoPageText(t *testing.T) {
+	view := NavigationObservation{Path: "/analytics", Headings: []string{"Account totals"}, Ready: true}
+	steps := []CompiledStep{{Kind: "link", Path: "/analytics", Name: "Analytics", Selector: "#private"}, {Kind: "tab", Name: "Activity", Destination: view.destination()}}
+	safe := PrivateRoute(steps)
+	if len(safe) != 2 || safe[0].Name != "" || safe[0].Path != "" || safe[0].Selector != "" || safe[1].Name != "" || safe[1].Destination != view.destination() {
+		t.Fatal("route contained page data or lost proof")
+	}
+	controls := []NavigationControl{{Kind: "link", Label: "Analytics", Path: "/wrong"}, {Kind: "link", Label: "New label", Path: "/analytics", ID: 1}}
+	if match, ok := findMatchingControl(safe[0], controls); !ok || match.ID != 1 {
+		t.Fatal("private path not bound to exact destination")
+	}
+	if _, ok := findMatchingControl(safe[1], []NavigationControl{{Kind: "tab", Label: "Activity"}, {Kind: "tab", Label: "Activity"}}); ok {
+		t.Fatal("duplicate tab replayed")
+	}
+	if PrivateRoute([]CompiledStep{{Kind: "fill", SearchValue: "private", Destination: view.destination()}}) != nil {
+		t.Fatal("search value left the runner")
+	}
+}
+
+func TestFeatureMarkerEvidence(t *testing.T) {
+	for marker, want := range map[string]bool{
+		"div": false, "#root": false, "html > body": false, `[role = "main"]`: false, "main, #report": false, "body:not(#report)": false,
+		`[data-testid="analytics-report"]`: true, "main #reports": true, ".usage-chart, #reports": true,
+	} {
+		if (Recipe{Markers: []string{marker}}).HasFeatureMarker() != want {
+			t.Errorf("marker %q", marker)
+		}
+	}
+}
+
 func TestRealChromeActionCacheHitAndHealFallback(t *testing.T) {
 	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/html; charset=utf-8")
@@ -44,8 +87,8 @@ func TestRealChromeActionCacheHitAndHealFallback(t *testing.T) {
 		case "/dashboard":
 			_, _ = w.Write([]byte(`<!doctype html><html><body>
 				<header><span data-testid="account">demo@acme.test</span></header>
-				<nav><a id="nav-billing" href="/billing">Billing</a></nav>
-				<main><h1>Dashboard</h1></main>
+				<nav><a href="/billing-history">Billing</a><a id="nav-billing" href="/billing">Billing</a></nav>
+				<main><h1>Dashboard</h1><p>other@visitor.com</p></main>
 			</body></html>`))
 		case "/billing":
 			_, _ = w.Write([]byte(`<!doctype html><html><body>
@@ -140,5 +183,40 @@ func TestRealChromeActionCacheHitAndHealFallback(t *testing.T) {
 	}
 	if res2.CacheHit || healedCalls == 0 || len(res2.CompiledSteps) == 0 {
 		t.Fatalf("expected self-heal compilation after stale cache miss: cacheHit=%v calls=%d compiled=%+v", res2.CacheHit, healedCalls, res2.CompiledSteps)
+	}
+
+	if res2.CompiledSteps[0].Destination == "" {
+		t.Fatal("missing destination proof")
+	}
+	input := RunInput{Target: target, State: state, Recipe: Recipe{SchemaVersion: RecipeSchemaVersion, Viewport: Viewport{Width: 1280, Height: 720}, Steps: []Step{{Kind: StepNavigate, Path: "/dashboard"}}, Markers: []string{"#billing-heading"}, SequenceShots: 2, Navigation: &Navigation{Objective: "Open billing plans", MaxSteps: 3, CreditLimit: 5}}, CachedSteps: res2.CompiledSteps}
+	offline, err := Run(ctx, b2, input)
+	if err != nil || !offline.CacheHit || len(offline.Sequence) != 0 || len(offline.Image) == 0 {
+		t.Fatalf("offline replay must omit sensitive intermediate: %v", err)
+	}
+	input.CachedSteps = []CompiledStep{{Kind: "link", Path: "/gone"}}
+	_, err = Run(ctx, b2, input)
+	failed(t, err, NavigationUnconfigured)
+	input.Recipe.Steps[0].Path = "/billing"
+	input.Recipe.SequenceShots = 0
+	input.CachedSteps = nil
+	input.NextNavigation = func(context.Context, NavigationObservation) (NavigationChoice, error) {
+		n := -1
+		return NavigationChoice{Action: "capture", ControlID: &n}, nil
+	}
+	framed, err := Run(ctx, b2, input)
+	if err != nil || len(framed.CompiledSteps) != 1 || framed.CompiledSteps[0].Kind != "frame" {
+		t.Fatalf("ready page did not compile: %v", err)
+	}
+	input.NextNavigation = nil
+	input.CachedSteps = PrivateRoute(framed.CompiledSteps)
+	replayed, err := Run(ctx, b2, input)
+	if err != nil || !replayed.CacheHit {
+		t.Fatalf("ready page not replayed: %v", err)
+	}
+	// The destination can drift while the link still exists. A generic
+	// marker alone cannot turn a new heading into a replay hit.
+	view := NavigationObservation{Path: "/billing", Headings: []string{"Other feature"}, Ready: true}
+	if _, ok := replayChoice(res2.CompiledSteps, len(res2.CompiledSteps), view); ok {
+		t.Fatal("changed feature replayed")
 	}
 }

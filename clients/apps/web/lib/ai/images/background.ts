@@ -81,18 +81,31 @@ export async function callImageModel(
     signal: AbortSignal.timeout(120_000),
   })
   if (!response.ok) {
-    const detail = await response.text().catch(() => '')
+    // Discard body without leaking raw upstream provider text (which may quote prompts or keys).
+    await response.body?.cancel().catch(() => undefined)
+    console.error(
+      JSON.stringify({
+        event: 'ai.image.generate.failed',
+        model: process.env.PLATFORM_AI_IMAGE_MODEL?.trim() || DEFAULT_IMAGE_MODEL,
+        statusCode: response.status,
+      })
+    )
     throw new BackgroundGenerationError(
       response.status === 402
         ? 'The AI provider account is out of credit. Try again later.'
         : response.status === 429
           ? 'The image model is busy. Try again in a minute.'
-          : `The image model failed (${response.status}). ${detail.slice(0, 200)}`.trim()
+          : 'The image model failed to generate an image. Try again.'
     )
   }
   const body = imageResponseSchema.parse(await response.json())
-  // A response without a reported cost is still charged, at a typical image price.
-  await record(body.usage?.cost ?? FALLBACK_IMAGE_COST_USD)
+  // A response without a positive reported cost is still charged, at a typical image price.
+  const reportedCost = body.usage?.cost
+  const costUsd =
+    typeof reportedCost === 'number' && Number.isFinite(reportedCost) && reportedCost > 0
+      ? reportedCost
+      : FALLBACK_IMAGE_COST_USD
+  await record(costUsd)
   const url = body.choices[0]!.message.images?.[0]?.image_url.url
   const data = url?.match(/^data:image\/[a-z0-9.+-]+(?:;[^;,]+)*;base64,(.+)$/i)?.[1]
   if (!data) {

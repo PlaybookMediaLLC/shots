@@ -9,6 +9,7 @@ import (
 
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/sql"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/campaign"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/contentangle"
 )
 
@@ -30,8 +31,46 @@ type ContentAngle struct {
 	// CreatedAt holds the value of the "created_at" field.
 	CreatedAt time.Time `json:"created_at,omitempty"`
 	// UpdatedAt holds the value of the "updated_at" field.
-	UpdatedAt    time.Time `json:"updated_at,omitempty"`
+	UpdatedAt time.Time `json:"updated_at,omitempty"`
+	// Edges holds the relations/edges for other nodes in the graph.
+	// The values are being populated by the ContentAngleQuery when eager-loading is set.
+	Edges        ContentAngleEdges `json:"edges"`
 	selectValues sql.SelectValues
+}
+
+// ContentAngleEdges holds the relations/edges for other nodes in the graph.
+type ContentAngleEdges struct {
+	// Campaign holds the value of the campaign edge.
+	Campaign *Campaign `json:"campaign,omitempty"`
+	// Posts holds the value of the posts edge.
+	Posts []*CampaignPost `json:"posts,omitempty"`
+	// loadedTypes holds the information for reporting if a
+	// type was loaded (or requested) in eager-loading or not.
+	loadedTypes [2]bool
+	// totalCount holds the count of the edges above.
+	totalCount [1]map[string]int
+
+	namedPosts map[string][]*CampaignPost
+}
+
+// CampaignOrErr returns the Campaign value or an error if the edge
+// was not loaded in eager-loading, or loaded but was not found.
+func (e ContentAngleEdges) CampaignOrErr() (*Campaign, error) {
+	if e.Campaign != nil {
+		return e.Campaign, nil
+	} else if e.loadedTypes[0] {
+		return nil, &NotFoundError{label: campaign.Label}
+	}
+	return nil, &NotLoadedError{edge: "campaign"}
+}
+
+// PostsOrErr returns the Posts value or an error if the edge
+// was not loaded in eager-loading.
+func (e ContentAngleEdges) PostsOrErr() ([]*CampaignPost, error) {
+	if e.loadedTypes[1] {
+		return e.Posts, nil
+	}
+	return nil, &NotLoadedError{edge: "posts"}
 }
 
 // scanValues returns the types for scanning values from sql.Rows.
@@ -121,6 +160,16 @@ func (_m *ContentAngle) Value(name string) (ent.Value, error) {
 	return _m.selectValues.Get(name)
 }
 
+// QueryCampaign queries the "campaign" edge of the ContentAngle entity.
+func (_m *ContentAngle) QueryCampaign() *CampaignQuery {
+	return NewContentAngleClient(_m.config).QueryCampaign(_m)
+}
+
+// QueryPosts queries the "posts" edge of the ContentAngle entity.
+func (_m *ContentAngle) QueryPosts() *CampaignPostQuery {
+	return NewContentAngleClient(_m.config).QueryPosts(_m)
+}
+
 // Update returns a builder for updating this ContentAngle.
 // Note that you need to call ContentAngle.Unwrap() before calling this method if this ContentAngle
 // was returned from a transaction, and the transaction was committed or rolled back.
@@ -166,6 +215,30 @@ func (_m *ContentAngle) String() string {
 	builder.WriteString(_m.UpdatedAt.Format(time.ANSIC))
 	builder.WriteByte(')')
 	return builder.String()
+}
+
+// NamedPosts returns the Posts named value or an error if the edge was not
+// loaded in eager-loading with this name.
+func (_m *ContentAngle) NamedPosts(name string) ([]*CampaignPost, error) {
+	if _m.Edges.namedPosts == nil {
+		return nil, &NotLoadedError{edge: name}
+	}
+	nodes, ok := _m.Edges.namedPosts[name]
+	if !ok {
+		return nil, &NotLoadedError{edge: name}
+	}
+	return nodes, nil
+}
+
+func (_m *ContentAngle) appendNamedPosts(name string, edges ...*CampaignPost) {
+	if _m.Edges.namedPosts == nil {
+		_m.Edges.namedPosts = make(map[string][]*CampaignPost)
+	}
+	if len(edges) == 0 {
+		_m.Edges.namedPosts[name] = []*CampaignPost{}
+	} else {
+		_m.Edges.namedPosts[name] = append(_m.Edges.namedPosts[name], edges...)
+	}
 }
 
 // ContentAngles is a parsable slice of ContentAngle.

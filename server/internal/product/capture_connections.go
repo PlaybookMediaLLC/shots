@@ -213,6 +213,7 @@ type CreateCaptureConnectionInput struct {
 
 // CreateCaptureConnection registers an app; signing in comes next.
 func (c *Configuration) CreateCaptureConnection(ctx context.Context, actor Actor, input CreateCaptureConnectionInput) (*CaptureConnectionRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeAutomationAdmin(ctx, actor); err != nil {
 		return nil, err
 	}
@@ -303,9 +304,16 @@ func (c *Configuration) CreateCaptureConnection(ctx context.Context, actor Actor
 	var bbContextID string
 	if runtime == browser.RuntimeBrowserbase {
 		if rr, ok := c.captureRunner.(runtimeCaptureRunner); ok {
-			if ctxID, ctxErr := rr.CreateContext(ctx, runtime); ctxErr == nil && ctxID != "" {
-				bbContextID = ctxID
+			ctxID, ctxErr := rr.CreateContext(ctx, runtime)
+			if ctxErr != nil || ctxID == "" {
+				return nil, &browser.Failure{Code: browser.ProviderUnavailable}
 			}
+			bbContextID = ctxID
+			defer func() {
+				if bbContextID != "" {
+					c.discardBrowserbaseContext(context.WithoutCancel(ctx), bbContextID)
+				}
+			}()
 		}
 	}
 	connID := cuid.New()
@@ -401,12 +409,14 @@ func (c *Configuration) CreateCaptureConnection(ctx context.Context, actor Actor
 	if err := tx.Commit(); err != nil {
 		return nil, err
 	}
+	bbContextID = "" // committed connection now owns the profile
 	record := captureConnectionRecord(row)
 	return &record, nil
 }
 
 // ListCaptureConnections shows the workspace's connections to any member.
 func (c *Configuration) ListCaptureConnections(ctx context.Context, actor Actor) ([]CaptureConnectionRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.AuthorizeRead(ctx, actor); err != nil {
 		return nil, err
 	}
@@ -432,6 +442,7 @@ type CaptureConnectStart struct {
 // StartCaptureConnect opens a browser for an owner or admin to sign in through.
 // A reconnect replaces any unfinished sign-in, whose browser closes.
 func (c *Configuration) StartCaptureConnect(ctx context.Context, actor Actor, id string) (*CaptureConnectStart, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeAutomationAdmin(ctx, actor); err != nil {
 		return nil, err
 	}
@@ -451,6 +462,13 @@ func (c *Configuration) StartCaptureConnect(ctx context.Context, actor Actor, id
 	runtime, target, err := c.resolveCaptureRuntimeAndTarget(ctx, row, "")
 	if err != nil {
 		return nil, captureProviderError(err)
+	}
+	if row.ConnectSessionID != nil {
+		// Release the previous viewer before opening a new profile writer.
+		// Never overwrite the only handle while closure is unconfirmed.
+		if err := c.captureRunner.Close(ctx, *row.ConnectSessionID); err != nil {
+			return nil, captureProviderError(err)
+		}
 	}
 	hosts := append(slices.Clone(target.Hosts), row.LoginHosts...)
 	var session string
@@ -497,7 +515,8 @@ func (c *Configuration) StartCaptureConnect(ctx context.Context, actor Actor, id
 	}
 	defer tx.Rollback()
 	locked, err := lockCaptureConnection(ctx, tx, actor.OrganizationID, id)
-	if err == nil && locked.Status == platformappconnection.StatusREVOKED {
+	if err == nil && (locked.Status == platformappconnection.StatusREVOKED || (locked.ConnectSessionID != nil && *locked.ConnectSessionID != optionalText(row.ConnectSessionID))) {
+		// A concurrent reconnect won while the provider was allocating.
 		err = publishing.ErrInvalidState
 	}
 	if err == nil {
@@ -522,9 +541,6 @@ func (c *Configuration) StartCaptureConnect(ctx context.Context, actor Actor, id
 		closeNew()
 		return nil, err
 	}
-	if locked.ConnectSessionID != nil {
-		_ = c.closeForRuntime(context.WithoutCancel(ctx), runtime, *locked.ConnectSessionID)
-	}
 	c.closeAuthSessions(ctx, autoSessions)
 	return &CaptureConnectStart{IntentID: intent, LiveViewURL: link, ExpiresAt: expires}, nil
 }
@@ -535,8 +551,8 @@ func captureProviderError(err error) error {
 	if errors.As(err, &failure) {
 		return failure
 	}
-	// Provider errors here carry only a status, so they are safe to log.
-	slog.Warn("browser provider request failed", "reason", err.Error())
+	// Transport errors can include a bearer URL or session identifier.
+	slog.Warn("browser provider request failed")
 	return &browser.Failure{Code: browser.ProviderUnavailable}
 }
 
@@ -554,6 +570,7 @@ func lockCaptureConnection(ctx context.Context, tx *ent.Tx, org, id string) (*en
 // RefreshCaptureConnect reopens the same person's unfinished sign-in without
 // replacing its browser, intent or deadline. The bearer link is never stored.
 func (c *Configuration) RefreshCaptureConnect(ctx context.Context, actor Actor, id string) (*CaptureConnectStart, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeAutomationAdmin(ctx, actor); err != nil {
 		return nil, err
 	}
@@ -603,6 +620,7 @@ func (c *Configuration) RefreshCaptureConnect(ctx context.Context, actor Actor, 
 // exact sign-in, once. It proves nothing: the worker must restore the state in
 // a fresh browser before the connection counts as ready.
 func (c *Configuration) FinishCaptureConnect(ctx context.Context, actor Actor, id, intent string) error {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeAutomationAdmin(ctx, actor); err != nil {
 		return err
 	}
@@ -635,6 +653,7 @@ func (c *Configuration) FinishCaptureConnect(ctx context.Context, actor Actor, i
 // close their browser, then prove a fresh browser restores it as the expected
 // account. Only then is the connection ready and waiting jobs resume.
 func (c *Configuration) CompleteCaptureConnection(ctx context.Context, org, id string) error {
+	ctx = ensureOrgViewer(ctx, org)
 	if !c.CaptureAvailable() {
 		return ErrAuthenticatedCaptureUnavailable
 	}
@@ -652,13 +671,15 @@ func (c *Configuration) CompleteCaptureConnection(ctx context.Context, org, id s
 	cleanup := context.WithoutCancel(ctx)
 	runtime, target, err := c.resolveCaptureRuntimeAndTarget(ctx, row, "")
 	if err != nil {
-		_ = c.closeForRuntime(cleanup, c.resolveConnectionRuntime(ctx, row), session)
-		return c.failCaptureConnection(cleanup, org, id, intent, captureProviderError(err))
+		closeErr := c.captureRunner.Close(cleanup, session)
+		return c.failCaptureConnection(cleanup, org, id, intent, captureProviderError(err), closeErr != nil)
 	}
 	state, discovered, err := c.exportWithRoutesForRuntime(ctx, runtime, session, target)
-	_ = c.closeForRuntime(cleanup, runtime, session)
+	if closeErr := c.captureRunner.Close(cleanup, session); closeErr != nil {
+		return c.failCaptureConnection(cleanup, org, id, intent, captureProviderError(closeErr), true)
+	}
 	if err != nil {
-		return c.failCaptureConnection(cleanup, org, id, intent, captureSignInFailure(err, browser.SignInIncomplete))
+		return c.failCaptureConnection(cleanup, org, id, intent, captureSignInFailure(err, browser.SignInIncomplete), false)
 	}
 	var fresh string
 	if rr, ok := c.captureRunner.(runtimeCaptureRunner); ok {
@@ -675,12 +696,12 @@ func (c *Configuration) CompleteCaptureConnection(ctx context.Context, org, id s
 		fresh, err = c.captureRunner.Allocate(ctx, target.Hosts, 3*time.Minute)
 	}
 	if err != nil {
-		return c.failCaptureConnection(cleanup, org, id, intent, err)
+		return c.failCaptureConnection(cleanup, org, id, intent, err, false)
 	}
 	err = c.verifyForRuntime(ctx, runtime, fresh, target, state)
 	_ = c.closeForRuntime(cleanup, runtime, fresh)
 	if err != nil {
-		return c.failCaptureConnection(cleanup, org, id, intent, captureSignInFailure(err, browser.SessionRestoreFailed))
+		return c.failCaptureConnection(cleanup, org, id, intent, captureSignInFailure(err, browser.SessionRestoreFailed), false)
 	}
 	actor := Actor{OrganizationID: org, Kind: "service", Display: "capture", RequestID: id}
 	_, _, err = c.commitVerifiedConnectionState(ctx, actor, org, id, state, commitConnectionOptions{
@@ -945,6 +966,7 @@ func fetchBootstrapState(ctx context.Context, client *http.Client, endpoint stri
 // approved BootstrapURL for short-lived demo session cookies/localStorage,
 // verifies them in a fresh isolated browser, seals them, and resumes parked work.
 func (c *Configuration) BootstrapCaptureConnection(ctx context.Context, actor Actor, id string) (*CaptureConnectionRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeAutomationAdmin(ctx, actor); err != nil {
 		return nil, err
 	}
@@ -1105,6 +1127,7 @@ func (c *Configuration) admitBootstrapRecovery(ctx context.Context, tx *ent.Tx, 
 // BootstrapURL, proves it in a fresh browser, seals it, and resumes parked
 // capture jobs and release automation runs.
 func (c *Configuration) RunCaptureBootstrapRecovery(ctx context.Context, org, id string) error {
+	ctx = ensureOrgViewer(ctx, org)
 	if !c.CaptureAvailable() {
 		return ErrAuthenticatedCaptureUnavailable
 	}
@@ -1224,7 +1247,7 @@ func captureSignInFailure(err error, stage browser.Code) error {
 	return err
 }
 
-func (c *Configuration) failCaptureConnection(ctx context.Context, org, id, intent string, cause error) error {
+func (c *Configuration) failCaptureConnection(ctx context.Context, org, id, intent string, cause error, closePending bool) error {
 	code := string(browser.ProviderUnavailable)
 	var failure *browser.Failure
 	if errors.As(cause, &failure) {
@@ -1242,7 +1265,12 @@ func (c *Configuration) failCaptureConnection(ctx context.Context, org, id, inte
 	if locked.ConnectIntentID == nil || *locked.ConnectIntentID != intent {
 		return tx.Commit()
 	}
-	update := locked.Update().SetFailureCode(code).ClearConnectIntentID().ClearConnectUserID().ClearConnectSessionID().ClearConnectExpiresAt().ClearConnectPhase()
+	update := locked.Update().SetFailureCode(code).ClearConnectIntentID().ClearConnectUserID().ClearConnectPhase()
+	if closePending {
+		update.SetConnectExpiresAt(time.Now().UTC())
+	} else {
+		update.ClearConnectSessionID().ClearConnectExpiresAt()
+	}
 	if locked.LeaseJobID != nil && *locked.LeaseJobID == "write:connect:"+intent {
 		update.ClearLeaseJobID().ClearLeaseExpiresAt()
 	}
@@ -1259,6 +1287,7 @@ func (c *Configuration) failCaptureConnection(ctx context.Context, org, id, inte
 // same commit, cancels waiting work, and then closes any browser still open.
 // A late result fails on the generation and the fencing token.
 func (c *Configuration) RevokeCaptureConnection(ctx context.Context, actor Actor, id string) error {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeAutomationAdmin(ctx, actor); err != nil {
 		return err
 	}
@@ -1271,19 +1300,20 @@ func (c *Configuration) RevokeCaptureConnection(ctx context.Context, actor Actor
 	if err != nil {
 		return err
 	}
-	sessions := []string{}
-	if row.ConnectSessionID != nil {
-		sessions = append(sessions, *row.ConnectSessionID)
-	}
 	open, err := openCaptureSessions(ctx, tx, actor.OrganizationID, id)
 	if err != nil {
 		return err
 	}
-	sessions = append(sessions, open...)
 	if row.Status != platformappconnection.StatusREVOKED {
 		now := time.Now().UTC()
-		if err := row.Update().SetStatus(platformappconnection.StatusREVOKED).AddGeneration(1).ClearStateCiphertext().ClearBootstrapSecretCiphertext().ClearAccessHeadersCiphertext().ClearValidatedAt().ClearStateExpiresAt().ClearConnectIntentID().
-			ClearConnectUserID().ClearConnectSessionID().ClearConnectExpiresAt().ClearConnectPhase().ClearLeaseJobID().ClearLeaseExpiresAt().AddLeaseToken(1).SetRevokedAt(now).Exec(ctx); err != nil {
+		revoke := row.Update().SetStatus(platformappconnection.StatusREVOKED).AddGeneration(1).ClearStateCiphertext().ClearBootstrapSecretCiphertext().ClearAccessHeadersCiphertext().ClearValidatedAt().ClearStateExpiresAt().ClearConnectIntentID().
+			ClearConnectUserID().ClearConnectPhase().ClearLeaseJobID().ClearLeaseExpiresAt().AddLeaseToken(1).SetRevokedAt(now)
+		if row.ConnectSessionID != nil {
+			revoke.SetConnectExpiresAt(now)
+		} else {
+			revoke.ClearConnectExpiresAt()
+		}
+		if err := revoke.Exec(ctx); err != nil {
 			return err
 		}
 		if _, err := tx.PlatformCaptureSecret.Delete().Where(
@@ -1309,17 +1339,59 @@ func (c *Configuration) RevokeCaptureConnection(ctx context.Context, actor Actor
 	if err != nil {
 		return err
 	}
-	sessions = append(sessions, autoSessions...)
 	if err := tx.Commit(); err != nil {
 		return err
 	}
-	if c.captureRunner != nil {
-		for _, session := range sessions {
-			// The cleanup loop retries any close that fails here.
-			_ = c.captureRunner.Close(context.WithoutCancel(ctx), session)
+	cleanup := context.WithoutCancel(ctx)
+	c.closeAuthSessions(cleanup, autoSessions)
+	pending := false
+	// Interactive handles predate provider tracking. The connection or
+	// environment may have changed providers since the viewer opened.
+	if row.ConnectSessionID != nil {
+		if c.captureRunner == nil || c.captureRunner.Close(cleanup, *row.ConnectSessionID) != nil {
+			pending = true
+		} else if err := c.client.PlatformAppConnection.Update().Where(platformappconnection.ID(id), platformappconnection.OrganizationID(actor.OrganizationID), platformappconnection.StatusEQ(platformappconnection.StatusREVOKED), platformappconnection.ConnectSessionID(*row.ConnectSessionID)).ClearConnectSessionID().ClearConnectExpiresAt().Exec(cleanup); err != nil {
+			return err
 		}
 	}
+	for _, attempt := range open {
+		if c.captureRunner == nil || c.closeCaptureAttempt(cleanup, attempt) != nil {
+			pending = true
+		}
+	}
+	if err := c.reclaimBrowserbaseContext(cleanup, row); err != nil {
+		return err
+	}
+	if pending {
+		return &browser.Failure{Code: browser.ProviderUnavailable}
+	}
 	return nil
+}
+
+// Keep the profile ID on the revoked connection until deletion succeeds.
+// The existing resource sweeper retries even after a worker restart.
+func (c *Configuration) reclaimBrowserbaseContext(ctx context.Context, row *ent.PlatformAppConnection) error {
+	if row.BrowserbaseContextID == nil || *row.BrowserbaseContextID == "" {
+		return nil
+	}
+	if !c.discardBrowserbaseContext(ctx, *row.BrowserbaseContextID) {
+		return &browser.Failure{Code: browser.ProviderUnavailable}
+	}
+	return c.client.PlatformAppConnection.Update().Where(platformappconnection.ID(row.ID), platformappconnection.OrganizationID(row.OrganizationID),
+		platformappconnection.StatusEQ(platformappconnection.StatusREVOKED), platformappconnection.BrowserbaseContextID(*row.BrowserbaseContextID)).ClearBrowserbaseContextID().Exec(ctx)
+}
+
+func (c *Configuration) discardBrowserbaseContext(ctx context.Context, id string) bool {
+	clean, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	deleter, ok := c.captureRunner.(interface {
+		DeleteContext(context.Context, string, string) error
+	})
+	if !ok || deleter.DeleteContext(clean, browser.RuntimeBrowserbase, id) != nil {
+		slog.Warn("browserbase context deletion failed")
+		return false
+	}
+	return true
 }
 
 // CaptureRecipeRecord is one immutable recipe version.
@@ -1408,6 +1480,7 @@ func createCaptureRecipeInTx(ctx context.Context, tx *ent.Tx, actor Actor, input
 // CreateCaptureRecipe saves a draft version. It can run only as a test until a
 // successful test lets an owner or admin activate this exact version.
 func (c *Configuration) CreateCaptureRecipe(ctx context.Context, actor Actor, input CreateCaptureRecipeInput) (*CaptureRecipeRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeAutomationAdmin(ctx, actor); err != nil {
 		return nil, err
 	}
@@ -1429,6 +1502,7 @@ func (c *Configuration) CreateCaptureRecipe(ctx context.Context, actor Actor, in
 
 // ListCaptureRecipes shows recipes to any member.
 func (c *Configuration) ListCaptureRecipes(ctx context.Context, actor Actor) ([]CaptureRecipeRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.AuthorizeRead(ctx, actor); err != nil {
 		return nil, err
 	}
@@ -1446,6 +1520,7 @@ func (c *Configuration) ListCaptureRecipes(ctx context.Context, actor Actor) ([]
 // ActivateCaptureRecipe enables capture after deployment for a tested version,
 // replacing any earlier active version of the same recipe.
 func (c *Configuration) ActivateCaptureRecipe(ctx context.Context, actor Actor, id string) (*CaptureRecipeRecord, error) {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeAutomationAdmin(ctx, actor); err != nil {
 		return nil, err
 	}
@@ -1483,6 +1558,7 @@ func (c *Configuration) ActivateCaptureRecipe(ctx context.Context, actor Actor, 
 
 // ArchiveCaptureRecipe stops a recipe from running for future work.
 func (c *Configuration) ArchiveCaptureRecipe(ctx context.Context, actor Actor, id string) error {
+	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeAutomationAdmin(ctx, actor); err != nil {
 		return err
 	}

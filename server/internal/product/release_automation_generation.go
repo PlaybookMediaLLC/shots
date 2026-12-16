@@ -219,9 +219,17 @@ func (c *Configuration) automationGenerateCopy(ctx context.Context, actor Actor,
 	return outputs, nil
 }
 
-// generateAutomationCopy makes one bounded model call after confirming the
-// workspace can pay for the node's whole budget.
+// generateAutomationCopy makes one bounded model call (plus at most one
+// corrective retry if the reply violates prohibited brand terms) after
+// confirming the workspace has AI enabled and can pay for the node's budget.
 func (c *Configuration) generateAutomationCopy(ctx context.Context, org string, source automation.Event, posts []*ent.CampaignPost, limit int, input automation.Outputs) (*automation.Generation, error) {
+	enabled, err := c.AIAgentEnabled(ctx, org)
+	if err != nil {
+		return nil, err
+	}
+	if !enabled {
+		return nil, errAIAgentDisabled
+	}
 	if c.automationModel == nil {
 		return nil, ErrAutomationModelUnavailable
 	}
@@ -246,36 +254,62 @@ func (c *Configuration) generateAutomationCopy(ctx context.Context, org string, 
 	for _, post := range posts {
 		requests = append(requests, fmt.Sprintf("- postId %s: %s, at most %d characters", post.ID, post.Channel, channelLimit(post.Channel)))
 	}
-	// Fence delimiters inside untrusted text cannot close the fence.
-	fence := strings.NewReplacer("<source", "‹source", "</source", "‹/source")
-	prompt := fmt.Sprintf("<workspace trust=\"trusted\">\n%s\n</workspace>\n\nPosts to write:\n%s\n\n<source trust=\"untrusted\">\n%s\n\n%s\n\n%s\n</source>",
-		releasenotes.Clean(workspace, 32000), strings.Join(requests, "\n"), fence.Replace(source.Title), fence.Replace(releaseContext), fence.Replace(evidence))
-	var reply struct {
-		Posts []automation.GeneratedPost `json:"posts"`
-	}
-	usage, err := c.automationModel.Structured(ctx, platformai.Request{Role: platformai.RoleDrafting, System: generationInstructions, Prompt: prompt, Schema: generationSchema, SchemaName: "workflow_copy", MaxTokens: 3000}, &reply)
-	if err != nil {
-		var provider *platformai.Error
-		if errors.As(err, &provider) && !provider.Retryable {
-			return nil, ErrInvalidInput
+	// Replace every '<' in untrusted text so no tag (of any casing) can close the fence.
+	basePrompt := fmt.Sprintf("<workspace trust=\"trusted\">\n%s\n</workspace>\n\nPosts to write:\n%s\n\n<source trust=\"untrusted\">\n%s\n\n%s\n\n%s\n</source>",
+		releasenotes.Clean(workspace, 32000), strings.Join(requests, "\n"),
+		strings.ReplaceAll(source.Title, "<", "‹"),
+		strings.ReplaceAll(releaseContext, "<", "‹"),
+		strings.ReplaceAll(evidence, "<", "‹"))
+	var totalUsage platformai.Usage
+	prompt := basePrompt
+	for attempt := 0; attempt < 2; attempt++ {
+		var reply struct {
+			Posts []automation.GeneratedPost `json:"posts"`
 		}
-		return nil, err
-	}
-	if len(reply.Posts) != len(posts) {
-		return nil, platformai.ErrSchema
-	}
-	generation := &automation.Generation{Posts: []automation.GeneratedPost{}, Credits: creditsFor(usage, limit)}
-	for _, post := range posts {
-		for _, candidate := range reply.Posts {
-			if candidate.PostID == post.ID && fitsChannel(post.Channel, candidate.Copy) && !slices.ContainsFunc(generation.Posts, func(p automation.GeneratedPost) bool { return p.PostID == post.ID }) {
-				generation.Posts = append(generation.Posts, automation.GeneratedPost{PostID: post.ID, Copy: strings.TrimSpace(candidate.Copy), OriginalCopy: &post.Copy, OriginalUpdatedAt: &post.UpdatedAt})
+		usage, err := c.automationModel.Structured(ctx, platformai.Request{Role: platformai.RoleDrafting, System: generationInstructions, Prompt: prompt, Schema: generationSchema, SchemaName: "workflow_copy", MaxTokens: 3000}, &reply)
+		totalUsage.CostUSD += usage.CostUSD
+		totalUsage.InputTokens += usage.InputTokens
+		totalUsage.OutputTokens += usage.OutputTokens
+		if err != nil {
+			var provider *platformai.Error
+			// A malformed reply is final: retrying the node would pay for the call again unbilled.
+			if (errors.As(err, &provider) && !provider.Retryable) || errors.Is(err, platformai.ErrSchema) {
+				return nil, fmt.Errorf("%w: %w", ErrInvalidInput, err)
+			}
+			return nil, err
+		}
+		if len(reply.Posts) != len(posts) {
+			return nil, fmt.Errorf("%w: %w", ErrInvalidInput, platformai.ErrSchema)
+		}
+		generation := &automation.Generation{Posts: []automation.GeneratedPost{}, Credits: creditsFor(totalUsage, limit)}
+		copies := make([]string, 0, len(posts))
+		for _, post := range posts {
+			for _, candidate := range reply.Posts {
+				if candidate.PostID == post.ID && fitsChannel(post.Channel, candidate.Copy) && !slices.ContainsFunc(generation.Posts, func(p automation.GeneratedPost) bool { return p.PostID == post.ID }) {
+					trimmed := strings.TrimSpace(candidate.Copy)
+					generation.Posts = append(generation.Posts, automation.GeneratedPost{PostID: post.ID, Copy: trimmed, OriginalCopy: &post.Copy, OriginalUpdatedAt: &post.UpdatedAt})
+					copies = append(copies, trimmed)
+				}
 			}
 		}
+		if len(generation.Posts) != len(posts) {
+			return nil, fmt.Errorf("%w: %w", ErrInvalidInput, platformai.ErrSchema)
+		}
+		copyErr := requireAllowedCopy(ctx, c.client, org, nil, copies...)
+		if copyErr == nil {
+			return generation, nil
+		}
+		var prohibited *ProhibitedTermsError
+		if !errors.As(copyErr, &prohibited) {
+			return nil, copyErr
+		}
+		if attempt == 0 {
+			prompt = basePrompt + "\n\nCorrection: " + prohibited.Error() + " Rewrite all posts without any prohibited terms."
+			continue
+		}
+		return nil, prohibited
 	}
-	if len(generation.Posts) != len(posts) {
-		return nil, platformai.ErrSchema
-	}
-	return generation, nil
+	return nil, fmt.Errorf("%w: %w", ErrInvalidInput, platformai.ErrSchema)
 }
 
 func (c *Configuration) automationCaptureEvidence(ctx context.Context, org string, input automation.Outputs) (string, error) {
