@@ -1,13 +1,13 @@
 # yaml-language-server: $schema=https://aka.ms/winget-manifest.installer.1.6.0.schema.json
 
 PackageIdentifier: PlaybookMediaLLC.ShotsFounderHub
-PackageVersion: 1.8.0
+PackageVersion: 1.9.0
 InstallerType: nullsoft
 Scope: user
 UpgradeBehavior: install
 Installers:
   - Architecture: x64
-    InstallerUrl: https://github.com/PlaybookMediaLLC/shots/releases/download/founder-hub-v1.8.0/shots-founder-hub-windows-x86_64-setup.exe
-    InstallerSha256: 0000000000000000000000000000000000000000000000000000000000000000
+    InstallerUrl: https://github.com/PlaybookMediaLLC/shots/releases/download/founder-hub-v1.9.0/shots-founder-hub-windows-x86_64-setup.exe
+    InstallerSha256: 85FEC5131FFE829927A29C5B0007FEE1A30203071CEE78103AE187950562D95E
 ManifestType: installer
 ManifestVersion: 1.6.0
