@@ -72,6 +72,10 @@ test(
     await pasteInto(page, 'New draft text', BLOCK)
 
     // Each piece is listed with its length before anything is created.
+    await expect(page.getByTestId('paste-keep-one')).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Discard', exact: true })).toHaveCount(1)
+    await expect(page.getByLabel('Series name')).toBeHidden()
+    await page.getByRole('button', { name: 'Split into posts or a thread…' }).click()
     const split = page.getByTestId('paste-split')
     await expect(split).toContainText('separates into 3 pieces')
     await expect(page.getByTestId('paste-piece-1')).toContainText('One: the opening of the run.')
@@ -171,7 +175,9 @@ test(
     // The next post opens blank on X alone, and its first word makes the draft.
     const blank = page.getByRole('region', { name: 'New post' })
     await expect(blank.getByTestId('destination-summary')).toContainText('X')
-    await expect(blank.getByTestId('destination-summary')).not.toContainText('Bluesky')
+    await expect(blank.getByTestId('destination-summary')).toContainText('1 selected')
+    await expect(blank.getByRole('checkbox', { name: /@shots_x/ })).toBeChecked()
+    await expect(blank.getByRole('checkbox', { name: /Bluesky/ })).not.toBeChecked()
     await expect(page.getByRole('textbox', { name: 'New draft text' })).toBeFocused()
     await page.keyboard.type('The second post of the run.')
 
@@ -230,7 +236,9 @@ test(
       else await page.getByTestId('new-draft').first().click()
       const blank = page.getByRole('region', { name: 'New post' })
       await expect(blank.getByTestId('destination-summary')).toContainText('@shots_x')
-      await expect(blank.getByTestId('destination-summary')).not.toContainText('Bluesky')
+      await expect(blank.getByTestId('destination-summary')).toContainText('1 selected')
+      await expect(blank.getByRole('checkbox', { name: /@shots_x/ })).toBeChecked()
+      await expect(blank.getByRole('checkbox', { name: /Bluesky/ })).not.toBeChecked()
       await expect(blank.getByTestId('post-length-1')).toHaveText('0 / 280')
       await expect(page.getByRole('textbox', { name: 'New draft text' })).toBeFocused()
       await page.keyboard.type(text)
@@ -291,7 +299,7 @@ test(
 
     await page.getByTestId('new-draft').first().click()
     await expect(blank).toBeVisible()
-    await blank.getByRole('button', { name: 'Discard', exact: true }).click()
+    await blank.getByRole('button', { name: 'Close', exact: true }).click()
     await expect(blank).toHaveCount(0)
 
     await page.getByTestId('new-draft').first().click()
@@ -309,3 +317,60 @@ test(
     ).toHaveLength(0)
   }
 )
+
+test('one-post overrides and pasted paragraphs survive handoff and review', async ({
+  page,
+  startWorkspace,
+}) => {
+  const workspace = await startWorkspace({ channels: ['x', 'bluesky'] })
+  await page.goto('/publish')
+  await page.getByTestId('new-draft').first().click()
+  const blank = page.getByTestId('blank-composer')
+  await expect(blank.getByTestId('destination-summary')).toContainText('2 selected')
+  await expect(blank.getByTestId('destination-summary')).toContainText('@shots_x')
+  const bluesky = blank.getByRole('checkbox', { name: /Bluesky/ })
+  await bluesky.click()
+  await expect(bluesky).not.toBeChecked()
+  const copy = 'One update 🚀\n\nRead https://example.com/update'
+  await pasteInto(page, 'New draft text', copy)
+  await expect(blank.getByTestId('paste-keep-one')).toBeVisible()
+  await expect(blank.getByLabel('Series name')).toBeHidden()
+  await blank.getByTestId('paste-keep-one').click()
+  await page.waitForURL(/\/publish\/[a-z0-9]+/)
+  const id = new URL(page.url()).pathname.split('/').pop()
+  await expect(draftEditor(page)).toContainText('One update 🚀')
+  await expectSaved(page)
+  const saved = await apiRequest(page, '/api/v1/content-drafts/' + id)
+  expect(saved.body).toMatchObject({ plainText: copy, primaryPlatform: 'x' })
+  const { channelConnectionIds } = saved.body as { channelConnectionIds: string[] }
+  expect(channelConnectionIds).toEqual([workspace.channels.x])
+  await page.reload()
+  await expect(draftEditor(page)).toContainText('One update 🚀')
+  await expect(page.getByRole('switch', { name: 'Publish to X', exact: true })).toBeChecked()
+  await expect(
+    page.getByRole('switch', { name: 'Publish to Bluesky', exact: true })
+  ).not.toBeChecked()
+  await page.getByTestId('publish-button').click()
+  const destinations = page.getByTestId('review-destination')
+  await expect(destinations).toHaveCount(1)
+  await expect(destinations).toContainText('shots_x')
+  await expect(destinations).toContainText('One update 🚀')
+  await expect(destinations.getByRole('link')).toHaveAttribute('href', 'https://example.com/update')
+  await page.keyboard.press('Escape')
+  await page.setViewportSize({ width: 1152, height: 932 })
+  await expect(page.locator('[data-write-rail-column]')).toBeHidden()
+  await page.getByRole('switch', { name: 'Publish to X', exact: true }).click()
+  await expectSaved(page)
+  await page.reload()
+  await expect(page.getByRole('switch', { name: 'Publish to X', exact: true })).not.toBeChecked()
+  await expect(page.getByTestId('dock-schedule-button')).toBeDisabled()
+  await page.getByRole('button', { name: 'Preview', exact: true }).click()
+  await expect(page.getByTestId('preview-panel')).toContainText(
+    'Sample only · No accounts selected'
+  )
+  await page.getByRole('button', { name: 'Back to editor' }).click()
+  await expect(draftEditor(page)).toContainText('One update 🚀')
+  expect(await db.rows('SELECT id FROM scheduled_post WHERE "contentDraftId" = $1', [id])).toEqual(
+    []
+  )
+})

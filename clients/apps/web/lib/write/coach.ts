@@ -102,15 +102,16 @@ export function analyzeDraftCoach(input: CoachInput): CoachReport {
     })
   }
 
-  // 3. X inline-link reach penalty (when Auto-Plug isn't handling it)
+  // 3. Optional X link placement when no automatic reply is set
   const firstLinks = first.match(URL_RE) ?? []
   if (input.channel === 'x' && firstLinks.length > 0 && !input.hasAutoPlug) {
     score -= 12
     findings.push({
       id: 'x-inline-link',
       severity: 'tip',
-      label: 'External link in post #1 reduces X reach',
-      detail: 'Move the URL to an Auto-Plug reply so post #1 earns distribution before pitching.',
+      label: 'Optional edit for links in the first X post',
+      detail:
+        'Move the links to an automatic X reply. The reply appears only if the post reaches the trigger set in X options. This advice is optional and does not guarantee more reach.',
       action: 'move-link-to-reply',
     })
   }

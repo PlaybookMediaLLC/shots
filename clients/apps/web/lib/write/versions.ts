@@ -224,7 +224,18 @@ export function adaptBody(primary: PlateBody, threads: boolean): PlateBody {
   }
   return [
     postBreak({ ...posts[0].settings, id: undefined }),
-    ...posts.flatMap((post) => structuredClone(post.blocks)),
+    ...posts.flatMap((post) => {
+      // Serialization trims each part before joining it with a blank line.
+      const blocks = structuredClone(post.blocks) as Node[]
+      for (const side of ['start', 'end'] as const) {
+        const edge = side === 'start' ? 0 : -1
+        let leaf = blocks.at(edge)
+        while (leaf?.children?.length) leaf = leaf.children.at(edge)
+        if (typeof leaf?.text === 'string')
+          leaf.text = side === 'start' ? leaf.text.trimStart() : leaf.text.trimEnd()
+      }
+      return blocks
+    }),
   ] as PlateBody
 }
 

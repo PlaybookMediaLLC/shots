@@ -104,6 +104,9 @@ export function carriedChannels(
 
 /** An account a new draft can publish to, as the composer shows it. */
 export type DestinationAccount = {
+  health?: string
+  platform?: string
+  xCaptionLimit?: number | null
   avatarUrl?: string | null
   channel: DraftChannel
   displayName: string | null
@@ -138,13 +141,18 @@ export function blankDraftContext(
   primaryPlatform: DraftChannel
 } {
   if (!set) return { accounts: [], channelConnectionIds: undefined, primaryPlatform: 'x' }
-  const chosen = explicit?.channelIds.length ? [...explicit.channelIds] : carriedChannels(set)
+  const available = set.accounts.filter((item) => !item.health || item.health === 'connected')
+  const chosen = explicit?.channelIds.length
+    ? explicit.channelIds.filter((id) => available.some((account) => account.id === id))
+    : carriedChannels({ ...set, accounts: available })
   // In the order chosen, as the server reads them.
   const accounts = chosen
     ? chosen.flatMap((id) => set.accounts.filter((account) => account.id === id))
     : set.defaultPlatforms.flatMap((platform) => {
         const channel = channelForPlatform(platform)
-        const account = set.accounts.find((item) => item.channel === channel)
+        const account =
+          available.find((item) => item.platform === platform) ??
+          available.find((item) => item.channel === channel)
         return account ? [account] : []
       })
   const channels = accounts.map((account) => account.channel)

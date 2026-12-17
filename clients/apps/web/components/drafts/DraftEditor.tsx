@@ -18,6 +18,7 @@ import {
   useEditorMounted,
   useEditorSelector,
   usePlateEditor,
+  useReadOnly,
   usePluginOption,
 } from '@shots/platejs-editor/platejs/react'
 import {
@@ -44,7 +45,7 @@ import { PlusIcon } from '@phosphor-icons/react/dist/ssr/Plus'
 import { usePreferences } from '@/components/settings/PreferencesProvider'
 import { useKeys } from '@/components/write/shortcuts'
 import type { DraftDiscussions } from '@/lib/content-drafts/discussions'
-import { draftPlainText } from '@/lib/content-drafts/serialize'
+import { draftPlainText, POST_BREAK } from '@/lib/content-drafts/serialize'
 import { divLinesAsParagraphs } from '@/lib/content-drafts/paste'
 import { socialMentionMarkdownRules } from '@/lib/editor/services'
 import { cn } from '@/lib/utils'
@@ -212,6 +213,7 @@ async function collabToken(draftId: string, documentName: string): Promise<strin
  * for them, so a thread sits beside the post rather than over the text.
  */
 function CommentColumn({ children }: { children: React.ReactNode }) {
+  const readOnly = useReadOnly()
   const activeId = usePluginOption(commentPlugin, 'activeId')
   const discussions = usePluginOption(discussionPlugin, 'discussions')
   const open = Boolean(activeId) || discussions.some((discussion) => !discussion.isResolved)
@@ -232,7 +234,26 @@ function CommentColumn({ children }: { children: React.ReactNode }) {
       // A plugin in Plate's key pipeline claims the redo shortcut without redoing, so
       // Slate never reaches its own redo. The history (Yjs's undo manager) is intact.
       onKeyDownCapture={(event) => {
+        if (
+          readOnly ||
+          !(event.target instanceof Element) ||
+          !event.target.closest('[data-slate-editor]')
+        )
+          return
         const key = event.key.toLowerCase()
+        // Native select-all can include the non-editable header. Give Plate
+        // the editable range before the following paste, including on macOS.
+        if ((event.metaKey || event.ctrlKey) && key === 'a' && !event.shiftKey && !event.altKey) {
+          const start = editor.children[0]?.type === POST_BREAK ? 1 : 0
+          if (editor.children.length <= start) return
+          const anchor = editor.api.start([start])
+          const focus = editor.api.end([])
+          if (!anchor || !focus) return
+          event.preventDefault()
+          event.stopPropagation()
+          editor.tf.select({ anchor, focus })
+          return
+        }
         const redo =
           ((event.metaKey || event.ctrlKey) && event.shiftKey && key === 'z') ||
           (event.ctrlKey && !event.shiftKey && !event.metaKey && key === 'y')
@@ -242,21 +263,31 @@ function CommentColumn({ children }: { children: React.ReactNode }) {
         editor.redo()
       }}
       onPasteCapture={(event) => {
+        if (
+          readOnly ||
+          !(event.target instanceof Element) ||
+          !event.target.closest('[data-slate-editor]')
+        )
+          return
         const clipboard = event.clipboardData
         const html = clipboard.files.length ? '' : clipboard.getData('text/html')
         const lines = html ? divLinesAsParagraphs(html) : null
-        // A paste over a selection replaces it through Plate's own handling.
+        const replacing =
+          editor.selection &&
+          !editor.api.isCollapsed() &&
+          !clipboard.files.length &&
+          clipboard.getData('text/plain')
         const header = editor.api.isCollapsed() && leaveHeader(editor)
-        if (!lines && !header) return
+        if (!lines && !header && !replacing) return
         // Handled here, so Slate's own paste handler below does not insert it again.
         event.preventDefault()
         event.stopPropagation()
-        if (!lines) return editor.tf.insertData(clipboard)
+        if (!lines) return editor.tf.withNewBatch(() => editor.tf.insertData(clipboard))
         const data = new DataTransfer()
         for (const type of clipboard.types)
           if (type !== 'Files')
             data.setData(type, type === 'text/html' ? lines : clipboard.getData(type))
-        editor.tf.insertData(data)
+        editor.tf.withNewBatch(() => editor.tf.insertData(data))
       }}
     >
       <EditorContainer

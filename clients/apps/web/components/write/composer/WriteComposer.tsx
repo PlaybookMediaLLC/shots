@@ -93,12 +93,7 @@ import { engagementAutomation } from '@/lib/write/automation'
 import { CAPABILITIES } from '@/lib/write/capabilities'
 import { writeApi } from '@/lib/write/client'
 import { blankDraftContext, rememberChannels, takeOffNotice } from '@/lib/write/composing-session'
-import {
-  type DraftChannel,
-  type PlateBody,
-  primaryChannel,
-  type VersionOptions,
-} from '@/lib/write/document'
+import { type DraftChannel, type PlateBody, type VersionOptions } from '@/lib/write/document'
 import { useInlineSuggestionsEnabled } from '@/lib/write/inline-suggestions'
 import { buildPublication, isStory } from '@/lib/write/publication'
 import { splitThread } from '@/lib/write/split-thread'
@@ -114,13 +109,14 @@ import {
   withVersion,
 } from '@/lib/write/versions'
 import { cn } from '@/lib/utils'
+import { Disclosure, DisclosureContent, DisclosureTrigger } from '@/components/ui/disclosure'
 import { useIsMobile } from '@/hooks/use-mobile'
 import { SetDot } from '../sets'
 import { useKeys, useShortcuts } from '../shortcuts'
 import { DraftsDrawerButton } from '../WriteFrame'
 import { DestinationSummary } from '../destination-summary'
 import { PLACEHOLDERS, PostAuthor, PostCount } from './post-identity'
-import { startBlankDraft } from '../pending-draft'
+import { hasPendingAudience, startBlankDraft } from '../pending-draft'
 import { draftHref, useWrite, type WriteSet } from '../write-context'
 import { CommentsPanel } from './comments'
 import { CoachAndGrowthBar } from './coach-panel'
@@ -144,7 +140,7 @@ import { PostSettingRequestContext, PostSettingsTools, type PostSettingRequest }
 import { PreviewPanel, type PreviewItem, type PreviewSelection } from './preview'
 import { PropertiesPanel } from './properties'
 import {
-  InlinePublishConfirm,
+  type DockChoice,
   ScheduleDock,
   blockerFixLabel,
   PublishReview,
@@ -419,7 +415,7 @@ export function WriteComposer({
       split ? { max: Math.round(scroller * 0.65), min: 320 } : { max: 640, min: 256 },
     [split]
   )
-  const [tab, setTab] = React.useState<DraftChannel>(() => primaryChannel(initial.primaryPlatform))
+  const [tab, setTab] = React.useState<DraftChannel | null>(null)
   const assistantOpen = useAssistantStore((state) => state.open)
   const [panel, setPanel] = React.useState<Panel | null>(() => {
     const asked = params.get('panel')
@@ -494,7 +490,17 @@ export function WriteComposer({
   const enabled = document.channelConnectionIds
   const channels = tabChannels(accounts, enabled, primary)
   // A switched-off platform keeps its tab, so it can be read and switched back on.
-  const active = allChannels(accounts, primary).includes(tab) ? tab : primary
+  const available = accounts.filter(
+    (item) => enabled.includes(item.id) && item.health === 'connected'
+  )
+  const opening =
+    available.find((item) => item.channel === primary)?.channel ?? available[0]?.channel ?? primary
+  const active =
+    tab && allChannels(accounts, primary).includes(tab)
+      ? tab
+      : hasPendingAudience(initial.id)
+        ? primary
+        : opening
   // The editor's AI menu lists Refine's reviewed rewrites beside its own streamed ones.
   const refineApi = React.useRef<RefineApi | null>(null)
   const [inlineSuggestions, setInlineSuggestions] = useInlineSuggestionsEnabled()
@@ -615,11 +621,6 @@ export function WriteComposer({
     }
     return renderBlockImages(bodyArea.current, services.uploadFile)
   }
-  const deferredDraftFields = React.useDeferredValue(draftFields)
-  const deferredPendingBlocks = React.useDeferredValue(pendingBlocks)
-  // Bypass deferral while a publish/schedule dialog is open so review matches live state.
-  const effectiveDraftFields = dialog ? draftFields : deferredDraftFields
-  const effectivePendingBlocks = dialog ? pendingBlocks : deferredPendingBlocks
   const buildPreviewItems = React.useCallback(
     (fields: typeof draftFields, blocks: BlockImages): PreviewItem[] =>
       accounts
@@ -652,18 +653,14 @@ export function WriteComposer({
     [accounts, enabled]
   )
   const items: PreviewItem[] = React.useMemo(
-    () => buildPreviewItems(effectiveDraftFields, effectivePendingBlocks),
-    [buildPreviewItems, effectiveDraftFields, effectivePendingBlocks]
+    () => buildPreviewItems(draftFields, pendingBlocks),
+    [buildPreviewItems, draftFields, pendingBlocks]
   )
   const activePublication = React.useMemo(
     () =>
       items.find((item) => item.account.channel === active)?.publication ??
-      buildPublication(
-        effectiveDraftFields,
-        { channel: active, connectionId: 'preview' },
-        effectivePendingBlocks
-      ),
-    [items, active, effectiveDraftFields, effectivePendingBlocks]
+      buildPublication(draftFields, { channel: active, connectionId: 'preview' }, pendingBlocks),
+    [items, active, draftFields, pendingBlocks]
   )
   const publishing = items.some((item) => item.account.channel === active)
   const approved = server.reviewStatus === 'approved' && server.approvedVersion === server.version
@@ -731,7 +728,9 @@ export function WriteComposer({
   }
   // Platforms switched off for lacking media, and those the person chose to keep on regardless.
   const switchedOff = React.useRef(new Set<string>())
-  const keptOn = React.useRef(new Set<string>())
+  const keptOn = React.useRef(
+    new Set<string>(hasPendingAudience(initial.id) ? initial.channelConnectionIds : [])
+  )
   // Whether a switch has been set by hand in this draft: only then does the
   // next new draft in this brand open on what this one publishes to.
   const touchedPlatforms = React.useRef(false)
@@ -832,7 +831,12 @@ export function WriteComposer({
       },
       (id) => router.push(draftHref(id, draftSet)),
       flush,
-      { accounts: next.accounts, channel: next.primaryPlatform }
+      {
+        accounts: next.accounts,
+        choices: accounts,
+        profile: set?.name,
+        channel: next.primaryPlatform,
+      }
     )
   }
   // New draft, from the rail, the palette or its shortcut, is this action while the draft is open.
@@ -968,52 +972,40 @@ export function WriteComposer({
     )
     .map((item) => item.account.channel)
   // Always in view beside the post, including what an empty draft still needs.
-  const blockers = !locked
-    ? scheduleBlockers({
-        approved,
-        canPublish: canPublish && server.status !== 'archived',
-        conflict: conflict !== null,
-        draft: server,
-        items: pending,
-        requireApproval,
-        saveState,
-      })
-    : []
+  const loading = active === primary && !primaryEditor
+  const blockers: ScheduleBlocker[] = loading
+    ? [{ text: 'Loading draft…' }]
+    : !locked
+      ? scheduleBlockers({
+          approved,
+          canPublish: canPublish && server.status !== 'archived',
+          conflict: conflict !== null,
+          draft: server,
+          items: pending,
+          requireApproval,
+          saveState,
+        })
+      : []
   const fixList = React.useRef<HTMLDivElement>(null)
   const [blockedAction, setBlockedAction] = React.useState<PublishAction | null>(null)
-  const [inlinePublishConfirm, setInlinePublishConfirm] = React.useState(false)
+  const [choice, setChoice] = React.useState<DockChoice>()
+  const [showFixes, setShowFixes] = React.useState(false)
+  const openFixes = () => {
+    setShowFixes(true)
+    requestAnimationFrame(() => fixList.current?.focus())
+  }
   const [postAgain, setPostAgain] = React.useState(false)
-  const canInlinePublishNow =
-    !requireApproval && !posts.some((post) => post.status === 'SCHEDULED')
-  // Every way to schedule or publish comes through here: what is missing is fixed first.
   const startPublishing = (action: PublishAction) => {
     if (locked) return setPostAgain(true)
-    // An archived draft has no checklist in its header: the review says to restore it.
-    const liveBlockers =
-      effectiveDraftFields === draftFields && effectivePendingBlocks === pendingBlocks
-        ? blockers
-        : scheduleBlockers({
-            approved,
-            canPublish: canPublish && server.status !== 'archived',
-            conflict: conflict !== null,
-            draft: server,
-            items: buildPreviewItems(draftFields, pendingBlocks).filter(
-              (item) => !live.has(item.account.id)
-            ),
-            requireApproval,
-            saveState,
-          })
-    if (liveBlockers.length === 0 || server.status === 'archived') {
-      if (action === 'publish' && layout === 'workspace' && canInlinePublishNow && server.status !== 'archived') {
-        setInlinePublishConfirm(true)
-        return
-      }
-      setInlinePublishConfirm(false)
-      return setDialog(action)
+    if (action !== 'publish' && choice?.invalid) {
+      focusRoot.current
+        ?.querySelector<HTMLElement>('[data-testid="schedule-dock"] [aria-invalid="true"]')
+        ?.focus()
+      return
     }
-    setInlinePublishConfirm(false)
+    if (!blockers.length || server.status === 'archived') return setDialog(action)
     setBlockedAction(action)
-    fixList.current?.focus()
+    openFixes()
   }
   // A button's "anyway" offer ends with the last thing to fix.
   const anyBlockers = blockers.length > 0
@@ -1154,11 +1146,16 @@ export function WriteComposer({
   }
   // Each blocker opens the place where it is fixed.
   const jumpTo = (blocker: ScheduleBlocker) => {
+    setShowFixes(false)
     if (blocker.channel && channels.includes(blocker.channel)) setTab(blocker.channel)
     if (blocker.fix === 'save') context.retrySave()
     else if (blocker.fix === 'account')
       focusRoot.current
-        ?.querySelector<HTMLElement>('[data-testid="platform-tabs"] [role="switch"]')
+        ?.querySelector<HTMLElement>(
+          blocker.channel
+            ? `[data-testid="platform-tabs"] [aria-label="Publish to ${CHANNEL_META[blocker.channel].label}"]`
+            : '[data-testid="platform-tabs"] [role="switch"]'
+        )
         ?.focus()
     else if (blocker.fix === 'write') editor.current?.tf.focus()
     else if (blocker.fix === 'restore') {
@@ -1170,6 +1167,11 @@ export function WriteComposer({
       // The required settings sit above the post; the first one missing takes focus,
       // after the tab has changed and the popover has handed focus back.
       setTimeout(() => {
+        focusRoot.current
+          ?.querySelector<HTMLButtonElement>(
+            '[data-testid="required-options"] [aria-expanded="false"]'
+          )
+          ?.click()
         const missing = focusRoot.current?.querySelector<HTMLElement>('[data-option-missing]')
         // Anything else that is wrong is in the rest of the settings, beside the draft.
         if (!missing) return setPanel('options')
@@ -1276,24 +1278,7 @@ export function WriteComposer({
   const splitAtLimit = (number: number) => {
     const current = editor.current
     if (!current) return
-    let liveExcess = excess
-    if (effectiveDraftFields !== draftFields || effectivePendingBlocks !== pendingBlocks) {
-      const liveItems = buildPreviewItems(draftFields, pendingBlocks)
-      const livePub =
-        liveItems.find((item) => item.account.channel === active)?.publication ??
-        buildPublication(draftFields, { channel: active, connectionId: 'preview' }, pendingBlocks)
-      const liveLimit = livePub.serialized.limit
-      const livePostCount = postRanges((current.children ?? []) as Value).length
-      liveExcess = Object.fromEntries(
-        livePub.serialized.posts
-          .filter((post) => post.length > liveLimit)
-          .map((post) => [
-            CAPABILITIES[active].thread ? post.group : livePostCount,
-            post.length - liveLimit,
-          ])
-      )
-    }
-    const point = overflowStart(current.children, number, liveExcess, active)
+    const point = overflowStart(current.children, number, excess, active)
     if (!point) return
     current.tf.select(point)
     splitPostAtCaret(current)
@@ -1518,7 +1503,9 @@ export function WriteComposer({
         plugText: moved.replyText,
       },
     })
-    toast.success('Moved link from post #1 into Auto-Plug reply for better X reach.')
+    toast.success(
+      'Moved the first post’s link to an automated reply. Review the trigger in X options.'
+    )
   }, [active, activePublication, document.versions, editor, items, primary, setOptions, setTab])
   const coachOpenComments = React.useMemo(
     () => openReviewComments(server.discussions),
@@ -1532,7 +1519,7 @@ export function WriteComposer({
     <PreviewPanel
       initialChannel={active}
       onDescribe={canEdit ? (media) => setDescription(media) : undefined}
-      onMoveXLinkToReply={canEditText ? moveXLinkToReply : undefined}
+      onBack={split ? undefined : () => setPanel(null)}
       onSelect={(next) => {
         // The platform shown is the tab being edited, whichever side changes it.
         if (next.channel) setTab(next.channel)
@@ -1670,14 +1657,13 @@ export function WriteComposer({
             // The brand's dot shows only beside its name: alone, it read as a save indicator.
             <span
               className={cn(
-                'hidden items-center gap-1.5 text-xs text-muted-foreground',
-                !sidePanel && 'xl:flex'
+                'hidden min-w-0 items-center gap-1.5 text-xs text-muted-foreground md:flex'
               )}
               data-testid="composer-identity"
               title={`Writing as ${set.name}`}
             >
               <SetDot color={set.color} />
-              <span className="max-w-48 truncate">{set.name}</span>
+              <span className="break-words">{set.name}</span>
             </span>
           ) : null}
           <span className="flex items-center gap-1 text-muted-foreground md:hidden">
@@ -1706,7 +1692,7 @@ export function WriteComposer({
             data-testid="save-state"
             role="status"
           >
-            {SAVE_LABELS[saveState]}
+            {loading ? 'Loading draft…' : SAVE_LABELS[saveState]}
           </span>
           {saveState === 'error' || saveState === 'offline' ? (
             <Button
@@ -1815,7 +1801,7 @@ export function WriteComposer({
                   <Button
                     className="text-amber-700 dark:text-amber-300"
                     data-testid="blockers-button"
-                    onClick={() => fixList.current?.focus()}
+                    onClick={openFixes}
                     size="sm"
                     variant="ghost"
                   >
@@ -1852,6 +1838,7 @@ export function WriteComposer({
                   <Button
                     className="inline-flex h-8 items-center whitespace-nowrap rounded-l-md bg-foreground px-3 text-ui font-medium text-background transition-colors hover:bg-foreground/85"
                     data-testid="schedule-button"
+                    disabled={choice?.invalid}
                     onClick={() => startPublishing('schedule')}
                     size={null}
                     title={
@@ -1869,6 +1856,7 @@ export function WriteComposer({
                     aria-label="Add to the next free slot"
                     className="grid h-8 place-items-center rounded-r-md border-l border-background/20 bg-foreground pe-2.5 ps-2 text-background transition-colors hover:bg-foreground/85"
                     data-testid="queue-button"
+                    disabled={choice?.invalid}
                     onClick={() => startPublishing('queue')}
                     size={null}
                     title={
@@ -2069,6 +2057,12 @@ export function WriteComposer({
         {/* Focus mode (⌘⇧F) keeps the posts and Schedule; everything else steps away. */}
         {focus ? null : (
           <>
+            {!tab && active !== primary ? (
+              <p className="mx-4 text-xs" role="status">
+                {CHANNEL_META[primary].label} is off or disconnected. Showing{' '}
+                {CHANNEL_META[opening].label}.
+              </p>
+            ) : null}
             <PlatformTabs
               accounts={accounts}
               active={active}
@@ -2110,15 +2104,20 @@ export function WriteComposer({
                 })
               }
               onConnect={connectAccount}
-              onResync={setResync}
               onToggle={toggle}
               primary={primary}
               value={document.value as PlateBody}
               versions={document.versions}
             />
             {/* What this platform must have is on the page, not behind the options chip. */}
-            {(active === 'tiktok' || active === 'youtube') && publishing ? (
-              <section
+            {(active === 'tiktok' || active === 'youtube') &&
+            publishing &&
+            account?.health === 'connected' &&
+            (active !== 'tiktok' ||
+              (account.tiktokCreator && activePublication.serialized.posts[0]?.videos > 0)) ? (
+              <Disclosure
+                key={String(narrow)}
+                defaultOpen={!narrow}
                 aria-label={`${CHANNEL_META[active].label} settings`}
                 className={cn(
                   'mx-4 mb-3 rounded-xl border',
@@ -2128,15 +2127,18 @@ export function WriteComposer({
                 )}
                 data-testid="required-options"
               >
-                <VideoOptions
-                  channel={active}
-                  creator={accounts.find((item) => item.channel === active)?.tiktokCreator}
-                  disabled={!canEdit}
-                  onChange={(options) => setOptions(active, options)}
-                  options={versionOfTab.options ?? {}}
-                  uploadFile={services.uploadFile}
-                />
-              </section>
+                <DisclosureTrigger className="p-2 text-xs">Video settings</DisclosureTrigger>
+                <DisclosureContent>
+                  <VideoOptions
+                    channel={active}
+                    creator={accounts.find((item) => item.channel === active)?.tiktokCreator}
+                    disabled={!canEdit}
+                    onChange={(options) => setOptions(active, options)}
+                    options={versionOfTab.options ?? {}}
+                    uploadFile={services.uploadFile}
+                  />
+                </DisclosureContent>
+              </Disclosure>
             ) : null}
             {isStory(active, versionOfTab.options) ? (
               <p
@@ -2180,8 +2182,15 @@ export function WriteComposer({
             ) : null}
             {/* A paste can become a thread: its tools show here until it is split or dismissed. */}
             {pasteNotice && threadTools && !optionsShown ? (
-              <div className="relative mx-4 mb-3 rounded-xl border border-border bg-card">
-                {threadTools(true)}
+              <Disclosure
+                key={`paste-${narrow}`}
+                className="relative mx-4 mb-3 rounded-xl border border-border bg-card pe-12"
+                defaultOpen={!narrow}
+              >
+                <DisclosureTrigger className="p-3 text-xs">
+                  Thread options for pasted text
+                </DisclosureTrigger>
+                <DisclosureContent>{threadTools(true)}</DisclosureContent>
                 <Button
                   aria-label="Dismiss the paste notice"
                   className="absolute top-2 right-2"
@@ -2191,7 +2200,7 @@ export function WriteComposer({
                 >
                   <XIcon aria-hidden className="size-4" />
                 </Button>
-              </div>
+              </Disclosure>
             ) : null}
           </>
         )}
@@ -2385,6 +2394,9 @@ export function WriteComposer({
               )}
               {canEditText && server.kind !== 'article' ? (
                 <LinkCards
+                  attachedLinks={activePublication.serialized.posts
+                    .filter((post) => post.media.length)
+                    .map((post) => post.caption)}
                   text={activePublication.serialized.posts.map((post) => post.caption).join('\n')}
                   channel={active}
                   cards={versionOfTab.options?.linkPreviews ?? []}
@@ -2459,7 +2471,10 @@ export function WriteComposer({
                     )
                   })}
               </div>
-              {server.kind !== 'article' ? (
+              {server.kind !== 'article' &&
+              publishing &&
+              account?.health === 'connected' &&
+              coachPosts.some(Boolean) ? (
                 <CoachAndGrowthBar
                   aiEnabled={aiEnabled}
                   canEditText={canEditText && ownEditor}
@@ -2510,7 +2525,7 @@ export function WriteComposer({
                   }))}
                 zone={set?.timeZone}
                 onReschedule={
-                  canPublish && edited.size > 0 ? () => setDialog('schedule') : undefined
+                  canPublish && edited.size > 0 ? () => startPublishing('schedule') : undefined
                 }
                 onCancel={async (postId) => {
                   try {
@@ -2545,12 +2560,15 @@ export function WriteComposer({
           {/* Below the post, so the caret comes first, and pinned so it stays in view. */}
           {showSchedule || (canEdit && !focus) ? (
             <div
-              className="sticky bottom-0 z-10 grid gap-2 border-t border-border bg-background px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-6"
+              className="sticky bottom-0 z-10 grid gap-2 border-t border-border bg-background px-1 pt-1 lg:pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-6"
               data-testid="publish-bar"
             >
               {focus ? null : (
                 // Where this post goes and what it is, beside the action that starts the next one.
-                <div className="flex flex-wrap items-center gap-2" data-testid="writing-bar">
+                <div
+                  className="hidden flex-wrap items-center gap-2 lg:flex"
+                  data-testid="writing-bar"
+                >
                   <DestinationSummary
                     accounts={items.map((item) => item.account)}
                     empty="No account is switched on"
@@ -2579,13 +2597,51 @@ export function WriteComposer({
                   ) : null}
                 </div>
               )}
-              {showSchedule && blockers.length > 0 ? (
+              {showSchedule ? (
+                <div className="flex items-center justify-between gap-1 lg:hidden">
+                  {canEdit ? (
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      aria-label="Save draft & new"
+                      data-testid="mobile-new-draft"
+                      onClick={startNext}
+                    >
+                      + New
+                    </Button>
+                  ) : null}
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    aria-expanded={showFixes}
+                    onClick={() =>
+                      blockers.length ? setShowFixes(!showFixes) : setPanel('preview')
+                    }
+                  >
+                    {blockers.length ? `${blockers.length} to fix` : `${items.length} selected`}
+                  </Button>
+                  <Button size="sm" variant="outline" onClick={() => startPublishing('publish')}>
+                    Publish now…
+                  </Button>
+                  <Button
+                    size="sm"
+                    data-testid="mobile-schedule"
+                    disabled={choice?.invalid}
+                    onClick={() => startPublishing('schedule')}
+                  >
+                    Schedule…
+                  </Button>
+                </div>
+              ) : null}
+              {showSchedule && blockers.length > 0 && (!narrow || showFixes) ? (
                 <FixList
                   action={blockedAction}
                   blockers={blockers}
                   listRef={fixList}
                   onJump={jumpTo}
-                  onProceed={(action) => setDialog(action)}
+                  onProceed={(action) => {
+                    if (action === 'publish' || !choice?.invalid) setDialog(action)
+                  }}
                   onRemove={
                     canEdit && items.length > 1
                       ? (channel) => {
@@ -2596,28 +2652,15 @@ export function WriteComposer({
                   }
                 />
               ) : null}
-              {showSchedule && inlinePublishConfirm ? (
-                <InlinePublishConfirm
-                  context={context}
-                  onCancel={() => setInlinePublishConfirm(false)}
-                  onFullReview={() => {
-                    setInlinePublishConfirm(false)
-                    setDialog('publish')
-                  }}
-                />
-              ) : null}
               {focus || !showSchedule ? null : (
                 <ScheduleDock
                   blocked={blockers.length > 0}
                   context={context}
-                  initialDay={params.get('day') ?? undefined}
-                  initialTime={params.get('time') ?? undefined}
+                  initialDay={choice?.day ?? params.get('day') ?? undefined}
+                  initialTime={choice?.time ?? params.get('time') ?? undefined}
                   onMore={() => setDialog('schedule')}
-                  onPublishNow={
-                    canInlinePublishNow
-                      ? () => setInlinePublishConfirm((current) => !current)
-                      : undefined
-                  }
+                  onChoice={setChoice}
+                  onPublishNow={() => startPublishing('publish')}
                 />
               )}
             </div>
@@ -2750,8 +2793,9 @@ export function WriteComposer({
       {dialog === 'schedule' || dialog === 'queue' ? (
         <ScheduleDialog
           context={context}
-          initialDay={params.get('day') ?? undefined}
-          initialTime={params.get('time') ?? undefined}
+          initialDay={choice?.day ?? params.get('day') ?? undefined}
+          initialTime={choice?.time ?? params.get('time') ?? undefined}
+          initialZone={choice?.zone}
           initialQueue={dialog === 'queue'}
           onPreview={() => {
             setDialog(null)
@@ -2943,14 +2987,15 @@ function FixList({
 }) {
   return (
     <div
-      className="max-h-40 overflow-y-auto rounded-lg border border-amber-400/40 bg-amber-400/[0.04] p-2 outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className="max-h-[30dvh] overflow-y-scroll overscroll-contain rounded-lg border border-amber-400/40 bg-amber-400/[0.04] p-2 outline-none focus-visible:ring-2 focus-visible:ring-ring"
       data-testid="blockers"
       ref={listRef}
       tabIndex={-1}
     >
-      <p className="px-2 py-1 text-xs text-muted-foreground">
-        Fix {blockers.length === 1 ? 'this' : 'these'} before you{' '}
-        {action === 'publish' ? 'publish' : 'schedule'}:
+      <p className="sticky top-0 z-10 bg-background px-2 py-1 text-xs text-muted-foreground">
+        {blockers.length} {blockers.length === 1 ? 'issue' : 'issues'} before you{' '}
+        {action === 'publish' ? 'publish' : 'schedule'}
+        {blockers.length > 1 ? ' · Scroll or Tab to review all' : ''}
       </p>
       <ul className="grid gap-0.5">
         {blockers.map((blocker, index) => (

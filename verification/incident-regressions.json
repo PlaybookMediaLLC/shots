@@ -302,6 +302,23 @@
         "clients/apps/web/test/platform-navigation.test.ts",
         "clients/apps/web/test/e2e/settings-usability.spec.ts"
       ]
+    },
+    {
+      "id": "REG-22",
+      "title": "Publishing review could use stale text, audience or time",
+      "discoveredDate": "2026-12-16",
+      "rootCause": "The schedule drawer read route defaults independently from the dock. Invalid phrases left a previous valid clock actionable. Home omitted the profile context and version checks started after the first flush.",
+      "systemicFix": "Carry the chosen wall time and zone, guard each submission, bind the review to the acknowledged revision, and keep the selected accounts explicit through creation.",
+      "goldenPaths": ["GP-07"],
+      "invariants": ["INV-05", "INV-07"],
+      "regressionTests": [
+        "clients/apps/web/test/write-publication.test.ts",
+        "clients/apps/web/test/write-autosave.test.ts",
+        "clients/apps/web/test/write-blank-draft.test.ts",
+        "clients/apps/web/test/write-split-thread.test.ts",
+        "clients/apps/web/test/write-versions.test.ts",
+        "clients/apps/web/test/e2e/publish-editor.spec.ts"
+      ]
     }
   ]
 }

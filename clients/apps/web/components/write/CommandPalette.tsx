@@ -141,7 +141,12 @@ export function WritePaletteContext({ onShortcuts }: { onShortcuts: () => void }
                   },
                   (id) => current.router.push(draftHref(id, activeSetId)),
                   current.beforeLeaveRef.current ?? undefined,
-                  { accounts: [account], channel: account.channel }
+                  {
+                    accounts: [account],
+                    choices: current.data.activeSet?.accounts,
+                    profile: current.data.activeSet?.name,
+                    channel: account.channel,
+                  }
                 ),
             })
           }

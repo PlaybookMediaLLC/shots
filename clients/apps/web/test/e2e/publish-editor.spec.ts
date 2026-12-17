@@ -372,3 +372,126 @@ test(
       .toBe(1)
   }
 )
+
+test('replacement paste, review and reload use the same saved revision', async ({
+  app,
+  context,
+  page,
+  startWorkspace,
+}) => {
+  await startWorkspace({ channels: ['x'] })
+  await context.grantPermissions(['clipboard-read', 'clipboard-write'])
+  const id = await openNewDraft(page)
+  const editor = draftEditor(page)
+  await editor.click()
+  await page.keyboard.type('Original https://example.com/old')
+  await expectSaved(page)
+  const copy = 'First paragraph 🚀\n\nReplacement https://example.com/new'
+  await page.evaluate((text) => navigator.clipboard.writeText(text), copy)
+  await editor.click()
+  await page.keyboard.press('ControlOrMeta+a')
+  await page.keyboard.press('ControlOrMeta+v')
+  await page.getByRole('button', { name: 'Preview', exact: true }).click()
+  await expect(page.getByTestId('preview-x')).toContainText('First paragraph')
+  await expect(page.getByTestId('preview-x')).not.toContainText('Original')
+  await page.getByRole('button', { name: 'Back to editor' }).click()
+  await expect(editor).toContainText('Replacement')
+  await expectSaved(page)
+  await editor.click()
+  await page.keyboard.press('ControlOrMeta+z')
+  await expect(editor).toContainText('Original')
+  await page.keyboard.press('ControlOrMeta+Shift+z')
+  await expect(editor).toContainText('Replacement')
+  await expectSaved(page)
+  const saved = await apiRequest(page, '/api/v1/content-drafts/' + id)
+  expect(saved.body).toMatchObject({ plainText: copy })
+  await page.getByTestId('publish-button').click()
+  const review = page.getByTestId('review-destination')
+  await expect(review).toContainText('First paragraph 🚀')
+  await expect(review.getByRole('link')).toHaveAttribute('href', 'https://example.com/new')
+  await page.keyboard.press('Escape')
+  await app.reload()
+  await expect(editor).toContainText('Replacement')
+  await expect(editor).not.toContainText('Original')
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expect(page.getByTestId('schedule-dock')).toBeHidden()
+  const bar = page.getByTestId('publish-bar')
+  await expect(page.getByTestId('mobile-new-draft')).toHaveCount(1)
+  await expect(bar.getByTestId('mobile-new-draft')).toBeVisible()
+  const actions = await bar.getByRole('button').evaluateAll((buttons) =>
+    buttons.map((button) => {
+      const { top, left, bottom, right } = button.getBoundingClientRect()
+      return { top, left, bottom, right }
+    })
+  )
+  for (const [index, box] of actions.entries()) {
+    expect(box.left).toBeGreaterThanOrEqual(0)
+    expect(box.right).toBeLessThanOrEqual(390)
+    for (const other of actions.slice(index + 1)) {
+      expect(
+        box.right <= other.left ||
+          other.right <= box.left ||
+          box.bottom <= other.top ||
+          other.bottom <= box.top
+      ).toBe(true)
+    }
+  }
+  const box = (await bar.boundingBox())!
+  expect(box.height).toBeLessThan(110)
+  expect((await editor.boundingBox())!.y).toBeLessThan(box.y - 120)
+  expect(await draftPosts(id)).toEqual([])
+})
+
+test('both drawers preserve a non-slot time and invalid words cannot reuse it', async ({
+  page,
+  startWorkspace,
+}) => {
+  await startWorkspace({ channels: ['x'] })
+  await weeklySlots(page)
+  const id = await openNewDraft(page)
+  await draftEditor(page).click()
+  await page.keyboard.type('Check the exact time')
+  await expectSaved(page)
+  const phrase = page.getByTestId('dock-when')
+  await phrase.fill('tomorrow 2pm')
+  await phrase.press('Tab')
+  const dock = page.getByTestId('dock-schedule-button')
+  const label = await dock.innerText()
+  expect(label).toMatch(/2:00 PM|14:00/i)
+  for (const trigger of [
+    page.getByTestId('schedule-dock').getByRole('button', { name: 'More options' }),
+    page.getByTestId('schedule-button'),
+  ]) {
+    await trigger.click()
+    const dialog = page.getByTestId('schedule-dialog')
+    await expect(dialog.getByTestId('schedule-summary')).toContainText(/2:00 PM|14:00/i)
+    await expect(dialog.getByLabel('Time', { exact: true })).toHaveValue(/2:00 PM|14:00/i)
+    await expect(dialog.getByLabel('Open a new draft after scheduling')).not.toBeChecked()
+    await dialog.getByRole('button', { name: /^Tomorrow 9:00/ }).click()
+    await page.keyboard.press('Escape')
+    await expect(dock).toHaveText(label)
+  }
+  await phrase.fill('asdf')
+  await phrase.press('Enter')
+  await expect(phrase).toHaveAttribute('aria-invalid', 'true')
+  await expect(dock).toBeDisabled()
+  await expect(page.getByTestId('dock-schedule-next-button')).toBeDisabled()
+  await expect(page.getByTestId('schedule-button')).toBeDisabled()
+  await phrase.press('Tab')
+  await expect(
+    page.getByTestId('schedule-dock').getByRole('button', { name: 'Clear', exact: true })
+  ).toBeFocused()
+  await page.keyboard.press('Enter')
+  await expect(dock).toBeEnabled()
+  await phrase.fill('today 12am')
+  await phrase.press('Tab')
+  const repair = page.getByRole('button', { name: 'Use next available time' })
+  await expect(repair).toBeFocused()
+  await expect(dock).toBeDisabled()
+  await expect(page.getByTestId('schedule-button')).toBeDisabled()
+  await page.setViewportSize({ width: 390, height: 844 })
+  await expect(page.getByTestId('mobile-schedule')).toBeDisabled()
+  await repair.click()
+  await expect(page.getByTestId('mobile-schedule')).toBeEnabled()
+  expect(await draftPosts(id)).toEqual([])
+})

@@ -54,6 +54,7 @@ export type SerializedMedia = {
 /** One post of a thread: its text and its workspace images in order. */
 export type SerializedPost = {
   media: SerializedMedia[]
+  joinedCaptions?: string[]
   assetIds: string[]
   caption: string
   /**
@@ -742,6 +743,7 @@ export function serializeDraft(
           {
             assetIds: filled.flatMap((post) => post.assetIds),
             media: filled.flatMap((post) => post.media),
+            joinedCaptions: filled.map((post) => post.caption),
             caption: filled.map((post) => post.caption).join('\n\n'),
             group: filled[0].group,
             images: filled.reduce((total, post) => total + post.images, 0),

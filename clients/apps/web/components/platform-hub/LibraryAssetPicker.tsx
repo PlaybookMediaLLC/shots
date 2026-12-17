@@ -149,7 +149,7 @@ export function LibraryAssetPicker({
                     variant="custom"
                     size={null}
                     type="button"
-                    aria-label={name}
+                    aria-label={`${name} · ${item.id.slice(-8)}`}
                     aria-describedby={`${detailsId}-${item.id}`}
                     disabled={Boolean(refused) || busy}
                     aria-pressed={chosen}
@@ -172,7 +172,7 @@ export function LibraryAssetPicker({
                       className="w-full text-xs text-muted-foreground"
                       id={`${detailsId}-${item.id}`}
                     >
-                      {refused ?? assetDetails(item)}
+                      {refused ?? assetDetails(item)} · {item.id.slice(-8)}
                     </span>
                   </Button>
                 </li>

@@ -78,6 +78,7 @@ function LinkCheckResult({ problem, url }: { problem: string; url: string }) {
 
 /** Fetch Open Graph data once per link and persist deliberate removal choices. */
 export function LinkCards({
+  attachedLinks = [],
   text,
   channel,
   cards,
@@ -86,6 +87,7 @@ export function LinkCards({
 }: {
   text: string
   channel: DraftChannel
+  attachedLinks?: string[]
   cards: LinkPreview[]
   onChange: (card: LinkPreview) => void
   onQuote?: (url: string) => void
@@ -101,7 +103,9 @@ export function LinkCards({
   const noCards = NO_LINK_CARDS.includes(channel)
   // LinkedIn makes no card from the text and Shots sends none (Posts API, TF-029);
   // its links still open quote drafts and get the page check.
-  const plain = channel === 'linkedin'
+  const withMedia = new Set(attachedLinks.flatMap(previewLinks))
+  const covered = channel === 'x' && links.every((link) => withMedia.has(link))
+  const plain = channel === 'linkedin' || covered
   // Only Bluesky publishes Shots' card, so only Bluesky can leave it out (TF-029).
   const removable = channel === 'bluesky'
   // Each platform keeps its own cards, so opening another tab looks up what it lacks.
@@ -180,7 +184,11 @@ export function LinkCards({
     )
   return (
     <section aria-label="Link previews" className={cn('my-2 space-y-2', POST_COLUMN)}>
-      {plain ? (
+      {covered ? (
+        <p className="text-xs text-muted-foreground">
+          The attachment replaces the X link card. URL checks below are separate from the card.
+        </p>
+      ) : plain ? (
         <p className="text-xs text-muted-foreground" data-testid="plain-links">
           LinkedIn shows links without a preview card: it makes none from the text, and Shots sends
           none.
@@ -201,7 +209,11 @@ export function LinkCards({
           /^https:\/\/[^/@:]+\/(?:@[^/]+\/|users\/[^/]+\/statuses\/|statuses\/)\d+$/.test(url)
         return (
           <div key={url}>
-            {plain ? null : card?.removed && removable ? (
+            {channel === 'x' && withMedia.has(url) ? (
+              <p className="text-xs text-muted-foreground">
+                {url} · Attachment shown instead of a card
+              </p>
+            ) : plain ? null : card?.removed && removable ? (
               <p className="text-xs text-muted-foreground">Preview removed for {url}</p>
             ) : card ? (
               <LinkPreviewCard card={{ ...card, removed: false }} />
