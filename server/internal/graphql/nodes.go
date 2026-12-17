@@ -126,7 +126,7 @@ func (r *Resolver) batchLoadNodes(ctx context.Context, orgID string, nt NodeType
 			out[row.ID] = row
 		}
 	case NodeCampaign:
-		q, err := r.readClient.Campaign.Query().ForOrganization(orgID).Where(campaign.IDIn(rawIDs...)).CollectFields(ctx, string(nt), "Node")
+		q, err := r.readClient.Campaign.Query().ForOrganization(orgID).Where(campaign.IDIn(rawIDs...)).CollectFields(campaignProjection(ctx), string(nt), "Node")
 		if err != nil {
 			return nil, err
 		}

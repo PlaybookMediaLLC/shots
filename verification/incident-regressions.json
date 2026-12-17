@@ -620,6 +620,16 @@
       "goldenPaths": ["GP-08"],
       "invariants": ["INV-01", "INV-02"],
       "regressionTests": ["server/internal/httpapi/bluesky_test.go"]
+    },
+    {
+      "id": "REG-48",
+      "title": "An aliased release selection could return an empty title",
+      "discoveredDate": "2026-12-17",
+      "rootCause": "Ent replaced the earlier loader for a singular release when the same campaign selected it again under a different alias.",
+      "systemicFix": "Coalesce release aliases only in the SQL projection. Keep the GraphQL response aliases intact. Check the stored title and ID plus exactly one projected release lookup for node, nodes, campaign pages and creation in both orders.",
+      "goldenPaths": ["GP-06"],
+      "invariants": ["INV-01"],
+      "regressionTests": ["server/internal/graphql/selection_query_count_test.go"]
     }
   ]
 }

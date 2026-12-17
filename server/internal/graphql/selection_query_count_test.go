@@ -264,3 +264,48 @@ func TestCampaignReleaseStaysInWorkspace(t *testing.T) {
 		t.Fatalf("expected the local campaign without a foreign release: %s (%v)", resp.Data, err)
 	}
 }
+
+func TestCampaignReleaseAliasesShareOneProjection(t *testing.T) {
+	db := requireTestDB(t)
+	tenant := seedTenant(t, db, "alias", 1)
+	drv, rec := dbtest.NewRecordingDriver(entsql.OpenDB(dialect.Postgres, db.SQL))
+	srv, err := internalgraphql.NewServer(internalgraphql.Config{Driver: drv})
+	if err != nil {
+		t.Fatal(err)
+	}
+	campaignID := internalgraphql.EncodeGlobalID(internalgraphql.NodeCampaign, tenant.campaignID)
+	releaseID := internalgraphql.EncodeGlobalID(internalgraphql.NodeRelease, tenant.releaseID)
+	for _, tc := range []struct {
+		name, query string
+		vars        map[string]any
+	}{
+		{"node", `query($id:ID!) { node(id:$id) { ... on Campaign { FIELDS } } }`, map[string]any{"id": campaignID}},
+		{"batch", `query($ids:[ID!]!) { nodes(ids:$ids) { ... on Campaign { FIELDS } } }`, map[string]any{"ids": []string{campaignID, releaseID}}},
+		{"page", `{ campaigns(first:10) { edges { node { FIELDS } } } }`, nil},
+		{"create", `mutation($input:CreateCampaignInput!) { createCampaign(input:$input) { campaign { FIELDS } } }`,
+			map[string]any{"input": map[string]any{"name": "Alias campaign", "objective": "Projection", "releaseId": releaseID, "idempotencyKey": "alias-replay"}}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			for _, fields := range []string{`named: release { title } ref: release { id }`, `ref: release { id } ... on Campaign { named: release { title } }`} {
+				rec.Reset()
+				resp := doGraphQL(t, srv, &tenant.owner, strings.Replace(tc.query, "FIELDS", fields, 1), tc.vars)
+				data := string(resp.Data)
+				if len(resp.Errors) > 0 || !strings.Contains(data, `"named":{"title":"Release alias"}`) || !strings.Contains(data, `"ref":{"id":"`+releaseID+`"}`) {
+					t.Errorf("lost release fields for %q: %s %v", fields, data, resp.Errors)
+				}
+				reads := 0
+				for _, r := range rec.Snapshot() {
+					if strings.Contains(r.Query, `FROM "release"`) && strings.Contains(r.Query, `"title"`) {
+						reads++
+						if strings.Contains(r.Query, `"benefitStatement"`) {
+							t.Errorf("unrequested release fields: %s", r.Query)
+						}
+					}
+				}
+				if reads != 1 {
+					t.Errorf("expected one projected release read per operation, got %d", reads)
+				}
+			}
+		})
+	}
+}

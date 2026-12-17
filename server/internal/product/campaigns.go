@@ -518,6 +518,7 @@ func (c *Configuration) CreateCampaignRecord(ctx context.Context, actor Actor, i
 			linkedRelease, err = tx.Release.Query().
 				Where(release.ID(*input.ReleaseID), release.OrganizationID(actor.OrganizationID)).
 				ForUpdate().
+				Select(release.FieldID, release.FieldProductSurfaceID, release.FieldStatus).
 				Only(ctx)
 			if ent.IsNotFound(err) {
 				return publishing.ErrNotFound

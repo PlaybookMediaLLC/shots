@@ -119,7 +119,7 @@ func (r *mutationResolver) CreateCampaign(ctx context.Context, input model.Creat
 		q, qErr := txClient.Campaign.Query().
 			ForOrganization(actor.OrganizationID).
 			Where(campaign.ID(result.ID)).
-			CollectFields(campaignCtx, "Campaign", "Node")
+			CollectFields(campaignProjection(campaignCtx), "Campaign", "Node")
 		if qErr != nil {
 			return nil, qErr
 		}

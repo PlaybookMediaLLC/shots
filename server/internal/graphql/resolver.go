@@ -168,3 +168,37 @@ func payloadSubFieldContext(ctx context.Context, payloadType, fieldName string) 
 	}
 	return gql.WithFieldContext(ctx, subFC), true
 }
+
+// campaignProjection gives Ent one release edge for all its aliases. Ent stores
+// one eager loader per singular edge, so a later alias would otherwise replace
+// the earlier selection. The original response fields stay intact in gqlgen.
+func campaignProjection(ctx context.Context, path ...string) context.Context {
+	fc := gql.GetFieldContext(ctx)
+	if fc == nil {
+		return ctx
+	}
+	op := gql.GetOperationContext(ctx)
+	field := fc.Field
+	field.Selections = campaignSelections(op, field.Selections, path)
+	return gql.WithFieldContext(ctx, &gql.FieldContext{Field: field})
+}
+
+func campaignSelections(op *gql.OperationContext, selections ast.SelectionSet, path []string) ast.SelectionSet {
+	var types []string
+	if len(path) == 0 {
+		types = []string{"Campaign", "Node"}
+	}
+	var projected ast.SelectionSet
+	for _, f := range gql.CollectFields(op, selections, types) {
+		field := *f.Field
+		field.SelectionSet = f.Selections
+		if len(path) > 0 && f.Name == path[0] {
+			field.Alias = f.Name
+			field.SelectionSet = campaignSelections(op, f.Selections, path[1:])
+		} else if len(path) == 0 && f.Name == "release" {
+			field.Alias = f.Name
+		}
+		projected = append(projected, &field)
+	}
+	return projected
+}
