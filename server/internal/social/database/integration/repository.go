@@ -6,13 +6,17 @@ package integration
 import (
 	"context"
 	"crypto/md5"
+	stdsql "database/sql"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"os"
 	"strconv"
 	"strings"
 	"time"
 
+	"entgo.io/ent/privacy"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/credentialcipher"
 	integrationsdto "github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/dtos/integrations"
 	plugsdto "github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/dtos/plugs"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/ent"
@@ -24,11 +28,11 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/ent/organization"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/ent/plugs"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/ent/post"
-	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/ent/predicate"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/ids"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/integrations"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/socialidentity"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/tenantctx"
+	"github.com/google/uuid"
 )
 
 // Uploader is the part of the upload storage (UploadFactory.createStorage())
@@ -531,13 +535,8 @@ func (r *Repository) CreateOrUpdateIntegration(ctx context.Context, p CreateOrUp
 
 	if p.OneTimeToken {
 		rootID := p.InternalID
-		found, err := notFoundNil(r.client.Integration.Query().
-			Where(integration.OrganizationID(p.Org), integration.InternalID(p.InternalID)).First(ctx))
-		if err != nil {
-			return nil, err
-		}
-		if found != nil && found.RootInternalID != nil && *found.RootInternalID != "" {
-			rootID = *found.RootInternalID
+		if upsert.RootInternalID != nil && *upsert.RootInternalID != "" {
+			rootID = *upsert.RootInternalID
 		}
 		u := r.client.Integration.Update().
 			Where(integration.OrganizationID(p.Org), integration.ProviderIdentifier(p.Provider), integration.IDNEQ(upsert.ID), integration.RootInternalID(rootID)).
@@ -560,21 +559,107 @@ func (r *Repository) CreateOrUpdateIntegration(ctx context.Context, p CreateOrUp
 	return upsert, nil
 }
 
+const defaultRefreshBatchSize = 200
+
+// requireSocialOrgViewer enforces the same fail-closed viewer check as
+// policy.OrgScopedPolicy for direct SQL queries and mutations.
+func requireSocialOrgViewer(ctx context.Context, org string) error {
+	v, ok := tenantctx.FromContext(ctx)
+	if !ok {
+		return privacy.Denyf("social/privacy: missing viewer")
+	}
+	if v.IsSystem() {
+		return nil
+	}
+	if v.IsTenant() {
+		socialOrg := strings.TrimSpace(v.SocialOrganizationID())
+		if socialOrg == "" || socialOrg != org {
+			return privacy.Denyf("social/privacy: tenant viewer cannot access organization %q", org)
+		}
+		return nil
+	}
+	return privacy.Deny
+}
+
 func (r *Repository) NeedsToBeRefreshed(ctx context.Context) ([]*ent.Integration, error) {
+	return r.needsToBeRefreshedBatch(ctx, time.Now().AddDate(0, 0, 1), nil, "", defaultRefreshBatchSize)
+}
+
+func (r *Repository) needsToBeRefreshedBatch(ctx context.Context, cutoff time.Time, afterExpiration *time.Time, afterID string, limit int) ([]*ent.Integration, error) {
 	if v, ok := tenantctx.FromContext(ctx); !ok || !v.IsSystem() {
 		ctx = tenantctx.WithSystemViewer(ctx, tenantctx.SystemViewer{
 			Reason: "social:token-refresh",
 			Source: "integration.repository",
 		})
 	}
-	return r.client.Integration.Query().Where(
-		integration.TokenExpirationLTE(time.Now().AddDate(0, 0, 1)),
+	if limit <= 0 {
+		limit = defaultRefreshBatchSize
+	}
+	q := r.client.Integration.Query().Where(
+		integration.TokenExpirationLTE(cutoff),
 		integration.InBetweenSteps(false),
 		integration.DeletedAtIsNil(),
 		integration.RefreshNeeded(false),
 		integration.Disabled(false),
 		integration.HasOrganizationWith(organization.DeletedAtIsNil()),
-	).All(ctx)
+	)
+	if afterExpiration != nil {
+		q = q.Where(integration.Or(
+			integration.TokenExpirationGT(*afterExpiration),
+			integration.And(
+				integration.TokenExpirationEQ(*afterExpiration),
+				integration.IDGT(afterID),
+			),
+		))
+	}
+	return q.
+		Order(ent.Asc(integration.FieldTokenExpiration), ent.Asc(integration.FieldID)).
+		Limit(limit).
+		Select(
+			integration.FieldID,
+			integration.FieldOrganizationID,
+			integration.FieldProviderIdentifier,
+			integration.FieldInternalID,
+			integration.FieldRootInternalID,
+			integration.FieldToken,
+			integration.FieldRefreshToken,
+			integration.FieldCustomInstanceDetails,
+			integration.FieldTokenExpiration,
+			integration.FieldUpdatedAt,
+			integration.FieldDeletedAt,
+			integration.FieldDisabled,
+			integration.FieldRefreshNeeded,
+			integration.FieldInBetweenSteps,
+		).
+		All(ctx)
+}
+
+// CountEnabledIntegrations returns the number of active, non-deleted channels for org.
+func (r *Repository) CountEnabledIntegrations(ctx context.Context, org string) (int, error) {
+	return r.client.Integration.Query().
+		Where(integration.OrganizationID(org), integration.Disabled(false), integration.DeletedAtIsNil()).
+		Count(ctx)
+}
+
+// CountIntegrations returns total and enabled non-deleted channels for org in one SQL query.
+func (r *Repository) CountIntegrations(ctx context.Context, org string) (total int, enabled int, err error) {
+	if err := requireSocialOrgViewer(ctx, org); err != nil {
+		return 0, 0, err
+	}
+	rows, err := r.client.QueryContext(ctx,
+		`SELECT COUNT(*)::int, COUNT(*) FILTER (WHERE NOT disabled)::int FROM "Integration" WHERE "organizationId" = $1 AND "deletedAt" IS NULL`,
+		org,
+	)
+	if err != nil {
+		return 0, 0, err
+	}
+	defer rows.Close()
+	if rows.Next() {
+		if err := rows.Scan(&total, &enabled); err != nil {
+			return 0, 0, err
+		}
+	}
+	return total, enabled, rows.Err()
 }
 
 func (r *Repository) SetBetweenRefreshSteps(ctx context.Context, id string) (*ent.Integration, error) {
@@ -718,83 +803,63 @@ type latestPost struct {
 	errorText     *string
 }
 
-type dateGroup struct {
-	integrationID string
-	date          *time.Time
+func nullStringPtr(v stdsql.NullString) *string {
+	if !v.Valid {
+		return nil
+	}
+	s := v.String
+	return &s
 }
 
-func (r *Repository) maxPerIntegration(ctx context.Context, org, state, field string, topLevelOnly, includeDeleted bool) ([]dateGroup, error) {
-	query := `SELECT "integrationId", MAX("` + field + `") FROM "Post" WHERE "organizationId" = $1 AND "state" = $2`
-	if !includeDeleted {
-		query += ` AND "deletedAt" IS NULL`
+func (r *Repository) latestHealthPosts(ctx context.Context, org string, includeDeleted bool) (publishedBy, erroredBy map[string]latestPost, err error) {
+	deletedClause := ` AND "deletedAt" IS NULL`
+	if includeDeleted {
+		deletedClause = ""
 	}
-	if topLevelOnly {
-		query += ` AND "parentPostId" IS NULL`
-	}
-	rows, err := r.client.QueryContext(ctx, query+` GROUP BY "integrationId"`, org, state)
+	query := `(
+		SELECT DISTINCT ON ("integrationId")
+			'PUBLISHED' AS kind, "id", "integrationId", "publishDate", "updatedAt", "releaseURL", "error"
+		FROM "Post"
+		WHERE "organizationId" = $1 AND "state" = 'PUBLISHED' AND "parentPostId" IS NULL` + deletedClause + `
+		ORDER BY "integrationId", "publishDate" DESC, "id" ASC
+	)
+	UNION ALL
+	(
+		SELECT DISTINCT ON ("integrationId")
+			'ERROR' AS kind, "id", "integrationId", "publishDate", "updatedAt", "releaseURL", "error"
+		FROM "Post"
+		WHERE "organizationId" = $1 AND "state" = 'ERROR'` + deletedClause + `
+		ORDER BY "integrationId", "updatedAt" DESC, "id" ASC
+	)`
+	rows, err := r.client.QueryContext(ctx, query, org)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	defer rows.Close()
-	var out []dateGroup
+	publishedBy = make(map[string]latestPost)
+	erroredBy = make(map[string]latestPost)
 	for rows.Next() {
-		var g dateGroup
-		if err := rows.Scan(&g.integrationID, &g.date); err != nil {
-			return nil, err
+		var (
+			kind       string
+			p          latestPost
+			releaseURL stdsql.NullString
+			errorText  stdsql.NullString
+		)
+		if err := rows.Scan(&kind, &p.id, &p.integrationID, &p.publishDate, &p.updatedAt, &releaseURL, &errorText); err != nil {
+			return nil, nil, err
 		}
-		out = append(out, g)
-	}
-	return out, rows.Err()
-}
-
-func (r *Repository) latestPostsFor(ctx context.Context, org string, state post.State, field string, topLevelOnly, includeDeleted bool, groups []dateGroup) ([]latestPost, error) {
-	var or []predicate.Post
-	for _, g := range groups {
-		if g.date == nil {
-			continue
-		}
-		pred := post.PublishDate(*g.date)
-		if field == post.FieldUpdatedAt {
-			pred = post.UpdatedAt(*g.date)
-		}
-		or = append(or, post.And(post.IntegrationID(g.integrationID), pred))
-	}
-	if len(or) == 0 {
-		return nil, nil
-	}
-	q := r.client.Post.Query().Where(post.OrganizationID(org), post.StateEQ(state))
-	if !includeDeleted {
-		q.Where(post.DeletedAtIsNil())
-	}
-	if topLevelOnly {
-		q.Where(post.ParentPostIDIsNil())
-	}
-	queryCtx := ctx
-	if includeDeleted {
-		queryCtx = tenantctx.WithIncludeSoftDeleted(ctx)
-	}
-	list, err := q.Where(post.Or(or...)).
-		Order(post.ByID()).
-		Select(post.FieldID, post.FieldIntegrationID, post.FieldPublishDate, post.FieldUpdatedAt, post.FieldReleaseURL, post.FieldError).
-		All(queryCtx)
-	if err != nil {
-		return nil, err
-	}
-	out := make([]latestPost, 0, len(list))
-	for _, p := range list {
-		out = append(out, latestPost{id: p.ID, integrationID: p.IntegrationID, publishDate: p.PublishDate, updatedAt: p.UpdatedAt, releaseURL: p.ReleaseURL, errorText: p.Error})
-	}
-	return out, nil
-}
-
-func firstPerIntegration(posts []latestPost) map[string]latestPost {
-	out := map[string]latestPost{}
-	for _, p := range posts {
-		if _, ok := out[p.integrationID]; !ok {
-			out[p.integrationID] = p
+		p.releaseURL = nullStringPtr(releaseURL)
+		p.errorText = nullStringPtr(errorText)
+		if kind == "PUBLISHED" {
+			publishedBy[p.integrationID] = p
+		} else {
+			erroredBy[p.integrationID] = p
 		}
 	}
-	return out
+	if err := rows.Err(); err != nil {
+		return nil, nil, err
+	}
+	return publishedBy, erroredBy, nil
 }
 
 func nonEmpty(s *string) *string {
@@ -808,29 +873,33 @@ func (r *Repository) GetChannelHealth(ctx context.Context, org string, includeDe
 	list, err := r.client.Integration.Query().
 		Where(integration.OrganizationID(org)).
 		Order(integration.ByCreatedAt()).
+		Select(
+			integration.FieldID,
+			integration.FieldInternalID,
+			integration.FieldName,
+			integration.FieldProviderIdentifier,
+			integration.FieldType,
+			integration.FieldDisabled,
+			integration.FieldRefreshNeeded,
+			integration.FieldInBetweenSteps,
+			integration.FieldTokenExpiration,
+			integration.FieldDeletedAt,
+			integration.FieldCreatedAt,
+			integration.FieldUpdatedAt,
+			integration.FieldCustomerID,
+		).
 		WithCustomer(func(q *ent.CustomerQuery) { q.Select(customer.FieldID, customer.FieldName) }).
 		All(tenantctx.WithIncludeSoftDeleted(ctx))
 	if err != nil {
 		return nil, err
 	}
-	lastPublished, err := r.maxPerIntegration(ctx, org, "PUBLISHED", "publishDate", true, includeDeleted)
+	if len(list) == 0 {
+		return []ChannelHealth{}, nil
+	}
+	publishedBy, erroredBy, err := r.latestHealthPosts(ctx, org, includeDeleted)
 	if err != nil {
 		return nil, err
 	}
-	lastErrored, err := r.maxPerIntegration(ctx, org, "ERROR", "updatedAt", false, includeDeleted)
-	if err != nil {
-		return nil, err
-	}
-	publishedPosts, err := r.latestPostsFor(ctx, org, post.StatePUBLISHED, post.FieldPublishDate, true, includeDeleted, lastPublished)
-	if err != nil {
-		return nil, err
-	}
-	erroredPosts, err := r.latestPostsFor(ctx, org, post.StateERROR, post.FieldUpdatedAt, false, includeDeleted, lastErrored)
-	if err != nil {
-		return nil, err
-	}
-	publishedBy := firstPerIntegration(publishedPosts)
-	erroredBy := firstPerIntegration(erroredPosts)
 
 	out := make([]ChannelHealth, 0, len(list))
 	for _, i := range list {
@@ -898,47 +967,137 @@ func hashOrNil(s *string) *string {
 	return &h
 }
 
+var anonymizeSelectFields = []string{
+	integration.FieldID,
+	integration.FieldName,
+	integration.FieldInternalID,
+	integration.FieldToken,
+	integration.FieldDeletedAt,
+	integration.FieldRootInternalID,
+	integration.FieldRefreshToken,
+	integration.FieldProfile,
+	integration.FieldCustomInstanceDetails,
+}
+
 func (r *Repository) DeleteIntegrationsForAccount(ctx context.Context, org string) error {
 	if err := r.client.Post.Update().
 		Where(post.OrganizationID(org), post.DeletedAtIsNil()).
 		SetDeletedAt(time.Now()).Exec(ctx); err != nil {
 		return err
 	}
-	list, err := r.client.Integration.Query().Where(integration.OrganizationID(org)).All(tenantctx.WithIncludeSoftDeleted(ctx))
+	includeCtx := tenantctx.WithIncludeSoftDeleted(ctx)
+	list, err := r.client.Integration.Query().
+		Where(integration.OrganizationID(org)).
+		Select(anonymizeSelectFields...).
+		All(includeCtx)
 	if err != nil {
 		return err
 	}
 	// md5 is deterministic, so a hashed rootInternalId can still be matched
 	// by checkPreviousConnections when the same channel is connected again
 	// from a new account.
-	for _, i := range list {
-		if err := r.anonymize(ctx, i); err != nil {
-			return err
-		}
-	}
-	return nil
+	return r.anonymizeBatch(includeCtx, org, list)
 }
 
-// anonymize overwrites an integration's credentials and profile with hashes,
-// keeping the row for the records that refer to it.
-func (r *Repository) anonymize(ctx context.Context, i *ent.Integration) error {
-	deletedAt := time.Now()
-	if i.DeletedAt != nil {
-		deletedAt = *i.DeletedAt
+// anonymizeBatch overwrites a batch of integrations' credentials and profiles
+// with deterministic hashes in a single UPDATE, keeping the rows for records
+// that refer to them and preserving credentialcipher sealing.
+func (r *Repository) anonymizeBatch(ctx context.Context, orgScope string, list []*ent.Integration) error {
+	if len(list) == 0 {
+		return nil
 	}
-	u := r.client.Integration.UpdateOneID(i.ID).
-		SetName(md5hex(i.Name)).
-		SetInternalID(md5hex(i.InternalID)).
-		SetToken(md5hex(i.Token)).
-		ClearPicture().
-		SetDeletedAt(deletedAt)
-	setOrClear(hashOrNil(i.RootInternalID), u.SetRootInternalID, u.ClearRootInternalID)
-	setOrClear(hashOrNil(i.RefreshToken), func(value string) *ent.IntegrationUpdateOne {
-		return u.SetRefreshToken(&value)
-	}, u.ClearRefreshToken)
-	setOrClear(hashOrNil(i.Profile), u.SetProfile, u.ClearProfile)
-	setOrClear(hashOrNil(i.CustomInstanceDetails), u.SetCustomInstanceDetails, u.ClearCustomInstanceDetails)
-	return u.Exec(ctx)
+	n := len(list)
+	rowIDs := make([]string, n)
+	names := make([]string, n)
+	internalIDs := make([]string, n)
+	tokens := make([]string, n)
+	rootIDs := make([]string, n)
+	refreshTokens := make([]string, n)
+	profiles := make([]string, n)
+	customDetails := make([]string, n)
+
+	for idx, i := range list {
+		rowIDs[idx] = i.ID
+		names[idx] = md5hex(i.Name)
+		internalIDs[idx] = md5hex(i.InternalID)
+		sealedToken, err := credentialcipher.Seal(md5hex(i.Token), "integration.token")
+		if err != nil {
+			return err
+		}
+		tokens[idx] = sealedToken
+		if h := hashOrNil(i.RootInternalID); h != nil {
+			rootIDs[idx] = *h
+		}
+		if h := hashOrNil(i.RefreshToken); h != nil {
+			sealedRefresh, err := credentialcipher.Seal(*h, "integration.refresh_token")
+			if err != nil {
+				return err
+			}
+			refreshTokens[idx] = sealedRefresh
+		}
+		if h := hashOrNil(i.Profile); h != nil {
+			profiles[idx] = *h
+		}
+		if h := hashOrNil(i.CustomInstanceDetails); h != nil {
+			customDetails[idx] = *h
+		}
+	}
+
+	now := time.Now()
+	if orgScope != "" {
+		_, err := r.client.ExecContext(ctx, `
+			UPDATE "Integration" AS i
+			SET
+				"name" = v."name",
+				"internalId" = v."internalId",
+				"token" = v."token",
+				"picture" = NULL,
+				"deletedAt" = COALESCE(i."deletedAt", $9),
+				"rootInternalId" = NULLIF(v."rootInternalId", ''),
+				"refreshToken" = NULLIF(v."refreshToken", ''),
+				"profile" = NULLIF(v."profile", ''),
+				"customInstanceDetails" = NULLIF(v."customInstanceDetails", ''),
+				"updatedAt" = $9
+			FROM unnest(
+				$1::text[],
+				$2::text[],
+				$3::text[],
+				$4::text[],
+				$5::text[],
+				$6::text[],
+				$7::text[],
+				$8::text[]
+			) AS v("id", "name", "internalId", "token", "rootInternalId", "refreshToken", "profile", "customInstanceDetails")
+			WHERE i."id" = v."id" AND i."organizationId" = $10
+		`, rowIDs, names, internalIDs, tokens, rootIDs, refreshTokens, profiles, customDetails, now, orgScope)
+		return err
+	}
+	_, err := r.client.ExecContext(ctx, `
+		UPDATE "Integration" AS i
+		SET
+			"name" = v."name",
+			"internalId" = v."internalId",
+			"token" = v."token",
+			"picture" = NULL,
+			"deletedAt" = COALESCE(i."deletedAt", $9),
+			"rootInternalId" = NULLIF(v."rootInternalId", ''),
+			"refreshToken" = NULLIF(v."refreshToken", ''),
+			"profile" = NULLIF(v."profile", ''),
+			"customInstanceDetails" = NULLIF(v."customInstanceDetails", ''),
+			"updatedAt" = $9
+		FROM unnest(
+			$1::text[],
+			$2::text[],
+			$3::text[],
+			$4::text[],
+			$5::text[],
+			$6::text[],
+			$7::text[],
+			$8::text[]
+		) AS v("id", "name", "internalId", "token", "rootInternalId", "refreshToken", "profile", "customInstanceDetails")
+		WHERE i."id" = v."id"
+	`, rowIDs, names, internalIDs, tokens, rootIDs, refreshTokens, profiles, customDetails, now)
+	return err
 }
 
 // ProviderAccountIntegrationIDs finds one provider account's integrations in
@@ -953,24 +1112,13 @@ func (r *Repository) ProviderAccountIntegrationIDs(ctx context.Context, provider
 func (r *Repository) ForgetProviderAccount(ctx context.Context, provider, internalID string) error {
 	includeCtx := tenantctx.WithIncludeSoftDeleted(ctx)
 	list, err := r.client.Integration.Query().
-		Where(integration.ProviderIdentifier(provider), integration.InternalID(internalID)).All(includeCtx)
+		Where(integration.ProviderIdentifier(provider), integration.InternalID(internalID)).
+		Select(anonymizeSelectFields...).
+		All(includeCtx)
 	if err != nil {
 		return err
 	}
-	for _, i := range list {
-		if err := r.anonymize(includeCtx, i); err != nil {
-			return err
-		}
-	}
-	return nil
-}
-
-func setOrClear(v *string, set func(string) *ent.IntegrationUpdateOne, clear func() *ent.IntegrationUpdateOne) {
-	if v == nil {
-		clear()
-		return
-	}
-	set(*v)
+	return r.anonymizeBatch(includeCtx, "", list)
 }
 
 func (r *Repository) CheckForDeletedOnceAndUpdate(ctx context.Context, org, page string) (int, error) {
@@ -980,18 +1128,19 @@ func (r *Repository) CheckForDeletedOnceAndUpdate(ctx context.Context, org, page
 }
 
 func (r *Repository) DisableIntegrations(ctx context.Context, org string, totalChannels int) error {
+	if totalChannels <= 0 {
+		return nil
+	}
 	channels, err := r.client.Integration.Query().
 		Where(integration.OrganizationID(org), integration.Disabled(false), integration.DeletedAtIsNil()).
 		Limit(totalChannels).IDs(ctx)
-	if err != nil {
+	if err != nil || len(channels) == 0 {
 		return err
 	}
-	for _, id := range channels {
-		if err := r.client.Integration.UpdateOneID(id).SetDisabled(true).Exec(ctx); err != nil {
-			return err
-		}
-	}
-	return nil
+	return r.client.Integration.Update().
+		Where(integration.OrganizationID(org), integration.IDIn(channels...)).
+		SetDisabled(true).
+		Exec(ctx)
 }
 
 func (r *Repository) EnableAllIntegrations(ctx context.Context, org string) (int, error) {
@@ -1004,10 +1153,12 @@ func (r *Repository) GetPlugsByIntegrationID(ctx context.Context, org, id string
 	return r.client.Plugs.Query().Where(plugs.OrganizationID(org), plugs.IntegrationID(id)).All(ctx)
 }
 
-// CreateOrUpdatePlug is Prisma's upsert on plugFunction_integrationId with the
-// extra organizationId filter: look the row up with all three, then update or
-// create. Returns the stored `activated`.
+// CreateOrUpdatePlug atomically upserts on (plugFunction, integrationId) while
+// preserving the organizationId scope guard. Returns the stored `activated`.
 func (r *Repository) CreateOrUpdatePlug(ctx context.Context, org, integrationID string, body plugsdto.PlugDto) (bool, error) {
+	if err := requireSocialOrgViewer(ctx, org); err != nil {
+		return false, err
+	}
 	fields := body.Fields
 	if fields == nil {
 		fields = []plugsdto.FieldsDto{}
@@ -1016,29 +1167,29 @@ func (r *Repository) CreateOrUpdatePlug(ctx context.Context, org, integrationID 
 	if err != nil {
 		return false, err
 	}
-	existing, err := notFoundNil(r.client.Plugs.Query().Where(
-		plugs.OrganizationID(org), plugs.PlugFunction(body.Func), plugs.IntegrationID(integrationID),
-	).Only(ctx))
+	rows, err := r.client.QueryContext(ctx, `
+		INSERT INTO "Plugs" ("id", "organizationId", "plugFunction", "data", "integrationId", "activated")
+		VALUES ($1, $2, $3, $4, $5, true)
+		ON CONFLICT ("plugFunction", "integrationId") DO UPDATE
+		SET "data" = EXCLUDED."data"
+		WHERE "Plugs"."organizationId" = EXCLUDED."organizationId"
+		RETURNING "activated"
+	`, uuid.NewString(), org, body.Func, string(data), integrationID)
 	if err != nil {
 		return false, err
 	}
-	if existing != nil {
-		saved, err := r.client.Plugs.UpdateOneID(existing.ID).SetData(string(data)).Save(ctx)
-		if err != nil {
+	defer rows.Close()
+	if !rows.Next() {
+		if err := rows.Err(); err != nil {
 			return false, err
 		}
-		return saved.Activated, nil
+		return false, errors.New("plug belongs to another organization")
 	}
-	saved, err := r.client.Plugs.Create().
-		SetIntegrationID(integrationID).
-		SetOrganizationID(org).
-		SetPlugFunction(body.Func).
-		SetData(string(data)).
-		SetActivated(true).Save(ctx)
-	if err != nil {
+	var activated bool
+	if err := rows.Scan(&activated); err != nil {
 		return false, err
 	}
-	return saved.Activated, nil
+	return activated, rows.Err()
 }
 
 func (r *Repository) ChangePlugActivation(ctx context.Context, orgID, plugID string, status bool) (*ent.Plugs, error) {

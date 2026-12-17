@@ -4,6 +4,7 @@ package organizations
 
 import (
 	"context"
+	stdsql "database/sql"
 	"encoding/json"
 	"os"
 	"strings"
@@ -166,6 +167,8 @@ type ImpersonateUser struct {
 	DeletedAt    *JSTime           `json:"deletedAt"`
 }
 
+const defaultImpersonateSearchLimit = 50
+
 func (r *Repository) GetImpersonateUser(ctx context.Context, name string) ([]ImpersonateUserOrg, error) {
 	rows, err := r.client.UserOrganization.Query().Where(userorganization.Or(
 		userorganization.OrganizationIDContains(name),
@@ -181,8 +184,42 @@ func (r *Repository) GetImpersonateUser(ctx context.Context, name string) ([]Imp
 			predicate.User(entsql.FieldContains(user.FieldID, name)),
 		)),
 	)).
-		WithOrganization(func(q *ent.OrganizationQuery) { q.WithSubscription() }).
-		WithUser().
+		Order(ent.Desc(userorganization.FieldCreatedAt), ent.Asc(userorganization.FieldID)).
+		Limit(defaultImpersonateSearchLimit).
+		Select(
+			userorganization.FieldID,
+			userorganization.FieldOrganizationID,
+			userorganization.FieldUserID,
+			userorganization.FieldRole,
+			userorganization.FieldDisabled,
+		).
+		WithOrganization(func(q *ent.OrganizationQuery) {
+			q.Select(
+				organization.FieldID,
+				organization.FieldName,
+				organization.FieldPaymentID,
+				organization.FieldDeletedAt,
+			).WithSubscription(func(sq *ent.SubscriptionQuery) {
+				sq.Select(
+					subscription.FieldOrganizationID,
+					subscription.FieldSubscriptionTier,
+					subscription.FieldIdentifier,
+					subscription.FieldIsLifetime,
+					subscription.FieldPeriod,
+					subscription.FieldCancelAt,
+				)
+			})
+		}).
+		WithUser(func(q *ent.UserQuery) {
+			q.Select(
+				user.FieldID,
+				user.FieldName,
+				user.FieldEmail,
+				user.FieldActivated,
+				user.FieldProviderName,
+				user.FieldDeletedAt,
+			)
+		}).
 		All(ctx)
 	if err != nil {
 		return nil, err
@@ -284,13 +321,32 @@ type AccountUsers struct {
 }
 
 func (r *Repository) GetAccountOverview(ctx context.Context, orgID string) (*AccountOverview, error) {
-	org, err := first(r.client.Organization.Query().Where(organization.ID(orgID)).WithSubscription().First(ctx))
+	org, err := first(r.client.Organization.Query().
+		Where(organization.ID(orgID)).
+		Select(
+			organization.FieldID,
+			organization.FieldName,
+			organization.FieldCreatedAt,
+			organization.FieldDeletedAt,
+			organization.FieldAllowTrial,
+			organization.FieldIsTrailing,
+		).
+		WithSubscription(func(q *ent.SubscriptionQuery) {
+			q.Select(
+				subscription.FieldOrganizationID,
+				subscription.FieldSubscriptionTier,
+				subscription.FieldPeriod,
+				subscription.FieldIdentifier,
+				subscription.FieldTotalChannels,
+				subscription.FieldIsLifetime,
+				subscription.FieldCancelAt,
+				subscription.FieldCreatedAt,
+				subscription.FieldUpdatedAt,
+				subscription.FieldDeletedAt,
+			)
+		}).
+		First(ctx))
 	if err != nil || org == nil {
-		return nil, err
-	}
-	members, err := r.client.UserOrganization.Query().Where(userorganization.OrganizationID(orgID)).
-		Order(ent.Asc(userorganization.FieldCreatedAt)).WithUser().All(ctx)
-	if err != nil {
 		return nil, err
 	}
 
@@ -299,7 +355,6 @@ func (r *Repository) GetAccountOverview(ctx context.Context, orgID string) (*Acc
 			ID: org.ID, Name: org.Name, CreatedAt: JSTime{org.CreatedAt}, DeletedAt: NewJSTime(org.DeletedAt),
 			AllowTrial: org.AllowTrial, IsTrailing: org.IsTrailing,
 		},
-		Users: AccountUsers{Total: len(members)},
 	}
 	if s := org.Edges.Subscription; s != nil {
 		out.Subscription = &AccountSubscription{
@@ -308,23 +363,90 @@ func (r *Repository) GetAccountOverview(ctx context.Context, orgID string) (*Acc
 			CreatedAt: JSTime{s.CreatedAt}, UpdatedAt: JSTime{s.UpdatedAt}, DeletedAt: NewJSTime(s.DeletedAt),
 		}
 	}
-	for _, m := range members {
-		u := m.Edges.User
-		if out.Owner == nil && m.Role == userorganization.RoleSUPERADMIN {
-			out.Owner = &AccountOwner{
-				ID: u.ID, Email: u.Email, Activated: u.Activated, ProviderName: u.ProviderName,
-				LastOnline: JSTime{u.LastOnline}, CreatedAt: JSTime{u.CreatedAt}, Role: m.Role, MemberSince: JSTime{m.CreatedAt},
-			}
+
+	aggRows, err := r.client.QueryContext(ctx, `
+		SELECT
+			COUNT(*)::int,
+			COUNT(*) FILTER (WHERE u."activated")::int,
+			COUNT(*) FILTER (WHERE uo."disabled")::int,
+			MAX(u."lastOnline")
+		FROM "UserOrganization" uo
+		JOIN "User" u ON u."id" = uo."userId"
+		WHERE uo."organizationId" = $1
+	`, orgID)
+	if err != nil {
+		return nil, err
+	}
+	var lastOnlineMax stdsql.NullTime
+	if aggRows.Next() {
+		if err := aggRows.Scan(&out.Users.Total, &out.Users.Activated, &out.Users.Disabled, &lastOnlineMax); err != nil {
+			aggRows.Close()
+			return nil, err
 		}
-		if out.Users.LastOnlineMax == nil || u.LastOnline.After(out.Users.LastOnlineMax.Time) {
-			out.Users.LastOnlineMax = &JSTime{u.LastOnline}
+	}
+	if err := aggRows.Err(); err != nil {
+		aggRows.Close()
+		return nil, err
+	}
+	aggRows.Close()
+	if lastOnlineMax.Valid {
+		t := lastOnlineMax.Time
+		out.Users.LastOnlineMax = &JSTime{t}
+	}
+	if out.Users.Total == 0 {
+		return out, nil
+	}
+
+	ownerRows, err := r.client.QueryContext(ctx, `
+		SELECT
+			u."id",
+			u."email",
+			u."activated",
+			u."providerName",
+			u."lastOnline",
+			u."createdAt",
+			uo."role",
+			uo."createdAt"
+		FROM "UserOrganization" uo
+		JOIN "User" u ON u."id" = uo."userId"
+		WHERE uo."organizationId" = $1 AND uo."role" = 'SUPERADMIN'
+		ORDER BY uo."createdAt" ASC
+		LIMIT 1
+	`, orgID)
+	if err != nil {
+		return nil, err
+	}
+	defer ownerRows.Close()
+	if ownerRows.Next() {
+		var (
+			owner        AccountOwner
+			providerName string
+			role         string
+			lastOnline   time.Time
+			createdAt    time.Time
+			memberSince  time.Time
+		)
+		if err := ownerRows.Scan(
+			&owner.ID,
+			&owner.Email,
+			&owner.Activated,
+			&providerName,
+			&lastOnline,
+			&createdAt,
+			&role,
+			&memberSince,
+		); err != nil {
+			return nil, err
 		}
-		if u.Activated {
-			out.Users.Activated++
-		}
-		if m.Disabled {
-			out.Users.Disabled++
-		}
+		owner.ProviderName = user.ProviderName(providerName)
+		owner.Role = userorganization.Role(role)
+		owner.LastOnline = JSTime{lastOnline}
+		owner.CreatedAt = JSTime{createdAt}
+		owner.MemberSince = JSTime{memberSince}
+		out.Owner = &owner
+	}
+	if err := ownerRows.Err(); err != nil {
+		return nil, err
 	}
 	return out, nil
 }
@@ -460,16 +582,55 @@ type TeamUser struct {
 	SendStreakEmails  bool   `json:"sendStreakEmails"`
 }
 
+// IsUserInOrg reports whether userID is a member of live organization orgID.
+func (r *Repository) IsUserInOrg(ctx context.Context, orgID, userID string) (bool, error) {
+	return r.client.UserOrganization.Query().
+		Where(
+			userorganization.OrganizationID(orgID),
+			userorganization.UserID(userID),
+			userorganization.HasOrganizationWith(organization.DeletedAtIsNil()),
+		).
+		Exist(ctx)
+}
+
+// GetUserOrgMember returns the user's membership in live organization orgID, or nil if absent.
+func (r *Repository) GetUserOrgMember(ctx context.Context, orgID, userID string) (*ent.UserOrganization, error) {
+	return first(r.client.UserOrganization.Query().
+		Where(
+			userorganization.OrganizationID(orgID),
+			userorganization.UserID(userID),
+			userorganization.HasOrganizationWith(organization.DeletedAtIsNil()),
+		).
+		Only(ctx))
+}
+
 // GetTeam returns nil when the organization does not exist.
 func (r *Repository) GetTeam(ctx context.Context, orgID string) (*Team, error) {
-	exists, err := r.client.Organization.Query().Where(organization.ID(orgID)).Exist(ctx)
-	if err != nil || !exists {
+	org, err := first(r.client.Organization.Query().
+		Where(organization.ID(orgID)).
+		Select(organization.FieldID).
+		WithUsers(func(q *ent.UserOrganizationQuery) {
+			q.Select(
+				userorganization.FieldID,
+				userorganization.FieldOrganizationID,
+				userorganization.FieldUserID,
+				userorganization.FieldRole,
+				userorganization.FieldDisabled,
+			).WithUser(func(uq *ent.UserQuery) {
+				uq.Select(
+					user.FieldID,
+					user.FieldEmail,
+					user.FieldSendSuccessEmails,
+					user.FieldSendFailureEmails,
+					user.FieldSendStreakEmails,
+				)
+			})
+		}).
+		Only(ctx))
+	if err != nil || org == nil {
 		return nil, err
 	}
-	members, err := r.client.UserOrganization.Query().Where(userorganization.OrganizationID(orgID)).WithUser().All(ctx)
-	if err != nil {
-		return nil, err
-	}
+	members := org.Edges.Users
 	team := &Team{Users: make([]TeamMember, 0, len(members))}
 	for _, m := range members {
 		u := m.Edges.User
@@ -484,11 +645,18 @@ func (r *Repository) GetTeam(ctx context.Context, orgID string) (*Team, error) {
 // GetAllUsersOrgs returns the organization's members, each with Edges.User
 // loaded, or nil when the organization does not exist.
 func (r *Repository) GetAllUsersOrgs(ctx context.Context, orgID string) ([]*ent.UserOrganization, error) {
-	exists, err := r.client.Organization.Query().Where(organization.ID(orgID)).Exist(ctx)
-	if err != nil || !exists {
+	org, err := first(r.client.Organization.Query().
+		Where(organization.ID(orgID)).
+		Select(organization.FieldID).
+		WithUsers(func(q *ent.UserOrganizationQuery) { q.WithUser() }).
+		Only(ctx))
+	if err != nil || org == nil {
 		return nil, err
 	}
-	return r.client.UserOrganization.Query().Where(userorganization.OrganizationID(orgID)).WithUser().All(ctx)
+	if org.Edges.Users == nil {
+		return []*ent.UserOrganization{}, nil
+	}
+	return org.Edges.Users, nil
 }
 
 // DeleteOrganization soft deletes the organization.
@@ -504,6 +672,13 @@ func (r *Repository) DeleteTeamMember(ctx context.Context, orgID, userID string)
 	if err != nil {
 		return nil, err
 	}
+	if err := r.client.UserOrganization.DeleteOne(member).Exec(ctx); err != nil {
+		return nil, err
+	}
+	return member, nil
+}
+
+func (r *Repository) deleteTeamMemberRecord(ctx context.Context, member *ent.UserOrganization) (*ent.UserOrganization, error) {
 	if err := r.client.UserOrganization.DeleteOne(member).Exec(ctx); err != nil {
 		return nil, err
 	}

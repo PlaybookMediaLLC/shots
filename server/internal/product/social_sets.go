@@ -25,6 +25,7 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/channelconnection"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/contentdraft"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/contentdraftsettings"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/contentdrafttag"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/member"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/organization"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/predicate"
@@ -32,11 +33,13 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/schema"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/socialset"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/socialsetwritingsample"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/webhooksubscription"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/weeklydigestconfig"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/publishing"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/upload"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/socialidentity"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/socialplatform"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/webhooks"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/workspaceplan"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/workspaceroles"
 	"github.com/lucsky/cuid"
@@ -770,17 +773,35 @@ func (c *Configuration) orphanedSocialSets(ctx context.Context, organizationID s
 			members[id] = true
 		}
 	}
-	orphans := []OrphanedSocialSet{}
+	orphanSets := make([]*ent.SocialSet, 0, len(private))
+	orphanIDs := make([]string, 0, len(private))
 	for _, set := range private {
 		if members[*set.OwnerUserID] {
 			continue
 		}
-		count, err := c.client.ChannelConnection.Query().Where(channelconnection.SocialSetID(set.ID),
-			channelconnection.StatusEQ(channelconnection.StatusACTIVE)).Count(ctx)
-		if err != nil {
+		orphanSets = append(orphanSets, set)
+		orphanIDs = append(orphanIDs, set.ID)
+	}
+	accountCounts := map[string]int{}
+	if len(orphanIDs) > 0 {
+		var rows []struct {
+			SocialSetID string `json:"socialSetId"`
+			Count       int    `json:"count"`
+		}
+		if err := c.client.ChannelConnection.Query().
+			Where(channelconnection.SocialSetIDIn(orphanIDs...), channelconnection.StatusEQ(channelconnection.StatusACTIVE)).
+			GroupBy(channelconnection.FieldSocialSetID).
+			Aggregate(ent.Count()).
+			Scan(ctx, &rows); err != nil {
 			return nil, err
 		}
-		orphans = append(orphans, OrphanedSocialSet{AccountCount: count, ID: set.ID, Name: set.Name})
+		for _, row := range rows {
+			accountCounts[row.SocialSetID] = row.Count
+		}
+	}
+	orphans := make([]OrphanedSocialSet, 0, len(orphanSets))
+	for _, set := range orphanSets {
+		orphans = append(orphans, OrphanedSocialSet{AccountCount: accountCounts[set.ID], ID: set.ID, Name: set.Name})
 	}
 	return orphans, nil
 }
@@ -1263,35 +1284,64 @@ func cancelPosts(ctx context.Context, tx *ent.Tx, actor Actor, connectionIDs []s
 // when it is set. A cancelled post's workflow ends at its claim, which needs SCHEDULED.
 func cancelQueued(ctx context.Context, tx *ent.Tx, actor Actor, match predicate.ScheduledPost, reason, failureCode string) ([]string, error) {
 	queued, err := tx.ScheduledPost.Query().Where(scheduledpost.OrganizationID(actor.OrganizationID), match,
-		scheduledpost.StatusIn(scheduledpost.StatusDRAFT, scheduledpost.StatusSCHEDULED)).All(ctx)
+		scheduledpost.StatusIn(scheduledpost.StatusDRAFT, scheduledpost.StatusSCHEDULED)).
+		Select(scheduledpost.FieldID, scheduledpost.FieldPublishGroupID).
+		All(ctx)
 	if err != nil {
 		return nil, err
 	}
+	if len(queued) == 0 {
+		return []string{}, nil
+	}
 	cancelled := make([]string, 0, len(queued))
 	groupSamplePost := map[string]string{}
+	human := ""
+	if actor.IsSession() {
+		human = actor.UserID
+	}
+	activityCreates := make([]*ent.OutboxEventCreate, 0, len(queued))
 	for _, post := range queued {
-		update := tx.ScheduledPost.Update().Where(scheduledpost.ID(post.ID), scheduledpost.StatusIn(
-			scheduledpost.StatusDRAFT, scheduledpost.StatusSCHEDULED)).SetStatus(scheduledpost.StatusCANCELLED)
-		if failureCode != "" {
-			update.SetFailureCode(failureCode)
-		}
-		count, err := update.Save(ctx)
-		if err != nil {
-			return nil, err
-		}
-		if count != 1 {
-			return nil, publishing.ErrConflict
-		}
-		if err := recordProductActivity(ctx, tx, actor, "post.cancelled", "post.cancelled", "scheduled_post", post.ID,
-			map[string]any{"reason": reason}); err != nil {
-			return nil, err
-		}
+		cancelled = append(cancelled, post.ID)
 		if post.PublishGroupID != nil && *post.PublishGroupID != "" {
 			if _, ok := groupSamplePost[*post.PublishGroupID]; !ok {
 				groupSamplePost[*post.PublishGroupID] = post.ID
 			}
 		}
-		cancelled = append(cancelled, post.ID)
+		eventID := cuid.New()
+		activityCreates = append(activityCreates, tx.OutboxEvent.Create().
+			SetID(eventID).
+			SetOrganizationID(actor.OrganizationID).
+			SetType("activity.post.cancelled").
+			SetAggregateType("scheduled_post").
+			SetAggregateID(post.ID).
+			SetPayload(map[string]any{"reason": reason, "actorUserId": human}).
+			SetIdempotencyKey("activity:post.cancelled:"+eventID))
+	}
+	update := tx.ScheduledPost.Update().
+		Where(
+			scheduledpost.OrganizationID(actor.OrganizationID),
+			scheduledpost.IDIn(cancelled...),
+			scheduledpost.StatusIn(scheduledpost.StatusDRAFT, scheduledpost.StatusSCHEDULED),
+		).
+		SetStatus(scheduledpost.StatusCANCELLED)
+	if failureCode != "" {
+		update.SetFailureCode(failureCode)
+	}
+	count, err := update.Save(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if count != len(cancelled) {
+		return nil, publishing.ErrConflict
+	}
+	if err := tx.OutboxEvent.CreateBulk(activityCreates...).Exec(ctx); err != nil {
+		return nil, err
+	}
+	for _, postID := range cancelled {
+		if err := appendConfigurationAudit(ctx, tx, actor, "post.cancelled", "scheduled_post", postID,
+			map[string]any{"reason": reason}); err != nil {
+			return nil, err
+		}
 	}
 	groupIDs := make([]string, 0, len(groupSamplePost))
 	for groupID := range groupSamplePost {
@@ -1320,10 +1370,7 @@ func (c *Configuration) RemoveSocialSetAccount(ctx context.Context, actor Actor,
 	}
 	defer tx.Rollback()
 	// Lock the set before its accounts, in the order connecting an account takes them.
-	if err := lockSocialSet(ctx, tx, actor.OrganizationID, setID); err != nil {
-		return nil, err
-	}
-	set, err := visibleSocialSet(ctx, tx.Client(), actor, setID)
+	set, err := lockVisibleSocialSet(ctx, tx, actor, setID)
 	if err != nil {
 		return nil, err
 	}
@@ -1397,6 +1444,23 @@ func lockSocialSet(ctx context.Context, tx *ent.Tx, organizationID, id string) e
 	return err
 }
 
+func lockVisibleSocialSet(ctx context.Context, tx *ent.Tx, actor Actor, id string) (*ent.SocialSet, error) {
+	set, err := tx.SocialSet.Query().
+		Where(socialset.ID(id), socialset.OrganizationID(actor.OrganizationID), socialset.DeletedAtIsNil()).
+		ForUpdate().
+		Only(ctx)
+	if ent.IsNotFound(err) {
+		return nil, notFound("Social set not found.")
+	}
+	if err != nil {
+		return nil, err
+	}
+	if !socialSetVisible(set, actor) {
+		return nil, notFound("Social set not found.")
+	}
+	return set, nil
+}
+
 // AssignSocialSetAccount puts an account that belongs to no set into a set.
 func (c *Configuration) AssignSocialSetAccount(ctx context.Context, actor Actor, setID, connectionID string) (*SocialSetRecord, error) {
 	ctx = ensureActorViewer(ctx, actor)
@@ -1408,10 +1472,7 @@ func (c *Configuration) AssignSocialSetAccount(ctx context.Context, actor Actor,
 		return nil, err
 	}
 	defer tx.Rollback()
-	if err := lockSocialSet(ctx, tx, actor.OrganizationID, setID); err != nil {
-		return nil, err
-	}
-	set, err := visibleSocialSet(ctx, tx.Client(), actor, setID)
+	set, err := lockVisibleSocialSet(ctx, tx, actor, setID)
 	if err != nil {
 		return nil, err
 	}
@@ -1491,10 +1552,7 @@ func (c *Configuration) DeleteSocialSet(ctx context.Context, actor Actor, id, co
 	}
 	defer tx.Rollback()
 	// Lock the set before its accounts, in the order connecting an account takes them.
-	if err := lockSocialSet(ctx, tx, actor.OrganizationID, id); err != nil {
-		return nil, err
-	}
-	set, err := tx.SocialSet.Query().Where(socialset.ID(id), socialset.OrganizationID(actor.OrganizationID), socialset.DeletedAtIsNil()).Only(ctx)
+	set, err := tx.SocialSet.Query().Where(socialset.ID(id), socialset.OrganizationID(actor.OrganizationID), socialset.DeletedAtIsNil()).ForUpdate().Only(ctx)
 	if ent.IsNotFound(err) {
 		return nil, notFound("Social set not found.")
 	}
@@ -1558,44 +1616,110 @@ func (c *Configuration) DeleteSocialSet(ctx context.Context, actor Actor, id, co
 	).SetStatus(channelconnection.StatusDISABLED).Save(ctx); err != nil {
 		return nil, err
 	}
-	open, err := tx.ContentDraft.Query().Where(
-		contentdraft.OrganizationID(actor.OrganizationID),
-		contentdraft.SocialSetID(set.ID),
-		contentdraft.StatusNEQ(contentdraft.StatusArchived),
-	).Select(contentDraftRecordFields...).All(ctx)
+	subscribed, err := tx.WebhookSubscription.Query().Where(
+		webhooksubscription.OrganizationID(actor.OrganizationID),
+		webhooksubscription.Enabled(true),
+	).Exist(ctx)
 	if err != nil {
 		return nil, err
 	}
+	var open []*ent.ContentDraft
+	if subscribed {
+		open, err = tx.ContentDraft.Query().Where(
+			contentdraft.OrganizationID(actor.OrganizationID),
+			contentdraft.SocialSetID(set.ID),
+			contentdraft.StatusNEQ(contentdraft.StatusArchived),
+		).Select(
+			contentdraft.FieldID,
+			contentdraft.FieldOrganizationID,
+			contentdraft.FieldStatus,
+			contentdraft.FieldTitle,
+			contentdraft.FieldSocialSetID,
+			contentdraft.FieldPrimaryPlatform,
+			contentdraft.FieldPlannedFor,
+			contentdraft.FieldVersion,
+			contentdraft.FieldChannelConnectionIds,
+			contentdraft.FieldTagIds,
+			contentdraft.FieldCreatedAt,
+			contentdraft.FieldUpdatedAt,
+		).All(ctx)
+		if err != nil {
+			return nil, err
+		}
+	}
+	archivedAt := time.Now().UTC()
 	archived, err := tx.ContentDraft.Update().Where(
 		contentdraft.OrganizationID(actor.OrganizationID),
 		contentdraft.SocialSetID(set.ID),
 		contentdraft.StatusNEQ(contentdraft.StatusArchived),
-	).SetStatus(contentdraft.StatusArchived).AddVersion(1).Save(ctx)
+	).SetStatus(contentdraft.StatusArchived).AddVersion(1).SetUpdatedAt(archivedAt).Save(ctx)
 	if err != nil {
 		return nil, err
 	}
 	if len(open) > 0 {
-		openIDs := make([]string, len(open))
-		for i, before := range open {
-			openIDs[i] = before.ID
+		var allConnIDs, allTagIDs []string
+		for _, draft := range open {
+			allConnIDs = append(allConnIDs, nonNilStrings(draft.ChannelConnectionIds)...)
+			allTagIDs = append(allTagIDs, nonNilStrings(draft.TagIds)...)
 		}
-		afterRows, err := tx.ContentDraft.Query().Where(
-			contentdraft.OrganizationID(actor.OrganizationID),
-			contentdraft.IDIn(openIDs...),
-		).Select(contentDraftRecordFields...).All(ctx)
-		if err != nil {
-			return nil, err
+		platformByConnID := map[string]string{}
+		if uniqueConns := sortedUnique(allConnIDs); len(uniqueConns) > 0 {
+			connRows, err := tx.ChannelConnection.Query().
+				Where(channelconnection.IDIn(uniqueConns...), channelconnection.OrganizationID(actor.OrganizationID)).
+				Select(channelconnection.FieldID, channelconnection.FieldPlatform).
+				All(ctx)
+			if err != nil {
+				return nil, err
+			}
+			for _, row := range connRows {
+				platformByConnID[row.ID] = row.Platform
+			}
 		}
-		afterByID := make(map[string]*ent.ContentDraft, len(afterRows))
-		for _, row := range afterRows {
-			afterByID[row.ID] = row
+		tagNameByID := map[string]string{}
+		if uniqueTags := sortedUnique(allTagIDs); len(uniqueTags) > 0 {
+			tagRows, err := tx.ContentDraftTag.Query().
+				Where(contentdrafttag.IDIn(uniqueTags...), contentdrafttag.OrganizationID(actor.OrganizationID)).
+				Select(contentdrafttag.FieldID, contentdrafttag.FieldName).
+				All(ctx)
+			if err != nil {
+				return nil, err
+			}
+			for _, row := range tagRows {
+				tagNameByID[row.ID] = row.Name
+			}
 		}
 		for _, before := range open {
-			after := afterByID[before.ID]
-			if after == nil {
-				continue
+			platforms := []string{}
+			for _, cid := range nonNilStrings(before.ChannelConnectionIds) {
+				if p, ok := platformByConnID[cid]; ok {
+					platforms = append(platforms, p)
+				}
 			}
-			if err := emitDraftChanges(ctx, tx, before, after); err != nil {
+			tags := []map[string]string{}
+			for _, tid := range nonNilStrings(before.TagIds) {
+				if name, ok := tagNameByID[tid]; ok {
+					tags = append(tags, map[string]string{"id": tid, "name": name})
+				}
+			}
+			data := map[string]any{
+				"previousStatus": string(before.Status),
+				"status":         string(contentdraft.StatusArchived),
+				"draft": map[string]any{
+					"createdAt":       before.CreatedAt,
+					"id":              before.ID,
+					"plannedFor":      before.PlannedFor,
+					"platforms":       platforms,
+					"primaryPlatform": before.PrimaryPlatform,
+					"socialSetId":     before.SocialSetID,
+					"status":          string(contentdraft.StatusArchived),
+					"tags":            tags,
+					"title":           before.Title,
+					"updatedAt":       archivedAt,
+					"version":         before.Version + 1,
+				},
+			}
+			if err := webhooks.Emit(ctx, tx, webhooks.NewEnvelope(before.OrganizationID, webhooks.DraftStatusChanged, before.SocialSetID,
+				webhooks.Resource{ID: before.ID, Type: "draft"}, data)); err != nil {
 				return nil, err
 			}
 		}

@@ -4,12 +4,14 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
+	"sync"
 	"testing"
 	"time"
 
+	socialdatabase "github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/database"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/database/dbtest"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/ent"
-	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/ent/integration"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/ent/subscription"
 )
 
@@ -19,8 +21,21 @@ type fakeIntegrations struct {
 	calls  []string
 }
 
-func (f *fakeIntegrations) GetIntegrationsList(ctx context.Context, org string) ([]*ent.Integration, error) {
-	return f.client.Integration.Query().Where(integration.OrganizationID(org), integration.DeletedAtIsNil()).All(ctx)
+func (f *fakeIntegrations) CountIntegrations(ctx context.Context, org string) (total, enabled int, err error) {
+	rows, err := f.client.QueryContext(ctx,
+		`SELECT COUNT(*)::int, COUNT(*) FILTER (WHERE NOT disabled)::int FROM "Integration" WHERE "organizationId" = $1 AND "deletedAt" IS NULL`,
+		org,
+	)
+	if err != nil {
+		return 0, 0, err
+	}
+	defer rows.Close()
+	if rows.Next() {
+		if err := rows.Scan(&total, &enabled); err != nil {
+			return 0, 0, err
+		}
+	}
+	return total, enabled, rows.Err()
 }
 
 func (f *fakeIntegrations) DisableIntegrations(_ context.Context, _ string, n int) error {
@@ -221,5 +236,53 @@ func TestAddMonths(t *testing.T) {
 	// dayjs walks Jan 31 -> Feb 28 -> Mar 28 -> Apr 28, then back one month.
 	if got := currentPeriodStart(created, now); !got.Equal(time.Date(2026, 3, 28, 10, 0, 0, 0, time.UTC)) {
 		t.Errorf("period start %v", got)
+	}
+}
+
+func TestApplyPlanCountsIntegrationsInSingleSQLQuery(t *testing.T) {
+	var (
+		mu      sync.Mutex
+		queries []string
+	)
+	client := dbtest.OpenWithOptions(t,
+		socialdatabase.WithDebug(),
+		socialdatabase.WithEntOptions(ent.Log(func(args ...any) {
+			msg := fmt.Sprint(args...)
+			if !strings.Contains(msg, "query=") {
+				return
+			}
+			mu.Lock()
+			queries = append(queries, msg)
+			mu.Unlock()
+		})),
+	)
+	ctx := dbtest.SystemContext("test:subscriptions-sql")
+	org := client.Organization.Create().SetName("Acme").SaveX(ctx)
+	addChannels(t, client, org, 4, 2)
+
+	integrations := &fakeIntegrations{client: client}
+	orgs := &fakeOrgs{}
+	service := NewService(NewRepository(client), integrations, orgs)
+
+	mu.Lock()
+	queries = nil
+	mu.Unlock()
+
+	if err := service.applyPlan(ctx, org.ID, nil, 2, "STANDARD"); err != nil {
+		t.Fatal(err)
+	}
+
+	mu.Lock()
+	recorded := append([]string(nil), queries...)
+	mu.Unlock()
+
+	if len(recorded) != 1 {
+		t.Fatalf("expected 1 SQL aggregate query in applyPlan, got %d:\n%s", len(recorded), strings.Join(recorded, "\n"))
+	}
+	if !strings.Contains(strings.ToUpper(recorded[0]), "FILTER (WHERE NOT DISABLED)") {
+		t.Fatalf("expected single COUNT FILTER aggregate, got: %s", recorded[0])
+	}
+	if fmt.Sprint(integrations.calls) != "[disable 2]" {
+		t.Fatalf("expected disable 2, got %v", integrations.calls)
 	}
 }

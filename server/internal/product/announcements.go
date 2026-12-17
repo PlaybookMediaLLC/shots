@@ -122,7 +122,8 @@ func (c *Configuration) ListAnnouncements(ctx context.Context, actor Actor, limi
 		documentIDs = append(documentIDs, row.ReleaseDocumentID)
 	}
 	documents, err := c.client.ReleaseDocument.Query().Where(releasedocument.OrganizationID(org),
-		releasedocument.IDIn(documentIDs...)).All(ctx)
+		releasedocument.IDIn(documentIDs...)).
+		Select(releasedocument.FieldID, releasedocument.FieldReleaseID, releasedocument.FieldRevision).All(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -130,9 +131,13 @@ func (c *Configuration) ListAnnouncements(ctx context.Context, actor Actor, limi
 	for _, document := range documents {
 		releaseIDs = append(releaseIDs, document.ReleaseID)
 	}
-	releases, err := c.client.Release.Query().Where(release.OrganizationID(org), release.IDIn(releaseIDs...)).All(ctx)
-	if err != nil {
-		return nil, err
+	var releases []*ent.Release
+	if len(releaseIDs) > 0 {
+		releases, err = c.client.Release.Query().Where(release.OrganizationID(org), release.IDIn(releaseIDs...)).
+			Select(release.FieldID, release.FieldTitle).All(ctx)
+		if err != nil {
+			return nil, err
+		}
 	}
 	var counts []struct {
 		ID    string `json:"customerCommunicationId"`
@@ -491,46 +496,26 @@ func (c *Configuration) AddAudienceSubscribers(ctx context.Context, actor Actor,
 		names[email] = name
 	}
 	org := actor.OrganizationID
-	for attempt := 0; attempt < 3; attempt++ {
-		tx, err := c.client.Tx(ctx)
-		if err != nil {
-			return nil, err
-		}
-		present, err := tx.AudienceSubscriber.Query().Where(audiencesubscriber.OrganizationID(org),
-			audiencesubscriber.EmailIn(emails...)).Select(audiencesubscriber.FieldEmail).Strings(ctx)
-		if err != nil {
-			_ = tx.Rollback()
-			return nil, err
-		}
-		known := make(map[string]bool, len(present))
-		for _, email := range present {
-			known[email] = true
-		}
-		builders := make([]*ent.AudienceSubscriberCreate, 0, len(emails))
-		for _, email := range emails {
-			if !known[email] {
-				builders = append(builders, tx.AudienceSubscriber.Create().SetID(cuid.New()).
-					SetOrganizationID(org).SetEmail(email).SetNillableName(names[email]))
-			}
-		}
-		if len(builders) > 0 {
-			_, err = tx.AudienceSubscriber.CreateBulk(builders...).Save(ctx)
-		}
-		if ent.IsConstraintError(err) {
-			// A concurrent import added one of these addresses; recount.
-			_ = tx.Rollback()
-			continue
-		}
-		if err != nil {
-			_ = tx.Rollback()
-			return nil, err
-		}
-		if err := tx.Commit(); err != nil {
-			return nil, err
-		}
-		return &AudienceAddition{Added: len(builders), Skipped: len(emails) - len(builders)}, nil
+	builders := make([]*ent.AudienceSubscriberCreate, 0, len(emails))
+	newIDs := make([]string, 0, len(emails))
+	for _, email := range emails {
+		id := cuid.New()
+		newIDs = append(newIDs, id)
+		builders = append(builders, c.client.AudienceSubscriber.Create().SetID(id).
+			SetOrganizationID(org).SetEmail(email).SetNillableName(names[email]))
 	}
-	return nil, publishing.ErrConflict
+	if err := c.client.AudienceSubscriber.CreateBulk(builders...).
+		OnConflictColumns(audiencesubscriber.FieldOrganizationID, audiencesubscriber.FieldEmail).
+		DoNothing().Exec(ctx); err != nil {
+		return nil, err
+	}
+	added, err := c.client.AudienceSubscriber.Query().
+		Where(audiencesubscriber.OrganizationID(org), audiencesubscriber.IDIn(newIDs...)).
+		Count(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return &AudienceAddition{Added: added, Skipped: len(emails) - added}, nil
 }
 
 // UnsubscribeAudienceMember records an opt-out from a signed unsubscribe link

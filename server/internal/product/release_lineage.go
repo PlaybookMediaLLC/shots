@@ -262,33 +262,77 @@ func (c *Configuration) releaseLineageCommand(ctx context.Context, actor Actor, 
 			return nil, publishing.ErrNotFound
 		}
 	}
-	roots := make(map[string]*ent.ReleaseReadiness, len(ids))
-	for _, releaseID := range ids {
-		if _, err := tx.PlatformExec(ctx, `SELECT id FROM release WHERE "organizationId"=$1 AND id=$2 FOR UPDATE`, actor.OrganizationID, releaseID); err != nil {
+	releaseRows, err := tx.Release.Query().
+		Where(release.OrganizationID(actor.OrganizationID), release.IDIn(ids...)).
+		Order(ent.Asc(release.FieldID)).
+		ForUpdate().
+		All(ctx)
+	if err != nil {
+		return nil, err
+	}
+	releaseByID := make(map[string]*ent.Release, len(releaseRows))
+	validReleaseIDs := make([]string, 0, len(releaseRows))
+	for _, row := range releaseRows {
+		releaseByID[row.ID] = row
+		if row.Status != release.StatusARCHIVED && row.Status != release.StatusCANCELLED {
+			validReleaseIDs = append(validReleaseIDs, row.ID)
+		}
+	}
+	rootByID := make(map[string]*ent.ReleaseReadiness, len(validReleaseIDs))
+	if len(validReleaseIDs) > 0 {
+		existingRoots, err := tx.ReleaseReadiness.Query().
+			Where(releasereadiness.OrganizationID(actor.OrganizationID), releasereadiness.ReleaseIDIn(validReleaseIDs...)).
+			Order(ent.Asc(releasereadiness.FieldReleaseID)).
+			ForUpdate().
+			All(ctx)
+		if err != nil {
 			return nil, err
 		}
-		row, err := tx.Release.Query().Where(release.OrganizationID(actor.OrganizationID), release.ID(releaseID)).Only(ctx)
-		if ent.IsNotFound(err) {
+		for _, root := range existingRoots {
+			rootByID[root.ReleaseID] = root
+		}
+		var creates []*ent.ReleaseReadinessCreate
+		for _, releaseID := range validReleaseIDs {
+			if rootByID[releaseID] == nil {
+				creates = append(creates, tx.ReleaseReadiness.Create().SetID(cuid.New()).SetOrganizationID(actor.OrganizationID).SetReleaseID(releaseID))
+			}
+		}
+		if len(creates) > 0 {
+			createdRoots, err := tx.ReleaseReadiness.CreateBulk(creates...).Save(ctx)
+			if err != nil {
+				return nil, err
+			}
+			for _, root := range createdRoots {
+				rootByID[root.ReleaseID] = root
+			}
+		}
+	}
+	eligibleCheckIDs := make([]string, 0, len(validReleaseIDs))
+	for _, releaseID := range validReleaseIDs {
+		root := rootByID[releaseID]
+		if root != nil && root.CanonicalState == releasereadiness.CanonicalStateACTIVE &&
+			root.HeadRevision == expected[releaseID] && root.HeadRevision != math.MaxInt64 &&
+			root.FirstQualifiedAt == nil {
+			eligibleCheckIDs = append(eligibleCheckIDs, releaseID)
+		}
+	}
+	reviewedReleases, err := releaseLineageReviewedSet(ctx, tx, actor.OrganizationID, eligibleCheckIDs)
+	if err != nil {
+		return nil, err
+	}
+	roots := make(map[string]*ent.ReleaseReadiness, len(ids))
+	for _, releaseID := range ids {
+		row := releaseByID[releaseID]
+		if row == nil {
 			return nil, publishing.ErrNotFound
-		} else if err != nil {
-			return nil, err
 		}
 		if row.Status == release.StatusARCHIVED || row.Status == release.StatusCANCELLED {
 			return nil, qualificationConflict("RELEASE_INACTIVE", expected[releaseID])
 		}
-		if _, err := tx.PlatformExec(ctx, `SELECT id FROM platform_release_readiness WHERE "organizationId"=$1 AND "releaseId"=$2 FOR UPDATE`, actor.OrganizationID, releaseID); err != nil {
-			return nil, err
-		}
-		root, err := tx.ReleaseReadiness.Query().Where(releasereadiness.OrganizationID(actor.OrganizationID), releasereadiness.ReleaseID(releaseID)).Only(ctx)
-		if ent.IsNotFound(err) {
-			root, err = tx.ReleaseReadiness.Create().SetID(cuid.New()).SetOrganizationID(actor.OrganizationID).SetReleaseID(releaseID).Save(ctx)
-		}
-		if err != nil {
-			return nil, err
-		}
+		root := rootByID[releaseID]
 		if root.CanonicalState != releasereadiness.CanonicalStateACTIVE {
 			if root.CanonicalState == releasereadiness.CanonicalStateMERGED {
-				return nil, requireCanonicalRelease(ctx, tx.Client(), actor.OrganizationID, releaseID)
+				return nil, mergedReleaseConflict(ctx, tx.Client(), actor.OrganizationID, releaseID, root)
 			}
 			return nil, qualificationConflict("RELEASE_INACTIVE", root.HeadRevision)
 		}
@@ -298,8 +342,8 @@ func (c *Configuration) releaseLineageCommand(ctx context.Context, actor Actor, 
 		if root.FirstQualifiedAt != nil {
 			return nil, qualificationConflict("RELEASE_ALREADY_QUALIFIED", root.HeadRevision)
 		}
-		if err := releaseLineageEligibility(ctx, tx, actor.OrganizationID, releaseID, root.HeadRevision); err != nil {
-			return nil, err
+		if reviewedReleases[releaseID] {
+			return nil, qualificationConflict("RELEASE_HAS_REVIEWED_WORK", root.HeadRevision)
 		}
 		roots[releaseID] = root
 	}
@@ -377,21 +421,75 @@ func (c *Configuration) MergeRelease(ctx context.Context, actor Actor, id, key s
 				return nil, err
 			}
 			result.Releases = append(result.Releases, releasefacts.ReleaseReference{ReleaseID: id, Revision: strconv.FormatInt(survivor.HeadRevision+1, 10)})
+			sourceIDs := make([]string, 0, len(input.Sources))
+			for _, source := range input.Sources {
+				sourceIDs = append(sourceIDs, source.ReleaseID)
+			}
+			if err := tx.ReleaseReadiness.Update().
+				Where(releasereadiness.OrganizationID(actor.OrganizationID), releasereadiness.ReleaseIDIn(sourceIDs...)).
+				AddHeadRevision(1).
+				SetNeedsReview(true).
+				SetCanonicalState(releasereadiness.CanonicalStateMERGED).
+				SetMergedIntoReleaseID(id).
+				Exec(ctx); err != nil {
+				return nil, err
+			}
+			// Keep old URLs one hop from the survivor while immutable lineage retains each move.
+			if err := tx.ReleaseReadiness.Update().
+				Where(releasereadiness.OrganizationID(actor.OrganizationID), releasereadiness.MergedIntoReleaseIDIn(sourceIDs...)).
+				SetMergedIntoReleaseID(id).
+				Exec(ctx); err != nil {
+				return nil, err
+			}
+			lineageCreates := make([]*ent.ReleaseLineageCreate, 0, len(input.Sources))
+			moveCreates := make([]*ent.ReleaseLineageBindingCreate, 0, len(moving))
 			for _, source := range input.Sources {
 				root := roots[source.ReleaseID]
-				if err := root.Update().AddHeadRevision(1).SetNeedsReview(true).SetCanonicalState(releasereadiness.CanonicalStateMERGED).SetMergedIntoReleaseID(id).Exec(ctx); err != nil {
-					return nil, err
-				}
-				// Keep old URLs one hop from the survivor while immutable lineage retains each move.
-				if err := tx.ReleaseReadiness.Update().Where(releasereadiness.OrganizationID(actor.OrganizationID), releasereadiness.MergedIntoReleaseID(source.ReleaseID)).SetMergedIntoReleaseID(id).Exec(ctx); err != nil {
-					return nil, err
-				}
-				lineageID, err := appendReleaseLineage(ctx, tx, actor, "MERGE", source.ReleaseID, id, input.Reason, root.HeadRevision+1, survivor.HeadRevision+1, bySource[source.ReleaseID])
-				if err != nil {
-					return nil, err
+				lineageID := cuid.New()
+				lineageCreates = append(lineageCreates, tx.ReleaseLineage.Create().
+					SetID(lineageID).
+					SetOrganizationID(actor.OrganizationID).
+					SetOperation(releaselineage.OperationMERGE).
+					SetSourceReleaseID(source.ReleaseID).
+					SetDestinationReleaseID(id).
+					SetSourceRevision(root.HeadRevision+1).
+					SetDestinationRevision(survivor.HeadRevision+1).
+					SetReason(input.Reason).
+					SetHumanUserID(actor.UserID).
+					SetSessionID(actor.SessionID))
+				for _, bindingID := range bySource[source.ReleaseID] {
+					moveCreates = append(moveCreates, tx.ReleaseLineageBinding.Create().
+						SetID(cuid.New()).
+						SetOrganizationID(actor.OrganizationID).
+						SetLineageID(lineageID).
+						SetBindingID(bindingID))
 				}
 				result.LineageIDs = append(result.LineageIDs, lineageID)
 				result.Releases = append(result.Releases, releasefacts.ReleaseReference{ReleaseID: source.ReleaseID, Revision: strconv.FormatInt(root.HeadRevision+1, 10)})
+			}
+			if len(lineageCreates) > 0 {
+				if err := tx.ReleaseLineage.CreateBulk(lineageCreates...).Exec(ctx); err != nil {
+					return nil, err
+				}
+			}
+			if len(moveCreates) > 0 {
+				if err := tx.ReleaseLineageBinding.CreateBulk(moveCreates...).Exec(ctx); err != nil {
+					return nil, err
+				}
+			}
+			if len(moving) > 0 {
+				if err := tx.ReleaseSourceBinding.Update().
+					Where(releasesourcebinding.OrganizationID(actor.OrganizationID), releasesourcebinding.IDIn(moving...)).
+					SetCanonicalReleaseID(id).
+					Exec(ctx); err != nil {
+					return nil, err
+				}
+			}
+			for i, source := range input.Sources {
+				if err := appendConfigurationAudit(ctx, tx, actor, "product.release_merge", "release", source.ReleaseID,
+					map[string]any{"lineageId": result.LineageIDs[i], "destinationReleaseId": id, "reason": input.Reason, "bindingIds": bySource[source.ReleaseID]}); err != nil {
+					return nil, err
+				}
 			}
 			return result, nil
 		})
@@ -455,50 +553,102 @@ func (c *Configuration) SplitRelease(ctx context.Context, actor Actor, id, key s
 		})
 }
 
-func releaseLineageEligibility(ctx context.Context, tx *ent.Tx, org, id string, revision int64) error {
-	var reviewed bool
-	err := tx.PlatformQuery(ctx, `SELECT
- EXISTS (SELECT 1 FROM release_spec WHERE "organizationId"=$1 AND "releaseId"=$2 AND "approvedAt" IS NOT NULL)
- OR EXISTS (SELECT 1 FROM release_document WHERE "organizationId"=$1 AND "releaseId"=$2 AND "approvedAt" IS NOT NULL)
- OR EXISTS (SELECT 1 FROM campaign_plan p JOIN campaign c ON c.id=p."campaignId" AND c."organizationId"=p."organizationId" WHERE c."organizationId"=$1 AND c."releaseId"=$2 AND p."approvedAt" IS NOT NULL)
- OR EXISTS (SELECT 1 FROM campaign_post p JOIN campaign c ON c.id=p."campaignId" AND c."organizationId"=p."organizationId" WHERE c."organizationId"=$1 AND c."releaseId"=$2 AND (p."approvedAt" IS NOT NULL OR p."scheduledPostId" IS NOT NULL))
- OR EXISTS (SELECT 1 FROM creative_variant v JOIN approval a ON a."variantId"=v.id AND a."organizationId"=v."organizationId" WHERE v."organizationId"=$1 AND v."releaseId"=$2 AND a.status='APPROVED')
- OR EXISTS (SELECT 1 FROM scheduled_post p JOIN creative_variant v ON v.id=p."variantId" AND v."organizationId"=p."organizationId" WHERE p."organizationId"=$1 AND v."releaseId"=$2)
- OR EXISTS (SELECT 1 FROM scheduled_post p JOIN content_draft d ON d.id=p."contentDraftId" AND d."organizationId"=p."organizationId" WHERE p."organizationId"=$1 AND d."releaseId"=$2)
- OR EXISTS (SELECT 1 FROM scheduled_post p JOIN content_draft d ON d.id=p."contentDraftId" AND d."organizationId"=p."organizationId" JOIN campaign c ON c.id=d."campaignId" AND c."organizationId"=d."organizationId" WHERE p."organizationId"=$1 AND c."releaseId"=$2)
- OR EXISTS (SELECT 1 FROM customer_communication c JOIN release_document d ON d.id=c."releaseDocumentId" AND d."organizationId"=c."organizationId" WHERE d."organizationId"=$1 AND d."releaseId"=$2)`, []any{org, id}, func(row entsql.ColumnScanner) error { return row.Scan(&reviewed) })
+func releaseLineageReviewedSet(ctx context.Context, tx *ent.Tx, org string, ids []string) (map[string]bool, error) {
+	reviewed := make(map[string]bool)
+	if len(ids) == 0 {
+		return reviewed, nil
+	}
+	err := tx.PlatformQuery(ctx, `SELECT r.id FROM unnest($2::text[]) AS r(id)
+ WHERE EXISTS (SELECT 1 FROM release_spec WHERE "organizationId"=$1 AND "releaseId"=r.id AND "approvedAt" IS NOT NULL)
+ OR EXISTS (SELECT 1 FROM release_document WHERE "organizationId"=$1 AND "releaseId"=r.id AND "approvedAt" IS NOT NULL)
+ OR EXISTS (SELECT 1 FROM campaign_plan p JOIN campaign c ON c.id=p."campaignId" AND c."organizationId"=p."organizationId" WHERE c."organizationId"=$1 AND c."releaseId"=r.id AND p."approvedAt" IS NOT NULL)
+ OR EXISTS (SELECT 1 FROM campaign_post p JOIN campaign c ON c.id=p."campaignId" AND c."organizationId"=p."organizationId" WHERE c."organizationId"=$1 AND c."releaseId"=r.id AND (p."approvedAt" IS NOT NULL OR p."scheduledPostId" IS NOT NULL))
+ OR EXISTS (SELECT 1 FROM creative_variant v JOIN approval a ON a."variantId"=v.id AND a."organizationId"=v."organizationId" WHERE v."organizationId"=$1 AND v."releaseId"=r.id AND a.status='APPROVED')
+ OR EXISTS (SELECT 1 FROM scheduled_post p JOIN creative_variant v ON v.id=p."variantId" AND v."organizationId"=p."organizationId" WHERE p."organizationId"=$1 AND v."releaseId"=r.id)
+ OR EXISTS (SELECT 1 FROM scheduled_post p JOIN content_draft d ON d.id=p."contentDraftId" AND d."organizationId"=p."organizationId" WHERE p."organizationId"=$1 AND d."releaseId"=r.id)
+ OR EXISTS (SELECT 1 FROM scheduled_post p JOIN content_draft d ON d.id=p."contentDraftId" AND d."organizationId"=p."organizationId" JOIN campaign c ON c.id=d."campaignId" AND c."organizationId"=d."organizationId" WHERE p."organizationId"=$1 AND c."releaseId"=r.id)
+ OR EXISTS (SELECT 1 FROM customer_communication c JOIN release_document d ON d.id=c."releaseDocumentId" AND d."organizationId"=c."organizationId" WHERE d."organizationId"=$1 AND d."releaseId"=r.id)`, []any{org, ids}, func(row entsql.ColumnScanner) error {
+		var releaseID string
+		if err := row.Scan(&releaseID); err != nil {
+			return err
+		}
+		reviewed[releaseID] = true
+		return nil
+	})
+	return reviewed, err
+}
+
+// canonicalReleaseMap resolves each release ID to its canonical (non-merged)
+// release ID in a single recursive CTE over platform_release_readiness.
+func canonicalReleaseMap(ctx context.Context, client *ent.Client, org string, ids []string) (map[string]string, error) {
+	ids = sortedUnique(ids)
+	result := make(map[string]string, len(ids))
+	if len(ids) == 0 {
+		return result, nil
+	}
+	var storageErr error
+	err := client.PlatformQuery(ctx, `WITH RECURSIVE walk(start_id, current_id, next_id, state, path, cycle) AS (
+	SELECT s.id, s.id, r."mergedIntoReleaseId", r."canonicalState", ARRAY[s.id], false
+	FROM unnest($2::text[]) AS s(id)
+	LEFT JOIN platform_release_readiness r
+		ON r."organizationId" = $1 AND r."releaseId" = s.id
+	UNION ALL
+	SELECT w.start_id, w.next_id, r."mergedIntoReleaseId", r."canonicalState",
+		w.path || w.next_id,
+		w.next_id = ANY(w.path)
+	FROM walk w
+	LEFT JOIN platform_release_readiness r
+		ON r."organizationId" = $1 AND r."releaseId" = w.next_id
+	WHERE NOT w.cycle AND w.state = 'MERGED' AND w.next_id IS NOT NULL
+)
+SELECT start_id, current_id, next_id, state, cycle
+FROM walk
+WHERE cycle OR state IS DISTINCT FROM 'MERGED' OR next_id IS NULL`, []any{org, ids}, func(row entsql.ColumnScanner) error {
+		var startID, currentID string
+		var nextID, state sql.NullString
+		var cycle bool
+		if err := row.Scan(&startID, &currentID, &nextID, &state, &cycle); err != nil {
+			return err
+		}
+		if cycle || (state.Valid && state.String == string(releasereadiness.CanonicalStateMERGED) && !nextID.Valid) {
+			storageErr = ErrStorageUnavailable
+			return nil
+		}
+		result[startID] = currentID
+		return nil
+	})
 	if err != nil {
-		return err
+		return nil, err
 	}
-	if reviewed {
-		return qualificationConflict("RELEASE_HAS_REVIEWED_WORK", revision)
+	if storageErr != nil {
+		return nil, storageErr
 	}
-	return nil
+	return result, nil
 }
 
 // New merges flatten aliases; traversal also keeps earlier chains safe to read.
 func canonicalReleaseID(ctx context.Context, client *ent.Client, org, id string) (string, error) {
-	seen := map[string]bool{}
-	for {
-		if seen[id] {
-			return "", ErrStorageUnavailable
-		}
-		seen[id] = true
-		root, err := client.ReleaseReadiness.Query().Where(releasereadiness.OrganizationID(org), releasereadiness.ReleaseID(id)).Only(ctx)
-		if ent.IsNotFound(err) {
-			return id, nil
-		}
-		if err != nil {
-			return "", err
-		}
-		if root.CanonicalState != releasereadiness.CanonicalStateMERGED {
-			return id, nil
-		}
-		if root.MergedIntoReleaseID == nil {
-			return "", ErrStorageUnavailable
-		}
-		id = *root.MergedIntoReleaseID
+	resolved, err := canonicalReleaseMap(ctx, client, org, []string{id})
+	if err != nil {
+		return "", err
 	}
+	if canonical, ok := resolved[id]; ok {
+		return canonical, nil
+	}
+	return id, nil
+}
+
+func mergedReleaseConflict(ctx context.Context, client *ent.Client, org, id string, root *ent.ReleaseReadiness) error {
+	if root.MergedIntoReleaseID == nil || *root.MergedIntoReleaseID == id {
+		return ErrStorageUnavailable
+	}
+	canonical, err := canonicalReleaseID(ctx, client, org, *root.MergedIntoReleaseID)
+	if err != nil {
+		return err
+	}
+	conflict := qualificationConflict("CANONICAL_RELEASE_CHANGED", root.HeadRevision)
+	conflict.CanonicalReleaseID = &canonical
+	return conflict
 }
 
 // Callers hold the organization or release lock until their write commits.
@@ -513,31 +663,20 @@ func requireCanonicalRelease(ctx context.Context, client *ent.Client, org, id st
 	if root.CanonicalState != releasereadiness.CanonicalStateMERGED {
 		return nil
 	}
-	canonical, err := canonicalReleaseID(ctx, client, org, id)
-	if err != nil {
-		return err
-	}
-	conflict := qualificationConflict("CANONICAL_RELEASE_CHANGED", root.HeadRevision)
-	conflict.CanonicalReleaseID = &canonical
-	return conflict
+	return mergedReleaseConflict(ctx, client, org, id, root)
 }
 
 func canonicalReleaseIDs(ctx context.Context, client *ent.Client, org string, ids []string) ([]string, error) {
 	ids = sortedUnique(ids)
-	roots, err := client.ReleaseReadiness.Query().Where(releasereadiness.OrganizationID(org), releasereadiness.ReleaseIDIn(ids...), releasereadiness.CanonicalStateEQ(releasereadiness.CanonicalStateMERGED)).All(ctx)
+	if len(ids) == 0 {
+		return ids, nil
+	}
+	resolved, err := canonicalReleaseMap(ctx, client, org, ids)
 	if err != nil {
 		return nil, err
 	}
-	aliases := make(map[string]string, len(roots))
-	for _, root := range roots {
-		canonical, err := canonicalReleaseID(ctx, client, org, root.ReleaseID)
-		if err != nil {
-			return nil, err
-		}
-		aliases[root.ReleaseID] = canonical
-	}
 	for i, id := range ids {
-		if canonical := aliases[id]; canonical != "" {
+		if canonical := resolved[id]; canonical != "" {
 			ids[i] = canonical
 		}
 	}

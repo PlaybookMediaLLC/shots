@@ -58,8 +58,12 @@ func (s *Store) AccountDeletions(ctx context.Context) (int, error) {
 			if owns && status == "REQUESTED" {
 				return nil
 			}
+			hubAccountID, hasHubAccount, err := lookupHubAccountID(ctx, tx, userID)
+			if err != nil {
+				return err
+			}
 			if status == "REQUESTED" {
-				if blocked, err := s.accountHubBlocked(ctx, tx, userID); err != nil || blocked {
+				if blocked, err := s.accountHubBlocked(ctx, hubAccountID, hasHubAccount); err != nil || blocked {
 					return err
 				}
 			}
@@ -69,7 +73,7 @@ func (s *Store) AccountDeletions(ctx context.Context) (int, error) {
 			if _, err := tx.ExecContext(ctx, `DELETE FROM session WHERE "userId"=$1`, userID); err != nil {
 				return err
 			}
-			ready, err := s.accountHubCleanupReady(ctx, tx, userID, status == "REQUESTED")
+			ready, err := s.accountHubCleanupReady(ctx, hubAccountID, hasHubAccount, status == "REQUESTED")
 			if err != nil || !ready {
 				return err
 			}
@@ -113,8 +117,18 @@ func (s *Store) AccountDeletions(ctx context.Context) (int, error) {
 					return err
 				}
 			}
-			for _, org := range workspaces {
-				if err := audit(ctx, tx, org, "product.account_deleted", "user", userID, "SUCCEEDED", nil); err != nil {
+			if len(workspaces) > 0 {
+				audits := make([]auditEntry, len(workspaces))
+				for i, org := range workspaces {
+					audits[i] = auditEntry{
+						org:        org,
+						action:     "product.account_deleted",
+						entityType: "user",
+						entityID:   userID,
+						outcome:    "SUCCEEDED",
+					}
+				}
+				if err := auditBatch(ctx, tx, audits); err != nil {
 					return err
 				}
 			}
@@ -132,14 +146,21 @@ func (s *Store) AccountDeletions(ctx context.Context) (int, error) {
 	return count, errors.Join(batchErrs...)
 }
 
-func (s *Store) accountHubBlocked(ctx context.Context, tx *sql.Tx, userID string) (bool, error) {
+func lookupHubAccountID(ctx context.Context, tx *sql.Tx, userID string) (string, bool, error) {
 	var accountID string
 	err := tx.QueryRowContext(ctx, `SELECT "accountUserId"::text FROM platform_founder_hub_user WHERE "userId"=$1`, userID).Scan(&accountID)
 	if errors.Is(err, sql.ErrNoRows) {
-		return false, nil
+		return "", false, nil
 	}
 	if err != nil {
-		return false, err
+		return "", false, err
+	}
+	return accountID, true, nil
+}
+
+func (s *Store) accountHubBlocked(ctx context.Context, accountID string, hasHubAccount bool) (bool, error) {
+	if !hasHubAccount {
+		return false, nil
 	}
 	if s.HubClient == nil {
 		return false, hubclient.ErrUnavailable
@@ -151,14 +172,9 @@ func (s *Store) accountHubBlocked(ctx context.Context, tx *sql.Tx, userID string
 	return len(blockers) > 0, nil
 }
 
-func (s *Store) accountHubCleanupReady(ctx context.Context, tx *sql.Tx, userID string, begin bool) (bool, error) {
-	var accountID string
-	err := tx.QueryRowContext(ctx, `SELECT "accountUserId"::text FROM platform_founder_hub_user WHERE "userId"=$1`, userID).Scan(&accountID)
-	if errors.Is(err, sql.ErrNoRows) {
+func (s *Store) accountHubCleanupReady(ctx context.Context, accountID string, hasHubAccount bool, begin bool) (bool, error) {
+	if !hasHubAccount {
 		return true, nil
-	}
-	if err != nil {
-		return false, err
 	}
 	if s.HubClient == nil {
 		return false, hubclient.ErrUnavailable

@@ -279,9 +279,9 @@ func (c *Configuration) seedDefaultContentPillarsForSet(ctx context.Context, org
 		}
 		return out, nil
 	}
-	created := make([]ContentPillarRecord, 0, len(defaultContentPillars))
+	builders := make([]*ent.ContentPillarCreate, 0, len(defaultContentPillars))
 	for i, tpl := range defaultContentPillars {
-		row, err := tx.ContentPillar.Create().
+		builders = append(builders, tx.ContentPillar.Create().
 			SetID(cuid.New()).
 			SetOrganizationID(orgID).
 			SetSocialSetID(setID).
@@ -291,11 +291,14 @@ func (c *Configuration) seedDefaultContentPillarsForSet(ctx context.Context, org
 			SetRequiresProof(tpl.RequiresProof).
 			SetExampleAngles(tpl.Angles).
 			SetActive(true).
-			SetSortOrder(i).
-			Save(ctx)
-		if err != nil {
-			return nil, err
-		}
+			SetSortOrder(i))
+	}
+	rows, err := tx.ContentPillar.CreateBulk(builders...).Save(ctx)
+	if err != nil {
+		return nil, err
+	}
+	created := make([]ContentPillarRecord, 0, len(rows))
+	for _, row := range rows {
 		created = append(created, contentPillarRecord(row.Unwrap()))
 	}
 	if auditActor != nil {
@@ -1043,17 +1046,32 @@ func (c *Configuration) generateWeeklyProofDigest(
 			voicenote.DeletedAtIsNil(),
 			voicenote.ReceivedAtGTE(since),
 		).Order(ent.Desc(voicenote.FieldReceivedAt)).Limit(4).All(ctx)
-		if noteErr == nil {
+		if noteErr == nil && len(notes) > 0 {
+			revIDs := make([]string, 0, len(notes))
+			for _, note := range notes {
+				if note.CurrentTranscriptRevisionID != nil {
+					revIDs = append(revIDs, *note.CurrentTranscriptRevisionID)
+				}
+			}
+			revTextByID := make(map[string]string, len(revIDs))
+			if len(revIDs) > 0 {
+				revs, revErr := c.client.VoiceTranscriptRevision.Query().Where(
+					voicetranscriptrevision.IDIn(revIDs...),
+					voicetranscriptrevision.OrganizationID(orgID),
+					voicetranscriptrevision.RedactedAtIsNil(),
+				).Select(voicetranscriptrevision.FieldID, voicetranscriptrevision.FieldText).All(ctx)
+				if revErr == nil {
+					for _, rev := range revs {
+						revTextByID[rev.ID] = rev.Text
+					}
+				}
+			}
 			for _, note := range notes {
 				if note.CurrentTranscriptRevisionID == nil {
 					continue
 				}
-				rev, revErr := c.client.VoiceTranscriptRevision.Query().Where(
-					voicetranscriptrevision.ID(*note.CurrentTranscriptRevisionID),
-					voicetranscriptrevision.OrganizationID(orgID),
-					voicetranscriptrevision.RedactedAtIsNil(),
-				).Only(ctx)
-				if revErr != nil || strings.TrimSpace(rev.Text) == "" {
+				text := strings.TrimSpace(revTextByID[*note.CurrentTranscriptRevisionID])
+				if text == "" {
 					continue
 				}
 				title := strings.TrimSpace(note.Title)
@@ -1063,7 +1081,7 @@ func (c *Configuration) generateWeeklyProofDigest(
 				signals = append(signals, proofSignal{
 					Kind:       "voice_note",
 					Title:      title,
-					Detail:     truncateRunes(strings.TrimSpace(rev.Text), 420),
+					Detail:     truncateRunes(text, 420),
 					SourceNote: "Voice note: " + title,
 				})
 			}
@@ -1263,35 +1281,74 @@ func (c *Configuration) RunDueWeeklyDigests(ctx context.Context) (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	processed := 0
+	if len(due) == 0 {
+		return 0, nil
+	}
+	orgIDs := make([]string, 0, len(due))
+	seenOrg := make(map[string]struct{}, len(due))
+	setIDs := make([]string, 0, len(due))
+	seenSet := make(map[string]struct{}, len(due))
 	for _, cfgRow := range due {
-		next := computeNextWeeklyRun(now, cfgRow.DayOfWeek, cfgRow.LocalTime, cfgRow.TimeZone)
-		deleting, delErr := c.client.WorkspaceDeletion.Query().Where(
-			workspacedeletion.OrganizationID(cfgRow.OrganizationID),
-			workspacedeletion.StatusNEQ(workspacedeletion.StatusCANCELLED),
-		).Exist(ctx)
-		if delErr != nil {
-			slog.WarnContext(ctx, "weekly digest deletion check failed", "configId", cfgRow.ID, "error", delErr)
+		if _, ok := seenOrg[cfgRow.OrganizationID]; !ok {
+			seenOrg[cfgRow.OrganizationID] = struct{}{}
+			orgIDs = append(orgIDs, cfgRow.OrganizationID)
+		}
+		if _, ok := seenSet[cfgRow.SocialSetID]; !ok {
+			seenSet[cfgRow.SocialSetID] = struct{}{}
+			setIDs = append(setIDs, cfgRow.SocialSetID)
+		}
+	}
+	deletingOrgIDs, delErr := c.client.WorkspaceDeletion.Query().Where(
+		workspacedeletion.OrganizationIDIn(orgIDs...),
+		workspacedeletion.StatusNEQ(workspacedeletion.StatusCANCELLED),
+	).Select(workspacedeletion.FieldOrganizationID).Strings(ctx)
+	if delErr != nil {
+		return 0, delErr
+	}
+	deletingOrgs := make(map[string]bool, len(deletingOrgIDs))
+	for _, orgID := range deletingOrgIDs {
+		deletingOrgs[orgID] = true
+	}
+	socialSets, setErr := c.client.SocialSet.Query().Where(
+		socialset.IDIn(setIDs...),
+		socialset.DeletedAtIsNil(),
+	).All(ctx)
+	if setErr != nil {
+		return 0, setErr
+	}
+	setByKey := make(map[string]*ent.SocialSet, len(socialSets))
+	for _, s := range socialSets {
+		setByKey[s.OrganizationID+":"+s.ID] = s
+	}
+	var disableIDs []string
+	type runnableDigest struct {
+		cfg *ent.WeeklyDigestConfig
+		set *ent.SocialSet
+	}
+	runnable := make([]runnableDigest, 0, len(due))
+	for _, cfgRow := range due {
+		if deletingOrgs[cfgRow.OrganizationID] {
+			disableIDs = append(disableIDs, cfgRow.ID)
 			continue
 		}
-		if deleting {
-			_, _ = c.client.WeeklyDigestConfig.UpdateOneID(cfgRow.ID).SetEnabled(false).ClearNextRunAt().Save(ctx)
-			continue
-		}
-		set, setErr := c.client.SocialSet.Query().Where(
-			socialset.ID(cfgRow.SocialSetID),
-			socialset.OrganizationID(cfgRow.OrganizationID),
-			socialset.DeletedAtIsNil(),
-		).Only(ctx)
-		if ent.IsNotFound(setErr) {
+		set := setByKey[cfgRow.OrganizationID+":"+cfgRow.SocialSetID]
+		if set == nil {
 			// Self-heal stale configs for soft-deleted sets so they never starve the queue.
-			_, _ = c.client.WeeklyDigestConfig.UpdateOneID(cfgRow.ID).SetEnabled(false).ClearNextRunAt().Save(ctx)
+			disableIDs = append(disableIDs, cfgRow.ID)
 			continue
 		}
-		if setErr != nil {
-			slog.WarnContext(ctx, "weekly digest social set lookup failed", "configId", cfgRow.ID, "error", setErr)
-			continue
-		}
+		runnable = append(runnable, runnableDigest{cfg: cfgRow, set: set})
+	}
+	if len(disableIDs) > 0 {
+		_, _ = c.client.WeeklyDigestConfig.Update().
+			Where(weeklydigestconfig.IDIn(disableIDs...)).
+			SetEnabled(false).ClearNextRunAt().Save(ctx)
+	}
+	processed := 0
+	for _, item := range runnable {
+		cfgRow := item.cfg
+		set := item.set
+		next := computeNextWeeklyRun(now, cfgRow.DayOfWeek, cfgRow.LocalTime, cfgRow.TimeZone)
 		// Advance nextRunAt first so one failing org does not spin tightly on every sweep.
 		if _, updErr := c.client.WeeklyDigestConfig.UpdateOneID(cfgRow.ID).SetLastRunAt(now).SetNextRunAt(next).Save(ctx); updErr != nil {
 			slog.WarnContext(ctx, "weekly digest nextRunAt advance failed", "configId", cfgRow.ID, "error", updErr)

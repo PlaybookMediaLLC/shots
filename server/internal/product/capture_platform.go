@@ -2502,7 +2502,8 @@ func (c *Configuration) IngestFeatureFlagWebhook(ctx context.Context, sourceID, 
 		releaseautomationent.SourceAppID(*src.SourceAppID),
 		releaseautomationent.Family(string(automation.Deployed)),
 		releaseautomationent.Enabled(true),
-	).Order(ent.Asc(releaseautomationent.FieldActivePriority), ent.Asc(releaseautomationent.FieldID)).All(ctx)
+	).Order(ent.Asc(releaseautomationent.FieldActivePriority), ent.Asc(releaseautomationent.FieldID)).
+		Select(releaseautomationent.FieldActiveVersionID).All(ctx)
 	if err != nil {
 		return false, err
 	}

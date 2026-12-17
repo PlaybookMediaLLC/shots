@@ -298,22 +298,44 @@ func (s *Service) RefreshTokens(ctx context.Context) error {
 			Source: "integration.service",
 		})
 	}
-	list, err := s.repo.NeedsToBeRefreshed(ctx)
-	if err != nil {
-		return err
-	}
-	var errs []error
-	for _, integration := range list {
-		_, err := s.refresh.Refresh(ctx, integration, "")
-		if errors.Is(err, ErrRefreshChanged) {
-			continue
-		}
+	cutoff := time.Now().AddDate(0, 0, 1)
+	var (
+		afterExpiration *time.Time
+		afterID         string
+		errs            []error
+	)
+	for {
+		list, err := s.repo.needsToBeRefreshedBatch(ctx, cutoff, afterExpiration, afterID, defaultRefreshBatchSize)
 		if err != nil {
 			errs = append(errs, err)
+			break
 		}
+		for _, row := range list {
+			_, err := s.refresh.Refresh(ctx, row, "")
+			if errors.Is(err, ErrRefreshChanged) {
+				continue
+			}
+			if err != nil {
+				errs = append(errs, err)
+			}
+		}
+		if len(list) < defaultRefreshBatchSize {
+			break
+		}
+		last := list[len(list)-1]
+		if last.TokenExpiration == nil {
+			break
+		}
+		exp := *last.TokenExpiration
+		afterExpiration = &exp
+		afterID = last.ID
 	}
 
 	return errors.Join(errs...)
+}
+
+func (s *Service) CountIntegrations(ctx context.Context, org string) (total, enabled int, err error) {
+	return s.repo.CountIntegrations(ctx, org)
 }
 
 func (s *Service) DisableChannel(ctx context.Context, org, id string) error {
@@ -321,18 +343,14 @@ func (s *Service) DisableChannel(ctx context.Context, org, id string) error {
 }
 
 func (s *Service) EnableChannel(ctx context.Context, org string, totalChannels int, id string) error {
-	list, err := s.repo.GetIntegrationsList(ctx, org)
-	if err != nil {
-		return err
-	}
-	enabled := 0
-	for _, i := range list {
-		if !i.Disabled {
-			enabled++
+	if os.Getenv("STRIPE_PUBLISHABLE_KEY") != "" {
+		enabled, err := s.repo.CountEnabledIntegrations(ctx, org)
+		if err != nil {
+			return err
 		}
-	}
-	if os.Getenv("STRIPE_PUBLISHABLE_KEY") != "" && enabled >= totalChannels {
-		return errors.New("You have reached the maximum number of channels")
+		if enabled >= totalChannels {
+			return errors.New("You have reached the maximum number of channels")
+		}
 	}
 	return s.repo.EnableChannel(ctx, org, id)
 }

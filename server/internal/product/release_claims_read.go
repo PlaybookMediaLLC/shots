@@ -123,13 +123,13 @@ func currentReadinessApprovers(ctx context.Context, client *ent.Client, org stri
 	if err != nil {
 		return nil, err
 	}
-	users, err := client.User.Query().Where(user.IDIn(sortedUnique(ids)...), user.Or(user.BannedIsNil(), user.Banned(false))).All(ctx)
+	userIDs, err := client.User.Query().Where(user.IDIn(sortedUnique(ids)...), user.Or(user.BannedIsNil(), user.Banned(false))).IDs(ctx)
 	if err != nil {
 		return nil, err
 	}
-	active := map[string]bool{}
-	for _, row := range users {
-		active[row.ID] = true
+	active := make(map[string]bool, len(userIDs))
+	for _, id := range userIDs {
+		active[id] = true
 	}
 	groups, err := client.PermissionGroup.Query().Where(permissiongroup.OrganizationID(org)).All(ctx)
 	if err != nil {

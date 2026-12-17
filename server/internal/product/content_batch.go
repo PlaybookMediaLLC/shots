@@ -451,6 +451,7 @@ func checkBatchMedia(ctx context.Context, client *ent.Client, organizationID str
 		return invalid(fmt.Sprintf("An item takes up to %d attachments.", contentDraftAssetLimit))
 	}
 	uploaded := []string{}
+	stagedUploads := []string{}
 	for _, entry := range media {
 		switch {
 		case entry.AssetID != "":
@@ -464,16 +465,19 @@ func checkBatchMedia(ctx context.Context, client *ent.Client, organizationID str
 				return invalid("Each selected file needs a plain name and a size.")
 			}
 			if entry.UploadAssetID != "" {
-				found, err := client.Asset.Query().Where(asset.ID(entry.UploadAssetID), asset.OrganizationID(organizationID)).Exist(ctx)
-				if err != nil {
-					return err
-				}
-				if !found {
-					return invalid("A selected file's upload is not in this workspace.")
-				}
+				stagedUploads = append(stagedUploads, entry.UploadAssetID)
 			}
 		default:
 			return invalid("Each attachment is an uploaded asset or a selected file.")
+		}
+	}
+	if len(stagedUploads) > 0 {
+		stagedCount, err := client.Asset.Query().Where(asset.IDIn(stagedUploads...), asset.OrganizationID(organizationID)).Count(ctx)
+		if err != nil {
+			return err
+		}
+		if stagedCount != distinctAssetCount(stagedUploads) {
+			return invalid("A selected file's upload is not in this workspace.")
 		}
 	}
 	if len(uploaded) == 0 {

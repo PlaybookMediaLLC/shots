@@ -8,6 +8,9 @@ import (
 	"time"
 
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/member"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/permissiongroup"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/permissiongroupmember"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/platformfounderhubsettings"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/user"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/workspaceentitlement"
@@ -74,15 +77,64 @@ func (c *Configuration) GetFounderHubSettingsAccount(ctx context.Context, actor 
 	for _, row := range entitlementRows {
 		entitlementByOrg[row.ID] = row
 	}
+	nonOwnerOrgIDs := make([]string, 0, len(activeOrgIDs))
+	for _, membership := range memberships {
+		if !membership.IsScheduledForDeletion && membership.Role != "owner" {
+			nonOwnerOrgIDs = append(nonOwnerOrgIDs, membership.ID)
+		}
+	}
+	groupsByOrg := make(map[string][]*ent.PermissionGroup, len(nonOwnerOrgIDs))
+	assignmentByOrg := make(map[string]*ent.PermissionGroupMember, len(nonOwnerOrgIDs))
+	if len(nonOwnerOrgIDs) > 0 {
+		allGroups, err := c.client.PermissionGroup.Query().
+			Where(permissiongroup.OrganizationIDIn(nonOwnerOrgIDs...)).
+			Select(permissiongroup.FieldID, permissiongroup.FieldOrganizationID, permissiongroup.FieldIsDefault, permissiongroup.FieldDeniedPermissions).
+			All(crossOrgCtx)
+		if err != nil {
+			return nil, err
+		}
+		orgsWithGroups := make([]string, 0, len(nonOwnerOrgIDs))
+		for _, g := range allGroups {
+			if _, ok := groupsByOrg[g.OrganizationID]; !ok {
+				orgsWithGroups = append(orgsWithGroups, g.OrganizationID)
+			}
+			groupsByOrg[g.OrganizationID] = append(groupsByOrg[g.OrganizationID], g)
+		}
+		if len(orgsWithGroups) > 0 {
+			memberRows, err := c.client.Member.Query().
+				Where(member.OrganizationIDIn(orgsWithGroups...), member.UserID(actor.UserID)).
+				Select(member.FieldID, member.FieldOrganizationID).
+				All(crossOrgCtx)
+			if err != nil {
+				return nil, err
+			}
+			memberIDs := make([]string, 0, len(memberRows))
+			orgByMemberID := make(map[string]string, len(memberRows))
+			for _, m := range memberRows {
+				memberIDs = append(memberIDs, m.ID)
+				orgByMemberID[m.ID] = m.OrganizationID
+			}
+			if len(memberIDs) > 0 {
+				assignments, err := c.client.PermissionGroupMember.Query().
+					Where(permissiongroupmember.IDIn(memberIDs...)).
+					All(crossOrgCtx)
+				if err != nil {
+					return nil, err
+				}
+				for _, a := range assignments {
+					if orgID, ok := orgByMemberID[a.ID]; ok {
+						assignmentByOrg[orgID] = a
+					}
+				}
+			}
+		}
+	}
 	now := time.Now()
 	for _, membership := range memberships {
 		if membership.IsScheduledForDeletion {
 			continue
 		}
-		denied, err := deniedPermissions(crossOrgCtx, c.client, membership.ID, actor.UserID, membership.Role)
-		if err != nil {
-			return nil, err
-		}
+		denied := memberDeniedPermissions(membership.Role, groupsByOrg[membership.ID], assignmentByOrg[membership.ID])
 		if !slices.Contains(founderHubPermissions(membership.Role, denied), "workspace:read") {
 			continue
 		}

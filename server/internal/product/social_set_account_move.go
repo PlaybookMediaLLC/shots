@@ -50,11 +50,8 @@ func (c *Configuration) MoveSocialSetAccount(ctx context.Context, actor Actor, s
 		(source.OwnerUserID == nil || destination.OwnerUserID == nil || *source.OwnerUserID != *destination.OwnerUserID) {
 		return nil, conflict("Move accounts only between profiles with the same visibility and owner.")
 	}
-	if _, err := tx.PlatformExec(ctx, `SELECT id FROM channel_connection WHERE id=$1 AND "organizationId"=$2 FOR UPDATE`, connectionID, actor.OrganizationID); err != nil {
-		return nil, err
-	}
 	connection, err := tx.ChannelConnection.Query().Where(channelconnection.ID(connectionID), channelconnection.OrganizationID(actor.OrganizationID),
-		channelconnection.StatusEQ(channelconnection.StatusACTIVE), channelconnection.SocialSetIDIn(sourceID, destinationID)).Only(ctx)
+		channelconnection.StatusEQ(channelconnection.StatusACTIVE), channelconnection.SocialSetIDIn(sourceID, destinationID)).ForUpdate().Only(ctx)
 	if ent.IsNotFound(err) {
 		return nil, notFound("That connected account is no longer in this profile.")
 	}

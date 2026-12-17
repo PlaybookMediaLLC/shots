@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	entsql "entgo.io/ent/dialect/sql"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/captureauthattempt"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/captureauthrecipeversion"
@@ -505,23 +506,28 @@ func (c *Configuration) admitAuthAttempt(ctx context.Context, tx *ent.Tx, connec
 	if _, err := tx.PlatformExec(ctx, `SELECT pg_advisory_xact_lock(hashtext('capture-auth:' || $1))`, connection.OrganizationID); err != nil {
 		return nil, "", err
 	}
-	active, err := tx.CaptureAuthAttempt.Query().Where(captureauthattempt.OrganizationID(connection.OrganizationID), captureauthattempt.StateIn(activeAuthStates...)).Count(ctx)
-	if err != nil {
+	activeStateStrs := make([]string, len(activeAuthStates))
+	for i, s := range activeAuthStates {
+		activeStateStrs[i] = string(s)
+	}
+	var active, global, today int
+	if err := tx.Client().PlatformQuery(ctx, `SELECT
+		COUNT(*) FILTER (WHERE "organizationId" = $1 AND state = ANY($2::text[])),
+		COUNT(*) FILTER (WHERE state = ANY($2::text[])),
+		COUNT(*) FILTER (WHERE "organizationId" = $1 AND "connectionId" = $3 AND "createdAt" > $4)
+		FROM capture_auth_attempt
+		WHERE state = ANY($2::text[]) OR ("organizationId" = $1 AND "connectionId" = $3 AND "createdAt" > $4)`,
+		[]any{connection.OrganizationID, activeStateStrs, connection.ID, now.Add(-24 * time.Hour)},
+		func(row entsql.ColumnScanner) error {
+			return row.Scan(&active, &global, &today)
+		}); err != nil {
 		return nil, "", err
 	}
 	if active >= emailauth.MaxActivePerOrganization {
 		return nil, "busy", nil
 	}
-	global, err := tx.CaptureAuthAttempt.Query().Where(captureauthattempt.StateIn(activeAuthStates...)).Count(ctx)
-	if err != nil {
-		return nil, "", err
-	}
 	if global >= settings.MaxActive {
 		return nil, "busy", nil
-	}
-	today, err := tx.CaptureAuthAttempt.Query().Where(captureauthattempt.OrganizationID(connection.OrganizationID), captureauthattempt.ConnectionID(connection.ID), captureauthattempt.CreatedAtGT(now.Add(-24*time.Hour))).Count(ctx)
-	if err != nil {
-		return nil, "", err
 	}
 	if today >= settings.DailyAttempts {
 		return nil, authRateLimited, nil
@@ -737,18 +743,29 @@ func (c *Configuration) CancelCaptureAuthAttempt(ctx context.Context, actor Acto
 // cancelAuthAttempts ends every active attempt on a connection and returns the
 // browsers to close after commit. A worker holding one fails its next fence.
 func cancelAuthAttempts(ctx context.Context, tx *ent.Tx, org, connectionID, code string) ([]string, error) {
-	active, err := tx.CaptureAuthAttempt.Query().Where(captureauthattempt.OrganizationID(org), captureauthattempt.ConnectionID(connectionID), captureauthattempt.StateIn(activeAuthStates...)).All(ctx)
-	if err != nil {
-		return nil, err
+	activeStateStrs := make([]string, len(activeAuthStates))
+	for i, s := range activeAuthStates {
+		activeStateStrs[i] = string(s)
 	}
 	sessions := []string{}
-	for _, attempt := range active {
-		if err := attempt.Update().SetState(captureauthattempt.StateCANCELLED).SetFailureCode(code).SetCompletedAt(time.Now().UTC()).AddFenceToken(1).Exec(ctx); err != nil {
-			return nil, err
-		}
-		if attempt.BrowserSessionID != nil {
-			sessions = append(sessions, *attempt.BrowserSessionID)
-		}
+	now := time.Now().UTC()
+	if err := tx.Client().PlatformQuery(ctx,
+		`UPDATE capture_auth_attempt
+		 SET state = $1, "failureCode" = $2, "completedAt" = $3, "fenceToken" = "fenceToken" + 1, "updatedAt" = $3
+		 WHERE "organizationId" = $4 AND "connectionId" = $5 AND state = ANY($6::text[])
+		 RETURNING "browserSessionId"`,
+		[]any{string(captureauthattempt.StateCANCELLED), code, now, org, connectionID, activeStateStrs},
+		func(row entsql.ColumnScanner) error {
+			var sessionID *string
+			if err := row.Scan(&sessionID); err != nil {
+				return err
+			}
+			if sessionID != nil {
+				sessions = append(sessions, *sessionID)
+			}
+			return nil
+		}); err != nil {
+		return nil, err
 	}
 	return sessions, nil
 }
@@ -829,6 +846,13 @@ func (c *Configuration) recordInboundEmail(ctx context.Context, eventID, emailID
 	// addresses at once is not a sign-in email.
 	var route *ent.CaptureEmailAuthConfig
 	routeHash := ""
+	type emailCandidate struct {
+		local   string
+		address string
+	}
+	candidates := make([]emailCandidate, 0, len(to))
+	locals := make([]string, 0, len(to))
+	seenLocal := make(map[string]struct{}, len(to))
 	for _, raw := range to {
 		address, ok := emailauth.Canonical(raw)
 		if !ok {
@@ -841,20 +865,37 @@ func (c *Configuration) recordInboundEmail(ctx context.Context, eventID, emailID
 		if domain != c.emailAuth.Domain {
 			continue
 		}
-		row, err := c.client.CaptureEmailAuthConfig.Query().Where(captureemailauthconfig.RecipientLocalPart(local), captureemailauthconfig.RecipientDomain(domain),
-			captureemailauthconfig.StatusNEQ(captureemailauthconfig.StatusREVOKED)).Only(ctx)
-		if ent.IsNotFound(err) {
-			continue
+		candidates = append(candidates, emailCandidate{local: local, address: address})
+		if _, ok := seenLocal[local]; !ok {
+			seenLocal[local] = struct{}{}
+			locals = append(locals, local)
 		}
+	}
+	if len(locals) > 0 {
+		rows, err := c.client.CaptureEmailAuthConfig.Query().Where(
+			captureemailauthconfig.RecipientDomain(c.emailAuth.Domain),
+			captureemailauthconfig.RecipientLocalPartIn(locals...),
+			captureemailauthconfig.StatusNEQ(captureemailauthconfig.StatusREVOKED),
+		).All(ctx)
 		if err != nil {
 			return nil, err
 		}
-		if route != nil && route.ID != row.ID {
-			route = nil
-			break
+		byLocal := make(map[string]*ent.CaptureEmailAuthConfig, len(rows))
+		for _, r := range rows {
+			byLocal[r.RecipientLocalPart] = r
 		}
-		route = row
-		routeHash = emailauth.RecipientHash(c.emailAuth.WebhookSecret, address)
+		for _, cand := range candidates {
+			row := byLocal[cand.local]
+			if row == nil {
+				continue
+			}
+			if route != nil && route.ID != row.ID {
+				route = nil
+				break
+			}
+			route = row
+			routeHash = emailauth.RecipientHash(c.emailAuth.WebhookSecret, cand.address)
+		}
 	}
 	if routeHash == "" {
 		routeHash = "none"

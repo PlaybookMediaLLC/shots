@@ -169,26 +169,37 @@ func eraseEvidenceVersion(ctx context.Context, tx *ent.Tx, id string) error {
 // Called before the existing asset deletion outbox is committed. Storage cleanup
 // can retry independently; evidence reads and approvals are already blocked.
 func tombstoneAssetEvidence(ctx context.Context, tx *ent.Tx, org, id string) error {
-	rows, err := tx.EvidenceVersion.Query().Where(evidenceversion.OrganizationID(org), evidenceversion.TombstonedAtIsNil(), evidenceversion.Or(evidenceversion.AssetID(id), evidenceversion.RedactionAssetID(id))).All(ctx)
-	if err != nil {
+	rows, err := tx.EvidenceVersion.Query().
+		Where(evidenceversion.OrganizationID(org), evidenceversion.TombstonedAtIsNil(), evidenceversion.Or(evidenceversion.AssetID(id), evidenceversion.RedactionAssetID(id))).
+		Select(evidenceversion.FieldID, evidenceversion.FieldSourceID).
+		All(ctx)
+	if err != nil || len(rows) == 0 {
 		return err
 	}
-	sources := []string{}
+	sources := make([]string, 0, len(rows))
+	versionIDs := make([]string, 0, len(rows))
 	for _, row := range rows {
 		sources = append(sources, row.SourceID)
+		versionIDs = append(versionIDs, row.ID)
 	}
-	for _, sourceID := range sortedUnique(sources) {
-		if _, err := tx.PlatformExec(ctx, `SELECT id FROM platform_evidence_source WHERE "organizationId"=$1 AND id=$2 FOR UPDATE`, org, sourceID); err != nil {
-			return err
-		}
-		if err := tx.EvidenceSource.UpdateOneID(sourceID).AddChangeSequence(1).Exec(ctx); err != nil {
-			return err
-		}
+	uniqueSources := sortedUnique(sources)
+	if _, err := tx.PlatformExec(ctx, `SELECT id FROM platform_evidence_source WHERE "organizationId"=$1 AND id = ANY($2::text[]) ORDER BY id FOR UPDATE`, org, uniqueSources); err != nil {
+		return err
 	}
-	for _, row := range rows {
-		if err := eraseEvidenceVersion(ctx, tx, row.ID); err != nil {
-			return err
-		}
+	if err := tx.EvidenceSource.Update().
+		Where(evidencesource.OrganizationID(org), evidencesource.IDIn(uniqueSources...)).
+		AddChangeSequence(1).
+		Exec(ctx); err != nil {
+		return err
 	}
-	return nil
+	return tx.EvidenceVersion.Update().
+		Where(evidenceversion.OrganizationID(org), evidenceversion.IDIn(versionIDs...)).
+		SetTombstonedAt(time.Now().UTC()).
+		ClearNormalizedText().
+		ClearSourceURL().
+		ClearAssetID().
+		ClearRedactionAssetID().
+		SetAttestationScope("").
+		SetLimitations("").
+		Exec(ctx)
 }

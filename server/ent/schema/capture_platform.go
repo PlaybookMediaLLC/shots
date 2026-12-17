@@ -78,7 +78,6 @@ func (PlatformCaptureSecret) Fields() []ent.Field {
 func (PlatformCaptureSecret) Indexes() []ent.Index {
 	return []ent.Index{
 		index.Fields("organization_id", "connection_id", "kind").Unique(),
-		index.Fields("organization_id", "connection_id"),
 	}
 }
 
@@ -110,7 +109,6 @@ func (CaptureActionCache) Fields() []ent.Field {
 func (CaptureActionCache) Indexes() []ent.Index {
 	return []ent.Index{
 		index.Fields("organization_id", "recipe_id", "recipe_hash", "objective_hash").Unique(),
-		index.Fields("organization_id", "recipe_id"),
 	}
 }
 

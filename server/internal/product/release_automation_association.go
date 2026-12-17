@@ -171,19 +171,37 @@ func selectedSourceRelease(ctx context.Context, tx *ent.Tx, org string, input In
 				occurred[id] = true
 			}
 		}
+		movedBindingIDs := make([]string, 0, len(bindings))
 		for _, binding := range bindings {
 			if binding.ObjectKind == releasesourcebinding.ObjectKindPULL_REQUEST && !occurred[binding.ID] {
 				continue
 			}
-			moved, err := lineageSourceRelease(ctx, tx.Client(), org, binding)
+			if binding.CanonicalReleaseID != nil {
+				movedBindingIDs = append(movedBindingIDs, binding.ID)
+			}
+		}
+		movedSet := map[string]bool{}
+		if len(movedBindingIDs) > 0 {
+			movedRows, err := tx.ReleaseLineageBinding.Query().
+				Where(releaselineagebinding.OrganizationID(org), releaselineagebinding.BindingIDIn(sortedUnique(movedBindingIDs)...)).
+				Select(releaselineagebinding.FieldBindingID).
+				Strings(ctx)
 			if err != nil {
 				return "", err
 			}
-			if moved != "" {
+			for _, id := range movedRows {
+				movedSet[id] = true
+			}
+		}
+		for _, binding := range bindings {
+			if binding.ObjectKind == releasesourcebinding.ObjectKindPULL_REQUEST && !occurred[binding.ID] {
+				continue
+			}
+			if binding.CanonicalReleaseID != nil && movedSet[binding.ID] {
 				if binding.ObjectKind == releasesourcebinding.ObjectKindPULL_REQUEST {
 					movedPRs[binding.ProviderObjectID] = true
 				}
-				ids = append(ids, moved)
+				ids = append(ids, *binding.CanonicalReleaseID)
 			} else if enabled {
 				ids = append(ids, *binding.CanonicalReleaseID)
 			}
@@ -204,10 +222,7 @@ func selectedSourceRelease(ctx context.Context, tx *ent.Tx, org string, input In
 	if len(ids) != 1 {
 		return "", &SourceSelectionError{Reason: "SOURCE_ASSOCIATION_CONFLICT"}
 	}
-	if _, err := tx.PlatformExec(ctx, `SELECT id FROM release WHERE "organizationId"=$1 AND id=$2 FOR UPDATE`, org, ids[0]); err != nil {
-		return "", err
-	}
-	row, err := tx.Release.Query().Where(release.OrganizationID(org), release.ID(ids[0])).Only(ctx)
+	row, err := tx.Release.Query().Where(release.OrganizationID(org), release.ID(ids[0])).ForUpdate().Only(ctx)
 	if err != nil {
 		return "", err
 	}

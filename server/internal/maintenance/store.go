@@ -239,6 +239,15 @@ func transaction(ctx context.Context, db *sql.DB, f func(*sql.Tx) error) error {
 	return tx.Commit()
 }
 
+type auditEntry struct {
+	org        string
+	action     string
+	entityType string
+	entityID   string
+	outcome    string
+	metadata   any
+}
+
 func audit(ctx context.Context, tx *sql.Tx, org, action, entityType, entityID, outcome string, metadata any) error {
 	id := cuid.New()
 	body, err := json.Marshal(metadata)
@@ -271,12 +280,112 @@ func audit(ctx context.Context, tx *sql.Tx, org, action, entityType, entityID, o
 	if _, err = tx.ExecContext(ctx, `INSERT INTO audit_outbox (id,"auditLogId") VALUES ($1,$2)`, outbox, id); err != nil {
 		return err
 	}
-	for _, d := range drains {
-		if _, err = tx.ExecContext(ctx, `INSERT INTO audit_drain_delivery (id,"drainId","outboxId","updatedAt") VALUES ($1,$2,$3,now())`, cuid.New(), d, outbox); err != nil {
+	deliveryIDs := make([]string, len(drains))
+	for i := range drains {
+		deliveryIDs[i] = cuid.New()
+	}
+	_, err = tx.ExecContext(ctx,
+		`INSERT INTO audit_drain_delivery (id,"drainId","outboxId","updatedAt")
+		 SELECT u.id, u.drain_id, $3, now()
+		 FROM unnest($1::text[], $2::text[]) AS u(id, drain_id)`,
+		pgTextArray(deliveryIDs), pgTextArray(drains), outbox)
+	return err
+}
+
+func auditBatch(ctx context.Context, tx *sql.Tx, entries []auditEntry) error {
+	if len(entries) == 0 {
+		return nil
+	}
+	if len(entries) == 1 {
+		e := entries[0]
+		return audit(ctx, tx, e.org, e.action, e.entityType, e.entityID, e.outcome, e.metadata)
+	}
+	logIDs := make([]string, len(entries))
+	orgs := make([]string, len(entries))
+	actions := make([]string, len(entries))
+	outcomes := make([]string, len(entries))
+	entityTypes := make([]string, len(entries))
+	entityIDs := make([]string, len(entries))
+	bodies := make([]string, len(entries))
+	searchTexts := make([]string, len(entries))
+	uniqueOrgs := make([]string, 0, len(entries))
+	seenOrg := make(map[string]struct{}, len(entries))
+	for i, e := range entries {
+		body, err := json.Marshal(e.metadata)
+		if err != nil {
 			return err
 		}
+		logIDs[i] = cuid.New()
+		orgs[i] = e.org
+		actions[i] = e.action
+		outcomes[i] = e.outcome
+		entityTypes[i] = e.entityType
+		entityIDs[i] = e.entityID
+		bodies[i] = string(body)
+		searchTexts[i] = e.action + " temporal-maintenance " + e.entityType + " " + e.entityID
+		if _, ok := seenOrg[e.org]; !ok {
+			seenOrg[e.org] = struct{}{}
+			uniqueOrgs = append(uniqueOrgs, e.org)
+		}
 	}
-	return nil
+	if _, err := tx.ExecContext(ctx,
+		`INSERT INTO audit_log (id,"organizationId","requestId","actorType","actorDisplay",action,outcome,"entityType","entityId",metadata,"searchText")
+		 SELECT u.id, u.org_id, u.entity_id, 'SERVICE', 'temporal-maintenance', u.action, u.outcome::"AuditOutcome", u.entity_type, u.entity_id, u.metadata::jsonb, u.search_text
+		 FROM unnest($1::text[], $2::text[], $3::text[], $4::text[], $5::text[], $6::text[], $7::text[], $8::text[])
+		   AS u(id, org_id, action, outcome, entity_type, entity_id, metadata, search_text)`,
+		pgTextArray(logIDs), pgTextArray(orgs), pgTextArray(actions), pgTextArray(outcomes),
+		pgTextArray(entityTypes), pgTextArray(entityIDs), pgTextArray(bodies), pgTextArray(searchTexts),
+	); err != nil {
+		return err
+	}
+	rows, err := tx.QueryContext(ctx, `SELECT "organizationId", id FROM audit_drain WHERE "organizationId" = ANY($1::text[]) AND enabled`, pgTextArray(uniqueOrgs))
+	if err != nil {
+		return err
+	}
+	drainsByOrg := map[string][]string{}
+	for rows.Next() {
+		var org, drainID string
+		if err = rows.Scan(&org, &drainID); err != nil {
+			rows.Close()
+			return err
+		}
+		drainsByOrg[org] = append(drainsByOrg[org], drainID)
+	}
+	err = rows.Err()
+	rows.Close()
+	if err != nil || len(drainsByOrg) == 0 {
+		return err
+	}
+	var outboxIDs, outboxLogIDs, deliveryIDs, deliveryDrainIDs, deliveryOutboxIDs []string
+	for i, e := range entries {
+		drains := drainsByOrg[e.org]
+		if len(drains) == 0 {
+			continue
+		}
+		outboxID := cuid.New()
+		outboxIDs = append(outboxIDs, outboxID)
+		outboxLogIDs = append(outboxLogIDs, logIDs[i])
+		for _, drainID := range drains {
+			deliveryIDs = append(deliveryIDs, cuid.New())
+			deliveryDrainIDs = append(deliveryDrainIDs, drainID)
+			deliveryOutboxIDs = append(deliveryOutboxIDs, outboxID)
+		}
+	}
+	if len(outboxIDs) == 0 {
+		return nil
+	}
+	if _, err = tx.ExecContext(ctx,
+		`INSERT INTO audit_outbox (id,"auditLogId")
+		 SELECT u.id, u.log_id FROM unnest($1::text[], $2::text[]) AS u(id, log_id)`,
+		pgTextArray(outboxIDs), pgTextArray(outboxLogIDs)); err != nil {
+		return err
+	}
+	_, err = tx.ExecContext(ctx,
+		`INSERT INTO audit_drain_delivery (id,"drainId","outboxId","updatedAt")
+		 SELECT u.id, u.drain_id, u.outbox_id, now()
+		 FROM unnest($1::text[], $2::text[], $3::text[]) AS u(id, drain_id, outbox_id)`,
+		pgTextArray(deliveryIDs), pgTextArray(deliveryDrainIDs), pgTextArray(deliveryOutboxIDs))
+	return err
 }
 
 func operational(ctx context.Context, db *sql.DB, org string) (bool, error) {

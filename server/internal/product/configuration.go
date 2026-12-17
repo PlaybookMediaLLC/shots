@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/asset"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/auditlog"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/brandkit"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/brandprofile"
@@ -269,12 +270,37 @@ func (c *Configuration) CreateBrandKit(ctx context.Context, actor Actor, input C
 	if err != nil {
 		return nil, err
 	}
+	brandAssetIDs := make([]string, 0, len(editorAssets)+1)
+	seenAssetIDs := make(map[string]struct{}, len(editorAssets)+1)
 	for _, assetID := range append(editorAssets, logoAssetID) {
 		if assetID == "" {
 			continue
 		}
-		if err := requireBrandLogo(ctx, c.client.Asset, actor.OrganizationID, assetID); err != nil {
+		if _, ok := seenAssetIDs[assetID]; !ok {
+			seenAssetIDs[assetID] = struct{}{}
+			brandAssetIDs = append(brandAssetIDs, assetID)
+		}
+	}
+	if len(brandAssetIDs) > 0 {
+		rows, err := c.client.Asset.Query().Where(
+			asset.IDIn(brandAssetIDs...),
+			asset.OrganizationID(actor.OrganizationID),
+		).Select(asset.FieldID, asset.FieldStatus, asset.FieldMediaType).All(ctx)
+		if err != nil {
 			return nil, err
+		}
+		byID := make(map[string]*ent.Asset, len(rows))
+		for _, r := range rows {
+			byID[r.ID] = r
+		}
+		for _, assetID := range brandAssetIDs {
+			logo := byID[assetID]
+			if logo == nil {
+				return nil, invalid("definition.logo.primaryAssetId is not an asset of this workspace.")
+			}
+			if logo.Status != asset.StatusUPLOADED || !strings.HasPrefix(logo.MediaType, "image/") {
+				return nil, invalid("definition.logo.primaryAssetId must be an uploaded image.")
+			}
 		}
 	}
 	input.Definition = definition
@@ -285,7 +311,7 @@ func (c *Configuration) CreateBrandKit(ctx context.Context, actor Actor, input C
 		}
 		current, err := tx.BrandKit.Query().Where(
 			brandkit.OrganizationID(actor.OrganizationID), brandkit.Name(input.Name),
-		).Order(ent.Desc(brandkit.FieldVersion)).First(ctx)
+		).Order(ent.Desc(brandkit.FieldVersion)).Select(brandkit.FieldVersion).First(ctx)
 		if err != nil && !ent.IsNotFound(err) {
 			_ = tx.Rollback()
 			return nil, err

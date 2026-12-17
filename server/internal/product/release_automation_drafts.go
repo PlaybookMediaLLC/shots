@@ -13,7 +13,9 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/campaignasset"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/campaignpost"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/channelconnection"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/contentdraft"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/design"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/socialset"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/publishing"
 	automation "github.com/PlaybookMediaLLC/screenshot-studio/services/internal/releaseautomation"
 )
@@ -223,10 +225,70 @@ func (c *Configuration) automationCampaignDrafts(ctx context.Context, actor Acto
 	}
 	outputs := input
 	outputs.DraftIDs = []string{}
-	for _, id := range input.PostIDs {
-		post, err := tx.CampaignPost.Query().Where(campaignpost.ID(id), campaignpost.OrganizationID(actor.OrganizationID), campaignpost.CampaignID(owner.ID)).Only(ctx)
+	postsByID := make(map[string]*ent.CampaignPost, len(input.PostIDs))
+	receiptsByID := make(map[string]*ent.CalendarMutation, len(input.PostIDs))
+	recoveredDraftByID := make(map[string]*ent.ContentDraft)
+	recoveredSetsByID := make(map[string]*ent.SocialSet)
+	if len(input.PostIDs) > 0 {
+		posts, err := tx.CampaignPost.Query().
+			Where(campaignpost.IDIn(sortedUnique(input.PostIDs)...), campaignpost.OrganizationID(actor.OrganizationID), campaignpost.CampaignID(owner.ID)).
+			All(ctx)
 		if err != nil {
 			return automation.Outputs{}, err
+		}
+		for _, p := range posts {
+			postsByID[p.ID] = p
+		}
+		receiptIDs := make([]string, 0, len(input.PostIDs))
+		for _, postID := range input.PostIDs {
+			key := handoffID("automation:" + owner.ID + ":" + postID)
+			receiptIDs = append(receiptIDs, calendarReceiptID(actor, key))
+		}
+		receipts, err := tx.CalendarMutation.Query().
+			Where(calendarmutation.IDIn(sortedUnique(receiptIDs)...), calendarmutation.OrganizationID(actor.OrganizationID), calendarmutation.ActorID(actor.UserID)).
+			All(ctx)
+		if err != nil {
+			return automation.Outputs{}, err
+		}
+		recoveredDraftIDs := make([]string, 0, len(receipts))
+		for _, r := range receipts {
+			receiptsByID[r.ID] = r
+			if draftID, _ := r.Result["draftId"].(string); draftID != "" {
+				recoveredDraftIDs = append(recoveredDraftIDs, draftID)
+			}
+		}
+		if len(recoveredDraftIDs) > 0 {
+			drafts, err := tx.ContentDraft.Query().
+				Where(contentdraft.IDIn(sortedUnique(recoveredDraftIDs)...), contentdraft.OrganizationID(actor.OrganizationID)).
+				Select(contentdraft.FieldID, contentdraft.FieldOrganizationID, contentdraft.FieldSocialSetID, contentdraft.FieldCampaignID, contentdraft.FieldCampaignPostID).
+				All(ctx)
+			if err != nil {
+				return automation.Outputs{}, err
+			}
+			var setIDs []string
+			for _, d := range drafts {
+				recoveredDraftByID[d.ID] = d
+				if d.SocialSetID != nil {
+					setIDs = append(setIDs, *d.SocialSetID)
+				}
+			}
+			if len(setIDs) > 0 {
+				sets, err := tx.SocialSet.Query().
+					Where(socialset.IDIn(sortedUnique(setIDs)...), socialset.OrganizationID(actor.OrganizationID)).
+					All(ctx)
+				if err != nil {
+					return automation.Outputs{}, err
+				}
+				for _, s := range sets {
+					recoveredSetsByID[s.ID] = s
+				}
+			}
+		}
+	}
+	for _, id := range input.PostIDs {
+		post := postsByID[id]
+		if post == nil {
+			return automation.Outputs{}, &ent.NotFoundError{}
 		}
 		channel := draftPlatformChannels[post.Channel]
 		if channel == "" || len(remaining[channel]) == 0 {
@@ -235,12 +297,26 @@ func (c *Configuration) automationCampaignDrafts(ctx context.Context, actor Acto
 		connection := remaining[channel][0]
 		remaining[channel] = remaining[channel][1:]
 		key := handoffID("automation:" + owner.ID + ":" + post.ID)
-		receipt, err := tx.CalendarMutation.Query().Where(calendarmutation.ID(calendarReceiptID(actor, key)), calendarmutation.OrganizationID(actor.OrganizationID), calendarmutation.ActorID(actor.UserID)).Only(ctx)
-		if err == nil {
-			id, _ := receipt.Result["draftId"].(string)
-			saved, err := visibleContentDraft(ctx, tx.Client(), actor, id)
-			if err != nil {
-				return automation.Outputs{}, err
+		if receipt := receiptsByID[calendarReceiptID(actor, key)]; receipt != nil {
+			draftID, _ := receipt.Result["draftId"].(string)
+			saved := recoveredDraftByID[draftID]
+			if saved == nil {
+				return automation.Outputs{}, publishing.ErrNotFound
+			}
+			if saved.SocialSetID != nil {
+				set := recoveredSetsByID[*saved.SocialSetID]
+				if set == nil {
+					return automation.Outputs{}, publishing.ErrNotFound
+				}
+				checkSet := set
+				if set.DeletedAt != nil {
+					copied := *set
+					copied.DeletedAt = nil
+					checkSet = &copied
+				}
+				if !socialSetVisible(checkSet, actor) {
+					return automation.Outputs{}, publishing.ErrNotFound
+				}
 			}
 			if optionalText(saved.CampaignID) != owner.ID || optionalText(saved.CampaignPostID) != post.ID {
 				return automation.Outputs{}, ErrInvalidInput
@@ -248,9 +324,6 @@ func (c *Configuration) automationCampaignDrafts(ctx context.Context, actor Acto
 			// Recovery preserves all edits, including an archived or published draft.
 			outputs.DraftIDs = append(outputs.DraftIDs, saved.ID)
 			continue
-		}
-		if !ent.IsNotFound(err) {
-			return automation.Outputs{}, err
 		}
 		if post.Status != campaignpost.StatusDRAFT && post.Status != campaignpost.StatusREADY_FOR_REVIEW {
 			return automation.Outputs{}, conflict("Only campaign posts awaiting review can become new drafts.")

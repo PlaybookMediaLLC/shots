@@ -12,6 +12,7 @@ import (
 	entsql "entgo.io/ent/dialect/sql"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/brandkit"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/capturerecipe"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/channelconnection"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/githubinstallation"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/productsurface"
@@ -216,23 +217,126 @@ func (c *Configuration) SaveReleaseAutomation(ctx context.Context, actor Actor, 
 
 func (c *Configuration) automationResources(ctx context.Context, org string, graph automation.Graph) error {
 	captures := slices.ContainsFunc(graph.Nodes, func(node automation.Node) bool { return node.Action != nil && node.Action.Type == "capture_product" })
+	var recipeIDs, surfaceIDs, brandKitIDs, destIDs []string
+	for _, node := range graph.Nodes {
+		if node.Action != nil && node.Action.Type == "capture_product" && !node.Action.MatchRelease {
+			if node.Action.RecipeID != "" {
+				recipeIDs = append(recipeIDs, node.Action.RecipeID)
+			} else {
+				surfaceIDs = append(surfaceIDs, node.Action.SurfaceID)
+			}
+		}
+		if node.Action != nil && node.Action.Type == "create_campaign" {
+			brandKitIDs = append(brandKitIDs, node.Action.BrandKitID)
+			destIDs = append(destIDs, node.Action.DestinationIDs...)
+		}
+	}
+
+	validRecipes := map[string]bool{}
+	if len(recipeIDs) > 0 {
+		named, err := c.client.CaptureRecipe.Query().
+			Where(capturerecipe.IDIn(sortedUnique(recipeIDs)...), capturerecipe.OrganizationID(org), capturerecipe.AppConnectionIDNotNil()).
+			Select(capturerecipe.FieldID, capturerecipe.FieldName, capturerecipe.FieldStatus).
+			All(ctx)
+		if err != nil {
+			return err
+		}
+		var inactiveNames []string
+		inactiveByID := map[string]string{}
+		for _, r := range named {
+			if r.Status == capturerecipe.StatusACTIVE {
+				validRecipes[r.ID] = true
+			} else {
+				inactiveByID[r.ID] = r.Name
+				inactiveNames = append(inactiveNames, r.Name)
+			}
+		}
+		if len(inactiveNames) > 0 {
+			activeNames, err := c.client.CaptureRecipe.Query().
+				Where(
+					capturerecipe.OrganizationID(org),
+					capturerecipe.NameIn(sortedUnique(inactiveNames)...),
+					capturerecipe.StatusEQ(capturerecipe.StatusACTIVE),
+					capturerecipe.AppConnectionIDNotNil(),
+				).
+				Select(capturerecipe.FieldName).
+				Strings(ctx)
+			if err != nil {
+				return err
+			}
+			activeSet := make(map[string]bool, len(activeNames))
+			for _, name := range activeNames {
+				activeSet[name] = true
+			}
+			for id, name := range inactiveByID {
+				if activeSet[name] {
+					validRecipes[id] = true
+				}
+			}
+		}
+	}
+
+	validSurfaces := map[string]bool{}
+	if len(surfaceIDs) > 0 {
+		found, err := c.client.ProductSurface.Query().
+			Where(productsurface.IDIn(sortedUnique(surfaceIDs)...), productsurface.OrganizationID(org)).
+			Select(productsurface.FieldID).
+			Strings(ctx)
+		if err != nil {
+			return err
+		}
+		for _, id := range found {
+			validSurfaces[id] = true
+		}
+	}
+
+	validBrands := map[string]bool{}
+	if len(brandKitIDs) > 0 {
+		found, err := c.client.BrandKit.Query().
+			Where(brandkit.IDIn(sortedUnique(brandKitIDs)...), brandkit.OrganizationID(org), brandkit.StatusEQ(brandkit.StatusACTIVE)).
+			Select(brandkit.FieldID).
+			Strings(ctx)
+		if err != nil {
+			return err
+		}
+		for _, id := range found {
+			validBrands[id] = true
+		}
+	}
+
+	destByID := map[string]*ent.ChannelConnection{}
+	visibleSetIDs := map[string]bool{}
+	if len(destIDs) > 0 {
+		conns, err := c.client.ChannelConnection.Query().
+			Where(channelconnection.IDIn(sortedUnique(destIDs)...), channelconnection.OrganizationID(org), channelconnection.StatusEQ(channelconnection.StatusACTIVE)).
+			Select(channelconnection.FieldID, channelconnection.FieldSocialSetID).
+			All(ctx)
+		if err != nil {
+			return err
+		}
+		for _, conn := range conns {
+			destByID[conn.ID] = conn
+		}
+		if captures {
+			sets, err := c.visibleSocialSets(ctx, c.client, Actor{OrganizationID: org, Kind: "service"})
+			if err != nil {
+				return err
+			}
+			for _, set := range sets {
+				visibleSetIDs[set.ID] = true
+			}
+		}
+	}
+
 	for _, node := range graph.Nodes {
 		// A release-matched capture names no page: it chooses among the tenant's
 		// recipes when it runs.
 		if node.Action != nil && node.Action.Type == "capture_product" && !node.Action.MatchRelease {
 			var owned bool
-			var err error
 			if node.Action.RecipeID != "" {
-				_, err = activeRecipeVersion(ctx, c.client.CaptureRecipe, org, node.Action.RecipeID)
-				owned = err == nil
-				if ent.IsNotFound(err) {
-					err = nil
-				}
+				owned = validRecipes[node.Action.RecipeID]
 			} else {
-				owned, err = c.client.ProductSurface.Query().Where(productsurface.ID(node.Action.SurfaceID), productsurface.OrganizationID(org)).Exist(ctx)
-			}
-			if err != nil {
-				return err
+				owned = validSurfaces[node.Action.SurfaceID]
 			}
 			if !owned {
 				return publishing.ErrNotFound
@@ -242,25 +346,20 @@ func (c *Configuration) automationResources(ctx context.Context, org string, gra
 			continue
 		}
 		a := node.Action
-		owned, err := c.client.BrandKit.Query().Where(brandkit.ID(a.BrandKitID), brandkit.OrganizationID(org), brandkit.StatusEQ(brandkit.StatusACTIVE)).Exist(ctx)
-		if err != nil {
-			return err
-		}
-		if !owned {
+		if !validBrands[a.BrandKitID] {
 			return publishing.ErrNotFound
 		}
-		if captures {
-			if _, err := c.automationDraftDestinations(ctx, c.client, org, a.DestinationIDs); err != nil {
-				return err
+		if len(sortedUnique(a.DestinationIDs)) != len(a.DestinationIDs) {
+			return publishing.ErrNotFound
+		}
+		for _, destID := range a.DestinationIDs {
+			conn := destByID[destID]
+			if conn == nil {
+				return publishing.ErrNotFound
 			}
-			continue
-		}
-		count, err := c.client.ChannelConnection.Query().Where(channelconnection.IDIn(a.DestinationIDs...), channelconnection.OrganizationID(org), channelconnection.StatusEQ(channelconnection.StatusACTIVE)).Count(ctx)
-		if err != nil {
-			return err
-		}
-		if count != len(a.DestinationIDs) {
-			return publishing.ErrNotFound
+			if captures && !visibleSetIDs[optionalText(conn.SocialSetID)] {
+				return errAutomationDraftDestination
+			}
 		}
 	}
 	return nil

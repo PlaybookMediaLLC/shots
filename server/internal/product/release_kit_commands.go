@@ -87,15 +87,17 @@ func (c *Configuration) PrepareReleaseKit(ctx context.Context, actor Actor, rele
 		if len(expected) != len(artifacts) {
 			return nil, ErrInvalidInput
 		}
+		var toCheck []releasekits.NativeSnapshot
 		for _, a := range artifacts {
 			if expected[a.ID] != a.SnapshotSha256 {
 				return nil, qualificationConflict("NATIVE_REVISION_CONFLICT", root.HeadRevision)
 			}
 			if a.PreparedAt == nil {
-				if err := checkKitNativeCurrent(ctx, tx, actor.OrganizationID, a.Snapshot); err != nil {
-					return nil, err
-				}
+				toCheck = append(toCheck, a.Snapshot)
 			}
+		}
+		if err := checkKitNativesCurrent(ctx, tx, actor.OrganizationID, toCheck); err != nil {
+			return nil, err
 		}
 		jobID := cuid.New()
 		if err := tx.KitRevision.UpdateOneID(revisionID).SetState(kitrevision.StateBUILDING).SetPreparationJobID(jobID).Exec(ctx); err != nil {
@@ -113,68 +115,99 @@ func kitOutbox(ctx context.Context, tx *ent.Tx, org, event, kind, id, jobID stri
 }
 
 func checkKitNativeCurrent(ctx context.Context, tx *ent.Tx, org string, s releasekits.NativeSnapshot) error {
-	switch s.Kind {
-	case "DRAFT":
-		if _, err := tx.PlatformExec(ctx, `SELECT id FROM content_draft WHERE "organizationId"=$1 AND id=$2 FOR SHARE`, org, s.SourceID); err != nil {
-			return err
-		}
-		row, err := tx.ContentDraft.Query().Where(contentdraft.OrganizationID(org), contentdraft.ID(s.SourceID)).
-			Select(contentdraft.FieldID, contentdraft.FieldVersion).Only(ctx)
-		if ent.IsNotFound(err) {
-			return publishing.ErrNotFound
-		}
-		if err != nil {
-			return err
-		}
-		if strconv.Itoa(row.Version) != s.Revision {
-			return qualificationConflict("NATIVE_REVISION_CONFLICT", 0)
-		}
-	case "CREATIVE":
-		if _, err := tx.PlatformExec(ctx, `SELECT id FROM platform_creative_set WHERE "organizationId"=$1 AND id=$2 FOR SHARE`, org, s.SourceID); err != nil {
-			return err
-		}
-		row, err := tx.PlatformCreativeSet.Query().Where(platformcreativeset.OrganizationID(org), platformcreativeset.ID(s.SourceID), platformcreativeset.Archived(false)).
-			Select(platformcreativeset.FieldID, platformcreativeset.FieldRevision).Only(ctx)
-		if ent.IsNotFound(err) {
-			return publishing.ErrNotFound
-		}
-		if err != nil {
-			return err
-		}
-		if strconv.Itoa(row.Revision) != s.Revision {
-			return qualificationConflict("NATIVE_REVISION_CONFLICT", 0)
-		}
-	}
-	if len(s.Assets) == 0 {
+	return checkKitNativesCurrent(ctx, tx, org, []releasekits.NativeSnapshot{s})
+}
+
+func checkKitNativesCurrent(ctx context.Context, tx *ent.Tx, org string, snapshots []releasekits.NativeSnapshot) error {
+	if len(snapshots) == 0 {
 		return nil
 	}
-	assetIDs := make([]string, len(s.Assets))
-	for i, pin := range s.Assets {
-		assetIDs[i] = pin.ID
-	}
-	uniqueAssetIDs := sortedUnique(assetIDs)
-	if _, err := tx.PlatformExec(ctx, `SELECT id FROM asset WHERE "organizationId"=$1 AND id = ANY($2::text[]) ORDER BY id FOR SHARE`, org, uniqueAssetIDs); err != nil {
-		return err
-	}
-	rows, err := tx.Asset.Query().Where(
-		asset.OrganizationID(org),
-		asset.IDIn(uniqueAssetIDs...),
-		asset.StatusEQ(asset.StatusUPLOADED),
-	).Select(asset.FieldID, asset.FieldSha256).All(ctx)
-	if err != nil {
-		return err
-	}
-	byID := make(map[string]*ent.Asset, len(rows))
-	for _, row := range rows {
-		byID[row.ID] = row
-	}
-	for _, pin := range s.Assets {
-		row := byID[pin.ID]
-		if row == nil {
-			return qualificationConflict("EVIDENCE_UNAVAILABLE", 0)
+	var draftIDs, creativeIDs, assetIDs []string
+	for _, s := range snapshots {
+		switch s.Kind {
+		case "DRAFT":
+			draftIDs = append(draftIDs, s.SourceID)
+		case "CREATIVE":
+			creativeIDs = append(creativeIDs, s.SourceID)
 		}
-		if optionalString(row.Sha256) != pin.SHA256 {
-			return qualificationConflict("SOURCE_CHANGED", 0)
+		for _, pin := range s.Assets {
+			assetIDs = append(assetIDs, pin.ID)
+		}
+	}
+	draftVersions := map[string]int{}
+	if uniqueDrafts := sortedUnique(draftIDs); len(uniqueDrafts) > 0 {
+		rows, err := tx.ContentDraft.Query().
+			Where(contentdraft.OrganizationID(org), contentdraft.IDIn(uniqueDrafts...)).
+			Order(ent.Asc(contentdraft.FieldID)).
+			ForShare().
+			Select(contentdraft.FieldID, contentdraft.FieldVersion).
+			All(ctx)
+		if err != nil {
+			return err
+		}
+		for _, row := range rows {
+			draftVersions[row.ID] = row.Version
+		}
+	}
+	creativeRevisions := map[string]int{}
+	if uniqueCreatives := sortedUnique(creativeIDs); len(uniqueCreatives) > 0 {
+		rows, err := tx.PlatformCreativeSet.Query().
+			Where(platformcreativeset.OrganizationID(org), platformcreativeset.IDIn(uniqueCreatives...), platformcreativeset.Archived(false)).
+			Order(ent.Asc(platformcreativeset.FieldID)).
+			ForShare().
+			Select(platformcreativeset.FieldID, platformcreativeset.FieldRevision).
+			All(ctx)
+		if err != nil {
+			return err
+		}
+		for _, row := range rows {
+			creativeRevisions[row.ID] = row.Revision
+		}
+	}
+	assetsByID := map[string]*ent.Asset{}
+	if uniqueAssets := sortedUnique(assetIDs); len(uniqueAssets) > 0 {
+		rows, err := tx.Asset.Query().
+			Where(asset.OrganizationID(org), asset.IDIn(uniqueAssets...)).
+			Order(ent.Asc(asset.FieldID)).
+			ForShare().
+			Select(asset.FieldID, asset.FieldStatus, asset.FieldSha256).
+			All(ctx)
+		if err != nil {
+			return err
+		}
+		for _, row := range rows {
+			if row.Status == asset.StatusUPLOADED {
+				assetsByID[row.ID] = row
+			}
+		}
+	}
+	for _, s := range snapshots {
+		switch s.Kind {
+		case "DRAFT":
+			version, ok := draftVersions[s.SourceID]
+			if !ok {
+				return publishing.ErrNotFound
+			}
+			if strconv.Itoa(version) != s.Revision {
+				return qualificationConflict("NATIVE_REVISION_CONFLICT", 0)
+			}
+		case "CREATIVE":
+			rev, ok := creativeRevisions[s.SourceID]
+			if !ok {
+				return publishing.ErrNotFound
+			}
+			if strconv.Itoa(rev) != s.Revision {
+				return qualificationConflict("NATIVE_REVISION_CONFLICT", 0)
+			}
+		}
+		for _, pin := range s.Assets {
+			row := assetsByID[pin.ID]
+			if row == nil {
+				return qualificationConflict("EVIDENCE_UNAVAILABLE", 0)
+			}
+			if optionalString(row.Sha256) != pin.SHA256 {
+				return qualificationConflict("SOURCE_CHANGED", 0)
+			}
 		}
 	}
 	return nil

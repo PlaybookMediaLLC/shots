@@ -5,16 +5,25 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"os"
 	"strings"
 	"testing"
 
+	platformdbtest "github.com/PlaybookMediaLLC/screenshot-studio/services/internal/database/dbtest"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/database/dbtest"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/database/integration"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/ent"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/integrations"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/redis"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/socialapi"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/tenantctx"
 )
+
+func TestMain(m *testing.M) {
+	code := m.Run()
+	_ = platformdbtest.CleanupTemplates()
+	os.Exit(code)
+}
 
 type fakeTenants struct{ references, states, workspaces map[string]string }
 
@@ -233,5 +242,101 @@ func TestAnAccountWithNoPageIsNotConnected(t *testing.T) {
 	pages, _ := destinationPages(ctx, pagesProvider{fakeProvider: base, pages: []map[string]string{{"id": "page-1", "access_token": "secret"}}}, "facebook", "token")
 	if data, _ := json.Marshal(pages); strings.Contains(string(data), "secret") {
 		t.Fatal("a page token left Go")
+	}
+}
+
+type batchCountingTenants struct {
+	fakeTenants
+	batchCalls  int
+	singleCalls int
+}
+
+func (b *batchCountingTenants) WorkspaceOrganization(ctx context.Context, workspace string) (string, error) {
+	b.singleCalls++
+	return b.fakeTenants.WorkspaceOrganization(ctx, workspace)
+}
+
+func (b *batchCountingTenants) HasWorkspaceOrganization(_ context.Context, workspaces []string, organization string) (bool, error) {
+	b.batchCalls++
+	for _, ws := range workspaces {
+		if b.workspaces[ws] == organization {
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
+func TestShowsHiddenUsesSingleBatchLookup(t *testing.T) {
+	ctx := context.Background()
+	connector, _, _ := oauthConnector(t)
+	counting := &batchCountingTenants{
+		fakeTenants: fakeTenants{
+			workspaces: map[string]string{
+				"ws-1": "org-1",
+				"ws-2": "org-2",
+				"ws-3": "org-3",
+				"ws-4": "org-4",
+				"ws-5": "org-5",
+			},
+		},
+	}
+	connector.tenants = counting
+	t.Setenv("PLATFORM_SOCIAL_HIDDEN_PROVIDER_WORKSPACES", "ws-1, ws-2, ws-3, ws-4, ws-5")
+
+	if !connector.showsHidden(ctx, "org-5") {
+		t.Fatal("expected org-5 to be exempt")
+	}
+	if connector.showsHidden(ctx, "org-other") {
+		t.Fatal("expected org-other not to be exempt")
+	}
+	if counting.batchCalls != 2 || counting.singleCalls != 0 {
+		t.Fatalf("expected 2 batch calls and 0 single calls, got batch=%d single=%d", counting.batchCalls, counting.singleCalls)
+	}
+}
+
+func TestEntTenantsShowsHiddenSingleSQLQuery(t *testing.T) {
+	dsn := os.Getenv("PUBLISHING_TEST_DATABASE_URL")
+	if dsn == "" {
+		t.Skip("PUBLISHING_TEST_DATABASE_URL is not set")
+	}
+	db := platformdbtest.OpenTemplateCloned(t, dsn)
+	sysCtx := tenantctx.WithSystemViewer(context.Background(), tenantctx.SystemViewer{
+		Reason: "socialconnect:test",
+		Source: "socialconnect_test",
+	})
+	recClient, rec := platformdbtest.NewRecordedClient(db)
+	for _, pair := range [][2]string{
+		{"ws-1", "go-org-1"},
+		{"ws-2", "go-org-2"},
+		{"ws-3", "go-org-3"},
+		{"ws-4", "go-org-4"},
+		{"ws-5", "go-org-5"},
+	} {
+		recClient.SocialTenantBinding.Create().
+			SetID(pair[0]).
+			SetGoOrganizationID(pair[1]).
+			SetSecretReference("ref-" + pair[0]).
+			ExecX(sysCtx)
+	}
+
+	connector := &Connector{
+		tenants: EntTenants{Client: recClient},
+		manager: integrations.NewManager(nil),
+	}
+	t.Setenv("PLATFORM_SOCIAL_HIDDEN_PROVIDER_WORKSPACES", "ws-1, ws-2, ws-3, ws-4, ws-5")
+
+	rec.Reset()
+	if !connector.showsHidden(sysCtx, "go-org-5") {
+		t.Fatal("expected go-org-5 to match")
+	}
+	if got := rec.Count(); got != 1 {
+		t.Fatalf("expected 1 SQL query for 5 hidden workspaces, got %d: %+v", got, rec.Snapshot())
+	}
+	rec.Reset()
+	if connector.showsHidden(sysCtx, "go-org-missing") {
+		t.Fatal("expected go-org-missing not to match")
+	}
+	if got := rec.Count(); got != 1 {
+		t.Fatalf("expected 1 SQL query for non-matching hidden workspaces, got %d: %+v", got, rec.Snapshot())
 	}
 }

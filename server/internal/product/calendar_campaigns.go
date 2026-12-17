@@ -23,15 +23,28 @@ func (c *Configuration) calendarCampaigns(ctx context.Context, actor Actor, post
 	if len(ids) == 0 {
 		return result, nil
 	}
-	linked, err := c.client.CampaignPost.Query().Where(campaignpost.OrganizationID(actor.OrganizationID), campaignpost.ScheduledPostIDIn(ids...)).All(ctx)
+	linked, err := c.client.CampaignPost.Query().
+		Where(campaignpost.OrganizationID(actor.OrganizationID), campaignpost.ScheduledPostIDIn(ids...)).
+		Select(campaignpost.FieldCampaignID, campaignpost.FieldScheduledPostID).
+		All(ctx)
 	if err != nil {
 		return nil, err
 	}
-	campaignIDs := []string{}
-	for _, post := range linked {
-		campaignIDs = append(campaignIDs, post.CampaignID)
+	if len(linked) == 0 {
+		return result, nil
 	}
-	rows, err := c.client.Campaign.Query().Where(campaign.OrganizationID(actor.OrganizationID), campaign.IDIn(campaignIDs...)).All(ctx)
+	campaignIDs := make([]string, 0, len(linked))
+	seenCampaigns := make(map[string]struct{}, len(linked))
+	for _, post := range linked {
+		if _, ok := seenCampaigns[post.CampaignID]; !ok {
+			seenCampaigns[post.CampaignID] = struct{}{}
+			campaignIDs = append(campaignIDs, post.CampaignID)
+		}
+	}
+	rows, err := c.client.Campaign.Query().
+		Where(campaign.OrganizationID(actor.OrganizationID), campaign.IDIn(campaignIDs...)).
+		Select(campaign.FieldID, campaign.FieldName).
+		All(ctx)
 	if err != nil {
 		return nil, err
 	}

@@ -13,17 +13,16 @@ import (
 	"strconv"
 	"time"
 
+	entsql "entgo.io/ent/dialect/sql"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/apikey"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/asset"
-	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/member"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/readinesscommandreceipt"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/release"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/releasequalification"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/releasequalificationasset"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/releasequalificationdecision"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/releasereadiness"
-	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/user"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/workspacesettings"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/activity"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/database"
@@ -472,29 +471,47 @@ func validateQualificationMembers(ctx context.Context, tx *ent.Tx, actor Actor, 
 			ids = append(ids, *id)
 		}
 	}
-	for _, id := range sortedUnique(ids) {
-		if _, err := tx.PlatformExec(ctx, `SELECT m.id FROM member m JOIN "user" u ON u.id=m."userId" WHERE m."organizationId"=$1 AND m."userId"=$2 FOR SHARE OF m,u`, actor.OrganizationID, id); err != nil {
+	uniqueIDs := sortedUnique(ids)
+	if len(uniqueIDs) == 0 {
+		return nil
+	}
+	type memberInfo struct {
+		memberID string
+		role     string
+		banned   bool
+	}
+	found := make(map[string]memberInfo, len(uniqueIDs))
+	if err := tx.PlatformQuery(ctx, `SELECT m."userId", m.id, m.role, coalesce(u.banned, false)
+		FROM member m
+		JOIN "user" u ON u.id = m."userId"
+		WHERE m."organizationId" = $1 AND m."userId" = ANY($2::text[])
+		ORDER BY m."userId"
+		FOR SHARE OF m, u`, []any{actor.OrganizationID, uniqueIDs}, func(row entsql.ColumnScanner) error {
+		var uid, mid, role string
+		var banned bool
+		if err := row.Scan(&uid, &mid, &role, &banned); err != nil {
 			return err
 		}
-		person, err := tx.Member.Query().Where(member.OrganizationID(actor.OrganizationID), member.UserID(id)).Only(ctx)
-		if ent.IsNotFound(err) {
-			return publishing.ErrNotFound
-		} else if err != nil {
-			return err
-		}
-		active, err := tx.User.Query().Where(user.ID(id), user.Or(user.BannedIsNil(), user.Banned(false))).Exist(ctx)
-		if err != nil {
-			return err
-		}
-		if !active {
+		found[uid] = memberInfo{memberID: mid, role: role, banned: banned}
+		return nil
+	}); err != nil {
+		return err
+	}
+	for _, id := range uniqueIDs {
+		info, ok := found[id]
+		if !ok || info.banned {
 			return publishing.ErrNotFound
 		}
 		if facts.FactReviewerUserID != nil && id == *facts.FactReviewerUserID {
-			if !workspaceroles.Allows(person.Role, launchApproveRoles...) {
+			if !workspaceroles.Allows(info.role, launchApproveRoles...) {
 				return ErrInvalidInput
 			}
-			if err := requireNotDenied(ctx, tx.Client(), Actor{OrganizationID: actor.OrganizationID, UserID: id}, "release:approve"); err != nil {
+			denied, err := deniedPermissionsForMember(ctx, tx.Client(), actor.OrganizationID, info.memberID, info.role)
+			if err != nil {
 				return err
+			}
+			if slices.Contains(denied, "release:approve") {
+				return publishing.ErrForbidden
 			}
 		}
 	}
@@ -564,9 +581,13 @@ func appendQualificationRevision(ctx context.Context, tx *ent.Tx, actor Actor, r
 	if err != nil {
 		return nil, err
 	}
-	for _, id := range facts.SourceAssetIDs {
-		if err := tx.ReleaseQualificationAsset.Create().SetID(cuid.New()).SetOrganizationID(actor.OrganizationID).SetReleaseID(root.ReleaseID).
-			SetQualificationRevisionID(row.ID).SetAssetID(id).Exec(ctx); err != nil {
+	if len(facts.SourceAssetIDs) > 0 {
+		assetCreates := make([]*ent.ReleaseQualificationAssetCreate, 0, len(facts.SourceAssetIDs))
+		for _, id := range facts.SourceAssetIDs {
+			assetCreates = append(assetCreates, tx.ReleaseQualificationAsset.Create().SetID(cuid.New()).SetOrganizationID(actor.OrganizationID).SetReleaseID(root.ReleaseID).
+				SetQualificationRevisionID(row.ID).SetAssetID(id))
+		}
+		if err := tx.ReleaseQualificationAsset.CreateBulk(assetCreates...).Exec(ctx); err != nil {
 			return nil, err
 		}
 	}

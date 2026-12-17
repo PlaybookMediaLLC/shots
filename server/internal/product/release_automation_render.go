@@ -16,6 +16,7 @@ import (
 	"strings"
 	"time"
 
+	entsql "entgo.io/ent/dialect/sql"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/asset"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/campaignpost"
@@ -173,6 +174,7 @@ func (c *Configuration) automationRenderCreatives(ctx context.Context, org, runI
 	outputs := input
 	outputs.CreditsCharged = 0
 	outputs.DesignIDs, outputs.RenderedAssetIDs = []string{}, []string{}
+	renderContexts := c.batchCaptureRenderContext(ctx, org, captures)
 	// One capture fills every template; several each fill one, in turn, so
 	// every captured change gets its own creative and its own headline.
 	for part, captureAssetID := range captures {
@@ -192,12 +194,12 @@ func (c *Configuration) automationRenderCreatives(ctx context.Context, org, runI
 				return automation.Outputs{}, err
 			}
 		}
-		focus, clickPoint, baselineAssetID := c.captureRenderContext(ctx, org, captureAssetID)
+		rc := renderContexts[captureAssetID]
 		renders, err := c.automationRenderer.Render(ctx, AutomationRenderRequest{
 			OrganizationID: org, CampaignID: input.CampaignID, RunID: runID, NodeID: nodeID,
 			BrandKitID: input.BrandKitID, CaptureAssetID: captureAssetID,
 			Headline: releasenotes.Clean(title, 60), Subheadline: releasenotes.Clean(subheadline, 100),
-			TemplateIDs: templates, Part: part, Focus: focus, ClickPoint: clickPoint, BaselineAssetID: baselineAssetID,
+			TemplateIDs: templates, Part: part, Focus: rc.focus, ClickPoint: rc.clickPoint, BaselineAssetID: rc.baselineAssetID,
 		})
 		if errors.Is(err, ErrRendererRefused) {
 			return automation.Outputs{}, ErrInvalidInput
@@ -250,24 +252,124 @@ func firstSentence(copy string) string {
 // currentCapture is the newest current capture with an uploaded image, of one
 // surface or of whichever surface was captured last.
 func (c *Configuration) currentCapture(ctx context.Context, org, surfaceID string) (string, error) {
-	query := c.client.SurfaceCapture.Query().Where(surfacecapture.OrganizationID(org), surfacecapture.SupersededAtIsNil())
+	query := c.client.SurfaceCapture.Query().Where(
+		surfacecapture.OrganizationID(org),
+		surfacecapture.SupersededAtIsNil(),
+		func(s *entsql.Selector) {
+			a := entsql.Table(asset.Table)
+			s.Where(entsql.Exists(
+				entsql.Select("1").From(a).Where(entsql.And(
+					entsql.ColumnsEQ(a.C(asset.FieldID), s.C(surfacecapture.FieldAssetID)),
+					entsql.EQ(a.C(asset.FieldOrganizationID), org),
+					entsql.EQ(a.C(asset.FieldStatus), string(asset.StatusUPLOADED)),
+				)),
+			))
+		},
+	)
 	if surfaceID != "" {
 		query.Where(surfacecapture.SurfaceID(surfaceID))
 	}
-	captures, err := query.Order(ent.Desc(surfacecapture.FieldCapturedAt), ent.Desc(surfacecapture.FieldID)).Limit(20).All(ctx)
+	capture, err := query.Order(ent.Desc(surfacecapture.FieldCapturedAt), ent.Desc(surfacecapture.FieldID)).
+		Select(surfacecapture.FieldAssetID).
+		First(ctx)
+	if ent.IsNotFound(err) {
+		return "", ErrCaptureMissing
+	}
 	if err != nil {
 		return "", err
 	}
-	for _, capture := range captures {
-		uploaded, err := c.client.Asset.Query().Where(asset.ID(capture.AssetID), asset.OrganizationID(org), asset.StatusEQ(asset.StatusUPLOADED)).Exist(ctx)
-		if err != nil {
-			return "", err
-		}
-		if uploaded {
-			return capture.AssetID, nil
+	return capture.AssetID, nil
+}
+
+type captureRenderCtx struct {
+	focus           map[string]float64
+	clickPoint      map[string]float64
+	baselineAssetID string
+}
+
+func (c *Configuration) batchCaptureRenderContext(ctx context.Context, org string, assetIDs []string) map[string]captureRenderCtx {
+	ids := make([]string, 0, len(assetIDs))
+	for _, id := range assetIDs {
+		if id != "" {
+			ids = append(ids, id)
 		}
 	}
-	return "", ErrCaptureMissing
+	ids = sortedUnique(ids)
+	result := make(map[string]captureRenderCtx, len(ids))
+	if len(ids) == 0 {
+		return result
+	}
+	assets, err := c.client.Asset.Query().
+		Where(asset.IDIn(ids...), asset.OrganizationID(org)).
+		Select(asset.FieldID, asset.FieldCaptureID).
+		All(ctx)
+	if err == nil {
+		captureIDs := make([]string, 0, len(assets))
+		captureByAsset := make(map[string]string, len(assets))
+		for _, row := range assets {
+			if row.CaptureID != nil && *row.CaptureID != "" {
+				captureIDs = append(captureIDs, *row.CaptureID)
+				captureByAsset[row.ID] = *row.CaptureID
+			}
+		}
+		if len(captureIDs) > 0 {
+			attempts, aErr := c.client.CaptureAttempt.Query().
+				Where(captureattempt.IDIn(sortedUnique(captureIDs)...), captureattempt.OrganizationID(org)).
+				Select(captureattempt.FieldID, captureattempt.FieldAssetID, captureattempt.FieldFocusBox, captureattempt.FieldClickPoints).
+				All(ctx)
+			if aErr == nil {
+				attemptByID := make(map[string]*ent.CaptureAttempt, len(attempts))
+				for _, att := range attempts {
+					attemptByID[att.ID] = att
+				}
+				for aid, cid := range captureByAsset {
+					att := attemptByID[cid]
+					if att == nil || att.AssetID == nil || *att.AssetID != aid {
+						continue
+					}
+					rc := result[aid]
+					if len(att.FocusBox) > 0 {
+						rc.focus = att.FocusBox
+					}
+					if n := len(att.ClickPoints); n > 0 {
+						last := att.ClickPoints[n-1]
+						if x, hasX := last["x"]; hasX {
+							if y, hasY := last["y"]; hasY {
+								pt := map[string]float64{"x": x, "y": y}
+								if idx, hasIdx := last["stepIndex"]; hasIdx && idx >= 0 {
+									pt["stepNumber"] = idx + 1
+								} else if num, hasNum := last["stepNumber"]; hasNum && num >= 1 {
+									pt["stepNumber"] = num
+								}
+								rc.clickPoint = pt
+							}
+						}
+					}
+					result[aid] = rc
+				}
+			}
+		}
+	}
+	_ = c.client.PlatformQuery(ctx, `SELECT DISTINCT ON (sc."assetId") sc."assetId", prev."assetId"
+		FROM surface_capture sc
+		JOIN surface_capture prev
+		  ON prev.id = sc."baselineCaptureId" AND prev."organizationId" = sc."organizationId"
+		WHERE sc."organizationId" = $1
+		  AND sc."assetId" = ANY($2::text[])
+		  AND sc."baselineCaptureId" IS NOT NULL
+		  AND prev."assetId" <> ''
+		  AND prev."assetId" <> sc."assetId"
+		ORDER BY sc."assetId", sc.id ASC`, []any{org, ids}, func(row entsql.ColumnScanner) error {
+		var aid, baseID string
+		if err := row.Scan(&aid, &baseID); err != nil {
+			return err
+		}
+		rc := result[aid]
+		rc.baselineAssetID = baseID
+		result[aid] = rc
+		return nil
+	})
+	return result
 }
 
 // captureRenderContext loads the persisted marker bounding box, final click point,
@@ -276,48 +378,8 @@ func (c *Configuration) captureRenderContext(ctx context.Context, org, assetID s
 	if assetID == "" {
 		return nil, nil, ""
 	}
-	var focus map[string]float64
-	var clickPoint map[string]float64
-	row, err := c.client.Asset.Query().Where(asset.ID(assetID), asset.OrganizationID(org)).Select(asset.FieldCaptureID).Only(ctx)
-	if err == nil && row.CaptureID != nil && *row.CaptureID != "" {
-		attempt, aErr := c.client.CaptureAttempt.Query().Where(
-			captureattempt.ID(*row.CaptureID),
-			captureattempt.OrganizationID(org),
-		).Select(captureattempt.FieldAssetID, captureattempt.FieldFocusBox, captureattempt.FieldClickPoints).Only(ctx)
-		if aErr == nil && attempt.AssetID != nil && *attempt.AssetID == assetID {
-			if len(attempt.FocusBox) > 0 {
-				focus = attempt.FocusBox
-			}
-			if n := len(attempt.ClickPoints); n > 0 {
-				last := attempt.ClickPoints[n-1]
-				if x, hasX := last["x"]; hasX {
-					if y, hasY := last["y"]; hasY {
-						pt := map[string]float64{"x": x, "y": y}
-						if idx, hasIdx := last["stepIndex"]; hasIdx && idx >= 0 {
-							pt["stepNumber"] = idx + 1
-						} else if num, hasNum := last["stepNumber"]; hasNum && num >= 1 {
-							pt["stepNumber"] = num
-						}
-						clickPoint = pt
-					}
-				}
-			}
-		}
-	}
-	baselineAssetID := ""
-	if sc, scErr := c.client.SurfaceCapture.Query().Where(
-		surfacecapture.OrganizationID(org),
-		surfacecapture.AssetID(assetID),
-		surfacecapture.BaselineCaptureIDNotNil(),
-	).Select(surfacecapture.FieldBaselineCaptureID).First(ctx); scErr == nil && sc.BaselineCaptureID != nil && *sc.BaselineCaptureID != "" {
-		if prev, pErr := c.client.SurfaceCapture.Query().Where(
-			surfacecapture.ID(*sc.BaselineCaptureID),
-			surfacecapture.OrganizationID(org),
-		).Select(surfacecapture.FieldAssetID).Only(ctx); pErr == nil && prev.AssetID != "" && prev.AssetID != assetID {
-			baselineAssetID = prev.AssetID
-		}
-	}
-	return focus, clickPoint, baselineAssetID
+	rc := c.batchCaptureRenderContext(ctx, org, []string{assetID})[assetID]
+	return rc.focus, rc.clickPoint, rc.baselineAssetID
 }
 
 // ErrAutomationRendererUnavailable is retryable: another worker may render.

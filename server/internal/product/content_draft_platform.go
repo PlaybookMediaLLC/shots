@@ -373,11 +373,26 @@ func (c *Configuration) BestPostingTimes(ctx context.Context, actor Actor, socia
 		return nil, err
 	}
 	zone := setZone(set)
-	query := c.client.ScheduledPost.Query().Where(scheduledpost.OrganizationID(actor.OrganizationID),
-		scheduledpost.StatusEQ(scheduledpost.StatusPUBLISHED), scheduledpost.SocialSetID(set.ID), scheduledpost.MetricsAtNotNil(),
-		scheduledpost.ScheduledForGTE(time.Now().AddDate(0, 0, -120)))
-	query.Where(scheduledpost.SocialSetID(set.ID))
-	posts, err := query.WithChannelConnection().All(ctx)
+	posts, err := c.client.ScheduledPost.Query().
+		Where(
+			scheduledpost.OrganizationID(actor.OrganizationID),
+			scheduledpost.StatusEQ(scheduledpost.StatusPUBLISHED),
+			scheduledpost.SocialSetID(set.ID),
+			scheduledpost.MetricsAtNotNil(),
+			scheduledpost.ScheduledForGTE(time.Now().AddDate(0, 0, -120)),
+		).
+		Select(
+			scheduledpost.FieldID,
+			scheduledpost.FieldMetrics,
+			scheduledpost.FieldRemotePostID,
+			scheduledpost.FieldScheduledFor,
+			scheduledpost.FieldPublishedAt,
+			scheduledpost.FieldChannelConnectionID,
+		).
+		WithChannelConnection(func(q *ent.ChannelConnectionQuery) {
+			q.Select(channelconnection.FieldID, channelconnection.FieldPlatform)
+		}).
+		All(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -511,6 +526,10 @@ func (c *Configuration) moveDraftPostTx(ctx context.Context, tx *ent.Tx, actor A
 	if err := requireVisibleDraftPost(ctx, tx.Client(), actor, post); err != nil {
 		return nil, err
 	}
+	return c.moveLoadedDraftPostTx(ctx, tx, actor, post, at, zones...)
+}
+
+func (c *Configuration) moveLoadedDraftPostTx(ctx context.Context, tx *ent.Tx, actor Actor, post *ent.ScheduledPost, at time.Time, zones ...string) (*MovedDraftPost, error) {
 	if post.Status != scheduledpost.StatusSCHEDULED {
 		return nil, conflict("Only a queued post can move; this one is " + strings.ToLower(string(post.Status)) + ".")
 	}

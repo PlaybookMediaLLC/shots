@@ -908,11 +908,6 @@ var (
 				Unique:  true,
 				Columns: []*schema.Column{CaptureActionCacheColumns[1], CaptureActionCacheColumns[2], CaptureActionCacheColumns[3], CaptureActionCacheColumns[4]},
 			},
-			{
-				Name:    "captureactioncache_organizationId_recipeId",
-				Unique:  false,
-				Columns: []*schema.Column{CaptureActionCacheColumns[1], CaptureActionCacheColumns[2]},
-			},
 		},
 	}
 	// CaptureColumns holds the columns for the "capture" table.
@@ -4048,11 +4043,6 @@ var (
 				Name:    "platformcapturesecret_organizationId_connectionId_kind",
 				Unique:  true,
 				Columns: []*schema.Column{PlatformCaptureSecretColumns[1], PlatformCaptureSecretColumns[2], PlatformCaptureSecretColumns[3]},
-			},
-			{
-				Name:    "platformcapturesecret_organizationId_connectionId",
-				Unique:  false,
-				Columns: []*schema.Column{PlatformCaptureSecretColumns[1], PlatformCaptureSecretColumns[2]},
 			},
 		},
 	}
