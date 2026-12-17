@@ -442,7 +442,7 @@ test('StudioHomeHero validates uploads, surfaces URL errors, respects viewer can
     _load: (request: string, parent: unknown, isMain: boolean) => unknown
   }
   const originalLoad = Module._load
-  // Node's CJS loader cannot resolve the ESM-only `facehash` package transitively pulled in by Avatar/pending-draft.
+  // Node's CJS loader cannot resolve the ESM-only `facehash` package pulled in by Avatar.
   Module._load = function patchedLoad(request: string, parent: unknown, isMain: boolean) {
     if (request === 'facehash' || request.endsWith('.css')) {
       return { Facehash: () => null }
@@ -1084,7 +1084,10 @@ test('PlatformSidebar renders non-duplicated dual rails on expanded desktop, hig
     authClient: {},
     useHydratedSession: () => ({ data: null, isPending: false }),
   }
+  // Loading the sidebar no longer inherits the hero test's cached avatar module.
+  const facehash = await import('facehash')
   Module._load = function (request: string, parent: unknown, isMain: boolean) {
+    if (request === 'facehash') return facehash
     if (request === '@/lib/auth/client' || request.endsWith('/lib/auth/client')) {
       return authStub
     }

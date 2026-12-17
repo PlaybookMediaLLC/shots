@@ -133,6 +133,7 @@ export type DraftEditorProps = {
   textDirection?: z.infer<typeof textDirectionSchema>
   collaboration: DraftCollaboration | null
   draftId?: string
+  onBufferedPaste?: (text: string) => void
   /** The editor, once made: the host restores revisions through it. */
   /** The live editor, then null once it has left the page. */
   onEditor?: (editor: PlateEditor | null) => void
@@ -616,6 +617,7 @@ export default function DraftEditor(props: DraftEditorProps) {
 function DraftEditorSession({
   collaboration,
   draftId,
+  onBufferedPaste,
   textDirection = 'ltr',
   onEditor,
   handles,
@@ -1005,7 +1007,11 @@ function DraftEditorSession({
                 />
                 <LastPostBar />
                 </PostHover>
-                <ReadyEditor draftId={draftId} focus={!readOnly && initiallyEmpty} />
+                <ReadyEditor
+                  draftId={draftId}
+                  focus={!readOnly && initiallyEmpty}
+                  onBufferedPaste={onBufferedPaste}
+                />
               </CommentColumn>
             ) : (
               <>
@@ -1071,7 +1077,11 @@ function LastPostBar() {
 }
 
 /** Focus once after Plate has mounted, never while a keystroke is being applied. */
-function ReadyEditor({ draftId, focus }: { draftId?: string; focus: boolean }) {
+function ReadyEditor({
+  draftId,
+  focus,
+  onBufferedPaste,
+}: Pick<DraftEditorProps, 'draftId' | 'onBufferedPaste'> & { focus: boolean }) {
   const editor = useEditorRef()
   const mounted = useEditorMounted()
   const done = React.useRef(false)
@@ -1086,9 +1096,23 @@ function ReadyEditor({ draftId, focus }: { draftId?: string; focus: boolean }) {
       // Buffered words go to the post's text; a seeded post can end on an attachment.
       const [text] = editor.api.nodes({ at: [], match: (node) => node.type === 'p', reverse: true })
       editor.tf.select(editor.api.end(text ? text[1] : []))
-      if (pending) editor.tf.insertText(pending)
+      if (pending?.text) {
+        editor.tf.insertText(pending.text)
+        if (pending.pasted) onBufferedPaste?.(pending.text)
+      }
       editor.tf.focus()
+      // On a Home → Publish transition the shell can still be releasing its
+      // loading field. Restore the caret only if focus fell back to the page.
+      if (pending) {
+        const editable = editor.api.toDOMNode(editor)
+        requestAnimationFrame(() => {
+          if (document.activeElement === document.body && editable?.isConnected) {
+            editable.focus({ preventScroll: true })
+            editor.tf.focus()
+          }
+        })
+      }
     }
-  }, [draftId, editor, focus, mounted])
+  }, [draftId, editor, focus, mounted, onBufferedPaste])
   return null
 }

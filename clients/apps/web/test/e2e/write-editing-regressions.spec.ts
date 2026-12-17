@@ -87,7 +87,6 @@ test(
         await new Promise((resolve) => setTimeout(resolve, 500))
       await route.continue()
     })
-    // Starting a post saves nothing, and leaving it leaves no row behind.
     let creations = 0
     page.on('request', (request) => {
       if (
@@ -97,18 +96,15 @@ test(
         creations++
     })
     await page.getByTestId('new-draft').first().click()
-    await expect(page.getByRole('textbox', { name: 'New draft text' })).toBeFocused()
-    await page.keyboard.press('Escape')
-    await expect(page.getByRole('region', { name: 'New post' })).toHaveCount(0)
-    expect(creations).toBe(0)
-    await page.getByTestId('new-draft').first().click()
-    const early = page.getByRole('textbox', { name: 'New draft text' })
+    const early = page.getByLabel('Typing while draft opens')
     await expect(early).toBeFocused()
+    await expect(page.getByTestId('blank-composer')).toHaveCount(0)
     await page.keyboard.type('Hello world from QA')
     await page.waitForURL(/\/publish\/[a-z0-9]+/)
     const id = new URL(page.url()).pathname.split('/').pop()!
     const editor = draftEditor(page)
     await expect(early).toBeHidden({ timeout: 60_000 })
+    expect(creations).toBe(1)
     await expect(editor).toContainText('Hello world from QA')
     await expectSaved(page)
 
@@ -283,13 +279,14 @@ test(
       .getByRole('button', { name: 'New', exact: true })
       .click()
     await page.getByRole('menuitem', { name: 'Post', exact: true }).click()
-    // The menu hands focus back to New as it closes; the box keeps it, so typing lands here.
-    const early = page.getByRole('textbox', { name: 'New draft text' })
+    const early = page.getByLabel('Typing while draft opens')
     await expect(early).toBeFocused()
-    await expect(
-      page.getByTestId('blank-composer').getByTestId('destination-summary')
-    ).toContainText('0 selected')
-    await page.keyboard.type('Words typed straight away')
+    await expect(page.getByRole('button', { name: 'Retry', exact: true })).toBeVisible()
+    const earlyText = 'Words typed straight away\n\nSecond paragraph'
+    await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
+    await page.evaluate((text) => navigator.clipboard.writeText(text), earlyText)
+    await page.keyboard.press('ControlOrMeta+v')
+    await expect(early).toHaveValue(earlyText)
     await page
       .getByRole('region', { name: 'New post' })
       .getByRole('button', { name: 'Retry' })
@@ -297,8 +294,14 @@ test(
     await page.waitForURL(/\/publish\/[a-z0-9]+/)
     await expect(early).toBeHidden({ timeout: 60_000 })
     await expect(draftEditor(page)).toContainText('Words typed straight away')
+    await expect(page.getByRole('button', { name: 'Split into posts or a thread…' })).toBeVisible()
     await expectSaved(page)
     expect(creations).toBe(2)
+    const saved = await apiRequest(
+      page,
+      '/api/v1/content-drafts/' + new URL(page.url()).pathname.split('/').pop()
+    )
+    expect(saved.body).toMatchObject({ plainText: earlyText, channelConnectionIds: [] })
     const drafts = await db.rows('SELECT id FROM content_draft WHERE "organizationId" = $1', [
       workspace.id,
     ])
@@ -317,14 +320,15 @@ test('Write a post names the audience before typing and opens the main account',
     .getByRole('region', { name: 'Start with a release, or create something on its own' })
     .getByRole('button', { name: /Write a post/ })
     .click()
-  const blank = page.getByTestId('blank-composer')
-  const summary = blank.getByTestId('destination-summary')
+  await page.waitForURL(/\/publish\/[a-z0-9]+/)
+  await expect(draftEditor(page)).toBeFocused({ timeout: 60_000 })
+  const summary = page.getByTestId('writing-bar')
   await expect(summary).toContainText('2 selected')
   await expect(summary).toContainText('@shots_x')
   await expect(summary).toContainText('@shots_bluesky')
-  await blank.getByRole('checkbox', { name: /Bluesky/ }).click()
-  await blank.getByLabel('New draft text').fill('From Home to the main account')
-  await page.waitForURL(/\/publish\/[a-z0-9]+/)
+  await page.getByRole('switch', { name: 'Publish to Bluesky', exact: true }).click()
+  await draftEditor(page).focus()
+  await page.keyboard.type('From Home to the main account')
   await expect(draftEditor(page)).toContainText('From Home to the main account')
   await expectSaved(page)
   const id = new URL(page.url()).pathname.split('/').pop()

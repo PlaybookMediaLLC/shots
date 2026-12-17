@@ -31,6 +31,7 @@ export function DestinationSummary({
       className={cn('inline-flex min-w-0 flex-wrap items-center gap-1.5 text-label', className)}
       data-testid="destination-summary"
     >
+      <span className="text-muted-foreground">{accounts.length} selected</span>
       {accounts.length === 0 ? (
         <span className="text-muted-foreground">{empty}</span>
       ) : (
@@ -47,6 +48,13 @@ export function DestinationSummary({
               </span>
             ) : null}
             <span className="truncate">{destinationName(account)}</span>
+            <span className="text-muted-foreground">
+              {account.platform === 'linkedin-page' || account.channel === 'facebook'
+                ? 'Company page'
+                : account.channel === 'linkedin'
+                  ? 'Personal profile'
+                  : 'Profile'}
+            </span>
           </span>
         ))
       )}

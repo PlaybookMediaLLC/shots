@@ -132,7 +132,6 @@ export async function PlatformShell({
                 >
                   {children}
                 </div>
-                {/* New → Post opens a blank post over the page's content, beside the navigation. */}
                 <PendingDraftInput />
                 {/* The AI chat bar sits over the page unless the page gives it a slot of its own. */}
                 <AssistantSlot fallback />
