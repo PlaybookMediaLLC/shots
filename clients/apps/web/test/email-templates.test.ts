@@ -1,15 +1,15 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { renderTemplate } from '@/lib/email/render'
+import { renderTemplate } from '@shots/email'
 import { chunk, RESEND_BATCH_LIMIT } from '@/lib/email/batching'
-import { AuthActionEmail } from '@/lib/email/templates/auth-action'
-import { InvitationEmail } from '@/lib/email/templates/invitation'
-import { ReleaseAnnouncementEmail } from '@/lib/email/templates/release-announcement'
+import { AuthActionEmail } from '@shots/email/templates/auth-action'
+import { InvitationEmail } from '@shots/email/templates/invitation'
+import { ReleaseAnnouncementEmail } from '@shots/email/templates/release-announcement'
 
 test('rendering produces both an HTML and a plaintext part', async () => {
   const { html, text } = await renderTemplate(
     AuthActionEmail({
-      actionUrl: 'https://shots.oppulence.io/verify?token=abc',
+      actionUrl: 'https://app.usedante.app/verify?token=abc',
       kind: 'verify-email',
     })
   )
@@ -28,7 +28,7 @@ test('rendering produces both an HTML and a plaintext part', async () => {
 test('transactional mail carries no unsubscribe link', async () => {
   const { html } = await renderTemplate(
     InvitationEmail({
-      acceptUrl: 'https://shots.oppulence.io/accept-invitation?invitationId=1',
+      acceptUrl: 'https://app.usedante.app/accept-invitation?invitationId=1',
       inviterName: 'Ada',
       organizationName: 'Playbook',
     })
@@ -45,9 +45,9 @@ test('announcement mail carries the unsubscribe link and postal address', async 
       benefitStatement: 'Exports are twice as fast.',
       bodyMarkdown: 'We rebuilt the export pipeline.',
       postalAddress: 'Playbook Media LLC, 1 Main St, Newark, NJ',
-      productName: 'Shots',
+      productName: 'Example',
       title: 'Faster exports',
-      unsubscribeUrl: 'https://shots.oppulence.io/unsubscribe?token=xyz',
+      unsubscribeUrl: 'https://app.usedante.app/unsubscribe?token=xyz',
     })
   )
 
@@ -63,9 +63,9 @@ test('tenant-supplied release bodies cannot inject markup', async () => {
     ReleaseAnnouncementEmail({
       benefitStatement: 'Safe',
       bodyMarkdown: '<script>alert(1)</script>\n\nSecond paragraph',
-      productName: 'Shots',
+      productName: 'Example',
       title: 'Escaping',
-      unsubscribeUrl: 'https://shots.oppulence.io/unsubscribe?token=xyz',
+      unsubscribeUrl: 'https://app.usedante.app/unsubscribe?token=xyz',
     })
   )
 

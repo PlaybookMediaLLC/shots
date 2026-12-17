@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"html"
 	"io"
 	"net/http"
 	"net/mail"
@@ -14,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/email"
 	socialemail "github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/email"
 )
 
@@ -21,20 +21,28 @@ func resendConfigured() bool { return strings.TrimSpace(os.Getenv("RESEND_API_KE
 func emailConfigured() bool {
 	return resendConfigured() || strings.TrimSpace(os.Getenv("AUTH_EMAIL_WEBHOOK_URL")) != "" || os.Getenv("EMAIL_PROVIDER") == "nodemailer" && os.Getenv("EMAIL_HOST") != ""
 }
-func renderEmail(e *Envelope) {
+func renderEmail(e *Envelope, posts []email.Post) error {
 	prefs := appURL("/settings/notifications")
 	summary := e.Text
-	if summary == "" {
-		summary = e.Subject
+	if len(posts) > 0 || summary == e.Subject {
+		summary = ""
 	}
-	if e.HTML == "" {
-		e.HTML = "<p>" + html.EscapeString(summary) + "</p>"
+	body, err := (email.Message{
+		Category: e.Workspace, Title: e.Subject, Intro: summary, Posts: posts,
+		URL: e.Href, Action: "Open in Dante", Preferences: prefs,
+	}).HTML()
+	if err != nil {
+		return err
 	}
-	e.Text = summary + "\n\nWorkspace: " + e.Workspace + "\n\nOpen activity: " + e.Href + "\nNotification preferences: " + prefs
-	e.HTML = e.HTML + "<p>Workspace: " + html.EscapeString(e.Workspace) + "</p><p><a href=\"" + html.EscapeString(e.Href) + "\">Open in Shots</a></p><p><a href=\"" + html.EscapeString(prefs) + "\">Notification preferences</a></p>"
+	if e.Text == "" {
+		e.Text = e.Subject
+	}
+	e.Text += "\n\nWorkspace: " + e.Workspace + "\n\nOpen in Dante: " + e.Href + "\nNotification preferences: " + prefs
+	e.HTML = body
+	return nil
 }
 
-func renderPostSummary(e *Envelope, payload map[string]any) {
+func renderPostSummary(e *Envelope, payload map[string]any) error {
 	rawOutcomes, _ := payload["outcomes"].([]any)
 	publishedCount := intFromAny(payload["publishedCount"])
 	sentToAppCount := intFromAny(payload["sentToAppCount"])
@@ -61,7 +69,7 @@ func renderPostSummary(e *Envelope, payload map[string]any) {
 	}
 
 	var textLines []string
-	var htmlItems []string
+	var posts []email.Post
 	textLines = append(textLines, e.Subject)
 	for _, raw := range rawOutcomes {
 		item, ok := raw.(map[string]any)
@@ -80,26 +88,21 @@ func renderPostSummary(e *Envelope, payload map[string]any) {
 		}
 		statusLabel := strings.ToLower(strings.ReplaceAll(status, "_", " "))
 		line := "- " + label + ": " + statusLabel
-		htmlLine := "<li><strong>" + html.EscapeString(label) + "</strong>: " + html.EscapeString(statusLabel)
+		post := email.Post{Account: label, Status: statusLabel}
 		if remoteURL != "" && (strings.HasPrefix(remoteURL, "https://") || strings.HasPrefix(remoteURL, "http://")) {
 			line += " (" + remoteURL + ")"
-			htmlLine += " — <a href=\"" + html.EscapeString(remoteURL) + "\">View post</a>"
+			post.URL = remoteURL
 		}
 		if failureCode != "" {
 			cleanCode := strings.ToLower(strings.ReplaceAll(failureCode, "_", " "))
 			line += " — " + cleanCode
-			htmlLine += " (" + html.EscapeString(cleanCode) + ")"
+			post.Failure = cleanCode
 		}
-		htmlLine += "</li>"
 		textLines = append(textLines, line)
-		htmlItems = append(htmlItems, htmlLine)
+		posts = append(posts, post)
 	}
 	e.Text = strings.Join(textLines, "\n")
-	if len(htmlItems) > 0 {
-		e.HTML = "<p><strong>" + html.EscapeString(e.Subject) + "</strong></p><ul>" + strings.Join(htmlItems, "") + "</ul>"
-	} else {
-		e.HTML = "<p>" + html.EscapeString(e.Subject) + "</p>"
-	}
+	return renderEmail(e, posts)
 }
 
 func intFromAny(value any) int {
@@ -224,10 +227,7 @@ func (s *Service) send(ctx context.Context, d Delivery, e Envelope) (Outcome, er
 }
 
 func emailFrom() string {
-	if from := strings.TrimSpace(os.Getenv("AUTH_EMAIL_FROM")); from != "" {
-		return from
-	}
-	return "Shots <noreply@playbookmedia.io>"
+	return email.Sender(os.Getenv("AUTH_EMAIL_FROM"))
 }
 func emailTransport() string {
 	if resendConfigured() {

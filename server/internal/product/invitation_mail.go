@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"html"
 	"io"
 	"net/http"
 	"net/mail"
@@ -14,6 +13,8 @@ import (
 	"os"
 	"strings"
 	"time"
+
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/email"
 )
 
 type InvitationMessage struct {
@@ -42,12 +43,16 @@ func (EnvInvitationMailer) SendInvitation(ctx context.Context, message Invitatio
 	}
 	acceptURL.Path = "/accept-invitation"
 	acceptURL.RawQuery = url.Values{"invitationId": {message.InvitationID}}.Encode()
-	subject := "Join " + message.OrganizationName + " on Shots"
-	text := fmt.Sprintf("%s invited you to the %s workspace on Shots. Accept the invitation: %s",
-		message.InviterName, message.OrganizationName, acceptURL.String())
-	htmlBody := fmt.Sprintf("<p>%s invited you to join %s on Shots.</p><p><a href=\"%s\">Accept invitation</a></p><p>%s</p>",
-		html.EscapeString(message.InviterName), html.EscapeString(message.OrganizationName),
-		html.EscapeString(acceptURL.String()), html.EscapeString(acceptURL.String()))
+	subject := "Join " + message.OrganizationName + " on Dante"
+	intro := fmt.Sprintf("%s invited you to the %s workspace on Dante. Accept the invitation to start working together.", message.InviterName, message.OrganizationName)
+	text := intro + "\n\nAccept invitation: " + acceptURL.String()
+	htmlBody, err := (email.Message{
+		Category: "Workspace invitation", Title: "Join " + message.OrganizationName, Intro: intro,
+		URL: acceptURL.String(), Action: "Accept invitation", ShowURL: true,
+	}).HTML()
+	if err != nil {
+		return err
+	}
 	err = deliverEmail(ctx, message.Email, subject, text, htmlBody)
 	if errors.Is(err, errEmailNotConfigured) {
 		return fmt.Errorf("invitation email is not configured")
@@ -61,10 +66,7 @@ var errEmailNotConfigured = errors.New("email is not configured")
 // deliverEmail sends one message through Resend when RESEND_API_KEY is set,
 // otherwise through AUTH_EMAIL_WEBHOOK_URL, the auth email transport.
 func deliverEmail(ctx context.Context, to, subject, text, htmlBody string) error {
-	from := strings.TrimSpace(os.Getenv("AUTH_EMAIL_FROM"))
-	if from == "" {
-		from = "Shots <noreply@playbookmedia.io>"
-	}
+	from := email.Sender(os.Getenv("AUTH_EMAIL_FROM"))
 	if _, err := mail.ParseAddress(from); err != nil {
 		return fmt.Errorf("invalid AUTH_EMAIL_FROM: %w", err)
 	}

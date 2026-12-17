@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>{{.Title}}</title>
+<style>
+@media only screen and (max-width:480px) {
+  .outer { padding:12px 8px !important }
+  .card { padding:24px 20px !important }
+  h1 { font-size:30px !important; line-height:35px !important }
+}
+</style>
+</head>
+<body style="margin:0;background:#f6f4ef;color:#24221f;font-family:Arial,Helvetica,sans-serif">
+<div style="display:none;max-height:0;overflow:hidden;opacity:0;mso-hide:all">{{if .Intro}}{{.Intro}}{{else}}{{.Title}}{{end}}</div>
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td class="outer" align="center" style="padding:36px 12px">
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:580px;table-layout:fixed;background:#fff;border:1px solid #e5e1da;border-radius:18px">
+<tr><td class="card" align="left" style="padding:36px 40px;overflow-wrap:anywhere;word-break:break-word">
+<div style="font:bold 30px/36px Georgia,serif;letter-spacing:-1.5px;border-bottom:1px solid #e9e6e0;padding-bottom:22px">Dante<span style="color:#df5127">.</span></div>
+<p style="margin:30px 0 12px;color:#a63a19;font:bold 11px/16px Arial,sans-serif;letter-spacing:1.6px;text-transform:uppercase">{{.Category}}</p>
+<h1 style="margin:0 0 16px;font:normal 36px/41px Georgia,serif;letter-spacing:-1px">{{.Title}}</h1>
+{{if .Intro}}<p style="margin:0 0 16px;color:#514d47;font-size:16px;line-height:26px;white-space:pre-line">{{.Intro}}</p>{{end}}
+{{range .Paragraphs}}<p style="margin:0 0 16px;color:#514d47;font-size:16px;line-height:26px">{{.}}</p>{{end}}
+{{range .Posts}}<p style="border-top:1px solid #e9e6e0;padding-top:12px;font-size:15px;line-height:23px"><strong>{{.Account}}</strong> · {{.Status}}{{if .Failure}} ({{.Failure}}){{end}}{{if .URL}} · <a style="color:#a63a19" href="{{.URL}}">View post</a>{{end}}</p>{{end}}
+{{if .URL}}<table role="presentation" cellpadding="0" cellspacing="0" style="margin-top:26px"><tr><td bgcolor="#24221f" style="border-radius:24px">
+<a href="{{.URL}}" style="display:inline-block;padding:14px 24px;color:#fff;text-decoration:none;font:bold 15px/20px Arial,sans-serif">{{.Action}}</a>
+</td></tr></table>
+{{if .ShowURL}}<p style="font:13px/20px Arial,sans-serif;color:#645f58;word-break:break-all">If the button does not work, paste this link into your browser. {{.URL}}</p>{{end}}{{end}}
+{{if or .Footer .Preferences .Unsubscribe .Postal}}
+<div style="border-top:1px solid #e9e6e0;margin-top:32px;padding-top:20px;font:13px/20px Arial,sans-serif;color:#645f58">
+{{if .Footer}}<p style="margin:0 0 8px">{{.Footer}}</p>{{end}}
+{{if .Preferences}}<a style="color:#514d47" href="{{.Preferences}}">Manage email preferences</a>{{end}}
+{{if .Unsubscribe}}{{if .Preferences}} &nbsp;·&nbsp; {{end}}<a style="color:#514d47" href="{{.Unsubscribe}}">Unsubscribe</a>{{end}}
+{{if .Postal}}<p style="margin:8px 0 0">{{.Postal}}</p>{{end}}
+</div>
+{{end}}
+</td></tr></table>
+</td></tr></table>
+</body></html>

@@ -1,3 +1,4 @@
+import { DEFAULT_SENDER, isProductMailbox } from '@shots/email/sender'
 import { z } from 'zod'
 
 /**
@@ -19,7 +20,6 @@ const emailWebhookSchema = z.string().url().optional()
 const senderSchema = z.string().email().optional()
 
 const RESEND_ENDPOINT = 'https://api.resend.com/emails'
-const DEFAULT_SENDER = 'Shots <noreply@playbookmedia.io>'
 
 /**
  * Bound on the provider request.
@@ -55,15 +55,15 @@ function getResendApiKey(): string | undefined {
  * time, so this is worth getting right in one place.
  */
 export function getAuthEmailSender(): string {
-  const configured = process.env.AUTH_EMAIL_FROM
+  const configured = process.env.AUTH_EMAIL_FROM?.trim()
   if (!configured) {
     return DEFAULT_SENDER
   }
 
   // Accept either a bare address or a "Name <address>" header value.
-  const bareAddress = configured.match(/<([^>]+)>/)?.[1] ?? configured
+  const bareAddress = configured.match(/^[^<>\r\n]*<([^<>]+)>$/)?.[1] ?? configured
   senderSchema.parse(bareAddress)
-  return configured
+  return isProductMailbox(bareAddress) ? DEFAULT_SENDER : configured
 }
 
 export function isAuthEmailConfigured(): boolean {

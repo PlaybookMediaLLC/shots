@@ -1,8 +1,8 @@
 import 'server-only'
 
-import { AuthActionEmail } from '@/lib/email/templates/auth-action'
-import { InvitationEmail } from '@/lib/email/templates/invitation'
-import { renderTemplate } from '@/lib/email/render'
+import { AuthActionEmail } from '@shots/email/templates/auth-action'
+import { InvitationEmail } from '@shots/email/templates/invitation'
+import { renderTemplate } from '@shots/email'
 import { sendAuthEmail } from './email'
 
 /**
@@ -29,7 +29,7 @@ export async function sendVerificationEmail(input: {
 
   await sendAuthEmail({
     html,
-    subject: 'Verify your Shots email',
+    subject: 'Verify your Dante email',
     text,
     to: input.to,
   })
@@ -46,7 +46,7 @@ export async function sendChangeEmailConfirmation(input: {
 
   await sendAuthEmail({
     html,
-    subject: 'Confirm your Shots email change',
+    subject: 'Confirm your Dante email change',
     text,
     to: input.to,
   })
@@ -62,7 +62,7 @@ export async function sendPasswordResetEmail(input: {
 
   await sendAuthEmail({
     html,
-    subject: 'Reset your Shots password',
+    subject: 'Reset your Dante password',
     text,
     to: input.to,
   })
@@ -84,7 +84,7 @@ export async function sendInvitationEmail(input: {
 
   await sendAuthEmail({
     html,
-    subject: `Join ${input.organizationName} on Shots`,
+    subject: `Join ${input.organizationName} on Dante`,
     text,
     to: input.to,
   })

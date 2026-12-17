@@ -123,7 +123,8 @@ func TestRenderPostSummaryHTMLAndText(t *testing.T) {
 		Workspace: "Acme",
 		Href:      "https://app.shots.example/plan",
 	}
-	renderPostSummary(env, map[string]any{
+	t.Setenv("BETTER_AUTH_URL", "https://app.example.test")
+	if err := renderPostSummary(env, map[string]any{
 		"publishedCount": 1,
 		"sentToAppCount": 1,
 		"failedCount":    1,
@@ -134,7 +135,12 @@ func TestRenderPostSummaryHTMLAndText(t *testing.T) {
 			map[string]any{"platform": "linkedin", "handle": "<script>alert(1)</script>", "status": "FAILED", "failureCode": "TOKEN_EXPIRED"},
 			map[string]any{"platform": "threads", "handle": "@th", "status": "UNKNOWN_DELIVERY"},
 		},
-	})
+	}); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(env.HTML, "Open in Dante") || !strings.Contains(env.HTML, "https://app.example.test/settings/notifications") || !strings.Contains(env.Text, "Open in Dante") {
+		t.Fatal("missing branded action or preferences")
+	}
 
 	if !strings.Contains(env.Subject, "1 published") || !strings.Contains(env.Subject, "1 failed") || !strings.Contains(env.Subject, "1 sent to app") {
 		t.Fatalf("unexpected summary subject: %q", env.Subject)
@@ -154,7 +160,9 @@ func TestRenderPostSummaryHTMLAndText(t *testing.T) {
 
 	// Empty outcomes payload should still produce valid subject/text/HTML without panicking.
 	emptyEnv := &Envelope{Subject: "Post publish summary", Workspace: "Acme"}
-	renderPostSummary(emptyEnv, map[string]any{})
+	if err := renderPostSummary(emptyEnv, map[string]any{}); err != nil {
+		t.Fatal(err)
+	}
 	if emptyEnv.Subject == "" || emptyEnv.HTML == "" {
 		t.Fatalf("expected non-empty fallback for empty summary payload")
 	}

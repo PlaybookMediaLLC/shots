@@ -81,8 +81,8 @@ const nextConfig: NextConfig = {
       'platejs',
     ],
   },
-  // The vendored editor ships TypeScript source (packages/platejs-editor).
-  transpilePackages: ['@shots/platejs-editor'],
+  // The email and editor workspaces ship TypeScript source.
+  transpilePackages: ['@shots/email', '@shots/platejs-editor'],
   poweredByHeader: false,
   allowedDevOrigins: process.env.PLATFORM_ALLOWED_DEV_ORIGINS?.split(',')
     .map((origin) => origin.trim())

@@ -1,0 +1,20 @@
+{
+  "name": "@shots/email",
+  "version": "1.0.0",
+  "private": true,
+  "sideEffects": false,
+  "scripts": {
+    "typecheck": "tsgo --noEmit"
+  },
+  "exports": {
+    ".": "./render.ts",
+    "./sender": "./sender.ts",
+    "./templates/*": "./templates/*.tsx"
+  },
+  "dependencies": {
+    "@react-email/components": "^1.0.12",
+    "@react-email/render": "^2.1.0",
+    "react": "19.2.5",
+    "react-dom": "19.2.5"
+  }
+}

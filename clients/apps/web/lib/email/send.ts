@@ -1,7 +1,7 @@
 import 'server-only'
 
 import type { ReactElement } from 'react'
-import { renderTemplate } from './render'
+import { renderTemplate } from '@shots/email'
 import { type DeliveryResult, type OutboundEmail, sendBatch } from './transport'
 
 export type { DeliveryResult, OutboundEmail }

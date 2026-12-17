@@ -8,13 +8,13 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
-	"html/template"
 	"io"
 	"net/http"
 	"net/url"
 	"strings"
 	"time"
 
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/email"
 	"github.com/lucsky/cuid"
 	"golang.org/x/time/rate"
 )
@@ -32,10 +32,6 @@ func AutomationUnsubscribeToken(userID, secret string) string {
 	mac.Write([]byte(payload))
 	return base64.RawURLEncoding.EncodeToString([]byte(payload)) + "." + base64.RawURLEncoding.EncodeToString(mac.Sum(nil))
 }
-
-var automationTemplate = template.Must(template.New("automation").Parse(
-	`<!doctype html><html><body style="font-family:Arial,sans-serif;max-width:600px;margin:auto;padding:24px;color:#222"><h1>{{.Title}}</h1><p>{{.Body}}</p><p><a href="{{.CTA}}">{{.CTALabel}}</a></p><hr><p style="font-size:12px;color:#666">You are receiving this reminder because Automation Emails are enabled in Shots. <a href="{{.Prefs}}">Manage email preferences</a> · <a href="{{.Unsubscribe}}">Unsubscribe</a></p>{{if .Postal}}<p style="font-size:12px;color:#666">{{.Postal}}</p>{{end}}</body></html>`,
-))
 
 type automationCandidate struct {
 	userID        string
@@ -82,31 +78,29 @@ func (m *Mailer) SendAutomationReminder(ctx context.Context, idempotencyKey, use
 	cta.Path = ctaPath
 	cta.RawQuery = ""
 
-	var htmlBuf bytes.Buffer
-	if err := automationTemplate.Execute(&htmlBuf, map[string]any{
-		"Title":       title,
-		"Body":        bodyText,
-		"CTA":         cta.String(),
-		"CTALabel":    ctaLabel,
-		"Prefs":       prefs.String(),
-		"Unsubscribe": unsub.String(),
-		"Postal":      m.PostalAddress,
-	}); err != nil {
+	const footer = "You received this reminder because automation emails are enabled in Dante."
+	htmlBody, err := (email.Message{
+		Category: "Publishing reminder", Title: title, Intro: bodyText,
+		Action: ctaLabel, URL: cta.String(), Footer: footer,
+		Preferences: prefs.String(), Unsubscribe: unsub.String(), Postal: m.PostalAddress,
+	}).HTML()
+	if err != nil {
 		return "", true, err
 	}
 	textPart := strings.Join([]string{
 		title,
 		bodyText,
 		ctaLabel + ": " + cta.String(),
+		footer,
 		"Manage preferences: " + prefs.String(),
 		"Unsubscribe: " + unsub.String(),
 		m.PostalAddress,
 	}, "\n\n")
 	payload, err := json.Marshal(map[string]any{
-		"from":    m.From,
+		"from":    email.Sender(m.From),
 		"to":      []string{toEmail},
 		"subject": title,
-		"html":    htmlBuf.String(),
+		"html":    htmlBody,
 		"text":    textPart,
 		"headers": map[string]string{
 			"List-Unsubscribe":      "<" + unsub.String() + ">",
@@ -296,12 +290,12 @@ func (s *Store) AutomationReminders(ctx context.Context) (int, error) {
 		var title, bodyText, ctaPath, ctaLabel string
 		if c.kind == automationKindNoConnectedAccounts {
 			title = "Connect your first social account in " + c.workspaceName
-			bodyText = "You haven't connected any social channels yet in " + c.workspaceName + ". Connect an account to start scheduling posts and filling your weekly queue."
+			bodyText = "Connect a social account to choose where your posts will appear. You can then draft a post and pick a time to publish it."
 			ctaPath = "/settings/channels"
 			ctaLabel = "Connect accounts"
 		} else {
 			title = "Your publishing queue is empty in " + c.workspaceName
-			bodyText = "You haven't scheduled or published any posts in the last 7 days for " + c.workspaceName + ". Draft a quick update to keep your publishing rhythm going."
+			bodyText = "No posts have been scheduled or published in the past 7 days. Open your calendar to pick a time for your next update."
 			ctaPath = "/publish/calendar"
 			ctaLabel = "Open publishing calendar"
 		}

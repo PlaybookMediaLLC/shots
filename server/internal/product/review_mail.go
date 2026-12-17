@@ -4,10 +4,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"html"
 	"strings"
 
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/email"
 	"github.com/lucsky/cuid"
 )
 
@@ -59,16 +59,20 @@ func (EnvReviewMailer) SendReviewNotification(ctx context.Context, message Revie
 		subject = "Changes requested in " + message.CampaignName
 		text = fmt.Sprintf("%s asked for changes to %s in %s.", message.ActorName, posts, message.CampaignName)
 	}
-	htmlBody := "<p>" + html.EscapeString(text) + "</p>"
 	if message.Note != "" {
 		text += "\n\n" + message.Note
-		htmlBody += "<blockquote>" + html.EscapeString(message.Note) + "</blockquote>"
+	}
+	htmlBody, err := (email.Message{
+		Category: "Campaign review", Title: subject, Intro: text,
+		URL: message.CampaignURL, Action: "Open the campaign",
+	}).HTML()
+	if err != nil {
+		return err
 	}
 	if message.CampaignURL != "" {
 		text += "\n\nOpen the campaign: " + message.CampaignURL
-		htmlBody += fmt.Sprintf(`<p><a href="%s">Open the campaign</a></p>`, html.EscapeString(message.CampaignURL))
 	}
-	err := deliverEmail(ctx, message.Email, subject, text, htmlBody)
+	err = deliverEmail(ctx, message.Email, subject, text, htmlBody)
 	if errors.Is(err, errEmailNotConfigured) {
 		return errEmailNotConfigured
 	}
