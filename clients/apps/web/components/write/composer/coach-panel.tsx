@@ -539,7 +539,7 @@ export const CoachAndGrowthBar = React.memo(function CoachAndGrowthBar({
                       type="button"
                       variant="outline"
                     >
-                      Move link to Auto-Plug
+                      Move links to an automatic reply
                     </Button>
                   ) : null}
                   {finding.action === 'open-hooks' && aiEnabled && canEditText ? (

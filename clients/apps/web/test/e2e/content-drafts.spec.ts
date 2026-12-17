@@ -387,7 +387,7 @@ test(
             await page.getByTestId('publish-button').click()
             await page
               .getByTestId('publish-review')
-              .getByRole('button', { name: 'Publish now', exact: true })
+              .getByRole('button', { name: /^Publish to \d+ accounts?$/ })
               .click()
           }
           await uploading

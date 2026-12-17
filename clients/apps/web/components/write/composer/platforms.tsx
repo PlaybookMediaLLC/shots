@@ -1,5 +1,6 @@
 'use client'
 
+import { diffWords } from '@/lib/launch/diff'
 import { WarningIcon } from '@phosphor-icons/react/dist/ssr/Warning'
 import * as React from 'react'
 import {
@@ -109,8 +110,15 @@ export function PlatformTabs({
   const ids = React.useId()
   return (
     // The row wraps rather than scrolls, so no tab or options chip is cut off at the edge.
-    <div className="flex flex-wrap items-center gap-2 px-4 py-3" data-testid="platform-tabs">
-      <div aria-label="Platforms" className="flex flex-wrap items-center gap-2" role="group">
+    <div
+      className="flex items-center gap-2 overflow-x-auto px-4 py-2 lg:flex-wrap"
+      data-testid="platform-tabs"
+    >
+      <div
+        aria-label="Platforms"
+        className="flex shrink-0 items-center gap-2 lg:shrink lg:flex-wrap"
+        role="group"
+      >
         {channels.map((channel) => {
           const account = accountOn(accounts, enabled, channel)
           const publishing = account ? enabled.includes(account.id) : false
@@ -491,7 +499,6 @@ export function ActivePlatform({
   kind,
   onChange,
   onConnect,
-  onResync,
   onToggle,
   primary,
   value,
@@ -507,7 +514,6 @@ export function ActivePlatform({
   kind: DraftKind
   onChange: (change: { primaryPlatform?: DraftChannel; versions?: PlatformVersions }) => void
   onConnect?: (provider: string) => Promise<void>
-  onResync: (channel: DraftChannel) => void
   onToggle: (accountId: string, on: boolean) => void
   primary: DraftChannel
   value: PlateBody
@@ -561,21 +567,9 @@ export function ActivePlatform({
       {on && active !== primary && canEdit ? (
         <span className="flex flex-wrap items-center gap-2">
           <span>Text:</span>
-          <Button
-            aria-pressed={version.mode === 'synced'}
-            className={cn(
-              'rounded-md border px-2 py-1',
-              version.mode === 'synced'
-                ? 'border-sky-400/50 text-sky-700 dark:text-sky-200'
-                : 'border-border text-muted-foreground'
-            )}
-            onClick={() => version.mode === 'manual' && onResync(active)}
-            size={null}
-            type="button"
-            variant="custom"
-          >
-            Use main version ({CHANNEL_META[primary].label})
-          </Button>
+          {version.mode === 'synced' ? (
+            <span>Using main version ({CHANNEL_META[primary].label})</span>
+          ) : null}
           <Button
             aria-pressed={version.mode === 'manual'}
             className={cn(
@@ -810,7 +804,7 @@ export function ManualVersionNotice({
       </Button>
       {onResync ? (
         <Button onClick={onResync} size="sm" type="button" variant="ghost">
-          Sync again…
+          Resync with {CHANNEL_META[primary].label}…
         </Button>
       ) : null}
     </div>
@@ -844,6 +838,29 @@ export function CompareDialog({
             what publishes.
           </DialogDescription>
         </DialogHeader>
+        <p
+          className="max-h-48 overflow-auto whitespace-pre-wrap break-words text-sm"
+          aria-label="Changes"
+        >
+          {diffWords(fromPrimary.replaceAll('\n', ' ↵ '), own.replaceAll('\n', ' ↵ ')).map(
+            (part, index) => {
+              if (part.type === 'equal') return <span key={index}>{part.text}</span>
+              const Tag = part.type === 'insert' ? 'ins' : 'del'
+              return (
+                <Tag
+                  key={index}
+                  className={part.type === 'insert' ? 'bg-emerald-500/20' : 'bg-red-500/20'}
+                >
+                  <span className="sr-only">
+                    {part.type === 'insert' ? 'Inserted ' : 'Deleted '}
+                    {part.text.replaceAll('↵', 'line break')}
+                  </span>
+                  <span aria-hidden>{part.text}</span>
+                </Tag>
+              )
+            }
+          )}
+        </p>
         <div className="grid gap-3 sm:grid-cols-2">
           <Label className="grid gap-1 text-xs text-muted-foreground">
             From {CHANNEL_META[primary].label}

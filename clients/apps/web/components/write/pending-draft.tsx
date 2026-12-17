@@ -4,6 +4,16 @@ import * as React from 'react'
 import dynamic from 'next/dynamic'
 import { usePathname, useRouter } from 'next/navigation'
 import { trackFunnelEvent } from '@/lib/analytics'
+import { toast } from 'sonner'
+import { z } from 'zod'
+import { settingsRequest } from '@/lib/settings/client'
+import { useHydratedSession } from '@/lib/auth/client'
+import { blankDraftContext } from '@/lib/write/composing-session'
+import { socialSetListSchema } from '@/lib/api/contracts/social-sets'
+import { channelForPlatform, draftPlainText } from '@/lib/content-drafts/serialize'
+import { Disclosure, DisclosureContent, DisclosureTrigger } from '@/components/ui/disclosure'
+import { Checkbox } from '@/components/ui/checkbox'
+import { Label } from '@/components/ui/label'
 import { draftsApi } from '@/lib/content-drafts/client'
 import { draftAssetNode } from '@/lib/platform/asset-handoff'
 import type { DraftChannel } from '@/lib/write/document'
@@ -51,6 +61,11 @@ type PendingDraft = {
   channel?: DraftChannel
   /** The accounts the post will publish to; unset when the brand's defaults decide. */
   destinations?: readonly Destination[]
+  choices?: readonly Destination[]
+  profile?: string
+  profileId?: string
+  recoveryKey?: string
+  recoveryError?: boolean
   /** The page it was opened on: leaving it with nothing written drops the post. */
   openedAt?: string
 }
@@ -71,6 +86,10 @@ const subscribe = (listener: () => void) => {
 }
 /** What the post is written for, carried into a value that replaces the current one. */
 const shown = () => ({
+  profile: pending?.profile,
+  profileId: pending?.profileId,
+  choices: pending?.choices,
+  recoveryKey: pending?.recoveryKey,
   channel: pending?.channel,
   destinations: pending?.destinations,
   openedAt: pending?.openedAt,
@@ -89,6 +108,23 @@ const subscribeHosts = (listener: () => void) => {
   }
 }
 function update(value: PendingDraft | null) {
+  // A multi-paragraph paste can wait for a split decision across reloads.
+  const key = value?.recoveryKey ?? pending?.recoveryKey
+  if (key && (value?.pieces || pending?.pieces || value?.id || !value)) {
+    try {
+      if (value?.pieces)
+        sessionStorage.setItem(
+          key,
+          JSON.stringify({
+            text: value.text,
+            ids: value.destinations?.map((account) => account.id) ?? [],
+          })
+        )
+      else if (!value || value.id) sessionStorage.removeItem(key)
+    } catch {
+      if (value) value.recoveryError = true
+    }
+  }
   pending = value
   listeners.forEach((listener) => listener())
 }
@@ -119,12 +155,20 @@ export function startBlankDraft(
    * What the post is written for before it exists: the platform its text is
    * counted for, and the accounts it will publish to, shown above the text.
    */
-  context: { accounts?: readonly Destination[]; channel: DraftChannel } = { channel: 'x' }
+  context: {
+    accounts?: readonly Destination[]
+    choices?: readonly Destination[]
+    profile?: string
+    channel: DraftChannel
+  } = { channel: 'x' }
 ) {
   if (pending) return
   // Kept in the store's value, not beside it, so what is shown always follows it.
   caret = 0
   update({
+    profileId: input?.socialSetId,
+    profile: context.profile,
+    choices: context.choices ?? context.accounts,
     channel: context.channel,
     destinations: context.accounts,
     openedAt: window.location.pathname,
@@ -155,16 +199,27 @@ function prepareCreation(
     pieceKeys.set(at, fresh)
     return fresh
   }
+  const audience = () =>
+    pending?.destinations
+      ? {
+          channelConnectionIds: pending.destinations.map((account) => account.id),
+          primaryPlatform: pending.channel,
+        }
+      : {}
   // Several posts from one paste: each piece becomes its own draft, sharing a
   // series title, and the library opens its series scheduler on all of them.
   resolvePaste = async (choice, seriesName) => {
     const pieces = pending?.pieces ?? []
-    if (choice === 'one') {
-      update({ ...(pending ?? { text: '' }), pieces: undefined, waiting: false })
+    if (choice === 'one' && pending) {
+      const body = importedBody([pending.text])
+      request = { ...request, body, plainText: draftPlainText(body) }
+      update({ ...pending, text: '', pieces: undefined, waiting: false })
       return retry?.()
     }
+    if (!pending) return
     if (choice === 'thread') {
-      request = { ...request, body: importedBody(pieces) }
+      const body = importedBody(pieces)
+      request = { ...request, body, plainText: draftPlainText(body) }
       // The draft already holds the pasted text as posts; leaving it buffered
       // too would type the whole block into the editor again.
       update({ ...(pending ?? { text: '' }), pieces: undefined, text: '', waiting: false })
@@ -177,6 +232,7 @@ function prepareCreation(
       for (const [index, piece] of pieces.entries()) {
         const draft = await draftsApi.create({
           ...request,
+          ...audience(),
           body: importedBody([piece]),
           requestKey: keyForPiece(index, piece),
           title: seriesTitle(seriesName, index, pieces.length),
@@ -218,7 +274,7 @@ function prepareCreation(
     if (pending) update({ ...pending, error: undefined })
     try {
       await beforeLeave?.()
-      const draft = await draftsApi.create(request)
+      const draft = await draftsApi.create({ ...request, ...audience() })
       trackFunnelEvent('draft_created', { source: 'new_menu' })
       update({ ...shown(), id: draft.id, text: pending?.text ?? '' })
       navigate(draft.id)
@@ -261,13 +317,48 @@ export function startPostWithAssets(
 export function useNewPost(onStart?: () => void): () => void {
   const router = useRouter()
   const pathname = usePathname()
+  const opening = React.useRef<AbortController | null>(null)
+  React.useEffect(() => () => opening.current?.abort(), [pathname])
   return () => {
-    onStart?.()
+    opening.current?.abort()
+    const controller = new AbortController()
+    opening.current = controller
     void prepareWorkspaceSwitch().then(
-      () =>
-        startBlankDraft({}, (id) =>
-          router.push(platformHref(pathname, `/publish/${encodeURIComponent(id)}`))
-        ),
+      async () => {
+        try {
+          // WorkspaceTabGuard binds this same-origin request to the workspace on screen.
+          const list = await settingsRequest('/api/v1/social-sets', socialSetListSchema, {
+            signal: controller.signal,
+          })
+          if (controller.signal.aborted) return
+          const profile = list.items.find((item) => item.visibility === 'WORKSPACE')
+          // Go creates the first shared profile lazily on draft creation.
+          // Keep that first draft explicitly untargeted, even if accounts are added meanwhile.
+          const accounts = (profile?.accounts ?? []).flatMap((item) => {
+            const channel = channelForPlatform(item.platform)
+            return channel ? [{ ...item, channel }] : []
+          })
+          const next = blankDraftContext(profile ? { ...profile, accounts } : null)
+          // Closing the mobile menu can unmount this hook and cancel its scoped request.
+          onStart?.()
+          startBlankDraft(
+            { socialSetId: profile?.id },
+            (id) => router.push(platformHref(pathname, `/publish/${encodeURIComponent(id)}`)),
+            undefined,
+            {
+              accounts: next.accounts,
+              choices: accounts,
+              profile: profile?.name ?? 'New workspace profile',
+              channel: next.primaryPlatform,
+            }
+          )
+        } catch (error) {
+          if (!controller.signal.aborted)
+            toast.error(
+              error instanceof Error ? error.message : 'Could not load publishing accounts.'
+            )
+        }
+      },
       () => {}
     )
   }
@@ -280,6 +371,11 @@ export function useBlankDraft(): boolean {
     () => pending !== null,
     () => false
   )
+}
+
+/** The quick compose audience is an explicit choice for this draft. */
+export function hasPendingAudience(id: string): boolean {
+  return pending?.id === id && pending.destinations !== undefined
 }
 
 /** Deliver buffered typing once, after the shared document has initialized. */
@@ -344,6 +440,38 @@ export function PendingDraftInput({ variant = 'page' }: { variant?: 'editor' | '
   const box = React.useRef<HTMLElement>(null)
   const field = React.useRef<HTMLTextAreaElement>(null)
   const shown = Boolean(value) && (variant === 'write' || !hosted)
+  const { data: session } = useHydratedSession()
+  const userId = session?.user.id
+  const workspaceId = session?.session.activeOrganizationId
+  React.useLayoutEffect(() => {
+    if (!shown || !pending?.waiting || pending.recoveryKey || !userId || !workspaceId) return
+    const key = `shots.pending-paste.${workspaceId}.${userId}.${pending.profileId ?? 'default'}`
+    try {
+      const raw = sessionStorage.getItem(key)
+      if (raw && !pending.text) {
+        const recovered = z
+          .object({ text: z.string(), ids: z.array(z.string()) })
+          .parse(JSON.parse(raw))
+        const destinations = recovered.ids.flatMap(
+          (id) =>
+            pending?.choices?.filter((item) => item.id === id && item.health === 'connected') ?? []
+        )
+        caret = recovered.text.length
+        update({
+          ...pending,
+          recoveryKey: key,
+          text: recovered.text,
+          pieces: pastePieces(recovered.text),
+          destinations,
+          channel: destinations[0]?.channel ?? pending.channel,
+        })
+        return
+      }
+      update({ ...pending, recoveryKey: key })
+    } catch {
+      update({ ...pending, recoveryError: true })
+    }
+  }, [shown, userId, workspaceId])
   const [picking, setPicking] = React.useState(false)
   const [splitting, setSplitting] = React.useState(false)
   const cancel = React.useCallback(() => {
@@ -405,8 +533,15 @@ export function PendingDraftInput({ variant = 'page' }: { variant?: 'editor' | '
   if (!value || !shown) return null
   const channel = value.channel ?? 'x'
   const length = platformCaptionLength(channel, value.text)
-  const limit = CAPABILITIES[channel].captionLimit
   const author = value.destinations?.find((account) => account.channel === channel)
+  const limit = author?.xCaptionLimit ?? CAPABILITIES[channel].captionLimit
+  const selected = value.destinations ?? []
+  const accountType = (item: Destination) =>
+    item.platform === 'linkedin-page' || item.channel === 'facebook'
+      ? 'Company page'
+      : item.channel === 'linkedin'
+        ? 'Personal profile'
+        : 'Profile'
   return (
     <section
       aria-label="New post"
@@ -434,13 +569,34 @@ export function PendingDraftInput({ variant = 'page' }: { variant?: 'editor' | '
           )}
           role="status"
         >
-          {value.error ?? (value.waiting ? 'Not saved yet' : 'Saving…')}
+          {value.error ??
+            (value.pieces
+              ? value.recoveryError || !value.recoveryKey
+                ? 'Unsaved paste'
+                : 'Paste kept in this tab'
+              : value.waiting
+                ? 'Not saved yet'
+                : 'Saving…')}
         </span>
         <div className="ml-auto flex min-h-8 basis-full items-center justify-end gap-1">
           {value.waiting ? (
-            <Button onClick={cancel} size="sm" title="Discard (Esc)" variant="ghost">
-              Discard
-            </Button>
+            <>
+              <Button onClick={cancel} size="sm" variant="ghost">
+                {value.text ? 'Discard' : 'Close'}
+              </Button>
+              <Button
+                size="sm"
+                data-testid={value.pieces ? 'paste-keep-one' : undefined}
+                onClick={() => {
+                  if (!pending?.waiting) return
+                  if (pending.pieces) return void resolvePaste?.('one', '')
+                  update({ ...pending, waiting: false, pieces: undefined })
+                  void retry?.()
+                }}
+              >
+                {value.pieces ? 'Keep as one post' : 'Continue to editor'}
+              </Button>
+            </>
           ) : null}
         </div>
       </header>
@@ -451,40 +607,58 @@ export function PendingDraftInput({ variant = 'page' }: { variant?: 'editor' | '
         data-testid="destination-summary"
         role="group"
       >
-        {value.destinations?.length ? (
-          value.destinations.map((account) => (
-            <span
-              className={cn(
-                'flex h-8 items-center gap-2 rounded-md border px-3 text-ui',
-                account.channel === channel
-                  ? 'border-input bg-foreground/[0.08] text-foreground'
-                  : 'border-border text-muted-foreground'
-              )}
+        <strong className="w-full text-sm">
+          {value.profile ?? 'Publishing profile'} · {selected.length} selected
+          {selected.some((item) => accountType(item) === 'Company page') &&
+          selected.some((item) => accountType(item) !== 'Company page')
+            ? ' · Profiles and company pages'
+            : ''}
+        </strong>
+        {value.choices?.map((account) => {
+          const checked = selected.some((item) => item.id === account.id)
+          const unavailable = account.health && account.health !== 'connected'
+          return (
+            <Label
               key={account.id}
+              className="flex items-center gap-2 rounded-md border px-2 py-2 text-xs"
             >
+              <Checkbox
+                checked={checked}
+                disabled={!value.waiting || Boolean(unavailable)}
+                onCheckedChange={(on) => {
+                  if (!pending?.waiting) return
+                  const next = selected.filter((item) => item.channel !== account.channel)
+                  if (on === true) next.push(account)
+                  update({
+                    ...pending,
+                    destinations: next,
+                    channel:
+                      next.find((item) => item.channel === channel)?.channel ??
+                      next[0]?.channel ??
+                      channel,
+                  })
+                }}
+              />
               <ChannelIcon channel={account.channel} />
-              {CHANNEL_META[account.channel].label}
-              <span className="text-label text-muted-foreground">
-                {account.handle ? `@${account.handle.replace(/^@/, '')}` : null}
-                {account.channel === channel ? ' · Main' : null}
-              </span>
-            </span>
-          ))
-        ) : (
-          <span className="text-label text-muted-foreground">
-            Goes to your profile’s default accounts
-          </span>
-        )}
+              {CHANNEL_META[account.channel].label} · {accountType(account)} · {account.displayName}
+              {account.handle ? ` @${account.handle.replace(/^@/, '')}` : null}
+              {unavailable
+                ? ' · Reconnect'
+                : checked && account.channel === channel
+                  ? ' · Main'
+                  : ''}
+            </Label>
+          )
+        })}
       </div>
-      {author ? (
+      {value.waiting ? (
         <p className="px-4 text-label text-muted-foreground">
-          {author.displayName ?? CHANNEL_META[channel].label}
-          {author.handle ? ` · @${author.handle.replace(/^@/, '')}` : ''} · saved as a draft when
-          you start writing
+          Start typing to open the editor and save automatically. A multi-paragraph paste stays here
+          until you choose.
         </p>
       ) : null}
       {/* Where the composer keeps its account controls; the post starts below, as it does there. */}
-      <div className="relative pt-20 pb-10">
+      <div className="relative pt-5 pb-10 sm:pt-10">
         <div className={POST_COLUMN}>
           <PostAuthor
             avatarUrl={author?.avatarUrl}
@@ -514,11 +688,14 @@ export function PendingDraftInput({ variant = 'page' }: { variant?: 'editor' | '
             // the choice and the box goes back to making a single post.
             if (pending.pieces) {
               const pieces = pastePieces(event.target.value)
-              return update({
+              const makeOne = pieces.length < 2 && Boolean(event.target.value.trim())
+              update({
                 ...pending,
-                pieces: pieces.length > 1 ? pieces : undefined,
+                pieces: pieces.length ? pieces : undefined,
                 text: event.target.value,
               })
+              if (makeOne) void resolvePaste?.('one', '')
+              return
             }
             const makeIt = pending.waiting && event.target.value.trim()
             update({ ...pending, text: event.target.value, waiting: makeIt ? false : pending.waiting })
@@ -570,20 +747,22 @@ export function PendingDraftInput({ variant = 'page' }: { variant?: 'editor' | '
             </div>
           ) : null}
           {value.pieces ? (
-            <PasteSplit
-              busy={splitting}
-              channel={channel}
-              onChoose={(choice, seriesName) => {
-                setSplitting(true)
-                void resolvePaste?.(choice, seriesName).finally(() => setSplitting(false))
-              }}
-              pieces={value.pieces}
-            />
-          ) : null}
-          {value.pieces ? (
-            <Button className="w-fit" onClick={cancel} variant="ghost">
-              Discard
-            </Button>
+            <Disclosure defaultOpen={Boolean(value.error)}>
+              <DisclosureTrigger className="text-sm underline">
+                Split into posts or a thread…
+              </DisclosureTrigger>
+              <DisclosureContent>
+                <PasteSplit
+                  busy={splitting}
+                  channel={channel}
+                  onChoose={(choice, seriesName) => {
+                    setSplitting(true)
+                    void resolvePaste?.(choice, seriesName).finally(() => setSplitting(false))
+                  }}
+                  pieces={value.pieces}
+                />
+              </DisclosureContent>
+            </Disclosure>
           ) : null}
           {picking ? (
             <LibraryAssetPicker

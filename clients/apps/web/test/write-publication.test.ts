@@ -17,6 +17,7 @@ import {
 } from '@/lib/write/document'
 import {
   preparePublication,
+  publicationGuidance,
   buildPublication,
   type PublicationAccount,
   type PublicationDraft,
@@ -840,6 +841,8 @@ test('a platform chip names its options in words, and option problems open the o
   assert.ok(missing.problems.some((problem) => problem.includes('Confirm consent')))
   assert.ok(missing.optionProblems.every((problem) => missing.problems.includes(problem)))
   assert.ok(missing.optionProblems.some((problem) => problem.includes('Confirm consent')))
+  assert.deepEqual(publicationGuidance('tiktok', missing), missing.accountProblems)
+  assert.ok(missing.accountProblems.length > 0)
   // A text problem is not an options problem.
   const long = buildPublication(draft({ body: [p('x'.repeat(300))] }), {
     channel: 'x',
@@ -884,6 +887,10 @@ test('a TikTok app draft needs none of the settings TikTok asks for in the app',
   )
   assert.deepEqual(sent.optionProblems, [])
   assert.deepEqual(sent.target.options?.tiktok, tiktok)
+  const captionOnly = buildPublication(draft({ body: [p('A caption')] }), account)
+  const guidance = publicationGuidance('tiktok', captionOnly)
+  assert.ok(guidance.some((problem) => /video/i.test(problem)))
+  assert.ok(!guidance.some((problem) => /consent/i.test(problem)))
   // The account's permissions still decide whether the video fits.
   const unread = buildPublication(
     draft({
@@ -904,6 +911,21 @@ test('a TikTok app draft needs none of the settings TikTok asks for in the app',
     account
   )
   assert.ok(appWithCover.optionProblems.some((problem) => /cover/i.test(problem)))
+})
+
+test('a save finishing after review cannot replace the confirmed version', async () => {
+  const versionRef = { current: 4 }
+  await assert.rejects(
+    preparePublication({
+      versionRef,
+      draft: { version: 4 },
+      flush: async () => {
+        versionRef.current = 5
+      },
+      renderBlocks: async () => [],
+    }),
+    /changed since review/
+  )
 })
 
 test('rendered media stays bound to the flushed version for scheduling and publishing', async () => {

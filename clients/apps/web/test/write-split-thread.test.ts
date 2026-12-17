@@ -85,3 +85,13 @@ test('TF-050: emoji search uses the same names and aliases as the rich editor', 
   assert.ok(searchEmoji('  ROCKET ').some((emoji) => emoji.native === '🚀'))
   assert.deepEqual(searchEmoji('no-such-emoji-xyz'), [])
 })
+
+test('a split keeps a trailing fragment with its preceding word without losing spaces', () => {
+  const text = 'one '.repeat(68) + 'launch An'
+  const body = splitThread([postBreak(), p(text)], 'x', 280)
+  assert.equal(leaves(body), text)
+  const posts = serializeDraft(body, 'x').posts
+  assert.equal(posts.length, 2)
+  assert.equal(posts[1].caption, 'launch An')
+  assert.ok(posts.every((post) => post.length <= 280))
+})

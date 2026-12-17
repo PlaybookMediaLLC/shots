@@ -108,14 +108,6 @@ export function PasteSplit({
         >
           Make a thread
         </Button>
-        <Button
-          data-testid="paste-keep-one"
-          disabled={busy}
-          onClick={() => onChoose('one', name.trim())}
-          variant="ghost"
-        >
-          Keep as one
-        </Button>
       </div>
     </section>
   )

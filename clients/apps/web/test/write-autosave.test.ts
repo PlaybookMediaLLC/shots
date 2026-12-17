@@ -35,6 +35,7 @@ const draft = {
   version: 1,
   collabGeneration: 1,
   title: 'Original',
+  plainText: '',
   body: [],
   article: null,
   target: null,
@@ -121,7 +122,9 @@ test('flush sees synchronous updates and serializes concurrent saves until the l
     })
   })
   assert.equal(save.mock.callCount(), 1)
-  await act(async () => first.resolve({ ...draft, version: 2 }))
+  await act(async () =>
+    first.resolve({ ...draft, ...save.mock.calls[0].arguments[1], version: 2 } as DraftWire)
+  )
   assert.equal(save.mock.callCount(), 2)
   assert.equal(save.mock.calls[1].arguments[1].baseVersion, 2)
   assert.equal(save.mock.calls[1].arguments[1].plainText, 'Latest')
@@ -129,7 +132,7 @@ test('flush sees synchronous updates and serializes concurrent saves until the l
   assert.equal(complete, false)
   assert.notEqual(editor.state.saveState, 'saved')
   await act(async () => {
-    second.resolve({ ...draft, version: 3 })
+    second.resolve({ ...draft, ...save.mock.calls[1].arguments[1], version: 3 } as DraftWire)
     await Promise.all([flush, otherFlush])
   })
   assert.equal(editor.state.saveState, 'saved')
@@ -151,7 +154,9 @@ test('a failed flush blocks follow-up actions and retries the same document', as
     await assert.rejects(editor.state.flush(), /could not be saved/)
   })
   assert.equal(editor.state.saveState, 'error')
-  save.mock.mockImplementation(async () => ({ ...draft, version: 2 }))
+  save.mock.mockImplementation(
+    async (_id: string, input: DraftSave) => ({ ...draft, ...input, version: 2 }) as DraftWire
+  )
   await act(async () => editor.state.flush())
   assert.equal(save.mock.calls[1].arguments[1].plainText, 'Keep this text')
   assert.equal(editor.state.saveState, 'saved')
@@ -175,7 +180,9 @@ test('a failed conflict reload keeps the unsaved document available for retry', 
     await assert.rejects(editor.state.flush(), /could not be saved/)
   })
   assert.equal(editor.state.saveState, 'error')
-  save.mock.mockImplementation(async () => ({ ...draft, version: 2 }))
+  save.mock.mockImplementation(
+    async (_id: string, input: DraftSave) => ({ ...draft, ...input, version: 2 }) as DraftWire
+  )
   await act(async () => editor.state.flush())
   assert.equal(save.mock.calls[1].arguments[1].plainText, 'Keep edits after conflict')
   await editor.unmount()
@@ -218,7 +225,9 @@ test('repeated failures back off three times, then leave a manual retry availabl
   await act(async () => t.mock.timers.tick(8000))
   assert.equal(save.mock.callCount(), 4)
   assert.equal(editor.state.saveState, 'error')
-  save.mock.mockImplementation(async () => ({ ...draft, version: 2 }))
+  save.mock.mockImplementation(
+    async (_id: string, input: DraftSave) => ({ ...draft, ...input, version: 2 }) as DraftWire
+  )
   await act(async () => editor.state.flush())
   assert.equal(editor.state.saveState, 'saved')
   await editor.unmount()
@@ -236,7 +245,9 @@ test('failed edits survive unmount and reopening the draft', async (t) => {
   const reopened = await mount()
   assert.equal(reopened.state.document.title, 'Recover me')
   assert.deepEqual(reopened.state.document.value, paragraph('Kept locally'))
-  save.mock.mockImplementation(async () => ({ ...draft, version: 2 }))
+  save.mock.mockImplementation(
+    async (_id: string, input: DraftSave) => ({ ...draft, ...input, version: 2 }) as DraftWire
+  )
   await act(async () => reopened.state.flush())
   await reopened.unmount()
 })
@@ -285,7 +296,9 @@ test('a save conflict shows the newer version and keeps the local edit to restor
   assert.deepEqual(editor.state.conflict?.value, paragraph('My text'))
   assert.equal(editor.state.saveState, 'conflict')
 
-  save.mock.mockImplementation(async () => ({ ...theirs, version: 6 }))
+  save.mock.mockImplementation(
+    async (_id: string, input: DraftSave) => ({ ...theirs, ...input, version: 6 }) as DraftWire
+  )
   await act(async () => editor.state.restoreConflict())
   assert.equal(editor.state.conflict, null)
   assert.deepEqual(editor.state.document.value, paragraph('My text'))
@@ -676,5 +689,55 @@ test('bumpEditorKey increments editorKey so manual version undo remounts DraftEd
   const before = editor.state.editorKey
   await act(async () => editor.state.bumpEditorKey())
   assert.equal(editor.state.editorKey, before + 1)
+  await editor.unmount()
+})
+
+test('a stale acknowledgement cannot mark replacement text saved', async (t) => {
+  let stale = true
+  t.mock.method(draftsApi, 'save', async (_id: string, input: DraftSave) => ({
+    ...draft,
+    ...input,
+    version: 2,
+    plainText: stale ? 'Original' : input.plainText,
+  }))
+  const editor = await mount()
+  await act(async () => {
+    editor.state.update({ value: paragraph('Replacement 🚀') })
+    await assert.rejects(editor.state.flush(), /could not be saved/)
+  })
+  assert.equal(editor.state.saveState, 'error')
+  assert.deepEqual(editor.state.document.value, paragraph('Replacement 🚀'))
+  stale = false
+  await act(async () => editor.state.flush())
+  assert.equal(editor.state.saveState, 'saved')
+  await editor.unmount()
+})
+
+test('a successful response must acknowledge the saved body, revision and audience', async (t) => {
+  const altered = [
+    { body: paragraph('Earlier text') },
+    { version: 1 },
+    { channelConnectionIds: ['other'] },
+  ]
+  t.mock.method(draftsApi, 'save', async (_id: string, input: DraftSave) => ({
+    ...draft,
+    ...input,
+    version: 2,
+    ...altered.shift(),
+  }))
+  const editor = await mount()
+  await act(async () => {
+    editor.state.update({ value: paragraph('Edited copy'), channelConnectionIds: ['selected'] })
+  })
+  for (let attempt = 0; attempt < 3; attempt++) {
+    await act(async () => {
+      await assert.rejects(editor.state.flush(), /could not be saved/)
+    })
+    assert.equal(editor.state.saveState, 'error')
+    assert.equal(editor.state.versionRef.current, 1)
+    assert.deepEqual(editor.state.document.channelConnectionIds, ['selected'])
+  }
+  await act(async () => editor.state.flush())
+  assert.equal(editor.state.saveState, 'saved')
   await editor.unmount()
 })

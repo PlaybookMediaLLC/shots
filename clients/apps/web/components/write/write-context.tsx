@@ -550,7 +550,12 @@ export function useNewDraft(): () => void {
       },
       (id) => router.push(draftHref(id, data.activeSet?.id)),
       beforeLeaveRef.current ?? undefined,
-      { accounts: context.accounts, channel: context.primaryPlatform }
+      {
+        accounts: context.accounts,
+        choices: data.activeSet?.accounts,
+        profile: data.activeSet?.name,
+        channel: context.primaryPlatform,
+      }
     )
   }
 }

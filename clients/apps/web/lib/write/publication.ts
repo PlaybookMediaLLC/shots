@@ -595,14 +595,29 @@ export function buildPublication(
   }
 }
 
+/** Show the next actionable checks without dropping any errors from the publishing contract. */
+export function publicationGuidance(channel: DraftChannel, publication: Publication): string[] {
+  if (publication.accountProblems.length) return publication.accountProblems
+  if (channel === 'tiktok' && !publication.serialized.posts.some((post) => post.videos))
+    return publication.problems.filter((problem) => !publication.optionProblems.includes(problem))
+  return publication.problems
+}
+
 /** Keep rendered assets bound to the saved document used by schedule and Publish now. */
 export async function preparePublication(context: {
+  draft?: { version: number }
+  saveState?: string
   flush: () => Promise<void>
   versionRef: { current: number }
   renderBlocks: () => Promise<BlockImages>
 }): Promise<{ version: number; blockImages: BlockImages }> {
   await context.flush()
   const version = context.versionRef.current
+  if (
+    (context.draft && context.draft.version !== version) ||
+    (context.saveState && context.saveState !== 'saved')
+  )
+    throw new Error('The draft changed since review. Check the latest version before continuing.')
   const blockImages = await context.renderBlocks()
   // Flush again to detect edits still waiting for autosave, including live body changes.
   await context.flush()

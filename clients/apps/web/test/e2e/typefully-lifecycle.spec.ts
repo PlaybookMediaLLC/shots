@@ -78,7 +78,7 @@ test(
     await page.getByRole('button', { name: 'See the review anyway' }).click()
     await expect(page.getByTestId('publish-review')).toContainText('Ask for review first')
     await expect(
-      page.getByTestId('publish-review').getByRole('button', { name: 'Publish now', exact: true })
+      page.getByTestId('publish-review').getByRole('button', { name: /^Publish to \d+ accounts?$/ })
     ).toBeDisabled()
     await page.keyboard.press('Escape')
     await page.getByRole('button', { name: 'Review', exact: true }).click()

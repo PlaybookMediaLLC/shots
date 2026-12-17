@@ -253,14 +253,14 @@ function AddMedia({
         ) : null}
         {offered.map((asset) => (
           <Button
-            aria-label={`Attach ${asset.fileName || 'recent media'}`}
+            aria-label={`Attach ${asset.fileName || 'recent media'} · ${asset.id.slice(-8)}`}
             className="size-12 overflow-hidden rounded-md border border-border disabled:opacity-60"
             disabled={attaching !== null}
             key={asset.id}
             onClick={() => void attach(asset)}
             onMouseDown={(event) => event.preventDefault()}
             size={null}
-            title={asset.fileName || undefined}
+            title={`${asset.fileName || 'Media'} · ${asset.id.slice(-8)}`}
             type="button"
             variant="custom"
           >
