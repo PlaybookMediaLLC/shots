@@ -73,6 +73,7 @@ import type { navigationLayoutSchema } from '@/lib/api/contracts/settings-platfo
 import type { z } from 'zod'
 import { surface } from './shell-config'
 import { Button } from '@/components/ui/button'
+import { FeedbackButton } from './FeedbackButton'
 import { NavRow, type NavIcon } from './NavRow'
 import { ProductTourMenu } from './ProductTour'
 import { SidebarLink } from './SidebarLink'
@@ -460,6 +461,7 @@ function DualRailUtilityBar({
         <SearchButton />
         <NotificationCenter initialIdentity={notificationIdentity} side="right" />
         {inSettings || inFounderHub ? null : <ProductTourMenu align="start" />}
+        <FeedbackButton />
       </div>
 
       <div className="mt-auto flex shrink-0 flex-col items-center gap-1.5">
@@ -863,6 +865,7 @@ function SidebarFooter({
         )}
         {/* The settings sidebar lists its own sections, not the places the tours show. */}
         {settings ? null : <ProductTourMenu />}
+        <FeedbackButton />
         <ThemeToggle />
         {navigation && onToggleNavigation ? (
           <NavigationToggleButton
