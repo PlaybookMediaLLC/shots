@@ -13,6 +13,7 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/publishing"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/socialapi"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/socialidentity"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/tenantctx"
 )
 
 const blueState = "disposable_bluesky_attempt_state_0123456789"
@@ -45,6 +46,15 @@ type blueStore struct {
 	*fakeStore
 	finishedActor publishing.Actor
 	expectedID    string
+}
+
+func (s *blueStore) OAuthStart(ctx context.Context, actor publishing.Actor, session, state, provider string, integrationID *string) (*ent.SocialOAuthStart, error) {
+	viewer, _ := tenantctx.FromContext(ctx)
+	tenant, ok := viewer.Tenant()
+	if !ok || tenant.OrganizationID != actor.Organization || tenant.UserID != actor.UserID || tenant.SessionID != session {
+		return nil, publishing.ErrForbidden
+	}
+	return s.fakeStore.OAuthStart(ctx, actor, session, state, provider, integrationID)
 }
 
 func (s *blueStore) PrepareOAuth(ctx context.Context, actor publishing.Actor, session, provider string, opts publishing.OAuthStartOptions) (string, error) {
@@ -145,7 +155,11 @@ func TestBlueskyOAuthBoundSessionAndReplay(t *testing.T) {
 	call := func(path, session, body string) *httptest.ResponseRecorder {
 		r := httptest.NewRequest(http.MethodPost, "/v1/social-connections/bluesky/"+path, strings.NewReader(body))
 		r.Header.Set("Authorization", "Bearer secret")
-		r.Header.Set("X-Organization-ID", "switched-workspace")
+		if path == "begin" {
+			r.Header.Set("X-Organization-ID", "org-1")
+		} else if verifier.exchangeCalls > 0 {
+			r.Header.Set("X-Organization-ID", "switched-workspace")
+		}
 		r.Header.Set("X-User-ID", "user-1")
 		r.Header.Set("X-Session-ID", session)
 		w := httptest.NewRecorder()

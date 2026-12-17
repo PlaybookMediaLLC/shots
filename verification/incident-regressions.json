@@ -610,6 +610,16 @@
       "regressionTests": [
         "server/internal/product/release_automation_workflows_integration_test.go"
       ]
+    },
+    {
+      "id": "REG-47",
+      "title": "Bluesky callbacks retained the browser workspace",
+      "discoveredDate": "2026-12-17",
+      "rootCause": "After a session-bound lookup the callback changed the actor but kept the previous workspace in the Ent viewer. A blank or changed workspace rejected valid callbacks.",
+      "systemicFix": "Rebuild the tenant viewer from the original organization after checking the signed-in session and its membership. Exercise both entry points and a replay after a workspace switch.",
+      "goldenPaths": ["GP-08"],
+      "invariants": ["INV-01", "INV-02"],
+      "regressionTests": ["server/internal/httpapi/bluesky_test.go"]
     }
   ]
 }

@@ -9,6 +9,7 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/socialoauthstart"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/socialapi"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/socialidentity"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/tenantctx"
 )
 
 type blueskyConnector interface {
@@ -112,6 +113,7 @@ func (s *Server) connectBluesky(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	actor.Organization = original.OrganizationID
+	r = r.WithContext(tenantctx.WithTenantViewer(r.Context(), actor.TenantViewer(session)))
 	start, err := s.store.OAuthStart(r.Context(), actor, session, input.State, "bluesky", nil)
 	if err != nil {
 		writeOAuthStoreError(w, err)
