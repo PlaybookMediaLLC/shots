@@ -11,6 +11,7 @@ import { LinkSimpleIcon } from '@phosphor-icons/react/dist/ssr/LinkSimple'
 import { MagicWandIcon } from '@phosphor-icons/react/dist/ssr/MagicWand'
 import { SparkleIcon } from '@phosphor-icons/react/dist/ssr/Sparkle'
 import { WarningCircleIcon } from '@phosphor-icons/react/dist/ssr/WarningCircle'
+import { OpenEditorTools } from './tool-session'
 import { Group } from '@/components/platform-ui'
 import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
@@ -161,6 +162,8 @@ export const CoachAndGrowthBar = React.memo(function CoachAndGrowthBar({
     [channel, firstPost, hasAutoPlug, hasMedia, hasPoll, posts, prohibited]
   )
 
+  const tools = React.useContext(OpenEditorTools)
+  const [dismissed, setDismissed] = React.useState<string[]>([])
   const warnings = report.findings.filter((f) => f.severity === 'warn')
   const tips = report.findings.filter((f) => f.severity === 'tip')
 
@@ -369,11 +372,7 @@ export const CoachAndGrowthBar = React.memo(function CoachAndGrowthBar({
         : 'border-emerald-500/35 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300'
 
   const scoreBarColor =
-    warnings.length > 0
-      ? 'bg-amber-500'
-      : tips.length > 0
-        ? 'bg-sky-500'
-        : 'bg-emerald-500'
+    warnings.length > 0 ? 'bg-amber-500' : tips.length > 0 ? 'bg-sky-500' : 'bg-emerald-500'
 
   return (
     <div className={cn('mb-4', POST_COLUMN)}>
@@ -494,7 +493,9 @@ export const CoachAndGrowthBar = React.memo(function CoachAndGrowthBar({
             </div>
           ) : (
             <ul className="divide-y divide-[var(--divider,var(--border))] overflow-hidden rounded-lg border border-border bg-background/60">
-              {report.findings.map((finding) => (
+                {report.findings
+                  .filter((f) => !dismissed.includes(channel + f.id))
+                  .map((finding) => (
                 <li
                   className="flex flex-wrap items-center justify-between gap-2.5 px-3 py-2.5"
                   key={finding.id}
@@ -511,7 +512,10 @@ export const CoachAndGrowthBar = React.memo(function CoachAndGrowthBar({
                         className="mt-0.5 size-3.5 shrink-0 text-emerald-500"
                       />
                     ) : (
-                      <SparkleIcon aria-hidden className="mt-0.5 size-3.5 shrink-0 text-sky-500" />
+                          <SparkleIcon
+                            aria-hidden
+                            className="mt-0.5 size-3.5 shrink-0 text-sky-500"
+                          />
                     )}
                     <div className="min-w-0">
                       <p
@@ -531,6 +535,21 @@ export const CoachAndGrowthBar = React.memo(function CoachAndGrowthBar({
                       </p>
                     </div>
                   </div>
+                      {finding.severity === 'tip' ? (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          aria-label={'Dismiss ' + finding.label}
+                          onClick={() => setDismissed((d) => [...d, channel + finding.id])}
+                        >
+                          Dismiss
+                        </Button>
+                      ) : null}
+                      {tools && canEditText && finding.action === 'open-hooks' && aiEnabled ? (
+                        <Button size="sm" variant="outline" onClick={() => tools('hook')}>
+                          Try 10 openings
+                        </Button>
+                      ) : null}
                   {finding.action === 'move-link-to-reply' && onMoveLinkToReply ? (
                     <Button
                       className="h-7 px-2.5 text-xs"
@@ -652,7 +671,8 @@ export const CoachAndGrowthBar = React.memo(function CoachAndGrowthBar({
             {repurposed ? (
               <div className="grid gap-2.5">
                 <p className="text-xs text-muted-foreground">
-                  Source: <span className="font-medium text-foreground">{repurposed.sourceTitle}</span>
+                  Source:{' '}
+                  <span className="font-medium text-foreground">{repurposed.sourceTitle}</span>
                 </p>
                 {repurposed.posts.map((item, idx) => (
                   <div
@@ -731,15 +751,12 @@ export const CoachAndGrowthBar = React.memo(function CoachAndGrowthBar({
                 <p className="text-xs text-muted-foreground">Loading swipe file…</p>
               ) : swipeItems.length === 0 ? (
                 <p className="text-xs text-muted-foreground">
-                  No swipe items yet. Save your first hook or quote above, or clip one with the Shots
-                  browser clipper.
+                  No swipe items yet. Save your first hook or quote above, or clip one with the
+                  Shots browser clipper.
                 </p>
               ) : (
                 swipeItems.map((item) => (
-                  <div
-                    className="grid gap-1.5 rounded-lg border border-border p-3"
-                    key={item.id}
-                  >
+                  <div className="grid gap-1.5 rounded-lg border border-border p-3" key={item.id}>
                     <p className="whitespace-pre-wrap text-sm text-foreground">{item.content}</p>
                     <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
                       <span>

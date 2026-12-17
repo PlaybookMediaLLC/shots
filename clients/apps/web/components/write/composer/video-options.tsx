@@ -1,5 +1,6 @@
 'use client'
 
+import { OpenEditorTools } from './tool-session'
 import { SparkleIcon } from '@phosphor-icons/react/dist/ssr'
 import * as React from 'react'
 import { toast } from 'sonner'
@@ -426,6 +427,7 @@ export function VideoOptions({
   /** Without it, the thumbnail is chosen in the composer rather than here. */
   uploadFile?: UploadFile
 }) {
+  const tools = React.useContext(OpenEditorTools)
   if (channel === 'youtube') {
     const value = options.youtube ?? { title: '', privacy: '' }
     const missing = !value.title.trim()
@@ -443,7 +445,14 @@ export function VideoOptions({
         className="grid w-full divide-y divide-[var(--divider,var(--border))] text-ui text-muted-foreground [&>*]:px-4 [&>*]:py-2.5 [&_label]:text-ui-lg [&_label]:font-medium [&_label]:text-foreground"
       >
         <div className="grid gap-2">
-          <Label htmlFor="youtube-title">YouTube title</Label>
+          <div className="flex flex-wrap items-center justify-between gap-1">
+            <Label htmlFor="youtube-title">YouTube title</Label>
+            {tools && !disabled ? (
+              <Button size="sm" variant="ghost" onClick={() => tools('title')}>
+                Try titles
+              </Button>
+            ) : null}
+          </div>
           <Input
             data-option-missing={missing === 'title' || undefined}
             id="youtube-title"
