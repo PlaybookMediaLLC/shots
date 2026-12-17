@@ -630,6 +630,16 @@
       "goldenPaths": ["GP-06"],
       "invariants": ["INV-01"],
       "regressionTests": ["server/internal/graphql/selection_query_count_test.go"]
+    },
+    {
+      "id": "REG-49",
+      "title": "Campaign quotes retain their source account through upgrades",
+      "discoveredDate": "2026-12-17",
+      "rootCause": "The source backfill required a draft even for a scheduled campaign variant.",
+      "systemicFix": "Match the organization and source connection, and check the owning draft only if present. Keep historical quotes on hold until a publisher confirms them.",
+      "goldenPaths": ["GP-09"],
+      "invariants": ["INV-01", "INV-15"],
+      "regressionTests": ["server/platformmigrations/typefully_upgrade_test.go"]
     }
   ]
 }

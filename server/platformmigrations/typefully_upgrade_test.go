@@ -59,7 +59,16 @@ func TestLinkedQuoteUpgradeKeepsPendingConfirmation(t *testing.T) {
    INSERT INTO scheduled_post(id,"organizationId","channelConnectionId","contentDraftId","socialSetId",status,caption,"scheduledFor","idempotencyKey","updatedAt")
      VALUES('link-post','link-org','link-channel','link-draft','link-set','SCHEDULED','Release',now(),'link-post',now());
    INSERT INTO cross_account_quote(id,"organizationId","rootScheduledPostId","quoteSocialSetId","quoteChannelConnectionId",platform,caption,"delayMinutes")
-     VALUES('link-quote','link-org','link-post','link-set','link-channel','linkedin','Release note',30)`)
+     VALUES('link-quote','link-org','link-post','link-set','link-channel','linkedin','Release note',30);
+   INSERT INTO release(id,"organizationId",title,"benefitStatement","updatedAt") VALUES ('link-release','link-org','Launch','Available',now());
+   INSERT INTO asset(id,"organizationId","objectKey","mediaType",bytes,"updatedAt") VALUES ('link-asset','link-org','link-org/art.png','image/png',1,now());
+   INSERT INTO design(id,"organizationId",name,document,"updatedAt") VALUES ('link-design','link-org','Campaign','{}',now());
+   INSERT INTO creative_variant(id,"designId","organizationId","createdByUserId","releaseId","sourceAssetId","aspectRatio",revision,"updatedAt")
+     VALUES ('link-variant','link-design','link-org','link-user','link-release','link-asset','1:1',1,now());
+   INSERT INTO scheduled_post(id,"organizationId","channelConnectionId","variantId","socialSetId",status,caption,"scheduledFor","idempotencyKey","updatedAt")
+     VALUES('variant-post','link-org','link-channel','link-variant','link-set','SCHEDULED','Launch',now(),'variant-post',now());
+   INSERT INTO cross_account_quote(id,"organizationId","rootScheduledPostId","quoteSocialSetId","quoteChannelConnectionId",platform,caption,"delayMinutes")
+     VALUES('variant-quote','link-org','variant-post','link-set','link-channel','linkedin','Launch note',45)`)
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -71,6 +80,12 @@ func TestLinkedQuoteUpgradeKeepsPendingConfirmation(t *testing.T) {
     AND "confirmedByUserId" IS NULL AND "childScheduledPostId" IS NULL AND status='PENDING' AND caption='Release note' AND "delayMinutes"=30`).Scan(&rows)
 			if err != nil || rows != 1 {
 				t.Fatalf("pending quote lost or authorized without its author: count=%d err=%v", rows, err)
+			}
+			err = db.QueryRowContext(ctx, `SELECT count(*) FROM cross_account_quote WHERE id='variant-quote' AND "organizationId"='link-org'
+    AND "rootDraftId" IS NULL AND "rootChannelConnectionId"='link-channel' AND "rootScheduledPostId"='variant-post'
+    AND "confirmedByUserId" IS NULL AND "childScheduledPostId" IS NULL AND status='PENDING' AND caption='Launch note' AND "delayMinutes"=45`).Scan(&rows)
+			if err != nil || rows != 1 {
+				t.Fatalf("variant quote lost its source or became authorized: count=%d err=%v", rows, err)
 			}
 			if _, err = db.ExecContext(ctx, `UPDATE cross_account_quote SET "rootScheduledPostId"=NULL WHERE id='link-quote'`); err != nil {
 				t.Fatalf("cannot unschedule an unconfirmed source: %v", err)

@@ -6,14 +6,15 @@ ALTER TABLE "cross_account_quote"
   ALTER COLUMN "rootScheduledPostId" DROP NOT NULL;
 
 -- Existing scheduled links have no proof of who authorized the destination.
--- Make each link visible from the source draft, without guessing its author.
+-- Preserve the source account for campaign posts that have no draft.
 UPDATE "cross_account_quote" AS q
 SET "rootDraftId" = d.id, "rootChannelConnectionId" = c.id
 FROM "scheduled_post" AS p
-JOIN "content_draft" AS d ON d.id = p."contentDraftId" AND d."organizationId" = p."organizationId"
+LEFT JOIN "content_draft" AS d ON d.id = p."contentDraftId" AND d."organizationId" = p."organizationId"
 JOIN "channel_connection" AS c ON c.id = p."channelConnectionId" AND c."organizationId" = p."organizationId"
 WHERE q."organizationId" = p."organizationId" AND q."rootScheduledPostId" = p.id
-  AND q."rootDraftId" IS NULL;
+  AND (p."contentDraftId" IS NULL OR d.id IS NOT NULL)
+  AND q."rootDraftId" IS NULL AND q."rootChannelConnectionId" IS NULL;
 
 ALTER TABLE "cross_account_quote" ADD CONSTRAINT "crossaccountquote_parent"
   CHECK ("rootScheduledPostId" IS NOT NULL OR
