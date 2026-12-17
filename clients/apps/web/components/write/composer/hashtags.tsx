@@ -1,6 +1,8 @@
 'use client'
 
 import * as React from 'react'
+import { ComposerCommandsContext } from './commands'
+import { localTags } from '@/lib/write/editor-tools'
 import { HashIcon } from '@phosphor-icons/react/dist/ssr/Hash'
 import {
   type TriggerComboboxPluginOptions,
@@ -30,7 +32,12 @@ export const HashtagsContext = React.createContext<readonly string[]>([])
  */
 function HashtagInput(props: PlateElementProps) {
   const { editor, element } = props
-  const hashtags = React.useContext(HashtagsContext)
+  const commands = React.useContext(ComposerCommandsContext)
+  const existing = React.useContext(HashtagsContext)
+  const hashtags = React.useMemo(
+    () => localTags(editor.children.map((_, i) => editor.api.string([i])).join(' '), existing),
+    [existing, editor]
+  )
   return (
     <PlateElement
       {...props}
@@ -50,6 +57,17 @@ function HashtagInput(props: PlateElementProps) {
               {tag}
             </InlineComboboxItem>
           ))}
+          {commands?.editorTools && ['linkedin', 'tiktok'].includes(commands.channel) ? (
+            <InlineComboboxItem
+              value="Suggest hashtags"
+              onClick={() =>
+                requestAnimationFrame(() => commands.editorTools?.(commands.channel + '-hashtags'))
+              }
+            >
+              <HashIcon aria-hidden />
+              Choose several hashtags…
+            </InlineComboboxItem>
+          ) : null}
         </InlineComboboxContent>
       </InlineCombobox>
       {props.children}
