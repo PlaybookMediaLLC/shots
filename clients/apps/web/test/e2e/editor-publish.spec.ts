@@ -64,7 +64,7 @@ test(
     const errors: string[] = []
     page.on('pageerror', (error) => errors.push(error.message))
     await startWorkspace({ channels: ['x', 'linkedin'] })
-    await app.openEditor()
+    await app.open('/editor')
     const screenshot = await readFile(resolve('public/store-screenshot-create.png'))
     await page.getByLabel('Add slides', { exact: true }).setInputFiles([
       { buffer: screenshot, mimeType: 'image/png', name: 'one.png' },
@@ -72,6 +72,8 @@ test(
     ])
     await expect(page.getByRole('button', { name: 'Select slide 2', exact: true })).toBeAttached()
 
+    // Export is available once the design contains a slide.
+    await expect(page.getByRole('button', { exact: true, name: 'Export' })).toBeVisible()
     // Publish opens the composer side-sheet at once, over the design, which stays mounted but inert.
     const draftId = await publishFromEditor(page, { kind: 'All 2 slides' })
     const box = await workspaceDialog(page).boundingBox()
@@ -132,15 +134,15 @@ test(
     // draft opens in the workspace too, and closing still returns to the design.
     const schedule = await openSchedule(page)
     await schedule.getByRole('button', { name: /^Tomorrow 9:00/ }).click()
-    await expect(schedule.getByLabel('Open a new draft after scheduling')).toBeChecked()
+    await expect(schedule.getByLabel('Open a new draft after scheduling')).not.toBeChecked()
+    await schedule.getByLabel('Open a new draft after scheduling').check()
     await schedule.getByRole('button', { name: /^Confirm schedule/ }).click()
-    // The next post opens blank in place, and its first word makes the draft.
-    await expect(page.getByRole('region', { name: 'New post' })).toBeVisible()
-    await page.getByRole('textbox', { name: 'New draft text' }).click()
-    await page.keyboard.type('The next post in the run.')
     await page.waitForURL(
       (url) => /\/publish\/[^/]+$/.test(url.pathname) && !url.pathname.endsWith(draftId)
     )
+    await expect(draftEditor(page)).toBeFocused({ timeout: 60_000 })
+    await page.keyboard.type('The next post in the run.')
+    await expect(draftEditor(page)).toContainText('The next post in the run.')
     await expect(workspaceDialog(page)).toBeVisible()
     await expect.poll(async () => (await draftPosts(draftId)).length, { timeout: 30_000 }).toBe(2)
     await page.getByRole('button', { name: 'Close Publish', exact: true }).click()

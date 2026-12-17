@@ -14,13 +14,8 @@ import { cn } from '@/lib/utils'
 export type PasteChoice = 'posts' | 'thread' | 'one'
 
 /**
- * The choice offered when a paste arrives already separated into pieces:
- * several posts, one thread, or one post as pasted. Each piece shows its
- * length for the platform being written for, so a piece that cannot go out
- * as one post is visible before anything is created.
- *
- * It is the only way into writing a run of posts without building a CSV, so
- * it stays in the new-draft box rather than behind a bulk-tools page.
+ * Pasting keeps one post by default. Show boundaries and platform lengths
+ * before turning that post into a thread or a series.
  */
 export function PasteSplit({
   busy,
@@ -31,7 +26,7 @@ export function PasteSplit({
   busy: boolean
   /** The platform the lengths are counted for. */
   channel: DraftChannel
-  onChoose: (choice: PasteChoice, seriesName: string) => void
+  onChoose: (choice: Exclude<PasteChoice, 'one'>, seriesName: string) => void
   pieces: readonly string[]
 }) {
   const [name, setName] = React.useState(() => suggestedSeriesName(pieces[0] ?? ''))

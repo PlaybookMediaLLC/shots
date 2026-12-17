@@ -16,7 +16,7 @@ import { toast } from 'sonner'
 import { platformHref } from '@/lib/platform/navigation'
 import { SOCIAL_SET_COOKIE } from '@/lib/settings/appearance'
 import { blankDraftContext } from '@/lib/write/composing-session'
-import { startBlankDraft } from './pending-draft'
+import { createWritingDraft } from './pending-draft'
 import type { Shortcut } from './shortcuts'
 
 // The draft URL lives with the library helpers, so a link to a draft does not load the composer.
@@ -507,6 +507,9 @@ export function useWriteRouter() {
   return React.useMemo(
     () => ({
       ...router,
+      // Creation already awaited the leave guard. A second guard here could reject
+      // after the POST and strand the writer on the previous draft.
+      openCreatedDraft: (href: string) => router.push(platformHref(pathname, href)),
       push: (...args: Parameters<typeof router.push>) => {
         args[0] = platformHref(pathname, args[0])
         if (!beforeLeaveRef.current) return router.push(...args)
@@ -528,34 +531,22 @@ export function useWriteRouter() {
   )
 }
 
-/**
- * Start a blank post from Write. With a draft open it is Save draft & new: the
- * open draft is saved and the new one keeps its accounts. Otherwise the post
- * opens on the brand's accounts as `blankDraftContext` picks them, shown above
- * the text before anything is saved.
- */
+/** Open the full editor on the current draft's accounts or the active profile defaults. */
 export function useNewDraft(): () => void {
   const router = useWriteRouter()
   const { beforeLeaveRef, data, nextDraftRef } = useWrite()
   return () => {
     if (nextDraftRef.current) return nextDraftRef.current()
     const context = blankDraftContext(data.activeSet)
-    startBlankDraft(
+    createWritingDraft(
       {
-        channelConnectionIds: context.channelConnectionIds,
-        // With the brand's defaults the server picks the main platform, as this shows it.
-        primaryPlatform: context.channelConnectionIds ? context.primaryPlatform : undefined,
+        channelConnectionIds: context.accounts.map((account) => account.id),
+        primaryPlatform: context.primaryPlatform,
         socialSetId: data.activeSet?.id,
         tagIds: data.experiments.tags && data.query.tag ? [data.query.tag] : undefined,
       },
-      (id) => router.push(draftHref(id, data.activeSet?.id)),
-      beforeLeaveRef.current ?? undefined,
-      {
-        accounts: context.accounts,
-        choices: data.activeSet?.accounts,
-        profile: data.activeSet?.name,
-        channel: context.primaryPlatform,
-      }
+      (id) => router.openCreatedDraft(draftHref(id, data.activeSet?.id)),
+      beforeLeaveRef.current ?? undefined
     )
   }
 }

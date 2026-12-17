@@ -22,6 +22,18 @@ import { bodyPosts } from '@/lib/write/versions'
 import { splitThread } from '@/lib/write/split-thread'
 import type { DraftChannel, PlateBody, VersionOptions } from '@/lib/write/document'
 
+export function replacePostBody(editor: PlateEditor, body: PlateBody) {
+  editor.tf.withNewBatch(() =>
+    editor.tf.withoutNormalizing(() => {
+      for (let index = editor.children.length - 1; index >= 0; index--)
+        editor.tf.removeNodes({ at: [index] })
+      editor.tf.insertNodes(body as Value, { at: [0] })
+    })
+  )
+  editor.tf.select(editor.api.end([]))
+  editor.tf.focus()
+}
+
 /** Explicit, undoable thread creation using the version's persisted length preference. */
 export function ThreadTools({
   editor,
@@ -60,15 +72,7 @@ export function ThreadTools({
         return
       }
       try {
-        current.tf.withNewBatch(() =>
-          current.tf.withoutNormalizing(() => {
-            for (let index = current.children.length - 1; index >= 0; index--)
-              current.tf.removeNodes({ at: [index] })
-            current.tf.insertNodes(body as Value, { at: [0] })
-          })
-        )
-        current.tf.select(current.api.end([]))
-        current.tf.focus()
+        replacePostBody(current, body)
         onSplit?.()
         toast.success(`Thread created with ${bodyPosts(body).length} posts.`)
       } catch (error) {

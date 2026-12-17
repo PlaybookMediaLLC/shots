@@ -335,8 +335,8 @@ function FrameLayout({
               data-write-rail-column
               className={cn(
                 'w-full shrink-0 border-border md:w-80 md:border-r',
-                activeId || blank ? 'hidden' : 'block',
-                railOpen ? (activeId || blank ? 'xl:block' : 'md:block') : 'md:hidden'
+                activeId ? 'hidden' : 'block',
+                railOpen ? (activeId ? 'xl:block' : 'md:block') : 'md:hidden'
               )}
             >
               <WriteRail key={data.activeSet?.id ?? 'none'} />
@@ -345,7 +345,7 @@ function FrameLayout({
           <div
             className={cn(
               'relative flex min-w-0 flex-1',
-              section !== 'drafts' && !activeId && !blank && 'hidden md:flex'
+              section !== 'drafts' && !activeId && 'hidden md:flex'
             )}
           >
             <main
@@ -354,7 +354,6 @@ function FrameLayout({
             >
               {children}
             </main>
-            {/* A new post opens here, in the editor's column beside the drafts list. */}
             <PendingDraftInput variant="write" />
           </div>
         </div>

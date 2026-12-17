@@ -83,6 +83,7 @@ import {
   type BlockImages,
   channelForPlatform,
   draftPlainText,
+  POST_BREAK,
   platformLabel,
   renderableBlockCount,
 } from '@/lib/content-drafts/serialize'
@@ -116,11 +117,15 @@ import { useKeys, useShortcuts } from '../shortcuts'
 import { DraftsDrawerButton } from '../WriteFrame'
 import { DestinationSummary } from '../destination-summary'
 import { PLACEHOLDERS, PostAuthor, PostCount } from './post-identity'
-import { hasPendingAudience, startBlankDraft } from '../pending-draft'
+import { hasPendingAudience, createWritingDraft } from '../pending-draft'
 import { draftHref, useWrite, type WriteSet } from '../write-context'
 import { CommentsPanel } from './comments'
 import { CoachAndGrowthBar } from './coach-panel'
-import { ThreadTools } from './thread-tools'
+import { ThreadTools, replacePostBody } from './thread-tools'
+import { PasteSplit, type PasteChoice } from '../paste-split'
+import { pastePieces } from '@/lib/write/paste-split'
+import { importedBody } from '@/lib/write/import-text'
+import { seriesTitle } from '@/lib/write/series'
 import { ArticleTools } from './article-tools'
 import { MemberComments } from './member-comments'
 import {
@@ -609,6 +614,27 @@ export function WriteComposer({
     } else if (main.scrollTop !== draftScroll.current) main.scrollTop = draftScroll.current
   }, [panel, split])
   const [pasteNotice, setPasteNotice] = React.useState(false)
+  const [pastedBlock, setPastedBlock] = React.useState('')
+  const latestDocument = React.useRef(document)
+  React.useLayoutEffect(() => {
+    latestDocument.current = document
+  }, [document])
+  const [splitting, setSplitting] = React.useState(false)
+  const seriesRequests = React.useRef<{
+    identity: string
+    requests: NonNullable<Parameters<typeof draftsApi.create>[0]>[]
+  } | null>(null)
+  const notePaste = (text: string) => {
+    setPasteNotice(true)
+    setPastedBlock(
+      pastePieces(text).length < 2
+        ? ''
+        : text
+            .replace(/\r\n?/g, '\n')
+            .replace(/\n{3,}/g, '\n\n')
+            .trim()
+    )
+  }
 
   const renderBlocks = async (): Promise<BlockImages> => {
     if (pendingBlocks.length === 0 || !services.uploadFile) return []
@@ -822,21 +848,15 @@ export function WriteComposer({
   // scheduled, and no text, media, reply or time is carried over.
   const startNext = () => {
     const next = blankDraftContext(set, { channelIds: enabled, primary })
-    startBlankDraft(
+    createWritingDraft(
       {
-        channelConnectionIds: next.channelConnectionIds,
+        channelConnectionIds: next.accounts.map((account) => account.id),
         primaryPlatform: next.primaryPlatform,
         socialSetId: draftSet ?? undefined,
         tagIds: library.experiments.tags && library.query.tag ? [library.query.tag] : undefined,
       },
-      (id) => router.push(draftHref(id, draftSet)),
-      flush,
-      {
-        accounts: next.accounts,
-        choices: accounts,
-        profile: set?.name,
-        channel: next.primaryPlatform,
-      }
+      (id) => router.openCreatedDraft(draftHref(id, draftSet)),
+      beforeLeaveRef.current ?? flush
     )
   }
   // New draft, from the rail, the palette or its shortcut, is this action while the draft is open.
@@ -1456,6 +1476,92 @@ export function WriteComposer({
   }
   // The destinations' state that needs attention first; a plan only when nothing is queued.
   const status = draftStatus(server, draftPostsState(currentPosts(posts)))
+  // Only offer a series for a whole paste into an empty post. Plate saves the complete
+  // original while the writer decides. Never replace subsequent edits or attachments.
+  const pieces =
+    pasteNotice &&
+    pastedBlock &&
+    active === primary &&
+    canEditText &&
+    server.kind === 'standard' &&
+    !document.title &&
+    postCount === 1 &&
+    document.value.every(
+      (node) =>
+        node.type === POST_BREAK ||
+        (node.type === 'p' &&
+          node.children.every(
+            (leaf) =>
+              'text' in leaf && Object.keys(leaf).every((key) => key === 'text' || key === 'id')
+          ))
+    ) &&
+    draftPlainText(document.value) === pastedBlock
+      ? pastePieces(pastedBlock)
+      : []
+  const splitPaste = async (choice: Exclude<PasteChoice, 'one'>, name: string) => {
+    const current = editor.current
+    if (!current || splitting || pieces.length < 2) return
+    const source = current.children
+    if (draftPlainText(source) !== pastedBlock) return
+    const assertUnchanged = () => {
+      const latest = latestDocument.current
+      if (
+        editor.current !== current ||
+        current.children !== source ||
+        latest.title !== document.title ||
+        latest.primaryPlatform !== document.primaryPlatform ||
+        latest.channelConnectionIds.join() !== enabled.join()
+      )
+        throw new Error('The draft changed. Review the pasted text before splitting again.')
+    }
+    const replacePaste = (parts: string[]) => {
+      assertUnchanged()
+      const body = importedBody(parts)
+      // Keep the first post's identity, disclosures and reply settings.
+      if (source[0]?.type === POST_BREAK) body[0] = source[0]
+      replacePostBody(current, body)
+    }
+    setSplitting(true)
+    try {
+      if (choice === 'thread') {
+        replacePaste(pieces)
+        setPasteNotice(false)
+        return
+      }
+      await flush()
+      // The server hashes the whole request, including generated post IDs.
+      // Replay identical requests when a committed sibling's response is lost.
+      const identity = JSON.stringify([name, pieces, enabled, primary, draftSet, server.tagIds])
+      if (seriesRequests.current?.identity !== identity) {
+        seriesRequests.current = {
+          identity,
+          requests: pieces.slice(1).map((piece, index) => ({
+            requestKey: crypto.randomUUID(),
+            socialSetId: draftSet ?? undefined,
+            channelConnectionIds: enabled,
+            primaryPlatform: primary,
+            tagIds: server.tagIds,
+            title: seriesTitle(name, index + 1, pieces.length),
+            body: importedBody([piece]),
+          })),
+        }
+      }
+      const ids = [initial.id]
+      for (const request of seriesRequests.current.requests) {
+        assertUnchanged()
+        const sibling = await draftsApi.create(request)
+        ids.push(sibling.id)
+      }
+      replacePaste([pieces[0]])
+      update({ title: seriesTitle(name, 0, pieces.length), value: current.children })
+      await flush()
+      router.push(`/publish?series=${ids.map(encodeURIComponent).join(',')}`)
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'The paste could not be split.')
+    } finally {
+      setSplitting(false)
+    }
+  }
   // Thread splitting for the edited platform; only the instance told about a paste splits it.
   const threadTools =
     canEditText &&
@@ -1555,9 +1661,7 @@ export function WriteComposer({
           window.location.assign(withBrowserScope(target, window.location.origin))
         } catch (error) {
           toast.error(
-            error instanceof Error
-              ? error.message
-              : 'Save the draft before connecting an account.'
+            error instanceof Error ? error.message : 'Save the draft before connecting an account.'
           )
         }
       }
@@ -1648,6 +1752,8 @@ export function WriteComposer({
         focus && 'fixed inset-0 z-40 overflow-y-auto bg-card'
       )}
       data-testid="write-composer"
+      inert={splitting}
+      aria-busy={splitting}
     >
       {/* The panel gives way before the editor drops below a readable column. */}
       <div className="flex min-w-[min(26rem,100%)] flex-1 flex-col">
@@ -1675,7 +1781,7 @@ export function WriteComposer({
             aria-label="Draft title"
             hidden={focus}
             className="h-8 min-w-24 max-w-md flex-1 truncate border-transparent bg-transparent text-ui-lg font-medium text-foreground focus:text-foreground"
-            disabled={!canEdit}
+            disabled={!canEdit || splitting}
             maxLength={200}
             onChange={(event) => update({ title: event.target.value })}
             placeholder="Add a title"
@@ -2180,6 +2286,21 @@ export function WriteComposer({
                 upload={services.uploadFile}
               />
             ) : null}
+            {pieces.length > 1 ? (
+              <Disclosure className="mx-4 mb-3 rounded-xl border border-border bg-card p-3">
+                <DisclosureTrigger className="text-xs">
+                  Split into posts or a thread…
+                </DisclosureTrigger>
+                <DisclosureContent>
+                  <PasteSplit
+                    channel={active}
+                    pieces={pieces}
+                    busy={splitting}
+                    onChoose={splitPaste}
+                  />
+                </DisclosureContent>
+              </Disclosure>
+            ) : null}
             {/* A paste can become a thread: its tools show here until it is split or dismissed. */}
             {pasteNotice && threadTools && !optionsShown ? (
               <Disclosure
@@ -2215,7 +2336,13 @@ export function WriteComposer({
           className={cn('relative flex flex-1 flex-col', previewing && 'hidden')}
           data-testid="composer-body"
           ref={bodyArea}
-          onPasteCapture={() => setPasteNotice(true)}
+          onPasteCapture={(event) => {
+            notePaste(
+              active === primary && server.kind === 'standard' && !draftPlainText(document.value)
+                ? event.clipboardData.getData('text/plain')
+                : ''
+            )
+          }}
         >
           {canEdit && legacyCount(active === primary ? document.value : versionOfTab.body) > 0 ? (
             <div
@@ -2242,6 +2369,7 @@ export function WriteComposer({
               {...editorProps}
               collaboration={collaboration}
               initialDiscussions={discussions.current}
+              onBufferedPaste={notePaste}
               initialValue={document.value}
               // A new generation is a new live room. Without one, every body save
               // bumps it, and keying on it remounted the editor (and lost focus) per save.
@@ -2934,6 +3062,14 @@ export function WriteComposer({
           }}
         >
           <PostSettingRequestContext.Provider value={postSetting}>
+            {splitting && (
+              <div
+                role="status"
+                className="absolute top-4 left-1/2 z-50 -translate-x-1/2 rounded-lg border bg-card px-4 py-2 text-sm shadow-md"
+              >
+                Creating drafts…
+              </div>
+            )}
             {aiEnabled ? (
               <RefineProvider
                 apiRef={refineApi}

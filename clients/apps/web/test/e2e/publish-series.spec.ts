@@ -41,16 +41,11 @@ async function weeklySlots(page: Page): Promise<void> {
 }
 
 /** Paste into a field the way a clipboard does, so the split offer is reached. */
-async function pasteInto(page: Page, label: string, text: string): Promise<void> {
-  const field = page.getByRole('textbox', { name: label })
-  await field.focus()
-  await field.evaluate((element, value) => {
-    const transfer = new DataTransfer()
-    transfer.setData('text/plain', value)
-    element.dispatchEvent(
-      new ClipboardEvent('paste', { bubbles: true, cancelable: true, clipboardData: transfer })
-    )
-  }, text)
+async function pasteInto(page: Page, text: string): Promise<void> {
+  await page.context().grantPermissions(['clipboard-read', 'clipboard-write'])
+  await page.evaluate((value) => navigator.clipboard.writeText(value), text)
+  await draftEditor(page).focus()
+  await page.keyboard.press('ControlOrMeta+v')
 }
 
 const BLOCK = [
@@ -68,12 +63,14 @@ test(
     await page.goto('/publish')
 
     await page.getByTestId('new-draft').first().click()
-    await expect(page.getByRole('textbox', { name: 'New draft text' })).toBeFocused()
-    await pasteInto(page, 'New draft text', BLOCK)
-
-    // Each piece is listed with its length before anything is created.
-    await expect(page.getByTestId('paste-keep-one')).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Discard', exact: true })).toHaveCount(1)
+    await page.waitForURL(/\/publish\/[a-z0-9]+/)
+    await expect(draftEditor(page)).toBeFocused({ timeout: 60_000 })
+    await pasteInto(page, BLOCK)
+    await expect(draftEditor(page)).toContainText('Three: the end of the run.')
+    await expectSaved(page)
+    expect(
+      await db.rows(`SELECT id FROM content_draft WHERE "organizationId" = $1`, [workspace.id])
+    ).toHaveLength(1)
     await expect(page.getByLabel('Series name')).toBeHidden()
     await page.getByRole('button', { name: 'Split into posts or a thread…' }).click()
     const split = page.getByTestId('paste-split')
@@ -82,12 +79,38 @@ test(
     await expect(page.getByTestId('paste-piece-3')).toContainText('26')
 
     await page.getByRole('textbox', { name: 'Series name' }).fill('Storytelling')
+    // Lose the first sibling's response after the server commits. Retrying must
+    // replay its exact body and key, without adding a fourth draft.
+    let resume!: () => void
+    const held = new Promise<void>((resolve) => {
+      resume = resolve
+    })
+    let attempts = 0
+    await page.route('**/api/v1/content-drafts', async (route) => {
+      if (route.request().method() !== 'POST' || ++attempts !== 1) return route.continue()
+      await route.fetch()
+      await held
+      await route.abort('connectionreset')
+    })
+    await page.getByTestId('paste-make-posts').click()
+    try {
+      await expect.poll(() => attempts).toBe(1)
+      await expect(page.getByTestId('write-composer')).toHaveAttribute('inert', '')
+      await expect(
+        page.getByTestId('write-composer').getByLabel('Draft title', { exact: true })
+      ).toBeDisabled()
+    } finally {
+      resume()
+    }
     await page.getByTestId('paste-make-posts').click()
 
     // Three drafts, and the library's series scheduler open on exactly those.
     await page.waitForURL(/\/publish(\?|$)/)
     const scheduler = page.getByRole('dialog', { name: 'Schedule 3 drafts' })
     await expect(scheduler).toBeVisible({ timeout: 60_000 })
+    expect(
+      await db.rows(`SELECT id FROM content_draft WHERE "organizationId" = $1`, [workspace.id])
+    ).toHaveLength(3)
     await expect
       .poll(async () =>
         (
@@ -172,22 +195,16 @@ test(
     const dock = page.getByTestId('schedule-dock')
     await dock.getByRole('textbox', { name: 'Schedule time in words' }).fill('+3h')
     await dock.getByTestId('dock-schedule-next-button').click()
-    // The next post opens blank on X alone, and its first word makes the draft.
-    const blank = page.getByRole('region', { name: 'New post' })
-    await expect(blank.getByTestId('destination-summary')).toContainText('X')
-    await expect(blank.getByTestId('destination-summary')).toContainText('1 selected')
-    await expect(blank.getByRole('checkbox', { name: /@shots_x/ })).toBeChecked()
-    await expect(blank.getByRole('checkbox', { name: /Bluesky/ })).not.toBeChecked()
-    await expect(page.getByRole('textbox', { name: 'New draft text' })).toBeFocused()
-    await page.keyboard.type('The second post of the run.')
-
     await page.waitForURL(
       (url) => /\/publish\/[a-z0-9]+/.test(url.pathname) && !url.pathname.endsWith(first),
       {
         timeout: 60_000,
       }
     )
-    await expect(draftEditor(page)).toBeVisible({ timeout: 60_000 })
+    await expect(draftEditor(page)).toBeFocused({ timeout: 60_000 })
+    await expect(page.getByTestId('writing-bar')).toContainText('1 selected')
+    await page.keyboard.type('The second post of the run.')
+    await expect(draftEditor(page)).toContainText('The second post of the run.')
     await expect(page.getByRole('switch', { name: 'Publish to X', exact: true })).toBeChecked()
     await expect(
       page.getByRole('switch', { name: 'Publish to Bluesky', exact: true })
@@ -211,12 +228,11 @@ test(
     const workspace = await startWorkspace({ channels: ['bluesky', 'x'] })
     await page.goto('/publish')
 
-    // New draft opens the blank post in place, focused, with no dialog.
     await page.getByTestId('new-draft').first().click()
-    await expect(page.getByRole('dialog')).toHaveCount(0)
-    await expect(page.getByRole('textbox', { name: 'New draft text' })).toBeFocused()
-    await page.keyboard.type('First independent post.')
     await page.waitForURL(/\/publish\/[a-z0-9]+/)
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    await expect(draftEditor(page)).toBeFocused({ timeout: 60_000 })
+    await page.keyboard.type('First independent post.')
     await expect(draftEditor(page)).toContainText('First independent post.', { timeout: 60_000 })
     await page.getByRole('switch', { name: 'Publish to Bluesky', exact: true }).click()
     await expectSaved(page)
@@ -234,19 +250,20 @@ test(
       if (start === 'button')
         await page.getByRole('button', { name: 'Save draft & new', exact: true }).click()
       else await page.getByTestId('new-draft').first().click()
-      const blank = page.getByRole('region', { name: 'New post' })
-      await expect(blank.getByTestId('destination-summary')).toContainText('@shots_x')
-      await expect(blank.getByTestId('destination-summary')).toContainText('1 selected')
-      await expect(blank.getByRole('checkbox', { name: /@shots_x/ })).toBeChecked()
-      await expect(blank.getByRole('checkbox', { name: /Bluesky/ })).not.toBeChecked()
-      await expect(blank.getByTestId('post-length-1')).toHaveText('0 / 280')
-      await expect(page.getByRole('textbox', { name: 'New draft text' })).toBeFocused()
-      await page.keyboard.type(text)
       await page.waitForURL(
         (url) =>
           /\/publish\/[a-z0-9]+/.test(url.pathname) &&
           !ids.includes(url.pathname.split('/').pop() ?? '')
       )
+      await expect(draftEditor(page)).toBeFocused({ timeout: 60_000 })
+      await expect(page.getByTestId('writing-bar')).toContainText('@shots_x')
+      await expect(page.getByTestId('writing-bar')).toContainText('1 selected')
+      await expect(page.getByRole('switch', { name: 'Publish to X', exact: true })).toBeChecked()
+      await expect(
+        page.getByRole('switch', { name: 'Publish to Bluesky', exact: true })
+      ).not.toBeChecked()
+      await expect(page.getByText('0 / 280', { exact: true }).first()).toBeVisible()
+      await page.keyboard.type(text)
       await expect(draftEditor(page)).toContainText(text, { timeout: 60_000 })
       await expectSaved(page)
       ids.push(new URL(page.url()).pathname.split('/').pop() ?? '')
@@ -282,7 +299,7 @@ test(
 )
 
 test(
-  'an unused blank post leaves nothing behind, whether discarded or left',
+  'New draft opens one persistent full editor before typing',
   { tag: '@journey' },
   async ({ page, startWorkspace }) => {
     const workspace = await startWorkspace({ channels: ['x'] })
@@ -295,28 +312,44 @@ test(
         creations++
     })
     await page.goto('/publish')
-    const blank = page.getByRole('region', { name: 'New post' })
-
-    await page.getByTestId('new-draft').first().click()
-    await expect(blank).toBeVisible()
-    await blank.getByRole('button', { name: 'Close', exact: true }).click()
-    await expect(blank).toHaveCount(0)
-
-    await page.getByTestId('new-draft').first().click()
-    await expect(blank).toBeVisible()
-    await page
-      .getByRole('navigation', { name: 'Publish', exact: true })
-      .getByRole('link', { name: 'Calendar', exact: true })
-      .click()
-    await page.waitForURL(/\/publish\/calendar/)
-    await expect(blank).toHaveCount(0)
-
-    expect(creations).toBe(0)
+    await page.getByTestId('new-draft').first().dblclick()
+    await expect(page.getByTestId('blank-composer')).toHaveCount(0)
+    await page.waitForURL(/\/publish\/[a-z0-9]+/)
+    await expect(draftEditor(page)).toBeFocused({ timeout: 60000 })
+    const id = new URL(page.url()).pathname.split('/').pop()
+    await page.reload()
+    await expect(draftEditor(page)).toBeVisible()
+    expect(creations).toBe(1)
     expect(
       await db.rows(`SELECT id FROM content_draft WHERE "organizationId" = $1`, [workspace.id])
-    ).toHaveLength(0)
+    ).toEqual([{ id }])
   }
 )
+
+test('phone New draft opens the editor and can split pasted text in place', async ({
+  page,
+  startWorkspace,
+}) => {
+  const workspace = await startWorkspace({ channels: ['x'] })
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto('/publish')
+  await page.getByTestId('mobile-new-draft').click()
+  await page.waitForURL(/\/publish\/[a-z0-9]+/)
+  const url = page.url()
+  await expect(draftEditor(page)).toBeFocused({ timeout: 60000 })
+  await expect(draftEditor(page)).toBeInViewport()
+  await pasteInto(page, BLOCK)
+  await page.getByRole('button', { name: 'Split into posts or a thread…' }).click()
+  await page.getByTestId('paste-make-thread').click()
+  await expect(page.getByTestId('post-length-3')).toHaveText('26 / 280')
+  await expectSaved(page)
+  await page.reload()
+  await expect(page.getByTestId('post-length-3')).toHaveText('26 / 280')
+  expect(page.url()).toBe(url)
+  expect(
+    await db.rows(`SELECT id FROM content_draft WHERE "organizationId" = $1`, [workspace.id])
+  ).toHaveLength(1)
+})
 
 test('one-post overrides and pasted paragraphs survive handoff and review', async ({
   page,
@@ -325,18 +358,16 @@ test('one-post overrides and pasted paragraphs survive handoff and review', asyn
   const workspace = await startWorkspace({ channels: ['x', 'bluesky'] })
   await page.goto('/publish')
   await page.getByTestId('new-draft').first().click()
-  const blank = page.getByTestId('blank-composer')
-  await expect(blank.getByTestId('destination-summary')).toContainText('2 selected')
-  await expect(blank.getByTestId('destination-summary')).toContainText('@shots_x')
-  const bluesky = blank.getByRole('checkbox', { name: /Bluesky/ })
+  await page.waitForURL(/\/publish\/[a-z0-9]+/)
+  await expect(draftEditor(page)).toBeFocused({ timeout: 60_000 })
+  await expect(page.getByTestId('writing-bar')).toContainText('2 selected')
+  await expect(page.getByTestId('writing-bar')).toContainText('@shots_x')
+  const bluesky = page.getByRole('switch', { name: 'Publish to Bluesky', exact: true })
   await bluesky.click()
   await expect(bluesky).not.toBeChecked()
   const copy = 'One update 🚀\n\nRead https://example.com/update'
-  await pasteInto(page, 'New draft text', copy)
-  await expect(blank.getByTestId('paste-keep-one')).toBeVisible()
-  await expect(blank.getByLabel('Series name')).toBeHidden()
-  await blank.getByTestId('paste-keep-one').click()
-  await page.waitForURL(/\/publish\/[a-z0-9]+/)
+  await pasteInto(page, copy)
+  await expect(page.getByLabel('Series name')).toBeHidden()
   const id = new URL(page.url()).pathname.split('/').pop()
   await expect(draftEditor(page)).toContainText('One update 🚀')
   await expectSaved(page)

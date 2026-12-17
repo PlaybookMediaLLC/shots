@@ -206,13 +206,17 @@ test(
     const draftId = await openNewDraft(page)
     await editorMore(page, 'From Library')
     const picker = page.getByRole('dialog', { name: 'Attach from Library' })
-    await picker.getByRole('button', { name: 'removed-library.png', exact: true }).click()
+    await picker
+      .getByRole('button', { name: `removed-library.png · ${removed.slice(-8)}`, exact: true })
+      .click()
     expect((await trpcMutation(page, 'asset.delete', { assetId: removed })).status).toBe(200)
     await picker.getByRole('button', { name: 'Attach 1', exact: true }).click()
     await expect(picker.getByRole('alert')).toBeVisible()
     await expect(picker).toBeVisible()
     // What was refused is unticked, so only the kept asset is attached.
-    await picker.getByRole('button', { name: 'kept-library.png', exact: true }).click()
+    await picker
+      .getByRole('button', { name: `kept-library.png · ${kept.slice(-8)}`, exact: true })
+      .click()
     await picker.getByRole('button', { name: 'Attach 1', exact: true }).click()
     await expect(picker).toHaveCount(0)
     await expectSaved(page)
@@ -229,10 +233,10 @@ test(
     // From the Library, the same asset starts a new post without being uploaded again.
     await app.open('/library?view=assets')
     await page.getByRole('button', { name: 'Use kept-library.png in a post', exact: true }).click()
-    await expect(page.getByRole('textbox', { name: 'New draft text' })).toBeFocused()
     await page.waitForURL(
       (url) => /^\/publish\/[a-z0-9]+$/.test(url.pathname) && !url.pathname.endsWith(draftId)
     )
+    await expect(page.getByRole('textbox', { name: 'Draft body' })).toBeFocused({ timeout: 60_000 })
     const postId = new URL(page.url()).pathname.split('/').pop()!
     await expect(
       page.getByRole('textbox', { name: 'Draft body' }).locator(`img[src*="${kept}"]`)
