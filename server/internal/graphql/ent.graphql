@@ -525,6 +525,7 @@ type Campaign implements Node {
   idempotencyKey: String
   createdAt: Time!
   updatedAt: Time!
+  release: Release
 }
 """
 A connection to a list of items.

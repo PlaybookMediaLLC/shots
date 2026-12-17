@@ -216,7 +216,11 @@ func (CrossAccountQuote) Fields() []ent.Field {
 	return []ent.Field{
 		field.String("id").StorageKey("id").Immutable(),
 		field.String("organization_id").StorageKey("organizationId").Immutable(),
-		field.String("root_scheduled_post_id").StorageKey("rootScheduledPostId"),
+		// A draft can collect quotes before its first scheduled post exists.
+		field.String("root_scheduled_post_id").StorageKey("rootScheduledPostId").Optional(),
+		field.String("root_draft_id").StorageKey("rootDraftId").Optional().Nillable(),
+		field.String("root_channel_connection_id").StorageKey("rootChannelConnectionId").Optional().Nillable(),
+		field.String("confirmed_by_user_id").StorageKey("confirmedByUserId").Optional().Nillable(),
 		field.String("quote_social_set_id").StorageKey("quoteSocialSetId"),
 		field.String("quote_channel_connection_id").StorageKey("quoteChannelConnectionId"),
 		field.String("platform").StorageKey("platform"),
@@ -233,6 +237,7 @@ func (CrossAccountQuote) Fields() []ent.Field {
 func (CrossAccountQuote) Indexes() []ent.Index {
 	return []ent.Index{
 		index.Fields("organization_id", "root_scheduled_post_id"),
+		index.Fields("organization_id", "root_draft_id", "root_channel_connection_id").StorageKey("crossaccountquote_draft_destination"),
 		index.Fields("status", "created_at"),
 	}
 }

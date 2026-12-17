@@ -334,6 +334,270 @@
         "server/internal/notifications/email_preferences_test.go",
         "clients/apps/web/test/auth-email.test.ts"
       ]
+    },
+    {
+      "id": "REG-24",
+      "title": "Replaying a delayed confirmation could recreate a removed quote",
+      "discoveredDate": "2026-12-17",
+      "rootCause": "Hard deletion discarded the confirmation identifier while a client could still replay the request.",
+      "systemicFix": "Retain cancelled confirmations, filter them from active lists and cancel a scheduled child only before a worker claims it.",
+      "goldenPaths": ["GP-07", "GP-09"],
+      "invariants": ["INV-05", "INV-07"],
+      "regressionTests": [
+        "server/internal/product/audience_growth_integration_test.go",
+        "clients/apps/web/test/e2e/typefully-preview.spec.ts"
+      ]
+    },
+    {
+      "id": "REG-25",
+      "title": "Filling the first post's gallery blocked attachments in replies",
+      "discoveredDate": "2026-12-17",
+      "rootCause": "The draft-wide index and each individual post used the same attachment limit.",
+      "systemicFix": "Validate each post and its platform variants separately. Bound the aggregate index and check workspace ownership before saving.",
+      "goldenPaths": ["GP-07", "GP-09", "GP-12"],
+      "invariants": ["INV-01", "INV-07"],
+      "regressionTests": [
+        "server/internal/product/content_draft_post_integration_test.go",
+        "server/internal/product/content_draft_schedule_integration_test.go",
+        "server/internal/mcp/mcp_integration_test.go"
+      ]
+    },
+    {
+      "id": "REG-26",
+      "title": "Choosing multiple files failed in the draft toolbar",
+      "discoveredDate": "2026-12-17",
+      "rootCause": "The single-file picker took only the first file although the editor accepted multiple drops.",
+      "systemicFix": "Pass the complete selection through the shared media insertion routine and check the saved order after reload.",
+      "goldenPaths": ["GP-07"],
+      "invariants": ["INV-01", "INV-10"],
+      "regressionTests": [
+        "clients/apps/web/test/e2e/typefully-preview.spec.ts",
+        "clients/apps/web/test/e2e/write-media.spec.ts"
+      ]
+    },
+    {
+      "id": "REG-27",
+      "title": "Undo reopened a comment only in the editor",
+      "discoveredDate": "2026-12-17",
+      "rootCause": "The discussion watcher treated the initial thread array as unchanged forever, even when undo restored it after saving a resolution.",
+      "systemicFix": "Compare against the last reported discussion state. Read both revisions back from the API and reject stale changes.",
+      "goldenPaths": ["GP-07"],
+      "invariants": ["INV-06", "INV-20"],
+      "regressionTests": [
+        "clients/apps/web/test/e2e/typefully-preview.spec.ts",
+        "clients/apps/web/test/write-feedback.test.ts"
+      ]
+    },
+    {
+      "id": "REG-28",
+      "title": "Quotes could create scheduled posts after a role downgrade",
+      "discoveredDate": "2026-12-17",
+      "rootCause": "The worker waited until the child became due to recheck its scheduler. A root receipt could create a commitment for a former publisher.",
+      "systemicFix": "At receipt time, verify current profile ownership and active publishing permissions for the confirmer. Keep the final preflight check.",
+      "goldenPaths": ["GP-07", "GP-09"],
+      "invariants": ["INV-01", "INV-02", "INV-07"],
+      "regressionTests": ["server/internal/product/audience_growth_integration_test.go"]
+    },
+    {
+      "id": "REG-29",
+      "title": "Batch uploads reversed the chosen attachment order",
+      "discoveredDate": "2026-12-17",
+      "rootCause": "Without an explicit start path Plate inserted every file next to the same caret.",
+      "systemicFix": "Start each gallery at the end of its own post. Verify every saved attachment against distinct source bytes.",
+      "goldenPaths": ["GP-07", "GP-09"],
+      "invariants": ["INV-01", "INV-07"],
+      "regressionTests": [
+        "clients/apps/web/test/e2e/typefully-preview.spec.ts",
+        "clients/apps/web/test/e2e/write-media.spec.ts"
+      ]
+    },
+    {
+      "id": "REG-30",
+      "title": "Saved Notes did not reach the calendar and pasted draft links failed to open",
+      "discoveredDate": "2026-12-17",
+      "rootCause": "The browser validated serialized timestamps as server-side Date objects.",
+      "systemicFix": "Use the calendar wire decoder on both responses. Verify the saved placement and the link confirmation against the real API.",
+      "goldenPaths": ["GP-07", "GP-09"],
+      "invariants": ["INV-01"],
+      "regressionTests": ["clients/apps/web/test/e2e/typefully-preview.spec.ts"]
+    },
+    {
+      "id": "REG-31",
+      "title": "Review and handoff dialogs shared one React key",
+      "discoveredDate": "2026-12-17",
+      "rootCause": "Both sibling dialogs used only the draft ID as their component identity.",
+      "systemicFix": "Keep separate identities for each dialog and verify opening the handoff raises no duplicate key warning.",
+      "goldenPaths": ["GP-07"],
+      "invariants": ["INV-01"],
+      "regressionTests": ["clients/apps/web/test/e2e/typefully-preview.spec.ts"]
+    },
+    {
+      "id": "REG-32",
+      "title": "Invalid Bluesky return URLs escaped validation on the OAuth callback",
+      "discoveredDate": "2026-12-17",
+      "rootCause": "Zod refinements tried to construct a URL after URL validation failed. The locale rewrite also overrode the callback referrer policy.",
+      "systemicFix": "Check URL structure before inspecting the issuer or authorization parameters. Keep no-referrer on both social callback paths.",
+      "goldenPaths": ["GP-08"],
+      "invariants": ["INV-02"],
+      "regressionTests": [
+        "clients/apps/web/test/bluesky-connection-contract.test.ts",
+        "clients/apps/web/test/e2e/bluesky-connection.spec.ts"
+      ]
+    },
+    {
+      "id": "REG-33",
+      "title": "The social gate opened video drafts against a missing or foreign editor session",
+      "discoveredDate": "2026-12-17",
+      "rootCause": "The gate enabled live editing on its web server without starting a collaboration service for its own database.",
+      "systemicFix": "Start and check the gate's collaboration service on a separate loopback port before editing and verifying provider payloads.",
+      "goldenPaths": ["GP-07", "GP-09"],
+      "invariants": ["INV-01"],
+      "regressionTests": ["clients/apps/web/test/e2e/social-gate.spec.ts"]
+    },
+    {
+      "id": "REG-34",
+      "title": "A quote confirmation could exhaust a single-connection pool",
+      "discoveredDate": "2026-12-17",
+      "rootCause": "The quota check opened a second database connection while the draft transaction held the first.",
+      "systemicFix": "Read entitlements through the transaction and verify a replay consumes one quota unit.",
+      "goldenPaths": ["GP-04", "GP-07"],
+      "invariants": ["INV-05"],
+      "regressionTests": ["server/internal/product/audience_growth_integration_test.go"]
+    },
+    {
+      "id": "REG-35",
+      "title": "Sparse edits and mixed media could exceed per-post limits",
+      "discoveredDate": "2026-12-17",
+      "rootCause": "A body-only save skipped validation of the existing index. Mixed-media access bypassed the per-format caps.",
+      "systemicFix": "Validate each resulting post on body, version and asset edits. Apply the same GIF and video limits in the editor, schedule and worker.",
+      "goldenPaths": ["GP-07", "GP-09", "GP-11"],
+      "invariants": ["INV-11"],
+      "regressionTests": [
+        "server/internal/product/content_draft_post_integration_test.go",
+        "server/internal/product/content_draft_media_test.go",
+        "server/internal/socialidentity/x_content_test.go",
+        "clients/apps/web/test/write-media-rules.test.ts"
+      ]
+    },
+    {
+      "id": "REG-36",
+      "title": "An entered post URL could release a quote on another profile",
+      "discoveredDate": "2026-12-17",
+      "rootCause": "Recovery parsed untrusted fragments and a manual receipt was treated as provider authorization for linked accounts.",
+      "systemicFix": "Check provider URLs and the bound Bluesky identity. Hold recovery and legacy links until an authorized publisher confirms the exact source, destination, text and delay.",
+      "goldenPaths": ["GP-07", "GP-09"],
+      "invariants": ["INV-02", "INV-07"],
+      "regressionTests": [
+        "server/internal/product/content_draft_publish_integration_test.go",
+        "server/platformmigrations/typefully_upgrade_test.go",
+        "clients/apps/web/test/e2e/typefully-preview.spec.ts"
+      ]
+    },
+    {
+      "id": "REG-37",
+      "title": "Quote links lost their source or child after a schedule change",
+      "discoveredDate": "2026-12-17",
+      "rootCause": "Removing one target left its link on a cancelled post. Child retries and manual outcomes were missing from link updates.",
+      "systemicFix": "Bind replacements before clearing retired targets. Reconcile and cancel the matching child link in the same transaction.",
+      "goldenPaths": ["GP-07", "GP-09"],
+      "invariants": ["INV-07"],
+      "regressionTests": ["server/internal/product/content_draft_publish_integration_test.go"]
+    },
+    {
+      "id": "REG-38",
+      "title": "Changing the visible platform dropped the editing reservation",
+      "discoveredDate": "2026-12-17",
+      "rootCause": "Showing an independent version unmounted the primary collaboration room and its awareness subscription.",
+      "systemicFix": "Keep the primary room connected while another version is visible. Verify both tabs retain their permissions until release.",
+      "goldenPaths": ["GP-07"],
+      "invariants": ["INV-01"],
+      "regressionTests": ["clients/apps/web/test/e2e/content-draft-collaboration.spec.ts"]
+    },
+    {
+      "id": "REG-39",
+      "title": "A plain-text proposal could discard rich formatting and reviewer mentions",
+      "discoveredDate": "2026-12-17",
+      "rootCause": "The review path checked nested elements but overlooked marks and block attributes. Feedback also read mentions as empty leaves.",
+      "systemicFix": "Share the plain-paragraph check with batch editing and the mention reader with discussions. Refuse unsafe changes without resolving their comments.",
+      "goldenPaths": ["GP-07"],
+      "invariants": ["INV-01"],
+      "regressionTests": [
+        "clients/apps/web/test/e2e/typefully-preview.spec.ts",
+        "clients/apps/web/test/write-feedback.test.ts"
+      ]
+    },
+    {
+      "id": "REG-40",
+      "title": "Link attachment and GIF preview coverage required an unused public key",
+      "discoveredDate": "2026-12-17",
+      "rootCause": "The fixture intercepted browser previews but the attachment service also downloads the image from the server.",
+      "systemicFix": "Use the existing test download host for both server reads. Supply a real uploaded GIF fixture and verify the stored media and cover.",
+      "goldenPaths": ["GP-07"],
+      "invariants": ["INV-09"],
+      "regressionTests": [
+        "clients/apps/web/test/e2e/typefully-preview.spec.ts",
+        "clients/apps/web/test/write-link-image.server.ts"
+      ]
+    },
+    {
+      "id": "REG-41",
+      "title": "Provider visibility test omitted the workspace for each connection",
+      "discoveredDate": "2026-12-17",
+      "rootCause": "Inserting a binding before its organization violated the database foreign key and left the visibility check untested.",
+      "systemicFix": "Create each workspace first, then verify a permitted binding, a real excluded binding and an absent binding under the same one-query limit.",
+      "goldenPaths": ["GP-08"],
+      "invariants": ["INV-01", "INV-02"],
+      "regressionTests": ["server/internal/socialconnect/socialconnect_test.go"]
+    },
+    {
+      "id": "REG-42",
+      "title": "Frame handoff test stopped before verifying the export",
+      "discoveredDate": "2026-12-17",
+      "rootCause": "Selecting a browser frame applies it immediately. The old flow waited for a second button and never checked the exported media.",
+      "systemicFix": "Check the actual frame on the canvas, then verify the original workspace asset, explicit attachment and dimensions of the saved export.",
+      "goldenPaths": ["GP-07"],
+      "invariants": ["INV-01", "INV-10"],
+      "regressionTests": [
+        "clients/apps/web/test/e2e/typefully-media-handoff.spec.ts",
+        "clients/apps/web/test/e2e/frames.spec.ts"
+      ]
+    },
+    {
+      "id": "REG-43",
+      "title": "Publishing preview snapshots omitted the selected destinations",
+      "discoveredDate": "2026-12-17",
+      "rootCause": "The old reference images predated the destination list and the way back to the editor. The taller Threads panel could also place its header and counters outside the screenshot.",
+      "systemicFix": "Check the three accounts and navigation, scroll to the counters at the initial height and capture the full preview on both desktop platforms without changing the comparison tolerance.",
+      "goldenPaths": ["GP-07"],
+      "invariants": ["INV-01", "INV-06"],
+      "regressionTests": ["clients/apps/web/test/e2e/write-media.spec.ts"]
+    },
+    {
+      "id": "REG-44",
+      "title": "Creating a campaign fetched details omitted from the GraphQL selection",
+      "discoveredDate": "2026-12-17",
+      "rootCause": "The product command always loaded the full campaign on create and replay, even when the resolver only needed the ID and creation flag.",
+      "systemicFix": "Return the scoped write result before loading details. Exercise creation, idempotent replay and an explicitly selected release under the existing query limits.",
+      "goldenPaths": ["GP-06"],
+      "invariants": ["INV-01", "INV-02"],
+      "regressionTests": [
+        "server/internal/graphql/selection_query_count_test.go",
+        "server/internal/graphql/integration_test.go",
+        "server/internal/product/approvals_integration_test.go"
+      ]
+    },
+    {
+      "id": "REG-45",
+      "title": "The campaign projection could not select its release",
+      "discoveredDate": "2026-12-17",
+      "rootCause": "The internal schema hid the existing release edge even though the projected campaign test requests the release title and ID.",
+      "systemicFix": "Generate only the forward read field. Keep reverse traversal and relation filters unavailable and check that a foreign workspace link resolves to null.",
+      "goldenPaths": ["GP-06"],
+      "invariants": ["INV-01", "INV-02"],
+      "regressionTests": [
+        "server/internal/graphql/schema_test.go",
+        "server/internal/graphql/selection_query_count_test.go"
+      ]
     }
   ]
 }

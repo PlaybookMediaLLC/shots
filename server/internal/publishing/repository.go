@@ -29,7 +29,10 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/socialtenantbinding"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/workspacedeletion"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/database"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/draftdoc"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/postoptions"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/socialidentity"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/socialplatform"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/telemetry"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/workspaceplan"
 	"github.com/lucsky/cuid"
@@ -450,13 +453,37 @@ func (r *Repository) CancelScheduledPost(ctx context.Context, actor Actor, id st
 	return post.Unwrap(), nil
 }
 
+// CancelLinkedQuoteChild stops only an unclaimed quote in the authorized
+// profile. The caller atomically cancels the link and records the audit.
+func CancelLinkedQuoteChild(ctx context.Context, tx *ent.Tx, quote *ent.CrossAccountQuote) error {
+	if quote.ChildScheduledPostID == nil || quote.Status != crossaccountquote.StatusSCHEDULED {
+		return ErrInvalidState
+	}
+	child, err := tx.ScheduledPost.UpdateOneID(*quote.ChildScheduledPostID).Where(
+		scheduledpost.OrganizationID(quote.OrganizationID),
+		scheduledpost.ChannelConnectionID(quote.QuoteChannelConnectionID),
+		scheduledpost.SocialSetID(quote.QuoteSocialSetID),
+		scheduledpost.StatusEQ(scheduledpost.StatusSCHEDULED),
+	).SetStatus(scheduledpost.StatusCANCELLED).Save(ctx)
+	if ent.IsNotFound(err) {
+		return ErrInvalidState
+	}
+	if err != nil {
+		return err
+	}
+	if err := reopenCancelledDraft(ctx, tx, child); err != nil {
+		return err
+	}
+	return cancelPendingCrossAccountQuotes(ctx, tx, child.OrganizationID, child.ID, "Source quote was cancelled.")
+}
+
 // reopenCancelledDraft puts a draft back to a draft once every post from it is
 // cancelled. A failed or live post keeps it scheduled: someone must still act.
 func reopenCancelledDraft(ctx context.Context, tx *ent.Tx, post *ent.ScheduledPost) error {
 	if post.ContentDraftID == nil {
 		return nil
 	}
-	remaining, err := tx.ScheduledPost.Query().Where(scheduledpost.ContentDraftID(*post.ContentDraftID),
+	remaining, err := tx.ScheduledPost.Query().Where(scheduledpost.ContentDraftID(*post.ContentDraftID), scheduledpost.OrganizationID(post.OrganizationID),
 		scheduledpost.StatusNEQ(scheduledpost.StatusCANCELLED)).Exist(ctx)
 	if err != nil || remaining {
 		return err
@@ -923,9 +950,8 @@ func (r *Repository) FailUnknown(ctx context.Context, postID, runID string, _ in
 		if err := EmitPostCompleted(ctx, tx, post.OrganizationID, post.ID, "unknown_delivery", "", FailureUnknownDelivery); err != nil {
 			return err
 		}
-		if err := cancelPendingCrossAccountQuotes(ctx, tx, post.OrganizationID, post.ID, "Root post entered unknown delivery state."); err != nil {
-			return err
-		}
+		// Pending quotes cannot dispatch without a confirmed receipt. Leave them
+		// attached for the user's explicit reconciliation of an uncertain result.
 		if err := syncChildCrossAccountQuoteStatus(ctx, tx, post.OrganizationID, post.ID, crossaccountquote.StatusFAILED, FailureUnknownDelivery); err != nil {
 			return err
 		}
@@ -974,7 +1000,10 @@ func (r *Repository) Complete(ctx context.Context, post *ent.ScheduledPost, atte
 		if inApp {
 			status, event = scheduledpost.StatusSENT_TO_APP, "post.sent_to_app"
 		} else {
-			update.SetPublishedAt(time.Now().UTC())
+			// Keep the exact receipt time for linked quotes without a second read.
+			publishedAt := time.Now().UTC().Truncate(time.Microsecond)
+			live.PublishedAt = &publishedAt
+			update.SetPublishedAt(publishedAt)
 		}
 		updated, err := update.SetStatus(status).Save(ctx)
 		if err != nil || updated != 1 {
@@ -1046,7 +1075,7 @@ func (r *Repository) Complete(ctx context.Context, post *ent.ScheduledPost, atte
 		if err := syncChildCrossAccountQuoteStatus(ctx, tx, live.OrganizationID, live.ID, crossaccountquote.StatusPUBLISHED, ""); err != nil {
 			return err
 		}
-		return schedulePendingCrossAccountQuotes(ctx, tx, live, providerPostID)
+		return schedulePendingCrossAccountQuotes(ctx, tx, live, providerPostID, "")
 	})
 }
 
@@ -1067,110 +1096,208 @@ func syncChildCrossAccountQuoteStatus(ctx context.Context, tx *ent.Tx, organizat
 	update := tx.CrossAccountQuote.Update().Where(
 		crossaccountquote.OrganizationID(organizationID),
 		crossaccountquote.ChildScheduledPostID(childPostID),
+		crossaccountquote.StatusIn(crossaccountquote.StatusSCHEDULED, crossaccountquote.StatusFAILED),
 	).SetStatus(status)
 	if strings.TrimSpace(failureMessage) != "" {
 		update = update.SetFailureMessage(failureMessage)
+	} else {
+		update = update.ClearFailureMessage()
 	}
 	_, err := update.Save(ctx)
 	return err
 }
 
-// schedulePendingCrossAccountQuotes materializes delayed child ScheduledPost
-// rows for any PENDING cross-account quotes attached to a freshly published
-// root post. RecoveryActivities.DispatchDue picks up the child posts at
-// publishedAt + delayMinutes with zero workflow-replay risk.
-func schedulePendingCrossAccountQuotes(ctx context.Context, tx *ent.Tx, live *ent.ScheduledPost, providerPostID string) error {
-	quotes, err := tx.CrossAccountQuote.Query().Where(
+// ReconcileLinkedQuotes keeps the incoming link accurate. A human's report
+// about the source cannot authorize a follow-up from a different account.
+func ReconcileLinkedQuotes(ctx context.Context, tx *ent.Tx, post *ent.ScheduledPost) error {
+	if post.Status == scheduledpost.StatusFAILED {
+		return syncChildCrossAccountQuoteStatus(ctx, tx, post.OrganizationID, post.ID, crossaccountquote.StatusFAILED, FailureNotLive)
+	}
+	if post.Status != scheduledpost.StatusPUBLISHED {
+		return ErrInvalidState
+	}
+	if err := syncChildCrossAccountQuoteStatus(ctx, tx, post.OrganizationID, post.ID, crossaccountquote.StatusPUBLISHED, ""); err != nil {
+		return err
+	}
+	_, err := tx.CrossAccountQuote.Update().Where(crossaccountquote.OrganizationID(post.OrganizationID),
+		crossaccountquote.RootScheduledPostID(post.ID), crossaccountquote.StatusEQ(crossaccountquote.StatusPENDING)).
+		ClearConfirmedByUserID().SetFailureMessage("The source was marked live manually. Check the post and confirm the follow-up again.").Save(ctx)
+	return err
+}
+
+// permittedQuoteAuthors rechecks the original scheduler at the receipt boundary.
+// Read the current profiles together. A person can confirm several quotes from
+// different profiles, but needs only one membership lookup for the whole batch.
+func permittedQuoteAuthors(ctx context.Context, tx *ent.Tx, live *ent.ScheduledPost, source *ent.ChannelConnection, quotes []*ent.CrossAccountQuote) (map[string]bool, error) {
+	if source == nil || source.SocialSetID == nil || live.SocialSetID != nil && *live.SocialSetID != *source.SocialSetID {
+		return nil, nil
+	}
+	ids := []string{*source.SocialSetID}
+	for _, q := range quotes {
+		ids = append(ids, q.QuoteSocialSetID)
+	}
+	sets, err := tx.SocialSet.Query().Where(socialset.OrganizationID(live.OrganizationID),
+		socialset.IDIn(ids...), socialset.DeletedAtIsNil()).
+		Select(socialset.FieldID, socialset.FieldVisibility, socialset.FieldOwnerUserID).All(ctx)
+	if err != nil {
+		return nil, err
+	}
+	profiles := make(map[string]*ent.SocialSet, len(sets))
+	for _, set := range sets {
+		profiles[set.ID] = set
+	}
+	visible := func(id, user string) bool {
+		set := profiles[id]
+		return set != nil && (set.Visibility == socialset.VisibilityWORKSPACE || set.OwnerUserID != nil && *set.OwnerUserID == user)
+	}
+	auth := NewRepository(tx.Client())
+	publishers := make(map[string]bool)
+	permitted := make(map[string]bool, len(quotes))
+	for _, q := range quotes {
+		if q.ConfirmedByUserID == nil || *q.ConfirmedByUserID == "" {
+			continue
+		}
+		user := *q.ConfirmedByUserID
+		if !visible(*source.SocialSetID, user) || !visible(q.QuoteSocialSetID, user) {
+			continue
+		}
+		if _, known := publishers[user]; !known {
+			err := auth.AuthorizePublishing(ForStartedRun(ctx), live.OrganizationID, user, "")
+			if err != nil && !errors.Is(err, ErrForbidden) && !errors.Is(err, ErrUnauthorized) {
+				return nil, err
+			}
+			publishers[user] = err == nil
+		}
+		permitted[q.ID] = publishers[user]
+	}
+	return permitted, nil
+}
+
+// QuoteSource returns the native quote identifier and the public reference
+// shown to the publisher. Mastodon resolves a URL on the sender's instance.
+func QuoteSource(platform, remote string, progress postoptions.ThreadProgress) (string, string) {
+	target, publicURL := strings.TrimSpace(remote), ""
+	if url := postoptions.PostURL(socialplatform.Canonical(platform), &remote, progress); url != nil && strings.HasPrefix(*url, "https://") {
+		publicURL = *url
+		if socialplatform.Canonical(platform) == "mastodon" {
+			target = publicURL
+		}
+	}
+	return target, publicURL
+}
+
+// ScheduleConfirmedQuote releases just the reviewed link on a recovered source.
+func ScheduleConfirmedQuote(ctx context.Context, tx *ent.Tx, live *ent.ScheduledPost, quoteID string) error {
+	if quoteID == "" || live.Status != scheduledpost.StatusPUBLISHED || live.RemotePostID == nil {
+		return ErrInvalidState
+	}
+	return schedulePendingCrossAccountQuotes(ctx, tx, live, *live.RemotePostID, quoteID)
+}
+
+// RecoveryActivities.DispatchDue picks up each confirmed child at
+// publishedAt + delayMinutes, independent of workflow replay.
+func schedulePendingCrossAccountQuotes(ctx context.Context, tx *ent.Tx, live *ent.ScheduledPost, providerPostID, onlyID string) error {
+	// Lock in stable order so cancellation cannot race child creation.
+	if _, err := tx.PlatformExec(ctx, `SELECT id FROM cross_account_quote WHERE "organizationId"=$1 AND "rootScheduledPostId"=$2 AND status='PENDING' AND "confirmedByUserId" IS NOT NULL AND ($3::text='' OR id=$3) ORDER BY id FOR UPDATE`, live.OrganizationID, live.ID, onlyID); err != nil {
+		return err
+	}
+	query := tx.CrossAccountQuote.Query().Where(
 		crossaccountquote.OrganizationID(live.OrganizationID),
 		crossaccountquote.RootScheduledPostID(live.ID),
+		crossaccountquote.ConfirmedByUserIDNotNil(),
 		crossaccountquote.StatusEQ(crossaccountquote.StatusPENDING),
-	).All(ctx)
+	)
+	if onlyID != "" {
+		query.Where(crossaccountquote.ID(onlyID))
+	}
+	quotes, err := query.All(ctx)
 	if err != nil || len(quotes) == 0 {
 		return err
 	}
-	liveURL := postoptions.PostURL(platformOf(live), &providerPostID, live.ThreadProgress)
-	now := time.Now().UTC()
-
-	connIDs := make([]string, 0, len(quotes))
-	connSeen := make(map[string]struct{}, len(quotes))
-	for _, q := range quotes {
-		if _, ok := connSeen[q.QuoteChannelConnectionID]; !ok {
-			connSeen[q.QuoteChannelConnectionID] = struct{}{}
-			connIDs = append(connIDs, q.QuoteChannelConnectionID)
-		}
+	settings, err := tx.ContentDraftSettings.Get(ctx, live.OrganizationID)
+	if err != nil && !ent.IsNotFound(err) {
+		return err
 	}
-	activeConnIDs, err := tx.ChannelConnection.Query().Where(
-		channelconnection.IDIn(connIDs...),
-		channelconnection.OrganizationID(live.OrganizationID),
-		channelconnection.StatusEQ(channelconnection.StatusACTIVE),
-	).IDs(ctx)
+	ids := make([]string, 1, len(quotes)+1)
+	ids[0] = live.ChannelConnectionID
+	for _, quote := range quotes {
+		ids = append(ids, quote.QuoteChannelConnectionID)
+	}
+	connections, err := tx.ChannelConnection.Query().Where(channelconnection.IDIn(ids...),
+		channelconnection.OrganizationID(live.OrganizationID), channelconnection.StatusEQ(channelconnection.StatusACTIVE)).
+		Select(channelconnection.FieldID, channelconnection.FieldSocialSetID, channelconnection.FieldPlatform).All(ctx)
 	if err != nil {
 		return err
 	}
-	activeSet := make(map[string]struct{}, len(activeConnIDs))
-	for _, id := range activeConnIDs {
-		activeSet[id] = struct{}{}
+	active := make(map[string]*ent.ChannelConnection, len(connections))
+	for _, conn := range connections {
+		active[conn.ID] = conn
 	}
+	permitted, err := permittedQuoteAuthors(ctx, tx, live, active[live.ChannelConnectionID], quotes)
+	if err != nil {
+		return err
+	}
+	target, publicURL := QuoteSource(platformOf(live), providerPostID, live.ThreadProgress)
+	publishedAt := live.PublishedAt
+	now := time.Now().UTC()
 
-	var inactiveQuoteIDs []string
-	activeQuotes := make([]*ent.CrossAccountQuote, 0, len(quotes))
+	failures := make(map[string][]string)
+	draftBuilders := make([]*ent.ContentDraftCreate, 0, len(quotes))
+	postBuilders := make([]*ent.ScheduledPostCreate, 0, len(quotes))
+	quoteIDs := make([]string, 0, len(quotes))
+	childPostIDs := make([]string, 0, len(quotes))
 	for _, q := range quotes {
-		if _, ok := activeSet[q.QuoteChannelConnectionID]; !ok {
-			inactiveQuoteIDs = append(inactiveQuoteIDs, q.ID)
+		author := q.ConfirmedByUserID
+
+		reason := ""
+		switch {
+		case settings != nil && settings.RequireApproval:
+			reason = "This quote requires separate approval."
+		case publishedAt == nil || !socialidentity.ValidQuoteTarget(q.Platform, target) || !socialidentity.ValidQuoteTarget(platformOf(live), target):
+			reason = "The source post has no confirmed publication receipt."
+		case (q.Platform == "x" || q.Platform == "twitter") && !socialidentity.XEnterpriseQuotesEnabled():
+			reason = "X quote access is no longer available."
+		case author == nil || *author == "":
+			reason = "Confirm this quote again to identify its scheduler."
+		case !permitted[q.ID]:
+			reason = "The person who confirmed this quote no longer has access to both profiles."
+		case q.RootChannelConnectionID != nil && *q.RootChannelConnectionID != live.ChannelConnectionID:
+			reason = "The source account changed."
+		case q.Platform == "threads" && (live.SocialSetID == nil || *live.SocialSetID != q.QuoteSocialSetID):
+			reason = "A Threads quote must stay in its original profile."
+		default:
+			conn := active[q.QuoteChannelConnectionID]
+			if conn == nil || conn.SocialSetID == nil || *conn.SocialSetID != q.QuoteSocialSetID || conn.Platform != q.Platform {
+				reason = "The quote destination changed or disconnected."
+			}
+		}
+		if reason != "" {
+			failures[reason] = append(failures[reason], q.ID)
 			continue
 		}
-		activeQuotes = append(activeQuotes, q)
-	}
-	if len(inactiveQuoteIDs) > 0 {
-		if _, err := tx.CrossAccountQuote.Update().Where(
-			crossaccountquote.IDIn(inactiveQuoteIDs...),
-			crossaccountquote.OrganizationID(live.OrganizationID),
-		).SetStatus(crossaccountquote.StatusFAILED).
-			SetFailureMessage("Target quote account is no longer active.").
-			Save(ctx); err != nil {
-			return err
-		}
-	}
-	if len(activeQuotes) == 0 {
-		return nil
-	}
-
-	draftBuilders := make([]*ent.ContentDraftCreate, 0, len(activeQuotes))
-	postBuilders := make([]*ent.ScheduledPostCreate, 0, len(activeQuotes))
-	quoteIDs := make([]string, 0, len(activeQuotes))
-	childPostIDs := make([]string, 0, len(activeQuotes))
-	for _, q := range activeQuotes {
 		caption := strings.TrimSpace(q.Caption)
-		if liveURL != nil && *liveURL != "" && !strings.Contains(caption, *liveURL) {
-			caption = caption + "\n\n" + *liveURL
-		}
-		delay := q.DelayMinutes
-		if delay < 1 {
-			delay = 1
-		}
-		dueAt := now.Add(time.Duration(delay) * time.Minute)
-		draftID := cuid.New()
-		childPostID := cuid.New()
+		dueAt := publishedAt.Add(time.Duration(q.DelayMinutes) * time.Minute)
+		primary := socialplatform.Canonical(q.Platform)
+		draftID, childPostID := cuid.New(), cuid.New()
 		draftBuilders = append(draftBuilders, tx.ContentDraft.Create().
 			SetID(draftID).
 			SetOrganizationID(live.OrganizationID).
 			SetSocialSetID(q.QuoteSocialSetID).
-			SetTitle("Cross-account quote").
+			SetTitle("Scheduled quote").SetKind(contentdraft.KindQuote).SetPrimaryPlatform(primary).
+			SetTarget(&draftdoc.Target{Kind: "quote", Platform: primary, RemoteID: target, URL: publicURL}).
 			SetBody([]any{map[string]any{"type": "p", "children": []any{map[string]any{"text": caption}}}}).
 			SetPlainText(caption).
 			SetAssetIds([]string{}).
 			SetChannelConnectionIds([]string{q.QuoteChannelConnectionID}).
 			SetStatus(contentdraft.StatusScheduled).
-			SetReviewStatus(contentdraft.ReviewStatusApproved).
-			SetNillableCreatedByUserID(live.ScheduledByUserID).
-			SetNillableUpdatedByUserID(live.ScheduledByUserID))
+			SetNillableCreatedByUserID(author).SetNillableUpdatedByUserID(author))
 		postBuilders = append(postBuilders, tx.ScheduledPost.Create().
 			SetID(childPostID).
 			SetOrganizationID(live.OrganizationID).
 			SetContentDraftID(draftID).
 			SetSocialSetID(q.QuoteSocialSetID).
 			SetChannelConnectionID(q.QuoteChannelConnectionID).
-			SetNillableScheduledByUserID(live.ScheduledByUserID).
+			SetNillableScheduledByUserID(author).SetPublishOptions(postoptions.PublishOptions{QuoteRemoteID: target}).
 			SetCaption(caption).
 			SetScheduledFor(dueAt).
 			SetStatus(scheduledpost.StatusSCHEDULED).
@@ -1181,18 +1308,43 @@ func schedulePendingCrossAccountQuotes(ctx context.Context, tx *ent.Tx, live *en
 		quoteIDs = append(quoteIDs, q.ID)
 		childPostIDs = append(childPostIDs, childPostID)
 	}
+	// Batch rejected links by reason, independent of the number of destinations.
+	for message, rejected := range failures {
+		if _, err := tx.CrossAccountQuote.Update().Where(
+			crossaccountquote.OrganizationID(live.OrganizationID),
+			crossaccountquote.RootScheduledPostID(live.ID),
+			crossaccountquote.IDIn(rejected...),
+			crossaccountquote.StatusEQ(crossaccountquote.StatusPENDING),
+		).SetStatus(crossaccountquote.StatusFAILED).SetFailureMessage(message).Save(ctx); err != nil {
+			return err
+		}
+	}
+	if len(quoteIDs) == 0 {
+		return nil
+	}
 	if err := tx.ContentDraft.CreateBulk(draftBuilders...).Exec(ctx); err != nil {
 		return err
 	}
 	if err := tx.ScheduledPost.CreateBulk(postBuilders...).Exec(ctx); err != nil {
 		return err
 	}
-	_, err = tx.PlatformExec(ctx, `UPDATE cross_account_quote q
+	result, err := tx.PlatformExec(ctx, `UPDATE cross_account_quote q
 		SET status = 'SCHEDULED', "childScheduledPostId" = v.child_post_id, "updatedAt" = $1
 		FROM unnest($2::text[], $3::text[]) AS v(quote_id, child_post_id)
-		WHERE q.id = v.quote_id AND q."organizationId" = $4`,
-		now, quoteIDs, childPostIDs, live.OrganizationID)
-	return err
+		WHERE q.id = v.quote_id AND q."organizationId" = $4 AND q."rootScheduledPostId" = $5
+		  AND q.status = 'PENDING' AND q."confirmedByUserId" IS NOT NULL AND q."childScheduledPostId" IS NULL`,
+		now, quoteIDs, childPostIDs, live.OrganizationID, live.ID)
+	if err != nil {
+		return err
+	}
+	count, err := result.RowsAffected()
+	if err != nil {
+		return err
+	}
+	if count != int64(len(quoteIDs)) {
+		return ErrConflict
+	}
+	return nil
 }
 
 func (r *Repository) Fail(ctx context.Context, post *ent.ScheduledPost, attempt Attempt, failureCode string, retryAt *time.Time, runID string) error {
@@ -1427,6 +1579,9 @@ func (r *Repository) ReleaseStalled(ctx context.Context, postID, runID string) (
 				return err
 			}
 			if err := emitPublishGroupSummaryForPost(ctx, tx, post); err != nil {
+				return err
+			}
+			if err := syncChildCrossAccountQuoteStatus(ctx, tx, post.OrganizationID, post.ID, crossaccountquote.StatusFAILED, FailureUnknownDelivery); err != nil {
 				return err
 			}
 			return EmitPostCompleted(ctx, tx, post.OrganizationID, post.ID, "unknown_delivery", "", FailureUnknownDelivery)

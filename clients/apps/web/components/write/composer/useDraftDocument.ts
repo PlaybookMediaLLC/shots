@@ -170,7 +170,7 @@ export function useDraftDocument({
             discussions: discussions.current,
             plainText,
             platformVersions: normalizeMentions(next.versions),
-            primaryPlatform: next.primaryPlatform,
+            primaryPlatform: draft.kind === 'substack' ? undefined : next.primaryPlatform,
             target: next.target ?? undefined,
             title: next.title,
           })
@@ -291,7 +291,7 @@ export function useDraftDocument({
           generation: generation.current,
         })
     }
-  }, [canEdit, collaborating, draft.id, replaceLatest, reloadLatest])
+  }, [canEdit, collaborating, draft.id, draft.kind, replaceLatest, reloadLatest])
 
   const scheduleSave = React.useCallback(() => {
     if (!canEdit) return

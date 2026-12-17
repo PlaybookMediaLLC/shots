@@ -40,7 +40,7 @@ export function primaryChannel(primaryPlatform: string | null | undefined): Draf
 }
 
 /** What kind of post a draft is. A thread is a standard draft with several posts. */
-export const draftKindSchema = z.enum(['standard', 'reply', 'quote', 'repurpose', 'article'])
+export const draftKindSchema = z.enum(['standard', 'reply', 'quote', 'repurpose', 'article', 'substack'])
 
 /** One of {@link draftKindSchema}. */
 export type DraftKind = z.infer<typeof draftKindSchema>
@@ -275,7 +275,7 @@ export const EMPTY_PLATFORM_VERSIONS: PlatformVersions = {
 }
 
 /** What a target is: the post a reply answers, a quote embeds, or a repost came from. */
-export const draftTargetKindSchema = z.enum(['reply', 'quote', 'repurpose'])
+export const draftTargetKindSchema = z.enum(['reply', 'quote', 'repurpose', 'substack'])
 
 /** One of {@link draftTargetKindSchema}. */
 export type DraftTargetKind = z.infer<typeof draftTargetKindSchema>

@@ -15,38 +15,11 @@ import { draftAssetNode, supportedDraftMedia } from '@/lib/platform/asset-handof
 import { useTRPC, useTRPCClient } from '@/lib/trpc/react'
 import { cn } from '@/lib/utils'
 import type { DraftChannel } from '@/lib/write/document'
-import { filenameCaptionIfEligible } from '@/lib/write/filename-caption'
-import { attachmentsIn, insertAttachments, removeAttachment } from '@/lib/write/media-operations'
+import { attachmentsIn, insertAttachments, maybeFillFilenameCaption, removeAttachment } from '@/lib/write/media-operations'
 import { DESTINATION_MEDIA, mediaProblems } from '@/lib/write/media-rules'
 import { MediaThumb } from './media-thumb'
 
 const RECENT_SHOWN = 6
-
-/**
- * If the "Use file name as caption" preference is on and the draft currently
- * has no text, inserts the first eligible video's filename stem verbatim.
- */
-export function maybeFillFilenameCaption(
-  editor: PlateEditor,
-  candidates: readonly { fileName?: string | null; mimeType?: string | null }[],
-  enabled: boolean
-): void {
-  if (!enabled || candidates.length === 0) return
-  const currentCaption = editor.api.string([])
-  for (const candidate of candidates) {
-    const derived = filenameCaptionIfEligible({
-      currentCaption,
-      enabled,
-      fileName: candidate.fileName,
-      mimeType: candidate.mimeType,
-    })
-    if (derived) {
-      if (!editor.selection) editor.tf.select(editor.api.start([]))
-      editor.tf.insertText(derived)
-      return
-    }
-  }
-}
 
 /** Uploads files into the draft, as a drop or a picker does: the media plugin takes a FileList. */
 export async function uploadFiles(
@@ -54,16 +27,8 @@ export async function uploadFiles(
   files: File[],
   options?: { useFilenameAsCaption?: boolean }
 ) {
-  maybeFillFilenameCaption(
-    editor,
-    files.map((file) => ({ fileName: file.name, mimeType: file.type })),
-    Boolean(options?.useFilenameAsCaption)
-  )
-  const { PlaceholderPlugin } = await import('@shots/platejs-editor/@platejs/media/react')
-  if (!editor.selection) editor.tf.select(editor.api.end([]))
-  const list = new DataTransfer()
-  files.forEach((file) => list.items.add(file))
-  editor.getTransforms(PlaceholderPlugin).insert.media(list.files)
+  const { insertMedia } = await import('@/components/drafts/media-upload')
+  insertMedia(editor, files, Boolean(options?.useFilenameAsCaption))
 }
 
 const ACCEPT = {

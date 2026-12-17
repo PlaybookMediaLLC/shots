@@ -37,7 +37,7 @@ func TestXContentUsesVerifiedLimitsWithoutChangingContent(t *testing.T) {
 		{{MIME: "video/mp4", Bytes: 1}},
 		{{MIME: "image/svg+xml", Bytes: 1}},
 		{{MIME: "image/png", Bytes: 0}},
-		{{MIME: "image/png", Bytes: 1}, {MIME: "image/png", Bytes: 1}, {MIME: "image/png", Bytes: 1}, {MIME: "image/png", Bytes: 1}, {MIME: "image/png", Bytes: 1}},
+		make([]XMedia, 21),
 	} {
 		if CheckXMedia(standard, media) == nil {
 			t.Fatalf("unsupported selection accepted: %+v", media)
@@ -62,5 +62,51 @@ func TestXContentUsesVerifiedLimitsWithoutChangingContent(t *testing.T) {
 	if err := CheckXMedia(XStandardPostLimits("read-write", nil), []XMedia{{MIME: "video/mp4", Bytes: 1}}); err == nil ||
 		err.Error() != "Reconnect X to verify this account's video limits." {
 		t.Fatalf("unverified wording: %v", err)
+	}
+}
+
+func TestXPhotoLimitAcrossStoredCapabilities(t *testing.T) {
+	photos := make([]XMedia, 21)
+	for i := range photos {
+		photos[i] = XMedia{MIME: "image/jpeg", Bytes: 1}
+	}
+	for _, n := range []int{4, 20} {
+		caps := XStandardPostLimits("read-write", nil)
+		caps.MaxImages = n
+		if err := CheckXMedia(caps, photos[:20]); err != nil {
+			t.Fatal(n, err)
+		}
+		if err := CheckXMedia(caps, photos); err == nil {
+			t.Fatal("accepted 21 photos", n)
+		}
+		photos[19].Bytes = 5000001
+		if err := CheckXMedia(caps, photos[:20]); err == nil {
+			t.Fatal("last photo was not checked")
+		}
+		photos[19].Bytes = 1
+	}
+}
+
+func TestMixedXMediaNeedsGrantAndChecksEveryItem(t *testing.T) {
+	tier := "None"
+	caps := XVerifiedAccountLimits("read-write", &tier)
+	files := []XMedia{{MIME: "image/gif", Bytes: 10}, {MIME: "image/png", Bytes: 10}, {MIME: "video/mp4", Bytes: 100, DurationMs: 1000}}
+	t.Setenv("PLATFORM_X_MIXED_MEDIA_ENABLED", "true")
+	if err := CheckXMedia(caps, files); err != nil {
+		t.Fatal(err)
+	}
+	for _, extra := range []XMedia{files[0], files[2]} {
+		if err := CheckXMedia(caps, append(files, extra)); err == nil {
+			t.Fatalf("mixed media bypassed the %s count", extra.MIME)
+		}
+	}
+	files[2].DurationMs = 1200001
+	if CheckXMedia(caps, files) == nil {
+		t.Fatal("overlong video allowed")
+	}
+	files[2].DurationMs = 1000
+	t.Setenv("PLATFORM_X_MIXED_MEDIA_ENABLED", "false")
+	if CheckXMedia(caps, files) == nil {
+		t.Fatal("revoked grant still works")
 	}
 }

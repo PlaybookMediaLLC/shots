@@ -11,6 +11,7 @@ import (
 
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/scheduledpost"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/draftdoc"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/postoptions"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/publishing"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/socialidentity"
@@ -24,8 +25,6 @@ import (
 // retried until a person has checked the platform and said which it is.
 
 var (
-	xStatusID       = regexp.MustCompile(`/status/([0-9]{1,30})`)
-	linkedInURN     = regexp.MustCompile(`urn:li:(?:share|ugcPost|activity):[0-9]{1,30}`)
 	tikTokVideoPath = regexp.MustCompile(`^/@([A-Za-z0-9_.]{1,24})/video/([1-9][0-9]{0,29})/?$`)
 	youTubeVideoID  = regexp.MustCompile(`^[A-Za-z0-9_-]{11}$`)
 	// postLinks are the links a person may give for a live post on platforms
@@ -166,6 +165,9 @@ func (c *Configuration) RetryContentDraftPost(ctx context.Context, actor Actor, 
 	if err != nil {
 		return nil, err
 	}
+	if err := bindDraftQuotes(ctx, tx, retried, []string{post.ID}); err != nil {
+		return nil, err
+	}
 	if err := recordProductActivity(ctx, tx, actor, "post.scheduled", "post.retried", "scheduled_post", retried.ID,
 		map[string]any{"contentDraftId": *post.ContentDraftID, "from": post.ID}); err != nil {
 		return nil, err
@@ -211,12 +213,22 @@ func (c *Configuration) ReconcileContentDraftPost(ctx context.Context, actor Act
 		remote := ""
 		switch platform := socialplatform.Canonical(post.Edges.ChannelConnection.Platform); {
 		case input.URL == "":
-		case platform == "x":
-			if match := xStatusID.FindStringSubmatch(input.URL); match != nil {
-				remote = match[1]
+		case platform == "x" || platform == "linkedin":
+			target, err := draftTarget("quote", &draftdoc.Target{URL: input.URL})
+			if err != nil || target.Platform != platform {
+				break
 			}
-		case platform == "linkedin":
-			remote = linkedInURN.FindString(input.URL)
+			if platform == "x" {
+				parsed, err := url.Parse(target.URL)
+				if err != nil {
+					break
+				}
+				account, id, ok := strings.Cut(strings.TrimPrefix(parsed.EscapedPath(), "/"), "/status/")
+				if !ok || strings.TrimSuffix(id, "/") != target.RemoteID || (account != "i" && account != "i/web" && namesOtherAccount(post.Edges.ChannelConnection, account)) {
+					break
+				}
+			}
+			remote = target.RemoteID
 		case platform == "tiktok" || platform == "youtube":
 			parsed, err := url.Parse(input.URL)
 			if err != nil || parsed.Scheme != "https" || parsed.User != nil {
@@ -258,12 +270,25 @@ func (c *Configuration) ReconcileContentDraftPost(ctx context.Context, actor Act
 				update.SetThreadProgress(progress)
 			}
 		case platform == "bluesky":
-			// Kept as an at:// URI, as the worker keeps it. shortcut: a link naming
-			// the account by DID passes unchecked, as the connection records no DID.
-			if uri, err := socialidentity.BlueskyPostURI(input.URL); err == nil {
-				if actor, _, _ := strings.Cut(strings.TrimPrefix(uri, "at://"), "/"); socialidentity.BlueskyDID(actor) || !namesOtherAccount(post.Edges.ChannelConnection, actor) {
-					remote = uri
-				}
+			uri, err := socialidentity.BlueskyPostURI(input.URL)
+			if err != nil {
+				break
+			}
+			authority, path, _ := strings.Cut(strings.TrimPrefix(uri, "at://"), "/")
+			conn := post.Edges.ChannelConnection
+			if !socialidentity.BlueskyDID(authority) && (optionalText(conn.Handle) == "" || namesOtherAccount(conn, authority)) {
+				break
+			}
+			did, _, err := verifiedBlueskyAccount(ctx, tx, conn)
+			if err != nil {
+				return nil, err
+			}
+			if socialidentity.BlueskyDID(authority) && authority != did {
+				break
+			}
+			remote = uri
+			if did != "" {
+				remote = "at://" + did + "/" + path
 			}
 		case platform == "mastodon":
 			// shortcut: any instance's status link passes, as the connection does not record its instance; check it once it does.
@@ -311,7 +336,11 @@ func (c *Configuration) ReconcileContentDraftPost(ctx context.Context, actor Act
 	if err != nil {
 		return nil, err
 	}
+	if err := publishing.ReconcileLinkedQuotes(ctx, tx, updated); err != nil {
+		return nil, err
+	}
 	if input.Live {
+		updated.Edges.ChannelConnection = post.Edges.ChannelConnection
 		if err := publishing.EmitDraftPublished(ctx, tx, updated, optionalText(updated.RemotePostID)); err != nil {
 			return nil, err
 		}

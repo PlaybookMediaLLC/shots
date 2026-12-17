@@ -21,6 +21,12 @@ const (
 	FieldOrganizationID = "organizationId"
 	// FieldRootScheduledPostID holds the string denoting the root_scheduled_post_id field in the database.
 	FieldRootScheduledPostID = "rootScheduledPostId"
+	// FieldRootDraftID holds the string denoting the root_draft_id field in the database.
+	FieldRootDraftID = "rootDraftId"
+	// FieldRootChannelConnectionID holds the string denoting the root_channel_connection_id field in the database.
+	FieldRootChannelConnectionID = "rootChannelConnectionId"
+	// FieldConfirmedByUserID holds the string denoting the confirmed_by_user_id field in the database.
+	FieldConfirmedByUserID = "confirmedByUserId"
 	// FieldQuoteSocialSetID holds the string denoting the quote_social_set_id field in the database.
 	FieldQuoteSocialSetID = "quoteSocialSetId"
 	// FieldQuoteChannelConnectionID holds the string denoting the quote_channel_connection_id field in the database.
@@ -50,6 +56,9 @@ var Columns = []string{
 	FieldID,
 	FieldOrganizationID,
 	FieldRootScheduledPostID,
+	FieldRootDraftID,
+	FieldRootChannelConnectionID,
+	FieldConfirmedByUserID,
 	FieldQuoteSocialSetID,
 	FieldQuoteChannelConnectionID,
 	FieldPlatform,
@@ -137,6 +146,21 @@ func ByOrganizationID(opts ...sql.OrderTermOption) OrderOption {
 // ByRootScheduledPostID orders the results by the root_scheduled_post_id field.
 func ByRootScheduledPostID(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldRootScheduledPostID, opts...).ToFunc()
+}
+
+// ByRootDraftID orders the results by the root_draft_id field.
+func ByRootDraftID(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldRootDraftID, opts...).ToFunc()
+}
+
+// ByRootChannelConnectionID orders the results by the root_channel_connection_id field.
+func ByRootChannelConnectionID(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldRootChannelConnectionID, opts...).ToFunc()
+}
+
+// ByConfirmedByUserID orders the results by the confirmed_by_user_id field.
+func ByConfirmedByUserID(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldConfirmedByUserID, opts...).ToFunc()
 }
 
 // ByQuoteSocialSetID orders the results by the quote_social_set_id field.

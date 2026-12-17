@@ -5765,6 +5765,9 @@
                                     "null"
                                   ]
                                 },
+                                "xMixedMedia": {
+                                  "type": "boolean"
+                                },
                                 "xQuotes": {
                                   "type": "boolean"
                                 },
@@ -6475,6 +6478,9 @@
                               "null"
                             ]
                           },
+                          "xMixedMedia": {
+                            "type": "boolean"
+                          },
                           "xQuotes": {
                             "type": "boolean"
                           },
@@ -6887,6 +6893,9 @@
                               "boolean",
                               "null"
                             ]
+                          },
+                          "xMixedMedia": {
+                            "type": "boolean"
                           },
                           "xQuotes": {
                             "type": "boolean"
@@ -7838,6 +7847,9 @@
                               "boolean",
                               "null"
                             ]
+                          },
+                          "xMixedMedia": {
+                            "type": "boolean"
                           },
                           "xQuotes": {
                             "type": "boolean"
@@ -8941,6 +8953,33 @@
                                 "kind",
                                 "status",
                                 "updatedAt"
+                              ],
+                              "additionalProperties": false
+                            }
+                          },
+                          "linkedQuotes": {
+                            "type": "array",
+                            "items": {
+                              "type": "object",
+                              "properties": {
+                                "platform": {
+                                  "type": "string"
+                                },
+                                "socialSetId": {
+                                  "type": "string"
+                                },
+                                "delayMinutes": {
+                                  "type": "integer",
+                                  "exclusiveMinimum": 0,
+                                  "maximum": 9007199254740991
+                                },
+                                "childPostId": {
+                                  "type": "string"
+                                }
+                              },
+                              "required": [
+                                "socialSetId",
+                                "delayMinutes"
                               ],
                               "additionalProperties": false
                             }
@@ -11187,7 +11226,7 @@
           "minimumPlan": "free",
           "quota": "api:write:minute"
         },
-        "description": "Creates a single-use, session-bound Bluesky connection attempt for an owner or admin. No social set is created yet. Reconnect retains the original account identity. Each call creates a new attempt; do not retry a lost begin response automatically. API keys cannot connect accounts.",
+        "description": "Creates a single-use, session-bound Bluesky connection attempt for an owner or admin. Include a full handle to start OAuth. The optional authorization URL opens the verified provider. No social set is created yet. Reconnect retains the original account identity. Each call creates a new attempt; do not retry a lost begin response automatically. API keys cannot connect accounts.",
         "operationId": "beginBlueskyConnection",
         "requestBody": {
           "required": true,
@@ -11299,7 +11338,7 @@
           "minimumPlan": "free",
           "quota": "api:write:minute"
         },
-        "description": "Verifies a dedicated app password and commits the account to the original authorized social set. Credentials belong only in this POST body and must never be logged or persisted by clients. Omit credentials to recover a saved result after interruption. An uncertain external exchange returns a conflict and is not automatically retried. The backend rechecks the original session, workspace and target before committing.",
+        "description": "Verifies an OAuth callback or dedicated app password and commits the account to the original authorized social set. Credentials belong only in this POST body and must never be logged or persisted by clients. Omit callback and credentials to recover a saved result after interruption. An uncertain external exchange returns a conflict and is not automatically retried. The backend rechecks the original session, workspace and target before committing.",
         "operationId": "completeBlueskyConnection",
         "requestBody": {
           "required": true,
@@ -17250,7 +17289,8 @@
                 "reply",
                 "quote",
                 "repurpose",
-                "article"
+                "article",
+                "substack"
               ]
             }
           },
@@ -18428,7 +18468,8 @@
                             "reply",
                             "quote",
                             "repurpose",
-                            "article"
+                            "article",
+                            "substack"
                           ]
                         },
                         "nextPostAt": {
@@ -19078,7 +19119,8 @@
                                   "enum": [
                                     "reply",
                                     "quote",
-                                    "repurpose"
+                                    "repurpose",
+                                    "substack"
                                   ]
                                 },
                                 "platform": {
@@ -19112,6 +19154,76 @@
                               "type": "null"
                             }
                           ]
+                        },
+                        "targetPreview": {
+                          "type": "object",
+                          "properties": {
+                            "remoteId": {
+                              "type": "string",
+                              "pattern": "^\\d{1,30}$"
+                            },
+                            "text": {
+                              "type": "string"
+                            },
+                            "media": {
+                              "maxItems": 20,
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "assetId": {
+                                    "type": "string",
+                                    "pattern": "^(?:[a-z0-9]{10,32}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$"
+                                  },
+                                  "alt": {
+                                    "type": "string"
+                                  },
+                                  "mediaType": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "assetId",
+                                  "alt",
+                                  "mediaType"
+                                ],
+                                "additionalProperties": false
+                              }
+                            }
+                          },
+                          "required": [
+                            "remoteId",
+                            "text",
+                            "media"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "linkedQuotes": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "platform": {
+                                "type": "string"
+                              },
+                              "socialSetId": {
+                                "type": "string"
+                              },
+                              "delayMinutes": {
+                                "type": "integer",
+                                "exclusiveMinimum": 0,
+                                "maximum": 9007199254740991
+                              },
+                              "childPostId": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "socialSetId",
+                              "delayMinutes"
+                            ],
+                            "additionalProperties": false
+                          }
                         }
                       },
                       "required": [
@@ -19904,7 +20016,8 @@
                             "reply",
                             "quote",
                             "repurpose",
-                            "article"
+                            "article",
+                            "substack"
                           ]
                         },
                         "nextPostAt": {
@@ -20554,7 +20667,8 @@
                                   "enum": [
                                     "reply",
                                     "quote",
-                                    "repurpose"
+                                    "repurpose",
+                                    "substack"
                                   ]
                                 },
                                 "platform": {
@@ -20588,6 +20702,76 @@
                               "type": "null"
                             }
                           ]
+                        },
+                        "targetPreview": {
+                          "type": "object",
+                          "properties": {
+                            "remoteId": {
+                              "type": "string",
+                              "pattern": "^\\d{1,30}$"
+                            },
+                            "text": {
+                              "type": "string"
+                            },
+                            "media": {
+                              "maxItems": 20,
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "assetId": {
+                                    "type": "string",
+                                    "pattern": "^(?:[a-z0-9]{10,32}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$"
+                                  },
+                                  "alt": {
+                                    "type": "string"
+                                  },
+                                  "mediaType": {
+                                    "type": "string"
+                                  }
+                                },
+                                "required": [
+                                  "assetId",
+                                  "alt",
+                                  "mediaType"
+                                ],
+                                "additionalProperties": false
+                              }
+                            }
+                          },
+                          "required": [
+                            "remoteId",
+                            "text",
+                            "media"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "linkedQuotes": {
+                          "type": "array",
+                          "items": {
+                            "type": "object",
+                            "properties": {
+                              "platform": {
+                                "type": "string"
+                              },
+                              "socialSetId": {
+                                "type": "string"
+                              },
+                              "delayMinutes": {
+                                "type": "integer",
+                                "exclusiveMinimum": 0,
+                                "maximum": 9007199254740991
+                              },
+                              "childPostId": {
+                                "type": "string"
+                              }
+                            },
+                            "required": [
+                              "socialSetId",
+                              "delayMinutes"
+                            ],
+                            "additionalProperties": false
+                          }
                         }
                       },
                       "required": [
@@ -28367,6 +28551,306 @@
         ]
       }
     },
+    "/api/v1/content-drafts/{id}/cross-quotes": {
+      "post": {
+        "x-shots-entitlement": {
+          "feature": "content:drafts",
+          "minimumPlan": "free"
+        },
+        "description": "Confirm a delayed quote on a connected account. For a recovered post, send the quote ID and the exact target returned by the list operation.",
+        "operationId": "createDraftQuote",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^(?:[a-z0-9]{10,32}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "reconfirmQuoteId": {
+                    "type": "string",
+                    "pattern": "^(?:[a-z0-9]{10,32}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$"
+                  },
+                  "confirmedTarget": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 2048
+                  },
+                  "caption": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 3000
+                  },
+                  "delayMinutes": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 10080
+                  },
+                  "quoteChannelConnectionId": {
+                    "type": "string",
+                    "pattern": "^(?:[a-z0-9]{10,32}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$"
+                  },
+                  "quoteSocialSetId": {
+                    "type": "string",
+                    "pattern": "^(?:[a-z0-9]{10,32}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$"
+                  },
+                  "requestKey": {
+                    "type": "string",
+                    "format": "uuid",
+                    "pattern": "^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+                  },
+                  "rootChannelConnectionId": {
+                    "type": "string",
+                    "pattern": "^(?:[a-z0-9]{10,32}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$"
+                  }
+                },
+                "required": [
+                  "caption",
+                  "delayMinutes",
+                  "quoteChannelConnectionId",
+                  "quoteSocialSetId",
+                  "requestKey",
+                  "rootChannelConnectionId"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Confirmed quote.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DraftQuote"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "A signed-in workspace session is required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The member lacks the permission or plan, the sign-in is not fresh enough, or the request sent an API key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The source or account cannot accept this quote.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "A required dependency is unavailable.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "workspaceSession": []
+          }
+        ],
+        "summary": "Schedule a quote after publication",
+        "tags": [
+          "Workspace"
+        ]
+      },
+      "get": {
+        "x-shots-entitlement": {
+          "feature": "content:drafts",
+          "minimumPlan": "free"
+        },
+        "description": "Read delayed quotes for a visible draft and accessible profiles.",
+        "operationId": "listDraftQuotes",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^(?:[a-z0-9]{10,32}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Quotes in delay order.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DraftQuoteList"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "A signed-in workspace session is required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The member lacks the permission or plan, the sign-in is not fresh enough, or the request sent an API key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "A required dependency is unavailable.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "workspaceSession": []
+          }
+        ],
+        "summary": "List quotes of a draft",
+        "tags": [
+          "Workspace"
+        ]
+      }
+    },
+    "/api/v1/content-drafts/{id}/cross-quotes/{quoteId}": {
+      "delete": {
+        "x-shots-entitlement": {
+          "feature": "content:drafts",
+          "minimumPlan": "free"
+        },
+        "description": "Cancel a pending quote before publishing begins.",
+        "operationId": "deleteDraftQuote",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "id",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^(?:[a-z0-9]{10,32}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$"
+            }
+          },
+          {
+            "in": "path",
+            "name": "quoteId",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^(?:[a-z0-9]{10,32}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Removed quote.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DraftQuoteDeleted"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "A signed-in workspace session is required.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "The member lacks the permission or plan, the sign-in is not fresh enough, or the request sent an API key.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "The quote is already publishing or complete.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "A required dependency is unavailable.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "workspaceSession": []
+          }
+        ],
+        "summary": "Cancel a draft quote",
+        "tags": [
+          "Workspace"
+        ]
+      }
+    },
     "/api/v1/social-sets/{id}/pillars": {
       "get": {
         "x-shots-entitlement": {
@@ -34792,7 +35276,8 @@
                     "reply",
                     "quote",
                     "repurpose",
-                    "article"
+                    "article",
+                    "substack"
                   ]
                 },
                 "nextPostAt": {
@@ -35442,7 +35927,8 @@
                           "enum": [
                             "reply",
                             "quote",
-                            "repurpose"
+                            "repurpose",
+                            "substack"
                           ]
                         },
                         "platform": {
@@ -35476,6 +35962,76 @@
                       "type": "null"
                     }
                   ]
+                },
+                "targetPreview": {
+                  "type": "object",
+                  "properties": {
+                    "remoteId": {
+                      "type": "string",
+                      "pattern": "^\\d{1,30}$"
+                    },
+                    "text": {
+                      "type": "string"
+                    },
+                    "media": {
+                      "maxItems": 20,
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "assetId": {
+                            "type": "string",
+                            "pattern": "^(?:[a-z0-9]{10,32}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$"
+                          },
+                          "alt": {
+                            "type": "string"
+                          },
+                          "mediaType": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "assetId",
+                          "alt",
+                          "mediaType"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "remoteId",
+                    "text",
+                    "media"
+                  ],
+                  "additionalProperties": false
+                },
+                "linkedQuotes": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "platform": {
+                        "type": "string"
+                      },
+                      "socialSetId": {
+                        "type": "string"
+                      },
+                      "delayMinutes": {
+                        "type": "integer",
+                        "exclusiveMinimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      "childPostId": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "socialSetId",
+                      "delayMinutes"
+                    ],
+                    "additionalProperties": false
+                  }
                 }
               },
               "required": [
@@ -36856,6 +37412,9 @@
             "type": "string",
             "minLength": 1,
             "maxLength": 160
+          },
+          "handle": {
+            "type": "string"
           }
         },
         "required": [
@@ -36869,6 +37428,11 @@
           "state": {
             "type": "string",
             "pattern": "^[A-Za-z0-9_-]{32,512}$"
+          },
+          "authorizationUrl": {
+            "type": "string",
+            "maxLength": 8192,
+            "format": "uri"
           }
         },
         "required": [
@@ -36882,6 +37446,26 @@
           "state": {
             "type": "string",
             "pattern": "^[A-Za-z0-9_-]{32,512}$"
+          },
+          "callback": {
+            "type": "object",
+            "properties": {
+              "code": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 4096
+              },
+              "issuer": {
+                "type": "string",
+                "maxLength": 512,
+                "format": "uri"
+              }
+            },
+            "required": [
+              "code",
+              "issuer"
+            ],
+            "additionalProperties": false
           },
           "credentials": {
             "type": "object",
@@ -42861,7 +43445,8 @@
                     "reply",
                     "quote",
                     "repurpose",
-                    "article"
+                    "article",
+                    "substack"
                   ]
                 },
                 "nextPostAt": {
@@ -43511,7 +44096,8 @@
                           "enum": [
                             "reply",
                             "quote",
-                            "repurpose"
+                            "repurpose",
+                            "substack"
                           ]
                         },
                         "platform": {
@@ -43545,6 +44131,76 @@
                       "type": "null"
                     }
                   ]
+                },
+                "targetPreview": {
+                  "type": "object",
+                  "properties": {
+                    "remoteId": {
+                      "type": "string",
+                      "pattern": "^\\d{1,30}$"
+                    },
+                    "text": {
+                      "type": "string"
+                    },
+                    "media": {
+                      "maxItems": 20,
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "assetId": {
+                            "type": "string",
+                            "pattern": "^(?:[a-z0-9]{10,32}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$"
+                          },
+                          "alt": {
+                            "type": "string"
+                          },
+                          "mediaType": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "assetId",
+                          "alt",
+                          "mediaType"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "remoteId",
+                    "text",
+                    "media"
+                  ],
+                  "additionalProperties": false
+                },
+                "linkedQuotes": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "platform": {
+                        "type": "string"
+                      },
+                      "socialSetId": {
+                        "type": "string"
+                      },
+                      "delayMinutes": {
+                        "type": "integer",
+                        "exclusiveMinimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      "childPostId": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "socialSetId",
+                      "delayMinutes"
+                    ],
+                    "additionalProperties": false
+                  }
                 }
               },
               "required": [
@@ -43957,7 +44613,8 @@
                     "reply",
                     "quote",
                     "repurpose",
-                    "article"
+                    "article",
+                    "substack"
                   ]
                 },
                 "nextPostAt": {
@@ -44607,7 +45264,8 @@
                           "enum": [
                             "reply",
                             "quote",
-                            "repurpose"
+                            "repurpose",
+                            "substack"
                           ]
                         },
                         "platform": {
@@ -44641,6 +45299,76 @@
                       "type": "null"
                     }
                   ]
+                },
+                "targetPreview": {
+                  "type": "object",
+                  "properties": {
+                    "remoteId": {
+                      "type": "string",
+                      "pattern": "^\\d{1,30}$"
+                    },
+                    "text": {
+                      "type": "string"
+                    },
+                    "media": {
+                      "maxItems": 20,
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "properties": {
+                          "assetId": {
+                            "type": "string",
+                            "pattern": "^(?:[a-z0-9]{10,32}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$"
+                          },
+                          "alt": {
+                            "type": "string"
+                          },
+                          "mediaType": {
+                            "type": "string"
+                          }
+                        },
+                        "required": [
+                          "assetId",
+                          "alt",
+                          "mediaType"
+                        ],
+                        "additionalProperties": false
+                      }
+                    }
+                  },
+                  "required": [
+                    "remoteId",
+                    "text",
+                    "media"
+                  ],
+                  "additionalProperties": false
+                },
+                "linkedQuotes": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {
+                      "platform": {
+                        "type": "string"
+                      },
+                      "socialSetId": {
+                        "type": "string"
+                      },
+                      "delayMinutes": {
+                        "type": "integer",
+                        "exclusiveMinimum": 0,
+                        "maximum": 9007199254740991
+                      },
+                      "childPostId": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "socialSetId",
+                      "delayMinutes"
+                    ],
+                    "additionalProperties": false
+                  }
                 }
               },
               "required": [
@@ -45326,7 +46054,8 @@
                 "enum": [
                   "reply",
                   "quote",
-                  "repurpose"
+                  "repurpose",
+                  "substack"
                 ]
               },
               "platform": {
@@ -45357,7 +46086,7 @@
             "additionalProperties": false
           },
           "assetIds": {
-            "maxItems": 20,
+            "maxItems": 500,
             "type": "array",
             "items": {
               "type": "string",
@@ -45439,7 +46168,8 @@
               "reply",
               "quote",
               "repurpose",
-              "article"
+              "article",
+              "substack"
             ]
           },
           "primaryPlatform": {
@@ -45830,7 +46560,8 @@
               "reply",
               "quote",
               "repurpose",
-              "article"
+              "article",
+              "substack"
             ]
           },
           "nextPostAt": {
@@ -46480,7 +47211,8 @@
                     "enum": [
                       "reply",
                       "quote",
-                      "repurpose"
+                      "repurpose",
+                      "substack"
                     ]
                   },
                   "platform": {
@@ -46514,6 +47246,76 @@
                 "type": "null"
               }
             ]
+          },
+          "targetPreview": {
+            "type": "object",
+            "properties": {
+              "remoteId": {
+                "type": "string",
+                "pattern": "^\\d{1,30}$"
+              },
+              "text": {
+                "type": "string"
+              },
+              "media": {
+                "maxItems": 20,
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "assetId": {
+                      "type": "string",
+                      "pattern": "^(?:[a-z0-9]{10,32}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$"
+                    },
+                    "alt": {
+                      "type": "string"
+                    },
+                    "mediaType": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "assetId",
+                    "alt",
+                    "mediaType"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            },
+            "required": [
+              "remoteId",
+              "text",
+              "media"
+            ],
+            "additionalProperties": false
+          },
+          "linkedQuotes": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "platform": {
+                  "type": "string"
+                },
+                "socialSetId": {
+                  "type": "string"
+                },
+                "delayMinutes": {
+                  "type": "integer",
+                  "exclusiveMinimum": 0,
+                  "maximum": 9007199254740991
+                },
+                "childPostId": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "socialSetId",
+                "delayMinutes"
+              ],
+              "additionalProperties": false
+            }
           }
         },
         "required": [
@@ -47190,7 +47992,8 @@
                 "enum": [
                   "reply",
                   "quote",
-                  "repurpose"
+                  "repurpose",
+                  "substack"
                 ]
               },
               "platform": {
@@ -47221,7 +48024,7 @@
             "additionalProperties": false
           },
           "assetIds": {
-            "maxItems": 20,
+            "maxItems": 500,
             "type": "array",
             "items": {
               "type": "string",
@@ -48411,7 +49214,8 @@
                   "reply",
                   "quote",
                   "repurpose",
-                  "article"
+                  "article",
+                  "substack"
                 ]
               },
               "nextPostAt": {
@@ -49061,7 +49865,8 @@
                         "enum": [
                           "reply",
                           "quote",
-                          "repurpose"
+                          "repurpose",
+                          "substack"
                         ]
                       },
                       "platform": {
@@ -49095,6 +49900,76 @@
                     "type": "null"
                   }
                 ]
+              },
+              "targetPreview": {
+                "type": "object",
+                "properties": {
+                  "remoteId": {
+                    "type": "string",
+                    "pattern": "^\\d{1,30}$"
+                  },
+                  "text": {
+                    "type": "string"
+                  },
+                  "media": {
+                    "maxItems": 20,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "assetId": {
+                          "type": "string",
+                          "pattern": "^(?:[a-z0-9]{10,32}|[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$"
+                        },
+                        "alt": {
+                          "type": "string"
+                        },
+                        "mediaType": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "assetId",
+                        "alt",
+                        "mediaType"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "required": [
+                  "remoteId",
+                  "text",
+                  "media"
+                ],
+                "additionalProperties": false
+              },
+              "linkedQuotes": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "platform": {
+                      "type": "string"
+                    },
+                    "socialSetId": {
+                      "type": "string"
+                    },
+                    "delayMinutes": {
+                      "type": "integer",
+                      "exclusiveMinimum": 0,
+                      "maximum": 9007199254740991
+                    },
+                    "childPostId": {
+                      "type": "string"
+                    }
+                  },
+                  "required": [
+                    "socialSetId",
+                    "delayMinutes"
+                  ],
+                  "additionalProperties": false
+                }
               }
             },
             "required": [
@@ -51188,6 +52063,224 @@
           "revision",
           "note",
           "command"
+        ],
+        "additionalProperties": false
+      },
+      "DraftQuote": {
+        "type": "object",
+        "properties": {
+          "reconfirmation": {
+            "type": "object",
+            "properties": {
+              "published": {
+                "type": "boolean"
+              },
+              "target": {
+                "type": "string"
+              },
+              "url": {
+                "type": "string",
+                "format": "uri"
+              }
+            },
+            "required": [
+              "published",
+              "target"
+            ],
+            "additionalProperties": false
+          },
+          "rootDraftId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "rootChannelConnectionId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "caption": {
+            "type": "string"
+          },
+          "childScheduledPostId": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "createdAt": {
+            "type": "string"
+          },
+          "delayMinutes": {
+            "type": "integer",
+            "minimum": -9007199254740991,
+            "maximum": 9007199254740991
+          },
+          "failureMessage": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "id": {
+            "type": "string"
+          },
+          "platform": {
+            "type": "string"
+          },
+          "quoteChannelConnectionId": {
+            "type": "string"
+          },
+          "quoteSocialSetId": {
+            "type": "string"
+          },
+          "rootScheduledPostId": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PENDING",
+              "SCHEDULED",
+              "PUBLISHED",
+              "CANCELLED",
+              "FAILED"
+            ]
+          }
+        },
+        "required": [
+          "caption",
+          "createdAt",
+          "delayMinutes",
+          "id",
+          "platform",
+          "quoteChannelConnectionId",
+          "quoteSocialSetId",
+          "rootScheduledPostId",
+          "status"
+        ],
+        "additionalProperties": false
+      },
+      "DraftQuoteList": {
+        "type": "object",
+        "properties": {
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "reconfirmation": {
+                  "type": "object",
+                  "properties": {
+                    "published": {
+                      "type": "boolean"
+                    },
+                    "target": {
+                      "type": "string"
+                    },
+                    "url": {
+                      "type": "string",
+                      "format": "uri"
+                    }
+                  },
+                  "required": [
+                    "published",
+                    "target"
+                  ],
+                  "additionalProperties": false
+                },
+                "rootDraftId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "rootChannelConnectionId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "caption": {
+                  "type": "string"
+                },
+                "childScheduledPostId": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "createdAt": {
+                  "type": "string"
+                },
+                "delayMinutes": {
+                  "type": "integer",
+                  "minimum": -9007199254740991,
+                  "maximum": 9007199254740991
+                },
+                "failureMessage": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "id": {
+                  "type": "string"
+                },
+                "platform": {
+                  "type": "string"
+                },
+                "quoteChannelConnectionId": {
+                  "type": "string"
+                },
+                "quoteSocialSetId": {
+                  "type": "string"
+                },
+                "rootScheduledPostId": {
+                  "type": "string"
+                },
+                "status": {
+                  "type": "string",
+                  "enum": [
+                    "PENDING",
+                    "SCHEDULED",
+                    "PUBLISHED",
+                    "CANCELLED",
+                    "FAILED"
+                  ]
+                }
+              },
+              "required": [
+                "caption",
+                "createdAt",
+                "delayMinutes",
+                "id",
+                "platform",
+                "quoteChannelConnectionId",
+                "quoteSocialSetId",
+                "rootScheduledPostId",
+                "status"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": [
+          "items"
+        ],
+        "additionalProperties": false
+      },
+      "DraftQuoteDeleted": {
+        "type": "object",
+        "properties": {
+          "deleted": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "deleted"
         ],
         "additionalProperties": false
       },

@@ -2713,6 +2713,24 @@ func (_m *CrossAccountQuote) GoString() string {
 	b.WriteString(", ")
 	fmt.Fprintf(&b, "RootScheduledPostID:%#v", _m.RootScheduledPostID)
 	b.WriteString(", ")
+	if _m.RootDraftID == nil {
+		b.WriteString("RootDraftID:<nil>")
+	} else {
+		fmt.Fprintf(&b, "RootDraftID:%#v", *_m.RootDraftID)
+	}
+	b.WriteString(", ")
+	if _m.RootChannelConnectionID == nil {
+		b.WriteString("RootChannelConnectionID:<nil>")
+	} else {
+		fmt.Fprintf(&b, "RootChannelConnectionID:%#v", *_m.RootChannelConnectionID)
+	}
+	b.WriteString(", ")
+	if _m.ConfirmedByUserID == nil {
+		b.WriteString("ConfirmedByUserID:<nil>")
+	} else {
+		fmt.Fprintf(&b, "ConfirmedByUserID:%#v", *_m.ConfirmedByUserID)
+	}
+	b.WriteString(", ")
 	fmt.Fprintf(&b, "QuoteSocialSetID:%#v", _m.QuoteSocialSetID)
 	b.WriteString(", ")
 	fmt.Fprintf(&b, "QuoteChannelConnectionID:%#v", _m.QuoteChannelConnectionID)

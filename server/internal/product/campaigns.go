@@ -464,6 +464,25 @@ func validCampaignCreate(input CreateCampaignInput) bool {
 }
 
 func (c *Configuration) CreateCampaign(ctx context.Context, actor Actor, input CreateCampaignInput) (*CampaignDetail, error) {
+	result, err := c.CreateCampaignRecord(ctx, actor, input)
+	if err != nil {
+		return nil, err
+	}
+	detail, err := c.GetCampaign(ctx, actor, result.ID)
+	if err != nil {
+		return nil, err
+	}
+	detail.Created = &result.Created
+	return detail, nil
+}
+
+type CampaignCreation struct {
+	ID      string
+	Created bool
+}
+
+// CreateCampaignRecord returns the write result so callers can load only the fields they need.
+func (c *Configuration) CreateCampaignRecord(ctx context.Context, actor Actor, input CreateCampaignInput) (*CampaignCreation, error) {
 	ctx = ensureActorViewer(ctx, actor)
 	if err := c.authorizeRoles(ctx, actor,
 		"owner", "admin", "creator"); err != nil {
@@ -480,10 +499,8 @@ func (c *Configuration) CreateCampaign(ctx context.Context, actor Actor, input C
 	if replayed, err := c.replayCampaign(ctx, actor, input.IdempotencyKey); replayed != nil || err != nil {
 		return replayed, err
 	}
-	var (
-		id              string
-		errReplayCreate = errors.New("campaign idempotency replay")
-	)
+	var id string
+	var checkReplay bool
 	err := database.WithTx(ctx, c.client, func(tx *ent.Tx) error {
 		var linkedRelease *ent.Release
 		if input.ReleaseID != nil {
@@ -556,10 +573,8 @@ func (c *Configuration) CreateCampaign(ctx context.Context, actor Actor, input C
 		}
 		create.SetNillableIdempotencyKey(input.IdempotencyKey)
 		if _, err := create.Save(ctx); err != nil {
-			// A concurrent create with the same key won; roll back and return its campaign.
-			if ent.IsConstraintError(err) && input.IdempotencyKey != nil {
-				return errReplayCreate
-			}
+			// Check for a concurrent winner after rollback. Preserve other constraint errors.
+			checkReplay = ent.IsConstraintError(err) && input.IdempotencyKey != nil
 			return err
 		}
 		angleIDs := make([]string, 0, len(input.Angles))
@@ -597,24 +612,20 @@ func (c *Configuration) CreateCampaign(ctx context.Context, actor Actor, input C
 				"productSurfaceId": surfaceID, "releaseId": input.ReleaseID,
 				"workspaceAgeSeconds": int(time.Since(org.CreatedAt).Seconds() + 0.5)})
 	})
-	if errors.Is(err, errReplayCreate) {
-		return c.replayCampaign(ctx, actor, input.IdempotencyKey)
+	if checkReplay {
+		if prior, lookupErr := c.replayCampaign(ctx, actor, input.IdempotencyKey); prior != nil || lookupErr != nil {
+			return prior, lookupErr
+		}
 	}
 	if err != nil {
 		return nil, err
 	}
-	detail, err := c.GetCampaign(ctx, actor, id)
-	if err != nil {
-		return nil, err
-	}
-	created := true
-	detail.Created = &created
-	return detail, nil
+	return &CampaignCreation{ID: id, Created: true}, nil
 }
 
 // replayCampaign returns the campaign an earlier create with this
 // idempotency key made in the workspace, or nil when there is none.
-func (c *Configuration) replayCampaign(ctx context.Context, actor Actor, key *string) (*CampaignDetail, error) {
+func (c *Configuration) replayCampaign(ctx context.Context, actor Actor, key *string) (*CampaignCreation, error) {
 	if key == nil {
 		return nil, nil
 	}
@@ -626,13 +637,7 @@ func (c *Configuration) replayCampaign(ctx context.Context, actor Actor, key *st
 	if err != nil {
 		return nil, err
 	}
-	detail, err := c.GetCampaign(ctx, actor, id)
-	if err != nil {
-		return nil, err
-	}
-	created := false
-	detail.Created = &created
-	return detail, nil
+	return &CampaignCreation{ID: id}, nil
 }
 
 // UpdateCampaignPostInput is a person's edit to a post. ExpectedCopy is the

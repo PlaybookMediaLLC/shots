@@ -600,12 +600,13 @@ func TestWritePublishing(t *testing.T) {
 			{"gmb", "", "https://local.google.com/place?id=1&use=posts&lpsid=2", "https://local.google.com/place?id=1&use=posts&lpsid=2", "",
 				[]string{"https://www.google.com/url?q=https://evil.test"}},
 			{"bluesky", "canary.bsky.social", "https://bsky.app/profile/canary.bsky.social/post/3kabc", "at://canary.bsky.social/app.bsky.feed.post/3kabc", "https://bsky.app/profile/canary.bsky.social/post/3kabc",
-				[]string{"https://example.com/profile/canary.bsky.social/post/3kabc", "https://bsky.app/profile/canary.bsky.social", "https://bsky.app/profile/someone.bsky.social/post/3kabc"}},
+				[]string{"https://example.com/profile/canary.bsky.social/post/3kabc", "https://bsky.app/profile/canary.bsky.social", "https://bsky.app/profile/someone.bsky.social/post/3kabc", "at://did:plc:abcdefghijklmnopqrstuvwx/app.bsky.feed.post/3kabc"}},
 			{"mastodon", "", "HTTPS://mastodon.social/@canary/112233", "https://mastodon.social/@canary/112233", "https://mastodon.social/@canary/112233",
 				[]string{"https://mastodon.social/about", "https://user@mastodon.social/@canary/112233", "https://mastodon.social/@canary/112233?ref=x"}},
 			// Legacy names of a platform take its rules.
 			{"mastodon-custom", "", "https://fixture.social/@canary/112233", "https://fixture.social/@canary/112233", "", []string{"https://example.com/about"}},
-			{"twitter", "", "https://x.com/canary/status/1234567890", "1234567890", "", []string{"https://x.com/canary"}},
+			{"twitter", "@canary", "https://x.com/canary/status/1234567890", "1234567890", "", []string{"https://x.com/canary", "https://example.com/status/112", "https://x.com/other/status/789", "https://user@x.com/canary/status/112", "https://x.com/canary/status/123/extra"}},
+			{"linkedin-page", "", "https://www.linkedin.com/feed/update/urn:li:share:912/", "urn:li:share:912", "", []string{"https://example.com/feed/update/urn:li:share:912", "https://user@linkedin.com/feed/update/urn:li:share:912", "https://linkedin.com/search?q=urn:li:share:912", "https://linkedin.com.evil.test/feed/update/urn:li:share:912"}},
 		} {
 			t.Run(item.platform, func(t *testing.T) {
 				connection := connect(item.platform, "link-"+item.platform+"-"+w.id, nil)
@@ -627,6 +628,205 @@ func TestWritePublishing(t *testing.T) {
 				}
 				if stored := w.db.Client.ScheduledPost.GetX(testFixtureCtx(ctx), post.ID); stored.RemotePostID == nil || *stored.RemotePostID != item.remoteID {
 					t.Fatalf("stored remote id %v, want %q", stored.RemotePostID, item.remoteID)
+				}
+			})
+		}
+	})
+
+	t.Run("verified Bluesky recovery requires the bound DID", func(t *testing.T) {
+		external := "did-recovery-" + w.id
+		connection := connect("bluesky", external, &premiumSet.ID)
+		did := "did:plc:abcdefghijklmnopqrstuvwx"
+		caps := socialidentity.BlueskyLexiconLimits()
+		proof, e := json.Marshal(socialidentity.Capabilities{Version: 1, Bluesky: &caps})
+		if e != nil {
+			t.Fatal(e)
+		}
+		w.exec(t, `UPDATE "Integration" SET "internalId"=$2,"verifiedAccountKey"=$3,"verifiedAccountKind"='profile',"verifiedScopes"='["com.atproto.appPass"]',"verifiedCapabilities"=$4,"identityVerifiedAt"=now() WHERE id=$1`, external, did, "bluesky:"+did, string(proof))
+		d := draft(ContentDraftInput{SocialSetID: premiumSet.ID, ChannelConnectionIDs: []string{connection}})
+		post := w.db.Client.ScheduledPost.Create().SetID(cuid.New()).SetOrganizationID(w.org).SetSocialSetID(premiumSet.ID).
+			SetContentDraftID(d.ID).SetChannelConnectionID(connection).SetScheduledFor(time.Now().UTC()).SetStatus(scheduledpost.StatusUNKNOWN_DELIVERY).
+			SetCaption("Bluesky test").SetIdempotencyKey(cuid.New()).SetFailureCode(publishing.FailureUnknownDelivery).SaveX(testFixtureCtx(ctx))
+		link := "at://" + did + "/app.bsky.feed.post/3kabc"
+		if _, e = repo.ReconcileContentDraftPost(ctx, owner, post.ID, ReconcileInput{Live: true, URL: strings.Replace(link, did, "did:plc:bcdefghijklmnopqrstuvwxy", 1)}); !errors.Is(e, ErrInvalidInput) {
+			t.Fatalf("accepted foreign DID: %v", e)
+		}
+		if _, e = repo.ReconcileContentDraftPost(ctx, owner, post.ID, ReconcileInput{Live: true, URL: link}); e != nil {
+			t.Fatal(e)
+		}
+		if saved := w.db.Client.ScheduledPost.GetX(testFixtureCtx(ctx), post.ID); optionalText(saved.RemotePostID) != link {
+			t.Fatalf("wrong DID: %v", saved.RemotePostID)
+		}
+	})
+
+	t.Run("linked quote delivery and recovery", func(t *testing.T) {
+		queue := publishing.NewRepository(w.db.Client)
+		finish := func(t *testing.T, id, receipt string) {
+			t.Helper()
+			row := w.db.Client.ScheduledPost.GetX(testFixtureCtx(ctx), id)
+			run := "delivery-" + id
+			if claimed, e := queue.Claim(ctx, id, run, row.ScheduledFor.Add(time.Minute)); e != nil || !claimed {
+				t.Fatalf("claim=%v err=%v", claimed, e)
+			}
+			row = w.db.Client.ScheduledPost.GetX(testFixtureCtx(ctx), id)
+			attempt, e := queue.StartAttempt(ctx, row, run, 1)
+			if e != nil {
+				t.Fatal(e)
+			}
+			if receipt == "" {
+				if e = queue.FailUnknown(ctx, id, run, 1, "lost receipt"); e != nil {
+					t.Fatal(e)
+				}
+			} else if e = queue.Complete(ctx, row, attempt, receipt, run); e != nil {
+				t.Fatal(e)
+			}
+		}
+		const remote = "urn:li:share:7100000000000123456"
+		const liveURL = "https://www.linkedin.com/feed/update/" + remote + "/"
+		for _, operation := range []string{"restore", "manual", "legacy", "child-live", "child-retry", "child-unschedule"} {
+			t.Run(operation, func(t *testing.T) {
+				source := draft(ContentDraftInput{Title: "Linked quote " + operation, PrimaryPlatform: "linkedin", ChannelConnectionIDs: []string{linkedin, x}})
+				in := CrossAccountQuoteInput{
+					RootChannelConnectionID: linkedin, QuoteSocialSetID: premiumSet.ID, QuoteChannelConnectionID: premiumLinkedIn,
+					Caption: "Reaction " + operation, DelayMinutes: 30, RequestKey: "link-" + operation + "-" + w.id,
+				}
+				q, e := repo.CreateDraftQuote(ctx, owner, source.ID, in)
+				if e != nil {
+					t.Fatal(e)
+				}
+				read := func() CrossAccountQuoteRecord {
+					t.Helper()
+					quotes, e := repo.ListDraftQuotes(ctx, owner, source.ID)
+					if e != nil || len(quotes) != 1 || quotes[0].ID != q.ID {
+						t.Fatalf("quotes=%+v err=%v", quotes, e)
+					}
+					return quotes[0]
+				}
+				version := source.Version
+				schedule := func(channels ...string) string {
+					t.Helper()
+					targets := []ContentDraftScheduleTarget{}
+					for _, channel := range channels {
+						targets = append(targets, target("Source "+operation+" "+channel, channel)...)
+					}
+					saved, e := repo.ScheduleContentDraft(ctx, owner, source.ID, ScheduleContentDraftInput{Version: version, ScheduledFor: time.Now().Add(4 * time.Hour), Targets: targets, ConfirmDuplicate: true})
+					if e != nil {
+						t.Fatal(e)
+					}
+					version = saved.Draft.Version
+					return saved.Posts[0].ID
+				}
+				root := schedule(linkedin, x)
+				if operation == "restore" {
+					schedule(x)
+					if removed := read(); removed.RootScheduledPostID != "" || removed.Status != "PENDING" {
+						t.Fatalf("still linked to retired post: %+v", removed)
+					}
+					root = schedule(linkedin, x)
+					if moved := read(); moved.RootScheduledPostID != root {
+						t.Fatalf("did not rebind source: %+v", moved)
+					}
+				}
+				if operation == "manual" || operation == "legacy" {
+					if operation == "manual" {
+						finish(t, root, "")
+						if _, e = repo.ReconcileContentDraftPost(ctx, owner, root, ReconcileInput{Live: true, URL: liveURL}); e != nil {
+							t.Fatal(e)
+						}
+					} else {
+						w.db.Client.CrossAccountQuote.UpdateOneID(q.ID).ClearConfirmedByUserID().ExecX(testFixtureCtx(ctx))
+						if waiting := read(); waiting.Reconfirmation == nil || waiting.Reconfirmation.Published {
+							t.Fatal("unconfirmed scheduled quote was hidden")
+						}
+						finish(t, root, remote)
+					}
+					pending := read()
+					if pending.Status != "PENDING" || pending.ChildScheduledPostID != nil || pending.Reconfirmation == nil || pending.Reconfirmation.Target != remote || !pending.Reconfirmation.Published {
+						t.Fatalf("unverified follow-up did not stay on hold: %+v", pending)
+					}
+					in.ReconfirmQuoteID = q.ID
+					in.RequestKey = cuid.New()
+					for _, bad := range []string{"", "urn:li:share:222"} {
+						in.ConfirmedTarget = bad
+						if _, e = repo.CreateDraftQuote(ctx, owner, source.ID, in); !errors.Is(e, publishing.ErrConflict) {
+							t.Fatalf("accepted stale target: %v", e)
+						}
+					}
+					in.ConfirmedTarget = remote
+					if _, e = repo.CreateDraftQuote(ctx, w.actor("viewer"), source.ID, in); e == nil {
+						t.Fatal("viewer released a quote")
+					}
+					changed := in
+					changed.Caption += " unreviewed text"
+					if _, e = repo.CreateDraftQuote(ctx, owner, source.ID, changed); !errors.Is(e, publishing.ErrConflict) {
+						t.Fatalf("changed caption: %v", e)
+					}
+					if read().ChildScheduledPostID != nil {
+						t.Fatal("refusal released a quote")
+					}
+					saved, e := repo.CreateDraftQuote(ctx, owner, source.ID, in)
+					if e != nil || saved.ChildScheduledPostID == nil || saved.ID != q.ID || saved.FailureMessage != nil {
+						t.Fatalf("reconfirmation: %+v %v", saved, e)
+					}
+					again, e := repo.CreateDraftQuote(ctx, owner, source.ID, in)
+					if e != nil || optionalText(again.ChildScheduledPostID) != *saved.ChildScheduledPostID {
+						t.Fatalf("duplicate confirmation: %+v %v", again, e)
+					}
+					child := w.db.Client.ScheduledPost.GetX(testFixtureCtx(ctx), *saved.ChildScheduledPostID)
+					if child.PublishOptions.QuoteRemoteID != remote || child.ChannelConnectionID != premiumLinkedIn || child.Caption != in.Caption {
+						t.Fatal("child payload differs from the confirmation")
+					}
+					return
+				}
+				finish(t, root, remote)
+				linked := read()
+				if linked.ChildScheduledPostID == nil || linked.Status != "SCHEDULED" {
+					t.Fatalf("missing timed child: %+v", linked)
+				}
+				child := w.db.Client.ScheduledPost.GetX(testFixtureCtx(ctx), *linked.ChildScheduledPostID)
+				switch operation {
+				case "restore":
+					if child.PublishOptions.QuoteRemoteID != remote {
+						t.Fatalf("wrong quote target %q", child.PublishOptions.QuoteRemoteID)
+					}
+				case "child-unschedule":
+					d := w.db.Client.ContentDraft.GetX(testFixtureCtx(ctx), *child.ContentDraftID)
+					item := CalendarPlacement{DraftID: d.ID, Version: d.Version, CalendarVersion: d.CalendarVersion, PostID: child.ID, TimeZone: "UTC", At: &child.ScheduledFor}
+					if _, e = repo.MutateCalendar(ctx, owner, CalendarCommand{Key: cuid.New(), Action: "unschedule", Items: []CalendarPlacement{item}}); e != nil {
+						t.Fatal(e)
+					}
+					remaining, e := repo.ListDraftQuotes(ctx, owner, source.ID)
+					if e != nil || len(remaining) != 0 || w.db.Client.CrossAccountQuote.GetX(testFixtureCtx(ctx), q.ID).Status != "CANCELLED" || w.db.Client.ScheduledPost.GetX(testFixtureCtx(ctx), child.ID).Status != "CANCELLED" {
+						t.Fatalf("calendar left a live link: %+v %v", remaining, e)
+					}
+				case "child-live", "child-retry":
+					finish(t, child.ID, "")
+					if failed := read(); failed.Status != "FAILED" || failed.FailureMessage == nil {
+						t.Fatalf("missing unknown delivery: %+v", failed)
+					}
+					if operation == "child-live" {
+						if _, e = repo.ReconcileContentDraftPost(ctx, owner, child.ID, ReconcileInput{Live: true, URL: "https://www.linkedin.com/feed/update/urn:li:share:81818/"}); e != nil {
+							t.Fatal(e)
+						}
+						if done := read(); done.Status != "PUBLISHED" || done.FailureMessage != nil {
+							t.Fatalf("stale linked status: %+v", done)
+						}
+						return
+					}
+					if _, e = repo.ReconcileContentDraftPost(ctx, owner, child.ID, ReconcileInput{Live: false}); e != nil {
+						t.Fatal(e)
+					}
+					retry, e := repo.RetryContentDraftPost(ctx, owner, child.ID)
+					if e != nil {
+						t.Fatal(e)
+					}
+					if retried := read(); retried.Status != "SCHEDULED" || retried.FailureMessage != nil || optionalText(retried.ChildScheduledPostID) != retry.Post.ID {
+						t.Fatalf("stale linked retry: %+v", retried)
+					}
+					finish(t, retry.Post.ID, "urn:li:share:81819")
+					if done := read(); done.Status != "PUBLISHED" {
+						t.Fatalf("retried quote lost receipt: %+v", done)
+					}
 				}
 			})
 		}

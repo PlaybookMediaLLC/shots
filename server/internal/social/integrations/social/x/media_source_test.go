@@ -236,13 +236,17 @@ func TestArticleMediaRemainDistinctAndPreserveCoverAlt(t *testing.T) {
 }
 
 func TestInvalidMediaSelectionMakesNoProviderMutation(t *testing.T) {
+	tooMany := make([][]byte, 21)
+	for i := range tooMany {
+		tooMany[i] = pngBytes()
+	}
 	for _, tc := range []struct {
 		name    string
 		files   [][]byte
 		article bool
 		cover   bool
 	}{
-		{name: "five images", files: [][]byte{pngBytes(), pngBytes(), pngBytes(), pngBytes(), pngBytes()}},
+		{name: "twenty-one images", files: tooMany},
 		{name: "GIF with image", files: [][]byte{gifFixture(t, 2), pngBytes()}},
 		{name: "video with image", files: [][]byte{videoFixture(t, 0), pngBytes()}},
 		{name: "invalid second file", files: [][]byte{pngBytes(), []byte("not an image")}},
@@ -501,10 +505,8 @@ func FuzzInspectGIF(f *testing.F) {
 	seed, _ := base64.StdEncoding.DecodeString("R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==")
 	f.Add(seed)
 	f.Fuzz(func(t *testing.T, data []byte) {
-		if len(data) > 15000000 {
-			t.Skip()
-		}
-		_ = inspectGIF(data)
+		// Exercise the parser on a bounded prefix even for oversized fuzz inputs.
+		_ = inspectGIF(data[:min(len(data), 15_000_000)])
 	})
 }
 
@@ -515,9 +517,7 @@ func FuzzInspectMP4(f *testing.F) {
 	}
 	f.Add(seed)
 	f.Fuzz(func(t *testing.T, data []byte) {
-		if len(data) > 1<<20 {
-			t.Skip()
-		}
+		data = data[:min(len(data), 1<<20)]
 		file, err := os.CreateTemp(t.TempDir(), "video-*")
 		if err != nil {
 			t.Fatal(err)

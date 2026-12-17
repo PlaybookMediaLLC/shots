@@ -47,7 +47,7 @@ export const blueskyAppPasswordSchema = z.string().regex(/^[a-z0-9]{4}(-[a-z0-9]
 
 /** Create a credential attempt without creating an empty social set. */
 export const blueskyConnectionBeginSchema = socialConnectionIntentSchema
-  .safeExtend({ operation: socialOAuthOperationSchema })
+  .safeExtend({ operation: socialOAuthOperationSchema, handle: blueskyHandleSchema.optional() })
   .refine((input) => input.operation === 'CREATE_SET' || !!input.socialSetId, {
     message: 'Choose the social set this account belongs to.',
     path: ['socialSetId'],
@@ -56,14 +56,39 @@ export const blueskyConnectionBeginSchema = socialConnectionIntentSchema
 /** A persisted attempt, ready for one credential submission. */
 export const blueskyConnectionBeginResponseSchema = z.object({
   state: blueskyConnectionStateSchema,
+  authorizationUrl: z
+    .url({ protocol: /^https$/, abort: true })
+    .max(8192)
+    .refine((value) => {
+      const url = new URL(value)
+      return (
+        !url.username &&
+        !url.password &&
+        !url.port &&
+        !url.hash &&
+        !!url.searchParams.get('request_uri') &&
+        !!url.searchParams.get('client_id')
+      )
+    })
+    .optional(),
 })
 
 /** Credentials exist only in this POST body. Omitting them checks a saved result. */
 export const blueskyConnectionCompleteSchema = z.strictObject({
   state: blueskyConnectionStateSchema,
+  callback: z.strictObject({
+    code: z.string().min(1).max(4096),
+    issuer: z
+      .url({ protocol: /^https$/, abort: true })
+      .max(512)
+      .refine((value) => new URL(value).origin === value),
+  }).optional(),
   credentials: z
     .strictObject({ handle: blueskyHandleSchema, appPassword: blueskyAppPasswordSchema })
     .optional(),
+}).refine(input => !input.callback || !input.credentials, {
+  message: 'Choose one sign-in method.',
+  path: ['callback'],
 })
 
 /** Safe completion metadata for the original authorized workspace. */

@@ -433,7 +433,20 @@ func (p *Provider) PostPending(ctx context.Context, userID, accessToken string, 
 		return []integrations.PostResponse{}, nil
 	}
 	firstPost := posts[0]
+	var link struct {
+		Quote string `json:"quote_post_id"`
+	}
+	if len(firstPost.Settings) > 0 {
+		if err := json.Unmarshal(firstPost.Settings, &link); err != nil {
+			return nil, err
+		}
+	}
 	poll, pollErr := pollAttachment(firstPost)
+	if link.Quote != "" {
+		if _, err := strconv.ParseUint(link.Quote, 10, 64); err != nil || poll != "" || len(firstPost.Media) > 0 {
+			return nil, temporalx.PublicationRejected(identifier, "Choose a Threads post and text without media or polls.")
+		}
+	}
 	if pollErr != nil {
 		return nil, pollErr
 	}
@@ -463,7 +476,7 @@ func (p *Provider) PostPending(ctx context.Context, userID, accessToken string, 
 		err         error
 	)
 	if len(firstPost.Media) == 0 {
-		containerID, err = p.createTextContent(ctx, userID, accessToken, firstPost.Message, "", "", poll)
+		containerID, err = p.createTextContent(ctx, userID, accessToken, firstPost.Message, "", link.Quote, poll)
 	} else {
 		containerID, err = p.createSingleMediaContent(ctx, userID, accessToken, firstPost.Media[0], firstPost.Message, false, "")
 	}

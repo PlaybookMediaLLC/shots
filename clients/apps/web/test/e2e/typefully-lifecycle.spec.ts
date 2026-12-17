@@ -5,6 +5,7 @@ import {
   draftEditor,
   expect,
   expectSaved,
+  fillDraftTime,
   openNewDraft,
   test,
 } from './framework'
@@ -96,8 +97,8 @@ test(
     const schedule = page.getByTestId('schedule-dialog')
     // Minute resolution: choose the next whole minute with at least 65 seconds' lead.
     const at = new Date(Math.ceil((Date.now() + 65_000) / 60_000) * 60_000)
-    await schedule.getByRole('button', { name: 'Today (UTC)', exact: true }).click()
-    await schedule.getByLabel('Time', { exact: true }).fill(at.toISOString().slice(11, 16))
+    await expect(schedule).toContainText('Times are in UTC')
+    await fillDraftTime(schedule, at.toISOString().slice(0, 10), at.toISOString().slice(11, 16))
     await schedule.getByRole('checkbox', { name: 'Open a new draft after scheduling' }).uncheck()
     await schedule.getByRole('button', { name: 'Confirm schedule', exact: true }).click()
     await expect(page.getByTestId('draft-post')).toContainText('Scheduled')

@@ -105,7 +105,8 @@ func TestDefaultDenySchemaAllowlist(t *testing.T) {
 		"ChannelConnectionWhereInput": {"secretReference", "providerSettings"},
 		"Asset":                       {"uploadID", "objectKey"},
 		"AssetWhereInput":             {"uploadID", "objectKey"},
-		"Release":                     {"features"},
+		"Release":                     {"features", "campaigns"},
+		"CampaignWhereInput":          {"hasRelease", "hasReleaseWith"},
 	}
 	for typeName, fields := range skippedFields {
 		def := schema.Types[typeName]
@@ -155,6 +156,7 @@ func TestDefaultDenySchemaAllowlist(t *testing.T) {
 		"CreativeVariant":    {"sourceAsset", "approval"},
 		"Approval":           {"variant"},
 		"Asset":              {"variants"},
+		"Campaign":           {"release"},
 	}
 	for typeName, edges := range wantEdges {
 		def := schema.Types[typeName]

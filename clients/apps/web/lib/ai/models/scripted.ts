@@ -1177,6 +1177,23 @@ export function createScriptedModel(modelId: string): LanguageModelV4 {
       if (editor) return respond([{ text: editor, type: 'text' }])
       const names = toolNames(options)
       const { calls, results, text } = readPrompt(options)
+      if (names.includes('proposeDraft') && text.includes('<open_comments>')) {
+        if (results.some(({ toolName }) => toolName === 'proposeDraft'))
+          return respond([{ type: 'text', text: 'I removed the filler word. Questions still need your input.' }])
+        const posts = Array.from(text.matchAll(/<post index="\d+">([\s\S]*?)<\/post>/g), (match) => match[1]!)
+        const addressedComments: number[] = []
+        for (const comment of text.matchAll(/<comment index="(\d+)">Post (\d+) · ([\s\S]*?)<\/comment>/g)) {
+          const index = Number(comment[2]) - 1
+          const before = posts[index]
+          if (!before || !comment[3]?.includes('Remove the filler word')) continue
+          const after = before.replace(/\breally /, '')
+          if (before !== after) {
+            posts[index] = after
+            addressedComments.push(Number(comment[1]))
+          }
+        }
+        return respond(toolCalls([{ input: { posts, addressedComments }, toolName: 'proposeDraft' }]))
+      }
       const submit = SUBMIT_TOOLS.find((name) => names.includes(name))
       if (submit) {
         // One submission per run; after it, finish with a sentence.

@@ -5,6 +5,7 @@ import {
   draftKindSchema,
   draftTargetSchema,
   platformVersionsSchema,
+  writeIdSchema,
 } from '@/lib/write/document'
 
 /**
@@ -12,6 +13,29 @@ import {
  * draft returns, the fields it is written with, and how lists are filtered.
  * The draft contracts extend their schemas with these shapes.
  */
+
+/** Read-only receipt data, distinct from the fields an editor may submit. */
+export const draftTargetPreviewSchema = z.object({
+  remoteId: z.string().regex(/^\d{1,30}$/),
+  text: z.string(),
+  media: z
+    .array(
+      z.object({
+        assetId: writeIdSchema,
+        alt: z.string(),
+        mediaType: z.string(),
+      })
+    )
+    .max(20),
+})
+
+/** A relative quote and, once scheduled, its visible post on the calendar. */
+export const calendarQuoteSchema = z.object({
+  platform: z.string().optional(),
+  socialSetId: z.string(),
+  delayMinutes: z.number().int().positive(),
+  childPostId: z.string().optional(),
+})
 
 /** The Write fields a draft returns. */
 export const draftWriteFieldsSchema = z.object({
@@ -43,6 +67,8 @@ export const draftWriteFieldsSchema = z.object({
   tagIds: z.array(z.string()),
   /** The post a reply answers, a quote embeds, or a repurposed draft came from. */
   target: draftTargetSchema.nullable(),
+  targetPreview: draftTargetPreviewSchema.optional(),
+  linkedQuotes: z.array(calendarQuoteSchema).optional(),
 })
 
 /** One X follow-up a draft runs once its post reaches a number of likes (RFC 024). */

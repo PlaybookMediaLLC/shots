@@ -19,6 +19,7 @@ import { caretPost, leaveHeader, postRanges } from '@/components/drafts/thread'
 import { call } from '@/lib/content-drafts/client'
 import { serializeDraft } from '@/lib/content-drafts/serialize'
 import type { DraftChannel, PlateBody } from '@/lib/write/document'
+import { plainTextDraft } from '@/lib/write/batch'
 import { REFINE_LABELS, type RefineAction, type RefineScope } from '@/lib/write/refine-actions'
 import { cn } from '@/lib/utils'
 import { useKeys, useShortcuts } from '../shortcuts'
@@ -42,14 +43,31 @@ const TEXT_BLOCKS = new Set(['p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'blockquot
 type Request =
   | { kind: 'selection'; original: string; range: NonNullable<PlateEditor['selection']> }
   | { kind: 'posts'; numbers: number[]; originals: string[] }
-  | { kind: 'version'; base: PlateBody; numbers: number[]; originals: string[]; target: DraftChannel }
+  | {
+      kind: 'version'
+      base: PlateBody
+      numbers: number[]
+      originals: string[]
+      target: DraftChannel
+    }
 
 /** A post's words as the platform reads them. */
-function postText(children: Value, number: number, channel: DraftChannel): string {
+export function postText(children: Value, number: number, channel: DraftChannel): string {
   const [start, end] = postRanges(children)[number - 1] ?? [0, 0]
   const blocks = children.slice(start, end).filter((node) => TEXT_BLOCKS.has(String(node.type)))
   return serializeDraft(blocks as Value, channel).caption
 }
+
+// Only these blocks are discarded by replacePost. Keep marks, mentions,
+// headings and list attributes intact by requiring a direct edit for rich text.
+export function canReplacePost(children: Value, start: number, end: number): boolean {
+  return plainTextDraft(
+    children.slice(start, end).filter((node) => TEXT_BLOCKS.has(String(node.type)))
+  )
+}
+
+export const RICH_POST_WARNING =
+  'This post has formatting or inline content. Edit it directly to keep the original formatting, links and media.'
 
 /** Replace a post's words with text, keeping its break (and id) and its media. */
 export function replacePost(editor: PlateEditor, number: number, text: string) {
@@ -74,7 +92,9 @@ function withPostText(body: PlateBody, number: number, text: string): PlateBody 
   const [start, end] = postRanges(body as Value)[number - 1]
   const first = body[start]?.type === 'post_break' ? start + 1 : start
   const kept = body.slice(first, end).filter((node) => !TEXT_BLOCKS.has(String(node.type)))
-  const paragraphs = text.split(/\n{2,}/).map((paragraph) => ({ children: [{ text: paragraph }], type: 'p' }))
+  const paragraphs = text
+    .split(/\n{2,}/)
+    .map((paragraph) => ({ children: [{ text: paragraph }], type: 'p' }))
   return [...body.slice(0, first), ...paragraphs, ...kept, ...body.slice(end)] as PlateBody
 }
 
@@ -85,7 +105,6 @@ function platformLength(text: string, channel: DraftChannel): number {
     channel
   ).length
 }
-
 
 /** One Refine run: what to do, on what, and for which platform's text. */
 export type RefineRun = {
@@ -194,7 +213,13 @@ export function RefineProvider({
       const numbers = postRanges(base as Value).map((_, index) => index + 1)
       const originals = numbers.map((number) => postText(base as Value, number, target))
       const kept = numbers.filter((_, index) => originals[index].trim())
-      request = { base, kind: 'version', numbers: kept, originals: originals.filter((text) => text.trim()), target }
+      request = {
+        base,
+        kind: 'version',
+        numbers: kept,
+        originals: originals.filter((text) => text.trim()),
+        target,
+      }
     } else if (within === 'selection') {
       if (!current.selection || current.api.isCollapsed()) {
         toast.info('Select some text first, or refine the post.')
@@ -282,10 +307,20 @@ export function RefineProvider({
         )
         return
       }
+      const ranges = postRanges(current.children)
+      for (const [index, number] of request.numbers.entries()) {
+        if (texts[index] === request.originals[index]) continue
+        const range = ranges[number - 1]
+        if (!range || !canReplacePost(current.children, range[0], range[1])) {
+          toast.error(RICH_POST_WARNING)
+          return
+        }
+      }
       // One synchronous batch: a single Undo restores every post.
       current.tf.withoutNormalizing(() => {
         for (let index = request.numbers.length - 1; index >= 0; index -= 1) {
-          replacePost(current, request.numbers[index], texts[index])
+          if (texts[index] !== request.originals[index])
+            replacePost(current, request.numbers[index], texts[index])
         }
       })
     }

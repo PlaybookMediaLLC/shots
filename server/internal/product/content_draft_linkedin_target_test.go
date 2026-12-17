@@ -28,3 +28,23 @@ func TestLinkedInRepostTargets(t *testing.T) {
 		}
 	}
 }
+
+func TestThreadsQuoteUsesTheReceiptWhenEdited(t *testing.T) {
+	for _, url := range []string{"https://www.threads.net/@shots/post/abcd", ""} {
+		saved := draftdoc.Target{Kind: "quote", Platform: "threads", RemoteID: "123456789", URL: url}
+		if err := draftKindChannel("quote", "threads"); err != nil {
+			t.Fatal(err)
+		}
+		input := saved
+		if got, err := draftUpdateTarget("quote", &saved, &input); err != nil || *got != saved {
+			t.Fatalf("receipt rejected: %+v %v", got, err)
+		}
+		if _, err := draftTarget("quote", &input); err == nil {
+			t.Fatal("client could invent a Threads receipt")
+		}
+		input.RemoteID = "987654"
+		if _, err := draftUpdateTarget("quote", &saved, &input); err == nil {
+			t.Fatal("edit could silently replace the native quote")
+		}
+	}
+}

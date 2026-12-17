@@ -11,6 +11,7 @@ import (
 
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/scheduledpost"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/database"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/draftdoc"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/publishing"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/thread"
 	"github.com/lucsky/cuid"
@@ -181,19 +182,21 @@ func TestContentDraftScheduling(t *testing.T) {
 	})
 
 	t.Run("an oversized X selection fails atomically and an explicit selection is preserved", func(t *testing.T) {
-		images := make([]string, 5)
+		images := make([]string, 21)
 		for i := range images {
 			images[i] = cuid.New()
 			exec(`INSERT INTO asset (id,"organizationId","objectKey","mediaType",bytes,status,width,height,"createdAt","updatedAt") VALUES ($1,$2,$3,'image/png',1,'UPLOADED',1,1,now(),now())`,
 				images[i], org, fmt.Sprintf("org/%s/%d.png", org, i))
 		}
 		t.Cleanup(func() { _, _ = db.SQL.ExecContext(ctx, `DELETE FROM asset WHERE "organizationId" = $1`, org) })
-		gallery, err := repo.CreateContentDraft(ctx, owner, ContentDraftInput{AssetIDs: images, Title: "Gallery"})
+		gallery, err := repo.CreateContentDraft(ctx, owner, ContentDraftInput{AssetIDs: images[:5], Title: "Gallery"})
 		if err != nil {
 			t.Fatal(err)
 		}
-		if _, err := repo.ScheduleContentDraft(ctx, owner, gallery.ID, ScheduleContentDraftInput{ScheduledFor: at, Targets: targets, Version: 1}); !errors.Is(err, publishing.ErrConflict) {
-			t.Fatalf("five X images must fail, not truncate: %v", err)
+		oversized := append([]ContentDraftScheduleTarget(nil), targets...)
+		oversized[0].AssetIDs = images
+		if _, err := repo.ScheduleContentDraft(ctx, owner, gallery.ID, ScheduleContentDraftInput{ScheduledFor: at, Targets: oversized, Version: 1}); !errors.Is(err, publishing.ErrConflict) {
+			t.Fatalf("21 X images must fail atomically: %v", err)
 		}
 		if posts, err := repo.ListContentDraftPosts(ctx, owner, gallery.ID); err != nil || len(posts) != 0 {
 			t.Fatalf("a rejected selection created posts: %+v %v", posts, err)
@@ -201,7 +204,7 @@ func TestContentDraftScheduling(t *testing.T) {
 		selected := append([]ContentDraftScheduleTarget(nil), targets...)
 		for i := range selected {
 			if selected[i].ChannelConnectionID == xChannel {
-				selected[i].AssetIDs = images[:4]
+				selected[i].AssetIDs = images[:20]
 			}
 		}
 		result, err := repo.ScheduleContentDraft(ctx, owner, gallery.ID, ScheduleContentDraftInput{ScheduledFor: at, Targets: selected, Version: 1})
@@ -209,7 +212,10 @@ func TestContentDraftScheduling(t *testing.T) {
 			t.Fatal(err)
 		}
 		store := publishing.NewRepository(db.Client)
-		want := map[string]int{xChannel: 4, linkedinChannel: 5}
+		want := map[string]int{xChannel: 20, linkedinChannel: 5}
+		if len(result.Scheduled) != len(want) {
+			t.Fatalf("want both selected profiles, got %+v", result.Scheduled)
+		}
 		for _, post := range result.Scheduled {
 			if claimed, err := store.Claim(ctx, post.ID, "run-"+post.ID, at.Add(time.Minute)); err != nil || !claimed {
 				t.Fatalf("claimed=%v err=%v", claimed, err)
@@ -220,6 +226,49 @@ func TestContentDraftScheduling(t *testing.T) {
 				job.Assets[count-1].ObjectKey != fmt.Sprintf("org/%s/%d.png", org, count-1) {
 				t.Fatalf("channel %s job=%+v err=%v", post.ChannelConnectionID, job, err)
 			}
+			for i, asset := range job.Assets {
+				if asset.ObjectKey != fmt.Sprintf("org/%s/%d.png", org, i) {
+					t.Fatalf("channel %s asset %d out of order: %s", post.ChannelConnectionID, i, asset.ObjectKey)
+				}
+			}
+			if post.ChannelConnectionID == xChannel {
+				// A target preview reads the receipt and snapshot, never the draft's
+				// current selection or a different organization's uploads.
+				exec(`UPDATE scheduled_post SET status='PUBLISHED', "remotePostId"='19000123456', "publishedAt"=now() WHERE id=$1`, post.ID)
+				for _, kind := range []string{"quote", "reply"} {
+					for _, viewer := range []Actor{owner, foreign} {
+						answer, e := repo.CreateContentDraft(ctx, viewer, ContentDraftInput{
+							Kind: kind, PrimaryPlatform: "x", Target: &draftdoc.Target{URL: "https://x.com/shots/status/19000123456"},
+						})
+						if e != nil {
+							t.Fatal(e)
+						}
+						read, e := repo.GetContentDraft(ctx, viewer, answer.ID)
+						if e != nil {
+							t.Fatal(e)
+						}
+						if viewer.OrganizationID == other {
+							if read.TargetPreview != nil {
+								t.Fatalf("foreign %s got a private preview", kind)
+							}
+							continue
+						}
+						preview := read.TargetPreview
+						if preview == nil || len(preview.Media) != 20 || preview.Text != targets[0].Caption {
+							t.Fatalf("missing %s attachment preview: %+v", kind, preview)
+						}
+						for i, item := range preview.Media {
+							if item.AssetID != images[i] || item.MediaType != "image/png" {
+								t.Fatalf("wrong %s preview item at %d: %+v", kind, i, item)
+							}
+						}
+					}
+				}
+			}
+			delete(want, post.ChannelConnectionID)
+		}
+		if len(want) != 0 {
+			t.Fatalf("missing jobs: %v", want)
 		}
 
 		// A target's own images (a rendered table among them) replace the

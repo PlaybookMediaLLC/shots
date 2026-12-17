@@ -35,6 +35,56 @@ func (_c *CrossAccountQuoteCreate) SetRootScheduledPostID(v string) *CrossAccoun
 	return _c
 }
 
+// SetNillableRootScheduledPostID sets the "root_scheduled_post_id" field if the given value is not nil.
+func (_c *CrossAccountQuoteCreate) SetNillableRootScheduledPostID(v *string) *CrossAccountQuoteCreate {
+	if v != nil {
+		_c.SetRootScheduledPostID(*v)
+	}
+	return _c
+}
+
+// SetRootDraftID sets the "root_draft_id" field.
+func (_c *CrossAccountQuoteCreate) SetRootDraftID(v string) *CrossAccountQuoteCreate {
+	_c.mutation.SetRootDraftID(v)
+	return _c
+}
+
+// SetNillableRootDraftID sets the "root_draft_id" field if the given value is not nil.
+func (_c *CrossAccountQuoteCreate) SetNillableRootDraftID(v *string) *CrossAccountQuoteCreate {
+	if v != nil {
+		_c.SetRootDraftID(*v)
+	}
+	return _c
+}
+
+// SetRootChannelConnectionID sets the "root_channel_connection_id" field.
+func (_c *CrossAccountQuoteCreate) SetRootChannelConnectionID(v string) *CrossAccountQuoteCreate {
+	_c.mutation.SetRootChannelConnectionID(v)
+	return _c
+}
+
+// SetNillableRootChannelConnectionID sets the "root_channel_connection_id" field if the given value is not nil.
+func (_c *CrossAccountQuoteCreate) SetNillableRootChannelConnectionID(v *string) *CrossAccountQuoteCreate {
+	if v != nil {
+		_c.SetRootChannelConnectionID(*v)
+	}
+	return _c
+}
+
+// SetConfirmedByUserID sets the "confirmed_by_user_id" field.
+func (_c *CrossAccountQuoteCreate) SetConfirmedByUserID(v string) *CrossAccountQuoteCreate {
+	_c.mutation.SetConfirmedByUserID(v)
+	return _c
+}
+
+// SetNillableConfirmedByUserID sets the "confirmed_by_user_id" field if the given value is not nil.
+func (_c *CrossAccountQuoteCreate) SetNillableConfirmedByUserID(v *string) *CrossAccountQuoteCreate {
+	if v != nil {
+		_c.SetConfirmedByUserID(*v)
+	}
+	return _c
+}
+
 // SetQuoteSocialSetID sets the "quote_social_set_id" field.
 func (_c *CrossAccountQuoteCreate) SetQuoteSocialSetID(v string) *CrossAccountQuoteCreate {
 	_c.mutation.SetQuoteSocialSetID(v)
@@ -216,9 +266,6 @@ func (_c *CrossAccountQuoteCreate) check() error {
 	if _, ok := _c.mutation.OrganizationID(); !ok {
 		return &ValidationError{Name: "organization_id", err: errors.New(`ent: missing required field "CrossAccountQuote.organization_id"`)}
 	}
-	if _, ok := _c.mutation.RootScheduledPostID(); !ok {
-		return &ValidationError{Name: "root_scheduled_post_id", err: errors.New(`ent: missing required field "CrossAccountQuote.root_scheduled_post_id"`)}
-	}
 	if _, ok := _c.mutation.QuoteSocialSetID(); !ok {
 		return &ValidationError{Name: "quote_social_set_id", err: errors.New(`ent: missing required field "CrossAccountQuote.quote_social_set_id"`)}
 	}
@@ -296,6 +343,18 @@ func (_c *CrossAccountQuoteCreate) createSpec() (*CrossAccountQuote, *sqlgraph.C
 	if value, ok := _c.mutation.RootScheduledPostID(); ok {
 		_spec.SetField(crossaccountquote.FieldRootScheduledPostID, field.TypeString, value)
 		_node.RootScheduledPostID = value
+	}
+	if value, ok := _c.mutation.RootDraftID(); ok {
+		_spec.SetField(crossaccountquote.FieldRootDraftID, field.TypeString, value)
+		_node.RootDraftID = &value
+	}
+	if value, ok := _c.mutation.RootChannelConnectionID(); ok {
+		_spec.SetField(crossaccountquote.FieldRootChannelConnectionID, field.TypeString, value)
+		_node.RootChannelConnectionID = &value
+	}
+	if value, ok := _c.mutation.ConfirmedByUserID(); ok {
+		_spec.SetField(crossaccountquote.FieldConfirmedByUserID, field.TypeString, value)
+		_node.ConfirmedByUserID = &value
 	}
 	if value, ok := _c.mutation.QuoteSocialSetID(); ok {
 		_spec.SetField(crossaccountquote.FieldQuoteSocialSetID, field.TypeString, value)
@@ -398,6 +457,66 @@ func (u *CrossAccountQuoteUpsert) SetRootScheduledPostID(v string) *CrossAccount
 // UpdateRootScheduledPostID sets the "root_scheduled_post_id" field to the value that was provided on create.
 func (u *CrossAccountQuoteUpsert) UpdateRootScheduledPostID() *CrossAccountQuoteUpsert {
 	u.SetExcluded(crossaccountquote.FieldRootScheduledPostID)
+	return u
+}
+
+// ClearRootScheduledPostID clears the value of the "root_scheduled_post_id" field.
+func (u *CrossAccountQuoteUpsert) ClearRootScheduledPostID() *CrossAccountQuoteUpsert {
+	u.SetNull(crossaccountquote.FieldRootScheduledPostID)
+	return u
+}
+
+// SetRootDraftID sets the "root_draft_id" field.
+func (u *CrossAccountQuoteUpsert) SetRootDraftID(v string) *CrossAccountQuoteUpsert {
+	u.Set(crossaccountquote.FieldRootDraftID, v)
+	return u
+}
+
+// UpdateRootDraftID sets the "root_draft_id" field to the value that was provided on create.
+func (u *CrossAccountQuoteUpsert) UpdateRootDraftID() *CrossAccountQuoteUpsert {
+	u.SetExcluded(crossaccountquote.FieldRootDraftID)
+	return u
+}
+
+// ClearRootDraftID clears the value of the "root_draft_id" field.
+func (u *CrossAccountQuoteUpsert) ClearRootDraftID() *CrossAccountQuoteUpsert {
+	u.SetNull(crossaccountquote.FieldRootDraftID)
+	return u
+}
+
+// SetRootChannelConnectionID sets the "root_channel_connection_id" field.
+func (u *CrossAccountQuoteUpsert) SetRootChannelConnectionID(v string) *CrossAccountQuoteUpsert {
+	u.Set(crossaccountquote.FieldRootChannelConnectionID, v)
+	return u
+}
+
+// UpdateRootChannelConnectionID sets the "root_channel_connection_id" field to the value that was provided on create.
+func (u *CrossAccountQuoteUpsert) UpdateRootChannelConnectionID() *CrossAccountQuoteUpsert {
+	u.SetExcluded(crossaccountquote.FieldRootChannelConnectionID)
+	return u
+}
+
+// ClearRootChannelConnectionID clears the value of the "root_channel_connection_id" field.
+func (u *CrossAccountQuoteUpsert) ClearRootChannelConnectionID() *CrossAccountQuoteUpsert {
+	u.SetNull(crossaccountquote.FieldRootChannelConnectionID)
+	return u
+}
+
+// SetConfirmedByUserID sets the "confirmed_by_user_id" field.
+func (u *CrossAccountQuoteUpsert) SetConfirmedByUserID(v string) *CrossAccountQuoteUpsert {
+	u.Set(crossaccountquote.FieldConfirmedByUserID, v)
+	return u
+}
+
+// UpdateConfirmedByUserID sets the "confirmed_by_user_id" field to the value that was provided on create.
+func (u *CrossAccountQuoteUpsert) UpdateConfirmedByUserID() *CrossAccountQuoteUpsert {
+	u.SetExcluded(crossaccountquote.FieldConfirmedByUserID)
+	return u
+}
+
+// ClearConfirmedByUserID clears the value of the "confirmed_by_user_id" field.
+func (u *CrossAccountQuoteUpsert) ClearConfirmedByUserID() *CrossAccountQuoteUpsert {
+	u.SetNull(crossaccountquote.FieldConfirmedByUserID)
 	return u
 }
 
@@ -592,6 +711,76 @@ func (u *CrossAccountQuoteUpsertOne) SetRootScheduledPostID(v string) *CrossAcco
 func (u *CrossAccountQuoteUpsertOne) UpdateRootScheduledPostID() *CrossAccountQuoteUpsertOne {
 	return u.Update(func(s *CrossAccountQuoteUpsert) {
 		s.UpdateRootScheduledPostID()
+	})
+}
+
+// ClearRootScheduledPostID clears the value of the "root_scheduled_post_id" field.
+func (u *CrossAccountQuoteUpsertOne) ClearRootScheduledPostID() *CrossAccountQuoteUpsertOne {
+	return u.Update(func(s *CrossAccountQuoteUpsert) {
+		s.ClearRootScheduledPostID()
+	})
+}
+
+// SetRootDraftID sets the "root_draft_id" field.
+func (u *CrossAccountQuoteUpsertOne) SetRootDraftID(v string) *CrossAccountQuoteUpsertOne {
+	return u.Update(func(s *CrossAccountQuoteUpsert) {
+		s.SetRootDraftID(v)
+	})
+}
+
+// UpdateRootDraftID sets the "root_draft_id" field to the value that was provided on create.
+func (u *CrossAccountQuoteUpsertOne) UpdateRootDraftID() *CrossAccountQuoteUpsertOne {
+	return u.Update(func(s *CrossAccountQuoteUpsert) {
+		s.UpdateRootDraftID()
+	})
+}
+
+// ClearRootDraftID clears the value of the "root_draft_id" field.
+func (u *CrossAccountQuoteUpsertOne) ClearRootDraftID() *CrossAccountQuoteUpsertOne {
+	return u.Update(func(s *CrossAccountQuoteUpsert) {
+		s.ClearRootDraftID()
+	})
+}
+
+// SetRootChannelConnectionID sets the "root_channel_connection_id" field.
+func (u *CrossAccountQuoteUpsertOne) SetRootChannelConnectionID(v string) *CrossAccountQuoteUpsertOne {
+	return u.Update(func(s *CrossAccountQuoteUpsert) {
+		s.SetRootChannelConnectionID(v)
+	})
+}
+
+// UpdateRootChannelConnectionID sets the "root_channel_connection_id" field to the value that was provided on create.
+func (u *CrossAccountQuoteUpsertOne) UpdateRootChannelConnectionID() *CrossAccountQuoteUpsertOne {
+	return u.Update(func(s *CrossAccountQuoteUpsert) {
+		s.UpdateRootChannelConnectionID()
+	})
+}
+
+// ClearRootChannelConnectionID clears the value of the "root_channel_connection_id" field.
+func (u *CrossAccountQuoteUpsertOne) ClearRootChannelConnectionID() *CrossAccountQuoteUpsertOne {
+	return u.Update(func(s *CrossAccountQuoteUpsert) {
+		s.ClearRootChannelConnectionID()
+	})
+}
+
+// SetConfirmedByUserID sets the "confirmed_by_user_id" field.
+func (u *CrossAccountQuoteUpsertOne) SetConfirmedByUserID(v string) *CrossAccountQuoteUpsertOne {
+	return u.Update(func(s *CrossAccountQuoteUpsert) {
+		s.SetConfirmedByUserID(v)
+	})
+}
+
+// UpdateConfirmedByUserID sets the "confirmed_by_user_id" field to the value that was provided on create.
+func (u *CrossAccountQuoteUpsertOne) UpdateConfirmedByUserID() *CrossAccountQuoteUpsertOne {
+	return u.Update(func(s *CrossAccountQuoteUpsert) {
+		s.UpdateConfirmedByUserID()
+	})
+}
+
+// ClearConfirmedByUserID clears the value of the "confirmed_by_user_id" field.
+func (u *CrossAccountQuoteUpsertOne) ClearConfirmedByUserID() *CrossAccountQuoteUpsertOne {
+	return u.Update(func(s *CrossAccountQuoteUpsert) {
+		s.ClearConfirmedByUserID()
 	})
 }
 
@@ -974,6 +1163,76 @@ func (u *CrossAccountQuoteUpsertBulk) SetRootScheduledPostID(v string) *CrossAcc
 func (u *CrossAccountQuoteUpsertBulk) UpdateRootScheduledPostID() *CrossAccountQuoteUpsertBulk {
 	return u.Update(func(s *CrossAccountQuoteUpsert) {
 		s.UpdateRootScheduledPostID()
+	})
+}
+
+// ClearRootScheduledPostID clears the value of the "root_scheduled_post_id" field.
+func (u *CrossAccountQuoteUpsertBulk) ClearRootScheduledPostID() *CrossAccountQuoteUpsertBulk {
+	return u.Update(func(s *CrossAccountQuoteUpsert) {
+		s.ClearRootScheduledPostID()
+	})
+}
+
+// SetRootDraftID sets the "root_draft_id" field.
+func (u *CrossAccountQuoteUpsertBulk) SetRootDraftID(v string) *CrossAccountQuoteUpsertBulk {
+	return u.Update(func(s *CrossAccountQuoteUpsert) {
+		s.SetRootDraftID(v)
+	})
+}
+
+// UpdateRootDraftID sets the "root_draft_id" field to the value that was provided on create.
+func (u *CrossAccountQuoteUpsertBulk) UpdateRootDraftID() *CrossAccountQuoteUpsertBulk {
+	return u.Update(func(s *CrossAccountQuoteUpsert) {
+		s.UpdateRootDraftID()
+	})
+}
+
+// ClearRootDraftID clears the value of the "root_draft_id" field.
+func (u *CrossAccountQuoteUpsertBulk) ClearRootDraftID() *CrossAccountQuoteUpsertBulk {
+	return u.Update(func(s *CrossAccountQuoteUpsert) {
+		s.ClearRootDraftID()
+	})
+}
+
+// SetRootChannelConnectionID sets the "root_channel_connection_id" field.
+func (u *CrossAccountQuoteUpsertBulk) SetRootChannelConnectionID(v string) *CrossAccountQuoteUpsertBulk {
+	return u.Update(func(s *CrossAccountQuoteUpsert) {
+		s.SetRootChannelConnectionID(v)
+	})
+}
+
+// UpdateRootChannelConnectionID sets the "root_channel_connection_id" field to the value that was provided on create.
+func (u *CrossAccountQuoteUpsertBulk) UpdateRootChannelConnectionID() *CrossAccountQuoteUpsertBulk {
+	return u.Update(func(s *CrossAccountQuoteUpsert) {
+		s.UpdateRootChannelConnectionID()
+	})
+}
+
+// ClearRootChannelConnectionID clears the value of the "root_channel_connection_id" field.
+func (u *CrossAccountQuoteUpsertBulk) ClearRootChannelConnectionID() *CrossAccountQuoteUpsertBulk {
+	return u.Update(func(s *CrossAccountQuoteUpsert) {
+		s.ClearRootChannelConnectionID()
+	})
+}
+
+// SetConfirmedByUserID sets the "confirmed_by_user_id" field.
+func (u *CrossAccountQuoteUpsertBulk) SetConfirmedByUserID(v string) *CrossAccountQuoteUpsertBulk {
+	return u.Update(func(s *CrossAccountQuoteUpsert) {
+		s.SetConfirmedByUserID(v)
+	})
+}
+
+// UpdateConfirmedByUserID sets the "confirmed_by_user_id" field to the value that was provided on create.
+func (u *CrossAccountQuoteUpsertBulk) UpdateConfirmedByUserID() *CrossAccountQuoteUpsertBulk {
+	return u.Update(func(s *CrossAccountQuoteUpsert) {
+		s.UpdateConfirmedByUserID()
+	})
+}
+
+// ClearConfirmedByUserID clears the value of the "confirmed_by_user_id" field.
+func (u *CrossAccountQuoteUpsertBulk) ClearConfirmedByUserID() *CrossAccountQuoteUpsertBulk {
+	return u.Update(func(s *CrossAccountQuoteUpsert) {
+		s.ClearConfirmedByUserID()
 	})
 }
 

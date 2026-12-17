@@ -144,6 +144,8 @@ export type AssistantAbility = {
   prompts?: readonly { label: string; text: string }[]
   /** A page where this surface's assistant is set up. */
   setupLink?: { href: string; label: string }
+  /** Opens a local review surface without sending a model prompt. */
+  reviewAction?: { label: string; run: () => void }
   /** One-click asks shown when the conversation is empty. */
   suggestions?: readonly string[]
   /** Always-accessible quick tools shown as compact chips (e.g. Review, Variants, Captions, Redact). */

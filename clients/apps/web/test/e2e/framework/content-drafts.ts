@@ -3,6 +3,7 @@ import { db } from './services'
 import { openDisclosureFor } from './controls'
 import { type E2EIdentity, setupStep } from './flow'
 import { type HttpMockServer, startHttpMockServer } from './http-server'
+import { connectionAvailabilityFixture } from './social-availability'
 import { socialWorkerPort } from './social-mock'
 import {
   apiRequest,
@@ -136,6 +137,8 @@ async function createDraftWorkspaceSteps(
       }
     : xVerification
   const provider = await startHttpMockServer((request) => {
+    if (request.url === '/api/public/v1/connection-availability')
+      return { body: connectionAvailabilityFixture() }
     if (request.url === '/api/public/v1/me') {
       return { body: { organization: { id: `go-${organizationId}` } } }
     }
@@ -410,6 +413,17 @@ export async function openBlockedSchedule(page: Page): Promise<Locator> {
   const dialog = page.getByTestId('schedule-dialog')
   await expect(dialog).toBeVisible()
   return dialog
+}
+
+/** Use the visible wall clock controls, including for times just over midnight. */
+export async function fillDraftTime(dialog: Locator, day: string, time: string) {
+  await dialog.getByRole('button', { name: 'Day', exact: true }).click()
+  const picker = dialog.page().getByLabel('Type a day')
+  await picker.fill(day)
+  await picker.press('Enter')
+  const clock = dialog.getByRole('textbox', { name: 'Time', exact: true })
+  await clock.fill(time)
+  await clock.blur()
 }
 
 /** Open the schedule dialog from the top bar; returns it. */

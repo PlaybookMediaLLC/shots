@@ -17,6 +17,11 @@ type blueskyConnector interface {
 	VerifyBluesky(context.Context, socialapi.VerifyDestinationInput) (*socialidentity.Connection, error)
 }
 
+type blueskyOAuthConnector interface {
+	BeginBlueskyOAuth(context.Context, socialapi.BeginBlueskyInput, string) (string, string, error)
+	ExchangeBlueskyOAuth(context.Context, string, string, string) (socialapi.OAuthExchange, error)
+}
+
 var blueskyState = regexp.MustCompile(`^[A-Za-z0-9_-]{32,512}$`)
 
 func (s *Server) beginBluesky(w http.ResponseWriter, r *http.Request) {
@@ -25,6 +30,7 @@ func (s *Server) beginBluesky(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var input struct {
+		Handle               string `json:"handle"`
 		Operation            string `json:"operation"`
 		CreationVisibility   string `json:"creationVisibility"`
 		SocialSetID          string `json:"socialSetId"`
@@ -45,8 +51,25 @@ func (s *Server) beginBluesky(w http.ResponseWriter, r *http.Request) {
 	if !ok {
 		return
 	}
-	state, err := connector.BeginBluesky(r.Context(), socialapi.BeginBlueskyInput{ExpectedGoOrganizationID: binding.GoOrganizationID, SecretReference: binding.SecretReference, ExpectedDestinationID: expected})
-	if err != nil || !blueskyState.MatchString(state) {
+	intent := socialapi.BeginBlueskyInput{ExpectedGoOrganizationID: binding.GoOrganizationID, SecretReference: binding.SecretReference, ExpectedDestinationID: expected}
+	var state, authorizeURL string
+	var err error
+	if input.Handle != "" {
+		handle, e := socialidentity.BlueskyHandle(input.Handle)
+		if e != nil {
+			writeError(w, http.StatusBadRequest, "enter a full Bluesky handle")
+			return
+		}
+		oauth, ok := connector.(blueskyOAuthConnector)
+		if !ok {
+			writeError(w, http.StatusServiceUnavailable, "Bluesky sign-in is unavailable")
+			return
+		}
+		state, authorizeURL, err = oauth.BeginBlueskyOAuth(r.Context(), intent, handle)
+	} else {
+		state, err = connector.BeginBluesky(r.Context(), intent)
+	}
+	if err != nil || !blueskyState.MatchString(state) || input.Handle != "" && authorizeURL == "" {
 		writeError(w, http.StatusServiceUnavailable, "Bluesky could not start this connection; please try again later")
 		return
 	}
@@ -54,7 +77,11 @@ func (s *Server) beginBluesky(w http.ResponseWriter, r *http.Request) {
 		writeOAuthStoreError(w, err)
 		return
 	}
-	writeJSON(w, http.StatusCreated, map[string]string{"state": state})
+	result := map[string]string{"state": state}
+	if authorizeURL != "" {
+		result["authorizationUrl"] = authorizeURL
+	}
+	writeJSON(w, http.StatusCreated, result)
 }
 
 func (s *Server) connectBluesky(w http.ResponseWriter, r *http.Request) {
@@ -63,13 +90,17 @@ func (s *Server) connectBluesky(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var input struct {
-		State       string `json:"state"`
+		State    string `json:"state"`
+		Callback *struct {
+			Issuer string `json:"issuer"`
+			Code   string `json:"code"`
+		} `json:"callback"`
 		Credentials *struct {
 			Handle      string `json:"handle"`
 			AppPassword string `json:"appPassword"`
 		} `json:"credentials"`
 	}
-	if decodeJSON(r, &input) != nil || !blueskyState.MatchString(input.State) {
+	if decodeJSON(r, &input) != nil || !blueskyState.MatchString(input.State) || (input.Callback != nil && (input.Credentials != nil || input.Callback.Code == "" || len(input.Callback.Code) > 4096 || input.Callback.Issuer == "" || len(input.Callback.Issuer) > 512)) {
 		writeError(w, http.StatusBadRequest, "invalid Bluesky connection attempt")
 		return
 	}
@@ -89,14 +120,22 @@ func (s *Server) connectBluesky(w http.ResponseWriter, r *http.Request) {
 	var receipt *socialapi.OAuthExchange
 	verifiedNow := false
 	if start.ExchangeStatus == socialoauthstart.ExchangeStatusPENDING {
-		if input.Credentials == nil || !socialidentity.BlueskyAppPasswordShape(input.Credentials.AppPassword) {
-			writeError(w, http.StatusBadRequest, "enter a full Bluesky handle and dedicated app password")
+		var handle string
+		oauth, canOAuth := s.verifier.(blueskyOAuthConnector)
+		if input.Callback != nil && !canOAuth {
+			writeError(w, http.StatusServiceUnavailable, "Bluesky sign-in is unavailable")
 			return
 		}
-		handle, err := socialidentity.BlueskyHandle(input.Credentials.Handle)
-		if err != nil {
-			writeError(w, http.StatusBadRequest, "enter the full Bluesky handle")
-			return
+		if input.Callback == nil {
+			if input.Credentials == nil || !socialidentity.BlueskyAppPasswordShape(input.Credentials.AppPassword) {
+				writeError(w, http.StatusBadRequest, "enter a full Bluesky handle and dedicated app password")
+				return
+			}
+			handle, err = socialidentity.BlueskyHandle(input.Credentials.Handle)
+			if err != nil {
+				writeError(w, http.StatusBadRequest, "enter the full Bluesky handle")
+				return
+			}
 		}
 		connector, available := s.verifier.(blueskyConnector)
 		binding, err := s.store.Binding(r.Context(), actor.Organization)
@@ -110,7 +149,12 @@ func (s *Server) connectBluesky(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		if receipt == nil {
-			connected, err := connector.ExchangeBluesky(r.Context(), input.State, handle, input.Credentials.AppPassword)
+			var connected socialapi.OAuthExchange
+			if input.Callback != nil {
+				connected, err = oauth.ExchangeBlueskyOAuth(r.Context(), input.State, input.Callback.Issuer, input.Callback.Code)
+			} else {
+				connected, err = connector.ExchangeBluesky(r.Context(), input.State, handle, input.Credentials.AppPassword)
+			}
 			if err != nil {
 				writeError(w, http.StatusConflict, "Bluesky could not complete this attempt. Its result may be unknown; check the connection before starting again.")
 				return

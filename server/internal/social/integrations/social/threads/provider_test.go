@@ -283,3 +283,16 @@ func TestPostAnalyticsPreservesZeroAndMissing(t *testing.T) {
 		t.Fatalf("counters=%+v error=%v", got, err)
 	}
 }
+
+func TestNativeQuoteUsesPostID(t *testing.T) {
+	setup(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.FormValue("quote_post_id") != "192233" || r.FormValue("text") != "My take" || r.FormValue("reply_to_id") != "" {
+			t.Error("wrong native quote request")
+		}
+		w.Write([]byte(`{"id":"123"}`))
+	})
+	result, err := New().PostPending(context.Background(), "123", "token", []integrations.PostDetails{{Message: "My take", Settings: json.RawMessage(`{"quote_post_id":"192233"}`)}}, nil)
+	if err != nil || len(result) != 1 || result[0].Status != "pending" {
+		t.Fatalf("quote container: %+v %v", result, err)
+	}
+}

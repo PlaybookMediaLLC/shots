@@ -12,6 +12,27 @@ export const png = Buffer.from(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAACXBIWXMAAAPoAAAD6AG1e1JrAAAADUlEQVR4nGP4z8DwHwAFAAH/iZk9HQAAAABJRU5ErkJggg==',
   'base64'
 )
+
+/** Distinct dimensions and bytes make dropped, repeated or reordered files observable. */
+export async function galleryFiles() {
+  const { default: sharp } = await import('sharp')
+  return Promise.all(
+    Array.from({ length: 20 }, (_, index) => ({
+      r: 30 + index * 11,
+      g: 140 - index * 6,
+      b: 175 - index * 3,
+    })).map(async (background, index) => ({
+      name: `photo-${index}.png`,
+      mimeType: 'image/png',
+      buffer: await sharp({
+        create: { width: 240 + index, height: 160, channels: 3, background },
+      })
+        .png()
+        .toBuffer(),
+    }))
+  )
+}
+
 export const signedAssetSchema = z.object({
   asset: z.object({ id: z.string().uuid() }),
   uploadUrl: z.string().url(),

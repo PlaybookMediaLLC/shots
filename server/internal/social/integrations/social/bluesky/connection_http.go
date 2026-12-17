@@ -60,7 +60,7 @@ func (t connectionTransport) RoundTrip(r *http.Request) (*http.Response, error) 
 		}
 		if readErr == nil && len(data) <= connectionResponseLimit && json.Unmarshal(data, &body) == nil {
 			switch body.Error {
-			case "ExpiredToken", "InvalidToken", "AuthenticationRequired", "AuthFactorTokenRequired", "AccountTakedown", "InvalidRequest", "InvalidRecord", "RateLimitExceeded":
+			case "use_dpop_nonce", "ExpiredToken", "InvalidToken", "AuthenticationRequired", "AuthFactorTokenRequired", "AccountTakedown", "InvalidRequest", "InvalidRecord", "RateLimitExceeded":
 				code = body.Error
 			}
 		}

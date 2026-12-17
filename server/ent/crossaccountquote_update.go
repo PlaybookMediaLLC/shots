@@ -43,6 +43,72 @@ func (_u *CrossAccountQuoteUpdate) SetNillableRootScheduledPostID(v *string) *Cr
 	return _u
 }
 
+// ClearRootScheduledPostID clears the value of the "root_scheduled_post_id" field.
+func (_u *CrossAccountQuoteUpdate) ClearRootScheduledPostID() *CrossAccountQuoteUpdate {
+	_u.mutation.ClearRootScheduledPostID()
+	return _u
+}
+
+// SetRootDraftID sets the "root_draft_id" field.
+func (_u *CrossAccountQuoteUpdate) SetRootDraftID(v string) *CrossAccountQuoteUpdate {
+	_u.mutation.SetRootDraftID(v)
+	return _u
+}
+
+// SetNillableRootDraftID sets the "root_draft_id" field if the given value is not nil.
+func (_u *CrossAccountQuoteUpdate) SetNillableRootDraftID(v *string) *CrossAccountQuoteUpdate {
+	if v != nil {
+		_u.SetRootDraftID(*v)
+	}
+	return _u
+}
+
+// ClearRootDraftID clears the value of the "root_draft_id" field.
+func (_u *CrossAccountQuoteUpdate) ClearRootDraftID() *CrossAccountQuoteUpdate {
+	_u.mutation.ClearRootDraftID()
+	return _u
+}
+
+// SetRootChannelConnectionID sets the "root_channel_connection_id" field.
+func (_u *CrossAccountQuoteUpdate) SetRootChannelConnectionID(v string) *CrossAccountQuoteUpdate {
+	_u.mutation.SetRootChannelConnectionID(v)
+	return _u
+}
+
+// SetNillableRootChannelConnectionID sets the "root_channel_connection_id" field if the given value is not nil.
+func (_u *CrossAccountQuoteUpdate) SetNillableRootChannelConnectionID(v *string) *CrossAccountQuoteUpdate {
+	if v != nil {
+		_u.SetRootChannelConnectionID(*v)
+	}
+	return _u
+}
+
+// ClearRootChannelConnectionID clears the value of the "root_channel_connection_id" field.
+func (_u *CrossAccountQuoteUpdate) ClearRootChannelConnectionID() *CrossAccountQuoteUpdate {
+	_u.mutation.ClearRootChannelConnectionID()
+	return _u
+}
+
+// SetConfirmedByUserID sets the "confirmed_by_user_id" field.
+func (_u *CrossAccountQuoteUpdate) SetConfirmedByUserID(v string) *CrossAccountQuoteUpdate {
+	_u.mutation.SetConfirmedByUserID(v)
+	return _u
+}
+
+// SetNillableConfirmedByUserID sets the "confirmed_by_user_id" field if the given value is not nil.
+func (_u *CrossAccountQuoteUpdate) SetNillableConfirmedByUserID(v *string) *CrossAccountQuoteUpdate {
+	if v != nil {
+		_u.SetConfirmedByUserID(*v)
+	}
+	return _u
+}
+
+// ClearConfirmedByUserID clears the value of the "confirmed_by_user_id" field.
+func (_u *CrossAccountQuoteUpdate) ClearConfirmedByUserID() *CrossAccountQuoteUpdate {
+	_u.mutation.ClearConfirmedByUserID()
+	return _u
+}
+
 // SetQuoteSocialSetID sets the "quote_social_set_id" field.
 func (_u *CrossAccountQuoteUpdate) SetQuoteSocialSetID(v string) *CrossAccountQuoteUpdate {
 	_u.mutation.SetQuoteSocialSetID(v)
@@ -263,6 +329,27 @@ func (_u *CrossAccountQuoteUpdate) sqlSave(ctx context.Context) (_node int, err 
 	if value, ok := _u.mutation.RootScheduledPostID(); ok {
 		_spec.SetField(crossaccountquote.FieldRootScheduledPostID, field.TypeString, value)
 	}
+	if _u.mutation.RootScheduledPostIDCleared() {
+		_spec.ClearField(crossaccountquote.FieldRootScheduledPostID, field.TypeString)
+	}
+	if value, ok := _u.mutation.RootDraftID(); ok {
+		_spec.SetField(crossaccountquote.FieldRootDraftID, field.TypeString, value)
+	}
+	if _u.mutation.RootDraftIDCleared() {
+		_spec.ClearField(crossaccountquote.FieldRootDraftID, field.TypeString)
+	}
+	if value, ok := _u.mutation.RootChannelConnectionID(); ok {
+		_spec.SetField(crossaccountquote.FieldRootChannelConnectionID, field.TypeString, value)
+	}
+	if _u.mutation.RootChannelConnectionIDCleared() {
+		_spec.ClearField(crossaccountquote.FieldRootChannelConnectionID, field.TypeString)
+	}
+	if value, ok := _u.mutation.ConfirmedByUserID(); ok {
+		_spec.SetField(crossaccountquote.FieldConfirmedByUserID, field.TypeString, value)
+	}
+	if _u.mutation.ConfirmedByUserIDCleared() {
+		_spec.ClearField(crossaccountquote.FieldConfirmedByUserID, field.TypeString)
+	}
 	if value, ok := _u.mutation.QuoteSocialSetID(); ok {
 		_spec.SetField(crossaccountquote.FieldQuoteSocialSetID, field.TypeString, value)
 	}
@@ -332,6 +419,72 @@ func (_u *CrossAccountQuoteUpdateOne) SetNillableRootScheduledPostID(v *string) 
 	if v != nil {
 		_u.SetRootScheduledPostID(*v)
 	}
+	return _u
+}
+
+// ClearRootScheduledPostID clears the value of the "root_scheduled_post_id" field.
+func (_u *CrossAccountQuoteUpdateOne) ClearRootScheduledPostID() *CrossAccountQuoteUpdateOne {
+	_u.mutation.ClearRootScheduledPostID()
+	return _u
+}
+
+// SetRootDraftID sets the "root_draft_id" field.
+func (_u *CrossAccountQuoteUpdateOne) SetRootDraftID(v string) *CrossAccountQuoteUpdateOne {
+	_u.mutation.SetRootDraftID(v)
+	return _u
+}
+
+// SetNillableRootDraftID sets the "root_draft_id" field if the given value is not nil.
+func (_u *CrossAccountQuoteUpdateOne) SetNillableRootDraftID(v *string) *CrossAccountQuoteUpdateOne {
+	if v != nil {
+		_u.SetRootDraftID(*v)
+	}
+	return _u
+}
+
+// ClearRootDraftID clears the value of the "root_draft_id" field.
+func (_u *CrossAccountQuoteUpdateOne) ClearRootDraftID() *CrossAccountQuoteUpdateOne {
+	_u.mutation.ClearRootDraftID()
+	return _u
+}
+
+// SetRootChannelConnectionID sets the "root_channel_connection_id" field.
+func (_u *CrossAccountQuoteUpdateOne) SetRootChannelConnectionID(v string) *CrossAccountQuoteUpdateOne {
+	_u.mutation.SetRootChannelConnectionID(v)
+	return _u
+}
+
+// SetNillableRootChannelConnectionID sets the "root_channel_connection_id" field if the given value is not nil.
+func (_u *CrossAccountQuoteUpdateOne) SetNillableRootChannelConnectionID(v *string) *CrossAccountQuoteUpdateOne {
+	if v != nil {
+		_u.SetRootChannelConnectionID(*v)
+	}
+	return _u
+}
+
+// ClearRootChannelConnectionID clears the value of the "root_channel_connection_id" field.
+func (_u *CrossAccountQuoteUpdateOne) ClearRootChannelConnectionID() *CrossAccountQuoteUpdateOne {
+	_u.mutation.ClearRootChannelConnectionID()
+	return _u
+}
+
+// SetConfirmedByUserID sets the "confirmed_by_user_id" field.
+func (_u *CrossAccountQuoteUpdateOne) SetConfirmedByUserID(v string) *CrossAccountQuoteUpdateOne {
+	_u.mutation.SetConfirmedByUserID(v)
+	return _u
+}
+
+// SetNillableConfirmedByUserID sets the "confirmed_by_user_id" field if the given value is not nil.
+func (_u *CrossAccountQuoteUpdateOne) SetNillableConfirmedByUserID(v *string) *CrossAccountQuoteUpdateOne {
+	if v != nil {
+		_u.SetConfirmedByUserID(*v)
+	}
+	return _u
+}
+
+// ClearConfirmedByUserID clears the value of the "confirmed_by_user_id" field.
+func (_u *CrossAccountQuoteUpdateOne) ClearConfirmedByUserID() *CrossAccountQuoteUpdateOne {
+	_u.mutation.ClearConfirmedByUserID()
 	return _u
 }
 
@@ -584,6 +737,27 @@ func (_u *CrossAccountQuoteUpdateOne) sqlSave(ctx context.Context) (_node *Cross
 	}
 	if value, ok := _u.mutation.RootScheduledPostID(); ok {
 		_spec.SetField(crossaccountquote.FieldRootScheduledPostID, field.TypeString, value)
+	}
+	if _u.mutation.RootScheduledPostIDCleared() {
+		_spec.ClearField(crossaccountquote.FieldRootScheduledPostID, field.TypeString)
+	}
+	if value, ok := _u.mutation.RootDraftID(); ok {
+		_spec.SetField(crossaccountquote.FieldRootDraftID, field.TypeString, value)
+	}
+	if _u.mutation.RootDraftIDCleared() {
+		_spec.ClearField(crossaccountquote.FieldRootDraftID, field.TypeString)
+	}
+	if value, ok := _u.mutation.RootChannelConnectionID(); ok {
+		_spec.SetField(crossaccountquote.FieldRootChannelConnectionID, field.TypeString, value)
+	}
+	if _u.mutation.RootChannelConnectionIDCleared() {
+		_spec.ClearField(crossaccountquote.FieldRootChannelConnectionID, field.TypeString)
+	}
+	if value, ok := _u.mutation.ConfirmedByUserID(); ok {
+		_spec.SetField(crossaccountquote.FieldConfirmedByUserID, field.TypeString, value)
+	}
+	if _u.mutation.ConfirmedByUserIDCleared() {
+		_spec.ClearField(crossaccountquote.FieldConfirmedByUserID, field.TypeString)
 	}
 	if value, ok := _u.mutation.QuoteSocialSetID(); ok {
 		_spec.SetField(crossaccountquote.FieldQuoteSocialSetID, field.TypeString, value)

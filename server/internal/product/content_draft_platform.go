@@ -551,14 +551,15 @@ func requireVisibleDraftPost(ctx context.Context, client *ent.Client, actor Acto
 // CalendarPost is a draft post on the calendar, with its draft's title.
 type CalendarPost struct {
 	ContentDraftPost
-	CampaignID      *string  `json:"campaignId,omitempty"`
-	CampaignTitle   string   `json:"campaignTitle,omitempty"`
-	DraftID         string   `json:"draftId"`
-	DraftTitle      string   `json:"draftTitle"`
-	SocialSetID     *string  `json:"socialSetId"`
-	TagIDs          []string `json:"tagIds"`
-	Version         int      `json:"version"`
-	CalendarVersion int      `json:"calendarVersion"`
+	LinkedQuotes    []CalendarQuote `json:"linkedQuotes,omitempty"`
+	CampaignID      *string         `json:"campaignId,omitempty"`
+	CampaignTitle   string          `json:"campaignTitle,omitempty"`
+	DraftID         string          `json:"draftId"`
+	DraftTitle      string          `json:"draftTitle"`
+	SocialSetID     *string         `json:"socialSetId"`
+	TagIDs          []string        `json:"tagIds"`
+	Version         int             `json:"version"`
+	CalendarVersion int             `json:"calendarVersion"`
 }
 
 // ListContentDraftPostsBetween lists the workspace's draft posts due in
@@ -669,6 +670,9 @@ func (c *Configuration) ListContentDraftPostsBetween(ctx context.Context, actor 
 		items = append(items, CalendarPost{ContentDraftPost: contentDraftPost(post, post.Edges.ChannelConnection.Platform),
 			DraftID: *post.ContentDraftID, DraftTitle: draft.Title, SocialSetID: draft.SocialSetID, TagIDs: draft.TagIds, Version: draft.Version, CalendarVersion: draft.CalendarVersion})
 	}
+	if err := c.attachCalendarQuotes(ctx, actor, items, visible); err != nil {
+		return nil, err
+	}
 	return items, nil
 }
 
@@ -702,6 +706,9 @@ func (c *Configuration) ListPlannedContentDrafts(ctx context.Context, actor Acto
 	items := make([]ContentDraftRecord, 0, len(rows))
 	for _, row := range rows {
 		items = append(items, contentDraftRecord(row))
+	}
+	if err := c.attachPlannedQuotes(ctx, actor, items, setID); err != nil {
+		return nil, err
 	}
 	return items, nil
 }

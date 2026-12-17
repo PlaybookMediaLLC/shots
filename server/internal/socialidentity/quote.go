@@ -66,3 +66,23 @@ func CanQuoteMastodon(c Capabilities, scopes []string) bool {
 	}
 	return c.MastodonAPIVersion >= 7 && has("read:search") && has("read:statuses")
 }
+
+var numericPostID = regexp.MustCompile(`^[0-9]{1,30}$`)
+var linkedInPostID = regexp.MustCompile(`^urn:li:(?:share|ugcPost|activity):[0-9]{1,30}$`)
+
+// ValidQuoteTarget rejects profile links and incompatible provider receipts.
+// In particular a Threads permalink cannot stand in for its numeric media ID.
+func ValidQuoteTarget(platform, remote string) bool {
+	switch platform {
+	case "x", "twitter", "threads":
+		return numericPostID.MatchString(remote)
+	case "linkedin", "linkedin-page":
+		return linkedInPostID.MatchString(remote)
+	case "bluesky":
+		_, err := BlueskyPostURI(remote)
+		return err == nil
+	case "mastodon", "mastodon-custom", "mastodoncustom":
+		return MastodonStatusURL(remote)
+	}
+	return false
+}

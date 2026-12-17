@@ -606,3 +606,73 @@ test(
     await expect(draftEditor(page)).toContainText('Shared draft.')
   }
 )
+
+test('TF-086: exclusive editing follows the tab and releases on leaving the live draft', async ({
+  page,
+  startWorkspace,
+}) => {
+  const { channels } = await startWorkspace({ channels: ['x', 'linkedin'] })
+  const id = await openNewDraft(page, {
+    primaryPlatform: 'x',
+    channelConnectionIds: [channels.x, channels.linkedin],
+    platformVersions: {
+      schemaVersion: 1,
+      versions: [
+        {
+          channel: 'linkedin',
+          mode: 'manual',
+          body: [
+            { type: 'post_break', id: 'li_intro', children: [{ text: '' }] },
+            { type: 'p', children: [{ text: 'LinkedIn version.' }] },
+          ],
+        },
+      ],
+    },
+  })
+  await draftEditor(page).click()
+  await page.keyboard.insertText('First paragraph.')
+  await expectSaved(page)
+  const other = await page.context().newPage()
+  const claim = async (tab: Page) => {
+    await tab.getByRole('button', { name: 'More draft actions' }).click()
+    await tab.getByRole('menuitem', { name: 'Edit exclusively' }).click()
+    await expect(tab.getByTestId('editing-reservation')).toContainText('editing on your own')
+  }
+  const body = (tab: Page) => tab.locator('[contenteditable="true"][aria-label="Draft body"]')
+  try {
+    await other.goto(`/publish/${id}`)
+    await expect(body(other)).toContainText('First paragraph.')
+    await claim(page)
+    await expect(other.getByTestId('editing-reservation')).toContainText('Another editor')
+    await expect(body(other)).toHaveCount(0)
+    await endOfText(page, 'First paragraph.')
+    await page.keyboard.insertText(' From one tab.')
+    await expect(
+      other.getByText('First paragraph. From one tab.', { exact: true }).first()
+    ).toBeVisible()
+    await expectSaved(page)
+    await other.getByTestId('platform-tab-linkedin').click()
+    await expect(other.getByText('LinkedIn version.', { exact: true }).first()).toBeVisible()
+    await expect(other.getByTestId('editing-reservation')).toContainText('Another editor')
+    await expect(body(other)).toHaveCount(0)
+    await expect(other.getByLabel('Draft title', { exact: true })).toBeDisabled()
+    await expect(
+      other
+        .getByRole('button', { name: /Publish now/ })
+        .filter({ visible: true })
+        .and(other.locator(':enabled'))
+    ).toHaveCount(0)
+    await page.getByRole('button', { name: 'Allow shared editing' }).click()
+    await expect(body(other)).toHaveCount(1)
+    await expect(body(other)).toContainText('LinkedIn version.')
+    await expect(other.getByLabel('Draft title', { exact: true })).toBeEnabled()
+    await claim(other)
+    await other.getByTestId('platform-tab-x').click()
+    await expect(other.getByTestId('editing-reservation')).toContainText('editing on your own')
+    await expect(body(page)).toHaveCount(0)
+  } finally {
+    await other.close()
+  }
+  await expect(body(page)).toHaveCount(1, { timeout: 40000 })
+  await expect(body(page)).toContainText('First paragraph. From one tab.')
+})

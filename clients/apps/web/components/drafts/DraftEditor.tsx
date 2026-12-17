@@ -49,7 +49,7 @@ import { draftPlainText, POST_BREAK } from '@/lib/content-drafts/serialize'
 import { divLinesAsParagraphs } from '@/lib/content-drafts/paste'
 import { socialMentionMarkdownRules } from '@/lib/editor/services'
 import { cn } from '@/lib/utils'
-import { filenameCaptionIfEligible } from '@/lib/write/filename-caption'
+import { insertMedia } from './media-upload'
 import { POST_COLUMN, POST_COLUMN_MEASURE_PX } from './layout'
 import { OverLimitPlugin } from './over-limit'
 import {
@@ -159,6 +159,10 @@ export type DraftEditorProps = {
   onChange: (value: Value) => void
   /** Called when someone adds, edits, resolves or deletes a comment. */
   onDiscussionsChange: (discussions: DraftDiscussions) => void
+  /** Keep collaboration and its reservation connected while another version is visible. */
+  background?: boolean
+  /** Pause local input without closing a live collaboration connection. */
+  paused?: boolean
   readOnly: boolean
   services: EditorServices
   title: string
@@ -271,6 +275,12 @@ function CommentColumn({ children }: { children: React.ReactNode }) {
         )
           return
         const clipboard = event.clipboardData
+        if (clipboard.files.length > 1 && !clipboard.types.includes('text/html')) {
+          event.preventDefault()
+          event.stopPropagation()
+          editor.tf.withNewBatch(() => insertMedia(editor, clipboard.files, false))
+          return
+        }
         const html = clipboard.files.length ? '' : clipboard.getData('text/html')
         const lines = html ? divLinesAsParagraphs(html) : null
         const replacing =
@@ -313,7 +323,9 @@ function withAvatars(users: DraftDiscussions['users']) {
 function DiscussionsWatcher({ onChange }: { onChange: (discussions: DraftDiscussions) => void }) {
   const threads = usePluginOption(discussionPlugin, 'discussions')
   const users = usePluginOption(discussionPlugin, 'users')
-  const first = React.useRef(threads)
+  // Undo can restore the original array by identity. Compare with the last
+  // report so that reopening those threads is persisted too.
+  const previous = React.useRef({ threads, users })
   // Only a change to the threads or people is news: the host's callback is
   // often a new function each render, and reacting to that saved forever.
   const report = React.useEffectEvent(() =>
@@ -325,7 +337,8 @@ function DiscussionsWatcher({ onChange }: { onChange: (discussions: DraftDiscuss
     })
   )
   React.useEffect(() => {
-    if (threads === first.current) return
+    if (threads === previous.current.threads && users === previous.current.users) return
+    previous.current = { threads, users }
     report()
   }, [threads, users])
   return null
@@ -380,46 +393,6 @@ function fileSlug(title: string): string {
       .replace(/[^\w-]+/g, '-')
       .replace(/^-|-$/g, '')
       .toLowerCase() || 'draft'
-  )
-}
-
-/** Pick a file, hand it over, and reset the input so the same file can be picked again. */
-function FileButton({
-  accept,
-  children,
-  inputRef,
-  label,
-  onFile,
-  tooltip,
-}: {
-  accept: string
-  children: React.ReactNode
-  /** The hidden picker, for opening it from elsewhere. */
-  inputRef?: React.RefObject<HTMLInputElement | null>
-  label: string
-  onFile: (file: File) => void
-  tooltip: string
-}) {
-  const own = React.useRef<HTMLInputElement>(null)
-  const input = inputRef ?? own
-  return (
-    <>
-      <ToolbarButton aria-label={label} onClick={() => input.current?.click()} tooltip={tooltip}>
-        {children}
-      </ToolbarButton>
-      <Input
-        accept={accept}
-        aria-label={label}
-        className="hidden"
-        onChange={(event) => {
-          const file = event.target.files?.[0]
-          event.target.value = ''
-          if (file) onFile(file)
-        }}
-        ref={input}
-        type="file"
-      />
-    </>
   )
 }
 
@@ -542,31 +515,27 @@ function DraftToolbar({
       >
         <PlusIcon aria-hidden />
       </InsertButton>
-      <FileButton
-        accept="image/png,image/jpeg,image/webp,image/gif,video/mp4,video/quicktime,video/webm"
-        inputRef={imageInput}
-        label="Insert media"
+      <ToolbarButton
+        aria-label="Insert media"
+        onClick={() => imageInput.current?.click()}
         tooltip={`Image or video (${keys.label({ key: 'i', mod: true, shift: true })})`}
-        onFile={(file) => {
-          const derived = filenameCaptionIfEligible({
-            currentCaption: editor.api.string([]),
-            enabled: useFilenameAsCaption,
-            fileName: file.name,
-            mimeType: file.type,
-          })
-          if (derived) {
-            if (!editor.selection) editor.tf.select(editor.api.start([]))
-            editor.tf.insertText(derived)
-          }
-          // The media plugin takes a FileList, as from a drop or a picker.
-          if (!editor.selection) editor.tf.select(editor.api.end([]))
-          const files = new DataTransfer()
-          files.items.add(file)
-          editor.getTransforms(PlaceholderPlugin).insert.media(files.files)
-        }}
       >
         <ImageIcon aria-hidden />
-      </FileButton>
+      </ToolbarButton>
+      <Input
+        ref={imageInput}
+        type="file"
+        multiple
+        accept="image/png,image/jpeg,image/webp,image/gif,video/mp4,video/quicktime,video/webm"
+        aria-label="Insert media"
+        className="hidden"
+        onChange={(event) => {
+          const input = event.currentTarget
+          if (!input.files?.length) return
+          insertMedia(editor, input.files, useFilenameAsCaption)
+          input.value = ''
+        }}
+      />
       {extras?.(document)}
     </Toolbar>
   )
@@ -634,6 +603,8 @@ function DraftEditorSession({
   onDiscussionsChange,
   onRetry,
   takeIssued,
+  background = false,
+  paused = false,
   readOnly,
   services,
   title,
@@ -715,7 +686,7 @@ function DraftEditorSession({
             },
           },
           handlers: {
-            onDrop: ({ editor, event, tf }) => {
+            onDrop: ({ editor, event }) => {
               const { files } = event.dataTransfer
               if (!files.length) return false
               event.preventDefault()
@@ -725,7 +696,7 @@ function DraftEditorSession({
               // pipeline. The global screenshot dropzone must not navigate away.
               const at = editor.api.findEventRange(event)
               if (at) editor.tf.select(at)
-              tf.insert.media(files)
+              insertMedia(editor, files, false)
               return true
             },
           },
@@ -935,10 +906,11 @@ function DraftEditorSession({
     }
   }, [])
   const imageInput = React.useRef<HTMLInputElement>(null)
+  const inputDisabled = background || readOnly || paused || waitingForConnection
   const postTools = React.useMemo<PostTools>(
     () =>
-      readOnly || waitingForConnection ? {} : (hostPostTools ?? {}),
-    [hostPostTools, readOnly, waitingForConnection]
+      inputDisabled ? {} : (hostPostTools ?? {}),
+    [hostPostTools, inputDisabled]
   )
   return (
     <EditorServicesProvider services={services}>
@@ -949,47 +921,31 @@ function DraftEditorSession({
             onValueChange={({ value }) => {
               if (!collaboration || live) onChange(value)
             }}
-            readOnly={readOnly || waitingForConnection}
+            readOnly={inputDisabled}
           >
             {collaboration ? <Presence userId={user.id} /> : null}
             <DiscussionsWatcher onChange={onDiscussionsChange} />
-            {!collaboration || live ? (
+            {background ? null : !collaboration || live ? (
               <CommentColumn>
                 <PostHover>
                 <ThreadLine />
                 <Editor
                   autoFocus={false}
                   onDragOverCapture={(event) => {
-                    if (!readOnly && event.dataTransfer.types.includes('Files')) {
+                    if (!inputDisabled && event.dataTransfer.types.includes('Files')) {
                       event.preventDefault()
                       event.dataTransfer.dropEffect = 'copy'
                     }
                   }}
                   onDropCapture={(event) => {
-                    if (readOnly || !event.dataTransfer.files.length) return
+                    if (inputDisabled || !event.dataTransfer.files.length) return
                     // Native files can land in empty space, outside a draggable block.
                     // Handle them once here; block-to-block dragging stays with Plate.
                     event.preventDefault()
                     event.stopPropagation()
                     const range = editor.api.findEventRange(event)
                     if (range) editor.tf.select(range)
-                    if (useFilenameAsCaption) {
-                      const currentCaption = editor.api.string([])
-                      for (const dropped of Array.from(event.dataTransfer.files)) {
-                        const derived = filenameCaptionIfEligible({
-                          currentCaption,
-                          enabled: useFilenameAsCaption,
-                          fileName: dropped.name,
-                          mimeType: dropped.type,
-                        })
-                        if (derived) {
-                          if (!editor.selection) editor.tf.select(editor.api.start([]))
-                          editor.tf.insertText(derived)
-                          break
-                        }
-                      }
-                    }
-                    editor.getTransforms(PlaceholderPlugin).insert.media(event.dataTransfer.files)
+                    insertMedia(editor, event.dataTransfer.files, useFilenameAsCaption)
                   }}
                   aria-label="Draft body"
                   className={cn(
@@ -1009,7 +965,7 @@ function DraftEditorSession({
                 </PostHover>
                 <ReadyEditor
                   draftId={draftId}
-                  focus={!readOnly && initiallyEmpty}
+                  focus={!inputDisabled && initiallyEmpty}
                   onBufferedPaste={onBufferedPaste}
                 />
               </CommentColumn>
@@ -1035,10 +991,10 @@ function DraftEditorSession({
                 <SavedDraft value={firstValue.current} textDirection={textDirection} />
               </>
             )}
-            {readOnly || waitingForConnection || hashtags.length === 0 ? null : (
+            {inputDisabled || hashtags.length === 0 ? null : (
               <HashtagChips hashtags={hashtags} />
             )}
-            {readOnly || (collaboration && !live) ? null : (
+            {inputDisabled ? null : (
               // Mount subscriptions after the shared document has loaded. Otherwise
               // media tools can retain the empty pre-connection value until an edit.
               // The formatting bar floats at the bottom of the page, out of the text's way.

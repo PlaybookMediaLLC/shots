@@ -139,6 +139,7 @@ export function useAssistantAbility(ability: AssistantAbility | null, active = t
   const suggestions = JSON.stringify(ability?.suggestions ?? [])
   const quickActions = JSON.stringify(ability?.quickActions ?? [])
   const prompts = JSON.stringify(ability?.prompts ?? [])
+  const reviewLabel = ability?.reviewAction?.label
   const setupHref = ability?.setupLink?.href
   const setupLabel = ability?.setupLink?.label
   useEffect(() => {
@@ -158,6 +159,9 @@ export function useAssistantAbility(ability: AssistantAbility | null, active = t
       ...(parsedQuickActions.length > 0 ? { quickActions: parsedQuickActions } : {}),
       ...(prompts !== '[]'
         ? { prompts: JSON.parse(prompts) as NonNullable<AssistantAbility['prompts']> }
+        : {}),
+      ...(reviewLabel
+        ? { reviewAction: { label: reviewLabel, run: () => latest.current?.reviewAction?.run() } }
         : {}),
       ...(setupHref && setupLabel ? { setupLink: { href: setupHref, label: setupLabel } } : {}),
       run: (run: AbilityRun) => {
@@ -181,6 +185,7 @@ export function useAssistantAbility(ability: AssistantAbility | null, active = t
     prominent,
     prompts,
     quickActions,
+    reviewLabel,
     setupHref,
     setupLabel,
     selection,

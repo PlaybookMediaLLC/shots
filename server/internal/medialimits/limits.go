@@ -97,6 +97,8 @@ type CaptionRules struct {
 // read. Account-specific limits are checked separately.
 type Destination struct {
 	MaxMedia      int  `json:"maxMedia"`
+	MaxGIFs       int  `json:"maxGifs,omitempty"`
+	MaxVideos     int  `json:"maxVideos,omitempty"`
 	RequiresMedia bool `json:"requiresMedia"`
 	// Mixed allows images and videos in one post (a carousel).
 	Mixed  bool     `json:"mixed"`

@@ -1,6 +1,16 @@
 import { bodyPosts } from './versions'
 import type { PlateBody, PlatformVersions } from './document'
 
+// Keep the same visible text in the discussion, anchor check and review request.
+export function commentText(node: unknown): string {
+  if (typeof node === 'string') return node
+  if (Array.isArray(node)) return node.map(commentText).join('')
+  if (!node || typeof node !== 'object') return ''
+  if ('type' in node && node.type === 'mention' && 'value' in node && typeof node.value === 'string') return '@' + node.value
+  if ('text' in node && typeof node.text === 'string') return node.text
+  return 'children' in node ? commentText(node.children) : ''
+}
+
 /** Match a discussion's stable post or captured text without moving it to another post. */
 export function commentAnchorExists(
   thread: {scope?: unknown; platform?: unknown; postId?: unknown; documentContent?: unknown},
@@ -19,14 +29,6 @@ export function commentAnchorExists(
   const post = bodyPosts(body).find((post) => post.id === thread.postId)
   if (!post) return false
   if (thread.scope === 'post') return true
-  const plain = (node: unknown): string => {
-    if (Array.isArray(node)) return node.map(plain).join('')
-    if (!node || typeof node !== 'object') return ''
-    const value = node as Record<string, unknown>
-    if (typeof value.text === 'string') return value.text
-    if (value.type === 'mention' && typeof value.value === 'string') return `@${value.value}`
-    return plain(value.children)
-  }
-  const text = post.blocks.map(plain).join('\n')
+  const text = post.blocks.map(commentText).join('\n')
   return typeof thread.documentContent === 'string' && !!thread.documentContent && text.split(thread.documentContent).length === 2
 }

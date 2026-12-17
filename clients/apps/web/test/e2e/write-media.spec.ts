@@ -561,6 +561,12 @@ test(
     await panel.getByRole('combobox', { name: 'Preview device' }).click()
     await page.getByRole('option', { name: 'Desktop', exact: true }).click()
     await expect(panel.getByRole('button', { name: 'Show more', exact: true })).toBeVisible()
+    const destinations = panel.getByTestId('destination-summary')
+    await expect(destinations).toContainText('3 selected')
+    for (const handle of ['@shots_x', '@shots_linkedin', '@shots_threads']) {
+      await expect(destinations.getByText(handle, { exact: true })).toBeVisible()
+    }
+    await expect(panel.getByRole('button', { name: 'Back to editor' })).toBeVisible()
     await expect(panel).toHaveScreenshot('x-desktop-collapsed.png', {
       animations: 'disabled',
       maxDiffPixelRatio: 0.01,
@@ -606,10 +612,20 @@ test(
     await expect(panel).toContainText('A short second post 🚀')
     await panel.getByRole('button', { name: 'Threads', exact: true }).click()
     await expect(panel.locator('article')).toHaveCount(2)
+    await expect(panel.getByTestId('preview-length-1')).toContainText('over the limit')
+    const second = panel.getByTestId('preview-length-2')
+    await expect(second).toContainText('22 / 500')
+    await second.scrollIntoViewIfNeeded()
+    await expect(second).toBeInViewport()
+    // Fit the destination summary and both counts inside the capture without the sticky toolbar.
+    await page.setViewportSize({ width: 1536, height: 960 })
+    await expect(panel.getByTestId('destination-summary')).toBeInViewport()
+    await expect(second).toBeInViewport()
     await expect(panel).toHaveScreenshot('threads-mobile-thread.png', {
       animations: 'disabled',
       maxDiffPixelRatio: 0.01,
     })
+    await page.setViewportSize({ width: 1536, height: 720 })
     // The picked platform and device survive the panel moving between layouts.
     await expect(panel.getByRole('button', { name: 'Threads', exact: true })).toHaveAttribute(
       'aria-pressed',

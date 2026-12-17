@@ -28,7 +28,8 @@ const (
 )
 
 var (
-	xCommunityID = regexp.MustCompile(xCommunityIDPattern)
+	xCommunityID    = regexp.MustCompile(xCommunityIDPattern)
+	substackNoteURL = regexp.MustCompile(`^https://substack\.com/@[A-Za-z0-9_-]{1,64}/note/c-[0-9]+/?$`)
 	// x.com/<handle>/status/<id> and its twitter.com form.
 	xStatusURL = regexp.MustCompile(`^https://(?:www\.|mobile\.)?(?:x|twitter)\.com/(?:[A-Za-z0-9_]{1,15}|i(?:/web)?)/status/([0-9]{1,30})(?:[/?#].*)?$`)
 	// A LinkedIn post: its feed URL or a share, post or activity URN.
@@ -38,10 +39,11 @@ var (
 	draftKindChannels = map[string][]string{
 		"standard": {"x", "linkedin", "instagram", "threads", "bluesky", "mastodon", "tiktok", "youtube", "facebook", "pinterest", "gmb", "devto", "hashnode"},
 		"reply":    {"x"},
-		"quote":    {"x", "linkedin", "bluesky", "mastodon"},
+		"quote":    {"x", "linkedin", "bluesky", "mastodon", "threads"},
 		// A repurposed draft is a new post made from a published one.
 		"repurpose": {"x", "linkedin", "instagram", "threads", "bluesky", "mastodon", "devto", "hashnode"},
 		"article":   {"x"},
+		"substack":  nil, // a manual handoff has no publishing channel
 	}
 )
 
@@ -49,9 +51,9 @@ var (
 func draftKindChannel(kind, channel string) error {
 	channels, ok := draftKindChannels[kind]
 	if !ok {
-		return invalid("A draft is a standard post, a reply, a quote, a repurposed post, or an article.")
+		return invalid("Choose a supported draft kind.")
 	}
-	if !slices.Contains(channels, channel) {
+	if kind != "substack" && !slices.Contains(channels, channel) {
 		return invalid(fmt.Sprintf("A %s draft is written for %s, not %s.", kind, strings.Join(channels, " or "), channel))
 	}
 	return nil
@@ -61,9 +63,17 @@ func draftKindChannel(kind, channel string) error {
 // post by URL, from which its id is read; a repurposed draft names its source.
 func draftTarget(kind string, target *draftdoc.Target) (*draftdoc.Target, error) {
 	switch kind {
+	case "substack":
+		if target == nil || target.URL == "" {
+			return nil, nil
+		}
+		if !substackNoteURL.MatchString(target.URL) {
+			return nil, invalid("Use a Substack Note link for the restack.")
+		}
+		return &draftdoc.Target{Kind: kind, URL: strings.TrimSuffix(target.URL, "/")}, nil
 	case "standard", "article":
 		if target != nil {
-			return nil, invalid("Only a reply, a quote or a repurposed draft has a target.")
+			return nil, invalid("This draft cannot have a target.")
 		}
 		return nil, nil
 	case "repurpose":
@@ -95,7 +105,7 @@ func draftTarget(kind string, target *draftdoc.Target) (*draftdoc.Target, error)
 		clean.Platform, clean.RemoteID = "x", match[1]
 		return &clean, nil
 	}
-	if parsed, err := url.Parse(clean.URL); err == nil && parsed.Scheme == "https" &&
+	if parsed, err := url.Parse(clean.URL); err == nil && parsed.Scheme == "https" && parsed.User == nil &&
 		(parsed.Host == "www.linkedin.com" || parsed.Host == "linkedin.com") {
 		unescaped, _ := url.PathUnescape(parsed.EscapedPath())
 		if match := linkedInFeedPath.FindStringSubmatch(unescaped); match != nil {
@@ -123,6 +133,19 @@ func draftTarget(kind string, target *draftdoc.Target) (*draftdoc.Target, error)
 		return &clean, nil
 	}
 	return nil, invalid("Use the URL of an X post (x.com/…/status/…) a LinkedIn post, a Bluesky post, or a Mastodon post.")
+}
+
+// Threads permalinks do not expose the native numeric ID. Only retain that
+// ID on edits to a quote materialized from a confirmed publication receipt.
+func draftUpdateTarget(kind string, saved, input *draftdoc.Target) (*draftdoc.Target, error) {
+	if kind == "quote" && saved != nil && saved.Platform == "threads" {
+		if input == nil || input.Platform != saved.Platform || input.RemoteID != saved.RemoteID ||
+			input.URL != saved.URL || !socialidentity.ValidQuoteTarget(saved.Platform, saved.RemoteID) {
+			return nil, invalid("This Threads quote must keep its published source.")
+		}
+		return saved, nil
+	}
+	return draftTarget(kind, input)
 }
 
 // draftTargetChannel checks a reply or quote target suits the draft's channel:

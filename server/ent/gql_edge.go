@@ -28,6 +28,14 @@ func (_m *Asset) Variants(ctx context.Context) (result []*CreativeVariant, err e
 	return result, err
 }
 
+func (_m *Campaign) Release(ctx context.Context) (*Release, error) {
+	result, err := _m.Edges.ReleaseOrErr()
+	if IsNotLoaded(err) {
+		result, err = _m.QueryRelease().Only(ctx)
+	}
+	return result, MaskNotFound(err)
+}
+
 func (_m *ChannelConnection) ScheduledPosts(ctx context.Context) (result []*ScheduledPost, err error) {
 	if fc := graphql.GetFieldContext(ctx); fc != nil && fc.Field.Alias != "" {
 		result, err = _m.NamedScheduledPosts(graphql.GetFieldContext(ctx).Field.Alias)

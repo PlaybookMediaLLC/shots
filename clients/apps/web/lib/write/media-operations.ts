@@ -1,6 +1,33 @@
 import type { PlateEditor } from '@shots/platejs-editor/platejs/react'
 import type { TElement } from '@shots/platejs-editor/platejs'
 import { PathApi } from '@shots/platejs-editor/platejs'
+import { filenameCaptionIfEligible } from './filename-caption'
+
+/**
+ * If the "Use file name as caption" preference is on and the draft currently
+ * has no text, inserts the first eligible video's filename stem verbatim.
+ */
+export function maybeFillFilenameCaption(
+  editor: PlateEditor,
+  candidates: readonly { fileName?: string | null; mimeType?: string | null }[],
+  enabled: boolean
+): void {
+  if (!enabled || candidates.length === 0) return
+  const currentCaption = editor.api.string([])
+  for (const candidate of candidates) {
+    const derived = filenameCaptionIfEligible({
+      currentCaption,
+      enabled,
+      fileName: candidate.fileName,
+      mimeType: candidate.mimeType,
+    })
+    if (derived) {
+      if (!editor.selection) editor.tf.select(editor.api.start([]))
+      editor.tf.insertText(derived)
+      return
+    }
+  }
+}
 
 /** Find by identity at the time of an operation, never by a stale array index. */
 export function attachmentEntry(editor: PlateEditor, id: string) {

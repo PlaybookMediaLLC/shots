@@ -150,6 +150,7 @@ export const KIND_LABELS: Record<DraftKind, string> = {
   reply: 'Reply',
   repurpose: 'Repurposed',
   standard: 'Post',
+  substack: 'Substack Note',
 }
 
 /** Count badge for each tab from server view counts (or queue/failed counts). */
@@ -887,7 +888,7 @@ export function NewDraftMenu({ compact = false }: { compact?: boolean }) {
       if (kind === 'standard' && !target) return startDraft()
       await createWritingDraft(
         {
-          channelConnectionIds: carriedChannels(data.activeSet),
+          channelConnectionIds: kind === 'substack' ? [] : carriedChannels(data.activeSet),
           kind,
           socialSetId: data.activeSet?.id,
           tagIds: data.experiments.tags && data.query.tag ? [data.query.tag] : undefined,
@@ -938,6 +939,9 @@ export function NewDraftMenu({ compact = false }: { compact?: boolean }) {
           <DropdownMenuLabel className={MENU_GROUP}>Every platform</DropdownMenuLabel>
           <DropdownMenuItem onSelect={() => void create('standard')}>
             Post or thread
+          </DropdownMenuItem>
+          <DropdownMenuItem onSelect={() => void create('substack')}>
+            Substack Note
           </DropdownMenuItem>
           <DropdownMenuItem onSelect={() => setAsking(kinds[kinds.length - 1])}>
             Repurpose published content

@@ -38,21 +38,13 @@ func (p *Provider) authenticateAppPassword(ctx context.Context, params integrati
 	if err != nil {
 		return nil, err
 	}
-	var server struct {
-		DID             string `json:"did"`
-		BlobUploadLimit *int64 `json:"blobUploadLimit"`
-	}
-	if err := p.connectionJSON(ctx, origin+"/xrpc/com.atproto.server.describeServer", &server); err != nil || !socialidentity.BlueskyDID(server.DID) {
-		return nil, errConnection
-	}
-	capabilities := socialidentity.BlueskyLexiconLimits()
-	capabilities.BlobUploadLimit = server.BlobUploadLimit
-	if capabilities.Validate() != nil {
-		return nil, errConnection
+	capabilities, serverDID, err := p.serverCapabilities(ctx, origin)
+	if err != nil {
+		return nil, err
 	}
 	// Persist only the server obtained from the verified DID document. A caller's
 	// service field cannot select the destination for this password or later logins.
-	stored := credentials{Version: 1, Service: origin, Identifier: did, Password: input.Password, ServerDID: server.DID}
+	stored := credentials{Version: 1, Service: origin, Identifier: did, Password: input.Password, ServerDID: serverDID}
 	a, err := p.credentialAgent(stored, handle)
 	if err != nil {
 		return nil, err
@@ -69,6 +61,27 @@ func (p *Provider) authenticateAppPassword(ctx context.Context, params integrati
 	if err != nil {
 		return nil, err
 	}
+	return finishConnection(auth, stored, profile)
+}
+
+func (p *Provider) serverCapabilities(ctx context.Context, origin string) (socialidentity.BlueskyCapabilities, string, error) {
+	var server struct {
+		DID             string `json:"did"`
+		BlobUploadLimit *int64 `json:"blobUploadLimit"`
+	}
+	if err := p.connectionJSON(ctx, origin+"/xrpc/com.atproto.server.describeServer", &server); err != nil || !socialidentity.BlueskyDID(server.DID) {
+		return socialidentity.BlueskyCapabilities{}, "", errConnection
+	}
+	capabilities := socialidentity.BlueskyLexiconLimits()
+	capabilities.BlobUploadLimit = server.BlobUploadLimit
+	if capabilities.Validate() != nil {
+		return socialidentity.BlueskyCapabilities{}, "", errConnection
+	}
+	return capabilities, server.DID, nil
+}
+
+func finishConnection(auth *integrations.AuthTokenDetails, stored credentials, profile *profile) (*integrations.AuthTokenDetails, error) {
+	handle := profile.Handle
 	name := strings.TrimSpace(profile.DisplayName)
 	if name == "" {
 		name = handle
@@ -146,7 +159,16 @@ func storedCredentials(in *ent.Integration) (credentials, error) {
 // The shared repository applies the result only while the connection snapshot is current.
 func (p *Provider) RefreshIntegration(ctx context.Context, in *ent.Integration) (*integrations.AuthTokenDetails, error) {
 	c, err := storedCredentials(in)
-	if err != nil || c.Version != 1 || c.Identifier != in.InternalID || in.RefreshToken == nil || in.VerifiedCapabilities == nil || in.VerifiedCapabilities.Bluesky == nil {
+	if err != nil || c.Identifier != in.InternalID || in.RefreshToken == nil || in.VerifiedCapabilities == nil || in.VerifiedCapabilities.Bluesky == nil {
+		return nil, errConnection
+	}
+	if c.Version == 2 {
+		if c.OAuth == nil || *in.RefreshToken == "" || !socialidentity.BlueskyOAuthScopes(in.VerifiedScopes) {
+			return nil, errConnection
+		}
+		return p.exchangeGrant(ctx, c, "", *in.VerifiedCapabilities.Bluesky, url.Values{"grant_type": {"refresh_token"}, "refresh_token": {*in.RefreshToken}})
+	}
+	if c.Version != 1 {
 		return nil, errConnection
 	}
 	if _, err := providerTokenMetadata(*in.RefreshToken, c.Identifier, c.ServerDID, "com.atproto.refresh"); err != nil {

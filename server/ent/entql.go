@@ -1599,6 +1599,9 @@ var schemaGraph = func() *sqlgraph.Schema {
 		Fields: map[string]*sqlgraph.FieldSpec{
 			crossaccountquote.FieldOrganizationID:           {Type: field.TypeString, Column: crossaccountquote.FieldOrganizationID},
 			crossaccountquote.FieldRootScheduledPostID:      {Type: field.TypeString, Column: crossaccountquote.FieldRootScheduledPostID},
+			crossaccountquote.FieldRootDraftID:              {Type: field.TypeString, Column: crossaccountquote.FieldRootDraftID},
+			crossaccountquote.FieldRootChannelConnectionID:  {Type: field.TypeString, Column: crossaccountquote.FieldRootChannelConnectionID},
+			crossaccountquote.FieldConfirmedByUserID:        {Type: field.TypeString, Column: crossaccountquote.FieldConfirmedByUserID},
 			crossaccountquote.FieldQuoteSocialSetID:         {Type: field.TypeString, Column: crossaccountquote.FieldQuoteSocialSetID},
 			crossaccountquote.FieldQuoteChannelConnectionID: {Type: field.TypeString, Column: crossaccountquote.FieldQuoteChannelConnectionID},
 			crossaccountquote.FieldPlatform:                 {Type: field.TypeString, Column: crossaccountquote.FieldPlatform},
@@ -13222,6 +13225,21 @@ func (f *CrossAccountQuoteFilter) WhereOrganizationID(p entql.StringP) {
 // WhereRootScheduledPostID applies the entql string predicate on the root_scheduled_post_id field.
 func (f *CrossAccountQuoteFilter) WhereRootScheduledPostID(p entql.StringP) {
 	f.Where(p.Field(crossaccountquote.FieldRootScheduledPostID))
+}
+
+// WhereRootDraftID applies the entql string predicate on the root_draft_id field.
+func (f *CrossAccountQuoteFilter) WhereRootDraftID(p entql.StringP) {
+	f.Where(p.Field(crossaccountquote.FieldRootDraftID))
+}
+
+// WhereRootChannelConnectionID applies the entql string predicate on the root_channel_connection_id field.
+func (f *CrossAccountQuoteFilter) WhereRootChannelConnectionID(p entql.StringP) {
+	f.Where(p.Field(crossaccountquote.FieldRootChannelConnectionID))
+}
+
+// WhereConfirmedByUserID applies the entql string predicate on the confirmed_by_user_id field.
+func (f *CrossAccountQuoteFilter) WhereConfirmedByUserID(p entql.StringP) {
+	f.Where(p.Field(crossaccountquote.FieldConfirmedByUserID))
 }
 
 // WhereQuoteSocialSetID applies the entql string predicate on the quote_social_set_id field.

@@ -180,6 +180,7 @@ export const CAPABILITIES: Record<DraftChannel, PlatformCapabilities> = {
   mastodon: { ...simple('Mastodon', 500, true), kinds: ['standard', 'repurpose', 'quote'] },
   threads: {
     ...simple('Threads', 500, true),
+    kinds: ['standard', 'repurpose', 'quote'],
     poll: {
       durationsMinutes: [0],
       minOptions: 2,
@@ -219,6 +220,7 @@ export const accountStandingSchema = z.object({
   tiktokCreator: tiktokCreatorSchema.nullish(),
   maxWeightedCharacters: z.union([z.literal(280), z.literal(25_000)]).nullish(),
   articles: z.boolean().nullish(),
+  xMixedMedia: z.boolean().optional(),
   xQuotes: z.boolean().optional(),
   /** The verified X video length in seconds; null, absent or 0 is unverified. */
   xVideoMaxSeconds: z.number().int().nonnegative().nullish(),

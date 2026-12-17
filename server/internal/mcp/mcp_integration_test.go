@@ -1139,3 +1139,34 @@ func TestCachedMCPHandlerIsolatesConcurrentTenantsWithIdenticalScopes(t *testing
 		t.Fatal(err)
 	}
 }
+
+func TestDraftToolKeepsTwentyOrderedAssets(t *testing.T) {
+	f := newFixture(t)
+	f.key("draft-gallery", "a", `{"artifact":["read"],"draft":["write"]}`, true)
+	session := f.session("draft-gallery")
+	ids := make([]string, 21)
+	for i := range ids {
+		ids[i] = cuid.New()
+		f.exec(`INSERT INTO asset (id,"organizationId","objectKey","mediaType",bytes,status,width,height,"createdAt","updatedAt")
+			VALUES ($1,$2,$3,'image/png',1,'UPLOADED',1,1,now(),now())`, ids[i], f.orgs["a"], f.id+"/"+ids[i]+".png")
+	}
+	input := map[string]any{"title": "Gallery", "primaryPlatform": "x", "assetIds": ids}
+	if out, failed := f.call(session, "createContentDraft", input); !failed {
+		t.Fatalf("oversized MCP draft was accepted: %v", out)
+	}
+	input["assetIds"] = ids[:20]
+	out, failed := f.call(session, "createContentDraft", input)
+	if failed {
+		t.Fatalf("createContentDraft: %v", out)
+	}
+	saved, failed := f.call(session, "getContentDraft", map[string]any{"id": out["id"]})
+	assets, ok := saved["assetIds"].([]any)
+	if failed || !ok || len(assets) != 20 {
+		t.Fatalf("getContentDraft: %v", saved)
+	}
+	for i, id := range ids[:20] {
+		if assets[i] != id {
+			t.Fatalf("wrong media position %d: %v", i, assets)
+		}
+	}
+}

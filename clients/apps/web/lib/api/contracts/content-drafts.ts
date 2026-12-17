@@ -31,6 +31,7 @@ export const plateValueSchema = z.array(z.record(z.string(), z.unknown())).max(5
 
 /** How many connected accounts one draft or staged batch item may name. */
 export const DRAFT_ACCOUNT_LIMIT = 10
+const DRAFT_ASSET_LIMIT = 25 * 20
 
 /** A draft as the API returns it. */
 export const contentDraftSchema = z.object({
@@ -99,7 +100,8 @@ export const contentDraftSchema = z.object({
 
 /** The fields a draft is created or updated with. */
 export const contentDraftFieldsSchema = draftWriteInputSchema.extend({
-  assetIds: z.array(contentDraftIdSchema).max(20).optional(),
+  // The ordered draft index covers up to 25 posts. Each post takes up to 20 files.
+  assetIds: z.array(contentDraftIdSchema).max(DRAFT_ASSET_LIMIT).optional(),
   body: plateValueSchema.optional(),
   channelConnectionIds: z.array(contentDraftIdSchema).max(DRAFT_ACCOUNT_LIMIT).optional(),
   /** Text a channel posts instead of the body's, by channel. */

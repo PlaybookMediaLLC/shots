@@ -11,6 +11,7 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/medialimits"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/mediavideo"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/postoptions"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/socialidentity"
 )
 
 // Scheduling checks each post's media against its channel's published limits
@@ -97,6 +98,12 @@ func checkDraftMedia(channel string, rows []*ent.Asset) error {
 	rules, ok := medialimits.Limits.Destinations[channel]
 	if !ok {
 		return nil
+	}
+	if channel == "x" && socialidentity.XMixedMediaEnabled() {
+		// Destination contains shared pointers. Do not change the global rules.
+		gif, video := *rules.GIF, *rules.Video
+		gif.Alone, video.Alone, rules.Mixed = false, false, true
+		rules.GIF, rules.Video = &gif, &video
 	}
 	return checkMedia(draftChannelLabels[channel], rules, rows)
 }
@@ -210,6 +217,12 @@ func checkMedia(label string, rules medialimits.Destination, rows []*ent.Asset) 
 	}
 	if len(rows) > 1 && (gifs > 0 && rules.GIF.Alone || videos > 0 && rules.Video.Alone) {
 		return conflict(fmt.Sprintf("%s posts a video or GIF on its own. Move the other attachments to a separate post.", label))
+	}
+	if rules.MaxGIFs > 0 && gifs > rules.MaxGIFs {
+		return conflict(fmt.Sprintf("%s takes at most %d %s per post.", label, rules.MaxGIFs, plural(rules.MaxGIFs, "GIF")))
+	}
+	if rules.MaxVideos > 0 && videos > rules.MaxVideos {
+		return conflict(fmt.Sprintf("%s takes at most %d %s per post.", label, rules.MaxVideos, plural(rules.MaxVideos, "video")))
 	}
 	if !rules.Mixed && videos > 0 && images+gifs > 0 {
 		return conflict(label + " can't mix images and video in one post.")

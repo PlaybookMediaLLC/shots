@@ -197,17 +197,17 @@ test('images become attachments; embeds are reported', () => {
 })
 
 test('images past the channel limit are reported, not dropped from the draft', () => {
-  const images = Array.from({ length: 5 }, (_, index) => ({
+  const images = Array.from({ length: 21 }, (_, index) => ({
     type: 'img',
     assetId: `asset-${index}`,
     url: `/api/v1/assets/asset-${index}/content`,
     children: [text('')],
   }))
   const x = serializeDraft([p(text('Look')), ...images], 'x')
-  assert.equal(x.assetIds.length, 5)
+  assert.equal(x.assetIds.length, 21)
   assert.deepEqual(x.degradations, [])
   assert.deepEqual(x.errors, [
-    'X takes up to 4 attachments in one post; this one has 5. Remove some, or schedule them as separate posts.',
+    'X takes up to 20 attachments in one post; this one has 21. Remove some, or schedule them as separate posts.',
   ])
   assert.deepEqual(serializeDraft([p(text('Look')), ...images], 'linkedin').degradations, [])
 })

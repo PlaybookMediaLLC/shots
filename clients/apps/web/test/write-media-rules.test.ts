@@ -36,7 +36,9 @@ const many = (item: MediaFacts, count: number) => Array.from({ length: count }, 
 // and the backend refuse the same combinations with the same words.
 const cases: [string, DraftChannel, MediaFacts[], string][] = [
   ['x four photos', 'x', many(photo, 4), ''],
-  ['x five photos', 'x', many(photo, 5), 'up to 4 attachments'],
+  ['x five photos', 'x', many(photo, 5), ''],
+  ['x twenty photos', 'x', many(photo, 20), ''],
+  ['x twenty-one photos', 'x', many(photo, 21), 'up to 20 attachments'],
   ['x photo and video', 'x', [photo, mp4], 'on its own'],
   ['x gif alone', 'x', [gif], ''],
   ['x gif with photo', 'x', [gif, photo], 'on its own'],
@@ -211,4 +213,16 @@ test('limits.json video specs, profiles, and Shots 512 MiB ingestion cap parse s
     mediaProblems('facebook', [row('video/mp4', 600_000_000, 1920, 1080, 30_000)]).join(),
     /up to 536 MB/
   )
+})
+
+test('X mixed access still checks the last item, file type and total', () => {
+  const items = [...many(photo, 18), gif, mp4]
+  assert.deepEqual(mediaProblems('x', items, undefined, true), [])
+  assert.match(mediaProblems('x', items, undefined, false).join(), /on its own/)
+  assert.match(mediaProblems('x', [...items, photo], undefined, true).join(), /up to 20/)
+  for (const media of [gif, mp4]) {
+    assert.match(mediaProblems('x', [media, media], undefined, true).join(), /at most/)
+  }
+  assert.match(mediaProblems('x', [gif, mov], undefined, true).join(), /MP4/)
+  assert.match(mediaProblems('linkedin', items, undefined, true).join(), /video/)
 })

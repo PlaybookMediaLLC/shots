@@ -65,8 +65,8 @@ func (ContentDraft) Fields() []ent.Field {
 		field.JSON("engagement", Engagement{}).StorageKey("engagement").Default(Engagement{}),
 		// A calendar placement without scheduling: nothing publishes from it.
 		field.Time("planned_for").StorageKey("plannedFor").Optional().Nillable(),
-		// Write (RFC 025): standard (a post or thread), reply, quote, repurpose or article.
-		field.Enum("kind").StorageKey("kind").Values("standard", "reply", "quote", "repurpose", "article").Default("standard").Immutable(),
+		// A Substack Note is a manual handoff. It has no connected account.
+		field.Enum("kind").StorageKey("kind").Values("standard", "reply", "quote", "repurpose", "article", "substack").Default("standard").Immutable(),
 		// The post a reply answers or a quote embeds, or a repurposed draft's source.
 		field.JSON("target", &draftdoc.Target{}).StorageKey("target").Optional(),
 		// Each platform's version: synced from the primary body or its own.

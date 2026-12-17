@@ -43,7 +43,9 @@ func TestDraftMediaFollowsEachDestination(t *testing.T) {
 		refusal       string
 	}{
 		{"x four photos", "x", many(photo, 4), ""},
-		{"x five photos", "x", many(photo, 5), "up to 4 attachments"},
+		{"x five photos", "x", many(photo, 5), ""},
+		{"x twenty photos", "x", many(photo, 20), ""},
+		{"x twenty-one photos", "x", many(photo, 21), "up to 20 attachments"},
 		{"x photo and video", "x", []*ent.Asset{photo, mp4}, "on its own"},
 		{"x gif alone", "x", []*ent.Asset{gif}, ""},
 		{"x gif with photo", "x", []*ent.Asset{gif, photo}, "on its own"},
@@ -299,5 +301,24 @@ func TestStoriesFollowTheirOwnRules(t *testing.T) {
 	// The public post API carries a story through to the scheduled post.
 	if !(&PostOptions{Facebook: &postoptions.FacebookOptions{Placement: "story"}}).publish().Story() {
 		t.Fatal("the post API dropped a Facebook story")
+	}
+}
+
+func TestGrantedXMixedMediaKeepsAttachmentLimits(t *testing.T) {
+	t.Setenv("PLATFORM_X_MIXED_MEDIA_ENABLED", "true")
+	gif := mediaRow("image/gif", 1000, 640, 480, 0)
+	video := mediaRow("video/mp4", 1000, 640, 480, 3000)
+	photo := mediaRow("image/jpeg", 1000, 640, 480, 0)
+	items := []*ent.Asset{gif, video}
+	for range 18 {
+		items = append(items, photo)
+	}
+	if err := checkDraftMedia("x", items); err != nil {
+		t.Fatal(err)
+	}
+	for _, item := range []*ent.Asset{gif, video} {
+		if err := checkDraftMedia("x", []*ent.Asset{item, item}); err == nil || !strings.Contains(err.Error(), "at most") {
+			t.Fatalf("two %s: %v", item.MediaType, err)
+		}
 	}
 }

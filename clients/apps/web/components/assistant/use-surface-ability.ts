@@ -57,6 +57,7 @@ export function useSurfaceAbility({
   moreEntities = [],
   facts,
   prompts,
+  reviewAction,
   setupLink,
   executeClientTool,
   label,
@@ -73,6 +74,7 @@ export function useSurfaceAbility({
   moreEntities?: PageEntity[]
   prompts?: AssistantAbility['prompts']
   setupLink?: AssistantAbility['setupLink']
+  reviewAction?: AssistantAbility['reviewAction']
   facts: string[]
   executeClientTool: ClientToolExecutor
   label: string
@@ -97,6 +99,7 @@ export function useSurfaceAbility({
       priority: 10,
       prompts,
       quickActions,
+      reviewAction,
       setupLink,
       run: (run) =>
         runUnifiedAssistant({

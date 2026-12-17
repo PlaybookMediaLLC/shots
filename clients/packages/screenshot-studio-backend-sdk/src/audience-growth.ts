@@ -161,6 +161,7 @@ export type SocialInboxReply = {
 
 /** One linked pre-launch cross-account quote post. */
 export type CrossAccountQuote = {
+  reconfirmation?: { published: boolean; target: string; url?: string }
   caption: string
   childScheduledPostId?: string | null
   createdAt: string
@@ -170,12 +171,16 @@ export type CrossAccountQuote = {
   platform: string
   quoteChannelConnectionId: string
   quoteSocialSetId: string
+  rootDraftId?: string | null
+  rootChannelConnectionId?: string | null
   rootScheduledPostId: string
   status: 'PENDING' | 'SCHEDULED' | 'PUBLISHED' | 'CANCELLED' | 'FAILED'
 }
 
 /** Creates a linked cross-account quote post. */
 export type CrossAccountQuoteInput = {
+  reconfirmQuoteId?: string
+  confirmedTarget?: string
   caption: string
   delayMinutes: number
   quoteChannelConnectionId: string

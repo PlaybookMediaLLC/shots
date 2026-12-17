@@ -60,8 +60,9 @@ func (v *Verification) Validate(provider, internalID string) error {
 		return v.Capabilities.Validate()
 	}
 	if v != nil && provider == "bluesky" {
-		if !BlueskyDID(internalID) || v.AccountKey != "bluesky:"+internalID || v.AccountKind != "profile" || len(v.GrantedScopes) != 1 ||
-			(v.GrantedScopes[0] != "com.atproto.appPass" && v.GrantedScopes[0] != "com.atproto.appPassPrivileged") || v.Capabilities.Bluesky == nil || v.Capabilities.X != nil {
+		appPassword := len(v.GrantedScopes) == 1 && (v.GrantedScopes[0] == "com.atproto.appPass" || v.GrantedScopes[0] == "com.atproto.appPassPrivileged")
+		if !BlueskyDID(internalID) || v.AccountKey != "bluesky:"+internalID || v.AccountKind != "profile" ||
+			(!appPassword && !BlueskyOAuthScopes(v.GrantedScopes)) || v.Capabilities.Bluesky == nil || v.Capabilities.X != nil {
 			return ErrInvalid
 		}
 		return v.Capabilities.Validate()

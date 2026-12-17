@@ -57,13 +57,14 @@ trap cleanup EXIT
 # here: this gate used to compile the whole Go tree with the e2e build tag and
 # no cache at all, beside another job compiling almost the same tree with one.
 if [[ "${STUDIO_PREBUILT_IMAGES:-}" != "true" ]]; then
-  gate_compose build publishing-backend app
+  gate_compose build publishing-backend app collab
 fi
 gate_compose up --detach \
   postgres redis rustfs rustfs-init temporal platform-go-migrate fake-social \
-  publishing-backend publishing-orchestrator app
+  publishing-backend publishing-orchestrator app collab
 wait_http http://127.0.0.1:8180/readyz
 wait_http http://127.0.0.1:8181/readyz
+wait_http http://127.0.0.1:1235/health
 GATE_DATABASE_URL="postgresql://screenshot_studio:${POSTGRES_APP_PASSWORD}@127.0.0.1:54349/screenshot_studio?sslmode=disable"
 E2E_DATABASE_URL="$GATE_DATABASE_URL" SOCIAL_GATE_API_URL=http://127.0.0.1:8180 \
   node clients/apps/web/test/e2e/fixtures/bootstrap-go.mjs "$BOOTSTRAP_FILE"

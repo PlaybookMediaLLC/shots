@@ -155,6 +155,9 @@ func replaceQueuedDraftPostAt(ctx context.Context, tx *ent.Tx, actor Actor, post
 	if err != nil {
 		return nil, err
 	}
+	if err := bindDraftQuotes(ctx, tx, moved, []string{post.ID}); err != nil {
+		return nil, err
+	}
 	if err := recordProductActivity(ctx, tx, actor, kind, action, "scheduled_post", moved.ID,
 		map[string]any{"from": post.ID, "scheduledFor": at.UTC()}); err != nil {
 		return nil, err

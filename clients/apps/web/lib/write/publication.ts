@@ -292,6 +292,7 @@ export function buildPublication(
   const story = isStory(channel, options)
   const serialized = serializeDraft(body, channel, blockImages, undefined, {
     story,
+    xMixedMedia: !article && account.standing?.xMixedMedia,
     limit: article || story ? 100_000 : captionLimit(channel, account.standing),
     numbering: CAPABILITIES[channel].thread ? options.numbering : undefined,
     documentAssetId: channel === 'linkedin' ? options.document?.assetId : undefined,
@@ -299,6 +300,8 @@ export function buildPublication(
   const settings = serialized.posts.map((post) => groups[post.group] ?? {})
   const [first, ...rest] = serialized.posts
   const problems = [...serialized.errors]
+  if (article && channel === 'x' && first && first.media.length > 4)
+    problems.push('Shots supports up to four attached images in an X article.')
   // Problems fixed in the platform's post options or its account, named so a
   // blocker can open the place that fixes them.
   const optionProblems: string[] = []

@@ -1247,6 +1247,13 @@ export type BackendContentDraft = {
   /** Tags of the draft's set, by id (an experiment). */
   tagIds: string[]
   target: BackendDraftTarget | null
+  /** Viewer-scoped details of an already published X post on an individual draft read. */
+  linkedQuotes?: { socialSetId: string; delayMinutes: number; childPostId?: string; platform?: string }[]
+  targetPreview?: {
+    remoteId: string
+    text: string
+    media: { assetId: string; alt: string; mediaType: string }[]
+  }
   /** The draft's social set and what it copied from the set when created (RFC 024). */
   engagement: Engagement
   naturalPostingTime: boolean
@@ -1260,12 +1267,12 @@ export type BackendContentDraft = {
 }
 
 /** What kind of post a draft is (RFC 025). */
-export type BackendDraftKind = 'standard' | 'reply' | 'quote' | 'repurpose' | 'article'
+export type BackendDraftKind = 'standard' | 'reply' | 'quote' | 'repurpose' | 'article' | 'substack'
 
 /** The post a reply answers, a quote embeds, or a repurposed draft came from. */
 export type BackendDraftTarget = {
   author?: string
-  kind?: 'reply' | 'quote' | 'repurpose'
+  kind?: 'reply' | 'quote' | 'repurpose' | 'substack'
   platform?: string
   remoteId?: string
   sourceDraftId?: string
@@ -1357,6 +1364,7 @@ export type BackendContentDraftSettings = {
 
 /** A draft post on the calendar or in the queue, with its draft's title. */
 export type BackendCalendarPost = BackendContentDraftPost & {
+  linkedQuotes?: BackendContentDraft['linkedQuotes']
   campaignId?: string | null
   campaignTitle?: string
   draftId: string
@@ -7316,6 +7324,26 @@ export class ScreenshotStudioBackendSDK {
       body: { status },
       method: 'PATCH',
     })
+  }
+
+  async listDraftQuotes(draftId: string) {
+    return this.request<{ items: CrossAccountQuote[] }>(
+      `v1/content-drafts/${encodeURIComponent(draftId)}/cross-quotes`
+    )
+  }
+
+  async createDraftQuote(draftId: string, input: CrossAccountQuoteInput & { requestKey: string; rootChannelConnectionId: string }) {
+    return this.request<CrossAccountQuote>(
+      `v1/content-drafts/${encodeURIComponent(draftId)}/cross-quotes`,
+      { body: input, method: 'POST' }
+    )
+  }
+
+  async deleteDraftQuote(draftId: string, quoteId: string) {
+    return this.request<{ deleted: boolean }>(
+      `v1/content-drafts/${encodeURIComponent(draftId)}/cross-quotes/${encodeURIComponent(quoteId)}`,
+      { method: 'DELETE' }
+    )
   }
 
   async listCrossAccountQuotes(rootScheduledPostId: string) {

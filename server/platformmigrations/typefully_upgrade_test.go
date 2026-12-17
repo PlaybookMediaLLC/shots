@@ -43,3 +43,38 @@ func TestTypefullyUpgradePreservesContentAndNotificationOptOut(t *testing.T) {
 		},
 	})
 }
+
+func TestLinkedQuoteUpgradeKeepsPendingConfirmation(t *testing.T) {
+	RunDataMigrationTest(t, DataMigrationTestSpec{
+		SpecificEnvVar: "PLATFORM_LINKED_QUOTE_UPGRADE_TEST_DATABASE_URL",
+		StopBeforeFile: "20261217162000",
+		Seed: func(t *testing.T, ctx context.Context, db *sql.DB) {
+			_, err := db.ExecContext(ctx, `INSERT INTO organization(id,name,slug,"createdAt") VALUES('link-org','Upgrade','link-org',now());
+   INSERT INTO "user"(id,name,email,"updatedAt") VALUES('link-user','Upgrade','link@example.test',now());
+   INSERT INTO social_set (id,"organizationId",name,"publicSlug") VALUES ('link-set','link-org','Team','link-set');
+   INSERT INTO channel_connection(id,"organizationId",provider,"externalAccountId",platform,"secretReference","createdByUserId","socialSetId","updatedAt")
+     VALUES ('link-channel','link-org','social','link-account','linkedin','SOCIAL_API_KEY','link-user','link-set',now());
+   INSERT INTO content_draft(id,"organizationId","socialSetId",title,body,"plainText","assetIds","channelConnectionIds")
+     VALUES('link-draft','link-org','link-set','Plan','[]','Release','[]','["link-channel"]');
+   INSERT INTO scheduled_post(id,"organizationId","channelConnectionId","contentDraftId","socialSetId",status,caption,"scheduledFor","idempotencyKey","updatedAt")
+     VALUES('link-post','link-org','link-channel','link-draft','link-set','SCHEDULED','Release',now(),'link-post',now());
+   INSERT INTO cross_account_quote(id,"organizationId","rootScheduledPostId","quoteSocialSetId","quoteChannelConnectionId",platform,caption,"delayMinutes")
+     VALUES('link-quote','link-org','link-post','link-set','link-channel','linkedin','Release note',30)`)
+			if err != nil {
+				t.Fatal(err)
+			}
+		},
+		Verify: func(t *testing.T, ctx context.Context, db *sql.DB) {
+			var rows int
+			err := db.QueryRowContext(ctx, `SELECT count(*) FROM cross_account_quote WHERE id='link-quote' AND "organizationId"='link-org'
+    AND "rootDraftId"='link-draft' AND "rootChannelConnectionId"='link-channel' AND "rootScheduledPostId"='link-post'
+    AND "confirmedByUserId" IS NULL AND "childScheduledPostId" IS NULL AND status='PENDING' AND caption='Release note' AND "delayMinutes"=30`).Scan(&rows)
+			if err != nil || rows != 1 {
+				t.Fatalf("pending quote lost or authorized without its author: count=%d err=%v", rows, err)
+			}
+			if _, err = db.ExecContext(ctx, `UPDATE cross_account_quote SET "rootScheduledPostId"=NULL WHERE id='link-quote'`); err != nil {
+				t.Fatalf("cannot unschedule an unconfirmed source: %v", err)
+			}
+		},
+	})
+}

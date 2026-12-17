@@ -23,7 +23,7 @@ export const beginBlueskyConnectionContract = defineContract({
     bodyName: 'BlueskyConnectionBeginRequest',
     outputName: 'BlueskyConnectionBeginResponse',
     description:
-      'Creates a single-use, session-bound Bluesky connection attempt for an owner or admin. No social set is created yet. Reconnect retains the original account identity. Each call creates a new attempt; do not retry a lost begin response automatically. API keys cannot connect accounts.',
+      'Creates a single-use, session-bound Bluesky connection attempt for an owner or admin. Include a full handle to start OAuth. The optional authorization URL opens the verified provider. No social set is created yet. Reconnect retains the original account identity. Each call creates a new attempt; do not retry a lost begin response automatically. API keys cannot connect accounts.',
     operationId: 'beginBlueskyConnection',
     tag: 'Publishing',
     responses: {
@@ -53,7 +53,7 @@ export const completeBlueskyConnectionContract = defineContract({
     bodyName: 'BlueskyConnectionCompleteRequest',
     outputName: 'BlueskyConnectionCompleteResponse',
     description:
-      'Verifies a dedicated app password and commits the account to the original authorized social set. Credentials belong only in this POST body and must never be logged or persisted by clients. Omit credentials to recover a saved result after interruption. An uncertain external exchange returns a conflict and is not automatically retried. The backend rechecks the original session, workspace and target before committing.',
+      'Verifies an OAuth callback or dedicated app password and commits the account to the original authorized social set. Credentials belong only in this POST body and must never be logged or persisted by clients. Omit callback and credentials to recover a saved result after interruption. An uncertain external exchange returns a conflict and is not automatically retried. The backend rechecks the original session, workspace and target before committing.',
     operationId: 'completeBlueskyConnection',
     tag: 'Publishing',
     responses: {

@@ -59920,6 +59920,9 @@ type CrossAccountQuoteMutation struct {
 	id                          *string
 	organization_id             *string
 	root_scheduled_post_id      *string
+	root_draft_id               *string
+	root_channel_connection_id  *string
+	confirmed_by_user_id        *string
 	quote_social_set_id         *string
 	quote_channel_connection_id *string
 	platform                    *string
@@ -60108,9 +60111,169 @@ func (m *CrossAccountQuoteMutation) OldRootScheduledPostID(ctx context.Context) 
 	return oldValue.RootScheduledPostID, nil
 }
 
+// ClearRootScheduledPostID clears the value of the "root_scheduled_post_id" field.
+func (m *CrossAccountQuoteMutation) ClearRootScheduledPostID() {
+	m.root_scheduled_post_id = nil
+	m.clearedFields[crossaccountquote.FieldRootScheduledPostID] = struct{}{}
+}
+
+// RootScheduledPostIDCleared returns if the "root_scheduled_post_id" field was cleared in this mutation.
+func (m *CrossAccountQuoteMutation) RootScheduledPostIDCleared() bool {
+	_, ok := m.clearedFields[crossaccountquote.FieldRootScheduledPostID]
+	return ok
+}
+
 // ResetRootScheduledPostID resets all changes to the "root_scheduled_post_id" field.
 func (m *CrossAccountQuoteMutation) ResetRootScheduledPostID() {
 	m.root_scheduled_post_id = nil
+	delete(m.clearedFields, crossaccountquote.FieldRootScheduledPostID)
+}
+
+// SetRootDraftID sets the "root_draft_id" field.
+func (m *CrossAccountQuoteMutation) SetRootDraftID(s string) {
+	m.root_draft_id = &s
+}
+
+// RootDraftID returns the value of the "root_draft_id" field in the mutation.
+func (m *CrossAccountQuoteMutation) RootDraftID() (r string, exists bool) {
+	v := m.root_draft_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldRootDraftID returns the old "root_draft_id" field's value of the CrossAccountQuote entity.
+// If the CrossAccountQuote object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *CrossAccountQuoteMutation) OldRootDraftID(ctx context.Context) (v *string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldRootDraftID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldRootDraftID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldRootDraftID: %w", err)
+	}
+	return oldValue.RootDraftID, nil
+}
+
+// ClearRootDraftID clears the value of the "root_draft_id" field.
+func (m *CrossAccountQuoteMutation) ClearRootDraftID() {
+	m.root_draft_id = nil
+	m.clearedFields[crossaccountquote.FieldRootDraftID] = struct{}{}
+}
+
+// RootDraftIDCleared returns if the "root_draft_id" field was cleared in this mutation.
+func (m *CrossAccountQuoteMutation) RootDraftIDCleared() bool {
+	_, ok := m.clearedFields[crossaccountquote.FieldRootDraftID]
+	return ok
+}
+
+// ResetRootDraftID resets all changes to the "root_draft_id" field.
+func (m *CrossAccountQuoteMutation) ResetRootDraftID() {
+	m.root_draft_id = nil
+	delete(m.clearedFields, crossaccountquote.FieldRootDraftID)
+}
+
+// SetRootChannelConnectionID sets the "root_channel_connection_id" field.
+func (m *CrossAccountQuoteMutation) SetRootChannelConnectionID(s string) {
+	m.root_channel_connection_id = &s
+}
+
+// RootChannelConnectionID returns the value of the "root_channel_connection_id" field in the mutation.
+func (m *CrossAccountQuoteMutation) RootChannelConnectionID() (r string, exists bool) {
+	v := m.root_channel_connection_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldRootChannelConnectionID returns the old "root_channel_connection_id" field's value of the CrossAccountQuote entity.
+// If the CrossAccountQuote object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *CrossAccountQuoteMutation) OldRootChannelConnectionID(ctx context.Context) (v *string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldRootChannelConnectionID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldRootChannelConnectionID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldRootChannelConnectionID: %w", err)
+	}
+	return oldValue.RootChannelConnectionID, nil
+}
+
+// ClearRootChannelConnectionID clears the value of the "root_channel_connection_id" field.
+func (m *CrossAccountQuoteMutation) ClearRootChannelConnectionID() {
+	m.root_channel_connection_id = nil
+	m.clearedFields[crossaccountquote.FieldRootChannelConnectionID] = struct{}{}
+}
+
+// RootChannelConnectionIDCleared returns if the "root_channel_connection_id" field was cleared in this mutation.
+func (m *CrossAccountQuoteMutation) RootChannelConnectionIDCleared() bool {
+	_, ok := m.clearedFields[crossaccountquote.FieldRootChannelConnectionID]
+	return ok
+}
+
+// ResetRootChannelConnectionID resets all changes to the "root_channel_connection_id" field.
+func (m *CrossAccountQuoteMutation) ResetRootChannelConnectionID() {
+	m.root_channel_connection_id = nil
+	delete(m.clearedFields, crossaccountquote.FieldRootChannelConnectionID)
+}
+
+// SetConfirmedByUserID sets the "confirmed_by_user_id" field.
+func (m *CrossAccountQuoteMutation) SetConfirmedByUserID(s string) {
+	m.confirmed_by_user_id = &s
+}
+
+// ConfirmedByUserID returns the value of the "confirmed_by_user_id" field in the mutation.
+func (m *CrossAccountQuoteMutation) ConfirmedByUserID() (r string, exists bool) {
+	v := m.confirmed_by_user_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldConfirmedByUserID returns the old "confirmed_by_user_id" field's value of the CrossAccountQuote entity.
+// If the CrossAccountQuote object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *CrossAccountQuoteMutation) OldConfirmedByUserID(ctx context.Context) (v *string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldConfirmedByUserID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldConfirmedByUserID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldConfirmedByUserID: %w", err)
+	}
+	return oldValue.ConfirmedByUserID, nil
+}
+
+// ClearConfirmedByUserID clears the value of the "confirmed_by_user_id" field.
+func (m *CrossAccountQuoteMutation) ClearConfirmedByUserID() {
+	m.confirmed_by_user_id = nil
+	m.clearedFields[crossaccountquote.FieldConfirmedByUserID] = struct{}{}
+}
+
+// ConfirmedByUserIDCleared returns if the "confirmed_by_user_id" field was cleared in this mutation.
+func (m *CrossAccountQuoteMutation) ConfirmedByUserIDCleared() bool {
+	_, ok := m.clearedFields[crossaccountquote.FieldConfirmedByUserID]
+	return ok
+}
+
+// ResetConfirmedByUserID resets all changes to the "confirmed_by_user_id" field.
+func (m *CrossAccountQuoteMutation) ResetConfirmedByUserID() {
+	m.confirmed_by_user_id = nil
+	delete(m.clearedFields, crossaccountquote.FieldConfirmedByUserID)
 }
 
 // SetQuoteSocialSetID sets the "quote_social_set_id" field.
@@ -60553,12 +60716,21 @@ func (m *CrossAccountQuoteMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *CrossAccountQuoteMutation) Fields() []string {
-	fields := make([]string, 0, 12)
+	fields := make([]string, 0, 15)
 	if m.organization_id != nil {
 		fields = append(fields, crossaccountquote.FieldOrganizationID)
 	}
 	if m.root_scheduled_post_id != nil {
 		fields = append(fields, crossaccountquote.FieldRootScheduledPostID)
+	}
+	if m.root_draft_id != nil {
+		fields = append(fields, crossaccountquote.FieldRootDraftID)
+	}
+	if m.root_channel_connection_id != nil {
+		fields = append(fields, crossaccountquote.FieldRootChannelConnectionID)
+	}
+	if m.confirmed_by_user_id != nil {
+		fields = append(fields, crossaccountquote.FieldConfirmedByUserID)
 	}
 	if m.quote_social_set_id != nil {
 		fields = append(fields, crossaccountquote.FieldQuoteSocialSetID)
@@ -60602,6 +60774,12 @@ func (m *CrossAccountQuoteMutation) Field(name string) (ent.Value, bool) {
 		return m.OrganizationID()
 	case crossaccountquote.FieldRootScheduledPostID:
 		return m.RootScheduledPostID()
+	case crossaccountquote.FieldRootDraftID:
+		return m.RootDraftID()
+	case crossaccountquote.FieldRootChannelConnectionID:
+		return m.RootChannelConnectionID()
+	case crossaccountquote.FieldConfirmedByUserID:
+		return m.ConfirmedByUserID()
 	case crossaccountquote.FieldQuoteSocialSetID:
 		return m.QuoteSocialSetID()
 	case crossaccountquote.FieldQuoteChannelConnectionID:
@@ -60635,6 +60813,12 @@ func (m *CrossAccountQuoteMutation) OldField(ctx context.Context, name string) (
 		return m.OldOrganizationID(ctx)
 	case crossaccountquote.FieldRootScheduledPostID:
 		return m.OldRootScheduledPostID(ctx)
+	case crossaccountquote.FieldRootDraftID:
+		return m.OldRootDraftID(ctx)
+	case crossaccountquote.FieldRootChannelConnectionID:
+		return m.OldRootChannelConnectionID(ctx)
+	case crossaccountquote.FieldConfirmedByUserID:
+		return m.OldConfirmedByUserID(ctx)
 	case crossaccountquote.FieldQuoteSocialSetID:
 		return m.OldQuoteSocialSetID(ctx)
 	case crossaccountquote.FieldQuoteChannelConnectionID:
@@ -60677,6 +60861,27 @@ func (m *CrossAccountQuoteMutation) SetField(name string, value ent.Value) error
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetRootScheduledPostID(v)
+		return nil
+	case crossaccountquote.FieldRootDraftID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetRootDraftID(v)
+		return nil
+	case crossaccountquote.FieldRootChannelConnectionID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetRootChannelConnectionID(v)
+		return nil
+	case crossaccountquote.FieldConfirmedByUserID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetConfirmedByUserID(v)
 		return nil
 	case crossaccountquote.FieldQuoteSocialSetID:
 		v, ok := value.(string)
@@ -60793,6 +60998,18 @@ func (m *CrossAccountQuoteMutation) AddField(name string, value ent.Value) error
 // mutation.
 func (m *CrossAccountQuoteMutation) ClearedFields() []string {
 	var fields []string
+	if m.FieldCleared(crossaccountquote.FieldRootScheduledPostID) {
+		fields = append(fields, crossaccountquote.FieldRootScheduledPostID)
+	}
+	if m.FieldCleared(crossaccountquote.FieldRootDraftID) {
+		fields = append(fields, crossaccountquote.FieldRootDraftID)
+	}
+	if m.FieldCleared(crossaccountquote.FieldRootChannelConnectionID) {
+		fields = append(fields, crossaccountquote.FieldRootChannelConnectionID)
+	}
+	if m.FieldCleared(crossaccountquote.FieldConfirmedByUserID) {
+		fields = append(fields, crossaccountquote.FieldConfirmedByUserID)
+	}
 	if m.FieldCleared(crossaccountquote.FieldChildScheduledPostID) {
 		fields = append(fields, crossaccountquote.FieldChildScheduledPostID)
 	}
@@ -60813,6 +61030,18 @@ func (m *CrossAccountQuoteMutation) FieldCleared(name string) bool {
 // error if the field is not defined in the schema.
 func (m *CrossAccountQuoteMutation) ClearField(name string) error {
 	switch name {
+	case crossaccountquote.FieldRootScheduledPostID:
+		m.ClearRootScheduledPostID()
+		return nil
+	case crossaccountquote.FieldRootDraftID:
+		m.ClearRootDraftID()
+		return nil
+	case crossaccountquote.FieldRootChannelConnectionID:
+		m.ClearRootChannelConnectionID()
+		return nil
+	case crossaccountquote.FieldConfirmedByUserID:
+		m.ClearConfirmedByUserID()
+		return nil
 	case crossaccountquote.FieldChildScheduledPostID:
 		m.ClearChildScheduledPostID()
 		return nil
@@ -60832,6 +61061,15 @@ func (m *CrossAccountQuoteMutation) ResetField(name string) error {
 		return nil
 	case crossaccountquote.FieldRootScheduledPostID:
 		m.ResetRootScheduledPostID()
+		return nil
+	case crossaccountquote.FieldRootDraftID:
+		m.ResetRootDraftID()
+		return nil
+	case crossaccountquote.FieldRootChannelConnectionID:
+		m.ResetRootChannelConnectionID()
+		return nil
+	case crossaccountquote.FieldConfirmedByUserID:
+		m.ResetConfirmedByUserID()
 		return nil
 	case crossaccountquote.FieldQuoteSocialSetID:
 		m.ResetQuoteSocialSetID()

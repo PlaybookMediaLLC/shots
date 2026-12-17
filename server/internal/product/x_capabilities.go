@@ -58,9 +58,6 @@ func checkXTarget(ctx context.Context, tx *ent.Tx, connection *ent.ChannelConnec
 	if caps == nil {
 		return nil, conflict("Reconnect X to verify this account's publishing permissions and limits.")
 	}
-	if target.AutoActions != nil && target.AutoActions.QuoteAfterHours > 0 {
-		return nil, conflict("X automated quotes require verified Enterprise API access. Remove the automated quote before scheduling.")
-	}
 	if article && (caps.Articles == nil || !*caps.Articles) {
 		return nil, conflict("This connection has no verified X Articles access. Reconnect an eligible account.")
 	}
@@ -77,11 +74,11 @@ func checkXTarget(ctx context.Context, tx *ent.Tx, connection *ent.ChannelConnec
 				return conflict(err.Error())
 			}
 		}
-		if len(selected) > caps.MaxImages {
-			if isArticle {
-				return conflict("Shots supports up to four attached images in an X article.")
-			}
-			return conflict("Choose up to four images, one GIF, or one video for each X post.")
+		if isArticle && len(selected) > 4 {
+			return conflict("Shots supports up to four attached images in an X article.")
+		}
+		if len(selected) > socialidentity.XPostMediaLimit() {
+			return conflict("Choose up to 20 attachments for each X post.")
 		}
 		if _, err := uniqueIDs(selected, contentDraftAssetLimit, "asset"); err != nil {
 			return err

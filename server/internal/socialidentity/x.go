@@ -73,20 +73,26 @@ func (c XCapabilities) PostTextLimit() int {
 	return c.StandardMaxWeightedCharacters
 }
 
+// XPostMediaLimit is a platform limit. Older verified snapshots pin four
+// photos but still carry valid account-specific subscription evidence.
+func XPostMediaLimit() int { return medialimits.Limits.Destinations["x"].MaxMedia }
+
 // XStandardPostLimits pins the public standard-post/media contract. It does not
 // infer billing access, quota, premium capabilities, or a successful publication.
 func XStandardPostLimits(accessLevel string, subscriptionType *string) XCapabilities {
+	rules := medialimits.Limits.Destinations["x"]
 	return XCapabilities{OAuth1AccessLevel: accessLevel, SubscriptionType: subscriptionType,
 		StandardMaxWeightedCharacters: 280, CharactersReservedPerURL: 23,
-		MaxImages: 4, MaxGIFs: 1, MaxVideos: 1, ImageMaxBytes: 5000000, GIFMaxBytes: 15000000}
+		MaxImages: rules.MaxMedia, MaxGIFs: rules.MaxGIFs, MaxVideos: rules.MaxVideos, ImageMaxBytes: 5000000, GIFMaxBytes: 15000000}
 }
 
 // Validate accepts only supported write grants and the pinned standard contract.
 func (c XCapabilities) Validate() error {
+	rules := medialimits.Limits.Destinations["x"]
 	if (c.OAuth1AccessLevel != "read-write" && c.OAuth1AccessLevel != "read-write-directmessages") ||
 		(c.SubscriptionType != nil && !xSubscription.MatchString(*c.SubscriptionType)) ||
 		c.StandardMaxWeightedCharacters != 280 || c.CharactersReservedPerURL != 23 ||
-		c.MaxImages != 4 || c.MaxGIFs != 1 || c.MaxVideos != 1 || c.ImageMaxBytes != 5000000 || c.GIFMaxBytes != 15000000 {
+		(c.MaxImages != 4 && c.MaxImages != XPostMediaLimit()) || c.MaxGIFs != rules.MaxGIFs || c.MaxVideos != rules.MaxVideos || c.ImageMaxBytes != 5000000 || c.GIFMaxBytes != 15000000 {
 		return ErrInvalid
 	}
 	// Older snapshots deliberately stored unknown allowances. They remain

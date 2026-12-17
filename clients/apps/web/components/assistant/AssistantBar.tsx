@@ -601,7 +601,7 @@ export function AssistantBar({
   ) : null
 
   const helpers =
-    ability.prompts || ability.setupLink ? (
+    ability.prompts || ability.setupLink || ability.reviewAction ? (
       <div
         className={cn(
           'flex flex-wrap items-center gap-2 text-xs',
@@ -624,6 +624,11 @@ export function AssistantBar({
               ))}
             </SelectContent>
           </Select>
+        ) : null}
+        {ability.reviewAction ? (
+          <Button type="button" size="sm" variant="outline" onClick={ability.reviewAction.run}>
+            {ability.reviewAction.label}
+          </Button>
         ) : null}
         {ability.setupLink ? (
           <SidebarLink

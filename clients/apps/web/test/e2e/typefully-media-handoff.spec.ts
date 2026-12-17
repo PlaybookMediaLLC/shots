@@ -56,7 +56,7 @@ test(
       'true'
     )
     await editor.getByRole('button', { name: 'Browser frame', exact: true }).click()
-    await editor.getByRole('button', { name: 'Apply browser frame', exact: true }).click()
+    await expect(editor.locator('#image-render-card [data-frame-box="browser"]')).toBeVisible()
     await editor.getByRole('button', { name: 'Export', exact: true }).click()
     await editor.getByRole('button', { name: 'PNG', exact: true }).click()
     await editor.getByRole('button', { name: 'Save to Library', exact: true }).click()

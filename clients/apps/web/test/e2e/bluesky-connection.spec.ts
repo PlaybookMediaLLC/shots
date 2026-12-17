@@ -17,6 +17,24 @@ import { z } from 'zod'
 import { blueskyConnectionCompleteResponseSchema } from '../../../../packages/screenshot-studio-backend-sdk/src/bluesky-connections'
 import { socialSetListSchema } from '../../lib/api/contracts/social-sets'
 
+test('Bluesky rejects malformed callbacks without forwarding their query in the referrer', async ({
+  request,
+}) => {
+  for (const query of [
+    'error=access_denied',
+    'code=a&state=disposable_bluesky_attempt_state_0123456789&iss=malformed',
+    'code=a&code=b&state=disposable_bluesky_attempt_state_0123456789&iss=https://auth.example.social',
+  ]) {
+    const response = await request.get(getE2EUrl(`/integrations/social/bluesky?${query}`), {
+      maxRedirects: 0,
+    })
+    expect(response.status()).toBe(400)
+    expect(response.headers()['cache-control']).toContain('no-store')
+    expect(response.headers()['referrer-policy']).toBe('no-referrer')
+    expect(await response.text()).toContain('Start a new connection')
+  }
+})
+
 // Synthetic provider credentials; this suite never contacts a real Bluesky PDS.
 const password = 'abcd-efgh-ijkl-mnop'
 const did = 'did:plc:abcdefghijklmnopqrstuvwx'
@@ -117,10 +135,19 @@ for (const outcome of ['verified', 'unknown'] as const) {
         await dialog.getByRole('button', { name: 'Bluesky', exact: true }).click()
         await expect(dialog.getByRole('heading', { name: 'Connect Bluesky account' })).toBeVisible()
         await expect(dialog.getByRole('button', { name: 'Connect', exact: true })).toBeDisabled()
+        const signIn = dialog.getByRole('button', { name: 'Continue with Bluesky' })
+        await expect(signIn).toBeDisabled()
         await dialog.getByLabel('Handle', { exact: true }).fill('@FIXTURE.BSKY.SOCIAL')
+        await expect(signIn).toBeEnabled()
+        await expect(signIn).toHaveAttribute('type', 'submit')
+        await expect(dialog.getByLabel('App Password', { exact: true })).not.toHaveAttribute(
+          'required',
+          ''
+        )
         await dialog.getByLabel('App Password', { exact: true }).fill('primary-password')
         await expect(dialog.getByRole('button', { name: 'Connect', exact: true })).toBeDisabled()
         await dialog.getByLabel('App Password', { exact: true }).fill(password)
+        await expect(signIn).toHaveAttribute('type', 'button')
         await expect(dialog.getByRole('button', { name: 'Connect', exact: true })).toBeEnabled()
         await dialog.getByRole('button', { name: 'Cancel', exact: true }).click()
         await expect(dialog.getByRole('button', { name: 'Bluesky', exact: true })).toBeFocused()

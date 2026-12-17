@@ -1741,7 +1741,7 @@ var (
 		{Name: "processVideosOnServer", Type: field.TypeBool, Nullable: true},
 		{Name: "engagement", Type: field.TypeJSON},
 		{Name: "plannedFor", Type: field.TypeTime, Nullable: true},
-		{Name: "kind", Type: field.TypeEnum, Enums: []string{"standard", "reply", "quote", "repurpose", "article"}, Default: "standard"},
+		{Name: "kind", Type: field.TypeEnum, Enums: []string{"standard", "reply", "quote", "repurpose", "article", "substack"}, Default: "standard"},
 		{Name: "target", Type: field.TypeJSON, Nullable: true},
 		{Name: "platformVersions", Type: field.TypeJSON},
 		{Name: "article", Type: field.TypeJSON, Nullable: true},
@@ -2093,7 +2093,10 @@ var (
 	CrossAccountQuoteColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeString},
 		{Name: "organizationId", Type: field.TypeString},
-		{Name: "rootScheduledPostId", Type: field.TypeString},
+		{Name: "rootScheduledPostId", Type: field.TypeString, Nullable: true},
+		{Name: "rootDraftId", Type: field.TypeString, Nullable: true},
+		{Name: "rootChannelConnectionId", Type: field.TypeString, Nullable: true},
+		{Name: "confirmedByUserId", Type: field.TypeString, Nullable: true},
 		{Name: "quoteSocialSetId", Type: field.TypeString},
 		{Name: "quoteChannelConnectionId", Type: field.TypeString},
 		{Name: "platform", Type: field.TypeString},
@@ -2117,9 +2120,14 @@ var (
 				Columns: []*schema.Column{CrossAccountQuoteColumns[1], CrossAccountQuoteColumns[2]},
 			},
 			{
+				Name:    "crossaccountquote_draft_destination",
+				Unique:  false,
+				Columns: []*schema.Column{CrossAccountQuoteColumns[1], CrossAccountQuoteColumns[3], CrossAccountQuoteColumns[4]},
+			},
+			{
 				Name:    "crossaccountquote_status_createdAt",
 				Unique:  false,
-				Columns: []*schema.Column{CrossAccountQuoteColumns[8], CrossAccountQuoteColumns[11]},
+				Columns: []*schema.Column{CrossAccountQuoteColumns[11], CrossAccountQuoteColumns[14]},
 			},
 		},
 	}

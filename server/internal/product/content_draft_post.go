@@ -221,13 +221,20 @@ func (c *Configuration) planPost(ctx context.Context, actor Actor, input CreateP
 	}
 	assetIDs := []string{}
 	for _, channel := range channels {
-		for _, part := range postsFor(channel) {
-			for _, id := range part.AssetIDs {
-				if !slices.Contains(assetIDs, id) {
-					assetIDs = append(assetIDs, id)
-				}
-			}
+		parts := postsFor(channel)
+		if len(parts) > 1+contentDraftReplyLimit {
+			return nil, invalid("This thread has too many replies.")
 		}
+		for _, part := range parts {
+			if len(part.AssetIDs) > contentDraftAssetLimit {
+				return nil, invalid("This post has too many attachments.")
+			}
+			assetIDs = append(assetIDs, part.AssetIDs...)
+		}
+	}
+	assetIDs, err = uniqueIDs(assetIDs, contentDraftIndexLimit, "asset")
+	if err != nil {
+		return nil, err
 	}
 	kinds, err := draftMediaKinds(ctx, c.client.Asset, actor.OrganizationID, assetIDs)
 	if err != nil {

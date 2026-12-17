@@ -1,3 +1,4 @@
+import { calendarQuoteSchema } from '@/lib/write/wire'
 import { z } from 'zod'
 import { workspaceDocs } from '@/lib/api/contracts/workspace-docs'
 import { defineContract, timestampSchema } from '@/lib/api/contract'
@@ -85,6 +86,7 @@ export const bestPostingTimesContract = defineContract({
 
 /** A draft post on the calendar or in the queue. */
 export const calendarPostSchema = contentDraftPostSchema.extend({
+  linkedQuotes: z.array(calendarQuoteSchema).optional(),
   campaignId: z.string().nullish(),
   campaignTitle: z.string().optional(),
   version: z.number().int().nonnegative(),

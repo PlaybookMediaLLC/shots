@@ -44,7 +44,7 @@ func (p *Provider) Info() integrations.Info {
 		// single slot is no longer required - it would serialize every customer's
 		// status checks behind uploads.
 		MaxConcurrentJob: 10,
-		Rules:            `X can have maximum 4 pictures, or maximum one video, it can also be without attachments, it can also be published as a long-form article (draft or published) when post_type is set to article and the account has verified Article access, in an article pictures go inside the content as <img src="..."> where they should appear (the src must be a picture from the media library, upload it with uploadFromUrlTool first)`,
+		Rules:            `X supports up to 20 photos, one GIF or one video by default. Mixing attachments requires additional application access, it can also be without attachments, it can also be published as a long-form article (draft or published) when post_type is set to article and the account has verified Article access, in an article pictures go inside the content as <img src="..."> where they should appear (the src must be a picture from the media library, upload it with uploadFromUrlTool first)`,
 	}
 }
 

@@ -311,7 +311,9 @@ func TestEntTenantsShowsHiddenSingleSQLQuery(t *testing.T) {
 		{"ws-3", "go-org-3"},
 		{"ws-4", "go-org-4"},
 		{"ws-5", "go-org-5"},
+		{"ws-6", "go-org-6"},
 	} {
+		recClient.Organization.Create().SetID(pair[0]).SetName(pair[0]).SetSlug(pair[0]).ExecX(sysCtx)
 		recClient.SocialTenantBinding.Create().
 			SetID(pair[0]).
 			SetGoOrganizationID(pair[1]).
@@ -331,6 +333,13 @@ func TestEntTenantsShowsHiddenSingleSQLQuery(t *testing.T) {
 	}
 	if got := rec.Count(); got != 1 {
 		t.Fatalf("expected 1 SQL query for 5 hidden workspaces, got %d: %+v", got, rec.Snapshot())
+	}
+	rec.Reset()
+	if connector.showsHidden(sysCtx, "go-org-6") {
+		t.Fatal("a bound organization outside the workspace allowlist must stay hidden")
+	}
+	if got := rec.Count(); got != 1 {
+		t.Fatalf("expected 1 SQL query for an excluded workspace, got %d: %+v", got, rec.Snapshot())
 	}
 	rec.Reset()
 	if connector.showsHidden(sysCtx, "go-org-missing") {

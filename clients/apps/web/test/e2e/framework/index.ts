@@ -368,6 +368,7 @@ export {
   enableDraftTags,
   expectSaved,
   fillBatchCSV,
+  fillDraftTime,
   inPreview,
   openNewBatch,
   openNewDraft,
@@ -404,6 +405,7 @@ export {
   e2eSecretReference,
   /** Two-factor through the API, for specs that only need it on. */
   enablePublishingTwoFactor as enableTwoFactor,
+  galleryFiles,
   png,
   scheduledPostSchema,
   signedAssetSchema,
