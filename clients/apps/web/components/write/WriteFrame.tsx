@@ -336,7 +336,7 @@ function FrameLayout({
               className={cn(
                 'w-full shrink-0 border-border md:w-80 md:border-r',
                 activeId || blank ? 'hidden' : 'block',
-                railOpen ? 'md:block' : 'md:hidden'
+                railOpen ? (activeId || blank ? 'xl:block' : 'md:block') : 'md:hidden'
               )}
             >
               <WriteRail key={data.activeSet?.id ?? 'none'} />
@@ -359,7 +359,7 @@ function FrameLayout({
           </div>
         </div>
       </div>
-      {canEdit ? (
+      {canEdit && !activeId && !blank ? (
         <Button
           aria-label="New draft"
           className="fixed right-4 z-20 size-11 rounded-full shadow-lg md:hidden"
@@ -367,7 +367,7 @@ function FrameLayout({
           disabled={creating}
           onClick={() => void newDraft()}
           style={{
-            bottom: `calc(${keyboardInset + (activeId ? 84 : 20)}px + env(safe-area-inset-bottom))`,
+            bottom: `calc(${keyboardInset + 20}px + env(safe-area-inset-bottom))`,
           }}
           type="button"
         >
@@ -445,7 +445,7 @@ export function DraftsDrawerButton() {
   return (
     <Button
       aria-label="Drafts"
-      className="rounded-md px-2 py-1 text-sm text-muted-foreground hover:text-foreground md:hidden"
+      className="rounded-md px-2 py-1 text-sm text-muted-foreground hover:text-foreground xl:hidden"
       data-drafts-drawer-button
       onClick={openDrawer}
       size={null}

@@ -43,38 +43,65 @@ export function ThreadTools({
   const maxLength = Math.min(options.splitLimit ?? limit, limit)
   // A split on paste is shown first: where each post breaks, before anything changes.
   const [preview, setPreview] = React.useState<PlateBody | null>(null)
-  const apply = React.useCallback((body: PlateBody) => {
-    const current = editor.current
-    if (!current) return
-    try {
-      current.tf.withNewBatch(() =>
-        current.tf.withoutNormalizing(() => {
-          for (let index = current.children.length - 1; index >= 0; index--)
-            current.tf.removeNodes({ at: [index] })
-          current.tf.insertNodes(body as Value, { at: [0] })
-        })
-      )
-      current.tf.select(current.api.end([]))
-      current.tf.focus()
-      onSplit?.()
-      toast.success('Thread created. Review the preview before scheduling.')
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'The text could not be split.')
+  const source = React.useRef('')
+  const [length, setLength] = React.useState(String(maxLength))
+  const [proposed, setProposed] = React.useState(maxLength)
+  const valid = Number.isInteger(Number(length)) && Number(length) >= 25 && Number(length) <= limit
+  const snapshot = React.useCallback(
+    () => JSON.stringify([channel, options.numbering, editor.current?.children]),
+    [channel, options.numbering, editor]
+  )
+  const apply = React.useCallback(
+    (body: PlateBody) => {
+      const current = editor.current
+      if (!current) return
+      if (source.current !== snapshot()) {
+        toast.error('The post changed. Review a fresh split before applying it.')
+        return
+      }
+      try {
+        current.tf.withNewBatch(() =>
+          current.tf.withoutNormalizing(() => {
+            for (let index = current.children.length - 1; index >= 0; index--)
+              current.tf.removeNodes({ at: [index] })
+            current.tf.insertNodes(body as Value, { at: [0] })
+          })
+        )
+        current.tf.select(current.api.end([]))
+        current.tf.focus()
+        onSplit?.()
+        toast.success(`Thread created with ${bodyPosts(body).length} posts.`)
+      } catch (error) {
+        toast.error(error instanceof Error ? error.message : 'The text could not be split.')
+      }
+    },
+    [editor, onSplit, snapshot]
+  )
+  const split = React.useCallback(
+    (size = maxLength): PlateBody | null => {
+      const current = editor.current
+      if (!current) return null
+      try {
+        const body = splitThread(current.children as PlateBody, channel, size, options.numbering)
+        source.current = snapshot()
+        return body
+      } catch (error) {
+        toast.error(error instanceof Error ? error.message : 'The text could not be split.')
+        return null
+      }
+    },
+    [editor, channel, maxLength, options.numbering, snapshot]
+  )
+  const performSplit = (size = maxLength) => {
+    const body = split(size)
+    if (!body) return
+    if (bodyPosts(body).length <= postRanges(editor.current?.children ?? []).length) {
+      toast.info('No split needed. Each post already fits the chosen length.')
+      return
     }
-  }, [editor, onSplit])
-  const split = React.useCallback((): PlateBody | null => {
-    const current = editor.current
-    if (!current) return null
-    try {
-      return splitThread(current.children as PlateBody, channel, maxLength, options.numbering)
-    } catch (error) {
-      toast.error(error instanceof Error ? error.message : 'The text could not be split.')
-      return null
-    }
-  }, [editor, channel, maxLength, options.numbering])
-  const performSplit = () => {
-    const body = split()
-    if (body) apply(body)
+    setLength(String(size))
+    setProposed(size)
+    setPreview(body)
   }
   const lastPaste = React.useRef(false)
   React.useEffect(() => {
@@ -88,9 +115,13 @@ export function ThreadTools({
     window.setTimeout(() => {
       const body = split()
       const before = postRanges((editor.current?.children ?? []) as Value).length
-      if (body && bodyPosts(body).length > before) setPreview(body)
+      if (body && bodyPosts(body).length > before) {
+        setLength(String(maxLength))
+        setProposed(maxLength)
+        setPreview(body)
+      }
     }, 0)
-  }, [editor, pasted, options.splitOnPaste, split])
+  }, [editor, pasted, options.splitOnPaste, split, maxLength])
   const posts = preview ? serializeDraft(preview, channel).posts : []
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-border px-4 py-3 text-ui">
@@ -145,10 +176,31 @@ export function ThreadTools({
           <DialogHeader>
             <DialogTitle>Split into {posts.length} posts?</DialogTitle>
             <DialogDescription>
-              Where your paste breaks at {maxLength} characters a post. Nothing changes until you
-              split.
+              Check each post and adjust the length if needed. Nothing changes until you split.
             </DialogDescription>
           </DialogHeader>
+          <Label>
+            Adjust characters per post
+            <Input
+              type="number"
+              min={25}
+              max={limit}
+              value={length}
+              aria-invalid={!valid}
+              aria-describedby="split-length-status"
+              onChange={(event) => setLength(event.target.value)}
+            />
+          </Label>
+          <p id="split-length-status" role="status" className="text-xs">
+            {!valid
+              ? `Choose a whole number from 25 to ${limit}.`
+              : Number(length) !== proposed
+                ? 'Update the preview to use this length.'
+                : `Preview at ${proposed} characters.`}
+          </p>
+          <Button variant="outline" disabled={!valid} onClick={() => performSplit(Number(length))}>
+            Update preview
+          </Button>
           <ol className="grid max-h-[50dvh] gap-2 overflow-y-auto">
             {posts.map((post, index) => (
               <li className="grid gap-1 rounded-lg border border-border p-3" key={index}>
@@ -171,6 +223,11 @@ export function ThreadTools({
               Keep as one post
             </Button>
             <Button
+              disabled={
+                !valid ||
+                proposed !== Number(length) ||
+                posts.length <= postRanges(editor.current?.children ?? []).length
+              }
               onClick={() => {
                 if (preview) apply(preview)
                 setPreview(null)

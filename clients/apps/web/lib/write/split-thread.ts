@@ -61,6 +61,7 @@ export function splitThread(
     if (!['p', 'h1', 'h2', 'h3', 'blockquote'].includes(node.type ?? '') || !node.children) {
       throw new Error('A block is longer than the post limit. Split that block manually.')
     }
+    const firstFragment = posts.length
     let fragment: Node = { ...node, children: [] }
     current.push(fragment)
     const append = (part: Node) => {
@@ -87,6 +88,23 @@ export function splitThread(
         }).segment(part.text))
           append({ ...part, text: segment })
       } else append(part)
+    }
+    // Only rebalance fragments of this paragraph. Never cross a manual break.
+    const previous = posts.length > firstFragment ? posts.at(-1)?.at(-1)?.children : undefined
+    const tail = fragment.children
+    if (previous && tail && tail.length === 1 && typeof tail[0].text === 'string') {
+      let index = previous.length - 1
+      while (index > 0 && /^\s+$/u.test(previous[index].text ?? '')) index--
+      const word = previous[index]?.text
+      if (
+        index > 0 &&
+        word &&
+        /^\S+$/u.test(word) &&
+        /^\s+$/u.test(previous[index - 1].text ?? '') &&
+        length([{ ...fragment, children: [...previous.slice(index), ...tail] }]) <= budget
+      ) {
+        tail.unshift(...previous.splice(index))
+      }
     }
   }
   if (current.length) posts.push(current)

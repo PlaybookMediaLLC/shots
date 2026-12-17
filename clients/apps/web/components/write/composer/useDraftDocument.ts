@@ -155,6 +155,7 @@ export function useDraftDocument({
         const sentDiscussionsSeq = discussionsSeq.current
         // An open "@", "#" or ":" lookup saves as the text typed so far, in the body and the plain text.
         const body = normalizeMentions(next.value)
+        const plainText = draftPlainText(body)
         dirty.current = false
         try {
           const saved = await draftsApi.save(draft.id, {
@@ -167,12 +168,27 @@ export function useDraftDocument({
             // Legacy per-channel text moved into platform versions: clear it once.
             ...(legacyText.current ? { channelText: {} } : {}),
             discussions: discussions.current,
-            plainText: draftPlainText(body),
+            plainText,
             platformVersions: normalizeMentions(next.versions),
             primaryPlatform: next.primaryPlatform,
             target: next.target ?? undefined,
             title: next.title,
           })
+          // Reject a stale acknowledgement even if the request itself succeeded.
+          if (
+            saved.id !== draft.id ||
+            saved.version !== version.current + 1 ||
+            (!dirty.current && saved.version < serverRecord.current.version) ||
+            saved.plainText !== plainText ||
+            draftPlainText(saved.body) !== plainText ||
+            saved.channelConnectionIds.length !== next.channelConnectionIds.length ||
+            next.channelConnectionIds.some((id) => !saved.channelConnectionIds.includes(id))
+          ) {
+            dirty.current = true
+            retryable.current = false
+            setSaveState('error')
+            return false
+          }
           pendingDocuments.delete(draft.id)
           setRetryCount(0)
           legacyText.current = false
@@ -332,7 +348,7 @@ export function useDraftDocument({
       throw new Error(
         'Your edit conflicts with a newer version. Restore or discard it before continuing.'
       )
-    if (!saved)
+    if (!saved || dirty.current)
       throw new Error('The latest changes could not be saved. Try again before continuing.')
   }, [draft.id, save])
 

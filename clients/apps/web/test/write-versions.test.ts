@@ -175,3 +175,14 @@ test('a main platform turned off hands over to one that follows it', () => {
   assert.equal(mainAfterToggle('tiktok', ['x'], manual), 'tiktok')
   assert.equal(mainAfterToggle('tiktok', [], none), 'tiktok')
 })
+
+test('detaching a combined post preserves the exact separators and character count', () => {
+  const original = [brk(), p('Hello 🚀 '), brk(), p(' Next https://example.com')]
+  const detached = adaptBody(original, false)
+  for (const channel of ['linkedin', 'facebook'] as const) {
+    const before = serializeDraft(original, channel)
+    const after = serializeDraft(detached, channel)
+    assert.equal(after.caption, before.caption)
+    assert.equal(after.length, before.length)
+  }
+})

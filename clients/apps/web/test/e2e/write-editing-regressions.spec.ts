@@ -286,6 +286,9 @@ test(
     // The menu hands focus back to New as it closes; the box keeps it, so typing lands here.
     const early = page.getByRole('textbox', { name: 'New draft text' })
     await expect(early).toBeFocused()
+    await expect(
+      page.getByTestId('blank-composer').getByTestId('destination-summary')
+    ).toContainText('0 selected')
     await page.keyboard.type('Words typed straight away')
     await page
       .getByRole('region', { name: 'New post' })
@@ -302,3 +305,33 @@ test(
     expect(drafts).toHaveLength(1)
   }
 )
+
+test('Write a post names the audience before typing and opens the main account', async ({
+  app,
+  page,
+  startWorkspace,
+}) => {
+  const workspace = await startWorkspace({ channels: ['x', 'bluesky'] })
+  await app.open('/home?view=release')
+  await page
+    .getByRole('region', { name: 'Start with a release, or create something on its own' })
+    .getByRole('button', { name: /Write a post/ })
+    .click()
+  const blank = page.getByTestId('blank-composer')
+  const summary = blank.getByTestId('destination-summary')
+  await expect(summary).toContainText('2 selected')
+  await expect(summary).toContainText('@shots_x')
+  await expect(summary).toContainText('@shots_bluesky')
+  await blank.getByRole('checkbox', { name: /Bluesky/ }).click()
+  await blank.getByLabel('New draft text').fill('From Home to the main account')
+  await page.waitForURL(/\/publish\/[a-z0-9]+/)
+  await expect(draftEditor(page)).toContainText('From Home to the main account')
+  await expectSaved(page)
+  const id = new URL(page.url()).pathname.split('/').pop()
+  const saved = await apiRequest(page, '/api/v1/content-drafts/' + id)
+  expect(saved.body).toMatchObject({
+    plainText: 'From Home to the main account',
+    primaryPlatform: 'x',
+    channelConnectionIds: [workspace.channels.x],
+  })
+})

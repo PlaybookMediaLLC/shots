@@ -30,6 +30,9 @@ test('suggests moving X inline links to Auto-Plug reply when no plug is set', ()
   assert.ok(
     report.findings.some((f) => f.id === 'x-inline-link' && f.action === 'move-link-to-reply')
   )
+  const advice = report.findings.find((finding) => finding.id === 'x-inline-link')
+  assert.match(advice?.detail ?? '', /only if the post reaches the trigger/)
+  assert.doesNotMatch(advice?.label ?? '', /reduces .*reach/)
   assert.ok(report.findings.some((f) => f.id === 'proof-grounded'))
 
   const withPlug = analyzeDraftCoach({

@@ -183,9 +183,14 @@ async function createDraftWorkspaceSteps(
   )
   for (const platform of platforms) {
     await db.query(
-      `INSERT INTO "Integration" (id,"internalId","organizationId",name,"providerIdentifier",type,token)
-         VALUES ($1,$1,$2,$3,$3,'social','fixture-only-credential')`,
-      [`social-${organizationId}-${platform}`, `go-${organizationId}`, platform]
+      `INSERT INTO "Integration" (id,"internalId","organizationId",name,"providerIdentifier",type,token,profile)
+         VALUES ($1,$1,$2,$3,$3,'social','fixture-only-credential',$4)`,
+      [
+        `social-${organizationId}-${platform}`,
+        `go-${organizationId}`,
+        platform,
+        `shots_${platform}`,
+      ]
     )
     const native = nativeVerification[platform]
     if (native) {

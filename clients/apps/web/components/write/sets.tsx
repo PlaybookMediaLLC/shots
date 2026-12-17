@@ -77,10 +77,14 @@ export function SocialSetSwitcher({ className }: { className?: string } = {}) {
           variant="custom"
         >
           {active ? <SetDot color={active.color} /> : null}
-          <span className="min-w-0 flex-1 truncate font-medium">
+          <span className="min-w-0 flex-1 whitespace-normal break-words font-medium">
             {active?.name ?? 'No profile'}
           </span>
-          {active ? <SetAccounts set={active} /> : null}
+          {active ? (
+            <span className="hidden xl:contents">
+              <SetAccounts set={active} />
+            </span>
+          ) : null}
           {active?.needsAttention ? (
             <span
               className="text-xs text-amber-700 dark:text-amber-300"

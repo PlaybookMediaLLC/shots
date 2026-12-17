@@ -24,7 +24,8 @@ import { CAPABILITIES } from '@/lib/write/capabilities'
 import { countingNote } from '@/lib/write/caption-counting'
 import { previewLineLimit, previewScale, xCollapsedText } from '@/lib/write/preview-layout'
 import type { DraftChannel, DraftTarget } from '@/lib/write/document'
-import type { Publication } from '@/lib/write/publication'
+import { DestinationSummary } from '../destination-summary'
+import { publicationGuidance, type Publication } from '@/lib/write/publication'
 import { cn } from '@/lib/utils'
 import type { ComposerAccount } from './platforms'
 import { PdfCarousel } from './pdf-carousel'
@@ -50,6 +51,7 @@ export type PreviewItem = { account: ComposerAccount; publication: Publication }
 
 /** What a preview shows of an account. Write passes its whole account; a bulk batch passes its own. */
 export type PreviewAccount = Pick<ComposerAccount, 'channel' | 'id'> & {
+  health?: ComposerAccount['health']
   avatarUrl?: string | null
   displayName?: string | null
   handle?: string | null
@@ -78,14 +80,14 @@ export function PreviewPanel({
   items,
   target,
   onDescribe,
-  onMoveXLinkToReply,
+  onBack,
   onSelect,
   initialChannel,
   selection,
 }: {
   initialChannel?: DraftChannel
   onDescribe?: (media: SerializedMedia) => void
-  onMoveXLinkToReply?: () => void
+  onBack?: () => void
   onSelect: (selection: PreviewSelection) => void
   items: PreviewCard[]
   selection: PreviewSelection
@@ -97,12 +99,40 @@ export function PreviewPanel({
   if (!item) {
     return <p className="p-4 text-sm text-muted-foreground">Turn on a platform to preview it.</p>
   }
+  const problems =
+    item.account.health && item.account.health !== 'connected'
+      ? ['Reconnect this account first.']
+      : publicationGuidance(item.account.channel, item.publication)
   return (
     <div className="flex flex-col">
       <div className="flex flex-col gap-3 p-4" data-testid="preview-panel">
         <p className="rounded-md border border-dashed border-input px-2 py-1 text-center text-[11px] text-muted-foreground">
-          Preview — not published
+          {item.account.id === 'preview' ? (
+            <strong role="alert">
+              Sample only · No accounts selected. Choose an account to schedule.
+            </strong>
+          ) : (
+            <>
+              Preview · {CHANNEL_META[item.account.channel].label} · {item.account.displayName}
+              {item.account.handle ? ` @${item.account.handle.replace(/^@/, '')}` : ''} ·{' '}
+              {items.length} selected
+            </>
+          )}
         </p>
+        {item.account.id !== 'preview' && items.length > 1 ? (
+          <DestinationSummary
+            accounts={items.map(({ account }) => ({
+              ...account,
+              handle: account.handle ?? null,
+              displayName: account.displayName ?? null,
+            }))}
+          />
+        ) : null}
+        {onBack ? (
+          <Button size="sm" variant="outline" onClick={onBack}>
+            Back to editor
+          </Button>
+        ) : null}
         <PreviewToolbar
           accounts={items.map((entry) => entry.account)}
           active={item.account.channel}
@@ -120,9 +150,9 @@ export function PreviewPanel({
           Cutoffs vary by app and device.
         </p>
         <PreviewLengths item={item} />
-        {item.publication.problems.length > 0 ? (
+        {problems.length > 0 ? (
           <ul className="grid gap-0.5" role="alert">
-            {item.publication.problems.map((problem) => (
+            {problems.map((problem) => (
               <li className="text-xs text-red-700 dark:text-red-300" key={problem}>
                 {problem}
               </li>
@@ -139,7 +169,6 @@ export function PreviewPanel({
         <div className="px-4 pb-4 empty:hidden">
           <XLinksPreviewNotice
             captions={item.publication.serialized.posts.map((post) => post.caption)}
-            onMoveLinkToReply={onMoveXLinkToReply}
           />
         </div>
       ) : null}

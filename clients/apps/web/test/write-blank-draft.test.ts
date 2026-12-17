@@ -71,3 +71,25 @@ test('no brand writes for X with nothing to show', () => {
     primaryPlatform: 'x',
   })
 })
+
+test('an unavailable default cannot take the first edit or join the audience', () => {
+  const profile = {
+    ...set,
+    accounts: set.accounts.map((item) => ({
+      ...item,
+      health: item.channel === 'tiktok' ? 'revoked' : 'connected',
+    })),
+  }
+  const carried = blankDraftContext(profile, {
+    channelIds: ['tiktok1', 'threads1'],
+    primary: 'tiktok',
+  })
+  assert.deepEqual(carried.channelConnectionIds, ['threads1'])
+  assert.equal(carried.primaryPlatform, 'threads')
+  const result = blankDraftContext(profile)
+  assert.equal(result.primaryPlatform, 'x')
+  assert.deepEqual(
+    result.accounts.map((item) => item.id),
+    ['x1', 'threads1', 'linkedin1']
+  )
+})

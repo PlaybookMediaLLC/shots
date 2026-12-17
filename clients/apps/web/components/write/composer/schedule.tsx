@@ -1,9 +1,12 @@
 'use client'
 
+import { cn } from '@/lib/utils'
+import { useIsMobile } from '@/hooks/use-mobile'
+import { MediaThumb } from './media-thumb'
 import { openBrandSettings } from '@/components/drafts/DraftSettingsDrawer'
 import * as React from 'react'
 import { trackFirstValueReached, trackFunnelEvent } from '@/lib/analytics'
-import { preparePublication } from '@/lib/write/publication'
+import { preparePublication, publicationGuidance } from '@/lib/write/publication'
 import { useQueryClient } from '@tanstack/react-query'
 import {
   socialSetKey,
@@ -76,6 +79,20 @@ import { healthLabel, SetDot } from '../sets'
 import { useWrite } from '../write-context'
 import type { SaveState } from './useDraftDocument'
 
+/** Refresh an open review when the selected minute expires, even if nobody is typing. */
+function useElapsed(instant: Date | null): boolean {
+  const at = instant?.getTime()
+  const [tick, refresh] = React.useReducer((value: number) => value + 1, 0)
+  React.useEffect(() => {
+    if (at === undefined || !Number.isFinite(at)) return
+    const remaining = at - Date.now()
+    if (remaining <= 0) return
+    const timeout = window.setTimeout(refresh, Math.min(remaining + 1, 2_147_483_647))
+    return () => window.clearTimeout(timeout)
+  }, [at, tick])
+  return at !== undefined && !(at > Date.now())
+}
+
 /** A date's YYYY-MM-DD in a zone. */
 function dayIn(at: Date, zone: string): string {
   return wallTime(at, zone).slice(0, 10)
@@ -139,6 +156,8 @@ export function scheduleBlockers(
   >
 ): ScheduleBlocker[] {
   const problems: ScheduleBlocker[] = []
+  if (context.saveState === 'saving' || context.saveState === 'unsaved')
+    problems.push({ text: 'Waiting for the latest changes to save.' })
   // Nothing written says so once, and what each platform will need, not one error per platform.
   const empty =
     context.items.length > 0 &&
@@ -169,21 +188,27 @@ export function scheduleBlockers(
         fix: 'account',
         text: `${CHANNEL_META[channel].label}: reconnect the account first.`,
       })
+      continue
+    }
+    if (item.publication.accountProblems.length) {
+      for (const text of item.publication.accountProblems)
+        problems.push({ channel, fix: 'account', text })
+      continue
     }
     if (empty)
       for (const text of mediaProblems(channel, []))
         problems.push({ channel, text: text.replace(' Add one to the post.', '') })
     else
-      for (const problem of item.publication.problems)
+      for (const problem of publicationGuidance(channel, item.publication)) {
         problems.push({
           channel,
-          fix: item.publication.accountProblems.includes(problem) ? 'account' : undefined,
           options: item.publication.optionProblems.includes(problem),
           // Some problems already start with the platform's name.
           text: problem.startsWith(CHANNEL_META[channel].label)
             ? problem
             : `${CHANNEL_META[channel].label}: ${problem}`,
         })
+      }
   }
   if (context.requireApproval && !context.approved) {
     problems.push({
@@ -216,6 +241,18 @@ async function commitSchedule(
   }
 ): Promise<void> {
   const prepared = await preparePublication(context)
+  if ('localTime' in timing) {
+    const result = resolveLocalTime(timing.localTime, timing.timeZone)
+    const at =
+      result.kind === 'exact'
+        ? result.at
+        : result.kind === 'ambiguous' && timing.disambiguation
+          ? result[timing.disambiguation]
+          : null
+    if (!at || at.getTime() <= Date.now()) throw new Error('Choose a future time.')
+  } else if (!timing.expectedQueueSlot || !(Date.parse(timing.expectedQueueSlot) > Date.now())) {
+    throw new Error('Choose a future queue slot.')
+  }
   const queued = 'queue' in timing
   const rescheduling = (context.scheduled ?? []).length > 0
   const result = await draftsApi.schedule(context.draft.id, {
@@ -269,7 +306,10 @@ async function commitSchedule(
  * or "+1h" beside the pickers, and can schedule and open the next draft on
  * the same accounts in one press.
  */
+export type DockChoice = { day: string; time: string; zone: string; invalid: boolean }
+
 export function ScheduleDock({
+  onChoice,
   blocked,
   context,
   initialDay,
@@ -283,6 +323,7 @@ export function ScheduleDock({
   /** The queue slot this draft was started from, if any. */
   initialDay?: string
   initialTime?: string
+  onChoice: (choice: DockChoice) => void
   onMore: () => void
   /** Inline publish-now trigger for solo workspaces (avoids a stacked modal). */
   onPublishNow?: () => void
@@ -345,9 +386,29 @@ export function ScheduleDock({
   const resolution = resolveLocalTime(`${day}T${time}`, zone)
   const instant = resolution.kind === 'exact' ? resolution.at : null
   const rescheduling = (context.scheduled ?? []).length > 0
-  const past = instant !== null && instant.getTime() <= Date.now()
+  const past = useElapsed(instant)
+  const invalidPhrase = Boolean(typed.trim() && !readWhen(typed, zone))
+  const invalid = invalidPhrase || !timeValid || past
+  React.useLayoutEffect(() => {
+    onChoice({ day, time, zone, invalid })
+  }, [day, time, zone, invalid, onChoice])
+  const timingKey = JSON.stringify([
+    context.draft.version,
+    context.items.map(({ account }) => account.id),
+    day,
+    time,
+    zone,
+    typed,
+    timeValid,
+  ])
+  const [repeat, setRepeat] = React.useState<{ key: string; next: boolean } | null>(null)
+  React.useEffect(() => {
+    if (repeat && (repeat.key !== timingKey || blocked)) setRepeat(null)
+  }, [repeat, timingKey, blocked])
   const schedule = async (andNext: boolean, confirmDuplicate = false) => {
-    if (!timeValid) return
+    if (confirmDuplicate && (repeat?.key !== timingKey || repeat.next !== andNext)) return
+    if (invalid || blocked || busy || !instant || instant.getTime() <= Date.now()) return
+    setRepeat(null)
     setBusy(andNext ? 'next' : 'schedule')
     try {
       await commitSchedule(
@@ -362,12 +423,7 @@ export function ScheduleDock({
         }
       )
     } catch (error) {
-      if (duplicatePosts(error))
-        // A repeat waits for the writer: nothing is queued until they confirm.
-        toast.warning(duplicateMessage, {
-          action: { label: 'Schedule anyway', onClick: () => void schedule(andNext, true) },
-          duration: 20_000,
-        })
+      if (duplicatePosts(error)) setRepeat({ key: timingKey, next: andNext })
       else toast.error(error instanceof Error ? error.message : 'The draft could not be scheduled.')
     } finally {
       setBusy(null)
@@ -385,7 +441,7 @@ export function ScheduleDock({
   return (
     <section
       aria-label="Schedule this post"
-      className="mb-3 flex flex-wrap items-end gap-2"
+      className={cn('mb-3 flex-wrap items-end gap-2', invalid ? 'flex' : 'hidden lg:flex')}
       data-testid="schedule-dock"
     >
       <Label className="grid gap-1 text-xs text-muted-foreground">
@@ -421,15 +477,17 @@ export function ScheduleDock({
           aria-label="Schedule time in words"
           className="h-9 w-40"
           data-testid="dock-when"
+          aria-invalid={invalidPhrase || past}
+          aria-describedby={invalidPhrase || past ? 'dock-time-error' : undefined}
           onChange={(event) => readTyped(event.target.value)}
           // Typed, then confirmed from the keyboard: Enter schedules, Shift+Enter
           // schedules and opens the next draft. (The composer's own ⌘Enter makes a
           // new post in a thread, so it cannot also mean "schedule".)
           onKeyDown={(event) => {
-            if (event.key !== 'Enter' || !timeValid || blocked || busy !== null || past || !instant)
-              return
-            if (rescheduling) return
+            if (event.key !== 'Enter') return
             event.preventDefault()
+            if (invalid || blocked || busy !== null || !instant) return
+            if (rescheduling) return
             void schedule(event.shiftKey)
           }}
           placeholder="today 5pm, +1h"
@@ -437,15 +495,50 @@ export function ScheduleDock({
           value={typed}
         />
       </Label>
+      {invalidPhrase || past ? (
+        <div className="flex items-center gap-2 text-xs" id="dock-time-error" role="alert">
+          {invalidPhrase ? 'Could not read that time.' : 'Choose a future time.'}
+          <Button
+            size="sm"
+            type="button"
+            variant="outline"
+            onClick={() => {
+              setTyped('')
+              if (!invalidPhrase) {
+                const wall = wallTime(nextQuarter(new Date(Date.now() + 900000)), zone)
+                setDay(wall.slice(0, 10))
+                setTime(wall.slice(11, 16))
+              }
+            }}
+          >
+            {invalidPhrase ? 'Clear' : 'Use next available time'}
+          </Button>
+        </div>
+      ) : null}
+      {repeat?.key === timingKey && !invalid && !blocked ? (
+        <div role="alert" className="flex flex-wrap items-center gap-2 text-xs">
+          {duplicateMessage}
+          <Button
+            size="sm"
+            disabled={Boolean(busy)}
+            onClick={() => void schedule(repeat.next, true)}
+          >
+            {repeat.next ? 'Schedule anyway & next' : 'Schedule anyway'}
+          </Button>
+          <Button size="sm" variant="ghost" onClick={() => setRepeat(null)}>
+            Cancel
+          </Button>
+        </div>
+      ) : null}
       {rescheduling || !instant ? (
-        <Button onClick={onMore} size="sm" type="button">
+        <Button disabled={invalid || busy !== null} onClick={onMore} size="sm" type="button">
           {rescheduling ? 'Reschedule…' : 'Choose a time…'}
         </Button>
       ) : (
         <>
           <Button
             data-testid="dock-schedule-button"
-            disabled={!timeValid || blocked || busy !== null || past}
+            disabled={invalid || blocked || busy !== null}
             onClick={() => void schedule(false)}
             size="sm"
             type="button"
@@ -458,7 +551,7 @@ export function ScheduleDock({
               accounts, a gap later, without going back to the library. */}
           <Button
             data-testid="dock-schedule-next-button"
-            disabled={!timeValid || blocked || busy !== null || past}
+            disabled={invalid || blocked || busy !== null}
             onClick={() => void schedule(true)}
             size="sm"
             title="Schedule this post, then open a new draft on the same platforms at the next time"
@@ -476,18 +569,21 @@ export function ScheduleDock({
               type="button"
               variant="outline"
             >
-              Publish now
+              Publish now…
             </Button>
           ) : null}
         </>
       )}
-      <Button onClick={onMore} size="sm" type="button" variant="ghost">
+      <Button
+        disabled={invalid || busy !== null}
+        onClick={onMore}
+        size="sm"
+        type="button"
+        variant="ghost"
+      >
         More options
       </Button>
-      <span className="pb-1.5 text-xs text-muted-foreground">
-        {typed && !readWhen(typed, zone) ? 'Could not read that time · ' : ''}
-        {zone}
-      </span>
+      <span className="pb-1.5 text-xs text-muted-foreground">{zone}</span>
     </section>
   )
 }
@@ -517,6 +613,7 @@ function blocking(context: ScheduleContext): string[] {
  * which of two a repeated time means.
  */
 export function ScheduleDialog({
+  initialZone,
   context,
   initialQueue,
   initialDay,
@@ -525,6 +622,7 @@ export function ScheduleDialog({
   onPreview,
 }: {
   context: ScheduleContext
+  initialZone?: string
   initialQueue?: boolean
   initialDay?: string
   initialTime?: string
@@ -540,7 +638,8 @@ export function ScheduleDialog({
     context.draft.socialSetId ?? data.sets.find((item) => item.visibility === 'WORKSPACE')?.id
   const cachedSet = useQueryClient().getQueryData<SocialSetRecord>(socialSetKey(scope, setId ?? ''))
   const set = cachedSet ?? data.sets.find((item) => item.id === setId)
-  const zone = set?.timeZone ?? context.setTimeZone ?? 'UTC'
+  const mobile = useIsMobile()
+  const zone = initialZone ?? set?.timeZone ?? context.setTimeZone ?? 'UTC'
   const [localZone, setLocalZone] = React.useState<string | null>(null)
   React.useEffect(() => setLocalZone(browserTimeZone()), [])
   const now = new Date()
@@ -552,7 +651,7 @@ export function ScheduleDialog({
   )
   const [timeValid, setTimeValid] = React.useState(true)
   const [queue, setQueue] = React.useState(Boolean(initialQueue && data.advancedScheduling))
-  const [continueWriting, setContinueWriting] = React.useState(context.draft.status === 'draft')
+  const [continueWriting, setContinueWriting] = React.useState(false)
   // The draft's own choice, copied from its set when it was created (RFC 024).
   const [natural, setNatural] = React.useState(
     context.draft.naturalPostingTime && data.advancedScheduling
@@ -604,7 +703,14 @@ export function ScheduleDialog({
     }
   }, [setId, data.advancedScheduling, slotRequest])
   const local = `${day}T${time}`
-  const timingKey = queue ? `queue:${queueSlot ?? ''}` : `${local} ${zone}`
+  const invalidPhrase = Boolean(when.trim() && !readWhen(when, zone))
+  const timingKey = JSON.stringify([
+    context.draft.version,
+    queue ? queueSlot : local,
+    zone,
+    disambiguation,
+    natural,
+  ])
   const duplicates = repeat?.key === timingKey ? repeat.posts : null
   const resolution = resolveLocalTime(local, zone)
   const instant =
@@ -613,7 +719,7 @@ export function ScheduleDialog({
       : resolution.kind === 'ambiguous' && disambiguation
         ? resolution[disambiguation]
         : null
-  const past = instant !== null && instant.getTime() <= Date.now()
+  const past = useElapsed(instant)
   const problems = blocking(context)
   // The backend plans only drafts whose destinations are still active (not
   // removed or revoked); say so before a round trip.
@@ -626,6 +732,7 @@ export function ScheduleDialog({
   const today = dayIn(now, zone)
   const setInstant = (at: Date) => {
     const wall = wallTime(at, zone)
+    setWhen('')
     setDay(wall.slice(0, 10))
     setTime(wall.slice(11))
     setQueue(false)
@@ -638,7 +745,7 @@ export function ScheduleDialog({
   )
   const freeSlots = slots.filter((slot) => !slot.busy).slice(0, 3)
   const schedule = async () => {
-    if (!queue && !timeValid) return
+    if (!confirmable || !chosen || chosen.getTime() <= Date.now()) return
     setAction('schedule')
     setError('')
     try {
@@ -673,11 +780,22 @@ export function ScheduleDialog({
     }
   }
   const plan = async (clear = false) => {
-    if (!clear && !timeValid) return
+    if (
+      busy ||
+      context.saveState !== 'saved' ||
+      (!clear && (invalidPhrase || !timeValid || !instant || instant.getTime() <= Date.now()))
+    )
+      return
     setAction(clear ? 'clear' : 'plan')
     setError('')
     try {
       await context.flush()
+      if (context.versionRef.current !== context.draft.version)
+        throw new Error(
+          'The draft changed since review. Check the latest version before continuing.'
+        )
+      if (!clear && (!instant || instant.getTime() <= Date.now()))
+        throw new Error('Choose a future time.')
       const saved = await writeApi.plan(context.draft.id, {
         baseCalendarVersion: context.draft.calendarVersion,
         plannedFor: clear || !instant ? null : instant.toISOString(),
@@ -695,10 +813,12 @@ export function ScheduleDialog({
     }
   }
   const reviewedSlot = queueSlot ? new Date(queueSlot) : null
+  const slotExpired = useElapsed(reviewedSlot)
   const confirmable = !(
     busy ||
     problems.length > 0 ||
-    (queue ? !reviewedSlot : !timeValid || !instant || past)
+    invalidPhrase ||
+    (queue ? !reviewedSlot || slotExpired : !timeValid || !instant || past)
   )
   // A draft with queued posts is rescheduled: confirming replaces them (listed below).
   const rescheduling = (context.scheduled ?? []).length > 0
@@ -723,14 +843,14 @@ export function ScheduleDialog({
   return (
     <Sheet onOpenChange={(open) => !open && !busy && onClose()} open>
       <SheetContent
-        className="w-full gap-0 p-0 sm:max-w-none md:w-[60vw] md:min-w-[min(44rem,100vw)]"
+        className="w-full gap-0 p-0 max-lg:h-[90dvh] max-lg:rounded-t-xl sm:max-w-none lg:w-[60vw] lg:min-w-[min(44rem,100vw)]"
         data-testid="schedule-dialog"
         onCloseAutoFocus={(event) => {
           event.preventDefault()
           launcher.restore()
         }}
         onOpenAutoFocus={launcher.remember}
-        side="right"
+        side={mobile ? 'bottom' : 'right'}
         onKeyDown={(event) => {
           // ⌘↵ alone confirms, so the next free slot is a keyboard-only path. ⌘⇧↵ and
           // ⌘⌥↵ are the composer's publish-review and queue shortcuts: never a schedule.
@@ -818,6 +938,7 @@ export function ScheduleDialog({
                           min={today}
                           onChange={(value) => {
                             if (value >= today) {
+                              setWhen('')
                               setDay(value)
                               setDisambiguation(null)
                             }
@@ -833,6 +954,7 @@ export function ScheduleDialog({
                           aria-label="Time"
                           className="w-full"
                           onChange={(next) => {
+                            setWhen('')
                             setTime(next)
                             setDisambiguation(null)
                           }}
@@ -876,7 +998,16 @@ export function ScheduleDialog({
                   </div>
                 )}
                 {past && !queue ? (
-                  <p className="text-xs text-red-700 dark:text-red-300">That time has passed.</p>
+                  <div className="text-xs text-red-700 dark:text-red-300" role="alert">
+                    Choose a future time.
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => setInstant(nextQuarter(new Date(Date.now() + 900000)))}
+                    >
+                      Use next quarter hour
+                    </Button>
+                  </div>
                 ) : null}
                 {slotNotice ? (
                   <p
@@ -907,6 +1038,7 @@ export function ScheduleDialog({
                     <div className="grid gap-2">
                       <Input
                         aria-label="When, in words"
+                        aria-invalid={invalidPhrase}
                         onChange={(event) => {
                           setWhen(event.target.value)
                           const wall = readWhen(event.target.value, zone)
@@ -921,10 +1053,21 @@ export function ScheduleDialog({
                         value={when}
                       />
                       {when ? (
-                        <p className="text-xs text-muted-foreground" data-testid="when-reading">
-                          {readWhen(when, zone)
-                            ? `→ ${summary}`
-                            : `Could not read that time. Still selected: ${summary}.`}
+                        <p
+                          className="text-xs text-muted-foreground"
+                          role="status"
+                          data-testid="when-reading"
+                        >
+                          {readWhen(when, zone) ? (
+                            `→ ${summary}`
+                          ) : (
+                            <>
+                              Could not read that time.{' '}
+                              <Button type="button" size="sm" onClick={() => setWhen('')}>
+                                Clear
+                              </Button>
+                            </>
+                          )}
                         </p>
                       ) : null}
                     </div>
@@ -1087,7 +1230,7 @@ export function ScheduleDialog({
                 </Button>
               ) : null}
               {onPreview ? (
-                <Button onClick={onPreview} type="button" variant="ghost">
+                <Button disabled={busy} onClick={onPreview} type="button" variant="ghost">
                   Preview
                 </Button>
               ) : null}
@@ -1095,6 +1238,8 @@ export function ScheduleDialog({
                 disabled={
                   busy ||
                   !timeValid ||
+                  invalidPhrase ||
+                  context.saveState !== 'saved' ||
                   context.draft.status === 'archived' ||
                   queue ||
                   !instant ||
@@ -1456,8 +1601,12 @@ export function PublishReview({
   const launcher = useLauncherFocus()
   const [busy, setBusy] = React.useState(false)
   const [error, setError] = React.useState('')
-  const [duplicates, setDuplicates] = React.useState<DuplicatePost[] | null>(null)
-  const problems = blocking(context)
+  const [repeat, setRepeat] = React.useState<{ version: number; posts: DuplicatePost[] } | null>(
+    null
+  )
+  const duplicates = repeat?.version === context.draft.version ? repeat.posts : null
+  const issues = scheduleBlockers(context)
+  const problems = issues.map((issue) => issue.text)
   const set = data.sets.find(
     (item) =>
       item.id ===
@@ -1471,6 +1620,7 @@ export function PublishReview({
     )
   )
   const publish = async () => {
+    if (busy || problems.length) return
     setBusy(true)
     setError('')
     try {
@@ -1498,14 +1648,14 @@ export function PublishReview({
       onClose()
     } catch (error) {
       const repeats = duplicatePosts(error)
-      if (repeats) setDuplicates(repeats)
+      if (repeats) setRepeat({ version: context.draft.version, posts: repeats })
       else setError(error instanceof Error ? error.message : 'The draft could not be published.')
     } finally {
       setBusy(false)
     }
   }
   return (
-    <Dialog onOpenChange={(open) => !open && onClose()} open>
+    <Dialog onOpenChange={(open) => !open && !busy && onClose()} open>
       <DialogContent
         className="max-h-[92dvh] max-w-[calc(100%-1rem)] gap-6 overflow-y-auto p-5 sm:max-w-lg sm:p-6"
         data-testid="publish-review"
@@ -1531,11 +1681,11 @@ export function PublishReview({
           <ul className="grid gap-3">
             {context.items.map(({ account, publication }) => {
               const posts = publication.serialized.posts
-              const media = posts.reduce((total, post) => total + post.images, 0)
+              const media = posts.reduce((total, post) => total + post.media.length, 0)
               const first = publication.target.options
               return (
                 <li
-                  className="grid gap-2 rounded-lg border border-border px-4 py-3 text-sm"
+                  className="grid min-w-0 gap-2 rounded-lg border border-border px-4 py-3 text-sm"
                   data-testid="review-destination"
                   key={account.id}
                 >
@@ -1544,7 +1694,8 @@ export function PublishReview({
                       channel={account.channel}
                       className="size-4 text-muted-foreground"
                     />
-                    {account.displayName ?? CHANNEL_META[account.channel].label}
+                    {CHANNEL_META[account.channel].label}
+                    {account.displayName ? ` · ${account.displayName}` : ''}
                     {account.handle ? (
                       <span className="text-xs text-muted-foreground">@{account.handle}</span>
                     ) : null}
@@ -1562,14 +1713,86 @@ export function PublishReview({
                     {publication.target.replyTo ? ' · a reply' : ''}
                     {first?.quoteRemoteId ? ' · a quote' : ''}
                   </p>
-                  <p className="line-clamp-4 whitespace-pre-wrap text-sm text-foreground">
-                    {posts[0]?.caption}
-                  </p>
-                  {publication.problems.map((problem) => (
-                    <p className="text-xs text-red-700 dark:text-red-300" key={problem}>
-                      {problem}
-                    </p>
-                  ))}
+                  <ol className="grid min-w-0 gap-3">
+                    {posts.map((post, index) => {
+                      const caption =
+                        index === 0
+                          ? publication.target.caption
+                          : publication.target.replies?.[index - 1]?.caption
+                      const parts =
+                        post.joinedCaptions?.join('\n\n') === caption
+                          ? post.joinedCaptions
+                          : undefined
+                      const copy = (
+                        <div className="whitespace-pre-wrap break-words [overflow-wrap:anywhere]">
+                          {(parts ?? [caption ?? '']).map((part, i) => (
+                            <React.Fragment key={i}>
+                              {i > 0 ? (
+                                <span className="block border-y border-dashed py-1 text-xs text-muted-foreground">
+                                  Joined with a blank line
+                                </span>
+                              ) : null}
+                              {part.split(/(https?:\/\/[^\s<>"]+)/gu).map((piece, j) =>
+                                j % 2 ? (
+                                  <a
+                                    key={j}
+                                    className="underline"
+                                    href={piece}
+                                    rel="noreferrer"
+                                    target="_blank"
+                                  >
+                                    {piece}
+                                  </a>
+                                ) : (
+                                  piece
+                                )
+                              )}
+                            </React.Fragment>
+                          ))}
+                        </div>
+                      )
+                      return (
+                        <li className="grid min-w-0 gap-2" key={post.group}>
+                          {posts.length > 1 ? (
+                            <strong>
+                              Post {index + 1} of {posts.length}
+                            </strong>
+                          ) : null}
+                          {caption && caption.length > 500 ? (
+                            <Disclosure defaultOpen>
+                              <DisclosureTrigger className="text-xs underline">
+                                Full text of post {index + 1}
+                              </DisclosureTrigger>
+                              <DisclosureContent>{copy}</DisclosureContent>
+                            </Disclosure>
+                          ) : (
+                            copy
+                          )}
+                          {post.media.map((asset, order) => (
+                            <figure className="flex items-center gap-2 text-xs" key={asset.id}>
+                              <MediaThumb
+                                assetId={asset.assetId}
+                                alt={asset.alt}
+                                video={asset.kind === 'video'}
+                                className="size-20 rounded object-contain"
+                              />
+                              <figcaption>
+                                Media {order + 1} · {asset.kind} ·{' '}
+                                {asset.alt || asset.assetId.slice(-8)}
+                              </figcaption>
+                            </figure>
+                          ))}
+                        </li>
+                      )
+                    })}
+                  </ol>
+                  {issues
+                    .filter((issue) => issue.channel === account.channel)
+                    .map(({ text: problem }) => (
+                      <p className="text-xs text-red-700 dark:text-red-300" key={problem}>
+                        {problem}
+                      </p>
+                    ))}
                 </li>
               )
             })}
@@ -1612,10 +1835,10 @@ export function PublishReview({
               : 'No approval needed.'}
             {context.canPublish ? '' : ' You cannot publish.'}
           </p>
-          <Button onClick={onPreview} type="button" variant="ghost">
+          <Button disabled={busy} onClick={onPreview} type="button" variant="ghost">
             Preview
           </Button>
-          <Button onClick={onClose} type="button" variant="outline">
+          <Button disabled={busy} onClick={onClose} type="button" variant="outline">
             Cancel
           </Button>
           <Button
@@ -1624,113 +1847,13 @@ export function PublishReview({
             onClick={() => void publish()}
             type="button"
           >
-            {busy ? 'Publishing…' : duplicates ? 'Publish anyway' : 'Publish now'}
+            {busy
+              ? 'Publishing…'
+              : `Publish${duplicates ? ' anyway' : ''} to ${context.items.length} account${context.items.length === 1 ? '' : 's'}`}
           </Button>
         </div>
       </DialogContent>
     </Dialog>
-  )
-}
-
-/**
- * Inline publish-now confirmation for solo workspaces (when no team approval is
- * required), keeping the screenshot-to-post flow to <= 1 overlay instead of
- * stacking a 3rd modal over the Publish side-sheet.
- */
-export function InlinePublishConfirm({
-  context,
-  onCancel,
-  onFullReview,
-}: {
-  context: ScheduleContext
-  onCancel: () => void
-  onFullReview: () => void
-}) {
-  const [busy, setBusy] = React.useState(false)
-  const [error, setError] = React.useState('')
-  const [duplicates, setDuplicates] = React.useState<DuplicatePost[] | null>(null)
-  const problems = blocking(context)
-
-  const publish = async () => {
-    setBusy(true)
-    setError('')
-    try {
-      const prepared = await preparePublication(context)
-      const result = await draftsApi.schedule(context.draft.id, {
-        ...prepared,
-        channelConnectionIds: context.items.map((item) => item.account.id),
-        publishNow: true,
-        confirmDuplicate: duplicates !== null,
-      })
-      context.onDone(result)
-      if (result.created && context.items.length > 0) {
-        trackFunnelEvent('post_scheduled_or_published', {
-          channel_count: context.items.length,
-          inline_confirm: true,
-          mode: 'published_now',
-        })
-        trackFirstValueReached('post_published')
-      }
-      toast.success(
-        result.created
-          ? 'Publishing now. Each destination reports its own result below.'
-          : 'Already published at this version: nothing new was sent.'
-      )
-      onCancel()
-    } catch (failure) {
-      const repeats = duplicatePosts(failure)
-      if (repeats) setDuplicates(repeats)
-      else setError(failure instanceof Error ? failure.message : 'The draft could not be published.')
-    } finally {
-      setBusy(false)
-    }
-  }
-
-  return (
-    <section
-      aria-label="Confirm publish now"
-      className="grid gap-2.5 rounded-lg border border-border bg-foreground/[0.03] px-3.5 py-3"
-      data-testid="inline-publish-confirm"
-    >
-      <div className="flex flex-wrap items-center gap-2">
-        <span className="text-xs font-medium text-foreground">Publish now to:</span>
-        <ul className="flex flex-wrap items-center gap-1.5">
-          {context.items.map(({ account }) => (
-            <li
-              className="inline-flex items-center gap-1 rounded-md border border-border bg-background px-2 py-0.5 text-xs text-foreground"
-              key={account.id}
-            >
-              <ChannelIcon channel={account.channel} className="size-3 text-muted-foreground" />
-              {account.handle ? `@${account.handle}` : (account.displayName ?? CHANNEL_META[account.channel].label)}
-            </li>
-          ))}
-        </ul>
-        <div className="ms-auto flex flex-wrap items-center gap-1.5">
-          <Button onClick={onFullReview} size="sm" type="button" variant="ghost">
-            Full review…
-          </Button>
-          <Button disabled={busy} onClick={onCancel} size="sm" type="button" variant="outline">
-            Cancel
-          </Button>
-          <Button
-            data-testid="inline-publish-confirm-button"
-            disabled={busy || problems.length > 0}
-            onClick={() => void publish()}
-            size="sm"
-            type="button"
-          >
-            {busy ? 'Publishing…' : duplicates ? 'Publish anyway' : 'Confirm publish now'}
-          </Button>
-        </div>
-      </div>
-      <Problems context={context} problems={problems} />
-      <DuplicateWarning
-        context={context}
-        duplicates={duplicates}
-        timeZone={context.setTimeZone ?? 'UTC'}
-      />
-      <ActionError message={error} />
-    </section>
   )
 }
 
