@@ -23,7 +23,7 @@ services:
       # empty database has no mail to send.
       TENANT_BETTER_AUTH_URL: https://localhost:3000
       TENANT_RESEND_API_KEY: ${RESEND_API_KEY:-re_combined_check}
-      TENANT_AUTH_EMAIL_FROM: ${AUTH_EMAIL_FROM:-Screenshot Studio <noreply@example.com>}
+      TENANT_AUTH_EMAIL_FROM: ${AUTH_EMAIL_FROM:-Dante <noreply@usedante.app>}
     ports: !override
       - '127.0.0.1:3303:3003'
     depends_on:

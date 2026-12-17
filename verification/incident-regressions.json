@@ -319,6 +319,21 @@
         "clients/apps/web/test/write-versions.test.ts",
         "clients/apps/web/test/e2e/publish-editor.spec.ts"
       ]
+    },
+    {
+      "id": "REG-23",
+      "title": "Dante reminders used the old sender and footer",
+      "discoveredDate": "2026-12-17",
+      "rootCause": "Maintenance passed the legacy sender to Resend and rendered an independent footer. Account and workspace mail had separate defaults.",
+      "systemicFix": "Resolve known product mailboxes to Dante in both runtimes. Render branded HTML and check the sender, text alternative, actions and signed unsubscribe links.",
+      "goldenPaths": ["GP-01", "GP-13"],
+      "invariants": [],
+      "regressionTests": [
+        "server/internal/maintenance/automation_emails_test.go",
+        "server/internal/email/email_test.go",
+        "server/internal/notifications/email_preferences_test.go",
+        "clients/apps/web/test/auth-email.test.ts"
+      ]
     }
   ]
 }

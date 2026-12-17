@@ -8,11 +8,11 @@
  * Templates are intentionally not re-exported here. They are `.tsx` and
  * pull React into any module that imports this barrel, which would drag
  * the component runtime into job and route code that only needs to send.
- * Import a template from `@/lib/email/templates/<name>` directly.
+ * Import a template from `@shots/email/templates/<name>` directly.
  */
 
 export { chunk, RESEND_BATCH_LIMIT } from './batching'
-export { type RenderedEmail, renderTemplate } from './render'
+export { type RenderedEmail, renderTemplate } from '@shots/email'
 export {
   type BulkRecipient,
   type DeliveryResult,

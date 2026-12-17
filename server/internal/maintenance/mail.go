@@ -8,12 +8,13 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
-	"html/template"
 	"io"
 	"net/http"
 	"net/url"
 	"strings"
 	"time"
+
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/email"
 )
 
 type Mailer struct {
@@ -29,8 +30,6 @@ func unsubscribeToken(org, email, secret string) string {
 	mac.Write([]byte(payload))
 	return base64.RawURLEncoding.EncodeToString([]byte(payload)) + "." + base64.RawURLEncoding.EncodeToString(mac.Sum(nil))
 }
-
-var announcement = template.Must(template.New("announcement").Parse(`<!doctype html><html><body style="font-family:Arial,sans-serif;max-width:600px;margin:auto;padding:24px;color:#222"><p>{{.Product}}</p><h1>{{.Title}}</h1><p>{{.Benefit}}</p>{{range .Paragraphs}}<p>{{.}}</p>{{end}}{{if .CTA}}<p><a href="{{.CTA}}">See what changed</a></p>{{end}}<hr><p><a href="{{.Unsubscribe}}">Unsubscribe</a></p>{{if .Postal}}<p>{{.Postal}}</p>{{end}}</body></html>`))
 
 // rejected is true only when the provider explicitly refused the request.
 // Network errors, malformed success responses and 5xx are ambiguous; never
@@ -67,12 +66,14 @@ func (m *Mailer) Send(ctx context.Context, msg Message) (messageID string, rejec
 			paragraphs = append(paragraphs, p)
 		}
 	}
-	var html bytes.Buffer
-	data := map[string]any{"Product": msg.Product, "Title": msg.Title, "Benefit": msg.Benefit, "Paragraphs": paragraphs, "CTA": cta, "Unsubscribe": u.String(), "Postal": m.PostalAddress}
-	if e = announcement.Execute(&html, data); e != nil {
+	htmlBody, e := (email.Message{
+		Category: msg.Product, Title: msg.Title, Intro: msg.Benefit, Paragraphs: paragraphs,
+		Action: "See what changed", URL: cta, Unsubscribe: u.String(), Postal: m.PostalAddress,
+	}).HTML()
+	if e != nil {
 		return "", true, e
 	}
-	body, e := json.Marshal(map[string]any{"from": m.From, "to": []string{msg.Email}, "subject": msg.Title, "html": html.String(), "text": strings.Join([]string{msg.Product, msg.Title, msg.Benefit, strings.Join(paragraphs, "\n\n"), cta, "Unsubscribe: " + u.String(), m.PostalAddress}, "\n\n"), "headers": map[string]string{"List-Unsubscribe": "<" + u.String() + ">", "List-Unsubscribe-Post": "List-Unsubscribe=One-Click", "X-Entity-Ref-ID": msg.RecipientID}})
+	body, e := json.Marshal(map[string]any{"from": email.Sender(m.From), "to": []string{msg.Email}, "subject": msg.Title, "html": htmlBody, "text": strings.Join([]string{msg.Product, msg.Title, msg.Benefit, strings.Join(paragraphs, "\n\n"), cta, "Unsubscribe: " + u.String(), m.PostalAddress}, "\n\n"), "headers": map[string]string{"List-Unsubscribe": "<" + u.String() + ">", "List-Unsubscribe-Post": "List-Unsubscribe=One-Click", "X-Entity-Ref-ID": msg.RecipientID}})
 	if e != nil {
 		return "", true, e
 	}

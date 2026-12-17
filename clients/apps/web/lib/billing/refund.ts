@@ -92,13 +92,13 @@ export async function submitBillingRefundRequest(
     {
       html: supportHtml,
       replyTo: input.requesterEmail,
-      subject: `[Shots Billing] Refund request ${referenceId} (${input.organizationId})`,
+      subject: `[Dante Billing] Refund request ${referenceId} (${input.organizationId})`,
       text: supportText,
       to: SUPPORT_EMAIL,
     },
     {
       html: receiptHtml,
-      subject: `We received your Shots refund request (${referenceId})`,
+      subject: `We received your Dante refund request (${referenceId})`,
       text: receiptText,
       to: input.requesterEmail,
     },

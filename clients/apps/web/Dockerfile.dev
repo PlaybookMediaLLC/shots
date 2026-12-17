@@ -13,6 +13,7 @@ COPY clients/package.json clients/package-lock.json clients/.npmrc ./
 # test/workspace-manifests.test.ts fails when a workspace is missing here.
 COPY clients/apps/collab-server/package.json ./apps/collab-server/
 COPY clients/apps/web/package.json ./apps/web/
+COPY clients/packages/email/package.json ./packages/email/
 COPY clients/packages/platejs-editor/package.json ./packages/platejs-editor/
 COPY clients/packages/screenshot-studio-backend-sdk/package.json ./packages/screenshot-studio-backend-sdk/
 COPY clients/packages/shots-api-client/package.json ./packages/shots-api-client/

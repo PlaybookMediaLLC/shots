@@ -806,16 +806,20 @@ func (s *Service) prepare(ctx context.Context, d Delivery) (Envelope, Outcome, e
 			return env, Outcome{}, err
 		}
 	}
-	if d.Channel == "email" && d.Kind == "post.publish_summary" {
-		var payload map[string]any
-		if err = json.Unmarshal(raw, &payload); err != nil {
-			return env, Outcome{}, err
-		}
-		renderPostSummary(&env, payload)
-	}
 	if d.Channel == "email" {
 		env.From, env.Transport, env.Endpoint = emailFrom(), emailTransport(), s.emailEndpoint()
-		renderEmail(&env)
+		if d.Kind == "post.publish_summary" {
+			var payload map[string]any
+			if err = json.Unmarshal(raw, &payload); err != nil {
+				return env, Outcome{}, err
+			}
+			err = renderPostSummary(&env, payload)
+		} else {
+			err = renderEmail(&env, nil)
+		}
+		if err != nil {
+			return env, Outcome{}, err
+		}
 	}
 	return env, Outcome{}, nil
 }

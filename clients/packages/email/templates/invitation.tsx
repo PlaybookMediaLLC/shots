@@ -1,4 +1,5 @@
-import { Button, Section, Text } from '@react-email/components'
+import * as React from 'react'
+import { Button, Heading, Section, Text } from '@react-email/components'
 import { EmailLayout, emailStyles } from './layout'
 
 export interface InvitationEmailProps {
@@ -21,11 +22,13 @@ export function InvitationEmail({
   organizationName,
 }: InvitationEmailProps) {
   return (
-    <EmailLayout preview={`Join ${organizationName} on Shots`}>
-      <Text style={emailStyles.heading}>Join {organizationName}</Text>
+    <EmailLayout category="Workspace invitation" preview={`Join ${organizationName} on Dante`}>
+      <Heading as="h1" style={emailStyles.heading}>
+        Join {organizationName}
+      </Heading>
       <Text style={emailStyles.paragraph}>
-        {inviterName} invited you to the {organizationName} workspace on Shots, where your team
-        turns releases into launch-ready screenshots, posts, and video.
+        {inviterName} invited you to the {organizationName} workspace on Dante. Accept the
+        invitation to start working together.
       </Text>
       <Section style={{ margin: '24px 0' }}>
         <Button href={acceptUrl} style={emailStyles.button}>
@@ -33,7 +36,7 @@ export function InvitationEmail({
         </Button>
       </Section>
       <Text style={emailStyles.subtle}>
-        If the button does not work, paste this link into your browser: {acceptUrl}
+        If the button does not work, paste this link into your browser. {acceptUrl}
       </Text>
     </EmailLayout>
   )
