@@ -598,6 +598,18 @@
         "server/internal/graphql/schema_test.go",
         "server/internal/graphql/selection_query_count_test.go"
       ]
+    },
+    {
+      "id": "REG-46",
+      "title": "A capture lookup treated a constant as a column",
+      "discoveredDate": "2026-12-17",
+      "rootCause": "The asset existence check passed a numeric string as the column name. PostgreSQL rejected both release rendering and canvas creation before they could handle absent captures.",
+      "systemicFix": "Select the joined asset ID in the existence query and exercise both the missing and uploaded capture paths on PostgreSQL.",
+      "goldenPaths": ["GP-10"],
+      "invariants": ["INV-01"],
+      "regressionTests": [
+        "server/internal/product/release_automation_workflows_integration_test.go"
+      ]
     }
   ]
 }

@@ -258,7 +258,7 @@ func (c *Configuration) currentCapture(ctx context.Context, org, surfaceID strin
 		func(s *entsql.Selector) {
 			a := entsql.Table(asset.Table)
 			s.Where(entsql.Exists(
-				entsql.Select("1").From(a).Where(entsql.And(
+				entsql.Select(a.C(asset.FieldID)).From(a).Where(entsql.And(
 					entsql.ColumnsEQ(a.C(asset.FieldID), s.C(surfacecapture.FieldAssetID)),
 					entsql.EQ(a.C(asset.FieldOrganizationID), org),
 					entsql.EQ(a.C(asset.FieldStatus), string(asset.StatusUPLOADED)),
