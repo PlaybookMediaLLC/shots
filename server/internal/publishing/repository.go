@@ -1197,23 +1197,46 @@ func ScheduleConfirmedQuote(ctx context.Context, tx *ent.Tx, live *ent.Scheduled
 // RecoveryActivities.DispatchDue picks up each confirmed child at
 // publishedAt + delayMinutes, independent of workflow replay.
 func schedulePendingCrossAccountQuotes(ctx context.Context, tx *ent.Tx, live *ent.ScheduledPost, providerPostID, onlyID string) error {
-	// Lock in stable order so cancellation cannot race child creation.
-	if _, err := tx.PlatformExec(ctx, `SELECT id FROM cross_account_quote WHERE "organizationId"=$1 AND "rootScheduledPostId"=$2 AND status='PENDING' AND "confirmedByUserId" IS NOT NULL AND ($3::text='' OR id=$3) ORDER BY id FOR UPDATE`, live.OrganizationID, live.ID, onlyID); err != nil {
-		return err
-	}
-	query := tx.CrossAccountQuote.Query().Where(
-		crossaccountquote.OrganizationID(live.OrganizationID),
-		crossaccountquote.RootScheduledPostID(live.ID),
-		crossaccountquote.ConfirmedByUserIDNotNil(),
-		crossaccountquote.StatusEQ(crossaccountquote.StatusPENDING),
-	)
+	query := tx.CrossAccountQuote.Query().Where(crossaccountquote.OrganizationID(live.OrganizationID),
+		crossaccountquote.RootScheduledPostID(live.ID), crossaccountquote.ConfirmedByUserIDNotNil())
 	if onlyID != "" {
 		query.Where(crossaccountquote.ID(onlyID))
 	}
-	quotes, err := query.All(ctx)
-	if err != nil || len(quotes) == 0 {
-		return err
+	return ForEachPendingQuoteBatch(ctx, query, func(quotes []*ent.CrossAccountQuote) error {
+		return scheduleQuoteBatch(ctx, tx, live, providerPostID, quotes)
+	})
+}
+
+// ForEachPendingQuoteBatch locks an organization's scoped links in ID order.
+// Callers hold the source lock. A cursor works both when the callback changes
+// the pending status and when it leaves the links for a cascading delete.
+func ForEachPendingQuoteBatch(ctx context.Context, query *ent.CrossAccountQuoteQuery, visit func([]*ent.CrossAccountQuote) error) error {
+	// Leave room for the source in profile lookups and keep both bulk inserts
+	// well below PostgreSQL's parameter limit.
+	const size = 400
+	query.Where(crossaccountquote.StatusEQ(crossaccountquote.StatusPENDING)).
+		Order(ent.Asc(crossaccountquote.FieldID)).Limit(size)
+	var after string
+	for {
+		page := query.Clone()
+		if after != "" {
+			page.Where(crossaccountquote.IDGT(after))
+		}
+		quotes, err := page.ForUpdate().All(ctx)
+		if err != nil || len(quotes) == 0 {
+			return err
+		}
+		if err := visit(quotes); err != nil {
+			return err
+		}
+		if len(quotes) < size {
+			return nil
+		}
+		after = quotes[len(quotes)-1].ID
 	}
+}
+
+func scheduleQuoteBatch(ctx context.Context, tx *ent.Tx, live *ent.ScheduledPost, providerPostID string, quotes []*ent.CrossAccountQuote) error {
 	settings, err := tx.ContentDraftSettings.Get(ctx, live.OrganizationID)
 	if err != nil && !ent.IsNotFound(err) {
 		return err

@@ -16,6 +16,7 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/postautomationrun"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/scheduledpost"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/schema"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/database/dbtest"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/draftdoc"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/postoptions"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/publishing"
@@ -660,7 +661,8 @@ func TestWritePublishing(t *testing.T) {
 	})
 
 	t.Run("linked quote delivery and recovery", func(t *testing.T) {
-		queue := publishing.NewRepository(w.db.Client)
+		client, recorder := dbtest.NewRecordedClient(w.db)
+		queue := publishing.NewRepository(client)
 		finish := func(t *testing.T, id, receipt string) {
 			t.Helper()
 			row := w.db.Client.ScheduledPost.GetX(testFixtureCtx(ctx), id)
@@ -677,13 +679,17 @@ func TestWritePublishing(t *testing.T) {
 				if e = queue.FailUnknown(ctx, id, run, 1, "lost receipt"); e != nil {
 					t.Fatal(e)
 				}
-			} else if e = queue.Complete(ctx, row, attempt, receipt, run); e != nil {
-				t.Fatal(e)
+			} else {
+				for i := 0; i < 2; i++ {
+					if e = queue.Complete(ctx, row, attempt, receipt, run); e != nil {
+						t.Fatalf("receipt %d: %v", i+1, e)
+					}
+				}
 			}
 		}
 		const remote = "urn:li:share:7100000000000123456"
 		const liveURL = "https://www.linkedin.com/feed/update/" + remote + "/"
-		for _, operation := range []string{"restore", "manual", "legacy", "child-live", "child-retry", "child-unschedule"} {
+		for _, operation := range []string{"restore", "manual", "legacy", "child-live", "child-retry", "child-unschedule", "large-receipt", "large-detach"} {
 			t.Run(operation, func(t *testing.T) {
 				source := draft(ContentDraftInput{Title: "Linked quote " + operation, PrimaryPlatform: "linkedin", ChannelConnectionIDs: []string{linkedin, x}})
 				in := CrossAccountQuoteInput{
@@ -715,6 +721,57 @@ func TestWritePublishing(t *testing.T) {
 					}
 					version = saved.Draft.Version
 					return saved.Posts[0].ID
+				}
+				if operation == "large-detach" || operation == "large-receipt" {
+					// Exercise both the production 500-row limit and the PostgreSQL bind limit.
+					size := 501
+					if operation == "large-receipt" {
+						size = 2400
+					}
+					w.exec(t, `INSERT INTO cross_account_quote
+						(id,"organizationId","rootDraftId","rootChannelConnectionId","quoteSocialSetId","quoteChannelConnectionId",platform,caption,"delayMinutes","confirmedByUserId")
+						SELECT id || '-' || i,"organizationId","rootDraftId","rootChannelConnectionId","quoteSocialSetId","quoteChannelConnectionId",platform,caption || '-' || i,"delayMinutes","confirmedByUserId"
+						FROM cross_account_quote CROSS JOIN generate_series(2,$2) AS i WHERE id=$1`, q.ID, size)
+					recorder.Reset()
+					var saved int
+					if operation == "large-detach" {
+						if e := repo.withClient(client).DeleteContentDraft(ctx, owner, source.ID); e != nil {
+							t.Fatal(e)
+						}
+						e = w.db.SQL.QueryRowContext(ctx, `SELECT count(DISTINCT "plainText") FROM content_draft
+							WHERE "organizationId"=$1 AND "socialSetId"=$2 AND title='Saved quote' AND "plainText" LIKE $3 AND status='draft'`, w.org, premiumSet.ID, in.Caption+"%").Scan(&saved)
+					} else {
+						root := schedule(linkedin, x)
+						if e := repo.withClient(client).DeleteContentDraft(ctx, owner, source.ID); !errors.Is(e, publishing.ErrConflict) {
+							t.Fatalf("deleted scheduled source: %v", e)
+						}
+						for _, stmt := range recorder.Snapshot() {
+							if strings.Contains(stmt.Query, `INSERT INTO "content_draft"`) {
+								t.Fatal("copied captions despite a scheduled reference")
+							}
+						}
+						recorder.Reset()
+						finish(t, root, remote)
+						e = w.db.SQL.QueryRowContext(ctx, `SELECT count(DISTINCT c.id)
+							FROM cross_account_quote q JOIN scheduled_post c ON c.id=q."childScheduledPostId"
+							JOIN scheduled_post r ON r.id=q."rootScheduledPostId" JOIN content_draft d ON d.id=c."contentDraftId"
+							WHERE r.id=$1 AND r.status='PUBLISHED' AND r."remotePostId"=$2 AND c."organizationId"=r."organizationId"
+							AND q.status='SCHEDULED' AND c.status='SCHEDULED' AND d."plainText"=q.caption AND c.caption=q.caption
+							AND c."channelConnectionId"=q."quoteChannelConnectionId" AND c."scheduledFor"=(r."publishedAt" AT TIME ZONE 'UTC')::timestamp(3)+interval '30 minutes'`, root, remote).Scan(&saved)
+					}
+					if e != nil || saved != size {
+						t.Fatalf("preserved %d of %d quotes: %v", saved, size, e)
+					}
+					inserts := 0
+					for _, stmt := range recorder.Snapshot() {
+						if strings.Contains(stmt.Query, `INSERT INTO "content_draft"`) {
+							inserts++
+						}
+					}
+					if inserts == 0 || inserts > 10 {
+						t.Fatalf("unexpected draft insert count for %d quotes: %d", size, inserts)
+					}
+					return
 				}
 				root := schedule(linkedin, x)
 				if operation == "restore" {

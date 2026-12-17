@@ -629,7 +629,7 @@ func (c *Configuration) ListContentDraftPostsBetween(ctx context.Context, actor 
 		if socialSetID != "" {
 			sets, err = c.draftSetFilter(ctx, actor, socialSetID)
 		} else {
-			sets, err = c.draftVisibilityPredicate(ctx, actor)
+			sets = draftsVisibleIn(visible)
 		}
 		if err != nil {
 			return nil, err
@@ -688,10 +688,12 @@ func (c *Configuration) ListPlannedContentDrafts(ctx context.Context, actor Acto
 	}
 	var sets predicate.ContentDraft
 	var err error
+	visible := []string{setID}
 	if setID != "" {
 		sets, err = c.draftSetFilter(ctx, actor, setID)
 	} else {
-		sets, err = c.draftVisibilityPredicate(ctx, actor)
+		visible, err = c.visibleSocialSetIDs(ctx, actor)
+		sets = draftsVisibleIn(visible)
 	}
 	if err != nil {
 		return nil, err
@@ -707,7 +709,7 @@ func (c *Configuration) ListPlannedContentDrafts(ctx context.Context, actor Acto
 	for _, row := range rows {
 		items = append(items, contentDraftRecord(row))
 	}
-	if err := c.attachPlannedQuotes(ctx, actor, items, setID); err != nil {
+	if err := c.attachPlannedQuotes(ctx, actor, items, visible); err != nil {
 		return nil, err
 	}
 	return items, nil

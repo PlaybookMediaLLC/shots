@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"slices"
-	"time"
 
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/channelconnection"
@@ -269,12 +268,11 @@ func (c *Configuration) createLinkedQuote(ctx context.Context, actor Actor, draf
 		}
 	}
 	if postID == "" && reconfirm == nil {
-		posts, e := tx.ScheduledPost.Query().Where(scheduledpost.OrganizationID(org), scheduledpost.ContentDraftID(draftID), scheduledpost.ChannelConnectionID(source.ID), scheduledpost.StatusIn(liveOrFailedStatuses...)).Order(ent.Desc(scheduledpost.FieldCreatedAt)).Limit(1).All(ctx)
-		if e != nil {
-			return nil, e
-		}
-		if len(posts) > 0 {
-			postID = posts[0].ID
+		postID, err = tx.ScheduledPost.Query().Where(scheduledpost.OrganizationID(org), scheduledpost.ContentDraftID(draftID),
+			scheduledpost.ChannelConnectionID(source.ID), scheduledpost.StatusIn(liveOrFailedStatuses...)).
+			Order(ent.Desc(scheduledpost.FieldCreatedAt)).FirstID(ctx)
+		if err != nil && !ent.IsNotFound(err) {
+			return nil, err
 		}
 	}
 	var post *ent.ScheduledPost
@@ -409,19 +407,31 @@ func (c *Configuration) deleteLinkedQuote(ctx context.Context, actor Actor, draf
 
 // Preserve each pending caption as an ordinary, unscheduled draft when its source goes away.
 func detachDraftQuotes(ctx context.Context, tx *ent.Tx, actor Actor, draftID string) error {
-	if _, err := tx.PlatformExec(ctx, `SELECT id FROM cross_account_quote WHERE "organizationId"=$1 AND "rootDraftId"=$2 AND status='PENDING' ORDER BY id FOR UPDATE`, actor.OrganizationID, draftID); err != nil {
-		return err
-	}
-	rows, err := tx.CrossAccountQuote.Query().Where(crossaccountquote.OrganizationID(actor.OrganizationID), crossaccountquote.RootDraftID(draftID), crossaccountquote.StatusEQ(crossaccountquote.StatusPENDING)).All(ctx)
-	if err != nil {
-		return err
-	}
-	for _, q := range rows {
-		if _, err := tx.ContentDraft.Create().SetID(cuid.New()).SetOrganizationID(actor.OrganizationID).SetSocialSetID(q.QuoteSocialSetID).SetTitle("Saved quote").SetPrimaryPlatform(draftPlatformChannels[q.Platform]).SetBody([]any{map[string]any{"type": "p", "children": []any{map[string]any{"text": q.Caption}}}}).SetPlainText(q.Caption).SetAssetIds([]string{}).SetChannelConnectionIds([]string{q.QuoteChannelConnectionID}).SetNillableCreatedByUserID(q.ConfirmedByUserID).SetNillableUpdatedByUserID(q.ConfirmedByUserID).SetCreatedAt(time.Now()).Save(ctx); err != nil {
-			return err
+	query := tx.CrossAccountQuote.Query().Where(crossaccountquote.OrganizationID(actor.OrganizationID), crossaccountquote.RootDraftID(draftID))
+	checked := false
+	return publishing.ForEachPendingQuoteBatch(ctx, query, func(rows []*ent.CrossAccountQuote) error {
+		if !checked {
+			// A scheduled post prevents deletion, even after cancellation.
+			inUse, err := tx.ScheduledPost.Query().Where(scheduledpost.OrganizationID(actor.OrganizationID), scheduledpost.ContentDraftID(draftID)).Exist(ctx)
+			if err != nil {
+				return err
+			}
+			if inUse {
+				return conflict("This draft has scheduled posts. Archive it instead.")
+			}
+			checked = true
 		}
-	}
-	return nil
+		drafts := make([]*ent.ContentDraftCreate, 0, len(rows))
+		for _, q := range rows {
+			drafts = append(drafts, tx.ContentDraft.Create().
+				SetID(cuid.New()).SetOrganizationID(actor.OrganizationID).SetSocialSetID(q.QuoteSocialSetID).
+				SetTitle("Saved quote").SetPrimaryPlatform(draftPlatformChannels[q.Platform]).
+				SetBody([]any{map[string]any{"type": "p", "children": []any{map[string]any{"text": q.Caption}}}}).
+				SetPlainText(q.Caption).SetAssetIds([]string{}).SetChannelConnectionIds([]string{q.QuoteChannelConnectionID}).
+				SetNillableCreatedByUserID(q.ConfirmedByUserID).SetNillableUpdatedByUserID(q.ConfirmedByUserID))
+		}
+		return tx.ContentDraft.CreateBulk(drafts...).Exec(ctx)
+	})
 }
 
 // bindDraftQuotes runs in the transaction that writes the immutable post.
@@ -468,16 +478,9 @@ func calendarQuote(q *ent.CrossAccountQuote) CalendarQuote {
 	return CalendarQuote{Platform: q.Platform, SocialSetID: q.QuoteSocialSetID, DelayMinutes: q.DelayMinutes}
 }
 
-func (c *Configuration) attachPlannedQuotes(ctx context.Context, actor Actor, items []ContentDraftRecord, setID string) error {
+func (c *Configuration) attachPlannedQuotes(ctx context.Context, actor Actor, items []ContentDraftRecord, visible []string) error {
 	if len(items) == 0 {
 		return nil
-	}
-	visible, err := c.visibleSocialSetIDs(ctx, actor)
-	if err != nil {
-		return err
-	}
-	if setID != "" {
-		visible = []string{setID}
 	}
 	byID := make(map[string]*ContentDraftRecord, len(items))
 	ids := make([]string, len(items))

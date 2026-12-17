@@ -616,7 +616,11 @@ func (c *Configuration) draftVisibilityPredicate(ctx context.Context, actor Acto
 	if err != nil {
 		return nil, err
 	}
-	return contentdraft.Or(contentdraft.SocialSetIDIsNil(), contentdraft.SocialSetIDIn(ids...)), nil
+	return draftsVisibleIn(ids), nil
+}
+
+func draftsVisibleIn(ids []string) predicate.ContentDraft {
+	return contentdraft.Or(contentdraft.SocialSetIDIsNil(), contentdraft.SocialSetIDIn(ids...))
 }
 
 // draftDefaults resolves a new draft's set and the defaults it copies: its

@@ -640,6 +640,16 @@
       "goldenPaths": ["GP-09"],
       "invariants": ["INV-01", "INV-15"],
       "regressionTests": ["server/platformmigrations/typefully_upgrade_test.go"]
+    },
+    {
+      "id": "REG-50",
+      "title": "All confirmed quotes survive large batches and draft removal",
+      "discoveredDate": "2026-12-17",
+      "rootCause": "Unbounded Ent reads returned only the first 500 links. A single bulk insert could exceed the PostgreSQL parameter limit and saving detached captions issued one insert per quote.",
+      "systemicFix": "Lock links using an ordered cursor and bounded bulk writes in the source transaction. Reject a referenced draft before duplicating any captions.",
+      "goldenPaths": ["GP-07", "GP-09"],
+      "invariants": ["INV-01", "INV-07"],
+      "regressionTests": ["server/internal/product/content_draft_publish_integration_test.go"]
     }
   ]
 }
