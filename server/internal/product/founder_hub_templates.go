@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"time"
 
+	entsql "entgo.io/ent/dialect/sql"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent"
 	template "github.com/PlaybookMediaLLC/screenshot-studio/services/ent/platformfounderhubtemplate"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/user"
@@ -166,6 +167,11 @@ func (c *Configuration) UpdateFounderHubTemplate(ctx context.Context, actor Acto
 		if err != nil && !ent.IsNotFound(err) {
 			return err
 		}
+		var (
+			pinChanged bool
+			nextPin    bool
+			nextOrder  int
+		)
 		if row == nil {
 			if *input.BaseVersion != 0 {
 				return publishing.ErrConflict
@@ -173,33 +179,65 @@ func (c *Configuration) UpdateFounderHubTemplate(ctx context.Context, actor Acto
 			if input.Content == nil || input.Deleted {
 				return ErrInvalidInput
 			}
-			count, err := db.PlatformFounderHubTemplate.Query().Where(template.UserID(actor.UserID), template.DeletedAtIsNil()).Count(ctx)
-			if err != nil {
+			var count, retained int
+			if err := db.PlatformQuery(ctx, `SELECT
+				COUNT(*) FILTER (WHERE "deletedAt" IS NULL),
+				COUNT(*)
+				FROM platform_founder_hub_template
+				WHERE "userId" = $1`,
+				[]any{actor.UserID},
+				func(r entsql.ColumnScanner) error {
+					return r.Scan(&count, &retained)
+				}); err != nil {
 				return err
 			}
 			if count >= 1000 {
 				return publishing.ErrConflict
 			}
 			// shortcut: retain 10,000 identities; add acknowledged tombstone compaction before raising this bound.
-			retained, err := db.PlatformFounderHubTemplate.Query().Where(template.UserID(actor.UserID)).Count(ctx)
-			if err != nil {
-				return err
-			}
 			if retained >= 10000 {
 				return publishing.ErrConflict
 			}
+			if input.Pinned != nil && *input.Pinned {
+				pinChanged = true
+				nextPin = true
+			}
+		} else {
+			if row.Version != *input.BaseVersion || row.DeletedAt != nil {
+				return publishing.ErrConflict
+			}
+			if input.Pinned != nil && *input.Pinned != row.Pinned {
+				pinChanged = true
+				nextPin = *input.Pinned
+			}
+		}
+		if pinChanged && nextPin {
+			var maxOrder *int
+			if err := db.PlatformQuery(ctx,
+				`SELECT MAX("pinOrder") FROM platform_founder_hub_template WHERE "userId" = $1 AND pinned = true AND "deletedAt" IS NULL`,
+				[]any{actor.UserID},
+				func(r entsql.ColumnScanner) error {
+					return r.Scan(&maxOrder)
+				}); err != nil {
+				return err
+			}
+			if maxOrder != nil && *maxOrder >= 0 {
+				nextOrder = *maxOrder + 1
+			}
+		}
+		if row == nil {
 			create := db.PlatformFounderHubTemplate.Create().SetID(cuid.New()).SetUserID(actor.UserID).SetTemplateID(id).SetContent(*input.Content)
 			if input.ImportedUpdatedAt != nil {
 				create.SetUpdatedAt(*input.ImportedUpdatedAt)
+			}
+			if pinChanged && nextPin {
+				create.SetPinned(true).SetPinOrder(nextOrder)
 			}
 			row, err = create.Save(ctx)
 			if err != nil {
 				return err
 			}
 		} else {
-			if row.Version != *input.BaseVersion || row.DeletedAt != nil {
-				return publishing.ErrConflict
-			}
 			update := db.PlatformFounderHubTemplate.UpdateOneID(row.ID).AddVersion(1).SetSeeded(false)
 			if input.ImportedUpdatedAt != nil && row.Seeded {
 				update.SetUpdatedAt(*input.ImportedUpdatedAt)
@@ -216,25 +254,11 @@ func (c *Configuration) UpdateFounderHubTemplate(ctx context.Context, actor Acto
 					Title: row.Content.Title, Icon: row.Content.Icon, Targets: []string{}, Sections: []founderhub.TemplateSection{},
 				})
 			}
-			row, err = update.Save(ctx)
-			if err != nil {
-				return err
-			}
-		}
-		if input.Pinned != nil && *input.Pinned != row.Pinned {
-			update := db.PlatformFounderHubTemplate.UpdateOneID(row.ID).SetPinned(*input.Pinned).ClearPinOrder()
-			if *input.Pinned {
-				favorites, err := db.PlatformFounderHubTemplate.Query().Where(template.UserID(actor.UserID), template.Pinned(true), template.DeletedAtIsNil()).All(ctx)
-				if err != nil {
-					return err
+			if pinChanged {
+				update.SetPinned(nextPin).ClearPinOrder()
+				if nextPin {
+					update.SetPinOrder(nextOrder)
 				}
-				order := 0
-				for _, item := range favorites {
-					if item.PinOrder != nil && *item.PinOrder >= order {
-						order = *item.PinOrder + 1
-					}
-				}
-				update.SetPinOrder(order)
 			}
 			row, err = update.Save(ctx)
 			if err != nil {

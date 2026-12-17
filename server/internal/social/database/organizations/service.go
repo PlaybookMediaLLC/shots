@@ -189,14 +189,12 @@ func (s *Service) AddTeamMemberByEmail(ctx context.Context, org *ent.Organizatio
 	}
 	u := users[0]
 
-	userOrgs, err := s.repo.GetOrgsByUserID(ctx, u.ID)
+	alreadyMember, err := s.repo.IsUserInOrg(ctx, org.ID, u.ID)
 	if err != nil {
 		return nil, err
 	}
-	for _, current := range userOrgs {
-		if current.ID == org.ID {
-			return nil, httpx.HTTPException("User is already a member of this organization", 400)
-		}
+	if alreadyMember {
+		return nil, httpx.HTTPException("User is already a member of this organization", 400)
 	}
 
 	role := ""
@@ -226,28 +224,21 @@ func roleLevel(role userorganization.Role) int {
 // DeleteTeamMember removes userID from org. org.Edges.Users[0] is the
 // caller's membership. The plain errors become 500s, like the TS `Error`s.
 func (s *Service) DeleteTeamMember(ctx context.Context, org *ent.Organization, userID string) (*ent.UserOrganization, error) {
-	userOrgs, err := s.repo.GetOrgsByUserID(ctx, userID)
+	member, err := s.repo.GetUserOrgMember(ctx, org.ID, userID)
 	if err != nil {
 		return nil, err
 	}
-	var target *ent.Organization
-	for _, o := range userOrgs {
-		if o.ID == org.ID {
-			target = o
-			break
-		}
-	}
-	if target == nil {
+	if member == nil {
 		return nil, errors.New("User is not part of this organization")
 	}
 
 	myLevel := roleLevel(org.Edges.Users[0].Role)
-	userLevel := roleLevel(target.Edges.Users[0].Role)
+	userLevel := roleLevel(member.Role)
 	if myLevel < userLevel {
 		return nil, errors.New("You do not have permission to delete this user")
 	}
 
-	return s.repo.DeleteTeamMember(ctx, org.ID, userID)
+	return s.repo.deleteTeamMemberRecord(ctx, member)
 }
 
 func (s *Service) DisableOrEnableNonSuperAdminUsers(ctx context.Context, orgID string, disable bool) (int, error) {

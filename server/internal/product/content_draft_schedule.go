@@ -1034,28 +1034,39 @@ func replayDraftSchedule(ctx context.Context, tx *ent.Tx, draft *ent.ContentDraf
 func cancelLiveDraftPosts(ctx context.Context, tx *ent.Tx, actor Actor, draftID, reason string) ([]string, error) {
 	live, err := tx.ScheduledPost.Query().Where(scheduledpost.ContentDraftID(draftID), scheduledpost.OrganizationID(actor.OrganizationID), scheduledpost.StatusIn(
 		scheduledpost.StatusDRAFT, scheduledpost.StatusSCHEDULED, scheduledpost.StatusPROCESSING,
-		scheduledpost.StatusUNKNOWN_DELIVERY)).All(ctx)
+		scheduledpost.StatusUNKNOWN_DELIVERY)).
+		Select(scheduledpost.FieldID, scheduledpost.FieldStatus, scheduledpost.FieldPublishGroupID).All(ctx)
 	if err != nil {
 		return nil, err
 	}
 	cancelled := make([]string, 0, len(live))
-	groupSamplePost := map[string]string{}
+	if len(live) == 0 {
+		return cancelled, nil
+	}
+	liveIDs := make([]string, 0, len(live))
 	for _, post := range live {
 		if post.Status == scheduledpost.StatusPROCESSING || post.Status == scheduledpost.StatusUNKNOWN_DELIVERY {
 			return nil, conflict("A post from this draft is publishing or may already be live. Check the channel before changing its schedule or review.")
 		}
-		update := tx.ScheduledPost.Update().Where(scheduledpost.ID(post.ID), scheduledpost.OrganizationID(actor.OrganizationID), scheduledpost.StatusIn(
-			scheduledpost.StatusDRAFT, scheduledpost.StatusSCHEDULED)).SetStatus(scheduledpost.StatusCANCELLED)
-		if reason == publishing.FailureChangesRequested {
-			update.SetFailureCode(reason)
-		}
-		count, err := update.Save(ctx)
-		if err != nil {
-			return nil, err
-		}
-		if count != 1 {
-			return nil, publishing.ErrConflict
-		}
+		liveIDs = append(liveIDs, post.ID)
+	}
+	update := tx.ScheduledPost.Update().Where(
+		scheduledpost.IDIn(liveIDs...),
+		scheduledpost.OrganizationID(actor.OrganizationID),
+		scheduledpost.StatusIn(scheduledpost.StatusDRAFT, scheduledpost.StatusSCHEDULED),
+	).SetStatus(scheduledpost.StatusCANCELLED)
+	if reason == publishing.FailureChangesRequested {
+		update.SetFailureCode(reason)
+	}
+	count, err := update.Save(ctx)
+	if err != nil {
+		return nil, err
+	}
+	if count != len(live) {
+		return nil, publishing.ErrConflict
+	}
+	groupSamplePost := map[string]string{}
+	for _, post := range live {
 		if err := recordProductActivity(ctx, tx, actor, "post.cancelled", "post.cancelled", "scheduled_post", post.ID,
 			map[string]any{"contentDraftId": draftID, "reason": reason}); err != nil {
 			return nil, err
@@ -1086,7 +1097,8 @@ func cancelLiveDraftPosts(ctx context.Context, tx *ent.Tx, actor Actor, draftID,
 func liveDraftChannels(ctx context.Context, tx *ent.Tx, draftID string, targets []ContentDraftScheduleTarget) ([]string, error) {
 	live, err := tx.ScheduledPost.Query().Where(scheduledpost.ContentDraftID(draftID), scheduledpost.StatusIn(
 		scheduledpost.StatusDRAFT, scheduledpost.StatusSCHEDULED, scheduledpost.StatusPROCESSING,
-		scheduledpost.StatusUNKNOWN_DELIVERY, scheduledpost.StatusPUBLISHED, scheduledpost.StatusSENT_TO_APP)).All(ctx)
+		scheduledpost.StatusUNKNOWN_DELIVERY, scheduledpost.StatusPUBLISHED, scheduledpost.StatusSENT_TO_APP)).
+		Select(scheduledpost.FieldChannelConnectionID, scheduledpost.FieldStatus).All(ctx)
 	if err != nil {
 		return nil, err
 	}

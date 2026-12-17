@@ -11,7 +11,7 @@ import (
 
 // IntegrationService is the part of integration.Service subscriptions use.
 type IntegrationService interface {
-	GetIntegrationsList(ctx context.Context, org string) ([]*ent.Integration, error)
+	CountIntegrations(ctx context.Context, org string) (total, enabled int, err error)
 	DisableIntegrations(ctx context.Context, org string, totalChannels int) error
 	EnableAllIntegrations(ctx context.Context, org string) (int, error)
 	ChangeActiveCron(ctx context.Context, orgID string) (bool, error)
@@ -148,15 +148,9 @@ func (s *Service) applyPlan(ctx context.Context, orgID string, current *ent.Subs
 	}
 	from, to := Pricing[fromTier], Pricing[billing]
 
-	allChannels, err := s.integrations.GetIntegrationsList(ctx, orgID)
+	totalCount, enabled, err := s.integrations.CountIntegrations(ctx, orgID)
 	if err != nil {
 		return err
-	}
-	enabled := 0
-	for _, channel := range allChannels {
-		if !channel.Disabled {
-			enabled++
-		}
 	}
 
 	if enabled > totalChannels {
@@ -169,7 +163,7 @@ func (s *Service) applyPlan(ctx context.Context, orgID string, current *ent.Subs
 	// can hold all of them and the limit grew, enable everything back (partial
 	// enabling or same-plan updates would risk enabling channels the user
 	// disabled on purpose)
-	if billing != "FREE" && enabled < len(allChannels) && len(allChannels) <= totalChannels && totalChannels > currentChannels {
+	if billing != "FREE" && enabled < totalCount && totalCount <= totalChannels && totalChannels > currentChannels {
 		if _, err := s.integrations.EnableAllIntegrations(ctx, orgID); err != nil {
 			slog.Error("Error enabling channels after subscription change:", "error", err)
 		}

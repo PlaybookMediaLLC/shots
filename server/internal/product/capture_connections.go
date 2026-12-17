@@ -880,7 +880,7 @@ func resumeBlockedAutomationRuns(ctx context.Context, tx *ent.Tx, org string, so
 		return nil
 	}
 	cutoff := time.Now().UTC().Add(-captureAuthDeadline)
-	blocked, err := tx.ReleaseAutomationRun.Query().Where(
+	blockedIDs, err := tx.ReleaseAutomationRun.Query().Where(
 		releaseautomationrun.OrganizationID(org),
 		releaseautomationrun.StatusEQ("needs_attention"),
 		releaseautomationrun.FailureCodeEQ("needs_auth"),
@@ -894,23 +894,47 @@ func resumeBlockedAutomationRuns(ctx context.Context, tx *ent.Tx, org string, so
 			))
 			s.Where(sql.In(s.C(releaseautomationrun.FieldEventID), matching))
 		},
-	).Order(ent.Desc(releaseautomationrun.FieldCreatedAt)).Limit(25).All(ctx)
-	if err != nil {
+	).Order(ent.Desc(releaseautomationrun.FieldCreatedAt)).Limit(25).IDs(ctx)
+	if err != nil || len(blockedIDs) == 0 {
 		return err
 	}
-	for _, run := range blocked {
-		n, err := tx.ReleaseAutomationRun.Update().Where(releaseautomationrun.ID(run.ID), releaseautomationrun.OrganizationID(org), releaseautomationrun.StatusEQ("needs_attention"), releaseautomationrun.CancelRequested(false), releaseautomationrun.RecoveryAttempt(run.RecoveryAttempt)).
-			SetStatus("queued").ClearCompletedAt().SetFailureCode("").AddRecoveryAttempt(1).Save(ctx)
-		if err != nil {
-			return err
-		}
-		if n == 1 {
-			if err := automationOutbox(ctx, tx, org, run.ID, EventReleaseAutomationDispatch, run.RecoveryAttempt+1); err != nil {
+	type resumedRun struct {
+		id      string
+		attempt int
+	}
+	resumed := make([]resumedRun, 0, len(blockedIDs))
+	now := time.Now().UTC()
+	if err := tx.Client().PlatformQuery(ctx,
+		`UPDATE release_automation_run
+		 SET status = 'queued', "completedAt" = NULL, "failureCode" = '', "recoveryAttempt" = "recoveryAttempt" + 1, "updatedAt" = $1
+		 WHERE id = ANY($2::text[]) AND "organizationId" = $3 AND status = 'needs_attention' AND "cancelRequested" = false
+		 RETURNING id, "recoveryAttempt"`,
+		[]any{now, blockedIDs, org},
+		func(row sql.ColumnScanner) error {
+			var r resumedRun
+			if err := row.Scan(&r.id, &r.attempt); err != nil {
 				return err
 			}
-		}
+			resumed = append(resumed, r)
+			return nil
+		}); err != nil {
+		return err
 	}
-	return nil
+	if len(resumed) == 0 {
+		return nil
+	}
+	outboxBuilders := make([]*ent.OutboxEventCreate, 0, len(resumed))
+	for _, r := range resumed {
+		outboxBuilders = append(outboxBuilders, tx.OutboxEvent.Create().
+			SetID(cuid.New()).
+			SetOrganizationID(org).
+			SetType(EventReleaseAutomationDispatch).
+			SetAggregateType("release_automation_run").
+			SetAggregateID(r.id).
+			SetPayload(map[string]any{"runId": r.id, "recoveryAttempt": r.attempt}).
+			SetIdempotencyKey(fmt.Sprintf("%s:%s:%d", EventReleaseAutomationDispatch, r.id, r.attempt)))
+	}
+	return tx.OutboxEvent.CreateBulk(outboxBuilders...).Exec(ctx)
 }
 
 func validateBootstrapConfig(rawURL, rawSecret *string, hosts []string) (*string, string, error) {
@@ -1506,7 +1530,7 @@ func (c *Configuration) ListCaptureRecipes(ctx context.Context, actor Actor) ([]
 	if err := c.AuthorizeRead(ctx, actor); err != nil {
 		return nil, err
 	}
-	rows, err := c.client.CaptureRecipe.Query().Where(capturerecipe.OrganizationID(actor.OrganizationID), capturerecipe.AppConnectionIDNotNil()).Order(ent.Asc(capturerecipe.FieldName), ent.Desc(capturerecipe.FieldVersion)).All(ctx)
+	rows, err := c.client.CaptureRecipe.Query().Where(capturerecipe.OrganizationID(actor.OrganizationID), capturerecipe.AppConnectionIDNotNil()).Order(ent.Asc(capturerecipe.FieldName), ent.Desc(capturerecipe.FieldVersion)).Limit(200).All(ctx)
 	if err != nil {
 		return nil, err
 	}

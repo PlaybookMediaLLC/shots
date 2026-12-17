@@ -282,28 +282,23 @@ func loadKitReadiness(ctx context.Context, client *ent.Client, actor Actor, root
 			evidenceIDs = append(evidenceIDs, e.ID)
 		}
 	}
-	clearanceIDs := []string{}
+	var clearances []*ent.EvidenceClearance
 	if uniqueEvidenceIDs := sortedUnique(evidenceIDs); len(uniqueEvidenceIDs) > 0 {
-		clearanceIDs, err = client.EvidenceClearance.Query().
+		clearances, err = client.EvidenceClearance.Query().
 			Where(evidenceclearance.OrganizationID(actor.OrganizationID)).
 			Order(
 				ent.Asc(evidenceclearance.FieldEvidenceVersionID),
 				ent.Desc(evidenceclearance.FieldCreatedAt),
 				ent.Desc(evidenceclearance.FieldID),
 			).
-			Select(evidenceclearance.FieldID).
 			Modify(
 				modifiers.WhereTextArrayAny(evidenceclearance.FieldEvidenceVersionID, uniqueEvidenceIDs),
 				modifiers.DistinctOn(evidenceclearance.FieldEvidenceVersionID),
 			).
-			Strings(ctx)
+			All(ctx)
 		if err != nil {
 			return fail(err)
 		}
-	}
-	clearances, err := client.EvidenceClearance.Query().Where(evidenceclearance.OrganizationID(actor.OrganizationID), evidenceclearance.IDIn(clearanceIDs...)).All(ctx)
-	if err != nil {
-		return fail(err)
 	}
 	clearanceByID := map[string]*ent.EvidenceClearance{}
 	for _, clearance := range clearances {

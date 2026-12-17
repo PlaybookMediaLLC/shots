@@ -359,20 +359,17 @@ func (c *Configuration) UpdateRelease(ctx context.Context, actor Actor, id strin
 		if err := requireCanonicalRelease(ctx, tx.Client(), actor.OrganizationID, id); err != nil {
 			return err
 		}
-		if _, err := tx.Release.Query().
+		current, err := tx.Release.Query().
 			Where(release.OrganizationID(actor.OrganizationID), release.ID(id)).
 			ForUpdate().
-			IDs(ctx); err != nil {
-			return err
-		}
-		if err := mutableReleaseCampaigns(ctx, tx, actor, id); err != nil {
-			return err
-		}
-		current, err := tx.Release.Query().Where(release.ID(id), release.OrganizationID(actor.OrganizationID)).Only(ctx)
+			Only(ctx)
 		if ent.IsNotFound(err) {
 			return publishing.ErrNotFound
 		}
 		if err != nil {
+			return err
+		}
+		if err := mutableReleaseCampaigns(ctx, tx, actor, id); err != nil {
 			return err
 		}
 		if current.Status == release.StatusARCHIVED || current.Status == release.StatusCANCELLED {

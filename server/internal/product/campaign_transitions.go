@@ -225,13 +225,6 @@ func (c *Configuration) TransitionCampaignPosts(ctx context.Context, actor Actor
 			return &CampaignPostTransition{PostIDs: ids, Status: string(to)}, nil
 		}
 	}
-	owned, err := tx.Campaign.Query().Where(campaign.ID(campaignID), campaign.OrganizationID(actor.OrganizationID)).Exist(ctx)
-	if err != nil {
-		return nil, err
-	}
-	if !owned {
-		return nil, publishing.ErrNotFound
-	}
 	query := tx.CampaignPost.Query().Where(campaignpost.CampaignID(campaignID),
 		campaignpost.OrganizationID(actor.OrganizationID), campaignpost.StatusIn(from...))
 	if input.PostIDs != nil {

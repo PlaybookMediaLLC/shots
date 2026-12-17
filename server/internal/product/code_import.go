@@ -9,6 +9,8 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	entsql "entgo.io/ent/dialect/sql"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/githubinstallation"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/workspacegithubinstallation"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/githubapp"
@@ -137,20 +139,29 @@ func parseCodeLink(raw string) (codeLink, error) {
 // codeInstallation finds the workspace's active GitHub installation for an
 // account, or 0 to read anonymously.
 func (c *Configuration) codeInstallation(ctx context.Context, organizationID, owner string) (int64, error) {
-	links, err := c.client.WorkspaceGitHubInstallation.Query().Where(workspacegithubinstallation.OrganizationID(organizationID)).All(ctx)
+	row, err := c.client.GitHubInstallation.Query().
+		Where(
+			githubinstallation.StatusEQ(githubinstallation.StatusACTIVE),
+			githubinstallation.AccountLoginEqualFold(owner),
+			func(s *entsql.Selector) {
+				links := entsql.Table(workspacegithubinstallation.Table)
+				s.Where(entsql.In(
+					s.C(githubinstallation.FieldID),
+					entsql.Select(links.C(workspacegithubinstallation.FieldGithubInstallationID)).
+						From(links).
+						Where(entsql.EQ(links.C(workspacegithubinstallation.FieldOrganizationID), organizationID)),
+				))
+			},
+		).
+		Select(githubinstallation.FieldInstallationID).
+		First(ctx)
+	if ent.IsNotFound(err) {
+		return 0, nil
+	}
 	if err != nil {
 		return 0, err
 	}
-	for _, link := range links {
-		row, err := c.client.GitHubInstallation.Get(ctx, link.GithubInstallationID)
-		if err != nil {
-			return 0, err
-		}
-		if row.Status == githubinstallation.StatusACTIVE && strings.EqualFold(row.AccountLogin, owner) {
-			return row.InstallationID, nil
-		}
-	}
-	return 0, nil
+	return row.InstallationID, nil
 }
 
 // codeImportError turns a GitHub refusal into what the member can act on.

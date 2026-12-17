@@ -74,7 +74,14 @@ func batch(ctx context.Context, client *ent.Client, after string) (string, int, 
 	if err != nil {
 		return "", 0, errBackfill
 	}
-	updated, last := 0, ""
+	last := ""
+	ids := make([]string, 0, len(records))
+	tokens := make([]string, 0, len(records))
+	refreshVals := make([]string, 0, len(records))
+	refreshValid := make([]bool, 0, len(records))
+	detailVals := make([]string, 0, len(records))
+	detailValid := make([]bool, 0, len(records))
+
 	for _, record := range records {
 		last = record.id
 		token, err := upgrade(record.token, "integration.token")
@@ -103,15 +110,37 @@ func batch(ctx context.Context, client *ent.Client, after string) (string, int, 
 		if token == record.token && refresh == record.refresh && details == record.details {
 			continue
 		}
-		if _, err := tx.Client().ExecContext(ctx, `UPDATE "Integration" SET token=$1,"refreshToken"=$2,"customInstanceDetails"=$3 WHERE id=$4`, token, refresh, details, record.id); err != nil {
+		ids = append(ids, record.id)
+		tokens = append(tokens, token)
+		refreshVals = append(refreshVals, refresh.String)
+		refreshValid = append(refreshValid, refresh.Valid)
+		detailVals = append(detailVals, details.String)
+		detailValid = append(detailValid, details.Valid)
+	}
+	if len(ids) > 0 {
+		if _, err := tx.Client().ExecContext(ctx, `
+			UPDATE "Integration" AS i
+			SET
+				token = v.token,
+				"refreshToken" = CASE WHEN v.refresh_valid THEN v.refresh ELSE NULL END,
+				"customInstanceDetails" = CASE WHEN v.details_valid THEN v.details ELSE NULL END
+			FROM unnest(
+				$1::text[],
+				$2::text[],
+				$3::text[],
+				$4::boolean[],
+				$5::text[],
+				$6::boolean[]
+			) AS v(id, token, refresh, refresh_valid, details, details_valid)
+			WHERE i.id = v.id
+		`, ids, tokens, refreshVals, refreshValid, detailVals, detailValid); err != nil {
 			return "", 0, errBackfill
 		}
-		updated++
 	}
 	if err := tx.Commit(); err != nil {
 		return "", 0, errBackfill
 	}
-	return last, updated, nil
+	return last, len(ids), nil
 }
 
 func upgrade(value, purpose string) (string, error) {

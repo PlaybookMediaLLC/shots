@@ -55,13 +55,29 @@ func (c *Configuration) LoadReleaseAutomation(ctx context.Context, org, id strin
 	for field, value := range event.Enrichment {
 		input.Event.Fields[field] = value
 	}
+	wantVersionIDs := make([]string, 0, len(event.VersionIds))
 	for _, versionID := range event.VersionIds {
 		if run.VersionID != nil && *run.VersionID != versionID {
 			continue
 		}
-		version, err := c.client.ReleaseAutomationVersion.Query().Where(releaseautomationversion.ID(versionID), releaseautomationversion.OrganizationID(org)).Only(ctx)
+		wantVersionIDs = append(wantVersionIDs, versionID)
+	}
+	versionsByID := make(map[string]*ent.ReleaseAutomationVersion, len(wantVersionIDs))
+	if len(wantVersionIDs) > 0 {
+		versions, err := c.client.ReleaseAutomationVersion.Query().
+			Where(releaseautomationversion.OrganizationID(org), releaseautomationversion.IDIn(sortedUnique(wantVersionIDs)...)).
+			All(ctx)
 		if err != nil {
 			return nil, err
+		}
+		for _, v := range versions {
+			versionsByID[v.ID] = v
+		}
+	}
+	for _, versionID := range wantVersionIDs {
+		version := versionsByID[versionID]
+		if version == nil {
+			return nil, &ent.NotFoundError{}
 		}
 		if len(automation.Validate(version.Graph)) > 0 || automation.ContentHash(version.Graph) != version.ContentHash {
 			return nil, ErrInvalidInput

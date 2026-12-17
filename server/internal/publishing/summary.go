@@ -47,9 +47,14 @@ func emitPublishGroupSummary(ctx context.Context, tx *ent.Tx, organizationID, po
 		}
 		return err
 	}
-	if post.PublishGroupID == nil || *post.PublishGroupID == "" {
+	return emitPublishGroupSummaryForPost(ctx, tx, post)
+}
+
+func emitPublishGroupSummaryForPost(ctx context.Context, tx *ent.Tx, post *ent.ScheduledPost) error {
+	if post == nil || post.PublishGroupID == nil || *post.PublishGroupID == "" {
 		return nil
 	}
+	organizationID := post.OrganizationID
 	groupID := *post.PublishGroupID
 	// 64-bit transaction-scoped advisory lock serializes concurrent sibling settlements.
 	if _, err := tx.PlatformExec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended('publish-summary:' || $1, 0))`, groupID); err != nil {

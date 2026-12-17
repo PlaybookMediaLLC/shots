@@ -455,14 +455,19 @@ func (c *Configuration) CopyContentDraftToSet(ctx context.Context, actor Actor, 
 	dropped := []string{}
 	if len(source.TagIds) > 0 {
 		sourceTags, err := tx.ContentDraftTag.Query().Where(contentdrafttag.IDIn(source.TagIds...),
-			contentdrafttag.OrganizationID(actor.OrganizationID)).All(ctx)
+			contentdrafttag.OrganizationID(actor.OrganizationID)).
+			Select(contentdrafttag.FieldID, contentdrafttag.FieldName).All(ctx)
 		if err != nil {
 			return nil, err
 		}
-		targetTags, err := tx.ContentDraftTag.Query().Where(contentdrafttag.SocialSetID(set.ID),
-			contentdrafttag.OrganizationID(actor.OrganizationID)).All(ctx)
-		if err != nil {
-			return nil, err
+		var targetTags []*ent.ContentDraftTag
+		if input.TagMode == "match" {
+			targetTags, err = tx.ContentDraftTag.Query().Where(contentdrafttag.SocialSetID(set.ID),
+				contentdrafttag.OrganizationID(actor.OrganizationID)).
+				Select(contentdrafttag.FieldID, contentdrafttag.FieldName).All(ctx)
+			if err != nil {
+				return nil, err
+			}
 		}
 		for _, tag := range sourceTags {
 			matched := false
@@ -630,7 +635,7 @@ func (c *Configuration) ListContentDraftActivity(ctx context.Context, actor Acto
 	if err := c.authorizeContentDrafts(ctx, actor, false); err != nil {
 		return nil, err
 	}
-	if _, err := c.loadDraft(ctx, actor, draftID); err != nil {
+	if _, err := visibleContentDraftMeta(ctx, c.client, actor, draftID); err != nil {
 		return nil, err
 	}
 	postIDs, err := c.client.ScheduledPost.Query().Where(scheduledpost.ContentDraftID(draftID),
@@ -687,13 +692,16 @@ func (c *Configuration) ListContentDraftActivity(ctx context.Context, actor Acto
 	for id := range people {
 		ids = append(ids, id)
 	}
-	users, err := c.client.User.Query().Where(user.IDIn(ids...)).All(ctx)
-	if err != nil {
-		return nil, err
-	}
-	for _, person := range users {
-		name := person.Name
-		people[person.ID] = &name
+	if len(ids) > 0 {
+		users, err := c.client.User.Query().Where(user.IDIn(ids...)).
+			Select(user.FieldID, user.FieldName).All(ctx)
+		if err != nil {
+			return nil, err
+		}
+		for _, person := range users {
+			name := person.Name
+			people[person.ID] = &name
+		}
 	}
 	items := make([]ContentDraftActivity, 0, len(rows))
 	for _, row := range rows {

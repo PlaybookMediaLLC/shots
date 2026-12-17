@@ -131,29 +131,33 @@ func drainRetryDelay(attempts int) int {
 
 func (s *Store) deliverDrainOne(ctx context.Context, id string) (delivered bool, sendFailed bool, err error) {
 	var attempts int
-	err = s.DB.QueryRowContext(ctx, `UPDATE audit_drain_delivery SET status='PROCESSING',"attemptCount"="attemptCount"+1,"updatedAt"=now() WHERE id=$1 AND status='PENDING' AND "attemptCount"<8 RETURNING "attemptCount"`, id).Scan(&attempts)
+	var endpoint, provider, encrypted, org, logID, action, actorType, entityType, outcome, requestID string
+	var actorDisplay, actorUser, entityID *string
+	var metadata json.RawMessage
+	var created time.Time
+	err = s.DB.QueryRowContext(ctx, `UPDATE audit_drain_delivery x
+		SET status='PROCESSING',"attemptCount"=x."attemptCount"+1,"updatedAt"=now()
+		FROM audit_drain d, audit_outbox o, audit_log a
+		WHERE x.id=$1 AND x.status='PENDING' AND x."attemptCount"<8
+			AND d.id=x."drainId" AND o.id=x."outboxId" AND a.id=o."auditLogId"
+			AND d.enabled AND d."organizationId"=a."organizationId"
+		RETURNING x."attemptCount",d.endpoint,d.provider,d."encryptedSigningSecret",a."organizationId",a.id,a.action,a."actorType",a."actorDisplay",a."actorUserId",a."entityType",a."entityId",a.outcome,a."requestId",a.metadata,a."createdAt"`, id).
+		Scan(&attempts, &endpoint, &provider, &encrypted, &org, &logID, &action, &actorType, &actorDisplay, &actorUser, &entityType, &entityID, &outcome, &requestID, &metadata, &created)
 	if errors.Is(err, sql.ErrNoRows) {
 		return false, false, nil
 	}
 	if err != nil {
 		return false, false, err
 	}
-	var endpoint, provider, encrypted, org, logID, action, actorType, entityType, outcome, requestID string
-	var actorDisplay, actorUser, entityID *string
-	var metadata json.RawMessage
-	var created time.Time
-	err = s.DB.QueryRowContext(ctx, `SELECT d.endpoint,d.provider,d."encryptedSigningSecret",a."organizationId",a.id,a.action,a."actorType",a."actorDisplay",a."actorUserId",a."entityType",a."entityId",a.outcome,a."requestId",a.metadata,a."createdAt" FROM audit_drain_delivery x JOIN audit_drain d ON d.id=x."drainId" JOIN audit_outbox o ON o.id=x."outboxId" JOIN audit_log a ON a.id=o."auditLogId" WHERE x.id=$1 AND d.enabled AND d."organizationId"=a."organizationId"`, id).Scan(&endpoint, &provider, &encrypted, &org, &logID, &action, &actorType, &actorDisplay, &actorUser, &entityType, &entityID, &outcome, &requestID, &metadata, &created)
 	status := 0
-	if err == nil {
-		if s.Drains == nil {
-			err = errors.New("audit drain sender is unavailable")
-		} else {
-			body, e := json.Marshal(map[string]any{"specversion": "1.0", "id": logID, "source": "screenshot-studio/organizations/" + org, "time": created.UTC().Format("2006-01-02T15:04:05.000Z"), "type": "com.screenshot-studio.audit." + action, "data": map[string]any{"action": action, "actor": map[string]any{"display": actorDisplay, "type": actorType, "userId": actorUser}, "entity": map[string]any{"id": entityID, "type": entityType}, "metadata": metadata, "outcome": outcome, "organizationId": org, "requestId": requestID}})
-			if e != nil {
-				return false, false, e
-			}
-			status, err = s.Drains.send(ctx, endpoint, provider, encrypted, body)
+	if s.Drains == nil {
+		err = errors.New("audit drain sender is unavailable")
+	} else {
+		body, e := json.Marshal(map[string]any{"specversion": "1.0", "id": logID, "source": "screenshot-studio/organizations/" + org, "time": created.UTC().Format("2006-01-02T15:04:05.000Z"), "type": "com.screenshot-studio.audit." + action, "data": map[string]any{"action": action, "actor": map[string]any{"display": actorDisplay, "type": actorType, "userId": actorUser}, "entity": map[string]any{"id": entityID, "type": entityType}, "metadata": metadata, "outcome": outcome, "organizationId": org, "requestId": requestID}})
+		if e != nil {
+			return false, false, e
 		}
+		status, err = s.Drains.send(ctx, endpoint, provider, encrypted, body)
 	}
 	if ctx.Err() != nil && err != nil {
 		return false, false, ctx.Err()

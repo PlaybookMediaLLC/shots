@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	entsql "entgo.io/ent/dialect/sql"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/channelconnection"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/organization"
@@ -134,16 +135,50 @@ func ChannelUsage(ctx context.Context, client *ent.Client, org string) (held int
 // RequireChannel allows an active account to renew without an additional slot.
 // Restoring a removed or revoked account consumes capacity again.
 func RequireChannel(ctx context.Context, client *ent.Client, org, external string) error {
-	known, err := client.ChannelConnection.Query().Where(channelconnection.OrganizationID(org),
-		channelconnection.Provider("social"), channelconnection.ExternalAccountID(external), channelconnection.StatusEQ(channelconnection.StatusACTIVE)).Exist(ctx)
-	if err != nil {
-		return err
-	}
-	held := 0
-	if !known {
-		held, err = client.ChannelConnection.Query().Where(channelconnection.OrganizationID(org), channelconnection.StatusEQ(channelconnection.StatusACTIVE)).Count(ctx)
+	var held int
+	if external == "" {
+		var err error
+		held, err = client.ChannelConnection.Query().
+			Where(
+				channelconnection.OrganizationID(org),
+				channelconnection.StatusEQ(channelconnection.StatusACTIVE),
+			).
+			Count(ctx)
 		if err != nil {
 			return err
+		}
+	} else {
+		var stats []struct {
+			Held  int  `sql:"held"`
+			Known bool `sql:"known"`
+		}
+		err := client.ChannelConnection.Query().
+			Where(
+				channelconnection.OrganizationID(org),
+				channelconnection.StatusEQ(channelconnection.StatusACTIVE),
+			).
+			Modify(func(s *entsql.Selector) {
+				s.SelectExpr(
+					entsql.Expr("COUNT(*) AS held"),
+					entsql.ExprFunc(func(b *entsql.Builder) {
+						b.WriteString("COALESCE(BOOL_OR(")
+						b.Ident(s.C(channelconnection.FieldProvider))
+						b.WriteString(" = ")
+						b.Arg("social")
+						b.WriteString(" AND ")
+						b.Ident(s.C(channelconnection.FieldExternalAccountID))
+						b.WriteString(" = ")
+						b.Arg(external)
+						b.WriteString("), false) AS known")
+					}),
+				)
+			}).
+			Scan(ctx, &stats)
+		if err != nil {
+			return err
+		}
+		if len(stats) > 0 && !stats[0].Known {
+			held = stats[0].Held
 		}
 	}
 	return RequireCapacity(ctx, client, org, Channels, held)

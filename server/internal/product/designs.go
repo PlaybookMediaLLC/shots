@@ -451,13 +451,18 @@ func (c *Configuration) ListCampaignDesigns(ctx context.Context, actor Actor, ca
 	if err != nil {
 		return nil, err
 	}
+	if len(rows) == 0 {
+		return []DesignRecord{}, nil
+	}
 	ids := make([]string, 0, len(rows))
 	for _, row := range rows {
 		ids = append(ids, row.ID)
 	}
 	variants, err := c.client.CreativeVariant.Query().Where(creativevariant.DesignIDIn(ids...),
 		creativevariant.OrganizationID(actor.OrganizationID), creativevariant.StatusEQ(creativevariant.StatusAPPROVED)).
-		Order(ent.Desc(creativevariant.FieldRevision)).All(ctx)
+		Order(ent.Desc(creativevariant.FieldRevision)).
+		Select(creativevariant.FieldID, creativevariant.FieldDesignID, creativevariant.FieldSourceAssetID, creativevariant.FieldRevision).
+		All(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -473,13 +478,16 @@ func (c *Configuration) ListCampaignDesigns(ctx context.Context, actor Actor, ca
 			renderedIDs = append(renderedIDs, *row.RenderedAssetID)
 		}
 	}
-	rendered, err := c.client.Asset.Query().Where(asset.IDIn(renderedIDs...), asset.OrganizationID(actor.OrganizationID)).All(ctx)
-	if err != nil {
-		return nil, err
-	}
-	renderedByID := make(map[string]*ent.Asset, len(rendered))
-	for _, media := range rendered {
-		renderedByID[media.ID] = media
+	renderedByID := make(map[string]*ent.Asset, len(renderedIDs))
+	if len(renderedIDs) > 0 {
+		rendered, err := c.client.Asset.Query().Where(asset.IDIn(renderedIDs...), asset.OrganizationID(actor.OrganizationID)).
+			Select(asset.FieldID, asset.FieldHeight, asset.FieldObjectKey, asset.FieldWidth).All(ctx)
+		if err != nil {
+			return nil, err
+		}
+		for _, media := range rendered {
+			renderedByID[media.ID] = media
+		}
 	}
 	items := make([]DesignRecord, 0, len(rows))
 	for _, row := range rows {
@@ -519,16 +527,26 @@ func (c *Configuration) approveCampaignVisual(ctx context.Context, actor Actor, 
 		return nil, err
 	}
 	defer tx.Rollback()
-	if err := mutableCampaign(ctx, tx, actor, campaignID); err != nil {
-		return nil, err
-	}
-	owner, err := tx.Campaign.Query().Where(campaign.ID(campaignID), campaign.OrganizationID(actor.OrganizationID)).Only(ctx)
+	owner, err := tx.Campaign.UpdateOneID(campaignID).
+		Where(campaign.OrganizationID(actor.OrganizationID), campaign.StatusNEQ(campaign.StatusARCHIVED)).
+		SetUpdatedAt(time.Now().UTC()).Save(ctx)
 	if ent.IsNotFound(err) {
-		return nil, publishing.ErrNotFound
+		exists, existErr := tx.Campaign.Query().Where(campaign.ID(campaignID), campaign.OrganizationID(actor.OrganizationID)).Exist(ctx)
+		if existErr != nil {
+			return nil, existErr
+		}
+		if !exists {
+			return nil, publishing.ErrNotFound
+		}
+		return nil, conflict("Restore this archived campaign before making changes.")
 	}
 	if err != nil {
 		return nil, err
 	}
+	var (
+		row    *ent.Design
+		render *ent.Asset
+	)
 	if assetID != "" {
 		link, err := tx.CampaignAsset.Query().Where(campaignasset.CampaignID(campaignID), campaignasset.AssetID(assetID),
 			campaignasset.OrganizationID(actor.OrganizationID), campaignasset.KindIn("product-shot", "code-visual")).Only(ctx)
@@ -538,7 +556,7 @@ func (c *Configuration) approveCampaignVisual(ctx context.Context, actor Actor, 
 		if err != nil {
 			return nil, err
 		}
-		// mutableCampaign holds the parent lock, so retries cannot create two designs.
+		// Campaign row lock above serializes retries so two designs cannot be created.
 		existing, err := tx.Design.Query().Where(design.CampaignID(campaignID), design.OrganizationID(actor.OrganizationID), design.RenderedAssetID(assetID)).First(ctx)
 		if err != nil && !ent.IsNotFound(err) {
 			return nil, err
@@ -563,22 +581,23 @@ func (c *Configuration) approveCampaignVisual(ctx context.Context, actor Actor, 
 			if err != nil {
 				return nil, err
 			}
+			render = media
 		}
-		designID = existing.ID
-	}
-	row, err := tx.Design.Query().Where(design.ID(designID), design.CampaignID(campaignID),
-		design.OrganizationID(actor.OrganizationID)).Only(ctx)
-	if ent.IsNotFound(err) {
-		return nil, publishing.ErrNotFound
-	}
-	if err != nil {
-		return nil, err
+		row = existing
+	} else {
+		row, err = tx.Design.Query().Where(design.ID(designID), design.CampaignID(campaignID),
+			design.OrganizationID(actor.OrganizationID)).Only(ctx)
+		if ent.IsNotFound(err) {
+			return nil, publishing.ErrNotFound
+		}
+		if err != nil {
+			return nil, err
+		}
 	}
 	if owner.ReleaseID == nil {
 		return nil, conflict("Link this campaign to a release before approving a visual.")
 	}
-	var render *ent.Asset
-	if row.RenderedAssetID != nil {
+	if render == nil && row.RenderedAssetID != nil {
 		render, err = tx.Asset.Query().Where(asset.ID(*row.RenderedAssetID), asset.OrganizationID(actor.OrganizationID),
 			asset.StatusEQ(asset.StatusUPLOADED)).Only(ctx)
 		if err != nil && !ent.IsNotFound(err) {
@@ -596,7 +615,8 @@ func (c *Configuration) approveCampaignVisual(ctx context.Context, actor Actor, 
 	if variant == nil {
 		ratio := designAspectRatio(*render.Width, *render.Height)
 		current, err := tx.CreativeVariant.Query().Where(creativevariant.ReleaseID(*owner.ReleaseID),
-			creativevariant.AspectRatio(ratio)).Order(ent.Desc(creativevariant.FieldRevision)).First(ctx)
+			creativevariant.AspectRatio(ratio)).Order(ent.Desc(creativevariant.FieldRevision)).
+			Select(creativevariant.FieldRevision).First(ctx)
 		if err != nil && !ent.IsNotFound(err) {
 			return nil, err
 		}

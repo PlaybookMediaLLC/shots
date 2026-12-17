@@ -2,6 +2,7 @@ package publishing
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"regexp"
 	"time"
@@ -9,7 +10,6 @@ import (
 	entsql "entgo.io/ent/dialect/sql"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/channelconnection"
-	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/member"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/schema"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/socialoauthstart"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/socialset"
@@ -53,7 +53,7 @@ func (r *Repository) ResolveOAuthContext(ctx context.Context, userID, sessionID,
 	}
 	actor := Actor{Organization: start.OrganizationID, UserID: userID, Type: "USER"}
 	scopedCtx := tenantctx.WithTenantViewer(ctx, actor.TenantViewer(sessionID))
-	if _, err := r.OAuthStart(scopedCtx, actor, sessionID, state, provider, nil); err != nil {
+	if err := r.authorizeOAuthStart(scopedCtx, actor, sessionID, start); err != nil {
 		return nil, err
 	}
 	path := start.ReturnPath
@@ -62,6 +62,16 @@ func (r *Repository) ResolveOAuthContext(ctx context.Context, userID, sessionID,
 	}
 	return &OAuthContext{OrganizationID: start.OrganizationID, SocialSetID: oauthTargetSet(start), ReturnPath: path,
 		Operation: string(start.Operation), Completed: start.ExchangeStatus == socialoauthstart.ExchangeStatusCOMPLETED}, nil
+}
+
+func (r *Repository) authorizeOAuthStart(ctx context.Context, actor Actor, sessionID string, start *ent.SocialOAuthStart) error {
+	if err := r.authorizeOAuth(ctx, actor, sessionID); err != nil {
+		return err
+	}
+	if !oauthAttemptCurrent(start) {
+		return ErrNotFound
+	}
+	return authorizeOAuthTarget(ctx, r.client, actor, oauthTargetSet(start))
 }
 
 func oauthTargetSet(start *ent.SocialOAuthStart) *string {
@@ -75,7 +85,10 @@ func authorizeOAuthTarget(ctx context.Context, client *ent.Client, actor Actor, 
 	if setID == nil {
 		return nil
 	}
-	set, err := client.SocialSet.Query().Where(socialset.ID(*setID), socialset.OrganizationID(actor.Organization), socialset.DeletedAtIsNil()).Only(ctx)
+	set, err := client.SocialSet.Query().
+		Where(socialset.ID(*setID), socialset.OrganizationID(actor.Organization), socialset.DeletedAtIsNil()).
+		Select(socialset.FieldID, socialset.FieldVisibility, socialset.FieldOwnerUserID).
+		Only(ctx)
 	if ent.IsNotFound(err) {
 		return ErrNotFound
 	}
@@ -89,17 +102,45 @@ func authorizeOAuthTarget(ctx context.Context, client *ent.Client, actor Actor, 
 }
 
 func (r *Repository) authorizeOAuth(ctx context.Context, actor Actor, sessionID string) error {
-	if _, err := r.AuthorizeSession(ctx, actor.UserID, sessionID); err != nil {
-		return err
+	if actor.UserID == "" || sessionID == "" {
+		return ErrUnauthorized
 	}
-	allowed, err := r.client.Member.Query().Where(member.OrganizationID(actor.Organization), member.UserID(actor.UserID), member.RoleIn("owner", "admin")).Exist(withSystemViewer(ctx, "auth:oauth-member-check"))
+	type oauthRoleRow struct {
+		banned   bool
+		role     sql.NullString
+		deleting bool
+	}
+	var rows []oauthRoleRow
+	err := r.client.PlatformQuery(withSystemViewer(ctx, "auth:oauth-authorize"),
+		`SELECT coalesce(u.banned,false), m.role,
+			EXISTS (SELECT 1 FROM workspace_deletion d WHERE d."organizationId"=$1 AND d.status<>'CANCELLED')
+		FROM session s
+		JOIN "user" u ON u.id=s."userId"
+		LEFT JOIN member m ON m."userId"=u.id AND m."organizationId"=$1
+		WHERE s.id=$2 AND s."userId"=$3 AND s."expiresAt">$4`,
+		[]any{actor.Organization, sessionID, actor.UserID, time.Now().UTC()},
+		func(row entsql.ColumnScanner) error {
+			var item oauthRoleRow
+			if err := row.Scan(&item.banned, &item.role, &item.deleting); err != nil {
+				return err
+			}
+			rows = append(rows, item)
+			return nil
+		})
 	if err != nil {
 		return err
 	}
-	if !allowed {
+	if len(rows) == 0 {
+		return ErrUnauthorized
+	}
+	if len(rows) != 1 {
 		return ErrForbidden
 	}
-	return r.requireOperational(ctx, actor.Organization)
+	item := rows[0]
+	if item.banned || !item.role.Valid || (item.role.String != "owner" && item.role.String != "admin") || item.deleting {
+		return ErrForbidden
+	}
+	return nil
 }
 
 // Hold the session and membership through commitment; serialize account
@@ -165,19 +206,19 @@ func lockOAuthStart(ctx context.Context, tx *ent.Tx, actor Actor, sessionID, sta
 	setID := oauthTargetSet(start)
 	if setID != nil {
 		// Settings edits and ownership changes take the same row lock.
-		if _, err := tx.SocialSet.Query().
+		set, err := tx.SocialSet.Query().
 			Where(socialset.ID(*setID), socialset.OrganizationID(actor.Organization)).
+			Select(socialset.FieldID, socialset.FieldDeletedAt, socialset.FieldVisibility, socialset.FieldOwnerUserID).
 			ForUpdate().
-			IDs(ctx); err != nil {
+			Only(ctx)
+		if ent.IsNotFound(err) {
+			return nil, ErrNotFound
+		}
+		if err != nil {
 			return nil, err
 		}
-	}
-	if err := authorizeOAuthTarget(ctx, tx.Client(), actor, setID); err != nil {
-		return nil, err
-	}
-	if start.Operation == socialoauthstart.OperationCREATE_SET {
-		if err := authorizeOAuthCreation(ctx, tx.Client(), actor); err != nil {
-			return nil, err
+		if set.DeletedAt != nil || (set.Visibility == socialset.VisibilityPRIVATE && (set.OwnerUserID == nil || *set.OwnerUserID != actor.UserID)) {
+			return nil, ErrNotFound
 		}
 	}
 	return start, nil

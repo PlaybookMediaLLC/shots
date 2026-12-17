@@ -121,6 +121,13 @@ func enableDefaultPlatform(ctx context.Context, tx *ent.Tx, setID *string, platf
 	return err
 }
 
+func hasEnabledWebhookSubscription(ctx context.Context, tx *ent.Tx, organizationID string) (bool, error) {
+	return tx.WebhookSubscription.Query().Where(
+		webhooksubscription.OrganizationID(organizationID),
+		webhooksubscription.Enabled(true),
+	).Exist(ctx)
+}
+
 // EmitDraftPublished writes a draft.published webhook event (RFC 024) in the
 // transaction that marks a draft's post live: the draft's identity and the
 // live post, never its text. post must be the stored row; providerPostID may
@@ -129,35 +136,51 @@ func EmitDraftPublished(ctx context.Context, tx *ent.Tx, post *ent.ScheduledPost
 	if post.ContentDraftID == nil {
 		return nil
 	}
-	subscribed, err := tx.WebhookSubscription.Query().Where(webhooksubscription.OrganizationID(post.OrganizationID),
-		webhooksubscription.Enabled(true)).Exist(ctx)
+	subscribed, err := hasEnabledWebhookSubscription(ctx, tx, post.OrganizationID)
 	if err != nil || !subscribed {
 		return err
+	}
+	_, err = emitDraftPublishedLoaded(ctx, tx, post, providerPostID)
+	return err
+}
+
+func emitDraftPublishedLoaded(ctx context.Context, tx *ent.Tx, post *ent.ScheduledPost, providerPostID string) (*ent.ContentDraft, error) {
+	if post.ContentDraftID == nil {
+		return nil, nil
 	}
 	// Only what the event carries: the full row holds collaboration state up to 5 MiB.
 	draft, err := tx.ContentDraft.Query().Where(contentdraft.ID(*post.ContentDraftID)).
 		Select(contentdraft.FieldID, contentdraft.FieldOrganizationID, contentdraft.FieldSocialSetID,
 			contentdraft.FieldStatus, contentdraft.FieldTagIds, contentdraft.FieldTitle).Only(ctx)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	connection, err := tx.ChannelConnection.Get(ctx, post.ChannelConnectionID)
-	if err != nil {
-		return err
-	}
-	tagRows, err := tx.ContentDraftTag.Query().Where(contentdrafttag.IDIn(draft.TagIds...),
-		contentdrafttag.OrganizationID(draft.OrganizationID)).All(ctx)
-	if err != nil {
-		return err
-	}
-	names := map[string]string{}
-	for _, row := range tagRows {
-		names[row.ID] = row.Name
+	connection := post.Edges.ChannelConnection
+	if connection == nil {
+		connection, err = tx.ChannelConnection.Query().
+			Where(channelconnection.ID(post.ChannelConnectionID)).
+			Select(channelconnection.FieldID, channelconnection.FieldPlatform).
+			Only(ctx)
+		if err != nil {
+			return nil, err
+		}
 	}
 	tags := []map[string]string{}
-	for _, id := range draft.TagIds {
-		if name, ok := names[id]; ok {
-			tags = append(tags, map[string]string{"id": id, "name": name})
+	if len(draft.TagIds) > 0 {
+		tagRows, err := tx.ContentDraftTag.Query().Where(contentdrafttag.IDIn(draft.TagIds...),
+			contentdrafttag.OrganizationID(draft.OrganizationID)).
+			Select(contentdrafttag.FieldID, contentdrafttag.FieldName).All(ctx)
+		if err != nil {
+			return nil, err
+		}
+		names := make(map[string]string, len(tagRows))
+		for _, row := range tagRows {
+			names[row.ID] = row.Name
+		}
+		for _, id := range draft.TagIds {
+			if name, ok := names[id]; ok {
+				tags = append(tags, map[string]string{"id": id, "name": name})
+			}
 		}
 	}
 	data := map[string]any{
@@ -166,8 +189,11 @@ func EmitDraftPublished(ctx context.Context, tx *ent.Tx, post *ent.ScheduledPost
 		"post": map[string]any{"id": post.ID, "platform": connection.Platform, "publishedAt": time.Now().UTC(),
 			"remotePostId": nonEmpty(providerPostID), "url": postoptions.LivePostURL(connection.Platform, &providerPostID)},
 	}
-	return webhooks.Emit(ctx, tx, webhooks.NewEnvelope(post.OrganizationID, webhooks.DraftPublished, draft.SocialSetID,
-		webhooks.Resource{ID: draft.ID, Type: "draft"}, data))
+	if err := webhooks.Emit(ctx, tx, webhooks.NewEnvelope(post.OrganizationID, webhooks.DraftPublished, draft.SocialSetID,
+		webhooks.Resource{ID: draft.ID, Type: "draft"}, data)); err != nil {
+		return nil, err
+	}
+	return draft, nil
 }
 
 // EmitPostCompleted writes a post.completed webhook event in the transaction
@@ -179,8 +205,7 @@ func EmitPostCompleted(ctx context.Context, tx *ent.Tx, organizationID, postID, 
 	if organizationID == "" || postID == "" {
 		return nil
 	}
-	subscribed, err := tx.WebhookSubscription.Query().Where(webhooksubscription.OrganizationID(organizationID),
-		webhooksubscription.Enabled(true)).Exist(ctx)
+	subscribed, err := hasEnabledWebhookSubscription(ctx, tx, organizationID)
 	if err != nil || !subscribed {
 		return err
 	}
@@ -197,6 +222,13 @@ func EmitPostCompleted(ctx context.Context, tx *ent.Tx, organizationID, postID, 
 	}
 	if err != nil {
 		return err
+	}
+	return emitPostCompletedLoaded(ctx, tx, live, nil, false, status, providerPostID, failureCode)
+}
+
+func emitPostCompletedLoaded(ctx context.Context, tx *ent.Tx, live *ent.ScheduledPost, draftSocialSetID *string, draftLoaded bool, status, providerPostID, failureCode string) error {
+	if live == nil {
+		return nil
 	}
 	connection := live.Edges.ChannelConnection
 	platform := ""
@@ -218,32 +250,48 @@ func EmitPostCompleted(ctx context.Context, tx *ent.Tx, organizationID, postID, 
 			referencedSets = append(referencedSets, *live.SocialSetID)
 		}
 	} else if live.ContentDraftID != nil {
-		draft, draftErr := tx.ContentDraft.Query().
-			Where(contentdraft.ID(*live.ContentDraftID), contentdraft.OrganizationID(live.OrganizationID)).
-			Select(contentdraft.FieldSocialSetID).Only(ctx)
-		if draftErr != nil && !ent.IsNotFound(draftErr) {
-			return draftErr
-		}
-		if draft != nil && draft.SocialSetID != nil {
-			if primarySetID == nil {
-				primarySetID = draft.SocialSetID
+		resolvedDraftSetID := draftSocialSetID
+		if !draftLoaded {
+			draft, draftErr := tx.ContentDraft.Query().
+				Where(contentdraft.ID(*live.ContentDraftID), contentdraft.OrganizationID(live.OrganizationID)).
+				Select(contentdraft.FieldSocialSetID).Only(ctx)
+			if draftErr != nil && !ent.IsNotFound(draftErr) {
+				return draftErr
 			}
-			if !slices.Contains(referencedSets, *draft.SocialSetID) {
-				referencedSets = append(referencedSets, *draft.SocialSetID)
+			if draft != nil {
+				resolvedDraftSetID = draft.SocialSetID
+			}
+		}
+		if resolvedDraftSetID != nil {
+			if primarySetID == nil {
+				primarySetID = resolvedDraftSetID
+			}
+			if !slices.Contains(referencedSets, *resolvedDraftSetID) {
+				referencedSets = append(referencedSets, *resolvedDraftSetID)
 			}
 		}
 	}
-	if len(referencedSets) > 0 {
-		workspaceCount, setErr := tx.SocialSet.Query().Where(
-			socialset.IDIn(referencedSets...),
-			socialset.OrganizationID(live.OrganizationID),
-			socialset.VisibilityEQ(socialset.VisibilityWORKSPACE),
-		).Count(ctx)
-		if setErr != nil {
-			return setErr
+	// webhooks.Emit checks visibility of primarySetID; only verify any additional
+	// referenced sets here so single-set posts avoid a duplicate SocialSet query.
+	if len(referencedSets) > 1 {
+		otherSets := make([]string, 0, len(referencedSets)-1)
+		for _, setID := range referencedSets {
+			if primarySetID == nil || setID != *primarySetID {
+				otherSets = append(otherSets, setID)
+			}
 		}
-		if workspaceCount != len(referencedSets) {
-			return nil
+		if len(otherSets) > 0 {
+			workspaceCount, setErr := tx.SocialSet.Query().Where(
+				socialset.IDIn(otherSets...),
+				socialset.OrganizationID(live.OrganizationID),
+				socialset.VisibilityEQ(socialset.VisibilityWORKSPACE),
+			).Count(ctx)
+			if setErr != nil {
+				return setErr
+			}
+			if workspaceCount != len(otherSets) {
+				return nil
+			}
 		}
 	}
 	var liveURL *string
@@ -329,21 +377,22 @@ func (r *Repository) EmitConnectionNeedsReconnect(ctx context.Context, goOrganiz
 // still active; a removed or revoked account takes no further action.
 func (r *Repository) PostConnectionActive(ctx context.Context, postID string) (bool, error) {
 	ctx = ensureSystemViewer(ctx, "publishing:post-connection-active")
-	post, err := r.client.ScheduledPost.Query().Where(scheduledpost.ID(postID)).WithChannelConnection().Only(ctx)
-	if ent.IsNotFound(err) {
-		return false, nil
-	}
-	if err != nil {
-		return false, err
-	}
-	return post.Edges.ChannelConnection != nil && post.Edges.ChannelConnection.Status == channelconnection.StatusACTIVE, nil
+	return r.client.ScheduledPost.Query().
+		Where(
+			scheduledpost.ID(postID),
+			scheduledpost.HasChannelConnectionWith(channelconnection.StatusEQ(channelconnection.StatusACTIVE)),
+		).
+		Exist(ctx)
 }
 
 // RecordAutoAction records a live post's follow-up that went out, once per
 // post and kind, as activity for notifications.
 func (r *Repository) RecordAutoAction(ctx context.Context, postID, kind string) error {
 	ctx = ensureSystemViewer(ctx, "publishing:record-auto-action")
-	post, err := r.client.ScheduledPost.Get(ctx, postID)
+	post, err := r.client.ScheduledPost.Query().
+		Where(scheduledpost.ID(postID)).
+		Select(scheduledpost.FieldID, scheduledpost.FieldOrganizationID, scheduledpost.FieldContentDraftID).
+		Only(ctx)
 	if ent.IsNotFound(err) {
 		return nil
 	}

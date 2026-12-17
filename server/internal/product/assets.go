@@ -235,7 +235,7 @@ func (c *Configuration) DeleteAsset(ctx context.Context, actor Actor, assetID st
 		return "", err
 	}
 	owned, err := c.client.Asset.Query().Where(asset.ID(assetID), asset.OrganizationID(actor.OrganizationID),
-		asset.StatusNEQ(asset.StatusDELETED)).Only(ctx)
+		asset.StatusNEQ(asset.StatusDELETED)).Select(asset.FieldID).Only(ctx)
 	if ent.IsNotFound(err) {
 		return AssetMissing, nil
 	}
@@ -258,7 +258,9 @@ func (c *Configuration) DeleteAsset(ctx context.Context, actor Actor, assetID st
 			result = AssetMissing
 			return errAssetDeleteAbort
 		}
-		current, err := tx.Asset.Query().Where(asset.ID(owned.ID), asset.OrganizationID(actor.OrganizationID)).Only(ctx)
+		// Serialize against Story Set writes before testing their references.
+		current, err := tx.Asset.Query().Where(asset.ID(owned.ID), asset.OrganizationID(actor.OrganizationID)).
+			Select(asset.FieldID, asset.FieldStatus).ForUpdate().Only(ctx)
 		if ent.IsNotFound(err) {
 			result = AssetMissing
 			return errAssetDeleteAbort
@@ -274,15 +276,6 @@ func (c *Configuration) DeleteAsset(ctx context.Context, actor Actor, assetID st
 			result = AssetNotReady
 			return errAssetDeleteAbort
 		}
-		// Serialize against Story Set writes before testing their references.
-		locked, err := tx.Asset.Update().Where(asset.ID(current.ID), asset.OrganizationID(actor.OrganizationID), asset.StatusEQ(asset.StatusUPLOADED)).SetStatus(asset.StatusUPLOADED).Save(ctx)
-		if err != nil {
-			return err
-		}
-		if locked != 1 {
-			result = AssetNotReady
-			return errAssetDeleteAbort
-		}
 		inSet, err := creativeSetUsesAsset(ctx, tx, actor.OrganizationID, current.ID)
 		if err != nil {
 			return err
@@ -291,13 +284,13 @@ func (c *Configuration) DeleteAsset(ctx context.Context, actor Actor, assetID st
 			result = AssetInUse
 			return errAssetDeleteAbort
 		}
-		variantCount, err := tx.CreativeVariant.Query().Where(
+		variantExists, err := tx.CreativeVariant.Query().Where(
 			creativevariant.OrganizationID(actor.OrganizationID), creativevariant.SourceAssetID(current.ID),
-		).Count(ctx)
+		).Exist(ctx)
 		if err != nil {
 			return err
 		}
-		if variantCount > 0 {
+		if variantExists {
 			result = AssetInUse
 			return errAssetDeleteAbort
 		}

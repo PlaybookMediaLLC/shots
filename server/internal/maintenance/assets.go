@@ -3,7 +3,6 @@ package maintenance
 import (
 	"context"
 	"database/sql"
-	"errors"
 
 	"github.com/lucsky/cuid"
 )
@@ -23,35 +22,75 @@ const assetCleanupCandidates = `
 // job then deletes the object and retries until storage confirms, so a crash
 // between the database and R2 leaves a retry, never a live row without bytes.
 func (s *Store) AssetCleanup(ctx context.Context) (int, error) {
-	candidates, err := ids(ctx, s.DB, `SELECT a.id FROM asset a WHERE `+assetCleanupCandidates+` ORDER BY a."updatedAt" LIMIT 200`)
-	if err != nil {
-		return 0, err
-	}
-	count := 0
-	for _, id := range candidates {
-		err := transaction(ctx, s.DB, func(tx *sql.Tx) error {
-			var org, status string
-			err := tx.QueryRowContext(ctx, `SELECT a."organizationId", a.status FROM asset a WHERE a.id = $1 AND (`+assetCleanupCandidates+`) FOR UPDATE`, id).Scan(&org, &status)
-			if errors.Is(err, sql.ErrNoRows) {
-				return nil
-			}
-			if err != nil {
-				return err
-			}
-			if _, err := tx.ExecContext(ctx, `UPDATE asset SET status = 'DELETED', "updatedAt" = now() WHERE id = $1`, id); err != nil {
-				return err
-			}
-			if _, err := tx.ExecContext(ctx, `INSERT INTO outbox_event (id, "organizationId", type, "aggregateType", "aggregateId", payload, "idempotencyKey")
-				VALUES ($1, $2, 'asset.deleted', 'asset', $3, jsonb_build_object('assetId', $3::text), 'asset.deleted:' || $3)
-				ON CONFLICT ("organizationId", "idempotencyKey") DO NOTHING`, cuid.New(), org, id); err != nil {
-				return err
-			}
-			count++
-			return audit(ctx, tx, org, "product.asset_cleaned_up", "asset", id, "SUCCEEDED", map[string]any{"previousStatus": status})
-		})
+	cleaned := 0
+	err := transaction(ctx, s.DB, func(tx *sql.Tx) error {
+		rows, err := tx.QueryContext(ctx, `WITH candidates AS (
+			SELECT a.id, a."organizationId" AS org_id, a.status::text AS prev_status
+			FROM asset a
+			WHERE `+assetCleanupCandidates+`
+			ORDER BY a."updatedAt"
+			LIMIT 200
+			FOR UPDATE SKIP LOCKED
+		),
+		updated AS (
+			UPDATE asset a
+			SET status = 'DELETED', "updatedAt" = now()
+			FROM candidates c
+			WHERE a.id = c.id
+			RETURNING a.id, c.org_id, c.prev_status
+		)
+		SELECT id, org_id, prev_status FROM updated`)
 		if err != nil {
-			return count, err
+			return err
 		}
-	}
-	return count, nil
+		type item struct{ id, org, prevStatus string }
+		var items []item
+		for rows.Next() {
+			var it item
+			if err := rows.Scan(&it.id, &it.org, &it.prevStatus); err != nil {
+				rows.Close()
+				return err
+			}
+			items = append(items, it)
+		}
+		if err := rows.Close(); err != nil {
+			return err
+		}
+		if err := rows.Err(); err != nil {
+			return err
+		}
+		if len(items) == 0 {
+			return nil
+		}
+		outboxIDs := make([]string, len(items))
+		orgs := make([]string, len(items))
+		assetIDs := make([]string, len(items))
+		audits := make([]auditEntry, len(items))
+		for i, it := range items {
+			outboxIDs[i] = cuid.New()
+			orgs[i] = it.org
+			assetIDs[i] = it.id
+			audits[i] = auditEntry{
+				org:        it.org,
+				action:     "product.asset_cleaned_up",
+				entityType: "asset",
+				entityID:   it.id,
+				outcome:    "SUCCEEDED",
+				metadata:   map[string]any{"previousStatus": it.prevStatus},
+			}
+		}
+		if _, err := tx.ExecContext(ctx, `INSERT INTO outbox_event (id, "organizationId", type, "aggregateType", "aggregateId", payload, "idempotencyKey")
+			SELECT u.outbox_id, u.org_id, 'asset.deleted', 'asset', u.asset_id, jsonb_build_object('assetId', u.asset_id), 'asset.deleted:' || u.asset_id
+			FROM unnest($1::text[], $2::text[], $3::text[]) AS u(outbox_id, org_id, asset_id)
+			ON CONFLICT ("organizationId", "idempotencyKey") DO NOTHING`,
+			pgTextArray(outboxIDs), pgTextArray(orgs), pgTextArray(assetIDs)); err != nil {
+			return err
+		}
+		if err := auditBatch(ctx, tx, audits); err != nil {
+			return err
+		}
+		cleaned = len(items)
+		return nil
+	})
+	return cleaned, err
 }

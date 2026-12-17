@@ -52,6 +52,23 @@ func (s *Store) WorkspaceCleanup(ctx context.Context) (int, error) {
 	}
 	return count, errors.Join(errs...)
 }
+func existingTables(ctx context.Context, db *sql.DB, names []string) (map[string]bool, error) {
+	rows, err := db.QueryContext(ctx, `SELECT name FROM unnest($1::text[]) AS name WHERE to_regclass(name) IS NOT NULL`, pgTextArray(names))
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	present := make(map[string]bool, len(names))
+	for rows.Next() {
+		var name string
+		if err := rows.Scan(&name); err != nil {
+			return nil, err
+		}
+		present[name] = true
+	}
+	return present, rows.Err()
+}
+
 func (s *Store) purgeWorkspace(ctx context.Context, id, org string) error {
 	// A run still going would write pages back after the purge deleted them.
 	if s.Onboarding != nil {
@@ -59,16 +76,35 @@ func (s *Store) purgeWorkspace(ctx context.Context, id, org string) error {
 			return err
 		}
 	}
+	kitObjectTables := []struct{ name, column string }{{"platform_kit_artifact_revision", "outputKey"}, {"platform_kit_export", "objectKey"}}
+	docSyncTables := []string{"doc_sync_conflict", "doc_sync_item", "doc_sync_binding", "doc_source_connection", "doc_sync_idempotency"}
+	optionalTenantTables := []string{
+		"assistant_thread",
+		"capture_inbound_receipt", "capture_auth_attempt", "capture_auth_recipe_version", "capture_email_auth_config",
+		"capture_action_cache", "capture_quality_report", "platform_capture_secret", "platform_app_connection",
+		"platform_environment_profile", "private_runner_node", "feature_flag_source", "integration_connection",
+		"engagement_opportunity", "engagement_topic", "social_inbox_reply", "swipe_item", "short_link", "attribution_event",
+		"cross_account_quote", "growth_brief", "content_pillar", "weekly_digest_run", "weekly_digest_config",
+		"post_automation_run", "post_deletion", "content_batch_run", "content_batch_item", "content_batch",
+		"content_draft_finisher", "content_draft_tag",
+		"platform_auto_dm_delivery", "platform_auto_dm_recipient", "platform_auto_dm_campaign", "platform_draft_import",
+		"platform_social_mention", "platform_social_observation", "platform_slack_personal_connection",
+		"platform_creative_set_version", "platform_creative_set", "share_link", "project_version", "project",
+		"agent_authorization", "x_link_post_usage", "workspace_addon", "workspace_credit_grant", "billing_entitlement_event", "workspace_entitlement", "video_transcode_job", "user_automation_email_log", "platform_kit_export", "platform_kit_review_decision", "platform_kit_source_pin", "platform_kit_member", "platform_kit_artifact_claim", "platform_kit_artifact_revision", "platform_release_kit_revision", "platform_release_kit", "platform_claim_path_binding", "platform_claim_verification", "platform_claim_support", "platform_claim_support_set", "platform_release_claim_version", "platform_release_claim", "platform_evidence_clearance", "platform_release_evidence", "platform_evidence_version", "platform_evidence_source", "platform_release_lineage_binding", "platform_release_lineage", "platform_release_qualification_source", "platform_release_source_observation", "platform_release_source_binding", "platform_release_readiness", "platform_readiness_command_receipt", "platform_release_qualification_decision", "platform_release_qualification_asset", "platform_release_qualification", "frontend_observation", "frontend_activation", "frontend_source", "calendar_mutation", "calendar_note", "analytics_snapshot", "analytics_post", "analytics_account", "platform_notification_inbox", "platform_notification_preference", "platform_notification_seen_action", "platform_notification_delivery", "platform_notification_policy", "platform_slack_connection", "github_observation", "github_production_policy", "github_recovery_scan", "release_automation_node", "release_automation_run", "release_source_event", "release_automation_version", "release_automation", "social_oauth_start", "social_tenant_binding", "github_install_start", "workspace_github_installation", "source_change", "deployment_event", "surface_capture", "product_profile", "conversation_message", "conversation", "launch_run_step", "page_knowledge", "enrichment_record", "ideal_customer_profile", "onboarding_run",
+	}
+	allOptional := make([]string, 0, len(docSyncTables)+len(optionalTenantTables))
+	allOptional = append(allOptional, docSyncTables...)
+	allOptional = append(allOptional, optionalTenantTables...)
+	tablePresent, err := existingTables(ctx, s.DB, allOptional)
+	if err != nil {
+		return err
+	}
 	keys, err := ids(ctx, s.DB, `SELECT "objectKey" FROM asset WHERE "organizationId"=$1`, org)
 	if err != nil {
 		return err
 	}
-	for _, table := range []struct{ name, column string }{{"platform_kit_artifact_revision", "outputKey"}, {"platform_kit_export", "objectKey"}} {
-		var exists bool
-		if err := s.DB.QueryRowContext(ctx, `SELECT to_regclass($1) IS NOT NULL`, table.name).Scan(&exists); err != nil {
-			return err
-		}
-		if exists {
+	for _, table := range kitObjectTables {
+		if tablePresent[table.name] {
 			kitKeys, err := ids(ctx, s.DB, `SELECT "`+table.column+`" FROM "`+table.name+`" WHERE "organizationId"=$1 AND "`+table.column+`" IS NOT NULL`, org)
 			if err != nil {
 				return err
@@ -102,29 +138,17 @@ func (s *Store) purgeWorkspace(ctx context.Context, id, org string) error {
 		// These tables were added by a newer web release. Delete them when
 		// present while retaining compatibility during a rolling web upgrade.
 		// Mutation receipts embed drafts and cannot rely on the retained organization tombstone.
-		var bindingsExist bool
-		if err := tx.QueryRowContext(ctx, `SELECT to_regclass('platform_release_source_binding') IS NOT NULL`).Scan(&bindingsExist); err != nil {
-			return err
-		}
-		if bindingsExist {
+		if tablePresent["platform_release_source_binding"] {
 			if _, err := tx.ExecContext(ctx, `UPDATE platform_release_source_binding SET "currentObservationId"=NULL,"selectedObservationId"=NULL WHERE "organizationId"=$1`, org); err != nil {
 				return err
 			}
 		}
-		var kitsExist bool
-		if err := tx.QueryRowContext(ctx, `SELECT to_regclass('platform_release_kit') IS NOT NULL`).Scan(&kitsExist); err != nil {
-			return err
-		}
-		if kitsExist {
+		if tablePresent["platform_release_kit"] {
 			if _, err := tx.ExecContext(ctx, `UPDATE platform_release_kit SET "currentRevisionId"=NULL,"approvedRevisionId"=NULL WHERE "organizationId"=$1`, org); err != nil {
 				return err
 			}
 		}
-		var evidenceExists bool
-		if err := tx.QueryRowContext(ctx, `SELECT to_regclass('platform_evidence_source') IS NOT NULL`).Scan(&evidenceExists); err != nil {
-			return err
-		}
-		if evidenceExists {
+		if tablePresent["platform_evidence_source"] {
 			for _, query := range []string{
 				`UPDATE platform_release_claim SET "currentVersionId"=NULL,"currentSupportSetId"=NULL,"currentDecisionId"=NULL WHERE "organizationId"=$1`,
 				`UPDATE platform_evidence_source SET "currentVersionId"=NULL,"changeSequence"="changeSequence"+1 WHERE "organizationId"=$1`,
@@ -135,36 +159,15 @@ func (s *Store) purgeWorkspace(ctx context.Context, id, org string) error {
 			}
 		}
 		// DocSync tables use snake_case organization_id (see 20261205100000_docsync.sql).
-		for _, table := range []string{"doc_sync_conflict", "doc_sync_item", "doc_sync_binding", "doc_source_connection", "doc_sync_idempotency"} {
-			var exists bool
-			if err := tx.QueryRowContext(ctx, `SELECT to_regclass($1) IS NOT NULL`, table).Scan(&exists); err != nil {
-				return err
-			}
-			if exists {
+		for _, table := range docSyncTables {
+			if tablePresent[table] {
 				if _, err := tx.ExecContext(ctx, `DELETE FROM "`+table+`" WHERE "organization_id"=$1`, org); err != nil {
 					return err
 				}
 			}
 		}
-		for _, table := range []string{
-			"assistant_thread",
-			"capture_inbound_receipt", "capture_auth_attempt", "capture_auth_recipe_version", "capture_email_auth_config",
-			"capture_action_cache", "capture_quality_report", "platform_capture_secret", "platform_app_connection",
-			"platform_environment_profile", "private_runner_node", "feature_flag_source", "integration_connection",
-			"engagement_opportunity", "engagement_topic", "social_inbox_reply", "swipe_item", "short_link", "attribution_event",
-			"cross_account_quote", "growth_brief", "content_pillar", "weekly_digest_run", "weekly_digest_config",
-			"post_automation_run", "post_deletion", "content_batch_run", "content_batch_item", "content_batch",
-			"content_draft_finisher", "content_draft_tag",
-			"platform_auto_dm_delivery", "platform_auto_dm_recipient", "platform_auto_dm_campaign", "platform_draft_import",
-			"platform_social_mention", "platform_social_observation", "platform_slack_personal_connection",
-			"platform_creative_set_version", "platform_creative_set", "share_link", "project_version", "project",
-			"agent_authorization", "x_link_post_usage", "workspace_addon", "workspace_credit_grant", "billing_entitlement_event", "workspace_entitlement", "video_transcode_job", "user_automation_email_log", "platform_kit_export", "platform_kit_review_decision", "platform_kit_source_pin", "platform_kit_member", "platform_kit_artifact_claim", "platform_kit_artifact_revision", "platform_release_kit_revision", "platform_release_kit", "platform_claim_path_binding", "platform_claim_verification", "platform_claim_support", "platform_claim_support_set", "platform_release_claim_version", "platform_release_claim", "platform_evidence_clearance", "platform_release_evidence", "platform_evidence_version", "platform_evidence_source", "platform_release_lineage_binding", "platform_release_lineage", "platform_release_qualification_source", "platform_release_source_observation", "platform_release_source_binding", "platform_release_readiness", "platform_readiness_command_receipt", "platform_release_qualification_decision", "platform_release_qualification_asset", "platform_release_qualification", "frontend_observation", "frontend_activation", "frontend_source", "calendar_mutation", "calendar_note", "analytics_snapshot", "analytics_post", "analytics_account", "platform_notification_inbox", "platform_notification_preference", "platform_notification_seen_action", "platform_notification_delivery", "platform_notification_policy", "platform_slack_connection", "github_observation", "github_production_policy", "github_recovery_scan", "release_automation_node", "release_automation_run", "release_source_event", "release_automation_version", "release_automation", "social_oauth_start", "social_tenant_binding", "github_install_start", "workspace_github_installation", "source_change", "deployment_event", "surface_capture", "product_profile", "conversation_message", "conversation", "launch_run_step", "page_knowledge", "enrichment_record", "ideal_customer_profile", "onboarding_run",
-		} {
-			var exists bool
-			if err := tx.QueryRowContext(ctx, `SELECT to_regclass($1) IS NOT NULL`, `"`+table+`"`).Scan(&exists); err != nil {
-				return err
-			}
-			if exists {
+		for _, table := range optionalTenantTables {
+			if tablePresent[table] {
 				if _, err := tx.ExecContext(ctx, `DELETE FROM "`+table+`" WHERE "organizationId"=$1`, org); err != nil {
 					return err
 				}

@@ -2,6 +2,8 @@ package publishing
 
 import (
 	"context"
+	"database/sql"
+	"errors"
 	"sort"
 	"strconv"
 	"strings"
@@ -61,21 +63,37 @@ func (r *Repository) PlanDeletion(ctx context.Context, organizationID, postID, r
 		return nil, err
 	}
 	runs, err := r.client.PostAutomationRun.Query().
-		Where(postautomationrun.ScheduledPostID(postID), postautomationrun.StatusEQ(postautomationrun.StatusDone)).All(ctx)
+		Where(postautomationrun.ScheduledPostID(postID), postautomationrun.StatusEQ(postautomationrun.StatusDone)).
+		Select(
+			postautomationrun.FieldID,
+			postautomationrun.FieldKind,
+			postautomationrun.FieldKey,
+			postautomationrun.FieldRemoteID,
+		).
+		All(ctx)
 	if err != nil {
 		return nil, err
 	}
 	parts := deletionParts(*post.RemotePostID, post.ThreadProgress.Receipts, runs)
-	for _, part := range parts {
-		err := r.client.PostDeletion.Create().
-			SetID(cuid.New()).SetOrganizationID(organizationID).SetScheduledPostID(postID).
-			SetKey(part.Key).SetKind(postdeletion.Kind(part.Kind)).SetRemoteID(part.RemoteID).
-			SetRequestedBy(requestedBy).Exec(ctx)
-		if err != nil && !ent.IsConstraintError(err) {
+	if len(parts) > 0 {
+		builders := make([]*ent.PostDeletionCreate, 0, len(parts))
+		for _, part := range parts {
+			builders = append(builders, r.client.PostDeletion.Create().
+				SetID(cuid.New()).SetOrganizationID(organizationID).SetScheduledPostID(postID).
+				SetKey(part.Key).SetKind(postdeletion.Kind(part.Kind)).SetRemoteID(part.RemoteID).
+				SetRequestedBy(requestedBy))
+		}
+		if err := r.client.PostDeletion.CreateBulk(builders...).
+			OnConflictColumns(postdeletion.FieldScheduledPostID, postdeletion.FieldKey).
+			DoNothing().
+			Exec(ctx); err != nil && !errors.Is(err, sql.ErrNoRows) {
 			return nil, err
 		}
 	}
-	rows, err := r.client.PostDeletion.Query().Where(postdeletion.ScheduledPostID(postID)).All(ctx)
+	rows, err := r.client.PostDeletion.Query().
+		Where(postdeletion.ScheduledPostID(postID)).
+		Select(postdeletion.FieldKey, postdeletion.FieldStatus).
+		All(ctx)
 	if err != nil {
 		return nil, err
 	}

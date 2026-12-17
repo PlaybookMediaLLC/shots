@@ -13,6 +13,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	entsql "entgo.io/ent/dialect/sql"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/asset"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/captureattempt"
@@ -470,12 +471,26 @@ func (c *Configuration) admitDeploymentCaptures(ctx context.Context, deployment 
 		return owned, err
 	}
 	actor := Actor{OrganizationID: deployment.OrganizationID, Kind: "service", Display: "deployment", RequestID: deployment.ID}
-	for _, connection := range connections {
-		recipes, err := c.client.CaptureRecipe.Query().Where(capturerecipe.OrganizationID(deployment.OrganizationID), capturerecipe.AppConnectionID(connection.ID), capturerecipe.StatusEQ(capturerecipe.StatusACTIVE)).All(ctx)
-		if err != nil {
-			return nil, err
+	connIDs := make([]string, len(connections))
+	for i, connection := range connections {
+		connIDs[i] = connection.ID
+	}
+	allRecipes, err := c.client.CaptureRecipe.Query().Where(
+		capturerecipe.OrganizationID(deployment.OrganizationID),
+		capturerecipe.AppConnectionIDIn(connIDs...),
+		capturerecipe.StatusEQ(capturerecipe.StatusACTIVE),
+	).All(ctx)
+	if err != nil {
+		return nil, err
+	}
+	recipesByConn := make(map[string][]*ent.CaptureRecipe, len(connections))
+	for _, r := range allRecipes {
+		if r.AppConnectionID != nil {
+			recipesByConn[*r.AppConnectionID] = append(recipesByConn[*r.AppConnectionID], r)
 		}
-		for _, recipe := range recipes {
+	}
+	for _, connection := range connections {
+		for _, recipe := range recipesByConn[connection.ID] {
 			if recipe.SurfaceID != nil && captured[*recipe.SurfaceID] {
 				continue
 			}
@@ -832,16 +847,20 @@ func (c *Configuration) claimCaptureJob(ctx context.Context, org, id string) (*c
 	if _, err := tx.PlatformExec(ctx, `SELECT pg_advisory_xact_lock(hashtext('capture-claim:' || $1))`, org); err != nil {
 		return nil, nil, err
 	}
-	running, err := tx.CaptureAttempt.Query().Where(captureattempt.OrganizationID(org), captureattempt.StatusEQ(captureattempt.StatusRUNNING), captureattempt.CaptureJobIDNEQ(job.ID), captureattempt.StartedAtGT(now.Add(-captureLease))).Count(ctx)
-	if err != nil {
+	var running, globalRunning int
+	if err := tx.Client().PlatformQuery(ctx, `SELECT
+		COUNT(*) FILTER (WHERE "organizationId" = $1 AND "captureJobId" <> $2),
+		COUNT(*)
+		FROM capture
+		WHERE status = $3 AND "startedAt" > $4`,
+		[]any{org, job.ID, string(captureattempt.StatusRUNNING), now.Add(-captureLease)},
+		func(row entsql.ColumnScanner) error {
+			return row.Scan(&running, &globalRunning)
+		}); err != nil {
 		return nil, nil, err
 	}
 	if running >= captureTenantLimit() {
 		return busy()
-	}
-	globalRunning, err := tx.CaptureAttempt.Query().Where(captureattempt.StatusEQ(captureattempt.StatusRUNNING), captureattempt.StartedAtGT(now.Add(-captureLease))).Count(ctx)
-	if err != nil {
-		return nil, nil, err
 	}
 	if globalRunning >= captureGlobalLimit() {
 		return busy()
@@ -1583,19 +1602,58 @@ func (c *Configuration) ReclaimCaptureResources(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	for _, job := range expiredJobs {
-		n, err := c.client.CaptureJob.Update().Where(
-			capturejob.ID(job.ID),
-			capturejob.PhaseNotIn(capturejob.PhaseSUCCEEDED, capturejob.PhaseFAILED, capturejob.PhaseCANCELLED),
-		).SetPhase(capturejob.PhaseFAILED).SetStatus(capturejob.StatusFAILED).SetFailureCode("deadline_exceeded").Save(ctx)
-		if err != nil {
+	if len(expiredJobs) > 0 {
+		expiredIDs := make([]string, len(expiredJobs))
+		jobByID := make(map[string]*ent.CaptureJob, len(expiredJobs))
+		for i, job := range expiredJobs {
+			expiredIDs[i] = job.ID
+			jobByID[job.ID] = job
+		}
+		updatedIDs := make([]string, 0, len(expiredJobs))
+		if err := c.client.PlatformQuery(ctx,
+			`UPDATE capture_job
+			 SET phase = $1, status = $2, "failureCode" = 'deadline_exceeded', "updatedAt" = $3
+			 WHERE id = ANY($4::text[]) AND phase NOT IN ($5, $1, $6)
+			 RETURNING id`,
+			[]any{
+				string(capturejob.PhaseFAILED),
+				string(capturejob.StatusFAILED),
+				now,
+				expiredIDs,
+				string(capturejob.PhaseSUCCEEDED),
+				string(capturejob.PhaseCANCELLED),
+			},
+			func(row entsql.ColumnScanner) error {
+				var id string
+				if err := row.Scan(&id); err != nil {
+					return err
+				}
+				updatedIDs = append(updatedIDs, id)
+				return nil
+			}); err != nil {
 			return err
 		}
-		if n == 1 {
-			if job.SurfaceID != nil && job.ObjectiveEvidence == nil {
-				_ = c.client.ProductSurface.UpdateOneID(*job.SurfaceID).SetLastCaptureFailureCode("deadline_exceeded").Exec(ctx)
+		var surfaceIDs []string
+		seenSurface := make(map[string]struct{}, len(updatedIDs))
+		for _, id := range updatedIDs {
+			job := jobByID[id]
+			if job != nil && job.SurfaceID != nil && job.ObjectiveEvidence == nil {
+				if _, ok := seenSurface[*job.SurfaceID]; !ok {
+					seenSurface[*job.SurfaceID] = struct{}{}
+					surfaceIDs = append(surfaceIDs, *job.SurfaceID)
+				}
 			}
-			c.notifyCaptureCompleted(ctx, job)
+		}
+		if len(surfaceIDs) > 0 {
+			_ = c.client.ProductSurface.Update().
+				Where(productsurface.IDIn(surfaceIDs...)).
+				SetLastCaptureFailureCode("deadline_exceeded").
+				Exec(ctx)
+		}
+		for _, id := range updatedIDs {
+			if job := jobByID[id]; job != nil {
+				c.notifyCaptureCompleted(ctx, job)
+			}
 		}
 	}
 	// Provider profile deletes can stall. Recover leases and deadlines first.

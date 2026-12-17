@@ -9,6 +9,7 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/accountdeletionrequest"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/member"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/organization"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/publishing"
 	"github.com/lucsky/cuid"
 )
@@ -106,19 +107,38 @@ func (c *Configuration) accountDeletionBlockers(ctx context.Context, client *ent
 		if err != nil {
 			return nil, mapHubClientError(err)
 		}
-		for _, hb := range hubBlockers {
-			name := hb.OrganizationID
-			if err := client.PlatformQuery(ctx, `SELECT name FROM organization WHERE id = $1`, []any{hb.OrganizationID}, func(row entsql.ColumnScanner) error {
-				return row.Scan(&name)
-			}); err != nil {
+		if len(hubBlockers) > 0 {
+			orgIDs := make([]string, 0, len(hubBlockers))
+			seen := make(map[string]struct{}, len(hubBlockers))
+			for _, hb := range hubBlockers {
+				if _, ok := seen[hb.OrganizationID]; !ok {
+					seen[hb.OrganizationID] = struct{}{}
+					orgIDs = append(orgIDs, hb.OrganizationID)
+				}
+			}
+			orgs, err := client.Organization.Query().
+				Where(organization.IDIn(orgIDs...)).
+				Select(organization.FieldID, organization.FieldName).
+				All(ctx)
+			if err != nil {
 				return nil, err
 			}
-			blockers = append(blockers, AccountDeletionBlocker{
-				Code:          "shared_attachments",
-				WorkspaceID:   hb.OrganizationID,
-				WorkspaceName: name,
-				Message:       "This workspace has shared attachments stored under your account. They must be transferred or removed before your account can be deleted.",
-			})
+			orgNames := make(map[string]string, len(orgs))
+			for _, o := range orgs {
+				orgNames[o.ID] = o.Name
+			}
+			for _, hb := range hubBlockers {
+				name := orgNames[hb.OrganizationID]
+				if name == "" {
+					name = hb.OrganizationID
+				}
+				blockers = append(blockers, AccountDeletionBlocker{
+					Code:          "shared_attachments",
+					WorkspaceID:   hb.OrganizationID,
+					WorkspaceName: name,
+					Message:       "This workspace has shared attachments stored under your account. They must be transferred or removed before your account can be deleted.",
+				})
+			}
 		}
 	}
 	return blockers, nil

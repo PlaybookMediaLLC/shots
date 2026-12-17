@@ -508,9 +508,6 @@ func (c *Configuration) ScanEngagementTopics(ctx context.Context, actor Actor, t
 	// Normalize & truncate external IDs before deduplicating so lookups match stored keys.
 	unique := make([]topicDiscovery, 0, len(discovered))
 	seenKeys := make(map[string]bool, len(discovered))
-	extIDs := make([]string, 0, len(discovered))
-	sourceSet := make(map[string]struct{}, 3)
-	sources := make([]string, 0, 3)
 	for _, entry := range discovered {
 		extID := truncateRunes(strings.TrimSpace(entry.item.ExternalID), 180)
 		urlVal := truncateRunes(strings.TrimSpace(entry.item.URL), 500)
@@ -525,38 +522,18 @@ func (c *Configuration) ScanEngagementTopics(ctx context.Context, actor Actor, t
 		}
 		seenKeys[key] = true
 		unique = append(unique, entry)
-		extIDs = append(extIDs, extID)
-		if _, ok := sourceSet[entry.item.Source]; !ok {
-			sourceSet[entry.item.Source] = struct{}{}
-			sources = append(sources, entry.item.Source)
-		}
 	}
 	if len(unique) == 0 {
 		return []EngagementOpportunityRecord{}, nil
 	}
 
-	existingRows, err := c.client.EngagementOpportunity.Query().Where(
-		engagementopportunity.OrganizationID(actor.OrganizationID),
-		engagementopportunity.SourceIn(sources...),
-		engagementopportunity.ExternalIDIn(extIDs...),
-	).Select(engagementopportunity.FieldSource, engagementopportunity.FieldExternalID).All(ctx)
-	if err != nil {
-		return nil, err
-	}
-	existingKeys := make(map[string]bool, len(existingRows))
-	for _, r := range existingRows {
-		existingKeys[r.Source+":"+r.ExternalID] = true
-	}
-
 	builders := make([]*ent.EngagementOpportunityCreate, 0, len(unique))
-	toInsert := make([]topicDiscovery, 0, len(unique))
+	newIDs := make([]string, 0, len(unique))
 	for _, entry := range unique {
-		if existingKeys[entry.item.Source+":"+entry.item.ExternalID] {
-			continue
-		}
-		toInsert = append(toInsert, entry)
+		id := cuid.New()
+		newIDs = append(newIDs, id)
 		builders = append(builders, c.client.EngagementOpportunity.Create().
-			SetID(cuid.New()).
+			SetID(id).
 			SetOrganizationID(actor.OrganizationID).
 			SetNillableSocialSetID(entry.topic.SocialSetID).
 			SetTopicID(entry.topic.ID).
@@ -569,46 +546,27 @@ func (c *Configuration) ScanEngagementTopics(ctx context.Context, actor Actor, t
 			SetRelevanceScore(entry.item.Score).
 			SetStatus(engagementopportunity.StatusNEW))
 	}
-	if len(builders) == 0 {
-		return []EngagementOpportunityRecord{}, nil
-	}
-
-	rows, err := c.client.EngagementOpportunity.CreateBulk(builders...).Save(ctx)
-	if err == nil {
-		created := make([]EngagementOpportunityRecord, 0, len(rows))
-		for _, r := range rows {
-			created = append(created, engagementOpportunityRecord(r))
-		}
-		return created, nil
-	}
-	if !ent.IsConstraintError(err) {
+	if err := c.client.EngagementOpportunity.CreateBulk(builders...).
+		OnConflictColumns(
+			engagementopportunity.FieldOrganizationID,
+			engagementopportunity.FieldSource,
+			engagementopportunity.FieldExternalID,
+		).
+		DoNothing().
+		Exec(ctx); err != nil {
 		return nil, err
 	}
 
-	// Concurrent scan raced on one row: insert individually, ignoring only duplicate constraint errors.
-	created := make([]EngagementOpportunityRecord, 0, len(toInsert))
-	for _, entry := range toInsert {
-		row, saveErr := c.client.EngagementOpportunity.Create().
-			SetID(cuid.New()).
-			SetOrganizationID(actor.OrganizationID).
-			SetNillableSocialSetID(entry.topic.SocialSetID).
-			SetTopicID(entry.topic.ID).
-			SetSource(entry.item.Source).
-			SetExternalID(entry.item.ExternalID).
-			SetURL(entry.item.URL).
-			SetAuthorHandle(truncateRunes(entry.item.AuthorHandle, 120)).
-			SetTitle(truncateRunes(entry.item.Title, 240)).
-			SetExcerpt(truncateRunes(entry.item.Excerpt, 600)).
-			SetRelevanceScore(entry.item.Score).
-			SetStatus(engagementopportunity.StatusNEW).
-			Save(ctx)
-		if ent.IsConstraintError(saveErr) {
-			continue
-		}
-		if saveErr != nil {
-			return nil, saveErr
-		}
-		created = append(created, engagementOpportunityRecord(row))
+	rows, err := c.client.EngagementOpportunity.Query().Where(
+		engagementopportunity.OrganizationID(actor.OrganizationID),
+		engagementopportunity.IDIn(newIDs...),
+	).All(ctx)
+	if err != nil {
+		return nil, err
+	}
+	created := make([]EngagementOpportunityRecord, 0, len(rows))
+	for _, r := range rows {
+		created = append(created, engagementOpportunityRecord(r))
 	}
 	return created, nil
 }

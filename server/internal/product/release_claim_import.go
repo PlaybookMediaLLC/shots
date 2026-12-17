@@ -142,54 +142,111 @@ func importSpecClaims(ctx context.Context, tx *ent.Tx, actor Actor, spec, previo
 			versionsByID[row.ID] = row
 		}
 	}
+	type pendingVersion struct {
+		claimID    string
+		versionID  string
+		number     int64
+		text       string
+		qualifiers releasefacts.ClaimQualifiers
+		hash       string
+	}
+	var newClaimCreates []*ent.ReleaseClaimCreate
+	var newVersions []pendingVersion
+	var updateClaimIDs, updateVersionIDs []string
 	bindingCreates := make([]*ent.ClaimPathBindingCreate, 0, len(paths))
 	for i := range paths {
 		path := &paths[i]
-		var claim *ent.ReleaseClaim
-		var version *ent.ReleaseClaimVersion
+		var claimID string
+		var versionID string
 		qualifiers := releasefacts.ClaimQualifiers{}
 		number := int64(1)
 		if path.ClaimID != "" {
 			if seen[path.ClaimID] {
 				return nil, nil, ErrInvalidInput
 			}
-			claim = claimsByID[path.ClaimID]
+			claim := claimsByID[path.ClaimID]
 			if claim == nil {
 				return nil, nil, publishing.ErrNotFound
 			}
 			if claim.CurrentVersionID == nil || *claim.CurrentVersionID != path.ClaimVersionID {
 				return nil, nil, publishing.ErrConflict
 			}
-			version = versionsByID[path.ClaimVersionID]
+			version := versionsByID[path.ClaimVersionID]
 			if version == nil || version.ClaimID != claim.ID {
 				return nil, nil, publishing.ErrNotFound
 			}
+			claimID = claim.ID
 			if version.Text != path.Text {
 				if version.Version == math.MaxInt64 {
 					return nil, nil, publishing.ErrConflict
 				}
 				qualifiers, number = version.Qualifiers, version.Version+1
-				version = nil
+			} else {
+				versionID = version.ID
 			}
 		} else {
-			claim, err = tx.ReleaseClaim.Create().SetID(cuid.New()).SetOrganizationID(actor.OrganizationID).SetReleaseID(spec.ReleaseID).Save(ctx)
-			if err != nil {
-				return nil, nil, err
-			}
+			claimID = cuid.New()
+			newClaimCreates = append(newClaimCreates, tx.ReleaseClaim.Create().SetID(claimID).SetOrganizationID(actor.OrganizationID).SetReleaseID(spec.ReleaseID))
 		}
-		seen[claim.ID] = true
-		if version == nil {
-			version, err = createClaimVersion(ctx, tx, actor, spec.ReleaseID, claim.ID, number, path.Text, qualifiers, origin, &spec.ID)
+		seen[claimID] = true
+		if versionID == "" {
+			hash, _, err := releasefacts.CanonicalHash("shots.claim.v1", struct {
+				Text       string                       `json:"text"`
+				Qualifiers releasefacts.ClaimQualifiers `json:"qualifiers"`
+			}{path.Text, qualifiers})
 			if err != nil {
-				return nil, nil, err
+				return nil, nil, ErrInvalidInput
 			}
-			if err := tx.ReleaseClaim.UpdateOneID(claim.ID).SetCurrentVersionID(version.ID).ClearCurrentSupportSetID().ClearCurrentDecisionID().Exec(ctx); err != nil {
-				return nil, nil, err
-			}
+			versionID = cuid.New()
+			newVersions = append(newVersions, pendingVersion{
+				claimID:    claimID,
+				versionID:  versionID,
+				number:     number,
+				text:       path.Text,
+				qualifiers: qualifiers,
+				hash:       hash,
+			})
+			updateClaimIDs = append(updateClaimIDs, claimID)
+			updateVersionIDs = append(updateVersionIDs, versionID)
 		}
-		path.ClaimID, path.ClaimVersionID = claim.ID, version.ID
-		bindingCreates = append(bindingCreates, tx.ClaimPathBinding.Create().SetID(cuid.New()).SetOrganizationID(actor.OrganizationID).SetReleaseID(spec.ReleaseID).SetSpecID(spec.ID).SetLegacyPath(path.Path).SetClaimID(claim.ID).SetClaimVersionID(version.ID))
-		ids = append(ids, version.ID)
+		path.ClaimID, path.ClaimVersionID = claimID, versionID
+		bindingCreates = append(bindingCreates, tx.ClaimPathBinding.Create().SetID(cuid.New()).SetOrganizationID(actor.OrganizationID).SetReleaseID(spec.ReleaseID).SetSpecID(spec.ID).SetLegacyPath(path.Path).SetClaimID(claimID).SetClaimVersionID(versionID))
+		ids = append(ids, versionID)
+	}
+	if len(newClaimCreates) > 0 {
+		if err := tx.ReleaseClaim.CreateBulk(newClaimCreates...).Exec(ctx); err != nil {
+			return nil, nil, err
+		}
+	}
+	if len(newVersions) > 0 {
+		versionCreates := make([]*ent.ReleaseClaimVersionCreate, 0, len(newVersions))
+		for _, v := range newVersions {
+			versionCreates = append(versionCreates, tx.ReleaseClaimVersion.Create().
+				SetID(v.versionID).
+				SetOrganizationID(actor.OrganizationID).
+				SetReleaseID(spec.ReleaseID).
+				SetClaimID(v.claimID).
+				SetVersion(v.number).
+				SetNillableSpecID(&spec.ID).
+				SetText(v.text).
+				SetQualifiers(v.qualifiers).
+				SetContentSha256(v.hash).
+				SetOrigin(releaseclaimversion.Origin(origin)).
+				SetAuthorID(actor.UserID))
+		}
+		if err := tx.ReleaseClaimVersion.CreateBulk(versionCreates...).Exec(ctx); err != nil {
+			return nil, nil, err
+		}
+	}
+	if len(updateClaimIDs) > 0 {
+		if _, err := tx.PlatformExec(ctx,
+			`UPDATE platform_release_claim AS c
+			SET "currentVersionId" = v.version_id, "currentSupportSetId" = NULL, "currentDecisionId" = NULL
+			FROM unnest($3::text[], $4::text[]) AS v(claim_id, version_id)
+			WHERE c."organizationId" = $1 AND c."releaseId" = $2 AND c.id = v.claim_id`,
+			actor.OrganizationID, spec.ReleaseID, updateClaimIDs, updateVersionIDs); err != nil {
+			return nil, nil, err
+		}
 	}
 	if len(bindingCreates) > 0 {
 		if _, err := tx.ClaimPathBinding.CreateBulk(bindingCreates...).Save(ctx); err != nil {

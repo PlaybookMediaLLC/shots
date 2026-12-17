@@ -73,9 +73,15 @@ func (c *Configuration) ListSocialObservations(ctx context.Context, actor Actor,
 			subjects = append(subjects, row.SubjectID)
 		}
 	}
-	posts, err := c.client.ScheduledPost.Query().Where(scheduledpost.IDIn(subjects...), scheduledpost.OrganizationID(actor.OrganizationID), scheduledpost.SocialSetID(setID)).All(ctx)
-	if err != nil {
-		return nil, err
+	var posts []*ent.ScheduledPost
+	if len(subjects) > 0 {
+		posts, err = c.client.ScheduledPost.Query().
+			Where(scheduledpost.IDIn(sortedUnique(subjects)...), scheduledpost.OrganizationID(actor.OrganizationID), scheduledpost.SocialSetID(setID)).
+			Select(scheduledpost.FieldID, scheduledpost.FieldContentDraftID, scheduledpost.FieldCaption, scheduledpost.FieldRemotePostID).
+			All(ctx)
+		if err != nil {
+			return nil, err
+		}
 	}
 	draftIDs := []string{}
 	for _, post := range posts {
@@ -83,9 +89,15 @@ func (c *Configuration) ListSocialObservations(ctx context.Context, actor Actor,
 			draftIDs = append(draftIDs, *post.ContentDraftID)
 		}
 	}
-	drafts, err := c.client.ContentDraft.Query().Where(contentdraft.IDIn(draftIDs...), contentdraft.OrganizationID(actor.OrganizationID), contentdraft.SocialSetID(setID)).All(ctx)
-	if err != nil {
-		return nil, err
+	var drafts []*ent.ContentDraft
+	if len(draftIDs) > 0 {
+		drafts, err = c.client.ContentDraft.Query().
+			Where(contentdraft.IDIn(sortedUnique(draftIDs)...), contentdraft.OrganizationID(actor.OrganizationID), contentdraft.SocialSetID(setID)).
+			Select(contentdraft.FieldID, contentdraft.FieldTitle).
+			All(ctx)
+		if err != nil {
+			return nil, err
+		}
 	}
 	draftTitles := map[string]string{}
 	for _, draft := range drafts {
@@ -244,7 +256,10 @@ func (c *Configuration) CollectSocialAnalytics(ctx context.Context) (int, error)
 		if len(ids) == 0 {
 			return result, nil
 		}
-		rows, err := c.client.PlatformSocialObservation.Query().Where(observation.IDIn(ids...)).All(ctx)
+		rows, err := c.client.PlatformSocialObservation.Query().
+			Where(observation.IDIn(ids...)).
+			Select(observation.FieldID, observation.FieldStatus, observation.FieldObservedAt).
+			All(ctx)
 		if err != nil {
 			return nil, err
 		}

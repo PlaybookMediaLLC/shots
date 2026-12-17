@@ -1,6 +1,7 @@
-h1:6ERrMdPVdfZw5UdFgH6JKFl9HUTWcFYpNhYvH9EZS5E=
+h1:KqBobLJM6Wajr4EdHhhNoBGqSkEvT7g6G6Bt20Wj6wk=
 0001_init.sql h1:k/3KJcEJTYuzQF9NqYniDuKuqVytLzx1RMX+1/pBn3c=
 0002_platform_activity_binding.sql h1:bm2D0MsmW21tSpsI4o9Unk02HXaksqTTclez2pHbqi0=
 0003_verified_provider_capabilities.sql h1:guvJWbybiuAdJbzCYHWsfF7uAS2p6GTgOah72JnabvI=
 0004_refresh_lease_and_indexes.sql h1:F6DZLwyk4rgV8pHl3a/6XIQxS9C+Mm+jaasfWr+Mr2k=
 0005_drop_redundant_and_add_indexes.sql h1:VvKQ1EhcXl0G07Zy9Mi3PmBszrRYunuV43W4I739Jig=
+0006_mentions_and_user_search_indexes.sql h1:jTeQNcX2XE2VLiJv00xUoPOklpgtqc0H1d/fWHp8M5U=

@@ -3,6 +3,8 @@ package activity
 
 import (
 	"context"
+	"database/sql"
+	"errors"
 	"fmt"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/outboxevent"
@@ -110,16 +112,21 @@ func Emit(ctx context.Context, tx *ent.Tx, org, kind, resourceType, resourceID, 
 	if key == "" {
 		key = id
 	}
-	exists, err := tx.OutboxEvent.Query().Where(outboxevent.OrganizationID(org), outboxevent.IdempotencyKey("activity:"+kind+":"+key)).Exist(ctx)
-	if err != nil {
-		return err
-	}
-	if exists {
+	err := tx.OutboxEvent.Create().
+		SetID(id).
+		SetOrganizationID(org).
+		SetType("activity."+kind).
+		SetAggregateType(resourceType).
+		SetAggregateID(resourceID).
+		SetPayload(payload).
+		SetIdempotencyKey("activity:"+kind+":"+key).
+		OnConflictColumns(outboxevent.FieldOrganizationID, outboxevent.FieldIdempotencyKey).
+		DoNothing().
+		Exec(ctx)
+	if errors.Is(err, sql.ErrNoRows) {
 		return nil
 	}
-	return tx.OutboxEvent.Create().SetID(id).SetOrganizationID(org).SetType("activity." + kind).
-		SetAggregateType(resourceType).SetAggregateID(resourceID).SetPayload(payload).
-		SetIdempotencyKey("activity:" + kind + ":" + key).Exec(ctx)
+	return err
 }
 
 func catalogue(definitions []Definition) []Definition {
