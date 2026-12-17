@@ -21,6 +21,33 @@ test.beforeAll(async () => {
   await mkdir('.context/ux-redesign', { recursive: true })
 })
 
+test('feedback shows the audience before leaving Shots on desktop and mobile', async ({
+  app,
+  page,
+}) => {
+  await app.open('/home')
+  for (const width of [1280, 320]) {
+    await page.setViewportSize({ width, height: 720 })
+    if (width === 320) await page.getByRole('button', { name: 'Open navigation' }).click()
+    const trigger = page.getByRole('button', { name: 'Send feedback', exact: true })
+    await trigger.click()
+    const dialog = page.getByRole('dialog', { name: 'Send feedback about Shots' })
+    for (const name of ['Public board', 'Signed-in board', 'Private message']) {
+      await expect(dialog.getByRole('heading', { name, exact: true })).toBeVisible()
+    }
+    await expect(dialog.getByRole('link')).toHaveCount(4)
+    await expect(dialog.getByRole('link', { name: 'Message support' })).toBeInViewport()
+    await dialog.getByRole('link', { name: 'Message support' }).focus()
+    await page.keyboard.press('Tab')
+    const close = dialog.getByRole('button', { name: 'Close' })
+    await expect(close).toBeFocused()
+    await expect(close).toHaveCSS('outline-style', 'solid')
+    await page.keyboard.press('Escape')
+    await expect(trigger).toBeFocused()
+    await expect(page).toHaveURL(/\/home$/)
+  }
+})
+
 test(
   'job navigation preserves projects and one command owner restores focus',
   { tag: '@journey' },
