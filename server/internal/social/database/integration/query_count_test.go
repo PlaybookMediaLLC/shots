@@ -66,16 +66,16 @@ func setupRecorded(t *testing.T, providerNames ...string) (*fixture, *sqlRecorde
 	providers := map[string]*fakeProvider{}
 	list := make([]integrations.Provider, 0, len(providerNames))
 	for _, name := range providerNames {
-		p := &fakeProvider{name: name}
+		p := newFake(name)
 		providers[name] = p
 		list = append(list, p)
 	}
 	notifications := &fakeNotifications{}
 	storage := &fakeUploader{}
-	service := NewService(NewRepository(client, storage), notifications, integrations.NewManager(list), nil, nil, redis.NewMemory(), storage)
+	service := NewService(NewRepository(client, storage), nil, integrations.NewManager(list), notifications, nil, redis.NewMemory(), storage)
 	return &fixture{
 		client: client, service: service, org: org, ctx: ctx,
-		providers: providers, notifications: notifications, storage: storage,
+		providers: providers, notifications: notifications,
 	}, rec
 }
 

@@ -2,7 +2,6 @@ package product
 
 import (
 	"context"
-	"errors"
 	"math"
 	"slices"
 	"sort"

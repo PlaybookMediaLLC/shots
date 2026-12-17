@@ -120,47 +120,6 @@ func (r *Repository) SetConnectionProfile(ctx context.Context, id, name, handle,
 	return update.Save(ctx)
 }
 
-// ConnectionProfileUpdate carries display metadata to apply to one channel connection.
-type ConnectionProfileUpdate struct {
-	ID        string
-	Name      string
-	Handle    string
-	AvatarURL string
-}
-
-// SetConnectionProfiles batch-updates display metadata for multiple channel
-// connections in one SQL statement, preserving existing values for empty fields.
-func (r *Repository) SetConnectionProfiles(ctx context.Context, updates []ConnectionProfileUpdate) error {
-	if len(updates) == 0 {
-		return nil
-	}
-	ctx = ensureSystemViewer(ctx, "publishing:set-connection-profiles")
-	ids := make([]string, 0, len(updates))
-	names := make([]string, 0, len(updates))
-	handles := make([]string, 0, len(updates))
-	avatars := make([]string, 0, len(updates))
-	for _, u := range updates {
-		if u.ID == "" || (u.Name == "" && u.Handle == "" && u.AvatarURL == "") {
-			continue
-		}
-		ids = append(ids, u.ID)
-		names = append(names, u.Name)
-		handles = append(handles, u.Handle)
-		avatars = append(avatars, u.AvatarURL)
-	}
-	if len(ids) == 0 {
-		return nil
-	}
-	_, err := r.client.PlatformExec(ctx, `UPDATE channel_connection c
-		SET "displayName" = CASE WHEN u.display_name <> '' THEN u.display_name ELSE c."displayName" END,
-			handle = CASE WHEN u.handle <> '' THEN u.handle ELSE c.handle END,
-			"avatarUrl" = CASE WHEN u.avatar_url <> '' THEN u.avatar_url ELSE c."avatarUrl" END,
-			"updatedAt" = now()
-		FROM unnest($1::text[], $2::text[], $3::text[], $4::text[]) AS u(id, display_name, handle, avatar_url)
-		WHERE c.id = u.id`, ids, names, handles, avatars)
-	return err
-}
-
 func (r *Repository) ListConnections(ctx context.Context, organizationID string) ([]*ent.ChannelConnection, error) {
 	ctx = ensureTenantViewer(ctx, organizationID, nil, "")
 	return r.client.ChannelConnection.Query().

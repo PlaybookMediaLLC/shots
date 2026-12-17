@@ -13,7 +13,6 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/analyticsaccount"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/analyticspost"
-	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/analyticssnapshot"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/channelconnection"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/publicationattempt"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/scheduledpost"
@@ -557,7 +556,7 @@ func (c *Configuration) importCanonicalAnalyticsPosts(ctx context.Context, conne
 			}
 		}
 		if post.MetricsAt != nil && len(post.Metrics) > 0 {
-			if e = c.RecordAnalyticsSnapshot(ctx, connection.OrganizationID, connection.ID, "post", remote.ID, *post.MetricsAt, time.Now().UTC(), post.Metrics, int(post.MetricsAt.Sub(*at).Minutes())); e != nil {
+			if e := c.RecordAnalyticsSnapshot(ctx, connection.OrganizationID, connection.ID, "post", remote.ID, *post.MetricsAt, time.Now().UTC(), post.Metrics, int(post.MetricsAt.Sub(*at).Minutes())); e != nil {
 				return e
 			}
 		}

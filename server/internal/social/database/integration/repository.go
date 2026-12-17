@@ -569,9 +569,6 @@ func requireSocialOrgViewer(ctx context.Context, org string) error {
 		return privacy.Denyf("social/privacy: missing viewer")
 	}
 	if v.IsSystem() {
-		if strings.TrimSpace(v.SystemReason()) == "" {
-			return privacy.Denyf("social/privacy: system viewer missing reason")
-		}
 		return nil
 	}
 	if v.IsTenant() {

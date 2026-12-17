@@ -1,34 +1,29 @@
 package graphql_test
 
 import (
-	"context"
 	"encoding/json"
 	"strings"
 	"testing"
 
+	"entgo.io/ent/dialect"
+	entsql "entgo.io/ent/dialect/sql"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/database/dbtest"
 	internalgraphql "github.com/PlaybookMediaLLC/screenshot-studio/services/internal/graphql"
-	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/product"
 )
 
 func TestCreateCampaignAndDecideCreativeVariantSelectionSets(t *testing.T) {
 	db := requireTestDB(t)
 	tenant := seedTenant(t, db, "selset", 1)
 
-	recClient, rec := dbtest.NewRecordedClient(db)
-	h := internalgraphql.NewHandler(internalgraphql.Config{
-		ReadClient:  recClient,
-		WriteClient: recClient,
-	})
-
-	execGQL := func(actor product.Actor, query string, vars map[string]any) gqlResp {
-		t.Helper()
-		return postGQL(t, h, actor, query, vars)
+	recDrv, rec := dbtest.NewRecordingDriver(entsql.OpenDB(dialect.Postgres, db.SQL))
+	h, err := internalgraphql.NewServer(internalgraphql.Config{Driver: recDrv})
+	if err != nil {
+		t.Fatal(err)
 	}
 
 	// 1. CreateCampaign selecting ONLY `{ created }` skips the post-mutation Campaign SELECT completely.
 	rec.Reset()
-	resp := execGQL(tenant.owner, `mutation($input: CreateCampaignInput!) {
+	resp := doGraphQL(t, h, &tenant.owner, `mutation($input: CreateCampaignInput!) {
 		createCampaign(input: $input) {
 			created
 		}
@@ -72,7 +67,7 @@ func TestCreateCampaignAndDecideCreativeVariantSelectionSets(t *testing.T) {
 
 	// 2. CreateCampaign selecting `{ created campaign { id name release { id title } } }` projects only requested columns and eager-loads release.
 	rec.Reset()
-	resp = execGQL(tenant.owner, `mutation($input: CreateCampaignInput!) {
+	resp = doGraphQL(t, h, &tenant.owner, `mutation($input: CreateCampaignInput!) {
 		createCampaign(input: $input) {
 			created
 			... on CreateCampaignPayload {
@@ -140,7 +135,7 @@ func TestCreateCampaignAndDecideCreativeVariantSelectionSets(t *testing.T) {
 	// 3. DecideCreativeVariant selecting ONLY `{ approval { id status } }` skips the CreativeVariant re-query and projects Approval columns.
 	variantGID := internalgraphql.EncodeGlobalID(internalgraphql.NodeCreativeVariant, tenant.variantID)
 	rec.Reset()
-	resp = execGQL(tenant.owner, `mutation($id: ID!) {
+	resp = doGraphQL(t, h, &tenant.owner, `mutation($id: ID!) {
 		decideCreativeVariant(id: $id, input: { status: APPROVED, reason: "Ship it" }) {
 			approval {
 				id
@@ -178,7 +173,7 @@ func TestCreateCampaignAndDecideCreativeVariantSelectionSets(t *testing.T) {
 
 	// 4. DecideCreativeVariant selecting ONLY `{ variant { id status } }` skips the Approval re-query and projects Variant columns.
 	rec.Reset()
-	resp = execGQL(tenant.owner, `mutation($id: ID!) {
+	resp = doGraphQL(t, h, &tenant.owner, `mutation($id: ID!) {
 		decideCreativeVariant(id: $id, input: { status: REJECTED, reason: "Needs polish" }) {
 			variant {
 				id
@@ -213,7 +208,4 @@ func TestCreateCampaignAndDecideCreativeVariantSelectionSets(t *testing.T) {
 	if variantSelect == "" || strings.Contains(variantSelect, `"content"`) {
 		t.Fatalf("expected projected creative_variant SELECT without unselected content column, got: %s", variantSelect)
 	}
-
-	// Keep context import used if needed in future expansions.
-	_ = context.Background()
 }
