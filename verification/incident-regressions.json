@@ -906,6 +906,36 @@
       "goldenPaths": ["GP-08", "GP-09"],
       "invariants": ["INV-01", "INV-07"],
       "regressionTests": ["server/internal/product/content_draft_publish_integration_test.go"]
+    },
+    {
+      "id": "REG-75",
+      "title": "Delayed editor saves keep manual network text after a conflict",
+      "discoveredDate": "2026-12-17",
+      "rootCause": "A title conflict adopted a teammate's version in memory while the mounted editor kept the previous LinkedIn text.",
+      "systemicFix": "Refresh the manual editor when a successful rebase adopts the server version. Exercise the next edit after a real two-tab conflict.",
+      "goldenPaths": ["GP-07"],
+      "invariants": ["INV-01", "INV-02"],
+      "regressionTests": ["clients/apps/web/test/e2e/content-draft-collaboration.spec.ts"]
+    },
+    {
+      "id": "REG-76",
+      "title": "Accepting a rewrite preserves the editor reservation",
+      "discoveredDate": "2026-12-17",
+      "rootCause": "Replacing the network editor remounted the collaboration room, released its reservation and removed the owner's undo action.",
+      "systemicFix": "Keep the active room mounted for its draft and collaboration generation while resetting independent network editors.",
+      "goldenPaths": ["GP-07", "GP-15"],
+      "invariants": ["INV-01", "INV-02"],
+      "regressionTests": ["clients/apps/web/test/e2e/content-draft-collaboration.spec.ts"]
+    },
+    {
+      "id": "REG-77",
+      "title": "A late image description cannot edit a reserved draft",
+      "discoveredDate": "2026-12-17",
+      "rootCause": "An open description dialog could complete a pending upload and write to a draft after a teammate reserved it.",
+      "systemicFix": "Close tools that lost permission and discard responses once the original control has detached. Verify the stored draft after the late response.",
+      "goldenPaths": ["GP-07", "GP-14"],
+      "invariants": ["INV-01", "INV-02"],
+      "regressionTests": ["clients/apps/web/test/e2e/write-media.spec.ts"]
     }
   ]
 }

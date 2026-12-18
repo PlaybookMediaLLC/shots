@@ -77,7 +77,7 @@ export function DescribeImages({
   ])
   const [alts, setAlts] = React.useState(() => images.map((image) => image.alt))
   const [busy, setBusy] = React.useState(false)
-  const save = async () => {
+  const save = async (button: HTMLButtonElement) => {
     setBusy(true)
     try {
       for (const [index, image] of images.entries()) {
@@ -89,6 +89,7 @@ export function DescribeImages({
           body: { altText: alt },
           method: 'PUT',
         })
+        if (!button.isConnected) return
         // Descriptions are asset-scoped. Refresh every occurrence by asset identity,
         // including copies, even if the document changed while the dialog was open.
         for (const current of draftImages(editor)) {
@@ -180,7 +181,11 @@ export function DescribeImages({
           <Button disabled={busy} onClick={onClose} type="button" variant="outline">
             Cancel
           </Button>
-          <Button disabled={busy || images.length === 0} onClick={() => void save()} type="button">
+          <Button
+            disabled={busy || images.length === 0}
+            onClick={(event) => void save(event.currentTarget)}
+            type="button"
+          >
             Save descriptions
           </Button>
         </DialogFooter>
@@ -203,7 +208,7 @@ export function PreviewImageDescription({
 }) {
   const [alt, setAlt] = React.useState(initialAlt)
   const [busy, setBusy] = React.useState(false)
-  const save = async () => {
+  const save = async (button: HTMLButtonElement) => {
     if (Array.from(alt.trim()).length > 1000)
       return toast.error('Descriptions can contain up to 1,000 characters.')
     setBusy(true)
@@ -212,6 +217,8 @@ export function PreviewImageDescription({
         method: 'PUT',
         body: { altText: alt.trim() },
       })
+      // A reservation can retire this dialog while the asset write is pending.
+      if (!button.isConnected) return
       onSaved(alt.trim())
       onClose()
     } catch (error) {
@@ -241,7 +248,7 @@ export function PreviewImageDescription({
           <Button variant="outline" onClick={onClose} disabled={busy}>
             Cancel
           </Button>
-          <Button disabled={busy} onClick={() => void save()}>
+          <Button disabled={busy} onClick={(event) => void save(event.currentTarget)}>
             Save description
           </Button>
         </DialogFooter>

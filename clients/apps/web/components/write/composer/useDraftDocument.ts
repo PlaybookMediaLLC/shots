@@ -263,6 +263,11 @@ export function useDraftDocument({
               toast.info('This draft was changed elsewhere. Your edit is kept above the editor.')
               return false
             }
+            // Manual editors read their initial body once. Refresh them when the
+            // rebase adopts a peer's version, without reconnecting the live room.
+            if (JSON.stringify(merged.versions) !== JSON.stringify(latest.current.versions)) {
+              setEditorKey((key) => key + 1)
+            }
             latest.current = merged
             setDocument(merged)
             baseline.current = remote

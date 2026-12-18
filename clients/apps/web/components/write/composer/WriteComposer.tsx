@@ -1460,6 +1460,8 @@ export function WriteComposer({
   if (editing.blocked) {
     if (dialog && dialog !== 'backups' && dialog !== 'compare' && dialog !== 'share') setDialog(null)
     if (reviewOpen) setReviewOpen(false)
+    if (description) setDescription(null)
+    if (tool) setTool(null)
   }
   useWriteAbility({
     canManageSets,
@@ -2608,9 +2610,13 @@ export function WriteComposer({
               initialDiscussions={discussions.current}
               onBufferedPaste={notePaste}
               initialValue={document.value}
-              // A new generation is a new live room. Without one, every body save
-              // bumps it, and keying on it remounted the editor (and lost focus) per save.
-              key={`primary-${editorKey}${collaboration ? `-${server.collabGeneration}` : ''}`}
+              // A manual rewrite or undo must keep the live room and its reservation.
+              // Only a different draft or generation starts a new collaborative editor.
+              key={
+                collaboration
+                  ? `room-${initial.id}-${server.collabGeneration}`
+                  : `primary-${editorKey}`
+              }
               onChange={(next) => update({ value: next })}
               onDiscussionsChange={onDiscussionsChange}
               onEditor={setPrimaryEditor}

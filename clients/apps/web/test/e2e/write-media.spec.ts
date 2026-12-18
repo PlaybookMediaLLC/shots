@@ -1,4 +1,5 @@
 import sharp from 'sharp'
+import { z } from 'zod'
 import { readFile } from 'node:fs/promises'
 import { createHash, randomBytes } from 'node:crypto'
 import {
@@ -1053,3 +1054,78 @@ test(
     await expect(strip.getByTestId('media-strip-item')).toHaveCount(1)
   }
 )
+
+test('TF-086: a pending preview description cannot rewrite a reserved draft', async ({
+  page,
+  startWorkspace,
+}) => {
+  const { channels } = await startWorkspace({ channels: ['x', 'linkedin'] })
+  const id = await openNewDraft(page, {
+    primaryPlatform: 'x',
+    channelConnectionIds: [channels.x, channels.linkedin],
+  })
+  await draftEditor(page).click()
+  await page.keyboard.insertText('A simple graphic.')
+  const buffer = await sharp({
+    create: { width: 360, height: 180, channels: 3, background: '#64748b' },
+  })
+    .png()
+    .toBuffer()
+  await page
+    .locator('input[type=file][aria-label="Insert media"]')
+    .setInputFiles({ name: 'reserved.png', mimeType: 'image/png', buffer })
+  await expect(draftEditor(page).locator('figure img')).toHaveCount(1)
+  await expectSaved(page)
+  const endpoint = `/api/v1/content-drafts/${id}`
+  const snapshot = async () => {
+    const res = await apiRequest(page, endpoint)
+    expect(res.status).toBe(200)
+    const { body, platformVersions } = z
+      .object({ body: z.array(z.unknown()), platformVersions: z.unknown() })
+      .parse(res.body)
+    return { body, platformVersions }
+  }
+  const other = await page.context().newPage()
+  const pending = Promise.withResolvers<void>()
+  const release = Promise.withResolvers<void>()
+  try {
+    await other.goto(`/publish/${id}`)
+    await expect(draftEditor(other).locator('figure img')).toHaveCount(1)
+    await other.getByRole('button', { name: 'Preview', exact: true }).click()
+    await other.getByRole('button', { name: 'Add image description' }).first().click()
+    const field = other.getByRole('textbox', { name: 'Image description', exact: true })
+    await field.fill('A delayed description.')
+    const before = await snapshot()
+    await other.route('**/api/v1/assets/*/alt-text', async (route) => {
+      const response = await route.fetch()
+      pending.resolve()
+      await release.promise
+      await route.fulfill({ response })
+    })
+    const done = other.waitForResponse(
+      (r) => r.request().method() === 'PUT' && r.url().endsWith('/alt-text')
+    )
+    await other.getByRole('button', { name: 'Save description', exact: true }).click()
+    await pending.promise
+    await page.getByRole('button', { name: 'More draft actions' }).click()
+    await page.getByRole('menuitem', { name: 'Edit exclusively' }).click()
+    await expect(other.getByTestId('editing-reservation')).toContainText('Another editor')
+    await expect(field).toHaveCount(0)
+    release.resolve()
+    expect((await done).ok()).toBe(true)
+    await page.getByRole('button', { name: 'Allow shared editing' }).click()
+    await expect(other.getByLabel('Draft title', { exact: true })).toBeEnabled()
+    await other.getByLabel('Draft title', { exact: true }).fill('Ready for review')
+    await expect
+      .poll(
+        async () =>
+          z.object({ title: z.string() }).parse((await apiRequest(page, endpoint)).body).title
+      )
+      .toBe('Ready for review')
+    await expectSaved(other)
+    expect(await snapshot()).toEqual(before)
+  } finally {
+    release.resolve()
+    await other.close()
+  }
+})
