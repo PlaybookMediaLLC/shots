@@ -760,6 +760,16 @@
       "goldenPaths": ["GP-09"],
       "invariants": ["INV-01", "INV-07"],
       "regressionTests": ["server/internal/temporalpublishing/scheduling_integration_test.go"]
+    },
+    {
+      "id": "REG-61",
+      "title": "Large batches retain every gallery attachment in order",
+      "discoveredDate": "2026-12-17",
+      "rootCause": "The implicit asset limit cut off valid uploads after 500 rows. A batch of 26 galleries with 20 photos each could fail on intake or lose assets during readback and validation.",
+      "systemicFix": "Page each tenant-scoped upload and derivative query by asset ID. Reassemble photos in the submitted order and validate every gallery using a client with the production row limit.",
+      "goldenPaths": ["GP-07", "GP-09"],
+      "invariants": ["INV-01", "INV-10"],
+      "regressionTests": ["server/internal/product/content_batch_integration_test.go"]
     }
   ]
 }

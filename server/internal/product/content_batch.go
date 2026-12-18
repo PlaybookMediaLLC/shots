@@ -337,7 +337,7 @@ func (c *Configuration) batchWithItems(ctx context.Context, actor Actor, row *en
 	}
 	assetsByID := map[string]*ent.Asset{}
 	if len(assetIDs) > 0 {
-		assets, err := c.client.Asset.Query().
+		assets, err := readMediaAssets(ctx, c.client.Asset.Query().
 			Where(asset.OrganizationID(actor.OrganizationID), asset.IDIn(assetIDs...)).
 			Select(
 				asset.FieldID,
@@ -347,7 +347,7 @@ func (c *Configuration) batchWithItems(ctx context.Context, actor Actor, row *en
 				asset.FieldWidth,
 				asset.FieldHeight,
 				asset.FieldDurationMs,
-			).All(ctx)
+			).AssetQuery)
 		if err != nil {
 			return nil, err
 		}
@@ -631,7 +631,7 @@ func loadBatchItemPreload(ctx context.Context, client *ent.Client, organizationI
 		setChannelIDs: make(map[string]bool, len(channelIDs)),
 	}
 	if len(assetIDs) > 0 {
-		rows, err := client.Asset.Query().Where(asset.IDIn(assetIDs...), asset.OrganizationID(organizationID)).All(ctx)
+		rows, err := readMediaAssets(ctx, client.Asset.Query().Where(asset.IDIn(assetIDs...), asset.OrganizationID(organizationID)))
 		if err != nil {
 			return nil, err
 		}

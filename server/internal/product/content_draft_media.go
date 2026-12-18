@@ -48,14 +48,37 @@ func formatNames(types []string) string {
 	return strings.Join(names, ", ")
 }
 
+// readMediaAssets pages a workspace's selected uploads or derivatives. A
+// batch of 26 X galleries already exceeds the default Ent limit of 500.
+// Keep ID order here. The target's own IDs determine attachment order.
+func readMediaAssets(ctx context.Context, query *ent.AssetQuery) ([]*ent.Asset, error) {
+	const size = 400
+	query.Order(ent.Asc(asset.FieldID)).Limit(size)
+	var all []*ent.Asset
+	for {
+		page := query.Clone()
+		if len(all) > 0 {
+			page.Where(asset.IDGT(all[len(all)-1].ID))
+		}
+		rows, err := page.All(ctx)
+		if err != nil {
+			return nil, err
+		}
+		all = append(all, rows...)
+		if len(rows) < size {
+			return all, nil
+		}
+	}
+}
+
 // loadDraftAssetsMap batch-loads uploaded workspace assets by ID so target,
-// capability, and reply validators share one SQL query per schedule.
+// capability, and reply validators share the same rows.
 func loadDraftAssetsMap(ctx context.Context, client *ent.Client, organizationID string, ids []string) (map[string]*ent.Asset, error) {
 	byID := make(map[string]*ent.Asset, len(ids))
 	if len(ids) == 0 {
 		return byID, nil
 	}
-	rows, err := client.Asset.Query().Where(asset.IDIn(ids...), asset.OrganizationID(organizationID), asset.StatusEQ(asset.StatusUPLOADED)).All(ctx)
+	rows, err := readMediaAssets(ctx, client.Asset.Query().Where(asset.IDIn(ids...), asset.OrganizationID(organizationID), asset.StatusEQ(asset.StatusUPLOADED)))
 	if err != nil {
 		return nil, err
 	}
@@ -341,8 +364,8 @@ func (c *Configuration) probeDraftVideos(ctx context.Context, organizationID str
 	if len(ids) == 0 || c.objects == nil {
 		return nil
 	}
-	rows, err := c.client.Asset.Query().Where(asset.IDIn(ids...), asset.OrganizationID(organizationID), asset.StatusEQ(asset.StatusUPLOADED),
-		asset.MediaTypeIn("video/mp4", "video/quicktime"), asset.DurationMsIsNil()).All(ctx)
+	rows, err := readMediaAssets(ctx, c.client.Asset.Query().Where(asset.IDIn(sortedUnique(ids)...), asset.OrganizationID(organizationID), asset.StatusEQ(asset.StatusUPLOADED),
+		asset.MediaTypeIn("video/mp4", "video/quicktime"), asset.DurationMsIsNil()))
 	if err != nil {
 		return err
 	}
