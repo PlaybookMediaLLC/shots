@@ -11,11 +11,11 @@ import (
 	"slices"
 	"time"
 
+	entsql "entgo.io/ent/dialect/sql"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/kitartifactrevision"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/kitrevision"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/releasereadiness"
-	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/user"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/publishing"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/releasefacts"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/releasekits"
@@ -87,22 +87,21 @@ func (c *Configuration) kitJobTransaction(ctx context.Context, org, releaseID, r
 	if !found {
 		return publishing.ErrNotFound
 	}
-	if _, err := tx.PlatformExec(ctx, `SELECT id FROM "user" WHERE id=$1 FOR SHARE`, userID); err != nil {
+	var memberID, role string
+	var banned bool
+	memberCount := 0
+	if err := tx.PlatformQuery(ctx, `SELECT m.id, m.role, coalesce(u.banned, false)
+		FROM member m
+		JOIN "user" u ON u.id = m."userId"
+		WHERE m."organizationId" = $1 AND m."userId" = $2
+		FOR SHARE OF u, m`, []any{org, userID}, func(row entsql.ColumnScanner) error {
+		memberCount++
+		return row.Scan(&memberID, &role, &banned)
+	}); err != nil {
 		return err
 	}
-	if _, err := tx.PlatformExec(ctx, `SELECT id FROM member WHERE "organizationId"=$1 AND "userId"=$2 FOR SHARE`, org, userID); err != nil {
-		return err
-	}
-	active, err := tx.User.Query().Where(user.ID(userID), user.Or(user.BannedIsNil(), user.Banned(false))).Exist(ctx)
-	if err != nil {
-		return err
-	}
-	if !active {
+	if memberCount != 1 || banned {
 		return publishing.ErrForbidden
-	}
-	role, err := memberRole(ctx, tx.Client(), org, userID)
-	if err != nil {
-		return err
 	}
 	roles := readRoles
 	if permission == "release:create" {
@@ -114,8 +113,12 @@ func (c *Configuration) kitJobTransaction(ctx context.Context, org, releaseID, r
 	if !workspaceroles.Allows(role, roles...) {
 		return publishing.ErrForbidden
 	}
-	if err := requireNotDenied(ctx, tx.Client(), Actor{OrganizationID: org, UserID: userID}, permission); err != nil {
+	denied, err := deniedPermissionsForMember(ctx, tx.Client(), org, memberID, role)
+	if err != nil {
 		return err
+	}
+	if slices.Contains(denied, permission) {
+		return publishing.ErrForbidden
 	}
 	config := NewConfiguration(tx.Client())
 	if err := config.auth.AuthorizeWorkspace(ctx, org); err != nil {
@@ -137,10 +140,7 @@ func (c *Configuration) kitJobTransaction(ctx context.Context, org, releaseID, r
 	if _, err := tx.PlatformExec(ctx, `SELECT id FROM release WHERE "organizationId"=$1 AND id=$2 FOR SHARE`, org, releaseID); err != nil {
 		return err
 	}
-	if _, err := tx.PlatformExec(ctx, `SELECT id FROM platform_release_readiness WHERE "organizationId"=$1 AND "releaseId"=$2 FOR UPDATE`, org, releaseID); err != nil {
-		return err
-	}
-	root, err := tx.ReleaseReadiness.Query().Where(releasereadiness.OrganizationID(org), releasereadiness.ReleaseID(releaseID)).Only(ctx)
+	root, err := tx.ReleaseReadiness.Query().Where(releasereadiness.OrganizationID(org), releasereadiness.ReleaseID(releaseID)).ForUpdate().Only(ctx)
 	if err != nil {
 		return err
 	}
@@ -273,16 +273,31 @@ func (c *Configuration) processKitPreparation(ctx context.Context, org, id strin
 				if err := reserveStorage(ctx, tx, revision.OrganizationID, plan, reserveBytes); err != nil {
 					return err
 				}
-				for _, p := range toReserve {
-					if err := tx.KitArtifactRevision.UpdateOneID(p.artifact.ID).
-						SetOutputKey(p.key).
-						SetOutputSha256(p.hash).
-						SetOutputBytes(int64(len(p.output.Body))).
-						SetMediaType(p.output.MediaType).
-						SetRendererVersion(p.output.RendererVersion).
-						Exec(ctx); err != nil {
-						return err
-					}
+				ids := make([]string, len(toReserve))
+				keys := make([]string, len(toReserve))
+				hashes := make([]string, len(toReserve))
+				sizes := make([]int64, len(toReserve))
+				mediaTypes := make([]string, len(toReserve))
+				rendererVersions := make([]string, len(toReserve))
+				for i, p := range toReserve {
+					ids[i] = p.artifact.ID
+					keys[i] = p.key
+					hashes[i] = p.hash
+					sizes[i] = int64(len(p.output.Body))
+					mediaTypes[i] = p.output.MediaType
+					rendererVersions[i] = p.output.RendererVersion
+				}
+				if _, err := tx.PlatformExec(ctx, `UPDATE platform_kit_artifact_revision AS a
+					SET "outputKey" = v.output_key,
+					    "outputSha256" = v.output_sha256,
+					    "outputBytes" = v.output_bytes,
+					    "mediaType" = v.media_type,
+					    "rendererVersion" = v.renderer_version
+					FROM unnest($2::text[], $3::text[], $4::text[], $5::bigint[], $6::text[], $7::text[])
+					  AS v(id, output_key, output_sha256, output_bytes, media_type, renderer_version)
+					WHERE a."organizationId" = $1 AND a.id = v.id`,
+					revision.OrganizationID, ids, keys, hashes, sizes, mediaTypes, rendererVersions); err != nil {
+					return err
 				}
 			}
 			return nil
@@ -390,6 +405,7 @@ func (c *Configuration) processKitPreparation(ctx context.Context, org, id strin
 		}
 		manifest := current.Manifest
 		manifest.Artifacts = []releasekits.Artifact{}
+		var toCheck []releasekits.NativeSnapshot
 		for _, a := range rows {
 			if a.PreparedAt == nil {
 				return ErrStorageUnavailable
@@ -398,11 +414,12 @@ func (c *Configuration) processKitPreparation(ctx context.Context, org, id strin
 			// job. Reused prepared artifacts intentionally ignore scratch edits.
 			wasNew := slices.ContainsFunc(artifacts, func(before *ent.KitArtifactRevision) bool { return before.ID == a.ID && before.PreparedAt == nil })
 			if wasNew {
-				if err := checkKitNativeCurrent(ctx, tx, org, a.Snapshot); err != nil {
-					return err
-				}
+				toCheck = append(toCheck, a.Snapshot)
 			}
 			manifest.Artifacts = append(manifest.Artifacts, kitManifestArtifact(a))
+		}
+		if err := checkKitNativesCurrent(ctx, tx, org, toCheck); err != nil {
+			return err
 		}
 		hash, canonical, err := releasefacts.CanonicalHash("shots.release-kit.v1", manifest)
 		if err != nil {

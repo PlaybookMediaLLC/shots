@@ -176,15 +176,15 @@ func (c *Configuration) CreateReleaseKitRevision(ctx context.Context, actor Acto
 		if err != nil {
 			return nil, err
 		}
+		artifacts, err := snapshotKitArtifacts(ctx, tx, actor, releaseID, input.Artifacts)
+		if err != nil {
+			return nil, err
+		}
 		seen := map[string]bool{}
 		claimVersions := map[string]bool{}
 		sets := []string{}
-		memberCreates := make([]*ent.KitMemberCreate, 0, len(input.Artifacts))
-		for order, item := range input.Artifacts {
-			artifact, err := snapshotKitArtifact(ctx, tx, actor, releaseID, item)
-			if err != nil {
-				return nil, err
-			}
+		memberCreates := make([]*ent.KitMemberCreate, 0, len(artifacts))
+		for order, artifact := range artifacts {
 			if seen[artifact.ID] {
 				return nil, ErrInvalidInput
 			}
@@ -315,26 +315,39 @@ func kitManifestArtifact(a *ent.KitArtifactRevision) releasekits.Artifact {
 	return releasekits.Artifact{ArtifactRevisionID: a.ID, AudienceID: a.AudienceID, Kind: string(a.Kind), Classification: string(a.Classification), FileName: a.AudienceID + "/" + strings.ToLower(string(a.Kind)) + "-" + a.ID + ext, SnapshotSHA256: a.SnapshotSha256, OutputSHA256: optionalString(a.OutputSha256), ClaimMapSHA256: a.ClaimMapSha256}
 }
 
-func snapshotKitArtifact(ctx context.Context, tx *ent.Tx, actor Actor, releaseID string, input KitArtifactInput) (*ent.KitArtifactRevision, error) {
-	if input.ExistingArtifactID != nil {
-		row, err := tx.KitArtifactRevision.Query().Where(kitartifactrevision.OrganizationID(actor.OrganizationID), kitartifactrevision.ReleaseID(releaseID), kitartifactrevision.ID(*input.ExistingArtifactID)).Only(ctx)
-		if ent.IsNotFound(err) {
-			return nil, publishing.ErrNotFound
-		}
-		return row, err
+func snapshotKitArtifacts(ctx context.Context, tx *ent.Tx, actor Actor, releaseID string, items []KitArtifactInput) ([]*ent.KitArtifactRevision, error) {
+	if len(items) == 0 {
+		return nil, nil
 	}
-	links := make([]releasekits.ClaimLink, 0, len(input.Claims))
-	claims := make([]*ent.ReleaseClaimVersion, 0, len(input.Claims))
-	if len(input.Claims) > 0 {
-		versionIDs := make([]string, len(input.Claims))
-		for i, link := range input.Claims {
-			versionIDs[i] = link.ClaimVersionID
+	var existingIDs, allVersionIDs []string
+	for _, item := range items {
+		if item.ExistingArtifactID != nil {
+			existingIDs = append(existingIDs, *item.ExistingArtifactID)
+		} else {
+			for _, link := range item.Claims {
+				allVersionIDs = append(allVersionIDs, link.ClaimVersionID)
+			}
 		}
+	}
+	existingByID := map[string]*ent.KitArtifactRevision{}
+	if uniqueExisting := sortedUnique(existingIDs); len(uniqueExisting) > 0 {
+		rows, err := tx.KitArtifactRevision.Query().
+			Where(kitartifactrevision.OrganizationID(actor.OrganizationID), kitartifactrevision.ReleaseID(releaseID), kitartifactrevision.IDIn(uniqueExisting...)).
+			All(ctx)
+		if err != nil {
+			return nil, err
+		}
+		for _, row := range rows {
+			existingByID[row.ID] = row
+		}
+	}
+	versionByID := map[string]*ent.ReleaseClaimVersion{}
+	if uniqueVersions := sortedUnique(allVersionIDs); len(uniqueVersions) > 0 {
 		versionRows, err := tx.ReleaseClaimVersion.Query().
 			Where(
 				releaseclaimversion.OrganizationID(actor.OrganizationID),
 				releaseclaimversion.ReleaseID(releaseID),
-				releaseclaimversion.IDIn(sortedUnique(versionIDs)...),
+				releaseclaimversion.IDIn(uniqueVersions...),
 			).
 			WithClaim(func(q *ent.ReleaseClaimQuery) {
 				q.Where(
@@ -346,10 +359,26 @@ func snapshotKitArtifact(ctx context.Context, tx *ent.Tx, actor Actor, releaseID
 		if err != nil {
 			return nil, err
 		}
-		versionByID := make(map[string]*ent.ReleaseClaimVersion, len(versionRows))
 		for _, v := range versionRows {
 			versionByID[v.ID] = v
 		}
+	}
+
+	result := make([]*ent.KitArtifactRevision, len(items))
+	var newArtifactCreates []*ent.KitArtifactRevisionCreate
+	var newArtifactIndexes []int
+	var claimCreates []*ent.KitArtifactClaimCreate
+	for i, input := range items {
+		if input.ExistingArtifactID != nil {
+			row := existingByID[*input.ExistingArtifactID]
+			if row == nil {
+				return nil, publishing.ErrNotFound
+			}
+			result[i] = row
+			continue
+		}
+		links := make([]releasekits.ClaimLink, 0, len(input.Claims))
+		claims := make([]*ent.ReleaseClaimVersion, 0, len(input.Claims))
 		for _, link := range input.Claims {
 			version := versionByID[link.ClaimVersionID]
 			if version == nil {
@@ -365,33 +394,46 @@ func snapshotKitArtifact(ctx context.Context, tx *ent.Tx, actor Actor, releaseID
 			links = append(links, releasekits.ClaimLink{NodeID: link.NodeID, ClaimID: claim.ID, ClaimVersionID: version.ID, SupportSetID: optionalString(claim.CurrentSupportSetID), VerificationID: optionalString(claim.CurrentDecisionID)})
 			claims = append(claims, version)
 		}
-	}
-	snapshot, err := kitNativeSnapshot(ctx, tx, actor, input, claims)
-	if err != nil {
-		return nil, err
-	}
-	raw, err := json.Marshal(snapshot)
-	if err != nil {
-		return nil, err
-	}
-	slices.SortFunc(links, func(a, b releasekits.ClaimLink) int {
-		if order := strings.Compare(a.NodeID, b.NodeID); order != 0 {
-			return order
+		snapshot, err := kitNativeSnapshot(ctx, tx, actor, input, claims)
+		if err != nil {
+			return nil, err
 		}
-		return strings.Compare(a.ClaimVersionID, b.ClaimVersionID)
-	})
-	claimHash, _, err := releasefacts.CanonicalHash("shots.kit-claims.v1", links)
-	if err != nil {
-		return nil, err
-	}
-	row, err := tx.KitArtifactRevision.Create().SetID(cuid.New()).SetOrganizationID(actor.OrganizationID).SetReleaseID(releaseID).SetKind(kitartifactrevision.Kind(input.Kind)).SetAudienceID(input.AudienceID).SetClassification(kitartifactrevision.Classification(input.Classification)).SetSnapshot(snapshot).SetSnapshotSha256(releasefacts.ByteHash(raw)).SetClaimLinks(links).SetClaimMapSha256(claimHash).Save(ctx)
-	if err != nil {
-		return nil, err
-	}
-	if len(links) > 0 {
-		claimCreates := make([]*ent.KitArtifactClaimCreate, 0, len(links))
+		raw, err := json.Marshal(snapshot)
+		if err != nil {
+			return nil, err
+		}
+		slices.SortFunc(links, func(a, b releasekits.ClaimLink) int {
+			if order := strings.Compare(a.NodeID, b.NodeID); order != 0 {
+				return order
+			}
+			return strings.Compare(a.ClaimVersionID, b.ClaimVersionID)
+		})
+		claimHash, _, err := releasefacts.CanonicalHash("shots.kit-claims.v1", links)
+		if err != nil {
+			return nil, err
+		}
+		artifactID := cuid.New()
+		newArtifactCreates = append(newArtifactCreates, tx.KitArtifactRevision.Create().
+			SetID(artifactID).
+			SetOrganizationID(actor.OrganizationID).
+			SetReleaseID(releaseID).
+			SetKind(kitartifactrevision.Kind(input.Kind)).
+			SetAudienceID(input.AudienceID).
+			SetClassification(kitartifactrevision.Classification(input.Classification)).
+			SetSnapshot(snapshot).
+			SetSnapshotSha256(releasefacts.ByteHash(raw)).
+			SetClaimLinks(links).
+			SetClaimMapSha256(claimHash))
+		newArtifactIndexes = append(newArtifactIndexes, i)
 		for _, link := range links {
-			create := tx.KitArtifactClaim.Create().SetID(cuid.New()).SetOrganizationID(actor.OrganizationID).SetReleaseID(releaseID).SetArtifactRevisionID(row.ID).SetNodeID(link.NodeID).SetClaimID(link.ClaimID).SetClaimVersionID(link.ClaimVersionID)
+			create := tx.KitArtifactClaim.Create().
+				SetID(cuid.New()).
+				SetOrganizationID(actor.OrganizationID).
+				SetReleaseID(releaseID).
+				SetArtifactRevisionID(artifactID).
+				SetNodeID(link.NodeID).
+				SetClaimID(link.ClaimID).
+				SetClaimVersionID(link.ClaimVersionID)
 			if link.SupportSetID != "" {
 				create.SetSupportSetID(link.SupportSetID)
 			}
@@ -400,9 +442,20 @@ func snapshotKitArtifact(ctx context.Context, tx *ent.Tx, actor Actor, releaseID
 			}
 			claimCreates = append(claimCreates, create)
 		}
+	}
+	if len(newArtifactCreates) > 0 {
+		created, err := tx.KitArtifactRevision.CreateBulk(newArtifactCreates...).Save(ctx)
+		if err != nil {
+			return nil, err
+		}
+		for idx, row := range created {
+			result[newArtifactIndexes[idx]] = row
+		}
+	}
+	if len(claimCreates) > 0 {
 		if _, err := tx.KitArtifactClaim.CreateBulk(claimCreates...).Save(ctx); err != nil {
 			return nil, err
 		}
 	}
-	return row, nil
+	return result, nil
 }

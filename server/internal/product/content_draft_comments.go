@@ -10,7 +10,9 @@ import (
 
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/contentdraft"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/member"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/outboxevent"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/user"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/publishing"
 )
 
@@ -308,20 +310,42 @@ func applyDraftComment(ctx context.Context, tx *ent.Tx, actor Actor, stored map[
 		var rich []any
 		if input.Action == "add" || input.Action == "edit" {
 			children := []any{map[string]any{"text": strings.TrimSpace(input.Text)}}
-			seen := map[string]bool{}
+			seen := make(map[string]bool, len(input.MentionUserIDs))
+			mentionIDs := make([]string, 0, len(input.MentionUserIDs))
 			for _, userID := range input.MentionUserIDs {
 				if seen[userID] {
 					continue
 				}
 				seen[userID] = true
-				if _, err = memberRole(ctx, tx.Client(), actor.OrganizationID, userID); err != nil {
-					return nil, invalid("Mention a current workspace member.")
-				}
-				person, err := tx.User.Get(ctx, userID)
+				mentionIDs = append(mentionIDs, userID)
+			}
+			if len(mentionIDs) > 0 {
+				memberIDs, err := tx.Member.Query().Where(
+					member.OrganizationID(actor.OrganizationID),
+					member.UserIDIn(mentionIDs...),
+				).Select(member.FieldUserID).Strings(ctx)
 				if err != nil {
 					return nil, err
 				}
-				children = append(children, map[string]any{"text": " "}, map[string]any{"type": "mention", "key": userID, "value": person.Name, "children": []any{map[string]any{"text": ""}}})
+				if len(memberIDs) != len(mentionIDs) {
+					return nil, invalid("Mention a current workspace member.")
+				}
+				people, err := tx.User.Query().Where(user.IDIn(mentionIDs...)).
+					Select(user.FieldID, user.FieldName).All(ctx)
+				if err != nil {
+					return nil, err
+				}
+				namesByID := make(map[string]string, len(people))
+				for _, person := range people {
+					namesByID[person.ID] = person.Name
+				}
+				for _, userID := range mentionIDs {
+					name, ok := namesByID[userID]
+					if !ok {
+						return nil, publishing.ErrNotFound
+					}
+					children = append(children, map[string]any{"text": " "}, map[string]any{"type": "mention", "key": userID, "value": name, "children": []any{map[string]any{"text": ""}}})
+				}
 			}
 			rich = []any{map[string]any{"type": "p", "children": children}}
 		}

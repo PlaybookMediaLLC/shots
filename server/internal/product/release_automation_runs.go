@@ -2,6 +2,8 @@ package product
 
 import (
 	"context"
+	stdsql "database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
@@ -21,6 +23,7 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/activity"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/publishing"
 	automation "github.com/PlaybookMediaLLC/screenshot-studio/services/internal/releaseautomation"
+	"github.com/lucsky/cuid"
 )
 
 type AutomationDispatcher interface {
@@ -216,6 +219,34 @@ func (c *Configuration) automationRevisions(ctx context.Context, org string, ids
 }
 
 // automationRunCounts separates automation events from legacy intake by admission mode.
+func (c *Configuration) automationRunCountsByMode(ctx context.Context, org string) (map[string]int, map[string]int, error) {
+	legacy := make(map[string]int, len(automationRunStatuses))
+	auto := make(map[string]int, len(automationRunStatuses))
+	for _, status := range automationRunStatuses {
+		legacy[status] = 0
+		auto[status] = 0
+	}
+	err := c.client.PlatformQuery(ctx, `SELECT e.mode, r.status, COUNT(*)
+		FROM release_automation_run r
+		JOIN release_source_event e
+		  ON e.id = r."eventId" AND e."organizationId" = r."organizationId"
+		WHERE r."organizationId" = $1 AND e.mode IN ('legacy', 'automation')
+		GROUP BY e.mode, r.status`, []any{org}, func(row sql.ColumnScanner) error {
+		var mode, status string
+		var count int
+		if err := row.Scan(&mode, &status, &count); err != nil {
+			return err
+		}
+		if mode == "legacy" {
+			legacy[status] = count
+		} else if mode == "automation" {
+			auto[status] = count
+		}
+		return nil
+	})
+	return legacy, auto, err
+}
+
 func (c *Configuration) automationRunCounts(ctx context.Context, org, mode string) (map[string]int, error) {
 	var rows []struct {
 		Status string `json:"status"`
@@ -468,33 +499,72 @@ func (c *Configuration) SetReleaseAutomationMode(ctx context.Context, actor Acto
 }
 
 func cancelAutomationRuns(ctx context.Context, tx *ent.Tx, org, sourceID string, versions []string) error {
-	runs, err := tx.ReleaseAutomationRun.Query().Where(releaseautomationrun.OrganizationID(org), releaseautomationrun.CancelRequested(false), releaseautomationrun.StatusIn("queued", "running", "failed", "needs_attention")).All(ctx)
-	if err != nil {
-		return err
+	type candidate struct {
+		id              string
+		recoveryAttempt int
 	}
-	for _, run := range runs {
-		event, err := tx.ReleaseSourceEvent.Query().Where(releasesourceevent.ID(run.EventID), releasesourceevent.OrganizationID(org), releasesourceevent.SourceAppID(sourceID)).Only(ctx)
-		if ent.IsNotFound(err) {
-			continue
-		}
-		if err != nil {
+	var toCancel []candidate
+	err := tx.PlatformQuery(ctx, `SELECT r.id, r."versionId", r."recoveryAttempt", e."versionIds"
+		FROM release_automation_run r
+		JOIN release_source_event e
+		  ON e.id = r."eventId" AND e."organizationId" = r."organizationId"
+		WHERE r."organizationId" = $1
+		  AND r."cancelRequested" = false
+		  AND r.status IN ('queued', 'running', 'failed', 'needs_attention')
+		  AND e."sourceAppId" = $2`, []any{org, sourceID}, func(row sql.ColumnScanner) error {
+		var runID string
+		var versionID stdsql.NullString
+		var recoveryAttempt int
+		var rawVersionIDs []byte
+		if err := row.Scan(&runID, &versionID, &recoveryAttempt, &rawVersionIDs); err != nil {
 			return err
 		}
 		matches := versions == nil
-		if run.VersionID != nil {
-			matches = matches || slices.Contains(versions, *run.VersionID)
-		} else {
-			for _, id := range event.VersionIds {
-				matches = matches || slices.Contains(versions, id)
+		if !matches {
+			if versionID.Valid {
+				matches = slices.Contains(versions, versionID.String)
+			} else if len(rawVersionIDs) > 0 {
+				var eventVersionIDs []string
+				if err := json.Unmarshal(rawVersionIDs, &eventVersionIDs); err != nil {
+					return err
+				}
+				for _, id := range eventVersionIDs {
+					if slices.Contains(versions, id) {
+						matches = true
+						break
+					}
+				}
 			}
 		}
 		if matches {
-			if err := requestAutomationCancel(ctx, tx, run); err != nil {
-				return err
-			}
+			toCancel = append(toCancel, candidate{id: runID, recoveryAttempt: recoveryAttempt})
 		}
+		return nil
+	})
+	if err != nil || len(toCancel) == 0 {
+		return err
 	}
-	return nil
+	ids := make([]string, 0, len(toCancel))
+	outboxCreates := make([]*ent.OutboxEventCreate, 0, len(toCancel))
+	for _, item := range toCancel {
+		ids = append(ids, item.id)
+		outboxCreates = append(outboxCreates, tx.OutboxEvent.Create().
+			SetID(cuid.New()).
+			SetOrganizationID(org).
+			SetType(EventReleaseAutomationCancel).
+			SetAggregateType("release_automation_run").
+			SetAggregateID(item.id).
+			SetPayload(map[string]any{"runId": item.id, "recoveryAttempt": item.recoveryAttempt}).
+			SetIdempotencyKey(fmt.Sprintf("%s:%s:%d", EventReleaseAutomationCancel, item.id, item.recoveryAttempt)))
+	}
+	if err := tx.ReleaseAutomationRun.Update().
+		Where(releaseautomationrun.OrganizationID(org), releaseautomationrun.IDIn(ids...)).
+		SetCancelRequested(true).
+		SetReason("Cancellation requested; completed outputs are kept and an action may already be in flight.").
+		Exec(ctx); err != nil {
+		return err
+	}
+	return tx.OutboxEvent.CreateBulk(outboxCreates...).Exec(ctx)
 }
 
 // StopWatchingAutomationSource revokes only this workspace's source selection.

@@ -1,10 +1,16 @@
 'use client'
 
+import * as React from 'react'
+import { OpenEditorTools } from './tool-session'
 import { SparkleIcon } from '@phosphor-icons/react/dist/ssr/Sparkle'
 import { TextBIcon } from '@phosphor-icons/react/dist/ssr/TextB'
 import { TextItalicIcon } from '@phosphor-icons/react/dist/ssr/TextItalic'
 import { KEYS } from '@shots/platejs-editor/platejs'
-import { createPlatePlugin, useEditorRef, useMarkToolbarButtonState } from '@shots/platejs-editor/platejs/react'
+import {
+  createPlatePlugin,
+  useEditorRef,
+  useMarkToolbarButtonState,
+} from '@shots/platejs-editor/platejs/react'
 import {
   CommentToolbarButton,
   FloatingToolbar,
@@ -17,7 +23,15 @@ import { useKeys } from '../shortcuts'
 import { useRefine } from './refine'
 
 /** Bold and italic, filled while on. */
-function Mark({ label, nodeType, shortcut }: { label: string; nodeType: string; shortcut: string }) {
+function Mark({
+  label,
+  nodeType,
+  shortcut,
+}: {
+  label: string
+  nodeType: string
+  shortcut: string
+}) {
   const { pressed } = useMarkToolbarButtonState({ nodeType })
   const Icon = nodeType === KEYS.bold ? TextBIcon : TextItalicIcon
   return (
@@ -34,6 +48,7 @@ function Mark({ label, nodeType, shortcut }: { label: string; nodeType: string; 
 function SelectionTools() {
   const editor = useEditorRef()
   const refine = useRefine()
+  const tools = React.useContext(OpenEditorTools)
   const { mod } = useKeys()
   return (
     <FloatingToolbar aria-label="Selected text tools">
@@ -43,6 +58,26 @@ function SelectionTools() {
         <LinkToolbarButton aria-label="Link" tooltip={`Link (${mod}K)`} />
       </ToolbarGroup>
       <ToolbarGroup>
+        {tools && refine ? (
+          <ToolbarButton
+            aria-label="Try openings"
+            tooltip="Try alternative openings"
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => tools('hook')}
+          >
+            Try openings
+          </ToolbarButton>
+        ) : null}
+        {tools ? (
+          <ToolbarButton
+            aria-label="Formatting tools"
+            tooltip="Text styles"
+            onMouseDown={(e) => e.preventDefault()}
+            onClick={() => tools('format')}
+          >
+            Aa
+          </ToolbarButton>
+        ) : null}
         {refine ? (
           <ToolbarButton
             aria-label="Ask AI about the selection"

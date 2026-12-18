@@ -13,7 +13,16 @@ func (s *Store) AuditRetention(ctx context.Context) (int, error) {
 	if s.RetentionDB == nil {
 		return 0, fmt.Errorf("AUDIT_RETENTION_DATABASE_URL is required")
 	}
-	organizations, err := ids(ctx, s.RetentionDB, `SELECT id FROM organization ORDER BY id`)
+	organizations, err := ids(ctx, s.RetentionDB, `SELECT o.id
+		FROM organization o
+		LEFT JOIN audit_retention_policy p ON p."organizationId" = o.id
+		WHERE NOT COALESCE(p."legalHold", false)
+		  AND EXISTS (
+		      SELECT 1 FROM audit_log a
+		      WHERE a."organizationId" = o.id
+		        AND a."createdAt" < now() - make_interval(days => COALESCE(p."retentionDays", 90))
+		  )
+		ORDER BY o.id`)
 	if err != nil {
 		return 0, err
 	}

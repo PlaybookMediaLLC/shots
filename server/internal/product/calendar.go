@@ -227,17 +227,35 @@ func (c *Configuration) MutateCalendar(ctx context.Context, actor Actor, input C
 		if len(ordered) == 2 && ordered[0].DraftID == ordered[1].DraftID {
 			return invalid("Swap different drafts from the same social set.")
 		}
-		drafts := map[string]*ent.ContentDraft{}
+		draftIDs := make([]string, len(ordered))
+		for i, item := range ordered {
+			draftIDs[i] = item.DraftID
+		}
+		lockedDrafts, err := tx.ContentDraft.Query().
+			Where(contentdraft.IDIn(draftIDs...), contentdraft.OrganizationID(actor.OrganizationID)).
+			Select(contentDraftRecordFields...).
+			Order(ent.Asc(contentdraft.FieldID)).
+			ForUpdate().
+			All(ctx)
+		if err != nil {
+			return err
+		}
+		lockedByID := make(map[string]*ent.ContentDraft, len(lockedDrafts))
+		for _, d := range lockedDrafts {
+			lockedByID[d.ID] = d
+		}
+		drafts := make(map[string]*ent.ContentDraft, len(ordered))
 		for _, item := range ordered {
-			if _, err = tx.ContentDraft.Query().
-				Where(contentdraft.ID(item.DraftID), contentdraft.OrganizationID(actor.OrganizationID)).
-				ForUpdate().
-				IDs(ctx); err != nil {
-				return err
+			d := lockedByID[item.DraftID]
+			if d == nil {
+				return publishing.ErrNotFound
 			}
-			d, e := visibleContentDraft(ctx, tx.Client(), actor, item.DraftID)
+			visible, e := contentDraftVisible(ctx, tx.Client(), actor, d)
 			if e != nil {
 				return e
+			}
+			if !visible {
+				return publishing.ErrNotFound
 			}
 			if d.Version != item.Version || d.CalendarVersion != item.CalendarVersion {
 				return conflict("This content changed. Reload before moving or undoing it.")
@@ -250,6 +268,31 @@ func (c *Configuration) MutateCalendar(ctx context.Context, actor Actor, input C
 		if len(ordered) == 2 && !sameString(drafts[ordered[0].DraftID].SocialSetID, drafts[ordered[1].DraftID].SocialSetID) {
 			return invalid("Only content from the same social set can swap positions.")
 		}
+		loadedPosts := map[string]*ent.ScheduledPost{}
+		if input.Action != "unschedule" {
+			postIDs := make([]string, 0, len(input.Items))
+			for _, item := range input.Items {
+				if item.PostID != "" {
+					postIDs = append(postIDs, item.PostID)
+				}
+			}
+			if len(postIDs) > 0 {
+				fetched, e := tx.ScheduledPost.Query().
+					Where(
+						scheduledpost.IDIn(postIDs...),
+						scheduledpost.OrganizationID(actor.OrganizationID),
+						scheduledpost.ContentDraftIDNotNil(),
+					).
+					WithChannelConnection().
+					All(ctx)
+				if e != nil {
+					return e
+				}
+				for _, p := range fetched {
+					loadedPosts[p.ID] = p
+				}
+			}
+		}
 		if input.Action == "swap" {
 			originals := make([]time.Time, 2)
 			connections := make([]string, 2)
@@ -259,8 +302,8 @@ func (c *Configuration) MutateCalendar(ctx context.Context, actor Actor, input C
 					return invalid("A swap requires two dated placements.")
 				}
 				if item.PostID != "" {
-					p, e := tx.ScheduledPost.Query().Where(scheduledpost.ID(item.PostID), scheduledpost.ContentDraftID(d.ID), scheduledpost.OrganizationID(actor.OrganizationID)).Only(ctx)
-					if e != nil {
+					p := loadedPosts[item.PostID]
+					if p == nil || p.ContentDraftID == nil || *p.ContentDraftID != d.ID {
 						return notFound("Post not found.")
 					}
 					originals[i], connections[i] = p.ScheduledFor, p.ChannelConnectionID
@@ -288,7 +331,7 @@ func (c *Configuration) MutateCalendar(ctx context.Context, actor Actor, input C
 		next := &CalendarResult{Drafts: []ContentDraftRecord{}, Posts: []ContentDraftPost{}, Undo: []CalendarPlacement{}}
 		for _, item := range input.Items {
 			d := drafts[item.DraftID]
-			update := tx.ContentDraft.Update().Where(contentdraft.ID(d.ID), contentdraft.CalendarVersion(item.CalendarVersion), contentdraft.Version(item.Version)).AddCalendarVersion(1).SetUpdatedAt(d.UpdatedAt)
+			update := tx.ContentDraft.UpdateOneID(d.ID).Where(contentdraft.CalendarVersion(item.CalendarVersion), contentdraft.Version(item.Version)).AddCalendarVersion(1).SetUpdatedAt(d.UpdatedAt)
 			inverse := CalendarPlacement{DraftID: d.ID, Version: d.Version, CalendarVersion: d.CalendarVersion + 1, At: d.PlannedFor, TimeZone: item.TimeZone}
 			if d.PlanTimeZone != nil {
 				inverse.TimeZone = *d.PlanTimeZone
@@ -302,6 +345,7 @@ func (c *Configuration) MutateCalendar(ctx context.Context, actor Actor, input C
 					return e
 				}
 				var selected *ent.ScheduledPost
+				postIDs := make([]string, 0, len(posts))
 				for _, p := range posts {
 					if p.ID == item.PostID {
 						selected = p
@@ -309,18 +353,21 @@ func (c *Configuration) MutateCalendar(ctx context.Context, actor Actor, input C
 					if p.Status != scheduledpost.StatusSCHEDULED {
 						return conflict("Publication has started or needs reconciliation. Check its provider receipt first.")
 					}
+					postIDs = append(postIDs, p.ID)
 				}
 				if selected == nil {
 					return conflict("This post is no longer scheduled.")
 				}
+				count, e := tx.ScheduledPost.Update().
+					Where(scheduledpost.OrganizationID(actor.OrganizationID), scheduledpost.IDIn(postIDs...), scheduledpost.StatusEQ(scheduledpost.StatusSCHEDULED)).
+					SetStatus(scheduledpost.StatusCANCELLED).Save(ctx)
+				if e != nil {
+					return e
+				}
+				if count != len(posts) {
+					return publishing.ErrConflict
+				}
 				for _, p := range posts {
-					count, e := tx.ScheduledPost.Update().Where(scheduledpost.ID(p.ID), scheduledpost.StatusEQ(scheduledpost.StatusSCHEDULED)).SetStatus(scheduledpost.StatusCANCELLED).Save(ctx)
-					if e != nil {
-						return e
-					}
-					if count != 1 {
-						return publishing.ErrConflict
-					}
 					if e := recordProductActivity(ctx, tx, actor, "post.cancelled", "post.cancelled", "scheduled_post", p.ID,
 						map[string]any{"contentDraftId": d.ID, "reason": "unscheduled"}); e != nil {
 						return e
@@ -345,25 +392,28 @@ func (c *Configuration) MutateCalendar(ctx context.Context, actor Actor, input C
 				if !item.At.After(time.Now().Add(time.Minute)) {
 					return invalid("Pick a time at least one minute in the future.")
 				}
-				old, e := tx.ScheduledPost.Query().Where(scheduledpost.ID(item.PostID), scheduledpost.ContentDraftID(d.ID), scheduledpost.OrganizationID(actor.OrganizationID)).Only(ctx)
-				if e != nil {
+				old := loadedPosts[item.PostID]
+				if old == nil || old.ContentDraftID == nil || *old.ContentDraftID != d.ID {
 					return notFound("Post not found.")
 				}
-				if _, e = time.LoadLocation(item.TimeZone); item.TimeZone == "" || e != nil {
+				if _, e := time.LoadLocation(item.TimeZone); item.TimeZone == "" || e != nil {
 					return invalid("Choose an IANA scheduling timezone.")
 				}
-				moved, e := c.moveDraftPostTx(ctx, tx, actor, item.PostID, *item.At, item.TimeZone)
+				prevTimeZone := old.ScheduleTimeZone
+				prevScheduledFor := old.ScheduledFor
+				prevSlotAt := old.SlotAt
+				moved, e := c.moveLoadedDraftPostTx(ctx, tx, actor, old, *item.At, item.TimeZone)
 				if e != nil {
 					return e
 				}
 				moved.Post.ScheduleTimeZone = &item.TimeZone
-				if old.ScheduleTimeZone != nil {
-					inverse.TimeZone = *old.ScheduleTimeZone
+				if prevTimeZone != nil {
+					inverse.TimeZone = *prevTimeZone
 				}
 				inverse.PostID = moved.Post.ID
-				inverse.At = &old.ScheduledFor
-				if old.SlotAt != nil {
-					inverse.At = old.SlotAt
+				inverse.At = &prevScheduledFor
+				if prevSlotAt != nil {
+					inverse.At = prevSlotAt
 				}
 				next.Posts = append(next.Posts, moved.Post)
 				next.Cancelled = append(next.Cancelled, moved.Cancelled)
@@ -396,14 +446,10 @@ func (c *Configuration) MutateCalendar(ctx context.Context, actor Actor, input C
 					next.Undo = append(next.Undo, inverse)
 				}
 			}
-			count, e := update.Save(ctx)
-			if e != nil {
-				return e
-			}
-			if count != 1 {
+			row, e := update.Save(ctx)
+			if ent.IsNotFound(e) {
 				return publishing.ErrConflict
 			}
-			row, e := tx.ContentDraft.Get(ctx, d.ID)
 			if e != nil {
 				return e
 			}

@@ -61,6 +61,20 @@ func (t EntTenants) WorkspaceOrganization(ctx context.Context, workspace string)
 	return binding.GoOrganizationID, nil
 }
 
+// HasWorkspaceOrganization reports whether any workspace in workspaces is bound
+// to organization in a single SQL query.
+func (t EntTenants) HasWorkspaceOrganization(ctx context.Context, workspaces []string, organization string) (bool, error) {
+	if len(workspaces) == 0 {
+		return false, nil
+	}
+	return t.Client.SocialTenantBinding.Query().
+		Where(
+			socialtenantbinding.IDIn(workspaces...),
+			socialtenantbinding.GoOrganizationID(organization),
+		).
+		Exist(ctx)
+}
+
 // Organization implements Tenants.
 func (t EntTenants) Organization(ctx context.Context, secretReference string) (string, error) {
 	binding, err := t.Client.SocialTenantBinding.Query().Where(socialtenantbinding.SecretReference(secretReference)).Only(ctx)
@@ -162,7 +176,17 @@ func withSocialTenantViewer(ctx context.Context, socialOrgID string) context.Con
 // showsHidden reports whether organization belongs to a workspace exempt from
 // HIDDEN_PROVIDERS. A failed lookup keeps the provider hidden.
 func (c *Connector) showsHidden(ctx context.Context, organization string) bool {
-	for _, workspace := range c.manager.HiddenProviderWorkspaces() {
+	workspaces := c.manager.HiddenProviderWorkspaces()
+	if len(workspaces) == 0 {
+		return false
+	}
+	if batch, ok := c.tenants.(interface {
+		HasWorkspaceOrganization(ctx context.Context, workspaces []string, organization string) (bool, error)
+	}); ok {
+		matched, err := batch.HasWorkspaceOrganization(ctx, workspaces, organization)
+		return err == nil && matched
+	}
+	for _, workspace := range workspaces {
 		if bound, err := c.tenants.WorkspaceOrganization(ctx, workspace); err == nil && bound == organization {
 			return true
 		}

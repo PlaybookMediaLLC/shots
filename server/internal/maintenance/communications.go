@@ -3,10 +3,10 @@ package maintenance
 import (
 	"context"
 	"database/sql"
-	"errors"
 	"fmt"
 	"math"
 	"os"
+	"sort"
 	"strconv"
 	"strings"
 	"time"
@@ -77,15 +77,26 @@ func (s *Store) recoverCommunications(ctx context.Context) error {
 		if err != nil {
 			return err
 		}
-		for _, v := range uncertain {
-			if _, err = tx.ExecContext(ctx, `UPDATE communication_attempt SET "completedAt"=now(),"failureCode"='UNKNOWN_DELIVERY',outcome='FAILED' WHERE "customerCommunicationId"=$1 AND "completedAt" IS NULL`, v[0]); err != nil {
-				return err
-			}
-			if err = audit(ctx, tx, v[1], "communication.delivery_recovery_required", "customer_communication", v[0], "FAILED", map[string]string{"failureCode": "UNKNOWN_DELIVERY"}); err != nil {
-				return err
+		if len(uncertain) == 0 {
+			return nil
+		}
+		commIDs := make([]string, len(uncertain))
+		audits := make([]auditEntry, len(uncertain))
+		for i, v := range uncertain {
+			commIDs[i] = v[0]
+			audits[i] = auditEntry{
+				org:        v[1],
+				action:     "communication.delivery_recovery_required",
+				entityType: "customer_communication",
+				entityID:   v[0],
+				outcome:    "FAILED",
+				metadata:   map[string]string{"failureCode": "UNKNOWN_DELIVERY"},
 			}
 		}
-		return nil
+		if _, err = tx.ExecContext(ctx, `UPDATE communication_attempt SET "completedAt"=now(),"failureCode"='UNKNOWN_DELIVERY',outcome='FAILED' WHERE "customerCommunicationId" = ANY($1::text[]) AND "completedAt" IS NULL`, pgTextArray(commIDs)); err != nil {
+			return err
+		}
+		return auditBatch(ctx, tx, audits)
 	})
 }
 
@@ -100,46 +111,124 @@ func (s *Store) Communications(ctx context.Context) (int, error) {
 			runDeadline = safe
 		}
 	}
-	candidates, err := ids(ctx, s.DB, `SELECT id FROM customer_communication WHERE channel='EMAIL' AND status='SCHEDULED' AND "scheduledFor"<=now() ORDER BY "scheduledFor" LIMIT 25`)
+	if !time.Now().Before(runDeadline) {
+		return 0, nil
+	}
+	// Fail before claiming if delivery is not configured, leaving mail retryable.
+	if s.Mail == nil || s.Mail.APIKey == "" || s.Mail.From == "" || s.Mail.SigningSecret == "" {
+		var hasDue bool
+		if err := s.DB.QueryRowContext(ctx, `SELECT EXISTS(SELECT 1 FROM customer_communication WHERE channel='EMAIL' AND status='SCHEDULED' AND "scheduledFor"<=now())`).Scan(&hasDue); err != nil {
+			return 0, err
+		}
+		if hasDue {
+			return 0, fmt.Errorf("maintenance email configuration incomplete")
+		}
+		return 0, nil
+	}
+	type claimedComm struct {
+		id          string
+		org         string
+		scheduledAt time.Time
+		operational bool
+	}
+	rows, err := s.DB.QueryContext(ctx, `WITH claimed AS (
+		SELECT id
+		FROM customer_communication
+		WHERE channel='EMAIL' AND status='SCHEDULED' AND "scheduledFor"<=now()
+		ORDER BY "scheduledFor", id
+		LIMIT 25
+		FOR UPDATE SKIP LOCKED
+	)
+	UPDATE customer_communication c
+	SET status='PROCESSING', "updatedAt"=now()
+	FROM claimed cl
+	WHERE c.id = cl.id
+	RETURNING c.id, c."organizationId", c."scheduledFor",
+		NOT EXISTS (SELECT 1 FROM workspace_deletion w WHERE w."organizationId"=c."organizationId" AND w.status <> 'CANCELLED')`)
 	if err != nil {
 		return 0, err
 	}
+	var claimed []claimedComm
+	for rows.Next() {
+		var item claimedComm
+		if err := rows.Scan(&item.id, &item.org, &item.scheduledAt, &item.operational); err != nil {
+			rows.Close()
+			return 0, err
+		}
+		claimed = append(claimed, item)
+	}
+	if err := rows.Err(); err != nil {
+		rows.Close()
+		return 0, err
+	}
+	if err := rows.Close(); err != nil {
+		return 0, err
+	}
+	if len(claimed) == 0 {
+		return 0, nil
+	}
+	sort.Slice(claimed, func(i, j int) bool {
+		if !claimed[i].scheduledAt.Equal(claimed[j].scheduledAt) {
+			return claimed[i].scheduledAt.Before(claimed[j].scheduledAt)
+		}
+		return claimed[i].id < claimed[j].id
+	})
+	var toCancel []claimedComm
+	toDeliver := make([]claimedComm, 0, len(claimed))
+	for _, item := range claimed {
+		if !item.operational {
+			toCancel = append(toCancel, item)
+		} else {
+			toDeliver = append(toDeliver, item)
+		}
+	}
+	if len(toCancel) > 0 {
+		cancelIDs := make([]string, len(toCancel))
+		audits := make([]auditEntry, len(toCancel))
+		for i, item := range toCancel {
+			cancelIDs[i] = item.id
+			audits[i] = auditEntry{
+				org:        item.org,
+				action:     "communication.cancelled",
+				entityType: "customer_communication",
+				entityID:   item.id,
+				outcome:    "SUCCEEDED",
+			}
+		}
+		err = transaction(ctx, s.DB, func(tx *sql.Tx) error {
+			if _, e := tx.ExecContext(ctx, `UPDATE customer_communication SET status='CANCELLED',"updatedAt"=now() WHERE id = ANY($1::text[])`, pgTextArray(cancelIDs)); e != nil {
+				return e
+			}
+			return auditBatch(ctx, tx, audits)
+		})
+		if err != nil {
+			return 0, err
+		}
+	}
 	total := 0
-	for _, id := range candidates {
+	for idx, item := range toDeliver {
 		if !time.Now().Before(runDeadline) {
+			releaseIDs := make([]string, len(toDeliver)-idx)
+			for j, rem := range toDeliver[idx:] {
+				releaseIDs[j] = rem.id
+			}
+			releaseCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+			_, _ = s.DB.ExecContext(releaseCtx, `UPDATE customer_communication SET status='SCHEDULED',"updatedAt"=now() WHERE id = ANY($1::text[]) AND status='PROCESSING'`, pgTextArray(releaseIDs))
+			cancel()
 			break
 		}
-		// Fail before claiming if delivery is not configured, leaving mail retryable.
-		if s.Mail == nil || s.Mail.APIKey == "" || s.Mail.From == "" || s.Mail.SigningSecret == "" {
-			return total, fmt.Errorf("maintenance email configuration incomplete")
-		}
-		var org string
-		err = s.DB.QueryRowContext(ctx, `UPDATE customer_communication SET status='PROCESSING',"updatedAt"=now() WHERE id=$1 AND status='SCHEDULED' AND "scheduledFor"<=now() RETURNING "organizationId"`, id).Scan(&org)
-		if errors.Is(err, sql.ErrNoRows) {
-			continue
-		}
-		if err != nil {
-			return total, err
-		}
-		ok, e := operational(ctx, s.DB, org)
-		if e != nil {
-			return total, e
-		}
-		if !ok {
-			err = transaction(ctx, s.DB, func(tx *sql.Tx) error {
-				if _, e := tx.ExecContext(ctx, `UPDATE customer_communication SET status='CANCELLED',"updatedAt"=now() WHERE id=$1 AND "organizationId"=$2`, id, org); e != nil {
-					return e
-				}
-				return audit(ctx, tx, org, "communication.cancelled", "customer_communication", id, "SUCCEEDED", nil)
-			})
-			if err != nil {
-				return total, err
-			}
-			continue
-		}
-		delivered, e := s.deliverCommunication(ctx, id, org, runDeadline)
+		delivered, e := s.deliverCommunication(ctx, item.id, item.org, runDeadline)
 		total += delivered
 		if e != nil {
+			if idx+1 < len(toDeliver) {
+				releaseIDs := make([]string, len(toDeliver)-idx-1)
+				for j, rem := range toDeliver[idx+1:] {
+					releaseIDs[j] = rem.id
+				}
+				releaseCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+				_, _ = s.DB.ExecContext(releaseCtx, `UPDATE customer_communication SET status='SCHEDULED',"updatedAt"=now() WHERE id = ANY($1::text[]) AND status='PROCESSING'`, pgTextArray(releaseIDs))
+				cancel()
+			}
 			return total, e
 		}
 	}

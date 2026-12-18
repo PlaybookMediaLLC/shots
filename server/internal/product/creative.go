@@ -108,7 +108,7 @@ func (c *Configuration) ListCreativeTemplates(ctx context.Context, actor Actor) 
 		return nil, err
 	}
 	rows, err := c.client.CreativeTemplate.Query().Where(creativetemplate.OrganizationID(actor.OrganizationID)).
-		Order(ent.Asc(creativetemplate.FieldName), ent.Desc(creativetemplate.FieldVersion)).All(ctx)
+		Order(ent.Asc(creativetemplate.FieldName), ent.Desc(creativetemplate.FieldVersion)).Limit(200).All(ctx)
 	if err != nil {
 		return nil, err
 	}

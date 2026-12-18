@@ -2,7 +2,6 @@ package product
 
 import (
 	"context"
-	"errors"
 	"math"
 	"slices"
 	"sort"
@@ -152,17 +151,13 @@ func lockEvidenceHeads(ctx context.Context, tx *ent.Tx, org string, versionIDs [
 	if err != nil {
 		return err
 	}
-	for _, binding := range bindings {
-		err := lockReleaseSources(ctx, tx, org, []*ent.ReleaseSourceBinding{binding})
-		var unavailable *SourceSelectionError
-		// Retain authority locks, but permit a human to withdraw unavailable evidence.
-		// Positive support separately requires live source access in the same transaction.
-		if err != nil && !(errors.As(err, &unavailable) && unavailable.Reason == "SOURCE_UNAVAILABLE") && !errors.Is(err, publishing.ErrNotFound) {
+	if len(bindings) > 0 {
+		if err := lockReleaseSourcesBestEffort(ctx, tx, org, bindings); err != nil {
 			return err
 		}
 	}
-	for _, id := range sortedUnique(sources) {
-		if _, err := tx.PlatformExec(ctx, `SELECT id FROM platform_evidence_source WHERE "organizationId"=$1 AND id=$2 FOR SHARE`, org, id); err != nil {
+	if uniqueSources := sortedUnique(sources); len(uniqueSources) > 0 {
+		if _, err := tx.PlatformExec(ctx, `SELECT id FROM platform_evidence_source WHERE "organizationId"=$1 AND id = ANY($2::text[]) ORDER BY id FOR SHARE`, org, uniqueSources); err != nil {
 			return err
 		}
 	}
@@ -289,7 +284,7 @@ func (c *Configuration) SetClaimSupports(ctx context.Context, actor Actor, relea
 				return nil, ErrInvalidInput
 			}
 			version := int64(1)
-			previous, err := tx.ClaimSupportSet.Query().Where(claimsupportset.OrganizationID(actor.OrganizationID), claimsupportset.ClaimVersionID(input.ClaimVersionID)).Order(ent.Desc(claimsupportset.FieldVersion)).First(ctx)
+			previous, err := tx.ClaimSupportSet.Query().Where(claimsupportset.OrganizationID(actor.OrganizationID), claimsupportset.ClaimVersionID(input.ClaimVersionID)).Order(ent.Desc(claimsupportset.FieldVersion)).Select(claimsupportset.FieldVersion).First(ctx)
 			if err != nil && !ent.IsNotFound(err) {
 				return nil, err
 			}
@@ -304,13 +299,17 @@ func (c *Configuration) SetClaimSupports(ctx context.Context, actor Actor, relea
 			if err != nil {
 				return nil, err
 			}
-			for _, pin := range pins {
-				selectorHash, _, err := releasefacts.CanonicalHash("shots.evidence-selector.v1", pin.Selector)
-				if err != nil {
-					return nil, err
+			if len(pins) > 0 {
+				supportCreates := make([]*ent.ClaimSupportCreate, 0, len(pins))
+				for _, pin := range pins {
+					selectorHash, _, err := releasefacts.CanonicalHash("shots.evidence-selector.v1", pin.Selector)
+					if err != nil {
+						return nil, err
+					}
+					supportCreates = append(supportCreates, tx.ClaimSupport.Create().SetID(cuid.New()).SetOrganizationID(actor.OrganizationID).SetReleaseID(releaseID).SetClaimID(claimID).SetClaimVersionID(input.ClaimVersionID).
+						SetSupportSetID(set.ID).SetEvidenceVersionID(pin.EvidenceVersionID).SetRelation(claimsupport.Relation(pin.Relation)).SetSelector(pin.Selector).SetSelectorSha256(selectorHash).SetExclusionReason(pin.ExclusionReason))
 				}
-				if err := tx.ClaimSupport.Create().SetID(cuid.New()).SetOrganizationID(actor.OrganizationID).SetReleaseID(releaseID).SetClaimID(claimID).SetClaimVersionID(input.ClaimVersionID).
-					SetSupportSetID(set.ID).SetEvidenceVersionID(pin.EvidenceVersionID).SetRelation(claimsupport.Relation(pin.Relation)).SetSelector(pin.Selector).SetSelectorSha256(selectorHash).SetExclusionReason(pin.ExclusionReason).Exec(ctx); err != nil {
+				if err := tx.ClaimSupport.CreateBulk(supportCreates...).Exec(ctx); err != nil {
 					return nil, err
 				}
 			}

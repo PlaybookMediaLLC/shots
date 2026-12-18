@@ -84,11 +84,6 @@ func (r *Repository) OAuthStart(ctx context.Context, actor Actor, sessionID, sta
 	if err := authorizeOAuthTarget(ctx, r.client, actor, oauthTargetSet(start)); err != nil {
 		return nil, err
 	}
-	if start.Operation == socialoauthstart.OperationCREATE_SET {
-		if err := authorizeOAuthCreation(ctx, r.client, actor); err != nil {
-			return nil, err
-		}
-	}
 	return start, nil
 }
 

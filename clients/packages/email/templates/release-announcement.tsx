@@ -1,4 +1,5 @@
-import { Button, Img, Section, Text } from '@react-email/components'
+import * as React from 'react'
+import { Button, Heading, Img, Section, Text } from '@react-email/components'
 import { EmailLayout, emailStyles } from './layout'
 
 export interface ReleaseAnnouncementEmailProps {
@@ -37,12 +38,15 @@ export function ReleaseAnnouncementEmail({
 
   return (
     <EmailLayout
+      category="Product update"
       postalAddress={postalAddress}
       preview={benefitStatement}
       unsubscribeUrl={unsubscribeUrl}
     >
       <Text style={emailStyles.subtle}>{productName}</Text>
-      <Text style={emailStyles.heading}>{title}</Text>
+      <Heading as="h1" style={emailStyles.heading}>
+        {title}
+      </Heading>
       <Text style={emailStyles.paragraph}>{benefitStatement}</Text>
 
       {heroImageUrl ? (

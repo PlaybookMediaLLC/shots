@@ -164,12 +164,12 @@ func releaseEvidenceRecords(ctx context.Context, client *ent.Client, actor Actor
 	}
 	assetsAvailable := map[string]bool{}
 	if len(assetIDs) > 0 {
-		assets, err := client.Asset.Query().Where(asset.OrganizationID(actor.OrganizationID), asset.IDIn(sortedUnique(assetIDs)...), asset.StatusEQ(asset.StatusUPLOADED)).All(ctx)
+		uploadedIDs, err := client.Asset.Query().Where(asset.OrganizationID(actor.OrganizationID), asset.IDIn(sortedUnique(assetIDs)...), asset.StatusEQ(asset.StatusUPLOADED)).IDs(ctx)
 		if err != nil {
 			return nil, err
 		}
-		for _, item := range assets {
-			assetsAvailable[item.ID] = true
+		for _, id := range uploadedIDs {
+			assetsAvailable[id] = true
 		}
 	}
 	for _, row := range versions {

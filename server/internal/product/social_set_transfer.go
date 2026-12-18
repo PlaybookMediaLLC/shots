@@ -3,7 +3,6 @@ package product
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"log/slog"
 	"path"
@@ -104,11 +103,8 @@ func (c *Configuration) PreviewSocialSetTransfer(ctx context.Context, actor Acto
 		return nil, err
 	}
 	defer tx.Rollback()
-	if preview.Blocked, err = transferBlocked(ctx, tx, actor.OrganizationID, set); err != nil {
-		return nil, err
-	}
 	connections, err := tx.ChannelConnection.Query().Where(channelconnection.OrganizationID(actor.OrganizationID),
-		channelconnection.SocialSetID(set.ID)).All(ctx)
+		channelconnection.SocialSetID(set.ID)).Select(channelconnection.FieldID, channelconnection.FieldStatus, channelconnection.FieldPlatform).All(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -122,13 +118,21 @@ func (c *Configuration) PreviewSocialSetTransfer(ctx context.Context, actor Acto
 		return nil, err
 	}
 	preview.Drafts = len(drafts)
-	posts := setPosts(set.ID, connectionIDs(connections), drafts)
-	if preview.QueuedPosts, err = tx.ScheduledPost.Query().Where(scheduledpost.OrganizationID(actor.OrganizationID), posts,
-		scheduledpost.StatusIn(scheduledpost.StatusDRAFT, scheduledpost.StatusSCHEDULED)).Count(ctx); err != nil {
+	var busyCount int
+	if err := tx.PlatformQuery(ctx, `SELECT
+		COUNT(*) FILTER (WHERE status IN ('PROCESSING', 'UNKNOWN_DELIVERY')),
+		COUNT(*) FILTER (WHERE status IN ('DRAFT', 'SCHEDULED')),
+		COUNT(*) FILTER (WHERE status = 'PUBLISHED')
+		FROM scheduled_post
+		WHERE "organizationId" = $1
+		  AND ("socialSetId" = $2 OR "channelConnectionId" = ANY($3::text[]) OR "contentDraftId" = ANY($4::text[]))`,
+		[]any{actor.OrganizationID, set.ID, connectionIDs(connections), drafts},
+		func(row entsql.ColumnScanner) error {
+			return row.Scan(&busyCount, &preview.QueuedPosts, &preview.PublishedPosts)
+		}); err != nil {
 		return nil, err
 	}
-	if preview.PublishedPosts, err = tx.ScheduledPost.Query().Where(scheduledpost.OrganizationID(actor.OrganizationID), posts,
-		scheduledpost.StatusEQ(scheduledpost.StatusPUBLISHED)).Count(ctx); err != nil {
+	if preview.Blocked, err = transferBlockedWithBusy(ctx, tx, actor.OrganizationID, set, busyCount > 0); err != nil {
 		return nil, err
 	}
 	assets, _, err := transferAssets(ctx, tx, actor.OrganizationID, set.ID)
@@ -163,14 +167,24 @@ func (c *Configuration) transferDestinations(ctx context.Context, actor Actor) (
 	if len(managed) == 0 {
 		return managed, "You are not an owner or admin of another workspace. Create one, or ask its owner to make you an admin.", nil
 	}
+	managedOrgIDs := make([]string, len(managed))
+	for i, d := range managed {
+		managedOrgIDs[i] = d.OrganizationID
+	}
+	entRows, err := c.client.WorkspaceEntitlement.Query().Where(workspaceentitlement.IDIn(managedOrgIDs...)).All(ctx)
+	if err != nil {
+		return nil, "", err
+	}
+	entByOrg := make(map[string]*ent.WorkspaceEntitlement, len(entRows))
+	for _, row := range entRows {
+		entByOrg[row.ID] = row
+	}
+	now := time.Now().UTC()
 	eligible := []SocialSetTransferDestination{}
 	for _, destination := range managed {
-		err := requireTransferDestination(ctx, c.client, destination.OrganizationID)
-		var notEntitled *FeatureNotEntitledError
-		if err == nil {
+		plan, _, features := evaluateBootstrapEntitlement(entByOrg[destination.OrganizationID], now)
+		if requireFeature(features, plan, "workspace:paid") == nil && requireFeature(features, plan, contentDraftFeature) == nil {
 			eligible = append(eligible, destination)
-		} else if !errors.As(err, &notEntitled) {
-			return nil, "", err
 		}
 	}
 	if len(eligible) == 0 {
@@ -210,6 +224,10 @@ func transferBlocked(ctx context.Context, tx *ent.Tx, org string, set *ent.Socia
 	if err != nil {
 		return "", err
 	}
+	return transferBlockedWithBusy(ctx, tx, org, set, busy)
+}
+
+func transferBlockedWithBusy(ctx context.Context, tx *ent.Tx, org string, set *ent.SocialSet, busy bool) (string, error) {
 	if busy {
 		return "A post in this profile is publishing, or may already be live. Move the profile once it has finished.", nil
 	}
@@ -282,7 +300,15 @@ func transferAssets(ctx context.Context, tx *ent.Tx, org, setID string) ([]*ent.
 			}
 		}
 	}
-	err := tx.PlatformQuery(ctx, `SELECT id, to_jsonb(d) FROM content_draft d WHERE "organizationId"=$1 AND "socialSetId"=$2`,
+	err := tx.PlatformQuery(ctx, `SELECT id, jsonb_build_object(
+		'assetIds', d."assetIds",
+		'body', d.body,
+		'platformVersions', d."platformVersions",
+		'article', d.article,
+		'target', d.target,
+		'engagement', d.engagement,
+		'scratchpad', d.scratchpad
+	) FROM content_draft d WHERE "organizationId"=$1 AND "socialSetId"=$2`,
 		[]any{org, setID}, func(row entsql.ColumnScanner) error {
 			var id string
 			var document []byte
@@ -581,14 +607,29 @@ func (c *Configuration) commitTransfer(ctx context.Context, actor Actor, prepare
 		}); err != nil {
 		return nil, err
 	}
-	for _, draft := range history {
-		snapshot := cuid.New()
-		if err := copyRow(ctx, tx, columns, "content_draft", draft, map[string]any{"id": snapshot, "socialSetId": remnant,
-			"shareToken": nil, "sourceDraftId": nil, "collabState": nil, "tagIds": rawSQL(`'[]'::jsonb`)}); err != nil {
+	if len(history) > 0 {
+		snapshots := make([]string, len(history))
+		for i := range history {
+			snapshots[i] = cuid.New()
+		}
+		if err := copyRowsBatch(ctx, tx, columns, "content_draft",
+			[]string{"old_id", "new_id"},
+			[]any{history, snapshots},
+			map[string]any{
+				"id":            rawSQL("v.new_id"),
+				"socialSetId":   remnant,
+				"shareToken":    nil,
+				"sourceDraftId": nil,
+				"collabState":   nil,
+				"tagIds":        rawSQL(`'[]'::jsonb`),
+			}); err != nil {
 			return nil, err
 		}
-		if _, err := tx.PlatformExec(ctx, `UPDATE scheduled_post SET "contentDraftId"=$3 WHERE "organizationId"=$1 AND "contentDraftId"=$2`,
-			source, draft, snapshot); err != nil {
+		if _, err := tx.PlatformExec(ctx, `UPDATE scheduled_post AS sp
+			SET "contentDraftId" = v.new_id
+			FROM unnest($2::text[], $3::text[]) AS v(old_id, new_id)
+			WHERE sp."organizationId" = $1 AND sp."contentDraftId" = v.old_id`,
+			source, history, snapshots); err != nil {
 			return nil, err
 		}
 	}
@@ -633,11 +674,29 @@ func (c *Configuration) commitTransfer(ctx context.Context, actor Actor, prepare
 	if err := c.reserveTransferStorage(ctx, tx, destination, used, total); err != nil {
 		return nil, err
 	}
-	for _, row := range used {
-		file := files[row.ID]
-		if err := copyRow(ctx, tx, columns, "asset", row.ID, map[string]any{"id": file.id, "organizationId": destination,
-			"objectKey": file.key, "captureId": nil, "parentAssetId": nil, "uploadId": nil,
-			"createdAt": rawSQL("now()"), "updatedAt": rawSQL("now()")}); err != nil {
+	if len(used) > 0 {
+		oldAssetIDs := make([]string, len(used))
+		newAssetIDs := make([]string, len(used))
+		newObjectKeys := make([]string, len(used))
+		for i, row := range used {
+			file := files[row.ID]
+			oldAssetIDs[i] = row.ID
+			newAssetIDs[i] = file.id
+			newObjectKeys[i] = file.key
+		}
+		if err := copyRowsBatch(ctx, tx, columns, "asset",
+			[]string{"old_id", "new_id", "new_key"},
+			[]any{oldAssetIDs, newAssetIDs, newObjectKeys},
+			map[string]any{
+				"id":             rawSQL("v.new_id"),
+				"organizationId": destination,
+				"objectKey":      rawSQL("v.new_key"),
+				"captureId":      nil,
+				"parentAssetId":  nil,
+				"uploadId":       nil,
+				"createdAt":      rawSQL("now()"),
+				"updatedAt":      rawSQL("now()"),
+			}); err != nil {
 			return nil, err
 		}
 	}
@@ -826,5 +885,44 @@ func copyRow(ctx context.Context, tx *ent.Tx, colCache *transferColumnCache, tab
 	}
 	_, err = tx.PlatformExec(ctx, `INSERT INTO `+table+` (`+strings.Join(columns, ",")+`) SELECT `+strings.Join(values, ",")+
 		` FROM `+table+` WHERE id=$1`, args...)
+	return err
+}
+
+// copyRowsBatch inserts copies of multiple rows in one INSERT ... SELECT ... FROM unnest(...)
+// statement while preserving every column dynamically from pg_attribute.
+func copyRowsBatch(ctx context.Context, tx *ent.Tx, colCache *transferColumnCache, table string, unnestCols []string, unnestArgs []any, set map[string]any) error {
+	rawColumns, err := colCache.lookup(ctx, tx, colCache.copy, table, `attgenerated=''`)
+	if err != nil {
+		return err
+	}
+	args := append([]any(nil), unnestArgs...)
+	unnestPlaceholders := make([]string, len(unnestArgs))
+	for i := range unnestArgs {
+		unnestPlaceholders[i] = fmt.Sprintf("$%d::text[]", i+1)
+	}
+	columns := make([]string, len(rawColumns))
+	values := make([]string, len(rawColumns))
+	for index, column := range rawColumns {
+		value, replaced := set[column]
+		switch typed := value.(type) {
+		case nil:
+			values[index] = `src."` + column + `"`
+			if replaced {
+				values[index] = "NULL"
+			}
+		case rawSQL:
+			values[index] = string(typed)
+		case string:
+			args = append(args, typed)
+			values[index] = fmt.Sprintf("$%d::text", len(args))
+		default:
+			return fmt.Errorf("copyRowsBatch: %s has an unsupported value", column)
+		}
+		columns[index] = `"` + column + `"`
+	}
+	query := `INSERT INTO ` + table + ` (` + strings.Join(columns, ",") + `) SELECT ` + strings.Join(values, ",") +
+		` FROM unnest(` + strings.Join(unnestPlaceholders, ",") + `) AS v(` + strings.Join(unnestCols, ",") + `)` +
+		` JOIN ` + table + ` AS src ON src.id = v.old_id`
+	_, err = tx.PlatformExec(ctx, query, args...)
 	return err
 }

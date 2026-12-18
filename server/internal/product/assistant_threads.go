@@ -7,6 +7,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	entsql "entgo.io/ent/dialect/sql"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/assistantthread"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/database/paging"
@@ -118,17 +119,13 @@ func (c *Configuration) SaveAssistantThread(ctx context.Context, actor Actor, id
 	if err != nil {
 		return nil, ErrInvalidInput
 	}
-	updated, err := c.client.AssistantThread.Update().Where(
-		assistantthread.ID(id),
+	row, err := c.client.AssistantThread.UpdateOneID(id).Where(
 		assistantthread.OrganizationID(actor.OrganizationID),
 		assistantthread.UserID(actor.UserID),
 	).SetTitle(title).SetEntries(sanitizedEntries).Save(ctx)
-	if err != nil {
-		return nil, err
-	}
-	if updated == 0 {
-		err = c.client.AssistantThread.Create().SetID(id).SetOrganizationID(actor.OrganizationID).
-			SetUserID(actor.UserID).SetTitle(title).SetEntries(sanitizedEntries).Exec(ctx)
+	if ent.IsNotFound(err) {
+		row, err = c.client.AssistantThread.Create().SetID(id).SetOrganizationID(actor.OrganizationID).
+			SetUserID(actor.UserID).SetTitle(title).SetEntries(sanitizedEntries).Save(ctx)
 		// The id is taken by a thread this person cannot see.
 		if ent.IsConstraintError(err) {
 			return nil, launchNotFound("Thread")
@@ -136,24 +133,28 @@ func (c *Configuration) SaveAssistantThread(ctx context.Context, actor Actor, id
 		if err != nil {
 			return nil, err
 		}
-		offset, err := paging.ValidateOffset(assistantThreadsKept, paging.MaxPageOffset)
-		if err != nil {
+		if _, err := c.client.AssistantThread.Delete().Where(
+			assistantthread.OrganizationID(actor.OrganizationID),
+			assistantthread.UserID(actor.UserID),
+			func(s *entsql.Selector) {
+				sub := entsql.Select(assistantthread.FieldID).
+					From(entsql.Table(assistantthread.Table)).
+					Where(entsql.And(
+						entsql.EQ(assistantthread.FieldOrganizationID, actor.OrganizationID),
+						entsql.EQ(assistantthread.FieldUserID, actor.UserID),
+					)).
+					OrderBy(entsql.Desc(assistantthread.FieldUpdatedAt), entsql.Desc(assistantthread.FieldID)).
+					Limit(assistantThreadsKept)
+				s.Where(entsql.NotIn(s.C(assistantthread.FieldID), sub))
+			},
+		).Exec(ctx); err != nil {
 			return nil, err
 		}
-		old, err := c.ownThreads(actor).
-			Order(paging.OrderBy(assistantthread.FieldUpdatedAt, assistantthread.FieldID, paging.Desc, false)).
-			Modify(paging.ApplyOffset(paging.MaxPageLimit, offset, paging.MaxPageOffset)).
-			IDs(ctx)
-		if err != nil {
-			return nil, err
-		}
-		if len(old) > 0 {
-			if _, err := c.client.AssistantThread.Delete().Where(assistantthread.IDIn(old...)).Exec(ctx); err != nil {
-				return nil, err
-			}
-		}
+	} else if err != nil {
+		return nil, err
 	}
-	return c.GetAssistantThread(ctx, actor, id)
+	record := assistantThreadRecord(row, true)
+	return &record, nil
 }
 
 // DeleteAssistantThread removes one of the person's threads.

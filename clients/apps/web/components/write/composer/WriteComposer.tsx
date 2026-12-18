@@ -3,6 +3,7 @@
 import { useWriteRouter } from '@/components/write/write-context'
 
 import * as React from 'react'
+import { InlineReview, OpenEditorTools, useToolSession } from './tool-session'
 import { LinkCards } from './link-cards'
 import dynamic from 'next/dynamic'
 import { useSearchParams } from 'next/navigation'
@@ -83,6 +84,7 @@ import {
   type BlockImages,
   channelForPlatform,
   draftPlainText,
+  POST_BREAK,
   platformLabel,
   renderableBlockCount,
 } from '@/lib/content-drafts/serialize'
@@ -116,11 +118,15 @@ import { useKeys, useShortcuts } from '../shortcuts'
 import { DraftsDrawerButton } from '../WriteFrame'
 import { DestinationSummary } from '../destination-summary'
 import { PLACEHOLDERS, PostAuthor, PostCount } from './post-identity'
-import { hasPendingAudience, startBlankDraft } from '../pending-draft'
+import { hasPendingAudience, createWritingDraft } from '../pending-draft'
 import { draftHref, useWrite, type WriteSet } from '../write-context'
 import { CommentsPanel } from './comments'
 import { CoachAndGrowthBar } from './coach-panel'
-import { ThreadTools } from './thread-tools'
+import { ThreadTools, replacePostBody } from './thread-tools'
+import { PasteSplit, type PasteChoice } from '../paste-split'
+import { pastePieces } from '@/lib/write/paste-split'
+import { importedBody } from '@/lib/write/import-text'
+import { seriesTitle } from '@/lib/write/series'
 import { ArticleTools } from './article-tools'
 import { MemberComments } from './member-comments'
 import {
@@ -198,7 +204,9 @@ const DraftEditor = dynamic(() => import('@/components/drafts/DraftEditor'), {
 type PublishAction = 'publish' | 'queue' | 'schedule'
 
 /** The panels beside the draft. */
-type Panel = 'properties' | 'preview' | 'comments' | 'options'
+const EditorToolsPanel = dynamic(() => import('./editor-tools-panel'))
+
+type Panel = 'tools' | 'properties' | 'preview' | 'comments' | 'options'
 
 /** The dialogs the composer opens. */
 type Dialog =
@@ -609,6 +617,27 @@ export function WriteComposer({
     } else if (main.scrollTop !== draftScroll.current) main.scrollTop = draftScroll.current
   }, [panel, split])
   const [pasteNotice, setPasteNotice] = React.useState(false)
+  const [pastedBlock, setPastedBlock] = React.useState('')
+  const latestDocument = React.useRef(document)
+  React.useLayoutEffect(() => {
+    latestDocument.current = document
+  }, [document])
+  const [splitting, setSplitting] = React.useState(false)
+  const seriesRequests = React.useRef<{
+    identity: string
+    requests: NonNullable<Parameters<typeof draftsApi.create>[0]>[]
+  } | null>(null)
+  const notePaste = (text: string) => {
+    setPasteNotice(true)
+    setPastedBlock(
+      pastePieces(text).length < 2
+        ? ''
+        : text
+            .replace(/\r\n?/g, '\n')
+            .replace(/\n{3,}/g, '\n\n')
+            .trim()
+    )
+  }
 
   const renderBlocks = async (): Promise<BlockImages> => {
     if (pendingBlocks.length === 0 || !services.uploadFile) return []
@@ -822,21 +851,15 @@ export function WriteComposer({
   // scheduled, and no text, media, reply or time is carried over.
   const startNext = () => {
     const next = blankDraftContext(set, { channelIds: enabled, primary })
-    startBlankDraft(
+    createWritingDraft(
       {
-        channelConnectionIds: next.channelConnectionIds,
+        channelConnectionIds: next.accounts.map((account) => account.id),
         primaryPlatform: next.primaryPlatform,
         socialSetId: draftSet ?? undefined,
         tagIds: library.experiments.tags && library.query.tag ? [library.query.tag] : undefined,
       },
-      (id) => router.push(draftHref(id, draftSet)),
-      flush,
-      {
-        accounts: next.accounts,
-        choices: accounts,
-        profile: set?.name,
-        channel: next.primaryPlatform,
-      }
+      (id) => router.openCreatedDraft(draftHref(id, draftSet)),
+      beforeLeaveRef.current ?? flush
     )
   }
   // New draft, from the rail, the palette or its shortcut, is this action while the draft is open.
@@ -972,8 +995,26 @@ export function WriteComposer({
     )
     .map((item) => item.account.channel)
   // Always in view beside the post, including what an empty draft still needs.
+  const tools = useToolSession({
+    document,
+    channel: active,
+    channels: React.useMemo(() => items.map((item) => item.account.channel), [items]),
+    editor,
+    version: version.current,
+    editable: canEdit && !locked && !conflict && server.kind !== 'article',
+    update,
+    remount: bumpEditorKey,
+    show: (review) => {
+      setFocus(false)
+      setPreviewSelection((previous) => ({ ...previous, channel: null }))
+      setPanel(review ? null : 'tools')
+    },
+  })
+  const trying = Boolean(tools.proposal)
   const loading = active === primary && !primaryEditor
-  const blockers: ScheduleBlocker[] = loading
+  const blockers: ScheduleBlocker[] = trying
+    ? [{ text: 'Apply or discard your suggestion before publishing.' }]
+    : loading
     ? [{ text: 'Loading draft…' }]
     : !locked
       ? scheduleBlockers({
@@ -996,6 +1037,10 @@ export function WriteComposer({
   }
   const [postAgain, setPostAgain] = React.useState(false)
   const startPublishing = (action: PublishAction) => {
+    if (trying) {
+      toast.info('Apply or discard the suggestion first.')
+      return
+    }
     if (locked) return setPostAgain(true)
     if (action !== 'publish' && choice?.invalid) {
       focusRoot.current
@@ -1306,6 +1351,16 @@ export function WriteComposer({
       ) : null
     return (
       <>
+        {active === 'x' && canEditText && !excess[number] ? (
+          <Button
+            size={null}
+            variant="ghost"
+            className="h-6 px-1.5 text-xs"
+            onClick={() => tools.open('thread')}
+          >
+            Plan thread
+          </Button>
+        ) : null}
         <PostCount
           active={inUse}
           channel={active}
@@ -1322,7 +1377,7 @@ export function WriteComposer({
         {excess[number] && CAPABILITIES[active].thread ? (
           <Button
             className="h-6 px-1.5 text-xs"
-            onClick={() => splitAtLimit(number)}
+            onClick={() => (active === 'x' ? tools.open('thread') : splitAtLimit(number))}
             size={null}
             variant="ghost"
           >
@@ -1456,6 +1511,92 @@ export function WriteComposer({
   }
   // The destinations' state that needs attention first; a plan only when nothing is queued.
   const status = draftStatus(server, draftPostsState(currentPosts(posts)))
+  // Only offer a series for a whole paste into an empty post. Plate saves the complete
+  // original while the writer decides. Never replace subsequent edits or attachments.
+  const pieces =
+    pasteNotice &&
+    pastedBlock &&
+    active === primary &&
+    canEditText &&
+    server.kind === 'standard' &&
+    !document.title &&
+    postCount === 1 &&
+    document.value.every(
+      (node) =>
+        node.type === POST_BREAK ||
+        (node.type === 'p' &&
+          node.children.every(
+            (leaf) =>
+              'text' in leaf && Object.keys(leaf).every((key) => key === 'text' || key === 'id')
+          ))
+    ) &&
+    draftPlainText(document.value) === pastedBlock
+      ? pastePieces(pastedBlock)
+      : []
+  const splitPaste = async (choice: Exclude<PasteChoice, 'one'>, name: string) => {
+    const current = editor.current
+    if (!current || splitting || pieces.length < 2) return
+    const source = current.children
+    if (draftPlainText(source) !== pastedBlock) return
+    const assertUnchanged = () => {
+      const latest = latestDocument.current
+      if (
+        editor.current !== current ||
+        current.children !== source ||
+        latest.title !== document.title ||
+        latest.primaryPlatform !== document.primaryPlatform ||
+        latest.channelConnectionIds.join() !== enabled.join()
+      )
+        throw new Error('The draft changed. Review the pasted text before splitting again.')
+    }
+    const replacePaste = (parts: string[]) => {
+      assertUnchanged()
+      const body = importedBody(parts)
+      // Keep the first post's identity, disclosures and reply settings.
+      if (source[0]?.type === POST_BREAK) body[0] = source[0]
+      replacePostBody(current, body)
+    }
+    setSplitting(true)
+    try {
+      if (choice === 'thread') {
+        replacePaste(pieces)
+        setPasteNotice(false)
+        return
+      }
+      await flush()
+      // The server hashes the whole request, including generated post IDs.
+      // Replay identical requests when a committed sibling's response is lost.
+      const identity = JSON.stringify([name, pieces, enabled, primary, draftSet, server.tagIds])
+      if (seriesRequests.current?.identity !== identity) {
+        seriesRequests.current = {
+          identity,
+          requests: pieces.slice(1).map((piece, index) => ({
+            requestKey: crypto.randomUUID(),
+            socialSetId: draftSet ?? undefined,
+            channelConnectionIds: enabled,
+            primaryPlatform: primary,
+            tagIds: server.tagIds,
+            title: seriesTitle(name, index + 1, pieces.length),
+            body: importedBody([piece]),
+          })),
+        }
+      }
+      const ids = [initial.id]
+      for (const request of seriesRequests.current.requests) {
+        assertUnchanged()
+        const sibling = await draftsApi.create(request)
+        ids.push(sibling.id)
+      }
+      replacePaste([pieces[0]])
+      update({ title: seriesTitle(name, 0, pieces.length), value: current.children })
+      await flush()
+      router.push(`/publish?series=${ids.map(encodeURIComponent).join(',')}`)
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'The paste could not be split.')
+    } finally {
+      setSplitting(false)
+    }
+  }
   // Thread splitting for the edited platform; only the instance told about a paste splits it.
   const threadTools =
     canEditText &&
@@ -1515,20 +1656,32 @@ export function WriteComposer({
     () => activePublication.serialized.posts.map((post) => post.caption),
     [activePublication]
   )
+  const previewFields = tools.projected
+    ? {
+        ...draftFields,
+        body: tools.projected.value as PlateBody,
+        platformVersions: tools.projected.versions,
+      }
+    : draftFields
+  const previewItems = tools.projected ? buildPreviewItems(previewFields, pendingBlocks) : items
+  const previewPublication = tools.projected
+    ? (previewItems.find((item) => item.account.channel === active)?.publication ??
+      buildPublication(previewFields, { channel: active, connectionId: 'preview' }, pendingBlocks))
+    : activePublication
   const previewPanel = (
     <PreviewPanel
       initialChannel={active}
-      onDescribe={canEdit ? (media) => setDescription(media) : undefined}
+      onDescribe={canEdit && !trying ? (media) => setDescription(media) : undefined}
       onBack={split ? undefined : () => setPanel(null)}
       onSelect={(next) => {
         // The platform shown is the tab being edited, whichever side changes it.
-        if (next.channel) setTab(next.channel)
-        setPreviewSelection({ ...next, channel: null })
+        if (next.channel && !trying) setTab(next.channel)
+        setPreviewSelection({ ...next, channel: trying ? next.channel : null })
       }}
-      selection={previewSelection}
+      selection={trying?previewSelection:{...previewSelection,channel:null}}
       items={
-        items.length
-          ? items
+        previewItems.length && (!trying || publishing)
+          ? previewItems
           : [
               {
                 account: {
@@ -1536,7 +1689,7 @@ export function WriteComposer({
                   channel: active,
                   displayName: set?.name ?? user.name,
                 },
-                publication: activePublication,
+                publication: previewPublication,
               },
             ]
       }
@@ -1555,9 +1708,7 @@ export function WriteComposer({
           window.location.assign(withBrowserScope(target, window.location.origin))
         } catch (error) {
           toast.error(
-            error instanceof Error
-              ? error.message
-              : 'Save the draft before connecting an account.'
+            error instanceof Error ? error.message : 'Save the draft before connecting an account.'
           )
         }
       }
@@ -1565,10 +1716,41 @@ export function WriteComposer({
   // On the page, Preview takes the draft's place and every other panel sits
   // beside it. In the workspace the preview is the column beside the draft,
   // and another panel takes that column until it is closed.
-  const sidePanel: Panel | null = split ? (panel ?? 'preview') : panel === 'preview' ? null : panel
-  const previewing = !split && panel === 'preview' && !focus
+  const sidePanel: Panel | null = trying
+    ? narrow
+      ? panel === 'preview'
+        ? 'preview'
+        : null
+      : 'preview'
+    : split
+      ? (panel ?? 'preview')
+      : panel === 'preview'
+        ? null
+        : panel
+  const previewing = !trying && !split && panel === 'preview' && !focus
   const panelContent =
-    sidePanel === 'preview' ? (
+    sidePanel === 'tools' && tools.session ? (
+      tools.session.channel !== active || tools.session.original !== document ? (
+        <div className="grid gap-3 p-4 text-sm" role="status">
+          The draft changed.
+          <Button onClick={() => tools.open(tools.session?.id)}>Use current draft</Button>
+        </div>
+      ) : (
+        <EditorToolsPanel
+          key={tools.session.id ?? 'index'}
+          session={tools.session}
+          setId={draftSet ?? undefined}
+          draftId={initial.id}
+          open={tools.open}
+          stage={tools.stage}
+          preview={() => setPanel('preview')}
+          limit={activePublication.serialized.limit}
+          ai={aiEnabled}
+          editable={canEditText && !conflict && server.kind !== 'article'}
+          hashtags={vocabulary.hashtags}
+        />
+      )
+    ) : sidePanel === 'preview' ? (
       previewPanel
     ) : sidePanel === 'options' ? (
       <div data-testid="post-options">
@@ -1648,6 +1830,8 @@ export function WriteComposer({
         focus && 'fixed inset-0 z-40 overflow-y-auto bg-card'
       )}
       data-testid="write-composer"
+      inert={splitting}
+      aria-busy={splitting}
     >
       {/* The panel gives way before the editor drops below a readable column. */}
       <div className="flex min-w-[min(26rem,100%)] flex-1 flex-col">
@@ -1675,7 +1859,7 @@ export function WriteComposer({
             aria-label="Draft title"
             hidden={focus}
             className="h-8 min-w-24 max-w-md flex-1 truncate border-transparent bg-transparent text-ui-lg font-medium text-foreground focus:text-foreground"
-            disabled={!canEdit}
+            disabled={!canEdit || splitting}
             maxLength={200}
             onChange={(event) => update({ title: event.target.value })}
             placeholder="Add a title"
@@ -1692,7 +1876,7 @@ export function WriteComposer({
             data-testid="save-state"
             role="status"
           >
-            {loading ? 'Loading draft…' : SAVE_LABELS[saveState]}
+            {trying ? 'Preview only' : loading ? 'Loading draft…' : SAVE_LABELS[saveState]}
           </span>
           {saveState === 'error' || saveState === 'offline' ? (
             <Button
@@ -1733,6 +1917,18 @@ export function WriteComposer({
           >
             {focus ? null : (
               <>
+                {server.kind !== 'article' && !trying ? (
+                  <Button
+                    size="sm"
+                    variant={panel === 'tools' ? 'secondary' : 'ghost'}
+                    className="gap-1.5"
+                    data-testid="editor-tools-button"
+                    onClick={() => (panel === 'tools' ? setPanel(null) : tools.open())}
+                  >
+                    <Sparkles aria-hidden className="size-4" />
+                    Tools
+                  </Button>
+                ) : null}
                 <PanelButton
                   active={panel === 'preview'}
                   icon={<Eye aria-hidden className="size-4" />}
@@ -2066,10 +2262,14 @@ export function WriteComposer({
             <PlatformTabs
               accounts={accounts}
               active={active}
-              canEdit={canEdit}
+              canEdit={canEdit && !trying}
               enabled={enabled}
               kind={server.kind}
-              onSelect={setTab}
+              onSelect={
+                trying
+                  ? () => toast.info('Finish this suggestion before switching platforms.')
+                  : setTab
+              }
               onToggle={toggle}
               over={over}
               blocked={blockers.flatMap((blocker) => (blocker.channel ? [blocker.channel] : []))}
@@ -2180,6 +2380,21 @@ export function WriteComposer({
                 upload={services.uploadFile}
               />
             ) : null}
+            {pieces.length > 1 ? (
+              <Disclosure className="mx-4 mb-3 rounded-xl border border-border bg-card p-3">
+                <DisclosureTrigger className="text-xs">
+                  Split into posts or a thread…
+                </DisclosureTrigger>
+                <DisclosureContent>
+                  <PasteSplit
+                    channel={active}
+                    pieces={pieces}
+                    busy={splitting}
+                    onChoose={splitPaste}
+                  />
+                </DisclosureContent>
+              </Disclosure>
+            ) : null}
             {/* A paste can become a thread: its tools show here until it is split or dismissed. */}
             {pasteNotice && threadTools && !optionsShown ? (
               <Disclosure
@@ -2215,7 +2430,13 @@ export function WriteComposer({
           className={cn('relative flex flex-1 flex-col', previewing && 'hidden')}
           data-testid="composer-body"
           ref={bodyArea}
-          onPasteCapture={() => setPasteNotice(true)}
+          onPasteCapture={(event) => {
+            notePaste(
+              active === primary && server.kind === 'standard' && !draftPlainText(document.value)
+                ? event.clipboardData.getData('text/plain')
+                : ''
+            )
+          }}
         >
           {canEdit && legacyCount(active === primary ? document.value : versionOfTab.body) > 0 ? (
             <div
@@ -2237,11 +2458,22 @@ export function WriteComposer({
               </Button>
             </div>
           ) : null}
+          {trying ? (
+            <InlineReview
+              tools={tools}
+              original={activePublication}
+              preview={previewPublication}
+              author={account?.handle ?? author}
+              onPreview={() => setPanel('preview')}
+            />
+          ) : null}
+          <div className={trying ? 'hidden' : 'contents'} inert={trying}>
           {active === primary ? (
             <DraftEditor
               {...editorProps}
               collaboration={collaboration}
               initialDiscussions={discussions.current}
+              onBufferedPaste={notePaste}
               initialValue={document.value}
               // A new generation is a new live room. Without one, every body save
               // bumps it, and keying on it remounted the editor (and lost focus) per save.
@@ -2392,6 +2624,80 @@ export function WriteComposer({
                   }
                 />
               )}
+                {canEditText && server.kind !== 'article' && !focus ? (
+                  <div
+                    className={cn('mb-3 flex flex-wrap items-center gap-1 text-xs', POST_COLUMN)}
+                  >
+                    {aiEnabled && coachPosts.some(Boolean) ? (
+                      <Button size="sm" variant="ghost" onClick={() => tools.open('hook')}>
+                        Try openings
+                      </Button>
+                    ) : null}
+                    {active === 'linkedin' || active === 'tiktok' ? (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => tools.open(active + '-hashtags')}
+                      >
+                        # Hashtags
+                      </Button>
+                    ) : null}
+                    {active === 'instagram' ? (
+                      <Button size="sm" variant="ghost" onClick={() => tools.open('spacing')}>
+                        Line breaks
+                      </Button>
+                    ) : null}
+                    {['linkedin', 'instagram', 'x', 'tiktok'].includes(active) ? (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() =>
+                          tools.open(
+                            active === 'linkedin'
+                              ? 'linkedin-about'
+                              : active === 'tiktok'
+                                ? 'tiktok-username'
+                                : active + '-bio'
+                          )
+                        }
+                      >
+                        Profile copy
+                      </Button>
+                    ) : null}
+                    {activePublication.serialized.posts.some((p) => p.media.length) ? (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() =>
+                          tools.open(
+                            active === 'youtube'
+                              ? 'description'
+                              : active === 'tiktok'
+                                ? 'caption'
+                                : 'media'
+                          )
+                        }
+                      >
+                        Media & transcript
+                      </Button>
+                    ) : null}
+                    {doneOn('PUBLISHED').length > 0 ? (
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() =>
+                          tools.open(
+                            ['linkedin', 'x', 'instagram', 'youtube', 'tiktok'].includes(active)
+                              ? active + '-rate'
+                              : 'all-rate'
+                          )
+                        }
+                      >
+                        Insights
+                      </Button>
+                    ) : null}
+                  </div>
+                ) : null}
               {canEditText && server.kind !== 'article' ? (
                 <LinkCards
                   attachedLinks={activePublication.serialized.posts
@@ -2407,7 +2713,9 @@ export function WriteComposer({
                         versions: withOptions(current.versions, active, {
                           ...options,
                           linkPreviews: [
-                            ...(options.linkPreviews ?? []).filter((item) => item.url !== card.url),
+                              ...(options.linkPreviews ?? []).filter(
+                                (item) => item.url !== card.url
+                              ),
                             card,
                           ].slice(-25),
                         }),
@@ -2554,11 +2862,40 @@ export function WriteComposer({
               />
             </>
           )}
+          </div>
           {/* Takes the slack under a short post, so the bar below it does not
                 float in the middle of the page. */}
           <div className="h-32 shrink-0 grow" />
           {/* Below the post, so the caret comes first, and pinned so it stays in view. */}
-          {showSchedule || (canEdit && !focus) ? (
+          {trying ? (
+            <div
+              className="sticky bottom-0 z-10 flex flex-wrap items-center justify-between gap-2 border-t bg-background p-3"
+              data-testid="tool-review-actions"
+            >
+              <span className="text-xs">
+                {CHANNEL_META[active].label}
+                {tools.linked ? ' + linked' : ' only'} · Preview
+              </span>
+              <div className="flex gap-1">
+                <Button size="sm" variant="ghost" onClick={tools.discard}>
+                  Discard
+                </Button>
+                <Button
+                  size="sm"
+                  disabled={
+                    tools.stale ||
+                    !tools.projected ||
+                    previewPublication.serialized.posts.some(
+                      (p) => p.length > previewPublication.serialized.limit
+                    )
+                  }
+                  onClick={tools.apply}
+                >
+                  Apply change
+                </Button>
+              </div>
+            </div>
+          ) : showSchedule || (canEdit && !focus) ? (
             <div
               className="sticky bottom-0 z-10 grid gap-2 border-t border-border bg-background px-1 pt-1 lg:pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-6"
               data-testid="publish-bar"
@@ -2740,7 +3077,14 @@ export function WriteComposer({
       {sidePanel && !focus && narrow && !settingsOpen(params) ? (
         <>
           <Sheet onOpenChange={(open) => !open && setPanel(null)} open>
-            <SheetContent className="w-full overflow-y-auto p-0 sm:max-w-md" side="right">
+            <SheetContent
+              className={
+                sidePanel === 'tools' || trying
+                  ? 'max-h-[76dvh] overflow-y-auto rounded-t-2xl p-0 pb-6'
+                  : 'w-full overflow-y-auto p-0 sm:max-w-md'
+              }
+              side={sidePanel === 'tools' || trying ? 'bottom' : 'right'}
+            >
               <SheetHeader>
                 <SheetTitle>{PANEL_TITLES[sidePanel]}</SheetTitle>
                 <SheetDescription className="sr-only">
@@ -2790,7 +3134,7 @@ export function WriteComposer({
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-      {dialog === 'schedule' || dialog === 'queue' ? (
+      {!trying && (dialog === 'schedule' || dialog === 'queue') ? (
         <ScheduleDialog
           context={context}
           initialDay={choice?.day ?? params.get('day') ?? undefined}
@@ -2804,7 +3148,7 @@ export function WriteComposer({
           onClose={() => setDialog(null)}
         />
       ) : null}
-      {dialog === 'publish' ? (
+      {!trying && dialog === 'publish' ? (
         <PublishReview
           context={context}
           onClose={() => setDialog(null)}
@@ -2916,49 +3260,60 @@ export function WriteComposer({
     </div>
   )
   return (
-    <SocialMentionContext.Provider
-      value={{ channel: active, setId: server.socialSetId ?? set?.id ?? null }}
-    >
-      <HashtagsContext.Provider value={vocabulary.hashtags}>
-        <ComposerCommandsContext.Provider
-          value={{
-            addMedia,
-            channel: active,
-            channels,
-            drive,
-            giphy,
-            senja,
-            openTool: setTool,
-            postSetting: (number, setting) => setPostSetting({ at: Date.now(), number, setting }),
-            snippets,
-          }}
-        >
-          <PostSettingRequestContext.Provider value={postSetting}>
-            {aiEnabled ? (
-              <RefineProvider
-                apiRef={refineApi}
-                channel={active}
-                draftId={initial.id}
-                editor={editor}
-                limit={activePublication.serialized.limit}
-                limitFor={limitFor}
-                onVersion={writeVersion}
-                versionBase={(target) =>
-                  adaptBody(
-                    (editor.current?.children ?? document.value) as PlateBody,
-                    Boolean(CAPABILITIES[target].thread)
-                  )
-                }
-              >
-                {composer}
-              </RefineProvider>
-            ) : (
-              composer
-            )}
-          </PostSettingRequestContext.Provider>
-        </ComposerCommandsContext.Provider>
-      </HashtagsContext.Provider>
-    </SocialMentionContext.Provider>
+    <OpenEditorTools.Provider value={server.kind === 'article' ? null : tools.open}>
+      <SocialMentionContext.Provider
+        value={{ channel: active, setId: server.socialSetId ?? set?.id ?? null }}
+      >
+        <HashtagsContext.Provider value={vocabulary.hashtags}>
+          <ComposerCommandsContext.Provider
+            value={{
+              addMedia,
+              channel: active,
+              channels,
+              drive,
+              giphy,
+              senja,
+              openTool: setTool,
+              editorTools: server.kind === 'article' ? undefined : tools.open,
+              postSetting: (number, setting) => setPostSetting({ at: Date.now(), number, setting }),
+              snippets,
+            }}
+          >
+            <PostSettingRequestContext.Provider value={postSetting}>
+              {splitting && (
+                <div
+                  role="status"
+                  className="absolute top-4 left-1/2 z-50 -translate-x-1/2 rounded-lg border bg-card px-4 py-2 text-sm shadow-md"
+                >
+                  Creating drafts…
+                </div>
+              )}
+              {aiEnabled ? (
+                <RefineProvider
+                  apiRef={refineApi}
+                  channel={active}
+                  draftId={initial.id}
+                  editor={editor}
+                  limit={activePublication.serialized.limit}
+                  limitFor={limitFor}
+                  onVersion={writeVersion}
+                  versionBase={(target) =>
+                    adaptBody(
+                      (editor.current?.children ?? document.value) as PlateBody,
+                      Boolean(CAPABILITIES[target].thread)
+                    )
+                  }
+                >
+                  {composer}
+                </RefineProvider>
+              ) : (
+                composer
+              )}
+            </PostSettingRequestContext.Provider>
+          </ComposerCommandsContext.Provider>
+        </HashtagsContext.Provider>
+      </SocialMentionContext.Provider>
+    </OpenEditorTools.Provider>
   )
 }
 
@@ -3071,6 +3426,7 @@ function rememberWorkspaceShare(split: boolean, width: number, body: HTMLElement
 
 /** Panel titles. */
 const PANEL_TITLES: Record<Panel, string> = {
+  tools: 'Editor tools',
   comments: 'Comments',
   options: 'Post options',
   preview: 'Preview',

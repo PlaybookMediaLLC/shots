@@ -5,7 +5,7 @@ import { toast } from 'sonner'
 import { CHANNEL_META } from '@/components/drafts/channel-meta'
 import { type PaletteContextAction, registerPaletteContext } from '@/lib/platform/palette-context'
 import { writeApi } from '@/lib/write/client'
-import { startBlankDraft } from './pending-draft'
+import { createWritingDraft } from './pending-draft'
 import { useKeys } from './shortcuts'
 import { draftHref, rememberSet, useNewDraft, useWrite, useWriteRouter } from './write-context'
 
@@ -133,20 +133,14 @@ export function WritePaletteContext({ onShortcuts }: { onShortcuts: () => void }
               keywords: `create ${channelLabel} ${account.channel} draft post`,
               label: `Create ${channelLabel} draft`,
               run: () =>
-                startBlankDraft(
+                createWritingDraft(
                   {
                     channelConnectionIds: [account.id],
                     primaryPlatform: account.channel,
                     socialSetId: activeSetId,
                   },
-                  (id) => current.router.push(draftHref(id, activeSetId)),
-                  current.beforeLeaveRef.current ?? undefined,
-                  {
-                    accounts: [account],
-                    choices: current.data.activeSet?.accounts,
-                    profile: current.data.activeSet?.name,
-                    channel: account.channel,
-                  }
+                  (id) => current.router.openCreatedDraft(draftHref(id, activeSetId)),
+                  current.beforeLeaveRef.current ?? undefined
                 ),
             })
           }

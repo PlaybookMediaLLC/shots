@@ -94,6 +94,7 @@ export type CommandContext = {
   snippets: readonly Snippet[]
   addMedia: () => void
   openTool: (tool: ComposerTool) => void
+  editorTools?: (id?: string) => void
   /** Open a post's poll or audience settings. */
   postSetting: (number: number, setting: 'audience' | 'poll') => void
 }
@@ -122,7 +123,10 @@ function insert(editor: PlateEditor, type: string, inline = false): void {
 }
 
 function keysOf(id: (typeof COMMAND_SHORTCUTS)[number]['id']): Command['shortcut'] {
-  const { key, mod, shift } = { shift: false, ...COMMAND_SHORTCUTS.find((entry) => entry.id === id)! }
+  const { key, mod, shift } = {
+    shift: false,
+    ...COMMAND_SHORTCUTS.find((entry) => entry.id === id)!,
+  }
   return { key, mod, shift }
 }
 
@@ -140,7 +144,50 @@ export function commandsFor(context: CommandContext): Command[] {
   const pollChannels = channels.filter((other) => pollRules(other))
   // A table or equation publishes as an image, which a video-only platform refuses.
   const takesImages = DESTINATION_MEDIA[channel].images.length > 0
+  const tools: Command[] = context.editorTools
+    ? [
+        ['tools', 'Editor tools', 'all tools'],
+        ['hook', 'Try openings', 'hook opening lines'],
+        ['value', 'Earned media value', 'media value'],
+        [
+          ['linkedin', 'x', 'instagram', 'youtube', 'tiktok'].includes(channel)
+            ? channel + '-rate'
+            : 'all-rate',
+          'Engagement rate',
+          'insights engagement',
+        ],
+        ...(context.ai ? [['media', 'Media captions', 'caption transcribe transcript']] : []),
+        ...(channel === 'linkedin'
+          ? [
+              ['write', 'Write a post', 'write writer'],
+              ['format', 'Format text', 'format style'],
+              ['preview', 'Feed preview', 'preview'],
+            ]
+          : []),
+        ...(channel === 'linkedin' || channel === 'tiktok'
+          ? [[channel + '-hashtags', 'Suggest hashtags', 'hashtags tags']]
+          : []),
+        ...(channel === 'instagram' ? [['spacing', 'Clean line breaks', 'spacing']] : []),
+        ...(channel === 'x' ? [['thread', 'Plan thread', 'thread counter']] : []),
+        ...(channel === 'youtube'
+          ? [
+              ['description', 'Video description', 'description transcript'],
+              ['title', 'Video title', 'title'],
+            ]
+          : []),
+        ...(channel === 'tiktok' ? [['caption', 'Video caption', 'caption']] : []),
+      ].map(([id, title, aliases]) => ({
+        id: 'editor-' + id,
+        label: title,
+        group: 'Post',
+        aliases: aliases.split(' '),
+        icon: SparkleIcon,
+        run: () =>
+          requestAnimationFrame(() => context.editorTools?.(id === 'tools' ? undefined : id)),
+      }))
+    : []
   const commands: (Command | false)[] = [
+    ...tools,
     Boolean(ai) && {
       aliases: ['ai', 'ask', 'write', 'prompt'],
       group: 'AI',
@@ -370,8 +417,7 @@ export function commandsFor(context: CommandContext): Command[] {
       label: 'Footnote',
       run: () => insert(editor, KEYS.footnoteReference, true),
     },
-    ...context.snippets.map(
-      (snippet): Command => ({
+    ...context.snippets.map((snippet): Command => ({
         aliases: ['snippet', 'cta', 'template', 'finisher'],
         group: 'Snippets',
         hint: snippet.text.split('\n')[0],
@@ -379,8 +425,7 @@ export function commandsFor(context: CommandContext): Command[] {
         id: `snippet-${snippet.id}`,
         label: snippet.name,
         run: () => insertSnippet(editor, snippet.text),
-      })
-    ),
+    })),
     {
       aliases: ['caption', 'previous', 'reuse', 'history'],
       group: 'Snippets',
@@ -431,17 +476,22 @@ export function rankCommands(
       .filter((command): command is Command => Boolean(command))
     return [...first, ...commands.filter((command) => !first.includes(command))]
   }
-  return commands
+  return (
+    commands
     .map((command, index) => ({
       command,
       index,
       label: score(command.label, typed),
-      score: Math.max(score(command.label, typed), ...command.aliases.map((alias) => score(alias, typed))),
+        score: Math.max(
+          score(command.label, typed),
+          ...command.aliases.map((alias) => score(alias, typed))
+        ),
     }))
     .filter((entry) => entry.score > 0)
     // On a tie, a match on the label beats one on an alias ("split": Split at caret).
     .sort((a, b) => b.score - a.score || b.label - a.label || a.index - b.index)
     .map((entry) => entry.command)
+  )
 }
 
 /** This browser's recently run commands, most recent first. */
@@ -460,7 +510,10 @@ export function recentCommands(): string[] {
 /** Remember a command as the most recent. */
 export function rememberCommand(id: string): void {
   try {
-    localStorage.setItem(RECENT_KEY, JSON.stringify([id, ...recentCommands().filter((other) => other !== id)].slice(0, 5)))
+    localStorage.setItem(
+      RECENT_KEY,
+      JSON.stringify([id, ...recentCommands().filter((other) => other !== id)].slice(0, 5))
+    )
   } catch {
     // Without storage the menu simply has no recent commands.
   }

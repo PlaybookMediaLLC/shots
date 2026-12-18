@@ -15,7 +15,7 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/brandkit"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/creativetemplate"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/platformcreativeset"
-	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/platformcreativesetversion"
+	"github.com/google/uuid"
 )
 
 const CreativeSetsFeature = "creative-sets:create"
@@ -517,39 +517,46 @@ func requireCreativeSetAssets(ctx context.Context, tx *ent.Tx, organizationID st
 
 // Version and delivery documents retain immutable source/output bytes, including archived sets.
 func creativeSetUsesAsset(ctx context.Context, tx *ent.Tx, organizationID, assetID string) (bool, error) {
-	sets, err := tx.PlatformCreativeSet.Query().Where(platformcreativeset.OrganizationID(organizationID)).All(ctx)
-	if err != nil {
+	if _, err := uuid.Parse(assetID); err != nil {
+		return false, nil
+	}
+	needle := `"asset:` + assetID + `"`
+	var matched bool
+	if err := tx.Client().PlatformQuery(ctx, `
+		SELECT doc FROM (
+			SELECT document AS doc FROM platform_creative_set
+			WHERE "organizationId" = $1 AND strpos(document::text, $2) > 0
+			UNION ALL
+			SELECT document AS doc FROM platform_creative_set_version
+			WHERE "organizationId" = $1 AND strpos(document::text, $2) > 0
+			UNION ALL
+			SELECT definition AS doc FROM creative_template
+			WHERE "organizationId" = $1 AND strpos(definition::text, $2) > 0
+		) candidates`,
+		[]any{organizationID, needle},
+		func(row entsql.ColumnScanner) error {
+			if matched {
+				return nil
+			}
+			var raw []byte
+			if err := row.Scan(&raw); err != nil {
+				return err
+			}
+			var doc map[string]any
+			if err := json.Unmarshal(raw, &doc); err != nil {
+				return nil
+			}
+			ids := map[string]bool{}
+			collectDesignAssetIDs(doc, ids)
+			if ids[assetID] {
+				matched = true
+			}
+			return nil
+		},
+	); err != nil {
 		return false, err
 	}
-	uses := func(document map[string]any) bool {
-		ids := map[string]bool{}
-		collectDesignAssetIDs(document, ids)
-		return ids[assetID]
-	}
-	for _, set := range sets {
-		if uses(set.Document) {
-			return true, nil
-		}
-	}
-	versions, err := tx.PlatformCreativeSetVersion.Query().Where(platformcreativesetversion.OrganizationID(organizationID)).All(ctx)
-	if err != nil {
-		return false, err
-	}
-	for _, version := range versions {
-		if uses(version.Document) {
-			return true, nil
-		}
-	}
-	templates, err := tx.CreativeTemplate.Query().Where(creativetemplate.OrganizationID(organizationID)).All(ctx)
-	if err != nil {
-		return false, err
-	}
-	for _, template := range templates {
-		if uses(template.Definition) {
-			return true, nil
-		}
-	}
-	return false, nil
+	return matched, nil
 }
 
 func requireStoryReusableAssets(ctx context.Context, tx *ent.Tx, organizationID string, definition map[string]any) error {

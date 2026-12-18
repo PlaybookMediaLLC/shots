@@ -170,7 +170,8 @@ func (c *Configuration) SaveCampaignCopy(ctx context.Context, actor Actor, campa
 		return err
 	}
 	offset := 0
-	last, err := tx.ContentAngle.Query().Where(contentangle.CampaignID(campaignID)).Order(ent.Desc(contentangle.FieldPosition)).First(ctx)
+	last, err := tx.ContentAngle.Query().Where(contentangle.CampaignID(campaignID)).
+		Order(ent.Desc(contentangle.FieldPosition)).Select(contentangle.FieldPosition).First(ctx)
 	if err != nil && !ent.IsNotFound(err) {
 		return err
 	}
@@ -178,10 +179,14 @@ func (c *Configuration) SaveCampaignCopy(ctx context.Context, actor Actor, campa
 		offset = last.Position + 1
 	}
 	angleIDs := make([]string, len(input.Angles))
+	angleBuilders := make([]*ent.ContentAngleCreate, 0, len(input.Angles))
 	for index, angle := range input.Angles {
 		angleIDs[index] = cuid.New()
-		if _, err := tx.ContentAngle.Create().SetID(angleIDs[index]).SetOrganizationID(actor.OrganizationID).
-			SetCampaignID(campaignID).SetHook(angle.Hook).SetPosition(offset + index).SetTitle(angle.Title).Save(ctx); err != nil {
+		angleBuilders = append(angleBuilders, tx.ContentAngle.Create().SetID(angleIDs[index]).SetOrganizationID(actor.OrganizationID).
+			SetCampaignID(campaignID).SetHook(angle.Hook).SetPosition(offset+index).SetTitle(angle.Title))
+	}
+	if len(angleBuilders) > 0 {
+		if _, err := tx.ContentAngle.CreateBulk(angleBuilders...).Save(ctx); err != nil {
 			if ent.IsConstraintError(err) {
 				// Another save took these positions first.
 				return publishing.ErrConflict

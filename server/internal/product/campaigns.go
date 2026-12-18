@@ -274,6 +274,8 @@ func (c *Configuration) listCampaigns(ctx context.Context, actor Actor, filters 
 		}
 		paged = true
 		query.Limit(pageReq.FetchLimit())
+	} else {
+		query.Limit(100)
 	}
 	rows, err := query.
 		WithRelease(func(q *ent.ReleaseQuery) {

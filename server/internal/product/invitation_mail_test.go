@@ -36,7 +36,7 @@ func TestInvitationMailerDeliversAcceptLinkThroughWebhook(t *testing.T) {
 	}); err != nil {
 		t.Fatal(err)
 	}
-	if delivered.To != "invitee@example.test" || !strings.Contains(delivered.Subject, "Studio") ||
+	if delivered.To != "invitee@example.test" || delivered.Subject != "Join Studio on Dante" || !strings.Contains(delivered.HTML, "Dante") ||
 		!strings.Contains(delivered.Text, "https://shots.example.test/accept-invitation?invitationId=invite+%2B1") ||
 		!strings.Contains(delivered.HTML, "Accept invitation") {
 		t.Fatalf("incomplete invitation email: %#v", delivered)

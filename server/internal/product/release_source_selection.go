@@ -3,6 +3,7 @@ package product
 import (
 	"context"
 	"crypto/sha256"
+	stdsql "database/sql"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
@@ -13,17 +14,17 @@ import (
 	"time"
 
 	"entgo.io/ent/dialect/sql"
-	"entgo.io/ent/dialect/sql/sqljson"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent"
-	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/frontendactivation"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/frontendsource"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/outboxevent"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/predicate"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/readinesscommandreceipt"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/release"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/releaselineagebinding"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/releasereadiness"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/releasesourcebinding"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/releasesourceobservation"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/sourceapp"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/sourcechange"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/publishing"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/releasefacts"
@@ -194,6 +195,22 @@ func (c *Configuration) SelectReleaseSources(ctx context.Context, actor Actor, k
 			obsByKey[[2]string{obs.BindingID, obs.ID}] = obs
 		}
 	}
+	occurredAtByBinding := make(map[string]time.Time, len(bindings))
+	validBindings := make([]*ent.ReleaseSourceBinding, 0, len(bindings))
+	for _, binding := range bindings {
+		choice := choices[binding.ID]
+		if choice.ExpectedSequence != strconv.FormatInt(binding.LastEventSequence, 10) {
+			continue
+		}
+		if obs := obsByKey[[2]string{binding.ID, choice.ObservationID}]; obs != nil {
+			occurredAtByBinding[binding.ID] = obs.OccurredAt
+			validBindings = append(validBindings, binding)
+		}
+	}
+	associationsByBinding, associationErrors, err := batchReleaseSourceAssociations(ctx, tx, actor.OrganizationID, validBindings, occurredAtByBinding)
+	if err != nil {
+		return nil, err
+	}
 	for _, binding := range bindings {
 		choice := choices[binding.ID]
 		if choice.ExpectedSequence != strconv.FormatInt(binding.LastEventSequence, 10) {
@@ -203,10 +220,10 @@ func (c *Configuration) SelectReleaseSources(ctx context.Context, actor Actor, k
 		if observation == nil {
 			return nil, publishing.ErrNotFound
 		}
-		associations, err := releaseSourceAssociations(ctx, tx, binding, observation.OccurredAt)
-		if err != nil {
-			return nil, err
+		if assocErr := associationErrors[binding.ID]; assocErr != nil {
+			return nil, assocErr
 		}
+		associations := associationsByBinding[binding.ID]
 		if len(associations) > 1 {
 			return nil, &SourceSelectionError{Reason: "SOURCE_ASSOCIATION_CONFLICT", BindingID: &binding.ID}
 		}
@@ -227,10 +244,7 @@ func (c *Configuration) SelectReleaseSources(ctx context.Context, actor Actor, k
 			return nil, err
 		}
 	}
-	if _, err := tx.PlatformExec(ctx, `SELECT id FROM release WHERE "organizationId"=$1 AND id=$2 FOR UPDATE`, actor.OrganizationID, releaseID); err != nil {
-		return nil, err
-	}
-	row, err := tx.Release.Query().Where(release.OrganizationID(actor.OrganizationID), release.ID(releaseID)).Only(ctx)
+	row, err := tx.Release.Query().Where(release.OrganizationID(actor.OrganizationID), release.ID(releaseID)).ForUpdate().Only(ctx)
 	if ent.IsNotFound(err) {
 		return nil, publishing.ErrNotFound
 	} else if err != nil {
@@ -239,10 +253,7 @@ func (c *Configuration) SelectReleaseSources(ctx context.Context, actor Actor, k
 	if row.Status == release.StatusARCHIVED || row.Status == release.StatusCANCELLED {
 		return nil, qualificationConflict("RELEASE_INACTIVE", revision)
 	}
-	if _, err := tx.PlatformExec(ctx, `SELECT id FROM platform_release_readiness WHERE "organizationId"=$1 AND "releaseId"=$2 FOR UPDATE`, actor.OrganizationID, releaseID); err != nil {
-		return nil, err
-	}
-	root, err := tx.ReleaseReadiness.Query().Where(releasereadiness.OrganizationID(actor.OrganizationID), releasereadiness.ReleaseID(releaseID)).Only(ctx)
+	root, err := tx.ReleaseReadiness.Query().Where(releasereadiness.OrganizationID(actor.OrganizationID), releasereadiness.ReleaseID(releaseID)).ForUpdate().Only(ctx)
 	if ent.IsNotFound(err) {
 		root, err = tx.ReleaseReadiness.Create().SetID(cuid.New()).SetOrganizationID(actor.OrganizationID).SetReleaseID(releaseID).Save(ctx)
 	}
@@ -251,7 +262,7 @@ func (c *Configuration) SelectReleaseSources(ctx context.Context, actor Actor, k
 	}
 	if root.CanonicalState != releasereadiness.CanonicalStateACTIVE {
 		if root.CanonicalState == releasereadiness.CanonicalStateMERGED {
-			return nil, requireCanonicalRelease(ctx, tx.Client(), actor.OrganizationID, releaseID)
+			return nil, mergedReleaseConflict(ctx, tx.Client(), actor.OrganizationID, releaseID, root)
 		}
 		return nil, qualificationConflict("RELEASE_INACTIVE", root.HeadRevision)
 	}
@@ -323,77 +334,348 @@ func (c *Configuration) SelectReleaseSources(ctx context.Context, actor Actor, k
 }
 
 // Existing workflow receipts and explicit PR references are stronger than a new candidate request.
-func releaseSourceAssociations(ctx context.Context, tx *ent.Tx, binding *ent.ReleaseSourceBinding, occurredAt time.Time) ([]string, error) {
-	if moved, err := lineageSourceRelease(ctx, tx.Client(), binding.OrganizationID, binding); err != nil {
-		return nil, err
-	} else if moved != "" {
-		return []string{moved}, nil
+func batchReleaseSourceAssociations(
+	ctx context.Context,
+	tx *ent.Tx,
+	org string,
+	bindings []*ent.ReleaseSourceBinding,
+	occurredAtByBinding map[string]time.Time,
+) (map[string][]string, map[string]error, error) {
+	result := make(map[string][]string, len(bindings))
+	bindingErrs := make(map[string]error)
+	if len(bindings) == 0 {
+		return result, bindingErrs, nil
 	}
-	ids, keys := []string{}, []string{}
-	if binding.CanonicalReleaseID != nil {
-		ids = append(ids, *binding.CanonicalReleaseID)
+
+	// 1. Batch-check explicit human lineage moves for bindings that have a canonicalReleaseId.
+	var withCanonicalIDs []string
+	for _, b := range bindings {
+		if b.CanonicalReleaseID != nil {
+			withCanonicalIDs = append(withCanonicalIDs, b.ID)
+		}
 	}
-	prefix := "source:" + binding.SourceAppID + ":"
-	if binding.ObjectKind == releasesourcebinding.ObjectKindPULL_REQUEST {
-		number, err := strconv.Atoi(binding.ProviderObjectID)
-		if err != nil || number <= 0 {
-			return nil, ErrInvalidInput
-		}
-		change, err := tx.SourceChange.Query().Where(sourcechange.OrganizationID(binding.OrganizationID), sourcechange.SourceAppID(binding.SourceAppID), sourcechange.RepositoryID(binding.RepositoryID), sourcechange.Number(number)).Only(ctx)
-		if err != nil && !ent.IsNotFound(err) {
-			return nil, err
-		}
-		if change != nil && change.ReleaseID != nil {
-			ids = append(ids, *change.ReleaseID)
-		}
-		explicit, complete, err := sourceChangeReleaseCandidates(ctx, tx, binding.OrganizationID, binding.SourceAppID, binding.RepositoryID, number, occurredAt)
+	movedSet := map[string]bool{}
+	if len(withCanonicalIDs) > 0 {
+		movedIDs, err := tx.ReleaseLineageBinding.Query().
+			Where(releaselineagebinding.OrganizationID(org), releaselineagebinding.BindingIDIn(withCanonicalIDs...)).
+			Select(releaselineagebinding.FieldBindingID).
+			Strings(ctx)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
-		if !complete {
-			return nil, &SourceSelectionError{Reason: "SOURCE_ASSOCIATION_LIMIT", BindingID: &binding.ID}
+		for _, id := range movedIDs {
+			movedSet[id] = true
 		}
-		ids = append(ids, explicit...)
-		keys = append(keys, prefix+"pr:"+binding.RepositoryID+":"+binding.ProviderObjectID)
-	} else {
-		if binding.Provider == "github" {
-			semantic := prefix + "deployment:" + binding.RepositoryID + ":" + binding.ProviderObjectID
-			keys = append(keys, semantic+":success", semantic+":qualified")
+	}
+
+	type prKey struct {
+		sourceAppID string
+		repoID      string
+		number      int
+	}
+	var prPreds []predicate.SourceChange
+	var prBindingIDs, prSourceIDs, prRepoIDs []string
+	var prNumbers []int
+	prNumberByBinding := make(map[string]int)
+	var nonPRSourceIDs []string
+	var nonPRBindings []*ent.ReleaseSourceBinding
+
+	for _, b := range bindings {
+		if movedSet[b.ID] {
+			continue
 		}
-		frontend, err := tx.FrontendSource.Query().Where(frontendsource.OrganizationID(binding.OrganizationID), frontendsource.ID(binding.SourceAppID)).Only(ctx)
-		if err != nil && !ent.IsNotFound(err) {
-			return nil, err
+		if b.ObjectKind == releasesourcebinding.ObjectKindPULL_REQUEST {
+			num, err := strconv.Atoi(b.ProviderObjectID)
+			if err != nil || num <= 0 {
+				bindingErrs[b.ID] = ErrInvalidInput
+				continue
+			}
+			prNumberByBinding[b.ID] = num
+			prPreds = append(prPreds, sourcechange.And(
+				sourcechange.SourceAppID(b.SourceAppID),
+				sourcechange.RepositoryID(b.RepositoryID),
+				sourcechange.Number(num),
+			))
+			prBindingIDs = append(prBindingIDs, b.ID)
+			prSourceIDs = append(prSourceIDs, b.SourceAppID)
+			prRepoIDs = append(prRepoIDs, b.RepositoryID)
+			prNumbers = append(prNumbers, num)
+		} else {
+			nonPRSourceIDs = append(nonPRSourceIDs, b.SourceAppID)
+			nonPRBindings = append(nonPRBindings, b)
 		}
-		if frontend != nil {
-			activations, err := tx.FrontendActivation.Query().Where(frontendactivation.OrganizationID(binding.OrganizationID), frontendactivation.SourceID(binding.SourceAppID), func(s *sql.Selector) {
-				s.Where(sqljson.ValueEQ(frontendactivation.FieldSnapshot, binding.ProviderObjectID, sqljson.Path("deploymentId")))
-			}).Limit(201).All(ctx)
+	}
+
+	// 2. Batch-fetch SourceChange rows for PR bindings.
+	sourceChangeRelease := make(map[prKey]string)
+	if len(prPreds) > 0 {
+		changes, err := tx.SourceChange.Query().
+			Where(sourcechange.OrganizationID(org), sourcechange.Or(prPreds...)).
+			Select(sourcechange.FieldSourceAppID, sourcechange.FieldRepositoryID, sourcechange.FieldNumber, sourcechange.FieldReleaseID).
+			All(ctx)
+		if err != nil {
+			return nil, nil, err
+		}
+		for _, ch := range changes {
+			if ch.ReleaseID != nil {
+				sourceChangeRelease[prKey{ch.SourceAppID, ch.RepositoryID, ch.Number}] = *ch.ReleaseID
+			}
+		}
+	}
+
+	// 3. Batch-fetch explicit release.ingested outbox candidates for PR bindings (LIMIT 101 per binding).
+	prCandidateCount := make(map[string]int, len(prBindingIDs))
+	prCandidateReleases := make(map[string][]string, len(prBindingIDs))
+	if len(prBindingIDs) > 0 {
+		err := tx.PlatformQuery(ctx, `SELECT b.binding_id, o."aggregateId", o.payload->>'associationCutoff'
+			FROM unnest($2::text[], $3::text[], $4::text[], $5::int[]) AS b(binding_id, source_app_id, repo_id, pr_num)
+			CROSS JOIN LATERAL (
+				SELECT oe."aggregateId", oe.payload
+				FROM outbox_event oe
+				WHERE oe."organizationId" = $1
+				  AND oe.type = 'release.ingested'
+				  AND oe.payload->>'sourceAppId' = b.source_app_id
+				  AND oe.payload->>'associationRepository' = b.repo_id
+				  AND oe.payload->'associationNumbers' @> to_jsonb(b.pr_num)
+				LIMIT 101
+			) o`, []any{org, prBindingIDs, prSourceIDs, prRepoIDs, prNumbers}, func(row sql.ColumnScanner) error {
+			var bindingID, aggregateID string
+			var cutoffText stdsql.NullString
+			if err := row.Scan(&bindingID, &aggregateID, &cutoffText); err != nil {
+				return err
+			}
+			prCandidateCount[bindingID]++
+			if cutoffText.Valid {
+				if cutoff, err := time.Parse(time.RFC3339Nano, cutoffText.String); err == nil && !occurredAtByBinding[bindingID].After(cutoff) {
+					prCandidateReleases[bindingID] = append(prCandidateReleases[bindingID], aggregateID)
+				}
+			}
+			return nil
+		})
+		if err != nil {
+			return nil, nil, err
+		}
+	}
+
+	// 4. Batch-fetch FrontendSource & FrontendActivation IDs for non-PR bindings (LIMIT 201 per binding).
+	frontendByID := make(map[string]*ent.FrontendSource)
+	activationIDsByBinding := make(map[string][]string)
+	if len(nonPRSourceIDs) > 0 {
+		frontends, err := tx.FrontendSource.Query().
+			Where(frontendsource.OrganizationID(org), frontendsource.IDIn(sortedUnique(nonPRSourceIDs)...)).
+			All(ctx)
+		if err != nil {
+			return nil, nil, err
+		}
+		for _, fe := range frontends {
+			frontendByID[fe.ID] = fe
+		}
+		var feBindingIDs, feSourceIDs, feDeployIDs []string
+		for _, b := range nonPRBindings {
+			if frontendByID[b.SourceAppID] != nil {
+				feBindingIDs = append(feBindingIDs, b.ID)
+				feSourceIDs = append(feSourceIDs, b.SourceAppID)
+				feDeployIDs = append(feDeployIDs, b.ProviderObjectID)
+			}
+		}
+		if len(feBindingIDs) > 0 {
+			err := tx.PlatformQuery(ctx, `SELECT b.binding_id, a.id
+				FROM unnest($2::text[], $3::text[], $4::text[]) AS b(binding_id, source_id, deployment_id)
+				CROSS JOIN LATERAL (
+					SELECT fa.id
+					FROM frontend_activation fa
+					WHERE fa."organizationId" = $1
+					  AND fa."sourceId" = b.source_id
+					  AND fa.snapshot->>'deploymentId' = b.deployment_id
+					LIMIT 201
+				) a`, []any{org, feBindingIDs, feSourceIDs, feDeployIDs}, func(row sql.ColumnScanner) error {
+				var bindingID, activationID string
+				if err := row.Scan(&bindingID, &activationID); err != nil {
+					return err
+				}
+				activationIDsByBinding[bindingID] = append(activationIDsByBinding[bindingID], activationID)
+				return nil
+			})
 			if err != nil {
-				return nil, err
-			}
-			if len(activations) > 200 {
-				return nil, &SourceSelectionError{Reason: "SOURCE_ASSOCIATION_LIMIT", BindingID: &binding.ID}
-			}
-			for _, activation := range activations {
-				keys = append(keys, "source:"+frontendGitHubSourceID(frontend)+":frontend:"+activation.ID)
+				return nil, nil, err
 			}
 		}
 	}
-	if len(keys) > 0 {
-		events, err := tx.OutboxEvent.Query().Where(outboxevent.OrganizationID(binding.OrganizationID), outboxevent.Type("release.ingested"), outboxevent.IdempotencyKeyIn(keys...)).All(ctx)
+
+	// 5. Build idempotency keys per binding and batch-fetch matching OutboxEvent rows.
+	keysByBinding := make(map[string][]string, len(bindings))
+	var allKeys []string
+	for _, b := range bindings {
+		if movedSet[b.ID] || bindingErrs[b.ID] != nil {
+			continue
+		}
+		prefix := "source:" + b.SourceAppID + ":"
+		var keys []string
+		if b.ObjectKind == releasesourcebinding.ObjectKindPULL_REQUEST {
+			if prCandidateCount[b.ID] > 100 {
+				bindingErrs[b.ID] = &SourceSelectionError{Reason: "SOURCE_ASSOCIATION_LIMIT", BindingID: &b.ID}
+				continue
+			}
+			keys = append(keys, prefix+"pr:"+b.RepositoryID+":"+b.ProviderObjectID)
+		} else {
+			if b.Provider == "github" {
+				semantic := prefix + "deployment:" + b.RepositoryID + ":" + b.ProviderObjectID
+				keys = append(keys, semantic+":success", semantic+":qualified")
+			}
+			if fe := frontendByID[b.SourceAppID]; fe != nil {
+				acts := activationIDsByBinding[b.ID]
+				if len(acts) > 200 {
+					bindingErrs[b.ID] = &SourceSelectionError{Reason: "SOURCE_ASSOCIATION_LIMIT", BindingID: &b.ID}
+					continue
+				}
+				fePrefix := "source:" + frontendGitHubSourceID(fe) + ":frontend:"
+				for _, actID := range acts {
+					keys = append(keys, fePrefix+actID)
+				}
+			}
+		}
+		if len(keys) > 0 {
+			keysByBinding[b.ID] = keys
+			allKeys = append(allKeys, keys...)
+		}
+	}
+	aggByKey := make(map[string][]string)
+	if len(allKeys) > 0 {
+		events, err := tx.OutboxEvent.Query().
+			Where(outboxevent.OrganizationID(org), outboxevent.Type("release.ingested"), outboxevent.IdempotencyKeyIn(sortedUnique(allKeys)...)).
+			Select(outboxevent.FieldIdempotencyKey, outboxevent.FieldAggregateID).
+			All(ctx)
 		if err != nil {
-			return nil, err
+			return nil, nil, err
 		}
 		for _, event := range events {
-			ids = append(ids, event.AggregateID)
+			aggByKey[event.IdempotencyKey] = append(aggByKey[event.IdempotencyKey], event.AggregateID)
 		}
 	}
-	return canonicalReleaseIDs(ctx, tx.Client(), binding.OrganizationID, ids)
+
+	// 6. Collect all raw release IDs across all bindings and resolve canonical IDs in one CTE query.
+	rawByBinding := make(map[string][]string, len(bindings))
+	var allReleaseIDs []string
+	for _, b := range bindings {
+		if bindingErrs[b.ID] != nil {
+			continue
+		}
+		if movedSet[b.ID] {
+			rawByBinding[b.ID] = []string{*b.CanonicalReleaseID}
+			allReleaseIDs = append(allReleaseIDs, *b.CanonicalReleaseID)
+			continue
+		}
+		var ids []string
+		if b.CanonicalReleaseID != nil {
+			ids = append(ids, *b.CanonicalReleaseID)
+		}
+		if b.ObjectKind == releasesourcebinding.ObjectKindPULL_REQUEST {
+			if relID := sourceChangeRelease[prKey{b.SourceAppID, b.RepositoryID, prNumberByBinding[b.ID]}]; relID != "" {
+				ids = append(ids, relID)
+			}
+			ids = append(ids, prCandidateReleases[b.ID]...)
+		}
+		for _, k := range keysByBinding[b.ID] {
+			ids = append(ids, aggByKey[k]...)
+		}
+		rawByBinding[b.ID] = ids
+		allReleaseIDs = append(allReleaseIDs, ids...)
+	}
+	canonicalMap, err := canonicalReleaseMap(ctx, tx.Client(), org, allReleaseIDs)
+	if err != nil {
+		return nil, nil, err
+	}
+	for _, b := range bindings {
+		if bindingErrs[b.ID] != nil {
+			continue
+		}
+		raw := rawByBinding[b.ID]
+		mapped := make([]string, 0, len(raw))
+		for _, id := range raw {
+			if canon := canonicalMap[id]; canon != "" {
+				mapped = append(mapped, canon)
+			} else {
+				mapped = append(mapped, id)
+			}
+		}
+		result[b.ID] = sortedUnique(mapped)
+	}
+	return result, bindingErrs, nil
 }
 
 // Selection and regrouping hold the same live source authority through commitment.
 func lockReleaseSources(ctx context.Context, tx *ent.Tx, org string, bindings []*ent.ReleaseSourceBinding) error {
-	sourceIDs := []string{}
+	if len(bindings) == 0 {
+		return nil
+	}
+	sourceIDs := make([]string, 0, len(bindings))
+	for _, binding := range bindings {
+		sourceIDs = append(sourceIDs, binding.SourceAppID)
+	}
+	frontends, err := tx.FrontendSource.Query().Where(frontendsource.OrganizationID(org), frontendsource.IDIn(sortedUnique(sourceIDs)...)).All(ctx)
+	if err != nil {
+		return err
+	}
+	frontendByID := make(map[string]*ent.FrontendSource, len(frontends))
+	for _, frontend := range frontends {
+		frontendByID[frontend.ID] = frontend
+		if frontend.GithubSourceID != "" {
+			sourceIDs = append(sourceIDs, frontend.GithubSourceID)
+		}
+	}
+	allSourceIDs := sortedUnique(sourceIDs)
+	if len(allSourceIDs) == 0 {
+		return nil
+	}
+	// Foreign-key writes need this lock too; take it once before locking sources.
+	if _, err := tx.PlatformExec(ctx, `SELECT id FROM organization WHERE id=$1 FOR KEY SHARE`, org); err != nil {
+		return err
+	}
+	sources, err := tx.SourceApp.Query().Where(
+		sourceapp.OrganizationID(org),
+		sourceapp.IDIn(allSourceIDs...),
+		func(s *sql.Selector) { s.For(sql.LockNoKeyUpdate) },
+	).Order(ent.Asc(sourceapp.FieldID)).All(ctx)
+	if err != nil {
+		return err
+	}
+	if len(sources) != len(allSourceIDs) {
+		return publishing.ErrNotFound
+	}
+	installIDs := make([]string, 0, len(sources))
+	for _, source := range sources {
+		if source.GithubInstallationID != nil {
+			installIDs = append(installIDs, *source.GithubInstallationID)
+		}
+	}
+	if len(installIDs) > 0 {
+		if _, err := tx.PlatformExec(ctx, `SELECT id FROM github_installation WHERE id = ANY($1::text[]) ORDER BY id FOR SHARE`, sortedUnique(installIDs)); err != nil {
+			return err
+		}
+	}
+	accessErrors, err := checkReleaseSourcesAccess(ctx, tx.Client(), org, sources, frontendByID)
+	if err != nil {
+		return err
+	}
+	for _, id := range allSourceIDs {
+		if err := accessErrors[id]; err != nil {
+			if errors.Is(err, publishing.ErrForbidden) || errors.Is(err, publishing.ErrInvalidState) || errors.Is(err, publishing.ErrNotFound) {
+				return &SourceSelectionError{Reason: "SOURCE_UNAVAILABLE"}
+			}
+			return err
+		}
+	}
+	return nil
+}
+
+// lockReleaseSourcesBestEffort acquires the same workspace, source, and GitHub
+// installation authority locks as lockReleaseSources in batch, while tolerating
+// missing or unavailable sources (used when withdrawing unavailable evidence).
+func lockReleaseSourcesBestEffort(ctx context.Context, tx *ent.Tx, org string, bindings []*ent.ReleaseSourceBinding) error {
+	if len(bindings) == 0 {
+		return nil
+	}
+	sourceIDs := make([]string, 0, len(bindings))
 	for _, binding := range bindings {
 		sourceIDs = append(sourceIDs, binding.SourceAppID)
 	}
@@ -406,20 +688,29 @@ func lockReleaseSources(ctx context.Context, tx *ent.Tx, org string, bindings []
 			sourceIDs = append(sourceIDs, frontend.GithubSourceID)
 		}
 	}
-	for _, id := range sortedUnique(sourceIDs) {
-		source, err := lockAutomationSource(ctx, tx, org, id)
-		if err != nil {
-			return err
-		}
+	allSourceIDs := sortedUnique(sourceIDs)
+	if len(allSourceIDs) == 0 {
+		return nil
+	}
+	if _, err := tx.PlatformExec(ctx, `SELECT id FROM organization WHERE id=$1 FOR KEY SHARE`, org); err != nil {
+		return err
+	}
+	sources, err := tx.SourceApp.Query().Where(
+		sourceapp.OrganizationID(org),
+		sourceapp.IDIn(allSourceIDs...),
+		func(s *sql.Selector) { s.For(sql.LockNoKeyUpdate) },
+	).Order(ent.Asc(sourceapp.FieldID)).All(ctx)
+	if err != nil {
+		return err
+	}
+	installIDs := make([]string, 0, len(sources))
+	for _, source := range sources {
 		if source.GithubInstallationID != nil {
-			if _, err := tx.PlatformExec(ctx, `SELECT id FROM github_installation WHERE id=$1 FOR SHARE`, *source.GithubInstallationID); err != nil {
-				return err
-			}
+			installIDs = append(installIDs, *source.GithubInstallationID)
 		}
-		if err := releaseSourceAccess(ctx, tx.Client(), source); err != nil {
-			if errors.Is(err, publishing.ErrForbidden) || errors.Is(err, publishing.ErrInvalidState) || errors.Is(err, publishing.ErrNotFound) {
-				return &SourceSelectionError{Reason: "SOURCE_UNAVAILABLE"}
-			}
+	}
+	if len(installIDs) > 0 {
+		if _, err := tx.PlatformExec(ctx, `SELECT id FROM github_installation WHERE id = ANY($1::text[]) ORDER BY id FOR SHARE`, sortedUnique(installIDs)); err != nil {
 			return err
 		}
 	}

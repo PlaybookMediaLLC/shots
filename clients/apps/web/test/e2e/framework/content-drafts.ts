@@ -271,10 +271,7 @@ export async function expectSaved(page: Page): Promise<void> {
 const PLATFORM_LABELS: Record<string, string> = { linkedin: 'LinkedIn', x: 'X' }
 
 /**
- * Open a new draft and return its id. A blank post is only saved at its
- * first word, so this makes the row through the API, for specs that start
- * from a saved draft; `fields` seeds it, such as an older draft's body.
- * `startPostByTyping` is the path a person takes.
+ * Seed an existing draft through the API for tests that start from saved content.
  */
 export async function openNewDraft(
   page: Page,
@@ -289,12 +286,15 @@ export async function openNewDraft(
   return id
 }
 
-/** Start a post the way a person does: the box opens, and the first word makes the draft. */
+// A new draft is ready for typing only after the real editor owns focus.
 export async function startPostByTyping(page: Page, text: string): Promise<string> {
+  const previous = new URL(page.url()).pathname
   await page.getByTestId('new-draft').first().click()
-  await expect(page.getByRole('textbox', { name: 'New draft text' })).toBeFocused()
+  await page.waitForURL(
+    (url) => url.pathname !== previous && /\/publish\/[a-z0-9]+/.test(url.pathname)
+  )
+  await expect(draftEditor(page)).toBeFocused({ timeout: 60_000 })
   await page.keyboard.type(text)
-  await page.waitForURL(/\/publish\/[a-z0-9]+/)
   await expect(draftEditor(page)).toContainText(text, { timeout: 60_000 })
   return new URL(page.url()).pathname.split('/').pop() ?? ''
 }

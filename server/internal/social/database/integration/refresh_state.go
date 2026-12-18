@@ -204,6 +204,19 @@ func applyRefresh(update *ent.IntegrationUpdateOne, auth *integrations.AuthToken
 	return update
 }
 
+func applyRefreshBatch(update *ent.IntegrationUpdate, auth *integrations.AuthTokenDetails) *ent.IntegrationUpdate {
+	update.SetToken(auth.AccessToken)
+	if auth.RefreshToken != "" {
+		update.SetRefreshToken(&auth.RefreshToken)
+	}
+	if auth.NonExpiring {
+		update.ClearTokenExpiration()
+	} else if auth.ExpiresIn > 0 {
+		update.SetTokenExpiration(time.Now().Add(time.Duration(auth.ExpiresIn) * time.Second))
+	}
+	return update
+}
+
 func (r *Repository) saveRefresh(ctx context.Context, snapshot *refreshSnapshot, auth *integrations.AuthTokenDetails) error {
 	if auth.Verification != nil {
 		if err := auth.Verification.Validate(snapshot.connection.ProviderIdentifier, snapshot.connection.InternalID); err != nil {
@@ -219,24 +232,50 @@ func (r *Repository) saveRefresh(ctx context.Context, snapshot *refreshSnapshot,
 		if err := update.Exec(ctx); err != nil {
 			return err
 		}
+		if len(snapshot.linked) == 0 {
+			return nil
+		}
+		linkedIDs := make([]string, 0, len(snapshot.linked))
+		beforeByID := make(map[string]*ent.Integration, len(snapshot.linked))
 		for _, before := range snapshot.linked {
-			linked, err := tx.Integration.Query().Where(integration.ID(before.ID), integration.OrganizationID(before.OrganizationID)).ForUpdate().Only(tenantctx.WithIncludeSoftDeleted(ctx))
-			if ent.IsNotFound(err) {
+			if before == nil || before.OrganizationID != current.OrganizationID {
 				continue
 			}
-			if err != nil {
-				return err
-			}
+			linkedIDs = append(linkedIDs, before.ID)
+			beforeByID[before.ID] = before
+		}
+		if len(linkedIDs) == 0 {
+			return nil
+		}
+		locked, err := tx.Integration.Query().
+			Where(
+				integration.OrganizationID(current.OrganizationID),
+				integration.IDIn(linkedIDs...),
+			).
+			Order(ent.Asc(integration.FieldID)).
+			ForUpdate().
+			All(tenantctx.WithIncludeSoftDeleted(ctx))
+		if err != nil {
+			return err
+		}
+		validIDs := make([]string, 0, len(locked))
+		for _, linked := range locked {
 			// Removal, reconnection, provider changes and new credentials on a
 			// sibling all win over propagation from an earlier refresh.
-			if !sameRefreshState(before, linked) {
-				continue
-			}
-			if err := applyRefresh(tx.Integration.UpdateOne(linked), auth).Exec(ctx); err != nil {
-				return err
+			if sameRefreshState(beforeByID[linked.ID], linked) {
+				validIDs = append(validIDs, linked.ID)
 			}
 		}
-		return nil
+		if len(validIDs) == 0 {
+			return nil
+		}
+		return applyRefreshBatch(
+			tx.Integration.Update().Where(
+				integration.OrganizationID(current.OrganizationID),
+				integration.IDIn(validIDs...),
+			),
+			auth,
+		).Exec(ctx)
 	})
 }
 

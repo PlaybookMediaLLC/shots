@@ -7,10 +7,12 @@ import (
 	"encoding/base64"
 	"fmt"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/credentialcipher"
+	socialdatabase "github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/database"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/database/credentialbackfill"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/database/dbtest"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/social/ent"
@@ -119,6 +121,67 @@ func TestBackfillHandlesErasedAccountTombstonesWithoutAcceptingActiveCorruption(
 	if value, err := helpers.FixedDecryption(*loaded.CustomInstanceDetails); err != nil || value != "00000000000000000000000000000000" {
 		t.Fatal("tombstone was not preserved")
 	}
+}
+
+func TestBackfillUsesSingleUnnestUpdatePerBatch(t *testing.T) {
+	var (
+		mu      sync.Mutex
+		queries []string
+	)
+	client := dbtest.OpenWithOptions(t,
+		socialdatabase.WithDebug(),
+		socialdatabase.WithEntOptions(ent.Log(func(args ...any) {
+			msg := fmt.Sprint(args...)
+			if !strings.Contains(msg, "query=") {
+				return
+			}
+			mu.Lock()
+			queries = append(queries, msg)
+			mu.Unlock()
+		})),
+	)
+	t.Setenv("PLATFORM_SOCIAL_ENCRYPTION_KEY", base64.StdEncoding.EncodeToString(bytes.Repeat([]byte{1}, 32)))
+	t.Setenv("JWT_SECRET", "legacy-fixture")
+	ctx := dbtest.SystemContext("test:backfill-batch-sql")
+	org := client.Organization.Create().SetName("BatchSQL").SaveX(ctx)
+	legacy, err := helpers.FixedEncryption(`{"password":"private-fixture"}`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := range 25 {
+		id := fmt.Sprintf("batch-%03d", i)
+		if _, err := client.ExecContext(ctx,
+			`INSERT INTO "Integration"(id,"organizationId","internalId",name,"providerIdentifier",type,token,"refreshToken","customInstanceDetails","createdAt","updatedAt") VALUES($1,$2,$1,'Fixture','fake','social','access-fixture','refresh-fixture',$3,now(),now())`,
+			id, org.ID, legacy,
+		); err != nil {
+			t.Fatal(err)
+		}
+	}
+
+	mu.Lock()
+	queries = nil
+	mu.Unlock()
+
+	updated, err := credentialbackfill.Run(ctx, client)
+	if err != nil || updated != 25 {
+		t.Fatalf("backfill: updated=%d err=%v", updated, err)
+	}
+
+	mu.Lock()
+	recorded := append([]string(nil), queries...)
+	mu.Unlock()
+
+	// Batch 1: 1 SELECT FOR UPDATE + 1 batched unnest UPDATE.
+	// Batch 2 (end-of-stream check): 1 SELECT FOR UPDATE returning 0 rows.
+	// Total = 3 SQL statements (down from 1 + 25 + 1 = 27).
+	if len(recorded) != 3 {
+		t.Fatalf("expected 3 SQL statements for 25-row backfill, got %d:\n%s", len(recorded), strings.Join(recorded, "\n"))
+	}
+	if !strings.Contains(recorded[1], "unnest(") {
+		t.Fatalf("expected batched unnest UPDATE, got: %s", recorded[1])
+	}
+	assertCredentials(t, client, "batch-000")
+	assertCredentials(t, client, "batch-024")
 }
 
 func stored(t *testing.T, client *ent.Client, id string) [3]string {

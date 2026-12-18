@@ -202,7 +202,11 @@ func (c *Configuration) acceptGitHubEventWithOrigin(ctx context.Context, deliver
 		status, reason := "queued", "Accepted for the Release inbox."
 		if source.ReleaseAutomation {
 			mode = "automation"
-			definitions, err := tx.ReleaseAutomation.Query().Where(releaseautomation.OrganizationID(source.OrganizationID), releaseautomation.SourceAppID(source.ID), releaseautomation.Family(string(event.Family)), releaseautomation.Enabled(true)).Order(ent.Asc(releaseautomation.FieldActivePriority), ent.Asc(releaseautomation.FieldID)).All(ctx)
+			definitions, err := tx.ReleaseAutomation.Query().
+				Where(releaseautomation.OrganizationID(source.OrganizationID), releaseautomation.SourceAppID(source.ID), releaseautomation.Family(string(event.Family)), releaseautomation.Enabled(true)).
+				Order(ent.Asc(releaseautomation.FieldActivePriority), ent.Asc(releaseautomation.FieldID)).
+				Select(releaseautomation.FieldID, releaseautomation.FieldActiveVersionID).
+				All(ctx)
 			if err != nil {
 				return nil, err
 			}

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"slices"
+	"time"
 
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/brandkit"
@@ -12,6 +13,7 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/productsurface"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/releasesourceevent"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/sourceapp"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/workspaceentitlement"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/workspacegithubinstallation"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/publishing"
 	automation "github.com/PlaybookMediaLLC/screenshot-studio/services/internal/releaseautomation"
@@ -59,11 +61,16 @@ type AutomationOverview struct {
 // automationActions reports the registered actions against live workers and
 // workspace entitlements. Activation and every activity check them again.
 func (c *Configuration) automationActions(ctx context.Context, org string, executor AutomationExecutor) ([]AutomationActionAvailability, error) {
+	entitlementRow, err := c.client.WorkspaceEntitlement.Query().Where(workspaceentitlement.ID(org)).Only(ctx)
+	if err != nil && !ent.IsNotFound(err) {
+		return nil, err
+	}
+	plan, _, features := evaluateBootstrapEntitlement(entitlementRow, time.Now().UTC())
 	result := []AutomationActionAvailability{}
 	for _, action := range []struct{ kind, feature string }{{"create_release", "release:create"}, {"create_campaign", "campaign:workflow"}, {"generate_copy", "campaign:workflow"},
 		{"capture_product", "campaign:workflow"}, {"render_creatives", "campaign:workflow"}, {"render_code_visual", "campaign:workflow"}, {"create_canvas", "workspace:paid"}, {"submit_review", "release:create"}, {"classify", "release:create"}} {
 		item := AutomationActionAvailability{Type: action.kind, Available: true}
-		err := c.requireWorkspaceFeature(ctx, org, action.feature)
+		err := requireFeature(features, plan, action.feature)
 		var entitlement *FeatureNotEntitledError
 		switch {
 		case errors.As(err, &entitlement):
@@ -113,10 +120,7 @@ func (c *Configuration) ReleaseAutomationOverview(ctx context.Context, actor Act
 	if result.Actions, err = c.automationActions(ctx, actor.OrganizationID, result.Executor); err != nil {
 		return nil, err
 	}
-	if result.LegacyRunCounts, err = c.automationRunCounts(ctx, actor.OrganizationID, "legacy"); err != nil {
-		return nil, err
-	}
-	if result.RunCounts, err = c.automationRunCounts(ctx, actor.OrganizationID, "automation"); err != nil {
+	if result.LegacyRunCounts, result.RunCounts, err = c.automationRunCountsByMode(ctx, actor.OrganizationID); err != nil {
 		return nil, err
 	}
 	if err := c.attachLastRuns(ctx, actor.OrganizationID, result.Definitions); err != nil {
@@ -184,14 +188,20 @@ func (c *Configuration) ReleaseAutomationOverview(ctx context.Context, actor Act
 		}
 		result.Sources = append(result.Sources, item)
 	}
-	brands, err := c.client.BrandKit.Query().Where(brandkit.OrganizationID(actor.OrganizationID), brandkit.StatusEQ(brandkit.StatusACTIVE)).All(ctx)
+	brands, err := c.client.BrandKit.Query().
+		Where(brandkit.OrganizationID(actor.OrganizationID), brandkit.StatusEQ(brandkit.StatusACTIVE)).
+		Select(brandkit.FieldID, brandkit.FieldName).
+		All(ctx)
 	if err != nil {
 		return nil, err
 	}
 	for _, brand := range brands {
 		result.Brands = append(result.Brands, AutomationChoice{ID: brand.ID, Name: brand.Name})
 	}
-	destinations, err := c.client.ChannelConnection.Query().Where(channelconnection.OrganizationID(actor.OrganizationID), channelconnection.StatusEQ(channelconnection.StatusACTIVE)).All(ctx)
+	destinations, err := c.client.ChannelConnection.Query().
+		Where(channelconnection.OrganizationID(actor.OrganizationID), channelconnection.StatusEQ(channelconnection.StatusACTIVE)).
+		Select(channelconnection.FieldID, channelconnection.FieldPlatform, channelconnection.FieldDisplayName).
+		All(ctx)
 	if err != nil {
 		return nil, err
 	}

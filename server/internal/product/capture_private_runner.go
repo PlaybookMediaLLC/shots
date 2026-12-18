@@ -11,6 +11,7 @@ import (
 	"net/netip"
 	"net/url"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -23,7 +24,9 @@ import (
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/capturerecipe"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/platformappconnection"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/platformenvironmentprofile"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/predicate"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/privaterunnernode"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/productsurface"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/releaseautomationrun"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/surfacecapture"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/capture"
@@ -547,6 +550,17 @@ func (c *Configuration) BatchCreateDiscoveredSurfaces(ctx context.Context, actor
 	}
 	out := &BatchDiscoveredSurfacesResult{SurfaceIDs: []string{}, RecipeIDs: []string{}}
 	seenPath := map[string]bool{}
+	type preparedRoute struct {
+		path     string
+		label    string
+		fullURL  string
+		baseSlug string
+	}
+	prepared := make([]preparedRoute, 0, len(routes))
+	baseSlugPreds := make([]predicate.ProductSurface, 0, len(routes)*2)
+	seenBaseSlug := make(map[string]struct{}, len(routes))
+	labels := make([]string, 0, len(routes))
+	seenLabel := make(map[string]struct{}, len(routes))
 	for _, rt := range routes {
 		p := strings.TrimSpace(rt.Path)
 		if p == "" || !strings.HasPrefix(p, "/") || strings.Contains(p, "://") || len(p) > 256 || seenPath[p] {
@@ -563,31 +577,80 @@ func (c *Configuration) BatchCreateDiscoveredSurfaces(ctx context.Context, actor
 		if utf8.RuneCountInString(label) > 80 {
 			label = string([]rune(label)[:80])
 		}
-		fullURL := strings.TrimRight(conn.Origin, "/") + p
-		slug, sErr := freeSurfaceSlug(ctx, tx, actor.OrganizationID, label)
-		if sErr != nil {
-			return nil, sErr
+		base := surfaceSlug(label)
+		prepared = append(prepared, preparedRoute{
+			path:     p,
+			label:    label,
+			fullURL:  strings.TrimRight(conn.Origin, "/") + p,
+			baseSlug: base,
+		})
+		if _, ok := seenBaseSlug[base]; !ok {
+			seenBaseSlug[base] = struct{}{}
+			baseSlugPreds = append(baseSlugPreds, productsurface.Slug(base), productsurface.SlugHasPrefix(base+"-"))
 		}
+		if _, ok := seenLabel[label]; !ok {
+			seenLabel[label] = struct{}{}
+			labels = append(labels, label)
+		}
+	}
+	if len(prepared) == 0 {
+		return nil, invalid("No valid route paths were selected.")
+	}
+	existingSlugs, sErr := tx.ProductSurface.Query().Where(
+		productsurface.OrganizationID(actor.OrganizationID),
+		productsurface.Or(baseSlugPreds...),
+	).Select(productsurface.FieldSlug).Strings(ctx)
+	if sErr != nil {
+		return nil, sErr
+	}
+	takenSlugs := make(map[string]bool, len(existingSlugs)+len(prepared))
+	for _, s := range existingSlugs {
+		takenSlugs[s] = true
+	}
+	var maxVersionRows []struct {
+		Name string `sql:"name"`
+		Max  int    `sql:"max"`
+	}
+	if err := tx.CaptureRecipe.Query().Where(
+		capturerecipe.OrganizationID(actor.OrganizationID),
+		capturerecipe.NameIn(labels...),
+	).GroupBy(capturerecipe.FieldName).Aggregate(ent.Max(capturerecipe.FieldVersion)).Scan(ctx, &maxVersionRows); err != nil {
+		return nil, err
+	}
+	nextVersion := make(map[string]int, len(maxVersionRows))
+	for _, r := range maxVersionRows {
+		nextVersion[r.Name] = r.Max
+	}
+
+	ownerUserID := projectActor(actor)
+	surfaceBuilders := make([]*ent.ProductSurfaceCreate, 0, len(prepared))
+	recipeBuilders := make([]*ent.CaptureRecipeCreate, 0, len(prepared))
+	for _, item := range prepared {
+		slug := item.baseSlug
+		for n := 2; takenSlugs[slug]; n++ {
+			slug = item.baseSlug + "-" + strconv.Itoa(n)
+		}
+		takenSlugs[slug] = true
+
+		surfaceID := cuid.New()
 		surfaceCreate := tx.ProductSurface.Create().
-			SetID(cuid.New()).
+			SetID(surfaceID).
 			SetOrganizationID(actor.OrganizationID).
-			SetNillablePlatformOwnerUserID(projectActor(actor)).
-			SetName(label).
+			SetNillablePlatformOwnerUserID(ownerUserID).
+			SetName(item.label).
 			SetSlug(slug).
-			SetURL(fullURL).
+			SetURL(item.fullURL).
 			SetEnvironment(conn.Environment).
 			SetFeatureTags([]string{strings.ToLower(slug)}).
 			SetScreenshotAssetIds([]string{})
 		if conn.EnvironmentProfileID != nil {
 			surfaceCreate.SetEnvironmentProfileID(*conn.EnvironmentProfileID)
 		}
-		surface, sErr := surfaceCreate.Save(ctx)
-		if sErr != nil {
-			return nil, sErr
-		}
+		surfaceBuilders = append(surfaceBuilders, surfaceCreate)
+
 		def := browser.Recipe{
 			SchemaVersion:    browser.RecipeSchemaVersion,
-			Steps:            []browser.Step{{Kind: browser.StepNavigate, Path: p}},
+			Steps:            []browser.Step{{Kind: browser.StepNavigate, Path: item.path}},
 			Markers:          []string{browser.DefaultZeroConfigMarker},
 			MaskStyle:        "blur",
 			SuppressOverlays: true,
@@ -601,33 +664,27 @@ func (c *Configuration) BatchCreateDiscoveredSurfaces(ctx context.Context, actor
 		if hErr != nil {
 			return nil, hErr
 		}
-		version := 1
-		if latest, lErr := tx.CaptureRecipe.Query().Where(
-			capturerecipe.OrganizationID(actor.OrganizationID),
-			capturerecipe.Name(label),
-		).Order(ent.Desc(capturerecipe.FieldVersion)).First(ctx); lErr == nil && latest != nil {
-			version = latest.Version + 1
-		}
-		recipe, rErr := tx.CaptureRecipe.Create().
-			SetID(cuid.New()).
+		nextVersion[item.label]++
+		recipeID := cuid.New()
+		recipeBuilders = append(recipeBuilders, tx.CaptureRecipe.Create().
+			SetID(recipeID).
 			SetOrganizationID(actor.OrganizationID).
-			SetName(label).
-			SetVersion(version).
+			SetName(item.label).
+			SetVersion(nextVersion[item.label]).
 			SetStatus(capturerecipe.StatusDRAFT).
 			SetAppConnectionID(conn.ID).
-			SetSurfaceID(surface.ID).
+			SetSurfaceID(surfaceID).
 			SetNillableSourceAppID(conn.SourceAppID).
 			SetDefinition(defMap).
-			SetDefinitionHash(recipeHash).
-			Save(ctx)
-		if rErr != nil {
-			return nil, rErr
-		}
-		out.SurfaceIDs = append(out.SurfaceIDs, surface.ID)
-		out.RecipeIDs = append(out.RecipeIDs, recipe.ID)
+			SetDefinitionHash(recipeHash))
+		out.SurfaceIDs = append(out.SurfaceIDs, surfaceID)
+		out.RecipeIDs = append(out.RecipeIDs, recipeID)
 	}
-	if len(out.SurfaceIDs) == 0 {
-		return nil, invalid("No valid route paths were selected.")
+	if _, sErr := tx.ProductSurface.CreateBulk(surfaceBuilders...).Save(ctx); sErr != nil {
+		return nil, sErr
+	}
+	if _, rErr := tx.CaptureRecipe.CreateBulk(recipeBuilders...).Save(ctx); rErr != nil {
+		return nil, rErr
 	}
 	if err := appendConfigurationAudit(ctx, tx, actor, "product.capture_batch_surfaces_created", "platform_app_connection", conn.ID, map[string]any{
 		"count": len(out.SurfaceIDs),

@@ -73,6 +73,7 @@ import type { navigationLayoutSchema } from '@/lib/api/contracts/settings-platfo
 import type { z } from 'zod'
 import { surface } from './shell-config'
 import { Button } from '@/components/ui/button'
+import { FeedbackButton } from './FeedbackButton'
 import { NavRow, type NavIcon } from './NavRow'
 import { ProductTourMenu } from './ProductTour'
 import { SidebarLink } from './SidebarLink'
@@ -460,6 +461,7 @@ function DualRailUtilityBar({
         <SearchButton />
         <NotificationCenter initialIdentity={notificationIdentity} side="right" />
         {inSettings || inFounderHub ? null : <ProductTourMenu align="start" />}
+        <FeedbackButton key={JSON.stringify(notificationIdentity)} />
       </div>
 
       <div className="mt-auto flex shrink-0 flex-col items-center gap-1.5">
@@ -817,6 +819,7 @@ function SidebarFooter({
   organizationName,
   paidPlan,
   toggleButtonRef,
+  userId,
   workspaceId,
 }: {
   collapsed: boolean
@@ -826,6 +829,7 @@ function SidebarFooter({
   organizationName: string
   paidPlan: boolean
   toggleButtonRef?: RefObject<HTMLButtonElement | null>
+  userId?: string
   workspaceId?: string
 }) {
   const pathname = usePathname()
@@ -863,6 +867,7 @@ function SidebarFooter({
         )}
         {/* The settings sidebar lists its own sections, not the places the tours show. */}
         {settings ? null : <ProductTourMenu />}
+        <FeedbackButton key={JSON.stringify([userId, workspaceId])} />
         <ThemeToggle />
         {navigation && onToggleNavigation ? (
           <NavigationToggleButton
@@ -1129,6 +1134,7 @@ export function PlatformSidebar({
               organizationName={organizationName}
               paidPlan={paidPlan}
               toggleButtonRef={toggleButtonRef}
+              userId={notificationIdentity?.userId}
               workspaceId={notificationIdentity?.workspaceId}
             />
           </>
@@ -1249,6 +1255,7 @@ export function PlatformSidebar({
                 onNavigate={() => setMobileOpen(false)}
                 organizationName={organizationName}
                 paidPlan={paidPlan}
+                userId={notificationIdentity?.userId}
                 workspaceId={notificationIdentity?.workspaceId}
               />
             </SheetContent>

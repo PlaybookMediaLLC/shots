@@ -12,6 +12,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	entsql "entgo.io/ent/dialect/sql"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/platformcreativeset"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/platformcreativesetversion"
@@ -481,17 +482,22 @@ func checkpointCreativeSet(ctx context.Context, tx *ent.Tx, actor Actor, row *en
 	if _, err := recordCreativeSetVersion(ctx, tx, actor, row, platformcreativesetversion.KindAutosave, nil); err != nil {
 		return false, err
 	}
-	stale, err := tx.PlatformCreativeSetVersion.Query().Where(platformcreativesetversion.CreativeSetID(row.ID),
-		platformcreativesetversion.KindEQ(platformcreativesetversion.KindAutosave)).
-		Order(ent.Desc(platformcreativesetversion.FieldCreatedAt), ent.Desc(platformcreativesetversion.FieldID)).
-		Offset(creativeSetAutosaveLimit).IDs(ctx)
-	if err != nil {
+	if _, err := tx.PlatformCreativeSetVersion.Delete().Where(
+		platformcreativesetversion.CreativeSetID(row.ID),
+		platformcreativesetversion.KindEQ(platformcreativesetversion.KindAutosave),
+		func(s *entsql.Selector) {
+			sub := entsql.Select(platformcreativesetversion.FieldID).
+				From(entsql.Table(platformcreativesetversion.Table)).
+				Where(entsql.And(
+					entsql.EQ(platformcreativesetversion.FieldCreativeSetID, row.ID),
+					entsql.EQ(platformcreativesetversion.FieldKind, string(platformcreativesetversion.KindAutosave)),
+				)).
+				OrderBy(entsql.Desc(platformcreativesetversion.FieldCreatedAt), entsql.Desc(platformcreativesetversion.FieldID)).
+				Limit(creativeSetAutosaveLimit)
+			s.Where(entsql.NotIn(s.C(platformcreativesetversion.FieldID), sub))
+		},
+	).Exec(ctx); err != nil {
 		return false, err
-	}
-	if len(stale) > 0 {
-		if _, err := tx.PlatformCreativeSetVersion.Delete().Where(platformcreativesetversion.IDIn(stale...)).Exec(ctx); err != nil {
-			return false, err
-		}
 	}
 	return true, nil
 }
@@ -722,7 +728,11 @@ func (c *Configuration) CreateCreativeSetVersion(ctx context.Context, actor Acto
 	}
 	var result CreativeSetVersionRecord
 	err = database.WithTx(ctx, c.client, func(tx *ent.Tx) error {
-		row, err := tx.PlatformCreativeSet.Query().Where(platformcreativeset.ID(creativeSetID), platformcreativeset.OrganizationID(actor.OrganizationID)).Only(ctx)
+		q := tx.PlatformCreativeSet.Query().Where(platformcreativeset.ID(creativeSetID), platformcreativeset.OrganizationID(actor.OrganizationID))
+		if len(baseRevision) > 0 && baseRevision[0] > 0 {
+			q = q.ForUpdate()
+		}
+		row, err := q.Only(ctx)
 		if ent.IsNotFound(err) {
 			return publishing.ErrNotFound
 		}
@@ -730,11 +740,7 @@ func (c *Configuration) CreateCreativeSetVersion(ctx context.Context, actor Acto
 			return err
 		}
 		if len(baseRevision) > 0 && baseRevision[0] > 0 {
-			count, err := tx.PlatformCreativeSet.Update().Where(platformcreativeset.ID(creativeSetID), platformcreativeset.OrganizationID(actor.OrganizationID), platformcreativeset.Revision(baseRevision[0])).SetRevision(baseRevision[0]).Save(ctx)
-			if err != nil {
-				return err
-			}
-			if count == 0 || row.Revision != baseRevision[0] {
+			if row.Revision != baseRevision[0] {
 				return &CreativeSetRevisionConflictError{Current: row.Revision}
 			}
 			previous, err := tx.PlatformCreativeSetVersion.Query().Where(platformcreativesetversion.CreativeSetID(row.ID), platformcreativesetversion.Revision(row.Revision), platformcreativesetversion.Name(name), platformcreativesetversion.KindEQ(platformcreativesetversion.KindNamed)).First(ctx)

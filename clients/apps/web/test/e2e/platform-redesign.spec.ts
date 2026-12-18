@@ -21,6 +21,67 @@ test.beforeAll(async () => {
   await mkdir('.context/ux-redesign', { recursive: true })
 })
 
+test('feedback shows the audience before leaving Shots on desktop and mobile', async ({
+  app,
+  page,
+}) => {
+  // Exercise the public iframe protocol without creating live visitor sessions in CI.
+  await page.route('https://app.usealbus.app/api/quills-public/*/widget?*', (route) =>
+    route.fulfill({
+      contentType: 'text/html',
+      body: `<body><button>Loading</button><script>
+        window.addEventListener('message', ({data, source}) => {
+          if (source === parent && data.type === 'quackback:open') document.querySelector('button').textContent = 'Widget opened'
+        })
+        document.addEventListener('keydown', (event) => {
+          if (event.key === 'Escape') parent.postMessage({type: 'quackback:close'}, '*')
+        })
+        parent.postMessage({type: 'quackback:ready'}, '*')
+      </script></body>`,
+    })
+  )
+  await app.open('/home')
+  for (const width of [1280, 320]) {
+    await page.setViewportSize({ width, height: 720 })
+    if (width === 320) await page.getByRole('button', { name: 'Open navigation' }).click()
+    const trigger = page.getByRole('button', { name: 'Send feedback', exact: true })
+    await trigger.click()
+    const dialog = page.getByRole('dialog', { name: 'Send feedback about Shots' })
+    for (const name of ['Public board', 'Signed-in board', 'Private message']) {
+      await expect(dialog.getByRole('heading', { name, exact: true })).toBeVisible()
+    }
+    await expect(dialog.getByRole('link')).toHaveCount(4)
+    await expect(dialog.getByRole('link', { name: 'Message support' })).toBeInViewport()
+    await expect(dialog.getByRole('link', { name: 'Message support' })).toHaveAttribute(
+      'href',
+      /\/support\?product=shots$/
+    )
+    const frame = dialog.locator('iframe')
+    await expect(frame).toHaveCount(0)
+    const openWidget = dialog.getByRole('button', { name: 'Open feedback widget' })
+    await openWidget.click()
+    await expect(frame).toBeInViewport()
+    // Leave room for the widget's sticky action beneath its empty-state text.
+    expect((await frame.boundingBox())?.height).toBeGreaterThanOrEqual(600)
+    await expect(frame.contentFrame().getByText('Widget opened')).toBeVisible()
+    await frame.contentFrame().getByRole('button', { name: 'Widget opened' }).press('Escape')
+    await expect(openWidget).toBeFocused()
+    await openWidget.click()
+    await expect(frame.contentFrame().getByText('Widget opened')).toBeVisible()
+    await dialog.getByRole('button', { name: 'Back to feedback options' }).click()
+    await expect(frame).toHaveCount(0)
+    await expect(openWidget).toBeFocused()
+    await dialog.getByRole('link', { name: 'Message support' }).focus()
+    await page.keyboard.press('Tab')
+    const close = dialog.getByRole('button', { name: 'Close' })
+    await expect(close).toBeFocused()
+    await expect(close).toHaveCSS('outline-style', 'solid')
+    await page.keyboard.press('Escape')
+    await expect(trigger).toBeFocused()
+    await expect(page).toHaveURL(/\/home$/)
+  }
+})
+
 test(
   'job navigation preserves projects and one command owner restores focus',
   { tag: '@journey' },
@@ -206,13 +267,17 @@ test(
     const draftId = await openNewDraft(page)
     await editorMore(page, 'From Library')
     const picker = page.getByRole('dialog', { name: 'Attach from Library' })
-    await picker.getByRole('button', { name: 'removed-library.png', exact: true }).click()
+    await picker
+      .getByRole('button', { name: `removed-library.png · ${removed.slice(-8)}`, exact: true })
+      .click()
     expect((await trpcMutation(page, 'asset.delete', { assetId: removed })).status).toBe(200)
     await picker.getByRole('button', { name: 'Attach 1', exact: true }).click()
     await expect(picker.getByRole('alert')).toBeVisible()
     await expect(picker).toBeVisible()
     // What was refused is unticked, so only the kept asset is attached.
-    await picker.getByRole('button', { name: 'kept-library.png', exact: true }).click()
+    await picker
+      .getByRole('button', { name: `kept-library.png · ${kept.slice(-8)}`, exact: true })
+      .click()
     await picker.getByRole('button', { name: 'Attach 1', exact: true }).click()
     await expect(picker).toHaveCount(0)
     await expectSaved(page)
@@ -229,10 +294,10 @@ test(
     // From the Library, the same asset starts a new post without being uploaded again.
     await app.open('/library?view=assets')
     await page.getByRole('button', { name: 'Use kept-library.png in a post', exact: true }).click()
-    await expect(page.getByRole('textbox', { name: 'New draft text' })).toBeFocused()
     await page.waitForURL(
       (url) => /^\/publish\/[a-z0-9]+$/.test(url.pathname) && !url.pathname.endsWith(draftId)
     )
+    await expect(page.getByRole('textbox', { name: 'Draft body' })).toBeFocused({ timeout: 60_000 })
     const postId = new URL(page.url()).pathname.split('/').pop()!
     await expect(
       page.getByRole('textbox', { name: 'Draft body' }).locator(`img[src*="${kept}"]`)

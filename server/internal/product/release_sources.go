@@ -10,10 +10,12 @@ import (
 	entsql "entgo.io/ent/dialect/sql"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/frontendsource"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/githubinstallation"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/releasequalificationsource"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/releasesourcebinding"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/releasesourceobservation"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/sourceapp"
+	"github.com/PlaybookMediaLLC/screenshot-studio/services/ent/workspacegithubinstallation"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/database"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/database/paging"
 	"github.com/PlaybookMediaLLC/screenshot-studio/services/internal/publishing"
@@ -320,10 +322,14 @@ func releaseSourceRecords(ctx context.Context, client *ent.Client, org string, r
 	if err != nil {
 		return nil, err
 	}
+	accessErrors, err := checkReleaseSourcesAccess(ctx, client, org, sources, nil)
+	if err != nil {
+		return nil, err
+	}
 	names, available := map[string]string{}, map[string]bool{}
 	for _, source := range sources {
 		names[source.ID] = source.Name
-		if err := releaseSourceAccess(ctx, client, source); err != nil {
+		if err := accessErrors[source.ID]; err != nil {
 			if errors.Is(err, publishing.ErrForbidden) || errors.Is(err, publishing.ErrInvalidState) || errors.Is(err, publishing.ErrNotFound) {
 				continue
 			}
@@ -360,27 +366,121 @@ func releaseSourceObservation(row *ent.ReleaseSourceObservation) ReleaseSourceOb
 		OccurredAt: row.OccurredAt, ReceivedAt: row.ReceivedAt, Origin: string(row.Origin), Snapshot: row.Snapshot}
 }
 
-func releaseSourceAccess(ctx context.Context, client *ent.Client, source *ent.SourceApp) error {
-	if source.Provider == "github" {
-		return automationSourceAccess(ctx, client, source)
+func checkReleaseSourcesAccess(ctx context.Context, client *ent.Client, org string, sources []*ent.SourceApp, preloadedFrontends map[string]*ent.FrontendSource) (map[string]error, error) {
+	result := make(map[string]error, len(sources))
+	if len(sources) == 0 {
+		return result, nil
 	}
-	if source.Status != sourceapp.StatusACTIVE {
-		return publishing.ErrInvalidState
+	sourceByID := make(map[string]*ent.SourceApp, len(sources))
+	frontends := make(map[string]*ent.FrontendSource, len(preloadedFrontends))
+	for id, fe := range preloadedFrontends {
+		frontends[id] = fe
 	}
-	frontend, err := client.FrontendSource.Query().Where(frontendsource.OrganizationID(source.OrganizationID), frontendsource.ID(source.ID)).Only(ctx)
-	if ent.IsNotFound(err) {
-		return publishing.ErrNotFound
-	} else if err != nil {
-		return err
-	}
-	if frontend.GithubSourceID != "" {
-		linked, err := client.SourceApp.Query().Where(sourceapp.OrganizationID(source.OrganizationID), sourceapp.ID(frontend.GithubSourceID)).Only(ctx)
-		if ent.IsNotFound(err) {
-			return publishing.ErrNotFound
-		} else if err != nil {
-			return err
+	missingFrontendIDs := []string{}
+	for _, source := range sources {
+		sourceByID[source.ID] = source
+		if source.Provider != "github" && source.Status == sourceapp.StatusACTIVE {
+			if _, ok := frontends[source.ID]; !ok {
+				missingFrontendIDs = append(missingFrontendIDs, source.ID)
+			}
 		}
-		return automationSourceAccess(ctx, client, linked)
 	}
-	return nil
+	if len(missingFrontendIDs) > 0 {
+		rows, err := client.FrontendSource.Query().
+			Where(frontendsource.OrganizationID(org), frontendsource.IDIn(sortedUnique(missingFrontendIDs)...)).
+			All(ctx)
+		if err != nil {
+			return nil, err
+		}
+		for _, row := range rows {
+			frontends[row.ID] = row
+		}
+	}
+	missingLinkedIDs := []string{}
+	for _, source := range sources {
+		if source.Provider != "github" && source.Status == sourceapp.StatusACTIVE {
+			if fe := frontends[source.ID]; fe != nil && fe.GithubSourceID != "" {
+				if _, ok := sourceByID[fe.GithubSourceID]; !ok {
+					missingLinkedIDs = append(missingLinkedIDs, fe.GithubSourceID)
+				}
+			}
+		}
+	}
+	if len(missingLinkedIDs) > 0 {
+		rows, err := client.SourceApp.Query().
+			Where(sourceapp.OrganizationID(org), sourceapp.IDIn(sortedUnique(missingLinkedIDs)...)).
+			All(ctx)
+		if err != nil {
+			return nil, err
+		}
+		for _, row := range rows {
+			sourceByID[row.ID] = row
+		}
+	}
+	installIDs := []string{}
+	collectGitHubInst := func(s *ent.SourceApp) {
+		if s != nil && s.Status == sourceapp.StatusACTIVE && s.Provider == "github" && s.GithubInstallationID != nil && s.ExternalID != nil {
+			installIDs = append(installIDs, *s.GithubInstallationID)
+		}
+	}
+	for _, source := range sources {
+		if source.Provider == "github" {
+			collectGitHubInst(source)
+		} else if source.Status == sourceapp.StatusACTIVE {
+			if fe := frontends[source.ID]; fe != nil && fe.GithubSourceID != "" {
+				collectGitHubInst(sourceByID[fe.GithubSourceID])
+			}
+		}
+	}
+	accessibleInst := map[string]bool{}
+	if len(installIDs) > 0 {
+		ids, err := client.WorkspaceGitHubInstallation.Query().Where(
+			workspacegithubinstallation.OrganizationID(org),
+			workspacegithubinstallation.GithubInstallationIDIn(sortedUnique(installIDs)...),
+			func(s *entsql.Selector) {
+				gi := entsql.Table(githubinstallation.Table)
+				s.Join(gi).On(gi.C(githubinstallation.FieldID), s.C(workspacegithubinstallation.FieldGithubInstallationID))
+				s.Where(entsql.EQ(gi.C(githubinstallation.FieldStatus), string(githubinstallation.StatusACTIVE)))
+			},
+		).Select(workspacegithubinstallation.FieldGithubInstallationID).Strings(ctx)
+		if err != nil {
+			return nil, err
+		}
+		for _, id := range ids {
+			accessibleInst[id] = true
+		}
+	}
+	checkGitHub := func(s *ent.SourceApp) error {
+		if s.Status != sourceapp.StatusACTIVE || s.Provider != "github" || s.GithubInstallationID == nil || s.ExternalID == nil {
+			return publishing.ErrInvalidState
+		}
+		if !accessibleInst[*s.GithubInstallationID] {
+			return publishing.ErrForbidden
+		}
+		return nil
+	}
+	for _, source := range sources {
+		if source.Provider == "github" {
+			result[source.ID] = checkGitHub(source)
+			continue
+		}
+		if source.Status != sourceapp.StatusACTIVE {
+			result[source.ID] = publishing.ErrInvalidState
+			continue
+		}
+		fe := frontends[source.ID]
+		if fe == nil {
+			result[source.ID] = publishing.ErrNotFound
+			continue
+		}
+		if fe.GithubSourceID != "" {
+			linked := sourceByID[fe.GithubSourceID]
+			if linked == nil {
+				result[source.ID] = publishing.ErrNotFound
+				continue
+			}
+			result[source.ID] = checkGitHub(linked)
+		}
+	}
+	return result, nil
 }

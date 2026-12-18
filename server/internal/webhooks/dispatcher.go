@@ -90,50 +90,41 @@ func drainLoop(ctx context.Context, maxDuration time.Duration, fanout func(conte
 }
 
 // Fanout creates one delivery per enabled subscription that chose the event,
-// and marks the outbox event done, in one transaction. A repeat cannot
+// and marks the outbox event done, in one atomic SQL statement. A repeat cannot
 // duplicate a delivery: (subscription, event) is unique.
 func (d *Dispatcher) Fanout(ctx context.Context) (int, error) {
-	tx, err := d.DB.BeginTx(ctx, nil)
-	if err != nil {
-		return 0, err
-	}
-	defer tx.Rollback()
-	rows, err := tx.QueryContext(ctx, `SELECT id, "organizationId", type, payload::text FROM outbox_event
+	var created, marked int
+	err := d.DB.QueryRowContext(ctx, `WITH claimed AS (
+		SELECT id, "organizationId", substr(type, 9) AS kind, payload::text AS body
+		FROM outbox_event
 		WHERE type LIKE 'webhook.%' AND "deliveredAt" IS NULL AND "deadLetteredAt" IS NULL
-		ORDER BY "createdAt", id LIMIT 100 FOR UPDATE SKIP LOCKED`)
+		ORDER BY "createdAt", id
+		LIMIT 100
+		FOR UPDATE SKIP LOCKED
+	),
+	inserted AS (
+		INSERT INTO webhook_delivery (id, "organizationId", "subscriptionId", "eventId", "eventType", body)
+		SELECT 'whd' || substr(md5(s.id || ':' || c.id), 1, 24), s."organizationId", s.id, c.id, c.kind, c.body
+		FROM claimed c
+		JOIN webhook_subscription s
+			ON s."organizationId" = c."organizationId"
+			AND s.enabled
+			AND s.events ? c.kind
+		ON CONFLICT ("subscriptionId", "eventId") DO NOTHING
+		RETURNING 1
+	),
+	marked AS (
+		UPDATE outbox_event o
+		SET "deliveredAt" = now(), "processingAt" = NULL
+		FROM claimed c
+		WHERE o.id = c.id
+		RETURNING o.id
+	)
+	SELECT (SELECT COUNT(*) FROM inserted), (SELECT COUNT(*) FROM marked)`).Scan(&created, &marked)
 	if err != nil {
 		return 0, err
 	}
-	type event struct{ id, org, kind, body string }
-	var events []event
-	for rows.Next() {
-		var e event
-		if err := rows.Scan(&e.id, &e.org, &e.kind, &e.body); err != nil {
-			rows.Close()
-			return 0, err
-		}
-		e.kind = strings.TrimPrefix(e.kind, "webhook.")
-		events = append(events, e)
-	}
-	if err := rows.Close(); err != nil {
-		return 0, err
-	}
-	created := 0
-	for _, e := range events {
-		result, err := tx.ExecContext(ctx, `INSERT INTO webhook_delivery (id, "organizationId", "subscriptionId", "eventId", "eventType", body)
-			SELECT 'whd' || substr(md5(s.id || ':' || $3), 1, 24), s."organizationId", s.id, $3, $4, $5
-			FROM webhook_subscription s WHERE s."organizationId" = $1 AND s.enabled AND s.events ? $2
-			ON CONFLICT ("subscriptionId", "eventId") DO NOTHING`, e.org, e.kind, e.id, e.kind, e.body)
-		if err != nil {
-			return 0, err
-		}
-		count, _ := result.RowsAffected()
-		created += int(count)
-		if _, err := tx.ExecContext(ctx, `UPDATE outbox_event SET "deliveredAt" = now(), "processingAt" = NULL WHERE id = $1`, e.id); err != nil {
-			return 0, err
-		}
-	}
-	return created, tx.Commit()
+	return created, nil
 }
 
 // claim is a delivery leased to this worker.
