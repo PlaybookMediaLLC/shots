@@ -803,6 +803,16 @@
       "goldenPaths": ["GP-07"],
       "invariants": ["INV-01", "INV-02"],
       "regressionTests": ["clients/apps/web/test/e2e/typefully-preview.spec.ts"]
+    },
+    {
+      "id": "REG-65",
+      "title": "Analytics schedule tests use a workspace viewer",
+      "discoveredDate": "2026-12-17",
+      "rootCause": "The real Temporal schedule fixture queried a protected profile without a viewer and failed before running the schedule.",
+      "systemicFix": "Use the workspace fixture context for profile lookup. Keep the real worker and tenant checks in place.",
+      "goldenPaths": ["GP-09"],
+      "invariants": ["INV-01"],
+      "regressionTests": ["server/internal/product/social_analytics_temporal_integration_test.go"]
     }
   ]
 }
